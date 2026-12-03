@@ -108,9 +108,8 @@ const triageMs = 3600000
 // unheldSkipped is working_unheld's two skips for the agent's write
 // (object, objectID) on ticket ticketID: a ticket the agent filed itself
 // that no one has claimed yet, and, in the ticket's first hour, the
-// agent's lone first write there (triage), when no other entry of its is
-// on the ticket and the summary was not last edited by it in another
-// write.
+// agent's lone first write there (triage), when it has no other entry and
+// no other summary edit on the ticket.
 func unheldSkipped(c *core.Cmd, ticketID, object, objectID string) (bool, error) {
 	var createdAt int64
 	var createdBy string
@@ -129,8 +128,11 @@ func unheldSkipped(c *core.Cmd, ticketID, object, objectID string) (bool, error)
 	var earlier int
 	err := c.Q.QueryRowContext(c.Ctx, `SELECT
 		(SELECT COUNT(*) FROM entry WHERE workspace_id = ? AND ticket_id = ? AND author_id = ? AND id <> ?)
-		+ (SELECT COUNT(*) FROM summary WHERE workspace_id = ? AND ticket_id = ? AND edited_by = ? AND ? <> 'summary')`,
-		c.WS, ticketID, c.Actor.ID, objectID, c.WS, ticketID, c.Actor.ID, object).Scan(&earlier)
+		+ (SELECT COUNT(*) FROM event WHERE workspace_id = ? AND object_id = ? AND type = ? AND actor_id = ?)`,
+		c.WS, ticketID, c.Actor.ID, objectID, c.WS, SummaryObjectID(ticketID), EventSummaryUpdated, c.Actor.ID).Scan(&earlier)
+	if object == "summary" {
+		earlier-- // this edit's own summary.updated
+	}
 	return earlier == 0, err
 }
 

@@ -33,6 +33,8 @@ func (w *world) flowCodes(c *apitest.Client, key string, b body) []string {
 // ticket's person (ask_as_question) and a note under another actor's open
 // question are replies and carry none; the agent's own open question
 // makes no reply of its notes. Its questions and answers never carry it.
+// The rule is for notes: a hand-off that asks, or sits under another's
+// open question, still warns.
 func TestFlowRepliesStayQuiet(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := newWorld(t, engine)
@@ -57,9 +59,19 @@ func TestFlowRepliesStayQuiet(t *testing.T) {
 		if got := note("Drafted the totals."); !slices.Equal(got, []string{api.BehindUnheld}) {
 			t.Errorf("a note under its own open question: %v; want working_unheld", got)
 		}
+		handoff := func(stopped string) []string {
+			t.Helper()
+			return w.flowCodes(impl, key, body{"type": "handoff", "fields": body{"stopped_at": stopped, "next": []string{"Run it"}}})
+		}
+		if got := handoff("Do you want the export to run monthly?"); !slices.Contains(got, api.BehindUnheld) {
+			t.Errorf("a hand-off asking the ticket's person: %v; want working_unheld, the reply rule is for notes", got)
+		}
 		q := w.question(rev, key, "impl-1", "Which month runs first?")
 		if got := note("Checking which month runs first."); slices.Contains(got, api.BehindUnheld) {
 			t.Errorf("a note under rev-1's open question: %v; want no working_unheld", got)
+		}
+		if got := handoff("Drafted the export."); !slices.Contains(got, api.BehindUnheld) {
+			t.Errorf("a hand-off under rev-1's open question: %v; want working_unheld, the reply rule is for notes", got)
 		}
 		if got := w.flowCodes(impl, key, body{"type": "answer", "body": "October.", "fields": body{"target": q.ID}}); len(got) != 0 {
 			t.Errorf("an answer: %v; want none", got)
@@ -130,5 +142,42 @@ func TestFlowSkips(t *testing.T) {
 			t.Errorf("the filing agent's write once the ticket was claimed: %v; want working_unheld", got)
 		}
 		w.Check(t)
+	})
+}
+
+// TestFlowSkipsSummaryEdits (BAT-251 review rulings): the triage skip is
+// for the agent's lone first write, so in a ticket's first hour its second
+// summary edit warns, and so does its note after a summary edit of its
+// that a person has since overwritten.
+func TestFlowSkipsSummaryEdits(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		impl := w.Agent("impl-1", "box-a", "implementer")
+		summary := func(c *apitest.Client, key, next string) []string {
+			t.Helper()
+			var s api.SummaryGetOut
+			c.Call("summary.get", apitest.P{"key": key}, nil).WantStatus(t, http.StatusOK).JSON(t, &s)
+			var out api.SummaryUpdateOut
+			c.Call("summary.update", apitest.P{"key": key}, body{"expected_version": s.Summary.Version, "next_step": next,
+				"idempotency_key": w.key(key + ":summary")}).WantStatus(t, http.StatusOK).JSON(t, &out)
+			var cs []string
+			for _, v := range out.Warnings {
+				cs = append(cs, v.Code)
+			}
+			return cs
+		}
+		twice := w.ticket(w.lead, apitest.PA)
+		if got := summary(impl, twice, "Rerun the cart suite."); len(got) != 0 {
+			t.Errorf("the agent's first summary edit in the first hour: %v; want none", got)
+		}
+		if got := summary(impl, twice, "Fix the rounding."); !slices.Equal(got, []string{api.BehindUnheld}) {
+			t.Errorf("its second summary edit in the first hour: %v; want working_unheld", got)
+		}
+		over := w.ticket(w.lead, apitest.PA)
+		summary(impl, over, "Rerun the cart suite.")
+		summary(w.lead, over, "Wait for the invoice.")
+		if got := w.flowCodes(impl, over, body{"type": "note", "body": "Drafted the rounding."}); !slices.Equal(got, []string{api.BehindUnheld}) {
+			t.Errorf("its note after its summary edit, since overwritten: %v; want working_unheld", got)
+		}
 	})
 }
