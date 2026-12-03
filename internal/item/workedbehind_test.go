@@ -3,6 +3,7 @@ package item_test
 import (
 	"net/http"
 	"net/url"
+	"slices"
 	"testing"
 	"time"
 
@@ -125,7 +126,7 @@ func TestWorkingUnmovedClaimSinceEntry(t *testing.T) {
 		w.walk(held, "ready")
 		w.impl.Call("claim.release", apitest.P{"key": held}, body{}).WantSuccess(t)
 		note(held)
-		if b := w.wantBehind(held, api.BehindWorking); b.By != "impl-1" {
+		if b := w.wantWorking(held, api.BehindWorking); b.By != "impl-1" {
 			t.Fatalf("%s's flag names %q; want impl-1", held, b.By)
 		}
 
@@ -135,7 +136,7 @@ func TestWorkingUnmovedClaimSinceEntry(t *testing.T) {
 		w.Advance(3 * time.Hour)
 		w.walk(lapsed, "ready")
 		note(lapsed)
-		w.wantBehind(lapsed, "")
+		w.wantNotWorking(lapsed)
 
 		// Its lease ran out in ready, after the entry.
 		late := w.ticket(w.lead, nil)
@@ -143,7 +144,7 @@ func TestWorkingUnmovedClaimSinceEntry(t *testing.T) {
 		w.walk(late, "ready")
 		w.Advance(3 * time.Hour)
 		note(late)
-		w.wantBehind(late, api.BehindWorking)
+		w.wantWorking(late, api.BehindWorking)
 
 		// Given up in backlog, before the entry; impl-2 took the ticket's
 		// claim in ready and gave it up there. Another agent's claim acting
@@ -157,7 +158,7 @@ func TestWorkingUnmovedClaimSinceEntry(t *testing.T) {
 		w.take(impl2, other)
 		impl2.Call("claim.release", apitest.P{"key": other}, body{}).WantSuccess(t)
 		note(other)
-		w.wantBehind(other, "")
+		w.wantNotWorking(other)
 
 		// The same, with impl-2's claim taken over in ready by the lead:
 		// that takeover ended impl-2's claim, not impl-1's, so impl-1's
@@ -169,7 +170,7 @@ func TestWorkingUnmovedClaimSinceEntry(t *testing.T) {
 		c2 := w.take(impl2, overOther)
 		w.lead.Call("claim.takeover", apitest.P{"key": overOther}, body{"expected_claim_id": c2.Claim, "expected_claim_version": c2.Version, "reason": "Taking it on."}).WantSuccess(t)
 		note(overOther)
-		w.wantBehind(overOther, "")
+		w.wantNotWorking(overOther)
 
 		// Taken over in backlog by the lead, whose claim was given up in
 		// ready: the takeover ended impl-1's claim before the entry, and the
@@ -181,7 +182,7 @@ func TestWorkingUnmovedClaimSinceEntry(t *testing.T) {
 		w.move(w.lead, before, "ready", nil)
 		w.lead.Call("claim.release", apitest.P{"key": before}, body{}).WantSuccess(t)
 		note(before)
-		w.wantBehind(before, "")
+		w.wantNotWorking(before)
 
 		// Taken in backlog, held into ready and taken over there by the
 		// lead: the takeover that ended it came after the entry, so impl-1's
@@ -192,7 +193,7 @@ func TestWorkingUnmovedClaimSinceEntry(t *testing.T) {
 		note(after)
 		w.lead.Call("claim.takeover", apitest.P{"key": after}, body{"expected_claim_id": c.Claim,
 			"expected_claim_version": w.count(`SELECT version FROM claim WHERE id = ?`, c.Claim), "reason": "Taking it on."}).WantSuccess(t)
-		if b := w.wantBehind(after, api.BehindWorking); b.By != "impl-1" {
+		if b := w.wantWorking(after, api.BehindWorking); b.By != "impl-1" {
 			t.Fatalf("%s's flag names %q; want impl-1", after, b.By)
 		}
 
@@ -209,6 +210,26 @@ func TestWorkingUnmovedClaimSinceEntry(t *testing.T) {
 		w.move(again, ended, "ready", nil)
 		again.Call("entry.append", apitest.P{"key": ended}, body{"idempotency_key": w.key("note"), "type": "note", "body": "Drafted the wording."}).
 			WantStatus(t, http.StatusCreated)
-		w.wantBehind(ended, "")
+		w.wantNotWorking(ended)
 	})
+}
+
+// wantWorking is wantBehind for working_unmoved alone: R386's claim rule,
+// whatever else flags the ticket (the flow check's working_unheld, BAT-251,
+// for an agent that writes on a ticket it no longer holds).
+func (w *world) wantWorking(key, reason string) *api.Behind {
+	w.t.Helper()
+	b := w.behindOf(key)
+	if b == nil || !slices.Contains(b.Reasons, reason) || b.Since == 0 {
+		w.t.Fatalf("%s is flagged %+v; want %s among its reasons", key, b, reason)
+	}
+	return b
+}
+
+// wantNotWorking: key is not flagged working_unmoved, whatever else flags it.
+func (w *world) wantNotWorking(key string) {
+	w.t.Helper()
+	if b := w.behindOf(key); b != nil && slices.Contains(b.Reasons, api.BehindWorking) {
+		w.t.Fatalf("%s is flagged %+v; want no %s", key, b, api.BehindWorking)
+	}
 }
