@@ -54,6 +54,7 @@
     {"name": "read_marker.set", "creds": ["web_session"], "access": "self", "scope": "none"},
     {"name": "redaction.apply", "creds": ["web_session"], "access": "admin", "scope": "none"},
     {"name": "redaction.plan", "creds": ["web_session"], "access": "admin", "scope": "none"},
+    {"name": "said_done.dismiss", "creds": ["web_session"], "access": "self", "scope": "none"},
     {"name": "security_event.list", "creds": ["web_session"], "access": "operator", "scope": "none"},
     {"name": "session.revoke", "creds": ["web_session"], "access": "self", "scope": "none"},
     {"name": "template.activate", "creds": ["web_session"], "access": "writer", "scope": "none"},

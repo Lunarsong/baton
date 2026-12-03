@@ -56,11 +56,65 @@ var behindReasons = []BehindReason{
 	{Code: api.BehindWorking, Read: workingUnmoved},
 	{Code: api.BehindItemsSettled, Read: itemsSettledUnmoved},
 	{Code: api.BehindHandoff, Read: handoffUnmoved},
+	{Code: api.BehindUnheld, Read: flowMarks(api.BehindUnheld, true, workflow.CategoryBacklog, workflow.CategoryReady)},
+	{Code: api.BehindDone, Read: flowMarks(api.BehindDone, false, workflow.CategoryBacklog, workflow.CategoryReady, workflow.CategoryActive)},
 }
 
 // AddBehindReason adds a reason to the registry. It is called before the
 // server serves, as the hooks are wired.
 func AddBehindReason(r BehindReason) { behindReasons = append(behindReasons, r) }
+
+var guardSaidDoneDismissed = guard.Declare("said_done_dismissed",
+	"a person's Check lists a said-done row they answered Not done")
+
+// SaidDoneDismissed are the said-done notes person human answered Not
+// done (said_done.dismiss), by the note's event, e<workspace>.<seq>.
+func SaidDoneDismissed(ctx context.Context, q store.Queryer, human string) (map[string]bool, error) {
+	rows, err := q.QueryContext(ctx, "SELECT workspace_id, event_seq FROM said_done_read WHERE actor_id = ?", human)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]bool{}
+	for rows.Next() {
+		var ws, seq int64
+		if err := rows.Scan(&ws, &seq); err != nil {
+			return nil, err
+		}
+		out[fmt.Sprintf("e%d.%d", ws, seq)] = true
+	}
+	return out, rows.Err()
+}
+
+// SaidDone are the said-done notes (done_unmoved) standing now on the
+// tickets of workspaces, by the agents person human is responsible for,
+// by the note's event, e<workspace>.<seq>: what said_done.dismiss takes,
+// due as a Check row yet or not.
+func SaidDone(ctx context.Context, q store.Queryer, human string, workspaces []int64, now int64) (map[string]bool, error) {
+	out := map[string]bool{}
+	agents, err := responsibleAgents(ctx, q, human)
+	if err != nil || len(agents) == 0 {
+		return out, err
+	}
+	for _, ws := range workspaces {
+		sp, err := loadSpace(ctx, q, ws)
+		if err != nil {
+			return nil, err
+		}
+		flags, err := Behind(ctx, q, ws, &sp.Config, nil, now)
+		if err != nil {
+			return nil, err
+		}
+		for _, f := range flags {
+			for i, x := range f.Marks {
+				if _, ok := agents[x.Actor]; ok && f.Reasons[i] == api.BehindDone {
+					out[fmt.Sprintf("e%d.%d", ws, x.Seq)] = true
+				}
+			}
+		}
+	}
+	return out, nil
+}
 
 var guardBehindFlag = guard.Declare("behind_flag",
 	"no ticket is ever flagged Not moved: the view, the snapshot, the card, ticket.list behind=me and the Check row never see one")
@@ -411,6 +465,10 @@ func Check(ctx context.Context, q store.Queryer, human string, workspaces []int6
 	if err != nil || len(agents) == 0 {
 		return out, err
 	}
+	notDone, err := SaidDoneDismissed(ctx, q, human)
+	if err != nil {
+		return nil, err
+	}
 	for _, ws := range workspaces {
 		sp, err := loadSpace(ctx, q, ws)
 		if err != nil {
@@ -422,18 +480,38 @@ func Check(ctx context.Context, q store.Queryer, human string, workspaces []int6
 			return nil, err
 		}
 		for id, f := range flags {
-			// A held flag falls due at the earliest of its reasons' due
+			// working_unheld is the agent's own to fix by a claim: it
+			// makes no row for its person (BAT-D50 B), nor does a said-done
+			// note while behind_check_after_h.said_done is unset, or one the
+			// person answered Not done (BAT-251); the ticket's
+			// other reasons still fall due. A held flag, or one an agent
+			// said is done, falls due at the earliest of its reasons' due
 			// times, and its row names that reason (R313).
-			m, code := f.newestMark(), f.Newest
-			at := m.At + BehindCheckAfter.Milliseconds()
-			if slices.Contains(f.Reasons, api.BehindClaimed) {
+			left := func(i int) bool {
+				r := f.Reasons[i]
+				return r != api.BehindUnheld && (r != api.BehindDone || sp.Config.SaidDoneCheckOn() && (guardSaidDoneDismissed.Off() || !notDone[fmt.Sprintf("e%d.%d", ws, f.Marks[i].Seq)]))
+			}
+			var m BehindMark
+			code := ""
+			for i, x := range f.Marks {
+				if left(i) && x.Seq > m.Seq {
+					m, code = x, f.Reasons[i]
+				}
+			}
+			if code == "" {
+				continue
+			}
+			due := func(reason string) int64 {
+				if reason == api.BehindClaimed {
+					return claimedDue
+				}
+				return sp.Config.BehindCheckAfterOf(reason == api.BehindDone)
+			}
+			at := m.At + due(code)
+			if slices.Contains(f.Reasons, api.BehindClaimed) || slices.Contains(f.Reasons, api.BehindDone) {
 				for i, x := range f.Marks {
-					due := BehindCheckAfter.Milliseconds()
-					if f.Reasons[i] == api.BehindClaimed {
-						due = claimedDue
-					}
-					if x.At+due < at {
-						m, code, at = x, f.Reasons[i], x.At+due
+					if r := f.Reasons[i]; left(i) && x.At+due(r) < at {
+						m, code, at = x, r, x.At+due(r)
 					}
 				}
 			}
@@ -454,6 +532,8 @@ func Check(ctx context.Context, q store.Queryer, human string, workspaces []int6
 					what = WorkedWords(handle, sp.Config.StateLabel(state))
 				} else if code == api.BehindHandoff {
 					what = HandoffWords(handle)
+				} else if code == api.BehindDone {
+					what = DoneWords(handle, sp.Config.StateLabel(state))
 				} else if !ok {
 					what = "Not moved: " + code
 				}

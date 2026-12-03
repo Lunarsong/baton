@@ -116,13 +116,14 @@ export async function claimMove(c: Client, t: string, to: string) {
 }
 
 /**
- * An agent takes a ticket's claim and gives it up. Having held it since the
- * ticket entered its state, its entries and summary edits there are work,
- * which can flag the ticket Not moved (R381, R386).
+ * An agent takes a ticket's claim and gives it up with a hand-off, as a
+ * release from an active state needs one (BAT-D50 B). Having held it since
+ * the ticket entered its state, its entries and summary edits there are
+ * work, which can flag the ticket Not moved (R381, R386).
  */
 export async function claimAndRelease(c: Client, t: string) {
   want(await c.call('POST', `/v1/tickets/${t}/claim`, { idempotency_key: key('take') }), 200, `claim.take on ${t}`)
-  want(await c.call('POST', `/v1/tickets/${t}/claim/release`, { idempotency_key: key('release') }), 200, `claim.release on ${t}`)
+  want(await c.call('POST', `/v1/tickets/${t}/handoff`, { idempotency_key: key('release'), stopped_at: 'Stopped here for now.', release: true }), 201, `handoff.write with release on ${t}`)
 }
 
 /** The Basic workflow's way from backlog to awaiting-approval, with what each state needs on entry. */

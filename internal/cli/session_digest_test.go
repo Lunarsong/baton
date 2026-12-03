@@ -94,7 +94,10 @@ func TestDigestText(t *testing.T) {
 			{Ticket: "PA-21", Text: "Export retry", Why: "items_settled_unmoved"},
 			{Ticket: "PA-22", Text: "Receipt", Why: "later_reason"},
 			{Ticket: "PA-7", Text: "Export", Why: "claimed_unmoved"},
-		}, Count: 5},
+			// BAT-D50 B's flow checks, each with the state it stands in.
+			{Ticket: "PA-23", Text: "Totals", Why: "working_unheld", State: "Backlog"},
+			{Ticket: "PA-24", Text: "Refunds", Why: "done_unmoved", State: "In progress"},
+		}, Count: 7},
 		Owed:        api.DigestPart{Rows: []api.DigestRow{{Ticket: "PA-9", Text: "Answer rev-1", Why: "unblock"}}, Count: 4, Call: "owed.list"},
 		MyOpenItems: api.DigestPart{Rows: []api.DigestRow{{Ticket: "PA-16", Item: "i_31", Text: "Name the last four digits", Why: "role implementer"}}, Count: 3, Call: "item.list?owner=me"},
 		ReadyForMe: api.DigestPart{Rows: []api.DigestRow{
@@ -109,12 +112,16 @@ func TestDigestText(t *testing.T) {
 		Warning: "baton 1.0.3 is older than this server's 1.1.0",
 		// The arcs step's focus line, after the claims lines.
 		Focus: "Release 1.4: PA-20, PA-10 now; PA-30 paused",
+		// How tickets move, after the focus line (BAT-D50 B).
+		Flow: "Claim a ticket before you work on it.\nIn PB: Claim a ticket first.",
 	}
 	want := `
 Since your last session (PA, events 1088 to 1131; PB, events 0 to 9; 1 more workspace)
 Claims in PA: you hold 2 of your limit of 2; implementer holds 3 of 3.
 Claims in PB: you hold 1.
 Focus: Release 1.4: PA-20, PA-10 now; PA-30 paused.
+How tickets move: Claim a ticket before you work on it.
+In PB: Claim a ticket first.
 
 Answers to your requests:
   PA-D3 on PA-12  B: Gift card first for now.
@@ -138,6 +145,8 @@ Behind, your tickets not moved:
   PA-21  Export retry   items settled but not moved
   PA-22  Receipt   later_reason
   PA-7   Export   claimed, unmoved: move it, or release it
+  PA-23  Totals   you worked on it without claiming it; it's still in Backlog
+  PA-24  Refunds   you said it's done, but it's still in In progress
 
 You owe: 1 wait, 3 items.
   PA-9  Answer rev-1   unblock

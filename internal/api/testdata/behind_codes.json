@@ -5,6 +5,8 @@
   "items_settled_unmoved",
   "handoff_unmoved",
   "claimed_unmoved",
-  "items_untouched"
+  "items_untouched",
+  "working_unheld",
+  "done_unmoved"
  ]
 }

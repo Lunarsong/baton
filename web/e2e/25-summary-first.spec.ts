@@ -83,9 +83,10 @@ async function world(baton: Baton, lead: Lead, script: Script, atCap = false): P
     notes,
   })
   want(await lead.web.call('PATCH', `/v1/tickets/${ticket}`, { expected_version: 1, assignees: ['impl-1', 'lead'] }), 200, 'ticket.update')
-  // Having held the claim in backlog, impl-1's entries there are work
-  // (R386); its questions go to another agent, which holds nothing up, so
-  // the ticket is Not moved and its notice shows (R381).
+  // Having held the claim and handed off, its release moving the ticket
+  // back to Ready (BAT-D50 B), impl-1's entries there are work (R386); its
+  // questions go to another agent, which holds nothing up, so the ticket
+  // is Not moved and its notice shows (R381).
   if (!atCap) {
     await agentOn(lead.web, 'PA', 'plan-1', 'box-d', 'implementer')
     await claimAndRelease(impl.session, ticket)
@@ -240,12 +241,13 @@ test.describe('@desktop @webkit', () => {
         await expect(page.getByTestId('handoff-line')).toBeVisible()
         await checkTopScreen(page, `${script}, ${theme}`)
       }
-      // impl-1 held the claim in backlog and worked there, and its questions
-      // wait on no person: the top screen above was measured with the Not
-      // moved notice (R183's FC4). Moved to ready, it is not flagged, and
-      // each column still ends within the first screen.
+      // impl-1 held the claim, handed off (its release moving the ticket
+      // back to Ready, BAT-D50 B) and worked there, and its questions wait
+      // on no person: the top screen above was measured with the Not moved
+      // notice (R183's FC4). Moved on to In progress, it is not flagged,
+      // and each column still ends within the first screen.
       await expect(page.getByTestId('ticket-not-moved-notice')).toHaveCount(1)
-      want(await move(lead.web, ticket, 'ready'), 200, `${ticket} to ready`)
+      want(await move(lead.web, ticket, 'in-progress'), 200, `${ticket} to in-progress`)
       await page.reload()
       await expect(page.getByTestId('summary')).toBeVisible()
       await expect(page.getByTestId('ticket-not-moved-notice')).toHaveCount(0)

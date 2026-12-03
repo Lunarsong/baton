@@ -109,10 +109,14 @@ func takeHandler() core.Write[api.ClaimTakeIn, takeTarget, api.ClaimOut] {
 			if err == nil && in.Body.MoveTo != "" {
 				err = moveTo(c, in, t, out)
 			}
+			tried := false
+			if err == nil {
+				tried, err = claimMoves(c, in, t, out)
+			}
 			if err == nil && !out.Unchanged {
 				err = assignClaimer(c, t.ref, t.cfg, out)
 			}
-			if err == nil {
+			if err == nil && !tried {
 				claimedUnmovedWarning(c, in, t, out)
 			}
 			return out, err

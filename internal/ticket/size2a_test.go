@@ -112,6 +112,7 @@ func TestGoldenSizes2a(t *testing.T) {
 				acks["finding"] = z.entryAt(z.rev, "finding", body{"fields": body{"severity": z.severity, "at": s.text("at ", 200)}})
 				z.entryAt(z.impl, "note", nil)
 				for name, a := range acks {
+					a.Warnings = withoutFlowWarnings(a.Warnings)
 					if n := len(jsonOf(t, a)); n > entry.AckBudget {
 						t.Errorf("the %s acknowledgement is %d bytes; the budget is %d: %s", name, n, entry.AckBudget, jsonOf(t, a))
 					}
@@ -146,7 +147,7 @@ func TestGoldenSizes2a(t *testing.T) {
 				ss := z.impl.Call("entry.set_state", apitest.P{"key": z.key, "id": findings[29].Entry.ID}, body{"expected_version": 1,
 					"idempotency_key": strings.Repeat("s", 128), "state": "resolved", "resolution": body{"revision": strings.Repeat("a", 40)}})
 				for name, r := range map[string]*apitest.Response{"summary.update": su, "entry.set_state": ss} {
-					if r.Status/100 != 2 || len(r.Body) > entry.AckBudget {
+					if r.Status/100 != 2 || ackLenWithoutFlow(t, r.Body) > entry.AckBudget {
 						t.Errorf("%s: %d, %d bytes: %s", name, r.Status, len(r.Body), r.Body)
 					}
 				}
@@ -266,4 +267,43 @@ func neverCutSize(t *testing.T, b []byte) int {
 	t.Logf("never-cut parts: header %d; %s", n-len(cur["summary"])-len(cur["last_handoff"])-len(cur["flags"])-len(cur["activity"])-4*(7+12+5+8)-2,
 		strings.Join(parts, ", "))
 	return n + 2
+}
+
+// withoutFlowWarnings drops the flow checks' warnings (working_unheld,
+// done_unmoved), which ride outside the reply budget as claim.take's
+// warnings do (BAT-251 rulings).
+func withoutFlowWarnings(ws []problem.Violation) []problem.Violation {
+	var kept []problem.Violation
+	for _, w := range ws {
+		if w.Code != api.BehindUnheld && w.Code != api.BehindDone {
+			kept = append(kept, w)
+		}
+	}
+	return kept
+}
+
+// ackLenWithoutFlow is an acknowledgement's length with the flow checks'
+// warnings taken out: the body as sent when it carries none.
+func ackLenWithoutFlow(t testing.TB, body []byte) int {
+	t.Helper()
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(body, &m); err != nil {
+		t.Fatal(err)
+	}
+	raw, ok := m["warnings"]
+	if !ok {
+		return len(body)
+	}
+	var ws []problem.Violation
+	if err := json.Unmarshal(raw, &ws); err != nil {
+		t.Fatal(err)
+	}
+	kept := withoutFlowWarnings(ws)
+	if len(kept) == len(ws) {
+		return len(body)
+	}
+	if len(kept) == 0 {
+		return len(body) - len(raw) - len(`,"warnings":`)
+	}
+	return len(body) - len(raw) + len(jsonOf(t, kept))
 }

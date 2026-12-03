@@ -152,6 +152,9 @@ type extendOut struct {
 func TestSweepSparesHolders(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := apitest.NewReal(t, engine)
+		// The claims here hold their tickets where they are: impl-4's
+		// release needs no hand-off.
+		w.EditConfig(t, apitest.PA, func(cfg map[string]any) { cfg["claim_moves"] = false })
 		a := w.Agent("impl-1", "host-1", "implementer")
 		b := w.Agent("impl-2", "host-2", "implementer")
 		short := w.Agent("impl-3", "host-3", "implementer")

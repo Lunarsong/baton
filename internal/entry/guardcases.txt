@@ -234,3 +234,8 @@ fail postgres assign_request_only ./internal/apitest TestAssignRequestClaim
 # questions power is on (design section 5).
 fail sqlite coord_questions ./internal/entry TestCoordinatorQuestions
 fail postgres coord_questions ./internal/entry TestCoordinatorQuestions
+
+# An agent's second write on a ticket it holds no claim on warns
+# working_unheld, past the triage skip (BAT-D50 B).
+fail sqlite flow_checks ./internal/entry TestFlowSkips
+fail postgres flow_checks ./internal/entry TestFlowSkips
