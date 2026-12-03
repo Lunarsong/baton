@@ -1,0 +1,551 @@
+package ticket
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+
+	"baton/internal/api"
+	"baton/internal/core"
+	"baton/internal/guard"
+	"baton/internal/problem"
+	"baton/internal/store"
+	"baton/internal/workflow"
+)
+
+// Approve by review (BAT-249): while the workspace's setting is on, a
+// READY review by an agent or person that worked on no part of a ticket
+// approves it, as the system, along the move out of its approving state
+// labelled approve. The move names the review and its reviewer, and the
+// approval wait it closes is satisfied, not cancelled.
+
+// ViaApproveByReview is the via a move approved by review records.
+const ViaApproveByReview = "approve_by_review"
+
+// The reasons a READY review did not approve its ticket, after "no: ".
+const (
+	ABRSettingOff     = "setting_off"
+	ABROutOfScope     = "out_of_scope"
+	ABRStale          = "stale"
+	ABRNotIndependent = "not_independent"
+	ABRReviewerRole   = "reviewer_role"
+	ABRNotReady       = "not_ready"
+	ABRBlockerOpen    = "blocker_open"
+	ABRWaitsOpen      = "waits_open"
+)
+
+var (
+	guardABROff = guard.Declare("approve_by_review_off",
+		"a READY review approves a ticket only while the workspace's approve_by_review is on")
+	guardABRIndependent = guard.Declare("approve_by_review_independent",
+		"a READY review approves a ticket only when its author never worked it since its creation: held no claim on it and never moved it into review")
+	guardABRScope = guard.Declare("approve_by_review_scope",
+		"a READY review approves a ticket only of a type and priority the setting covers and with no label it excludes")
+	guardABRScopeHistory = guard.Declare("approve_by_review_scope_history",
+		"a ticket that ever carried an uncovered type or priority, or an excluded label, since its creation is never approved by review")
+	guardABRStale = guard.Declare("approve_by_review_stale",
+		"a READY review approves a ticket only while the ticket's head_revision is the one it reviewed")
+	guardABRLaterVerdict = guard.Declare("approve_by_review_later_verdict",
+		"a READY review approves a ticket only while it is the ticket's newest review")
+	guardABREdgeGuards = guard.Declare("approve_by_review_edge_guards",
+		"the approve move's allowed_roles and the setting's reviewer_roles hold of the reviewer")
+	guardABRSendBack = guard.Declare("approve_by_review_send_back",
+		"a review written before the ticket was sent back or rejected never approves it")
+	guardABRArcs = guard.Declare("approve_by_review_arcs",
+		"an arc or a document is never approved by review")
+	guardABRBlocker = guard.Declare("approve_by_review_blocker",
+		"a finding leaving open approves its ticket by a review the blocker held back, in that command")
+	guardABRWaits = guard.Declare("approve_by_review_waits",
+		"a wait other than the approval's closing approves its ticket by a review the wait held back, in that command")
+)
+
+// ApproveByReviewOnFinding is ApproveByReview after one of the ticket's
+// findings left open: a blocker resolved, declined, withdrawn or
+// superseded may have been all that held a qualifying review back.
+func ApproveByReviewOnFinding(c *core.Cmd, key string) error {
+	if guardABRBlocker.Off() {
+		return nil
+	}
+	_, err := ApproveByReview(c, key)
+	return err
+}
+
+// ApproveByReviewOnWait is ApproveByReview after one of the ticket's
+// waits closed; the wait package never calls it for the approval wait
+// itself, which the approve move closes.
+func ApproveByReviewOnWait(c *core.Cmd, key string) error {
+	if guardABRWaits.Off() {
+		return nil
+	}
+	_, err := ApproveByReview(c, key)
+	return err
+}
+
+// Reviewer is who wrote the review a move approved by review names.
+type Reviewer struct {
+	Handle  string `json:"handle"`
+	Kind    string `json:"kind"`
+	Session string `json:"session,omitempty"`
+}
+
+// byReview is the review an approval by review passes on, and the
+// config version that allowed it.
+type byReview struct {
+	review     string
+	reviewer   Reviewer
+	settingVer int64
+}
+
+// ApproveByReview approves the ticket key by its review where the
+// workspace's setting lets it, in command c: called after a READY review,
+// a move into an approving state, a blocker finding's resolution, and a
+// wait's close. It answers "now", "no: <reason>", or "" while the setting
+// is off or the ticket is not waiting on an approval its review can give.
+func ApproveByReview(c *core.Cmd, key string) (string, error) {
+	s, _, err := approveByReview(c, key)
+	return s, err
+}
+
+// approveByReview is ApproveByReview, with the review that approved the
+// ticket when it answers "now".
+func approveByReview(c *core.Cmd, key string) (string, *byReview, error) {
+	t, err := loadTarget(c, key)
+	if err != nil {
+		return "", nil, err
+	}
+	cfg := &t.sp.Config
+	if !cfg.ApprovesByReview() && !guardABROff.Off() {
+		return "", nil, nil
+	}
+	if (t.tk.Type == cfg.ArcType() || t.tk.Type == cfg.DesignType()) && !guardABRArcs.Off() {
+		return "", nil, nil
+	}
+	wc := cfg.ForType(t.tk.Type)
+	w := wc.Workflow
+	st, ok := wc.StateByName(t.tk.State)
+	if !ok || !st.OpensApproval() {
+		return "", nil, nil
+	}
+	edge, ok := workflow.ApproveEdge(w, st.Name)
+	if !ok {
+		return "", nil, nil
+	}
+	rv, why, err := qualifying(c, cfg, t.tk, *wc, edge)
+	if err != nil || why != "" {
+		return no(why), nil, err
+	}
+	if rv == nil {
+		return "", nil, nil
+	}
+	if err := approveMove(c, key, edge.To, t.tk.Version, rv); err != nil {
+		var p *problem.Problem
+		if !errors.As(err, &p) {
+			return "", nil, err
+		}
+		for _, v := range p.Violations {
+			if strings.Contains(v.Code, "wait") || strings.Contains(v.Field, "wait") {
+				return no(ABRWaitsOpen), nil, nil
+			}
+		}
+		return no(ABRBlockerOpen), nil, nil
+	}
+	return "now", rv, nil
+}
+
+func no(why string) string {
+	if why == "" {
+		return ""
+	}
+	return "no: " + why
+}
+
+// approveMove makes the approve move as the system, through the
+// transition's own load, version, rules and apply; the edge's authority
+// guards were judged of the reviewer (qualifying). A refusal writes
+// nothing.
+func approveMove(c *core.Cmd, key, to string, version int64, rv *byReview) error {
+	saved := c.Actor
+	c.Actor = core.System("")
+	defer func() { c.Actor = saved }()
+	h := transitionWith(nil, false)
+	load := h.Load
+	h.Load = func(c *core.Cmd, in *api.TicketTransitionIn) (*target, error) {
+		t, err := load(c, in)
+		if t != nil {
+			t.byReview = rv
+		}
+		return t, err
+	}
+	h.Authorize = nil
+	h.Prepare = nil
+	in := &api.TicketTransitionIn{Key: key, Body: api.TicketTransitionBody{ExpectedVersion: &version, To: to}}
+	p, err := core.LoadPart(c, h, in)
+	if err != nil {
+		return err
+	}
+	_, err = p.Run()
+	return err
+}
+
+// qualifying finds the review that approves tk, or the reason none does
+// ("" with a nil review when no review is in the window).
+func qualifying(c *core.Cmd, cfg *workflow.Config, tk *row, w workflow.Config, edge workflow.Transition) (*byReview, string, error) {
+	ctx, q := c.Ctx, c.Q
+	b, err := workBegan(ctx, q, c.WS, cfg, tk.ID)
+	if err != nil {
+		return nil, "", err
+	}
+	from := b.seq
+	if !guardABRSendBack.Off() {
+		cut, err := sentBackSince(c, tk.ID, b.seq, tk.State, edge.To, w)
+		if err != nil {
+			return nil, "", err
+		}
+		from = max(from, cut)
+	}
+	rows, err := q.QueryContext(ctx, `SELECT id, author_id, author_session_id, fields FROM entry
+		WHERE workspace_id = ? AND ticket_id = ? AND type = ? AND created_seq > ? ORDER BY created_seq DESC`,
+		c.WS, tk.ID, api.EntryReview, from)
+	if err != nil {
+		return nil, "", err
+	}
+	type review struct {
+		id, author, session string
+		f                   struct {
+			Verdict  string `json:"verdict"`
+			Revision string `json:"reviewed_revision"`
+		}
+	}
+	var list []review
+	for rows.Next() {
+		var r review
+		var fields string
+		if err := rows.Scan(&r.id, &r.author, &r.session, &fields); err != nil {
+			rows.Close()
+			return nil, "", err
+		}
+		_ = json.Unmarshal([]byte(fields), &r.f)
+		list = append(list, r)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, "", err
+	}
+	if len(list) == 0 {
+		return nil, "", nil
+	}
+	r := list[0]
+	if r.f.Verdict != verdictReady {
+		if !guardABRLaterVerdict.Off() {
+			return nil, ABRNotReady, nil
+		}
+		i := slices.IndexFunc(list, func(x review) bool { return x.f.Verdict == verdictReady })
+		if i < 0 {
+			return nil, ABRNotReady, nil
+		}
+		r = list[i]
+	}
+	if head, _ := tk.Fields["head_revision"].(string); head != r.f.Revision && !guardABRStale.Off() {
+		return nil, ABRStale, nil
+	}
+	if r.author == core.System("").ID {
+		return nil, ABRNotIndependent, nil
+	}
+	if !guardABRIndependent.Off() {
+		worked, err := workedTicket(c, w, tk.ID, r.author)
+		if err != nil {
+			return nil, "", err
+		}
+		if worked {
+			return nil, ABRNotIndependent, nil
+		}
+	}
+	s := cfg.ApproveByReviewSettings()
+	if !guardABRScope.Off() {
+		if ok, _ := s.Covers(tk.Type, tk.Priority, tk.Labels); !ok {
+			return nil, ABROutOfScope, nil
+		}
+		if !guardABRScopeHistory.Off() {
+			ok, err := scopeHeld(c, tk.ID, 0, s)
+			if err != nil || !ok {
+				return nil, ABROutOfScope, err
+			}
+		}
+	}
+	rv := &byReview{review: r.id, reviewer: Reviewer{Session: r.session}}
+	var roleJSON string
+	err = q.QueryRowContext(ctx, `SELECT a.handle, a.kind, COALESCE(m.role_labels, '[]') FROM actor a
+		LEFT JOIN membership m ON m.actor_id = a.id AND m.workspace_id = ? WHERE a.id = ?`, c.WS, r.author).Scan(&rv.reviewer.Handle, &rv.reviewer.Kind, &roleJSON)
+	if store.IsNoRows(err) {
+		return nil, ABRNotIndependent, nil
+	}
+	if err != nil {
+		return nil, "", err
+	}
+	var roles []string
+	_ = json.Unmarshal([]byte(roleJSON), &roles)
+	holds := func(want []string) bool {
+		return len(want) == 0 || slices.ContainsFunc(roles, func(r string) bool { return slices.Contains(want, r) })
+	}
+	if (!holds(s.ReviewerRoles) || !holds(edge.Guards.AllowedRoles)) && !guardABREdgeGuards.Off() {
+		return nil, ABRReviewerRole, nil
+	}
+	if err := q.QueryRowContext(ctx, "SELECT config_version FROM workspace WHERE id = ?", c.WS).Scan(&rv.settingVer); err != nil {
+		return nil, "", err
+	}
+	return rv, "", nil
+}
+
+// sentBackSince is the last move, after seq, that sent tk back: out of
+// approved (the approve edge's target) to a state neither done nor
+// closed, or out of its approving state elsewhere than approved (a
+// reject). 0 when none.
+func sentBackSince(c *core.Cmd, ticketID string, seq int64, state, approved string, w workflow.Config) (int64, error) {
+	rows, err := c.Q.QueryContext(c.Ctx, `SELECT seq, payload FROM event WHERE workspace_id = ? AND object_id = ? AND type = ? AND seq > ?
+		ORDER BY seq DESC`, c.WS, ticketID, EventTransitioned, seq)
+	if err != nil {
+		return 0, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var s int64
+		var payload string
+		if err := rows.Scan(&s, &payload); err != nil {
+			return 0, err
+		}
+		var p struct{ From, To string }
+		if json.Unmarshal([]byte(payload), &p) != nil {
+			continue
+		}
+		to, _ := w.StateByName(p.To)
+		if (p.From == approved && to.Category != workflow.CategoryDone && to.Category != workflow.CategoryClosed) || (p.From == state && p.To != approved) {
+			return s, nil
+		}
+	}
+	return 0, rows.Err()
+}
+
+// workedTicket says whether actor ever worked the ticket, since its
+// creation: held a claim on it, or moved it into a review state from a
+// state that is not one (submitted the work, or took it straight to
+// review). A move within review, as a reject or a send back, is not work.
+func workedTicket(c *core.Cmd, w workflow.Config, ticketID, actor string) (bool, error) {
+	var n int
+	if err := c.Q.QueryRowContext(c.Ctx, "SELECT COUNT(*) FROM claim WHERE workspace_id = ? AND ticket_id = ? AND actor_id = ?",
+		c.WS, ticketID, actor).Scan(&n); err != nil {
+		return false, err
+	}
+	if n > 0 {
+		return true, nil
+	}
+	rows, err := c.Q.QueryContext(c.Ctx, "SELECT payload FROM event WHERE workspace_id = ? AND object_id = ? AND type = ? AND actor_id = ?",
+		c.WS, ticketID, EventTransitioned, actor)
+	if err != nil {
+		return false, err
+	}
+	defer rows.Close()
+	review := func(state string) bool {
+		s, ok := w.StateByName(state)
+		return ok && s.Category == workflow.CategoryReview
+	}
+	for rows.Next() {
+		var payload string
+		if err := rows.Scan(&payload); err != nil {
+			return false, err
+		}
+		var p struct{ From, To string }
+		if json.Unmarshal([]byte(payload), &p) == nil && review(p.To) && !review(p.From) {
+			return true, nil
+		}
+	}
+	return false, rows.Err()
+}
+
+// scopeHeld says every type, priority and label set the ticket carried
+// since seq, by its ticket.updated events' was and set, is in scope.
+func scopeHeld(c *core.Cmd, ticketID string, seq int64, s workflow.ApproveByReview) (bool, error) {
+	rows, err := c.Q.QueryContext(c.Ctx, `SELECT payload FROM event WHERE workspace_id = ? AND object_id = ? AND type = ? AND seq > ?`,
+		c.WS, ticketID, EventUpdated, seq)
+	if err != nil {
+		return false, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var payload string
+		if err := rows.Scan(&payload); err != nil {
+			return false, err
+		}
+		var p struct{ Set, Was scopeValues }
+		if json.Unmarshal([]byte(payload), &p) != nil {
+			continue
+		}
+		for _, v := range []scopeValues{p.Set, p.Was} {
+			if v.Type != nil && len(s.Types) > 0 && !slices.Contains(s.Types, *v.Type) {
+				return false, nil
+			}
+			if v.Priority != nil && len(s.Priorities) > 0 && !slices.Contains(s.Priorities, *v.Priority) {
+				return false, nil
+			}
+			if slices.ContainsFunc(v.Labels, func(l string) bool { return slices.Contains(s.ExcludeLabels, l) }) {
+				return false, nil
+			}
+		}
+	}
+	return true, rows.Err()
+}
+
+// scopeValues are the scope's attributes a ticket.updated changed.
+type scopeValues struct {
+	Type     *string  `json:"type"`
+	Priority *string  `json:"priority"`
+	Labels   []string `json:"labels"`
+}
+
+// HeadRevision is the ticket's head_revision field, "" when unset: the
+// revision a review records it reviewed.
+func HeadRevision(c *core.Cmd, ticketID string) (string, error) {
+	var fields string
+	if err := c.Q.QueryRowContext(c.Ctx, "SELECT fields FROM ticket WHERE workspace_id = ? AND id = ?", c.WS, ticketID).Scan(&fields); err != nil {
+		return "", err
+	}
+	var f map[string]any
+	_ = json.Unmarshal([]byte(fields), &f)
+	h, _ := f["head_revision"].(string)
+	return h, nil
+}
+
+// approvalRec is the approve move a ticket stands on.
+type approvalRec struct {
+	at, seq         int64
+	to, via, review string
+	reviewer        *Reviewer
+}
+
+// lastApproval is the ticket's last approve move, out of an approving
+// state along its approve edge, or nil when there is none or a later move
+// undid it: a reject out of the approving state, a move out of where the
+// approve edge leads to a state neither done nor closed (a send back), or
+// a reopen out of done or closed.
+func lastApproval(ctx context.Context, q store.Queryer, ws int64, ticketID string, wc *workflow.Config) (*approvalRec, error) {
+	rows, err := q.QueryContext(ctx, `SELECT seq, at, payload FROM event WHERE workspace_id = ? AND object_id = ? AND type = ?
+		ORDER BY seq DESC`, ws, ticketID, EventTransitioned)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var rec approvalRec
+		var payload string
+		if err := rows.Scan(&rec.seq, &rec.at, &payload); err != nil {
+			return nil, err
+		}
+		var p struct {
+			From, To, Via, Review string
+			Reviewer              *Reviewer
+		}
+		if json.Unmarshal([]byte(payload), &p) != nil {
+			continue
+		}
+		fs, _ := wc.StateByName(p.From)
+		ts, _ := wc.StateByName(p.To)
+		if fs.OpensApproval() {
+			if e, ok := workflow.ApproveEdge(wc.Workflow, fs.Name); ok && e.To == p.To {
+				rec.to, rec.via, rec.review, rec.reviewer = p.To, p.Via, p.Review, p.Reviewer
+				return &rec, nil
+			}
+			return nil, nil
+		}
+		if !finished(ts) && (finished(fs) || approveTarget(wc, fs.Name)) {
+			return nil, nil
+		}
+	}
+	return nil, rows.Err()
+}
+
+func finished(s workflow.State) bool {
+	return s.Category == workflow.CategoryDone || s.Category == workflow.CategoryClosed
+}
+
+// approveTarget says state is where an approving state's approve edge
+// leads.
+func approveTarget(wc *workflow.Config, state string) bool {
+	for _, s := range wc.Workflow.States {
+		if e, ok := workflow.ApproveEdge(wc.Workflow, s.Name); ok && s.OpensApproval() && e.To == state {
+			return true
+		}
+	}
+	return false
+}
+
+// sendsBackReview is the review a move from to sends back: where the move
+// leaves an approval by review, out of where the approve edge leads to a
+// state neither done nor closed; "" otherwise.
+func sendsBackReview(c *core.Cmd, ticketID, from, to string, wc *workflow.Config) (string, error) {
+	ts, _ := wc.StateByName(to)
+	if finished(ts) || !approveTarget(wc, from) {
+		return "", nil
+	}
+	rec, err := lastApproval(c.Ctx, c.Q, c.WS, ticketID, wc)
+	if err != nil || rec == nil || rec.via != ViaApproveByReview {
+		return "", err
+	}
+	return rec.review, nil
+}
+
+// approvalView is ticket.get's approval: the approve move the ticket
+// stands on, and whether the reader, a person, may send it back now (a
+// human-only move out of the state to one neither done nor closed).
+func approvalView(ctx context.Context, q store.Queryer, ws int64, a *core.Actor, wc *workflow.Config, ticketID, state string) (*api.TicketApproval, error) {
+	rec, err := lastApproval(ctx, q, ws, ticketID, wc)
+	if err != nil || rec == nil {
+		return nil, err
+	}
+	out := &api.TicketApproval{By: api.ApprovalByPerson, At: rec.at}
+	if rec.via == ViaApproveByReview {
+		out.By, out.Review = api.ApprovalByReview, rec.review
+		if rv := rec.reviewer; rv != nil {
+			out.Reviewer = &api.ApprovalReviewer{Handle: rv.Handle, Kind: rv.Kind, Session: rv.Session}
+		}
+	}
+	if a.Kind == core.KindHuman && state == rec.to {
+		for _, t := range wc.Workflow.Transitions {
+			ts, _ := wc.StateByName(t.To)
+			if slices.Contains(t.From, state) && t.Guards.HumanOnly && !finished(ts) {
+				out.SendBack = true
+				break
+			}
+		}
+	}
+	return out, nil
+}
+
+// FinishedOf is the Finished row (BAT-249) of the ticket ticketID in
+// workspace ws, for reader a, while it stands on the approval by review
+// that names review: nil once a send back, a reject or a reopen undid it.
+// The row's id and at are its caller's.
+func FinishedOf(ctx context.Context, q store.Queryer, ws int64, a *core.Actor, ticketID, review string) (*api.FinishedRow, error) {
+	sp, err := loadSpace(ctx, q, ws)
+	if err != nil {
+		return nil, err
+	}
+	var n, version int64
+	var typ, title, state string
+	if err := q.QueryRowContext(ctx, "SELECT number, type, title, state, version FROM ticket WHERE workspace_id = ? AND id = ?", ws, ticketID).
+		Scan(&n, &typ, &title, &state, &version); err != nil {
+		if store.IsNoRows(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	sp.withArc(typ)
+	wc := sp.forType(typ)
+	ap, err := approvalView(ctx, q, ws, a, wc, ticketID, state)
+	if err != nil || ap == nil || ap.By != api.ApprovalByReview || ap.Review != review {
+		return nil, err
+	}
+	st, _ := wc.StateByName(state)
+	return &api.FinishedRow{Workspace: sp.Key, Ticket: fmt.Sprintf("%s-%d", sp.Key, n), Title: title, State: state, Version: version,
+		Review: review, Reviewer: ap.Reviewer, SendBack: ap.SendBack, Reopen: st.Category == workflow.CategoryDone && a.Kind == core.KindHuman}, nil
+}

@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Replies, the agent's side · Blend</title>
+<script src="switcher.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Nunito+Sans:ital,opsz,wght@0,6..12,400..900;1,6..12,400..600&display=swap">
+<link rel="stylesheet" href="palettes/a.css">
+<link rel="stylesheet" href="palettes/b.css">
+<link rel="stylesheet" href="palettes/c.css">
+<link rel="stylesheet" href="palettes/d.css">
+<link rel="stylesheet" href="palettes/f.css">
+<link rel="stylesheet" href="palettes/g.css">
+<link rel="stylesheet" href="palettes/warm.css">
+<link rel="stylesheet" href="blend.css">
+<link rel="stylesheet" href="replies.css">
+<meta name="description" content="The agent's side of replies that land where they count, as CLI transcripts: a note where a question to the agent is open (question 4), the digest's two new parts, marking a question answered with a note (question 2) and a move to done with a question open (question 3).">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-bell" viewBox="0 0 16 16"><path d="M4 11V7.5a4 4 0 0 1 8 0V11l1.5 1.5h-11z"/><path d="M6.5 14h3"/></symbol>
+    <symbol id="i-chev-down" viewBox="0 0 16 16"><path d="M3.5 6l4.5 4.5L12.5 6"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 16 16"><path d="M2.5 9.5L4.2 3.5h7.6l1.7 6v3a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z"/><path d="M2.5 9.5h3l1 1.5h3l1-1.5h3"/></symbol>
+    <symbol id="i-logo" viewBox="0 0 16 16"><path d="M5 11l6.5-6.5" style="stroke-width:2.2"/><circle cx="4.6" cy="11.4" r="1.5" style="fill:currentColor;stroke:none"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 16 16"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></symbol>
+    <symbol id="i-updown" viewBox="0 0 16 16"><path d="M5 6l3-3 3 3M5 10l3 3 3-3"/></symbol>
+  </defs>
+</svg>
+<header class="appbar">
+  <a class="brand" href="needs.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: Project A"><span class="ws-tile"><span aria-hidden="true">PA</span></span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main">
+    <a href="needs.html" title="1 to decide · 1 to answer">Needs me <span class="count on">2</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board.html" aria-current="page">Board</a>
+    <a href="team.html">Team</a>
+    <a href="workflow-editor.html">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="lint.html">Lint</a>
+    <a href="#">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs.html" aria-label="Needs me: 2 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">2</span></a>
+  <button class="btn ghost btn-icon bell" type="button" aria-label="Notifications"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</header>
+
+<main id="main">
+<div class="page-intro">
+  <h1>The agent’s side</h1>
+  <p>What impl-2 sees through <code>baton call</code>. lead asked impl-2 “What is the exact command?” at 13:20, as question <code>e_01JB…</code>, and impl-2 replies. The <code>warnings</code> on <code>entry.append</code> and <code>ticket.transition</code> are new, in <code>config.validate</code>’s shape; a refusal is a problem as today, with <code>code</code>, <code>detail</code>, <code>fix</code> and <code>fix_call</code>.</p>
+</div>
+
+<!-- Question 4: an agent's note where a question to it is open. -->
+<section class="mock-view" aria-label="Mock-up: A, question 4, impl-2 replies to lead's question with a note">
+  <p class="mock-cap"><span class="opt-tag">A</span><b>Question 4: impl-2 replies to lead’s question with a note.</b> The note is kept, with a warning naming the question and the call that answers it; impl-2 answers, and the question closes.</p>
+  <div class="cli">
+<pre class="term" data-crop><span class="c">$ baton call entry.append key=PA-31 --body '{"type":"note","body":"Run scripts/export.sh --month 2026-10 from the repository root."}'</span>
+{"entry":{"id":"e_01JC…","type":"note","state":"current","version":1},"event_seq":1207,
+ <span class="w">"warnings":[{"code":"question_open","field":"type",
+   "detail":"lead's question e_01JB… of 13:20 asks you and is still open: \"What is the exact command?\" A note does not answer it. Answer with type answer and fields.target e_01JB…."}]</span>}
+
+<span class="c">$ baton call entry.append key=PA-31 --body '{"type":"answer","body":"scripts/export.sh --month 2026-10, from the repository root.","fields":{"target":"e_01JB…"}}'</span>
+{"entry":{"id":"e_01JC…","type":"answer","state":"current","version":1,<span class="ok">"question_state":"answered"</span>},"event_seq":1208}</pre>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: B, question 4, impl-2 replies to lead's question with a note">
+  <p class="mock-cap"><span class="opt-tag">B</span><b>Question 4: impl-2 replies to lead’s question with a note.</b> The note is refused unless it is an answer or says it is not one; impl-2 sends it again as the answer, and the question closes.</p>
+  <div class="cli">
+<pre class="term" data-crop><span class="c">$ baton call entry.append key=PA-31 --body '{"type":"note","body":"Run scripts/export.sh --month 2026-10 from the repository root."}'</span>
+<span class="no">{"status":409,"code":"answer_expected",
+ "detail":"lead's question e_01JB… of 13:20 asks you and is still open: \"What is the exact command?\"",
+ "fix":"Answer it with type answer and fields.target e_01JB…, or send the note with \"not_an_answer\":true.",
+ "fix_call":"entry.append"}</span>
+
+<span class="c">$ baton call entry.append key=PA-31 --body '{"type":"answer","body":"scripts/export.sh --month 2026-10, from the repository root.","fields":{"target":"e_01JB…"}}'</span>
+{"entry":{"id":"e_01JC…","type":"answer","state":"current","version":1,<span class="ok">"question_state":"answered"</span>},"event_seq":1207}</pre>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: C, question 4, impl-2 replies to lead's question with a note">
+  <p class="mock-cap"><span class="opt-tag">C</span><b>Question 4: impl-2 replies to lead’s question with a note.</b> The note is kept and, as impl-2’s first entry since the question, taken as its answer; the response says so, and the question closes.</p>
+  <div class="cli">
+<pre class="term" data-crop><span class="c">$ baton call entry.append key=PA-31 --body '{"type":"note","body":"Run scripts/export.sh --month 2026-10 from the repository root."}'</span>
+{"entry":{"id":"e_01JC…","type":"note","state":"current","version":1},"event_seq":1207,
+ <span class="ok">"answered":{"question":"e_01JB…","question_state":"answered",
+   "detail":"Taken as the answer to lead's question of 13:20, your first entry since it. To undo, lead reopens the question."}</span>}</pre>
+  </div>
+</section>
+
+<!-- The digest's two new parts, beside its answers part, which lists decisions only. -->
+<section class="mock-view" aria-label="Mock-up: the digest's Questions to you and Your questions with a reply">
+  <p class="mock-cap"><b>The digest at session start: Questions to you and Your questions with a reply.</b> Two new parts after Waiting on you. Its answers part lists decisions only; these list questions, each with the call that settles it.</p>
+  <div class="cli">
+<pre class="term"><span class="c">$ baton session start --role PA=implementer</span>
+Session s_7K2F started: impl-2, acting as PA=implementer.
+
+<b>Since your last session</b> (PA, events 1188 to 1212)
+
+<b>Answers to your requests:</b> none.
+
+<b>Waiting on you:</b> no decisions.
+
+<b>Questions to you</b> (1):
+  PA-31  lead, 13:20: "What is the exact command?"  e_01JB…
+         Answer: entry.append type answer, fields.target e_01JB…
+
+<b>Your questions with a reply</b> (1):
+  PA-31  you asked lead, 13:02: "Run scripts/export.sh for October…"  e_01JA…
+         lead's status of 14:20: "Done."
+         If it answers: entry.set_state e_01JA… state answered, answer e_01JD…
+
+<b>You owe:</b> 0 waits, 0 items.</pre>
+  </div>
+</section>
+
+<!-- Question 2: the one asked marks a question answered with its own entry. -->
+<section class="mock-view" aria-label="Mock-up: A, question 2, impl-2, the one asked, marks lead's question answered with its note">
+  <p class="mock-cap"><span class="opt-tag">A</span><b>Question 2: impl-2, the one asked, marks lead’s question answered with its note.</b> Only the asker marks: the call is refused, and the fix is to answer.</p>
+  <div class="cli">
+<pre class="term" data-crop><span class="c">$ baton call entry.set_state key=PA-31 id=e_01JB… --body '{"state":"answered","answer":"e_01JC…","expected_version":1}'</span>
+<span class="no">{"status":403,"code":"forbidden",
+ "detail":"Only lead, who asked e_01JB…, marks it answered with an entry already written.",
+ "fix":"Answer it with type answer and fields.target e_01JB….","fix_call":"entry.append",
+ "who_can":{"actors":["lead"]}}</span></pre>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: B, question 2, impl-2, the one asked, marks lead's question answered with its note">
+  <p class="mock-cap"><span class="opt-tag">B</span><b>Question 2: impl-2, the one asked, marks lead’s question answered with its note.</b> The asker or the one asked marks: the note becomes the answer, and the question closes.</p>
+  <div class="cli">
+<pre class="term" data-crop><span class="c">$ baton call entry.set_state key=PA-31 id=e_01JB… --body '{"state":"answered","answer":"e_01JC…","expected_version":1}'</span>
+{"entry":{"id":"e_01JB…","type":"question",<span class="ok">"state":"answered"</span>,"version":2},"event_seq":1209}</pre>
+  </div>
+</section>
+
+<!-- Question 3: an agent's move to done with a question open. -->
+<section class="mock-view" aria-label="Mock-up: A, question 3, impl-2 moves PA-31 to done with a question open">
+  <p class="mock-cap"><span class="opt-tag">A</span><b>Question 3: impl-2 moves PA-31 to done with a question open.</b> A call cannot ask, so the move goes through and warns, naming each question left open and the calls that settle it.</p>
+  <div class="cli">
+<pre class="term" data-crop><span class="c">$ baton call ticket.transition key=PA-31 --body '{"to":"done","expected_version":7}'</span>
+{"ticket":{"key":"PA-31","state":"done","version":8},"event_seq":1214,
+ <span class="w">"warnings":[{"code":"question_left_open",
+   "detail":"impl-2's question e_01JA… to lead is still open. Mark it answered (entry.set_state) or withdraw it."}]</span>}</pre>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: B, question 3, impl-2 moves PA-31 to done with a question open">
+  <p class="mock-cap"><span class="opt-tag">B</span><b>Question 3: impl-2 moves PA-31 to done with a question open.</b> The question closes with the ticket; the response lists it beside the waits the move closed.</p>
+  <div class="cli">
+<pre class="term" data-crop><span class="c">$ baton call ticket.transition key=PA-31 --body '{"to":"done","expected_version":7}'</span>
+{"ticket":{"key":"PA-31","state":"done","version":8},"event_seq":1214,
+ <span class="ok">"questions":{"ids":["e_01JA…"],"count":1}</span>}</pre>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: C, question 3, impl-2 moves PA-31 to done with a question open">
+  <p class="mock-cap"><span class="opt-tag">C</span><b>Question 3: impl-2 moves PA-31 to done with a question open.</b> The question stays open; the move warns that it leaves lead’s Needs me count and shows under FYI.</p>
+  <div class="cli">
+<pre class="term" data-crop><span class="c">$ baton call ticket.transition key=PA-31 --body '{"to":"done","expected_version":7}'</span>
+{"ticket":{"key":"PA-31","state":"done","version":8},"event_seq":1214,
+ <span class="w">"warnings":[{"code":"question_left_open",
+   "detail":"impl-2's question e_01JA… to lead stays open on a done ticket; lead's Needs me lists it under FYI, not counted."}]</span>}</pre>
+  </div>
+</section>
+</main>
+</body>
+</html>

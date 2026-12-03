@@ -1,0 +1,55 @@
+# Guard cases for the find step's ranker (find-step plan, appendix B):
+# each guard switched off, and the test that must then fail. The sub-lane
+# that writes each test is named above its lines.
+#
+# EXPECT ENGINE GUARDS PACKAGE TEST
+
+# 1b: the ranker and its operations.
+fail sqlite similar_scope ./internal/similar TestSimilarScope
+fail postgres similar_scope ./internal/similar TestSimilarScope
+fail sqlite similar_not_logged ./internal/similar TestSimilarScope
+fail postgres similar_not_logged ./internal/similar TestSimilarScope
+fail sqlite similar_parity ./internal/similar TestSimilarParity
+fail postgres similar_parity ./internal/similar TestSimilarParity
+fail none fp_normalise ./internal/similar TestFingerprintStable
+fail none terms_split ./internal/similar TestTerms
+fail sqlite index_catchup ./internal/similar TestIndexCatchUp
+fail postgres index_catchup ./internal/similar TestIndexCatchUp
+fail sqlite index_cap ./internal/similar TestIndexOverCap
+fail postgres index_cap ./internal/similar TestIndexOverCap
+fail sqlite stats_reproduced ./internal/similar TestSimilarStats
+fail postgres stats_reproduced ./internal/similar TestSimilarStats
+fail none similar_fit ./internal/similar TestSimilarFit
+
+# The every-test run skips TestFalseRefusals' scale half on PostgreSQL: it
+# runs only with BATON_FIND_ACCEPT=1, where measures run (R426, R442).
+skip postgres - ./internal/similar TestFalseRefusals/scale
+
+fail sqlite index_cap ./internal/similar TestIndexCapTotal
+fail postgres index_cap ./internal/similar TestIndexCapTotal
+
+# 1a and 1c: the sizes, the profile's mark and redaction. TestGoldenSizesFind
+# measures the types, not the fitter, so it passes with similar_fit off
+# (R432); TestSimilarFit carries the fit's red.
+pass none similar_fit ./internal/similar TestGoldenSizesFind
+fail sqlite profile_seq ./internal/similar TestDuplicateRace
+fail postgres profile_seq ./internal/similar TestDuplicateRace
+fail sqlite similar_redact ./internal/similar TestSimilarRedacted
+fail postgres similar_redact ./internal/similar TestSimilarRedacted
+# R446: redacting a report's note drops the signal rows it carried.
+fail sqlite similar_redact ./internal/similar TestReportRedacted
+fail postgres similar_redact ./internal/similar TestReportRedacted
+
+# 2b: related_open.
+fail sqlite related_push_structural ./internal/similar TestRelatedOpen
+fail postgres related_push_structural ./internal/similar TestRelatedOpen
+fail sqlite related_dismissed ./internal/similar TestRelatedOpen
+fail postgres related_dismissed ./internal/similar TestRelatedOpen
+fail sqlite related_cap ./internal/similar TestRelatedOpen
+fail postgres related_cap ./internal/similar TestRelatedOpen
+# R448: the rescore under the lock drops a pair dismissed after the ranking.
+fail sqlite related_dismissed ./internal/similar TestRelatedRescore
+fail postgres related_dismissed ./internal/similar TestRelatedRescore
+# R450: handoff.write with a move lists related_open once (the guard is ticket's).
+fail sqlite handoff_related_once ./internal/similar TestRelatedHandoffOnce
+fail postgres handoff_related_once ./internal/similar TestRelatedHandoffOnce

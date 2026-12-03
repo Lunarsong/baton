@@ -1,0 +1,23 @@
+/* A long form's actions, pinned on a phone (round 3, R3-11): the Send bar's
+   ground (--surface), rule and lift (blend.css's .sendbar), across the
+   gutters of what holds it (--sticky-gutter: the page's 16 pixels unless
+   its box sets its own), clear of the home indicator (R2-46). */
+@media (max-width: 699px) {
+  .sticky {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    margin-right: calc(-1 * var(--sticky-gutter, var(--space-4)));
+    margin-left: calc(-1 * var(--sticky-gutter, var(--space-4)));
+    padding: var(--space-2) var(--sticky-gutter, var(--space-4));
+    padding-bottom: max(var(--space-2), env(safe-area-inset-bottom));
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+    box-shadow: var(--shadow-up);
+  }
+
+  /* A focused field scrolls clear of the pinned row. */
+  :root:has(.sticky) {
+    scroll-padding-bottom: calc(72px + var(--space-3));
+  }
+}

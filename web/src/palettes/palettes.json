@@ -1,0 +1,17 @@
+{
+  "default": "slate",
+  "palettes": [
+    {
+      "id": "slate",
+      "from": "docs/design/blend/palettes/c.css",
+      "name": "Slate",
+      "line": "cool blue-greys and a quiet indigo"
+    },
+    {
+      "id": "graphite",
+      "from": "docs/design/blend/palettes/b.css",
+      "name": "Graphite",
+      "line": "neutral greys and teal"
+    }
+  ]
+}

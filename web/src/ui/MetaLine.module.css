@@ -1,0 +1,37 @@
+/* A line of facts (round 3, R3-40): each fact whole; the dot that would
+   start a wrapped line sits left of the line's edge, where the clip cuts
+   it off; nothing else is clipped. The dot takes the width of " · " in
+   the line's text, 0.75 em, as the blend's meta lines write it. */
+.line {
+  display: block;
+  min-width: 0;
+  clip-path: inset(-8px -8px -8px 0);
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  margin-left: -0.75em;
+}
+
+.fact {
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.fact:first-child {
+  padding-left: 0.75em;
+}
+
+.dot {
+  display: inline-block;
+  width: 0.75em;
+  text-align: center;
+}
+
+@media (min-width: 700px) {
+  .phoneOnly {
+    display: none;
+  }
+}

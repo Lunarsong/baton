@@ -1,0 +1,9 @@
+profile      tools    result   message  no descs no limits      bare  budget fits
+implementer     37     32217     32251     24355     24690     16828   14336 false
+reviewer        29     25545     25579     19494     19354     13303   14336 false
+coordinator     41     36275     36309     27673     27734     19132   14336 false
+all             42     37929     37963     29204     28936     20211   14336 false
+implementer: shared tools 19365 bytes, its own 12660 bytes; largest: decision_raise 2735, handoff_write 2404, decision_amend 1995, entry_append 1895, ticket_transition 1463
+reviewer: shared tools 19365 bytes, its own 5996 bytes; largest: decision_raise 2735, decision_amend 1995, entry_append 1895, ticket_transition 1463, decision_answer_batch 1376
+coordinator: shared tools 19365 bytes, its own 16714 bytes; largest: decision_raise 2735, handoff_write 2404, decision_amend 1995, entry_append 1895, ticket_transition 1463
+all: shared tools 19365 bytes, its own 18367 bytes; largest: decision_raise 2735, handoff_write 2404, decision_amend 1995, entry_append 1895, import_apply 1653

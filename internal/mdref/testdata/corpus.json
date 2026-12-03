@@ -1,0 +1,304 @@
+{
+ "about": "Each text and the attachment ids its references name, in order: read by mdref's TestAttachmentRefParity through goldmark and by the web's parity test through markdown-it (slice 4 plan, ruling 34).",
+ "cases": [
+  {
+   "name": "inline image",
+   "markdown": "Before ![after](attachment:at_01JBAAAAAAAAAAAAAAAAAAAAAA) done.",
+   "refs": [
+    "at_01JBAAAAAAAAAAAAAAAAAAAAAA"
+   ]
+  },
+  {
+   "name": "inline image, angle brackets",
+   "markdown": "![x](<attachment:at_01JBAAAAAAAAAAAAAAAAAAAAAA>)",
+   "refs": [
+    "at_01JBAAAAAAAAAAAAAAAAAAAAAA"
+   ]
+  },
+  {
+   "name": "inline image with a title",
+   "markdown": "![x](attachment:at_01JBAAAAAAAAAAAAAAAAAAAAAA \"On a phone\")",
+   "refs": [
+    "at_01JBAAAAAAAAAAAAAAAAAAAAAA"
+   ]
+  },
+  {
+   "name": "inline image, empty alt",
+   "markdown": "![](attachment:at_01JBAAAAAAAAAAAAAAAAAAAAAA)",
+   "refs": [
+    "at_01JBAAAAAAAAAAAAAAAAAAAAAA"
+   ]
+  },
+  {
+   "name": "inline image, destination on the next line",
+   "markdown": "![x](\nattachment:at_01JBAAAAAAAAAAAAAAAAAAAAAA\n)",
+   "refs": [
+    "at_01JBAAAAAAAAAAAAAAAAAAAAAA"
+   ]
+  },
+  {
+   "name": "reference, full",
+   "markdown": "![shot][r]\n\n[r]: attachment:at_01JBAAAAAAAAAAAAAAAAAAAAAA",
+   "refs": [
+    "at_01JBAAAAAAAAAAAAAAAAAAAAAA"
+   ]
+  },
+  {
+   "name": "reference, collapsed",
+   "markdown": "![r][]\n\n[r]: attachment:at_01JBAAAAAAAAAAAAAAAAAAAAAA",
+   "refs": [
+    "at_01JBAAAAAAAAAAAAAAAAAAAAAA"
+   ]
+  },
+  {
+   "name": "reference, shortcut",
+   "markdown": "![r]\n\n[r]: attachment:at_01JBAAAAAAAAAAAAAAAAAAAAAA",
+   "refs": [
+    "at_01JBAAAAAAAAAAAAAAAAAAAAAA"
+   ]
+  },
+  {
+   "name": "reference defined first, label read without case",
+   "markdown": "[Shot One]: attachment:at_01JBAAAAAAAAAAAAAAAAAAAAAA\n\n![x][shot one]",
+   "refs": [
+    "at_01JBAAAAAAAAAAAAAAAAAAAAAA"
+   ]
+  },
+  {
+   "name": "reference, definition in angle brackets with a title",
+   "markdown": "![x][r]\n\n[r]: <attachment:at_01JBAAAAAAAAAAAAAAAAAAAAAA> \"Before\"",
+   "refs": [
+    "at_01JBAAAAAAAAAAAAAAAAAAAAAA"
+   ]
+  },
+  {
+   "name": "reference, unknown label",
+   "markdown": "![x][nope]\n\n[r]: attachment:at_01JBAAAAAAAAAAAAAAAAAAAAAA",
+   "refs": []
+  },
+  {
+   "name": "reference, definition inside a fence defines nothing",
+   "markdown": "```\n[r]: attachment:at_01JBAAAAAAAAAAAAAAAAAAAAAA\n```\n\n![x][r]",
+   "refs": []
+  },
+  {
+   "name": "code span",
+   "markdown": "`![x](attachment:at_01JBAAAAAAAAAAAAAAAAAAAAAA)`",
+   "refs": []
+  },
+  {
+   "name": "code span of two backticks",
+   "markdown": "``![x](attachment:at_01JBAAAAAAAAAAAAAAAAAAAAAA) ` ``",
+   "refs": []
+  },
+  {
+   "name": "fenced code",
+   "markdown": "```\n![x](attachment:at_01JBAAAAAAAAAAAAAAAAAAAAAA)\n```",
+   "refs": []
+  },
+  {
+   "name": "fenced code with tildes and an info string",
+   "markdown": "~~~md\n![x](attachment:at_01JBAAAAAAAAAAAAAAAAAAAAAA)\n~~~",
+   "refs": []
+  },
+  {
+   "name": "indented code",
+   "markdown": "Text.\n\n    ![x](attachment:at_01JBAAAAAAAAAAAAAAAAAAAAAA)",
+   "refs": []
+  },
+  {
+   "name": "autolink",
+   "markdown": "<attachment:at_01JBAAAAAAAAAAAAAAAAAAAAAA>",
+   "refs": []
+  },
+  {
+   "name": "link",
+   "markdown": "[x](attachment:at_01JBAAAAAAAAAAAAAAAAAAAAAA)",
+   "refs": []
+  },
+  {
+   "name": "link by reference",
+   "markdown": "[x][r]\n\n[r]: attachment:at_01JBAAAAAAAAAAAAAAAAAAAAAA",
+   "refs": []
+  },
+  {
+   "name": "raw HTML image",
+   "markdown": "<img src=\"attachment:at_01JBAAAAAAAAAAAAAAAAAAAAAA\">",
+   "refs": []
+  },
+  {
+   "name": "bare in prose",
+   "markdown": "See attachment:at_01JBAAAAAAAAAAAAAAAAAAAAAA for the log.",
+   "refs": []
+  },
+  {
+   "name": "quoted in prose",
+   "markdown": "The id is \"attachment:at_01JBAAAAAAAAAAAAAAAAAAAAAA\".",
+   "refs": []
+  },
+  {
+   "name": "image inside an HTML block is read, since raw HTML is text",
+   "markdown": "<div>\n![x](attachment:at_01JBAAAAAAAAAAAAAAAAAAAAAA)\n</div>",
+   "refs": [
+    "at_01JBAAAAAAAAAAAAAAAAAAAAAA"
+   ]
+  },
+  {
+   "name": "image inside an HTML comment is read, since raw HTML is text",
+   "markdown": "<!-- ![x](attachment:at_01JBAAAAAAAAAAAAAAAAAAAAAA) -->",
+   "refs": [
+    "at_01JBAAAAAAAAAAAAAAAAAAAAAA"
+   ]
+  },
+  {
+   "name": "image inside a link's text",
+   "markdown": "[![x](attachment:at_01JBAAAAAAAAAAAAAAAAAAAAAA)](https://example.org/page)",
+   "refs": [
+    "at_01JBAAAAAAAAAAAAAAAAAAAAAA"
+   ]
+  },
+  {
+   "name": "not an id: too short",
+   "markdown": "![x](attachment:at_01JB)",
+   "refs": []
+  },
+  {
+   "name": "not an id: lower case",
+   "markdown": "![x](attachment:at_01jbaaaaaaaaaaaaaaaaaaaaaa)",
+   "refs": []
+  },
+  {
+   "name": "not an id: a letter outside the alphabet",
+   "markdown": "![x](attachment:at_01JBAAAAAAAAAAAAAAAAAAAAAU)",
+   "refs": []
+  },
+  {
+   "name": "another scheme",
+   "markdown": "![x](https://example.org/a.png)",
+   "refs": []
+  },
+  {
+   "name": "several, one twice",
+   "markdown": "![a](attachment:at_01JBAAAAAAAAAAAAAAAAAAAAAA) and ![b](attachment:at_01JBBBBBBBBBBBBBBBBBBBBBBB) and ![c](attachment:at_01JBAAAAAAAAAAAAAAAAAAAAAA)",
+   "refs": [
+    "at_01JBAAAAAAAAAAAAAAAAAAAAAA",
+    "at_01JBBBBBBBBBBBBBBBBBBBBBBB",
+    "at_01JBAAAAAAAAAAAAAAAAAAAAAA"
+   ]
+  },
+  {
+   "name": "in a table cell",
+   "markdown": "| a | b |\n|---|---|\n| ![x](attachment:at_01JBAAAAAAAAAAAAAAAAAAAAAA) | y |",
+   "refs": [
+    "at_01JBAAAAAAAAAAAAAAAAAAAAAA"
+   ]
+  },
+  {
+   "name": "in a quoted list",
+   "markdown": "> - ![x](attachment:at_01JBAAAAAAAAAAAAAAAAAAAAAA)\n> - ![y](attachment:at_01JBBBBBBBBBBBBBBBBBBBBBBB)",
+   "refs": [
+    "at_01JBAAAAAAAAAAAAAAAAAAAAAA",
+    "at_01JBBBBBBBBBBBBBBBBBBBBBBB"
+   ]
+  },
+  {
+   "name": "escaped bang is a link",
+   "markdown": "\\![x](attachment:at_01JBAAAAAAAAAAAAAAAAAAAAAA)",
+   "refs": []
+  },
+  {
+   "name": "escaped bracket in the alt",
+   "markdown": "![a\\]b](attachment:at_01JBAAAAAAAAAAAAAAAAAAAAAA)",
+   "refs": [
+    "at_01JBAAAAAAAAAAAAAAAAAAAAAA"
+   ]
+  },
+  {
+   "name": "brackets in the alt",
+   "markdown": "![a [b] c](attachment:at_01JBAAAAAAAAAAAAAAAAAAAAAA)",
+   "refs": [
+    "at_01JBAAAAAAAAAAAAAAAAAAAAAA"
+   ]
+  },
+  {
+   "name": "emphasis and code in the alt",
+   "markdown": "![*a* `b`](attachment:at_01JBAAAAAAAAAAAAAAAAAAAAAA)",
+   "refs": [
+    "at_01JBAAAAAAAAAAAAAAAAAAAAAA"
+   ]
+  },
+  {
+   "name": "in strikethrough",
+   "markdown": "~~![x](attachment:at_01JBAAAAAAAAAAAAAAAAAAAAAA)~~",
+   "refs": [
+    "at_01JBAAAAAAAAAAAAAAAAAAAAAA"
+   ]
+  },
+  {
+   "name": "in a heading",
+   "markdown": "# ![x](attachment:at_01JBAAAAAAAAAAAAAAAAAAAAAA)",
+   "refs": [
+    "at_01JBAAAAAAAAAAAAAAAAAAAAAA"
+   ]
+  },
+  {
+   "name": "after a colon",
+   "markdown": "see:![x](attachment:at_01JBAAAAAAAAAAAAAAAAAAAAAA)",
+   "refs": [
+    "at_01JBAAAAAAAAAAAAAAAAAAAAAA"
+   ]
+  },
+  {
+   "name": "a definition's title is never read",
+   "markdown": "[r]: https://example.org \"![x](attachment:at_01JBAAAAAAAAAAAAAAAAAAAAAA)\"",
+   "refs": []
+  },
+  {
+   "name": "an unquoted word after the destination",
+   "markdown": "![x](attachment:at_01JBAAAAAAAAAAAAAAAAAAAAAA extra)",
+   "refs": []
+  },
+  {
+   "name": "line breaks as CRLF",
+   "markdown": "![x][r]\r\n\r\n[r]: attachment:at_01JBAAAAAAAAAAAAAAAAAAAAAA\r\n",
+   "refs": [
+    "at_01JBAAAAAAAAAAAAAAAAAAAAAA"
+   ]
+  },
+  {
+   "name": "an escaped underscore in the destination",
+   "markdown": "![x](attachment:at\\_01JBAAAAAAAAAAAAAAAAAAAAAA)",
+   "refs": [
+    "at_01JBAAAAAAAAAAAAAAAAAAAAAA"
+   ]
+  },
+  {
+   "name": "an entity in the destination",
+   "markdown": "![x](attachment&#58;at_01JBAAAAAAAAAAAAAAAAAAAAAA)",
+   "refs": [
+    "at_01JBAAAAAAAAAAAAAAAAAAAAAA"
+   ]
+  },
+  {
+   "name": "an address written out, then a space",
+   "markdown": "https://example.org/ ![x](attachment:at_01JBAAAAAAAAAAAAAAAAAAAAAA)",
+   "refs": [
+    "at_01JBAAAAAAAAAAAAAAAAAAAAAA"
+   ]
+  },
+  {
+   "name": "in a nested list after a code block",
+   "markdown": "- one\n\n      code ![x](attachment:at_01JBAAAAAAAAAAAAAAAAAAAAAA)\n\n- ![y](attachment:at_01JBBBBBBBBBBBBBBBBBBBBBBB)",
+   "refs": [
+    "at_01JBBBBBBBBBBBBBBBBBBBBBBB"
+   ]
+  },
+  {
+   "name": "a summary as the upgrade world writes it",
+   "markdown": "Quoted: `![x](attachment:at_01JBAAAAAAAAAAAAAAAAAAAAAA)`.\n\nBare: attachment:at_01JBBBBBBBBBBBBBBBBBBBBBBB in prose.\n\n![shot](attachment:at_01JBCCCCCCCCCCCCCCCCCCCCCC)",
+   "refs": [
+    "at_01JBCCCCCCCCCCCCCCCCCCCCCC"
+   ]
+  }
+ ]
+}

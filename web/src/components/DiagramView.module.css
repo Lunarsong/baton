@@ -1,0 +1,174 @@
+/* A diagram drawn from text (BAT-148): its box on --surface with the
+   hairline, the drawing in the theme's colours through these classes only
+   (no colour is written into the SVG), and the caption under it: the title
+   at the left, "Diagram from text · Show the text" at the right. */
+.figure {
+  min-width: 0;
+  margin: 0;
+}
+
+.wrap {
+  padding: 14px 12px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow-x: auto;
+}
+
+.svg {
+  display: block;
+  max-width: none;
+  margin: 0 auto;
+  overflow: visible;
+  font-family: inherit;
+}
+
+.node rect,
+.node polygon,
+.node circle {
+  fill: var(--surface-2);
+  stroke: var(--border-strong);
+  stroke-width: 1.2;
+}
+
+.node text {
+  fill: var(--text);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.start,
+.bar {
+  fill: var(--text-muted);
+}
+
+.endRing {
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-width: 1.3;
+}
+
+.line {
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-width: 1.3;
+}
+
+.dotted .line {
+  stroke-dasharray: 4 3;
+}
+
+.thick .line {
+  stroke-width: 2.4;
+}
+
+.head {
+  fill: var(--text-muted);
+}
+
+.openHead {
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-width: 1.3;
+}
+
+.dot {
+  fill: var(--surface);
+  stroke: var(--text-muted);
+  stroke-width: 1.3;
+}
+
+.label rect {
+  fill: var(--surface);
+}
+
+.label text,
+.frame text {
+  fill: var(--text-muted);
+  font-size: 12px;
+}
+
+.message text {
+  fill: var(--text);
+  font-size: 12px;
+}
+
+.note rect {
+  fill: var(--warning-bg);
+  stroke: var(--border-strong);
+  stroke-width: 1;
+}
+
+.note text {
+  fill: var(--text);
+  font-size: 12px;
+}
+
+.noteLink {
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+}
+
+.lifeline {
+  stroke: var(--border-strong);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.frameBox {
+  fill: none;
+  stroke: var(--border-strong);
+  stroke-width: 1;
+}
+
+.tab {
+  fill: var(--surface-2);
+  stroke: var(--border-strong);
+  stroke-width: 1;
+}
+
+.frame .keyword {
+  fill: var(--text);
+  font-weight: 650;
+}
+
+.split {
+  stroke: var(--border-strong);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+}
+
+.caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+  margin-top: 8px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text);
+}
+
+.from {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.text pre {
+  margin: 10px 0 0;
+}

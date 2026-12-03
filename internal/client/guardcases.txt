@@ -1,0 +1,54 @@
+# Guard cases for the HTTP client: each guard switched off, and the test that
+# must then fail. scripts/guard-check.sh discovers this file.
+#
+# The client uses no database, so ENGINE is "none".
+#
+# EXPECT ENGINE GUARDS PACKAGE TEST
+
+# Appendix A11: retry the problem documents the server marks retryable,
+# honouring its wait, and never a 409.
+fail none client_retry ./internal/client TestRetriesRetryable
+fail none client_retry_after ./internal/client TestRetriesRetryable
+fail none client_retry_after ./internal/client TestRetryWaits
+fail none client_no_retry_409 ./internal/client TestNeverRetries409
+fail none client_only_marked ./internal/client TestRetriesOnlyMarked
+
+# A credential never follows a redirect.
+fail none client_no_redirects ./internal/client TestNoRedirects
+
+# The CLI refuses a plain-HTTP server that is not on this host (security
+# review).
+fail none client_plain_http ./internal/client TestPlainHTTPRefused
+
+# Appendix A11: when the caller's context ends while the client waits to
+# retry, the client returns the context's error with the last answer, so
+# a time-out is not taken for a retryable refusal whose retries were spent.
+fail none client_ctx_error ./internal/client TestRetryWaitCutShort
+
+# A11 (finding cli-timeout-exit-unreachable): a wait to retry that would pass
+# the caller's deadline is not made, and the time-out is an error with the
+# last answer, not a refusal whose retries were spent.
+fail none client_deadline_error ./internal/client TestRetryStopsAtTheDeadline
+
+# Hosting step, plan section 2.3: a Cloudflare Access token's headers go to
+# its own https origin only, on every request, and never after a redirect,
+# whatever HTTP client the caller passes.
+fail none client_access_origin ./internal/client TestAccessHeadersOnlyToTheirOrigin
+
+# BAT-24: a client that speaks HTTP/1.1 only for its Access token offers only
+# http/1.1 in the TLS handshake, so a server that prefers h2, as Cloudflare's
+# edge does, answers in HTTP/1.1. With the guard off, the client that trusts
+# the system's authorities offers h2 and reads the h2 answer as a malformed
+# HTTP/1.1 response.
+fail none client_access_alpn ./internal/client TestAccessClientSpeaksHTTP1
+
+# Hosting step, plan section 5 (G8): a proxy's error page is retried on a
+# read and on a keyed write, never on a write without a key, and never as a
+# 524 on a long-poll.
+fail none client_edge_retry ./internal/client TestEdgeErrorsRetried
+fail none client_edge_unkeyed_write ./internal/client TestEdgeErrorOnUnkeyedWriteNotRetried
+fail none client_edge_poll_524 ./internal/client TestEdge524OnLongPollNotRetried
+
+# Hosting step, review round 2: a 2xx answer that is not application/json,
+# such as the page of a proxy that inspects https, is not Baton's success.
+fail none client_edge_2xx ./internal/client TestEdge2xxNotJSON

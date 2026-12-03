@@ -1,0 +1,153 @@
+/* The whole text and New document (docs/design/blend/doc-edit.css: .de-page,
+   .de-main, .de-aside, .de-title-in); the editor, note and actions take the
+   section editor's rules (SectionEdit.module.css). */
+
+/* The page's title at the document's size (design-docs.css .d-title). */
+.dTitle {
+  font-size: 28px;
+  line-height: 34px;
+  font-weight: 850;
+  letter-spacing: -0.01em;
+}
+@media (max-width: 699px) {
+  .dTitle {
+    font-size: 24px;
+    line-height: 30px;
+  }
+}
+
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 220px;
+  gap: 32px;
+  align-items: start;
+}
+.single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.main {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  max-width: 880px;
+}
+.short {
+  max-width: 720px;
+}
+
+.titleIn input {
+  font-size: 20px;
+  font-weight: 800;
+}
+.headIn input {
+  font-size: 19px;
+  font-weight: 850;
+}
+
+.grow {
+  flex: 1 1 240px;
+}
+
+.aside {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-muted);
+}
+.sideH {
+  margin: 0;
+  padding: 0 8px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 800;
+  color: var(--text-muted);
+}
+.found {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.found a {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 20px;
+  text-decoration: none;
+}
+.found a:hover {
+  background: var(--row-hover);
+  color: var(--text);
+}
+.found a[aria-current] {
+  background: var(--surface-2);
+  font-weight: 750;
+}
+.n {
+  color: var(--text-faint);
+  font-family: var(--mono);
+  font-size: 12px;
+}
+.c {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.asideNote {
+  margin: 0;
+  padding: 0 8px;
+}
+
+.mine {
+  display: grid;
+  gap: 8px;
+}
+
+.instead {
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+/* A 32-pixel target with a mouse, 44 on a phone or touch, as the house's link buttons; the margins keep the line. */
+.instead a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  margin-block: -7px;
+}
+
+@media (max-width: 699px), (pointer: coarse) {
+  .instead a {
+    min-height: 44px;
+    margin-block: -13px;
+  }
+}
+
+@media (max-width: 999px) {
+  .page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .aside {
+    display: none;
+  }
+}

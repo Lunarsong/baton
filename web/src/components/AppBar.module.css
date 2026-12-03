@@ -1,0 +1,494 @@
+/*
+ * The app bar, as the blend draws it (.appbar): one quiet 56-pixel bar and
+ * nothing above or around it (R110 as R122 keeps it), a touch see-through
+ * (--appbar-bg) with a blur over what scrolls under it. The brand's square
+ * and the Dashboard's count are its only fills; the page you are on is a quiet
+ * neutral step with a hairline, never a coloured line.
+ */
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: var(--appbar-h);
+  padding: 0 20px;
+  border-bottom: 1px solid var(--border);
+  background: var(--appbar-bg);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+/* The brand: its square in the accent's fill, then "Baton" at 16 and 850,
+   a 44-pixel target. */
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 850;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+}
+
+.brand:hover {
+  color: var(--text);
+}
+
+.mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  background: var(--accent-fill);
+  color: var(--on-accent);
+}
+
+.mark > svg {
+  stroke-width: 2;
+}
+
+.divider {
+  flex: none;
+  width: 1px;
+  height: 24px;
+  background: var(--border);
+}
+
+.switcher {
+  min-width: 0;
+}
+
+/* The nav: words only, at 14 and 700. It keeps its width: where the bar
+   has no room, the switcher's name gives way, then its links tighten, then
+   it folds behind Menu (below), so nothing runs under the bar's right side. */
+.nav {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  margin-left: 6px;
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 34px;
+  padding: 0 var(--space-3);
+  border-radius: 9px;
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.link:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+/* The page you are on: the nav's quiet neutral fill and a hairline. */
+.active,
+.active:hover {
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--border);
+  color: var(--text);
+}
+
+.navCount {
+  min-width: 20px;
+  height: 18px;
+}
+
+/* Between the pages everyone has and the pages only some viewers have. */
+.navSep {
+  flex: none;
+  width: 1px;
+  height: 20px;
+  margin: 0 6px;
+  background: var(--border);
+}
+
+.spacer {
+  flex: 1;
+}
+
+/* Keyboard shortcuts: a quiet icon button, as the kit's ghost button. */
+.help {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-h);
+  height: var(--control-h);
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.help:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+/* The account (the blend's .me): its face and handle at 14 and 700, and
+   its menu under it. */
+.account {
+  position: relative;
+  display: inline-flex;
+}
+
+.me {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 36px;
+  padding: 0 var(--space-2) 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.me:hover,
+.me[aria-expanded='true'] {
+  background: var(--surface-2);
+}
+
+.meChevron {
+  color: var(--text-muted);
+}
+
+/* A long handle is cut, never the bar: the whole handle is the button's name. */
+.handle {
+  max-width: 16ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The account's menu (the blend's .popover.menu): under its button, on
+   --elev-2, its items 14 at 650. */
+.menu {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  right: 0;
+  z-index: 30;
+  display: grid;
+  gap: 2px;
+  width: max-content;
+  min-width: 220px;
+  max-width: min(320px, calc(100vw - 32px));
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--elev-2);
+  text-align: left;
+}
+
+.menuItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--control-h-sm);
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.menuItem:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+/* The page you are on, in either menu: the nav's neutral fill and a
+   hairline (the blend's [aria-current='page']). */
+.menuItem[aria-current='page'],
+.navmenuItem[aria-current='page'] {
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+/* Forced colours drop the fill and the hairline: the page you are on, in
+   the bar and in either menu, keeps the system's highlight edge, as the
+   kit's chosen tab and chip do. */
+@media (forced-colors: active) {
+  .active,
+  .menuItem[aria-current='page'],
+  .navmenuItem[aria-current='page'] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
+/* An item with a second line: what the page holds. */
+.mi {
+  display: grid;
+  min-width: 0;
+  padding: 6px 0;
+}
+
+.miHint {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: 400;
+  line-height: var(--line-sm);
+}
+
+/* Shown where the nav folds behind Menu only (below). */
+.needsShort,
+.menuBox {
+  display: none;
+}
+
+/* The Dashboard's count in the bar below 1,100 pixels (the blend's
+   .needs-short): its own 44-pixel control with the inbox mark, 15 at 800,
+   no fill at rest; the nav's neutral fill only on its own page. It never
+   folds into Menu (slice 2c plan, section 0), and never wraps: the
+   switcher's name gives way first. */
+.needsShort {
+  flex: none;
+  white-space: nowrap;
+  align-items: center;
+  gap: var(--space-2);
+  height: 44px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-size: var(--text-md);
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.needsShort:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+/* Menu (the blend's .menu-btn): its mark and its word at 15 and 700. */
+.menuButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-width: 44px;
+  height: 44px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-md);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.menuButton:hover {
+  background: var(--surface-2);
+}
+
+.menuButton[aria-expanded='true'] {
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+/* Menu's list (the blend's .navmenu): under the bar at its right, on
+   --elev-2, every row a 44-pixel target. */
+.navmenu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: var(--space-3);
+  z-index: 30;
+  display: grid;
+  gap: 2px;
+  width: 300px;
+  max-width: calc(100vw - 24px);
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--elev-2);
+}
+
+.navmenuItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-md);
+  font-weight: 700;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.navmenuItem:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.navmenuItem > kbd {
+  margin-left: auto;
+}
+
+.navmenuSep {
+  height: 1px;
+  margin: var(--space-1) 6px;
+  background: var(--border);
+}
+
+/* Keyboard shortcuts and its rule, where there is a keyboard. */
+.keysGroup {
+  display: contents;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .keysGroup {
+    display: none;
+  }
+}
+
+/* From 1,100 pixels the bar measures what fits as it lays out (AppBar.tsx's
+   useFit, R372), whatever the width, the workspace's key, the handle or the
+   count: the whole bar as above; else (data-fit "tight") the links tighten
+   (BAT-144); else (data-fit "fold") the nav folds behind Menu, as below
+   1,100. In each the switcher's name shows, cut short with an ellipsis
+   where the bar needs the room. */
+@media (min-width: 1100px) {
+  .bar[data-fit='tight'] .link {
+    padding: 0 var(--space-2);
+  }
+
+  .bar[data-fit='fold'] {
+    gap: var(--space-1);
+    padding: 0 var(--space-3);
+  }
+
+  .bar[data-fit='fold'] .brandText,
+  .bar[data-fit='fold'] .divider,
+  .bar[data-fit='fold'] .nav,
+  .bar[data-fit='fold'] .help,
+  .bar[data-fit='fold'] .account {
+    display: none;
+  }
+
+  .bar[data-fit='fold'] .brand {
+    min-width: 44px;
+    justify-content: center;
+  }
+
+  .bar[data-fit='fold'] .needsShort {
+    display: inline-flex;
+  }
+
+  .bar[data-fit='fold'] .menuBox {
+    display: contents;
+  }
+}
+
+/* The bar never widens the page (an operator's nav is the longest): below
+   1,100 pixels the nav folds behind Menu, and the bar keeps the mark, the
+   switcher, the Dashboard's count and Menu. */
+@media (max-width: 1099px) {
+  .bar {
+    gap: var(--space-1);
+    padding: 0 var(--space-3);
+  }
+
+  .brandText,
+  .divider,
+  .nav,
+  .help,
+  .account {
+    display: none;
+  }
+
+  .brand {
+    min-width: 44px;
+    justify-content: center;
+  }
+
+  .needsShort {
+    display: inline-flex;
+  }
+
+  .menuBox {
+    display: contents;
+  }
+}
+
+/* A phone: the bar's own gutters, and Menu's list spans the screen under
+   the bar. */
+@media (max-width: 699px) {
+  .bar {
+    padding: 0 var(--space-2) 0 10px;
+  }
+
+  .navmenu {
+    top: 100%;
+    right: 0;
+    left: 0;
+    width: auto;
+    max-width: none;
+    padding: var(--space-2);
+    border-width: 0 0 1px;
+    border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  }
+}
+
+/* A narrow phone: Menu shows its mark, its word kept for screen readers. */
+@media (max-width: 479px) {
+  .menuButton {
+    width: 44px;
+    padding: 0;
+  }
+
+  /* The Dashboard keeps its words whole beside a workspace's five-letter
+     key, and the switcher keeps its tile whole at 390. */
+  .needsShort {
+    gap: 6px;
+    padding: 0 6px;
+  }
+
+  .menuWord {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+}

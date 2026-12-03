@@ -1,0 +1,232 @@
+# Person-only sites and what opens each to a coordinator, read by
+# TestPersonOnlySitesClassified (coordinators, design section 7).
+# A call site: <file under internal> <enclosing function> <callee> <count> <class>.
+# A comparison site: <file under internal> <enclosing function> <KindHuman
+# or CredWebSession> <count> <class>; a Kind and a Cred test in one
+# expression count once each.
+# An operation: spec <name> <admin|operator|floor access> <class>.
+# Classes: power:<key> (keys joined by / when one check serves several
+# powers), power:edge (the move's own power, EdgePower), na (the
+# comparison shapes a result or an agent's own rule, and keeps nothing a
+# person's), admin (opened by Admin, a person's or an agent's, never by
+# being a coordinator; core.AdminAgentOpens), closed
+# (stays a person's). A row
+# counting several sites gives one class per site, joined by +, in source
+# order.
+
+# The floor's own helpers: no bypass inside them (design section 5).
+core/cmd.go Cmd.RequireHuman .RequireHumanOr 1 closed
+core/cmd.go Cmd.RequireHumanOr problem.HumanOnly 2 closed+closed
+core/coordinator.go Cmd.ForPeople problem.HumanOnly 1 closed
+core/stages.go Engine.floorRefusal problem.HumanOnly 1 admin
+
+# Moves (L1a).
+ticket/transition.go transitionWith .RequireHumanOr 1 power:edge
+ticket/transition.go transitionWith .RequireHuman 4 power:edge+power:pass_waits+power:pass_wip+power:pass_review
+# arcMove: the agent branch returns before RequireHuman, so that call is
+# a person's alone; an agent's drop past arcs_approve opens by the move's
+# power (transition.go ignores arcMove's refusal for an opened move).
+ticket/arcs.go arcMove .RequireHuman 1 closed
+ticket/arcs.go arcMove KindHuman 1 power:edge
+ticket/create.go createHandler .RequireHuman 1 closed
+ticket/update.go updateHandler .RequireHuman 2 closed+closed
+
+# Waits and claims (L1a).
+wait/handlers.go cancelHandler .ForPeople 1 power:cancel_wait
+claim/end.go breakHandler .ForPeople 1 power:break_claim
+claim/end.go takeoverHandler problem.HumanOnly 1 closed
+
+# Decisions: ratification stays a person's (D42 B); answering is L2's.
+decision/answer.go authorizeAnswer problem.HumanOnlyDecision 2 closed+closed
+decision/answer.go authorizeAnswer problem.HumanOnly 1 closed
+decision/share.go shareRules problem.HumanOnlyDecision 1 closed
+decision/authority.go judge.humanOnly problem.HumanOnly 1 power:decisions
+decision/authority.go judge.humanOnlyDecision problem.HumanOnlyDecision 1 power:decisions
+decision/lifecycle.go recordHandler problem.HumanOnlyDecision 1 closed
+
+# Proposals and docs.
+proposal/hook.go floorRefusal problem.HumanOnly 2 power:proposals+power:proposals
+doc/core.go saveDoc .RequireHuman 1 closed
+
+# Admin operations: opened by Admin (L1b).
+spec agent.get admin closed
+spec agent.list admin closed
+spec config.change admin admin
+spec connection.add admin admin
+spec connection.add_workspace admin admin
+spec connection.reissue_code admin admin
+spec connection.revoke admin admin
+spec connection.update admin admin
+spec connection.update_batch admin admin
+spec enrolment.approve admin admin
+spec enrolment.deny admin admin
+spec grant.create admin admin
+spec grant.revoke admin admin
+spec lint_allow.add admin admin
+spec lint_allow.remove admin admin
+spec lint_allow.update admin admin
+spec lint_rule.add admin admin
+spec lint_rule.remove admin admin
+spec lint_rule.update admin admin
+spec member.add admin admin
+spec member.remove admin admin
+spec member.update admin admin
+spec person.get admin closed
+spec person.list admin closed
+spec redaction.apply admin admin
+spec redaction.plan admin admin
+spec workspace.storage admin admin
+spec template.activate floor writer admin
+spec template.edit floor writer admin
+spec template.retire floor writer admin
+
+# Operator operations: never an agent's.
+spec admin.storage operator closed
+spec agent.create operator closed
+spec agent.update operator closed
+spec person.create operator closed
+spec person.reset_link operator closed
+spec person.update operator closed
+spec security_event.list operator closed
+spec workspace.archive operator closed
+spec workspace.create operator closed
+spec workspace.restore operator closed
+
+# A person's own account, sign-in and views.
+spec auth.logout floor self closed
+spec auth.session floor self closed
+spec connection.confirm floor self closed
+spec connection.get floor self closed
+spec connection.list floor self closed
+spec doc.prefs floor self closed
+spec enrolment.get floor self closed
+spec enrolment.list floor self closed
+spec me.password_change floor self closed
+spec me.signins floor self closed
+spec me.update floor self closed
+spec notification.list floor self closed
+spec read_marker.set floor self closed
+spec finished.dismiss floor self closed
+spec session.revoke floor self closed
+spec token.create floor self closed
+spec token.get floor self closed
+spec token.list floor self closed
+spec token.revoke floor self closed
+spec attachment.page_link floor viewer closed
+spec view.delete floor viewer closed
+spec view.list floor viewer closed
+spec view.save floor viewer closed
+
+# Writer operations kept on the floor.
+spec decision.reclassify floor writer closed
+spec decision.record floor writer closed
+spec doc.agent.set floor writer closed
+spec doc.ask floor writer closed
+spec doc.restore floor writer closed
+spec doc.still_right floor writer closed
+
+# Comparisons of the caller's kind or credential (design section 7).
+# The floor's own helpers.
+core/cmd.go Cmd.RequireHumanOr CredWebSession 1 closed
+core/cmd.go Cmd.RequireHumanOr KindHuman 1 closed
+core/coordinator.go Cmd.ForPeople CredWebSession 1 closed
+core/coordinator.go Cmd.ForPeople KindHuman 1 closed
+# Opened by a power (L1a): a coordinator's approve records the approval
+# wait as approved; it closes an external wait by hand; evaluate's
+# confirms pass for a coordinator with the guard's power.
+wait/add.go source.Moved CredWebSession 1 power:edge
+wait/add.go source.Moved KindHuman 1 power:edge
+wait/handlers.go closeHandler KindHuman 1 power:close_external
+workflow/evaluate.go Mover.passes KindHuman 1 power:pass_waits/pass_wip/pass_review
+# L2's: proposals and decisions, and a coordinator's needs.get rows.
+proposal/hook.go hook.Consume CredWebSession 2 power:proposals+closed
+proposal/hook.go hook.Consume KindHuman 2 power:proposals+closed
+proposal/read.go listProposals CredWebSession 1 power:proposals
+proposal/read.go listProposals KindHuman 1 power:proposals
+decision/authority.go judge.human KindHuman 1 power:decisions
+decision/authority.go judge.web CredWebSession 1 closed
+needs/get.go needsGet KindHuman 3 na+power:decisions/proposals+na
+needs/get.go checkRows KindHuman 1 na
+# A person's alone: taking over a person's claim, reopening another's
+# decision, another's item, assignees set by a claim, a confidential
+# lint pattern.
+claim/end.go takeoverHandler KindHuman 1 closed
+decision/lifecycle.go reopenHandler KindHuman 1 closed
+item/handlers.go updateHandler KindHuman 2 na+closed
+item/settle.go settleHandler KindHuman 1 closed
+ticket/claimassign.go AssignClaimer KindHuman 1 closed
+workspace/lint.go lintRuleView CredWebSession 1 closed
+# Shapes a result or an agent's own rule.
+claim/run.go runOf KindHuman 1 na
+claim/take.go moveToShape KindHuman 1 na
+claim/take.go newClaim KindHuman 1 na
+claim/unmoved.go claimedUnmovedWarning KindHuman 1 na
+item/settle.go settle KindHuman 1 na
+needs/get.go askedRows KindHuman 1 na
+needs/marker.go setMarker KindHuman 1 na
+proposal/create.go mayProposeFocus KindHuman 1 na
+proposal/create.go webFocusOnly CredWebSession 1 na
+ticket/arcpictures.go picturesEdit KindHuman 1 na
+ticket/assigner.go mayEnter KindHuman 2 na+na
+ticket/assignrequest.go requestApply KindHuman 1 na
+ticket/transition.go moved KindHuman 1 na
+wait/handlers.go isParty KindHuman 1 na
+
+# Helpers that take the caller as an Actor parameter: the caller's kind
+# or credential shapes a read, a word or an agent's own rule (na), keeps
+# a person's view or act (closed), or is opened by the power named.
+core/archived.go Actor.ReadsArchived CredWebSession 1 na
+core/archived.go Actor.ReadsArchived KindHuman 1 na
+core/cmd.go Actor.Describe CredWebSession 1 na
+core/cmd.go Actor.Describe KindHuman 1 na
+core/cmd.go Engine.WhoCan CredWebSession 1 na
+core/cmd.go Engine.WhoCan KindHuman 2 na+na
+core/cmd.go Engine.heldRoles KindHuman 1 na
+core/events.go wtx.humanLabels KindHuman 1 na
+core/stages.go Actor.ActsOnAnyProposal CredWebSession 1 closed
+core/stages.go Actor.ActsOnAnyProposal KindHuman 1 closed
+core/stages.go Engine.admit KindHuman 1 closed
+core/stages.go credKind KindHuman 1 na
+decision/answer.go clientOf CredWebSession 1 na
+decision/digest.go DigestAnswers KindHuman 1 na
+digest/digest.go claimsOf KindHuman 1 na
+entry/append.go heldRoles KindHuman 1 na
+entry/setstate.go askedOf KindHuman 1 power:questions
+feed/filter.go audience KindHuman 2 na+na
+focus/claimcheck.go ClaimCheck KindHuman 1 na
+focus/handlers.go allowed KindHuman 1 closed
+focus/ready.go ReadyFilter KindHuman 1 na
+identity/grant.go grantVisible CredWebSession 1 closed
+identity/permissions.go sessionDetail KindHuman 1 closed
+identity/session.go sessionVisible CredWebSession 1 closed
+identity/session.go svc.listSessions CredWebSession 1 closed
+needs/needs.go partyOf KindHuman 1 na
+needs/notify.go partiesOf KindHuman 1 na
+needs/source.go source.OwedByMe KindHuman 1 na
+proposal/create.go proposesFocus KindHuman 1 na
+proposal/life.go denyHandler .ForPeople 1 power:proposals
+proposal/life.go denyHandler CredWebSession 1 power:proposals
+proposal/life.go denyHandler KindHuman 1 power:proposals
+proposal/read.go canApprove CredWebSession 1 power:proposals
+proposal/read.go canApprove KindHuman 1 power:proposals
+proposal/read.go ownWebFocus CredWebSession 1 closed
+proposal/read.go ownWebFocus KindHuman 1 closed
+proposal/read.go reads CredWebSession 1 power:proposals
+proposal/read.go reads KindHuman 1 power:proposals
+# Approver: whom Done for you shows a proposal's approval to, a read's
+# result.
+proposal/coordinator.go Approver KindHuman 1 na
+ticket/digest.go nextMove KindHuman 1 na
+ticket/model.go heldRoles KindHuman 1 na
+ticket/model.go isWeb CredWebSession 1 closed
+ticket/model.go isWeb KindHuman 1 closed
+ticket/ready.go takerRole KindHuman 2 na+na
+ticket/reviewneeds.go actsAsPerson KindHuman 1 na
+ticket/sinceseen.go sinceSeen KindHuman 1 na
+wait/owing.go source.TicketsOwed KindHuman 1 na
+workspace/config.go grantViewOf CredWebSession 1 closed
+# Approve by review's reads: the Finished rows and the approval view a
+# person sees; they gate nothing a person alone may do.
+needs/finished.go finishedRows KindHuman 1 na
+ticket/byreview.go FinishedOf KindHuman 1 na
+ticket/byreview.go approvalView KindHuman 1 na

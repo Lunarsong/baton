@@ -1,0 +1,98 @@
+/* Diff (templates.md, The kit's two parts): mono lines marked + and − in
+   words and in tone; unchanged parts folded; two columns on a desktop, one
+   on a phone; "And n more changes" with Show all. */
+.diff {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: var(--text-sm);
+  line-height: var(--line-sm);
+}
+.diff th {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-muted);
+  font-weight: 700;
+  text-align: left;
+}
+.diff td {
+  padding: 4px 10px;
+  border-top: 1px solid var(--border);
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.diff code,
+.one code {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: var(--mono);
+  font-size: 12.5px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.one code.line {
+  padding: 2px 8px;
+}
+.path {
+  width: 28%;
+}
+.plus {
+  background: var(--success-bg);
+}
+.minus {
+  background: var(--danger-bg);
+}
+.sign {
+  display: inline-block;
+  width: 1.2em;
+  font-family: var(--mono);
+  font-weight: 700;
+}
+.fold td {
+  color: var(--text-muted);
+  font-style: italic;
+  text-align: center;
+}
+.none {
+  color: var(--text-faint);
+}
+.one {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.one > li {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.one .line {
+  display: block;
+  border-radius: var(--radius-xs);
+}
+.one .foldLine {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-style: italic;
+}
+.pathLine {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--text-muted);
+}
+.foot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+.empty {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}

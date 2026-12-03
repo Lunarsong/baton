@@ -1,0 +1,609 @@
+/* ImageViewer and ImageCompare (slice-4.css's .iview and .icmp): one picture
+   at its own shape, fitted to the stage, or two side by side; one close;
+   no answer and no move. On a phone they fill the screen, Back their one
+   close. */
+
+.dialog {
+  width: min(1100px, calc(100vw - 48px));
+  max-width: none;
+  height: min(820px, calc(100dvh - 48px));
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  overflow: visible;
+}
+.dialog::backdrop {
+  background: var(--backdrop);
+}
+/* Full screen: a phone's viewer always; a desktop's with Full screen
+   pressed, which keeps the desktop's layout, edge to edge. */
+.dialog.full,
+.dialog.fill {
+  width: 100vw;
+  height: 100dvh;
+  max-width: 100vw;
+  max-height: 100dvh;
+  margin: 0;
+}
+.fill .iview {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.iview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  height: 100%;
+  min-height: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--elev-3);
+  overflow: hidden;
+}
+.cmp {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 12px 12px 20px;
+  border-bottom: 1px solid var(--border);
+}
+.head > button {
+  flex: none;
+}
+.title {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.eyebrow {
+  display: block;
+  font-size: var(--text-sm);
+  line-height: var(--line-sm);
+  font-weight: 700;
+  color: var(--text-muted);
+}
+.title h2 {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 19px;
+  line-height: 26px;
+  font-weight: 850;
+}
+.cap {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-muted);
+}
+.modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* The stage's one row and the picture's box are definite, so the picture's
+   max-height of 100% is the stage's: fitted above the strip and the foot. */
+.stage {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  min-height: 0;
+  padding: 16px;
+  background: var(--surface-2);
+}
+.img {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  align-self: stretch;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+}
+.img > img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  object-fit: contain;
+}
+/* Actual size: the picture at its own pixels, the stage scrolling. */
+.actual {
+  place-items: start;
+  overflow: auto;
+}
+.actual > img {
+  max-width: none;
+  max-height: none;
+}
+
+/* A picture with callouts (BAT-148): the picture and its pins in a size
+   container, "Callouts · n" in a card beside it, under it on a phone. */
+.marked {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(200px, 280px);
+  align-items: center;
+  align-self: stretch;
+  gap: 24px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.pinStage {
+  container-type: size;
+}
+
+.pinStage > span > img {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.actual.pinStage {
+  container-type: normal;
+}
+
+.actual.pinStage > span {
+  width: auto;
+  height: auto;
+}
+
+.actual.pinStage > span > img {
+  width: auto;
+  height: auto;
+}
+
+.marks {
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.marks h3 {
+  margin: 0 0 12px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 20px;
+}
+
+.full .marked {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 12px;
+}
+.off {
+  display: grid;
+  place-items: center;
+  gap: 4px;
+  min-height: 200px;
+  color: var(--text-muted);
+  font-weight: 750;
+  text-align: center;
+}
+.step {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  justify-content: center;
+}
+
+/* The picture's ground: the page's light, a dark one, or a checker for a
+   picture with clear parts (C5). */
+.bgDark {
+  background: color-mix(in srgb, var(--text) 92%, var(--surface));
+}
+:global([data-theme='dark']) .bgDark {
+  background: var(--bg);
+}
+.bgCheck {
+  background-color: var(--surface);
+  background-image: linear-gradient(45deg, var(--surface-3) 25%, transparent 25%, transparent 75%, var(--surface-3) 75%), linear-gradient(45deg, var(--surface-3) 25%, transparent 25%, transparent 75%, var(--surface-3) 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 8px 8px;
+}
+
+/* The set's strip: the one showing marked in the text's colour, never the accent. */
+.strip {
+  display: flex;
+  justify-content: safe center;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 16px;
+  border-top: 1px solid var(--border);
+  background: var(--surface-2);
+  list-style: none;
+  overflow-x: auto;
+}
+.strip > li {
+  flex: none;
+}
+.strip button,
+.strip .stripOff {
+  display: block;
+  flex: none;
+  width: 80px;
+  height: 50px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  overflow: hidden;
+  cursor: pointer;
+}
+.strip .stripOff {
+  display: grid;
+  place-items: center;
+  border-style: dashed;
+  border-color: var(--border-strong);
+  color: var(--text-muted);
+  cursor: default;
+}
+.strip button:hover {
+  border-color: var(--border-strong);
+}
+.strip button[aria-current='true'] {
+  border-color: var(--text);
+  box-shadow: 0 0 0 1px var(--text);
+}
+.strip img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  padding: 12px 16px 12px 20px;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-muted);
+}
+.foot > p {
+  flex: 1;
+  min-width: 260px;
+  margin: 0;
+}
+.note {
+  display: block;
+  color: var(--text);
+  font-weight: 700;
+}
+
+/* A link in the foot's words, or a picture with no preview's Open the
+   file: a 32-pixel target with a mouse and 44 on touch, on one line's room
+   (R121c, R129; p36). */
+.foot > p a,
+.off a,
+.tools a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  margin-block: -6px;
+}
+
+@media (max-width: 699px), (pointer: coarse) {
+  .foot > p a,
+  .off a,
+  .tools a {
+    min-height: 44px;
+    margin-block: -12px;
+  }
+}
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.lbl {
+  font-size: 13px;
+  font-weight: 650;
+}
+.steps {
+  display: none;
+}
+.back {
+  flex: none;
+  gap: 2px;
+  padding: 0 10px 0 6px;
+}
+
+/* A phone's layout. */
+.full .iview {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.full .head {
+  min-height: 60px;
+  padding: 8px 12px 0 4px;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.full .title h2 {
+  overflow: hidden;
+  font-size: 16px;
+  line-height: 22px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.full .modes {
+  order: 3;
+  flex-basis: 100%;
+  padding: 0 0 8px 8px;
+}
+.full .stage {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  justify-items: center;
+  gap: 8px;
+  padding: 12px;
+}
+.full .stage .cap {
+  color: var(--text);
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 750;
+  text-align: center;
+}
+.full .step {
+  display: none;
+}
+.full .strip button,
+.full .strip .stripOff {
+  width: 72px;
+  height: 45px;
+}
+.full .foot {
+  display: grid;
+  gap: 12px;
+  padding: 12px 16px 24px;
+}
+.full .foot > p {
+  min-width: 0;
+}
+.full .steps {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 8px;
+}
+.full .steps > * {
+  padding: 0 10px;
+}
+.steps > :first-child {
+  justify-self: start;
+}
+/* Next, which names the next set at a set's end, wraps a long name in its
+   column rather than pushing the screen sideways. */
+.steps > :last-child {
+  justify-self: end;
+  max-width: 100%;
+  white-space: normal;
+  text-align: end;
+}
+.steps > :last-child > svg {
+  flex: none;
+}
+
+/* Compare. */
+.cstage {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+  gap: 16px;
+  min-height: 0;
+  padding: 16px;
+  background: var(--surface-2);
+}
+.pane {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+}
+.pick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.pick > :last-child {
+  flex: 1;
+  min-width: 0;
+}
+.side {
+  flex: none;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--text-muted);
+}
+.pimg {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+.pimg {
+  position: relative;
+}
+/* Placed in the cell it fills, so a tall picture scales to the cell's
+   height and keeps its edge tight. */
+.pimg > img {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  object-fit: contain;
+}
+.pstep {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-muted);
+}
+.pcap {
+  margin: 0;
+  text-align: center;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-muted);
+}
+.pcap b {
+  color: var(--text);
+  font-weight: 750;
+}
+.slideStage {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  justify-items: center;
+  gap: 8px;
+}
+.slide {
+  position: relative;
+  display: grid;
+  height: 100%;
+  max-width: 100%;
+  min-height: 0;
+}
+.slide > img {
+  grid-area: 1 / 1;
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  object-fit: contain;
+}
+.slide > img.after {
+  clip-path: inset(0 0 0 var(--at, 50%));
+}
+.slide.overlay > img.after {
+  clip-path: none;
+  opacity: var(--alpha, 0.5);
+}
+.handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--at, 50%);
+  width: 44px;
+  margin-left: -22px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.handle::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 21px;
+  width: 2px;
+  background: var(--text);
+}
+.handle::after {
+  content: '‹ ›';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin: -16px 0 0 -16px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--border-strong);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+.handle:focus-visible {
+  outline: 0;
+}
+.handle:focus-visible::after {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.labels {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  max-width: 860px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-muted);
+}
+.labels b {
+  color: var(--text);
+  font-weight: 750;
+}
+.alpha {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+@media (max-width: 699px) {
+  .cstage {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    align-content: start;
+    gap: 12px;
+    padding: 12px;
+    overflow-y: auto;
+  }
+  .cstage > .pane {
+    grid-template-rows: none;
+    height: auto;
+    min-height: auto;
+  }
+  .cstage > .pane .pimg {
+    height: 40vh;
+  }
+  .cstage.slideStage {
+    align-content: center;
+    overflow: hidden;
+  }
+  .slide {
+    width: 100%;
+    height: auto;
+  }
+}

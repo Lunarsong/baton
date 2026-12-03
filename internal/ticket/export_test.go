@@ -1,0 +1,48 @@
+package ticket
+
+import (
+	"context"
+	"testing"
+
+	"baton/internal/api"
+	"baton/internal/core"
+	"baton/internal/store"
+)
+
+// LoadByKey is loadByKey, the loader the ticket operations share, for a
+// test: the id of the ticket key names in workspace ws.
+func LoadByKey(ctx context.Context, q store.Queryer, ws int64, key string) (string, error) {
+	r, err := loadByKey(ctx, q, ws, key)
+	if err != nil {
+		return "", err
+	}
+	return r.ID, nil
+}
+
+// SinceSeen is ticket.get's since_seen and read_seq for a on the ticket
+// key names, its own reads made through cq: the space and the ticket are
+// loaded through q, as ticket.get loads them before it.
+func SinceSeen(ctx context.Context, q, cq store.Queryer, ws int64, a *core.Actor, key string) (*api.ArcSinceSeen, int64, error) {
+	sp, err := loadSpace(ctx, q, ws)
+	if err != nil {
+		return nil, 0, err
+	}
+	r, err := loadByKey(ctx, q, ws, key)
+	if err != nil {
+		return nil, 0, err
+	}
+	sp.withArc(r.Type)
+	return sinceSeen(ctx, cq, ws, a, sp, r)
+}
+
+// SnapshotAt is snapshot.get's builder at a given time.
+var SnapshotAt = snapshotAt
+
+// SetFacts makes the operations evaluate moves with f's facts until the
+// test ends: the made-up facts of later slices' tables (open waits,
+// findings), so that their refusals are tested from slice 1 on.
+func SetFacts(t testing.TB, f FactsFunc) {
+	old := factsFor.Load()
+	factsFor.Store(&f)
+	t.Cleanup(func() { factsFor.Store(old) })
+}

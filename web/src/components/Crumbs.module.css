@@ -1,0 +1,67 @@
+/* One muted line above a page's heading, as the blend's crumbs draw it
+   (.crumbs): 13 at 700. Each crumb is a 32-pixel target both ways with a
+   mouse (R121c, R129) whose line keeps its height; a short crumb ("PA") is
+   32 wide by a pseudo-element, so it sits as close to its chevrons as a
+   long one. */
+.crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.crumbs a {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  margin: -7px 0;
+  color: var(--text-muted);
+  text-decoration: none;
+}
+
+.crumbs a::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: max(100%, 32px);
+  height: 100%;
+  transform: translateX(-50%);
+}
+
+.crumbs a:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+.sep {
+  display: inline-flex;
+  color: var(--text-faint);
+}
+
+/* The page the crumbs end on: muted as the crumbs are, and not a link. */
+.current {
+  color: inherit;
+}
+
+/* A phone: each crumb a 44-pixel target, without growing the line, and
+   without widening its words' box: the target's extra width is a
+   pseudo-element, so short crumbs ("PA") sit as close to their chevrons as
+   long ones (round 3, R3-50). */
+@media (max-width: 699px), (pointer: coarse) {
+  .crumbs a {
+    min-height: 44px;
+    margin: -12px 0;
+    padding: 0 2px;
+  }
+
+  .crumbs a::after {
+    width: max(100%, 44px);
+  }
+}

@@ -1,0 +1,56 @@
+# Guard cases for ticket.mark_duplicate and its unmerge (find-step plan,
+# appendix B; sub-lane 2a): each guard switched off, and the test that
+# must then fail.
+#
+# EXPECT ENGINE GUARDS PACKAGE TEST
+
+fail sqlite dup_waits_retarget ./internal/merge TestMergeWaitsNotSatisfied
+fail postgres dup_waits_retarget ./internal/merge TestMergeWaitsNotSatisfied
+fail sqlite dup_pair_waits ./internal/merge TestMergeCarries
+fail postgres dup_pair_waits ./internal/merge TestMergeCarries
+fail sqlite dup_waits_move ./internal/merge TestMergeCarries
+fail postgres dup_waits_move ./internal/merge TestMergeCarries
+fail sqlite dup_questions_close ./internal/merge TestMergeCarries
+fail postgres dup_questions_close ./internal/merge TestMergeCarries
+fail sqlite dup_items ./internal/merge TestMergeCarries
+fail postgres dup_items ./internal/merge TestMergeCarries
+fail sqlite dup_decision_about ./internal/merge TestMergeCarries
+fail postgres dup_decision_about ./internal/merge TestMergeCarries
+fail sqlite dup_cycle ./internal/merge TestMergeCarries
+fail postgres dup_cycle ./internal/merge TestMergeCarries
+fail sqlite close_ends_claim ./internal/merge TestMergeReleasesClaim
+fail postgres close_ends_claim ./internal/merge TestMergeReleasesClaim
+fail sqlite lease_writes ./internal/merge TestMergeLease
+fail postgres lease_writes ./internal/merge TestMergeLease
+fail sqlite dup_reopen_guard ./internal/merge TestMergeUnmergeGuards
+fail postgres dup_reopen_guard ./internal/merge TestMergeUnmergeGuards
+fail sqlite dup_agent_question ./internal/merge TestAgentMergeOpenQuestion
+fail postgres dup_agent_question ./internal/merge TestAgentMergeOpenQuestion
+fail sqlite dup_reopen ./internal/merge TestUnmerge
+fail postgres dup_reopen ./internal/merge TestUnmerge
+fail sqlite dup_reopen ./internal/merge TestUnmergeReopensSatisfiedWait
+fail postgres dup_reopen ./internal/merge TestUnmergeReopensSatisfiedWait
+fail sqlite dup_reopen ./internal/merge TestUnmergeReopensClosedOwnWait
+fail postgres dup_reopen ./internal/merge TestUnmergeReopensClosedOwnWait
+fail sqlite use_mark_duplicate ./internal/merge TestDuplicateMergeOnly
+fail postgres use_mark_duplicate ./internal/merge TestDuplicateMergeOnly
+fail sqlite merge_kind ./internal/merge TestDuplicateMergeOnly
+fail postgres merge_kind ./internal/merge TestDuplicateMergeOnly
+fail sqlite merge_switch ./internal/merge TestAgentsMayMerge
+fail postgres merge_switch ./internal/merge TestAgentsMayMerge
+fail sqlite floor_merge_switch ./internal/merge TestAgentsMayMerge
+fail postgres floor_merge_switch ./internal/merge TestAgentsMayMerge
+fail sqlite dup_state_missing ./internal/merge TestDuplicateStateMissing
+fail postgres dup_state_missing ./internal/merge TestDuplicateStateMissing
+fail sqlite check_merged ./internal/merge TestMergeCheck
+fail postgres check_merged ./internal/merge TestMergeCheck
+fail sqlite dup_note_step ./internal/merge TestMergeNoteStep
+fail postgres dup_note_step ./internal/merge TestMergeNoteStep
+fail sqlite too_many_links ./internal/merge TestMergeLinkLimit
+fail postgres too_many_links ./internal/merge TestMergeLinkLimit
+pass none similar_fit ./internal/merge TestGoldenSizesMerge
+# The installed world's merge (4c's upgrade test).
+fail sqlite dup_waits_move ./internal/apitest TestUpgradeFromDesignWorld
+fail postgres dup_waits_move ./internal/apitest TestUpgradeFromDesignWorld
+fail sqlite dup_state_missing ./internal/apitest TestUpgradeFromDesignWorld
+fail postgres dup_state_missing ./internal/apitest TestUpgradeFromDesignWorld

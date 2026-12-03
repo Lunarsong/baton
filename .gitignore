@@ -1,0 +1,30 @@
+# Build output
+/bin/
+/dist/
+*.test
+*.out
+coverage.*
+
+# Local data and throwaway databases
+/baton-data/
+/tmp/
+*.db
+*.db-shm
+*.db-wal
+
+# Web UI dependencies and builds
+node_modules/
+/web/dist/*
+!/web/dist/.keep
+
+# Editors and OS files
+.DS_Store
+.idea/
+.vscode/
+
+# Private name list for the motivating-project check (never committed)
+/.private-names
+
+# Local working notes (never committed)
+/PROMPT.md
+/PROMPT-addendum-decisions.md

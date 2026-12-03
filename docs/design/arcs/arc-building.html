@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PA-20 Gift cards at checkout · Arc mock-ups</title>
+<script src="../blend/switcher.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Nunito+Sans:ital,opsz,wght@0,6..12,400..900;1,6..12,400..600&display=swap">
+<link rel="stylesheet" href="../blend/palettes/b.css">
+<link rel="stylesheet" href="../blend/palettes/c.css">
+<link rel="stylesheet" href="../blend/blend.css">
+<link rel="stylesheet" href="arcs.css">
+<script src="mock.js"></script>
+<meta name="description" content="An arc while agents build it: PA-20 Gift cards, uphill, with the decision that holds it, how it is going in words, the plan's items linked to their tickets, two added after the plan, its place in the focus, who works on it, the planner's hand-back and a box to tell the planner something.">
+<style>
+  .t-head { margin-bottom: 16px; }
+
+  .call { margin-bottom: 20px; }
+  .call-text h2 .key { margin-right: 6px; font-size: 13px; }
+
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) var(--ticket-side); gap: 28px; align-items: start; }
+  .main-col, .side-col { display: grid; gap: 20px; min-width: 0; }
+  .side-col { gap: 16px; }
+  .panel-head .note b { color: var(--text); font-weight: 750; }
+
+  /* How it is going: worked out on read from the arc's tickets. */
+  .go-body { display: grid; gap: 12px; padding: 16px 16px 16px; }
+  .go-lead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0; font-size: 15px; line-height: 22px; }
+  .go-lead .hill { font-size: 14px; color: var(--text); }
+  .go .glance-row .v { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  .go .glance-row .v .key { color: var(--text-muted); }
+  .go .glance-row .v b { color: var(--text); font-weight: 750; }
+
+  /* The plan: each milestone, its done when, then its tickets. */
+  .ms + .ms, .ms + .added { border-top: 1px solid var(--border); }
+  .ms-head { display: flex; align-items: center; gap: 10px; padding: 14px 16px 4px; }
+  .ms-num { display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 7px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--border); font-size: 13px; font-weight: 850; color: var(--text); }
+  .ms-head h3 { min-width: 0; font-size: 15.5px; line-height: 22px; font-weight: 800; }
+  .ms-n { margin-left: auto; flex: none; font-size: 13px; font-weight: 650; color: var(--text-muted); white-space: nowrap; }
+  .ms-n b { color: var(--text); font-weight: 800; }
+  .ms-done { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 10px; margin: 0; padding: 4px 16px 12px 50px; font-size: 14px; line-height: 20px; color: var(--text-muted); }
+  .ms-done .eyebrow { line-height: 20px; color: var(--text); }
+  .items { margin: 0; padding: 0; list-style: none; }
+  .item { display: grid; grid-template-columns: 12px 46px minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; min-height: 46px; padding: 8px 16px 8px 22px; border-top: 1px solid var(--border); color: var(--text); text-decoration: none; }
+  a.item:hover { background: var(--row-hover); color: var(--text); }
+  a.item:hover .t { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+  .item .key { font-size: 12px; }
+  .item .tt { display: grid; gap: 1px; min-width: 0; }
+  .item .t { min-width: 0; font-size: 14.5px; line-height: 20px; font-weight: 700; overflow-wrap: anywhere; }
+  .item.finished .t { font-weight: 600; color: var(--text-muted); }
+  .item .sub { font-size: 13px; line-height: 18px; color: var(--text-muted); }
+  .item .end { display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px; font-size: 13.5px; font-weight: 650; color: var(--text-muted); white-space: nowrap; }
+  .item .end .who { font-size: 13.5px; }
+  .added-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 14px 16px 10px; }
+  .added-head p { flex-basis: 100%; margin: 0; font-size: 13.5px; line-height: 19px; color: var(--text-muted); }
+
+  /* plan-1's approach, under the brief as lead wrote it. */
+  .approach .summary { padding: 0 22px; }
+  .approach .srow { grid-template-columns: 112px minmax(0, 1fr); }
+  .approach .srow:last-of-type { border-bottom: 0; }
+
+  /* Side panels */
+  .side-foot { display: grid; gap: 8px; margin: 0; padding: 12px 16px 14px; border-top: 1px solid var(--border); font-size: 13.5px; line-height: 19px; color: var(--text-muted); }
+  .side-foot p { margin: 0; }
+  .side-foot b { color: var(--text); font-weight: 750; }
+  .agents-panel .panel-head + .agent-row { border-top: 0; }
+  .agents-panel .panel-head .end { font-size: 13px; color: var(--text-muted); }
+  .agents-panel .panel-head .end b { color: var(--text); font-weight: 800; font-size: 14px; }
+  .prop { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; padding: 12px 12px 12px 16px; border-top: 1px solid var(--border); font-size: 13.5px; line-height: 19px; }
+  .prop .tx { min-width: 0; color: var(--text-muted); }
+  .prop .tx b { display: block; color: var(--text); font-weight: 750; }
+  .prop .tx .key { font-size: 12px; }
+  .glance-row .v b { color: var(--text); font-weight: 750; }
+  .glance-row.static:hover { background: transparent; }
+  .planner { display: grid; gap: 10px; padding: 14px 16px 14px; }
+  .planner-who { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+  .planner p { margin: 0; font-size: 14px; line-height: 20px; color: var(--text-muted); }
+  .planner p b { color: var(--text); font-weight: 750; }
+  .tell .textarea { min-height: 64px; }
+  .tell-bar { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+  .tell-bar .hint { flex: 1; min-width: 0; font-size: 12.5px; line-height: 17px; color: var(--text-muted); }
+  .tell-bar .hint b { color: var(--text); font-weight: 750; }
+  .tell-bar .btn { flex: none; }
+  .details { padding: 6px 0 8px; }
+  .details .detail-row .v { align-items: center; }
+  .details .mono { font-size: 12.5px; }
+
+  /* The arc's own activity, as the ticket's timeline draws it. */
+  .earlier { display: flex; justify-content: flex-start; margin: 0 0 12px 44px; }
+  .act-note { margin: -8px 0 14px; font-size: 13.5px; line-height: 19px; color: var(--text-muted); }
+
+  /* Below 1,000 pixels, one column in reading order (the phone's order):
+     the call, how it is going, the plan, who works on it, the focus, the
+     planner, the brief, the activity, then the details. */
+  @media (max-width: 999px) {
+    .layout { display: flex; flex-direction: column; align-items: stretch; gap: 16px; }
+    .main-col, .side-col { display: contents; }
+    .o-go { order: 1; } .o-plan { order: 2; } .o-agents { order: 3; } .o-focus { order: 4; }
+    .o-planner { order: 5; } .o-brief { order: 6; } .o-approach { order: 7; } .o-act { order: 8; } .o-details { order: 9; }
+  }
+  @media (max-width: 699px) {
+    .panel-head.wrap { flex-wrap: wrap; row-gap: 0; padding-top: 9px; padding-bottom: 9px; }
+    .panel-head.wrap .note { flex-basis: 100%; margin-left: 24px; }
+    .approach .summary { padding: 0 16px; }
+    .approach .srow { grid-template-columns: minmax(0, 1fr); }
+    .earlier { margin-left: 0; }
+    .call { margin-bottom: 16px; }
+    .ms-head { padding: 14px 14px 4px; align-items: flex-start; }
+    .ms-n { padding-top: 2px; }
+    .ms-done { grid-template-columns: minmax(0, 1fr); padding: 4px 14px 12px 48px; }
+    /* A ticket in two lines: its key and where it stands, then its title. */
+    .item { grid-template-columns: 12px minmax(0, 1fr) auto; gap: 2px 12px; padding: 10px 14px 11px 16px; align-items: center; }
+    .item > .shape { grid-row: 1; }
+    .item .key { grid-column: 2; grid-row: 1; }
+    .item .end { grid-column: 3; grid-row: 1; font-size: 13px; }
+    .item .tt { grid-column: 2 / -1; grid-row: 2; }
+    .added-head { padding: 14px 14px 10px; }
+    .prop { grid-template-columns: auto minmax(0, 1fr); }
+    .prop .btn { grid-column: 2; justify-self: start; }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-logo" viewBox="0 0 16 16"><path d="M5 11l6.5-6.5" style="stroke-width:2.2"/><circle cx="4.6" cy="11.4" r="1.5" style="fill:currentColor;stroke:none"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+    <symbol id="i-check" viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7"/></symbol>
+    <symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 7.5v3.5M8 5v.01"/></symbol>
+    <symbol id="i-help" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M6.3 6.2a1.8 1.8 0 1 1 2.4 1.7c-.5.2-.7.6-.7 1.1v.3M8 11.5v.01"/></symbol>
+    <symbol id="i-question" viewBox="0 0 16 16"><path d="M2.5 4A1.5 1.5 0 0 1 4 2.5h8A1.5 1.5 0 0 1 13.5 4v6a1.5 1.5 0 0 1-1.5 1.5H7L4 14v-2.5A1.5 1.5 0 0 1 2.5 10z"/><path d="M6.7 5.6a1.4 1.4 0 0 1 2.7.5c0 .9-1.4 1-1.4 1.9M8 9.4v.01"/></symbol>
+    <symbol id="i-agent" viewBox="0 0 16 16"><rect x="3" y="5" width="10" height="8" rx="2"/><path d="M8 2.5V5M6 9h.01M10 9h.01"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 16 16"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 16 16"><path d="M6 3.5l4.5 4.5L6 12.5"/></symbol>
+    <symbol id="i-chev-down" viewBox="0 0 16 16"><path d="M3.5 6l4.5 4.5L12.5 6"/></symbol>
+    <symbol id="i-chev-up" viewBox="0 0 16 16"><path d="M3.5 10l4.5-4.5 4.5 4.5"/></symbol>
+    <symbol id="i-updown" viewBox="0 0 16 16"><path d="M5 6l3-3 3 3M5 10l3 3 3-3"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 16 16"><path d="M2.5 9.5L4.2 3.5h7.6l1.7 6v3a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z"/><path d="M2.5 9.5h3l1 1.5h3l1-1.5h3"/></symbol>
+    <symbol id="i-fork" viewBox="0 0 16 16"><path d="M8 14V9L4 4.5M8 9l4-4.5M4 4.5h2.5M4 4.5V7M12 4.5H9.5M12 4.5V7"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 16 16"><path d="M6 4v8M10 4v8"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 16 16"><path d="M10.5 2.5l3 3L6 13H3v-3z"/></symbol>
+    <symbol id="i-dots" viewBox="0 0 16 16"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01" stroke-width="2.4"/></symbol>
+    <symbol id="i-note" viewBox="0 0 16 16"><path d="M4 2.5h5.5l3 3v8H4z"/><path d="M6.5 8h4M6.5 10.5h3"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 16 16"><path d="M3.5 14V2.5M3.5 3h8l-1.5 3 1.5 3h-8"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 16 16"><path d="M8 2l5 2v4c0 3-2.2 5-5 6-2.8-1-5-3-5-6V4z"/><path d="M5.8 8.2l1.6 1.6 3-3.2"/></symbol>
+    <symbol id="i-handoff" viewBox="0 0 16 16"><path d="M2.5 8h8M7.5 5l3 3-3 3M13.5 3v10"/></symbol>
+    <symbol id="i-link" viewBox="0 0 16 16"><path d="M7 9a3 3 0 0 0 4.2 0l2-2A3 3 0 0 0 9 2.8l-.8.8"/><path d="M9 7a3 3 0 0 0-4.2 0l-2 2A3 3 0 0 0 7 13.2l.8-.8"/></symbol>
+    <!-- Added for arcs, in the blend's 16-unit stroke style. The arc is a
+         dashed route from a start to a flag: work with an end. The hill
+         marks are the only curves, a hill with a ball on one side, so the
+         two never look alike. -->
+    <symbol id="i-arc" viewBox="0 0 16 16"><circle cx="3" cy="13" r="1.6"/><path d="M6 13h1M8.75 13h1"/><path d="M11.5 14.2V1.8"/><path d="M11.5 2.2l3.6 2.4-3.6 2.4z" style="fill:currentColor"/></symbol>
+    <symbol id="i-uphill" viewBox="0 0 16 16"><path d="M1.5 14C4 14 5.2 7.5 8 7.5S12 14 14.5 14"/><circle cx="4.3" cy="8.6" r="1.9" style="fill:currentColor;stroke:none"/></symbol>
+    <symbol id="i-downhill" viewBox="0 0 16 16"><path d="M1.5 14C4 14 5.2 7.5 8 7.5S12 14 14.5 14"/><circle cx="11.7" cy="8.6" r="1.9" style="fill:currentColor;stroke:none"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 16 16"><rect x="2.5" y="3.5" width="11" height="10" rx="1.5"/><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3"/></symbol>
+    <symbol id="i-history" viewBox="0 0 16 16"><path d="M2.6 8a5.4 5.4 0 1 0 1.6-3.8"/><path d="M2.5 2.4v2.9h2.9"/><path d="M8 5.2v3l2 1.4"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 16 16"><path d="M8 2.2l6 3-6 3-6-3z"/><path d="M2 8.2l6 3 6-3"/><path d="M2 11.2l6 3 6-3"/></symbol>
+    <symbol id="s-backlog" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 1.6"/></symbol>
+    <symbol id="s-ready" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="s-active" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 1.5A4.5 4.5 0 0 1 6 10.5z" fill="currentColor"/></symbol>
+    <symbol id="s-review" viewBox="0 0 12 12"><path d="M6 1.2l4.8 4.8L6 10.8 1.2 6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M6 3.8L8.2 6 6 8.2 3.8 6z" fill="currentColor"/></symbol>
+    <symbol id="s-done" viewBox="0 0 12 12"><circle cx="6" cy="6" r="5" fill="currentColor"/><path d="M3.6 6.2l1.6 1.6 3.2-3.4" fill="none" style="stroke:var(--surface)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="s-closed" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3 9L9 3" stroke="currentColor" stroke-width="1.6"/></symbol>
+  </defs>
+</svg>
+
+<header class="appbar">
+  <a class="brand" href="index.html" aria-label="Baton home"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: PA · Project A"><span class="ws-tile">PA</span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main">
+    <a href="#" title="2 to approve · 1 to decide · 1 to check">Needs me <span class="count on">4</span></a>
+    <a href="#">Decide</a>
+    <a href="arcs.html" aria-current="page">Arcs</a>
+    <a href="#">Board</a>
+    <a href="#">Team</a>
+    <a href="#">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="#">Grants</a>
+    <a href="#">Lint</a>
+    <a href="#">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="#" title="2 to approve · 1 to decide · 1 to check" aria-label="Needs me: 4 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">4</span></a>
+  <button class="btn ghost btn-icon wide-only" type="button" aria-label="Keyboard shortcuts (?)"><svg class="i i-18"><use href="#i-help"/></svg></button>
+  <button class="me wide-only" type="button" aria-label="Account: lead"><span class="av av-28 person">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</header>
+
+<main class="page narrow" id="main">
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="arcs.html">Project A</a><svg class="i"><use href="#i-chev"/></svg><a href="arcs.html">Arcs</a><svg class="i"><use href="#i-chev"/></svg><span aria-current="page">PA-20</span></nav>
+
+  <header class="t-head arc-head">
+    <h1 class="t-title" tabindex="-1">Gift cards at checkout</h1>
+    <!-- While the arc is built it has no primary action of its own. The
+         decision that waits on the viewer carries the page's one primary
+         action, in the call below (R92). -->
+    <div class="t-actions">
+      <button class="btn" type="button"><svg class="i i-14"><use href="#i-pencil"/></svg>Edit brief<kbd>E</kbd></button>
+      <button class="btn btn-icon" type="button" aria-haspopup="menu" aria-label="More: drop this arc"><svg class="i"><use href="#i-dots"/></svg></button>
+    </div>
+    <ol class="stepper" aria-label="Where this arc is">
+      <li class="past"><span><svg class="i"><use href="#i-check"/></svg>Idea</span></li>
+      <li class="past"><span><svg class="i"><use href="#i-check"/></svg>To shape</span></li>
+      <li class="past"><span><svg class="i"><use href="#i-check"/></svg>Shaping</span></li>
+      <li class="past"><span><svg class="i"><use href="#i-check"/></svg>Plan review</span></li>
+      <li class="now" aria-current="step"><span><svg class="shape c-active" aria-hidden="true"><use href="#s-active"/></svg>Building</span></li>
+      <li><span>Checking</span></li>
+      <li><span>Done</span></li>
+      <li class="exit"><span>Dropped</span></li>
+    </ol>
+    <div class="facts-row"><div class="facts">
+      <span class="fgrp"><span class="arcmark"><svg class="i i-14" aria-hidden="true"><use href="#i-arc"/></svg>Arc <span class="key">PA-20</span></span><span class="hill" title="Waiting on answers: a decision is still open"><svg class="i"><use href="#i-uphill"/></svg>Waiting on answers</span><span class="badge accent"><svg class="i"><use href="#i-fork"/></svg>1 waits on you</span></span>
+      <span class="fgrp"><a class="fpos" href="arcs.html"><svg class="i i-14" aria-hidden="true"><use href="#i-calendar"/></svg>Now 2 · Release 1.4</a></span>
+      <span class="fgrp"><span class="who"><span class="av agent">P1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">plan-1</span></span><span class="agent-tag">Planner</span></span>
+      <span class="fgrp"><span class="faint">Last change 3 min ago</span><span class="live" style="padding:0">Live</span></span>
+    </div></div>
+  </header>
+
+  <!-- The decision that holds the arc. Answer… opens the full card; nothing
+       is chosen from here, and a product-direction decision has no default. -->
+  <section class="call" aria-labelledby="call-title">
+    <span class="call-icon" aria-hidden="true"><svg class="i"><use href="#i-fork"/></svg></span>
+    <div class="call-text">
+      <h2 id="call-title"><span class="key">PA-D3</span>Can a discount code and a gift card be used on the same order?</h2>
+      <p>impl-2 asked you on Thu 15 Oct. <a class="key" href="#pa-22">PA-22</a> waits on your answer; until then nothing is chosen for you.</p>
+    </div>
+    <div class="call-acts"><a class="btn primary" href="#">Answer…</a></div>
+  </section>
+
+  <div class="layout">
+    <div class="main-col">
+
+      <!-- The children rollup, worked out on read: never a bar or a percentage. -->
+      <section class="panel go o-go" aria-labelledby="h-go">
+        <div class="panel-head"><h2 id="h-go">How it is going</h2><span class="note">From its 9 tickets</span></div>
+        <div class="go-body">
+          <p class="go-lead"><span class="hill"><svg class="i"><use href="#i-uphill"/></svg>Waiting on answers</span><span><span class="key">PA-D3</span> is open, so part of milestone 1 is still being worked out.</span></p>
+          <ul class="arc-progress" aria-label="Tickets">
+            <li><svg class="shape c-done" aria-hidden="true"><use href="#s-done"/></svg><b>2</b> done</li>
+            <li><svg class="shape c-active" aria-hidden="true"><use href="#s-active"/></svg><b>1</b> in progress</li>
+            <li><svg class="shape c-ready" aria-hidden="true"><use href="#s-ready"/></svg><b>5</b> ready, 1 blocked</li>
+            <li><svg class="shape c-backlog" aria-hidden="true"><use href="#s-backlog"/></svg><b>1</b> in backlog</li>
+          </ul>
+          <span class="arow-date"><svg class="i i-14" aria-hidden="true"><use href="#i-calendar"/></svg><span><b>11 days left:</b> 7 tickets open; <span class="key">PA-D3</span> has waited on you since Thu 15 Oct.</span></span>
+        </div>
+        <a class="glance-row" href="#pa-22"><svg class="i i-14"><use href="#i-fork"/></svg>Stuck<span class="v"><span class="key">PA-22</span>waits on<span class="key">PA-D3</span><span class="badge accent">you</span></span></a>
+        <a class="glance-row" href="#added"><svg class="i i-14"><use href="#i-plus"/></svg>Added after the plan<span class="v"><b>2</b> tickets, both still open</span></a>
+        <div class="glance-row static"><svg class="i i-14"><use href="#i-clock"/></svg>Last change<span class="v">3 min ago · impl-3 on <span class="key">PA-25</span></span></div>
+      </section>
+
+      <!-- The plan as approved, each item linked to the ticket it became. -->
+      <section class="panel plan o-plan" aria-labelledby="h-plan">
+        <div class="panel-head wrap"><svg class="i i-14"><use href="#i-flag"/></svg><h2 id="h-plan">Plan and tickets</h2><span class="note">Approved by <b>lead</b> · Mon 12 Oct · 7 planned, 2 added</span></div>
+
+        <div class="ms">
+          <div class="ms-head"><span class="ms-num">1</span><h3>Redeem a gift card at checkout</h3><span class="ms-n"><b>2</b> of 4 done</span></div>
+          <p class="ms-done"><span class="eyebrow">Done when</span><span>A customer pays part or all of an order with a gift card, and the card’s balance goes down by the amount used.</span></p>
+          <ul class="items">
+            <li><a class="item finished" href="#"><svg class="shape c-done" aria-label="Done"><use href="#s-done"/></svg><span class="key">PA-21</span><span class="tt"><span class="t">Gift card redemption endpoint</span></span><span class="end">Done</span></a></li>
+            <li><a class="item finished" href="#"><svg class="shape c-done" aria-label="Done"><use href="#s-done"/></svg><span class="key">PA-23</span><span class="tt"><span class="t">Gift card field on the payment step</span></span><span class="end">Done</span></a></li>
+            <li><a class="item" href="#"><svg class="shape c-ready" aria-label="Ready"><use href="#s-ready"/></svg><span class="key">PA-27</span><span class="tt"><span class="t">Show the gift card balance after payment</span></span><span class="end">Ready</span></a></li>
+            <li id="pa-22"><a class="item" href="#"><svg class="shape c-ready" aria-label="Ready"><use href="#s-ready"/></svg><span class="key">PA-22</span><span class="tt"><span class="t">Gift card and discount code on the same order</span><span class="sub">Ready, blocked by <span class="key">PA-D3</span></span></span><span class="end"><span class="badge accent"><svg class="i"><use href="#i-fork"/></svg>Waits on you</span></span></a></li>
+          </ul>
+        </div>
+
+        <div class="ms">
+          <div class="ms-head"><span class="ms-num">2</span><h3>Buy and send a gift card</h3><span class="ms-n"><b>0</b> of 3 done</span></div>
+          <p class="ms-done"><span class="eyebrow">Done when</span><span>A customer buys a gift card, and the person it is for gets an email with a code that works at checkout.</span></p>
+          <ul class="items">
+            <li><a class="item" href="#"><svg class="shape c-active" aria-label="In progress"><use href="#s-active"/></svg><span class="key">PA-25</span><span class="tt"><span class="t">Gift card product page</span></span><span class="end">In progress<span class="who"><span class="av av-20 agent">I3<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-3</span></span></span></a></li>
+            <li><a class="item" href="#"><svg class="shape c-ready" aria-label="Ready"><use href="#s-ready"/></svg><span class="key">PA-26</span><span class="tt"><span class="t">Send the gift card by email</span></span><span class="end">Ready</span></a></li>
+            <li><a class="item" href="#"><svg class="shape c-ready" aria-label="Ready"><use href="#s-ready"/></svg><span class="key">PA-28</span><span class="tt"><span class="t">Gift card codes: format and uniqueness</span></span><span class="end">Ready</span></a></li>
+          </ul>
+        </div>
+
+        <!-- Scope growth is allowed, and shown. -->
+        <div class="added" id="added">
+          <div class="added-head"><span class="badge outline"><svg class="i"><use href="#i-plus"/></svg>Added after the plan</span><span class="count">2</span><p>Found while building. Agents may add tickets to an arc; each one shows here, so the arc’s growth is plain.</p></div>
+          <ul class="items">
+            <li><a class="item" href="#"><svg class="shape c-backlog" aria-label="In backlog"><use href="#s-backlog"/></svg><span class="key">PA-60</span><span class="tt"><span class="t">Gift card balance check on the account page</span><span class="sub">Added by impl-2 · Sat 17 Oct</span></span><span class="end">In backlog</span></a></li>
+            <li><a class="item" href="#"><svg class="shape c-ready" aria-label="Ready"><use href="#s-ready"/></svg><span class="key">PA-61</span><span class="tt"><span class="t">Refund to the gift card when an order is cancelled</span><span class="sub">Added by rev-1 · Sun 18 Oct</span></span><span class="end">Ready</span></a></li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="panel o-brief" aria-labelledby="h-brief">
+        <div class="panel-head"><svg class="i i-14"><use href="#i-note"/></svg><h2 id="h-brief">Brief</h2><span class="note">by lead · Tue 6 Oct</span></div>
+        <div class="summary brief-rows">
+          <div class="srow"><span class="eyebrow">Idea</span><div class="v">Customers pay with a gift card at checkout, and can buy one to send to someone.</div></div>
+          <div class="srow"><span class="eyebrow">Needs</span><div class="v"><ul><li>Pay part or all of an order with a gift card</li><li>Buy a gift card and send it by email</li><li>Codes nobody can guess</li></ul></div></div>
+          <div class="srow"><span class="eyebrow">No-gos</span><div class="v"><ul><li>No whole gift card code in any email but the recipient’s</li><li>No cash refunds of a gift card balance</li></ul></div></div>
+          <div class="srow"><span class="eyebrow">Done when</span><div class="v">Someone pays at checkout with a gift card they were sent, and the card shows the balance that is left.</div></div>
+          <div class="srow opt-h">Optional</div>
+          <div class="srow"><span class="eyebrow">Nice-to-haves</span><div class="v"><ul><li>~ A short message from the buyer in the gift card email</li></ul></div></div>
+          <div class="srow"><span class="eyebrow">Rough size</span><div class="v">A week or two</div></div>
+        </div>
+      </section>
+
+      <!-- The planner's answer to the brief, kept apart from it, as shaping shows it. -->
+      <section class="panel approach o-approach" aria-labelledby="h-approach">
+        <div class="panel-head"><svg class="i i-14"><use href="#i-agent"/></svg><h2 id="h-approach">Approach</h2><span class="note">by plan-1 · Mon 12 Oct</span></div>
+        <div class="summary">
+          <div class="srow"><span class="eyebrow">In short</span><div class="v">A gift card is a way to pay, not a discount, so a card pays whatever total is left. Codes are 16 characters, with no letters that look alike.</div></div>
+          <div class="srow"><span class="eyebrow">Design</span><div class="v"><span class="design-file"><a href="#"><svg class="i i-14"><use href="#i-note"/></svg>Gift cards: the design</a><span class="faint">a design document in Baton, by plan-1 · 6 sections · 4 comments</span><button class="btn ghost sm" type="button" aria-expanded="false"><svg class="i i-14"><use href="#i-chev"/></svg>Show its sections</button></span></div></div>
+        </div>
+      </section>
+
+      <!-- The arc's own activity, as the ticket's timeline draws it. Updates
+           from its tickets stay on their own pages. -->
+      <section class="o-act" aria-labelledby="h-act">
+        <div class="act-head"><h2 id="h-act">Activity</h2><span class="total">14 entries</span></div>
+        <p class="act-note">The arc’s own entries. Updates from its tickets stay on their pages.</p>
+        <div class="earlier"><button class="feed-btn" type="button"><svg class="i i-14"><use href="#i-chev-up"/></svg>9 earlier entries</button></div>
+        <ol class="feed" aria-label="Entries, oldest first">
+          <li class="entry">
+            <span class="rail" aria-hidden="true"><svg class="i i-14"><use href="#i-check"/></svg></span>
+            <article class="panel ecard">
+              <div class="ehead"><span class="who"><span class="av av-20 person">L</span><span class="h">lead</span></span><span class="etype">Plan approved</span><time>Mon 12 Oct, 09:30</time></div>
+              <div class="ebody"><p>The arc moves to Building and returns to the planners’ ready list.</p></div>
+            </article>
+          </li>
+          <li class="entry">
+            <span class="rail" aria-hidden="true"><svg class="i i-14"><use href="#i-flag"/></svg></span>
+            <article class="panel ecard">
+              <div class="ehead"><span class="who"><span class="av av-20 agent">P1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">plan-1</span></span><span class="agent-tag">Agent</span><span class="etype">Tickets created</span><time>Mon 12 Oct, 10:05</time></div>
+              <div class="ebody"><p>Took the arc from the planners’ ready list and created the plan’s 7 tickets in 2 milestones, <span class="key">PA-21</span> to <span class="key">PA-28</span>.</p></div>
+            </article>
+          </li>
+          <li class="entry">
+            <span class="rail" aria-hidden="true"><svg class="i i-14"><use href="#i-fork"/></svg></span>
+            <article class="panel ecard">
+              <div class="ehead"><span class="who"><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-2</span></span><span class="agent-tag">Agent</span><span class="etype">Decision <a class="key" href="#">PA-D3</a></span><span class="badge accent"><svg class="i"><use href="#i-fork"/></svg>waits on you</span><time>Thu 15 Oct</time></div>
+              <div class="ebody"><p>Can a discount code and a gift card be used on the same order? <a class="key" href="#pa-22">PA-22</a> waits on it.</p></div>
+            </article>
+          </li>
+          <li class="entry">
+            <span class="rail" aria-hidden="true"><svg class="i i-14"><use href="#i-plus"/></svg></span>
+            <article class="panel ecard">
+              <div class="ehead"><span class="who"><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-2</span></span><span class="agent-tag">Agent</span><span class="etype">Ticket added</span><time>Sat 17 Oct</time></div>
+              <div class="ebody"><p><a class="key" href="#added">PA-60</a> Gift card balance check on the account page, after the plan.</p></div>
+            </article>
+          </li>
+          <li class="entry">
+            <span class="rail" aria-hidden="true"><svg class="i i-14"><use href="#i-plus"/></svg></span>
+            <article class="panel ecard">
+              <div class="ehead"><span class="who"><span class="av av-20 agent">R1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">rev-1</span></span><span class="agent-tag">Agent</span><span class="etype">Ticket added</span><time>Sun 18 Oct</time></div>
+              <div class="ebody"><p><a class="key" href="#added">PA-61</a> Refund to the gift card when an order is cancelled, after the plan.</p></div>
+            </article>
+          </li>
+        </ol>
+      </section>
+    </div>
+
+    <aside class="side-col" aria-label="Focus, agents and details">
+      <section class="panel o-focus" aria-labelledby="h-focus">
+        <div class="panel-head"><svg class="i i-14"><use href="#i-calendar"/></svg><h2 id="h-focus">Focus</h2><span class="end"><a class="btn ghost sm" href="arcs.html">Arcs<svg class="i i-14"><use href="#i-arrow"/></svg></a></span></div>
+        <div class="glance-row static">Position<span class="v"><b>Now 2</b> of 2 arcs in Now</span></div>
+        <div class="glance-row static">Release<span class="v"><b>Release 1.4</b> · due Fri 30 Oct</span></div>
+      </section>
+
+      <!-- Who works on what, from the claims Baton records. -->
+      <section class="panel agents-panel o-agents" aria-labelledby="h-agents">
+        <div class="panel-head"><svg class="i i-14"><use href="#i-agent"/></svg><h2 id="h-agents">Agents on this arc</h2><span class="end"><b>1</b> · at least 1</span></div>
+        <div class="agent-row"><span class="av av-28 agent">I3<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-3</span><span class="since">1 h</span><span class="on"><span class="key">PA-25</span> <span class="t">Gift card product page</span></span></div>
+        <div class="side-foot">
+          <p><b>Next free agent:</b> offered <span class="key">PA-17</span> from <span class="key">PA-10</span>. This arc has its 1 agent, so rank decides.</p>
+          <p>No cap is set. Baton never moves an agent off its work.</p>
+        </div>
+        <div class="prop">
+          <span class="av av-28 agent" aria-hidden="true">CO<svg class="bot"><use href="#i-agent"/></svg></span>
+          <span class="tx"><b>At least 2 agents here, proposed</b>coordinator · <span class="key">PA-P9</span> · 6 min ago</span>
+          <a class="btn sm" href="focus-proposal.html">Review</a>
+        </div>
+      </section>
+
+      <!-- The hand-back, named: the planner parks the arc, and the arc goes
+           back to the planners' ready list when its last ticket closes. -->
+      <section class="panel o-planner" aria-labelledby="h-planner">
+        <div class="panel-head"><svg class="i i-14"><use href="#i-handoff"/></svg><h2 id="h-planner">Planner</h2></div>
+        <div class="planner">
+          <div class="planner-who"><span class="who"><span class="av av-28 agent">P1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">plan-1</span></span><span class="agent-tag">Parked</span></div>
+          <p>When the last ticket closes, the arc goes back to the <b>planners’ ready list</b>. plan-1 checks each done when against its evidence and settles what is left. Another agent reviews it before it comes to you.</p>
+        </div>
+        <div class="panel-composer tell">
+          <label class="sr-only" for="tell">Tell plan-1</label>
+          <textarea class="textarea" id="tell" rows="2" placeholder="Tell plan-1…"></textarea>
+          <div class="tell-bar"><span class="hint"><b>plan-1</b> gets your words exactly as written, as a notice on its next call. They stay in the activity.</span><button class="btn sm" type="button">Send to plan-1</button></div>
+        </div>
+      </section>
+
+      <section class="panel o-details" aria-labelledby="h-details">
+        <div class="panel-head"><h2 id="h-details">Details</h2></div>
+        <div class="details">
+          <div class="detail-row"><span class="k">Labels</span><span class="v"><span class="lab">checkout</span><span class="lab">gift-cards</span></span></div>
+          <div class="detail-row"><span class="k">Effort</span><span class="v">About 40 agent-hours<span class="guess">a guess</span><span class="sub">plan-1’s guess, not a budget: nothing stops at it.</span></span></div>
+          <div class="detail-row"><span class="k">Budget</span><span class="v">A budget per arc <span class="later-tag">Later</span></span></div>
+          <div class="detail-row"><span class="k">Created</span><span class="v">by lead · Tue 6 Oct</span></div>
+          <div class="detail-row"><span class="k">Workspace</span><span class="v">PA · Project A</span></div>
+        </div>
+      </section>
+    </aside>
+  </div>
+</main>
+</body>
+</html>

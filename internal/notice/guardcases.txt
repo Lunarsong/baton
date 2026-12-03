@@ -1,0 +1,34 @@
+# Guard cases for the notices (slice 3 plan, section 7): each guard switched
+# off, and the test that must then fail.
+fail sqlite notice_claim_lost ./internal/notice TestNoticeClaimLost
+fail postgres notice_claim_lost ./internal/notice TestNoticeClaimLost
+fail none notices_fit ./internal/notice TestNoticesFit
+fail sqlite notices_splice ./internal/notice TestNoticesInReply
+fail postgres notices_splice ./internal/notice TestNoticesInReply
+fail sqlite notice_claim_moved ./internal/notice TestNoticeClaimMoved
+fail postgres notice_claim_moved ./internal/notice TestNoticeClaimMoved
+fail sqlite notice_unblocked ./internal/notice TestNoticeUnblocked
+fail postgres notice_unblocked ./internal/notice TestNoticeUnblocked
+
+# A session is told that its claim expired while it was away (S3), and
+# that a decision about a ticket it holds was superseded.
+fail sqlite notice_claim_lost ./internal/notice TestNoticeClaimExpired
+fail postgres notice_claim_lost ./internal/notice TestNoticeClaimExpired
+fail sqlite notice_superseded ./internal/notice TestNoticeSuperseded
+fail postgres notice_superseded ./internal/notice TestNoticeSuperseded
+
+# One behind notice per reply, about the held ticket longest behind, and a
+# holder told that someone else changed its ticket's items or summary, read
+# through the hook app sets (R217, B3-G20).
+fail sqlite behind_notice ./internal/notice TestOneBehindNoticePerResponse
+fail postgres behind_notice ./internal/notice TestOneBehindNoticePerResponse
+# The reply to a holder's own move that makes its ticket behind does not
+# tell it so; the next reply does.
+fail sqlite behind_own_move ./internal/notice TestBehindNotOnOwnMove
+fail postgres behind_own_move ./internal/notice TestBehindNotOnOwnMove
+fail sqlite notice_items_changed ./internal/notice TestNoticeItemsChanged
+fail postgres notice_items_changed ./internal/notice TestNoticeItemsChanged
+#
+# Ruling 12: a remap keeps the claim, and its holder is told.
+fail sqlite remap_claim ./internal/notice TestRemapKeepsClaim
+fail postgres remap_claim ./internal/notice TestRemapKeepsClaim

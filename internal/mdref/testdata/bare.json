@@ -1,0 +1,158 @@
+{
+ "about": "Each text and the attachment ids it names bare, outside an image, a link, an address and code, each once in order: read by mdref's TestBareParity through goldmark and by the web's bare parity test through markdown-it (R223.2).",
+ "cases": [
+  {
+   "name": "in a sentence",
+   "markdown": "See at_01JBAAAAAAAAAAAAAAAAAAAAAA for the layout.",
+   "bare": [
+    "at_01JBAAAAAAAAAAAAAAAAAAAAAA"
+   ]
+  },
+  {
+   "name": "after a file name, in parentheses",
+   "markdown": "checkout-after.png (at_01JBAAAAAAAAAAAAAAAAAAAAAA) and checkout-before.png (at_01JBBBBBBBBBBBBBBBBBBBBBBB)",
+   "bare": [
+    "at_01JBAAAAAAAAAAAAAAAAAAAAAA",
+    "at_01JBBBBBBBBBBBBBBBBBBBBBBB"
+   ]
+  },
+  {
+   "name": "each once, in order",
+   "markdown": "at_01JBBBBBBBBBBBBBBBBBBBBBBB, then at_01JBAAAAAAAAAAAAAAAAAAAAAA, then at_01JBBBBBBBBBBBBBBBBBBBBBBB again",
+   "bare": [
+    "at_01JBBBBBBBBBBBBBBBBBBBBBBB",
+    "at_01JBAAAAAAAAAAAAAAAAAAAAAA"
+   ]
+  },
+  {
+   "name": "alone on a line",
+   "markdown": "at_01JBAAAAAAAAAAAAAAAAAAAAAA",
+   "bare": [
+    "at_01JBAAAAAAAAAAAAAAAAAAAAAA"
+   ]
+  },
+  {
+   "name": "after attachment: written as text",
+   "markdown": "attachment:at_01JBAAAAAAAAAAAAAAAAAAAAAA",
+   "bare": [
+    "at_01JBAAAAAAAAAAAAAAAAAAAAAA"
+   ]
+  },
+  {
+   "name": "in emphasis",
+   "markdown": "*at_01JBAAAAAAAAAAAAAAAAAAAAAA* and **at_01JBBBBBBBBBBBBBBBBBBBBBBB**",
+   "bare": [
+    "at_01JBAAAAAAAAAAAAAAAAAAAAAA",
+    "at_01JBBBBBBBBBBBBBBBBBBBBBBB"
+   ]
+  },
+  {
+   "name": "in a heading and a list",
+   "markdown": "# at_01JBAAAAAAAAAAAAAAAAAAAAAA\n\n- at_01JBBBBBBBBBBBBBBBBBBBBBBB",
+   "bare": [
+    "at_01JBAAAAAAAAAAAAAAAAAAAAAA",
+    "at_01JBBBBBBBBBBBBBBBBBBBBBBB"
+   ]
+  },
+  {
+   "name": "in a block quote",
+   "markdown": "> at_01JBAAAAAAAAAAAAAAAAAAAAAA",
+   "bare": [
+    "at_01JBAAAAAAAAAAAAAAAAAAAAAA"
+   ]
+  },
+  {
+   "name": "in a table cell",
+   "markdown": "| shot |\n|---|\n| at_01JBAAAAAAAAAAAAAAAAAAAAAA |",
+   "bare": [
+    "at_01JBAAAAAAAAAAAAAAAAAAAAAA"
+   ]
+  },
+  {
+   "name": "raw HTML is text",
+   "markdown": "<b>at_01JBAAAAAAAAAAAAAAAAAAAAAA</b>",
+   "bare": [
+    "at_01JBAAAAAAAAAAAAAAAAAAAAAA"
+   ]
+  },
+  {
+   "name": "an address without a scheme is text",
+   "markdown": "www.example.org/at_01JBAAAAAAAAAAAAAAAAAAAAAA",
+   "bare": [
+    "at_01JBAAAAAAAAAAAAAAAAAAAAAA"
+   ]
+  },
+  {
+   "name": "across a soft line break",
+   "markdown": "first\nat_01JBAAAAAAAAAAAAAAAAAAAAAA",
+   "bare": [
+    "at_01JBAAAAAAAAAAAAAAAAAAAAAA"
+   ]
+  },
+  {
+   "name": "an image reference is no bare id",
+   "markdown": "![after](attachment:at_01JBAAAAAAAAAAAAAAAAAAAAAA)",
+   "bare": []
+  },
+  {
+   "name": "an image's alt text",
+   "markdown": "![at_01JBAAAAAAAAAAAAAAAAAAAAAA](https://example.org/a.png)",
+   "bare": []
+  },
+  {
+   "name": "a link's text and address",
+   "markdown": "[at_01JBAAAAAAAAAAAAAAAAAAAAAA](https://example.org/at_01JBBBBBBBBBBBBBBBBBBBBBBB)",
+   "bare": []
+  },
+  {
+   "name": "a link to an attachment",
+   "markdown": "[see](attachment:at_01JBAAAAAAAAAAAAAAAAAAAAAA)",
+   "bare": []
+  },
+  {
+   "name": "an address in prose",
+   "markdown": "https://example.org/files/at_01JBAAAAAAAAAAAAAAAAAAAAAA",
+   "bare": []
+  },
+  {
+   "name": "an autolink",
+   "markdown": "<https://example.org/at_01JBAAAAAAAAAAAAAAAAAAAAAA>",
+   "bare": []
+  },
+  {
+   "name": "a code span",
+   "markdown": "`at_01JBAAAAAAAAAAAAAAAAAAAAAA`",
+   "bare": []
+  },
+  {
+   "name": "a fenced code block",
+   "markdown": "```\nat_01JBAAAAAAAAAAAAAAAAAAAAAA\n```",
+   "bare": []
+  },
+  {
+   "name": "an indented code block",
+   "markdown": "    at_01JBAAAAAAAAAAAAAAAAAAAAAA",
+   "bare": []
+  },
+  {
+   "name": "touching a letter, a digit or an underscore",
+   "markdown": "xat_01JBAAAAAAAAAAAAAAAAAAAAAA at_01JBAAAAAAAAAAAAAAAAAAAAAAy at_01JBAAAAAAAAAAAAAAAAAAAAAA_ _at_01JBAAAAAAAAAAAAAAAAAAAAAA 9at_01JBAAAAAAAAAAAAAAAAAAAAAA",
+   "bare": []
+  },
+  {
+   "name": "lower case is no id",
+   "markdown": "at_01jbaaaaaaaaaaaaaaaaaaaaaa",
+   "bare": []
+  },
+  {
+   "name": "too short",
+   "markdown": "at_01JBAAAAAAAAAAAAAAAAAAAAA",
+   "bare": []
+  },
+  {
+   "name": "a letter outside the alphabet",
+   "markdown": "at_01JBAAAAAAAAAAAAAAAAAAAAAI",
+   "bare": []
+  }
+ ]
+}

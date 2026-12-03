@@ -1,0 +1,5 @@
+/* The leave guard's ask (R361): the house "Discard your text?" band, alone
+   in the house dialog's frame. */
+.leave > .band {
+  border-top: 0;
+}

@@ -1,0 +1,85 @@
+package needs_test
+
+import (
+	"net/http"
+	"net/url"
+	"testing"
+
+	"baton/internal/api"
+	"baton/internal/apitest"
+	"baton/internal/store"
+	"baton/internal/testenv"
+)
+
+// TestAgentNotMovedRows (R382, R384): an agent's needs.get Check lists its
+// own Not moved tickets at once, each with its reason, its state and the
+// move it needs, and its digest's behind part says the same move; once it
+// moves the ticket, both are empty. Guards needs_agent_behind and
+// behind_move.
+func TestAgentNotMovedRows(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		key := w.ticket(apitest.PA, "Totals round per line")
+		w.lead.Call("ticket.transition", apitest.P{"key": key}, body{"expected_version": 1, "to": "ready"}).WantSuccess(t)
+		var c api.ClaimOut
+		w.impl.Call("claim.take", apitest.P{"key": key}, body{}).WantSuccess(t).JSON(t, &c)
+
+		read := func() ([]api.CheckRow, []api.DigestRow) {
+			t.Helper()
+			var n api.NeedsGetOut
+			w.impl.CallQuery("needs.get", nil, url.Values{"section": {"check"}}, nil).WantStatus(t, http.StatusOK).JSON(t, &n)
+			var d api.Digest
+			w.impl.Call("digest.get", nil, nil).WantStatus(t, http.StatusOK).JSON(t, &d)
+			var checks []api.CheckRow
+			for _, s := range n.Sections {
+				if s.Section == api.SectionCheck {
+					checks = s.Checks
+				}
+			}
+			return checks, d.Behind.Rows
+		}
+		const move = "move it to in-progress, or release it"
+		checks, digest := read()
+		if len(checks) != 1 || checks[0].Source != api.CheckBehind || checks[0].Ticket != key || checks[0].Code != api.BehindClaimed ||
+			checks[0].State != "ready" || checks[0].Move != move || len(digest) != 1 || digest[0].Ticket != key || digest[0].Move != move {
+			t.Fatalf("an agent's own Not moved ticket: needs.get %+v, digest %+v", checks, digest)
+		}
+
+		w.impl.Call("claim.take", apitest.P{"key": key}, body{"move_to": "in-progress", "expected_version": c.Ticket}).WantSuccess(t)
+		if checks, digest := read(); len(checks) != 0 || len(digest) != 0 {
+			t.Fatalf("moved: needs.get %+v, digest %+v", checks, digest)
+		}
+	})
+}
+
+// TestAgentWorkedRowWords (R381 at the merge of 29h and 29i): an agent's own
+// working_unmoved row in needs.get reads as Check reads it, naming the agent
+// and the state, never the bare code; the digest's row names them too.
+func TestAgentWorkedRowWords(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		key := w.ticket(apitest.PA, "Totals round per line")
+		w.lead.Call("ticket.transition", apitest.P{"key": key}, body{"expected_version": 1, "to": "ready"}).WantSuccess(t)
+		w.impl.Call("claim.take", apitest.P{"key": key}, body{}).WantSuccess(t)
+		w.impl.Call("entry.append", apitest.P{"key": key}, body{"idempotency_key": w.key(key + ":note"), "type": "note", "body": "Refunds are rows with a negative total."}).
+			WantStatus(t, http.StatusCreated)
+
+		var n api.NeedsGetOut
+		w.impl.CallQuery("needs.get", nil, url.Values{"section": {"check"}}, nil).WantStatus(t, http.StatusOK).JSON(t, &n)
+		var checks []api.CheckRow
+		for _, s := range n.Sections {
+			if s.Section == api.SectionCheck {
+				checks = s.Checks
+			}
+		}
+		var d api.Digest
+		w.impl.Call("digest.get", nil, nil).WantStatus(t, http.StatusOK).JSON(t, &d)
+		const words = "impl-1 worked on this but hasn't moved it out of ready"
+		if len(checks) != 1 || checks[0].Code != api.BehindWorking || checks[0].What != words {
+			t.Fatalf("the agent's own row: %+v, want %q", checks, words)
+		}
+		if r := d.Behind.Rows; len(r) != 1 || r[0].Why != api.BehindWorking || r[0].By != "impl-1" || r[0].State != "ready" {
+			t.Fatalf("the digest's row: %+v", r)
+		}
+	})
+}

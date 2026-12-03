@@ -1,0 +1,736 @@
+
+== gofmt and go vet
+
+== go test -race on both engines
+with-postgres: postgres (PostgreSQL) 17.11 (Homebrew) on port 50697, socket in a temporary directory, -c wal_sync_method=fsync_writethrough
+?   	baton/cmd/baton	[no test files]
+ok  	baton/internal/api	17.253s
+ok  	baton/internal/apitest	37.718s
+ok  	baton/internal/app	4.542s
+ok  	baton/internal/auth	5.720s
+ok  	baton/internal/canon	1.740s
+?   	baton/internal/check	[no test files]
+ok  	baton/internal/cli	32.485s
+ok  	baton/internal/client	6.186s
+ok  	baton/internal/clock	5.030s
+?   	baton/internal/config	[no test files]
+ok  	baton/internal/core	158.028s
+?   	baton/internal/deps	[no test files]
+ok  	baton/internal/feed	82.970s
+?   	baton/internal/guard	[no test files]
+ok  	baton/internal/httpapi	88.531s
+ok  	baton/internal/identity	189.613s
+ok  	baton/internal/lint	15.285s
+ok  	baton/internal/problem	3.303s
+ok  	baton/internal/registry	3.059s
+ok  	baton/internal/secevent	25.810s
+ok  	baton/internal/seed	30.749s
+ok  	baton/internal/store	44.347s
+?   	baton/internal/store/migrations	[no test files]
+?   	baton/internal/testenv	[no test files]
+ok  	baton/internal/ticket	150.117s
+ok  	baton/internal/watermark	5.039s
+ok  	baton/internal/workflow	4.137s
+ok  	baton/internal/workspace	78.242s
+ok  	baton/tools/checknames	15.868s
+ok  	baton/tools/openapi	1.443s
+?   	baton/tools/soak	[no test files]
+?   	baton/web	[no test files]
+
+== API suite on the real operations, both engines
+with-postgres: postgres (PostgreSQL) 17.11 (Homebrew) on port 38675, socket in a temporary directory, -c wal_sync_method=fsync_writethrough
+ok  	baton/internal/apitest	14.745s
+ok  	baton/internal/api	12.275s
+ok  	baton/internal/feed	40.620s
+ok  	baton/internal/identity	74.617s
+ok  	baton/internal/secevent	16.471s
+ok  	baton/internal/ticket	70.207s
+ok  	baton/internal/workspace	29.070s
+
+== guard check
+with-postgres: postgres (PostgreSQL) 17.11 (Homebrew) on port 27018, socket in a temporary directory, -c wal_sync_method=fsync_writethrough
+result   | engine   | expected    | got      | guards off                         | test                                                       | first failure
+ok       | both     | expect pass | pass     | (none)                             | every test in ./internal/api                               | 16 passed, 0 PostgreSQL skipped
+ok       | both     | expect pass | pass     | (none)                             | every test in ./internal/cli                               | 59 passed, 0 PostgreSQL skipped
+ok       | both     | expect pass | pass     | (none)                             | every test in ./internal/client                            | 16 passed, 0 PostgreSQL skipped
+ok       | both     | expect pass | pass     | (none)                             | every test in ./internal/core                              | 111 passed, 0 PostgreSQL skipped
+ok       | both     | expect pass | pass     | (none)                             | every test in ./internal/feed                              | 92 passed, 0 PostgreSQL skipped
+ok       | both     | expect pass | pass     | (none)                             | every test in ./internal/httpapi                           | 47 passed, 0 PostgreSQL skipped
+ok       | both     | expect pass | pass     | (none)                             | every test in ./internal/identity                          | 157 passed, 0 PostgreSQL skipped
+ok       | both     | expect pass | pass     | (none)                             | every test in ./internal/lint                              | 471 passed, 0 PostgreSQL skipped
+ok       | both     | expect pass | pass     | (none)                             | every test in ./internal/secevent                          | 12 passed, 0 PostgreSQL skipped
+ok       | both     | expect pass | pass     | (none)                             | every test in ./internal/seed                              | 10 passed, 0 PostgreSQL skipped
+ok       | both     | expect pass | pass     | (none)                             | every test in ./internal/store                             | 16 passed, 0 PostgreSQL skipped
+ok       | both     | expect pass | pass     | (none)                             | every test in ./internal/ticket                            | 89 passed, 0 PostgreSQL skipped
+ok       | both     | expect pass | pass     | (none)                             | every test in ./internal/watermark                         | 7 passed, 0 PostgreSQL skipped
+ok       | both     | expect pass | pass     | (none)                             | every test in ./internal/workflow                          | 15 passed, 0 PostgreSQL skipped
+ok       | both     | expect pass | pass     | (none)                             | every test in ./internal/workspace                         | 46 passed, 0 PostgreSQL skipped
+ok       | both     | expect pass | pass     | (none)                             | every test in ./tools/checknames                           | 32 passed, 0 PostgreSQL skipped
+ok       | sqlite   | expect fail | fail     | huma_schema_links                  | TestNoSchemaLinkInResponses                                | http_test.go:195: GET /v1/openapi.json: 200, $schema present: true
+ok       | postgres | expect fail | fail     | huma_schema_links                  | TestNoSchemaLinkInResponses                                | http_test.go:195: GET /v1/openapi.json: 200, $schema present: true
+ok       | none     | expect fail | fail     | huma_docs_route                    | TestNoDocsRoute                                            | http_test.go:238: GET /v1/docs: 200 <!doctype html>
+ok       | none     | expect fail | fail     | cli_exit_codes                     | TestCallExitCodes                                          | call_test.go:83: 401 unauthenticated: exit 1, want 4
+ok       | none     | expect fail | fail     | cli_session_first                  | TestCallPrefersTheSessionToken                             | call_test.go:245: baton call ticket.get key=PA-7 with a session held sent "Bearer bt_m_machine1"
+ok       | none     | expect fail | fail     | cli_private_config_dir             | TestEnrollRefusesAnOpenConfigDir                           | configdir_test.go:53: enroll into a directory others can read: exit 0: 
+ok       | none     | expect fail | fail     | cli_private_files                  | TestTokenFilesAreOwnerOnly                                 | configdir_test.go:87: baton --config-dir <tmp> session start --role PA=implementer: exit 2
+ok       | none     | expect fail | fail     | cli_install_id_create              | TestTokenFileSessionCreatesInstallID                       | configdir_test.go:131: baton --config-dir <tmp> session start --role PA=reviewer --token-file <tmp> --host-label box-d --server http://127.0.0.1:50349 --model m
+ok       | none     | expect fail | fail     | cli_install_id_once                | TestInstallIDMadeOnce                                      | configdir_test.go:192: the second enrolment sent install id 1B1DMFKS61AC3Z80HS301ZKFFM, the first J1MF7CR5PJ1S8XHY249ZCHZR8D
+ok       | sqlite   | expect fail | fail     | cli_setup_link_file                | TestSetupLink                                              | local_test.go:96: setup-link beside a running server: exit 1: baton: another Baton process holds this database's instance lock (held by process 73730 on <host>
+ok       | postgres | expect fail | fail     | cli_setup_link_file                | TestSetupLink                                              | local_test.go:96: setup-link beside a running server: exit 1: baton: another Baton process holds this database's instance lock (held by process 73749 on <host>
+ok       | sqlite   | expect fail | fail     | cli_audit_read_only                | TestAuditVerify                                            | local_test.go:212: beside a server holding the instance lock: exit 1:  baton: another Baton process holds this database's instance lock (held by process 73772 o
+ok       | postgres | expect fail | fail     | cli_audit_read_only                | TestAuditVerify                                            | local_test.go:212: beside a server holding the instance lock: exit 1:  baton: another Baton process holds this database's instance lock (held by process 73791 o
+ok       | none     | expect fail | fail     | client_retry                       | TestRetriesRetryable                                       | client_test.go:127: status 503 after 1 attempts (1 requests); want 200 after 3
+ok       | none     | expect fail | fail     | client_retry_after                 | TestRetriesRetryable                                       | client_test.go:130: waited [0s 0s]; want retry_after_ms each time: [7ms 7ms]
+ok       | none     | expect fail | fail     | client_retry_after                 | TestRetryWaits                                             | client_test.go:144: waited [0s]; want the Retry-After of 2 s
+ok       | none     | expect fail | fail     | client_no_retry_409                | TestNeverRetries409                                        | client_test.go:173: status 200 after 2 requests; want the 409 at once
+ok       | none     | expect fail | fail     | client_only_marked                 | TestRetriesOnlyMarked                                      | client_test.go:190: 503 {"type":"urn:baton:problem:busy","title": status 200 after 2 requests; want no retry
+ok       | none     | expect fail | fail     | client_no_redirects                | TestNoRedirects                                            | client_test.go:229: status 200; want the 302 itself
+ok       | none     | expect fail | fail     | client_plain_http                  | TestPlainHTTPRefused                                       | client_test.go:422: http://baton.example.org (allow false): <nil>; want ok false
+ok       | postgres | expect fail | fail     | lock                               | TestConcurrentWritesSerialised                             | writes_test.go:83: a concurrent create failed: internal
+ok       | sqlite   | expect fail | fail     | lock,single_writer,writer_fifo     | TestConcurrentWritesSerialised                             | writes_test.go:83: a concurrent create failed: busy
+ok       | sqlite   | expect pass | pass     | lock                               | TestConcurrentWritesSerialised                             | 
+ok       | sqlite   | expect fail | fail     | writer_fifo                        | TestWritersStartInArrivalOrder                             | writes_test.go:643: writers took the lock in the order [5 3 8 4 2 7 1 6], not as they arrived
+ok       | sqlite   | expect fail | fail     | row_version                        | TestVersionConflict                                        | writes_test.go:366: round 0: ok,ok
+ok       | sqlite   | expect fail | fail     | version_required                   | TestUpdateWithoutVersionIs428                              | writes_test.go:404: got "", want "version_required" (<nil>)
+ok       | sqlite   | expect fail | fail     | idem_lookup                        | TestIdempotentReplayAndKeyReuse                            | writes_test.go:430: statuses 201/false 201/false 201/false
+ok       | sqlite   | expect fail | fail     | idem_hash                          | TestIdempotentReplayAndKeyReuse                            | writes_test.go:436: got "", want "idempotency_key_reused" (<nil>)
+ok       | sqlite   | expect fail | fail     | idem_replay                        | TestIdempotentReplayAndKeyReuse                            | writes_test.go:426: 422 idempotency_key_reused: This key was used for test.ticket_create on {"ws":"PA"} with a different request (event 1).
+ok       | sqlite   | expect fail | fail     | idem_recheck                       | TestInFlightDuplicate                                      | writes_test.go:498: round 0: ok,internal
+ok       | sqlite   | expect fail | fail     | idem_withhold_secret               | TestReplayWithholdsSecret                                  | writes_test.go:530: the replay: replayed true, withheld [token], body {"fix":"The withheld fields were shown once, in the first response; test.token_issue issue
+ok       | sqlite   | expect fail | fail     | credential_recheck                 | TestEveryWriteRechecksCredential/test.ticket_create        | writes_test.go:582: got "", want "session_ended" (<nil>)
+ok       | sqlite   | expect fail | fail     | credential_recheck                 | TestEveryWriteRechecksCredential/test.ticket_update        | writes_test.go:582: got "", want "session_ended" (<nil>)
+ok       | sqlite   | expect fail | fail     | credential_recheck                 | TestEveryWriteRechecksCredential/test.token_issue          | writes_test.go:582: got "", want "session_ended" (<nil>)
+ok       | sqlite   | expect fail | fail     | detach                             | TestCancellationStress                                     | fixture_test.go:415: 358 internal errors (not refusals), first: [test.ticket_update: context canceled test.ticket_create: context canceled test.ticket_update: c
+ok       | sqlite   | expect fail | fail     | commit_detach                      | TestWriteTimeout                                           | writes_test.go:297: 503 busy: test.ticket_update ran over the server's 300ms write time-out and changed nothing.
+ok       | sqlite   | expect fail | fail     | monotonic_now                      | TestNowAfterLockAndMonotonic                               | writes_test.go:340: event time ran backwards: 1791535860000 after 1791536460000
+ok       | sqlite   | expect fail | fail     | busy_timeout                       | TestBusyAfterLockTimeout                                   | writes_test.go:183: got "", want "busy" (<nil>)
+ok       | sqlite   | expect fail | fail     | busy_timeout                       | TestBusyBudgetQueuedWaiters                                | writes_test.go:228: waiter 1: "busy" after 15.001375708s; want busy after about 1 s
+ok       | sqlite   | expect fail | fail     | chain_links                        | TestHashChainDetectsTampering                              | chain_test.go:176: payload with its payload_hash: not detected at seq 3 (<nil>)
+ok       | sqlite   | expect fail | fail     | actor_copy                         | TestEventActorSurvivesRename                               | chain_test.go:209: the old event's actor changed or lacks the old names:
+ok       | postgres | expect fail | fail     | row_version                        | TestVersionConflict                                        | writes_test.go:366: round 0: ok,ok
+ok       | postgres | expect fail | fail     | version_required                   | TestUpdateWithoutVersionIs428                              | writes_test.go:404: got "", want "version_required" (<nil>)
+ok       | postgres | expect fail | fail     | idem_lookup                        | TestIdempotentReplayAndKeyReuse                            | writes_test.go:430: statuses 201/false 201/false 201/false
+ok       | postgres | expect fail | fail     | idem_hash                          | TestIdempotentReplayAndKeyReuse                            | writes_test.go:436: got "", want "idempotency_key_reused" (<nil>)
+ok       | postgres | expect fail | fail     | idem_replay                        | TestIdempotentReplayAndKeyReuse                            | writes_test.go:426: 422 idempotency_key_reused: This key was used for test.ticket_create on {"ws":"PA"} with a different request (event 1).
+ok       | postgres | expect fail | fail     | idem_recheck                       | TestInFlightDuplicate                                      | writes_test.go:498: round 0: internal,ok
+ok       | postgres | expect fail | fail     | idem_withhold_secret               | TestReplayWithholdsSecret                                  | writes_test.go:530: the replay: replayed true, withheld [token], body {"fix":"The withheld fields were shown once, in the first response; test.token_issue issue
+ok       | postgres | expect fail | fail     | credential_recheck                 | TestEveryWriteRechecksCredential/test.ticket_create        | writes_test.go:582: got "", want "session_ended" (<nil>)
+ok       | postgres | expect fail | fail     | credential_recheck                 | TestEveryWriteRechecksCredential/test.ticket_update        | writes_test.go:582: got "", want "session_ended" (<nil>)
+ok       | postgres | expect fail | fail     | credential_recheck                 | TestEveryWriteRechecksCredential/test.token_issue          | writes_test.go:582: got "", want "session_ended" (<nil>)
+ok       | postgres | expect fail | fail     | detach                             | TestCancellationStress                                     | fixture_test.go:415: 350 internal errors (not refusals), first: [test.ticket_update: context canceled test.ticket_create: context canceled test.ticket_update: c
+ok       | postgres | expect fail | fail     | commit_detach                      | TestWriteTimeout                                           | writes_test.go:288: 500 outcome_unknown: test.ticket_update may or may not have taken effect: the database did not confirm its commit.
+ok       | postgres | expect fail | fail     | monotonic_now                      | TestNowAfterLockAndMonotonic                               | writes_test.go:340: event time ran backwards: 1791535860000 after 1791536460000
+ok       | postgres | expect fail | fail     | busy_timeout                       | TestBusyAfterLockTimeout                                   | writes_test.go:183: got "", want "busy" (<nil>)
+ok       | postgres | expect fail | fail     | busy_timeout                       | TestBusyBudgetQueuedWaiters                                | writes_test.go:228: waiter 1: "busy" after 15.001301167s; want busy after about 1 s
+ok       | postgres | expect fail | fail     | chain_links                        | TestHashChainDetectsTampering                              | chain_test.go:176: payload with its payload_hash: not detected at seq 3 (<nil>)
+ok       | postgres | expect fail | fail     | actor_copy                         | TestEventActorSurvivesRename                               | chain_test.go:209: the old event's actor changed or lacks the old names:
+ok       | none     | expect fail | fail     | timeout_busy                       | TestClassifyAfterTimeOut                                   | internal_test.go:47: a SQLite statement interrupted raw: class 0, want 1
+ok       | none     | expect fail | fail     | chain_links                        | TestChainHashGoldenVector                                  | chain_test.go:49: the hashed encoding differs from appendix E7's:
+ok       | postgres | expect fail | fail     | whole_budget                       | TestBusyBudgetQueuedWaiters                                | writes_test.go:228: waiter 1: "busy" after 5.003308791s; want busy after about 1 s
+ok       | sqlite   | expect pass | pass     | whole_budget                       | TestBusyBudgetQueuedWaiters                                | 
+ok       | postgres | expect fail | fail     | read_pool                          | TestReadsDoNotQueueBehindWriters                           | reads_test.go:139: the read took 4.714106167s and returned 1 events
+ok       | sqlite   | expect pass | pass     | read_pool                          | TestReadsDoNotQueueBehindWriters                           | 
+ok       | postgres | expect fail | fail     | read_detach                        | TestCancelledReadsKeepConnections                          | reads_test.go:104: the pool opened 78 connections while reads were cancelled
+ok       | sqlite   | expect any  | pass     | read_detach                        | TestCancelledReadsKeepConnections                          | 
+ok       | sqlite   | expect fail | fail     | preauth_scope                      | TestOutOfScopeIsNotFound                                   | stages_test.go:602: got "access_required", want "not_found" (403 access_required: Writing in PC needs member, agent or admin access; impl has no access there.)
+ok       | sqlite   | expect fail | fail     | access_level                       | TestAccessLevels                                           | stages_test.go:631: got "", want "access_required" (<nil>)
+ok       | sqlite   | expect fail | fail     | token_scope                        | TestTokenScopeMissing                                      | stages_test.go:663: got "", want "scope_missing" (<nil>)
+ok       | sqlite   | expect fail | fail     | floor_op                           | TestFloorOpsRefuseTokens                                   | stages_test.go:687: got "access_required", want "human_only" (403 access_required: stage.admin needs admin access to PA; impl has agent access there.)
+ok       | sqlite   | expect fail | fail     | lint_hook                          | TestLintRefusesAndStoresNothing                            | stages_test.go:782: got "", want "redaction_lint" (<nil>)
+ok       | sqlite   | expect fail | fail     | role_recheck                       | TestRemovedMemberWritesRefused                             | stages_test.go:839: removed: got "", want "not_found"
+ok       | sqlite   | expect fail | fail     | key_required                       | TestAgentCreateNeedsKey                                    | stages_test.go:550: got "", want "idempotency_key_required" (<nil>)
+ok       | sqlite   | expect fail | fail     | text_validation                    | TestStage2RefusesNULAndInvalidUTF8                         | stages_test.go:982: got "", want "validation_failed" (<nil>)
+ok       | sqlite   | expect fail | fail     | anonymous_login                    | TestAnonymousOperationIgnoresCredential                    | stages_test.go:863: got "unauthenticated", want "" (401 unauthenticated: stage.login needs a credential: a web session's cookie, or a token sent as Authorizatio
+ok       | sqlite   | expect fail | fail     | core_sec_events                    | TestCoreRecordsItsOwnRefusals                              | stages_test.go:958: the floor at stage 1: 0 events recorded, want 1
+ok       | postgres | expect fail | fail     | preauth_scope                      | TestOutOfScopeIsNotFound                                   | stages_test.go:602: got "access_required", want "not_found" (403 access_required: Writing in PC needs member, agent or admin access; impl has no access there.)
+ok       | postgres | expect fail | fail     | access_level                       | TestAccessLevels                                           | stages_test.go:631: got "", want "access_required" (<nil>)
+ok       | postgres | expect fail | fail     | token_scope                        | TestTokenScopeMissing                                      | stages_test.go:663: got "", want "scope_missing" (<nil>)
+ok       | postgres | expect fail | fail     | floor_op                           | TestFloorOpsRefuseTokens                                   | stages_test.go:687: got "access_required", want "human_only" (403 access_required: stage.admin needs admin access to PA; impl has agent access there.)
+ok       | postgres | expect fail | fail     | lint_hook                          | TestLintRefusesAndStoresNothing                            | stages_test.go:782: got "", want "redaction_lint" (<nil>)
+ok       | postgres | expect fail | fail     | role_recheck                       | TestRemovedMemberWritesRefused                             | stages_test.go:839: removed: got "", want "not_found"
+ok       | postgres | expect fail | fail     | key_required                       | TestAgentCreateNeedsKey                                    | stages_test.go:550: got "", want "idempotency_key_required" (<nil>)
+ok*      | postgres | expect fail | fail     | text_validation                    | TestStage2RefusesNULAndInvalidUTF8                         | stages_test.go:982: got "internal", want "validation_failed" (500 internal: stage.create failed inside the server; nothing is known to have changed.)
+ok       | postgres | expect fail | fail     | anonymous_login                    | TestAnonymousOperationIgnoresCredential                    | stages_test.go:863: got "unauthenticated", want "" (401 unauthenticated: stage.login needs a credential: a web session's cookie, or a token sent as Authorizatio
+ok       | postgres | expect fail | fail     | core_sec_events                    | TestCoreRecordsItsOwnRefusals                              | stages_test.go:958: the floor at stage 1: 0 events recorded, want 1
+ok       | sqlite   | expect fail | fail     | floor_scope                        | TestFloorRefusalOutOfScopeIsUnknown                        | stages_test.go:734: impl on PC, outside its scope:
+ok       | postgres | expect fail | fail     | floor_scope                        | TestFloorRefusalOutOfScopeIsUnknown                        | stages_test.go:734: impl on PC, outside its scope:
+ok       | sqlite   | expect fail | fail     | whocan_operators                   | TestFloorOpsRefuseTokens                                   | stages_test.go:695: human_only: who_can.principals [lead], want []
+ok       | postgres | expect fail | fail     | whocan_operators                   | TestFloorOpsRefuseTokens                                   | stages_test.go:695: human_only: who_can.principals [lead], want []
+ok       | sqlite   | expect fail | fail     | cred_kind                          | TestCredentialKindAdmitted                                 | stages_test.go:763: got "", want "access_required" (<nil>)
+ok       | postgres | expect fail | fail     | cred_kind                          | TestCredentialKindAdmitted                                 | stages_test.go:763: got "", want "access_required" (<nil>)
+ok       | sqlite   | expect fail | fail     | redaction_named                    | TestHashChainDetectsTampering                              | chain_test.go:137: an unnamed redaction marker: not detected at seq 3 (<nil>)
+ok       | postgres | expect fail | fail     | redaction_named                    | TestHashChainDetectsTampering                              | chain_test.go:137: an unnamed redaction marker: not detected at seq 3 (<nil>)
+ok       | sqlite   | expect fail | fail     | feed_auth                          | TestLongPollEndsWithSession/session.end                    | feed_test.go:197: the poll got <nil> (&{Epoch:C4GFRP5S992A1S1E Events:[{Seq:2 At:1791536400000 Type:ticket.created ObjectType:ticket Object:PA-2 Version:1 Ticke
+ok       | sqlite   | expect fail | fail     | feed_auth                          | TestLongPollEndsWithSession/machine.revoke/session_token   | feed_test.go:197: the poll got <nil> (&{Epoch:W8Y4DZ8PA0WAKWTR Events:[{Seq:2 At:1791536400000 Type:ticket.created ObjectType:ticket Object:PA-2 Version:1 Ticke
+ok       | sqlite   | expect fail | fail     | feed_auth                          | TestLongPollEndsWithSession/machine.revoke/machine_token   | feed_test.go:197: the poll got <nil> (&{Epoch:PMVVTKBHDQ7PS705 Events:[{Seq:2 At:1791536400000 Type:ticket.created ObjectType:ticket Object:PA-2 Version:1 Ticke
+ok       | sqlite   | expect fail | fail     | feed_auth                          | TestLongPollEndsWithSession/web_session                    | feed_test.go:221: the poll got <nil> (&{Epoch:PDM77P4CZGNK9V88 Events:[{Seq:2 At:1791536400000 Type:ticket.created ObjectType:ticket Object:PA-2 Version:1 Ticke
+ok       | postgres | expect fail | fail     | feed_auth                          | TestLongPollEndsWithSession/session.end                    | feed_test.go:197: the poll got <nil> (&{Epoch:5TJB0ZPEF806RAAY Events:[{Seq:2 At:1791536400000 Type:ticket.created ObjectType:ticket Object:PA-2 Version:1 Ticke
+ok       | postgres | expect fail | fail     | feed_auth                          | TestLongPollEndsWithSession/machine.revoke/session_token   | feed_test.go:197: the poll got <nil> (&{Epoch:F9DNEDRR3SF8QFPW Events:[{Seq:2 At:1791536400000 Type:ticket.created ObjectType:ticket Object:PA-2 Version:1 Ticke
+ok       | postgres | expect fail | fail     | feed_auth                          | TestLongPollEndsWithSession/machine.revoke/machine_token   | feed_test.go:197: the poll got <nil> (&{Epoch:AKEDFYJGM09Z6WQ1 Events:[{Seq:2 At:1791536400000 Type:ticket.created ObjectType:ticket Object:PA-2 Version:1 Ticke
+ok       | postgres | expect fail | fail     | feed_auth                          | TestLongPollEndsWithSession/web_session                    | feed_test.go:221: the poll got <nil> (&{Epoch:W8SJAKSS8AFENHTN Events:[{Seq:2 At:1791536400000 Type:ticket.created ObjectType:ticket Object:PA-2 Version:1 Ticke
+ok       | sqlite   | expect fail | fail     | feed_auth_after_read               | TestLongPollNeverReturnsEventsAfterEnd                     | feed_test.go:256: the poll got <nil> and events [1 ticket.created PA-1 2 ticket.created PA-2], want 401 session_ended and none
+ok       | postgres | expect fail | fail     | feed_auth_after_read               | TestLongPollNeverReturnsEventsAfterEnd                     | feed_test.go:256: the poll got <nil> and events [1 ticket.created PA-1 2 ticket.created PA-2], want 401 session_ended and none
+ok       | sqlite   | expect fail | fail     | feed_head                          | TestHeadSeqNeverBehindCursor                               | feed_test.go:283: page 1: 1 events, head_seq 1, next_after 2; page 2: head_seq 1, next_after 2
+ok       | postgres | expect fail | fail     | feed_head                          | TestHeadSeqNeverBehindCursor                               | feed_test.go:283: page 1: 1 events, head_seq 1, next_after 2; page 2: head_seq 1, next_after 2
+ok       | sqlite   | expect fail | fail     | feed_scope                         | TestFeedScope/token_lists_other_workspaces                 | feed_test.go:487: cr_01M4KG8SYWD1RE0WQG3Z8T47J0's token read PB, which it does not list: <nil>, want 404
+ok       | sqlite   | expect fail | fail     | feed_scope                         | TestFeedScope/token_narrowed_while_waiting                 | feed_test.go:508: the poll got <nil> (&{Epoch:RE4866RMGEH171ZS Events:[{Seq:2 At:1791536400000 Type:ticket.created ObjectType:ticket Object:PB-2 Version:1 Ticke
+ok       | postgres | expect fail | fail     | feed_scope                         | TestFeedScope/token_lists_other_workspaces                 | feed_test.go:487: cr_01M4KG8T6H20RDZH90T5XBH8E9's token read PB, which it does not list: <nil>, want 404
+ok       | postgres | expect fail | fail     | feed_scope                         | TestFeedScope/token_narrowed_while_waiting                 | feed_test.go:508: the poll got <nil> (&{Epoch:94MNMWDR4A2Y3P3B Events:[{Seq:2 At:1791536400000 Type:ticket.created ObjectType:ticket Object:PB-2 Version:1 Ticke
+ok       | sqlite   | expect pass | pass     | feed_scope                         | TestFeedScope/not_a_member                                 | 
+ok       | sqlite   | expect fail | fail     | feed_scope,preauth_scope           | TestFeedScope/not_a_member                                 | feed_test.go:468: a non-member read PB: <nil>, want 404
+ok       | postgres | expect fail | fail     | feed_scope,preauth_scope           | TestFeedScope/not_a_member                                 | feed_test.go:468: a non-member read PB: <nil>, want 404
+ok       | sqlite   | expect fail | fail     | feed_scope,role_recheck            | TestFeedScope/member_removed_while_waiting                 | feed_test.go:524: the poll got <nil> (&{Epoch:NX9F02KNBV4P0X8B Events:[{Seq:2 At:1791536400000 Type:ticket.created ObjectType:ticket Object:PB-2 Version:1 Ticke
+ok       | postgres | expect fail | fail     | feed_scope,role_recheck            | TestFeedScope/member_removed_while_waiting                 | feed_test.go:524: the poll got <nil> (&{Epoch:R9ZWDX5N9P4TJ6GT Events:[{Seq:2 At:1791536400000 Type:ticket.created ObjectType:ticket Object:PB-2 Version:1 Ticke
+ok       | sqlite   | expect fail | fail     | poll_limit                         | TestFifthLongPollRateLimited/credential                    | feed_test.go:389: the fifth poll got <nil>, want 429 rate_limited, retryable, with retry_after_ms
+ok       | sqlite   | expect fail | fail     | poll_limit                         | TestFifthLongPollRateLimited/principal                     | feed_test.go:447: the seventeenth poll of one principal got <nil>, want 429 rate_limited
+ok       | postgres | expect fail | fail     | poll_limit                         | TestFifthLongPollRateLimited/credential                    | feed_test.go:389: the fifth poll got <nil>, want 429 rate_limited, retryable, with retry_after_ms
+ok       | postgres | expect fail | fail     | poll_limit                         | TestFifthLongPollRateLimited/principal                     | feed_test.go:447: the seventeenth poll of one principal got <nil>, want 429 rate_limited
+ok       | sqlite   | expect fail | fail     | feed_drain                         | TestShutdownEndsLongPolls                                  | feed_test.go:657: the poll after the shutdown began: nothing within 3s
+ok       | postgres | expect fail | fail     | feed_drain                         | TestShutdownEndsLongPolls                                  | feed_test.go:657: the poll after the shutdown began: nothing within 3s
+ok       | sqlite   | expect fail | fail     | feed_wake                          | TestLongPollCommitBetweenReadAndWait                       | feed_test.go:163: after 3.001552959s: 0 events; the wake-up was lost
+ok       | postgres | expect fail | fail     | feed_wake                          | TestLongPollCommitBetweenReadAndWait                       | feed_test.go:163: after 3.003356209s: 0 events; the wake-up was lost
+ok       | sqlite   | expect pass | pass     | feed_scope                         | TestEventReadThroughApp/admin_revoke_narrows_polls         | 
+ok       | sqlite   | expect pass | pass     | role_recheck                       | TestEventReadThroughApp/admin_revoke_narrows_polls         | 
+ok       | sqlite   | expect fail | fail     | feed_scope,role_recheck            | TestEventReadThroughApp/admin_revoke_narrows_polls         | app_test.go:178: the session token's poll: nothing within 3s
+ok       | postgres | expect fail | fail     | feed_scope,role_recheck            | TestEventReadThroughApp/admin_revoke_narrows_polls         | app_test.go:178: the session token's poll: nothing within 3s
+ok       | sqlite   | expect fail | fail     | feed_drain                         | TestModuleStopEndsLongPolls                                | feed_test.go:688: the poll after Stop: nothing within 3s
+ok       | postgres | expect fail | fail     | feed_drain                         | TestModuleStopEndsLongPolls                                | feed_test.go:688: the poll after Stop: nothing within 3s
+ok       | sqlite   | expect fail | fail     | raw_utf8                           | TestNULAndInvalidUTF8Refused                               | utf8_test.go:36: got 201 {"event_seq":1,"ticket":{"key":"PA-1","version":1}}, want 400 validation_failed
+ok       | sqlite   | expect fail | fail     | csrf_origin                        | TestCookieWriteNeedsSameOrigin                             | credential_test.go:36: got 201 {"event_seq":1,"ticket":{"key":"PA-1","version":1}}, want 403 csrf_failed
+ok       | sqlite   | expect fail | fail     | bearer_ignores_cookie              | TestAuthorizationHeaderIgnoresCookie                       | credential_test.go:82: got 201 {"event_seq":0,"workspace":{"key":"","version":0}}, want 403 human_only
+ok       | sqlite   | expect fail | fail     | host_check                         | TestUnknownHostRefused                                     | credential_test.go:125: got 404 {"type":"urn:baton:problem:not_found","title":"Not Found","status":404,"code":"not_found","detail":"Ticket PA-1 was not found.",
+ok       | sqlite   | expect fail | fail     | trusted_proxy                      | TestForgedForwardedForIgnored                              | credential_test.go:170: from an untrusted peer with map[X-Forwarded-For:203.0.113.9]: address 203.0.113.9, want the peer's, 127.0.0.1
+ok       | postgres | expect fail | fail     | raw_utf8                           | TestNULAndInvalidUTF8Refused                               | utf8_test.go:36: got 201 {"event_seq":1,"ticket":{"key":"PA-1","version":1}}, want 400 validation_failed
+ok       | postgres | expect fail | fail     | csrf_origin                        | TestCookieWriteNeedsSameOrigin                             | credential_test.go:36: got 201 {"event_seq":1,"ticket":{"key":"PA-1","version":1}}, want 403 csrf_failed
+ok       | postgres | expect fail | fail     | bearer_ignores_cookie              | TestAuthorizationHeaderIgnoresCookie                       | credential_test.go:82: got 201 {"event_seq":0,"workspace":{"key":"","version":0}}, want 403 human_only
+ok       | postgres | expect fail | fail     | host_check                         | TestUnknownHostRefused                                     | credential_test.go:125: got 404 {"type":"urn:baton:problem:not_found","title":"Not Found","status":404,"code":"not_found","detail":"Ticket PA-1 was not found.",
+ok       | postgres | expect fail | fail     | trusted_proxy                      | TestForgedForwardedForIgnored                              | credential_test.go:170: from an untrusted peer with map[X-Forwarded-For:203.0.113.9]: address 203.0.113.9, want the peer's, 127.0.0.1
+ok       | sqlite   | expect fail | fail     | panic_recover                      | TestPanicAfterCancelIsCounted                              | panic_test.go:52: the panic was not counted: 0 internal errors []
+ok       | postgres | expect fail | fail     | panic_recover                      | TestPanicAfterCancelIsCounted                              | panic_test.go:52: the panic was not counted: 0 internal errors []
+ok       | sqlite   | expect fail | fail     | detach                             | TestCancellationStress                                     | cancel_test.go:225: writes whose caller cancelled while they ran: 257; writes that ran over the 150ms time-out: 0
+ok       | sqlite   | expect fail | fail     | preauth_scope                      | TestOutOfScopeIsNotFound                                   | pipeline_test.go:140: got 200 {"ticket":{"key":"PC-1","title":"Project C's","type":"task","state":"backlog","category":"backlog","priority":"normal","labels":[]
+ok       | sqlite   | expect fail | fail     | key_required                       | TestAgentCreateNeedsKey                                    | pipeline_test.go:24: got 201 {"event_seq":1,"ticket":{"key":"PA-1","version":1}}, want 422 idempotency_key_required
+ok       | sqlite   | expect fail | fail     | version_required                   | TestUpdateWithoutVersionIs428                              | pipeline_test.go:47: got 200 {"event_seq":2,"ticket":{"key":"PA-1","version":2}}, want 428 version_required
+ok       | sqlite   | expect fail | fail     | idem_withhold_secret               | TestReplayWithholdsSecret                                  | pipeline_test.go:98: the replay shows a secret, or another token: {"event_seq":1,"fix":"The withheld fields were shown once, in the first response; token.revoke
+ok       | sqlite   | expect fail | fail     | floor_op                           | TestWrongCredentialsGenerated                              | generated_test.go:139: auth.logout, a agent session token: 403 {"type":"urn:baton:problem:access_required","title":"Forbidden","status":403,"code":"access_requi
+ok       | sqlite   | expect fail | fail     | access_level                       | TestEvery403HasWhoCan                                      | generated_test.go:212: a viewer writing: 201 {"event_seq":2,"ticket":{"key":"PA-2","version":1}}, want 403 access_required
+ok       | postgres | expect fail | fail     | detach                             | TestCancellationStress                                     | cancel_test.go:225: writes whose caller cancelled while they ran: 264; writes that ran over the 150ms time-out: 0
+ok       | postgres | expect fail | fail     | preauth_scope                      | TestOutOfScopeIsNotFound                                   | pipeline_test.go:140: got 200 {"ticket":{"key":"PC-1","title":"Project C's","type":"task","state":"backlog","category":"backlog","priority":"normal","labels":[]
+ok       | postgres | expect fail | fail     | key_required                       | TestAgentCreateNeedsKey                                    | pipeline_test.go:24: got 201 {"event_seq":1,"ticket":{"key":"PA-1","version":1}}, want 422 idempotency_key_required
+ok       | postgres | expect fail | fail     | version_required                   | TestUpdateWithoutVersionIs428                              | pipeline_test.go:47: got 200 {"event_seq":2,"ticket":{"key":"PA-1","version":2}}, want 428 version_required
+ok       | postgres | expect fail | fail     | idem_withhold_secret               | TestReplayWithholdsSecret                                  | pipeline_test.go:98: the replay shows a secret, or another token: {"event_seq":1,"fix":"The withheld fields were shown once, in the first response; token.revoke
+ok       | postgres | expect fail | fail     | floor_op                           | TestWrongCredentialsGenerated                              | generated_test.go:139: auth.logout, a agent session token: 403 {"type":"urn:baton:problem:access_required","title":"Forbidden","status":403,"code":"access_requi
+ok       | postgres | expect fail | fail     | access_level                       | TestEvery403HasWhoCan                                      | generated_test.go:212: a viewer writing: 201 {"event_seq":2,"ticket":{"key":"PA-2","version":1}}, want 403 access_required
+ok       | sqlite   | expect fail | fail     | proxy_header                       | TestOnlyTheConfiguredForwardingHeader                      | credential_test.go:227: reading x-forwarded-for, map[Forwarded:for=203.0.113.9 X-Forwarded-For:198.51.100.1]: address 203.0.113.9, want 198.51.100.1
+ok       | postgres | expect fail | fail     | proxy_header                       | TestOnlyTheConfiguredForwardingHeader                      | credential_test.go:227: reading x-forwarded-for, map[Forwarded:for=203.0.113.9 X-Forwarded-For:198.51.100.1]: address 203.0.113.9, want 198.51.100.1
+ok       | none     | expect fail | fail     | body_timeout                       | TestSlowBodyCut                                            | body_test.go:42: no answer to a body that stopped arriving, after 3.002s: read tcp 127.0.0.1:51099->127.0.0.1:51098: i/o timeout
+ok       | sqlite   | expect fail | fail     | setup_once                         | TestSetupLinkSingleUseAnd404After                          | account_test.go:83: setup.complete: 201 with Content-Type "application/json", want a problem document: {"csrf_token":"2jX6sSJdZ4EJE1ghSseknx0DAZc2w-8ljDT6b8j7Sy
+ok       | postgres | expect fail | fail     | setup_once                         | TestSetupLinkSingleUseAnd404After                          | account_test.go:83: setup.complete: 201 with Content-Type "application/json", want a problem document: {"csrf_token":"VPPpg06aRACB__7Upoa6JfKkKNISf5oA1N0Bnq5S83
+ok       | sqlite   | expect fail | fail     | link_single_use                    | TestSetupLinkSingleUseAnd404After                          | account_test.go:82: setup.complete: 404 not_found {"type":"urn:baton:problem:not_found","title":"Not Found","status":404,"code":"not_found","detail":"Setup was 
+ok       | postgres | expect fail | fail     | link_single_use                    | TestSetupLinkSingleUseAnd404After                          | account_test.go:82: setup.complete: 404 not_found {"type":"urn:baton:problem:not_found","title":"Not Found","status":404,"code":"not_found","detail":"Setup was 
+ok       | sqlite   | expect fail | fail     | link_single_use                    | TestPasswordLinkSingleUse                                  | account_test.go:295: password.link_accept: 200 with Content-Type "application/json", want a problem document: {"csrf_token":"0kwgkO83Eif6AN2Omq3rsyCo6H3XK9xwm9I
+ok       | postgres | expect fail | fail     | link_single_use                    | TestPasswordLinkSingleUse                                  | account_test.go:295: password.link_accept: 200 with Content-Type "application/json", want a problem document: {"csrf_token":"-JHvZpyOddlMKr8tLPBwsy4bOGthZvyozcz
+ok       | sqlite   | expect fail | fail     | link_expiry                        | TestSetupLinkExpires                                       | account_test.go:105: setup.complete: 201 with Content-Type "application/json", want a problem document: {"csrf_token":"VeXCshc9IOLE8q1SU0UfXikz4NmBkvYRCrKxGgZ5o
+ok       | postgres | expect fail | fail     | link_expiry                        | TestSetupLinkExpires                                       | account_test.go:105: setup.complete: 201 with Content-Type "application/json", want a problem document: {"csrf_token":"8d4dL-HHb9NUOPBTNqSS131KklxARBinFGe65DJWJ
+ok       | sqlite   | expect fail | fail     | link_expiry                        | TestPasswordLinkExpiresAfter24Hours                        | account_test.go:321: password.link_accept: 200 with Content-Type "application/json", want a problem document: {"csrf_token":"wL3hJtYQgJlnqDf_LI_geuYGFccej2ueVLC
+ok       | postgres | expect fail | fail     | link_expiry                        | TestPasswordLinkExpiresAfter24Hours                        | account_test.go:321: password.link_accept: 200 with Content-Type "application/json", want a problem document: {"csrf_token":"r7pCIy_-MCzGH8tBwqB7O_qw-SMYI7DUjq8
+ok       | sqlite   | expect fail | fail     | link_void_earlier                  | TestResetLinkVoidsEarlierLinks                             | account_test.go:344: password.link_accept: 200 with Content-Type "application/json", want a problem document: {"csrf_token":"CMVmkfmHqGlt53NpZseyBFPc5ZgeaImu8Gi
+ok       | postgres | expect fail | fail     | link_void_earlier                  | TestResetLinkVoidsEarlierLinks                             | account_test.go:344: password.link_accept: 200 with Content-Type "application/json", want a problem document: {"csrf_token":"8B1qz668sP4Q9XVhHLd1pNvP_Ns2rc4vRrn
+ok       | sqlite   | expect fail | fail     | login_throttle                     | TestLoginBackOff                                           | account_test.go:151: auth.login: 200 with Content-Type "application/json", want a problem document: {"csrf_token":"G9Hrvlp0uqh7wDd3T7cUnHohUO8cg8IRZceyYSSXZjU",
+ok       | postgres | expect fail | fail     | login_throttle                     | TestLoginBackOff                                           | account_test.go:151: auth.login: 200 with Content-Type "application/json", want a problem document: {"csrf_token":"xIKxbwP8GYVaVlogqqhFWwKxZ3sZn6Ohc96CeaSQSaw",
+ok       | sqlite   | expect fail | fail     | csrf_token                         | TestCookieWriteNeedsCSRFToken                              | account_test.go:200: me.update: 200 with Content-Type "application/json", want a problem document: {"event_seq":11,"principal":{"handle":"lead","version":2}}
+ok       | postgres | expect fail | fail     | csrf_token                         | TestCookieWriteNeedsCSRFToken                              | account_test.go:200: me.update: 200 with Content-Type "application/json", want a problem document: {"event_seq":11,"principal":{"handle":"lead","version":2}}
+ok       | sqlite   | expect fail | fail     | web_idle                           | TestWebSessionIdleLimit                                    | account_test.go:239: auth.session: 200 with Content-Type "application/json", want a problem document: {"principal":{"handle":"dev-1","kind":"human","display_nam
+ok       | postgres | expect fail | fail     | web_idle                           | TestWebSessionIdleLimit                                    | account_test.go:239: auth.session: 200 with Content-Type "application/json", want a problem document: {"principal":{"handle":"dev-1","kind":"human","display_nam
+ok       | sqlite   | expect fail | fail     | web_absolute                       | TestWebSessionAbsoluteLimit                                | account_test.go:267: auth.session: 200 with Content-Type "application/json", want a problem document: {"principal":{"handle":"dev-1","kind":"human","display_nam
+ok       | postgres | expect fail | fail     | web_absolute                       | TestWebSessionAbsoluteLimit                                | account_test.go:267: auth.session: 200 with Content-Type "application/json", want a problem document: {"principal":{"handle":"dev-1","kind":"human","display_nam
+ok       | sqlite   | expect fail | fail     | disable_cascade                    | TestDisablePrincipalEndsAccess                             | principal_test.go:44: disabling impl-1 ended 0 sessions, want 2
+ok       | postgres | expect fail | fail     | disable_cascade                    | TestDisablePrincipalEndsAccess                             | principal_test.go:44: disabling impl-1 ended 0 sessions, want 2
+ok       | sqlite   | expect fail | fail     | code_single_use                    | TestEnrolmentCodeSingleUse                                 | machine_test.go:64: a reused code reached the database and got 500: {"type":"urn:baton:problem:internal","title":"Internal Server Error","status":500,"code":"in
+ok       | postgres | expect fail | fail     | code_single_use                    | TestEnrolmentCodeSingleUse                                 | machine_test.go:64: a reused code reached the database and got 500: {"type":"urn:baton:problem:internal","title":"Internal Server Error","status":500,"code":"in
+ok       | sqlite   | expect fail | fail     | code_expiry                        | TestEnrolmentCodeExpires                                   | machine_test.go:100: machine.enroll: 201 with Content-Type "application/json", want a problem document: {"event_seq":21,"machine":{"agent":"impl-1","host_label"
+ok       | postgres | expect fail | fail     | code_expiry                        | TestEnrolmentCodeExpires                                   | machine_test.go:100: machine.enroll: 201 with Content-Type "application/json", want a problem document: {"event_seq":21,"machine":{"agent":"impl-1","host_label"
+ok       | sqlite   | expect fail | fail     | code_attempts                      | TestEnrolmentCodeVoidAfterFiveFailures                     | machine_test.go:149: machine.enroll: 201 with Content-Type "application/json", want a problem document: {"event_seq":17,"machine":{"agent":"impl-1","host_label"
+ok       | postgres | expect fail | fail     | code_attempts                      | TestEnrolmentCodeVoidAfterFiveFailures                     | machine_test.go:149: machine.enroll: 201 with Content-Type "application/json", want a problem document: {"event_seq":17,"machine":{"agent":"impl-1","host_label"
+ok       | sqlite   | expect fail | fail     | host_label_match                   | TestEnrolHostLabelMustMatch                                | machine_test.go:172: machine.enroll: 201 with Content-Type "application/json", want a problem document: {"event_seq":17,"machine":{"agent":"impl-1","host_label"
+ok       | postgres | expect fail | fail     | host_label_match                   | TestEnrolHostLabelMustMatch                                | machine_test.go:172: machine.enroll: 201 with Content-Type "application/json", want a problem document: {"event_seq":17,"machine":{"agent":"impl-1","host_label"
+ok       | sqlite   | expect fail | fail     | confirm_responsible                | TestOnlyResponsibleHumanConfirms                           | machine_test.go:195: machine.confirm: 200 with Content-Type "application/json", want a problem document: {"event_seq":20,"machine":{"id":"m_01M4KGEJ9GQ98X0GKX66
+ok       | postgres | expect fail | fail     | confirm_responsible                | TestOnlyResponsibleHumanConfirms                           | machine_test.go:195: machine.confirm: 200 with Content-Type "application/json", want a problem document: {"event_seq":20,"machine":{"id":"m_01M4KGEJJ7RF0M1NZTA0
+ok       | sqlite   | expect fail | fail     | two_address                        | TestMachineTokenTwoAddresses                               | machine_test.go:232: workspace.get: 200 with Content-Type "application/json", want a problem document: {"workspace":{"key":"PA","name":"Project A","version":2,"
+ok       | postgres | expect fail | fail     | two_address                        | TestMachineTokenTwoAddresses                               | machine_test.go:232: workspace.get: 200 with Content-Type "application/json", want a problem document: {"workspace":{"key":"PA","name":"Project A","version":2,"
+ok       | sqlite   | expect fail | fail     | revoke_cascade                     | TestRevokeMachineEndsSessionsAndPolls                      | machine_test.go:295: machine.revoke: {Machine:{ID:m_01M4KGEK3V85M5KRPSZHCHKSWZ Version:4 Revoked:true WorkspacesRemoved:1} SessionsEnded:0 EventSeq:21}
+ok       | postgres | expect fail | fail     | revoke_cascade                     | TestRevokeMachineEndsSessionsAndPolls                      | machine_test.go:295: machine.revoke: {Machine:{ID:m_01M4KGEKJSSZWENW4A50MPTJCP Version:4 Revoked:true WorkspacesRemoved:1} SessionsEnded:0 EventSeq:21}
+ok       | sqlite   | expect fail | fail     | admin_revoke_scope                 | TestAdminRevokeRemovesOnlyOwnWorkspaces                    | machine_test.go:410: machine.revoke by an admin of PA alone: {Machine:{ID:m_01M4KGEKZNW75AZRRD2ZJ94YWG Version:4 Revoked:true WorkspacesRemoved:2} SessionsEnded
+ok       | postgres | expect fail | fail     | admin_revoke_scope                 | TestAdminRevokeRemovesOnlyOwnWorkspaces                    | machine_test.go:410: machine.revoke by an admin of PA alone: {Machine:{ID:m_01M4KGEM7B99JX4TS8KP4577FX Version:4 Revoked:true WorkspacesRemoved:2} SessionsEnded
+ok       | sqlite   | expect fail | fail     | admin_scope                        | TestWorkspaceAdminTouchesNoOtherWorkspace                  | scope_test.go:244: machine.add by an admin of PA alone: a new machine m_01M4KGEMFKTPEEREDMG7PPY9ZP lists PB: pb=true live=true
+ok       | postgres | expect fail | fail     | admin_scope                        | TestWorkspaceAdminTouchesNoOtherWorkspace                  | scope_test.go:244: machine.add by an admin of PA alone: a new machine m_01M4KGEMV7NR71SYK6H192BDDK lists PB: pb=true live=true
+ok       | sqlite   | expect fail | fail     | install_binding                    | TestSessionStartInstallIDMismatch                          | session_test.go:32: session.start: 201 with Content-Type "application/json", want a problem document: {"event_seq":14,"session":{"acting_roles":{"PA":"implement
+ok       | postgres | expect fail | fail     | install_binding                    | TestSessionStartInstallIDMismatch                          | session_test.go:32: session.start: 201 with Content-Type "application/json", want a problem document: {"event_seq":14,"session":{"acting_roles":{"PA":"implement
+ok       | sqlite   | expect fail | fail     | acting_role                        | TestSessionStartRoleNotHeld                                | session_test.go:62: session.start: 201 with Content-Type "application/json", want a problem document: {"event_seq":14,"session":{"acting_roles":{"PA":"reviewer"
+ok       | postgres | expect fail | fail     | acting_role                        | TestSessionStartRoleNotHeld                                | session_test.go:62: session.start: 201 with Content-Type "application/json", want a problem document: {"event_seq":14,"session":{"acting_roles":{"PA":"reviewer"
+ok       | sqlite   | expect fail | fail     | client_version                     | TestSessionStartClientTooOld                               | session_test.go:86: session.start: 201 with Content-Type "application/json", want a problem document: {"event_seq":14,"session":{"acting_roles":{"PA":"implement
+ok       | postgres | expect fail | fail     | client_version                     | TestSessionStartClientTooOld                               | session_test.go:86: session.start: 201 with Content-Type "application/json", want a problem document: {"event_seq":14,"session":{"acting_roles":{"PA":"implement
+ok       | sqlite   | expect fail | fail     | address_binding                    | TestSessionTokenAddressBinding                             | session_test.go:114: workspace.get: 200 with Content-Type "application/json", want a problem document: {"workspace":{"key":"PA","name":"Project A","version":2,"
+ok       | postgres | expect fail | fail     | address_binding                    | TestSessionTokenAddressBinding                             | session_test.go:114: workspace.get: 200 with Content-Type "application/json", want a problem document: {"workspace":{"key":"PA","name":"Project A","version":2,"
+ok       | sqlite   | expect fail | fail     | session_expiry                     | TestSessionEndsAt24Hours                                   | session_test.go:152: workspace.get: 200 with Content-Type "application/json", want a problem document: {"workspace":{"key":"PA","name":"Project A","version":2,"
+ok       | postgres | expect fail | fail     | session_expiry                     | TestSessionEndsAt24Hours                                   | session_test.go:152: workspace.get: 200 with Content-Type "application/json", want a problem document: {"workspace":{"key":"PA","name":"Project A","version":2,"
+ok       | sqlite   | expect fail | fail     | unseen_sweep                       | TestUnseenSessionEndsAfter30Minutes                        | session_test.go:183: box-a's session, unseen 30 minutes, ended ""; want unseen
+ok       | postgres | expect fail | fail     | unseen_sweep                       | TestUnseenSessionEndsAfter30Minutes                        | session_test.go:183: box-a's session, unseen 30 minutes, ended ""; want unseen
+ok       | sqlite   | expect fail | fail     | token_revoke                       | TestRevokedPersonalTokenRefused                            | token_test.go:85: session.start: 201 with Content-Type "application/json", want a problem document: {"event_seq":19,"session":{"acting_roles":{"PA":"implementer
+ok       | postgres | expect fail | fail     | token_revoke                       | TestRevokedPersonalTokenRefused                            | token_test.go:85: session.start: 201 with Content-Type "application/json", want a problem document: {"event_seq":19,"session":{"acting_roles":{"PA":"implementer
+ok       | sqlite   | expect fail | fail     | last_use                           | TestTokenLastUseRecorded                                   | token_test.go:169: before the flush: <nil>; want at 1791536400000 from 192.0.2.10 with install 7PJHVMARDG5RC6PS1EVSM1GSE4
+ok       | postgres | expect fail | fail     | last_use                           | TestTokenLastUseRecorded                                   | token_test.go:169: before the flush: <nil>; want at 1791536400000 from 192.0.2.10 with install 2XTTCW4TQWG9Y5GE1YKPMQY17S
+ok       | postgres | expect fail | fail     | end_lock_order                     | TestRevokeWaitsForInFlightWrite                            | machine_test.go:385: machine.revoke committed while the session's update was in flight; the update then answered 200
+ok       | sqlite   | expect pass | pass     | end_lock_order                     | TestRevokeWaitsForInFlightWrite                            | 
+ok       | sqlite   | expect fail | fail     | prepare_unlocked                   | TestLoginHoldsNoWriteLock                                  | login_test.go:69: an agent's ticket.update did not answer within 1 s while sign-ins were checking passwords
+ok       | postgres | expect fail | fail     | prepare_unlocked                   | TestLoginHoldsNoWriteLock                                  | login_test.go:69: an operator's machine.revoke did not answer within 1 s while sign-ins were checking passwords
+ok       | sqlite   | expect fail | fail     | login_known_address                | TestLoginKnownAddressPassesAccountBackOff                  | login_test.go:107: auth.login: 429 {"type":"urn:baton:problem:rate_limited","title":"Too Many Requests","status":429,"code":"rate_limited","detail":"Too many fa
+ok       | postgres | expect fail | fail     | login_known_address                | TestLoginKnownAddressPassesAccountBackOff                  | login_test.go:107: auth.login: 429 {"type":"urn:baton:problem:rate_limited","title":"Too Many Requests","status":429,"code":"rate_limited","detail":"Too many fa
+ok       | sqlite   | expect fail | fail     | throttle_v6_prefix                 | TestLoginThrottlesIPv6By64                                 | login_test.go:123: auth.login: 200 with Content-Type "application/json", want a problem document: {"csrf_token":"Udl67fADvA9SjoCwS8JbIfLtcQ5CZ12ORYnpvBlg2mM","e
+ok       | postgres | expect fail | fail     | throttle_v6_prefix                 | TestLoginThrottlesIPv6By64                                 | login_test.go:123: auth.login: 200 with Content-Type "application/json", want a problem document: {"csrf_token":"8AUfXrR_3mUJBTmkTHRye5GfL7T7zhqNr3QuHZ_FofE","e
+ok       | sqlite   | expect fail | fail     | attempted_handle_known             | TestFailedLoginStoresNoUnknownHandle                       | login_test.go:141: 1 security events hold the text typed as a handle
+ok       | postgres | expect fail | fail     | attempted_handle_known             | TestFailedLoginStoresNoUnknownHandle                       | login_test.go:141: 1 security events hold the text typed as a handle
+ok       | sqlite   | expect fail | fail     | reset_ends_sessions                | TestResetLinkEndsWebSessions                               | login_test.go:169: auth.session: 200 with Content-Type "application/json", want a problem document: {"principal":{"handle":"dev-1","kind":"human","display_name"
+ok       | postgres | expect fail | fail     | reset_ends_sessions                | TestResetLinkEndsWebSessions                               | login_test.go:169: auth.session: 200 with Content-Type "application/json", want a problem document: {"principal":{"handle":"dev-1","kind":"human","display_name"
+ok       | sqlite   | expect fail | fail     | started_with                       | TestSessionStartedNamesItsCredential                       | review_test.go:45: the agent's session: started_with map[]; want the machine token cr_01M4KGFB1PD1R3S10CZQJ0QV07
+ok       | postgres | expect fail | fail     | started_with                       | TestSessionStartedNamesItsCredential                       | review_test.go:45: the agent's session: started_with map[]; want the machine token cr_01M4KGFB9VXHD86V4F38FAG067
+ok       | sqlite   | expect fail | fail     | responsible_unknown_404            | TestMachineListUnknownResponsible                          | review_test.go:77: machine.list: 404 {"type":"urn:baton:problem:not_found","title":"Not Found","status":404,"code":"not_found","detail":"Principal nobody-zz was
+ok       | postgres | expect fail | fail     | responsible_unknown_404            | TestMachineListUnknownResponsible                          | review_test.go:77: machine.list: 404 {"type":"urn:baton:problem:not_found","title":"Not Found","status":404,"code":"not_found","detail":"Principal nobody-zz was
+ok       | sqlite   | expect fail | fail     | credential_recheck                 | TestRevokeRechecksWaitingWrite                             | review_test.go:143: ticket.update: 200 with Content-Type "application/json", want a problem document: {"event_seq":6,"ticket":{"key":"PA-1","version":2}}
+ok       | postgres | expect fail | fail     | credential_recheck                 | TestRevokeRechecksWaitingWrite                             | review_test.go:143: ticket.update: 200 with Content-Type "application/json", want a problem document: {"event_seq":6,"ticket":{"key":"PA-1","version":2}}
+ok       | sqlite   | expect fail | fail     | cred_kind                          | TestPersonalTokenSession                                   | token_test.go:44: ticket.create: 201 with Content-Type "application/json", want a problem document: {"event_seq":7,"ticket":{"key":"PA-2","version":1}}
+ok       | postgres | expect fail | fail     | cred_kind                          | TestPersonalTokenSession                                   | token_test.go:44: ticket.create: 201 with Content-Type "application/json", want a problem document: {"event_seq":7,"ticket":{"key":"PA-2","version":1}}
+ok       | sqlite   | expect fail | fail     | link_names_handle                  | TestLinksNameTheirHandle                                   | review_test.go:167: link "http://127.0.0.1:51265/invite#bt_in_<redacted>" does not name its handle after the token
+ok       | postgres | expect fail | fail     | link_names_handle                  | TestLinksNameTheirHandle                                   | review_test.go:167: link "http://127.0.0.1:51267/invite#bt_in_<redacted>" does not name its handle after the token
+ok       | sqlite   | expect fail | fail     | reset_end_tokens                   | TestResetCanEndTokens                                      | review_test.go:200: a reset with end_tokens: token revoked false, CLI session ended ""; want revoked, token_revoked
+ok       | postgres | expect fail | fail     | reset_end_tokens                   | TestResetCanEndTokens                                      | review_test.go:200: a reset with end_tokens: token revoked false, CLI session ended ""; want revoked, token_revoked
+ok       | none     | expect fail | fail     | lint_home_path                     | TestRules/home-path/match                                  | lint_test.go:65: "Full log at <path> shows the rounding step.":
+ok       | none     | expect fail | fail     | lint_abs_path                      | TestRules/abs-path/match                                   | lint_test.go:65: "wrote <tmp>":
+ok       | none     | expect fail | fail     | lint_file_url                      | TestRules/file-url/match                                   | lint_test.go:65: "open file://<path>":
+ok       | none     | expect fail | fail     | lint_user_name                     | TestRules/user-name/match                                  | lint_test.go:65: "alice@build-box:~/checkout$ make test":
+ok       | none     | expect fail | fail     | lint_email                         | TestRules/email/match                                      | lint_test.go:65: "Contact alice@team-a.net about the discount code.":
+ok       | none     | expect fail | fail     | lint_url_credentials               | TestRules/url-credentials/match                            | lint_test.go:65: "postgres://app:s3cr3t-Pa55@db.team-a.net:5432/checkout":
+ok       | none     | expect fail | fail     | lint_auth_header                   | TestRules/auth-header/match                                | lint_test.go:65: "Authorization: Bearer 9f8Zk2LmQ4xR7tW1":
+ok       | none     | expect fail | fail     | lint_token_baton                   | TestRules/token-baton/match                                | lint_test.go:65: "export BATON_TOKEN=bt_s_7K2F9Q4M8N1P3R5T6V0W2X4Y6Z8A1B3C5D7E9G0H2J4K6M8N0P2Q4R":
+ok       | none     | expect fail | fail     | lint_private_key                   | TestRules/private-key/match                                | lint_test.go:65: "-----BEGIN RSA PRIVATE KEY-----\nMIIE…":
+ok       | none     | expect fail | fail     | lint_jwt                           | TestRules/jwt/match                                        | lint_test.go:65: "the token was eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJpbXBsLTEiLCJ3cyI6IlBBIn0.Zk2LmQ4xR7tW1_9f8-Q2hlY2tvdXQ until it expired":
+ok       | none     | expect fail | fail     | lint_secret_entropy                | TestRules/secret-entropy/match                             | lint_test.go:65: "api_key = \"Zx8kP2mQ9rT4vW7yB1nC5dF3gH6jK0lM\"":
+ok       | none     | expect pass | pass     | lint_home_path                     | TestRulesStandAlone                                        | 
+ok       | none     | expect fail | fail     | lint_user_name                     | TestRulesStandAlone                                        | lint_test.go:397: user-name found [], want alice and bob
+ok       | none     | expect fail | fail     | lint_abs_path                      | TestRulesStandAlone                                        | lint_test.go:400: abs-path found [], want <tmp> alone
+ok       | none     | expect fail | fail     | lint_json_escaped                  | TestJSONEscapedSeparators                                  | lint_test.go:300: {"log":"\\\\fileserver\\share\\checkout"}: got [], want a abs-path match
+ok       | none     | expect fail | fail     | lint_json_escaped                  | TestRules/home-path/match                                  | lint_test.go:65: "{\"path\":\"\\/home\\/alice\\/checkout\\/build.log\"}":
+ok       | none     | expect fail | fail     | lint_path_boundary                 | TestRules/abs-path/pass                                    | lint_test.go:71: "https://example.com/etc/hosts":
+ok       | none     | expect fail | fail     | lint_path_boundary                 | TestRules/home-path/pass                                   | lint_test.go:71: "src<path>":
+ok       | none     | expect fail | fail     | lint_universal_paths               | TestRules/abs-path/pass                                    | lint_test.go:71: "make 2>/dev/null":
+ok       | none     | expect fail | fail     | lint_reserved_domains              | TestRules/email/pass                                       | lint_test.go:71: "alice@example.com":
+ok       | none     | expect fail | fail     | lint_reserved_domains              | TestD1PassesColumn                                         | lint_test.go:92: email: "alice@example.com" matched [{email alice@example.com}]
+ok       | none     | expect fail | fail     | lint_placeholders                  | TestRules/url-credentials/pass                             | lint_test.go:71: "postgres://app:${DB_PASSWORD}@db:5432/checkout":
+ok       | none     | expect fail | fail     | lint_placeholders                  | TestRules/auth-header/pass                                 | lint_test.go:71: "Authorization: Bearer XXXXXXXXXXXXXXXX":
+ok       | none     | expect fail | fail     | lint_keyword_near                  | TestRules/secret-entropy/pass                              | lint_test.go:71: "token                     Zx8kP2mQ9rT4vW7yB1nC5dF3gH6jK0lM":
+ok       | none     | expect fail | fail     | lint_keyword_near                  | TestD1PassesColumn                                         | lint_test.go:92: secret-entropy: "The value Zx8kP2mQ9rT4vW7yB1nC5dF3gH6jK0lM came from the generator." matched [{secret-entropy Zx8kP2mQ9rT4vW7yB1nC5dF3gH6jK0lM
+ok       | none     | expect fail | fail     | lint_hex_passes                    | TestRules/secret-entropy/pass                              | lint_test.go:71: "signing key fingerprint 3f9a2c4e8b1d7f6a5c3e9b2d4f8a1c6e7b9d3f5a":
+ok       | none     | expect fail | fail     | lint_words                         | TestRules/secret-entropy/pass                              | lint_test.go:71: "Fixed the session refresh in internal/auth/session_v2/token_store_test.go":
+ok       | none     | expect fail | fail     | lint_words                         | TestIdentifiersNearKeywordsPass                            | entropy_test.go:80: internal/auth/session_v2/token_store_test matched [{secret-entropy internal/auth/session_v2/token_store_test}] (entropy 3.72, word share 0.9
+ok       | none     | expect fail | fail     | lint_one_match_per_secret          | TestRules/token-baton/match                                | lint_test.go:65: "export BATON_TOKEN=bt_s_7K2F9Q4M8N1P3R5T6V0W2X4Y6Z8A1B3C5D7E9G0H2J4K6M8N0P2Q4R":
+ok       | none     | expect fail | fail     | lint_one_match_per_secret          | TestTokenMatchesMasked                                     | lint_test.go:162: "export BATON_TOKEN=bt_s_7K2F9Q4M8N1P3R5T6V0W2X4Y6Z8A1B3C5D7E9G0H2J4K6M8N0P2Q4R": got [{Field:body Start:19 End:78 Rule:token-baton Text:bt_s…
+ok       | none     | expect fail | fail     | lint_identifier_rules              | TestClasses/identifier                                     | lint_test.go:269: token in an identifier: got []
+ok       | none     | expect fail | fail     | lint_other_classes                 | TestClasses/json-and-unclassified                          | lint_test.go:263: class "json": got []
+ok       | none     | expect fail | fail     | lint_secret_exempt                 | TestClasses/secret                                         | lint_test.go:283: secrets are exempt: got [home-path user-name token-baton]
+ok       | none     | expect fail | fail     | lint_char_offsets                  | TestOffsetsInCharacters                                    | lint_test.go:141: home-path at 33..63, want 17..47
+ok       | none     | expect fail | fail     | lint_mask                          | TestTokenMatchesMasked                                     | lint_test.go:166: token-baton: match text "bt_s_7K2F9Q4M8N1P3R5T6V0W2X4Y6Z8A1B3C5D7E9G0H2J…", want "bt_s…(59 characters)"
+ok       | none     | expect fail | fail     | lint_echo_mask                     | TestNoSecretEchoed/match                                   | lint_test.go:183: home-path match carries the token: "<path>"
+ok       | none     | expect fail | fail     | lint_fix_echo                      | TestNoSecretEchoed/fix                                     | lint_test.go:193: home-path fix carries the token: "Use a repository-relative path (bt_m_01J9ZQ3K4M5N6P7Q), or attach the file."
+ok       | none     | expect fail | fail     | lint_cap                           | TestSummariseCapsAt20WithCounts                            | lint_test.go:216: listed 31 matches, want 20
+ok       | none     | expect fail | fail     | lint_counts_all                    | TestSummariseCapsAt20WithCounts                            | lint_test.go:220: counts map[email:20], want map[email:25 home-path:3 user-name:3]
+ok       | sqlite   | expect fail | fail     | sec_events                         | TestRefusalsRecordedAsSecurityEvents                       | secevent_test.go:153: the handler's access_required: [], want one row
+ok       | postgres | expect fail | fail     | sec_events                         | TestRefusalsRecordedAsSecurityEvents                       | secevent_test.go:153: the handler's access_required: [], want one row
+ok       | sqlite   | expect fail | fail     | sec_events                         | TestStreamAggregatesPerMinute                              | secevent_test.go:58: 0 pending buckets, want 4
+ok       | postgres | expect fail | fail     | sec_events                         | TestStreamAggregatesPerMinute                              | secevent_test.go:58: 0 pending buckets, want 4
+ok       | sqlite   | expect fail | fail     | sec_overflow                       | TestOverflowWritten                                        | secevent_test.go:234: overflow rows []; want one counting the 7 refusals past the cap
+ok       | postgres | expect fail | fail     | sec_overflow                       | TestOverflowWritten                                        | secevent_test.go:234: overflow rows []; want one counting the 7 refusals past the cap
+ok       | sqlite   | expect fail | fail     | seed_empty                         | TestSeedOnlyOnEmptyInstance                                | seed_test.go:185: the second start fails: seed: start: seed: workspace BASIC: 400 validation_failed: The workspace key BASIC is already used.
+ok       | postgres | expect fail | fail     | seed_empty                         | TestSeedOnlyOnEmptyInstance                                | seed_test.go:185: the second start fails: seed: start: seed: workspace BASIC: 400 validation_failed: The workspace key BASIC is already used.
+ok       | sqlite   | expect fail | fail     | seed_empty                         | TestFirstStartSeedsBasic                                   | seed_test.go:162: the app does not start: seed: start: seed: workspace BASIC: 400 validation_failed: The workspace key BASIC is already used.
+ok       | postgres | expect fail | fail     | seed_empty                         | TestFirstStartSeedsBasic                                   | seed_test.go:162: the app does not start: seed: start: seed: workspace BASIC: 400 validation_failed: The workspace key BASIC is already used.
+ok       | sqlite   | expect fail | fail     | single_writer                      | TestSQLiteSettingsThroughGoDriver                          | sqlite_test.go:25: the writer pool allows 8 connections, want 1
+ok       | sqlite   | expect fail | fail     | instance_lock                      | TestSecondServerRefused                                    | store_test.go:59: round 0: refused by something other than the instance lock: migrate: failed to initialize: database is locked (5) (SQLITE_BUSY)
+ok       | postgres | expect fail | fail     | instance_lock                      | TestSecondServerRefused                                    | store_test.go:57: round 0: both servers opened the database
+ok       | sqlite   | expect fail | fail     | event_triggers                     | TestEventsAppendOnly                                       | store_test.go:100: UPDATE: <nil>, want the append-only refusal
+ok       | postgres | expect fail | fail     | event_triggers                     | TestEventsAppendOnly                                       | store_test.go:100: UPDATE: <nil>, want the append-only refusal
+ok       | sqlite   | expect fail | fail     | floor_edge                         | TestHumanOnlyTransitionRefusesTokens                       | transition_test.go:34: ticket.transition: 422 required_fields_missing {"type":"urn:baton:problem:required_fields_missing","title":"Unprocessable Entity","status
+ok       | postgres | expect fail | fail     | floor_edge                         | TestHumanOnlyTransitionRefusesTokens                       | transition_test.go:34: ticket.transition: 422 required_fields_missing {"type":"urn:baton:problem:required_fields_missing","title":"Unprocessable Entity","status
+ok       | sqlite   | expect fail | fail     | floor_field                        | TestPriorityHumanOnlyAfterCreate                           | update_test.go:33: ticket.update: 200 with Content-Type "application/json", want a problem document: {"event_seq":2,"ticket":{"key":"PA-1","version":2}}
+ok       | postgres | expect fail | fail     | floor_field                        | TestPriorityHumanOnlyAfterCreate                           | update_test.go:33: ticket.update: 200 with Content-Type "application/json", want a problem document: {"event_seq":2,"ticket":{"key":"PA-1","version":2}}
+ok       | sqlite   | expect fail | fail     | allowed_roles                      | TestAllowedRolesGuard                                      | transition_test.go:85: ticket.transition: 200 with Content-Type "application/json", want a problem document: {"event_seq":5,"pending_guards":["review_by_other",
+ok       | postgres | expect fail | fail     | allowed_roles                      | TestAllowedRolesGuard                                      | transition_test.go:85: ticket.transition: 200 with Content-Type "application/json", want a problem document: {"event_seq":5,"pending_guards":["review_by_other",
+ok       | sqlite   | expect fail | fail     | allowed_roles                      | TestAllowedRolesOnHumanOnlyEdge                            | transition_test.go:118: ticket.transition: 200 with Content-Type "application/json", want a problem document: {"event_seq":6,"ticket":{"key":"PA-1","version":6}
+ok       | postgres | expect fail | fail     | allowed_roles                      | TestAllowedRolesOnHumanOnlyEdge                            | transition_test.go:118: ticket.transition: 200 with Content-Type "application/json", want a problem document: {"event_seq":6,"ticket":{"key":"PA-1","version":6}
+ok       | sqlite   | expect fail | fail     | edge_exists                        | TestTransitionNotAllowedListsTargets                       | transition_test.go:146: ticket.transition: 200 with Content-Type "application/json", want a problem document: {"event_seq":2,"ticket":{"key":"PA-1","version":2}
+ok       | postgres | expect fail | fail     | edge_exists                        | TestTransitionNotAllowedListsTargets                       | transition_test.go:146: ticket.transition: 200 with Content-Type "application/json", want a problem document: {"event_seq":2,"ticket":{"key":"PA-1","version":2}
+ok       | sqlite   | expect fail | fail     | required_fields                    | TestRequiredFieldsAllReportedAtOnce                        | transition_test.go:186: ticket.transition: 200 with Content-Type "application/json", want a problem document: {"event_seq":4,"pending_guards":["requires_summary
+ok       | postgres | expect fail | fail     | required_fields                    | TestRequiredFieldsAllReportedAtOnce                        | transition_test.go:186: ticket.transition: 200 with Content-Type "application/json", want a problem document: {"event_seq":4,"pending_guards":["requires_summary
+ok       | sqlite   | expect fail | fail     | requires_reason                    | TestReopenNeedsReason                                      | transition_test.go:229: ticket.transition: 200 with Content-Type "application/json", want a problem document: {"event_seq":3,"pending_guards":["summary.goal"],"
+ok       | postgres | expect fail | fail     | requires_reason                    | TestReopenNeedsReason                                      | transition_test.go:229: ticket.transition: 200 with Content-Type "application/json", want a problem document: {"event_seq":3,"pending_guards":["summary.goal"],"
+ok       | sqlite   | expect fail | fail     | no_open_waits                      | TestBlockedListsEachWait                                   | transition_test.go:271: ticket.transition: 200 with Content-Type "application/json", want a problem document: {"event_seq":3,"pending_guards":["requires_claim",
+ok       | postgres | expect fail | fail     | no_open_waits                      | TestBlockedListsEachWait                                   | transition_test.go:271: ticket.transition: 200 with Content-Type "application/json", want a problem document: {"event_seq":3,"pending_guards":["requires_claim",
+ok       | sqlite   | expect fail | fail     | pending_ledger                     | TestPendingGuardsSlice1                                    | transition_test.go:337: → ready by impl-1: pending_guards []; want ["summary.goal"]
+ok       | postgres | expect fail | fail     | pending_ledger                     | TestPendingGuardsSlice1                                    | transition_test.go:337: → ready by impl-1: pending_guards []; want ["summary.goal"]
+ok       | sqlite   | expect fail | fail     | fields_stay_filled                 | TestUpdateCannotEmptyRequiredField                         | update_test.go:70: ticket.update: 200 with Content-Type "application/json", want a problem document: {"event_seq":5,"ticket":{"key":"PA-1","version":5}}
+ok       | postgres | expect fail | fail     | fields_stay_filled                 | TestUpdateCannotEmptyRequiredField                         | update_test.go:70: ticket.update: 200 with Content-Type "application/json", want a problem document: {"event_seq":5,"ticket":{"key":"PA-1","version":5}}
+ok       | sqlite   | expect fail | fail     | label_declared                     | TestUndeclaredLabelRefused                                 | update_test.go:103: ticket.create: 201 with Content-Type "application/json", want a problem document: {"event_seq":1,"ticket":{"key":"PA-1","version":1}}
+ok       | postgres | expect fail | fail     | label_declared                     | TestUndeclaredLabelRefused                                 | update_test.go:103: ticket.create: 201 with Content-Type "application/json", want a problem document: {"event_seq":1,"ticket":{"key":"PA-1","version":1}}
+ok       | sqlite   | expect fail | fail     | initial_required                   | TestCreateNeedsInitialRequiredFields                       | update_test.go:138: ticket.create: 201 with Content-Type "application/json", want a problem document: {"event_seq":1,"ticket":{"key":"PA-1","version":1}}
+ok       | postgres | expect fail | fail     | initial_required                   | TestCreateNeedsInitialRequiredFields                       | update_test.go:138: ticket.create: 201 with Content-Type "application/json", want a problem document: {"event_seq":1,"ticket":{"key":"PA-1","version":1}}
+ok       | sqlite   | expect fail | fail     | scan_pin                           | TestChangedSinceScan                                       | read_test.go:233: PA-6 at updated_seq 26 in a scan after 1 as of 25, after 0
+ok       | postgres | expect fail | fail     | scan_pin                           | TestChangedSinceScan                                       | read_test.go:233: PA-6 at updated_seq 26 in a scan after 1 as of 25, after 0
+ok       | sqlite   | expect fail | fail     | board_hide                         | TestBoardHidesDoneAfter7Days                               | read_test.go:454: at 7 days: done 1, wont-fix 1, backlog 1; want 0, 0, 1
+ok       | postgres | expect fail | fail     | board_hide                         | TestBoardHidesDoneAfter7Days                               | read_test.go:454: at 7 days: done 1, wont-fix 1, backlog 1; want 0, 0, 1
+ok       | sqlite   | expect fail | fail     | row_fit                            | TestGoldenSizes/rows                                       | size_test.go:188: latin: a page of 20 rows is 34541 bytes; the budget is 8192
+ok       | postgres | expect fail | fail     | row_fit                            | TestGoldenSizes/rows                                       | size_test.go:188: latin: a page of 20 rows is 34541 bytes; the budget is 8192
+ok       | sqlite   | expect fail | fail     | row_fit                            | TestGoldenSizes/cards                                      | size_test.go:216: latin: card 0 is 1945 bytes; the budget is 700: {"key":"PA-1","title":"T00 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+ok       | postgres | expect fail | fail     | row_fit                            | TestGoldenSizes/cards                                      | size_test.go:216: latin: card 0 is 1945 bytes; the budget is 700: {"key":"PA-1","title":"T00 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+ok       | sqlite   | expect fail | fail     | ack_fit                            | TestGoldenSizes/acks                                       | size_test.go:237: latin: the ticket.transition acknowledgement is 681 bytes; the budget is 200: {"event_seq":23,"pending_guards":["summary.g0xxxxxxxxxxxxxxxxxxx
+ok       | postgres | expect fail | fail     | ack_fit                            | TestGoldenSizes/acks                                       | size_test.go:237: latin: the ticket.transition acknowledgement is 681 bytes; the budget is 200: {"event_seq":23,"pending_guards":["summary.g0xxxxxxxxxxxxxxxxxxx
+ok       | sqlite   | expect fail | fail     | refusal_fit                        | TestGoldenSizes/refusals                                   | size_test.go:270: latin create: a invalid_reference refusal of 18336 bytes; the budget is 1536
+ok       | postgres | expect fail | fail     | refusal_fit                        | TestGoldenSizes/refusals                                   | size_test.go:270: latin create: a invalid_reference refusal of 18336 bytes; the budget is 1536
+ok       | sqlite   | expect fail | fail     | blank_rows                         | TestEmptyTableRowNotFilled                                 | review_test.go:36: ticket.transition: 200 with Content-Type "application/json", want a problem document: {"event_seq":4,"pending_guards":["requires_summary_edit
+ok       | postgres | expect fail | fail     | blank_rows                         | TestEmptyTableRowNotFilled                                 | review_test.go:36: ticket.transition: 200 with Content-Type "application/json", want a problem document: {"event_seq":4,"pending_guards":["requires_summary_edit
+ok       | sqlite   | expect fail | fail     | fit_keeps_violations               | TestManyRequiredFieldsListed                               | review_test.go:116: 12 fields: fix "Resend once with all 12 fields." does not say "violations lists 4 of the 12;" and where the rest are
+ok       | postgres | expect fail | fail     | fit_keeps_violations               | TestManyRequiredFieldsListed                               | review_test.go:116: 12 fields: fix "Resend once with all 12 fields." does not say "violations lists 4 of the 12;" and where the rest are
+ok       | sqlite   | expect fail | fail     | yours_session                      | TestConflictYoursOnlyForOwnSession                         | review_test.go:141: box-a: events_since [{"seq":2,"type":"ticket.updated","at":1791536400000,"actor":{"credential":"session_token","handle":"impl-1","host_label
+ok       | postgres | expect fail | fail     | yours_session                      | TestConflictYoursOnlyForOwnSession                         | review_test.go:141: box-a: events_since [{"seq":2,"type":"ticket.updated","at":1791536400000,"actor":{"credential":"session_token","handle":"impl-1","host_label
+ok       | sqlite   | expect fail | fail     | human_roles                        | TestHumanRolesOnEvent                                      | review_test.go:178: the move's actor {"client":"web","credential":"web_session","credential_id":"cr_01M4KGGG0720SP5C0FVAJV95FK","handle":"qa-1","kind":"human","
+ok       | postgres | expect fail | fail     | human_roles                        | TestHumanRolesOnEvent                                      | review_test.go:178: the move's actor {"client":"web","credential":"web_session","credential_id":"cr_01M4KGGG6VQ1RQCQY7NAB5AA83","handle":"qa-1","kind":"human","
+ok       | none     | expect fail | fail     | feed_wake                          | TestWaitCommitBetweenReadAndWait                           | watermark_test.go:83: after 3.0021445s: context deadline exceeded; the wake-up was lost
+ok       | none     | expect fail | fail     | edge_exists                        | TestTransitionNotAllowedListsTargets                       | evaluate_test.go:50: backlog → done: code "required_fields_missing", want transition_not_allowed (violations [required_fields_missing:fields.merged_revision])
+ok       | none     | expect fail | fail     | edge_exists                        | TestBasicSeedMatchesDesign                                 | basic_test.go:182: backlog → backlog: "", want transition_not_allowed
+ok       | none     | expect fail | fail     | required_fields                    | TestRequiredFieldsAllReportedAtOnce                        | evaluate_test.go:115: code "", want required_fields_missing
+ok       | none     | expect fail | fail     | requires_reason                    | TestReopenNeedsReason                                      | evaluate_test.go:181: reopen with reason "": code ""
+ok       | none     | expect fail | fail     | no_open_waits                      | TestBlockedListsEachWait                                   | evaluate_test.go:229: code "", want blocked ([])
+ok       | none     | expect fail | fail     | no_open                            | TestNoOpenFindingsBlock                                    | evaluate_test.go:301: code "", open map[]
+ok       | none     | expect fail | fail     | pending_ledger                     | TestPendingGuardsSlice1                                    | evaluate_test.go:350: agent (web false): pending [], want [summary.status requires_claim requires_summary_edit requires_handoff review_by_other awaits_human wip
+ok       | none     | expect fail | fail     | pending_ledger                     | TestBasicSeedMatchesDesign                                 | basic_test.go:158: backlog → ready by agent: pending [], want [summary.goal]
+ok       | none     | expect fail | fail     | validate_bounded                   | TestValidateBoundsItsWork                                  | validate_test.go:216: 1500 suggestions, want the first 20 only
+ok       | sqlite   | expect fail | fail     | last_admin                         | TestLastAdminCannotLeave                                   | workspace_test.go:641: member.remove: 200 with Content-Type "application/json", want a problem document: {"event_seq":3,"member":{"handle":"lead","removed":true
+ok       | postgres | expect fail | fail     | last_admin                         | TestLastAdminCannotLeave                                   | workspace_test.go:641: member.remove: 200 with Content-Type "application/json", want a problem document: {"event_seq":3,"member":{"handle":"lead","removed":true
+ok       | sqlite   | expect fail | fail     | config_validate                    | TestConfigInvalidReportsEveryProblem                       | workspace_test.go:393: config.change: 200 with Content-Type "application/json", want a problem document: {"config_version":2,"event_seq":1,"workspace":"PA"}
+ok       | postgres | expect fail | fail     | config_validate                    | TestConfigInvalidReportsEveryProblem                       | workspace_test.go:393: config.change: 200 with Content-Type "application/json", want a problem document: {"config_version":2,"event_seq":1,"workspace":"PA"}
+ok       | sqlite   | expect fail | fail     | states_in_use                      | TestConfigKeepsStatesInUse                                 | workspace_test.go:507: config.change: 200 with Content-Type "application/json", want a problem document: {"config_version":2,"event_seq":1,"workspace":"PA"}
+ok       | postgres | expect fail | fail     | states_in_use                      | TestConfigKeepsStatesInUse                                 | workspace_test.go:507: config.change: 200 with Content-Type "application/json", want a problem document: {"config_version":2,"event_seq":1,"workspace":"PA"}
+ok       | sqlite   | expect fail | fail     | access_fits                        | TestMembers                                                | workspace_test.go:590: member.add: 201 with Content-Type "application/json", want a problem document: {"event_seq":7,"member":{"handle":"dev-2","version":1,"wor
+ok       | postgres | expect fail | fail     | access_fits                        | TestMembers                                                | workspace_test.go:590: member.add: 201 with Content-Type "application/json", want a problem document: {"event_seq":7,"member":{"handle":"dev-2","version":1,"wor
+ok       | none     | expect fail | fail     | conflict_fit                       | TestGoldenSizes/latin/sqlite                               | size_test.go:173: version_conflict: a 2506-byte refusal, over 1536: {"type":"urn:baton:problem:version_conflict","title":"Conflict","status":409,"code":"version
+ok       | none     | expect fail | fail     | conflict_fit                       | TestGoldenSizes/latin/postgres                             | size_test.go:173: version_conflict: a 2506-byte refusal, over 1536: {"type":"urn:baton:problem:version_conflict","title":"Conflict","status":409,"code":"version
+ok       | sqlite   | expect fail | fail     | lint_map_keys                      | TestMapKeysLinted                                          | workspace_test.go:347: config.change: 200 with Content-Type "application/json", want a problem document: {"config_version":2,"event_seq":1,"workspace":"PA"}
+ok       | postgres | expect fail | fail     | lint_map_keys                      | TestMapKeysLinted                                          | workspace_test.go:347: config.change: 200 with Content-Type "application/json", want a problem document: {"config_version":2,"event_seq":1,"workspace":"PA"}
+ok       | none     | expect fail | fail     | names_tracked                      | TestPlantedMatchesReported                                 | checknames_test.go:195: output lacks the line "notes.md:3 matches list entry 1"; output:
+ok       | none     | expect fail | fail     | names_untracked                    | TestPlantedMatchesReported                                 | checknames_test.go:196: output lacks the line "draft.txt:2 matches list entry 2"; output:
+ok       | none     | expect fail | fail     | names_staged                       | TestStagedVersionScanned                                   | checknames_test.go:226: exit code 0, want 1; output:
+ok       | none     | expect fail | fail     | names_paths                        | TestPathNamesChecked                                       | checknames_test.go:262: exit code 0, want 1; output:
+ok       | none     | expect fail | fail     | names_fold                         | TestMatchingFoldsCase                                      | checknames_test.go:279: exit code 0, want 1; output:
+ok       | none     | expect fail | fail     | names_separators                   | TestMatchingSeparatorVariants                              | checknames_test.go:306: output lacks the line "variants.txt:1 matches list entry 1"; output:
+ok       | none     | expect fail | fail     | names_redact                       | TestOutputNeverHoldsAnEntry                                | checknames_test.go:329: an output line holds list entry "Vexbarrow": "docs/vexbarrow-notes:path matches list entry 2"
+ok       | none     | expect fail | fail     | names_list_union                   | TestListSourcesUnion                                       | checknames_test.go:346: output lacks the line "names check: 3 list entries (1 from BATON_NAMES_FILE, 2 from .private-names, 3 from BATON_NAMES)"; output:
+ok       | none     | expect fail | fail     | names_list_comments                | TestListCommentsAndBlankLinesIgnored                       | checknames_test.go:360: output lacks the line "names check: 1 list entry (1 from BATON_NAMES)"; output:
+ok       | none     | expect fail | fail     | names_no_list                      | TestNoListExits3                                           | checknames_test.go:376: exit code 0, want 3; output:
+ok       | none     | expect fail | fail     | names_list_unreadable              | TestUnreadableListFileFails                                | checknames_test.go:389: exit code 0, want 2; output:
+ok       | none     | expect fail | fail     | names_tracked_list                 | TestTrackedListFileRefused/private-names                   | checknames_test.go:408: output does not refuse the tracked list:
+ok       | none     | expect fail | fail     | names_tracked_list                 | TestTrackedListFileRefused/names-file                      | checknames_test.go:436: output does not refuse the tracked list:
+ok       | none     | expect fail | fail     | names_tracked_list                 | TestTrackedListFileRefused/deleted-but-tracked             | checknames_test.go:423: exit code 1, want 2; output:
+ok       | none     | expect fail | fail     | names_unignored_list               | TestUnignoredListFileRefused                               | checknames_test.go:449: exit code 1, want 2; output:
+ok       | none     | expect fail | fail     | names_history_blobs                | TestHistoryMode/blob                                       | checknames_test.go:482: exit code 0, want 1; output:
+ok       | none     | expect fail | fail     | names_history_messages             | TestHistoryMode/message                                    | checknames_test.go:493: exit code 0, want 1; output:
+ok       | none     | expect fail | fail     | names_history_refs                 | TestHistoryMode/ref                                        | checknames_test.go:505: exit code 0, want 1; output:
+ok       | none     | expect fail | fail     | names_history_paths                | TestHistoryMode/path                                       | checknames_test.go:519: exit code 0, want 1; output:
+ok       | none     | expect fail | fail     | names_bundle                       | TestBundle/scanned                                         | checknames_test.go:534: exit code 2, want 1; output:
+ok       | none     | expect fail | fail     | names_require_bundle               | TestBundle/required                                        | checknames_test.go:544: exit code 0, want 2; output:
+ok       | none     | expect fail | fail     | names_openapi                      | TestOpenAPIScanned                                         | checknames_test.go:559: exit code 0, want 1; output:
+ok       | none     | expect fail | fail     | names_seed                         | TestSeedDump/scanned                                       | checknames_test.go:580: exit code 0, want 1; output:
+ok       | none     | expect fail | fail     | names_seed_required                | TestSeedDump/fails_closed                                  | checknames_test.go:598: exit code 0, want 2; output:
+ok       | none     | expect pass | pass     | names_history_blobs                | TestHistoryMode/message                                    | 
+ok       | none     | expect pass | pass     | names_history_blobs                | TestHistoryMode/path                                       | 
+384 cases in 16 packages; every case as expected
+1 case(s) marked ok* failed first on a 500 internal or a panic: check that each shows its behaviour
+
+== API drift
+API drift: none; api/openapi.json and web/src/api/schema.d.ts match the registry
+
+== web: npm ci, type-check, unit tests, build, guard cases
+
+added 87 packages in 667ms
+
+> typecheck
+> tsc -p tsconfig.json && tsc -p tsconfig.node.json
+
+
+> test
+> vitest run
+
+
+ RUN  v5.0.3 <repo>/web
+
+
+ Test Files  16 passed (16)
+      Tests  88 passed (88)
+   Start at  19:17:13
+   Duration  236ms (transform 70%, import 19%, tests 7%, worker 4%)
+
+
+> build
+> vite build && node scripts/check-bundle.mjs
+
+vite v8.3.4 building client environment for production...
+transforming...
+✓ 183 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.57 kB │ gzip:   0.33 kB
+dist/assets/index-BUnpOJbk.css   32.74 kB │ gzip:   6.65 kB
+dist/assets/index-DDl5XbtZ.js   393.99 kB │ gzip: 123.39 kB
+
+✓ built in 343ms
+check-bundle: 4 files, no inline script or style, nothing from another origin
+
+> guard-check
+> node scripts/guard-check.mjs
+
+result   | expect | got    | guards off                 | test                                                     | first failure
+ok       | fail   | fail   | ui_csrf_header             | src/api/client.test.ts request headers (ui_csrf_header, ui_client_header) > sends the CSRF token on a cookie write, not on a read | AssertionError: expected null to be 'csrf-abc' // Object.is equality
+ok       | fail   | fail   | ui_client_header           | src/api/client.test.ts request headers (ui_csrf_header, ui_client_header) > sends Baton-Client on every request | AssertionError: expected null to be 'web' // Object.is equality
+ok       | fail   | fail   | ui_unauth_redirect         | src/api/client.test.ts call (ui_unauth_redirect) > opens the sign-in page on a 401 | AssertionError: expected '' to be 'session_ended' // Object.is equality
+ok       | fail   | fail   | ui_allowed_targets         | src/lib/workflow.test.ts allowedTargets (ui_allowed_targets) | AssertionError: expected [ 'ready', 'in-progress', …(5) ] to deeply equal [ 'ready', 'wont-fix' ]
+ok       | fail   | fail   | ui_live_no_reorder         | src/lib/board.test.ts merge (ui_live_no_reorder)         | AssertionError: expected [] to deeply equal [ 'PA-1' ]
+ok       | fail   | fail   | ui_lane_count_once         | src/lib/lanes.test.ts buildLanes (ui_lane_count_once)    | AssertionError: expected 3 to be 2 // Object.is equality
+ok       | fail   | fail   | ui_missing_fields_exact    | src/lib/workflow.test.ts missingFields (ui_missing_fields_exact) | AssertionError: expected [ …(6) ] to deeply equal [ …(2) ]
+ok       | fail   | fail   | ui_shortcuts_suspended     | src/lib/keys.test.ts KeyReader (ui_shortcuts_suspended) > suspends shortcuts while a text field has focus | AssertionError: expected 'create' to be null
+ok       | fail   | fail   | ui_conflict_names_actor    | src/lib/problem.test.ts conflictText (ui_conflict_names_actor) | AssertionError: expected 'PA-7 changed since you loaded it.' to be 'PA-7 changed since you loaded it
+ok       | fail   | fail   | ui_own_move_applies        | src/lib/board.test.ts applyKeys (ui_own_move_applies) > shows the user's own move at once and holds everyone else's | AssertionError: expected [ 'PA-3' ] to deeply equal [ 'PA-1', 'PA-3' ]
+ok       | fail   | fail   | ui_feed_live_at_once       | src/lib/feed.test.ts Feed (ui_feed_live_at_once) > answers at once until caught up, so the mark says live without waiting out a long-poll | AssertionError: expected [ true, true, true, true, true, …(2) ] to deeply equal [ false, true, true,
+ok       | fail   | fail   | ui_feed_pagehide           | src/lib/feed.test.ts stopOnPageHide (ui_feed_pagehide) > stops the feed, and its long-poll, when the page is left | AssertionError: expected false to be true // Object.is equality
+ok       | fail   | fail   | ui_feed_resume             | src/lib/feed.test.ts Feed (ui_feed_resume) > hands on each event once, in order, and resumes from its cursor after a failure | AssertionError: expected [ 10, 12, 10, 13 ] to deeply equal [ 10, 12, 12, 13 ]
+ok       | fail   | fail   | ui_board_needs_server      | src/lib/workflow.test.ts configTargets (ui_board_needs_server) | AssertionError: expected [ [ 'in-review', [ …(2) ] ], …(2) ] to deeply equal [ [ 'in-review', [] ], 
+ok       | fail   | fail   | ui_table_column_order      | src/lib/workflow.test.ts tableColumns (ui_table_column_order) | AssertionError: expected [ 'check', 'evidence', 'result', …(1) ] to deeply equal [ 'check', 'result'
+ok       | fail   | fail   | ui_access_by_kind          | src/lib/members.test.ts accessChoices (ui_access_by_kind) | AssertionError: expected [ Array(4) ] to deeply equal [ 'agent' ]
+ok       | fail   | fail   | ui_link_handle             | src/lib/links.test.ts parseLinkFragment (ui_link_handle) | AssertionError: expected { token: 'bt_in_ABC123' } to deeply equal { token: 'bt_in_ABC123', …(1) }
+ok       | fail   | fail   | ui_plain_words             | src/lib/problem.test.ts plain words (ui_plain_words)     | AssertionError: expected 'ticket.transitioned' to be 'moved it' // Object.is equality
+ok       | fail   | fail   | ui_theme_cached            | src/lib/theme.test.ts rememberedTheme (ui_theme_cached)  | AssertionError: expected 'dark' to be 'light' // Object.is equality
+guard-check: 19 cases as expected
+
+== build baton with the UI
+
+== Playwright: install the browsers
+
+> e2e:install
+> playwright install chromium webkit
+
+
+== Playwright on SQLite
+
+> e2e
+> playwright test
+
+e2e: engine sqlite; the browser talks to baton serve directly
+
+Running 51 tests using 4 workers
+
+  ✓   4 [desktop] › e2e/01-setup.spec.ts:47:1 › a spent setup link is refused, and the page says to sign in (922ms)
+  ✓   3 [desktop] › e2e/01-setup.spec.ts:7:1 › the setup link creates the operator and lands on the dark Basic board @webkit (1.0s)
+  ✓   2 [desktop] › e2e/03-create.spec.ts:4:1 › creates a ticket by the form and with c @webkit (1.4s)
+  ✓   6 [desktop] › e2e/05-keyboard.spec.ts:9:3 › @desktop › moves through the board and moves a card with the keyboard alone (853ms)
+  ✓   5 [desktop] › e2e/04-drag.spec.ts:11:3 › @desktop › drags cards: an allowed move, a refused drop, and the missing-fields prompt @webkit (1.1s)
+  ✓   7 [desktop] › e2e/07-live.spec.ts:6:1 › an agent write appears within 2 s; a reorder waits behind n updates (1.1s)
+  ✓   8 [desktop] › e2e/08-human-only.spec.ts:7:1 › a human-only move to wont-fix asks for the reason @webkit (634ms)
+  ✓   9 [desktop] › e2e/09-members.spec.ts:6:1 › adds an agent with a role, edits it, and refuses to lose the last admin (865ms)
+  ✓  11 [desktop] › e2e/11-tokens.spec.ts:8:1 › creates a personal token, shows its last use at once, and revokes it (763ms)
+  ✓  12 [desktop] › e2e/12-config.spec.ts:6:1 › the config page lists every violation, saves a new label, and the label can be set (802ms)
+  ✓  13 [desktop] › e2e/13-theme.spec.ts:7:1 › the theme persists across reloads and follows the account (785ms)
+  ✓  15 [desktop] › e2e/15-contrast.spec.ts:26:3 › colour contrast on the board and the ticket page, dark theme (1.2s)
+  ✓  16 [desktop] › e2e/15-contrast.spec.ts:26:3 › colour contrast on the board and the ticket page, light theme (1.2s)
+  ✓  10 [desktop] › e2e/10-machines.spec.ts:7:1 › adds a machine, shows its code once, confirms and revokes it (5.6s)
+  ✓  14 [desktop] › e2e/14-csp.spec.ts:24:1 › every page loads under the content security policy, with nothing from another origin @webkit (4.8s)
+  ✓  18 [desktop] › e2e/17-lanes.spec.ts:8:1 › lanes by label and by assignee; a card in two lanes counts once (739ms)
+  ✓   1 [desktop] › e2e/02-signin.spec.ts:6:1 › sign in, the workspace list and switcher, sign out, a wrong password and the throttle @webkit (9.2s)
+  ✓  20 [desktop] › e2e/19-conflict.spec.ts:8:1 › a stale edit says who changed the ticket, and a stale config offers to reload (1.5s)
+  ✓  21 [desktop] › e2e/20-review.spec.ts:11:1 › a plain member sees members and machines without the controls only an admin can use (1.2s)
+  ✓  19 [desktop] › e2e/18-accounts.spec.ts:21:1 › invites a human, accepts the invitation and a reset link, disables them, and creates a workspace (2.2s)
+  ✓  23 [desktop] › e2e/20-review.spec.ts:47:3 › @desktop › the board move picker does not ask for fields the ticket already has (795ms)
+  ✓  22 [desktop] › e2e/20-review.spec.ts:27:1 › the token dialog starts with the workspace in use and says what is missing (981ms)
+  ✓  24 [desktop] › e2e/20-review.spec.ts:66:3 › @desktop › an empty board can be scrolled by keyboard, points to the other workspaces, and passes axe (913ms)
+  ✓  25 [phone] › e2e/01-setup.spec.ts:7:1 › the setup link creates the operator and lands on the dark Basic board @webkit (608ms)
+  ✓  26 [phone] › e2e/01-setup.spec.ts:47:1 › a spent setup link is refused, and the page says to sign in (562ms)
+board of 500 cards usable after 124, 53, 50 ms
+  ✓  17 [desktop] › e2e/16-big-board.spec.ts:46:3 › @desktop › a board of 500 cards is usable within 1.5 s (6.3s)
+  ✓  28 [phone] › e2e/03-create.spec.ts:4:1 › creates a ticket by the form and with c @webkit (992ms)
+  ✓  29 [phone] › e2e/06-phone.spec.ts:17:3 › @phone › state tabs, the Move button and dialogs that fill the screen (1.2s)
+  ✓  31 [phone] › e2e/08-human-only.spec.ts:7:1 › a human-only move to wont-fix asks for the reason @webkit (767ms)
+  ✓  30 [phone] › e2e/07-live.spec.ts:6:1 › an agent write appears within 2 s; a reorder waits behind n updates (1.2s)
+  ✓  32 [phone] › e2e/09-members.spec.ts:6:1 › adds an agent with a role, edits it, and refuses to lose the last admin (1.1s)
+  ✓  34 [phone] › e2e/11-tokens.spec.ts:8:1 › creates a personal token, shows its last use at once, and revokes it (1.0s)
+  ✓  35 [phone] › e2e/12-config.spec.ts:6:1 › the config page lists every violation, saves a new label, and the label can be set (1.0s)
+  ✓  36 [phone] › e2e/13-theme.spec.ts:7:1 › the theme persists across reloads and follows the account (1.3s)
+  ✓  38 [phone] › e2e/15-contrast.spec.ts:26:3 › colour contrast on the board and the ticket page, dark theme (1.2s)
+  ✓  39 [phone] › e2e/15-contrast.spec.ts:26:3 › colour contrast on the board and the ticket page, light theme (1.2s)
+  ✓  33 [phone] › e2e/10-machines.spec.ts:7:1 › adds a machine, shows its code once, confirms and revokes it (5.3s)
+  ✓  40 [phone] › e2e/17-lanes.spec.ts:8:1 › lanes by label and by assignee; a card in two lanes counts once (487ms)
+  ✓  42 [phone] › e2e/19-conflict.spec.ts:8:1 › a stale edit says who changed the ticket, and a stale config offers to reload (794ms)
+  ✓  43 [phone] › e2e/20-review.spec.ts:11:1 › a plain member sees members and machines without the controls only an admin can use (475ms)
+  ✓  41 [phone] › e2e/18-accounts.spec.ts:21:1 › invites a human, accepts the invitation and a reset link, disables them, and creates a workspace (1.6s)
+  ✓  27 [phone] › e2e/02-signin.spec.ts:6:1 › sign in, the workspace list and switcher, sign out, a wrong password and the throttle @webkit (8.8s)
+  ✓  37 [phone] › e2e/14-csp.spec.ts:24:1 › every page loads under the content security policy, with nothing from another origin @webkit (5.6s)
+  ✓  45 [phone] › e2e/20-review.spec.ts:79:1 › the phone menu names every item and closes on Escape; the toolbar and tables fit @phone (621ms)
+  ✓  44 [phone] › e2e/20-review.spec.ts:27:1 › the token dialog starts with the workspace in use and says what is missing (788ms)
+  ✓  46 [webkit] › e2e/01-setup.spec.ts:7:1 › the setup link creates the operator and lands on the dark Basic board @webkit (946ms)
+  ✓  50 [webkit] › e2e/08-human-only.spec.ts:7:1 › a human-only move to wont-fix asks for the reason @webkit (860ms)
+  ✓  48 [webkit] › e2e/03-create.spec.ts:4:1 › creates a ticket by the form and with c @webkit (1.4s)
+  ✓  49 [webkit] › e2e/04-drag.spec.ts:11:3 › @desktop › drags cards: an allowed move, a refused drop, and the missing-fields prompt @webkit (1.6s)
+  ✓  51 [webkit] › e2e/14-csp.spec.ts:24:1 › every page loads under the content security policy, with nothing from another origin @webkit (5.5s)
+  ✓  47 [webkit] › e2e/02-signin.spec.ts:6:1 › sign in, the workspace list and switcher, sign out, a wrong password and the throttle @webkit (9.0s)
+
+  51 passed (31.0s)
+
+== Playwright on PostgreSQL
+with-postgres: postgres (PostgreSQL) 17.11 (Homebrew) on port 41994, socket in a temporary directory, -c wal_sync_method=fsync_writethrough
+
+> e2e
+> playwright test
+
+e2e: engine postgres; the browser talks to baton serve directly
+
+Running 51 tests using 4 workers
+
+  ✓   1 [desktop] › e2e/01-setup.spec.ts:47:1 › a spent setup link is refused, and the page says to sign in (925ms)
+  ✓   3 [desktop] › e2e/01-setup.spec.ts:7:1 › the setup link creates the operator and lands on the dark Basic board @webkit (1.0s)
+  ✓   4 [desktop] › e2e/03-create.spec.ts:4:1 › creates a ticket by the form and with c @webkit (1.5s)
+  ✓   6 [desktop] › e2e/05-keyboard.spec.ts:9:3 › @desktop › moves through the board and moves a card with the keyboard alone (1.7s)
+  ✓   5 [desktop] › e2e/04-drag.spec.ts:11:3 › @desktop › drags cards: an allowed move, a refused drop, and the missing-fields prompt @webkit (1.9s)
+  ✓   7 [desktop] › e2e/07-live.spec.ts:6:1 › an agent write appears within 2 s; a reorder waits behind n updates (2.0s)
+  ✓   8 [desktop] › e2e/08-human-only.spec.ts:7:1 › a human-only move to wont-fix asks for the reason @webkit (1.2s)
+  ✓   9 [desktop] › e2e/09-members.spec.ts:6:1 › adds an agent with a role, edits it, and refuses to lose the last admin (1.3s)
+  ✓  11 [desktop] › e2e/11-tokens.spec.ts:8:1 › creates a personal token, shows its last use at once, and revokes it (1.6s)
+  ✓  12 [desktop] › e2e/12-config.spec.ts:6:1 › the config page lists every violation, saves a new label, and the label can be set (1.7s)
+  ✓  13 [desktop] › e2e/13-theme.spec.ts:7:1 › the theme persists across reloads and follows the account (925ms)
+  ✓  15 [desktop] › e2e/15-contrast.spec.ts:26:3 › colour contrast on the board and the ticket page, dark theme (1.3s)
+  ✓  16 [desktop] › e2e/15-contrast.spec.ts:26:3 › colour contrast on the board and the ticket page, light theme (1.3s)
+  ✓  10 [desktop] › e2e/10-machines.spec.ts:7:1 › adds a machine, shows its code once, confirms and revokes it (5.8s)
+  ✓   2 [desktop] › e2e/02-signin.spec.ts:6:1 › sign in, the workspace list and switcher, sign out, a wrong password and the throttle @webkit (9.3s)
+  ✓  18 [desktop] › e2e/17-lanes.spec.ts:8:1 › lanes by label and by assignee; a card in two lanes counts once (967ms)
+  ✓  14 [desktop] › e2e/14-csp.spec.ts:24:1 › every page loads under the content security policy, with nothing from another origin @webkit (5.0s)
+  ✓  19 [desktop] › e2e/18-accounts.spec.ts:21:1 › invites a human, accepts the invitation and a reset link, disables them, and creates a workspace (2.1s)
+  ✓  20 [desktop] › e2e/19-conflict.spec.ts:8:1 › a stale edit says who changed the ticket, and a stale config offers to reload (1.3s)
+  ✓  21 [desktop] › e2e/20-review.spec.ts:11:1 › a plain member sees members and machines without the controls only an admin can use (1.2s)
+  ✓  22 [desktop] › e2e/20-review.spec.ts:27:1 › the token dialog starts with the workspace in use and says what is missing (1.4s)
+  ✓  23 [desktop] › e2e/20-review.spec.ts:47:3 › @desktop › the board move picker does not ask for fields the ticket already has (1.2s)
+  ✓  24 [desktop] › e2e/20-review.spec.ts:66:3 › @desktop › an empty board can be scrolled by keyboard, points to the other workspaces, and passes axe (1.5s)
+  ✓  25 [phone] › e2e/01-setup.spec.ts:47:1 › a spent setup link is refused, and the page says to sign in (1.1s)
+  ✓  26 [phone] › e2e/01-setup.spec.ts:7:1 › the setup link creates the operator and lands on the dark Basic board @webkit (1.1s)
+board of 500 cards usable after 130, 67, 54 ms
+  ✓  17 [desktop] › e2e/16-big-board.spec.ts:46:3 › @desktop › a board of 500 cards is usable within 1.5 s (6.0s)
+  ✓  28 [phone] › e2e/03-create.spec.ts:4:1 › creates a ticket by the form and with c @webkit (1.0s)
+  ✓  29 [phone] › e2e/06-phone.spec.ts:17:3 › @phone › state tabs, the Move button and dialogs that fill the screen (1.4s)
+  ✓  31 [phone] › e2e/08-human-only.spec.ts:7:1 › a human-only move to wont-fix asks for the reason @webkit (981ms)
+  ✓  30 [phone] › e2e/07-live.spec.ts:6:1 › an agent write appears within 2 s; a reorder waits behind n updates (1.4s)
+  ✓  32 [phone] › e2e/09-members.spec.ts:6:1 › adds an agent with a role, edits it, and refuses to lose the last admin (1.1s)
+  ✓  34 [phone] › e2e/11-tokens.spec.ts:8:1 › creates a personal token, shows its last use at once, and revokes it (911ms)
+  ✓  35 [phone] › e2e/12-config.spec.ts:6:1 › the config page lists every violation, saves a new label, and the label can be set (1.2s)
+  ✓  36 [phone] › e2e/13-theme.spec.ts:7:1 › the theme persists across reloads and follows the account (968ms)
+  ✓  38 [phone] › e2e/15-contrast.spec.ts:26:3 › colour contrast on the board and the ticket page, dark theme (1.3s)
+  ✓  39 [phone] › e2e/15-contrast.spec.ts:26:3 › colour contrast on the board and the ticket page, light theme (1.3s)
+  ✓  40 [phone] › e2e/17-lanes.spec.ts:8:1 › lanes by label and by assignee; a card in two lanes counts once (735ms)
+  ✓  33 [phone] › e2e/10-machines.spec.ts:7:1 › adds a machine, shows its code once, confirms and revokes it (5.7s)
+  ✓  27 [phone] › e2e/02-signin.spec.ts:6:1 › sign in, the workspace list and switcher, sign out, a wrong password and the throttle @webkit (8.9s)
+  ✓  37 [phone] › e2e/14-csp.spec.ts:24:1 › every page loads under the content security policy, with nothing from another origin @webkit (4.9s)
+  ✓  42 [phone] › e2e/19-conflict.spec.ts:8:1 › a stale edit says who changed the ticket, and a stale config offers to reload (1.1s)
+  ✓  43 [phone] › e2e/20-review.spec.ts:11:1 › a plain member sees members and machines without the controls only an admin can use (776ms)
+  ✓  41 [phone] › e2e/18-accounts.spec.ts:21:1 › invites a human, accepts the invitation and a reset link, disables them, and creates a workspace (2.0s)
+  ✓  45 [phone] › e2e/20-review.spec.ts:79:1 › the phone menu names every item and closes on Escape; the toolbar and tables fit @phone (810ms)
+  ✓  44 [phone] › e2e/20-review.spec.ts:27:1 › the token dialog starts with the workspace in use and says what is missing (1.0s)
+  ✓  46 [webkit] › e2e/01-setup.spec.ts:7:1 › the setup link creates the operator and lands on the dark Basic board @webkit (1.1s)
+  ✓  48 [webkit] › e2e/03-create.spec.ts:4:1 › creates a ticket by the form and with c @webkit (1.7s)
+  ✓  50 [webkit] › e2e/08-human-only.spec.ts:7:1 › a human-only move to wont-fix asks for the reason @webkit (1.1s)
+  ✓  49 [webkit] › e2e/04-drag.spec.ts:11:3 › @desktop › drags cards: an allowed move, a refused drop, and the missing-fields prompt @webkit (1.9s)
+  ✓  51 [webkit] › e2e/14-csp.spec.ts:24:1 › every page loads under the content security policy, with nothing from another origin @webkit (5.6s)
+  ✓  47 [webkit] › e2e/02-signin.spec.ts:6:1 › sign in, the workspace list and switcher, sign out, a wrong password and the throttle @webkit (9.1s)
+
+  51 passed (33.9s)
+
+== demo on SQLite
+engine: sqlite
+[1] built baton; the server will listen on http://127.0.0.1:43097
+[2] baton serve --demo is ready (sqlite)
+[3] lead completed setup with the link: operator, and admin with role owner of BASIC and PA
+[4] lead created the agent impl-1 and added it to PA as agent, role implementer
+[5] lead added box-a (m_…EHPQ) and box-b (m_…E06R) for impl-1: two codes and their enrol commands
+[6] baton enroll stored a machine token owner-only on box-a and on box-b (two install ids on one host)
+[7] impl-1 started session s_…8Q5H on box-a and s_…RETW on box-b
+[8] box-a created PA-7 at version 1 (after the six --demo tickets)
+[9] box-b labelled PA-7 checkout: version 2
+[10] box-a's update from version 1 got 409 version_conflict, naming the change by impl-1 on box-b, session s_…RETW, as another session's
+      created by impl-1 (implementer) on box-a, session s_…8Q5H
+      updated by impl-1 (implementer) on box-b, session s_…RETW
+[11] event.read attributes each write to its machine and session
+[12] box-b's move to wont-fix got 403 human_only: who_can is a web session, and names lead
+[13] lead made the same move in a web session: 200, recorded as lead (human, web_session)
+[14] lead revoked box-b: its session got 401 session_ended (machine_revoked), its token 401 token_revoked; box-a still reads PA-7
+[15] box-a ended its session; the server exited 0 on SIGTERM
+[16] baton audit verify: every chain verifies (instance 21, BASIC 2, PA 23 events)
+demo passed
+
+== demo on PostgreSQL
+with-postgres: postgres (PostgreSQL) 17.11 (Homebrew) on port 21542, socket in a temporary directory, -c wal_sync_method=fsync_writethrough
+engine: postgres
+[1] built baton; the server will listen on http://127.0.0.1:51526
+[2] baton serve --demo is ready (postgres)
+[3] lead completed setup with the link: operator, and admin with role owner of BASIC and PA
+[4] lead created the agent impl-1 and added it to PA as agent, role implementer
+[5] lead added box-a (m_…65C0) and box-b (m_…YAM2) for impl-1: two codes and their enrol commands
+[6] baton enroll stored a machine token owner-only on box-a and on box-b (two install ids on one host)
+[7] impl-1 started session s_…XJFH on box-a and s_…PJZ0 on box-b
+[8] box-a created PA-7 at version 1 (after the six --demo tickets)
+[9] box-b labelled PA-7 checkout: version 2
+[10] box-a's update from version 1 got 409 version_conflict, naming the change by impl-1 on box-b, session s_…PJZ0, as another session's
+      created by impl-1 (implementer) on box-a, session s_…XJFH
+      updated by impl-1 (implementer) on box-b, session s_…PJZ0
+[11] event.read attributes each write to its machine and session
+[12] box-b's move to wont-fix got 403 human_only: who_can is a web session, and names lead
+[13] lead made the same move in a web session: 200, recorded as lead (human, web_session)
+[14] lead revoked box-b: its session got 401 session_ended (machine_revoked), its token 401 token_revoked; box-a still reads PA-7
+[15] box-a ended its session; the server exited 0 on SIGTERM
+[16] baton audit verify: every chain verifies (instance 21, BASIC 2, PA 23 events)
+demo passed
+
+== soak on SQLite
+soak: world built through the real operations in 0s of fake time: 4 web and 12 agent slots on 4 machines, 24 pool tickets (seed 1)
+soak sqlite: round 1000, 43s, 17709 requests
+soak sqlite: 1000 rounds passed
+{"pass":true,"engine":"sqlite","rounds":1000,"requests":17709,"commits":6494,"requests_per_s":420}
+
+== soak on PostgreSQL
+with-postgres: postgres (PostgreSQL) 17.11 (Homebrew) on port 46210, socket in a temporary directory, -c wal_sync_method=fsync_writethrough
+soak: world built through the real operations in 0s of fake time: 4 web and 12 agent slots on 4 machines, 24 pool tickets (seed 1)
+soak postgres: round 1000, 39s, 17604 requests
+soak postgres: 1000 rounds passed
+{"pass":true,"engine":"postgres","rounds":1000,"requests":17604,"commits":6610,"requests_per_s":453}
+
+== names check
+skipped: list not available
+
+Summary (1004 s):
+  ok       gofmt and go vet (1 s)
+  ok       go test -race on both engines (191 s)
+  ok       API suite on the real operations, both engines (76 s)
+  ok       guard check (564 s)
+  ok       API drift (2 s)
+  ok       web: npm ci, type-check, unit tests, build, guard cases (11 s)
+  ok       build baton with the UI (0 s)
+  ok       Playwright: install the browsers (1 s)
+  ok       Playwright on SQLite (31 s)
+  ok       Playwright on PostgreSQL (36 s)
+  ok       demo on SQLite (2 s)
+  ok       demo on PostgreSQL (3 s)
+  ok       soak on SQLite (44 s)
+  ok       soak on PostgreSQL (42 s)
+  ok       names check (0 s)
+  warning: the names check was skipped: no list is available (BATON_REQUIRE_NAMES=1 makes this a failure)
+scripts/check-all.sh  451.56s user 147.56s system 59% cpu 16:43.75 total
+exit=0

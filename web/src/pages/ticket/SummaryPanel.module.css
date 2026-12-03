@@ -1,0 +1,269 @@
+/*
+ * The summary panel as ticket.html draws it (.summary, .srow): a 104-pixel
+ * label column and the value 16 apart, each row 14 pixels above and below
+ * its text with a hairline under it, then a quiet foot.
+ */
+.panel {
+  padding: 4px 22px 0;
+}
+
+.loading {
+  padding: var(--space-3) 0;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  gap: var(--space-4);
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+  line-height: var(--line);
+}
+
+/* The row's label (.eyebrow): 13 / 18 at 750, muted, in sentence case. */
+.label {
+  padding-top: 2px;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: 750;
+  line-height: var(--line-sm);
+}
+
+/* The value, and "Show more" at its right when it is cut (.v.cut). */
+.value {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+/* Opened, the value takes the row's whole width, as the blend draws an
+   opened description, and "Show less" follows it. */
+.value[data-open] {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-1);
+}
+
+.value[data-open] > .after {
+  align-self: flex-start;
+}
+
+/* The next step after its arrow, in the accent: it says what comes next. */
+.valueLine {
+  display: flex;
+  flex: 1;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.arrow {
+  display: inline-flex;
+  flex: none;
+  margin-top: 3px;
+  color: var(--accent);
+}
+
+.clamp {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.clamp2,
+.clamp3 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.clamp2 {
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.clamp3 {
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+/* The description: block markdown in 6 lines, then a fade (.cl6.faded);
+   only a cut one fades (F03). */
+.notes {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The description and, under it, the line about its marks. */
+.notesCol {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Six lines, ending at the last whole one: a line that holds a picture
+   chip is taller than the text's (BAT-213). */
+.notesClamp {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  line-clamp: 6;
+  overflow: hidden;
+}
+
+/* Clamped, each block of the description sits on the line grid, so six
+   lines are six lines tall: no list item's margin or quote's padding
+   between them. */
+.notes.notesClamp li {
+  margin-block: 0;
+}
+
+.notes.notesClamp blockquote {
+  padding-block: 0;
+}
+
+.notesClamp[data-cut='true'] {
+  -webkit-mask-image: linear-gradient(to bottom, black calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to bottom, black calc(100% - 28px), transparent);
+}
+
+.after {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--line);
+}
+
+/* "Show more" (.more): 13 at 750, muted, a 32-pixel target with a mouse
+   (R121c) whose negative margins keep the value's line where the text
+   alone would sit; 44 on a phone. */
+.more {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 32px;
+  margin: -5px 0;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 750;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.more:hover {
+  color: var(--text);
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+.emptyNote {
+  margin: 0;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+/* The foot (.summary-foot): who updated it, when, and the revision, 13
+   pixels and muted; the flags at its end. */
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-4);
+  padding: 10px 0 var(--space-3);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: var(--line);
+}
+
+.by {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.by > svg {
+  flex: none;
+}
+
+/* The flags: one line in the warning tone, at the foot's end, as the
+   blend's line of what holds a move is (.waits), at the foot's size. */
+.flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  margin-left: auto;
+  min-width: 0;
+  line-height: var(--line);
+}
+
+.flagWarn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  color: var(--warning);
+  font-weight: 650;
+}
+
+.flagWarn > svg {
+  flex: none;
+}
+
+@media (max-width: 699px) {
+  .panel {
+    padding: 0 var(--space-4);
+  }
+
+  /* A phone: each label over its value, which takes the whole width, with
+     "Show more" still at its right (ticket.html at 390). */
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+  }
+
+  .more {
+    min-height: 44px;
+    margin: -11px 0;
+  }
+}
+
+/* A narrow container, as the board's in-place ticket is (board-peek.html):
+   the label over its value, as on a phone. */
+@container ticket-narrow (max-width: 560px) {
+  .panel {
+    padding: 0 var(--space-4);
+  }
+
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+  }
+}
+
+/* Under a description with check list marks: they are text, and the
+   ticket's items are under Items (R65; ticket-2c.html's .marks-note). */
+.marksNote {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-muted);
+}
+
+.marksNote > svg {
+  flex: none;
+  margin-top: 2px;
+}

@@ -1,0 +1,275 @@
+/*
+ * Links, as decision-2c.html draws it (2c's section of blend.css,
+ * .look, .ltile, .looks), below the options (R467). Quiet
+ * tiles, the whole tile its link, two to a row where they fit; on a phone
+ * compact rows. An option's own look, See A, sits under the option.
+ */
+.look {
+  margin: 0 0 16px;
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 800;
+  letter-spacing: 0;
+}
+
+.n {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--text-muted);
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tile {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 8px 12px 8px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.tile:hover {
+  border-color: var(--border-strong);
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text-muted);
+}
+
+.text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.kind {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 750;
+  color: var(--text-muted);
+}
+
+.title {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  width: fit-content;
+  max-width: 100%;
+  color: var(--text);
+  font-size: 15px;
+  line-height: 21px;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+/* The whole tile is its link, but for a look's picture, which sits over it
+   and opens the viewer. */
+.title::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.title:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+.title > svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--text-muted);
+}
+
+.label {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+.where {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 10px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.host {
+  font-family: var(--mono);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.short {
+  display: none;
+}
+
+.more {
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-muted);
+}
+
+/* An option's own look, under the option and outside what chooses (.see). */
+.see {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-muted);
+}
+
+.see:hover {
+  border-color: var(--border-strong);
+}
+
+.see a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+  font-size: 14.5px;
+  line-height: 20px;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.see a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.see a:hover {
+  text-decoration: underline;
+}
+
+.see a > svg {
+  color: var(--text-muted);
+}
+
+.see .host {
+  overflow-wrap: anywhere;
+}
+
+/* On a phone each look is a compact row: the icon tells the kind, then the
+   label and its host ("local only"), so the options start on the first
+   screen (R127, R133). An option's See link is one line, with its host. */
+@media (max-width: 699px) {
+  .tiles {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .tile {
+    gap: 10px;
+    min-height: 44px;
+    padding: 5px 10px 5px 5px;
+  }
+
+  .icon {
+    width: 34px;
+    height: 34px;
+  }
+
+  .icon > svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .kind,
+  .long,
+  .see .in {
+    display: none;
+  }
+
+  .short {
+    display: inline;
+  }
+
+  .title {
+    font-size: 14.5px;
+    line-height: 20px;
+    font-weight: 750;
+  }
+
+  .where {
+    column-gap: 8px;
+    font-size: 12.5px;
+    line-height: 17px;
+  }
+
+  .see {
+    min-height: 44px;
+    align-items: center;
+  }
+}
+
+/* A look's picture where the kind's icon is (slice 4; ruling 38): 96 × 60
+   on a desktop, smaller in a phone's compact row, where the kind in words
+   then starts the host's line (decision-pictures-phone.html). */
+.pic {
+  position: relative;
+  z-index: 1;
+  flex: none;
+}
+.whereKind {
+  display: none;
+  font-weight: 750;
+}
+@media (max-width: 699px) {
+  .whereKind {
+    display: inline;
+  }
+  .tile > .pic,
+  .tile > .pic > span {
+    width: 64px;
+  }
+  .tile > .pic > span {
+    height: 40px;
+  }
+}

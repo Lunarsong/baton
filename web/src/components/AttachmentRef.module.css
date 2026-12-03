@@ -1,0 +1,57 @@
+/* An attachment cited (slice-4.css's .att-ref): the kind in words, a 32 × 20
+   picture or the file's mark, the name and the size. */
+.ref {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: var(--text-sm);
+  line-height: var(--line-sm);
+}
+.kind {
+  font-weight: 650;
+  color: var(--text-muted);
+}
+.mini {
+  display: inline-block;
+  flex: none;
+  width: 32px;
+  height: 20px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.mini > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+}
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.link:hover {
+  text-decoration-color: currentColor;
+}
+.nm {
+  font-weight: 700;
+  color: var(--text-muted);
+}
+.sz {
+  color: var(--text-muted);
+}
+.mono {
+  font-family: var(--mono);
+  font-size: 12px;
+}

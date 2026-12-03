@@ -1,0 +1,123 @@
+/* A page's card in text (R400; design-work pages, 1280-c-detail and
+   390-c-detail): at most 480 pixels wide; the still at 16:10 from its
+   top, on the quiet ground in a hairline, "Interactive page" on it at the
+   bottom left; under it the title with its files and size, and Open. */
+.card {
+  display: block;
+  max-width: 480px;
+  margin: 12px 0;
+}
+
+.shot {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+
+.shot > img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  object-position: top;
+}
+
+.placeholder {
+  display: grid;
+  aspect-ratio: 16 / 10;
+  place-items: center;
+  padding: 16px 16px 40px;
+  color: var(--text);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 24px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.badge {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px 2px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  box-shadow: 0 0 0 1px var(--border);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 18px;
+}
+
+.badge > svg {
+  color: var(--accent);
+}
+
+.caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.name {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.sub {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+/* In a line of chips: the icon and the title. */
+.chipWrap {
+  display: inline;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 0 8px 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 22px;
+  vertical-align: baseline;
+  cursor: pointer;
+}
+
+.chip > svg {
+  flex: none;
+  color: var(--accent);
+}
+
+.chip > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chip:disabled {
+  color: var(--text-muted);
+  cursor: default;
+}

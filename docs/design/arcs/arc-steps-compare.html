@@ -1,0 +1,1264 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arc steps · Arc mock-ups</title>
+<script src="../blend/switcher.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Nunito+Sans:ital,opsz,wght@0,6..12,400..900;1,6..12,400..600&display=swap">
+<link rel="stylesheet" href="../blend/palettes/b.css">
+<link rel="stylesheet" href="../blend/palettes/c.css">
+<link rel="stylesheet" href="../blend/blend.css">
+<link rel="stylesheet" href="arcs.css">
+<script src="mock.js"></script>
+<meta name="description" content="Arc steps, decided as BAT-D18 B, a workflow of their own: the owner's three questions answered, where arcs show and where they never do, the board with each card's arc and in lanes by arc, then the two ways to keep an arc's steps side by side: the workflow editor's one table with moves marked for arcs (A), or an Arc workflow tab of its own (B); the stepper, one name apart; how an arc moves, the same under both; changing the steps; what each costs on the screen and to build; and the decision, B, with why.">
+<style>
+  /* ---- The page: the question, where arcs show, the two options ---------- */
+  .hero { padding: 8px 0 0; }
+  .hero h1 { margin-bottom: 12px; font-size: 36px; line-height: 42px; font-weight: 900; letter-spacing: -0.025em; }
+  .hero > p { max-width: 80ch; font-size: 17px; line-height: 27px; color: var(--text-muted); }
+  .hero > p b { color: var(--text); font-weight: 750; }
+  .status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0; }
+  /* The owner's three questions, answered under the title. */
+  .qa { display: grid; gap: 0; max-width: 92ch; margin: 18px 0 16px; }
+  .qa > div { display: grid; grid-template-columns: minmax(0, 18em) minmax(0, 1fr); gap: 2px 24px; padding: 12px 0; border-top: 1px solid var(--border); }
+  .qa > div:last-child { border-bottom: 1px solid var(--border); }
+  .qa dt { font-size: 16px; line-height: 24px; font-weight: 850; }
+  .qa dd { margin: 0; font-size: 16px; line-height: 24px; color: var(--text-muted); }
+  .rec-top { display: flex; align-items: flex-start; gap: 10px; margin: 0 0 14px; font-size: 16px; line-height: 24px; color: var(--text-muted); }
+  .rec-top b { color: var(--text); font-weight: 850; }
+
+  section.block { margin-top: 36px; padding-top: 32px; border-top: 1px solid var(--border); }
+  .block > h2 { margin-bottom: 10px; font-size: 24px; line-height: 30px; font-weight: 850; }
+  .block > p.lead { max-width: 80ch; margin-bottom: 14px; font-size: 16px; line-height: 25px; color: var(--text-muted); }
+  .block > p.lead b { color: var(--text); font-weight: 750; }
+  .aside-line { display: flex; gap: 8px; max-width: 80ch; margin: 0 0 24px; font-size: 14.5px; line-height: 21px; color: var(--text-muted); }
+  .aside-line .i { flex: none; margin-top: 3px; }
+  .aside-line b { color: var(--text); font-weight: 750; }
+  .sub-h { margin: 0 0 14px; font-size: 18px; line-height: 24px; font-weight: 850; }
+
+  /* A screen drawn small: a frame on the page's ground, its caption above
+     and what it shows below. The caption's mark is the mock-up's own. */
+  .fig { display: grid; gap: 10px; align-content: start; min-width: 0; margin: 0; }
+  .fig-cap { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; font-size: 15px; line-height: 22px; font-weight: 800; }
+  .fig-note { margin: 0; max-width: 72ch; font-size: 14px; line-height: 20px; color: var(--text-muted); }
+  .fig-note b { color: var(--text); font-weight: 750; }
+  .frame { position: relative; min-width: 0; overflow: hidden; border: 1px solid var(--border-strong); border-radius: var(--radius-lg); background: var(--bg); }
+  .frame-in { padding: 14px; }
+  .frame-in.pg { padding: 20px 24px 18px; }
+  .mk {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex: none;
+    height: 22px;
+    padding: 0 8px;
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius-pill);
+    color: var(--text-muted);
+    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+  }
+  .mk .i { width: 12px; height: 12px; stroke-width: 2; }
+  /* What an option adds to the editor: a dashed ring, the mock-up's own. */
+  .adds { outline: 1.5px dashed var(--border-strong); outline-offset: 3px; border-radius: 10px; }
+
+  /* ---- Where arcs show ---------------------------------------------------- */
+  .where { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 24px; align-items: start; }
+  .where-side { display: grid; gap: 24px; min-width: 0; }
+  .lanes-row { margin-top: 28px; }
+  .lanes-side { display: grid; gap: 10px; align-content: start; min-width: 0; padding-top: 34px; }
+  .lanes-side .sub-h { margin: 0; font-size: 16px; line-height: 22px; }
+  .follow { display: grid; gap: 10px; margin: 0; padding-left: 18px; font-size: 14.5px; line-height: 21px; color: var(--text-muted); }
+  .follow b { color: var(--text); font-weight: 750; }
+  .page h4, .page h5 { margin: 0; }
+  .mini-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; }
+  .mini-bar h4 { font-size: 19px; line-height: 26px; font-weight: 850; letter-spacing: -0.01em; }
+  .mini-bar .select { width: auto; min-width: 136px; margin-left: auto; font-size: 14px; }
+
+  /* The board, small: four of its columns, its cards as the board draws
+     them, each with its arc's key. */
+  .mini-board { --column-w: 150px; gap: 8px; padding-bottom: 0; }
+  .mini-board .col { padding: 2px 5px 6px; }
+  .mini-board .col-head { min-height: 38px; padding-left: 6px; }
+  /* D22: paused tickets leave the column's count; the head says how many. */
+  .col-head .paused-n { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 650; color: var(--text-muted); white-space: nowrap; }
+  .col-head .paused-n .i { width: 12px; height: 12px; }
+  .mini-board .col-name { font-size: 13.5px; }
+  .mini-board .cards { gap: 6px; }
+  .mini-board .card { gap: 6px; padding: 9px 10px 9px 11px; cursor: default; }
+  .mini-board .card-title { font-size: 13.5px; line-height: 19px; }
+  .mini-board .card-foot { font-size: 12.5px; line-height: 18px; }
+  .mini-board .more-row { min-height: 30px; font-size: 12.5px; }
+  .frame .state-tabs { margin: 0 -14px 10px; padding: 3px 14px; }
+  /* The board in lanes by arc, small: the blend's lanes (board-states.html). */
+  .mini-board.laned .head-row, .mini-board.laned .lane-row { gap: 8px; }
+  .mini-board.laned .hcell { padding: 2px 5px 0; }
+  .mini-board .lane-head { padding: 12px 4px 6px; }
+  .mini-board .lane-head b { font-size: 14px; }
+  .mini-board .lane-arc { display: inline-flex; align-items: center; gap: 6px; }
+  .mini-board .lane-arc .i { color: var(--text-muted); }
+  .mini-board .lane-arc .key { margin-right: 2px; }
+  .mini-board .cell { gap: 6px; min-height: 48px; padding: 5px; }
+  .mini-board .cell .more-row { min-height: 28px; }
+  .mini-board .hidden-cell { min-height: 38px; font-size: 13px; }
+  .mini-board .flags .badge { gap: 4px; padding: 0 6px; font-size: 11.5px; }
+
+  /* The Arcs page, small: two lanes, rank and title only. */
+  .mini-flanes { --arow-cols: 32px minmax(0, 1fr); gap: 14px; }
+  .mini-flanes .flane-head { margin-bottom: 8px; }
+  .mini-flanes .flane-head h5 { margin: 0; font-size: 16px; line-height: 22px; font-weight: 850; }
+  .mini-flanes .arow { gap: 4px 12px; padding: 10px 14px 11px; }
+  .mini-flanes .arow-main { gap: 5px; }
+  .mini-flanes .arow-title { font-size: 14.5px; line-height: 20px; }
+  .mini-flanes .rank { width: 28px; height: 28px; border-radius: 8px; font-size: 14px; }
+
+  /* An arc's page, small: its header only. */
+  .mini-arc { margin: 0; }
+  .mini-arc .t-title { font-size: 19px; line-height: 25px; }
+
+  /* ---- The two options ---------------------------------------------------- */
+  .omark { display: inline-grid; place-items: center; flex: none; min-width: 28px; height: 28px; padding: 0 8px; border-radius: var(--radius-pill); box-shadow: inset 0 0 0 1.5px var(--border-strong); color: var(--text); font-family: var(--mono); font-size: 13px; font-weight: 600; line-height: 1; }
+  .omark.sm { min-width: 24px; height: 24px; padding: 0 7px; font-size: 12px; }
+  .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
+  .ohead { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; align-items: start; padding: 16px 18px 17px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--elev-1); }
+  .ohead h3 { padding-top: 1px; font-size: 18px; line-height: 26px; font-weight: 850; }
+  .ohead p { grid-column: 2; margin: 0; font-size: 14.5px; line-height: 21px; color: var(--text-muted); }
+  .row-h { display: flex; align-items: baseline; gap: 10px; margin: 36px 0 14px; font-size: 18px; line-height: 24px; font-weight: 850; }
+  .row-h .n { color: var(--text-faint); font-variant-numeric: tabular-nums; }
+  .phone-note { margin: -4px 0 16px; }
+  .ocell { display: grid; gap: 10px; align-content: start; min-width: 0; }
+  .cell-h { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; font-size: 14.5px; line-height: 20px; font-weight: 800; }
+  .cell-h .path { font-weight: 650; color: var(--text-muted); }
+
+  /* The workflow editor, small: its crumbs, title and tabs, then the moves
+     table and one move's rules. */
+  .ed { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .ed .crumbs { margin: 0; }
+  .ed-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+  .ed-title h4 { font-size: 19px; line-height: 26px; font-weight: 850; letter-spacing: -0.01em; }
+  .ed-title .faint { font-size: 13px; font-weight: 650; }
+  .ed-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+  .ed-tabs .tabs .tab { min-height: 30px; padding: 0 10px; font-size: 13px; }
+  .ed .ctabs { margin: -4px 0 0; border-bottom: 1px solid var(--border); }
+  .ed .ctab { font-size: 13.5px; }
+  .ed .m-only.select { font-size: 15px; }
+  .ed-intro { margin: 0; font-size: 13.5px; line-height: 19px; color: var(--text-muted); }
+
+  /* The moves table: 2d's from-by-to table of labelled check boxes, drawn
+     small. A filled box is an allowed move; a person in it, human only. */
+  .mx-box { padding: 10px 12px 12px 10px; }
+  /* Positioned, so the table's screen-reader text scrolls and clips with it. */
+  .mx-scroll { position: relative; overflow-x: auto; }
+  .mx { border-collapse: separate; border-spacing: 0; font-size: 12px; line-height: 16px; }
+  .mx th, .mx td { padding: 0; }
+  .mx td.mx-corner { border: 0; vertical-align: bottom; padding: 0 8px 6px 2px !important; font-size: 11.5px; line-height: 16px; font-weight: 700; color: var(--text-faint); }
+  .mx-corner span { display: block; }
+  .mx-corner span:first-child { margin-bottom: 4px; text-align: right; }
+  .mx-g th { padding: 0 4px 4px 6px !important; border-left: 1px solid var(--border-strong); text-align: left; font-size: 11.5px; font-weight: 800; color: var(--text-muted); white-space: nowrap; }
+  .mx-h th { width: 24px; min-width: 24px; height: 118px; padding: 0 0 6px !important; vertical-align: bottom; text-align: center; }
+  .mx-h th span { display: inline-block; writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; font-weight: 700; color: var(--text-muted); }
+  /* Read from the foot up, every glyph turned with its line. */
+  @supports (writing-mode: sideways-lr) { .mx-h th span { writing-mode: sideways-lr; transform: none; } }
+  .mx tbody th[scope='row'] { min-width: 118px; height: 24px; padding: 0 6px 0 2px; text-align: left; white-space: nowrap; font-size: 12.5px; font-weight: 700; color: var(--text); }
+  .mx tbody th .shape { margin-right: 6px; vertical-align: -1px; }
+  .mx-gr th { height: auto !important; text-align: left; padding: 10px 0 4px 2px !important; font-size: 12px !important; font-weight: 800 !important; color: var(--text-muted) !important; }
+  .mx-gr:first-child th { padding-top: 2px !important; }
+  .mx td { width: 24px; height: 24px; border-top: 1px solid var(--border); border-left: 1px solid var(--border); text-align: center; vertical-align: middle; line-height: 0; }
+  .mx tr > td:last-child { border-right: 1px solid var(--border); }
+  .mx tbody tr:last-child td { border-bottom: 1px solid var(--border); }
+  .mx td.self { background: repeating-linear-gradient(135deg, var(--border) 0 1px, transparent 1px 5px); }
+  /* Under A, the arcs' moves: one tinted block in the one table. */
+  .mx td.ab { background-color: var(--surface-3); }
+  .mx td.ab.self { background: repeating-linear-gradient(135deg, var(--border) 0 1px, var(--surface-3) 1px 5px); }
+  /* The block's own edge, so it shows in every theme. */
+  .mx tr.mx-gr.arc + tr.arc td.ab { border-top-color: var(--border-strong); }
+  .mx tr.arc td:not(.ab) + td.ab { border-left-color: var(--border-strong); }
+  .mx tr.arc > td:last-child { border-right-color: var(--border-strong); }
+  .mx tbody tr.arc:last-child td.ab { border-bottom-color: var(--border-strong); }
+  html.dark .mx td.ab { background-color: color-mix(in srgb, var(--text-muted) 14%, var(--surface)); }
+  html.dark .mx td.ab.self { background: repeating-linear-gradient(135deg, var(--border-strong) 0 1px, color-mix(in srgb, var(--text-muted) 14%, var(--surface)) 1px 5px); }
+  .mx td.sel { box-shadow: inset 0 0 0 2px var(--accent); }
+  .cb { position: relative; display: inline-block; width: 14px; height: 14px; border: 1.5px solid var(--border-strong); border-radius: 4px; background: var(--surface); vertical-align: middle; }
+  .cb.on { border-color: var(--accent); background: var(--accent-fill); }
+  /* The tick and the person are masks: black there means "shown". */
+  .cb.on::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: 10px;
+    height: 10px;
+    background: var(--on-accent);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3 3 7-7' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+            mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3 3 7-7' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  }
+  .cb.on.h::after {
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='5' r='3' fill='black'/%3E%3Cpath d='M2.5 15c.6-3.4 2.8-5 5.5-5s4.9 1.6 5.5 5z' fill='black'/%3E%3C/svg%3E");
+            mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='5' r='3' fill='black'/%3E%3Cpath d='M2.5 15c.6-3.4 2.8-5 5.5-5s4.9 1.6 5.5 5z' fill='black'/%3E%3C/svg%3E");
+  }
+  .mx-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 10px 0 0; padding: 0; list-style: none; font-size: 12.5px; line-height: 18px; color: var(--text-muted); }
+  .mx-legend li { display: inline-flex; align-items: center; gap: 6px; }
+  .mx-legend .sw { display: inline-block; width: 14px; height: 14px; border-radius: 3px; background: var(--surface-3); box-shadow: inset 0 0 0 1px var(--border-strong); }
+  html.dark .mx-legend .sw:not(.sel) { background: color-mix(in srgb, var(--text-muted) 14%, var(--surface)); }
+  .mx-legend .sw.sel { background: transparent; box-shadow: inset 0 0 0 2px var(--accent); }
+
+  /* One move's rules, as the edge dialog shows them. */
+  .rules .panel-head { min-height: 44px; }
+  .rules .panel-head h5 { margin: 0; font-size: 14.5px; line-height: 20px; font-weight: 800; }
+  .rules .panel-head .end { font-size: 13px; color: var(--text-muted); }
+  .rrows { display: grid; gap: 4px; padding: 8px 14px 12px; }
+  .rrow { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 12px; align-items: center; min-height: 40px; font-size: 14px; }
+  .rrow > .k { color: var(--text-muted); font-weight: 650; }
+  .rrow > .v { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
+  .rrow .input { min-height: var(--control-h-sm); font-size: 14px; }
+  .rrow .check { font-size: 13.5px; }
+  .rrow.adds { padding: 2px 6px; margin: 4px -6px 0; }
+  .seg { flex: none; }
+  .seg .tab { min-height: 28px; padding: 0 11px; font-size: 13px; cursor: default; }
+  .seg .tab.on { background: var(--surface); color: var(--text); box-shadow: var(--elev-1), 0 0 0 1px var(--border); }
+
+  /* Day to day: what a change takes, step by step. */
+  .todo-box { display: grid; gap: 12px; padding: 16px 18px 18px; }
+  .todo-box h4 { font-size: 15.5px; line-height: 22px; font-weight: 850; }
+  .todo { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; counter-reset: todo; }
+  .todo li { position: relative; padding-left: 34px; font-size: 14.5px; line-height: 21px; }
+  .todo li::before { counter-increment: todo; content: counter(todo); position: absolute; left: 0; top: -1px; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--border); font-size: 12px; font-weight: 850; color: var(--text-muted); }
+  .todo b { font-weight: 800; }
+  .todo .mv { white-space: nowrap; font-weight: 700; }
+  .also { margin: 0; padding-top: 12px; border-top: 1px solid var(--border); font-size: 14px; line-height: 20px; color: var(--text-muted); }
+  .also b { color: var(--text); font-weight: 750; }
+  .tline { display: flex; gap: 12px; align-items: flex-start; margin: 0; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); font-size: 15px; line-height: 22px; color: var(--text-muted); }
+  .tline b { color: var(--text); font-weight: 800; }
+
+  /* How an arc moves: the buttons on its pages, the same under A and B. */
+  .acts-box { display: grid; gap: 12px; padding: 16px 18px 18px; }
+  .acts-flow { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+  .acts-flow li { display: grid; grid-template-columns: 200px minmax(0, auto) minmax(0, 1fr); gap: 6px 16px; align-items: center; min-height: 48px; padding: 6px 0; border-top: 1px solid var(--border); font-size: 14.5px; line-height: 21px; }
+  .acts-flow li:first-child { border-top: 0; }
+  .acts-flow .mv { font-weight: 750; }
+  .acts-flow .btns { display: flex; flex-wrap: wrap; gap: 8px; }
+  .acts-flow .on { color: var(--text-muted); font-size: 14px; }
+
+  /* What each costs: on the screen, then to build. */
+  .cost-box { display: grid; gap: 8px; align-content: start; padding: 16px 18px 18px; }
+  .cost-box h4 { display: flex; align-items: center; gap: 10px; margin-bottom: 2px; font-size: 15.5px; line-height: 22px; font-weight: 850; }
+  .cost-box .eyebrow { margin-top: 6px; }
+  .cost-box ul { display: grid; gap: 6px; margin: 0; padding-left: 18px; font-size: 14.5px; line-height: 21px; }
+  .cost-box code { font-size: 12.5px; }
+  .tline .i { flex: none; margin-top: 3px; }
+  .pair + .tline { margin-top: 16px; }
+
+  /* The recommendation, then why it differs from the exploration, then the board under both. */
+  .recs { display: grid; gap: 12px; }
+  .recs > h2 { margin-bottom: 0; }
+  .rec-line { display: flex; gap: 14px; align-items: flex-start; margin: 0; padding: 18px 20px; border: 1px solid var(--border-strong); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--elev-1); font-size: 17px; line-height: 26px; color: var(--text-muted); }
+  .rec-line b { color: var(--text); font-weight: 850; }
+  .rec-line .omark { margin-top: -1px; }
+  .board-same { display: flex; gap: 10px; align-items: flex-start; margin: 0; padding: 0 4px; font-size: 15px; line-height: 22px; color: var(--text-muted); }
+  .board-same .i { flex: none; margin-top: 3px; }
+  .board-same b { color: var(--text); font-weight: 800; }
+
+  @media (max-width: 1099px) {
+    .where { grid-template-columns: minmax(0, 1fr); }
+    .where-side { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 699px) {
+    .hero h1 { font-size: 28px; line-height: 34px; }
+    .hero > p { font-size: 16px; line-height: 24px; }
+    .block > h2 { font-size: 21px; line-height: 27px; }
+    .block > p.lead { font-size: 15px; line-height: 23px; }
+    .where-side, .pair { grid-template-columns: minmax(0, 1fr); }
+    .pair { gap: 28px; }
+    .row-h { margin-top: 32px; }
+    .frame-in.pg { padding: 16px 14px; }
+    .mini-bar .select { margin-left: 0; flex: 1; }
+    .mx-box { padding: 10px 0 12px 10px; }
+    .mx-legend { padding-right: 10px; }
+    .rrow { grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 4px 0; }
+    .rec-line { padding: 16px; font-size: 16px; line-height: 24px; }
+    .qa > div { grid-template-columns: minmax(0, 1fr); }
+    .qa dt, .qa dd { font-size: 15px; line-height: 23px; }
+    .rec-top a { display: inline-flex; align-items: center; min-height: 44px; margin: -10px 0; }
+    .acts-flow li { grid-template-columns: minmax(0, 1fr); padding: 10px 0; }
+    .acts-flow .btns .btn { min-height: 44px; }
+    .mini-board .lane-head { padding-left: 2px; }
+    .lanes-side { padding-top: 0; }
+    .follow a { display: inline-flex; align-items: center; min-height: 44px; margin: -12px 0; }
+    /* A link in a note: 44 pixels to tap. */
+    .fig-note a { display: inline-flex; align-items: center; min-height: 44px; margin: -12px 0; }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-logo" viewBox="0 0 16 16"><path d="M5 11l6.5-6.5" style="stroke-width:2.2"/><circle cx="4.6" cy="11.4" r="1.5" style="fill:currentColor;stroke:none"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+    <symbol id="i-check" viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7"/></symbol>
+    <symbol id="i-close" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
+    <symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 7.5v3.5M8 5v.01"/></symbol>
+    <symbol id="i-help" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M6.3 6.2a1.8 1.8 0 1 1 2.4 1.7c-.5.2-.7.6-.7 1.1v.3M8 11.5v.01"/></symbol>
+    <symbol id="i-agent" viewBox="0 0 16 16"><rect x="3" y="5" width="10" height="8" rx="2"/><path d="M8 2.5V5M6 9h.01M10 9h.01"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 16 16"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 16 16"><path d="M6 3.5l4.5 4.5L6 12.5"/></symbol>
+    <symbol id="i-chev-down" viewBox="0 0 16 16"><path d="M3.5 6l4.5 4.5L12.5 6"/></symbol>
+    <symbol id="i-updown" viewBox="0 0 16 16"><path d="M5 6l3-3 3 3M5 10l3 3 3-3"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 16 16"><path d="M2.5 9.5L4.2 3.5h7.6l1.7 6v3a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z"/><path d="M2.5 9.5h3l1 1.5h3l1-1.5h3"/></symbol>
+    <symbol id="i-fork" viewBox="0 0 16 16"><path d="M8 14V9L4 4.5M8 9l4-4.5M4 4.5h2.5M4 4.5V7M12 4.5H9.5M12 4.5V7"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 16 16"><path d="M6 4v8M10 4v8"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 16 16"><path d="M10.5 2.5l3 3L6 13H3v-3z"/></symbol>
+    <symbol id="i-handoff" viewBox="0 0 16 16"><path d="M2.5 8h8M7.5 5l3 3-3 3M13.5 3v10"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 16 16"><path d="M5.5 3.5l-3 3 3 3"/><path d="M2.5 6.5h7a3.5 3.5 0 0 1 0 7H7"/></symbol>
+    <symbol id="i-dots" viewBox="0 0 16 16"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01" stroke-width="2.4"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 16 16"><path d="M2.5 5.5h10M10 3l2.5 2.5L10 8M13.5 10.5h-10M6 8l-2.5 2.5L6 13"/></symbol>
+    <symbol id="i-board" viewBox="0 0 16 16"><rect x="2" y="2.5" width="3.5" height="11" rx="1"/><rect x="6.5" y="2.5" width="3.5" height="7" rx="1"/><rect x="11" y="2.5" width="3" height="9" rx="1"/></symbol>
+    <!-- Added for arcs, in the blend's 16-unit stroke style. The arc is a
+         dashed route from a start to a flag: work with an end. The hill
+         marks are the only curves, a hill with a ball on one side, so the
+         two never look alike. -->
+    <symbol id="i-arc" viewBox="0 0 16 16"><circle cx="3" cy="13" r="1.6"/><path d="M6 13h1M8.75 13h1"/><path d="M11.5 14.2V1.8"/><path d="M11.5 2.2l3.6 2.4-3.6 2.4z" style="fill:currentColor"/></symbol>
+    <symbol id="i-uphill" viewBox="0 0 16 16"><path d="M1.5 14C4 14 5.2 7.5 8 7.5S12 14 14.5 14"/><circle cx="4.3" cy="8.6" r="1.9" style="fill:currentColor;stroke:none"/></symbol>
+    <symbol id="i-downhill" viewBox="0 0 16 16"><path d="M1.5 14C4 14 5.2 7.5 8 7.5S12 14 14.5 14"/><circle cx="11.7" cy="8.6" r="1.9" style="fill:currentColor;stroke:none"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 16 16"><rect x="2.5" y="3.5" width="11" height="10" rx="1.5"/><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3"/></symbol>
+    <symbol id="p-low" viewBox="0 0 12 12"><rect x="1" y="9" width="2" height="2" rx=".5" fill="currentColor"/><g style="fill:var(--border)"><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5"/></g></symbol>
+    <symbol id="p-normal" viewBox="0 0 12 12"><g fill="currentColor"><rect x="1" y="9" width="2" height="2" rx=".5"/><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/></g><g style="fill:var(--border)"><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5"/></g></symbol>
+    <symbol id="p-high" viewBox="0 0 12 12"><g fill="currentColor"><rect x="1" y="9" width="2" height="2" rx=".5"/><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/></g><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5" style="fill:var(--border)"/></symbol>
+    <symbol id="s-backlog" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 1.6"/></symbol>
+    <symbol id="s-ready" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="s-active" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 1.5A4.5 4.5 0 0 1 6 10.5z" fill="currentColor"/></symbol>
+    <symbol id="s-review" viewBox="0 0 12 12"><path d="M6 1.2l4.8 4.8L6 10.8 1.2 6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M6 3.8L8.2 6 6 8.2 3.8 6z" fill="currentColor"/></symbol>
+    <symbol id="s-done" viewBox="0 0 12 12"><circle cx="6" cy="6" r="5" fill="currentColor"/><path d="M3.6 6.2l1.6 1.6 3.2-3.4" fill="none" style="stroke:var(--surface)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="s-closed" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3 9L9 3" stroke="currentColor" stroke-width="1.6"/></symbol>
+  </defs>
+</svg>
+
+<header class="appbar">
+  <a class="brand" href="index.html" aria-label="Baton home"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: PA · Project A"><span class="ws-tile">PA</span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main">
+    <a href="#" title="2 to approve · 1 to decide · 1 to check">Needs me <span class="count on">4</span></a>
+    <a href="#">Decide</a>
+    <a href="arcs.html">Arcs</a>
+    <a href="#">Board</a>
+    <a href="#">Team</a>
+    <a href="#">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="#">Grants</a>
+    <a href="#">Lint</a>
+    <a href="#">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="#" title="2 to approve · 1 to decide · 1 to check" aria-label="Needs me: 4 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">4</span></a>
+  <button class="btn ghost btn-icon wide-only" type="button" aria-label="Keyboard shortcuts (?)"><svg class="i i-18"><use href="#i-help"/></svg></button>
+  <button class="me wide-only" type="button" aria-label="Account: lead"><span class="av av-28 person">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</header>
+
+<main class="page narrow" id="main">
+  <header class="hero">
+    <h1 tabindex="-1">Arc steps: a workflow of their own</h1>
+    <p><b>Decided: <span class="nb">BAT-D18</span> B.</b> Arcs have a workflow of their own, edited on its own tab, and never appear on the board. Your three questions first, then where arcs show, then B as the screens you use, with A, the one shared workflow, beside it for comparison. Project A on Mon 19 Oct, 10:40, as in the rest of the set.</p>
+    <dl class="qa">
+      <div><dt>What does “workflow” mean here?</dt><dd>Rules, not a screen: the steps work goes through, the moves allowed between them, and who may make each move.</dd></div>
+      <div><dt>Do arcs go through the same board as tickets?</dt><dd>No. An arc is kept as a ticket of type arc, with a key such as <span class="key">PA-20</span> from the same numbers as tickets, but the board never shows one, under A or B: no card and no column. Arcs live on the Arcs page and on their own pages.</dd></div>
+      <div><dt>Am I confusing the board’s columns with the rules?</dt><dd>No. The board’s columns are the ticket workflow’s steps. An arc’s steps are rules of their own, shown on Arcs and on each arc’s page. A and B differ only in where you edit those rules.</dd></div>
+    </dl>
+    <p class="rec-top"><span class="omark sm">B</span><span><b>Decided: B, a workflow of its own for arcs.</b> <a href="#h-rec">Why, and what each option costs</a></span></p>
+    <p class="status"><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>BAT-D18 · B: arc steps on a tab of their own</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>BAT-D12 · an arcs permission: edit, or propose only</span></p>
+  </header>
+
+  <section class="block" aria-labelledby="h-where">
+    <h2 id="h-where">Where arcs show, under A and B alike</h2>
+    <p class="lead"><b>The board keeps tickets only.</b> It gains three small things under both options: each card names its arc, a paused arc’s cards say so, and <b>Lanes: arc</b> groups the cards by arc. The arcs themselves show on Arcs and on their own pages.</p>
+    <p class="aside-line"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg><span>Who may change the focus or move an arc is not a workflow rule: it is the <b>arcs permission</b>, at edit or propose only (<span class="nb">BAT-D12</span>).</span></p>
+
+    <div class="where">
+      <figure class="fig" aria-labelledby="cap-board">
+        <p class="fig-cap" id="cap-board">Board<span class="mk"><svg class="i" aria-hidden="true"><use href="#i-close"/></svg>Never an arc</span></p>
+        <div class="frame"><div class="frame-in">
+          <div class="mini-bar">
+            <h4>Board</h4>
+            <label class="sr-only" for="lanes">Lanes</label>
+            <select class="select lanes" id="lanes"><option>Lanes: none</option><option>Lanes: arc</option><option>Lanes: assignee</option><option>Lanes: label</option></select>
+          </div>
+          <!-- On a phone: one column at a time, chosen by its state's tab. -->
+          <div class="state-tabs" role="tablist" aria-label="States">
+            <button class="tab" role="tab" aria-selected="false" title="16, and 4 paused">Ready <span class="count">16</span></button>
+            <button class="tab" role="tab" aria-selected="true" title="2, and 1 paused">In progress <span class="count">2</span></button>
+            <button class="tab" role="tab" aria-selected="false">In review <span class="count">1</span></button>
+            <button class="tab" role="tab" aria-selected="false">Done <span class="count">13</span></button>
+          </div>
+          <div class="board mini-board" role="region" aria-label="Four of the board’s columns">
+            <section class="col" aria-label="Ready, 16 tickets and 4 paused">
+              <header class="col-head"><svg class="shape c-ready" role="img" aria-label="ready category"><use href="#s-ready"/></svg><h5 class="col-name">Ready</h5><span class="count">16</span><span class="paused-n"><svg class="i" aria-hidden="true"><use href="#i-pause"/></svg>4 paused</span></header>
+              <div class="cards">
+                <article class="card held"><div class="card-top"><span class="key">PA-22</span><span class="tag">feature</span><span class="prio-bars" title="Priority normal"><svg aria-hidden="true"><use href="#p-normal"/></svg><span class="sr-only">Priority normal</span></span><button class="card-move" type="button" aria-label="Move PA-22"><svg class="i"><use href="#i-swap"/></svg></button></div>
+                  <a class="card-title" href="#">Gift card and discount code on the same order</a>
+                  <span class="arc-of" title="Arc PA-20 Gift cards at checkout"><svg class="i" aria-hidden="true"><use href="#i-arc"/></svg><span class="sr-only">Arc </span>PA-20</span>
+                  <div class="flags"><span class="badge accent"><svg class="i"><use href="#i-fork"/></svg>Waits on you</span></div></article>
+                <article class="card"><div class="card-top"><span class="key">PA-34</span><span class="tag">feature</span><span class="prio-bars" title="Priority normal"><svg aria-hidden="true"><use href="#p-normal"/></svg><span class="sr-only">Priority normal</span></span><button class="card-move" type="button" aria-label="Move PA-34"><svg class="i"><use href="#i-swap"/></svg></button></div>
+                  <a class="card-title" href="#">Pay with one press on the review step</a>
+                  <span class="arc-of" title="Arc PA-30 Faster repeat checkout"><svg class="i" aria-hidden="true"><use href="#i-arc"/></svg><span class="sr-only">Arc </span>PA-30</span>
+                  <div class="flags"><span class="badge outline"><svg class="i"><use href="#i-pause"/></svg>Paused</span></div></article>
+                <article class="card"><div class="card-top"><span class="key">PA-9</span><span class="tag">bug</span><span class="prio-bars" title="Priority low"><svg aria-hidden="true"><use href="#p-low"/></svg><span class="sr-only">Priority low</span></span><button class="card-move" type="button" aria-label="Move PA-9"><svg class="i"><use href="#i-swap"/></svg></button></div>
+                  <a class="card-title" href="#">Cart and receipt round differently by one cent</a></article>
+              </div>
+              <a class="more-row" href="#">17 more</a>
+            </section>
+            <section class="col current" aria-label="In progress, 2 tickets and 1 paused">
+              <header class="col-head"><svg class="shape c-active" role="img" aria-label="active category"><use href="#s-active"/></svg><h5 class="col-name">In progress</h5><span class="count">2</span><span class="paused-n"><svg class="i" aria-hidden="true"><use href="#i-pause"/></svg>1 paused</span></header>
+              <div class="cards">
+                <article class="card"><div class="card-top"><span class="key">PA-16</span><span class="tag">feature</span><span class="prio-bars" title="Priority high"><svg aria-hidden="true"><use href="#p-high"/></svg><span class="sr-only">Priority high</span></span><button class="card-move" type="button" aria-label="Move PA-16"><svg class="i"><use href="#i-swap"/></svg></button></div>
+                  <a class="card-title" href="#">Orders paid in full by a code</a>
+                  <span class="arc-of" title="Arc PA-10 Discount codes at checkout"><svg class="i" aria-hidden="true"><use href="#i-arc"/></svg><span class="sr-only">Arc </span>PA-10</span>
+                  <div class="card-foot"><span class="assignees"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 agent">I1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-1</span></span></span><span class="ago">50m</span></div></article>
+                <article class="card"><div class="card-top"><span class="key">PA-25</span><span class="tag">feature</span><span class="prio-bars" title="Priority normal"><svg aria-hidden="true"><use href="#p-normal"/></svg><span class="sr-only">Priority normal</span></span><button class="card-move" type="button" aria-label="Move PA-25"><svg class="i"><use href="#i-swap"/></svg></button></div>
+                  <a class="card-title" href="#">Gift card product page</a>
+                  <span class="arc-of" title="Arc PA-20 Gift cards at checkout"><svg class="i" aria-hidden="true"><use href="#i-arc"/></svg><span class="sr-only">Arc </span>PA-20</span>
+                  <div class="card-foot"><span class="assignees"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 agent">I3<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-3</span></span></span><span class="ago">1h</span></div></article>
+                <article class="card"><div class="card-top"><span class="key">PA-33</span><span class="tag">feature</span><span class="prio-bars" title="Priority normal"><svg aria-hidden="true"><use href="#p-normal"/></svg><span class="sr-only">Priority normal</span></span><button class="card-move" type="button" aria-label="Move PA-33"><svg class="i"><use href="#i-swap"/></svg></button></div>
+                  <a class="card-title" href="#">Remember the last payment method</a>
+                  <span class="arc-of" title="Arc PA-30 Faster repeat checkout"><svg class="i" aria-hidden="true"><use href="#i-arc"/></svg><span class="sr-only">Arc </span>PA-30</span>
+                  <div class="flags"><span class="badge outline"><svg class="i"><use href="#i-pause"/></svg>Paused · finishing</span></div>
+                  <div class="card-foot"><span class="assignees"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-2</span></span></span><span class="ago">2h</span></div></article>
+              </div>
+            </section>
+            <section class="col" aria-label="In review, 1 ticket">
+              <header class="col-head"><svg class="shape c-review" role="img" aria-label="review category"><use href="#s-review"/></svg><h5 class="col-name">In review</h5><span class="count">1</span></header>
+              <div class="cards">
+                <article class="card"><div class="card-top"><span class="key">PA-15</span><span class="tag">bug</span><span class="prio-bars" title="Priority normal"><svg aria-hidden="true"><use href="#p-normal"/></svg><span class="sr-only">Priority normal</span></span><button class="card-move" type="button" aria-label="Move PA-15"><svg class="i"><use href="#i-swap"/></svg></button></div>
+                  <a class="card-title" href="#">Round discounts half up to the cent</a>
+                  <span class="arc-of" title="Arc PA-10 Discount codes at checkout"><svg class="i" aria-hidden="true"><use href="#i-arc"/></svg><span class="sr-only">Arc </span>PA-10</span>
+                  <div class="card-foot"><span class="assignees"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 agent">R1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">rev-1</span></span></span><span class="ago">20m</span></div></article>
+              </div>
+            </section>
+            <section class="col finished" aria-label="Done, 13 tickets">
+              <header class="col-head"><svg class="shape c-done" role="img" aria-label="done category"><use href="#s-done"/></svg><h5 class="col-name">Done</h5><span class="count">13</span></header>
+              <div class="cards">
+                <article class="card"><div class="card-top"><span class="key">PA-23</span><span class="tag">feature</span><button class="card-move" type="button" aria-label="Move PA-23"><svg class="i"><use href="#i-swap"/></svg></button></div>
+                  <a class="card-title" href="#">Gift card field on the payment step</a>
+                  <span class="arc-of" title="Arc PA-20 Gift cards at checkout"><svg class="i" aria-hidden="true"><use href="#i-arc"/></svg><span class="sr-only">Arc </span>PA-20</span></article>
+                <article class="card"><div class="card-top"><span class="key">PA-13</span><span class="tag">feature</span><button class="card-move" type="button" aria-label="Move PA-13"><svg class="i"><use href="#i-swap"/></svg></button></div>
+                  <a class="card-title" href="#">Expired codes say so, without the date</a>
+                  <span class="arc-of" title="Arc PA-10 Discount codes at checkout"><svg class="i" aria-hidden="true"><use href="#i-arc"/></svg><span class="sr-only">Arc </span>PA-10</span></article>
+              </div>
+              <a class="more-row" href="#">11 more</a>
+            </section>
+          </div>
+        </div></div>
+        <p class="fig-note"><b>Tickets only.</b> Each card names its arc, and a paused arc’s cards say so. <span class="key">PA-20</span> has been building since Mon 12 Oct and is no card in In progress; <span class="key">PA-40</span> waits for plan review and is no column. A ticket with no arc, such as <span class="key">PA-9</span>, has no arc line. Four of the board’s eight columns are drawn.</p>
+      </figure>
+
+      <div class="where-side">
+        <figure class="fig" aria-labelledby="cap-arcs">
+          <p class="fig-cap" id="cap-arcs">Arcs<span class="mk"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Every arc, at its step</span></p>
+          <div class="frame"><div class="frame-in">
+            <div class="mini-bar"><h4>Arcs</h4></div>
+            <div class="flanes mini-flanes">
+              <section class="flane" aria-labelledby="m-now">
+                <header class="flane-head"><h5 id="m-now">Now</h5><span class="release"><svg class="i i-14"><use href="#i-calendar"/></svg><b>Release 1.4</b>due Fri 30 Oct</span></header>
+                <div class="panel flane-body">
+                  <a class="arow" href="arcs.html">
+                    <span class="rank">1</span>
+                    <span class="arow-main">
+                      <span class="arow-title"><span class="key">PA-10</span><span class="t">Discount codes at checkout</span></span>
+                      <span class="arow-tags"><span class="state"><svg class="shape c-active" aria-hidden="true"><use href="#s-active"/></svg>Building</span><span class="hill"><svg class="i"><use href="#i-downhill"/></svg>Only building left</span></span>
+                    </span>
+                  </a>
+                  <a class="arow" href="arc-building.html">
+                    <span class="rank">2</span>
+                    <span class="arow-main">
+                      <span class="arow-title"><span class="key">PA-20</span><span class="t">Gift cards at checkout</span></span>
+                      <span class="arow-tags"><span class="state"><svg class="shape c-active" aria-hidden="true"><use href="#s-active"/></svg>Building</span><span class="hill"><svg class="i"><use href="#i-uphill"/></svg>Waiting on answers</span><span class="badge accent"><svg class="i"><use href="#i-fork"/></svg>1 waits on you</span></span>
+                    </span>
+                  </a>
+                </div>
+              </section>
+              <section class="flane" aria-labelledby="m-later">
+                <header class="flane-head"><h5 id="m-later">Later</h5><span class="rule">Not ranked</span></header>
+                <div class="panel flane-body">
+                  <a class="arow" href="plan-review.html">
+                    <span class="rank glyph unranked" aria-hidden="true">–</span>
+                    <span class="arow-main">
+                      <span class="arow-title"><span class="key">PA-40</span><span class="t">Guest checkout</span></span>
+                      <span class="arow-tags"><span class="state"><svg class="shape c-review" aria-hidden="true"><use href="#s-review"/></svg>Plan review</span><span class="badge accent"><svg class="i"><use href="#i-fork"/></svg>Plan waits on you</span></span>
+                    </span>
+                  </a>
+                  <a class="arow" href="arcs.html">
+                    <span class="rank glyph unranked" aria-hidden="true">–</span>
+                    <span class="arow-main">
+                      <span class="arow-title"><span class="key">PA-47</span><span class="t">Order history export</span></span>
+                      <span class="arow-tags"><span class="state"><svg class="shape c-active" aria-hidden="true"><use href="#s-active"/></svg>Shaping</span><span class="hill"><svg class="i"><use href="#i-uphill"/></svg>Waiting on answers</span></span>
+                    </span>
+                  </a>
+                </div>
+              </section>
+            </div>
+          </div></div>
+          <p class="fig-note">The focus and every arc, each with its step. Part of it is drawn; <a href="arcs.html">the Arcs page</a> has it all.</p>
+        </figure>
+
+        <figure class="fig" aria-labelledby="cap-arc">
+          <p class="fig-cap" id="cap-arc">An arc’s page<span class="mk"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Its steps, in order</span></p>
+          <div class="frame screen"><div class="frame-in">
+            <header class="t-head arc-head mini-arc">
+              <h4 class="t-title">Gift cards at checkout</h4>
+              <ol class="stepper" aria-label="Where this arc is">
+                <li class="past"><span><svg class="i"><use href="#i-check"/></svg>Idea</span></li>
+                <li class="past"><span><svg class="i"><use href="#i-check"/></svg>To shape</span></li>
+                <li class="past"><span><svg class="i"><use href="#i-check"/></svg>Shaping</span></li>
+                <li class="past"><span><svg class="i"><use href="#i-check"/></svg>Plan review</span></li>
+                <li class="now" aria-current="step"><span><svg class="shape c-active" aria-hidden="true"><use href="#s-active"/></svg>Building</span></li>
+                <li><span>Checking</span></li>
+                <li><span>Done</span></li>
+                <li class="exit"><span>Dropped</span></li>
+              </ol>
+              <div class="facts-row"><div class="facts">
+                <span class="fgrp"><span class="arcmark"><svg class="i i-14" aria-hidden="true"><use href="#i-arc"/></svg>Arc <span class="key">PA-20</span></span><span class="hill"><svg class="i"><use href="#i-uphill"/></svg>Waiting on answers</span></span>
+                <span class="fgrp"><a class="fpos" href="arcs.html"><svg class="i i-14" aria-hidden="true"><use href="#i-calendar"/></svg>Now 2 · Release 1.4</a></span>
+              </div></div>
+            </header>
+          </div></div>
+          <p class="fig-note">Idea to Done, with Dropped set apart; under A the step before Dropped reads Accepted (row 2). <a href="arc-building.html">The whole page</a> is in the set.</p>
+        </figure>
+      </div>
+    </div>
+    <div class="where lanes-row">
+      <figure class="fig" aria-labelledby="cap-lanes">
+        <p class="fig-cap" id="cap-lanes">Board, with Lanes: arc<span class="mk"><svg class="i" aria-hidden="true"><use href="#i-close"/></svg>Never an arc</span></p>
+        <div class="frame"><div class="frame-in">
+          <div class="mini-bar">
+            <h4>Board</h4>
+            <label class="sr-only" for="lanes-arc">Lanes</label>
+            <select class="select lanes" id="lanes-arc"><option>Lanes: none</option><option selected>Lanes: arc</option><option>Lanes: assignee</option><option>Lanes: label</option></select>
+          </div>
+          <div class="state-tabs" role="tablist" aria-label="States, in lanes">
+            <button class="tab" role="tab" aria-selected="false" title="16, and 4 paused">Ready <span class="count">16</span></button>
+            <button class="tab" role="tab" aria-selected="true" title="2, and 1 paused">In progress <span class="count">2</span></button>
+            <button class="tab" role="tab" aria-selected="false">In review <span class="count">1</span></button>
+            <button class="tab" role="tab" aria-selected="false">Done <span class="count">13</span></button>
+          </div>
+          <!-- Lanes by arc, as board-states.html draws lanes: a row of column
+               heads, then a lane per arc, named by the arc and its step. A
+               card in a lane needs no arc line. -->
+          <div class="board laned mini-board" role="region" aria-label="The board in lanes by arc">
+            <div class="head-row">
+              <div class="hcell"><header class="col-head"><svg class="shape c-ready" role="img" aria-label="ready category"><use href="#s-ready"/></svg><h5 class="col-name">Ready</h5><span class="count">16</span><span class="paused-n"><svg class="i" aria-hidden="true"><use href="#i-pause"/></svg>4 paused</span></header></div>
+              <div class="hcell"><header class="col-head"><svg class="shape c-active" role="img" aria-label="active category"><use href="#s-active"/></svg><h5 class="col-name">In progress</h5><span class="count">2</span><span class="paused-n"><svg class="i" aria-hidden="true"><use href="#i-pause"/></svg>1 paused</span></header></div>
+              <div class="hcell"><header class="col-head"><svg class="shape c-review" role="img" aria-label="review category"><use href="#s-review"/></svg><h5 class="col-name">In review</h5><span class="count">1</span></header></div>
+              <div class="hcell"><header class="col-head"><svg class="shape c-done" role="img" aria-label="done category"><use href="#s-done"/></svg><h5 class="col-name">Done</h5><span class="count">13</span></header></div>
+            </div>
+            <div class="lane">
+              <div class="lane-head"><b class="lane-arc"><svg class="i i-14" aria-hidden="true"><use href="#i-arc"/></svg><span class="key">PA-20</span>Gift cards at checkout</b><span>Building</span></div>
+              <div class="lane-row">
+                <section class="cell" aria-label="Ready, PA-20"><article class="card held"><div class="card-top"><span class="key">PA-22</span><span class="tag">feature</span><button class="card-move" type="button" aria-label="Move PA-22"><svg class="i"><use href="#i-swap"/></svg></button></div>
+                    <a class="card-title" href="#">Gift card and discount code on the same order</a>
+                    <div class="flags"><span class="badge accent"><svg class="i"><use href="#i-fork"/></svg>Waits on you</span></div></article><a class="more-row" href="#">4 more</a></section>
+                <section class="cell current" aria-label="In progress, PA-20"><article class="card"><div class="card-top"><span class="key">PA-25</span><span class="tag">feature</span><button class="card-move" type="button" aria-label="Move PA-25"><svg class="i"><use href="#i-swap"/></svg></button></div>
+                    <a class="card-title" href="#">Gift card product page</a>
+                    <div class="card-foot"><span class="assignees"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 agent">I3<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-3</span></span></span><span class="ago">1h</span></div></article></section>
+                <section class="cell" aria-label="In review, PA-20"></section>
+                <section class="cell" aria-label="Done, PA-20"><div class="hidden-cell"><span>2 hidden</span><button class="link-btn" type="button" aria-label="Show PA-20’s cards in Done">Show</button></div></section>
+              </div>
+            </div>
+            <div class="lane">
+              <div class="lane-head"><b class="lane-arc"><svg class="i i-14" aria-hidden="true"><use href="#i-arc"/></svg><span class="key">PA-30</span>Faster repeat checkout</b><span>Building · paused</span></div>
+              <div class="lane-row">
+                <section class="cell" aria-label="Ready, PA-30"><article class="card"><div class="card-top"><span class="key">PA-34</span><span class="tag">feature</span><button class="card-move" type="button" aria-label="Move PA-34"><svg class="i"><use href="#i-swap"/></svg></button></div>
+                    <a class="card-title" href="#">Pay with one press on the review step</a>
+                    <div class="flags"><span class="badge outline"><svg class="i"><use href="#i-pause"/></svg>Paused</span></div></article><a class="more-row" href="#">3 more</a></section>
+                <section class="cell current" aria-label="In progress, PA-30"><article class="card"><div class="card-top"><span class="key">PA-33</span><span class="tag">feature</span><button class="card-move" type="button" aria-label="Move PA-33"><svg class="i"><use href="#i-swap"/></svg></button></div>
+                    <a class="card-title" href="#">Remember the last payment method</a>
+                    <div class="flags"><span class="badge outline"><svg class="i"><use href="#i-pause"/></svg>Paused · finishing</span></div>
+                    <div class="card-foot"><span class="assignees"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-2</span></span></span><span class="ago">2h</span></div></article></section>
+                <section class="cell" aria-label="In review, PA-30"></section>
+                <section class="cell" aria-label="Done, PA-30"><div class="hidden-cell"><span>2 hidden</span><button class="link-btn" type="button" aria-label="Show PA-30’s cards in Done">Show</button></div></section>
+              </div>
+            </div>
+            <div class="lane">
+              <div class="lane-head"><b>No arc</b><span>Loose work</span></div>
+              <div class="lane-row">
+                <section class="cell" aria-label="Ready, no arc"><article class="card"><div class="card-top"><span class="key">PA-9</span><span class="tag">bug</span><button class="card-move" type="button" aria-label="Move PA-9"><svg class="i"><use href="#i-swap"/></svg></button></div>
+                    <a class="card-title" href="#">Cart and receipt round differently by one cent</a></article><a class="more-row" href="#">2 more</a></section>
+                <section class="cell current" aria-label="In progress, no arc"></section>
+                <section class="cell" aria-label="In review, no arc"></section>
+                <section class="cell" aria-label="Done, no arc"></section>
+              </div>
+            </div>
+          </div>
+        </div></div>
+      </figure>
+      <div class="lanes-side">
+        <h4 class="sub-h">Following an arc, under A and B alike</h4>
+        <ul class="follow">
+          <li><b>On the board,</b> Lanes: arc gives each arc a lane, named by the arc and its step, and one lane to tickets with no arc. A card in a lane needs no arc line. Two arcs’ lanes are drawn here.</li>
+          <li><b>On <a href="arcs.html">Arcs</a>,</b> every arc at its step, in the focus.</li>
+          <li><b>On <a href="arc-building.html">an arc’s page</a>,</b> its steps, its tickets by state, its plan, and who works on it.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="h-two">
+    <h2 id="h-two">The two options, as the screens you would use</h2>
+    <p class="lead">The editor is the workflow editor of slice 2d, at Config, then Workflow; admins edit it and members read it. Both options give an arc the same eight steps and the same moves. They differ in where you edit them, and A must name one step differently.</p>
+
+    <div class="pair">
+      <div class="ohead"><span class="omark">A</span><h3>One workflow, moves marked for arcs</h3><p>The workspace’s one workflow holds the ticket states and the arc steps together. Each move carries <b>Used by</b>: tickets or arcs, and a state that only arc moves reach is an arc step, kept off the board. No two states may share a name, so the arc’s last step is <b>Accepted</b>: Done is the tickets’.</p></div>
+      <div class="ohead"><span class="omark">B</span><h3>A workflow of its own for arcs</h3><p>Arcs get their own steps and moves on an <b>Arc workflow</b> tab. 2d’s sections move under a <b>Ticket workflow</b> tab beside it, with Authority beside both.</p></div>
+    </div>
+    <h3 class="row-h"><span class="n">1</span>Where you edit an arc’s steps</h3>
+    <p class="mock-note m-only phone-note"><svg class="i i-14" aria-hidden="true"><use href="#i-info"/></svg><span>On a phone the editor lists the moves state by state, as 2d plans. The tables are drawn here as on a desktop, and scroll sideways.</span></p>
+    <div class="pair">
+      <div class="ocell">
+        <p class="cell-h"><span class="omark sm">A</span>The one moves table<span class="path">Workflow › Moves</span></p>
+        <div class="frame"><div class="frame-in ed">
+          <nav class="crumbs" aria-label="Where you are"><a href="#">Config</a><svg class="i"><use href="#i-chev"/></svg><span>Workflow</span></nav>
+          <div class="ed-title"><h4>Workflow</h4><span class="faint">16 states · 32 moves</span></div>
+          <div class="ed-tabs">
+            <div class="tabs d-only" role="tablist" aria-label="Workflow editor, A">
+              <span class="tab" role="tab" aria-selected="false">States and columns</span>
+              <span class="tab" role="tab" aria-selected="true">Moves</span>
+              <span class="tab" role="tab" aria-selected="false">Required fields</span>
+              <span class="tab" role="tab" aria-selected="false">Authority</span>
+            </div>
+            <label class="sr-only" for="sel-a">Section</label>
+            <select class="select m-only" id="sel-a"><option>States and columns</option><option selected>Moves</option><option>Required fields</option><option>Authority</option></select>
+          </div>
+          <p class="ed-intro">From a state in a row to a state in a column. Every board column and every arc step is in this one table.</p>
+          <div class="panel mx-box">
+            <div class="mx-scroll">
+<table class="mx" aria-describedby="mxa-legend">
+<caption class="sr-only">Moves in the one workflow: 16 states, from a row to a column</caption>
+<thead>
+<tr class="mx-g"><td class="mx-corner" rowspan="2"><span>To →</span><span>From ↓</span></td><th scope="colgroup" colspan="8"><span>Ticket states</span></th><th scope="colgroup" colspan="8" class="arc"><span>Arc steps</span></th></tr>
+<tr class="mx-h">
+<th scope="col"><span>Backlog</span></th>
+<th scope="col"><span>Ready</span></th>
+<th scope="col"><span>In progress</span></th>
+<th scope="col"><span>In review</span></th>
+<th scope="col"><span>Awaiting approval</span></th>
+<th scope="col"><span>Approved</span></th>
+<th scope="col"><span>Done</span></th>
+<th scope="col"><span>Won’t fix</span></th>
+<th scope="col" class="arc"><span>Idea</span></th>
+<th scope="col" class="arc"><span>To shape</span></th>
+<th scope="col" class="arc"><span>Shaping</span></th>
+<th scope="col" class="arc"><span>Plan review</span></th>
+<th scope="col" class="arc"><span>Building</span></th>
+<th scope="col" class="arc"><span>Checking</span></th>
+<th scope="col" class="arc"><span>Accepted</span></th>
+<th scope="col" class="arc"><span>Dropped</span></th>
+</tr></thead><tbody>
+<tr class="mx-gr"><th scope="rowgroup" colspan="17">Ticket states, the board’s columns</th></tr>
+<tr><th scope="row"><svg class="shape c-backlog" aria-hidden="true"><use href="#s-backlog"/></svg>Backlog</th>
+<td class="self"><span class="sr-only">Backlog to itself</span></td>
+<td><span class="cb on" role="img" aria-label="Allowed: Backlog → Ready" title="Allowed: Backlog → Ready"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Backlog → In progress"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Backlog → In review"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Backlog → Awaiting approval"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Backlog → Approved"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Backlog → Done"></span></td>
+<td><span class="cb on h" role="img" aria-label="Allowed: Backlog → Won’t fix, human only" title="Allowed: Backlog → Won’t fix, human only"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Backlog → Idea"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Backlog → To shape"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Backlog → Shaping"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Backlog → Plan review"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Backlog → Building"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Backlog → Checking"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Backlog → Accepted"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Backlog → Dropped"></span></td>
+</tr>
+<tr><th scope="row"><svg class="shape c-ready" aria-hidden="true"><use href="#s-ready"/></svg>Ready</th>
+<td><span class="cb" role="img" aria-label="Not allowed: Ready → Backlog"></span></td>
+<td class="self"><span class="sr-only">Ready to itself</span></td>
+<td><span class="cb on" role="img" aria-label="Allowed: Ready → In progress" title="Allowed: Ready → In progress"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Ready → In review"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Ready → Awaiting approval"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Ready → Approved"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Ready → Done"></span></td>
+<td><span class="cb on h" role="img" aria-label="Allowed: Ready → Won’t fix, human only" title="Allowed: Ready → Won’t fix, human only"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Ready → Idea"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Ready → To shape"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Ready → Shaping"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Ready → Plan review"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Ready → Building"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Ready → Checking"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Ready → Accepted"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Ready → Dropped"></span></td>
+</tr>
+<tr><th scope="row"><svg class="shape c-active" aria-hidden="true"><use href="#s-active"/></svg>In progress</th>
+<td><span class="cb" role="img" aria-label="Not allowed: In progress → Backlog"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: In progress → Ready"></span></td>
+<td class="self"><span class="sr-only">In progress to itself</span></td>
+<td><span class="cb on" role="img" aria-label="Allowed: In progress → In review" title="Allowed: In progress → In review"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: In progress → Awaiting approval"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: In progress → Approved"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: In progress → Done"></span></td>
+<td><span class="cb on h" role="img" aria-label="Allowed: In progress → Won’t fix, human only" title="Allowed: In progress → Won’t fix, human only"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: In progress → Idea"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: In progress → To shape"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: In progress → Shaping"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: In progress → Plan review"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: In progress → Building"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: In progress → Checking"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: In progress → Accepted"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: In progress → Dropped"></span></td>
+</tr>
+<tr><th scope="row"><svg class="shape c-review" aria-hidden="true"><use href="#s-review"/></svg>In review</th>
+<td><span class="cb" role="img" aria-label="Not allowed: In review → Backlog"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: In review → Ready"></span></td>
+<td><span class="cb on" role="img" aria-label="Allowed: In review → In progress" title="Allowed: In review → In progress"></span></td>
+<td class="self"><span class="sr-only">In review to itself</span></td>
+<td><span class="cb on" role="img" aria-label="Allowed: In review → Awaiting approval" title="Allowed: In review → Awaiting approval"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: In review → Approved"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: In review → Done"></span></td>
+<td><span class="cb on h" role="img" aria-label="Allowed: In review → Won’t fix, human only" title="Allowed: In review → Won’t fix, human only"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: In review → Idea"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: In review → To shape"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: In review → Shaping"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: In review → Plan review"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: In review → Building"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: In review → Checking"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: In review → Accepted"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: In review → Dropped"></span></td>
+</tr>
+<tr><th scope="row"><svg class="shape c-review" aria-hidden="true"><use href="#s-review"/></svg>Awaiting approval</th>
+<td><span class="cb" role="img" aria-label="Not allowed: Awaiting approval → Backlog"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Awaiting approval → Ready"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Awaiting approval → In progress"></span></td>
+<td><span class="cb on h" role="img" aria-label="Allowed: Awaiting approval → In review, human only" title="Allowed: Awaiting approval → In review, human only"></span></td>
+<td class="self"><span class="sr-only">Awaiting approval to itself</span></td>
+<td><span class="cb on h" role="img" aria-label="Allowed: Awaiting approval → Approved, human only" title="Allowed: Awaiting approval → Approved, human only"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Awaiting approval → Done"></span></td>
+<td><span class="cb on h" role="img" aria-label="Allowed: Awaiting approval → Won’t fix, human only" title="Allowed: Awaiting approval → Won’t fix, human only"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Awaiting approval → Idea"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Awaiting approval → To shape"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Awaiting approval → Shaping"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Awaiting approval → Plan review"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Awaiting approval → Building"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Awaiting approval → Checking"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Awaiting approval → Accepted"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Awaiting approval → Dropped"></span></td>
+</tr>
+<tr><th scope="row"><svg class="shape c-review" aria-hidden="true"><use href="#s-review"/></svg>Approved</th>
+<td><span class="cb" role="img" aria-label="Not allowed: Approved → Backlog"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Approved → Ready"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Approved → In progress"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Approved → In review"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Approved → Awaiting approval"></span></td>
+<td class="self"><span class="sr-only">Approved to itself</span></td>
+<td><span class="cb on" role="img" aria-label="Allowed: Approved → Done" title="Allowed: Approved → Done"></span></td>
+<td><span class="cb on h" role="img" aria-label="Allowed: Approved → Won’t fix, human only" title="Allowed: Approved → Won’t fix, human only"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Approved → Idea"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Approved → To shape"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Approved → Shaping"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Approved → Plan review"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Approved → Building"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Approved → Checking"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Approved → Accepted"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Approved → Dropped"></span></td>
+</tr>
+<tr><th scope="row"><svg class="shape c-done" aria-hidden="true"><use href="#s-done"/></svg>Done</th>
+<td><span class="cb" role="img" aria-label="Not allowed: Done → Backlog"></span></td>
+<td><span class="cb on h" role="img" aria-label="Allowed: Done → Ready, human only" title="Allowed: Done → Ready, human only"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Done → In progress"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Done → In review"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Done → Awaiting approval"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Done → Approved"></span></td>
+<td class="self"><span class="sr-only">Done to itself</span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Done → Won’t fix"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Done → Idea"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Done → To shape"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Done → Shaping"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Done → Plan review"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Done → Building"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Done → Checking"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Done → Accepted"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Done → Dropped"></span></td>
+</tr>
+<tr><th scope="row"><svg class="shape c-closed" aria-hidden="true"><use href="#s-closed"/></svg>Won’t fix</th>
+<td><span class="cb" role="img" aria-label="Not allowed: Won’t fix → Backlog"></span></td>
+<td><span class="cb on h" role="img" aria-label="Allowed: Won’t fix → Ready, human only" title="Allowed: Won’t fix → Ready, human only"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Won’t fix → In progress"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Won’t fix → In review"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Won’t fix → Awaiting approval"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Won’t fix → Approved"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Won’t fix → Done"></span></td>
+<td class="self"><span class="sr-only">Won’t fix to itself</span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Won’t fix → Idea"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Won’t fix → To shape"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Won’t fix → Shaping"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Won’t fix → Plan review"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Won’t fix → Building"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Won’t fix → Checking"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Won’t fix → Accepted"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Won’t fix → Dropped"></span></td>
+</tr>
+<tr class="mx-gr arc"><th scope="rowgroup" colspan="17">Arc steps, used by arcs</th></tr>
+<tr class="arc"><th scope="row"><svg class="shape c-backlog" aria-hidden="true"><use href="#s-backlog"/></svg>Idea</th>
+<td><span class="cb" role="img" aria-label="Not allowed: Idea → Backlog"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Idea → Ready"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Idea → In progress"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Idea → In review"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Idea → Awaiting approval"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Idea → Approved"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Idea → Done"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Idea → Won’t fix"></span></td>
+<td class="self ab"><span class="sr-only">Idea to itself</span></td>
+<td class="ab"><span class="cb on h" role="img" aria-label="Allowed: Idea → To shape, human only" title="Allowed: Idea → To shape, human only"></span></td>
+<td class="ab"><span class="cb" role="img" aria-label="Not allowed: Idea → Shaping"></span></td>
+<td class="ab"><span class="cb" role="img" aria-label="Not allowed: Idea → Plan review"></span></td>
+<td class="ab"><span class="cb" role="img" aria-label="Not allowed: Idea → Building"></span></td>
+<td class="ab"><span class="cb" role="img" aria-label="Not allowed: Idea → Checking"></span></td>
+<td class="ab"><span class="cb" role="img" aria-label="Not allowed: Idea → Accepted"></span></td>
+<td class="ab"><span class="cb on h" role="img" aria-label="Allowed: Idea → Dropped, human only" title="Allowed: Idea → Dropped, human only"></span></td>
+</tr>
+<tr class="arc"><th scope="row"><svg class="shape c-ready" aria-hidden="true"><use href="#s-ready"/></svg>To shape</th>
+<td><span class="cb" role="img" aria-label="Not allowed: To shape → Backlog"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: To shape → Ready"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: To shape → In progress"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: To shape → In review"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: To shape → Awaiting approval"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: To shape → Approved"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: To shape → Done"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: To shape → Won’t fix"></span></td>
+<td class="ab"><span class="cb" role="img" aria-label="Not allowed: To shape → Idea"></span></td>
+<td class="self ab"><span class="sr-only">To shape to itself</span></td>
+<td class="ab"><span class="cb on" role="img" aria-label="Allowed: To shape → Shaping" title="Allowed: To shape → Shaping"></span></td>
+<td class="ab"><span class="cb" role="img" aria-label="Not allowed: To shape → Plan review"></span></td>
+<td class="ab"><span class="cb" role="img" aria-label="Not allowed: To shape → Building"></span></td>
+<td class="ab"><span class="cb" role="img" aria-label="Not allowed: To shape → Checking"></span></td>
+<td class="ab"><span class="cb" role="img" aria-label="Not allowed: To shape → Accepted"></span></td>
+<td class="ab"><span class="cb on h" role="img" aria-label="Allowed: To shape → Dropped, human only" title="Allowed: To shape → Dropped, human only"></span></td>
+</tr>
+<tr class="arc"><th scope="row"><svg class="shape c-active" aria-hidden="true"><use href="#s-active"/></svg>Shaping</th>
+<td><span class="cb" role="img" aria-label="Not allowed: Shaping → Backlog"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Shaping → Ready"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Shaping → In progress"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Shaping → In review"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Shaping → Awaiting approval"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Shaping → Approved"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Shaping → Done"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Shaping → Won’t fix"></span></td>
+<td class="ab"><span class="cb" role="img" aria-label="Not allowed: Shaping → Idea"></span></td>
+<td class="ab"><span class="cb" role="img" aria-label="Not allowed: Shaping → To shape"></span></td>
+<td class="self ab"><span class="sr-only">Shaping to itself</span></td>
+<td class="ab"><span class="cb on" role="img" aria-label="Allowed: Shaping → Plan review" title="Allowed: Shaping → Plan review"></span></td>
+<td class="ab"><span class="cb" role="img" aria-label="Not allowed: Shaping → Building"></span></td>
+<td class="ab"><span class="cb" role="img" aria-label="Not allowed: Shaping → Checking"></span></td>
+<td class="ab"><span class="cb" role="img" aria-label="Not allowed: Shaping → Accepted"></span></td>
+<td class="ab"><span class="cb on h" role="img" aria-label="Allowed: Shaping → Dropped, human only" title="Allowed: Shaping → Dropped, human only"></span></td>
+</tr>
+<tr class="arc"><th scope="row"><svg class="shape c-review" aria-hidden="true"><use href="#s-review"/></svg>Plan review</th>
+<td><span class="cb" role="img" aria-label="Not allowed: Plan review → Backlog"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Plan review → Ready"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Plan review → In progress"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Plan review → In review"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Plan review → Awaiting approval"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Plan review → Approved"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Plan review → Done"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Plan review → Won’t fix"></span></td>
+<td class="ab"><span class="cb" role="img" aria-label="Not allowed: Plan review → Idea"></span></td>
+<td class="ab"><span class="cb" role="img" aria-label="Not allowed: Plan review → To shape"></span></td>
+<td class="ab"><span class="cb on h" role="img" aria-label="Allowed: Plan review → Shaping, human only" title="Allowed: Plan review → Shaping, human only"></span></td>
+<td class="self ab"><span class="sr-only">Plan review to itself</span></td>
+<td class="ab sel"><span class="cb on" role="img" aria-label="Allowed: Plan review → Building, by a person at edit level or an agent at edit and approve" title="Allowed: Plan review → Building, by a person at edit level or an agent at edit and approve"></span></td>
+<td class="ab"><span class="cb" role="img" aria-label="Not allowed: Plan review → Checking"></span></td>
+<td class="ab"><span class="cb" role="img" aria-label="Not allowed: Plan review → Accepted"></span></td>
+<td class="ab"><span class="cb on h" role="img" aria-label="Allowed: Plan review → Dropped, human only" title="Allowed: Plan review → Dropped, human only"></span></td>
+</tr>
+<tr class="arc"><th scope="row"><svg class="shape c-active" aria-hidden="true"><use href="#s-active"/></svg>Building</th>
+<td><span class="cb" role="img" aria-label="Not allowed: Building → Backlog"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Building → Ready"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Building → In progress"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Building → In review"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Building → Awaiting approval"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Building → Approved"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Building → Done"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Building → Won’t fix"></span></td>
+<td class="ab"><span class="cb" role="img" aria-label="Not allowed: Building → Idea"></span></td>
+<td class="ab"><span class="cb" role="img" aria-label="Not allowed: Building → To shape"></span></td>
+<td class="ab"><span class="cb on h" role="img" aria-label="Allowed: Building → Shaping, human only" title="Allowed: Building → Shaping, human only"></span></td>
+<td class="ab"><span class="cb" role="img" aria-label="Not allowed: Building → Plan review"></span></td>
+<td class="self ab"><span class="sr-only">Building to itself</span></td>
+<td class="ab"><span class="cb on" role="img" aria-label="Allowed: Building → Checking" title="Allowed: Building → Checking"></span></td>
+<td class="ab"><span class="cb" role="img" aria-label="Not allowed: Building → Accepted"></span></td>
+<td class="ab"><span class="cb on h" role="img" aria-label="Allowed: Building → Dropped, human only" title="Allowed: Building → Dropped, human only"></span></td>
+</tr>
+<tr class="arc"><th scope="row"><svg class="shape c-review" aria-hidden="true"><use href="#s-review"/></svg>Checking</th>
+<td><span class="cb" role="img" aria-label="Not allowed: Checking → Backlog"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Checking → Ready"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Checking → In progress"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Checking → In review"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Checking → Awaiting approval"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Checking → Approved"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Checking → Done"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Checking → Won’t fix"></span></td>
+<td class="ab"><span class="cb" role="img" aria-label="Not allowed: Checking → Idea"></span></td>
+<td class="ab"><span class="cb" role="img" aria-label="Not allowed: Checking → To shape"></span></td>
+<td class="ab"><span class="cb" role="img" aria-label="Not allowed: Checking → Shaping"></span></td>
+<td class="ab"><span class="cb" role="img" aria-label="Not allowed: Checking → Plan review"></span></td>
+<td class="ab"><span class="cb on h" role="img" aria-label="Allowed: Checking → Building, human only" title="Allowed: Checking → Building, human only"></span></td>
+<td class="self ab"><span class="sr-only">Checking to itself</span></td>
+<td class="ab"><span class="cb on" role="img" aria-label="Allowed: Checking → Accepted, by a person at edit level or an agent at edit and approve" title="Allowed: Checking → Accepted, by a person at edit level or an agent at edit and approve"></span></td>
+<td class="ab"><span class="cb on h" role="img" aria-label="Allowed: Checking → Dropped, human only" title="Allowed: Checking → Dropped, human only"></span></td>
+</tr>
+<tr class="arc"><th scope="row"><svg class="shape c-done" aria-hidden="true"><use href="#s-done"/></svg>Accepted</th>
+<td><span class="cb" role="img" aria-label="Not allowed: Accepted → Backlog"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Accepted → Ready"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Accepted → In progress"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Accepted → In review"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Accepted → Awaiting approval"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Accepted → Approved"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Accepted → Done"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Accepted → Won’t fix"></span></td>
+<td class="ab"><span class="cb" role="img" aria-label="Not allowed: Accepted → Idea"></span></td>
+<td class="ab"><span class="cb" role="img" aria-label="Not allowed: Accepted → To shape"></span></td>
+<td class="ab"><span class="cb" role="img" aria-label="Not allowed: Accepted → Shaping"></span></td>
+<td class="ab"><span class="cb" role="img" aria-label="Not allowed: Accepted → Plan review"></span></td>
+<td class="ab"><span class="cb on h" role="img" aria-label="Allowed: Accepted → Building, human only" title="Allowed: Accepted → Building, human only"></span></td>
+<td class="ab"><span class="cb" role="img" aria-label="Not allowed: Accepted → Checking"></span></td>
+<td class="self ab"><span class="sr-only">Accepted to itself</span></td>
+<td class="ab"><span class="cb" role="img" aria-label="Not allowed: Accepted → Dropped"></span></td>
+</tr>
+<tr class="arc"><th scope="row"><svg class="shape c-closed" aria-hidden="true"><use href="#s-closed"/></svg>Dropped</th>
+<td><span class="cb" role="img" aria-label="Not allowed: Dropped → Backlog"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Dropped → Ready"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Dropped → In progress"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Dropped → In review"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Dropped → Awaiting approval"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Dropped → Approved"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Dropped → Done"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Dropped → Won’t fix"></span></td>
+<td class="ab"><span class="cb" role="img" aria-label="Not allowed: Dropped → Idea"></span></td>
+<td class="ab"><span class="cb" role="img" aria-label="Not allowed: Dropped → To shape"></span></td>
+<td class="ab"><span class="cb" role="img" aria-label="Not allowed: Dropped → Shaping"></span></td>
+<td class="ab"><span class="cb" role="img" aria-label="Not allowed: Dropped → Plan review"></span></td>
+<td class="ab"><span class="cb" role="img" aria-label="Not allowed: Dropped → Building"></span></td>
+<td class="ab"><span class="cb" role="img" aria-label="Not allowed: Dropped → Checking"></span></td>
+<td class="ab"><span class="cb" role="img" aria-label="Not allowed: Dropped → Accepted"></span></td>
+<td class="self ab"><span class="sr-only">Dropped to itself</span></td>
+</tr>
+</tbody></table>
+            </div>
+            <ul class="mx-legend" id="mxa-legend">
+              <li><span class="cb on" aria-hidden="true"></span>Allowed</li>
+              <li><span class="cb on h" aria-hidden="true"></span>Human only</li>
+              <li><span class="sw" aria-hidden="true"></span>Used by arcs</li>
+              <li><span class="sw sel" aria-hidden="true"></span>Open below</li>
+            </ul>
+          </div>
+          <section class="panel rules" aria-labelledby="ra-h">
+            <div class="panel-head"><h5 id="ra-h">Plan review → Building</h5><span class="end">Rules</span></div>
+            <div class="rrows">
+              <div class="rrow"><span class="k">Label</span><span class="v"><input class="input" type="text" value="Approve plan" aria-label="Label" readonly></span></div>
+              <div class="rrow"><span class="k">Who</span><span class="v">A person at edit level, or an agent at edit and approve: the arcs permission decides</span></div>
+              <div class="rrow adds"><span class="k">Used by</span><span class="v"><span class="tabs seg" role="radiogroup" aria-label="Used by"><span class="tab" role="radio" aria-checked="false">Tickets</span><span class="tab on" role="radio" aria-checked="true">Arcs</span></span><span class="mk">What A adds</span></span></div>
+            </div>
+          </section>
+        </div></div>
+        <p class="fig-note"><b>One table, 16 states square.</b> The tinted block is the arcs’ moves. The empty boxes around it pair a ticket state with an arc step; none can ever be ticked.</p>
+        <p class="mock-note"><svg class="i i-14" aria-hidden="true"><use href="#i-info"/></svg><span><b>Names in one workflow.</b> Two states may not share a name, so the arc’s last step is drawn as Accepted beside the tickets’ Done. A could instead reuse Backlog, Ready, Won’t fix and Done as Idea, To shape, Dropped and the last step, but the stepper would then read the tickets’ names, and each shared state would bring its ticket rules, such as required fields, to arcs.</span></p>
+      </div>
+
+      <div class="ocell">
+        <p class="cell-h"><span class="omark sm">B</span>The arcs’ own moves<span class="path">Workflow › Arc workflow › Moves</span></p>
+        <div class="frame"><div class="frame-in ed">
+          <nav class="crumbs" aria-label="Where you are"><a href="#">Config</a><svg class="i"><use href="#i-chev"/></svg><span>Workflow</span></nav>
+          <div class="ed-title"><h4>Workflow</h4><span class="faint">Arc workflow · 8 steps · 16 moves</span></div>
+          <div class="ed-tabs">
+            <div class="tabs d-only" role="tablist" aria-label="Workflow editor, B">
+              <span class="tab" role="tab" aria-selected="false">Ticket workflow</span>
+              <span class="tab adds" role="tab" aria-selected="true">Arc workflow</span>
+              <span class="tab" role="tab" aria-selected="false">Authority</span>
+            </div>
+            <label class="sr-only" for="sel-b">Section</label>
+            <select class="select m-only adds" id="sel-b"><option>Ticket workflow</option><option selected>Arc workflow</option><option>Authority</option></select>
+            <span class="mk">What B adds</span>
+          </div>
+          <div class="ctabs" role="tablist" aria-label="Arc workflow">
+            <button class="ctab" type="button" role="tab" aria-selected="false">Steps</button>
+            <button class="ctab" type="button" role="tab" aria-selected="true">Moves</button>
+            <button class="ctab" type="button" role="tab" aria-selected="false">Required fields</button>
+          </div>
+          <p class="ed-intro">From a step in a row to a step in a column. Only arcs use these.</p>
+          <div class="panel mx-box">
+            <div class="mx-scroll">
+<table class="mx" aria-describedby="mxb-legend">
+<caption class="sr-only">Moves in the arc workflow: 8 steps, from a row to a column</caption>
+<thead>
+<tr class="mx-h"><td class="mx-corner"><span>To →</span><span>From ↓</span></td>
+<th scope="col"><span>Idea</span></th>
+<th scope="col"><span>To shape</span></th>
+<th scope="col"><span>Shaping</span></th>
+<th scope="col"><span>Plan review</span></th>
+<th scope="col"><span>Building</span></th>
+<th scope="col"><span>Checking</span></th>
+<th scope="col"><span>Done</span></th>
+<th scope="col"><span>Dropped</span></th>
+</tr></thead><tbody>
+<tr><th scope="row"><svg class="shape c-backlog" aria-hidden="true"><use href="#s-backlog"/></svg>Idea</th>
+<td class="self"><span class="sr-only">Idea to itself</span></td>
+<td><span class="cb on h" role="img" aria-label="Allowed: Idea → To shape, human only" title="Allowed: Idea → To shape, human only"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Idea → Shaping"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Idea → Plan review"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Idea → Building"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Idea → Checking"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Idea → Done"></span></td>
+<td><span class="cb on h" role="img" aria-label="Allowed: Idea → Dropped, human only" title="Allowed: Idea → Dropped, human only"></span></td>
+</tr>
+<tr><th scope="row"><svg class="shape c-ready" aria-hidden="true"><use href="#s-ready"/></svg>To shape</th>
+<td><span class="cb" role="img" aria-label="Not allowed: To shape → Idea"></span></td>
+<td class="self"><span class="sr-only">To shape to itself</span></td>
+<td><span class="cb on" role="img" aria-label="Allowed: To shape → Shaping" title="Allowed: To shape → Shaping"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: To shape → Plan review"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: To shape → Building"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: To shape → Checking"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: To shape → Done"></span></td>
+<td><span class="cb on h" role="img" aria-label="Allowed: To shape → Dropped, human only" title="Allowed: To shape → Dropped, human only"></span></td>
+</tr>
+<tr><th scope="row"><svg class="shape c-active" aria-hidden="true"><use href="#s-active"/></svg>Shaping</th>
+<td><span class="cb" role="img" aria-label="Not allowed: Shaping → Idea"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Shaping → To shape"></span></td>
+<td class="self"><span class="sr-only">Shaping to itself</span></td>
+<td><span class="cb on" role="img" aria-label="Allowed: Shaping → Plan review" title="Allowed: Shaping → Plan review"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Shaping → Building"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Shaping → Checking"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Shaping → Done"></span></td>
+<td><span class="cb on h" role="img" aria-label="Allowed: Shaping → Dropped, human only" title="Allowed: Shaping → Dropped, human only"></span></td>
+</tr>
+<tr><th scope="row"><svg class="shape c-review" aria-hidden="true"><use href="#s-review"/></svg>Plan review</th>
+<td><span class="cb" role="img" aria-label="Not allowed: Plan review → Idea"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Plan review → To shape"></span></td>
+<td><span class="cb on h" role="img" aria-label="Allowed: Plan review → Shaping, human only" title="Allowed: Plan review → Shaping, human only"></span></td>
+<td class="self"><span class="sr-only">Plan review to itself</span></td>
+<td class="sel"><span class="cb on" role="img" aria-label="Allowed: Plan review → Building, by a person at edit level or an agent at edit and approve" title="Allowed: Plan review → Building, by a person at edit level or an agent at edit and approve"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Plan review → Checking"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Plan review → Done"></span></td>
+<td><span class="cb on h" role="img" aria-label="Allowed: Plan review → Dropped, human only" title="Allowed: Plan review → Dropped, human only"></span></td>
+</tr>
+<tr><th scope="row"><svg class="shape c-active" aria-hidden="true"><use href="#s-active"/></svg>Building</th>
+<td><span class="cb" role="img" aria-label="Not allowed: Building → Idea"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Building → To shape"></span></td>
+<td><span class="cb on h" role="img" aria-label="Allowed: Building → Shaping, human only" title="Allowed: Building → Shaping, human only"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Building → Plan review"></span></td>
+<td class="self"><span class="sr-only">Building to itself</span></td>
+<td><span class="cb on" role="img" aria-label="Allowed: Building → Checking" title="Allowed: Building → Checking"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Building → Done"></span></td>
+<td><span class="cb on h" role="img" aria-label="Allowed: Building → Dropped, human only" title="Allowed: Building → Dropped, human only"></span></td>
+</tr>
+<tr><th scope="row"><svg class="shape c-review" aria-hidden="true"><use href="#s-review"/></svg>Checking</th>
+<td><span class="cb" role="img" aria-label="Not allowed: Checking → Idea"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Checking → To shape"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Checking → Shaping"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Checking → Plan review"></span></td>
+<td><span class="cb on h" role="img" aria-label="Allowed: Checking → Building, human only" title="Allowed: Checking → Building, human only"></span></td>
+<td class="self"><span class="sr-only">Checking to itself</span></td>
+<td><span class="cb on" role="img" aria-label="Allowed: Checking → Done, by a person at edit level or an agent at edit and approve" title="Allowed: Checking → Done, by a person at edit level or an agent at edit and approve"></span></td>
+<td><span class="cb on h" role="img" aria-label="Allowed: Checking → Dropped, human only" title="Allowed: Checking → Dropped, human only"></span></td>
+</tr>
+<tr><th scope="row"><svg class="shape c-done" aria-hidden="true"><use href="#s-done"/></svg>Done</th>
+<td><span class="cb" role="img" aria-label="Not allowed: Done → Idea"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Done → To shape"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Done → Shaping"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Done → Plan review"></span></td>
+<td><span class="cb on h" role="img" aria-label="Allowed: Done → Building, human only" title="Allowed: Done → Building, human only"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Done → Checking"></span></td>
+<td class="self"><span class="sr-only">Done to itself</span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Done → Dropped"></span></td>
+</tr>
+<tr><th scope="row"><svg class="shape c-closed" aria-hidden="true"><use href="#s-closed"/></svg>Dropped</th>
+<td><span class="cb" role="img" aria-label="Not allowed: Dropped → Idea"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Dropped → To shape"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Dropped → Shaping"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Dropped → Plan review"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Dropped → Building"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Dropped → Checking"></span></td>
+<td><span class="cb" role="img" aria-label="Not allowed: Dropped → Done"></span></td>
+<td class="self"><span class="sr-only">Dropped to itself</span></td>
+</tr>
+</tbody></table>
+            </div>
+            <ul class="mx-legend" id="mxb-legend">
+              <li><span class="cb on" aria-hidden="true"></span>Allowed</li>
+              <li><span class="cb on h" aria-hidden="true"></span>Human only</li>
+              <li><span class="sw sel" aria-hidden="true"></span>Open below</li>
+            </ul>
+          </div>
+          <section class="panel rules" aria-labelledby="rb-h">
+            <div class="panel-head"><h5 id="rb-h">Plan review → Building</h5><span class="end">Rules</span></div>
+            <div class="rrows">
+              <div class="rrow"><span class="k">Label</span><span class="v"><input class="input" type="text" value="Approve plan" aria-label="Label" readonly></span></div>
+              <div class="rrow"><span class="k">Who</span><span class="v">A person at edit level, or an agent at edit and approve: the arcs permission decides</span></div>
+            </div>
+          </section>
+        </div></div>
+        <p class="fig-note"><b>Eight steps and their moves, nothing else.</b> Building → Shaping and Done → Building take back an approval already given, each a person’s, with a reason. Ticket workflow holds 2d’s States and columns, Moves and Required fields; Authority sits beside both workflows. No move needs a Used by mark.</p>
+      </div>
+    </div>
+
+    <h3 class="row-h"><span class="n">2</span>An arc’s steps on its page</h3>
+    <figure class="fig" aria-labelledby="cap-same">
+      <p class="fig-cap" id="cap-same"><span class="omark sm">A</span><span class="omark sm">B</span>The same page under both, but for one step’s name<span class="mk">One name differs</span></p>
+      <div class="frame"><div class="frame-in pg">
+        <header class="t-head arc-head">
+          <h4 class="t-title">Gift cards at checkout</h4>
+          <div class="t-actions">
+            <button class="btn" type="button"><svg class="i i-14"><use href="#i-pencil"/></svg>Edit brief<kbd>E</kbd></button>
+            <button class="btn btn-icon" type="button" aria-haspopup="menu" aria-label="More: drop this arc"><svg class="i"><use href="#i-dots"/></svg></button>
+          </div>
+          <ol class="stepper" aria-label="Where this arc is">
+            <li class="past"><span><svg class="i"><use href="#i-check"/></svg>Idea</span></li>
+            <li class="past"><span><svg class="i"><use href="#i-check"/></svg>To shape</span></li>
+            <li class="past"><span><svg class="i"><use href="#i-check"/></svg>Shaping</span></li>
+            <li class="past"><span><svg class="i"><use href="#i-check"/></svg>Plan review</span></li>
+            <li class="now" aria-current="step"><span><svg class="shape c-active" aria-hidden="true"><use href="#s-active"/></svg>Building</span></li>
+            <li><span>Checking</span></li>
+            <li><span>Done</span></li>
+            <li class="exit"><span>Dropped</span></li>
+          </ol>
+          <div class="facts-row"><div class="facts">
+            <span class="fgrp"><span class="arcmark"><svg class="i i-14" aria-hidden="true"><use href="#i-arc"/></svg>Arc <span class="key">PA-20</span></span><span class="hill" title="Waiting on answers: a decision is still open"><svg class="i"><use href="#i-uphill"/></svg>Waiting on answers</span><span class="badge accent"><svg class="i"><use href="#i-fork"/></svg>1 waits on you</span></span>
+            <span class="fgrp"><a class="fpos" href="arcs.html"><svg class="i i-14" aria-hidden="true"><use href="#i-calendar"/></svg>Now 2 · Release 1.4</a></span>
+            <span class="fgrp"><span class="who"><span class="av agent">P1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">plan-1</span></span><span class="agent-tag">Planner</span></span>
+            <span class="fgrp"><span class="faint">Last change 3 min ago</span><span class="live" style="padding:0">Live</span></span>
+          </div></div>
+        </header>
+      </div></div>
+      <p class="fig-note">Drawn as under B. Only the stepper’s seventh step changes between the two:</p>
+      <div class="pair">
+        <div class="ocell">
+          <p class="cell-h"><span class="omark sm">A</span>The stepper, in the one workflow</p>
+          <div class="frame"><div class="frame-in">
+            <ol class="stepper" aria-label="An arc’s steps under A">
+              <li class="past"><span><svg class="i"><use href="#i-check"/></svg>Idea</span></li>
+              <li class="past"><span><svg class="i"><use href="#i-check"/></svg>To shape</span></li>
+              <li class="past"><span><svg class="i"><use href="#i-check"/></svg>Shaping</span></li>
+              <li class="past"><span><svg class="i"><use href="#i-check"/></svg>Plan review</span></li>
+              <li class="now" aria-current="step"><span><svg class="shape c-active" aria-hidden="true"><use href="#s-active"/></svg>Building</span></li>
+              <li><span>Checking</span></li>
+              <li><span class="adds">Accepted</span></li>
+              <li class="exit"><span>Dropped</span></li>
+            </ol>
+          </div></div>
+          <p class="fig-note"><b>Accepted,</b> because Done is the tickets’ state in the same workflow, and two states may not share a name.</p>
+        </div>
+        <div class="ocell">
+          <p class="cell-h"><span class="omark sm">B</span>The stepper, in the arc workflow</p>
+          <div class="frame"><div class="frame-in">
+            <ol class="stepper" aria-label="An arc’s steps under B">
+              <li class="past"><span><svg class="i"><use href="#i-check"/></svg>Idea</span></li>
+              <li class="past"><span><svg class="i"><use href="#i-check"/></svg>To shape</span></li>
+              <li class="past"><span><svg class="i"><use href="#i-check"/></svg>Shaping</span></li>
+              <li class="past"><span><svg class="i"><use href="#i-check"/></svg>Plan review</span></li>
+              <li class="now" aria-current="step"><span><svg class="shape c-active" aria-hidden="true"><use href="#s-active"/></svg>Building</span></li>
+              <li><span>Checking</span></li>
+              <li><span class="adds">Done</span></li>
+              <li class="exit"><span>Dropped</span></li>
+            </ol>
+          </div></div>
+          <p class="fig-note"><b>Done,</b> because the arc workflow shares no name with the ticket workflow.</p>
+        </div>
+      </div>
+    </figure>
+
+    <h3 class="row-h"><span class="n">3</span>Moving an arc, day to day</h3>
+    <figure class="fig" aria-labelledby="cap-moves">
+      <p class="fig-cap" id="cap-moves"><span class="omark sm">A</span><span class="omark sm">B</span>The same under both<span class="mk">Identical</span></p>
+      <section class="panel acts-box" aria-label="How an arc moves">
+        <ol class="acts-flow">
+          <li><span class="mv">Idea → To shape</span><span class="btns"><button class="btn sm" type="button"><svg class="i i-14"><use href="#i-handoff"/></svg>Shape this</button></span><span class="on">New arc, or the arc’s page</span></li>
+          <li><span class="mv">Plan review → Building</span><span class="btns"><button class="btn sm" type="button"><svg class="i i-14"><use href="#i-check"/></svg>Approve plan</button><button class="btn sm" type="button"><svg class="i i-14"><use href="#i-undo"/></svg>Send back…</button></span><span class="on">Plan review</span></li>
+          <li><span class="mv">Checking → the last step</span><span class="btns"><button class="btn sm" type="button"><svg class="i i-14"><use href="#i-check"/></svg>Accept outcome</button><button class="btn sm" type="button"><svg class="i i-14"><use href="#i-undo"/></svg>Send back…</button></span><span class="on">Checking</span></li>
+          <li><span class="mv">Building → Shaping</span><span class="btns"><button class="btn sm" type="button"><svg class="i i-14"><use href="#i-undo"/></svg>Send back to shaping…</button></span><span class="on">The arc’s page in Building, with a reason</span></li>
+          <li><span class="mv">The last step → Building</span><span class="btns"><button class="btn sm" type="button"><svg class="i i-14"><use href="#i-undo"/></svg>Reopen…</button></span><span class="on">The arc’s page once accepted, with a reason</span></li>
+          <li><span class="mv">Any step → Dropped</span><span class="btns"><button class="btn sm" type="button">Drop…</button></span><span class="on">The arc’s More menu</span></li>
+        </ol>
+        <p class="also"><b>A person presses each of these,</b> on the arc’s own pages; the arcs permission (<span class="nb">BAT-D12</span>) decides who. An agent at edit and approve also approves a plan and accepts an outcome, and a person can still send either back (<span class="nb">BAT-D44</span>): <b>Send back to shaping</b> takes an approved plan back to Shaping, its ready tickets held as a pause holds them until a plan is approved again, and <b>Reopen</b> takes an accepted outcome back to Building, its tickets as they are, at the top of Next, where a person moves it into Now. Only a person makes either, with a reason that is kept. The planner makes the other moves as it works: into Shaping, Plan review and Checking. Nothing is dragged, because an arc is never on the board.</p>
+      </section>
+    </figure>
+
+    <h3 class="row-h"><span class="n">4</span>Changing the arc steps (admins, rarely)</h3>
+    <div class="pair">
+      <div class="ocell">
+        <p class="cell-h"><span class="omark sm">A</span>One workflow</p>
+        <section class="panel todo-box" aria-labelledby="todo-a">
+          <h4 id="todo-a">To add a design review step for arcs, you</h4>
+          <ol class="todo">
+            <li>Open <b>Config</b>, then <b>Workflow</b>. On <b>States and columns</b>, add Design review. It shows in the board’s preview until a move marked for arcs reaches it.</li>
+            <li>On <b>Moves</b>, in the one table, now 17 states square, tick <span class="mv">Shaping → Design review</span> and <span class="mv">Design review → Plan review</span>, set <b>Used by</b> to Arcs on each, and untick <span class="mv">Shaping → Plan review</span>.</li>
+            <li><b>Review and save.</b> The review lists every move you changed, and you check that none of them is a ticket’s.</li>
+          </ol>
+          <p class="also"><b>When you change a board column,</b> the arc steps are in the same lists beside it, kept apart only by their Used by marks.</p>
+        </section>
+      </div>
+      <div class="ocell">
+        <p class="cell-h"><span class="omark sm">B</span>A workflow of their own</p>
+        <section class="panel todo-box" aria-labelledby="todo-b">
+          <h4 id="todo-b">To add a design review step for arcs, you</h4>
+          <ol class="todo">
+            <li>Open <b>Config</b>, then <b>Workflow</b>, then <b>Arc workflow</b>. On <b>Steps</b>, add Design review after Shaping.</li>
+            <li>On <b>Moves</b>, in the arc table, now 9 steps square, tick <span class="mv">Shaping → Design review</span> and <span class="mv">Design review → Plan review</span>, and untick <span class="mv">Shaping → Plan review</span>.</li>
+            <li><b>Review and save.</b> The ticket workflow is not part of the change.</li>
+          </ol>
+          <p class="also"><b>When you change a board column,</b> you are on Ticket workflow, and no arc step is on the screen.</p>
+        </section>
+      </div>
+    </div>
+
+    <h3 class="row-h"><span class="n">5</span>What each costs</h3>
+    <div class="pair">
+      <section class="panel cost-box" aria-labelledby="cost-a">
+        <h4 id="cost-a"><span class="omark sm">A</span>One workflow</h4>
+        <span class="eyebrow">On the screen</span>
+        <ul>
+          <li>One table and one place to look, but 16 states square, and every arc move depends on its Used by mark being right.</li>
+          <li>Arc steps need names no ticket state uses: Accepted, not Done.</li>
+          <li>Every change to the board’s columns shows the arc steps beside them.</li>
+        </ul>
+        <span class="eyebrow">To build</span>
+        <ul>
+          <li>A Used by setting on each move, in the editor and in every check of a move.</li>
+          <li>The board, the editor’s board preview, the filters and the Move dialog leave out the arc steps, since arcs never show on the board.</li>
+          <li>The editor refuses two states with one name.</li>
+        </ul>
+      </section>
+      <section class="panel cost-box" aria-labelledby="cost-b">
+        <h4 id="cost-b"><span class="omark sm">B</span>A workflow of their own</h4>
+        <span class="eyebrow">On the screen</span>
+        <ul>
+          <li>Two short tables that cannot touch each other, but two places to look.</li>
+          <li>2d’s four tabs become three sections under Ticket workflow, with Authority beside both workflows.</li>
+        </ul>
+        <span class="eyebrow">To build</span>
+        <ul>
+          <li>The workspace’s settings hold two workflows, and the checks before saving check both: <code>config.validate</code>.</li>
+          <li>Every check of a move, and the moves an agent is told it can make next, pick the workflow by the ticket’s type.</li>
+          <li>A proposed change to the workflows shows the changes to both.</li>
+          <li>2d’s tabs move under a Ticket workflow tab: a change to a screen already built.</li>
+        </ul>
+      </section>
+    </div>
+    <p class="tline"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg><span><b>B is more to build, once.</b> A is more to keep right: every change to either kind of step is made in one shared table.</span></p>
+  </section>
+
+  <section class="block recs" aria-labelledby="h-rec">
+    <h2 id="h-rec">Decided</h2>
+    <p class="rec-line"><span class="omark">B</span><span><b>B, a workflow of its own.</b> The ticket workflow stays exactly what the board shows, and the arc steps sit on a tab of their own, so a change to one can never reach the other, and nothing depends on a Used by mark being right.</span></p>
+    <p class="board-same"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg><span><b>Why not A.</b> Either option is built in the arcs step, and arcs stay off the board under both, so A would also have to leave the arc steps out wherever states are listed. B costs more to build, but only once.</span></p>
+    <p class="board-same"><svg class="i" aria-hidden="true"><use href="#i-board"/></svg><span><b>The board is the same under both:</b> tickets only, each card naming its arc, and Lanes: arc to group them. An arc is never a card or a column, so one building for weeks never sits in In progress.</span></p>
+  </section>
+</main>
+</body>
+</html>

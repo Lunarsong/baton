@@ -1,0 +1,4248 @@
+{
+ "about": "Who worked on each ticket of internal/similar/testdata/corpus.json, for automatic assignment's replay (BAT-225). Made by TestWriteWorkers from fixed rules and a hash of each id; tickets whose paths name no area are labelled by hand, with why.",
+ "agents": [
+  {
+   "handle": "impl-1",
+   "role": "implementer"
+  },
+  {
+   "handle": "impl-2",
+   "role": "implementer"
+  },
+  {
+   "handle": "impl-3",
+   "role": "implementer"
+  },
+  {
+   "handle": "impl-4",
+   "role": "implementer"
+  },
+  {
+   "handle": "rev-1",
+   "role": "reviewer"
+  }
+ ],
+ "owners": {
+  "accounts": "impl-2",
+  "checkout": "impl-1",
+  "discounts": "impl-4",
+  "exports": "impl-3",
+  "giftcards": "impl-2",
+  "inventory": "impl-1",
+  "receipts": "impl-3",
+  "refunds": "impl-2",
+  "shipping": "impl-1",
+  "web": "impl-4"
+ },
+ "tickets": [
+  {
+   "id": "c001",
+   "areas": [
+    "exports"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ]
+  },
+  {
+   "id": "c002",
+   "areas": [
+    "receipts"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ]
+  },
+  {
+   "id": "c003",
+   "areas": [
+    "exports"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ],
+   "handoffs": [
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c004",
+   "areas": [
+    "giftcards"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ]
+  },
+  {
+   "id": "c005",
+   "areas": [
+    "web"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ],
+   "handoffs": [
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c006",
+   "areas": [
+    "accounts"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ],
+   "handoffs": [
+    "impl-4",
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c007",
+   "areas": [
+    "discounts"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ]
+  },
+  {
+   "id": "c008",
+   "areas": [
+    "checkout"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ]
+  },
+  {
+   "id": "c009",
+   "areas": [
+    "exports"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ],
+   "why": "background jobs are the nightly export's runner (paths only under jobs/)"
+  },
+  {
+   "id": "c010",
+   "areas": [
+    "checkout",
+    "giftcards"
+   ],
+   "truth": [
+    "impl-1",
+    "impl-2"
+   ],
+   "claims": [
+    "impl-1"
+   ],
+   "handoffs": [
+    "impl-2"
+   ]
+  },
+  {
+   "id": "c011",
+   "areas": [
+    "refunds",
+    "web"
+   ],
+   "truth": [
+    "impl-2",
+    "impl-4"
+   ],
+   "claims": [
+    "impl-2"
+   ],
+   "handoffs": [
+    "impl-4",
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c012",
+   "areas": [
+    "discounts"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ]
+  },
+  {
+   "id": "c013",
+   "areas": [
+    "accounts"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ]
+  },
+  {
+   "id": "c014",
+   "areas": [
+    "shipping"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ],
+   "handoffs": [
+    "impl-3"
+   ]
+  },
+  {
+   "id": "c015",
+   "areas": [
+    "shipping"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ]
+  },
+  {
+   "id": "c016",
+   "areas": [
+    "giftcards"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ]
+  },
+  {
+   "id": "c017",
+   "areas": [
+    "refunds"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ],
+   "handoffs": [
+    "impl-1"
+   ]
+  },
+  {
+   "id": "c018",
+   "areas": [
+    "receipts"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ],
+   "handoffs": [
+    "impl-1"
+   ]
+  },
+  {
+   "id": "c019",
+   "areas": [
+    "discounts"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ],
+   "handoffs": [
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c020",
+   "areas": [
+    "web"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ]
+  },
+  {
+   "id": "c021",
+   "areas": [
+    "exports"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ],
+   "handoffs": [
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c022",
+   "areas": [
+    "shipping"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ],
+   "abandoned": [
+    "impl-1"
+   ]
+  },
+  {
+   "id": "c023",
+   "areas": [
+    "accounts"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ],
+   "handoffs": [
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c024",
+   "areas": [
+    "accounts"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ],
+   "handoffs": [
+    "rev-1"
+   ],
+   "why": "password reset links are the accounts area's"
+  },
+  {
+   "id": "c025",
+   "areas": [
+    "accounts"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ]
+  },
+  {
+   "id": "c026",
+   "areas": [
+    "inventory"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ]
+  },
+  {
+   "id": "c027",
+   "areas": [
+    "web"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ],
+   "abandoned": [
+    "impl-4"
+   ]
+  },
+  {
+   "id": "c028",
+   "areas": [
+    "giftcards"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ]
+  },
+  {
+   "id": "c029",
+   "areas": [
+    "inventory",
+    "checkout"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ],
+   "handoffs": [
+    "impl-2",
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c030",
+   "areas": [
+    "checkout",
+    "shipping"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ],
+   "handoffs": [
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c031",
+   "areas": [
+    "giftcards"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ]
+  },
+  {
+   "id": "c032",
+   "areas": [
+    "receipts"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ]
+  },
+  {
+   "id": "c033",
+   "areas": [
+    "inventory"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ],
+   "abandoned": [
+    "impl-1"
+   ]
+  },
+  {
+   "id": "c034",
+   "areas": [
+    "checkout"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ],
+   "handoffs": [
+    "impl-4"
+   ],
+   "why": "the checkout flow test"
+  },
+  {
+   "id": "c035",
+   "areas": [
+    "exports",
+    "refunds"
+   ],
+   "truth": [
+    "impl-3",
+    "impl-2"
+   ],
+   "claims": [
+    "impl-3"
+   ],
+   "handoffs": [
+    "impl-2"
+   ]
+  },
+  {
+   "id": "c036",
+   "areas": [
+    "checkout"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ],
+   "handoffs": [
+    "impl-2"
+   ]
+  },
+  {
+   "id": "c037",
+   "areas": [
+    "checkout",
+    "accounts"
+   ],
+   "truth": [
+    "impl-1",
+    "impl-2"
+   ],
+   "claims": [
+    "impl-1"
+   ],
+   "abandoned": [
+    "impl-2"
+   ],
+   "handoffs": [
+    "impl-2"
+   ]
+  },
+  {
+   "id": "c038",
+   "areas": [
+    "discounts"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ],
+   "handoffs": [
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c039",
+   "areas": [
+    "refunds"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ],
+   "handoffs": [
+    "impl-4",
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c040",
+   "areas": [
+    "receipts"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ],
+   "handoffs": [
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c041",
+   "areas": [
+    "discounts"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ],
+   "handoffs": [
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c042",
+   "areas": [
+    "shipping"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ],
+   "handoffs": [
+    "impl-4",
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c043",
+   "areas": [
+    "giftcards",
+    "refunds"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ]
+  },
+  {
+   "id": "c044",
+   "areas": [
+    "giftcards"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ],
+   "handoffs": [
+    "impl-3"
+   ]
+  },
+  {
+   "id": "c045",
+   "areas": [
+    "exports"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ],
+   "abandoned": [
+    "impl-3"
+   ]
+  },
+  {
+   "id": "c046",
+   "areas": [
+    "refunds"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ]
+  },
+  {
+   "id": "c047",
+   "areas": [
+    "refunds"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ],
+   "abandoned": [
+    "impl-3"
+   ],
+   "handoffs": [
+    "impl-4"
+   ]
+  },
+  {
+   "id": "c048",
+   "areas": [
+    "exports"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ]
+  },
+  {
+   "id": "c049",
+   "areas": [
+    "inventory"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ]
+  },
+  {
+   "id": "c050",
+   "areas": [
+    "giftcards"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ]
+  },
+  {
+   "id": "c051",
+   "areas": [
+    "shipping"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ],
+   "handoffs": [
+    "impl-3"
+   ]
+  },
+  {
+   "id": "c052",
+   "areas": [
+    "shipping"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ]
+  },
+  {
+   "id": "c053",
+   "areas": [
+    "exports"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ],
+   "handoffs": [
+    "impl-2"
+   ]
+  },
+  {
+   "id": "c054",
+   "areas": [
+    "discounts"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ],
+   "abandoned": [
+    "impl-4"
+   ]
+  },
+  {
+   "id": "c055",
+   "areas": [
+    "exports"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ]
+  },
+  {
+   "id": "c056",
+   "areas": [
+    "checkout",
+    "giftcards"
+   ],
+   "truth": [
+    "impl-1",
+    "impl-2"
+   ],
+   "claims": [
+    "impl-1"
+   ],
+   "handoffs": [
+    "impl-2"
+   ]
+  },
+  {
+   "id": "c057",
+   "areas": [
+    "inventory"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ],
+   "handoffs": [
+    "impl-4",
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c058",
+   "areas": [
+    "checkout"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ],
+   "handoffs": [
+    "impl-2"
+   ]
+  },
+  {
+   "id": "c059",
+   "areas": [
+    "checkout"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ],
+   "handoffs": [
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c060",
+   "areas": [
+    "inventory"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ]
+  },
+  {
+   "id": "c061",
+   "areas": [
+    "web"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ]
+  },
+  {
+   "id": "c062",
+   "areas": [
+    "exports"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ]
+  },
+  {
+   "id": "c063",
+   "areas": [
+    "inventory"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ]
+  },
+  {
+   "id": "c064",
+   "areas": [
+    "web",
+    "checkout"
+   ],
+   "truth": [
+    "impl-4",
+    "impl-1"
+   ],
+   "claims": [
+    "impl-4"
+   ],
+   "handoffs": [
+    "impl-1"
+   ]
+  },
+  {
+   "id": "c065",
+   "areas": [
+    "checkout"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ],
+   "handoffs": [
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c066",
+   "areas": [
+    "checkout"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ]
+  },
+  {
+   "id": "c067",
+   "areas": [
+    "accounts"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ],
+   "handoffs": [
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c068",
+   "areas": [
+    "web"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ],
+   "handoffs": [
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c069",
+   "areas": [
+    "giftcards"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ],
+   "handoffs": [
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c070",
+   "areas": [
+    "discounts"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ]
+  },
+  {
+   "id": "c071",
+   "areas": [
+    "checkout"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ]
+  },
+  {
+   "id": "c072",
+   "areas": [
+    "checkout"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ],
+   "handoffs": [
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c073",
+   "areas": [
+    "discounts"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ]
+  },
+  {
+   "id": "c074",
+   "areas": [
+    "exports"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ]
+  },
+  {
+   "id": "c075",
+   "areas": [
+    "exports"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ],
+   "why": "the orders export's column order"
+  },
+  {
+   "id": "c076",
+   "areas": [
+    "web"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ],
+   "abandoned": [
+    "impl-4"
+   ]
+  },
+  {
+   "id": "c077",
+   "areas": [
+    "refunds"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ],
+   "handoffs": [
+    "impl-3",
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c078",
+   "areas": [
+    "checkout"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ],
+   "handoffs": [
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c079",
+   "areas": [
+    "web"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ],
+   "abandoned": [
+    "impl-1"
+   ],
+   "handoffs": [
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c080",
+   "areas": [
+    "receipts"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ]
+  },
+  {
+   "id": "c081",
+   "areas": [
+    "accounts"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ]
+  },
+  {
+   "id": "c082",
+   "areas": [
+    "discounts"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ],
+   "handoffs": [
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c083",
+   "areas": [
+    "checkout",
+    "receipts"
+   ],
+   "truth": [
+    "impl-1",
+    "impl-3"
+   ],
+   "claims": [
+    "impl-1"
+   ],
+   "handoffs": [
+    "impl-3",
+    "rev-1"
+   ],
+   "why": "the paid basket (checkout) and the confirmation mail (receipts)"
+  },
+  {
+   "id": "c084",
+   "areas": [
+    "refunds"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ]
+  },
+  {
+   "id": "c085",
+   "areas": [
+    "receipts"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ]
+  },
+  {
+   "id": "c086",
+   "areas": [
+    "receipts"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ]
+  },
+  {
+   "id": "c087",
+   "areas": [
+    "web"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ],
+   "handoffs": [
+    "impl-3"
+   ]
+  },
+  {
+   "id": "c088",
+   "areas": [
+    "receipts"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ]
+  },
+  {
+   "id": "c089",
+   "areas": [
+    "checkout"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ]
+  },
+  {
+   "id": "c090",
+   "areas": [
+    "receipts"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ],
+   "handoffs": [
+    "impl-1",
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c091",
+   "areas": [
+    "web"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ],
+   "abandoned": [
+    "impl-4"
+   ]
+  },
+  {
+   "id": "c092",
+   "areas": [
+    "giftcards"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ]
+  },
+  {
+   "id": "c093",
+   "areas": [
+    "receipts"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ],
+   "handoffs": [
+    "impl-1",
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c094",
+   "areas": [
+    "exports"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ],
+   "abandoned": [
+    "impl-4"
+   ],
+   "handoffs": [
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c095",
+   "areas": [
+    "receipts"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ],
+   "handoffs": [
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c096",
+   "areas": [
+    "receipts"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ]
+  },
+  {
+   "id": "c097",
+   "areas": [
+    "shipping"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ]
+  },
+  {
+   "id": "c098",
+   "areas": [
+    "discounts",
+    "shipping"
+   ],
+   "truth": [
+    "impl-4",
+    "impl-1"
+   ],
+   "claims": [
+    "impl-4"
+   ],
+   "handoffs": [
+    "impl-1"
+   ]
+  },
+  {
+   "id": "c099",
+   "areas": [
+    "checkout"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ]
+  },
+  {
+   "id": "c100",
+   "areas": [
+    "giftcards"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ]
+  },
+  {
+   "id": "c101",
+   "areas": [
+    "shipping"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ]
+  },
+  {
+   "id": "c102",
+   "areas": [
+    "giftcards"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ]
+  },
+  {
+   "id": "c103",
+   "areas": [
+    "discounts"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ]
+  },
+  {
+   "id": "c104",
+   "areas": [
+    "refunds"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ]
+  },
+  {
+   "id": "c105",
+   "areas": [
+    "accounts"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ]
+  },
+  {
+   "id": "c106",
+   "areas": [
+    "discounts"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ],
+   "handoffs": [
+    "impl-3"
+   ]
+  },
+  {
+   "id": "c107",
+   "areas": [
+    "discounts"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ]
+  },
+  {
+   "id": "c108",
+   "areas": [
+    "web"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ],
+   "handoffs": [
+    "impl-3",
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c109",
+   "areas": [
+    "exports"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ]
+  },
+  {
+   "id": "c110",
+   "areas": [
+    "shipping"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ]
+  },
+  {
+   "id": "c111",
+   "areas": [
+    "exports",
+    "refunds"
+   ],
+   "truth": [
+    "impl-3",
+    "impl-2"
+   ],
+   "claims": [
+    "impl-3"
+   ],
+   "handoffs": [
+    "impl-2"
+   ]
+  },
+  {
+   "id": "c112",
+   "areas": [
+    "exports"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ]
+  },
+  {
+   "id": "c113",
+   "areas": [
+    "discounts"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ]
+  },
+  {
+   "id": "c114",
+   "areas": [
+    "receipts"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ]
+  },
+  {
+   "id": "c115",
+   "areas": [
+    "shipping"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ]
+  },
+  {
+   "id": "c116",
+   "areas": [
+    "web"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ],
+   "handoffs": [
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c117",
+   "areas": [
+    "receipts"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ],
+   "handoffs": [
+    "impl-1",
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c118",
+   "areas": [
+    "giftcards"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ]
+  },
+  {
+   "id": "c119",
+   "areas": [
+    "inventory"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ]
+  },
+  {
+   "id": "c120",
+   "areas": [
+    "accounts"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ]
+  },
+  {
+   "id": "c121",
+   "areas": [
+    "shipping"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ]
+  },
+  {
+   "id": "c122",
+   "areas": [
+    "exports"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ],
+   "handoffs": [
+    "impl-2"
+   ],
+   "why": "the nightly export holds the pool the health check needs (paths only under jobs/)"
+  },
+  {
+   "id": "c123",
+   "areas": [
+    "receipts",
+    "checkout"
+   ],
+   "truth": [
+    "impl-3",
+    "impl-1"
+   ],
+   "claims": [
+    "impl-3"
+   ],
+   "handoffs": [
+    "impl-1"
+   ]
+  },
+  {
+   "id": "c124",
+   "areas": [
+    "refunds"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ],
+   "handoffs": [
+    "impl-1",
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c125",
+   "areas": [
+    "web"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ],
+   "handoffs": [
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c126",
+   "areas": [
+    "refunds"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ]
+  },
+  {
+   "id": "c127",
+   "areas": [
+    "giftcards"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ],
+   "handoffs": [
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c128",
+   "areas": [
+    "web",
+    "shipping"
+   ],
+   "truth": [
+    "impl-4",
+    "impl-1"
+   ],
+   "claims": [
+    "impl-4"
+   ],
+   "handoffs": [
+    "impl-1"
+   ]
+  },
+  {
+   "id": "c129",
+   "areas": [
+    "web",
+    "discounts"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ]
+  },
+  {
+   "id": "c130",
+   "areas": [
+    "exports"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ],
+   "handoffs": [
+    "impl-2"
+   ],
+   "why": "the nightly export file"
+  },
+  {
+   "id": "c131",
+   "areas": [
+    "discounts"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ]
+  },
+  {
+   "id": "c132",
+   "areas": [
+    "checkout"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ],
+   "handoffs": [
+    "rev-1"
+   ],
+   "why": "retrying payment at checkout"
+  },
+  {
+   "id": "c133",
+   "areas": [
+    "exports"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ],
+   "handoffs": [
+    "impl-2"
+   ]
+  },
+  {
+   "id": "c134",
+   "areas": [
+    "exports"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ],
+   "handoffs": [
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c135",
+   "areas": [
+    "discounts"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ],
+   "handoffs": [
+    "impl-1"
+   ]
+  },
+  {
+   "id": "c136",
+   "areas": [
+    "checkout",
+    "discounts"
+   ],
+   "truth": [
+    "impl-1",
+    "impl-4"
+   ],
+   "claims": [
+    "impl-1"
+   ],
+   "handoffs": [
+    "impl-4"
+   ]
+  },
+  {
+   "id": "c137",
+   "areas": [
+    "giftcards"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ]
+  },
+  {
+   "id": "c138",
+   "areas": [
+    "refunds"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ]
+  },
+  {
+   "id": "c139",
+   "areas": [
+    "accounts"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ]
+  },
+  {
+   "id": "c140",
+   "areas": [
+    "inventory"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ],
+   "handoffs": [
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c141",
+   "areas": [
+    "exports"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ],
+   "handoffs": [
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c142",
+   "areas": [
+    "inventory",
+    "checkout"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ],
+   "handoffs": [
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c143",
+   "areas": [
+    "receipts"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ]
+  },
+  {
+   "id": "c144",
+   "areas": [
+    "receipts"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ]
+  },
+  {
+   "id": "c145",
+   "areas": [
+    "refunds"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ],
+   "handoffs": [
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c146",
+   "areas": [
+    "exports"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ]
+  },
+  {
+   "id": "c147",
+   "areas": [
+    "checkout"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ],
+   "handoffs": [
+    "impl-4"
+   ]
+  },
+  {
+   "id": "c148",
+   "areas": [
+    "web"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ],
+   "handoffs": [
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c149",
+   "areas": [
+    "receipts"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ],
+   "abandoned": [
+    "impl-1"
+   ],
+   "handoffs": [
+    "impl-2",
+    "rev-1"
+   ],
+   "why": "invoices are receipts"
+  },
+  {
+   "id": "c150",
+   "areas": [
+    "exports"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ]
+  },
+  {
+   "id": "c151",
+   "areas": [
+    "receipts"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ],
+   "abandoned": [
+    "impl-1"
+   ],
+   "handoffs": [
+    "impl-1"
+   ]
+  },
+  {
+   "id": "c152",
+   "areas": [
+    "inventory"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ],
+   "handoffs": [
+    "impl-3"
+   ]
+  },
+  {
+   "id": "c153",
+   "areas": [
+    "shipping"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ]
+  },
+  {
+   "id": "c154",
+   "areas": [
+    "web"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ]
+  },
+  {
+   "id": "c155",
+   "areas": [
+    "receipts"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ],
+   "handoffs": [
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c156",
+   "areas": [
+    "accounts"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ],
+   "handoffs": [
+    "impl-4"
+   ]
+  },
+  {
+   "id": "c157",
+   "areas": [
+    "shipping",
+    "discounts"
+   ],
+   "truth": [
+    "impl-1",
+    "impl-4"
+   ],
+   "claims": [
+    "impl-1"
+   ],
+   "handoffs": [
+    "impl-4",
+    "rev-1"
+   ],
+   "why": "the free-shipping minimum (shipping) after a discount (discounts)"
+  },
+  {
+   "id": "c158",
+   "areas": [
+    "web"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ]
+  },
+  {
+   "id": "c159",
+   "areas": [
+    "discounts"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ]
+  },
+  {
+   "id": "c160",
+   "areas": [
+    "web"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ],
+   "handoffs": [
+    "impl-2"
+   ]
+  },
+  {
+   "id": "c161",
+   "areas": [
+    "giftcards"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ],
+   "handoffs": [
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c162",
+   "areas": [
+    "giftcards"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ]
+  },
+  {
+   "id": "c163",
+   "areas": [
+    "accounts"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ],
+   "handoffs": [
+    "rev-1"
+   ],
+   "why": "password reset tokens"
+  },
+  {
+   "id": "c164",
+   "areas": [
+    "giftcards"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ],
+   "handoffs": [
+    "impl-1",
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c165",
+   "areas": [
+    "accounts"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ],
+   "handoffs": [
+    "impl-1"
+   ]
+  },
+  {
+   "id": "c166",
+   "areas": [
+    "refunds",
+    "giftcards"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ],
+   "handoffs": [
+    "impl-1",
+    "rev-1"
+   ],
+   "why": "store credit on returns (refunds) of gift-card purchases (giftcards)"
+  },
+  {
+   "id": "c167",
+   "areas": [
+    "giftcards"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ],
+   "handoffs": [
+    "rev-1"
+   ],
+   "why": "the gift card ledger's cache"
+  },
+  {
+   "id": "c168",
+   "areas": [
+    "checkout"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ]
+  },
+  {
+   "id": "c169",
+   "areas": [
+    "exports"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ],
+   "handoffs": [
+    "impl-2",
+    "rev-1"
+   ],
+   "why": "the daily export"
+  },
+  {
+   "id": "c170",
+   "areas": [
+    "giftcards"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ]
+  },
+  {
+   "id": "c171",
+   "areas": [
+    "checkout"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ],
+   "abandoned": [
+    "impl-3"
+   ],
+   "handoffs": [
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c172",
+   "areas": [
+    "checkout"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ],
+   "handoffs": [
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c173",
+   "areas": [
+    "checkout"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ],
+   "why": "the payment step reusing the address"
+  },
+  {
+   "id": "c174",
+   "areas": [
+    "discounts"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ],
+   "handoffs": [
+    "rev-1"
+   ],
+   "why": "the discount stacking test"
+  },
+  {
+   "id": "c175",
+   "areas": [
+    "giftcards"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ],
+   "why": "gift card codes (paths under giftcards/ and the shared codes/)"
+  },
+  {
+   "id": "c176",
+   "areas": [
+    "discounts"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ],
+   "handoffs": [
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c177",
+   "areas": [
+    "giftcards"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ],
+   "handoffs": [
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c178",
+   "areas": [
+    "web"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ],
+   "handoffs": [
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c179",
+   "areas": [
+    "giftcards"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ]
+  },
+  {
+   "id": "c180",
+   "areas": [
+    "checkout"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ]
+  },
+  {
+   "id": "c181",
+   "areas": [
+    "shipping"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ],
+   "handoffs": [
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c182",
+   "areas": [
+    "web"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ],
+   "abandoned": [
+    "impl-2"
+   ],
+   "handoffs": [
+    "impl-3"
+   ]
+  },
+  {
+   "id": "c183",
+   "areas": [
+    "exports",
+    "web"
+   ],
+   "truth": [
+    "impl-3",
+    "impl-4"
+   ],
+   "claims": [
+    "impl-3"
+   ],
+   "abandoned": [
+    "impl-3"
+   ],
+   "handoffs": [
+    "impl-4"
+   ]
+  },
+  {
+   "id": "c184",
+   "areas": [
+    "giftcards"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ],
+   "handoffs": [
+    "impl-3"
+   ]
+  },
+  {
+   "id": "c185",
+   "areas": [
+    "exports"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ],
+   "handoffs": [
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c186",
+   "areas": [
+    "receipts"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ]
+  },
+  {
+   "id": "c187",
+   "areas": [
+    "accounts"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ],
+   "handoffs": [
+    "rev-1"
+   ],
+   "why": "logging in"
+  },
+  {
+   "id": "c188",
+   "areas": [
+    "web"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ],
+   "handoffs": [
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c189",
+   "areas": [
+    "inventory",
+    "checkout"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ]
+  },
+  {
+   "id": "c190",
+   "areas": [
+    "checkout"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ],
+   "abandoned": [
+    "impl-1"
+   ],
+   "handoffs": [
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c191",
+   "areas": [
+    "exports"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ]
+  },
+  {
+   "id": "c192",
+   "areas": [
+    "checkout"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ]
+  },
+  {
+   "id": "c193",
+   "areas": [
+    "web"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ],
+   "abandoned": [
+    "impl-1"
+   ]
+  },
+  {
+   "id": "c194",
+   "areas": [
+    "refunds"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ],
+   "handoffs": [
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c195",
+   "areas": [
+    "accounts"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ]
+  },
+  {
+   "id": "c196",
+   "areas": [
+    "giftcards"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ],
+   "handoffs": [
+    "impl-4"
+   ],
+   "why": "the gift card balance"
+  },
+  {
+   "id": "c197",
+   "areas": [
+    "receipts"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ]
+  },
+  {
+   "id": "c198",
+   "areas": [
+    "discounts"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ]
+  },
+  {
+   "id": "c199",
+   "areas": [
+    "shipping"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ]
+  },
+  {
+   "id": "c200",
+   "areas": [
+    "giftcards"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ]
+  },
+  {
+   "id": "c201",
+   "areas": [
+    "giftcards"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ]
+  },
+  {
+   "id": "c202",
+   "areas": [
+    "exports",
+    "web"
+   ],
+   "truth": [
+    "impl-3",
+    "impl-4"
+   ],
+   "claims": [
+    "impl-3"
+   ],
+   "handoffs": [
+    "impl-4",
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c203",
+   "areas": [
+    "exports"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ]
+  },
+  {
+   "id": "c204",
+   "areas": [
+    "discounts"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ],
+   "handoffs": [
+    "impl-1"
+   ]
+  },
+  {
+   "id": "c205",
+   "areas": [
+    "shipping"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ]
+  },
+  {
+   "id": "c206",
+   "areas": [
+    "giftcards"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ]
+  },
+  {
+   "id": "c207",
+   "areas": [
+    "receipts"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ]
+  },
+  {
+   "id": "c208",
+   "areas": [
+    "giftcards"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ],
+   "handoffs": [
+    "impl-3",
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c209",
+   "areas": [
+    "checkout",
+    "giftcards"
+   ],
+   "truth": [
+    "impl-1",
+    "impl-2"
+   ],
+   "claims": [
+    "impl-1"
+   ],
+   "handoffs": [
+    "impl-2",
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c210",
+   "areas": [
+    "receipts"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ],
+   "handoffs": [
+    "impl-2"
+   ]
+  },
+  {
+   "id": "c211",
+   "areas": [
+    "web"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ],
+   "handoffs": [
+    "impl-1",
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c212",
+   "areas": [
+    "accounts"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ],
+   "handoffs": [
+    "impl-3"
+   ]
+  },
+  {
+   "id": "c213",
+   "areas": [
+    "receipts"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ],
+   "abandoned": [
+    "impl-3"
+   ],
+   "handoffs": [
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c214",
+   "areas": [
+    "checkout"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ]
+  },
+  {
+   "id": "c215",
+   "areas": [
+    "accounts"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ]
+  },
+  {
+   "id": "c216",
+   "areas": [
+    "discounts"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ],
+   "why": "promo codes in the basket"
+  },
+  {
+   "id": "c217",
+   "areas": [
+    "shipping"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ],
+   "handoffs": [
+    "impl-2"
+   ]
+  },
+  {
+   "id": "c218",
+   "areas": [
+    "checkout"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ]
+  },
+  {
+   "id": "c219",
+   "areas": [
+    "web"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ],
+   "handoffs": [
+    "impl-3"
+   ]
+  },
+  {
+   "id": "c220",
+   "areas": [
+    "receipts"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ]
+  },
+  {
+   "id": "c221",
+   "areas": [
+    "accounts"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ]
+  },
+  {
+   "id": "c222",
+   "areas": [
+    "giftcards"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ]
+  },
+  {
+   "id": "c223",
+   "areas": [
+    "checkout"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ]
+  },
+  {
+   "id": "c224",
+   "areas": [
+    "accounts"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ]
+  },
+  {
+   "id": "c225",
+   "areas": [
+    "inventory"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ]
+  },
+  {
+   "id": "c226",
+   "areas": [
+    "checkout"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ]
+  },
+  {
+   "id": "c227",
+   "areas": [
+    "refunds"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ]
+  },
+  {
+   "id": "c228",
+   "areas": [
+    "receipts"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ],
+   "why": "printed receipts"
+  },
+  {
+   "id": "c229",
+   "areas": [
+    "discounts",
+    "shipping"
+   ],
+   "truth": [
+    "impl-4",
+    "impl-1"
+   ],
+   "claims": [
+    "impl-4"
+   ],
+   "handoffs": [
+    "impl-1"
+   ]
+  },
+  {
+   "id": "c230",
+   "areas": [
+    "exports"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ],
+   "why": "export dates"
+  },
+  {
+   "id": "c231",
+   "areas": [
+    "receipts"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ],
+   "abandoned": [
+    "impl-3"
+   ]
+  },
+  {
+   "id": "c232",
+   "areas": [
+    "inventory"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ],
+   "handoffs": [
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c233",
+   "areas": [
+    "receipts"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ]
+  },
+  {
+   "id": "c234",
+   "areas": [
+    "exports",
+    "receipts"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ],
+   "handoffs": [
+    "impl-4"
+   ]
+  },
+  {
+   "id": "c235",
+   "areas": [
+    "checkout"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ]
+  },
+  {
+   "id": "c236",
+   "areas": [
+    "receipts",
+    "checkout"
+   ],
+   "truth": [
+    "impl-3",
+    "impl-1"
+   ],
+   "claims": [
+    "impl-3"
+   ],
+   "handoffs": [
+    "impl-1"
+   ]
+  },
+  {
+   "id": "c237",
+   "areas": [
+    "discounts"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ],
+   "handoffs": [
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c238",
+   "areas": [
+    "exports"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ]
+  },
+  {
+   "id": "c239",
+   "areas": [
+    "discounts"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ]
+  },
+  {
+   "id": "c240",
+   "areas": [
+    "shipping"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ]
+  },
+  {
+   "id": "c241",
+   "areas": [
+    "discounts"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ],
+   "handoffs": [
+    "impl-3",
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c242",
+   "areas": [
+    "discounts",
+    "giftcards"
+   ],
+   "truth": [
+    "impl-4",
+    "impl-2"
+   ],
+   "claims": [
+    "impl-4"
+   ],
+   "handoffs": [
+    "impl-2",
+    "rev-1"
+   ],
+   "why": "promo codes (discounts) on gift cards (giftcards)"
+  },
+  {
+   "id": "c243",
+   "areas": [
+    "refunds"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ],
+   "handoffs": [
+    "impl-4",
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c244",
+   "areas": [
+    "inventory"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ],
+   "handoffs": [
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c245",
+   "areas": [
+    "discounts"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ]
+  },
+  {
+   "id": "c246",
+   "areas": [
+    "exports"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ],
+   "handoffs": [
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c247",
+   "areas": [
+    "accounts"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ]
+  },
+  {
+   "id": "c248",
+   "areas": [
+    "discounts"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ],
+   "abandoned": [
+    "impl-4"
+   ],
+   "why": "promo codes' case"
+  },
+  {
+   "id": "c249",
+   "areas": [
+    "checkout"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ],
+   "handoffs": [
+    "impl-4"
+   ]
+  },
+  {
+   "id": "c250",
+   "areas": [
+    "refunds",
+    "giftcards"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ]
+  },
+  {
+   "id": "c251",
+   "areas": [
+    "giftcards"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ]
+  },
+  {
+   "id": "c252",
+   "areas": [
+    "web"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ],
+   "handoffs": [
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c253",
+   "areas": [
+    "exports"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ],
+   "handoffs": [
+    "impl-4",
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c254",
+   "areas": [
+    "checkout"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ]
+  },
+  {
+   "id": "c255",
+   "areas": [
+    "shipping",
+    "checkout"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ],
+   "abandoned": [
+    "impl-4"
+   ]
+  },
+  {
+   "id": "c256",
+   "areas": [
+    "discounts"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ],
+   "handoffs": [
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c257",
+   "areas": [
+    "exports",
+    "giftcards"
+   ],
+   "truth": [
+    "impl-3",
+    "impl-2"
+   ],
+   "claims": [
+    "impl-3"
+   ],
+   "handoffs": [
+    "impl-2"
+   ]
+  },
+  {
+   "id": "c258",
+   "areas": [
+    "exports"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ]
+  },
+  {
+   "id": "c259",
+   "areas": [
+    "discounts"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ],
+   "handoffs": [
+    "impl-1",
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c260",
+   "areas": [
+    "receipts"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ]
+  },
+  {
+   "id": "c261",
+   "areas": [
+    "accounts"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ],
+   "handoffs": [
+    "impl-4"
+   ]
+  },
+  {
+   "id": "c262",
+   "areas": [
+    "web"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ],
+   "handoffs": [
+    "impl-1"
+   ]
+  },
+  {
+   "id": "c263",
+   "areas": [
+    "web"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ],
+   "handoffs": [
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c264",
+   "areas": [
+    "checkout"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ],
+   "abandoned": [
+    "impl-3"
+   ]
+  },
+  {
+   "id": "c265",
+   "areas": [
+    "receipts"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ]
+  },
+  {
+   "id": "c266",
+   "areas": [
+    "web"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ],
+   "handoffs": [
+    "impl-2"
+   ]
+  },
+  {
+   "id": "c267",
+   "areas": [
+    "refunds"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ]
+  },
+  {
+   "id": "c268",
+   "areas": [
+    "exports"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ]
+  },
+  {
+   "id": "c269",
+   "areas": [
+    "checkout"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ],
+   "handoffs": [
+    "impl-4",
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c270",
+   "areas": [
+    "discounts"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ]
+  },
+  {
+   "id": "c271",
+   "areas": [
+    "inventory"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ]
+  },
+  {
+   "id": "c272",
+   "areas": [
+    "checkout"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ]
+  },
+  {
+   "id": "c273",
+   "areas": [
+    "accounts"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ]
+  },
+  {
+   "id": "c274",
+   "areas": [
+    "discounts"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ],
+   "handoffs": [
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c275",
+   "areas": [
+    "giftcards",
+    "web"
+   ],
+   "truth": [
+    "impl-2",
+    "impl-4"
+   ],
+   "claims": [
+    "impl-2"
+   ],
+   "handoffs": [
+    "impl-4"
+   ]
+  },
+  {
+   "id": "c276",
+   "areas": [
+    "exports"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ],
+   "handoffs": [
+    "impl-1",
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c277",
+   "areas": [
+    "exports"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ],
+   "handoffs": [
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c278",
+   "areas": [
+    "checkout"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ],
+   "why": "the order summary at checkout"
+  },
+  {
+   "id": "c279",
+   "areas": [
+    "exports"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ],
+   "why": "the orders export test"
+  },
+  {
+   "id": "c280",
+   "areas": [
+    "shipping",
+    "checkout"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ]
+  },
+  {
+   "id": "c281",
+   "areas": [
+    "exports"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ],
+   "why": "the bookkeeping file is an export"
+  },
+  {
+   "id": "c282",
+   "areas": [
+    "refunds"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ]
+  },
+  {
+   "id": "c283",
+   "areas": [
+    "checkout",
+    "giftcards"
+   ],
+   "truth": [
+    "impl-1",
+    "impl-2"
+   ],
+   "claims": [
+    "impl-1"
+   ],
+   "handoffs": [
+    "impl-2",
+    "rev-1"
+   ],
+   "why": "paying (checkout) with a gift card (giftcards)"
+  },
+  {
+   "id": "c284",
+   "areas": [
+    "checkout"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ],
+   "handoffs": [
+    "rev-1"
+   ]
+  },
+  {
+   "id": "c285",
+   "areas": [
+    "refunds"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ],
+   "why": "telling customers about refunds"
+  },
+  {
+   "id": "c286",
+   "areas": [
+    "receipts"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ],
+   "abandoned": [
+    "impl-3"
+   ]
+  },
+  {
+   "id": "c287",
+   "areas": [
+    "refunds",
+    "accounts"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ],
+   "handoffs": [
+    "impl-1",
+    "rev-1"
+   ],
+   "why": "refunded orders (refunds) in the account's order list (accounts)"
+  },
+  {
+   "id": "c288",
+   "areas": [
+    "giftcards",
+    "refunds"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ]
+  },
+  {
+   "id": "c289",
+   "areas": [
+    "receipts"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ]
+  },
+  {
+   "id": "c290",
+   "areas": [
+    "checkout"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ]
+  },
+  {
+   "id": "c291",
+   "areas": [
+    "exports"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ]
+  },
+  {
+   "id": "c292",
+   "areas": [
+    "refunds"
+   ],
+   "truth": [
+    "impl-2"
+   ],
+   "claims": [
+    "impl-2"
+   ]
+  },
+  {
+   "id": "c293",
+   "areas": [
+    "discounts"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ],
+   "why": "discount codes (paths under discounts/ and the shared codes/)"
+  },
+  {
+   "id": "c294",
+   "areas": [
+    "checkout"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ]
+  },
+  {
+   "id": "c295",
+   "areas": [
+    "web"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ]
+  },
+  {
+   "id": "c296",
+   "areas": [
+    "web"
+   ],
+   "truth": [
+    "impl-4"
+   ],
+   "claims": [
+    "impl-4"
+   ]
+  },
+  {
+   "id": "c297",
+   "areas": [
+    "checkout"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ]
+  },
+  {
+   "id": "c298",
+   "areas": [
+    "receipts"
+   ],
+   "truth": [
+    "impl-3"
+   ],
+   "claims": [
+    "impl-3"
+   ]
+  },
+  {
+   "id": "c299",
+   "areas": [
+    "inventory"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ],
+   "why": "stock on the product page"
+  },
+  {
+   "id": "c300",
+   "areas": [
+    "shipping"
+   ],
+   "truth": [
+    "impl-1"
+   ],
+   "claims": [
+    "impl-1"
+   ]
+  }
+ ]
+}

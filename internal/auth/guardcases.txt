@@ -1,0 +1,8 @@
+# Guard cases of internal/auth. scripts/guard-check.sh discovers this file.
+#
+# EXPECT ENGINE GUARDS PACKAGE TEST
+
+# The human-only web-session floor, pinned (R117c): with the floor's own
+# guard off, an Admin or Operator operation leaves the floor, and the
+# registry no longer matches testdata/floor.json.
+fail none floor_pinned ./internal/auth TestFloorPinned

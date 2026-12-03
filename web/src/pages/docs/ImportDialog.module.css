@@ -1,0 +1,13 @@
+/* The Import dialog (docs.html's .from, .import-sec, .imp-v1). */
+.from { margin: 0 0 10px; font-size: 14px; color: var(--text-muted); overflow-wrap: anywhere; }
+.from code { color: var(--text); }
+.sections { display: grid; gap: 4px; margin: 8px 0 14px; padding: 0; list-style: none; font-size: 14px; line-height: 20px; }
+.sections li { display: flex; align-items: baseline; gap: 8px; overflow-wrap: anywhere; }
+.n { flex: none; color: var(--text-muted); font-family: var(--mono); font-size: 12px; }
+.history { margin: 0; padding: 0; border: 0; display: grid; gap: 10px; }
+.history legend { padding: 0; margin-bottom: 8px; font-weight: 650; font-size: 14px; }
+.v1 { margin: 0; display: grid; gap: 2px; font-size: 14px; }
+.v1 span { color: var(--text-muted); font-size: 13px; }
+.note { margin: 0 0 10px; font-size: 13px; color: var(--text-muted); overflow-wrap: anywhere; }
+.note code { white-space: nowrap; }
+.refusal { margin: 0 0 10px; font-size: 14px; color: var(--danger-text, var(--text)); font-weight: 650; }

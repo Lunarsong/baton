@@ -1,0 +1,181 @@
+package needs_test
+
+import (
+	"net/http"
+	"strings"
+	"testing"
+	"unicode/utf8"
+
+	"baton/internal/api"
+	"baton/internal/apitest"
+	needspkg "baton/internal/needs"
+	"baton/internal/store"
+	"baton/internal/testenv"
+	"baton/internal/workflow"
+)
+
+// doneRows returns c's FYI rows from "Done for you by coordinators", and
+// its counts.
+func doneRows(t *testing.T, c *apitest.Client) ([]api.CheckRow, api.NeedsCounts) {
+	t.Helper()
+	var out api.NeedsGetOut
+	c.Call("needs.get", apitest.P{"section": api.SectionFYI}, nil).WantStatus(t, http.StatusOK).JSON(t, &out)
+	var rows []api.CheckRow
+	for _, s := range out.Sections {
+		for _, r := range s.Checks {
+			if r.Source == api.CheckDoneForYou {
+				rows = append(rows, r)
+			}
+		}
+	}
+	return rows, out.Counts
+}
+
+// TestDoneForYou (design section 3): a coordinator's answer to a decision
+// asked of pat shows in "Done for you" under FYI to pat, whom it was owed
+// by, and to lead, an admin, with its undo, override, in at most 140
+// characters; ann, owed nothing, sees none. Nothing in it counts toward
+// the badge: Total is the counted sections' sum. With no coordinator
+// named, the agent's answer is refused and nobody sees a row.
+func TestDoneForYou(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		lc := w.Agent("lead-coord", "box-c", "planner", apitest.WithScopes("read", "write", "decide"))
+		ann := w.Human("ann", apitest.Member, apitest.PA)
+		dark := w.raise(w.impl, apitest.PA, "pat", nil)
+		var d api.DecisionGetOut
+		w.lead.Call("decision.get", apitest.P{"key": dark}, nil).WantStatus(t, http.StatusOK).JSON(t, &d)
+		lc.Call("decision.answer", apitest.P{"key": dark}, body{"expected_version": d.Decision.Version, "kind": "option", "option": "A",
+			"idempotency_key": w.key("answer")}).WantStatus(t, http.StatusForbidden)
+		for _, c := range []*apitest.Client{w.lead, w.pat, ann} {
+			if rows, _ := doneRows(t, c); len(rows) != 0 {
+				t.Fatalf("no coordinator named: Done for you lists %+v", rows)
+			}
+		}
+
+		var got api.ConfigGetOut
+		w.lead.Call("config.get", apitest.P{"ws": apitest.PA}, nil).WantStatus(t, http.StatusOK).JSON(t, &got)
+		got.Config.Coordinators = &workflow.Coordinators{Agents: []string{"lead-coord"}}
+		w.lead.Call("config.change", apitest.P{"ws": apitest.PA}, body{"idempotency_key": w.key("cfg"), "expected_version": got.ConfigVersion, "config": got.Config}).
+			WantStatus(t, http.StatusOK)
+		key := w.raise(w.impl, apitest.PA, "pat", nil)
+		w.answer(lc, key)
+		for _, c := range []*apitest.Client{w.lead, w.pat} {
+			rows, n := doneRows(t, c)
+			if len(rows) != 1 || rows[0].Object != key || rows[0].Actor != "lead-coord" || rows[0].Undo != "override" || rows[0].Workspace != apitest.PA {
+				t.Fatalf("Done for you lists %+v, want lead-coord's answer to %s with override", rows, key)
+			}
+			if utf8.RuneCountInString(rows[0].What) > needspkg.DoneForYouText {
+				t.Fatalf("a Done for you row of %d characters: %q", utf8.RuneCountInString(rows[0].What), rows[0].What)
+			}
+			if sum := n.Decide + n.Ratify + n.Approve + n.Answer + n.Unblock + n.Review + n.Check + n.Answers; n.Total != sum || n.FYI < 1 {
+				t.Fatalf("Done for you counts toward the badge: total %d, counted sections %d, fyi %d", n.Total, sum, n.FYI)
+			}
+		}
+		if rows, _ := doneRows(t, ann); len(rows) != 0 {
+			t.Fatalf("ann, owed nothing, sees Done for you %+v", rows)
+		}
+		// lead-coord is lead's own agent: lead sees its answer once, as
+		// Done for you, not again as its agent's answer under Check.
+		done, _ := doneRows(t, w.lead)
+		var check api.NeedsGetOut
+		w.lead.Call("needs.get", apitest.P{"section": api.SectionCheck}, nil).WantStatus(t, http.StatusOK).JSON(t, &check)
+		for _, s := range check.Sections {
+			for _, r := range s.Checks {
+				if r.ID == done[0].ID {
+					t.Fatalf("lead sees lead-coord's answer twice: %s under Check besides Done for you", r.Source)
+				}
+			}
+		}
+	})
+}
+
+// TestDoneForYouOwers (design section 3; the 02 Dec ruling): a
+// coordinator's approval shows in Done for you to rev, who owed the
+// approval by its role, and to pip, the responsible person of the project
+// the ticket sits in, though neither is an admin or the ticket's assignee;
+// ann, owed nothing, sees none.
+func TestDoneForYouOwers(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		lc := w.Agent("lead-coord", "box-c", "planner", apitest.WithScopes("read", "write", "decide"))
+		rev := w.HumanWithRoles("rev", apitest.Member, []string{"reviewer"}, apitest.PA)
+		pip := w.Human("pip", apitest.Member, apitest.PA)
+		ann := w.Human("ann", apitest.Member, apitest.PA)
+		w.approveRoles("reviewer")
+		w.editConfig(func(c map[string]any) {
+			c["coordinators"] = body{"agents": []any{"lead-coord"}, "powers": body{"pass_roles": true}}
+		})
+		create := func(b body) string {
+			t.Helper()
+			b["idempotency_key"] = w.key("PA:create")
+			var out api.TicketCreateOut
+			w.lead.Call("ticket.create", apitest.P{"ws": apitest.PA}, b).WantStatus(t, http.StatusCreated).JSON(t, &out)
+			return out.Ticket.Key
+		}
+		project := create(body{"type": "arc", "title": "Checkout", "assignees": []string{"pip"}})
+		key := create(body{"title": "Round invoice totals", "parent": project, "summary": body{"goal": "The total is right."}})
+		w.move(w.lead, key, "ready", nil)
+		w.move(w.lead, key, "in-progress", nil)
+		w.move(w.lead, key, "in-review", body{"fields": body{"head_revision": "4f2a9c1e",
+			"verification": []any{body{"check": "unit tests", "result": "pass", "evidence": "50 of 50 passed"}}}})
+		w.lead.ReviewFirst(t, w.pat, key, "awaiting-approval")
+		w.move(w.lead, key, "awaiting-approval", nil)
+		w.move(lc, key, "approved", nil)
+		for who, c := range map[string]*apitest.Client{"rev": rev, "pip": pip} {
+			rows, _ := doneRows(t, c)
+			if len(rows) != 1 || rows[0].Ticket != key || rows[0].Actor != "lead-coord" {
+				t.Fatalf("%s's Done for you lists %+v, want lead-coord's approval of %s", who, rows, key)
+			}
+		}
+		if rows, _ := doneRows(t, ann); len(rows) != 0 {
+			t.Fatalf("ann, owed nothing, sees Done for you %+v", rows)
+		}
+	})
+}
+
+// TestCoordinatorNotices (design section 3, Notifications): pat, whom a
+// decision asked, is told of a coordinator's answer to it once, with the
+// coordinator chip, in at most 160 characters; and pat's claim a
+// coordinator breaks is one claim_broken row with the chip, not two. lead,
+// an admin owed neither, and ann are told of neither.
+func TestCoordinatorNotices(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		lc := w.Agent("lead-coord", "box-c", "planner", apitest.WithScopes("read", "write", "decide"))
+		ann := w.Human("ann", apitest.Member, apitest.PA)
+		w.editConfig(func(c map[string]any) {
+			c["coordinators"] = body{"agents": []any{"lead-coord"}, "powers": body{"break_claim": true}}
+		})
+		key := w.raise(w.impl, apitest.PA, "pat", nil)
+		w.answer(lc, key)
+		tk := w.ticket(apitest.PA, "Held by pat")
+		var held api.ClaimOut
+		w.pat.Call("claim.take", apitest.P{"key": tk}, body{}).WantSuccess(t).JSON(t, &held)
+		lc.Call("claim.break", apitest.P{"key": tk}, body{"expected_claim_id": held.Claim, "expected_claim_version": 1,
+			"reason": "Stopped for now."}).WantSuccess(t)
+		var answered, broken []api.Notification
+		for _, n := range notifications(t, w.pat).Notifications {
+			switch n.Kind {
+			case "coordinator_acted":
+				answered = append(answered, n)
+			case "claim_broken":
+				broken = append(broken, n)
+			}
+		}
+		if len(answered) != 1 || !answered[0].Coordinator || answered[0].Actor != "lead-coord" ||
+			!strings.HasPrefix(answered[0].Text, "lead-coord (coordinator) answered "+key) || utf8.RuneCountInString(answered[0].Text) > needspkg.NotifyText {
+			t.Fatalf("pat is told of lead-coord's answer to %s as %+v, want one row with the chip", key, answered)
+		}
+		if len(broken) != 1 || !broken[0].Coordinator || broken[0].Ticket != tk || !strings.Contains(broken[0].Text, "lead-coord (coordinator)") {
+			t.Fatalf("pat is told of lead-coord's break of %s as %+v, want one claim_broken row with the chip", tk, broken)
+		}
+		for who, c := range map[string]*apitest.Client{"lead": w.lead, "ann": ann} {
+			for _, n := range notifications(t, c).Notifications {
+				if n.Coordinator || n.Kind == "coordinator_acted" {
+					t.Fatalf("%s, owed nothing, is told %+v", who, n)
+				}
+			}
+		}
+	})
+}

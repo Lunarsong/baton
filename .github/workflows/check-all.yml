@@ -1,0 +1,120 @@
+# Runs scripts/check-all.sh, every check the slice has, on GitHub's runner.
+#
+# It runs only when started by hand (the owner's answer O2: no CI on push or
+# on pull requests): Actions, "Check all", "Run workflow". GitHub shows that
+# button only once this file is on the default branch (ruling R58). The
+# "quick" input runs check-all.sh --quick: formatting, vet, the Go tests on
+# SQLite, the API drift check and the UI's own checks.
+#
+# It reads the repository and nothing else: permissions are contents: read,
+# it uses no secrets, the checkout keeps no credentials, every action is
+# pinned to a commit, and no cache another run wrote is restored. The names
+# check stays a warning (the owner waived it), so BATON_REQUIRE_NAMES is not
+# set. On failure the run's log and Playwright's report are uploaded.
+name: Check all
+
+on:
+  workflow_dispatch:
+    inputs:
+      quick:
+        description: "Quick: check-all.sh --quick (no PostgreSQL, guard check, Playwright, demos or soak)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-all-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check-all:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      # Debian and Ubuntu keep PostgreSQL's server binaries off PATH.
+      PG_BIN: /usr/lib/postgresql/17/bin
+      CI: "1"
+    steps:
+      - name: Check out, with the full history (demos may build older commits)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Set up Go (the version go.mod names)
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Set up Node.js 26
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "26"
+          package-manager-cache: false
+
+      - name: Install PostgreSQL 17, sqlite3 and jq
+        run: |
+          set -euo pipefail
+          sudo install -d /usr/share/postgresql-common/pgdg
+          curl -fsSL -o pgdg.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          # Trust the key only if it is the one postgresql.org publishes, by
+          # its full fingerprint, not by whatever the URL serves.
+          want=B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8
+          got=$(gpg --show-keys --with-colons pgdg.asc | awk -F: '$1 == "fpr" { print $10; exit }')
+          if [ "$got" != "$want" ]; then
+            echo "The PostgreSQL apt key's fingerprint is $got, not $want" >&2
+            exit 1
+          fi
+          sudo install -m 0644 pgdg.asc /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc
+          rm pgdg.asc
+          . /etc/os-release
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" |
+            sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends postgresql-17 postgresql-client-17 sqlite3 jq
+          # The package starts a cluster of its own; the checks start
+          # throwaway ones (scripts/with-postgres.sh), so stop it.
+          sudo systemctl stop postgresql || true
+          "$PG_BIN/initdb" --version
+          sqlite3 --version
+          jq --version
+          curl --version | head -1
+          shasum --version
+
+      - name: Install Playwright's system dependencies (the lockfile's version)
+        if: ${{ !inputs.quick }}
+        working-directory: web
+        run: |
+          set -euo pipefail
+          # Playwright as package-lock.json pins it, integrity checked, never
+          # fetched by npx from the registry; install-deps runs apt-get
+          # through sudo itself.
+          npm ci --no-audit --no-fund
+          npx --no-install playwright --version
+          npx --no-install playwright install-deps chromium webkit
+
+      - name: scripts/check-all.sh
+        env:
+          QUICK: ${{ inputs.quick }}
+        run: |
+          set -o pipefail
+          if [ "$QUICK" = true ]; then
+            scripts/check-all.sh --quick 2>&1 | tee check-all.log
+          else
+            scripts/check-all.sh 2>&1 | tee check-all.log
+          fi
+
+      - name: Upload the log and Playwright's report
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: check-all-report
+          path: |
+            check-all.log
+            web/playwright-report/
+            web/test-results/
+          if-no-files-found: ignore
+          retention-days: 14

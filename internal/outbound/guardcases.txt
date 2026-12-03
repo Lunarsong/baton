@@ -1,0 +1,11 @@
+# Guard cases for the outbound client (slice 4 plan, section 4; appendix
+# G10; ruling 25): each guard switched off, and the test that must then
+# fail. scripts/guard-check.sh discovers this file. outbound_outside_tx is
+# shown through a real command in internal/attach's guard cases.
+#
+# EXPECT ENGINE GUARDS PACKAGE TEST
+
+fail none outbound_allowlist ./internal/outbound TestOutboundPolicy/allowlist
+fail none outbound_private_range ./internal/outbound TestOutboundPolicy/private_range
+fail none outbound_resolve_once ./internal/outbound TestOutboundPolicy/resolve_once
+fail none outbound_no_redirect ./internal/outbound TestOutboundPolicy/no_redirect

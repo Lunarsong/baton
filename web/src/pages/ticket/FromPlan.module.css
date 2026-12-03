@@ -1,0 +1,33 @@
+/* "From the plan" under the Goal (BAT-143): the arc and the step's place
+   in muted 13-pixel words, the step at 700, its Done when muted with its
+   label in the text's colour, then Details. */
+.value {
+  min-width: 0;
+  font-size: 14px;
+}
+
+.head {
+  margin: 0 0 4px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.step {
+  margin: 0 0 4px;
+  font-weight: 700;
+}
+
+.when {
+  margin: 0 0 6px;
+  color: var(--text-muted);
+}
+
+.when b {
+  margin-right: 8px;
+  color: var(--text);
+  font-weight: 650;
+}
+
+.detail {
+  margin: 4px 0 6px;
+}

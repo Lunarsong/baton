@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Security · Blend</title>
+<script src="switcher.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Nunito+Sans:ital,opsz,wght@0,6..12,400..900;1,6..12,400..600&display=swap">
+<link rel="stylesheet" href="palettes/a.css">
+<link rel="stylesheet" href="palettes/b.css">
+<link rel="stylesheet" href="palettes/c.css">
+<link rel="stylesheet" href="palettes/d.css">
+<link rel="stylesheet" href="palettes/f.css">
+<link rel="stylesheet" href="palettes/g.css">
+<link rel="stylesheet" href="palettes/warm.css">
+<link rel="stylesheet" href="blend.css">
+<link rel="stylesheet" href="slice-3.css">
+<meta name="description" content="Server admin's security section in the blend (/admin#security), the security events an operator reads, kept 90 days, one row a credential, a reason and a minute with its count; the account's sign-in activity with the notice after repeated failed sign-ins; and that notice on the next sign-in.">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-bell" viewBox="0 0 16 16"><path d="M4 11V7.5a4 4 0 0 1 8 0V11l1.5 1.5h-11z"/><path d="M6.5 14h3"/></symbol>
+    <symbol id="i-check" viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7"/></symbol>
+    <symbol id="i-chev-down" viewBox="0 0 16 16"><path d="M3.5 6l4.5 4.5L12.5 6"/></symbol>
+    <symbol id="i-close" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/></symbol>
+    <symbol id="i-help" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M6.3 6.2a1.8 1.8 0 1 1 2.4 1.7c-.5.2-.7.6-.7 1.1v.3M8 11.5v.01"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 16 16"><path d="M2.5 9.5L4.2 3.5h7.6l1.7 6v3a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z"/><path d="M2.5 9.5h3l1 1.5h3l1-1.5h3"/></symbol>
+    <symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 7.5v3.5M8 5v.01"/></symbol>
+    <symbol id="i-key" viewBox="0 0 16 16"><circle cx="5.5" cy="10.5" r="3"/><path d="M7.6 8.4L13.5 2.5M11 5l1.8 1.8M9.5 6.5l1.5 1.5"/></symbol>
+    <symbol id="i-logo" viewBox="0 0 16 16"><path d="M5 11l6.5-6.5" style="stroke-width:2.2"/><circle cx="4.6" cy="11.4" r="1.5" style="fill:currentColor;stroke:none"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 16 16"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></symbol>
+    <symbol id="i-updown" viewBox="0 0 16 16"><path d="M5 6l3-3 3 3M5 10l3 3 3-3"/></symbol>
+    <symbol id="i-warning" viewBox="0 0 16 16"><path d="M8 2l6.5 11.5h-13z"/><path d="M8 6.5v3M8 11.5v.01"/></symbol>
+  </defs>
+</svg>
+<section class="mock-view" aria-label="Mock-up: Server admin, the security section">
+  <p class="mock-cap"><b>Server admin’s security section</b> (<code>/admin#security</code>), beside its workspaces, for operators only. It lists what Baton refused or caught on this server: failed sign-ins, a connection used from two addresses, refused human-only attempts, a revoked token used again, and lint refusals by rule only. One row is a credential, a reason and a minute, with how many times; rows are kept 90 days. Each row says who, from where and what, in words, and opens where an operator acts: the account, or the connection on Team. Nothing here acts by itself, so the view has no primary.</p>
+  <div class="screen-frame">
+<header class="appbar">
+  <a class="brand" href="board-3.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: All workspaces"><span class="ws-tile all"><svg class="i"><use href="#i-grid"/></svg></span><span class="ws-name">All workspaces</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main">
+    <a href="needs-3.html" title="2 to decide · 8 to approve · 2 to answer · 4 to unblock · 3 to check">Needs me <span class="count on">19</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board-3.html">Board</a>
+    <a href="team.html">Team</a>
+    <a href="workflow-limits.html">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="#">Grants</a>
+    <a href="security.html" aria-current="page">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs-3.html" title="2 to decide · 8 to approve · 2 to answer · 4 to unblock · 3 to check" aria-label="Needs me: 19 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">19</span></a>
+  <button class="btn ghost btn-icon bell" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Notifications"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="btn ghost btn-icon wide-only" type="button" aria-label="Keyboard shortcuts (?)"><svg class="i i-18"><use href="#i-help"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</header>
+<main class="page narrow" id="main">
+  <div class="titlebar"><h1 tabindex="-1">Server admin</h1></div>
+  <div class="tabs" role="tablist" aria-label="Server admin shows"><a class="tab" role="tab" aria-selected="false" href="#">Workspaces <span class="count">2</span></a><span class="tab" role="tab" aria-selected="true">Security</span></div>
+  <p class="explain"><svg class="i"><use href="#i-info"/></svg>What Baton refused or caught on this server, newest first. Kept 90 days. Agents’ repeated attempts also reach the person who answers for them, in Check; failed sign-ins reach the account’s owner.</p>
+  <div class="sec-tools">
+    <label class="sr-only" for="sk">Kind</label><select class="select" id="sk"><option>Every kind</option><option>Failed sign-ins</option><option>Used from another address</option><option>Refused: only a person</option><option>Revoked token used</option><option>Lint</option></select>
+    <label class="sr-only" for="sw">When</label><select class="select" id="sw"><option>Last 24 hours</option><option>Last 7 days</option><option>Last 90 days</option></select>
+    <span class="shown">6 rows · 21 events</span>
+  </div>
+  <div class="panel sec-list" role="table" aria-label="Security events">
+    <div class="sec-row head" role="row"><span role="columnheader">When</span><span role="columnheader">Who</span><span role="columnheader">From</span><span role="columnheader">What happened</span><span role="columnheader" class="n">Times</span></div>
+    <a class="sec-row warn" role="row" href="#signins"><span role="cell" class="when">09:12</span><span role="cell" class="who"><span class="av av-20 person" aria-hidden="true">L</span>lead’s account</span><span role="cell" class="from"><code>198.51.100.23</code><span class="new">new to this account</span></span><span role="cell" class="what">Failed sign-in: wrong password. lead was told on the bell.</span><span role="cell" class="n"><span class="sr-only">Times: </span>5</span></a>
+    <a class="sec-row warn" role="row" href="team-3.html"><span role="cell" class="when">08:52</span><span role="cell" class="who"><span class="av av-20 agent" aria-hidden="true">I2</span>impl-2 on box-c</span><span role="cell" class="from"><code>192.0.2.40</code> and <code>203.0.113.8</code></span><span role="cell" class="what">Its connection was used from two addresses in a minute, so it was refused. Revoke it on Team if that was not impl-2.</span><span role="cell" class="n"><span class="sr-only">Times: </span>1</span></a>
+    <a class="sec-row" role="row" href="needs-3.html"><span role="cell" class="when">08:30</span><span role="cell" class="who"><span class="av av-20 agent" aria-hidden="true">I2</span>impl-2 on box-c</span><span role="cell" class="from"><code>192.0.2.40</code></span><span role="cell" class="what">Tried to move PB-7: only a person can do this, in the web UI.</span><span role="cell" class="n"><span class="sr-only">Times: </span>3</span></a>
+    <a class="sec-row" role="row" href="#"><span role="cell" class="when">Yesterday 17:02</span><span role="cell" class="who"><span class="av av-20 agent" aria-hidden="true">W1</span>watch-1 on box-w</span><span role="cell" class="from"><code>192.0.2.61</code></span><span role="cell" class="what">Used its session token after the session ended.</span><span role="cell" class="n"><span class="sr-only">Times: </span>2</span></a>
+    <a class="sec-row" role="row" href="#"><span role="cell" class="when">Yesterday 16:40</span><span role="cell" class="who"><span class="av av-20 agent" aria-hidden="true">R1</span>rev-1 on box-r1</span><span role="cell" class="from"><code>192.0.2.52</code></span><span role="cell" class="what">Lint refused a write: rule <code>no-private-keys</code>.</span><span role="cell" class="n"><span class="sr-only">Times: </span>1</span></a>
+    <a class="sec-row" role="row" href="#"><span role="cell" class="when">Yesterday 11:05</span><span role="cell" class="who"><span class="av av-20 person" aria-hidden="true">P</span>pat’s account</span><span role="cell" class="from"><code>192.0.2.15</code></span><span role="cell" class="what">Failed sign-in: wrong password, from an address pat used before.</span><span role="cell" class="n"><span class="sr-only">Times: </span>9</span></a>
+  </div>
+</main>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: the account's sign-in activity">
+  <p class="mock-cap"><b>Your account’s sign-in activity</b>, a section of the account page. After five failed sign-ins in an hour from addresses new to the account, the section opens with a notice saying when and from where, and the view’s one primary is <b>Change password</b>; <b>That was me</b> clears the notice. The list shows the last 30 days: sign-ins, failures grouped by address and minute, and personal token use. An address the account signed in from before passes the sign-in back-off, so someone who knows a handle cannot lock its owner out; the section says so.</p>
+  <div class="screen-frame">
+<header class="appbar">
+  <a class="brand" href="board-3.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: Project A"><span class="ws-tile"><span aria-hidden="true">PA</span></span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main">
+    <a href="needs-3.html" title="2 to decide · 8 to approve · 2 to answer · 4 to unblock · 3 to check">Needs me <span class="count on">19</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board-3.html">Board</a>
+    <a href="team.html">Team</a>
+    <a href="workflow-limits.html">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="#">Grants</a>
+    <a href="security.html">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs-3.html" title="2 to decide · 8 to approve · 2 to answer · 4 to unblock · 3 to check" aria-label="Needs me: 19 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">19</span></a>
+  <button class="btn ghost btn-icon bell" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Notifications"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="btn ghost btn-icon wide-only" type="button" aria-label="Keyboard shortcuts (?)"><svg class="i i-18"><use href="#i-help"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</header>
+<main class="page narrow">
+  <div class="titlebar"><h1>Your account</h1></div>
+  <section class="panel acct-sec" aria-labelledby="signins" id="signins">
+    <div class="panel-head"><svg class="i i-14"><use href="#i-key"/></svg><h2 id="signins">Sign-in activity</h2><span class="end muted">Last 30 days</span></div>
+    <div class="notice warning signin-warn" role="status"><svg class="i"><use href="#i-warning"/></svg><div class="notice-body"><p><b>5 failed sign-ins to your account</b> from <code>198.51.100.23</code>, an address new to you, today 09:12 to 09:14. If that was not you, change your password.</p><div class="acts"><button class="btn primary sm" type="button" aria-haspopup="dialog">Change password</button><button class="btn ghost sm" type="button">That was me</button></div></div></div>
+    <ul class="signin-list">
+      <li class="warn"><svg class="i" aria-hidden="true"><use href="#i-warning"/></svg><span class="st">5 failed sign-ins</span><span class="m"><code>198.51.100.23</code> · new to you · today 09:12 to 09:14</span></li>
+      <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span class="st">Signed in, this browser</span><span class="m"><code>192.0.2.15</code> · today 09:20 · now</span></li>
+      <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span class="st">Signed in</span><span class="m"><code>192.0.2.15</code> · yesterday 08:41</span></li>
+      <li><svg class="i" aria-hidden="true"><use href="#i-key"/></svg><span class="st">Personal token used, lead via token on box-d</span><span class="m"><code>192.0.2.31</code> · yesterday 16:02 · 14 calls</span></li>
+      <li><svg class="i" aria-hidden="true"><use href="#i-close"/></svg><span class="st">1 failed sign-in</span><span class="m"><code>192.0.2.15</code> · used before · Mon 08:39</span></li>
+    </ul>
+    <p class="panel-foot muted">Baton remembers the last 8 addresses you signed in from. From those, a wrong password never locks you out.</p>
+  </section>
+</main>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: the next sign-in says so">
+  <p class="mock-cap"><b>The next sign-in says so.</b> The same failures reach the bell and, once, the first page after you sign in, as a notice that links to your sign-in activity. It goes when you open that, or dismiss it.</p>
+  <div class="screen-frame">
+<header class="appbar">
+  <a class="brand" href="board-3.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: All workspaces"><span class="ws-tile all"><svg class="i"><use href="#i-grid"/></svg></span><span class="ws-name">All workspaces</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main">
+    <a href="needs-3.html" title="2 to decide · 8 to approve · 2 to answer · 4 to unblock · 3 to check" aria-current="page">Needs me <span class="count on">19</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board-3.html">Board</a>
+    <a href="team.html">Team</a>
+    <a href="workflow-limits.html">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="#">Grants</a>
+    <a href="security.html">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs-3.html" title="2 to decide · 8 to approve · 2 to answer · 4 to unblock · 3 to check" aria-label="Needs me: 19 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">19</span></a>
+  <button class="btn ghost btn-icon bell" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Notifications"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="btn ghost btn-icon wide-only" type="button" aria-label="Keyboard shortcuts (?)"><svg class="i i-18"><use href="#i-help"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</header>
+<main class="page narrow">
+  <div class="notice warning" role="status" style="max-width:none"><svg class="i"><use href="#i-warning"/></svg><div class="notice-body"><p><b>5 failed sign-ins to your account</b> while you were away, from an address new to you.</p></div><a class="btn sm" href="#signins" style="margin-left:auto;flex:none">Sign-in activity</a><button class="btn ghost sm btn-icon" type="button" aria-label="Dismiss"><svg class="i i-14"><use href="#i-close"/></svg></button></div>
+  <div class="needs-title"><h1>Needs me</h1></div>
+  <p class="explain"><svg class="i"><use href="#i-info"/></svg>Everything waiting on you, in every workspace you are in. Overdue first; each row opens what it needs.</p>
+  <p class="backdrop-lines" aria-hidden="true">Decide · Approve · Answer · Unblock · Review · Check</p>
+</main>
+  </div>
+</section>
+</body>
+</html>

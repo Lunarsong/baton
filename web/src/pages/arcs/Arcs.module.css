@@ -1,0 +1,197 @@
+/*
+ * The Arcs page (docs/design/arcs/arcs.html, with arcs.css's components):
+ * the focus as lanes of arc rows, the side column (Agents now, Focus
+ * versions, Other workspaces), and Every arc. Every colour is a theme token.
+ */
+.proposal { display: flex; align-items: center; gap: 14px; margin-bottom: 28px; padding: 14px 16px; border: 1px solid var(--accent-edge); border-radius: var(--radius-lg); background: var(--accent-bg); }
+.proposalText { flex: 1; min-width: 0; }
+.proposalText b { font-size: 15px; font-weight: 750; }
+.proposalText p { margin: 2px 0 0; font-size: 14px; line-height: 20px; color: var(--text-muted); }
+@media (max-width: 720px) { .proposal { flex-wrap: wrap; } .proposal > a { flex-basis: 100%; justify-content: center; } }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) var(--ticket-side); gap: 28px; align-items: start; }
+.side { display: grid; gap: 16px; min-width: 0; }
+
+/* ---- The focus: lanes of arc rows (arcs.css .flanes) ---- */
+.lanes { display: grid; gap: 28px; min-width: 0; --arow-cols: 36px minmax(0, 1fr) 160px 16px; }
+.lane { min-width: 0; }
+.laneHead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; margin: 0 0 10px; padding: 0 2px; }
+.laneHead h2 { margin: 0; font-size: 19px; line-height: 26px; font-weight: 850; }
+.rule { font-size: 14px; line-height: 20px; color: var(--text-muted); }
+.end { margin-left: auto; font-size: 13.5px; line-height: 20px; color: var(--text-muted); }
+.body { overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+.cols { display: grid; grid-template-columns: var(--arow-cols); gap: 16px; align-items: center; min-height: 36px; padding: 0 16px; border-bottom: 1px solid var(--border); background: var(--surface-2); font-size: 13px; font-weight: 750; color: var(--text-muted); }
+.cols .ag { text-align: right; }
+.arow { display: grid; grid-template-columns: var(--arow-cols); gap: 4px 16px; align-items: start; min-height: 44px; padding: 14px 16px 15px; border-top: 1px solid var(--border); color: var(--text); text-decoration: none; }
+.cols + .arow, .body > .arow:first-child { border-top: 0; }
+a.arow:hover { background: var(--row-hover); color: var(--text); }
+a.arow:hover .t { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+a.arow:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.rank { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--border); color: var(--text); font-size: 15px; font-weight: 850; font-variant-numeric: tabular-nums; }
+.glyph { background: transparent; color: var(--text-muted); }
+.unranked { font-size: 16px; font-weight: 600; color: var(--text-faint); }
+.main { display: grid; gap: 7px; min-width: 0; }
+.title { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 10px; min-width: 0; font-size: 16px; line-height: 22px; font-weight: 800; }
+.title .t { min-width: 0; overflow-wrap: anywhere; }
+.by { font-size: 13px; font-weight: 600; color: var(--text-muted); }
+.tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+/* On a phone, the hint that wraps under the words sits 3 pixels lower, so
+   the words' 44-pixel target (13 pixels under them) ends above the hint's,
+   which reaches down (Tip below). */
+@media (max-width: 699px) {
+  .tags { row-gap: 9px; }
+}
+.facts { margin: 0; font-size: 14px; line-height: 20px; color: var(--text-muted); }
+.facts b { color: var(--text); font-weight: 750; }
+.date { display: flex; align-items: flex-start; gap: 7px; font-size: 14px; line-height: 20px; color: var(--text-muted); }
+.date > svg { flex: none; margin-top: 2px; }
+.agents { display: grid; justify-items: end; align-content: start; gap: 4px; padding-top: 2px; font-size: 13px; line-height: 18px; color: var(--text-muted); text-align: right; }
+.agents .n { color: var(--text); font-weight: 750; }
+.agents .faint { color: var(--text-faint); font-weight: 650; }
+.chev { align-self: center; color: var(--text-faint); }
+.loose .title { font-weight: 750; }
+.sub { padding-top: 0; border-top: 0; }
+.sub .title { font-size: 15px; line-height: 21px; }
+.subMark { justify-self: end; width: 14px; height: 16px; margin-top: 1px; border-left: 1.5px solid var(--border-strong); border-bottom: 1.5px solid var(--border-strong); border-bottom-left-radius: 5px; }
+.split { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 16px 0 68px; border-top: 1px dashed var(--border-strong); background: var(--surface-2); font-size: 13px; font-weight: 750; color: var(--text-muted); }
+.fold { display: flex; align-items: flex-start; gap: 10px; padding: 12px 16px 13px 68px; border-top: 1px solid var(--border); font-size: 14px; line-height: 20px; color: var(--text-muted); }
+.fold > svg { flex: none; margin-top: 2px; }
+.fold b { color: var(--text); font-weight: 750; }
+/* Agents' ideas (R347): the fold's quiet list, an idea a line, its actions at the line's end. */
+.ideas { flex: 1; min-width: 0; }
+.ideas p { margin: 0; }
+.ideas ul { display: grid; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
+.ideas li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; min-height: 32px; }
+.ideas li > span { min-width: 0; }
+.ideas li > :not(span) { display: inline-flex; gap: 6px; }
+/* A row with an action: its title's link covers the row, and the action sits above it. */
+.acted { position: relative; }
+.acted:hover { background: var(--row-hover); }
+.acted:hover .t { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.rowLink { color: var(--text); text-decoration: none; }
+.rowLink::after { content: ''; position: absolute; inset: 0; }
+.rowLink:focus-visible { outline: none; }
+.rowLink:focus-visible::after { outline: 2px solid var(--accent); outline-offset: -2px; }
+.acted .agents > button { position: relative; z-index: 1; }
+/* Finished recently (R409): the focus's closed end, an arc a line, who finished it and when at the line's end. */
+.finished { margin: 0; }
+.finishedList { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 14px; line-height: 20px; }
+.finishedList li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; min-height: 32px; padding: 6px 0; border-top: 1px solid var(--border); }
+.finishedList li:first-child { border-top: 0; }
+.finishedList a { min-width: 0; color: var(--text); text-decoration: none; }
+.finishedList a:hover { text-decoration: underline; }
+.finishedBy { color: var(--text-muted); white-space: nowrap; }
+.finishedRest { margin: 8px 0 0; font-size: 13px; line-height: 18px; color: var(--text-muted); }
+.emptyLane { margin: 0; padding: 14px 16px; font-size: 14px; line-height: 20px; color: var(--text-muted); }
+.release { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: 14px; line-height: 20px; color: var(--text-muted); }
+.release b { color: var(--text); font-size: 15px; font-weight: 800; }
+
+/* ---- An arc's progress and its hill (arcs.css .arc-progress, .hill) ---- */
+.progress { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; margin: 0; padding: 0; list-style: none; font-size: 14px; line-height: 20px; color: var(--text-muted); }
+.progress li { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.progress b { color: var(--text); font-weight: 800; font-variant-numeric: tabular-nums; }
+.hill { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; line-height: 18px; font-weight: 750; color: var(--text-muted); white-space: nowrap; }
+/* The hint beside the state (R410): what changed since you looked, in the accent with a dot; when it last changed, muted. A changed ticket's "changed" on the arc page. */
+.since { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; line-height: 18px; font-weight: 700; color: var(--accent); white-space: nowrap; }
+.dot { display: inline-block; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.recent { font-size: 13px; line-height: 18px; color: var(--text-muted); white-space: nowrap; }
+.changedDot { display: inline-flex; align-items: center; gap: 5px; margin-left: 8px; font-size: 12px; line-height: 16px; font-weight: 700; color: var(--accent); white-space: nowrap; vertical-align: 1px; }
+
+/* ---- Capacity and who holds what (arcs.css .cap-meter, .agent-row) ---- */
+.cap { display: grid; gap: 8px; padding: 14px 16px; }
+.slots { display: grid; grid-template-columns: repeat(var(--places, 4), minmax(0, 1fr)); gap: 4px; }
+.slot { height: 10px; border-radius: 3px; box-shadow: inset 0 0 0 1.5px var(--border-strong); }
+.work { background: var(--text-muted); box-shadow: none; }
+.finishing { background: repeating-linear-gradient(135deg, var(--text-muted) 0 2px, transparent 2px 5px); box-shadow: inset 0 0 0 1.5px var(--text-muted); }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 18px; color: var(--text-muted); }
+.legend li { display: inline-flex; align-items: center; gap: 6px; }
+.legend .slot { width: 12px; height: 8px; border-radius: 2px; }
+.legend b { color: var(--text); font-weight: 750; }
+.agentRow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 3px 10px; align-items: center; padding: 11px 16px 12px; border-top: 1px solid var(--border); }
+.agentRow .h { font-size: 14px; font-weight: 750; }
+/* How long the claim has run (arcs.css .agent-row .dur): at the row's end. */
+.agentRow .dur { font-size: 12.5px; color: var(--text-muted); white-space: nowrap; }
+/* The page's name with Live beside it, as the board's title row has it. */
+.titleLive { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+.allVersions { margin: 0; padding: 0 16px 12px; font-size: 12.5px; color: var(--text-muted); }
+.agentRow .on { grid-column: 2 / -1; min-width: 0; font-size: 13.5px; line-height: 19px; color: var(--text-muted); overflow-wrap: anywhere; }
+.agentRow .on a { color: var(--text); font-weight: 650; text-decoration: none; }
+.agentRow .on a:hover { text-decoration: underline; }
+/* The held ticket's link is its whole row, a 44-pixel target (R279, B-S4). */
+.agentRow { position: relative; }
+.agentRow .dur { position: relative; z-index: 1; }
+.agentRow .on a::after { content: ''; position: absolute; inset: 0; }
+.agentRow .on a:focus-visible { outline: none; }
+.agentRow .on a:focus-visible::after { outline: 2px solid var(--focus); outline-offset: -2px; }
+.sideFoot { display: grid; gap: 8px; margin: 0; padding: 12px 16px 14px; border-top: 1px solid var(--border); font-size: 13.5px; line-height: 19px; color: var(--text-muted); }
+.sideFoot p { margin: 0; }
+.sideFoot b { color: var(--text); font-weight: 750; }
+.versions { margin: 0; padding: 0; list-style: none; }
+.versions li { display: grid; gap: 3px; padding: 11px 16px 12px; border-top: 1px solid var(--border); font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
+.versions li:first-child { border-top: 0; }
+.meta { font-size: 12.5px; line-height: 17px; color: var(--text-muted); }
+.meta b { color: var(--text); font-weight: 750; }
+.whoSets { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; gap: 6px 10px; margin: 0; padding: 10px 16px 12px; border-top: 1px solid var(--border); font-size: 13.5px; line-height: 19px; color: var(--text-muted); }
+.whoSets .eyebrow { grid-column: 1 / -1; color: var(--text); font-weight: 750; }
+.whoSets b { color: var(--text); font-weight: 750; }
+.wsLine { display: flex; align-items: center; gap: 10px; padding: 12px 16px 4px; font-size: 14px; }
+.wsLine b { font-weight: 800; }
+.wsLine .v { margin-left: auto; color: var(--text-muted); text-align: right; }
+.wsHint { margin: 0; padding: 2px 16px 12px; font-size: 13px; line-height: 18px; color: var(--text-faint); }
+
+/* ---- Every arc: one table, the focus's order first ---- */
+.every { margin-top: 44px; }
+.everyHead { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: 12px; }
+.everyHead h2 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 19px; line-height: 26px; font-weight: 850; }
+.search { width: 260px; margin-left: auto; }
+.table { overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+.trow { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 176px 150px 132px 118px; gap: 16px; align-items: center; min-height: 54px; padding: 8px 16px; border-top: 1px solid var(--border); color: var(--text); text-decoration: none; font-size: 14px; }
+.headrow { min-height: 40px; border-top: 0; background: var(--surface-2); font-size: 13px; font-weight: 750; color: var(--text-muted); }
+a.trow:hover { background: var(--row-hover); color: var(--text); }
+a.trow:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.tarc { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-width: 0; }
+.tarc .t { font-size: 15px; font-weight: 750; overflow-wrap: anywhere; }
+/* The state, then its hill's words on a line under it: the words would wrap mid-phrase beside it (R410). */
+.tstate { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; font-weight: 700; }
+.tstate .s { color: var(--text-muted); font-weight: 600; }
+.tstate .plain { height: auto; padding: 0; background: none; box-shadow: none; }
+.tfocus, .ttix { color: var(--text-muted); }
+.tfocus b { color: var(--text); font-weight: 750; }
+.twhen { color: var(--text-faint); font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lbl { display: none; }
+.closed .t { color: var(--text-muted); }
+.tsub .tarc { padding-left: 26px; }
+.tsub .tarc::before { content: ''; position: absolute; margin: 2px 0 0 -24px; width: 12px; height: 12px; border-left: 1.5px solid var(--border-strong); border-bottom: 1.5px solid var(--border-strong); border-bottom-left-radius: 4px; }
+.none { padding: 16px; color: var(--text-muted); }
+
+@media (max-width: 1099px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .side { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}
+@media (max-width: 999px) {
+  .trow { grid-template-columns: minmax(0, 1fr) 160px 128px 110px; }
+  .trow .ttix { display: none; }
+}
+@media (max-width: 699px) {
+  .lanes { --arow-cols: 32px minmax(0, 1fr); }
+  .end { margin-left: 0; flex-basis: 100%; }
+  .cols { display: flex; padding: 0 14px; }
+  .cols > :not(.ag) { display: none; }
+  .arow { gap: 8px 12px; padding: 14px 14px 15px; }
+  .agents { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; justify-items: start; gap: 6px 8px; padding-top: 0; text-align: left; }
+  .chev { display: none; }
+  .split, .fold { padding-left: 58px; }
+  .proposal { margin-bottom: 24px; }
+  .side { grid-template-columns: minmax(0, 1fr); }
+  .layout { gap: 24px; }
+  .every { margin-top: 36px; }
+  .search { width: 100%; margin-left: 0; }
+  .headrow { display: none; }
+  .trow { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; padding: 12px 14px; }
+  .trow .tarc { grid-column: 1 / -1; }
+  .tsub .tstate, .tsub .tfocus { padding-left: 26px; }
+  .trow .tstate { grid-column: 1; }
+  .trow .twhen { grid-column: 2; grid-row: 2; }
+  .trow .tfocus { grid-column: 1 / -1; }
+  .trow .tfocus .lbl { display: inline; }
+  .trow .ttix { display: none; }
+}

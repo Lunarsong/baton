@@ -1,0 +1,33 @@
+# Guard cases for reading uploads (slice 4 plan, sections 4 and 7; ruling
+# 33): each guard switched off, and the test that must then fail.
+# scripts/guard-check.sh discovers this file.
+#
+# EXPECT ENGINE GUARDS PACKAGE TEST
+
+fail none decode_utf16 ./internal/decode TestReadText/utf-16le_by_its_shape
+fail none decode_utf16 ./internal/decode TestReadText/utf-16be_with_its_mark
+fail none decode_charset ./internal/decode TestReadText/declared_latin-1
+fail none archive_members ./internal/decode TestArchives/zip_of_a_log_and_a_picture
+fail none archive_members ./internal/decode TestArchives/gzip_of_a_log
+fail none image_metadata ./internal/decode TestImageMetadata/jpeg_EXIF
+fail none image_containers ./internal/decode TestImageMetadata/jpeg_MakerNote
+fail none image_containers ./internal/decode TestImageMetadata/png_unknown_chunk
+fail none image_location ./internal/decode TestImageMetadata/jpeg_EXIF_GPS
+fail none image_location ./internal/decode TestImageMetadata/jpeg_XMP_GPS
+fail none image_embedded ./internal/decode TestImageMetadata/EXIF_thumbnail
+fail none image_embedded ./internal/decode TestImageMetadata/MPF's_further_images
+fail none image_embedded ./internal/decode TestImageMetadata/JPEG_inside_a_segment
+fail none image_bounds ./internal/decode TestImageBounds/a_51-megapixel_frame
+fail none image_bounds ./internal/decode TestImageBounds/101_frames
+fail none image_frame_area ./internal/decode TestImageBounds/frames_summing_past_100_megapixels
+fail none image_meta_caps ./internal/decode TestImageBounds/a_zTXt_bomb
+fail none image_meta_caps ./internal/decode TestImageBounds/chunks_past_4_MB_together
+fail none decode_charset_list ./internal/decode TestTextIsTheStoredBytes/declared_shift_jis_refused
+fail none decode_replacement ./internal/decode TestTextIsTheStoredBytes/utf-16_with_an_unpaired_surrogate
+fail none decode_replacement ./internal/decode TestTextIsTheStoredBytes/a_byte_windows-874_cannot_decode
+fail none decode_raw_view ./internal/decode TestTextIsTheStoredBytes/ascii_after_utf-16_with_its_mark
+fail none image_embedded ./internal/decode TestImageMetadata/the_rest_of_a_cropped_PNG_after_IEND
+fail none image_location ./internal/decode TestImageMetadata/png_raw_profile_exif_GPS
+fail none image_location ./internal/decode TestImageMetadata/png_XMP_drone
+fail none page_paths ./internal/decode TestPage
+fail none page_types ./internal/decode TestPage

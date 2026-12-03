@@ -1,0 +1,81 @@
+# Guard cases for the redaction lint: each guard switched off, and the test
+# that must then fail. scripts/guard-check.sh discovers this file;
+# TestGuardCases runs the same cases (go test -tags guardtest ./internal/lint).
+#
+# The lint is pure, so ENGINE is "none": a case runs the test (or the subtest
+# it names) itself, with no engine subtest below it.
+#
+# EXPECT ENGINE GUARDS PACKAGE TEST
+
+# Appendix D1: each default rule finds its fixtures.
+fail none lint_home_path ./internal/lint TestRules/home-path/match
+fail none lint_abs_path ./internal/lint TestRules/abs-path/match
+fail none lint_file_url ./internal/lint TestRules/file-url/match
+fail none lint_user_name ./internal/lint TestRules/user-name/match
+fail none lint_email ./internal/lint TestRules/email/match
+fail none lint_url_credentials ./internal/lint TestRules/url-credentials/match
+fail none lint_auth_header ./internal/lint TestRules/auth-header/match
+fail none lint_token_baton ./internal/lint TestRules/token-baton/match
+fail none lint_private_key ./internal/lint TestRules/private-key/match
+fail none lint_jwt ./internal/lint TestRules/jwt/match
+fail none lint_secret_entropy ./internal/lint TestRules/secret-entropy/match
+
+# Each rule stands alone: with home-path off, user-name still finds the
+# account name in a home path, and abs-path still leaves home paths alone.
+pass none lint_home_path ./internal/lint TestRulesStandAlone
+fail none lint_user_name ./internal/lint TestRulesStandAlone
+fail none lint_abs_path ./internal/lint TestRulesStandAlone
+
+# D1: paths with JSON-escaped separators.
+fail none lint_json_escaped ./internal/lint TestJSONEscapedSeparators
+fail none lint_json_escaped ./internal/lint TestRules/home-path/match
+
+# D1's Passes column and the near-misses: each exemption is what lets its
+# near-misses through.
+fail none lint_path_boundary ./internal/lint TestRules/abs-path/pass
+fail none lint_path_boundary ./internal/lint TestRules/home-path/pass
+fail none lint_universal_paths ./internal/lint TestRules/abs-path/pass
+fail none lint_reserved_domains ./internal/lint TestRules/email/pass
+fail none lint_reserved_domains ./internal/lint TestD1PassesColumn
+fail none lint_placeholders ./internal/lint TestRules/url-credentials/pass
+fail none lint_placeholders ./internal/lint TestRules/auth-header/pass
+fail none lint_keyword_near ./internal/lint TestRules/secret-entropy/pass
+fail none lint_keyword_near ./internal/lint TestD1PassesColumn
+fail none lint_hex_passes ./internal/lint TestRules/secret-entropy/pass
+fail none lint_words ./internal/lint TestRules/secret-entropy/pass
+fail none lint_words ./internal/lint TestIdentifiersNearKeywordsPass
+fail none lint_one_match_per_secret ./internal/lint TestRules/token-baton/match
+fail none lint_one_match_per_secret ./internal/lint TestTokenMatchesMasked
+
+# D2: which fields run which rules.
+fail none lint_identifier_rules ./internal/lint TestClasses/identifier
+fail none lint_other_classes ./internal/lint TestClasses/json-and-unclassified
+fail none lint_secret_exempt ./internal/lint TestClasses/secret
+
+# D4: what a refusal carries.
+fail none lint_char_offsets ./internal/lint TestOffsetsInCharacters
+fail none lint_mask ./internal/lint TestTokenMatchesMasked
+fail none lint_echo_mask ./internal/lint TestNoSecretEchoed/match
+fail none lint_fix_echo ./internal/lint TestNoSecretEchoed/fix
+fail none lint_cap ./internal/lint TestSummariseCapsAt20WithCounts
+fail none lint_counts_all ./internal/lint TestSummariseCapsAt20WithCounts
+
+# Slice 4 (slice 4 plan, section 4; appendix D3): known-key-prefix finds its
+# fixtures; a confidential rule's match never carries its text; no allow
+# entry covers token-baton.
+fail none lint_known_key_prefix ./internal/lint TestRules/known-key-prefix/match
+fail none lint_confidential ./internal/lint TestConfidentialNeverToTokens/confidential
+fail none allow_not_token ./internal/lint TestConfidentialNeverToTokens/token
+# Host marks (R209, BAT-29): a path in an accepted mark passes the path
+# rules; a marked home path is stored with its home variable.
+fail none lint_host_mark ./internal/lint TestHostMarks/a_marked_path_passes
+fail none lint_mark_rewrite ./internal/lint TestStoreMarks
+fail none lint_mark_alone ./internal/lint TestHostMarks/a_mark_holds_one_path_alone
+fail none lint_mark_code ./internal/lint TestMarksInCode
+fail none lint_mark_escaped ./internal/lint TestMarksEscaped
+# A home path's matches share one fix; an allow entry never lets a secret
+# pass.
+fail none lint_home_one_fix ./internal/lint TestHomePathOneFix
+fail none lint_allow_secret ./internal/lint TestAllowNeverSecret
+# c:/Users/NAME/x is one home path, not also /Users/NAME/x inside it.
+fail none lint_home_overlap ./internal/lint TestHomePathOverlap

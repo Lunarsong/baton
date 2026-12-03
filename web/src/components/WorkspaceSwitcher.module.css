@@ -1,0 +1,168 @@
+/*
+ * The blend's workspace switcher (.ws) and its list (.ws-list, .ws-opt):
+ * the tile, the name and an up-down arrow on no box until hovered; its
+ * list under it on --elev-2, its rows sharing three columns (the tiles, as
+ * wide as the widest key, which stays whole; the names, all starting at
+ * one x; the check).
+ */
+.box {
+  position: relative;
+  min-width: 0;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  /* As narrow as the bar leaves it: the name gives way first. */
+  max-width: min(260px, 100%);
+  height: var(--control-h);
+  padding: 0 var(--space-2) 0 6px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 750;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.button:hover:not(:disabled),
+.button[aria-expanded='true'] {
+  background: var(--surface-2);
+}
+
+.button:disabled {
+  cursor: default;
+}
+
+/* None chosen: the placeholder's words muted (account.html's .ws.none). */
+.muted .name {
+  color: var(--text-muted);
+  font-weight: 650;
+}
+
+.name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.arrow {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.list {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 30;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) 14px;
+  gap: 2px 10px;
+  width: max-content;
+  min-width: 240px;
+  max-width: min(320px, calc(100vw - 24px));
+  max-height: min(60vh, 420px);
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--elev-2);
+  list-style: none;
+}
+
+.list[hidden] {
+  display: none;
+}
+
+/* A row: 36 pixels with a mouse, 44 on a phone or a touch screen, at 14
+   and 650. */
+.option {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  justify-items: start;
+  min-height: var(--control-h);
+  padding: 0 10px 0 var(--space-2);
+  border-radius: var(--radius-xs);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+/* The option the arrows or the pointer are on. */
+.active {
+  background: var(--surface-2);
+}
+
+.optionName {
+  justify-self: stretch;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.option[aria-selected='true'] {
+  font-weight: 750;
+}
+
+/* Forced colours drop the fill: the row the arrows or the pointer are on
+   takes the system's highlight with its text in the highlight's text
+   colour, as a native list's row does (its words drawn without the plate
+   forced colours put behind text, which would hide them), its tile drawn
+   as every row's; the chosen row keeps its tick and the kit's highlight
+   edge. */
+@media (forced-colors: active) {
+  .active {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .active .check {
+    color: HighlightText;
+  }
+
+  .active > :first-child {
+    forced-color-adjust: auto;
+  }
+
+  .option[aria-selected='true'] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
+.check {
+  flex: none;
+  color: var(--text-muted);
+}
+
+
+/* A phone: the tile and the arrow, as the blend's phone bar draws them;
+   the name is in the button's name and in the list. */
+@media (max-width: 699px) {
+  .button {
+    height: 44px;
+    padding: 0 var(--space-2);
+  }
+
+  .name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+}

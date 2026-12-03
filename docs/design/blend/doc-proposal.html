@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A proposed edit to a document · Blend</title>
+<script src="switcher.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Nunito+Sans:ital,opsz,wght@0,6..12,400..900;1,6..12,400..600&display=swap">
+<link rel="stylesheet" href="palettes/a.css">
+<link rel="stylesheet" href="palettes/b.css">
+<link rel="stylesheet" href="palettes/c.css">
+<link rel="stylesheet" href="palettes/d.css">
+<link rel="stylesheet" href="palettes/f.css">
+<link rel="stylesheet" href="palettes/g.css">
+<link rel="stylesheet" href="palettes/warm.css">
+<link rel="stylesheet" href="blend.css">
+<link rel="stylesheet" href="slice-4.css">
+<link rel="stylesheet" href="design-docs.css">
+<meta name="description" content="An agent's proposed edit to a design document, reviewed from its diff as 2d's workflow proposals are: side by side on a wide screen and in the text on a phone by default, with a toggle between the two; what approving does; a version saved meanwhile; an edit that no longer applies; approving with Undo and Deny asking why; and who may approve: a person who may write, or an agent at Edit and approve, never on an edit it proposed.">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-agent" viewBox="0 0 16 16"><rect x="3" y="5" width="10" height="8" rx="2"/><path d="M8 2.5V5M6 9h.01M10 9h.01"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 16 16"><path d="M4 11V7.5a4 4 0 0 1 8 0V11l1.5 1.5h-11z"/><path d="M6.5 14h3"/></symbol>
+    <symbol id="i-check" viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 16 16"><path d="M6 3.5l4.5 4.5L6 12.5"/></symbol>
+    <symbol id="i-chev-down" viewBox="0 0 16 16"><path d="M3.5 6l4.5 4.5L12.5 6"/></symbol>
+    <symbol id="i-comment" viewBox="0 0 16 16"><path d="M2.5 4A1.5 1.5 0 0 1 4 2.5h8A1.5 1.5 0 0 1 13.5 4v6a1.5 1.5 0 0 1-1.5 1.5H7L4 14v-2.5A1.5 1.5 0 0 1 2.5 10z"/><path d="M5.5 6h5M5.5 8.5h3"/></symbol>
+    <symbol id="i-history" viewBox="0 0 16 16"><path d="M2.6 8a5.4 5.4 0 1 0 1.6-3.8"/><path d="M2.5 2.4v2.9h2.9"/><path d="M8 5.2v3l2 1.4"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 16 16"><path d="M2.5 9.5L4.2 3.5h7.6l1.7 6v3a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z"/><path d="M2.5 9.5h3l1 1.5h3l1-1.5h3"/></symbol>
+    <symbol id="i-logo" viewBox="0 0 16 16"><path d="M5 11l6.5-6.5" style="stroke-width:2.2"/><circle cx="4.6" cy="11.4" r="1.5" style="fill:currentColor;stroke:none"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 16 16"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></symbol>
+    <symbol id="i-refs" viewBox="0 0 16 16"><circle cx="4" cy="4" r="1.6"/><circle cx="4" cy="12" r="1.6"/><circle cx="12.5" cy="8" r="1.6"/><path d="M5.5 4.6l5.4 2.7M5.5 11.4l5.4-2.7"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 16 16"><path d="M5.5 3.5l-3 3 3 3"/><path d="M2.5 6.5h7a3.5 3.5 0 0 1 0 7H7"/></symbol>
+    <symbol id="i-updown" viewBox="0 0 16 16"><path d="M5 6l3-3 3 3M5 10l3 3 3-3"/></symbol>
+    <symbol id="i-warning" viewBox="0 0 16 16"><path d="M8 2l6.5 11.5h-13z"/><path d="M8 6.5v3M8 11.5v.01"/></symbol>
+  </defs>
+</svg>
+<section class="mock-view" aria-label="Mock-up: the proposed edit, side by side on a wide screen and in the text on a phone">
+  <p class="mock-cap"><b>An agent’s proposed edit, as it opens</b> (BAT-D48). Baton asked plan-1 after PA-D7’s new answer, and plan-1 proposes changes to sections 3 and 5. On a wide screen each changed section shows version 6 and the proposal <b>side by side</b>; on a phone, at 390 pixels, the edit shows <b>in the text</b>, one column. Either way the words taken out are struck through and the words put in underlined, each in its tone and with words for screen readers, and the sections it leaves alone fold to one line. The toggle above the diff switches between the two. The side says what approving does: version 7, the marks it clears, the comment it answers. <b>Approve</b> is the one primary, in the send bar with Deny… and Edit before approving, as 2d’s review has it; it opens from Approve in Needs me and from the document’s line.</p>
+  <div class="screen-frame">
+<header class="appbar">
+  <a class="brand" href="docs.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: Project A"><span class="ws-tile"><span aria-hidden="true">PA</span></span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main">
+    <a href="needs.html" title="2 to decide · 3 to approve · 1 to answer">Needs me <span class="count on">6</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="#">Arcs</a>
+    <a href="board.html">Board</a>
+    <a href="docs.html" aria-current="page">Docs</a>
+    <a href="team.html">Team</a>
+    <a href="workflow-editor.html">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="lint.html">Lint</a>
+    <a href="#">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs.html" aria-label="Needs me: 6 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">6</span></a>
+  <button class="btn ghost btn-icon bell" type="button" aria-label="Notifications"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</header>
+
+<main class="page narrow" id="main">
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="docs.html">Docs</a><svg class="i"><use href="#i-chev"/></svg><a href="doc.html">Guest checkout: the design</a><svg class="i"><use href="#i-chev"/></svg><span aria-current="page">PA-P14</span></nav>
+  <p class="h1-like" style="margin:0 0 6px;font-size:24px;line-height:30px;font-weight:850">PA-P14: sections 3 and 5 after PA-D7’s new answer</p>
+  <p class="p-meta"><span class="who"><span class="av av-20 agent">P1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">plan-1</span><span class="agent-tag">Agent</span></span><span>30 min ago</span><span>proposed against version 6, the current one</span></p>
+  <p class="p-why">PA-D7 is now answered with a link in the receipt email. Section 3 says how a guest uses the link, and section 5 names the ticket that builds it, since PA-43 is done.</p>
+  <div class="rv">
+    <div>
+      <div class="dv-mode"><span aria-hidden="true">Show the edit</span>
+        <fieldset class="seg dv-wide"><legend class="sr-only">Show the edit</legend><label><input type="radio" name="dv1w" checked>Side by side</label><label><input type="radio" name="dv1w">In the text</label></fieldset>
+        <fieldset class="seg dv-phone"><legend class="sr-only">Show the edit</legend><label><input type="radio" name="dv1p">Side by side</label><label><input type="radio" name="dv1p" checked>In the text</label></fieldset></div>
+      <div class="dv-wide">
+        <div class="dd"><div class="dd-h"><span class="n">3</span><b>Finding an order later</b><span class="badge warning">changed</span><span class="end">2 changes</span></div>
+          <div class="sbs"><div><span class="col-h">Version 6, current</span><p>A guest finds an order <del><span class="sr-only">Taken out: </span>with its number and the email used, on the order page, as</del> PA-D7 settled.</p></div>
+            <div><span class="col-h">Proposed by plan-1</span><p>A guest finds an order <ins><span class="sr-only">Put in: </span>from the link in the receipt email, which opens the order without a password, as</ins> PA-D7 settled.</p><p><ins><span class="sr-only">Put in: </span>The link works for 30 days; after that, the order page asks for the email again.</ins></p></div></div></div>
+        <div class="dd"><div class="dd-b same">Sections 1, 2 and 4 are unchanged.</div></div>
+        <div class="dd"><div class="dd-h"><span class="n">5</span><b>Building it</b><span class="badge warning">changed</span><span class="end">1 change</span></div>
+          <div class="sbs"><div><span class="col-h">Version 6, current</span><p>PA-41 builds the guest form, PA-42 the receipt link, and <del><span class="sr-only">Taken out: </span>PA-43 the order page.</del></p></div>
+            <div><span class="col-h">Proposed by plan-1</span><p>PA-41 builds the guest form, PA-42 the receipt link, and <ins><span class="sr-only">Put in: </span>PA-44 the link’s 30 days.</ins></p></div></div></div>
+      </div>
+      <div class="dv-phone">
+      <div class="dd"><div class="dd-h"><span class="n">3</span><b>Finding an order later</b><span class="badge warning">changed</span><span class="end">2 changes</span></div>
+        <div class="dd-b"><div class="prose"><p>A guest finds an order <del><span class="sr-only">Taken out: </span>with its number and the email used, on the order page, as</del> <ins><span class="sr-only">Put in: </span>from the link in the receipt email, which opens the order without a password, as</ins> <a class="ref" href="#"><span class="k">PA-D7</span><span class="st">answered</span></a> settled.</p><p><ins><span class="sr-only">Put in: </span>The link works for 30 days; after that, the order page asks for the email again.</ins></p></div></div></div>
+      <div class="dd"><div class="dd-b same">Sections 1, 2 and 4 are unchanged.</div></div>
+      <div class="dd"><div class="dd-h"><span class="n">5</span><b>Building it</b><span class="badge warning">changed</span><span class="end">1 change</span></div>
+        <div class="dd-b"><div class="prose"><p><a class="ref" href="#"><span class="k">PA-41</span><span class="st">Done</span></a> builds the guest form, <a class="ref" href="#"><span class="k">PA-42</span><span class="st">In progress</span></a> the receipt link, and <del><span class="sr-only">Taken out: </span><a class="ref" href="#"><span class="k">PA-43</span><span class="st">Done</span></a> the order page.</del> <ins><span class="sr-only">Put in: </span><a class="ref" href="#"><span class="k">PA-44</span><span class="st">Ready</span></a> the link’s 30 days.</ins></p></div></div></div>
+      </div>
+      <p class="dd-key"><span><del>struck</del> taken out</span><span><ins>underlined</ins> put in</span></p>
+    </div>
+    <div class="rv-side">
+      <section aria-labelledby="fx-h"><h3 id="fx-h" class="side-h" style="padding:0">What approving does</h3>
+        <ul class="fx">
+          <li><svg class="i"><use href="#i-history"/></svg><span>Saves version 7, from PA-P14, with plan-1 as its author and you as its approver.</span></li>
+          <li><svg class="i"><use href="#i-check"/></svg><span>Clears “needs updating” on sections 3 and 5.</span></li>
+          <li><svg class="i"><use href="#i-comment"/></svg><span>Links lead’s comment on section 3 to the change; you choose whether to resolve it.</span></li>
+        </ul></section>
+      <section aria-labelledby="who-h"><h3 id="who-h" class="side-h" style="padding:0">Names it adds</h3>
+        <ul class="fx"><li><svg class="i"><use href="#i-refs"/></svg><span><a class="key" href="#">PA-44</a>, in section 5. A change to it will mark the section.</span></li></ul></section>
+    </div>
+  </div>
+  <div class="sendbar docked round">
+    <div class="send-row"><div class="send-text"><b>Approve PA-P14</b><span>Saves version 7 of Guest checkout: the design</span></div><button class="btn" type="button">Edit before approving</button><button class="btn" type="button" aria-haspopup="true">Deny…</button><button class="btn primary" type="button">Approve</button></div>
+  </div>
+</main>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: the toggle switched, in the text on a wide screen and side by side on a phone">
+  <p class="mock-cap"><b>The toggle switched</b> (BAT-D48). On a wide screen the edit now shows <b>in the text</b>, one column, as a phone shows it by default. On a phone it now shows <b>side by side</b>, which stacks version 6 above the proposal, each with its heading. The rest of the review is the first view’s.</p>
+  <div class="screen-frame"><div class="page narrow">
+    <div class="dv-mode"><span aria-hidden="true">Show the edit</span>
+      <fieldset class="seg dv-wide"><legend class="sr-only">Show the edit</legend><label><input type="radio" name="dv2w">Side by side</label><label><input type="radio" name="dv2w" checked>In the text</label></fieldset>
+      <fieldset class="seg dv-phone"><legend class="sr-only">Show the edit</legend><label><input type="radio" name="dv2p" checked>Side by side</label><label><input type="radio" name="dv2p">In the text</label></fieldset></div>
+    <div class="dv-wide">
+      <div class="dd"><div class="dd-h"><span class="n">3</span><b>Finding an order later</b><span class="badge warning">changed</span><span class="end">2 changes</span></div>
+        <div class="dd-b"><div class="prose"><p>A guest finds an order <del><span class="sr-only">Taken out: </span>with its number and the email used, on the order page, as</del> <ins><span class="sr-only">Put in: </span>from the link in the receipt email, which opens the order without a password, as</ins> PA-D7 settled.</p><p><ins><span class="sr-only">Put in: </span>The link works for 30 days; after that, the order page asks for the email again.</ins></p></div></div></div>
+      <div class="dd"><div class="dd-b same">Sections 1, 2 and 4 are unchanged.</div></div>
+      <div class="dd"><div class="dd-h"><span class="n">5</span><b>Building it</b><span class="badge warning">changed</span><span class="end">1 change</span></div>
+        <div class="dd-b"><div class="prose"><p>PA-41 builds the guest form, PA-42 the receipt link, and <del><span class="sr-only">Taken out: </span>PA-43 the order page.</del> <ins><span class="sr-only">Put in: </span>PA-44 the link’s 30 days.</ins></p></div></div></div>
+    </div>
+    <div class="dv-phone">
+    <div class="dd"><div class="dd-h"><span class="n">3</span><b>Finding an order later</b><span class="badge warning">changed</span><span class="end">2 changes</span></div>
+      <div class="sbs"><div><span class="col-h">Version 6, current</span><p>A guest finds an order <del><span class="sr-only">Taken out: </span>with its number and the email used, on the order page, as</del> PA-D7 settled.</p></div>
+        <div><span class="col-h">Proposed by plan-1</span><p>A guest finds an order <ins><span class="sr-only">Put in: </span>from the link in the receipt email, which opens the order without a password, as</ins> PA-D7 settled.</p><p><ins><span class="sr-only">Put in: </span>The link works for 30 days; after that, the order page asks for the email again.</ins></p></div></div></div>
+    <div class="dd"><div class="dd-h"><span class="n">5</span><b>Building it</b><span class="badge warning">changed</span><span class="end">1 change</span></div>
+      <div class="sbs"><div><span class="col-h">Version 6, current</span><p>PA-41 builds the guest form, PA-42 the receipt link, and <del>PA-43 the order page.</del></p></div>
+        <div><span class="col-h">Proposed by plan-1</span><p>PA-41 builds the guest form, PA-42 the receipt link, and <ins>PA-44 the link’s 30 days.</ins></p></div></div></div>
+    </div>
+  </div></div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: a version saved meanwhile, and an edit that no longer applies">
+  <p class="mock-cap"><b>A version saved after the proposal</b> (every save is a version, BAT-D49) says so, and the diff is against the current version, as 2d’s review does. <b>When the section itself changed</b>, the edit no longer applies: the review shows both and asks plan-1 to propose again; Approve is off and says why.</p>
+  <div class="screen-frame"><div class="page narrow" style="display:grid;gap:14px">
+    <div class="notice warning" style="max-width:none"><svg class="i"><use href="#i-warning"/></svg><div class="notice-body"><p><b>The document changed after this was proposed:</b> pat saved version 7, which changes section 2 only. The changes below are against version 7.</p></div></div>
+    <div class="notice danger" style="max-width:none"><svg class="i"><use href="#i-warning"/></svg><div class="notice-body"><p><b>Section 3 changed after this was proposed.</b> lead saved version 8, which rewrites the sentence plan-1 changes, so this edit no longer applies. plan-1 can propose it again against version 8.</p></div></div>
+    <div class="sendbar docked round" style="margin-top:0">
+      <div class="send-row"><div class="send-text"><b>PA-P14 no longer applies</b><span>Section 3 is now version 8’s</span></div><button class="btn" type="button" aria-haspopup="true">Deny…</button><button class="btn primary" type="button">Ask plan-1 to propose again</button></div>
+    </div>
+  </div></div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: approving, and Deny asking why">
+  <p class="mock-cap"><b>Approving</b> counts down in the send bar with Undo and Send now, as every send does. <b>Deny…</b> opens a reason field above the bar, and the bar’s primary becomes Deny, off until the field has words; plan-1 reads the reason.</p>
+  <div class="screen-frame"><div class="page narrow" style="display:grid;gap:14px">
+    <div class="sendbar docked round" role="status" style="margin-top:0">
+      <div class="progress" aria-hidden="true"><span style="width:70%"></span></div>
+      <div class="send-row"><div class="send-text"><b>Approving in 7 s</b><span>PA-P14 · version 7 of Guest checkout: the design</span></div><button class="btn" type="button"><svg class="i i-14"><use href="#i-undo"/></svg>Undo</button><button class="btn primary" type="button">Send now</button></div>
+    </div>
+    <div class="panel" style="overflow:hidden">
+      <div style="padding:12px 16px"><label class="field"><span class="lbl">Why deny PA-P14?</span><textarea class="textarea" rows="2" placeholder="plan-1 reads this with the denial"></textarea></label></div>
+      <div class="sendbar" style="position:static;box-shadow:none"><div class="send-row"><div class="send-text"><b>Deny PA-P14</b><span>A reason is needed</span></div><button class="btn" type="button">Cancel</button><button class="btn primary" type="button" disabled>Deny</button></div></div>
+    </div>
+  </div></div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: who may approve, and an agent's own edit">
+  <p class="mock-cap"><b>Who may approve</b> (BAT-D52). Any person who may write in the workspace approves an agent’s edit, as in the first view’s send bar. An agent at <b>Edit and approve</b>, the arcs permission’s agent level, may approve one too, for plans and reviews agents write; it needs no permission of its own. <b>An agent never approves an edit it proposed.</b> A member who may only read sees the bar below and can still comment. Every approval is recorded with its approver and, for an agent, its session; the history shows it.</p>
+  <div class="screen-frame"><div class="page narrow" style="display:grid;gap:14px">
+    <div class="sendbar docked round" style="margin-top:0"><div class="send-row"><div class="send-text"><b>You can comment on PA-P14</b><span>Approving needs write in Project A; you may read</span></div><button class="btn primary" type="button"><svg class="i i-14"><use href="#i-comment"/></svg>Comment</button></div></div>
+    <div class="term-wrap">
+<pre><span class="c">$ baton call doc.save proposal=PA-P14</span>    <span class="c"># plan-1, which proposed it</span>
+refused: 403 own_proposal
+  plan-1 proposed PA-P14, so another approver approves it:
+  a person who may write, or an agent at Edit and approve.
+
+<span class="c">$ baton call doc.save proposal=PA-P9</span>     <span class="c"># review-1, at Edit and approve</span>
+approved PA-P9: Guest checkout: the design, version 5
+  recorded with review-1 and its session s_…7RMA</pre></div>
+  </div></div>
+</section>
+</body>
+</html>

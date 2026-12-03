@@ -1,0 +1,35 @@
+with-postgres: postgres (PostgreSQL) 17.11 (Homebrew) on port 28268, socket in a temporary directory, -c wal_sync_method=fsync_writethrough
+?   	baton/cmd/baton	[no test files]
+ok  	baton/internal/api	10.876s
+ok  	baton/internal/apitest	13.313s
+ok  	baton/internal/app	1.893s
+ok  	baton/internal/auth	5.053s
+ok  	baton/internal/canon	1.937s
+?   	baton/internal/check	[no test files]
+ok  	baton/internal/cli	30.330s
+ok  	baton/internal/client	3.159s
+ok  	baton/internal/clock	3.336s
+?   	baton/internal/config	[no test files]
+ok  	baton/internal/core	133.502s
+?   	baton/internal/deps	[no test files]
+ok  	baton/internal/feed	77.725s
+?   	baton/internal/guard	[no test files]
+ok  	baton/internal/httpapi	65.390s
+ok  	baton/internal/identity	120.978s
+ok  	baton/internal/lint	6.238s
+ok  	baton/internal/problem	4.496s
+ok  	baton/internal/registry	4.251s
+ok  	baton/internal/secevent	19.988s
+ok  	baton/internal/seed	24.546s
+ok  	baton/internal/store	41.757s
+?   	baton/internal/store/migrations	[no test files]
+?   	baton/internal/testenv	[no test files]
+ok  	baton/internal/ticket	117.409s
+ok  	baton/internal/watermark	4.977s
+ok  	baton/internal/workflow	2.729s
+ok  	baton/internal/workspace	60.884s
+ok  	baton/tools/checknames	19.454s
+ok  	baton/tools/openapi	1.467s
+?   	baton/tools/soak	[no test files]
+?   	baton/web	[no test files]
+exit=0

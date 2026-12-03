@@ -1,0 +1,73 @@
+# Guard cases for items (slice 2c plan, sections 4 and 7; F1, F2): each
+# guard switched off, and the API test that must then fail.
+# scripts/guard-check.sh discovers this file.
+#
+# EXPECT ENGINE GUARDS PACKAGE TEST
+
+fail sqlite item_owner ./internal/item TestItemTickAuthority
+fail postgres item_owner ./internal/item TestItemTickAuthority
+fail sqlite item_assumed ./internal/item TestItemTickAuthority
+fail postgres item_assumed ./internal/item TestItemTickAuthority
+fail sqlite no_open_items ./internal/item TestOpenItemsBlock
+fail postgres no_open_items ./internal/item TestOpenItemsBlock
+fail sqlite items_count ./internal/item TestOpenItemsBlock
+fail postgres items_count ./internal/item TestOpenItemsBlock
+fail sqlite items_unverified ./internal/item TestUnverifiedDoneBlocks
+fail postgres items_unverified ./internal/item TestUnverifiedDoneBlocks
+fail sqlite item_identical ./internal/item TestIdenticalItemReturned
+fail postgres item_identical ./internal/item TestIdenticalItemReturned
+fail sqlite item_similar ./internal/item TestSimilarItemHint
+fail postgres item_similar ./internal/item TestSimilarItemHint
+fail sqlite close_drops_items ./internal/item TestCloseDropsItems
+fail postgres close_drops_items ./internal/item TestCloseDropsItems
+fail sqlite too_many_items ./internal/item TestItemsListAndLimit
+fail postgres too_many_items ./internal/item TestItemsListAndLimit
+fail sqlite settle_items ./internal/item TestHandoffSettlesItems
+fail postgres settle_items ./internal/item TestHandoffSettlesItems
+fail sqlite settle_move ./internal/item TestSettleMoveAtomic
+fail postgres settle_move ./internal/item TestSettleMoveAtomic
+fail sqlite settled_substantive ./internal/item TestSettleRemapNotWork
+fail postgres settled_substantive ./internal/item TestSettleRemapNotWork
+fail sqlite handoff_atomic ./internal/item TestHandoffWriteOneCommand
+fail postgres handoff_atomic ./internal/item TestHandoffWriteOneCommand
+fail sqlite handoff_order ./internal/item TestHandoffSatisfiesRequiresHandoff
+fail postgres handoff_order ./internal/item TestHandoffSatisfiesRequiresHandoff
+fail sqlite handoff_settled_since ./internal/item TestHandoffSettlesItems
+fail postgres handoff_settled_since ./internal/item TestHandoffSettlesItems
+fail sqlite behind_flag ./internal/item TestBehindReasons
+fail postgres behind_flag ./internal/item TestBehindReasons
+# ticket.list behind=me lists the caller's own tickets, and no one else's
+# (slice 2d plan, section 7; R179, CB1-G7).
+fail sqlite behind_for ./internal/item TestBehindReasons
+fail postgres behind_for ./internal/item TestBehindReasons
+fail sqlite ready_for ./internal/item TestReadyForMe
+fail postgres ready_for ./internal/item TestReadyForMe
+fail sqlite digest_ready ./internal/item TestDigestParts
+fail postgres digest_ready ./internal/item TestDigestParts
+fail sqlite cues_extract ./internal/item TestCuesDeterministic
+fail postgres cues_extract ./internal/item TestCuesDeterministic
+fail sqlite cues_match ./internal/item TestCuesDeterministic
+fail postgres cues_match ./internal/item TestCuesDeterministic
+
+# Slice 3's behind reasons (R106, O11 F5, ruling 21): a ticket an agent
+# holds outside an active state, and a holder's items untouched across its
+# substantive changes.
+fail sqlite behind_claimed ./internal/item TestClaimedUnmoved
+fail postgres behind_claimed ./internal/item TestClaimedUnmoved
+fail sqlite items_untouched ./internal/item TestItemsUntouched
+fail postgres items_untouched ./internal/item TestItemsUntouched
+
+fail sqlite item_plain_steps ./internal/item TestItemPlainWarnings
+fail postgres item_plain_steps ./internal/item TestItemPlainWarnings
+fail none item_plain_steps ./internal/item TestPlainStepRule
+
+# R367, R368: the assigned path, where a claim made its claimer the
+# ticket's assignee.
+fail sqlite assign_on_claim ./internal/item TestReadyForMeClaimAssigned
+fail postgres assign_on_claim ./internal/item TestReadyForMeClaimAssigned
+fail sqlite item_detail_cap ./internal/item TestItemDetail
+fail postgres item_detail_cap ./internal/item TestItemDetail
+
+# An item.list row stays within its 360 bytes with three of the longest
+# keys a step's tickets can have (R405).
+fail none item_fit ./internal/item TestRowCutWithLongestKeys

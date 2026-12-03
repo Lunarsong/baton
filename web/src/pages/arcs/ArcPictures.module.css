@@ -1,0 +1,155 @@
+/* An arc's Pictures panel (BAT-148, option A): Show or Hide at the head's
+   right, 13 pixels at 700 as a step's Details; open, its groups on
+   hairlines, three 16:10 tiles across (two on a phone), each picture at
+   its own shape on the quiet ground with its pins, its caption and its
+   numbered callouts under it, and a step's diagrams full width. */
+.toggle {
+  display: inline-flex;
+  position: relative;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 20px;
+  cursor: pointer;
+}
+
+.toggle::after {
+  content: '';
+  position: absolute;
+  inset: -8px -6px;
+}
+
+.toggle:hover {
+  background: var(--surface-2);
+}
+
+.toggle > svg {
+  color: var(--text-muted);
+}
+
+.body {
+  padding: 4px 16px 16px;
+}
+
+.group {
+  padding: 16px 0;
+}
+
+.group + .group {
+  border-top: 1px solid var(--border);
+}
+
+.groupHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  margin: 0 0 12px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 22px;
+}
+
+.muted {
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.num {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.tile {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+}
+
+.frame {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  aspect-ratio: 16 / 10;
+  width: 100%;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--text-muted);
+  container-type: size;
+  cursor: zoom-in;
+}
+
+.frame:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.caption {
+  font-size: 14px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+.callouts {
+  font-size: 13px;
+}
+
+.diagram {
+  margin-top: 12px;
+  min-width: 0;
+}
+
+.diagram:first-of-type {
+  margin-top: 16px;
+}
+
+.more {
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.failed {
+  margin: 12px 0 0;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+@media (max-width: 640px) {
+  .body {
+    padding: 4px 12px 12px;
+  }
+
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+}

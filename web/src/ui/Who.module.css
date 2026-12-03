@@ -1,0 +1,172 @@
+/* The blend's .av, .who and .agent-tag (look step plan, section 3). */
+.av {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--person-bg);
+  color: var(--person-fg);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  text-transform: uppercase;
+  user-select: none;
+}
+
+/* An agent: a squircle in the agent's tokens, at the blend's radius for its
+   size, with the bot badge at its corner. */
+.agent {
+  border-radius: 6px;
+  background: var(--agent-bg);
+  color: var(--agent-fg);
+}
+
+/* The sizes, each with its agent's radius (the blend's .av-20 to .av-40). */
+.s20 {
+  width: 20px;
+  height: 20px;
+  font-size: 10px;
+}
+
+.s24 {
+  width: 24px;
+  height: 24px;
+  font-size: 11px;
+}
+
+.s24.agent {
+  border-radius: 7px;
+}
+
+.s28 {
+  width: 28px;
+  height: 28px;
+  font-size: 12px;
+}
+
+.s28.agent {
+  border-radius: 8px;
+}
+
+.s32 {
+  width: 32px;
+  height: 32px;
+  font-size: 13px;
+}
+
+.s32.agent {
+  border-radius: 9px;
+}
+
+.s40 {
+  width: 40px;
+  height: 40px;
+  font-size: 15px;
+}
+
+.s40.agent {
+  border-radius: 11px;
+}
+
+/* Asking to join, or invited: no face yet, a dashed outline in place of
+   the fill. */
+.pending {
+  border: 1.5px dashed var(--border-strong);
+  background: transparent;
+  color: var(--text-muted);
+}
+
+/* The bot badge (the blend's .bot): the agent's mark on a surface square
+   with a hairline ring, in --agent-badge. */
+.badge {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 13px;
+  height: 13px;
+  padding: 1.5px;
+  border-radius: 4px;
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--border);
+  color: var(--agent-badge);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.s20 .badge {
+  right: -3px;
+  bottom: -3px;
+  width: 11px;
+  height: 11px;
+  padding: 1px;
+  border-radius: 3px;
+}
+
+.s32 .badge {
+  width: 15px;
+  height: 15px;
+  border-radius: 5px;
+}
+
+.s40 .badge {
+  width: 17px;
+  height: 17px;
+  padding: 2px;
+  border-radius: 5px;
+}
+
+/* An avatar and a handle. */
+.who {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  max-width: 100%;
+  color: var(--text);
+  font-weight: 650;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A card's assignee (the blend's .assignee in .card-foot): 13 at 650,
+   muted, the face 6 pixels from the handle. */
+.quiet {
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+/* An entry's author (the blend's .ehead .who): 14, in the text colour. */
+.strong {
+  font-size: 14px;
+}
+
+/* "Agent" in words beside a handle, where the name stands alone: quiet,
+   never a colour. */
+.tag {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: var(--radius-xs);
+  box-shadow: inset 0 0 0 1px var(--border);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}

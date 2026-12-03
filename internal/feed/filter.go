@@ -1,0 +1,232 @@
+package feed
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+
+	"baton/internal/api"
+	"baton/internal/core"
+	"baton/internal/guard"
+	"baton/internal/problem"
+	"baton/internal/registry"
+	"baton/internal/store"
+)
+
+var (
+	feedAddressed = guard.Declare("addressed_to",
+		"addressed_to=me keeps every event of the workspace, not only those stamped for the caller, its roles or any human")
+	feedArcsApprovers = guard.Declare("audience_arcs_approvers",
+		"addressed_to=me leaves out the events addressed to the arcs approvers, so an approver misses an arc's approval wait")
+	feedFilters = guard.Declare("feed_filters",
+		"event.read and event.list ignore decision=, actor_kind= and exclude_self=, so a filtered long-poll wakes on any event")
+)
+
+// decisionPattern is a decision's key (PA-D7).
+var decisionPattern = regexp.MustCompile(api.PatternDecision)
+
+// filter is what narrows a read, shared by event.read and event.list: the
+// event types and prefixes, the decision, the actor's kind, the caller's own
+// events left out, and the audience (addressed_to=me). An event's audience
+// only narrows what the caller may read: every read is of a workspace in the
+// caller's scope, checked before and while it waits.
+type filter struct {
+	// types are exact event types; prefixes end in "." (from "ticket.*").
+	types, prefixes []string
+	// decisionKey names the decision filter (PA-D7); decisionWS is its
+	// workspace's key and decisionNo its number. decisionID is its row's
+	// id, found once the scope is checked.
+	decisionKey, decisionWS string
+	decisionNo              int64
+	decisionID              string
+	decisionWSID            int64
+	actorKind               string
+	// self is the caller's actor id, when its own events are left out.
+	self string
+	// addressed keeps only the events whose audience names the caller,
+	// one of its roles, or any human when it is a person.
+	addressed bool
+}
+
+// parseTypes reads the types parameter: event types or prefixes, at most
+// MaxTypes in all.
+func (fl *filter) parseTypes(lists []string) error {
+	n := 0
+	for _, list := range lists {
+		for _, t := range strings.Split(list, ",") {
+			if t = strings.TrimSpace(t); t == "" {
+				continue
+			}
+			n++
+			switch {
+			case n > MaxTypes:
+				return problem.Validation("types", fmt.Sprintf("types names at most %d event types or prefixes.", MaxTypes))
+			case len(t) > MaxTypeLen || !typePattern.MatchString(t):
+				return problem.Validation("types", fmt.Sprintf("types entry %q is neither an event type (ticket.updated) nor a prefix (ticket.*).", clip(t)))
+			}
+			if p, ok := strings.CutSuffix(t, "*"); ok {
+				fl.prefixes = append(fl.prefixes, p)
+			} else {
+				fl.types = append(fl.types, t)
+			}
+		}
+	}
+	return nil
+}
+
+// parseNarrowing reads the filters slice 2c adds to both reads.
+func (fl *filter) parseNarrowing(a *core.Actor, addressedTo, decision, actorKind string, excludeSelf bool) error {
+	switch addressedTo {
+	case "":
+	case "me":
+		fl.addressed = true
+	default:
+		return problem.Validation("addressed_to", fmt.Sprintf("addressed_to is me, not %q.", clip(addressedTo)))
+	}
+	if decision != "" {
+		ws, rest, ok := strings.Cut(decision, "-D")
+		n, err := strconv.ParseInt(rest, 10, 64)
+		if !ok || err != nil || !decisionPattern.MatchString(decision) {
+			return problem.Validation("decision", fmt.Sprintf("decision %q is not a decision key such as PA-D7.", clip(decision)))
+		}
+		fl.decisionKey, fl.decisionWS, fl.decisionNo = decision, ws, n
+	}
+	switch actorKind {
+	case "", core.KindHuman, core.KindAgent, core.KindSystem:
+		fl.actorKind = actorKind
+	default:
+		return problem.Validation("actor_kind", fmt.Sprintf("actor_kind is human, agent or system, not %q.", clip(actorKind)))
+	}
+	if excludeSelf && a != nil {
+		fl.self = a.ID
+	}
+	return nil
+}
+
+// findDecision finds the decision filter's row in workspace ws: the 404 of
+// an unknown key when there is none.
+func (fl *filter) findDecision(ctx context.Context, db store.Queryer, ws int64) error {
+	if fl.decisionKey == "" || fl.decisionID != "" {
+		return nil
+	}
+	err := db.QueryRowContext(ctx, "SELECT id FROM decision WHERE workspace_id = ? AND number = ?", ws, fl.decisionNo).Scan(&fl.decisionID)
+	if store.IsNoRows(err) {
+		return problem.NotFound("Decision " + fl.decisionKey)
+	}
+	fl.decisionWSID = ws
+	return err
+}
+
+// audience returns the stored audience parties that name actor a in
+// workspace ws (slice 2c plan, ruling 20): actor:<id>, role:<label> for
+// each role it holds there, any_human for a person whose access is above
+// viewer, and arcs_approvers for one of them above viewer: an admin or a
+// person at edit, or an agent whose connection holds arcs_approve (arcs
+// plan, section 3; guard audience_arcs_approvers). They are read in the
+// page's own transaction, so a role added or removed while a long-poll
+// waits counts from its next read.
+func audience(ctx context.Context, db store.Queryer, a *core.Actor, ws int64) ([]string, error) {
+	if a == nil || a.ID == "" {
+		return nil, nil
+	}
+	parties := []string{core.AudienceActor + a.ID}
+	var access, labels, arcs string
+	err := db.QueryRowContext(ctx, "SELECT access, role_labels, arcs FROM membership WHERE workspace_id = ? AND actor_id = ?", ws, a.ID).
+		Scan(&access, &labels, &arcs)
+	switch {
+	case store.IsNoRows(err):
+		return parties, nil
+	case err != nil:
+		return nil, err
+	}
+	var roles []string
+	if labels != "" {
+		if err := json.Unmarshal([]byte(labels), &roles); err != nil {
+			return nil, fmt.Errorf("membership role_labels: %w", err)
+		}
+	}
+	for _, r := range roles {
+		parties = append(parties, core.AudienceRole+r)
+	}
+	if a.Kind == core.KindHuman && access != "viewer" {
+		parties = append(parties, core.AudienceAnyHuman)
+	}
+	if access != "viewer" && !feedArcsApprovers.Off() {
+		approves := slices.Contains(a.Scopes, registry.ArcsApprove.String())
+		if a.Kind == core.KindHuman {
+			approves = access == "admin" || arcs == core.ArcsEdit
+		}
+		if approves {
+			parties = append(parties, core.AudienceArcsApprovers)
+		}
+	}
+	return parties, nil
+}
+
+// where returns the filter's conditions on the event table for workspace
+// ws, and their arguments; parties are the caller's audience there when
+// addressed is set. ticketID, when set, keeps the events on that ticket.
+func (fl *filter) where(ws int64, ticketID string, parties []string) (string, []any) {
+	var b strings.Builder
+	var args []any
+	if len(fl.types)+len(fl.prefixes) > 0 {
+		var or []string
+		for _, t := range fl.types {
+			or = append(or, "type = ?")
+			args = append(args, t)
+		}
+		for _, p := range fl.prefixes {
+			or = append(or, "substr(type, 1, ?) = ?")
+			args = append(args, int64(len(p)), p)
+		}
+		b.WriteString(" AND (" + strings.Join(or, " OR ") + ")")
+	}
+	if ticketID != "" {
+		// Events name tickets by id: as their object, or among the
+		// tickets they concern.
+		b.WriteString(` AND (object_id = ? OR ticket_ids LIKE ? ESCAPE '\')`)
+		args = append(args, ticketID, likeQuoted(ticketID))
+	}
+	if !feedFilters.Off() {
+		if fl.decisionKey != "" {
+			// A decision's events name it as their object; an event of
+			// another workspace never does.
+			b.WriteString(" AND object_type = 'decision' AND object_id = ?")
+			args = append(args, fl.decisionIDIn(ws))
+		}
+		if fl.actorKind != "" {
+			b.WriteString(" AND actor_kind = ?")
+			args = append(args, fl.actorKind)
+		}
+		if fl.self != "" {
+			b.WriteString(" AND actor_id <> ?")
+			args = append(args, fl.self)
+		}
+	}
+	if fl.addressed && !feedAddressed.Off() {
+		if len(parties) == 0 {
+			b.WriteString(" AND 1 = 0")
+		} else {
+			b.WriteString(" AND seq IN (SELECT seq FROM event_audience WHERE workspace_id = ? AND party IN (?" +
+				strings.Repeat(", ?", len(parties)-1) + "))")
+			args = append(args, ws)
+			for _, p := range parties {
+				args = append(args, p)
+			}
+		}
+	}
+	return b.String(), args
+}
+
+// decisionIDIn is the decision filter's id when workspace ws holds it, and
+// otherwise an id no event names.
+func (fl *filter) decisionIDIn(ws int64) string {
+	if fl.decisionID == "" || fl.decisionWSID != ws {
+		return "-"
+	}
+	return fl.decisionID
+}

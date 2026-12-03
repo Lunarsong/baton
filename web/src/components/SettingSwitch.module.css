@@ -1,0 +1,43 @@
+/*
+ * A workspace setting with its switch, as account.html draws the
+ * single-key shortcuts switch (.switch-row): the setting at 15 / 22 and 700
+ * over its line at 14 / 20, muted, then the kit's switch at the row's end.
+ * It sits in the panel or page that holds it, with no frame of its own.
+ */
+.setting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-2) var(--space-4);
+  max-width: 640px;
+  margin: 0 0 var(--space-3);
+}
+
+.text {
+  display: flex;
+  flex: 1 1 280px;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.label {
+  font-size: var(--text-md);
+  line-height: var(--line);
+  font-weight: 700;
+}
+
+.what {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.conflict {
+  flex-basis: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--warning-edge);
+  border-radius: var(--radius-sm);
+  background: var(--warning-bg);
+}

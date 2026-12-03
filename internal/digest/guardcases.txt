@@ -1,0 +1,22 @@
+# Guard cases for the digest (slice 2d plan, section 7): each guard switched
+# off, and the test that must then fail.
+fail sqlite digest_window ./internal/digest TestDigestWindowPerSession
+fail postgres digest_window ./internal/digest TestDigestWindowPerSession
+fail none digest_fit ./internal/digest TestDigestFitAtLimits
+fail sqlite items_orphaned ./internal/digest TestOrphanedItems
+fail postgres items_orphaned ./internal/digest TestOrphanedItems
+fail sqlite digest_claims ./internal/digest TestDigestClaims
+fail postgres digest_claims ./internal/digest TestDigestClaims
+fail sqlite digest_claims_line ./internal/digest TestDigestClaims
+fail postgres digest_claims_line ./internal/digest TestDigestClaims
+
+# BAT-228: an agent's digest lists under owed the open questions it
+# answers, to its handle and to a role it holds, each once, and its
+# mentions part leaves out a question the owed part lists.
+fail sqlite digest_questions ./internal/digest TestDigestOwesQuestions
+fail postgres digest_questions ./internal/digest TestDigestOwesQuestions
+
+# BAT-228: the open questions come first in the owed part across
+# workspaces, ahead of another workspace's waits.
+fail sqlite digest_questions ./internal/digest TestDigestQuestionsFirst
+fail postgres digest_questions ./internal/digest TestDigestQuestionsFirst

@@ -1,0 +1,519 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The blend · Slate, Graphite and the mixes</title>
+<script src="switcher.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Nunito+Sans:ital,opsz,wght@0,6..12,400..900;1,6..12,400..600&display=swap">
+<link rel="stylesheet" href="palettes/a.css">
+<link rel="stylesheet" href="palettes/b.css">
+<link rel="stylesheet" href="palettes/c.css">
+<link rel="stylesheet" href="palettes/d.css">
+<link rel="stylesheet" href="palettes/f.css">
+<link rel="stylesheet" href="palettes/g.css">
+<link rel="stylesheet" href="palettes/warm.css">
+<link rel="stylesheet" href="blend.css">
+<meta name="description" content="Slate, Graphite and their three mixes, grouped by accent: the same slice of the board in each palette, in light and dark, with what each looks like on screen and its lowest contrast pair.">
+<style>
+  .mx-wrap { max-width: 1480px; margin: 0 auto; padding: 0 24px 48px; }
+  .mx-top { max-width: 84ch; padding: 32px 0 24px; }
+  .mx-top .back { font-size: 14px; font-weight: 700; }
+  .mx-top h1 { margin: 10px 0 10px; font-size: 30px; line-height: 36px; font-weight: 850; letter-spacing: -0.02em; }
+  .mx-top p { color: var(--text-muted); }
+  .mx-top p b { color: var(--text); font-weight: 750; }
+
+  /* Five columns, one per palette, grouped by accent: indigo, between,
+     teal. Each column has its name, light, dark, then its caption; the
+     panels are the same in every column, so light lines up with light and
+     dark with dark across the row. */
+  .mx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 40px 14px; align-items: start; }
+  .mx-group { display: none; }
+  @media (min-width: 1240px) {
+    .mx-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+    .mx-group { display: block; margin: 0 0 6px; padding-top: 8px; border-top: 2px solid var(--border-strong); font-size: 13px; line-height: 18px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); }
+  }
+  .mx { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .mx-name { min-height: 62px; }
+  .mx-name h2 { font-size: 19px; line-height: 26px; font-weight: 850; }
+  .mx-name p { margin: 0; font-size: 13px; line-height: 18px; font-weight: 650; color: var(--text-muted); }
+
+  /* A palette's panel: its own scope (.pal-g.t-dark), so every token,
+     including blend.css's derived ones, is that palette's. */
+  .mx-panel { display: flex; flex-direction: column; min-width: 0; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg); color: var(--text); container-type: inline-size; }
+  .mx-panel .mx-bar { position: static; z-index: auto; height: 52px; gap: 6px; padding: 0 6px 0 10px; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .mx-panel .brand { min-width: 0; }
+  .mx-body { display: grid; gap: 12px; padding: 14px 10px 10px; }
+  .mx-tools { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .mx-h { font-size: 17px; line-height: 24px; font-weight: 800; }
+  .mx-tools .spacer { flex: 1; }
+  .mx-panel .col { width: auto; }
+  .mx-panel .col-head .count { margin-left: auto; }
+  /* The marks the column above does not show, on a column's well: the
+     other states, the approval and answered badges side by side, and
+     avatars on the well itself. */
+  .mx-marks { display: grid; gap: 8px; padding: 8px 10px 10px; border-radius: var(--radius-lg); background: var(--well); box-shadow: inset 0 0 0 1px var(--border); }
+  .mx-eyebrow { font-size: 12px; line-height: 16px; font-weight: 750; color: var(--text-muted); }
+  .mx-row { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+  .mk { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; line-height: 18px; font-weight: 750; color: var(--text); }
+  /* A narrow panel keeps the bar whole: the switcher shows its tile only. */
+  @container (max-width: 250px) {
+    .mx-bar .ws .chev { display: none; }
+    .mx-bar .decide-short { padding: 0 8px; }
+  }
+
+  .mx-cap { display: grid; gap: 6px; padding: 2px 2px 0; font-size: 14px; line-height: 20px; }
+  .mx-cap p { margin: 0; }
+  .mx-looks { font-weight: 800; color: var(--text); }
+  .mx-char { color: var(--text); font-weight: 650; }
+  .mx-low { color: var(--text-muted); }
+  .mx-low .lbl { display: block; font-size: 12px; line-height: 16px; font-weight: 750; color: var(--text-muted); }
+  .mx-open { color: var(--text-muted); }
+  .mx-open a { font-weight: 700; }
+
+  .mx-foot { max-width: 84ch; margin-top: 36px; padding-top: 20px; border-top: 1px solid var(--border); font-size: 14px; line-height: 21px; color: var(--text-muted); }
+
+  @media (max-width: 699px) {
+    .mx-wrap { padding: 0 16px 40px; }
+    .mx-top { padding-top: 24px; }
+    .mx-top h1 { font-size: 26px; line-height: 32px; }
+    .mx-grid { grid-template-columns: minmax(0, 1fr); }
+    .mx-name { min-height: 0; }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-logo" viewBox="0 0 16 16"><path d="M5 11l6.5-6.5" style="stroke-width:2.2"/><circle cx="4.6" cy="11.4" r="1.5" style="fill:currentColor;stroke:none"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+    <symbol id="i-agent" viewBox="0 0 16 16"><rect x="3" y="5" width="10" height="8" rx="2"/><path d="M8 2.5V5M6 9h.01M10 9h.01"/></symbol>
+    <symbol id="i-updown" viewBox="0 0 16 16"><path d="M5 6l3-3 3 3M5 10l3 3 3-3"/></symbol>
+    <symbol id="i-fork" viewBox="0 0 16 16"><path d="M8 14V9L4 4.5M8 9l4-4.5M4 4.5h2.5M4 4.5V7M12 4.5H9.5M12 4.5V7"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 16 16"><path d="M6 4v8M10 4v8"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 16 16"><path d="M8 2l5 2v4c0 3-2.2 5-5 6-2.8-1-5-3-5-6V4z"/><path d="M5.8 8.2l1.6 1.6 3-3.2"/></symbol>
+    <symbol id="i-check" viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 16 16"><path d="M2.5 5.5h10M10 3l2.5 2.5L10 8M13.5 10.5h-10M6 8l-2.5 2.5L6 13"/></symbol>
+    <symbol id="s-ready" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="s-active" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 1.5A4.5 4.5 0 0 1 6 10.5z" fill="currentColor"/></symbol>
+    <symbol id="s-review" viewBox="0 0 12 12"><path d="M6 1.2l4.8 4.8L6 10.8 1.2 6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M6 3.8L8.2 6 6 8.2 3.8 6z" fill="currentColor"/></symbol>
+    <symbol id="s-done" viewBox="0 0 12 12"><circle cx="6" cy="6" r="5" fill="currentColor"/><path d="M3.6 6.2l1.6 1.6 3.2-3.4" fill="none" style="stroke:var(--surface)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="p-high" viewBox="0 0 12 12"><g fill="currentColor"><rect x="1" y="9" width="2" height="2" rx=".5"/><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/></g><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5" style="fill:var(--border)"/></symbol>
+    <symbol id="p-normal" viewBox="0 0 12 12"><g fill="currentColor"><rect x="1" y="9" width="2" height="2" rx=".5"/><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/></g><g style="fill:var(--border)"><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5"/></g></symbol>
+  </defs>
+</svg>
+
+<main class="mx-wrap" id="main">
+  <header class="mx-top">
+    <a class="back" href="index.html">The blend: overview</a>
+    <h1 tabindex="-1">Slate, Graphite and three mixes</h1>
+    <p>The same slice of the board in each palette, light above dark: the app bar with the Decide count, New ticket, a chosen filter chip, a column of three cards (one waiting on a decision, one waiting for your approval, one with a person and an agent), and, on a column’s well, the ready, in-progress and done marks, the approval and answered badges side by side, and an agent and a person. <b>Slate</b> is the default and <b>Graphite</b> the choice in each account’s settings (R125); the three mixes are candidates beside them.</p>
+    <p><b>The accent is the visible difference.</b> Slate’s and Graphite’s greys differ by less than a just-noticeable step (a mean OKLab difference of 0.010 in light and 0.011 in dark, where about 0.02 is the smallest step most eyes see), so the palettes are grouped by accent: indigo, between, teal. <b>F looks like Slate and D like Graphite</b>: each keeps one parent’s greys under the other’s accent, and the greys do not show. <b>Steel</b> keeps all of Slate and moves the accent halfway to Graphite’s teal, so it is the one mix that looks like neither parent.</p>
+    <p>One script measures all five on the same pairs, both parents’ lists together: text on every surface it sits on at 4.5:1; edges, the focus ring, state shapes and a primary fill against the page at 3:1. Every pair reaches its need in both themes; under each palette are the two closest to it, rounded down.</p>
+  </header>
+
+  <div class="mx-grid">
+    <p class="mx-group" aria-hidden="true" style="grid-column: span 2">Indigo</p>
+    <p class="mx-group" aria-hidden="true" style="grid-column: span 1">Between</p>
+    <p class="mx-group" aria-hidden="true" style="grid-column: span 2">Teal</p>
+      <section class="mx" id="mix-c" aria-labelledby="h-c">
+        <header class="mx-name"><h2 id="h-c">Slate</h2><p>C · the default</p></header>
+        <div class="mx-panel pal-c t-light" role="group" aria-label="Slate in light: the app bar and one column of the board">
+          <div class="appbar mx-bar">
+            <span class="brand"><span class="brand-mark" aria-hidden="true"><svg class="i"><use href="#i-logo"/></svg></span><span class="sr-only">Baton</span></span>
+            <button class="ws" type="button" tabindex="-1" aria-label="Workspace: PA · Project A"><span class="ws-tile">PA</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+            <span class="spacer"></span>
+            <a class="decide-short"><svg class="i"><use href="#i-fork"/></svg>Decide<span class="count on">2</span></a>
+          </div>
+          <div class="mx-body">
+            <div class="mx-tools"><span class="mx-h">Board</span><span class="spacer"></span><button class="btn primary" type="button" tabindex="-1"><svg class="i i-14"><use href="#i-plus"/></svg>New ticket</button></div>
+            <div class="chips" role="group" aria-label="Type"><button class="chip" type="button" tabindex="-1" aria-pressed="true">feature <span class="n">3</span></button><button class="chip" type="button" tabindex="-1" aria-pressed="false">bug <span class="n">0</span></button></div>
+            <div class="col" aria-label="awaiting-approval, 3 tickets">
+              <div class="col-head"><svg class="shape c-review" role="img" aria-label="review category"><use href="#s-review"/></svg><span class="col-name">awaiting-approval</span><span class="count">3</span></div>
+              <div class="cards">
+                <article class="card held"><div class="card-top"><span class="key">PA-12</span><span class="tag">feature</span><span class="prio-bars" title="Priority high"><svg aria-hidden="true"><use href="#p-high"/></svg><span class="sr-only">Priority high</span></span><button class="card-move" type="button" tabindex="-1" aria-label="Move PA-12"><svg class="i"><use href="#i-swap"/></svg></button></div>
+                  <a class="card-title">Let discount codes stack with gift cards</a>
+                  <div class="flags"><span class="badge accent"><svg class="i"><use href="#i-pause"/></svg>Waiting on a decision</span></div>
+                  <div class="card-foot"><span class="assignees"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 agent">I1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-1</span></span></span><span class="ago">4m</span></div></article>
+                <article class="card"><div class="card-top"><span class="key">PA-9</span><span class="tag">feature</span><span class="prio-bars" title="Priority normal"><svg aria-hidden="true"><use href="#p-normal"/></svg><span class="sr-only">Priority normal</span></span><button class="card-move" type="button" tabindex="-1" aria-label="Move PA-9"><svg class="i"><use href="#i-swap"/></svg></button></div>
+                  <a class="card-title">Gift card codes in the order email</a>
+                  <div class="flags"><span class="badge accent"><svg class="i"><use href="#i-shield"/></svg>Needs your approval</span></div>
+                  <div class="card-foot"><span class="assignees"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 agent">R1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">rev-1</span></span></span><span class="ago">25m</span></div></article>
+                <article class="card"><div class="card-top"><span class="key">PA-13</span><span class="tag">feature</span><span class="prio-bars" title="Priority normal"><svg aria-hidden="true"><use href="#p-normal"/></svg><span class="sr-only">Priority normal</span></span><button class="card-move" type="button" tabindex="-1" aria-label="Move PA-13"><svg class="i"><use href="#i-swap"/></svg></button></div>
+                  <a class="card-title">Save the cart across devices</a>
+                  <div class="card-foot"><span class="assignees"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 person">D</span><span class="h">design</span></span><span class="assignee"><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-2</span></span></span><span class="ago">2h</span></div></article>
+              </div>
+            </div>
+            <div class="mx-marks" role="group" aria-label="More of the board’s marks, on a column’s well">
+              <span class="mx-eyebrow">On a column’s well</span>
+              <div class="mx-row"><span class="mk"><svg class="shape c-ready" role="img" aria-label="ready category"><use href="#s-ready"/></svg>ready</span><span class="mk"><svg class="shape c-active" role="img" aria-label="active category"><use href="#s-active"/></svg>in-progress</span><span class="mk"><svg class="shape c-done" role="img" aria-label="done category"><use href="#s-done"/></svg>done</span></div>
+              <div class="flags"><span class="badge accent"><svg class="i"><use href="#i-shield"/></svg>Needs your approval</span><span class="badge success"><svg class="i"><use href="#i-check"/></svg>answered</span></div>
+              <div class="assignees"><span class="assignee"><span class="av av-20 agent">R1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">rev-1</span></span><span class="assignee"><span class="av av-20 person">L</span><span class="h">lead</span></span></div>
+            </div>
+          </div>
+        </div>
+        <div class="mx-panel pal-c t-dark" role="group" aria-label="Slate in dark: the app bar and one column of the board">
+          <div class="appbar mx-bar">
+            <span class="brand"><span class="brand-mark" aria-hidden="true"><svg class="i"><use href="#i-logo"/></svg></span><span class="sr-only">Baton</span></span>
+            <button class="ws" type="button" tabindex="-1" aria-label="Workspace: PA · Project A"><span class="ws-tile">PA</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+            <span class="spacer"></span>
+            <a class="decide-short"><svg class="i"><use href="#i-fork"/></svg>Decide<span class="count on">2</span></a>
+          </div>
+          <div class="mx-body">
+            <div class="mx-tools"><span class="mx-h">Board</span><span class="spacer"></span><button class="btn primary" type="button" tabindex="-1"><svg class="i i-14"><use href="#i-plus"/></svg>New ticket</button></div>
+            <div class="chips" role="group" aria-label="Type"><button class="chip" type="button" tabindex="-1" aria-pressed="true">feature <span class="n">3</span></button><button class="chip" type="button" tabindex="-1" aria-pressed="false">bug <span class="n">0</span></button></div>
+            <div class="col" aria-label="awaiting-approval, 3 tickets">
+              <div class="col-head"><svg class="shape c-review" role="img" aria-label="review category"><use href="#s-review"/></svg><span class="col-name">awaiting-approval</span><span class="count">3</span></div>
+              <div class="cards">
+                <article class="card held"><div class="card-top"><span class="key">PA-12</span><span class="tag">feature</span><span class="prio-bars" title="Priority high"><svg aria-hidden="true"><use href="#p-high"/></svg><span class="sr-only">Priority high</span></span><button class="card-move" type="button" tabindex="-1" aria-label="Move PA-12"><svg class="i"><use href="#i-swap"/></svg></button></div>
+                  <a class="card-title">Let discount codes stack with gift cards</a>
+                  <div class="flags"><span class="badge accent"><svg class="i"><use href="#i-pause"/></svg>Waiting on a decision</span></div>
+                  <div class="card-foot"><span class="assignees"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 agent">I1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-1</span></span></span><span class="ago">4m</span></div></article>
+                <article class="card"><div class="card-top"><span class="key">PA-9</span><span class="tag">feature</span><span class="prio-bars" title="Priority normal"><svg aria-hidden="true"><use href="#p-normal"/></svg><span class="sr-only">Priority normal</span></span><button class="card-move" type="button" tabindex="-1" aria-label="Move PA-9"><svg class="i"><use href="#i-swap"/></svg></button></div>
+                  <a class="card-title">Gift card codes in the order email</a>
+                  <div class="flags"><span class="badge accent"><svg class="i"><use href="#i-shield"/></svg>Needs your approval</span></div>
+                  <div class="card-foot"><span class="assignees"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 agent">R1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">rev-1</span></span></span><span class="ago">25m</span></div></article>
+                <article class="card"><div class="card-top"><span class="key">PA-13</span><span class="tag">feature</span><span class="prio-bars" title="Priority normal"><svg aria-hidden="true"><use href="#p-normal"/></svg><span class="sr-only">Priority normal</span></span><button class="card-move" type="button" tabindex="-1" aria-label="Move PA-13"><svg class="i"><use href="#i-swap"/></svg></button></div>
+                  <a class="card-title">Save the cart across devices</a>
+                  <div class="card-foot"><span class="assignees"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 person">D</span><span class="h">design</span></span><span class="assignee"><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-2</span></span></span><span class="ago">2h</span></div></article>
+              </div>
+            </div>
+            <div class="mx-marks" role="group" aria-label="More of the board’s marks, on a column’s well">
+              <span class="mx-eyebrow">On a column’s well</span>
+              <div class="mx-row"><span class="mk"><svg class="shape c-ready" role="img" aria-label="ready category"><use href="#s-ready"/></svg>ready</span><span class="mk"><svg class="shape c-active" role="img" aria-label="active category"><use href="#s-active"/></svg>in-progress</span><span class="mk"><svg class="shape c-done" role="img" aria-label="done category"><use href="#s-done"/></svg>done</span></div>
+              <div class="flags"><span class="badge accent"><svg class="i"><use href="#i-shield"/></svg>Needs your approval</span><span class="badge success"><svg class="i"><use href="#i-check"/></svg>answered</span></div>
+              <div class="assignees"><span class="assignee"><span class="av av-20 agent">R1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">rev-1</span></span><span class="assignee"><span class="av av-20 person">L</span><span class="h">lead</span></span></div>
+            </div>
+          </div>
+        </div>
+        <div class="mx-cap">
+        <p class="mx-char">Faintly cool blue-greys under a quiet indigo, which reads as a deeper note of the greys, and a light slate workspace tile.</p>
+        <p class="mx-low"><span class="lbl">Lowest pair</span> An edge in a column, in light: 3.1:1, needs 3:1</p>
+        <p class="mx-low"><span class="lbl">Lowest text</span> A field’s example on a card, in dark: 4.8:1, needs 4.5:1</p>
+        <p class="mx-open">Open the board in Slate: <a href="board.html?p=c&amp;t=light">light</a> · <a href="board.html?p=c&amp;t=dark">dark</a></p>
+        <p class="mx-open">Other pages, in light: <a href="board-peek.html?p=c&amp;t=light">a ticket open</a> · <a href="ticket.html?p=c&amp;t=light">ticket</a> · <a href="decide.html?p=c&amp;t=light">Decide</a> · <a href="decision-phone.html?p=c&amp;t=light">phone</a> · <a href="team.html?p=c&amp;t=light">Team</a></p>
+        </div>
+      </section>
+      <section class="mx" id="mix-f" aria-labelledby="h-f">
+        <header class="mx-name"><h2 id="h-f">Graphite Indigo</h2><p>Mix F · Graphite’s greys, Slate’s colours</p></header>
+        <div class="mx-panel pal-f t-light" role="group" aria-label="Graphite Indigo in light: the app bar and one column of the board">
+          <div class="appbar mx-bar">
+            <span class="brand"><span class="brand-mark" aria-hidden="true"><svg class="i"><use href="#i-logo"/></svg></span><span class="sr-only">Baton</span></span>
+            <button class="ws" type="button" tabindex="-1" aria-label="Workspace: PA · Project A"><span class="ws-tile">PA</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+            <span class="spacer"></span>
+            <a class="decide-short"><svg class="i"><use href="#i-fork"/></svg>Decide<span class="count on">2</span></a>
+          </div>
+          <div class="mx-body">
+            <div class="mx-tools"><span class="mx-h">Board</span><span class="spacer"></span><button class="btn primary" type="button" tabindex="-1"><svg class="i i-14"><use href="#i-plus"/></svg>New ticket</button></div>
+            <div class="chips" role="group" aria-label="Type"><button class="chip" type="button" tabindex="-1" aria-pressed="true">feature <span class="n">3</span></button><button class="chip" type="button" tabindex="-1" aria-pressed="false">bug <span class="n">0</span></button></div>
+            <div class="col" aria-label="awaiting-approval, 3 tickets">
+              <div class="col-head"><svg class="shape c-review" role="img" aria-label="review category"><use href="#s-review"/></svg><span class="col-name">awaiting-approval</span><span class="count">3</span></div>
+              <div class="cards">
+                <article class="card held"><div class="card-top"><span class="key">PA-12</span><span class="tag">feature</span><span class="prio-bars" title="Priority high"><svg aria-hidden="true"><use href="#p-high"/></svg><span class="sr-only">Priority high</span></span><button class="card-move" type="button" tabindex="-1" aria-label="Move PA-12"><svg class="i"><use href="#i-swap"/></svg></button></div>
+                  <a class="card-title">Let discount codes stack with gift cards</a>
+                  <div class="flags"><span class="badge accent"><svg class="i"><use href="#i-pause"/></svg>Waiting on a decision</span></div>
+                  <div class="card-foot"><span class="assignees"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 agent">I1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-1</span></span></span><span class="ago">4m</span></div></article>
+                <article class="card"><div class="card-top"><span class="key">PA-9</span><span class="tag">feature</span><span class="prio-bars" title="Priority normal"><svg aria-hidden="true"><use href="#p-normal"/></svg><span class="sr-only">Priority normal</span></span><button class="card-move" type="button" tabindex="-1" aria-label="Move PA-9"><svg class="i"><use href="#i-swap"/></svg></button></div>
+                  <a class="card-title">Gift card codes in the order email</a>
+                  <div class="flags"><span class="badge accent"><svg class="i"><use href="#i-shield"/></svg>Needs your approval</span></div>
+                  <div class="card-foot"><span class="assignees"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 agent">R1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">rev-1</span></span></span><span class="ago">25m</span></div></article>
+                <article class="card"><div class="card-top"><span class="key">PA-13</span><span class="tag">feature</span><span class="prio-bars" title="Priority normal"><svg aria-hidden="true"><use href="#p-normal"/></svg><span class="sr-only">Priority normal</span></span><button class="card-move" type="button" tabindex="-1" aria-label="Move PA-13"><svg class="i"><use href="#i-swap"/></svg></button></div>
+                  <a class="card-title">Save the cart across devices</a>
+                  <div class="card-foot"><span class="assignees"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 person">D</span><span class="h">design</span></span><span class="assignee"><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-2</span></span></span><span class="ago">2h</span></div></article>
+              </div>
+            </div>
+            <div class="mx-marks" role="group" aria-label="More of the board’s marks, on a column’s well">
+              <span class="mx-eyebrow">On a column’s well</span>
+              <div class="mx-row"><span class="mk"><svg class="shape c-ready" role="img" aria-label="ready category"><use href="#s-ready"/></svg>ready</span><span class="mk"><svg class="shape c-active" role="img" aria-label="active category"><use href="#s-active"/></svg>in-progress</span><span class="mk"><svg class="shape c-done" role="img" aria-label="done category"><use href="#s-done"/></svg>done</span></div>
+              <div class="flags"><span class="badge accent"><svg class="i"><use href="#i-shield"/></svg>Needs your approval</span><span class="badge success"><svg class="i"><use href="#i-check"/></svg>answered</span></div>
+              <div class="assignees"><span class="assignee"><span class="av av-20 agent">R1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">rev-1</span></span><span class="assignee"><span class="av av-20 person">L</span><span class="h">lead</span></span></div>
+            </div>
+          </div>
+        </div>
+        <div class="mx-panel pal-f t-dark" role="group" aria-label="Graphite Indigo in dark: the app bar and one column of the board">
+          <div class="appbar mx-bar">
+            <span class="brand"><span class="brand-mark" aria-hidden="true"><svg class="i"><use href="#i-logo"/></svg></span><span class="sr-only">Baton</span></span>
+            <button class="ws" type="button" tabindex="-1" aria-label="Workspace: PA · Project A"><span class="ws-tile">PA</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+            <span class="spacer"></span>
+            <a class="decide-short"><svg class="i"><use href="#i-fork"/></svg>Decide<span class="count on">2</span></a>
+          </div>
+          <div class="mx-body">
+            <div class="mx-tools"><span class="mx-h">Board</span><span class="spacer"></span><button class="btn primary" type="button" tabindex="-1"><svg class="i i-14"><use href="#i-plus"/></svg>New ticket</button></div>
+            <div class="chips" role="group" aria-label="Type"><button class="chip" type="button" tabindex="-1" aria-pressed="true">feature <span class="n">3</span></button><button class="chip" type="button" tabindex="-1" aria-pressed="false">bug <span class="n">0</span></button></div>
+            <div class="col" aria-label="awaiting-approval, 3 tickets">
+              <div class="col-head"><svg class="shape c-review" role="img" aria-label="review category"><use href="#s-review"/></svg><span class="col-name">awaiting-approval</span><span class="count">3</span></div>
+              <div class="cards">
+                <article class="card held"><div class="card-top"><span class="key">PA-12</span><span class="tag">feature</span><span class="prio-bars" title="Priority high"><svg aria-hidden="true"><use href="#p-high"/></svg><span class="sr-only">Priority high</span></span><button class="card-move" type="button" tabindex="-1" aria-label="Move PA-12"><svg class="i"><use href="#i-swap"/></svg></button></div>
+                  <a class="card-title">Let discount codes stack with gift cards</a>
+                  <div class="flags"><span class="badge accent"><svg class="i"><use href="#i-pause"/></svg>Waiting on a decision</span></div>
+                  <div class="card-foot"><span class="assignees"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 agent">I1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-1</span></span></span><span class="ago">4m</span></div></article>
+                <article class="card"><div class="card-top"><span class="key">PA-9</span><span class="tag">feature</span><span class="prio-bars" title="Priority normal"><svg aria-hidden="true"><use href="#p-normal"/></svg><span class="sr-only">Priority normal</span></span><button class="card-move" type="button" tabindex="-1" aria-label="Move PA-9"><svg class="i"><use href="#i-swap"/></svg></button></div>
+                  <a class="card-title">Gift card codes in the order email</a>
+                  <div class="flags"><span class="badge accent"><svg class="i"><use href="#i-shield"/></svg>Needs your approval</span></div>
+                  <div class="card-foot"><span class="assignees"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 agent">R1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">rev-1</span></span></span><span class="ago">25m</span></div></article>
+                <article class="card"><div class="card-top"><span class="key">PA-13</span><span class="tag">feature</span><span class="prio-bars" title="Priority normal"><svg aria-hidden="true"><use href="#p-normal"/></svg><span class="sr-only">Priority normal</span></span><button class="card-move" type="button" tabindex="-1" aria-label="Move PA-13"><svg class="i"><use href="#i-swap"/></svg></button></div>
+                  <a class="card-title">Save the cart across devices</a>
+                  <div class="card-foot"><span class="assignees"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 person">D</span><span class="h">design</span></span><span class="assignee"><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-2</span></span></span><span class="ago">2h</span></div></article>
+              </div>
+            </div>
+            <div class="mx-marks" role="group" aria-label="More of the board’s marks, on a column’s well">
+              <span class="mx-eyebrow">On a column’s well</span>
+              <div class="mx-row"><span class="mk"><svg class="shape c-ready" role="img" aria-label="ready category"><use href="#s-ready"/></svg>ready</span><span class="mk"><svg class="shape c-active" role="img" aria-label="active category"><use href="#s-active"/></svg>in-progress</span><span class="mk"><svg class="shape c-done" role="img" aria-label="done category"><use href="#s-done"/></svg>done</span></div>
+              <div class="flags"><span class="badge accent"><svg class="i"><use href="#i-shield"/></svg>Needs your approval</span><span class="badge success"><svg class="i"><use href="#i-check"/></svg>answered</span></div>
+              <div class="assignees"><span class="assignee"><span class="av av-20 agent">R1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">rev-1</span></span><span class="assignee"><span class="av av-20 person">L</span><span class="h">lead</span></span></div>
+            </div>
+          </div>
+        </div>
+        <div class="mx-cap">
+        <p class="mx-looks">On screen: Slate</p>
+        <p class="mx-char">It matches Slate, except the dark workspace tile and the plain-grey backlog and closed marks. Graphite’s untinted greys are in the values; on screen they are under a just-noticeable step from Slate’s.</p>
+        <p class="mx-low"><span class="lbl">Lowest pair</span> An edge on a soft fill or in a column, in light: 3.2:1, needs 3:1</p>
+        <p class="mx-low"><span class="lbl">Lowest text</span> A field’s example on a card, in dark: 4.9:1, needs 4.5:1</p>
+        <p class="mx-open">Open the board in Graphite Indigo: <a href="board.html?p=f&amp;t=light">light</a> · <a href="board.html?p=f&amp;t=dark">dark</a></p>
+        <p class="mx-open">Other pages, in light: <a href="board-peek.html?p=f&amp;t=light">a ticket open</a> · <a href="ticket.html?p=f&amp;t=light">ticket</a> · <a href="decide.html?p=f&amp;t=light">Decide</a> · <a href="decision-phone.html?p=f&amp;t=light">phone</a> · <a href="team.html?p=f&amp;t=light">Team</a></p>
+        </div>
+      </section>
+      <section class="mx" id="mix-g" aria-labelledby="h-g">
+        <header class="mx-name"><h2 id="h-g">Steel</h2><p>Mix G · Slate, with an accent between</p></header>
+        <div class="mx-panel pal-g t-light" role="group" aria-label="Steel in light: the app bar and one column of the board">
+          <div class="appbar mx-bar">
+            <span class="brand"><span class="brand-mark" aria-hidden="true"><svg class="i"><use href="#i-logo"/></svg></span><span class="sr-only">Baton</span></span>
+            <button class="ws" type="button" tabindex="-1" aria-label="Workspace: PA · Project A"><span class="ws-tile">PA</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+            <span class="spacer"></span>
+            <a class="decide-short"><svg class="i"><use href="#i-fork"/></svg>Decide<span class="count on">2</span></a>
+          </div>
+          <div class="mx-body">
+            <div class="mx-tools"><span class="mx-h">Board</span><span class="spacer"></span><button class="btn primary" type="button" tabindex="-1"><svg class="i i-14"><use href="#i-plus"/></svg>New ticket</button></div>
+            <div class="chips" role="group" aria-label="Type"><button class="chip" type="button" tabindex="-1" aria-pressed="true">feature <span class="n">3</span></button><button class="chip" type="button" tabindex="-1" aria-pressed="false">bug <span class="n">0</span></button></div>
+            <div class="col" aria-label="awaiting-approval, 3 tickets">
+              <div class="col-head"><svg class="shape c-review" role="img" aria-label="review category"><use href="#s-review"/></svg><span class="col-name">awaiting-approval</span><span class="count">3</span></div>
+              <div class="cards">
+                <article class="card held"><div class="card-top"><span class="key">PA-12</span><span class="tag">feature</span><span class="prio-bars" title="Priority high"><svg aria-hidden="true"><use href="#p-high"/></svg><span class="sr-only">Priority high</span></span><button class="card-move" type="button" tabindex="-1" aria-label="Move PA-12"><svg class="i"><use href="#i-swap"/></svg></button></div>
+                  <a class="card-title">Let discount codes stack with gift cards</a>
+                  <div class="flags"><span class="badge accent"><svg class="i"><use href="#i-pause"/></svg>Waiting on a decision</span></div>
+                  <div class="card-foot"><span class="assignees"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 agent">I1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-1</span></span></span><span class="ago">4m</span></div></article>
+                <article class="card"><div class="card-top"><span class="key">PA-9</span><span class="tag">feature</span><span class="prio-bars" title="Priority normal"><svg aria-hidden="true"><use href="#p-normal"/></svg><span class="sr-only">Priority normal</span></span><button class="card-move" type="button" tabindex="-1" aria-label="Move PA-9"><svg class="i"><use href="#i-swap"/></svg></button></div>
+                  <a class="card-title">Gift card codes in the order email</a>
+                  <div class="flags"><span class="badge accent"><svg class="i"><use href="#i-shield"/></svg>Needs your approval</span></div>
+                  <div class="card-foot"><span class="assignees"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 agent">R1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">rev-1</span></span></span><span class="ago">25m</span></div></article>
+                <article class="card"><div class="card-top"><span class="key">PA-13</span><span class="tag">feature</span><span class="prio-bars" title="Priority normal"><svg aria-hidden="true"><use href="#p-normal"/></svg><span class="sr-only">Priority normal</span></span><button class="card-move" type="button" tabindex="-1" aria-label="Move PA-13"><svg class="i"><use href="#i-swap"/></svg></button></div>
+                  <a class="card-title">Save the cart across devices</a>
+                  <div class="card-foot"><span class="assignees"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 person">D</span><span class="h">design</span></span><span class="assignee"><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-2</span></span></span><span class="ago">2h</span></div></article>
+              </div>
+            </div>
+            <div class="mx-marks" role="group" aria-label="More of the board’s marks, on a column’s well">
+              <span class="mx-eyebrow">On a column’s well</span>
+              <div class="mx-row"><span class="mk"><svg class="shape c-ready" role="img" aria-label="ready category"><use href="#s-ready"/></svg>ready</span><span class="mk"><svg class="shape c-active" role="img" aria-label="active category"><use href="#s-active"/></svg>in-progress</span><span class="mk"><svg class="shape c-done" role="img" aria-label="done category"><use href="#s-done"/></svg>done</span></div>
+              <div class="flags"><span class="badge accent"><svg class="i"><use href="#i-shield"/></svg>Needs your approval</span><span class="badge success"><svg class="i"><use href="#i-check"/></svg>answered</span></div>
+              <div class="assignees"><span class="assignee"><span class="av av-20 agent">R1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">rev-1</span></span><span class="assignee"><span class="av av-20 person">L</span><span class="h">lead</span></span></div>
+            </div>
+          </div>
+        </div>
+        <div class="mx-panel pal-g t-dark" role="group" aria-label="Steel in dark: the app bar and one column of the board">
+          <div class="appbar mx-bar">
+            <span class="brand"><span class="brand-mark" aria-hidden="true"><svg class="i"><use href="#i-logo"/></svg></span><span class="sr-only">Baton</span></span>
+            <button class="ws" type="button" tabindex="-1" aria-label="Workspace: PA · Project A"><span class="ws-tile">PA</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+            <span class="spacer"></span>
+            <a class="decide-short"><svg class="i"><use href="#i-fork"/></svg>Decide<span class="count on">2</span></a>
+          </div>
+          <div class="mx-body">
+            <div class="mx-tools"><span class="mx-h">Board</span><span class="spacer"></span><button class="btn primary" type="button" tabindex="-1"><svg class="i i-14"><use href="#i-plus"/></svg>New ticket</button></div>
+            <div class="chips" role="group" aria-label="Type"><button class="chip" type="button" tabindex="-1" aria-pressed="true">feature <span class="n">3</span></button><button class="chip" type="button" tabindex="-1" aria-pressed="false">bug <span class="n">0</span></button></div>
+            <div class="col" aria-label="awaiting-approval, 3 tickets">
+              <div class="col-head"><svg class="shape c-review" role="img" aria-label="review category"><use href="#s-review"/></svg><span class="col-name">awaiting-approval</span><span class="count">3</span></div>
+              <div class="cards">
+                <article class="card held"><div class="card-top"><span class="key">PA-12</span><span class="tag">feature</span><span class="prio-bars" title="Priority high"><svg aria-hidden="true"><use href="#p-high"/></svg><span class="sr-only">Priority high</span></span><button class="card-move" type="button" tabindex="-1" aria-label="Move PA-12"><svg class="i"><use href="#i-swap"/></svg></button></div>
+                  <a class="card-title">Let discount codes stack with gift cards</a>
+                  <div class="flags"><span class="badge accent"><svg class="i"><use href="#i-pause"/></svg>Waiting on a decision</span></div>
+                  <div class="card-foot"><span class="assignees"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 agent">I1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-1</span></span></span><span class="ago">4m</span></div></article>
+                <article class="card"><div class="card-top"><span class="key">PA-9</span><span class="tag">feature</span><span class="prio-bars" title="Priority normal"><svg aria-hidden="true"><use href="#p-normal"/></svg><span class="sr-only">Priority normal</span></span><button class="card-move" type="button" tabindex="-1" aria-label="Move PA-9"><svg class="i"><use href="#i-swap"/></svg></button></div>
+                  <a class="card-title">Gift card codes in the order email</a>
+                  <div class="flags"><span class="badge accent"><svg class="i"><use href="#i-shield"/></svg>Needs your approval</span></div>
+                  <div class="card-foot"><span class="assignees"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 agent">R1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">rev-1</span></span></span><span class="ago">25m</span></div></article>
+                <article class="card"><div class="card-top"><span class="key">PA-13</span><span class="tag">feature</span><span class="prio-bars" title="Priority normal"><svg aria-hidden="true"><use href="#p-normal"/></svg><span class="sr-only">Priority normal</span></span><button class="card-move" type="button" tabindex="-1" aria-label="Move PA-13"><svg class="i"><use href="#i-swap"/></svg></button></div>
+                  <a class="card-title">Save the cart across devices</a>
+                  <div class="card-foot"><span class="assignees"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 person">D</span><span class="h">design</span></span><span class="assignee"><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-2</span></span></span><span class="ago">2h</span></div></article>
+              </div>
+            </div>
+            <div class="mx-marks" role="group" aria-label="More of the board’s marks, on a column’s well">
+              <span class="mx-eyebrow">On a column’s well</span>
+              <div class="mx-row"><span class="mk"><svg class="shape c-ready" role="img" aria-label="ready category"><use href="#s-ready"/></svg>ready</span><span class="mk"><svg class="shape c-active" role="img" aria-label="active category"><use href="#s-active"/></svg>in-progress</span><span class="mk"><svg class="shape c-done" role="img" aria-label="done category"><use href="#s-done"/></svg>done</span></div>
+              <div class="flags"><span class="badge accent"><svg class="i"><use href="#i-shield"/></svg>Needs your approval</span><span class="badge success"><svg class="i"><use href="#i-check"/></svg>answered</span></div>
+              <div class="assignees"><span class="assignee"><span class="av av-20 agent">R1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">rev-1</span></span><span class="assignee"><span class="av av-20 person">L</span><span class="h">lead</span></span></div>
+            </div>
+          </div>
+        </div>
+        <div class="mx-cap">
+        <p class="mx-looks">On screen: neither parent</p>
+        <p class="mx-char">Slate, with a steel blue halfway between Slate’s indigo and Graphite’s teal. Ready takes Graphite’s violet, to stay apart from it. The approval and answered tints stay apart.</p>
+        <p class="mx-low"><span class="lbl">Lowest pair</span> An edge in a column, in light: 3.1:1, needs 3:1</p>
+        <p class="mx-low"><span class="lbl">Lowest text</span> A field’s example on a card, in dark: 4.8:1, needs 4.5:1</p>
+        <p class="mx-open">Open the board in Steel: <a href="board.html?p=g&amp;t=light">light</a> · <a href="board.html?p=g&amp;t=dark">dark</a></p>
+        <p class="mx-open">Other pages, in light: <a href="board-peek.html?p=g&amp;t=light">a ticket open</a> · <a href="ticket.html?p=g&amp;t=light">ticket</a> · <a href="decide.html?p=g&amp;t=light">Decide</a> · <a href="decision-phone.html?p=g&amp;t=light">phone</a> · <a href="team.html?p=g&amp;t=light">Team</a></p>
+        </div>
+      </section>
+      <section class="mx" id="mix-d" aria-labelledby="h-d">
+        <header class="mx-name"><h2 id="h-d">Slate Teal</h2><p>Mix D · Slate’s greys, Graphite’s colours</p></header>
+        <div class="mx-panel pal-d t-light" role="group" aria-label="Slate Teal in light: the app bar and one column of the board">
+          <div class="appbar mx-bar">
+            <span class="brand"><span class="brand-mark" aria-hidden="true"><svg class="i"><use href="#i-logo"/></svg></span><span class="sr-only">Baton</span></span>
+            <button class="ws" type="button" tabindex="-1" aria-label="Workspace: PA · Project A"><span class="ws-tile">PA</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+            <span class="spacer"></span>
+            <a class="decide-short"><svg class="i"><use href="#i-fork"/></svg>Decide<span class="count on">2</span></a>
+          </div>
+          <div class="mx-body">
+            <div class="mx-tools"><span class="mx-h">Board</span><span class="spacer"></span><button class="btn primary" type="button" tabindex="-1"><svg class="i i-14"><use href="#i-plus"/></svg>New ticket</button></div>
+            <div class="chips" role="group" aria-label="Type"><button class="chip" type="button" tabindex="-1" aria-pressed="true">feature <span class="n">3</span></button><button class="chip" type="button" tabindex="-1" aria-pressed="false">bug <span class="n">0</span></button></div>
+            <div class="col" aria-label="awaiting-approval, 3 tickets">
+              <div class="col-head"><svg class="shape c-review" role="img" aria-label="review category"><use href="#s-review"/></svg><span class="col-name">awaiting-approval</span><span class="count">3</span></div>
+              <div class="cards">
+                <article class="card held"><div class="card-top"><span class="key">PA-12</span><span class="tag">feature</span><span class="prio-bars" title="Priority high"><svg aria-hidden="true"><use href="#p-high"/></svg><span class="sr-only">Priority high</span></span><button class="card-move" type="button" tabindex="-1" aria-label="Move PA-12"><svg class="i"><use href="#i-swap"/></svg></button></div>
+                  <a class="card-title">Let discount codes stack with gift cards</a>
+                  <div class="flags"><span class="badge accent"><svg class="i"><use href="#i-pause"/></svg>Waiting on a decision</span></div>
+                  <div class="card-foot"><span class="assignees"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 agent">I1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-1</span></span></span><span class="ago">4m</span></div></article>
+                <article class="card"><div class="card-top"><span class="key">PA-9</span><span class="tag">feature</span><span class="prio-bars" title="Priority normal"><svg aria-hidden="true"><use href="#p-normal"/></svg><span class="sr-only">Priority normal</span></span><button class="card-move" type="button" tabindex="-1" aria-label="Move PA-9"><svg class="i"><use href="#i-swap"/></svg></button></div>
+                  <a class="card-title">Gift card codes in the order email</a>
+                  <div class="flags"><span class="badge accent"><svg class="i"><use href="#i-shield"/></svg>Needs your approval</span></div>
+                  <div class="card-foot"><span class="assignees"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 agent">R1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">rev-1</span></span></span><span class="ago">25m</span></div></article>
+                <article class="card"><div class="card-top"><span class="key">PA-13</span><span class="tag">feature</span><span class="prio-bars" title="Priority normal"><svg aria-hidden="true"><use href="#p-normal"/></svg><span class="sr-only">Priority normal</span></span><button class="card-move" type="button" tabindex="-1" aria-label="Move PA-13"><svg class="i"><use href="#i-swap"/></svg></button></div>
+                  <a class="card-title">Save the cart across devices</a>
+                  <div class="card-foot"><span class="assignees"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 person">D</span><span class="h">design</span></span><span class="assignee"><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-2</span></span></span><span class="ago">2h</span></div></article>
+              </div>
+            </div>
+            <div class="mx-marks" role="group" aria-label="More of the board’s marks, on a column’s well">
+              <span class="mx-eyebrow">On a column’s well</span>
+              <div class="mx-row"><span class="mk"><svg class="shape c-ready" role="img" aria-label="ready category"><use href="#s-ready"/></svg>ready</span><span class="mk"><svg class="shape c-active" role="img" aria-label="active category"><use href="#s-active"/></svg>in-progress</span><span class="mk"><svg class="shape c-done" role="img" aria-label="done category"><use href="#s-done"/></svg>done</span></div>
+              <div class="flags"><span class="badge accent"><svg class="i"><use href="#i-shield"/></svg>Needs your approval</span><span class="badge success"><svg class="i"><use href="#i-check"/></svg>answered</span></div>
+              <div class="assignees"><span class="assignee"><span class="av av-20 agent">R1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">rev-1</span></span><span class="assignee"><span class="av av-20 person">L</span><span class="h">lead</span></span></div>
+            </div>
+          </div>
+        </div>
+        <div class="mx-panel pal-d t-dark" role="group" aria-label="Slate Teal in dark: the app bar and one column of the board">
+          <div class="appbar mx-bar">
+            <span class="brand"><span class="brand-mark" aria-hidden="true"><svg class="i"><use href="#i-logo"/></svg></span><span class="sr-only">Baton</span></span>
+            <button class="ws" type="button" tabindex="-1" aria-label="Workspace: PA · Project A"><span class="ws-tile">PA</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+            <span class="spacer"></span>
+            <a class="decide-short"><svg class="i"><use href="#i-fork"/></svg>Decide<span class="count on">2</span></a>
+          </div>
+          <div class="mx-body">
+            <div class="mx-tools"><span class="mx-h">Board</span><span class="spacer"></span><button class="btn primary" type="button" tabindex="-1"><svg class="i i-14"><use href="#i-plus"/></svg>New ticket</button></div>
+            <div class="chips" role="group" aria-label="Type"><button class="chip" type="button" tabindex="-1" aria-pressed="true">feature <span class="n">3</span></button><button class="chip" type="button" tabindex="-1" aria-pressed="false">bug <span class="n">0</span></button></div>
+            <div class="col" aria-label="awaiting-approval, 3 tickets">
+              <div class="col-head"><svg class="shape c-review" role="img" aria-label="review category"><use href="#s-review"/></svg><span class="col-name">awaiting-approval</span><span class="count">3</span></div>
+              <div class="cards">
+                <article class="card held"><div class="card-top"><span class="key">PA-12</span><span class="tag">feature</span><span class="prio-bars" title="Priority high"><svg aria-hidden="true"><use href="#p-high"/></svg><span class="sr-only">Priority high</span></span><button class="card-move" type="button" tabindex="-1" aria-label="Move PA-12"><svg class="i"><use href="#i-swap"/></svg></button></div>
+                  <a class="card-title">Let discount codes stack with gift cards</a>
+                  <div class="flags"><span class="badge accent"><svg class="i"><use href="#i-pause"/></svg>Waiting on a decision</span></div>
+                  <div class="card-foot"><span class="assignees"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 agent">I1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-1</span></span></span><span class="ago">4m</span></div></article>
+                <article class="card"><div class="card-top"><span class="key">PA-9</span><span class="tag">feature</span><span class="prio-bars" title="Priority normal"><svg aria-hidden="true"><use href="#p-normal"/></svg><span class="sr-only">Priority normal</span></span><button class="card-move" type="button" tabindex="-1" aria-label="Move PA-9"><svg class="i"><use href="#i-swap"/></svg></button></div>
+                  <a class="card-title">Gift card codes in the order email</a>
+                  <div class="flags"><span class="badge accent"><svg class="i"><use href="#i-shield"/></svg>Needs your approval</span></div>
+                  <div class="card-foot"><span class="assignees"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 agent">R1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">rev-1</span></span></span><span class="ago">25m</span></div></article>
+                <article class="card"><div class="card-top"><span class="key">PA-13</span><span class="tag">feature</span><span class="prio-bars" title="Priority normal"><svg aria-hidden="true"><use href="#p-normal"/></svg><span class="sr-only">Priority normal</span></span><button class="card-move" type="button" tabindex="-1" aria-label="Move PA-13"><svg class="i"><use href="#i-swap"/></svg></button></div>
+                  <a class="card-title">Save the cart across devices</a>
+                  <div class="card-foot"><span class="assignees"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 person">D</span><span class="h">design</span></span><span class="assignee"><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-2</span></span></span><span class="ago">2h</span></div></article>
+              </div>
+            </div>
+            <div class="mx-marks" role="group" aria-label="More of the board’s marks, on a column’s well">
+              <span class="mx-eyebrow">On a column’s well</span>
+              <div class="mx-row"><span class="mk"><svg class="shape c-ready" role="img" aria-label="ready category"><use href="#s-ready"/></svg>ready</span><span class="mk"><svg class="shape c-active" role="img" aria-label="active category"><use href="#s-active"/></svg>in-progress</span><span class="mk"><svg class="shape c-done" role="img" aria-label="done category"><use href="#s-done"/></svg>done</span></div>
+              <div class="flags"><span class="badge accent"><svg class="i"><use href="#i-shield"/></svg>Needs your approval</span><span class="badge success"><svg class="i"><use href="#i-check"/></svg>answered</span></div>
+              <div class="assignees"><span class="assignee"><span class="av av-20 agent">R1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">rev-1</span></span><span class="assignee"><span class="av av-20 person">L</span><span class="h">lead</span></span></div>
+            </div>
+          </div>
+        </div>
+        <div class="mx-cap">
+        <p class="mx-looks">On screen: Graphite</p>
+        <p class="mx-char">It matches Graphite, with Slate’s light workspace tile. Slate’s blue-greys are in the values; on screen they are under a just-noticeable step from Graphite’s. In light the approval and answered tints are close; the words and icons tell them apart.</p>
+        <p class="mx-low"><span class="lbl">Lowest pair</span> The primary fill against the page, in dark: 3.1:1, needs 3:1</p>
+        <p class="mx-low"><span class="lbl">Lowest text</span> A link in a column, in light: 4.8:1, needs 4.5:1</p>
+        <p class="mx-open">Open the board in Slate Teal: <a href="board.html?p=d&amp;t=light">light</a> · <a href="board.html?p=d&amp;t=dark">dark</a></p>
+        <p class="mx-open">Other pages, in light: <a href="board-peek.html?p=d&amp;t=light">a ticket open</a> · <a href="ticket.html?p=d&amp;t=light">ticket</a> · <a href="decide.html?p=d&amp;t=light">Decide</a> · <a href="decision-phone.html?p=d&amp;t=light">phone</a> · <a href="team.html?p=d&amp;t=light">Team</a></p>
+        </div>
+      </section>
+      <section class="mx" id="mix-b" aria-labelledby="h-b">
+        <header class="mx-name"><h2 id="h-b">Graphite</h2><p>B · the choice in settings</p></header>
+        <div class="mx-panel pal-b t-light" role="group" aria-label="Graphite in light: the app bar and one column of the board">
+          <div class="appbar mx-bar">
+            <span class="brand"><span class="brand-mark" aria-hidden="true"><svg class="i"><use href="#i-logo"/></svg></span><span class="sr-only">Baton</span></span>
+            <button class="ws" type="button" tabindex="-1" aria-label="Workspace: PA · Project A"><span class="ws-tile">PA</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+            <span class="spacer"></span>
+            <a class="decide-short"><svg class="i"><use href="#i-fork"/></svg>Decide<span class="count on">2</span></a>
+          </div>
+          <div class="mx-body">
+            <div class="mx-tools"><span class="mx-h">Board</span><span class="spacer"></span><button class="btn primary" type="button" tabindex="-1"><svg class="i i-14"><use href="#i-plus"/></svg>New ticket</button></div>
+            <div class="chips" role="group" aria-label="Type"><button class="chip" type="button" tabindex="-1" aria-pressed="true">feature <span class="n">3</span></button><button class="chip" type="button" tabindex="-1" aria-pressed="false">bug <span class="n">0</span></button></div>
+            <div class="col" aria-label="awaiting-approval, 3 tickets">
+              <div class="col-head"><svg class="shape c-review" role="img" aria-label="review category"><use href="#s-review"/></svg><span class="col-name">awaiting-approval</span><span class="count">3</span></div>
+              <div class="cards">
+                <article class="card held"><div class="card-top"><span class="key">PA-12</span><span class="tag">feature</span><span class="prio-bars" title="Priority high"><svg aria-hidden="true"><use href="#p-high"/></svg><span class="sr-only">Priority high</span></span><button class="card-move" type="button" tabindex="-1" aria-label="Move PA-12"><svg class="i"><use href="#i-swap"/></svg></button></div>
+                  <a class="card-title">Let discount codes stack with gift cards</a>
+                  <div class="flags"><span class="badge accent"><svg class="i"><use href="#i-pause"/></svg>Waiting on a decision</span></div>
+                  <div class="card-foot"><span class="assignees"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 agent">I1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-1</span></span></span><span class="ago">4m</span></div></article>
+                <article class="card"><div class="card-top"><span class="key">PA-9</span><span class="tag">feature</span><span class="prio-bars" title="Priority normal"><svg aria-hidden="true"><use href="#p-normal"/></svg><span class="sr-only">Priority normal</span></span><button class="card-move" type="button" tabindex="-1" aria-label="Move PA-9"><svg class="i"><use href="#i-swap"/></svg></button></div>
+                  <a class="card-title">Gift card codes in the order email</a>
+                  <div class="flags"><span class="badge accent"><svg class="i"><use href="#i-shield"/></svg>Needs your approval</span></div>
+                  <div class="card-foot"><span class="assignees"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 agent">R1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">rev-1</span></span></span><span class="ago">25m</span></div></article>
+                <article class="card"><div class="card-top"><span class="key">PA-13</span><span class="tag">feature</span><span class="prio-bars" title="Priority normal"><svg aria-hidden="true"><use href="#p-normal"/></svg><span class="sr-only">Priority normal</span></span><button class="card-move" type="button" tabindex="-1" aria-label="Move PA-13"><svg class="i"><use href="#i-swap"/></svg></button></div>
+                  <a class="card-title">Save the cart across devices</a>
+                  <div class="card-foot"><span class="assignees"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 person">D</span><span class="h">design</span></span><span class="assignee"><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-2</span></span></span><span class="ago">2h</span></div></article>
+              </div>
+            </div>
+            <div class="mx-marks" role="group" aria-label="More of the board’s marks, on a column’s well">
+              <span class="mx-eyebrow">On a column’s well</span>
+              <div class="mx-row"><span class="mk"><svg class="shape c-ready" role="img" aria-label="ready category"><use href="#s-ready"/></svg>ready</span><span class="mk"><svg class="shape c-active" role="img" aria-label="active category"><use href="#s-active"/></svg>in-progress</span><span class="mk"><svg class="shape c-done" role="img" aria-label="done category"><use href="#s-done"/></svg>done</span></div>
+              <div class="flags"><span class="badge accent"><svg class="i"><use href="#i-shield"/></svg>Needs your approval</span><span class="badge success"><svg class="i"><use href="#i-check"/></svg>answered</span></div>
+              <div class="assignees"><span class="assignee"><span class="av av-20 agent">R1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">rev-1</span></span><span class="assignee"><span class="av av-20 person">L</span><span class="h">lead</span></span></div>
+            </div>
+          </div>
+        </div>
+        <div class="mx-panel pal-b t-dark" role="group" aria-label="Graphite in dark: the app bar and one column of the board">
+          <div class="appbar mx-bar">
+            <span class="brand"><span class="brand-mark" aria-hidden="true"><svg class="i"><use href="#i-logo"/></svg></span><span class="sr-only">Baton</span></span>
+            <button class="ws" type="button" tabindex="-1" aria-label="Workspace: PA · Project A"><span class="ws-tile">PA</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+            <span class="spacer"></span>
+            <a class="decide-short"><svg class="i"><use href="#i-fork"/></svg>Decide<span class="count on">2</span></a>
+          </div>
+          <div class="mx-body">
+            <div class="mx-tools"><span class="mx-h">Board</span><span class="spacer"></span><button class="btn primary" type="button" tabindex="-1"><svg class="i i-14"><use href="#i-plus"/></svg>New ticket</button></div>
+            <div class="chips" role="group" aria-label="Type"><button class="chip" type="button" tabindex="-1" aria-pressed="true">feature <span class="n">3</span></button><button class="chip" type="button" tabindex="-1" aria-pressed="false">bug <span class="n">0</span></button></div>
+            <div class="col" aria-label="awaiting-approval, 3 tickets">
+              <div class="col-head"><svg class="shape c-review" role="img" aria-label="review category"><use href="#s-review"/></svg><span class="col-name">awaiting-approval</span><span class="count">3</span></div>
+              <div class="cards">
+                <article class="card held"><div class="card-top"><span class="key">PA-12</span><span class="tag">feature</span><span class="prio-bars" title="Priority high"><svg aria-hidden="true"><use href="#p-high"/></svg><span class="sr-only">Priority high</span></span><button class="card-move" type="button" tabindex="-1" aria-label="Move PA-12"><svg class="i"><use href="#i-swap"/></svg></button></div>
+                  <a class="card-title">Let discount codes stack with gift cards</a>
+                  <div class="flags"><span class="badge accent"><svg class="i"><use href="#i-pause"/></svg>Waiting on a decision</span></div>
+                  <div class="card-foot"><span class="assignees"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 agent">I1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-1</span></span></span><span class="ago">4m</span></div></article>
+                <article class="card"><div class="card-top"><span class="key">PA-9</span><span class="tag">feature</span><span class="prio-bars" title="Priority normal"><svg aria-hidden="true"><use href="#p-normal"/></svg><span class="sr-only">Priority normal</span></span><button class="card-move" type="button" tabindex="-1" aria-label="Move PA-9"><svg class="i"><use href="#i-swap"/></svg></button></div>
+                  <a class="card-title">Gift card codes in the order email</a>
+                  <div class="flags"><span class="badge accent"><svg class="i"><use href="#i-shield"/></svg>Needs your approval</span></div>
+                  <div class="card-foot"><span class="assignees"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 agent">R1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">rev-1</span></span></span><span class="ago">25m</span></div></article>
+                <article class="card"><div class="card-top"><span class="key">PA-13</span><span class="tag">feature</span><span class="prio-bars" title="Priority normal"><svg aria-hidden="true"><use href="#p-normal"/></svg><span class="sr-only">Priority normal</span></span><button class="card-move" type="button" tabindex="-1" aria-label="Move PA-13"><svg class="i"><use href="#i-swap"/></svg></button></div>
+                  <a class="card-title">Save the cart across devices</a>
+                  <div class="card-foot"><span class="assignees"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 person">D</span><span class="h">design</span></span><span class="assignee"><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-2</span></span></span><span class="ago">2h</span></div></article>
+              </div>
+            </div>
+            <div class="mx-marks" role="group" aria-label="More of the board’s marks, on a column’s well">
+              <span class="mx-eyebrow">On a column’s well</span>
+              <div class="mx-row"><span class="mk"><svg class="shape c-ready" role="img" aria-label="ready category"><use href="#s-ready"/></svg>ready</span><span class="mk"><svg class="shape c-active" role="img" aria-label="active category"><use href="#s-active"/></svg>in-progress</span><span class="mk"><svg class="shape c-done" role="img" aria-label="done category"><use href="#s-done"/></svg>done</span></div>
+              <div class="flags"><span class="badge accent"><svg class="i"><use href="#i-shield"/></svg>Needs your approval</span><span class="badge success"><svg class="i"><use href="#i-check"/></svg>answered</span></div>
+              <div class="assignees"><span class="assignee"><span class="av av-20 agent">R1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">rev-1</span></span><span class="assignee"><span class="av av-20 person">L</span><span class="h">lead</span></span></div>
+            </div>
+          </div>
+        </div>
+        <div class="mx-cap">
+        <p class="mx-char">Greys with no tint under warm’s teal: clean and quiet. In light the approval and answered tints are close; the words and icons tell them apart.</p>
+        <p class="mx-low"><span class="lbl">Lowest pair</span> The primary fill against the page, in dark: 3.1:1, needs 3:1</p>
+        <p class="mx-low"><span class="lbl">Lowest text</span> A link on a soft fill or in a column, in light: 4.8:1, needs 4.5:1</p>
+        <p class="mx-open">Open the board in Graphite: <a href="board.html?p=b&amp;t=light">light</a> · <a href="board.html?p=b&amp;t=dark">dark</a></p>
+        <p class="mx-open">Other pages, in light: <a href="board-peek.html?p=b&amp;t=light">a ticket open</a> · <a href="ticket.html?p=b&amp;t=light">ticket</a> · <a href="decide.html?p=b&amp;t=light">Decide</a> · <a href="decision-phone.html?p=b&amp;t=light">phone</a> · <a href="team.html?p=b&amp;t=light">Team</a></p>
+        </div>
+      </section>
+  </div>
+
+  <p class="mx-foot">Each palette’s notes, with its contrast, its greys in OKLCH and how far it sits from each parent on screen, are in the overview’s <a href="index.html#h-notes">palette notes</a>. The Mock-up control below sets this page’s own colours; the panels keep theirs.</p>
+</main>
+</body>
+</html>

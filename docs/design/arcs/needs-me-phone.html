@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Needs me on a phone · Arc mock-ups</title>
+<script src="../blend/switcher.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Nunito+Sans:ital,opsz,wght@0,6..12,400..900;1,6..12,400..600&display=swap">
+<link rel="stylesheet" href="../blend/palettes/b.css">
+<link rel="stylesheet" href="../blend/palettes/c.css">
+<link rel="stylesheet" href="../blend/blend.css">
+<link rel="stylesheet" href="arcs.css">
+<script src="mock.js"></script>
+<meta name="description" content="Needs me on a phone, 390 by 844, with arc rows: today's plan to approve, the coordinator's focus proposal, a decision with no default and an arc gone quiet; an outcome to accept on Tue 27 Oct; and, in a later step, the budget card, which holds the arc until it is answered.">
+<style>
+  /* The mock-up's stage, as on the blend's Decide on a phone: notes, then
+     the phone screens, wrapping. The frame and the notes are the mock-up's,
+     not Baton's: the notes are in the system font. */
+  .stage { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 40px; padding: 32px 32px 64px; }
+  .mock-notes { width: 280px; flex: none; padding-top: 34px; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 14px; line-height: 20px; color: var(--text-muted); }
+  .mock-notes h1 { margin-bottom: 8px; font-family: inherit; font-size: 18px; line-height: 24px; font-weight: 650; color: var(--text); }
+  .mock-notes ul { margin: 12px 0 0; padding-left: 18px; display: grid; gap: 8px; }
+  .mock-notes b { color: var(--text); font-weight: 600; }
+  .mock-notes .later-tag { margin: 0 1px; }
+  .device { flex: none; margin: 0; }
+  .mock-cap { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; padding-left: 12px; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 13px; line-height: 20px; color: var(--text-muted); }
+  .mock-cap b { color: var(--text); font-weight: 600; }
+  .frame { padding: 9px; border: 1px solid var(--border-strong); border-radius: 52px; background: var(--surface-3); box-shadow: var(--elev-3); }
+  .screen { position: relative; display: flex; flex-direction: column; width: 390px; height: 844px; overflow: hidden; border-radius: 43px; background: var(--bg); color: var(--text); }
+
+  /* The phone's own bar: the mark, the tile, Needs me, the menu. */
+  .pbar { flex: none; display: flex; align-items: center; gap: 4px; height: 60px; padding: 8px 8px 0 10px; border-bottom: 1px solid var(--border); background: var(--surface); }
+  .pbar .brand { width: 44px; justify-content: center; }
+  .pbar .ws { height: 44px; padding: 0 8px; }
+  .pbar .spacer { flex: 1; }
+
+  .pscroll { position: relative; flex: 1; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
+  .pscroll::-webkit-scrollbar { display: none; }
+  .pcontent { padding: 16px 16px 20px; }
+  .ptitle { display: flex; align-items: center; gap: 10px; margin-bottom: 2px; }
+  .ptitle h1 { font-size: 24px; line-height: 30px; }
+  .ptitle .live { margin-left: auto; }
+
+  /* Needs me: a section per kind of ask, each with one line saying what it
+     holds, then its rows. A row opens the full detail. */
+  .nsec { margin-top: 14px; }
+  .nsec-head { display: flex; align-items: center; gap: 8px; margin: 0 2px 4px; }
+  .nsec-head h2 { font-size: 16px; line-height: 22px; font-weight: 850; }
+  .nsec-head .faint { margin-left: auto; font-size: 12.5px; font-weight: 650; }
+  .nsec-note { margin: 0 2px 10px; font-size: 13px; line-height: 18px; color: var(--text-muted); }
+  .nlist { overflow: hidden; }
+  .nrow { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 2px 12px; align-items: start; min-height: 64px; padding: 11px 10px 11px 14px; border-top: 1px solid var(--border); color: var(--text); text-decoration: none; }
+  .nlist > .nrow:first-child { border-top: 0; }
+  a.nrow:hover { background: var(--row-hover); color: var(--text); }
+  .nrow > .av, .nrow > .ntile { grid-row: 1 / span 3; margin-top: 2px; }
+  .ntile { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--border); color: var(--text-muted); }
+  .nrow-t { grid-column: 2; min-width: 0; font-size: 15px; line-height: 21px; font-weight: 750; overflow-wrap: anywhere; }
+  .nrow-t .key { font-size: 12.5px; }
+  .nrow-m { grid-column: 2; min-width: 0; font-size: 13px; line-height: 18px; color: var(--text-muted); }
+  .nrow-m b { color: var(--text); font-weight: 750; }
+  .nrow-m .key { font-size: 11.5px; }
+  .nlink { color: var(--text); text-decoration: none; }
+  .nlink:hover { color: var(--text); text-decoration: underline; }
+  .nrow-t.nlink { display: flex; align-items: center; min-height: 44px; margin: -11px 0; }
+  .nrow > .chev { grid-column: 3; grid-row: 1 / span 3; align-self: center; width: 16px; height: 16px; color: var(--text-faint); }
+  .nrow > .btn { grid-column: 2; justify-self: start; margin-top: 8px; }
+  .nrest { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 16px; padding: 10px 14px; border: 1px dashed var(--border-strong); border-radius: var(--radius); font-size: 13.5px; line-height: 19px; color: var(--text-muted); }
+  .nrest .i { flex: none; }
+  .list-foot { display: flex; gap: 8px; margin: 14px 2px 0; font-size: 13px; line-height: 18px; color: var(--text-muted); }
+  .list-foot .i { flex: none; margin-top: 1px; }
+
+  /* The budget card: a decision only a person answers, with no default. */
+  .back { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin: -6px 0 6px -4px; padding: 0 4px; color: var(--text-muted); font-size: 14px; font-weight: 750; text-decoration: none; }
+  .back .i { transform: rotate(180deg); }
+  .baton-mark { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 6px; background: var(--accent-fill); color: var(--on-accent); }
+  .baton-mark .i { width: 12px; height: 12px; }
+  .held { margin: 0 0 12px; }
+
+  /* On a phone the page is the screen: no frame, no notes. */
+  @media (max-width: 699px) {
+    .stage { display: block; padding: 0; }
+    .mock-notes { display: none; }
+    .device + .device { margin-top: 24px; }
+    .mock-cap { margin: 0; padding: 10px 16px; border-bottom: 1px dashed var(--border); }
+    /* The first screen starts at the top, so it fills the phone exactly. */
+    .device:first-of-type .mock-cap { display: none; }
+    .frame { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+    .screen { width: 100%; height: 844px; border-radius: 0; }
+    .pbar { height: 56px; padding-top: 0; }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-logo" viewBox="0 0 16 16"><path d="M5 11l6.5-6.5" style="stroke-width:2.2"/><circle cx="4.6" cy="11.4" r="1.5" style="fill:currentColor;stroke:none"/></symbol>
+    <symbol id="i-check" viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7"/></symbol>
+    <symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 7.5v3.5M8 5v.01"/></symbol>
+    <symbol id="i-agent" viewBox="0 0 16 16"><rect x="3" y="5" width="10" height="8" rx="2"/><path d="M8 2.5V5M6 9h.01M10 9h.01"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 16 16"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 16 16"><path d="M6 3.5l4.5 4.5L6 12.5"/></symbol>
+    <symbol id="i-chev-down" viewBox="0 0 16 16"><path d="M3.5 6l4.5 4.5L12.5 6"/></symbol>
+    <symbol id="i-updown" viewBox="0 0 16 16"><path d="M5 6l3-3 3 3M5 10l3 3 3-3"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 16 16"><path d="M2.5 9.5L4.2 3.5h7.6l1.7 6v3a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z"/><path d="M2.5 9.5h3l1 1.5h3l1-1.5h3"/></symbol>
+    <symbol id="i-fork" viewBox="0 0 16 16"><path d="M8 14V9L4 4.5M8 9l4-4.5M4 4.5h2.5M4 4.5V7M12 4.5H9.5M12 4.5V7"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 16 16"><path d="M6 4v8M10 4v8"/></symbol>
+    <symbol id="i-star" viewBox="0 0 16 16"><path d="M8 2.2l1.8 3.7 4 .6-2.9 2.8.7 4L8 11.4l-3.6 1.9.7-4L2.2 6.5l4-.6z"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 16 16"><path d="M8 2.2l6 3-6 3-6-3z"/><path d="M2 8.2l6 3 6-3"/><path d="M2 11.2l6 3 6-3"/></symbol>
+  </defs>
+</svg>
+
+<main class="stage">
+  <aside class="mock-notes" aria-label="Notes on this mock-up">
+    <h1>Needs me on a phone</h1>
+    <p>390 × 844, in the blend. Three screens: Needs me on Mon 19 Oct with the arc rows that wait on lead; Needs me on Tue 27 Oct with an outcome to accept; and the budget card from a later step.</p>
+    <ul>
+      <li><b>Needs me is the home page</b> that 2c adds (R63): the Baton mark opens it, and the app bar’s one count is its count. Decide stays the full queue of decisions.</li>
+      <li><b>Arc rows only.</b> What changes on the tickets under an arc stays on the arc’s page.</li>
+      <li><b>Each section says what it holds</b> in one line (R107).</li>
+      <li><b>An Approve row opens the full detail:</b> the plan in <a href="plan-review-phone.html">plan review</a>, the <a href="focus-proposal.html">proposal</a>, the outcome in <a href="arc-checking.html">checking</a>. Nothing is approved from the list (R53, R64).</li>
+      <li><b>No default on a decision only a person answers:</b> <span class="key">PA-D3</span> and the budget card say what holds meanwhile, never what is chosen for you.</li>
+      <li><b>The <span class="later-tag">Later</span> tag</b> marks the budget card, which comes in a step after arcs.</li>
+      <li><b>Every target is at least 44 pixels.</b></li>
+    </ul>
+  </aside>
+
+  <!-- 1: Mon 19 Oct, 10:40 -->
+  <figure class="device">
+    <figcaption class="mock-cap"><b>Mon 19 Oct, 10:40.</b> The arc rows that wait on lead</figcaption>
+    <div class="frame">
+      <div class="screen phone">
+        <header class="pbar">
+          <a class="brand" href="index.html" aria-label="Baton home"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span></a>
+          <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: PA · Project A"><span class="ws-tile">PA</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+          <span class="spacer"></span>
+          <a class="needs-short" href="#" aria-current="page" title="2 to approve · 1 to decide · 1 to check" aria-label="Needs me: 4 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">4</span></a>
+          <button class="menu-btn" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+        </header>
+
+        <div class="pscroll">
+          <div class="pcontent">
+            <div class="ptitle"><h1 tabindex="-1">Needs me</h1><span class="live">Live</span></div>
+
+            <section class="nsec" aria-labelledby="s1-decide">
+              <div class="nsec-head"><h2 id="s1-decide">Decide</h2><span class="count wait">1</span></div>
+              <p class="nsec-note">Choices only you can make.</p>
+              <div class="panel nlist">
+                <a class="nrow" href="#">
+                  <span class="av av-32 agent" aria-hidden="true">I2<svg class="bot"><use href="#i-agent"/></svg></span>
+                  <span class="nrow-t">Can a discount code and a gift card be used on the same order?</span>
+                  <span class="nrow-m"><span class="key">PA-D3</span> · impl-2 · since Thu 15 Oct</span>
+                  <span class="nrow-m">Product direction · holds <span class="key">PA-22</span> in Gift cards</span>
+                  <svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg>
+                </a>
+              </div>
+            </section>
+
+            <section class="nsec" aria-labelledby="s1-approve">
+              <div class="nsec-head"><h2 id="s1-approve">Approve</h2><span class="count wait">2</span></div>
+              <p class="nsec-note">Each opens in full. Nothing is approved from this list.</p>
+              <div class="panel nlist">
+                <a class="nrow" href="plan-review-phone.html">
+                  <span class="av av-32 agent" aria-hidden="true">P1<svg class="bot"><use href="#i-agent"/></svg></span>
+                  <span class="nrow-t">Plan for <span class="key">PA-40</span> Guest checkout</span>
+                  <span class="nrow-m">plan-1 will create <b>7 tickets</b> in 2 milestones</span>
+                  <span class="nrow-m">rev-1 found it ready · sent 09:55</span>
+                  <svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg>
+                </a>
+                <a class="nrow" href="focus-proposal.html">
+                  <span class="av av-32 agent" aria-hidden="true">CO<svg class="bot"><use href="#i-agent"/></svg></span>
+                  <span class="nrow-t">At least 2 agents on <span class="key">PA-20</span> Gift cards</span>
+                  <span class="nrow-m"><span class="key">PA-P9</span> · focus change · coordinator · 6 min ago</span>
+                  <span class="nrow-m">For the release’s uphill arc</span>
+                  <svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg>
+                </a>
+              </div>
+            </section>
+
+            <section class="nsec" aria-labelledby="s1-check">
+              <div class="nsec-head"><h2 id="s1-check">Check</h2><span class="count wait">1</span></div>
+              <p class="nsec-note">Worth a look; Acknowledge clears it.</p>
+              <div class="panel nlist">
+                <div class="nrow">
+                  <span class="ntile" aria-hidden="true"><svg class="i"><use href="#i-clock"/></svg></span>
+                  <a class="nrow-t nlink" href="#"><span class="key">PA-47</span> Order history export is quiet</a>
+                  <span class="nrow-m">No change since Sat 17 Oct, 09:12 · plan-2</span>
+                  <button class="btn sm" type="button">Acknowledge</button>
+                </div>
+              </div>
+            </section>
+
+            <p class="nrest"><svg class="i i-14"><use href="#i-check"/></svg>Nothing to ratify, answer or unblock. Ticket updates stay on each arc’s page.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </figure>
+
+  <!-- 2: Tue 27 Oct, 14:10, the day PA-10 is in Checking -->
+  <figure class="device">
+    <figcaption class="mock-cap"><b>Tue 27 Oct, 14:10.</b> An outcome to accept</figcaption>
+    <div class="frame">
+      <div class="screen phone">
+        <header class="pbar">
+          <a class="brand" href="index.html" aria-label="Baton home"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span></a>
+          <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: PA · Project A"><span class="ws-tile">PA</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+          <span class="spacer"></span>
+          <a class="needs-short" href="#" aria-current="page" title="1 to approve" aria-label="Needs me: 1 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">1</span></a>
+          <button class="menu-btn" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+        </header>
+
+        <div class="pscroll">
+          <div class="pcontent">
+            <div class="ptitle"><h1>Needs me</h1><span class="live">Live</span></div>
+
+            <section class="nsec" aria-labelledby="s2-approve">
+              <div class="nsec-head"><h2 id="s2-approve">Approve</h2><span class="count wait">1</span></div>
+              <p class="nsec-note">Each opens in full. Nothing is approved from this list.</p>
+              <div class="panel nlist">
+                <a class="nrow" href="arc-checking.html">
+                  <span class="av av-32 agent" aria-hidden="true">P1<svg class="bot"><use href="#i-agent"/></svg></span>
+                  <span class="nrow-t">Accept the outcome of <span class="key">PA-10</span> Discount codes at checkout</span>
+                  <span class="nrow-m">rev-1: <b>matches the plan</b> · 2 leftovers settled</span>
+                  <span class="nrow-m">In Checking since 13:10 · Release 1.4</span>
+                  <svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg>
+                </a>
+              </div>
+            </section>
+
+            <p class="nrest"><svg class="i i-14"><use href="#i-check"/></svg>Nothing to decide, ratify, answer, unblock or check, and no news.</p>
+            <p class="list-foot"><svg class="i i-14"><use href="#i-info"/></svg>Updates from the tickets under these arcs stay on each arc’s page.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </figure>
+
+  <!-- 3: a later step: an arc reaches its budget -->
+  <figure class="device">
+    <figcaption class="mock-cap"><b>A later step.</b> An arc at its budget <span class="later-tag">Later</span></figcaption>
+    <div class="frame">
+      <div class="screen phone">
+        <header class="pbar">
+          <a class="brand" href="index.html" aria-label="Baton home"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span></a>
+          <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: PA · Project A"><span class="ws-tile">PA</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+          <span class="spacer"></span>
+          <a class="needs-short" href="#" aria-current="page" title="1 to decide" aria-label="Needs me: 1 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">1</span></a>
+          <button class="menu-btn" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+        </header>
+
+        <div class="pscroll">
+          <div class="pcontent">
+            <a class="back" href="#"><svg class="i i-14"><use href="#i-chev"/></svg>Needs me</a>
+
+            <article class="dcard" aria-labelledby="q-budget">
+              <div class="dhead"><span class="badge">budget</span><span class="badge accent"><svg class="i"><use href="#i-pause"/></svg>holds PA-20</span><span class="later-tag">Later</span></div>
+              <h2 class="dq" id="q-budget">Gift cards at checkout has used its 40 agent-hours. Extend, cut scope or stop?</h2>
+              <p class="raiser"><span class="baton-mark" aria-hidden="true"><svg class="i"><use href="#i-logo"/></svg></span><span><b>Baton</b> raised it from the arc’s claims · 5 min ago</span></p>
+
+              <fieldset class="opts">
+                <legend class="sr-only">Options</legend>
+                <label class="opt"><input type="radio" name="b"><span class="mark" aria-hidden="true"><span class="k">EXTEND</span><svg class="i"><use href="#i-check"/></svg></span>
+                  <span class="obody"><span class="olabel">Extend by 10 agent-hours</span>
+                  <span class="trade">plan-1 thinks milestone 2 needs about 8 more.</span></span></label>
+                <label class="opt"><input type="radio" name="b"><span class="mark" aria-hidden="true"><span class="k">CUT</span><svg class="i"><use href="#i-check"/></svg></span>
+                  <span class="obody"><span class="olabel">Cut scope<span class="rec"><svg class="i"><use href="#i-star"/></svg>plan-1 recommends</span></span>
+                  <span class="trade">Move the 2 tickets added after the plan to a follow-up arc, and finish milestone 2.</span></span></label>
+                <label class="opt"><input type="radio" name="b"><span class="mark" aria-hidden="true"><span class="k">STOP</span><svg class="i"><use href="#i-check"/></svg></span>
+                  <span class="obody"><span class="olabel">Stop</span>
+                  <span class="trade">Keep the arc held. Its agents finish their step, then hand off.</span></span></label>
+              </fieldset>
+
+              <dl class="dfacts held">
+                <dt>Who answers</dt><dd>Only a person. Nothing is chosen for you.</dd>
+                <dt>Until then</dt><dd>The arc is held: new agent work on it is refused, and impl-3 finishes its step, then hands off.</dd>
+              </dl>
+            </article>
+          </div>
+        </div>
+      </div>
+    </div>
+  </figure>
+</main>
+</body>
+</html>

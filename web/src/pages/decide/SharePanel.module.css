@@ -1,0 +1,52 @@
+/* The Share panel (R406 part 4; pair-2-share): a bordered panel in the
+   card, over the options. */
+.panel {
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md, 8px);
+  background: var(--surface-2, var(--surface));
+  padding: 14px 16px;
+  display: grid;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.title {
+  font-size: 15px;
+  font-weight: 650;
+  margin: 0;
+}
+.label {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin: 0;
+}
+.levels {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.levels .label {
+  margin-bottom: 4px;
+}
+/* The two levels (pair-2-share): a 16 px radio in the accent, 14 px words,
+   the radio level with their first line when they wrap (390). */
+.level {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 14px;
+  line-height: 20px;
+}
+.level input {
+  margin: 2px 0 0;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+}
+.actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}

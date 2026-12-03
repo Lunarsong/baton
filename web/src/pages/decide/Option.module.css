@@ -1,0 +1,9 @@
+/*
+ * An option with only its label (no reason, explanation or trade-off) sits
+ * in the middle of its tile's height, its mark and its words as far from
+ * the top as from the bottom. Every other option keeps its words at the
+ * top, beside the mark.
+ */
+label.labelOnly {
+  align-items: center;
+}

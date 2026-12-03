@@ -1,0 +1,100 @@
+// New document (R344; docs/design/blend/doc-edit-b.html): Docs' New document,
+// in its head and its empty state, opens a short page: the title and the
+// first section, its heading and its text. Create document makes version 1
+// through doc.create and opens the document's page. A link opens the whole
+// text instead (doc-edit-a.html), carrying what was typed. Cancel asks first
+// when anything was typed. Desktop and phone, axe on each page.
+import AxeBuilder from '@axe-core/playwright'
+import type { Page } from '@playwright/test'
+import { want, type WebClient } from './support/api'
+import { expect, test } from './support/fixtures'
+import { arriveWithHistory, leavingAsks } from './support/leaving'
+import { savedAs } from './support/saved'
+
+interface Read {
+  version: number
+  title: string
+  outline: { id: string; heading: string }[]
+}
+
+async function whole(web: WebClient, key: string): Promise<{ version: number; title: string; headings: string[]; text: string }> {
+  const head = want(await web.call('GET', `/v1/workspaces/PA/docs/${key}`), 200, 'doc.read') as Read
+  const parts = await Promise.all(head.outline.map(async (o) => (want(await web.call('GET', `/v1/workspaces/PA/docs/${key}?section=${o.id}&version=${head.version}`), 200, 'doc.read section') as { text: string }).text))
+  return { version: head.version, title: head.title, headings: head.outline.map((o) => o.heading), text: parts.join('') }
+}
+
+async function sideways(page: Page): Promise<boolean> {
+  return page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
+}
+
+function keyOf(page: Page): string {
+  return /\/w\/PA\/docs\/([A-Z][A-Z0-9]*-\d+)$/.exec(new URL(page.url()).pathname)?.[1] ?? ''
+}
+
+test('New document from the empty Docs opens a short page, and Create document makes version 1 and opens it', async ({ leadPage: page, lead }) => {
+  await page.goto('/w/PA/docs')
+  await page.getByTestId('docs-empty').getByRole('link', { name: 'New document' }).click()
+  await expect(page).toHaveURL(/\/w\/PA\/docs\/new$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'New document' })).toBeVisible()
+  await expect(page.getByText('Version 1 when you create it')).toBeVisible()
+  await expect(page.getByText('Add the next sections on the document’s page.')).toBeVisible()
+  await page.getByRole('textbox', { name: 'Title' }).fill('Saved carts: the design')
+  await page.getByRole('textbox', { name: 'First section' }).fill('The problem')
+  await page.getByRole('textbox', { name: 'Its text' }).fill('A shopper who leaves checkout loses the cart.')
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+  expect(await sideways(page)).toBe(false)
+  await page.getByRole('button', { name: 'Create document' }).click()
+  await expect(page).toHaveURL(/\/w\/PA\/docs\/[A-Z][A-Z0-9]*-\d+$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Saved carts: the design' })).toBeVisible()
+  await expect(page.getByTestId('doc-saved')).toHaveText(savedAs(page, 1))
+  const made = await whole(lead.web, keyOf(page))
+  expect(made).toMatchObject({ version: 1, title: 'Saved carts: the design', headings: ['The problem'] })
+  expect(made.text).toBe('## The problem\n\nA shopper who leaves checkout loses the cart.\n')
+})
+
+test('Cancel asks first when anything was typed, and the whole text instead carries it over', async ({ leadPage: page, lead }) => {
+  want(await lead.web.call('POST', '/v1/workspaces/PA/docs', { title: 'Guest checkout: the design', text: '## The problem\n\nA guest has no account.\n' }), 201, 'doc.create')
+  await page.goto('/w/PA/docs')
+  await page.getByTestId('docs-page').getByRole('link', { name: 'New document' }).first().click()
+  await expect(page).toHaveURL(/\/w\/PA\/docs\/new$/)
+  // Nothing typed: Cancel goes back at once.
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await expect(page).toHaveURL(/\/w\/PA\/docs$/)
+
+  await page.goto('/w/PA/docs/new')
+  await page.getByRole('textbox', { name: 'Title' }).fill('Saved carts: the design')
+  await page.getByRole('textbox', { name: 'First section' }).fill('The problem')
+  // The ask draws buttons of its own, not Create document restyled, whose
+  // blue would fade out under Keep editing's words for 120 ms.
+  const create = await page.getByTestId('doc-new-create').elementHandle()
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  const ask = page.getByRole('alertdialog', { name: 'Discard your text?' })
+  await expect(ask.getByRole('button', { name: 'Keep editing' })).toBeFocused()
+  expect(await create!.evaluate((n) => n.isConnected)).toBe(false)
+  await ask.getByRole('button', { name: 'Keep editing' }).click()
+  await expect(page.getByRole('textbox', { name: 'Title' })).toHaveValue('Saved carts: the design')
+
+  // The link is a 32-pixel target with a mouse and 44 on a phone, as the house's link buttons.
+  const instead = page.getByRole('link', { name: 'Write or paste the whole text instead' })
+  expect((await instead.boundingBox())!.height).toBeGreaterThanOrEqual((page.viewportSize()?.width ?? 0) < 700 ? 44 : 32)
+  await instead.click()
+  await expect(page).toHaveURL(/\/w\/PA\/docs\/new\/whole$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'New document' })).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'Title' })).toHaveValue('Saved carts: the design')
+  const text = page.getByRole('textbox', { name: 'Text' })
+  await expect(text).toHaveValue('## The problem\n')
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+  expect(await sideways(page)).toBe(false)
+  await text.fill('## The problem\n\nA shopper loses the cart.\n\n## Building it\n\nPA-51 keeps the cart.\n')
+  await page.getByRole('button', { name: 'Create document' }).click()
+  await expect(page).toHaveURL(/\/w\/PA\/docs\/[A-Z][A-Z0-9]*-\d+$/)
+  const made = await whole(lead.web, keyOf(page))
+  expect(made).toMatchObject({ version: 1, title: 'Saved carts: the design', headings: ['The problem', 'Building it'] })
+})
+
+test('leaving New document after typing asks first, by a link, Back, Forward, a reload or closing the tab', async ({ leadPage: page }) => {
+  await arriveWithHistory(page, () => page.getByTestId('docs-page').getByRole('link', { name: 'New document' }).first().click(), /\/w\/PA\/docs\/new$/)
+  const title = page.getByRole('textbox', { name: 'Title' })
+  await title.fill('Typed, not created')
+  await leavingAsks(page, title, 'Typed, not created', /\/w\/PA\/docs$/)
+})

@@ -1,0 +1,11 @@
+/* A field's text: its line breaks kept, wrapped between its words, so a
+   short word stays whole (R177). */
+.text {
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
+/* Only an address breaks anywhere, so a long one never widens what holds it. */
+.text a {
+  overflow-wrap: anywhere;
+}

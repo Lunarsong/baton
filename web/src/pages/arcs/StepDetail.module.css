@@ -1,0 +1,71 @@
+/* "Details" at the end of a step's Done when (BAT-143, option A): 13
+   pixels at 700 in the text's colour, its chevron muted, a hover shade; a
+   44-pixel hit area on touch without moving the line. */
+.toggle {
+  display: inline;
+  position: relative;
+  margin-left: 6px;
+  padding: 0 3px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.toggle::after {
+  content: '';
+  position: absolute;
+  inset: -8px -6px;
+}
+
+.toggle:hover {
+  background: var(--surface-2);
+}
+
+.chevron {
+  margin-right: 3px;
+  vertical-align: -2px;
+  color: var(--text-muted);
+}
+
+.chevronOpen {
+  transform: rotate(180deg);
+}
+
+/* The detail, indented under its step, a rule at its left. */
+.detail {
+  margin: -2px 16px 14px 50px;
+  padding: 2px 0 2px 14px;
+  border-left: 2px solid var(--border-strong);
+  font-size: 14px;
+  line-height: var(--line);
+  color: var(--text);
+}
+
+.md {
+  font-size: 14px;
+  line-height: var(--line);
+}
+
+.failed {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+@media (max-width: 699px), (pointer: coarse) {
+  .toggle::after {
+    inset: -12px -8px;
+  }
+}
+
+@media (max-width: 699px) {
+  .detail {
+    margin-left: 16px;
+  }
+}

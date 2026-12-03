@@ -1,0 +1,200 @@
+/*
+ * The ticket's decisions panel, as ticket.html draws it (.dec): a decision
+ * a row of its own, hairlines between; its key and badge, the question at
+ * 15 / 21 and 750, the answer quoted as written (line breaks shown,
+ * nothing reworded) with its comment under it, each in at most 2 lines,
+ * then who and when at 13 / 18.
+ */
+.none {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.decision {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 14px var(--space-4);
+}
+
+.decision + .decision,
+.inPlace + .decision {
+  border-top: 1px solid var(--border);
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+/* The key's link (a.key), in the key's role as the kit's Key draws it
+   (round 2, R2-48): a 32-pixel target with a mouse whose line keeps its
+   height (R129). */
+.key {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  margin: -5px 0;
+  color: var(--text-muted);
+  font-family: var(--mono);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.key:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+/* .dec-q */
+.question {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 750;
+  line-height: 21px;
+  overflow-wrap: anywhere;
+}
+
+/* .dec-meta */
+.meta {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: var(--line-sm);
+  overflow-wrap: anywhere;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+
+.faint {
+  color: var(--text-faint);
+  font-size: var(--text-sm);
+}
+
+/* The quote (.quote): the answer as written on --surface-2, a 3-pixel
+   rule at its left; the option chosen at 800; the comment under it, muted
+   (.quote .c). */
+.quote {
+  margin: 2px 0 0;
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--border-strong);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+.answer,
+.comment {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.answer b {
+  font-weight: 800;
+}
+
+.comment {
+  color: var(--text-muted);
+}
+
+.answer + .comment {
+  margin-top: var(--space-1);
+}
+
+.clamp2,
+.clamp3 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.clamp2 {
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  max-height: calc(2 * 21px + 4px);
+}
+
+.clamp3 {
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  max-height: calc(3 * 21px + 4px);
+}
+
+.moreRow {
+  padding: var(--space-2) var(--space-4) var(--space-3);
+  border-top: 1px solid var(--border);
+  font-size: var(--text-sm);
+}
+
+/* A 32-pixel target with a mouse whose line keeps its height (R129); 44
+   on a phone. */
+.more {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  margin: -5px 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.more:hover {
+  color: var(--text);
+}
+
+.moreKeys {
+  margin-left: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+/* The card opened in place, under its row, inside the panel. */
+.inPlace {
+  padding: 0 var(--space-3) var(--space-3);
+}
+
+/* In the dialog, the dialog's own padding is the card's. */
+.inPlace[data-dialog] {
+  padding: 0;
+}
+
+@media (max-width: 699px) {
+  /* The key, the row's way to the decision's page, is a 44-pixel target
+     whose line keeps its height (round 2, R2-07), as the crumbs do. */
+  .key {
+    display: inline-flex;
+    align-items: center;
+    min-width: 44px;
+    min-height: 44px;
+    margin: -12px 0;
+    padding: 0 4px 0 0;
+  }
+
+  .more {
+    min-height: 44px;
+    margin: -11px 0;
+  }
+
+  .row :global(button) {
+    flex: 1;
+  }
+
+  .inPlace {
+    padding: 0 0 var(--space-3);
+  }
+}

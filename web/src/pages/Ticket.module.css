@@ -1,0 +1,203 @@
+/*
+ * The ticket page as ticket.html draws it: the blend's page frame
+ * (.page.narrow), the head, the approval call, then two columns 20 pixels
+ * under them: the summary and the activity, and the 360-pixel side column
+ * of Decisions, At a glance and Details (appendix C4).
+ */
+.page {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-6) 96px;
+}
+
+/* One column below 1,000 pixels, in the order a person reads it, which
+   the page's own order follows (Ticket.tsx): summary, decisions, at a
+   glance, activity, details, history, 16 apart. */
+.layout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  margin-top: var(--ticket-layout-gap, 20px);
+}
+
+/* With the approval call above the summary, the gaps around it tighten, so
+   at every block's cap the summary panel stays whole in the first screen
+   at 1280 x 800 with 2c's links line in the header (R136: gaps first,
+   never the caps, the type or the 800; R146's DC-G3). */
+.page[data-call] {
+  --ticket-head-gap: 12px;
+  --ticket-layout-gap: 12px;
+  --call-pad: 12px;
+}
+
+/* A project's brief, and in Shaping and Plan review its summary, first under
+   the steps strip and before the call (R468). */
+.arcTop {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  margin: 12px 0 20px;
+}
+
+.main,
+.side,
+.slot,
+.slotTop {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* A project's page: one column at every width (R464, d15c), its blocks 20 apart. */
+.arcLayout {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+  margin-top: var(--ticket-layout-gap, 20px);
+}
+
+/* .main-col: the summary, the activity and the history 20 apart. */
+.main {
+  gap: 20px;
+}
+
+/* .side-col: its panels 16 apart. */
+.side,
+.slotTop {
+  gap: var(--space-4);
+}
+
+@media (min-width: 1000px) {
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--ticket-side);
+    gap: 28px;
+    align-items: start;
+  }
+
+  /* .side-col: in view, 16 pixels under the app bar, while the page
+     scrolls, when it fits the window (Ticket.tsx's useSticks). */
+  .side[data-stick] {
+    position: sticky;
+    top: calc(var(--appbar-h) + var(--space-4));
+  }
+}
+
+/* The history, folded under the activity (.fold): a 44-pixel row on the
+   surface at the panel radius, its words 14 at 700, muted; opened, the
+   changes under it. */
+.history {
+  margin: 0;
+  border: 0;
+}
+
+.history > summary {
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 14px;
+}
+
+.revision {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 2px var(--space-3);
+  margin: var(--space-1) 0;
+  padding-left: var(--space-3);
+  border-left: 2px solid var(--border);
+  font-size: var(--text-sm);
+}
+
+.revision > div {
+  display: contents;
+}
+
+.revision dt {
+  color: var(--text-muted);
+}
+
+/* A long address an agent sent (CI evidence) wraps inside its row, so the
+   page never grows sideways (round 2, R2-05). */
+.revision dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.conflict {
+  margin-bottom: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--warning-edge);
+  border-radius: var(--radius);
+  background: var(--warning-bg);
+}
+
+.activity {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.event {
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.eventWhat {
+  font-weight: 500;
+}
+
+/* Who, in the sans face the Details panel and the entries use for the same
+   words (round 2, R2-60). */
+.eventWho {
+  font-size: var(--text-sm);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.eventWhen {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+@media (max-width: 699px) {
+  /* A revision's rows stack on a phone, each label a caption over its
+     value, as the top screen's rows do (R2-05). */
+  .revision {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .revision dd {
+    margin-bottom: var(--space-1);
+  }
+}
+
+.changedUnder {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--warning-edge);
+  border-radius: var(--radius);
+  background: var(--warning-bg);
+}
+
+@media (max-width: 699px) {
+  .page {
+    padding: var(--space-4) var(--space-4) 40px;
+  }
+}
+
+/* Fields missing: the notice's second line is its muted fix line, as drawn (ticket-2d.html). */
+.fixLine {
+  color: var(--text-muted);
+}
+
+/* Accept, Reply and Reopen under the answer to the viewer's question (R263). */
+.asked {
+  margin-top: var(--space-2);
+}

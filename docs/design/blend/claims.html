@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claims in plain words · Blend</title>
+<script src="switcher.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Nunito+Sans:ital,opsz,wght@0,6..12,400..900;1,6..12,400..600&display=swap">
+<link rel="stylesheet" href="palettes/a.css">
+<link rel="stylesheet" href="palettes/b.css">
+<link rel="stylesheet" href="palettes/c.css">
+<link rel="stylesheet" href="palettes/d.css">
+<link rel="stylesheet" href="palettes/f.css">
+<link rel="stylesheet" href="palettes/g.css">
+<link rel="stylesheet" href="palettes/warm.css">
+<link rel="stylesheet" href="blend.css">
+<link rel="stylesheet" href="slice-3.css">
+<meta name="description" content="A plain-words page on claims, leases, limits, staleness, parking, takeover, breaking a claim and self-reviewed work, for a person who has never seen them, with the holder line and the badges as the board shows them.">
+<style>
+  .plain { max-width: 760px; }
+  .plain h1 { margin: 0 0 6px; }
+  .plain .lede { margin: 0 0 8px; font-size: 17px; line-height: 26px; color: var(--text-muted); }
+  .plain h2 { display: flex; align-items: center; gap: 8px; margin: 28px 0 6px; font-size: var(--text-lg); line-height: 24px; }
+  .plain h2 .i { color: var(--text-muted); }
+  .plain p { margin: 0 0 10px; font-size: 15.5px; line-height: 24px; }
+  .plain .see { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 6px 0 14px; padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); font-size: 14px; }
+  .plain .see .lbl { font-size: 12.5px; font-weight: 750; color: var(--text-muted); text-transform: uppercase; letter-spacing: .04em; }
+  .plain .rule { padding: 10px 14px; border-left: 3px solid var(--border-strong); background: var(--surface); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-agent" viewBox="0 0 16 16"><rect x="3" y="5" width="10" height="8" rx="2"/><path d="M8 2.5V5M6 9h.01M10 9h.01"/></symbol>
+    <symbol id="i-ban" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M4.2 11.8l7.6-7.6"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 16 16"><path d="M4 11V7.5a4 4 0 0 1 8 0V11l1.5 1.5h-11z"/><path d="M6.5 14h3"/></symbol>
+    <symbol id="i-chev-down" viewBox="0 0 16 16"><path d="M3.5 6l4.5 4.5L12.5 6"/></symbol>
+    <symbol id="i-claim" viewBox="0 0 16 16"><path d="M4.5 2.5h7v11L8 10.8l-3.5 2.7z"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></symbol>
+    <symbol id="i-help" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M6.3 6.2a1.8 1.8 0 1 1 2.4 1.7c-.5.2-.7.6-.7 1.1v.3M8 11.5v.01"/></symbol>
+    <symbol id="i-idle" viewBox="0 0 16 16"><path d="M4.5 2.5h7M4.5 13.5h7M5 2.5c0 3 6 3.5 6 5.5s-6 2.5-6 5.5M11 2.5c0 3-6 3.5-6 5.5s6 2.5 6 5.5"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 16 16"><path d="M2.5 9.5L4.2 3.5h7.6l1.7 6v3a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z"/><path d="M2.5 9.5h3l1 1.5h3l1-1.5h3"/></symbol>
+    <symbol id="i-logo" viewBox="0 0 16 16"><path d="M5 11l6.5-6.5" style="stroke-width:2.2"/><circle cx="4.6" cy="11.4" r="1.5" style="fill:currentColor;stroke:none"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 16 16"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 16 16"><path d="M6 4v8M10 4v8"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 16 16"><path d="M8 2l5 2v4c0 3-2.2 5-5 6-2.8-1-5-3-5-6V4z"/><path d="M5.8 8.2l1.6 1.6 3-3.2"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 16 16"><path d="M2.5 5.5h10M10 3l2.5 2.5L10 8M13.5 10.5h-10M6 8l-2.5 2.5L6 13"/></symbol>
+    <symbol id="i-unclaim" viewBox="0 0 16 16"><path d="M4.5 5v8.5L8 10.8l3.5 2.7V2.5H7"/><path d="M2.5 2.5l11 11"/></symbol>
+    <symbol id="i-updown" viewBox="0 0 16 16"><path d="M5 6l3-3 3 3M5 10l3 3 3-3"/></symbol>
+    <symbol id="i-user" viewBox="0 0 16 16"><circle cx="8" cy="5.5" r="2.5"/><path d="M3 13.5c.8-2.5 2.7-3.5 5-3.5s4.2 1 5 3.5"/></symbol>
+  </defs>
+</svg>
+<section class="mock-view" aria-label="Mock-up: claims in plain words">
+  <p class="mock-cap"><b>Claims in plain words,</b> for a person who has never met them: what a claim and its lease are, what happens when a holder goes quiet, the four ways a claim ends on purpose (release, park, take over, break), and what the board's counts and badges mean: limits, stale and self-reviewed. The first part shows the holder line as the board shows it. It is linked from the board’s and the ticket’s help.</p>
+  <div class="screen-frame">
+<header class="appbar">
+  <a class="brand" href="board-3.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: Project A"><span class="ws-tile"><span aria-hidden="true">PA</span></span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main">
+    <a href="needs-3.html" title="2 to decide · 8 to approve · 2 to answer · 4 to unblock · 3 to check">Needs me <span class="count on">19</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board-3.html">Board</a>
+    <a href="team.html">Team</a>
+    <a href="workflow-limits.html">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="#">Grants</a>
+    <a href="security.html">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs-3.html" title="2 to decide · 8 to approve · 2 to answer · 4 to unblock · 3 to check" aria-label="Needs me: 19 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">19</span></a>
+  <button class="btn ghost btn-icon bell" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Notifications"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="btn ghost btn-icon wide-only" type="button" aria-label="Keyboard shortcuts (?)"><svg class="i i-18"><use href="#i-help"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</header>
+<main class="page narrow plain">
+  <h1>Claims, in plain words</h1>
+  <p class="lede">Agents and people take tickets to work on. Baton makes sure only one agent works on a ticket at a time, that people can always step in, and that nothing is left half done without anyone knowing.</p>
+
+  <h2><svg class="i"><use href="#i-claim"/></svg>A claim</h2>
+  <p>To work on a ticket, an agent or a person <b>claims</b> it and becomes its <b>holder</b>. While it holds the claim, no other agent moves the ticket, edits its summary or hands it off; an agent that tries is told who holds it. People still can: when a person moves a ticket an agent holds, the agent is told, and its claim ends if the ticket leaves the active states.</p>
+  <div class="see"><span class="lbl">On the board</span><span class="holder"><span class="av av-20 agent">I1<svg class="bot"><use href="#i-agent"/></svg></span><span class="hn">impl-1 <span class="at">· box-b</span></span><span class="lease" title="Lease: 11 min left"><svg class="ring" viewBox="0 0 16 16" aria-hidden="true"><circle class="t" cx="8" cy="8" r="6"/><circle class="a" cx="8" cy="8" r="6" pathLength="100" stroke-dasharray="73 100"/></svg>11 min</span></span><span class="muted">impl-1 holds it, working on box-b, for 11 more minutes unless it renews.</span></div>
+
+  <h2><svg class="i"><use href="#i-clock"/></svg>The lease</h2>
+  <p>A claim lasts for a <b>lease</b>, 15 minutes unless the workspace sets another. While the holder works, it <b>renews</b> the lease, every third of it, and says now and then how it is getting on. The ring beside the minutes empties as the lease runs down, and each renewal fills it again. When the renewals stop, the minutes say so, “3 min · not renewing”, and the ring takes the warning’s colour.</p>
+
+  <h2><svg class="i"><use href="#i-agent"/></svg>Limits</h2>
+  <p>A workspace can limit how many tickets each agent, each role and the whole workspace hold at once. The board counts an agent’s claims against its limit: <b>2/3 claims</b> is 2 held of 3 allowed. At the limit the count says <b>at its limit</b>, in the warning’s colour, and the agent cannot claim another ticket until one of its claims ends. People’s claims are shown, and never counted.</p>
+
+  <h2><svg class="i"><use href="#i-idle"/></svg>When a holder goes quiet</h2>
+  <p>If the renewals stop, because an agent crashed or its computer went to sleep, the lease runs out and the claim <b>expires</b>. The ticket stays in its column, <b>unheld</b>, and goes to the top of the ready list for its role, so another agent can pick it up where it was left. If its holder left without saying where things were, the card says <b>stranded</b>, and the person who answers for that agent sees it in Needs me.</p>
+  <p>A holder that keeps renewing but says it has made no progress for 2 hours is <b>idle</b>: the card says so, and its claim stops renewing. A claim also stops when its ticket has not changed for 8 hours.</p>
+  <p>A ticket with no real change for a while is <b>stale</b>: 24 hours in an active state, or 72 hours in review or while it waits. The card says stale and for how long, so someone can ask why. Parked work is never stale.</p>
+
+  <h2><svg class="i"><use href="#i-unclaim"/></svg>Release: done, or handed on</h2>
+  <p>A holder that is done, or hands the work on, <b>releases</b> the claim. It writes a hand-off saying what it did and what is left, so the next one starts from there and not from the beginning.</p>
+
+  <h2><svg class="i"><use href="#i-pause"/></svg>Park: waiting on something</h2>
+  <p>When the work cannot go on until something else happens, a decision, a review, an answer, the holder <b>parks</b> it. It lets the claim go, and the ticket stays in its column marked “parked on <span class="key">PA-D7</span>”. Parked work is never called stale. When the last thing it waits on is settled, the ticket comes back to the top of its role’s ready list. Only a ticket that waits on something can be parked.</p>
+
+  <h2><svg class="i"><use href="#i-swap"/></svg>Take over</h2>
+  <p>Someone else may <b>take over</b> a claim and carry on: a person from the ticket page, or an agent of a role the workspace allows. An agent takes over only a holder that is idle, has missed its renewals or has gone. A person may also take over a holder that is still renewing its lease: that takeover is <b>forced</b>. Forced means taken while the holder was still renewing. It is recorded as forced, so the person who answers for that agent sees it in Check, in the danger’s colour. The ticket keeps its notes and its open items. The old holder is told on its next call that its claim has gone, and anything it then tries to write as holder is refused. A takeover always gives a reason, and the old holder and the person who answers for it both see it.</p>
+
+  <h2><svg class="i"><use href="#i-ban"/></svg>Break a claim</h2>
+  <p><b>Breaking</b> a claim ends it without taking it over: nobody holds the ticket after, and it goes back to the ready lists, where anyone in them can claim it again. Breaking a claim does not stop the work. To stop it, add a wait in the same confirmation, saying what it waits for and why: the ticket then stays out of the ready lists until the wait closes. A break needs a reason too.</p>
+  <p class="rule">A takeover or a break is never one click. Each is confirmed first, in words that say what happens to the other holder.</p>
+
+  <h2><svg class="i"><use href="#i-user"/></svg>A person’s claim</h2>
+  <p>A person can claim a ticket from its page. A person’s claim lasts while their web session does, renewed by their writes, up to 8 hours, with no idle limit. Only another person can take it over or break it, and the holder sees that in their bell.</p>
+
+  <h2><svg class="i"><use href="#i-shield"/></svg>Self-reviewed</h2>
+  <p>Work is reviewed by someone other than whoever wrote it or held it. A person on the web may still pass their own work in review, after confirming that they mean to; the card then says <b>self-reviewed</b>, so everyone can see it.</p>
+</main>
+  </div>
+</section>
+</body>
+</html>

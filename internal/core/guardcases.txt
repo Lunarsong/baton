@@ -1,0 +1,215 @@
+# Guard cases for the write path: each guard switched off, and the test that
+# must then fail (or pass, where the guard is redundant on that engine).
+# scripts/guard-check.sh discovers this file.
+#
+# TEST names the test and any subtest below the engine: TestX/sub runs
+# TestX/<engine>/sub. EXPECT is fail, pass, or any (a failure that is rare).
+#
+# EXPECT ENGINE GUARDS PACKAGE TEST
+
+# I3, design 1.3: the lock statement. On SQLite the one writer connection and
+# its gate serialise writes too, so the lock alone is redundant there; with
+# all three off, SQLite refuses contended writes at once (an early busy).
+fail postgres lock ./internal/core TestConcurrentWritesSerialised
+fail sqlite lock,single_writer,writer_fifo ./internal/core TestConcurrentWritesSerialised
+pass sqlite lock ./internal/core TestConcurrentWritesSerialised
+
+# G16: SQLite's gate admits writers in arrival order (latency, not
+# correctness). PostgreSQL's row lock has no order to keep.
+fail sqlite writer_fifo ./internal/core TestWritersStartInArrivalOrder
+
+# On sqlite:
+fail sqlite row_version ./internal/core TestVersionConflict
+fail sqlite version_required ./internal/core TestUpdateWithoutVersionIs428
+fail sqlite idem_lookup ./internal/core TestIdempotentReplayAndKeyReuse
+fail sqlite idem_hash ./internal/core TestIdempotentReplayAndKeyReuse
+fail sqlite idem_replay ./internal/core TestIdempotentReplayAndKeyReuse
+fail sqlite idem_recheck ./internal/core TestInFlightDuplicate
+fail sqlite idem_withhold_secret ./internal/core TestReplayWithholdsSecret
+fail sqlite credential_recheck ./internal/core TestEveryWriteRechecksCredential/test.ticket_create
+fail sqlite credential_recheck ./internal/core TestEveryWriteRechecksCredential/test.ticket_update
+fail sqlite credential_recheck ./internal/core TestEveryWriteRechecksCredential/test.token_issue
+fail sqlite detach ./internal/core TestCancellationStress
+fail sqlite commit_detach ./internal/core TestWriteTimeout
+fail sqlite monotonic_now ./internal/core TestNowAfterLockAndMonotonic
+fail sqlite busy_timeout ./internal/core TestBusyAfterLockTimeout
+fail sqlite busy_timeout ./internal/core TestBusyBudgetQueuedWaiters
+fail sqlite chain_links ./internal/core TestHashChainDetectsTampering
+fail sqlite actor_copy ./internal/core TestEventActorSurvivesRename
+
+# On postgres:
+fail postgres row_version ./internal/core TestVersionConflict
+fail postgres version_required ./internal/core TestUpdateWithoutVersionIs428
+fail postgres idem_lookup ./internal/core TestIdempotentReplayAndKeyReuse
+fail postgres idem_hash ./internal/core TestIdempotentReplayAndKeyReuse
+fail postgres idem_replay ./internal/core TestIdempotentReplayAndKeyReuse
+fail postgres idem_recheck ./internal/core TestInFlightDuplicate
+fail postgres idem_withhold_secret ./internal/core TestReplayWithholdsSecret
+fail postgres credential_recheck ./internal/core TestEveryWriteRechecksCredential/test.ticket_create
+fail postgres credential_recheck ./internal/core TestEveryWriteRechecksCredential/test.ticket_update
+fail postgres credential_recheck ./internal/core TestEveryWriteRechecksCredential/test.token_issue
+fail postgres detach ./internal/core TestCancellationStress
+fail postgres commit_detach ./internal/core TestWriteTimeout
+fail postgres monotonic_now ./internal/core TestNowAfterLockAndMonotonic
+fail postgres busy_timeout ./internal/core TestBusyAfterLockTimeout
+fail postgres busy_timeout ./internal/core TestBusyBudgetQueuedWaiters
+fail postgres chain_links ./internal/core TestHashChainDetectsTampering
+fail postgres actor_copy ./internal/core TestEventActorSurvivesRename
+
+# BAT-94: a rule's statement stopped by the write time-out, its error kept as
+# an internal violation's text, is busy. With the guard off only the bare
+# deadline is busy, so the test fails on the 500 internal it checks for.
+fail sqlite timeout_busy ./internal/core TestRuleStatementPastTimeOutIsBusy
+fail postgres timeout_busy ./internal/core TestRuleStatementPastTimeOutIsBusy
+
+# Pure unit tests that do not depend on the engine run once, with no engine
+# subtests.
+fail none timeout_busy ./internal/core TestClassifyAfterTimeOut
+fail none chain_links ./internal/core TestChainHashGoldenVector
+
+# Design 1.3: the budget bounds the whole wait. On PostgreSQL lock_timeout
+# bounds each lock attempt only; SQLite waits in one place (the gate), so the
+# guard cannot show there.
+fail postgres whole_budget ./internal/core TestBusyBudgetQueuedWaiters
+pass sqlite whole_budget ./internal/core TestBusyBudgetQueuedWaiters
+
+# G16: reads have their own pool. SQLite's readers always had one, so the
+# guard cannot show there.
+fail postgres read_pool ./internal/core TestReadsDoNotQueueBehindWriters
+pass sqlite read_pool ./internal/core TestReadsDoNotQueueBehindWriters
+
+# G16: reads run detached. On PostgreSQL a cancelled query costs a
+# connection; SQLite interrupts the query and keeps the connection, and only
+# rarely surfaces the interrupt as a raw error.
+# guard-check.sh marks these ok*: their failure is a 500, which here is the
+# behaviour itself, a read cut off by its caller's cancellation and
+# surfaced as an internal error.
+fail postgres read_detach ./internal/core TestCancelledReadsKeepConnections
+any sqlite read_detach ./internal/core TestCancelledReadsKeepConnections
+# A read whose statement or lock wait runs out of time is 503 busy (BAT-171).
+# guard-check.sh marks the PostgreSQL case ok*: its failure is a 500, which
+# is the behaviour itself. SQLite's interrupted statement answers busy as a
+# context time-out, so the guard is redundant there.
+fail postgres read_time_out_busy ./internal/core TestReadTimeOutIsBusy
+pass sqlite read_time_out_busy ./internal/core TestReadTimeOutIsBusy
+# The same with the drivers' own errors: SQLITE_BUSY, 55P03 and 57014.
+fail none read_time_out_busy ./internal/core TestReadErrLocks
+# A lock the read's own connection holds (SQLITE_LOCKED) is a counted 500,
+# not busy, so a lock bug fails the tests as a write's early busy does.
+fail none read_self_lock_counted ./internal/core TestReadErrLocks
+
+# The stages before the lock and the recheck under it (plan section 9's
+# core guards), on both engines.
+fail sqlite preauth_scope ./internal/core TestOutOfScopeIsNotFound
+fail sqlite access_level ./internal/core TestAccessLevels
+fail sqlite token_scope ./internal/core TestTokenScopeMissing
+fail sqlite floor_op ./internal/core TestFloorOpsRefuseTokens
+fail sqlite lint_hook ./internal/core TestLintRefusesAndStoresNothing
+fail sqlite role_recheck ./internal/core TestRemovedMemberWritesRefused
+fail sqlite key_required ./internal/core TestAgentCreateNeedsKey
+fail sqlite text_validation ./internal/core TestStage2RefusesNULAndInvalidUTF8
+fail sqlite anonymous_login ./internal/core TestAnonymousOperationIgnoresCredential
+fail sqlite core_sec_events ./internal/core TestCoreRecordsItsOwnRefusals
+fail postgres preauth_scope ./internal/core TestOutOfScopeIsNotFound
+fail postgres access_level ./internal/core TestAccessLevels
+fail postgres token_scope ./internal/core TestTokenScopeMissing
+fail postgres floor_op ./internal/core TestFloorOpsRefuseTokens
+fail postgres lint_hook ./internal/core TestLintRefusesAndStoresNothing
+fail postgres role_recheck ./internal/core TestRemovedMemberWritesRefused
+fail postgres key_required ./internal/core TestAgentCreateNeedsKey
+# On PostgreSQL, a NUL that stage 2 lets through is refused by the database
+# itself, as a 500 (marked ok*): the missing check shows as that 500; on
+# SQLite the NUL is stored.
+fail postgres text_validation ./internal/core TestStage2RefusesNULAndInvalidUTF8
+fail postgres anonymous_login ./internal/core TestAnonymousOperationIgnoresCredential
+fail postgres core_sec_events ./internal/core TestCoreRecordsItsOwnRefusals
+
+# The independent review of slice 1: a floor refusal outside the caller's
+# scope is an unknown key's; who_can names operators to web sessions only;
+# a credential kind the operation does not list is refused (a connection token
+# writing, a personal token used directly); the chain verifier requires a
+# redacted event to be named by a later redaction.applied; a human's events
+# record the role labels it acted with; a version conflict marks yours only
+# the caller's own session's events (in ./internal/ticket's cases).
+fail sqlite floor_scope ./internal/core TestFloorRefusalOutOfScopeIsUnknown
+fail postgres floor_scope ./internal/core TestFloorRefusalOutOfScopeIsUnknown
+fail sqlite whocan_operators ./internal/core TestFloorOpsRefuseTokens
+fail postgres whocan_operators ./internal/core TestFloorOpsRefuseTokens
+# R276: an operator outside a workspace learns its admins alone.
+fail sqlite whocan_operator_admins ./internal/core TestWhoCanOperatorNamesAdmins
+fail postgres whocan_operator_admins ./internal/core TestWhoCanOperatorNamesAdmins
+fail sqlite cred_kind ./internal/core TestCredentialKindAdmitted
+fail postgres cred_kind ./internal/core TestCredentialKindAdmitted
+fail sqlite redaction_named ./internal/core TestHashChainDetectsTampering
+fail postgres redaction_named ./internal/core TestHashChainDetectsTampering
+
+# C2, slice 1 ruling R14: a list or feed page holds the most rows within its
+# byte budget, and always one, so a cursor moves past a row larger than the
+# budget. Engine-agnostic.
+fail none page_bytes ./internal/core TestFitPage
+
+# C2, slice 1 ruling R14 (finding budgets-01): a stage-10 refusal that merges
+# more violations than the 1.5 KB envelope holds lists what fits, counts the
+# rest under omitted, and names where they are. Engine-agnostic.
+fail none violations_fit ./internal/core TestViolationsFitEnvelope
+
+# Slice 2b (slice 2b plan, section 4). Ruling R40: a decision key names its
+# workspace's stream, and a caller outside it gets the 404 of an unknown
+# decision; with the guard off, a non-member reads PA's decision.
+fail sqlite decision_stream ./internal/core TestDecisionKeyLocatesItsWorkspace
+fail postgres decision_stream ./internal/core TestDecisionKeyLocatesItsWorkspace
+
+# Ruling 5: the decide scope, which write does not imply.
+fail sqlite decide_scope ./internal/core TestDecideScopeRequired
+fail postgres decide_scope ./internal/core TestDecideScopeRequired
+
+# Ruling R45: a batch's items are each their own command with their own key,
+# so a retried batch replays them instead of applying them twice.
+fail sqlite batch_items ./internal/core TestBatchItemsAreCommands
+fail postgres batch_items ./internal/core TestBatchItemsAreCommands
+
+# Ruling 3, R48: a SystemOnly operation is refused to every caller but the
+# system, as an operation that does not exist.
+fail sqlite system_only ./internal/core TestSystemOnlyRunsOnlyAsSystem
+fail postgres system_only ./internal/core TestSystemOnlyRunsOnlyAsSystem
+
+# The slice 2b review (r-17): a batch item that ends 500 outcome_unknown
+# says so, and the items after it still run (ruling R45). On PostgreSQL
+# its COMMIT really fails.
+fail sqlite batch_continues ./internal/core TestBatchItemOutcomeUnknown
+fail postgres batch_continues ./internal/core TestBatchItemOutcomeUnknown
+
+# The slice 2b follow-up (follow-up plan, sections 2 and 4). A proposal key
+# names its workspace's stream, as a decision key does (ruling R40): with
+# the guard off, a non-member reads and withdraws PA's proposal.
+fail sqlite proposal_stream ./internal/core TestProposalKeyLocatesItsWorkspace
+fail postgres proposal_stream ./internal/core TestProposalKeyLocatesItsWorkspace
+
+# An approval of a proposal is consumed by the proposal hook at stage 7,
+# after the operation's own checks; with the guard off, a proposal the hook
+# would refuse is applied.
+fail sqlite proposal_consume ./internal/core TestApprovalConsumesItsProposal
+fail postgres proposal_consume ./internal/core TestApprovalConsumesItsProposal
+
+# Slice 2c (section 2; A9, ruling 31): each command stamps its events'
+# audience, the parties it names and the assignees of the tickets it
+# names, so addressed_to=me reads them.
+fail sqlite audience_declared ./internal/core TestEmitWritesAudience
+fail postgres audience_declared ./internal/core TestEmitWritesAudience
+fail sqlite audience_declared ./internal/feed TestEveryAddressedEventHasAudience
+fail postgres audience_declared ./internal/feed TestEveryAddressedEventHasAudience
+
+# attach is a scope of its own, which write does not imply (slice 4 plan,
+# ruling 36): with the guard off, a token with read and write alone
+# uploads.
+fail sqlite attach_scope ./internal/core TestAttachScope
+fail postgres attach_scope ./internal/core TestAttachScope
+# A host mark names a live connection's host label (R209).
+fail sqlite mark_host_live ./internal/apitest TestHostMarkExpired
+fail postgres mark_host_live ./internal/apitest TestHostMarkExpired
+fail none propose_fit_rest ./internal/core TestFitProposalKeepsCutRoles
+# A read whose database connection is lost is 503 busy, as a write's is.
+# PostgreSQL's read loses its backend to pg_terminate_backend; SQLite, in
+# the server's own process, meets the error a lost connection gives.
+fail postgres read_conn_lost_busy ./internal/core TestReadConnLostIsBusy
+fail sqlite read_conn_lost_busy ./internal/core TestReadConnLostIsBusy

@@ -1,0 +1,1455 @@
+/*
+ * The board, as board.html and board-states.html draw it (look step plan,
+ * section 4.1): each column a rounded well with its head inside it, the
+ * well ending with its content, in one row that scrolls sideways with
+ * fading edges; a line under a column's head for what is full or waits on
+ * the viewer; cards on the well at --elev-1; a card a decision holds edged
+ * in the accent's tint, with its badge. In lanes, the heads are a row of
+ * their own and each lane a row of small wells.
+ */
+/* No foot padding: the board reaches the window's foot, its bar pinned
+   there (BAT-139). */
+.page {
+  padding: 20px 24px 0;
+}
+
+/* The title row (board.html's .titlebar): the page's name and Live, the
+   note, then the tools and New ticket, the view's one primary action. */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.heading {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+}
+
+/* Live (the blend's .live): its pill's padding, no fill. */
+.live {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: var(--radius-pill);
+}
+
+/* What waits to be shown, and what the filter keeps, with Clear
+   (board-states.html's .toolbar-note). */
+.note {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.note:empty {
+  display: none;
+}
+
+/* The one Not moved line (BAT-163, the owner's choice C): the mark in the
+   warning's colour, the count in muted words, and Show, a link that opens
+   the list under the line, anchored to the line's start. */
+.notMoved {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.notMovedIcon {
+  flex: none;
+  color: var(--warning);
+}
+
+.notMovedDot {
+  color: var(--text-faint);
+}
+
+.notMovedButton {
+  font-weight: inherit;
+  text-underline-offset: 2px;
+}
+
+.notMovedButton[aria-expanded='true'] .notMovedShow,
+.notMovedButton:not([aria-expanded='true']) .notMovedHide {
+  display: none;
+}
+
+.notMoved .notMovedBox {
+  position: static;
+}
+
+.notMoved .notMovedPanel {
+  top: calc(100% + 8px);
+  right: auto;
+  left: -20px;
+  width: 560px;
+  max-width: calc(100vw - 32px);
+  max-height: min(70vh, 560px);
+  padding: 6px 0;
+  border-radius: var(--radius-lg);
+  font-weight: 500;
+}
+
+.notMovedHead {
+  margin: 6px 14px 8px;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.notMovedList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A row: the key and title over the reason, the move at the right. */
+.notMovedRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--border);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.notMovedRow:hover {
+  background: var(--surface-2);
+}
+
+.notMovedTitle {
+  grid-column: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notMovedKey {
+  margin-right: 2px;
+}
+
+.notMovedWhy {
+  grid-column: 1;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.notMovedMove {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  color: var(--accent);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* A phone: the list across the page, each move under its reason. */
+@media (max-width: 699px) {
+  .notMoved .notMovedPanel {
+    left: -4px;
+    width: calc(100vw - 24px);
+    max-width: none;
+  }
+
+  .notMovedRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .notMovedMove {
+    grid-column: 1;
+    grid-row: auto;
+    align-self: start;
+    white-space: normal;
+  }
+}
+
+.spacer {
+  flex: 1;
+}
+
+/* The tools (board.html's .board-tools): Filter cards, Filter, Lanes. */
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  order: 3;
+}
+
+.newTicket,
+.workflowLink {
+  order: 4;
+}
+
+.search {
+  width: 220px;
+}
+
+/* With the Not moved line in the title row, the search gives it room, so
+   New ticket stays on the row (BAT-163; the design draws it 140 wide). The
+   toolbar says so from the unfiltered board, so typing a filter that leaves
+   no line does not widen the search under the cursor. */
+@media (min-width: 960px) {
+  .toolbar[data-not-moved] .search {
+    width: 140px;
+  }
+
+  /* The clear button shows only with a filter, so "Filter cards" may run to its end. */
+  .toolbar[data-not-moved] .search input:placeholder-shown {
+    padding-right: var(--space-2);
+  }
+}
+
+.lanesSelect {
+  width: auto;
+  min-width: 148px;
+  margin: 0;
+}
+
+/* How many choices Filter holds (the blend's .on-n): a tinted count. */
+.onN {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-bg);
+  color: var(--accent-strong);
+  font-size: var(--text-xs);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Filter while its panel is open: a step down, as a pressed button. */
+.filterButton[aria-expanded='true'] {
+  border-color: var(--border-strong);
+  background: var(--surface-2);
+}
+
+/* Filter's panel (board-states.html's .popover): the four groups 14
+   apart, each legend a muted label, the boxes in rows that wrap, and its
+   foot under a hairline. It grows with its rows; it never scrolls. */
+.filterPanel {
+  gap: 14px;
+  width: max-content;
+  max-height: none;
+  overflow: visible;
+  padding: 14px 16px 16px;
+}
+
+.filterPanel fieldset {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+}
+
+.filterPanel legend {
+  margin-bottom: 4px;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: 800;
+  line-height: var(--line);
+}
+
+.filterPanel fieldset > div {
+  gap: 0 16px;
+}
+
+/* An agent's kind after its handle, muted (the blend's .check .k). */
+.kind {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.popNote {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: var(--line-sm);
+}
+
+.popEnd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+/* An empty board's first steps, kept apart from the columns below. */
+.emptyBoard {
+  margin-bottom: 12px;
+}
+
+/* The board scrolls sideways in its own box, never the page. Positioned,
+   it is the containing block of a card's visually hidden words (the
+   kit's sr-only is absolutely positioned), so they stay inside its clip
+   rather than widening the page past a column beyond the window's edge. */
+.board {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  overflow-x: auto;
+  padding-bottom: 12px;
+  /* A card focused from the keyboard scrolls fully into view (round 1, R1-67). */
+  scroll-padding-inline: 16px;
+  /* At least to the window's foot, less its bar: --reach is measured as
+     the board lays out (Board.tsx; BAT-139). A phone sets none. */
+  min-height: var(--reach, 0px);
+}
+
+/* The board's own sideways bar gives way to the pinned one. */
+.board[data-bar] {
+  scrollbar-width: none;
+}
+
+.board[data-bar]::-webkit-scrollbar {
+  display: none;
+}
+
+/* The board's sideways bar, pinned to the window's foot while the board is
+   in view (BAT-139; the owner's BAT-D82, option B): as wide as the board,
+   scrolling as far as it does, over the cards under it. */
+.bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  overflow-x: auto;
+  overflow-y: hidden;
+  background: var(--bg);
+}
+
+.barSpan {
+  height: 1px;
+}
+
+/* Where scroll bars take no room (overlay bars), the bar keeps 10 pixels
+   of transparent room at the window's foot, so the overlay thumb shows
+   while scrolling. */
+.bar[data-overlay] {
+  background: transparent;
+}
+
+.bar[data-overlay] .barSpan {
+  height: 10px;
+}
+
+/* A card scrolled into view stops above the pinned bar. */
+:global(:root:has([data-board-bar])) {
+  scroll-padding-bottom: 32px;
+}
+
+/* The quick-action button's room under the last row (D68) is inside the
+   wells and the lanes, so the board and its bar still reach the window's
+   foot: the button's 56 pixels and its margin. */
+@media (min-width: 700px) {
+  :global(:root:has([data-quick-actions])) .col {
+    padding-bottom: calc(8px + 56px + var(--space-4));
+  }
+
+  :global(:root:has([data-quick-actions])) .laned {
+    padding-bottom: calc(12px + 56px + var(--space-4));
+  }
+}
+
+/* More columns beyond an edge: that edge fades (round 1, R1-67). Black in
+   a mask means "shown". */
+.board[data-more-right] {
+  -webkit-mask-image: linear-gradient(to right, black calc(100% - 48px), transparent);
+  mask-image: linear-gradient(to right, black calc(100% - 48px), transparent);
+}
+
+.board[data-more-left] {
+  -webkit-mask-image: linear-gradient(to right, transparent, black 48px);
+  mask-image: linear-gradient(to right, transparent, black 48px);
+}
+
+.board[data-more-left][data-more-right] {
+  -webkit-mask-image: linear-gradient(to right, transparent, black 48px, black calc(100% - 48px), transparent);
+  mask-image: linear-gradient(to right, transparent, black 48px, black calc(100% - 48px), transparent);
+}
+
+.board:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* While dragging: allowed columns scrolled out of sight, named at the edge. */
+.offscreen {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 10px;
+  color: var(--accent-strong);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.offscreenRight {
+  margin-left: auto;
+}
+
+/* A column (board.html's .col): a rounded well, its head inside it. */
+.col {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: var(--column-w);
+  min-width: 0;
+  padding: 4px 6px 8px;
+  border-radius: var(--radius-lg);
+  background: var(--well);
+  box-shadow: inset 0 0 0 1px var(--border);
+  /* Down to the board's foot padding, so the wells reach the bar (BAT-139). */
+  min-height: max(0px, var(--reach, 0px) - 12px);
+}
+
+/* A drop target while a card is dragged: an inset accent edge, so nothing
+   shifts. */
+.colAllowed {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+
+.colSource {
+  opacity: 0.85;
+}
+
+/* An empty board on a phone: the state says it, the column draws no well. */
+.colQuiet {
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* The head and its note, one block above the cards. */
+.colTop {
+  min-width: 0;
+}
+
+.colHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 2px 0 8px;
+}
+
+.colShape {
+  display: inline-flex;
+  flex: none;
+}
+
+/* A state's name stays whole (BAT-111): the paused words ask for no room
+   and go to the note first, so the name shrinks only when it alone is wider
+   than the head's room, and then wraps, every letter shown, the + inside. */
+.colName {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 850;
+  line-height: 20px;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The room beside the count for "‖ 4 paused" whole: it asks for none, so
+   the name never gives way to it. Too narrow, the words wrap past its first
+   item, an empty strut a line high, onto a second line it clips, and the
+   head's note says them instead (BAT-111). */
+.colPausedRoom {
+  display: flex;
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  min-width: 0;
+  height: 18px;
+  overflow: hidden;
+}
+
+.colPausedRoom::before {
+  content: '';
+  height: 18px;
+}
+
+/* "‖ 4 paused", always whole: beside the count, or on the head's note. */
+.colPaused {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 700;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.colPausedMark {
+  flex: none;
+}
+
+/* "+" or "…": a ghost icon at the head's right, a 32-pixel target with a
+   mouse (R121c) and 44 on touch. */
+.colHead .colAction {
+  flex: none;
+  min-width: 32px;
+  min-height: 32px;
+  margin-left: auto;
+  padding: 0;
+  color: var(--text-muted);
+}
+
+/* "…" sits in its menu's box, which takes the head's right. */
+.colMore {
+  flex: none;
+  margin-left: auto;
+}
+
+.colHead .colAction > svg {
+  color: inherit;
+}
+
+.colHead .colAction:hover {
+  color: var(--text);
+}
+
+@media (max-width: 699px), (pointer: coarse) {
+  .colHead .colAction {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+/* A line under a column's head: what is full, and what waits on the viewer. */
+.colNote {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: -2px 6px 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* What the viewer owes in a column, as plain words (.col-for; ruling 18). */
+.colFor {
+  flex: none;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 700;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.cards {
+  display: grid;
+  gap: 8px;
+}
+
+/* Lanes (board-states.html): a row of heads, each a small well of its
+   own, then each lane's name and its row of cells. */
+.laned {
+  display: block;
+}
+
+.headRow,
+.laneRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: max-content;
+}
+
+.hcell {
+  flex: none;
+  width: var(--column-w);
+  padding: 2px 6px 0;
+  border-radius: var(--radius);
+  background: var(--well);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+.hcell .colNote {
+  margin: -4px 6px 8px;
+}
+
+.hcellAllowed {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+
+.lane {
+  min-width: 0;
+}
+
+/* A lane's name stays in view while the board scrolls sideways. */
+.laneHead {
+  position: sticky;
+  left: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  width: max-content;
+  padding: 16px 6px 8px;
+}
+
+.laneTitle {
+  font-size: 15px;
+  font-weight: 850;
+}
+
+/* Lanes by arc: the arc's mark, key and title, then its step in words
+   (arc-steps-compare.html's .lane-arc). */
+.laneArc {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.laneArc svg {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.laneStep {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: 650;
+}
+
+/* A card's arc: the mark, then the arc's key (arc-steps-compare.html's .arc-of). */
+.cardArc {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: max-content;
+  font-family: var(--mono);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.cardArc svg {
+  flex: none;
+}
+
+/* A card's project or effort with its brief (R465; d17b C4): its key in
+   the accent and its title on one line, then the type word leading its
+   steps, small. */
+.cardArcBrief {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  margin: 4px 0 2px;
+}
+
+.cardArcName {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cardArcKey {
+  color: var(--accent);
+}
+
+/* When the type word, the bar and the count are wider than the card (a
+   project of seven steps at 1280), the count goes whole under the bar. */
+.cardArcBrief .cardArcSteps {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+
+/* A lane's claims against its limit; at the limit, the warning's tint with
+   "at its limit" in words (board-3.html's .lane-head .claims). */
+.laneClaims {
+  font-size: var(--text-sm);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.laneClaimsFull {
+  padding: 0 8px;
+  border-radius: var(--radius-pill);
+  background: var(--warning-bg);
+  color: var(--warning);
+  font-weight: 800;
+}
+
+.laneCount {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: 650;
+}
+
+.cell {
+  flex: none;
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  width: var(--column-w);
+  min-height: 64px;
+  padding: 6px;
+  border-radius: var(--radius);
+  background: var(--well);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+/* While a card is dragged: where it may go (the blend's .drop-hint). */
+.dropHint {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 56px;
+  margin-bottom: 8px;
+  padding: 8px 12px;
+  border: 1.5px dashed var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--accent-bg);
+  color: var(--accent-strong);
+  font-size: 14px;
+  font-weight: 750;
+  line-height: 20px;
+  text-align: center;
+}
+
+/* Under the first column: a quiet row that starts a ticket there. */
+.addRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  margin-top: 6px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.addRow:hover {
+  background: var(--surface-3);
+  color: var(--text);
+  text-decoration: none;
+}
+
+/* A finished column whose cards this viewer hides: its count, and Show. */
+.hiddenCell {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  margin-bottom: 8px;
+  padding: 0 10px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.cell .hiddenCell {
+  margin-bottom: 0;
+}
+
+/* A column with none (board.html's wont-fix). */
+.emptyCell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 72px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-faint);
+  font-size: 14px;
+  font-weight: 650;
+}
+
+/* A card (board.html's .card). Its one column never grows past the card
+   for a child's one-line words (BAT-98): they wrap or end inside it. */
+.card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  min-width: 0;
+  padding: 12px 12px 11px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: var(--elev-1);
+  cursor: grab;
+  transition: box-shadow 140ms ease, border-color 140ms ease;
+}
+
+.card:hover {
+  border-color: var(--border-strong);
+  box-shadow: var(--elev-2);
+}
+
+.card[draggable='false'] {
+  cursor: default;
+}
+
+/* One focus ring, on the card (audit F07): the title link draws none of its
+   own, and the card's border keeps its colour. */
+.cardTitle:focus-visible {
+  outline: none;
+}
+
+/* The ring shows once a key is pressed (lib/inputMode): the card the board
+   focuses as it loads is not a cursor nobody chose (round 1, R1-05). */
+:global(:root[data-input='keyboard']) .card:has(.cardTitle:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.cardDragging {
+  box-shadow: none;
+  opacity: 0.55;
+}
+
+/* An update to it waits behind the updates control. */
+.cardWaiting {
+  border-style: dashed;
+}
+
+/* A decision holds it: its edge in the accent's tint, beside its badge. */
+.cardHeld {
+  border-color: var(--held-edge);
+}
+
+/* The key, the type in words, and the priority's bars at the right. */
+.cardTop {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 16px;
+}
+
+/* A key of any length stays whole on one line; the type gives way first. */
+.cardTop > :first-child {
+  flex: none;
+}
+
+.cardType {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.priority {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  margin-left: auto;
+  color: var(--text-muted);
+}
+
+/* The title's link is a 32-pixel target with a mouse (R121c, R129), 44 on
+   touch: it reaches into the gaps above and below its words, which stay
+   where board.html draws them. Its words are clamped inside it, so a cut
+   line never shows in that reach. */
+.cardTitle {
+  display: block;
+  margin-block: -6px;
+  padding-block: 6px;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 21px;
+  text-decoration: none;
+}
+
+.cardTitleText {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 699px), (pointer: coarse) {
+  .cardTitle {
+    margin-block: -11.5px;
+    padding-block: 11.5px;
+  }
+}
+
+.cardTitle:hover {
+  color: var(--text);
+}
+
+.cardTitle:hover .cardTitleText {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+}
+
+/* A finished column's titles step back: the work there is over. */
+.finished .cardTitle {
+  color: var(--text-muted);
+}
+
+.cardMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+/* A ticket's label (the blend's .lab): a small square, then its name. */
+.lab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: var(--radius-xs);
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.lab::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 2px;
+  background: var(--border-strong);
+}
+
+/* A card's flags: "Needs your approval", "Waiting on a decision",
+   "Summary behind". */
+.cardFlags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+/* For you: the one mark on a card the viewer owes (.foryou; ruling 18),
+   naming the action. A link to that action's detail, never the action;
+   tinted, never filled. Its hit area reaches 32 pixels with a mouse and 44
+   on a phone without moving what is drawn. */
+.forYou {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 9px 0 8px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-bg);
+  color: var(--accent-strong);
+  font-size: var(--text-xs);
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.forYou > svg {
+  stroke-width: 2;
+}
+
+a.forYou::before {
+  content: '';
+  position: absolute;
+  inset: -5px -2px;
+}
+
+a.forYou:hover {
+  color: var(--accent-strong);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+}
+
+@media (max-width: 699px), (pointer: coarse) {
+  a.forYou::before {
+    inset: -11px -4px;
+  }
+}
+
+/* The foot, on every card: the assignees or "No assignee", and the age at
+   the right, who changed it and when, in full, its title (round 1, R1-22;
+   round 3, R3-09; the owner's report F3). */
+.cardFoot {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: 650;
+  line-height: 20px;
+}
+
+/* Each assignee is its own face and handle; a long handle wraps to the
+   next line rather than being cut. */
+.assignees {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-width: 0;
+}
+
+.assignees > [data-handle] {
+  white-space: normal;
+}
+
+.assignees > [data-handle] > :nth-child(2) {
+  min-width: 0;
+  overflow: visible;
+  overflow-wrap: anywhere;
+}
+
+.changed {
+  flex: none;
+  margin-left: auto;
+  color: var(--text-faint);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* No assignee, said quietly where the faces would be. */
+.unassigned {
+  min-width: 0;
+  color: var(--text-faint);
+  font-weight: 600;
+}
+
+/* The phone's Move (audit F14): a 44-pixel target in the card's top row. */
+.moveIcon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-left: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.moveIcon:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+/* A finished card has no priority beside it, so Move keeps the right. */
+.cardType + .moveIcon {
+  margin-left: auto;
+}
+
+/* Below 960 pixels the tools take a row of their own under the title. */
+@media (max-width: 959px) {
+  .controls {
+    order: 5;
+    flex-basis: 100%;
+  }
+}
+
+/* A phone: the title row and New ticket, the tools' own row under it with
+   Filter's panel across it, the state tabs, and one column at a time, its
+   head left to the tabs. */
+@media (max-width: 699px) {
+  .page {
+    padding: 16px 16px 40px;
+  }
+
+  .toolbar {
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  /* What waits to be shown, under the tools. */
+  .note {
+    order: 6;
+  }
+
+  /* Clear the filter on its 44-pixel line. */
+  .popEnd > button[data-variant] {
+    margin-block: 0;
+  }
+
+  .controls {
+    position: relative;
+    flex-wrap: wrap;
+    width: 100%;
+  }
+
+  .controls .search {
+    flex: 1;
+    width: auto;
+  }
+
+  .controls .lanesSelect {
+    flex: none;
+    width: 164px;
+    min-width: 0;
+  }
+
+  .filterButton,
+  .workflowIcon {
+    width: 44px;
+    padding: 0;
+  }
+
+  /* The search gives way to the icons beside it (R183's Workflow). */
+  .controls .search {
+    min-width: 0;
+  }
+
+  .controls .filterBox {
+    position: static;
+  }
+
+  .controls .filterPanel {
+    right: 0;
+    left: 0;
+    width: auto;
+    max-width: none;
+  }
+
+  /* The state tabs on the page's ground, edge to edge, no track. */
+  .stateTabs {
+    width: auto;
+    max-width: none;
+    margin: 0 -16px 12px;
+    padding: 3px 16px;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .board,
+  .board[data-more-left],
+  .board[data-more-right] {
+    display: block;
+    overflow: visible;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  .col {
+    width: auto;
+  }
+
+  .headRow {
+    display: none;
+  }
+
+  .laneRow {
+    width: auto;
+  }
+
+  .cell {
+    width: 100%;
+  }
+
+  /* A lane's name is as wide as the screen: a long handle wraps, never cut,
+     as a card's handle wraps, and its counts follow its last word, on the
+     next line when they do not fit beside it. */
+  .laneHead {
+    position: static;
+    display: block;
+    width: auto;
+    padding-left: 2px;
+  }
+
+  .laneTitle,
+  .laneStep,
+  .laneClaims {
+    margin-right: 10px;
+  }
+
+  .laneTitle {
+    overflow-wrap: anywhere;
+  }
+
+  .laneCount {
+    display: inline-block;
+    white-space: nowrap;
+  }
+
+  /* The tabs name the state shown, so its head would only repeat it. */
+  .col .colHead {
+    display: none;
+  }
+
+  .card {
+    position: relative;
+    padding: 4px 4px 12px 14px;
+  }
+
+  .cardTop {
+    min-height: 44px;
+  }
+
+  .addRow {
+    min-height: 44px;
+  }
+
+  /* The whole card opens the ticket on a phone (round 2, R2-02): the title
+     link stretches over the card, keeping its own focus and ring, and Move
+     stays its own 44-pixel target above it. A wider screen keeps the title
+     as the link, its target taller than its words, so the age's and
+     badges' titles still show on hover. */
+  .cardTitle::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+
+  .moveIcon {
+    position: relative;
+    z-index: 1;
+  }
+}
+
+/* On a phone each state's tab carries its "n for you" (DC-G7), so the
+   column's line under the tabs keeps only what the tab does not say, and
+   hides itself when nothing is left. */
+@media (max-width: 699px) {
+  .colFor {
+    display: none;
+  }
+
+  .colNote:not(:has(> :not(.colFor))) {
+    display: none;
+  }
+}
+
+/* Saved views (board-3.html): the View select beside Lanes, its name ending
+ * in an ellipsis while its title keeps it whole. */
+.viewSelect {
+  display: inline-grid;
+  min-width: 148px;
+  max-width: 240px;
+  margin: 0;
+}
+
+/* "View: <name>" over the select, in one cell: the words set the width
+ * (up to 240), the select fills it with its own text hidden. */
+.viewSelect > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.viewField {
+  margin: 0;
+}
+
+.viewField select {
+  width: 100%;
+  color: transparent;
+}
+
+.viewField select option,
+.viewField select optgroup {
+  color: var(--text);
+  background: var(--surface);
+}
+
+.viewName {
+  align-self: center;
+  padding: 0 36px 0 var(--space-3);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--text);
+  pointer-events: none;
+}
+
+@media (forced-colors: active) {
+  .viewField select {
+    color: CanvasText;
+  }
+
+  .viewName {
+    display: none;
+  }
+}
+
+/* A phone's view line (board-3.html's .agents-one with the filter mark). */
+.viewLine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  margin: 0 0 12px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.viewLineText {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.viewLineChev {
+  flex: none;
+  margin-left: auto;
+  color: var(--text-muted);
+}
+
+/* The filter bar under the title (slice-3.css's .filterbar): each part a
+ * chip that can be removed, then Changed from and Save view…. */
+.filterBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: -6px 0 14px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.fbHead {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text-muted);
+}
+
+.fchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 0 4px 0 10px;
+  border-radius: 999px;
+  background: var(--accent-bg);
+  color: var(--accent-strong);
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.fchip button {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.fchip button:hover {
+  background: var(--surface);
+}
+
+.fbEnd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.savedNote {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.svLead {
+  margin: 0 0 8px;
+}
+
+.svKeeps {
+  margin: 8px 0 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--well);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.svKeeps ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+/* On a phone View shares the row under the search with Lanes, and takes
+ * the room Lanes leaves (board-3.html's long view name). */
+@media (max-width: 699px) {
+  /* The search's row: the search, Filter and Workflow, so View wraps. */
+  .controls .search {
+    flex: 1 1 calc(100% - 120px);
+  }
+
+  .controls .viewSelect {
+    order: 5;
+    flex: 1 1 calc(100% - 180px);
+    min-width: 0;
+    max-width: none;
+  }
+
+  .controls .lanesSelect {
+    order: 6;
+  }
+}
+
+@media (pointer: coarse) {
+  .fchip {
+    min-height: 44px;
+  }
+
+  .fchip button {
+    width: 40px;
+    height: 40px;
+  }
+}

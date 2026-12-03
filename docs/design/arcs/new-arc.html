@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>New arc · Arc mock-ups</title>
+<script src="../blend/switcher.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Nunito+Sans:ital,opsz,wght@0,6..12,400..900;1,6..12,400..600&display=swap">
+<link rel="stylesheet" href="../blend/palettes/b.css">
+<link rel="stylesheet" href="../blend/palettes/c.css">
+<link rel="stylesheet" href="../blend/blend.css">
+<link rel="stylesheet" href="arcs.css">
+<script src="mock.js"></script>
+<meta name="description" content="Writing the brief for Guest checkout: the idea, needs, no-gos and done when first; nice-to-haves, ideas to explore, a rough size, a parent arc and labels apart. Shape this hands it to a planner; Save as idea parks it.">
+<style>
+  .phead { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 20px; }
+  .phead h1 { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; font-size: 28px; line-height: 34px; }
+  .phead h1 .i { width: 22px; height: 22px; color: var(--text-muted); }
+  .phead p { margin: 0; max-width: 70ch; color: var(--text-muted); }
+  .phead .saved { margin-left: auto; font-size: 13px; font-weight: 650; color: var(--text-faint); white-space: nowrap; }
+
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) var(--ticket-side); gap: 28px; align-items: start; }
+  .main-col { display: grid; gap: 20px; min-width: 0; }
+  .side-col { display: grid; gap: 16px; min-width: 0; position: sticky; top: calc(var(--appbar-h) + 16px); }
+
+  /* The brief: a label column with its hint, then the field. */
+  .brief-panel .panel-head .note { font-weight: 650; }
+  .frow { display: grid; grid-template-columns: 196px minmax(0, 1fr); gap: 8px 28px; padding: 18px 20px 20px; border-top: 1px solid var(--border); }
+  .panel-head + .frow { border-top: 0; }
+  .flabel { display: grid; gap: 3px; align-content: start; padding-top: 7px; }
+  .flabel label, .flabel .lbl { font-size: 15px; line-height: 22px; font-weight: 800; color: var(--text); }
+  .flabel .hint { font-size: 13px; line-height: 18px; color: var(--text-muted); }
+  .fields { display: grid; gap: 8px; align-content: start; min-width: 0; }
+  .fields .textarea { min-height: 0; field-sizing: content; }
+  .input.big { min-height: 44px; font-size: 18px; font-weight: 800; letter-spacing: -0.01em; }
+  .fields .select { max-width: 320px; }
+  .fields .labels { align-items: center; gap: 6px; min-height: var(--control-h); }
+  .fields .lab { height: 26px; padding: 0 9px; font-size: 13px; }
+  /* The optional half reads quieter: no lift, the page's own ground. */
+  .brief-panel.optional { background: transparent; box-shadow: none; }
+  .brief-panel.optional .panel-head h2 { color: var(--text-muted); }
+
+  .form-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 2px 2px 0; }
+  .form-foot .says { flex: 1 1 320px; margin: 0; font-size: 14px; line-height: 20px; color: var(--text-muted); }
+  .form-foot .says b { color: var(--text); font-weight: 750; }
+
+  /* What happens next: the arc's steps, from your side. */
+  .next-steps { display: grid; gap: 0; margin: 0; padding: 4px 0 6px; list-style: none; counter-reset: step; }
+  .next-steps li { position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 2px 12px; padding: 10px 16px 10px; }
+  .next-steps li::before { counter-increment: step; content: counter(step); grid-row: span 2; display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--border); font-size: 13px; font-weight: 850; color: var(--text-muted); }
+  .next-steps b { font-size: 14.5px; line-height: 21px; font-weight: 800; }
+  .next-steps span { font-size: 13.5px; line-height: 19px; color: var(--text-muted); }
+
+  .where { padding: 6px 0 8px; }
+  .where .detail-row { grid-template-columns: 84px minmax(0, 1fr); }
+  .where .v { display: block; }
+  .where .v .sub { display: block; color: var(--text-muted); font-size: 13px; line-height: 18px; }
+
+  .one-ticket { display: flex; gap: 10px; align-items: flex-start; padding: 14px 16px; border: 1px dashed var(--border-strong); border-radius: var(--radius); font-size: 14px; line-height: 20px; color: var(--text-muted); }
+  .one-ticket .i { margin-top: 2px; flex: none; }
+  .one-ticket b { color: var(--text); font-weight: 750; }
+
+  /* On a phone the two buttons dock at the foot, the form's own row goes. */
+  .dock { display: none; }
+
+  @media (max-width: 1099px) {
+    .layout { grid-template-columns: minmax(0, 1fr); }
+    .side-col { position: static; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+    .side-col .steps-panel { grid-row: span 2; }
+  }
+  @media (max-width: 699px) {
+    .phead h1 { font-size: 24px; line-height: 30px; }
+    .phead .saved { margin-left: 0; }
+    .side-col { grid-template-columns: minmax(0, 1fr); }
+    .side-col .steps-panel { grid-row: auto; }
+    .frow { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 14px 16px 16px; }
+    .brief-panel .panel-head { flex-wrap: wrap; row-gap: 0; padding: 10px 16px 11px; }
+    .brief-panel .panel-head .note { flex-basis: 100%; margin-left: 0; }
+    .flabel { padding-top: 0; }
+    .fields .select { max-width: none; }
+    .form-foot .btn { display: none; }
+    .dock { display: flex; position: sticky; bottom: 0; z-index: 5; gap: 8px; padding: 10px 16px 12px; border-top: 1px solid var(--border); background: var(--surface); box-shadow: var(--shadow-up); }
+    .dock .btn { flex: 1; }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-logo" viewBox="0 0 16 16"><path d="M5 11l6.5-6.5" style="stroke-width:2.2"/><circle cx="4.6" cy="11.4" r="1.5" style="fill:currentColor;stroke:none"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+    <symbol id="i-check" viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7"/></symbol>
+    <symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 7.5v3.5M8 5v.01"/></symbol>
+    <symbol id="i-help" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M6.3 6.2a1.8 1.8 0 1 1 2.4 1.7c-.5.2-.7.6-.7 1.1v.3M8 11.5v.01"/></symbol>
+    <symbol id="i-agent" viewBox="0 0 16 16"><rect x="3" y="5" width="10" height="8" rx="2"/><path d="M8 2.5V5M6 9h.01M10 9h.01"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 16 16"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 16 16"><path d="M6 3.5l4.5 4.5L6 12.5"/></symbol>
+    <symbol id="i-chev-down" viewBox="0 0 16 16"><path d="M3.5 6l4.5 4.5L12.5 6"/></symbol>
+    <symbol id="i-updown" viewBox="0 0 16 16"><path d="M5 6l3-3 3 3M5 10l3 3 3-3"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 16 16"><path d="M2.5 9.5L4.2 3.5h7.6l1.7 6v3a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z"/><path d="M2.5 9.5h3l1 1.5h3l1-1.5h3"/></symbol>
+    <symbol id="i-fork" viewBox="0 0 16 16"><path d="M8 14V9L4 4.5M8 9l4-4.5M4 4.5h2.5M4 4.5V7M12 4.5H9.5M12 4.5V7"/></symbol>
+    <symbol id="i-handoff" viewBox="0 0 16 16"><path d="M2.5 8h8M7.5 5l3 3-3 3M13.5 3v10"/></symbol>
+    <symbol id="i-note" viewBox="0 0 16 16"><path d="M4 2.5h5.5l3 3v8H4z"/><path d="M6.5 8h4M6.5 10.5h3"/></symbol>
+    <!-- Added for arcs: the arc is a dashed route from a start to a flag. -->
+    <symbol id="i-arc" viewBox="0 0 16 16"><circle cx="3" cy="13" r="1.6"/><path d="M6 13h1M8.75 13h1"/><path d="M11.5 14.2V1.8"/><path d="M11.5 2.2l3.6 2.4-3.6 2.4z" style="fill:currentColor"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 16 16"><path d="M8 2.2l6 3-6 3-6-3z"/><path d="M2 8.2l6 3 6-3"/><path d="M2 11.2l6 3 6-3"/></symbol>
+  </defs>
+</svg>
+
+<header class="appbar">
+  <a class="brand" href="index.html" aria-label="Baton home"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: PA · Project A"><span class="ws-tile">PA</span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main">
+    <a href="#" title="Nothing waits on you">Needs me</a>
+    <a href="#">Decide</a>
+    <a href="arcs.html" aria-current="page">Arcs</a>
+    <a href="#">Board</a>
+    <a href="#">Team</a>
+    <a href="#">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="#">Grants</a>
+    <a href="#">Lint</a>
+    <a href="#">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="#" title="Nothing waits on you" aria-label="Needs me: nothing waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me</a>
+  <button class="btn ghost btn-icon wide-only" type="button" aria-label="Keyboard shortcuts (?)"><svg class="i i-18"><use href="#i-help"/></svg></button>
+  <button class="me wide-only" type="button" aria-label="Account: lead"><span class="av av-28 person">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</header>
+
+<main class="page narrow" id="main">
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="arcs.html">Project A</a><svg class="i"><use href="#i-chev"/></svg><a href="arcs.html">Arcs</a><svg class="i"><use href="#i-chev"/></svg><span aria-current="page">New arc</span></nav>
+
+  <div class="phead">
+    <div>
+      <h1 tabindex="-1"><svg class="i" aria-hidden="true"><use href="#i-arc"/></svg>New arc</h1>
+      <p>Write the idea in your own words. A planner agent shapes it into a design and a plan, and makes no ticket until you approve the plan.</p>
+    </div>
+    <span class="saved">Draft saved at 16:05</span>
+  </div>
+
+  <div class="layout">
+    <form class="main-col" onsubmit="return false" aria-label="The brief">
+      <!-- The four fields the planner needs. -->
+      <section class="panel brief-panel" aria-labelledby="h-needed">
+        <div class="panel-head"><h2 id="h-needed">What the planner needs</h2><span class="note">All four, before it can be shaped</span></div>
+
+        <div class="frow">
+          <div class="flabel"><label for="f-idea">Idea</label><span class="hint">A short name, then why it matters.</span></div>
+          <div class="fields">
+            <input class="input big" id="f-idea" value="Guest checkout" autocomplete="off">
+            <label class="sr-only" for="f-why">Why it matters</label>
+            <textarea class="textarea" id="f-why" rows="3">First-time customers can pay without making an account, so fewer of them leave at the sign-up step.</textarea>
+          </div>
+        </div>
+
+        <div class="frow">
+          <div class="flabel"><label for="f-needs">Needs</label><span class="hint">What must be true. One per line.</span></div>
+          <div class="fields">
+            <textarea class="textarea" id="f-needs" rows="5">- Pay with only an email address
+- A receipt by email, as members get today
+- Guests can find their order later from that email</textarea>
+          </div>
+        </div>
+
+        <div class="frow">
+          <div class="flabel"><label for="f-nogos">No-gos</label><span class="hint">What the plan must not do.</span></div>
+          <div class="fields">
+            <textarea class="textarea" id="f-nogos" rows="3">- No password or sign-up step before paying
+- No change to how members check out</textarea>
+          </div>
+        </div>
+
+        <div class="frow">
+          <div class="flabel"><label for="f-done">Done when</label><span class="hint">How you will know it is finished. The planner checks it at the end.</span></div>
+          <div class="fields">
+            <textarea class="textarea" id="f-done" rows="3">A first-time customer pays without an account, and the link in their receipt email opens the order.</textarea>
+          </div>
+        </div>
+      </section>
+
+      <!-- Everything else: optional, and drawn quieter. -->
+      <section class="panel brief-panel optional" aria-labelledby="h-optional">
+        <div class="panel-head"><h2 id="h-optional">Optional</h2><span class="note">Helps the planner; it can start without these</span></div>
+
+        <div class="frow">
+          <div class="flabel"><label for="f-nice">Nice-to-haves</label><span class="hint">Start each with ~. The planner may leave them out.</span></div>
+          <div class="fields">
+            <textarea class="textarea" id="f-nice" rows="3">~ Offer an account after paying
+~ Remember the email on this device</textarea>
+          </div>
+        </div>
+
+        <div class="frow">
+          <div class="flabel"><label for="f-explore">Ideas to explore</label><span class="hint">Leads, not needs.</span></div>
+          <div class="fields">
+            <textarea class="textarea" id="f-explore" rows="2">Could the receipt link sign the guest in, once?</textarea>
+          </div>
+        </div>
+
+        <div class="frow">
+          <div class="flabel"><label for="f-size">Rough size</label><span class="hint">A guess, so the planner knows how deep to go.</span></div>
+          <div class="fields">
+            <select class="select" id="f-size"><option>Not sure</option><option>A few days</option><option selected>A week or two</option><option>A month or more</option></select>
+          </div>
+        </div>
+
+        <div class="frow">
+          <div class="flabel"><label for="f-parent">Part of</label><span class="hint">An arc may hold smaller arcs.</span></div>
+          <div class="fields">
+            <select class="select" id="f-parent"><option selected>No other arc</option><option>PA-10 Discount codes at checkout</option><option>PA-20 Gift cards at checkout</option><option>PA-30 Faster repeat checkout</option></select>
+          </div>
+        </div>
+
+        <div class="frow">
+          <div class="flabel"><span class="lbl" id="l-labels">Labels</span><span class="hint">Lasting areas, such as checkout, are labels, not arcs.</span></div>
+          <div class="fields">
+            <div class="labels" role="group" aria-labelledby="l-labels"><span class="lab">checkout</span><span class="lab">guests</span><button class="btn ghost sm" type="button"><svg class="i i-14"><use href="#i-plus"/></svg>Add label</button></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Shape this is the page's one primary action (R92). -->
+      <div class="form-foot">
+        <p class="says"><b>Shape this</b> hands it to a planner now. <b>Save as idea</b> keeps it in Later until you send it.</p>
+        <button class="btn" type="button">Save as idea</button>
+        <button class="btn primary" type="submit"><svg class="i i-14"><use href="#i-handoff"/></svg>Shape this</button>
+      </div>
+    </form>
+
+    <aside class="side-col" aria-label="What happens next">
+      <section class="panel steps-panel" aria-labelledby="h-next">
+        <div class="panel-head"><svg class="i i-14"><use href="#i-arc"/></svg><h2 id="h-next">What happens next</h2></div>
+        <ol class="next-steps">
+          <li><b>A planner shapes it</b><span>It writes an approach, and a plan in milestones, each with its done when.</span></li>
+          <li><b>Real choices come to you</b><span>As decision cards in Needs me, one at a time. None of them answers itself.</span></li>
+          <li><b>You approve the plan</b><span>Another agent reviews it first. The planner makes no ticket until you approve; one made early is flagged.</span></li>
+          <li><b>Agents build it; you accept it</b><span>Two approvals in all: the plan, then the outcome.</span></li>
+        </ol>
+      </section>
+
+      <section class="panel" aria-labelledby="h-where">
+        <div class="panel-head"><svg class="i i-14"><use href="#i-handoff"/></svg><h2 id="h-where">Where it goes</h2></div>
+        <div class="where">
+          <div class="detail-row"><span class="k">Goes to</span><span class="v">The planner role<span class="sub">Its first free planner takes it.</span></span></div>
+          <div class="detail-row"><span class="k">Planners</span><span class="v">plan-1 and plan-2 are free<span class="sub">Either can take it as soon as you press Shape this.</span></span></div>
+          <div class="detail-row"><span class="k">Focus</span><span class="v">Later, until you rank it<span class="sub">Shaping runs whatever the focus.</span></span></div>
+          <div class="detail-row"><span class="k">Capacity</span><span class="v">1 of the 6 places<span class="sub">A planner counts while it shapes. Change focus can pause planner work.</span></span></div>
+          <div class="detail-row"><span class="k">Workspace</span><span class="v">PA · Project A</span></div>
+        </div>
+      </section>
+
+      <p class="one-ticket"><svg class="i i-14"><use href="#i-info"/></svg><span><b>Fits in one ticket?</b> Then it is a ticket, not an arc. <a href="#">New ticket</a></span></p>
+    </aside>
+  </div>
+</main>
+
+<div class="dock m-only" role="group" aria-label="Send the brief">
+  <button class="btn" type="button">Save as idea</button>
+  <button class="btn primary" type="button"><svg class="i i-14"><use href="#i-handoff"/></svg>Shape this</button>
+</div>
+</body>
+</html>

@@ -1,0 +1,42 @@
+/* What each power gives, in words, as the request card's .conseq box:
+   on --surface-2 at --radius, 14 / 20, muted, its subject and each power
+   in the text colour (the written layouts, "The permission confirmation"). */
+.confirm {
+  margin-top: var(--space-3);
+  padding: 10px var(--space-3);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-muted);
+}
+
+.confirm:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.title {
+  margin: 0 0 var(--space-1);
+  color: var(--text);
+  font-weight: 800;
+}
+
+.list {
+  margin: 0 0 var(--space-1);
+  padding-left: var(--space-4);
+}
+
+.list li + li {
+  margin-top: var(--space-1);
+}
+
+.list :is(b, strong) {
+  color: var(--text);
+}
+
+.note {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: var(--line-sm);
+}

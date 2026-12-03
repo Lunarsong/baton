@@ -1,0 +1,493 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your account · Blend</title>
+<script src="switcher.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Nunito+Sans:ital,opsz,wght@0,6..12,400..900;1,6..12,400..600&display=swap">
+<link rel="stylesheet" href="palettes/a.css">
+<link rel="stylesheet" href="palettes/b.css">
+<link rel="stylesheet" href="palettes/c.css">
+<link rel="stylesheet" href="palettes/d.css">
+<link rel="stylesheet" href="palettes/f.css">
+<link rel="stylesheet" href="palettes/g.css">
+<link rel="stylesheet" href="palettes/warm.css">
+<link rel="stylesheet" href="blend.css">
+<meta name="description" content="The account page in the blend: Appearance (theme and palette, each option with a preview in its own colours), Keyboard (single-key shortcuts on or off), Display name, Password and Connections you answer for in their three groups; the account menu open with the way to this page; a change sending, refused, and its toasts; the switch off and the shortcuts help then; and each preview in each palette.">
+<style>
+  .page.narrow { max-width: 960px; }
+  .phead { margin-bottom: 16px; }
+  .phead .sub { margin: 4px 0 0; font-size: 13px; line-height: 18px; color: var(--text-muted); }
+  .choice-name .dflt { font-weight: 650; color: var(--text-muted); }
+  .h2-like { margin: 0 0 4px; font-size: var(--text-lg); line-height: 24px; font-weight: 750; letter-spacing: -0.01em; }
+
+  /* Display name and Password: the page's one form shape, fields at one
+     width, the button under them. */
+  .form-col { display: grid; gap: 14px; max-width: 420px; margin: 0; }
+  .form-col > .btn { justify-self: start; }
+
+  /* Connections you answer for: one framed list per group. */
+  .conn-group .panel-head h3 { display: inline-flex; align-items: center; gap: 8px; }
+  .conn-row { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 12px 10px 16px; border-top: 1px solid var(--border); }
+  .panel-head + .conn-row { border-top: 0; }
+  .conn-icon { display: inline-grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 9px; background: var(--surface-2); color: var(--text-muted); }
+  .conn-text { flex: 1; min-width: 0; font-size: 15px; line-height: 21px; overflow-wrap: anywhere; }
+  .conn-text b { font-weight: 800; }
+  .conn-text .sub { display: block; margin-top: 2px; font-size: 13px; line-height: 18px; color: var(--text-muted); }
+  .conn-row > .btn, .conn-row > .badge { flex: none; }
+  .form-col > .field > .lbl { align-self: start; }
+  @media (max-width: 699px) {
+    .conn-row { align-items: flex-start; padding-left: 12px; }
+  }
+
+  /* The mock-up's own stage: other states of this page. Its notes are in
+     the system font, so they never read as Baton. */
+  .mock-stage { max-width: 960px; margin: 0 auto; padding: 8px 32px 0; }
+  .mock-stage > h2 { margin: 0 0 4px; padding-top: 28px; border-top: 1px dashed var(--border-strong); font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 17px; line-height: 24px; font-weight: 650; }
+  .mock-stage > p { margin: 0 0 18px; max-width: 76ch; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 14px; line-height: 20px; color: var(--text-muted); }
+  .mock-figs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+  .mock-fig { display: grid; gap: 10px; align-content: start; min-width: 0; margin: 0; }
+  .mock-fig.wide { grid-column: 1 / -1; }
+  .mock-fig > figcaption { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 13px; line-height: 19px; color: var(--text-muted); }
+  .mock-fig > figcaption b { color: var(--text); font-weight: 600; }
+  /* A frame in a palette of its own: what the page looks like in it. */
+  .stage-frame { min-width: 0; padding: 20px; border-radius: var(--radius-lg); background: var(--bg); box-shadow: inset 0 0 0 1px var(--border); }
+  .stage-frame .setting { grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 18px 0; }
+  .stage-frame .setting:first-of-type { padding-top: 0; }
+  .toast-stage { display: grid; gap: 10px; justify-items: end; padding: 20px; border-radius: var(--radius-lg); background: var(--bg); box-shadow: inset 0 0 0 1px var(--border); }
+  .pv-matrix { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .pv-cell { display: grid; gap: 6px; margin: 0; min-width: 0; }
+  .pv-cell figcaption { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 13px; line-height: 18px; color: var(--text-muted); }
+  .mock-fig > .dialog { width: 100%; max-width: 520px; }
+  .phone-toast { width: min(358px, 100%); }
+  @media (max-width: 899px) {
+    .mock-figs { grid-template-columns: minmax(0, 1fr); }
+    .pv-matrix { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 699px) {
+    .mock-stage { padding: 8px 16px 0; }
+    .stage-frame, .toast-stage { padding: 14px; }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-logo" viewBox="0 0 16 16"><path d="M5 11l6.5-6.5" style="stroke-width:2.2"/><circle cx="4.6" cy="11.4" r="1.5" style="fill:currentColor;stroke:none"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+    <symbol id="i-check" viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7"/></symbol>
+    <symbol id="i-warning" viewBox="0 0 16 16"><path d="M8 2l6.5 11.5h-13z"/><path d="M8 6.5v3M8 11.5v.01"/></symbol>
+    <symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 7.5v3.5M8 5v.01"/></symbol>
+    <symbol id="i-help" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M6.3 6.2a1.8 1.8 0 1 1 2.4 1.7c-.5.2-.7.6-.7 1.1v.3M8 11.5v.01"/></symbol>
+    <symbol id="i-question" viewBox="0 0 16 16"><path d="M2.5 4A1.5 1.5 0 0 1 4 2.5h8A1.5 1.5 0 0 1 13.5 4v6a1.5 1.5 0 0 1-1.5 1.5H7L4 14v-2.5A1.5 1.5 0 0 1 2.5 10z"/><path d="M6.7 5.6a1.4 1.4 0 0 1 2.7.5c0 .9-1.4 1-1.4 1.9M8 9.4v.01"/></symbol>
+    <symbol id="i-user" viewBox="0 0 16 16"><circle cx="8" cy="5.5" r="2.5"/><path d="M3 13.5c.8-2.5 2.7-3.5 5-3.5s4.2 1 5 3.5"/></symbol>
+    <symbol id="i-agent" viewBox="0 0 16 16"><rect x="3" y="5" width="10" height="8" rx="2"/><path d="M8 2.5V5M6 9h.01M10 9h.01"/></symbol>
+    <symbol id="i-host" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="8" rx="1.2"/><path d="M5.5 14h5M8 11v3"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 16 16"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 16 16"><path d="M6 3.5l4.5 4.5L6 12.5"/></symbol>
+    <symbol id="i-chev-down" viewBox="0 0 16 16"><path d="M3.5 6l4.5 4.5L12.5 6"/></symbol>
+    <symbol id="i-chev-up" viewBox="0 0 16 16"><path d="M3.5 10l4.5-4.5 4.5 4.5"/></symbol>
+    <symbol id="i-updown" viewBox="0 0 16 16"><path d="M5 6l3-3 3 3M5 10l3 3 3-3"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></symbol>
+    <symbol id="i-fork" viewBox="0 0 16 16"><path d="M8 14V9L4 4.5M8 9l4-4.5M4 4.5h2.5M4 4.5V7M12 4.5H9.5M12 4.5V7"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 16 16"><path d="M6 4v8M10 4v8"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 16 16"><path d="M10.5 2.5l3 3L6 13H3v-3z"/></symbol>
+    <symbol id="i-dots" viewBox="0 0 16 16"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01" stroke-width="2.4"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 16 16"><path d="M2.5 3.5h11L9.5 8.5v4l-3 1v-5z"/></symbol>
+    <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/></symbol>
+    <symbol id="i-note" viewBox="0 0 16 16"><path d="M4 2.5h5.5l3 3v8H4z"/><path d="M6.5 8h4M6.5 10.5h3"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 16 16"><path d="M3.5 14V2.5M3.5 3h8l-1.5 3 1.5 3h-8"/></symbol>
+    <symbol id="i-reply" viewBox="0 0 16 16"><path d="M6.5 4L3 7.5 6.5 11"/><path d="M3 7.5h6.5a3.5 3.5 0 0 1 3.5 3.5v1.5"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 16 16"><path d="M8 2l5 2v4c0 3-2.2 5-5 6-2.8-1-5-3-5-6V4z"/><path d="M5.8 8.2l1.6 1.6 3-3.2"/></symbol>
+    <symbol id="i-handoff" viewBox="0 0 16 16"><path d="M2.5 8h8M7.5 5l3 3-3 3M13.5 3v10"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 16 16"><path d="M5.5 3.5l-3 3 3 3"/><path d="M2.5 6.5h7a3.5 3.5 0 0 1 0 7H7"/></symbol>
+    <symbol id="i-close" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
+    <symbol id="i-link" viewBox="0 0 16 16"><path d="M7 9a3 3 0 0 0 4.2 0l2-2A3 3 0 0 0 9 2.8l-.8.8"/><path d="M9 7a3 3 0 0 0-4.2 0l-2 2A3 3 0 0 0 7 13.2l.8-.8"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 16 16"><rect x="2" y="3.5" width="12" height="9" rx="1.5"/><path d="M2.5 4.5L8 9l5.5-4.5"/></symbol>
+    <symbol id="i-star" viewBox="0 0 16 16"><path d="M8 2.2l1.8 3.7 4 .6-2.9 2.8.7 4L8 11.4l-3.6 1.9.7-4L2.2 6.5l4-.6z"/></symbol>
+    <symbol id="i-open" viewBox="0 0 16 16"><path d="M9 2.5h4.5V7M13.5 2.5L7.5 8.5"/><path d="M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 16 16"><path d="M2.5 5.5h10M10 3l2.5 2.5L10 8M13.5 10.5h-10M6 8l-2.5 2.5L6 13"/></symbol>
+    <symbol id="s-backlog" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 1.6"/></symbol>
+    <symbol id="s-ready" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="s-active" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 1.5A4.5 4.5 0 0 1 6 10.5z" fill="currentColor"/></symbol>
+    <symbol id="s-review" viewBox="0 0 12 12"><path d="M6 1.2l4.8 4.8L6 10.8 1.2 6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M6 3.8L8.2 6 6 8.2 3.8 6z" fill="currentColor"/></symbol>
+    <symbol id="s-done" viewBox="0 0 12 12"><circle cx="6" cy="6" r="5" fill="currentColor"/><path d="M3.6 6.2l1.6 1.6 3.2-3.4" fill="none" style="stroke:var(--surface)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="s-closed" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3 9L9 3" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="p-urgent" viewBox="0 0 12 12"><g fill="currentColor"><rect x="1" y="9" width="2" height="2" rx=".5"/><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5"/></g></symbol>
+    <symbol id="p-high" viewBox="0 0 12 12"><g fill="currentColor"><rect x="1" y="9" width="2" height="2" rx=".5"/><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/></g><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5" style="fill:var(--border)"/></symbol>
+    <symbol id="p-normal" viewBox="0 0 12 12"><g fill="currentColor"><rect x="1" y="9" width="2" height="2" rx=".5"/><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/></g><g style="fill:var(--border)"><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5"/></g></symbol>
+    <symbol id="p-low" viewBox="0 0 12 12"><rect x="1" y="9" width="2" height="2" rx=".5" fill="currentColor"/><g style="fill:var(--border)"><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5"/></g></symbol>
+  </defs>
+</svg>
+
+
+<header class="appbar">
+  <a class="brand" href="index.html" aria-label="Baton home"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <!-- A page with no workspace of its own: the switcher says "Workspace", muted. -->
+  <button class="ws none" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Switch workspace: Workspace"><span class="ws-tile all"><svg class="i"><use href="#i-grid"/></svg></span><span class="ws-name">Workspace</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main">
+    <a href="decide.html" title="1 to answer, 1 to ratify">Decide <span class="count on">2</span></a>
+    <a href="team.html">Team</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="#">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="decide-short fold-only" href="decide.html" title="1 to answer, 1 to ratify" aria-label="Decide: 2 waiting on you"><svg class="i"><use href="#i-fork"/></svg>Decide<span class="count on">2</span></a>
+  <button class="btn ghost btn-icon wide-only" type="button" aria-label="Keyboard shortcuts (?)"><svg class="i i-18"><use href="#i-help"/></svg></button>
+  <!-- The account menu, open: the way to this page. Its first item's second
+       line holds the owner's words for the setting, "settings" and
+       "themes". -->
+  <span class="pop-anchor wide-only">
+    <button class="me" type="button" aria-expanded="true" aria-controls="acct-menu" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+    <div class="popover menu" id="acct-menu">
+      <a class="menu-item" href="account.html" aria-current="page"><span class="mi"><span>Your account</span><span class="mi-hint">Settings: themes, shortcuts, name and password</span></span></a>
+      <a class="menu-item" href="#">Personal tokens</a>
+      <button class="menu-item" type="button">Sign out</button>
+    </div>
+  </span>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</header>
+
+<main class="page narrow" id="main">
+  <div class="phead">
+    <h1 tabindex="-1">Your account</h1>
+    <p class="sub">lead · operator · signed in with a web session</p>
+  </div>
+
+  <!-- Appearance, first: each choice applies at once and follows the
+       person to every browser. Theme previews show the palette shown in
+       each theme; palette previews show each palette in the theme shown.
+       Each radio is named by its card's name alone, and described by its
+       line. -->
+  <section class="setting" aria-labelledby="h-look">
+    <div class="setting-head">
+      <h2 id="h-look">Appearance</h2>
+      <p>Themes: dark or light, in Slate or Graphite. What you choose follows you to every browser.</p>
+    </div>
+    <div class="setting-body">
+      <fieldset class="choice-group">
+        <legend>Theme</legend>
+        <div class="choices">
+          <label class="choice"><input type="radio" name="theme" value="dark" aria-labelledby="th-dark">
+            <span class="pv pal-c t-dark" data-pv="*:dark" aria-hidden="true"><span class="pv-top"><span class="ws-tile sm">PA</span>Board<span class="pv-count">2</span></span><span class="pv-card"><span class="pv-text"><b>Gift cards</b><span>PA-12</span></span><span class="pv-fill"></span></span></span>
+            <span class="choice-row"><span class="radio" aria-hidden="true"></span><span class="choice-text"><span class="choice-name" id="th-dark">Dark <span class="dflt">(default)</span></span></span></span>
+          </label>
+          <label class="choice"><input type="radio" name="theme" value="light" checked aria-labelledby="th-light">
+            <span class="pv pal-c t-light" data-pv="*:light" aria-hidden="true"><span class="pv-top"><span class="ws-tile sm">PA</span>Board<span class="pv-count">2</span></span><span class="pv-card"><span class="pv-text"><b>Gift cards</b><span>PA-12</span></span><span class="pv-fill"></span></span></span>
+            <span class="choice-row"><span class="radio" aria-hidden="true"></span><span class="choice-text"><span class="choice-name" id="th-light">Light</span></span></span>
+          </label>
+        </div>
+      </fieldset>
+      <fieldset class="choice-group">
+        <legend>Palette</legend>
+        <div class="choices">
+          <label class="choice"><input type="radio" name="palette" value="c" checked aria-labelledby="pa-c" aria-describedby="pa-c-line">
+            <span class="pv pal-c t-light" data-pv="c:*" aria-hidden="true"><span class="pv-top"><span class="ws-tile sm">PA</span>Board<span class="pv-count">2</span></span><span class="pv-card"><span class="pv-text"><b>Gift cards</b><span>PA-12</span></span><span class="pv-fill"></span></span></span>
+            <span class="choice-row"><span class="radio" aria-hidden="true"></span><span class="choice-text"><span class="choice-name" id="pa-c">Slate <span class="dflt">(default)</span></span><span class="choice-line" id="pa-c-line">Cool blue-greys and a quiet indigo</span></span></span>
+          </label>
+          <label class="choice"><input type="radio" name="palette" value="b" aria-labelledby="pa-b" aria-describedby="pa-b-line">
+            <span class="pv pal-b t-light" data-pv="b:*" aria-hidden="true"><span class="pv-top"><span class="ws-tile sm">PA</span>Board<span class="pv-count">2</span></span><span class="pv-card"><span class="pv-text"><b>Gift cards</b><span>PA-12</span></span><span class="pv-fill"></span></span></span>
+            <span class="choice-row"><span class="radio" aria-hidden="true"></span><span class="choice-text"><span class="choice-name" id="pa-b">Graphite</span><span class="choice-line" id="pa-b-line">Neutral greys and teal</span></span></span>
+          </label>
+        </div>
+      </fieldset>
+    </div>
+  </section>
+
+  <!-- Keyboard: one switch (R121c's R1-35), stored on the account, with
+       one line. -->
+  <section class="setting" aria-labelledby="h-keys">
+    <div class="setting-head">
+      <h2 id="h-keys">Keyboard</h2>
+    </div>
+    <div class="setting-body">
+      <div class="switch-row">
+        <div class="switch-text">
+          <b id="sc-label">Single-key shortcuts</b>
+          <p id="sc-what">Keys such as <kbd>?</kbd> and <kbd>C</kbd> act at once. Turn them off if you use speech input or press keys by accident.</p>
+        </div>
+        <label class="switch"><input type="checkbox" role="switch" checked aria-labelledby="sc-label" aria-describedby="sc-what"><span class="track" aria-hidden="true"></span><span class="sw-state" aria-hidden="true">On</span></label>
+      </div>
+    </div>
+  </section>
+
+  <section class="setting" aria-labelledby="h-name">
+    <div class="setting-head">
+      <h2 id="h-name">Display name</h2>
+    </div>
+    <div class="setting-body">
+      <form class="form-col" onsubmit="return false">
+        <label class="field"><span class="sr-only">Display name</span><input class="input" name="display_name" value="Lead" maxlength="80"></label>
+        <button class="btn" type="submit" disabled>Save</button>
+      </form>
+    </div>
+  </section>
+
+  <section class="setting" aria-labelledby="h-pass">
+    <div class="setting-head">
+      <h2 id="h-pass">Password</h2>
+    </div>
+    <div class="setting-body">
+      <!-- A field's hint sits outside its label, so the field is named by
+           its label alone and described by the hint. -->
+      <form class="form-col" onsubmit="return false" novalidate>
+        <div class="field"><label class="lbl" for="pw-current">Current password</label><input class="input" id="pw-current" type="password" name="current_password" autocomplete="current-password"></div>
+        <div class="field"><label class="lbl" for="pw-new">New password</label><input class="input" id="pw-new" type="password" name="new_password" autocomplete="new-password" aria-describedby="pw-hint"><span class="hint" id="pw-hint">12 to 256 characters. Your other web sessions are signed out.</span></div>
+        <div class="field"><label class="lbl" for="pw-again">New password again</label><input class="input" id="pw-again" type="password" name="new_password_again" autocomplete="new-password"></div>
+        <button class="btn" type="submit">Change password</button>
+      </form>
+    </div>
+  </section>
+
+  <section class="setting" aria-labelledby="h-conn">
+    <div class="setting-head">
+      <h2 id="h-conn">Connections you answer for</h2>
+      <p>Confirming one says you answer for what its agent does from there, and you are told when it is refused something.</p>
+    </div>
+    <!-- Three groups, as the app has them: enrolled and waiting for you,
+         not enrolled yet (confirmable now), and confirmed. A row cut to its
+         budget names its first workspaces and how many more; it is
+         confirmed only once it shows whole, so "+3 more" stands where
+         Confirm would. -->
+    <div class="setting-body">
+      <section class="panel conn-group" aria-labelledby="g-confirm">
+        <div class="panel-head"><h3 id="g-confirm">Waiting for you to confirm <span class="sr-only">, </span><span class="count wait">2</span></h3></div>
+        <div class="conn-row">
+          <span class="conn-icon" aria-hidden="true"><svg class="i"><use href="#i-host"/></svg></span>
+          <div class="conn-text"><b>box-a2</b> for impl-2 in PA<span class="sub">enrolled yesterday · last used 6 min ago</span></div>
+          <button class="btn sm" type="button">Confirm</button>
+        </div>
+        <div class="conn-row">
+          <span class="conn-icon" aria-hidden="true"><svg class="i"><use href="#i-host"/></svg></span>
+          <div class="conn-text"><b>box-a3</b> for impl-3 in PA, PB and 3 more<span class="sub">enrolled 2 days ago · last used 1 h ago</span></div>
+          <button class="btn ghost sm" type="button">+3 more<span class="sr-only"> workspaces of box-a3, to confirm it</span></button>
+        </div>
+      </section>
+      <section class="panel conn-group" aria-labelledby="g-enrol">
+        <div class="panel-head"><h3 id="g-enrol">Not enrolled yet <span class="sr-only">, </span><span class="count">1</span></h3></div>
+        <div class="conn-row">
+          <span class="conn-icon" aria-hidden="true"><svg class="i"><use href="#i-host"/></svg></span>
+          <div class="conn-text"><b>box-c</b> for impl-4 in PB<span class="sub">waiting for enrolment, code expires in 2 h</span></div>
+          <button class="btn sm" type="button">Confirm</button>
+        </div>
+      </section>
+      <section class="panel conn-group" aria-labelledby="g-confirmed">
+        <div class="panel-head"><h3 id="g-confirmed">Confirmed <span class="sr-only">, </span><span class="count">2</span></h3></div>
+        <div class="conn-row">
+          <span class="conn-icon" aria-hidden="true"><svg class="i"><use href="#i-host"/></svg></span>
+          <div class="conn-text"><b>box-a</b> for impl-1 in PA, PB<span class="sub">enrolled 12 days ago · last used 1 min ago</span></div>
+          <span class="badge success"><svg class="i"><use href="#i-check"/></svg>confirmed</span>
+        </div>
+        <div class="conn-row">
+          <span class="conn-icon" aria-hidden="true"><svg class="i"><use href="#i-host"/></svg></span>
+          <div class="conn-text"><b>box-r</b> for rev-1 in PA<span class="sub">enrolled 9 days ago · last used 20 min ago</span></div>
+          <span class="badge success"><svg class="i"><use href="#i-check"/></svg>confirmed</span>
+        </div>
+      </section>
+    </div>
+  </section>
+</main>
+
+<!-- The mock-up's own stage, not part of Baton: the page's other states. -->
+<aside class="mock-stage" aria-label="Mock-up: other states of this page">
+  <h2>Other states</h2>
+  <p>The page above is at rest, with the account menu open. Below: a change while it sends, its toast, the switch turned off and the shortcuts help then, a refused change, every toast the page shows, and each preview in each palette. The Mock-up control at the end chooses the page’s palette and theme; the choices above drive it too, as the app applies a choice at once.</p>
+  <div class="mock-figs">
+    <figure class="mock-fig wide">
+      <figcaption><b>A change sending.</b> Graphite was just chosen, so the page already shows Graphite. Until the server answers, both groups and the switch ignore a change and say so (<code>aria-disabled</code>), and the keyboard’s focus stays where it was.</figcaption>
+      <div class="stage-frame pal-b t-light" data-pv="b:*">
+        <section class="setting" aria-label="Appearance, while a change sends">
+          <div class="setting-head">
+            <h3 class="h2-like">Appearance</h3>
+            <p>Themes: dark or light, in Slate or Graphite. What you choose follows you to every browser.</p>
+          </div>
+          <div class="setting-body">
+            <fieldset class="choice-group">
+              <legend>Theme</legend>
+              <div class="choices">
+                <label class="choice"><input type="radio" name="theme-s" value="dark" aria-disabled="true" aria-labelledby="th-dark-s">
+                  <span class="pv pal-b t-dark" aria-hidden="true"><span class="pv-top"><span class="ws-tile sm">PA</span>Board<span class="pv-count">2</span></span><span class="pv-card"><span class="pv-text"><b>Gift cards</b><span>PA-12</span></span><span class="pv-fill"></span></span></span>
+                  <span class="choice-row"><span class="radio" aria-hidden="true"></span><span class="choice-text"><span class="choice-name" id="th-dark-s">Dark <span class="dflt">(default)</span></span></span></span>
+                </label>
+                <label class="choice"><input type="radio" name="theme-s" value="light" aria-disabled="true" checked aria-labelledby="th-light-s">
+                  <span class="pv pal-b t-light" aria-hidden="true"><span class="pv-top"><span class="ws-tile sm">PA</span>Board<span class="pv-count">2</span></span><span class="pv-card"><span class="pv-text"><b>Gift cards</b><span>PA-12</span></span><span class="pv-fill"></span></span></span>
+                  <span class="choice-row"><span class="radio" aria-hidden="true"></span><span class="choice-text"><span class="choice-name" id="th-light-s">Light</span></span></span>
+                </label>
+              </div>
+            </fieldset>
+            <fieldset class="choice-group">
+              <legend>Palette <span class="saving" role="status"><span class="spin" aria-hidden="true"></span>Saving…</span></legend>
+              <div class="choices">
+                <label class="choice"><input type="radio" name="palette-s" value="c" aria-disabled="true" aria-labelledby="pa-c-s" aria-describedby="pa-c-line-s">
+                  <span class="pv pal-c t-light" data-pv="c:*" aria-hidden="true"><span class="pv-top"><span class="ws-tile sm">PA</span>Board<span class="pv-count">2</span></span><span class="pv-card"><span class="pv-text"><b>Gift cards</b><span>PA-12</span></span><span class="pv-fill"></span></span></span>
+                  <span class="choice-row"><span class="radio" aria-hidden="true"></span><span class="choice-text"><span class="choice-name" id="pa-c-s">Slate <span class="dflt">(default)</span></span><span class="choice-line" id="pa-c-line-s">Cool blue-greys and a quiet indigo</span></span></span>
+                </label>
+                <label class="choice"><input type="radio" name="palette-s" value="b" aria-disabled="true" checked aria-labelledby="pa-b-s" aria-describedby="pa-b-line-s">
+                  <span class="pv pal-b t-light" data-pv="b:*" aria-hidden="true"><span class="pv-top"><span class="ws-tile sm">PA</span>Board<span class="pv-count">2</span></span><span class="pv-card"><span class="pv-text"><b>Gift cards</b><span>PA-12</span></span><span class="pv-fill"></span></span></span>
+                  <span class="choice-row"><span class="radio" aria-hidden="true"></span><span class="choice-text"><span class="choice-name" id="pa-b-s">Graphite</span><span class="choice-line" id="pa-b-line-s">Neutral greys and teal</span></span></span>
+                </label>
+              </div>
+            </fieldset>
+          </div>
+        </section>
+        <section class="setting" aria-label="Keyboard, while a change sends">
+          <div class="setting-head"><h3 class="h2-like">Keyboard</h3></div>
+          <div class="setting-body">
+            <div class="switch-row">
+              <div class="switch-text"><b id="sc-label-s">Single-key shortcuts</b><p id="sc-what-s">Keys such as <kbd>?</kbd> and <kbd>C</kbd> act at once. Turn them off if you use speech input or press keys by accident.</p></div>
+              <label class="switch"><input type="checkbox" role="switch" checked aria-disabled="true" aria-labelledby="sc-label-s" aria-describedby="sc-what-s"><span class="track" aria-hidden="true"></span><span class="sw-state" aria-hidden="true">On</span></label>
+            </div>
+          </div>
+        </section>
+      </div>
+    </figure>
+
+    <figure class="mock-fig">
+      <figcaption><b>Then the toast,</b> at the foot of the screen, at its right on a wide one.</figcaption>
+      <div class="toast-stage pal-b t-light" data-pv="b:*">
+        <div class="toast" role="status"><svg class="i"><use href="#i-check"/></svg><span class="toast-text">Palette: Graphite. It follows you to every browser.</span><button class="btn ghost sm btn-icon" type="button" aria-label="Dismiss"><svg class="i i-14"><use href="#i-close"/></svg></button></div>
+      </div>
+    </figure>
+
+    <figure class="mock-fig">
+      <figcaption><b>A change refused.</b> Graphite was chosen and refused: Slate is back, checked and shown, and the server’s words sit at the top of Appearance, as every refusal on the page does (the kit’s danger notice). The words here are an example of a version refusal.</figcaption>
+      <div class="stage-frame pal-c t-light" data-pv="c:*" style="padding:16px 20px">
+        <div class="notice danger" role="alert"><svg class="i"><use href="#i-warning"/></svg><div class="notice-body"><p>Your account is at version 8; you sent 7.</p><p class="fix">Another session of lead changed it. Choose again.</p><details><summary>Details</summary><code>409 version_conflict</code></details></div></div>
+        <fieldset class="choice-group" style="margin-top:14px">
+          <legend>Palette</legend>
+          <div class="choices">
+            <label class="choice"><input type="radio" name="palette-r" value="c" checked aria-labelledby="pa-c-r" aria-describedby="pa-c-line-r">
+              <span class="pv pal-c t-light" data-pv="c:*" aria-hidden="true"><span class="pv-top"><span class="ws-tile sm">PA</span>Board<span class="pv-count">2</span></span><span class="pv-card"><span class="pv-text"><b>Gift cards</b><span>PA-12</span></span><span class="pv-fill"></span></span></span>
+              <span class="choice-row"><span class="radio" aria-hidden="true"></span><span class="choice-text"><span class="choice-name" id="pa-c-r">Slate <span class="dflt">(default)</span></span><span class="choice-line" id="pa-c-line-r">Cool blue-greys and a quiet indigo</span></span></span>
+            </label>
+            <label class="choice"><input type="radio" name="palette-r" value="b" aria-labelledby="pa-b-r" aria-describedby="pa-b-line-r">
+              <span class="pv pal-b t-light" data-pv="b:*" aria-hidden="true"><span class="pv-top"><span class="ws-tile sm">PA</span>Board<span class="pv-count">2</span></span><span class="pv-card"><span class="pv-text"><b>Gift cards</b><span>PA-12</span></span><span class="pv-fill"></span></span></span>
+              <span class="choice-row"><span class="radio" aria-hidden="true"></span><span class="choice-text"><span class="choice-name" id="pa-b-r">Graphite</span><span class="choice-line" id="pa-b-line-r">Neutral greys and teal</span></span></span>
+            </label>
+          </div>
+        </fieldset>
+      </div>
+    </figure>
+
+    <figure class="mock-fig">
+      <figcaption><b>Single-key shortcuts turned off,</b> and its toast. Every single-key hint the pages draw hides with them: <kbd>C</kbd> on New ticket, <kbd>E</kbd> and <kbd>M</kbd> on a ticket’s buttons, <kbd>?</kbd> beside Keyboard shortcuts in Menu, and “(?)” in the help button’s name. Hints with ⌘ or Ctrl, such as <kbd>⌘</kbd> <kbd>Enter</kbd> on the composer’s Send, stay.</figcaption>
+      <div class="stage-frame" style="padding:16px 20px">
+        <div class="switch-row">
+          <div class="switch-text"><b id="sc-label-o">Single-key shortcuts</b><p id="sc-what-o">Keys such as <kbd>?</kbd> and <kbd>C</kbd> act at once. Turn them off if you use speech input or press keys by accident.</p></div>
+          <label class="switch"><input type="checkbox" role="switch" aria-labelledby="sc-label-o" aria-describedby="sc-what-o"><span class="track" aria-hidden="true"></span><span class="sw-state" aria-hidden="true">Off</span></label>
+        </div>
+      </div>
+      <div class="toast-stage">
+        <div class="toast" role="status"><svg class="i"><use href="#i-check"/></svg><span class="toast-text">Single-key shortcuts off. They stay off in every browser.</span><button class="btn ghost sm btn-icon" type="button" aria-label="Dismiss"><svg class="i i-14"><use href="#i-close"/></svg></button></div>
+      </div>
+    </figure>
+
+    <figure class="mock-fig">
+      <figcaption><b>The shortcuts help, with them off.</b> Its first line says so and links here. It lists only the keys that still work: Esc, Tab and Enter on what has the focus, and keys with ⌘ or Ctrl. Opened from the help button or Menu’s Keyboard shortcuts, since <kbd>?</kbd> is off too.</figcaption>
+      <div class="dialog" role="dialog" aria-label="Example: Keyboard shortcuts, with single-key shortcuts off">
+        <div class="dialog-head"><h2>Keyboard shortcuts</h2><button class="btn ghost btn-icon sm" type="button" aria-label="Close"><svg class="i i-14"><use href="#i-close"/></svg></button></div>
+        <div class="dialog-body">
+          <p class="help-note">Single-key shortcuts are off. Turn them on in <a href="#h-keys">Your account</a>.</p>
+          <section class="help-group"><h3>Anywhere</h3><dl class="help-list"><div><dt><kbd>Esc</kbd></dt><dd>Close a dialog</dd></div></dl></section>
+          <section class="help-group"><h3>On the board</h3><dl class="help-list"><div><dt><kbd>Enter</kbd></dt><dd>Open the card in place, over the board</dd></div></dl></section>
+          <section class="help-group"><h3>On a ticket</h3><dl class="help-list"><div><dt><kbd>⌘</kbd> <kbd>Enter</kbd></dt><dd>Save the summary or the entry</dd></div></dl></section>
+          <section class="help-group"><h3>On a decision card</h3><dl class="help-list"><div><dt><kbd>Tab</kbd></dt><dd>Reach the comment box</dd></div><div><dt><kbd>⌘</kbd> <kbd>Enter</kbd></dt><dd>Send, with 10 seconds to undo; again while it counts down, send at once</dd></div></dl></section>
+        </div>
+      </div>
+    </figure>
+
+    <figure class="mock-fig">
+      <figcaption><b>Every toast this page shows,</b> word for word: each setting says what it is now, by its shown name, never its id. Display name, Password and Confirm keep the toasts they have.</figcaption>
+      <div class="toast-stage">
+        <div class="toast" role="status"><svg class="i"><use href="#i-check"/></svg><span class="toast-text">Theme: Light. It follows you to every browser.</span><button class="btn ghost sm btn-icon" type="button" aria-label="Dismiss"><svg class="i i-14"><use href="#i-close"/></svg></button></div>
+        <div class="toast" role="status"><svg class="i"><use href="#i-check"/></svg><span class="toast-text">Palette: Graphite. It follows you to every browser.</span><button class="btn ghost sm btn-icon" type="button" aria-label="Dismiss"><svg class="i i-14"><use href="#i-close"/></svg></button></div>
+        <div class="toast" role="status"><svg class="i"><use href="#i-check"/></svg><span class="toast-text">Single-key shortcuts off. They stay off in every browser.</span><button class="btn ghost sm btn-icon" type="button" aria-label="Dismiss"><svg class="i i-14"><use href="#i-close"/></svg></button></div>
+        <div class="toast" role="status"><svg class="i"><use href="#i-check"/></svg><span class="toast-text">Single-key shortcuts on. They stay on in every browser.</span><button class="btn ghost sm btn-icon" type="button" aria-label="Dismiss"><svg class="i i-14"><use href="#i-close"/></svg></button></div>
+      </div>
+    </figure>
+
+    <figure class="mock-fig">
+      <figcaption><b>The toasts’ tones,</b> from elsewhere in the app: news in the accent, a failure on the danger’s soft edge (read at once, as an alert), each up to four at a time. On a phone only the newest shows, its Dismiss a 44-pixel target, with a count of the others.</figcaption>
+      <div class="toast-stage">
+        <div class="toast info" role="status"><svg class="i"><use href="#i-info"/></svg><span class="toast-text">PA-12 needs a hand-off before it moves to in-review: add one, then move it again.</span><button class="btn ghost sm btn-icon" type="button" aria-label="Dismiss"><svg class="i i-14"><use href="#i-close"/></svg></button></div>
+        <div class="toast error" role="alert"><svg class="i"><use href="#i-warning"/></svg><span class="toast-text">PA-7 changed since you loaded it: impl-1 on box-b moved it.</span><button class="btn ghost sm btn-icon" type="button" aria-label="Dismiss"><svg class="i i-14"><use href="#i-close"/></svg></button></div>
+        <div class="phone phone-toast">
+          <div class="toast error" role="alert"><svg class="i"><use href="#i-warning"/></svg><span class="toast-text">PA-7 changed since you loaded it: impl-1 on box-b moved it.</span><span class="toast-more" aria-hidden="true">+1</span><button class="btn ghost sm btn-icon" type="button" aria-label="Dismiss"><svg class="i i-14"><use href="#i-close"/></svg></button></div>
+        </div>
+      </div>
+    </figure>
+
+    <figure class="mock-fig wide">
+      <figcaption><b>Each preview in each palette.</b> Each is drawn from its own palette’s tokens in its own theme, whatever the page shows: the page’s ground, a workspace tile, the app bar’s filled count, a card a decision holds (its edge in the accent’s tint) with a line of text, and the accent fill. The greys of two palettes are close, so the accent tells them apart.</figcaption>
+      <div class="pv-matrix">
+        <figure class="pv-cell"><span class="pv pal-c t-light" aria-hidden="true"><span class="pv-top"><span class="ws-tile sm">PA</span>Board<span class="pv-count">2</span></span><span class="pv-card"><span class="pv-text"><b>Gift cards</b><span>PA-12</span></span><span class="pv-fill"></span></span></span><figcaption>Slate, light</figcaption></figure>
+        <figure class="pv-cell"><span class="pv pal-c t-dark" aria-hidden="true"><span class="pv-top"><span class="ws-tile sm">PA</span>Board<span class="pv-count">2</span></span><span class="pv-card"><span class="pv-text"><b>Gift cards</b><span>PA-12</span></span><span class="pv-fill"></span></span></span><figcaption>Slate, dark</figcaption></figure>
+        <figure class="pv-cell"><span class="pv pal-b t-light" aria-hidden="true"><span class="pv-top"><span class="ws-tile sm">PA</span>Board<span class="pv-count">2</span></span><span class="pv-card"><span class="pv-text"><b>Gift cards</b><span>PA-12</span></span><span class="pv-fill"></span></span></span><figcaption>Graphite, light</figcaption></figure>
+        <figure class="pv-cell"><span class="pv pal-b t-dark" aria-hidden="true"><span class="pv-top"><span class="ws-tile sm">PA</span>Board<span class="pv-count">2</span></span><span class="pv-card"><span class="pv-text"><b>Gift cards</b><span>PA-12</span></span><span class="pv-fill"></span></span></span><figcaption>Graphite, dark</figcaption></figure>
+      </div>
+    </figure>
+  </div>
+</aside>
+
+<script>
+/*
+ * The mock-up's own wiring, not part of Baton. A preview names its palette
+ * and theme as data-pv="palette:theme", "*" meaning the page's (from the
+ * Mock-up control); each one carries those classes, so it draws from that
+ * palette's own tokens. The page's radios show the page's look, and a
+ * choice applies at once, through the Mock-up control, as the app applies
+ * one. A switch's word follows its state.
+ */
+(function () {
+  var root = document.documentElement;
+  function look() {
+    return { p: root.getAttribute('data-palette') || 'c', t: root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light' };
+  }
+  function scope(el, p, t) {
+    var keep = el.className.split(/\s+/).filter(function (c) { return c && !/^pal-/.test(c) && !/^t-(light|dark)$/.test(c); });
+    keep.push('pal-' + p, 't-' + t);
+    el.className = keep.join(' ');
+  }
+  function sync() {
+    var l = look();
+    var els = document.querySelectorAll('[data-pv]');
+    for (var i = 0; i < els.length; i++) {
+      var v = els[i].getAttribute('data-pv').split(':');
+      scope(els[i], v[0] === '*' ? l.p : v[0], v[1] === '*' ? l.t : v[1]);
+    }
+    var radios = document.querySelectorAll('#main input[type=radio]');
+    for (var j = 0; j < radios.length; j++) {
+      var r = radios[j];
+      r.checked = r.name === 'theme' ? r.value === l.t : r.value === l.p;
+    }
+    var follow = document.querySelectorAll('input[name="theme-s"]');
+    for (var k = 0; k < follow.length; k++) follow[k].checked = follow[k].value === l.t;
+  }
+  sync();
+  new MutationObserver(sync).observe(root, { attributes: true, attributeFilter: ['data-palette', 'data-theme'] });
+  document.getElementById('main').addEventListener('change', function (e) {
+    var t = e.target;
+    if (t.name !== 'theme' && t.name !== 'palette') return;
+    var ctl = document.querySelector('input[name="mockctl-' + (t.name === 'theme' ? 't' : 'p') + '"][value="' + t.value + '"]');
+    if (ctl) {
+      ctl.checked = true;
+      ctl.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  });
+  document.addEventListener('change', function (e) {
+    var t = e.target;
+    if (!t.matches || !t.matches('.switch input')) return;
+    var word = t.parentNode.querySelector('.sw-state');
+    if (word) word.textContent = t.checked ? 'On' : 'Off';
+  });
+})();
+</script>
+</body>
+</html>

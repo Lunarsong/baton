@@ -1,0 +1,202 @@
+/* The arc page's blocks (arc-building.html; arcs.css .steps, .arc-line, .plan). */
+.strip { display: flex; flex-direction: column; gap: 10px; margin: 0 0 4px; }
+.steps { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 0; margin: 0; padding: 0; list-style: none; font-size: 14px; line-height: 20px; color: var(--text-muted); }
+.steps li { display: inline-flex; align-items: center; white-space: nowrap; }
+.steps li + li::before { content: ''; width: 16px; height: 1px; margin: 0 8px; background: var(--border-strong, var(--border)); }
+.step { display: inline-flex; align-items: center; gap: 5px; }
+.steps .past { color: var(--text); }
+.steps .current .step { padding: 3px 10px; border: 1.5px solid var(--text); border-radius: 999px; color: var(--text); font-weight: 750; }
+.empty { margin: 0; padding: 12px 16px; font-size: 14px; color: var(--text-muted); }
+.steps .aside::before { width: 1px; height: 16px; margin: 0 12px; }
+/* On a phone the steps wrap without their dashes, so no line starts with one; the hairline still sets the exit apart (arcs.css .stepper). */
+@media (max-width: 699px) {
+  .steps { column-gap: 12px; }
+  .steps li + li:not(.aside)::before { content: none; }
+  .steps .aside::before { margin: 0 12px 0 0; }
+}
+.line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0; font-size: 14px; line-height: 20px; }
+/* On a phone, a line that wraps sits 2 pixels lower, so the hill's 44-pixel
+   target ends where the hint's under it begins, which reaches down (Tip
+   below), as an Arcs row's tags. */
+@media (max-width: 699px) {
+  .line { row-gap: 10px; }
+}
+.part { display: inline-flex; align-items: center; gap: 6px; }
+.muted { color: var(--text-muted); font-size: 13px; }
+.going { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; }
+.hillLine { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0; }
+.hillLine:empty { display: none; }
+.reason { margin: 0; font-size: 14px; color: var(--text-muted); }
+.release { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; color: var(--text-muted); }
+.rows { margin: 0; padding: 0; list-style: none; }
+.rows li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 16px; min-height: 44px; padding: 8px 16px; border-top: 1px solid var(--border); font-size: 14px; }
+.rowHead { display: inline-flex; align-items: center; gap: 8px; font-weight: 650; }
+.rowVal { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 12px; color: var(--text-muted); }
+.item { border-top: 1px solid var(--border); }
+.item:first-child { border-top: 0; }
+.itemHead { display: flex; align-items: baseline; gap: 10px; margin: 0; padding: 14px 16px 6px; font-size: 15px; line-height: 22px; }
+.itemN { display: inline-grid; place-items: center; min-width: 24px; height: 24px; border-radius: 6px; background: var(--surface-2, var(--surface)); font-size: 13px; font-weight: 800; }
+/* A step's title a size up, Done when a muted label (d15c, A). */
+.itemText { flex: 1; min-width: 0; font-size: 17px; line-height: 24px; font-weight: 800; }
+.doneWhen { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 10px; margin: 0; padding: 0 16px 12px 50px; font-size: 14px; color: var(--text-muted); }
+.doneWhen b { color: var(--text-muted); font-weight: 500; }
+/* Plan review: the plan framed in the accent, its head the review of its steps at 19 (d15c, B). */
+.review { border: 2px solid var(--accent); }
+.review > :first-child h2 { font-size: 19px; line-height: 26px; font-weight: 800; }
+/* Expand all sits before the head's words, outside them (BAT-143). */
+.planHead { display: inline-flex; align-items: center; gap: 14px; }
+/* A step's "..." at the end of its line, for a person who edits arcs. */
+.stepMenu { flex: none; align-self: center; margin: -6px -6px -6px 0; }
+/* A step's own state at the end of its line in Building (R394): the count, or Open, or Done with its first evidence. */
+.stepState { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 10px; font-weight: 400; }
+.stepState > a { font-size: 13px; color: var(--text-muted); text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
+/* Evidence that is an entry or an attachment: the link's size and colour, not underlined. */
+.stepEvidence { font-size: 13px; color: var(--text-muted); overflow-wrap: anywhere; }
+/* A step with tickets keeps its count as it was: in the step's own weight. */
+.stepState > .muted:first-child { font-weight: 700; }
+.stateButton { padding: 0 2px; margin: -4px 0; background: none; }
+.statePanel { width: min(360px, calc(100vw - 32px)); max-width: min(360px, calc(100vw - 32px)); gap: 8px; padding: 12px 14px; font-size: 14px; line-height: 1.45; font-weight: 400; color: var(--text); }
+.statePanel p { margin: 0; }
+.stateHead { display: flex; align-items: center; gap: 8px; }
+.stateRow { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 8px; align-items: baseline; }
+.stateRow b { font-weight: 650; }
+.stateEvidence { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; min-width: 0; overflow-wrap: anywhere; }
+.stateEvidence a { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.kindTag { display: inline-block; margin-left: 8px; padding: 0 7px; border: 1px solid var(--border-strong); border-radius: 999px; font-size: 12px; color: var(--text-muted); }
+.children { margin: 0; padding: 0; list-style: none; }
+/* A step no ticket is made from (R408): in Shaping and Plan review a row where its tickets go; in Building a mark at the step's end; and the arc's banner when no open step has one. */
+.noTicket { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 44px; padding: 6px 16px; border-top: 1px solid var(--border); font-size: 13px; }
+.noTicketMark { display: inline-flex; align-items: center; gap: 8px; }
+/* Make one in the step's head is at the row's 13, not the head's 15. */
+.noTicketMark > button { font-size: 13px; }
+.noTickets { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; margin: 0; padding: 12px 16px; border: 1px solid var(--accent-edge); border-radius: var(--radius-sm); background: var(--accent-bg); font-size: 13px; line-height: 20px; }
+.noTickets p { margin: 0; }
+.child { display: grid; grid-template-columns: 20px 64px minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 44px; padding: 6px 16px; border-top: 1px solid var(--border); font-size: 14px; }
+.childTitle { display: flex; flex-direction: column; min-width: 0; }
+.childTitle a { color: var(--text); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
+.childTitle a:hover { text-decoration: underline; }
+/* A ticket's or a smaller arc's link is its whole row, a 44-pixel target (R279, B-S4). */
+.child { position: relative; }
+.childTitle a::after, .smallerTitle::after { content: ''; position: absolute; inset: 0; }
+.childTitle a:focus-visible, .smallerTitle:focus-visible { outline: none; }
+.childTitle a:focus-visible::after, .smallerTitle:focus-visible::after { outline: 2px solid var(--focus); outline-offset: -2px; }
+/* A closed ticket's Replaced by: a link of its own above the row's link, in the accent. */
+.childTitle .replacedBy { position: relative; z-index: 1; color: var(--accent); font-weight: 500; }
+.childTitle .replacedBy::after { content: none; }
+.childTitle .replacedBy:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.sub { font-size: 13px; color: var(--text-muted); }
+.childState { font-size: 13px; color: var(--text-muted); white-space: nowrap; }
+/* A step's tickets indented under it on a rail (d15c, A); in Plan review they wait on the approval, muted. */
+.children > .child { margin-left: 44px; border-left: 2px solid var(--border-strong, var(--border)); font-size: 13.5px; }
+[data-phase='plan-review'] .children > .child, [data-phase='plan-review'] .children > .child .childTitle a { color: var(--text-muted); }
+[data-phase='plan-review'] .children > .child .childTitle a { font-weight: 500; }
+.addedHead { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border: 1px solid var(--border-strong, var(--border)); border-radius: 999px; font-size: 13px; font-weight: 650; }
+.count { display: inline-grid; place-items: center; min-width: 22px; height: 22px; border-radius: 999px; background: var(--surface-2, var(--surface)); font-size: 12px; font-weight: 750; }
+.note { margin: 0; padding: 0 16px 12px; font-size: 13px; line-height: 20px; color: var(--text-muted); }
+.evidence { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.evidence a { display: inline-flex; align-items: center; min-height: var(--control-h-sm); }
+/* Checking and Done: Done when, Evidence and Tickets in one label column (arc-checking.html). */
+.facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 12px; padding: 0 16px 14px 50px; font-size: 14px; color: var(--text-muted); }
+.facts > .doneWhen { display: contents; }
+.itemTickets { margin: 0; padding: 0; list-style: none; }
+.itemTickets .child { min-height: var(--control-h-sm); padding: 0; border-top: 0; color: var(--text); }
+.leftovers { margin: 0; padding: 0; list-style: none; font-size: 14px; }
+.leftovers li { display: grid; gap: 2px; padding: 12px 16px; border-top: 1px solid var(--border); }
+.leftovers li:first-child { border-top: 0; }
+/* Dropped steps: closed after the plan, apart from its numbered steps; each row as a leftover. */
+.gone { border-top: 1px solid var(--border); padding: 6px 8px; }
+.gone .leftovers li { padding: 10px 8px; }
+.gone + .note { padding-top: 10px; }
+.brief { margin: 0; padding: 4px 16px 8px; }
+.brief > div { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 16px; padding: 10px 0; border-top: 1px solid var(--border); font-size: 14px; line-height: 22px; }
+.brief > div:first-child { border-top: 0; }
+.brief dt { font-weight: 650; }
+.brief dd { margin: 0; white-space: pre-line; }
+.brief ul { margin: 0; padding-left: 18px; white-space: normal; }
+/* The Design row's documents (R360; arcs.css .design-file): the title linked with the note, who wrote it, and its Needs updating count. */
+.designFile { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; white-space: normal; }
+.designFile + .designFile { margin-top: 6px; }
+.designFile > a { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 650; }
+/* On a phone the link is a 44-pixel target; the margins keep its line (R362). */
+@media (max-width: 699px) { .designFile > a { min-height: 44px; margin-block: -12px; line-height: 20px; } }
+.designBy { font-size: 13px; color: var(--text-muted); }
+.designUpd { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 700; }
+.designUpd svg { color: var(--warning); }
+/* An empty summary in Plan review: one line, its words where a panel's start. */
+.summaryNone { margin: 0; padding: 0 17px; font-size: 14px; color: var(--text-muted); }
+.summaryBy { margin: 0; padding: 10px 16px; border-top: 1px solid var(--border); font-size: 13px; color: var(--text-muted); }
+.reviewHead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; padding: 12px 16px 4px; font-size: 14px; }
+.reviewHead > :last-child { margin-left: auto; }
+.reviewBody { padding: 0 16px 12px; font-size: 14px; line-height: 22px; }
+.settled { margin: 0; padding: 0; list-style: none; }
+.settled > li { display: grid; gap: 6px; padding: 12px 16px; border-top: 1px solid var(--border); font-size: 14px; line-height: 20px; }
+.settled > li:first-child { border-top: 0; }
+.settledHead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.settledAnswer { padding: 8px 12px; border-left: 3px solid var(--border-strong, var(--border)); border-radius: 4px; background: var(--surface-2, var(--surface)); }
+.pairs { margin: 0; }
+.pairs > div { display: flex; justify-content: space-between; gap: 12px; min-height: 44px; align-items: center; padding: 0 16px; border-top: 1px solid var(--border); font-size: 14px; }
+.pairs > div:first-child { border-top: 0; }
+.pairs dt { font-weight: 650; }
+.pairs dd { margin: 0; text-align: right; }
+.toArcs { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; color: var(--text-muted); font-size: 13px; font-weight: 650; text-decoration: none; }
+.agents { margin: 0; padding: 0; list-style: none; }
+.agents li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; padding: 10px 16px; border-top: 1px solid var(--border); font-size: 14px; }
+.agents li:first-child { border-top: 0; }
+.agentWork { grid-column: 1 / -1; font-size: 13px; }
+.plannerHead { display: flex; align-items: center; gap: 8px; margin: 0; padding: 12px 16px 8px; }
+@media (max-width: 720px) {
+  .child { grid-template-columns: 20px 56px minmax(0, 1fr); row-gap: 2px; }
+  .childState { grid-column: 3; }
+  .doneWhen { padding-left: 16px; grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .facts { grid-template-columns: minmax(0, 1fr); gap: 2px; padding-left: 16px; }
+  .facts > .doneWhen + .doneWhen > b { margin-top: 8px; }
+  .brief > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+}
+/* Paused, with Hold and a smaller arc's row (arc-parent.html). */
+.pauseLines { display: grid; gap: 10px; margin: 0; padding: 14px 16px; list-style: none; font-size: 14px; line-height: 20px; }
+.pauseLines li { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 10px; align-items: start; }
+.pauseLines li > svg { margin-top: 2px; color: var(--text-muted); }
+.pauseLines li > span { min-width: 0; overflow-wrap: anywhere; }
+.pauseLines li > span > .sub { display: block; }
+.pauseFoot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 16px; border-top: 1px solid var(--border); font-size: 13px; color: var(--text-muted); }
+.smaller { position: relative; display: grid; gap: 6px; padding: 12px 40px 12px 16px; border-top: 1px solid var(--border); font-size: 14px; }
+.smallerHead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.smallerTitle { flex: 1; min-width: 0; color: var(--text); font-weight: 700; text-decoration: none; overflow-wrap: anywhere; }
+.smallerTitle:hover { text-decoration: underline; }
+.smallerChips { display: flex; flex-wrap: wrap; gap: 6px; }
+.smallerGo { position: absolute; right: 16px; top: 50%; margin-top: -8px; color: var(--text-muted); }
+/* The brief folded (R468, bat7 C): Show the whole brief and what it holds, under the rows. */
+.briefFold { display: flex; flex-wrap: wrap; align-items: center; column-gap: 10px; row-gap: 4px; margin: 0; padding: 10px 16px 12px; border-top: 1px solid var(--border); font-size: 13.5px; line-height: 20px; color: var(--text-muted); }
+.briefMore { display: inline-flex; align-items: center; gap: 3px; padding: 0; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 700; color: var(--accent); white-space: nowrap; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.briefMore:focus-visible { outline: 2px solid var(--focus, var(--accent)); outline-offset: 2px; border-radius: 2px; }
+.briefDown { transform: rotate(90deg); }
+.briefUp { transform: rotate(-90deg); }
+/* Where notes cut for length end, until they are read whole (BAT-210). */
+.briefCut { color: var(--text-muted); white-space: normal; }
+@media (max-width: 699px) { .briefMore { min-height: 44px; } }
+/* A project's steps folded while it is built (BAT-241): the fold row under the plan's head, each step's chevron, and the line its closed tickets fold into. */
+.foldRow { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 16px; padding: 0 16px; border-bottom: 1px solid var(--border); font-size: 13px; }
+.foldModes { display: inline-flex; align-items: center; gap: 2px; font-size: 12px; color: var(--text-muted); }
+.foldModes > span:first-child { margin-right: 2px; }
+.foldMode { min-height: var(--control-h-sm); padding: 0 4px; border: 0; background: none; color: var(--text-muted); font: inherit; text-decoration: none; cursor: pointer; }
+.foldMode:hover { color: var(--text); }
+.foldMode[aria-pressed='true'] { color: var(--text); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.foldDefault { display: inline-block; margin-left: 3px; color: var(--text-muted); font-weight: 400; text-decoration: none; }
+.foldError { flex-basis: 100%; margin: 0 0 6px; color: var(--danger); font-size: 13px; text-align: right; }
+.foldCount { display: inline-flex; align-items: center; gap: 12px; }
+/* Open all and Close all: the design's plain accent words (no underline, 600), a 32-pixel target, 44 on a phone. */
+.foldAll { min-height: var(--control-h-sm); padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.foldAll:hover { color: var(--accent-strong); }
+.foldButton { flex: none; align-self: center; display: inline-grid; place-items: center; width: 32px; height: 32px; margin: -6px -8px -6px 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--text-muted); cursor: pointer; }
+.foldButton:hover { color: var(--text); }
+.foldButton:focus-visible, .closedToggle:focus-visible, .foldMode:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.item[data-folded='true'] .itemHead { padding-bottom: 14px; }
+.closedLine { margin-left: 44px; border-left: 2px solid var(--border-strong, var(--border)); border-top: 1px solid var(--border); }
+.closedToggle { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 44px; padding: 6px 16px; border: 0; background: none; color: var(--text-muted); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.closedToggle:hover { color: var(--text); }
+.closedList > .children > .child { color: var(--text-muted); }
+@media (max-width: 699px) {
+  .foldButton { width: 44px; height: 44px; margin: -10px -12px -10px 0; }
+  .foldMode { min-height: 44px; }
+  .foldCount > button { min-height: 44px; }
+}

@@ -1,0 +1,49 @@
+/* Live, connecting, reconnecting or stopped (the blend's .live): a shape
+   each and the word at 13 and 700, no glow or halo. */
+.mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 26px;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1.5px solid var(--text-faint);
+}
+
+/* A filled dot when live, a dashed ring while reconnecting, a square when stopped. */
+.live .dot {
+  border-color: var(--success);
+  background: var(--success);
+}
+
+.connecting .dot {
+  border-color: var(--text-faint);
+  background: transparent;
+}
+
+.reconnecting .dot {
+  border-color: var(--warning);
+  border-style: dashed;
+  background: transparent;
+}
+
+.stopped .dot {
+  border-color: var(--text-faint);
+  border-radius: 1px;
+  background: transparent;
+}
+
+/* Read on a timer: a hollow dot (R2-49). */
+.polled .dot {
+  border-color: var(--text-faint);
+  background: transparent;
+}

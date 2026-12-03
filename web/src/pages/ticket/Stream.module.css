@@ -1,0 +1,557 @@
+/*
+ * The ticket's activity as ticket.html draws it (.o-act): a head with the
+ * count and the chips (.act-head), then a timeline on a 2-pixel rail
+ * (.feed), each entry a 32-pixel round mark and a card (.rail, .ecard);
+ * collapsed lines and runs on a small mark, older and newer entries as
+ * pills, and the composer, the timeline's last item (the overview's
+ * timeline items).
+ */
+.activity {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+/* .act-head: 8 above it, 14 to the timeline. */
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px var(--space-3);
+  min-width: 0;
+  margin: var(--space-2) 0 2px;
+}
+
+/* A section's title: 17 / 24 at 750. */
+.title {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 750;
+  line-height: 24px;
+}
+
+/* .act-head .total */
+.count {
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  margin-left: auto;
+}
+
+.chips {
+  min-width: 0;
+}
+
+/* The quiet filters, under the head when Filter is open. */
+.quiet {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.selects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+}
+
+.selects > * {
+  min-width: 9rem;
+  margin-bottom: 0;
+}
+
+.empty {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+/* The rail (.feed::before): 2 pixels down the marks' centres. */
+.feed {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.feed::before {
+  content: '';
+  position: absolute;
+  top: var(--space-4);
+  bottom: var(--space-4);
+  left: 15px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--border);
+}
+
+.entry {
+  position: relative;
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+/* The type's mark (.rail): a 32-pixel circle on the surface, its hairline
+   and a 5-pixel ring of the page's ground, over the rail. */
+.icon {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-top: 10px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow:
+    0 0 0 1px var(--border),
+    0 0 0 5px var(--bg);
+  color: var(--text-muted);
+}
+
+/* A collapsed line's small mark (.rail.small): a dot in the rail's column. */
+.dot {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 20px;
+  margin-top: var(--space-3);
+}
+
+.dot::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--border-strong);
+}
+
+/* An entry's card (.panel.ecard). */
+.card {
+  min-width: 0;
+  padding: var(--space-3) var(--space-4) 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--elev-1);
+  overflow-wrap: anywhere;
+}
+
+/* An open finding (.entry.finding-open): a 3-pixel edge in the warning
+   tone, and its mark tinted; the badge says "open" in words. */
+.findingOpen .card {
+  border-left: 3px solid var(--warning);
+}
+
+.findingOpen .icon {
+  background: var(--warning-bg);
+  box-shadow:
+    0 0 0 1px var(--warning-edge),
+    0 0 0 5px var(--bg);
+  color: var(--warning);
+}
+
+/* An answer that waits on the viewer (R277, asked-prominence.html A): the
+   accent edge, the light tint and the accent mark, and "Waits on you" in
+   the accent's strong tone above its Accept, Reply and Reopen. */
+.onAsker .card {
+  border-left: 3px solid var(--accent);
+  background: var(--accent-bg);
+}
+
+.onAsker .icon {
+  background: var(--accent-bg);
+  box-shadow:
+    0 0 0 1px var(--accent-edge),
+    0 0 0 5px var(--bg);
+  color: var(--accent);
+}
+
+.waitsOn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: var(--space-3) 0 0;
+  color: var(--accent-strong);
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 18px;
+}
+
+/* A failed whole read: the excerpt above is the start only (BAT-175). */
+.unread {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: var(--space-2) 0 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.focused,
+.card:focus,
+.collapsed:focus,
+.run:focus {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+/* The entry's head (.ehead): one row that wraps, 13 and muted, 6 above
+   the text; the time and the "…" at its end. */
+.cardHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px var(--space-2);
+  min-width: 0;
+  margin-bottom: 6px;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.headMain,
+.headEnd {
+  display: contents;
+}
+
+/* An entry's kind (.ehead .etype): 13 at 800 in the text colour. */
+.type {
+  color: var(--text);
+  font-weight: 800;
+}
+
+.mono {
+  font-family: var(--mono);
+}
+
+.refs .mono {
+  font-size: var(--text-xs);
+}
+
+/* The time (.ehead time): 13 at 600, faint, at the row's end; the "…"
+   after it. */
+.when {
+  margin-left: auto;
+  color: var(--text-faint);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.menu {
+  flex: none;
+  margin: -6px -8px -6px -2px;
+}
+
+/* The entry's text (.ebody): body text, 15 / 22. */
+.body {
+  min-width: 0;
+  line-height: var(--line);
+}
+
+/* Eight lines (slice 2a plan, section 6); "Show all" opens the rest. */
+.clamped {
+  max-height: calc(8 * var(--line));
+  overflow: hidden;
+}
+
+/* A body that shows a picture keeps room for it under the clamp, so the
+   picture shows whole, as attach.html draws a note with one (slice 4). */
+.clamped:has([data-picture]) {
+  max-height: calc(8 * var(--line) + 270px);
+}
+
+/* Only a body that is actually cut fades its last line (audit F03). */
+.clamped[data-cut='true'] {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--line)), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--line)), transparent);
+}
+
+/* A decision's entry starts with its key, a target taller than its line
+   (R121c, R129): the clip reaches as far above and below the text as the
+   target does, the text staying where it is, so the whole target is inside
+   it; a cut body still fades its last line, and nothing below it shows. */
+.keyed.clamped {
+  max-height: calc(8 * var(--line) + 12px);
+  margin-block: -6px;
+  padding-block: 6px;
+}
+
+.keyed.clamped[data-cut='true'] {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--line) - 6px), transparent calc(100% - 6px));
+  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--line) - 6px), transparent calc(100% - 6px));
+}
+
+@media (max-width: 699px), (pointer: coarse) {
+  .keyed.clamped {
+    max-height: calc(8 * var(--line) + 24px);
+    margin-block: -12px;
+    padding-block: 12px;
+  }
+
+  .keyed.clamped[data-cut='true'] {
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--line) - 12px), transparent calc(100% - 12px));
+    mask-image: linear-gradient(to bottom, #000 calc(100% - var(--line) - 12px), transparent calc(100% - 12px));
+  }
+}
+
+.showAll {
+  margin-top: var(--space-1);
+}
+
+/* The small link rows (.erefs): to whom, the answers, where, what it
+   answers, its evidence; 13 and muted, the links the page's links. */
+.refs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px var(--space-4);
+  margin-top: var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: var(--line);
+}
+
+.ref {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+/* An outside address and, for a loopback or private host, where it opens
+   after it, kept together on the row. */
+.refWhere {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 6px;
+  min-width: 0;
+}
+
+/* An answer's question in its head (.ehead .to a). */
+.headLink {
+  font-weight: 700;
+}
+
+/* The small links are 32-pixel targets with a mouse and 44 on touch, on
+   one line's room (R121c, R129). */
+a.ref,
+.headLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  margin-block: -5px;
+}
+
+@media (max-width: 699px), (pointer: coarse) {
+  a.ref,
+  .headLink {
+    min-height: 44px;
+    margin-block: -11px;
+  }
+}
+
+/* A finding's or a question's moves (.eacts). */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: var(--space-3);
+}
+
+/* The kit's link look (round 1, R1-11), kept from shrinking in a row. */
+.expand {
+  flex-shrink: 0;
+}
+
+/* A collapsed line (.cline): one row on the surface at 14 / 20, muted, its
+   kind at 800; a run of them (.run) on a dashed edge. */
+.collapsed,
+.run {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+  min-height: 44px;
+  padding: var(--space-2) 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.run {
+  flex-wrap: wrap;
+  border: 1px dashed var(--border-strong);
+  background: transparent;
+}
+
+.clineWho {
+  flex: none;
+}
+
+.collapsedText {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.why {
+  flex-shrink: 0;
+  max-width: 45%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--text-faint);
+  font-weight: 600;
+}
+
+/* A question closed with its ticket, or answered (R209): its line names the
+   state or what answered it, who marked it and the time, so it wraps rather
+   than cut them. */
+.why[data-reason='closed'],
+.why[data-reason='answered'] {
+  max-width: 60%;
+  white-space: normal;
+}
+
+.run {
+  justify-content: space-between;
+}
+
+.runBox {
+  min-width: 0;
+}
+
+.runList {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: var(--space-1) 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.expanded {
+  margin: var(--space-1) 0 0 var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-left: 2px solid var(--border-strong);
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+/* Older and newer entries (.feed-row): the kit's feed pill in the
+   timeline's middle, the news in the accent's (ui/FeedButton). */
+.feedRow {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  justify-content: center;
+}
+
+/* The composer's place on the timeline. */
+.composer {
+  min-width: 0;
+}
+
+/* A decision entry's words, kept as written (I13). */
+.verbatim {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 699px) {
+  .head {
+    row-gap: var(--space-2);
+  }
+
+  /* A phone: the chips and Filter under the title, wrapping as
+     ticket.html draws them at 390 (.act-head .chips). */
+  .tools {
+    flex-wrap: wrap;
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .tools .chips {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  /* The link rows one under another, each a 44-pixel row (.erefs on a
+     phone). */
+  .refs {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+    margin-top: var(--space-1);
+  }
+
+  .refs > * {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .refs > a.ref {
+    margin-block: 0;
+  }
+
+  .menu {
+    margin: -12px -12px -12px -4px;
+  }
+
+  .collapsed {
+    flex-wrap: wrap;
+  }
+
+  .collapsedText {
+    flex-basis: 100%;
+  }
+
+  .why,
+  .why[data-reason='closed'],
+  .why[data-reason='answered'] {
+    max-width: none;
+    flex: 1;
+  }
+
+  .selects {
+    flex-direction: column;
+    width: 100%;
+  }
+
+}

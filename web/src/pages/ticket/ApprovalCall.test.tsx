@@ -1,0 +1,111 @@
+// @vitest-environment jsdom
+// The approval call for one asked to weigh in (R406 part 4): drawn as the
+// weigh-in card though they may make no approving edge (moves undefined),
+// and nothing for anyone else such; Cmd or Ctrl+Enter in the card sends the
+// leaning.
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { CurrentApproval, WaitBrief } from '../../api/types'
+import type { ApprovalMoves } from '../../lib/approvalCall'
+import { ApprovalCall } from './ApprovalCall'
+
+const post = vi.fn(async (..._a: unknown[]) => ({ data: { ticket: 'PA-1', lean: 'approve' } }))
+vi.mock('../../api/client', async (orig) => {
+  const real = (await orig()) as Record<string, unknown>
+  return { ...real, call: async (f: () => Promise<{ data: unknown }>) => (await f()).data, api: { POST: (...a: unknown[]) => post(...a), GET: async () => ({ data: {} }) } }
+})
+const keys: (string | null)[] = []
+const wait = {
+  wait: {
+    id: 'w_1',
+    owed_by: { party: 'role:owner', parties: ['role:owner'], actors: [] },
+    shared: [{ to: 'dee', level: 'weigh_in', by: 'lead', at: 1 }],
+    leanings: [],
+  },
+}
+vi.mock('../../api/useApi', async (orig) => {
+  const real = (await orig()) as Record<string, unknown>
+  return {
+    ...real,
+    useApi: (key: string | null) => {
+      keys.push(key)
+      return { data: key ? wait : undefined, reload: async () => {} }
+    },
+  }
+})
+vi.mock('../../api/queries', async (orig) => {
+  const real = (await orig()) as Record<string, unknown>
+  return { ...real, useMembers: () => ({ data: { members: [] } }) }
+})
+
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+let root: Root | undefined
+afterEach(() => {
+  act(() => root?.unmount())
+  document.body.innerHTML = ''
+  post.mockClear()
+  keys.length = 0
+})
+
+const brief = { id: 'w_1', kind: 'approval', target: 'awaiting-approval', state: 'open' } as unknown as WaitBrief
+
+function mount(handle: string, moves?: ApprovalMoves, approval?: CurrentApproval, onChanged?: () => void) {
+  const host = document.createElement('div')
+  document.body.append(host)
+  root = createRoot(host)
+  act(() => root!.render(<ApprovalCall moves={moves} wait={brief} approval={approval} now={0} onReview={() => {}} onChanged={onChanged} ticketKey="PA-1" viewer={{ handle, roles: ['designer'] }} />))
+  return host
+}
+// An approving edge any person may make, so dee has a move.
+const anyone = { state: 'awaiting-approval', approve: { to: 'approved' }, primary: { to: 'approved' }, others: [] } as unknown as ApprovalMoves
+
+describe('ApprovalCall for one asked to weigh in', () => {
+  it('is the weigh-in card for one asked to weigh in', () => {
+    const host = mount('dee')
+    expect(host.querySelector('[data-testid="approval-weigh"]')).not.toBeNull()
+    expect(host.querySelector('[data-testid="approval-call"]')).toBeNull()
+  })
+
+  it('sends the leaning on Cmd+Enter in the weigh-in card', async () => {
+    const host = mount('dee', anyone)
+    act(() => (host.querySelector('[data-testid="approval-lean-approve"]') as HTMLButtonElement).click())
+    const line = host.querySelector<HTMLTextAreaElement>('[data-testid="approval-lean-line"]')!
+    await act(async () => void line.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', metaKey: true, bubbles: true, cancelable: true })))
+    expect(post).toHaveBeenCalledTimes(1)
+    expect(post.mock.calls[0]![0]).toBe('/v1/tickets/{key}/approval/lean')
+    expect((post.mock.calls[0]![1] as { body: { lean: string } }).body.lean).toBe('approve')
+    expect(host.querySelector('[data-testid="approval-lean-state"]')!.textContent).toBe('You lean approve.')
+  })
+
+  it('draws nothing for one neither owing it nor asked to weigh in', () => {
+    const host = mount('omar')
+    expect(host.innerHTML).toBe('')
+  })
+})
+
+describe('ApprovalCall from the ticket view', () => {
+  // The view's approval part, as ticket.get carries it: dee asked to weigh in.
+  const part = { wait: 'w_1', owed_by: { party: 'role:owner', parties: ['role:owner'], actors: [] }, shared: [{ to: 'dee', level: 'weigh_in', by: 'lead', at: 1 }], leanings: [] } as unknown as CurrentApproval
+
+  it('reads no wait.get when the ticket view carries the approval', () => {
+    const host = mount('dee', undefined, part)
+    expect(host.querySelector('[data-testid="approval-weigh"]')).not.toBeNull()
+    expect(keys.filter(Boolean)).toEqual([])
+  })
+
+  it('reads the wait whole when the view carries another wait or none', () => {
+    mount('dee', undefined, { ...part, wait: 'w_2' })
+    expect(keys.filter(Boolean)).toContain('wait.get:PA-1:w_1')
+  })
+
+  it('reads the ticket again after a leaning', async () => {
+    const changed = vi.fn()
+    const host = mount('dee', undefined, part, changed)
+    act(() => (host.querySelector('[data-testid="approval-lean-approve"]') as HTMLButtonElement).click())
+    const line = host.querySelector<HTMLTextAreaElement>('[data-testid="approval-lean-line"]')!
+    await act(async () => void line.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', metaKey: true, bubbles: true, cancelable: true })))
+    expect(post).toHaveBeenCalledTimes(1)
+    expect(changed).toHaveBeenCalledTimes(1)
+  })
+})

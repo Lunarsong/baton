@@ -1,0 +1,261 @@
+/*
+ * The board's in-place ticket (the owner's report F2), as board-peek.html
+ * draws it: the key over the title in the panel's head; then, on the
+ * page's ground, the facts, one row of small actions, and the ticket's
+ * own panels 16 apart.
+ */
+
+/* The key, a link to the full page (the blend's .sheet-head .open-full). */
+.keyLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  width: fit-content;
+  min-height: 24px;
+  color: var(--text-muted);
+  font-family: var(--mono);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.keyLink:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+/* A 32-pixel target with a mouse (R121c, R129), 44 on touch, its line
+   kept where the text alone would sit. */
+@media (pointer: fine) {
+  .keyLink {
+    min-height: 32px;
+    margin-block: -4px;
+  }
+}
+
+@media (max-width: 699px), (pointer: coarse) {
+  .keyLink {
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    margin-block: -10px;
+  }
+}
+
+.title {
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+/* A narrow container: the approval call stacks in it (ApprovalCall.module.css). */
+.body {
+  container: ticket-narrow / inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+/* The approval call keeps its own spacing on the page; here the gap does. */
+.body > section[data-testid='approval-call'] {
+  margin-bottom: 0;
+}
+
+/* The common actions in one row that wraps, each its own width and a
+   44-pixel target on a phone (board-peek.html's .row.wrap). */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.muted {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.pad {
+  padding: var(--space-3) var(--space-4);
+}
+
+/* What holds a move out of the state, said once, as the card's badge does. */
+.waits {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--accent-strong);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+/* A panel's rows, hairlines between. */
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* An open finding (board-peek.html's .dec): its number, severity and
+   place, then its words. */
+.finding {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 14px var(--space-4);
+}
+
+.finding + .finding {
+  border-top: 1px solid var(--border);
+}
+
+.findingHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.findingType {
+  font-weight: 800;
+}
+
+.findingText {
+  font-weight: 600;
+  line-height: 21px;
+  overflow-wrap: anywhere;
+}
+
+.findingText > div,
+.findingText.findingText :is(p, li, blockquote, pre) {
+  margin: 0;
+  line-height: 21px;
+}
+
+/* The latest entries (the blend's .lrow): rows with no actions. */
+.item {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--border);
+}
+
+.item:first-child {
+  border-top: 0;
+}
+
+.itemHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: var(--line-sm);
+}
+
+.itemIcon {
+  display: inline-flex;
+  color: var(--text-muted);
+}
+
+.itemType {
+  color: var(--text);
+  font-weight: 800;
+}
+
+.when {
+  margin-left: auto;
+  color: var(--text-faint);
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+/* The time is the entry's link on the ticket's page (BAT-63). */
+.when:hover,
+.when:focus-visible {
+  color: var(--text-muted);
+  text-decoration: underline;
+}
+
+/* Where nothing hovers, as on a phone, it wears the app's link style at rest. */
+@media (hover: none) {
+  .when,
+  .when:hover,
+  .when:focus-visible {
+    color: var(--accent);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+    text-underline-offset: 3px;
+  }
+}
+
+/* Two lines of an entry's words; its page has the rest. */
+.excerpt {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+/* The rendered words take the row's 14 / 20, whatever they hold. */
+.excerpt > div,
+.excerpt.excerpt :is(p, li, blockquote, pre, h1, h2, h3, h4, h5, h6) {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+/* The entry whole, in place (BAT-63): no clamp, its paragraphs apart. */
+.excerpt.excerptOpen {
+  display: block;
+  -webkit-line-clamp: none;
+  line-clamp: none;
+  overflow: visible;
+}
+
+.excerpt.excerptOpen.excerptOpen > div > * + * {
+  margin-top: var(--space-2);
+}
+
+/* More and Less, under the start of the words they open and cut. */
+.more {
+  justify-self: start;
+}
+
+/* The link to every entry (the blend's .panel-foot). */
+.panelFoot {
+  margin: 0;
+  padding: 10px var(--space-4);
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+}
+
+.panelFoot a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  margin-block: -5px;
+}
+
+@media (max-width: 699px), (pointer: coarse) {
+  .panelFoot a {
+    min-height: 44px;
+    margin-block: -11px;
+  }
+}
+
+.composer {
+  padding: var(--space-3) var(--space-3) 14px;
+  border-top: 1px solid var(--border);
+}

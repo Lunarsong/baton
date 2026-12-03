@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Writing a document, B · Blend</title>
+<script src="switcher.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Nunito+Sans:ital,opsz,wght@0,6..12,400..900;1,6..12,400..600&display=swap">
+<link rel="stylesheet" href="palettes/a.css">
+<link rel="stylesheet" href="palettes/b.css">
+<link rel="stylesheet" href="palettes/c.css">
+<link rel="stylesheet" href="palettes/d.css">
+<link rel="stylesheet" href="palettes/f.css">
+<link rel="stylesheet" href="palettes/g.css">
+<link rel="stylesheet" href="palettes/warm.css">
+<link rel="stylesheet" href="blend.css">
+<link rel="stylesheet" href="slice-4.css">
+<link rel="stylesheet" href="design-docs.css">
+<link rel="stylesheet" href="doc-edit.css">
+<meta name="description" content="Option B for writing a design document: on the document page, each section's Edit turns that section into the house Markdown editor in place, with its comments beside it, a note and Save section; adding a section; New document as a short page with the title and the first section; and a save refused because someone changed the same section meanwhile.">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-agent" viewBox="0 0 16 16"><rect x="3" y="5" width="10" height="8" rx="2"/><path d="M8 2.5V5M6 9h.01M10 9h.01"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 16 16"><path d="M4 11V7.5a4 4 0 0 1 8 0V11l1.5 1.5h-11z"/><path d="M6.5 14h3"/></symbol>
+    <symbol id="i-check" viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 16 16"><path d="M6 3.5l4.5 4.5L6 12.5"/></symbol>
+    <symbol id="i-chev-down" viewBox="0 0 16 16"><path d="M3.5 6l4.5 4.5L12.5 6"/></symbol>
+    <symbol id="i-comment" viewBox="0 0 16 16"><path d="M2.5 4A1.5 1.5 0 0 1 4 2.5h8A1.5 1.5 0 0 1 13.5 4v6a1.5 1.5 0 0 1-1.5 1.5H7L4 14v-2.5A1.5 1.5 0 0 1 2.5 10z"/><path d="M5.5 6h5M5.5 8.5h3"/></symbol>
+    <symbol id="i-dots" viewBox="0 0 16 16"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01" stroke-width="2.4"/></symbol>
+    <symbol id="i-history" viewBox="0 0 16 16"><path d="M2.6 8a5.4 5.4 0 1 0 1.6-3.8"/><path d="M2.5 2.4v2.9h2.9"/><path d="M8 5.2v3l2 1.4"/></symbol>
+    <symbol id="i-image" viewBox="0 0 16 16"><rect x="2.5" y="3" width="11" height="10" rx="1.5"/><circle cx="6" cy="6.5" r="1.2"/><path d="M3 12l3.5-3.5 2.5 2.5 1.5-1.5 2.5 2.5"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 16 16"><path d="M2.5 9.5L4.2 3.5h7.6l1.7 6v3a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z"/><path d="M2.5 9.5h3l1 1.5h3l1-1.5h3"/></symbol>
+    <symbol id="i-link" viewBox="0 0 16 16"><path d="M7 9a3 3 0 0 0 4.2 0l2-2A3 3 0 0 0 9 2.8l-.8.8"/><path d="M9 7a3 3 0 0 0-4.2 0l-2 2A3 3 0 0 0 7 13.2l.8-.8"/></symbol>
+    <symbol id="i-logo" viewBox="0 0 16 16"><path d="M5 11l6.5-6.5" style="stroke-width:2.2"/><circle cx="4.6" cy="11.4" r="1.5" style="fill:currentColor;stroke:none"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 16 16"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></symbol>
+    <symbol id="i-ol" viewBox="0 0 16 16"><path d="M6.5 4.5h7M6.5 8h7M6.5 11.5h7"/><path d="M2.5 3.5h1v2.5M2.5 10h2l-2 2.5h2"/></symbol>
+    <symbol id="i-outline" viewBox="0 0 16 16"><path d="M2.5 4h1M2.5 8h1M2.5 12h1M6 4h7.5M6 8h7.5M6 12h7.5"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 16 16"><path d="M10.5 2.5l3 3L6 13H3v-3z"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+    <symbol id="i-quote" viewBox="0 0 16 16"><path d="M3.5 3v10"/><path d="M6.5 5.5h7M6.5 8h7M6.5 10.5h4"/></symbol>
+    <symbol id="i-reply" viewBox="0 0 16 16"><path d="M6.5 4L3 7.5 6.5 11"/><path d="M3 7.5h6.5a3.5 3.5 0 0 1 3.5 3.5v1.5"/></symbol>
+    <symbol id="i-task" viewBox="0 0 16 16"><rect x="2.5" y="3" width="4" height="4" rx="1"/><path d="M3.3 5l.9.9 1.4-1.6"/><rect x="2.5" y="9" width="4" height="4" rx="1"/><path d="M8.5 5h5M8.5 11h5"/></symbol>
+    <symbol id="i-ul" viewBox="0 0 16 16"><path d="M6.5 4.5h7M6.5 8h7M6.5 11.5h7"/><path d="M3 4.5h.01M3 8h.01M3 11.5h.01" stroke-width="2.2"/></symbol>
+    <symbol id="i-updown" viewBox="0 0 16 16"><path d="M5 6l3-3 3 3M5 10l3 3 3-3"/></symbol>
+    <symbol id="i-warning" viewBox="0 0 16 16"><path d="M8 2l6.5 11.5h-13z"/><path d="M8 6.5v3M8 11.5v.01"/></symbol>
+  </defs>
+</svg>
+
+<div class="de-intro">
+  <h1>Option B: a section in place</h1>
+  <p>How a person writes a design document (BAT-19, R342). On the document’s page, a section’s Edit turns that section into the house Markdown editor where it sits; Save section saves the whole text with that section changed. Every view is lead’s, an admin; at 390 pixels, lead’s phone.</p>
+  <div class="de-box">
+    <div><h2>What it gives</h2><ul><li>Write where you read: the section’s comments and Needs updating stay beside it.</li><li>A save in another section never stops yours; only the same section asks.</li><li>One section at a time fits a phone.</li></ul></div>
+    <div><h2>What it costs to build</h2><ul><li>The document page gains an edit state per section, Add a section, and a short New document page.</li><li>The page puts the section into the whole text by its span and sends doc.save as it is; on a refusal it reads the new version and sends again when only other sections changed.</li></ul><p class="size">The larger of the two.</p></div>
+    <div><h2>What it gives up</h2><ul><li>Moving or merging sections needs its own control, later.</li><li>Pasting a whole draft goes one section at a time, or by import.</li></ul></div>
+  </div>
+</div>
+
+<section class="mock-view" aria-label="Mock-up: a section's Edit, in place">
+  <p class="mock-cap"><b>Section 3’s Edit turns it into the editor where it sits,</b> on version 6. Its Needs updating mark and its comments stay beside it while lead writes. The heading and the text are editable; <b>Save section</b> is the one primary and makes version 7. Other sections keep their Edit.</p>
+  <div class="screen-frame">
+<header class="appbar">
+  <a class="brand" href="docs.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: Project A"><span class="ws-tile"><span aria-hidden="true">PA</span></span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main">
+    <a href="needs.html" title="2 to decide · 3 to approve · 1 to answer">Needs me <span class="count on">6</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="#">Arcs</a>
+    <a href="board.html">Board</a>
+    <a href="docs.html" aria-current="page">Docs</a>
+    <a href="team.html">Team</a>
+    <a href="workflow-editor.html">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="lint.html">Lint</a>
+    <a href="#">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs.html" aria-label="Needs me: 6 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">6</span></a>
+  <button class="btn ghost btn-icon bell" type="button" aria-label="Notifications"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</header>
+<main class="page narrow" id="main">
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="docs.html">Docs</a><svg class="i"><use href="#i-chev"/></svg><span aria-current="page">Guest checkout: the design</span></nav>
+  <header class="d-head">
+    <h1 class="d-title">Guest checkout: the design</h1>
+    <div class="d-acts"><button class="btn" type="button"><svg class="i i-14"><use href="#i-comment"/></svg>All comments<span class="count">3</span></button><a class="btn" href="doc-history.html"><svg class="i i-14"><use href="#i-history"/></svg>History</a><button class="btn btn-icon" type="button" aria-haspopup="menu" aria-label="More for this document"><svg class="i"><use href="#i-dots"/></svg></button></div>
+    <p class="d-meta"><span class="who"><span class="av av-20 agent">P1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">plan-1</span><span class="agent-tag">Agent</span></span><span>Version 6, saved by lead 2 h ago</span><span>5 sections · 3 open comments</span></p>
+  </header>
+  <div class="d-body">
+    <aside class="d-side" aria-label="Sections">
+      <p class="side-h">Sections</p>
+      <button class="outline-row" type="button" aria-haspopup="dialog"><svg class="i"><use href="#i-outline"/></svg><span class="grow">3 · Finding an order later · editing</span><svg class="i i-14"><use href="#i-chev-down"/></svg></button>
+      <ol class="outline" aria-label="Sections">
+        <li><a href="#"><span class="n">1</span><span>The problem</span><span class="c"></span></a></li>
+        <li><a href="#"><span class="n">2</span><span>What a guest sees</span><span class="c"><svg class="i"><use href="#i-comment"/></svg>1</span></a></li>
+        <li><a href="#" aria-current="true"><span class="n">3</span><span>Finding an order later</span><span class="c"><svg class="i"><use href="#i-comment"/></svg>2</span><span class="de-tag">Editing</span></a></li>
+        <li><a href="#"><span class="n">4</span><span>What we leave out</span><span class="c"></span></a></li>
+        <li><a href="#"><span class="n">5</span><span>Building it</span><span class="c"></span><span class="stale-dot">Needs updating</span></a></li>
+      </ol>
+    </aside>
+    <div class="sections">
+      <section class="dsec margin" aria-labelledby="b1-s2">
+        <h2 class="dsec-h" id="b1-s2"><span class="n">2</span><span class="t">What a guest sees</span><span class="end"><button class="btn ghost sm" type="button"><svg class="i i-14"><use href="#i-pencil"/></svg>Edit</button></span></h2>
+        <div class="prose"><p>The payment step offers <b>Continue as a guest</b> beside sign-in. A guest gives an email and the card, and nothing else.</p></div>
+        <div class="margin-col"><div class="thread"><div class="cmt"><span class="av av-28 person" aria-hidden="true">P</span><span class="by"><b>pat</b><time>yesterday</time></span><p class="tx">Should the email field come before the card?</p></div></div></div>
+      </section>
+      <section class="dsec margin de-editing" aria-label="Section 3, editing">
+        <div class="stale" role="status"><svg class="i"><use href="#i-warning"/></svg><div class="body"><p><b>Needs updating.</b> PA-D7 was answered again: a link in the receipt email. plan-1’s edit PA-P14 waits for review.</p></div></div>
+        <div class="de-main">
+          <p class="de-ver"><span><b>Section 3</b> of version 6</span></p>
+          <div class="field"><label class="lbl sr-only" for="b1-h">Heading</label><input class="input de-head-in" id="b1-h" type="text" value="Finding an order later"></div>
+          <div class="de-ed"><label class="lbl sr-only" for="b1-x">Section 3’s text</label>
+            <div class="de-frame focus">
+              <div class="de-bar"><div class="ctabs" role="tablist" aria-label="Write or preview"><button class="ctab" role="tab" type="button" aria-selected="true">Write</button><button class="ctab" role="tab" type="button" aria-selected="false">Preview</button></div><div class="etools" role="toolbar" aria-label="Formatting: Section 3"><button class="btn ghost sm" type="button" aria-label="Bold"><b>B</b></button><button class="btn ghost sm d-only" type="button" aria-label="Italic"><i>I</i></button><button class="btn ghost sm d-only" type="button" aria-label="Heading"><b>H</b></button><button class="btn ghost sm" type="button" aria-label="Bulleted list"><svg class="i i-14"><use href="#i-ul"/></svg></button><button class="btn ghost sm d-only" type="button" aria-label="Numbered list"><svg class="i i-14"><use href="#i-ol"/></svg></button><button class="btn ghost sm d-only" type="button" aria-label="Check list"><svg class="i i-14"><use href="#i-task"/></svg></button><button class="btn ghost sm" type="button" aria-label="Link"><svg class="i i-14"><use href="#i-link"/></svg></button><button class="btn ghost sm d-only" type="button" aria-label="Inline code"><span class="glyph">&lt;/&gt;</span></button><button class="btn ghost sm d-only" type="button" aria-label="Code block"><span class="glyph">{ }</span></button><button class="btn ghost sm d-only" type="button" aria-label="Quote"><svg class="i i-14"><use href="#i-quote"/></svg></button><button class="btn ghost sm" type="button" aria-label="Image: attach a picture or a file to this document"><svg class="i i-14"><use href="#i-image"/></svg></button><button class="btn ghost sm de-ph" type="button" aria-haspopup="menu" aria-label="More formatting: italic, heading, numbered list, check list, inline code, code block, quote"><svg class="i i-14"><use href="#i-dots"/></svg></button></div></div>
+              <textarea class="de-area" id="b1-x" style="height:150px">A guest opens the order from the link in the receipt email, as PA-D7 settled. The link works for 30 days.
+
+![The receipt email](attachment:at_9q4r)</textarea>
+            </div>
+          </div>
+          <div class="de-save">
+            <div class="field"><label class="lbl" for="b1-n">What changed</label><input class="input" id="b1-n" type="text" value="The receipt link, after PA-D7’s new answer"></div>
+            <div class="acts"><button class="btn" type="button">Cancel</button><button class="btn primary" type="button">Save section</button></div>
+          </div>
+        </div>
+        <div class="margin-col">
+          <div class="thread"><div class="cmt"><span class="av av-28 person" aria-hidden="true">L</span><span class="by"><b>lead</b><time>1 h ago</time></span><p class="tx">This changes with PA-D7’s new answer. The link should open the order without the number.</p></div>
+            <div class="cmt reply"><span class="av av-28 agent">P1<svg class="bot"><use href="#i-agent"/></svg></span><span class="by"><b>plan-1</b><span class="agent-tag">Agent</span><time>40 min ago</time></span><p class="tx">I proposed the change to this section and section 5 as PA-P14.</p></div>
+            <div class="thread-foot"><button class="btn ghost sm" type="button"><svg class="i i-14"><use href="#i-reply"/></svg>Reply</button><span class="grow"></span><button class="btn ghost sm" type="button"><svg class="i i-14"><use href="#i-check"/></svg>Resolve</button></div></div>
+        </div>
+      </section>
+      <section class="dsec margin" aria-labelledby="b1-s4">
+        <h2 class="dsec-h" id="b1-s4"><span class="n">4</span><span class="t">What we leave out</span><span class="end"><button class="btn ghost sm" type="button"><svg class="i i-14"><use href="#i-pencil"/></svg>Edit</button></span></h2>
+        <div class="prose"><ul><li>A hidden account per email: a sign-up by another name.</li><li>Joining a guest’s orders to an account made later.</li></ul></div>
+        <div class="margin-col"><p class="faint" style="margin:0;font-size:13px">1 resolved comment</p></div>
+      </section>
+    </div>
+  </div>
+</main>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: adding a section">
+  <p class="mock-cap"><b>Add a section</b> sits after each section and opens a new one in place: a heading, its text, a note and <b>Add section</b>, which saves the whole text with it after section 4. A heading typed inside any section’s text also starts a new section when saved.</p>
+  <div class="screen-frame"><div class="page narrow">
+    <div class="d-body">
+      <aside class="d-side" aria-label="Sections">
+        <p class="side-h">Sections</p>
+        <button class="outline-row" type="button" aria-haspopup="dialog"><svg class="i"><use href="#i-outline"/></svg><span class="grow">5 · New section</span><svg class="i i-14"><use href="#i-chev-down"/></svg></button>
+        <ol class="outline" aria-label="Sections">
+          <li><a href="#"><span class="n">1</span><span>The problem</span><span class="c"></span></a></li>
+          <li><a href="#"><span class="n">2</span><span>What a guest sees</span><span class="c"><svg class="i"><use href="#i-comment"/></svg>1</span></a></li>
+          <li><a href="#"><span class="n">3</span><span>Finding an order later</span><span class="c"><svg class="i"><use href="#i-comment"/></svg>2</span></a></li>
+          <li><a href="#"><span class="n">4</span><span>What we leave out</span><span class="c"></span></a></li>
+          <li><a href="#" aria-current="true"><span class="n">5</span><span>Gift cards later</span><span class="c"></span><span class="de-tag">New, not saved</span></a></li>
+          <li><a href="#"><span class="n">6</span><span>Building it</span><span class="c"></span></a></li>
+        </ol>
+      </aside>
+      <div class="sections">
+        <section class="dsec" aria-labelledby="b2-s4">
+          <h2 class="dsec-h" id="b2-s4"><span class="n">4</span><span class="t">What we leave out</span><span class="end"><button class="btn ghost sm" type="button"><svg class="i i-14"><use href="#i-pencil"/></svg>Edit</button></span></h2>
+          <div class="prose"><ul><li>A hidden account per email: a sign-up by another name.</li><li>Joining a guest’s orders to an account made later.</li></ul></div>
+        </section>
+        <section class="dsec de-editing" aria-label="A new section after section 4">
+          <div class="de-main">
+            <p class="de-ver"><span><b>New section</b> after section 4</span></p>
+            <div class="field"><label class="lbl sr-only" for="b2-h">Heading</label><input class="input de-head-in" id="b2-h" type="text" value="Gift cards later"></div>
+            <div class="de-ed"><label class="lbl sr-only" for="b2-x">The new section’s text</label>
+              <div class="de-frame focus">
+                <div class="de-bar"><div class="ctabs" role="tablist" aria-label="Write or preview"><button class="ctab" role="tab" type="button" aria-selected="true">Write</button><button class="ctab" role="tab" type="button" aria-selected="false">Preview</button></div><div class="etools" role="toolbar" aria-label="Formatting: New section"><button class="btn ghost sm" type="button" aria-label="Bold"><b>B</b></button><button class="btn ghost sm d-only" type="button" aria-label="Italic"><i>I</i></button><button class="btn ghost sm d-only" type="button" aria-label="Heading"><b>H</b></button><button class="btn ghost sm" type="button" aria-label="Bulleted list"><svg class="i i-14"><use href="#i-ul"/></svg></button><button class="btn ghost sm d-only" type="button" aria-label="Numbered list"><svg class="i i-14"><use href="#i-ol"/></svg></button><button class="btn ghost sm d-only" type="button" aria-label="Check list"><svg class="i i-14"><use href="#i-task"/></svg></button><button class="btn ghost sm" type="button" aria-label="Link"><svg class="i i-14"><use href="#i-link"/></svg></button><button class="btn ghost sm d-only" type="button" aria-label="Inline code"><span class="glyph">&lt;/&gt;</span></button><button class="btn ghost sm d-only" type="button" aria-label="Code block"><span class="glyph">{ }</span></button><button class="btn ghost sm d-only" type="button" aria-label="Quote"><svg class="i i-14"><use href="#i-quote"/></svg></button><button class="btn ghost sm" type="button" aria-label="Image: attach a picture or a file to this document"><svg class="i i-14"><use href="#i-image"/></svg></button><button class="btn ghost sm de-ph" type="button" aria-haspopup="menu" aria-label="More formatting: italic, heading, numbered list, check list, inline code, code block, quote"><svg class="i i-14"><use href="#i-dots"/></svg></button></div></div>
+                <textarea class="de-area" id="b2-x" style="height:110px">A guest pays by card only for now. Gift cards come with PA-20, which adds the code field beside the card.</textarea>
+              </div>
+            </div>
+            <div class="de-save">
+              <div class="field"><label class="lbl" for="b2-n">What changed</label><input class="input" id="b2-n" type="text" value="Added: gift cards later"></div>
+              <div class="acts"><button class="btn" type="button">Cancel</button><button class="btn primary" type="button">Add section</button></div>
+            </div>
+          </div>
+        </section>
+        <section class="dsec" aria-labelledby="b2-s6">
+          <h2 class="dsec-h" id="b2-s6"><span class="n">6</span><span class="t">Building it</span><span class="end"><button class="btn ghost sm" type="button"><svg class="i i-14"><use href="#i-pencil"/></svg>Edit</button></span></h2>
+          <div class="prose"><p>PA-41 builds the guest form, PA-42 the receipt link, and PA-43 the order page.</p></div>
+          <button class="de-add" type="button"><svg class="i"><use href="#i-plus"/></svg>Add a section</button>
+        </section>
+      </div>
+    </div>
+  </div></div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: New document">
+  <p class="mock-cap"><b>New document is a short page:</b> the title and the first section, its heading and its text. <b>Create document</b> makes version 1 and opens the document’s page, where lead adds the next sections.</p>
+  <div class="screen-frame">
+<header class="appbar">
+  <a class="brand" href="docs.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: Project A"><span class="ws-tile"><span aria-hidden="true">PA</span></span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main">
+    <a href="needs.html" title="2 to decide · 3 to approve · 1 to answer">Needs me <span class="count on">6</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="#">Arcs</a>
+    <a href="board.html">Board</a>
+    <a href="docs.html" aria-current="page">Docs</a>
+    <a href="team.html">Team</a>
+    <a href="workflow-editor.html">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="lint.html">Lint</a>
+    <a href="#">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs.html" aria-label="Needs me: 6 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">6</span></a>
+  <button class="btn ghost btn-icon bell" type="button" aria-label="Notifications"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</header>
+<main class="page narrow">
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="docs.html">Docs</a><svg class="i"><use href="#i-chev"/></svg><span aria-current="page">New document</span></nav>
+  <div class="de-main" style="max-width:720px">
+    <h1 class="d-title">New document</h1>
+    <div class="field"><label class="lbl" for="b3-t">Title</label><input class="input de-title-in" id="b3-t" type="text" value="Saved carts: the design"></div>
+    <div class="field"><label class="lbl" for="b3-h">First section</label><input class="input de-head-in" id="b3-h" type="text" value="The problem"></div>
+    <div class="de-ed"><label class="lbl" for="b3-x">Its text</label>
+      <div class="de-frame focus">
+        <div class="de-bar"><div class="ctabs" role="tablist" aria-label="Write or preview"><button class="ctab" role="tab" type="button" aria-selected="true">Write</button><button class="ctab" role="tab" type="button" aria-selected="false">Preview</button></div><div class="etools" role="toolbar" aria-label="Formatting: Its text"><button class="btn ghost sm" type="button" aria-label="Bold"><b>B</b></button><button class="btn ghost sm d-only" type="button" aria-label="Italic"><i>I</i></button><button class="btn ghost sm d-only" type="button" aria-label="Heading"><b>H</b></button><button class="btn ghost sm" type="button" aria-label="Bulleted list"><svg class="i i-14"><use href="#i-ul"/></svg></button><button class="btn ghost sm d-only" type="button" aria-label="Numbered list"><svg class="i i-14"><use href="#i-ol"/></svg></button><button class="btn ghost sm d-only" type="button" aria-label="Check list"><svg class="i i-14"><use href="#i-task"/></svg></button><button class="btn ghost sm" type="button" aria-label="Link"><svg class="i i-14"><use href="#i-link"/></svg></button><button class="btn ghost sm d-only" type="button" aria-label="Inline code"><span class="glyph">&lt;/&gt;</span></button><button class="btn ghost sm d-only" type="button" aria-label="Code block"><span class="glyph">{ }</span></button><button class="btn ghost sm d-only" type="button" aria-label="Quote"><svg class="i i-14"><use href="#i-quote"/></svg></button><button class="btn ghost sm" type="button" aria-label="Image: attach a picture or a file, sent when you create the document"><svg class="i i-14"><use href="#i-image"/></svg></button><button class="btn ghost sm de-ph" type="button" aria-haspopup="menu" aria-label="More formatting: italic, heading, numbered list, check list, inline code, code block, quote"><svg class="i i-14"><use href="#i-dots"/></svg></button></div></div>
+        <textarea class="de-area" id="b3-x" style="height:130px">A shopper who leaves checkout loses the cart. Coming back a day later, they start again.</textarea>
+      </div>
+      <p class="hint">Add the next sections on the document’s page.</p>
+    </div>
+    <div class="de-save">
+      <p class="de-ver" style="flex:1 1 240px">Version 1 when you create it</p>
+      <div class="acts"><button class="btn" type="button">Cancel</button><button class="btn primary" type="button">Create document</button></div>
+    </div>
+  </div>
+</main>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: someone saved the same section meanwhile">
+  <p class="mock-cap"><b>pat approved PA-P14 as version 7 while lead wrote section 3,</b> and it changed section 3 too, so Save section is refused and nothing is lost. Both texts show; <b>Carry mine over</b> puts lead’s change into version 7’s section and opens it to check. Had version 7 changed only other sections, Save section would have saved without asking.</p>
+  <div class="screen-frame"><div class="page narrow">
+    <div class="sections">
+      <section class="dsec margin de-editing" aria-label="Section 3, editing">
+        <div class="de-main">
+          <div class="de-refused">
+            <div class="notice danger"><svg class="i"><use href="#i-warning"/></svg><div class="notice-body"><p><b>Not saved: section 3 changed while you wrote.</b> pat approved plan-1’s PA-P14 as version 7, which rewrites this section. Yours is kept.</p></div></div>
+            <div class="dd"><div class="dd-h"><span class="n">3</span><b>Finding an order later</b><span class="end">against version 6</span></div>
+              <div class="sbs"><div><span class="col-h">Version 7, PA-P14’s</span><p>A guest finds an order <ins><span class="sr-only">Put in: </span>from the link in the receipt email, which opens the order without a password,</ins> as PA-D7 settled.</p></div><div><span class="col-h">Yours</span><p>A guest <ins><span class="sr-only">Put in: </span>opens the order from the link in the receipt email,</ins> as PA-D7 settled. <ins><span class="sr-only">Put in: </span>The link works for 30 days.</ins></p></div></div></div>
+            <div class="row"><p class="grow">Both changed the first sentence.</p><button class="btn" type="button">Keep theirs</button><button class="btn primary" type="button">Carry mine over</button></div>
+          </div>
+        </div>
+        <div class="margin-col">
+          <div class="thread"><div class="cmt"><span class="av av-28 person" aria-hidden="true">L</span><span class="by"><b>lead</b><time>1 h ago</time></span><p class="tx">This changes with PA-D7’s new answer. The link should open the order without the number.</p></div>
+            <div class="cmt reply"><span class="av av-28 agent">P1<svg class="bot"><use href="#i-agent"/></svg></span><span class="by"><b>plan-1</b><span class="agent-tag">Agent</span><time>40 min ago</time></span><p class="tx">I proposed the change to this section and section 5 as PA-P14.</p></div></div>
+        </div>
+      </section>
+    </div>
+  </div></div>
+</section>
+</body>
+</html>

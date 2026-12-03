@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A design document · Blend</title>
+<script src="switcher.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Nunito+Sans:ital,opsz,wght@0,6..12,400..900;1,6..12,400..600&display=swap">
+<link rel="stylesheet" href="palettes/a.css">
+<link rel="stylesheet" href="palettes/b.css">
+<link rel="stylesheet" href="palettes/c.css">
+<link rel="stylesheet" href="palettes/d.css">
+<link rel="stylesheet" href="palettes/f.css">
+<link rel="stylesheet" href="palettes/g.css">
+<link rel="stylesheet" href="palettes/warm.css">
+<link rel="stylesheet" href="blend.css">
+<link rel="stylesheet" href="slice-4.css">
+<link rel="stylesheet" href="design-docs.css">
+<meta name="description" content="A design document in Baton: its head with the arc, tickets and decision it is about, its outline, its sections with a picture in the text and names shown with their live state, a section that needs updating and the agent Baton asked, and a section's comments: beside the section by default, under it and folded as a person's choice, and every thread in the All comments panel from the head, filtered open or resolved.">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="g-checkout" viewBox="0 0 320 200"><rect x="0" y="0" width="320" height="200" style="fill:var(--surface);stroke:none"/><rect x="0" y="0" width="320" height="22" style="fill:var(--surface-2);stroke:none"/><circle cx="12" cy="11" r="3" style="fill:var(--border-strong);stroke:none"/><circle cx="22" cy="11" r="3" style="fill:var(--border-strong);stroke:none"/><rect x="24" y="38" width="120" height="10" rx="3" style="fill:var(--text-muted);stroke:none"/><rect x="24" y="58" width="168" height="6" rx="3" style="fill:var(--border-strong);stroke:none"/><rect x="24" y="78" width="168" height="24" rx="6" style="fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5"/><rect x="32" y="87" width="90" height="6" rx="3" style="fill:var(--text-faint);stroke:none"/><rect x="24" y="112" width="168" height="24" rx="6" style="fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5"/><rect x="32" y="121" width="60" height="6" rx="3" style="fill:var(--text-faint);stroke:none"/><rect x="24" y="150" width="168" height="28" rx="8" style="fill:var(--accent-fill);stroke:none"/><rect x="74" y="161" width="68" height="6" rx="3" style="fill:var(--on-accent);stroke:none"/><rect x="212" y="38" width="86" height="140" rx="8" style="fill:var(--surface-2);stroke:none"/><rect x="222" y="52" width="56" height="6" rx="3" style="fill:var(--text-muted);stroke:none"/><rect x="222" y="70" width="66" height="5" rx="2.5" style="fill:var(--border-strong);stroke:none"/><rect x="222" y="84" width="48" height="5" rx="2.5" style="fill:var(--border-strong);stroke:none"/><rect x="222" y="150" width="66" height="8" rx="3" style="fill:var(--text-muted);stroke:none"/></symbol>
+    <symbol id="g-receipt" viewBox="0 0 320 200"><rect x="0" y="0" width="320" height="200" style="fill:var(--surface-2);stroke:none"/><rect x="60" y="16" width="200" height="184" rx="6" style="fill:var(--surface);stroke:var(--border);stroke-width:1"/><rect x="80" y="34" width="70" height="8" rx="3" style="fill:var(--text-muted);stroke:none"/><rect x="80" y="54" width="160" height="5" rx="2.5" style="fill:var(--border-strong);stroke:none"/><rect x="80" y="66" width="130" height="5" rx="2.5" style="fill:var(--border-strong);stroke:none"/><rect x="80" y="88" width="160" height="40" rx="5" style="fill:var(--surface-2);stroke:none"/><rect x="92" y="100" width="64" height="6" rx="3" style="fill:var(--text-faint);stroke:none"/><rect x="92" y="112" width="90" height="6" rx="3" style="fill:var(--text-faint);stroke:none"/><rect x="80" y="142" width="96" height="24" rx="7" style="fill:var(--accent-fill);stroke:none"/><rect x="94" y="151" width="68" height="6" rx="3" style="fill:var(--on-accent);stroke:none"/></symbol>
+    <symbol id="i-agent" viewBox="0 0 16 16"><rect x="3" y="5" width="10" height="8" rx="2"/><path d="M8 2.5V5M6 9h.01M10 9h.01"/></symbol>
+    <symbol id="i-arc" viewBox="0 0 16 16"><circle cx="3" cy="13" r="1.6"/><path d="M6 13h1M8.75 13h1"/><path d="M11.5 14.2V1.8"/><path d="M11.5 2.2l3.6 2.4-3.6 2.4z" style="fill:currentColor"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 16 16"><path d="M4 11V7.5a4 4 0 0 1 8 0V11l1.5 1.5h-11z"/><path d="M6.5 14h3"/></symbol>
+    <symbol id="i-check" viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 16 16"><path d="M6 3.5l4.5 4.5L6 12.5"/></symbol>
+    <symbol id="i-chev-down" viewBox="0 0 16 16"><path d="M3.5 6l4.5 4.5L12.5 6"/></symbol>
+    <symbol id="i-close" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
+    <symbol id="i-comment" viewBox="0 0 16 16"><path d="M2.5 4A1.5 1.5 0 0 1 4 2.5h8A1.5 1.5 0 0 1 13.5 4v6a1.5 1.5 0 0 1-1.5 1.5H7L4 14v-2.5A1.5 1.5 0 0 1 2.5 10z"/><path d="M5.5 6h5M5.5 8.5h3"/></symbol>
+    <symbol id="i-dots" viewBox="0 0 16 16"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01" stroke-width="2.4"/></symbol>
+    <symbol id="i-hash" viewBox="0 0 16 16"><path d="M6.5 2.5l-1.5 11M11 2.5l-1.5 11M3 6h10.5M2.5 10H13"/></symbol>
+    <symbol id="i-history" viewBox="0 0 16 16"><path d="M2.6 8a5.4 5.4 0 1 0 1.6-3.8"/><path d="M2.5 2.4v2.9h2.9"/><path d="M8 5.2v3l2 1.4"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 16 16"><path d="M2.5 9.5L4.2 3.5h7.6l1.7 6v3a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z"/><path d="M2.5 9.5h3l1 1.5h3l1-1.5h3"/></symbol>
+    <symbol id="i-logo" viewBox="0 0 16 16"><path d="M5 11l6.5-6.5" style="stroke-width:2.2"/><circle cx="4.6" cy="11.4" r="1.5" style="fill:currentColor;stroke:none"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 16 16"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></symbol>
+    <symbol id="i-outline" viewBox="0 0 16 16"><path d="M2.5 4h1M2.5 8h1M2.5 12h1M6 4h7.5M6 8h7.5M6 12h7.5"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 16 16"><path d="M10.5 2.5l3 3L6 13H3v-3z"/></symbol>
+    <symbol id="i-reply" viewBox="0 0 16 16"><path d="M6.5 4L3 7.5 6.5 11"/><path d="M3 7.5h6.5a3.5 3.5 0 0 1 3.5 3.5v1.5"/></symbol>
+    <symbol id="i-updown" viewBox="0 0 16 16"><path d="M5 6l3-3 3 3M5 10l3 3 3-3"/></symbol>
+    <symbol id="i-warning" viewBox="0 0 16 16"><path d="M8 2l6.5 11.5h-13z"/><path d="M8 6.5v3M8 11.5v.01"/></symbol>
+  </defs>
+</svg>
+<section class="mock-view" aria-label="Mock-up: comments beside each section, by default">
+  <p class="mock-cap"><b>The document, with comments beside each section</b> (BAT-D47). The head says what it is about: the arc PA-40, three tickets and the decision PA-D7, each with its state in words. The outline lists the five sections with their open comments; section 3 needs updating, so the outline says so in words. Section 2 holds a picture, uploaded as slice 4’s attachments are. Section 3’s mark says what changed and that Baton asked plan-1, the document’s agent, which proposed PA-P14 (BAT-D50); its comment thread sits in the margin beside it. The head holds <b>All comments</b> and the person’s own choice, <b>Comments: Beside</b> or <b>Under, folded</b>, which Baton remembers. Below 1,100 pixels, and on a phone, comments are always under each section and the choice hides. <b>Edit</b> is the one primary; History and the section’s link stay quiet.</p>
+  <div class="screen-frame">
+<header class="appbar">
+  <a class="brand" href="docs.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: Project A"><span class="ws-tile"><span aria-hidden="true">PA</span></span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main">
+    <a href="needs.html" title="2 to decide · 3 to approve · 1 to answer">Needs me <span class="count on">6</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="#">Arcs</a>
+    <a href="board.html">Board</a>
+    <a href="docs.html" aria-current="page">Docs</a>
+    <a href="team.html">Team</a>
+    <a href="workflow-editor.html">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="lint.html">Lint</a>
+    <a href="#">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs.html" aria-label="Needs me: 6 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">6</span></a>
+  <button class="btn ghost btn-icon bell" type="button" aria-label="Notifications"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</header>
+
+<main class="page narrow" id="main">
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="docs.html">Project A</a><svg class="i"><use href="#i-chev"/></svg><a href="docs.html">Docs</a><svg class="i"><use href="#i-chev"/></svg><span aria-current="page">Guest checkout: the design</span></nav>
+  <header class="d-head">
+    <h1 class="d-title" tabindex="-1">Guest checkout: the design</h1>
+    <div class="d-acts">
+      <button class="btn" type="button" aria-expanded="false" aria-controls="all-cmts"><svg class="i i-14"><use href="#i-comment"/></svg>All comments<span class="count">3</span></button>
+      <a class="btn" href="doc-history.html"><svg class="i i-14"><use href="#i-history"/></svg>History</a>
+      <button class="btn primary" type="button"><svg class="i i-14"><use href="#i-pencil"/></svg>Edit<kbd>E</kbd></button>
+      <button class="btn btn-icon" type="button" aria-haspopup="menu" aria-label="More for this document"><svg class="i"><use href="#i-dots"/></svg></button>
+    </div>
+    <p class="d-meta"><span class="who"><span class="av av-20 agent">P1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">plan-1</span><span class="agent-tag">Agent</span></span><span>Version 6, saved by lead 2 h ago</span><span>5 sections · 3 open comments</span><span class="cmt-mode"><span aria-hidden="true">Comments</span><span class="seg" role="radiogroup" aria-label="Show comments"><label><input type="radio" name="cm-a" checked>Beside</label><label><input type="radio" name="cm-a">Under, folded</label></span></span></p>
+    <p class="d-about"><span class="lbl">About</span><a class="ref" href="#"><svg class="i"><use href="#i-arc"/></svg><span class="k">PA-40</span><span class="st">Guest checkout · Building</span></a><a class="ref" href="#"><span class="k">PA-41</span><span class="st">Done</span></a><a class="ref" href="#"><span class="k">PA-42</span><span class="st">In progress</span></a><a class="ref" href="#"><span class="k">PA-43</span><span class="st">Done</span></a><a class="ref changed" href="#"><span class="k">PA-D7</span><span class="st">answered again</span></a></p>
+  </header>
+  <div class="d-body">
+    <aside class="d-side" aria-label="Sections and links">
+      <p class="side-h">Sections</p>
+      <button class="outline-row" type="button" aria-haspopup="dialog"><svg class="i"><use href="#i-outline"/></svg><span class="grow">3 · Finding an order later</span><span class="muted">5 sections</span><svg class="i i-14"><use href="#i-chev-down"/></svg></button>
+      <ol class="outline" aria-label="Sections">
+        <li><a href="#"><span class="n">1</span><span>The problem</span><span class="c"></span></a></li>
+        <li><a href="#"><span class="n">2</span><span>What a guest sees</span><span class="c"><svg class="i"><use href="#i-comment"/></svg>1</span></a></li>
+        <li><a href="#" aria-current="true"><span class="n">3</span><span>Finding an order later</span><span class="c"><svg class="i"><use href="#i-comment"/></svg>2</span><span class="stale-dot">Needs updating</span></a></li>
+        <li><a href="#"><span class="n">4</span><span>What we leave out</span><span class="c"></span></a></li>
+        <li><a href="#"><span class="n">5</span><span>Building it</span><span class="c"></span><span class="stale-dot">Needs updating</span></a></li>
+      </ol>
+      <div class="linked-wrap">
+        <p class="side-h">Linked here</p>
+        <ul class="linked">
+          <li><a href="#">PA-40 Guest checkout</a><span class="why">The arc’s Design row</span></li>
+          <li><a href="#">PA-D7</a><span class="why">Look first: section 3</span></li>
+          <li><a href="#">PA-42</a><span class="why">Links to section 3</span></li>
+        </ul>
+      </div>
+    </aside>
+    <div class="sections">
+      <section class="dsec margin" aria-labelledby="s1-h">
+        <h2 class="dsec-h" id="s1-h"><span class="n">1</span><span class="t">The problem</span><span class="end"><button class="btn ghost sm btn-icon" type="button" aria-label="Link to section 1"><svg class="i i-14"><use href="#i-hash"/></svg></button></span></h2>
+        <div class="prose"><p>A shopper without an account stops at the sign-up step. Checkout asks for a password before it takes payment, and many shoppers leave there.</p><p>The goal: pay with an email address alone, and find the order again later.</p></div>
+        <div class="margin-col"><button class="btn ghost sm" type="button"><svg class="i i-14"><use href="#i-comment"/></svg>Comment</button></div>
+      </section>
+      <section class="dsec margin" aria-labelledby="s2-h">
+        <h2 class="dsec-h" id="s2-h"><span class="n">2</span><span class="t">What a guest sees</span><span class="end"><button class="btn ghost sm btn-icon" type="button" aria-label="Link to section 2"><svg class="i i-14"><use href="#i-hash"/></svg></button></span></h2>
+        <div class="prose"><p>The payment step offers <b>Continue as a guest</b> beside sign-in. A guest gives an email and the card, and nothing else.</p>
+          <figure><button class="md-img" type="button" aria-label="Open the picture: The payment step with Continue as a guest"><span class="pic-fr"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#g-checkout"/></svg></span></button><figcaption>The payment step with Continue as a guest</figcaption></figure></div>
+        <div class="margin-col">
+          <div class="thread"><div class="cmt"><span class="av av-28 person" aria-hidden="true">P</span><span class="by"><b>pat</b><time>yesterday</time></span><p class="tx">Should the email field come before the card? People type the card last.</p></div>
+            <div class="thread-foot"><button class="btn ghost sm" type="button"><svg class="i i-14"><use href="#i-reply"/></svg>Reply</button><span class="grow"></span><button class="btn ghost sm" type="button"><svg class="i i-14"><use href="#i-check"/></svg>Resolve</button></div></div>
+        </div>
+      </section>
+      <section class="dsec margin" aria-labelledby="s3-h">
+        <h2 class="dsec-h" id="s3-h"><span class="n">3</span><span class="t">Finding an order later</span><span class="end"><button class="btn ghost sm btn-icon" type="button" aria-label="Link to section 3"><svg class="i i-14"><use href="#i-hash"/></svg></button></span></h2>
+        <div class="stale" role="status"><svg class="i"><use href="#i-warning"/></svg><div class="body"><p><b>Needs updating.</b> This section names <a class="key" href="#">PA-D7</a>, which lead answered again 1 h ago: a link in the receipt email, where the answer was the order number and email. Baton asked plan-1, the document’s agent, and its edit <a class="key" href="doc-proposal.html">PA-P14</a> waits for review.</p><div class="acts"><a class="btn sm" href="doc-proposal.html">Review PA-P14</a><button class="btn ghost sm" type="button">Mark as still right</button></div></div></div>
+        <div class="prose"><p>A guest finds an order with its number and the email used, on the order page, as <a class="ref changed" href="#"><span class="k">PA-D7</span><span class="st">answered again</span></a> settled.</p>
+          <figure><button class="md-img" type="button" aria-label="Open the picture: The receipt email"><span class="pic-fr"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#g-receipt"/></svg></span></button><figcaption>The receipt email</figcaption></figure></div>
+        <div class="margin-col">
+          <div class="thread"><div class="cmt"><span class="av av-28 person" aria-hidden="true">L</span><span class="by"><b>lead</b><time>1 h ago</time></span><p class="quote">the order number and email</p><p class="tx">This changes with PA-D7’s new answer. The link should open the order without the number.</p></div>
+            <div class="cmt reply"><span class="av av-28 agent">P1<svg class="bot"><use href="#i-agent"/></svg></span><span class="by"><b>plan-1</b><span class="agent-tag">Agent</span><time>40 min ago</time></span><p class="tx">Baton asked me after PA-D7’s new answer. I proposed the change to this section and section 5 as PA-P14.</p></div>
+            <div class="reply-field"><input class="input" type="text" placeholder="Reply" aria-label="Reply to lead"></div>
+            <div class="thread-foot"><span class="grow"></span><button class="btn ghost sm" type="button"><svg class="i i-14"><use href="#i-check"/></svg>Resolve</button></div></div>
+        </div>
+      </section>
+      <section class="dsec margin" aria-labelledby="s4-h">
+        <h2 class="dsec-h" id="s4-h"><span class="n">4</span><span class="t">What we leave out</span><span class="end"><button class="btn ghost sm btn-icon" type="button" aria-label="Link to section 4"><svg class="i i-14"><use href="#i-hash"/></svg></button></span></h2>
+        <div class="prose"><ul><li>A hidden account per email: a sign-up by another name.</li><li>Joining a guest’s orders to an account made later.</li></ul></div>
+        <div class="margin-col"><p class="faint" style="margin:0;font-size:13px">1 resolved comment</p></div>
+      </section>
+    </div>
+  </div>
+</main>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: under each section, folded, a person's choice">
+  <p class="mock-cap"><b>Under each section, folded to a count</b> (BAT-D47), as lead chose in the head. Baton remembers the choice for lead on every document; other people keep their own. The text takes the whole width. Each section ends with one quiet row: how many comments are open, who wrote them, and the newest line. Opening it shows the threads in place, as section 3’s are here; the outline keeps its counts.</p>
+  <div class="screen-frame"><div class="page narrow">
+    <div class="cmt-mode-row"><span class="cmt-mode"><span aria-hidden="true">Comments</span><span class="seg" role="radiogroup" aria-label="Show comments"><label><input type="radio" name="cm-b">Beside</label><label><input type="radio" name="cm-b" checked>Under, folded</label></span></span></div>
+    <div class="d-body">
+      <aside class="d-side" aria-label="Sections">
+        <p class="side-h">Sections</p>
+        <button class="outline-row" type="button" aria-haspopup="dialog"><svg class="i"><use href="#i-outline"/></svg><span class="grow">2 · What a guest sees</span><span class="muted">5 sections</span><svg class="i i-14"><use href="#i-chev-down"/></svg></button>
+        <ol class="outline" aria-label="Sections">
+          <li><a href="#"><span class="n">1</span><span>The problem</span><span class="c"></span></a></li>
+          <li><a href="#" aria-current="true"><span class="n">2</span><span>What a guest sees</span><span class="c"><svg class="i"><use href="#i-comment"/></svg>1</span></a></li>
+          <li><a href="#"><span class="n">3</span><span>Finding an order later</span><span class="c"><svg class="i"><use href="#i-comment"/></svg>2</span><span class="stale-dot">Needs updating</span></a></li>
+          <li><a href="#"><span class="n">4</span><span>What we leave out</span><span class="c"></span></a></li>
+          <li><a href="#"><span class="n">5</span><span>Building it</span><span class="c"></span><span class="stale-dot">Needs updating</span></a></li>
+        </ol>
+      </aside>
+      <div class="sections">
+        <section class="dsec" aria-labelledby="b2-h">
+          <h2 class="dsec-h" id="b2-h"><span class="n">2</span><span class="t">What a guest sees</span></h2>
+          <div class="prose"><p>The payment step offers <b>Continue as a guest</b> beside sign-in. A guest gives an email and the card, and nothing else.</p>
+            <figure><button class="md-img" type="button" aria-label="Open the picture: The payment step"><span class="pic-fr"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#g-checkout"/></svg></span></button><figcaption>The payment step with Continue as a guest</figcaption></figure></div>
+          <button class="folded" type="button" aria-expanded="false"><svg class="i i-14"><use href="#i-comment"/></svg><b>1 comment</b><span class="av-stack"><span class="av av-20 person" aria-hidden="true">P</span></span><span>pat: Should the email field come before the card?</span></button>
+        </section>
+        <section class="dsec" aria-labelledby="b3-h">
+          <h2 class="dsec-h" id="b3-h"><span class="n">3</span><span class="t">Finding an order later</span></h2>
+          <div class="prose"><p>A guest finds an order with its number and the email used, on the order page, as <a class="ref changed" href="#"><span class="k">PA-D7</span><span class="st">answered again</span></a> settled.</p></div>
+          <div class="thread" style="max-width:680px"><div class="cmt"><span class="av av-28 person" aria-hidden="true">L</span><span class="by"><b>lead</b><time>1 h ago</time></span><p class="quote">the order number and email</p><p class="tx">This changes with PA-D7’s new answer. The link should open the order without the number.</p></div>
+            <div class="cmt reply"><span class="av av-28 agent">P1<svg class="bot"><use href="#i-agent"/></svg></span><span class="by"><b>plan-1</b><span class="agent-tag">Agent</span><time>40 min ago</time></span><p class="tx">Baton asked me after PA-D7’s new answer. I proposed the change to this section and section 5 as PA-P14.</p></div>
+            <div class="thread-foot"><button class="btn ghost sm" type="button"><svg class="i i-14"><use href="#i-reply"/></svg>Reply</button><span class="grow"></span><button class="btn ghost sm" type="button">Fold</button><button class="btn ghost sm" type="button"><svg class="i i-14"><use href="#i-check"/></svg>Resolve</button></div></div>
+        </section>
+      </div>
+    </div>
+  </div></div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: the All comments panel, from the head">
+  <p class="mock-cap"><b>All comments</b> (BAT-D47) opens from the document’s head as a column on the right, in place of the margin’s threads. It lists every thread in section order, each saying which section it is on, filtered <b>Open</b> or <b>Resolved</b>. Choosing a thread marks its section in the text with a line in the accent and scrolls to it. Below 1,100 pixels the panel goes under the text; on a phone it opens as a sheet.</p>
+  <div class="screen-frame"><div class="page narrow">
+    <header class="d-head"><p class="d-title" style="font-size:24px;line-height:30px">Guest checkout: the design</p>
+      <div class="d-acts"><button class="btn" type="button" aria-expanded="true" aria-controls="all-cmts-c"><svg class="i i-14"><use href="#i-comment"/></svg>All comments<span class="count">3</span></button><a class="btn" href="doc-history.html"><svg class="i i-14"><use href="#i-history"/></svg>History</a><button class="btn primary" type="button"><svg class="i i-14"><use href="#i-pencil"/></svg>Edit</button></div></header>
+    <div class="d-body with-panel">
+      <aside class="d-side" aria-label="Sections">
+        <p class="side-h">Sections</p>
+        <button class="outline-row" type="button" aria-haspopup="dialog"><svg class="i"><use href="#i-outline"/></svg><span class="grow">3 · Finding an order later</span><span class="muted">5 sections</span><svg class="i i-14"><use href="#i-chev-down"/></svg></button>
+        <ol class="outline" aria-label="Sections">
+          <li><a href="#"><span class="n">1</span><span>The problem</span></a></li>
+          <li><a href="#"><span class="n">2</span><span>What a guest sees</span></a></li>
+          <li><a href="#" aria-current="true"><span class="n">3</span><span>Finding an order later</span><span class="stale-dot">Needs updating</span></a></li>
+          <li><a href="#"><span class="n">4</span><span>What we leave out</span></a></li>
+          <li><a href="#"><span class="n">5</span><span>Building it</span><span class="stale-dot">Needs updating</span></a></li>
+        </ol>
+      </aside>
+      <div class="sections">
+        <section class="dsec" aria-labelledby="c2-h">
+          <h2 class="dsec-h" id="c2-h"><span class="n">2</span><span class="t">What a guest sees</span></h2>
+          <div class="prose"><p>The payment step offers <b>Continue as a guest</b> beside sign-in. A guest gives an email and the card, and nothing else.</p></div>
+        </section>
+        <section class="dsec marked" aria-labelledby="c3-h">
+          <h2 class="dsec-h" id="c3-h"><span class="n">3</span><span class="t">Finding an order later</span></h2>
+          <div class="prose"><p>A guest finds an order with its number and the email used, on the order page, as <a class="ref changed" href="#"><span class="k">PA-D7</span><span class="st">answered again</span></a> settled.</p>
+            <figure><button class="md-img" type="button" aria-label="Open the picture: The receipt email"><span class="pic-fr"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#g-receipt"/></svg></span></button><figcaption>The receipt email</figcaption></figure></div>
+        </section>
+      </div>
+      <aside class="c-panel" id="all-cmts-c" aria-label="All comments">
+        <div class="panel-head"><svg class="i i-14"><use href="#i-comment"/></svg><h2>All comments</h2><span class="grow"></span><button class="btn ghost btn-icon sm" type="button" aria-label="Close All comments"><svg class="i i-14"><use href="#i-close"/></svg></button></div>
+        <div class="ctabs" role="tablist" aria-label="Show threads"><button class="ctab" role="tab" type="button" aria-selected="true">Open 3</button><button class="ctab" role="tab" type="button" aria-selected="false">Resolved 1</button></div>
+        <p class="on-sec">On 2 · What a guest sees</p>
+        <div class="thread"><div class="cmt"><span class="av av-28 person" aria-hidden="true">P</span><span class="by"><b>pat</b><time>yesterday</time></span><p class="tx">Should the email field come before the card?</p></div></div>
+        <p class="on-sec">On 3 · Finding an order later</p>
+        <div class="thread current"><div class="cmt"><span class="av av-28 person" aria-hidden="true">L</span><span class="by"><b>lead</b><time>1 h ago</time></span><p class="tx">This changes with PA-D7’s new answer.</p></div>
+          <div class="cmt reply"><span class="av av-28 agent">P1<svg class="bot"><use href="#i-agent"/></svg></span><span class="by"><b>plan-1</b><span class="agent-tag">Agent</span><time>40 min ago</time></span><p class="tx">Baton asked me after PA-D7’s new answer. I proposed the change to this section and section 5 as PA-P14.</p></div>
+          <div class="thread-foot"><button class="btn ghost sm" type="button"><svg class="i i-14"><use href="#i-reply"/></svg>Reply</button><span class="grow"></span><button class="btn ghost sm" type="button"><svg class="i i-14"><use href="#i-check"/></svg>Resolve</button></div></div>
+        <div class="thread"><div class="cmt"><span class="av av-28 person" aria-hidden="true">P</span><span class="by"><b>pat</b><span class="on">on version 4</span><time>3 days ago</time></span><p class="quote gone">sent from the shop’s address</p><p class="tx">Which address sends it?</p></div></div>
+      </aside>
+    </div>
+  </div></div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: a comment on an older version, a new comment, and the resolved threads">
+  <p class="mock-cap"><b>A comment written on an older version</b> says so, and shows the words it quoted struck through when they are gone. <b>A new comment</b> starts from a section’s Comment button or by choosing words in it, which it quotes. An agent’s comments carry the agent mark, as everywhere. <b>Resolved</b>, in All comments, lists the closed threads with who resolved them and when; Reopen brings one back. These parts are the same beside, under and in the panel.</p>
+  <div class="screen-frame"><div class="page narrow" style="max-width:760px">
+    <div class="thread"><div class="cmt"><span class="av av-28 person" aria-hidden="true">P</span><span class="by"><b>pat</b><span class="on">on version 4</span><time>3 days ago</time></span><p class="quote gone">sent from the shop’s address</p><p class="tx">Which address sends it?</p></div>
+      <div class="cmt reply"><span class="av av-28 agent">P1<svg class="bot"><use href="#i-agent"/></svg></span><span class="by"><b>plan-1</b><span class="agent-tag">Agent</span><time>3 days ago</time></span><p class="tx">The orders address. Version 5 says so in section 3.</p></div>
+      <div class="thread-foot"><span class="grow"></span><button class="btn ghost sm" type="button"><svg class="i i-14"><use href="#i-check"/></svg>Resolve</button></div></div>
+    <div class="thread" style="margin-top:14px"><div class="cmt"><span class="av av-28 person" aria-hidden="true">L</span><span class="by"><b>New comment</b><span class="on">on 2 · What a guest sees</span></span><p class="quote">an email and the card, and nothing else</p></div>
+      <label class="field"><span class="sr-only">Comment</span><textarea class="textarea" rows="2" placeholder="Say what should change, or ask"></textarea></label>
+      <div class="thread-foot"><span class="faint" style="font-size:13px">Checked like any text: no local paths, emails or tokens</span><span class="grow"></span><button class="btn ghost sm" type="button">Cancel</button><button class="btn sm" type="button">Comment</button></div></div>
+    <aside class="c-panel" aria-label="All comments, resolved" style="position:static;margin-top:14px;max-width:380px">
+      <div class="panel-head"><svg class="i i-14"><use href="#i-comment"/></svg><h2>All comments</h2></div>
+      <div class="ctabs" role="tablist" aria-label="Show threads"><button class="ctab" role="tab" type="button" aria-selected="false">Open 3</button><button class="ctab" role="tab" type="button" aria-selected="true">Resolved 1</button></div>
+      <p class="on-sec">On 4 · What we leave out</p>
+      <div class="thread resolved"><div class="cmt"><span class="av av-28 person" aria-hidden="true">P</span><span class="by"><b>pat</b><time>5 days ago</time></span><p class="tx">Should a guest’s orders join an account made later?</p></div>
+        <div class="cmt reply"><span class="av av-28 person" aria-hidden="true">L</span><span class="by"><b>lead</b><time>4 days ago</time></span><p class="tx">Not now. Version 4 says so in section 4.</p></div>
+        <div class="thread-foot"><span class="faint" style="font-size:13px">Resolved by lead, 4 days ago</span><span class="grow"></span><button class="btn ghost sm" type="button">Reopen</button></div></div>
+    </aside>
+  </div></div>
+</section>
+</body>
+</html>

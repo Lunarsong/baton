@@ -1,0 +1,338 @@
+package proposal
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"sync"
+
+	"baton/internal/api"
+	"baton/internal/core"
+	"baton/internal/guard"
+	"baton/internal/problem"
+	"baton/internal/registry"
+	"baton/internal/store"
+	"baton/internal/workflow"
+)
+
+var (
+	guardCoordProposalPower = guard.Declare("coord_proposal_power",
+		"a coordinator approves or denies a proposal while the workspace's proposals power is off")
+	guardCoordAdminOps = guard.Declare("coord_admin_ops",
+		"a coordinator approves or denies a proposal of an operation beyond the five the proposals power opens, an admin operation among them")
+	guardCoordOwnWork = guard.Declare("coord_own_work",
+		"a coordinator approves its own proposal while the workspace's own_work power is off")
+)
+
+// adminSpans reports whether agent a holds Admin in every workspace
+// proposal r spans, as canApprove asks of a person admin: a connection's
+// proposal spans the workspaces the connection lists, any other its own.
+// A proposal of a connection that is gone spans none.
+func adminSpans(ctx context.Context, q store.Queryer, a *core.Actor, r *row) (bool, error) {
+	ids := []int64{r.WS}
+	switch {
+	case r.Operation == "connection.add" && r.Body != "":
+		d, err := decodeStored(r.Operation, r.Body)
+		if err != nil {
+			return false, err
+		}
+		if ids, err = workspaceIDs(ctx, q, d.connAdd.Workspaces); err != nil {
+			return false, err
+		}
+	case r.Operation == "connection.update" && r.Params["id"] != "":
+		m, err := connectionByID(ctx, q, r.Params["id"])
+		if err != nil || m == nil {
+			return false, err
+		}
+		ids = m.Workspaces
+	}
+	for _, id := range ids {
+		if !a.HoldsAdmin(id) {
+			return false, nil
+		}
+	}
+	return len(ids) > 0, nil
+}
+
+// coordOps are the operations whose proposals the proposals power opens
+// to a coordinator (design section 5). An admin operation's proposal is
+// never among them: it needs Admin, which being a coordinator never gives.
+var coordOps = []string{"ticket.transition", arcsMove, "item.update", docSave, focusChange}
+
+// coordinatorReads reports, refusing and recording nothing, whether agent
+// a is a coordinator of r's workspace that may approve or deny r: its
+// operation is one of coordOps and the proposals power is on there. A
+// move's proposal is then approved as the move itself: its own power
+// (workflow.EdgePower), approvalForward and role are the move's own checks.
+func coordinatorReads(ctx context.Context, q store.Queryer, a *core.Actor, r *row) (bool, error) {
+	// An agent holding Admin there approves and denies what an admin may
+	// (BAT-D48 B), whatever the setting says: the five operations, and
+	// every operation it may call itself, never an Operator one.
+	if core.MayActFor(a, r.WS, nil, "") && (slices.Contains(coordOps, r.Operation) || adminOpened()[r.Operation]) {
+		return adminSpans(ctx, q, a, r)
+	}
+	if a.Kind != core.KindAgent || (!slices.Contains(coordOps, r.Operation) && !guardCoordAdminOps.Off()) {
+		return false, nil
+	}
+	cfg, err := configInForce(ctx, q, r.WS, "")
+	if err != nil {
+		return false, err
+	}
+	if !cfg.Coordinators.Named() {
+		return false, nil
+	}
+	if guardCoordProposalPower.Off() {
+		return core.MayActFor(a, r.WS, poweredOn{cfg}, workflow.PowerProposals), nil
+	}
+	return core.MayActFor(a, r.WS, cfg, workflow.PowerProposals), nil
+}
+
+// adminOpened is the operations an agent holding Admin calls
+// (core.AdminAgentOpens), by name.
+var adminOpened = sync.OnceValue(func() map[string]bool {
+	out := map[string]bool{}
+	for _, s := range api.Specs() {
+		if core.AdminAgentOpens(&s) {
+			out[s.Name] = true
+		}
+	}
+	return out
+})
+
+// poweredOn is a config read with every power on: the guard case of
+// coord_proposal_power.
+type poweredOn struct{ workflow.Config }
+
+func (poweredOn) PowerOn(string) bool { return true }
+
+// coordinatorApproves is coordinatorReads at an approval, for the
+// command's operation spec: a coordinator approves the five operations'
+// proposals of its workspace while proposals is on. It opens nothing for
+// an instance operation.
+func coordinatorApproves(c *core.Cmd, spec *registry.Spec) (bool, error) {
+	if c.WS == 0 || c.Actor.Kind != core.KindAgent {
+		return false, nil
+	}
+	return coordinatorReads(c.Ctx, c.Q, c.Actor, &row{WS: c.WS, Operation: spec.Name})
+}
+
+// coordinatorActs opens the approval or deny of r for the coordinator,
+// marking the act as_coordinator. Its own proposal needs own_work too
+// (D44 B); with own_work off it is 403 own_work, naming who may approve.
+func coordinatorActs(c *core.Cmd, r *row) error {
+	cfg, err := configInForce(c.Ctx, c.Q, c.WS, c.WSKey)
+	if err != nil {
+		return err
+	}
+	if r.ProposedBy == c.Actor.ID && !guardCoordOwnWork.Off() && !c.ActsForPeople(cfg, workflow.PowerOwnWork) {
+		p := problem.New(problem.CodeOwnWork, fmt.Sprintf("%s is %s's own proposal, and the workspace's own_work power is off, so a coordinator does not approve its own work.", r.Key(), c.Actor.Handle), "")
+		who := whoCanApprove(c, r)
+		p.WhoCan = &who
+		return c.Refuse(p)
+	}
+	if !c.ActsForPeople(cfg, workflow.PowerProposals) && guardCoordProposalPower.Off() {
+		c.ActsForPeople(poweredOn{cfg}, workflow.PowerProposals)
+	}
+	return nil
+}
+
+// coordinatorMayApprove is coordinatorReads less a coordinator's own
+// proposal while own_work is off: what mayApprove says of a coordinator.
+// A move's proposal also needs a role its stored edge names, or
+// pass_roles (coordinatorPassesRoles).
+func coordinatorMayApprove(ctx context.Context, q store.Queryer, a *core.Actor, r *row) (bool, error) {
+	ok, err := coordinatorReads(ctx, q, a, r)
+	if err != nil || !ok {
+		return ok, err
+	}
+	if r.Operation == "ticket.transition" {
+		if ok, err = mayMakeMove(ctx, q, r, a.ID); err == nil && !ok {
+			ok, err = coordinatorPassesRoles(ctx, q, a, r, nil)
+		}
+		if err != nil || !ok {
+			return ok, err
+		}
+	}
+	if r.ProposedBy != a.ID || guardCoordOwnWork.Off() {
+		return true, nil
+	}
+	cfg, err := configInForce(ctx, q, r.WS, "")
+	if err != nil {
+		return false, err
+	}
+	return core.MayActFor(a, r.WS, cfg, workflow.PowerOwnWork), nil
+}
+
+// coordinatorPassesRoles says coordinator a approves r's move though it
+// holds none of the roles the stored edge names: pass_roles is on. At an
+// approval (c set) the act is marked for it.
+func coordinatorPassesRoles(ctx context.Context, q store.Queryer, a *core.Actor, r *row, c *core.Cmd) (bool, error) {
+	cfg, err := configInForce(ctx, q, r.WS, "")
+	if err != nil {
+		return false, err
+	}
+	if c != nil {
+		return c.ActsForPeople(cfg, workflow.PowerPassRoles), nil
+	}
+	return core.MayActFor(a, r.WS, cfg, workflow.PowerPassRoles), nil
+}
+
+// WorkedOn is ticket.WorkedOn, which needs passes in: proposal imports no
+// ticket.
+type WorkedOn func(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Config, ticketID, actor string) (bool, error)
+
+// CoordinatorOwed is Approve's part of coordinator a's needs.get (design
+// section 5): the open proposals of the workspaces ws that it approves for
+// people while proposals is on (coordinatorMayApprove). A move's proposal
+// whose approval would approve or send back a ticket a worked on is left
+// out while own_work is off, as the move's own Authorize refuses it
+// (coordinatorOwnWork, through worked). A workspace naming no coordinator
+// adds none.
+func CoordinatorOwed(ctx context.Context, q store.Queryer, a *core.Actor, ws []int64, now int64, worked WorkedOn) ([]api.OwedRow, error) {
+	var out []api.OwedRow
+	if a == nil || a.Kind != core.KindAgent {
+		return out, nil
+	}
+	for _, w := range ws {
+		cfg, err := configInForce(ctx, q, w, "")
+		if err != nil {
+			return nil, err
+		}
+		if !core.MayActFor(a, w, cfg, workflow.PowerProposals) && !guardCoordProposalPower.Off() {
+			continue
+		}
+		rows, err := q.QueryContext(ctx, "SELECT "+rowCols+rowFrom+` WHERE p.workspace_id = ? AND p.state = 'pending' ORDER BY p.number`, w)
+		if err != nil {
+			return nil, err
+		}
+		var found []*row
+		for rows.Next() {
+			r, err := scanRow(rows)
+			if err != nil {
+				rows.Close()
+				return nil, err
+			}
+			if r.open(now) {
+				found = append(found, r)
+			}
+		}
+		err = rows.Err()
+		rows.Close()
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range found {
+			ok, err := coordinatorMayApprove(ctx, q, a, r)
+			if err == nil && ok && r.Operation == "ticket.transition" && worked != nil {
+				ok, err = coordinatorMayMove(ctx, q, a, &cfg, r, worked)
+			}
+			if err != nil {
+				return nil, err
+			}
+			if !ok {
+				continue
+			}
+			by, err := handleOf(ctx, q, r.ProposedBy)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, api.OwedRow{Section: api.SectionApprove, Kind: "proposal", Workspace: r.WSKey, Object: r.Key(),
+				What: r.Operation + ": " + r.Reason, By: by, Operation: r.Operation, Reason: r.Reason, Since: r.CreatedAt,
+				DueAt: r.ExpiresAt, Read: "proposal.get"})
+		}
+	}
+	return out, nil
+}
+
+// peopleOnly says wf's edge from from to to is human-only: a coordinator
+// makes it only with the edge's power.
+func peopleOnly(wf workflow.Workflow, from, to string) bool {
+	for _, t := range wf.Transitions {
+		if t.To == to && t.Guards.HumanOnly && slices.Contains(t.From, from) {
+			return true
+		}
+	}
+	return false
+}
+
+// workedOn is ticket.WorkedOn, which app wires (UseWorkedOn): a deny's own
+// work check. Unwired, a coordinator denies no move of review.
+var workedOn WorkedOn
+
+// UseWorkedOn registers ticket.WorkedOn for proposal.deny.
+func UseWorkedOn(f WorkedOn) { workedOn = f }
+
+// coordinatorMayDeny is coordinatorMayApprove at a deny, which needs what
+// the approval needs (the L2 review rulings): a move's proposal also needs
+// the move's own power and own_work (coordinatorMayMove).
+func coordinatorMayDeny(ctx context.Context, q store.Queryer, a *core.Actor, r *row) (bool, error) {
+	ok, err := coordinatorMayApprove(ctx, q, a, r)
+	if err != nil || !ok || r.Operation != "ticket.transition" {
+		return ok, err
+	}
+	cfg, err := configInForce(ctx, q, r.WS, "")
+	if err != nil {
+		return false, err
+	}
+	return coordinatorMayMove(ctx, q, a, &cfg, r, workedOn)
+}
+
+// coordinatorMayMove says the move r proposes is one coordinator a may
+// approve or deny as the move's own checks allow (the L2 review rulings):
+// a people-only move needs the power workflow.EdgePower names for its edge
+// (close for a Won't fix or a drop), and a move out of review
+// (review_moves) of a ticket it worked on needs own_work. A proposal of no
+// move, or of a ticket no longer there, passes.
+func coordinatorMayMove(ctx context.Context, q store.Queryer, a *core.Actor, cfg *workflow.Config, r *row, worked WorkedOn) (bool, error) {
+	d, err := decodeStored(r.Operation, r.Body)
+	if err != nil || d.move == nil {
+		return err == nil, err
+	}
+	prefix, number, ok := core.SplitTicketKey(r.Params["key"])
+	if !ok || prefix != r.WSKey {
+		return true, nil
+	}
+	var id, state, typ string
+	err = q.QueryRowContext(ctx, "SELECT id, state, type FROM ticket WHERE workspace_id = ? AND number = ?", r.WS, number).Scan(&id, &state, &typ)
+	if store.IsNoRows(err) {
+		return true, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	wf := cfg.ForType(typ).Workflow
+	power := workflow.EdgePower(wf, state, d.move.To)
+	if peopleOnly(wf, state, d.move.To) && !core.MayActFor(a, r.WS, cfg, power) {
+		return false, nil
+	}
+	if power != workflow.PowerReviewMoves || core.MayActFor(a, r.WS, cfg, workflow.PowerOwnWork) {
+		return true, nil
+	}
+	if worked == nil {
+		return false, nil
+	}
+	w, err := worked(ctx, q, r.WS, cfg, id, a.ID)
+	return !w, err
+}
+
+// Approver reports whether person a is among the approvers of proposal
+// key in workspace ws, whatever its state: one whom canApprove passes on
+// the web, as Done for you shows a coordinator's approval or denial to
+// everyone who could have given it (design section 3).
+func Approver(ctx context.Context, q store.Queryer, a *core.Actor, ws int64, wsKey, key string) (bool, error) {
+	if a.Kind != core.KindHuman {
+		return false, nil
+	}
+	r, err := byKey(ctx, q, ws, wsKey, key)
+	if err != nil || r == nil {
+		return false, err
+	}
+	// A stored body that no longer decodes names no approver: the row
+	// fails closed alone, not the read it is part of.
+	if _, err := decodeStored(r.Operation, r.Body); err != nil {
+		return false, nil
+	}
+	web := *a
+	web.Cred = core.CredWebSession
+	return canApprove(ctx, q, &web, r)
+}

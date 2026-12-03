@@ -1,0 +1,154 @@
+# Guard cases for claims (slice 3 plan, section 4): each guard switched
+# off, and the API test that must then fail.
+# scripts/guard-check.sh discovers this file.
+#
+# I5: the read of the live claim under the lock and the unique index, each
+# alone sufficient. claim_unique drops the insert's conflict clause and
+# claim_unique_index the migration's index; they go off together.
+#
+# EXPECT ENGINE GUARDS PACKAGE TEST
+pass sqlite claim_lock ./internal/claim TestClaimRace
+pass postgres claim_lock ./internal/claim TestClaimRace
+pass sqlite claim_unique,claim_unique_index ./internal/claim TestClaimRace
+pass postgres claim_unique,claim_unique_index ./internal/claim TestClaimRace
+fail sqlite claim_lock,claim_unique,claim_unique_index ./internal/claim TestClaimRace
+fail postgres claim_lock,claim_unique,claim_unique_index ./internal/claim TestClaimRace
+fail sqlite claim_lock ./internal/claim TestClaimTake
+fail postgres claim_lock ./internal/claim TestClaimTake
+fail sqlite holder_check ./internal/claim TestExpiryAndRenewal
+fail postgres holder_check ./internal/claim TestExpiryAndRenewal
+fail sqlite wip_workspace ./internal/claim TestClaimWIP
+fail postgres wip_workspace ./internal/claim TestClaimWIP
+fail sqlite wip_role ./internal/claim TestClaimWIP
+fail postgres wip_role ./internal/claim TestClaimWIP
+fail sqlite wip_agent ./internal/claim TestClaimWIP
+fail postgres wip_agent ./internal/claim TestClaimWIP
+fail sqlite wip_agents_only ./internal/claim TestClaimWIPAgentsOnly
+fail postgres wip_agents_only ./internal/claim TestClaimWIPAgentsOnly
+#
+# The lease (design 4.1, I15): an agent's summary, field and hand-off
+# writes on a claimed or active ticket need its session's live claim; and
+# requires_claim at stage 10 for its moves.
+fail sqlite lease_writes ./internal/claim TestLeaseGuardsWrites
+fail postgres lease_writes ./internal/claim TestLeaseGuardsWrites
+# The lease guards a ticket's work, not its title or assignees (R292).
+fail sqlite lease_writes ./internal/claim TestLeaseGuardsWorkNotNameOrPeople
+fail postgres lease_writes ./internal/claim TestLeaseGuardsWorkNotNameOrPeople
+#
+# Ruling 20's groups in ready_for=me (plan section 7's ready_unheld and
+# ready_groups): a ticket another session holds is never ready for the
+# caller, and the tickets the caller's session holds come first.
+fail sqlite ready_unheld ./internal/claim TestReadyForMeGroups
+fail postgres ready_unheld ./internal/claim TestReadyForMeGroups
+fail sqlite ready_groups ./internal/claim TestReadyForMeGroups
+fail postgres ready_groups ./internal/claim TestReadyForMeGroups
+fail sqlite requires_claim ./internal/claim TestRequiresClaim
+fail postgres requires_claim ./internal/claim TestRequiresClaim
+#
+# I6 on release, and A4's release rules: only the holder releases; from an
+# active state a hand-off under the claim comes first; parking needs an
+# open wait.
+fail sqlite holder_check ./internal/claim TestReleaseAndPark
+fail postgres holder_check ./internal/claim TestReleaseAndPark
+fail sqlite release_handoff ./internal/claim TestReleaseAndPark
+fail postgres release_handoff ./internal/claim TestReleaseAndPark
+fail sqlite park_wait ./internal/claim TestReleaseAndPark
+fail postgres park_wait ./internal/claim TestReleaseAndPark
+# handoff.write's release and park end the writer's claim after its move.
+fail sqlite handoff_release ./internal/claim TestHandoffRelease
+fail postgres handoff_release ./internal/claim TestHandoffRelease
+#
+# A4's takeover order: authority before the claim read, then health.
+fail sqlite takeover_authority ./internal/claim TestTakeoverOrder
+fail postgres takeover_authority ./internal/claim TestTakeoverOrder
+fail sqlite takeover_health ./internal/claim TestTakeoverOrder
+fail postgres takeover_health ./internal/claim TestTakeoverOrder
+fail sqlite takeover_person_forced ./internal/claim TestPersonTakeoverForced
+fail postgres takeover_person_forced ./internal/claim TestPersonTakeoverForced
+fail sqlite takeover_resume_seen ./internal/claim TestTakeoverOrder
+fail postgres takeover_resume_seen ./internal/claim TestTakeoverOrder
+#
+# I7, I17 and A4's restarts: the reaper's once and its revocation, a close
+# ending the claim, a restart extending the live claims.
+fail sqlite expire_once ./internal/claim TestExpiryOnce
+fail postgres expire_once ./internal/claim TestExpiryOnce
+fail sqlite revoke_dead_session ./internal/claim TestExpiryOnce
+fail postgres revoke_dead_session ./internal/claim TestExpiryOnce
+fail sqlite close_ends_claim ./internal/claim TestEndsClaims
+fail postgres close_ends_claim ./internal/claim TestEndsClaims
+fail sqlite move_ends_claim ./internal/claim TestPersonMoveEndsClaim
+fail postgres move_ends_claim ./internal/claim TestPersonMoveEndsClaim
+fail sqlite restart_extend ./internal/claim TestRestartExtends
+fail postgres restart_extend ./internal/claim TestRestartExtends
+#
+# I17 and design 1.3: the session sweep spares a holder from the unseen rule.
+fail sqlite sweep_spares_holders ./internal/claim TestSweepSparesHolders
+fail postgres sweep_spares_holders ./internal/claim TestSweepSparesHolders
+#
+# Design 1.3: a holder unseen past its idle limit is not refused while its
+# claim is live.
+fail sqlite unseen_spares_holders ./internal/claim TestSweepSparesHolders
+fail postgres unseen_spares_holders ./internal/claim TestSweepSparesHolders
+#
+# A4's runs and idle rules: the idle limit, the 8-hour limit and its bar,
+# and a re-claim continuing its run.
+fail sqlite idle_progress ./internal/claim TestIdleRules
+fail postgres idle_progress ./internal/claim TestIdleRules
+fail sqlite idle_no_change ./internal/claim TestIdleRules
+fail postgres idle_no_change ./internal/claim TestIdleRules
+fail sqlite run_continues ./internal/claim TestIdleRules
+fail postgres run_continues ./internal/claim TestIdleRules
+
+# R109g #5: a ticket wait on a held ticket is owed by its holder in place
+# of its assignees.
+fail sqlite owed_by_holder ./internal/claim TestOwedByHolder
+fail postgres owed_by_holder ./internal/claim TestOwedByHolder
+# Ruling 19 (R275): an item owned by ticket:holder is its ticket's
+# holder's: owed, listed under owner=me, in the digest, and ticked by it.
+fail sqlite item_holder ./internal/claim TestHolderOwes
+fail postgres item_holder ./internal/claim TestHolderOwes
+
+# ticket.list's claimed_by= (slice 3 plan, section 2).
+fail sqlite claimed_by ./internal/claim TestClaimedBy
+fail postgres claimed_by ./internal/claim TestClaimedBy
+# snapshot.get's claims block (appendix C1's claims row; B1-G29).
+fail sqlite snapshot_claims ./internal/claim TestSnapshotClaims
+fail postgres snapshot_claims ./internal/claim TestSnapshotClaims
+fail sqlite claim_flags ./internal/claim TestClaimFlags
+fail postgres claim_flags ./internal/claim TestClaimFlags
+fail sqlite unblocked_ready ./internal/claim TestParkAndUnblock
+fail postgres unblocked_ready ./internal/claim TestParkAndUnblock
+fail sqlite session_end_handoff ./internal/claim TestSessionEndHandoff
+fail postgres session_end_handoff ./internal/claim TestSessionEndHandoff
+#
+# Ruling 7 (R109g #5): the holder joins its ticket's events' audience
+# beside the assignees.
+fail sqlite audience_holder ./internal/claim TestHolderInAudience
+fail postgres audience_holder ./internal/claim TestHolderInAudience
+
+# R367, BAT-135: a claim on an unassigned ticket assigns the claimer, and
+# assign_on_claim false turns it off.
+fail sqlite assign_on_claim ./internal/claim TestAssignOnClaim
+fail postgres assign_on_claim ./internal/claim TestAssignOnClaim
+fail sqlite assign_on_claim_off ./internal/claim TestAssignOnClaim
+fail postgres assign_on_claim_off ./internal/claim TestAssignOnClaim
+# R368: claim.takeover, and a takeover that finds no live claim, assign
+# through the same function.
+fail sqlite assign_on_claim ./internal/claim TestAssignOnTakeover
+fail postgres assign_on_claim ./internal/claim TestAssignOnTakeover
+
+# R367 (BAT-140): the board card's holder, snapshot.get's live claim and
+# ticket.get's agent assignees name the agent's responsible human.
+fail sqlite responsible_beside_agent ./internal/claim TestResponsibleBesideAgent
+fail postgres responsible_beside_agent ./internal/claim TestResponsibleBesideAgent
+# R382, R384: an agent's claim.take without move_to on a backlog or ready
+# ticket warns claimed_unmoved with the move_to that fixes it.
+fail sqlite claim_unmoved_warning ./internal/claim TestClaimTakeWarnsUnmoved
+fail postgres claim_unmoved_warning ./internal/claim TestClaimTakeWarnsUnmoved
+# R384, R389: a hand-off waits a day as handed_off before it is Not moved,
+# keeps handed_off until someone takes it, and a claim taken after it ends
+# the wait.
+fail sqlite claim_flag_handed_off ./internal/claim TestHandedOffWaits
+fail postgres claim_flag_handed_off ./internal/claim TestHandedOffWaits
+fail sqlite handoff_unmoved_untaken ./internal/claim TestHandedOffWaits
+fail postgres handoff_unmoved_untaken ./internal/claim TestHandedOffWaits

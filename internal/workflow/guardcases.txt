@@ -1,0 +1,118 @@
+# Guard cases for the workflow evaluator (plan section 9): each guard
+# switched off, and the unit test that must then fail. The evaluator is pure,
+# so the tests run on made-up facts and no engine. scripts/guard-check.sh
+# discovers this file.
+#
+# EXPECT ENGINE GUARDS PACKAGE TEST
+
+# A move along no edge is refused, listing the allowed targets.
+fail none edge_exists ./internal/workflow TestTransitionNotAllowedListsTargets
+fail none edge_exists ./internal/workflow TestBasicSeedMatchesDesign
+
+# Every missing required field is reported at once.
+fail none required_fields ./internal/workflow TestRequiredFieldsAllReportedAtOnce
+
+# A reopen needs a reason.
+fail none requires_reason ./internal/workflow TestReopenNeedsReason
+
+# Open waits stop the move, listed one by one; only a human in a web
+# session confirms past them.
+fail none no_open_waits ./internal/workflow TestBlockedListsEachWait
+
+# An agent's own open items come before an open wait in stage 10's
+# order (R183).
+fail none settle_items ./internal/workflow TestItemsUnsettledBeforeBlocked
+
+# Open blocker findings, items and questions stop the move; with
+# no_open.items "unverified", so does an item done without evidence (F2).
+fail none no_open_items ./internal/workflow TestNoOpenFindingsBlock
+fail none no_open_findings ./internal/workflow TestNoOpenFindingsBlock
+fail none no_open_questions ./internal/workflow TestNoOpenFindingsBlock
+fail none items_unverified ./internal/workflow TestNoOpenFindingsBlock
+
+# Slice 3 plan, ruling 5: a READY review by an actor that held no claim
+# since the ticket's work began, unless a person on the web confirms past it.
+fail none review_by_other ./internal/workflow TestReviewByOther
+
+# Slice 2a plan, section 4: a required summary field, an agent's summary
+# edit and hand-off, and a full column (ruling R34) are real.
+fail none summary_required ./internal/workflow TestSummaryRequired
+fail none requires_summary_edit ./internal/workflow TestRequiresSummaryEdit
+fail none requires_handoff ./internal/workflow TestRequiresHandoff
+fail none column_wip ./internal/workflow TestColumnWIP
+
+# Ruling R36: a config that predates slice 2a reads with the default
+# severities and grants.
+fail none config_defaults ./internal/workflow TestConfigDefaults
+
+# Validate's work stays bounded on a large config: config.change runs it
+# under the workspace lock.
+fail none validate_bounded ./internal/workflow TestValidateBoundsItsWork
+
+# A move's targets name the edge's allowed_roles (independent review).
+fail none target_roles ./internal/workflow TestNextNamesRoles
+
+# C1 and C2 (finding budgets-02): an edge names at most 20 allowed roles, so
+# a role_not_held refusal is bounded. Engine-agnostic.
+fail none allowed_roles_limit ./internal/workflow TestAllowedRolesLimited
+
+# The independent review of slice 2a: a required text of white space or
+# invisible characters fills nothing. Engine-agnostic.
+fail none visible_text ./internal/workflow TestBlankText
+
+# Slice 2b (section 3; ruling R36): a config that predates slice 2b reads
+# as design 8's seed authority.
+fail none authority_defaults ./internal/workflow TestAuthorityDefaults
+
+# The slice 2b follow-up (section 3; rulings R36, R50 and 10): a config that
+# predates the follow-up reads others_may_answer as on and
+# provisioning_grants as off.
+fail none authority_defaults ./internal/workflow TestFollowupConfigDefaults
+fail none grants_default_off ./internal/workflow TestFollowupConfigDefaults
+
+# Slice 2c (P-06; ruling 29): a state that awaits a human has a human-only
+# edge out that approves.
+fail none approval_no_exit ./internal/workflow TestApprovingEdges
+fail none approval_no_exit ./internal/workflow TestArcApproversNeedExit
+
+# The workflow editor's pure parts (slice 2d plan, sections 2, 4 and 7):
+# changes keyed by state and move; a state map's problems.
+fail none diff_keyed ./internal/workflow TestConfigDiffKeyed
+fail none state_map_required ./internal/workflow TestStateProblems
+fail none remap_terminal ./internal/workflow TestStateProblems
+fail none dead_end_in_use ./internal/workflow TestStateProblems
+
+# Done takes a merge or a result (R208): with neither, the move is refused,
+# naming the sets.
+fail none required_one_of ./internal/workflow TestDoneTakesMergeOrResult
+
+# Validate refuses an empty set, an unknown field, or more than 4 sets of 4.
+fail none required_one_of_valid ./internal/workflow TestValidateRequiredOneOf
+
+# The workflow diff shows a change to a state's sets.
+fail none diff_required_one_of ./internal/workflow TestDiffShowsRequiredOneOf
+
+# Sets that a ticket qualifying before may not fill warn on an occupied state.
+fail none required_one_of_warning ./internal/workflow TestOneOfWarnsOnlyWhenTighter
+
+# The arc workflow is validated as the workflow is; approvers is the arc workflow's alone (B1-G15).
+fail none arc_workflow_valid ./internal/workflow TestArcWorkflowValidated
+fail none approvers_arc_only ./internal/workflow TestArcWorkflowValidated
+
+# Turning agents_may_shape on lowers the floor (BAT-D32).
+fail none floor_shape_switch ./internal/workflow TestFloorChanges
+
+# The coordinator powers (BAT-D46): who is named, a power set off or left
+# to its default, and the power each people-only move needs.
+fail none coord_named ./internal/workflow TestCoordinatorNamed
+fail none coord_power_off ./internal/workflow TestCoordinatorNamed
+fail none coord_power_default ./internal/workflow TestCoordinatorPowerDefaults
+fail none coord_edge_power ./internal/workflow TestCoordinatorPowerDefaults
+# Naming a coordinator, or turning a power on, lowers the floor.
+fail none coord_floor_name ./internal/workflow TestCoordinatorFloor
+fail none coord_floor_power ./internal/workflow TestCoordinatorFloor
+
+# Approve by review (BAT-249): on, every approving state needs its send
+# back move; turning it on or widening it is a floor change.
+fail none approve_by_review_needs_send_back ./internal/workflow TestApproveByReviewValidate
+fail none approve_by_review_web_only ./internal/workflow TestApproveByReviewFloor

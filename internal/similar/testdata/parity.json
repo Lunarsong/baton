@@ -1,0 +1,174 @@
+[
+ {
+  "key": "PA-2",
+  "title": "Gift card total wrong at checkout",
+  "state": "backlog",
+  "type": "bug",
+  "kind": "ticket",
+  "score": 100,
+  "why": [
+   "same error fingerprint",
+   "path checkout/totals.go",
+   "words card, gift, wrong"
+  ]
+ },
+ {
+  "key": "PA-3",
+  "title": "Gift card total wrong at checkout",
+  "state": "backlog",
+  "type": "bug",
+  "kind": "ticket",
+  "score": 100,
+  "why": [
+   "same error fingerprint",
+   "path checkout/totals.go",
+   "words card, gift, wrong"
+  ]
+ },
+ {
+  "key": "PA-4",
+  "title": "Gift card total wrong at checkout",
+  "state": "backlog",
+  "type": "bug",
+  "kind": "ticket",
+  "score": 100,
+  "why": [
+   "same error fingerprint",
+   "path checkout/totals.go",
+   "words card, gift, wrong"
+  ]
+ },
+ {
+  "key": "PA-5",
+  "title": "Gift card total wrong at checkout",
+  "state": "backlog",
+  "type": "bug",
+  "kind": "ticket",
+  "score": 100,
+  "why": [
+   "same error fingerprint",
+   "path checkout/totals.go",
+   "words card, gift, wrong"
+  ]
+ },
+ {
+  "key": "PA-6",
+  "title": "Gift card total wrong at checkout",
+  "state": "backlog",
+  "type": "bug",
+  "kind": "ticket",
+  "score": 100,
+  "why": [
+   "same error fingerprint",
+   "path checkout/totals.go",
+   "words card, gift, wrong"
+  ]
+ },
+ {
+  "key": "PA-7",
+  "title": "Gift card total wrong at checkout",
+  "state": "backlog",
+  "type": "bug",
+  "kind": "ticket",
+  "score": 100,
+  "why": [
+   "same error fingerprint",
+   "path checkout/totals.go",
+   "words card, gift, wrong"
+  ]
+ },
+ {
+  "key": "PA-8",
+  "title": "Gift card total wrong at checkout",
+  "state": "backlog",
+  "type": "bug",
+  "kind": "ticket",
+  "score": 100,
+  "why": [
+   "same error fingerprint",
+   "path checkout/totals.go",
+   "words card, gift, wrong"
+  ]
+ },
+ {
+  "key": "PA-9",
+  "title": "Gift card total wrong at checkout",
+  "state": "backlog",
+  "type": "bug",
+  "kind": "ticket",
+  "score": 100,
+  "why": [
+   "same error fingerprint",
+   "path checkout/totals.go",
+   "words card, gift, wrong"
+  ]
+ },
+ {
+  "key": "PA-10",
+  "title": "Checkout total rounding",
+  "state": "backlog",
+  "type": "bug",
+  "kind": "ticket",
+  "score": 26,
+  "why": [
+   "directory checkout",
+   "words checkout, total"
+  ]
+ },
+ {
+  "key": "PB-1",
+  "title": "Webhook retries flood the delivery queue",
+  "state": "backlog",
+  "type": "bug",
+  "kind": "ticket",
+  "score": 90,
+  "why": [
+   "words delivery, flood, queue"
+  ]
+ },
+ {
+  "key": "PB-2",
+  "title": "Ledger close posts twice",
+  "state": "backlog",
+  "type": "bug",
+  "kind": "ticket",
+  "score": 60,
+  "why": [
+   "same error fingerprint"
+  ]
+ },
+ {
+  "key": "PB-3",
+  "title": "Statement footer overlaps the amounts",
+  "state": "backlog",
+  "type": "bug",
+  "kind": "ticket",
+  "score": 40,
+  "why": [
+   "path ledger/close.go",
+   "path ledger/post.go"
+  ]
+ },
+ {
+  "key": "PB-4",
+  "title": "Nightly export skips archived rows",
+  "state": "backlog",
+  "type": "bug",
+  "kind": "ticket",
+  "score": 30,
+  "why": [
+   "test TestLedgerClose"
+  ]
+ },
+ {
+  "key": "PB-5",
+  "title": "Currency symbol missing on invoices",
+  "state": "backlog",
+  "type": "bug",
+  "kind": "ticket",
+  "score": 5,
+  "why": [
+   "label billing"
+  ]
+ }
+]

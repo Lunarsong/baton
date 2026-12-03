@@ -1,0 +1,61 @@
+== demo on SQLite
+engine: sqlite
+[1] built baton; the server will listen on http://127.0.0.1:27091
+[2] baton serve --demo is ready (sqlite)
+[3] lead completed setup with the link: operator, and admin with role owner of BASIC and PA
+[4] lead created the agent impl-1 and added it to PA as agent, role implementer
+[5] lead added box-a (m_…T414) and box-b (m_…N80Q) for impl-1: two codes and their enrol commands
+[6] baton enroll stored a machine token owner-only on box-a and on box-b (two install ids on one host)
+[7] impl-1 started session s_…7SC2 on box-a and s_…XY6S on box-b
+[8] box-a created PA-7 at version 1 (after the six --demo tickets)
+[9] box-b labelled PA-7 checkout: version 2
+[10] box-a's update from version 1 got 409 version_conflict, naming the change by impl-1 on box-b, session s_…XY6S, as another session's
+      created by impl-1 (implementer) on box-a, session s_…7SC2
+      updated by impl-1 (implementer) on box-b, session s_…XY6S
+[11] event.read attributes each write to its machine and session
+[12] box-b's move to wont-fix got 403 human_only: who_can is a web session, and names lead
+[13] lead made the same move in a web session: 200, recorded as lead (human, web_session)
+[14] lead revoked box-b: its session got 401 session_ended (machine_revoked), its token 401 token_revoked; box-a still reads PA-7
+[15] box-a ended its session; the server exited 0 on SIGTERM
+[16] baton audit verify: every chain verifies (instance 21, BASIC 2, PA 23 events)
+demo passed
+demo sqlite exit 0
+== demo on PostgreSQL
+with-postgres: postgres (PostgreSQL) 17.11 (Homebrew) on port 31286, socket in a temporary directory, -c wal_sync_method=fsync_writethrough
+engine: postgres
+[1] built baton; the server will listen on http://127.0.0.1:27594
+[2] baton serve --demo is ready (postgres)
+[3] lead completed setup with the link: operator, and admin with role owner of BASIC and PA
+[4] lead created the agent impl-1 and added it to PA as agent, role implementer
+[5] lead added box-a (m_…K0RK) and box-b (m_…S880) for impl-1: two codes and their enrol commands
+[6] baton enroll stored a machine token owner-only on box-a and on box-b (two install ids on one host)
+[7] impl-1 started session s_…B3P1 on box-a and s_…79EH on box-b
+[8] box-a created PA-7 at version 1 (after the six --demo tickets)
+[9] box-b labelled PA-7 checkout: version 2
+[10] box-a's update from version 1 got 409 version_conflict, naming the change by impl-1 on box-b, session s_…79EH, as another session's
+      created by impl-1 (implementer) on box-a, session s_…B3P1
+      updated by impl-1 (implementer) on box-b, session s_…79EH
+[11] event.read attributes each write to its machine and session
+[12] box-b's move to wont-fix got 403 human_only: who_can is a web session, and names lead
+[13] lead made the same move in a web session: 200, recorded as lead (human, web_session)
+[14] lead revoked box-b: its session got 401 session_ended (machine_revoked), its token 401 token_revoked; box-a still reads PA-7
+[15] box-a ended its session; the server exited 0 on SIGTERM
+[16] baton audit verify: every chain verifies (instance 21, BASIC 2, PA 23 events)
+demo passed
+demo postgres exit 0
+== soak on SQLite
+soak: world built through the real operations in 0s of fake time: 4 web and 12 agent slots on 4 machines, 24 pool tickets (seed 1)
+soak sqlite: round 1000, 47s, 17668 requests
+soak sqlite: 1000 rounds passed
+soak sqlite exit 0
+{"pass":true,"engine":"sqlite","rounds":1000,"requests":17668,"commits":6513,"requests_per_s":380}
+== soak on PostgreSQL
+with-postgres: postgres (PostgreSQL) 17.11 (Homebrew) on port 48705, socket in a temporary directory, -c wal_sync_method=fsync_writethrough
+soak: world built through the real operations in 0s of fake time: 4 web and 12 agent slots on 4 machines, 24 pool tickets (seed 1)
+soak postgres: round 1000, 38s, 17528 requests
+soak postgres: 1000 rounds passed
+soak postgres exit 0
+{"pass":true,"engine":"postgres","rounds":1000,"requests":17528,"commits":6335,"requests_per_s":476}
+== names check
+skipped: list not available
+names exit 3

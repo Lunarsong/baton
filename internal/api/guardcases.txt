@@ -1,0 +1,19 @@
+# Guard cases for the API contract's HTTP mounting (internal/httpapi/huma.go,
+# plan section 2's Huma settings). The tests live here, in the contract's
+# package, since internal/httpapi's other files belong to the HTTP layer's
+# work package. scripts/guard-check.sh discovers this file.
+#
+# EXPECT ENGINE GUARDS PACKAGE TEST
+
+# CreateHooks = nil: with Huma's default hooks, $schema links appear in the
+# description's schemas (and in the bodies Huma writes itself).
+fail sqlite huma_schema_links ./internal/api TestNoSchemaLinkInResponses
+fail postgres huma_schema_links ./internal/api TestNoSchemaLinkInResponses
+
+# DocsPath = "" and SchemasPath = "": with them set, Huma serves a
+# documentation page that loads remote scripts, and schema files.
+fail none huma_docs_route ./internal/api TestNoDocsRoute
+
+# The slice 2b follow-up (section 4; ruling R57): the human-only floor only
+# grows. With Admin and Operator no longer implying it, the floor shrinks.
+fail none floor_pinned ./internal/api TestFloorSetOnlyGrows

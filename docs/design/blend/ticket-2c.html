@@ -1,0 +1,1006 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>(19) PA-12 · Ticket with waits and items · Blend</title>
+<script src="switcher.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Nunito+Sans:ital,opsz,wght@0,6..12,400..900;1,6..12,400..600&display=swap">
+<link rel="stylesheet" href="palettes/a.css">
+<link rel="stylesheet" href="palettes/b.css">
+<link rel="stylesheet" href="palettes/c.css">
+<link rel="stylesheet" href="palettes/d.css">
+<link rel="stylesheet" href="palettes/f.css">
+<link rel="stylesheet" href="palettes/g.css">
+<link rel="stylesheet" href="palettes/warm.css">
+<link rel="stylesheet" href="blend.css">
+<meta name="description" content="A ticket in the blend with slice 2c's blocks: its links in one line, what it waits on with who owes each and since when, items as real check boxes with what done means, the description's marks told apart from items; then the review step that approving opens, Reject asking its reason, the next approval once approved, the move dialog listing every wait that blocks, the composers for a wait, an item and a link with a cycle refused, Ask with Block this ticket until it is answered, and the row menus: Cancel… or Withdraw… on a wait, Remove on a link and Drop… on an item, each asking first in the kit’s dialog.">
+<style>
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) var(--ticket-side); gap: 28px; align-items: start; margin-top: 20px; }
+  .main-col { display: grid; gap: 20px; min-width: 0; }
+  .side-col { display: grid; gap: 16px; min-width: 0; position: sticky; top: calc(var(--appbar-h) + 16px); }
+  .t-head .t-actions { grid-column: 2; grid-row: 1; }
+  .t-head .facts-row { grid-row: 2; }
+  .t-head .tlinks { grid-column: 1 / -1; grid-row: 3; }
+  /* The description's marks are text: a quiet line says so under it (R65). */
+  .marks-note { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; font-size: 13px; line-height: 18px; color: var(--text-muted); }
+  .marks-note .i { width: 14px; height: 14px; flex: none; }
+  @media (max-width: 999px) {
+    .layout { display: flex; flex-direction: column; align-items: stretch; gap: 16px; }
+    .main-col, .side-col { display: contents; }
+    .o-summary { order: 1; } .o-dec { order: 2; } .o-waits { order: 3; } .o-items { order: 4; }
+    .o-glance { order: 5; } .o-act { order: 6; } .o-details { order: 7; } .o-history { order: 8; }
+  }
+  @media (max-width: 699px) {
+    .t-head .facts-row { grid-row: 2; }
+    .t-head .tlinks { grid-row: 3; }
+    .t-head .t-actions { grid-column: 1; grid-row: 4; }
+    .act-head .chips { margin-left: 0; }
+  }
+
+  /* The mock-up's own stage, not Baton: other states, each in a frame of
+     the window under a note in the system font. */
+  .mock-view { padding: 8px 16px 0; }
+  .mock-view > .mock-cap { max-width: 1240px; margin: 0 auto 14px; padding: 28px 32px 0; border-top: 1px dashed var(--border-strong); font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 14px; line-height: 20px; color: var(--text-muted); }
+  .mock-view > .mock-cap b { color: var(--text); font-weight: 600; }
+  .screen-frame { position: relative; overflow: hidden; border: 1px solid var(--border-strong); border-radius: var(--radius-lg); background: var(--bg); }
+  .screen-frame .appbar { position: relative; }
+  .screen-frame.tall { height: 820px; }
+  .screen-frame .scrim, .screen-frame .sheet, .screen-frame .dialog-layer { position: absolute; }
+  .screen-frame .sheet { border-radius: var(--radius-lg) 0 0 var(--radius-lg); }
+  .h1-like { margin: 0; font-size: var(--text-2xl); line-height: 34px; font-weight: 850; letter-spacing: -0.02em; }
+  .h2-like { margin: 0; font-size: 15px; line-height: 22px; font-weight: 800; }
+  /* A side-column block drawn alone, at the column's width. */
+  .frame-side { width: min(var(--ticket-side), 100%); }
+  .composers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+  .composer-card { display: grid; gap: 12px; padding: 14px 16px 16px; }
+  .composer-card .end { display: flex; justify-content: flex-end; gap: 8px; }
+  .composer-card .notice { max-width: none; }
+  @media (max-width: 999px) { .composers { grid-template-columns: minmax(0, 1fr); } }
+  /* Frames tall enough for the menu drawn open in them. */
+  .frame-links { min-height: 330px; }
+  .frame-items { min-height: 260px; margin-top: 16px; }
+  @media (max-width: 699px) {
+    .mock-view { padding: 8px 0 0; }
+    .mock-view > .mock-cap { padding: 20px 16px 0; }
+    .screen-frame { border-width: 1px 0; border-radius: 0; }
+    .screen-frame.tall { height: 844px; }
+    .screen-frame .sheet { border-radius: 0; }
+    .h1-like { font-size: 22px; line-height: 28px; }
+    .frame-links { min-height: 540px; }
+    .frame-items { min-height: 400px; }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-logo" viewBox="0 0 16 16"><path d="M5 11l6.5-6.5" style="stroke-width:2.2"/><circle cx="4.6" cy="11.4" r="1.5" style="fill:currentColor;stroke:none"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+    <symbol id="i-check" viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7"/></symbol>
+    <symbol id="i-warning" viewBox="0 0 16 16"><path d="M8 2l6.5 11.5h-13z"/><path d="M8 6.5v3M8 11.5v.01"/></symbol>
+    <symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 7.5v3.5M8 5v.01"/></symbol>
+    <symbol id="i-help" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M6.3 6.2a1.8 1.8 0 1 1 2.4 1.7c-.5.2-.7.6-.7 1.1v.3M8 11.5v.01"/></symbol>
+    <symbol id="i-question" viewBox="0 0 16 16"><path d="M2.5 4A1.5 1.5 0 0 1 4 2.5h8A1.5 1.5 0 0 1 13.5 4v6a1.5 1.5 0 0 1-1.5 1.5H7L4 14v-2.5A1.5 1.5 0 0 1 2.5 10z"/><path d="M6.7 5.6a1.4 1.4 0 0 1 2.7.5c0 .9-1.4 1-1.4 1.9M8 9.4v.01"/></symbol>
+    <symbol id="i-user" viewBox="0 0 16 16"><circle cx="8" cy="5.5" r="2.5"/><path d="M3 13.5c.8-2.5 2.7-3.5 5-3.5s4.2 1 5 3.5"/></symbol>
+    <symbol id="i-agent" viewBox="0 0 16 16"><rect x="3" y="5" width="10" height="8" rx="2"/><path d="M8 2.5V5M6 9h.01M10 9h.01"/></symbol>
+    <symbol id="i-host" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="8" rx="1.2"/><path d="M5.5 14h5M8 11v3"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 16 16"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 16 16"><path d="M6 3.5l4.5 4.5L6 12.5"/></symbol>
+    <symbol id="i-chev-down" viewBox="0 0 16 16"><path d="M3.5 6l4.5 4.5L12.5 6"/></symbol>
+    <symbol id="i-chev-up" viewBox="0 0 16 16"><path d="M3.5 10l4.5-4.5 4.5 4.5"/></symbol>
+    <symbol id="i-updown" viewBox="0 0 16 16"><path d="M5 6l3-3 3 3M5 10l3 3 3-3"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></symbol>
+    <symbol id="i-fork" viewBox="0 0 16 16"><path d="M8 14V9L4 4.5M8 9l4-4.5M4 4.5h2.5M4 4.5V7M12 4.5H9.5M12 4.5V7"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 16 16"><path d="M6 4v8M10 4v8"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 16 16"><path d="M10.5 2.5l3 3L6 13H3v-3z"/></symbol>
+    <symbol id="i-dots" viewBox="0 0 16 16"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01" stroke-width="2.4"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 16 16"><path d="M2.5 3.5h11L9.5 8.5v4l-3 1v-5z"/></symbol>
+    <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/></symbol>
+    <symbol id="i-note" viewBox="0 0 16 16"><path d="M4 2.5h5.5l3 3v8H4z"/><path d="M6.5 8h4M6.5 10.5h3"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 16 16"><path d="M3.5 14V2.5M3.5 3h8l-1.5 3 1.5 3h-8"/></symbol>
+    <symbol id="i-reply" viewBox="0 0 16 16"><path d="M6.5 4L3 7.5 6.5 11"/><path d="M3 7.5h6.5a3.5 3.5 0 0 1 3.5 3.5v1.5"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 16 16"><path d="M8 2l5 2v4c0 3-2.2 5-5 6-2.8-1-5-3-5-6V4z"/><path d="M5.8 8.2l1.6 1.6 3-3.2"/></symbol>
+    <symbol id="i-handoff" viewBox="0 0 16 16"><path d="M2.5 8h8M7.5 5l3 3-3 3M13.5 3v10"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 16 16"><path d="M5.5 3.5l-3 3 3 3"/><path d="M2.5 6.5h7a3.5 3.5 0 0 1 0 7H7"/></symbol>
+    <symbol id="i-close" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
+    <symbol id="i-link" viewBox="0 0 16 16"><path d="M7 9a3 3 0 0 0 4.2 0l2-2A3 3 0 0 0 9 2.8l-.8.8"/><path d="M9 7a3 3 0 0 0-4.2 0l-2 2A3 3 0 0 0 7 13.2l.8-.8"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 16 16"><rect x="2" y="3.5" width="12" height="9" rx="1.5"/><path d="M2.5 4.5L8 9l5.5-4.5"/></symbol>
+    <symbol id="i-star" viewBox="0 0 16 16"><path d="M8 2.2l1.8 3.7 4 .6-2.9 2.8.7 4L8 11.4l-3.6 1.9.7-4L2.2 6.5l4-.6z"/></symbol>
+    <symbol id="i-open" viewBox="0 0 16 16"><path d="M9 2.5h4.5V7M13.5 2.5L7.5 8.5"/><path d="M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 16 16"><path d="M2.5 5.5h10M10 3l2.5 2.5L10 8M13.5 10.5h-10M6 8l-2.5 2.5L6 13"/></symbol>
+    <symbol id="s-backlog" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 1.6"/></symbol>
+    <symbol id="s-ready" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="s-active" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 1.5A4.5 4.5 0 0 1 6 10.5z" fill="currentColor"/></symbol>
+    <symbol id="s-review" viewBox="0 0 12 12"><path d="M6 1.2l4.8 4.8L6 10.8 1.2 6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M6 3.8L8.2 6 6 8.2 3.8 6z" fill="currentColor"/></symbol>
+    <symbol id="s-done" viewBox="0 0 12 12"><circle cx="6" cy="6" r="5" fill="currentColor"/><path d="M3.6 6.2l1.6 1.6 3.2-3.4" fill="none" style="stroke:var(--surface)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="s-closed" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3 9L9 3" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="p-urgent" viewBox="0 0 12 12"><g fill="currentColor"><rect x="1" y="9" width="2" height="2" rx=".5"/><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5"/></g></symbol>
+    <symbol id="p-high" viewBox="0 0 12 12"><g fill="currentColor"><rect x="1" y="9" width="2" height="2" rx=".5"/><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/></g><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5" style="fill:var(--border)"/></symbol>
+    <symbol id="p-normal" viewBox="0 0 12 12"><g fill="currentColor"><rect x="1" y="9" width="2" height="2" rx=".5"/><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/></g><g style="fill:var(--border)"><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5"/></g></symbol>
+    <symbol id="p-low" viewBox="0 0 12 12"><rect x="1" y="9" width="2" height="2" rx=".5" fill="currentColor"/><g style="fill:var(--border)"><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5"/></g></symbol>
+    <symbol id="i-inbox" viewBox="0 0 16 16"><path d="M2.5 9.5L4.2 3.5h7.6l1.7 6v3a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z"/><path d="M2.5 9.5h3l1 1.5h3l1-1.5h3"/></symbol>
+    <symbol id="i-layout" viewBox="0 0 16 16"><rect x="2" y="2.5" width="12" height="11" rx="1.5"/><path d="M2 5.5h12M6.5 5.5v8"/></symbol>
+    <symbol id="i-unlock" viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 4.8-1"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 16 16"><path d="M1.8 8S4 3.8 8 3.8 14.2 8 14.2 8 12 12.2 8 12.2 1.8 8 1.8 8z"/><circle cx="8" cy="8" r="2"/></symbol>
+    <symbol id="i-list" viewBox="0 0 16 16"><path d="M6.5 4.5h7M6.5 8h7M6.5 11.5h7"/><path d="M2.5 4.2l.9.9 1.6-1.7M2.5 7.7l.9.9 1.6-1.7"/><rect x="2.6" y="10.6" width="2.2" height="2.2" rx=".5"/></symbol>
+    <symbol id="i-pr" viewBox="0 0 16 16"><circle cx="4.5" cy="3.5" r="1.5"/><circle cx="4.5" cy="12.5" r="1.5"/><circle cx="11.5" cy="12.5" r="1.5"/><path d="M4.5 5v6M11.5 11V6.5a2 2 0 0 0-2-2H7.5M9 3l-1.5 1.5L9 6"/></symbol>
+    <symbol id="i-parent" viewBox="0 0 16 16"><path d="M4 2.5v6.5a2 2 0 0 0 2 2h7.5"/><path d="M10.5 8.5l3 2.5-3 2.5"/></symbol>
+  </defs>
+</svg>
+
+<header class="appbar">
+  <a class="brand" href="needs.html" aria-label="Baton: Needs me"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: PA · Project A"><span class="ws-tile">PA</span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main">
+    <a href="needs.html" title="2 to decide · 8 to approve · 2 to answer · 4 to unblock · 3 to check">Needs me <span class="count on">19</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board-2c.html">Board</a>
+    <a href="team.html">Team</a>
+    <a href="#">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="#">Grants</a>
+    <a href="#">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs.html" title="2 to decide · 8 to approve · 2 to answer · 4 to unblock · 3 to check" aria-label="Needs me: 19 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">19</span></a>
+  <button class="btn ghost btn-icon wide-only" type="button" aria-label="Keyboard shortcuts (?)"><svg class="i i-18"><use href="#i-help"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</header>
+
+<main class="page narrow" id="main">
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="board-2c.html">Project A</a><svg class="i"><use href="#i-chev"/></svg><a href="board-2c.html">Board</a><svg class="i"><use href="#i-chev"/></svg><span aria-current="page">PA-12</span></nav>
+
+  <header class="t-head">
+    <h1 class="t-title" tabindex="-1" title="Let discount codes stack with gift cards at checkout">Let discount codes stack with gift cards at checkout</h1>
+    <div class="t-actions">
+      <button class="btn" type="button" aria-haspopup="dialog"><svg class="i i-14"><use href="#i-question"/></svg>Ask…</button>
+      <button class="btn" type="button"><svg class="i i-14"><use href="#i-pencil"/></svg>Edit<kbd>E</kbd></button>
+      <button class="btn primary" type="button" aria-haspopup="menu">Move<svg class="i i-14"><use href="#i-chev-down"/></svg><kbd>M</kbd></button>
+    </div>
+    <div class="facts-row"><div class="facts">
+      <span class="fgrp"><span class="state"><svg class="shape c-active" aria-hidden="true"><use href="#s-active"/></svg>in-progress</span><span class="prio"><span class="prio-bars"><svg aria-hidden="true"><use href="#p-high"/></svg></span>high</span><span>feature</span></span>
+      <span class="fgrp"><span class="who"><span class="av agent">I1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-1</span><span class="agent-tag">Agent</span></span><span class="who"><span class="av person">L</span><span class="h">lead</span></span></span>
+      <span class="fgrp"><span class="faint">Summary updated 4 min ago</span><span class="live" style="padding:0">Live</span></span>
+    </div></div>
+    <!-- Its links in one line: parent, children, what it blocks, links. -->
+    <p class="tlinks"><svg class="i i-14"><use href="#i-parent"/></svg><span class="tl">Child of <a class="key" href="#">PA-3</a></span><span class="tl"><a href="#">2 children</a></span><span class="tl">blocks <a class="key" href="board-2c.html">PA-13</a></span><span class="tl">relates to <a class="key" href="#">PA-14</a></span><span class="tl"><a href="#" target="_blank" rel="noopener noreferrer nofollow">pull request<svg class="i i-12" aria-hidden="true" style="margin-left:3px"><use href="#i-open"/></svg><span class="sr-only"> on git.example.org (opens in a new tab)</span></a></span><button class="btn ghost sm" type="button" aria-haspopup="dialog"><svg class="i i-14"><use href="#i-plus"/></svg>Link</button><span class="rmenu"><button class="btn ghost sm btn-icon" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More for the links: remove one"><svg class="i i-14"><use href="#i-dots"/></svg></button></span></p>
+  </header>
+
+  <div class="layout">
+    <div class="main-col">
+      <section class="panel summary o-summary" aria-label="Summary">
+        <div class="srow"><span class="eyebrow">Goal</span><div class="v cut"><div class="txt cl2">A discount code and gift cards work on the same order: the code comes off first, and gift cards pay what is left.</div><button class="more m-only" type="button" aria-expanded="false"><svg class="i"><use href="#i-chev"/></svg>Show more</button></div></div>
+        <div class="srow"><span class="eyebrow">Status</span><div class="v"><div class="cl3">The code applies before gift cards and is capped at 50%. Waiting on PA-D7 for whether codes stack at all.</div></div></div>
+        <div class="srow"><span class="eyebrow">Next step</span><div class="v"><div class="txt next"><svg class="i i-14"><use href="#i-arrow"/></svg><span class="cl2">Once PA-D7 is answered, show both on the receipt, code first.</span></div></div></div>
+        <!-- The description's [ ] and [x] are marks in its text, never
+             controls; the line under it says so and points at the items. -->
+        <div class="srow"><span class="eyebrow">Description</span><div class="v cut"><div class="txt">
+          <div class="prose compact text-marks">
+            <p>Support asked for this after two refused orders. Before it ships:</p>
+            <ul><li><span data-task="done">[x]</span>Read the terms page on gift cards</li><li><span data-task="open">[ ]</span>Ask support which carts were refused</li></ul>
+          </div>
+          <p class="marks-note"><svg class="i"><use href="#i-info"/></svg>These marks are part of the text. The ticket’s items, which can be ticked, are under Items.</p>
+        </div></div></div>
+        <div class="summary-foot"><svg class="i i-14"><use href="#i-agent"/></svg>Summary by impl-1 · 4 min ago · revision 5</div>
+      </section>
+
+      <!-- Items: real check boxes, what done means under each, the owner at
+           the end; six lines, then a count (C4). -->
+      <section class="panel o-items" aria-labelledby="items-h">
+        <div class="panel-head"><svg class="i i-14"><use href="#i-list"/></svg><h2 id="items-h">Items</h2><span class="count">3/7</span><span class="end"><button class="btn ghost sm" type="button"><svg class="i i-14"><use href="#i-plus"/></svg>Add item</button></span></div>
+        <ul class="items">
+          <li class="item"><label class="check"><input type="checkbox" checked><span class="box"></span><span class="item-t">Apply the code before gift cards</span></label><span class="item-when">Done when: the cart test for a code, then a gift card, passes</span><span class="item-end"><span class="av av-20 agent">I1<svg class="bot"><use href="#i-agent"/></svg></span>impl-1</span><span class="rmenu"><button class="btn ghost sm btn-icon" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More for the item: Apply the code before gift cards"><svg class="i i-14"><use href="#i-dots"/></svg></button></span></li>
+          <li class="item"><label class="check"><input type="checkbox" checked><span class="box"></span><span class="item-t">Cap the code at 50% of the order</span></label><span class="item-when">Done when: a 60% code on an order of 100 takes off 50</span><span class="item-end"><span class="badge warning" title="An agent ticked it without evidence">done · no evidence</span><span class="av av-20 agent">I1<svg class="bot"><use href="#i-agent"/></svg></span>impl-1</span><span class="rmenu"><button class="btn ghost sm btn-icon" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More for the item: Cap the code at 50% of the order"><svg class="i i-14"><use href="#i-dots"/></svg></button></span></li>
+          <li class="item"><label class="check"><input type="checkbox"><span class="box"></span><span class="item-t">Show both on the receipt, code first</span></label><span class="item-when">Done when: the receipt snapshot shows both lines</span><span class="item-end"><span class="av av-20 agent">I1<svg class="bot"><use href="#i-agent"/></svg></span>impl-1</span><span class="rmenu"><button class="btn ghost sm btn-icon" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More for the item: Show both on the receipt, code first"><svg class="i i-14"><use href="#i-dots"/></svg></button></span></li>
+          <li class="item"><label class="check"><input type="checkbox"><span class="box"></span><span class="item-t">Check the cap’s tests</span></label><span class="item-end">role reviewer</span><span class="rmenu"><button class="btn ghost sm btn-icon" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More for the item: Check the cap’s tests"><svg class="i i-14"><use href="#i-dots"/></svg></button></span></li>
+        </ul>
+        <p class="panel-foot"><a href="#">3 more items · 1 done</a></p>
+      </section>
+
+      <section class="o-act" aria-labelledby="activity">
+        <div class="act-head">
+          <h2 id="activity">Activity</h2>
+          <span class="total">9 entries</span>
+          <div class="chips" role="group" aria-label="Show">
+            <button class="chip" type="button" aria-pressed="true">All <span class="n">9</span></button>
+            <button class="chip" type="button" aria-pressed="false">Notes <span class="n">4</span></button>
+            <button class="chip" type="button" aria-pressed="false">Questions <span class="n">2</span></button>
+            <button class="chip" type="button" aria-pressed="false">Findings <span class="n">1</span></button>
+            <button class="chip" type="button" aria-pressed="false">Evidence <span class="n">2</span></button>
+            <button class="btn ghost sm" type="button" aria-haspopup="dialog"><svg class="i i-14"><use href="#i-filter"/></svg>Filter</button>
+          </div>
+        </div>
+        <ol class="feed" aria-label="Entries, oldest first">
+          <li class="entry" id="q-pa12">
+            <span class="rail" aria-hidden="true"><svg class="i i-14"><use href="#i-question"/></svg></span>
+            <article class="panel ecard">
+              <div class="ehead"><span class="who"><span class="av av-20 agent">R1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">rev-1</span></span><span class="agent-tag">Agent</span><span class="etype">Question</span><span class="badge outline">open</span><time>2 h ago</time><button class="btn ghost sm btn-icon emenu" type="button" aria-haspopup="menu" aria-label="More for the question of 2 h ago"><svg class="i i-14"><use href="#i-dots"/></svg></button></div>
+              <div class="ebody"><p>Is the 50% cap per order, or per discount code?</p></div>
+              <div class="erefs"><span>to no one named · it waits on you, as you are assigned</span></div>
+              <div class="eacts"><button class="btn sm" type="button"><svg class="i i-14"><use href="#i-reply"/></svg>Reply</button></div>
+            </article>
+          </li>
+          <li class="entry">
+            <span class="rail" aria-hidden="true"><svg class="i i-14"><use href="#i-pencil"/></svg></span>
+            <div class="panel composer"><label class="sr-only" for="c-text">New entry</label><textarea class="textarea" id="c-text" rows="2" placeholder="Add a note. Markdown works."></textarea>
+              <div class="composer-bar"><label class="sr-only" for="c-type">Entry type</label><select class="select" id="c-type"><option>Note</option><option>Question</option></select><span class="keyhint"><kbd>⌘</kbd><kbd>Enter</kbd> to post</span><button class="btn sm" type="button">Post</button></div>
+            </div>
+          </li>
+        </ol>
+      </section>
+
+      <button class="fold o-history" type="button" aria-expanded="false"><svg class="i i-14"><use href="#i-chev"/></svg>History · 7 changes</button>
+    </div>
+
+    <aside class="side-col" aria-label="Waits, decisions, at a glance and details">
+      <!-- What it waits on, one line a row (C4: four rows, then the
+           count): the kind, what it waits on, cut first, then who owes it
+           and since when, kept whole, and its action. A row opens in place
+           to its whole words; the count opens the rest in place. -->
+      <section class="panel o-waits" aria-labelledby="waits-h">
+        <div class="panel-head"><svg class="i i-14"><use href="#i-pause"/></svg><h2 id="waits-h">Waits</h2><span class="count">5</span><span class="end"><button class="btn ghost sm" type="button" aria-haspopup="dialog"><svg class="i i-14"><use href="#i-plus"/></svg>Add</button></span></div>
+        <ul class="wlist one">
+          <li class="wrow"><button class="wrow-open" type="button" aria-expanded="false" aria-label="The decision wait on PA-D7: show all of it"><svg class="i"><use href="#i-chev"/></svg></button><span class="kind">Decision</span><a class="key" href="decision.html">PA-D7</a><span class="wby"><span class="wverb">waiting on </span>pat · 12 min</span><span class="rmenu"><button class="btn ghost sm btn-icon" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More for the decision wait on PA-D7"><svg class="i i-14"><use href="#i-dots"/></svg></button></span></li>
+          <li class="wrow"><button class="wrow-open" type="button" aria-expanded="false" aria-label="The wait on you: show all of it"><svg class="i"><use href="#i-chev"/></svg></button><span class="kind">Person</span><span class="wt">you: confirm the rounding rule for the cap</span><span class="wby"><span class="wverb">owed by </span>you · 1 h</span><button class="btn sm wrow-act" type="button">Close</button><span class="rmenu"><button class="btn ghost sm btn-icon" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More for the wait on you"><svg class="i i-14"><use href="#i-dots"/></svg></button></span></li>
+          <li class="wrow"><button class="wrow-open" type="button" aria-expanded="false" aria-label="The ticket wait on PA-11: show all of it"><svg class="i"><use href="#i-chev"/></svg></button><span class="kind">Ticket</span><a class="key" href="board-2c.html">PA-11</a><span class="wby"><span class="wverb">owed by </span>impl-1, rev-1 · 2 h</span><span class="rmenu"><button class="btn ghost sm btn-icon" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More for the ticket wait on PA-11"><svg class="i i-14"><use href="#i-dots"/></svg></button></span></li>
+          <li class="wrow"><button class="wrow-open" type="button" aria-expanded="false" aria-label="The wait on role reviewer: show all of it"><svg class="i"><use href="#i-chev"/></svg></button><span class="kind">Role</span><span class="wt">reviewer: name the cap in the terms page</span><span class="wby"><span class="wverb">owed by </span>role reviewer · 30 min</span><span class="rmenu"><button class="btn ghost sm btn-icon" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More for the wait on role reviewer"><svg class="i i-14"><use href="#i-dots"/></svg></button></span></li>
+        </ul>
+        <p class="wmore"><button class="link-btn" type="button" aria-expanded="false">1 more: a question, owed by you<svg class="i i-14"><use href="#i-chev-down"/></svg></button></p>
+      </section>
+
+      <section class="panel o-dec" aria-labelledby="decisions">
+        <div class="panel-head"><svg class="i i-14"><use href="#i-fork"/></svg><h2 id="decisions">Decisions</h2><span class="count">1</span><span class="end"><button class="btn ghost sm" type="button"><svg class="i i-14"><use href="#i-plus"/></svg>Ask</button></span></div>
+        <div class="dec">
+          <div class="dec-top"><a class="key" href="decision.html">PA-D7</a><span class="badge outline">open</span><span class="badge">waiting on pat</span></div>
+          <p class="dec-q">Should discount codes stack with gift cards at checkout?</p>
+          <div class="dec-meta">impl-1 asked pat · 12 min ago · escalates Fri 17:00</div>
+        </div>
+      </section>
+
+      <section class="panel o-glance" aria-label="At a glance">
+        <a class="glance-row" href="#activity"><svg class="i i-14"><use href="#i-flag"/></svg>Findings<span class="v">None open</span></a>
+        <a class="glance-row" href="#activity"><svg class="i i-14"><use href="#i-question"/></svg>Questions<span class="v">1 open · 1 answered</span></a>
+        <a class="glance-row" href="#activity"><svg class="i i-14"><use href="#i-shield"/></svg>Evidence<span class="v">2 current</span></a>
+        <a class="glance-row" href="#activity"><svg class="i i-14"><use href="#i-handoff"/></svg>Hand-off<span class="v">lead to impl-1 · 2 d</span></a>
+      </section>
+
+      <section class="panel o-details" aria-labelledby="details">
+        <div class="panel-head"><h2 id="details">Details</h2><span class="end"><button class="btn ghost sm" type="button">Edit</button></span></div>
+        <div style="padding:6px 0 8px">
+          <div class="detail-row"><span class="k">Labels</span><span class="v"><span class="lab">checkout</span><span class="lab">pricing</span></span></div>
+          <div class="detail-row"><span class="k">Parent</span><span class="v"><a class="key" href="#">PA-3</a> Gift cards at checkout</span></div>
+          <div class="detail-row"><span class="k">Children</span><span class="v"><a class="key" href="#">PA-29</a> <a class="key" href="#">PA-30</a></span></div>
+          <div class="detail-row"><span class="k">Created</span><span class="v">by lead · 12 Oct</span></div>
+        </div>
+      </section>
+    </aside>
+  </div>
+</main>
+
+<!-- The mock-up's own stage, not part of Baton. -->
+<section class="mock-view" aria-label="Mock-up: a wait opened in place">
+  <p class="mock-cap"><b>A wait opened in place.</b> Each wait is one line in the side column, four of them then the count (C4): what it waits on is cut first, so who owes it and since when always show. A row opens in place to its whole words: who added it, who it is owed to, and what closes it. The count opens the rest in place.</p>
+  <div class="screen-frame">
+    <div class="page narrow">
+      <section class="panel o-waits frame-side" aria-labelledby="waits-h2">
+        <div class="panel-head"><svg class="i i-14"><use href="#i-pause"/></svg><p class="h2-like" id="waits-h2">Waits</p><span class="count">5</span><span class="end"><button class="btn ghost sm" type="button" aria-haspopup="dialog"><svg class="i i-14"><use href="#i-plus"/></svg>Add</button></span></div>
+        <ul class="wlist one">
+          <li class="wrow"><button class="wrow-open" type="button" aria-expanded="false" aria-label="The decision wait on PA-D7: show all of it"><svg class="i"><use href="#i-chev"/></svg></button><span class="kind">Decision</span><a class="key" href="decision.html">PA-D7</a><span class="wby"><span class="wverb">waiting on </span>pat · 12 min</span><span class="rmenu"><button class="btn ghost sm btn-icon" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More for the decision wait on PA-D7"><svg class="i i-14"><use href="#i-dots"/></svg></button></span></li>
+          <li class="wrow"><button class="wrow-open" type="button" aria-expanded="true" aria-label="The wait on you: show less"><svg class="i"><use href="#i-chev"/></svg></button><span class="kind">Person</span><span class="wt">you: confirm the rounding rule for the cap</span><span class="wby"><span class="wverb">owed by </span>you · 1 h</span><button class="btn sm wrow-act" type="button">Close</button><span class="rmenu"><button class="btn ghost sm btn-icon" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More for the wait on you"><svg class="i i-14"><use href="#i-dots"/></svg></button></span><p class="wrow-full"><b>Confirm the rounding rule for the cap.</b> Owed by you · added by impl-1, which it is owed to · since 09:40, 1&nbsp;h ago</p></li>
+          <li class="wrow"><button class="wrow-open" type="button" aria-expanded="true" aria-label="The ticket wait on PA-11: show less"><svg class="i"><use href="#i-chev"/></svg></button><span class="kind">Ticket</span><a class="key" href="board-2c.html">PA-11</a><span class="wby"><span class="wverb">owed by </span>impl-1, rev-1 · 2 h</span><span class="rmenu"><button class="btn ghost sm btn-icon" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More for the ticket wait on PA-11"><svg class="i i-14"><use href="#i-dots"/></svg></button></span><p class="wrow-full"><b>PA-11 Apply discount codes before tax.</b> Owed by its assignees, impl-1 and rev-1 · closes when PA-11 is done · since 08:50, 2&nbsp;h ago</p></li>
+          <li class="wrow"><button class="wrow-open" type="button" aria-expanded="false" aria-label="The wait on role reviewer: show all of it"><svg class="i"><use href="#i-chev"/></svg></button><span class="kind">Role</span><span class="wt">reviewer: name the cap in the terms page</span><span class="wby"><span class="wverb">owed by </span>role reviewer · 30 min</span><span class="rmenu"><button class="btn ghost sm btn-icon" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More for the wait on role reviewer"><svg class="i i-14"><use href="#i-dots"/></svg></button></span></li>
+        </ul>
+        <p class="wmore"><button class="link-btn" type="button" aria-expanded="false">1 more: a question, owed by you<svg class="i i-14"><use href="#i-chev-down"/></svg></button></p>
+      </section>
+    </div>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: a ticket waiting for your approval">
+  <p class="mock-cap"><b>A ticket waiting for your approval</b> says so under its title, for how long and who moved it there. Its one primary, Review and approve, opens the review step; Move steps back (R92).</p>
+  <div class="screen-frame">
+    <div class="appbar">
+  <a class="brand" href="needs.html" aria-label="Baton: Needs me"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: PA · Project A"><span class="ws-tile">PA</span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main (approval call)">
+    <a href="needs.html" title="2 to decide · 8 to approve · 2 to answer · 4 to unblock · 3 to check">Needs me <span class="count on">19</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board-2c.html">Board</a>
+    <a href="team.html">Team</a>
+    <a href="#">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="#">Grants</a>
+    <a href="#">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs.html" title="2 to decide · 8 to approve · 2 to answer · 4 to unblock · 3 to check" aria-label="Needs me: 19 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">19</span></a>
+  <button class="btn ghost btn-icon wide-only" type="button" aria-label="Keyboard shortcuts (?)"><svg class="i i-18"><use href="#i-help"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</div>
+    <div class="page narrow">
+      <nav class="crumbs" aria-label="Breadcrumb (approval call)"><a href="board-2c.html">Project A</a><svg class="i"><use href="#i-chev"/></svg><a href="board-2c.html">Board</a><svg class="i"><use href="#i-chev"/></svg><span aria-current="page">PA-9</span></nav>
+      <div class="t-head">
+        <p class="h1-like">Gift card codes in the order email</p>
+        <div class="t-actions">
+          <button class="btn" type="button"><svg class="i i-14"><use href="#i-question"/></svg>Ask…</button>
+          <button class="btn" type="button"><svg class="i i-14"><use href="#i-pencil"/></svg>Edit<kbd>E</kbd></button>
+          <button class="btn" type="button" aria-haspopup="menu">Move<svg class="i i-14"><use href="#i-chev-down"/></svg><kbd>M</kbd></button>
+        </div>
+        <div class="facts-row"><div class="facts">
+          <span class="fgrp"><span class="state"><svg class="shape c-review" aria-hidden="true"><use href="#s-review"/></svg>awaiting-approval</span><span class="prio"><span class="prio-bars"><svg aria-hidden="true"><use href="#p-normal"/></svg></span>normal</span><span>feature</span></span>
+          <span class="fgrp"><span class="who"><span class="av agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-2</span><span class="agent-tag">Agent</span></span><span class="who"><span class="av person">L</span><span class="h">lead</span></span></span>
+        </div></div>
+      </div>
+      <section class="call" aria-label="Waiting for your approval">
+        <span class="call-icon" aria-hidden="true"><svg class="i"><use href="#i-shield"/></svg></span>
+        <div class="call-text"><p class="h2-like">Waiting for your approval</p><p>For 2 days; rev-1 moved it here. Review the work, then approve or reject it.</p></div>
+        <div class="call-acts"><a class="btn primary" href="#review">Review and approve</a></div>
+      </section>
+    </div>
+  </div>
+</section>
+
+<section class="mock-view" id="review" aria-label="Mock-up: the review step">
+  <p class="mock-cap"><b>The review step.</b> Every way to approve a ticket opens it: the Approve row on Needs me or Decide, the board’s chip, a drop or a pick onto approved, the ticket’s own call, and a <code>?move=approved</code> link (ruling 27). Opening it sends nothing. It shows the work: what was filled on entry, the review, open findings, links with the pull request first, the latest evidence and hand-off, and what else blocks the move. Approve is its one primary; Reject… asks why (R92). The ticket is one click away.</p>
+  <div class="screen-frame tall">
+    <div class="appbar">
+  <a class="brand" href="needs.html" aria-label="Baton: Needs me"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: PA · Project A"><span class="ws-tile">PA</span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main (review step)">
+    <a href="needs.html" title="2 to decide · 8 to approve · 2 to answer · 4 to unblock · 3 to check">Needs me <span class="count on">19</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board-2c.html">Board</a>
+    <a href="team.html">Team</a>
+    <a href="#">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="#">Grants</a>
+    <a href="#">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs.html" title="2 to decide · 8 to approve · 2 to answer · 4 to unblock · 3 to check" aria-label="Needs me: 19 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">19</span></a>
+  <button class="btn ghost btn-icon wide-only" type="button" aria-label="Keyboard shortcuts (?)"><svg class="i i-18"><use href="#i-help"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</div>
+    <div class="page narrow" aria-hidden="true">
+      <nav class="crumbs"><a href="board-2c.html">Project A</a><svg class="i"><use href="#i-chev"/></svg><a href="board-2c.html">Board</a><svg class="i"><use href="#i-chev"/></svg><span>PA-9</span></nav>
+      <div class="t-head"><p class="h1-like">Gift card codes in the order email</p></div>
+      <section class="call">
+        <span class="call-icon"><svg class="i"><use href="#i-shield"/></svg></span>
+        <div class="call-text"><p class="h2-like">Waiting for your approval</p><p>For 2 days. Review the work, then approve or reject it.</p></div>
+        <div class="call-acts"><span class="btn primary">Review and approve</span></div>
+      </section>
+    </div>
+    <div class="scrim" aria-hidden="true"></div>
+    <div class="sheet review" role="dialog" aria-modal="true" aria-labelledby="rv1-title">
+      <header class="sheet-head">
+        <div class="rv-kick"><a class="open-full" href="ticket.html"><span class="key">PA-9</span>Open the ticket<svg class="i i-12"><use href="#i-open"/></svg></a><span class="rv-ws"><span class="ws-tile sm" aria-hidden="true">PA</span>Project A</span></div>
+        <h2 id="rv1-title">Gift card codes in the order email</h2>
+        <button class="btn ghost btn-icon close" type="button" aria-label="Close the review"><svg class="i"><use href="#i-close"/></svg></button>
+      </header>
+      <div class="sheet-body">
+          <p class="rv-what">Approve moves PA-9 from awaiting-approval to approved. It has waited 2 days; rev-1 moved it here.</p>
+          <section class="rv-sec" aria-label="Filled on entry">
+            <h3><svg class="i"><use href="#i-pencil"/></svg>Filled on entry</h3>
+            <dl class="rv-dl">
+              <dt>Head revision</dt><dd><span class="mono">9c41e7a</span></dd>
+              <dt>Verification</dt><dd>Snapshot tests for both order email templates: 14 passed.</dd>
+            </dl>
+          </section>
+          <section class="rv-sec" aria-label="The review">
+            <h3><svg class="i"><use href="#i-shield"/></svg>The review</h3>
+            <div class="rv-box">
+              <div class="rv-by"><span class="who"><span class="av av-20 agent">R1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">rev-1</span></span><span class="agent-tag">Agent</span><span>2 days ago</span></div>
+              <p><b>Approve, with one minor finding open.</b> The HTML email masks the code as PA-D8 says; the plain-text one does not yet.</p>
+            </div>
+          </section>
+          <section class="rv-sec" aria-label="Open findings">
+            <h3><svg class="i"><use href="#i-flag"/></svg>Open findings · 1</h3>
+            <div class="rv-find">
+              <div class="row wrap"><b>F1</b><span class="badge">minor</span><span class="muted" style="font-size:13px">rev-1 · 12:10</span></div>
+              <p style="margin:0">The plain-text email still shows the whole code.</p>
+            </div>
+          </section>
+          <section class="rv-sec" aria-label="Links">
+            <h3><svg class="i"><use href="#i-link"/></svg>Links</h3>
+            <ul class="rv-links">
+              <li>Pull request <a href="#" target="_blank" rel="noopener noreferrer nofollow"><span class="where">git.example.org › …/pulls/52</span><svg class="i i-14" aria-hidden="true"><use href="#i-open"/></svg><span class="sr-only"> (opens in a new tab)</span></a></li>
+              <li>Build <a href="#" target="_blank" rel="noopener noreferrer nofollow"><span class="where">ci.example.org › runs/9120</span><svg class="i i-14" aria-hidden="true"><use href="#i-open"/></svg><span class="sr-only"> (opens in a new tab)</span></a></li>
+            </ul>
+          </section>
+          <section class="rv-sec" aria-label="Latest evidence and hand-off">
+            <h3><svg class="i"><use href="#i-handoff"/></svg>Latest evidence and hand-off</h3>
+            <div class="rv-box">
+              <div class="rv-by"><span class="who"><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-2</span></span><span>Evidence · <span class="mono">email-snapshots</span> · 11:40</span></div>
+              <p>Snapshot tests for the order email: 14 passed.</p>
+            </div>
+            <div class="rv-box">
+              <div class="rv-by"><span class="who"><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-2</span></span><span>Hand-off to rev-1 · 11:45</span></div>
+              <p><b>Stopped at</b> the HTML email masked and tested. <b>Next:</b> rev-1 reviews; the plain-text template after.</p>
+            </div>
+          </section>
+          <section class="rv-sec" aria-label="What blocks the move">
+            <h3><svg class="i"><use href="#i-pause"/></svg>What blocks the move</h3>
+            <p class="rv-none"><svg class="i"><use href="#i-check"/></svg>Nothing. Your approval is the only wait.</p>
+          </section>
+      </div>
+      <div class="sendbar" role="status" aria-live="polite">
+        <div class="send-row">
+          <div class="send-text"><b>Approve PA-9</b><span>Moves it to approved</span></div>
+          <button class="btn" type="button" aria-haspopup="true">Reject…</button>
+          <button class="btn primary" type="button">Approve</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: Reject asks why">
+  <p class="mock-cap"><b>Reject… asks why.</b> The reason is required and is sent with the move, so the agents read it: Reject stays off until the field has words. The bar’s one primary is now Reject; Cancel goes back to the review.</p>
+  <div class="screen-frame tall">
+    <div class="appbar">
+  <a class="brand" href="needs.html" aria-label="Baton: Needs me"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: PA · Project A"><span class="ws-tile">PA</span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main (reject)">
+    <a href="needs.html">Needs me <span class="count on">19</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board-2c.html">Board</a>
+    <a href="team.html">Team</a>
+    <a href="#">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="#">Grants</a>
+    <a href="#">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs.html" aria-label="Needs me: 19 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">19</span></a>
+  <button class="btn ghost btn-icon wide-only" type="button" aria-label="Keyboard shortcuts (?)"><svg class="i i-18"><use href="#i-help"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</div>
+    <div class="page narrow" aria-hidden="true"><div class="t-head"><p class="h1-like">Gift card codes in the order email</p></div></div>
+    <div class="scrim" aria-hidden="true"></div>
+    <div class="sheet review" role="dialog" aria-modal="true" aria-labelledby="rv2-title">
+      <header class="sheet-head">
+        <div class="rv-kick"><a class="open-full" href="ticket.html"><span class="key">PA-9</span>Open the ticket<svg class="i i-12"><use href="#i-open"/></svg></a><span class="rv-ws"><span class="ws-tile sm" aria-hidden="true">PA</span>Project A</span></div>
+        <h2 id="rv2-title">Gift card codes in the order email</h2>
+        <button class="btn ghost btn-icon close" type="button" aria-label="Close the review"><svg class="i"><use href="#i-close"/></svg></button>
+      </header>
+      <div class="sheet-body">
+          <p class="rv-what">Approve moves PA-9 from awaiting-approval to approved. It has waited 2 days; rev-1 moved it here.</p>
+          <section class="rv-sec" aria-label="Filled on entry">
+            <h3><svg class="i"><use href="#i-pencil"/></svg>Filled on entry</h3>
+            <dl class="rv-dl">
+              <dt>Head revision</dt><dd><span class="mono">9c41e7a</span></dd>
+              <dt>Verification</dt><dd>Snapshot tests for both order email templates: 14 passed.</dd>
+            </dl>
+          </section>
+          <section class="rv-sec" aria-label="The review">
+            <h3><svg class="i"><use href="#i-shield"/></svg>The review</h3>
+            <div class="rv-box">
+              <div class="rv-by"><span class="who"><span class="av av-20 agent">R1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">rev-1</span></span><span class="agent-tag">Agent</span><span>2 days ago</span></div>
+              <p><b>Approve, with one minor finding open.</b> The HTML email masks the code as PA-D8 says; the plain-text one does not yet.</p>
+            </div>
+          </section>
+          <section class="rv-sec" aria-label="Open findings">
+            <h3><svg class="i"><use href="#i-flag"/></svg>Open findings · 1</h3>
+            <div class="rv-find">
+              <div class="row wrap"><b>F1</b><span class="badge">minor</span><span class="muted" style="font-size:13px">rev-1 · 12:10</span></div>
+              <p style="margin:0">The plain-text email still shows the whole code.</p>
+            </div>
+          </section>
+          <section class="rv-sec" aria-label="Links">
+            <h3><svg class="i"><use href="#i-link"/></svg>Links</h3>
+            <ul class="rv-links">
+              <li>Pull request <a href="#" target="_blank" rel="noopener noreferrer nofollow"><span class="where">git.example.org › …/pulls/52</span><svg class="i i-14" aria-hidden="true"><use href="#i-open"/></svg><span class="sr-only"> (opens in a new tab)</span></a></li>
+              <li>Build <a href="#" target="_blank" rel="noopener noreferrer nofollow"><span class="where">ci.example.org › runs/9120</span><svg class="i i-14" aria-hidden="true"><use href="#i-open"/></svg><span class="sr-only"> (opens in a new tab)</span></a></li>
+            </ul>
+          </section>
+          <section class="rv-sec" aria-label="Latest evidence and hand-off">
+            <h3><svg class="i"><use href="#i-handoff"/></svg>Latest evidence and hand-off</h3>
+            <div class="rv-box">
+              <div class="rv-by"><span class="who"><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-2</span></span><span>Evidence · <span class="mono">email-snapshots</span> · 11:40</span></div>
+              <p>Snapshot tests for the order email: 14 passed.</p>
+            </div>
+            <div class="rv-box">
+              <div class="rv-by"><span class="who"><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-2</span></span><span>Hand-off to rev-1 · 11:45</span></div>
+              <p><b>Stopped at</b> the HTML email masked and tested. <b>Next:</b> rev-1 reviews; the plain-text template after.</p>
+            </div>
+          </section>
+          <section class="rv-sec" aria-label="What blocks the move">
+            <h3><svg class="i"><use href="#i-pause"/></svg>What blocks the move</h3>
+            <p class="rv-none"><svg class="i"><use href="#i-check"/></svg>Nothing. Your approval is the only wait.</p>
+          </section>
+      </div>
+      <div class="sendbar">
+        <label class="field rv-reason"><span class="lbl">Why reject it?</span>
+          <textarea class="textarea" rows="3">The plain-text email still shows the whole code. Mask it as the HTML one does, then send it back for approval.</textarea>
+          <span class="hint">Required: Reject waits for it. It goes with the move, so impl-2 and rev-1 read why.</span>
+        </label>
+        <div class="send-row">
+          <div class="send-text"><b>Reject PA-9</b><span>Moves it back to in-review</span></div>
+          <button class="btn" type="button">Cancel</button>
+          <button class="btn primary" type="button">Reject</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: approved, and the next">
+  <p class="mock-cap"><b>Approved.</b> What was done in one line, then Next: the following approval from the list it was opened from, here Needs me’s Approve, with how many remain. The count in the bar has gone down by one.</p>
+  <div class="screen-frame tall" style="height:460px">
+    <div class="appbar">
+  <a class="brand" href="needs.html" aria-label="Baton: Needs me"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: PA · Project A"><span class="ws-tile">PA</span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main (approved)">
+    <a href="needs.html" title="2 to decide · 7 to approve · 2 to answer · 4 to unblock · 3 to check">Needs me <span class="count on">18</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board-2c.html">Board</a>
+    <a href="team.html">Team</a>
+    <a href="#">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="#">Grants</a>
+    <a href="#">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs.html" title="2 to decide · 7 to approve · 2 to answer · 4 to unblock · 3 to check" aria-label="Needs me: 18 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">18</span></a>
+  <button class="btn ghost btn-icon wide-only" type="button" aria-label="Keyboard shortcuts (?)"><svg class="i i-18"><use href="#i-help"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</div>
+    <div class="page narrow" aria-hidden="true"><div class="t-head"><p class="h1-like">Gift card codes in the order email</p></div></div>
+    <div class="scrim" aria-hidden="true"></div>
+    <div class="sheet review" role="dialog" aria-modal="true" aria-labelledby="rv3-title">
+      <header class="sheet-head">
+        <div class="rv-kick"><a class="open-full" href="ticket.html"><span class="key">PA-9</span>Open the ticket<svg class="i i-12"><use href="#i-open"/></svg></a><span class="rv-ws"><span class="ws-tile sm" aria-hidden="true">PA</span>Project A</span></div>
+        <h2 id="rv3-title">Gift card codes in the order email</h2>
+        <button class="btn ghost btn-icon close" type="button" aria-label="Close the review"><svg class="i"><use href="#i-close"/></svg></button>
+      </header>
+      <div class="sheet-body">
+        <div class="rv-done">
+          <p class="sent-line" role="status" tabindex="-1"><svg class="i i-14"><use href="#i-check"/></svg><span>Approved · PA-9 moved to approved. impl-2 is told.</span></p>
+          <div class="sent-next"><a class="btn primary next" href="#" title="Next: PB-4 · Track parcels in the order history"><span class="lbl">Next: PB-4 · 6 more to approve</span><span aria-hidden="true">→</span></a></div>
+          <a class="link-btn" href="needs.html" style="justify-self:start">Back to Needs me</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: rejected, and the next">
+  <p class="mock-cap"><b>Rejected.</b> What was done in one line, the reason gone with the move, then Next, as after Approve. Rejecting closes the approval wait too, so the count goes down by one.</p>
+  <div class="screen-frame tall" style="height:460px">
+    <div class="appbar">
+  <a class="brand" href="needs.html" aria-label="Baton: Needs me"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: PA · Project A"><span class="ws-tile">PA</span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main (rejected)">
+    <a href="needs.html" title="2 to decide · 7 to approve · 2 to answer · 4 to unblock · 3 to check">Needs me <span class="count on">18</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board-2c.html">Board</a>
+    <a href="team.html">Team</a>
+    <a href="#">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="#">Grants</a>
+    <a href="#">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs.html" title="2 to decide · 7 to approve · 2 to answer · 4 to unblock · 3 to check" aria-label="Needs me: 18 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">18</span></a>
+  <button class="btn ghost btn-icon wide-only" type="button" aria-label="Keyboard shortcuts (?)"><svg class="i i-18"><use href="#i-help"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</div>
+    <div class="page narrow" aria-hidden="true"><div class="t-head"><p class="h1-like">Gift card codes in the order email</p></div></div>
+    <div class="scrim" aria-hidden="true"></div>
+    <div class="sheet review" role="dialog" aria-modal="true" aria-labelledby="rv4-title">
+      <header class="sheet-head">
+        <div class="rv-kick"><a class="open-full" href="ticket.html"><span class="key">PA-9</span>Open the ticket<svg class="i i-12"><use href="#i-open"/></svg></a><span class="rv-ws"><span class="ws-tile sm" aria-hidden="true">PA</span>Project A</span></div>
+        <h2 id="rv4-title">Gift card codes in the order email</h2>
+        <button class="btn ghost btn-icon close" type="button" aria-label="Close the review"><svg class="i"><use href="#i-close"/></svg></button>
+      </header>
+      <div class="sheet-body">
+        <div class="rv-done">
+          <p class="sent-line" role="status" tabindex="-1"><svg class="i i-14"><use href="#i-check"/></svg><span>Rejected · PA-9 moved back to in-review, with your reason. impl-2 and rev-1 are told.</span></p>
+          <div class="sent-next"><a class="btn primary next" href="#" title="Next: PB-4 · Track parcels in the order history"><span class="lbl">Next: PB-4 · 6 more to approve</span><span aria-hidden="true">→</span></a></div>
+          <a class="link-btn" href="needs.html" style="justify-self:start">Back to Needs me</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: another wait holds the move">
+  <p class="mock-cap"><b>Another wait holds the move.</b> The step says so over its bar, in the warning’s tone, as well as in its last section, so it is seen before Approve. Approve stays the one primary: it opens the move dialog, which lists what holds the move and offers Move anyway (recorded), as the blocked move below does. Here PA-22 also waits on PA-D12, a decision pat owes.</p>
+  <div class="screen-frame tall">
+    <div class="appbar">
+  <a class="brand" href="needs.html" aria-label="Baton: Needs me"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: PA · Project A"><span class="ws-tile">PA</span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main (another wait)">
+    <a href="needs.html" title="2 to decide · 8 to approve · 2 to answer · 4 to unblock · 3 to check">Needs me <span class="count on">19</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board-2c.html">Board</a>
+    <a href="team.html">Team</a>
+    <a href="#">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="#">Grants</a>
+    <a href="#">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs.html" title="2 to decide · 8 to approve · 2 to answer · 4 to unblock · 3 to check" aria-label="Needs me: 19 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">19</span></a>
+  <button class="btn ghost btn-icon wide-only" type="button" aria-label="Keyboard shortcuts (?)"><svg class="i i-18"><use href="#i-help"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</div>
+    <div class="page narrow" aria-hidden="true"><div class="t-head"><p class="h1-like">Refund a gift card to the card that paid for it</p></div></div>
+    <div class="scrim" aria-hidden="true"></div>
+    <div class="sheet review" role="dialog" aria-modal="true" aria-labelledby="rv5-title">
+      <header class="sheet-head">
+        <div class="rv-kick"><a class="open-full" href="ticket.html"><span class="key">PA-22</span>Open the ticket<svg class="i i-12"><use href="#i-open"/></svg></a><span class="rv-ws"><span class="ws-tile sm" aria-hidden="true">PA</span>Project A</span></div>
+        <h2 id="rv5-title">Refund a gift card to the card that paid for it</h2>
+        <button class="btn ghost btn-icon close" type="button" aria-label="Close the review"><svg class="i"><use href="#i-close"/></svg></button>
+      </header>
+      <div class="sheet-body">
+          <p class="rv-what">Approve moves PA-22 from awaiting-approval to approved. It has waited 1 day; rev-1 moved it here.</p>
+          <section class="rv-sec" aria-label="Filled on entry">
+            <h3><svg class="i"><use href="#i-pencil"/></svg>Filled on entry</h3>
+            <dl class="rv-dl">
+              <dt>Head revision</dt><dd><span class="mono">4e7b210</span></dd>
+              <dt>Verification</dt><dd>Refund tests for a card, a gift card and both: 9 passed.</dd>
+            </dl>
+          </section>
+          <section class="rv-sec" aria-label="The review">
+            <h3><svg class="i"><use href="#i-shield"/></svg>The review</h3>
+            <div class="rv-box">
+              <div class="rv-by"><span class="who"><span class="av av-20 agent">R1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">rev-1</span></span><span class="agent-tag">Agent</span><span>1 day ago</span></div>
+              <p><b>Approve.</b> A refund goes back to the card that paid, gift cards first; the tests cover a split payment.</p>
+            </div>
+          </section>
+          <section class="rv-sec" aria-label="Open findings">
+            <h3><svg class="i"><use href="#i-flag"/></svg>Open findings</h3>
+            <p class="rv-none"><svg class="i"><use href="#i-check"/></svg>None open.</p>
+          </section>
+          <section class="rv-sec" aria-label="Links">
+            <h3><svg class="i"><use href="#i-link"/></svg>Links</h3>
+            <ul class="rv-links">
+              <li>Pull request <a href="#" target="_blank" rel="noopener noreferrer nofollow"><span class="where">git.example.org › …/pulls/57</span><svg class="i i-14" aria-hidden="true"><use href="#i-open"/></svg><span class="sr-only"> (opens in a new tab)</span></a></li>
+            </ul>
+          </section>
+          <section class="rv-sec" aria-label="Latest evidence and hand-off">
+            <h3><svg class="i"><use href="#i-handoff"/></svg>Latest evidence and hand-off</h3>
+            <div class="rv-box">
+              <div class="rv-by"><span class="who"><span class="av av-20 agent">I1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-1</span></span><span>Evidence · <span class="mono">refund-tests</span> · yesterday 16:20</span></div>
+              <p>Refund tests: 9 passed.</p>
+            </div>
+          </section>
+          <section class="rv-sec" aria-label="What blocks the move">
+            <h3><svg class="i"><use href="#i-pause"/></svg>What blocks the move</h3>
+            <ul class="wlist panel">
+              <li class="wrow"><span class="wrow-t"><span class="kind">Decision</span><a class="key" href="decision.html">PA-D12</a></span><span class="wrow-m">waiting on pat · since 3 h · Can a refund go back to a card that has since expired?</span></li>
+            </ul>
+          </section>
+      </div>
+      <div class="sendbar" role="status" aria-live="polite">
+        <div class="rv-held"><svg class="i"><use href="#i-pause"/></svg><p><b>PA-D12 also holds this move:</b> a decision, waiting on pat for 3 h. Approve lists it first; moving past it is recorded.</p></div>
+        <div class="send-row">
+          <div class="send-text"><b>Approve PA-22</b><span>Moves it to approved</span></div>
+          <button class="btn" type="button" aria-haspopup="true">Reject…</button>
+          <button class="btn primary" type="button" aria-haspopup="dialog">Approve</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: the end of the list">
+  <p class="mock-cap"><b>The end of the list.</b> Opened from Decide’s Approve tab filtered to Project B, PB-4 was the list’s last ticket. Once it is approved there is no Next: one line says so and how many wait elsewhere, and Back to Decide is the one primary.</p>
+  <div class="screen-frame tall" style="height:460px">
+    <div class="appbar">
+  <a class="brand" href="needs.html" aria-label="Baton: Needs me"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: All workspaces"><span class="ws-tile all"><svg class="i"><use href="#i-grid"/></svg></span><span class="ws-name">All workspaces</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main (end of the list)">
+    <a href="needs.html" title="2 to decide · 7 to approve · 2 to answer · 4 to unblock · 3 to check">Needs me <span class="count on">18</span></a>
+    <a href="decide.html" aria-current="page">Decide</a>
+    <a href="board-2c.html">Board</a>
+    <a href="team.html">Team</a>
+    <a href="#">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="#">Grants</a>
+    <a href="#">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs.html" title="2 to decide · 7 to approve · 2 to answer · 4 to unblock · 3 to check" aria-label="Needs me: 18 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">18</span></a>
+  <button class="btn ghost btn-icon wide-only" type="button" aria-label="Keyboard shortcuts (?)"><svg class="i i-18"><use href="#i-help"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</div>
+    <div class="page narrow" aria-hidden="true"><div class="t-head"><p class="h1-like">Decide</p></div></div>
+    <div class="scrim" aria-hidden="true"></div>
+    <div class="sheet review" role="dialog" aria-modal="true" aria-labelledby="rv6-title">
+      <header class="sheet-head">
+        <div class="rv-kick"><a class="open-full" href="ticket.html"><span class="key">PB-4</span>Open the ticket<svg class="i i-12"><use href="#i-open"/></svg></a><span class="rv-ws"><span class="ws-tile sm" aria-hidden="true">PB</span>Project B</span></div>
+        <h2 id="rv6-title">Track parcels in the order history</h2>
+        <button class="btn ghost btn-icon close" type="button" aria-label="Close the review"><svg class="i"><use href="#i-close"/></svg></button>
+      </header>
+      <div class="sheet-body">
+        <div class="rv-done">
+          <p class="sent-line" role="status" tabindex="-1"><svg class="i i-14"><use href="#i-check"/></svg><span>Approved · PB-4 moved to shipped. impl-3 is told.</span></p>
+          <p class="rv-end">That was the last approval in Project B, the filter you opened it from. 7 more wait for your approval in Project A.</p>
+          <div class="sent-next"><a class="btn primary next" href="decision-2c.html"><span class="lbl">Back to Decide</span><span aria-hidden="true">→</span></a></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: the move dialog">
+  <p class="mock-cap"><b>A blocked move</b> lists every wait that holds it, of every kind, each with who owes it. A human may move anyway; the move records what was skipped. Cancel keeps the focus.</p>
+  <div class="screen-frame tall" style="height:640px">
+    <div class="appbar">
+  <a class="brand" href="needs.html" aria-label="Baton: Needs me"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: PA · Project A"><span class="ws-tile">PA</span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main (move dialog)">
+    <a href="needs.html">Needs me <span class="count on">19</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board-2c.html">Board</a>
+    <a href="team.html">Team</a>
+    <a href="#">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="#">Grants</a>
+    <a href="#">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs.html" aria-label="Needs me: 19 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">19</span></a>
+  <button class="btn ghost btn-icon wide-only" type="button" aria-label="Keyboard shortcuts (?)"><svg class="i i-18"><use href="#i-help"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</div>
+    <div class="page narrow" aria-hidden="true"><div class="t-head"><p class="h1-like">Let discount codes stack with gift cards at checkout</p></div></div>
+    <div class="scrim" aria-hidden="true"></div>
+    <div class="dialog-layer">
+      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="mv-title" style="width:min(520px,100%)">
+        <div class="dialog-head"><h2 id="mv-title">PA-12 is blocked</h2><button class="btn ghost btn-icon" type="button" aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div>
+        <div class="dialog-body">
+          <p class="subject">PA-12 cannot move to in-review yet.</p>
+          <ul class="wlist panel" style="margin:10px 0 12px">
+            <li class="wrow"><span class="wrow-t"><span class="kind">Decision</span><a class="key" href="decision.html">PA-D7</a></span><span class="wrow-m">waiting on pat</span></li>
+            <li class="wrow"><span class="wrow-t"><span class="kind">Person</span>you: confirm the rounding rule for the cap</span><span class="wrow-m">owed by you · added by impl-1</span><button class="btn sm wrow-act" type="button">Close</button></li>
+            <li class="wrow"><span class="wrow-t"><span class="kind">Ticket</span><a class="key" href="board-2c.html">PA-11</a></span><span class="wrow-m">owed by impl-1, rev-1 · closes when PA-11 is done</span></li>
+            <li class="wrow"><span class="wrow-t"><span class="kind">Role</span>reviewer: name the cap in the terms page</span><span class="wrow-m">owed by role reviewer</span></li>
+            <li class="wrow"><span class="wrow-t"><span class="kind">Question</span>rev-1 asks: is the cap per order, or per discount code?</span><span class="wrow-m">owed by you, as you are assigned</span><a class="btn sm wrow-act" href="#q-pa12">Reply</a></li>
+          </ul>
+          <p class="from">Close or reply to the ones that are yours first, or move anyway: the move records that you skipped 1 open decision and 4 other open waits.</p>
+        </div>
+        <div class="dialog-foot"><button class="btn" type="button">Cancel</button><button class="btn danger" type="button">Move anyway (recorded)</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: the composers">
+  <p class="mock-cap"><b>Adding a wait, an item and a link,</b> each from its block, with the kit’s Picker and Select. A wait that would close a loop is refused with its path, and nothing is stored. An item says who owns it and, optionally, what done means.</p>
+  <div class="screen-frame">
+    <div class="page narrow">
+      <div class="composers">
+        <div class="panel composer-card" role="group" aria-labelledby="cw-h">
+          <p class="h2-like" id="cw-h">Add a wait</p>
+          <div class="notice danger" role="alert"><svg class="i"><use href="#i-warning"/></svg><div class="notice-body"><p>That would make a loop: PA-12 → PA-13 → PA-12.</p><p class="fix">PA-13 already waits on PA-12. Wait on another ticket, or cancel PA-13’s wait first.</p><details><summary>Details</summary>dependency_cycle</details></div></div>
+          <label class="field"><span class="lbl">Waits on</span><select class="select"><option>A ticket</option><option>A person or agent</option><option>A role</option><option>A question</option><option>An outside event</option></select></label>
+          <label class="field"><span class="lbl">Ticket</span><input class="input" type="text" value="PA-13 · Save the cart across devices"></label>
+          <label class="field"><span class="lbl">Why (optional)</span><input class="input" type="text" value="The saved cart must keep both codes"></label>
+          <div class="end"><button class="btn ghost" type="button">Cancel</button><button class="btn" type="button">Add the wait</button></div>
+        </div>
+        <div class="panel composer-card" role="group" aria-labelledby="ci-h">
+          <p class="h2-like" id="ci-h">Add an item</p>
+          <label class="field"><span class="lbl">Item</span><input class="input" type="text" value="Name the cap on the receipt"></label>
+          <label class="field"><span class="lbl">Owner</span><select class="select"><option>impl-1 (agent)</option><option>you</option><option>Role reviewer</option></select></label>
+          <label class="field"><span class="lbl">Done when (optional)</span><input class="input" type="text" value="the receipt says “capped at 50%”"><span class="hint">An agent’s done needs evidence, or it shows “done · no evidence”.</span></label>
+          <div class="end"><button class="btn ghost" type="button">Cancel</button><button class="btn" type="button">Add the item</button></div>
+        </div>
+        <div class="panel composer-card" role="group" aria-labelledby="cl-h">
+          <p class="h2-like" id="cl-h">Add a link</p>
+          <label class="field"><span class="lbl">This ticket</span><select class="select"><option>is a child of</option><option>is the parent of</option><option>blocks</option><option>is blocked by</option><option>duplicates</option><option>relates to</option><option>supersedes</option><option>links to a page</option></select></label>
+          <label class="field"><span class="lbl">Ticket</span><input class="input" type="text" value="PA-3 · Gift cards at checkout"></label>
+          <p class="hint" style="margin:0;font-size:13px;color:var(--text-muted)">Blocks and is blocked by add a wait, which shows under Waits.</p>
+          <div class="end"><button class="btn ghost" type="button">Cancel</button><button class="btn" type="button">Add the link</button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: Ask, blocking the ticket">
+  <p class="mock-cap"><b>Ask…</b> can block the ticket until the question is answered: one tick, and the question’s wait is added with it. The asker is never offered as who answers.</p>
+  <div class="screen-frame">
+    <div class="page narrow">
+      <div class="panel composer in-use">
+        <label class="sr-only" for="q-text">Question</label>
+        <textarea class="textarea" id="q-text" rows="2">Does the receipt show the cap as its own line, or inside the discount?</textarea>
+        <div class="composer-bar">
+          <label class="sr-only" for="q-type">Entry type</label>
+          <select class="select" id="q-type"><option selected>Question</option></select>
+          <label class="to" for="q-to">to</label>
+          <select class="select" id="q-to"><optgroup label="People"><option>design</option></optgroup><optgroup label="Agents"><option selected>rev-1 (agent)</option></optgroup><optgroup label="Roles"><option>Role reviewer</option></optgroup></select>
+          <span class="keyhint"><kbd>⌘</kbd><kbd>Enter</kbd> to post</span>
+          <button class="btn sm" type="button">Ask</button>
+        </div>
+      </div>
+      <label class="check" style="margin:10px 2px 0"><input type="checkbox" checked><span class="box"></span><span>Block this ticket until it is answered <span class="k">· its moves wait on rev-1’s answer</span></span></label>
+    </div>
+  </div>
+</section>
+<section class="mock-view" aria-label="Mock-up: a wait's menu">
+  <p class="mock-cap"><b>A wait’s menu</b> (R161) is the kit’s “…” at the row’s end. On a wait you added by hand it holds <b>Withdraw…</b>; on any other wait you may cancel, <b>Cancel…</b>; each asks why first. An approval wait has no menu: only the move out of its state closes it, through Review and approve. A decision’s wait is cancelled, never withdrawn, since no one adds it by hand.</p>
+  <div class="screen-frame">
+    <div class="page narrow">
+      <div class="composers">
+        <section class="panel o-waits" aria-labelledby="wm1-h">
+          <div class="panel-head"><svg class="i i-14"><use href="#i-pause"/></svg><p class="h2-like" id="wm1-h">Waits</p><span class="count">5</span><span class="end"><button class="btn ghost sm" type="button" aria-haspopup="dialog"><svg class="i i-14"><use href="#i-plus"/></svg>Add</button></span></div>
+          <ul class="wlist one">
+            <li class="wrow"><button class="wrow-open" type="button" aria-expanded="false" aria-label="The decision wait on PA-D7: show all of it"><svg class="i"><use href="#i-chev"/></svg></button><span class="kind">Decision</span><a class="key" href="decision.html">PA-D7</a><span class="wby"><span class="wverb">waiting on </span>pat · 12 min</span><span class="rmenu"><button class="btn ghost sm btn-icon" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More for the decision wait on PA-D7"><svg class="i i-14"><use href="#i-dots"/></svg></button></span></li>
+            <li class="wrow"><button class="wrow-open" type="button" aria-expanded="false" aria-label="The ticket wait on PA-11: show all of it"><svg class="i"><use href="#i-chev"/></svg></button><span class="kind">Ticket</span><a class="key" href="board-2c.html">PA-11</a><span class="wby"><span class="wverb">owed by </span>impl-1, rev-1 · 2 h</span><span class="rmenu"><button class="btn ghost sm btn-icon" type="button" aria-haspopup="menu" aria-expanded="true" aria-label="More for the ticket wait on PA-11"><svg class="i i-14"><use href="#i-dots"/></svg></button>
+              <div class="popover menu" role="menu" aria-label="The ticket wait on PA-11">
+                <button class="menu-item" role="menuitem" type="button"><svg class="i i-14"><use href="#i-close"/></svg><span class="mi"><span>Cancel…</span><span class="mi-hint">End it for everyone, saying why</span></span></button>
+              </div></span></li>
+            <li class="wrow"><button class="wrow-open" type="button" aria-expanded="false" aria-label="The wait on role reviewer: show all of it"><svg class="i"><use href="#i-chev"/></svg></button><span class="kind">Role</span><span class="wt">reviewer: name the cap in the terms page</span><span class="wby"><span class="wverb">owed by </span>role reviewer · 30 min</span><span class="rmenu"><button class="btn ghost sm btn-icon" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More for the wait on role reviewer"><svg class="i i-14"><use href="#i-dots"/></svg></button></span></li>
+            <li class="wrow"><button class="wrow-open" type="button" aria-expanded="false" aria-label="The wait on you: show all of it"><svg class="i"><use href="#i-chev"/></svg></button><span class="kind">Person</span><span class="wt">you: confirm the rounding rule for the cap</span><span class="wby"><span class="wverb">owed by </span>you · 1 h</span><button class="btn sm wrow-act" type="button">Close</button><span class="rmenu"><button class="btn ghost sm btn-icon" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More for the wait on you"><svg class="i i-14"><use href="#i-dots"/></svg></button></span></li>
+          </ul>
+          <p class="wmore"><button class="link-btn" type="button" aria-expanded="false">1 more: a question, owed by you<svg class="i i-14"><use href="#i-chev-down"/></svg></button></p>
+        </section>
+        <section class="panel o-waits" aria-labelledby="wm2-h">
+          <div class="panel-head"><svg class="i i-14"><use href="#i-pause"/></svg><p class="h2-like" id="wm2-h">Waits</p><span class="count">5</span><span class="end"><button class="btn ghost sm" type="button" aria-haspopup="dialog"><svg class="i i-14"><use href="#i-plus"/></svg>Add</button></span></div>
+          <ul class="wlist one">
+            <li class="wrow"><button class="wrow-open" type="button" aria-expanded="false" aria-label="The decision wait on PA-D7: show all of it"><svg class="i"><use href="#i-chev"/></svg></button><span class="kind">Decision</span><a class="key" href="decision.html">PA-D7</a><span class="wby"><span class="wverb">waiting on </span>pat · 12 min</span><span class="rmenu"><button class="btn ghost sm btn-icon" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More for the decision wait on PA-D7"><svg class="i i-14"><use href="#i-dots"/></svg></button></span></li>
+            <li class="wrow"><button class="wrow-open" type="button" aria-expanded="false" aria-label="The wait on role reviewer: show all of it"><svg class="i"><use href="#i-chev"/></svg></button><span class="kind">Role</span><span class="wt">reviewer: name the cap in the terms page</span><span class="wby"><span class="wverb">owed by </span>role reviewer · 30 min</span><span class="rmenu"><button class="btn ghost sm btn-icon" type="button" aria-haspopup="menu" aria-expanded="true" aria-label="More for the wait on role reviewer"><svg class="i i-14"><use href="#i-dots"/></svg></button>
+              <div class="popover menu" role="menu" aria-label="The wait on role reviewer, which you added">
+                <button class="menu-item" role="menuitem" type="button"><svg class="i i-14"><use href="#i-undo"/></svg><span class="mi"><span>Withdraw…</span><span class="mi-hint">Take back the wait you added, saying why</span></span></button>
+              </div></span></li>
+            <li class="wrow"><button class="wrow-open" type="button" aria-expanded="false" aria-label="The wait on you: show all of it"><svg class="i"><use href="#i-chev"/></svg></button><span class="kind">Person</span><span class="wt">you: confirm the rounding rule for the cap</span><span class="wby"><span class="wverb">owed by </span>you · 1 h</span><button class="btn sm wrow-act" type="button">Close</button><span class="rmenu"><button class="btn ghost sm btn-icon" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More for the wait on you"><svg class="i i-14"><use href="#i-dots"/></svg></button></span></li>
+            <li class="wrow"><button class="wrow-open" type="button" aria-expanded="false" aria-label="The ticket wait on PA-11: show all of it"><svg class="i"><use href="#i-chev"/></svg></button><span class="kind">Ticket</span><a class="key" href="board-2c.html">PA-11</a><span class="wby"><span class="wverb">owed by </span>impl-1, rev-1 · 2 h</span><span class="rmenu"><button class="btn ghost sm btn-icon" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More for the ticket wait on PA-11"><svg class="i i-14"><use href="#i-dots"/></svg></button></span></li>
+          </ul>
+          <p class="wmore"><button class="link-btn" type="button" aria-expanded="false">1 more: a question, owed by you<svg class="i i-14"><use href="#i-chev-down"/></svg></button></p>
+        </section>
+        <section class="panel o-waits" aria-labelledby="wm3-h">
+          <div class="panel-head"><svg class="i i-14"><use href="#i-pause"/></svg><p class="h2-like" id="wm3-h">Waits · PA-9</p><span class="count">1</span><span class="end"><button class="btn ghost sm" type="button" aria-haspopup="dialog"><svg class="i i-14"><use href="#i-plus"/></svg>Add</button></span></div>
+          <ul class="wlist one">
+            <li class="wrow"><button class="wrow-open" type="button" aria-expanded="false" aria-label="The approval wait: show all of it"><svg class="i"><use href="#i-chev"/></svg></button><span class="kind">Approval</span><span class="wt">to leave awaiting-approval</span><span class="wby"><span class="wverb">owed by </span>you · 2 d</span></li>
+          </ul>
+        </section>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: Cancel asks why">
+  <p class="mock-cap"><b>Cancel… asks why,</b> in the kit’s dialog: what the wait is, who added it and who owes it, then the reason, which is required. Cancel the wait stays off until the field has words. Keep the wait closes it and sends nothing; with words typed, it asks first whether to discard them. Once cancelled, the row leaves Waits, and the reason is kept with the wait.</p>
+  <div class="screen-frame tall" style="height:640px">
+    <div class="appbar">
+  <a class="brand" href="needs.html" aria-label="Baton: Needs me"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: PA · Project A"><span class="ws-tile">PA</span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main (cancel a wait)">
+    <a href="needs.html">Needs me <span class="count on">19</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board-2c.html">Board</a>
+    <a href="team.html">Team</a>
+    <a href="#">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="#">Grants</a>
+    <a href="#">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs.html" aria-label="Needs me: 19 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">19</span></a>
+  <button class="btn ghost btn-icon wide-only" type="button" aria-label="Keyboard shortcuts (?)"><svg class="i i-18"><use href="#i-help"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</div>
+    <div class="page narrow" aria-hidden="true"><div class="t-head"><p class="h1-like">Let discount codes stack with gift cards at checkout</p></div></div>
+    <div class="scrim" aria-hidden="true"></div>
+    <div class="dialog-layer">
+      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="cx-title">
+        <div class="dialog-head"><h2 id="cx-title">Cancel the wait on PA-11?</h2><button class="btn ghost btn-icon" type="button" aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div>
+        <div class="dialog-body">
+          <p class="subject">PA-12 waits on PA-11 · Apply discount codes before tax</p>
+          <p class="from">Added by impl-1 · owed by impl-1 and rev-1. Cancelling ends it for everyone: PA-12 no longer waits on PA-11.</p>
+          <label class="field"><span class="lbl">Why cancel it?</span>
+            <textarea class="textarea" rows="3">Settled in the review instead: the cap applies before tax either way.</textarea>
+            <span class="hint">Required. It is kept with the wait.</span>
+          </label>
+        </div>
+        <div class="dialog-foot"><button class="btn" type="button">Keep the wait</button><button class="btn danger" type="button">Cancel the wait</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: Withdraw, Remove and Drop ask first">
+  <p class="mock-cap"><b>Withdraw…, Remove and Drop… ask first,</b> in the same dialog, each from its menu. Withdraw… and Drop… ask why, and their action stays off until the field has words; Remove asks no reason. Each dialog opens over the page as Cancel…’s does; here they are drawn side by side.</p>
+  <div class="screen-frame">
+    <div class="page narrow">
+      <div class="composers">
+        <div class="dialog" role="dialog" aria-labelledby="wd-title">
+          <div class="dialog-head"><h2 id="wd-title">Withdraw your wait on role reviewer?</h2><button class="btn ghost btn-icon" type="button" aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div>
+          <div class="dialog-body">
+            <p class="subject">reviewer: name the cap in the terms page</p>
+            <p class="from">You added it. Withdrawing ends it for everyone.</p>
+            <label class="field"><span class="lbl">Why withdraw it?</span>
+              <textarea class="textarea" rows="3">Added on the wrong ticket: PA-26 has the terms page.</textarea>
+              <span class="hint">Required. It is kept with the wait.</span>
+            </label>
+          </div>
+          <div class="dialog-foot"><button class="btn" type="button">Keep the wait</button><button class="btn danger" type="button">Withdraw the wait</button></div>
+        </div>
+        <div class="dialog" role="dialog" aria-labelledby="rm-title">
+          <div class="dialog-head"><h2 id="rm-title">Remove the link to PA-14?</h2><button class="btn ghost btn-icon" type="button" aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div>
+          <div class="dialog-body">
+            <p class="subject">PA-12 relates to PA-14</p>
+            <p class="from">It leaves both tickets’ links lines. Nothing else changes; Link adds it again.</p>
+          </div>
+          <div class="dialog-foot"><button class="btn" type="button">Keep the link</button><button class="btn danger" type="button">Remove the link</button></div>
+        </div>
+        <div class="dialog" role="dialog" aria-labelledby="dr-title">
+          <div class="dialog-head"><h2 id="dr-title">Drop this item?</h2><button class="btn ghost btn-icon" type="button" aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div>
+          <div class="dialog-body">
+            <p class="subject">Check the cap’s tests</p>
+            <p class="from">Owned by role reviewer. A dropped item leaves Items and is not counted.</p>
+            <label class="field"><span class="lbl">Why drop it?</span>
+              <textarea class="textarea" rows="3">The cap’s tests are part of PA-11 now.</textarea>
+              <span class="hint">Required. It is kept with the item.</span>
+            </label>
+          </div>
+          <div class="dialog-foot"><button class="btn" type="button">Keep the item</button><button class="btn danger" type="button">Drop the item</button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: the links line's menu and an item's">
+  <p class="mock-cap"><b>The links line’s menu</b> lists a Remove… for the parent and for each link, each asking first. What the ticket blocks is a wait on that other ticket, so it is cancelled under that ticket’s Waits; a child leaves from its own links line. <b>An item’s menu</b> holds Drop…, which asks why.</p>
+  <div class="screen-frame frame-links">
+    <div class="page narrow">
+      <div class="t-head">
+        <p class="h1-like">Let discount codes stack with gift cards at checkout</p>
+        <p class="tlinks"><svg class="i i-14"><use href="#i-parent"/></svg><span class="tl">Child of <a class="key" href="#">PA-3</a></span><span class="tl"><a href="#">2 children</a></span><span class="tl">blocks <a class="key" href="board-2c.html">PA-13</a></span><span class="tl">relates to <a class="key" href="#">PA-14</a></span><span class="tl"><a href="#" target="_blank" rel="noopener noreferrer nofollow">pull request<svg class="i i-12" aria-hidden="true" style="margin-left:3px"><use href="#i-open"/></svg><span class="sr-only"> on git.example.org (opens in a new tab)</span></a></span><button class="btn ghost sm" type="button" aria-haspopup="dialog"><svg class="i i-14"><use href="#i-plus"/></svg>Link</button><span class="rmenu"><button class="btn ghost sm btn-icon" type="button" aria-haspopup="menu" aria-expanded="true" aria-label="More for the links: remove one"><svg class="i i-14"><use href="#i-dots"/></svg></button>
+          <span class="popover menu" role="menu" aria-label="Remove a link">
+            <span class="menu-h" aria-hidden="true">Remove a link</span>
+            <button class="menu-item" role="menuitem" type="button"><svg class="i i-14"><use href="#i-close"/></svg>The parent, PA-3…</button>
+            <button class="menu-item" role="menuitem" type="button"><svg class="i i-14"><use href="#i-close"/></svg>Relates to PA-14…</button>
+            <button class="menu-item" role="menuitem" type="button"><svg class="i i-14"><use href="#i-close"/></svg>The pull request…</button>
+            <span class="menu-note">PA-13 waits on this ticket: cancel that wait under PA-13’s Waits. A child leaves from its own links line.</span>
+          </span></span></p>
+      </div>
+    </div>
+  </div>
+  <div class="screen-frame frame-items">
+    <div class="page narrow">
+      <section class="panel o-items frame-side" aria-labelledby="im-h" style="width:min(640px,100%)">
+        <div class="panel-head"><svg class="i i-14"><use href="#i-list"/></svg><p class="h2-like" id="im-h">Items</p><span class="count">3/7</span><span class="end"><button class="btn ghost sm" type="button"><svg class="i i-14"><use href="#i-plus"/></svg>Add item</button></span></div>
+        <ul class="items">
+          <li class="item"><label class="check"><input type="checkbox"><span class="box"></span><span class="item-t">Show both on the receipt, code first</span></label><span class="item-when">Done when: the receipt snapshot shows both lines</span><span class="item-end"><span class="av av-20 agent">I1<svg class="bot"><use href="#i-agent"/></svg></span>impl-1</span><span class="rmenu"><button class="btn ghost sm btn-icon" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More for the item: Show both on the receipt, code first"><svg class="i i-14"><use href="#i-dots"/></svg></button></span></li>
+          <li class="item"><label class="check"><input type="checkbox"><span class="box"></span><span class="item-t">Check the cap’s tests</span></label><span class="item-end">role reviewer</span><span class="rmenu"><button class="btn ghost sm btn-icon" type="button" aria-haspopup="menu" aria-expanded="true" aria-label="More for the item: Check the cap’s tests"><svg class="i i-14"><use href="#i-dots"/></svg></button>
+            <div class="popover menu" role="menu" aria-label="The item: Check the cap’s tests">
+              <button class="menu-item" role="menuitem" type="button"><svg class="i i-14"><use href="#i-close"/></svg><span class="mi"><span>Drop…</span><span class="mi-hint">Take it off the list, saying why</span></span></button>
+            </div></span></li>
+        </ul>
+      </section>
+    </div>
+  </div>
+</section>
+</body>
+</html>

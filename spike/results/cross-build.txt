@@ -1,0 +1,7 @@
+target               default     stripped  go version -m: CGO_ENABLED
+linux/amd64         24524742     16617632  CGO_ENABLED=0
+linux/arm64         23328429     15794336  CGO_ENABLED=0
+darwin/amd64        24790864     16765520  CGO_ENABLED=0
+darwin/arm64        23794034     16016226  CGO_ENABLED=0
+windows/amd64       24654848     16802304  CGO_ENABLED=0
+windows/arm64       23151616     15708160  CGO_ENABLED=0

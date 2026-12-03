@@ -1,0 +1,133 @@
+# Guard cases for the workspace, config and member operations (plan section
+# 9): each guard switched off, and the API test that must then fail, on each
+# engine. scripts/guard-check.sh discovers this file.
+#
+# EXPECT ENGINE GUARDS PACKAGE TEST
+
+# member.update and member.remove may not leave a workspace with no active
+# human admin.
+fail sqlite last_admin ./internal/workspace TestLastAdminCannotLeave
+fail postgres last_admin ./internal/workspace TestLastAdminCannotLeave
+
+# config.change validates the whole config and reports every problem.
+fail sqlite config_validate ./internal/workspace TestConfigInvalidReportsEveryProblem
+fail postgres config_validate ./internal/workspace TestConfigInvalidReportsEveryProblem
+# Types that newly name the arc type while arc_type is absent (R279's A-F1(a)).
+fail sqlite config_validate ./internal/workspace TestArcTypeNamedByTypes
+fail postgres config_validate ./internal/workspace TestArcTypeNamedByTypes
+
+# config.change may not drop a state while tickets are in it.
+fail sqlite state_map_required ./internal/workspace TestConfigKeepsStatesInUse
+fail postgres state_map_required ./internal/workspace TestConfigKeepsStatesInUse
+
+# A human's access is admin, member or viewer; an agent's is agent.
+fail sqlite access_fits ./internal/workspace TestMembers
+fail postgres access_fits ./internal/workspace TestMembers
+
+# A viewer holds no arcs permission (R279's A-F5).
+fail sqlite viewer_arcs ./internal/workspace TestViewerHoldsNoArcs
+fail postgres viewer_arcs ./internal/workspace TestViewerHoldsNoArcs
+
+# Appendix C2: a version conflict fits the 1.5 KB refusal envelope by
+# listing fewer events since (core's CheckVersion), with a count. The golden
+# test's subtests are named script, then engine.
+fail none conflict_fit ./internal/workspace TestGoldenSizes/latin/sqlite
+fail none conflict_fit ./internal/workspace TestGoldenSizes/latin/postgres
+
+# The lint covers map keys: a config's field names, a ticket's field keys
+# (core's guard lint_map_keys; security review).
+fail sqlite lint_map_keys ./internal/workspace TestMapKeysLinted
+fail postgres lint_map_keys ./internal/workspace TestMapKeysLinted
+
+# Slice 1 ruling R14: config.validate is config.change's checks as a dry run,
+# so with the checks off it finds nothing.
+fail sqlite config_validate ./internal/workspace TestConfigValidateDryRun
+fail postgres config_validate ./internal/workspace TestConfigValidateDryRun
+
+# C2, slice 1 ruling R14: a config_invalid refusal fits 1.5 KB, lists the
+# problems that fit, counts the rest under omitted, and names
+# config.validate, which lists them all.
+fail sqlite config_fit ./internal/workspace TestConfigInvalidPointsToValidate
+fail postgres config_fit ./internal/workspace TestConfigInvalidPointsToValidate
+fail none config_fit ./internal/workspace TestGoldenSizes/three-byte/sqlite
+fail none config_fit ./internal/workspace TestGoldenSizes/three-byte/postgres
+
+# C2, slice 1 ruling R14: member.list and workspace.list rows fit 360 bytes
+# at the write limits, their names and role labels cut, with roles_count;
+# a page of up to 200 rows stops at 8 KB and its cursor carries on.
+fail sqlite member_row_fit ./internal/workspace TestListsAtLimits
+fail postgres member_row_fit ./internal/workspace TestListsAtLimits
+fail sqlite page_bytes ./internal/workspace TestListsAtLimits
+fail postgres page_bytes ./internal/workspace TestListsAtLimits
+
+# A workspace's own lint (slice 4 plan, sections 2 and 4; appendix D3): a
+# write linted outside the lock is linted again under it when the ruleset
+# moved; a rule's pattern is in no event, only its hash.
+fail sqlite relint_under_lock ./internal/workspace TestRelintUnderLock
+fail postgres relint_under_lock ./internal/workspace TestRelintUnderLock
+fail sqlite lint_pattern_hash ./internal/workspace TestWorkspaceLintRules
+fail postgres lint_pattern_hash ./internal/workspace TestWorkspaceLintRules
+# No allow entry covers a secret rule (BAT-55).
+fail sqlite allow_not_secret ./internal/workspace TestLintAllowProposal
+fail postgres allow_not_secret ./internal/workspace TestLintAllowProposal
+
+# A write's lint refusal stays within the 1.5 KB refusal envelope at the
+# write limits, listing what fits and counting the rest (slice 4 plan,
+# section 5: lint_fit).
+fail sqlite lint_fit ./internal/workspace TestGoldenSizesLint
+fail postgres lint_fit ./internal/workspace TestGoldenSizesLint
+
+# lint_rule.list's and lint_allow.list's rows stay within 360 bytes at the
+# write limits, cutting a pattern or reason marked truncated, and their
+# pages within 8 KB, carrying a cursor (R157; slice 4 plan, section 5).
+fail sqlite lint_row_fit ./internal/workspace TestLintRowsFit
+fail postgres lint_row_fit ./internal/workspace TestLintRowsFit
+fail sqlite page_bytes ./internal/workspace TestLintRowsFit
+fail postgres page_bytes ./internal/workspace TestLintRowsFit
+
+# An agent's proposal of an allow entry is checked as lint_allow.add's
+# input when proposed (R158).
+fail sqlite proposed_rules ./internal/workspace TestLintAllowProposal
+fail postgres proposed_rules ./internal/workspace TestLintAllowProposal
+
+# lint_rule.list gives Baton's own rules, the picture rules among them,
+# each with its words (R159; B2-G3).
+fail sqlite lint_builtin_rules ./internal/workspace TestBuiltinRulesListed
+fail postgres lint_builtin_rules ./internal/workspace TestBuiltinRulesListed
+
+# R208: the preview counts and warns of a state's sets.
+fail sqlite preview_one_of ./internal/workspace TestPreviewCountsSets
+fail postgres preview_one_of ./internal/workspace TestPreviewCountsSets
+fail sqlite required_one_of_warning ./internal/workspace TestPreviewCountsSets
+fail postgres required_one_of_warning ./internal/workspace TestPreviewCountsSets
+fail sqlite required_one_of_warning ./internal/workspace TestPreviewAdoptsDoneRule
+fail postgres required_one_of_warning ./internal/workspace TestPreviewAdoptsDoneRule
+
+# agent_check.counts keeps its reply within 8 KB, leaving agents out and
+# counting them under cut (R297).
+fail sqlite page_bytes ./internal/workspace TestAgentCheckCounts
+fail postgres page_bytes ./internal/workspace TestAgentCheckCounts
+# The arcs already filed keep their states, those states' approvers and the arc type's name.
+fail sqlite arc_state_in_use ./internal/workspace TestArcsConfigValidated
+fail postgres arc_state_in_use ./internal/workspace TestArcsConfigValidated
+fail sqlite arc_workflow_valid ./internal/workspace TestArcsConfigValidated
+fail postgres arc_workflow_valid ./internal/workspace TestArcsConfigValidated
+fail sqlite approvers_arc_only ./internal/workspace TestArcsConfigValidated
+fail postgres approvers_arc_only ./internal/workspace TestArcsConfigValidated
+
+# design_type (design-docs plan, section 3; R321): config.change refuses a
+# design type that one of types or the arc type names, and a new name
+# while documents have the old.
+fail sqlite design_type_config ./internal/workspace TestDesignTypeConfig
+fail postgres design_type_config ./internal/workspace TestDesignTypeConfig
+
+# R323: removing a state of the design workflow's state's name counts no
+# document. internal/ticket's guardcases.txt holds remap_leaves_docs, the
+# state map's half, on the same test.
+fail sqlite occupied_leaves_docs ./internal/workspace TestDocsLeftOutOfStateRemaps
+fail postgres occupied_leaves_docs ./internal/workspace TestDocsLeftOutOfStateRemaps
+
+# config.validate warns floor_lowered for each way a config lowers the
+# human-only floor, first, in plain words (R398).
+fail sqlite floor_warning ./internal/workspace TestValidateWarnsFloorLowered
+fail postgres floor_warning ./internal/workspace TestValidateWarnsFloorLowered

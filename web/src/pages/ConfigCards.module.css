@@ -1,0 +1,513 @@
+/*
+ * The Config page's cards (R391, option B's drawing): one column up to
+ * 900 px, a card per group with its name, its value in one line cut with an
+ * ellipsis, and Edit at its end. An open card takes the drawn rows (label,
+ * control, hint) and a foot with its change count, Cancel and its Save. On
+ * a phone the name and Edit share the first line and the value wraps below;
+ * the rows stack.
+ */
+.cards {
+  display: grid;
+  gap: 10px;
+  max-width: 900px;
+}
+
+.card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  padding: 12px 16px;
+  min-width: 0;
+  scroll-margin-top: 72px;
+}
+
+.open {
+  padding: 16px 18px;
+  border-color: var(--border-strong);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 32px;
+}
+
+.head h2 {
+  margin: 0;
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 850;
+  min-width: 190px;
+}
+
+.sum {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.open .head {
+  margin-bottom: 4px;
+}
+
+.panels {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: 12px;
+}
+
+.sub {
+  margin: 14px 0 0;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 750;
+}
+
+.why {
+  margin: 4px 0 10px;
+  max-width: 760px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-muted);
+}
+
+.rows {
+  display: grid;
+  gap: 2px;
+  margin-top: 8px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 260px) minmax(0, 1fr);
+  gap: 4px 16px;
+  align-items: center;
+  min-height: 52px;
+  padding: 6px 10px;
+  border-radius: var(--radius);
+}
+
+.changed {
+  background: color-mix(in srgb, var(--accent-bg) 70%, transparent);
+}
+
+.bad {
+  background: color-mix(in srgb, var(--danger-bg) 60%, transparent);
+}
+
+.l {
+  font-weight: 750;
+  font-size: 14.5px;
+}
+
+.c {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.c a,
+.more a {
+  color: var(--accent-strong, var(--accent));
+}
+
+.c > div {
+  margin-bottom: 0;
+}
+
+/* Use the default agent rules, in the rules editor's footer (R408). */
+.rulesDefault {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.hint {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-muted);
+}
+
+.err {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.was,
+.unit {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.input {
+  height: var(--control-h);
+  box-sizing: border-box;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  padding: 0 10px;
+  font: inherit;
+  font-size: 14px;
+  width: 130px;
+}
+
+.input::placeholder {
+  color: var(--text-faint);
+}
+
+.inputBad {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 1px var(--danger);
+}
+
+.more {
+  margin: 10px 10px 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.notice {
+  border: 1px solid var(--danger);
+  background: var(--danger-bg);
+  border-radius: var(--radius);
+  padding: 8px 12px;
+  font-size: 14px;
+  margin: 10px 0 12px;
+  max-width: 640px;
+}
+
+.foot {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.left {
+  margin-right: auto;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+/* The page's foot: Edit as JSON and its line; the JSON view's head: Back to the forms and its line. */
+.jfoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+  max-width: 900px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.jhead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.above {
+  max-width: 900px;
+  margin: 0 0 12px;
+}
+
+@media (max-width: 699px) {
+  .head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .head h2 {
+    min-width: 0;
+  }
+
+  .sum {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    white-space: normal;
+    margin-top: 6px;
+  }
+
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 8px 6px;
+  }
+
+  .input {
+    width: 160px;
+  }
+}
+
+/*
+ * The Fields card: a row per field, its name, type, the limit its type
+ * takes, who writes it, and Remove; on a phone the name and Remove, then
+ * type and who writes, then the limit.
+ */
+.fields {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.frow,
+.fhead {
+  display: grid;
+  grid-template-columns: minmax(0, 190px) 130px minmax(0, 1fr) 170px 84px;
+  gap: 4px 12px;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: var(--radius);
+}
+
+.frow {
+  min-height: 52px;
+}
+
+.fhead {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--text-muted);
+}
+
+.fname {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 750;
+  font-size: 14.5px;
+}
+
+.tag {
+  margin-left: 8px;
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.gone .fn {
+  text-decoration: line-through;
+  color: var(--text-muted);
+}
+
+.fgone {
+  grid-column: span 3;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.ftype,
+.fwho {
+  margin: 0;
+  min-width: 0;
+}
+
+.flim {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.wide {
+  width: 100%;
+}
+
+.facts {
+  justify-self: end;
+}
+
+.ferr {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.fadd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 10px 10px 0;
+}
+
+.addInput {
+  width: 220px;
+  max-width: 100%;
+}
+
+.attrs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 4px 10px 0;
+}
+
+@media (max-width: 699px) {
+  .fhead {
+    display: none;
+  }
+
+  .frow {
+    grid-template-columns: minmax(0, 136px) minmax(0, 1fr) auto;
+    padding: 8px 6px;
+  }
+
+  .fname {
+    grid-row: 1;
+    grid-column: 1 / 3;
+  }
+
+  .facts {
+    grid-row: 1;
+    grid-column: 3;
+  }
+
+  .ftype {
+    grid-row: 2;
+    grid-column: 1;
+  }
+
+  .fwho {
+    grid-row: 2;
+    grid-column: 2 / 4;
+  }
+
+  .flim,
+  .fgone {
+    grid-row: 3;
+    grid-column: 1 / -1;
+  }
+
+  .fgone {
+    grid-row: 2;
+  }
+
+  .ferr {
+    grid-row: 4;
+  }
+}
+
+/*
+ * Decisions: each kind a row, its name and Remove on the first line, its
+ * controls under their captions on the next, wrapping on a phone.
+ */
+.kinds {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.krow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 12px;
+  align-items: center;
+  padding: 8px 10px;
+  border-radius: var(--radius);
+}
+
+.kctl {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 14px;
+}
+
+.kf {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--text-muted);
+}
+
+.kwho {
+  margin: 0;
+  min-width: 0;
+}
+
+.kshort {
+  width: 72px;
+}
+
+/* Goes to and Weighs in hold people and roles as chips, which wrap onto
+   more lines as the field fills (R407, BAT-226). */
+.kgoes,
+.kweigh {
+  width: 200px;
+  max-width: 100%;
+}
+
+/* The kind's first line ends after Goes to: Earliest deadline, Ratification and Delegable share the next, as cfg-3 draws them (R407). */
+.kline {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 14px;
+}
+
+.kcheck {
+  align-self: center;
+  margin-top: 18px;
+}
+
+/* The amber line under a row that opens something to agents (R398). */
+.floor {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  list-style: none;
+  margin: 4px 0 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--warning-edge);
+  border-radius: 8px;
+  background: var(--warning-bg);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.floor > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--warning);
+}
+
+/* The confirm on Save: what agents gain, then a quieter note. */
+.asked {
+  margin: 0 0 8px;
+}
+
+.askedNote {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}

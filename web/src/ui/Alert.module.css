@@ -1,0 +1,90 @@
+/*
+ * The blend's notice (.notice): a quiet tint and a soft edge in its tone,
+ * with the tone's icon, its words at 14 / 20; the words carry the message,
+ * so no saturated line or fill shouts it.
+ */
+.alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0 0 var(--space-3);
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.icon {
+  flex: none;
+  /* On the first line of the text: (line height - 16px) / 2. */
+  margin-top: 2px;
+}
+
+.body {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Paragraphs, the title among them, a small step apart; none after the last. */
+.body > p {
+  margin: 0 0 var(--space-1);
+}
+
+.body > p:last-child {
+  margin-bottom: 0;
+}
+
+.title {
+  font-weight: 700;
+}
+
+.action {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.info {
+  border-color: var(--accent-edge);
+  background: var(--accent-bg);
+}
+
+.info .icon {
+  color: var(--accent);
+}
+
+.success {
+  border-color: var(--success-edge);
+  background: var(--success-bg);
+}
+
+.success .icon {
+  color: var(--success);
+}
+
+.warning {
+  border-color: var(--warning-edge);
+  background: var(--warning-bg);
+}
+
+.warning .icon {
+  color: var(--warning);
+}
+
+.danger {
+  border-color: var(--danger-edge);
+  background: var(--danger-bg);
+}
+
+.danger .icon {
+  color: var(--danger);
+}
+
+.neutral .icon {
+  color: var(--text-muted);
+}

@@ -1,0 +1,18 @@
+/* The blend's .state: a ticket's state as its shape and its name, in a
+   pill on --surface-2 with an inset hairline, at 13 and 750. */
+.state {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--border);
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: 750;
+  line-height: 1;
+  white-space: nowrap;
+}

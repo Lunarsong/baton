@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Adding an agent: the agent's side · Blend</title>
+<script src="switcher.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Nunito+Sans:ital,opsz,wght@0,6..12,400..900;1,6..12,400..600&display=swap">
+<link rel="stylesheet" href="palettes/a.css">
+<link rel="stylesheet" href="palettes/b.css">
+<link rel="stylesheet" href="palettes/c.css">
+<link rel="stylesheet" href="palettes/d.css">
+<link rel="stylesheet" href="palettes/f.css">
+<link rel="stylesheet" href="palettes/g.css">
+<link rel="stylesheet" href="palettes/warm.css">
+<link rel="stylesheet" href="blend.css">
+<link rel="stylesheet" href="add-agent.css">
+<meta name="description" content="The agent's side of adding an existing agent to a workspace (BAT-60), as CLI transcripts: the next session start's notice, the agent-first request, and an agent that calls member.add itself.">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-bell" viewBox="0 0 16 16"><path d="M4 11V7.5a4 4 0 0 1 8 0V11l1.5 1.5h-11z"/><path d="M6.5 14h3"/></symbol>
+    <symbol id="i-chev-down" viewBox="0 0 16 16"><path d="M3.5 6l4.5 4.5L12.5 6"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 16 16"><path d="M2.5 9.5L4.2 3.5h7.6l1.7 6v3a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z"/><path d="M2.5 9.5h3l1 1.5h3l1-1.5h3"/></symbol>
+    <symbol id="i-logo" viewBox="0 0 16 16"><path d="M5 11l6.5-6.5" style="stroke-width:2.2"/><circle cx="4.6" cy="11.4" r="1.5" style="fill:currentColor;stroke:none"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 16 16"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></symbol>
+    <symbol id="i-updown" viewBox="0 0 16 16"><path d="M5 6l3-3 3 3M5 10l3 3 3-3"/></symbol>
+  </defs>
+</svg>
+<header class="appbar">
+  <a class="brand" href="needs.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: Atlas"><span class="ws-tile"><span aria-hidden="true">ATLAS</span></span><span class="ws-name">Atlas</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main">
+    <a href="needs.html" title="1 to decide · 1 to answer">Needs me <span class="count on">2</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board.html">Board</a>
+    <a href="team.html">Team</a>
+    <a href="workflow-editor.html">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="lint.html">Lint</a>
+    <a href="#">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs.html" aria-label="Needs me: 2 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">2</span></a>
+  <button class="btn ghost btn-icon bell" type="button" aria-label="Notifications"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</header>
+
+<main id="main">
+<div class="page-intro">
+  <h1>The agent’s side</h1>
+  <p>What impl-2 sees on win-1 after a person adds it to Atlas from the web (Ways A to C), when it asks for itself (Way D), and when it tries the person’s operation itself. Each view is impl-2’s terminal on win-1.</p>
+</div>
+
+<section class="mock-view" aria-label="Mock-up: Ways A to C, the agent's side, impl-2's next session start">
+  <p class="mock-cap"><b>Ways A to C: impl-2’s next session start.</b> The start command it already uses acts in PA only, as before. The session start says what changed: its connection now holds Atlas, who added it and the role, and the command that acts there too (question 3, option A).<span class="whose">impl-2’s terminal on win-1.</span></p>
+  <div class="cli">
+<pre class="term"><span class="c">$ baton session start --role PA=implementer</span>
+Session s_01JD8… started: impl-2 in PA as implementer.
+Its token is stored owner-only in .baton/session; baton call uses it.
+
+<span class="new">New since your last session: your connection on win-1 now holds Atlas (ATLAS),
+added by lead today at 10:02, with your role there: implementer.
+To act there too: baton session start --role PA=implementer --role ATLAS=implementer</span>
+
+Since your last session (PA, events 1180 to 1207)
+Answers to your requests: none
+Waiting on you: no decisions</pre>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: Way D, the agent's side, impl-2 asks to join from win-1">
+  <p class="mock-cap"><b>Way D: impl-2 asks to join Atlas from win-1.</b> Today’s commands and words. The host shows the code a person types on Approve, then waits; the approval adds Atlas to the connection it has.<span class="whose">impl-2’s terminal on win-1.</span></p>
+  <div class="cli">
+<pre class="term"><span class="c">$ baton session end</span>
+Session s_01JD7… ended.
+<span class="c">$ baton enroll --request --workspace ATLAS --role ATLAS=implementer</span>
+Asked to enrol win-1 for impl-2.
+To approve, a human opens https://baton.example/approve?code=KQ7M-4PXT
+or https://baton.example/approve and types the code KQ7M-4PXT.
+Waiting for approval (the request expires at 10:12:00)...
+Enrolled win-1 as c_01JA2… for impl-2 (workspaces ATLAS, PA; responsible: lead).
+The connection token is stored owner-only in .baton/credentials.
+Next: baton session start --role WS=ROLE</pre>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: an agent calls member.add itself">
+  <p class="mock-cap"><b>An agent tries the person’s operation.</b> Adding a member is a person’s act. The refusal names the two ways an agent has: ask from its own host, or, with the propose permission, propose it for a person to approve.<span class="whose">impl-2’s terminal on win-1.</span></p>
+  <div class="cli">
+<pre class="term"><span class="c">$ baton call member.add ws=ATLAS --body '{"handle":"impl-2","access":"agent","roles":["implementer"],"connections":["win-1"]}'</span>
+<span class="w">{"status":403,"code":"human_only",
+ "detail":"member.add is a human's operation.",
+ "fix":"A human does this in the web UI. To join ATLAS from this host: baton session end, then
+        baton enroll --request --workspace ATLAS --role ATLAS=implementer, which a human approves.
+        With the propose permission, propose member.add for a human to approve."}</span></pre>
+  </div>
+</section>
+</main>
+</body>
+</html>

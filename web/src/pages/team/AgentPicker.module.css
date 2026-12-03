@@ -1,0 +1,178 @@
+/* The agent picker (add-agent-team.html's view 02, add-agent-enrol.html):
+   a search field, then a card a row, 8 pixels apart, the active row ringed
+   and a chosen one on the accent's tint; the count and the keys under it. */
+.picker {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-h);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text-muted);
+}
+
+.search:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-md);
+}
+
+.list {
+  display: grid;
+  gap: var(--space-2);
+  max-height: 340px;
+  margin: 0;
+  padding: 2px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 56px;
+  padding: 10px var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.row:hover {
+  background: var(--row-hover);
+}
+
+.on {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+}
+
+.active {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 1px;
+}
+
+.off {
+  cursor: default;
+  opacity: 0.7;
+}
+
+.mark {
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--surface);
+}
+
+.box {
+  border-radius: var(--radius-xs);
+}
+
+.radio {
+  border-radius: 50%;
+}
+
+.box {
+  position: relative;
+}
+
+.on .box {
+  border-color: var(--accent-fill);
+  background: var(--accent-fill);
+}
+
+/* The tick, drawn from two borders (no image, for the page's policy). */
+.on .box::after {
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: 1px;
+  width: 5px;
+  height: 10px;
+  border: solid var(--on-accent);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.on .radio {
+  border: 5px solid var(--accent-fill);
+}
+
+.off .mark {
+  visibility: hidden;
+}
+
+.plus {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-3);
+  color: var(--text-muted);
+}
+
+.text {
+  display: grid;
+  min-width: 0;
+}
+
+.handle {
+  overflow-wrap: anywhere;
+  font-size: var(--text-md);
+}
+
+.line {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: var(--line-sm);
+  overflow-wrap: anywhere;
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.keys kbd {
+  display: inline-block;
+  min-width: 20px;
+  margin: 0 2px;
+  padding: 0 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xs);
+  font-family: var(--mono);
+  font-size: var(--text-xs);
+  text-align: center;
+}
+
+/* A phone has no arrow keys to name. */
+@media (hover: none) {
+  .keys {
+    display: none;
+  }
+}

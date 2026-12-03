@@ -1,0 +1,86 @@
+# Guard cases tested through the API harness: each guard switched off, and
+# the test that must then fail. scripts/guard-check.sh discovers this file.
+#
+# EXPECT ENGINE GUARDS PACKAGE TEST
+
+# /healthz and /readyz carry the security headers (internal/app; the
+# independent review of slice 1).
+fail sqlite health_headers ./internal/apitest TestHealthCarriesSecurityHeaders
+fail postgres health_headers ./internal/apitest TestHealthCarriesSecurityHeaders
+
+# The served app redirects a UI page asked for on another loopback name to
+# public_url, and never the health routes (slice 1 follow-up).
+fail sqlite loopback_redirect ./internal/apitest TestHealthCarriesSecurityHeaders
+fail postgres loopback_redirect ./internal/apitest TestHealthCarriesSecurityHeaders
+
+# S7 over every text field (slice 4 plan, section 7): with stage 4's lint
+# off, a write stores a path; with an upload's lint after its promotion, a
+# file holding a path is stored.
+fail sqlite lint_hook ./internal/apitest TestEveryTextFieldRefusesAbsolutePath
+fail postgres lint_hook ./internal/apitest TestEveryTextFieldRefusesAbsolutePath
+fail sqlite attach_lint_first ./internal/apitest TestEveryTextFieldRefusesAbsolutePath
+fail postgres attach_lint_first ./internal/apitest TestEveryTextFieldRefusesAbsolutePath
+
+# G6: on PostgreSQL the server runs as the runtime role, which redacts an
+# event only through the owner's function. With the redaction updating
+# event itself, the role's missing privilege fails it with a 500, so
+# guard-check marks the case ok*; SQLite has no roles.
+fail postgres runtime_role ./internal/apitest TestRuntimeRoleCannotEditEvents
+
+# An agent resumes from the snapshot after its session ends (slice 2d plan,
+# section 7; R179, CB1-G15): without the hand-off or the versions in the
+# snapshot, or the why on the digest's ready row, the resume fails.
+fail sqlite snapshot_handoff ./internal/apitest TestResumeAfterSessionEnds
+fail postgres snapshot_handoff ./internal/apitest TestResumeAfterSessionEnds
+fail sqlite snapshot_versions ./internal/apitest TestResumeAfterSessionEnds
+fail postgres snapshot_versions ./internal/apitest TestResumeAfterSessionEnds
+fail sqlite digest_ready ./internal/apitest TestResumeAfterSessionEnds
+fail postgres digest_ready ./internal/apitest TestResumeAfterSessionEnds
+
+# Slice 3: baton session start --replace refuses while the held session
+# holds claims, naming --rotate.
+fail sqlite cli_replace_claims ./internal/apitest TestSessionRotateKeepsClaims
+fail postgres cli_replace_claims ./internal/apitest TestSessionRotateKeepsClaims
+
+# The design documents' acceptance facts (design-docs plan, section 7): a
+# document from creation to an approved update, and a person's approval.
+fail sqlite doc_agent_ask ./internal/apitest TestDocCreateToApprovedUpdate
+fail postgres doc_agent_ask ./internal/apitest TestDocCreateToApprovedUpdate
+fail sqlite doc_notice ./internal/apitest TestDocCreateToApprovedUpdate
+fail postgres doc_notice ./internal/apitest TestDocCreateToApprovedUpdate
+fail sqlite own_proposal ./internal/apitest TestDocCreateToApprovedUpdate
+fail postgres own_proposal ./internal/apitest TestDocCreateToApprovedUpdate
+fail sqlite doc_approval_session ./internal/apitest TestDocCreateToApprovedUpdate
+fail postgres doc_approval_session ./internal/apitest TestDocCreateToApprovedUpdate
+fail sqlite proposal_mismatch ./internal/apitest TestPersonApprovesProposal
+fail postgres proposal_mismatch ./internal/apitest TestPersonApprovesProposal
+fail sqlite fyi_agent_mention ./internal/apitest TestDocCreateToApprovedUpdate
+fail postgres fyi_agent_mention ./internal/apitest TestDocCreateToApprovedUpdate
+fail sqlite fyi_read_forward ./internal/apitest TestDocCreateToApprovedUpdate
+fail postgres fyi_read_forward ./internal/apitest TestDocCreateToApprovedUpdate
+
+# R376: a mention in a ticket's summary is recorded and told, only the
+# handles a change adds, its event addressed to them; an agent hears an
+# entry's mention in its FYI and digest.
+fail sqlite summary_mention ./internal/apitest TestSummaryMentionTold
+fail postgres summary_mention ./internal/apitest TestSummaryMentionTold
+fail sqlite summary_mention_new ./internal/apitest TestSummaryMentionTold
+fail postgres summary_mention_new ./internal/apitest TestSummaryMentionTold
+fail sqlite summary_mention_audience ./internal/apitest TestSummaryMentionTold
+fail postgres summary_mention_audience ./internal/apitest TestSummaryMentionTold
+fail sqlite fyi_agent_entry_mention ./internal/apitest TestSummaryMentionTold
+fail postgres fyi_agent_entry_mention ./internal/apitest TestSummaryMentionTold
+
+# R390: a mention a step's detail adds is recorded and told, its event
+# addressed to the mentioned; a handle naming no member warns in a step's
+# detail and a summary.
+fail sqlite item_mention ./internal/apitest TestStepMentionTold
+fail postgres item_mention ./internal/apitest TestStepMentionTold
+fail sqlite item_mention_new ./internal/apitest TestStepMentionTold
+fail postgres item_mention_new ./internal/apitest TestStepMentionTold
+fail sqlite item_mention_audience ./internal/apitest TestStepMentionTold
+fail postgres item_mention_audience ./internal/apitest TestStepMentionTold
+fail sqlite item_mention_warning ./internal/apitest TestStepMentionTold
+fail postgres item_mention_warning ./internal/apitest TestStepMentionTold
+fail sqlite summary_mention_warning ./internal/apitest TestStepMentionTold
+fail postgres summary_mention_warning ./internal/apitest TestStepMentionTold

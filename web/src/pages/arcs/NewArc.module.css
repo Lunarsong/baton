@@ -1,0 +1,59 @@
+/* New arc (docs/design/arcs/new-arc.html): the brief's rows, name and hint on the left, the field on the right. */
+.title { display: inline-flex; align-items: center; gap: 10px; }
+.title svg { width: 26px; height: 26px; color: var(--text-muted); }
+.saved { margin: -6px 0 12px; text-align: right; font-size: 13px; color: var(--text-muted); }
+.main { display: grid; gap: 20px; min-width: 0; }
+.card { overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+.card + .card { background: var(--surface-2); }
+.card + .card .row { background: transparent; }
+.cardHead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; min-height: 48px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+.cardHead h2 { margin: 0; font-size: 15px; font-weight: 750; }
+.cardHead span { font-size: 13px; color: var(--text-muted); }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 8px 24px; padding: 18px 20px; }
+.row + .row { border-top: 1px solid var(--border); }
+.what { display: grid; gap: 4px; align-content: start; padding-top: 10px; }
+.name { font-size: 15px; font-weight: 700; }
+.hint { margin: 0; font-size: 13px; line-height: 19px; color: var(--text-muted); }
+.fields { display: grid; gap: 10px; min-width: 0; }
+/* Each box at least as tall as its rows, as the page draws them (one line for Ideas to explore, three
+   for Needs), and taller for what is written, so a phone's narrow box shows all of it (new-arc 390). */
+.fields textarea { min-height: 44px; field-sizing: content; }
+.fields textarea[rows='2'] { min-height: calc(2 * var(--line) + 22px); }
+.fields textarea[rows='3'] { min-height: calc(3 * var(--line) + 22px); }
+.titleField input { min-height: 44px; font-size: 17px; font-weight: 700; }
+.pick { max-width: 320px; }
+.foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px 16px; }
+.foot p { flex: 1 1 300px; margin: 0; font-size: 14px; line-height: 20px; color: var(--text-muted); }
+.foot b { color: var(--text); font-weight: 700; }
+.missing { color: var(--danger-text, var(--text)); }
+.buttons { display: flex; gap: 10px; }
+.buttons svg { width: 16px; height: 16px; }
+.side { display: grid; gap: 16px; min-width: 0; }
+.steps { display: grid; gap: 16px; margin: 0; padding: 4px 16px 16px; list-style: none; }
+.steps li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 12px; }
+.steps li > span { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 7px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--border); font-size: 13px; font-weight: 700; }
+.steps b { font-size: 14px; font-weight: 700; }
+.steps p { margin: 2px 0 0; font-size: 13px; line-height: 19px; color: var(--text-muted); }
+.where { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 14px 12px; margin: 0; padding: 4px 16px 16px; font-size: 14px; }
+.where dt { color: var(--text-muted); font-weight: 600; }
+.where dd { display: grid; gap: 2px; margin: 0; }
+.where dd span { font-size: 13px; line-height: 19px; color: var(--text-muted); }
+.fits { display: flex; gap: 8px; margin: 0; padding: 14px 16px; border: 1px dashed var(--border-strong); border-radius: var(--radius-lg); font-size: 14px; line-height: 20px; color: var(--text-muted); }
+.fits svg { flex: none; width: 16px; height: 16px; margin-top: 2px; }
+.fits b { color: var(--text); }
+.fits a { display: inline-flex; align-items: center; min-height: 44px; }
+
+@media (max-width: 1099px) {
+  .side { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 720px) {
+  .row { grid-template-columns: minmax(0, 1fr); padding: 16px; }
+  .what { padding-top: 0; }
+  .pick { max-width: none; }
+  /* The buttons stay at the bottom of the screen while the form scrolls (new-arc 390): the foot
+     gives way, so the pinned row's box is the whole column. */
+  .foot { display: contents; }
+  .buttons { flex: 1 1 100%; }
+  .buttons > * { flex: 1 1 0; }
+  .saved { text-align: left; }
+}

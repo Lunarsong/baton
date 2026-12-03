@@ -1,0 +1,103 @@
+/*
+ * Every native select (the blend's .select): the browser's own arrow is
+ * replaced by one drawn in the palette's colours (--select-arrow), at the
+ * right, with room kept for it, so a long value stops short of the arrow
+ * instead of running under it. The owner's padding note, as the blend
+ * draws it: 12 pixels before the value, the arrow 12 from the edge, and 36
+ * kept for it. The element and class together outweigh a field's padding
+ * and background.
+ */
+select.select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 36px;
+  padding-left: var(--space-3);
+  background-image: var(--select-arrow);
+  background-repeat: no-repeat;
+  background-position: right var(--space-3) center;
+  background-size: 12px 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+select.select:disabled {
+  cursor: default;
+}
+
+/* A placeholder value (nothing chosen) is muted. */
+select.select.empty {
+  color: var(--text-muted);
+}
+
+/*
+ * The compact select (CompactSelect; audit F06): below 700 pixels the closed
+ * select is 96 pixels wide and shows a short form of its value, drawn over
+ * the select, whose own text is hidden; the open list keeps full labels.
+ */
+.compact {
+  position: relative;
+  display: inline-flex;
+  min-width: 0;
+}
+
+.short {
+  display: none;
+}
+
+@media (max-width: 699px) {
+  .compact select.select {
+    width: 96px;
+    color: transparent;
+  }
+
+  /* Fit (R3-46): the short form's width, a little over a character each
+     for its capitals, its 12-pixel start and the arrow's 36. */
+  .fit select.select {
+    width: max(44px, calc(var(--short-ch) * 1.15ch + 48px));
+  }
+
+  .compact select.select option,
+  .compact select.select optgroup {
+    color: var(--text);
+    background: var(--surface);
+  }
+
+  /* A block, not a flex box, so a short form too long for its room ends
+     in an ellipsis rather than being cut mid-glyph (round 1, R1-13). */
+  .short {
+    position: absolute;
+    top: 50%;
+    right: 36px;
+    left: var(--space-3);
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    transform: translateY(-50%);
+    color: var(--text);
+    line-height: var(--line);
+    pointer-events: none;
+  }
+
+  /* Nothing chosen: a muted word, never read as a workspace's name. */
+  .short[data-empty] {
+    color: var(--text-muted);
+  }
+}
+
+/* Forced colours drop background images: the browser's own arrow returns. */
+@media (forced-colors: active) {
+  select.select {
+    appearance: auto;
+    background-image: none;
+  }
+
+  .compact select.select {
+    color: CanvasText;
+  }
+
+  .short {
+    display: none;
+  }
+}

@@ -1,0 +1,465 @@
+# Guard cases for identity and auth (plan section 9, the "auth, identity"
+# row): each guard switched off, and the API test that must then fail. The
+# guards are declared in internal/auth and internal/identity; the tests run
+# here, on the real operations. scripts/guard-check.sh discovers this file.
+#
+# EXPECT ENGINE GUARDS PACKAGE TEST
+
+# Setup and accounts.
+fail sqlite setup_once ./internal/identity TestSetupLinkSingleUseAnd404After
+fail postgres setup_once ./internal/identity TestSetupLinkSingleUseAnd404After
+fail sqlite link_single_use ./internal/identity TestSetupLinkSingleUseAnd404After
+fail postgres link_single_use ./internal/identity TestSetupLinkSingleUseAnd404After
+fail sqlite link_single_use ./internal/identity TestPasswordLinkSingleUse
+fail postgres link_single_use ./internal/identity TestPasswordLinkSingleUse
+fail sqlite link_expiry ./internal/identity TestSetupLinkExpires
+fail postgres link_expiry ./internal/identity TestSetupLinkExpires
+fail sqlite link_expiry ./internal/identity TestPasswordLinkExpiresAfter24Hours
+fail postgres link_expiry ./internal/identity TestPasswordLinkExpiresAfter24Hours
+fail sqlite link_void_earlier ./internal/identity TestResetLinkVoidsEarlierLinks
+fail postgres link_void_earlier ./internal/identity TestResetLinkVoidsEarlierLinks
+fail sqlite login_throttle ./internal/identity TestLoginBackOff
+fail postgres login_throttle ./internal/identity TestLoginBackOff
+fail sqlite csrf_token ./internal/identity TestCookieWriteNeedsCSRFToken
+fail postgres csrf_token ./internal/identity TestCookieWriteNeedsCSRFToken
+fail sqlite web_idle ./internal/identity TestWebSessionIdleLimit
+fail postgres web_idle ./internal/identity TestWebSessionIdleLimit
+fail sqlite web_absolute ./internal/identity TestWebSessionAbsoluteLimit
+fail postgres web_absolute ./internal/identity TestWebSessionAbsoluteLimit
+fail sqlite disable_cascade ./internal/identity TestDisableActorEndsAccess
+fail postgres disable_cascade ./internal/identity TestDisableActorEndsAccess
+
+# Connections and enrolment. With code_single_use off, the partial unique
+# index on live connection tokens still refuses a second token (defence in
+# depth), as a 500; the test fails first on that 5xx, so the case shows
+# the reused code accepted by the code check, not the index's error.
+fail sqlite code_single_use ./internal/identity TestEnrolmentCodeSingleUse
+fail postgres code_single_use ./internal/identity TestEnrolmentCodeSingleUse
+fail sqlite code_expiry ./internal/identity TestEnrolmentCodeExpires
+fail postgres code_expiry ./internal/identity TestEnrolmentCodeExpires
+fail sqlite code_attempts ./internal/identity TestEnrolmentCodeVoidAfterFiveFailures
+fail postgres code_attempts ./internal/identity TestEnrolmentCodeVoidAfterFiveFailures
+fail sqlite host_label_match ./internal/identity TestEnrolHostLabelMustMatch
+fail postgres host_label_match ./internal/identity TestEnrolHostLabelMustMatch
+fail sqlite confirm_responsible ./internal/identity TestOnlyResponsibleHumanConfirms
+fail postgres confirm_responsible ./internal/identity TestOnlyResponsibleHumanConfirms
+fail sqlite two_address ./internal/identity TestConnectionTokenTwoAddresses
+fail postgres two_address ./internal/identity TestConnectionTokenTwoAddresses
+fail sqlite revoke_cascade ./internal/identity TestRevokeConnectionEndsSessionsAndPolls
+fail postgres revoke_cascade ./internal/identity TestRevokeConnectionEndsSessionsAndPolls
+fail sqlite session_bound ./internal/identity TestSessionBoundPerConnection
+fail postgres session_bound ./internal/identity TestSessionBoundPerConnection
+fail sqlite admin_revoke_scope ./internal/identity TestAdminRevokeRemovesOnlyOwnWorkspaces
+fail postgres admin_revoke_scope ./internal/identity TestAdminRevokeRemovesOnlyOwnWorkspaces
+fail sqlite admin_scope ./internal/identity TestWorkspaceAdminTouchesNoOtherWorkspace
+fail postgres admin_scope ./internal/identity TestWorkspaceAdminTouchesNoOtherWorkspace
+
+# Sessions and tokens.
+fail sqlite install_binding ./internal/identity TestSessionStartInstallIDMismatch
+fail postgres install_binding ./internal/identity TestSessionStartInstallIDMismatch
+fail sqlite acting_role ./internal/identity TestSessionStartRoleNotHeld
+fail postgres acting_role ./internal/identity TestSessionStartRoleNotHeld
+fail sqlite client_version ./internal/identity TestSessionStartClientTooOld
+fail postgres client_version ./internal/identity TestSessionStartClientTooOld
+fail sqlite address_binding ./internal/identity TestSessionTokenAddressBinding
+fail postgres address_binding ./internal/identity TestSessionTokenAddressBinding
+fail sqlite session_expiry ./internal/identity TestSessionEndsAt24Hours
+fail postgres session_expiry ./internal/identity TestSessionEndsAt24Hours
+fail sqlite unseen_sweep ./internal/identity TestUnseenSessionEndsAfter30Minutes
+fail postgres unseen_sweep ./internal/identity TestUnseenSessionEndsAfter30Minutes
+# A live agent session that stops listening for 20 minutes is told to its person once a lapse.
+fail sqlite listen_lapse ./internal/identity TestListenLapseToldOnce
+fail postgres listen_lapse ./internal/identity TestListenLapseToldOnce
+fail sqlite listen_lapse_once ./internal/identity TestListenLapseToldOnce
+fail postgres listen_lapse_once ./internal/identity TestListenLapseToldOnce
+fail sqlite token_revoke ./internal/identity TestRevokedPersonalTokenRefused
+fail postgres token_revoke ./internal/identity TestRevokedPersonalTokenRefused
+fail sqlite last_use ./internal/identity TestTokenLastUseRecorded
+fail postgres last_use ./internal/identity TestTokenLastUseRecorded
+
+# Revocation locks the workspaces its sessions act in after the instance, so
+# a write a session has in flight commits before session.ended. On
+# PostgreSQL, without the guard, the update commits after the revocation;
+# SQLite serialises every write, so there the guard is redundant.
+fail postgres end_lock_order ./internal/identity TestRevokeWaitsForInFlightWrite
+pass sqlite end_lock_order ./internal/identity TestRevokeWaitsForInFlightWrite
+
+# The independent review of slice 1. auth.login's password check runs
+# before the write lock (core's guard prepare_unlocked), so failed sign-ins
+# in flight hold no lock; the account back-off spares an address that signed
+# in before; the address throttle counts IPv6 by its /64; a failed sign-in
+# stores no handle that names no actor; a reset ends the account's web
+# sessions.
+fail sqlite prepare_unlocked ./internal/identity TestLoginHoldsNoWriteLock
+fail postgres prepare_unlocked ./internal/identity TestLoginHoldsNoWriteLock
+fail sqlite login_known_address ./internal/identity TestLoginKnownAddressPassesAccountBackOff
+fail postgres login_known_address ./internal/identity TestLoginKnownAddressPassesAccountBackOff
+fail sqlite throttle_v6_prefix ./internal/identity TestLoginThrottlesIPv6By64
+fail postgres throttle_v6_prefix ./internal/identity TestLoginThrottlesIPv6By64
+fail sqlite attempted_handle_known ./internal/identity TestFailedLoginStoresNoUnknownHandle
+fail postgres attempted_handle_known ./internal/identity TestFailedLoginStoresNoUnknownHandle
+fail sqlite reset_ends_sessions ./internal/identity TestResetLinkEndsWebSessions
+fail postgres reset_ends_sessions ./internal/identity TestResetLinkEndsWebSessions
+
+# The independent review of slice 1 (continued): session.started names the
+# credential that started the session; connection.list answers an unknown
+# responsible handle like a known one; a write waiting for the lock is
+# refused by the real identifier's recheck after a revocation (core's
+# credential_recheck).
+fail sqlite started_with ./internal/identity TestSessionStartedNamesItsCredential
+fail postgres started_with ./internal/identity TestSessionStartedNamesItsCredential
+fail sqlite responsible_unknown_404 ./internal/identity TestConnectionListUnknownResponsible
+fail postgres responsible_unknown_404 ./internal/identity TestConnectionListUnknownResponsible
+fail sqlite credential_recheck ./internal/identity TestRevokeRechecksWaitingWrite
+fail postgres credential_recheck ./internal/identity TestRevokeRechecksWaitingWrite
+fail sqlite cred_kind ./internal/identity TestPersonalTokenSession
+fail postgres cred_kind ./internal/identity TestPersonalTokenSession
+fail sqlite link_names_handle ./internal/identity TestLinksNameTheirHandle
+fail postgres link_names_handle ./internal/identity TestLinksNameTheirHandle
+fail sqlite reset_end_tokens ./internal/identity TestResetCanEndTokens
+fail postgres reset_end_tokens ./internal/identity TestResetCanEndTokens
+
+# C2, slice 1 ruling R14: identity rows fit 360 bytes and the answers that
+# carry a secret or a new session 1 KB, at the write limits, what they cut
+# counted; a page of up to 200 rows stops at 8 KB and its cursor carries on.
+fail sqlite identity_row_fit ./internal/identity TestGoldenSizes
+fail postgres identity_row_fit ./internal/identity TestGoldenSizes
+fail sqlite answer_fit ./internal/identity TestGoldenSizes
+fail postgres answer_fit ./internal/identity TestGoldenSizes
+fail sqlite page_bytes ./internal/identity TestGoldenSizes/pages
+fail postgres page_bytes ./internal/identity TestGoldenSizes/pages
+
+# The get operations a cut row names show each caller what its list shows.
+fail sqlite get_scope ./internal/identity TestGetScope
+fail postgres get_scope ./internal/identity TestGetScope
+
+# C2, slice 1 ruling R14 (finding budgets-01): token.create, connection.add and
+# disabling a last admin refuse within 1.5 KB at 50 workspaces, one violation
+# per rule naming the workspaces that fit and counting the rest, with a fix
+# whose pointer lists them all. With grouping off, core's backstop leaves
+# most out; with both off, the refusal passes the envelope.
+fail sqlite grouped_refusal ./internal/identity TestGoldenSizes/refusals
+fail postgres grouped_refusal ./internal/identity TestGoldenSizes/refusals
+fail sqlite grouped_refusal,violations_fit ./internal/identity TestGoldenSizes/refusals
+fail postgres grouped_refusal,violations_fit ./internal/identity TestGoldenSizes/refusals
+
+# C2, slice 1 ruling R14 (finding budgets-03): session.list's and
+# connection.list's cursors are keysets, so a page carries on after a row that
+# left the list between pages.
+fail sqlite keyset_cursor ./internal/identity TestCursorOutlivesItsRow
+fail postgres keyset_cursor ./internal/identity TestCursorOutlivesItsRow
+
+# A3 (finding cli-address-change-strands): session.end is accepted from any
+# address, since it ends only the token's own session, so an agent whose
+# address changed ends its session without a human.
+fail sqlite end_any_address ./internal/identity TestSessionEndFromAnyAddress
+fail postgres end_any_address ./internal/identity TestSessionEndFromAnyAddress
+
+# The slice 2b follow-up, 1a (follow-up plan, section 4): enrolment
+# requests. A request grants nothing until a human in a web session with the
+# authority of what it creates approves it, typing the device's code and
+# ticking each warning; the token is minted only at pickup, once, from where
+# the request came. request_inert's case fails at the pending pickup, which
+# then refuses as unknown (401) rather than as pending (409): the request
+# names no connection yet. request_single_use's second pickup is then refused
+# by the install id's own enrolment (403), not as a spent code (401).
+fail sqlite request_inert ./internal/identity TestPendingGrantsNothing
+fail postgres request_inert ./internal/identity TestPendingGrantsNothing
+fail sqlite approve_authority ./internal/identity TestApproveNeedsCreatorsAuthority
+fail postgres approve_authority ./internal/identity TestApproveNeedsCreatorsAuthority
+fail sqlite token_at_pickup ./internal/identity TestNoTokenBeforePickup
+fail postgres token_at_pickup ./internal/identity TestNoTokenBeforePickup
+fail sqlite pickup_bound ./internal/identity TestPickupBound
+fail postgres pickup_bound ./internal/identity TestPickupBound
+fail sqlite extension_proof ./internal/identity TestExtensionNeedsProof
+fail postgres extension_proof ./internal/identity TestExtensionNeedsProof
+fail sqlite extension_proof ./internal/identity TestApproveExtendsAsShown
+fail postgres extension_proof ./internal/identity TestApproveExtendsAsShown
+fail sqlite extension_proof ./internal/identity TestProofHonoursTheBinding
+fail postgres extension_proof ./internal/identity TestProofHonoursTheBinding
+fail sqlite user_code_confirm ./internal/identity TestApproveNeedsTheCode
+fail postgres user_code_confirm ./internal/identity TestApproveNeedsTheCode
+fail sqlite label_in_use ./internal/identity TestLabelInUseFlagged
+fail postgres label_in_use ./internal/identity TestLabelInUseFlagged
+fail sqlite new_address ./internal/identity TestNewAddressNeedsTick
+fail postgres new_address ./internal/identity TestNewAddressNeedsTick
+fail sqlite request_single_use ./internal/identity TestRequestCodeSingleUse
+fail postgres request_single_use ./internal/identity TestRequestCodeSingleUse
+fail sqlite approve_once ./internal/identity TestApproveOnce
+fail postgres approve_once ./internal/identity TestApproveOnce
+fail sqlite request_expiry ./internal/identity TestRequestExpires
+fail postgres request_expiry ./internal/identity TestRequestExpires
+fail sqlite not_narrowing ./internal/identity TestApproveOnlyNarrows
+fail postgres not_narrowing ./internal/identity TestApproveOnlyNarrows
+fail sqlite request_new_flag ./internal/identity TestRequestNewFlagMismatch
+fail postgres request_new_flag ./internal/identity TestRequestNewFlagMismatch
+
+# Floods (ruling R57): 5 requests per address prefix per 10 minutes, taken
+# before any lock or writer gate (the test counts the commands that reach
+# the lock), 3 pending per prefix and 50 in all, and polls at the interval.
+fail sqlite request_throttle ./internal/identity TestRequestThrottle
+fail postgres request_throttle ./internal/identity TestRequestThrottle
+fail sqlite pending_cap ./internal/identity TestPendingCap
+fail postgres pending_cap ./internal/identity TestPendingCap
+fail sqlite poll_interval ./internal/identity TestPollInterval
+fail postgres poll_interval ./internal/identity TestPollInterval
+
+# Section 5: the follow-up's acknowledgements, rows and cards at the write
+# limits.
+fail sqlite followup_fit ./internal/identity TestGoldenSizesFollowup
+fail postgres followup_fit ./internal/identity TestGoldenSizesFollowup
+
+# The slice 2b follow-up (follow-up plan, section 2, rulings 7 and 8):
+# connection.update changes a connection's token with its row, so the next session
+# starts with the new scopes; connection.add approving a proposal withholds its
+# code from the approver, for the proposer to collect (identity.IssueCode).
+fail sqlite connection_update ./internal/identity TestConnectionUpdateScopes
+fail postgres connection_update ./internal/identity TestConnectionUpdateScopes
+fail sqlite withhold_code ./internal/identity TestApprovedConnectionAddWithholdsCode
+fail postgres withhold_code ./internal/identity TestApprovedConnectionAddWithholdsCode
+
+# The slice 2b follow-up, 1c (follow-up plan, sections 4 and 7):
+# provisioning grants. A grant is off until an admin turns
+# provisioning_grants on (the guard is workflow's); a use stays within its
+# ceiling, gives decide or propose only where named, never anything to a
+# human, is the grantee's alone, is for the grantee, the agents it made or
+# the agents named, and is rechecked against its grantor and the switch at
+# each use; uses never pass max_count, even at once; a grant expires; a
+# cascading revocation takes back what it made; grant.get lists every use;
+# the provision scope is its own (the guard is core's); and audit verify
+# finds a row marked with a grant that no grant.used made.
+fail sqlite grants_default_off ./internal/identity TestGrantsOffByDefault
+fail postgres grants_default_off ./internal/identity TestGrantsOffByDefault
+fail sqlite grant_ceiling ./internal/identity TestGrantCeiling
+fail postgres grant_ceiling ./internal/identity TestGrantCeiling
+fail sqlite grant_no_admin ./internal/identity TestGrantNeverAdmin
+fail postgres grant_no_admin ./internal/identity TestGrantNeverAdmin
+fail sqlite grant_decide ./internal/identity TestGrantDecideOnlyNamed
+fail postgres grant_decide ./internal/identity TestGrantDecideOnlyNamed
+fail sqlite grant_no_chain ./internal/identity TestGrantNoChain
+fail postgres grant_no_chain ./internal/identity TestGrantNoChain
+fail sqlite grant_agents ./internal/identity TestGrantNoOtherAgent
+fail postgres grant_agents ./internal/identity TestGrantNoOtherAgent
+fail sqlite grantor_recheck ./internal/identity TestGrantorRechecked
+fail postgres grantor_recheck ./internal/identity TestGrantorRechecked
+fail sqlite grant_count ./internal/identity TestGrantCountRace
+fail postgres grant_count ./internal/identity TestGrantCountRace
+fail sqlite grant_cascade ./internal/identity TestGrantCascade
+fail postgres grant_cascade ./internal/identity TestGrantCascade
+fail sqlite grant_uses ./internal/identity TestGrantUsesListed
+fail postgres grant_uses ./internal/identity TestGrantUsesListed
+fail sqlite provision_scope ./internal/identity TestProvisionScope
+fail postgres provision_scope ./internal/identity TestProvisionScope
+fail sqlite grant_expiry ./internal/identity TestGrantExpires
+fail postgres grant_expiry ./internal/identity TestGrantExpires
+fail sqlite grant_audit ./internal/identity TestAuditVerifyGrantRows
+fail postgres grant_audit ./internal/identity TestAuditVerifyGrantRows
+
+# Ruling R82e (finding r-05): decide, propose and provision each need their
+# tick on an approval.
+fail sqlite scope_ticks ./internal/identity TestApproveNeedsTicks
+fail postgres scope_ticks ./internal/identity TestApproveNeedsTicks
+
+# Ruling R82d (finding r-04): removing a scope ends the connection's live
+# sessions at once.
+fail sqlite connection_update_narrow ./internal/identity TestConnectionUpdateNarrowEndsSessions
+fail postgres connection_update_narrow ./internal/identity TestConnectionUpdateNarrowEndsSessions
+
+# Findings r-08 and r-07: a revoked grant can still be cascaded, and a
+# cascade takes back the roles a use added to an existing membership.
+fail sqlite grant_cascade_later ./internal/identity TestGrantCascadeLater
+fail postgres grant_cascade_later ./internal/identity TestGrantCascadeLater
+fail sqlite grant_cascade_roles ./internal/identity TestGrantCascadeRoles
+fail postgres grant_cascade_roles ./internal/identity TestGrantCascadeRoles
+
+# Rulings 9, R82c and R88: below the schema's enum, the grant rule itself
+# refuses a use asking for propose or provision, even under a stored grant
+# that names propose, which no request can create.
+fail sqlite grant_no_admin ./internal/identity TestGrantNeverGivesPropose
+fail postgres grant_no_admin ./internal/identity TestGrantNeverGivesPropose
+
+# Findings r-25 to r-29 and r-31: the request's shape, the denial's
+# silence about who denied, the pickup's subnet under binding off, a void
+# request, and wrong codes on approve.
+fail sqlite request_shape ./internal/identity TestRequestShape
+fail postgres request_shape ./internal/identity TestRequestShape
+fail sqlite denier_unnamed ./internal/identity TestDenialNamesNoAdmin
+fail postgres denier_unnamed ./internal/identity TestDenialNamesNoAdmin
+fail sqlite pickup_subnet ./internal/identity TestPickupBindingOff
+fail postgres pickup_subnet ./internal/identity TestPickupBindingOff
+fail sqlite approve_void ./internal/identity TestApproveVoidRequest
+fail postgres approve_void ./internal/identity TestApproveVoidRequest
+fail sqlite approve_code_miss ./internal/identity TestApproveCountsWrongCodes
+fail postgres approve_code_miss ./internal/identity TestApproveCountsWrongCodes
+fail sqlite card_scope ./internal/identity TestCardScope
+fail postgres card_scope ./internal/identity TestCardScope
+
+# Findings r-10 and r-11: an address a local process names under the
+# default trust is marked and unseen, and throttled by that peer; IPv6 is
+# throttled per /48; the last places are kept for seen addresses.
+fail sqlite mark_via ./internal/identity TestForwardedAddressMarked
+fail postgres mark_via ./internal/identity TestForwardedAddressMarked
+fail sqlite throttle_48 ./internal/identity TestRequestThrottleIPv6
+fail postgres throttle_48 ./internal/identity TestRequestThrottleIPv6
+fail sqlite pending_reserve ./internal/identity TestPendingCap
+fail postgres pending_reserve ./internal/identity TestPendingCap
+
+# Finding r-12: expired, undecided requests are swept after a day.
+fail sqlite request_sweep ./internal/identity TestRequestSweep
+fail postgres request_sweep ./internal/identity TestRequestSweep
+fail sqlite pickup_expired ./internal/identity TestPickupExpired
+fail postgres pickup_expired ./internal/identity TestPickupExpired
+fail sqlite handles_alike ./internal/identity TestUseAnswersHandlesAlike
+fail postgres handles_alike ./internal/identity TestUseAnswersHandlesAlike
+fail sqlite provision_expiry ./internal/identity TestProvisionedConnectionExpiry
+fail postgres provision_expiry ./internal/identity TestProvisionedConnectionExpiry
+
+# People, agents and connections (R113a; R115a, rulings 3, 4 and 12): person.*
+# is for people and agent.* for agents; a connection's path names its own
+# agent; a connection gains decide, propose or provision only when confirm
+# lists it (R95(a)); an enrolment from a client below the minimum version
+# leaves its code unspent; a person's row says whether their invitation is
+# pending or expired (R102).
+fail sqlite agent_split ./internal/identity TestPersonOpsArePeopleOnly
+fail postgres agent_split ./internal/identity TestPersonOpsArePeopleOnly
+fail sqlite connection_handle ./internal/identity TestConnectionPathOwnsID
+fail postgres connection_handle ./internal/identity TestConnectionPathOwnsID
+fail sqlite connection_confirm ./internal/identity TestConnectionPowersNeedConfirm
+fail postgres connection_confirm ./internal/identity TestConnectionPowersNeedConfirm
+
+# Adding an agent that already exists (BAT-60): its powers confirmed, and
+# who may widen its connection.
+fail sqlite connection_confirm ./internal/identity TestAddWorkspaceExtendsConnection
+fail postgres connection_confirm ./internal/identity TestAddWorkspaceExtendsConnection
+fail sqlite add_workspace_scope ./internal/identity TestAddWorkspaceWhoMay
+fail postgres add_workspace_scope ./internal/identity TestAddWorkspaceWhoMay
+fail sqlite enroll_client_version ./internal/identity TestEnrollNeedsClientVersion
+fail postgres enroll_client_version ./internal/identity TestEnrollNeedsClientVersion
+fail sqlite invitation_pending ./internal/identity TestPersonInvitationState
+fail postgres invitation_pending ./internal/identity TestPersonInvitationState
+
+# The look step (look step plan, sections 2.2, 2.3 and 7): me.update stores
+# the caller's palette and single-key shortcuts switch, and person.updated
+# names each change.
+fail sqlite me_update_palette ./internal/identity TestMeUpdateSettings
+fail postgres me_update_palette ./internal/identity TestMeUpdateSettings
+fail sqlite me_update_shortcuts ./internal/identity TestMeUpdateSettings
+fail postgres me_update_shortcuts ./internal/identity TestMeUpdateSettings
+
+# BAT-37 (ruling R178): session.get on an agent's own session answers its
+# connection's permissions, and an agent reading another session of its own
+# gets none.
+fail sqlite session_get_scopes ./internal/identity TestSessionGetAnswersPermissions
+fail postgres session_get_scopes ./internal/identity TestSessionGetAnswersPermissions
+fail sqlite session_get_sibling_scopes ./internal/identity TestSessionGetAnswersPermissions
+fail postgres session_get_sibling_scopes ./internal/identity TestSessionGetAnswersPermissions
+fail sqlite batch_items ./internal/identity TestConnectionUpdateBatch
+fail postgres batch_items ./internal/identity TestConnectionUpdateBatch
+fail sqlite admin_scope ./internal/identity TestConnectionUpdateBatch
+fail postgres admin_scope ./internal/identity TestConnectionUpdateBatch
+
+# Only an admin of every workspace a connection lists gives, changes or
+# removes its arcs level; an operator's reach is not that (arcs plan,
+# section 4).
+fail sqlite arcs_grant_admin ./internal/identity TestArcsPermissionAdminOnly
+fail postgres arcs_grant_admin ./internal/identity TestArcsPermissionAdminOnly
+# connection.add_workspace at an arcs level (B2-G28): the level confirmed,
+# and given in the new workspace by its admin alone.
+fail sqlite arcs_grant_admin ./internal/identity TestAddWorkspaceAtAnArcsLevel
+fail postgres arcs_grant_admin ./internal/identity TestAddWorkspaceAtAnArcsLevel
+fail sqlite connection_confirm ./internal/identity TestAddWorkspaceAtAnArcsLevel
+fail postgres connection_confirm ./internal/identity TestAddWorkspaceAtAnArcsLevel
+# R279's A-F3: an approval of a proposal at an arcs level runs arcsAdmin
+# against the approver, and an operator is an admin of every listed
+# workspace or refused.
+fail sqlite arcs_grant_admin ./internal/identity TestProposalApprovalArcsAdmin
+fail postgres arcs_grant_admin ./internal/identity TestProposalApprovalArcsAdmin
+fail sqlite arcs_grant_admin ./internal/identity TestArcsAdminOfEveryWorkspace
+fail postgres arcs_grant_admin ./internal/identity TestArcsAdminOfEveryWorkspace
+
+# R223.4: scope_missing names the connection and its host, the next
+# session, who may add the scope, and what an agent asks its person (core's
+# guard, shown through an agent's connection).
+fail sqlite scope_missing_way_out ./internal/identity TestScopeMissingNamesTheWayOut
+fail postgres scope_missing_way_out ./internal/identity TestScopeMissingNamesTheWayOut
+
+# R224 (BAT-71): a member whose session does not act in a workspace its
+# connection holds is told so, with the way to add it.
+fail sqlite workspace_not_in_session ./internal/identity TestWorkspaceNotInSession
+fail postgres workspace_not_in_session ./internal/identity TestWorkspaceNotInSession
+
+# R224: session_ended says how the session ended and names baton session
+# start with the roles it acted in.
+fail sqlite session_ended_way_back ./internal/identity TestSessionEndedWayBack
+fail postgres session_ended_way_back ./internal/identity TestSessionEndedWayBack
+
+# R224: session.get names the connection's other workspaces.
+fail sqlite session_get_other_workspaces ./internal/identity TestWorkspaceNotInSession
+fail postgres session_get_other_workspaces ./internal/identity TestWorkspaceNotInSession
+
+# R364 (BAT-133): an archived workspace leaves the lists, takes no write
+# (in its path or its body), ends its sessions, and the audit checks it.
+# The core guards (workspace_archived_*) are declared in internal/core.
+fail sqlite workspace_archived_hidden ./internal/identity TestWorkspaceArchiveAndRestore
+fail postgres workspace_archived_hidden ./internal/identity TestWorkspaceArchiveAndRestore
+fail sqlite workspace_archived_hidden ./internal/identity TestArchivedWorkspaceLeavesFeedAndDecisions
+fail postgres workspace_archived_hidden ./internal/identity TestArchivedWorkspaceLeavesFeedAndDecisions
+fail sqlite workspace_archived_refused ./internal/identity TestWorkspaceArchiveAndRestore
+fail postgres workspace_archived_refused ./internal/identity TestWorkspaceArchiveAndRestore
+fail sqlite workspace_archived_refused ./internal/identity TestArchivedWorkspaceBodyWrites
+fail postgres workspace_archived_refused ./internal/identity TestArchivedWorkspaceBodyWrites
+fail sqlite workspace_archived_refused ./internal/identity TestArchivedWorkspaceLeavesFeedAndDecisions
+fail postgres workspace_archived_refused ./internal/identity TestArchivedWorkspaceLeavesFeedAndDecisions
+fail sqlite archive_ends_sessions ./internal/identity TestWorkspaceArchiveAndRestore
+fail postgres archive_ends_sessions ./internal/identity TestWorkspaceArchiveAndRestore
+fail sqlite archive_audit ./internal/identity TestAuditVerifyArchivedAt
+fail postgres archive_audit ./internal/identity TestAuditVerifyArchivedAt
+
+# R367, R368: the assigned path, where a claim made its claimer the
+# ticket's assignee.
+fail sqlite assign_on_claim ./internal/identity TestWorkspaceArchiveAndRestore
+fail postgres assign_on_claim ./internal/identity TestWorkspaceArchiveAndRestore
+
+# The Dashboard's grouping (R464, R469), set by me.update.
+fail sqlite me_update_needs_group ./internal/identity TestMeUpdateNeedsGroup
+fail postgres me_update_needs_group ./internal/identity TestMeUpdateNeedsGroup
+
+# Which steps a project's page folds for a person (BAT-D113), set by me.update.
+fail sqlite me_update_fold_steps ./internal/identity TestMeUpdateFoldSteps
+fail postgres me_update_fold_steps ./internal/identity TestMeUpdateFoldSteps
+
+# A request naming no role: its card shows the workspace's default role, and an approval leaving the role out gives it.
+fail sqlite enrol_card_default_role ./internal/identity TestEnrolDefaultRole
+fail postgres enrol_card_default_role ./internal/identity TestEnrolDefaultRole
+fail sqlite enrol_default_role ./internal/identity TestEnrolDefaultRole
+fail postgres enrol_default_role ./internal/identity TestEnrolDefaultRole
+
+# Naming coordinators by role (BAT-D43 B): giving an agent a role the
+# coordinators setting names is a person's act. Each path is a subtest of
+# its own, so each fails alone with coord_role_paths off. A person target
+# is no coordinator (coord_agent_target); a live grant carrying a named
+# role refuses the config, naming the grant only to who may read it
+# (coord_role_grant_live); a removed member leaves the setting, by
+# member.remove or a grant's cascade (coord_remove_name).
+fail sqlite coord_role_paths ./internal/identity TestFirstAdminIsAPerson/member_update
+fail postgres coord_role_paths ./internal/identity TestFirstAdminIsAPerson/member_update
+fail sqlite coord_role_paths ./internal/identity TestFirstAdminIsAPerson/member_add
+fail postgres coord_role_paths ./internal/identity TestFirstAdminIsAPerson/member_add
+fail sqlite coord_role_paths ./internal/identity TestFirstAdminIsAPerson/default_role_in_force
+fail postgres coord_role_paths ./internal/identity TestFirstAdminIsAPerson/default_role_in_force
+fail sqlite coord_role_paths ./internal/identity TestFirstAdminIsAPerson/default_role_in_body
+fail postgres coord_role_paths ./internal/identity TestFirstAdminIsAPerson/default_role_in_body
+fail sqlite coord_role_paths ./internal/identity TestFirstAdminIsAPerson/approve_time
+fail postgres coord_role_paths ./internal/identity TestFirstAdminIsAPerson/approve_time
+fail sqlite coord_role_paths ./internal/identity TestFirstAdminIsAPerson/grant_create
+fail postgres coord_role_paths ./internal/identity TestFirstAdminIsAPerson/grant_create
+fail sqlite coord_agent_target ./internal/identity TestCoordinatorRoleToPerson
+fail postgres coord_agent_target ./internal/identity TestCoordinatorRoleToPerson
+fail sqlite coord_role_grant_live ./internal/identity TestCoordinatorRoleGrantLive
+fail postgres coord_role_grant_live ./internal/identity TestCoordinatorRoleGrantLive
+fail sqlite coord_role_grant_live ./internal/identity TestCoordinatorRoleGrantHidden
+fail postgres coord_role_grant_live ./internal/identity TestCoordinatorRoleGrantHidden
+fail sqlite coord_remove_name ./internal/identity TestCoordinatorRemovedMember
+fail postgres coord_remove_name ./internal/identity TestCoordinatorRemovedMember
+fail sqlite coord_remove_name ./internal/identity TestCoordinatorGrantCascade
+fail postgres coord_remove_name ./internal/identity TestCoordinatorGrantCascade

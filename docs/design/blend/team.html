@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Team · Blend</title>
+<script src="switcher.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Nunito+Sans:ital,opsz,wght@0,6..12,400..900;1,6..12,400..600&display=swap">
+<link rel="stylesheet" href="palettes/a.css">
+<link rel="stylesheet" href="palettes/b.css">
+<link rel="stylesheet" href="palettes/c.css">
+<link rel="stylesheet" href="palettes/d.css">
+<link rel="stylesheet" href="palettes/f.css">
+<link rel="stylesheet" href="palettes/g.css">
+<link rel="stylesheet" href="palettes/warm.css">
+<link rel="stylesheet" href="blend.css">
+<meta name="description" content="Team in the blend: Waiting for you as one panel of rows, the toolbar, the table of people and agents, and an agent opened to its connections.">
+<style>
+  .page.narrow { max-width: 1180px; }
+  .phead { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 12px 16px; margin-bottom: 22px; }
+  .phead h1 { font-size: 28px; line-height: 34px; margin-bottom: 4px; }
+  .phead p { margin: 0; color: var(--text-muted); }
+  .phead .acts { margin-left: auto; display: flex; gap: 8px; }
+  .waiting { margin-bottom: 28px; }
+
+  .team-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 12px; margin-bottom: 14px; }
+  .team-tools .search { width: 260px; }
+  .team-tools .sort { width: auto; min-width: 168px; margin-left: auto; }
+
+  .tbl { overflow: hidden; }
+  .trow { display: grid; grid-template-columns: minmax(0, 2.3fr) minmax(0, 2.2fr) 128px 132px 40px; align-items: center; gap: 16px; min-height: 56px; padding: 8px 12px 8px 16px; border-top: 1px solid var(--border); }
+  .trow.headrow { min-height: 42px; border-top: 0; background: var(--surface-2); font-size: 13px; font-weight: 750; color: var(--text-muted); }
+  .trow:not(.headrow):hover { background: var(--row-hover); }
+  .trow.open { background: var(--surface-2); }
+  .tname { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; min-width: 0; }
+  .tname b { font-size: 15px; line-height: 21px; font-weight: 800; }
+  .tname .sub { color: var(--text-muted); font-size: 14px; }
+  .twss { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+  .tseen, .tconn { font-size: 14px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+  .trow .open-btn { justify-self: end; }
+  .trow .open-btn[aria-expanded='true'] .i { transform: rotate(90deg); }
+
+  /* An opened agent: its connections as compact cards, then its workspaces. */
+  .detail { padding: 6px 16px 18px 58px; background: var(--surface-2); }
+  .detail-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin: 6px 0 10px; font-size: 14px; }
+  .detail-head b { font-weight: 800; }
+  .detail-head .muted { font-size: 13.5px; }
+  .detail-head .btn { margin-left: auto; }
+  .conns { display: grid; gap: 10px; margin-bottom: 18px; }
+  .conn { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.25fr) minmax(0, 1.35fr) auto; gap: 16px; align-items: start; padding: 14px 16px; }
+  .conn .eyebrow { display: block; margin-bottom: 4px; font-size: 12.5px; }
+  .conn .host { display: flex; align-items: center; gap: 8px; font-weight: 800; }
+  .conn .host .i { color: var(--text-muted); }
+  .conn .lines { font-size: 13.5px; line-height: 20px; color: var(--text-muted); }
+  .conn .perms { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 4px; }
+  .conn-acts { display: grid; gap: 6px; justify-items: stretch; }
+  .wsrow { display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: 14px; }
+  .wsrow .grow { color: var(--text); }
+  .footnote { display: flex; align-items: center; gap: 8px; margin: 14px 2px 0; font-size: 14px; color: var(--text-muted); }
+
+  @media (max-width: 899px) {
+    .conn { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .conn-acts { grid-column: 1 / -1; display: flex; gap: 8px; }
+  }
+  @media (max-width: 699px) {
+    .phead h1 { font-size: 24px; line-height: 30px; }
+    .phead .acts { margin-left: 0; width: 100%; }
+    .phead .acts .btn { flex: 1; }
+    .team-tools .search { flex: 1 1 100%; width: auto; }
+    .team-tools .sort { margin-left: 0; flex: 1; }
+    .team-tools .chips { width: 100%; }
+    .team-tools .chip { min-height: 44px; }
+    .trow.headrow { display: none; }
+    .trow { grid-template-columns: auto minmax(0, 1fr) 44px; gap: 8px 6px; padding: 12px 8px 12px 16px; }
+    .trow .tname { grid-column: 1 / 3; grid-row: 1; }
+    .trow .open-btn { grid-column: 3; grid-row: 1; }
+    .trow .twss { grid-column: 1 / -1; grid-row: 2; }
+    .trow .tseen { grid-column: 1; grid-row: 3; font-size: 13.5px; }
+    .trow .tconn { grid-column: 2 / -1; grid-row: 3; font-size: 13.5px; }
+    .trow .tseen:empty, .trow .tconn:empty { display: none; }
+    .trow .tseen:not(:empty) + .tconn:not(:empty)::before { content: '· '; }
+    .detail { padding: 6px 12px 16px; }
+    .conn { grid-template-columns: minmax(0, 1fr); }
+    .conn-acts .btn { flex: 1; }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-logo" viewBox="0 0 16 16"><path d="M5 11l6.5-6.5" style="stroke-width:2.2"/><circle cx="4.6" cy="11.4" r="1.5" style="fill:currentColor;stroke:none"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+    <symbol id="i-check" viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7"/></symbol>
+    <symbol id="i-warning" viewBox="0 0 16 16"><path d="M8 2l6.5 11.5h-13z"/><path d="M8 6.5v3M8 11.5v.01"/></symbol>
+    <symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 7.5v3.5M8 5v.01"/></symbol>
+    <symbol id="i-help" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M6.3 6.2a1.8 1.8 0 1 1 2.4 1.7c-.5.2-.7.6-.7 1.1v.3M8 11.5v.01"/></symbol>
+    <symbol id="i-question" viewBox="0 0 16 16"><path d="M2.5 4A1.5 1.5 0 0 1 4 2.5h8A1.5 1.5 0 0 1 13.5 4v6a1.5 1.5 0 0 1-1.5 1.5H7L4 14v-2.5A1.5 1.5 0 0 1 2.5 10z"/><path d="M6.7 5.6a1.4 1.4 0 0 1 2.7.5c0 .9-1.4 1-1.4 1.9M8 9.4v.01"/></symbol>
+    <symbol id="i-user" viewBox="0 0 16 16"><circle cx="8" cy="5.5" r="2.5"/><path d="M3 13.5c.8-2.5 2.7-3.5 5-3.5s4.2 1 5 3.5"/></symbol>
+    <symbol id="i-agent" viewBox="0 0 16 16"><rect x="3" y="5" width="10" height="8" rx="2"/><path d="M8 2.5V5M6 9h.01M10 9h.01"/></symbol>
+    <symbol id="i-host" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="8" rx="1.2"/><path d="M5.5 14h5M8 11v3"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 16 16"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 16 16"><path d="M6 3.5l4.5 4.5L6 12.5"/></symbol>
+    <symbol id="i-chev-down" viewBox="0 0 16 16"><path d="M3.5 6l4.5 4.5L12.5 6"/></symbol>
+    <symbol id="i-chev-up" viewBox="0 0 16 16"><path d="M3.5 10l4.5-4.5 4.5 4.5"/></symbol>
+    <symbol id="i-updown" viewBox="0 0 16 16"><path d="M5 6l3-3 3 3M5 10l3 3 3-3"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></symbol>
+    <symbol id="i-fork" viewBox="0 0 16 16"><path d="M8 14V9L4 4.5M8 9l4-4.5M4 4.5h2.5M4 4.5V7M12 4.5H9.5M12 4.5V7"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 16 16"><path d="M6 4v8M10 4v8"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 16 16"><path d="M10.5 2.5l3 3L6 13H3v-3z"/></symbol>
+    <symbol id="i-dots" viewBox="0 0 16 16"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01" stroke-width="2.4"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 16 16"><path d="M2.5 3.5h11L9.5 8.5v4l-3 1v-5z"/></symbol>
+    <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/></symbol>
+    <symbol id="i-note" viewBox="0 0 16 16"><path d="M4 2.5h5.5l3 3v8H4z"/><path d="M6.5 8h4M6.5 10.5h3"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 16 16"><path d="M3.5 14V2.5M3.5 3h8l-1.5 3 1.5 3h-8"/></symbol>
+    <symbol id="i-reply" viewBox="0 0 16 16"><path d="M6.5 4L3 7.5 6.5 11"/><path d="M3 7.5h6.5a3.5 3.5 0 0 1 3.5 3.5v1.5"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 16 16"><path d="M8 2l5 2v4c0 3-2.2 5-5 6-2.8-1-5-3-5-6V4z"/><path d="M5.8 8.2l1.6 1.6 3-3.2"/></symbol>
+    <symbol id="i-handoff" viewBox="0 0 16 16"><path d="M2.5 8h8M7.5 5l3 3-3 3M13.5 3v10"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 16 16"><path d="M5.5 3.5l-3 3 3 3"/><path d="M2.5 6.5h7a3.5 3.5 0 0 1 0 7H7"/></symbol>
+    <symbol id="i-close" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
+    <symbol id="i-link" viewBox="0 0 16 16"><path d="M7 9a3 3 0 0 0 4.2 0l2-2A3 3 0 0 0 9 2.8l-.8.8"/><path d="M9 7a3 3 0 0 0-4.2 0l-2 2A3 3 0 0 0 7 13.2l.8-.8"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 16 16"><rect x="2" y="3.5" width="12" height="9" rx="1.5"/><path d="M2.5 4.5L8 9l5.5-4.5"/></symbol>
+    <symbol id="i-star" viewBox="0 0 16 16"><path d="M8 2.2l1.8 3.7 4 .6-2.9 2.8.7 4L8 11.4l-3.6 1.9.7-4L2.2 6.5l4-.6z"/></symbol>
+    <symbol id="i-open" viewBox="0 0 16 16"><path d="M9 2.5h4.5V7M13.5 2.5L7.5 8.5"/><path d="M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 16 16"><path d="M2.5 5.5h10M10 3l2.5 2.5L10 8M13.5 10.5h-10M6 8l-2.5 2.5L6 13"/></symbol>
+    <symbol id="s-backlog" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 1.6"/></symbol>
+    <symbol id="s-ready" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="s-active" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 1.5A4.5 4.5 0 0 1 6 10.5z" fill="currentColor"/></symbol>
+    <symbol id="s-review" viewBox="0 0 12 12"><path d="M6 1.2l4.8 4.8L6 10.8 1.2 6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M6 3.8L8.2 6 6 8.2 3.8 6z" fill="currentColor"/></symbol>
+    <symbol id="s-done" viewBox="0 0 12 12"><circle cx="6" cy="6" r="5" fill="currentColor"/><path d="M3.6 6.2l1.6 1.6 3.2-3.4" fill="none" style="stroke:var(--surface)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="s-closed" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3 9L9 3" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="p-urgent" viewBox="0 0 12 12"><g fill="currentColor"><rect x="1" y="9" width="2" height="2" rx=".5"/><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5"/></g></symbol>
+    <symbol id="p-high" viewBox="0 0 12 12"><g fill="currentColor"><rect x="1" y="9" width="2" height="2" rx=".5"/><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/></g><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5" style="fill:var(--border)"/></symbol>
+    <symbol id="p-normal" viewBox="0 0 12 12"><g fill="currentColor"><rect x="1" y="9" width="2" height="2" rx=".5"/><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/></g><g style="fill:var(--border)"><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5"/></g></symbol>
+    <symbol id="p-low" viewBox="0 0 12 12"><rect x="1" y="9" width="2" height="2" rx=".5" fill="currentColor"/><g style="fill:var(--border)"><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5"/></g></symbol>
+  </defs>
+</svg>
+
+<header class="appbar">
+  <a class="brand" href="index.html" aria-label="Baton home"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: All workspaces"><span class="ws-tile all"><svg class="i"><use href="#i-grid"/></svg></span><span class="ws-name">All workspaces</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main">
+    <a href="decide.html" title="1 to answer, 1 to ratify">Decide <span class="count on">2</span></a>
+    <a href="team.html" aria-current="page">Team</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="#">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="decide-short fold-only" href="decide.html" title="1 to answer, 1 to ratify" aria-label="Decide: 2 waiting on you"><svg class="i"><use href="#i-fork"/></svg>Decide<span class="count on">2</span></a>
+  <button class="btn ghost btn-icon wide-only" type="button" aria-label="Keyboard shortcuts (?)"><svg class="i i-18"><use href="#i-help"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</header>
+
+<main class="page narrow" id="main">
+  <div class="phead">
+    <div>
+      <h1 tabindex="-1">Team</h1>
+      <p>Everyone with an account on this Baton server, and the workspaces each is in.</p>
+    </div>
+    <div class="acts">
+      <button class="btn" type="button" aria-haspopup="dialog"><svg class="i i-14"><use href="#i-agent"/></svg>Enrol an agent</button>
+      <button class="btn primary" type="button" aria-haspopup="dialog"><svg class="i i-14"><use href="#i-plus"/></svg>Invite a person</button>
+    </div>
+  </div>
+
+  <!-- Waiting for you (R53, R64): one panel of rows. Review and approve
+       opens the full detail; nothing is approved from a row. -->
+  <section class="panel waiting" aria-labelledby="h-wait">
+    <div class="panel-head"><h2 id="h-wait">Waiting for you</h2><span class="count wait">2</span><span class="note">Oldest first</span></div>
+    <div class="wait-row">
+      <span class="av av-32 agent pending">I4</span>
+      <div class="wait-text">
+        <b>impl-4 (a new agent) asks to connect from box-c <span class="badge warning">new agent</span></b>
+        <span class="sub">Connection request · PA as implementer · read, write · asked 09:47 · 10 min left</span>
+      </div>
+      <div class="wait-acts"><button class="btn ghost" type="button" aria-haspopup="dialog">Deny</button><a class="btn" href="#">Review and approve</a></div>
+    </div>
+    <div class="wait-row">
+      <span class="av av-32 agent">R1<svg class="bot"><use href="#i-agent"/></svg></span>
+      <div class="wait-text">
+        <b>rev-1 asks to connect from box-r2 <span class="badge warning">decide</span></b>
+        <span class="sub">Connection request · PB as reviewer · read, write, decide · asked 09:47 · 10 min left</span>
+      </div>
+      <div class="wait-acts"><button class="btn ghost" type="button" aria-haspopup="dialog">Deny</button><a class="btn" href="#">Review and approve</a></div>
+    </div>
+  </section>
+
+  <div class="team-tools">
+    <div class="chips" role="group" aria-label="Show">
+      <button class="chip" type="button" aria-pressed="true">Everyone <span class="n">10</span></button>
+      <button class="chip" type="button" aria-pressed="false"><svg class="i i-14"><use href="#i-user"/></svg>People <span class="n">4</span></button>
+      <button class="chip" type="button" aria-pressed="false"><svg class="i i-14"><use href="#i-agent"/></svg>Agents <span class="n">6</span></button>
+      <button class="chip" type="button" aria-pressed="false">Pending <span class="n">3</span></button>
+    </div>
+    <label class="search"><span class="sr-only">Search by handle or host</span><svg class="i"><use href="#i-search"/></svg><input class="input" type="search" placeholder="Search by handle or host"></label>
+    <label class="sr-only" for="sort">Sort</label>
+    <select class="select sort" id="sort"><option>Sort: last seen</option><option>Sort: name</option><option>Sort: kind</option></select>
+  </div>
+
+  <div class="panel tbl" role="table" aria-label="People and agents">
+    <div class="trow headrow" role="row"><span role="columnheader">Name</span><span role="columnheader">Workspaces and access</span><span role="columnheader">Last seen</span><span role="columnheader">Connections</span><span role="columnheader"><span class="sr-only">Open</span></span></div>
+
+    <div class="trow" role="row">
+      <div class="tname" role="cell"><span class="av av-28 person">D</span><b>design</b></div>
+      <div class="twss" role="cell"><span class="ws-chip"><span class="ws-tile sm">PA</span>member</span></div>
+      <div class="tseen" role="cell"></div><div class="tconn" role="cell"></div>
+      <button class="btn ghost sm btn-icon open-btn" type="button" aria-expanded="false" aria-label="Open design"><svg class="i"><use href="#i-chev"/></svg></button>
+    </div>
+    <div class="trow" role="row">
+      <div class="tname" role="cell"><span class="av av-28 person">L</span><b>lead</b><span class="sub">Lead</span><span class="tag">you</span><span class="agent-tag">operator</span></div>
+      <div class="twss" role="cell"><span class="ws-chip"><span class="ws-tile sm">BASIC</span>admin</span><span class="ws-chip"><span class="ws-tile sm">PA</span>admin</span><span class="ws-chip"><span class="ws-tile sm">PB</span>admin</span></div>
+      <div class="tseen" role="cell"></div><div class="tconn" role="cell"></div>
+      <button class="btn ghost sm btn-icon open-btn" type="button" aria-expanded="false" aria-label="Open lead"><svg class="i"><use href="#i-chev"/></svg></button>
+    </div>
+    <div class="trow" role="row">
+      <div class="tname" role="cell"><span class="av av-28 person">O</span><b>ops</b><span class="badge">Invited</span></div>
+      <div class="twss" role="cell"><span class="ws-chip"><span class="ws-tile sm">PB</span>member</span></div>
+      <div class="tseen" role="cell"></div><div class="tconn" role="cell"></div>
+      <button class="btn ghost sm btn-icon open-btn" type="button" aria-expanded="false" aria-label="Open ops"><svg class="i"><use href="#i-chev"/></svg></button>
+    </div>
+    <div class="trow" role="row">
+      <div class="tname" role="cell"><span class="av av-28 person">Q</span><b>qa</b></div>
+      <div class="twss" role="cell"><span class="ws-chip"><span class="ws-tile sm">PA</span>member</span></div>
+      <div class="tseen" role="cell"></div><div class="tconn" role="cell"></div>
+      <button class="btn ghost sm btn-icon open-btn" type="button" aria-expanded="false" aria-label="Open qa"><svg class="i"><use href="#i-chev"/></svg></button>
+    </div>
+    <div class="trow" role="row">
+      <div class="tname" role="cell"><span class="av av-28 agent">I3<svg class="bot"><use href="#i-agent"/></svg></span><b>impl-3</b><span class="agent-tag">Agent</span></div>
+      <div class="twss" role="cell"><span class="ws-chip"><span class="ws-tile sm">PA</span>implementer</span></div>
+      <div class="tseen" role="cell">just now</div><div class="tconn" role="cell">1 connection</div>
+      <button class="btn ghost sm btn-icon open-btn" type="button" aria-expanded="false" aria-label="Open impl-3"><svg class="i"><use href="#i-chev"/></svg></button>
+    </div>
+    <div class="trow" role="row">
+      <div class="tname" role="cell"><span class="av av-28 agent">R1<svg class="bot"><use href="#i-agent"/></svg></span><b>rev-1</b><span class="agent-tag">Agent</span><span class="badge accent">1 request</span></div>
+      <div class="twss" role="cell"><span class="ws-chip"><span class="ws-tile sm">PA</span>reviewer</span><span class="ws-chip"><span class="ws-tile sm">PB</span>reviewer</span></div>
+      <div class="tseen" role="cell">18 min ago</div><div class="tconn" role="cell">1 connection</div>
+      <button class="btn ghost sm btn-icon open-btn" type="button" aria-expanded="false" aria-label="Open rev-1"><svg class="i"><use href="#i-chev"/></svg></button>
+    </div>
+    <div class="trow" role="row">
+      <div class="tname" role="cell"><span class="av av-28 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><b>impl-2</b><span class="agent-tag">Agent</span></div>
+      <div class="twss" role="cell"><span class="ws-chip"><span class="ws-tile sm">PA</span>implementer</span></div>
+      <div class="tseen" role="cell">5 min ago</div><div class="tconn" role="cell">1 connection</div>
+      <button class="btn ghost sm btn-icon open-btn" type="button" aria-expanded="false" aria-label="Open impl-2"><svg class="i"><use href="#i-chev"/></svg></button>
+    </div>
+
+    <div class="trow open" role="row">
+      <div class="tname" role="cell"><span class="av av-28 agent">I1<svg class="bot"><use href="#i-agent"/></svg></span><b>impl-1</b><span class="agent-tag">Agent</span></div>
+      <div class="twss" role="cell"><span class="ws-chip"><span class="ws-tile sm">PA</span>implementer</span><span class="ws-chip"><span class="ws-tile sm">PB</span>implementer</span></div>
+      <div class="tseen" role="cell">just now</div><div class="tconn" role="cell">2 connections</div>
+      <button class="btn ghost sm btn-icon open-btn" type="button" aria-expanded="true" aria-controls="impl1" aria-label="Close impl-1"><svg class="i"><use href="#i-chev"/></svg></button>
+    </div>
+    <div class="detail" id="impl1">
+      <div class="detail-head"><b>Connections</b><span class="muted">each place it runs holds its own token and permissions</span><button class="btn ghost sm" type="button"><svg class="i i-14"><use href="#i-plus"/></svg>Add a connection</button></div>
+      <div class="conns">
+        <!-- Details open: how it may connect, and its live sessions. -->
+        <article class="panel conn" aria-label="Connection box-a">
+          <div><span class="eyebrow">Runs on</span><div class="host"><svg class="i i-14"><use href="#i-host"/></svg>box-a</div><div class="lines">enrolled 2 days ago <span class="idv" title="Connection id">m_…WSEC</span><br>lead is responsible · confirmed</div></div>
+          <div><span class="eyebrow">Workspaces and permissions</span><div class="perms"><span class="ws-tile sm">PA</span><span class="perm">read</span><span class="perm">write</span><span class="perm strong">decide</span></div></div>
+          <div><span class="eyebrow">Last seen</span><div class="lines"><span style="color:var(--text)">1 min ago</span> from 127.0.0.1 · install <span class="idv">G6R1TWHH3022D2YBKET27PFCJJ</span> · 1 live session<br>Came in under coordinator’s grant, given by lead</div></div>
+          <div class="conn-acts"><button class="btn sm" type="button">Edit permissions</button><button class="btn sm ghost danger" type="button">Disconnect</button><button class="btn sm ghost" type="button" aria-expanded="true" aria-controls="box-a-more">Hide details</button></div>
+          <div class="conn-more" id="box-a-more">
+            <dl class="facts-dl"><dt>Works from</dt><dd>the same network (/24 or /64)</dd><dt>Token expires</dt><dd>never</dd></dl>
+            <div class="sessions">
+              <h3>1 live session</h3>
+              <ul class="session-list">
+                <li class="session"><span class="mono" title="Session id">s_…C7T2</span><span>PA=implementer</span><span>started 2 h ago, seen 1 min ago</span><button class="btn sm ghost danger" type="button">Revoke session</button></li>
+              </ul>
+            </div>
+          </div>
+        </article>
+        <article class="panel conn" aria-label="Connection box-b">
+          <div><span class="eyebrow">Runs on</span><div class="host"><svg class="i i-14"><use href="#i-host"/></svg>box-b</div><div class="lines">enrolled yesterday <span class="idv" title="Connection id">m_…MCG2</span><br>lead is responsible · confirmed</div></div>
+          <div><span class="eyebrow">Workspaces and permissions</span><div class="perms"><span class="ws-tile sm">PA</span><span class="perm">read</span><span class="perm">write</span></div></div>
+          <div><span class="eyebrow">Last seen</span><div class="lines"><span style="color:var(--text)">3 h ago</span> · no live session<br>Came in through a request, approved by lead</div></div>
+          <div class="conn-acts"><button class="btn sm" type="button">Edit permissions</button><button class="btn sm ghost danger" type="button">Disconnect</button><button class="btn sm ghost" type="button" aria-expanded="false">Details</button></div>
+        </article>
+      </div>
+      <div class="detail-head"><b>Workspaces</b><span class="muted">its role in each, which an admin there changes</span></div>
+      <div class="wsrow"><span class="ws-tile sm">PA</span><span class="grow">implementer</span><button class="btn sm" type="button">Edit</button><button class="btn sm ghost" type="button">Remove</button></div>
+      <div class="wsrow"><span class="ws-tile sm">PB</span><span class="grow">implementer</span><button class="btn sm" type="button">Edit</button><button class="btn sm ghost" type="button">Remove</button></div>
+      <p style="margin:8px 0 0;font-size:14px"><a href="#">impl-1’s account on Server admin</a></p>
+    </div>
+
+    <div class="trow" role="row">
+      <div class="tname" role="cell"><span class="av av-28 agent">C<svg class="bot"><use href="#i-agent"/></svg></span><b>coordinator</b><span class="agent-tag">Agent</span></div>
+      <div class="twss" role="cell"><span class="ws-chip"><span class="ws-tile sm">PA</span>coordinator</span><span class="ws-chip"><span class="ws-tile sm">PB</span>coordinator</span></div>
+      <div class="tseen" role="cell">just now</div><div class="tconn" role="cell">1 connection</div>
+      <button class="btn ghost sm btn-icon open-btn" type="button" aria-expanded="false" aria-label="Open coordinator"><svg class="i"><use href="#i-chev"/></svg></button>
+    </div>
+    <div class="trow" role="row">
+      <div class="tname" role="cell"><span class="av av-28 agent pending">I4</span><b>impl-4</b><span class="agent-tag">Agent</span><span class="badge">Asking to join</span></div>
+      <div class="twss" role="cell"><span class="ws-chip"><span class="ws-tile sm">PA</span>requested</span></div>
+      <div class="tseen" role="cell">never</div><div class="tconn" role="cell">box-c</div>
+      <button class="btn ghost sm btn-icon open-btn" type="button" aria-expanded="false" aria-label="Open impl-4"><svg class="i"><use href="#i-chev"/></svg></button>
+    </div>
+  </div>
+
+  <p class="footnote"><svg class="i i-14"><use href="#i-lock"/></svg><span>Disabling an account, resetting a password and the operator flag are in <a href="#">Server admin</a>.</span></p>
+</main>
+</body>
+</html>

@@ -1,0 +1,414 @@
+package ticket
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"strconv"
+	"strings"
+	"unicode/utf8"
+
+	"baton/internal/api"
+	"baton/internal/core"
+	"baton/internal/guard"
+	"baton/internal/store"
+	"baton/internal/workflow"
+)
+
+// The rollup's limits (CMA-G2): blocked children listed, then counted;
+// owed_by's characters; the quiet time; and its budget in bytes.
+const (
+	RollupBlocked  = 5
+	RollupOwedBy   = 40
+	RollupQuietMs  = 24 * 60 * 60 * 1000
+	RollupMaxBytes = 800
+)
+
+var guardChildBeforePlan = guard.Declare("child_before_plan",
+	"an arc's rollup flags no child made before its plan's first approval, nor any added after it")
+
+var guardApprovalOnPerson = guard.Declare("arc_approval_on_person",
+	"an arc's child awaiting approval waits on no person, so the arc's hill reads downhill though a person may approve it")
+
+// rollupChild is one direct child of an arc as the rollup reads it.
+type rollupChild struct {
+	id, typ, state string
+	number         int64
+	step           string // its fields.from_item, "" for none
+	createdSeq     int64
+	open           bool
+	withheld       bool // an open wait or an active claim keeps it from agents' offers
+}
+
+// arcRollup is an arc's children in brief (arcs plan, section 2;
+// CMA-G2), or nil when r is no arc. Its children are its direct ones, as
+// Checking's open children are (openChildren): counted by state
+// category in each child's own workflow; the blocked, those with an open
+// wait, by key with the decision it waits on, or who owes the oldest, or
+// the ticket it waits on (rollupWaits); those made before the plan's
+// first approval, and those added after it from none of its items
+// (R238); with a child open, uphill while an open child waits on a
+// person, an open decision or a question to a person, or a child has an
+// open question or a
+// decision pending about it,
+// downhill once only building is left;
+// quiet when no event on the arc or a child is newer than 24 hours
+// (R239); and the newest such event's time, last_at (R410).
+func arcRollup(ctx context.Context, q store.Queryer, ws, now int64, sp *space, r *row) (*api.ArcRollup, error) {
+	base := sp.forType("")
+	if r.Type != base.ArcType() {
+		return nil, nil
+	}
+	rows, err := q.QueryContext(ctx, `SELECT t.id, t.number, t.type, t.state, t.fields,
+		(SELECT MIN(e.seq) FROM event e WHERE e.workspace_id = t.workspace_id AND e.object_id = t.id AND e.type = ?),
+		EXISTS (SELECT 1 FROM wait w WHERE w.workspace_id = t.workspace_id AND w.ticket_id = t.id AND w.state = 'open')
+			OR EXISTS (SELECT 1 FROM claim c WHERE c.workspace_id = t.workspace_id AND c.ticket_id = t.id AND c.state = 'active')
+		FROM ticket t WHERE t.workspace_id = ? AND t.parent_id = ? ORDER BY t.number`, EventCreated, ws, r.ID)
+	if err != nil {
+		return nil, err
+	}
+	var kids []rollupChild
+	for rows.Next() {
+		var k rollupChild
+		var fields string
+		var created sql.NullInt64
+		if err := rows.Scan(&k.id, &k.number, &k.typ, &k.state, &fields, &created, &k.withheld); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		var f map[string]any
+		_ = json.Unmarshal([]byte(fields), &f)
+		k.step, _ = f[FieldFromItem].(string)
+		k.createdSeq = created.Int64
+		kids = append(kids, k)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	out := &api.ArcRollup{States: map[string]int{}}
+	byID := map[string]*rollupChild{}
+	anyOpen := false
+	for i := range kids {
+		k := &kids[i]
+		byID[k.id] = k
+		s, ok := sp.forType(k.typ).StateByName(k.state)
+		cat := s.Category
+		if !ok {
+			cat = "unknown"
+		}
+		out.States[cat]++
+		// Offered as the focus's claim check reads ready work (readyArcs):
+		// a ready or active child of no arc type that no open wait or
+		// active claim withholds.
+		if ok && (cat == workflow.CategoryReady || cat == workflow.CategoryActive) && k.typ != base.ArcType() && !k.withheld {
+			out.Offered++
+		}
+		k.open = ok && cat != workflow.CategoryDone && cat != workflow.CategoryClosed
+		anyOpen = anyOpen || k.open
+	}
+	if !guardChildBeforePlan.Off() {
+		approved, err := planApproval(ctx, q, ws, sp.forType(r.Type), r.ID)
+		if err != nil {
+			return nil, err
+		}
+		for _, k := range kids {
+			switch {
+			case approved == 0 || k.createdSeq < approved:
+				out.MadeBeforeApproval++
+			case k.step == "":
+				out.AddedAfterPlan++
+			}
+		}
+	}
+	// A child made from a step the plan has since dropped counts apart,
+	// as the arc page lists it, whenever it was made (R405).
+	if err := rollupDropped(ctx, q, ws, r.ID, kids, out); err != nil {
+		return nil, err
+	}
+	uphill, err := rollupWaits(ctx, q, ws, sp, r, byID, out)
+	if err != nil {
+		return nil, err
+	}
+	if anyOpen {
+		if !uphill {
+			uphill, err = rollupAsks(ctx, q, ws, r.ID)
+			if err != nil {
+				return nil, err
+			}
+		}
+		out.Hill = "downhill"
+		if uphill {
+			out.Hill = "uphill"
+		}
+	}
+	last, err := lastEventAt(ctx, q, ws, r.ID)
+	if err != nil {
+		return nil, err
+	}
+	out.Quiet = last.Valid && now-last.Int64 >= RollupQuietMs
+	out.LastAt = last.Int64
+	return out, nil
+}
+
+// lastEventAt is when the latest event naming arc or one of its direct
+// children was recorded (R239). A ticket's updated_seq is the latest
+// event naming it, its entries' and waits' included, apart from a claim's
+// events and ticket.unblocked (check's lastNaming), so those two are read
+// beside it: a claim's through its rows, the unblocking as an event on
+// the ticket itself. Each part reads an index, never the whole stream.
+func lastEventAt(ctx context.Context, q store.Queryer, ws int64, arc string) (sql.NullInt64, error) {
+	var last sql.NullInt64
+	err := q.QueryRowContext(ctx, `SELECT MAX(x.at) FROM (
+		SELECT e.at FROM ticket t JOIN event e ON e.workspace_id = t.workspace_id AND e.seq = t.updated_seq
+			WHERE t.workspace_id = ? AND (t.id = ? OR t.parent_id = ?)
+		UNION ALL
+		SELECT e.at FROM ticket t JOIN claim c ON c.workspace_id = t.workspace_id AND c.ticket_id = t.id
+			JOIN event e ON e.workspace_id = c.workspace_id AND e.object_id = c.id
+			WHERE t.workspace_id = ? AND (t.id = ? OR t.parent_id = ?)
+		UNION ALL
+		SELECT e.at FROM ticket t JOIN event e ON e.workspace_id = t.workspace_id AND e.object_id = t.id AND e.type = 'ticket.unblocked'
+			WHERE t.workspace_id = ? AND (t.id = ? OR t.parent_id = ?)) x`,
+		ws, arc, arc, ws, arc, arc, ws, arc, arc).Scan(&last)
+	return last, err
+}
+
+// planApproval is the seq of an arc's plan's first approval: its first
+// move out of a state the arcs approvers approve, along an edge that is
+// no send back (one asking a reason); 0 when there is none yet.
+func planApproval(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Config, arcID string) (int64, error) {
+	rows, err := q.QueryContext(ctx, "SELECT seq, payload FROM event WHERE workspace_id = ? AND object_id = ? AND type = ? ORDER BY seq",
+		ws, arcID, EventTransitioned)
+	if err != nil {
+		return 0, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var seq int64
+		var raw string
+		if err := rows.Scan(&seq, &raw); err != nil {
+			return 0, err
+		}
+		var pl struct{ From, To string }
+		if json.Unmarshal([]byte(raw), &pl) != nil {
+			continue
+		}
+		if from, ok := cfg.StateByName(pl.From); !ok || from.Approvers != workflow.ApproversArcs {
+			continue
+		}
+		for _, e := range cfg.Workflow.Transitions {
+			if e.To == pl.To && contains(e.From, pl.From) && !e.Guards.RequiresReason {
+				return seq, nil
+			}
+		}
+	}
+	return 0, rows.Err()
+}
+
+// rollupDropped counts the arc's children whose fields.from_item names a
+// step of the arc that is dropped, under OnDroppedStep (R405).
+func rollupDropped(ctx context.Context, q store.Queryer, ws int64, arc string, kids []rollupChild, out *api.ArcRollup) error {
+	steps := map[string]bool{}
+	for _, k := range kids {
+		if k.step != "" {
+			steps[k.step] = true
+		}
+	}
+	if len(steps) == 0 {
+		return nil
+	}
+	rows, err := q.QueryContext(ctx, "SELECT id FROM item WHERE workspace_id = ? AND ticket_id = ? AND state = 'dropped'", ws, arc)
+	if err != nil {
+		return err
+	}
+	dropped := map[string]bool{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return err
+		}
+		dropped[id] = true
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, k := range kids {
+		if dropped[k.step] {
+			out.OnDroppedStep++
+		}
+	}
+	return nil
+}
+
+// rollupWaits lists the arc's blocked children, those with an open wait,
+// in key order, RollupBlocked of them and then a count. Each shows one
+// wait: its oldest open decision wait, by the decision's key (B2-G22),
+// else its oldest open wait, by who owes it cut to RollupOwedBy
+// characters, or by the ticket's key when it waits on a ticket; one or
+// the other keeps the rollup within RollupMaxBytes. It reports whether an
+// open child waits on a person: on an open decision, a wait owed by a
+// person, a question to a person (a human's handle, any_human, or a
+// role a person holds), or an approval a person may give (any_human, or
+// a role a person holds); a wait on a ticket holds no person.
+func rollupWaits(ctx context.Context, q store.Queryer, ws int64, sp *space, arc *row, kids map[string]*rollupChild, out *api.ArcRollup) (bool, error) {
+	// A wait owed by an actor names it "actor:<id>"; the rollup shows its
+	// handle, and a role or another party as stored. A decision wait's
+	// target is its decision's id, read for the decision's number; a
+	// ticket wait's is the ticket's id, read for its number, since its
+	// owed_by is the one who asked. A question wait stores no party: its
+	// target is the question's entry id, read for whom the question asks
+	// and, for a handle, that actor's kind. An approval wait that stores no
+	// party reads who sent its ticket for approval from the event that
+	// moved it in (R406): that person, or the responsible person of the
+	// connection an agent moved it through.
+	rows, err := q.QueryContext(ctx, `SELECT w.ticket_id, w.kind, w.target, COALESCE(a.handle, w.owed_by, e.addressee, ''),
+			COALESCE(a.kind, qa.kind, ''), COALESCE(d.number, 0), COALESCE(o.number, 0), COALESCE(ea.handle, '')
+		FROM wait w JOIN ticket t ON t.workspace_id = w.workspace_id AND t.id = w.ticket_id
+		LEFT JOIN actor a ON w.owed_by LIKE 'actor:%' AND a.id = substr(w.owed_by, 7)
+		LEFT JOIN decision d ON w.kind = ? AND d.workspace_id = w.workspace_id AND d.id = w.target
+		LEFT JOIN ticket o ON w.kind = ? AND o.workspace_id = w.workspace_id AND o.id = w.target
+		LEFT JOIN entry e ON w.kind = ? AND e.workspace_id = w.workspace_id AND e.id = w.target
+		LEFT JOIN actor qa ON qa.handle = e.addressee
+		LEFT JOIN event ev ON w.kind = ? AND COALESCE(w.owed_by, '') = '' AND ev.workspace_id = t.workspace_id AND ev.seq = t.state_entered_seq
+		LEFT JOIN connection ec ON ev.actor_kind <> ? AND ec.id = ev.actor_connection_id
+		LEFT JOIN actor ea ON ea.kind = ? AND ea.id = CASE WHEN ev.actor_kind = ? THEN ev.actor_id ELSE ec.responsible_human END
+		WHERE w.workspace_id = ? AND t.parent_id = ? AND w.state = ?
+		ORDER BY t.number, CASE WHEN d.number IS NULL THEN 1 ELSE 0 END, w.created_seq`,
+		api.WaitKindDecision, api.WaitKindTicket, api.WaitKindQuestion, api.WaitKindApproval, core.KindHuman, core.KindHuman, core.KindHuman,
+		ws, arc.ID, api.WaitOpen)
+	if err != nil {
+		return false, err
+	}
+	defer rows.Close()
+	seen := map[string]bool{}
+	person := false
+	// The roles open children's questions ask, read after the rows for
+	// whether a person holds one.
+	asked := map[string]bool{}
+	for rows.Next() {
+		var id, waitKind, target, owed, kind, entered string
+		var decision, onTicket int64
+		if err := rows.Scan(&id, &waitKind, &target, &owed, &kind, &decision, &onTicket, &entered); err != nil {
+			return false, err
+		}
+		k := kids[id]
+		if k == nil {
+			continue
+		}
+		// An approval that stores no party waits on whoever may approve it:
+		// each role its approving edges name (BAT-158), else who sent it for
+		// approval, read from the event that moved it in (R406), else any
+		// human.
+		if waitKind == api.WaitKindApproval && owed == "" && !guardApprovalOnPerson.Off() {
+			cfg := sp.forType(k.typ)
+			all, roles := cfg.ApprovalOwedBy(target)
+			owed = approvers(cfg, target)
+			if (all || len(roles) == 0) && entered != "" {
+				owed, kind = entered, core.KindHuman
+			}
+			if k.open && !all {
+				for _, r := range roles {
+					asked[r] = true
+				}
+			}
+		}
+		// An open decision waits on its addressee, a person: a handle, a
+		// role or any human. A question waits on a person when it asks a
+		// human's handle (its kind), any human, or a role a person holds
+		// (read after the rows; the hill counts it though an agent may
+		// hold it too, where blocked_on=human counts no question to a
+		// role); an approval, when any human may give it or a role a
+		// person holds.
+		person = person || k.open && (waitKind == api.WaitKindDecision || waitKind != api.WaitKindTicket && kind == core.KindHuman ||
+			(waitKind == api.WaitKindQuestion || waitKind == api.WaitKindApproval) && owed == core.AudienceAnyHuman)
+		if k.open && waitKind == api.WaitKindQuestion && strings.HasPrefix(owed, core.AudienceRole) {
+			asked[strings.TrimPrefix(owed, core.AudienceRole)] = true
+		}
+		if seen[id] {
+			continue
+		}
+		seen[id] = true
+		if len(out.Blocked) == RollupBlocked {
+			out.BlockedCount++
+			continue
+		}
+		switch {
+		case waitKind == api.WaitKindTicket:
+			owed = ""
+			if onTicket > 0 {
+				owed = sp.Key + "-" + strconv.FormatInt(onTicket, 10)
+			}
+		case owed == "" && waitKind == api.WaitKindApproval:
+			owed = approvers(sp.forType(k.typ), target)
+		case owed == "":
+			owed = target
+		}
+		b := api.ArcBlockedChild{Key: sp.Key + "-" + strconv.FormatInt(k.number, 10)}
+		switch {
+		case decision > 0:
+			b.Decision = sp.Key + "-D" + strconv.FormatInt(decision, 10)
+		case utf8.RuneCountInString(owed) > RollupOwedBy:
+			b.OwedBy, _ = cutRunes(owed, RollupOwedBy)
+		default:
+			b.OwedBy = owed
+		}
+		out.Blocked = append(out.Blocked, b)
+	}
+	if err := rows.Err(); err != nil || person || len(asked) == 0 {
+		return person, err
+	}
+	rows.Close()
+	return peopleHold(ctx, q, ws, asked)
+}
+
+// peopleHold reports whether a person who can answer, a human member
+// neither disabled nor a viewer, holds one of the roles.
+func peopleHold(ctx context.Context, q store.Queryer, ws int64, roles map[string]bool) (bool, error) {
+	rows, err := q.QueryContext(ctx, `SELECT m.role_labels FROM membership m JOIN actor p ON p.id = m.actor_id
+		WHERE m.workspace_id = ? AND p.kind = ? AND p.disabled_at IS NULL AND m.access <> 'viewer'`, ws, core.KindHuman)
+	if err != nil {
+		return false, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var labels string
+		if err := rows.Scan(&labels); err != nil {
+			return false, err
+		}
+		var held []string
+		_ = json.Unmarshal([]byte(labels), &held)
+		for _, r := range held {
+			if roles[r] {
+				return true, nil
+			}
+		}
+	}
+	return false, rows.Err()
+}
+
+// approvers is who approves a ticket in state of cfg, as an approval wait
+// with no party stored is owed: any human, or the first role its
+// approving edges allow (the wait package's approvalParty).
+func approvers(cfg *workflow.Config, state string) string {
+	all, roles := cfg.ApprovalOwedBy(state)
+	if all || len(roles) == 0 {
+		return core.AudienceAnyHuman
+	}
+	return core.AudienceRole + roles[0]
+}
+
+// rollupAsks reports whether an open child of the arc has an open
+// question or a decision pending about it.
+func rollupAsks(ctx context.Context, q store.Queryer, ws int64, arcID string) (bool, error) {
+	var n int
+	err := q.QueryRowContext(ctx, `SELECT
+		(SELECT COUNT(*) FROM entry e JOIN ticket t ON t.workspace_id = e.workspace_id AND t.id = e.ticket_id
+			WHERE e.workspace_id = ? AND t.parent_id = ? AND e.type = ? AND e.state = ?) +
+		(SELECT COUNT(*) FROM decision d JOIN decision_about da ON da.workspace_id = d.workspace_id AND da.decision_id = d.id
+			JOIN ticket t ON t.workspace_id = da.workspace_id AND t.id = da.ticket_id
+			WHERE d.workspace_id = ? AND t.parent_id = ? AND d.state IN ('open', 'delegated'))`,
+		ws, arcID, api.EntryQuestion, api.EntryOpen, ws, arcID).Scan(&n)
+	return n > 0, err
+}

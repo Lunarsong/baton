@@ -1,0 +1,587 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Board with claims · Blend</title>
+<script src="switcher.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Nunito+Sans:ital,opsz,wght@0,6..12,400..900;1,6..12,400..600&display=swap">
+<link rel="stylesheet" href="palettes/a.css">
+<link rel="stylesheet" href="palettes/b.css">
+<link rel="stylesheet" href="palettes/c.css">
+<link rel="stylesheet" href="palettes/d.css">
+<link rel="stylesheet" href="palettes/f.css">
+<link rel="stylesheet" href="palettes/g.css">
+<link rel="stylesheet" href="palettes/warm.css">
+<link rel="stylesheet" href="blend.css">
+<link rel="stylesheet" href="slice-3.css">
+<meta name="description" content="The board with slice 3's claims in the blend: lanes by holder and by team, each card's holder with its lease in minutes beside a ring, the claim badges in one word each, the Agents strip, the View select and the filter bar with Save view, and on a phone the filters and the Agents list as dialogs.">
+<style>
+  .cards-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; max-width: 900px; }
+  .cards-row > .card { margin: 0; }
+  .pick-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 460px); gap: 20px; align-items: start; }
+  @media (max-width: 999px) { .pick-row { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 699px) { .cards-row { grid-template-columns: minmax(0, 1fr); } }
+  .sv-lead { margin: 0 0 12px; font-size: 14px; line-height: 20px; }
+  .pick-row .dialog { min-width: 0; }
+  @media (max-width: 699px) { .pick-row .dialog-foot { flex-wrap: wrap; justify-content: flex-end; } }
+  .listbox .lb-g { display: grid; gap: 2px; }
+  .listbox .lb-last { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--border); }
+  .phone-dialogs .dialog { max-width: 390px; }
+  .phone-dialogs .pf-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+  .phone-dialogs .field { margin-bottom: 12px; }
+  .agent-list { list-style: none; display: grid; gap: 2px; margin: 0; padding: 0; }
+  .agent-row { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 4px 8px; border-radius: var(--radius-sm); color: var(--text); text-decoration: none; }
+  .agent-row:hover { background: var(--surface-2, var(--accent-bg)); }
+  .agent-row .am { display: grid; flex: 1; min-width: 0; font-size: 13px; line-height: 18px; color: var(--text-muted); }
+  .agent-row .am b { font-size: 14px; color: var(--text); }
+  .agent-row .am .full { color: var(--warning-text, var(--warning)); font-weight: 650; }
+  .agent-row > .i:last-child { flex: none; color: var(--text-muted); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-agent" viewBox="0 0 16 16"><rect x="3" y="5" width="10" height="8" rx="2"/><path d="M8 2.5V5M6 9h.01M10 9h.01"/></symbol>
+    <symbol id="i-behind" viewBox="0 0 16 16"><path d="M9.5 4.5L13 8l-3.5 3.5M13 8H7"/><circle cx="3.5" cy="8" r="1.5"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 16 16"><path d="M4 11V7.5a4 4 0 0 1 8 0V11l1.5 1.5h-11z"/><path d="M6.5 14h3"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 16 16"><path d="M6 3.5l4.5 4.5L6 12.5"/></symbol>
+    <symbol id="i-chev-down" viewBox="0 0 16 16"><path d="M3.5 6l4.5 4.5L12.5 6"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></symbol>
+    <symbol id="i-close" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 16 16"><path d="M2.5 3.5h11L9.5 8.5v4l-3 1v-5z"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/></symbol>
+    <symbol id="i-help" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M6.3 6.2a1.8 1.8 0 1 1 2.4 1.7c-.5.2-.7.6-.7 1.1v.3M8 11.5v.01"/></symbol>
+    <symbol id="i-idle" viewBox="0 0 16 16"><path d="M4.5 2.5h7M4.5 13.5h7M5 2.5c0 3 6 3.5 6 5.5s-6 2.5-6 5.5M11 2.5c0 3-6 3.5-6 5.5s6 2.5 6 5.5"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 16 16"><path d="M2.5 9.5L4.2 3.5h7.6l1.7 6v3a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z"/><path d="M2.5 9.5h3l1 1.5h3l1-1.5h3"/></symbol>
+    <symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 7.5v3.5M8 5v.01"/></symbol>
+    <symbol id="i-logo" viewBox="0 0 16 16"><path d="M5 11l6.5-6.5" style="stroke-width:2.2"/><circle cx="4.6" cy="11.4" r="1.5" style="fill:currentColor;stroke:none"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 16 16"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 16 16"><path d="M6 4v8M10 4v8"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+    <symbol id="i-saved" viewBox="0 0 16 16"><path d="M3 2.5h8l2 2v9H3z"/><path d="M5.5 2.5v3.5h5V2.5M5.5 13.5V10h5v3.5"/></symbol>
+    <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 16 16"><path d="M8 2l5 2v4c0 3-2.2 5-5 6-2.8-1-5-3-5-6V4z"/><path d="M5.8 8.2l1.6 1.6 3-3.2"/></symbol>
+    <symbol id="i-strand" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3.5M8 11v.01"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 16 16"><path d="M2.5 5.5h10M10 3l2.5 2.5L10 8M13.5 10.5h-10M6 8l-2.5 2.5L6 13"/></symbol>
+    <symbol id="i-team" viewBox="0 0 16 16"><circle cx="5.5" cy="6" r="2"/><circle cx="11" cy="6" r="2"/><path d="M2 13c.5-2 1.8-3 3.5-3s3 1 3.5 3M8.5 11.2c.5-.8 1.4-1.2 2.5-1.2 1.7 0 3 1 3.5 3"/></symbol>
+    <symbol id="i-unclaim" viewBox="0 0 16 16"><path d="M4.5 5v8.5L8 10.8l3.5 2.7V2.5H7"/><path d="M2.5 2.5l11 11"/></symbol>
+    <symbol id="i-updown" viewBox="0 0 16 16"><path d="M5 6l3-3 3 3M5 10l3 3 3-3"/></symbol>
+    <symbol id="p-high" viewBox="0 0 12 12"><g fill="currentColor"><rect x="1" y="9" width="2" height="2" rx=".5"/><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/></g><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5" style="fill:var(--border)"/></symbol>
+    <symbol id="p-low" viewBox="0 0 12 12"><rect x="1" y="9" width="2" height="2" rx=".5" fill="currentColor"/><g style="fill:var(--border)"><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5"/></g></symbol>
+    <symbol id="p-normal" viewBox="0 0 12 12"><g fill="currentColor"><rect x="1" y="9" width="2" height="2" rx=".5"/><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/></g><g style="fill:var(--border)"><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5"/></g></symbol>
+    <symbol id="s-active" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 1.5A4.5 4.5 0 0 1 6 10.5z" fill="currentColor"/></symbol>
+    <symbol id="s-backlog" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 1.6"/></symbol>
+    <symbol id="s-done" viewBox="0 0 12 12"><circle cx="6" cy="6" r="5" fill="currentColor"/><path d="M3.6 6.2l1.6 1.6 3.2-3.4" fill="none" style="stroke:var(--surface)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="s-ready" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="s-review" viewBox="0 0 12 12"><path d="M6 1.2l4.8 4.8L6 10.8 1.2 6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M6 3.8L8.2 6 6 8.2 3.8 6z" fill="currentColor"/></symbol>
+  </defs>
+</svg>
+<section class="mock-view" aria-label="Mock-up: lanes by holder, the Agents strip above">
+  <p class="mock-cap"><b>Lanes by holder</b>, the default for a workspace with claims. The Agents strip sits under the title: each chip is an agent, its claims against its limit and when it was last seen, and opens its row on Team. Each lane's head says its claims against the limit, in the warning's tone with the words “at its limit” when it is full. Each card shows its holder and where (“impl-1 · box-b”) and the lease: minutes left in words, with a ring that empties as it runs down; when renewals stop, the words say “not renewing” and the ring takes the warning's tone. The badges, one word each: <b>idle holder</b>, <b>Not moved</b> with its reason (2d), <b>unheld</b>, <b>stranded</b>, <b>parked</b>, <b>stale</b> and <b>self-reviewed</b>. On a phone the strip is one line that opens the list, and the board shows one column at a time.</p>
+  <div class="screen-frame frame-tall">
+<header class="appbar">
+  <a class="brand" href="board-3.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: Project A"><span class="ws-tile"><span aria-hidden="true">PA</span></span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main">
+    <a href="needs-3.html" title="2 to decide · 8 to approve · 2 to answer · 4 to unblock · 3 to check">Needs me <span class="count on">19</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board-3.html" aria-current="page">Board</a>
+    <a href="team.html">Team</a>
+    <a href="workflow-limits.html">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="#">Grants</a>
+    <a href="security.html">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs-3.html" title="2 to decide · 8 to approve · 2 to answer · 4 to unblock · 3 to check" aria-label="Needs me: 19 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">19</span></a>
+  <button class="btn ghost btn-icon bell" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Notifications"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="btn ghost btn-icon wide-only" type="button" aria-label="Keyboard shortcuts (?)"><svg class="i i-18"><use href="#i-help"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</header>
+<main class="page" id="main">
+  <div class="titlebar">
+    <h1 tabindex="-1">Board</h1>
+    <span class="live" title="Live: changes appear as they happen">Live</span>
+    <span class="spacer"></span>
+    <div class="board-tools">
+      <label class="search"><span class="sr-only">Filter cards</span><svg class="i"><use href="#i-search"/></svg><input class="input" type="search" placeholder="Filter cards"></label>
+      <button class="btn filter-btn" type="button" aria-haspopup="dialog" aria-label="Filter"><svg class="i i-14"><use href="#i-filter"/></svg><span class="d-only">Filter</span></button>
+      <button class="select view" type="button" aria-haspopup="listbox" aria-expanded="false" title="View: Everything"><span class="vn">View: Everything</span></button>
+      <label class="sr-only" for="l1">Lanes</label>
+      <select class="select lanes" id="l1"><option>Lanes: none</option><option selected>Lanes: holder</option><option>Lanes: team</option><option>Lanes: assignee</option><option>Lanes: label</option></select>
+    </div>
+    <a class="btn primary newt" href="#"><svg class="i i-14"><use href="#i-plus"/></svg>New ticket<kbd>C</kbd></a>
+  </div>
+
+  <nav class="agents d-only" aria-label="Agents">
+    <span class="agents-h">Agents</span>
+    <a class="agent-chip" href="team.html#impl-1"><span class="av av-20 agent">I1<svg class="bot"><use href="#i-agent"/></svg></span><b>impl-1</b><span class="sep">·</span><span class="full">2/2 claims</span><span class="sep">·</span><span class="faint">3 min ago</span></a>
+    <a class="agent-chip" href="team.html#impl-2"><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><b>impl-2</b><span class="sep">·</span><span>2/3 claims</span><span class="sep">·</span><span class="faint">1 min ago</span></a>
+    <a class="agent-chip" href="team.html#rev-1"><span class="av av-20 agent">R1<svg class="bot"><use href="#i-agent"/></svg></span><b>rev-1</b><span class="sep">·</span><span>1/2 claims</span><span class="sep">·</span><span class="faint">6 min ago</span></a>
+    <a class="agent-chip" href="team.html#impl-3"><span class="av av-20 agent">I3<svg class="bot"><use href="#i-agent"/></svg></span><b>impl-3</b><span class="sep">·</span><span>0/3 claims</span><span class="sep">·</span><span class="faint">3 h ago</span></a>
+  </nav>
+  <button class="agents-one m-only" type="button" aria-haspopup="dialog"><svg class="i i-14"><use href="#i-agent"/></svg>4 agents · 5 claims · <span class="full">1 at its limit</span><svg class="i i-14"><use href="#i-chev"/></svg></button>
+
+  <div class="state-tabs" role="tablist" aria-label="States">
+    <button class="tab" role="tab" aria-selected="false">backlog <span class="count">1</span></button>
+    <button class="tab" role="tab" aria-selected="false">ready <span class="count">1</span></button>
+    <button class="tab" role="tab" aria-selected="true">in-progress <span class="count">8</span></button>
+    <button class="tab" role="tab" aria-selected="false">in-review <span class="count">1</span></button>
+    <button class="tab" role="tab" aria-selected="false">done <span class="count">1</span></button>
+  </div>
+
+  <div class="board laned" tabindex="0" role="region" aria-label="Project A board, in lanes by holder">
+    <div class="head-row">
+      <div class="hcell"><header class="col-head"><svg class="shape c-backlog" role="img" aria-label="backlog category"><use href="#s-backlog"/></svg><h2 class="col-name">backlog</h2><span class="count">1</span></header></div>
+      <div class="hcell"><header class="col-head"><svg class="shape c-ready" role="img" aria-label="ready category"><use href="#s-ready"/></svg><h2 class="col-name">ready</h2><span class="count">1</span></header></div>
+      <div class="hcell"><header class="col-head"><svg class="shape c-active" role="img" aria-label="active category"><use href="#s-active"/></svg><h2 class="col-name">in-progress</h2><span class="count">8</span></header></div>
+      <div class="hcell"><header class="col-head"><svg class="shape c-review" role="img" aria-label="review category"><use href="#s-review"/></svg><h2 class="col-name">in-review</h2><span class="count" title="1 of a limit of 4">1/4</span></header></div>
+      <div class="hcell"><header class="col-head"><svg class="shape c-done" role="img" aria-label="done category"><use href="#s-done"/></svg><h2 class="col-name">done</h2><span class="count">1</span></header></div>
+    </div>
+    <div class="lane">
+      <div class="lane-head"><b>impl-1 (agent)</b><span class="claims full">2/2 claims · at its limit</span><span class="d-only">2 cards</span></div>
+      <div class="lane-row">
+        <section class="cell" aria-label="backlog, impl-1"></section>
+        <section class="cell" aria-label="ready, impl-1"></section>
+        <section class="cell current" aria-label="in-progress, impl-1">
+<article class="card"><div class="card-top"><span class="key">PA-14</span><span class="tag">feature</span><span class="prio-bars" title="Priority high"><svg aria-hidden="true"><use href="#p-high"/></svg><span class="sr-only">Priority high</span></span><button class="card-move" type="button" aria-label="Move PA-14"><svg class="i"><use href="#i-swap"/></svg></button></div>
+  <a class="card-title" href="ticket-3.html">Retry the payment call once on a timeout</a>
+  <div class="holder" title="Held by impl-1 on box-b"><span class="sr-only">Held by </span><span class="av av-20 agent">I1<svg class="bot"><use href="#i-agent"/></svg></span><span class="hn">impl-1 <span class="at">· box-b</span></span><span class="lease" title="Lease: 11 min left"><svg class="ring" viewBox="0 0 16 16" aria-hidden="true"><circle class="t" cx="8" cy="8" r="6"/><circle class="a" cx="8" cy="8" r="6" pathLength="100" stroke-dasharray="73 100"/></svg>11 min</span></div>
+  <div class="card-foot"><span class="assignees" title="Assignees: impl-1"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 agent">I1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-1</span></span></span><span class="ago">12m</span></div></article>
+<article class="card"><div class="card-top"><span class="key">PA-16</span><span class="tag">feature</span><span class="prio-bars" title="Priority normal"><svg aria-hidden="true"><use href="#p-normal"/></svg><span class="sr-only">Priority normal</span></span><button class="card-move" type="button" aria-label="Move PA-16"><svg class="i"><use href="#i-swap"/></svg></button></div>
+  <a class="card-title" href="ticket-3.html">Email a receipt when a gift card is refunded</a>
+  <div class="flags"><span class="badge warning" title="No progress for 2 h 10 min: past the 2 h idle limit, so its renewals stopped"><svg class="i"><use href="#i-idle"/></svg>idle holder · 2 h 10 min</span></div>
+  <div class="holder" title="Held by impl-1 on box-b"><span class="sr-only">Held by </span><span class="av av-20 agent">I1<svg class="bot"><use href="#i-agent"/></svg></span><span class="hn">impl-1 <span class="at">· box-b</span></span><span class="lease low" title="Lease: 3 min left; renewals have stopped"><svg class="ring" viewBox="0 0 16 16" aria-hidden="true"><circle class="t" cx="8" cy="8" r="6"/><circle class="a" cx="8" cy="8" r="6" pathLength="100" stroke-dasharray="20 100"/></svg>3 min · not renewing</span></div>
+  <div class="card-foot"><span class="assignees" title="Assignees: impl-1, lead"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 agent">I1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-1</span></span><span class="assignee"><span class="av av-20 person">L</span><span class="h">lead</span></span></span><span class="ago">1h</span></div></article>
+        </section>
+        <section class="cell" aria-label="in-review, impl-1"></section>
+        <section class="cell" aria-label="done, impl-1"></section>
+      </div>
+    </div>
+    <div class="lane">
+      <div class="lane-head"><b>impl-2 (agent)</b><span class="claims">2/3 claims</span><span class="d-only">2 cards</span><span class="m-only">1 here · 2 in all</span></div>
+      <div class="lane-row">
+        <section class="cell" aria-label="backlog, impl-2"></section>
+        <section class="cell" aria-label="ready, impl-2">
+<article class="card"><div class="card-top"><span class="key">PA-23</span><span class="tag">feature</span><span class="prio-bars" title="Priority normal"><svg aria-hidden="true"><use href="#p-normal"/></svg><span class="sr-only">Priority normal</span></span><button class="card-move" type="button" aria-label="Move PA-23"><svg class="i"><use href="#i-swap"/></svg></button></div>
+  <a class="card-title" href="ticket-3.html">Gift card field at checkout</a>
+  <div class="flags"><span class="badge behind" title="impl-2 holds it, but it is still in ready: work someone holds belongs in an active state"><svg class="i"><use href="#i-behind"/></svg><span>Not moved · <span class="why">claimed, unmoved</span></span></span></div>
+  <div class="holder" title="Held by impl-2 on box-c"><span class="sr-only">Held by </span><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><span class="hn">impl-2 <span class="at">· box-c</span></span><span class="lease" title="Lease: 13 min left"><svg class="ring" viewBox="0 0 16 16" aria-hidden="true"><circle class="t" cx="8" cy="8" r="6"/><circle class="a" cx="8" cy="8" r="6" pathLength="100" stroke-dasharray="87 100"/></svg>13 min</span></div>
+  <div class="card-foot"><span class="assignees" title="Assignees: impl-2"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-2</span></span></span><span class="ago">2h</span></div></article>
+        </section>
+        <section class="cell current" aria-label="in-progress, impl-2">
+<article class="card"><div class="card-top"><span class="key">PA-19</span><span class="tag">feature</span><span class="prio-bars" title="Priority normal"><svg aria-hidden="true"><use href="#p-normal"/></svg><span class="sr-only">Priority normal</span></span><button class="card-move" type="button" aria-label="Move PA-19"><svg class="i"><use href="#i-swap"/></svg></button></div>
+  <a class="card-title" href="ticket-3.html">Show the gift card balance on the order page</a>
+  <div class="holder" title="Held by impl-2 on box-c"><span class="sr-only">Held by </span><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><span class="hn">impl-2 <span class="at">· box-c</span></span><span class="lease" title="Lease: 14 min left"><svg class="ring" viewBox="0 0 16 16" aria-hidden="true"><circle class="t" cx="8" cy="8" r="6"/><circle class="a" cx="8" cy="8" r="6" pathLength="100" stroke-dasharray="93 100"/></svg>14 min</span></div>
+  <div class="card-foot"><span class="assignees" title="Assignees: impl-2"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-2</span></span></span><span class="ago">4m</span></div></article>
+        </section>
+        <section class="cell" aria-label="in-review, impl-2"></section>
+        <section class="cell" aria-label="done, impl-2"></section>
+      </div>
+    </div>
+    <div class="lane">
+      <div class="lane-head"><b>rev-1 (agent)</b><span class="claims">1/2 claims</span><span class="d-only">1 card</span><span class="m-only">0 here · 1 in all</span></div>
+      <div class="lane-row">
+        <section class="cell" aria-label="backlog, rev-1"></section>
+        <section class="cell" aria-label="ready, rev-1"></section>
+        <section class="cell current" aria-label="in-progress, rev-1"></section>
+        <section class="cell" aria-label="in-review, rev-1">
+<article class="card"><div class="card-top"><span class="key">PA-12</span><span class="tag">feature</span><span class="prio-bars" title="Priority normal"><svg aria-hidden="true"><use href="#p-normal"/></svg><span class="sr-only">Priority normal</span></span><button class="card-move" type="button" aria-label="Move PA-12"><svg class="i"><use href="#i-swap"/></svg></button></div>
+  <a class="card-title" href="ticket-3.html">Gift card codes in the order email</a>
+  <div class="holder" title="Held by rev-1 on box-r1"><span class="sr-only">Held by </span><span class="av av-20 agent">R1<svg class="bot"><use href="#i-agent"/></svg></span><span class="hn">rev-1 <span class="at">· box-r1</span></span><span class="lease" title="Lease: 9 min left"><svg class="ring" viewBox="0 0 16 16" aria-hidden="true"><circle class="t" cx="8" cy="8" r="6"/><circle class="a" cx="8" cy="8" r="6" pathLength="100" stroke-dasharray="60 100"/></svg>9 min</span></div>
+  <div class="card-foot"><span class="assignees" title="Assignees: impl-1"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 agent">I1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-1</span></span></span><span class="ago">40m</span></div></article>
+        </section>
+        <section class="cell" aria-label="done, rev-1"></section>
+      </div>
+    </div>
+    <div class="lane">
+      <div class="lane-head"><b>lead</b><span class="claims">1 claim</span><span class="d-only">1 card</span></div>
+      <div class="lane-row">
+        <section class="cell" aria-label="backlog, lead"></section>
+        <section class="cell" aria-label="ready, lead"></section>
+        <section class="cell current" aria-label="in-progress, lead">
+<article class="card"><div class="card-top"><span class="key">PA-9</span><span class="tag">bug</span><span class="prio-bars" title="Priority normal"><svg aria-hidden="true"><use href="#p-normal"/></svg><span class="sr-only">Priority normal</span></span><button class="card-move" type="button" aria-label="Move PA-9"><svg class="i"><use href="#i-swap"/></svg></button></div>
+  <a class="card-title" href="ticket-3.html">Discount field accepts trailing spaces</a>
+  <div class="holder" title="Held by lead on web"><span class="sr-only">Held by </span><span class="av av-20 person">L</span><span class="hn">lead <span class="at">· web</span></span><span class="lease" title="Lease: 7 h left"><svg class="ring" viewBox="0 0 16 16" aria-hidden="true"><circle class="t" cx="8" cy="8" r="6"/><circle class="a" cx="8" cy="8" r="6" pathLength="100" stroke-dasharray="88 100"/></svg>7 h</span></div>
+  <div class="card-foot"><span class="assignees" title="Assignees: lead"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 person">L</span><span class="h">lead</span></span></span><span class="ago">1h</span></div></article>
+        </section>
+        <section class="cell" aria-label="in-review, lead"></section>
+        <section class="cell" aria-label="done, lead"></section>
+      </div>
+    </div>
+    <div class="lane">
+      <div class="lane-head"><b>Nobody holds</b><span class="d-only">6 cards</span><span class="m-only">4 here · 6 in all</span></div>
+      <div class="lane-row">
+        <section class="cell" aria-label="backlog, nobody holds">
+<article class="card"><div class="card-top"><span class="key">PA-25</span><span class="tag">feature</span><span class="prio-bars" title="Priority low"><svg aria-hidden="true"><use href="#p-low"/></svg><span class="sr-only">Priority low</span></span><button class="card-move" type="button" aria-label="Move PA-25"><svg class="i"><use href="#i-swap"/></svg></button></div>
+  <a class="card-title" href="ticket-3.html">Let support void a gift card</a>
+  <div class="card-foot"><span class="none">No assignee</span><span class="ago">4d</span></div></article>
+        </section>
+        <section class="cell" aria-label="ready, nobody holds"></section>
+        <section class="cell current" aria-label="in-progress, nobody holds">
+<article class="card"><div class="card-top"><span class="key">PA-18</span><span class="tag">bug</span><span class="prio-bars" title="Priority high"><svg aria-hidden="true"><use href="#p-high"/></svg><span class="sr-only">Priority high</span></span><button class="card-move" type="button" aria-label="Move PA-18"><svg class="i"><use href="#i-swap"/></svg></button></div>
+  <a class="card-title" href="ticket-3.html">Refund the shipping fee with the order</a>
+  <div class="flags"><span class="badge warning" title="impl-3's session ended with its claim abandoned: a person decides who picks it up"><svg class="i"><use href="#i-strand"/></svg>stranded</span></div>
+  <div class="card-foot"><span class="assignees" title="Assignees: impl-3"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 agent">I3<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-3</span></span></span><span class="ago">3h</span></div></article>
+<article class="card"><div class="card-top"><span class="key">PA-21</span><span class="tag">feature</span><span class="prio-bars" title="Priority normal"><svg aria-hidden="true"><use href="#p-normal"/></svg><span class="sr-only">Priority normal</span></span><button class="card-move" type="button" aria-label="Move PA-21"><svg class="i"><use href="#i-swap"/></svg></button></div>
+  <a class="card-title" href="ticket-3.html">Address autocomplete on the delivery step</a>
+  <div class="flags"><span class="badge outline" title="Active, with no live claim and no open wait: it is in the ready lists of its assignees and its last claim's role"><svg class="i"><use href="#i-unclaim"/></svg>unheld</span></div>
+  <div class="card-foot"><span class="assignees" title="Assignees: impl-3"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 agent">I3<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-3</span></span></span><span class="ago">50m</span></div></article>
+<article class="card"><div class="card-top"><span class="key">PA-17</span><span class="tag">feature</span><span class="prio-bars" title="Priority normal"><svg aria-hidden="true"><use href="#p-normal"/></svg><span class="sr-only">Priority normal</span></span><button class="card-move" type="button" aria-label="Move PA-17"><svg class="i"><use href="#i-swap"/></svg></button></div>
+  <a class="card-title" href="ticket-3.html">Split a payment across two gift cards</a>
+  <div class="flags"><span class="badge outline" title="Released while it waits on decision PA-D7; when the wait closes it comes back to implementer's ready list, the role it was parked in, ahead of other ready work"><svg class="i"><use href="#i-pause"/></svg>parked on PA-D7</span></div>
+  <div class="card-foot"><span class="assignees" title="Assignees: impl-2"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-2</span></span></span><span class="ago">5h</span></div></article>
+<article class="card"><div class="card-top"><span class="key">PA-8</span><span class="tag">feature</span><span class="prio-bars" title="Priority normal"><svg aria-hidden="true"><use href="#p-normal"/></svg><span class="sr-only">Priority normal</span></span><button class="card-move" type="button" aria-label="Move PA-8"><svg class="i"><use href="#i-swap"/></svg></button></div>
+  <a class="card-title" href="ticket-3.html">Gift card terms on the checkout page</a>
+  <div class="flags"><span class="badge warning" title="No substantive change in 3 days"><svg class="i"><use href="#i-clock"/></svg>stale · 3 days</span></div>
+  <div class="card-foot"><span class="assignees" title="Assignees: impl-1"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 agent">I1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-1</span></span></span><span class="ago">3d</span></div></article>
+        </section>
+        <section class="cell" aria-label="in-review, nobody holds"></section>
+        <section class="cell" aria-label="done, nobody holds">
+<article class="card"><div class="card-top"><span class="key">PA-11</span><span class="tag">feature</span><span class="prio-bars" title="Priority normal"><svg aria-hidden="true"><use href="#p-normal"/></svg><span class="sr-only">Priority normal</span></span><button class="card-move" type="button" aria-label="Move PA-11"><svg class="i"><use href="#i-swap"/></svg></button></div>
+  <a class="card-title" href="ticket-3.html">Gift card PDF in the order email</a>
+  <div class="flags"><span class="badge warning" title="lead held it and wrote to it, then passed it in review on the web, confirming they meant to; an agent cannot pass its own work"><svg class="i"><use href="#i-shield"/></svg>self-reviewed</span></div>
+  <div class="card-foot"><span class="assignees" title="Assignees: lead"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 person">L</span><span class="h">lead</span></span></span><span class="ago">1d</span></div></article>
+        </section>
+      </div>
+    </div>
+  </div>
+</main>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: lanes by team">
+  <p class="mock-cap"><b>Lanes by team:</b> a lane per role, from the holder's acting role, else the assignees' role labels. A lane's head counts the role's claims against the role's limit. Cards with neither a holder nor a role label are in “No team”.</p>
+  <div class="screen-frame">
+<header class="appbar">
+  <a class="brand" href="board-3.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: Project A"><span class="ws-tile"><span aria-hidden="true">PA</span></span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main">
+    <a href="needs-3.html" title="2 to decide · 8 to approve · 2 to answer · 4 to unblock · 3 to check">Needs me <span class="count on">19</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board-3.html" aria-current="page">Board</a>
+    <a href="team.html">Team</a>
+    <a href="workflow-limits.html">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="#">Grants</a>
+    <a href="security.html">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs-3.html" title="2 to decide · 8 to approve · 2 to answer · 4 to unblock · 3 to check" aria-label="Needs me: 19 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">19</span></a>
+  <button class="btn ghost btn-icon bell" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Notifications"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="btn ghost btn-icon wide-only" type="button" aria-label="Keyboard shortcuts (?)"><svg class="i i-18"><use href="#i-help"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</header>
+<main class="page">
+  <div class="titlebar">
+    <h1>Board</h1><span class="live">Live</span><span class="spacer"></span>
+    <div class="board-tools">
+      <label class="search"><span class="sr-only">Filter cards</span><svg class="i"><use href="#i-search"/></svg><input class="input" type="search" placeholder="Filter cards"></label>
+      <button class="btn filter-btn" type="button" aria-label="Filter"><svg class="i i-14"><use href="#i-filter"/></svg><span class="d-only">Filter</span></button>
+      <button class="select view" type="button" aria-haspopup="listbox" aria-expanded="false" title="View: Everything"><span class="vn">View: Everything</span></button>
+      <label class="sr-only" for="l3">Lanes</label><select class="select lanes" id="l3"><option>Lanes: team</option></select>
+    </div>
+    <a class="btn primary newt" href="#"><svg class="i i-14"><use href="#i-plus"/></svg>New ticket<kbd>C</kbd></a>
+  </div>
+  <div class="state-tabs" role="tablist" aria-label="States">
+    <button class="tab" role="tab" aria-selected="false">ready <span class="count">1</span></button>
+    <button class="tab" role="tab" aria-selected="true">in-progress <span class="count">8</span></button>
+    <button class="tab" role="tab" aria-selected="false">in-review <span class="count">1</span></button>
+  </div>
+  <div class="board laned" tabindex="0" role="region" aria-label="Project A board, in lanes by team">
+    <div class="head-row">
+      <div class="hcell"><header class="col-head"><svg class="shape c-ready" role="img" aria-label="ready category"><use href="#s-ready"/></svg><h2 class="col-name">ready</h2><span class="count">1</span></header></div>
+      <div class="hcell"><header class="col-head"><svg class="shape c-active" role="img" aria-label="active category"><use href="#s-active"/></svg><h2 class="col-name">in-progress</h2><span class="count">8</span></header></div>
+      <div class="hcell"><header class="col-head"><svg class="shape c-review" role="img" aria-label="review category"><use href="#s-review"/></svg><h2 class="col-name">in-review</h2><span class="count">1/4</span></header></div>
+    </div>
+    <div class="lane">
+      <div class="lane-head"><b>implementer</b><span class="claims">4/5 claims</span><span class="d-only">7 cards</span></div>
+      <div class="lane-row">
+        <section class="cell" aria-label="ready, implementer">
+<article class="card"><div class="card-top"><span class="key">PA-23</span><span class="tag">feature</span><span class="prio-bars" title="Priority normal"><svg aria-hidden="true"><use href="#p-normal"/></svg><span class="sr-only">Priority normal</span></span><button class="card-move" type="button" aria-label="Move PA-23"><svg class="i"><use href="#i-swap"/></svg></button></div>
+  <a class="card-title" href="ticket-3.html">Gift card field at checkout</a>
+  <div class="flags"><span class="badge behind"><svg class="i"><use href="#i-behind"/></svg><span>Not moved · <span class="why">claimed, unmoved</span></span></span></div>
+  <div class="holder" title="Held by impl-2 on box-c"><span class="sr-only">Held by </span><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><span class="hn">impl-2 <span class="at">· box-c</span></span><span class="lease" title="Lease: 13 min left"><svg class="ring" viewBox="0 0 16 16" aria-hidden="true"><circle class="t" cx="8" cy="8" r="6"/><circle class="a" cx="8" cy="8" r="6" pathLength="100" stroke-dasharray="87 100"/></svg>13 min</span></div>
+  <div class="card-foot"><span class="assignees" title="Assignees: impl-2"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-2</span></span></span><span class="ago">2h</span></div></article>
+        </section>
+        <section class="cell current" aria-label="in-progress, implementer">
+<article class="card"><div class="card-top"><span class="key">PA-14</span><span class="tag">feature</span><span class="prio-bars" title="Priority high"><svg aria-hidden="true"><use href="#p-high"/></svg><span class="sr-only">Priority high</span></span><button class="card-move" type="button" aria-label="Move PA-14"><svg class="i"><use href="#i-swap"/></svg></button></div>
+  <a class="card-title" href="ticket-3.html">Retry the payment call once on a timeout</a>
+  <div class="holder" title="Held by impl-1 on box-b"><span class="sr-only">Held by </span><span class="av av-20 agent">I1<svg class="bot"><use href="#i-agent"/></svg></span><span class="hn">impl-1 <span class="at">· box-b</span></span><span class="lease" title="Lease: 11 min left"><svg class="ring" viewBox="0 0 16 16" aria-hidden="true"><circle class="t" cx="8" cy="8" r="6"/><circle class="a" cx="8" cy="8" r="6" pathLength="100" stroke-dasharray="73 100"/></svg>11 min</span></div>
+  <div class="card-foot"><span class="assignees" title="Assignees: impl-1"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 agent">I1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-1</span></span></span><span class="ago">12m</span></div></article>
+<article class="card"><div class="card-top"><span class="key">PA-19</span><span class="tag">feature</span><span class="prio-bars" title="Priority normal"><svg aria-hidden="true"><use href="#p-normal"/></svg><span class="sr-only">Priority normal</span></span><button class="card-move" type="button" aria-label="Move PA-19"><svg class="i"><use href="#i-swap"/></svg></button></div>
+  <a class="card-title" href="ticket-3.html">Show the gift card balance on the order page</a>
+  <div class="holder" title="Held by impl-2 on box-c"><span class="sr-only">Held by </span><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><span class="hn">impl-2 <span class="at">· box-c</span></span><span class="lease" title="Lease: 14 min left"><svg class="ring" viewBox="0 0 16 16" aria-hidden="true"><circle class="t" cx="8" cy="8" r="6"/><circle class="a" cx="8" cy="8" r="6" pathLength="100" stroke-dasharray="93 100"/></svg>14 min</span></div>
+  <div class="card-foot"><span class="assignees" title="Assignees: impl-2"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-2</span></span></span><span class="ago">4m</span></div></article>
+        </section>
+        <section class="cell" aria-label="in-review, implementer"></section>
+      </div>
+    </div>
+    <div class="lane">
+      <div class="lane-head"><b>reviewer</b><span class="claims full">2/2 claims · at its limit</span><span class="d-only">2 cards</span><span class="m-only">1 here · 2 in all</span></div>
+      <div class="lane-row">
+        <section class="cell" aria-label="ready, reviewer"></section>
+        <section class="cell current" aria-label="in-progress, reviewer">
+<article class="card"><div class="card-top"><span class="key">PA-20</span><span class="tag">bug</span><span class="prio-bars" title="Priority normal"><svg aria-hidden="true"><use href="#p-normal"/></svg><span class="sr-only">Priority normal</span></span><button class="card-move" type="button" aria-label="Move PA-20"><svg class="i"><use href="#i-swap"/></svg></button></div>
+  <a class="card-title" href="ticket-3.html">Gift card balance rounds the wrong way</a>
+  <div class="holder" title="Held by rev-1 on box-r1"><span class="sr-only">Held by </span><span class="av av-20 agent">R1<svg class="bot"><use href="#i-agent"/></svg></span><span class="hn">rev-1 <span class="at">· box-r1</span></span><span class="lease" title="Lease: 12 min left"><svg class="ring" viewBox="0 0 16 16" aria-hidden="true"><circle class="t" cx="8" cy="8" r="6"/><circle class="a" cx="8" cy="8" r="6" pathLength="100" stroke-dasharray="80 100"/></svg>12 min</span></div>
+  <div class="card-foot"><span class="assignees" title="Assignees: rev-1"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 agent">R1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">rev-1</span></span></span><span class="ago">8m</span></div></article>
+        </section>
+        <section class="cell" aria-label="in-review, reviewer">
+<article class="card"><div class="card-top"><span class="key">PA-12</span><span class="tag">feature</span><span class="prio-bars" title="Priority normal"><svg aria-hidden="true"><use href="#p-normal"/></svg><span class="sr-only">Priority normal</span></span><button class="card-move" type="button" aria-label="Move PA-12"><svg class="i"><use href="#i-swap"/></svg></button></div>
+  <a class="card-title" href="ticket-3.html">Gift card codes in the order email</a>
+  <div class="holder" title="Held by rev-1 on box-r1"><span class="sr-only">Held by </span><span class="av av-20 agent">R1<svg class="bot"><use href="#i-agent"/></svg></span><span class="hn">rev-1 <span class="at">· box-r1</span></span><span class="lease" title="Lease: 9 min left"><svg class="ring" viewBox="0 0 16 16" aria-hidden="true"><circle class="t" cx="8" cy="8" r="6"/><circle class="a" cx="8" cy="8" r="6" pathLength="100" stroke-dasharray="60 100"/></svg>9 min</span></div>
+  <div class="card-foot"><span class="assignees" title="Assignees: impl-1"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 agent">I1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-1</span></span></span><span class="ago">40m</span></div></article>
+        </section>
+      </div>
+    </div>
+    <div class="lane">
+      <div class="lane-head"><b>No team</b><span class="d-only">1 card</span></div>
+      <div class="lane-row">
+        <section class="cell" aria-label="ready, no team"></section>
+        <section class="cell current" aria-label="in-progress, no team">
+<article class="card"><div class="card-top"><span class="key">PA-21</span><span class="tag">feature</span><span class="prio-bars" title="Priority normal"><svg aria-hidden="true"><use href="#p-normal"/></svg><span class="sr-only">Priority normal</span></span><button class="card-move" type="button" aria-label="Move PA-21"><svg class="i"><use href="#i-swap"/></svg></button></div>
+  <a class="card-title" href="ticket-3.html">Address autocomplete on the delivery step</a>
+  <div class="flags"><span class="badge outline"><svg class="i"><use href="#i-unclaim"/></svg>unheld</span></div>
+  <div class="card-foot"><span class="none">No assignee</span><span class="ago">50m</span></div></article>
+        </section>
+        <section class="cell" aria-label="in-review, no team"></section>
+      </div>
+    </div>
+  </div>
+</main>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: the lease as a ring with its minutes">
+  <p class="mock-cap"><b>The lease as a ring</b> beside its minutes (BAT-D43). Fresh; then low, where renewals have stopped, so the words say “not renewing” and the ring takes the warning's tone; then a person's claim, which lasts while their web session does, renewed by their writes, up to 8 hours.</p>
+  <div class="screen-frame"><div class="page"><div class="cards-row">
+<article class="card"><div class="card-top"><span class="key">PA-14</span><span class="tag">feature</span><span class="prio-bars" title="Priority high"><svg aria-hidden="true"><use href="#p-high"/></svg><span class="sr-only">Priority high</span></span><button class="card-move" type="button" aria-label="Move PA-14"><svg class="i"><use href="#i-swap"/></svg></button></div>
+  <a class="card-title" href="ticket-3.html">Retry the payment call once on a timeout</a>
+  <div class="holder" title="Held by impl-1 on box-b"><span class="sr-only">Held by </span><span class="av av-20 agent">I1<svg class="bot"><use href="#i-agent"/></svg></span><span class="hn">impl-1 <span class="at">· box-b</span></span><span class="lease" title="Lease: 11 min left"><svg class="ring" viewBox="0 0 16 16" aria-hidden="true"><circle class="t" cx="8" cy="8" r="6"/><circle class="a" cx="8" cy="8" r="6" pathLength="100" stroke-dasharray="73 100"/></svg>11 min</span></div>
+  <div class="card-foot"><span class="assignees" title="Assignees: impl-1"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 agent">I1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-1</span></span></span><span class="ago">12m</span></div></article>
+<article class="card"><div class="card-top"><span class="key">PA-16</span><span class="tag">feature</span><span class="prio-bars" title="Priority normal"><svg aria-hidden="true"><use href="#p-normal"/></svg><span class="sr-only">Priority normal</span></span><button class="card-move" type="button" aria-label="Move PA-16"><svg class="i"><use href="#i-swap"/></svg></button></div>
+  <a class="card-title" href="ticket-3.html">Email a receipt when a gift card is refunded</a>
+  <div class="flags"><span class="badge warning"><svg class="i"><use href="#i-idle"/></svg>idle holder · 2 h 10 min</span></div>
+  <div class="holder" title="Held by impl-1 on box-b"><span class="sr-only">Held by </span><span class="av av-20 agent">I1<svg class="bot"><use href="#i-agent"/></svg></span><span class="hn">impl-1 <span class="at">· box-b</span></span><span class="lease low" title="Lease: 3 min left; renewals have stopped"><svg class="ring" viewBox="0 0 16 16" aria-hidden="true"><circle class="t" cx="8" cy="8" r="6"/><circle class="a" cx="8" cy="8" r="6" pathLength="100" stroke-dasharray="20 100"/></svg>3 min · not renewing</span></div>
+  <div class="card-foot"><span class="assignees" title="Assignees: impl-1, lead"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 agent">I1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-1</span></span><span class="assignee"><span class="av av-20 person">L</span><span class="h">lead</span></span></span><span class="ago">1h</span></div></article>
+<article class="card"><div class="card-top"><span class="key">PA-9</span><span class="tag">bug</span><span class="prio-bars" title="Priority normal"><svg aria-hidden="true"><use href="#p-normal"/></svg><span class="sr-only">Priority normal</span></span><button class="card-move" type="button" aria-label="Move PA-9"><svg class="i"><use href="#i-swap"/></svg></button></div>
+  <a class="card-title" href="ticket-3.html">Discount field accepts trailing spaces</a>
+  <div class="holder" title="Held by lead on web"><span class="sr-only">Held by </span><span class="av av-20 person">L</span><span class="hn">lead <span class="at">· web</span></span><span class="lease" title="Lease: 7 h left"><svg class="ring" viewBox="0 0 16 16" aria-hidden="true"><circle class="t" cx="8" cy="8" r="6"/><circle class="a" cx="8" cy="8" r="6" pathLength="100" stroke-dasharray="88 100"/></svg>7 h</span></div>
+  <div class="card-foot"><span class="assignees" title="Assignees: lead"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 person">L</span><span class="h">lead</span></span></span><span class="ago">1h</span></div></article>
+  </div></div></div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: saved views, the View select open and Save view">
+  <p class="mock-cap"><b>Saved views.</b> The View select lists your views, then those an admin shared with Project A. The filter bar under the title shows what the view keeps: each part a chip you can remove, Changed since among them. Once you change it, the bar says so and offers <b>Save view…</b>, whose dialog names what it keeps and, since the view changed is a saved one, offers <b>Replace Stuck work</b> or <b>Save as new</b>; only admins see Share. The page's link carries the view. On a phone the bar is one line that opens the filters as a dialog.</p>
+  <div class="screen-frame">
+<header class="appbar">
+  <a class="brand" href="board-3.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: Project A"><span class="ws-tile"><span aria-hidden="true">PA</span></span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main">
+    <a href="needs-3.html" title="2 to decide · 8 to approve · 2 to answer · 4 to unblock · 3 to check">Needs me <span class="count on">19</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board-3.html" aria-current="page">Board</a>
+    <a href="team.html">Team</a>
+    <a href="workflow-limits.html">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="#">Grants</a>
+    <a href="security.html">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs-3.html" title="2 to decide · 8 to approve · 2 to answer · 4 to unblock · 3 to check" aria-label="Needs me: 19 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">19</span></a>
+  <button class="btn ghost btn-icon bell" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Notifications"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="btn ghost btn-icon wide-only" type="button" aria-label="Keyboard shortcuts (?)"><svg class="i i-18"><use href="#i-help"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</header>
+<main class="page">
+  <div class="titlebar">
+    <h1>Board</h1><span class="live">Live</span><span class="spacer"></span>
+    <div class="board-tools">
+      <label class="search"><span class="sr-only">Filter cards</span><svg class="i"><use href="#i-search"/></svg><input class="input" type="search" placeholder="Filter cards"></label>
+      <button class="btn filter-btn" type="button" aria-label="Filter"><svg class="i i-14"><use href="#i-filter"/></svg><span class="d-only">Filter</span></button>
+      <div class="pop-anchor"><button class="select view" type="button" aria-haspopup="listbox" aria-expanded="true" aria-controls="lb4" title="View: Stuck work · changed"><span class="vn">View: Stuck work · changed</span></button>
+    <div class="listbox" id="lb4" role="listbox" aria-label="Views">
+      <div class="lb-g" role="group" aria-labelledby="lb4-g1"><p class="lb-h" id="lb4-g1">Yours</p>
+      <div class="lb-opt" role="option" aria-selected="true"><svg class="i i-14"><use href="#i-saved"/></svg>Stuck work<span class="s">changed</span></div>
+      <div class="lb-opt" role="option" aria-selected="false"><svg class="i i-14"><use href="#i-saved"/></svg>My claims</div></div>
+      <div class="lb-g" role="group" aria-labelledby="lb4-g2"><p class="lb-h" id="lb4-g2">Shared in Project A</p>
+      <div class="lb-opt" role="option" aria-selected="false"><svg class="i i-14"><use href="#i-team"/></svg>Review queue<span class="s">by lead</span></div>
+      <div class="lb-opt" role="option" aria-selected="false"><svg class="i i-14"><use href="#i-team"/></svg>Stale and stranded<span class="s">by lead</span></div></div>
+      <div class="lb-g lb-last" role="group" aria-label="No view">
+      <div class="lb-opt" role="option" aria-selected="false">Everything, no view</div></div>
+    </div></div>
+      <label class="sr-only" for="l4">Lanes</label><select class="select lanes" id="l4"><option>Lanes: holder</option></select>
+    </div>
+    <a class="btn primary newt" href="#"><svg class="i i-14"><use href="#i-plus"/></svg>New ticket<kbd>C</kbd></a>
+  </div>
+  <div class="filterbar d-only" role="group" aria-label="Filters in use">
+    <span class="fb-h">Showing</span>
+    <span class="fchip">Flag: stale, stranded, idle holder<button type="button" aria-label="Remove the flag filter"><svg class="i"><use href="#i-close"/></svg></button></span>
+    <span class="fchip">Changed since: yesterday 17:00<button type="button" aria-label="Remove Changed since"><svg class="i"><use href="#i-close"/></svg></button></span>
+    <span class="fchip">Holder: impl-1<button type="button" aria-label="Remove the holder filter"><svg class="i"><use href="#i-close"/></svg></button></span>
+    <span class="end"><span class="saved-note">Changed from Stuck work</span><button class="btn sm ghost" type="button">Clear</button><button class="btn sm" type="button" aria-haspopup="dialog">Save view…</button></span>
+  </div>
+  <button class="agents-one m-only" type="button" aria-haspopup="dialog"><svg class="i i-14"><use href="#i-filter"/></svg>Stuck work, changed · 3 filters<svg class="i i-14"><use href="#i-chev"/></svg></button>
+  <div class="pick-row right">
+    <div class="dialog" role="dialog" aria-labelledby="sv-h">
+      <div class="dialog-head"><h2 id="sv-h">Save view</h2><button class="btn ghost btn-icon" type="button" aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div>
+      <div class="dialog-body">
+        <p class="sv-lead">You changed Stuck work. Replace it, or save this as a new view.</p>
+        <div class="what-happens"><b>It keeps:</b><ul><li>Flag: stale, stranded, idle holder</li><li>Changed since: yesterday 17:00</li><li>Holder: impl-1 · lanes by holder</li></ul></div>
+        <label class="field"><span class="lbl">Name, for a new view</span><input class="input" type="text" value="Stuck work, impl-1"></label>
+        <label class="check"><input type="checkbox"><span class="box"></span><span>Share with Project A</span></label>
+        <p class="hint">Admins only. Everyone in Project A can pick a shared view; only you and admins change it.</p>
+      </div>
+      <div class="dialog-foot"><button class="btn ghost" type="button">Cancel</button><button class="btn" type="button">Save as new</button><button class="btn primary" type="button">Replace Stuck work</button></div>
+    </div>
+  </div>
+</main>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: a long view name, the View list open">
+  <p class="mock-cap"><b>A long view name.</b> The View select is a button that opens the list, since the list has groups and owners. A name too long for the button ends in an ellipsis; the button’s text and its title keep the name whole, and the open list shows every name in full, wrapped. On a phone View shares the row under the search with Lanes and takes the room Lanes leaves; its list opens across the full width.</p>
+  <div class="screen-frame frame-views">
+<header class="appbar">
+  <a class="brand" href="board-3.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: Project A"><span class="ws-tile"><span aria-hidden="true">PA</span></span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main">
+    <a href="needs-3.html" title="2 to decide · 8 to approve · 2 to answer · 4 to unblock · 3 to check">Needs me <span class="count on">19</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board-3.html" aria-current="page">Board</a>
+    <a href="team.html">Team</a>
+    <a href="workflow-limits.html">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="#">Grants</a>
+    <a href="security.html">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs-3.html" title="2 to decide · 8 to approve · 2 to answer · 4 to unblock · 3 to check" aria-label="Needs me: 19 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">19</span></a>
+  <button class="btn ghost btn-icon bell" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Notifications"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="btn ghost btn-icon wide-only" type="button" aria-label="Keyboard shortcuts (?)"><svg class="i i-18"><use href="#i-help"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</header>
+<main class="page">
+  <div class="titlebar">
+    <h1>Board</h1><span class="live">Live</span><span class="spacer"></span>
+    <div class="board-tools">
+      <label class="search"><span class="sr-only">Filter cards</span><svg class="i"><use href="#i-search"/></svg><input class="input" type="search" placeholder="Filter cards"></label>
+      <button class="btn filter-btn" type="button" aria-haspopup="dialog" aria-label="Filter"><svg class="i i-14"><use href="#i-filter"/></svg><span class="d-only">Filter</span></button>
+      <div class="pop-anchor open"><button class="select view" type="button" aria-haspopup="listbox" aria-expanded="true" aria-controls="lb6" title="View: Stale and stranded after a takeover, waiting on review"><span class="vn">View: Stale and stranded after a takeover, waiting on review</span></button>
+    <div class="listbox wide" id="lb6" role="listbox" aria-label="Views">
+      <div class="lb-g" role="group" aria-labelledby="lb6-g1"><p class="lb-h" id="lb6-g1">Yours</p>
+      <div class="lb-opt" role="option" aria-selected="false"><svg class="i i-14"><use href="#i-saved"/></svg><span class="ln">Stuck work</span></div>
+      <div class="lb-opt" role="option" aria-selected="false"><svg class="i i-14"><use href="#i-saved"/></svg><span class="ln">My claims</span></div></div>
+      <div class="lb-g" role="group" aria-labelledby="lb6-g2"><p class="lb-h" id="lb6-g2">Shared in Project A</p>
+      <div class="lb-opt" role="option" aria-selected="false"><svg class="i i-14"><use href="#i-team"/></svg><span class="ln">Review queue</span><span class="s">by lead</span></div>
+      <div class="lb-opt" role="option" aria-selected="true"><svg class="i i-14"><use href="#i-team"/></svg><span class="ln">Stale and stranded after a takeover, waiting on review</span><span class="s">by lead</span></div></div>
+      <div class="lb-g lb-last" role="group" aria-label="No view">
+      <div class="lb-opt" role="option" aria-selected="false"><span class="ln">Everything, no view</span></div></div>
+    </div></div>
+      <label class="sr-only" for="l6">Lanes</label><select class="select lanes" id="l6"><option>Lanes: holder</option></select>
+    </div>
+    <a class="btn primary newt" href="#"><svg class="i i-14"><use href="#i-plus"/></svg>New ticket<kbd>C</kbd></a>
+  </div>
+  <div class="filterbar d-only" role="group" aria-label="Filters in use">
+    <span class="fb-h">Showing</span>
+    <span class="fchip">Flag: stale, stranded<button type="button" aria-label="Remove the flag filter"><svg class="i"><use href="#i-close"/></svg></button></span>
+    <span class="fchip">State: in review<button type="button" aria-label="Remove the state filter"><svg class="i"><use href="#i-close"/></svg></button></span>
+  </div>
+  <button class="agents-one m-only" type="button" aria-haspopup="dialog"><svg class="i i-14"><use href="#i-filter"/></svg>Stale and stranded after a takeover, waiting on review · 2 filters<svg class="i i-14"><use href="#i-chev"/></svg></button>
+</main>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: under All workspaces, the View select off">
+  <p class="mock-cap"><b>Under All workspaces</b> views are per workspace, so the View select is off and says why.</p>
+  <div class="screen-frame">
+<header class="appbar">
+  <a class="brand" href="board-3.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: All workspaces"><span class="ws-tile all"><svg class="i"><use href="#i-grid"/></svg></span><span class="ws-name">All workspaces</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main">
+    <a href="needs-3.html" title="2 to decide · 8 to approve · 2 to answer · 4 to unblock · 3 to check">Needs me <span class="count on">19</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board-3.html" aria-current="page">Board</a>
+    <a href="team.html">Team</a>
+    <a href="workflow-limits.html">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="#">Grants</a>
+    <a href="security.html">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs-3.html" title="2 to decide · 8 to approve · 2 to answer · 4 to unblock · 3 to check" aria-label="Needs me: 19 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">19</span></a>
+  <button class="btn ghost btn-icon bell" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Notifications"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="btn ghost btn-icon wide-only" type="button" aria-label="Keyboard shortcuts (?)"><svg class="i i-18"><use href="#i-help"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</header>
+<main class="page">
+  <div class="titlebar">
+    <h1>Board</h1><span class="live">Live</span><span class="spacer"></span>
+    <div class="board-tools">
+      <label class="search"><span class="sr-only">Filter cards</span><svg class="i"><use href="#i-search"/></svg><input class="input" type="search" placeholder="Filter cards"></label>
+      <button class="select view" type="button" aria-haspopup="listbox" disabled aria-describedby="v5-why"><span class="vn">View: none</span></button>
+    </div>
+  </div>
+  <p class="view-off" id="v5-why"><svg class="i i-14"><use href="#i-info"/></svg>Pick a workspace to use saved views.</p>
+</main>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: on a phone, the filters and the Agents list">
+  <p class="mock-cap"><b>On a phone</b> the filter bar and the Agents strip are one line each, and each opens a dialog, drawn here at a phone's width. <b>Filters</b> holds what the bar holds, each part a chip that removes it, with <b>Changed since</b> among the fields; a time after the server's is refused. <b>Agents</b> lists each agent with its claims against its limit and when it was last seen, and opens its row on Team.</p>
+  <div class="inline-dialogs phone-dialogs">
+    <div class="dialog phone" role="dialog" aria-labelledby="pf-h">
+      <div class="dialog-head"><svg class="i" aria-hidden="true"><use href="#i-filter"/></svg><h2 id="pf-h">Filters</h2><button class="btn ghost btn-icon" type="button" aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div>
+      <div class="dialog-body">
+        <div class="pf-chips" role="group" aria-label="Filters in use">
+          <span class="fchip">Flag: stale, stranded, idle holder<button type="button" aria-label="Remove the flag filter"><svg class="i"><use href="#i-close"/></svg></button></span>
+          <span class="fchip">Changed since: yesterday 17:00<button type="button" aria-label="Remove Changed since"><svg class="i"><use href="#i-close"/></svg></button></span>
+          <span class="fchip">Holder: impl-1<button type="button" aria-label="Remove the holder filter"><svg class="i"><use href="#i-close"/></svg></button></span>
+        </div>
+        <label class="field"><span class="lbl">Changed since</span><select class="select"><option>Any time</option><option>The last hour</option><option>Today</option><option selected>Yesterday 17:00</option><option>Pick a date and time…</option></select><span class="hint">Cards changed at or after this time.</span></label>
+        <label class="field"><span class="lbl">Flag</span><select class="select"><option selected>stale, stranded, idle holder</option></select></label>
+        <label class="field"><span class="lbl">Holder</span><select class="select"><option selected>impl-1</option></select></label>
+        <p class="hint">Changed from Stuck work.</p>
+      </div>
+      <div class="dialog-foot"><button class="btn ghost" type="button">Clear</button><button class="btn" type="button" aria-haspopup="dialog">Save view…</button><button class="btn primary" type="button">Show 3 cards</button></div>
+    </div>
+    <div class="dialog phone" role="dialog" aria-labelledby="pa-h">
+      <div class="dialog-head"><svg class="i" aria-hidden="true"><use href="#i-agent"/></svg><h2 id="pa-h">Agents in Project A</h2><button class="btn ghost btn-icon" type="button" aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div>
+      <div class="dialog-body">
+        <p class="hint">4 agents · 5 claims · 1 at its limit. Each opens its row on Team.</p>
+        <ul class="agent-list">
+          <li><a class="agent-row" href="team.html#impl-1"><span class="av av-28 agent">I1<svg class="bot"><use href="#i-agent"/></svg></span><span class="am"><b>impl-1</b><span><span class="full">2/2 claims · at its limit</span> · seen 3 min ago</span></span><svg class="i i-14" aria-hidden="true"><use href="#i-chev"/></svg></a></li>
+          <li><a class="agent-row" href="team.html#impl-2"><span class="av av-28 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><span class="am"><b>impl-2</b><span>2/3 claims · seen 1 min ago</span></span><svg class="i i-14" aria-hidden="true"><use href="#i-chev"/></svg></a></li>
+          <li><a class="agent-row" href="team.html#rev-1"><span class="av av-28 agent">R1<svg class="bot"><use href="#i-agent"/></svg></span><span class="am"><b>rev-1</b><span>1/2 claims · seen 6 min ago</span></span><svg class="i i-14" aria-hidden="true"><use href="#i-chev"/></svg></a></li>
+          <li><a class="agent-row" href="team.html#impl-3"><span class="av av-28 agent">I3<svg class="bot"><use href="#i-agent"/></svg></span><span class="am"><b>impl-3</b><span>0/3 claims · seen 3 h ago</span></span><svg class="i i-14" aria-hidden="true"><use href="#i-chev"/></svg></a></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+<script>
+  // On a phone each strip's chosen tab sits in the strip's middle.
+  document.querySelectorAll('.state-tabs').forEach(function (strip) {
+    var cur = strip.querySelector('[aria-selected="true"]');
+    if (cur && strip.scrollWidth > strip.clientWidth) {
+      var sr = strip.getBoundingClientRect(), cr = cur.getBoundingClientRect();
+      strip.scrollLeft += (cr.left + cr.width / 2) - (sr.left + sr.width / 2);
+    }
+  });
+</script>
+</body>
+</html>

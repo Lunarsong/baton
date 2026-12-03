@@ -1,0 +1,157 @@
+/* A page's frame (the blend's .page.narrow): one left edge, one top margin
+   and one gutter on every page, at most 1,240 pixels with its gutters, or
+   the page's own width (--page-w). */
+.page {
+  max-width: var(--page-w, 1240px);
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-6) 96px;
+}
+
+/* The board's full width (the blend's .page): 20 above, 24 at the sides. */
+.wide {
+  max-width: none;
+  padding: 20px var(--space-5) var(--space-7);
+}
+
+/* Team's frame (team.html's .page.narrow at 1,180), so the people and
+   agents table keeps each row on one line (round 3, R3-01). */
+.roomy {
+  max-width: var(--page-w, 1180px);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-3);
+  margin-bottom: 18px;
+}
+
+/* The actions level with the sub-line's foot (team.html's head). */
+.headEnd {
+  align-items: flex-end;
+}
+
+/* A real basis, so the actions wrap under the title rather than squeeze
+   it to a word a line (round 2, R2-01). */
+.titles {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The line under the title, in the meta role: 13 / 18, muted. */
+.sub {
+  margin-top: var(--space-1);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: var(--line-sm);
+  text-wrap: pretty;
+}
+
+/* A detail page's key and badges, one row under its title. */
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.section {
+  margin-bottom: var(--space-6);
+}
+
+.sectionHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.sectionTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.sectionSub {
+  margin: calc(-1 * var(--space-2)) 0 var(--space-3);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+@media (max-width: 699px) {
+  /* A phone: 16 pixels above and at the sides, 40 below. */
+  .page,
+  .wide {
+    padding: var(--space-4) var(--space-4) 40px;
+  }
+
+  /* A phone (round 2, R2-01; round 3, R3-05): a short page name keeps its
+     one action beside it (Board's New ticket, Grants, Tokens), and the
+     sub-line and meta take the full width under both. An item's page, a
+     long title, or two or more actions put the actions in a row of their
+     own under the sub and meta, at their natural widths, so the title
+     keeps the full width. */
+  .head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'title actions' 'sub sub' 'meta meta';
+    align-items: center;
+    gap: 0 var(--space-3);
+  }
+
+  .head[data-actions='row'] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'title' 'sub' 'meta' 'actions';
+  }
+
+  /* No actions: the title takes the page's whole width. */
+  .head:not([data-actions]) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'title' 'sub' 'meta';
+  }
+
+  .titles {
+    display: contents;
+  }
+
+  .title {
+    grid-area: title;
+  }
+
+  .sub {
+    grid-area: sub;
+  }
+
+  .meta {
+    grid-area: meta;
+  }
+
+  .actions {
+    grid-area: actions;
+  }
+
+  .head[data-actions='row'] .actions {
+    margin-top: var(--space-3);
+  }
+
+  .head[data-actions='row'] .actions > * {
+    flex: 0 1 auto;
+  }
+}

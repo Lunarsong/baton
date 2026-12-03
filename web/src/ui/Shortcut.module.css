@@ -1,0 +1,16 @@
+.keys {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.key {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.then {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}

@@ -1,0 +1,166 @@
+# Guard cases for the command line: each guard switched off, and the test that
+# must then fail. scripts/guard-check.sh discovers this file.
+#
+# The client commands talk to a fake server and use no database, so their
+# ENGINE is "none".
+#
+# EXPECT ENGINE GUARDS PACKAGE TEST
+
+# Appendix A11: baton call's exit codes.
+fail none cli_exit_codes ./internal/cli TestCallExitCodes
+
+# Plan section 7: baton call sends the session token when one is held.
+fail none cli_session_first ./internal/cli TestCallPrefersTheSessionToken
+
+# Plan section 4: the configuration directory and its token files are
+# owner-only, and one that other users can read is refused.
+fail none cli_private_config_dir ./internal/cli TestEnrollRefusesAnOpenConfigDir
+fail none cli_private_files ./internal/cli TestTokenFilesAreOwnerOnly
+
+# Plan sections 4 and 7: the install id is made once, and session start
+# --token-file makes it when there is none.
+fail none cli_install_id_create ./internal/cli TestTokenFileSessionCreatesInstallID
+fail none cli_install_id_once ./internal/cli TestInstallIDMadeOnce
+
+# Plan section 4: baton admin setup-link beside a running server reads the
+# link that server wrote.
+fail sqlite cli_setup_link_file ./internal/cli TestSetupLink
+fail postgres cli_setup_link_file ./internal/cli TestSetupLink
+
+# Plan section 7: baton audit verify only reads, so it runs beside a server
+# that holds the instance lock.
+fail sqlite cli_audit_read_only ./internal/cli TestAuditVerify
+fail postgres cli_audit_read_only ./internal/cli TestAuditVerify
+
+# Appendix A11: a wait to retry that the command's context cuts short exits
+# with the time-out's code, not as a retryable refusal whose retries were
+# spent. The guard is the client's (internal/client).
+fail none client_ctx_error ./internal/cli TestCallCancelledWhileWaitingToRetry
+
+# Review of slice 1: session start and enroll never leave a held session's
+# token live with no local record. A live one is refused, or ended first
+# with --replace; an ended one is replaced; one that cannot be ended is kept.
+fail none cli_session_replace ./internal/cli TestSessionStartRefusesALiveHeldSession
+fail none cli_session_replace ./internal/cli TestEnrollRefusesALiveHeldSession
+
+# Slice 1 ruling R14: an answer cut to its budget lists only the first
+# entries of a list, with a count; the client says how many it left out.
+fail none cli_and_more ./internal/cli TestDescribeCutSession
+
+# Follow-up review (finding cli-write-failure-orphan): a session start that
+# cannot store its new token ends that session with the token it holds.
+fail none cli_end_unstored ./internal/cli TestUnstoredTokenLeavesNothingLive
+
+# Follow-up review (finding cli-concurrent-starts-orphan): session start,
+# session end and enroll hold the configuration directory's lock, so two
+# starts at once start one session and refuse the other.
+fail none cli_dir_lock ./internal/cli TestConcurrentStartsStartOne
+
+# A11 (finding cli-timeout-exit-unreachable): through cli.Main, --timeout
+# ends a call whose next wait to retry would pass it with exit 1, printing
+# the last answer. The guard is the client's.
+fail none client_deadline_error ./internal/cli TestCallTimesOutBeforeAWaitToRetry
+
+# Follow-up review (finding cli-call-session-start-bypass): baton call does
+# not send session.start or connection.enroll, whose tokens it would print and
+# not keep; it names baton session start and baton enroll.
+fail none cli_call_own_command ./internal/cli TestCallLeavesTokensToTheirCommands
+
+# Slice 2b follow-up plan, section 7 (the pin): the CLI's operation registry
+# and the client's table agree, and neither holds the operations only the
+# server's own jobs run. One guard in each table.
+fail none cli_routed_only ./internal/cli TestCLIAndClientTablesAgree
+fail none client_routed_only ./internal/cli TestCLIAndClientTablesAgree
+
+# Slice 2b follow-up plan, 1a and section 10: baton enroll --request keeps
+# the request's code in memory only, and polls at the interval the server
+# gives, slowing down when told.
+fail none cli_request_code_memory ./internal/cli TestEnrollRequestPicksUpTheToken
+fail none cli_poll_wait ./internal/cli TestEnrollRequestPollsAtTheInterval
+
+# Hosting step, plan section 2.3: every client command sends the Cloudflare
+# Access token the configuration directory holds, to its own https server
+# only; and a cf-access.json other users can read is refused before
+# anything is sent.
+fail none cli_access_headers ./internal/cli TestAccessHeadersOnEveryCommand
+fail none cli_access_private ./internal/cli TestAccessFileMustBeOwnerOnly
+
+# BAT-24: a command holding an Access token offers only http/1.1 in the TLS
+# handshake (the client's guard, through --ca-file).
+fail none client_access_alpn ./internal/cli TestAccessCommandsSpeakHTTP1
+
+# Hosting step, plan section 3: a 401 that is not Baton's (Access's sign-in)
+# never makes session end, session start or enroll forget a held session.
+fail none cli_edge_401_kept ./internal/cli TestSessionEndKeepsTheFileOnAnAccess401
+fail none cli_edge_401_kept ./internal/cli TestSessionStartRefusesALiveHeldSession
+fail none cli_edge_401_kept ./internal/cli TestEnrollRefusesALiveHeldSession
+
+# Slice 2c, plan section 7 (R93 as hardened, extended and settled; rulings
+# 25 and 34): baton wait.
+#
+# It exits within 2 s of a person's answer, printing the answer's words
+# verbatim, and an answer given while no wait ran is reported at once by the
+# next, from the cursor the last one saved.
+fail sqlite wait_answer ./internal/cli TestWaitReturnsOnAnswer
+fail postgres wait_answer ./internal/cli TestWaitReturnsOnAnswer
+fail sqlite wait_cursor ./internal/cli TestWaitResumesFromCursor
+fail postgres wait_cursor ./internal/cli TestWaitResumesFromCursor
+# With no filter it waits on what is addressed to the caller; a burst gives
+# at most 20 lines and a count; --timeout with nothing to come exits 8.
+fail none wait_default ./internal/cli TestWaitDefaultIsAddressedToMe
+fail none wait_all ./internal/cli TestWaitAllCoalesces
+fail none wait_timeout ./internal/cli TestWaitTimeoutExits8
+# Any 401 ends it after one call with exit 4; a first run starts at each
+# workspace's head and says so; a server that is down is tried again after a
+# growing spacing.
+fail none wait_fatal ./internal/cli TestWaitExitsOnSessionEnded
+fail none wait_fatal ./internal/cli TestWaitEndsOnWorkspaceNotInSession
+# R224: a saved cursor naming a workspace the session no longer acts in
+# drops it, says so in one line, and goes on waiting on the rest.
+fail none wait_not_in_session ./internal/cli TestWaitLeavesOutWorkspacesNotInSession
+fail none wait_first_run ./internal/cli TestWaitFirstRun
+# A first --decision or --ticket wait reads its object, so an answer or
+# another's move made before it began is reported at once.
+fail sqlite wait_first_object ./internal/cli TestWaitFirstRunReadsItsObject
+fail postgres wait_first_object ./internal/cli TestWaitFirstRunReadsItsObject
+fail none wait_backoff ./internal/cli TestWaitBacksOffWhenServerDown
+# Behind Cloudflare no call asks a wait over 90 s, and an edge's error page
+# backs off as a server that is down, never exiting 6.
+fail none wait_edge ./internal/cli TestWaitThroughTheEdge
+# A success of Baton's that does not read as a page of events ends it with
+# exit 1 after one call, as A11 has every command do: no wait fixes it.
+fail none wait_unreadable ./internal/cli TestWaitEndsOnASuccessNotAPage
+
+# Hosting step, review round 2: a success that is not Baton's answer, a
+# proxy's page or JSON that does not decode, never makes session end,
+# session start or enroll forget a held session. The first guard is the
+# client's (internal/client).
+fail none client_edge_2xx ./internal/cli TestSuccessNotBatonsKeepsTheSession
+fail none cli_unreadable_kept ./internal/cli TestSuccessNotBatonsKeepsTheSession
+fail sqlite attach_path_tree ./internal/cli TestAttachCommand
+fail sqlite attach_local_lint ./internal/cli TestAttachCommand
+
+# R179 (B3I-G1): the digest in words names how many more a part holds than
+# its rows, and the call that lists them.
+fail none cli_and_more ./internal/cli TestDigestText
+
+# Hotfix batch 4 (R203, BAT-43): an answer to a file request is Baton's file
+# only with Baton's ETag, which the file's bytes match; a proxy's page, or
+# bytes changed on the way, are never saved, by baton download or baton call.
+fail none client_file_etag ./internal/cli TestDownloadOnlyBatonsFile
+fail sqlite doc_import_lint ./internal/cli TestImportHistoryLinted
+fail postgres doc_import_lint ./internal/cli TestImportHistoryLinted
+fail sqlite doc_import_lint ./internal/cli TestImportServerLintNamed
+fail postgres doc_import_lint ./internal/cli TestImportServerLintNamed
+fail sqlite doc_import_lint ./internal/cli TestImportLintedBeforeSent
+fail postgres doc_import_lint ./internal/cli TestImportLintedBeforeSent
+
+# The find step (find-step plan, appendix B). 4b: the CLI.
+fail none error_file_local ./internal/cli TestErrorFileLocal
+# baton similar rebuild takes every ticket, not only those with no
+# profile. The guard is the similar package's, in similar.Rebuild.
+fail sqlite similar_rebuild ./internal/cli TestSimilarRebuild
+fail postgres similar_rebuild ./internal/cli TestSimilarRebuild
+# The PostToolUse hook renews the session's claims at most once a minute
+# (BAT-247).
+fail none hook_renews ./internal/cli TestHookRenews

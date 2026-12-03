@@ -1,0 +1,92 @@
+/* A ticket's Pages, opened (R400; design-work pages, 1280-b-list and
+   390-b-list): one row a page on hairlines, its still at 112 by 70 from
+   its top, its title and its line, and Open at the right; on a phone the
+   still at 84 by 54 and Open under the words. */
+.list {
+  margin: 0;
+  padding: 4px 16px 14px;
+  list-style: none;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr) auto;
+  gap: 4px 14px;
+  align-items: center;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+
+.row:first-child {
+  border-top: 0;
+}
+
+.still > img,
+.placeholder {
+  display: block;
+  width: 112px;
+  height: 70px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-2);
+}
+
+.still > img {
+  object-fit: cover;
+  object-position: top;
+}
+
+.placeholder {
+  display: grid;
+  place-items: center;
+  padding: 4px 6px;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 14px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.text {
+  min-width: 0;
+}
+
+.name {
+  display: block;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+.sub {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+@media (max-width: 699px) {
+  .row {
+    grid-template-columns: 84px minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .still {
+    grid-row: span 2;
+  }
+
+  .still > img,
+  .placeholder {
+    width: 84px;
+    height: 54px;
+  }
+
+  .open {
+    grid-column: 2;
+    justify-self: start;
+  }
+}

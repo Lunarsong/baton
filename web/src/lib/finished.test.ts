@@ -1,0 +1,85 @@
+// Finished (BAT-249): its rows by day, the moves that send back and
+// reopen, what Dismiss sends, its words, and that the Dashboard's count
+// never takes Finished's rows.
+import { describe, expect, it } from 'vitest'
+import { outcome } from './approveSelected'
+import { backResultLine, dayGroups, dismissBody, finishedIntro, moreLine, planBack, reopenMove, sendBackMove, type Move } from './finished'
+import { breakdown, countText, partialCount } from './needs'
+
+const NOW = new Date(2026, 11, 2, 15, 0).getTime()
+const H = 3_600_000
+const finished = (s: string) => s === 'done' || s === 'closed'
+
+describe('Finished rows (BAT-249)', () => {
+  it('groups the rows by day, newest first, in the order read', () => {
+    const rows = [{ at: NOW - 2 * H }, { at: NOW - 3 * H }, { at: NOW - 26 * H }, { at: NOW - 30 * 24 * H }]
+    expect(dayGroups(rows, NOW).map((g) => [g.day, g.rows.length])).toEqual([
+      ['Today', 2],
+      ['Yesterday', 1],
+      ['2 Nov', 1],
+    ])
+  })
+
+  it('sends back by the human-only move to an open state, and reopens a done ticket, from next_transitions', () => {
+    const next: Move[] = [
+      { to: 'done', label: 'merge', human_only: false },
+      { to: 'closed', human_only: true },
+      { to: 'in-review', label: 'send back', human_only: true, needs: ['reason'] },
+    ]
+    expect(sendBackMove(next, finished)?.to).toBe('in-review')
+    expect(sendBackMove([{ to: 'done', human_only: true }], finished)).toBeUndefined()
+    expect(reopenMove([{ to: 'closed' }, { to: 'ready' }, { to: 'in-progress', label: 'reopen' }], finished)?.to).toBe('in-progress')
+    expect(reopenMove([{ to: 'closed' }, { to: 'ready' }], finished)?.to).toBe('ready')
+  })
+
+  it('plans each row from its ticket as just read, and says why one is not moved', () => {
+    const back: Move[] = [{ to: 'in-review', human_only: true }]
+    const read = new Map([
+      ['PA-1', { state: 'approved', version: 7, next: back }],
+      ['PA-2', { state: 'done', version: 9, next: [] }],
+      ['PA-4', { state: 'approved', version: 3, next: [] }],
+    ])
+    const rows = [
+      { ticket: 'PA-1', state: 'approved' },
+      { ticket: 'PA-2', state: 'approved' },
+      { ticket: 'PA-3', state: 'approved' },
+      { ticket: 'PA-4', state: 'approved' },
+    ]
+    const p = planBack(rows, read, (n) => sendBackMove(n, finished), 'send')
+    expect(p.planned).toEqual([{ key: 'PA-1', version: 7, to: 'in-review' }])
+    expect(p.not.map((x) => x.line)).toEqual(['PA-2: It moved to done since this list was read.', 'PA-3: It could not be read.', 'PA-4: You may not send it back from here.'])
+    // A done row ticked with the rest: never moved by Send back, whatever its moves.
+    const done = planBack([{ ticket: 'PA-1', state: 'approved', offered: false }], read, (n) => sendBackMove(n, finished), 'send')
+    expect(done).toEqual({ planned: [], not: [{ key: 'PA-1', line: 'PA-1: It cannot be sent back now; a done ticket offers Reopen.' }] })
+  })
+
+  it('says the result in plain words, never as an approval', () => {
+    expect(backResultLine('send', 3, 0)).toBe('Sent back 3.')
+    expect(backResultLine('send', 2, 1)).toBe('Sent back 2. 1 not sent back:')
+    expect(backResultLine('reopen', 1, 0)).toBe('Reopened 1.')
+    expect(outcome([{ index: 0, key: 'PA-1', status: 409, problem: { code: 'version_conflict' } }], 'send it back').not[0]?.line).toBe('PA-1: It changed since this list was read. Open it, then send it back again.')
+    expect(outcome([{ index: 0, key: 'PA-1', status: 403, problem: { code: 'human_only' } }], 'send it back').not[0]?.line).toBe('PA-1: Only a person may send it back.')
+    expect(outcome([{ index: 0, key: 'PA-1', status: 409, problem: { code: 'version_conflict' } }]).not[0]?.line).toBe('PA-1: It changed since this list was read. Open it, then approve it again.')
+  })
+
+  it('dismisses the rows chosen that the list still has, or all', () => {
+    expect(dismissBody(false, new Set(['e1.3', 'e1.9', 'e1.1']), ['e1.1', 'e1.2', 'e1.3'])).toEqual({ ids: ['e1.1', 'e1.3'] })
+    expect(dismissBody(true, new Set(), ['e1.1'])).toEqual({ all: true })
+  })
+
+  it('writes the intro and the footer', () => {
+    expect(finishedIntro(37)).toBe('Tickets an independent review approved for you, in every workspace where Approve by review is on. Newest first; 37 since you last looked. Not counted.')
+    expect(finishedIntro(undefined)).toMatch(/Newest first\. Not counted\.$/)
+    expect(moreLine(27, 0)).toBe('27 more')
+    expect(moreLine(0, 4)).toBe('4 past the newest ones listed; dismiss some to list them')
+  })
+})
+
+describe('the Dashboard count leaves Finished out (BAT-249)', () => {
+  const c = { total: 3, decide: 0, ratify: 0, approve: 3, answer: 0, unblock: 0, review: 0, check: 0, fyi: 0, requests: 0, finished: 37 }
+  it('counts what waits, never Finished, and an unread Finished makes no "3+"', () => {
+    expect(countText(c as never)).toBe('3')
+    expect(partialCount({ ...c, unread: ['finished'] } as never)).toBe(false)
+    expect(breakdown(c as never)).not.toMatch(/finish/i)
+  })
+})

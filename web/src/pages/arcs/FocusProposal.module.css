@@ -1,0 +1,49 @@
+/* The focus proposal (focus-proposal.html): main column and If you approve beside it. */
+.sub { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: -4px 0 8px; }
+.raiser { margin: 0 0 16px; color: var(--text-muted); }
+.raiser b { color: var(--text); }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 28px; align-items: start; }
+.main { display: grid; gap: 20px; min-width: 0; }
+.side { position: sticky; top: 16px; }
+.eyebrow { display: block; margin: 0 0 8px; font-size: 13px; font-weight: 750; color: var(--text-muted); }
+.why { padding: 16px 18px; }
+.quote { margin: 0; padding: 12px 16px; border-left: 3px solid var(--border-strong, var(--border)); background: var(--surface-2, var(--surface)); border-radius: 0 8px 8px 0; line-height: 1.6; white-space: pre-wrap; }
+.meta { margin: 10px 0 0; font-size: 13px; color: var(--text-muted); }
+.fdiff { display: grid; grid-template-columns: 40px minmax(64px, max-content) minmax(0, 1fr); margin: 0; padding: 0; list-style: none; }
+.fdiff li { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; min-height: 44px; }
+.fdiff .m { padding-left: 16px; }
+.fdiff .tx { padding-right: 16px; }
+.add { background: var(--success-soft, var(--surface-2)); }
+.add .tx { font-weight: 700; }
+.del { color: var(--text-muted); }
+.ctx { color: var(--text-muted); }
+.m { text-align: center; font-weight: 800; }
+.pl { padding-right: 10px; font-weight: 650; white-space: nowrap; }
+.st ins { text-decoration: none; padding: 2px 6px; border-radius: 6px; background: var(--success-soft, var(--surface-2)); }
+.foot { display: flex; gap: 8px; align-items: center; margin: 0; padding: 12px 16px; border-top: 1px solid var(--border); font-size: 13px; color: var(--text-muted); }
+.changed { box-shadow: inset 3px 0 0 var(--text); }
+.details { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 10px 16px; margin: 0; padding: 16px 18px; }
+.details dt { color: var(--text-muted); }
+.details dd { margin: 0; }
+.cost { display: flex; gap: 8px; margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; background: var(--surface-2, var(--surface)); }
+.effects { margin: 0 0 12px; padding-left: 20px; display: grid; gap: 8px; }
+.change { margin: 12px 0; font-size: 14px; color: var(--text-muted); }
+.review { padding: 16px; }
+/* Change… is a link in its sentence. On a phone it is a 44-pixel target that its line grows to hold, so no other line's words sit under it. */
+.linkBtn { padding: 0; border: 0; background: none; color: var(--link, var(--accent)); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
+@media (max-width: 899px) {
+  .linkBtn { display: inline-flex; align-items: center; min-height: 44px; vertical-align: middle; }
+}
+.foot2 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px -16px -16px; padding: 12px 16px; border-top: 1px solid var(--border); }
+.sendText { display: grid; flex: 1 1 140px; font-size: 13px; color: var(--text-muted); }
+.sendText b { color: var(--text); font-size: 15px; }
+
+@media (max-width: 899px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .side { position: static; }
+  .details { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .details dd { margin-bottom: 10px; }
+  .fdiff { grid-template-columns: 32px minmax(56px, max-content) minmax(0, 1fr); }
+  .fdiff .m { padding-left: 12px; }
+  .fdiff .tx { padding-right: 12px; }
+}

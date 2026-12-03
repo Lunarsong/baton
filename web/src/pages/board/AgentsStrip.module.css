@@ -1,0 +1,106 @@
+/*
+ * The Agents strip (slice-3.css's .agents, .agent-chip, .agents-one;
+ * BAT-D42): above the lanes, a chip per agent; on a phone one line that
+ * opens the list as a dialog. A full agent's claims take the warning's tone,
+ * with "at its limit" in words on the phone's line and the lane's head.
+ */
+.strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: -6px 0 14px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.head {
+  flex: none;
+  font-size: var(--text-sm);
+  font-weight: 800;
+  color: var(--text-muted);
+}
+
+.chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 10px 0 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.chip:hover {
+  border-color: var(--border-strong);
+}
+
+.chip b {
+  font-weight: 800;
+}
+
+.chipWide {
+  min-height: 44px;
+}
+
+.sep {
+  color: var(--text-faint);
+}
+
+.full {
+  color: var(--warning);
+  font-weight: 800;
+}
+
+.faint {
+  color: var(--text-faint);
+}
+
+.moreLink {
+  flex: none;
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.one {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  margin: -6px 0 12px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: left;
+}
+
+.chev {
+  margin-left: auto;
+  color: var(--text-muted);
+}
+
+.list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.more {
+  margin: 12px 0 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}

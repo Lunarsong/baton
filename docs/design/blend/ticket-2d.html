@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>(19) PA-16 · Ticket with a hand-off · Blend</title>
+<script src="switcher.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Nunito+Sans:ital,opsz,wght@0,6..12,400..900;1,6..12,400..600&display=swap">
+<link rel="stylesheet" href="palettes/a.css">
+<link rel="stylesheet" href="palettes/b.css">
+<link rel="stylesheet" href="palettes/c.css">
+<link rel="stylesheet" href="palettes/d.css">
+<link rel="stylesheet" href="palettes/f.css">
+<link rel="stylesheet" href="palettes/g.css">
+<link rel="stylesheet" href="palettes/warm.css">
+<link rel="stylesheet" href="blend.css">
+<meta name="description" content="A ticket in the blend with slice 2d's parts: the state shown by its label, the hand-off in the timeline with who picks the ticket up next, the ticket menu's Copy agent snapshot, the hand-off composer with the writer's open items settled, Also edit the summary and Also move to… in one command, its all-or-nothing refusal, R106's Not moved mark on a card and a ticket, and a remapped ticket's fields missing.">
+<style>
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) var(--ticket-side); gap: 28px; align-items: start; margin-top: 20px; }
+  .main-col { display: grid; gap: 20px; min-width: 0; }
+  .side-col { display: grid; gap: 16px; min-width: 0; position: sticky; top: calc(var(--appbar-h) + 16px); }
+  .t-head .t-actions { grid-column: 2; grid-row: 1; }
+  .t-head .facts-row { grid-row: 2; }
+  .t-head .tlinks { grid-column: 1 / -1; grid-row: 3; }
+  /* The description's marks are text: a quiet line says so under it (R65). */
+  .marks-note { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; font-size: 13px; line-height: 18px; color: var(--text-muted); }
+  .marks-note .i { width: 14px; height: 14px; flex: none; }
+  @media (max-width: 999px) {
+    .layout { display: flex; flex-direction: column; align-items: stretch; gap: 16px; }
+    .main-col, .side-col { display: contents; }
+    .o-summary { order: 1; } .o-dec { order: 2; } .o-waits { order: 3; } .o-items { order: 4; }
+    .o-glance { order: 5; } .o-act { order: 6; } .o-details { order: 7; } .o-history { order: 8; }
+  }
+  @media (max-width: 699px) {
+    .t-head .facts-row { grid-row: 2; }
+    .t-head .tlinks { grid-row: 3; }
+    .t-head .t-actions { grid-column: 1; grid-row: 4; }
+    .act-head .chips { margin-left: 0; }
+  }
+
+  /* The mock-up's own stage, not Baton: other states, each in a frame of
+     the window under a note in the system font. */
+  .mock-view { padding: 8px 16px 0; }
+  .mock-view > .mock-cap { max-width: 1240px; margin: 0 auto 14px; padding: 28px 32px 0; border-top: 1px dashed var(--border-strong); font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 14px; line-height: 20px; color: var(--text-muted); }
+  .mock-view > .mock-cap b { color: var(--text); font-weight: 600; }
+  .screen-frame { position: relative; overflow: hidden; border: 1px solid var(--border-strong); border-radius: var(--radius-lg); background: var(--bg); }
+  .screen-frame .appbar { position: relative; }
+  .screen-frame.tall { height: 820px; }
+  .screen-frame .scrim, .screen-frame .sheet, .screen-frame .dialog-layer { position: absolute; }
+  .screen-frame .sheet { border-radius: var(--radius-lg) 0 0 var(--radius-lg); }
+  .h1-like { margin: 0; font-size: var(--text-2xl); line-height: 34px; font-weight: 850; letter-spacing: -0.02em; }
+  .h2-like { margin: 0; font-size: 15px; line-height: 22px; font-weight: 800; }
+  /* A side-column block drawn alone, at the column's width. */
+  .frame-side { width: min(var(--ticket-side), 100%); }
+  .composers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+  .composer-card { display: grid; gap: 12px; padding: 14px 16px 16px; }
+  .composer-card .end { display: flex; justify-content: flex-end; gap: 8px; }
+  .composer-card .notice { max-width: none; }
+  @media (max-width: 999px) { .composers { grid-template-columns: minmax(0, 1fr); } }
+  /* Frames tall enough for the menu drawn open in them. */
+  .frame-links { min-height: 330px; }
+  .frame-items { min-height: 260px; margin-top: 16px; }
+  @media (max-width: 699px) {
+    .mock-view { padding: 8px 0 0; }
+    .mock-view > .mock-cap { padding: 20px 16px 0; }
+    .screen-frame { border-width: 1px 0; border-radius: 0; }
+    .screen-frame.tall { height: 844px; }
+    .screen-frame .sheet { border-radius: 0; }
+    .h1-like { font-size: 22px; line-height: 28px; }
+    .frame-links { min-height: 540px; }
+    .frame-items { min-height: 400px; }
+  }
+  /* 2d's frames. */
+  .frame-menu { min-height: 380px; }
+  .frame-menu .t-head { position: relative; }
+  .frame-menu .toast { position: absolute; left: 24px; bottom: 20px; }
+  .hand-off { max-width: 760px; }
+  .hand-off .composer-bar { flex-wrap: wrap; }
+  .hand-off .one-cmd { flex: 1 1 260px; min-width: 0; margin: 0; font-size: 13px; line-height: 18px; color: var(--text-muted); }
+  .h3-like { margin: 4px 0 0; font-size: 13px; line-height: 18px; font-weight: 800; color: var(--text-muted); }
+  .cols-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 300px)); gap: 16px; align-items: start; }
+  .head-after { margin-top: 14px; }
+  @media (max-width: 699px) {
+    .cols-2 { grid-template-columns: minmax(0, 1fr); }
+    .frame-menu { min-height: 520px; }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-logo" viewBox="0 0 16 16"><path d="M5 11l6.5-6.5" style="stroke-width:2.2"/><circle cx="4.6" cy="11.4" r="1.5" style="fill:currentColor;stroke:none"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+    <symbol id="i-check" viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7"/></symbol>
+    <symbol id="i-warning" viewBox="0 0 16 16"><path d="M8 2l6.5 11.5h-13z"/><path d="M8 6.5v3M8 11.5v.01"/></symbol>
+    <symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 7.5v3.5M8 5v.01"/></symbol>
+    <symbol id="i-help" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M6.3 6.2a1.8 1.8 0 1 1 2.4 1.7c-.5.2-.7.6-.7 1.1v.3M8 11.5v.01"/></symbol>
+    <symbol id="i-question" viewBox="0 0 16 16"><path d="M2.5 4A1.5 1.5 0 0 1 4 2.5h8A1.5 1.5 0 0 1 13.5 4v6a1.5 1.5 0 0 1-1.5 1.5H7L4 14v-2.5A1.5 1.5 0 0 1 2.5 10z"/><path d="M6.7 5.6a1.4 1.4 0 0 1 2.7.5c0 .9-1.4 1-1.4 1.9M8 9.4v.01"/></symbol>
+    <symbol id="i-user" viewBox="0 0 16 16"><circle cx="8" cy="5.5" r="2.5"/><path d="M3 13.5c.8-2.5 2.7-3.5 5-3.5s4.2 1 5 3.5"/></symbol>
+    <symbol id="i-agent" viewBox="0 0 16 16"><rect x="3" y="5" width="10" height="8" rx="2"/><path d="M8 2.5V5M6 9h.01M10 9h.01"/></symbol>
+    <symbol id="i-host" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="8" rx="1.2"/><path d="M5.5 14h5M8 11v3"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 16 16"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 16 16"><path d="M6 3.5l4.5 4.5L6 12.5"/></symbol>
+    <symbol id="i-chev-down" viewBox="0 0 16 16"><path d="M3.5 6l4.5 4.5L12.5 6"/></symbol>
+    <symbol id="i-chev-up" viewBox="0 0 16 16"><path d="M3.5 10l4.5-4.5 4.5 4.5"/></symbol>
+    <symbol id="i-updown" viewBox="0 0 16 16"><path d="M5 6l3-3 3 3M5 10l3 3 3-3"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></symbol>
+    <symbol id="i-fork" viewBox="0 0 16 16"><path d="M8 14V9L4 4.5M8 9l4-4.5M4 4.5h2.5M4 4.5V7M12 4.5H9.5M12 4.5V7"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 16 16"><path d="M6 4v8M10 4v8"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 16 16"><path d="M10.5 2.5l3 3L6 13H3v-3z"/></symbol>
+    <symbol id="i-dots" viewBox="0 0 16 16"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01" stroke-width="2.4"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 16 16"><path d="M2.5 3.5h11L9.5 8.5v4l-3 1v-5z"/></symbol>
+    <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/></symbol>
+    <symbol id="i-note" viewBox="0 0 16 16"><path d="M4 2.5h5.5l3 3v8H4z"/><path d="M6.5 8h4M6.5 10.5h3"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 16 16"><path d="M3.5 14V2.5M3.5 3h8l-1.5 3 1.5 3h-8"/></symbol>
+    <symbol id="i-reply" viewBox="0 0 16 16"><path d="M6.5 4L3 7.5 6.5 11"/><path d="M3 7.5h6.5a3.5 3.5 0 0 1 3.5 3.5v1.5"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 16 16"><path d="M8 2l5 2v4c0 3-2.2 5-5 6-2.8-1-5-3-5-6V4z"/><path d="M5.8 8.2l1.6 1.6 3-3.2"/></symbol>
+    <symbol id="i-handoff" viewBox="0 0 16 16"><path d="M2.5 8h8M7.5 5l3 3-3 3M13.5 3v10"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 16 16"><path d="M5.5 3.5l-3 3 3 3"/><path d="M2.5 6.5h7a3.5 3.5 0 0 1 0 7H7"/></symbol>
+    <symbol id="i-close" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
+    <symbol id="i-link" viewBox="0 0 16 16"><path d="M7 9a3 3 0 0 0 4.2 0l2-2A3 3 0 0 0 9 2.8l-.8.8"/><path d="M9 7a3 3 0 0 0-4.2 0l-2 2A3 3 0 0 0 7 13.2l.8-.8"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 16 16"><rect x="2" y="3.5" width="12" height="9" rx="1.5"/><path d="M2.5 4.5L8 9l5.5-4.5"/></symbol>
+    <symbol id="i-star" viewBox="0 0 16 16"><path d="M8 2.2l1.8 3.7 4 .6-2.9 2.8.7 4L8 11.4l-3.6 1.9.7-4L2.2 6.5l4-.6z"/></symbol>
+    <symbol id="i-open" viewBox="0 0 16 16"><path d="M9 2.5h4.5V7M13.5 2.5L7.5 8.5"/><path d="M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 16 16"><path d="M2.5 5.5h10M10 3l2.5 2.5L10 8M13.5 10.5h-10M6 8l-2.5 2.5L6 13"/></symbol>
+    <symbol id="s-backlog" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 1.6"/></symbol>
+    <symbol id="s-ready" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="s-active" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 1.5A4.5 4.5 0 0 1 6 10.5z" fill="currentColor"/></symbol>
+    <symbol id="s-review" viewBox="0 0 12 12"><path d="M6 1.2l4.8 4.8L6 10.8 1.2 6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M6 3.8L8.2 6 6 8.2 3.8 6z" fill="currentColor"/></symbol>
+    <symbol id="s-done" viewBox="0 0 12 12"><circle cx="6" cy="6" r="5" fill="currentColor"/><path d="M3.6 6.2l1.6 1.6 3.2-3.4" fill="none" style="stroke:var(--surface)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="s-closed" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3 9L9 3" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="p-urgent" viewBox="0 0 12 12"><g fill="currentColor"><rect x="1" y="9" width="2" height="2" rx=".5"/><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5"/></g></symbol>
+    <symbol id="p-high" viewBox="0 0 12 12"><g fill="currentColor"><rect x="1" y="9" width="2" height="2" rx=".5"/><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/></g><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5" style="fill:var(--border)"/></symbol>
+    <symbol id="p-normal" viewBox="0 0 12 12"><g fill="currentColor"><rect x="1" y="9" width="2" height="2" rx=".5"/><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/></g><g style="fill:var(--border)"><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5"/></g></symbol>
+    <symbol id="p-low" viewBox="0 0 12 12"><rect x="1" y="9" width="2" height="2" rx=".5" fill="currentColor"/><g style="fill:var(--border)"><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5"/></g></symbol>
+    <symbol id="i-inbox" viewBox="0 0 16 16"><path d="M2.5 9.5L4.2 3.5h7.6l1.7 6v3a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z"/><path d="M2.5 9.5h3l1 1.5h3l1-1.5h3"/></symbol>
+    <symbol id="i-layout" viewBox="0 0 16 16"><rect x="2" y="2.5" width="12" height="11" rx="1.5"/><path d="M2 5.5h12M6.5 5.5v8"/></symbol>
+    <symbol id="i-unlock" viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 4.8-1"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 16 16"><path d="M1.8 8S4 3.8 8 3.8 14.2 8 14.2 8 12 12.2 8 12.2 1.8 8 1.8 8z"/><circle cx="8" cy="8" r="2"/></symbol>
+    <symbol id="i-list" viewBox="0 0 16 16"><path d="M6.5 4.5h7M6.5 8h7M6.5 11.5h7"/><path d="M2.5 4.2l.9.9 1.6-1.7M2.5 7.7l.9.9 1.6-1.7"/><rect x="2.6" y="10.6" width="2.2" height="2.2" rx=".5"/></symbol>
+    <symbol id="i-pr" viewBox="0 0 16 16"><circle cx="4.5" cy="3.5" r="1.5"/><circle cx="4.5" cy="12.5" r="1.5"/><circle cx="11.5" cy="12.5" r="1.5"/><path d="M4.5 5v6M11.5 11V6.5a2 2 0 0 0-2-2H7.5M9 3l-1.5 1.5L9 6"/></symbol>
+    <symbol id="i-parent" viewBox="0 0 16 16"><path d="M4 2.5v6.5a2 2 0 0 0 2 2h7.5"/><path d="M10.5 8.5l3 2.5-3 2.5"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 16 16"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></symbol>
+    <symbol id="i-behind" viewBox="0 0 16 16"><path d="M9.5 4.5L13 8l-3.5 3.5M13 8H7"/><circle cx="3.5" cy="8" r="1.5"/></symbol>
+    <symbol id="i-term" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M4.5 6.5l2 1.5-2 1.5M8 10h3"/></symbol>
+  </defs>
+</svg>
+
+<header class="appbar">
+  <a class="brand" href="needs.html" aria-label="Baton: Needs me"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: PA · Project A"><span class="ws-tile">PA</span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main">
+    <a href="needs.html" title="2 to decide · 8 to approve · 2 to answer · 4 to unblock · 3 to check">Needs me <span class="count on">19</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board-2c.html" aria-current="page">Board</a>
+    <a href="team.html">Team</a>
+    <a href="workflow-editor.html">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="#">Grants</a>
+    <a href="#">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs.html" title="2 to decide · 8 to approve · 2 to answer · 4 to unblock · 3 to check" aria-label="Needs me: 19 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">19</span></a>
+  <button class="btn ghost btn-icon wide-only" type="button" aria-label="Keyboard shortcuts (?)"><svg class="i i-18"><use href="#i-help"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</header>
+
+<main class="page narrow" id="main">
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="board-2c.html">Project A</a><svg class="i"><use href="#i-chev"/></svg><a href="board-2c.html">Board</a><svg class="i"><use href="#i-chev"/></svg><span aria-current="page">PA-16</span></nav>
+
+  <header class="t-head">
+    <h1 class="t-title" tabindex="-1">Email a receipt when a gift card is refunded</h1>
+    <div class="t-actions">
+      <button class="btn" type="button" aria-haspopup="dialog"><svg class="i i-14"><use href="#i-question"/></svg>Ask…</button>
+      <button class="btn" type="button"><svg class="i i-14"><use href="#i-pencil"/></svg>Edit<kbd>E</kbd></button>
+      <button class="btn primary" type="button" aria-haspopup="menu">Move<svg class="i i-14"><use href="#i-chev-down"/></svg><kbd>M</kbd></button>
+      <button class="btn btn-icon" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More for PA-16"><svg class="i"><use href="#i-dots"/></svg></button>
+    </div>
+    <!-- The state by its label (one stateLabel helper); its key is in the tooltip. -->
+    <div class="facts-row"><div class="facts">
+      <span class="fgrp"><span class="state" title="Doing (key in-progress)"><svg class="shape c-active" aria-hidden="true"><use href="#s-active"/></svg>Doing</span><span class="prio"><span class="prio-bars"><svg aria-hidden="true"><use href="#p-normal"/></svg></span>normal</span><span>feature</span></span>
+      <span class="fgrp"><span class="who"><span class="av agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-2</span><span class="agent-tag">Agent</span></span><span class="who"><span class="av person">L</span><span class="h">lead</span></span></span>
+      <span class="fgrp"><span class="faint">Summary updated 35 min ago</span><span class="live" style="padding:0">Live</span></span>
+    </div></div>
+    <p class="tlinks"><svg class="i i-14"><use href="#i-parent"/></svg><span class="tl">Child of <a class="key" href="#">PA-3</a></span><span class="tl">relates to <a class="key" href="#">PA-31</a></span><button class="btn ghost sm" type="button" aria-haspopup="dialog"><svg class="i i-14"><use href="#i-plus"/></svg>Link</button></p>
+  </header>
+
+  <div class="layout">
+    <div class="main-col">
+      <section class="panel summary o-summary" aria-label="Summary">
+        <div class="srow"><span class="eyebrow">Goal</span><div class="v"><div class="txt cl2">When a refund pays back a gift card, the buyer gets an email saying how much went back and to which card.</div></div></div>
+        <div class="srow"><span class="eyebrow">Status</span><div class="v"><div class="cl3">The refund job sends the email, and its test passes. The dark mail client check is open.</div></div></div>
+        <div class="srow"><span class="eyebrow">Next step</span><div class="v"><div class="txt next"><svg class="i i-14"><use href="#i-arrow"/></svg><span class="cl2">Name the card’s last four digits in the email, then send it to review.</span></div></div></div>
+        <div class="summary-foot"><svg class="i i-14"><use href="#i-agent"/></svg>Summary by impl-2 · 35 min ago · revision 6, with its hand-off</div>
+      </section>
+
+      <section class="panel o-items" aria-labelledby="items-h">
+        <div class="panel-head"><svg class="i i-14"><use href="#i-list"/></svg><h2 id="items-h">Items</h2><span class="count">2/5</span><span class="end"><button class="btn ghost sm" type="button"><svg class="i i-14"><use href="#i-plus"/></svg>Add item</button></span></div>
+        <ul class="items">
+          <li class="item"><label class="check"><input type="checkbox" checked><span class="box"></span><span class="item-t">Write the refund email’s wording</span></label><span class="item-end"><span class="av av-20 person">L</span>lead</span></li>
+          <li class="item"><label class="check"><input type="checkbox" checked><span class="box"></span><span class="item-t">Send the email from the refund job</span></label><span class="item-when">Done when: the refund job’s test sends one email</span><span class="item-end"><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span>impl-2</span></li>
+          <li class="item"><label class="check"><input type="checkbox"><span class="box"></span><span class="item-t">Check the email in a dark mail client</span></label><span class="item-end"><span class="av av-20 person">L</span>lead</span></li>
+          <li class="item"><label class="check"><input type="checkbox"><span class="box"></span><span class="item-t">Ask support which refunds pay back a card</span></label><span class="item-end"><span class="av av-20 person">L</span>lead</span></li>
+          <li class="item"><label class="check"><input type="checkbox"><span class="box"></span><span class="item-t">Name the card’s last four digits in the email</span></label><span class="item-end" title="impl-2 kept it with its hand-off, for whoever acts as implementer next">role implementer</span></li>
+        </ul>
+      </section>
+
+      <section class="o-act" aria-labelledby="activity">
+        <div class="act-head">
+          <h2 id="activity">Activity</h2>
+          <span class="total">6 entries</span>
+          <div class="chips" role="group" aria-label="Show">
+            <button class="chip" type="button" aria-pressed="true">All <span class="n">6</span></button>
+            <button class="chip" type="button" aria-pressed="false">Notes <span class="n">3</span></button>
+            <button class="chip" type="button" aria-pressed="false">Evidence <span class="n">1</span></button>
+            <button class="chip" type="button" aria-pressed="false">Hand-offs <span class="n">2</span></button>
+          </div>
+        </div>
+        <ol class="feed" aria-label="Entries, oldest first">
+          <li class="entry">
+            <span class="rail" aria-hidden="true"><svg class="i i-14"><use href="#i-shield"/></svg></span>
+            <article class="panel ecard">
+              <div class="ehead"><span class="who"><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-2</span></span><span class="agent-tag">Agent</span><span class="etype">Evidence</span><time>40 min ago</time></div>
+              <div class="ebody"><p>The refund job’s email test: 6 passed.</p></div>
+            </article>
+          </li>
+          <!-- The hand-off: what it says, what the one command did with it,
+               and who picks the ticket up next (ruling 5): active, no open
+               wait, so its assignees and every agent acting in the hand-off's
+               role find it in ready_for=me and their next digest. -->
+          <li class="entry">
+            <span class="rail" aria-hidden="true"><svg class="i i-14"><use href="#i-handoff"/></svg></span>
+            <article class="panel ecard">
+              <div class="ehead"><span class="who"><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-2</span></span><span class="agent-tag">Agent</span><span class="etype">Hand-off</span><span class="badge outline">as implementer</span><time>35 min ago</time><button class="btn ghost sm btn-icon emenu" type="button" aria-haspopup="menu" aria-label="More for the hand-off of 35 min ago"><svg class="i i-14"><use href="#i-dots"/></svg></button></div>
+              <div class="ebody"><dl><dt>Stopped at</dt><dd>The refund job sends the email, and its test passes.</dd><dt>Next</dt><dd>Name the card’s last four digits in the email, then send it to review.</dd><dt>Where</dt><dd>Branch refund-email, at 4f2a91c</dd></dl></div>
+              <div class="erefs"><span>In the same command: 2 items settled (1 done, 1 kept for role implementer) and the summary edited, revision 6</span></div>
+              <p class="erefs ready-line"><svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg><span><b>Who picks it up:</b> impl-2 and lead, assigned, and any agent acting as implementer in Project A, the hand-off’s role. It is active and waits on nothing, so the agents find it in their ready list now and in their next session’s digest, and lead sees it on the board as theirs.</span></p>
+            </article>
+          </li>
+          <li class="entry">
+            <span class="rail" aria-hidden="true"><svg class="i i-14"><use href="#i-pencil"/></svg></span>
+            <div class="panel composer"><label class="sr-only" for="c-text">New entry</label><textarea class="textarea" id="c-text" rows="2" placeholder="Add a note. Markdown works."></textarea>
+              <div class="composer-bar"><label class="sr-only" for="c-type">Entry type</label><select class="select" id="c-type"><option>Note</option><option>Question</option><option>Hand-off</option></select><span class="keyhint"><kbd>⌘</kbd><kbd>Enter</kbd> to post</span><button class="btn sm" type="button">Post</button></div>
+            </div>
+          </li>
+        </ol>
+      </section>
+
+      <button class="fold o-history" type="button" aria-expanded="false"><svg class="i i-14"><use href="#i-chev"/></svg>History · 9 changes</button>
+    </div>
+
+    <aside class="side-col" aria-label="Waits, decisions, at a glance and details">
+      <section class="panel o-waits" aria-labelledby="waits-h">
+        <div class="panel-head"><svg class="i i-14"><use href="#i-pause"/></svg><h2 id="waits-h">Waits</h2><span class="count">0</span><span class="end"><button class="btn ghost sm" type="button" aria-haspopup="dialog"><svg class="i i-14"><use href="#i-plus"/></svg>Add</button></span></div>
+        <p class="panel-foot" style="margin:0">It waits on nothing.</p>
+      </section>
+      <section class="panel o-glance" aria-label="At a glance">
+        <a class="glance-row" href="#activity"><svg class="i i-14"><use href="#i-flag"/></svg>Findings<span class="v">None open</span></a>
+        <a class="glance-row" href="#activity"><svg class="i i-14"><use href="#i-shield"/></svg>Evidence<span class="v">1 current</span></a>
+        <a class="glance-row" href="#activity"><svg class="i i-14"><use href="#i-handoff"/></svg>Hand-off<span class="v">impl-2 · 35 min</span></a>
+      </section>
+      <section class="panel o-details" aria-labelledby="details">
+        <div class="panel-head"><h2 id="details">Details</h2><span class="end"><button class="btn ghost sm" type="button">Edit</button></span></div>
+        <div style="padding:6px 0 8px">
+          <div class="detail-row"><span class="k">Labels</span><span class="v"><span class="lab">gift cards</span><span class="lab">email</span></span></div>
+          <div class="detail-row"><span class="k">Parent</span><span class="v"><a class="key" href="#">PA-3</a> Gift cards at checkout</span></div>
+          <div class="detail-row"><span class="k">Created</span><span class="v">by lead · 20 Oct</span></div>
+        </div>
+      </section>
+    </aside>
+  </div>
+</main>
+
+<!-- The mock-up's own stage, not part of Baton. -->
+<section class="mock-view" aria-label="Mock-up: the ticket menu's Copy agent snapshot">
+  <p class="mock-cap"><b>Copy agent snapshot,</b> in the ticket’s menu, copies what an agent reads when it picks the ticket up: the same snapshot <code>snapshot.get</code> returns, at its default size of 16 KB, as text to paste into an agent’s session. The toast says how much was copied and as of which event, so a person can tell a stale paste from a fresh one.</p>
+  <div class="screen-frame frame-menu">
+    <div class="page narrow">
+      <header class="t-head">
+        <p class="t-title h1-like">Email a receipt when a gift card is refunded</p>
+        <div class="t-actions">
+          <button class="btn primary" type="button" aria-haspopup="menu">Move<svg class="i i-14"><use href="#i-chev-down"/></svg><kbd>M</kbd></button>
+          <span class="rmenu"><button class="btn btn-icon" type="button" aria-haspopup="menu" aria-expanded="true" aria-label="More for PA-16"><svg class="i"><use href="#i-dots"/></svg></button>
+            <div class="popover menu" role="menu" aria-label="PA-16">
+              <button class="menu-item" role="menuitem" type="button"><svg class="i i-14"><use href="#i-link"/></svg><span class="mi"><span>Copy link</span></span></button>
+              <button class="menu-item active" role="menuitem" type="button"><svg class="i i-14"><use href="#i-copy"/></svg><span class="mi"><span>Copy agent snapshot</span><span class="mi-hint">What an agent reads to pick it up</span></span></button>
+              <button class="menu-item" role="menuitem" type="button"><svg class="i i-14"><use href="#i-star"/></svg><span class="mi"><span>Watch</span></span></button>
+            </div></span>
+        </div>
+        <div class="facts-row"><div class="facts"><span class="fgrp"><span class="state" title="Doing (key in-progress)"><svg class="shape c-active" aria-hidden="true"><use href="#s-active"/></svg>Doing</span><span>feature</span></span></div></div>
+      </header>
+      <div class="toast" role="status"><svg class="i"><use href="#i-check"/></svg><span>Copied PA-16’s agent snapshot: 9.4 KB of 16, as of event 1131.</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: handing off">
+  <p class="mock-cap"><b>Hand off</b> is a type in the timeline’s composer, opened here by lead. Stopped at is required; Next steps and Where the work is are optional, as today. Below them come <b>the writer’s open items</b> on the ticket, each with Keep, Done, Drop or Move: Keep leaves it open for the role you act in, Done may carry evidence, Drop asks why, and Move asks for the ticket it goes to. Then <b>Also edit the summary</b> and <b>Also move to…</b>, which offers only the moves Doing allows, human only ones marked. The move checks only the writer’s own open items; other people’s open items on the ticket are listed under it, as information, and never block it. Hand off, the one primary, sends all of it as one command.</p>
+  <div class="screen-frame"><div class="page narrow">
+    <div class="panel composer-card hand-off" role="group" aria-labelledby="ho-h">
+      <p class="h2-like" id="ho-h">Hand off PA-16</p>
+      <label class="field"><span class="lbl">Stopped at</span><textarea class="textarea" rows="2">The wording is final, and the email reads well in a dark mail client.</textarea><span class="hint">What is done and where it stopped. 330 of 400 left.</span></label>
+      <label class="field"><span class="lbl">Next steps (optional)</span><textarea class="textarea" rows="2">Name the card’s last four digits, then review.</textarea></label>
+      <button class="fold" type="button" aria-expanded="false"><svg class="i i-14"><use href="#i-chev"/></svg>Where the work is (optional)</button>
+      <p class="h3-like" id="ho-items">Your open items · 2</p>
+      <ul class="settle" aria-labelledby="ho-items">
+        <li class="settle-row"><span class="settle-t">Check the email in a dark mail client</span>
+          <fieldset class="seg"><legend class="sr-only">Check the email in a dark mail client</legend><label><input type="radio" name="s1">Keep</label><label><input type="radio" name="s1" checked>Done</label><label><input type="radio" name="s1">Drop</label><label><input type="radio" name="s1">Move</label></fieldset></li>
+        <li class="settle-row"><span class="settle-t">Ask support which refunds pay back a card<span class="s">Support’s answer belongs with the refund rules</span></span>
+          <fieldset class="seg"><legend class="sr-only">Ask support which refunds pay back a card</legend><label><input type="radio" name="s2">Keep</label><label><input type="radio" name="s2">Done</label><label><input type="radio" name="s2">Drop</label><label><input type="radio" name="s2" checked>Move</label></fieldset>
+          <label class="field"><span class="lbl">Move it to</span><input class="input" type="text" value="PA-31 · Refund rules for gift cards"></label></li>
+      </ul>
+      <div class="also">
+        <div class="also-row"><label class="check"><input type="checkbox" checked><span class="box"></span><span>Also edit the summary</span></label>
+          <label class="field"><span class="lbl">Status</span><textarea class="textarea" rows="2">The email sends from the refund job and reads well in a dark mail client.</textarea></label>
+          <label class="field"><span class="lbl">Next step</span><input class="input" type="text" value="Name the card’s last four digits, then review."></label></div>
+        <div class="also-row"><label class="check"><input type="checkbox" checked><span class="box"></span><span>Also move to…</span></label>
+          <label class="field"><span class="lbl sr-only">Move PA-16 to</span><select class="select"><option>In review</option><option>Won’t fix · human only</option></select><span class="hint">Only the moves Doing allows. The move checks only your own open items, and this hand-off settles them.</span></label>
+          <div class="field" role="note"><p class="hint"><b>Also open on PA-16, for your information:</b> “Name the card’s last four digits in the email”, kept for role implementer. Other people’s open items never block the move.</p></div></div>
+      </div>
+      <div class="composer-bar"><p class="one-cmd">One command: your items first, then the hand-off, the summary and the move. If one part is refused, none is stored.</p><button class="btn ghost" type="button">Cancel</button><button class="btn primary" type="button">Hand off</button></div>
+    </div>
+  </div></div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: a hand-off refused">
+  <p class="mock-cap"><b>Refused, nothing stored.</b> A hand-off is all or nothing: here PA-31 was closed after lead chose it, so the item cannot move there, and neither the hand-off, the other item, the summary nor the move is stored. The notice says so at the top, the row at fault is marked and named, and everything written stays in the form to send again.</p>
+  <div class="screen-frame"><div class="page narrow">
+    <div class="panel composer-card hand-off" role="group" aria-labelledby="hr-h">
+      <p class="h2-like" id="hr-h">Hand off PA-16</p>
+      <div class="notice danger" role="alert"><svg class="i"><use href="#i-warning"/></svg><div class="notice-body"><p>Nothing was handed off: PA-31 was closed at 10:52, so “Ask support which refunds pay back a card” cannot move there.</p><p class="fix">Move it to an open ticket, or Keep or Drop it, and send again. What you wrote is kept.</p><details><summary>Details</summary>ticket_closed · items[1]</details></div></div>
+      <label class="field"><span class="lbl">Stopped at</span><textarea class="textarea" rows="2">The wording is final, and the email reads well in a dark mail client.</textarea></label>
+      <p class="h3-like" id="hr-items">Your open items · 2</p>
+      <ul class="settle" aria-labelledby="hr-items">
+        <li class="settle-row"><span class="settle-t">Check the email in a dark mail client</span>
+          <fieldset class="seg"><legend class="sr-only">Check the email in a dark mail client</legend><label><input type="radio" name="r1">Keep</label><label><input type="radio" name="r1" checked>Done</label><label><input type="radio" name="r1">Drop</label><label><input type="radio" name="r1">Move</label></fieldset></li>
+        <li class="settle-row bad"><span class="settle-t">Ask support which refunds pay back a card</span>
+          <fieldset class="seg"><legend class="sr-only">Ask support which refunds pay back a card</legend><label><input type="radio" name="r2">Keep</label><label><input type="radio" name="r2">Done</label><label><input type="radio" name="r2">Drop</label><label><input type="radio" name="r2" checked>Move</label></fieldset>
+          <label class="field"><span class="lbl">Move it to</span><input class="input" type="text" value="PA-31 · Refund rules for gift cards" aria-invalid="true" aria-describedby="hr-err"></label>
+          <p class="settle-err" id="hr-err">PA-31 is closed. Choose an open ticket.</p></li>
+      </ul>
+      <div class="composer-bar"><p class="one-cmd">Also edit the summary and Also move to In review are still ticked.</p><button class="btn ghost" type="button">Cancel</button><button class="btn primary" type="button">Hand off</button></div>
+    </div>
+  </div></div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: not moved, on the board and the ticket">
+  <p class="mock-cap"><b>Not moved</b> (R106) marks a ticket whose state has fallen behind its work, with one of three reasons in words: worked on but not moved, here still in Ready; items settled but not moved; or handed off but not moved, more than 8 hours ago and still in Doing. 2c’s Summary behind, which PA-15 also carries, keeps its words, so one card never shows the same word for two things; the mark also has its own icon and edge. A card names the reason in two words, and its tooltip says when and where; on the ticket the mark is a notice under the header that says how it clears. The agent sees these tickets in its digest’s behind part; after 24 hours the person responsible gets a Check row.</p>
+  <div class="screen-frame"><div class="page">
+    <div class="cols-2">
+      <section class="col" aria-label="Ready, 1 ticket shown">
+        <header class="col-head"><svg class="shape c-ready" role="img" aria-label="ready category"><use href="#s-ready"/></svg><p class="col-name h2-like">Ready</p></header>
+        <div class="cards">
+          <article class="card"><div class="card-top"><span class="key">PA-20</span><span class="tag">feature</span><span class="prio-bars" title="Priority normal"><svg aria-hidden="true"><use href="#p-normal"/></svg><span class="sr-only">Priority normal</span></span></div>
+            <a class="card-title" href="#">Show the card’s balance after a refund</a>
+            <div class="flags"><span class="badge behind" title="impl-1 wrote 3 entries here in the last hour, and it is still in Ready"><svg class="i"><use href="#i-behind"/></svg>Not moved · worked on</span></div>
+            <div class="card-foot"><span class="assignees" title="Assignees: impl-1"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 agent">I1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-1</span></span></span><span class="ago">12m</span></div></article>
+        </div>
+      </section>
+      <section class="col" aria-label="Doing, 2 tickets shown">
+        <header class="col-head"><svg class="shape c-active" role="img" aria-label="active category"><use href="#s-active"/></svg><p class="col-name h2-like">Doing</p></header>
+        <div class="cards">
+          <article class="card"><div class="card-top"><span class="key">PA-15</span><span class="tag">bug</span><span class="prio-bars urgent" title="Priority urgent"><svg aria-hidden="true"><use href="#p-urgent"/></svg><span class="sr-only">Priority urgent</span></span></div>
+            <a class="card-title" href="#behind-head">Gift card balance shows twice after a refund</a>
+            <div class="flags"><span class="badge behind" title="All 3 of its items are settled, and it has not moved"><svg class="i"><use href="#i-behind"/></svg>Not moved · items settled</span><span class="badge warning" title="A state change or a status, evidence or hand-off entry is 30 minutes newer than the summary"><svg class="i"><use href="#i-clock"/></svg>Summary behind</span></div>
+            <div class="card-foot"><span class="assignees" title="Assignees: impl-2"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-2</span></span></span><span class="ago">52m</span></div></article>
+          <article class="card"><div class="card-top"><span class="key">PA-18</span><span class="tag">feature</span><span class="prio-bars" title="Priority normal"><svg aria-hidden="true"><use href="#p-normal"/></svg><span class="sr-only">Priority normal</span></span></div>
+            <a class="card-title" href="#">Refund to the card that paid, not to store credit</a>
+            <div class="flags"><span class="badge behind" title="impl-1 handed it off 9 hours ago, and it is still in Doing"><svg class="i"><use href="#i-behind"/></svg>Not moved · handed off</span></div>
+            <div class="card-foot"><span class="assignees" title="Assignees: impl-1"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 agent">I1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-1</span></span></span><span class="ago">9h</span></div></article>
+        </div>
+      </section>
+    </div>
+    <header class="t-head head-after" id="behind-head">
+      <p class="t-title h1-like">Gift card balance shows twice after a refund</p>
+      <div class="t-actions"><button class="btn primary" type="button" aria-haspopup="menu">Move<svg class="i i-14"><use href="#i-chev-down"/></svg><kbd>M</kbd></button></div>
+      <div class="facts-row"><div class="facts"><span class="fgrp"><span class="state" title="Doing (key in-progress)"><svg class="shape c-active" aria-hidden="true"><use href="#s-active"/></svg>Doing</span><span>bug</span></span><span class="fgrp"><span class="badge behind"><svg class="i"><use href="#i-behind"/></svg>Not moved</span></span></div></div>
+    </header>
+    <div class="notice behind" role="status" style="margin-top:12px"><svg class="i"><use href="#i-behind"/></svg><div class="notice-body"><p><b>Not moved:</b> all 3 of its items are settled, and it is still in Doing.</p><p class="fix">Move it on, or reopen an item if work is left. impl-2 sees this in its next digest; if PA-15 has still not moved at 14:10 tomorrow, you get a Check row in Needs me. It clears when the ticket moves.</p><div class="end"><button class="btn sm" type="button" aria-haspopup="menu">Reopen an item…</button></div></div></div>
+  </div></div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: a remapped ticket with fields missing">
+  <p class="mock-cap"><b>Fields missing,</b> on a ticket a workflow save moved: in Project B, pat removed QA and mapped its tickets to Review, which asks for two fields PB-4 lacks. The card says “Fields missing” in the warning’s tone, and the ticket names the fields, who moved it and in which version of the workflow. Nothing is refused or moved back; the mark goes when the fields are filled.</p>
+  <div class="screen-frame"><div class="page">
+    <div class="cols-2">
+      <section class="col" aria-label="Review, 1 ticket shown">
+        <header class="col-head"><svg class="shape c-review" role="img" aria-label="review category"><use href="#s-review"/></svg><p class="col-name h2-like">Review</p></header>
+        <div class="cards">
+          <article class="card"><div class="card-top"><span class="key">PB-4</span><span class="tag">feature</span><span class="prio-bars" title="Priority high"><svg aria-hidden="true"><use href="#p-high"/></svg><span class="sr-only">Priority high</span></span></div>
+            <a class="card-title" href="#fm-head">Export the month’s orders as a spreadsheet</a>
+            <div class="flags"><span class="badge warning" title="Review asks for head_revision and verification; PB-4 has neither"><svg class="i"><use href="#i-warning"/></svg>Fields missing</span></div>
+            <div class="card-foot"><span class="assignees" title="Assignees: impl-3"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 agent">I3<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-3</span></span></span><span class="ago">5m</span></div></article>
+        </div>
+      </section>
+    </div>
+    <header class="t-head head-after" id="fm-head">
+      <p class="t-title h1-like">Export the month’s orders as a spreadsheet</p>
+      <div class="t-actions"><button class="btn" type="button"><svg class="i i-14"><use href="#i-pencil"/></svg>Edit<kbd>E</kbd></button></div>
+      <div class="facts-row"><div class="facts"><span class="fgrp"><span class="state" title="Review (key review)"><svg class="shape c-review" aria-hidden="true"><use href="#s-review"/></svg>Review</span><span>feature</span></span></div></div>
+    </header>
+    <div class="notice warning" role="status" style="margin-top:12px;max-width:none"><svg class="i"><use href="#i-warning"/></svg><div class="notice-body"><p><b>Fields missing:</b> Review asks for head_revision and verification, and PB-4 has neither. pat moved it here from QA when QA was removed, in version 6 of the workflow.</p><p class="fix">Fill them in; the card shows “Fields missing” until you do.</p><div class="end"><button class="btn sm" type="button">Fill them in</button></div></div></div>
+  </div></div>
+</section>
+</body>
+</html>

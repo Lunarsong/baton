@@ -1,0 +1,599 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Overview · Arc mock-ups</title>
+<script src="../blend/switcher.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Nunito+Sans:ital,opsz,wght@0,6..12,400..900;1,6..12,400..600&display=swap">
+<link rel="stylesheet" href="../blend/palettes/b.css">
+<link rel="stylesheet" href="../blend/palettes/c.css">
+<link rel="stylesheet" href="../blend/blend.css">
+<link rel="stylesheet" href="arcs.css">
+<script src="mock.js"></script>
+<meta name="description" content="Arcs and the focus, polished in the blend: what they are, a card and a preview for each screen with the day it shows, every card's answer and the answers each screen follows, what the Later tag means, and how to switch palette and theme.">
+<style>
+  .ov-wrap { max-width: 1180px; margin: 0 auto; padding: 0 32px 96px; }
+  .hero { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px 56px; align-items: start; padding: 48px 0 8px; }
+  .hero-text { min-width: 0; }
+  .hero h1 { margin-bottom: 14px; font-size: 40px; line-height: 46px; font-weight: 900; letter-spacing: -0.025em; }
+  .hero-text > p { max-width: 72ch; font-size: 17px; line-height: 27px; color: var(--text-muted); }
+  .hero-text > p b { color: var(--text); font-weight: 750; }
+  .hero-side { padding-top: 46px; }
+  .hero-side > .eyebrow { display: block; margin-bottom: 2px; }
+  .hero-side [data-mock-slot] > .mockctl { margin-top: 6px; }
+  .five { display: grid; gap: 10px; max-width: 86ch; margin: 18px 0 22px; padding: 0; list-style: none; counter-reset: five; }
+  .five li { position: relative; padding-left: 40px; font-size: 16px; line-height: 24px; }
+  .five li::before { counter-increment: five; content: counter(five); position: absolute; left: 0; top: -1px; display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--border); font-size: 13px; font-weight: 850; color: var(--text-muted); }
+  .five b { font-weight: 800; }
+  .status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0 0 6px; font-size: 14px; color: var(--text-muted); }
+  .aside-line { max-width: 86ch; margin: 0 0 18px; font-size: 15px; line-height: 23px; color: var(--text-muted); }
+  /* A tag that opens a page: underlined, with an arrow, unlike the plain tags. */
+  .status a.pending-tag { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); }
+  .status a.pending-tag:hover { text-decoration-color: currentColor; }
+  .status a.pending-tag .go { width: 12px; height: 12px; stroke-width: 2.2; }
+  @media (max-width: 699px) { .status a.pending-tag { min-height: 44px; } }
+
+  section.block { margin-top: 32px; padding-top: 36px; border-top: 1px solid var(--border); }
+  .block > h2 { margin-bottom: 8px; font-size: 24px; line-height: 30px; font-weight: 850; }
+  .block > p.lead { max-width: 80ch; margin-bottom: 18px; color: var(--text-muted); }
+  .block h3 { margin: 24px 0 10px; font-size: 17px; line-height: 24px; font-weight: 800; }
+
+  /* A card per screen: the page itself, scaled, then what it shows. */
+  .group-h { margin: 28px 0 12px; font-size: 17px; line-height: 24px; font-weight: 800; }
+  .lead + .group-h { margin-top: 8px; }
+  .screens { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .scard { display: flex; flex-direction: column; min-width: 0; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--elev-1); }
+  .scard:hover { box-shadow: var(--elev-2); }
+  .preview { position: relative; aspect-ratio: 1440 / 900; overflow: hidden; border-bottom: 1px solid var(--border); background: var(--bg); }
+  .preview iframe { position: absolute; top: 0; left: 0; width: 1440px; height: 900px; border: 0; transform: scale(var(--scale, 0.26)); transform-origin: 0 0; pointer-events: none; }
+  .preview .cover { position: absolute; inset: 0; }
+  .scard-body { display: grid; gap: 8px; align-content: start; padding: 14px 16px 16px; }
+  .scard h3 { margin: 0; font-size: 16px; line-height: 22px; }
+  .scard h3 a { color: var(--text); text-decoration: none; }
+  .scard h3 a:hover { text-decoration: underline; }
+  .scard .file { margin-top: -6px; font-family: var(--mono); font-size: 11.5px; font-weight: 500; color: var(--text-faint); }
+  .scard .when { display: flex; align-items: flex-start; gap: 6px; font-size: 13px; line-height: 18px; font-weight: 650; color: var(--text); }
+  .scard .when .i { flex: none; margin-top: 2px; color: var(--text-muted); }
+  .scard code { font-size: 11.5px; }
+  .scard p { margin: 0; font-size: 14px; line-height: 20px; color: var(--text-muted); }
+  .scard .sizes { font-size: 13px; color: var(--text-faint); }
+  .assumes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+  .assumes .eyebrow { flex-basis: 100%; }
+
+  .tbl-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 20px; }
+  th, td { padding: 10px 14px; text-align: left; vertical-align: top; border-top: 1px solid var(--border); }
+  thead th { border-top: 0; background: var(--surface-2); font-size: 13px; font-weight: 800; color: var(--text-muted); white-space: nowrap; }
+  td:first-child { width: 210px; font-weight: 750; }
+  td .muted { display: block; margin-top: 2px; font-size: 13px; font-weight: 600; }
+  tr.batch td { padding: 8px 14px; background: var(--surface-2); font-size: 13px; font-weight: 800; color: var(--text-muted); }
+  .fix-tbl td:last-child, .cards-tbl td:last-child { width: 230px; color: var(--text-muted); }
+  .world-tbl td:first-child { width: 240px; }
+  .world-tbl td:first-child .key { margin-right: 6px; }
+  .world-tbl td:nth-child(2) { width: 156px; }
+  .world-tbl td:nth-child(3) { width: 104px; }
+  .world-tbl td:nth-child(4) { width: 210px; color: var(--text-muted); }
+  .world-tbl td:last-child { color: var(--text-muted); }
+
+  .tags-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .tagbox { display: grid; gap: 6px; align-content: start; padding: 16px 18px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+  .tagbox .head { display: flex; align-items: center; gap: 10px; font-weight: 800; }
+  .tagbox p { margin: 0; font-size: 14px; line-height: 20px; color: var(--text-muted); }
+  .plain { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: var(--radius-xs); background: var(--surface-2); font-size: 11px; font-weight: 700; color: var(--text-muted); }
+
+  .comp { display: grid; gap: 18px; }
+  .comp-row { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 20px; align-items: start; }
+  .comp-row > .eyebrow { padding-top: 4px; }
+  .comp-row > div { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; min-width: 0; }
+  .comp-row > div.comp-col { display: grid; justify-items: start; gap: 12px; }
+  .comp-row .panel { width: 100%; max-width: 360px; }
+  .comp-row code { font-size: 12px; }
+
+  .world { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 28px; margin: 20px 0 0; }
+  .world div { display: grid; align-content: start; gap: 2px; padding: 10px 0; border-top: 1px dashed var(--border); }
+  .world dt { font-weight: 800; }
+  .world dd { margin: 0; font-size: 14px; line-height: 20px; color: var(--text-muted); }
+  .quiet-list { display: grid; gap: 8px; max-width: 86ch; margin: 0; padding-left: 20px; }
+  .quiet-list b { font-weight: 750; }
+
+  .screens.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  @media (max-width: 1099px) {
+    .screens { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .hero { grid-template-columns: minmax(0, 1fr); }
+    .hero-side { padding-top: 0; }
+  }
+  @media (max-width: 699px) {
+    .ov-wrap { padding: 0 16px 48px; }
+    .hero { padding-top: 28px; }
+    .hero h1 { font-size: 30px; line-height: 36px; }
+    .hero-text > p { font-size: 16px; line-height: 24px; }
+    .five li { font-size: 15px; line-height: 22px; }
+    .scard h3 a { display: inline-flex; align-items: center; min-height: 44px; margin: -11px 0; }
+    .screens, .screens.two, .tags-grid, .world { grid-template-columns: minmax(0, 1fr); }
+    .comp-row { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+    td:first-child { width: auto; }
+    /* On a phone each row is a block, and each value says what it is. */
+    .tbl-wrap thead { display: none; }
+    .tbl-wrap tr { display: block; padding: 10px 14px; border-top: 1px solid var(--border); }
+    .tbl-wrap tbody tr:first-child { border-top: 0; }
+    .tbl-wrap td, .tbl-wrap td:first-child, .tbl-wrap td:last-child, .world-tbl td:nth-child(n) { display: block; width: auto; padding: 2px 0; border: 0; }
+    .cards-tbl tr.batch { padding: 0; }
+    .cards-tbl tr.batch td { padding: 8px 14px; }
+    .cards-tbl td:nth-child(3)::before, .fix-tbl td:nth-child(3)::before { content: 'Screens: '; font-weight: 750; color: var(--text); }
+    .world-tbl td:nth-child(2)::before { content: 'State: '; font-weight: 750; color: var(--text); }
+    .world-tbl td:nth-child(3)::before { content: 'Focus: '; font-weight: 750; color: var(--text); }
+    .world-tbl td:nth-child(4)::before { content: 'Tickets: '; font-weight: 750; color: var(--text); }
+  }
+</style>
+</head>
+<body data-mock-host="#mock-slot">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-logo" viewBox="0 0 16 16"><path d="M5 11l6.5-6.5" style="stroke-width:2.2"/><circle cx="4.6" cy="11.4" r="1.5" style="fill:currentColor;stroke:none"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+    <symbol id="i-check" viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7"/></symbol>
+    <symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 7.5v3.5M8 5v.01"/></symbol>
+    <symbol id="i-help" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M6.3 6.2a1.8 1.8 0 1 1 2.4 1.7c-.5.2-.7.6-.7 1.1v.3M8 11.5v.01"/></symbol>
+    <symbol id="i-agent" viewBox="0 0 16 16"><rect x="3" y="5" width="10" height="8" rx="2"/><path d="M8 2.5V5M6 9h.01M10 9h.01"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 16 16"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4"/></symbol>
+    <symbol id="i-chev-down" viewBox="0 0 16 16"><path d="M3.5 6l4.5 4.5L12.5 6"/></symbol>
+    <symbol id="i-updown" viewBox="0 0 16 16"><path d="M5 6l3-3 3 3M5 10l3 3 3-3"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 16 16"><path d="M2.5 9.5L4.2 3.5h7.6l1.7 6v3a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z"/><path d="M2.5 9.5h3l1 1.5h3l1-1.5h3"/></symbol>
+    <symbol id="i-fork" viewBox="0 0 16 16"><path d="M8 14V9L4 4.5M8 9l4-4.5M4 4.5h2.5M4 4.5V7M12 4.5H9.5M12 4.5V7"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 16 16"><path d="M6 4v8M10 4v8"/></symbol>
+    <symbol id="i-warning" viewBox="0 0 16 16"><path d="M8 2l6.5 11.5h-13z"/><path d="M8 6.5v3M8 11.5v.01"/></symbol>
+    <symbol id="i-arc" viewBox="0 0 16 16"><circle cx="3" cy="13" r="1.6"/><path d="M6 13h1M8.75 13h1"/><path d="M11.5 14.2V1.8"/><path d="M11.5 2.2l3.6 2.4-3.6 2.4z" style="fill:currentColor"/></symbol>
+    <symbol id="i-uphill" viewBox="0 0 16 16"><path d="M1.5 14C4 14 5.2 7.5 8 7.5S12 14 14.5 14"/><circle cx="4.3" cy="8.6" r="1.9" style="fill:currentColor;stroke:none"/></symbol>
+    <symbol id="i-downhill" viewBox="0 0 16 16"><path d="M1.5 14C4 14 5.2 7.5 8 7.5S12 14 14.5 14"/><circle cx="11.7" cy="8.6" r="1.9" style="fill:currentColor;stroke:none"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 16 16"><rect x="2.5" y="3.5" width="11" height="10" rx="1.5"/><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3"/></symbol>
+    <symbol id="s-backlog" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 1.6"/></symbol>
+    <symbol id="s-ready" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="s-active" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 1.5A4.5 4.5 0 0 1 6 10.5z" fill="currentColor"/></symbol>
+    <symbol id="s-review" viewBox="0 0 12 12"><path d="M6 1.2l4.8 4.8L6 10.8 1.2 6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M6 3.8L8.2 6 6 8.2 3.8 6z" fill="currentColor"/></symbol>
+    <symbol id="s-done" viewBox="0 0 12 12"><circle cx="6" cy="6" r="5" fill="currentColor"/><path d="M3.6 6.2l1.6 1.6 3.2-3.4" fill="none" style="stroke:var(--surface)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="s-closed" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3 9L9 3" stroke="currentColor" stroke-width="1.6"/></symbol>
+  </defs>
+</svg>
+
+<header class="appbar">
+  <a class="brand" href="index.html" aria-label="Baton home"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: PA · Project A"><span class="ws-tile">PA</span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main">
+    <a href="#" title="2 to approve · 1 to decide · 1 to check">Needs me <span class="count on">4</span></a>
+    <a href="#">Decide</a>
+    <a href="arcs.html">Arcs</a>
+    <a href="#">Board</a>
+    <a href="#">Team</a>
+    <a href="#">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="#">Grants</a>
+    <a href="#">Lint</a>
+    <a href="#">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="#" title="2 to approve · 1 to decide · 1 to check" aria-label="Needs me: 4 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">4</span></a>
+  <button class="btn ghost btn-icon wide-only" type="button" aria-label="Keyboard shortcuts (?)"><svg class="i i-18"><use href="#i-help"/></svg></button>
+  <button class="me wide-only" type="button" aria-label="Account: lead"><span class="av av-28 person">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</header>
+
+<main class="ov-wrap" id="main">
+  <header class="hero">
+   <div class="hero-text">
+    <h1 tabindex="-1">Arcs and the focus</h1>
+    <p><b>The design for arcs, with every card answered.</b> The screens for giving agents high-level goals to plan for your approval, and for ranking that work above single tickets, drawn in Baton’s look: the blend, with Slate by default and Graphite by choice. They follow the owner’s answers on all nineteen cards, and the build follows them as its layout spec (<code>docs/phase-2/arcs-plan.md</code>).</p>
+    <ol class="five">
+      <li>An <b>arc</b> is one big piece of work with an end: a ticket of type arc that holds an idea, its plan and its tickets, and closes as done or dropped. It may hold smaller arcs; lasting areas such as checkout stay labels.</li>
+      <li>You write a <b>brief</b> and press <b>Shape this</b>. A planner agent shapes it into a design and a plan, and asks you about real choices on decision cards.</li>
+      <li>You <b>approve the plan</b> once, and the planner makes its tickets for agents to build. You <b>accept the outcome</b> once, after another agent has checked it against the plan and your brief.</li>
+      <li>The <b>focus</b> is the workspace’s ranked list of arcs: Now, Next, Paused and Later. Agents are offered Now’s work, top first. Whoever holds the <b>arcs permission</b> at edit level changes it in one edit; an agent at propose only may only propose a change.</li>
+      <li>A <b>release</b> is the focus with a name and a date. Its arcs are the ones in Now, each read against the date in one line of facts, never a forecast; loose work is kept apart.</li>
+    </ol>
+    <p class="aside-line">Arcs never appear as cards or columns on the board. They live on the Arcs page and on their own pages. Their tickets stay on the board, which gains three small things: each card names its arc, a paused arc’s cards say so, and Lanes: arc groups the cards by arc.</p>
+    <p class="status"><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>BAT-D9 · A: Arc, on a page called Arcs</span><a class="pending-tag settled" href="arc-parent.html"><svg class="i"><use href="#i-check"/></svg>BAT-D10 · A: one level, an arc that may hold smaller arcs<svg class="i go" aria-hidden="true"><use href="#i-arrow"/></svg></a><a class="pending-tag settled" href="team-arcs-permission.html"><svg class="i"><use href="#i-check"/></svg>BAT-D12 · an arcs permission: edit, or propose only<svg class="i go" aria-hidden="true"><use href="#i-arrow"/></svg></a><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>BAT-D13 · arcs after slice 4</span><a class="pending-tag settled" href="arc-steps-compare.html"><svg class="i"><use href="#i-check"/></svg>BAT-D18 · B: arc steps on a tab of their own<svg class="i go" aria-hidden="true"><use href="#i-arrow"/></svg></a><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>BAT-D14 to D28 · all answered</span></p>
+   </div>
+   <div class="hero-side">
+    <span class="eyebrow">Palette, theme and pages</span>
+    <div id="mock-slot" data-mock-slot data-mock-open></div>
+   </div>
+  </header>
+
+  <section class="block" aria-labelledby="h-screens">
+    <h2 id="h-screens">Screens</h2>
+    <p class="lead">One workspace, Project A, its checkout, gift cards and Release 1.4. Each card says the day and time its screen shows, so the app bar’s count of what waits on lead changes with it. Each card opens its page; under each, the answers the screen follows.</p>
+
+    <h3 class="group-h">First: where an arc’s steps live</h3>
+    <div class="screens">
+      <article class="scard">
+        <div class="preview"><iframe data-src="arc-steps-compare.html" width="1440" height="900" title="Preview: arc steps" tabindex="-1" aria-hidden="true"></iframe><a class="cover" href="arc-steps-compare.html" tabindex="-1" aria-hidden="true"></a></div>
+        <div class="scard-body">
+          <h3><a href="arc-steps-compare.html">Arc steps</a></h3>
+          <span class="file">arc-steps-compare.html</span>
+          <p class="when"><svg class="i i-14" aria-hidden="true"><use href="#i-clock"/></svg><span>Mon 19 Oct, 10:40 · 4 wait on lead</span></p>
+          <p>BAT-D18, decided as B, in pictures: the owner’s three questions answered, the board with each card’s arc, paused cards out of each column’s count with “n paused” in its head (BAT-D22), and in lanes by arc, the Arcs page and an arc’s page, then A, the one workflow with moves marked for arcs, against B, an Arc workflow tab of its own: the editor, the stepper one name apart, how an arc moves, changing its steps, and what each costs on the screen and to build. B is decided, with why; the board is the same under both.</p>
+          <p class="sizes">1440 × 900 and 390 × 844</p>
+          <div class="assumes"><span class="eyebrow">Follows</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Arc steps · B</span></div>
+        </div>
+      </article>
+    </div>
+
+    <h3 class="group-h">Arcs and the focus</h3>
+    <div class="screens">
+      <article class="scard">
+        <div class="preview"><iframe data-src="arcs.html" width="1440" height="900" title="Preview: Arcs" tabindex="-1" aria-hidden="true"></iframe><a class="cover" href="arcs.html" tabindex="-1" aria-hidden="true"></a></div>
+        <div class="scard-body">
+          <h3><a href="arcs.html">Arcs</a></h3>
+          <span class="file">arcs.html</span>
+          <p class="when"><svg class="i i-14" aria-hidden="true"><use href="#i-clock"/></svg><span>Mon 19 Oct, 10:40 · 4 wait on lead</span></p>
+          <p>The focus on top: Now as Release 1.4, loose work kept apart, Next, Paused with Hold and a smaller arc held with it, and Later with planner work and agents’ ideas. Who works on what, the focus’s versions and who may change it, an agent’s proposal waiting, then every arc.</p>
+          <p class="sizes">1440 × 900 and 390 × 844</p>
+          <div class="assumes"><span class="eyebrow">Follows</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Arc steps · B</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Work outside Now · A</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Sharing agents · B</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Pause · A</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Pausing a parent · A</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Who files ideas · A</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Release contents · A</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Release date · A</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Across workspaces · A</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Budget · A</span></div>
+        </div>
+      </article>
+      <article class="scard">
+        <div class="preview"><iframe data-src="focus-change.html" width="1440" height="900" title="Preview: change focus" tabindex="-1" aria-hidden="true"></iframe><a class="cover" href="focus-change.html" tabindex="-1" aria-hidden="true"></a></div>
+        <div class="scard-body">
+          <h3><a href="focus-change.html">Change focus</a></h3>
+          <span class="file">focus-change.html</span>
+          <p class="when"><svg class="i i-14" aria-hidden="true"><use href="#i-clock"/></svg><span>Mon 19 Oct, 10:25, before version 12 and before <span class="key">PA-P9</span> · 3 wait on lead</span></p>
+          <p>lead’s draft that becomes version 12: the release and its date, Capacity, rank, a minimum and a cap per arc, Hold, pausing planner work, and the effects in words before Save, with what Capacity cannot do.</p>
+          <p class="sizes">1440 × 900 and 390 × 844</p>
+          <div class="assumes"><span class="eyebrow">Follows</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Arc steps · B</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Work outside Now · A</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Sharing agents · B</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Pause · A</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Pausing a parent · A</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Who files ideas · A</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Release contents · A</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Release date · A</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Budget · A</span></div>
+        </div>
+      </article>
+      <article class="scard">
+        <div class="preview"><iframe data-src="focus-proposal.html" width="1440" height="900" title="Preview: an agent's focus proposal" tabindex="-1" aria-hidden="true"></iframe><a class="cover" href="focus-proposal.html" tabindex="-1" aria-hidden="true"></a></div>
+        <div class="scard-body">
+          <h3><a href="focus-proposal.html">An agent’s focus proposal</a></h3>
+          <span class="file">focus-proposal.html</span>
+          <p class="when"><svg class="i i-14" aria-hidden="true"><use href="#i-clock"/></svg><span>Mon 19 Oct, 10:40 · 4 wait on lead</span></p>
+          <p>coordinator, at propose only, asks for at least 2 agents on Gift cards: why, in its words, the change as a diff, Now as it would read and what approving does, then Approve, Change… or Deny…; a proposal never applies itself. Change… opens Change focus as drawn here, the 10:25 draft.</p>
+          <p class="sizes">1440 × 900 and 390 × 844</p>
+          <div class="assumes"><span class="eyebrow">Follows</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Sharing agents · B</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Release contents · A</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Release date · A</span></div>
+        </div>
+      </article>
+    </div>
+
+    <h3 class="group-h">An arc, from brief to outcome</h3>
+    <div class="screens">
+      <article class="scard">
+        <div class="preview"><iframe data-src="new-arc.html" width="1440" height="900" title="Preview: New arc" tabindex="-1" aria-hidden="true"></iframe><a class="cover" href="new-arc.html" tabindex="-1" aria-hidden="true"></a></div>
+        <div class="scard-body">
+          <h3><a href="new-arc.html">New arc</a></h3>
+          <span class="file">new-arc.html</span>
+          <p class="when"><svg class="i i-14" aria-hidden="true"><use href="#i-clock"/></svg><span>Wed 14 Oct, 16:05 · nothing waits on lead</span></p>
+          <p>Writing the brief for Guest checkout. The idea, needs, no-gos and done when come first; nice-to-haves, ideas to explore, a rough size and a parent arc sit apart. Shape this hands it to a planner; Save as idea parks it.</p>
+          <p class="sizes">1440 × 900 and 390 × 844</p>
+          <div class="assumes"><span class="eyebrow">Follows</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Who files ideas · A</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Work outside Now · A</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Tickets before approval · A</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Accepting the outcome · A</span></div>
+        </div>
+      </article>
+      <article class="scard">
+        <div class="preview"><iframe data-src="arc-shaping.html" width="1440" height="900" title="Preview: an arc while it is shaped" tabindex="-1" aria-hidden="true"></iframe><a class="cover" href="arc-shaping.html" tabindex="-1" aria-hidden="true"></a></div>
+        <div class="scard-body">
+          <h3><a href="arc-shaping.html">An arc while it is shaped</a></h3>
+          <span class="file">arc-shaping.html</span>
+          <p class="when"><svg class="i i-14" aria-hidden="true"><use href="#i-clock"/></svg><span>Fri 16 Oct, 11:20 · 3 wait on lead</span></p>
+          <p>Guest checkout two days in: what plan-1 is unsure about, the decision and the question that wait on you with no default, the plan so far, the approach and its design document in Baton, the brief, and a “Tell plan-1…” box.</p>
+          <p class="sizes">1440 × 900 and 390 × 844</p>
+          <div class="assumes"><span class="eyebrow">Follows</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Arc steps · B</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Long designs · B</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Tickets before approval · A</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Work outside Now · A</span></div>
+        </div>
+      </article>
+      <article class="scard">
+        <div class="preview"><iframe data-src="plan-review.html" width="1440" height="900" title="Preview: plan review" tabindex="-1" aria-hidden="true"></iframe><a class="cover" href="plan-review.html" tabindex="-1" aria-hidden="true"></a></div>
+        <div class="scard-body">
+          <h3><a href="plan-review.html">Plan review</a></h3>
+          <span class="file">plan-review.html</span>
+          <p class="when"><svg class="i i-14" aria-hidden="true"><use href="#i-clock"/></svg><span>Mon 19 Oct, 10:40 · 4 wait on lead</span></p>
+          <p>“plan-1 will create 7 tickets in 2 milestones”: each milestone’s done when, the plan against every line of the brief, rev-1’s verdict, plan-1’s guess of the effort, and a place in the focus. Approve and Send back… each open a dialog; on a phone both dock at the foot. Add <code>?s=confirm</code> or <code>?s=send-back</code> to open them.</p>
+          <p class="sizes">1440 × 900 and 390 × 844</p>
+          <div class="assumes"><span class="eyebrow">Follows</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Arc steps · B</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Long designs · B</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Tickets before approval · A</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Work outside Now · A</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Accepting the outcome · A</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Budget · A</span></div>
+        </div>
+      </article>
+      <article class="scard">
+        <div class="preview"><iframe data-src="arc-building.html" width="1440" height="900" title="Preview: an arc while it is built" tabindex="-1" aria-hidden="true"></iframe><a class="cover" href="arc-building.html" tabindex="-1" aria-hidden="true"></a></div>
+        <div class="scard-body">
+          <h3><a href="arc-building.html">An arc while it is built</a></h3>
+          <span class="file">arc-building.html</span>
+          <p class="when"><svg class="i i-14" aria-hidden="true"><use href="#i-clock"/></svg><span>Mon 19 Oct, 10:40 · 4 wait on lead</span></p>
+          <p>Gift cards, uphill: the decision that holds it, how it is going in words, plan items linked to their tickets, two added after the plan, its minimum of one agent and who holds what, the parked planner and the brief.</p>
+          <p class="sizes">1440 × 900 and 390 × 844</p>
+          <div class="assumes"><span class="eyebrow">Follows</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Arc steps · B</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Long designs · B</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Sharing agents · B</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Release contents · A</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Release date · A</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Accepting the outcome · A</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Budget · A</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Token figures · A</span></div>
+        </div>
+      </article>
+      <article class="scard">
+        <div class="preview"><iframe data-src="arc-checking.html" width="1440" height="900" title="Preview: checking the outcome" tabindex="-1" aria-hidden="true"></iframe><a class="cover" href="arc-checking.html" tabindex="-1" aria-hidden="true"></a></div>
+        <div class="scard-body">
+          <h3><a href="arc-checking.html">Checking the outcome</a></h3>
+          <span class="file">arc-checking.html</span>
+          <p class="when"><svg class="i i-14" aria-hidden="true"><use href="#i-clock"/></svg><span>Tue 27 Oct, 14:10 · 1 waits on lead</span></p>
+          <p>Discount codes once its last ticket closes: each done when against its evidence, the leftovers settled, the outcome against every line of the brief, rev-1’s check, the plan as steward, an agent, approved it in its session, and Accept outcome. Add <code>?s=confirm</code> or <code>?s=send-back</code> to open their dialogs.</p>
+          <p class="sizes">1440 × 900 and 390 × 844</p>
+          <div class="assumes"><span class="eyebrow">Follows</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Arc steps · B</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Accepting the outcome · A</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>What the arcs permission allows · A</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Long designs · B</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Who files ideas · A</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Release contents · A</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Release date · A</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Budget · A</span></div>
+        </div>
+      </article>
+    </div>
+
+    <h3 class="group-h">On a phone</h3>
+    <div class="screens two">
+      <article class="scard">
+        <div class="preview"><iframe data-src="plan-review-phone.html" width="1440" height="900" title="Preview: plan review on a phone" tabindex="-1" aria-hidden="true"></iframe><a class="cover" href="plan-review-phone.html" tabindex="-1" aria-hidden="true"></a></div>
+        <div class="scard-body">
+          <h3><a href="plan-review-phone.html">Plan review on a phone</a></h3>
+          <span class="file">plan-review-phone.html</span>
+          <p class="when"><svg class="i i-14" aria-hidden="true"><use href="#i-clock"/></svg><span>Mon 19 Oct, 10:40 · 4 wait on lead</span></p>
+          <p>The same review opened from Needs me: the full detail, never a one-tap approval, with how it is going above the plan, and Send back… and Approve plan docked at the foot, as on every arc approval at phone width.</p>
+          <p class="sizes">390 × 844</p>
+          <div class="assumes"><span class="eyebrow">Follows</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Arc steps · B</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Tickets before approval · A</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Work outside Now · A</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Budget · A</span></div>
+        </div>
+      </article>
+      <article class="scard">
+        <div class="preview"><iframe data-src="needs-me-phone.html" width="1440" height="900" title="Preview: Needs me on a phone" tabindex="-1" aria-hidden="true"></iframe><a class="cover" href="needs-me-phone.html" tabindex="-1" aria-hidden="true"></a></div>
+        <div class="scard-body">
+          <h3><a href="needs-me-phone.html">Needs me on a phone</a></h3>
+          <span class="file">needs-me-phone.html</span>
+          <p class="when"><svg class="i i-14" aria-hidden="true"><use href="#i-clock"/></svg><span>Mon 19 Oct, 10:40, then Tue 27 Oct, 14:10</span></p>
+          <p>Needs me is the home page 2c adds (R63); the app bar’s count opens it. Arc rows in its sections: the plan to approve, the proposal, a decision with no default and an arc gone quiet; a week later, an outcome to accept; and, in a later step, the budget card, held without a default.</p>
+          <p class="sizes">390 × 844</p>
+          <div class="assumes"><span class="eyebrow">Follows</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Accepting the outcome · A</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Sharing agents · B</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Who files ideas · A</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Budget · A</span></div>
+        </div>
+      </article>
+    </div>
+    <h3 class="group-h">Who may change arcs, and an arc that holds arcs</h3>
+    <div class="screens two">
+      <article class="scard">
+        <div class="preview"><iframe data-src="team-arcs-permission.html" width="1440" height="900" title="Preview: Team, with the arcs permission" tabindex="-1" aria-hidden="true"></iframe><a class="cover" href="team-arcs-permission.html" tabindex="-1" aria-hidden="true"></a></div>
+        <div class="scard-body">
+          <h3><a href="team-arcs-permission.html">Team, with the arcs permission</a></h3>
+          <span class="file">team-arcs-permission.html</span>
+          <p class="when"><svg class="i i-14" aria-hidden="true"><use href="#i-clock"/></svg><span>Mon 19 Oct, 10:40 · 4 wait on lead</span></p>
+          <p>Team in Project A with an Arcs column beside access: lead holds edit level as admin, coordinator may propose only, steward may edit and approve, everyone else has none. qa is opened as lead gives it edit level, not yet saved; coordinator is opened at propose only, with an agent’s four levels; steward is opened with its last approval, which names it and its session. Each level says what it allows on the focus and on an arc.</p>
+          <p class="sizes">1440 × 900 and 390 × 844</p>
+          <div class="assumes"><span class="eyebrow">Draws</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>BAT-D12 · an arcs permission</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>BAT-D40 · A</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>BAT-D41, BAT-D44 · A</span></div>
+        </div>
+      </article>
+      <article class="scard">
+        <div class="preview"><iframe data-src="arc-parent.html" width="1440" height="900" title="Preview: a parent arc, paused" tabindex="-1" aria-hidden="true"></iframe><a class="cover" href="arc-parent.html" tabindex="-1" aria-hidden="true"></a></div>
+        <div class="scard-body">
+          <h3><a href="arc-parent.html">A parent arc, paused</a></h3>
+          <span class="file">arc-parent.html</span>
+          <p class="when"><svg class="i i-14" aria-hidden="true"><use href="#i-clock"/></svg><span>Mon 19 Oct, 10:40 · 4 wait on lead</span></p>
+          <p>Faster repeat checkout, paused with Hold: what the pause holds, in words, and that anyone with the arcs permission at edit level brings it back; its smaller arc <span class="key">PA-38</span>, ready to shape but held with it, as it was ticked in the pause; and the plan, where one item became that smaller arc.</p>
+          <p class="sizes">1440 × 900 and 390 × 844</p>
+          <div class="assumes"><span class="eyebrow">Follows</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>BAT-D10 · A</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Arc steps · B</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Pause · A</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Pausing a parent · A</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Work outside Now · A</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Budget · A</span></div>
+        </div>
+      </article>
+      <article class="scard">
+        <div class="preview"><iframe data-src="focus-change.html" width="1440" height="900" title="Preview: the pause dialog" tabindex="-1" aria-hidden="true"></iframe><a class="cover" href="focus-change.html?s=pause" tabindex="-1" aria-hidden="true"></a></div>
+        <div class="scard-body">
+          <h3><a href="focus-change.html?s=pause">Pausing a parent arc</a></h3>
+          <span class="file">focus-change.html?s=pause and ?s=pause-except</span>
+          <p class="when"><svg class="i i-14" aria-hidden="true"><use href="#i-clock"/></svg><span>Mon 19 Oct, 10:28 · in lead’s draft of the focus</span></p>
+          <p>Moving <span class="key">PA-30</span> to Paused, or Smaller arcs… under it, opens the pause dialog: Hold in words, and the smaller arcs the pause holds, each ticked by default. Unticked, <span class="key">PA-38</span> keeps running where <span class="key">PA-30</span> was, and the focus records the exception.</p>
+          <p class="sizes">1440 × 900 and 390 × 844</p>
+          <div class="assumes"><span class="eyebrow">Follows</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Pausing a parent · A</span><span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Pause · A</span></div>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="h-cards">
+    <h2 id="h-cards">The cards, as drawn</h2>
+    <p class="lead">Nineteen cards in four batches, every one answered. Each screen draws the answer, and the screens listed beside a card are the ones it shapes.</p>
+    <div class="tbl-wrap">
+      <table class="cards-tbl">
+        <thead><tr><th>Card</th><th>Drawn as</th><th>Screens</th></tr></thead>
+        <tbody>
+          <tr class="batch"><td colspan="3">Batch 1: the foundation</td></tr>
+          <tr><td>Names<span class="muted">BAT-D9 · answered</span></td><td>A: the type is an arc, and its page is Arcs.</td><td>Every screen</td></tr>
+          <tr><td>Levels<span class="muted">BAT-D10 · answered</span></td><td>A: one level. An arc may hold smaller arcs, as <span class="key">PA-38</span> sits under <span class="key">PA-30</span>; lasting areas such as checkout stay labels.</td><td>Arcs, Change focus, New arc, a parent arc</td></tr>
+          <tr><td>Arc steps<span class="muted">BAT-D18 · answered</span></td><td>B: a workflow of its own for arcs, edited on its own tab, as <a href="arc-steps-compare.html">Arc steps</a> draws beside A for comparison. Arcs never appear on the board.</td><td>Arc steps; the stepper on every arc page, Arcs, Change focus</td></tr>
+          <tr><td>Who sets the focus<span class="muted">BAT-D12 · answered</span></td><td>The owner’s own option: an arcs permission, apart from workspace access, given to some people and not others. People hold it at none, propose only or edit; agents also at edit and approve. Every version of the focus records who made it.</td><td>Team, Arcs, Change focus, the proposal, plan review, a parent arc</td></tr>
+          <tr><td>Who gives the arcs permission<span class="muted">BAT-D40 · answered</span></td><td>A: a workspace admin gives and removes it, and holds it at edit.</td><td>Team</td></tr>
+          <tr><td>What the arcs permission allows<span class="muted">BAT-D41, BAT-D44 · answered</span></td><td>A: for a person, None, Propose only and Edit; edit covers the focus and the arc’s own steps: its brief, Shape this, approving or sending back a plan or an outcome, and dropping it. An agent at edit steers the focus only; at edit and approve, an agent’s fourth level, it also approves plans and accepts outcomes. Each agent approval is recorded with the agent and its session, and a person can still send it back.</td><td>Team, plan review on both sizes, checking, Arc steps</td></tr>
+          <tr><td>When to build<span class="muted">BAT-D13 · answered</span></td><td>The owner’s own option: after slice 4, so claims and attachments exist when arcs arrive. Nothing here carries a slice tag.</td><td>Every screen</td></tr>
+          <tr class="batch"><td colspan="3">Batch 2: an arc’s life</td></tr>
+          <tr><td>Who files ideas<span class="muted">BAT-D14 · answered</span></td><td>A: anyone, agents included; agents’ ideas wait in a quiet list.</td><td>Arcs, Change focus, New arc, checking, Needs me</td></tr>
+          <tr><td>Long designs<span class="muted">BAT-D15, BAT-D37 · answered</span></td><td>B: design documents live in Baton, with comments on each section (the design-docs step). A: that step is built right after arcs. An arc’s Design row links its document; the screens draw it as built, and until it is, the arc’s page leaves the row out.</td><td>Shaping, plan review on both sizes, building, checking</td></tr>
+          <tr><td>Tickets before approval<span class="muted">BAT-D16 · answered</span></td><td>A: allowed, but flagged on the arc’s page.</td><td>New arc, shaping, plan review on both sizes</td></tr>
+          <tr><td>Accepting the outcome<span class="muted">BAT-D17 · answered</span></td><td>A: you accept, after another agent’s review against the approved plan.</td><td>New arc, plan review, building, checking, Needs me</td></tr>
+          <tr class="batch"><td colspan="3">Batch 3: steering</td></tr>
+          <tr><td>Work outside Now<span class="muted">BAT-D19 · answered</span></td><td>A: agents are offered nothing outside Now but shaping, which counts in Capacity and can be paused. Making an approved plan’s tickets is planner work too, wherever the arc sits: it counts in Capacity and pauses with planner work, like shaping (BAT-D36).</td><td>Arcs, Change focus, New arc, shaping, plan review on both sizes, a parent arc</td></tr>
+          <tr><td>Sharing agents<span class="muted">BAT-D20 · answered</span></td><td>B: each arc in Now gets at least 1 agent unless changed; rank decides the rest. At least is set on each arc only, 1 when the arc enters Now, with no workspace-wide value (BAT-D38).</td><td>Arcs, Change focus, the proposal, building, Needs me</td></tr>
+          <tr><td>Pause<span class="muted">BAT-D21 · answered</span></td><td>A: Hold, so agents finish their step, then hand off. A pause is Hold only (BAT-D39): to stop an agent sooner, Take over or Break claim on its ticket.</td><td>Arcs, Change focus, a parent arc</td></tr>
+          <tr><td>Pausing a parent<span class="muted">BAT-D24 · answered</span></td><td>A: a pause holds the smaller arcs inside the arc. The pause dialog lists them, each ticked by default; one left unticked keeps running, and the focus records the exception. It sits where its parent was in Now, until the parent is back (BAT-D35).</td><td>Change focus and its pause dialog, Arcs, a parent arc</td></tr>
+          <tr><td>Paused tickets and column limits<span class="muted">BAT-D22 · answered</span></td><td>A: not counted while paused; the column’s head says “4 paused”.</td><td>Arc steps, on the board</td></tr>
+          <tr><td>Across workspaces<span class="muted">BAT-D23 · answered</span></td><td>A: a read-only view with agent counts now; a limit shared across workspaces later.</td><td>Arcs</td></tr>
+          <tr class="batch"><td colspan="3">Batch 4: releases and budgets</td></tr>
+          <tr><td>Release contents<span class="muted">BAT-D25 · answered</span></td><td>A: the arcs in Now; loose work kept apart.</td><td>Arcs, Change focus, the proposal, building, checking</td></tr>
+          <tr><td>Release date<span class="muted">BAT-D26 · answered</span></td><td>A: one line of facts per arc, in words; no forecast.</td><td>Arcs, Change focus, the proposal, building, checking</td></tr>
+          <tr><td>Budget<span class="muted">BAT-D27 · answered</span></td><td>A: a limit on agents at once now; later a budget in agent-hours per arc.</td><td>Arcs, Change focus, plan review on both sizes, building, checking, Needs me, a parent arc</td></tr>
+          <tr><td>Token figures<span class="muted">BAT-D28 · answered</span></td><td>A: none at first; later an optional figure agents report, never enforced.</td><td>Every screen, by showing none</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <h3>Open for the owner</h3>
+    <p class="lead">Nothing. Every card is answered, and the screens named above draw each answer.</p>
+  </section>
+
+  <section class="block" aria-labelledby="h-fixes">
+    <h2 id="h-fixes">The critique’s fixes, as drawn</h2>
+    <p class="lead">These come from the exploration’s critique. They are corrections, not choices, so every one is drawn on the screens listed.</p>
+    <div class="tbl-wrap">
+      <table class="fix-tbl">
+        <thead><tr><th>Fix</th><th>As drawn</th><th>Screens</th></tr></thead>
+        <tbody>
+          <tr><td>When each piece arrives</td><td>Arcs are built after slice 4 and, by the plan, after slice 3, so claims, notices, reviewer verdicts and attachments exist at launch and carry no tag. Only what comes after arcs carries a Later tag: a budget per arc, agent-hours used, and the budget card.</td><td>Plan review, building, checking, Needs me</td></tr>
+          <tr><td>No default on a person’s decision</td><td>A decision only a person answers shows no default: <span class="key">PA-D7</span> while shaping, <span class="key">PA-D3</span> while building and in Needs me, and the budget card, which holds the arc until it is answered.</td><td>Shaping, building, Needs me</td></tr>
+          <tr><td>The hand-back after approval</td><td>Approving a plan puts the arc back in the planners’ ready list, and the planner creates the tickets wherever the arc sits in the focus. The headline says “plan-1 will create 7 tickets”. When the last ticket closes, the arc goes back to the list for checking.</td><td>Arcs, plan review on both sizes, building, checking</td></tr>
+          <tr><td>A “Tell plan-1…” box</td><td>On the arc’s page, words that reach the planner exactly as written, as a notice. The design is a design document in Baton, with comments on each section.</td><td>Shaping, building</td></tr>
+          <tr><td>Shaping in the focus</td><td>Planners count in Capacity and are listed in Agents now; a Later arc reads “being shaped by plan-2”; Change focus can pause planner work.</td><td>Arcs, Change focus, New arc, shaping</td></tr>
+          <tr><td>What Capacity cannot do</td><td>Capacity stops new work, but it cannot end an agent’s session.</td><td>Arcs, Change focus</td></tr>
+          <tr><td>An effort guess</td><td>One form wherever it shows: an Effort row, “About 30 agent-hours”, marked a guess, and a budget per arc marked Later.</td><td>Plan review on both sizes, building, checking</td></tr>
+          <tr><td>Sharing agents</td><td>Each arc in Now has at least 1 agent unless changed; rank decides the rest. Baton never moves an agent off its work.</td><td>Arcs, building, the proposal</td></tr>
+          <tr><td>A words-only date line</td><td>The release is a name and a date. Each arc in it gets one line of facts against the date; loose work sits apart.</td><td>Arcs, Change focus, the proposal, building, checking</td></tr>
+          <tr><td>The stepper’s eight steps</td><td>Idea, To shape, Shaping, Plan review, Building, Checking and Done, with Dropped set apart. On a phone the steps wrap without their connectors.</td><td>Every arc page</td></tr>
+          <tr><td>Distinct icons</td><td>The arc is a dashed route to a flag; uphill and downhill are a hill with a ball on one side. A Later arc is unranked, an en dash, never the arc’s mark.</td><td>Every screen</td></tr>
+          <tr><td>The phone’s order</td><td>How it is going sits above the plan, Before you save above the Save bar, and an approval’s two buttons dock at the foot.</td><td>Plan review on both sizes, checking, Change focus</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="h-tags">
+    <h2 id="h-tags">What the Later tag means</h2>
+    <p class="lead">Arcs are built after slice 4 (BAT-D13) and, by the plan, after slice 3, so everything they need from slices 3 and 4 exists at launch and carries no tag. The Later tag marks a piece that comes in a step after arcs. It is the mock-up’s own, drawn dashed in the system font like the Mock-up control, and is not part of Baton.</p>
+    <div class="tags-grid">
+      <div class="tagbox"><span class="head"><span class="plain">No tag</span>At launch, after slice 4</span><p>Arcs, the brief and Shape this, shaping, plan review, building and checking; the focus with its rank, release and line of facts; who works on what, Capacity, minimums and caps, Hold with its notices, refusals and “finishing”; reviewer verdicts; the pause dialog and its exceptions; “n paused” on the board’s column heads; agent counts in other workspaces.</p></div>
+      <div class="tagbox"><span class="head"><span class="later-tag">Later</span>A step after arcs</span><p>A budget per arc in agent-hours and its card, Extend, Cut scope or Stop, which holds the arc until you answer; agent-hours used; token figures an agent reports, if you want them, never enforced; a limit on agents shared across workspaces. The arc’s design document in Baton comes with the design-docs step, built right after arcs (BAT-D37); the screens draw it as built, without the tag.</p></div>
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="h-pieces">
+    <h2 id="h-pieces">The pieces in arcs.css</h2>
+    <p class="lead">Everything else comes from the blend. Colour is kept for meaning: the accent for what waits on you, the warning tone for an arc gone quiet or a ticket made before approval; the rest in greys and words.</p>
+    <div class="comp">
+      <div class="comp-row"><span class="eyebrow">The stepper</span><div class="comp-col">
+        <ol class="stepper" aria-label="Steps, while shaping">
+          <li class="past"><span><svg class="i"><use href="#i-check"/></svg>Idea</span></li>
+          <li class="past"><span><svg class="i"><use href="#i-check"/></svg>To shape</span></li>
+          <li class="now" aria-current="step"><span><svg class="shape c-active" aria-hidden="true"><use href="#s-active"/></svg>Shaping</span></li>
+          <li><span>Plan review</span></li>
+          <li><span>Building</span></li>
+          <li><span>Checking</span></li>
+          <li><span>Done</span></li>
+          <li class="exit"><span>Dropped</span></li>
+        </ol>
+        <ol class="stepper" aria-label="Steps, dropped">
+          <li class="past"><span><svg class="i"><use href="#i-check"/></svg>Idea</span></li>
+          <li><span>To shape</span></li>
+          <li><span>Shaping</span></li>
+          <li><span>Plan review</span></li>
+          <li><span>Building</span></li>
+          <li><span>Checking</span></li>
+          <li><span>Done</span></li>
+          <li class="exit now" aria-current="step"><span><svg class="shape c-closed" aria-hidden="true"><use href="#s-closed"/></svg>Dropped</span></li>
+        </ol>
+      </div></div>
+      <div class="comp-row"><span class="eyebrow">Uphill and downhill</span><div>
+        <span class="hill"><svg class="i"><use href="#i-uphill"/></svg>Waiting on answers</span>
+        <span class="hill"><svg class="i"><use href="#i-downhill"/></svg>Only building left</span>
+        <span class="muted" style="font-size:14px">Worked out on read; never coloured. The arc’s own mark is a dashed route to a flag, with no curve: <svg class="i" style="vertical-align:-3px"><use href="#i-arc"/></svg></span>
+      </div></div>
+      <div class="comp-row"><span class="eyebrow">An arc’s progress</span><div>
+        <ul class="arc-progress" aria-label="Tickets">
+          <li><svg class="shape c-done" aria-hidden="true"><use href="#s-done"/></svg><b>2</b> done</li>
+          <li><svg class="shape c-active" aria-hidden="true"><use href="#s-active"/></svg><b>1</b> in progress</li>
+          <li><svg class="shape c-ready" aria-hidden="true"><use href="#s-ready"/></svg><b>5</b> ready, 1 blocked</li>
+          <li><svg class="shape c-backlog" aria-hidden="true"><use href="#s-backlog"/></svg><b>1</b> in backlog</li>
+        </ul>
+        <span class="muted" style="font-size:14px">Counts in words, never a bar or a percentage.</span>
+      </div></div>
+      <div class="comp-row"><span class="eyebrow">Flags</span><div>
+        <span class="badge accent"><svg class="i"><use href="#i-fork"/></svg>1 waits on you</span>
+        <span class="badge warning"><svg class="i"><use href="#i-clock"/></svg>Quiet 2 days</span>
+        <span class="badge warning"><svg class="i"><use href="#i-warning"/></svg>Made before approval</span>
+        <span class="badge outline"><svg class="i"><use href="#i-pause"/></svg>Paused · Hold</span>
+        <span class="badge outline"><svg class="i"><use href="#i-plus"/></svg>Added after the plan</span>
+      </div></div>
+      <div class="comp-row"><span class="eyebrow">A release</span><div class="comp-col">
+          <span class="release"><svg class="i i-14"><use href="#i-calendar"/></svg><b>Release 1.4</b>due Fri 30 Oct</span>
+          <span class="arow-date"><svg class="i i-14" aria-hidden="true"><use href="#i-calendar"/></svg><span><b>11 days left:</b> 7 tickets open; <span class="key">PA-D3</span> has waited on you since Thu 15 Oct.</span></span>
+          <span class="muted" style="font-size:14px">A release is a name and a date. Under it, each arc in Now gets one line of facts against the date: no forecast, no percentage.</span>
+      </div></div>
+      <div class="comp-row"><span class="eyebrow">Capacity</span><div class="comp-col">
+        <section class="panel cap-box cap-meter" aria-label="Example: capacity" style="padding:14px 16px">
+          <div class="cap-slots" style="--places: 6" role="img" aria-label="6 places; 4 at work, 1 finishing on paused work, 1 free"><span class="cap-slot work"></span><span class="cap-slot work"></span><span class="cap-slot work"></span><span class="cap-slot work"></span><span class="cap-slot finishing"></span><span class="cap-slot"></span></div>
+          <ul class="cap-legend"><li><span class="cap-slot work"></span><b>4</b> at work</li><li><span class="cap-slot finishing"></span><b>1</b> finishing</li><li><span class="cap-slot"></span><b>1</b> free</li></ul>
+        </section>
+        <span class="muted" style="font-size:14px">One slot per place an agent may take: a count, not a gauge.</span>
+      </div></div>
+      <div class="comp-row"><span class="eyebrow">On the board</span><div>
+        <span class="arc-of" title="Arc PA-20 Gift cards at checkout"><svg class="i" aria-hidden="true"><use href="#i-arc"/></svg><span class="sr-only">Arc </span>PA-20</span>
+        <span class="badge outline"><svg class="i"><use href="#i-pause"/></svg>Paused</span>
+        <span class="muted" style="font-size:14px">An arc is never a card or a column on the board, under either way of keeping its steps. The board gains three small things: each card names its arc, a paused arc’s cards say so and leave their column’s count, whose head says “n paused”, and Lanes: arc gives each arc a lane, named by the arc and its step, as <a href="arc-steps-compare.html">Arc steps</a> draws.</span>
+      </div></div>
+      <div class="comp-row"><span class="eyebrow">A smaller arc</span><div class="comp-col">
+        <div class="panel flane-body" style="width:100%;max-width:640px">
+          <div class="arow">
+            <span class="rank glyph" aria-hidden="true"><svg class="i"><use href="#i-pause"/></svg></span>
+            <span class="arow-main">
+              <span class="arow-title"><span class="key">PA-30</span><span class="t">Faster repeat checkout</span></span>
+              <span class="arow-tags"><span class="state"><svg class="shape c-active" aria-hidden="true"><use href="#s-active"/></svg>Building</span><span class="badge outline"><svg class="i"><use href="#i-pause"/></svg>Paused · Hold</span></span>
+            </span>
+            <span class="arow-agents"><span><span class="n">1</span> finishing</span></span>
+            <span></span>
+          </div>
+          <div class="arow sub">
+            <span class="sub-mark" aria-hidden="true"></span>
+            <span class="arow-main">
+              <span class="arow-title"><span class="key">PA-38</span><span class="t">Saved cards with the payment provider</span><span class="by">part of <span class="key">PA-30</span></span></span>
+              <span class="arow-tags"><span class="state"><svg class="shape c-ready" aria-hidden="true"><use href="#s-ready"/></svg>To shape</span></span>
+            </span>
+            <span class="arow-agents"><span class="none">Held with <span class="key">PA-30</span></span></span>
+            <span></span>
+          </div>
+        </div>
+        <span class="muted" style="font-size:14px">Tucked under the arc that holds it, in the focus and in every list. It goes where its parent goes unless the focus ranks it on its own. A pause on its parent holds it too, unless it is unticked in the pause dialog, which keeps it running as an exception the focus records. Its parent’s page lists it under Smaller arcs with its state and counts, as <a href="arc-parent.html">a parent arc</a> draws.</span>
+      </div></div>
+      <div class="comp-row"><span class="eyebrow">The arcs permission</span><div>
+        <span class="perm strong">arcs · edit</span><span class="perm">arcs · propose only</span>
+        <span class="muted" style="font-size:14px">Apart from workspace access. On <a href="team-arcs-permission.html">Team</a> each person and agent shows its level. At edit level a person changes the focus and moves an arc forward, and an agent changes the focus; at edit and approve an agent also approves plans and accepts outcomes; at propose only an agent proposes a change for someone at edit level to approve.</span>
+      </div></div>
+      <div class="comp-row"><span class="eyebrow">The mock-up’s marks</span><div>
+        <span class="later-tag">Later</span>
+        <span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>Sharing agents · B</span>
+        <span class="pending-tag settled"><svg class="i"><use href="#i-check"/></svg>BAT-D9 · A</span>
+      </div></div>
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="h-world">
+    <h2 id="h-world">The sample data</h2>
+    <p class="lead">One world on every screen: Project A, its checkout, gift cards and Release 1.4. Most screens show Monday 19 October 2026 at 10:40; focus version 12 is ten minutes old, saved by lead at 10:30.</p>
+    <div class="tbl-wrap">
+      <table class="world-tbl">
+        <thead><tr><th>Arc</th><th>State</th><th>Focus</th><th>Tickets</th><th>What is going on</th></tr></thead>
+        <tbody>
+          <tr><td><span class="key">PA-10</span> Discount codes at checkout</td><td>Building, downhill</td><td>Now 1</td><td>9: 4 done, 1 in progress, 1 in review, 2 ready, 1 in backlog</td><td>impl-1 on <span class="key">PA-16</span>; rev-1 reviewing <span class="key">PA-15</span>. Plan approved Fri 2 Oct.</td></tr>
+          <tr><td><span class="key">PA-20</span> Gift cards at checkout</td><td>Building, uphill</td><td>Now 2</td><td>9: 2 done, 1 in progress, 5 ready (1 blocked), 1 in backlog; 2 added after the plan</td><td>impl-3 on <span class="key">PA-25</span>. <span class="key">PA-22</span> waits on <span class="key">PA-D3</span>, which lead owes since Thu 15 Oct. Plan approved Mon 12 Oct.</td></tr>
+          <tr><td><span class="key">PA-30</span> Faster repeat checkout</td><td>Building</td><td>Paused, Hold</td><td>7: 2 done, 1 in progress, 4 ready</td><td>impl-2 finishes its step on <span class="key">PA-33</span>, then hands off.</td></tr>
+          <tr><td><span class="key">PA-38</span> Saved cards with the payment provider</td><td>To shape</td><td>With <span class="key">PA-30</span></td><td>None yet</td><td>A smaller arc in <span class="key">PA-30</span>’s plan, Wed 14 Oct; lead pressed Shape this today at 10:34, and it is held while <span class="key">PA-30</span> is paused.</td></tr>
+          <tr><td><span class="key">PA-50</span> Refunds to the original payment</td><td>Building</td><td>Next</td><td>6 ready</td><td>Plan approved Fri 16 Oct, straight into Next; nothing offered until it moves into Now.</td></tr>
+          <tr><td><span class="key">PA-40</span> Guest checkout</td><td>Plan review</td><td>Later</td><td>None yet; 7 planned in 2 milestones</td><td>Brief by lead, Wed 14 Oct; shaped by plan-1; ready per rev-1 at 09:40; in plan review since 09:55.</td></tr>
+          <tr><td><span class="key">PA-47</span> Order history export</td><td>Shaping, uphill</td><td>Later</td><td>None yet</td><td>plan-2 since Fri 16 Oct; quiet since Sat 17 Oct, 09:12.</td></tr>
+          <tr><td><span class="key">PA-45</span> Saved carts</td><td>Idea</td><td>Later</td><td>None yet</td><td>lead’s idea, Thu 15 Oct, a follow-up to <span class="key">PA-3</span>; folds away on Sat 14 Nov.</td></tr>
+          <tr><td><span class="key">PA-58</span> Cache the tax table</td><td>Idea</td><td>Later</td><td>None yet</td><td>impl-2’s idea, Fri 16 Oct; kept out of Needs me.</td></tr>
+          <tr><td><span class="key">PA-59</span> Split the checkout script bundle</td><td>Idea</td><td>Later</td><td>None yet</td><td>impl-3’s idea, Sat 17 Oct; kept out of Needs me.</td></tr>
+          <tr><td><span class="key">PA-3</span> One-page checkout</td><td>Done</td><td>None</td><td>5 done</td><td>Accepted Fri 9 Oct.</td></tr>
+          <tr><td><span class="key">PA-8</span> Shipping estimates at checkout</td><td>Dropped</td><td>None</td><td>None made</td><td>Dropped by lead, Wed 7 Oct.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <dl class="world">
+      <div><dt>People</dt><dd>lead, the workspace’s admin and the viewer on every screen, holds the arcs permission at edit level. design and qa are members without it.</dd></div>
+      <div><dt>Agents</dt><dd>plan-1 and plan-2 plan; impl-1, impl-2 and impl-3 build; rev-1 reviews; coordinator reads the arcs and proposes focus changes, holds the arcs permission at propose only, and holds no work; steward holds it at edit and approve, approved <span class="key">PA-10</span>’s plan on Fri 2 Oct and accepted <span class="key">PA-3</span>’s outcome. The other agents hold no arcs permission.</dd></div>
+      <div><dt>The focus</dt><dd>Version 12: Release 1.4, due Fri 30 Oct; Capacity 6 agents; at most 3 arcs in Now, each with at least 1 agent. Version 11, before it: <span class="key">PA-30</span>, <span class="key">PA-10</span> and <span class="key">PA-20</span> in Now, with no release.</dd></div>
+      <div><dt>Waiting on lead</dt><dd>Needs me holds 4, the app bar’s count: <span class="key">PA-40</span>’s plan and the coordinator’s proposal <span class="key">PA-P9</span> to approve, <span class="key">PA-D3</span> to decide, and <span class="key">PA-47</span>, quiet, to check.</dd></div>
+      <div><dt>The days shown</dt><dd>New arc: Wed 14 Oct, 16:05, with nothing waiting. Shaping: Fri 16 Oct, 11:20, with 3. Change focus: today, 10:25, before version 12 and <span class="key">PA-P9</span>, with 3. Checking: Tue 27 Oct, 14:10, with 1. Every other screen: today, 10:40, with 4.</dd></div>
+      <div><dt>Other workspaces</dt><dd>Project B: 1 arc in Now, 2 agents.</dd></div>
+    </dl>
+  </section>
+
+  <section class="block" aria-labelledby="h-view">
+    <h2 id="h-view">Palette and theme</h2>
+    <ul class="quiet-list">
+      <li><b>Slate is the default,</b> and Graphite the other palette, which each person may choose in their account’s settings (R125). Both come in light and dark.</li>
+      <li><b>The Mock-up control</b> at the top of this page, and at the end of every other page, chooses the palette and the theme and lists the pages. It is the mock-up’s own, not Baton’s.</li>
+      <li><b>A link carries the choice:</b> <code>arcs.html?p=b&amp;t=dark</code> opens the Arcs page in Graphite, dark. <code>p</code> is <code>c</code> (Slate) or <code>b</code> (Graphite); <code>t</code> is <code>light</code> or <code>dark</code>. The choice is remembered in this browser, and the blend’s pages share it.</li>
+      <li><b>The previews above</b> follow the choice made here.</li>
+    </ul>
+  </section>
+</main>
+</body>
+</html>

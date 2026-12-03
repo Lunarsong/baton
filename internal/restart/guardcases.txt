@@ -1,0 +1,18 @@
+# Guard cases for the start-up and shutdown checks (slice 3 plan, section 2;
+# appendix G1): each guard switched off, and the test that must then fail.
+# scripts/guard-check.sh discovers this file.
+#
+# EXPECT ENGINE GUARDS PACKAGE TEST
+fail sqlite clock_behind ./internal/restart TestStartClockCheck
+fail postgres clock_behind ./internal/restart TestStartClockCheck
+
+# A4's Restarts (B3-G9): a stop records server.stopped and a start records
+# server.restarted, extending the claims live before the stop, in each
+# workspace with live claims; a wall clock step of more than 2 s records
+# clock.jumped in each workspace (G1).
+fail sqlite server_stopped ./internal/restart TestStopAndRestart
+fail postgres server_stopped ./internal/restart TestStopAndRestart
+fail sqlite server_restarted ./internal/restart TestStopAndRestart
+fail postgres server_restarted ./internal/restart TestStopAndRestart
+fail sqlite clock_jumped ./internal/restart TestClockJumped
+fail postgres clock_jumped ./internal/restart TestClockJumped

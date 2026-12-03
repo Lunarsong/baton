@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ticket with claims · Blend</title>
+<script src="switcher.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Nunito+Sans:ital,opsz,wght@0,6..12,400..900;1,6..12,400..600&display=swap">
+<link rel="stylesheet" href="palettes/a.css">
+<link rel="stylesheet" href="palettes/b.css">
+<link rel="stylesheet" href="palettes/c.css">
+<link rel="stylesheet" href="palettes/d.css">
+<link rel="stylesheet" href="palettes/f.css">
+<link rel="stylesheet" href="palettes/g.css">
+<link rel="stylesheet" href="palettes/warm.css">
+<link rel="stylesheet" href="blend.css">
+<link rel="stylesheet" href="slice-3.css">
+<meta name="description" content="A ticket in the blend with slice 3's claim parts: the holder and lease line above 2d's Not moved notice, the holder's progress notes, Claim, Release, Take over (forced when the holder is still renewing, and asked again when the claim changes), Break claim with its optional wait, and a move on a held ticket, each with its confirmation saying what happens to the other holder, and the hand-off composer's Release and Park, Park off without an open wait and saying so.">
+<style>
+  /* The ticket page's layout, as ticket.html draws it. */
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) var(--ticket-side); gap: 28px; align-items: start; margin-top: 20px; }
+  .main-col { display: grid; gap: 20px; min-width: 0; }
+  .side-col { display: grid; gap: 16px; min-width: 0; }
+  .t-head .t-actions { grid-column: 2; grid-row: 1; }
+  .t-head .facts-row { grid-row: 2; }
+  .t-head > .hold-line, .t-head > .notice { grid-column: 1 / -1; margin-top: 0; }
+  @media (max-width: 999px) {
+    .layout { display: flex; flex-direction: column; align-items: stretch; gap: 16px; }
+    .main-col, .side-col { display: contents; }
+  }
+  @media (max-width: 699px) {
+    .t-head .t-actions { grid-column: 1; grid-row: 3; }
+  }
+  .composer-card { display: grid; gap: 12px; padding: 14px 16px 16px; }
+  .hand-off { max-width: 760px; }
+  .hand-off .composer-bar { flex-wrap: wrap; }
+  .hand-off .one-cmd { flex: 1 1 260px; min-width: 0; margin: 0; font-size: 13px; line-height: 18px; color: var(--text-muted); }
+  .after-row { display: grid; gap: 8px; padding: 12px 0 0; border-top: 1px solid var(--border); }
+  .after-row .seg label[aria-disabled='true'] { color: var(--text-faint); cursor: not-allowed; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-agent" viewBox="0 0 16 16"><rect x="3" y="5" width="10" height="8" rx="2"/><path d="M8 2.5V5M6 9h.01M10 9h.01"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4"/></symbol>
+    <symbol id="i-ban" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M4.2 11.8l7.6-7.6"/></symbol>
+    <symbol id="i-behind" viewBox="0 0 16 16"><path d="M9.5 4.5L13 8l-3.5 3.5M13 8H7"/><circle cx="3.5" cy="8" r="1.5"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 16 16"><path d="M4 11V7.5a4 4 0 0 1 8 0V11l1.5 1.5h-11z"/><path d="M6.5 14h3"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 16 16"><path d="M6 3.5l4.5 4.5L6 12.5"/></symbol>
+    <symbol id="i-chev-down" viewBox="0 0 16 16"><path d="M3.5 6l4.5 4.5L12.5 6"/></symbol>
+    <symbol id="i-claim" viewBox="0 0 16 16"><path d="M4.5 2.5h7v11L8 10.8l-3.5 2.7z"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></symbol>
+    <symbol id="i-close" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
+    <symbol id="i-dots" viewBox="0 0 16 16"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01" stroke-width="2.4"/></symbol>
+    <symbol id="i-handoff" viewBox="0 0 16 16"><path d="M2.5 8h8M7.5 5l3 3-3 3M13.5 3v10"/></symbol>
+    <symbol id="i-help" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M6.3 6.2a1.8 1.8 0 1 1 2.4 1.7c-.5.2-.7.6-.7 1.1v.3M8 11.5v.01"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 16 16"><path d="M2.5 9.5L4.2 3.5h7.6l1.7 6v3a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z"/><path d="M2.5 9.5h3l1 1.5h3l1-1.5h3"/></symbol>
+    <symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 7.5v3.5M8 5v.01"/></symbol>
+    <symbol id="i-logo" viewBox="0 0 16 16"><path d="M5 11l6.5-6.5" style="stroke-width:2.2"/><circle cx="4.6" cy="11.4" r="1.5" style="fill:currentColor;stroke:none"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 16 16"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 16 16"><path d="M6 4v8M10 4v8"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 16 16"><path d="M10.5 2.5l3 3L6 13H3v-3z"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+    <symbol id="i-progress" viewBox="0 0 16 16"><path d="M2.5 12.5l3.5-4 3 2.5 4.5-6"/><path d="M10.5 5h3v3"/></symbol>
+    <symbol id="i-question" viewBox="0 0 16 16"><path d="M2.5 4A1.5 1.5 0 0 1 4 2.5h8A1.5 1.5 0 0 1 13.5 4v6a1.5 1.5 0 0 1-1.5 1.5H7L4 14v-2.5A1.5 1.5 0 0 1 2.5 10z"/><path d="M6.7 5.6a1.4 1.4 0 0 1 2.7.5c0 .9-1.4 1-1.4 1.9M8 9.4v.01"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 16 16"><path d="M2.5 5.5h10M10 3l2.5 2.5L10 8M13.5 10.5h-10M6 8l-2.5 2.5L6 13"/></symbol>
+    <symbol id="i-unclaim" viewBox="0 0 16 16"><path d="M4.5 5v8.5L8 10.8l3.5 2.7V2.5H7"/><path d="M2.5 2.5l11 11"/></symbol>
+    <symbol id="i-updown" viewBox="0 0 16 16"><path d="M5 6l3-3 3 3M5 10l3 3 3-3"/></symbol>
+    <symbol id="i-warning" viewBox="0 0 16 16"><path d="M8 2l6.5 11.5h-13z"/><path d="M8 6.5v3M8 11.5v.01"/></symbol>
+    <symbol id="p-normal" viewBox="0 0 12 12"><g fill="currentColor"><rect x="1" y="9" width="2" height="2" rx=".5"/><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/></g><g style="fill:var(--border)"><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5"/></g></symbol>
+    <symbol id="s-ready" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+  </defs>
+</svg>
+<section class="mock-view" aria-label="Mock-up: held by an agent, as lead sees it">
+  <p class="mock-cap"><b>Held by an agent.</b> Under the facts, one line says who holds it and where, the lease in minutes beside its ring, when it was claimed and when the holder last reported progress. lead may take over or break the claim, so both are here, quiet; each opens its confirmation. 2d’s Not moved notice keeps its place under the line, and the summary starts within the first screen. <b>Progress</b> lists the holder’s newest notes, each with where the work is.</p>
+  <div class="screen-frame">
+<header class="appbar">
+  <a class="brand" href="board-3.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: Project A"><span class="ws-tile"><span aria-hidden="true">PA</span></span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main">
+    <a href="needs-3.html" title="2 to decide · 8 to approve · 2 to answer · 4 to unblock · 3 to check">Needs me <span class="count on">19</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board-3.html" aria-current="page">Board</a>
+    <a href="team.html">Team</a>
+    <a href="workflow-limits.html">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="#">Grants</a>
+    <a href="security.html">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs-3.html" title="2 to decide · 8 to approve · 2 to answer · 4 to unblock · 3 to check" aria-label="Needs me: 19 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">19</span></a>
+  <button class="btn ghost btn-icon bell" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Notifications"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="btn ghost btn-icon wide-only" type="button" aria-label="Keyboard shortcuts (?)"><svg class="i i-18"><use href="#i-help"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</header>
+<main class="page narrow" id="main">
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="board-3.html">Project A</a><svg class="i"><use href="#i-chev"/></svg><a href="board-3.html">Board</a><svg class="i"><use href="#i-chev"/></svg><span aria-current="page">PA-23</span></nav>
+  <header class="t-head">
+    <h1 class="t-title" tabindex="-1">Gift card field at checkout</h1>
+    <div class="t-actions">
+      <button class="btn" type="button" aria-haspopup="dialog"><svg class="i i-14"><use href="#i-question"/></svg>Ask…</button>
+      <button class="btn" type="button"><svg class="i i-14"><use href="#i-pencil"/></svg>Edit<kbd>E</kbd></button>
+      <button class="btn primary" type="button" aria-haspopup="menu">Move<svg class="i i-14"><use href="#i-chev-down"/></svg><kbd>M</kbd></button>
+      <button class="btn btn-icon" type="button" aria-haspopup="menu" aria-label="More for PA-23"><svg class="i"><use href="#i-dots"/></svg></button>
+    </div>
+    <div class="facts-row"><div class="facts">
+      <span class="fgrp"><span class="state" title="Ready (key ready)"><svg class="shape c-ready" aria-hidden="true"><use href="#s-ready"/></svg>Ready</span><span class="prio"><span class="prio-bars"><svg aria-hidden="true"><use href="#p-normal"/></svg></span>normal</span><span>feature</span></span>
+      <span class="fgrp"><span class="who"><span class="av agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-2</span><span class="agent-tag">Agent</span></span></span>
+      <span class="fgrp"><span class="faint">Summary updated 4 min ago</span><span class="live" style="padding:0">Live</span></span>
+    </div></div>
+    <div class="hold-line" role="group" aria-label="Claim">
+      <span class="holder"><svg class="i" aria-hidden="true"><use href="#i-claim"/></svg><span class="hn">Held by impl-2 <span class="at">· box-c</span></span></span>
+      <span class="lease" title="Lease: 13 of 15 min left; renewed every 5 min"><svg class="ring" viewBox="0 0 16 16" aria-hidden="true"><circle class="t" cx="8" cy="8" r="6"/><circle class="a" cx="8" cy="8" r="6" pathLength="100" stroke-dasharray="87 100"/></svg>13 min left</span>
+      <span class="meta">claimed 2 h ago · progress 4 min ago</span>
+      <span class="acts"><button class="btn sm" type="button" aria-haspopup="dialog"><svg class="i i-14"><use href="#i-swap"/></svg>Take over…</button><button class="btn sm ghost danger" type="button" aria-haspopup="dialog"><svg class="i i-14"><use href="#i-ban"/></svg>Break claim…</button></span>
+    </div>
+    <div class="notice behind" role="status"><svg class="i"><use href="#i-behind"/></svg><div class="notice-body"><p><b>Not moved:</b> impl-2 has held it for 2 hours, and it is still in Ready.</p><p class="fix">Move it to Doing if the work has started, or ask impl-2. impl-2 is told on its next call, with the move to make; if <span class="key">PA-23</span> is still in Ready at 11:20 tomorrow, you get a Check row in Needs me. It clears when the ticket moves.</p></div></div>
+  </header>
+  <div class="layout">
+    <div class="main-col">
+      <section class="panel summary" aria-label="Summary">
+        <div class="srow"><span class="eyebrow">Goal</span><div class="v"><div class="txt cl2">Checkout takes a gift card code beside the card details, and shows what it covers.</div></div></div>
+        <div class="srow"><span class="eyebrow">Status</span><div class="v"><div class="cl3">The field and its check of the code are written; the covered amount is drafted.</div></div></div>
+        <div class="srow"><span class="eyebrow">Next step</span><div class="v"><div class="txt next"><svg class="i i-14"><use href="#i-arrow"/></svg><span class="cl2">Show the covered amount, then move it to In review.</span></div></div></div>
+        <div class="summary-foot"><svg class="i i-14"><use href="#i-agent"/></svg>Summary by impl-2 · 4 min ago · revision 2</div>
+      </section>
+      <section class="panel" aria-labelledby="prog-h">
+        <div class="panel-head"><svg class="i i-14"><use href="#i-progress"/></svg><h2 id="prog-h">Progress</h2><span class="count">3 newest</span><span class="end"><a class="btn ghost sm" href="#prog-h">All 9</a></span></div>
+        <ol class="progress-notes" aria-label="Progress notes, newest first">
+          <li><svg class="i i-14" aria-hidden="true"><use href="#i-progress"/></svg><span>Code check passes; drafting the covered amount.</span><time>4 min ago</time><span class="work">branch checkout-gift · at 9c1e2ab</span></li>
+          <li><svg class="i i-14" aria-hidden="true"><use href="#i-clock"/></svg><span>Quiet until 10:50: running the checkout suite.</span><time>1 h ago</time><span class="work">branch checkout-gift · at 51d0e7f</span></li>
+          <li><svg class="i i-14" aria-hidden="true"><use href="#i-progress"/></svg><span>Gift card field added to the payment step.</span><time>2 h ago</time><span class="work">branch checkout-gift · at 3be42a0</span></li>
+        </ol>
+      </section>
+    </div>
+    <aside class="side-col" aria-label="Waits and details">
+      <section class="panel" aria-labelledby="waits-h">
+        <div class="panel-head"><svg class="i i-14"><use href="#i-pause"/></svg><h2 id="waits-h">Waits</h2><span class="count">0</span><span class="end"><button class="btn ghost sm" type="button" aria-haspopup="dialog"><svg class="i i-14"><use href="#i-plus"/></svg>Add</button></span></div>
+        <p class="panel-foot" style="margin:0">It waits on nothing.</p>
+      </section>
+      <section class="panel o-glance" aria-label="At a glance">
+        <a class="glance-row" href="#prog-h"><svg class="i i-14"><use href="#i-claim"/></svg>Claims<span class="v">1 · this one since 09:20</span></a>
+        <a class="glance-row" href="#prog-h"><svg class="i i-14"><use href="#i-handoff"/></svg>Hand-off<span class="v">None yet</span></a>
+      </section>
+    </aside>
+  </div>
+</main>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: nobody holds it, with Claim">
+  <p class="mock-cap"><b>Nobody holds it.</b> The line says so and why it matters: it is active with no open wait, so it is in the ready lists of its assignee and the role of its last claim. <b>Claim…</b> sits on the line for anyone who may claim.</p>
+  <div class="screen-frame"><div class="page narrow">
+    <header class="t-head">
+      <h1 class="t-title">Address autocomplete on the delivery step</h1>
+      <div class="t-actions"><button class="btn primary" type="button">Move<svg class="i i-14"><use href="#i-chev-down"/></svg></button><button class="btn btn-icon" type="button" aria-label="More for PA-21"><svg class="i"><use href="#i-dots"/></svg></button></div>
+      <div class="hold-line unheld" role="group" aria-label="Claim">
+        <span class="holder none"><svg class="i" aria-hidden="true"><use href="#i-unclaim"/></svg><span class="hn">Nobody holds it</span></span>
+        <span class="meta">Active, waiting on nothing: in the ready lists of impl-3 and of implementer. Released by impl-3 50 min ago.</span>
+        <span class="acts"><button class="btn sm" type="button" aria-haspopup="dialog"><svg class="i i-14"><use href="#i-claim"/></svg>Claim…</button></span>
+      </div>
+    </header>
+  </div></div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: you hold it, with Release">
+  <p class="mock-cap"><b>You hold it.</b> A person’s claim lasts while their web session does, renewed by their writes, up to 8 hours, with no idle limit. <b>Release…</b> is on the line; releasing an active ticket goes with a hand-off, so the hand-off composer offers it too.</p>
+  <div class="screen-frame"><div class="page narrow">
+    <header class="t-head">
+      <h1 class="t-title">Discount field accepts trailing spaces</h1>
+      <div class="t-actions"><button class="btn primary" type="button">Move<svg class="i i-14"><use href="#i-chev-down"/></svg></button><button class="btn btn-icon" type="button" aria-label="More for PA-9"><svg class="i"><use href="#i-dots"/></svg></button></div>
+      <div class="hold-line" role="group" aria-label="Claim">
+        <span class="holder"><svg class="i" aria-hidden="true"><use href="#i-claim"/></svg><span class="hn">You hold it <span class="at">· web</span></span></span>
+        <span class="lease" title="7 of 8 hours left, renewed by your writes"><svg class="ring" viewBox="0 0 16 16" aria-hidden="true"><circle class="t" cx="8" cy="8" r="6"/><circle class="a" cx="8" cy="8" r="6" pathLength="100" stroke-dasharray="88 100"/></svg>7 h left</span>
+        <span class="meta">claimed 1 h ago · renewed by your writes</span>
+        <span class="acts"><button class="btn sm" type="button" aria-haspopup="dialog"><svg class="i i-14"><use href="#i-unclaim"/></svg>Release…</button></span>
+      </div>
+    </header>
+  </div></div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: Claim, Release, Take over, Break claim and Move, each confirmed">
+  <p class="mock-cap"><b>Each claim action is confirmed</b> and says what happens next, in a dialog. Take over and Break claim each need a reason and say what happens to the other holder; both are recorded, and the holder hears on its next call. Here lead takes over from impl-1, which has made no progress for 2 h 10 min, past the idle limit. Breaking a claim does not stop the work: anyone in the ready lists can claim it again, so the same confirmation can <b>add a wait</b>, which keeps it out of the ready lists until the wait closes. A person may move a ticket an agent holds; the confirmation says what the holder hears.</p>
+  <div class="inline-dialogs">
+    <div class="dialog" role="dialog" aria-labelledby="dc-h">
+      <div class="dialog-head"><svg class="i" aria-hidden="true"><use href="#i-claim"/></svg><h2 id="dc-h">Claim PA-21?</h2><button class="btn ghost btn-icon" type="button" aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div>
+      <div class="dialog-body">
+        <div class="what-happens"><b>What happens</b><ul><li>You hold it while your session lasts, renewed each time you write, up to 8 hours.</li><li>No agent moves it, edits its summary or hands it off while you hold it; people still can, and you are told when they do. Anyone can add notes, questions and evidence.</li><li>It leaves the ready lists of impl-3 and implementer.</li></ul></div>
+      </div>
+      <div class="dialog-foot"><button class="btn ghost" type="button">Cancel</button><button class="btn primary" type="button">Claim</button></div>
+    </div>
+    <div class="dialog" role="dialog" aria-labelledby="dr-h">
+      <div class="dialog-head"><svg class="i" aria-hidden="true"><use href="#i-unclaim"/></svg><h2 id="dr-h">Release PA-9?</h2><button class="btn ghost btn-icon" type="button" aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div>
+      <div class="dialog-body">
+        <div class="what-happens"><b>What happens</b><ul><li>Nobody holds it. It stays in Doing.</li><li>Your hand-off of 10 min ago tells the next holder where you stopped.</li><li>It joins the ready lists of lead and implementer, after the work they hold and parked work coming back to them.</li></ul></div>
+        <p class="hint">No hand-off yet? Release it from the hand-off composer, which writes one first.</p>
+      </div>
+      <div class="dialog-foot"><button class="btn ghost" type="button">Cancel</button><button class="btn primary" type="button">Release</button></div>
+    </div>
+    <div class="dialog" role="dialog" aria-labelledby="dt-h">
+      <div class="dialog-head"><svg class="i" aria-hidden="true"><use href="#i-swap"/></svg><h2 id="dt-h">Take over PA-16 from <span class="nw">impl-1</span>?</h2><button class="btn ghost btn-icon" type="button" aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div>
+      <div class="dialog-body">
+        <p class="from">impl-1 · box-b has made no progress for 2 h 10 min, past the 2 h idle limit (idle holder), and has stopped renewing: its lease has 3 min left. So this takeover is not forced.</p>
+        <div class="what-happens"><b>What happens to impl-1</b><ul><li>Its claim ends now, recorded with your reason.</li><li>It is told on its next call that it lost the claim; from then on its moves, summary edits and hand-offs on PA-16 are refused. Its notes stay.</li><li>Its 2 open items stay with the ticket; settle or move them in your hand-off.</li></ul><b>Then</b><ul><li>You hold PA-16 while your session lasts, renewed by your writes, up to 8 hours.</li></ul></div>
+        <label class="field"><span class="lbl">Reason</span><textarea class="textarea" rows="2">No progress since 13:10; I will finish the email wording.</textarea><span class="hint">Required. impl-1 and its owner see it.</span></label>
+      </div>
+      <div class="dialog-foot"><button class="btn ghost" type="button">Cancel</button><button class="btn primary" type="button">Take over</button></div>
+    </div>
+    <div class="dialog" role="dialog" aria-labelledby="db-h">
+      <div class="dialog-head"><svg class="i" aria-hidden="true"><use href="#i-ban"/></svg><h2 id="db-h">Break <span class="nw">impl-1’s</span> claim on PA-16?</h2><button class="btn ghost btn-icon" type="button" aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div>
+      <div class="dialog-body">
+        <div class="what-happens"><b>What happens to impl-1</b><ul><li>Its claim ends now, recorded with your reason; nobody takes it.</li><li>It is told on its next call that its claim was broken; its moves, summary edits and hand-offs on PA-16 are refused from then on. Its notes and open items stay.</li></ul><b>Then</b><ul><li>Nobody holds PA-16. It stays in Doing, unheld. Without a wait it is in the ready lists of impl-1, lead and implementer, and any of them can claim it again now.</li></ul></div>
+        <label class="field"><span class="lbl">Reason</span><textarea class="textarea" rows="2">impl-1 has stalled on the receipt template; the next implementer starts from its notes.</textarea><span class="hint">Required. impl-1 and its owner see it.</span></label>
+        <div class="add-wait">
+          <label class="check"><input type="checkbox" checked><span class="box"></span><span>Add a wait, so the work stops too</span></label>
+          <label class="field"><span class="lbl">It waits for</span><input class="input" type="text" value="support’s wording for the receipt"></label>
+          <label class="field"><span class="lbl">Why</span><input class="input" type="text" value="The receipt’s words are support’s call."></label>
+          <p class="hint">Optional. With a wait, PA-16 leaves the ready lists until the wait closes, so nobody claims it before then.</p>
+        </div>
+      </div>
+      <div class="dialog-foot"><button class="btn ghost" type="button">Cancel</button><button class="btn danger-fill" type="button">Break claim and add the wait</button></div>
+    </div>
+    <div class="dialog" role="dialog" aria-labelledby="dm-h">
+      <div class="dialog-head"><svg class="i" aria-hidden="true"><use href="#i-swap"/></svg><h2 id="dm-h">Move PA-19 to In review?</h2><button class="btn ghost btn-icon" type="button" aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div>
+      <div class="dialog-body">
+        <div class="what-happens"><b>What happens</b><ul><li>impl-2 holds it; it is told you moved it, and its claim ends if the move leaves the active states.</li><li>In review is not an active state, so impl-2’s claim ends, and its notes and items stay.</li></ul></div>
+      </div>
+      <div class="dialog-foot"><button class="btn ghost" type="button">Cancel</button><button class="btn primary" type="button">Move to In review</button></div>
+    </div>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: a forced takeover of a holder still renewing, as ops sees it">
+  <p class="mock-cap"><b>A forced takeover.</b> ops, a person, takes over <span class="key">PA-19</span> while impl-2 is still renewing its lease. That is allowed, but forced: the dialog says so in the danger’s tone, a reason is required, and the takeover is recorded as forced and lands in Check for lead, who answers for impl-2, as forced. If the claim changes while the dialog is open (<code>claim_changed</code>), the dialog shows what changed and asks again, keeping the reason.</p>
+  <div class="inline-dialogs">
+    <div class="dialog" role="dialog" aria-labelledby="df-h">
+      <div class="dialog-head"><svg class="i" aria-hidden="true"><use href="#i-swap"/></svg><h2 id="df-h">Take over PA-19 from <span class="nw">impl-2</span>?</h2><button class="btn ghost btn-icon" type="button" aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div>
+      <div class="dialog-body">
+        <div class="notice danger forced" role="note"><svg class="i"><use href="#i-warning"/></svg><div class="notice-body"><p><b>impl-2 is still renewing:</b> it renewed its lease 1 min ago and reported progress 4 min ago. Taking over now is forced, and lead, who answers for impl-2, sees it in Check.</p></div></div>
+        <div class="what-happens"><b>What happens to impl-2</b><ul><li>Its claim ends now, recorded as forced, with your reason.</li><li>It is told on its next call; from then on its moves, summary edits and hand-offs on <span class="key">PA-19</span> are refused. Its notes and items stay.</li></ul><b>Then</b><ul><li class="as-who"><span class="av av-20 person">O</span><span>You, ops, hold <span class="key">PA-19</span> while your session lasts, renewed by your writes, up to 8 hours.</span></li></ul></div>
+        <label class="field"><span class="lbl">Reason</span><textarea class="textarea" rows="2">The balance row ships in today’s release; I am finishing it by hand.</textarea><span class="hint">Required. impl-2 and lead see it.</span></label>
+      </div>
+      <div class="dialog-foot"><button class="btn ghost" type="button">Cancel</button><button class="btn danger-fill" type="button">Take over, forced</button></div>
+    </div>
+    <div class="dialog" role="dialog" aria-labelledby="dx-h">
+      <div class="dialog-head"><svg class="i" aria-hidden="true"><use href="#i-swap"/></svg><h2 id="dx-h">Take over PA-19 from <span class="nw">impl-2</span>?</h2><button class="btn ghost btn-icon" type="button" aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div>
+      <div class="dialog-body">
+        <div class="notice warning" role="alert"><svg class="i"><use href="#i-info"/></svg><div class="notice-body"><p><b>The claim changed while this was open.</b> impl-2 reported progress at 14:41: “Balance row renders with two cards; moving it to review next.” Its lease was renewed. Read it, then take over or cancel.</p></div></div>
+        <div class="what-happens"><b>Still forced</b><ul><li>impl-2’s claim ends now, recorded as forced, with your reason; lead sees it in Check.</li></ul></div>
+        <label class="field"><span class="lbl">Reason</span><textarea class="textarea" rows="2">The balance row ships in today’s release; I am finishing it by hand.</textarea><span class="hint">Kept from before. impl-2 and lead see it.</span></label>
+      </div>
+      <div class="dialog-foot"><button class="btn ghost" type="button">Cancel</button><button class="btn danger-fill" type="button">Take over, forced</button></div>
+    </div>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: handing off, then Release">
+  <p class="mock-cap"><b>The hand-off composer</b> (2d) ends with what happens to your claim: <b>Keep holding</b>, <b>Release</b> or <b>Park</b>. Park is off while the ticket waits on nothing, and says so. The ready line names who picks it up next, in the ready list’s order: work a session holds, then parked work coming back, then other ready work.</p>
+  <div class="screen-frame"><div class="page narrow">
+    <div class="panel composer-card hand-off" role="group" aria-labelledby="ho-h">
+      <p class="h2-like" id="ho-h">Hand off PA-9</p>
+      <label class="field"><span class="lbl">Stopped at</span><textarea class="textarea" rows="2">The field trims spaces on blur; the test covers paste and typing.</textarea><span class="hint">What is done and where it stopped. 336 of 400 left.</span></label>
+      <label class="field"><span class="lbl">Next steps (optional)</span><textarea class="textarea" rows="2">Check the same field on the phone layout, then review.</textarea></label>
+      <p class="h3-like" id="ho-items">Your open items · 1</p>
+      <ul class="settle" aria-labelledby="ho-items">
+        <li class="settle-row"><span class="settle-t">Trim spaces in the discount field</span>
+          <fieldset class="seg"><legend class="sr-only">Trim spaces in the discount field</legend><label><input type="radio" name="s1">Keep</label><label><input type="radio" name="s1" checked>Done</label><label><input type="radio" name="s1">Drop</label><label><input type="radio" name="s1">Move</label></fieldset></li>
+      </ul>
+      <div class="after-row">
+        <p class="h3-like" id="ho-after">Your claim, after the hand-off</p>
+        <fieldset class="seg" aria-labelledby="ho-after" aria-describedby="park-why"><legend class="sr-only">Your claim, after the hand-off</legend><label><input type="radio" name="a1">Keep holding</label><label><input type="radio" name="a1" checked>Release</label><label aria-disabled="true"><input type="radio" name="a1" disabled>Park</label></fieldset>
+        <p class="hint" id="park-why">Park needs an open wait: PA-9 waits on nothing. Add a wait to park it.</p>
+        <p class="ready-next"><svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg><span><b>Who picks it up:</b> nobody holds it after this. It is in Doing and waits on nothing, so lead and any agent acting as implementer find it in their ready list, after the work they hold and parked work coming back to them.</span></p>
+      </div>
+      <div class="composer-bar"><p class="one-cmd">One command: your items, the hand-off, then the release. If one part is refused, none is stored.</p><button class="btn ghost" type="button">Cancel</button><button class="btn primary" type="button">Hand off and release</button></div>
+    </div>
+  </div></div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: handing off, then Park with an open wait">
+  <p class="mock-cap"><b>Parking</b> with an open wait: the claim ends, the ticket keeps its state while it waits, and when the wait closes it comes back to the ready list of the role it was parked in, ahead of other ready work (ruling 20).</p>
+  <div class="screen-frame"><div class="page narrow">
+    <div class="panel composer-card hand-off" role="group" aria-labelledby="hp-h">
+      <p class="h2-like" id="hp-h">Hand off PA-24</p>
+      <div class="after-row">
+        <p class="h3-like" id="hp-after">Your claim, after the hand-off</p>
+        <fieldset class="seg" aria-labelledby="hp-after"><legend class="sr-only">Your claim, after the hand-off</legend><label><input type="radio" name="a2">Keep holding</label><label><input type="radio" name="a2">Release</label><label><input type="radio" name="a2" checked>Park</label></fieldset>
+        <p class="ready-next"><svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg><span><b>Who picks it up:</b> implementer, the role you park it in. It stays in Doing, parked on <span class="key">PA-D9</span>, “Which refunds pay back a gift card?”. When <span class="key">PA-D9</span> is answered it comes back to implementer’s ready list, after the work each session holds and ahead of other ready work, so you or any agent acting as implementer can claim it; until then it is in nobody’s.</span></p>
+      </div>
+      <div class="composer-bar"><p class="one-cmd">One command: your items, the hand-off, then the park.</p><button class="btn ghost" type="button">Cancel</button><button class="btn primary" type="button">Hand off and park</button></div>
+    </div>
+  </div></div>
+</section>
+</body>
+</html>

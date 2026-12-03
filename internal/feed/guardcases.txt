@@ -1,0 +1,160 @@
+# Guard cases for the feed (event.read): each guard switched off, and the
+# test that must then fail. scripts/guard-check.sh discovers this file.
+#
+# TEST names the test and any subtest below the engine: TestX/sub runs
+# TestX/<engine>/sub.
+#
+# EXPECT ENGINE GUARDS PACKAGE TEST
+
+# A3: a long-poll rechecks its credential while it waits, so ending a
+# session or revoking a connection closes it within 1 s with the 401 plan
+# section 4 names, and it returns no event committed after the end.
+fail sqlite feed_auth ./internal/feed TestLongPollEndsWithSession/session.end
+fail sqlite feed_auth ./internal/feed TestLongPollEndsWithSession/connection.revoke/session_token
+fail sqlite feed_auth ./internal/feed TestLongPollEndsWithSession/connection.revoke/connection_token
+fail sqlite feed_auth ./internal/feed TestLongPollEndsWithSession/web_session
+fail postgres feed_auth ./internal/feed TestLongPollEndsWithSession/session.end
+fail postgres feed_auth ./internal/feed TestLongPollEndsWithSession/connection.revoke/session_token
+fail postgres feed_auth ./internal/feed TestLongPollEndsWithSession/connection.revoke/connection_token
+fail postgres feed_auth ./internal/feed TestLongPollEndsWithSession/web_session
+
+# A page read after a wait is rechecked after the read: a session that ends
+# between the wake-up's recheck and the read gets 401, not the events
+# committed after its end.
+fail sqlite feed_auth_after_read ./internal/feed TestLongPollNeverReturnsEventsAfterEnd
+fail postgres feed_auth_after_read ./internal/feed TestLongPollNeverReturnsEventsAfterEnd
+
+# A9: head_seq is read with the events, never the lagging watermark alone.
+fail sqlite feed_head ./internal/feed TestHeadSeqNeverBehindCursor
+fail postgres feed_head ./internal/feed TestHeadSeqNeverBehindCursor
+
+# Design 2.2: the token's workspace list limits what it reads. Core's stage
+# 2a checks it too, from the identifier's Actor.Workspaces; the test's
+# identifier, like the API harness's stand-in, leaves that empty, so the
+# feed's own check is what refuses here, and what closes a waiting poll
+# when a token is narrowed.
+fail sqlite feed_scope ./internal/feed TestFeedScope/token_lists_other_workspaces
+fail sqlite feed_scope ./internal/feed TestFeedScope/token_narrowed_while_waiting
+fail postgres feed_scope ./internal/feed TestFeedScope/token_lists_other_workspaces
+fail postgres feed_scope ./internal/feed TestFeedScope/token_narrowed_while_waiting
+
+# Membership is checked by core as well: at stage 2a (preauth_scope) before
+# the feed runs, and in ReadCmd.Recheck (role_recheck) while it waits. With
+# the feed's check alone off, core still refuses; with both off, the read
+# passes.
+pass sqlite feed_scope ./internal/feed TestFeedScope/not_a_member
+fail sqlite feed_scope,preauth_scope ./internal/feed TestFeedScope/not_a_member
+fail postgres feed_scope,preauth_scope ./internal/feed TestFeedScope/not_a_member
+fail sqlite feed_scope,role_recheck ./internal/feed TestFeedScope/member_removed_while_waiting
+fail postgres feed_scope,role_recheck ./internal/feed TestFeedScope/member_removed_while_waiting
+
+# A13: at most 4 long-polls per credential and 16 per actor.
+fail sqlite poll_limit ./internal/feed TestFifthLongPollRateLimited/credential
+fail sqlite poll_limit ./internal/feed TestFifthLongPollRateLimited/actor
+fail postgres poll_limit ./internal/feed TestFifthLongPollRateLimited/credential
+fail postgres poll_limit ./internal/feed TestFifthLongPollRateLimited/actor
+
+# A shutdown ends every open long-poll with its empty page.
+fail sqlite feed_drain ./internal/feed TestShutdownEndsLongPolls
+fail postgres feed_drain ./internal/feed TestShutdownEndsLongPolls
+
+# A9: no lost wake-ups. The guard is the watermark's; this is the same
+# behaviour through event.read.
+fail sqlite feed_wake ./internal/feed TestLongPollCommitBetweenReadAndWait
+fail postgres feed_wake ./internal/feed TestLongPollCommitBetweenReadAndWait
+
+# Through the app, with the real identifier: an admin of PA alone revokes a
+# connection that also lists PB, which drops PA from the connection's tokens (A3),
+# and a poll on PA closes with the 404 of an unknown key. The identifier's
+# recheck refreshes the token's workspace list, so core's recheck closes it
+# as well as the feed's own check; with both off it stays open.
+pass sqlite feed_scope ./internal/feed TestEventReadThroughApp/admin_revoke_narrows_polls
+pass sqlite role_recheck ./internal/feed TestEventReadThroughApp/admin_revoke_narrows_polls
+fail sqlite feed_scope,role_recheck ./internal/feed TestEventReadThroughApp/admin_revoke_narrows_polls
+fail postgres feed_scope,role_recheck ./internal/feed TestEventReadThroughApp/admin_revoke_narrows_polls
+
+# The module's Stop, before the store closes, ends every long-poll too.
+fail sqlite feed_drain ./internal/feed TestModuleStopEndsLongPolls
+fail postgres feed_drain ./internal/feed TestModuleStopEndsLongPolls
+
+# C2, slice 1 ruling R14: a page stops at 16 KB as well as at its limit,
+# keeping at least one event; has_more and next_after carry on from the last
+# event it holds. At every identity limit 50 compact events are 20,270
+# bytes, so the guard off sends them in one page over the budget.
+fail sqlite page_bytes ./internal/feed TestFeedPageAtIdentityLimits
+fail postgres page_bytes ./internal/feed TestFeedPageAtIdentityLimits
+
+# Slice 2b (plan section 2; A9): a compact decision.answered,
+# decision.recorded or decision.defaulted event carries the answer as data,
+# byte for byte, without full=true.
+fail sqlite verbatim_feed ./internal/feed TestCompactAnswerEventsVerbatim
+fail postgres verbatim_feed ./internal/feed TestCompactAnswerEventsVerbatim
+
+# A decision's events name it by its key (PA-D1), not its id.
+fail sqlite feed_decision_key ./internal/feed TestDecisionEventsNamedByKey
+fail postgres feed_decision_key ./internal/feed TestDecisionEventsNamedByKey
+
+# An answer at its limits is an event over 16 KB, which fills a page alone:
+# without its data there is nothing to fill it, and without the byte cut
+# the first page holds all four events.
+fail sqlite verbatim_feed ./internal/feed TestAnswerAtLimitsFillsPageAlone
+fail postgres verbatim_feed ./internal/feed TestAnswerAtLimitsFillsPageAlone
+fail sqlite page_bytes ./internal/feed TestAnswerAtLimitsFillsPageAlone
+fail postgres page_bytes ./internal/feed TestAnswerAtLimitsFillsPageAlone
+
+# G5 (hosting step): the server's --max-poll-wait caps every long-poll, which
+# then answers the empty page, as a wait that ran out does: event.read's and
+# event.list's (slice 2c plan, section 2).
+fail sqlite poll_wait_cap ./internal/feed TestPollWaitCapped
+fail postgres poll_wait_cap ./internal/feed TestPollWaitCapped
+
+# Slice 2c (plan sections 2 and 7): event.list holds one long-poll across the
+# caller's workspaces, reading a workspace its after leaves out from its head.
+fail sqlite event_list ./internal/feed TestEventListAcrossWorkspaces
+fail postgres event_list ./internal/feed TestEventListAcrossWorkspaces
+
+# addressed_to=me keeps only the events whose stamped audience names the
+# caller, its roles, or any human for a person.
+fail sqlite addressed_to ./internal/feed TestAddressedToMe
+fail postgres addressed_to ./internal/feed TestAddressedToMe
+
+# decision=, actor_kind= and exclude_self= narrow a read, so a filtered
+# long-poll holds until a matching event.
+fail sqlite feed_filters ./internal/feed TestFeedFilters
+fail postgres feed_filters ./internal/feed TestFeedFilters
+
+# R93, hardened: a long-poll held for a session marks it seen while it
+# waits, on event.read and event.list.
+fail sqlite held_poll_seen ./internal/feed TestHeldPollKeepsSessionSeen
+fail postgres held_poll_seen ./internal/feed TestHeldPollKeepsSessionSeen
+# A long-poll records that its session listened, at its start and while held.
+fail sqlite held_poll_listened ./internal/feed TestHeldPollListens
+fail postgres held_poll_listened ./internal/feed TestHeldPollListens
+fail sqlite seen_seq ./internal/feed TestSeenSeqOnlyWidens
+fail postgres seen_seq ./internal/feed TestSeenSeqOnlyWidens
+
+# event.stream (ruling 15; appendix A9): Last-Event-ID resumes, the first
+# read answers at once, a stopped feed closes the stream, and the long-poll's
+# recheck closes it within 1 s of a session's end.
+fail sqlite stream_resume ./internal/feed TestEventStream/frames_and_resume
+fail postgres stream_resume ./internal/feed TestEventStream/frames_and_resume
+fail sqlite stream_stop ./internal/feed TestEventStream/stop_closes_stream
+fail postgres stream_stop ./internal/feed TestEventStream/stop_closes_stream
+fail sqlite stream_open ./internal/feed TestEventStreamEndsWithSession
+fail postgres stream_open ./internal/feed TestEventStreamEndsWithSession
+fail sqlite feed_auth ./internal/feed TestEventStreamEndsWithSession
+fail postgres feed_auth ./internal/feed TestEventStreamEndsWithSession
+
+# S6: SSE and long-poll clients get the same bytes; a resumed stream starts
+# after its Last-Event-ID (plan section 7's sse_resume), and a revocation
+# closes the stream within 1 s (its sse_revoke).
+fail sqlite stream_resume ./internal/feed TestSSEMatchesLongPoll
+fail postgres stream_resume ./internal/feed TestSSEMatchesLongPoll
+fail sqlite feed_auth ./internal/feed TestSSEMatchesLongPoll
+fail postgres feed_auth ./internal/feed TestSSEMatchesLongPoll
+
+# R253: a proposal's events carry its key, operation, state and proposer,
+# never what it proposes or why, so a member without a move's role learns
+# from the feed only that the proposal exists.
+fail sqlite feed_proposal_body ./internal/proposal TestProposalEventsCarryNoBody
+fail postgres feed_proposal_body ./internal/proposal TestProposalEventsCarryNoBody

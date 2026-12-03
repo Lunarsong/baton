@@ -1,0 +1,149 @@
+/* Finished (BAT-249, C's list): the intro, then one card of rows by day. */
+.intro {
+  margin: 0 0 var(--space-4, 16px);
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.table {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.head,
+.row,
+.day {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) 130px 220px 150px 130px;
+  align-items: center;
+  column-gap: 12px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.head {
+  min-height: 42px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.day {
+  min-height: 36px;
+  font-size: 13px;
+  font-weight: 600;
+  background: var(--surface-sunken, var(--bg));
+}
+
+.dayName {
+  grid-column: 2 / -1;
+}
+
+.row {
+  min-height: 62px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+  font-size: 14px;
+}
+
+.pickCol {
+  display: flex;
+  align-items: center;
+}
+
+.tk {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.key {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 13px;
+  color: var(--text-muted);
+  text-decoration: none;
+}
+
+.key:hover,
+.key:focus-visible {
+  text-decoration: underline;
+}
+
+.title {
+  color: var(--text);
+}
+
+.sub {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.by {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.review {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.act {
+  display: flex;
+  justify-content: flex-start;
+}
+
+.foot {
+  margin: 0;
+  padding: 12px 14px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.empty {
+  margin: 0;
+  padding: 16px 14px;
+  color: var(--text-muted);
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (max-width: 699px) {
+  .head,
+  .row,
+  .day {
+    /* Fixed tracks: each row is its own grid, so auto ones would put the
+       header's Now over the action column. */
+    grid-template-columns: 28px minmax(0, 1fr) 96px 88px;
+    column-gap: 8px;
+    padding: 0 10px;
+  }
+
+  .row {
+    align-items: center;
+  }
+}

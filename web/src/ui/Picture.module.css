@@ -1,0 +1,298 @@
+/* Thumbnail and PictureStrip (slice-4.css's .pic-shot, .pic-fr, .pic-cap and
+   .pic-strip). A picture is shown as it was taken: no coloured frame, no
+   shadow and no animation on it (R110, R122). Its size is the kit's one
+   value, --pic-w × --pic-h (R148): 128 × 80 on a desktop, 112 × 70 on a
+   phone; the small one is --pic-sm-w × --pic-sm-h. */
+
+.shot {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  width: var(--pic-w);
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: zoom-in;
+}
+.fr {
+  position: relative;
+  display: block;
+  width: var(--pic-w);
+  height: var(--pic-h);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  overflow: hidden;
+}
+/* A tall picture fills the frame's width from its top; the viewer shows it whole. */
+.fr > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+}
+.shot:hover .fr {
+  border-color: var(--border-strong);
+}
+.shot:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+/* A caption names the view in up to 24 characters, and wraps to a second
+   line rather than being cut. */
+.cap {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: 12.5px;
+  line-height: 17px;
+  font-weight: 650;
+}
+.shot:hover .cap {
+  color: var(--text);
+}
+
+/* "+N": the pictures past the fourth; it opens the viewer at the first of them. */
+.more,
+.more .fr {
+  width: 72px;
+}
+.more .fr {
+  display: grid;
+  place-items: center;
+  color: var(--text);
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 800;
+}
+
+/* A picture that cannot show keeps its place and size, so nothing moves. */
+.off {
+  cursor: default;
+}
+.off .fr {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 2px;
+  padding: 0 6px;
+  border-style: dashed;
+  border-color: var(--border-strong);
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: 12.5px;
+  line-height: 16px;
+  font-weight: 750;
+  text-align: center;
+}
+.off .fr small {
+  font-size: 11.5px;
+  line-height: 15px;
+  font-weight: 600;
+}
+a.off {
+  cursor: pointer;
+}
+a.off .cap {
+  color: var(--accent);
+  font-weight: 750;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  text-underline-offset: 3px;
+}
+
+/* The small one: the Links', an answer's, a raise form's. */
+.sm,
+.sm .fr {
+  width: var(--pic-sm-w);
+}
+.sm .fr {
+  height: var(--pic-sm-h);
+}
+
+/* The strip: one Tab stop, ← and → move along it. */
+.strip {
+  display: flex;
+  gap: 10px;
+  min-width: 0;
+  margin: -3px;
+  padding: 3px;
+  list-style: none;
+  overflow-x: auto;
+}
+.strip > li {
+  flex: none;
+  display: flex;
+}
+
+/* The one-line image chip: the ticket's clamped description and a
+   decision's context. 32 pixels tall with a mouse, 44 on a phone or touch.
+   The line that holds a chip grows to fit it, so chips that wrap never
+   cover the line above or each other. A long caption is cut at the line's
+   end; the chip's hover text and spoken name hold it whole. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  height: 32px;
+  margin: 2px 0;
+  padding: 0 12px 0 3px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 700;
+  vertical-align: middle;
+  cursor: zoom-in;
+}
+.chip:hover {
+  border-color: var(--border-strong);
+}
+.chip .fr {
+  flex: none;
+  width: 40px;
+  height: 25px;
+  border-radius: 999px 4px 4px 999px;
+}
+.chip .t {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.chip.chipOff {
+  cursor: default;
+  color: var(--text-muted);
+  border-style: dashed;
+}
+
+/* A picture open in place (R473; bat9 ask 3, A): its chip or thumbnail
+   marked open, and the picture at the column's width after its line, a
+   tall one cut at its top with a fade until Show all of it. */
+.opened {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.opened[hidden] {
+  display: none;
+}
+.slot {
+  display: block;
+}
+.fig {
+  margin: 10px 0 12px;
+  border: 1px solid var(--border-strong, var(--border));
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--surface);
+}
+.crop {
+  position: relative;
+}
+.crop.cut {
+  max-height: 520px;
+  overflow: hidden;
+}
+.crop img {
+  display: block;
+  width: 100%;
+  height: auto;
+  cursor: zoom-out;
+}
+.crop.fade::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 70px;
+  background: linear-gradient(transparent, var(--surface));
+  pointer-events: none;
+}
+.fig figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: center;
+  padding: 8px 12px;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 600;
+}
+.fig figcaption b {
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.bt {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--border-strong, var(--border));
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.bt.full {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.bt:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@media (max-width: 699px) {
+  .crop.cut {
+    max-height: 420px;
+  }
+}
+@media (max-width: 699px), (pointer: coarse) {
+  .bt {
+    min-width: 44px;
+    height: 44px;
+  }
+  .strip {
+    gap: 8px;
+    margin-right: 0;
+    padding-right: 14px;
+    scroll-snap-type: x proximity;
+    scroll-padding-left: 3px;
+    scrollbar-width: none;
+  }
+  .strip::-webkit-scrollbar {
+    display: none;
+  }
+  .strip > li {
+    scroll-snap-align: start;
+  }
+  .more,
+  .more .fr {
+    width: 64px;
+  }
+}
+
+@media (max-width: 699px), (pointer: coarse) {
+  .chip {
+    height: 44px;
+  }
+}

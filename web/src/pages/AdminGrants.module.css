@@ -1,0 +1,134 @@
+/* Grants: Team's panels and connection cards (team.html's .panel and
+   .panel.conn), as the written layouts' "Grants" has them. */
+
+/* The switch with its line, on a panel. */
+.switchPanel {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--elev-1);
+}
+
+.switchPanel > div {
+  margin: 0;
+}
+
+/* A grant as team.html's connection card: --elev-1 at radius 12, padding
+   14 16. */
+.card {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  padding: 14px var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--elev-1);
+  overflow-wrap: anywhere;
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.headText {
+  min-width: 0;
+}
+
+/* The agent's handle at 800, as the card's host; what it may do muted. */
+.title {
+  margin: 0;
+  font-size: var(--text-md);
+  line-height: var(--line);
+  font-weight: 800;
+}
+
+.title > strong {
+  font-weight: inherit;
+}
+
+.muted {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+/* team.html's .lines: muted at 13.5 / 20. */
+.line {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13.5px;
+  line-height: 20px;
+}
+
+/* Its limits (the blend's .facts-dl): a name column at 650, muted, then
+   the value, at 14 / 20. */
+.facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.facts > div {
+  display: contents;
+}
+
+.facts dt {
+  color: var(--text-muted);
+  font-weight: 650;
+}
+
+.facts dd {
+  margin: 0;
+  min-width: 0;
+}
+
+.perms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+/* The card's eyebrow (team.html's .eyebrow at 12.5 / 18 and 750, muted). */
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-1) 0 0;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  line-height: var(--line-sm);
+  font-weight: 750;
+}
+
+.uses {
+  margin: 0;
+  padding-left: var(--space-4);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+@media (max-width: 699px) {
+  .facts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .facts dd {
+    margin-bottom: var(--space-2);
+  }
+}
+
+/* Revoke, as Team's Disconnect: the danger's words on no frame or ground
+   until pointed at. */
+.quietDanger:not(:hover) {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}

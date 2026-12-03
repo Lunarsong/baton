@@ -1,0 +1,205 @@
+/* Docs (docs.html), from design-docs.css's documents list with the theme's
+ * tokens: the head's title, the search and filter chips, one list whose
+ * rows are a title with its first line, then Arc, Author, Comments and
+ * Changed, and the sections needing an update on a line of their own, in
+ * words beside the warning mark. Below 1,000 pixels a row keeps its title,
+ * its comments and when it changed; the arc and author fold away. */
+.title {
+  font-size: 28px;
+  line-height: 34px;
+  font-weight: 850;
+  letter-spacing: -0.01em;
+}
+
+/* Above the list, so a filter's menu opens over the rows. */
+.tools {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin-bottom: 14px;
+}
+.search {
+  flex: 1 1 240px;
+  max-width: 360px;
+}
+/* The filters are the blend's quiet chips: a pill, its words muted until one is on. */
+.chip {
+  border-radius: var(--radius-pill);
+  font-weight: 650;
+}
+.chip svg {
+  width: 14px;
+  height: 14px;
+}
+
+.list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  overflow: hidden;
+}
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 150px 130px 150px 110px;
+  gap: 4px 16px;
+  align-items: center;
+  min-height: 44px;
+  padding: 12px 16px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text);
+  text-decoration: none;
+}
+a.row:hover {
+  background: var(--row-hover);
+}
+a.row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.headrow {
+  padding-top: 8px;
+  padding-bottom: 8px;
+  min-height: 0;
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 800;
+}
+.tt {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.tt b {
+  font-weight: 800;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tt span {
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 18px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dc {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.dc svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+.upd {
+  color: var(--text);
+  font-weight: 700;
+}
+.upd svg {
+  color: var(--warning);
+}
+
+/* No documents yet: what a document is for, centred (docs.html, view 4). */
+/* blend.css's .empty, as docs.html draws it: a dashed box on the surface. */
+.empty {
+  display: grid;
+  gap: 4px;
+  max-width: 560px;
+  margin: 24px auto;
+  padding: 18px 20px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 14px;
+  line-height: 20px;
+  text-align: center;
+}
+.empty svg {
+  width: 20px;
+  height: 20px;
+  color: var(--text-muted);
+}
+.emptyTitle {
+  margin: 8px 0 4px;
+  font-weight: 850;
+  font-size: 17px;
+}
+.emptyText {
+  margin: 0 0 14px;
+  color: var(--text-muted);
+}
+
+.none {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 8px 0;
+  color: var(--text-muted);
+}
+.more {
+  margin: 10px 0 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+/* On a phone a filter's menu drops under the whole tools row, its width:
+ * under its own chip it would run off the screen's right edge. */
+@media (max-width: 699px) {
+  .tools .chipBox {
+    position: static;
+  }
+  .tools .menu {
+    left: 0;
+    right: 0;
+    max-width: none;
+  }
+}
+
+@media (max-width: 999px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .headrow,
+  .arc,
+  .by {
+    display: none;
+  }
+  .when {
+    grid-column: 1;
+  }
+  .cmts {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .upd {
+    grid-column: 1 / -1;
+  }
+}
+/* The empty state's New document (docs.html, view 4). */
+.emptyActs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.empty .emptyActs svg {
+  width: 14px;
+  height: 14px;
+  color: inherit;
+}

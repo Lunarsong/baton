@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decide on a phone · Blend</title>
+<script src="switcher.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Nunito+Sans:ital,opsz,wght@0,6..12,400..900;1,6..12,400..600&display=swap">
+<link rel="stylesheet" href="palettes/a.css">
+<link rel="stylesheet" href="palettes/b.css">
+<link rel="stylesheet" href="palettes/c.css">
+<link rel="stylesheet" href="palettes/d.css">
+<link rel="stylesheet" href="palettes/f.css">
+<link rel="stylesheet" href="palettes/g.css">
+<link rel="stylesheet" href="palettes/warm.css">
+<link rel="stylesheet" href="blend.css">
+<meta name="description" content="Decide on a phone, 390 by 844, in the blend: the Answer tab with a choice sending, each option's explanation and the context open, the same card once sent with its Next, the Ratify and Approve tabs, an empty tab that says where the work is, and the Decided tab.">
+<style>
+  /* The mock-up's stage: notes, then the phone screens, wrapping. The frame
+     and the notes are the mock-up's, not Baton's: the notes are in the
+     system font. */
+  .stage { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 40px; padding: 32px 32px 64px; }
+  .mock-notes { width: 280px; flex: none; padding-top: 34px; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 14px; line-height: 20px; color: var(--text-muted); }
+  .mock-notes h1 { margin-bottom: 8px; font-family: inherit; font-size: 18px; line-height: 24px; font-weight: 650; color: var(--text); }
+  .mock-notes ul { margin: 12px 0 0; padding-left: 18px; display: grid; gap: 8px; }
+  .mock-notes b { color: var(--text); font-weight: 600; }
+  .device { flex: none; margin: 0; }
+  .mock-cap { margin: 0 0 10px; padding-left: 12px; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 13px; line-height: 20px; color: var(--text-muted); }
+  .frame { padding: 9px; border: 1px solid var(--border-strong); border-radius: 52px; background: var(--surface-3); box-shadow: var(--elev-3); }
+  .screen { position: relative; display: flex; flex-direction: column; width: 390px; height: 844px; overflow: hidden; border-radius: 43px; background: var(--bg); color: var(--text); }
+
+  /* The phone's own bar: the mark, the tile, Decide, the menu. */
+  .pbar { flex: none; display: flex; align-items: center; gap: 4px; height: 60px; padding: 8px 8px 0 10px; border-bottom: 1px solid var(--border); background: var(--surface); }
+  .pbar .brand { width: 44px; justify-content: center; }
+  .pbar .ws { height: 44px; padding: 0 8px; }
+  .pbar .spacer { flex: 1; }
+
+  .pscroll { position: relative; flex: 1; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
+  .pscroll::-webkit-scrollbar { display: none; }
+  .pcontent { padding: 16px 16px 20px; }
+  .ptitle { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .ptitle h1 { font-size: 24px; line-height: 30px; }
+  .ptitle .live { margin-left: auto; }
+  .ptabs { display: flex; width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .ptabs .tab { flex: 1 0 auto; padding: 0 6px; gap: 6px; }
+  .ptabs .count { min-width: 20px; padding: 0 5px; }
+
+  .comment { margin-bottom: 4px; }
+  /* Past six lines, a phone folds the context behind Show all (R99). */
+  .why-body.folded { max-height: calc(6 * var(--line) + 24px); overflow: hidden; }
+  .show-all { width: auto; margin-top: 2px; }
+  .comment .textarea { min-height: 72px; }
+
+  /* The Decided tab: a list, each with its answer as given and who gave it. */
+  .dlist { overflow: hidden; }
+  .ditem { display: grid; gap: 6px; padding: 12px 16px 14px; border-top: 1px solid var(--border); }
+  .ditem:first-child { border-top: 0; }
+  .ditem-q { display: block; min-height: 44px; padding-top: 2px; color: var(--text); font-size: 15px; line-height: 21px; font-weight: 750; text-decoration: none; }
+  .ditem-q:hover { color: var(--text); text-decoration: underline; }
+  .ditem-q .key { margin-right: 6px; }
+  .dfoot { display: grid; gap: 10px; margin-top: 16px; }
+  .qtools { display: grid; gap: 10px; padding-top: 16px; }
+
+  /* On a phone the page is the screen: no frame, no notes. */
+  @media (max-width: 699px) {
+    .stage { display: block; padding: 0; }
+    .mock-notes { display: none; }
+    .device + .device { margin-top: 24px; }
+    .mock-cap { margin: 0; padding: 10px 16px; border-bottom: 1px dashed var(--border); }
+    /* The first screen starts at the top, so it fills the phone exactly. */
+    .device:first-of-type .mock-cap { display: none; }
+    .frame { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+    .screen { width: 100%; height: 844px; border-radius: 0; }
+    .pbar { height: 56px; padding-top: 0; }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-logo" viewBox="0 0 16 16"><path d="M5 11l6.5-6.5" style="stroke-width:2.2"/><circle cx="4.6" cy="11.4" r="1.5" style="fill:currentColor;stroke:none"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+    <symbol id="i-check" viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7"/></symbol>
+    <symbol id="i-warning" viewBox="0 0 16 16"><path d="M8 2l6.5 11.5h-13z"/><path d="M8 6.5v3M8 11.5v.01"/></symbol>
+    <symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 7.5v3.5M8 5v.01"/></symbol>
+    <symbol id="i-help" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M6.3 6.2a1.8 1.8 0 1 1 2.4 1.7c-.5.2-.7.6-.7 1.1v.3M8 11.5v.01"/></symbol>
+    <symbol id="i-question" viewBox="0 0 16 16"><path d="M2.5 4A1.5 1.5 0 0 1 4 2.5h8A1.5 1.5 0 0 1 13.5 4v6a1.5 1.5 0 0 1-1.5 1.5H7L4 14v-2.5A1.5 1.5 0 0 1 2.5 10z"/><path d="M6.7 5.6a1.4 1.4 0 0 1 2.7.5c0 .9-1.4 1-1.4 1.9M8 9.4v.01"/></symbol>
+    <symbol id="i-user" viewBox="0 0 16 16"><circle cx="8" cy="5.5" r="2.5"/><path d="M3 13.5c.8-2.5 2.7-3.5 5-3.5s4.2 1 5 3.5"/></symbol>
+    <symbol id="i-agent" viewBox="0 0 16 16"><rect x="3" y="5" width="10" height="8" rx="2"/><path d="M8 2.5V5M6 9h.01M10 9h.01"/></symbol>
+    <symbol id="i-host" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="8" rx="1.2"/><path d="M5.5 14h5M8 11v3"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 16 16"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 16 16"><path d="M6 3.5l4.5 4.5L6 12.5"/></symbol>
+    <symbol id="i-chev-down" viewBox="0 0 16 16"><path d="M3.5 6l4.5 4.5L12.5 6"/></symbol>
+    <symbol id="i-chev-up" viewBox="0 0 16 16"><path d="M3.5 10l4.5-4.5 4.5 4.5"/></symbol>
+    <symbol id="i-updown" viewBox="0 0 16 16"><path d="M5 6l3-3 3 3M5 10l3 3 3-3"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></symbol>
+    <symbol id="i-fork" viewBox="0 0 16 16"><path d="M8 14V9L4 4.5M8 9l4-4.5M4 4.5h2.5M4 4.5V7M12 4.5H9.5M12 4.5V7"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 16 16"><path d="M6 4v8M10 4v8"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 16 16"><path d="M10.5 2.5l3 3L6 13H3v-3z"/></symbol>
+    <symbol id="i-dots" viewBox="0 0 16 16"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01" stroke-width="2.4"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 16 16"><path d="M2.5 3.5h11L9.5 8.5v4l-3 1v-5z"/></symbol>
+    <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/></symbol>
+    <symbol id="i-note" viewBox="0 0 16 16"><path d="M4 2.5h5.5l3 3v8H4z"/><path d="M6.5 8h4M6.5 10.5h3"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 16 16"><path d="M3.5 14V2.5M3.5 3h8l-1.5 3 1.5 3h-8"/></symbol>
+    <symbol id="i-reply" viewBox="0 0 16 16"><path d="M6.5 4L3 7.5 6.5 11"/><path d="M3 7.5h6.5a3.5 3.5 0 0 1 3.5 3.5v1.5"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 16 16"><path d="M8 2l5 2v4c0 3-2.2 5-5 6-2.8-1-5-3-5-6V4z"/><path d="M5.8 8.2l1.6 1.6 3-3.2"/></symbol>
+    <symbol id="i-handoff" viewBox="0 0 16 16"><path d="M2.5 8h8M7.5 5l3 3-3 3M13.5 3v10"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 16 16"><path d="M5.5 3.5l-3 3 3 3"/><path d="M2.5 6.5h7a3.5 3.5 0 0 1 0 7H7"/></symbol>
+    <symbol id="i-close" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
+    <symbol id="i-link" viewBox="0 0 16 16"><path d="M7 9a3 3 0 0 0 4.2 0l2-2A3 3 0 0 0 9 2.8l-.8.8"/><path d="M9 7a3 3 0 0 0-4.2 0l-2 2A3 3 0 0 0 7 13.2l.8-.8"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 16 16"><rect x="2" y="3.5" width="12" height="9" rx="1.5"/><path d="M2.5 4.5L8 9l5.5-4.5"/></symbol>
+    <symbol id="i-star" viewBox="0 0 16 16"><path d="M8 2.2l1.8 3.7 4 .6-2.9 2.8.7 4L8 11.4l-3.6 1.9.7-4L2.2 6.5l4-.6z"/></symbol>
+    <symbol id="i-open" viewBox="0 0 16 16"><path d="M9 2.5h4.5V7M13.5 2.5L7.5 8.5"/><path d="M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 16 16"><path d="M2.5 5.5h10M10 3l2.5 2.5L10 8M13.5 10.5h-10M6 8l-2.5 2.5L6 13"/></symbol>
+    <symbol id="s-backlog" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 1.6"/></symbol>
+    <symbol id="s-ready" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="s-active" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 1.5A4.5 4.5 0 0 1 6 10.5z" fill="currentColor"/></symbol>
+    <symbol id="s-review" viewBox="0 0 12 12"><path d="M6 1.2l4.8 4.8L6 10.8 1.2 6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M6 3.8L8.2 6 6 8.2 3.8 6z" fill="currentColor"/></symbol>
+    <symbol id="s-done" viewBox="0 0 12 12"><circle cx="6" cy="6" r="5" fill="currentColor"/><path d="M3.6 6.2l1.6 1.6 3.2-3.4" fill="none" style="stroke:var(--surface)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="s-closed" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3 9L9 3" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="p-urgent" viewBox="0 0 12 12"><g fill="currentColor"><rect x="1" y="9" width="2" height="2" rx=".5"/><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5"/></g></symbol>
+    <symbol id="p-high" viewBox="0 0 12 12"><g fill="currentColor"><rect x="1" y="9" width="2" height="2" rx=".5"/><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/></g><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5" style="fill:var(--border)"/></symbol>
+    <symbol id="p-normal" viewBox="0 0 12 12"><g fill="currentColor"><rect x="1" y="9" width="2" height="2" rx=".5"/><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/></g><g style="fill:var(--border)"><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5"/></g></symbol>
+    <symbol id="p-low" viewBox="0 0 12 12"><rect x="1" y="9" width="2" height="2" rx=".5" fill="currentColor"/><g style="fill:var(--border)"><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5"/></g></symbol>
+  </defs>
+</svg>
+
+<main class="stage">
+  <aside class="mock-notes" aria-label="Notes on this mock-up">
+    <h1>Decide on a phone</h1>
+    <p>390 × 844, in the blend. Six screens: the Answer tab with its first card open and a choice sending; the same card once sent, with its Next; the Ratify tab; the Approve tab with an agent's request; an empty tab that says where the work is; and the Decided tab.</p>
+    <ul>
+      <li><b>Each tab says what it holds</b> in one line, on a phone too (R107).</li>
+      <li><b>Option keys of up to 8 characters</b> sit on one line in their mark: one character a circle, longer a pill; every label starts at one x (F1).</li>
+      <li><b>Each option’s explanation</b> shows under its label, then its trade-off; <b>Why this is asked</b> is open above the options, and past six lines it folds behind Show all, keeping its first lines (R99, R416). The recommendation and the evidence follow the facts, under Details, open.</li>
+      <li><b>The other ways to answer</b> are one row of three.</li>
+      <li><b>Sending</b>, the bar names the choice on a second line and draws a progress rule; Send now is the one primary (R92).</li>
+      <li><b>Once sent</b>, the card stays where it was and says what was done in one line, with the comment as written; then Next, the one primary, goes to the next work waiting. Nothing else waits to be answered here, so it names the Ratify tab: “Next: 1 to ratify, PA-D3 →” (the owner’s Next, R127).</li>
+      <li><b>Ratify</b> confirms an answer someone else gave; Override… answers instead. <b>Approve</b> asks for a tick on each warning before it sends (R53, R92).</li>
+      <li><b>The Approve tab on a phone is the list <code>decision-2c.html</code> draws at 390</b> (R161): Approve in a batch in the head, the search and the filters, then rows that each open their review step, request or proposal. Screen 4’s card is a request’s card as its own page shows it on a phone.</li>
+      <li><b>An empty tab names where the waiting work is</b> (R107).</li>
+      <li><b>Every target is at least 44 pixels.</b></li>
+    </ul>
+  </aside>
+
+  <!-- 1: the Answer tab -->
+  <figure class="device">
+    <figcaption class="mock-cap">Answer tab: the first card open, a choice sending</figcaption>
+    <div class="frame">
+      <div class="screen phone">
+        <header class="pbar">
+          <a class="brand" href="index.html" aria-label="Baton home"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span></a>
+          <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: PA · Project A"><span class="ws-tile">PA</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+          <span class="spacer"></span>
+          <a class="decide-short" href="decision-phone.html" aria-current="page" title="1 to answer, 1 to ratify" aria-label="Decide: 2 waiting on you"><svg class="i"><use href="#i-fork"/></svg>Decide<span class="count on">2</span></a>
+          <button class="menu-btn" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+        </header>
+
+        <div class="pscroll">
+          <div class="pcontent">
+            <div class="ptitle"><h1 tabindex="-1">Decide</h1><span class="live">Live</span></div>
+            <div class="tabs ptabs" role="tablist" aria-label="Decide">
+              <button class="tab" role="tab" aria-selected="true">Answer <span class="count wait">1</span></button>
+              <button class="tab" role="tab" aria-selected="false">Ratify <span class="count wait">1</span></button>
+              <button class="tab" role="tab" aria-selected="false">Approve <span class="count">0</span></button>
+              <button class="tab" role="tab" aria-selected="false">Decided</button>
+            </div>
+            <p class="explain"><svg class="i"><use href="#i-info"/></svg>Decisions waiting for your answer. Your answer goes to whoever asked, and unblocks the work that waits on it.</p>
+
+            <article class="dcard" aria-labelledby="q-d7">
+              <div class="dhead"><a class="key" href="#">PA-D7</a><span class="badge">scope · humans only</span><span class="badge warning">high</span><span class="badge accent"><svg class="i"><use href="#i-pause"/></svg>blocks PA-12</span></div>
+              <h2 class="dq" id="q-d7">Should discount codes stack with gift cards at checkout?</h2>
+              <p class="raiser"><span class="av av-20 agent">I1<svg class="bot"><use href="#i-agent"/></svg></span><span><b>impl-1</b> asked you · 12 min ago</span></p>
+
+              <!-- The context is open under its header above the options (R99,
+                   R416); on a phone, past six lines it folds behind Show all,
+                   keeping its first lines. -->
+              <section class="why" aria-labelledby="why-d7">
+                <h3 class="why-h" id="why-d7">Why this is asked</h3>
+                <div class="why-body folded" id="why-d7-body">
+                  <p>PA-12 adds gift cards at checkout. Pricing applies one discount code to an order today, and nothing says what happens when a gift card pays part of it.</p>
+                  <p>The terms page says a gift card works like cash. Two support tickets this week are from customers whose code was refused once they added a gift card.</p>
+                </div>
+                <button class="disclose show-all" type="button" aria-expanded="false" aria-controls="why-d7-body"><svg class="i i-14"><use href="#i-chev-down"/></svg>Show all</button>
+              </section>
+
+              <fieldset class="opts">
+                <legend class="sr-only">Options</legend>
+                <label class="opt"><input type="radio" name="o"><span class="mark" aria-hidden="true"><span class="k">A</span><svg class="i"><use href="#i-check"/></svg></span>
+                  <span class="obody"><span class="olabel">Stack both: code first, then gift cards<span class="rec"><svg class="i"><use href="#i-star"/></svg>Recommended</span></span>
+                  <span class="owhy">The code comes off the total first; gift cards then pay what is left.</span>
+                  <span class="trade">Customers save the most. Orders paid with gift cards earn about 4% less.</span></span></label>
+                <label class="opt chosen"><input type="radio" name="o" checked><span class="mark" aria-hidden="true"><span class="k">ONEORDER</span><svg class="i"><use href="#i-check"/></svg></span>
+                  <span class="obody"><span class="olabel">One per order: the customer picks</span>
+                  <span class="owhy">An order takes a discount code or gift cards, never both.</span>
+                  <span class="trade">Simplest to explain. Some carts lose a discount the customer expected.</span></span></label>
+                <label class="opt"><input type="radio" name="o"><span class="mark" aria-hidden="true"><span class="k">CAP50</span><svg class="i"><use href="#i-check"/></svg></span>
+                  <span class="obody"><span class="olabel">Stack, but cap the code at 50%</span>
+                  <span class="owhy">Both apply, but a code never takes more than half of the order.</span>
+                  <span class="trade">Protects the margin. Needs a new pricing rule and its tests, about a day.</span></span></label>
+              </fieldset>
+
+              <div class="modes" role="group" aria-label="Answer another way">
+                <button class="btn" type="button">Change…</button>
+                <button class="btn" type="button">Other…</button>
+                <button class="btn" type="button">Delegate…</button>
+              </div>
+
+              <label class="field comment"><span class="lbl">Comment (optional)</span>
+                <textarea class="textarea" rows="2">Simple for launch. We can look at stacking again next quarter.</textarea>
+              </label>
+
+              <dl class="dfacts">
+                <dt>If unanswered</dt><dd>It goes to the role’s humans and the admins on Fri 17:00</dd>
+                <dt>Blocks</dt><dd><a href="ticket.html">PA-12</a> leaving in-progress</dd>
+              </dl>
+              <!-- The recommendation and the evidence under Details, open (R99, R416). -->
+              <button class="disclose" type="button" aria-expanded="true"><svg class="i i-14"><use href="#i-chev-down"/></svg>Details</button>
+              <p class="why-rec"><b>Recommended: A, Stack both.</b> It matches the terms page: a gift card is a way to pay, not a discount.</p>
+              <p class="ev"><span class="eyebrow">Evidence</span><span>Pull request</span><a href="#" target="_blank" rel="noopener noreferrer nofollow"><span class="where">git.example.com › …/pulls/48</span><svg class="i i-14" aria-hidden="true"><use href="#i-open"/></svg><span class="sr-only"> (opens in a new tab)</span></a></p>
+            </article>
+
+            <a class="queue-next" href="#"><svg class="i i-14"><use href="#i-arrow"/></svg>Next: 1 to ratify, PA-D3</a>
+          </div>
+
+          <div class="sendbar" role="status" aria-live="polite">
+            <div class="progress" aria-hidden="true"><span style="width:80%"></span></div>
+            <div class="send-row">
+              <div class="send-text"><b>Sending in 8 s</b><span>ONEORDER: One per order · with a comment</span></div>
+              <button class="btn" type="button" aria-keyshortcuts="u"><svg class="i i-14"><use href="#i-undo"/></svg>Undo</button>
+              <button class="btn primary" type="button">Send now</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </figure>
+
+  <!-- 2: the same card once sent, and its Next -->
+  <figure class="device">
+    <figcaption class="mock-cap">Answer tab: the same card once sent, and its Next</figcaption>
+    <div class="frame">
+      <div class="screen phone">
+        <header class="pbar">
+          <a class="brand" href="index.html" aria-label="Baton home"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span></a>
+          <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: PA · Project A"><span class="ws-tile">PA</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+          <span class="spacer"></span>
+          <a class="decide-short" href="decision-phone.html" aria-current="page" title="1 to ratify" aria-label="Decide: 1 waiting on you"><svg class="i"><use href="#i-fork"/></svg>Decide<span class="count on">1</span></a>
+          <button class="menu-btn" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+        </header>
+
+        <div class="pscroll">
+          <div class="pcontent">
+            <div class="ptitle"><h1>Decide</h1><span class="live">Live</span></div>
+            <div class="tabs ptabs" role="tablist" aria-label="Decide">
+              <button class="tab" role="tab" aria-selected="true">Answer <span class="count">0</span></button>
+              <button class="tab" role="tab" aria-selected="false">Ratify <span class="count wait">1</span></button>
+              <button class="tab" role="tab" aria-selected="false">Approve <span class="count">0</span></button>
+              <button class="tab" role="tab" aria-selected="false">Decided</button>
+            </div>
+            <p class="explain"><svg class="i"><use href="#i-info"/></svg>Decisions waiting for your answer. Your answer goes to whoever asked, and unblocks the work that waits on it.</p>
+
+            <!-- Sent: the card stays where it was, saying what was done in one
+                 line, the comment as written, and the one next step. Nothing
+                 else waits to be answered, so Next goes to the next tab with
+                 work: the view's one primary. -->
+            <article class="dcard" aria-labelledby="q-d7-sent" data-state="sent">
+              <div class="dhead"><a class="key" href="decision.html">PA-D7</a><span class="badge">scope · humans only</span><span class="badge warning">high</span><span class="badge">answered</span></div>
+              <h2 class="dq" id="q-d7-sent">Should discount codes stack with gift cards at checkout?</h2>
+              <p class="sent-line" role="status" tabindex="-1"><svg class="i i-14"><use href="#i-check"/></svg><span>Sent · ONEORDER: One per order: the customer picks · <a href="ticket.html">PA-12 no longer waits on this →</a></span></p>
+              <p class="sent-words">Simple for launch. We can look at stacking again next quarter.</p>
+              <div class="sent-next"><button class="btn primary next" type="button"><span class="lbl">Next: 1 to ratify, PA-D3</span><span aria-hidden="true">→</span></button></div>
+            </article>
+          </div>
+          <div class="pcontent qtools">
+            <label class="search"><span class="sr-only">Search what was decided, and why</span><svg class="i"><use href="#i-search"/></svg><input class="input" type="search" placeholder="Search what was decided, and why"></label>
+            <button class="fold" type="button" aria-expanded="false"><svg class="i i-14"><use href="#i-chev"/></svg>Filters</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </figure>
+
+  <!-- 3: the Ratify tab -->
+  <figure class="device">
+    <figcaption class="mock-cap">Ratify tab: an agent's answer waiting for sign-off</figcaption>
+    <div class="frame">
+      <div class="screen phone">
+        <header class="pbar">
+          <a class="brand" href="index.html" aria-label="Baton home"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span></a>
+          <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: PA · Project A"><span class="ws-tile">PA</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+          <span class="spacer"></span>
+          <a class="decide-short" href="decision-phone.html" aria-current="page" title="1 to answer, 1 to ratify" aria-label="Decide: 2 waiting on you"><svg class="i"><use href="#i-fork"/></svg>Decide<span class="count on">2</span></a>
+          <button class="menu-btn" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+        </header>
+
+        <div class="pscroll">
+          <div class="pcontent">
+            <div class="ptitle"><h1>Decide</h1><span class="live">Live</span></div>
+            <div class="tabs ptabs" role="tablist" aria-label="Decide">
+              <button class="tab" role="tab" aria-selected="false">Answer <span class="count wait">1</span></button>
+              <button class="tab" role="tab" aria-selected="true">Ratify <span class="count wait">1</span></button>
+              <button class="tab" role="tab" aria-selected="false">Approve <span class="count">0</span></button>
+              <button class="tab" role="tab" aria-selected="false">Decided</button>
+            </div>
+            <p class="explain"><svg class="i"><use href="#i-info"/></svg>Answers someone else, usually an agent, already gave, which need your sign-off before they count: ratify one, or override it with your own.</p>
+
+            <article class="dcard" aria-labelledby="q-d3">
+              <div class="dhead"><a class="key" href="decision.html">PA-D3</a><span class="badge">technical</span><span class="badge">normal</span></div>
+              <h2 class="dq" id="q-d3">Round line-item discounts per line, or once on the order total?</h2>
+              <p class="raiser"><span class="av av-20 agent">I1<svg class="bot"><use href="#i-agent"/></svg></span><span><b>impl-1</b> asked role reviewer · 2 h ago</span></p>
+              <blockquote class="quote" style="margin-bottom:14px">rev-1 (reviewer) on box-r · session <span class="mono">s_…C7T2</span> chose <b>A: Per line</b> · 2026-10-19 10:50</blockquote>
+              <label class="field comment"><span class="lbl">Comment (optional)</span>
+                <textarea class="textarea" rows="2"></textarea>
+                <span class="hint">Optional; kept exactly as you write it.</span>
+              </label>
+              <button class="disclose" type="button" aria-expanded="true"><svg class="i i-14"><use href="#i-chev-down"/></svg>Details</button>
+              <p style="margin:0 0 8px;font-size:15px"><b>Recommended: A, Per line.</b> Receipts read line by line.</p>
+            </article>
+
+            <a class="queue-next" href="#"><svg class="i i-14"><use href="#i-arrow"/></svg>Next: 1 to answer, PA-D7</a>
+          </div>
+
+          <div class="sendbar" role="status" aria-live="polite">
+            <div class="send-row">
+              <div class="send-text"><b>Ratify the answer.</b></div>
+              <button class="btn" type="button" aria-haspopup="dialog">Override…</button>
+              <button class="btn primary" type="button">Ratify</button>
+            </div>
+          </div>
+          <div class="pcontent qtools">
+            <label class="search"><span class="sr-only">Search what was decided, and why</span><svg class="i"><use href="#i-search"/></svg><input class="input" type="search" placeholder="Search what was decided, and why"></label>
+            <button class="fold" type="button" aria-expanded="false"><svg class="i i-14"><use href="#i-chev"/></svg>Filters</button>
+            <div><button class="btn" type="button">Answer in a batch</button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </figure>
+
+  <!-- 4: the Approve tab -->
+  <figure class="device">
+    <figcaption class="mock-cap">Approve tab: an agent asks to connect; each warning needs its tick</figcaption>
+    <div class="frame">
+      <div class="screen phone">
+        <header class="pbar">
+          <a class="brand" href="index.html" aria-label="Baton home"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span></a>
+          <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: PA · Project A"><span class="ws-tile">PA</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+          <span class="spacer"></span>
+          <a class="decide-short" href="decision-phone.html" aria-current="page" title="1 to approve" aria-label="Decide: 1 waiting on you"><svg class="i"><use href="#i-fork"/></svg>Decide<span class="count on">1</span></a>
+          <button class="menu-btn" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+        </header>
+
+        <div class="pscroll">
+          <div class="pcontent">
+            <div class="ptitle"><h1>Decide</h1><span class="live">Checked every 15 s</span></div>
+            <div class="tabs ptabs" role="tablist" aria-label="Decide">
+              <button class="tab" role="tab" aria-selected="false">Answer <span class="count">0</span></button>
+              <button class="tab" role="tab" aria-selected="false">Ratify <span class="count">0</span></button>
+              <button class="tab" role="tab" aria-selected="true">Approve <span class="count wait">1</span></button>
+              <button class="tab" role="tab" aria-selected="false">Decided</button>
+            </div>
+            <p class="explain"><svg class="i"><use href="#i-info"/></svg>Agents asking to connect, and admin changes agents proposed. Nothing is granted or changed until you approve it.</p>
+
+            <article class="dcard" aria-labelledby="rq-1">
+              <div class="dhead"><span class="badge">Connection request</span><span class="badge outline">10 min left</span></div>
+              <h2 class="dq" id="rq-1">impl-4 (a new agent) asks to connect from box-c</h2>
+              <dl class="rq-facts">
+                <dt>Code</dt><dd><span class="mono">WDJB-MJHT</span>, as the device shows it</dd>
+                <dt>From</dt><dd>203.0.113.24</dd>
+                <dt>Asks for</dt><dd>PA as implementer · read, write, decide</dd>
+              </dl>
+              <div class="warnbox">
+                <p class="wcount">2 warnings to check · 1 checked</p>
+                <ul>
+                  <li><label class="warn check"><input type="checkbox" checked><span class="box"></span><span><strong>A new address</strong>203.0.113.24 has not been seen before: no connection, session or recent sign-in used its network.</span></label></li>
+                  <li><label class="warn check"><input type="checkbox"><span class="box"></span><span><strong>A new agent</strong>Approving creates the agent impl-4.</span></label></li>
+                </ul>
+              </div>
+              <fieldset class="perm-set"><legend>Permissions</legend>
+                <div class="checks"><label class="check"><input type="checkbox" checked><span class="box"></span>read</label><label class="check"><input type="checkbox" checked><span class="box"></span>write</label><label class="check"><input type="checkbox"><span class="box"></span>decide</label></div>
+              </fieldset>
+              <p class="conseq"><b>decide was asked for.</b> It is not granted unless you tick it under Permissions.</p>
+              <button class="disclose" type="button" aria-expanded="false"><svg class="i i-14"><use href="#i-chev"/></svg>Role, address and token</button>
+            </article>
+          </div>
+
+          <div class="sendbar" role="status" aria-live="polite">
+            <div class="send-row">
+              <div class="send-text"><b>Tick the warning: a new agent.</b></div>
+              <button class="btn" type="button" aria-haspopup="dialog">Deny…</button>
+              <button class="btn primary" type="button" disabled>Approve</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </figure>
+
+  <!-- 5: an empty tab says where the work is (R107) -->
+  <figure class="device">
+    <figcaption class="mock-cap">An empty tab: where the waiting work is</figcaption>
+    <div class="frame">
+      <div class="screen phone">
+        <header class="pbar">
+          <a class="brand" href="index.html" aria-label="Baton home"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span></a>
+          <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: PA · Project A"><span class="ws-tile">PA</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+          <span class="spacer"></span>
+          <a class="decide-short" href="decision-phone.html" aria-current="page" title="1 to approve" aria-label="Decide: 1 waiting on you"><svg class="i"><use href="#i-fork"/></svg>Decide<span class="count on">1</span></a>
+          <button class="menu-btn" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+        </header>
+
+        <div class="pscroll">
+          <div class="pcontent">
+            <div class="ptitle"><h1>Decide</h1><span class="live">Live</span></div>
+            <div class="tabs ptabs" role="tablist" aria-label="Decide">
+              <button class="tab" role="tab" aria-selected="true">Answer <span class="count">0</span></button>
+              <button class="tab" role="tab" aria-selected="false">Ratify <span class="count">0</span></button>
+              <button class="tab" role="tab" aria-selected="false">Approve <span class="count wait">1</span></button>
+              <button class="tab" role="tab" aria-selected="false">Decided</button>
+            </div>
+            <p class="explain"><svg class="i"><use href="#i-info"/></svg>Decisions waiting for your answer. Your answer goes to whoever asked, and unblocks the work that waits on it.</p>
+            <div class="empty">
+              <b>Nothing to decide.</b>
+              <p>Decisions addressed to you, to your roles, or that your authority covers appear here.</p>
+              <p><a href="#">1 request waits for your approval →</a></p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </figure>
+
+  <!-- 6: the Decided tab (R104) -->
+  <figure class="device">
+    <figcaption class="mock-cap">Decided tab: what was answered, and by whom</figcaption>
+    <div class="frame">
+      <div class="screen phone">
+        <header class="pbar">
+          <a class="brand" href="index.html" aria-label="Baton home"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span></a>
+          <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: PA · Project A"><span class="ws-tile">PA</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+          <span class="spacer"></span>
+          <a class="decide-short" href="decision-phone.html" aria-current="page" title="1 to answer, 1 to ratify" aria-label="Decide: 2 waiting on you"><svg class="i"><use href="#i-fork"/></svg>Decide<span class="count on">2</span></a>
+          <button class="menu-btn" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+        </header>
+
+        <div class="pscroll">
+          <div class="pcontent">
+            <div class="ptitle"><h1 tabindex="-1">Decide</h1><span class="live">Live</span></div>
+            <div class="tabs ptabs" role="tablist" aria-label="Decide">
+              <button class="tab" role="tab" aria-selected="false">Answer <span class="count wait">1</span></button>
+              <button class="tab" role="tab" aria-selected="false">Ratify <span class="count wait">1</span></button>
+              <button class="tab" role="tab" aria-selected="false">Approve <span class="count">0</span></button>
+              <button class="tab" role="tab" aria-selected="true">Decided</button>
+            </div>
+            <p class="explain"><svg class="i"><use href="#i-info"/></svg>Decisions answered, applied by default or withdrawn, newest first, each with its answer as given and who gave it.</p>
+
+            <div class="panel dlist">
+              <article class="ditem">
+                <a class="ditem-q" href="#"><span class="key">PA-D3</span>Round line-item discounts per line, or once on the order total?</a>
+                <div><span class="badge outline">answered · waiting for ratification</span></div>
+                <div class="dec-meta">PA · technical · asked by impl-1, 2 h ago</div>
+                <blockquote class="quote">rev-1 on box-r chose <b>A: Per line</b> · 2026-10-19 10:50</blockquote>
+              </article>
+              <article class="ditem">
+                <a class="ditem-q" href="#"><span class="key">PA-D2</span>Should a code apply to items already on sale?</a>
+                <div><span class="badge">withdrawn</span></div>
+                <div class="dec-meta">PA · scope · asked by impl-1, yesterday</div>
+                <div class="dec-meta">Withdrawn by impl-1 on box-a · 2026-10-18 16:40</div>
+              </article>
+              <article class="ditem">
+                <a class="ditem-q" href="#"><span class="key">PA-D1</span>Do gift cards apply before shipping?</a>
+                <div><span class="badge success"><svg class="i"><use href="#i-check"/></svg>answered</span></div>
+                <div class="dec-meta">PA · scope · asked by impl-1, Mon</div>
+                <blockquote class="quote">lead chose <b>A: Discount first</b> · 2026-10-13 16:20<span class="c"><span class="eyebrow" style="display:block">Comment</span>Shipping is paid last, after every discount.</span></blockquote>
+              </article>
+            </div>
+
+            <div class="dfoot">
+              <label class="search"><span class="sr-only">Search what was decided, and why</span><svg class="i"><use href="#i-search"/></svg><input class="input" type="search" placeholder="Search what was decided, and why"></label>
+              <button class="fold" type="button" aria-expanded="false"><svg class="i i-14"><use href="#i-chev"/></svg>Filters</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </figure>
+</main>
+</body>
+</html>

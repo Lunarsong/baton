@@ -1,0 +1,22 @@
+# Guard cases for links and parents (slice 2c plan, sections 4 and 7;
+# I21): each guard switched off, and the API test that must then fail.
+# scripts/guard-check.sh discovers this file.
+#
+# EXPECT ENGINE GUARDS PACKAGE TEST
+
+fail sqlite cycle_waits ./internal/link TestNoCycleAnyRelation
+fail postgres cycle_waits ./internal/link TestNoCycleAnyRelation
+fail sqlite cycle_parent ./internal/link TestNoCycleAnyRelation
+fail postgres cycle_parent ./internal/link TestNoCycleAnyRelation
+fail sqlite cycle_links ./internal/link TestNoCycleAnyRelation
+fail postgres cycle_links ./internal/link TestNoCycleAnyRelation
+fail sqlite link_once ./internal/link TestLinksAndParents
+fail postgres link_once ./internal/link TestLinksAndParents
+fail sqlite too_many_links ./internal/link TestLinkLimits
+fail postgres too_many_links ./internal/link TestLinkLimits
+
+# The find step (find-step plan, appendix B). 2b: fixed-by.
+fail sqlite cycle_fixed_by ./internal/link TestFixedBy
+fail postgres cycle_fixed_by ./internal/link TestFixedBy
+fail sqlite fixed_by_reason ./internal/link TestFixedBy
+fail postgres fixed_by_reason ./internal/link TestFixedBy

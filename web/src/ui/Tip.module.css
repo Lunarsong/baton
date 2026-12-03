@@ -1,0 +1,38 @@
+/* Words with a tip under them (R410): the tip on --surface at --elev-2, as a
+   popover's panel, at most 290 pixels wide, fixed where Tip places it. The
+   box rises over a row's stretched link, and an open tip's over the rows
+   after it. */
+.box { position: relative; z-index: 1; display: inline-flex; }
+.box[data-open] { z-index: 31; }
+
+.words { display: inline-flex; align-items: center; }
+.button { display: inline-flex; align-items: center; margin: 0; padding: 0; border: 0; border-radius: var(--radius-xs); background: none; color: inherit; font: inherit; cursor: pointer; }
+.button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.tip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: max-content;
+  max-width: min(290px, calc(100vw - 16px));
+  padding: 8px 11px;
+  border: 1px solid var(--border-strong, var(--border));
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--elev-2);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--text);
+  white-space: normal;
+  text-align: left;
+}
+.tip b { font-weight: 750; }
+
+/* A phone's 44-pixel target: the button grows 13 pixels each way, and its
+   margins give the room back, so the line keeps its height. Below, it grows
+   26 pixels down only, clear of the line above. */
+@media (max-width: 699px) {
+  .button { min-height: 44px; margin-block: -13px; }
+  .below .button { align-items: flex-start; margin-block: 0 -26px; }
+}

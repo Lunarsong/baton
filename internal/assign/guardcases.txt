@@ -1,0 +1,17 @@
+# Guard cases for automatic assignment's read and rule (BAT-225): each
+# guard switched off, and the test that must then fail.
+#
+# EXPECT ENGINE GUARDS PACKAGE TEST
+fail sqlite assign_scope ./internal/assign TestSuggestScope
+fail postgres assign_scope ./internal/assign TestSuggestScope
+fail sqlite assign_not_logged ./internal/assign TestSuggestNotLogged
+fail sqlite assign_self_feed ./internal/assign TestPickNotFedByItself
+fail postgres assign_self_feed ./internal/assign TestPickNotFedByItself
+fail sqlite assign_eligible ./internal/assign TestSuggestEligible
+fail postgres assign_eligible ./internal/assign TestSuggestEligible
+fail none assign_sure ./internal/assign TestSureRule
+fail none assign_fit ./internal/assign TestAssignFits
+# The live case through ticket.create: an untouched automatic pick is no
+# evidence for the next.
+fail sqlite assign_self_feed ./internal/apitest TestAssignCreateNotFedByItself
+fail postgres assign_self_feed ./internal/apitest TestAssignCreateNotFedByItself

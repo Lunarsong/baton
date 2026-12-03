@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guest checkout, plan review · Arc mock-ups</title>
+<script src="../blend/switcher.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Nunito+Sans:ital,opsz,wght@0,6..12,400..900;1,6..12,400..600&display=swap">
+<link rel="stylesheet" href="../blend/palettes/b.css">
+<link rel="stylesheet" href="../blend/palettes/c.css">
+<link rel="stylesheet" href="../blend/blend.css">
+<link rel="stylesheet" href="arcs.css">
+<script src="mock.js"></script>
+<meta name="description" content="Approving PA-40 Guest checkout's plan: plan-1 will create 7 tickets in 2 milestones, each milestone's done when, the plan against the brief's no-gos, rev-1's verdict, plan-1's guess of the effort, Send back… in your own words, a place in the focus, and Approve, which asks you to confirm.">
+<style>
+  .t-head { margin-bottom: 16px; }
+
+  /* The approval call: the plan's one primary action, Approve, which opens
+     a confirmation (R53, R64); Send back… beside it opens the same dialog. */
+  .call-text h2 b { font-weight: 850; }
+
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) var(--ticket-side); gap: 28px; align-items: start; margin-top: 20px; }
+  .main-col { display: grid; gap: 24px; min-width: 0; }
+  .side-col { display: grid; gap: 16px; min-width: 0; }
+
+  .sec-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 12px; margin: 0 0 10px; }
+  .sec-head h2 { font-size: var(--text-lg); line-height: 24px; font-weight: 800; }
+  .sec-head .meta { font-size: 14px; color: var(--text-muted); }
+
+  /* What approving does, in order, then where the arc goes in the focus. */
+  .effect { padding: 4px 0 0; }
+  .effect ol { display: grid; gap: 0; margin: 0; padding: 6px 0 4px; list-style: none; counter-reset: step; }
+  .effect li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 12px; align-items: start; padding: 8px 20px; font-size: 15px; line-height: 22px; }
+  .effect li::before { counter-increment: step; content: counter(step); display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--border); font-size: 12.5px; font-weight: 850; color: var(--text-muted); }
+  .effect li span { padding-top: 1px; }
+  .effect li .sub { display: block; font-size: 13.5px; line-height: 19px; color: var(--text-muted); }
+  .place { display: grid; gap: 10px; margin-top: 8px; padding: 14px 20px 16px; border-top: 1px solid var(--border); }
+  /* The panel is a panel, not blend.css's .effect line: one column, its head over the steps and Then put it in under them. */
+  .panel.effect { display: block; }
+  /* Three columns where the main column is wide (at 1280, and from 700 to 999 where the side column sits below): the label, the
+     steps, and Then put it in with its choices stacked. The label and Then put it in start level with step 1's first line, with no
+     line under the label; a hairline on Then put it in's left divides it from the steps. */
+  @media (min-width: 1200px), (min-width: 700px) and (max-width: 999px) {
+    .panel.effect { display: grid; grid-template-columns: 128px minmax(0, 1fr) minmax(0, 290px); align-items: start; }
+    .panel.effect > .panel-head { align-items: flex-start; min-height: 0; padding: 14px 0 14px 16px; border-bottom: 0; }
+    .panel.effect > .panel-head .i { margin-top: 4px; }
+    .panel.effect .place { align-self: stretch; align-content: start; margin-top: 0; padding: 16px 20px; border-top: 0; border-left: 1px solid var(--border); }
+    .panel.effect .place .chips { flex-direction: column; align-items: flex-start; }
+  }
+  .place-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 12px; }
+  .place-head .lbl { font-size: 14px; font-weight: 800; }
+  .place-head .note { font-size: 13px; color: var(--text-muted); }
+  .place .chip[aria-checked='true'] { border-color: var(--accent); background: var(--accent-bg); color: var(--accent-strong); }
+  .place .chip .i { display: none; width: 12px; height: 12px; stroke-width: 2.2; }
+  .place .chip[aria-checked='true'] .i { display: block; }
+  .place .chip .sub { font-weight: 600; color: var(--text-faint); }
+  .place .chip[aria-checked='true'] .sub { color: inherit; }
+
+  /* The plan: milestones, their done when, the tickets to create. */
+  .ms + .ms { border-top: 1px solid var(--border); }
+  .ms-head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; padding: 16px 20px 8px; }
+  .ms-head .rank { width: 26px; height: 26px; border-radius: 8px; font-size: 13px; }
+  .ms-name { font-size: 16px; line-height: 22px; font-weight: 800; }
+  .ms-head .end { margin-left: auto; font-size: 13px; font-weight: 650; color: var(--text-muted); }
+  .ms-done { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 12px; margin: 2px 20px 8px 56px; padding: 10px 14px; border-radius: var(--radius-sm); background: var(--surface-2); font-size: 14px; line-height: 20px; }
+  .ms-done .k { font-weight: 800; color: var(--text-muted); }
+  .items { margin: 0; padding: 0 20px 14px 56px; list-style: none; }
+  .item { display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 6px 0; border-top: 1px dashed var(--border); font-size: 14.5px; line-height: 20px; }
+  .item:first-child { border-top: 0; }
+  .item .t { flex: 1; min-width: 0; }
+  .item-new { flex: none; width: 12px; height: 12px; border: 1.5px dashed var(--text-faint); border-radius: 3px; }
+  .item .end { flex: none; font-size: 13px; color: var(--text-muted); white-space: nowrap; }
+  .plan-foot { display: flex; align-items: center; gap: 8px; margin: 0; padding: 10px 20px; border-top: 1px solid var(--border); background: var(--surface-2); border-radius: 0 0 var(--radius) var(--radius); font-size: 13.5px; color: var(--text-muted); }
+  .plan-foot .item-new { margin: 0 2px; }
+
+  /* The side: the reviewer, what shaping settled, the effort guess. */
+  .verdict { display: grid; gap: 8px; padding: 14px 16px 16px; font-size: 14.5px; line-height: 21px; }
+  .verdict p { margin: 0; }
+  .verdict-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+  .verdict-top time { margin-left: auto; font-size: 13px; font-weight: 650; color: var(--text-faint); }
+  .verdict .earlier { padding-top: 10px; border-top: 1px dashed var(--border); font-size: 13.5px; line-height: 19px; color: var(--text-muted); }
+  .details { padding: 6px 0 8px; }
+  .details .v .sub { flex-basis: 100%; font-size: 13px; line-height: 18px; color: var(--text-muted); }
+  .details .mono-link { font-family: var(--mono); font-size: 12.5px; }
+
+  @media (max-width: 999px) {
+    .layout { display: flex; flex-direction: column; align-items: stretch; gap: 20px; }
+    .main-col, .side-col { display: contents; }
+    /* How it is going comes before the whole plan. */
+    .o-effect { order: 1; } .o-verdict { order: 2; } .o-settled { order: 3; } .o-effort { order: 4; }
+    .o-plan { order: 5; } .o-brief { order: 6; } .o-details { order: 7; }
+  }
+  @media (max-width: 699px) {
+    .effect li { padding: 8px 16px; }
+    .place { padding: 14px 16px 16px; }
+    .place .chips { display: grid; grid-template-columns: minmax(0, 1fr); }
+    .place .chip { justify-content: flex-start; min-height: 44px; }
+    .ms-head { padding: 14px 16px 8px; }
+    .ms-done { grid-template-columns: minmax(0, 1fr); gap: 2px; margin: 2px 16px 8px; }
+    .items { padding: 0 16px 12px; }
+    .item { align-items: flex-start; }
+    .item-new { margin-top: 4px; }
+    .plan-foot { align-items: flex-start; padding: 10px 16px; }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-logo" viewBox="0 0 16 16"><path d="M5 11l6.5-6.5" style="stroke-width:2.2"/><circle cx="4.6" cy="11.4" r="1.5" style="fill:currentColor;stroke:none"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+    <symbol id="i-check" viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7"/></symbol>
+    <symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 7.5v3.5M8 5v.01"/></symbol>
+    <symbol id="i-help" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M6.3 6.2a1.8 1.8 0 1 1 2.4 1.7c-.5.2-.7.6-.7 1.1v.3M8 11.5v.01"/></symbol>
+    <symbol id="i-question" viewBox="0 0 16 16"><path d="M2.5 4A1.5 1.5 0 0 1 4 2.5h8A1.5 1.5 0 0 1 13.5 4v6a1.5 1.5 0 0 1-1.5 1.5H7L4 14v-2.5A1.5 1.5 0 0 1 2.5 10z"/><path d="M6.7 5.6a1.4 1.4 0 0 1 2.7.5c0 .9-1.4 1-1.4 1.9M8 9.4v.01"/></symbol>
+    <symbol id="i-agent" viewBox="0 0 16 16"><rect x="3" y="5" width="10" height="8" rx="2"/><path d="M8 2.5V5M6 9h.01M10 9h.01"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 16 16"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 16 16"><path d="M6 3.5l4.5 4.5L6 12.5"/></symbol>
+    <symbol id="i-chev-down" viewBox="0 0 16 16"><path d="M3.5 6l4.5 4.5L12.5 6"/></symbol>
+    <symbol id="i-updown" viewBox="0 0 16 16"><path d="M5 6l3-3 3 3M5 10l3 3 3-3"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 16 16"><path d="M2.5 9.5L4.2 3.5h7.6l1.7 6v3a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z"/><path d="M2.5 9.5h3l1 1.5h3l1-1.5h3"/></symbol>
+    <symbol id="i-fork" viewBox="0 0 16 16"><path d="M8 14V9L4 4.5M8 9l4-4.5M4 4.5h2.5M4 4.5V7M12 4.5H9.5M12 4.5V7"/></symbol>
+    <symbol id="i-dots" viewBox="0 0 16 16"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01" stroke-width="2.4"/></symbol>
+    <symbol id="i-note" viewBox="0 0 16 16"><path d="M4 2.5h5.5l3 3v8H4z"/><path d="M6.5 8h4M6.5 10.5h3"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 16 16"><path d="M8 2l5 2v4c0 3-2.2 5-5 6-2.8-1-5-3-5-6V4z"/><path d="M5.8 8.2l1.6 1.6 3-3.2"/></symbol>
+    <symbol id="i-handoff" viewBox="0 0 16 16"><path d="M2.5 8h8M7.5 5l3 3-3 3M13.5 3v10"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 16 16"><path d="M5.5 3.5l-3 3 3 3"/><path d="M2.5 6.5h7a3.5 3.5 0 0 1 0 7H7"/></symbol>
+    <symbol id="i-close" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
+    <!-- Added for arcs, in the blend's 16-unit stroke style. -->
+    <symbol id="i-arc" viewBox="0 0 16 16"><circle cx="3" cy="13" r="1.6"/><path d="M6 13h1M8.75 13h1"/><path d="M11.5 14.2V1.8"/><path d="M11.5 2.2l3.6 2.4-3.6 2.4z" style="fill:currentColor"/></symbol>
+    <symbol id="s-review" viewBox="0 0 12 12"><path d="M6 1.2l4.8 4.8L6 10.8 1.2 6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M6 3.8L8.2 6 6 8.2 3.8 6z" fill="currentColor"/></symbol>
+  </defs>
+</svg>
+
+<header class="appbar">
+  <a class="brand" href="index.html" aria-label="Baton home"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: PA · Project A"><span class="ws-tile">PA</span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main">
+    <a href="#" title="2 to approve · 1 to decide · 1 to check">Needs me <span class="count on">4</span></a>
+    <a href="#">Decide</a>
+    <a href="arcs.html" aria-current="page">Arcs</a>
+    <a href="#">Board</a>
+    <a href="#">Team</a>
+    <a href="#">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="#">Grants</a>
+    <a href="#">Lint</a>
+    <a href="#">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="#" title="2 to approve · 1 to decide · 1 to check" aria-label="Needs me: 4 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">4</span></a>
+  <button class="btn ghost btn-icon wide-only" type="button" aria-label="Keyboard shortcuts (?)"><svg class="i i-18"><use href="#i-help"/></svg></button>
+  <button class="me wide-only" type="button" aria-label="Account: lead"><span class="av av-28 person">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</header>
+
+<main class="page narrow" id="main">
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="arcs.html">Project A</a><svg class="i"><use href="#i-chev"/></svg><a href="arcs.html">Arcs</a><svg class="i"><use href="#i-chev"/></svg><span aria-current="page">PA-40</span></nav>
+
+  <header class="t-head arc-head">
+    <h1 class="t-title" tabindex="-1">Guest checkout</h1>
+    <div class="t-actions">
+      <button class="btn btn-icon" type="button" aria-haspopup="menu" aria-label="More: drop this arc"><svg class="i"><use href="#i-dots"/></svg></button>
+    </div>
+    <ol class="stepper" aria-label="Where this arc is">
+      <li class="past"><span><svg class="i"><use href="#i-check"/></svg>Idea</span></li>
+      <li class="past"><span><svg class="i"><use href="#i-check"/></svg>To shape</span></li>
+      <li class="past"><span><svg class="i"><use href="#i-check"/></svg>Shaping</span></li>
+      <li class="now" aria-current="step"><span><svg class="shape c-review" aria-hidden="true"><use href="#s-review"/></svg>Plan review</span></li>
+      <li><span>Building</span></li>
+      <li><span>Checking</span></li>
+      <li><span>Done</span></li>
+      <li class="exit"><span>Dropped</span></li>
+    </ol>
+    <div class="facts-row"><div class="facts">
+      <span class="fgrp"><span class="arcmark"><svg class="i i-14" aria-hidden="true"><use href="#i-arc"/></svg>Arc <span class="key">PA-40</span></span><span class="badge accent"><svg class="i"><use href="#i-fork"/></svg>Plan waits on you</span></span>
+      <span class="fgrp"><a class="fpos" href="arcs.html"><svg class="i i-14" aria-hidden="true"><use href="#i-calendar"/></svg>Later</a></span>
+      <span class="fgrp"><span class="who"><span class="av agent">P1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">plan-1</span></span><span class="agent-tag">Planner</span><span class="who"><span class="av agent">R1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">rev-1</span></span><span class="agent-tag">Reviewer</span></span>
+      <span class="fgrp"><span class="faint">Last change 45 min ago</span><span class="live" style="padding:0">Live</span></span>
+    </div></div>
+  </header>
+
+  <!-- Waiting for the viewer's approval. Approve plan is the page's one
+       primary action (R92), and it opens a confirmation: nothing is approved
+       in one tap (R53, R64). -->
+  <section class="call docks" aria-labelledby="call-title">
+    <span class="call-icon" aria-hidden="true"><svg class="i"><use href="#i-shield"/></svg></span>
+    <div class="call-text">
+      <h2 id="call-title">Waiting for your approval: <span class="nb">plan-1</span> will create <b>7 tickets in 2 milestones</b></h2>
+      <p>No ticket exists yet. Approve asks you to confirm; Send back… returns it to plan-1 with your words.</p>
+    </div>
+    <div class="call-acts">
+      <button class="btn" type="button" data-open="sendback" aria-haspopup="dialog"><svg class="i i-14"><use href="#i-undo"/></svg>Send back…</button>
+      <button class="btn primary" type="button" data-open="confirm" aria-haspopup="dialog"><svg class="i i-14"><use href="#i-check"/></svg>Approve plan</button>
+    </div>
+  </section>
+
+  <div class="layout">
+    <div class="main-col">
+      <!-- What approving does: the hand-back named. -->
+      <section class="panel effect o-effect" aria-labelledby="h-effect">
+        <div class="panel-head"><svg class="i i-14"><use href="#i-handoff"/></svg><h2 id="h-effect">When you approve</h2></div>
+        <ol>
+          <li><span><span class="key">PA-40</span> moves to Building and returns to the planners’ ready list.</span></li>
+          <li><span>plan-1 creates the 7 tickets under <span class="key">PA-40</span>, one per plan item, and ticks each item with its ticket’s key.<span class="sub">Making them is planner work, so it runs wherever <span class="key">PA-40</span> sits in the focus, and counts in Capacity. If plan-1 is busy, the next free planner does it.</span></span></li>
+          <li><span>Agents are offered the tickets only while <span class="key">PA-40</span> is in Now, top first.</span></li>
+        </ol>
+        <div class="place">
+          <div class="place-head"><span class="lbl" id="l-place">Then put it in</span><span class="note">You hold the arcs permission at edit level, so you may place it now. A new place saves focus version 13.</span></div>
+          <div class="chips" role="radiogroup" aria-labelledby="l-place">
+            <button class="chip" type="button" role="radio" aria-checked="true" data-place="later"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Leave in Later</button>
+            <button class="chip" type="button" role="radio" aria-checked="false" data-place="next"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Next <span class="sub">after PA-50</span></button>
+            <button class="chip" type="button" role="radio" aria-checked="false" data-place="now"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Now <span class="sub">after PA-20, before loose work</span></button>
+          </div>
+        </div>
+      </section>
+
+      <!-- The plan: milestones, each with done when, and the tickets to make. -->
+      <section class="o-plan" aria-labelledby="h-plan">
+        <div class="sec-head"><h2 id="h-plan">The plan</h2><span class="meta">2 milestones · 7 tickets to create · revision 9</span></div>
+        <div class="panel">
+          <div class="ms">
+            <div class="ms-head"><span class="rank">1</span><span class="ms-name">Pay as a guest</span><span class="end">4 tickets</span></div>
+            <div class="ms-done"><span class="k">Done when</span><span>A first-time customer pays with only an email address, and the order is saved without an account. A test run shows it.</span></div>
+            <ul class="items">
+              <li class="item"><span class="item-new" aria-hidden="true"></span><span class="t">Guest session at checkout</span><span class="end">feature</span></li>
+              <li class="item"><span class="item-new" aria-hidden="true"></span><span class="t">Email field on the payment step, with checks</span><span class="end">feature</span></li>
+              <li class="item"><span class="item-new" aria-hidden="true"></span><span class="t">Save guest orders against the email</span><span class="end">feature</span></li>
+              <li class="item"><span class="item-new" aria-hidden="true"></span><span class="t">Payment call without an account</span><span class="end">feature</span></li>
+            </ul>
+          </div>
+          <div class="ms">
+            <div class="ms-head"><span class="rank">2</span><span class="ms-name">Receipt, and finding the order later</span><span class="end">3 tickets</span></div>
+            <div class="ms-done"><span class="k">Done when</span><span>The receipt arrives within a minute, and its link opens the order without signing in, for 30 days.</span></div>
+            <ul class="items">
+              <li class="item"><span class="item-new" aria-hidden="true"></span><span class="t">Receipt email for guest orders, on the members’ email service</span><span class="end">feature</span></li>
+              <li class="item"><span class="item-new" aria-hidden="true"></span><span class="t">Signed order link: 30 days, rate-limited</span><span class="end">feature</span></li>
+              <li class="item"><span class="item-new" aria-hidden="true"></span><span class="t">Account offer on the receipt page, as <a class="key" href="#pa-d7">PA-D7</a> decided</span><span class="end">feature</span></li>
+            </ul>
+          </div>
+          <p class="plan-foot"><span class="item-new" aria-hidden="true"></span><span>Each becomes a ticket under <span class="key">PA-40</span> once you approve. None exists yet, so none is flagged as made before approval.</span></p>
+        </div>
+      </section>
+
+      <!-- Against the brief: needs met, no-gos respected. -->
+      <section class="o-brief" aria-labelledby="h-against">
+        <div class="sec-head"><h2 id="h-against">Against your brief</h2><span class="meta">checked by plan-1, then by rev-1</span></div>
+        <div class="panel bcheck">
+          <div class="brow">
+            <span class="eyebrow">Idea</span>
+            <ul class="blist">
+              <li><svg class="i i-14"><use href="#i-check"/></svg><span>First-time customers can pay without making an account, so fewer of them leave at the sign-up step.<span class="how">The whole plan: a guest path beside the member path.</span></span></li>
+            </ul>
+          </div>
+          <div class="brow">
+            <span class="eyebrow">Needs</span>
+            <ul class="blist">
+              <li><svg class="i i-14"><use href="#i-check"/></svg><span>Pay with only an email address<span class="how">Milestone 1</span></span></li>
+              <li><svg class="i i-14"><use href="#i-check"/></svg><span>A receipt by email, as members get today<span class="how">Milestone 2, on the members’ email service</span></span></li>
+              <li><svg class="i i-14"><use href="#i-check"/></svg><span>Guests can find their order later from that email<span class="how">Milestone 2, by the signed link</span></span></li>
+            </ul>
+          </div>
+          <div class="brow">
+            <span class="eyebrow">No-gos</span>
+            <ul class="blist">
+              <li><svg class="i i-14"><use href="#i-check"/></svg><span>No password or sign-up step before paying<span class="how">Respected. Nothing before payment asks for an account; the offer comes after, on the receipt page.</span></span></li>
+              <li><svg class="i i-14"><use href="#i-check"/></svg><span>No change to how members check out<span class="how">Respected. The guest path branches off at the payment step, and no member file changes.</span></span></li>
+            </ul>
+          </div>
+          <div class="brow">
+            <span class="eyebrow">Done when</span>
+            <ul class="blist">
+              <li><svg class="i i-14"><use href="#i-check"/></svg><span>A first-time customer pays without an account, and the link in their receipt email opens the order.<span class="how">Milestone 2’s done when meets it.</span></span></li>
+            </ul>
+          </div>
+          <div class="brow">
+            <span class="eyebrow">Nice-to-haves</span>
+            <ul class="blist">
+              <li><svg class="i i-14"><use href="#i-check"/></svg><span>~ Offer an account after paying<span class="how">In milestone 2, on the receipt page only, as you answered</span></span></li>
+              <li><svg class="i i-14"><use href="#i-arrow"/></svg><span>~ Remember the email on this device<span class="how">Left out. plan-1 suggests it as a follow-up once this arc is done.</span></span></li>
+            </ul>
+          </div>
+          <div class="brow">
+            <span class="eyebrow">Ideas to explore</span>
+            <ul class="blist">
+              <li><svg class="i i-14"><use href="#i-arrow"/></svg><span>Could the receipt link sign the guest in, once?<span class="how">Kept for later: it fits finding the order, but adds a step.</span></span></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <aside class="side-col" aria-label="How it is going">
+      <section class="panel o-verdict" aria-labelledby="h-verdict">
+        <div class="panel-head"><svg class="i i-14"><use href="#i-shield"/></svg><h2 id="h-verdict">What rev-1 said</h2></div>
+        <div class="verdict">
+          <div class="verdict-top"><span class="who"><span class="av av-20 agent">R1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">rev-1</span></span><span class="badge success"><svg class="i"><use href="#i-check"/></svg>Ready</span><time>09:40</time></div>
+          <p>Every milestone has a done when that a test can show. The no-gos hold.</p>
+          <p>One note, now in the plan: rate-limit the order link, or it can be guessed.</p>
+          <p class="earlier">First review, Sat 17 Oct: not ready, with no done when on milestone 2. plan-1 added one in revision 8.</p>
+        </div>
+      </section>
+
+      <section class="panel o-settled" aria-labelledby="h-settled">
+        <div class="panel-head"><svg class="i i-14"><use href="#i-fork"/></svg><h2 id="h-settled">Settled while shaping</h2><span class="count">2</span></div>
+        <div class="dec" id="pa-d7">
+          <div class="dec-top"><a class="key" href="#">PA-D7</a><span class="badge">Product direction</span><span class="badge success"><svg class="i"><use href="#i-check"/></svg>answered</span></div>
+          <p class="dec-q">Should guests be offered an account after they pay, and where?</p>
+          <blockquote class="quote">Yes, on the receipt page only. Never by email.</blockquote>
+          <div class="dec-meta">lead · Fri 16 Oct</div>
+        </div>
+        <div class="dec">
+          <div class="dec-top"><span class="badge"><svg class="i"><use href="#i-question"/></svg>Question</span><span class="badge success"><svg class="i"><use href="#i-check"/></svg>answered</span></div>
+          <p class="dec-q">Which email service sends receipts today?</p>
+          <blockquote class="quote">The one in mail/send.ts. The other one goes away soon.</blockquote>
+          <div class="dec-meta">lead · Fri 16 Oct</div>
+        </div>
+      </section>
+
+      <section class="panel o-effort" aria-labelledby="h-effort">
+        <div class="panel-head"><svg class="i i-14"><use href="#i-clock"/></svg><h2 id="h-effort">Size</h2></div>
+        <div class="details">
+          <div class="detail-row"><span class="k">Effort</span><span class="v">About 30 agent-hours<span class="guess">a guess</span><span class="sub">plan-1’s guess, not a budget: nothing stops at it.</span></span></div>
+          <div class="detail-row"><span class="k">Your size</span><span class="v">A week or two, from the brief</span></div>
+          <div class="detail-row"><span class="k">Tickets</span><span class="v">7, in 2 milestones</span></div>
+          <div class="detail-row"><span class="k">Budget</span><span class="v">A budget per arc <span class="later-tag">Later</span></span></div>
+        </div>
+      </section>
+
+      <section class="panel o-details" aria-labelledby="h-details">
+        <div class="panel-head"><h2 id="h-details">Details</h2></div>
+        <div class="details">
+          <div class="detail-row"><span class="k">Design</span><span class="v"><a href="#">Guest checkout: the design</a><span class="sub">A design document in Baton, by plan-1: 5 sections, with comments on each. It opens on a phone too.</span></span></div>
+          <div class="detail-row"><span class="k">Shaped by</span><span class="v">plan-1 · Wed 14 Oct to today</span></div>
+          <div class="detail-row"><span class="k">Approves</span><span class="v">A person at edit level, or an agent at edit and approve. A person can still send back an agent’s approval.</span></div>
+          <div class="detail-row"><span class="k">Focus</span><span class="v">Later</span></div>
+          <div class="detail-row"><span class="k">Labels</span><span class="v"><span class="lab">checkout</span><span class="lab">guests</span></span></div>
+          <div class="detail-row"><span class="k">Created</span><span class="v">by lead · Wed 14 Oct</span></div>
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  <!-- On a phone the call's two buttons dock at the foot. -->
+  <div class="arc-dock" role="group" aria-label="Approve the plan">
+    <div class="arc-dock-text"><b>Approve the plan?</b><span>plan-1 will create 7 tickets · rev-1: ready</span></div>
+    <div class="arc-dock-acts">
+      <button class="btn" type="button" data-open="sendback" aria-haspopup="dialog"><svg class="i i-14"><use href="#i-undo"/></svg>Send back…</button>
+      <button class="btn primary" type="button" data-open="confirm" aria-haspopup="dialog"><svg class="i i-14"><use href="#i-check"/></svg>Approve plan</button>
+    </div>
+  </div>
+</main>
+
+<!-- Send back… opens the same dialog as Approve: what should change, in
+     words that reach plan-1 exactly as written. -->
+<div class="dialog-layer" id="sendback" hidden>
+  <div class="scrim" data-close></div>
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="sb-title">
+    <div class="dialog-head"><h2 id="sb-title">Send the plan back to plan-1?</h2><button class="btn ghost btn-icon sm" type="button" aria-label="Close" data-close><svg class="i i-14"><use href="#i-close"/></svg></button></div>
+    <div class="dialog-body">
+      <p class="subject">Guest checkout</p>
+      <label class="lbl" for="sb-text">What should change?</label>
+      <p class="hint">plan-1 gets your words exactly as written.</p>
+      <textarea class="textarea" id="sb-text" rows="3">Split milestone 2: the receipt email and the order link are separate risks, and the link needs its own done when.</textarea>
+      <ul class="what">
+        <li><svg class="i i-14"><use href="#i-undo"/></svg><span><span class="key">PA-40</span> goes back to Shaping, with plan-1.</span></li>
+        <li><svg class="i i-14"><use href="#i-shield"/></svg><span>rev-1 reviews the new plan before it comes back to you.</span></li>
+      </ul>
+    </div>
+    <div class="dialog-foot"><button class="btn" type="button" data-close>Cancel</button><button class="btn primary" type="button">Send back</button></div>
+  </div>
+</div>
+
+<!-- The confirmation Approve plan opens. It names what happens and where
+     the arc goes, and its one primary repeats the call's words. -->
+<div class="dialog-layer" id="confirm" hidden>
+  <div class="scrim" data-close></div>
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="cf-title">
+    <div class="dialog-head"><h2 id="cf-title">Approve the plan for <span class="nb">PA-40</span>?</h2><button class="btn ghost btn-icon sm" type="button" aria-label="Close" data-close><svg class="i i-14"><use href="#i-close"/></svg></button></div>
+    <div class="dialog-body">
+      <p class="subject">Guest checkout</p>
+      <ul class="what">
+        <li><svg class="i i-14"><use href="#i-check"/></svg><span>plan-1 will create <b>7 tickets in 2 milestones</b> under <span class="key">PA-40</span>.</span></li>
+        <li><svg class="i i-14"><use href="#i-handoff"/></svg><span><span class="key">PA-40</span> moves to Building and returns to the planners’ ready list.</span></li>
+        <li><svg class="i i-14"><use href="#i-arc"/></svg><span id="cf-place">It stays in Later. Its tickets wait until you rank it in Now.</span></li>
+      </ul>
+      <p class="human">The outcome is accepted later, once agents have built it: by a person at edit level, or an agent at edit and approve.</p>
+    </div>
+    <div class="dialog-foot"><button class="btn" type="button" data-close>Cancel</button><button class="btn primary" type="button">Approve plan</button></div>
+  </div>
+</div>
+
+<script>
+  // The mock-up's states: ?s=confirm (or confirm-next, confirm-now) opens the
+  // confirmation; ?s=send-back opens Send back…. The buttons do the same.
+  (function () {
+    var PLACE = {
+      later: 'It stays in Later. Its tickets wait until you rank it in Now.',
+      next: 'It goes into Next, after PA-50, as focus version 13. Its tickets wait for a place in Now.',
+      now: 'It goes into Now 3, after PA-20, as focus version 13. Agents are offered its tickets once they exist.'
+    };
+    var chips = document.querySelectorAll('.place .chip');
+    function choose(v) {
+      for (var i = 0; i < chips.length; i++) chips[i].setAttribute('aria-checked', String(chips[i].getAttribute('data-place') === v));
+      document.getElementById('cf-place').textContent = PLACE[v];
+    }
+    function open(id) { document.getElementById(id).hidden = false; }
+    function closeAll() { var l = document.querySelectorAll('.dialog-layer'); for (var i = 0; i < l.length; i++) l[i].hidden = true; }
+    for (var i = 0; i < chips.length; i++) chips[i].addEventListener('click', function () { choose(this.getAttribute('data-place')); });
+    var openers = document.querySelectorAll('[data-open]');
+    for (var j = 0; j < openers.length; j++) openers[j].addEventListener('click', function () { open(this.getAttribute('data-open')); });
+    var closers = document.querySelectorAll('[data-close]');
+    for (var k = 0; k < closers.length; k++) closers[k].addEventListener('click', closeAll);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeAll(); });
+    var m = /[?&]s=([a-z-]+)/.exec(window.location.search);
+    var s = m ? m[1] : '';
+    if (s === 'confirm-next') choose('next');
+    if (s === 'confirm-now') choose('now');
+    if (s.indexOf('confirm') === 0) open('confirm');
+    if (s === 'send-back') open('sendback');
+  })();
+</script>
+</body>
+</html>

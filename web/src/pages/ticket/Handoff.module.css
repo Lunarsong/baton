@@ -1,0 +1,238 @@
+/* The hand-off composer (blend.css's 2d section, and ticket-2d.html's
+   .composer-card.hand-off): the writer's open items as rows with one
+   choice each, the Also lines that open their fields in place, and the
+   card's bar with what one command does. */
+
+.card {
+  display: grid;
+  gap: 12px;
+  max-width: 760px;
+  padding: 14px 16px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.title {
+  margin: 0;
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 800;
+}
+
+.h3 {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 800;
+  color: var(--text-muted);
+}
+
+.settle {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 12px;
+  align-items: center;
+  padding: 10px 12px;
+  border-top: 1px solid var(--border);
+}
+
+.row:first-child {
+  border-top: 0;
+}
+
+.row.bad {
+  background: var(--danger-bg);
+  box-shadow: inset 3px 0 0 var(--danger);
+}
+
+.text {
+  min-width: 0;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.wide,
+.err {
+  grid-column: 1 / -1;
+}
+
+.err {
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 700;
+  color: var(--danger);
+}
+
+.seg {
+  display: inline-flex;
+  margin: 0;
+  padding: 2px;
+  border: 0;
+  min-width: 0;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.seg label {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--control-h-sm);
+  padding: 0 11px;
+  border-radius: var(--radius-xs);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.seg input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.seg label:has(input:checked) {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--elev-1);
+}
+
+.seg label:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.also {
+  display: grid;
+  gap: 10px;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--border);
+}
+
+/* The claim's fate after the hand-off (ticket-3.html's after-row). */
+.after {
+  display: grid;
+  gap: 8px;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--border);
+}
+
+.after .h3,
+.after .ready {
+  margin: 0;
+}
+
+.after .seg label[aria-disabled='true'] {
+  color: var(--text-faint);
+  cursor: not-allowed;
+}
+
+.hint {
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-muted);
+}
+
+.alsoRow {
+  display: grid;
+  gap: 8px;
+}
+
+.alsoFields {
+  display: grid;
+  margin-left: 26px;
+}
+
+/* The fields the chosen move needs, under the select as the reason is. */
+.moveFields {
+  display: grid;
+}
+
+.info {
+  margin: 0 0 var(--space-2);
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-muted);
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.oneCmd {
+  flex: 1 1 260px;
+  min-width: 0;
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-muted);
+}
+
+@media (max-width: 699px) {
+  .card {
+    padding: 12px;
+  }
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .seg {
+    display: flex;
+  }
+  .seg label {
+    flex: 1;
+    min-height: 44px;
+    padding: 0 6px;
+  }
+  .alsoFields {
+    margin-left: 0;
+  }
+  .bar > :global(button) {
+    flex: 1;
+  }
+}
+
+/* Who picks the ticket up, under its newest hand-off (blend.css .ready-line). */
+.ready {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-muted);
+}
+
+.ready > svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.ready > span {
+  flex: 1;
+  min-width: 0;
+}

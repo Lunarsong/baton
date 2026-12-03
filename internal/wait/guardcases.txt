@@ -1,0 +1,136 @@
+# Guard cases for waits (slice 2c plan, sections 4 and 7): each guard
+# switched off, and the API test that must then fail. scripts/guard-check.sh
+# discovers this file.
+#
+# EXPECT ENGINE GUARDS PACKAGE TEST
+
+# no_open_waits is real for every kind an edge names; a ticket wait closes
+# with its target and reopens with it (P-01).
+fail sqlite no_open_waits_kinds ./internal/wait TestBlockedUntilWaitCloses
+fail postgres no_open_waits_kinds ./internal/wait TestBlockedUntilWaitCloses
+fail sqlite ticket_wait_close ./internal/wait TestBlockedUntilWaitCloses
+fail postgres ticket_wait_close ./internal/wait TestBlockedUntilWaitCloses
+fail sqlite ticket_wait_close ./internal/wait TestTicketWaitFollowsTarget
+fail postgres ticket_wait_close ./internal/wait TestTicketWaitFollowsTarget
+fail sqlite ticket_wait_reopen ./internal/wait TestTicketWaitFollowsTarget
+fail postgres ticket_wait_reopen ./internal/wait TestTicketWaitFollowsTarget
+
+# Approval waits: opened by the move in and a create, closed by the move
+# out, never by hand (P-06; ruling 29); a state that awaits a human has a
+# human-only exit; turning awaits_human on for an occupied state adds them
+# (ruling 28), off is refused.
+fail sqlite approval_wait ./internal/wait TestApprovalWaitLifecycle
+fail postgres approval_wait ./internal/wait TestApprovalWaitLifecycle
+fail sqlite approval_no_exit ./internal/wait TestApprovalWaitLifecycle
+fail postgres approval_no_exit ./internal/wait TestApprovalWaitLifecycle
+fail sqlite awaits_human_effects ./internal/wait TestAwaitsHumanOnAddsWaits
+fail postgres awaits_human_effects ./internal/wait TestAwaitsHumanOnAddsWaits
+fail sqlite awaits_human_effects ./internal/wait TestAwaitsHumanOnOccupied
+fail postgres awaits_human_effects ./internal/wait TestAwaitsHumanOnOccupied
+
+# A question's answer by its addressee satisfies its waits (A5).
+fail sqlite question_wait ./internal/wait TestQuestionWaitClosesOnAnswer
+fail postgres question_wait ./internal/wait TestQuestionWaitClosesOnAnswer
+
+# Closing by hand, reserved kinds, identical waits and withdrawal.
+fail sqlite wait_party ./internal/wait TestWaitCloseParties
+fail postgres wait_party ./internal/wait TestWaitCloseParties
+fail sqlite reserved_wait_kind ./internal/wait TestReservedWaitKinds
+fail postgres reserved_wait_kind ./internal/wait TestReservedWaitKinds
+fail sqlite reserved_wait_kind ./internal/wait TestApprovalWaitLifecycle
+fail postgres reserved_wait_kind ./internal/wait TestApprovalWaitLifecycle
+fail sqlite wait_existing ./internal/wait TestIdenticalWaitReturned
+fail postgres wait_existing ./internal/wait TestIdenticalWaitReturned
+fail sqlite wait_withdraw ./internal/wait TestWaitWithdrawByAdder
+fail postgres wait_withdraw ./internal/wait TestWaitWithdrawByAdder
+# wait.withdraw carries no version: an agent sends a key (2c's review round 1, S6).
+fail sqlite key_required ./internal/wait TestWaitWithdrawKeyedForAgents
+fail postgres key_required ./internal/wait TestWaitWithdrawKeyedForAgents
+
+# One source of who owes (ruling 29).
+fail sqlite owed_from_target ./internal/wait TestOwedMatchesBlocked
+fail postgres owed_from_target ./internal/wait TestOwedMatchesBlocked
+
+# wait.add's target names a ticket of the workspace or a role some member
+# who can act holds. With the check off, a key of another workspace reaches
+# the store unresolved and the command fails inside the server (ok*).
+fail sqlite wait_targets ./internal/wait TestWaitTargetsChecked
+fail postgres wait_targets ./internal/wait TestWaitTargetsChecked
+
+# Rows of wait.list, item.list and link.list fit 360 bytes at the write
+# limits (section 5): a target of control characters, an item's text and
+# done_when, and a link's address of 1,000 characters each pass it uncut.
+fail sqlite wait_fit ./internal/wait TestGoldenSizes2cRows
+fail postgres wait_fit ./internal/wait TestGoldenSizes2cRows
+fail sqlite item_fit ./internal/wait TestGoldenSizes2cRows
+fail postgres item_fit ./internal/wait TestGoldenSizes2cRows
+fail sqlite link_fit ./internal/wait TestGoldenSizes2cRows
+fail postgres link_fit ./internal/wait TestGoldenSizes2cRows
+# A question wait closed with its ticket reads so in wait.get and
+# wait.list, closed_why "its question closed with the ticket", never by
+# what closes it, "answered" (R209).
+fail sqlite wait_closed_why ./internal/entry TestQuestionsCloseWithTheTicket
+fail postgres wait_closed_why ./internal/entry TestQuestionsCloseWithTheTicket
+
+# Removing an occupied state (slice 2d plan, section 4): a map is required,
+# never across the open/terminal line, and each remap is an event.
+fail sqlite state_map_required ./internal/wait TestRemoveOccupiedStateNeverStrands
+fail postgres state_map_required ./internal/wait TestRemoveOccupiedStateNeverStrands
+fail sqlite remap_terminal ./internal/wait TestRemoveOccupiedStateNeverStrands
+fail postgres remap_terminal ./internal/wait TestRemoveOccupiedStateNeverStrands
+fail sqlite remap_events ./internal/wait TestRemoveOccupiedStateNeverStrands
+fail postgres remap_events ./internal/wait TestRemoveOccupiedStateNeverStrands
+
+# The workflow editor server (slice 2d plan, sections 4 and 7).
+fail sqlite validate_same_path ./internal/wait TestValidateMatchesChange
+fail postgres validate_same_path ./internal/wait TestValidateMatchesChange
+fail sqlite remap_hook ./internal/wait TestRemapHookRequired
+fail postgres remap_hook ./internal/wait TestRemapHookRequired
+fail sqlite remap_fields_flagged ./internal/wait TestRemapFlagsFieldsMissing
+fail postgres remap_fields_flagged ./internal/wait TestRemapFlagsFieldsMissing
+fail sqlite ticket_state_known ./internal/wait TestTicketStateKnown
+fail postgres ticket_state_known ./internal/wait TestTicketStateKnown
+
+# Turning awaits_human on in the ticket workflow adds no approval wait to a
+# document in the design workflow's state of the same name (R327).
+fail sqlite awaits_human_leaves_docs ./internal/ticket TestAwaitsHumanLeavesDocs
+fail postgres awaits_human_leaves_docs ./internal/ticket TestAwaitsHumanLeavesDocs
+# R406 (BAT-184): an approval whose edge names no roles is owed by whoever
+# sent the ticket for approval.
+fail sqlite approval_asker ./internal/needs TestNeedsMeWhoSeesWhat
+fail postgres approval_asker ./internal/needs TestNeedsMeWhoSeesWhat
+# One that turning awaits_human on or a remap opens is owed alike.
+fail sqlite approval_asker ./internal/wait TestApprovalForWhoSentIt
+fail postgres approval_asker ./internal/wait TestApprovalForWhoSentIt
+
+# R406 part 4: sharing an approval, to approve or to weigh in; leanings;
+# one asked only to weigh in may not make the move.
+fail sqlite approval_share_who ./internal/wait TestApprovalShare
+fail postgres approval_share_who ./internal/wait TestApprovalShare
+fail sqlite approval_share_owes ./internal/wait TestApprovalShare
+fail postgres approval_share_owes ./internal/wait TestApprovalShare
+fail sqlite approval_share_may ./internal/wait TestApprovalShare
+fail postgres approval_share_may ./internal/wait TestApprovalShare
+fail sqlite approval_weigh_in_only ./internal/wait TestApprovalShare
+fail postgres approval_weigh_in_only ./internal/wait TestApprovalShare
+fail sqlite approval_lean_row ./internal/wait TestApprovalShare
+fail postgres approval_lean_row ./internal/wait TestApprovalShare
+fail sqlite approval_touch ./internal/wait TestApprovalShare
+fail postgres approval_touch ./internal/wait TestApprovalShare
+fail sqlite replay_approval_shares ./internal/wait TestApprovalShare
+fail postgres replay_approval_shares ./internal/wait TestApprovalShare
+# R406 part 4: ticket.get's current-state view carries the open approval's
+# owed_by, shares and leanings, so the ticket page needs no wait.get.
+fail sqlite approval_in_view ./internal/wait TestApprovalInView
+fail postgres approval_in_view ./internal/wait TestApprovalInView
+
+# BAT-209 on an approval: a leaning equal to the current one is not recorded again.
+fail sqlite approval_lean_unchanged ./internal/wait TestApprovalLeanUnchanged
+fail postgres approval_lean_unchanged ./internal/wait TestApprovalLeanUnchanged
+
+# An approval by review is Finished's row (BAT-249): never FYI's
+# wait_satisfied row as well, and only for whoever it was owed to.
+fail sqlite finished_not_fyi ./internal/ticket TestFinished
+fail postgres finished_not_fyi ./internal/ticket TestFinished
+fail sqlite finished_owed ./internal/ticket TestFinished
+fail postgres finished_owed ./internal/ticket TestFinished

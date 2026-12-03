@@ -1,0 +1,566 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calm and precise</title>
+<script>
+(function () {
+  var d = document.documentElement, t = null;
+  try { t = localStorage.getItem('baton-calm-theme'); } catch (e) {}
+  if (t ? t === 'dark' : (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches)) d.classList.add('dark');
+  window.calmToggle = function () { var on = d.classList.toggle('dark'); try { localStorage.setItem('baton-calm-theme', on ? 'dark' : 'light'); } catch (e) {} };
+})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&display=swap">
+<link rel="stylesheet" href="calm.css">
+<style>
+  .wrap { max-width: 1160px; margin: 0 auto; padding: 0 32px; }
+
+  .top {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  .top .wrap { display: flex; align-items: center; gap: 12px; height: 52px; }
+  .top nav { display: flex; gap: 2px; margin-left: 12px; }
+  .top nav a { padding: 6px 10px; border-radius: var(--radius-sm); color: var(--text-muted); font-size: var(--text-sm); font-weight: 500; }
+  .top nav a:hover { background: var(--surface-2); color: var(--text); text-decoration: none; }
+
+  section { padding: 48px 0 8px; }
+  .sec-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 20px; }
+  .sec-head h2 { font-size: var(--text-xl); line-height: 28px; letter-spacing: -0.012em; }
+  .sec-head p { margin: 0; color: var(--text-muted); font-size: var(--text-sm); }
+
+  /* ---- Hero ---- */
+  .hero { padding: 56px 0 8px; }
+  .kicker { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 16px; color: var(--text-muted); font-size: var(--text-sm); font-weight: 500; }
+  .kicker .badge { font-family: var(--mono); }
+  .hero h1 { margin-bottom: 18px; font-size: 40px; line-height: 46px; letter-spacing: -0.028em; font-weight: 650; }
+  .pitch { max-width: 760px; margin: 0; padding: 0; list-style: none; }
+  .pitch li { position: relative; margin: 0 0 8px; padding-left: 22px; color: var(--text-muted); font-size: var(--text-lg); line-height: 26px; }
+  .pitch li::before { content: ''; position: absolute; left: 2px; top: 10px; width: 6px; height: 6px; border-radius: 2px; background: var(--accent-fill); }
+  .pitch strong { color: var(--text); font-weight: 600; }
+
+  /* ---- Screens ---- */
+  .screens { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+
+  .screen-card {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--text);
+  }
+
+  .screen-card:hover { border-color: var(--border-strong); color: var(--text); text-decoration: none; }
+  .screen-card .body { padding: 14px 16px 16px; }
+  .screen-card h3 { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+  .screen-card h3 .i { margin-left: auto; color: var(--text-faint); }
+  .screen-card p { margin: 0; color: var(--text-muted); font-size: var(--text-sm); }
+
+  .thumb { height: 132px; padding: 14px; border-bottom: 1px solid var(--border); background: var(--bg); }
+  .tb-board { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; height: 100%; }
+  .tb-board div { display: flex; flex-direction: column; gap: 4px; padding: 4px; border-radius: 4px; background: var(--well); }
+  .tb-board i { display: block; height: 18px; border: 1px solid var(--border); border-radius: 3px; background: var(--surface); }
+  .tb-board i.h { box-shadow: inset 2px 0 0 var(--accent); }
+  .tb-ticket { display: grid; grid-template-columns: 1.7fr 1fr; gap: 8px; height: 100%; }
+  .tb-ticket div { border: 1px solid var(--border); border-radius: 4px; background: var(--surface); padding: 8px; }
+  .tb-ticket b { display: block; height: 5px; margin-bottom: 7px; border-radius: 3px; background: var(--surface-3); }
+  .tb-ticket b.a { width: 40%; background: var(--accent-fill); }
+  .tb-phone { display: flex; justify-content: center; height: 100%; }
+  .tb-phone div { width: 58px; height: 104px; padding: 8px 6px; border: 3px solid var(--text); border-radius: 12px; background: var(--surface); }
+  .tb-phone b { display: block; height: 10px; margin-bottom: 4px; border: 1px solid var(--border); border-radius: 2px; }
+  .tb-phone b.on { border-color: var(--accent); background: var(--accent-bg); }
+  .tb-phone b.bar { height: 12px; margin-top: 9px; border: 0; background: var(--accent-fill); }
+  .tb-team { display: flex; flex-direction: column; gap: 5px; height: 100%; }
+  .tb-team i { display: flex; align-items: center; gap: 6px; height: 16px; padding: 0 6px; border: 1px solid var(--border); border-radius: 3px; background: var(--surface); }
+  .tb-team i::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--surface-3); }
+  .tb-team i.ag::before { border-radius: 2px; }
+  .tb-team i.w { border-color: var(--accent); }
+  .tb-team i.x { height: 30px; background: var(--surface-2); }
+
+  /* ---- Two themes side by side ---- */
+  .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+  .t-light,
+  .t-dark { padding: 20px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); color: var(--text); }
+
+  .duo-label { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; font-size: var(--text-sm); font-weight: 600; }
+  .duo-label .faint { font-weight: 400; }
+
+  .sw-group + .sw-group { margin-top: 18px; }
+  .sw-group .eyebrow { margin-bottom: 8px; }
+  .swatches { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; }
+  .sw { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .chip-c { flex: none; width: 36px; height: 36px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+  .sw .n { display: block; color: var(--text); font-family: var(--mono); font-size: 11.5px; line-height: 16px; }
+  .sw .h { display: block; color: var(--text-faint); font-family: var(--mono); font-size: 11px; line-height: 16px; }
+  .cats { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: var(--text-sm); }
+  .cats span { display: inline-flex; align-items: center; gap: 6px; }
+
+  /* ---- Contrast ---- */
+  table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+  th, td { padding: 9px 12px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }
+  th { color: var(--text-muted); font-size: var(--text-xs); font-weight: 500; }
+  tbody tr:last-child td { border-bottom: 0; }
+  td.r { font-variant-numeric: tabular-nums; }
+  .pass { color: var(--success); font-weight: 600; }
+  .pair { display: inline-flex; align-items: center; gap: 8px; }
+  .pair i { display: inline-grid; place-items: center; width: 36px; height: 24px; border: 1px solid var(--border); border-radius: var(--radius-xs); font-style: normal; font-weight: 600; font-size: 12px; }
+
+  /* ---- Type ---- */
+  .type-row { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 24px; align-items: baseline; padding: 14px 0; border-bottom: 1px solid var(--border); }
+  .type-row:last-child { border-bottom: 0; }
+  .type-meta { color: var(--text-muted); font-family: var(--mono); font-size: 11.5px; line-height: 16px; }
+  .type-meta b { display: block; color: var(--text); font-family: var(--font); font-size: var(--text-sm); font-weight: 600; }
+
+  /* ---- Spacing, radius, elevation ---- */
+  .three { display: grid; grid-template-columns: 1fr 1fr 1.3fr; gap: 16px; }
+  .spec { padding: 20px; }
+  .spec h3 { margin-bottom: 14px; }
+  .space-row { display: grid; grid-template-columns: 74px 1fr 36px; gap: 10px; align-items: center; height: 26px; font-size: var(--text-xs); }
+  .space-row .mono { color: var(--text-muted); }
+  .space-row b { height: 10px; border-radius: 2px; background: var(--accent-fill); opacity: 0.85; }
+  .space-row span:last-child { color: var(--text-faint); text-align: right; font-variant-numeric: tabular-nums; }
+  .radii { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .radius-box { display: grid; place-items: center; height: 64px; border: 1.5px solid var(--border-strong); background: var(--surface-2); color: var(--text-muted); font-size: var(--text-xs); font-family: var(--mono); }
+  .radii p { margin: 6px 0 0; color: var(--text-muted); font-size: var(--text-xs); text-align: center; }
+  .elev { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .elev-pane { padding: 14px; border-radius: var(--radius-sm); }
+  .elev-pane .eyebrow { margin-bottom: 10px; }
+  .elev-box { display: flex; align-items: center; height: 40px; margin-bottom: 10px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--text-muted); font-size: var(--text-xs); }
+  .elev-box:last-child { margin-bottom: 0; }
+
+  /* ---- Components ---- */
+  .comp h4 { margin: 18px 0 8px; color: var(--text-muted); font-size: var(--text-xs); font-weight: 500; }
+  .comp h4:first-of-type { margin-top: 0; }
+  .comp .row { flex-wrap: wrap; }
+  .comp .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .force-focus { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .mini-opt { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); font-weight: 600; font-size: var(--text-sm); }
+  .mini-opt + .mini-opt { margin-top: 6px; }
+  .mini-opt .mk { display: inline-grid; place-items: center; width: 20px; height: 20px; border: 1.5px solid var(--border-strong); border-radius: 999px; color: var(--text-muted); font-size: 10px; }
+  .mini-opt.on { border-color: var(--accent); background: var(--accent-bg); box-shadow: inset 0 0 0 1px var(--accent); }
+  .mini-opt.on .mk { border-color: var(--accent-fill); background: var(--accent-fill); color: var(--on-accent); }
+  .mini-opt .rec { display: inline-flex; align-items: center; gap: 4px; height: 20px; margin-left: auto; padding: 0 6px; border: 1px solid var(--border); border-radius: var(--radius-xs); color: var(--text-muted); font-size: 12px; font-weight: 500; }
+  .mini-opt .rec .i { color: var(--accent); }
+
+  /* ---- Notes ---- */
+  .callout { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 14px; padding: 18px 20px; }
+  .callout .ico { display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--radius-sm); background: var(--accent-bg); color: var(--accent); }
+  .callout h3 { margin-bottom: 6px; }
+  .callout p { color: var(--text-muted); }
+  .callout p:last-child { margin-bottom: 0; }
+
+  .map td:first-child, .map td:nth-child(2), .map td:nth-child(3) { font-family: var(--mono); font-size: 12px; }
+  .map td .faint { font-family: var(--mono); }
+  .map .new { color: var(--accent); font-family: var(--font); font-size: 11px; font-weight: 600; }
+
+  .cost { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .cost .panel { padding: 18px 20px; }
+  .cost h3 { margin-bottom: 10px; }
+  .cost ul { margin: 0; padding-left: 18px; color: var(--text-muted); font-size: var(--text-sm); }
+  .cost li { margin: 0 0 7px; }
+  .cost li::marker { color: var(--text-faint); }
+  .cost li strong { color: var(--text); font-weight: 600; }
+  .cost li code { font-size: 11.5px; }
+
+  footer { margin-top: 48px; padding: 24px 0 48px; border-top: 1px solid var(--border); color: var(--text-faint); font-size: var(--text-xs); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+  <symbol id="i-check" viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 16 16"><path d="M8 2l6.5 11.5h-13z"/><path d="M8 6.5v3M8 11.5v.01"/></symbol>
+  <symbol id="i-user" viewBox="0 0 16 16"><circle cx="8" cy="5.5" r="2.5"/><path d="M3 13.5c.8-2.5 2.7-3.5 5-3.5s4.2 1 5 3.5"/></symbol>
+  <symbol id="i-agent" viewBox="0 0 16 16"><rect x="3" y="5" width="10" height="8" rx="2"/><path d="M8 2.5V5M6 9h.01M10 9h.01"/></symbol>
+  <symbol id="i-host" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="8" rx="1.2"/><path d="M5.5 14h5M8 11v3"/></symbol>
+  <symbol id="i-key" viewBox="0 0 16 16"><circle cx="5" cy="10" r="2.8"/><path d="M7 8l6-6M11 4l1.5 1.5M9.5 5.5L11 7"/></symbol>
+  <symbol id="i-lanes" viewBox="0 0 16 16"><path d="M2 4.5h12M2 8h12M2 11.5h12"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4"/></symbol>
+  <symbol id="i-chev-r" viewBox="0 0 16 16"><path d="M6 3.5l4.5 4.5L6 12.5"/></symbol>
+  <symbol id="i-chev-d" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></symbol>
+  <symbol id="i-updown" viewBox="0 0 16 16"><path d="M5 6l3-3 3 3M5 10l3 3 3-3"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></symbol>
+  <symbol id="i-fork" viewBox="0 0 16 16"><path d="M8 14V9L4 4.5M8 9l4-4.5M4 4.5h2.5M4 4.5V7M12 4.5H9.5M12 4.5V7"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 16 16"><path d="M6 4v8M10 4v8"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 16 16"><path d="M10.5 2.5l3 3L6 13H3v-3z"/></symbol>
+  <symbol id="i-dots" viewBox="0 0 16 16"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01" style="stroke-width:2.4"/></symbol>
+  <symbol id="i-filter" viewBox="0 0 16 16"><path d="M2.5 3.5h11L9.5 8.5v4l-3 1v-5z"/></symbol>
+  <symbol id="i-help" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M6.3 6.3a1.8 1.8 0 0 1 3.5.6c0 1.2-1.8 1.4-1.8 2.6M8 11.6v.01"/></symbol>
+  <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.8"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M3.4 12.6l.9-.9M11.7 4.3l.9-.9"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 16 16"><path d="M13.5 9.6A5.6 5.6 0 0 1 6.4 2.5a5.6 5.6 0 1 0 7.1 7.1z"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/></symbol>
+  <symbol id="i-link" viewBox="0 0 16 16"><path d="M6.5 9.5l3-3M7 4.5l1-1a2.8 2.8 0 0 1 4 4l-1 1M9 11.5l-1 1a2.8 2.8 0 0 1-4-4l1-1"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 16 16"><path d="M3.5 14V2.5M3.5 3h8l-1.5 3 1.5 3h-8"/></symbol>
+  <symbol id="i-note" viewBox="0 0 16 16"><path d="M4 2.5h5.5L12 5v8.5H4z"/><path d="M6 8h4M6 10.5h2.5"/></symbol>
+  <symbol id="i-question" viewBox="0 0 16 16"><path d="M2.5 4A1.5 1.5 0 0 1 4 2.5h8A1.5 1.5 0 0 1 13.5 4v6a1.5 1.5 0 0 1-1.5 1.5H7L4 14v-2.5A1.5 1.5 0 0 1 2.5 10z"/><path d="M6.7 5.6a1.4 1.4 0 0 1 2.7.5c0 .9-1.4 1-1.4 1.9M8 9.4v.01"/></symbol>
+  <symbol id="i-reply" viewBox="0 0 16 16"><path d="M6.5 4L2.5 8l4 4"/><path d="M2.5 8h7a4 4 0 0 1 4 4v1"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 16 16"><path d="M8 2l5 2v4c0 3-2.2 5-5 6-2.8-1-5-3-5-6V4z"/><path d="M5.8 8.2l1.6 1.6 3-3.2"/></symbol>
+  <symbol id="i-handoff" viewBox="0 0 16 16"><path d="M2.5 8h8.5M8 5l3 3-3 3M13.5 3v10"/></symbol>
+  <symbol id="i-logo" viewBox="0 0 16 16"><path d="M5 11l6.5-6.5" style="stroke-width:2.2"/><circle cx="4.6" cy="11.4" r="1.5" style="fill:currentColor;stroke:none"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 16 16"><path d="M5.5 3.5l-3 3 3 3"/><path d="M2.5 6.5h7a3.5 3.5 0 0 1 0 7H7"/></symbol>
+  <symbol id="i-send" viewBox="0 0 16 16"><path d="M2.5 7.8 13.5 2.5l-4.2 11-2-4.4z"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 16 16"><rect x="5" y="5" width="8" height="9" rx="1.5"/><path d="M3 11V3.5A1.5 1.5 0 0 1 4.5 2H10"/></symbol>
+  <symbol id="i-star" viewBox="0 0 16 16"><path d="M8 2.2l1.8 3.6 4 .6-2.9 2.8.7 4L8 11.3l-3.6 1.9.7-4L2.2 6.4l4-.6z"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 16 16"><rect x="2" y="3.5" width="12" height="9" rx="1.5"/><path d="M2.5 4.5 8 9l5.5-4.5"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></symbol>
+  <symbol id="bot" viewBox="0 0 12 12"><rect x="0.75" y="0.75" width="10.5" height="10.5" rx="3" style="fill:var(--text-muted);stroke:var(--surface);stroke-width:1.5"/><circle cx="4.3" cy="6.4" r="1.05" style="fill:var(--surface)"/><circle cx="7.7" cy="6.4" r="1.05" style="fill:var(--surface)"/></symbol>
+  <symbol id="c-backlog" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" style="fill:none;stroke:var(--cat-backlog);stroke-width:1.6;stroke-dasharray:2 1.6"/></symbol>
+  <symbol id="c-ready" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" style="fill:none;stroke:var(--cat-ready);stroke-width:1.6"/></symbol>
+  <symbol id="c-active" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" style="fill:none;stroke:var(--cat-active);stroke-width:1.6"/><path d="M6 1.5A4.5 4.5 0 0 1 6 10.5z" style="fill:var(--cat-active)"/></symbol>
+  <symbol id="c-review" viewBox="0 0 12 12"><path d="M6 1.2l4.8 4.8L6 10.8 1.2 6z" style="fill:none;stroke:var(--cat-review);stroke-width:1.6;stroke-linejoin:round"/><path d="M6 3.8L8.2 6 6 8.2 3.8 6z" style="fill:var(--cat-review)"/></symbol>
+  <symbol id="c-done" viewBox="0 0 12 12"><circle cx="6" cy="6" r="5" style="fill:var(--cat-done)"/><path d="M3.6 6.2l1.6 1.6 3.2-3.4" style="fill:none;stroke:var(--surface);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round"/></symbol>
+  <symbol id="c-closed" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" style="fill:none;stroke:var(--cat-closed);stroke-width:1.6"/><path d="M3 9L9 3" style="fill:none;stroke:var(--cat-closed);stroke-width:1.6"/></symbol>
+  <symbol id="p-low" viewBox="0 0 12 12"><rect x="1" y="9" width="2" height="2" rx=".5" style="fill:currentColor"/><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5" style="fill:var(--border-strong);opacity:.4"/><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5" style="fill:var(--border-strong);opacity:.4"/><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5" style="fill:var(--border-strong);opacity:.4"/></symbol>
+  <symbol id="p-normal" viewBox="0 0 12 12"><rect x="1" y="9" width="2" height="2" rx=".5" style="fill:currentColor"/><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5" style="fill:currentColor"/><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5" style="fill:var(--border-strong);opacity:.4"/><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5" style="fill:var(--border-strong);opacity:.4"/></symbol>
+  <symbol id="p-high" viewBox="0 0 12 12"><rect x="1" y="9" width="2" height="2" rx=".5" style="fill:currentColor"/><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5" style="fill:currentColor"/><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5" style="fill:currentColor"/><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5" style="fill:var(--border-strong);opacity:.4"/></symbol>
+  <symbol id="p-urgent" viewBox="0 0 12 12"><rect x="1" y="9" width="2" height="2" rx=".5" style="fill:currentColor"/><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5" style="fill:currentColor"/><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5" style="fill:currentColor"/><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5" style="fill:currentColor"/></symbol>
+</svg>
+
+
+<!--SPRITE-->
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="index.html"><span class="logo"><svg class="i i-14"><use href="#i-logo"/></svg></span>Baton</a>
+    <span class="sep" aria-hidden="true"></span>
+    <span class="muted" style="font-size:13px">Design direction 1</span>
+    <nav aria-label="Sections">
+      <a href="#screens">Screens</a><a href="#palette">Palette</a><a href="#type">Type</a><a href="#tokens">Space and shape</a><a href="#components">Components</a><a href="#adopt">Adopting it</a>
+    </nav>
+    <span class="spacer"></span>
+    <button class="btn theme-toggle" type="button" onclick="calmToggle()"><svg class="i moon"><use href="#i-moon"/></svg><svg class="i sun"><use href="#i-sun"/></svg>Light or dark</button>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="hero">
+    <div class="kicker"><span class="badge">calm</span>Direction 1 · in the Linear vein</div>
+    <h1>Calm and precise</h1>
+    <ul class="pitch">
+      <li><strong>The screen recedes; the work comes forward.</strong> Neutral, faintly cool greys, Inter at 13 and 14 pixels on 20-pixel lines, 1-pixel borders and 6-pixel corners.</li>
+      <li><strong>One indigo accent, and it means one thing:</strong> something you can act on. A primary action, a live count, a decision waiting on you.</li>
+      <li><strong>Built for long sessions.</strong> Almost no shadow, 4-pixel spacing, every pair of text and surface at WCAG AA in both themes, and no signal that rests on colour alone.</li>
+    </ul>
+  </div>
+
+  <section id="screens">
+    <div class="sec-head"><h2>Screens</h2><p>Each opens with its own light and dark switch.</p></div>
+    <div class="screens">
+      <a class="screen-card" href="board.html">
+        <div class="thumb" aria-hidden="true"><div class="tb-board"><div><i></i><i></i><i></i></div><div><i class="h"></i><i></i></div><div><i class="h"></i><i></i><i></i></div><div><i></i><i></i></div><div><i></i><i></i></div><div><i></i></div></div></div>
+        <div class="body"><h3>Board<svg class="i i-14"><use href="#i-arrow"/></svg></h3><p>Six columns at 1,440, a column at its WIP limit, a card held by a decision.</p></div>
+      </a>
+      <a class="screen-card" href="ticket.html">
+        <div class="thumb" aria-hidden="true"><div class="tb-ticket"><div><b style="width:70%"></b><b></b><b style="width:85%"></b><b></b><b style="width:60%"></b></div><div><b class="a"></b><b></b><b style="width:70%"></b></div></div></div>
+        <div class="body"><h3>Ticket<svg class="i i-14"><use href="#i-arrow"/></svg></h3><p>Summary first, decisions beside it, the stream below, Move at the top.</p></div>
+      </a>
+      <a class="screen-card" href="decision-phone.html">
+        <div class="thumb" aria-hidden="true"><div class="tb-phone"><div><b></b><b class="on"></b><b></b><b class="bar"></b></div></div></div>
+        <div class="body"><h3>Decision on a phone<svg class="i i-14"><use href="#i-arrow"/></svg></h3><p>390 × 844, 44-pixel targets, the Send bar in its undo window.</p></div>
+      </a>
+      <a class="screen-card" href="team.html">
+        <div class="thumb" aria-hidden="true"><div class="tb-team"><i class="w"></i><i></i><i class="ag"></i><i class="ag x"></i><i class="ag"></i></div></div>
+        <div class="body"><h3>Team<svg class="i i-14"><use href="#i-arrow"/></svg></h3><p>R102: people and agents together, an agent opened to its connections.</p></div>
+      </a>
+    </div>
+  </section>
+
+  <!-- ===================================================== Palette -->
+  <section id="palette">
+    <div class="sec-head"><h2>Palette</h2><p>The kit's own token names. The values change; the names stay.</p></div>
+    <div class="duo">
+      <div class="t-light">
+        <div class="duo-label"><svg class="i i-14"><use href="#i-sun"/></svg>Light <span class="faint">:root</span></div>
+        <div class="sw-group"><div class="eyebrow">Surfaces and lines</div>
+          <div class="swatches">
+            <div class="sw"><span class="chip-c" style="background:var(--bg)"></span><span><span class="n">--bg</span><span class="h">#FAFAFB</span></span></div>
+            <div class="sw"><span class="chip-c" style="background:var(--surface)"></span><span><span class="n">--surface</span><span class="h">#FFFFFF</span></span></div>
+            <div class="sw"><span class="chip-c" style="background:var(--surface-2)"></span><span><span class="n">--surface-2 · --well</span><span class="h">#F4F5F7</span></span></div>
+            <div class="sw"><span class="chip-c" style="background:var(--surface-3)"></span><span><span class="n">--surface-3</span><span class="h">#ECEDF0</span></span></div>
+            <div class="sw"><span class="chip-c" style="background:var(--border)"></span><span><span class="n">--border</span><span class="h">#E4E6EA</span></span></div>
+            <div class="sw"><span class="chip-c" style="background:var(--border-strong)"></span><span><span class="n">--border-strong</span><span class="h">#878C96 · fields</span></span></div>
+          </div>
+        </div>
+        <div class="sw-group"><div class="eyebrow">Text</div>
+          <div class="swatches">
+            <div class="sw"><span class="chip-c" style="background:var(--text)"></span><span><span class="n">--text</span><span class="h">#17181C</span></span></div>
+            <div class="sw"><span class="chip-c" style="background:var(--text-muted)"></span><span><span class="n">--text-muted</span><span class="h">#5C606B</span></span></div>
+            <div class="sw"><span class="chip-c" style="background:var(--text-faint)"></span><span><span class="n">--text-faint · --placeholder</span><span class="h">#6B707C</span></span></div>
+          </div>
+        </div>
+        <div class="sw-group"><div class="eyebrow">The accent</div>
+          <div class="swatches">
+            <div class="sw"><span class="chip-c" style="background:var(--accent-fill)"></span><span><span class="n">--accent-fill · --accent</span><span class="h">#5B5BD6</span></span></div>
+            <div class="sw"><span class="chip-c" style="background:var(--accent-strong)"></span><span><span class="n">--accent-strong · hover</span><span class="h">#4848C0</span></span></div>
+            <div class="sw"><span class="chip-c" style="background:var(--accent-bg)"></span><span><span class="n">--accent-bg</span><span class="h">#EEEEFB</span></span></div>
+            <div class="sw"><span class="chip-c" style="background:var(--focus)"></span><span><span class="n">--focus</span><span class="h">#5B5BD6 · a 2px ring</span></span></div>
+          </div>
+        </div>
+        <div class="sw-group"><div class="eyebrow">Signals, each with its tint</div>
+          <div class="swatches">
+            <div class="sw"><span class="chip-c" style="background:var(--success-bg);box-shadow:inset 0 0 0 9px var(--success-bg),inset 0 0 0 36px var(--success)"></span><span><span class="n">--success</span><span class="h">#1D7A46 on #EAF6EE</span></span></div>
+            <div class="sw"><span class="chip-c" style="background:var(--warning-bg);box-shadow:inset 0 0 0 9px var(--warning-bg),inset 0 0 0 36px var(--warning)"></span><span><span class="n">--warning</span><span class="h">#8A5300 on #FDF3E1</span></span></div>
+            <div class="sw"><span class="chip-c" style="background:var(--danger-bg);box-shadow:inset 0 0 0 9px var(--danger-bg),inset 0 0 0 36px var(--danger)"></span><span><span class="n">--danger</span><span class="h">#C0362C on #FDEEEC</span></span></div>
+          </div>
+        </div>
+        <div class="sw-group"><div class="eyebrow">State categories: a shape each, a colour second</div>
+          <div class="cats">
+            <span><svg class="shape"><use href="#c-backlog"/></svg>Backlog</span><span><svg class="shape"><use href="#c-ready"/></svg>Ready</span><span><svg class="shape"><use href="#c-active"/></svg>Active</span><span><svg class="shape"><use href="#c-review"/></svg>Review</span><span><svg class="shape"><use href="#c-done"/></svg>Done</span><span><svg class="shape"><use href="#c-closed"/></svg>Closed</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="t-dark">
+        <div class="duo-label"><svg class="i i-14"><use href="#i-moon"/></svg>Dark <span class="faint">html.dark</span></div>
+        <div class="sw-group"><div class="eyebrow">Surfaces and lines</div>
+          <div class="swatches">
+            <div class="sw"><span class="chip-c" style="background:var(--bg)"></span><span><span class="n">--bg</span><span class="h">#0D0E11</span></span></div>
+            <div class="sw"><span class="chip-c" style="background:var(--surface)"></span><span><span class="n">--surface</span><span class="h">#15161A</span></span></div>
+            <div class="sw"><span class="chip-c" style="background:var(--surface-2)"></span><span><span class="n">--surface-2</span><span class="h">#1C1D22 · well #111215</span></span></div>
+            <div class="sw"><span class="chip-c" style="background:var(--surface-3)"></span><span><span class="n">--surface-3</span><span class="h">#25272D</span></span></div>
+            <div class="sw"><span class="chip-c" style="background:var(--border)"></span><span><span class="n">--border</span><span class="h">#2A2C32</span></span></div>
+            <div class="sw"><span class="chip-c" style="background:var(--border-strong)"></span><span><span class="n">--border-strong</span><span class="h">#666A74 · fields</span></span></div>
+          </div>
+        </div>
+        <div class="sw-group"><div class="eyebrow">Text</div>
+          <div class="swatches">
+            <div class="sw"><span class="chip-c" style="background:var(--text)"></span><span><span class="n">--text</span><span class="h">#EDEEF0</span></span></div>
+            <div class="sw"><span class="chip-c" style="background:var(--text-muted)"></span><span><span class="n">--text-muted</span><span class="h">#A0A4AD</span></span></div>
+            <div class="sw"><span class="chip-c" style="background:var(--text-faint)"></span><span><span class="n">--text-faint · --placeholder</span><span class="h">#82868F</span></span></div>
+          </div>
+        </div>
+        <div class="sw-group"><div class="eyebrow">The accent</div>
+          <div class="swatches">
+            <div class="sw"><span class="chip-c" style="background:var(--accent-fill)"></span><span><span class="n">--accent-fill</span><span class="h">#5B5BD6 · hover #6262DA</span></span></div>
+            <div class="sw"><span class="chip-c" style="background:var(--accent)"></span><span><span class="n">--accent · text</span><span class="h">#A5A5FA</span></span></div>
+            <div class="sw"><span class="chip-c" style="background:var(--accent-bg)"></span><span><span class="n">--accent-bg</span><span class="h">#1E1E3A</span></span></div>
+            <div class="sw"><span class="chip-c" style="background:var(--focus)"></span><span><span class="n">--focus</span><span class="h">#A5A5FA · a 2px ring</span></span></div>
+          </div>
+        </div>
+        <div class="sw-group"><div class="eyebrow">Signals, each with its tint</div>
+          <div class="swatches">
+            <div class="sw"><span class="chip-c" style="background:var(--success-bg);box-shadow:inset 0 0 0 9px var(--success-bg),inset 0 0 0 36px var(--success)"></span><span><span class="n">--success</span><span class="h">#5CC98A on #13261B</span></span></div>
+            <div class="sw"><span class="chip-c" style="background:var(--warning-bg);box-shadow:inset 0 0 0 9px var(--warning-bg),inset 0 0 0 36px var(--warning)"></span><span><span class="n">--warning</span><span class="h">#E5B455 on #2A2112</span></span></div>
+            <div class="sw"><span class="chip-c" style="background:var(--danger-bg);box-shadow:inset 0 0 0 9px var(--danger-bg),inset 0 0 0 36px var(--danger)"></span><span><span class="n">--danger</span><span class="h">#F2857A on #2B1715</span></span></div>
+          </div>
+        </div>
+        <div class="sw-group"><div class="eyebrow">State categories: a shape each, a colour second</div>
+          <div class="cats">
+            <span><svg class="shape"><use href="#c-backlog"/></svg>Backlog</span><span><svg class="shape"><use href="#c-ready"/></svg>Ready</span><span><svg class="shape"><use href="#c-active"/></svg>Active</span><span><svg class="shape"><use href="#c-review"/></svg>Review</span><span><svg class="shape"><use href="#c-done"/></svg>Done</span><span><svg class="shape"><use href="#c-closed"/></svg>Closed</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================== Contrast -->
+  <section id="contrast">
+    <div class="sec-head"><h2>Contrast</h2><p>WCAG 2.2 ratios, computed from the relative-luminance formula. Text needs 4.5:1; a field's edge, a focus ring and a shape need 3:1.</p></div>
+    <div class="panel" style="overflow:hidden">
+      <table>
+        <thead><tr><th>Pair</th><th>Used for</th><th>Light</th><th>Dark</th><th>Bar</th></tr></thead>
+        <tbody>
+          <tr><td><span class="pair"><i style="background:var(--surface);color:var(--text)">Aa</i>--text on --surface</span></td><td class="muted">Titles, body</td><td class="r">17.7 : 1</td><td class="r">15.6 : 1</td><td class="pass">AAA</td></tr>
+          <tr><td><span class="pair"><i style="background:var(--surface);color:var(--text-muted)">Aa</i>--text-muted on --surface</span></td><td class="muted">Meta lines, labels</td><td class="r">6.29 : 1</td><td class="r">7.24 : 1</td><td class="pass">AA</td></tr>
+          <tr><td><span class="pair"><i style="background:var(--surface-3);color:var(--text-muted)">Aa</i>--text-muted on --surface-3</span></td><td class="muted">Counts, neutral badges</td><td class="r">5.37 : 1</td><td class="r">5.98 : 1</td><td class="pass">AA</td></tr>
+          <tr><td><span class="pair"><i style="background:var(--surface);color:var(--text-faint)">Aa</i>--text-faint on --surface</span></td><td class="muted">Ages, keys' type, placeholders</td><td class="r">4.96 : 1</td><td class="r">4.96 : 1</td><td class="pass">AA</td></tr>
+          <tr><td><span class="pair"><i style="background:var(--surface-2);color:var(--text-faint)">Aa</i>--text-faint on --surface-2</span></td><td class="muted">The same, on a hovered row or a well</td><td class="r">4.55 : 1</td><td class="r">4.61 : 1</td><td class="pass">AA</td></tr>
+          <tr><td><span class="pair"><i style="background:var(--surface);color:var(--accent)">Aa</i>--accent on --surface</span></td><td class="muted">Links, chosen marks</td><td class="r">5.37 : 1</td><td class="r">8.06 : 1</td><td class="pass">AA</td></tr>
+          <tr><td><span class="pair"><i style="background:var(--accent-bg);color:var(--accent)">Aa</i>--accent on --accent-bg</span></td><td class="muted">"Waiting on a decision", decide</td><td class="r">4.67 : 1</td><td class="r">7.19 : 1</td><td class="pass">AA</td></tr>
+          <tr><td><span class="pair"><i style="background:var(--accent-fill);color:var(--on-accent)">Aa</i>--on-accent on --accent-fill</span></td><td class="muted">Primary buttons, live counts</td><td class="r">5.37 : 1</td><td class="r">5.37 : 1</td><td class="pass">AA</td></tr>
+          <tr><td><span class="pair"><i style="background:var(--accent-fill-hover);color:var(--on-accent)">Aa</i>--on-accent on --accent-fill-hover</span></td><td class="muted">The same, hovered</td><td class="r">7.09 : 1</td><td class="r">4.91 : 1</td><td class="pass">AA</td></tr>
+          <tr><td><span class="pair"><i style="background:var(--success-bg);color:var(--success)">Aa</i>--success on --success-bg</span></td><td class="muted">Answered, live</td><td class="r">4.82 : 1</td><td class="r">7.71 : 1</td><td class="pass">AA</td></tr>
+          <tr><td><span class="pair"><i style="background:var(--warning-bg);color:var(--warning)">Aa</i>--warning on --warning-bg</span></td><td class="muted">WIP full, summary behind, open finding</td><td class="r">5.75 : 1</td><td class="r">8.30 : 1</td><td class="pass">AA</td></tr>
+          <tr><td><span class="pair"><i style="background:var(--danger-bg);color:var(--danger)">Aa</i>--danger on --danger-bg</span></td><td class="muted">Over the limit, overdue, refused</td><td class="r">4.89 : 1</td><td class="r">6.80 : 1</td><td class="pass">AA</td></tr>
+          <tr><td><span class="pair"><i style="background:var(--surface);box-shadow:inset 0 0 0 2px var(--border-strong)"></i>--border-strong on --surface</span></td><td class="muted">A field's edge (and 3.09 / 3.11 on --surface-2)</td><td class="r">3.38 : 1</td><td class="r">3.34 : 1</td><td class="pass">3 : 1</td></tr>
+          <tr><td><span class="pair"><i style="background:var(--surface);box-shadow:inset 0 0 0 2px var(--focus)"></i>--focus on --surface</span></td><td class="muted">The focus ring</td><td class="r">5.37 : 1</td><td class="r">8.06 : 1</td><td class="pass">3 : 1</td></tr>
+          <tr><td><span class="pair"><i style="background:var(--surface)"><svg class="shape"><use href="#c-active"/></svg></i>--cat-* on --surface</span></td><td class="muted">State shapes (always beside the state's name)</td><td class="r">3.14 : 1 lowest</td><td class="r">3.80 : 1 lowest</td><td class="pass">3 : 1</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="muted" style="margin-top:12px;font-size:13px"><strong style="color:var(--text);font-weight:600">The one exception, as today:</strong> --text-faint on --surface-3 is 4.24 : 1 (light) and 4.09 : 1 (dark), so faint text never sits on --surface-3; the kit's rule already limits it to --bg, --surface and --surface-2.</p>
+  </section>
+
+  <!-- ===================================================== Type -->
+  <section id="type">
+    <div class="sec-head"><h2>Type</h2><p>Inter, with its tailed l and serifed I, so impl-1 never reads impl-l. Counts are tabular. Keys stay monospaced.</p></div>
+    <div class="panel" style="padding:4px 20px">
+      <div class="type-row"><div class="type-meta"><b>Display</b>40 / 46 · 650 · −2.8%</div><div style="font-size:40px;line-height:46px;font-weight:650;letter-spacing:-0.028em">Calm and precise</div></div>
+      <div class="type-row"><div class="type-meta"><b>Ticket title</b>--text-2xl · 22 / 30 · 600</div><div style="font-size:22px;line-height:30px;font-weight:600;letter-spacing:-0.016em">Apply discount codes at checkout</div></div>
+      <div class="type-row"><div class="type-meta"><b>Page title</b>--text-xl · 20 / 28 · 600</div><div style="font-size:20px;line-height:28px;font-weight:600;letter-spacing:-0.012em">Board</div></div>
+      <div class="type-row"><div class="type-meta"><b>Section, question</b>--text-lg · 16 / 24 · 600</div><div style="font-size:16px;line-height:24px;font-weight:600">Can a discount code stack with a gift card on the same order?</div></div>
+      <div class="type-row"><div class="type-meta"><b>Body, card title</b>--text-md · 14 / 20 · 400, 500</div><div>Customers enter one discount code at checkout and see the reduced total before they pay. <span style="font-weight:500">Validate the code format before the server call.</span></div></div>
+      <div class="type-row"><div class="type-meta"><b>Interface</b>--text-sm · 13 / 20 · 500</div><div style="font-size:13px;font-weight:500">Decide · Board · Team · Move · New ticket · Everyone 9</div></div>
+      <div class="type-row"><div class="type-meta"><b>Meta, label</b>--text-xs · 12 / 16 · 400, 500</div><div style="font-size:12px;line-height:16px;color:var(--text-muted)">Asked by impl-1 · 12 min ago · to lead · <span style="font-weight:500">Next step</span></div></div>
+      <div class="type-row"><div class="type-meta"><b>Key</b>--mono · 11.5 / 16 · 400</div><div><span class="mono" style="font-size:11.5px;color:var(--text-muted)">PA-12 · PA-D3 · e_8f2c</span></div></div>
+    </div>
+  </section>
+
+  <!-- ===================================================== Space, radius, elevation -->
+  <section id="tokens">
+    <div class="sec-head"><h2>Space and shape</h2><p>A 4-pixel grid with 2-pixel half steps inside controls; four radii; three lifts.</p></div>
+    <div class="three">
+      <div class="panel spec">
+        <h3>Spacing</h3>
+        <div class="space-row"><span class="mono">--space-1</span><b style="width:4px"></b><span>4</span></div>
+        <div class="space-row"><span class="mono">--space-2</span><b style="width:8px"></b><span>8</span></div>
+        <div class="space-row"><span class="mono">--space-3</span><b style="width:12px"></b><span>12</span></div>
+        <div class="space-row"><span class="mono">--space-4</span><b style="width:16px"></b><span>16</span></div>
+        <div class="space-row"><span class="mono">--space-5</span><b style="width:24px"></b><span>24</span></div>
+        <div class="space-row"><span class="mono">--space-6</span><b style="width:32px"></b><span>32</span></div>
+        <div class="space-row"><span class="mono">--space-7</span><b style="width:48px"></b><span>48</span></div>
+        <p class="muted" style="margin:12px 0 0;font-size:12px">Controls 32 high (28 small) on a desktop, 44 on a phone. App bar 48. Card padding 10 × 12, panel rows 12 × 16.</p>
+      </div>
+      <div class="panel spec">
+        <h3>Radius</h3>
+        <div class="radii">
+          <div><div class="radius-box" style="border-radius:4px">4</div><p>--radius-xs<br>badges, keys</p></div>
+          <div><div class="radius-box" style="border-radius:6px">6</div><p>--radius-sm<br>buttons, fields, cards</p></div>
+          <div><div class="radius-box" style="border-radius:8px">8</div><p>--radius<br>panels, columns</p></div>
+          <div><div class="radius-box" style="border-radius:999px">full</div><p>counts,<br>people</p></div>
+        </div>
+        <p class="muted" style="margin:14px 0 0;font-size:12px">Chips move from pills to 6, so a filter looks like the buttons beside it. Only counts and people stay round; agents are rounded squares.</p>
+      </div>
+      <div class="panel spec">
+        <h3>Elevation</h3>
+        <div class="elev">
+          <div class="elev-pane t-light" style="padding:14px">
+            <div class="eyebrow">Light</div>
+            <div class="elev-box">Flat: a 1px border</div>
+            <div class="elev-box" style="box-shadow:var(--shadow-sm)">--shadow-sm: a card</div>
+            <div class="elev-box" style="box-shadow:var(--shadow)">--shadow: a menu</div>
+            <div class="elev-box" style="box-shadow:var(--shadow-up)">--shadow-up: Send bar</div>
+          </div>
+          <div class="elev-pane t-dark" style="padding:14px">
+            <div class="eyebrow">Dark</div>
+            <div class="elev-box">Flat: a 1px border</div>
+            <div class="elev-box" style="box-shadow:var(--shadow-sm)">--shadow-sm: a card</div>
+            <div class="elev-box" style="background:var(--surface-2);box-shadow:var(--shadow)">--shadow: a menu</div>
+            <div class="elev-box" style="box-shadow:var(--shadow-up)">--shadow-up: Send bar</div>
+          </div>
+        </div>
+        <p class="muted" style="margin:12px 0 0;font-size:12px">In dark a shadow barely shows, so a lifted thing is also one surface step lighter.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================== Components -->
+  <section id="components">
+    <div class="sec-head"><h2>Components</h2><p>The kit's parts in the new tokens, both themes at once.</p></div>
+    <div class="duo">
+      <div class="t-light comp">
+        <h4>Buttons: one primary per card or region</h4>
+        <div class="row"><button class="btn btn-primary" type="button">Move<span class="key">M</span></button><button class="btn" type="button">Edit</button><button class="btn btn-ghost" type="button">Cancel</button><button class="btn btn-danger" type="button">Disconnect</button><button class="btn" type="button" aria-pressed="true"><svg class="i i-14"><use href="#i-check"/></svg>Change…</button><button class="btn force-focus" type="button">Focused</button></div>
+        <h4>Fields: the select keeps 10 pixels before its value and 32 for its arrow</h4>
+        <div class="fields">
+          <div class="field"><label class="label" for="l-in">Title</label><input class="input" id="l-in" placeholder="What should change?"></div>
+          <div class="field"><label class="label" for="l-se">Workspace</label><select class="select" id="l-se"><option>PA · Project A, with a long name that stops short</option></select></div>
+        </div>
+        <h4>Badges and counts</h4>
+        <div class="row"><span class="badge">feature</span><span class="badge badge-accent"><svg class="i i-12"><use href="#i-pause"/></svg>Waiting on a decision</span><span class="badge badge-warning num">3/3 · full</span><span class="badge badge-danger">overdue</span><span class="badge badge-success"><svg class="i i-12"><use href="#i-check"/></svg>Answered</span><span class="count count-on">2</span><span class="count">0</span></div>
+        <h4>Chips, people and agents</h4>
+        <div class="row"><span class="chips"><button class="chip chip-on" type="button"><svg class="i i-12"><use href="#i-check"/></svg>Everyone <span class="n">9</span></button><button class="chip" type="button">Agents <span class="n">6</span></button></span><span class="who"><span class="av">L</span>lead</span><span class="who"><span class="av av-agent">I1<svg class="av-badge"><use href="#bot"/></svg></span>impl-1</span><span class="agent-tag">Agent</span></div>
+        <h4>Options: chosen is a fill; recommended is a tag</h4>
+        <div class="mini-opt"><span class="mk">1</span>Stack both<span class="rec"><svg class="i i-12"><use href="#i-star"/></svg>Recommended</span></div>
+        <div class="mini-opt on"><span class="mk">2</span>Code first, then gift card</div>
+      </div>
+
+      <div class="t-dark comp">
+        <h4>Buttons: one primary per card or region</h4>
+        <div class="row"><button class="btn btn-primary" type="button">Move<span class="key">M</span></button><button class="btn" type="button">Edit</button><button class="btn btn-ghost" type="button">Cancel</button><button class="btn btn-danger" type="button">Disconnect</button><button class="btn" type="button" aria-pressed="true"><svg class="i i-14"><use href="#i-check"/></svg>Change…</button><button class="btn force-focus" type="button">Focused</button></div>
+        <h4>Fields: the select keeps 10 pixels before its value and 32 for its arrow</h4>
+        <div class="fields">
+          <div class="field"><label class="label" for="d-in">Title</label><input class="input" id="d-in" placeholder="What should change?"></div>
+          <div class="field"><label class="label" for="d-se">Workspace</label><select class="select" id="d-se"><option>PA · Project A, with a long name that stops short</option></select></div>
+        </div>
+        <h4>Badges and counts</h4>
+        <div class="row"><span class="badge">feature</span><span class="badge badge-accent"><svg class="i i-12"><use href="#i-pause"/></svg>Waiting on a decision</span><span class="badge badge-warning num">3/3 · full</span><span class="badge badge-danger">overdue</span><span class="badge badge-success"><svg class="i i-12"><use href="#i-check"/></svg>Answered</span><span class="count count-on">2</span><span class="count">0</span></div>
+        <h4>Chips, people and agents</h4>
+        <div class="row"><span class="chips"><button class="chip chip-on" type="button"><svg class="i i-12"><use href="#i-check"/></svg>Everyone <span class="n">9</span></button><button class="chip" type="button">Agents <span class="n">6</span></button></span><span class="who"><span class="av">L</span>lead</span><span class="who"><span class="av av-agent">I1<svg class="av-badge"><use href="#bot"/></svg></span>impl-1</span><span class="agent-tag">Agent</span></div>
+        <h4>Options: chosen is a fill; recommended is a tag</h4>
+        <div class="mini-opt"><span class="mk">1</span>Stack both<span class="rec"><svg class="i i-12"><use href="#i-star"/></svg>Recommended</span></div>
+        <div class="mini-opt on"><span class="mk">2</span>Code first, then gift card</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================== Decide's count -->
+  <section id="decide">
+    <div class="panel callout">
+      <span class="ico"><svg class="i"><use href="#i-fork"/></svg></span>
+      <div>
+        <h3>The Decide count points at a tab</h3>
+        <p>The owner saw a 1 on Decide and an empty page until they opened Ratify. In this direction a count is filled with the accent only when it is above zero, each Decide tab shows its own count, and the app bar's number is their sum, so a 1 in the bar is always a filled 1 on one tab. Decide should also open on the first tab with something in it.</p>
+        <p>Decide holds questions waiting for your own answer; Ratify holds answers someone else already gave, such as a delegate's final choice, waiting for you to confirm. A one-line note under the tabs says so (see the phone screen). Whether the tabs should merge is the critic's call; this direction only makes the count honest.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================== Adoption -->
+  <section id="adopt">
+    <div class="sec-head"><h2>Adopting it</h2><p>A new theme.css, eight new tokens and about ten CSS modules. No component is rewritten.</p></div>
+    <div class="panel map" style="overflow:hidden;margin-bottom:16px">
+      <table>
+        <thead><tr><th>Token</th><th>Light: now → calm</th><th>Dark: now → calm</th><th>Note</th></tr></thead>
+        <tbody>
+          <tr><td>--bg</td><td><span class="faint">#f3f5f8</span> → #FAFAFB</td><td><span class="faint">#0f1216</span> → #0D0E11</td><td class="muted">Neutral, faintly cool, no blue cast</td></tr>
+          <tr><td>--surface-2 / -3</td><td><span class="faint">#eef1f4 / #e2e7ec</span> → #F4F5F7 / #ECEDF0</td><td><span class="faint">#1f252d / #29303a</span> → #1C1D22 / #25272D</td><td class="muted">Hover and pressed steps</td></tr>
+          <tr><td>--border</td><td><span class="faint">#d0d7df</span> → #E4E6EA</td><td><span class="faint">#333b46</span> → #2A2C32</td><td class="muted">Lighter: dividers and containers only</td></tr>
+          <tr><td>--border-strong</td><td><span class="faint">#8d98a5</span> → #878C96</td><td><span class="faint">#56606e</span> → #666A74</td><td class="muted">Same meaning: fields keep 3 : 1</td></tr>
+          <tr><td>--text-muted</td><td><span class="faint">#4b5763</span> → #5C606B</td><td><span class="faint">#aab3bf</span> → #A0A4AD</td><td class="muted">Greyer, still 6 : 1 or more</td></tr>
+          <tr><td>--accent</td><td><span class="faint">#0a58cc</span> → #5B5BD6</td><td><span class="faint">#82b4ff</span> → #A5A5FA</td><td class="muted">Blue to indigo; text and marks</td></tr>
+          <tr><td>--on-accent</td><td><span class="faint">#ffffff</span> → #FFFFFF</td><td><span class="faint">#0b1320</span> → #FFFFFF</td><td class="muted">White on a solid fill in both themes</td></tr>
+          <tr><td>--focus</td><td><span class="faint">#a35200</span> → #5B5BD6</td><td><span class="faint">#ffd166</span> → #A5A5FA</td><td class="muted">An accent ring; keep the amber by not changing it</td></tr>
+          <tr><td>--font</td><td colspan="2"><span class="faint">system-ui…</span> → 'Inter', system-ui…</td><td class="muted">Falls back to the system font</td></tr>
+          <tr><td>--accent-fill <span class="new">NEW</span></td><td>#5B5BD6 · hover #4848C0</td><td>#5B5BD6 · hover #6262DA</td><td class="muted">The 6 solid fills that use --accent today</td></tr>
+          <tr><td>--well <span class="new">NEW</span></td><td>#F4F5F7</td><td>#111215</td><td class="muted">A column under its cards (today --surface-2, lighter than the cards in dark)</td></tr>
+          <tr><td>--shadow-sm, --shadow-up <span class="new">NEW</span></td><td colspan="2">A card at rest; the sticky Send bar</td><td class="muted">Replaces two hard-coded shadows in Decide</td></tr>
+          <tr><td>--radius-xs, --text-2xl, --space-7 <span class="new">NEW</span></td><td colspan="2">4 px · 22 px · 48 px</td><td class="muted">Badges and keys · the ticket title · page rhythm</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="cost">
+      <div class="panel">
+        <h3>What changes in the kit</h3>
+        <ul>
+          <li><strong>theme.css:</strong> new values, eight new names, Inter first in <code>--font</code>.</li>
+          <li><strong>Button:</strong> secondary border to <code>--border</code> with <code>--shadow-sm</code>; primary fills to <code>--accent-fill</code>.</li>
+          <li><strong>Badge, Chips, Stream's chips:</strong> no outline, <code>--radius-xs</code> tints; chips at 6 px.</li>
+          <li><strong>AppBar:</strong> the select's padding (0 32 0 10, the owner's note); the active link becomes a <code>--surface-3</code> fill; the live count uses <code>--accent-fill</code>.</li>
+          <li><strong>Board:</strong> <code>.cell</code> on <code>--well</code> without a border; the column head loses its box; cards get <code>--shadow-sm</code>.</li>
+          <li><strong>Decide:</strong> Recommended becomes a tag; the sticky bar uses <code>--shadow-up</code>; tab counts fill only above zero.</li>
+          <li><strong>Labels:</strong> seven uppercase labels become sentence case at 12 / 500.</li>
+          <li>About 150 changed CSS lines across 10 to 12 modules; the e2e screenshot baselines are retaken.</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h3>What it costs</h3>
+        <ul>
+          <li><strong>The font:</strong> the kit fetches nothing, so Inter must be self-hosted: roughly 100 KB for a Latin subset of the variable font, about 340 KB for the whole file. Without it, the system font carries the direction.</li>
+          <li><strong>Agents on cards:</strong> a card's <code>assignees</code> are handles only. The agent badge needs each handle's kind, from the member list the web already reads or an added field in the card read.</li>
+          <li><strong>The switcher's tile:</strong> a native select cannot draw it. Keep the native select (name and arrow only) or move to ui/Picker.</li>
+          <li><strong>Focus:</strong> an accent ring is calmer but sits nearer to "chosen" than the amber did; chosen keeps a fill and a filled mark so they stay apart.</li>
+          <li><strong>Density:</strong> the card's "changed 4 min ago by impl-1" shortens to "4m", with the rest in its title and on the ticket.</li>
+          <li><strong>Light borders:</strong> containers lean on a 1.3 : 1 hairline, so panels read as calm, and slightly less boxed, on a poor screen.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <footer>Baton · design direction 1, "Calm and precise" · static mock-ups, neutral example content · Inter from Google Fonts for the mock-up only</footer>
+</main>
+</body>
+</html>

@@ -1,0 +1,35 @@
+/* A prepared change (find-step plan, section 9), in Config's workflow card
+   and above the workflow editor's map: a bordered box on the second
+   surface, its heading, a line on why, the change as the editor's diff,
+   and Apply with the quieter ways out. On a phone the buttons wrap. */
+.panel {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.head {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 700;
+}
+
+.why {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-muted);
+}
+
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}

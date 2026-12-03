@@ -1,0 +1,462 @@
+/*
+ * Rendered markdown (slice 2a plan, section 6), in the blend's type roles
+ * (.prose; look step plan, section 3): a heading of level 1 or 2 is a
+ * section's title, a deeper one a sub-heading; paragraphs and lists are
+ * body; a quote is a quote; code is mono at 0.88 em on --surface-2; a
+ * table's head is a table's head. Code and tables scroll in their own box,
+ * so a long line never widens the page.
+ */
+.md {
+  min-width: 0;
+  font-size: var(--text-md);
+  line-height: var(--line);
+  overflow-wrap: anywhere;
+}
+
+.md > :first-child {
+  margin-top: 0;
+}
+
+.md > :last-child {
+  margin-bottom: 0;
+}
+
+.md p,
+.md ul,
+.md ol,
+.md blockquote,
+.md pre,
+.md table {
+  margin: 0 0 var(--space-3);
+}
+
+.md ul,
+.md ol {
+  padding-left: 22px;
+}
+
+.md li {
+  margin: 2px 0;
+}
+
+.md li::marker {
+  color: var(--text-muted);
+}
+
+/* A section's title: 17 / 24 at 750. */
+.md h1,
+.md h2 {
+  margin: 20px 0 var(--space-2);
+  font-size: var(--text-lg);
+  font-weight: 750;
+  line-height: 24px;
+}
+
+/* A sub-heading: 15 / 22 at 700. */
+.md h3,
+.md h4,
+.md h5,
+.md h6 {
+  margin: var(--space-4) 0 6px;
+  font-size: var(--text-md);
+  font-weight: 700;
+  line-height: var(--line);
+  letter-spacing: 0;
+}
+
+/* A heading's role follows its level in the text, whatever element it
+   becomes (shiftHeadings' data-level): "#" and "##" a section's title,
+   deeper a sub-heading. */
+.md :is(h1, h2, h3, h4, h5, h6):is([data-level='1'], [data-level='2']) {
+  margin: 20px 0 var(--space-2);
+  font-size: var(--text-lg);
+  font-weight: 750;
+  line-height: 24px;
+  letter-spacing: -0.01em;
+}
+
+.md :is(h1, h2, h3, h4, h5, h6):is([data-level='3'], [data-level='4'], [data-level='5'], [data-level='6']) {
+  margin: var(--space-4) 0 6px;
+  font-size: var(--text-md);
+  font-weight: 700;
+  line-height: var(--line);
+  letter-spacing: 0;
+}
+
+/* A quote: 14 / 20 on --surface-2, a rule at its left. */
+.md blockquote {
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--border-strong);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--surface-2);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.md blockquote p {
+  margin: 0 0 6px;
+}
+
+.md blockquote p:last-child {
+  margin: 0;
+}
+
+.md pre {
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 10px var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  line-height: 20px;
+}
+
+.md pre code {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: inherit;
+  white-space: pre;
+  overflow-wrap: normal;
+}
+
+/* A table scrolls sideways in its own box: its head in the table head's
+   role (13 / 18 at 750, muted, on --surface-2), its cells in body text. */
+.md table {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+
+.md th,
+.md td {
+  padding: 6px var(--space-3);
+  border: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+.md th {
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: 750;
+  line-height: var(--line-sm);
+}
+
+.md td {
+  font-size: var(--text-md);
+  font-weight: 400;
+  line-height: var(--line);
+}
+
+.md [data-align='right'] {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.md [data-align='center'] {
+  text-align: center;
+}
+
+.md strong,
+.md b {
+  font-weight: 800;
+}
+
+.md s,
+.md del {
+  color: var(--text-muted);
+}
+
+.md hr {
+  height: 0;
+  margin: var(--space-4) 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+
+/* Where a link on a decision opens (R127 #6; the overview's rendered
+   markdown in a decision's context): the ↗ after its words, then the host
+   parsed from its address in mono, then where that host opens, muted. */
+.md a [data-link-open] {
+  margin-left: 3px;
+  vertical-align: -1px;
+}
+
+.md [data-link-host] {
+  margin-left: 6px;
+  color: var(--text-muted);
+  font-family: var(--mono);
+  font-size: 12.5px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.md [data-link-where] {
+  margin-left: 6px;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+/* An image never loads: it is a link saying so. */
+.md a[data-image-link]::before {
+  content: '▣ ';
+  text-decoration: none;
+}
+
+.inline {
+  display: inline;
+}
+
+/* A decision key (slice 2b): a button that opens its answer in place, read
+   as a key, its dashed underline in the accent. */
+.md button[data-decision-key] {
+  display: inline;
+  padding: 0 2px;
+  border: 0;
+  border-bottom: 1px dashed var(--accent);
+  border-radius: 2px;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-family: var(--mono);
+  font-size: 0.88em;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.md button[data-decision-key]:hover {
+  background: var(--accent-bg);
+}
+
+/*
+ * A check list's "[ ]" and "[x]" (slice 2b follow-up, section 6): a
+ * read-only mark, never an input. The characters stay in the page as
+ * typed (they copy as typed); the mark is drawn over them, unlike a check
+ * box, so it never reads as an item (R65; ticket-2c.html's .text-marks;
+ * DC-G5): an open mark a small dashed square and a done one a tick with no
+ * box, both in the text's grey, never filled and never reacting to the
+ * pointer. A ticket's items, which can be ticked, are its real boxes.
+ */
+.md li:has(> [data-task]),
+.md li:has(> p:first-child > [data-task]:first-child) {
+  list-style: none;
+}
+
+.md ul:has(> li > [data-task]),
+.md ul:has(> li > p:first-child > [data-task]:first-child) {
+  padding-left: var(--space-1);
+}
+
+.md [data-task] {
+  position: relative;
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  margin: 0 9px 0 2px;
+  overflow: hidden;
+  border: 1.5px dashed var(--text-muted);
+  border-radius: 2px;
+  background: none;
+  vertical-align: 0;
+  color: transparent;
+  font-size: inherit;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.md [data-task='done'] {
+  overflow: visible;
+  border-color: transparent;
+  background: none;
+}
+
+.md [data-task='done']::after {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: -1px;
+  width: 4px;
+  height: 8px;
+  border: solid var(--text-muted);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+
+/* Compact (the ticket's clamped description, six lines; round 1, R1-18):
+   every block on the body's 22-pixel line with no space between blocks,
+   and a heading as a line of strong text at the body's size, so the
+   clamp's last line is whole and no heading outranks the page's own. */
+.compact h1,
+.compact h2,
+.compact h3,
+.compact h4,
+.compact h5,
+.compact h6 {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 800;
+  line-height: var(--line);
+  letter-spacing: 0;
+}
+
+.compact p,
+.compact ul,
+.compact ol,
+.compact blockquote,
+.compact table,
+.compact pre,
+.compact hr {
+  margin: 0;
+}
+
+.compact li,
+.compact p,
+.compact blockquote,
+.compact pre {
+  line-height: var(--line);
+}
+
+.compact pre {
+  padding: 0 var(--space-2);
+  border: 0;
+}
+
+/* A picture in the text (slice 4; R38): the attachment's thumbnail from
+   Baton's own origin, at most 400 pixels wide, a button that opens the
+   viewer. A picture that cannot show keeps a line saying why. */
+.mdImg {
+  display: block;
+  width: fit-content;
+  max-width: min(400px, 100%);
+  margin: 4px 0 12px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  cursor: zoom-in;
+}
+.mdImg > span {
+  width: auto;
+  max-width: 100%;
+  height: auto;
+}
+.mdImg > span > img {
+  display: block;
+  width: 400px;
+  max-width: 100%;
+  height: auto;
+  max-height: 480px;
+  object-fit: contain;
+  object-position: top left;
+}
+.mdImg:last-child {
+  margin-bottom: 0;
+}
+.mdImg:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.mdOff {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+/* An attachment id written bare (R223.2): its chip in the sentence, a
+   picture's small thumbnail and name, or a file's mark and name. */
+.bare {
+  display: inline-flex;
+  max-width: 100%;
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  vertical-align: middle;
+  overflow: hidden;
+}
+
+/* A path marked with its host (4a, R209): a box under the sentence, the
+   path in mono, "on LABEL" under it with the host's mark, Copy at the
+   right. The slot is a span (it sits in a paragraph), drawn as a block. */
+.hostPath {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-2) 0;
+  padding: 10px var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+.hostText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.md .hostCode {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: var(--mono);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+.hostOn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+.hostOn strong {
+  color: var(--text);
+}
+
+/* A mention (BAT-67): the member's name, linking to them on Team. */
+.md .mention {
+  padding: 0 3px;
+  border-radius: 4px;
+  background: var(--accent-bg);
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+  /* Kept whole on one line; a name longer than the line wraps inside it. */
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.md .mention:hover {
+  text-decoration: underline;
+}
+
+/* A mermaid block's slot (BAT-148): a block like a code block; the note
+   under a block shown as text, in the caption's muted 13 px. */
+.md .diagram {
+  margin: 0 0 var(--space-3);
+}
+
+.diagramNote {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-muted);
+}
+
+.md .diagramNote {
+  margin: 6px 0 0;
+}

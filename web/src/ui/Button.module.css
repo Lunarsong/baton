@@ -1,0 +1,296 @@
+/*
+ * The blend's buttons (docs/design/blend/blend.css, .btn): a secondary
+ * button is a quiet surface with a hairline and --elev-1; the primary is
+ * the one solid accent fill in a view (R92); danger is red words on the
+ * same quiet button, red behind them only on hover, so a row of Remove
+ * buttons is not a row of red boxes. Words at 14 and 700, a small
+ * button's at 13 (look step plan, section 3).
+ */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--control-h);
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: var(--elev-1);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.button:hover:not(:disabled, [aria-disabled='true']) {
+  border-color: var(--border-strong);
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+/* A secondary or ghost button's icon is a step quieter than its words. */
+.secondary > svg,
+.ghost > svg {
+  color: var(--text-muted);
+}
+
+.button:disabled {
+  border-color: var(--border);
+  background: var(--surface-2);
+  box-shadow: none;
+  color: var(--text-faint);
+  cursor: not-allowed;
+}
+
+/* A button focused after a click or a tap (Move, given focus back once a
+   target was picked) draws no ring: the ring is for keyboard work (round 2,
+   R2-44; lib/inputMode). Focus itself stays where it was put. */
+:root[data-input='pointer'] .button:focus-visible {
+  outline: none;
+}
+
+/* Busy: the button keeps its look and its focus while the spinner turns. */
+.button[aria-disabled='true'] {
+  cursor: progress;
+}
+
+/* A ButtonLink: no underline, and the button's own colours, hovered too
+   (the global a:hover would otherwise recolour it). */
+.anchor {
+  text-decoration: none;
+}
+
+.anchor.secondary:hover {
+  color: var(--text);
+}
+
+.anchor.ghost:hover {
+  color: var(--text);
+}
+
+.anchor.primary:hover {
+  color: var(--on-accent);
+}
+
+.anchor.danger:hover {
+  color: var(--danger);
+}
+
+.primary {
+  border-color: var(--accent-fill);
+  background: var(--accent-fill);
+  color: var(--on-accent);
+}
+
+.primary > svg {
+  color: var(--on-accent);
+}
+
+/* A disabled primary never looks live: no accent, not just faded. */
+.primary:disabled {
+  border-color: var(--border);
+  background: var(--surface-2);
+  color: var(--text-faint);
+}
+
+.primary:hover:not(:disabled, [aria-disabled='true']) {
+  border-color: var(--accent-fill-hover);
+  background: var(--accent-fill-hover);
+  color: var(--on-accent);
+}
+
+.danger {
+  color: var(--danger);
+}
+
+.danger:hover:not(:disabled, [aria-disabled='true']) {
+  border-color: var(--danger-edge);
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.ghost {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+}
+
+.ghost:hover:not(:disabled, [aria-disabled='true']) {
+  border-color: transparent;
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.ghost:disabled {
+  border-color: transparent;
+  background: transparent;
+}
+
+/* A quiet destructive action (Remove, Disable at a row's end; round 1,
+   R1-21): muted like any ghost until pointed at or focused, then the
+   danger tone, so no column of red runs down a table. */
+.ghost[data-tone='danger']:hover:not(:disabled, [aria-disabled='true']),
+.ghost[data-tone='danger']:focus-visible {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+/* A toggle that is on (aria-pressed): the blend's pressed button, the
+   accent's tint and edge with its strong words, and the check mark Button
+   draws, so the chosen mode reads as clearly as a chosen option. */
+.button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+  box-shadow: none;
+  color: var(--accent-strong);
+}
+
+.button[aria-pressed='true']:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+  color: var(--accent-strong);
+}
+
+.button[aria-pressed='true'] > svg {
+  color: var(--accent-strong);
+}
+
+/* A pressed choice that ends something (Deny) tints in the danger tone; it
+   stays a secondary button, so a card keeps one primary action (R92). */
+.button[aria-pressed='true'][data-tone='danger'] {
+  border-color: var(--danger);
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.button[aria-pressed='true'][data-tone='danger']:hover:not(:disabled) {
+  border-color: var(--danger);
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.button[aria-pressed='true'][data-tone='danger'] > svg {
+  color: var(--danger);
+}
+
+/* A small button: 32 pixels with a mouse, 44 on a phone or a touch screen
+   (--control-h-sm; R121c), its words at 13. */
+.sm {
+  gap: 6px;
+  min-height: var(--control-h-sm);
+  padding: 0 10px;
+  font-size: 13px;
+}
+
+/*
+ * An action drawn as a link (the blend's .link-btn): the accent's words at
+ * 750 with the quiet underline, no frame, fill or lift. Its target is 32
+ * pixels with a mouse (R121c, R129) while its line keeps the text's height:
+ * the extra is taken back by negative margins.
+ */
+.link {
+  gap: var(--space-1);
+  min-height: 32px;
+  margin-block: -4px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  color: var(--accent);
+  font-size: inherit;
+  font-weight: 750;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  text-underline-offset: 3px;
+}
+
+.link:hover:not(:disabled, [aria-disabled='true']) {
+  border-color: transparent;
+  background: transparent;
+  color: var(--accent-strong);
+  text-decoration-color: currentColor;
+}
+
+.link:disabled {
+  border-color: transparent;
+  background: transparent;
+  text-decoration: none;
+}
+
+.link > svg {
+  color: currentColor;
+}
+
+/* Flush (round 2, R2-68): the words on the text column's edge. */
+.flush {
+  margin-left: -14px;
+}
+
+.flush.sm {
+  margin-left: -10px;
+}
+
+.flush.link {
+  margin-left: 0;
+}
+
+/* A phone or a touch screen: 44-pixel targets (R121c). A small button is
+   44 both ways, an icon-only one (an entry's "…") included (round 2,
+   R2-07); a link-drawn action keeps its line one line tall, its extra
+   height taken back by negative margins. */
+@media (max-width: 699px), (pointer: coarse) {
+  .sm {
+    min-width: 44px;
+  }
+
+  .link,
+  .link.sm {
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    margin-block: -11px;
+  }
+}
+
+/* A button's own key (the blend's .btn kbd): a small cap after its words,
+   for the eye only. Hidden where there are no keys, and while the
+   account's single-key shortcuts are off (R121c's R1-35). */
+.keyHint {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  margin-left: 2px;
+  padding: 0 5px;
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1;
+}
+
+.primary .keyHint {
+  border-color: var(--on-accent-edge);
+  color: var(--on-accent);
+}
+
+@media (max-width: 699px), (pointer: coarse) {
+  .keyHint {
+    display: none;
+  }
+}
+
+:global(:root[data-shortcuts='off']) .keyHint {
+  display: none;
+}

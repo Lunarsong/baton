@@ -1,0 +1,356 @@
+with-postgres: postgres (PostgreSQL) 17.11 (Homebrew) on port 32000, socket in a temporary directory, -c wal_sync_method=fsync_writethrough
+?   	baton/spike/cmd/soak	[no test files]
+?   	baton/spike/cmd/spike	[no test files]
+?   	baton/spike/cmd/toolsize	[no test files]
+=== RUN   TestMarshal
+--- PASS: TestMarshal (0.00s)
+=== RUN   TestRefusesNonIntegers
+--- PASS: TestRefusesNonIntegers (0.00s)
+=== RUN   TestStructsUseJSONTags
+--- PASS: TestStructsUseJSONTags (0.00s)
+PASS
+ok  	baton/spike/internal/canon	1.448s
+?   	baton/spike/internal/check	[no test files]
+=== RUN   TestChainHashGoldenVector
+=== RUN   TestChainHashGoldenVector/sqlite
+=== RUN   TestChainHashGoldenVector/postgres
+--- PASS: TestChainHashGoldenVector (0.00s)
+    --- PASS: TestChainHashGoldenVector/sqlite (0.00s)
+    --- PASS: TestChainHashGoldenVector/postgres (0.00s)
+=== RUN   TestClassifyAfterTimeOut
+=== RUN   TestClassifyAfterTimeOut/sqlite
+=== RUN   TestClassifyAfterTimeOut/postgres
+--- PASS: TestClassifyAfterTimeOut (0.00s)
+    --- PASS: TestClassifyAfterTimeOut/sqlite (0.00s)
+    --- PASS: TestClassifyAfterTimeOut/postgres (0.00s)
+=== RUN   TestBusyCause
+=== RUN   TestBusyCause/sqlite
+=== RUN   TestBusyCause/postgres
+--- PASS: TestBusyCause (0.04s)
+    --- PASS: TestBusyCause/sqlite (0.02s)
+    --- PASS: TestBusyCause/postgres (0.02s)
+=== RUN   TestS1TwoSessionsRace
+=== RUN   TestS1TwoSessionsRace/sqlite
+=== RUN   TestS1TwoSessionsRace/postgres
+--- PASS: TestS1TwoSessionsRace (11.85s)
+    --- PASS: TestS1TwoSessionsRace/sqlite (5.81s)
+    --- PASS: TestS1TwoSessionsRace/postgres (6.04s)
+=== RUN   TestTakeoverStaleVersion
+=== RUN   TestTakeoverStaleVersion/sqlite
+=== RUN   TestTakeoverStaleVersion/postgres
+--- PASS: TestTakeoverStaleVersion (0.70s)
+    --- PASS: TestTakeoverStaleVersion/sqlite (0.33s)
+    --- PASS: TestTakeoverStaleVersion/postgres (0.36s)
+=== RUN   TestTakeoverAuthorityBeforeVersion
+=== RUN   TestTakeoverAuthorityBeforeVersion/sqlite
+=== RUN   TestTakeoverAuthorityBeforeVersion/postgres
+--- PASS: TestTakeoverAuthorityBeforeVersion (0.63s)
+    --- PASS: TestTakeoverAuthorityBeforeVersion/sqlite (0.25s)
+    --- PASS: TestTakeoverAuthorityBeforeVersion/postgres (0.38s)
+=== RUN   TestTakeoverStaleClaimID
+=== RUN   TestTakeoverStaleClaimID/sqlite
+=== RUN   TestTakeoverStaleClaimID/postgres
+--- PASS: TestTakeoverStaleClaimID (0.56s)
+    --- PASS: TestTakeoverStaleClaimID/sqlite (0.24s)
+    --- PASS: TestTakeoverStaleClaimID/postgres (0.32s)
+=== RUN   TestTakeoverRetriedBySameSession
+=== RUN   TestTakeoverRetriedBySameSession/sqlite
+=== RUN   TestTakeoverRetriedBySameSession/postgres
+--- PASS: TestTakeoverRetriedBySameSession (0.81s)
+    --- PASS: TestTakeoverRetriedBySameSession/sqlite (0.24s)
+    --- PASS: TestTakeoverRetriedBySameSession/postgres (0.56s)
+=== RUN   TestReleaseRetriedBySameSession
+=== RUN   TestReleaseRetriedBySameSession/sqlite
+=== RUN   TestReleaseRetriedBySameSession/postgres
+--- PASS: TestReleaseRetriedBySameSession (2.87s)
+    --- PASS: TestReleaseRetriedBySameSession/sqlite (0.25s)
+    --- PASS: TestReleaseRetriedBySameSession/postgres (2.62s)
+=== RUN   TestExpiryRecordedOnce
+=== RUN   TestExpiryRecordedOnce/sqlite
+=== RUN   TestExpiryRecordedOnce/postgres
+--- PASS: TestExpiryRecordedOnce (5.09s)
+    --- PASS: TestExpiryRecordedOnce/sqlite (2.68s)
+    --- PASS: TestExpiryRecordedOnce/postgres (2.41s)
+=== RUN   TestRenewFromAnotherSessionRefused
+=== RUN   TestRenewFromAnotherSessionRefused/sqlite
+=== RUN   TestRenewFromAnotherSessionRefused/postgres
+--- PASS: TestRenewFromAnotherSessionRefused (0.69s)
+    --- PASS: TestRenewFromAnotherSessionRefused/sqlite (0.24s)
+    --- PASS: TestRenewFromAnotherSessionRefused/postgres (0.45s)
+=== RUN   TestRenewAfterLeaseRefused
+=== RUN   TestRenewAfterLeaseRefused/sqlite
+=== RUN   TestRenewAfterLeaseRefused/postgres
+--- PASS: TestRenewAfterLeaseRefused (0.71s)
+    --- PASS: TestRenewAfterLeaseRefused/sqlite (0.19s)
+    --- PASS: TestRenewAfterLeaseRefused/postgres (0.52s)
+=== RUN   TestWIPUnderConcurrentClaims
+=== RUN   TestWIPUnderConcurrentClaims/sqlite
+=== RUN   TestWIPUnderConcurrentClaims/postgres
+--- PASS: TestWIPUnderConcurrentClaims (8.63s)
+    --- PASS: TestWIPUnderConcurrentClaims/sqlite (5.36s)
+    --- PASS: TestWIPUnderConcurrentClaims/postgres (3.26s)
+=== RUN   TestWIPAtTakeover
+=== RUN   TestWIPAtTakeover/sqlite
+=== RUN   TestWIPAtTakeover/postgres
+--- PASS: TestWIPAtTakeover (0.57s)
+    --- PASS: TestWIPAtTakeover/sqlite (0.25s)
+    --- PASS: TestWIPAtTakeover/postgres (0.32s)
+=== RUN   TestEventPaging
+=== RUN   TestEventPaging/sqlite
+=== RUN   TestEventPaging/postgres
+--- PASS: TestEventPaging (0.47s)
+    --- PASS: TestEventPaging/sqlite (0.20s)
+    --- PASS: TestEventPaging/postgres (0.26s)
+=== RUN   TestLongPollWakesOnCommit
+=== RUN   TestLongPollWakesOnCommit/sqlite
+    feed_test.go:77: woke 12.220917ms after the commit
+=== RUN   TestLongPollWakesOnCommit/postgres
+    feed_test.go:77: woke 10.43875ms after the commit
+--- PASS: TestLongPollWakesOnCommit (0.61s)
+    --- PASS: TestLongPollWakesOnCommit/sqlite (0.25s)
+    --- PASS: TestLongPollWakesOnCommit/postgres (0.37s)
+=== RUN   TestLongPollCommitBetweenReadAndWait
+=== RUN   TestLongPollCommitBetweenReadAndWait/sqlite
+=== RUN   TestLongPollCommitBetweenReadAndWait/postgres
+--- PASS: TestLongPollCommitBetweenReadAndWait (0.37s)
+    --- PASS: TestLongPollCommitBetweenReadAndWait/sqlite (0.14s)
+    --- PASS: TestLongPollCommitBetweenReadAndWait/postgres (0.23s)
+=== RUN   TestLongPollEndsWithSession
+=== RUN   TestLongPollEndsWithSession/sqlite
+    feed_test.go:144: session.end: the poll ended 14.298042ms after it
+    feed_test.go:144: machine.revoke: the poll ended 12.073833ms after it
+=== RUN   TestLongPollEndsWithSession/postgres
+    feed_test.go:144: session.end: the poll ended 7.977916ms after it
+    feed_test.go:144: machine.revoke: the poll ended 10.687708ms after it
+--- PASS: TestLongPollEndsWithSession (0.94s)
+    --- PASS: TestLongPollEndsWithSession/sqlite (0.42s)
+    --- PASS: TestLongPollEndsWithSession/postgres (0.51s)
+=== RUN   TestCancelledReadsKeepConnections
+=== RUN   TestCancelledReadsKeepConnections/sqlite
+    feed_test.go:231: 800 of 800 reads ended cancelled; connections opened meanwhile: 0
+=== RUN   TestCancelledReadsKeepConnections/postgres
+    feed_test.go:231: 761 of 800 reads ended cancelled; connections opened meanwhile: 1
+--- PASS: TestCancelledReadsKeepConnections (1.81s)
+    --- PASS: TestCancelledReadsKeepConnections/sqlite (1.15s)
+    --- PASS: TestCancelledReadsKeepConnections/postgres (0.66s)
+=== RUN   TestHeadSeqNeverBehindCursor
+=== RUN   TestHeadSeqNeverBehindCursor/sqlite
+=== RUN   TestHeadSeqNeverBehindCursor/postgres
+--- PASS: TestHeadSeqNeverBehindCursor (0.38s)
+    --- PASS: TestHeadSeqNeverBehindCursor/sqlite (0.15s)
+    --- PASS: TestHeadSeqNeverBehindCursor/postgres (0.24s)
+=== RUN   TestFeedParameterLimits
+=== RUN   TestFeedParameterLimits/sqlite
+=== RUN   TestFeedParameterLimits/postgres
+--- PASS: TestFeedParameterLimits (0.51s)
+    --- PASS: TestFeedParameterLimits/sqlite (0.21s)
+    --- PASS: TestFeedParameterLimits/postgres (0.30s)
+=== RUN   TestReadsDoNotQueueBehindWriters
+=== RUN   TestReadsDoNotQueueBehindWriters/sqlite
+    feed_test.go:325: a PB read beside 40 queued PA writers took 4.163125ms
+=== RUN   TestReadsDoNotQueueBehindWriters/postgres
+    feed_test.go:325: a PB read beside 40 queued PA writers took 4.977792ms
+--- PASS: TestReadsDoNotQueueBehindWriters (3.11s)
+    --- PASS: TestReadsDoNotQueueBehindWriters/sqlite (1.83s)
+    --- PASS: TestReadsDoNotQueueBehindWriters/postgres (1.27s)
+=== RUN   TestSessionEndRace
+=== RUN   TestSessionEndRace/EndWaitsForClaim
+=== RUN   TestSessionEndRace/EndWaitsForClaim/sqlite
+    sessions_test.go:67: end waited for the claim: true; claims it revoked: &{s_1a123a445710009b14517862b46 [c_1a123a445860009b363bdf39ef8] 5}
+=== RUN   TestSessionEndRace/EndWaitsForClaim/postgres
+    sessions_test.go:67: end waited for the claim: true; claims it revoked: &{s_1a123a447830009b9ad664a314b [c_1a123a447910009bb375f2e60ee] 5}
+=== RUN   TestSessionEndRace/ClaimRechecksSession
+=== RUN   TestSessionEndRace/ClaimRechecksSession/sqlite
+=== RUN   TestSessionEndRace/ClaimRechecksSession/postgres
+=== RUN   TestSessionEndRace/MachineRevokedWhileClaiming
+=== RUN   TestSessionEndRace/MachineRevokedWhileClaiming/sqlite
+=== RUN   TestSessionEndRace/MachineRevokedWhileClaiming/postgres
+=== RUN   TestSessionEndRace/FreeRunning
+=== RUN   TestSessionEndRace/FreeRunning/sqlite
+=== RUN   TestSessionEndRace/FreeRunning/postgres
+=== RUN   TestSessionEndRace/ReaperRevokesExpiredSessions
+=== RUN   TestSessionEndRace/ReaperRevokesExpiredSessions/sqlite
+=== RUN   TestSessionEndRace/ReaperRevokesExpiredSessions/postgres
+--- PASS: TestSessionEndRace (11.89s)
+    --- PASS: TestSessionEndRace/EndWaitsForClaim (1.13s)
+        --- PASS: TestSessionEndRace/EndWaitsForClaim/sqlite (0.51s)
+        --- PASS: TestSessionEndRace/EndWaitsForClaim/postgres (0.62s)
+    --- PASS: TestSessionEndRace/ClaimRechecksSession (0.45s)
+        --- PASS: TestSessionEndRace/ClaimRechecksSession/sqlite (0.19s)
+        --- PASS: TestSessionEndRace/ClaimRechecksSession/postgres (0.26s)
+    --- PASS: TestSessionEndRace/MachineRevokedWhileClaiming (1.17s)
+        --- PASS: TestSessionEndRace/MachineRevokedWhileClaiming/sqlite (0.54s)
+        --- PASS: TestSessionEndRace/MachineRevokedWhileClaiming/postgres (0.63s)
+    --- PASS: TestSessionEndRace/FreeRunning (8.48s)
+        --- PASS: TestSessionEndRace/FreeRunning/sqlite (4.18s)
+        --- PASS: TestSessionEndRace/FreeRunning/postgres (4.30s)
+    --- PASS: TestSessionEndRace/ReaperRevokesExpiredSessions (0.66s)
+        --- PASS: TestSessionEndRace/ReaperRevokesExpiredSessions/sqlite (0.31s)
+        --- PASS: TestSessionEndRace/ReaperRevokesExpiredSessions/postgres (0.35s)
+=== RUN   TestEveryWriteRechecksSession
+=== RUN   TestEveryWriteRechecksSession/claim.take
+=== RUN   TestEveryWriteRechecksSession/claim.take/sqlite
+=== RUN   TestEveryWriteRechecksSession/claim.take/postgres
+=== RUN   TestEveryWriteRechecksSession/claim.renew
+=== RUN   TestEveryWriteRechecksSession/claim.renew/sqlite
+=== RUN   TestEveryWriteRechecksSession/claim.renew/postgres
+=== RUN   TestEveryWriteRechecksSession/claim.release
+=== RUN   TestEveryWriteRechecksSession/claim.release/sqlite
+=== RUN   TestEveryWriteRechecksSession/claim.release/postgres
+=== RUN   TestEveryWriteRechecksSession/claim.takeover
+=== RUN   TestEveryWriteRechecksSession/claim.takeover/sqlite
+=== RUN   TestEveryWriteRechecksSession/claim.takeover/postgres
+=== RUN   TestEveryWriteRechecksSession/ticket.create
+=== RUN   TestEveryWriteRechecksSession/ticket.create/sqlite
+=== RUN   TestEveryWriteRechecksSession/ticket.create/postgres
+=== RUN   TestEveryWriteRechecksSession/summary.update
+=== RUN   TestEveryWriteRechecksSession/summary.update/sqlite
+=== RUN   TestEveryWriteRechecksSession/summary.update/postgres
+--- PASS: TestEveryWriteRechecksSession (3.26s)
+    --- PASS: TestEveryWriteRechecksSession/claim.take (0.52s)
+        --- PASS: TestEveryWriteRechecksSession/claim.take/sqlite (0.23s)
+        --- PASS: TestEveryWriteRechecksSession/claim.take/postgres (0.29s)
+    --- PASS: TestEveryWriteRechecksSession/claim.renew (0.55s)
+        --- PASS: TestEveryWriteRechecksSession/claim.renew/sqlite (0.24s)
+        --- PASS: TestEveryWriteRechecksSession/claim.renew/postgres (0.31s)
+    --- PASS: TestEveryWriteRechecksSession/claim.release (0.54s)
+        --- PASS: TestEveryWriteRechecksSession/claim.release/sqlite (0.24s)
+        --- PASS: TestEveryWriteRechecksSession/claim.release/postgres (0.30s)
+    --- PASS: TestEveryWriteRechecksSession/claim.takeover (0.54s)
+        --- PASS: TestEveryWriteRechecksSession/claim.takeover/sqlite (0.25s)
+        --- PASS: TestEveryWriteRechecksSession/claim.takeover/postgres (0.29s)
+    --- PASS: TestEveryWriteRechecksSession/ticket.create (0.55s)
+        --- PASS: TestEveryWriteRechecksSession/ticket.create/sqlite (0.25s)
+        --- PASS: TestEveryWriteRechecksSession/ticket.create/postgres (0.31s)
+    --- PASS: TestEveryWriteRechecksSession/summary.update (0.55s)
+        --- PASS: TestEveryWriteRechecksSession/summary.update/sqlite (0.24s)
+        --- PASS: TestEveryWriteRechecksSession/summary.update/postgres (0.32s)
+=== RUN   TestRevokedOnce
+=== RUN   TestRevokedOnce/sqlite
+=== RUN   TestRevokedOnce/postgres
+--- PASS: TestRevokedOnce (4.29s)
+    --- PASS: TestRevokedOnce/sqlite (2.36s)
+    --- PASS: TestRevokedOnce/postgres (1.93s)
+=== RUN   TestReaperTimeOutLeavesNoTransaction
+=== RUN   TestReaperTimeOutLeavesNoTransaction/sqlite
+=== RUN   TestReaperTimeOutLeavesNoTransaction/postgres
+--- PASS: TestReaperTimeOutLeavesNoTransaction (1.37s)
+    --- PASS: TestReaperTimeOutLeavesNoTransaction/sqlite (0.64s)
+    --- PASS: TestReaperTimeOutLeavesNoTransaction/postgres (0.73s)
+=== RUN   TestLockWaiterSeesEarlierCommit
+=== RUN   TestLockWaiterSeesEarlierCommit/sqlite
+=== RUN   TestLockWaiterSeesEarlierCommit/postgres
+--- PASS: TestLockWaiterSeesEarlierCommit (0.86s)
+    --- PASS: TestLockWaiterSeesEarlierCommit/sqlite (0.54s)
+    --- PASS: TestLockWaiterSeesEarlierCommit/postgres (0.32s)
+=== RUN   TestBusyAfterLockTimeout
+=== RUN   TestBusyAfterLockTimeout/sqlite
+=== RUN   TestBusyAfterLockTimeout/postgres
+--- PASS: TestBusyAfterLockTimeout (3.55s)
+    --- PASS: TestBusyAfterLockTimeout/sqlite (1.72s)
+    --- PASS: TestBusyAfterLockTimeout/postgres (1.83s)
+=== RUN   TestBusyBudgetQueuedWaiters
+=== RUN   TestBusyBudgetQueuedWaiters/sqlite
+    writes_test.go:200: waiter 1: "busy" after 1.003s
+    writes_test.go:200: waiter 2: "busy" after 1.004s
+    writes_test.go:200: waiter 3: "busy" after 1.004s
+=== RUN   TestBusyBudgetQueuedWaiters/postgres
+    writes_test.go:200: waiter 1: "busy" after 1.004s
+    writes_test.go:200: waiter 2: "busy" after 1.004s
+    writes_test.go:200: waiter 3: "busy" after 1.003s
+--- PASS: TestBusyBudgetQueuedWaiters (2.74s)
+    --- PASS: TestBusyBudgetQueuedWaiters/sqlite (1.33s)
+    --- PASS: TestBusyBudgetQueuedWaiters/postgres (1.41s)
+=== RUN   TestWriteTimeout
+=== RUN   TestWriteTimeout/sqlite
+=== RUN   TestWriteTimeout/postgres
+    writes_test.go:272: a 500 ms COMMIT under a 300 ms time-out: "" after 512ms
+--- PASS: TestWriteTimeout (2.67s)
+    --- PASS: TestWriteTimeout/sqlite (1.01s)
+    --- PASS: TestWriteTimeout/postgres (1.66s)
+=== RUN   TestNowAfterLockAndMonotonic
+=== RUN   TestNowAfterLockAndMonotonic/sqlite
+=== RUN   TestNowAfterLockAndMonotonic/postgres
+--- PASS: TestNowAfterLockAndMonotonic (0.95s)
+    --- PASS: TestNowAfterLockAndMonotonic/sqlite (0.42s)
+    --- PASS: TestNowAfterLockAndMonotonic/postgres (0.53s)
+=== RUN   TestVersionConflict
+=== RUN   TestVersionConflict/sqlite
+=== RUN   TestVersionConflict/postgres
+--- PASS: TestVersionConflict (2.17s)
+    --- PASS: TestVersionConflict/sqlite (1.23s)
+    --- PASS: TestVersionConflict/postgres (0.95s)
+=== RUN   TestYoursAcrossSessions
+=== RUN   TestYoursAcrossSessions/sqlite
+=== RUN   TestYoursAcrossSessions/postgres
+--- PASS: TestYoursAcrossSessions (0.53s)
+    --- PASS: TestYoursAcrossSessions/sqlite (0.23s)
+    --- PASS: TestYoursAcrossSessions/postgres (0.30s)
+=== RUN   TestIdempotentReplayAndKeyReuse
+=== RUN   TestIdempotentReplayAndKeyReuse/sqlite
+=== RUN   TestIdempotentReplayAndKeyReuse/postgres
+--- PASS: TestIdempotentReplayAndKeyReuse (0.60s)
+    --- PASS: TestIdempotentReplayAndKeyReuse/sqlite (0.26s)
+    --- PASS: TestIdempotentReplayAndKeyReuse/postgres (0.34s)
+=== RUN   TestInFlightDuplicate
+=== RUN   TestInFlightDuplicate/sqlite
+=== RUN   TestInFlightDuplicate/postgres
+--- PASS: TestInFlightDuplicate (0.78s)
+    --- PASS: TestInFlightDuplicate/sqlite (0.39s)
+    --- PASS: TestInFlightDuplicate/postgres (0.39s)
+=== RUN   TestHashChainDetectsTampering
+=== RUN   TestHashChainDetectsTampering/sqlite
+=== RUN   TestHashChainDetectsTampering/postgres
+--- PASS: TestHashChainDetectsTampering (0.95s)
+    --- PASS: TestHashChainDetectsTampering/sqlite (0.44s)
+    --- PASS: TestHashChainDetectsTampering/postgres (0.51s)
+=== RUN   TestNULAndInvalidUTF8Refused
+=== RUN   TestNULAndInvalidUTF8Refused/sqlite
+=== RUN   TestNULAndInvalidUTF8Refused/postgres
+--- PASS: TestNULAndInvalidUTF8Refused (1.10s)
+    --- PASS: TestNULAndInvalidUTF8Refused/sqlite (0.79s)
+    --- PASS: TestNULAndInvalidUTF8Refused/postgres (0.31s)
+=== RUN   TestSQLiteSettingsThroughGoDriver
+=== RUN   TestSQLiteSettingsThroughGoDriver/sqlite
+    writes_test.go:707: engine: sqlite 3.53.4
+--- PASS: TestSQLiteSettingsThroughGoDriver (0.65s)
+    --- PASS: TestSQLiteSettingsThroughGoDriver/sqlite (0.65s)
+=== RUN   TestWritersStartInArrivalOrder
+=== RUN   TestWritersStartInArrivalOrder/sqlite
+    writes_test.go:784: sqlite: writers that arrived 1 to 8 took the lock in the order [1 2 3 4 5 6 7 8]
+=== RUN   TestWritersStartInArrivalOrder/postgres
+    writes_test.go:784: postgres: writers that arrived 1 to 8 took the lock in the order [1 8 3 6 5 2 4 7]
+--- PASS: TestWritersStartInArrivalOrder (1.28s)
+    --- PASS: TestWritersStartInArrivalOrder/sqlite (0.61s)
+    --- PASS: TestWritersStartInArrivalOrder/postgres (0.67s)
+PASS
+ok  	baton/spike/internal/core	82.643s
+?   	baton/spike/internal/guard	[no test files]
+=== RUN   TestCancellationStress
+=== RUN   TestCancellationStress/sqlite
+    cancel_test.go:376: outcomes: claim.release again: 503 busy=1; claim.release again: ok=4; claim.release first: 409 claim_expired=1; claim.release first: 409 not_holder=24; claim.release first: 503 busy=6; claim.release first: cancelled=80; claim.release retry: 409 claim_expired=3; claim.release retry: 409 claim_lost=2; claim.release retry: 409 not_holder=76; claim.release retry: 503 busy=42; claim.release retry: ok=6; claim.renew first: 409 claim_expired=2; claim.renew first: 409 not_holder=35; claim.renew first: 503 busy=11; claim.renew first: cancelled=98; claim.renew first: ok=2; claim.take first: 409 claim_held=15; claim.take first: 503 busy=12; claim.take first: cancelled=91; claim.take first: ok=18; claim.takeover again: 409 claim_changed=1; claim.takeover again: 503 busy=8; claim.takeover again: ok=17; claim.takeover first: 403 role_not_held=9; claim.takeover first: 409 claim_changed=1; claim.takeover first: 503 busy=8; claim.takeover first: cancelled=39; claim.takeover first: ok=3; claim.takeover retry: 403 role_not_held=18; claim.takeover retry: 409 claim_changed=7; claim.takeover retry: 503 busy=24; claim.takeover retry: ok=30; event.read first: cancelled=83; event.read first: ok=40; session.end first: 503 busy=5; session.end first: cancelled=15; session.end first: ok=8; session.start first: 503 busy=28; session.start first: ok=36; summary.update first: 409 version_conflict=1; summary.update first: 503 busy=18; summary.update first: cancelled=87; summary.update first: ok=27; ticket.create first: 422 idempotency_key_reused=9; ticket.create first: 503 busy=13; ticket.create first: cancelled=149; ticket.create first: ok=106; ticket.create retry: 422 idempotency_key_reused=7; ticket.create retry: 503 busy=66; ticket.create retry: ok=155
+    cancel_test.go:384: commands whose caller cancelled while they ran: 509; writes that ran over the 150ms time-out: 407
+=== RUN   TestCancellationStress/postgres
+    cancel_test.go:376: outcomes: claim.release again: 503 busy=4; claim.release again: ok=9; claim.release first: 409 claim_expired=1; claim.release first: 409 claim_lost=1; claim.release first: 409 not_holder=18; claim.release first: 503 busy=8; claim.release first: cancelled=79; claim.release first: ok=4; claim.release retry: 409 claim_expired=3; claim.release retry: 409 claim_lost=1; claim.release retry: 409 not_holder=74; claim.release retry: 503 busy=50; claim.release retry: ok=13; claim.renew first: 409 claim_expired=1; claim.renew first: 409 claim_lost=1; claim.renew first: 409 not_holder=31; claim.renew first: 503 busy=15; claim.renew first: cancelled=98; claim.renew first: ok=2; claim.take first: 409 claim_held=6; claim.take first: 503 busy=19; claim.take first: cancelled=91; claim.take first: ok=20; claim.takeover again: 503 busy=6; claim.takeover again: ok=22; claim.takeover first: 403 role_not_held=8; claim.takeover first: 409 claim_changed=1; claim.takeover first: 503 busy=5; claim.takeover first: cancelled=34; claim.takeover first: ok=10; claim.takeover retry: 403 role_not_held=19; claim.takeover retry: 409 claim_changed=2; claim.takeover retry: 503 busy=33; claim.takeover retry: ok=24; event.read first: cancelled=51; event.read first: ok=72; session.end first: 503 busy=5; session.end first: cancelled=15; session.end first: ok=8; session.start first: 503 busy=6; session.start first: ok=36; summary.update first: 503 busy=18; summary.update first: cancelled=87; summary.update first: ok=28; ticket.create first: 422 idempotency_key_reused=13; ticket.create first: 503 busy=19; ticket.create first: cancelled=131; ticket.create first: ok=114; ticket.create retry: 422 idempotency_key_reused=3; ticket.create retry: 503 busy=76; ticket.create retry: ok=147
+    cancel_test.go:384: commands whose caller cancelled while they ran: 495; writes that ran over the 150ms time-out: 457
+--- PASS: TestCancellationStress (25.75s)
+    --- PASS: TestCancellationStress/sqlite (13.96s)
+    --- PASS: TestCancellationStress/postgres (11.79s)
+=== RUN   TestPanicAfterCancelIsCounted
+=== RUN   TestPanicAfterCancelIsCounted/sqlite
+=== RUN   TestPanicAfterCancelIsCounted/postgres
+--- PASS: TestPanicAfterCancelIsCounted (0.64s)
+    --- PASS: TestPanicAfterCancelIsCounted/sqlite (0.23s)
+    --- PASS: TestPanicAfterCancelIsCounted/postgres (0.41s)
+PASS
+ok  	baton/spike/internal/httpapi	28.715s
+?   	baton/spike/internal/mcptools	[no test files]
+=== RUN   TestSecondServerRefused
+=== RUN   TestSecondServerRefused/sqlite
+=== RUN   TestSecondServerRefused/postgres
+--- PASS: TestSecondServerRefused (11.09s)
+    --- PASS: TestSecondServerRefused/sqlite (0.49s)
+    --- PASS: TestSecondServerRefused/postgres (10.60s)
+PASS
+ok  	baton/spike/internal/store	13.897s
+?   	baton/spike/internal/testenv	[no test files]

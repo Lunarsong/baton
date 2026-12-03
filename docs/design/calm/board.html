@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Board · Calm and precise</title>
+<script>
+(function () {
+  var d = document.documentElement, t = null;
+  try { t = localStorage.getItem('baton-calm-theme'); } catch (e) {}
+  if (t ? t === 'dark' : (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches)) d.classList.add('dark');
+  window.calmToggle = function () { var on = d.classList.toggle('dark'); try { localStorage.setItem('baton-calm-theme', on ? 'dark' : 'light'); } catch (e) {} };
+})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&display=swap">
+<link rel="stylesheet" href="calm.css">
+<style>
+  body { min-width: 1280px; }
+
+  .page { padding: 20px 24px 24px; }
+
+  .toolbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .toolbar h1 { margin-right: 4px; }
+
+  .toolbar .search .input { width: 220px; }
+
+  .lanes { width: auto; min-width: 150px; }
+
+  /* Six columns share 1,392 pixels at 1,440: about 222 each. */
+  .cols {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(212px, 1fr));
+    gap: 12px;
+    min-height: calc(100vh - var(--appbar-h) - 100px);
+  }
+
+  .col {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 2px 6px 8px;
+    border-radius: var(--radius);
+    background: var(--well);
+  }
+
+  .col-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 38px;
+    padding: 0 4px 0 6px;
+  }
+
+  .col-name {
+    font-size: var(--text-sm);
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .col-n {
+    color: var(--text-faint);
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .col-head .btn { margin-left: auto; color: var(--text-faint); }
+
+  .col-body {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 12px 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    box-shadow: var(--shadow-sm);
+    cursor: grab;
+  }
+
+  .card:hover { border-color: var(--border-strong); }
+
+  .card-top {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 16px;
+    font-size: var(--text-xs);
+    line-height: 16px;
+    color: var(--text-faint);
+  }
+
+  .card-key {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--text-muted);
+  }
+
+  .card-type::before { content: '·'; margin-right: 6px; }
+
+  .card-top .prio { margin-left: auto; }
+
+  .card-top .prio svg { width: 12px; height: 12px; }
+
+  .card-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow: hidden;
+    color: var(--text);
+    font-size: var(--text-md);
+    font-weight: 500;
+    line-height: 20px;
+    letter-spacing: -0.003em;
+  }
+
+  .card-title:hover { color: var(--text); text-decoration: none; }
+
+  .tags { display: flex; flex-wrap: wrap; gap: 4px; }
+
+  .card-foot {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 20px;
+  }
+
+  .card-age {
+    margin-left: auto;
+    color: var(--text-faint);
+    font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .unassigned { color: var(--text-faint); font-size: var(--text-xs); }
+
+  /* A card a decision holds: its badge, and a rule down its left edge. */
+  .card-held { box-shadow: inset 2px 0 0 var(--accent), var(--shadow-sm); }
+
+  .add {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 8px;
+    border-radius: var(--radius-sm);
+    color: var(--text-faint);
+    font-size: var(--text-sm);
+    font-weight: 500;
+  }
+
+  .add:hover { background: var(--surface-3); color: var(--text); text-decoration: none; }
+
+  .done .card-title { color: var(--text-muted); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+  <symbol id="i-check" viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 16 16"><path d="M8 2l6.5 11.5h-13z"/><path d="M8 6.5v3M8 11.5v.01"/></symbol>
+  <symbol id="i-user" viewBox="0 0 16 16"><circle cx="8" cy="5.5" r="2.5"/><path d="M3 13.5c.8-2.5 2.7-3.5 5-3.5s4.2 1 5 3.5"/></symbol>
+  <symbol id="i-agent" viewBox="0 0 16 16"><rect x="3" y="5" width="10" height="8" rx="2"/><path d="M8 2.5V5M6 9h.01M10 9h.01"/></symbol>
+  <symbol id="i-host" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="8" rx="1.2"/><path d="M5.5 14h5M8 11v3"/></symbol>
+  <symbol id="i-key" viewBox="0 0 16 16"><circle cx="5" cy="10" r="2.8"/><path d="M7 8l6-6M11 4l1.5 1.5M9.5 5.5L11 7"/></symbol>
+  <symbol id="i-lanes" viewBox="0 0 16 16"><path d="M2 4.5h12M2 8h12M2 11.5h12"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4"/></symbol>
+  <symbol id="i-chev-r" viewBox="0 0 16 16"><path d="M6 3.5l4.5 4.5L6 12.5"/></symbol>
+  <symbol id="i-chev-d" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></symbol>
+  <symbol id="i-updown" viewBox="0 0 16 16"><path d="M5 6l3-3 3 3M5 10l3 3 3-3"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></symbol>
+  <symbol id="i-fork" viewBox="0 0 16 16"><path d="M8 14V9L4 4.5M8 9l4-4.5M4 4.5h2.5M4 4.5V7M12 4.5H9.5M12 4.5V7"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 16 16"><path d="M6 4v8M10 4v8"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 16 16"><path d="M10.5 2.5l3 3L6 13H3v-3z"/></symbol>
+  <symbol id="i-dots" viewBox="0 0 16 16"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01" style="stroke-width:2.4"/></symbol>
+  <symbol id="i-filter" viewBox="0 0 16 16"><path d="M2.5 3.5h11L9.5 8.5v4l-3 1v-5z"/></symbol>
+  <symbol id="i-help" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M6.3 6.3a1.8 1.8 0 0 1 3.5.6c0 1.2-1.8 1.4-1.8 2.6M8 11.6v.01"/></symbol>
+  <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.8"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M3.4 12.6l.9-.9M11.7 4.3l.9-.9"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 16 16"><path d="M13.5 9.6A5.6 5.6 0 0 1 6.4 2.5a5.6 5.6 0 1 0 7.1 7.1z"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/></symbol>
+  <symbol id="i-link" viewBox="0 0 16 16"><path d="M6.5 9.5l3-3M7 4.5l1-1a2.8 2.8 0 0 1 4 4l-1 1M9 11.5l-1 1a2.8 2.8 0 0 1-4-4l1-1"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 16 16"><path d="M3.5 14V2.5M3.5 3h8l-1.5 3 1.5 3h-8"/></symbol>
+  <symbol id="i-note" viewBox="0 0 16 16"><path d="M4 2.5h5.5L12 5v8.5H4z"/><path d="M6 8h4M6 10.5h2.5"/></symbol>
+  <symbol id="i-question" viewBox="0 0 16 16"><path d="M2.5 4A1.5 1.5 0 0 1 4 2.5h8A1.5 1.5 0 0 1 13.5 4v6a1.5 1.5 0 0 1-1.5 1.5H7L4 14v-2.5A1.5 1.5 0 0 1 2.5 10z"/><path d="M6.7 5.6a1.4 1.4 0 0 1 2.7.5c0 .9-1.4 1-1.4 1.9M8 9.4v.01"/></symbol>
+  <symbol id="i-reply" viewBox="0 0 16 16"><path d="M6.5 4L2.5 8l4 4"/><path d="M2.5 8h7a4 4 0 0 1 4 4v1"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 16 16"><path d="M8 2l5 2v4c0 3-2.2 5-5 6-2.8-1-5-3-5-6V4z"/><path d="M5.8 8.2l1.6 1.6 3-3.2"/></symbol>
+  <symbol id="i-handoff" viewBox="0 0 16 16"><path d="M2.5 8h8.5M8 5l3 3-3 3M13.5 3v10"/></symbol>
+  <symbol id="i-logo" viewBox="0 0 16 16"><path d="M5 11l6.5-6.5" style="stroke-width:2.2"/><circle cx="4.6" cy="11.4" r="1.5" style="fill:currentColor;stroke:none"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 16 16"><path d="M5.5 3.5l-3 3 3 3"/><path d="M2.5 6.5h7a3.5 3.5 0 0 1 0 7H7"/></symbol>
+  <symbol id="i-send" viewBox="0 0 16 16"><path d="M2.5 7.8 13.5 2.5l-4.2 11-2-4.4z"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 16 16"><rect x="5" y="5" width="8" height="9" rx="1.5"/><path d="M3 11V3.5A1.5 1.5 0 0 1 4.5 2H10"/></symbol>
+  <symbol id="i-star" viewBox="0 0 16 16"><path d="M8 2.2l1.8 3.6 4 .6-2.9 2.8.7 4L8 11.3l-3.6 1.9.7-4L2.2 6.4l4-.6z"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 16 16"><rect x="2" y="3.5" width="12" height="9" rx="1.5"/><path d="M2.5 4.5 8 9l5.5-4.5"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></symbol>
+  <symbol id="bot" viewBox="0 0 12 12"><rect x="0.75" y="0.75" width="10.5" height="10.5" rx="3" style="fill:var(--text-muted);stroke:var(--surface);stroke-width:1.5"/><circle cx="4.3" cy="6.4" r="1.05" style="fill:var(--surface)"/><circle cx="7.7" cy="6.4" r="1.05" style="fill:var(--surface)"/></symbol>
+  <symbol id="c-backlog" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" style="fill:none;stroke:var(--cat-backlog);stroke-width:1.6;stroke-dasharray:2 1.6"/></symbol>
+  <symbol id="c-ready" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" style="fill:none;stroke:var(--cat-ready);stroke-width:1.6"/></symbol>
+  <symbol id="c-active" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" style="fill:none;stroke:var(--cat-active);stroke-width:1.6"/><path d="M6 1.5A4.5 4.5 0 0 1 6 10.5z" style="fill:var(--cat-active)"/></symbol>
+  <symbol id="c-review" viewBox="0 0 12 12"><path d="M6 1.2l4.8 4.8L6 10.8 1.2 6z" style="fill:none;stroke:var(--cat-review);stroke-width:1.6;stroke-linejoin:round"/><path d="M6 3.8L8.2 6 6 8.2 3.8 6z" style="fill:var(--cat-review)"/></symbol>
+  <symbol id="c-done" viewBox="0 0 12 12"><circle cx="6" cy="6" r="5" style="fill:var(--cat-done)"/><path d="M3.6 6.2l1.6 1.6 3.2-3.4" style="fill:none;stroke:var(--surface);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round"/></symbol>
+  <symbol id="c-closed" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" style="fill:none;stroke:var(--cat-closed);stroke-width:1.6"/><path d="M3 9L9 3" style="fill:none;stroke:var(--cat-closed);stroke-width:1.6"/></symbol>
+  <symbol id="p-low" viewBox="0 0 12 12"><rect x="1" y="9" width="2" height="2" rx=".5" style="fill:currentColor"/><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5" style="fill:var(--border-strong);opacity:.4"/><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5" style="fill:var(--border-strong);opacity:.4"/><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5" style="fill:var(--border-strong);opacity:.4"/></symbol>
+  <symbol id="p-normal" viewBox="0 0 12 12"><rect x="1" y="9" width="2" height="2" rx=".5" style="fill:currentColor"/><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5" style="fill:currentColor"/><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5" style="fill:var(--border-strong);opacity:.4"/><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5" style="fill:var(--border-strong);opacity:.4"/></symbol>
+  <symbol id="p-high" viewBox="0 0 12 12"><rect x="1" y="9" width="2" height="2" rx=".5" style="fill:currentColor"/><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5" style="fill:currentColor"/><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5" style="fill:currentColor"/><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5" style="fill:var(--border-strong);opacity:.4"/></symbol>
+  <symbol id="p-urgent" viewBox="0 0 12 12"><rect x="1" y="9" width="2" height="2" rx=".5" style="fill:currentColor"/><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5" style="fill:currentColor"/><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5" style="fill:currentColor"/><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5" style="fill:currentColor"/></symbol>
+</svg>
+
+
+<!--SPRITE-->
+
+<header class="appbar">
+  <a class="brand" href="index.html"><span class="logo"><svg class="i i-14"><use href="#i-logo"/></svg></span>Baton</a>
+  <span class="sep" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-label="Switch workspace: PA · Project A"><span class="ws-tile">PA</span>Project A<svg class="i i-14"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main">
+    <a href="decision-phone.html" aria-label="Decide: 2 waiting on you">Decide <span class="count count-on">2</span></a>
+    <a href="board.html" aria-current="page">Board</a>
+    <a href="team.html">Team</a>
+    <a href="#">Config</a>
+  </nav>
+  <span class="spacer"></span>
+  <button class="btn btn-ghost btn-icon" type="button" aria-label="Keyboard shortcuts (?)"><svg class="i"><use href="#i-help"/></svg></button>
+  <button class="btn btn-ghost btn-icon theme-toggle" type="button" onclick="calmToggle()" aria-label="Switch between light and dark"><svg class="i moon"><use href="#i-moon"/></svg><svg class="i sun"><use href="#i-sun"/></svg></button>
+  <a class="me" href="#" aria-label="Account: lead"><span class="av">L</span>lead<svg class="i i-12"><use href="#i-chev-d"/></svg></a>
+</header>
+
+<main class="page">
+  <div class="toolbar">
+    <h1>Board</h1>
+    <span class="live" title="Live: changes appear as they happen"><span class="live-dot"></span>Live</span>
+    <span class="spacer"></span>
+    <label class="search"><span class="sr-only">Filter cards</span><svg class="i i-14"><use href="#i-search"/></svg><input class="input" placeholder="Filter cards"></label>
+    <button class="btn" type="button"><svg class="i i-14"><use href="#i-filter"/></svg>Filter</button>
+    <label class="sr-only" for="lanes">Lanes</label>
+    <select class="select lanes" id="lanes"><option>Lanes: none</option><option>Lanes: assignee</option><option>Lanes: label</option></select>
+    <a class="btn btn-primary" href="#"><svg class="i i-14"><use href="#i-plus"/></svg>New ticket<span class="key">C</span></a>
+  </div>
+
+  <div class="cols">
+    <!-- Backlog -->
+    <section class="col" aria-label="Backlog, 4 cards">
+      <header class="col-head">
+        <svg class="shape" role="img" aria-label="category backlog"><use href="#c-backlog"/></svg>
+        <span class="col-name">Backlog</span><span class="col-n">4</span>
+        <button class="btn btn-ghost btn-sm btn-icon" type="button" aria-label="New ticket in Backlog"><svg class="i i-14"><use href="#i-plus"/></svg></button>
+      </header>
+      <div class="col-body">
+        <article class="card">
+          <div class="card-top"><span class="card-key">PA-33</span><span class="card-type">Feature</span><span class="prio" title="Priority normal"><svg><use href="#p-normal"/></svg></span></div>
+          <a class="card-title" href="ticket.html">Remember the last-used shipping address</a>
+          <div class="card-foot"><span class="unassigned">No assignee</span><span class="card-age" title="Changed 2 days ago by lead">2d</span></div>
+        </article>
+        <article class="card">
+          <div class="card-top"><span class="card-key">PA-31</span><span class="card-type">Feature</span><span class="prio" title="Priority low"><svg><use href="#p-low"/></svg></span></div>
+          <a class="card-title" href="ticket.html">Gift card balance check on the account page</a>
+          <div class="tags"><span class="badge badge-outline">gift-cards</span></div>
+          <div class="card-foot"><span class="unassigned">No assignee</span><span class="card-age" title="Changed 3 days ago by lead">3d</span></div>
+        </article>
+        <article class="card">
+          <div class="card-top"><span class="card-key">PA-29</span><span class="card-type">Spike</span><span class="prio" title="Priority normal"><svg><use href="#p-normal"/></svg></span></div>
+          <a class="card-title" href="ticket.html">Rate limits for the discount code endpoint</a>
+          <div class="card-foot">
+            <span class="who"><span class="av av-agent">I2<svg class="av-badge"><use href="#bot"/></svg></span><span class="who-name">impl-2</span></span>
+            <span class="card-age" title="Changed 1 hour ago by coordinator">1h</span>
+          </div>
+        </article>
+        <article class="card">
+          <div class="card-top"><span class="card-key">PA-27</span><span class="card-type">Chore</span><span class="prio" title="Priority low"><svg><use href="#p-low"/></svg></span></div>
+          <a class="card-title" href="ticket.html">Copy review for checkout error messages</a>
+          <div class="card-foot">
+            <span class="who"><span class="av">D</span><span class="who-name">design</span></span>
+            <span class="card-age" title="Changed 4 days ago by design">4d</span>
+          </div>
+        </article>
+        <a class="add" href="#"><svg class="i i-14"><use href="#i-plus"/></svg>New ticket</a>
+      </div>
+    </section>
+
+    <!-- Ready -->
+    <section class="col" aria-label="Ready, 3 cards">
+      <header class="col-head">
+        <svg class="shape" role="img" aria-label="category ready"><use href="#c-ready"/></svg>
+        <span class="col-name">Ready</span><span class="col-n">3</span>
+        <button class="btn btn-ghost btn-sm btn-icon" type="button" aria-label="New ticket in Ready"><svg class="i i-14"><use href="#i-plus"/></svg></button>
+      </header>
+      <div class="col-body">
+        <article class="card card-held">
+          <div class="card-top"><span class="card-key">PA-22</span><span class="card-type">Feature</span><span class="prio" title="Priority high"><svg><use href="#p-high"/></svg></span></div>
+          <a class="card-title" href="ticket.html">Gift card and discount code on the same order</a>
+          <div class="tags"><span class="badge badge-outline">checkout</span><span class="badge badge-outline">gift-cards</span></div>
+          <div><span class="badge badge-accent" title="Moves out of this state wait for PA-D3; answer it from the ticket or Decide"><svg class="i i-12"><use href="#i-pause"/></svg>Waiting on a decision</span></div>
+          <div class="card-foot">
+            <span class="who"><span class="av">L</span><span class="who-name">lead</span></span>
+            <span class="card-age" title="Changed 12 minutes ago by impl-1">12m</span>
+          </div>
+        </article>
+        <article class="card">
+          <div class="card-top"><span class="card-key">PA-24</span><span class="card-type">Feature</span><span class="prio" title="Priority high"><svg><use href="#p-high"/></svg></span></div>
+          <a class="card-title" href="ticket.html">Validate the discount code format before the server call</a>
+          <div class="card-foot">
+            <span class="who"><span class="av av-agent">I1<svg class="av-badge"><use href="#bot"/></svg></span><span class="who-name">impl-1</span></span>
+            <span class="card-age" title="Changed 40 minutes ago by coordinator">40m</span>
+          </div>
+        </article>
+        <article class="card">
+          <div class="card-top"><span class="card-key">PA-21</span><span class="card-type">Chore</span><span class="prio" title="Priority normal"><svg><use href="#p-normal"/></svg></span></div>
+          <a class="card-title" href="ticket.html">Empty-cart state for the checkout flow</a>
+          <div class="card-foot">
+            <span class="who"><span class="av">D</span><span class="who-name">design</span></span>
+            <span class="card-age" title="Changed 1 day ago by design">1d</span>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- In progress: at its WIP limit -->
+    <section class="col" aria-label="In progress, 3 cards, at the WIP limit of 3">
+      <header class="col-head">
+        <svg class="shape" role="img" aria-label="category active"><use href="#c-active"/></svg>
+        <span class="col-name">In progress</span>
+        <span class="badge badge-warning num" title="WIP limit 3: a move into a full column is refused, unless a human confirms it, on the record">3/3 · full</span>
+        <button class="btn btn-ghost btn-sm btn-icon" type="button" aria-label="New ticket in In progress"><svg class="i i-14"><use href="#i-plus"/></svg></button>
+      </header>
+      <div class="col-body">
+        <article class="card card-held">
+          <div class="card-top"><span class="card-key">PA-12</span><span class="card-type">Feature</span><span class="prio" title="Priority high"><svg><use href="#p-high"/></svg></span></div>
+          <a class="card-title" href="ticket.html">Apply discount codes at checkout</a>
+          <div class="tags"><span class="badge badge-outline">checkout</span><span class="badge badge-outline">discounts</span></div>
+          <div><span class="badge badge-accent" title="Moves out of this state wait for PA-D3; answer it from the ticket or Decide"><svg class="i i-12"><use href="#i-pause"/></svg>Waiting on a decision</span></div>
+          <div class="card-foot">
+            <span class="who"><span class="av av-agent">I1<svg class="av-badge"><use href="#bot"/></svg></span><span class="who-name">impl-1</span></span>
+            <span class="who"><span class="av">L</span><span class="who-name">lead</span></span>
+            <span class="card-age" title="Changed 4 minutes ago by impl-1 on box-a">4m</span>
+          </div>
+        </article>
+        <article class="card">
+          <div class="card-top"><span class="card-key">PA-19</span><span class="card-type">Bug</span><span class="prio prio-urgent" title="Priority urgent"><svg><use href="#p-urgent"/></svg></span></div>
+          <a class="card-title" href="ticket.html">Retry the payment call once on a timeout</a>
+          <div><span class="badge badge-warning" title="A state change or a status, evidence or hand-off entry is 30 minutes newer than the summary"><svg class="i i-12"><use href="#i-clock"/></svg>Summary behind</span></div>
+          <div class="card-foot">
+            <span class="who"><span class="av av-agent">I3<svg class="av-badge"><use href="#bot"/></svg></span><span class="who-name">impl-3</span></span>
+            <span class="card-age" title="Changed 35 minutes ago by impl-3 on box-b">35m</span>
+          </div>
+        </article>
+        <article class="card">
+          <div class="card-top"><span class="card-key">PA-18</span><span class="card-type">Feature</span><span class="prio" title="Priority normal"><svg><use href="#p-normal"/></svg></span></div>
+          <a class="card-title" href="ticket.html">Show the gift card balance after payment</a>
+          <div class="tags"><span class="badge badge-outline">gift-cards</span></div>
+          <div class="card-foot">
+            <span class="who"><span class="av av-agent">I2<svg class="av-badge"><use href="#bot"/></svg></span><span class="who-name">impl-2</span></span>
+            <span class="card-age" title="Changed 9 minutes ago by impl-2 on box-a">9m</span>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- In review -->
+    <section class="col" aria-label="In review, 2 cards">
+      <header class="col-head">
+        <svg class="shape" role="img" aria-label="category review"><use href="#c-review"/></svg>
+        <span class="col-name">In review</span><span class="col-n num">2/4</span>
+        <button class="btn btn-ghost btn-sm btn-icon" type="button" aria-label="New ticket in In review"><svg class="i i-14"><use href="#i-plus"/></svg></button>
+      </header>
+      <div class="col-body">
+        <article class="card">
+          <div class="card-top"><span class="card-key">PA-15</span><span class="card-type">Bug</span><span class="prio" title="Priority high"><svg><use href="#p-high"/></svg></span></div>
+          <a class="card-title" href="ticket.html">Round percentage discounts to the cent, half up</a>
+          <div class="tags"><span class="badge badge-outline">discounts</span></div>
+          <div class="card-foot">
+            <span class="who"><span class="av av-agent">R1<svg class="av-badge"><use href="#bot"/></svg></span><span class="who-name">rev-1</span></span>
+            <span class="who"><span class="av av-agent">I1<svg class="av-badge"><use href="#bot"/></svg></span><span class="who-name">impl-1</span></span>
+            <span class="card-age" title="Changed 20 minutes ago by rev-1">20m</span>
+          </div>
+        </article>
+        <article class="card">
+          <div class="card-top"><span class="card-key">PA-16</span><span class="card-type">Chore</span><span class="prio" title="Priority normal"><svg><use href="#p-normal"/></svg></span></div>
+          <a class="card-title" href="ticket.html">Analytics events for each checkout step</a>
+          <div class="card-foot">
+            <span class="who"><span class="av av-agent">R1<svg class="av-badge"><use href="#bot"/></svg></span><span class="who-name">rev-1</span></span>
+            <span class="card-age" title="Changed 2 hours ago by impl-2">2h</span>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Done -->
+    <section class="col done" aria-label="Done, 3 cards">
+      <header class="col-head">
+        <svg class="shape" role="img" aria-label="category done"><use href="#c-done"/></svg>
+        <span class="col-name">Done</span><span class="col-n">3</span>
+        <button class="btn btn-ghost btn-sm btn-icon" type="button" aria-label="More for Done"><svg class="i i-14"><use href="#i-dots"/></svg></button>
+      </header>
+      <div class="col-body">
+        <article class="card">
+          <div class="card-top"><span class="card-key">PA-11</span><span class="card-type">Feature</span></div>
+          <a class="card-title" href="ticket.html">Gift card redemption endpoint</a>
+          <div class="card-foot">
+            <span class="who"><span class="av av-agent">I2<svg class="av-badge"><use href="#bot"/></svg></span><span class="who-name">impl-2</span></span>
+            <span class="card-age" title="Changed 1 day ago by rev-1">1d</span>
+          </div>
+        </article>
+        <article class="card">
+          <div class="card-top"><span class="card-key">PA-9</span><span class="card-type">Feature</span></div>
+          <a class="card-title" href="ticket.html">Discount code model and migrations</a>
+          <div class="card-foot">
+            <span class="who"><span class="av av-agent">I1<svg class="av-badge"><use href="#bot"/></svg></span><span class="who-name">impl-1</span></span>
+            <span class="card-age" title="Changed 2 days ago by rev-1">2d</span>
+          </div>
+        </article>
+        <article class="card">
+          <div class="card-top"><span class="card-key">PA-8</span><span class="card-type">Chore</span></div>
+          <a class="card-title" href="ticket.html">Checkout flow skeleton</a>
+          <div class="card-foot">
+            <span class="who"><span class="av">L</span><span class="who-name">lead</span></span>
+            <span class="card-age" title="Changed 5 days ago by lead">5d</span>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Closed -->
+    <section class="col done" aria-label="Closed, 1 card">
+      <header class="col-head">
+        <svg class="shape" role="img" aria-label="category closed"><use href="#c-closed"/></svg>
+        <span class="col-name">Closed</span><span class="col-n">1</span>
+        <button class="btn btn-ghost btn-sm btn-icon" type="button" aria-label="More for Closed"><svg class="i i-14"><use href="#i-dots"/></svg></button>
+      </header>
+      <div class="col-body">
+        <article class="card">
+          <div class="card-top"><span class="card-key">PA-14</span><span class="card-type">Feature</span></div>
+          <a class="card-title" href="ticket.html">Coupon stacking through a link parameter</a>
+          <div class="card-foot">
+            <span class="who"><span class="av av-agent">CO<svg class="av-badge"><use href="#bot"/></svg></span><span class="who-name">coordinator</span></span>
+            <span class="card-age" title="Closed 3 days ago by lead: not doing">3d</span>
+          </div>
+        </article>
+      </div>
+    </section>
+  </div>
+</main>
+</body>
+</html>

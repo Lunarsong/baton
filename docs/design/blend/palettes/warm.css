@@ -1,0 +1,168 @@
+/*
+ * Palette "warm": warm's colours exactly as drawn (docs/design/warm/warm.css),
+ * the reference the three palettes A, B and C are measured against.
+ *
+ * Every colour the blend draws comes from this layer; blend.css holds no
+ * colour of its own. A palette defines every token below for light and for
+ * dark, twice: unscoped (:root and .t-light; html.dark and .t-dark), so the
+ * file works alone as the app would load it, and scoped (.pal-warm.t-light,
+ * .pal-warm.t-dark), so the overview can show palettes side by side and the
+ * mock-up switcher can choose one for the page.
+ *
+ * Token names are the kit's (web/src/theme.css). NEW marks a name the kit
+ * does not have yet. Where warm drew one value for two kit roles (the accent
+ * as text and as a fill; a column's well and --surface-2), both tokens carry
+ * that value here.
+ */
+
+:root,
+.t-light,
+.pal-warm.t-light {
+  color-scheme: light;
+
+  /* Surfaces */
+  --bg: #f7f4ef;
+  --surface: #fffefb;
+  --surface-2: #f2ede6;
+  --surface-3: #e8e1d6;
+  --well: #f2ede6;              /* a board column's well */
+
+  /* Lines */
+  --border: #e4dcd0;
+  --border-strong: #8f8475;     /* a field's edge: 3.6:1 on --surface */
+
+  /* Text */
+  --text: #2a2520;              /* 15.0:1 on --surface */
+  --text-muted: #5f574d;        /* 7.0:1 */
+  --text-faint: #6f665b;        /* 5.6:1; 4.8:1 on --well */
+  --placeholder: #7a7064;       /* 4.8:1 */
+
+  /* Accent: text and marks, then the solid fill and what sits on it */
+  --accent: #0f766e;            /* 5.4:1 on --surface */
+  --accent-strong: #0b5e57;     /* 6.7:1 on --accent-bg */
+  --accent-bg: #e3f3ef;
+  --accent-fill: #0f766e;       /* white on it 5.5:1 */
+  --accent-fill-hover: #0b5e57;
+  --on-accent: #ffffff;
+  --focus: #b45309;
+
+  /* Tones */
+  --danger: #b42318;
+  --danger-bg: #fcebe8;
+  --warning: #8a5300;
+  --warning-bg: #fbf0d9;
+  --success: #3f6b0a;
+  --success-bg: #ecf3df;
+
+  /* State categories (a state's shape), and the drop target */
+  --cat-backlog: #857a6c;
+  --cat-ready: #2f6db5;
+  --cat-active: #6d4fc2;
+  --cat-review: #a3478f;
+  --cat-done: #3f6b0a;
+  --cat-closed: #857a6c;
+  --drop: #0f766e;
+
+  /* NEW: who is who. People are warm circles, agents cool squircles. */
+  --person-bg: #f5dccb;
+  --person-fg: #7a3a16;         /* 6.5:1 */
+  --agent-bg: #e3e7ed;
+  --agent-fg: #3d4b5f;          /* 7.1:1 */
+  --agent-badge: #3d4b5f;
+
+  /* NEW: a workspace's tile (warm drew Project A's) */
+  --ws-tile-bg: #b84a33;
+  --ws-tile-fg: #ffffff;        /* 5.2:1 */
+
+  /* Elevation: NEW --elev-1 to 3 are warm's; the kit's names map onto them */
+  --elev-1: 0 1px 2px rgb(62 44 24 / 0.06), 0 1px 1px rgb(62 44 24 / 0.04);
+  --elev-2: 0 6px 16px -4px rgb(62 44 24 / 0.12), 0 2px 4px rgb(62 44 24 / 0.05);
+  --elev-3: 0 20px 44px -10px rgb(62 44 24 / 0.24), 0 6px 12px rgb(62 44 24 / 0.06);
+  --shadow-sm: 0 1px 2px rgb(62 44 24 / 0.06), 0 1px 1px rgb(62 44 24 / 0.04);
+  --shadow: 0 20px 44px -10px rgb(62 44 24 / 0.24), 0 6px 12px rgb(62 44 24 / 0.06);
+  --shadow-up: 0 -10px 24px -14px rgb(42 30 18 / 0.25);
+  --backdrop: rgb(42 37 32 / 0.40);
+
+  /* The theme-preview tokens are the mock-ups' own: nothing draws from
+     them, and the app's palettes do not carry them (ruling 5 of the look
+     step's plan). Each preview on the account page is a scoped palette,
+     drawn from its own palette's tokens. */
+  --preview-dark-bg: #1a1714;
+  --preview-dark-accent: #5bc8b6;
+  --preview-light-bg: #f7f4ef;
+  --preview-light-accent: #0f766e;
+
+  /* A select's arrow, in --text-muted (an image cannot read a token) */
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%235f574d' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+html.dark,
+.t-dark,
+.pal-warm.t-dark {
+  color-scheme: dark;
+
+  --bg: #1a1714;
+  --surface: #221e1a;
+  --surface-2: #2a2520;
+  --surface-3: #35302a;
+  --well: #2a2520;
+
+  --border: #3a342d;
+  --border-strong: #7a7064;     /* 3.4:1 on --surface */
+
+  --text: #f3eee7;              /* 14.3:1 on --surface */
+  --text-muted: #c4bab0;        /* 8.7:1 */
+  --text-faint: #a89e93;        /* 6.3:1 */
+  --placeholder: #8f857a;       /* 4.6:1 */
+
+  --accent: #5bc8b6;            /* 8.2:1 on --surface */
+  --accent-strong: #8ee0d1;     /* 8.7:1 on --accent-bg */
+  --accent-bg: #173430;
+  --accent-fill: #5bc8b6;       /* --on-accent on it 8.3:1 */
+  --accent-fill-hover: #8ee0d1;
+  --on-accent: #0d211e;
+  --focus: #f5b454;
+
+  --danger: #ff9b8f;
+  --danger-bg: #3d221e;
+  --warning: #f0c060;
+  --warning-bg: #3a2e17;
+  --success: #a5d46a;
+  --success-bg: #26311a;
+
+  --cat-backlog: #a89e93;
+  --cat-ready: #7fb0f0;
+  --cat-active: #b9a3f5;
+  --cat-review: #e79bd6;
+  --cat-done: #a5d46a;
+  --cat-closed: #a89e93;
+  --drop: #5bc8b6;
+
+  --person-bg: #4a3226;
+  --person-fg: #f7d2bc;         /* 8.4:1 */
+  --agent-bg: #2c3440;
+  --agent-fg: #c9d3e0;          /* 8.3:1 */
+  --agent-badge: #c9d3e0;
+
+  --ws-tile-bg: #b84a33;
+  --ws-tile-fg: #ffffff;
+
+  --elev-1: 0 1px 0 rgb(255 248 240 / 0.03) inset, 0 1px 2px rgb(0 0 0 / 0.35);
+  --elev-2: 0 1px 0 rgb(255 248 240 / 0.04) inset, 0 8px 20px -6px rgb(0 0 0 / 0.55);
+  --elev-3: 0 1px 0 rgb(255 248 240 / 0.05) inset, 0 24px 48px -12px rgb(0 0 0 / 0.70);
+  --shadow-sm: 0 1px 0 rgb(255 248 240 / 0.03) inset, 0 1px 2px rgb(0 0 0 / 0.35);
+  --shadow: 0 1px 0 rgb(255 248 240 / 0.05) inset, 0 24px 48px -12px rgb(0 0 0 / 0.70);
+  --shadow-up: 0 -10px 24px -12px rgb(0 0 0 / 0.6);
+  --backdrop: rgb(0 0 0 / 0.6);
+
+  /* The theme-preview tokens are the mock-ups' own: nothing draws from
+     them, and the app's palettes do not carry them (ruling 5 of the look
+     step's plan). Each preview on the account page is a scoped palette,
+     drawn from its own palette's tokens. */
+  --preview-dark-bg: #1a1714;
+  --preview-dark-accent: #5bc8b6;
+  --preview-light-bg: #f7f4ef;
+  --preview-light-accent: #0f766e;
+
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%23c4bab0' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}

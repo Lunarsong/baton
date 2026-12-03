@@ -1,0 +1,39 @@
+/* The bars for answers that wait on the viewer (R277, asked-prominence.html
+   B): under the header, drawn as the approval call is (ApprovalCall.module.css
+   gives the frame), 16 pixels under what comes before, 8 apart. */
+.bars {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  margin-top: var(--space-4);
+}
+
+.bars .bars {
+  margin-top: 0;
+}
+
+.bars[hidden] {
+  display: none;
+}
+
+/* Four actions: they wrap rather than crowd the words (.asked-call .call-acts). */
+.acts {
+  flex-wrap: wrap;
+}
+
+/* "N more answers wait on you", under the two bars. */
+.more {
+  justify-self: start;
+}
+
+/* A phone: the words take the row beside the icon, the actions the next
+   rows, Show answer wrapping to its own (.asked-call at 390). */
+@media (max-width: 699px) {
+  .bar {
+    flex-wrap: wrap;
+  }
+
+  .acts {
+    flex: 1 1 100%;
+  }
+}

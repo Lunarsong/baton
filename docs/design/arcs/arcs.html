@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arcs · Arc mock-ups</title>
+<script src="../blend/switcher.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Nunito+Sans:ital,opsz,wght@0,6..12,400..900;1,6..12,400..600&display=swap">
+<link rel="stylesheet" href="../blend/palettes/b.css">
+<link rel="stylesheet" href="../blend/palettes/c.css">
+<link rel="stylesheet" href="../blend/blend.css">
+<link rel="stylesheet" href="arcs.css">
+<script src="mock.js"></script>
+<meta name="description" content="The Arcs page: the focus on top (Now with Release 1.4, Next, Paused and Later), who is working on what, the focus's versions, and every arc in Project A below.">
+<style>
+  .phead { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 12px 16px; margin-bottom: 20px; }
+  .phead h1 { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; font-size: 28px; line-height: 34px; }
+  .phead p { margin: 0; color: var(--text-muted); }
+  .phead .acts { display: flex; gap: 8px; margin-left: auto; }
+  .proposal { margin-bottom: 28px; }
+  .proposal .call-text p .key { color: var(--text-muted); }
+
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) var(--ticket-side); gap: 28px; align-items: start; }
+  .side-col { display: grid; gap: 16px; min-width: 0; }
+  .side-col .panel-head .end { font-size: 13px; color: var(--text-muted); }
+  .side-col .panel-head .end b { color: var(--text); font-weight: 800; font-size: 14px; }
+  .cap-box { padding: 14px 16px 14px; }
+  .side-foot { display: grid; gap: 8px; margin: 0; padding: 12px 16px 14px; border-top: 1px solid var(--border); font-size: 13.5px; line-height: 19px; color: var(--text-muted); }
+  .side-foot p { margin: 0; }
+  .side-foot b { color: var(--text); font-weight: 750; }
+  .side-foot .hint { color: var(--text-faint); }
+  .vers { margin: 0; padding: 0; list-style: none; }
+  .vers li { display: grid; gap: 3px; padding: 11px 16px 12px; border-top: 1px solid var(--border); font-size: 14px; line-height: 20px; }
+  .vers li:first-child { border-top: 0; }
+  .vers .meta { font-size: 12.5px; line-height: 17px; color: var(--text-muted); }
+  .vers .meta b { color: var(--text); font-weight: 750; }
+  .ws-line { display: flex; align-items: center; gap: 10px; padding: 12px 16px 4px; font-size: 14px; }
+  .ws-line b { font-weight: 800; }
+  .ws-line .v { margin-left: auto; color: var(--text-muted); text-align: right; }
+  .ws-hint { margin: 0; padding: 2px 16px 12px; font-size: 13px; line-height: 18px; color: var(--text-faint); }
+  /* Who may change the focus: the arcs permission and its two levels. */
+  .who-sets { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; gap: 6px 10px; margin: 0; padding: 10px 16px 12px; border-top: 1px solid var(--border); font-size: 13.5px; line-height: 19px; color: var(--text-muted); }
+  .who-sets .eyebrow { grid-column: 1 / -1; }
+  .who-sets .perm { justify-self: start; }
+  .who-sets b { color: var(--text); font-weight: 750; }
+
+  /* Every arc: one table, the focus's order first. */
+  .every { margin-top: 44px; }
+  .every-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: 12px; }
+  .every-head h2 { display: flex; align-items: center; gap: 10px; font-size: 19px; line-height: 26px; font-weight: 850; }
+  .every-head .search { width: 260px; margin-left: auto; }
+  .atable { overflow: hidden; }
+  .trow { display: grid; grid-template-columns: minmax(0, 1fr) 176px 150px 132px 118px; gap: 16px; align-items: center; min-height: 54px; padding: 8px 16px; border-top: 1px solid var(--border); color: var(--text); text-decoration: none; font-size: 14px; }
+  .trow.headrow { min-height: 40px; border-top: 0; background: var(--surface-2); font-size: 13px; font-weight: 750; color: var(--text-muted); }
+  a.trow:hover { background: var(--row-hover); color: var(--text); }
+  .tarc { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-width: 0; }
+  .tarc .key { flex: none; min-width: 40px; }
+  .tarc .t { font-size: 15px; font-weight: 750; overflow-wrap: anywhere; }
+  .tarc .by { color: var(--text-muted); font-size: 13px; }
+  .tarc .badge { align-self: center; }
+  .tstate { display: flex; align-items: center; gap: 7px; font-weight: 700; }
+  .tstate .sub { color: var(--text-muted); font-weight: 600; }
+  .tfocus, .ttix { color: var(--text-muted); }
+  .tfocus b { color: var(--text); font-weight: 750; }
+  .twhen { color: var(--text-faint); font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .trow .lbl { display: none; }
+  .trow.done .t, .trow.dropped .t { color: var(--text-muted); }
+  /* A smaller arc sits under the arc that holds it. */
+  .trow.sub .tarc { padding-left: 26px; }
+  .trow.sub .sub-mark { position: absolute; margin: -2px 0 0 -24px; width: 12px; height: 12px; }
+  .trow.sub { position: relative; }
+
+  @media (max-width: 1099px) {
+    .layout { grid-template-columns: minmax(0, 1fr); }
+    .side-col { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+    .side-col .agents-panel { grid-row: span 2; }
+  }
+  @media (max-width: 999px) {
+    .trow { grid-template-columns: minmax(0, 1fr) 160px 128px 110px; }
+    .trow .ttix { display: none; }
+  }
+  @media (max-width: 699px) {
+    .phead h1 { font-size: 24px; line-height: 30px; }
+    .phead .acts { width: 100%; margin-left: 0; }
+    .phead .acts .btn { flex: 1; }
+    .proposal { margin-bottom: 24px; }
+    .side-col { grid-template-columns: minmax(0, 1fr); }
+    .side-col .agents-panel { grid-row: auto; }
+    .layout { gap: 24px; }
+    .every { margin-top: 36px; }
+    .every-head .search { width: 100%; margin-left: 0; }
+    .trow.headrow { display: none; }
+    .trow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; padding: 12px 14px; }
+    .trow .tarc { grid-column: 1 / -1; }
+    .trow.sub .tstate, .trow.sub .tfocus { padding-left: 26px; }
+    .trow .tstate { grid-column: 1; }
+    .trow .twhen { grid-column: 2; grid-row: 2; }
+    .trow .tfocus { grid-column: 1 / -1; }
+    .trow .tfocus .lbl, .trow .ttix .lbl { display: inline; }
+    .trow .ttix { display: none; }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-logo" viewBox="0 0 16 16"><path d="M5 11l6.5-6.5" style="stroke-width:2.2"/><circle cx="4.6" cy="11.4" r="1.5" style="fill:currentColor;stroke:none"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+    <symbol id="i-check" viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7"/></symbol>
+    <symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 7.5v3.5M8 5v.01"/></symbol>
+    <symbol id="i-help" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M6.3 6.2a1.8 1.8 0 1 1 2.4 1.7c-.5.2-.7.6-.7 1.1v.3M8 11.5v.01"/></symbol>
+    <symbol id="i-agent" viewBox="0 0 16 16"><rect x="3" y="5" width="10" height="8" rx="2"/><path d="M8 2.5V5M6 9h.01M10 9h.01"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 16 16"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 16 16"><path d="M6 3.5l4.5 4.5L6 12.5"/></symbol>
+    <symbol id="i-chev-down" viewBox="0 0 16 16"><path d="M3.5 6l4.5 4.5L12.5 6"/></symbol>
+    <symbol id="i-updown" viewBox="0 0 16 16"><path d="M5 6l3-3 3 3M5 10l3 3 3-3"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 16 16"><path d="M2.5 9.5L4.2 3.5h7.6l1.7 6v3a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z"/><path d="M2.5 9.5h3l1 1.5h3l1-1.5h3"/></symbol>
+    <symbol id="i-fork" viewBox="0 0 16 16"><path d="M8 14V9L4 4.5M8 9l4-4.5M4 4.5h2.5M4 4.5V7M12 4.5H9.5M12 4.5V7"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 16 16"><path d="M6 4v8M10 4v8"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 16 16"><path d="M10.5 2.5l3 3L6 13H3v-3z"/></symbol>
+    <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></symbol>
+    <symbol id="i-handoff" viewBox="0 0 16 16"><path d="M2.5 8h8M7.5 5l3 3-3 3M13.5 3v10"/></symbol>
+    <!-- Added for arcs, in the blend's 16-unit stroke style. The arc is a
+         dashed route from a start to a flag: work with an end. The hill
+         marks are the only curves, a hill with a ball on one side, so the
+         two never look alike. -->
+    <symbol id="i-arc" viewBox="0 0 16 16"><circle cx="3" cy="13" r="1.6"/><path d="M6 13h1M8.75 13h1"/><path d="M11.5 14.2V1.8"/><path d="M11.5 2.2l3.6 2.4-3.6 2.4z" style="fill:currentColor"/></symbol>
+    <symbol id="i-uphill" viewBox="0 0 16 16"><path d="M1.5 14C4 14 5.2 7.5 8 7.5S12 14 14.5 14"/><circle cx="4.3" cy="8.6" r="1.9" style="fill:currentColor;stroke:none"/></symbol>
+    <symbol id="i-downhill" viewBox="0 0 16 16"><path d="M1.5 14C4 14 5.2 7.5 8 7.5S12 14 14.5 14"/><circle cx="11.7" cy="8.6" r="1.9" style="fill:currentColor;stroke:none"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 16 16"><rect x="2.5" y="3.5" width="11" height="10" rx="1.5"/><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3"/></symbol>
+    <symbol id="i-idea" viewBox="0 0 16 16"><path d="M6.2 12.3h3.6M6.7 14.3h2.6"/><path d="M8 1.8a4.3 4.3 0 0 0-2.7 7.6c.6.5.9 1.1.9 1.8v.1h3.6v-.1c0-.7.3-1.3.9-1.8A4.3 4.3 0 0 0 8 1.8z"/></symbol>
+    <symbol id="i-history" viewBox="0 0 16 16"><path d="M2.6 8a5.4 5.4 0 1 0 1.6-3.8"/><path d="M2.5 2.4v2.9h2.9"/><path d="M8 5.2v3l2 1.4"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 16 16"><path d="M8 2.2l6 3-6 3-6-3z"/><path d="M2 8.2l6 3 6-3"/><path d="M2 11.2l6 3 6-3"/></symbol>
+    <symbol id="s-backlog" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 1.6"/></symbol>
+    <symbol id="s-ready" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="s-active" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 1.5A4.5 4.5 0 0 1 6 10.5z" fill="currentColor"/></symbol>
+    <symbol id="s-review" viewBox="0 0 12 12"><path d="M6 1.2l4.8 4.8L6 10.8 1.2 6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M6 3.8L8.2 6 6 8.2 3.8 6z" fill="currentColor"/></symbol>
+    <symbol id="s-done" viewBox="0 0 12 12"><circle cx="6" cy="6" r="5" fill="currentColor"/><path d="M3.6 6.2l1.6 1.6 3.2-3.4" fill="none" style="stroke:var(--surface)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="s-closed" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3 9L9 3" stroke="currentColor" stroke-width="1.6"/></symbol>
+  </defs>
+</svg>
+
+<header class="appbar">
+  <a class="brand" href="index.html" aria-label="Baton home"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: PA · Project A"><span class="ws-tile">PA</span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main">
+    <a href="#" title="2 to approve · 1 to decide · 1 to check">Needs me <span class="count on">4</span></a>
+    <a href="#">Decide</a>
+    <a href="arcs.html" aria-current="page">Arcs</a>
+    <a href="#">Board</a>
+    <a href="#">Team</a>
+    <a href="#">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="#">Grants</a>
+    <a href="#">Lint</a>
+    <a href="#">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="#" title="2 to approve · 1 to decide · 1 to check" aria-label="Needs me: 4 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">4</span></a>
+  <button class="btn ghost btn-icon wide-only" type="button" aria-label="Keyboard shortcuts (?)"><svg class="i i-18"><use href="#i-help"/></svg></button>
+  <button class="me wide-only" type="button" aria-label="Account: lead"><span class="av av-28 person">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</header>
+
+<main class="page narrow" id="main">
+  <div class="phead">
+    <div>
+      <h1 tabindex="-1">Arcs <span class="live" title="Live: changes appear as they happen">Live</span></h1>
+      <p>The focus decides what agents are offered next. Every arc in Project A is listed below it.</p>
+    </div>
+    <!-- Change focus… is the page's one primary action (R92). -->
+    <div class="acts">
+      <a class="btn" href="new-arc.html"><svg class="i i-14"><use href="#i-plus"/></svg>New arc</a>
+      <a class="btn primary" href="focus-change.html"><svg class="i i-14"><use href="#i-pencil"/></svg>Change focus…</a>
+    </div>
+  </div>
+
+  <!-- An agent's proposal waits on the viewer, who holds the arcs
+       permission at edit level. Review opens the full proposal; nothing is
+       approved from here (R53, R64). -->
+  <section class="call proposal" aria-labelledby="prop-title">
+    <span class="av av-32 agent" aria-hidden="true">CO<svg class="bot"><use href="#i-agent"/></svg></span>
+    <div class="call-text">
+      <h2 id="prop-title">coordinator proposes at least 2 agents on <span class="nb">PA-20</span> Gift cards</h2>
+      <p>So the next free agent works on the release’s uphill arc. Nothing changes until you approve it. <span class="nb"><span class="key">PA-P9</span> · 6 min ago</span></p>
+    </div>
+    <div class="call-acts"><a class="btn" href="focus-proposal.html">Review proposal</a></div>
+  </section>
+
+  <div class="layout">
+    <div class="flanes">
+
+      <!-- Now: the arcs in Now are Release 1.4 (q18). Loose work is offered
+           too, last, and kept apart from the release. -->
+      <section class="flane" aria-labelledby="l-now">
+        <header class="flane-head">
+          <h2 id="l-now">Now</h2>
+          <span class="release"><svg class="i i-14"><use href="#i-calendar"/></svg><b>Release 1.4</b>due Fri 30 Oct</span>
+          <span class="rule end">Each arc gets its at least first; rank decides the rest · 2 of at most 3 arcs</span>
+        </header>
+        <div class="panel flane-body">
+          <div class="flane-cols" aria-hidden="true"><span></span><span>Arc</span><span class="ag"><span class="d-only">Agents now</span><span class="m-only">Agents on each arc</span></span><span></span></div>
+
+          <a class="arow" href="#">
+            <span class="rank">1</span>
+            <span class="arow-main">
+              <span class="arow-title"><span class="key">PA-10</span><span class="t">Discount codes at checkout</span></span>
+              <span class="arow-tags"><span class="state"><svg class="shape c-active" aria-hidden="true"><use href="#s-active"/></svg>Building</span><span class="hill"><svg class="i"><use href="#i-downhill"/></svg>Only building left</span></span>
+              <ul class="arc-progress" aria-label="Tickets">
+                <li><svg class="shape c-done" aria-hidden="true"><use href="#s-done"/></svg><b>4</b> done</li>
+                <li><svg class="shape c-active" aria-hidden="true"><use href="#s-active"/></svg><b>1</b> in progress</li>
+                <li><svg class="shape c-review" aria-hidden="true"><use href="#s-review"/></svg><b>1</b> in review</li>
+                <li><svg class="shape c-ready" aria-hidden="true"><use href="#s-ready"/></svg><b>2</b> ready</li>
+                <li><svg class="shape c-backlog" aria-hidden="true"><use href="#s-backlog"/></svg><b>1</b> in backlog</li>
+              </ul>
+              <span class="arow-date"><svg class="i i-14" aria-hidden="true"><use href="#i-calendar"/></svg><span><b>11 days left:</b> 5 tickets open, and nothing waits on you.</span></span>
+            </span>
+            <span class="arow-agents"><span class="stack"><span class="av av-28 agent">I1<svg class="bot"><use href="#i-agent"/></svg></span><span class="av av-28 agent">R1<svg class="bot"><use href="#i-agent"/></svg></span></span><span><span class="n">2 agents</span> · at least 1</span></span>
+            <svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg>
+          </a>
+
+          <a class="arow" href="arc-building.html">
+            <span class="rank">2</span>
+            <span class="arow-main">
+              <span class="arow-title"><span class="key">PA-20</span><span class="t">Gift cards at checkout</span></span>
+              <span class="arow-tags"><span class="state"><svg class="shape c-active" aria-hidden="true"><use href="#s-active"/></svg>Building</span><span class="hill"><svg class="i"><use href="#i-uphill"/></svg>Waiting on answers</span><span class="badge accent"><svg class="i"><use href="#i-fork"/></svg>1 waits on you</span></span>
+              <ul class="arc-progress" aria-label="Tickets">
+                <li><svg class="shape c-done" aria-hidden="true"><use href="#s-done"/></svg><b>2</b> done</li>
+                <li><svg class="shape c-active" aria-hidden="true"><use href="#s-active"/></svg><b>1</b> in progress</li>
+                <li><svg class="shape c-ready" aria-hidden="true"><use href="#s-ready"/></svg><b>5</b> ready, 1 blocked</li>
+                <li><svg class="shape c-backlog" aria-hidden="true"><use href="#s-backlog"/></svg><b>1</b> in backlog</li>
+              </ul>
+              <span class="arow-date"><svg class="i i-14" aria-hidden="true"><use href="#i-calendar"/></svg><span><b>11 days left:</b> 7 tickets open; <span class="key">PA-D3</span> has waited on you since Thu 15 Oct.</span></span>
+            </span>
+            <span class="arow-agents"><span class="stack"><span class="av av-28 agent">I3<svg class="bot"><use href="#i-agent"/></svg></span></span><span><span class="n">1 agent</span> · at least 1</span></span>
+            <svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg>
+          </a>
+
+          <div class="flane-split"><svg class="i i-14"><use href="#i-info"/></svg>Not part of Release 1.4</div>
+
+          <a class="arow loose" href="#">
+            <span class="rank">3</span>
+            <span class="arow-main">
+              <span class="arow-title"><span class="t">Loose work</span><span class="by">bugs and chores with no arc</span></span>
+              <ul class="arc-progress" aria-label="Tickets">
+                <li><svg class="shape c-ready" aria-hidden="true"><use href="#s-ready"/></svg><b>3</b> ready, by their own priority</li>
+              </ul>
+            </span>
+            <span class="arow-agents"><span class="none">No agent</span><span>no minimum</span></span>
+            <svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg>
+          </a>
+        </div>
+      </section>
+
+      <section class="flane" aria-labelledby="l-next">
+        <header class="flane-head">
+          <h2 id="l-next">Next</h2>
+          <span class="rule">Approved, waiting its turn. Not offered to agents.</span>
+        </header>
+        <div class="panel flane-body">
+          <a class="arow" href="#">
+            <span class="rank glyph" aria-hidden="true"><svg class="i"><use href="#i-clock"/></svg></span>
+            <span class="arow-main">
+              <span class="arow-title"><span class="key">PA-50</span><span class="t">Refunds to the original payment</span></span>
+              <span class="arow-tags"><span class="state"><svg class="shape c-active" aria-hidden="true"><use href="#s-active"/></svg>Building</span><span class="hill"><svg class="i"><use href="#i-downhill"/></svg>Only building left</span></span>
+              <ul class="arc-progress" aria-label="Tickets">
+                <li><svg class="shape c-ready" aria-hidden="true"><use href="#s-ready"/></svg><b>6</b> ready</li>
+              </ul>
+              <span class="arow-facts">Plan approved Fri 16 Oct. Its tickets wait until it moves into Now.</span>
+            </span>
+            <span class="arow-agents"><span class="none">Not offered</span></span>
+            <svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg>
+          </a>
+        </div>
+      </section>
+
+      <section class="flane" aria-labelledby="l-paused">
+        <header class="flane-head">
+          <h2 id="l-paused">Paused</h2>
+          <span class="rule">Held. Its tickets leave agents’ lists; nothing is cut off mid-step.</span>
+        </header>
+        <div class="panel flane-body">
+          <a class="arow" href="arc-parent.html">
+            <span class="rank glyph" aria-hidden="true"><svg class="i"><use href="#i-pause"/></svg></span>
+            <span class="arow-main">
+              <span class="arow-title"><span class="key">PA-30</span><span class="t">Faster repeat checkout</span></span>
+              <span class="arow-tags"><span class="state"><svg class="shape c-active" aria-hidden="true"><use href="#s-active"/></svg>Building</span><span class="badge outline"><svg class="i"><use href="#i-pause"/></svg>Paused · Hold</span></span>
+              <ul class="arc-progress" aria-label="Tickets">
+                <li><svg class="shape c-done" aria-hidden="true"><use href="#s-done"/></svg><b>2</b> done</li>
+                <li><svg class="shape c-active" aria-hidden="true"><use href="#s-active"/></svg><b>1</b> in progress</li>
+                <li><svg class="shape c-ready" aria-hidden="true"><use href="#s-ready"/></svg><b>4</b> ready, held</li>
+              </ul>
+              <span class="arow-facts">impl-2 finishes its step on <span class="key">PA-33</span>, then hands off; <span class="key">PA-33</span> resumes first.</span>
+            </span>
+            <span class="arow-agents"><span class="stack"><span class="av av-28 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span></span><span><span class="n">1</span> finishing</span></span>
+            <svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg>
+          </a>
+          <!-- A smaller arc: ranked on its own only if the focus names it;
+               otherwise it goes with PA-30, and PA-30's pause holds it. -->
+          <a class="arow sub" href="#">
+            <span class="sub-mark" aria-hidden="true"></span>
+            <span class="arow-main">
+              <span class="arow-title"><span class="key">PA-38</span><span class="t">Saved cards with the payment provider</span><span class="by">part of <span class="key">PA-30</span></span></span>
+              <span class="arow-tags"><span class="state"><svg class="shape c-ready" aria-hidden="true"><use href="#s-ready"/></svg>To shape</span></span>
+              <span class="arow-facts">A smaller arc in <span class="key">PA-30</span>’s plan, ready to shape since 10:34. A pause on <span class="key">PA-30</span> holds it too.</span>
+            </span>
+            <span class="arow-agents"><span class="none">Held with <span class="key">PA-30</span></span></span>
+            <svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg>
+          </a>
+        </div>
+      </section>
+
+      <!-- Later: not ranked. Only planner work runs here (q05): shaping, and
+           making an approved plan's tickets. It counts in Capacity. Agents'
+           ideas stay folded and out of Needs me (q13). -->
+      <section class="flane" aria-labelledby="l-later">
+        <header class="flane-head">
+          <h2 id="l-later">Later</h2>
+          <span class="rule">Not ranked. Only planner work runs here.</span>
+        </header>
+        <div class="panel flane-body">
+          <a class="arow" href="plan-review.html">
+            <span class="rank glyph unranked" aria-hidden="true">–</span>
+            <span class="arow-main">
+              <span class="arow-title"><span class="key">PA-40</span><span class="t">Guest checkout</span></span>
+              <span class="arow-tags"><span class="state"><svg class="shape c-review" aria-hidden="true"><use href="#s-review"/></svg>Plan review</span><span class="badge accent"><svg class="i"><use href="#i-fork"/></svg>Plan waits on you</span></span>
+              <span class="arow-facts">Once you approve, plan-1 will create 7 tickets in 2 milestones.</span>
+            </span>
+            <span class="arow-agents"><span class="none">No tickets yet</span></span>
+            <svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg>
+          </a>
+          <a class="arow" href="#">
+            <span class="rank glyph unranked" aria-hidden="true">–</span>
+            <span class="arow-main">
+              <span class="arow-title"><span class="key">PA-47</span><span class="t">Order history export</span></span>
+              <span class="arow-tags"><span class="state"><svg class="shape c-active" aria-hidden="true"><use href="#s-active"/></svg>Shaping</span><span class="hill"><svg class="i"><use href="#i-uphill"/></svg>Waiting on answers</span><span class="badge warning"><svg class="i"><use href="#i-clock"/></svg>Quiet 2 days</span></span>
+              <span class="arow-facts">Being shaped by plan-2. Nothing has changed since Sat 17 Oct, 09:12.</span>
+            </span>
+            <span class="arow-agents"><span class="stack"><span class="av av-28 agent">P2<svg class="bot"><use href="#i-agent"/></svg></span></span><span>shaping</span></span>
+            <svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg>
+          </a>
+          <a class="arow" href="#">
+            <span class="rank glyph unranked" aria-hidden="true">–</span>
+            <span class="arow-main">
+              <span class="arow-title"><span class="key">PA-45</span><span class="t">Saved carts</span></span>
+              <span class="arow-tags"><span class="state"><svg class="shape c-backlog" aria-hidden="true"><use href="#s-backlog"/></svg>Idea</span></span>
+              <span class="arow-facts">lead’s idea, a follow-up to <span class="key">PA-3</span>. Left untouched, it folds away on Sat 14 Nov.</span>
+            </span>
+            <span class="arow-agents"><span class="none">Not sent to shape</span></span>
+            <svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg>
+          </a>
+          <div class="flane-fold">
+            <svg class="i i-14"><use href="#i-idea"/></svg>
+            <span><b>2 ideas from agents:</b> <a class="key" href="#">PA-58</a> Cache the tax table, from impl-2; <a class="key" href="#">PA-59</a> Split the checkout script bundle, from impl-3. They stay out of Needs me and fold away after 30 days untouched.</span>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <aside class="side-col" aria-label="Agents and the focus">
+      <!-- Who works on what, from the claims Baton records. -->
+      <section class="panel agents-panel" aria-labelledby="h-agents">
+        <div class="panel-head"><svg class="i i-14"><use href="#i-agent"/></svg><h2 id="h-agents">Agents now</h2><span class="end"><b>5</b> of 6 at once</span></div>
+        <div class="cap-box cap-meter">
+          <div class="cap-slots" style="--places: 6" role="img" aria-label="Capacity: 6 places; 4 at work, 1 finishing on paused work, 1 free">
+            <span class="cap-slot work"></span><span class="cap-slot work"></span><span class="cap-slot work"></span><span class="cap-slot work"></span><span class="cap-slot finishing"></span><span class="cap-slot"></span>
+          </div>
+          <ul class="cap-legend">
+            <li><span class="cap-slot work"></span><b>4</b> at work, 1 of them shaping</li>
+            <li><span class="cap-slot finishing"></span><b>1</b> finishing</li>
+            <li><span class="cap-slot"></span><b>1</b> free</li>
+          </ul>
+        </div>
+        <div class="agent-row"><span class="av av-28 agent">I1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-1</span><span class="since">50 min</span><span class="on"><span class="key">PA-16</span> <span class="t">Orders paid in full by a code</span> · <span class="key">PA-10</span></span></div>
+        <div class="agent-row"><span class="av av-28 agent">R1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">rev-1</span><span class="since">20 min</span><span class="on">Reviewing <span class="key">PA-15</span> <span class="t">Round discounts half up to the cent</span> · <span class="key">PA-10</span></span></div>
+        <div class="agent-row"><span class="av av-28 agent">I3<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-3</span><span class="since">1 h</span><span class="on"><span class="key">PA-25</span> <span class="t">Gift card product page</span> · <span class="key">PA-20</span></span></div>
+        <div class="agent-row"><span class="av av-28 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-2</span><span class="since">2 h</span><span class="on">Finishing <span class="key">PA-33</span> <span class="t">Remember the last payment method</span> · <span class="key">PA-30</span>, paused</span></div>
+        <div class="agent-row"><span class="av av-28 agent">P2<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">plan-2</span><span class="since">3 days</span><span class="on">Shaping <span class="key">PA-47</span> <span class="t">Order history export</span> · Later</span></div>
+        <div class="side-foot">
+          <p><b>Next free agent:</b> offered <span class="key">PA-17</span> from <span class="key">PA-10</span>. <span class="key">PA-20</span> has its 1 agent, so rank decides.</p>
+          <p><b>plan-1 is free.</b> Once you approve <span class="key">PA-40</span>’s plan, the arc returns to the planners’ ready list and plan-1 creates its 7 tickets, though <span class="key">PA-40</span> is in Later: planner work runs whatever the focus, and counts here.</p>
+          <p class="hint">Capacity stops new work past 6 agents. It cannot end an agent’s session.</p>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="h-vers">
+        <div class="panel-head"><svg class="i i-14"><use href="#i-history"/></svg><h2 id="h-vers">Focus versions</h2></div>
+        <ol class="vers" reversed>
+          <li><span>Release 1.4, due Fri 30 Oct. <span class="key">PA-10</span> to Now 1, <span class="key">PA-20</span> to Now 2. <span class="key">PA-30</span> paused, with Hold, holding <span class="key">PA-38</span>.</span><span class="meta"><b>Version 12</b> · lead · today 10:30</span></li>
+          <li><span><span class="key">PA-50</span> into Next, as its plan is approved.</span><span class="meta"><b>Version 11</b> · lead · Fri 16 Oct</span></li>
+          <li><span><span class="key">PA-30</span> to Now 1, ahead of <span class="key">PA-10</span>.</span><span class="meta"><b>Version 10</b> · coordinator’s proposal <span class="key">PA-P7</span>, approved by lead · Wed 14 Oct</span></li>
+        </ol>
+        <div class="who-sets">
+          <span class="eyebrow">Who may change it</span>
+          <span class="perm strong">arcs · edit</span><span><b>lead</b> changes the focus</span>
+          <span class="perm">arcs · propose only</span><span><b>coordinator</b> proposes changes</span>
+        </div>
+        <p class="panel-foot"><a href="#">All 12 versions</a></p>
+      </section>
+
+      <!-- Across workspaces, read only (q15). -->
+      <section class="panel" aria-labelledby="h-ws">
+        <div class="panel-head"><svg class="i i-14"><use href="#i-layers"/></svg><h2 id="h-ws">Other workspaces</h2></div>
+        <div class="ws-line"><span class="ws-tile sm">PB</span><b>Project B</b><span class="v">1 arc in Now · 2 agents</span></div>
+        <p class="ws-hint">One usage limit covers every workspace. This view only reads.</p>
+        <p class="ws-hint"><span class="later-tag">Later</span> A limit on agents shared across workspaces.</p>
+      </section>
+    </aside>
+  </div>
+
+  <section class="every" aria-labelledby="h-every">
+    <div class="every-head">
+      <h2 id="h-every">Every arc <span class="count">12</span></h2>
+      <div class="chips" role="group" aria-label="Show">
+        <button class="chip" type="button" aria-pressed="true">All <span class="n">12</span></button>
+        <button class="chip" type="button" aria-pressed="false">Open <span class="n">10</span></button>
+        <button class="chip" type="button" aria-pressed="false">Done <span class="n">1</span></button>
+        <button class="chip" type="button" aria-pressed="false">Dropped <span class="n">1</span></button>
+      </div>
+      <label class="search"><span class="sr-only">Filter arcs</span><svg class="i"><use href="#i-search"/></svg><input class="input" type="search" placeholder="Filter arcs"></label>
+    </div>
+
+    <div class="panel atable" role="table" aria-label="Every arc, in the focus's order">
+      <div class="trow headrow" role="row"><span role="columnheader">Arc</span><span role="columnheader">State</span><span role="columnheader">Focus</span><span role="columnheader" class="ttix">Tickets</span><span role="columnheader" class="twhen">Last change</span></div>
+      <a class="trow" role="row" href="#"><span class="tarc" role="cell"><span class="key">PA-10</span><span class="t">Discount codes at checkout</span></span><span class="tstate" role="cell"><svg class="shape c-active" aria-hidden="true"><use href="#s-active"/></svg>Building<span class="sub">· only building left</span></span><span class="tfocus" role="cell"><span class="lbl">Focus: </span><b>Now 1</b> · Release 1.4</span><span class="ttix" role="cell">4 of 9 done</span><span class="twhen" role="cell">20 min ago</span></a>
+      <a class="trow" role="row" href="arc-building.html"><span class="tarc" role="cell"><span class="key">PA-20</span><span class="t">Gift cards at checkout</span><span class="badge accent"><svg class="i"><use href="#i-fork"/></svg>1 waits on you</span></span><span class="tstate" role="cell"><svg class="shape c-active" aria-hidden="true"><use href="#s-active"/></svg>Building<span class="sub">· waiting on answers</span></span><span class="tfocus" role="cell"><span class="lbl">Focus: </span><b>Now 2</b> · Release 1.4</span><span class="ttix" role="cell">2 of 9 done</span><span class="twhen" role="cell">3 min ago</span></a>
+      <a class="trow" role="row" href="#"><span class="tarc" role="cell"><span class="key">PA-50</span><span class="t">Refunds to the original payment</span></span><span class="tstate" role="cell"><svg class="shape c-active" aria-hidden="true"><use href="#s-active"/></svg>Building<span class="sub">· only building left</span></span><span class="tfocus" role="cell"><span class="lbl">Focus: </span><b>Next</b></span><span class="ttix" role="cell">0 of 6 done</span><span class="twhen" role="cell">Fri 16 Oct</span></a>
+      <a class="trow" role="row" href="arc-parent.html"><span class="tarc" role="cell"><span class="key">PA-30</span><span class="t">Faster repeat checkout</span></span><span class="tstate" role="cell"><svg class="shape c-active" aria-hidden="true"><use href="#s-active"/></svg>Building</span><span class="tfocus" role="cell"><span class="lbl">Focus: </span><b>Paused</b> · Hold</span><span class="ttix" role="cell">2 of 7 done</span><span class="twhen" role="cell">4 min ago</span></a>
+      <a class="trow sub" role="row" href="#"><span class="tarc" role="cell"><span class="sub-mark" aria-hidden="true"></span><span class="key">PA-38</span><span class="t">Saved cards with the payment provider</span><span class="by">part of <span class="key">PA-30</span></span></span><span class="tstate" role="cell"><svg class="shape c-ready" aria-hidden="true"><use href="#s-ready"/></svg>To shape</span><span class="tfocus" role="cell"><span class="lbl">Focus: </span><b>Paused</b> · with <span class="key">PA-30</span></span><span class="ttix" role="cell">None yet</span><span class="twhen" role="cell">6 min ago</span></a>
+      <a class="trow" role="row" href="plan-review.html"><span class="tarc" role="cell"><span class="key">PA-40</span><span class="t">Guest checkout</span><span class="badge accent"><svg class="i"><use href="#i-fork"/></svg>Plan waits on you</span></span><span class="tstate" role="cell"><svg class="shape c-review" aria-hidden="true"><use href="#s-review"/></svg>Plan review</span><span class="tfocus" role="cell"><span class="lbl">Focus: </span><b>Later</b></span><span class="ttix" role="cell">7 planned</span><span class="twhen" role="cell">45 min ago</span></a>
+      <a class="trow" role="row" href="#"><span class="tarc" role="cell"><span class="key">PA-47</span><span class="t">Order history export</span><span class="badge warning"><svg class="i"><use href="#i-clock"/></svg>Quiet 2 days</span></span><span class="tstate" role="cell"><svg class="shape c-active" aria-hidden="true"><use href="#s-active"/></svg>Shaping<span class="sub">· plan-2</span></span><span class="tfocus" role="cell"><span class="lbl">Focus: </span><b>Later</b></span><span class="ttix" role="cell">None yet</span><span class="twhen" role="cell">Sat 17 Oct</span></a>
+      <a class="trow" role="row" href="#"><span class="tarc" role="cell"><span class="key">PA-45</span><span class="t">Saved carts</span></span><span class="tstate" role="cell"><svg class="shape c-backlog" aria-hidden="true"><use href="#s-backlog"/></svg>Idea</span><span class="tfocus" role="cell"><span class="lbl">Focus: </span><b>Later</b></span><span class="ttix" role="cell">None yet</span><span class="twhen" role="cell">Thu 15 Oct</span></a>
+      <a class="trow" role="row" href="#"><span class="tarc" role="cell"><span class="key">PA-58</span><span class="t">Cache the tax table</span><span class="by">from impl-2</span></span><span class="tstate" role="cell"><svg class="shape c-backlog" aria-hidden="true"><use href="#s-backlog"/></svg>Idea</span><span class="tfocus" role="cell"><span class="lbl">Focus: </span><b>Later</b></span><span class="ttix" role="cell">None yet</span><span class="twhen" role="cell">Fri 16 Oct</span></a>
+      <a class="trow" role="row" href="#"><span class="tarc" role="cell"><span class="key">PA-59</span><span class="t">Split the checkout script bundle</span><span class="by">from impl-3</span></span><span class="tstate" role="cell"><svg class="shape c-backlog" aria-hidden="true"><use href="#s-backlog"/></svg>Idea</span><span class="tfocus" role="cell"><span class="lbl">Focus: </span><b>Later</b></span><span class="ttix" role="cell">None yet</span><span class="twhen" role="cell">Sat 17 Oct</span></a>
+      <a class="trow done" role="row" href="#"><span class="tarc" role="cell"><span class="key">PA-3</span><span class="t">One-page checkout</span></span><span class="tstate" role="cell"><svg class="shape c-done" aria-hidden="true"><use href="#s-done"/></svg>Done<span class="sub">· accepted</span></span><span class="tfocus" role="cell"><span class="lbl">Focus: </span>None</span><span class="ttix" role="cell">5 of 5 done</span><span class="twhen" role="cell">Fri 9 Oct</span></a>
+      <a class="trow dropped" role="row" href="#"><span class="tarc" role="cell"><span class="key">PA-8</span><span class="t">Shipping estimates at checkout</span></span><span class="tstate" role="cell"><svg class="shape c-closed" aria-hidden="true"><use href="#s-closed"/></svg>Dropped<span class="sub">· by lead</span></span><span class="tfocus" role="cell"><span class="lbl">Focus: </span>None</span><span class="ttix" role="cell">None made</span><span class="twhen" role="cell">Wed 7 Oct</span></a>
+    </div>
+  </section>
+</main>
+</body>
+</html>

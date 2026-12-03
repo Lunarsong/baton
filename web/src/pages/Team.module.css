@@ -1,0 +1,390 @@
+/* Team (ruling R102; R121b), as the blend's team.html draws it: kit tokens
+   only. */
+
+/* The head (team.html's .phead): the title at 28 / 34 and 800, the line
+   under it in the body's role, and 22 pixels to what follows. */
+.title {
+  font-size: 28px;
+  line-height: 34px;
+  font-weight: 800;
+}
+
+.sub {
+  display: block;
+  font-size: var(--text-md);
+  line-height: var(--line);
+}
+
+.acts {
+  display: flex;
+  gap: var(--space-2);
+}
+
+/* Padding, not a margin, which would fold into the head's 18. */
+.body {
+  padding-top: 4px;
+}
+
+
+/* team.html's .team-tools: the chips, a compact search and Sort, on one
+   row, Sort at its end. */
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  margin-bottom: 14px;
+}
+
+.search {
+  flex: 0 1 260px;
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.sort {
+  width: auto;
+  min-width: 168px;
+  margin: 0 0 0 auto;
+}
+
+/* The table (team.html's .tbl and .trow): five columns, the name and the
+   workspaces sharing what the last three leave, 16 pixels between
+   columns, each row at least 56 pixels with 8 above and below, the first
+   column 16 from the frame's edge and the chevron 12. */
+@media (min-width: 700px) {
+  .list table {
+    table-layout: fixed;
+  }
+
+  .list table :is(th, td):is(.nameCol, .wsCol, .arcsCol, .seenCol, .connCol, .chevCol) {
+    padding: 8px 16px 8px 0;
+  }
+
+  .list table :is(th, td).nameCol {
+    width: 36%;
+    padding-left: 16px;
+  }
+
+  /* team-arcs-permission.html's Arcs column, 176 pixels, after access. */
+  .list table :is(th, td).arcsCol {
+    width: 176px;
+  }
+
+  .list table :is(th, td).seenCol {
+    width: 144px;
+  }
+
+  .list table :is(th, td).connCol {
+    width: 148px;
+  }
+
+  .list table :is(th, td).chevCol {
+    width: 52px;
+    padding-right: 12px;
+    text-align: right;
+  }
+
+  .list table > tbody > tr:not([data-detail-of]) > td {
+    height: 56px;
+  }
+}
+
+/* An opened row and its detail share team.html's .trow.open and .detail
+   ground, --surface-2; the detail sets its own padding (team/Detail). */
+.list table > tbody > tr.openRow,
+.openRow > td,
+.openRow + tr > td {
+  background: var(--surface-2);
+}
+
+.list table > tbody > tr[data-detail-of] > td {
+  padding: 0;
+}
+
+/* team.html's .tname: the face, the handle at 15 / 21 and 800, the name,
+   "you" and the tags, 6 pixels apart down and 10 across. */
+.who {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-width: 0;
+}
+
+/* The face and the handle, one unbreakable pair (R2-21). */
+.whoKey {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+}
+
+.handle {
+  font-size: var(--text-md);
+  line-height: 21px;
+  font-weight: 800;
+}
+
+.name {
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+/* "you", as the blend's .tag: plain words, no pill. */
+.you {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+
+.tag {
+  display: inline-flex;
+}
+
+.wsList {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+/* team.html's .tseen and .tconn: a cell's words, muted at 14. */
+.seen,
+.conn {
+  color: var(--text-muted);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 700px) {
+  .seen,
+  .conn {
+    display: block;
+  }
+}
+
+/* team.html's .open-btn: a small ghost square, its chevron turning down
+   when its row is open. */
+.chevron {
+  width: var(--control-h-sm);
+  padding: 0 10px;
+}
+
+/* team.html's .footnote: one quiet line, with a padlock. */
+.foot {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 14px 2px 0;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.foot > svg {
+  flex: none;
+  margin-top: 4px;
+}
+
+/* Its links are 32-pixel targets with a mouse and 44 on touch (R121c,
+   R129), drawn on their line, which they never grow. */
+.foot a {
+  padding-block: 7px;
+}
+
+@media (max-width: 699px), (pointer: coarse) {
+  .foot a {
+    padding-block: 13px;
+  }
+}
+
+@media (max-width: 699px) {
+  .title {
+    font-size: 24px;
+    line-height: 30px;
+  }
+
+  /* The head's two actions share their row in equal halves. */
+  .acts {
+    width: 100%;
+  }
+
+  .acts > * {
+    flex: 1;
+  }
+
+  /* The chips wrap, each 44 pixels; the search and Sort each take a row. */
+  .tools .chips[class] {
+    flex-wrap: wrap;
+    width: 100%;
+    overflow: visible;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  .search {
+    flex: 1 1 100%;
+  }
+
+  .sort {
+    flex: 1;
+    min-width: 0;
+    margin-left: 0;
+  }
+
+
+  /* team.html at 390: one panel of rows, each on a hairline. A row is its
+     face and name with the chevron at its end, its workspaces under them,
+     then last seen and its connections with "·" between. */
+  .list > div {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--elev-1);
+    overflow: hidden;
+  }
+
+  .list table > tbody > tr {
+    margin: 0;
+    border: 0;
+    border-top: 1px solid var(--border);
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .list table > tbody > tr:first-child {
+    border-top: 0;
+  }
+
+  .list table > tbody > tr.openRow {
+    border-radius: 0;
+    background: var(--surface-2);
+  }
+
+  .list table > tbody > tr:not([data-detail-of]) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) 44px;
+    align-items: center;
+    gap: 8px 6px;
+    padding: 12px 8px 12px 16px;
+  }
+
+  .list table > tbody > tr:not([data-detail-of]) > td {
+    display: block;
+    width: auto;
+    padding: 0;
+    border: 0;
+  }
+
+  .list table > tbody > tr:not([data-detail-of]) > td::before,
+  .list table > tbody > tr:not([data-detail-of]) > td::after {
+    content: none;
+  }
+
+  .list table td.nameCol {
+    grid-column: 1 / 3;
+    grid-row: 1;
+  }
+
+  .list table td.chevCol {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .list table td.wsCol {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  /* The arcs permission, when held, has the third line; last seen and the
+     connections move to the fourth (team-arcs-permission.html at 390). */
+  .list table td.arcsCol {
+    grid-column: 1 / -1;
+    grid-row: 3;
+  }
+
+  .list table td.arcsCol:has(> .arcsNone) {
+    display: none;
+  }
+
+  .list table td.seenCol {
+    grid-column: 1;
+    grid-row: 4;
+  }
+
+  .list table td.connCol {
+    grid-column: 2 / -1;
+    grid-row: 4;
+  }
+
+  .list table tr:has(> td.arcsCol > .arcsNone) > td:is(.seenCol, .connCol) {
+    grid-row: 3;
+  }
+
+  .list table td.seenCol:empty,
+  .list table td.connCol:empty {
+    display: none;
+  }
+
+  .list table td.seenCol:not(:empty) + td.connCol:not(:empty)::before {
+    content: '· ';
+    color: var(--text-muted);
+    font-size: 13.5px;
+  }
+
+  .list table td:is(.seenCol, .connCol) :is(.seen, .conn) {
+    font-size: 13.5px;
+  }
+
+  /* The opened row and its detail are one stretch of the panel. */
+  .list table > tbody > tr[data-detail-of] {
+    border-top: 0;
+    border-radius: 0;
+  }
+}
+
+/* The Arcs cell (team-arcs-permission.html's .tarcs): each level as the
+   page's .perm chip, edit and above in the accent (.perm.strong), the
+   others edged so they show on an open row's ground; "as admin" muted. */
+.arcs,
+.arcsOne {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+}
+
+.arcsNone {
+  color: var(--text-faint);
+  font-weight: 700;
+}
+
+.arcsPerm,
+.arcsStrong {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 var(--space-2);
+  border-radius: 7px;
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.arcsStrong {
+  background: var(--accent-bg);
+  box-shadow: none;
+  color: var(--accent-strong);
+}
+
+.arcsAs {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+/* C's way in, in the toast after a single connection's change: Give <permission> to others… */
+.linkBtn { padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 750; text-decoration: underline; cursor: pointer; }

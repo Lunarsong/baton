@@ -1,0 +1,133 @@
+# Guard cases for the wiring (internal/app). scripts/guard-check.sh discovers
+# this file.
+#
+# EXPECT ENGINE GUARDS PACKAGE TEST
+
+# app.New refuses to start with no entry source registered, so the guards
+# that read a ticket's entries never pass for want of one (slice 2a plan,
+# ruling R33).
+fail sqlite entry_source_required ./internal/app TestNewRefusesWithoutEntrySource
+fail postgres entry_source_required ./internal/app TestNewRefusesWithoutEntrySource
+
+# app.New refuses to start with no workspace maker registered, so
+# setup.complete never runs without the means to make the first workspace
+# (R364).
+fail sqlite workspace_maker ./internal/app TestNewRefusesWithoutWorkspaceMaker
+fail postgres workspace_maker ./internal/app TestNewRefusesWithoutWorkspaceMaker
+
+# app.New refuses to start with no wait source or no decision source
+# registered, so no_open_waits, a closing ticket's waits (I17) and the
+# decisions block never pass for want of one (slice 2b plan, section 4).
+fail sqlite wait_source ./internal/app TestNewRefusesWithoutWaitSource
+fail postgres wait_source ./internal/app TestNewRefusesWithoutWaitSource
+fail sqlite decision_source ./internal/app TestNewRefusesWithoutDecisionSource
+fail postgres decision_source ./internal/app TestNewRefusesWithoutDecisionSource
+
+# decision.deadline, SystemOnly, is refused to every caller but the system,
+# as an operation that does not exist (slice 2b plan, ruling 3; R48).
+fail sqlite system_only ./internal/app TestSystemOpUnreachable
+fail postgres system_only ./internal/app TestSystemOpUnreachable
+
+# I13, E7: decision answers are insert-only (06003's triggers; slice 2b plan,
+# section 3). The test sits beside the migration, whose package has no
+# guardcases.txt of its own.
+fail sqlite answer_triggers ./internal/store/migrations TestAnswersInsertOnly
+fail postgres answer_triggers ./internal/store/migrations TestAnswersInsertOnly
+
+# E7: template versions are insert-only but for the redaction marker
+# (08104's triggers; slice 4 plan, section 3; R157). The test sits beside
+# the migration, as answer_triggers' does.
+fail sqlite template_version_triggers ./internal/store/migrations TestTemplateVersionsInsertOnly
+fail postgres template_version_triggers ./internal/store/migrations TestTemplateVersionsInsertOnly
+# Design documents (design-docs plan, section 3; R321): document versions
+# are insert-only, by 11300's triggers.
+fail sqlite document_version_triggers ./internal/store/migrations TestDocumentVersionsInsertOnly
+fail postgres document_version_triggers ./internal/store/migrations TestDocumentVersionsInsertOnly
+
+# D6: the relaxed event, answer and template version triggers take the
+# redaction marker's shape alone (08104; slice 4 plan, section 3).
+fail sqlite redaction_trigger ./internal/store/migrations TestTriggersAcceptOnlyMarker
+fail postgres redaction_trigger ./internal/store/migrations TestTriggersAcceptOnlyMarker
+fail sqlite redaction_trigger ./internal/store/migrations TestTemplateVersionsInsertOnly
+fail postgres redaction_trigger ./internal/store/migrations TestTemplateVersionsInsertOnly
+fail sqlite redaction_trigger ./internal/store/migrations TestInsertOnlyRefusesNull
+fail postgres redaction_trigger ./internal/store/migrations TestInsertOnlyRefusesNull
+
+# BAT-121: a NULL never passes those triggers (11201): an answer's text,
+# comment or reasoning set to NULL, a picture's caption or alt set to null,
+# an event's marker lacking a key.
+fail sqlite insert_only_null ./internal/store/migrations TestInsertOnlyRefusesNull
+fail postgres insert_only_null ./internal/store/migrations TestInsertOnlyRefusesNull
+
+# app.New refuses to start with no proposal hook registered, so an approval
+# naming a proposal never meets no check of it (follow-up plan, section
+# 11).
+fail sqlite proposal_hook ./internal/app TestNewRefusesWithoutProposalHook
+fail postgres proposal_hook ./internal/app TestNewRefusesWithoutProposalHook
+
+# app.New refuses to start with no item source or no owed source
+# registered, so no_open items, a closing ticket's items (F1) and what the
+# viewer owes on the board never pass for want of one (slice 2c plan,
+# section 4).
+fail sqlite item_source ./internal/app TestNewRefusesWithoutItemSource
+fail postgres item_source ./internal/app TestNewRefusesWithoutItemSource
+fail sqlite owed_source ./internal/app TestNewRefusesWithoutOwedSource
+fail postgres owed_source ./internal/app TestNewRefusesWithoutOwedSource
+
+# G2: baton migrate --plan, baton migrate and baton serve each refuse a
+# database whose schema this build does not make, and none writes.
+fail sqlite schema_known ./internal/app TestCommandsRefuseUnknownSchema
+fail postgres schema_known ./internal/app TestCommandsRefuseUnknownSchema
+
+# app.New refuses to start while a wait kind has no reader of who owes it
+# or of its target, or with no link source registered (slice 2c plan,
+# section 4).
+fail sqlite wait_kinds_resolvable ./internal/app TestNewRefusesWithoutWaitKinds
+fail postgres wait_kinds_resolvable ./internal/app TestNewRefusesWithoutWaitKinds
+fail sqlite link_source ./internal/app TestNewRefusesWithoutLinkSource
+fail postgres link_source ./internal/app TestNewRefusesWithoutLinkSource
+
+# Migration 08006 gives each ticket already in a state that awaits a human
+# its approval wait (slice 2c plan, sections 0 and 3; ruling 32): with the
+# backfill off, the upgraded worlds' tickets in awaiting-approval (and the
+# look world's in sign-off) have none, which the checks and the tests'
+# per-ticket rows find.
+fail sqlite approval_backfill ./internal/apitest TestUpgradeFromLookWorld
+fail postgres approval_backfill ./internal/apitest TestUpgradeFromLookWorld
+fail sqlite approval_backfill ./internal/apitest TestUpgradeFromSlice1World
+fail postgres approval_backfill ./internal/apitest TestUpgradeFromSlice1World
+# baton migrate names a state that awaits a person with no approving edge
+# out, before and after 08006, with the fix (2c's review round 1, S3).
+fail sqlite approval_no_exit_named ./internal/apitest TestUpgradeNamesApprovalWithNoExit
+fail postgres approval_no_exit_named ./internal/apitest TestUpgradeNamesApprovalWithNoExit
+
+# Slice 4 plan, section 4: the server refuses to start with no blob store,
+# no attachment-reference resolver, or a registered text column no
+# redactor covers.
+fail sqlite redactor_required ./internal/app TestNewRefusesWithoutRedactorStoreOrResolver
+fail postgres redactor_required ./internal/app TestNewRefusesWithoutRedactorStoreOrResolver
+
+# Slice 2d plan, section 4 (R176): the server refuses to start with no
+# awaits-human hook or no remap hook registered for config.change.
+fail sqlite workflow_hooks ./internal/app TestNewRefusesWithoutWorkflowHooks
+fail postgres workflow_hooks ./internal/app TestNewRefusesWithoutWorkflowHooks
+fail sqlite digest_hook ./internal/app TestNewRefusesWithoutDigest
+fail postgres digest_hook ./internal/app TestNewRefusesWithoutDigest
+fail sqlite claim_hooks ./internal/app TestNewRefusesWithoutClaimHooks
+fail postgres claim_hooks ./internal/app TestNewRefusesWithoutClaimHooks
+fail sqlite arc_hook ./internal/app TestArcHookRequired
+fail postgres arc_hook ./internal/app TestArcHookRequired
+# Slice 3 plan, section 10: the server refuses to start with httpapi's
+# notice reader or notice's marks unset (B3-G23).
+fail sqlite notice_hooks ./internal/app TestNewRefusesWithoutNoticeHooks
+fail postgres notice_hooks ./internal/app TestNewRefusesWithoutNoticeHooks
+# G1 (B3-G9): app.New, which baton serve calls, refuses a start with the
+# clock more than 60 s behind the newest event unless told to serve anyway.
+fail sqlite clock_behind ./internal/app TestStartRefusesClockBehind
+fail postgres clock_behind ./internal/app TestStartRefusesClockBehind
+fail sqlite doc_ref_hook ./internal/app TestDocRefHookRequired
+fail postgres doc_ref_hook ./internal/app TestDocRefHookRequired
+
+# The find step's fail-closed start (find-step plan, section 7; 1a).
+fail sqlite find_hooks ./internal/app TestNewRefusesWithoutFindHooks
+fail postgres find_hooks ./internal/app TestNewRefusesWithoutFindHooks

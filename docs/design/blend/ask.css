@@ -1,0 +1,70 @@
+/* Ask (BAT-62, BAT-61): styles for the ask-*.html pages only, loaded after blend.css and replies.css. */
+/* The bell and its list, as slice 3 draws them (slice-3.css). */
+.notif-pop { position: absolute; top: 62px; right: 16px; z-index: 40; display: grid; width: 420px; max-width: calc(100% - 32px); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow); }
+.notif-head { display: flex; align-items: center; gap: 10px; padding: 12px 12px 10px 16px; border-bottom: 1px solid var(--border); }
+.notif-head h2 { flex: 1; margin: 0; font-size: 16px; line-height: 22px; font-weight: 850; }
+.notif-list { margin: 0; padding: 4px 0; list-style: none; max-height: 440px; overflow: auto; }
+.notif { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 2px 10px; padding: 10px 14px 10px 16px; border-top: 1px solid var(--border); color: var(--text-muted); text-decoration: none; font-size: 14px; line-height: 20px; }
+.notif:first-child { border-top: 0; }
+.notif:hover { background: var(--well); }
+.notif > .i { margin-top: 2px; }
+.notif .nt { color: var(--text); font-weight: 600; }
+.notif.unread .nt { font-weight: 800; }
+.notif .nm { grid-column: 2; display: flex; flex-wrap: wrap; gap: 0 8px; font-size: 13px; color: var(--text-muted); }
+.notif .nm .new { color: var(--accent-strong); font-weight: 800; }
+.notif .go { grid-column: 3; grid-row: 1 / 3; align-self: center; color: var(--text-faint); }
+.notif.warn > .i:first-child { color: var(--warning); }
+.notif-foot { display: flex; justify-content: space-between; gap: 8px; padding: 10px 16px 12px; border-top: 1px solid var(--border); font-size: 13px; color: var(--text-muted); }
+.notif-pill { justify-self: center; margin: 8px 0 0; }
+.notif-empty { margin: 0; padding: 24px 16px; text-align: center; color: var(--text-muted); font-size: 14px; line-height: 20px; }
+.frame-bell { min-height: 630px; }
+.frame-bell .backdrop-page { padding: 24px; color: var(--text-faint); }
+.frame-bell .toasts { position: absolute; left: auto; right: 16px; bottom: 20px; width: min(420px, calc(100% - 32px)); }
+.appbar .bell.has-dot { position: relative; }
+.appbar .bell.has-dot::after { content: ''; position: absolute; top: calc(50% - 9px); left: calc(50% + 3px); width: 8px; height: 8px; border-radius: 50%; background: var(--accent-fill); box-shadow: 0 0 0 2px var(--surface); }
+.appbar .bell.has-dot[aria-expanded='true']::after { box-shadow: 0 0 0 2px var(--accent-bg); }
+
+/* The app bar's Ask, left of the bell. */
+.appbar .ask-btn { flex: none; margin-right: 2px; }
+/* Needs me's head, with Ask or the ask field beside the title. */
+.needs-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 16px; }
+.needs-head .h1-like { flex: 1 1 auto; }
+.nsec-note { font-size: 13px; line-height: 18px; color: var(--text-muted); }
+/* An answered question: a check and words, never a tint. */
+.nrow-m .ans { display: inline-flex; align-items: center; gap: 4px; color: var(--text); font-weight: 650; }
+.nrow-m .ans .i { color: var(--text-muted); }
+/* A frame that holds a dialog. */
+.screen-frame.frame-dialog { height: 800px; }
+/* The Ask dialog. */
+.ask-form { display: grid; gap: 14px; }
+.ask-form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.ask-form legend { margin-bottom: 6px; padding: 0; font-size: var(--text-sm); font-weight: 700; }
+.ask-form .pick { margin: 0; }
+.ask-form .pick label { width: 100%; box-sizing: border-box; }
+.about-link { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; padding: 8px 8px 8px 12px; border: 1px solid var(--border); border-radius: var(--radius); font-size: 14px; line-height: 20px; }
+.about-link > .i { color: var(--text-muted); }
+.about-link .txt { flex: 1 1 140px; min-width: 0; }
+.chk { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 14px; line-height: 20px; }
+@media (max-width: 600px) {
+  .screen-frame.frame-dialog { height: 860px; }
+  .screen-frame.frame-dialog .dialog-layer { align-items: end; padding: 0; }
+  .screen-frame.frame-dialog .dialog { border-radius: 18px 18px 0 0; }
+}
+
+/* The way pages (ask-1 to ask-3). Ask at Needs me's head, shown on a phone drawn at 1280 too. */
+.phone .ask-head.fold-only { display: inline-flex !important; }
+/* Way 3's field at the head of Needs me, and the field opened in place. */
+.ask-line { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-bottom: 18px; padding: 0 10px 0 12px; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); color: var(--text-muted); }
+.ask-line .ask-in { flex: 1; min-width: 0; height: 42px; padding: 0; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 15px; }
+.ask-line .ask-in:focus { outline: none; }
+.ask-open { margin-bottom: 18px; padding: 14px 16px; }
+.ask-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+/* A question ticket's card on the board. */
+.card-top .tag .i { margin-right: 3px; vertical-align: -2px; }
+/* The dialog drawn on a phone, as a sheet in the page. */
+.phone .dialog { box-shadow: none; }
+/* A ticket's call on a phone drawn at 1280, as blend.css lays it out under 700px. */
+.phone .call { flex-wrap: wrap; align-items: flex-start; }
+.phone .call-text { flex-basis: calc(100% - 46px); }
+.phone .call-acts { width: 100%; }
+.phone .call-acts .btn { flex: 1; }

@@ -1,0 +1,22 @@
+/*
+ * The kit's confirm dialog asking first (ticket-2c.html's Cancel…,
+ * Withdraw…, Remove and Drop…; the blend's .dialog-body .subject and
+ * .from): what it acts on, what acting does, then the reason.
+ */
+.form {
+  display: flex;
+  flex-direction: column;
+}
+
+.subject {
+  font-weight: 750;
+  overflow-wrap: anywhere;
+}
+
+.what {
+  color: var(--text-muted);
+}
+
+.form > :last-child:not(p) {
+  margin-top: 12px;
+}

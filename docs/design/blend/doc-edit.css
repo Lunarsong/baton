@@ -1,0 +1,74 @@
+/* Writing a design document: the two options drawn for the owner's choice
+ * (doc-edit-a.html, doc-edit-b.html). Loaded after design-docs.css; every
+ * class here starts with de- so none meets the kit's. */
+
+/* The page's intro and its box: what the option gives and what it costs. */
+.de-intro { max-width: 1240px; margin: 0 auto; padding: 28px 48px 8px; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; color: var(--text); }
+.de-intro h1 { margin: 0 0 6px; font-size: 22px; line-height: 28px; font-weight: 700; }
+.de-intro > p { margin: 0 0 14px; max-width: 860px; font-size: 14px; line-height: 20px; color: var(--text-muted); }
+.de-box { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; border: 1px solid var(--border-strong); border-radius: var(--radius-lg); background: var(--surface); overflow: hidden; }
+.de-box > div { padding: 14px 18px; min-width: 0; }
+.de-box > div + div { border-left: 1px solid var(--border); }
+.de-box h2 { margin: 0 0 6px; font-size: 13px; line-height: 18px; font-weight: 700; color: var(--text-muted); }
+.de-box ul { margin: 0; padding-left: 18px; font-size: 14px; line-height: 20px; }
+.de-box li + li { margin-top: 4px; }
+.de-box .size { margin: 8px 0 0; font-size: 14px; line-height: 20px; font-weight: 600; }
+
+/* The house Markdown editor as built (web/src/ui/MarkdownEditor.tsx): the
+ * frame, Write and Preview with the toolbar over the text, the text. */
+.de-ed { display: grid; gap: 6px; min-width: 0; }
+.de-ed > .lbl { font-size: var(--text-sm); font-weight: 700; }
+.de-frame { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); }
+.de-frame.focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-edge); }
+.de-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-width: 0; padding: 0 4px; border-bottom: 1px solid var(--border); }
+.de-bar .etools .btn b, .de-bar .etools .btn i { font-size: 14px; }
+.de-bar .etools .glyph { font-family: var(--mono); font-size: 12px; font-weight: 600; }
+.de-area { display: block; width: 100%; max-width: 100%; min-height: 76px; margin: 0; padding: 8px 10px; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 15px; line-height: 22px; resize: vertical; box-sizing: border-box; }
+.de-area:focus { outline: none; }
+.de-ed > .hint { margin: 0; font-size: 13px; line-height: 18px; color: var(--text-muted); }
+@media (min-width: 700px) { .de-ph { display: none !important; } }
+
+/* A writing page: the title, the editor, then the note and Save. */
+.de-page { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 32px; align-items: start; }
+.de-main { display: grid; gap: 16px; min-width: 0; max-width: 880px; }
+.de-title-in { font-size: 20px; font-weight: 800; }
+.de-ver { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0; font-size: 13px; line-height: 20px; color: var(--text-muted); }
+.de-ver .i { width: 14px; height: 14px; }
+.de-ver b { color: var(--text); font-weight: 750; }
+.de-save { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; padding-top: 14px; border-top: 1px solid var(--border); }
+.de-save .field { flex: 1 1 280px; }
+.de-save .acts { display: flex; gap: 8px; margin-left: auto; }
+.de-aside { display: grid; gap: 8px; min-width: 0; font-size: 13px; line-height: 18px; color: var(--text-muted); }
+.de-aside .outline a { font-size: 13px; }
+@media (max-width: 999px) {
+  .de-page { grid-template-columns: minmax(0, 1fr); }
+  .de-aside { display: none; }
+}
+@media (max-width: 699px) {
+  .de-save .field { flex-basis: 100%; }
+  .de-save .acts { width: 100%; justify-content: flex-end; }
+}
+
+/* A refused save: what they changed, and carrying yours over. */
+.de-refused { display: grid; gap: 12px; min-width: 0; }
+.de-refused .notice { max-width: none; }
+.de-refused .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.de-refused .row .grow { flex: 1 1 260px; margin: 0; font-size: 13px; line-height: 18px; color: var(--text-muted); }
+
+/* A section in place: being written, or a new one. */
+.dsec.de-editing { box-shadow: inset 3px 0 0 var(--accent); padding-left: 16px; }
+.dsec.de-editing > .de-main { max-width: 680px; }
+.de-head-in { font-size: 19px; font-weight: 850; }
+.de-add { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; margin: 0; padding: 0 12px; border: 1px dashed var(--border-strong); border-radius: var(--radius-sm); background: none; color: var(--text-muted); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.de-add .i { width: 14px; height: 14px; }
+.outline .de-tag { display: block; grid-column: 2 / -1; color: var(--accent); font-size: 12px; line-height: 16px; font-weight: 700; }
+@media (max-width: 699px) {
+  .dsec.de-editing { padding-left: 12px; }
+  .de-add { min-height: 44px; }
+}
+
+@media (max-width: 699px) {
+  .de-intro { padding: 20px 16px 8px; }
+  .de-box { grid-template-columns: minmax(0, 1fr); }
+  .de-box > div + div { border-left: 0; border-top: 1px solid var(--border); }
+}

@@ -1,0 +1,104 @@
+/*
+ * A list of names a Config card edits (R391, option B's drawing): rows of
+ * 44 px, each name in bold with its note beside it, the moves and Remove at
+ * the row's end; an added row in the accent wash, a removed one struck
+ * through, a row with a problem in the danger wash with its words below.
+ */
+.wrap {
+  max-width: 640px;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.slot {
+  display: grid;
+}
+
+.item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 4px 6px 4px 12px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+}
+
+.n {
+  font-weight: 650;
+  font-size: 14px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.t {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  margin-left: 10px;
+  font-weight: 400;
+}
+
+.acts {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+}
+
+.changed {
+  background: color-mix(in srgb, var(--accent-bg) 70%, transparent);
+}
+
+.gone .n {
+  text-decoration: line-through;
+  color: var(--text-muted);
+}
+
+.gone .t {
+  text-decoration: line-through;
+}
+
+.bad {
+  background: color-mix(in srgb, var(--danger-bg) 60%, transparent);
+  border-color: var(--danger);
+}
+
+.err {
+  margin: 4px 12px 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 10px;
+}
+
+.input {
+  height: var(--control-h);
+  box-sizing: border-box;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  padding: 0 10px;
+  font: inherit;
+  font-size: 14px;
+  width: 220px;
+  max-width: 100%;
+}
+
+.input::placeholder {
+  color: var(--text-faint);
+}

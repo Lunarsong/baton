@@ -1,0 +1,7 @@
+# Playwright output (npm run e2e)
+/test-results/
+/playwright-report/
+/blob-report/
+
+# TypeScript build state (tsc -b)
+*.tsbuildinfo

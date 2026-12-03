@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# The names check (slice 1 plan, section 8; design appendix G15). It looks for
+# the names of the projects that led to Baton in this repository and in what
+# it produces, and restricts nothing in Baton's UI, API or data.
+#
+#   scripts/check-names [--history] [--require-bundle] [--skip-seed-dump] [--baton BIN]
+#
+# The list is never kept in the repository. It is the union of the file named
+# by BATON_NAMES_FILE, .private-names at the repository root (ignored by git),
+# and the newline-separated BATON_NAMES variable (for a CI secret). Lines
+# starting with # and blank lines are ignored.
+#
+# By default it scans every tracked file as it is in the work tree (and the
+# staged version where that differs), every untracked file .gitignore does not
+# exclude, the built UI under web/dist/ if there is one, api/openapi.json, and
+# the output of "baton seed dump". --history adds every blob, commit and tag
+# reachable from any ref, every path in that history, and every ref name: run
+# it once before the first push, then on each pull request.
+#
+# It prints "<source>:<line> matches list entry <n>" per match, then a count,
+# and never a name. Exit codes: 0 clean, 1 matches, 2 refused or failed (a
+# tracked list file, a missing bundle under --require-bundle, a seed dump that
+# fails), 3 no list available ("skipped: list not available").
+#
+# A relative --baton path is taken from the repository root, where the script
+# runs the tool.
+#
+# The tool is built and then run, rather than started with "go run", because
+# "go run" reports every non-zero exit as 1, which would turn "skipped" into
+# "matches".
+set -euo pipefail
+# A relative BATON_NAMES_FILE is relative to where the script was started.
+if [[ -n "${BATON_NAMES_FILE:-}" && "$BATON_NAMES_FILE" != /* ]]; then
+  export BATON_NAMES_FILE="$PWD/$BATON_NAMES_FILE"
+fi
+cd "$(dirname "$0")/.."
+
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/check-names.XXXXXX")
+trap 'rm -rf "$tmp"' EXIT
+
+go build -o "$tmp/checknames" ./tools/checknames
+status=0
+"$tmp/checknames" "$@" || status=$?
+exit "$status"

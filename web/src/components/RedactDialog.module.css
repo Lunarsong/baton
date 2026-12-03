@@ -1,0 +1,80 @@
+/* Redact…'s plan (slice-4.css's .redact-places): every place the text or
+   file is kept, as counted lines; other places with the same words, each a
+   check box; the reason; and the word to type. The text itself is never
+   shown. */
+.target {
+  margin: 0 0 var(--space-3);
+  color: var(--text-muted);
+}
+.sub {
+  margin: var(--space-3) 0 var(--space-2);
+  font-size: var(--text-md);
+  line-height: var(--line);
+  font-weight: 750;
+}
+.places {
+  display: grid;
+  margin: 0 0 12px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  list-style: none;
+  overflow: hidden;
+}
+.places li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-height: 40px;
+  padding: 9px 12px;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+  line-height: 20px;
+}
+.places li:first-child {
+  border-top: 0;
+}
+.n {
+  flex: none;
+  min-width: 28px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.w {
+  min-width: 0;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+.w b {
+  color: var(--text);
+  font-weight: 750;
+}
+.observers {
+  margin: 0 0 12px;
+  padding-left: 20px;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+.also {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 12px;
+}
+.fields {
+  display: grid;
+  gap: var(--space-3);
+}
+.reach {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+.applying,
+.muted {
+  color: var(--text-muted);
+}

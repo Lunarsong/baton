@@ -1,0 +1,52 @@
+/* Approve selected: the bar above Approve's list, each row's checkbox, the result line and the confirm's list, in Needs' own spacing and borders. */
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.all {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  margin-right: auto;
+}
+.pick {
+  flex: none;
+  align-self: center;
+  margin: 0;
+}
+.spacer {
+  visibility: hidden;
+}
+.result {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.line {
+  margin: 0;
+  font-weight: 600;
+}
+.list {
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+.key {
+  font-family: var(--font-mono);
+}
+.lead {
+  color: var(--text-muted);
+}
+.lead {
+  margin: 0;
+}
+.not {
+  color: var(--danger);
+}

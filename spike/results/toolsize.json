@@ -1,0 +1,154 @@
+[
+  {
+    "profile": "implementer",
+    "tools": 37,
+    "result_bytes": 32217,
+    "message_bytes": 32251,
+    "result_bytes_without_descriptions": 24355,
+    "result_bytes_without_constraints": 24690,
+    "result_bytes_without_either": 16828,
+    "budget_bytes": 14336,
+    "fits_budget": false,
+    "approx_tokens_at_4_bytes": 8054,
+    "largest_tools": [
+      {
+        "name": "decision_raise",
+        "bytes": 2735
+      },
+      {
+        "name": "handoff_write",
+        "bytes": 2404
+      },
+      {
+        "name": "decision_amend",
+        "bytes": 1995
+      },
+      {
+        "name": "entry_append",
+        "bytes": 1895
+      },
+      {
+        "name": "ticket_transition",
+        "bytes": 1463
+      }
+    ],
+    "mean_bytes_per_tool": 870,
+    "bytes_of_the_tools_every_profile_shares": 19365,
+    "bytes_of_the_profiles_own_tools": 12660,
+    "protocol_version": "2026-07-28"
+  },
+  {
+    "profile": "reviewer",
+    "tools": 29,
+    "result_bytes": 25545,
+    "message_bytes": 25579,
+    "result_bytes_without_descriptions": 19494,
+    "result_bytes_without_constraints": 19354,
+    "result_bytes_without_either": 13303,
+    "budget_bytes": 14336,
+    "fits_budget": false,
+    "approx_tokens_at_4_bytes": 6386,
+    "largest_tools": [
+      {
+        "name": "decision_raise",
+        "bytes": 2735
+      },
+      {
+        "name": "decision_amend",
+        "bytes": 1995
+      },
+      {
+        "name": "entry_append",
+        "bytes": 1895
+      },
+      {
+        "name": "ticket_transition",
+        "bytes": 1463
+      },
+      {
+        "name": "decision_answer_batch",
+        "bytes": 1376
+      }
+    ],
+    "mean_bytes_per_tool": 880,
+    "bytes_of_the_tools_every_profile_shares": 19365,
+    "bytes_of_the_profiles_own_tools": 5996,
+    "protocol_version": "2026-07-28"
+  },
+  {
+    "profile": "coordinator",
+    "tools": 41,
+    "result_bytes": 36275,
+    "message_bytes": 36309,
+    "result_bytes_without_descriptions": 27673,
+    "result_bytes_without_constraints": 27734,
+    "result_bytes_without_either": 19132,
+    "budget_bytes": 14336,
+    "fits_budget": false,
+    "approx_tokens_at_4_bytes": 9068,
+    "largest_tools": [
+      {
+        "name": "decision_raise",
+        "bytes": 2735
+      },
+      {
+        "name": "handoff_write",
+        "bytes": 2404
+      },
+      {
+        "name": "decision_amend",
+        "bytes": 1995
+      },
+      {
+        "name": "entry_append",
+        "bytes": 1895
+      },
+      {
+        "name": "ticket_transition",
+        "bytes": 1463
+      }
+    ],
+    "mean_bytes_per_tool": 884,
+    "bytes_of_the_tools_every_profile_shares": 19365,
+    "bytes_of_the_profiles_own_tools": 16714,
+    "protocol_version": "2026-07-28"
+  },
+  {
+    "profile": "all",
+    "tools": 42,
+    "result_bytes": 37929,
+    "message_bytes": 37963,
+    "result_bytes_without_descriptions": 29204,
+    "result_bytes_without_constraints": 28936,
+    "result_bytes_without_either": 20211,
+    "budget_bytes": 14336,
+    "fits_budget": false,
+    "approx_tokens_at_4_bytes": 9482,
+    "largest_tools": [
+      {
+        "name": "decision_raise",
+        "bytes": 2735
+      },
+      {
+        "name": "handoff_write",
+        "bytes": 2404
+      },
+      {
+        "name": "decision_amend",
+        "bytes": 1995
+      },
+      {
+        "name": "entry_append",
+        "bytes": 1895
+      },
+      {
+        "name": "import_apply",
+        "bytes": 1653
+      }
+    ],
+    "mean_bytes_per_tool": 903,
+    "bytes_of_the_tools_every_profile_shares": 19365,
+    "bytes_of_the_profiles_own_tools": 18367,
+    "protocol_version": "2026-07-28"
+  }
+]

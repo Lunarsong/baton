@@ -1,0 +1,53 @@
+package entry
+
+import (
+	"context"
+
+	"baton/internal/api"
+	"baton/internal/core"
+	"baton/internal/guard"
+	"baton/internal/store"
+	"baton/internal/workflow"
+)
+
+// guardCoordQuestions is the questions power's gate (design section 5): a
+// coordinator marks a question asked of any_human answered only while it
+// is on.
+var guardCoordQuestions = guard.Declare("coord_questions",
+	"a coordinator marks a question asked of any_human answered while the workspace's questions power is off")
+
+// CoordinatorOwed is Answer's part of coordinator a's needs.get (design
+// section 5): the open questions asked of any_human in the workspaces ws
+// where it answers them for people, while the questions power is on
+// (askedOf), never one it asked. A workspace naming no coordinator adds
+// none.
+func CoordinatorOwed(ctx context.Context, q store.Queryer, a *core.Actor, ws []int64) ([]api.OwedRow, error) {
+	var out []api.OwedRow
+	if a == nil || a.Kind != core.KindAgent {
+		return out, nil
+	}
+	for _, w := range ws {
+		cfg, err := loadConfig(ctx, q, w)
+		if err != nil {
+			return nil, err
+		}
+		if !core.MayActFor(a, w, cfg, workflow.PowerQuestions) || guardCoordQuestions.Off() {
+			continue
+		}
+		list, err := openQuestions(ctx, q, w)
+		if err != nil {
+			return nil, err
+		}
+		for _, x := range list {
+			if x.addressee != core.AudienceAnyHuman || x.author == a.ID {
+				continue
+			}
+			r, err := questionRow(ctx, q, w, x)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, r)
+		}
+	}
+	return out, nil
+}

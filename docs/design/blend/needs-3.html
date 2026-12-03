@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>(24) Needs me with claims · Blend</title>
+<script src="switcher.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Nunito+Sans:ital,opsz,wght@0,6..12,400..900;1,6..12,400..600&display=swap">
+<link rel="stylesheet" href="palettes/a.css">
+<link rel="stylesheet" href="palettes/b.css">
+<link rel="stylesheet" href="palettes/c.css">
+<link rel="stylesheet" href="palettes/d.css">
+<link rel="stylesheet" href="palettes/f.css">
+<link rel="stylesheet" href="palettes/g.css">
+<link rel="stylesheet" href="palettes/warm.css">
+<link rel="stylesheet" href="blend.css">
+<link rel="stylesheet" href="slice-3.css">
+<meta name="description" content="Needs me in the blend with slice 3's parts: the Review section, overdue first, each row stating the cost of delay, and Check's new rows for the agents a person answers for (forced takeovers, stranded, stopped and stale work, claimed but unmoved tickets and untouched items), each saying what happened, on what, why, and where the person acts, as BAT-36's refused rows do.">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-bell" viewBox="0 0 16 16"><path d="M4 11V7.5a4 4 0 0 1 8 0V11l1.5 1.5h-11z"/><path d="M6.5 14h3"/></symbol>
+    <symbol id="i-check" viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 16 16"><path d="M6 3.5l4.5 4.5L6 12.5"/></symbol>
+    <symbol id="i-chev-down" viewBox="0 0 16 16"><path d="M3.5 6l4.5 4.5L12.5 6"/></symbol>
+    <symbol id="i-chev-up" viewBox="0 0 16 16"><path d="M3.5 10l4.5-4.5 4.5 4.5"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 16 16"><path d="M1.8 8S4 3.8 8 3.8 14.2 8 14.2 8 12 12.2 8 12.2 1.8 8 1.8 8z"/><circle cx="8" cy="8" r="2"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/></symbol>
+    <symbol id="i-help" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M6.3 6.2a1.8 1.8 0 1 1 2.4 1.7c-.5.2-.7.6-.7 1.1v.3M8 11.5v.01"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 16 16"><path d="M2.5 9.5L4.2 3.5h7.6l1.7 6v3a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z"/><path d="M2.5 9.5h3l1 1.5h3l1-1.5h3"/></symbol>
+    <symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 7.5v3.5M8 5v.01"/></symbol>
+    <symbol id="i-logo" viewBox="0 0 16 16"><path d="M5 11l6.5-6.5" style="stroke-width:2.2"/><circle cx="4.6" cy="11.4" r="1.5" style="fill:currentColor;stroke:none"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 16 16"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></symbol>
+    <symbol id="i-updown" viewBox="0 0 16 16"><path d="M5 6l3-3 3 3M5 10l3 3 3-3"/></symbol>
+  </defs>
+</svg>
+<section class="mock-view" aria-label="Mock-up: Review, and Check's new rows">
+  <p class="mock-cap"><b>Review, and Check’s new rows.</b> <b>Review</b> lists the tickets in a review state that wait on you: assigned to you or to a role you act in, and never work you wrote or held, since someone other than the author reviews it. Overdue first, each row says what its delay costs: when it goes stale (72 hours in review), what it blocks. <b>Check</b> gains the claim rows of the agents you answer for. Each row is worded as BAT-36’s refused rows are: its title says what happened and on what, its line says why, then where you can act; a claim ended by force says so in the danger’s tone. A row opens that place; nothing acts from the list. The sections above are folded here to show the new ones.</p>
+  <div class="screen-frame">
+<header class="appbar">
+  <a class="brand" href="board-3.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: All workspaces"><span class="ws-tile all"><svg class="i"><use href="#i-grid"/></svg></span><span class="ws-name">All workspaces</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main">
+    <a href="needs-3.html" title="2 to decide · 8 to approve · 2 to answer · 4 to unblock · 3 to review · 5 to check" aria-current="page">Needs me <span class="count on">24</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board-3.html">Board</a>
+    <a href="team.html">Team</a>
+    <a href="workflow-limits.html">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="#">Grants</a>
+    <a href="security.html">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs-3.html" title="2 to decide · 8 to approve · 2 to answer · 4 to unblock · 3 to review · 5 to check" aria-label="Needs me: 24 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">24</span></a>
+  <button class="btn ghost btn-icon bell" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Notifications"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="btn ghost btn-icon wide-only" type="button" aria-label="Keyboard shortcuts (?)"><svg class="i i-18"><use href="#i-help"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</header>
+<main class="page narrow" id="main">
+  <div class="needs-title">
+    <h1 tabindex="-1">Needs me</h1>
+    <span class="live" title="Live: new work appears as it arrives">Live</span>
+    <span class="spacer"></span>
+    <label class="sr-only" for="n-urg">Urgency</label>
+    <select class="select" id="n-urg"><option>Any urgency</option><option>urgent</option><option>high</option><option>normal</option><option>low</option></select>
+  </div>
+  <p class="explain"><svg class="i"><use href="#i-info"/></svg>Everything waiting on you, in every workspace you are in. Overdue first; each row opens what it needs.</p>
+  <section class="nsec collapsed" aria-labelledby="s-above"><p class="nempty"><svg class="i"><use href="#i-chev-up"/></svg><b id="s-above">Decide, Approve, Answer, Unblock</b>16 above, as Needs me shows them.</p></section>
+
+  <section class="nsec" aria-labelledby="s-review">
+    <div class="nsec-head"><svg class="i"><use href="#i-eye"/></svg><h2 id="s-review">Review</h2><span class="count wait">3</span><span class="what">Work in a review state that waits on you: yours or your role’s, and never your own work. Overdue first.</span></div>
+    <div class="panel nlist">
+      <ul class="nrows">
+<li class="nrow">
+  <span class="ws-tile" title="Project A"><span aria-hidden="true">PA</span><span class="sr-only">Project A</span></span>
+  <div class="nrow-main">
+    <a class="nrow-t" href="ticket-3.html"><span class="key">PA-12</span><span class="txt">Export coupons as CSV</span></a>
+    <span class="nrow-m"><span><span class="due"><svg class="i"><use href="#i-clock"/></svg>Stale in 4 h</span></span><span class="cost">blocks <span class="key">PA-18</span></span><span>impl-1 asks: “3 findings fixed”</span><span>for reviewer</span></span>
+  </div>
+  <svg class="i nrow-go" aria-hidden="true"><use href="#i-chev"/></svg>
+</li>
+<li class="nrow">
+  <span class="ws-tile" title="Project B"><span aria-hidden="true">PB</span><span class="sr-only">Project B</span></span>
+  <div class="nrow-main">
+    <a class="nrow-t" href="ticket-3.html"><span class="key">PB-4</span><span class="txt">Retry the export when it times out</span></a>
+    <span class="nrow-m"><span class="cost">blocks <span class="key">PB-9</span></span><span>in review 1 d</span><span>for you, from impl-2</span></span>
+  </div>
+  <svg class="i nrow-go" aria-hidden="true"><use href="#i-chev"/></svg>
+</li>
+<li class="nrow">
+  <span class="ws-tile" title="Project A"><span aria-hidden="true">PA</span><span class="sr-only">Project A</span></span>
+  <div class="nrow-main">
+    <a class="nrow-t" href="ticket-3.html"><span class="key">PA-21</span><span class="txt">Gift card balance in the header</span></a>
+    <span class="nrow-m"><span>in review 3 h</span><span>for reviewer</span><span>rev-1 also holds this role</span></span>
+  </div>
+  <svg class="i nrow-go" aria-hidden="true"><use href="#i-chev"/></svg>
+</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="nsec" aria-labelledby="s-check">
+    <div class="nsec-head"><svg class="i"><use href="#i-eye"/></svg><h2 id="s-check">Check</h2><span class="count wait">5</span><button class="btn sm end-btn" type="button">Acknowledge these 5</button><span class="what">What a default or an agent you answer for did, oldest first. Each counts until you acknowledge it.</span></div>
+    <div class="panel nlist">
+      <ul class="nrows">
+<li class="nrow">
+  <span class="ws-tile" title="Project A"><span aria-hidden="true">PA</span><span class="sr-only">Project A</span></span>
+  <div class="nrow-main">
+    <a class="nrow-t" href="ticket-3.html"><span class="key">PA-19</span><span class="txt">ops took over <span class="key">PA-19</span> from impl-2, your agent</span></a>
+    <span class="nrow-m"><span class="why-d">forced: impl-2 was still renewing, with progress 4 min before</span><span>“The balance row ships in today’s release; I am finishing it by hand.”</span><span>you can see both on <span class="key">PA-19</span></span><span>2 min ago</span></span>
+  </div>
+  <svg class="i nrow-go" aria-hidden="true"><use href="#i-chev"/></svg>
+</li>
+<li class="nrow">
+  <span class="ws-tile" title="Project A"><span aria-hidden="true">PA</span><span class="sr-only">Project A</span></span>
+  <div class="nrow-main">
+    <a class="nrow-t" href="ticket-3.html"><span class="key">PA-11</span><span class="txt">impl-4 ended its session still holding <span class="key">PA-11</span></span></a>
+    <span class="nrow-m"><span class="why-w">stranded: in Doing, nobody holds it</span><span>you can claim it or hand it on, on <span class="key">PA-11</span></span><span>40 min ago</span></span>
+  </div>
+  <svg class="i nrow-go" aria-hidden="true"><use href="#i-chev"/></svg>
+</li>
+<li class="nrow">
+  <span class="ws-tile" title="Project A"><span aria-hidden="true">PA</span><span class="sr-only">Project A</span></span>
+  <div class="nrow-main">
+    <a class="nrow-t" href="ticket-3.html"><span class="key">PA-5</span><span class="txt">impl-3 was stopped on <span class="key">PA-5</span></span></a>
+    <span class="nrow-m"><span class="why-w">8 hours with no change to <span class="key">PA-5</span>, so its claim ended</span><span>it may start again once someone changes <span class="key">PA-5</span></span><span>you can edit its summary or hand it on, on <span class="key">PA-5</span></span><span>1 h ago</span></span>
+  </div>
+  <svg class="i nrow-go" aria-hidden="true"><use href="#i-chev"/></svg>
+</li>
+<li class="nrow">
+  <span class="ws-tile" title="Project A"><span aria-hidden="true">PA</span><span class="sr-only">Project A</span></span>
+  <div class="nrow-main">
+    <a class="nrow-t" href="ticket-3.html"><span class="key">PA-8</span><span class="txt"><span class="key">PA-8</span> has not changed in 1 day</span></a>
+    <span class="nrow-m"><span class="why-w">stale: in Doing, assigned to impl-1, nobody holds it</span><span>you can ask impl-1 or claim it, on <span class="key">PA-8</span></span></span>
+  </div>
+  <svg class="i nrow-go" aria-hidden="true"><use href="#i-chev"/></svg>
+</li>
+<li class="nrow">
+  <span class="ws-tile" title="Project B"><span aria-hidden="true">PB</span><span class="sr-only">Project B</span></span>
+  <div class="nrow-main">
+    <a class="nrow-t" href="ticket-3.html"><span class="key">PB-7</span><span class="txt">impl-2 tried to move <span class="key">PB-7</span></span></a>
+    <span class="nrow-m"><span>only a person can do this, in the web UI</span><span>you can on <span class="key">PB-7</span></span><span>yesterday</span></span>
+  </div>
+  <svg class="i nrow-go" aria-hidden="true"><use href="#i-chev"/></svg>
+</li>
+      </ul>
+    </div>
+  </section>
+</main>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: the behind row, with its two new reasons">
+  <p class="mock-cap" id="v2"><b>The behind row gains two reasons.</b> 2d’s 24-hour <i>behind</i> rows keep their place in Check and their words; slice 3 adds <b>claimed, unmoved</b> (an agent holds a ticket whose state says nobody works on it) and <b>items untouched</b> (an agent holds a ticket whose open items it has not touched in 24 hours). The agent hears the same reason on its next call, with the call that fixes it.</p>
+  <div class="screen-frame">
+<header class="appbar">
+  <a class="brand" href="board-3.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: All workspaces"><span class="ws-tile all"><svg class="i"><use href="#i-grid"/></svg></span><span class="ws-name">All workspaces</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main">
+    <a href="needs-3.html" title="2 to decide · 8 to approve · 2 to answer · 4 to unblock · 3 to review · 3 to check" aria-current="page">Needs me <span class="count on">22</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board-3.html">Board</a>
+    <a href="team.html">Team</a>
+    <a href="workflow-limits.html">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="#">Grants</a>
+    <a href="security.html">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs-3.html" title="2 to decide · 8 to approve · 2 to answer · 4 to unblock · 3 to review · 3 to check" aria-label="Needs me: 22 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">22</span></a>
+  <button class="btn ghost btn-icon bell" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Notifications"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="btn ghost btn-icon wide-only" type="button" aria-label="Keyboard shortcuts (?)"><svg class="i i-18"><use href="#i-help"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</header>
+<main class="page narrow">
+  <section class="nsec" aria-labelledby="s-check2">
+    <div class="nsec-head"><svg class="i"><use href="#i-eye"/></svg><h2 id="s-check2">Check</h2><span class="count wait">3</span><button class="btn sm end-btn" type="button">Acknowledge these 3</button><span class="what">What a default or an agent you answer for did, oldest first. Each counts until you acknowledge it.</span></div>
+    <div class="panel nlist">
+      <ul class="nrows">
+<li class="nrow">
+  <span class="ws-tile" title="Project A"><span aria-hidden="true">PA</span><span class="sr-only">Project A</span></span>
+  <div class="nrow-main">
+    <a class="nrow-t" href="ticket-3.html"><span class="key">PA-7</span><span class="txt">impl-1 holds <span class="key">PA-7</span> but has not moved it</span></a>
+    <span class="nrow-m"><span class="why-w">claimed, unmoved: in Ready for 24 h while held</span><span>it hears this on its next call</span><span>you can move it on <span class="key">PA-7</span></span></span>
+  </div>
+  <svg class="i nrow-go" aria-hidden="true"><use href="#i-chev"/></svg>
+</li>
+<li class="nrow">
+  <span class="ws-tile" title="Project A"><span aria-hidden="true">PA</span><span class="sr-only">Project A</span></span>
+  <div class="nrow-main">
+    <a class="nrow-t" href="ticket-3.html"><span class="key">PA-14</span><span class="txt">impl-2 has not touched 3 items on <span class="key">PA-14</span></span></a>
+    <span class="nrow-m"><span class="why-w">items untouched for 24 h while it holds <span class="key">PA-14</span></span><span>it hears this on its next call</span><span>you can on <span class="key">PA-14</span></span></span>
+  </div>
+  <svg class="i nrow-go" aria-hidden="true"><use href="#i-chev"/></svg>
+</li>
+<li class="nrow">
+  <span class="ws-tile" title="Project A"><span aria-hidden="true">PA</span><span class="sr-only">Project A</span></span>
+  <div class="nrow-main">
+    <a class="nrow-t" href="ticket-3.html"><span class="key">PA-18</span><span class="txt">impl-1 handed off <span class="key">PA-18</span> and left it in Doing</span></a>
+    <span class="nrow-m"><span class="why-w">not moved: handed off 9 h ago</span><span>you can move it on <span class="key">PA-18</span></span></span>
+  </div>
+  <svg class="i nrow-go" aria-hidden="true"><use href="#i-chev"/></svg>
+</li>
+      </ul>
+    </div>
+  </section>
+</main>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: nothing to review">
+  <p class="mock-cap"><b>Nothing to review</b> folds Review to one quiet line, as the other sections fold, and says what would come there.</p>
+  <div class="screen-frame">
+<header class="appbar">
+  <a class="brand" href="board-3.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: All workspaces"><span class="ws-tile all"><svg class="i"><use href="#i-grid"/></svg></span><span class="ws-name">All workspaces</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main">
+    <a href="needs-3.html" title="2 to decide · 8 to approve · 2 to answer · 4 to unblock" aria-current="page">Needs me <span class="count on">16</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board-3.html">Board</a>
+    <a href="team.html">Team</a>
+    <a href="workflow-limits.html">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="#">Grants</a>
+    <a href="security.html">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs-3.html" title="2 to decide · 8 to approve · 2 to answer · 4 to unblock" aria-label="Needs me: 16 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">16</span></a>
+  <button class="btn ghost btn-icon bell" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Notifications"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="btn ghost btn-icon wide-only" type="button" aria-label="Keyboard shortcuts (?)"><svg class="i i-18"><use href="#i-help"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</header>
+<main class="page narrow">
+  <section class="nsec collapsed" aria-labelledby="s-review3"><p class="nempty"><svg class="i"><use href="#i-check"/></svg><b id="s-review3">Review</b>Nothing to review. Work in a review state that waits on you or your role comes here.</p></section>
+  <section class="nsec collapsed" aria-labelledby="s-check3"><p class="nempty"><svg class="i"><use href="#i-check"/></svg><b id="s-check3">Check</b>Nothing to check. Takeovers, stranded, stopped and stale work of your agents come here.</p></section>
+</main>
+  </div>
+</section>
+</body>
+</html>

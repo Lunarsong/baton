@@ -1,0 +1,134 @@
+package decision
+
+import (
+	"fmt"
+	"regexp"
+	"slices"
+	"strings"
+
+	"baton/internal/api"
+	"baton/internal/core"
+	"baton/internal/guard"
+	"baton/internal/problem"
+	"baton/internal/ticket"
+)
+
+// Pictures not in the decision (R297). An agent's decision.raise or
+// decision.amend is kept with a pictures_not_in_decision warning, under
+// fields.context, when pictures the same agent attached to a ticket the
+// decision is about in the last 6 hours are cited nowhere in it, or when
+// its question, context or options say "attached", "screenshot" or "see
+// the ticket" and it cites no picture. The warning lists each picture with
+// the line that cites it in the context and the entry for an option's
+// images. With agent_checks refuse it is refused, 422, with the same fix.
+
+var guardPicturesNotInDecision = guard.Declare("pictures_not_in_decision_warning",
+	"an agent's decision that leaves out the pictures it attached in the last 6 hours, or says attached with none cited, carries no pictures_not_in_decision warning")
+
+// picturesWindow is how far back an agent's pictures on an about-ticket
+// count, in milliseconds.
+const picturesWindow = 6 * 3600 * 1000
+
+// picturesListed is the most pictures a warning lists (R299); the rest are
+// counted, with the read that lists them.
+const picturesListed = 6
+
+// pictureNameMax is the most characters of a picture's name its cite line
+// shows in the warning, so that six fit the 1 KB the agent checks send.
+const pictureNameMax = 24
+
+var picturesSaid = regexp.MustCompile(`(?i)\b(attached|screenshots?|see the ticket)\b`)
+
+// picturesNotInDecision is d's pictures_not_in_decision warning, after its
+// references are resolved, kept or refused as the workspace's agent_checks
+// says.
+func picturesNotInDecision(c *core.Cmd, d *row) ([]problem.Violation, error) {
+	if c.Actor == nil || c.Actor.Kind != core.KindAgent || guardPicturesNotInDecision.Off() {
+		return nil, nil
+	}
+	// Only images are pictures, listed or cited.
+	const images = ` AND a.media_type IN ('image/png', 'image/jpeg', 'image/gif', 'image/webp')`
+	pictures := `a.workspace_id = ? AND a.withdrawn_seq IS NULL AND a.redacted_seq IS NULL` + images + `
+		AND a.ticket_id IN (SELECT ticket_id FROM decision_about WHERE workspace_id = ? AND decision_id = ?)`
+	notCited := ` AND a.id NOT IN (SELECT attachment_id FROM attachment_ref WHERE workspace_id = ? AND object = ? AND object_id = ?)`
+	list := func(where string, args ...any) ([][3]string, error) {
+		rows, err := c.Q.QueryContext(c.Ctx, "SELECT a.id, a.filename, t.number FROM attachment a JOIN ticket t ON t.id = a.ticket_id WHERE "+
+			where+" ORDER BY a.created_seq", args...)
+		if err != nil {
+			return nil, err
+		}
+		defer rows.Close()
+		var out [][3]string
+		for rows.Next() {
+			var id, name string
+			var n int64
+			if err := rows.Scan(&id, &name, &n); err != nil {
+				return nil, err
+			}
+			out = append(out, [3]string{id, name, fmt.Sprintf("%s-%d", c.WSKey, n)})
+		}
+		return out, rows.Err()
+	}
+	left, err := list(pictures+" AND a.created_by = ? AND a.created_at >= ?"+notCited,
+		c.WS, c.WS, d.ID, c.Actor.ID, c.Now-picturesWindow, c.WS, refObjectDecision, d.ID)
+	if err != nil {
+		return nil, err
+	}
+	var lead string
+	if len(left) > 0 {
+		lead = fmt.Sprintf("The decision cites none of %d pictures you attached to the tickets it is about in the last 6 hours.", len(left))
+		if len(left) == 1 {
+			lead = "The decision does not cite the picture you attached to a ticket it is about in the last 6 hours."
+		}
+	} else {
+		texts := []string{d.Question, d.Context}
+		for _, o := range d.Options {
+			texts = append(texts, o.Label, o.Explanation)
+		}
+		said := picturesSaid.FindString(strings.Join(texts, "\n"))
+		if said == "" {
+			return nil, nil
+		}
+		var cited int
+		if err := c.Q.QueryRowContext(c.Ctx, `SELECT COUNT(*) FROM attachment_ref r JOIN attachment a ON a.id = r.attachment_id
+			WHERE r.workspace_id = ? AND r.object = ? AND r.object_id = ?`+images,
+			c.WS, refObjectDecision, d.ID).Scan(&cited); err != nil || cited > 0 {
+			return nil, err
+		}
+		if left, err = list(pictures+" AND a.created_by = ?"+notCited, c.WS, c.WS, d.ID, c.Actor.ID, c.WS, refObjectDecision, d.ID); err != nil {
+			return nil, err
+		}
+		lead = fmt.Sprintf("The decision says %q but cites no picture, so the person answering sees none.", said)
+		if len(left) == 0 {
+			lead += " Attach each picture to a ticket it is about, then cite it in the context or an option's images."
+		}
+	}
+	var b strings.Builder
+	b.WriteString(lead)
+	if len(left) > 0 {
+		first := left[0]
+		name, _ := core.CutRunes(first[1], pictureNameMax)
+		fmt.Fprintf(&b, " Write each one's line in the context, or add it to an option's images as %s:", ticket.ImageEntry(first[0], name))
+	}
+	var rest []string
+	for i, p := range left {
+		if i >= picturesListed {
+			if !slices.Contains(rest, p[2]) {
+				rest = append(rest, p[2])
+			}
+			continue
+		}
+		name, _ := core.CutRunes(p[1], pictureNameMax)
+		fmt.Fprintf(&b, " %s", api.AttachmentCite(name, p[0]))
+	}
+	switch {
+	case len(rest) == 1 && len(left) == picturesListed+1:
+		fmt.Fprintf(&b, " And 1 more: baton call attachment.list key=%s lists it.", rest[0])
+	case len(rest) == 1:
+		fmt.Fprintf(&b, " And %d more: baton call attachment.list key=%s lists them.", len(left)-picturesListed, rest[0])
+	case len(rest) > 1:
+		fmt.Fprintf(&b, " And %d more, on %d tickets: baton call attachment.list key=%s lists those on the first.",
+			len(left)-picturesListed, len(rest), rest[0])
+	}
+	return []problem.Violation{{Code: problem.CodePicturesNotInDecision, Field: "fields.context", Detail: b.String()}}, nil
+}

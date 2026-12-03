@@ -1,0 +1,255 @@
+package cli
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+
+	"baton/internal/api"
+)
+
+// digestText is the session-start digest in words, as baton session start
+// prints it after its two lines (slice 2d plan, section 9; the design
+// round's digest.html; R179). It holds the contract's parts in R170's
+// order, so that an agent finishes what it has before it takes new work:
+// the header's windows and claims lines (digest-3.html), the answers and
+// decisions, its claims lost and held by its other sessions, the behind
+// tickets, what it owes, its open items, the ready list, then the client
+// warning.
+// Each row is its key, its text and why it is listed, a ready row's
+// blocks on a line of their own; a part whose count passes its rows names
+// how many more there are and the call that lists them. omitted is
+// session.start's digest_omitted.
+func digestText(d *api.Digest, omitted bool) string {
+	if d == nil {
+		if omitted {
+			return "\nNo digest: the server could not read one; baton call digest.get reads it.\n"
+		}
+		return ""
+	}
+	var b strings.Builder
+	var windows []string
+	for _, w := range d.Header.Workspaces {
+		windows = append(windows, fmt.Sprintf("%s, events %d to %d", w.Workspace, w.Since, w.AsOfSeq))
+	}
+	if d.Header.More > 0 {
+		windows = append(windows, fmt.Sprintf("%d more %s", d.Header.More, plural(d.Header.More, "workspace")))
+	}
+	fmt.Fprintf(&b, "\nSince your last session (%s)\n", strings.Join(windows, "; "))
+	for _, l := range d.Header.Claims {
+		in := ""
+		if len(d.Header.Claims) > 1 {
+			in = " in " + l.Workspace
+		}
+		fmt.Fprintf(&b, "Claims%s: you hold %d%s", in, l.Held, ofLimit(" of your limit of", l.Limit))
+		if l.Role != "" {
+			fmt.Fprintf(&b, "; %s holds %d%s", l.Role, l.RoleHeld, ofLimit(" of", l.RoleLimit))
+		}
+		b.WriteString(".\n")
+	}
+	// The focus in one line (arcs plan, section 2), when one is set.
+	if d.Focus != "" {
+		fmt.Fprintf(&b, "Focus: %s.\n", d.Focus)
+	}
+
+	digestPart(&b, "Answers to your requests", "none", d.Answers.Answered)
+	digestPart(&b, "Waiting on you", "no decisions", d.Answers.Waiting)
+	digestPart(&b, "Changed under your tickets", "nothing", d.Answers.Superseded)
+	claims, under := claimsPart(d.Claims)
+	digestPart(&b, "Your claims, lost first", "none lost, none held by your other sessions", claims, under...)
+	digestPart(&b, "Behind, your tickets not moved", "none of your tickets", behindPart(d.Behind))
+
+	// owed counts the open questions I answer and the waits I owe, its
+	// count adding my open items (the contract's owed part); its rows are
+	// those, a question's with its entry, so they tell the questions from
+	// the waits when every one is shown.
+	items := d.MyOpenItems.Count
+	waits := max(d.Owed.Count-items, 0)
+	owes := fmt.Sprintf("%d %s", waits, plural(waits, "wait"))
+	if asked := len(slices.DeleteFunc(slices.Clone(d.Owed.Rows), func(r api.DigestRow) bool { return r.Entry == "" })); asked > 0 && waits > len(d.Owed.Rows) {
+		owes = fmt.Sprintf("%d questions and waits", waits)
+	} else if asked > 0 {
+		owes = fmt.Sprintf("%d %s, %d %s", asked, plural(asked, "question"), waits-asked, plural(waits-asked, "wait"))
+	}
+	fmt.Fprintf(&b, "\nYou owe: %s, %d %s.\n", owes, items, plural(items, "item"))
+	digestRows(&b, d.Owed.Rows, waits, d.Owed.Call)
+
+	heading := "Your open items"
+	if items > 0 {
+		heading += fmt.Sprintf(" (%d)", items)
+	}
+	digestPart(&b, heading, "none", d.MyOpenItems)
+	digestPart(&b, "Ready for you, best first", "nothing ready", d.ReadyForMe)
+	mentions, open := mentionsPart(d.Mentions)
+	digestPart(&b, "Comments that mention you, newest first", "none", mentions, open...)
+	b.WriteString("\nStay reachable: keep baton wait running in the background, and start it again after each event it returns, after it times out and after a restart.\n")
+	if d.Warning != "" {
+		fmt.Fprintf(&b, "\nClient: %s\n", d.Warning)
+	}
+	return b.String()
+}
+
+// mentionsPart is the document comments that mention me (R365), each keyed
+// by its document and section, with the call that opens that section under
+// it.
+func mentionsPart(p api.DigestPart) (api.DigestPart, []string) {
+	rows := make([]api.DigestRow, len(p.Rows))
+	open := make([]string, len(p.Rows))
+	for i, r := range p.Rows {
+		if r.Read != "" {
+			open[i] = "Open it: baton call " + r.Read + " " + r.Ticket
+			if r.Section != "" {
+				open[i] += " section=" + r.Section
+			}
+		}
+		if r.Section != "" {
+			r.Ticket += " " + r.Section
+		}
+		rows[i] = r
+	}
+	p.Rows = rows
+	return p, open
+}
+
+// behindWords are R170's words for why a ticket is behind, as digest.html
+// prints them.
+var behindWords = map[string]string{
+	api.BehindWorking:        "worked on but not moved",
+	api.BehindItemsSettled:   "items settled but not moved",
+	api.BehindHandoff:        "handed off a day ago and nobody picked it up",
+	api.BehindClaimed:        "claimed, unmoved: move it, or release it",
+	api.BehindItemsUntouched: "items untouched: settle them, or release it",
+}
+
+// behindPart is the behind part with each row's reason in words; a reason
+// this client does not know is printed as its code. A working_unmoved row
+// that names its agent and state says them (R381): "plan-1 worked on this
+// but hasn't moved it out of Backlog". A handoff_unmoved row that names its
+// agent says it in the one wording (R389): "impl-2 handed it off a day ago
+// and nobody picked it up".
+func behindPart(p api.DigestPart) api.DigestPart {
+	rows := make([]api.DigestRow, len(p.Rows))
+	for i, r := range p.Rows {
+		if r.Why == api.BehindWorking && r.By != "" && r.State != "" {
+			r.Why = r.By + " worked on this but hasn't moved it out of " + r.State
+		} else if r.Why == api.BehindHandoff && r.By != "" {
+			r.Why = r.By + " handed it off a day ago and nobody picked it up"
+		} else if w, ok := behindWords[r.Why]; ok {
+			r.Why = w
+		}
+		rows[i] = r
+	}
+	p.Rows = rows
+	return p
+}
+
+// ofLimit is " <of> <limit>", or nothing for no limit.
+func ofLimit(of string, limit int) string {
+	if limit <= 0 {
+		return ""
+	}
+	return fmt.Sprintf("%s %d", of, limit)
+}
+
+// claimsPart is the claims part as digest-3.html prints it: a lost row's
+// text says who ended it and why, so its code is not repeated; under a row
+// taken over, what the agent keeps; under a row held by another session,
+// the call that resumes it. It returns the line under each row, or "".
+func claimsPart(p api.DigestPart) (api.DigestPart, []string) {
+	rows := make([]api.DigestRow, len(p.Rows))
+	under := make([]string, len(p.Rows))
+	for i, r := range p.Rows {
+		switch {
+		case r.Why == "taken_over":
+			r.Why, under[i] = "", "Your notes and items stay. Do not write to it as holder."
+		case r.Why == "broken":
+			r.Why = ""
+		case strings.HasPrefix(r.Why, "resume:"):
+			r.Why, under[i] = "", "Resume it: baton call claim.takeover "+r.Ticket+" resume=true"
+		}
+		rows[i] = r
+	}
+	p.Rows = rows
+	return p, under
+}
+
+// digestPart writes one part: its heading, then its rows, or the heading
+// and empty when it has none. under, when given, is a line under each row.
+func digestPart(b *strings.Builder, heading, empty string, p api.DigestPart, under ...string) {
+	if p.Count == 0 && len(p.Rows) == 0 {
+		fmt.Fprintf(b, "\n%s: %s.\n", strings.SplitN(heading, ",", 2)[0], empty)
+		return
+	}
+	fmt.Fprintf(b, "\n%s:\n", heading)
+	digestRows(b, p.Rows, p.Count, p.Call, under...)
+}
+
+// digestRows writes rows, two spaces in, their keys padded to one width,
+// each with its line under it (under[i], when not ""), then how many more
+// count holds and the call that lists them all.
+func digestRows(b *strings.Builder, rows []api.DigestRow, count int, call string, under ...string) {
+	keys := make([]string, len(rows))
+	width := 0
+	for i, r := range rows {
+		keys[i] = r.Ticket
+		if r.Decision != "" {
+			keys[i] = r.Decision
+			if r.Ticket != "" && !strings.Contains(r.Why, r.Ticket) {
+				keys[i] += " on " + r.Ticket
+			}
+		}
+		width = max(width, len(keys[i]))
+	}
+	for i, r := range rows {
+		line := fmt.Sprintf("  %-*s  %s", width, keys[i], r.Text)
+		if r.Why != "" {
+			line += "   " + r.Why
+		}
+		b.WriteString(strings.TrimRight(line, " ") + "\n")
+		if r.Blocks != "" {
+			fmt.Fprintf(b, "%sBlocks: %s\n", strings.Repeat(" ", width+4), r.Blocks)
+		}
+		if i < len(under) && under[i] != "" {
+			fmt.Fprintf(b, "%s%s\n", strings.Repeat(" ", width+4), under[i])
+		}
+	}
+	if n := count - len(rows); n > 0 && !guardAndMore.Off() {
+		if call == "" {
+			fmt.Fprintf(b, "  %d more.\n", n)
+		} else {
+			// item.list?owner=me is called as baton call item.list owner=me.
+			fmt.Fprintf(b, "  %d more: baton call %s\n", n, strings.Replace(call, "?", " ", 1))
+		}
+	}
+}
+
+// plural is word, with an s unless n is 1.
+func plural(n int, word string) string {
+	if n == 1 {
+		return word
+	}
+	return word + "s"
+}
+
+// arcGuideText is how arcs work, under its heading, as a session starts;
+// nothing when the server sent none (R408).
+func arcGuideText(guide string) string {
+	if guide = strings.TrimRight(guide, "\n"); guide == "" {
+		return ""
+	}
+	return "How arcs work:\n" + guide + "\n"
+}
+
+// agentRulesText is each acting workspace's agent rules, whole, and a cut
+// workspace's fix line, as a session starts (R297, R298).
+func agentRulesText(rules []api.SessionAgentRules) string {
+	var b strings.Builder
+	for _, r := range rules {
+		if r.Cut {
+			fmt.Fprintf(&b, "Agent rules for %s did not fit: %s.\n", r.Workspace, r.Fix)
+			continue
+		}
+		fmt.Fprintf(&b, "Agent rules for %s:\n%s\n", r.Workspace, strings.TrimRight(r.Rules, "\n"))
+	}
+	return b.String()
+}

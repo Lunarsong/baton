@@ -1,0 +1,765 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Workflow · Blend</title>
+<script src="switcher.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Nunito+Sans:ital,opsz,wght@0,6..12,400..900;1,6..12,400..600&display=swap">
+<link rel="stylesheet" href="palettes/a.css">
+<link rel="stylesheet" href="palettes/b.css">
+<link rel="stylesheet" href="palettes/c.css">
+<link rel="stylesheet" href="palettes/d.css">
+<link rel="stylesheet" href="palettes/f.css">
+<link rel="stylesheet" href="palettes/g.css">
+<link rel="stylesheet" href="palettes/warm.css">
+<link rel="stylesheet" href="blend.css">
+<meta name="description" content="The workflow editor in the blend, slice 2d: the board's columns drawn as a picture with the moves between them, human-only and approval marks, edited in place; then the tables for states, moves, required fields and authority, the rules of a move, removing a state that holds tickets, problems that stop a save, the review of the changes and its confirm, a workflow saved meanwhile, an agent's proposal to approve, a member's read-only view and the board's way in.">
+<style>
+  /* The mock-up's own stage, not Baton: other states of the editor, each in
+     a frame of the window under a note in the system font. */
+  .mock-view { padding: 8px 16px 0; }
+  .mock-view > .mock-cap { max-width: 1240px; margin: 0 auto 14px; padding: 28px 32px 0; border-top: 1px dashed var(--border-strong); font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 14px; line-height: 20px; color: var(--text-muted); }
+  .mock-view > .mock-cap b { color: var(--text); font-weight: 600; }
+  .screen-frame { position: relative; max-width: 1240px; margin: 0 auto; overflow: hidden; border: 1px solid var(--border-strong); border-radius: var(--radius-lg); background: var(--bg); }
+  .screen-frame > .page { padding: 20px 24px 24px; }
+  .screen-frame .scrim, .screen-frame .dialog-layer, .screen-frame .sheet { position: absolute; }
+  .screen-frame .sheet { border-radius: var(--radius-lg) 0 0 var(--radius-lg); }
+  .screen-frame .sheet-head { border-radius: var(--radius-lg) 0 0 0; }
+  .frame-dialog { min-height: 640px; }
+  .frame-dialog .page { opacity: 1; }
+  .frame-sheet { height: 1030px; }
+  .frame-sheet.fs-short { height: 600px; }
+  .side-by-side { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 24px; padding: 24px; }
+  .side-by-side .dialog { position: relative; }
+  .two-col { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+  .two-col h3, .rv-h { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 13px; line-height: 18px; font-weight: 800; color: var(--text-muted); }
+  .p-head { display: grid; gap: 6px; margin-bottom: 14px; }
+  .p-head h1 { font-size: 24px; line-height: 30px; font-weight: 850; letter-spacing: -0.01em; }
+  .p-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 14px; color: var(--text-muted); }
+  .p-why { margin: 0 0 14px; padding: 10px 14px; border-left: 3px solid var(--border-strong); background: var(--surface); font-size: 15px; line-height: 22px; }
+  .stack-v { display: grid; gap: 14px; }
+  .h1-like { margin: 0; font-size: var(--text-xl); line-height: 28px; font-weight: 800; letter-spacing: -0.01em; }
+  .col-desc { position: absolute; z-index: 3; width: 280px; }
+  @media (max-width: 999px) { .two-col { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 699px) {
+    .mock-view { padding: 8px 0 0; }
+    .mock-view > .mock-cap { padding: 20px 16px 0; }
+    .screen-frame { border-width: 1px 0; border-radius: 0; }
+    .screen-frame > .page { padding: 16px; }
+    .screen-frame .sheet, .screen-frame .sheet-head { border-radius: 0; }
+    .frame-sheet, .frame-sheet.fs-short { height: auto; }
+    .frame-sheet .sheet { position: relative; }
+    .frame-sheet .scrim { display: none; }
+    .screen-frame .send-row { flex-wrap: wrap; }
+    .screen-frame .send-text { flex-basis: 100%; }
+    .side-by-side { padding: 16px 0; }
+    .side-by-side .dialog { border-radius: 0; border-inline: 0; }
+    .frame-dialog { min-height: 0; }
+    .frame-dialog .dialog-layer { position: relative; padding: 0; }
+    .frame-dialog .scrim { display: none; }
+    .frame-dialog > .page { display: none; }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-logo" viewBox="0 0 16 16"><path d="M5 11l6.5-6.5" style="stroke-width:2.2"/><circle cx="4.6" cy="11.4" r="1.5" style="fill:currentColor;stroke:none"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+    <symbol id="i-check" viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7"/></symbol>
+    <symbol id="i-warning" viewBox="0 0 16 16"><path d="M8 2l6.5 11.5h-13z"/><path d="M8 6.5v3M8 11.5v.01"/></symbol>
+    <symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 7.5v3.5M8 5v.01"/></symbol>
+    <symbol id="i-help" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M6.3 6.2a1.8 1.8 0 1 1 2.4 1.7c-.5.2-.7.6-.7 1.1v.3M8 11.5v.01"/></symbol>
+    <symbol id="i-question" viewBox="0 0 16 16"><path d="M2.5 4A1.5 1.5 0 0 1 4 2.5h8A1.5 1.5 0 0 1 13.5 4v6a1.5 1.5 0 0 1-1.5 1.5H7L4 14v-2.5A1.5 1.5 0 0 1 2.5 10z"/><path d="M6.7 5.6a1.4 1.4 0 0 1 2.7.5c0 .9-1.4 1-1.4 1.9M8 9.4v.01"/></symbol>
+    <symbol id="i-user" viewBox="0 0 16 16"><circle cx="8" cy="5.5" r="2.5"/><path d="M3 13.5c.8-2.5 2.7-3.5 5-3.5s4.2 1 5 3.5"/></symbol>
+    <symbol id="i-agent" viewBox="0 0 16 16"><rect x="3" y="5" width="10" height="8" rx="2"/><path d="M8 2.5V5M6 9h.01M10 9h.01"/></symbol>
+    <symbol id="i-host" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="8" rx="1.2"/><path d="M5.5 14h5M8 11v3"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 16 16"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 16 16"><path d="M6 3.5l4.5 4.5L6 12.5"/></symbol>
+    <symbol id="i-chev-down" viewBox="0 0 16 16"><path d="M3.5 6l4.5 4.5L12.5 6"/></symbol>
+    <symbol id="i-chev-up" viewBox="0 0 16 16"><path d="M3.5 10l4.5-4.5 4.5 4.5"/></symbol>
+    <symbol id="i-updown" viewBox="0 0 16 16"><path d="M5 6l3-3 3 3M5 10l3 3 3-3"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></symbol>
+    <symbol id="i-fork" viewBox="0 0 16 16"><path d="M8 14V9L4 4.5M8 9l4-4.5M4 4.5h2.5M4 4.5V7M12 4.5H9.5M12 4.5V7"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 16 16"><path d="M6 4v8M10 4v8"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 16 16"><path d="M10.5 2.5l3 3L6 13H3v-3z"/></symbol>
+    <symbol id="i-dots" viewBox="0 0 16 16"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01" stroke-width="2.4"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 16 16"><path d="M2.5 3.5h11L9.5 8.5v4l-3 1v-5z"/></symbol>
+    <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/></symbol>
+    <symbol id="i-note" viewBox="0 0 16 16"><path d="M4 2.5h5.5l3 3v8H4z"/><path d="M6.5 8h4M6.5 10.5h3"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 16 16"><path d="M3.5 14V2.5M3.5 3h8l-1.5 3 1.5 3h-8"/></symbol>
+    <symbol id="i-reply" viewBox="0 0 16 16"><path d="M6.5 4L3 7.5 6.5 11"/><path d="M3 7.5h6.5a3.5 3.5 0 0 1 3.5 3.5v1.5"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 16 16"><path d="M8 2l5 2v4c0 3-2.2 5-5 6-2.8-1-5-3-5-6V4z"/><path d="M5.8 8.2l1.6 1.6 3-3.2"/></symbol>
+    <symbol id="i-handoff" viewBox="0 0 16 16"><path d="M2.5 8h8M7.5 5l3 3-3 3M13.5 3v10"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 16 16"><path d="M5.5 3.5l-3 3 3 3"/><path d="M2.5 6.5h7a3.5 3.5 0 0 1 0 7H7"/></symbol>
+    <symbol id="i-close" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
+    <symbol id="i-link" viewBox="0 0 16 16"><path d="M7 9a3 3 0 0 0 4.2 0l2-2A3 3 0 0 0 9 2.8l-.8.8"/><path d="M9 7a3 3 0 0 0-4.2 0l-2 2A3 3 0 0 0 7 13.2l.8-.8"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 16 16"><rect x="2" y="3.5" width="12" height="9" rx="1.5"/><path d="M2.5 4.5L8 9l5.5-4.5"/></symbol>
+    <symbol id="i-star" viewBox="0 0 16 16"><path d="M8 2.2l1.8 3.7 4 .6-2.9 2.8.7 4L8 11.4l-3.6 1.9.7-4L2.2 6.5l4-.6z"/></symbol>
+    <symbol id="i-open" viewBox="0 0 16 16"><path d="M9 2.5h4.5V7M13.5 2.5L7.5 8.5"/><path d="M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 16 16"><path d="M2.5 5.5h10M10 3l2.5 2.5L10 8M13.5 10.5h-10M6 8l-2.5 2.5L6 13"/></symbol>
+    <symbol id="s-backlog" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 1.6"/></symbol>
+    <symbol id="s-ready" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="s-active" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 1.5A4.5 4.5 0 0 1 6 10.5z" fill="currentColor"/></symbol>
+    <symbol id="s-review" viewBox="0 0 12 12"><path d="M6 1.2l4.8 4.8L6 10.8 1.2 6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M6 3.8L8.2 6 6 8.2 3.8 6z" fill="currentColor"/></symbol>
+    <symbol id="s-done" viewBox="0 0 12 12"><circle cx="6" cy="6" r="5" fill="currentColor"/><path d="M3.6 6.2l1.6 1.6 3.2-3.4" fill="none" style="stroke:var(--surface)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="s-closed" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3 9L9 3" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="p-urgent" viewBox="0 0 12 12"><g fill="currentColor"><rect x="1" y="9" width="2" height="2" rx=".5"/><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5"/></g></symbol>
+    <symbol id="p-high" viewBox="0 0 12 12"><g fill="currentColor"><rect x="1" y="9" width="2" height="2" rx=".5"/><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/></g><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5" style="fill:var(--border)"/></symbol>
+    <symbol id="p-normal" viewBox="0 0 12 12"><g fill="currentColor"><rect x="1" y="9" width="2" height="2" rx=".5"/><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/></g><g style="fill:var(--border)"><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5"/></g></symbol>
+    <symbol id="p-low" viewBox="0 0 12 12"><rect x="1" y="9" width="2" height="2" rx=".5" fill="currentColor"/><g style="fill:var(--border)"><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5"/></g></symbol>
+    <symbol id="i-inbox" viewBox="0 0 16 16"><path d="M2.5 9.5L4.2 3.5h7.6l1.7 6v3a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z"/><path d="M2.5 9.5h3l1 1.5h3l1-1.5h3"/></symbol>
+    <symbol id="i-layout" viewBox="0 0 16 16"><rect x="2" y="2.5" width="12" height="11" rx="1.5"/><path d="M2 5.5h12M6.5 5.5v8"/></symbol>
+    <symbol id="i-unlock" viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 4.8-1"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 16 16"><path d="M1.8 8S4 3.8 8 3.8 14.2 8 14.2 8 12 12.2 8 12.2 1.8 8 1.8 8z"/><circle cx="8" cy="8" r="2"/></symbol>
+    <symbol id="i-list" viewBox="0 0 16 16"><path d="M6.5 4.5h7M6.5 8h7M6.5 11.5h7"/><path d="M2.5 4.2l.9.9 1.6-1.7M2.5 7.7l.9.9 1.6-1.7"/><rect x="2.6" y="10.6" width="2.2" height="2.2" rx=".5"/></symbol>
+    <symbol id="i-pr" viewBox="0 0 16 16"><circle cx="4.5" cy="3.5" r="1.5"/><circle cx="4.5" cy="12.5" r="1.5"/><circle cx="11.5" cy="12.5" r="1.5"/><path d="M4.5 5v6M11.5 11V6.5a2 2 0 0 0-2-2H7.5M9 3l-1.5 1.5L9 6"/></symbol>
+    <symbol id="i-parent" viewBox="0 0 16 16"><path d="M4 2.5v6.5a2 2 0 0 0 2 2h7.5"/><path d="M10.5 8.5l3 2.5-3 2.5"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 16 16"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></symbol>
+    <symbol id="i-behind" viewBox="0 0 16 16"><path d="M9.5 4.5L13 8l-3.5 3.5M13 8H7"/><circle cx="3.5" cy="8" r="1.5"/></symbol>
+    <symbol id="i-term" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M4.5 6.5l2 1.5-2 1.5M8 10h3"/></symbol>
+  </defs>
+</svg>
+<header class="appbar">
+  <a class="brand" href="needs.html" aria-label="Baton: Needs me"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: PA · Project A"><span class="ws-tile">PA</span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main">
+    <a href="needs.html" title="2 to decide · 8 to approve · 2 to answer · 4 to unblock · 3 to check">Needs me <span class="count on">19</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board-2c.html">Board</a>
+    <a href="team.html">Team</a>
+    <a href="workflow-editor.html" aria-current="page">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="#">Grants</a>
+    <a href="#">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs.html" title="2 to decide · 8 to approve · 2 to answer · 4 to unblock · 3 to check" aria-label="Needs me: 19 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">19</span></a>
+  <button class="btn ghost btn-icon wide-only" type="button" aria-label="Keyboard shortcuts (?)"><svg class="i i-18"><use href="#i-help"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</header>
+
+<main class="page narrow" id="main">
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="board-2c.html">Project A</a><svg class="i"><use href="#i-chev"/></svg><span aria-current="page">Workflow</span></nav>
+  <div class="titlebar">
+    <h1 tabindex="-1">Workflow</h1>
+    <span class="spacer"></span>
+    <a class="btn ghost sm" href="#">Advanced (JSON)</a>
+  </div>
+  <p class="wf-explain">How tickets move on Project A’s board. Select a column to see its moves and change them, here or in the tables below. Nothing changes on the board until you save.</p>
+
+  <div class="notice quiet" role="status" style="max-width:none;margin-bottom:16px"><svg class="i"><use href="#i-agent"/></svg><div class="notice-body"><p><b>coord-1 proposes a change to this workflow</b> (PA-P7, 2 h ago): merge In review into In progress.</p></div><a class="btn sm" href="#proposal" style="margin-left:auto;flex:none">Review PA-P7</a></div>
+
+  <section class="panel wf-panel" aria-labelledby="map-h">
+    <div class="panel-head"><svg class="i i-14"><use href="#i-layout"/></svg><h2 id="map-h">Columns and moves</h2><span class="end"><button class="btn sm" type="button"><svg class="i i-14"><use href="#i-plus"/></svg>Add a state</button></span></div>
+    <div class="wf-map"><div class="wf-lane" role="group" aria-label="The board’s columns, in board order; select one to see and change its moves" data-sel="in-review" data-moves="backlog>needs-design+; needs-design>ready+; backlog>ready; ready>in-progress; in-progress>in-review; in-review>in-progress; in-review>awaiting-approval; awaiting-approval>approved!; awaiting-approval>in-review!; approved>done!; backlog,ready,in-progress,in-review,awaiting-approval,approved>wont-fix!; done,wont-fix>ready!">
+      <button class="wf-col" data-key="backlog" type="button" aria-pressed="false" aria-label="Backlog, 4 tickets"><span class="wf-name"><svg class="shape c-backlog" aria-hidden="true"><use href="#s-backlog"/></svg><span>Backlog</span></span><span class="wf-key">backlog</span><span class="wf-meta"><span>4 tickets</span></span></button>
+      <button class="wf-col new" data-key="needs-design" type="button" aria-pressed="false" aria-label="Needs design, no tickets"><span class="wf-name"><svg class="shape c-backlog" aria-hidden="true"><use href="#s-backlog"/></svg><span>Needs design</span></span><span class="wf-key">needs-design</span><span class="wf-meta"><span>no tickets</span></span><span class="badge">new</span></button>
+      <button class="wf-col" data-key="ready" type="button" aria-pressed="false" aria-label="Ready, 3 tickets"><span class="wf-name"><svg class="shape c-ready" aria-hidden="true"><use href="#s-ready"/></svg><span>Ready</span></span><span class="wf-key">ready</span><span class="wf-meta"><span>3 tickets</span></span></button>
+      <button class="wf-col to" data-key="in-progress" type="button" aria-pressed="false" aria-label="Doing, 3 tickets, limit 3"><span class="wf-name"><svg class="shape c-active" aria-hidden="true"><use href="#s-active"/></svg><span>Doing</span></span><span class="wf-key">in-progress</span><span class="wf-meta"><span>3 tickets</span><span>limit 3</span></span></button>
+      <button class="wf-col" data-key="in-review" type="button" aria-pressed="true" aria-label="In review, 2 tickets, limit 4"><span class="wf-name"><svg class="shape c-review" aria-hidden="true"><use href="#s-review"/></svg><span>In review</span></span><span class="wf-key">in-review</span><span class="wf-meta"><span>2 tickets</span><span>limit 4</span></span></button>
+      <button class="wf-col to" data-key="awaiting-approval" type="button" aria-pressed="false" aria-label="Awaiting approval, 7 tickets, waits for a person’s approval"><span class="wf-name"><svg class="shape c-review" aria-hidden="true"><use href="#s-review"/></svg><span>Awaiting approval</span></span><span class="wf-key">awaiting-approval</span><span class="wf-meta"><span>7 tickets</span><span><svg class="i" aria-hidden="true"><use href="#i-shield"/></svg>approval</span></span></button>
+      <button class="wf-col" data-key="approved" type="button" aria-pressed="false" aria-label="Approved, 1 ticket"><span class="wf-name"><svg class="shape c-review" aria-hidden="true"><use href="#s-review"/></svg><span>Approved</span></span><span class="wf-key">approved</span><span class="wf-meta"><span>1 ticket</span></span></button>
+      <button class="wf-col" data-key="done" type="button" aria-pressed="false" aria-label="Done, 38 tickets"><span class="wf-name"><svg class="shape c-done" aria-hidden="true"><use href="#s-done"/></svg><span>Done</span></span><span class="wf-key">done</span><span class="wf-meta"><span>38 tickets</span></span></button>
+      <button class="wf-col to" data-key="wont-fix" type="button" aria-pressed="false" aria-label="Won’t fix, 5 tickets"><span class="wf-name"><svg class="shape c-closed" aria-hidden="true"><use href="#s-closed"/></svg><span>Won’t fix</span></span><span class="wf-key">wont-fix</span><span class="wf-meta"><span>5 tickets</span></span></button>
+    </div></div>
+    <p class="wf-key-line" aria-label="Key">
+      <span><svg class="k" viewBox="0 0 28 10" aria-hidden="true"><path d="M1 5H21" style="stroke:var(--border-strong);stroke-width:1.6;fill:none"/><path d="M27 5l-7 4V1z" style="fill:var(--border-strong)"/></svg>a move</span>
+      <span><svg class="k" viewBox="0 0 28 10" aria-hidden="true"><path d="M1 5H21" style="stroke:var(--border-strong);stroke-width:1.6;stroke-dasharray:5 4;fill:none"/><path d="M27 5l-7 4V1z" style="fill:var(--border-strong)"/></svg><svg class="i i-12" aria-hidden="true"><use href="#i-lock"/></svg>human only: a person makes it, in the web app</span>
+      <span><svg class="i i-12" aria-hidden="true"><use href="#i-shield"/></svg>approval: tickets there wait for a person</span>
+      <span><svg class="k" viewBox="0 0 28 10" aria-hidden="true"><path d="M1 5H21" style="stroke:var(--text);stroke-width:2;fill:none"/><path d="M27 5l-7 4V1z" style="fill:var(--text)"/></svg>heavier line: added by your changes</span>
+      <span>Under the columns, one line is a rule several moves share, named at its target: how many moves, into which state</span>
+    </p>
+    <div class="wf-sel" role="group" aria-label="In review, selected">
+      <span class="wf-sel-name">In review</span><span class="wf-sel-lbl">moves to</span>
+      <span class="mchip"><button type="button" aria-haspopup="dialog" aria-label="Rules for In review → Awaiting approval">Awaiting approval</button><button class="x" type="button" aria-label="Stop allowing In review → Awaiting approval"><svg class="i i-14"><use href="#i-close"/></svg></button></span>
+      <span class="mchip"><button type="button" aria-haspopup="dialog" aria-label="Rules for In review → Doing">Doing</button><button class="x" type="button" aria-label="Stop allowing In review → Doing"><svg class="i i-14"><use href="#i-close"/></svg></button></span>
+      <span class="mchip"><button type="button" aria-haspopup="dialog" aria-label="Rules for In review → Won’t fix, human only, a rule 6 moves share">Won’t fix<span class="ho"><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg>human only</span></button><button class="x" type="button" aria-label="Stop allowing In review → Won’t fix"><svg class="i i-14"><use href="#i-close"/></svg></button></span>
+      <button class="btn ghost sm" type="button" aria-haspopup="menu"><svg class="i i-14"><use href="#i-plus"/></svg>Allow a move…</button>
+      <span class="end">
+        <button class="btn sm" type="button" aria-keyshortcuts="Alt+ArrowLeft"><svg class="i i-14" style="transform:scaleX(-1)"><use href="#i-arrow"/></svg>Move left</button>
+        <button class="btn sm" type="button" aria-keyshortcuts="Alt+ArrowRight">Move right<svg class="i i-14"><use href="#i-arrow"/></svg></button>
+        <button class="btn sm" type="button" aria-haspopup="dialog">Remove…</button>
+      </span>
+    </div>
+    <p class="sr-only" aria-live="polite">In review selected, 5 of 9. 2 tickets, limit 4. Moves to Awaiting approval, Doing, and Won’t fix, human only.</p>
+  </section>
+
+  <label class="sr-only" for="tabsel">Show</label><select class="select wf-tabsel" id="tabsel"><option>States and columns</option><option>Moves</option><option>Required fields</option><option>Authority</option></select>
+  <div class="tabs wf-tabs has-select" role="tablist" aria-label="Edit the workflow">
+    <button class="tab" role="tab" type="button" aria-selected="true" aria-controls="tp-states">States and columns</button>
+    <button class="tab" role="tab" type="button" aria-selected="false">Moves</button>
+    <button class="tab" role="tab" type="button" aria-selected="false">Required fields</button>
+    <button class="tab" role="tab" type="button" aria-selected="false">Authority</button>
+  </div>
+
+  <div id="tp-states" role="tabpanel" aria-label="States and columns">
+    <p class="wf-explain">One row per column, in board order. The display name is what the board shows; the key is what agents and the API use, and it never changes once saved, so a rename moves no ticket. Move up and Move down, or Alt+↑ and Alt+↓, change the order.</p>
+    <p class="sr-only" aria-live="polite">In review moved to 5 of 9.</p>
+    <div class="wf-scroll" tabindex="0" role="region" aria-label="States and columns">
+      <table class="wf-table">
+        <thead><tr><th scope="col"><span class="sr-only">Order</span></th><th scope="col">Display name</th><th scope="col">Key</th><th scope="col">Category</th><th scope="col">WIP limit</th><th scope="col">Awaits a human</th><th scope="col">Starts here</th><th scope="col">Tickets</th><th scope="col"><span class="sr-only">More</span></th></tr></thead>
+        <tbody>
+          <tr><td><span class="wf-order"><button class="btn ghost sm btn-icon" type="button" aria-label="Move Backlog up" aria-keyshortcuts="Alt+ArrowUp" disabled><svg class="i i-14"><use href="#i-chev-up"/></svg></button><button class="btn ghost sm btn-icon" type="button" aria-label="Move Backlog down" aria-keyshortcuts="Alt+ArrowDown"><svg class="i i-14"><use href="#i-chev-down"/></svg></button></span></td><td><input class="input" aria-label="Display name of backlog" value="Backlog"></td><td><span class="keychip"><svg class="i"><use href="#i-lock"/></svg>backlog</span></td><td><select class="select" aria-label="Category of Backlog"><option>backlog</option></select></td><td><input class="input num" aria-label="WIP limit of Backlog" inputmode="numeric" placeholder="none"></td><td><label class="switch"><input type="checkbox" role="switch" aria-label="Backlog awaits a human"><span class="track"></span>Off</label></td><td><label class="radio-only"><input type="radio" name="initial" checked aria-label="New tickets start in Backlog"></label></td><td>4</td><td><button class="btn ghost sm btn-icon" type="button" aria-haspopup="menu" aria-label="More for Backlog"><svg class="i i-14"><use href="#i-dots"/></svg></button></td></tr>
+          <tr><td><span class="wf-order"><button class="btn ghost sm btn-icon" type="button" aria-label="Move Needs design up" aria-keyshortcuts="Alt+ArrowUp"><svg class="i i-14"><use href="#i-chev-up"/></svg></button><button class="btn ghost sm btn-icon" type="button" aria-label="Move Needs design down" aria-keyshortcuts="Alt+ArrowDown"><svg class="i i-14"><use href="#i-chev-down"/></svg></button></span></td><td><input class="input" aria-label="Display name of the new state" value="Needs design"></td><td><span class="keychip draft" title="Made from the name; fixed once saved">needs-design</span> <span class="badge">new</span></td><td><select class="select" aria-label="Category of Needs design"><option>backlog</option></select></td><td><input class="input num" aria-label="WIP limit of Needs design" inputmode="numeric" placeholder="none"></td><td><label class="switch"><input type="checkbox" role="switch" aria-label="Needs design awaits a human"><span class="track"></span>Off</label></td><td><label class="radio-only"><input type="radio" name="initial" aria-label="New tickets start in Needs design"></label></td><td>0</td><td><button class="btn ghost sm btn-icon" type="button" aria-haspopup="menu" aria-label="More for Needs design"><svg class="i i-14"><use href="#i-dots"/></svg></button></td></tr>
+          <tr><td><span class="wf-order"><button class="btn ghost sm btn-icon" type="button" aria-label="Move Ready up" aria-keyshortcuts="Alt+ArrowUp"><svg class="i i-14"><use href="#i-chev-up"/></svg></button><button class="btn ghost sm btn-icon" type="button" aria-label="Move Ready down" aria-keyshortcuts="Alt+ArrowDown"><svg class="i i-14"><use href="#i-chev-down"/></svg></button></span></td><td><input class="input" aria-label="Display name of ready" value="Ready"></td><td><span class="keychip"><svg class="i"><use href="#i-lock"/></svg>ready</span></td><td><select class="select" aria-label="Category of Ready"><option>ready</option></select></td><td><input class="input num" aria-label="WIP limit of Ready" inputmode="numeric" placeholder="none"></td><td><label class="switch"><input type="checkbox" role="switch" aria-label="Ready awaits a human"><span class="track"></span>Off</label></td><td><label class="radio-only"><input type="radio" name="initial" aria-label="New tickets start in Ready"></label></td><td>3</td><td><button class="btn ghost sm btn-icon" type="button" aria-haspopup="menu" aria-label="More for Ready"><svg class="i i-14"><use href="#i-dots"/></svg></button></td></tr>
+          <tr><td><span class="wf-order"><button class="btn ghost sm btn-icon" type="button" aria-label="Move Doing up" aria-keyshortcuts="Alt+ArrowUp"><svg class="i i-14"><use href="#i-chev-up"/></svg></button><button class="btn ghost sm btn-icon" type="button" aria-label="Move Doing down" aria-keyshortcuts="Alt+ArrowDown"><svg class="i i-14"><use href="#i-chev-down"/></svg></button></span></td><td><input class="input" aria-label="Display name of in-progress" value="Doing" aria-describedby="was-ip"><span class="effect" id="was-ip">was In progress</span></td><td><span class="keychip"><svg class="i"><use href="#i-lock"/></svg>in-progress</span></td><td><select class="select" aria-label="Category of Doing"><option>active</option></select></td><td><input class="input num" aria-label="WIP limit of Doing" inputmode="numeric" value="3"></td><td><label class="switch"><input type="checkbox" role="switch" aria-label="Doing awaits a human"><span class="track"></span>Off</label></td><td><label class="radio-only"><input type="radio" name="initial" aria-label="New tickets start in Doing"></label></td><td>3</td><td><button class="btn ghost sm btn-icon" type="button" aria-haspopup="menu" aria-label="More for Doing"><svg class="i i-14"><use href="#i-dots"/></svg></button></td></tr>
+          <tr class="sel"><td><span class="wf-order"><button class="btn ghost sm btn-icon" type="button" aria-label="Move In review up" aria-keyshortcuts="Alt+ArrowUp"><svg class="i i-14"><use href="#i-chev-up"/></svg></button><button class="btn ghost sm btn-icon" type="button" aria-label="Move In review down" aria-keyshortcuts="Alt+ArrowDown"><svg class="i i-14"><use href="#i-chev-down"/></svg></button></span></td><td><input class="input" aria-label="Display name of in-review" value="In review"></td><td><span class="keychip"><svg class="i"><use href="#i-lock"/></svg>in-review</span></td><td><select class="select" aria-label="Category of In review"><option>review</option></select></td><td><input class="input num" aria-label="WIP limit of In review" inputmode="numeric" value="4"></td><td><label class="switch"><input type="checkbox" role="switch" aria-label="In review awaits a human"><span class="track"></span>Off</label></td><td><label class="radio-only"><input type="radio" name="initial" aria-label="New tickets start in In review"></label></td><td>2</td><td><button class="btn ghost sm btn-icon" type="button" aria-haspopup="menu" aria-label="More for In review"><svg class="i i-14"><use href="#i-dots"/></svg></button></td></tr>
+          <tr class="sel wf-desc"><td></td><td colspan="8"><label class="field"><span class="lbl">Description</span><textarea class="textarea" rows="2" aria-describedby="desc-hint">Work waits here for a review by someone other than its author. Open findings hold it.</textarea><span class="hint" id="desc-hint">The board shows it under the column’s name. Markdown, up to 500 characters: 412 left.</span></label></td></tr>
+          <tr><td><span class="wf-order"><button class="btn ghost sm btn-icon" type="button" aria-label="Move Awaiting approval up" aria-keyshortcuts="Alt+ArrowUp"><svg class="i i-14"><use href="#i-chev-up"/></svg></button><button class="btn ghost sm btn-icon" type="button" aria-label="Move Awaiting approval down" aria-keyshortcuts="Alt+ArrowDown"><svg class="i i-14"><use href="#i-chev-down"/></svg></button></span></td><td><input class="input" aria-label="Display name of awaiting-approval" value="Awaiting approval"></td><td><span class="keychip"><svg class="i"><use href="#i-lock"/></svg>awaiting-approval</span></td><td><select class="select" aria-label="Category of Awaiting approval"><option>review</option></select></td><td><input class="input num" aria-label="WIP limit of Awaiting approval" inputmode="numeric" placeholder="none"></td><td><label class="switch"><input type="checkbox" role="switch" checked aria-label="Awaiting approval awaits a human"><span class="track"></span>On</label></td><td><label class="radio-only"><input type="radio" name="initial" aria-label="New tickets start in Awaiting approval"></label></td><td>7</td><td><button class="btn ghost sm btn-icon" type="button" aria-haspopup="menu" aria-label="More for Awaiting approval"><svg class="i i-14"><use href="#i-dots"/></svg></button></td></tr>
+          <tr><td><span class="wf-order"><button class="btn ghost sm btn-icon" type="button" aria-label="Move Approved up" aria-keyshortcuts="Alt+ArrowUp"><svg class="i i-14"><use href="#i-chev-up"/></svg></button><button class="btn ghost sm btn-icon" type="button" aria-label="Move Approved down" aria-keyshortcuts="Alt+ArrowDown"><svg class="i i-14"><use href="#i-chev-down"/></svg></button></span></td><td><input class="input" aria-label="Display name of approved" value="Approved"></td><td><span class="keychip"><svg class="i"><use href="#i-lock"/></svg>approved</span></td><td><select class="select" aria-label="Category of Approved"><option>review</option></select></td><td><input class="input num" aria-label="WIP limit of Approved" inputmode="numeric" placeholder="none"></td><td><label class="switch"><input type="checkbox" role="switch" aria-label="Approved awaits a human"><span class="track"></span>Off</label></td><td><label class="radio-only"><input type="radio" name="initial" aria-label="New tickets start in Approved"></label></td><td>1</td><td><button class="btn ghost sm btn-icon" type="button" aria-haspopup="menu" aria-label="More for Approved"><svg class="i i-14"><use href="#i-dots"/></svg></button></td></tr>
+          <tr><td><span class="wf-order"><button class="btn ghost sm btn-icon" type="button" aria-label="Move Done up" aria-keyshortcuts="Alt+ArrowUp"><svg class="i i-14"><use href="#i-chev-up"/></svg></button><button class="btn ghost sm btn-icon" type="button" aria-label="Move Done down" aria-keyshortcuts="Alt+ArrowDown"><svg class="i i-14"><use href="#i-chev-down"/></svg></button></span></td><td><input class="input" aria-label="Display name of done" value="Done"></td><td><span class="keychip"><svg class="i"><use href="#i-lock"/></svg>done</span></td><td><select class="select" aria-label="Category of Done"><option>done</option></select></td><td><input class="input num" aria-label="WIP limit of Done" inputmode="numeric" placeholder="none"></td><td><label class="switch"><input type="checkbox" role="switch" aria-label="Done awaits a human"><span class="track"></span>Off</label></td><td><label class="radio-only"><input type="radio" name="initial" aria-label="New tickets start in Done"></label></td><td>38</td><td><button class="btn ghost sm btn-icon" type="button" aria-haspopup="menu" aria-label="More for Done"><svg class="i i-14"><use href="#i-dots"/></svg></button></td></tr>
+          <tr><td><span class="wf-order"><button class="btn ghost sm btn-icon" type="button" aria-label="Move Won’t fix up" aria-keyshortcuts="Alt+ArrowUp"><svg class="i i-14"><use href="#i-chev-up"/></svg></button><button class="btn ghost sm btn-icon" type="button" aria-label="Move Won’t fix down" aria-keyshortcuts="Alt+ArrowDown" disabled><svg class="i i-14"><use href="#i-chev-down"/></svg></button></span></td><td><input class="input" aria-label="Display name of wont-fix" value="Won’t fix"></td><td><span class="keychip"><svg class="i"><use href="#i-lock"/></svg>wont-fix</span></td><td><select class="select" aria-label="Category of Won’t fix"><option>closed</option></select></td><td><input class="input num" aria-label="WIP limit of Won’t fix" inputmode="numeric" placeholder="none"></td><td><label class="switch"><input type="checkbox" role="switch" aria-label="Won’t fix awaits a human"><span class="track"></span>Off</label></td><td><label class="radio-only"><input type="radio" name="initial" aria-label="New tickets start in Won’t fix"></label></td><td>5</td><td><button class="btn ghost sm btn-icon" type="button" aria-haspopup="menu" aria-label="More for Won’t fix"><svg class="i i-14"><use href="#i-dots"/></svg></button></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="wf-bar" role="region" aria-label="Your changes">
+    <p class="wf-bar-text" aria-live="polite"><b>5 changes</b> · checked: nothing stops a save<span class="saved">Your draft is kept in this browser until you save or discard it.</span></p>
+    <button class="btn ghost" type="button">Discard…</button>
+    <button class="btn primary" type="button" aria-haspopup="dialog">Review and save</button>
+  </div>
+</main>
+
+<section class="mock-view" aria-label="Mock-up: Allow a move, open">
+  <p class="mock-cap"><b>Allow a move…</b> on the selected state opens a menu of the states it does not move to yet, by label. The move chosen joins the chips and the map with no rules, and its Rules… opens next, so its rules can be set at once. The Moves tab’s check boxes do the same.</p>
+  <div class="screen-frame"><div class="page">
+    <div class="wf-sel" role="group" aria-label="In review, selected, with Allow a move open">
+      <span class="wf-sel-name">In review</span><span class="wf-sel-lbl">moves to</span>
+      <span class="mchip"><button type="button" aria-haspopup="dialog" aria-label="Rules for In review → Awaiting approval">Awaiting approval</button><button class="x" type="button" aria-label="Stop allowing In review → Awaiting approval"><svg class="i i-14"><use href="#i-close"/></svg></button></span>
+      <span class="mchip"><button type="button" aria-haspopup="dialog" aria-label="Rules for In review → Doing">Doing</button><button class="x" type="button" aria-label="Stop allowing In review → Doing"><svg class="i i-14"><use href="#i-close"/></svg></button></span>
+      <span class="mchip"><button type="button" aria-haspopup="dialog" aria-label="Rules for In review → Won’t fix, human only, a rule 6 moves share">Won’t fix<span class="ho"><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg>human only</span></button><button class="x" type="button" aria-label="Stop allowing In review → Won’t fix"><svg class="i i-14"><use href="#i-close"/></svg></button></span>
+      <button class="btn ghost sm" type="button" aria-haspopup="menu" aria-expanded="true" aria-controls="am-menu"><svg class="i i-14"><use href="#i-plus"/></svg>Allow a move…</button>
+    </div>
+    <div class="panel menu" role="menu" id="am-menu" aria-label="Allow In review to move to" style="width:280px;margin-top:8px">
+      <button class="menu-item" role="menuitem" type="button">Backlog</button>
+      <button class="menu-item" role="menuitem" type="button">Needs design</button>
+      <button class="menu-item" role="menuitem" type="button">Ready</button>
+      <button class="menu-item" role="menuitem" type="button">Approved</button>
+      <button class="menu-item" role="menuitem" type="button">Done</button>
+    </div>
+  </div></div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: the Moves tab">
+  <p class="mock-cap"><b>Moves,</b> the precise view of the arrows: each row is the state a ticket leaves, each column the state it enters. Each cell is a check box named in words (“Allow In review → Done”); a human-only move says so beside its box, and Rules… opens the move’s rules. The map stays above the tabs, and selecting a column there marks its row here. Keyboard: Tab reaches the cells in reading order, Space ticks one. A move a rule shares with others (into Won’t fix, back to Ready) is one cell per state, and Rules… asks first whether to edit all of them or split this one.</p>
+  <div class="screen-frame"><div class="page">
+    <div class="tabs wf-tabs" role="tablist" aria-label="Edit the workflow (Moves)">
+      <button class="tab" role="tab" type="button" aria-selected="false">States and columns</button>
+      <button class="tab" role="tab" type="button" aria-selected="true">Moves</button>
+      <button class="tab" role="tab" type="button" aria-selected="false">Required fields</button>
+      <button class="tab" role="tab" type="button" aria-selected="false">Authority</button>
+    </div>
+    <div class="wf-scroll" tabindex="0" role="region" aria-label="Moves, from each state to each state"><table class="wf-table wf-grid"><caption class="sr-only">Moves: each row is the state a ticket leaves, each column the state it enters</caption><thead><tr><th scope="col">From ↓ · to →</th><th scope="col">Backlog</th><th scope="col">Needs design</th><th scope="col">Ready</th><th scope="col">Doing</th><th scope="col">In review</th><th scope="col">Awaiting approval</th><th scope="col">Approved</th><th scope="col">Done</th><th scope="col">Won’t fix</th></tr></thead><tbody>
+<tr><th scope="row">Backlog</th><td class="self" aria-label="the same state">–</td><td><div class="wf-cell"><label class="check"><input type="checkbox" checked><span class="box"></span><span class="sr-only">Allow Backlog → Needs design</span></label><button class="btn ghost sm" type="button" aria-haspopup="dialog" aria-label="Rules for Backlog → Needs design">Rules…</button></div></td><td><div class="wf-cell"><label class="check"><input type="checkbox" checked><span class="box"></span><span class="sr-only">Allow Backlog → Ready</span></label><button class="btn ghost sm" type="button" aria-haspopup="dialog" aria-label="Rules for Backlog → Ready">Rules…</button></div></td><td><div class="wf-cell"><label class="check"><input type="checkbox"><span class="box"></span><span class="sr-only">Allow Backlog → Doing</span></label></div></td><td><div class="wf-cell"><label class="check"><input type="checkbox"><span class="box"></span><span class="sr-only">Allow Backlog → In review</span></label></div></td><td><div class="wf-cell"><label class="check"><input type="checkbox"><span class="box"></span><span class="sr-only">Allow Backlog → Awaiting approval</span></label></div></td><td><div class="wf-cell"><label class="check"><input type="checkbox"><span class="box"></span><span class="sr-only">Allow Backlog → Approved</span></label></div></td><td><div class="wf-cell"><label class="check"><input type="checkbox"><span class="box"></span><span class="sr-only">Allow Backlog → Done</span></label></div></td><td><div class="wf-cell"><label class="check"><input type="checkbox" checked><span class="box"></span><span class="sr-only">Allow Backlog → Won’t fix, human only</span></label><span class="ho-b" aria-hidden="true"><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg>human only</span><button class="btn ghost sm" type="button" aria-haspopup="dialog" aria-label="Rules for Backlog → Won’t fix">Rules…</button></div></td></tr>
+<tr><th scope="row">Needs design</th><td><div class="wf-cell"><label class="check"><input type="checkbox"><span class="box"></span><span class="sr-only">Allow Needs design → Backlog</span></label></div></td><td class="self" aria-label="the same state">–</td><td><div class="wf-cell"><label class="check"><input type="checkbox" checked><span class="box"></span><span class="sr-only">Allow Needs design → Ready</span></label><button class="btn ghost sm" type="button" aria-haspopup="dialog" aria-label="Rules for Needs design → Ready">Rules…</button></div></td><td><div class="wf-cell"><label class="check"><input type="checkbox"><span class="box"></span><span class="sr-only">Allow Needs design → Doing</span></label></div></td><td><div class="wf-cell"><label class="check"><input type="checkbox"><span class="box"></span><span class="sr-only">Allow Needs design → In review</span></label></div></td><td><div class="wf-cell"><label class="check"><input type="checkbox"><span class="box"></span><span class="sr-only">Allow Needs design → Awaiting approval</span></label></div></td><td><div class="wf-cell"><label class="check"><input type="checkbox"><span class="box"></span><span class="sr-only">Allow Needs design → Approved</span></label></div></td><td><div class="wf-cell"><label class="check"><input type="checkbox"><span class="box"></span><span class="sr-only">Allow Needs design → Done</span></label></div></td><td><div class="wf-cell"><label class="check"><input type="checkbox"><span class="box"></span><span class="sr-only">Allow Needs design → Won’t fix</span></label></div></td></tr>
+<tr><th scope="row">Ready</th><td><div class="wf-cell"><label class="check"><input type="checkbox"><span class="box"></span><span class="sr-only">Allow Ready → Backlog</span></label></div></td><td><div class="wf-cell"><label class="check"><input type="checkbox"><span class="box"></span><span class="sr-only">Allow Ready → Needs design</span></label></div></td><td class="self" aria-label="the same state">–</td><td><div class="wf-cell"><label class="check"><input type="checkbox" checked><span class="box"></span><span class="sr-only">Allow Ready → Doing</span></label><button class="btn ghost sm" type="button" aria-haspopup="dialog" aria-label="Rules for Ready → Doing">Rules…</button></div></td><td><div class="wf-cell"><label class="check"><input type="checkbox"><span class="box"></span><span class="sr-only">Allow Ready → In review</span></label></div></td><td><div class="wf-cell"><label class="check"><input type="checkbox"><span class="box"></span><span class="sr-only">Allow Ready → Awaiting approval</span></label></div></td><td><div class="wf-cell"><label class="check"><input type="checkbox"><span class="box"></span><span class="sr-only">Allow Ready → Approved</span></label></div></td><td><div class="wf-cell"><label class="check"><input type="checkbox"><span class="box"></span><span class="sr-only">Allow Ready → Done</span></label></div></td><td><div class="wf-cell"><label class="check"><input type="checkbox" checked><span class="box"></span><span class="sr-only">Allow Ready → Won’t fix, human only</span></label><span class="ho-b" aria-hidden="true"><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg>human only</span><button class="btn ghost sm" type="button" aria-haspopup="dialog" aria-label="Rules for Ready → Won’t fix">Rules…</button></div></td></tr>
+<tr><th scope="row">Doing</th><td><div class="wf-cell"><label class="check"><input type="checkbox"><span class="box"></span><span class="sr-only">Allow Doing → Backlog</span></label></div></td><td><div class="wf-cell"><label class="check"><input type="checkbox"><span class="box"></span><span class="sr-only">Allow Doing → Needs design</span></label></div></td><td><div class="wf-cell"><label class="check"><input type="checkbox"><span class="box"></span><span class="sr-only">Allow Doing → Ready</span></label></div></td><td class="self" aria-label="the same state">–</td><td><div class="wf-cell"><label class="check"><input type="checkbox" checked><span class="box"></span><span class="sr-only">Allow Doing → In review</span></label><button class="btn ghost sm" type="button" aria-haspopup="dialog" aria-label="Rules for Doing → In review">Rules…</button></div></td><td><div class="wf-cell"><label class="check"><input type="checkbox"><span class="box"></span><span class="sr-only">Allow Doing → Awaiting approval</span></label></div></td><td><div class="wf-cell"><label class="check"><input type="checkbox"><span class="box"></span><span class="sr-only">Allow Doing → Approved</span></label></div></td><td><div class="wf-cell"><label class="check"><input type="checkbox"><span class="box"></span><span class="sr-only">Allow Doing → Done</span></label></div></td><td><div class="wf-cell"><label class="check"><input type="checkbox" checked><span class="box"></span><span class="sr-only">Allow Doing → Won’t fix, human only</span></label><span class="ho-b" aria-hidden="true"><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg>human only</span><button class="btn ghost sm" type="button" aria-haspopup="dialog" aria-label="Rules for Doing → Won’t fix">Rules…</button></div></td></tr>
+<tr class="sel"><th scope="row">In review</th><td><div class="wf-cell"><label class="check"><input type="checkbox"><span class="box"></span><span class="sr-only">Allow In review → Backlog</span></label></div></td><td><div class="wf-cell"><label class="check"><input type="checkbox"><span class="box"></span><span class="sr-only">Allow In review → Needs design</span></label></div></td><td><div class="wf-cell"><label class="check"><input type="checkbox"><span class="box"></span><span class="sr-only">Allow In review → Ready</span></label></div></td><td><div class="wf-cell"><label class="check"><input type="checkbox" checked><span class="box"></span><span class="sr-only">Allow In review → Doing</span></label><button class="btn ghost sm" type="button" aria-haspopup="dialog" aria-label="Rules for In review → Doing">Rules…</button></div></td><td class="self" aria-label="the same state">–</td><td><div class="wf-cell"><label class="check"><input type="checkbox" checked><span class="box"></span><span class="sr-only">Allow In review → Awaiting approval</span></label><button class="btn ghost sm" type="button" aria-haspopup="dialog" aria-label="Rules for In review → Awaiting approval">Rules…</button></div></td><td><div class="wf-cell"><label class="check"><input type="checkbox"><span class="box"></span><span class="sr-only">Allow In review → Approved</span></label></div></td><td><div class="wf-cell"><label class="check"><input type="checkbox"><span class="box"></span><span class="sr-only">Allow In review → Done</span></label></div></td><td><div class="wf-cell"><label class="check"><input type="checkbox" checked><span class="box"></span><span class="sr-only">Allow In review → Won’t fix, human only</span></label><span class="ho-b" aria-hidden="true"><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg>human only</span><button class="btn ghost sm" type="button" aria-haspopup="dialog" aria-label="Rules for In review → Won’t fix">Rules…</button></div></td></tr>
+<tr><th scope="row">Awaiting approval</th><td><div class="wf-cell"><label class="check"><input type="checkbox"><span class="box"></span><span class="sr-only">Allow Awaiting approval → Backlog</span></label></div></td><td><div class="wf-cell"><label class="check"><input type="checkbox"><span class="box"></span><span class="sr-only">Allow Awaiting approval → Needs design</span></label></div></td><td><div class="wf-cell"><label class="check"><input type="checkbox"><span class="box"></span><span class="sr-only">Allow Awaiting approval → Ready</span></label></div></td><td><div class="wf-cell"><label class="check"><input type="checkbox"><span class="box"></span><span class="sr-only">Allow Awaiting approval → Doing</span></label></div></td><td><div class="wf-cell"><label class="check"><input type="checkbox" checked><span class="box"></span><span class="sr-only">Allow Awaiting approval → In review, human only</span></label><span class="ho-b" aria-hidden="true"><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg>human only</span><button class="btn ghost sm" type="button" aria-haspopup="dialog" aria-label="Rules for Awaiting approval → In review">Rules…</button></div></td><td class="self" aria-label="the same state">–</td><td><div class="wf-cell"><label class="check"><input type="checkbox" checked><span class="box"></span><span class="sr-only">Allow Awaiting approval → Approved, human only</span></label><span class="ho-b" aria-hidden="true"><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg>human only</span><button class="btn ghost sm" type="button" aria-haspopup="dialog" aria-label="Rules for Awaiting approval → Approved">Rules…</button></div></td><td><div class="wf-cell"><label class="check"><input type="checkbox"><span class="box"></span><span class="sr-only">Allow Awaiting approval → Done</span></label></div></td><td><div class="wf-cell"><label class="check"><input type="checkbox" checked><span class="box"></span><span class="sr-only">Allow Awaiting approval → Won’t fix, human only</span></label><span class="ho-b" aria-hidden="true"><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg>human only</span><button class="btn ghost sm" type="button" aria-haspopup="dialog" aria-label="Rules for Awaiting approval → Won’t fix">Rules…</button></div></td></tr>
+<tr><th scope="row">Approved</th><td><div class="wf-cell"><label class="check"><input type="checkbox"><span class="box"></span><span class="sr-only">Allow Approved → Backlog</span></label></div></td><td><div class="wf-cell"><label class="check"><input type="checkbox"><span class="box"></span><span class="sr-only">Allow Approved → Needs design</span></label></div></td><td><div class="wf-cell"><label class="check"><input type="checkbox"><span class="box"></span><span class="sr-only">Allow Approved → Ready</span></label></div></td><td><div class="wf-cell"><label class="check"><input type="checkbox"><span class="box"></span><span class="sr-only">Allow Approved → Doing</span></label></div></td><td><div class="wf-cell"><label class="check"><input type="checkbox"><span class="box"></span><span class="sr-only">Allow Approved → In review</span></label></div></td><td><div class="wf-cell"><label class="check"><input type="checkbox"><span class="box"></span><span class="sr-only">Allow Approved → Awaiting approval</span></label></div></td><td class="self" aria-label="the same state">–</td><td><div class="wf-cell"><label class="check"><input type="checkbox" checked><span class="box"></span><span class="sr-only">Allow Approved → Done, human only</span></label><span class="ho-b" aria-hidden="true"><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg>human only</span><button class="btn ghost sm" type="button" aria-haspopup="dialog" aria-label="Rules for Approved → Done">Rules…</button></div></td><td><div class="wf-cell"><label class="check"><input type="checkbox" checked><span class="box"></span><span class="sr-only">Allow Approved → Won’t fix, human only</span></label><span class="ho-b" aria-hidden="true"><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg>human only</span><button class="btn ghost sm" type="button" aria-haspopup="dialog" aria-label="Rules for Approved → Won’t fix">Rules…</button></div></td></tr>
+<tr><th scope="row">Done</th><td><div class="wf-cell"><label class="check"><input type="checkbox"><span class="box"></span><span class="sr-only">Allow Done → Backlog</span></label></div></td><td><div class="wf-cell"><label class="check"><input type="checkbox"><span class="box"></span><span class="sr-only">Allow Done → Needs design</span></label></div></td><td><div class="wf-cell"><label class="check"><input type="checkbox" checked><span class="box"></span><span class="sr-only">Allow Done → Ready, human only</span></label><span class="ho-b" aria-hidden="true"><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg>human only</span><button class="btn ghost sm" type="button" aria-haspopup="dialog" aria-label="Rules for Done → Ready">Rules…</button></div></td><td><div class="wf-cell"><label class="check"><input type="checkbox"><span class="box"></span><span class="sr-only">Allow Done → Doing</span></label></div></td><td><div class="wf-cell"><label class="check"><input type="checkbox"><span class="box"></span><span class="sr-only">Allow Done → In review</span></label></div></td><td><div class="wf-cell"><label class="check"><input type="checkbox"><span class="box"></span><span class="sr-only">Allow Done → Awaiting approval</span></label></div></td><td><div class="wf-cell"><label class="check"><input type="checkbox"><span class="box"></span><span class="sr-only">Allow Done → Approved</span></label></div></td><td class="self" aria-label="the same state">–</td><td><div class="wf-cell"><label class="check"><input type="checkbox"><span class="box"></span><span class="sr-only">Allow Done → Won’t fix</span></label></div></td></tr>
+<tr><th scope="row">Won’t fix</th><td><div class="wf-cell"><label class="check"><input type="checkbox"><span class="box"></span><span class="sr-only">Allow Won’t fix → Backlog</span></label></div></td><td><div class="wf-cell"><label class="check"><input type="checkbox"><span class="box"></span><span class="sr-only">Allow Won’t fix → Needs design</span></label></div></td><td><div class="wf-cell"><label class="check"><input type="checkbox" checked><span class="box"></span><span class="sr-only">Allow Won’t fix → Ready, human only</span></label><span class="ho-b" aria-hidden="true"><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg>human only</span><button class="btn ghost sm" type="button" aria-haspopup="dialog" aria-label="Rules for Won’t fix → Ready">Rules…</button></div></td><td><div class="wf-cell"><label class="check"><input type="checkbox"><span class="box"></span><span class="sr-only">Allow Won’t fix → Doing</span></label></div></td><td><div class="wf-cell"><label class="check"><input type="checkbox"><span class="box"></span><span class="sr-only">Allow Won’t fix → In review</span></label></div></td><td><div class="wf-cell"><label class="check"><input type="checkbox"><span class="box"></span><span class="sr-only">Allow Won’t fix → Awaiting approval</span></label></div></td><td><div class="wf-cell"><label class="check"><input type="checkbox"><span class="box"></span><span class="sr-only">Allow Won’t fix → Approved</span></label></div></td><td><div class="wf-cell"><label class="check"><input type="checkbox"><span class="box"></span><span class="sr-only">Allow Won’t fix → Done</span></label></div></td><td class="self" aria-label="the same state">–</td></tr>
+</tbody></table></div>
+  </div></div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: the rules of a move">
+  <p class="mock-cap"><b>Rules…</b> on a chip, a cell or an arrow’s target opens the move’s rules in the kit’s dialog: its label, who may make it, and what must hold before it moves. Each change edits the draft; nothing is saved here. <b>A rule several moves share</b> asks first: edit all of them, or split this one off with a copy of the rule. The editor changes only what was touched, so the rest of the config passes through untouched.</p>
+  <div class="screen-frame"><div class="side-by-side">
+    <div class="dialog wide" role="dialog" aria-modal="false" aria-labelledby="rules-h">
+      <div class="dialog-head"><h2 id="rules-h">In review → Awaiting approval</h2><button class="btn ghost btn-icon sm" type="button" aria-label="Close"><svg class="i i-14"><use href="#i-close"/></svg></button></div>
+      <div class="dialog-body">
+        <label class="field"><span class="lbl">Label (optional)</span><input class="input" value="send for approval"><span class="hint">The move’s button says this instead of the state’s name.</span></label>
+        <fieldset><legend>Who may make it</legend>
+          <div class="switch-row"><div class="switch-text"><b>Human only</b><p>Only a person, in the web app. Agents and tokens are refused.</p></div><label class="switch"><input type="checkbox" role="switch" aria-label="Human only"><span class="track"></span>Off</label></div>
+          <div class="field" style="margin-top:10px"><span class="lbl" id="roles-l">Roles that may make it</span><div class="picker" role="group" aria-labelledby="roles-l"><span class="pchip">reviewer<button type="button" aria-label="Remove reviewer"><svg class="i"><use href="#i-close"/></svg></button></span><span class="pchip">implementer<button type="button" aria-label="Remove implementer"><svg class="i"><use href="#i-close"/></svg></button></span><select class="select" aria-label="Add a role"><option>Add a role</option><option>coordinator</option><option>owner</option></select></div><span class="hint">None chosen: anyone who may move tickets.</span></div>
+        </fieldset>
+        <fieldset><legend>Before it moves</legend>
+          <div class="rows">
+            <label class="check"><input type="checkbox"><span class="box"></span><span>A reason, given with the move</span></label>
+            <label class="check"><input type="checkbox"><span class="box"></span><span>The summary edited since it entered In review</span></label>
+            <label class="check"><input type="checkbox"><span class="box"></span><span>A hand-off written</span></label>
+            <label class="check"><input type="checkbox" checked><span class="box"></span><span>A review by someone other than who did the work</span></label>
+            <label class="check"><input type="checkbox" checked><span class="box"></span><span>No open findings: blocker and major</span></label>
+            <label class="check"><input type="checkbox" checked><span class="box"></span><span>Every item done or dropped</span></label>
+            <label class="check"><input type="checkbox" checked><span class="box"></span><span>No open questions</span></label>
+            <label class="check"><input type="checkbox" checked><span class="box"></span><span>No open waits <span class="k">(a person may move anyway, on the record)</span></span></label>
+          </div>
+        </fieldset>
+      </div>
+      <div class="dialog-foot"><button class="btn" type="button">Cancel</button><button class="btn primary" type="button">Apply</button></div>
+    </div>
+    <div class="dialog" role="dialog" aria-modal="false" aria-labelledby="shared-h">
+      <div class="dialog-head"><h2 id="shared-h">A rule 6 moves share</h2><button class="btn ghost btn-icon sm" type="button" aria-label="Close"><svg class="i i-14"><use href="#i-close"/></svg></button></div>
+      <div class="dialog-body">
+        <p>In review → Won’t fix shares its rule with the moves into Won’t fix from Backlog, Ready, Doing, Awaiting approval and Approved.</p>
+        <fieldset><legend>Change</legend>
+          <label class="opt-row"><input type="radio" name="shared" checked><b>Edit all 6</b><span class="s">One rule, as now: what you change applies to every move into Won’t fix.</span></label>
+          <label class="opt-row"><input type="radio" name="shared"><b>Split this one</b><span class="s">In review → Won’t fix gets its own copy of the rule; the other 5 keep theirs.</span></label>
+        </fieldset>
+      </div>
+      <div class="dialog-foot"><button class="btn" type="button">Cancel</button><button class="btn primary" type="button">Continue</button></div>
+    </div>
+  </div></div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: the Required fields tab">
+  <p class="mock-cap"><b>Required fields:</b> per state, the fields a ticket needs to enter it, in the kit’s Picker. Tickets already there are never moved or refused; when a change adds a field to a state that holds tickets, the row says how many will show “fields missing” until someone fills it. A state with none says so in the Picker’s place. This tab shows a draft of its own on version 12, in which summary.next_step, marked new, is added to In review; its review is drawn next.</p>
+  <div class="screen-frame"><div class="page">
+    <div class="tabs wf-tabs" role="tablist" aria-label="Edit the workflow (Required fields)">
+      <button class="tab" role="tab" type="button" aria-selected="false">States and columns</button>
+      <button class="tab" role="tab" type="button" aria-selected="false">Moves</button>
+      <button class="tab" role="tab" type="button" aria-selected="true">Required fields</button>
+      <button class="tab" role="tab" type="button" aria-selected="false">Authority</button>
+    </div>
+    <p class="wf-explain">A ticket must have these filled to enter the state. The summary’s fields and the workspace’s fields can be chosen; new fields are defined on Advanced.</p>
+    <div class="wf-scroll"><table class="wf-table">
+      <thead><tr><th scope="col">State</th><th scope="col">Required to enter</th><th scope="col">Effect of your change</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Backlog</th><td><div class="picker"><span class="muted">None</span><select class="select" aria-label="Add a required field to Backlog"><option>Add a field</option></select></div></td><td></td></tr>
+        <tr><th scope="row">Needs design</th><td><div class="picker"><span class="muted">None</span><select class="select" aria-label="Add a required field to Needs design"><option>Add a field</option></select></div></td><td></td></tr>
+        <tr><th scope="row">Ready</th><td><div class="picker"><span class="pchip">summary.goal<button type="button" aria-label="Stop requiring summary.goal in Ready"><svg class="i"><use href="#i-close"/></svg></button></span><select class="select" aria-label="Add a required field to Ready"><option>Add a field</option></select></div></td><td></td></tr>
+        <tr><th scope="row">Doing</th><td><div class="picker"><span class="muted">None</span><select class="select" aria-label="Add a required field to Doing"><option>Add a field</option></select></div></td><td></td></tr>
+        <tr class="sel"><th scope="row">In review</th><td><div class="picker"><span class="pchip">head_revision<button type="button" aria-label="Stop requiring head_revision in In review"><svg class="i"><use href="#i-close"/></svg></button></span><span class="pchip">verification<button type="button" aria-label="Stop requiring verification in In review"><svg class="i"><use href="#i-close"/></svg></button></span><span class="pchip">summary.next_step<button type="button" aria-label="Stop requiring summary.next_step in In review"><svg class="i"><use href="#i-close"/></svg></button></span><span class="badge">new</span><select class="select" aria-label="Add a required field to In review"><option>Add a field</option></select></div></td><td><span class="effect cost"><svg class="i"><use href="#i-warning"/></svg>2 tickets will show fields missing: PA-9, PA-10</span></td></tr>
+        <tr><th scope="row">Awaiting approval</th><td><div class="picker"><span class="muted">None</span><select class="select" aria-label="Add a required field to Awaiting approval"><option>Add a field</option></select></div></td><td></td></tr>
+        <tr><th scope="row">Approved</th><td><div class="picker"><span class="muted">None</span><select class="select" aria-label="Add a required field to Approved"><option>Add a field</option></select></div></td><td></td></tr>
+        <tr><th scope="row">Done</th><td><div class="picker"><span class="pchip">merged_revision<button type="button" aria-label="Stop requiring merged_revision in Done"><svg class="i"><use href="#i-close"/></svg></button></span><select class="select" aria-label="Add a required field to Done"><option>Add a field</option></select></div></td><td></td></tr>
+        <tr><th scope="row">Won’t fix</th><td><div class="picker"><span class="pchip">wont_fix_reason<button type="button" aria-label="Stop requiring wont_fix_reason in Won’t fix"><svg class="i"><use href="#i-close"/></svg></button></span><select class="select" aria-label="Add a required field to Won’t fix"><option>Add a field</option></select></div></td><td></td></tr>
+      </tbody>
+    </table></div>
+  </div></div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: the review of a required field">
+  <p class="mock-cap"><b>A required field’s review</b> says what the save does to tickets before anything is saved: here, the Required fields tab’s draft on version 12, where In review now asks for summary.next_step. Its 2 tickets stay where they are and show “fields missing” until someone fills it; nothing moves or is refused. A required field is a change the confirm follows (R169), so the primary is Save…, and the confirm says the same words.</p>
+  <div class="screen-frame frame-sheet fs-short">
+    <div class="page" aria-hidden="true">
+      <h1 class="h1-like">Workflow</h1>
+      <div class="wf-bar"><p class="wf-bar-text"><b>1 change</b></p><button class="btn primary" type="button" tabindex="-1">Review and save</button></div>
+    </div>
+    <div class="scrim"></div>
+    <aside class="sheet review" role="dialog" aria-modal="true" aria-labelledby="rf-h">
+      <header class="sheet-head"><span class="rv-ws">Project A · workflow version 12</span><h2 id="rf-h">Review your changes</h2><button class="btn ghost btn-icon close" type="button" aria-label="Close the review"><svg class="i"><use href="#i-close"/></svg></button></header>
+      <div class="sheet-body">
+        <section aria-labelledby="rf-ch"><h3 class="rv-h" id="rf-ch">Changes · 1</h3>
+          <ul class="diff">
+            <li><span class="dmark" aria-hidden="true">~</span><span><span class="sr-only">Changed: </span><b>In review</b> requires summary.next_step</span><span class="dsub">Beside head_revision and verification</span></li>
+          </ul>
+        </section>
+        <section aria-labelledby="rf-fx"><h3 class="rv-h" id="rf-fx">What it does to tickets</h3>
+          <ul class="fx"><li><svg class="i"><use href="#i-warning"/></svg><span><a class="key" href="#">PA-9</a> and <a class="key" href="#">PA-10</a> will show fields missing: summary.next_step, until someone fills it. Nothing moves or is refused.</span></li></ul>
+        </section>
+      </div>
+      <div class="sendbar"><div class="send-row"><div class="send-text"><b>1 change, no ticket moves</b><span>Saved as version 13, as yours</span></div><button class="btn" type="button">Back to editing</button><button class="btn primary" type="button" aria-haspopup="dialog">Save…</button></div></div>
+    </aside>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: the Authority tab">
+  <p class="mock-cap"><b>Authority,</b> the editor’s last tab and its first cut line (R73): 2b’s authority table made editable. The kinds, strictest first, reorder with the same Move up and Move down as the states; who may answer each, and the raise rules, are the kit’s Picker and Select, each with its Add. Answers need the web app is 2b’s switch. Others may answer is shown read only, with its value and a way to Config: Config’s switch, under Decision authority, is its one control (R86). A change applies from the next answer; answers already given keep the authority they had.</p>
+  <div class="screen-frame"><div class="page">
+    <div class="tabs wf-tabs" role="tablist" aria-label="Edit the workflow (Authority)">
+      <button class="tab" role="tab" type="button" aria-selected="false">States and columns</button>
+      <button class="tab" role="tab" type="button" aria-selected="false">Moves</button>
+      <button class="tab" role="tab" type="button" aria-selected="false">Required fields</button>
+      <button class="tab" role="tab" type="button" aria-selected="true">Authority</button>
+    </div>
+    <p class="wf-explain">Who answers each kind of decision, strictest first. The map above is not part of this tab.</p>
+    <div class="wf-scroll"><table class="wf-table">
+      <thead><tr><th scope="col"><span class="sr-only">Order</span></th><th scope="col">Kind</th><th scope="col">Who may answer</th><th scope="col">Delegable</th><th scope="col">Default may apply</th><th scope="col">Earliest deadline</th><th scope="col">Ratification</th></tr></thead>
+      <tbody>
+        <tr><td><span class="wf-order"><button class="btn ghost sm btn-icon" type="button" aria-label="Move reversal up" aria-keyshortcuts="Alt+ArrowUp" disabled><svg class="i i-14"><use href="#i-chev-up"/></svg></button><button class="btn ghost sm btn-icon" type="button" aria-label="Move reversal down" aria-keyshortcuts="Alt+ArrowDown"><svg class="i i-14"><use href="#i-chev-down"/></svg></button></span></td><th scope="row">reversal</th><td><div class="picker"><span class="pchip">role owner<button type="button" aria-label="Remove role owner"><svg class="i"><use href="#i-close"/></svg></button></span><select class="select" aria-label="Add who may answer reversal"><option>Add</option></select></div></td><td><label class="switch"><input type="checkbox" role="switch" aria-label="reversal delegable"><span class="track"></span>No</label></td><td>no: it escalates</td><td>any</td><td><select class="select" aria-label="Ratification of reversal"><option>none</option></select></td></tr>
+        <tr><td><span class="wf-order"><button class="btn ghost sm btn-icon" type="button" aria-label="Move product-direction up" aria-keyshortcuts="Alt+ArrowUp"><svg class="i i-14"><use href="#i-chev-up"/></svg></button><button class="btn ghost sm btn-icon" type="button" aria-label="Move product-direction down" aria-keyshortcuts="Alt+ArrowDown"><svg class="i i-14"><use href="#i-chev-down"/></svg></button></span></td><th scope="row">product-direction</th><td><div class="picker"><span class="pchip">role owner<button type="button" aria-label="Remove role owner"><svg class="i"><use href="#i-close"/></svg></button></span><select class="select" aria-label="Add who may answer product-direction"><option>Add</option></select></div></td><td><label class="switch"><input type="checkbox" role="switch" checked aria-label="product-direction delegable"><span class="track"></span>Yes</label></td><td>no: it escalates</td><td>any</td><td><select class="select" aria-label="Ratification of product-direction"><option>none</option></select></td></tr>
+        <tr><td><span class="wf-order"><button class="btn ghost sm btn-icon" type="button" aria-label="Move merge up" aria-keyshortcuts="Alt+ArrowUp"><svg class="i i-14"><use href="#i-chev-up"/></svg></button><button class="btn ghost sm btn-icon" type="button" aria-label="Move merge down" aria-keyshortcuts="Alt+ArrowDown"><svg class="i i-14"><use href="#i-chev-down"/></svg></button></span></td><th scope="row">merge</th><td><div class="picker"><span class="pchip">any human<button type="button" aria-label="Remove any human"><svg class="i"><use href="#i-close"/></svg></button></span><select class="select" aria-label="Add who may answer merge"><option>Add</option></select></div></td><td><label class="switch"><input type="checkbox" role="switch" aria-label="merge delegable"><span class="track"></span>No</label></td><td>no: it escalates</td><td>any</td><td><select class="select" aria-label="Ratification of merge"><option>none</option></select></td></tr>
+        <tr><td><span class="wf-order"><button class="btn ghost sm btn-icon" type="button" aria-label="Move scope up" aria-keyshortcuts="Alt+ArrowUp"><svg class="i i-14"><use href="#i-chev-up"/></svg></button><button class="btn ghost sm btn-icon" type="button" aria-label="Move scope down" aria-keyshortcuts="Alt+ArrowDown"><svg class="i i-14"><use href="#i-chev-down"/></svg></button></span></td><th scope="row">scope</th><td><div class="picker"><span class="pchip">any human<button type="button" aria-label="Remove any human"><svg class="i"><use href="#i-close"/></svg></button></span><select class="select" aria-label="Add who may answer scope"><option>Add</option></select></div></td><td><label class="switch"><input type="checkbox" role="switch" checked aria-label="scope delegable"><span class="track"></span>Yes</label></td><td>no: it escalates</td><td>any</td><td><select class="select" aria-label="Ratification of scope"><option>none</option></select></td></tr>
+        <tr><td><span class="wf-order"><button class="btn ghost sm btn-icon" type="button" aria-label="Move process up" aria-keyshortcuts="Alt+ArrowUp"><svg class="i i-14"><use href="#i-chev-up"/></svg></button><button class="btn ghost sm btn-icon" type="button" aria-label="Move process down" aria-keyshortcuts="Alt+ArrowDown"><svg class="i i-14"><use href="#i-chev-down"/></svg></button></span></td><th scope="row">process</th><td><div class="picker"><span class="pchip">any human<button type="button" aria-label="Remove any human"><svg class="i"><use href="#i-close"/></svg></button></span><span class="pchip">role coordinator<button type="button" aria-label="Remove role coordinator"><svg class="i"><use href="#i-close"/></svg></button></span><select class="select" aria-label="Add who may answer process"><option>Add</option></select></div></td><td><label class="switch"><input type="checkbox" role="switch" aria-label="process delegable"><span class="track"></span>No</label></td><td>yes, where agents may answer</td><td>1 day</td><td><select class="select" aria-label="Ratification of process"><option>required</option></select></td></tr>
+        <tr><td><span class="wf-order"><button class="btn ghost sm btn-icon" type="button" aria-label="Move technical up" aria-keyshortcuts="Alt+ArrowUp"><svg class="i i-14"><use href="#i-chev-up"/></svg></button><button class="btn ghost sm btn-icon" type="button" aria-label="Move technical down" aria-keyshortcuts="Alt+ArrowDown" disabled><svg class="i i-14"><use href="#i-chev-down"/></svg></button></span></td><th scope="row">technical</th><td><div class="picker"><span class="pchip">anyone<button type="button" aria-label="Remove anyone"><svg class="i"><use href="#i-close"/></svg></button></span><select class="select" aria-label="Add who may answer technical"><option>Add</option></select></div></td><td><label class="switch"><input type="checkbox" role="switch" checked aria-label="technical delegable"><span class="track"></span>Yes</label></td><td>yes, where agents may answer</td><td>4 hours</td><td><select class="select" aria-label="Ratification of technical"><option>on request</option></select></td></tr>
+      </tbody>
+    </table></div>
+    <div class="stack-v" style="margin-top:16px;max-width:760px">
+      <div class="field"><span class="lbl" id="ak-l">Kinds agents may raise, besides the humans-only ones</span><div class="picker" role="group" aria-labelledby="ak-l"><span class="pchip">technical<button type="button" aria-label="Remove technical"><svg class="i"><use href="#i-close"/></svg></button></span><span class="pchip">process<button type="button" aria-label="Remove process"><svg class="i"><use href="#i-close"/></svg></button></span><select class="select" aria-label="Add a kind"><option>Add a kind</option></select></div></div>
+      <label class="field"><span class="lbl">Any other kind an agent sends is stored as</span><select class="select" style="width:auto;align-self:flex-start"><option>scope</option></select></label>
+      <div class="switch-row"><div class="switch-text"><b>Others may answer: On</b><p>A request addressed to one person may be answered by another whose authority covers its kind. Read only here: it is set in Config, under Decision authority.</p></div><a class="btn sm" href="#">Open Config</a></div>
+      <div class="switch-row"><div class="switch-text"><b>Answers need the web app</b><p>People answer from a web session. Off: also from a personal token with the decide permission, and such answers are not human-backed.</p></div><label class="switch"><input type="checkbox" role="switch" checked aria-label="Answers need the web app"><span class="track"></span>On</label></div>
+    </div>
+  </div></div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: removing a state that holds tickets">
+  <p class="mock-cap"><b>Remove… on a state that holds tickets</b> asks where they go, in the kit’s dialog. It offers only the states In review moves to, Doing and Awaiting approval: never Done or Won’t fix, since a remove never closes a ticket (R31), and never a state reached by an approving move, such as Approved, since a map moves tickets but never approves one (R64). The choice writes the draft’s map; nothing moves until you save, and then each ticket’s move is recorded as yours. A state with no tickets is removed with no question, and the bar counts it.</p>
+  <div class="screen-frame frame-dialog">
+    <div class="page" aria-hidden="true">
+      <section class="panel wf-panel"><div class="panel-head"><h2 class="h2-like">Columns and moves</h2></div><div class="wf-map"><div class="wf-lane" role="group" aria-label="The board’s columns, in board order; select one to see and change its moves" data-sel="in-review" data-moves="backlog>needs-design+; needs-design>ready+; backlog>ready; ready>in-progress; in-progress>in-review; in-review>in-progress; in-review>awaiting-approval; awaiting-approval>approved!; awaiting-approval>in-review!; approved>done!; backlog,ready,in-progress,in-review,awaiting-approval,approved>wont-fix!; done,wont-fix>ready!">
+      <button class="wf-col" data-key="backlog" type="button" aria-pressed="false" aria-label="Backlog, 4 tickets"><span class="wf-name"><svg class="shape c-backlog" aria-hidden="true"><use href="#s-backlog"/></svg><span>Backlog</span></span><span class="wf-key">backlog</span><span class="wf-meta"><span>4 tickets</span></span></button>
+      <button class="wf-col new" data-key="needs-design" type="button" aria-pressed="false" aria-label="Needs design, no tickets"><span class="wf-name"><svg class="shape c-backlog" aria-hidden="true"><use href="#s-backlog"/></svg><span>Needs design</span></span><span class="wf-key">needs-design</span><span class="wf-meta"><span>no tickets</span></span><span class="badge">new</span></button>
+      <button class="wf-col" data-key="ready" type="button" aria-pressed="false" aria-label="Ready, 3 tickets"><span class="wf-name"><svg class="shape c-ready" aria-hidden="true"><use href="#s-ready"/></svg><span>Ready</span></span><span class="wf-key">ready</span><span class="wf-meta"><span>3 tickets</span></span></button>
+      <button class="wf-col to" data-key="in-progress" type="button" aria-pressed="false" aria-label="Doing, 3 tickets, limit 3"><span class="wf-name"><svg class="shape c-active" aria-hidden="true"><use href="#s-active"/></svg><span>Doing</span></span><span class="wf-key">in-progress</span><span class="wf-meta"><span>3 tickets</span><span>limit 3</span></span></button>
+      <button class="wf-col" data-key="in-review" type="button" aria-pressed="true" aria-label="In review, 2 tickets, limit 4"><span class="wf-name"><svg class="shape c-review" aria-hidden="true"><use href="#s-review"/></svg><span>In review</span></span><span class="wf-key">in-review</span><span class="wf-meta"><span>2 tickets</span><span>limit 4</span></span></button>
+      <button class="wf-col to" data-key="awaiting-approval" type="button" aria-pressed="false" aria-label="Awaiting approval, 7 tickets, waits for a person’s approval"><span class="wf-name"><svg class="shape c-review" aria-hidden="true"><use href="#s-review"/></svg><span>Awaiting approval</span></span><span class="wf-key">awaiting-approval</span><span class="wf-meta"><span>7 tickets</span><span><svg class="i" aria-hidden="true"><use href="#i-shield"/></svg>approval</span></span></button>
+      <button class="wf-col" data-key="approved" type="button" aria-pressed="false" aria-label="Approved, 1 ticket"><span class="wf-name"><svg class="shape c-review" aria-hidden="true"><use href="#s-review"/></svg><span>Approved</span></span><span class="wf-key">approved</span><span class="wf-meta"><span>1 ticket</span></span></button>
+      <button class="wf-col" data-key="done" type="button" aria-pressed="false" aria-label="Done, 38 tickets"><span class="wf-name"><svg class="shape c-done" aria-hidden="true"><use href="#s-done"/></svg><span>Done</span></span><span class="wf-key">done</span><span class="wf-meta"><span>38 tickets</span></span></button>
+      <button class="wf-col to" data-key="wont-fix" type="button" aria-pressed="false" aria-label="Won’t fix, 5 tickets"><span class="wf-name"><svg class="shape c-closed" aria-hidden="true"><use href="#s-closed"/></svg><span>Won’t fix</span></span><span class="wf-key">wont-fix</span><span class="wf-meta"><span>5 tickets</span></span></button>
+    </div></div></section>
+    </div>
+    <div class="scrim"></div>
+    <div class="dialog-layer">
+      <div class="dialog wide" role="dialog" aria-modal="true" aria-labelledby="rm-h">
+        <div class="dialog-head"><h2 id="rm-h">Remove In review?</h2><button class="btn ghost btn-icon sm" type="button" aria-label="Close"><svg class="i i-14"><use href="#i-close"/></svg></button></div>
+        <div class="dialog-body">
+          <p><b>2 tickets are in In review</b> (PA-9, PA-10). Move them to…</p>
+          <fieldset><legend>Where In review moves them today</legend>
+            <label class="opt-row"><input type="radio" name="map" checked><b>Doing</b><span class="s">Doing will hold 5, over its limit of 3.</span></label>
+            <label class="opt-row"><input type="radio" name="map"><b>Awaiting approval</b><span class="s">Each gets an approval wait: they wait for a person.</span></label>
+          </fieldset>
+          <p class="muted" style="margin-top:12px">Only the states In review moves to are offered. Done and Won’t fix are not: removing a state never closes a ticket. Nor is a state only an approval reaches: moving them never approves them. In review’s 5 moves go with it: its own 4, and In review → Won’t fix, which leaves the rule the other 5 moves into Won’t fix keep.</p>
+        </div>
+        <div class="dialog-foot"><button class="btn" type="button">Keep In review</button><button class="btn primary" type="button">Remove, move them to Doing</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: problems that stop a save">
+  <p class="mock-cap"><b>Problems that stop a save,</b> in a draft other than the review’s (7 changes). Each edit is checked after 400 ms, the way a save would be. A problem is drawn on its column and its row, in the danger’s tone, with what is wrong and how to fix it; the bar counts them and goes to the first. Review and save still opens the review, where Save stays off until none is left. Warnings (a column over its limit, a state no move reaches) never stop a save.</p>
+  <div class="screen-frame"><div class="page">
+    <section class="panel wf-panel" aria-label="Columns and moves, with problems"><div class="wf-map"><div class="wf-lane" role="group" aria-label="The board’s columns, two with a problem" data-sel="ready" data-moves="backlog>needs-design+; needs-design>ready+; backlog>ready; ready>in-progress; in-progress>in-review; in-review>in-progress; in-review>awaiting-approval; awaiting-approval>approved!; awaiting-approval>in-review!; approved>done!; backlog,ready,in-progress,in-review,awaiting-approval,approved>wont-fix!; done,wont-fix>ready!">
+      <button class="wf-col" data-key="backlog" type="button" aria-pressed="false" aria-label="Backlog, 4 tickets"><span class="wf-name"><svg class="shape c-backlog" aria-hidden="true"><use href="#s-backlog"/></svg><span>Backlog</span></span><span class="wf-key">backlog</span><span class="wf-meta"><span>4 tickets</span></span></button>
+      <button class="wf-col new" data-key="needs-design" type="button" aria-pressed="false" aria-label="Needs design, no tickets"><span class="wf-name"><svg class="shape c-backlog" aria-hidden="true"><use href="#s-backlog"/></svg><span>Needs design</span></span><span class="wf-key">needs-design</span><span class="wf-meta"><span>no tickets</span></span><span class="badge">new</span></button>
+      <button class="wf-col bad" data-key="ready" type="button" aria-pressed="true" aria-label="Ready, 3 tickets, waits for a person’s approval"><span class="wf-name"><svg class="shape c-ready" aria-hidden="true"><use href="#s-ready"/></svg><span>Ready</span></span><span class="wf-key">ready</span><span class="wf-meta"><span>3 tickets</span><span><svg class="i" aria-hidden="true"><use href="#i-shield"/></svg>approval</span></span></button>
+      <button class="wf-col to bad" data-key="in-progress" type="button" aria-pressed="false" aria-label="Doing, 3 tickets, limit 3"><span class="wf-name"><svg class="shape c-done" aria-hidden="true"><use href="#s-done"/></svg><span>Doing</span></span><span class="wf-key">in-progress</span><span class="wf-meta"><span>3 tickets</span><span>limit 3</span></span></button>
+      <button class="wf-col" data-key="in-review" type="button" aria-pressed="false" aria-label="In review, 2 tickets, limit 4"><span class="wf-name"><svg class="shape c-review" aria-hidden="true"><use href="#s-review"/></svg><span>In review</span></span><span class="wf-key">in-review</span><span class="wf-meta"><span>2 tickets</span><span>limit 4</span></span></button>
+      <button class="wf-col" data-key="awaiting-approval" type="button" aria-pressed="false" aria-label="Awaiting approval, 7 tickets, waits for a person’s approval"><span class="wf-name"><svg class="shape c-review" aria-hidden="true"><use href="#s-review"/></svg><span>Awaiting approval</span></span><span class="wf-key">awaiting-approval</span><span class="wf-meta"><span>7 tickets</span><span><svg class="i" aria-hidden="true"><use href="#i-shield"/></svg>approval</span></span></button>
+      <button class="wf-col" data-key="approved" type="button" aria-pressed="false" aria-label="Approved, 1 ticket"><span class="wf-name"><svg class="shape c-review" aria-hidden="true"><use href="#s-review"/></svg><span>Approved</span></span><span class="wf-key">approved</span><span class="wf-meta"><span>1 ticket</span></span></button>
+      <button class="wf-col" data-key="done" type="button" aria-pressed="false" aria-label="Done, 38 tickets"><span class="wf-name"><svg class="shape c-done" aria-hidden="true"><use href="#s-done"/></svg><span>Done</span></span><span class="wf-key">done</span><span class="wf-meta"><span>38 tickets</span></span></button>
+      <button class="wf-col to" data-key="wont-fix" type="button" aria-pressed="false" aria-label="Won’t fix, 5 tickets"><span class="wf-name"><svg class="shape c-closed" aria-hidden="true"><use href="#s-closed"/></svg><span>Won’t fix</span></span><span class="wf-key">wont-fix</span><span class="wf-meta"><span>5 tickets</span></span></button>
+    </div></div></section>
+    <div class="wf-scroll"><table class="wf-table">
+      <thead><tr><th scope="col">Display name</th><th scope="col">Key</th><th scope="col">Category</th><th scope="col">WIP limit</th><th scope="col">Awaits a human</th><th scope="col">Tickets</th></tr></thead>
+      <tbody>
+        <tr class="bad"><td><input class="input" aria-label="Display name of ready" value="Ready"></td><td><span class="keychip"><svg class="i"><use href="#i-lock"/></svg>ready</span></td><td><select class="select" aria-label="Category of Ready"><option>ready</option></select></td><td><input class="input num" aria-label="WIP limit of Ready" placeholder="none"></td><td><label class="switch"><input type="checkbox" role="switch" checked aria-label="Ready awaits a human" aria-invalid="true" aria-describedby="p-ready"><span class="track"></span>On</label></td><td>3</td></tr>
+        <tr class="bad problem"><td colspan="6"><div class="notice danger" id="p-ready"><svg class="i"><use href="#i-warning"/></svg><div class="notice-body"><p>Ready waits for a person, but no human-only move leads from Ready to an open state (Won’t fix closes a ticket), so its 3 tickets could never be approved.</p><p class="fix">Make a move from Ready to an open state human only, or turn Awaits a human off.</p><div class="end"><button class="btn sm" type="button">Ready’s moves</button></div><details><summary>Details</summary>approval_no_exit</details></div></div></td></tr>
+        <tr class="bad"><td><input class="input" aria-label="Display name of in-progress" value="Doing"></td><td><span class="keychip"><svg class="i"><use href="#i-lock"/></svg>in-progress</span></td><td><select class="select" aria-label="Category of Doing" aria-invalid="true" aria-describedby="p-doing"><option>done</option></select></td><td><input class="input num" aria-label="WIP limit of Doing" value="3"></td><td><label class="switch"><input type="checkbox" role="switch" aria-label="Doing awaits a human"><span class="track"></span>Off</label></td><td>3</td></tr>
+        <tr class="bad problem"><td colspan="6"><div class="notice danger" id="p-doing"><svg class="i"><use href="#i-warning"/></svg><div class="notice-body"><p>Doing holds 3 tickets, and the done category would close them.</p><p class="fix">Keep Doing open (active), or move its tickets out first.</p><details><summary>Details</summary>category_in_use</details></div></div></td></tr>
+      </tbody>
+    </table></div>
+    <div class="wf-bar" role="region" aria-label="Your changes, with problems">
+      <p class="wf-bar-text"><b>7 changes</b> · <span class="bad">2 problems stop the save</span></p>
+      <button class="btn ghost" type="button">Go to the first</button>
+      <button class="btn primary" type="button" aria-haspopup="dialog">Review and save</button>
+    </div>
+  </div></div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: the review">
+  <p class="mock-cap"><b>Review and save</b> opens the review in a sheet: the changes, each marked +, − or ~ in words, keyed by the state or move; then what the save does to tickets, with their keys; then the warnings. Here In review has been removed, its tickets mapped to Doing, and the way on to Awaiting approval added back. <b>How changes are counted:</b> one change per state or move added, removed or changed; a removed state’s moves are listed under it and not counted again, and a rule several moves share counts once. The bar’s 5 changes above came before In review was removed; the removal and the two moves that replace it make 8, which the sheet’s heading, its footer and the phone’s review all say. Save… is the sheet’s one primary, with an ellipsis because this save removes a state and moves tickets, so a confirm follows; it is off while a problem stands, and each problem links to its row.</p>
+  <div class="screen-frame frame-sheet">
+    <div class="page" aria-hidden="true"><section class="panel wf-panel"><div class="panel-head"><h2 class="h2-like">Columns and moves</h2></div><div class="wf-map"><div class="wf-lane" role="group" aria-label="The board’s columns after removing In review" data-sel="" data-moves="backlog>needs-design+; needs-design>ready+; backlog>ready; ready>in-progress; in-progress>in-review-; in-review>in-progress-; in-review>awaiting-approval-; in-progress>awaiting-approval+; awaiting-approval>approved!; awaiting-approval>in-review!-; awaiting-approval>in-progress!+; approved>done!; backlog,ready,in-progress,awaiting-approval,approved>wont-fix!; done,wont-fix>ready!">
+      <button class="wf-col" data-key="backlog" type="button" aria-pressed="false" aria-label="Backlog, 4 tickets"><span class="wf-name"><svg class="shape c-backlog" aria-hidden="true"><use href="#s-backlog"/></svg><span>Backlog</span></span><span class="wf-key">backlog</span><span class="wf-meta"><span>4 tickets</span></span></button>
+      <button class="wf-col new" data-key="needs-design" type="button" aria-pressed="false" aria-label="Needs design, no tickets"><span class="wf-name"><svg class="shape c-backlog" aria-hidden="true"><use href="#s-backlog"/></svg><span>Needs design</span></span><span class="wf-key">needs-design</span><span class="wf-meta"><span>no tickets</span></span><span class="badge">new</span></button>
+      <button class="wf-col" data-key="ready" type="button" aria-pressed="false" aria-label="Ready, 3 tickets"><span class="wf-name"><svg class="shape c-ready" aria-hidden="true"><use href="#s-ready"/></svg><span>Ready</span></span><span class="wf-key">ready</span><span class="wf-meta"><span>3 tickets</span></span></button>
+      <button class="wf-col" data-key="in-progress" type="button" aria-pressed="false" aria-label="Doing, 5 tickets, over limit 3"><span class="wf-name"><svg class="shape c-active" aria-hidden="true"><use href="#s-active"/></svg><span>Doing</span></span><span class="wf-key">in-progress</span><span class="wf-meta"><span>5 tickets</span><span class="over">over limit 3</span></span></button>
+      <button class="wf-col gone" data-key="in-review" type="button" aria-pressed="false" aria-label="In review, 2 tickets go to Doing"><span class="wf-name"><svg class="shape c-review" aria-hidden="true"><use href="#s-review"/></svg><span>In review</span></span><span class="wf-key">in-review</span><span class="wf-meta"><span>2 tickets go to Doing</span></span><span class="badge">removed</span></button>
+      <button class="wf-col" data-key="awaiting-approval" type="button" aria-pressed="false" aria-label="Awaiting approval, 7 tickets, waits for a person’s approval"><span class="wf-name"><svg class="shape c-review" aria-hidden="true"><use href="#s-review"/></svg><span>Awaiting approval</span></span><span class="wf-key">awaiting-approval</span><span class="wf-meta"><span>7 tickets</span><span><svg class="i" aria-hidden="true"><use href="#i-shield"/></svg>approval</span></span></button>
+      <button class="wf-col" data-key="approved" type="button" aria-pressed="false" aria-label="Approved, 1 ticket"><span class="wf-name"><svg class="shape c-review" aria-hidden="true"><use href="#s-review"/></svg><span>Approved</span></span><span class="wf-key">approved</span><span class="wf-meta"><span>1 ticket</span></span></button>
+      <button class="wf-col" data-key="done" type="button" aria-pressed="false" aria-label="Done, 38 tickets"><span class="wf-name"><svg class="shape c-done" aria-hidden="true"><use href="#s-done"/></svg><span>Done</span></span><span class="wf-key">done</span><span class="wf-meta"><span>38 tickets</span></span></button>
+      <button class="wf-col" data-key="wont-fix" type="button" aria-pressed="false" aria-label="Won’t fix, 5 tickets"><span class="wf-name"><svg class="shape c-closed" aria-hidden="true"><use href="#s-closed"/></svg><span>Won’t fix</span></span><span class="wf-key">wont-fix</span><span class="wf-meta"><span>5 tickets</span></span></button>
+    </div></div></section></div>
+    <div class="scrim"></div>
+    <aside class="sheet review" role="dialog" aria-modal="true" aria-labelledby="rv-h">
+      <header class="sheet-head"><span class="rv-ws">Project A · workflow version 12</span><h2 id="rv-h">Review your changes</h2><button class="btn ghost btn-icon close" type="button" aria-label="Close the review"><svg class="i"><use href="#i-close"/></svg></button></header>
+      <div class="sheet-body">
+        <section aria-labelledby="ch-h"><h3 class="rv-h" id="ch-h">Changes · 8</h3>
+          <ul class="diff">
+            <li><span class="dmark" aria-hidden="true">+</span><span><span class="sr-only">Added: </span>State <b>Needs design</b>, after Backlog</span><span class="dsub"><span class="keychip">needs-design</span> · backlog category</span></li>
+            <li><span class="dmark" aria-hidden="true">+</span><span><span class="sr-only">Added: </span>Move Backlog → Needs design</span><span class="dsub">No rules</span></li>
+            <li><span class="dmark" aria-hidden="true">+</span><span><span class="sr-only">Added: </span>Move Needs design → Ready</span><span class="dsub">No rules</span></li>
+            <li><span class="dmark" aria-hidden="true">~</span><span><span class="sr-only">Changed: </span><b>In progress</b> is shown as <b>Doing</b></span><span class="dsub">Its key stays <span class="keychip">in-progress</span>; no ticket moves</span></li>
+            <li><span class="dmark" aria-hidden="true">~</span><span><span class="sr-only">Changed: </span>Move Approved → Done is human only</span><span class="dsub">Agents may no longer make it</span></li>
+            <li><span class="dmark" aria-hidden="true">−</span><span><span class="sr-only">Removed: </span>State <b>In review</b>, its 2 tickets to Doing</span><span class="dsub">With its 5 moves: Doing ⇄ In review, In review → Awaiting approval, Awaiting approval → In review, and In review → Won’t fix, which leaves the rule the other 5 moves into Won’t fix keep</span></li>
+            <li><span class="dmark" aria-hidden="true">+</span><span><span class="sr-only">Added: </span>Move Doing → Awaiting approval</span><span class="dsub">In review → Awaiting approval’s rules, copied</span></li>
+            <li><span class="dmark" aria-hidden="true">+</span><span><span class="sr-only">Added: </span>Move Awaiting approval → Doing, human only</span><span class="dsub">Label: send back</span></li>
+          </ul>
+        </section>
+        <section aria-labelledby="fx-h"><h3 class="rv-h" id="fx-h">What it does to tickets</h3>
+          <ul class="fx">
+            <li><svg class="i"><use href="#i-swap"/></svg><span><a class="key" href="#">PA-9</a> and <a class="key" href="#">PA-10</a> move from In review to Doing, each recorded as moved by you. Their history and time in progress are kept.</span></li>
+            <li><svg class="i"><use href="#i-info"/></svg><span>No approval wait is added or cancelled.</span></li>
+          </ul>
+        </section>
+        <section aria-labelledby="wn-h"><h3 class="rv-h" id="wn-h">Warnings · 1</h3>
+          <ul class="fx warn"><li><svg class="i"><use href="#i-warning"/></svg><span>Doing will hold 5, over its limit of 3. The board shows it full until 2 leave. <a href="#">Doing’s row</a></span></li></ul>
+        </section>
+        <p class="muted" style="margin:0">Nothing stops this save.</p>
+      </div>
+      <div class="sendbar"><div class="send-row"><div class="send-text"><b>8 changes, 2 tickets moved</b><span>Saved as version 13, as yours</span></div><button class="btn" type="button">Back to editing</button><button class="btn primary" type="button" aria-haspopup="dialog">Save…</button></div></div>
+    </aside>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: the confirm, and a workflow saved meanwhile">
+  <p class="mock-cap"><b>Save…</b> opens the confirm only when the save moves tickets, removes a state, or changes a move, a rule, a required field or authority (R169). The confirm restates what the save does to tickets before it sends the whole workflow with the version it was read at and the map. <b>If someone saved meanwhile,</b> nothing is saved blind: the review compares your draft with the new version again and says what they changed; Save… is offered again once you have seen it. Saved, a toast says so and the bar goes.</p>
+  <div class="screen-frame"><div class="side-by-side">
+    <div class="dialog" role="dialog" aria-modal="false" aria-labelledby="cf-h">
+      <div class="dialog-head"><h2 id="cf-h">Save the workflow?</h2><button class="btn ghost btn-icon sm" type="button" aria-label="Close"><svg class="i i-14"><use href="#i-close"/></svg></button></div>
+      <div class="dialog-body">
+        <p>Moves 2 tickets to Doing (PA-9, PA-10); Doing will hold 5, over its limit of 3. Adds no approval waits.</p>
+        <p class="muted">The board shows it at once; agents meet the new moves at their next move.</p>
+      </div>
+      <div class="dialog-foot"><button class="btn" type="button">Cancel</button><button class="btn primary" type="button">Save</button></div>
+    </div>
+    <div class="stack-v" style="width:min(460px,100%)">
+      <div class="notice warning" role="alert" style="max-width:none"><svg class="i"><use href="#i-warning"/></svg><div class="notice-body"><p><b>pat saved the workflow while you worked</b> (version 13, 10:42): Done’s description changed.</p><p class="fix">Your 8 changes are compared with version 13 again; none of them touches what pat changed. Check the review, then save.</p></div></div>
+      <div class="toast" role="status" style="width:100%"><svg class="i"><use href="#i-check"/></svg><span>Saved: version 14, on top of pat’s. PA-9 and PA-10 are in Doing.</span></div>
+    </div>
+  </div></div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: a save that touches no ticket and no rule">
+  <p class="mock-cap"><b>A save that touches no ticket and no rule</b> takes one more click after the review, Save, and no confirm follows (R169). Labels, descriptions and the order of the columns are of this kind. Here, in a draft of its own on version 12, In progress is shown as Doing and Ready gains a description: the review says that no ticket moves and no rule changes, and its primary is Save, with no ellipsis.</p>
+  <div class="screen-frame frame-sheet fs-short">
+    <div class="page" aria-hidden="true">
+      <h1 class="h1-like">Workflow</h1>
+      <div class="wf-bar"><p class="wf-bar-text"><b>2 changes</b></p><button class="btn primary" type="button" tabindex="-1">Review and save</button></div>
+    </div>
+    <div class="scrim"></div>
+    <aside class="sheet review" role="dialog" aria-modal="true" aria-labelledby="rl-h">
+      <header class="sheet-head"><span class="rv-ws">Project A · workflow version 12</span><h2 id="rl-h">Review your changes</h2><button class="btn ghost btn-icon close" type="button" aria-label="Close the review"><svg class="i"><use href="#i-close"/></svg></button></header>
+      <div class="sheet-body">
+        <section aria-labelledby="rl-ch"><h3 class="rv-h" id="rl-ch">Changes · 2</h3>
+          <ul class="diff">
+            <li><span class="dmark" aria-hidden="true">~</span><span><span class="sr-only">Changed: </span><b>In progress</b> is shown as <b>Doing</b></span><span class="dsub">Its key stays <span class="keychip">in-progress</span></span></li>
+            <li><span class="dmark" aria-hidden="true">~</span><span><span class="sr-only">Changed: </span><b>Ready</b>’s description</span><span class="dsub">“Pick from here when nothing of yours is in Doing.” The board shows it under the column’s name</span></li>
+          </ul>
+        </section>
+        <section aria-labelledby="rl-fx"><h3 class="rv-h" id="rl-fx">What it does to tickets</h3>
+          <ul class="fx"><li><svg class="i"><use href="#i-info"/></svg><span>No ticket moves, and no move, rule, required field or authority changes. The board shows the new words at once.</span></li></ul>
+        </section>
+      </div>
+      <div class="sendbar"><div class="send-row"><div class="send-text"><b>2 changes, no ticket moves</b><span>Saved as version 13 when you press Save</span></div><button class="btn" type="button">Back to editing</button><button class="btn primary" type="button">Save</button></div></div>
+    </aside>
+  </div>
+</section>
+
+<section class="mock-view" id="proposal" aria-label="Mock-up: an agent's proposal">
+  <p class="mock-cap"><b>An agent’s proposal,</b> opened from the Approve row on its own page, <code>/p/PA-P7</code>, which stays the proposal’s one detail page (R86), or from the editor’s line; the review is the editor at <code>?proposal=PA-P7</code> (R64), and its breadcrumb leads back to <code>/p/PA-P7</code>: the workflow as proposed, read only, drawn as the map with what it removes dotted and what it adds in a heavier line; its changes against the current version, from the same check a save runs; and what approving does to tickets. A version saved since it was proposed says so, and the diff is against the current one. Approve is the one primary, in the send bar with Undo and Send now; Deny… asks why; Copy into my draft leaves it waiting (R91, R92).</p>
+  <div class="screen-frame"><div class="page">
+    <nav class="crumbs" aria-label="Breadcrumb (proposal)"><a href="#">Project A</a><svg class="i"><use href="#i-chev"/></svg><a href="#main">Workflow</a><svg class="i"><use href="#i-chev"/></svg><a href="#" title="The proposal’s page, /p/PA-P7">PA-P7</a><svg class="i"><use href="#i-chev"/></svg><span aria-current="page">Review</span></nav>
+    <div class="p-head">
+      <p class="h1-like" style="font-size:24px;line-height:30px">PA-P7: merge In review into In progress</p>
+      <p class="p-meta"><span class="who"><span class="av av-20 agent">C1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">coord-1</span><span class="agent-tag">Agent</span></span><span>as coordinator · 2 h ago</span><span>proposed against version 12</span></p>
+    </div>
+    <div class="notice warning" style="max-width:none;margin-bottom:14px"><svg class="i"><use href="#i-warning"/></svg><div class="notice-body"><p><b>The workflow changed after this was proposed:</b> pat saved version 13. The changes below are against version 13, the current one.</p></div></div>
+    <p class="p-why">The review happens on the pull request now, so In review only adds a step. Tickets in it go back to In progress, and In progress leads straight to Awaiting approval.</p>
+    <section class="panel wf-panel" aria-label="The workflow as proposed"><div class="wf-map"><div class="wf-lane" role="group" aria-label="The workflow as PA-P7 proposes it" data-sel="" data-moves="backlog>ready; ready>in-progress; in-progress>in-review-; in-review>in-progress-; in-review>awaiting-approval-; in-progress>awaiting-approval+; awaiting-approval>approved!; awaiting-approval>in-review!-; awaiting-approval>in-progress!+; approved>done; backlog,ready,in-progress,awaiting-approval,approved>wont-fix!; done,wont-fix>ready!">
+      <div class="wf-col" data-key="backlog" aria-label="Backlog, 4 tickets"><span class="wf-name"><svg class="shape c-backlog" aria-hidden="true"><use href="#s-backlog"/></svg><span>Backlog</span></span><span class="wf-key">backlog</span><span class="wf-meta"><span>4 tickets</span></span></div>
+      <div class="wf-col" data-key="ready" aria-label="Ready, 3 tickets"><span class="wf-name"><svg class="shape c-ready" aria-hidden="true"><use href="#s-ready"/></svg><span>Ready</span></span><span class="wf-key">ready</span><span class="wf-meta"><span>3 tickets</span></span></div>
+      <div class="wf-col" data-key="in-progress" aria-label="In progress, 5 tickets, over limit 3"><span class="wf-name"><svg class="shape c-active" aria-hidden="true"><use href="#s-active"/></svg><span>In progress</span></span><span class="wf-key">in-progress</span><span class="wf-meta"><span>5 tickets</span><span class="over">over limit 3</span></span></div>
+      <div class="wf-col gone" data-key="in-review" aria-label="In review, 2 tickets go to In progress"><span class="wf-name"><svg class="shape c-review" aria-hidden="true"><use href="#s-review"/></svg><span>In review</span></span><span class="wf-key">in-review</span><span class="wf-meta"><span>2 tickets go to In progress</span></span><span class="badge">removed</span></div>
+      <div class="wf-col" data-key="awaiting-approval" aria-label="Awaiting approval, 7 tickets, waits for a person’s approval"><span class="wf-name"><svg class="shape c-review" aria-hidden="true"><use href="#s-review"/></svg><span>Awaiting approval</span></span><span class="wf-key">awaiting-approval</span><span class="wf-meta"><span>7 tickets</span><span><svg class="i" aria-hidden="true"><use href="#i-shield"/></svg>approval</span></span></div>
+      <div class="wf-col" data-key="approved" aria-label="Approved, 1 ticket"><span class="wf-name"><svg class="shape c-review" aria-hidden="true"><use href="#s-review"/></svg><span>Approved</span></span><span class="wf-key">approved</span><span class="wf-meta"><span>1 ticket</span></span></div>
+      <div class="wf-col" data-key="done" aria-label="Done, 38 tickets"><span class="wf-name"><svg class="shape c-done" aria-hidden="true"><use href="#s-done"/></svg><span>Done</span></span><span class="wf-key">done</span><span class="wf-meta"><span>38 tickets</span></span></div>
+      <div class="wf-col" data-key="wont-fix" aria-label="Won’t fix, 5 tickets"><span class="wf-name"><svg class="shape c-closed" aria-hidden="true"><use href="#s-closed"/></svg><span>Won’t fix</span></span><span class="wf-key">wont-fix</span><span class="wf-meta"><span>5 tickets</span></span></div>
+    </div></div><p class="wf-key-line" aria-label="Key"><span><svg class="k" viewBox="0 0 28 10" aria-hidden="true"><path d="M2 5H20" style="stroke:var(--text-faint);stroke-width:2.4;stroke-dasharray:0 5;stroke-linecap:round;fill:none"/></svg>dotted: removed by the proposal</span><span><svg class="k" viewBox="0 0 28 10" aria-hidden="true"><path d="M1 5H21" style="stroke:var(--text);stroke-width:2;fill:none"/><path d="M27 5l-7 4V1z" style="fill:var(--text)"/></svg>heavier line: added by the proposal</span></p></section>
+    <div class="two-col">
+      <section aria-labelledby="pch-h"><h3 id="pch-h">Changes · 3</h3>
+        <ul class="diff">
+          <li><span class="dmark" aria-hidden="true">−</span><span><span class="sr-only">Removed: </span>State <b>In review</b>, its 2 tickets to In progress</span><span class="dsub">With its 5 moves, In review → Won’t fix among them; the rule into Won’t fix keeps its other 5</span></li>
+          <li><span class="dmark" aria-hidden="true">+</span><span><span class="sr-only">Added: </span>Move In progress → Awaiting approval</span><span class="dsub">Review by another, no open findings, items or waits</span></li>
+          <li><span class="dmark" aria-hidden="true">+</span><span><span class="sr-only">Added: </span>Move Awaiting approval → In progress, human only</span><span class="dsub">Label: reject</span></li>
+        </ul>
+      </section>
+      <section aria-labelledby="pfx-h"><h3 id="pfx-h">What approving does</h3>
+        <ul class="fx">
+          <li><svg class="i"><use href="#i-swap"/></svg><span><a class="key" href="#">PA-9</a> and <a class="key" href="#">PA-10</a> move to In progress, recorded as moved by you, on coord-1’s proposal.</span></li>
+          <li><svg class="i"><use href="#i-info"/></svg><span>The save names PA-P7 and coord-1; you are its actor.</span></li>
+        </ul>
+        <ul class="fx warn" style="margin-top:8px"><li><svg class="i"><use href="#i-warning"/></svg><span>In progress will hold 5, over its limit of 3.</span></li></ul>
+      </section>
+    </div>
+    <div class="sendbar docked" style="margin-top:18px;border-radius:var(--radius-lg)">
+      <div class="send-row"><div class="send-text"><b>Approve PA-P7</b><span>Saves version 14 and moves 2 tickets</span></div><button class="btn" type="button">Copy into my draft</button><button class="btn" type="button" aria-haspopup="true">Deny…</button><button class="btn primary" type="button">Approve</button></div>
+    </div>
+  </div></div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: approving, and Deny asking why">
+  <p class="mock-cap"><b>Approving</b> counts down in the send bar with Undo and Send now, as every send does (R91). <b>Deny…</b> opens a reason field above the bar, and the bar’s primary becomes Deny, off until the field has words; the agent reads the reason.</p>
+  <div class="screen-frame"><div class="page stack-v">
+    <div class="sendbar docked" style="border-radius:var(--radius-lg)" role="status">
+      <div class="progress" aria-hidden="true"><span style="width:70%"></span></div>
+      <div class="send-row"><div class="send-text"><b>Approving in 7 s</b><span>PA-P7 · moves PA-9 and PA-10 to In progress</span></div><button class="btn" type="button"><svg class="i i-14"><use href="#i-undo"/></svg>Undo</button><button class="btn primary" type="button">Send now</button></div>
+    </div>
+    <div class="panel" style="overflow:hidden">
+      <div style="padding:12px 16px"><label class="field"><span class="lbl">Why deny PA-P7?</span><textarea class="textarea" rows="2" placeholder="coord-1 reads this with the denial"></textarea></label></div>
+      <div class="sendbar" style="position:static;box-shadow:none"><div class="send-row"><div class="send-text"><b>Deny PA-P7</b><span>A reason is needed</span></div><button class="btn" type="button">Cancel</button><button class="btn primary" type="button" disabled>Deny</button></div></div>
+    </div>
+  </div></div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: the editor with no changes">
+  <p class="mock-cap"><b>No changes yet.</b> An admin who opens the editor, or comes back after a save or a discard, sees the saved workflow with nothing selected and no bar: there is nothing to review or save. The first edit brings the bar back, saying “1 change”. The tabs below the map are as drawn above.</p>
+  <div class="screen-frame"><div class="page">
+    <div class="titlebar">
+      <p class="h1-like">Workflow</p>
+      <span class="spacer"></span>
+      <a class="btn ghost sm" href="#">Advanced (JSON)</a>
+    </div>
+    <p class="wf-explain">How tickets move on Project A’s board. Select a column to see its moves and change them, here or in the tables below. Nothing changes on the board until you save.</p>
+    <section class="panel wf-panel" aria-label="Columns and moves"><div class="wf-map"><div class="wf-lane" role="group" aria-label="The board’s columns" data-sel="" data-moves="backlog>ready; ready>in-progress; in-progress>in-review; in-review>in-progress; in-review>awaiting-approval; awaiting-approval>approved!; awaiting-approval>in-review!; approved>done; backlog,ready,in-progress,in-review,awaiting-approval,approved>wont-fix!; done,wont-fix>ready!">
+      <button class="wf-col" data-key="backlog" type="button" aria-pressed="false" aria-label="Backlog, 4 tickets"><span class="wf-name"><svg class="shape c-backlog" aria-hidden="true"><use href="#s-backlog"/></svg><span>Backlog</span></span><span class="wf-key">backlog</span><span class="wf-meta"><span>4 tickets</span></span></button>
+      <button class="wf-col" data-key="ready" type="button" aria-pressed="false" aria-label="Ready, 3 tickets"><span class="wf-name"><svg class="shape c-ready" aria-hidden="true"><use href="#s-ready"/></svg><span>Ready</span></span><span class="wf-key">ready</span><span class="wf-meta"><span>3 tickets</span></span></button>
+      <button class="wf-col" data-key="in-progress" type="button" aria-pressed="false" aria-label="In progress, 3 tickets, limit 3"><span class="wf-name"><svg class="shape c-active" aria-hidden="true"><use href="#s-active"/></svg><span>In progress</span></span><span class="wf-key">in-progress</span><span class="wf-meta"><span>3 tickets</span><span>limit 3</span></span></button>
+      <button class="wf-col" data-key="in-review" type="button" aria-pressed="false" aria-label="In review, 2 tickets, limit 4"><span class="wf-name"><svg class="shape c-review" aria-hidden="true"><use href="#s-review"/></svg><span>In review</span></span><span class="wf-key">in-review</span><span class="wf-meta"><span>2 tickets</span><span>limit 4</span></span></button>
+      <button class="wf-col" data-key="awaiting-approval" type="button" aria-pressed="false" aria-label="Awaiting approval, 7 tickets, waits for a person’s approval"><span class="wf-name"><svg class="shape c-review" aria-hidden="true"><use href="#s-review"/></svg><span>Awaiting approval</span></span><span class="wf-key">awaiting-approval</span><span class="wf-meta"><span>7 tickets</span><span><svg class="i" aria-hidden="true"><use href="#i-shield"/></svg>approval</span></span></button>
+      <button class="wf-col" data-key="approved" type="button" aria-pressed="false" aria-label="Approved, 1 ticket"><span class="wf-name"><svg class="shape c-review" aria-hidden="true"><use href="#s-review"/></svg><span>Approved</span></span><span class="wf-key">approved</span><span class="wf-meta"><span>1 ticket</span></span></button>
+      <button class="wf-col" data-key="done" type="button" aria-pressed="false" aria-label="Done, 38 tickets"><span class="wf-name"><svg class="shape c-done" aria-hidden="true"><use href="#s-done"/></svg><span>Done</span></span><span class="wf-key">done</span><span class="wf-meta"><span>38 tickets</span></span></button>
+      <button class="wf-col" data-key="wont-fix" type="button" aria-pressed="false" aria-label="Won’t fix, 5 tickets"><span class="wf-name"><svg class="shape c-closed" aria-hidden="true"><use href="#s-closed"/></svg><span>Won’t fix</span></span><span class="wf-key">wont-fix</span><span class="wf-meta"><span>5 tickets</span></span></button>
+    </div></div></section>
+    <p class="muted" role="status" style="margin:0">No changes. This is version 12, the workflow the board uses now.</p>
+  </div></div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: a member's view, and the board's way in">
+  <p class="mock-cap"><b>A member</b> sees the same picture, read only, with who may change it (<code>who_can</code>): no fields, no bar. <b>The board</b> links the editor from its title row, as a quiet button beside the view’s one primary, New ticket. A column’s name shows its description on hover and on focus; the board, the cards, the move dialog, the ticket and Needs me all show display names through one helper.</p>
+  <div class="screen-frame"><div class="page">
+    <div class="titlebar" style="margin-bottom:6px"><p class="h1-like">Workflow</p></div>
+    <p class="wf-explain" style="margin-bottom:12px">How tickets move on Project A’s board. Only admins change it: lead and pat.</p>
+    <section class="panel wf-panel" aria-label="Columns and moves, read only"><div class="wf-map"><div class="wf-lane" role="group" aria-label="The board’s columns, read only" data-sel="" data-moves="backlog>ready; ready>in-progress; in-progress>in-review; in-review>in-progress; in-review>awaiting-approval; awaiting-approval>approved!; awaiting-approval>in-review!; approved>done; backlog,ready,in-progress,in-review,awaiting-approval,approved>wont-fix!; done,wont-fix>ready!">
+      <div class="wf-col" data-key="backlog" aria-label="Backlog, 4 tickets"><span class="wf-name"><svg class="shape c-backlog" aria-hidden="true"><use href="#s-backlog"/></svg><span>Backlog</span></span><span class="wf-key">backlog</span><span class="wf-meta"><span>4 tickets</span></span></div>
+      <div class="wf-col" data-key="ready" aria-label="Ready, 3 tickets"><span class="wf-name"><svg class="shape c-ready" aria-hidden="true"><use href="#s-ready"/></svg><span>Ready</span></span><span class="wf-key">ready</span><span class="wf-meta"><span>3 tickets</span></span></div>
+      <div class="wf-col" data-key="in-progress" aria-label="In progress, 3 tickets, limit 3"><span class="wf-name"><svg class="shape c-active" aria-hidden="true"><use href="#s-active"/></svg><span>In progress</span></span><span class="wf-key">in-progress</span><span class="wf-meta"><span>3 tickets</span><span>limit 3</span></span></div>
+      <div class="wf-col" data-key="in-review" aria-label="In review, 2 tickets, limit 4"><span class="wf-name"><svg class="shape c-review" aria-hidden="true"><use href="#s-review"/></svg><span>In review</span></span><span class="wf-key">in-review</span><span class="wf-meta"><span>2 tickets</span><span>limit 4</span></span></div>
+      <div class="wf-col" data-key="awaiting-approval" aria-label="Awaiting approval, 7 tickets, waits for a person’s approval"><span class="wf-name"><svg class="shape c-review" aria-hidden="true"><use href="#s-review"/></svg><span>Awaiting approval</span></span><span class="wf-key">awaiting-approval</span><span class="wf-meta"><span>7 tickets</span><span><svg class="i" aria-hidden="true"><use href="#i-shield"/></svg>approval</span></span></div>
+      <div class="wf-col" data-key="approved" aria-label="Approved, 1 ticket"><span class="wf-name"><svg class="shape c-review" aria-hidden="true"><use href="#s-review"/></svg><span>Approved</span></span><span class="wf-key">approved</span><span class="wf-meta"><span>1 ticket</span></span></div>
+      <div class="wf-col" data-key="done" aria-label="Done, 38 tickets"><span class="wf-name"><svg class="shape c-done" aria-hidden="true"><use href="#s-done"/></svg><span>Done</span></span><span class="wf-key">done</span><span class="wf-meta"><span>38 tickets</span></span></div>
+      <div class="wf-col" data-key="wont-fix" aria-label="Won’t fix, 5 tickets"><span class="wf-name"><svg class="shape c-closed" aria-hidden="true"><use href="#s-closed"/></svg><span>Won’t fix</span></span><span class="wf-key">wont-fix</span><span class="wf-meta"><span>5 tickets</span></span></div>
+    </div></div></section>
+    <div class="titlebar" style="margin:22px 0 10px">
+      <p class="h1-like">Board</p>
+      <span class="live">Live</span>
+      <span class="spacer"></span>
+      <a class="btn ghost" href="#main"><svg class="i i-14"><use href="#i-layout"/></svg>Workflow</a>
+      <a class="btn primary" href="#"><svg class="i i-14"><use href="#i-plus"/></svg>New ticket<kbd>C</kbd></a>
+    </div>
+    <div style="position:relative;display:flex;gap:12px">
+      <section class="col" aria-label="In review column"><header class="col-head"><svg class="shape c-review" aria-hidden="true"><use href="#s-review"/></svg><button class="col-name desc-btn" type="button" aria-describedby="desc-ir" style="min-height:var(--control-h-sm);border:0;background:none;padding:0;font:inherit;font-weight:850;color:inherit;text-decoration:underline dotted;text-underline-offset:3px;cursor:help">In review</button><span class="count">2/4</span></header>
+        <div class="cards"><article class="card"><div class="card-top"><span class="key">PA-9</span><span class="tag">feature</span></div><a class="card-title" href="ticket-2d.html">Gift card codes in the order email</a></article></div>
+      </section>
+      <div class="popover static col-desc" role="tooltip" id="desc-ir" style="position:static;align-self:flex-start"><p class="note" style="color:var(--text)">Work waits here for a review by someone other than its author. Open findings hold it.</p></div>
+    </div>
+  </div></div>
+</section>
+<script>
+  // The map's arrows, drawn from each lane's moves as the editor draws them.
+  // data-moves lists them, parted by ";": "from>to", or "a,b,c>to" for a
+  // rule several states share (one rail); after it, ! is human only, + a
+  // move this change adds and - one it removes. data-sel names the selected
+  // state, whose moves take the accent. Side by side, the next steps arc
+  // above the columns and the rest go below; stacked, the next steps run
+  // down the right and the rest down the left. The arrows are a picture
+  // only (aria-hidden): the columns and the selected state's line say it.
+  (function () {
+    var NS = 'http://www.w3.org/2000/svg';
+    function mk(n, a, cls) { var e = document.createElementNS(NS, n); for (var k in a) e.setAttribute(k, a[k]); if (cls) e.setAttribute('class', cls); return e; }
+    function draw(lane) {
+      var old = lane.querySelector(':scope > .wf-svg'); if (old) old.remove();
+      var stacked = getComputedStyle(lane).gridAutoFlow.indexOf('row') === 0;
+      var lr = lane.getBoundingClientRect(), box = {}, n = 0;
+      lane.querySelectorAll(':scope > .wf-col[data-key]').forEach(function (c) {
+        var r = c.getBoundingClientRect();
+        box[c.dataset.key] = { l: r.left - lr.left, r: r.right - lr.left, t: r.top - lr.top, b: r.bottom - lr.top, i: n++ };
+      });
+      var svg = mk('svg', { width: lane.scrollWidth, height: lane.scrollHeight, 'aria-hidden': 'true', focusable: 'false' }, 'wf-svg');
+      var sel = lane.dataset.sel || '', depth = 0, rails = [], texts = [];
+      function head(x, y, dir, cls) {
+        var p = { down: [[-4.5, -8], [4.5, -8]], up: [[-4.5, 8], [4.5, 8]], left: [[8, -4.5], [8, 4.5]], right: [[-8, -4.5], [-8, 4.5]] }[dir];
+        svg.appendChild(mk('path', { d: 'M' + x + ',' + y + ' L' + (x + p[0][0]) + ',' + (y + p[0][1]) + ' L' + (x + p[1][0]) + ',' + (y + p[1][1]) + 'Z' }, 'wf-h ' + cls));
+      }
+      function lock(x, y, cls) {
+        svg.appendChild(mk('circle', { cx: x, cy: y, r: 8.5 }, 'wf-lk ' + cls));
+        var s = mk('svg', { x: x - 5.5, y: y - 6, width: 11, height: 11, viewBox: '0 0 16 16' }, 'i wf-lki ' + cls);
+        var u = mk('use', {}); u.setAttribute('href', '#i-lock'); s.appendChild(u); svg.appendChild(s);
+      }
+      function path(d, cls) { svg.appendChild(mk('path', { d: d }, 'wf-p ' + cls)); }
+      // A shared rule's line is named in words at its target: how many moves,
+      // into which state, and human only when it is.
+      function label(r, x, y, anchor, rot) {
+        var t = lane.querySelector('[data-key="' + r.to + '"] .wf-name > span'), n = r.from.length, name = t ? t.textContent : r.to;
+        var e = mk('text', { x: x, y: y, 'text-anchor': anchor }, 'wf-t');
+        if (rot) e.setAttribute('transform', 'rotate(' + rot + ' ' + x + ' ' + y + ')');
+        e.textContent = stacked ? n + ' into ' + name : n + ' moves into ' + name + (r.ho ? ' · human only' : '');
+        texts.push(e);
+      }
+      (lane.dataset.moves || '').split(';').forEach(function (m) {
+        m = m.trim(); if (!m) return;
+        var f = m.match(/[!+-]*$/)[0]; m = m.slice(0, m.length - f.length);
+        var from = m.split('>')[0].split(','), to = m.split('>')[1], T = box[to]; if (!T) return;
+        var cls = (f.indexOf('!') >= 0 ? 'ho ' : '') + (f.indexOf('+') >= 0 ? 'add ' : '') + (f.indexOf('-') >= 0 ? 'gone ' : '');
+        if (from.length > 1) { rails.push({ from: from, to: to, cls: cls, ho: f.indexOf('!') >= 0 }); return; }
+        var F = box[from[0]]; if (!F) return;
+        var on = from[0] === sel ? 'on ' : '', span = Math.abs(T.i - F.i), h = 12 + 9 * (span - 1), c = cls + on, x1, x2, y1, y2;
+        if (!stacked) {
+          if (T.i > F.i) { x1 = (F.l + F.r) / 2 + 12; x2 = (T.l + T.r) / 2 - 12; y1 = F.t; h = Math.min(h + 8, y1 - 6);
+            path('M' + x1 + ',' + y1 + ' C' + x1 + ',' + (y1 - h) + ' ' + x2 + ',' + (y1 - h) + ' ' + x2 + ',' + (y1 - 6), c); head(x2, y1 - 1, 'down', c);
+            if (f.indexOf('!') >= 0) lock((x1 + x2) / 2, y1 - h * 0.75, on);
+          } else { x1 = (F.l + F.r) / 2 - 12; x2 = (T.l + T.r) / 2 + 12; y1 = F.b; depth = Math.max(depth, h);
+            path('M' + x1 + ',' + y1 + ' C' + x1 + ',' + (y1 + h) + ' ' + x2 + ',' + (y1 + h) + ' ' + x2 + ',' + (y1 + 6), c); head(x2, y1 + 1, 'up', c);
+            if (f.indexOf('!') >= 0) lock((x1 + x2) / 2, y1 + h * 0.75, on);
+          }
+        } else {
+          if (T.i > F.i) { y1 = (F.t + F.b) / 2 + 6; y2 = (T.t + T.b) / 2 - 6; x1 = F.r;
+            path('M' + x1 + ',' + y1 + ' C' + (x1 + h) + ',' + y1 + ' ' + (x1 + h) + ',' + y2 + ' ' + (x1 + 6) + ',' + y2, c); head(x1 + 1, y2, 'left', c);
+            if (f.indexOf('!') >= 0) lock(x1 + h * 0.75, (y1 + y2) / 2, on);
+          } else { y1 = (F.t + F.b) / 2 - 6; y2 = (T.t + T.b) / 2 + 6; x1 = F.l; depth = Math.max(depth, h);
+            path('M' + x1 + ',' + y1 + ' C' + (x1 - h) + ',' + y1 + ' ' + (x1 - h) + ',' + y2 + ' ' + (x1 - 6) + ',' + y2, c); head(x1 - 1, y2, 'right', c);
+            if (f.indexOf('!') >= 0) lock(x1 - h * 0.75, (y1 + y2) / 2, on);
+          }
+        }
+      });
+      rails.forEach(function (r, k) {
+        var T = box[r.to], srcs = r.from.map(function (s) { return box[s]; }).filter(Boolean), on = r.from.indexOf(sel) >= 0 ? 'on ' : '';
+        if (!stacked) {
+          var bot = Math.max.apply(null, srcs.map(function (s) { return s.b; }).concat(T.b)), y = bot + Math.max(depth, 8) + 12 + 24 * k, tx = (T.l + T.r) / 2;
+          var xs = srcs.map(function (s) { return (s.l + s.r) / 2; }), lo = Math.min.apply(null, xs.concat(tx)), hi = Math.max.apply(null, xs.concat(tx));
+          xs.forEach(function (x, j) { path('M' + x + ',' + srcs[j].b + ' V' + y, r.cls); });
+          path('M' + lo + ',' + y + ' H' + hi, r.cls); path('M' + tx + ',' + y + ' V' + (T.b + 6), r.cls); head(tx, T.b + 1, 'up', r.cls);
+          if (on) { var sx = (box[sel].l + box[sel].r) / 2; path('M' + sx + ',' + box[sel].b + ' V' + y + ' H' + tx + ' V' + (T.b + 6), r.cls + on); head(tx, T.b + 1, 'up', r.cls + on); }
+          if (r.ho) lock(tx + (xs[xs.length - 1] < tx ? -22 : 22), y, on);
+          if (xs[xs.length - 1] < tx) label(r, tx - 34, y + 14, 'end'); else label(r, tx + 34, y + 14, 'start');
+        } else {
+          var left = Math.min.apply(null, srcs.map(function (s) { return s.l; }).concat(T.l)), x = left - Math.max(depth, 8) - 12 - 14 * k, ty = (T.t + T.b) / 2;
+          var ys = srcs.map(function (s) { return (s.t + s.b) / 2; }), lo2 = Math.min.apply(null, ys.concat(ty)), hi2 = Math.max.apply(null, ys.concat(ty));
+          ys.forEach(function (yy, j) { path('M' + srcs[j].l + ',' + yy + ' H' + x, r.cls); });
+          path('M' + x + ',' + lo2 + ' V' + hi2, r.cls); path('M' + x + ',' + ty + ' H' + (T.l - 6), r.cls); head(T.l - 1, ty, 'right', r.cls);
+          if (on) { var sy = (box[sel].t + box[sel].b) / 2; path('M' + box[sel].l + ',' + sy + ' H' + x + ' V' + ty + ' H' + (T.l - 6), r.cls + on); head(T.l - 1, ty, 'right', r.cls + on); }
+          if (r.ho) lock(x, ty + (ys[ys.length - 1] < ty ? -22 : 22), on);
+          if (ys[ys.length - 1] < ty) label(r, x - 3, ty - 34, 'start', -90); else label(r, x - 3, ty + 34, 'end', -90);
+        }
+      });
+      lane.insertBefore(svg, lane.firstChild);
+      // Each label goes on last, on a plate of the surface, so no line crosses it.
+      texts.forEach(function (e) {
+        svg.appendChild(e);
+        var b = e.getBBox(), p = mk('rect', { x: b.x - 4, y: b.y - 1, width: b.width + 8, height: b.height + 2, rx: 3 }, 'wf-tb');
+        if (e.getAttribute('transform')) p.setAttribute('transform', e.getAttribute('transform'));
+        svg.insertBefore(p, e);
+      });
+    }
+    function all() { document.querySelectorAll('.wf-lane[data-moves]').forEach(draw); }
+    all();
+    if (document.fonts) document.fonts.ready.then(all);
+    window.addEventListener('resize', all);
+  })();
+</script>
+</body>
+</html>

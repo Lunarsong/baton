@@ -1,0 +1,122 @@
+/* Loading shapes (audit F26): --surface-2 blocks with a slow shimmer. */
+.skeleton {
+  min-width: 0;
+}
+
+.bone {
+  display: block;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(90deg, var(--surface-2) 0%, var(--surface-3) 50%, var(--surface-2) 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bone {
+    animation: none;
+  }
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+/* The board: column heads and card shapes, the board's own widths, under
+   the board's own title row (round 2, R2-08). */
+.board {
+  padding: 0;
+}
+
+.columns {
+  display: flex;
+  gap: var(--space-3);
+  overflow: hidden;
+}
+
+.column {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: var(--column-w);
+}
+
+.head {
+  height: 28px;
+}
+
+.card {
+  height: 72px;
+}
+
+/* The ticket's top screen, as the loaded page lays it out, in its frame
+   (ticket.html's .page.narrow and .layout; round 2, R2-08): two columns
+   from 1,000 pixels, the side column 360 wide, 28 apart. */
+.ticket {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-6) 96px;
+}
+
+.top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+@media (min-width: 1000px) {
+  .top {
+    grid-template-columns: minmax(0, 1fr) var(--ticket-side);
+    column-gap: 28px;
+  }
+}
+
+/* The title's 34-pixel line, the facts' 26 and body text's 22. */
+.title {
+  width: 60%;
+  height: 34px;
+}
+
+.meta {
+  width: 40%;
+  height: 26px;
+}
+
+.line {
+  height: var(--line);
+}
+
+.block {
+  height: 80px;
+}
+
+/* Decide's rows. */
+.rows {
+  min-width: 0;
+}
+
+.row {
+  height: 64px;
+}
+
+@media (max-width: 699px) {
+  .ticket {
+    padding: var(--space-4) var(--space-4) 40px;
+  }
+
+  .column:nth-child(n + 2) {
+    display: none;
+  }
+}

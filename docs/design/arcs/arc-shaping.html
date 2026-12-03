@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guest checkout, shaping · Arc mock-ups</title>
+<script src="../blend/switcher.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Nunito+Sans:ital,opsz,wght@0,6..12,400..900;1,6..12,400..600&display=swap">
+<link rel="stylesheet" href="../blend/palettes/b.css">
+<link rel="stylesheet" href="../blend/palettes/c.css">
+<link rel="stylesheet" href="../blend/blend.css">
+<link rel="stylesheet" href="arcs.css">
+<script src="mock.js"></script>
+<meta name="description" content="PA-40 Guest checkout two days into shaping: what plan-1 is unsure about, the decision and the question that wait on you with no default, the plan so far, the Approach and its design document in Baton, the brief, and a Tell plan-1 box.">
+<style>
+  .t-head { margin-bottom: 16px; }
+  .call { margin-bottom: 4px; }
+
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) var(--ticket-side); gap: 28px; align-items: start; margin-top: 20px; }
+  .main-col { display: grid; gap: 24px; min-width: 0; }
+  .side-col { display: grid; gap: 16px; min-width: 0; }
+
+  /* A section's head over its panel: the name, then a quiet count. */
+  .sec-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 12px; margin: 0 0 10px; }
+  .sec-head h2 { font-size: var(--text-lg); line-height: 24px; font-weight: 800; }
+  .sec-head .meta { font-size: 14px; color: var(--text-muted); }
+  .sec-head .end { margin-left: auto; }
+
+  /* What the planner is unsure about: numbered, each with what it waits on. */
+  .points { margin: 0; padding: 0; list-style: none; }
+  .point { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 6px 12px; padding: 14px 16px 15px; border-top: 1px solid var(--border); }
+  .point:first-child { border-top: 0; }
+  .point .n { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--border); font-size: 13px; font-weight: 850; color: var(--text-muted); }
+  .point-q { margin: 2px 0 0; font-size: 15.5px; line-height: 22px; font-weight: 750; }
+  .point-meta { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 13.5px; line-height: 19px; color: var(--text-muted); }
+  /* The points that wait on you are answered in Waits on you; here, one line. */
+  .points-foot { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 11px 16px 12px; border-top: 1px solid var(--border); background: var(--surface-2); border-radius: 0 0 var(--radius) var(--radius); font-size: 13.5px; line-height: 19px; color: var(--text-muted); }
+  .points-foot .i { flex: none; margin-top: 2px; color: var(--accent-strong); }
+  .points-foot b { color: var(--text); font-weight: 750; }
+
+  /* Tell plan-1: words that reach the planner as written. */
+  .tell { overflow: hidden; }
+  .tell .textarea { display: block; min-height: 68px; border: 0; border-radius: 0; background: transparent; resize: none; }
+  .tell .textarea:focus-visible { box-shadow: none; }
+  .tell:has(.textarea:focus-visible) { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-edge); }
+  .tell-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 10px 10px 10px 16px; border-top: 1px solid var(--border); background: var(--surface-2); font-size: 13.5px; line-height: 19px; color: var(--text-muted); }
+  .tell-bar span { flex: 1 1 260px; }
+  .tell-bar b { color: var(--text); font-weight: 750; }
+  .tell-bar .btn { margin-left: auto; }
+
+  /* The plan as drafted: milestones, each a numbered head, then its items. */
+  .ms + .ms { border-top: 1px solid var(--border); }
+  .ms-head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; padding: 14px 16px 6px; }
+  .ms-head .rank { width: 26px; height: 26px; border-radius: 8px; font-size: 13px; }
+  .ms-name { font-size: 15.5px; line-height: 22px; font-weight: 800; }
+  .ms-head .end { margin-left: auto; font-size: 13px; font-weight: 650; color: var(--text-muted); }
+  .items { margin: 0; padding: 0 16px 12px 52px; list-style: none; }
+  .item { display: flex; align-items: center; gap: 10px; min-height: 32px; font-size: 14.5px; line-height: 20px; }
+  .item .t { flex: 1; min-width: 0; }
+  /* Not a ticket yet: a dashed square, never a state's shape. */
+  .item-new { flex: none; width: 12px; height: 12px; border: 1.5px dashed var(--text-faint); border-radius: 3px; }
+  .item .end { flex: none; font-size: 13px; color: var(--text-muted); white-space: nowrap; }
+  .item.waits .t { color: var(--text-muted); }
+  .plan-foot { display: flex; align-items: center; gap: 8px; margin: 0; padding: 10px 16px; border-top: 1px solid var(--border); background: var(--surface-2); border-radius: 0 0 var(--radius) var(--radius); font-size: 13.5px; color: var(--text-muted); }
+
+  .srow ul { margin-top: 0; }
+  .srow .opt-line b { font-weight: 750; }
+  .sec-head .who { font-size: 14px; font-weight: 650; color: var(--text-muted); }
+
+  /* Waits on you: the decision has no default, and says so. */
+  .no-default { display: flex; align-items: flex-start; gap: 7px; margin: 0; font-size: 13.5px; line-height: 19px; color: var(--text); font-weight: 650; }
+  .no-default .i { margin-top: 2px; color: var(--accent-strong); }
+  .dec .btn { justify-self: start; }
+  .dec-row .meta { font-size: 13px; color: var(--text-muted); }
+  .side-note { margin: 0; padding: 4px 16px 14px; font-size: 13px; line-height: 18px; color: var(--text-muted); }
+  .glance-row.static:hover { background: transparent; }
+  .details { padding: 6px 0 8px; }
+  .details .v .sub { flex-basis: 100%; font-size: 13px; line-height: 18px; color: var(--text-muted); }
+  .details .detail-row .key { font-size: 12.5px; }
+  .agent-row:first-of-type { border-top: 0; }
+  .agent-foot { display: grid; gap: 4px; margin: 0; padding: 10px 16px 13px; border-top: 1px solid var(--border); font-size: 13px; line-height: 18px; color: var(--text-muted); }
+
+  .feed .ehead .to { color: var(--text-muted); }
+  .earlier { display: flex; justify-content: flex-start; margin: 0 0 12px 44px; }
+
+  /* The ticket page's claim line and Progress panel (ticket-3.html, from
+     slice-3.css), on an arc while its claim is live (R309, BAT-D77 B). */
+  .t-head > .hold-line { grid-column: 1 / -1; margin-top: 0; }
+  .hold-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); font-size: 14px; line-height: 20px; }
+  .hold-line .meta { color: var(--text-muted); font-weight: 600; }
+  .hold-line .acts { display: flex; gap: 8px; margin-left: auto; }
+  .holder { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 14px; line-height: 20px; font-weight: 700; color: var(--text); }
+  .holder > .i { flex: none; width: 14px; height: 14px; color: var(--text-muted); }
+  .holder .hn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .holder .hn .at { color: var(--text-muted); font-weight: 650; }
+  .lease { display: inline-flex; align-items: center; gap: 5px; flex: none; font-size: 13px; line-height: 20px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text-muted); white-space: nowrap; }
+  .lease .ring { width: 16px; height: 16px; flex: none; transform: rotate(-90deg); }
+  .lease .ring circle { fill: none; stroke-width: 2.6; }
+  .lease .ring .t { stroke: var(--border); }
+  .lease .ring .a { stroke: var(--text-muted); stroke-linecap: round; }
+  .progress-notes { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+  .progress-notes li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 10px; padding: 10px 14px; border-top: 1px solid var(--border); font-size: 14px; line-height: 20px; }
+  .progress-notes li:first-child { border-top: 0; }
+  .progress-notes .i { margin-top: 2px; color: var(--text-muted); }
+  .progress-notes time { font-size: 13px; color: var(--text-faint); font-weight: 650; white-space: nowrap; }
+
+  /* Below 1,000 pixels one column, in reading order: Progress before the Brief. */
+  @media (max-width: 999px) {
+    .layout { display: flex; flex-direction: column; align-items: stretch; gap: 20px; }
+    .main-col, .side-col { display: contents; }
+    .o-summary { order: 1; } .o-unsure { order: 2; } .o-waits { order: 3; } .o-tell { order: 4; }
+    .o-plan { order: 5; } .o-approach { order: 6; } .o-progress { order: 6; } .o-brief { order: 7; } .o-review { order: 8; }
+    .o-agent { order: 9; } .o-act { order: 10; } .o-details { order: 11; }
+  }
+  @media (max-width: 699px) {
+    .items { padding-left: 16px; }
+    .item { align-items: flex-start; flex-wrap: wrap; gap: 2px 10px; padding: 5px 0; }
+    .item-new { margin-top: 4px; }
+    .item .end { flex-basis: 100%; padding-left: 22px; }
+    .earlier { margin-left: 0; }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-logo" viewBox="0 0 16 16"><path d="M5 11l6.5-6.5" style="stroke-width:2.2"/><circle cx="4.6" cy="11.4" r="1.5" style="fill:currentColor;stroke:none"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+    <symbol id="i-check" viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7"/></symbol>
+    <symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 7.5v3.5M8 5v.01"/></symbol>
+    <symbol id="i-help" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M6.3 6.2a1.8 1.8 0 1 1 2.4 1.7c-.5.2-.7.6-.7 1.1v.3M8 11.5v.01"/></symbol>
+    <symbol id="i-question" viewBox="0 0 16 16"><path d="M2.5 4A1.5 1.5 0 0 1 4 2.5h8A1.5 1.5 0 0 1 13.5 4v6a1.5 1.5 0 0 1-1.5 1.5H7L4 14v-2.5A1.5 1.5 0 0 1 2.5 10z"/><path d="M6.7 5.6a1.4 1.4 0 0 1 2.7.5c0 .9-1.4 1-1.4 1.9M8 9.4v.01"/></symbol>
+    <symbol id="i-agent" viewBox="0 0 16 16"><rect x="3" y="5" width="10" height="8" rx="2"/><path d="M8 2.5V5M6 9h.01M10 9h.01"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 16 16"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 16 16"><path d="M6 3.5l4.5 4.5L6 12.5"/></symbol>
+    <symbol id="i-chev-down" viewBox="0 0 16 16"><path d="M3.5 6l4.5 4.5L12.5 6"/></symbol>
+    <symbol id="i-chev-up" viewBox="0 0 16 16"><path d="M3.5 10l4.5-4.5 4.5 4.5"/></symbol>
+    <symbol id="i-updown" viewBox="0 0 16 16"><path d="M5 6l3-3 3 3M5 10l3 3 3-3"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 16 16"><path d="M2.5 9.5L4.2 3.5h7.6l1.7 6v3a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z"/><path d="M2.5 9.5h3l1 1.5h3l1-1.5h3"/></symbol>
+    <symbol id="i-fork" viewBox="0 0 16 16"><path d="M8 14V9L4 4.5M8 9l4-4.5M4 4.5h2.5M4 4.5V7M12 4.5H9.5M12 4.5V7"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 16 16"><path d="M6 4v8M10 4v8"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 16 16"><path d="M10.5 2.5l3 3L6 13H3v-3z"/></symbol>
+    <symbol id="i-dots" viewBox="0 0 16 16"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01" stroke-width="2.4"/></symbol>
+    <symbol id="i-note" viewBox="0 0 16 16"><path d="M4 2.5h5.5l3 3v8H4z"/><path d="M6.5 8h4M6.5 10.5h3"/></symbol>
+    <symbol id="i-reply" viewBox="0 0 16 16"><path d="M6.5 4L3 7.5 6.5 11"/><path d="M3 7.5h6.5a3.5 3.5 0 0 1 3.5 3.5v1.5"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 16 16"><path d="M8 2l5 2v4c0 3-2.2 5-5 6-2.8-1-5-3-5-6V4z"/><path d="M5.8 8.2l1.6 1.6 3-3.2"/></symbol>
+    <symbol id="i-handoff" viewBox="0 0 16 16"><path d="M2.5 8h8M7.5 5l3 3-3 3M13.5 3v10"/></symbol>
+    <symbol id="i-link" viewBox="0 0 16 16"><path d="M7 9a3 3 0 0 0 4.2 0l2-2A3 3 0 0 0 9 2.8l-.8.8"/><path d="M9 7a3 3 0 0 0-4.2 0l-2 2A3 3 0 0 0 7 13.2l.8-.8"/></symbol>
+    <symbol id="i-open" viewBox="0 0 16 16"><path d="M9 2.5h4.5V7M13.5 2.5L7.5 8.5"/><path d="M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"/></symbol>
+    <!-- Added for arcs, in the blend's 16-unit stroke style: the arc is a
+         dashed route from a start to a flag; the hill marks are a hill with
+         a ball on one side, so the two never look alike. -->
+    <symbol id="i-arc" viewBox="0 0 16 16"><circle cx="3" cy="13" r="1.6"/><path d="M6 13h1M8.75 13h1"/><path d="M11.5 14.2V1.8"/><path d="M11.5 2.2l3.6 2.4-3.6 2.4z" style="fill:currentColor"/></symbol>
+    <symbol id="i-claim" viewBox="0 0 16 16"><path d="M4.5 2.5h7v11L8 10.8l-3.5 2.7z"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 16 16"><path d="M2.5 5.5h10M10 3l2.5 2.5L10 8M13.5 10.5h-10M6 8l-2.5 2.5L6 13"/></symbol>
+    <symbol id="i-ban" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M4.2 11.8l7.6-7.6"/></symbol>
+    <symbol id="i-progress" viewBox="0 0 16 16"><path d="M2.5 12.5l3.5-4 3 2.5 4.5-6"/><path d="M10.5 5h3v3"/></symbol>
+    <symbol id="i-uphill" viewBox="0 0 16 16"><path d="M1.5 14C4 14 5.2 7.5 8 7.5S12 14 14.5 14"/><circle cx="4.3" cy="8.6" r="1.9" style="fill:currentColor;stroke:none"/></symbol>
+    <symbol id="s-backlog" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 1.6"/></symbol>
+    <symbol id="s-active" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 1.5A4.5 4.5 0 0 1 6 10.5z" fill="currentColor"/></symbol>
+  </defs>
+</svg>
+
+<header class="appbar">
+  <a class="brand" href="index.html" aria-label="Baton home"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: PA · Project A"><span class="ws-tile">PA</span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main">
+    <a href="#" title="2 to decide · 1 to answer">Needs me <span class="count on">3</span></a>
+    <a href="#">Decide</a>
+    <a href="arcs.html" aria-current="page">Arcs</a>
+    <a href="#">Board</a>
+    <a href="#">Team</a>
+    <a href="#">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="#">Grants</a>
+    <a href="#">Lint</a>
+    <a href="#">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="#" title="2 to decide · 1 to answer" aria-label="Needs me: 3 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">3</span></a>
+  <button class="btn ghost btn-icon wide-only" type="button" aria-label="Keyboard shortcuts (?)"><svg class="i i-18"><use href="#i-help"/></svg></button>
+  <button class="me wide-only" type="button" aria-label="Account: lead"><span class="av av-28 person">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</header>
+
+<main class="page narrow" id="main">
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="arcs.html">Project A</a><svg class="i"><use href="#i-chev"/></svg><a href="arcs.html">Arcs</a><svg class="i"><use href="#i-chev"/></svg><span aria-current="page">PA-40</span></nav>
+
+  <header class="t-head arc-head">
+    <h1 class="t-title" tabindex="-1">Guest checkout</h1>
+    <div class="t-actions">
+      <button class="btn" type="button"><svg class="i i-14"><use href="#i-pencil"/></svg>Edit brief<kbd>E</kbd></button>
+      <button class="btn btn-icon" type="button" aria-haspopup="menu" aria-label="More: drop this arc"><svg class="i"><use href="#i-dots"/></svg></button>
+    </div>
+    <ol class="stepper" aria-label="Where this arc is">
+      <li class="past"><span><svg class="i"><use href="#i-check"/></svg>Idea</span></li>
+      <li class="past"><span><svg class="i"><use href="#i-check"/></svg>To shape</span></li>
+      <li class="now" aria-current="step"><span><svg class="shape c-active" aria-hidden="true"><use href="#s-active"/></svg>Shaping</span></li>
+      <li><span>Plan review</span></li>
+      <li><span>Building</span></li>
+      <li><span>Checking</span></li>
+      <li><span>Done</span></li>
+      <li class="exit"><span>Dropped</span></li>
+    </ol>
+    <div class="facts-row"><div class="facts">
+      <span class="fgrp"><span class="arcmark"><svg class="i i-14" aria-hidden="true"><use href="#i-arc"/></svg>Arc <span class="key">PA-40</span></span><span class="hill" title="Waiting on answers: questions are still open"><svg class="i"><use href="#i-uphill"/></svg>Waiting on answers</span><span class="badge accent"><svg class="i"><use href="#i-fork"/></svg>2 wait on you</span></span>
+      <span class="fgrp"><a class="fpos" href="arcs.html"><svg class="i i-14" aria-hidden="true"><use href="#i-calendar"/></svg>Later</a></span>
+      <span class="fgrp"><span class="who"><span class="av agent">P1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">plan-1</span></span><span class="agent-tag">Planner</span></span>
+      <span class="fgrp"><span class="faint">Last change 5 min ago</span><span class="live" style="padding:0">Live</span></span>
+    </div></div>
+    <!-- The ticket page's claim line, unchanged, under the facts while the
+         arc's claim is live, whoever holds it (R309, BAT-D77 B). Take over…
+         and Break claim… follow the ticket page's rules. -->
+    <div class="hold-line" role="group" aria-label="Claim">
+      <span class="holder"><svg class="i" aria-hidden="true"><use href="#i-claim"/></svg><span class="hn">Held by plan-1 <span class="at">· box-p</span></span></span>
+      <span class="lease" title="Lease: 15 of 15 min left; renewed every 5 min"><svg class="ring" viewBox="0 0 16 16" aria-hidden="true"><circle class="t" cx="8" cy="8" r="6"/><circle class="a" cx="8" cy="8" r="6" pathLength="100" stroke-dasharray="100 100"/></svg>15 min left</span>
+      <span class="meta">claimed 1 h ago · progress 5 min ago</span>
+      <span class="acts"><button class="btn sm" type="button" aria-haspopup="dialog"><svg class="i i-14"><use href="#i-swap"/></svg>Take over…</button><button class="btn sm ghost danger" type="button" aria-haspopup="dialog"><svg class="i i-14"><use href="#i-ban"/></svg>Break claim…</button></span>
+    </div>
+  </header>
+
+  <!-- Two points wait on the viewer: Answer is the page's one primary action
+       (R92). Neither has a default: a decision only a person answers waits. -->
+  <section class="call" aria-labelledby="call-title">
+    <span class="call-icon" aria-hidden="true"><svg class="i"><use href="#i-fork"/></svg></span>
+    <div class="call-text">
+      <h2 id="call-title">2 points wait on you before <span class="nb">plan-1</span> can finish the plan</h2>
+      <p>A decision, <span class="key">PA-D7</span>, and a question. Neither has a default: plan-1 waits for your answers.</p>
+    </div>
+    <div class="call-acts"><a class="btn primary" href="#pa-d7">Answer<kbd>A</kbd></a></div>
+  </section>
+
+  <div class="layout">
+    <div class="main-col">
+      <!-- Summary first, as on every ticket. -->
+      <section class="panel summary o-summary" aria-label="Summary">
+        <div class="srow"><span class="eyebrow">Goal</span><div class="v cut"><div class="txt cl2">First-time customers can pay without making an account, so fewer of them leave at the sign-up step.</div><button class="more m-only" type="button" aria-expanded="false"><svg class="i"><use href="#i-chev"/></svg>Show more</button></div></div>
+        <div class="srow"><span class="eyebrow">Status</span><div class="v"><div class="cl3">The approach and the design document are written. The plan is drafted: 2 milestones, 5 of about 7 items. The other 2 wait on your answers.</div></div></div>
+        <div class="srow"><span class="eyebrow">Next step</span><div class="v cut"><div class="txt next"><svg class="i i-14"><use href="#i-arrow"/></svg><span class="cl2">Finish milestone 2 once <a class="key" href="#pa-d7">PA-D7</a> and the question are answered, then ask rev-1 to review the plan.</span></div><button class="more m-only" type="button" aria-expanded="false"><svg class="i"><use href="#i-chev"/></svg>Show more</button></div></div>
+        <div class="summary-foot"><svg class="i i-14"><use href="#i-agent"/></svg>Summary by plan-1 · 11:15 · revision 6</div>
+      </section>
+
+      <section class="o-unsure" aria-labelledby="h-unsure">
+        <div class="sec-head"><h2 id="h-unsure">What plan-1 is unsure about</h2><span class="meta">3 open points</span></div>
+        <div class="panel">
+          <ol class="points">
+            <li class="point">
+              <span class="n">1</span>
+              <p class="point-q">How long should the link in the receipt open the order?</p>
+              <div class="point-meta"><span class="badge">plan-1 proposes 30 days</span><span>In the plan, for your review</span></div>
+            </li>
+          </ol>
+          <p class="points-foot"><svg class="i i-14" aria-hidden="true"><use href="#i-fork"/></svg><span><b>The other 2 wait on you:</b> the decision <a class="key" href="#pa-d7">PA-D7</a> and a question about receipts. Answer them under <a href="#h-waits">Waits on you</a>.</span></p>
+        </div>
+      </section>
+
+      <!-- Words that reach the planner as written, as a notice on its next
+           call: so the owner can start a design discussion, not only answer. -->
+      <section class="panel tell o-tell" aria-labelledby="h-tell">
+        <div class="panel-head"><svg class="i i-14"><use href="#i-reply"/></svg><h2 id="h-tell">Tell plan-1</h2><span class="note">Anything it has not asked</span></div>
+        <label class="sr-only" for="tell-text">Tell plan-1</label>
+        <textarea class="textarea" id="tell-text" rows="2" placeholder="Tell plan-1…"></textarea>
+        <div class="tell-bar"><span><b>plan-1</b> gets your words exactly as written, as a notice on its next call. They stay in the activity.</span><button class="btn sm" type="button">Send to plan-1</button></div>
+      </section>
+
+      <section class="o-plan" aria-labelledby="h-plan">
+        <div class="sec-head"><h2 id="h-plan">The plan so far</h2><span class="meta">A draft · rev-1 reviews it before you do</span></div>
+        <div class="panel">
+          <div class="ms">
+            <div class="ms-head"><span class="rank">1</span><span class="ms-name">Pay as a guest</span><span class="end">4 items</span></div>
+            <ul class="items">
+              <li class="item"><span class="item-new" aria-hidden="true"></span><span class="t">Guest session at checkout</span></li>
+              <li class="item"><span class="item-new" aria-hidden="true"></span><span class="t">Email field on the payment step, with checks</span></li>
+              <li class="item"><span class="item-new" aria-hidden="true"></span><span class="t">Save guest orders against the email</span></li>
+              <li class="item"><span class="item-new" aria-hidden="true"></span><span class="t">Payment call without an account</span></li>
+            </ul>
+          </div>
+          <div class="ms">
+            <div class="ms-head"><span class="rank">2</span><span class="ms-name">Receipt, and finding the order later</span><span class="end">1 of 3 items</span></div>
+            <ul class="items">
+              <li class="item"><span class="item-new" aria-hidden="true"></span><span class="t">Signed order link, open for 30 days</span></li>
+              <li class="item waits"><span class="item-new" aria-hidden="true"></span><span class="t">Receipt email for guest orders</span><span class="end">Waits on your answer to the question</span></li>
+              <li class="item waits"><span class="item-new" aria-hidden="true"></span><span class="t">Account offer, if any</span><span class="end">Waits on <span class="key">PA-D7</span></span></li>
+            </ul>
+          </div>
+          <p class="plan-foot"><svg class="i i-14"><use href="#i-info"/></svg>No ticket exists yet. plan-1 creates them once you approve the plan.</p>
+        </div>
+      </section>
+
+      <!-- The planner's answer to the brief. -->
+      <section class="o-approach" aria-labelledby="h-approach">
+        <div class="sec-head"><h2 id="h-approach">Approach</h2><span class="meta">by plan-1 · 10:05</span></div>
+        <div class="panel summary">
+          <div class="srow"><span class="eyebrow">In short</span><div class="v"><p>Add a guest path beside the member path, not inside it. The payment step takes an email in place of an account. The order is saved against that email, and the receipt carries a signed link that opens it.</p></div></div>
+          <div class="srow"><span class="eyebrow">Options</span><div class="v"><ul>
+            <li class="opt-line"><b>A guest path beside the member path.</b> Chosen: members see no change.</li>
+            <li class="opt-line"><b>A hidden account per email.</b> Set aside: it is a sign-up by another name.</li>
+            <li class="opt-line"><b>Sign-in by a link in the email.</b> Kept for later: it fits finding the order, but adds a step.</li>
+          </ul></div></div>
+          <div class="srow"><span class="eyebrow">Risks</span><div class="v">A guest who joins later has orders under the same email. Joining them up is left out of this arc.</div></div>
+          <div class="srow" style="border-bottom:0"><span class="eyebrow">Design</span><div class="v">
+            <span class="design-file"><a href="#"><svg class="i i-14"><use href="#i-note"/></svg>Guest checkout: the design</a><span class="faint">a design document in Baton, by plan-1 · 5 sections · 2 comments</span><button class="btn ghost sm" type="button" aria-expanded="false"><svg class="i i-14"><use href="#i-chev"/></svg>Show its sections</button></span>
+          </div></div>
+        </div>
+      </section>
+
+      <!-- What lead wrote. -->
+      <!-- The ticket page's Progress panel, unchanged, above the Brief while
+           the arc's claim is live; in one column too (R309, BAT-D77 B). -->
+      <section class="panel o-progress" aria-labelledby="prog-h">
+        <div class="panel-head"><svg class="i i-14"><use href="#i-progress"/></svg><h2 id="prog-h">Progress</h2><span class="count">3 newest</span><span class="end" style="font-size:13px;font-weight:650;color:var(--text-muted)" title="The claims’ events hold every note">All 4</span></div>
+        <ol class="progress-notes" aria-label="Progress notes, newest first">
+          <li><svg class="i i-14" aria-hidden="true"><use href="#i-progress"/></svg><span>Asked lead about PA-D7 and the open question.</span><time>5 min ago</time></li>
+          <li><svg class="i i-14" aria-hidden="true"><use href="#i-progress"/></svg><span>Item 2 drafted: send the receipt on a refund.</span><time>25 min ago</time></li>
+          <li><svg class="i i-14" aria-hidden="true"><use href="#i-progress"/></svg><span>Approach written; drafting items.</span><time>40 min ago</time></li>
+        </ol>
+      </section>
+
+      <section class="o-brief" aria-labelledby="h-brief">
+        <div class="sec-head"><h2 id="h-brief">Brief</h2><span class="meta">by lead · Wed 14 Oct</span><span class="end"><button class="btn ghost sm" type="button"><svg class="i i-14"><use href="#i-pencil"/></svg>Edit</button></span></div>
+        <div class="panel summary brief-rows">
+          <div class="srow"><span class="eyebrow">Idea</span><div class="v">First-time customers can pay without making an account, so fewer of them leave at the sign-up step.</div></div>
+          <div class="srow"><span class="eyebrow">Needs</span><div class="v"><ul><li>Pay with only an email address</li><li>A receipt by email, as members get today</li><li>Guests can find their order later from that email</li></ul></div></div>
+          <div class="srow"><span class="eyebrow">No-gos</span><div class="v"><ul><li>No password or sign-up step before paying</li><li>No change to how members check out</li></ul></div></div>
+          <div class="srow"><span class="eyebrow">Done when</span><div class="v">A first-time customer pays without an account, and the link in their receipt email opens the order.</div></div>
+          <div class="srow opt-h">Optional</div>
+          <div class="srow"><span class="eyebrow">Nice-to-haves</span><div class="v"><ul><li>~ Offer an account after paying</li><li>~ Remember the email on this device</li></ul></div></div>
+          <div class="srow"><span class="eyebrow">Ideas to explore</span><div class="v">Could the receipt link sign the guest in, once?</div></div>
+          <div class="srow"><span class="eyebrow">Rough size</span><div class="v">A week or two</div></div>
+        </div>
+      </section>
+
+      <section class="o-act" aria-labelledby="h-activity">
+        <div class="act-head"><h2 id="h-activity">Activity</h2><span class="total">9 entries</span></div>
+        <div class="earlier"><button class="feed-btn" type="button"><svg class="i i-14"><use href="#i-chev-up"/></svg>5 earlier entries</button></div>
+        <ol class="feed" aria-label="Entries, oldest first">
+          <li class="entry">
+            <span class="rail" aria-hidden="true"><svg class="i i-14"><use href="#i-reply"/></svg></span>
+            <article class="panel ecard">
+              <div class="ehead"><span class="who"><span class="av av-20 person">L</span><span class="h">lead</span></span><span class="etype">Note</span><span class="to">to plan-1, as written</span><time>Thu 15 Oct, 09:30</time></div>
+              <div class="ebody"><p>Keep the guest path apart from the member code. A second payment form for now is fine.</p></div>
+            </article>
+          </li>
+          <li class="entry">
+            <span class="rail" aria-hidden="true"><svg class="i i-14"><use href="#i-note"/></svg></span>
+            <article class="panel ecard">
+              <div class="ehead"><span class="who"><span class="av av-20 agent">P1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">plan-1</span></span><span class="agent-tag">Agent</span><span class="etype">Note</span><time>10:05</time></div>
+              <div class="ebody"><p>The approach and the design document, <b>Guest checkout: the design</b>, are written, with the guest path beside the member path, as lead asked. The account offer changes milestone 2, so it is a decision, not a guess.</p></div>
+            </article>
+          </li>
+          <li class="entry">
+            <span class="rail" aria-hidden="true"><svg class="i i-14"><use href="#i-fork"/></svg></span>
+            <article class="panel ecard">
+              <div class="ehead"><span class="who"><span class="av av-20 agent">P1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">plan-1</span></span><span class="agent-tag">Agent</span><span class="etype">Decision <a class="key" href="#pa-d7">PA-D7</a></span><span class="badge accent"><svg class="i"><use href="#i-fork"/></svg>waits on you</span><time>10:20</time></div>
+              <div class="ebody"><p>Should guests be offered an account after they pay, and where?</p></div>
+            </article>
+          </li>
+          <li class="entry">
+            <span class="rail" aria-hidden="true"><svg class="i i-14"><use href="#i-question"/></svg></span>
+            <article class="panel ecard">
+              <div class="ehead"><span class="who"><span class="av av-20 agent">P1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">plan-1</span></span><span class="agent-tag">Agent</span><span class="etype">Question</span><span class="to">to lead</span><time>10:40</time></div>
+              <div class="ebody"><p>Which email service sends receipts today? <span class="mono" style="font-size:13px">mail/send.ts</span> uses one and <span class="mono" style="font-size:13px">orders/notify.ts</span> another. The guest receipt should match whichever members get.</p></div>
+              <div class="eacts"><button class="btn sm" type="button"><svg class="i i-14"><use href="#i-reply"/></svg>Reply</button></div>
+            </article>
+          </li>
+        </ol>
+      </section>
+    </div>
+
+    <aside class="side-col" aria-label="What waits on you, and details">
+      <!-- What the planner needs from you: the only colour on the page. -->
+      <section class="panel o-waits" aria-labelledby="h-waits">
+        <div class="panel-head"><svg class="i i-14"><use href="#i-fork"/></svg><h2 id="h-waits">Waits on you</h2><span class="count wait">2</span></div>
+        <div class="dec" id="pa-d7">
+          <div class="dec-top"><a class="key" href="#">PA-D7</a><span class="badge">Product direction</span></div>
+          <p class="dec-q">Should guests be offered an account after they pay, and where?</p>
+          <div class="dec-meta">plan-1 asked you · 10:20 · 3 options, 1 recommended</div>
+          <p class="no-default"><svg class="i i-14"><use href="#i-info"/></svg>No default. Only a person answers it, so it waits for you.</p>
+          <a class="btn sm" href="#">Open PA-D7</a>
+        </div>
+        <div class="dec">
+          <div class="dec-top"><span class="badge"><svg class="i"><use href="#i-question"/></svg>Question</span></div>
+          <p class="dec-q">Which email service sends receipts today?</p>
+          <div class="dec-meta">plan-1 asked you · 10:40</div>
+          <button class="btn sm" type="button"><svg class="i i-14"><use href="#i-reply"/></svg>Reply</button>
+        </div>
+      </section>
+
+      <section class="panel o-review" aria-labelledby="h-review">
+        <div class="panel-head"><svg class="i i-14"><use href="#i-shield"/></svg><h2 id="h-review">Review of the plan</h2></div>
+        <div class="glance-row static"><svg class="i i-14"><use href="#i-agent"/></svg>Reviewer<span class="v">rev-1</span></div>
+        <div class="glance-row static"><svg class="i i-14"><use href="#i-clock"/></svg>Verdict<span class="v">Not asked yet</span></div>
+        <p class="side-note">Another agent reviews the plan before you see it. Not ready sends it back to plan-1, not to you.</p>
+      </section>
+
+      <!-- Shaping is offered whatever the focus, and counts in Capacity. -->
+      <section class="panel o-agent" aria-labelledby="h-agent">
+        <div class="panel-head"><svg class="i i-14"><use href="#i-agent"/></svg><h2 id="h-agent">Shaping it</h2></div>
+        <div class="agent-row"><span class="av av-28 agent">P1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">plan-1</span><span class="since">2 days</span><span class="on">Shaping since Wed 14 Oct, 16:20</span></div>
+        <p class="agent-foot"><span>plan-1 holds 1 of the 6 places agents may take at once.</span><span>Change focus can pause planner work.</span></p>
+      </section>
+
+      <section class="panel o-details" aria-labelledby="h-details">
+        <div class="panel-head"><h2 id="h-details">Details</h2><span class="end"><button class="btn ghost sm" type="button">Edit</button></span></div>
+        <div class="details">
+          <div class="detail-row"><span class="k">Focus</span><span class="v">Later<span class="sub">You may place it when you approve the plan.</span></span></div>
+          <div class="detail-row"><span class="k">Tickets</span><span class="v">None yet<span class="sub">One made before you approve the plan is flagged here.</span></span></div>
+          <div class="detail-row"><span class="k">Labels</span><span class="v"><span class="lab">checkout</span><span class="lab">guests</span></span></div>
+          <div class="detail-row"><span class="k">Part of</span><span class="v">No other arc</span></div>
+          <div class="detail-row"><span class="k">Created</span><span class="v">by lead · Wed 14 Oct</span></div>
+          <div class="detail-row"><span class="k">Last change</span><span class="v">by plan-1 · 11:15</span></div>
+        </div>
+      </section>
+    </aside>
+  </div>
+</main>
+</body>
+</html>

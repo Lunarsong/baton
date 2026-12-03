@@ -1,0 +1,628 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Replies, the composer · Blend</title>
+<script src="switcher.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Nunito+Sans:ital,opsz,wght@0,6..12,400..900;1,6..12,400..600&display=swap">
+<link rel="stylesheet" href="palettes/a.css">
+<link rel="stylesheet" href="palettes/b.css">
+<link rel="stylesheet" href="palettes/c.css">
+<link rel="stylesheet" href="palettes/d.css">
+<link rel="stylesheet" href="palettes/f.css">
+<link rel="stylesheet" href="palettes/g.css">
+<link rel="stylesheet" href="palettes/warm.css">
+<link rel="stylesheet" href="blend.css">
+<link rel="stylesheet" href="replies.css">
+<meta name="description" content="Way 1 for replies that land where they count: the composer names what is open to the writer and posts the reply as its answer; question 1's three options.">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-agent" viewBox="0 0 16 16"><rect x="3" y="5" width="10" height="8" rx="2"/><path d="M8 2.5V5M6 9h.01M10 9h.01"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 16 16"><path d="M4 11V7.5a4 4 0 0 1 8 0V11l1.5 1.5h-11z"/><path d="M6.5 14h3"/></symbol>
+    <symbol id="i-check" viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 16 16"><path d="M6 3.5l4.5 4.5L6 12.5"/></symbol>
+    <symbol id="i-chev-down" viewBox="0 0 16 16"><path d="M3.5 6l4.5 4.5L12.5 6"/></symbol>
+    <symbol id="i-close" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
+    <symbol id="i-fork" viewBox="0 0 16 16"><path d="M8 14V9L4 4.5M8 9l4-4.5M4 4.5h2.5M4 4.5V7M12 4.5H9.5M12 4.5V7"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 16 16"><path d="M2.5 9.5L4.2 3.5h7.6l1.7 6v3a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z"/><path d="M2.5 9.5h3l1 1.5h3l1-1.5h3"/></symbol>
+    <symbol id="i-logo" viewBox="0 0 16 16"><path d="M5 11l6.5-6.5" style="stroke-width:2.2"/><circle cx="4.6" cy="11.4" r="1.5" style="fill:currentColor;stroke:none"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 16 16"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></symbol>
+    <symbol id="i-note" viewBox="0 0 16 16"><path d="M4 2.5h5.5l3 3v8H4z"/><path d="M6.5 8h4M6.5 10.5h3"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 16 16"><path d="M10.5 2.5l3 3L6 13H3v-3z"/></symbol>
+    <symbol id="i-question" viewBox="0 0 16 16"><path d="M2.5 4A1.5 1.5 0 0 1 4 2.5h8A1.5 1.5 0 0 1 13.5 4v6a1.5 1.5 0 0 1-1.5 1.5H7L4 14v-2.5A1.5 1.5 0 0 1 2.5 10z"/><path d="M6.7 5.6a1.4 1.4 0 0 1 2.7.5c0 .9-1.4 1-1.4 1.9M8 9.4v.01"/></symbol>
+    <symbol id="i-reply" viewBox="0 0 16 16"><path d="M6.5 4L3 7.5 6.5 11"/><path d="M3 7.5h6.5a3.5 3.5 0 0 1 3.5 3.5v1.5"/></symbol>
+    <symbol id="i-star" viewBox="0 0 16 16"><path d="M8 2.2l1.8 3.7 4 .6-2.9 2.8.7 4L8 11.4l-3.6 1.9.7-4L2.2 6.5l4-.6z"/></symbol>
+    <symbol id="i-updown" viewBox="0 0 16 16"><path d="M5 6l3-3 3 3M5 10l3 3 3-3"/></symbol>
+  </defs>
+</svg>
+<header class="appbar">
+  <a class="brand" href="needs.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: Project A"><span class="ws-tile"><span aria-hidden="true">PA</span></span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main">
+    <a href="needs.html" title="1 to decide · 1 to answer">Needs me <span class="count on">2</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board.html" aria-current="page">Board</a>
+    <a href="team.html">Team</a>
+    <a href="workflow-editor.html">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="lint.html">Lint</a>
+    <a href="#">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs.html" aria-label="Needs me: 2 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">2</span></a>
+  <button class="btn ghost btn-icon bell" type="button" aria-label="Notifications"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</header>
+
+<main id="main">
+<div class="page-intro">
+  <h1>The composer says what is open</h1>
+  <p>Way 1 (BAT-47, BAT-48). When a question to the writer is open on the ticket, the composer at the foot of the activity names it and can post the reply as its answer. When a decision waits on the writer, the same place leads to its card. Question 1 asks how the composer behaves; its options A, B and C are drawn as the same two views with the same captions.</p>
+</div>
+
+<!-- Question 1, A: the line names the question; the type stays as chosen. -->
+<section class="mock-view" aria-label="Mock-up: A, question 1, the composer as lead writes Done">
+  <p class="mock-cap"><span class="opt-tag">A</span><b>Question 1: the composer as lead writes “Done.”</b> A line above the bar names impl-2’s open question; the type stays as lead chose it, Status, and one click posts the entry as its answer.</p>
+  <div class="screen-frame">
+    <div class="appbar">
+  <a class="brand" href="needs.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: Project A"><span class="ws-tile"><span aria-hidden="true">PA</span></span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main (mock-up)">
+    <a href="needs.html">Needs me <span class="count on">2</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board.html">Board</a>
+    <a href="team.html">Team</a>
+    <a href="workflow-editor.html">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="lint.html">Lint</a>
+    <a href="#">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs.html" aria-label="Needs me: 2 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">2</span></a>
+  <button class="btn ghost btn-icon bell" type="button" aria-label="Notifications"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</div>
+
+    <div class="page narrow">
+      <header class="t-head">
+        <p class="t-title">Export last month’s orders</p>
+        <div class="t-actions">
+          <button class="btn" type="button"><svg class="i i-14"><use href="#i-question"/></svg>Ask…</button>
+          <button class="btn primary" type="button" aria-haspopup="menu">Move<svg class="i i-14"><use href="#i-chev-down"/></svg></button>
+        </div>
+      </header>
+      <ol class="feed" aria-label="Entries, oldest first">
+        <li class="entry">
+          <span class="rail" aria-hidden="true"><svg class="i i-14"><use href="#i-question"/></svg></span>
+          <article class="panel ecard">
+            <div class="ehead"><span class="who"><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-2</span></span><span class="agent-tag">Agent</span><span class="etype">Question</span><span class="badge outline">open</span><time>13:02</time></div>
+            <div class="ebody"><p>Run <code>scripts/export.sh</code> for October and tell me when it is done. It needs the production read key, which I do not hold.</p></div>
+            <div class="erefs"><span>to lead</span></div>
+            <div class="eacts"><button class="btn sm" type="button">Reply</button></div>
+          </article>
+        </li>
+        <li class="entry">
+          <span class="rail" aria-hidden="true"><svg class="i i-14"><use href="#i-question"/></svg></span>
+          <article class="panel ecard">
+            <div class="ehead"><span class="who"><span class="av av-20 person">L</span><span class="h">lead</span></span><span class="etype">Question</span><span class="badge outline">open</span><time>13:20</time></div>
+            <div class="ebody"><p>What is the exact command?</p></div>
+            <div class="erefs"><span>to impl-2</span></div>
+            <div class="eacts"><button class="btn sm" type="button">Reply</button></div>
+          </article>
+        </li>
+        <li class="entry">
+          <span class="rail" aria-hidden="true"><svg class="i i-14"><use href="#i-note"/></svg></span>
+          <article class="panel ecard">
+            <div class="ehead"><span class="who"><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-2</span></span><span class="agent-tag">Agent</span><span class="etype">Note</span><time>13:24</time></div>
+            <div class="ebody"><p>From the repository’s root: <code>scripts/export.sh --month 2026-10</code>. It takes about ten minutes.</p></div>
+          </article>
+        </li>
+        <li class="entry" data-crop>
+          <span class="rail" aria-hidden="true"><svg class="i i-14"><use href="#i-pencil"/></svg></span>
+          <div>
+            <div class="panel composer in-use">
+              <label class="sr-only" for="c1-text">New entry</label>
+              <textarea class="textarea" id="c1-text" rows="2">Done.</textarea>
+              <div class="composer-tools">
+                <div class="ctabs" role="tablist" aria-label="Write or preview"><button class="ctab" role="tab" type="button" aria-selected="true">Write</button><button class="ctab" role="tab" type="button" aria-selected="false">Preview</button></div>
+              </div>
+              <div class="c-open"><svg class="i i-14"><use href="#i-question"/></svg><span class="q"><b>impl-2 asked you at 13:02:</b> <span class="txt">Run scripts/export.sh for October and tell me when it is done.</span></span><button class="btn sm" type="button"><svg class="i i-14"><use href="#i-reply"/></svg>Post as its answer</button></div>
+              <div class="composer-bar">
+                <label class="sr-only" for="c1-type">Entry type</label>
+                <select class="select" id="c1-type"><option>Note</option><option selected>Status</option><option>Question</option><option>Evidence</option><option>Finding</option><option>Hand-off</option></select>
+                <span class="keyhint"><kbd>⌘</kbd><kbd>Enter</kbd> to post</span>
+                <button class="btn sm" type="button">Post</button>
+              </div>
+            </div>
+          </div>
+        </li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- Question 1, B: the type starts as Answer, aimed at the newest question to the writer. -->
+<section class="mock-view" aria-label="Mock-up: B, question 1, the composer as lead writes Done">
+  <p class="mock-cap"><span class="opt-tag">B</span><b>Question 1: the composer as lead writes “Done.”</b> The type starts as Answer, aimed at impl-2’s question of 13:02, and the line says so before Answer; one click posts it as a note instead.</p>
+  <div class="screen-frame">
+    <div class="appbar">
+  <a class="brand" href="needs.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: Project A"><span class="ws-tile"><span aria-hidden="true">PA</span></span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main (mock-up)">
+    <a href="needs.html">Needs me <span class="count on">2</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board.html">Board</a>
+    <a href="team.html">Team</a>
+    <a href="workflow-editor.html">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="lint.html">Lint</a>
+    <a href="#">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs.html" aria-label="Needs me: 2 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">2</span></a>
+  <button class="btn ghost btn-icon bell" type="button" aria-label="Notifications"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</div>
+
+    <div class="page narrow">
+      <header class="t-head">
+        <p class="t-title">Export last month’s orders</p>
+        <div class="t-actions">
+          <button class="btn" type="button"><svg class="i i-14"><use href="#i-question"/></svg>Ask…</button>
+          <button class="btn primary" type="button" aria-haspopup="menu">Move<svg class="i i-14"><use href="#i-chev-down"/></svg></button>
+        </div>
+      </header>
+      <ol class="feed" aria-label="Entries, oldest first">
+        <li class="entry">
+          <span class="rail" aria-hidden="true"><svg class="i i-14"><use href="#i-question"/></svg></span>
+          <article class="panel ecard">
+            <div class="ehead"><span class="who"><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-2</span></span><span class="agent-tag">Agent</span><span class="etype">Question</span><span class="badge outline">open</span><time>13:02</time></div>
+            <div class="ebody"><p>Run <code>scripts/export.sh</code> for October and tell me when it is done. It needs the production read key, which I do not hold.</p></div>
+            <div class="erefs"><span>to lead</span></div>
+            <div class="eacts"><button class="btn sm" type="button">Reply</button></div>
+          </article>
+        </li>
+        <li class="entry">
+          <span class="rail" aria-hidden="true"><svg class="i i-14"><use href="#i-question"/></svg></span>
+          <article class="panel ecard">
+            <div class="ehead"><span class="who"><span class="av av-20 person">L</span><span class="h">lead</span></span><span class="etype">Question</span><span class="badge outline">open</span><time>13:20</time></div>
+            <div class="ebody"><p>What is the exact command?</p></div>
+            <div class="erefs"><span>to impl-2</span></div>
+            <div class="eacts"><button class="btn sm" type="button">Reply</button></div>
+          </article>
+        </li>
+        <li class="entry">
+          <span class="rail" aria-hidden="true"><svg class="i i-14"><use href="#i-note"/></svg></span>
+          <article class="panel ecard">
+            <div class="ehead"><span class="who"><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-2</span></span><span class="agent-tag">Agent</span><span class="etype">Note</span><time>13:24</time></div>
+            <div class="ebody"><p>From the repository’s root: <code>scripts/export.sh --month 2026-10</code>. It takes about ten minutes.</p></div>
+          </article>
+        </li>
+        <li class="entry" data-crop>
+          <span class="rail" aria-hidden="true"><svg class="i i-14"><use href="#i-pencil"/></svg></span>
+          <div>
+            <div class="panel composer in-use">
+              <label class="sr-only" for="c2-text">New entry</label>
+              <textarea class="textarea" id="c2-text" rows="2">Done.</textarea>
+              <div class="composer-tools">
+                <div class="ctabs" role="tablist" aria-label="Write or preview"><button class="ctab" role="tab" type="button" aria-selected="true">Write</button><button class="ctab" role="tab" type="button" aria-selected="false">Preview</button></div>
+              </div>
+              <div class="c-open"><svg class="i i-14"><use href="#i-reply"/></svg><span class="q"><b>Answers impl-2’s question of 13:02:</b> <span class="txt">Run scripts/export.sh for October and tell me when it is done.</span></span><button class="link-btn" type="button">Post as a note instead</button></div>
+              <div class="composer-bar">
+                <label class="sr-only" for="c2-type">Entry type</label>
+                <select class="select" id="c2-type"><option selected>Answer</option><option>Note</option><option>Status</option><option>Question</option><option>Evidence</option><option>Finding</option><option>Hand-off</option></select>
+                <label class="to" for="c2-to">to</label>
+                <select class="select" id="c2-to"><option selected>impl-2’s question of 13:02</option></select>
+                <span class="keyhint"><kbd>⌘</kbd><kbd>Enter</kbd> to post</span>
+                <button class="btn sm" type="button">Answer</button>
+              </div>
+            </div>
+          </div>
+        </li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- Question 1, C: nothing before Post; the toast after it asks. -->
+<section class="mock-view" aria-label="Mock-up: C, question 1, the composer as lead writes Done">
+  <p class="mock-cap"><span class="opt-tag">C</span><b>Question 1: the composer as lead writes “Done.”</b> Nothing shows before Post. The status is posted, and the toast after it asks whether it answered impl-2’s question, with Mark answered.</p>
+  <div class="screen-frame has-toast">
+    <div class="appbar">
+  <a class="brand" href="needs.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: Project A"><span class="ws-tile"><span aria-hidden="true">PA</span></span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main (mock-up)">
+    <a href="needs.html">Needs me <span class="count on">2</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board.html">Board</a>
+    <a href="team.html">Team</a>
+    <a href="workflow-editor.html">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="lint.html">Lint</a>
+    <a href="#">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs.html" aria-label="Needs me: 2 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">2</span></a>
+  <button class="btn ghost btn-icon bell" type="button" aria-label="Notifications"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</div>
+
+    <div class="page narrow">
+      <header class="t-head">
+        <p class="t-title">Export last month’s orders</p>
+        <div class="t-actions">
+          <button class="btn" type="button"><svg class="i i-14"><use href="#i-question"/></svg>Ask…</button>
+          <button class="btn primary" type="button" aria-haspopup="menu">Move<svg class="i i-14"><use href="#i-chev-down"/></svg></button>
+        </div>
+      </header>
+      <ol class="feed" aria-label="Entries, oldest first">
+        <li class="entry">
+          <span class="rail" aria-hidden="true"><svg class="i i-14"><use href="#i-question"/></svg></span>
+          <article class="panel ecard">
+            <div class="ehead"><span class="who"><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-2</span></span><span class="agent-tag">Agent</span><span class="etype">Question</span><span class="badge outline">open</span><time>13:02</time></div>
+            <div class="ebody"><p>Run <code>scripts/export.sh</code> for October and tell me when it is done. It needs the production read key, which I do not hold.</p></div>
+            <div class="erefs"><span>to lead</span></div>
+            <div class="eacts"><button class="btn sm" type="button">Reply</button></div>
+          </article>
+        </li>
+        <li class="entry">
+          <span class="rail" aria-hidden="true"><svg class="i i-14"><use href="#i-note"/></svg></span>
+          <article class="panel ecard">
+            <div class="ehead"><span class="who"><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-2</span></span><span class="agent-tag">Agent</span><span class="etype">Note</span><time>13:24</time></div>
+            <div class="ebody"><p>From the repository’s root: <code>scripts/export.sh --month 2026-10</code>. It takes about ten minutes.</p></div>
+          </article>
+        </li>
+        <li class="entry" data-crop>
+          <span class="rail" aria-hidden="true"><svg class="i i-14"><use href="#i-note"/></svg></span>
+          <article class="panel ecard">
+            <div class="ehead"><span class="who"><span class="av av-20 person">L</span><span class="h">lead</span></span><span class="etype">Status</span><time>14:20</time></div>
+            <div class="ebody"><p>Done.</p></div>
+          </article>
+        </li>
+        <li class="entry" data-crop>
+          <span class="rail" aria-hidden="true"><svg class="i i-14"><use href="#i-pencil"/></svg></span>
+          <div>
+            <div class="panel composer">
+              <label class="sr-only" for="c3-text">New entry</label>
+              <textarea class="textarea" id="c3-text" rows="1" placeholder="Add a note. Markdown works."></textarea>
+            </div>
+          </div>
+        </li>
+      </ol>
+    </div>
+    <div class="mock-toasts" data-crop><div class="toast info" role="status"><svg class="i"><use href="#i-question"/></svg><span class="toast-text">Added your status. Did it answer impl-2’s question of 13:02?</span><button class="btn sm" type="button">Mark answered</button></div></div>
+  </div>
+</section>
+
+<!-- Question 1's second view: Needs me once lead has posted and looked no further. -->
+<section class="mock-view" aria-label="Mock-up: A, question 1, Needs me after lead posts Done and looks no further">
+  <p class="mock-cap"><span class="opt-tag">A</span><b>Question 1: Needs me after lead posts “Done.” and looks no further.</b> The status was posted without the line’s click, so impl-2’s question is still open: its row stays under Answer, and the count stays 2.</p>
+  <div data-crop class="screen-frame mid">
+    <div class="appbar">
+  <a class="brand" href="needs.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: Project A"><span class="ws-tile"><span aria-hidden="true">PA</span></span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main (mock-up)">
+    <a href="needs.html">Needs me <span class="count on">2</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board.html">Board</a>
+    <a href="team.html">Team</a>
+    <a href="workflow-editor.html">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="lint.html">Lint</a>
+    <a href="#">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs.html" aria-label="Needs me: 2 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">2</span></a>
+  <button class="btn ghost btn-icon bell" type="button" aria-label="Notifications"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</div>
+
+    <div class="page narrow">
+      <p class="h1-like" style="margin-bottom:16px">Needs me</p>
+      <section class="nsec" aria-label="Decide">
+        <div class="nsec-head"><svg class="i"><use href="#i-fork"/></svg><p class="h2-like">Decide</p><span class="count wait">1</span></div>
+        <div class="panel nlist"><ul class="nrows">
+          <li class="nrow">
+            <span class="ws-tile" title="Project A"><span aria-hidden="true">PA</span></span>
+            <div class="nrow-main">
+              <a class="nrow-t" href="#"><span class="key">PA-D14</span><span class="txt">Ship the export to all workspaces now, or to Project A first?</span></a>
+              <span class="nrow-m"><span class="cost">blocks PA-31</span><span>asked by impl-2, 40 min ago</span></span>
+            </div>
+            <svg class="i nrow-go" aria-hidden="true"><use href="#i-chev"/></svg>
+          </li>
+        </ul></div>
+      </section>
+      <section class="nsec" aria-label="Answer">
+        <div class="nsec-head"><svg class="i"><use href="#i-question"/></svg><p class="h2-like">Answer</p><span class="count wait">1</span></div>
+        <div class="panel nlist"><ul class="nrows">
+          <li class="nrow">
+            <span class="ws-tile" title="Project A"><span aria-hidden="true">PA</span></span>
+            <div class="nrow-main">
+              <a class="nrow-t" href="#"><span class="key">PA-31</span><span class="txt">Run scripts/export.sh for October and tell me when it is done.</span></a>
+              <span class="nrow-m"><span class="nw"><span class="who"><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span>impl-2</span> asked you</span><span>1 h ago</span></span>
+            </div>
+            <div class="nrow-acts"><a class="btn sm" href="#"><svg class="i i-14"><use href="#i-reply"/></svg>Reply</a></div>
+          </li>
+        </ul></div>
+      </section>
+    </div>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: B, question 1, Needs me after lead posts Done and looks no further">
+  <p class="mock-cap"><span class="opt-tag">B</span><b>Question 1: Needs me after lead posts “Done.” and looks no further.</b> “Done.” went as the answer, so impl-2’s question is answered: Answer has no row, and the count is 1, the decision.</p>
+  <div data-crop class="screen-frame mid">
+    <div class="appbar">
+  <a class="brand" href="needs.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: Project A"><span class="ws-tile"><span aria-hidden="true">PA</span></span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main (mock-up)">
+    <a href="needs.html">Needs me <span class="count on">1</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board.html">Board</a>
+    <a href="team.html">Team</a>
+    <a href="workflow-editor.html">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="lint.html">Lint</a>
+    <a href="#">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs.html" aria-label="Needs me: 1 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">1</span></a>
+  <button class="btn ghost btn-icon bell" type="button" aria-label="Notifications"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</div>
+
+    <div class="page narrow">
+      <p class="h1-like" style="margin-bottom:16px">Needs me</p>
+      <section class="nsec" aria-label="Decide">
+        <div class="nsec-head"><svg class="i"><use href="#i-fork"/></svg><p class="h2-like">Decide</p><span class="count wait">1</span></div>
+        <div class="panel nlist"><ul class="nrows">
+          <li class="nrow">
+            <span class="ws-tile" title="Project A"><span aria-hidden="true">PA</span></span>
+            <div class="nrow-main">
+              <a class="nrow-t" href="#"><span class="key">PA-D14</span><span class="txt">Ship the export to all workspaces now, or to Project A first?</span></a>
+              <span class="nrow-m"><span class="cost">blocks PA-31</span><span>asked by impl-2, 40 min ago</span></span>
+            </div>
+            <svg class="i nrow-go" aria-hidden="true"><use href="#i-chev"/></svg>
+          </li>
+        </ul></div>
+      </section>
+    </div>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: C, question 1, Needs me after lead posts Done and looks no further">
+  <p class="mock-cap"><span class="opt-tag">C</span><b>Question 1: Needs me after lead posts “Done.” and looks no further.</b> The toast closed without Mark answered, so impl-2’s question is still open: its row stays under Answer, and the count stays 2.</p>
+  <div data-crop class="screen-frame mid">
+    <div class="appbar">
+  <a class="brand" href="needs.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: Project A"><span class="ws-tile"><span aria-hidden="true">PA</span></span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main (mock-up)">
+    <a href="needs.html">Needs me <span class="count on">2</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board.html">Board</a>
+    <a href="team.html">Team</a>
+    <a href="workflow-editor.html">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="lint.html">Lint</a>
+    <a href="#">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs.html" aria-label="Needs me: 2 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">2</span></a>
+  <button class="btn ghost btn-icon bell" type="button" aria-label="Notifications"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</div>
+
+    <div class="page narrow">
+      <p class="h1-like" style="margin-bottom:16px">Needs me</p>
+      <section class="nsec" aria-label="Decide">
+        <div class="nsec-head"><svg class="i"><use href="#i-fork"/></svg><p class="h2-like">Decide</p><span class="count wait">1</span></div>
+        <div class="panel nlist"><ul class="nrows">
+          <li class="nrow">
+            <span class="ws-tile" title="Project A"><span aria-hidden="true">PA</span></span>
+            <div class="nrow-main">
+              <a class="nrow-t" href="#"><span class="key">PA-D14</span><span class="txt">Ship the export to all workspaces now, or to Project A first?</span></a>
+              <span class="nrow-m"><span class="cost">blocks PA-31</span><span>asked by impl-2, 40 min ago</span></span>
+            </div>
+            <svg class="i nrow-go" aria-hidden="true"><use href="#i-chev"/></svg>
+          </li>
+        </ul></div>
+      </section>
+      <section class="nsec" aria-label="Answer">
+        <div class="nsec-head"><svg class="i"><use href="#i-question"/></svg><p class="h2-like">Answer</p><span class="count wait">1</span></div>
+        <div class="panel nlist"><ul class="nrows">
+          <li class="nrow">
+            <span class="ws-tile" title="Project A"><span aria-hidden="true">PA</span></span>
+            <div class="nrow-main">
+              <a class="nrow-t" href="#"><span class="key">PA-31</span><span class="txt">Run scripts/export.sh for October and tell me when it is done.</span></a>
+              <span class="nrow-m"><span class="nw"><span class="who"><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span>impl-2</span> asked you</span><span>1 h ago</span></span>
+            </div>
+            <div class="nrow-acts"><a class="btn sm" href="#"><svg class="i i-14"><use href="#i-reply"/></svg>Reply</a></div>
+          </li>
+        </ul></div>
+      </section>
+    </div>
+  </div>
+</section>
+
+<!-- Posted as the answer: the question closes, and the toast says so. -->
+<section class="mock-view" aria-label="Mock-up: posted as the answer">
+  <p class="mock-cap"><b>Posted as the answer.</b> The answer names impl-2’s question; the question shows answered with a link to it, the toast says so, and Needs me counts 1.</p>
+  <div class="screen-frame has-toast">
+    <div class="appbar">
+  <a class="brand" href="needs.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: Project A"><span class="ws-tile"><span aria-hidden="true">PA</span></span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main (mock-up)">
+    <a href="needs.html">Needs me <span class="count on">1</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board.html">Board</a>
+    <a href="team.html">Team</a>
+    <a href="workflow-editor.html">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="lint.html">Lint</a>
+    <a href="#">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs.html" aria-label="Needs me: 1 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">1</span></a>
+  <button class="btn ghost btn-icon bell" type="button" aria-label="Notifications"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</div>
+
+    <div class="page narrow">
+      <ol class="feed" aria-label="Entries, oldest first">
+        <li class="entry">
+          <span class="rail" aria-hidden="true"><svg class="i i-14"><use href="#i-question"/></svg></span>
+          <article class="panel ecard">
+            <div class="ehead"><span class="who"><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-2</span></span><span class="agent-tag">Agent</span><span class="etype">Question</span><span class="badge success"><svg class="i"><use href="#i-check"/></svg>answered</span><time>13:02</time></div>
+            <div class="ebody"><p>Run <code>scripts/export.sh</code> for October and tell me when it is done. It needs the production read key, which I do not hold.</p></div>
+            <div class="erefs"><span>to lead</span><a href="#"><svg class="i i-12"><use href="#i-reply"/></svg>1 answer</a></div>
+          </article>
+        </li>
+        <li class="entry">
+          <span class="rail" aria-hidden="true"><svg class="i i-14"><use href="#i-reply"/></svg></span>
+          <article class="panel ecard">
+            <div class="ehead"><span class="who"><span class="av av-20 person">L</span><span class="h">lead</span></span><span class="etype">Answer</span><span class="to">to <a href="#">impl-2’s question of 13:02</a></span><time>14:20</time></div>
+            <div class="ebody"><p>Done.</p></div>
+          </article>
+        </li>
+      </ol>
+    </div>
+    <div class="mock-toasts"><div class="toast" role="status"><svg class="i"><use href="#i-check"/></svg><span class="toast-text">Added your answer. impl-2’s question is answered.</span></div></div>
+  </div>
+</section>
+
+<!-- A decision waiting on the writer: the line leads to its card. -->
+<section class="mock-view" aria-label="Mock-up: the composer when a decision waits on lead">
+  <p class="mock-cap"><b>The composer when a decision waits on lead.</b> PA-D14 holds this ticket and waits on lead, so the line names it with Answer on its card. The composer never reads “Go” as an answer.</p>
+  <div class="screen-frame">
+    <div class="appbar">
+  <a class="brand" href="needs.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: Project A"><span class="ws-tile"><span aria-hidden="true">PA</span></span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main (mock-up)">
+    <a href="needs.html">Needs me <span class="count on">1</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board.html">Board</a>
+    <a href="team.html">Team</a>
+    <a href="workflow-editor.html">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="lint.html">Lint</a>
+    <a href="#">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs.html" aria-label="Needs me: 1 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">1</span></a>
+  <button class="btn ghost btn-icon bell" type="button" aria-label="Notifications"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</div>
+
+    <div class="page narrow">
+      <ol class="feed" aria-label="Entries, oldest first">
+        <li class="entry">
+          <span class="rail" aria-hidden="true"><svg class="i i-14"><use href="#i-note"/></svg></span>
+          <article class="panel ecard">
+            <div class="ehead"><span class="who"><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-2</span></span><span class="agent-tag">Agent</span><span class="etype">Note</span><time>14:31</time></div>
+            <div class="ebody"><p>October’s export checks out. Whether it ships to every workspace is <a class="mono" href="#">PA-D14</a>, which waits on lead.</p></div>
+          </article>
+        </li>
+        <li class="entry">
+          <span class="rail" aria-hidden="true"><svg class="i i-14"><use href="#i-pencil"/></svg></span>
+          <div>
+            <div class="panel composer in-use">
+              <label class="sr-only" for="c4-text">New entry</label>
+              <textarea class="textarea" id="c4-text" rows="2">Go</textarea>
+              <div class="composer-tools">
+                <div class="ctabs" role="tablist" aria-label="Write or preview"><button class="ctab" role="tab" type="button" aria-selected="true">Write</button><button class="ctab" role="tab" type="button" aria-selected="false">Preview</button></div>
+              </div>
+              <div class="c-open"><svg class="i i-14"><use href="#i-fork"/></svg><span class="q"><b>PA-D14 waits on your answer:</b> <span class="txt">Ship the export to all workspaces now, or to Project A first?</span></span><button class="btn sm" type="button">Answer on its card</button></div>
+              <div class="composer-bar">
+                <label class="sr-only" for="c4-type">Entry type</label>
+                <select class="select" id="c4-type"><option selected>Note</option><option>Status</option><option>Question</option><option>Evidence</option><option>Finding</option><option>Hand-off</option></select>
+                <span class="keyhint"><kbd>⌘</kbd><kbd>Enter</kbd> to post</span>
+                <button class="btn sm" type="button">Post</button>
+              </div>
+            </div>
+          </div>
+        </li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: the card in place, with Go carried into its comment">
+  <p class="mock-cap"><b>The card in place, with “Go” carried into its comment.</b> Answer on its card opens PA-D14 over the ticket with the words already typed. lead still chooses an option; Send waits for one.</p>
+  <div class="screen-frame" style="height:680px">
+    <div class="appbar">
+  <a class="brand" href="needs.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: Project A"><span class="ws-tile"><span aria-hidden="true">PA</span></span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main (mock-up)">
+    <a href="needs.html">Needs me <span class="count on">1</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board.html">Board</a>
+    <a href="team.html">Team</a>
+    <a href="workflow-editor.html">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="lint.html">Lint</a>
+    <a href="#">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs.html" aria-label="Needs me: 1 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">1</span></a>
+  <button class="btn ghost btn-icon bell" type="button" aria-label="Notifications"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</div>
+
+    <div class="page narrow" aria-hidden="true"><div class="t-head"><p class="t-title">Export last month’s orders</p></div></div>
+    <div class="scrim" aria-hidden="true"></div>
+    <div class="dialog-layer">
+      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="d1-title" style="width:min(600px,100%)">
+        <div class="dialog-head"><h2 id="d1-title">PA-D14: Ship the export to all workspaces now, or to Project A first?</h2><button class="btn ghost btn-icon" type="button" aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div>
+        <div class="dialog-body">
+          <article class="dcard" aria-label="Your answer">
+            <p class="raiser"><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><span><b>impl-2</b> asked you · 40 min ago · blocks PA-31</span></p>
+            <fieldset class="opts">
+              <legend class="sr-only">Options</legend>
+              <label class="opt"><input type="radio" name="d1"><span class="mark" aria-hidden="true"><span class="k">A</span><svg class="i"><use href="#i-check"/></svg></span>
+                <span class="obody"><span class="olabel">All workspaces now</span>
+                <span class="owhy">Every workspace gets the export menu today.</span>
+                <span class="trade">Everyone has it at once. A fault in the export reaches every workspace.</span></span></label>
+              <label class="opt"><input type="radio" name="d1"><span class="mark" aria-hidden="true"><span class="k">B</span><svg class="i"><use href="#i-check"/></svg></span>
+                <span class="obody"><span class="olabel">Project A first<span class="rec"><svg class="i"><use href="#i-star"/></svg>Recommended</span></span>
+                <span class="owhy">Project A uses it for a week; the rest follow.</span>
+                <span class="trade">A fault stays in one workspace. The others wait a week.</span></span></label>
+            </fieldset>
+            <label class="field comment"><span class="lbl">Comment (optional)</span>
+              <textarea class="textarea" rows="2">Go</textarea>
+              <span class="hint">Your words from the composer. Choose an option to send.</span>
+            </label>
+          </article>
+        </div>
+        <div class="dialog-foot"><button class="btn" type="button">Cancel</button><button class="btn primary" type="button" disabled>Send</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+</body>
+</html>

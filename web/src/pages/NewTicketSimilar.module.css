@@ -1,0 +1,44 @@
+/* New ticket with its Similar tickets (R425, option B): from 1,000 pixels
+   the form (up to 720) and a column of 300 to 380 beside it, which stays in
+   view under the bar while the person writes; below, one column. */
+@media (min-width: 1000px) {
+  .cols {
+    display: grid;
+    grid-template-columns: minmax(0, 720px) minmax(300px, 380px);
+    gap: var(--space-5, 24px);
+    align-items: start;
+  }
+
+  .col {
+    position: sticky;
+    top: calc(var(--appbar-h) + var(--space-4));
+    max-height: calc(100vh - var(--appbar-h) - 2 * var(--space-4));
+    overflow-y: auto;
+  }
+}
+
+/* The one line under the title: the title's hint above it, the goal's
+   label below. It starts at the field's own margin under the hint, so its
+   summary, whose 44-pixel target reaches 12 pixels above the line on a
+   phone, draws its hover and focus ring below the hint (R453). */
+.line {
+  margin: 0 0 var(--space-4);
+}
+
+.words {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.words > svg {
+  color: var(--text-muted);
+}
+
+.muted {
+  color: var(--text-muted);
+  font-weight: 400;
+}

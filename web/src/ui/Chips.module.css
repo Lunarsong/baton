@@ -1,0 +1,105 @@
+/* The blend's filter chips (.chips, .chip): pills at 14 and 650, 32 pixels
+   with a mouse and 44 on a phone or a touch screen; the chosen chip in the
+   accent's tint with its strong words and a check; the count a quiet
+   number after the label. */
+.chips {
+  /* The containing block of each count's screen-reader text, so on a phone
+     the scrolling row clips it and the page never grows sideways. */
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--control-h-sm);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.chip:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+/* The chosen chip: the accent's tint and edge, and a check drawn as a mask
+   in its words' colour (black in a mask means "shown"). */
+.on,
+.on:hover {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+  color: var(--accent-strong);
+}
+
+.on::before {
+  content: '';
+  flex: none;
+  width: 12px;
+  height: 12px;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3 3 7-7' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3 3 7-7' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.count {
+  color: var(--text-faint);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.on .count {
+  color: var(--accent-strong);
+}
+
+/* Under forced colours the mask's fill is gone: the chosen chip says so
+   with the system's highlight edge. */
+@media (forced-colors: active) {
+  .on {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
+@media (max-width: 699px) {
+  /* One row that scrolls sideways rather than a chip alone on a second
+     row (round 3, R3-58); the edge with more fades, as the tabs' does. */
+  .chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .chips::-webkit-scrollbar {
+    display: none;
+  }
+
+  .chips[data-more-end] {
+    -webkit-mask-image: linear-gradient(to right, black calc(100% - 32px), transparent);
+    mask-image: linear-gradient(to right, black calc(100% - 32px), transparent);
+  }
+
+  .chips[data-more-start] {
+    -webkit-mask-image: linear-gradient(to left, black calc(100% - 32px), transparent);
+    mask-image: linear-gradient(to left, black calc(100% - 32px), transparent);
+  }
+
+  .chips[data-more-start][data-more-end] {
+    -webkit-mask-image: linear-gradient(to right, transparent, black 32px, black calc(100% - 32px), transparent);
+    mask-image: linear-gradient(to right, transparent, black 32px, black calc(100% - 32px), transparent);
+  }
+
+  .chip {
+    flex: none;
+  }
+}

@@ -1,0 +1,324 @@
+/* Positioned, the frame is the containing block of a cell's visually
+   hidden words, so a table wider than its frame scrolls in it and never
+   widens the page. */
+.wrap {
+  position: relative;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--elev-1);
+  /* A table that is wider than its frame says so (round 3, R3-01, as
+     R1-51's authority table does): a soft shadow at the right edge while
+     there is more, covered once the end is reached (the cover moves with
+     the content; the shadow stays at the edge). */
+  background:
+    linear-gradient(to left, var(--surface) 40%, transparent) right center / 32px 100% no-repeat local,
+    radial-gradient(farthest-side at 100% 50%, color-mix(in srgb, var(--text) 18%, transparent), transparent) right center / 14px 100% no-repeat scroll,
+    var(--surface);
+}
+
+/* An opened row's detail takes the frame's width, not its own: a long
+   panel never widens the table (round 3, R3-01). */
+.detailFit {
+  contain: inline-size;
+  min-width: 0;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.caption {
+  padding: var(--space-2) var(--space-3);
+  text-align: left;
+  font-weight: 700;
+}
+
+/* The blend's table (team.html's .trow): cells padded 8 12, the first 16
+   from the frame's edge. */
+.table th,
+.table td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  /* Names and buttons on one line (audit F33). */
+  vertical-align: middle;
+}
+
+.table th:first-child,
+.table td:first-child {
+  padding-left: var(--space-4);
+}
+
+/* The kit's table heads on a table of its own markup, with no frame or grey
+   ground (plainTable; round 2, R2-55): the decision's request, a proposal's
+   changes, the authority table. */
+.plain th {
+  font-size: var(--text-sm);
+  font-weight: 750;
+  color: var(--text-muted);
+  text-align: left;
+}
+
+/* A column's name: the table head's role, sentence case at 13 and 750,
+   never shouted, on --surface-2, its row 42 pixels high. */
+.table th {
+  height: 42px;
+  font-size: var(--text-sm);
+  font-weight: 750;
+  color: var(--text-muted);
+  background: var(--surface-2);
+}
+
+.table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+/* A row that opens with a press anywhere (onRowClick), as the blend's
+   Team rows do: the pointer says so, and the row takes the hover ground. */
+.table tr[data-clickable] {
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .table tr[data-clickable]:hover > td {
+    background: var(--row-hover);
+  }
+}
+
+/* The row's name (team.html's .tname b): 15 / 21 at 800. */
+.table td[data-role='primary'] strong {
+  font-weight: 800;
+  line-height: 21px;
+}
+
+/* Row actions line up at the right edge on every row (round 1, R1-21). */
+.table th[data-role='actions'],
+.table td[data-role='actions'] {
+  width: 1%;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.table td[data-role='actions'] > * {
+  justify-content: flex-end;
+}
+
+@media (min-width: 700px) {
+  /* A row is at least 56 high, as team.html's .trow. */
+  .table td {
+    height: 56px;
+  }
+
+  /* A row's actions keep one line, the column exactly as wide as its
+     buttons, so a row of three actions is as tall as a row of one (round 2,
+     R2-13); the phone's list keeps its own wrapping row. A row with no
+     action the viewer may take keeps the rows' height (round 3, R3-06). */
+  .table td[data-role='actions'] {
+    height: calc(var(--control-h) + 2 * var(--space-2));
+  }
+
+  .table td[data-role='actions'] > * {
+    flex-wrap: nowrap;
+    gap: var(--space-2);
+    align-items: center;
+  }
+
+  /* The name keeps room for a handle and a display name on one line beside
+     wide meta columns (R2-21). */
+  .table td[data-role='primary'] {
+    min-width: 13rem;
+  }
+}
+
+/* A row's detail (an agent's connections): under it, on a quieter ground,
+   with no rule between the two. */
+.opened td {
+  border-bottom: 0;
+}
+
+.detail > td {
+  padding: 0 var(--space-3) var(--space-3);
+  background: var(--surface);
+}
+
+/* A phone: one panel of rows, each on a hairline, as team.html draws its
+   table at 390; each row lists its cells (audit F15). */
+@media (max-width: 699px) {
+  .wrap {
+    overflow: hidden;
+    background: var(--surface);
+  }
+
+  .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+  }
+
+  .table,
+  .table tbody,
+  .table tr,
+  .table td {
+    display: block;
+    width: 100%;
+  }
+
+  .table tbody > tr + tr {
+    border-top: 1px solid var(--border);
+  }
+
+  .table td {
+    display: grid;
+    grid-template-columns: 9em 1fr;
+    gap: var(--space-2);
+    /* A badge or button in a cell keeps its own width instead of
+       stretching across the value column. */
+    justify-items: start;
+    align-items: start;
+    border-bottom: 1px solid var(--border);
+  }
+
+  /* Each row's last cell has no rule of its own: the row's hairline is it. */
+  .table td:last-child {
+    border-bottom: 0;
+  }
+
+  .table td::before {
+    content: attr(data-label);
+    font-size: var(--text-sm);
+    font-weight: 750;
+    color: var(--text-muted);
+  }
+
+  /* The list layout (audit F15): the primary cell is the row's title, the
+     meta cells one line of chips, the actions a trailing row. */
+  .table td[data-role='primary'] {
+    display: block;
+    padding-bottom: var(--space-1);
+    border-bottom: 0;
+  }
+
+  .table td[data-role='meta'] {
+    display: inline-flex;
+    align-items: center;
+    width: auto;
+    padding: 0 0 var(--space-2) var(--space-2);
+    border-bottom: 0;
+    font-size: var(--text-sm);
+    color: var(--text-muted);
+  }
+
+  /* The first meta cell with something in it starts at the row's edge. */
+  .table td[data-role='meta']:not(td[data-role='meta']:not(:empty) ~ td) {
+    padding-left: var(--space-3);
+  }
+
+  .table td[data-role='primary']::before,
+  .table td[data-role='meta']::before,
+  .table td[data-role='actions']::before {
+    content: none;
+  }
+
+  /* A dot between chips, as the desktop meta lines write it: after each
+     non-empty cell that has a non-empty one after it, so an empty cell
+     draws none and a wrapped line never starts with one (round 2, R2-14).
+     A cell that is a control (Team's "Show connections") is not a fact in
+     the line: no dot points at it. */
+  .table td[data-role='meta']:not(:empty):has(~ td[data-role='meta']:not(:empty):not([data-control]))::after {
+    content: '·';
+    /* The cell's own gap sets it off from its words. */
+    margin-left: 0;
+    font-size: var(--text-sm);
+    font-weight: 400;
+  }
+
+  /* A row's trailing actions stay in the row: no hairline of their own,
+     which would read as another row of the panel. */
+  .table td[data-role='actions'] {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--space-2);
+    width: 100%;
+    padding-top: 0;
+    border-top: 0;
+    white-space: normal;
+  }
+
+  /* A text link in a row (a name, a workspace key, "Team of PA") is a
+     44-pixel target whose line stays one line tall (round 2, R2-03). */
+  .table > tbody > tr:not(.detail) > td a:not([data-variant]) {
+    display: inline-flex;
+    align-items: center;
+    min-width: 44px;
+    min-height: var(--control-h);
+    margin-top: -12px;
+    margin-bottom: -12px;
+  }
+
+  /* Actions that are all quiet (a ghost Disable, a link) sit at the row's
+     top right instead of a ruled row of their own (round 2, R2-84). */
+  .table > tbody > tr:not(.detail) {
+    position: relative;
+  }
+
+  .table tr[data-quiet-actions] > td[data-role='actions']:not(:empty) {
+    position: absolute;
+    top: 0;
+    right: 0;
+    /* Centred on the title's line (its 8-pixel padding, 20-pixel line). */
+    height: 36px;
+    align-items: center;
+    width: auto;
+    padding: 0 var(--space-1);
+    border-top: 0;
+  }
+
+  .table tr[data-quiet-actions] > td[data-role='primary'] {
+    padding-right: 8.5rem;
+  }
+
+  /* A quiet danger beside other actions (Edit, then Remove) sits at the
+     row's top right too; the others keep one trailing row (round 3,
+     R3-06). */
+  .table tr[data-split-actions] > td[data-role='actions'] [data-variant='ghost'][data-tone='danger'] {
+    position: absolute;
+    /* Its 44-pixel target centred on the title's line, as R2-84's are. */
+    top: -4px;
+    right: var(--space-1);
+  }
+
+  .table tr[data-split-actions] > td[data-role='primary'] {
+    padding-right: 6.5rem;
+  }
+
+  /* A cell with nothing to say for this row (no pending work, no action
+     the viewer may take) leaves no stray dot or rule in the row. */
+  .table td[data-role='meta']:empty,
+  .table td[data-role='actions']:empty {
+    display: none;
+  }
+
+  /* An opened row and its detail are one stretch of the panel. */
+  .table tbody > tr.detail {
+    border-top: 0;
+  }
+
+  .table tr.detail > td {
+    display: block;
+    padding: 0 var(--space-3) var(--space-3);
+  }
+
+  .table tr.detail > td::before {
+    content: none;
+  }
+
+  /* A phone's row is a block: the detail fills it as any block does. */
+  .detailFit {
+    contain: none;
+  }
+}

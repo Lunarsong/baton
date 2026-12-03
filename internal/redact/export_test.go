@@ -1,0 +1,30 @@
+package redact
+
+import (
+	"context"
+
+	"baton/internal/store"
+)
+
+// PlanSearches runs redaction.plan's searches for the targets' words
+// elsewhere, in rows and in event payloads, through q, and returns how
+// many places each found: a test counts their queries (FC-G2).
+func PlanSearches(ctx context.Context, q store.Queryer, ws int64, wsKey string, targets []Target) (rows, events int, err error) {
+	spots := make([]*spot, len(targets))
+	for i, t := range targets {
+		s, p, err := locate(ctx, q, ws, wsKey, t)
+		if err != nil {
+			return 0, 0, err
+		}
+		if p != nil {
+			return 0, 0, p
+		}
+		spots[i] = s
+	}
+	occ, err := occurrences(ctx, q, ws, wsKey, spots)
+	if err != nil {
+		return 0, 0, err
+	}
+	_, evs, err := tickable(ctx, q, ws, wsKey, spots)
+	return len(occ), len(evs), err
+}

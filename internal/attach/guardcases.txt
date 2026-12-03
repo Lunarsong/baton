@@ -1,0 +1,88 @@
+# Guard cases for attachments (slice 4 plan, sections 2 to 4 and 7): each
+# guard switched off, and the API test that must then fail.
+# scripts/guard-check.sh discovers this file.
+#
+# EXPECT ENGINE GUARDS PACKAGE TEST
+
+fail sqlite attach_lint_first ./internal/attach TestS7AttachmentsRefused
+fail postgres attach_lint_first ./internal/attach TestS7AttachmentsRefused
+fail sqlite pending_cleaned ./internal/attach TestS7AttachmentsRefused
+fail sqlite blob_dedup ./internal/attach TestDedup
+fail postgres blob_dedup ./internal/attach TestDedup
+fail sqlite unlinted_default_off ./internal/attach TestUnlintedOff
+fail sqlite attach_rules_moved ./internal/attach TestAttachRulesMoved
+fail postgres attach_rules_moved ./internal/attach TestAttachRulesMoved
+fail sqlite upload_quota ./internal/attach TestUploadQuota
+fail postgres upload_quota ./internal/attach TestUploadQuota
+fail sqlite storage_floor ./internal/attach TestStorageFloor
+fail sqlite attach_redacted_hash ./internal/attach TestBlobPerWorkspace
+fail postgres attach_redacted_hash ./internal/attach TestBlobPerWorkspace
+fail sqlite blob_workspace ./internal/attach TestBlobPerWorkspace
+fail postgres blob_workspace ./internal/attach TestBlobPerWorkspace
+fail sqlite upload_rates ./internal/attach TestUploadRates
+fail sqlite content_sandbox ./internal/attach TestContentNeverExecutes
+fail sqlite type_sniffed ./internal/attach TestContentNeverExecutes
+fail sqlite content_no_frame ./internal/attach TestContentNeverExecutes
+fail sqlite content_disposition ./internal/attach TestContentNeverExecutes
+fail sqlite content_revalidate ./internal/attach TestUploadAndServe
+fail sqlite content_gone ./internal/attach TestAttachmentWithdraw
+fail sqlite withdraw_uploader ./internal/attach TestAttachmentWithdraw
+fail postgres withdraw_uploader ./internal/attach TestAttachmentWithdraw
+fail sqlite withdraw_uncited ./internal/attach TestAttachmentWithdraw
+fail postgres withdraw_uncited ./internal/attach TestAttachmentWithdraw
+fail sqlite withdraw_window ./internal/attach TestAttachmentWithdraw
+fail postgres withdraw_window ./internal/attach TestAttachmentWithdraw
+fail sqlite withdraw_shared_hash ./internal/attach TestAttachmentWithdraw
+fail postgres withdraw_shared_hash ./internal/attach TestAttachmentWithdraw
+fail sqlite blob_delete_job ./internal/attach TestAttachmentWithdraw
+fail sqlite attachment_ref ./internal/attach TestAttachmentRefs
+fail postgres attachment_ref ./internal/attach TestAttachmentRefs
+fail sqlite sweep_rows_only ./internal/attach TestSweepKeepsUncited
+fail postgres sweep_rows_only ./internal/attach TestSweepKeepsUncited
+fail sqlite blob_present ./internal/attach TestBlobPresentCheck
+fail none blob_gate ./internal/attach TestGateKeepsBytes
+fail none gate_release ./internal/attach TestGateReleasedWithoutInsert
+fail sqlite promoted_unneeded ./internal/attach TestRefusedUploadDeletesItsBytes
+fail postgres promoted_unneeded ./internal/attach TestRefusedUploadDeletesItsBytes
+fail sqlite scan_attachments ./internal/attach TestScanAttachments
+fail sqlite outbound_outside_tx ./internal/attach TestOutboundOutsideCommand
+fail sqlite store_ready ./internal/attach TestStoreDown
+
+# admin.storage's workspace rows stay within 360 bytes, a name cut first,
+# and its pages within 8 KB, carrying a cursor (R157; ruling 35).
+fail sqlite storage_row_fit ./internal/attach TestAdminStorage
+fail postgres storage_row_fit ./internal/attach TestAdminStorage
+fail sqlite page_bytes ./internal/attach TestAdminStorage
+fail postgres page_bytes ./internal/attach TestAdminStorage
+
+# workspace.storage is a workspace admin's read (R158; ruling 35).
+fail sqlite access_level ./internal/attach TestWorkspaceStorage
+fail postgres access_level ./internal/attach TestWorkspaceStorage
+
+# An upload takes a checking slot once its body has arrived, and one actor
+# sends two at once, so slow bodies hold no slot (review round 1, S5).
+fail sqlite check_slot_after_body ./internal/attach TestSlowBodiesHoldNoSlot
+fail sqlite actor_uploads ./internal/attach TestSlowBodiesHoldNoSlot
+fail sqlite attach_meta_limits ./internal/attach TestGoldenSizesAttach
+fail postgres attach_meta_limits ./internal/attach TestGoldenSizesAttach
+
+# A text that cites a picture redacted since can still be edited, keeping
+# the reference (review round 1, N4).
+fail sqlite attachment_ref_kept ./internal/attach TestRedactedRefKeptThroughEdit
+fail none storage_floor_staging ./internal/attach TestFloorCountsUploadsBeingRead
+fail sqlite page_sandbox ./internal/attach TestPages
+fail postgres page_sandbox ./internal/attach TestPages
+fail sqlite page_link_expiry ./internal/attach TestPages
+fail postgres page_link_expiry ./internal/attach TestPages
+fail sqlite page_live ./internal/attach TestPages
+fail postgres page_live ./internal/attach TestPages
+fail sqlite page_frame_only ./internal/attach TestPages
+fail postgres page_frame_only ./internal/attach TestPages
+fail sqlite page_links_per_person ./internal/attach TestPageLinksPerPerson
+fail postgres page_links_per_person ./internal/attach TestPageLinksPerPerson
+fail sqlite page_secure_origin ./internal/attach TestPageLinkOrigins
+fail postgres page_secure_origin ./internal/attach TestPageLinkOrigins
+fail sqlite redact_file_name ./internal/attach TestPageRefAndTitle
+fail postgres redact_file_name ./internal/attach TestPageRefAndTitle
+fail sqlite thumb_stream_rows ./internal/attach TestTallScreenshotPreview
+fail postgres thumb_stream_rows ./internal/attach TestTallScreenshotPreview

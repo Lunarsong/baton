@@ -1,0 +1,3887 @@
+{
+ "about": "Synthetic find-step corpus (find-step plan, appendix C.2) in Project A's shop: checkout, gift cards, discount codes, receipts, exports, refunds, shipping, stock and accounts. Tickets are listed in filing order. Every labelled pair has a why; a pair not listed is neither. A duplicate's basis is fingerprint (both carry error text that differs only in numbers, addresses and line numbers), test (both name the same test, with no shared fingerprint) or text (no shared fingerprint, test or path). paraphrase_of names the earlier ticket whose subject the title restates in other words. Error texts are Go panics from a -trimpath build, go test failures and log lines; the client turns them into signatures with similar.Fingerprint, as the CLI's --error-file does.",
+ "tickets": [
+  {
+   "id": "c001",
+   "title": "Nightly export file misses the last hour of orders",
+   "type": "bug",
+   "goal": "The nightly file covers the whole day.",
+   "paths": [
+    "exports/schedule.go"
+   ]
+  },
+  {
+   "id": "c002",
+   "title": "Receipt omits the VAT number of business customers",
+   "type": "bug",
+   "goal": "Business receipts show the buyer's VAT number.",
+   "paths": [
+    "receipts/render.go"
+   ]
+  },
+  {
+   "id": "c003",
+   "title": "Product export misses variant SKUs",
+   "type": "bug",
+   "goal": "Every variant has a row.",
+   "error": "--- FAIL: TestProductExport (0.80s)\n    --- FAIL: TestProductExport/variants (0.01s)\n        products_test.go:82: rows = 8, want 2180 with variants\nFAIL\nFAIL\tshop/exports\t0.824s",
+   "notes": "Seen: `products_test.go:82: rows = 8, want 2180 with variants`",
+   "paths": [
+    "exports/products.go"
+   ],
+   "tests": [
+    "TestProductExport"
+   ]
+  },
+  {
+   "id": "c004",
+   "title": "Gift cards issued in the wrong currency for the EU store",
+   "type": "bug",
+   "goal": "EU cards are issued in euros.",
+   "paths": [
+    "giftcards/issue.go"
+   ]
+  },
+  {
+   "id": "c005",
+   "title": "Checkout button stays disabled after fixing a card error",
+   "type": "bug",
+   "goal": "Customers can correct their card and pay.",
+   "error": "2026-09-04T23:39:34Z ERROR web: pay form: retry blocked, state=declined",
+   "notes": "Seen: `web: pay form: retry blocked, state=declined`",
+   "paths": [
+    "web/src/checkout/PayForm.tsx"
+   ]
+  },
+  {
+   "id": "c006",
+   "title": "Password reset link expires after one minute",
+   "type": "bug",
+   "goal": "Reset links last an hour.",
+   "paths": [
+    "accounts/reset.go"
+   ]
+  },
+  {
+   "id": "c007",
+   "title": "Discount stacking test fails for the loyalty tier",
+   "type": "bug",
+   "goal": "Loyalty discounts stack before codes.",
+   "error": "--- FAIL: TestDiscountStacking (0.08s)\n    --- FAIL: TestDiscountStacking/loyalty (0.03s)\n        stacking_test.go:164: loyalty discount applied after codes\nFAIL\nFAIL\tshop/discounts\t0.554s",
+   "notes": "Seen: `stacking_test.go:164: loyalty discount applied after codes`",
+   "paths": [
+    "discounts/stacking.go"
+   ],
+   "tests": [
+    "TestDiscountStacking"
+   ]
+  },
+  {
+   "id": "c008",
+   "title": "Checkout total ignores the first-order shipping discount",
+   "type": "bug",
+   "goal": "First orders get their shipping discount.",
+   "paths": [
+    "checkout/totals.go"
+   ]
+  },
+  {
+   "id": "c009",
+   "title": "Background jobs restart in a loop after a deploy",
+   "type": "bug",
+   "goal": "Jobs start once per deploy.",
+   "error": "panic: jobs: runner: duplicate job id 1425\n\ngoroutine 399 [running]:\nshop/jobs.(*Runner).run(0x14000019c46, 0x12)\n\tshop/jobs/runner.go:230 +0x38e\nshop/jobs.(*Runner).Start(0x14000039ace, 0x2c)\n\tshop/jobs/runner.go:242 +0x2bd\nnet/http.HandlerFunc.ServeHTTP(0x5d3, {0xa7d4, 0x8408}, 0x71c7)\n\tnet/http/server.go:2220 +0x38\ncreated by net/http.(*Server).Serve in goroutine 1\n\tnet/http/server.go:3360 +0x3f8",
+   "notes": "Seen: `panic: jobs: runner: duplicate job id 1425`",
+   "paths": [
+    "jobs/runner.go"
+   ]
+  },
+  {
+   "id": "c010",
+   "title": "Payment page slow when the cart holds several gift cards",
+   "type": "bug",
+   "goal": "Payment takes under a second with any number of cards.",
+   "paths": [
+    "checkout/payment.go",
+    "giftcards/balance.go"
+   ]
+  },
+  {
+   "id": "c011",
+   "title": "Refund button shown for orders already refunded",
+   "type": "bug",
+   "goal": "Refunded orders offer no refund.",
+   "paths": [
+    "refunds/handlers.go",
+    "web/src/admin/Order.tsx"
+   ]
+  },
+  {
+   "id": "c012",
+   "title": "Discount applied to gift card purchases",
+   "type": "bug",
+   "goal": "Gift cards are excluded from discounts.",
+   "paths": [
+    "discounts/rules.go"
+   ]
+  },
+  {
+   "id": "c013",
+   "title": "Address book allows a hundred copies of one address",
+   "type": "bug",
+   "goal": "Saved addresses are unique.",
+   "error": "2026-09-21T13:34:37Z ERROR accounts: customer 30 has 87 copies of an address",
+   "notes": "Seen: `accounts: customer 30 has 87 copies of an address`",
+   "paths": [
+    "accounts/addresses.go"
+   ]
+  },
+  {
+   "id": "c014",
+   "title": "Click and collect offered for stores that are closed",
+   "type": "bug",
+   "goal": "Only open stores are offered.",
+   "error": "2026-10-01T12:55:58Z ERROR shipping: pickup store 3108 offered while closed",
+   "notes": "Seen: `shipping: pickup store 3108 offered while closed`",
+   "paths": [
+    "shipping/pickup.go"
+   ]
+  },
+  {
+   "id": "c015",
+   "title": "Shipping rates table not reloaded after an admin edit",
+   "type": "bug",
+   "goal": "Edits apply at once.",
+   "paths": [
+    "shipping/rates.go"
+   ]
+  },
+  {
+   "id": "c016",
+   "title": "Gift card balance API returns 500 for unknown codes",
+   "type": "bug",
+   "goal": "Unknown codes get a 404.",
+   "error": "panic: runtime error: invalid memory address or nil pointer dereference\n[signal SIGSEGV: segmentation violation code=0x1 addr=0x0 pc=0x1009a1597]\n\ngoroutine 256 [running]:\nshop/giftcards.(*Ledger).Find(0x140000cd8e0, 0x23)\n\tshop/giftcards/balance.go:308 +0x1ce\nshop/giftcards.(*Handler).Balance(0x1400009cf29, 0x3d)\n\tshop/giftcards/handlers.go:95 +0x2ff\nnet/http.HandlerFunc.ServeHTTP(0x4dd, {0x3833, 0xd311}, 0xfdbb)\n\tnet/http/server.go:2220 +0x38\ncreated by net/http.(*Server).Serve in goroutine 1\n\tnet/http/server.go:3360 +0x3f8",
+   "notes": "Seen: `panic: runtime error: invalid memory address or nil pointer dereference`",
+   "paths": [
+    "giftcards/balance.go",
+    "giftcards/handlers.go"
+   ]
+  },
+  {
+   "id": "c017",
+   "title": "Refund confirmation email never arrives",
+   "type": "bug",
+   "goal": "Customers are told their refund went through.",
+   "error": "2026-10-18T05:41:42Z ERROR refunds: notify order 59: template refund_done not found",
+   "notes": "Seen: `refunds: notify order 59: template refund_done not found`",
+   "paths": [
+    "refunds/notify.go"
+   ]
+  },
+  {
+   "id": "c018",
+   "title": "Receipt email lists cancelled items",
+   "type": "bug",
+   "goal": "The receipt lists what was paid for.",
+   "error": "--- FAIL: TestReceiptEmail (0.35s)\n    --- FAIL: TestReceiptEmail/removed_lines (0.00s)\n        email_test.go:83: items = 9, want 3\nFAIL\nFAIL\tshop/receipts\t0.780s",
+   "notes": "Seen: `email_test.go:83: items = 9, want 3`",
+   "paths": [
+    "receipts/email.go"
+   ],
+   "tests": [
+    "TestReceiptEmail"
+   ]
+  },
+  {
+   "id": "c019",
+   "title": "Discount code lookup slow with ten thousand codes",
+   "type": "bug",
+   "goal": "Lookups stay fast with many codes.",
+   "error": "2026-09-08T23:51:11Z ERROR discounts: lookup took 6565ms over 3714 codes",
+   "notes": "Seen: `discounts: lookup took 6565ms over 3714 codes`",
+   "paths": [
+    "discounts/codes.go"
+   ]
+  },
+  {
+   "id": "c020",
+   "title": "Checkout asks for the postcode twice",
+   "type": "bug",
+   "goal": "The postcode is asked once.",
+   "paths": [
+    "web/src/checkout/AddressForm.tsx"
+   ]
+  },
+  {
+   "id": "c021",
+   "title": "Orders export includes test orders",
+   "type": "bug",
+   "goal": "Test orders stay out of exports.",
+   "paths": [
+    "exports/orders.go"
+   ]
+  },
+  {
+   "id": "c022",
+   "title": "Parcel tracking links use the old carrier site",
+   "type": "bug",
+   "goal": "Tracking links work.",
+   "error": "2026-10-14T19:27:43Z ERROR shipping: tracking 82 redirect loop",
+   "notes": "Seen: `shipping: tracking 82 redirect loop`",
+   "paths": [
+    "shipping/tracking.go"
+   ]
+  },
+  {
+   "id": "c023",
+   "title": "Sign-up form allows a password equal to the address",
+   "type": "bug",
+   "goal": "Passwords differ from the address.",
+   "paths": [
+    "accounts/signup.go"
+   ]
+  },
+  {
+   "id": "c024",
+   "title": "Reset emails' links are already invalid when opened",
+   "type": "bug",
+   "goal": "Customers can use the link they were sent.",
+   "error": "2026-09-10T00:41:53Z ERROR accounts: reset token 9: expired",
+   "notes": "Seen: `accounts: reset token 9: expired`",
+   "paraphrase_of": "c006"
+  },
+  {
+   "id": "c025",
+   "title": "Login rate limit blocks a whole office network",
+   "type": "bug",
+   "goal": "Limits apply per account.",
+   "paths": [
+    "accounts/login.go",
+    "accounts/throttle.go"
+   ]
+  },
+  {
+   "id": "c026",
+   "title": "Stock import fails on files with a byte-order mark",
+   "type": "bug",
+   "goal": "Imports accept files from any editor.",
+   "error": "2026-09-08T20:43:15Z ERROR inventory: import line 5: invalid sku",
+   "notes": "Seen: `inventory: import line 5: invalid sku`",
+   "paths": [
+    "inventory/sync.go"
+   ]
+  },
+  {
+   "id": "c027",
+   "title": "Discount banner shows on the checkout page after the sale ended",
+   "type": "bug",
+   "goal": "Banners end with their sale.",
+   "paths": [
+    "web/src/checkout/Banner.tsx"
+   ]
+  },
+  {
+   "id": "c028",
+   "title": "Gift card email sent with the wrong sender name",
+   "type": "bug",
+   "goal": "Gift card mails name the store.",
+   "paths": [
+    "giftcards/email.go"
+   ]
+  },
+  {
+   "id": "c029",
+   "title": "Stock stays reserved when payment fails",
+   "type": "bug",
+   "goal": "A failed payment frees its stock.",
+   "error": "2026-09-25T06:29:22Z ERROR inventory: release sku 6548: reservation not found",
+   "notes": "Seen: `inventory: release sku 6548: reservation not found`",
+   "paths": [
+    "inventory/stock.go",
+    "checkout/payment.go"
+   ]
+  },
+  {
+   "id": "c030",
+   "title": "Confirmation page shows the wrong delivery date",
+   "type": "bug",
+   "goal": "The confirmation shows the quoted date.",
+   "paths": [
+    "checkout/handlers.go",
+    "shipping/rates.go"
+   ]
+  },
+  {
+   "id": "c031",
+   "title": "Gift card expiry date printed in US format for EU customers",
+   "type": "bug",
+   "goal": "Dates follow the customer's locale.",
+   "paths": [
+    "giftcards/issue.go"
+   ]
+  },
+  {
+   "id": "c032",
+   "title": "Receipt email images blocked as tracking pixels",
+   "type": "bug",
+   "goal": "Receipts render without remote images.",
+   "paths": [
+    "receipts/email.go"
+   ]
+  },
+  {
+   "id": "c033",
+   "title": "Stocktake upload rejects negative adjustments",
+   "type": "bug",
+   "goal": "Stocktakes can lower counts.",
+   "error": "2026-08-11T06:29:18Z ERROR inventory: stocktake line 93: negative adjustment refused",
+   "notes": "Seen: `inventory: stocktake line 93: negative adjustment refused`",
+   "paths": [
+    "inventory/stocktake.go"
+   ]
+  },
+  {
+   "id": "c034",
+   "title": "Checkout flow test fails when the payment sandbox is down",
+   "type": "bug",
+   "goal": "The flow test does not depend on the sandbox.",
+   "error": "--- FAIL: TestCheckoutFlow (0.10s)\n    --- FAIL: TestCheckoutFlow/pay (0.03s)\n        flow_test.go:45: sandbox unavailable: status 5\nFAIL\nFAIL\tshop/checkout\t0.109s",
+   "notes": "Seen: `flow_test.go:45: sandbox unavailable: status 5`",
+   "tests": [
+    "TestCheckoutFlow"
+   ]
+  },
+  {
+   "id": "c035",
+   "title": "Partial refunds not reflected in the orders export",
+   "type": "bug",
+   "goal": "The orders export shows net amounts.",
+   "paths": [
+    "exports/orders.go",
+    "refunds/partial.go"
+   ]
+  },
+  {
+   "id": "c036",
+   "title": "Cart merge on sign-in drops the guest cart's discount code",
+   "type": "bug",
+   "goal": "The guest's code survives sign-in.",
+   "error": "--- FAIL: TestCartMerge (0.84s)\n    --- FAIL: TestCartMerge/guest_code (0.07s)\n        cart_test.go:138: code lost after merge\nFAIL\nFAIL\tshop/checkout\t0.243s",
+   "notes": "Seen: `cart_test.go:138: code lost after merge`",
+   "paths": [
+    "checkout/cart.go"
+   ],
+   "tests": [
+    "TestCartMerge"
+   ]
+  },
+  {
+   "id": "c037",
+   "title": "Cart emptied after signing in during checkout",
+   "type": "bug",
+   "goal": "Signing in keeps the cart.",
+   "error": "2026-08-02T02:23:29Z ERROR checkout: load session 1549: session not found",
+   "notes": "Seen: `checkout: load session 1549: session not found`",
+   "paths": [
+    "checkout/session.go",
+    "accounts/login.go"
+   ]
+  },
+  {
+   "id": "c038",
+   "title": "Discount code usage count goes up on failed payments",
+   "type": "bug",
+   "goal": "Only paid orders use up a code.",
+   "error": "2026-08-20T00:32:09Z ERROR discounts: code 8171 uses 15/4186 after declined payment",
+   "notes": "Seen: `discounts: code 8171 uses 15/4186 after declined payment`",
+   "paths": [
+    "discounts/codes.go"
+   ]
+  },
+  {
+   "id": "c039",
+   "title": "Refund handler accepts a negative amount",
+   "type": "bug",
+   "goal": "Refund amounts are positive.",
+   "error": "panic: refunds: negative amount 3\n\ngoroutine 70 [running]:\nshop/refunds.(*Handler).Create(0x140000faa7b, 0x6)\n\tshop/refunds/handlers.go:313 +0x1e5\nnet/http.HandlerFunc.ServeHTTP(0xeff4, {0x4c07, 0x1459}, 0x151d)\n\tnet/http/server.go:2220 +0x38\ncreated by net/http.(*Server).Serve in goroutine 1\n\tnet/http/server.go:3360 +0x3f8",
+   "notes": "Seen: `panic: refunds: negative amount 3`",
+   "paths": [
+    "refunds/handlers.go"
+   ]
+  },
+  {
+   "id": "c040",
+   "title": "Receipt email subject has no order number",
+   "type": "bug",
+   "goal": "Subjects name the order.",
+   "paths": [
+    "receipts/email.go"
+   ]
+  },
+  {
+   "id": "c041",
+   "title": "Discount stacking crashes with three codes in the cart",
+   "type": "bug",
+   "goal": "Any number of codes can be stacked within the rules.",
+   "error": "panic: runtime error: index out of range [9373] with length 96\n\ngoroutine 9 [running]:\nshop/discounts.bestOf(0x14000087fb5, 0x28)\n\tshop/discounts/stacking.go:116 +0x149\nshop/discounts.stack(0x14000059983, 0x30)\n\tshop/discounts/stacking.go:259 +0x30b\nshop/discounts.Apply(0x1400007bee0, 0x2f)\n\tshop/discounts/rules.go:157 +0x2c\nnet/http.HandlerFunc.ServeHTTP(0x9768, {0xa89f, 0x2146}, 0xd1b2)\n\tnet/http/server.go:2220 +0x38\ncreated by net/http.(*Server).Serve in goroutine 1\n\tnet/http/server.go:3360 +0x3f8",
+   "notes": "Seen: `panic: runtime error: index out of range [9373] with length 96`",
+   "paths": [
+    "discounts/stacking.go"
+   ]
+  },
+  {
+   "id": "c042",
+   "title": "UK postcodes without a space fail address validation",
+   "type": "bug",
+   "goal": "UK postcodes validate with or without the space.",
+   "error": "--- FAIL: TestAddressValidate (0.21s)\n    --- FAIL: TestAddressValidate/uk_no_space (0.07s)\n        address_test.go:48: postcode without a space rejected\nFAIL\nFAIL\tshop/shipping\t0.490s",
+   "notes": "Seen: `address_test.go:48: postcode without a space rejected`",
+   "paths": [
+    "shipping/address.go"
+   ],
+   "tests": [
+    "TestAddressValidate"
+   ]
+  },
+  {
+   "id": "c043",
+   "title": "Gift card money not returned when an order is cancelled",
+   "type": "bug",
+   "goal": "Cancelling credits the gift card back.",
+   "error": "2026-09-10T15:25:18Z ERROR giftcards: credit back order 5: card is locked",
+   "notes": "Seen: `giftcards: credit back order 5: card is locked`",
+   "paths": [
+    "giftcards/refund.go",
+    "refunds/refund.go"
+   ]
+  },
+  {
+   "id": "c044",
+   "title": "Gift card balance shown without the pending holds",
+   "type": "bug",
+   "goal": "The balance shown is what can be spent.",
+   "paths": [
+    "giftcards/balance.go"
+   ]
+  },
+  {
+   "id": "c045",
+   "title": "Finance needs the unredeemed gift card total each month",
+   "type": "task",
+   "goal": "A monthly report of outstanding balances.",
+   "paths": [
+    "exports/giftcards.go"
+   ]
+  },
+  {
+   "id": "c046",
+   "title": "Refund queue stalls when one refund errors",
+   "type": "bug",
+   "goal": "One bad refund does not block the rest.",
+   "error": "panic: refunds: queue worker: unexpected state 99\n\ngoroutine 250 [running]:\nshop/refunds.(*Queue).next(0x1400003ae83, 0x3b)\n\tshop/refunds/queue.go:300 +0x98\nshop/jobs.(*Runner).run(0x140000f1e91, 0x3f)\n\tshop/jobs/runner.go:232 +0x2c3\nnet/http.HandlerFunc.ServeHTTP(0x54f7, {0x5a22, 0x29df}, 0x7630)\n\tnet/http/server.go:2220 +0x38\ncreated by net/http.(*Server).Serve in goroutine 1\n\tnet/http/server.go:3360 +0x3f8",
+   "notes": "Seen: `panic: refunds: queue worker: unexpected state 99`",
+   "paths": [
+    "refunds/queue.go"
+   ]
+  },
+  {
+   "id": "c047",
+   "title": "Refund reasons have no option for damaged goods",
+   "type": "task",
+   "goal": "Damaged goods is a reason.",
+   "paths": [
+    "refunds/reasons.go"
+   ]
+  },
+  {
+   "id": "c048",
+   "title": "Sales tax report for the US states",
+   "type": "task",
+   "goal": "A per-state sales tax report.",
+   "paths": [
+    "exports/tax.go"
+   ]
+  },
+  {
+   "id": "c049",
+   "title": "Supplier sync runs at the busiest hour of the day",
+   "type": "bug",
+   "goal": "The sync runs at night.",
+   "paths": [
+    "inventory/sync.go"
+   ]
+  },
+  {
+   "id": "c050",
+   "title": "Gift card email arrives without the card code",
+   "type": "bug",
+   "goal": "The card's code is in its email.",
+   "error": "2026-09-18T08:37:11Z ERROR giftcards: email for card 17: code missing",
+   "notes": "Seen: `giftcards: email for card 17: code missing`",
+   "paths": [
+    "giftcards/issue.go"
+   ]
+  },
+  {
+   "id": "c051",
+   "title": "Saturday delivery shown for regions without it",
+   "type": "bug",
+   "goal": "Saturday delivery only where offered.",
+   "error": "2026-09-27T02:56:03Z ERROR shipping: saturday slot for zone 88",
+   "notes": "Seen: `shipping: saturday slot for zone 88`",
+   "paths": [
+    "shipping/rates.go"
+   ]
+  },
+  {
+   "id": "c052",
+   "title": "Free shipping granted when a discount takes the order under the limit",
+   "type": "bug",
+   "goal": "The threshold applies to the discounted subtotal.",
+   "error": "--- FAIL: TestShippingQuote (0.57s)\n    --- FAIL: TestShippingQuote/threshold_after_discount (0.00s)\n        rates_test.go:61: shipping = 96, want 91\nFAIL\nFAIL\tshop/shipping\t0.194s",
+   "notes": "Seen: `rates_test.go:61: shipping = 96, want 91`",
+   "paths": [
+    "shipping/rates.go"
+   ],
+   "tests": [
+    "TestShippingQuote"
+   ]
+  },
+  {
+   "id": "c053",
+   "title": "Export upload to the accountant's server fails silently",
+   "type": "bug",
+   "goal": "Failed uploads alert the admin.",
+   "error": "2026-08-16T14:13:16Z ERROR exports: upload 91: permission denied, ignored",
+   "notes": "Seen: `exports: upload 91: permission denied, ignored`",
+   "paths": [
+    "exports/upload.go"
+   ]
+  },
+  {
+   "id": "c054",
+   "title": "Discount code import rejects files from the marketing tool",
+   "type": "bug",
+   "goal": "The import reads the marketing tool's columns.",
+   "error": "2026-10-08T11:55:26Z ERROR discounts: import line 6009: unknown column",
+   "notes": "Seen: `discounts: import line 6009: unknown column`",
+   "paths": [
+    "discounts/import.go"
+   ]
+  },
+  {
+   "id": "c055",
+   "title": "Export retries a failed run from the start",
+   "type": "bug",
+   "goal": "Retries resume where they stopped.",
+   "error": "2026-10-22T07:11:20Z ERROR exports: nightly retry 149 restarts at page 1",
+   "notes": "Seen: `exports: nightly retry 149 restarts at page 1`",
+   "paths": [
+    "exports/schedule.go"
+   ]
+  },
+  {
+   "id": "c056",
+   "title": "Checkout panics when a gift card is applied to a guest cart",
+   "type": "bug",
+   "goal": "Guests can pay with a gift card.",
+   "error": "panic: runtime error: invalid memory address or nil pointer dereference\n[signal SIGSEGV: segmentation violation code=0x1 addr=0x0 pc=0x100301d84]\n\ngoroutine 185 [running]:\nshop/giftcards.(*Ledger).Balance(0x1400006a5e2, 0x37)\n\tshop/giftcards/balance.go:77 +0x1d4\nshop/checkout.applyGiftCard(0x140000d8b3f, 0x36)\n\tshop/checkout/giftcard.go:297 +0x79\nshop/checkout.(*Session).Total(0x1400009273c, 0x22)\n\tshop/checkout/totals.go:235 +0x307\nnet/http.HandlerFunc.ServeHTTP(0x49ce, {0x5ffd, 0xde0c}, 0x47f7)\n\tnet/http/server.go:2220 +0x38\ncreated by net/http.(*Server).Serve in goroutine 1\n\tnet/http/server.go:3360 +0x3f8",
+   "notes": "Seen: `panic: runtime error: invalid memory address or nil pointer dereference`",
+   "paths": [
+    "checkout/giftcard.go",
+    "giftcards/balance.go"
+   ]
+  },
+  {
+   "id": "c057",
+   "title": "Inventory audit log loses who changed a count",
+   "type": "bug",
+   "goal": "Every change names its author.",
+   "paths": [
+    "inventory/audit.go"
+   ]
+  },
+  {
+   "id": "c058",
+   "title": "Checkout session expires while the bank's 3-D Secure page is open",
+   "type": "bug",
+   "goal": "Pending payments keep their session.",
+   "paths": [
+    "checkout/session.go"
+   ]
+  },
+  {
+   "id": "c059",
+   "title": "Total wrong when a gift card is used after a discount code",
+   "type": "bug",
+   "goal": "Totals take the discount before the gift card.",
+   "error": "--- FAIL: TestCheckoutTotals (0.06s)\n    --- FAIL: TestCheckoutTotals/gift_card_after_discount (0.01s)\n        totals_test.go:189: total = 6, want 3\nFAIL\nFAIL\tshop/checkout\t0.217s",
+   "notes": "Seen: `totals_test.go:189: total = 6, want 3`",
+   "paths": [
+    "checkout/totals.go"
+   ],
+   "tests": [
+    "TestCheckoutTotals"
+   ]
+  },
+  {
+   "id": "c060",
+   "title": "Warehouse transfer leaves stock in both places",
+   "type": "bug",
+   "goal": "A transfer moves stock once.",
+   "error": "--- FAIL: TestStockTransfer (0.75s)\n    --- FAIL: TestStockTransfer/both_sides (0.00s)\n        transfer_test.go:148: sku counted at 2 sites\nFAIL\nFAIL\tshop/inventory\t0.527s",
+   "notes": "Seen: `transfer_test.go:148: sku counted at 2 sites`",
+   "paths": [
+    "inventory/transfer.go"
+   ],
+   "tests": [
+    "TestStockTransfer"
+   ]
+  },
+  {
+   "id": "c061",
+   "title": "Currency switcher resets the basket",
+   "type": "bug",
+   "goal": "Switching currency keeps the basket.",
+   "error": "2026-10-28T04:09:54Z ERROR web: currency switch cleared cart 5",
+   "notes": "Seen: `web: currency switch cleared cart 5`",
+   "paths": [
+    "web/src/cart/CartPage.tsx"
+   ]
+  },
+  {
+   "id": "c062",
+   "title": "Orders export misses the customer's phone number",
+   "type": "bug",
+   "goal": "The export has a phone column.",
+   "paths": [
+    "exports/orders.go"
+   ]
+  },
+  {
+   "id": "c063",
+   "title": "Bundles show in stock when one part is out",
+   "type": "bug",
+   "goal": "A bundle needs all its parts.",
+   "error": "--- FAIL: TestBundleStock (0.10s)\n    --- FAIL: TestBundleStock/missing_part (0.00s)\n        bundles_test.go:41: bundle available with part stock 5882\nFAIL\nFAIL\tshop/inventory\t0.665s",
+   "notes": "Seen: `bundles_test.go:41: bundle available with part stock 5882`",
+   "paths": [
+    "inventory/bundles.go"
+   ],
+   "tests": [
+    "TestBundleStock"
+   ]
+  },
+  {
+   "id": "c064",
+   "title": "First-order free delivery not shown in the basket",
+   "type": "bug",
+   "goal": "The basket shows the first-order offer.",
+   "paths": [
+    "web/src/cart/CartPage.tsx",
+    "checkout/totals.go"
+   ],
+   "paraphrase_of": "c008"
+  },
+  {
+   "id": "c065",
+   "title": "EU VAT rounded per line instead of per order",
+   "type": "bug",
+   "goal": "VAT is rounded once per order, as the tax office expects.",
+   "error": "--- FAIL: TestTaxRules (0.09s)\n    --- FAIL: TestTaxRules/eu_vat_rounding (0.04s)\n        tax_test.go:128: vat = 89, want 5\nFAIL\nFAIL\tshop/checkout\t0.883s",
+   "notes": "Seen: `tax_test.go:128: vat = 89, want 5`",
+   "paths": [
+    "checkout/tax.go"
+   ],
+   "tests": [
+    "TestTaxRules"
+   ]
+  },
+  {
+   "id": "c066",
+   "title": "Gift card applied after a promo code gives a wrong order total",
+   "type": "bug",
+   "goal": "The order total matches the receipt.",
+   "error": "--- FAIL: TestCheckoutTotals (0.24s)\n    --- FAIL: TestCheckoutTotals/gift_card_after_discount (0.07s)\n        totals_test.go:194: total = 3341, want 8261\nFAIL\nFAIL\tshop/checkout\t0.239s",
+   "notes": "Seen: `totals_test.go:194: total = 3341, want 8261`",
+   "paths": [
+    "checkout/totals.go",
+    "checkout/giftcard.go"
+   ],
+   "tests": [
+    "TestCheckoutTotals"
+   ],
+   "paraphrase_of": "c059"
+  },
+  {
+   "id": "c067",
+   "title": "Sign-in fails for addresses with capital letters",
+   "type": "bug",
+   "goal": "Sign-in ignores the case of the address.",
+   "error": "--- FAIL: TestSignIn (0.68s)\n    --- FAIL: TestSignIn/mixed_case (0.07s)\n        login_test.go:66: sign in with a mixed-case address: invalid credentials\nFAIL\nFAIL\tshop/accounts\t0.681s",
+   "notes": "Seen: `login_test.go:66: sign in with a mixed-case address: invalid credentials`",
+   "paths": [
+    "accounts/login.go"
+   ],
+   "tests": [
+    "TestSignIn"
+   ]
+  },
+  {
+   "id": "c068",
+   "title": "Address autocomplete suggests the wrong country first",
+   "type": "bug",
+   "goal": "The store's country comes first.",
+   "paths": [
+    "web/src/checkout/AddressForm.tsx"
+   ]
+  },
+  {
+   "id": "c069",
+   "title": "Gift card purchase limit per customer not enforced",
+   "type": "bug",
+   "goal": "Customers buy at most the daily limit.",
+   "error": "2026-08-09T20:27:48Z ERROR giftcards: customer 72 bought 7 cards today",
+   "notes": "Seen: `giftcards: customer 72 bought 7 cards today`",
+   "paths": [
+    "giftcards/issue.go"
+   ]
+  },
+  {
+   "id": "c070",
+   "title": "Bulk code generator makes codes that differ only in case",
+   "type": "bug",
+   "goal": "Generated codes are unique ignoring case.",
+   "paths": [
+    "discounts/generate.go"
+   ]
+  },
+  {
+   "id": "c071",
+   "title": "VAT on EU orders is off by a cent",
+   "type": "bug",
+   "goal": "EU invoices show the VAT the tax office computes.",
+   "error": "--- FAIL: TestTaxRules (0.29s)\n    --- FAIL: TestTaxRules/eu_vat_rounding (0.08s)\n        tax_test.go:127: vat = 7, want 29\nFAIL\nFAIL\tshop/checkout\t0.527s",
+   "notes": "Seen: `tax_test.go:127: vat = 7, want 29`",
+   "paths": [
+    "checkout/tax.go"
+   ],
+   "tests": [
+    "TestTaxRules"
+   ],
+   "paraphrase_of": "c065"
+  },
+  {
+   "id": "c072",
+   "title": "Checkout handler logs full card numbers on errors",
+   "type": "bug",
+   "goal": "Logs never hold card numbers.",
+   "error": "2026-08-20T20:51:03Z ERROR checkout: pay handler error for order 7284 logged request body",
+   "notes": "Seen: `checkout: pay handler error for order 7284 logged request body`",
+   "paths": [
+    "checkout/handlers.go"
+   ]
+  },
+  {
+   "id": "c073",
+   "title": "Discount codes expire a day early",
+   "type": "bug",
+   "goal": "A code works through its last day.",
+   "error": "--- FAIL: TestDiscountExpiry (0.64s)\n    --- FAIL: TestDiscountExpiry/last_day (0.06s)\n        expiry_test.go:53: expired = true on the last valid day\nFAIL\nFAIL\tshop/discounts\t0.122s",
+   "notes": "Seen: `expiry_test.go:53: expired = true on the last valid day`",
+   "paths": [
+    "discounts/expiry.go"
+   ],
+   "tests": [
+    "TestDiscountExpiry"
+   ]
+  },
+  {
+   "id": "c074",
+   "title": "Customer export includes deleted accounts",
+   "type": "bug",
+   "goal": "Deleted accounts stay out.",
+   "error": "2026-10-21T02:34:36Z ERROR exports: customers: 99 deleted accounts written",
+   "notes": "Seen: `exports: customers: 99 deleted accounts written`",
+   "paths": [
+    "exports/customers.go"
+   ]
+  },
+  {
+   "id": "c075",
+   "title": "Orders export test depends on the order of map keys",
+   "type": "bug",
+   "goal": "Columns come out in a fixed order.",
+   "error": "--- FAIL: TestOrdersExport (0.18s)\n    --- FAIL: TestOrdersExport/columns (0.01s)\n        orders_test.go:231: column 8 is status, want total\nFAIL\nFAIL\tshop/exports\t0.587s",
+   "notes": "Seen: `orders_test.go:231: column 8 is status, want total`",
+   "tests": [
+    "TestOrdersExport"
+   ]
+  },
+  {
+   "id": "c076",
+   "title": "Apple Pay button missing on the payment step for Safari",
+   "type": "bug",
+   "goal": "Safari shoppers can pay with Apple Pay.",
+   "error": "2026-10-10T22:34:37Z ERROR web: apple pay unavailable: merchant session 8 refused",
+   "notes": "Seen: `web: apple pay unavailable: merchant session 8 refused`",
+   "paths": [
+    "web/src/checkout/PayForm.tsx"
+   ]
+  },
+  {
+   "id": "c077",
+   "title": "Partial refund refused after a shipping refund",
+   "type": "bug",
+   "goal": "Items can be refunded after shipping was.",
+   "error": "panic: refunds: partial amount 29 exceeds captured 7517\n\ngoroutine 393 [running]:\nshop/refunds.partial(0x1400006f605, 0xb)\n\tshop/refunds/partial.go:74 +0x17a\nshop/refunds.Refund(0x140000b1d79, 0x1b)\n\tshop/refunds/refund.go:241 +0x2c\nshop/refunds.(*Handler).Create(0x14000015c4c, 0xe)\n\tshop/refunds/handlers.go:313 +0xde\nnet/http.HandlerFunc.ServeHTTP(0x45cf, {0xb484, 0xaa2}, 0x65cd)\n\tnet/http/server.go:2220 +0x38\ncreated by net/http.(*Server).Serve in goroutine 1\n\tnet/http/server.go:3360 +0x3f8",
+   "notes": "Seen: `panic: refunds: partial amount 29 exceeds captured 7517`",
+   "paths": [
+    "refunds/partial.go"
+   ]
+  },
+  {
+   "id": "c078",
+   "title": "Session store grows without bound",
+   "type": "bug",
+   "goal": "Old sessions are removed.",
+   "error": "2026-09-08T11:26:37Z ERROR checkout: session table at 38 rows",
+   "notes": "Seen: `checkout: session table at 38 rows`",
+   "paths": [
+    "checkout/session.go"
+   ]
+  },
+  {
+   "id": "c079",
+   "title": "Stock count on product page not updated after checkout",
+   "type": "bug",
+   "goal": "The product page shows current stock.",
+   "error": "2026-10-03T13:42:57Z ERROR inventory: stock cache for sku 26 is 16s old",
+   "notes": "Seen: `inventory: stock cache for sku 26 is 16s old`",
+   "paths": [
+    "web/src/product/Stock.tsx"
+   ]
+  },
+  {
+   "id": "c080",
+   "title": "Gift card code shown in full on the receipt",
+   "type": "bug",
+   "goal": "Receipts mask gift card codes.",
+   "paths": [
+    "receipts/render.go"
+   ]
+  },
+  {
+   "id": "c081",
+   "title": "Two-step sign-in codes accepted after they expire",
+   "type": "bug",
+   "goal": "Expired codes are refused.",
+   "error": "--- FAIL: TestTwoStep (0.49s)\n    --- FAIL: TestTwoStep/expired_code (0.03s)\n        totp_test.go:45: code accepted 9s after expiry\nFAIL\nFAIL\tshop/accounts\t0.496s",
+   "notes": "Seen: `totp_test.go:45: code accepted 9s after expiry`",
+   "paths": [
+    "accounts/totp.go"
+   ],
+   "tests": [
+    "TestTwoStep"
+   ]
+  },
+  {
+   "id": "c082",
+   "title": "Member prices shown to signed-out visitors",
+   "type": "bug",
+   "goal": "Member prices need a signed-in member.",
+   "error": "2026-08-19T06:31:58Z ERROR discounts: member price shown for anonymous session 8313",
+   "notes": "Seen: `discounts: member price shown for anonymous session 8313`",
+   "paths": [
+    "discounts/member.go"
+   ]
+  },
+  {
+   "id": "c083",
+   "title": "Confirmation mail still shows items removed before payment",
+   "type": "bug",
+   "goal": "The confirmation matches the paid basket.",
+   "tests": [
+    "TestReceiptEmail"
+   ],
+   "paraphrase_of": "c018"
+  },
+  {
+   "id": "c084",
+   "title": "Refund of an exchanged item refunds the original price",
+   "type": "bug",
+   "goal": "Exchanges refund what was paid.",
+   "error": "--- FAIL: TestRefunds (0.62s)\n    --- FAIL: TestRefunds/exchange (0.04s)\n        refund_test.go:215: refunded 47, want the exchange price 7\nFAIL\nFAIL\tshop/refunds\t0.177s",
+   "notes": "Seen: `refund_test.go:215: refunded 47, want the exchange price 7`",
+   "paths": [
+    "refunds/exchange.go"
+   ],
+   "tests": [
+    "TestRefunds"
+   ]
+  },
+  {
+   "id": "c085",
+   "title": "Receipt PDF shows the main store's logo for outlet orders",
+   "type": "bug",
+   "goal": "Outlet receipts carry the outlet's logo.",
+   "paths": [
+    "receipts/pdf.go",
+    "receipts/render.go"
+   ]
+  },
+  {
+   "id": "c086",
+   "title": "Receipt PDF test fails on the build hosts' fonts",
+   "type": "bug",
+   "goal": "The golden test does not depend on system fonts.",
+   "error": "--- FAIL: TestReceiptPDF (0.20s)\n    --- FAIL: TestReceiptPDF/golden (0.01s)\n        pdf_test.go:104: golden file differs at byte 6\nFAIL\nFAIL\tshop/receipts\t0.180s",
+   "notes": "Seen: `pdf_test.go:104: golden file differs at byte 6`",
+   "paths": [
+    "receipts/pdf.go"
+   ],
+   "tests": [
+    "TestReceiptPDF"
+   ]
+  },
+  {
+   "id": "c087",
+   "title": "Card form does not show which field is wrong",
+   "type": "bug",
+   "goal": "Card errors point at their field.",
+   "paths": [
+    "web/src/checkout/PayForm.tsx"
+   ]
+  },
+  {
+   "id": "c088",
+   "title": "Receipt footer shows the old company address",
+   "type": "bug",
+   "goal": "The footer has the current address.",
+   "paths": [
+    "receipts/templates/receipt.html"
+   ]
+  },
+  {
+   "id": "c089",
+   "title": "Order total off by one cent with three-for-two offers",
+   "type": "bug",
+   "goal": "Multi-buy offers price the free item at zero.",
+   "error": "--- FAIL: TestCheckoutTotals (0.33s)\n    --- FAIL: TestCheckoutTotals/three_for_two (0.05s)\n        totals_test.go:129: free item priced at 9 cents\nFAIL\nFAIL\tshop/checkout\t0.456s",
+   "notes": "Seen: `totals_test.go:129: free item priced at 9 cents`",
+   "paths": [
+    "checkout/totals.go"
+   ],
+   "tests": [
+    "TestCheckoutTotals"
+   ]
+  },
+  {
+   "id": "c090",
+   "title": "Duplicate receipt marker missing on reprints",
+   "type": "bug",
+   "goal": "Reprints say copy.",
+   "paths": [
+    "receipts/render.go"
+   ]
+  },
+  {
+   "id": "c091",
+   "title": "App does not read the new checkout's feature flag",
+   "type": "task",
+   "goal": "The app follows the flag.",
+   "paths": [
+    "web/src/flags.ts"
+   ]
+  },
+  {
+   "id": "c092",
+   "title": "Ledger migration leaves zero-balance gift card rows",
+   "type": "task",
+   "goal": "Spent cards are archived.",
+   "paths": [
+    "giftcards/store.go"
+   ]
+  },
+  {
+   "id": "c093",
+   "title": "Receipts for zero-total orders say payment failed",
+   "type": "bug",
+   "goal": "Free orders say paid.",
+   "error": "--- FAIL: TestReceiptRender (0.65s)\n    --- FAIL: TestReceiptRender/zero_total (0.07s)\n        render_test.go:113: status line reads failed for a zero total\nFAIL\nFAIL\tshop/receipts\t0.360s",
+   "notes": "Seen: `render_test.go:113: status line reads failed for a zero total`",
+   "paths": [
+    "receipts/render.go"
+   ],
+   "tests": [
+    "TestReceiptRender"
+   ]
+  },
+  {
+   "id": "c094",
+   "title": "Orders export uses the server's time zone",
+   "type": "bug",
+   "goal": "Export dates are in the shop's time zone.",
+   "paths": [
+    "exports/orders.go"
+   ]
+  },
+  {
+   "id": "c095",
+   "title": "Receipt language follows the browser, not the account",
+   "type": "bug",
+   "goal": "Receipts use the account's language.",
+   "error": "--- FAIL: TestReceiptRender (0.83s)\n    --- FAIL: TestReceiptRender/language (0.08s)\n        render_test.go:176: receipt language from the browser header\nFAIL\nFAIL\tshop/receipts\t0.476s",
+   "notes": "Seen: `render_test.go:176: receipt language from the browser header`",
+   "paths": [
+    "receipts/render.go"
+   ],
+   "tests": [
+    "TestReceiptRender"
+   ]
+  },
+  {
+   "id": "c096",
+   "title": "Receipt PDF fails for orders with more than 40 lines",
+   "type": "bug",
+   "goal": "PDF receipts paginate long orders.",
+   "error": "panic: runtime error: index out of range [5] with length 2946\n\ngoroutine 380 [running]:\nshop/receipts.layoutTable(0x140000e1c55, 0x20)\n\tshop/receipts/pdf.go:293 +0x1f1\nshop/receipts.WritePDF(0x140000a1bc6, 0x1d)\n\tshop/receipts/pdf.go:73 +0xe7\nshop/receipts.Render(0x14000066eff, 0x1d)\n\tshop/receipts/render.go:67 +0x120\nnet/http.HandlerFunc.ServeHTTP(0x7679, {0xdfad, 0xf833}, 0xfaac)\n\tnet/http/server.go:2220 +0x38\ncreated by net/http.(*Server).Serve in goroutine 1\n\tnet/http/server.go:3360 +0x3f8",
+   "notes": "Seen: `panic: runtime error: index out of range [5] with length 2946`",
+   "paths": [
+    "receipts/pdf.go"
+   ]
+  },
+  {
+   "id": "c097",
+   "title": "Shipping labels lack the recipient's telephone",
+   "type": "bug",
+   "goal": "Labels print the phone number.",
+   "paths": [
+    "shipping/labels.go"
+   ],
+   "paraphrase_of": "c062"
+  },
+  {
+   "id": "c098",
+   "title": "Category discount also lowers the shipping charge",
+   "type": "bug",
+   "goal": "Category codes discount only their category.",
+   "error": "--- FAIL: TestDiscountRules (0.70s)\n    --- FAIL: TestDiscountRules/category_scope (0.09s)\n        rules_test.go:99: shipping discounted by 7165\nFAIL\nFAIL\tshop/discounts\t0.453s",
+   "notes": "Seen: `rules_test.go:99: shipping discounted by 7165`",
+   "paths": [
+    "discounts/rules.go",
+    "shipping/rates.go"
+   ],
+   "tests": [
+    "TestDiscountRules"
+   ]
+  },
+  {
+   "id": "c099",
+   "title": "Tip field accepts negative amounts",
+   "type": "bug",
+   "goal": "Tips are zero or more.",
+   "error": "--- FAIL: TestCheckoutTotals (0.70s)\n    --- FAIL: TestCheckoutTotals/negative_tip (0.08s)\n        totals_test.go:218: tip of 42 below zero accepted\nFAIL\nFAIL\tshop/checkout\t0.538s",
+   "notes": "Seen: `totals_test.go:218: tip of 42 below zero accepted`",
+   "paths": [
+    "checkout/totals.go"
+   ],
+   "tests": [
+    "TestCheckoutTotals"
+   ]
+  },
+  {
+   "id": "c100",
+   "title": "Gift card can be spent twice in two quick checkouts",
+   "type": "bug",
+   "goal": "A balance is spent at most once.",
+   "error": "--- FAIL: TestRedeemGiftCard (0.05s)\n    --- FAIL: TestRedeemGiftCard/concurrent (0.08s)\n        redeem_test.go:213: balance = 4146, want 4\nFAIL\nFAIL\tshop/giftcards\t0.739s",
+   "notes": "Seen: `redeem_test.go:213: balance = 4146, want 4`",
+   "paths": [
+    "giftcards/redeem.go"
+   ],
+   "tests": [
+    "TestRedeemGiftCard"
+   ]
+  },
+  {
+   "id": "c101",
+   "title": "Shipping rates cached across currencies",
+   "type": "bug",
+   "goal": "Rates are cached per currency.",
+   "error": "--- FAIL: TestShippingCurrency (0.29s)\n    --- FAIL: TestShippingCurrency/switch (0.08s)\n        currency_test.go:97: rate in the previous currency\nFAIL\nFAIL\tshop/shipping\t0.882s",
+   "notes": "Seen: `currency_test.go:97: rate in the previous currency`",
+   "paths": [
+    "shipping/rates.go"
+   ],
+   "tests": [
+    "TestShippingCurrency"
+   ]
+  },
+  {
+   "id": "c102",
+   "title": "Issuing gift cards fails in bulk orders",
+   "type": "bug",
+   "goal": "Bulk orders of gift cards are issued in one go.",
+   "error": "2026-08-06T04:40:35Z ERROR giftcards: issue: duplicate code after 7 retries",
+   "notes": "Seen: `giftcards: issue: duplicate code after 7 retries`",
+   "paths": [
+    "giftcards/issue.go"
+   ]
+  },
+  {
+   "id": "c103",
+   "title": "Best-discount choice differs between the web and the app",
+   "type": "bug",
+   "goal": "Web and app pick the same best discount.",
+   "paths": [
+    "discounts/stacking.go"
+   ]
+  },
+  {
+   "id": "c104",
+   "title": "Refund total wrong for multi-currency orders",
+   "type": "bug",
+   "goal": "Refunds use the order's currency.",
+   "paths": [
+    "refunds/refund.go"
+   ]
+  },
+  {
+   "id": "c105",
+   "title": "Wishlist lost when the account changes its address",
+   "type": "bug",
+   "goal": "Wishlists follow the account.",
+   "paths": [
+    "accounts/wishlist.go"
+   ]
+  },
+  {
+   "id": "c106",
+   "title": "Promo code rejected on its last valid day",
+   "type": "bug",
+   "goal": "Customers can use a code on its end date.",
+   "error": "--- FAIL: TestDiscountExpiry (0.03s)\n    --- FAIL: TestDiscountExpiry/last_day (0.01s)\n        expiry_test.go:53: expired = true on the last valid day\nFAIL\nFAIL\tshop/discounts\t0.382s",
+   "notes": "Seen: `expiry_test.go:53: expired = true on the last valid day`",
+   "paths": [
+    "discounts/expiry.go"
+   ],
+   "tests": [
+    "TestDiscountExpiry"
+   ],
+   "paraphrase_of": "c073"
+  },
+  {
+   "id": "c107",
+   "title": "Discount code field accepts expired codes until payment",
+   "type": "bug",
+   "goal": "Expired codes are refused when entered.",
+   "paths": [
+    "discounts/expiry.go"
+   ]
+  },
+  {
+   "id": "c108",
+   "title": "Order history shows refunded orders as paid",
+   "type": "bug",
+   "goal": "Refunded orders say refunded.",
+   "paths": [
+    "web/src/account/Orders.tsx"
+   ]
+  },
+  {
+   "id": "c109",
+   "title": "Nightly export runs twice after the clock change",
+   "type": "bug",
+   "goal": "The export runs once a night, every night.",
+   "error": "--- FAIL: TestNightlyExport (0.11s)\n    --- FAIL: TestNightlyExport/dst_end (0.04s)\n        schedule_test.go:130: runs = 90, want 9\nFAIL\nFAIL\tshop/exports\t0.681s",
+   "notes": "Seen: `schedule_test.go:130: runs = 90, want 9`",
+   "paths": [
+    "exports/schedule.go"
+   ],
+   "tests": [
+    "TestNightlyExport"
+   ]
+  },
+  {
+   "id": "c110",
+   "title": "Carrier API keys rotate without warning",
+   "type": "task",
+   "goal": "Rotations are scheduled and alerted.",
+   "paths": [
+    "shipping/carriers.go"
+   ]
+  },
+  {
+   "id": "c111",
+   "title": "Refunded amounts missing from the accounting journal",
+   "type": "bug",
+   "goal": "The journal records refunds.",
+   "paths": [
+    "exports/accounting.go",
+    "refunds/partial.go"
+   ],
+   "paraphrase_of": "c035"
+  },
+  {
+   "id": "c112",
+   "title": "Orders CSV export stops at product names with quotes",
+   "type": "bug",
+   "goal": "The orders export quotes every text field.",
+   "error": "2026-08-12T14:05:46Z ERROR exports: orders export: write row 5742: csv: bare \" in non-quoted field",
+   "notes": "Seen: `exports: orders export: write row 5742: csv: bare \" in non-quoted field`",
+   "paths": [
+    "exports/csv.go"
+   ]
+  },
+  {
+   "id": "c113",
+   "title": "Usage limit of a promo code not shared between the two stores",
+   "type": "bug",
+   "goal": "A code's limit covers both stores.",
+   "paths": [
+    "discounts/codes.go"
+   ],
+   "paraphrase_of": "c038"
+  },
+  {
+   "id": "c114",
+   "title": "Receipt PDF is 4 MB for a one-line order",
+   "type": "bug",
+   "goal": "Receipts are small.",
+   "paths": [
+    "receipts/pdf.go"
+   ]
+  },
+  {
+   "id": "c115",
+   "title": "Shipping total wrong for multi-parcel orders",
+   "type": "bug",
+   "goal": "Each parcel is charged once.",
+   "paths": [
+    "shipping/rates.go"
+   ]
+  },
+  {
+   "id": "c116",
+   "title": "Product images load full size in the basket",
+   "type": "bug",
+   "goal": "The basket uses thumbnails.",
+   "paths": [
+    "web/src/cart/CartPage.tsx"
+   ]
+  },
+  {
+   "id": "c117",
+   "title": "Receipt emails go out from a no-reply address customers cannot answer",
+   "type": "bug",
+   "goal": "Customers can reply to receipts.",
+   "paths": [
+    "receipts/email.go"
+   ]
+  },
+  {
+   "id": "c118",
+   "title": "Gift card design picker shows retired designs",
+   "type": "bug",
+   "goal": "Only current designs are offered.",
+   "paths": [
+    "giftcards/designs.go"
+   ]
+  },
+  {
+   "id": "c119",
+   "title": "Inventory sync overwrites manual stock corrections",
+   "type": "bug",
+   "goal": "Manual corrections survive the sync.",
+   "error": "2026-08-23T19:34:11Z ERROR inventory: sync sku 9073: overwrote manual count 8727",
+   "notes": "Seen: `inventory: sync sku 9073: overwrote manual count 8727`",
+   "paths": [
+    "inventory/sync.go"
+   ]
+  },
+  {
+   "id": "c120",
+   "title": "Password reset crashes for accounts without a first name",
+   "type": "bug",
+   "goal": "Every account can reset its password.",
+   "error": "panic: runtime error: invalid memory address or nil pointer dereference\n[signal SIGSEGV: segmentation violation code=0x1 addr=0x0 pc=0x1000798f8]\n\ngoroutine 155 [running]:\nshop/accounts.sendResetMail(0x1400002a7ce, 0x3e)\n\tshop/accounts/reset.go:175 +0x326\nshop/accounts.ResetPassword(0x1400001e6c9, 0x18)\n\tshop/accounts/reset.go:93 +0x39e\nshop/accounts.(*Handler).Reset(0x1400009e386, 0x1d)\n\tshop/accounts/handlers.go:277 +0x2f0\nnet/http.HandlerFunc.ServeHTTP(0x730c, {0xdf34, 0x98f6}, 0x5f1)\n\tnet/http/server.go:2220 +0x38\ncreated by net/http.(*Server).Serve in goroutine 1\n\tnet/http/server.go:3360 +0x3f8",
+   "notes": "Seen: `panic: runtime error: invalid memory address or nil pointer dereference`",
+   "paths": [
+    "accounts/reset.go"
+   ]
+  },
+  {
+   "id": "c121",
+   "title": "Estimated delivery ignores public holidays",
+   "type": "bug",
+   "goal": "Estimates skip holidays.",
+   "paths": [
+    "shipping/rates.go"
+   ],
+   "paraphrase_of": "c030"
+  },
+  {
+   "id": "c122",
+   "title": "Health check fails while the nightly export runs",
+   "type": "bug",
+   "goal": "Exports leave room in the pool.",
+   "error": "2026-09-24T02:03:07Z ERROR health: db pool exhausted (87/3) during export",
+   "notes": "Seen: `health: db pool exhausted (87/3) during export`",
+   "paths": [
+    "jobs/runner.go"
+   ]
+  },
+  {
+   "id": "c123",
+   "title": "Receipt numbers skip after a failed payment",
+   "type": "bug",
+   "goal": "Receipt numbers have no gaps.",
+   "paths": [
+    "receipts/render.go",
+    "checkout/payment.go"
+   ]
+  },
+  {
+   "id": "c124",
+   "title": "Large refunds need a second approver",
+   "type": "task",
+   "goal": "Refunds over the limit need two people.",
+   "paths": [
+    "refunds/handlers.go"
+   ]
+  },
+  {
+   "id": "c125",
+   "title": "Newsletter opt-in ticked by default on sign-up",
+   "type": "bug",
+   "goal": "Opt-in starts unticked.",
+   "paths": [
+    "web/src/account/SignUp.tsx"
+   ]
+  },
+  {
+   "id": "c126",
+   "title": "Refund status not updated after the bank confirms",
+   "type": "bug",
+   "goal": "Refund status follows the provider.",
+   "paths": [
+    "refunds/refund.go"
+   ]
+  },
+  {
+   "id": "c127",
+   "title": "Two tabs can redeem the same gift card balance",
+   "type": "bug",
+   "goal": "Concurrent redemptions never overspend a card.",
+   "error": "--- FAIL: TestRedeemGiftCard (0.35s)\n    --- FAIL: TestRedeemGiftCard/concurrent (0.02s)\n        redeem_test.go:207: balance = 6, want 45\nFAIL\nFAIL\tshop/giftcards\t0.877s",
+   "notes": "Seen: `redeem_test.go:207: balance = 6, want 45`",
+   "paths": [
+    "giftcards/redeem.go",
+    "giftcards/balance.go"
+   ],
+   "tests": [
+    "TestRedeemGiftCard"
+   ],
+   "paraphrase_of": "c100"
+  },
+  {
+   "id": "c128",
+   "title": "Delivery price shown in euros on the US store",
+   "type": "bug",
+   "goal": "US customers see dollar delivery prices.",
+   "paths": [
+    "web/src/checkout/PayForm.tsx",
+    "shipping/rates.go"
+   ],
+   "paraphrase_of": "c101"
+  },
+  {
+   "id": "c129",
+   "title": "Discount shown in the basket disappears at payment",
+   "type": "bug",
+   "goal": "The basket's discount is the one charged.",
+   "paths": [
+    "web/src/cart/CartPage.tsx",
+    "discounts/rules.go"
+   ]
+  },
+  {
+   "id": "c130",
+   "title": "Two export files on the night summer time ends",
+   "type": "bug",
+   "goal": "One export file per night.",
+   "error": "2026-10-02T07:20:45Z ERROR exports: nightly: file orders-3265.csv already exists",
+   "notes": "Seen: `exports: nightly: file orders-3265.csv already exists`",
+   "tests": [
+    "TestNightlyExport"
+   ],
+   "paraphrase_of": "c109"
+  },
+  {
+   "id": "c131",
+   "title": "Lowercase discount codes are rejected",
+   "type": "bug",
+   "goal": "Codes match whatever their case.",
+   "error": "--- FAIL: TestDiscountCodes (0.48s)\n    --- FAIL: TestDiscountCodes/lowercase (0.09s)\n        codes_test.go:129: Lookup of a lowercase code: not found\nFAIL\nFAIL\tshop/discounts\t0.590s",
+   "notes": "Seen: `codes_test.go:129: Lookup of a lowercase code: not found`",
+   "paths": [
+    "discounts/codes.go"
+   ],
+   "tests": [
+    "TestDiscountCodes"
+   ]
+  },
+  {
+   "id": "c132",
+   "title": "Customers cannot retry payment once the card is declined",
+   "type": "bug",
+   "goal": "A declined payment can be retried.",
+   "paraphrase_of": "c005"
+  },
+  {
+   "id": "c133",
+   "title": "Orders placed while the export runs appear in no file",
+   "type": "bug",
+   "goal": "Every order lands in exactly one file.",
+   "paths": [
+    "exports/schedule.go",
+    "exports/orders.go"
+   ],
+   "paraphrase_of": "c001"
+  },
+  {
+   "id": "c134",
+   "title": "Orders export column order changed after the last release",
+   "type": "bug",
+   "goal": "Column order stays fixed.",
+   "paths": [
+    "exports/orders.go"
+   ]
+  },
+  {
+   "id": "c135",
+   "title": "Discount codes can be guessed: no attempt limit",
+   "type": "bug",
+   "goal": "Repeated wrong codes are slowed down.",
+   "paths": [
+    "discounts/codes.go"
+   ]
+  },
+  {
+   "id": "c136",
+   "title": "Automatic discounts not applied on express checkout",
+   "type": "bug",
+   "goal": "Express checkout applies automatic discounts.",
+   "paths": [
+    "checkout/handlers.go",
+    "discounts/rules.go"
+   ],
+   "paraphrase_of": "c129"
+  },
+  {
+   "id": "c137",
+   "title": "Gift card balance test flaky at midnight",
+   "type": "bug",
+   "goal": "The test passes at any hour.",
+   "error": "--- FAIL: TestGiftCardBalance (0.41s)\n    --- FAIL: TestGiftCardBalance/expiry_today (0.05s)\n        balance_test.go:95: card expired 15s early\nFAIL\nFAIL\tshop/giftcards\t0.209s",
+   "notes": "Seen: `balance_test.go:95: card expired 15s early`",
+   "paths": [
+    "giftcards/balance.go"
+   ],
+   "tests": [
+    "TestGiftCardBalance"
+   ]
+  },
+  {
+   "id": "c138",
+   "title": "Refund emails show the amount without currency",
+   "type": "bug",
+   "goal": "Amounts carry their currency.",
+   "paths": [
+    "refunds/notify.go"
+   ]
+  },
+  {
+   "id": "c139",
+   "title": "Password reset test sends real mail in CI",
+   "type": "bug",
+   "goal": "Tests never send mail.",
+   "paths": [
+    "accounts/reset.go"
+   ],
+   "tests": [
+    "TestPasswordReset"
+   ]
+  },
+  {
+   "id": "c140",
+   "title": "Stock goes negative when two orders take the last item",
+   "type": "bug",
+   "goal": "The last unit is sold once.",
+   "error": "2026-08-21T23:57:52Z ERROR inventory: reserve sku 3: stock would go negative (3)",
+   "notes": "Seen: `inventory: reserve sku 3: stock would go negative (3)`",
+   "paths": [
+    "inventory/stock.go"
+   ]
+  },
+  {
+   "id": "c141",
+   "title": "Orders export misses orders placed at midnight",
+   "type": "bug",
+   "goal": "Each day's file holds all of its orders.",
+   "error": "--- FAIL: TestOrdersExport (0.38s)\n    --- FAIL: TestOrdersExport/day_window (0.02s)\n        orders_test.go:145: rows = 8709, want 6\nFAIL\nFAIL\tshop/exports\t0.829s",
+   "notes": "Seen: `orders_test.go:145: rows = 8709, want 6`",
+   "paths": [
+    "exports/orders.go"
+   ],
+   "tests": [
+    "TestOrdersExport"
+   ]
+  },
+  {
+   "id": "c142",
+   "title": "Overselling the last unit in stock",
+   "type": "bug",
+   "goal": "Orders cannot take more than is in stock.",
+   "error": "2026-10-16T19:44:48Z ERROR inventory: reserve sku 28: stock would go negative (930)",
+   "notes": "Seen: `inventory: reserve sku 28: stock would go negative (930)`",
+   "paths": [
+    "inventory/stock.go",
+    "checkout/handlers.go"
+   ],
+   "paraphrase_of": "c140"
+  },
+  {
+   "id": "c143",
+   "title": "Receipt shows dollars for euro orders",
+   "type": "bug",
+   "goal": "Receipts show the order's currency.",
+   "error": "--- FAIL: TestReceiptRender (0.28s)\n    --- FAIL: TestReceiptRender/foreign_currency (0.04s)\n        render_test.go:190: amount shows the store currency, want the order currency\nFAIL\nFAIL\tshop/receipts\t0.408s",
+   "notes": "Seen: `render_test.go:190: amount shows the store currency, want the order currency`",
+   "paths": [
+    "receipts/render.go"
+   ],
+   "tests": [
+    "TestReceiptRender"
+   ]
+  },
+  {
+   "id": "c144",
+   "title": "Receipts show dollars for euro orders",
+   "type": "bug",
+   "goal": "Each receipt uses the currency the customer paid in.",
+   "error": "--- FAIL: TestReceiptRender (0.83s)\n    --- FAIL: TestReceiptRender/foreign_currency (0.03s)\n        render_test.go:195: amount shows the store currency, want the order currency\nFAIL\nFAIL\tshop/receipts\t0.432s",
+   "notes": "Seen: `render_test.go:195: amount shows the store currency, want the order currency`",
+   "paths": [
+    "receipts/render.go"
+   ],
+   "tests": [
+    "TestReceiptRender"
+   ]
+  },
+  {
+   "id": "c145",
+   "title": "Store credit not added for returns paid by gift card",
+   "type": "bug",
+   "goal": "Returns credit the customer whatever they paid with.",
+   "error": "--- FAIL: TestStoreCredit (0.44s)\n    --- FAIL: TestStoreCredit/paid_by_gift_card (0.02s)\n        credit_test.go:181: credit = 9, want 15\nFAIL\nFAIL\tshop/refunds\t0.329s",
+   "notes": "Seen: `credit_test.go:181: credit = 9, want 15`",
+   "paths": [
+    "refunds/credit.go"
+   ],
+   "tests": [
+    "TestStoreCredit"
+   ]
+  },
+  {
+   "id": "c146",
+   "title": "Accounting export fails for the reduced tax rate",
+   "type": "bug",
+   "goal": "Every tax code maps to a ledger account.",
+   "error": "2026-09-06T23:21:18Z ERROR exports: accounting journal: unmapped account for tax code 5069",
+   "notes": "Seen: `exports: accounting journal: unmapped account for tax code 5069`",
+   "paths": [
+    "exports/accounting.go"
+   ]
+  },
+  {
+   "id": "c147",
+   "title": "Corporate buyers need a purchase order reference at checkout",
+   "type": "task",
+   "goal": "Business orders can carry a PO reference.",
+   "paths": [
+    "checkout/handlers.go"
+   ]
+  },
+  {
+   "id": "c148",
+   "title": "Expired gift cards still shown in the customer's wallet",
+   "type": "bug",
+   "goal": "The wallet hides expired cards.",
+   "paths": [
+    "web/src/account/Wallet.tsx"
+   ]
+  },
+  {
+   "id": "c149",
+   "title": "Business buyers' tax IDs do not appear on their invoices",
+   "type": "bug",
+   "goal": "Invoices carry the buyer's tax ID.",
+   "paraphrase_of": "c002"
+  },
+  {
+   "id": "c150",
+   "title": "Accounting export rounds amounts to whole units",
+   "type": "bug",
+   "goal": "The journal keeps cents.",
+   "paths": [
+    "exports/accounting.go"
+   ]
+  },
+  {
+   "id": "c151",
+   "title": "Large orders get no PDF receipt",
+   "type": "bug",
+   "goal": "Every order gets its PDF receipt.",
+   "error": "panic: runtime error: index out of range [4] with length 5\n\ngoroutine 33 [running]:\nshop/receipts.layoutTable(0x140000ec861, 0x20)\n\tshop/receipts/pdf.go:293 +0xd9\nshop/receipts.WritePDF(0x140000088ea, 0x24)\n\tshop/receipts/pdf.go:78 +0x1e0\nshop/receipts.Render(0x140000e277f, 0x30)\n\tshop/receipts/render.go:69 +0x2ef\nnet/http.HandlerFunc.ServeHTTP(0xc34d, {0xd1d4, 0xacc7}, 0x430a)\n\tnet/http/server.go:2220 +0x38\ncreated by net/http.(*Server).Serve in goroutine 1\n\tnet/http/server.go:3360 +0x3f8",
+   "notes": "Seen: `panic: runtime error: index out of range [4] with length 5`",
+   "paths": [
+    "receipts/pdf.go",
+    "receipts/render.go"
+   ],
+   "paraphrase_of": "c096"
+  },
+  {
+   "id": "c152",
+   "title": "Low-stock alert emails sent every minute",
+   "type": "bug",
+   "goal": "One alert per item per day.",
+   "error": "2026-09-09T21:26:41Z ERROR inventory: alert sku 87: sent again after 8s",
+   "notes": "Seen: `inventory: alert sku 87: sent again after 8s`",
+   "paths": [
+    "inventory/alerts.go"
+   ]
+  },
+  {
+   "id": "c153",
+   "title": "Irish Eircodes rejected at the address step",
+   "type": "bug",
+   "goal": "Irish addresses validate.",
+   "error": "--- FAIL: TestAddressValidate (0.74s)\n    --- FAIL: TestAddressValidate/ie_eircode (0.09s)\n        address_test.go:170: Eircode format unknown\nFAIL\nFAIL\tshop/shipping\t0.189s",
+   "notes": "Seen: `address_test.go:170: Eircode format unknown`",
+   "paths": [
+    "shipping/address.go"
+   ],
+   "tests": [
+    "TestAddressValidate"
+   ],
+   "paraphrase_of": "c042"
+  },
+  {
+   "id": "c154",
+   "title": "Discount code field too narrow on small screens",
+   "type": "bug",
+   "goal": "The field fits a phone.",
+   "paths": [
+    "web/src/checkout/DiscountField.tsx"
+   ]
+  },
+  {
+   "id": "c155",
+   "title": "Receipt resend button sends to the old address",
+   "type": "bug",
+   "goal": "Resends go to the current address.",
+   "error": "2026-10-20T00:56:36Z ERROR receipts: resend 6763 to stale address",
+   "notes": "Seen: `receipts: resend 6763 to stale address`",
+   "paths": [
+    "receipts/email.go"
+   ]
+  },
+  {
+   "id": "c156",
+   "title": "Social sign-in creates a second account for an existing customer",
+   "type": "bug",
+   "goal": "Social sign-in finds the existing account.",
+   "error": "2026-10-19T06:47:14Z ERROR accounts: social sign-in created customer 5 beside 5",
+   "notes": "Seen: `accounts: social sign-in created customer 5 beside 5`",
+   "paths": [
+    "accounts/social.go"
+   ]
+  },
+  {
+   "id": "c157",
+   "title": "Discounted orders below the free-shipping minimum ship free",
+   "type": "bug",
+   "goal": "Shipping is charged under the minimum.",
+   "tests": [
+    "TestShippingQuote"
+   ],
+   "paraphrase_of": "c052"
+  },
+  {
+   "id": "c158",
+   "title": "Cart drawer cannot be closed with the keyboard",
+   "type": "bug",
+   "goal": "Escape closes the drawer.",
+   "paths": [
+    "web/src/cart/Drawer.tsx"
+   ]
+  },
+  {
+   "id": "c159",
+   "title": "Free-shipping code also discounts the items",
+   "type": "bug",
+   "goal": "A shipping code touches only shipping.",
+   "paths": [
+    "discounts/rules.go"
+   ],
+   "paraphrase_of": "c098"
+  },
+  {
+   "id": "c160",
+   "title": "Discount admin page times out when listing codes",
+   "type": "bug",
+   "goal": "The list pages its codes.",
+   "error": "2026-09-28T19:42:01Z ERROR discounts: admin list took 5ms",
+   "notes": "Seen: `discounts: admin list took 5ms`",
+   "paths": [
+    "web/src/admin/Discounts.tsx"
+   ]
+  },
+  {
+   "id": "c161",
+   "title": "Gift card balance page shows the old amount after an order",
+   "type": "bug",
+   "goal": "The balance page is current.",
+   "paths": [
+    "giftcards/balance.go"
+   ]
+  },
+  {
+   "id": "c162",
+   "title": "Issuing gift cards fails for bulk orders",
+   "type": "bug",
+   "goal": "A bulk order issues all its gift cards.",
+   "error": "2026-09-05T09:24:04Z ERROR giftcards: issue: duplicate code after 7 retries",
+   "notes": "Seen: `giftcards: issue: duplicate code after 7 retries`",
+   "paths": [
+    "giftcards/issue.go"
+   ]
+  },
+  {
+   "id": "c163",
+   "title": "Password reset test fails when the token clock skews",
+   "type": "bug",
+   "goal": "Tokens tolerate a little skew.",
+   "error": "--- FAIL: TestPasswordReset (0.05s)\n    --- FAIL: TestPasswordReset/clock_skew (0.00s)\n        reset_test.go:165: token not yet valid\nFAIL\nFAIL\tshop/accounts\t0.395s",
+   "notes": "Seen: `reset_test.go:165: token not yet valid`",
+   "tests": [
+    "TestPasswordReset"
+   ]
+  },
+  {
+   "id": "c164",
+   "title": "Gift card balance converted at a stale exchange rate at checkout",
+   "type": "bug",
+   "goal": "Conversions use today's rate.",
+   "paths": [
+    "giftcards/balance.go",
+    "giftcards/issue.go"
+   ],
+   "paraphrase_of": "c004"
+  },
+  {
+   "id": "c165",
+   "title": "Customer data request has no download link",
+   "type": "task",
+   "goal": "Customers can download their data.",
+   "paths": [
+    "accounts/privacy.go"
+   ]
+  },
+  {
+   "id": "c166",
+   "title": "Returns of gift-card purchases give no store credit",
+   "type": "bug",
+   "goal": "Gift card buyers get store credit on returns.",
+   "tests": [
+    "TestStoreCredit"
+   ],
+   "paraphrase_of": "c145"
+  },
+  {
+   "id": "c167",
+   "title": "Gift card balance test fails with the race detector",
+   "type": "bug",
+   "goal": "The ledger cache is safe for concurrent use.",
+   "error": "--- FAIL: TestGiftCardBalance (0.08s)\n    --- FAIL: TestGiftCardBalance/parallel (0.08s)\n        balance_test.go:129: DATA RACE on ledger cache\nFAIL\nFAIL\tshop/giftcards\t0.373s",
+   "notes": "Seen: `balance_test.go:129: DATA RACE on ledger cache`",
+   "tests": [
+    "TestGiftCardBalance"
+   ]
+  },
+  {
+   "id": "c168",
+   "title": "Checkout accepts a delivery date in the past",
+   "type": "bug",
+   "goal": "Only future dates can be chosen.",
+   "error": "2026-09-01T17:19:48Z ERROR checkout: order 5 delivery date 3 days ago accepted",
+   "notes": "Seen: `checkout: order 5 delivery date 3 days ago accepted`",
+   "paths": [
+    "checkout/handlers.go"
+   ]
+  },
+  {
+   "id": "c169",
+   "title": "Export skips the first order of each day",
+   "type": "bug",
+   "goal": "No order is left out of the daily export.",
+   "tests": [
+    "TestOrdersExport"
+   ],
+   "paraphrase_of": "c141"
+  },
+  {
+   "id": "c170",
+   "title": "Gift card codes include the confusable letters O and 0",
+   "type": "bug",
+   "goal": "Codes avoid confusable characters.",
+   "paths": [
+    "giftcards/issue.go"
+   ]
+  },
+  {
+   "id": "c171",
+   "title": "Order notes field drops emoji",
+   "type": "bug",
+   "goal": "Notes keep every character.",
+   "error": "2026-10-16T13:12:37Z ERROR checkout: order 2: notes truncated at invalid utf8 byte 6349",
+   "notes": "Seen: `checkout: order 2: notes truncated at invalid utf8 byte 6349`",
+   "paths": [
+    "checkout/handlers.go"
+   ]
+  },
+  {
+   "id": "c172",
+   "title": "Payment status stuck on pending after the bank's callback",
+   "type": "bug",
+   "goal": "Payments complete on the callback.",
+   "error": "2026-08-28T06:26:00Z ERROR checkout: callback for order 2202: signature mismatch",
+   "notes": "Seen: `checkout: callback for order 2202: signature mismatch`",
+   "paths": [
+    "checkout/payment.go"
+   ],
+   "paraphrase_of": "c126"
+  },
+  {
+   "id": "c173",
+   "title": "Customers re-enter their postal code at the payment step",
+   "type": "bug",
+   "goal": "The payment step reuses the address.",
+   "paraphrase_of": "c020"
+  },
+  {
+   "id": "c174",
+   "title": "Discount stacking test fails when run in another time zone",
+   "type": "bug",
+   "goal": "The test passes in any time zone.",
+   "error": "--- FAIL: TestDiscountStacking (0.23s)\n    --- FAIL: TestDiscountStacking/time_zone (0.06s)\n        stacking_test.go:108: valid-from compared in local time\nFAIL\nFAIL\tshop/discounts\t0.804s",
+   "notes": "Seen: `stacking_test.go:108: valid-from compared in local time`",
+   "tests": [
+    "TestDiscountStacking"
+   ]
+  },
+  {
+   "id": "c175",
+   "title": "Gift card code with a trailing space is refused",
+   "type": "bug",
+   "goal": "Pasted gift card codes work.",
+   "paths": [
+    "giftcards/redeem.go",
+    "codes/normalise.go"
+   ]
+  },
+  {
+   "id": "c176",
+   "title": "Student discount needs a verification step",
+   "type": "task",
+   "goal": "Students verify once a year.",
+   "paths": [
+    "discounts/member.go"
+   ]
+  },
+  {
+   "id": "c177",
+   "title": "Gift card top-up allows amounts over the legal limit",
+   "type": "bug",
+   "goal": "Top-ups stop at the legal limit.",
+   "error": "--- FAIL: TestTopUp (0.53s)\n    --- FAIL: TestTopUp/limit (0.04s)\n        topup_test.go:153: top-up of 5 accepted over the limit of 55\nFAIL\nFAIL\tshop/giftcards\t0.738s",
+   "notes": "Seen: `topup_test.go:153: top-up of 5 accepted over the limit of 55`",
+   "paths": [
+    "giftcards/topup.go"
+   ],
+   "tests": [
+    "TestTopUp"
+   ]
+  },
+  {
+   "id": "c178",
+   "title": "Exports page cannot filter by payment method",
+   "type": "task",
+   "goal": "Admins can export one payment method.",
+   "paths": [
+    "web/src/admin/Exports.tsx"
+   ]
+  },
+  {
+   "id": "c179",
+   "title": "Gift card page crashes for cards with no expiry",
+   "type": "bug",
+   "goal": "Cards without expiry show their balance.",
+   "error": "panic: runtime error: invalid memory address or nil pointer dereference\n[signal SIGSEGV: segmentation violation code=0x1 addr=0x30 pc=0x100abefa7]\n\ngoroutine 399 [running]:\nshop/giftcards.expiryOf(0x1400008518a, 0x39)\n\tshop/giftcards/expiry.go:254 +0x2cb\nshop/giftcards.(*Ledger).Balance(0x14000042f35, 0x3d)\n\tshop/giftcards/balance.go:74 +0x1c5\nnet/http.HandlerFunc.ServeHTTP(0x4798, {0x6335, 0x2e87}, 0x1b3d)\n\tnet/http/server.go:2220 +0x38\ncreated by net/http.(*Server).Serve in goroutine 1\n\tnet/http/server.go:3360 +0x3f8",
+   "notes": "Seen: `panic: runtime error: invalid memory address or nil pointer dereference`",
+   "paths": [
+    "giftcards/expiry.go"
+   ]
+  },
+  {
+   "id": "c180",
+   "title": "Signing in at the payment step loses the basket",
+   "type": "bug",
+   "goal": "The basket survives signing in.",
+   "error": "2026-08-20T15:08:28Z ERROR checkout: load session 9507: session not found",
+   "notes": "Seen: `checkout: load session 9507: session not found`",
+   "paths": [
+    "checkout/session.go"
+   ],
+   "paraphrase_of": "c037"
+  },
+  {
+   "id": "c181",
+   "title": "Oversize items offered standard delivery",
+   "type": "bug",
+   "goal": "Oversize items need freight.",
+   "error": "--- FAIL: TestShippingQuote (0.87s)\n    --- FAIL: TestShippingQuote/oversize (0.06s)\n        rates_test.go:181: oversize item quoted standard\nFAIL\nFAIL\tshop/shipping\t0.515s",
+   "notes": "Seen: `rates_test.go:181: oversize item quoted standard`",
+   "paths": [
+    "shipping/rates.go"
+   ],
+   "tests": [
+    "TestShippingQuote"
+   ]
+  },
+  {
+   "id": "c182",
+   "title": "Checkout analytics event fires twice",
+   "type": "bug",
+   "goal": "Each purchase is counted once.",
+   "error": "2026-10-11T19:02:32Z ERROR analytics: purchase event 7 sent twice",
+   "notes": "Seen: `analytics: purchase event 7 sent twice`",
+   "paths": [
+    "web/src/checkout/PayForm.tsx"
+   ]
+  },
+  {
+   "id": "c183",
+   "title": "Exports page lists files from other stores",
+   "type": "bug",
+   "goal": "Each store sees its own files.",
+   "paths": [
+    "exports/schedule.go",
+    "web/src/admin/Exports.tsx"
+   ]
+  },
+  {
+   "id": "c184",
+   "title": "Guest orders crash at the payment step with a gift card",
+   "type": "bug",
+   "goal": "Paying by gift card works without signing in.",
+   "error": "panic: runtime error: invalid memory address or nil pointer dereference\n[signal SIGSEGV: segmentation violation code=0x1 addr=0x18 pc=0x100188a4f]\n\ngoroutine 378 [running]:\nshop/giftcards.(*Ledger).Balance(0x140000e5d64, 0x2e)\n\tshop/giftcards/balance.go:79 +0x399\nshop/checkout.applyGiftCard(0x1400002ce17, 0x1c)\n\tshop/checkout/giftcard.go:297 +0x3d6\nshop/checkout.(*Session).Total(0x1400003a916, 0x17)\n\tshop/checkout/totals.go:231 +0x2d4\nnet/http.HandlerFunc.ServeHTTP(0x9760, {0x2127, 0xf439}, 0xd4a2)\n\tnet/http/server.go:2220 +0x38\ncreated by net/http.(*Server).Serve in goroutine 1\n\tnet/http/server.go:3360 +0x3f8",
+   "notes": "Seen: `panic: runtime error: invalid memory address or nil pointer dereference`",
+   "paths": [
+    "giftcards/balance.go"
+   ],
+   "paraphrase_of": "c056"
+  },
+  {
+   "id": "c185",
+   "title": "Scheduled export emails go to the previous admin",
+   "type": "bug",
+   "goal": "Export mails follow the current admin.",
+   "paths": [
+    "exports/schedule.go"
+   ],
+   "paraphrase_of": "c183"
+  },
+  {
+   "id": "c186",
+   "title": "Receipt PDF download slow on mobile",
+   "type": "bug",
+   "goal": "Receipts download quickly on phones.",
+   "paths": [
+    "receipts/pdf.go"
+   ]
+  },
+  {
+   "id": "c187",
+   "title": "Customers who typed capitals in their address cannot log in",
+   "type": "bug",
+   "goal": "Customers log in however they typed it.",
+   "tests": [
+    "TestSignIn"
+   ],
+   "paraphrase_of": "c067"
+  },
+  {
+   "id": "c188",
+   "title": "Stock levels page sorts SKUs as text",
+   "type": "bug",
+   "goal": "SKUs sort naturally.",
+   "paths": [
+    "web/src/admin/Stock.tsx"
+   ]
+  },
+  {
+   "id": "c189",
+   "title": "Items remain held after a customer abandons checkout",
+   "type": "bug",
+   "goal": "Abandoned checkouts free their stock.",
+   "paths": [
+    "inventory/stock.go",
+    "checkout/session.go"
+   ],
+   "paraphrase_of": "c029"
+  },
+  {
+   "id": "c190",
+   "title": "Payment provider webhook retried forever on a 404",
+   "type": "bug",
+   "goal": "Unknown orders are acknowledged once.",
+   "error": "2026-08-07T08:26:52Z ERROR checkout: webhook 9754: unknown order, retry 64",
+   "notes": "Seen: `checkout: webhook 9754: unknown order, retry 64`",
+   "paths": [
+    "checkout/webhook.go"
+   ]
+  },
+  {
+   "id": "c191",
+   "title": "Accounting export books shipping income to the wrong account",
+   "type": "bug",
+   "goal": "Shipping income has its own account.",
+   "error": "--- FAIL: TestAccountingExport (0.78s)\n    --- FAIL: TestAccountingExport/shipping_income (0.04s)\n        accounting_test.go:64: shipping posted to account 8629, want 5602\nFAIL\nFAIL\tshop/exports\t0.882s",
+   "notes": "Seen: `accounting_test.go:64: shipping posted to account 8629, want 5602`",
+   "paths": [
+    "exports/accounting.go"
+   ],
+   "tests": [
+    "TestAccountingExport"
+   ]
+  },
+  {
+   "id": "c192",
+   "title": "Session cookie not renewed while the customer is active",
+   "type": "bug",
+   "goal": "Active customers stay signed in.",
+   "paths": [
+    "checkout/session.go"
+   ],
+   "paraphrase_of": "c058"
+  },
+  {
+   "id": "c193",
+   "title": "Store closed banner hides the checkout button",
+   "type": "bug",
+   "goal": "The banner leaves checkout reachable.",
+   "paths": [
+    "web/src/checkout/Banner.tsx"
+   ]
+  },
+  {
+   "id": "c194",
+   "title": "Refund email sent with the wrong sender name",
+   "type": "bug",
+   "goal": "Refund mails name the store.",
+   "paths": [
+    "refunds/notify.go"
+   ]
+  },
+  {
+   "id": "c195",
+   "title": "Account deletion leaves saved cards with the provider",
+   "type": "bug",
+   "goal": "Deleting an account removes its cards.",
+   "error": "2026-09-02T05:17:57Z ERROR accounts: delete 7: 5 cards left at provider",
+   "notes": "Seen: `accounts: delete 7: 5 cards left at provider`",
+   "paths": [
+    "accounts/delete.go"
+   ]
+  },
+  {
+   "id": "c196",
+   "title": "Balance check lags behind purchases made with a gift card",
+   "type": "bug",
+   "goal": "Customers see what is left on their card right away.",
+   "paraphrase_of": "c161"
+  },
+  {
+   "id": "c197",
+   "title": "Receipt PDF cannot be opened in some mail apps",
+   "type": "bug",
+   "goal": "Receipts open everywhere.",
+   "error": "2026-10-21T19:41:22Z ERROR receipts: pdf 7835: xref table offset off by 39",
+   "notes": "Seen: `receipts: pdf 7835: xref table offset off by 39`",
+   "paths": [
+    "receipts/pdf.go"
+   ]
+  },
+  {
+   "id": "c198",
+   "title": "Influencer codes not tracked per channel",
+   "type": "task",
+   "goal": "Each code's channel is reported.",
+   "paths": [
+    "discounts/codes.go"
+   ]
+  },
+  {
+   "id": "c199",
+   "title": "Shipping quote rounds weights down to whole kilograms",
+   "type": "bug",
+   "goal": "Quotes use the real weight.",
+   "error": "--- FAIL: TestShippingQuote (0.13s)\n    --- FAIL: TestShippingQuote/weight_rounding (0.01s)\n        rates_test.go:150: weight 7g quoted as 32kg\nFAIL\nFAIL\tshop/shipping\t0.399s",
+   "notes": "Seen: `rates_test.go:150: weight 7g quoted as 32kg`",
+   "paths": [
+    "shipping/rates.go"
+   ],
+   "tests": [
+    "TestShippingQuote"
+   ]
+  },
+  {
+   "id": "c200",
+   "title": "Gift card PIN lockout never resets",
+   "type": "bug",
+   "goal": "A lockout lifts after an hour.",
+   "paths": [
+    "giftcards/redeem.go"
+   ]
+  },
+  {
+   "id": "c201",
+   "title": "Gift card balance returned in cents to the mobile app",
+   "type": "bug",
+   "goal": "The app gets amounts in the documented unit.",
+   "paths": [
+    "giftcards/balance.go"
+   ]
+  },
+  {
+   "id": "c202",
+   "title": "Exports take ages to download on phones",
+   "type": "bug",
+   "goal": "Admins can fetch exports on a phone.",
+   "paths": [
+    "exports/csv.go",
+    "web/src/admin/Exports.tsx"
+   ],
+   "paraphrase_of": "c186"
+  },
+  {
+   "id": "c203",
+   "title": "Nightly orders export breaks on a quote character",
+   "type": "bug",
+   "goal": "The nightly file is complete whatever the product names.",
+   "error": "2026-08-02T13:19:18Z ERROR exports: orders export: write row 6913: csv: bare \" in non-quoted field",
+   "notes": "Seen: `exports: orders export: write row 6913: csv: bare \" in non-quoted field`",
+   "paths": [
+    "exports/csv.go",
+    "exports/schedule.go"
+   ],
+   "paraphrase_of": "c112"
+  },
+  {
+   "id": "c204",
+   "title": "Discount code page errors out for codes that never expire",
+   "type": "bug",
+   "goal": "Open-ended codes show their terms.",
+   "error": "panic: runtime error: invalid memory address or nil pointer dereference\n[signal SIGSEGV: segmentation violation code=0x1 addr=0x8 pc=0x100b917ba]\n\ngoroutine 102 [running]:\nshop/discounts.expired(0x14000084085, 0x2c)\n\tshop/discounts/expiry.go:193 +0x1ff\nshop/discounts.Lookup(0x140000d5ded, 0x27)\n\tshop/discounts/codes.go:191 +0xe1\nnet/http.HandlerFunc.ServeHTTP(0xfe36, {0x8a80, 0x44c5}, 0x6fff)\n\tnet/http/server.go:2220 +0x38\ncreated by net/http.(*Server).Serve in goroutine 1\n\tnet/http/server.go:3360 +0x3f8",
+   "notes": "Seen: `panic: runtime error: invalid memory address or nil pointer dereference`",
+   "paths": [
+    "discounts/expiry.go"
+   ],
+   "paraphrase_of": "c179"
+  },
+  {
+   "id": "c205",
+   "title": "PO box addresses accepted for courier delivery",
+   "type": "bug",
+   "goal": "Couriers get street addresses.",
+   "error": "--- FAIL: TestAddressValidate (0.83s)\n    --- FAIL: TestAddressValidate/po_box (0.06s)\n        address_test.go:96: PO box accepted for courier\nFAIL\nFAIL\tshop/shipping\t0.653s",
+   "notes": "Seen: `address_test.go:96: PO box accepted for courier`",
+   "paths": [
+    "shipping/address.go"
+   ],
+   "tests": [
+    "TestAddressValidate"
+   ]
+  },
+  {
+   "id": "c206",
+   "title": "Balance checks rate-limited for the whole store",
+   "type": "bug",
+   "goal": "One card's checks do not block others.",
+   "paths": [
+    "giftcards/redeem.go",
+    "giftcards/balance.go"
+   ],
+   "paraphrase_of": "c200"
+  },
+  {
+   "id": "c207",
+   "title": "Receipt PDF has no alt text for the logo",
+   "type": "task",
+   "goal": "Receipts are accessible.",
+   "paths": [
+    "receipts/pdf.go"
+   ]
+  },
+  {
+   "id": "c208",
+   "title": "Gift card delivery date ignores the buyer's time zone",
+   "type": "bug",
+   "goal": "Cards arrive on the chosen day where the buyer is.",
+   "error": "2026-09-07T18:15:04Z ERROR giftcards: deliver card 2: scheduled 9426h early",
+   "notes": "Seen: `giftcards: deliver card 2: scheduled 9426h early`",
+   "paths": [
+    "giftcards/issue.go"
+   ]
+  },
+  {
+   "id": "c209",
+   "title": "Tax charged on gift card purchases",
+   "type": "bug",
+   "goal": "Gift cards carry no tax when sold.",
+   "paths": [
+    "checkout/tax.go",
+    "giftcards/issue.go"
+   ]
+  },
+  {
+   "id": "c210",
+   "title": "Receipt email not sent when the order has no discount",
+   "type": "bug",
+   "goal": "Every paid order sends its receipt email.",
+   "error": "panic: template: receipt.html:49:7: executing \"items\" at <.Discount.Code>: nil pointer evaluating *discounts.Code.Code\n\ngoroutine 187 [running]:\nshop/receipts.buildMessage(0x140000bcd95, 0x19)\n\tshop/receipts/email.go:247 +0x318\nshop/receipts.Send(0x1400004e944, 0x31)\n\tshop/receipts/email.go:183 +0x32a\nshop/checkout.(*Handler).Confirm(0x14000034e5d, 0x10)\n\tshop/checkout/handlers.go:135 +0x16d\nnet/http.HandlerFunc.ServeHTTP(0xabdb, {0xa1b5, 0x73f3}, 0xe100)\n\tnet/http/server.go:2220 +0x38\ncreated by net/http.(*Server).Serve in goroutine 1\n\tnet/http/server.go:3360 +0x3f8",
+   "notes": "Seen: `panic: template: receipt.html:49:7: executing \"items\" at <.Discount.Code>: nil pointer evaluating *discounts.Code.Code`",
+   "paths": [
+    "receipts/email.go",
+    "receipts/templates/receipt.html"
+   ]
+  },
+  {
+   "id": "c211",
+   "title": "Basket badge counts items, not lines",
+   "type": "bug",
+   "goal": "The badge shows the item count the design asks for.",
+   "paths": [
+    "web/src/cart/Badge.tsx"
+   ]
+  },
+  {
+   "id": "c212",
+   "title": "Account page shows another customer's last order after a cache hit",
+   "type": "bug",
+   "goal": "Each page shows its own customer.",
+   "error": "2026-10-09T10:44:06Z ERROR accounts: profile cache key collision for customer 91",
+   "notes": "Seen: `accounts: profile cache key collision for customer 91`",
+   "paths": [
+    "accounts/profile.go"
+   ]
+  },
+  {
+   "id": "c213",
+   "title": "Receipt line for gift wrap has no description",
+   "type": "bug",
+   "goal": "Every line says what it is.",
+   "paths": [
+    "receipts/render.go"
+   ]
+  },
+  {
+   "id": "c214",
+   "title": "Order marked paid before 3-D Secure completes",
+   "type": "bug",
+   "goal": "Orders are paid only once the bank confirms.",
+   "error": "2026-10-19T12:12:32Z ERROR checkout: order 79 state paid while 3ds pending",
+   "notes": "Seen: `checkout: order 79 state paid while 3ds pending`",
+   "paths": [
+    "checkout/payment.go"
+   ]
+  },
+  {
+   "id": "c215",
+   "title": "Password reset requests throttled per store, not per account",
+   "type": "bug",
+   "goal": "Reset limits apply per account.",
+   "paths": [
+    "accounts/reset.go",
+    "accounts/throttle.go"
+   ],
+   "paraphrase_of": "c025"
+  },
+  {
+   "id": "c216",
+   "title": "Expired promo codes look valid in the basket",
+   "type": "bug",
+   "goal": "The basket tells customers a code has expired.",
+   "paraphrase_of": "c107"
+  },
+  {
+   "id": "c217",
+   "title": "Shipping labels print the sender address twice",
+   "type": "bug",
+   "goal": "Labels show the sender once.",
+   "paths": [
+    "shipping/labels.go"
+   ]
+  },
+  {
+   "id": "c218",
+   "title": "Tax not recalculated when the delivery country changes",
+   "type": "bug",
+   "goal": "Tax follows the delivery country.",
+   "error": "--- FAIL: TestTaxRules (0.67s)\n    --- FAIL: TestTaxRules/country_change (0.02s)\n        tax_test.go:54: tax for the old country\nFAIL\nFAIL\tshop/checkout\t0.793s",
+   "notes": "Seen: `tax_test.go:54: tax for the old country`",
+   "paths": [
+    "checkout/tax.go",
+    "checkout/handlers.go"
+   ],
+   "tests": [
+    "TestTaxRules"
+   ]
+  },
+  {
+   "id": "c219",
+   "title": "Shipping cost shown twice in the order summary",
+   "type": "bug",
+   "goal": "The summary lists shipping once.",
+   "paths": [
+    "web/src/checkout/Summary.tsx"
+   ]
+  },
+  {
+   "id": "c220",
+   "title": "Receipt PDF cuts off long product names",
+   "type": "bug",
+   "goal": "Item names wrap in the PDF.",
+   "paths": [
+    "receipts/pdf.go"
+   ]
+  },
+  {
+   "id": "c221",
+   "title": "Sign-in page loops after a password reset",
+   "type": "bug",
+   "goal": "Customers land signed in after a reset.",
+   "error": "2026-09-08T21:55:16Z ERROR accounts: session 6: stale token after reset",
+   "notes": "Seen: `accounts: session 6: stale token after reset`",
+   "paths": [
+    "accounts/reset.go",
+    "accounts/login.go"
+   ]
+  },
+  {
+   "id": "c222",
+   "title": "Gift card message text not escaped in the email",
+   "type": "bug",
+   "goal": "Messages are escaped.",
+   "error": "2026-10-04T18:20:37Z ERROR giftcards: email 4532: unescaped html in message",
+   "notes": "Seen: `giftcards: email 4532: unescaped html in message`",
+   "paths": [
+    "giftcards/email.go"
+   ]
+  },
+  {
+   "id": "c223",
+   "title": "Saved-for-later items reappear in the cart after sign-in",
+   "type": "bug",
+   "goal": "Saved items stay saved.",
+   "paths": [
+    "checkout/cart.go"
+   ],
+   "paraphrase_of": "c036"
+  },
+  {
+   "id": "c224",
+   "title": "Old sessions stay signed in after a password change",
+   "type": "bug",
+   "goal": "Changing the password signs out other devices.",
+   "paths": [
+    "accounts/login.go"
+   ],
+   "paraphrase_of": "c221"
+  },
+  {
+   "id": "c225",
+   "title": "Supplier feed resets stock of discontinued items",
+   "type": "bug",
+   "goal": "Discontinued items stay at zero.",
+   "error": "2026-09-14T18:45:23Z ERROR inventory: sync sku 3: discontinued item restocked",
+   "notes": "Seen: `inventory: sync sku 3: discontinued item restocked`",
+   "paths": [
+    "inventory/sync.go"
+   ],
+   "paraphrase_of": "c119"
+  },
+  {
+   "id": "c226",
+   "title": "Checkout handler returns 500 when the basket is empty",
+   "type": "bug",
+   "goal": "An empty basket gets a clear message.",
+   "error": "panic: runtime error: invalid memory address or nil pointer dereference\n[signal SIGSEGV: segmentation violation code=0x1 addr=0x30 pc=0x100a5d8b1]\n\ngoroutine 385 [running]:\nshop/checkout.(*Handler).Pay(0x140000fa6a6, 0x2a)\n\tshop/checkout/handlers.go:265 +0x30\nnet/http.HandlerFunc.ServeHTTP(0x1f3, {0x4107, 0x4205}, 0xa355)\n\tnet/http/server.go:2220 +0x38\ncreated by net/http.(*Server).Serve in goroutine 1\n\tnet/http/server.go:3360 +0x3f8",
+   "notes": "Seen: `panic: runtime error: invalid memory address or nil pointer dereference`",
+   "paths": [
+    "checkout/handlers.go"
+   ]
+  },
+  {
+   "id": "c227",
+   "title": "Cannot refund an item once shipping was refunded",
+   "type": "bug",
+   "goal": "Refunds add up to what was paid.",
+   "error": "panic: refunds: partial amount 36 exceeds captured 75\n\ngoroutine 337 [running]:\nshop/refunds.partial(0x140000866c1, 0x15)\n\tshop/refunds/partial.go:77 +0x152\nshop/refunds.Refund(0x14000084081, 0x0)\n\tshop/refunds/refund.go:245 +0x38f\nshop/refunds.(*Handler).Create(0x14000089e18, 0x37)\n\tshop/refunds/handlers.go:316 +0x66\nnet/http.HandlerFunc.ServeHTTP(0x415e, {0x62c8, 0xb63e}, 0xea1c)\n\tnet/http/server.go:2220 +0x38\ncreated by net/http.(*Server).Serve in goroutine 1\n\tnet/http/server.go:3360 +0x3f8",
+   "notes": "Seen: `panic: refunds: partial amount 36 exceeds captured 75`",
+   "paths": [
+    "refunds/partial.go",
+    "refunds/refund.go"
+   ],
+   "paraphrase_of": "c077"
+  },
+  {
+   "id": "c228",
+   "title": "Long item names are truncated on printed receipts",
+   "type": "bug",
+   "goal": "Printed receipts show full item names.",
+   "paraphrase_of": "c220"
+  },
+  {
+   "id": "c229",
+   "title": "Best-discount choice ignores the free-shipping code",
+   "type": "bug",
+   "goal": "Shipping codes count in the best-discount choice.",
+   "paths": [
+    "discounts/stacking.go",
+    "shipping/rates.go"
+   ],
+   "paraphrase_of": "c103"
+  },
+  {
+   "id": "c230",
+   "title": "Export dates are in UTC instead of the shop's local time",
+   "type": "bug",
+   "goal": "Dates in the file match the shop's clock.",
+   "paraphrase_of": "c094"
+  },
+  {
+   "id": "c231",
+   "title": "Accented letters missing from the receipt PDF",
+   "type": "bug",
+   "goal": "Receipts print every name correctly.",
+   "paths": [
+    "receipts/pdf.go"
+   ]
+  },
+  {
+   "id": "c232",
+   "title": "Back-in-stock emails sent for hidden products",
+   "type": "bug",
+   "goal": "Hidden products send no alerts.",
+   "error": "2026-09-21T12:14:32Z ERROR inventory: restock mail for hidden sku 8",
+   "notes": "Seen: `inventory: restock mail for hidden sku 8`",
+   "paths": [
+    "inventory/alerts.go"
+   ]
+  },
+  {
+   "id": "c233",
+   "title": "Receipt PDF test leaves temporary files behind",
+   "type": "bug",
+   "goal": "The test cleans up.",
+   "paths": [
+    "receipts/pdf_test.go"
+   ],
+   "tests": [
+    "TestReceiptPDF"
+   ]
+  },
+  {
+   "id": "c234",
+   "title": "Invoice numbers not sequential in the accounting export",
+   "type": "bug",
+   "goal": "The journal lists invoices in number order.",
+   "paths": [
+    "exports/accounting.go",
+    "receipts/render.go"
+   ],
+   "paraphrase_of": "c123"
+  },
+  {
+   "id": "c235",
+   "title": "Payment declined message shows the bank's raw code",
+   "type": "bug",
+   "goal": "Declines are explained in plain words.",
+   "error": "2026-09-08T00:01:50Z ERROR checkout: declined order 9: code 2 shown to customer",
+   "notes": "Seen: `checkout: declined order 9: code 2 shown to customer`",
+   "paths": [
+    "checkout/payment.go"
+   ]
+  },
+  {
+   "id": "c236",
+   "title": "Receipt sent while the bank challenge is still open",
+   "type": "bug",
+   "goal": "Receipts go out after payment succeeds.",
+   "paths": [
+    "receipts/email.go",
+    "checkout/payment.go"
+   ],
+   "paraphrase_of": "c214"
+  },
+  {
+   "id": "c237",
+   "title": "European shoppers see month-first dates on their discount vouchers",
+   "type": "bug",
+   "goal": "Voucher dates follow the locale.",
+   "paths": [
+    "discounts/expiry.go"
+   ],
+   "paraphrase_of": "c031"
+  },
+  {
+   "id": "c238",
+   "title": "Journal export misses orders with reduced VAT",
+   "type": "bug",
+   "goal": "The journal holds every order.",
+   "error": "2026-08-12T16:39:22Z ERROR exports: accounting journal: unmapped account for tax code 4",
+   "notes": "Seen: `exports: accounting journal: unmapped account for tax code 4`",
+   "paths": [
+    "exports/accounting.go"
+   ],
+   "paraphrase_of": "c146"
+  },
+  {
+   "id": "c239",
+   "title": "Referral codes work for the referrer's own account",
+   "type": "bug",
+   "goal": "Referrers cannot use their own code.",
+   "error": "2026-10-12T03:45:58Z ERROR discounts: referral 73 used by its owner",
+   "notes": "Seen: `discounts: referral 73 used by its owner`",
+   "paths": [
+    "discounts/referral.go"
+   ]
+  },
+  {
+   "id": "c240",
+   "title": "Shipping quote crashes for Kosovo addresses",
+   "type": "bug",
+   "goal": "Every country we ship to has a zone.",
+   "error": "panic: shipping: no rate zone for country\n\ngoroutine 45 [running]:\nshop/shipping.zoneFor(0x140000e9726, 0x3)\n\tshop/shipping/rates.go:61 +0x41\nshop/shipping.Quote(0x140000f449e, 0x3d)\n\tshop/shipping/rates.go:60 +0x2cf\nshop/checkout.computeTotal(0x1400005046f, 0x28)\n\tshop/checkout/totals.go:69 +0x129\nnet/http.HandlerFunc.ServeHTTP(0x74ef, {0xa479, 0x20ef}, 0x8c40)\n\tnet/http/server.go:2220 +0x38\ncreated by net/http.(*Server).Serve in goroutine 1\n\tnet/http/server.go:3360 +0x3f8",
+   "notes": "Seen: `panic: shipping: no rate zone for country`",
+   "paths": [
+    "shipping/rates.go"
+   ]
+  },
+  {
+   "id": "c241",
+   "title": "Flash sale prices start an hour late",
+   "type": "bug",
+   "goal": "Sales start on time.",
+   "error": "2026-09-04T08:37:49Z ERROR discounts: sale 9656 started at 61:00 local",
+   "notes": "Seen: `discounts: sale 9656 started at 61:00 local`",
+   "paths": [
+    "discounts/schedule.go"
+   ]
+  },
+  {
+   "id": "c242",
+   "title": "Promo codes reduce the price of gift cards, which they should not",
+   "type": "bug",
+   "goal": "Gift cards always sell at face value.",
+   "paraphrase_of": "c012"
+  },
+  {
+   "id": "c243",
+   "title": "Refund to card fails for orders paid partly by gift card",
+   "type": "bug",
+   "goal": "Split orders refund each tender.",
+   "error": "panic: refunds: no card tender for split order 78\n\ngoroutine 67 [running]:\nshop/refunds.Refund(0x140000da078, 0x2)\n\tshop/refunds/refund.go:243 +0x299\nshop/refunds.(*Handler).Create(0x140000fb478, 0x15)\n\tshop/refunds/handlers.go:317 +0x35c\nnet/http.HandlerFunc.ServeHTTP(0x53ca, {0xa745, 0x1338}, 0x50c2)\n\tnet/http/server.go:2220 +0x38\ncreated by net/http.(*Server).Serve in goroutine 1\n\tnet/http/server.go:3360 +0x3f8",
+   "notes": "Seen: `panic: refunds: no card tender for split order 78`",
+   "paths": [
+    "refunds/refund.go"
+   ]
+  },
+  {
+   "id": "c244",
+   "title": "Low-stock threshold cannot be set per warehouse",
+   "type": "task",
+   "goal": "Each warehouse sets its threshold.",
+   "paths": [
+    "inventory/alerts.go"
+   ]
+  },
+  {
+   "id": "c245",
+   "title": "Minimum spend check uses the price before tax",
+   "type": "bug",
+   "goal": "Minimum spend counts the price paid.",
+   "error": "--- FAIL: TestDiscountRules (0.71s)\n    --- FAIL: TestDiscountRules/min_spend (0.06s)\n        rules_test.go:194: minimum spend met at 6 before tax\nFAIL\nFAIL\tshop/discounts\t0.472s",
+   "notes": "Seen: `rules_test.go:194: minimum spend met at 6 before tax`",
+   "paths": [
+    "discounts/rules.go"
+   ],
+   "tests": [
+    "TestDiscountRules"
+   ]
+  },
+  {
+   "id": "c246",
+   "title": "Orders export file is not compressed",
+   "type": "task",
+   "goal": "Large exports are zipped.",
+   "paths": [
+    "exports/orders.go"
+   ]
+  },
+  {
+   "id": "c247",
+   "title": "Sign-in form accepts passwords over the hashing limit",
+   "type": "bug",
+   "goal": "Long passwords are refused clearly.",
+   "paths": [
+    "accounts/login.go"
+   ]
+  },
+  {
+   "id": "c248",
+   "title": "Promo codes only work when typed in capitals",
+   "type": "bug",
+   "goal": "Customers can type codes in any case.",
+   "tests": [
+    "TestDiscountCodes"
+   ],
+   "paraphrase_of": "c131"
+  },
+  {
+   "id": "c249",
+   "title": "Gift card cannot be combined with store credit",
+   "type": "bug",
+   "goal": "Customers can use both on one order.",
+   "paths": [
+    "checkout/payment.go"
+   ]
+  },
+  {
+   "id": "c250",
+   "title": "Gift card share of a split payment refunded to the card",
+   "type": "bug",
+   "goal": "Each share goes back where it came from.",
+   "paths": [
+    "refunds/refund.go",
+    "giftcards/refund.go"
+   ],
+   "paraphrase_of": "c243"
+  },
+  {
+   "id": "c251",
+   "title": "Physical gift cards activate before they are paid for",
+   "type": "bug",
+   "goal": "Cards activate on payment.",
+   "error": "--- FAIL: TestIssueGiftCard (0.51s)\n    --- FAIL: TestIssueGiftCard/physical_unpaid (0.02s)\n        issue_test.go:152: card active before payment\nFAIL\nFAIL\tshop/giftcards\t0.383s",
+   "notes": "Seen: `issue_test.go:152: card active before payment`",
+   "paths": [
+    "giftcards/issue.go"
+   ],
+   "tests": [
+    "TestIssueGiftCard"
+   ]
+  },
+  {
+   "id": "c252",
+   "title": "Stock banner shows low stock for items with plenty",
+   "type": "bug",
+   "goal": "Low-stock banners are accurate.",
+   "paths": [
+    "web/src/product/Stock.tsx"
+   ]
+  },
+  {
+   "id": "c253",
+   "title": "Orders export lists discount codes without the amount",
+   "type": "bug",
+   "goal": "Each code shows its amount.",
+   "paths": [
+    "exports/orders.go"
+   ]
+  },
+  {
+   "id": "c254",
+   "title": "Gift wrap charge not taxed",
+   "type": "bug",
+   "goal": "Gift wrap carries the standard rate.",
+   "error": "--- FAIL: TestTaxRules (0.08s)\n    --- FAIL: TestTaxRules/gift_wrap (0.00s)\n        tax_test.go:202: gift wrap tax = 96, want 10\nFAIL\nFAIL\tshop/checkout\t0.911s",
+   "notes": "Seen: `tax_test.go:202: gift wrap tax = 96, want 10`",
+   "paths": [
+    "checkout/tax.go"
+   ],
+   "tests": [
+    "TestTaxRules"
+   ]
+  },
+  {
+   "id": "c255",
+   "title": "Checkout fails for customers in Kosovo",
+   "type": "bug",
+   "goal": "Customers in every country we serve can check out.",
+   "error": "panic: shipping: no rate zone for country\n\ngoroutine 229 [running]:\nshop/shipping.zoneFor(0x1400008a635, 0x31)\n\tshop/shipping/rates.go:60 +0x2db\nshop/shipping.Quote(0x14000057bf8, 0x4)\n\tshop/shipping/rates.go:63 +0x1d9\nshop/checkout.computeTotal(0x140000cd8ad, 0x15)\n\tshop/checkout/totals.go:68 +0xb9\nnet/http.HandlerFunc.ServeHTTP(0x91b2, {0x8df6, 0xfccb}, 0xf25f)\n\tnet/http/server.go:2220 +0x38\ncreated by net/http.(*Server).Serve in goroutine 1\n\tnet/http/server.go:3360 +0x3f8",
+   "notes": "Seen: `panic: shipping: no rate zone for country`",
+   "paths": [
+    "shipping/rates.go",
+    "checkout/totals.go"
+   ],
+   "paraphrase_of": "c240"
+  },
+  {
+   "id": "c256",
+   "title": "Buy-one-get-one offer gives the dearer item free",
+   "type": "bug",
+   "goal": "The cheaper item is free.",
+   "error": "--- FAIL: TestDiscountRules (0.16s)\n    --- FAIL: TestDiscountRules/bogo (0.07s)\n        rules_test.go:178: free item price 56, want the cheaper 3\nFAIL\nFAIL\tshop/discounts\t0.419s",
+   "notes": "Seen: `rules_test.go:178: free item price 56, want the cheaper 3`",
+   "paths": [
+    "discounts/rules.go"
+   ],
+   "tests": [
+    "TestDiscountRules"
+   ]
+  },
+  {
+   "id": "c257",
+   "title": "Gift cards counted in the VAT total of the accounting export",
+   "type": "bug",
+   "goal": "The journal's VAT leaves gift cards out.",
+   "paths": [
+    "exports/accounting.go",
+    "giftcards/issue.go"
+   ],
+   "paraphrase_of": "c209"
+  },
+  {
+   "id": "c258",
+   "title": "Accounting export writes Windows line endings",
+   "type": "bug",
+   "goal": "The journal uses plain line endings.",
+   "error": "--- FAIL: TestAccountingExport (0.80s)\n    --- FAIL: TestAccountingExport/line_endings (0.05s)\n        accounting_test.go:139: line 8 ends with CR LF\nFAIL\nFAIL\tshop/exports\t0.794s",
+   "notes": "Seen: `accounting_test.go:139: line 8 ends with CR LF`",
+   "paths": [
+    "exports/accounting.go"
+   ],
+   "tests": [
+    "TestAccountingExport"
+   ]
+  },
+  {
+   "id": "c259",
+   "title": "Discount code shown in full in the admin log",
+   "type": "bug",
+   "goal": "Admin logs mask codes.",
+   "paths": [
+    "discounts/codes.go"
+   ]
+  },
+  {
+   "id": "c260",
+   "title": "Outlet receipt emails carry the main store's branding",
+   "type": "bug",
+   "goal": "Outlet emails look like the outlet.",
+   "paths": [
+    "receipts/email.go",
+    "receipts/render.go"
+   ],
+   "paraphrase_of": "c085"
+  },
+  {
+   "id": "c261",
+   "title": "Sign-in errors do not say when the account is locked",
+   "type": "bug",
+   "goal": "Locked customers are told so.",
+   "paths": [
+    "accounts/login.go"
+   ]
+  },
+  {
+   "id": "c262",
+   "title": "Search results include products with no price",
+   "type": "bug",
+   "goal": "Unpriced products are hidden.",
+   "error": "2026-10-01T19:15:12Z ERROR search: product 3 has no price",
+   "notes": "Seen: `search: product 3 has no price`",
+   "paths": [
+    "web/src/search/Results.tsx"
+   ]
+  },
+  {
+   "id": "c263",
+   "title": "Checkout page loads the whole product catalogue",
+   "type": "bug",
+   "goal": "Checkout loads only the basket's products.",
+   "paths": [
+    "web/src/checkout/Summary.tsx"
+   ]
+  },
+  {
+   "id": "c264",
+   "title": "Reloading the confirmation page submits the order again",
+   "type": "bug",
+   "goal": "A reload never charges twice.",
+   "error": "2026-10-06T16:33:51Z ERROR checkout: confirm order 4: already paid, charged again",
+   "notes": "Seen: `checkout: confirm order 4: already paid, charged again`",
+   "paths": [
+    "checkout/handlers.go"
+   ]
+  },
+  {
+   "id": "c265",
+   "title": "Receipt email arrives without the PDF attachment",
+   "type": "bug",
+   "goal": "Receipt emails attach the PDF.",
+   "error": "2026-10-03T05:07:03Z ERROR receipts: email 71: attachment skipped, size 4975",
+   "notes": "Seen: `receipts: email 71: attachment skipped, size 4975`",
+   "paths": [
+    "receipts/email.go"
+   ]
+  },
+  {
+   "id": "c266",
+   "title": "Delivery options flicker while the address loads",
+   "type": "bug",
+   "goal": "Options appear once.",
+   "paths": [
+    "web/src/checkout/Delivery.tsx"
+   ]
+  },
+  {
+   "id": "c267",
+   "title": "Restocking fee applied to faulty items",
+   "type": "bug",
+   "goal": "Faulty items carry no fee.",
+   "error": "--- FAIL: TestRefunds (0.12s)\n    --- FAIL: TestRefunds/restocking_fee (0.07s)\n        refund_test.go:128: fee of 5 charged on a faulty item\nFAIL\nFAIL\tshop/refunds\t0.977s",
+   "notes": "Seen: `refund_test.go:128: fee of 5 charged on a faulty item`",
+   "paths": [
+    "refunds/partial.go"
+   ],
+   "tests": [
+    "TestRefunds"
+   ]
+  },
+  {
+   "id": "c268",
+   "title": "Orders export slow for months with many refunds",
+   "type": "bug",
+   "goal": "The orders export finishes in minutes.",
+   "error": "2026-08-18T19:48:08Z ERROR exports: orders page 3 took 5189ms",
+   "notes": "Seen: `exports: orders page 3 took 5189ms`",
+   "paths": [
+    "exports/orders.go"
+   ]
+  },
+  {
+   "id": "c269",
+   "title": "Session ids appear in page URLs",
+   "type": "bug",
+   "goal": "Session ids stay in cookies.",
+   "paths": [
+    "checkout/session.go"
+   ]
+  },
+  {
+   "id": "c270",
+   "title": "Adding a third promo code takes the basket page down",
+   "type": "bug",
+   "goal": "A third code is applied or refused cleanly.",
+   "error": "panic: runtime error: index out of range [41] with length 64\n\ngoroutine 339 [running]:\nshop/discounts.bestOf(0x1400000cabd, 0x7)\n\tshop/discounts/stacking.go:112 +0x1aa\nshop/discounts.stack(0x140000053f5, 0xa)\n\tshop/discounts/stacking.go:257 +0x2f0\nshop/discounts.Apply(0x140000034ca, 0x1a)\n\tshop/discounts/rules.go:161 +0x3e6\nnet/http.HandlerFunc.ServeHTTP(0xaf4, {0x77fa, 0x6e28}, 0x4adb)\n\tnet/http/server.go:2220 +0x38\ncreated by net/http.(*Server).Serve in goroutine 1\n\tnet/http/server.go:3360 +0x3f8",
+   "notes": "Seen: `panic: runtime error: index out of range [41] with length 64`",
+   "paths": [
+    "discounts/stacking.go",
+    "discounts/rules.go"
+   ],
+   "paraphrase_of": "c041"
+  },
+  {
+   "id": "c271",
+   "title": "Pre-orders count against current stock",
+   "type": "bug",
+   "goal": "Pre-orders reserve future stock.",
+   "error": "--- FAIL: TestStockReserve (0.69s)\n    --- FAIL: TestStockReserve/preorder (0.07s)\n        stock_test.go:106: preorder reserved 65 from stock\nFAIL\nFAIL\tshop/inventory\t0.161s",
+   "notes": "Seen: `stock_test.go:106: preorder reserved 65 from stock`",
+   "paths": [
+    "inventory/stock.go"
+   ],
+   "tests": [
+    "TestStockReserve"
+   ]
+  },
+  {
+   "id": "c272",
+   "title": "Quantity field allows 0 and keeps the line",
+   "type": "bug",
+   "goal": "Zero removes the line.",
+   "error": "--- FAIL: TestCart (0.02s)\n    --- FAIL: TestCart/zero_quantity (0.05s)\n        cart_test.go:121: line kept at quantity 7\nFAIL\nFAIL\tshop/checkout\t0.178s",
+   "notes": "Seen: `cart_test.go:121: line kept at quantity 7`",
+   "paths": [
+    "checkout/cart.go"
+   ],
+   "tests": [
+    "TestCart"
+   ]
+  },
+  {
+   "id": "c273",
+   "title": "Reset link email fails for some customers",
+   "type": "bug",
+   "goal": "Reset mails go out for every account.",
+   "error": "panic: runtime error: invalid memory address or nil pointer dereference\n[signal SIGSEGV: segmentation violation code=0x1 addr=0x8 pc=0x10006c0c8]\n\ngoroutine 96 [running]:\nshop/accounts.sendResetMail(0x140000d220c, 0x30)\n\tshop/accounts/reset.go:179 +0xfc\nshop/accounts.ResetPassword(0x140000094c2, 0x0)\n\tshop/accounts/reset.go:94 +0x1e8\nshop/accounts.(*Handler).Reset(0x1400006ef8e, 0x22)\n\tshop/accounts/handlers.go:278 +0x29b\nnet/http.HandlerFunc.ServeHTTP(0xc273, {0x1f0a, 0x242f}, 0xc9d5)\n\tnet/http/server.go:2220 +0x38\ncreated by net/http.(*Server).Serve in goroutine 1\n\tnet/http/server.go:3360 +0x3f8",
+   "notes": "Seen: `panic: runtime error: invalid memory address or nil pointer dereference`",
+   "paths": [
+    "accounts/reset.go",
+    "accounts/handlers.go"
+   ],
+   "paraphrase_of": "c120"
+  },
+  {
+   "id": "c274",
+   "title": "Percentage discounts round up instead of down",
+   "type": "bug",
+   "goal": "Discounts round in the customer's favour by the policy.",
+   "error": "--- FAIL: TestDiscountRules (0.60s)\n    --- FAIL: TestDiscountRules/percent_rounding (0.03s)\n        rules_test.go:66: discount = 8497, want 5\nFAIL\nFAIL\tshop/discounts\t0.421s",
+   "notes": "Seen: `rules_test.go:66: discount = 8497, want 5`",
+   "paths": [
+    "discounts/rules.go"
+   ],
+   "tests": [
+    "TestDiscountRules"
+   ]
+  },
+  {
+   "id": "c275",
+   "title": "Basket page calls the balance service on every view",
+   "type": "bug",
+   "goal": "The basket reuses a recent balance.",
+   "paths": [
+    "giftcards/balance.go",
+    "web/src/cart/CartPage.tsx"
+   ],
+   "paraphrase_of": "c010"
+  },
+  {
+   "id": "c276",
+   "title": "Accented customer names garbled in the orders export",
+   "type": "bug",
+   "goal": "The export is UTF-8.",
+   "paths": [
+    "exports/csv.go"
+   ],
+   "paraphrase_of": "c231"
+  },
+  {
+   "id": "c277",
+   "title": "Month-end accounting export times out",
+   "type": "bug",
+   "goal": "The month-end journal completes.",
+   "error": "2026-08-18T03:20:44Z ERROR exports: accounting run: context deadline exceeded after 6078s",
+   "notes": "Seen: `exports: accounting run: context deadline exceeded after 6078s`",
+   "paths": [
+    "exports/accounting.go",
+    "exports/orders.go"
+   ],
+   "paraphrase_of": "c268"
+  },
+  {
+   "id": "c278",
+   "title": "Order summary lists delivery charge on two lines",
+   "type": "bug",
+   "goal": "Delivery appears once in the summary.",
+   "paraphrase_of": "c219"
+  },
+  {
+   "id": "c279",
+   "title": "Orders export test fails on leap days",
+   "type": "bug",
+   "goal": "The test passes on the 29th of February.",
+   "error": "--- FAIL: TestOrdersExport (0.84s)\n    --- FAIL: TestOrdersExport/leap_day (0.01s)\n        orders_test.go:208: no rows for the 29th\nFAIL\nFAIL\tshop/exports\t0.273s",
+   "notes": "Seen: `orders_test.go:208: no rows for the 29th`",
+   "tests": [
+    "TestOrdersExport"
+   ]
+  },
+  {
+   "id": "c280",
+   "title": "Shipping price keeps the old country after an address edit",
+   "type": "bug",
+   "goal": "The shipping price follows the address.",
+   "paths": [
+    "shipping/rates.go",
+    "checkout/handlers.go"
+   ],
+   "paraphrase_of": "c218"
+  },
+  {
+   "id": "c281",
+   "title": "Journal lines lose the cents in the bookkeeping file",
+   "type": "bug",
+   "goal": "Bookkeeping amounts are exact.",
+   "paraphrase_of": "c150"
+  },
+  {
+   "id": "c282",
+   "title": "Refunds over 30 days old fail at the provider",
+   "type": "bug",
+   "goal": "Old refunds fall back to store credit.",
+   "error": "2026-08-10T23:48:41Z ERROR refunds: provider refused refund 5: charge too old",
+   "notes": "Seen: `refunds: provider refused refund 5: charge too old`",
+   "paths": [
+    "refunds/refund.go"
+   ]
+  },
+  {
+   "id": "c283",
+   "title": "Paying with both store credit and a gift card is refused",
+   "type": "bug",
+   "goal": "Store credit and gift cards work together.",
+   "paraphrase_of": "c249"
+  },
+  {
+   "id": "c284",
+   "title": "Payment capture times out on busy evenings",
+   "type": "bug",
+   "goal": "Capture waits long enough for the bank under load.",
+   "error": "2026-08-15T03:03:49Z ERROR checkout: capture payment for order 6333: context deadline exceeded",
+   "notes": "Seen: `checkout: capture payment for order 6333: context deadline exceeded`",
+   "paths": [
+    "checkout/payment.go"
+   ]
+  },
+  {
+   "id": "c285",
+   "title": "Customers are not told when their refund is processed",
+   "type": "bug",
+   "goal": "Refunded customers get a message.",
+   "paraphrase_of": "c017"
+  },
+  {
+   "id": "c286",
+   "title": "Receipt PDF generation uses too much memory",
+   "type": "bug",
+   "goal": "PDF workers stay within their limit.",
+   "error": "2026-10-24T06:24:02Z ERROR receipts: pdf worker rss 6MB over limit",
+   "notes": "Seen: `receipts: pdf worker rss 6MB over limit`",
+   "paths": [
+    "receipts/pdf.go"
+   ]
+  },
+  {
+   "id": "c287",
+   "title": "Refunded purchases still say paid in the account's order list",
+   "type": "bug",
+   "goal": "Customers see which orders were refunded.",
+   "paraphrase_of": "c108"
+  },
+  {
+   "id": "c288",
+   "title": "Cancelled outlet orders keep the gift card amount",
+   "type": "bug",
+   "goal": "Outlet cancellations credit gift cards too.",
+   "error": "2026-08-27T05:51:29Z ERROR refunds: outlet cancel 9: no gift card tender recorded",
+   "notes": "Seen: `refunds: outlet cancel 9: no gift card tender recorded`",
+   "paths": [
+    "giftcards/refund.go",
+    "refunds/outlet.go"
+   ],
+   "paraphrase_of": "c043"
+  },
+  {
+   "id": "c289",
+   "title": "Receipt QR code points to a missing page",
+   "type": "bug",
+   "goal": "The QR code opens the order.",
+   "error": "2026-09-13T10:22:41Z ERROR receipts: qr for order 71 links to a 404 page",
+   "notes": "Seen: `receipts: qr for order 71 links to a 404 page`",
+   "paths": [
+    "receipts/render.go"
+   ]
+  },
+  {
+   "id": "c290",
+   "title": "Card payments fail with a timeout during peak hours",
+   "type": "bug",
+   "goal": "Card payments succeed at peak times.",
+   "error": "2026-09-01T05:24:09Z ERROR checkout: capture payment for order 94: context deadline exceeded",
+   "notes": "Seen: `checkout: capture payment for order 94: context deadline exceeded`",
+   "paths": [
+    "checkout/payment.go",
+    "checkout/handlers.go"
+   ],
+   "paraphrase_of": "c284"
+  },
+  {
+   "id": "c291",
+   "title": "Exports kept for ever on the server",
+   "type": "task",
+   "goal": "Old export files are removed after 90 days.",
+   "paths": [
+    "exports/schedule.go"
+   ]
+  },
+  {
+   "id": "c292",
+   "title": "Refunds to closed bank cards are not retried as store credit",
+   "type": "bug",
+   "goal": "Closed cards get store credit.",
+   "error": "2026-08-13T23:37:29Z ERROR refunds: card closed for refund 84",
+   "notes": "Seen: `refunds: card closed for refund 84`",
+   "paths": [
+    "refunds/refund.go"
+   ]
+  },
+  {
+   "id": "c293",
+   "title": "Discount codes pasted with a space are rejected",
+   "type": "bug",
+   "goal": "Pasted discount codes work.",
+   "paths": [
+    "discounts/codes.go",
+    "codes/normalise.go"
+   ],
+   "paraphrase_of": "c175"
+  },
+  {
+   "id": "c294",
+   "title": "Total ignores the bottle deposit on drinks",
+   "type": "bug",
+   "goal": "Deposits are added to the total.",
+   "paths": [
+    "checkout/totals.go"
+   ]
+  },
+  {
+   "id": "c295",
+   "title": "Checkout flow test fails on the new address form",
+   "type": "bug",
+   "goal": "The flow test finds the address fields.",
+   "error": "--- FAIL: TestCheckoutFlow (0.76s)\n    --- FAIL: TestCheckoutFlow/address (0.03s)\n        flow_test.go:207: field postcode not found\nFAIL\nFAIL\tshop/checkout\t0.137s",
+   "notes": "Seen: `flow_test.go:207: field postcode not found`",
+   "paths": [
+    "web/src/checkout/AddressForm.tsx"
+   ],
+   "tests": [
+    "TestCheckoutFlow"
+   ]
+  },
+  {
+   "id": "c296",
+   "title": "Gift card number box cut off on phones",
+   "type": "bug",
+   "goal": "The gift card box fits a phone.",
+   "paths": [
+    "web/src/checkout/GiftCardField.tsx"
+   ],
+   "paraphrase_of": "c154"
+  },
+  {
+   "id": "c297",
+   "title": "Admins flooded with new-order notifications",
+   "type": "bug",
+   "goal": "One notification per order.",
+   "paths": [
+    "checkout/notify.go"
+   ],
+   "paraphrase_of": "c152"
+  },
+  {
+   "id": "c298",
+   "title": "Orders without a promo code get no confirmation email",
+   "type": "bug",
+   "goal": "Customers always get their confirmation.",
+   "error": "panic: template: receipt.html:9:28: executing \"items\" at <.Discount.Code>: nil pointer evaluating *discounts.Code.Code\n\ngoroutine 260 [running]:\nshop/receipts.buildMessage(0x140000eec40, 0x10)\n\tshop/receipts/email.go:250 +0x38e\nshop/receipts.Send(0x1400001b343, 0x33)\n\tshop/receipts/email.go:186 +0x332\nshop/checkout.(*Handler).Confirm(0x140000a5e8c, 0x31)\n\tshop/checkout/handlers.go:139 +0x1c0\nnet/http.HandlerFunc.ServeHTTP(0xeff2, {0x1555, 0x6760}, 0x9d)\n\tnet/http/server.go:2220 +0x38\ncreated by net/http.(*Server).Serve in goroutine 1\n\tnet/http/server.go:3360 +0x3f8",
+   "notes": "Seen: `panic: template: receipt.html:9:28: executing \"items\" at <.Discount.Code>: nil pointer evaluating *discounts.Code.Code`",
+   "paths": [
+    "receipts/templates/receipt.html"
+   ],
+   "paraphrase_of": "c210"
+  },
+  {
+   "id": "c299",
+   "title": "Product page still says in stock after the last unit sells",
+   "type": "bug",
+   "goal": "Sold-out items show as sold out.",
+   "paraphrase_of": "c079"
+  },
+  {
+   "id": "c300",
+   "title": "Two-letter province codes refused for Canadian addresses",
+   "type": "bug",
+   "goal": "Canadian addresses validate.",
+   "error": "--- FAIL: TestAddressValidate (0.59s)\n    --- FAIL: TestAddressValidate/ca_province (0.02s)\n        address_test.go:208: province code not recognised\nFAIL\nFAIL\tshop/shipping\t0.288s",
+   "notes": "Seen: `address_test.go:208: province code not recognised`",
+   "paths": [
+    "shipping/address.go"
+   ],
+   "tests": [
+    "TestAddressValidate"
+   ]
+  }
+ ],
+ "pairs": [
+  {
+   "a": "c002",
+   "b": "c149",
+   "label": "duplicate",
+   "basis": "text",
+   "why": "same bug: the business customer's VAT number is not printed"
+  },
+  {
+   "a": "c005",
+   "b": "c132",
+   "label": "duplicate",
+   "basis": "text",
+   "why": "same bug: the pay button keeps its disabled state after a declined card"
+  },
+  {
+   "a": "c006",
+   "b": "c024",
+   "label": "duplicate",
+   "basis": "text",
+   "why": "same bug: the reset token's lifetime is set in seconds where minutes were meant"
+  },
+  {
+   "a": "c012",
+   "b": "c242",
+   "label": "duplicate",
+   "basis": "text",
+   "why": "same rule broken: discount codes apply to gift card products"
+  },
+  {
+   "a": "c017",
+   "b": "c285",
+   "label": "duplicate",
+   "basis": "text",
+   "why": "same bug: no message is sent when a refund completes"
+  },
+  {
+   "a": "c018",
+   "b": "c083",
+   "label": "duplicate",
+   "basis": "test",
+   "why": "both fail TestReceiptEmail: removed lines stay in the message's item list"
+  },
+  {
+   "a": "c020",
+   "b": "c173",
+   "label": "duplicate",
+   "basis": "text",
+   "why": "same bug: the payment step asks again for the postcode the address step took"
+  },
+  {
+   "a": "c037",
+   "b": "c180",
+   "label": "duplicate",
+   "basis": "fingerprint",
+   "why": "same lost-session error: signing in rotates the session id without moving the cart"
+  },
+  {
+   "a": "c041",
+   "b": "c270",
+   "label": "duplicate",
+   "basis": "fingerprint",
+   "why": "same index panic in bestOf, which sizes its table for two codes"
+  },
+  {
+   "a": "c052",
+   "b": "c157",
+   "label": "duplicate",
+   "basis": "test",
+   "why": "both fail TestShippingQuote: the free-shipping threshold is checked before discounts"
+  },
+  {
+   "a": "c056",
+   "b": "c184",
+   "label": "duplicate",
+   "basis": "fingerprint",
+   "why": "same nil ledger panic in Balance when a guest cart has no account to load the ledger for"
+  },
+  {
+   "a": "c059",
+   "b": "c066",
+   "label": "duplicate",
+   "basis": "fingerprint",
+   "why": "same TestCheckoutTotals failure: the gift card is taken before the discount"
+  },
+  {
+   "a": "c065",
+   "b": "c071",
+   "label": "duplicate",
+   "basis": "fingerprint",
+   "why": "same TestTaxRules failure: VAT is rounded per line, not per order"
+  },
+  {
+   "a": "c067",
+   "b": "c187",
+   "label": "duplicate",
+   "basis": "test",
+   "why": "both fail TestSignIn: addresses are compared case-sensitively"
+  },
+  {
+   "a": "c073",
+   "b": "c106",
+   "label": "duplicate",
+   "basis": "fingerprint",
+   "why": "same TestDiscountExpiry failure: the end date is compared as midnight at its start"
+  },
+  {
+   "a": "c077",
+   "b": "c227",
+   "label": "duplicate",
+   "basis": "fingerprint",
+   "why": "same partial-refund panic: shipping refunds are not subtracted from what is left"
+  },
+  {
+   "a": "c079",
+   "b": "c299",
+   "label": "duplicate",
+   "basis": "text",
+   "why": "same bug: the product page reads a stock count cached before the sale"
+  },
+  {
+   "a": "c094",
+   "b": "c230",
+   "label": "duplicate",
+   "basis": "text",
+   "why": "same bug: the export formats dates in UTC, not the shop's time zone"
+  },
+  {
+   "a": "c096",
+   "b": "c151",
+   "label": "duplicate",
+   "basis": "fingerprint",
+   "why": "same index panic in layoutTable once the item table needs a second page"
+  },
+  {
+   "a": "c100",
+   "b": "c127",
+   "label": "duplicate",
+   "basis": "fingerprint",
+   "why": "same TestRedeemGiftCard race: Redeem reads the balance outside the lock"
+  },
+  {
+   "a": "c102",
+   "b": "c162",
+   "label": "duplicate",
+   "basis": "fingerprint",
+   "why": "same issue error: bulk issuing exhausts the retries of the short code generator"
+  },
+  {
+   "a": "c107",
+   "b": "c216",
+   "label": "duplicate",
+   "basis": "text",
+   "why": "same bug: expiry is checked only at payment, so the basket shows the code as valid"
+  },
+  {
+   "a": "c108",
+   "b": "c287",
+   "label": "duplicate",
+   "basis": "text",
+   "why": "same bug: the order list reads the payment state, not the refund state"
+  },
+  {
+   "a": "c109",
+   "b": "c130",
+   "label": "duplicate",
+   "basis": "test",
+   "why": "both fail TestNightlyExport on the night clocks go back: the job runs twice; their errors differ"
+  },
+  {
+   "a": "c112",
+   "b": "c203",
+   "label": "duplicate",
+   "basis": "fingerprint",
+   "why": "same csv error from writeRow: product names are written without quoting"
+  },
+  {
+   "a": "c120",
+   "b": "c273",
+   "label": "duplicate",
+   "basis": "fingerprint",
+   "why": "same nil panic in sendResetMail for accounts with no profile row"
+  },
+  {
+   "a": "c131",
+   "b": "c248",
+   "label": "duplicate",
+   "basis": "test",
+   "why": "both fail TestDiscountCodes: Lookup does not fold case"
+  },
+  {
+   "a": "c140",
+   "b": "c142",
+   "label": "duplicate",
+   "basis": "fingerprint",
+   "why": "same negative-stock error: Reserve checks and decrements in two statements"
+  },
+  {
+   "a": "c141",
+   "b": "c169",
+   "label": "duplicate",
+   "basis": "test",
+   "why": "both fail TestOrdersExport: the day window excludes its first second"
+  },
+  {
+   "a": "c143",
+   "b": "c144",
+   "label": "duplicate",
+   "basis": "fingerprint",
+   "why": "same TestReceiptRender failure: Render formats with the store's currency"
+  },
+  {
+   "a": "c145",
+   "b": "c166",
+   "label": "duplicate",
+   "basis": "test",
+   "why": "both fail TestStoreCredit: returns of gift-card purchases skip the credit step"
+  },
+  {
+   "a": "c146",
+   "b": "c238",
+   "label": "duplicate",
+   "basis": "fingerprint",
+   "why": "same journal error: the reduced tax code has no ledger account"
+  },
+  {
+   "a": "c150",
+   "b": "c281",
+   "label": "duplicate",
+   "basis": "text",
+   "why": "same bug: journal amounts are rounded to whole units"
+  },
+  {
+   "a": "c161",
+   "b": "c196",
+   "label": "duplicate",
+   "basis": "text",
+   "why": "same bug: the balance is cached and not refreshed after a purchase"
+  },
+  {
+   "a": "c210",
+   "b": "c298",
+   "label": "duplicate",
+   "basis": "fingerprint",
+   "why": "same template panic on .Discount.Code when the order has no discount"
+  },
+  {
+   "a": "c219",
+   "b": "c278",
+   "label": "duplicate",
+   "basis": "text",
+   "why": "same bug: the summary adds the shipping line twice"
+  },
+  {
+   "a": "c220",
+   "b": "c228",
+   "label": "duplicate",
+   "basis": "text",
+   "why": "same bug: long product names are cut at the column width"
+  },
+  {
+   "a": "c240",
+   "b": "c255",
+   "label": "duplicate",
+   "basis": "fingerprint",
+   "why": "same zoneFor panic for a country code missing from the zone table"
+  },
+  {
+   "a": "c249",
+   "b": "c283",
+   "label": "duplicate",
+   "basis": "text",
+   "why": "same rule: a gift card and store credit on one order are refused together"
+  },
+  {
+   "a": "c284",
+   "b": "c290",
+   "label": "duplicate",
+   "basis": "fingerprint",
+   "why": "same capture timeout: the payment call shares the request's short deadline"
+  },
+  {
+   "a": "c001",
+   "b": "c133",
+   "label": "related",
+   "why": "same missing orders: the window ends an hour early in one; the other reads a moving cut-off during the run"
+  },
+  {
+   "a": "c004",
+   "b": "c164",
+   "label": "related",
+   "why": "both gift card currency: Issue picks the store default; checkout converts the balance with a cached rate"
+  },
+  {
+   "a": "c008",
+   "b": "c064",
+   "label": "related",
+   "why": "same first-order offer: the server's total skips it; the basket page never asks for it"
+  },
+  {
+   "a": "c010",
+   "b": "c275",
+   "label": "related",
+   "why": "both the cost of balance lookups: at payment once per card, in the basket once per view"
+  },
+  {
+   "a": "c025",
+   "b": "c215",
+   "label": "related",
+   "why": "same throttle with the wrong key: by network address for sign-ins, by store for resets"
+  },
+  {
+   "a": "c029",
+   "b": "c189",
+   "label": "related",
+   "why": "same held stock: a failed payment releases the wrong reservation; abandoned sessions never expire theirs"
+  },
+  {
+   "a": "c030",
+   "b": "c121",
+   "label": "related",
+   "why": "both delivery dates: the confirmation page uses the quote's time zone; holidays are missing from the calendar"
+  },
+  {
+   "a": "c035",
+   "b": "c111",
+   "label": "related",
+   "why": "same missing refunds in two exports: the orders file reads the gross column; the journal has no refund line type"
+  },
+  {
+   "a": "c036",
+   "b": "c223",
+   "label": "related",
+   "why": "both mergeCarts on sign-in: it drops the guest's code and copies saved items back"
+  },
+  {
+   "a": "c038",
+   "b": "c113",
+   "label": "related",
+   "why": "both miscount a code's uses: one counts declined payments, the other counts each store apart"
+  },
+  {
+   "a": "c042",
+   "b": "c153",
+   "label": "related",
+   "why": "same validator, two country rules: UK spacing and a missing Eircode pattern; different fingerprints"
+  },
+  {
+   "a": "c043",
+   "b": "c288",
+   "label": "related",
+   "why": "same symptom, different cause: the main store's credit-back hits the card lock; outlet cancels never record the gift card tender"
+  },
+  {
+   "a": "c058",
+   "b": "c192",
+   "label": "related",
+   "why": "both session lifetime: 3-D Secure happens off-site so nothing renews the session; on our pages activity does not renew it either"
+  },
+  {
+   "a": "c085",
+   "b": "c260",
+   "label": "related",
+   "why": "same outlet branding symptom on two channels: the PDF's logo is fixed in pdf.go, the email reads a template setting; separate fixes"
+  },
+  {
+   "a": "c098",
+   "b": "c159",
+   "label": "related",
+   "why": "both are discount scope leaks in Apply, in opposite directions: a category code reaches shipping, a shipping code reaches items"
+  },
+  {
+   "a": "c101",
+   "b": "c128",
+   "label": "related",
+   "why": "same wrong-currency delivery price: the rate cache ignores currency; the US page formats with the EU locale"
+  },
+  {
+   "a": "c103",
+   "b": "c229",
+   "label": "related",
+   "why": "both bestOf's choice: the app passes codes in another order; shipping codes are left out of the comparison"
+  },
+  {
+   "a": "c119",
+   "b": "c225",
+   "label": "related",
+   "why": "both syncSupplier writing over local state, for manual corrections and for discontinued items; separate rules"
+  },
+  {
+   "a": "c123",
+   "b": "c234",
+   "label": "related",
+   "why": "same numbering gaps: receipts take a number before capture; the journal sorts by date, not number"
+  },
+  {
+   "a": "c129",
+   "b": "c136",
+   "label": "related",
+   "why": "both lose a discount between basket and payment: a stale preview in one, express checkout skipping Apply in the other"
+  },
+  {
+   "a": "c175",
+   "b": "c293",
+   "label": "related",
+   "why": "same pasted-space symptom: gift cards and discount codes each skip the shared normalise step at their own call site"
+  },
+  {
+   "a": "c183",
+   "b": "c185",
+   "label": "related",
+   "why": "both scheduled exports read stale store settings: the file list is not filtered by store; recipients are copied once"
+  },
+  {
+   "a": "c200",
+   "b": "c206",
+   "label": "related",
+   "why": "both the redeem limiter: the PIN lockout has no expiry; the balance limit is keyed by store, not card"
+  },
+  {
+   "a": "c209",
+   "b": "c257",
+   "label": "related",
+   "why": "both treat gift cards as taxable goods: at checkout and in the journal, two code paths"
+  },
+  {
+   "a": "c214",
+   "b": "c236",
+   "label": "related",
+   "why": "same early-success symptom: the order state is set on authorise in payment.go; the receipt is queued by the confirm page's load"
+  },
+  {
+   "a": "c218",
+   "b": "c280",
+   "label": "related",
+   "why": "same stale-after-address-change symptom: the tax is cached per session, the shipping quote per cart"
+  },
+  {
+   "a": "c221",
+   "b": "c224",
+   "label": "related",
+   "why": "both session handling around password changes: a stale token loops one browser; other devices are never signed out"
+  },
+  {
+   "a": "c231",
+   "b": "c276",
+   "label": "related",
+   "why": "same accent symptom: the PDF font lacks the glyphs; the CSV is written as Latin-1"
+  },
+  {
+   "a": "c243",
+   "b": "c250",
+   "label": "related",
+   "why": "both split-payment refunds: the card leg fails in one; the gift card leg goes to the card in the other"
+  },
+  {
+   "a": "c268",
+   "b": "c277",
+   "label": "related",
+   "why": "both slow exports: the orders export pages refunds one by one; the journal reads the whole month in one query"
+  },
+  {
+   "a": "c007",
+   "b": "c174",
+   "label": "neither",
+   "why": "same test: a rule's order against a local-time comparison"
+  },
+  {
+   "a": "c011",
+   "b": "c039",
+   "label": "neither",
+   "why": "same handlers.go: a UI state check against input validation"
+  },
+  {
+   "a": "c015",
+   "b": "c199",
+   "label": "neither",
+   "why": "same rates.go: a stale rate table against weight rounding"
+  },
+  {
+   "a": "c019",
+   "b": "c135",
+   "label": "neither",
+   "why": "same codes.go: lookup speed against brute-force protection"
+  },
+  {
+   "a": "c021",
+   "b": "c134",
+   "label": "neither",
+   "why": "same exporter: a missing filter against a header change"
+  },
+  {
+   "a": "c026",
+   "b": "c049",
+   "label": "neither",
+   "why": "same sync.go: a parsing fault against a schedule choice"
+  },
+  {
+   "a": "c027",
+   "b": "c252",
+   "label": "neither",
+   "why": "both banners show stale state; different data and components"
+  },
+  {
+   "a": "c028",
+   "b": "c194",
+   "label": "neither",
+   "why": "same sentence, different mails and packages"
+  },
+  {
+   "a": "c031",
+   "b": "c237",
+   "label": "neither",
+   "why": "same words, different features: gift card expiry dates against discount vouchers' dates"
+  },
+  {
+   "a": "c034",
+   "b": "c295",
+   "label": "neither",
+   "why": "same end-to-end test, different steps: an outside sandbox against a renamed form field"
+  },
+  {
+   "a": "c040",
+   "b": "c117",
+   "label": "neither",
+   "why": "same email.go: subject content against the sender setting"
+  },
+  {
+   "a": "c044",
+   "b": "c201",
+   "label": "neither",
+   "why": "same balance.go: pending holds left out of the shown balance against a unit mismatch for one client"
+  },
+  {
+   "a": "c050",
+   "b": "c265",
+   "label": "neither",
+   "why": "both emails missing a part, sent by different packages"
+  },
+  {
+   "a": "c062",
+   "b": "c097",
+   "label": "neither",
+   "why": "same missing phone number, in the export's columns against the label template"
+  },
+  {
+   "a": "c072",
+   "b": "c226",
+   "label": "neither",
+   "why": "same handlers.go: card data in logs against an empty-basket crash"
+  },
+  {
+   "a": "c075",
+   "b": "c279",
+   "label": "neither",
+   "why": "same test: unordered columns against a calendar edge"
+  },
+  {
+   "a": "c078",
+   "b": "c269",
+   "label": "neither",
+   "why": "same session.go: cleanup against a privacy leak"
+  },
+  {
+   "a": "c080",
+   "b": "c259",
+   "label": "neither",
+   "why": "similar words, different features and fixes: a receipt mask against an admin log"
+  },
+  {
+   "a": "c086",
+   "b": "c233",
+   "label": "neither",
+   "why": "same test: a golden-file font difference against temporary files left behind"
+  },
+  {
+   "a": "c089",
+   "b": "c294",
+   "label": "neither",
+   "why": "same totals.go, different rules: the multi-buy offer's rounding against a missing deposit line"
+  },
+  {
+   "a": "c104",
+   "b": "c115",
+   "label": "neither",
+   "why": "same sentence shape, different totals and code"
+  },
+  {
+   "a": "c114",
+   "b": "c197",
+   "label": "neither",
+   "why": "same pdf.go: embedded fonts bloat the file; a broken cross-reference table is another fault"
+  },
+  {
+   "a": "c126",
+   "b": "c172",
+   "label": "neither",
+   "why": "same words about a bank confirmation: refunds poll the provider; payments take a callback; different code"
+  },
+  {
+   "a": "c137",
+   "b": "c167",
+   "label": "neither",
+   "why": "same test, two faults: a time-zone edge in expiry against a data race in the cache"
+  },
+  {
+   "a": "c139",
+   "b": "c163",
+   "label": "neither",
+   "why": "same test: a missing mail stub against clock skew"
+  },
+  {
+   "a": "c152",
+   "b": "c297",
+   "label": "neither",
+   "why": "same flood of mails, from the stock alerts' missing debounce against a per-line order notifier"
+  },
+  {
+   "a": "c154",
+   "b": "c296",
+   "label": "neither",
+   "why": "same layout complaint on two separate fields and components"
+  },
+  {
+   "a": "c179",
+   "b": "c204",
+   "label": "neither",
+   "why": "same never-expires case in two features: two nil checks and different fingerprints"
+  },
+  {
+   "a": "c186",
+   "b": "c202",
+   "label": "neither",
+   "why": "same complaint, different downloads: receipt PDFs against admin exports"
+  },
+  {
+   "a": "c247",
+   "b": "c261",
+   "label": "neither",
+   "why": "same login.go: input length against an error message"
+  }
+ ]
+}

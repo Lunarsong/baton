@@ -1,0 +1,10 @@
+{
+  "name": "baton-api-types",
+  "private": true,
+  "description": "Pins the generator of web/src/api/schema.d.ts. scripts/gen-api.sh installs it outside the repository with npm ci and runs it on api/openapi.json.",
+  "license": "Apache-2.0",
+  "devDependencies": {
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.9.3"
+  }
+}

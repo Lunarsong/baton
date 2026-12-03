@@ -1,0 +1,89 @@
+/* Workspace config: Team's panels (team.html's .panel), with the
+   overview's Fields (the written layouts, "Workspace config"). */
+.panel {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--elev-1);
+}
+
+/* Config's panels stand apart, as Decision authority does under them. */
+.panel + .panel {
+  margin-top: var(--space-6);
+}
+
+/* The problems a Check or a Save lists, at the panel's top. */
+.problems {
+  padding: var(--space-3) var(--space-4) 0;
+}
+
+.problems:empty {
+  display: none;
+}
+
+.problems > * {
+  margin-bottom: 0;
+}
+
+.body {
+  padding: var(--space-3) var(--space-4) var(--space-1);
+}
+
+/* The JSON in mono at a key's size (12), as tall as the screen allows. */
+.area textarea {
+  min-height: 60vh;
+  font-family: var(--mono);
+  font-size: var(--text-xs);
+  line-height: var(--line-sm);
+  white-space: pre;
+  overflow-wrap: normal;
+  overflow-x: auto;
+}
+
+/* The panel's foot, as a dialog's: its secondaries first and its one
+   primary last, at its right, over a hairline. */
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border-top: 1px solid var(--border);
+}
+
+.conflict {
+  padding: var(--space-3);
+  border: 1px solid var(--warning-edge);
+  border-radius: var(--radius);
+  background: var(--warning-bg);
+}
+
+/* The version line, in the meta role. */
+.help {
+  margin: 0 0 var(--space-4);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: var(--line-sm);
+}
+
+.problems .help {
+  margin: 0;
+}
+
+/* A phone: the editor grows to its content, so only the page scrolls up
+   and down and a thumb on the JSON never traps the page's scroll (round 3,
+   R3-73); a long line still scrolls sideways inside it. The foot's buttons
+   share the width. */
+@media (max-width: 699px) {
+  .area textarea {
+    min-height: 12em;
+    field-sizing: content;
+    overflow-y: hidden;
+    resize: none;
+  }
+
+  .foot > * {
+    flex: 1 1 auto;
+  }
+}

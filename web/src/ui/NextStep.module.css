@@ -1,0 +1,18 @@
+/* The step after acting (round 3, R3-02): never wider than its card. */
+.next {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 699px) {
+  .next {
+    width: 100%;
+  }
+}

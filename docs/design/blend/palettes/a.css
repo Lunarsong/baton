@@ -1,0 +1,194 @@
+/*
+ * Palette A, "Porcelain": slightly cooler than warm (R122a).
+ *
+ * Warm with half its tint. Every grey keeps warm's own hue (OKLCH h 68 to
+ * 85) at about half of warm's chroma and at warm's lightness steps, so the
+ * page reads as a soft warm white rather than sand, text and lines read as
+ * warm greys rather than brown, and dark is a warm charcoal. It is the first
+ * step of the range: warm, then A (half the tint), B (none), C (calm's cool
+ * greys). Warm's teal accent stays; in dark its fill is a deep teal with
+ * white on it, not a bright mint. State, tone and avatar colours keep warm's
+ * hues at lower chroma, and the workspace tile is a warm graphite: colour
+ * for meaning, no light a state does not need.
+ *
+ * Every text and state pair the pages draw reaches WCAG AA in both themes
+ * (text 4.5:1; shapes, edges and the focus ring 3:1). The ratios in the
+ * comments are measured; the overview's Palette notes hold the table.
+ *
+ * Defined twice, as every palette is: unscoped (:root and .t-light;
+ * html.dark and .t-dark), so the file works alone as the app would load it,
+ * and scoped (.pal-a.t-light, .pal-a.t-dark), so the overview can show the
+ * palettes side by side and the mock-up switcher can choose one.
+ *
+ * Token names are the kit's (web/src/theme.css). NEW marks a name the kit
+ * does not have yet.
+ */
+
+:root,
+.t-light,
+.pal-a.t-light {
+  color-scheme: light;
+
+  /* Surfaces: a soft warm white, no sand. The cards are the whitest
+     thing on the page. */
+  --bg: #f8f6f3;
+  --surface: #fffefd;
+  --surface-2: #f2efec;
+  --surface-3: #e8e4df;
+  --well: #f2efec;              /* a board column's well */
+
+  /* Lines: a warm grey at half of warm's tint, not brown */
+  --border: #e4e0da;
+  --border-strong: #858078;     /* a field's edge: 3.8:1 on --surface, 3.4:1 on --surface-2 */
+
+  /* Text: a warm near-black and greys at half of warm's tint */
+  --text: #23211e;              /* 15.9:1 on --surface */
+  --text-muted: #58544f;        /* 7.4:1; 5.9:1 on --surface-3 */
+  --text-faint: #66625c;        /* 6.0:1; 4.7:1 on --surface-3 */
+  --placeholder: #716c66;       /* 5.1:1 */
+
+  /* Accent: warm's teal as drawn; its tint a touch less green */
+  --accent: #0f766e;            /* 5.4:1 on --surface, 4.7:1 on --surface-2 */
+  --accent-strong: #0b5e57;     /* 6.7:1 on --accent-bg */
+  --accent-bg: #e5f4f2;
+  --accent-fill: #0f766e;       /* --on-accent on it 5.4:1 */
+  --accent-fill-hover: #0b5e57; /* --on-accent on it 7.6:1 */
+  --on-accent: #ffffff;
+  --focus: #b45309;             /* amber, never the chosen teal: 4.9:1 on --surface, 4.4:1 on --accent-bg */
+
+  /* Tones: for meaning only, each a step calmer than warm's */
+  --danger: #ad332b;            /* 5.6:1 on its tint, 6.3:1 on --surface */
+  --danger-bg: #fcedeb;
+  --warning: #8a5310;           /* 5.6:1 on its tint, 6.2:1 on --surface */
+  --warning-bg: #fcf1df;
+  --success: #356d2f;           /* a clean green, apart from the teal: 5.5:1 on its tint */
+  --success-bg: #e9f5e7;
+
+  /* State categories (a state's shape), and the drop target. Each shape
+     is told by its form first; its colour is a quieter second cue. */
+  --cat-backlog: #7b7977;       /* 3.7:1 on --well */
+  --cat-ready: #3d6daa;
+  --cat-active: #6c57af;
+  --cat-review: #9a4f83;
+  --cat-done: #356d2f;
+  --cat-closed: #7b7977;
+  --drop: #0f766e;
+
+  /* NEW: who is who. People are warm circles, agents cool squircles. */
+  --person-bg: #f9e2d6;
+  --person-fg: #883d22;         /* 6.1:1 */
+  --agent-bg: #e3e8ef;
+  --agent-fg: #3d4b5f;          /* 7.1:1 */
+  --agent-badge: #3d4b5f;       /* 8.7:1 on --surface */
+
+  /* NEW: a workspace's tile: a warm graphite. Every workspace has the same
+     tile, so it names the workspace and carries no colour of its own. */
+  --ws-tile-bg: #5a5550;
+  --ws-tile-fg: #ffffff;        /* 7.3:1 */
+
+  /* Elevation: warm's soft shapes in a neutral ink, not brown */
+  --elev-1: 0 1px 2px rgb(30 28 26 / 0.06), 0 1px 1px rgb(30 28 26 / 0.04);
+  --elev-2: 0 6px 16px -4px rgb(30 28 26 / 0.11), 0 2px 4px rgb(30 28 26 / 0.05);
+  --elev-3: 0 20px 44px -10px rgb(30 28 26 / 0.22), 0 6px 12px rgb(30 28 26 / 0.06);
+  --shadow-sm: 0 1px 2px rgb(30 28 26 / 0.06), 0 1px 1px rgb(30 28 26 / 0.04);
+  --shadow: 0 20px 44px -10px rgb(30 28 26 / 0.22), 0 6px 12px rgb(30 28 26 / 0.06);
+  --shadow-up: 0 -10px 24px -14px rgb(30 28 26 / 0.22);
+  --backdrop: rgb(30 30 32 / 0.40);
+
+  /* The theme-preview tokens are the mock-ups' own: nothing draws from
+     them, and the app's palettes do not carry them (ruling 5 of the look
+     step's plan). Each preview on the account page is a scoped palette,
+     drawn from its own palette's tokens. */
+  --preview-dark-bg: #171614;
+  --preview-dark-accent: #187970;
+  --preview-light-bg: #f8f6f3;
+  --preview-light-accent: #0f766e;
+
+  /* A select's arrow, in --text-muted (an image cannot read a token) */
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%2358544f' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+html.dark,
+.t-dark,
+.pal-a.t-dark {
+  color-scheme: dark;
+
+  /* Surfaces: a warm charcoal at half of warm's tint. The well sits
+     between the page and the cards, so a card is the lighter thing in its
+     column. */
+  --bg: #171614;
+  --surface: #22201e;
+  --surface-2: #292724;
+  --surface-3: #33312e;
+  --well: #1d1b18;              /* a board column's well */
+
+  /* Lines: a warm grey at half of warm's tint, not brown */
+  --border: #383531;
+  --border-strong: #79746e;     /* a field's edge: 3.5:1 on --surface, 3.2:1 on --surface-2 */
+
+  /* Text: a warm near-black and greys at half of warm's tint */
+  --text: #f0edea;              /* 13.9:1 on --surface */
+  --text-muted: #c2bdb8;        /* 8.7:1; 6.9:1 on --surface-3 */
+  --text-faint: #a6a19b;        /* 6.3:1; 5.0:1 on --surface-3 */
+  --placeholder: #918c86;       /* 4.8:1 */
+
+  /* Accent: warm's teal, a little less bright as text; the fill a deep
+     teal with white on it, so a primary button is not a light */
+  --accent: #6cc5b9;            /* 7.9:1 on --surface, 7.3:1 on --surface-2 */
+  --accent-strong: #96e0d5;     /* 9.0:1 on --accent-bg */
+  --accent-bg: #1c312f;
+  --accent-fill: #187970;       /* white on it 5.2:1; 3.0:1 on --surface */
+  --accent-fill-hover: #238077; /* white on it 4.7:1 */
+  --on-accent: #ffffff;
+  --focus: #ebb16c;             /* amber, never the chosen teal: 8.5:1 on --surface, 7.2:1 on --accent-bg */
+
+  /* Tones: for meaning only, each a step calmer than warm's */
+  --danger: #f2988f;            /* 6.5:1 on its tint, 7.4:1 on --surface */
+  --danger-bg: #3c2422;
+  --warning: #e8bd73;           /* 7.9:1 on its tint, 9.2:1 on --surface */
+  --warning-bg: #352b1b;
+  --success: #92d18b;           /* a clean green, apart from the teal: 7.7:1 on its tint */
+  --success-bg: #213021;
+
+  /* State categories (a state's shape), and the drop target. Each shape
+     is told by its form first; its colour is a quieter second cue. */
+  --cat-backlog: #a09e9c;       /* 6.4:1 on --well */
+  --cat-ready: #87b1e6;
+  --cat-active: #b4a3e7;
+  --cat-review: #df9cc8;
+  --cat-done: #92d18b;
+  --cat-closed: #a09e9c;
+  --drop: #6cc5b9;
+
+  /* NEW: who is who. People are warm circles, agents cool squircles. */
+  --person-bg: #543832;
+  --person-fg: #f3d1c0;         /* 7.3:1 */
+  --agent-bg: #2e3641;
+  --agent-fg: #cad4e0;          /* 8.1:1 */
+  --agent-badge: #cad4e0;       /* 10.8:1 on --surface */
+
+  /* NEW: a workspace's tile: a warm graphite, identity, not state */
+  --ws-tile-bg: #4f4b47;
+  --ws-tile-fg: #ffffff;        /* 8.6:1 */
+
+  /* Elevation: a white hairline on top, black below; no tint */
+  --elev-1: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 1px 2px rgb(0 0 0 / 0.35);
+  --elev-2: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 8px 20px -6px rgb(0 0 0 / 0.55);
+  --elev-3: 0 1px 0 rgb(255 255 255 / 0.05) inset, 0 24px 48px -12px rgb(0 0 0 / 0.70);
+  --shadow-sm: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 1px 2px rgb(0 0 0 / 0.35);
+  --shadow: 0 1px 0 rgb(255 255 255 / 0.05) inset, 0 24px 48px -12px rgb(0 0 0 / 0.70);
+  --shadow-up: 0 -10px 24px -12px rgb(0 0 0 / 0.6);
+  --backdrop: rgb(0 0 0 / 0.6);
+
+  /* The theme-preview tokens are the mock-ups' own: nothing draws from
+     them, and the app's palettes do not carry them (ruling 5 of the look
+     step's plan). Each preview on the account page is a scoped palette,
+     drawn from its own palette's tokens. */
+  --preview-dark-bg: #171614;
+  --preview-dark-accent: #187970;
+  --preview-light-bg: #f8f6f3;
+  --preview-light-accent: #0f766e;
+
+  /* A select's arrow, in --text-muted (an image cannot read a token) */
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%23c2bdb8' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}

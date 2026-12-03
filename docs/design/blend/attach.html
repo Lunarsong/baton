@@ -1,0 +1,1052 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Attachments · Blend</title>
+<script src="switcher.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Nunito+Sans:ital,opsz,wght@0,6..12,400..900;1,6..12,400..600&display=swap">
+<link rel="stylesheet" href="palettes/a.css">
+<link rel="stylesheet" href="palettes/b.css">
+<link rel="stylesheet" href="palettes/c.css">
+<link rel="stylesheet" href="palettes/d.css">
+<link rel="stylesheet" href="palettes/f.css">
+<link rel="stylesheet" href="palettes/g.css">
+<link rel="stylesheet" href="palettes/warm.css">
+<link rel="stylesheet" href="blend.css">
+<link rel="stylesheet" href="slice-4.css">
+<meta name="description" content="Slice 4's attachments on a ticket in the blend: a screenshot pasted into the composer and the description, uploading under its chip, refused and failed; a picture inline in a note and in a question, an outside image still a link; the description's one-line image chip; the gallery under the activity; the viewer; Compare, before and after, side by side and with a slider; and an attachment cited as evidence.">
+<style>
+  /* The ticket's frame, as ticket.html draws it. */
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) var(--ticket-side); gap: 28px; align-items: start; margin-top: 20px; }
+  .main-col { display: grid; gap: 20px; min-width: 0; }
+  .side-col { display: grid; gap: 16px; min-width: 0; position: sticky; top: calc(var(--appbar-h) + 16px); }
+  .t-head .t-actions { grid-column: 2; grid-row: 1; }
+  .t-head .facts-row { grid-row: 2; }
+  /* Below 1,000 pixels one column, in reading order: summary, decisions,
+     at a glance, activity, attachments, details, history. */
+  @media (max-width: 999px) {
+    .layout { display: flex; flex-direction: column; align-items: stretch; gap: 16px; }
+    .main-col, .side-col { display: contents; }
+    .o-summary { order: 1; } .o-dec { order: 2; } .o-glance { order: 3; }
+    .o-act { order: 4; } .o-gallery { order: 5; } .o-details { order: 6; } .o-history { order: 7; }
+  }
+  @media (max-width: 699px) {
+    .t-head .facts-row { grid-row: 2; }
+    .t-head .t-actions { grid-column: 1; grid-row: 3; }
+    .act-head .chips { margin-left: 0; }
+  }
+
+  /* ---- The mock-up's own frame --------------------------------------------
+   * An intro, numbered views and notes under each. They are the mock-up's,
+   * not Baton's: the system font, dashed edges.
+   */
+  .mock-intro, .mock-cap, .mock-notes, .state-cap { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; letter-spacing: 0; }
+  .mock-intro { margin: 0 0 28px; padding: 10px 14px 12px; border: 1px dashed var(--border-strong); border-radius: 10px; font-size: 14px; line-height: 20px; color: var(--text-muted); }
+  .mock-intro h1 { margin: 0 0 2px; font-family: inherit; font-size: 16px; line-height: 22px; font-weight: 650; letter-spacing: 0; color: var(--text); }
+  .mock-intro p { margin: 0 0 6px; }
+  .mock-intro ol { display: grid; gap: 2px; margin: 0; padding-left: 20px; }
+  .mock-intro b, .mock-notes b { color: var(--text); font-weight: 600; }
+  .mock-cap { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; font-size: 15px; line-height: 22px; font-weight: 600; color: var(--text); }
+  .vnum { display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; border: 1px dashed var(--border-strong); border-radius: 50%; font-size: 12px; font-weight: 600; color: var(--text-muted); }
+  .view + .view { margin-top: 56px; padding-top: 32px; border-top: 1px dashed var(--border-strong); }
+  .mock-notes { margin: 20px 0 0; padding: 10px 14px 12px; border: 1px dashed var(--border-strong); border-radius: 10px; font-size: 13.5px; line-height: 20px; color: var(--text-muted); }
+  .mock-notes ul { display: grid; gap: 4px; margin: 0; padding-left: 18px; }
+  .mock-notes code { font-size: 12px; }
+  .states { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 28px; align-items: start; }
+  .state-cap { margin: 0 0 8px; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--text-muted); }
+  .state-cap b { color: var(--text); }
+  @media (max-width: 899px) { .states { grid-template-columns: minmax(0, 1fr); } }
+  /* A dialog drawn in the page's flow, over a slice of the page behind it. */
+  .stagebox { position: relative; height: 700px; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg); }
+  .stagebox + .stagebox { margin-top: 24px; }
+  .behind { padding: 22px 28px; }
+  .scrim-in { position: absolute; inset: 0; background: var(--backdrop); }
+  .stagebox > .iview { position: absolute; inset: 28px 36px; }
+  @media (max-width: 699px) {
+    .stagebox { height: 760px; border-radius: var(--radius); }
+    .behind { padding: 16px; }
+    .stagebox > .iview { inset: 0; border: 0; border-radius: 0; }
+    .stagebox.cmp { height: 900px; }
+  }
+  /* On a phone the viewer and Compare fill the screen, over the app bar,
+     as .iview.full does on decision-pictures-phone.html: one close, Back
+     to PA-9, where the phone's back sits; no X. */
+  .ph-only { display: none !important; }
+  @media (max-width: 699px) {
+    .ph-only { display: inline-flex !important; }
+    .stagebox > .iview .iview-head { flex-wrap: nowrap; min-height: 60px; padding: 8px 12px 0 4px; gap: 6px; border-bottom: 0; }
+    .stagebox > .iview .iview-title h2 { overflow: hidden; font-size: 16px; line-height: 22px; white-space: nowrap; text-overflow: ellipsis; }
+    .stagebox > .iview .iview-title .cap { font-size: 13px; line-height: 18px; }
+    .stagebox.cmp > .iview .iview-head { flex-wrap: wrap; }
+    .stagebox.cmp > .iview .iview-modes { padding: 0 0 8px 10px; }
+  }
+  /* The editor's toolbar keeps one row on a phone: Bold, the list, Link and
+     Image, and the rarer ones under More formatting. */
+  @media (max-width: 699px) {
+    .etools { flex-wrap: nowrap; }
+  }
+  /* Withdraw, on the viewer's own upload that nothing cites, for 24 hours. */
+  .gal-acts { display: flex; gap: 6px; }
+  .gal-name .redacted-name { font-weight: 650; color: var(--text-muted); }
+
+  /* The composer drawn on its own, in a state. */
+  .composer .upchips { background: var(--surface); }
+  .cpane { display: grid; gap: 8px; }
+  .field-err { margin: 0; font-size: 13px; line-height: 18px; color: var(--danger); font-weight: 650; }
+  .summary-edit { display: grid; gap: 16px; padding: 18px 22px 16px; }
+  .summary-edit .foot { display: flex; justify-content: flex-end; gap: 8px; padding-top: 12px; border-top: 1px solid var(--border); }
+  .summary-edit .lbl-row { font-size: 13px; font-weight: 700; color: var(--text); }
+  .summary-edit .ahead { margin: 0; font-size: 13px; line-height: 18px; color: var(--text-muted); }
+  .cite-pop { position: static; width: 100%; max-width: 420px; margin-top: 6px; }
+  .cite-pop .menu { min-width: 0; padding: 0; }
+  .cite-pop .menu-item { min-height: 44px; }
+  .cite-pop .menu-item .sz { margin-left: auto; font-size: 13px; font-weight: 500; color: var(--text-muted); }
+  .cite-pop .menu-item[aria-disabled='true'] { color: var(--text-muted); cursor: default; }
+  .ev-field .textarea { min-height: 64px; font-family: var(--mono); font-size: 13px; }
+  .new-field { padding: 16px; }
+  @media (max-width: 699px) { .summary-edit { padding: 14px 16px; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-logo" viewBox="0 0 16 16"><path d="M5 11l6.5-6.5" style="stroke-width:2.2"/><circle cx="4.6" cy="11.4" r="1.5" style="fill:currentColor;stroke:none"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+    <symbol id="i-check" viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7"/></symbol>
+    <symbol id="i-warning" viewBox="0 0 16 16"><path d="M8 2l6.5 11.5h-13z"/><path d="M8 6.5v3M8 11.5v.01"/></symbol>
+    <symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 7.5v3.5M8 5v.01"/></symbol>
+    <symbol id="i-help" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M6.3 6.2a1.8 1.8 0 1 1 2.4 1.7c-.5.2-.7.6-.7 1.1v.3M8 11.5v.01"/></symbol>
+    <symbol id="i-question" viewBox="0 0 16 16"><path d="M2.5 4A1.5 1.5 0 0 1 4 2.5h8A1.5 1.5 0 0 1 13.5 4v6a1.5 1.5 0 0 1-1.5 1.5H7L4 14v-2.5A1.5 1.5 0 0 1 2.5 10z"/><path d="M6.7 5.6a1.4 1.4 0 0 1 2.7.5c0 .9-1.4 1-1.4 1.9M8 9.4v.01"/></symbol>
+    <symbol id="i-user" viewBox="0 0 16 16"><circle cx="8" cy="5.5" r="2.5"/><path d="M3 13.5c.8-2.5 2.7-3.5 5-3.5s4.2 1 5 3.5"/></symbol>
+    <symbol id="i-agent" viewBox="0 0 16 16"><rect x="3" y="5" width="10" height="8" rx="2"/><path d="M8 2.5V5M6 9h.01M10 9h.01"/></symbol>
+    <symbol id="i-host" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="8" rx="1.2"/><path d="M5.5 14h5M8 11v3"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 16 16"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 16 16"><path d="M6 3.5l4.5 4.5L6 12.5"/></symbol>
+    <symbol id="i-chev-down" viewBox="0 0 16 16"><path d="M3.5 6l4.5 4.5L12.5 6"/></symbol>
+    <symbol id="i-chev-up" viewBox="0 0 16 16"><path d="M3.5 10l4.5-4.5 4.5 4.5"/></symbol>
+    <symbol id="i-updown" viewBox="0 0 16 16"><path d="M5 6l3-3 3 3M5 10l3 3 3-3"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></symbol>
+    <symbol id="i-fork" viewBox="0 0 16 16"><path d="M8 14V9L4 4.5M8 9l4-4.5M4 4.5h2.5M4 4.5V7M12 4.5H9.5M12 4.5V7"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 16 16"><path d="M6 4v8M10 4v8"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 16 16"><path d="M10.5 2.5l3 3L6 13H3v-3z"/></symbol>
+    <symbol id="i-dots" viewBox="0 0 16 16"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01" stroke-width="2.4"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 16 16"><path d="M2.5 3.5h11L9.5 8.5v4l-3 1v-5z"/></symbol>
+    <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/></symbol>
+    <symbol id="i-note" viewBox="0 0 16 16"><path d="M4 2.5h5.5l3 3v8H4z"/><path d="M6.5 8h4M6.5 10.5h3"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 16 16"><path d="M3.5 14V2.5M3.5 3h8l-1.5 3 1.5 3h-8"/></symbol>
+    <symbol id="i-reply" viewBox="0 0 16 16"><path d="M6.5 4L3 7.5 6.5 11"/><path d="M3 7.5h6.5a3.5 3.5 0 0 1 3.5 3.5v1.5"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 16 16"><path d="M8 2l5 2v4c0 3-2.2 5-5 6-2.8-1-5-3-5-6V4z"/><path d="M5.8 8.2l1.6 1.6 3-3.2"/></symbol>
+    <symbol id="i-handoff" viewBox="0 0 16 16"><path d="M2.5 8h8M7.5 5l3 3-3 3M13.5 3v10"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 16 16"><path d="M5.5 3.5l-3 3 3 3"/><path d="M2.5 6.5h7a3.5 3.5 0 0 1 0 7H7"/></symbol>
+    <symbol id="i-close" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
+    <symbol id="i-link" viewBox="0 0 16 16"><path d="M7 9a3 3 0 0 0 4.2 0l2-2A3 3 0 0 0 9 2.8l-.8.8"/><path d="M9 7a3 3 0 0 0-4.2 0l-2 2A3 3 0 0 0 7 13.2l.8-.8"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 16 16"><rect x="2" y="3.5" width="12" height="9" rx="1.5"/><path d="M2.5 4.5L8 9l5.5-4.5"/></symbol>
+    <symbol id="i-star" viewBox="0 0 16 16"><path d="M8 2.2l1.8 3.7 4 .6-2.9 2.8.7 4L8 11.4l-3.6 1.9.7-4L2.2 6.5l4-.6z"/></symbol>
+    <symbol id="i-open" viewBox="0 0 16 16"><path d="M9 2.5h4.5V7M13.5 2.5L7.5 8.5"/><path d="M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 16 16"><path d="M2.5 5.5h10M10 3l2.5 2.5L10 8M13.5 10.5h-10M6 8l-2.5 2.5L6 13"/></symbol>
+    <symbol id="s-backlog" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 1.6"/></symbol>
+    <symbol id="s-ready" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="s-active" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 1.5A4.5 4.5 0 0 1 6 10.5z" fill="currentColor"/></symbol>
+    <symbol id="s-review" viewBox="0 0 12 12"><path d="M6 1.2l4.8 4.8L6 10.8 1.2 6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M6 3.8L8.2 6 6 8.2 3.8 6z" fill="currentColor"/></symbol>
+    <symbol id="s-done" viewBox="0 0 12 12"><circle cx="6" cy="6" r="5" fill="currentColor"/><path d="M3.6 6.2l1.6 1.6 3.2-3.4" fill="none" style="stroke:var(--surface)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="s-closed" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3 9L9 3" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="p-urgent" viewBox="0 0 12 12"><g fill="currentColor"><rect x="1" y="9" width="2" height="2" rx=".5"/><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5"/></g></symbol>
+    <symbol id="p-high" viewBox="0 0 12 12"><g fill="currentColor"><rect x="1" y="9" width="2" height="2" rx=".5"/><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/></g><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5" style="fill:var(--border)"/></symbol>
+    <symbol id="p-normal" viewBox="0 0 12 12"><g fill="currentColor"><rect x="1" y="9" width="2" height="2" rx=".5"/><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/></g><g style="fill:var(--border)"><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5"/></g></symbol>
+    <symbol id="p-low" viewBox="0 0 12 12"><rect x="1" y="9" width="2" height="2" rx=".5" fill="currentColor"/><g style="fill:var(--border)"><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5"/></g></symbol>
+    <symbol id="i-expand" viewBox="0 0 16 16"><path d="M9.5 2.5h4v4M13.5 2.5L9.2 6.8M6.5 13.5h-4v-4M2.5 13.5l4.3-4.3"/></symbol>
+    <symbol id="i-layout" viewBox="0 0 16 16"><rect x="2" y="2.5" width="12" height="11" rx="1.5"/><path d="M2 5.5h12M6.5 5.5v8"/></symbol>
+    <symbol id="i-chev-left" viewBox="0 0 16 16"><path d="M10 3.5L5.5 8l4.5 4.5"/></symbol>
+    <symbol id="i-image" viewBox="0 0 16 16"><rect x="2.5" y="3" width="11" height="10" rx="1.5"/><circle cx="6" cy="6.5" r="1.2"/><path d="M3 12l3.5-3.5 2.5 2.5 1.5-1.5 2.5 2.5"/></symbol>
+    <symbol id="i-file" viewBox="0 0 16 16"><path d="M4 2.5h5.5l3 3v8H4z"/><path d="M9.5 2.5v3h3"/></symbol>
+    <symbol id="i-clip" viewBox="0 0 16 16"><path d="M11.5 6.5l-4.6 4.6a1.6 1.6 0 0 1-2.3-2.3l5.1-5.1a2.9 2.9 0 0 1 4.1 4.1l-5.3 5.3a4.2 4.2 0 0 1-5.9-5.9L7 2.8"/></symbol>
+    <symbol id="i-archive" viewBox="0 0 16 16"><rect x="2.5" y="3" width="11" height="3" rx="1"/><path d="M3.5 6v6.5a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1V6M6.5 8.5h3"/></symbol>
+    <symbol id="i-ban" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M4.2 11.8l7.6-7.6"/></symbol>
+    <symbol id="i-scan" viewBox="0 0 16 16"><path d="M2.5 5.5v-2h2M11.5 3.5h2v2M13.5 10.5v2h-2M4.5 12.5h-2v-2M4.5 8h7"/></symbol>
+    <symbol id="i-eraser" viewBox="0 0 16 16"><path d="M9.5 3l4 4-6 6H4l-1.5-1.5a1 1 0 0 1 0-1.4z"/><path d="M6.5 6l4 4M7.5 13h6"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 16 16"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.2a1 1 0 0 0 1 .8h3.8a1 1 0 0 0 1-.8l.6-8.2"/></symbol>
+    <!-- The pictures. Each stands for a file someone attached: the order
+         email before and after the change, drawn as wireframes in the
+         palette's tokens so the mock-up holds in every palette and theme.
+         Baton shows a real screenshot as it was taken. -->
+    <symbol id="em-frame" viewBox="0 0 320 200">
+      <rect width="320" height="200" style="fill:var(--surface-2)"/>
+      <rect width="320" height="16" style="fill:var(--surface-3)"/>
+      <g style="fill:var(--border-strong)"><circle cx="10" cy="8" r="2.4"/><circle cx="18" cy="8" r="2.4"/><circle cx="26" cy="8" r="2.4"/></g>
+      <rect x="56" y="24" width="208" height="176" rx="4" style="fill:var(--surface)"/>
+      <rect x="72" y="36" width="36" height="7" rx="2" style="fill:var(--text-muted)"/>
+      <rect x="72" y="52" width="124" height="9" rx="3" style="fill:var(--text)"/>
+      <rect x="72" y="66" width="152" height="4.5" rx="2.25" style="fill:var(--text-faint)"/>
+      <rect x="72" y="80" width="14" height="14" rx="3" style="fill:var(--surface-3)"/>
+      <rect x="92" y="82" width="74" height="5" rx="2.5" style="fill:var(--border-strong)"/>
+      <rect x="92" y="90" width="42" height="4" rx="2" style="fill:var(--text-faint)"/>
+      <rect x="226" y="82" width="22" height="5" rx="2.5" style="fill:var(--text-muted)"/>
+      <rect x="72" y="100" width="14" height="14" rx="3" style="fill:var(--surface-3)"/>
+      <rect x="92" y="102" width="52" height="5" rx="2.5" style="fill:var(--border-strong)"/>
+      <rect x="92" y="110" width="30" height="4" rx="2" style="fill:var(--text-faint)"/>
+      <rect x="226" y="102" width="22" height="5" rx="2.5" style="fill:var(--text-muted)"/>
+      <path d="M72 122.5h176" style="stroke:var(--border)"/>
+      <rect x="72" y="130" width="50" height="5" rx="2.5" style="fill:var(--text-muted)"/>
+      <path d="M72 166.5h176" style="stroke:var(--border)"/>
+      <rect x="72" y="176" width="30" height="6" rx="3" style="fill:var(--text-muted)"/>
+      <rect x="220" y="176" width="28" height="6" rx="3" style="fill:var(--text)"/>
+    </symbol>
+    <!-- Before: the gift card's code whole, four groups. -->
+    <symbol id="em-before" viewBox="0 0 320 200">
+      <use href="#em-frame"/>
+      <rect x="72" y="140" width="176" height="18" rx="3" style="fill:var(--surface-2)"/>
+      <g style="fill:var(--text)"><rect x="79" y="146.5" width="35" height="5" rx="1.5"/><rect x="120" y="146.5" width="35" height="5" rx="1.5"/><rect x="161" y="146.5" width="35" height="5" rx="1.5"/><rect x="202" y="146.5" width="35" height="5" rx="1.5"/></g>
+    </symbol>
+    <!-- After: masked to the last four, with the link to the account page. -->
+    <symbol id="em-after" viewBox="0 0 320 200">
+      <use href="#em-frame"/>
+      <rect x="72" y="140" width="82" height="18" rx="3" style="fill:var(--surface-2)"/>
+      <g style="fill:var(--text-faint)"><circle cx="81" cy="149" r="2"/><circle cx="88" cy="149" r="2"/><circle cx="95" cy="149" r="2"/><circle cx="102" cy="149" r="2"/></g>
+      <rect x="110" y="146.5" width="36" height="5" rx="1.5" style="fill:var(--text)"/>
+      <rect x="164" y="146.75" width="84" height="4.5" rx="2.25" style="fill:var(--accent)"/>
+    </symbol>
+    <!-- The plain-text email: lines of mono text, the code masked. -->
+    <symbol id="em-plain" viewBox="0 0 320 200">
+      <rect width="320" height="200" style="fill:var(--surface)"/>
+      <g style="fill:var(--text-muted)">
+        <rect x="24" y="22" width="96" height="4.5" rx="1"/><rect x="24" y="36" width="188" height="4.5" rx="1"/><rect x="24" y="46" width="150" height="4.5" rx="1"/>
+        <rect x="24" y="64" width="120" height="4.5" rx="1"/><rect x="160" y="64" width="40" height="4.5" rx="1"/>
+        <rect x="24" y="74" width="84" height="4.5" rx="1"/><rect x="160" y="74" width="40" height="4.5" rx="1"/>
+        <rect x="24" y="92" width="62" height="4.5" rx="1"/>
+        <rect x="24" y="128" width="172" height="4.5" rx="1"/><rect x="24" y="138" width="110" height="4.5" rx="1"/>
+        <rect x="24" y="156" width="40" height="4.5" rx="1"/><rect x="160" y="156" width="40" height="4.5" rx="1"/>
+      </g>
+      <g style="fill:var(--text)"><rect x="24" y="104" width="18" height="4.5" rx="1"/><rect x="48" y="104" width="18" height="4.5" rx="1"/><rect x="72" y="104" width="18" height="4.5" rx="1"/><rect x="96" y="104" width="18" height="4.5" rx="1"/></g>
+      <rect x="120" y="104" width="30" height="4.5" rx="1" style="fill:var(--text)"/>
+    </symbol>
+    <!-- The order email on a phone, tall: the masked code on its own line. -->
+    <symbol id="em-phone" viewBox="0 0 180 390">
+      <rect width="180" height="390" style="fill:var(--surface)"/>
+      <rect width="180" height="22" style="fill:var(--surface-2)"/>
+      <rect x="10" y="8" width="28" height="6" rx="3" style="fill:var(--text-faint)"/>
+      <rect x="12" y="34" width="30" height="7" rx="2" style="fill:var(--text-muted)"/>
+      <rect x="12" y="50" width="120" height="8" rx="3" style="fill:var(--text)"/>
+      <rect x="12" y="64" width="150" height="4.5" rx="2.25" style="fill:var(--text-faint)"/>
+      <rect x="12" y="80" width="14" height="14" rx="3" style="fill:var(--surface-3)"/>
+      <rect x="32" y="82" width="80" height="5" rx="2.5" style="fill:var(--border-strong)"/>
+      <rect x="146" y="82" width="22" height="5" rx="2.5" style="fill:var(--text-muted)"/>
+      <rect x="12" y="102" width="14" height="14" rx="3" style="fill:var(--surface-3)"/>
+      <rect x="32" y="104" width="56" height="5" rx="2.5" style="fill:var(--border-strong)"/>
+      <rect x="146" y="104" width="22" height="5" rx="2.5" style="fill:var(--text-muted)"/>
+      <path d="M12 126.5h156" style="stroke:var(--border)"/>
+      <rect x="12" y="136" width="50" height="5" rx="2.5" style="fill:var(--text-muted)"/>
+      <rect x="12" y="148" width="82" height="18" rx="3" style="fill:var(--surface-2)"/>
+      <g style="fill:var(--text-faint)"><circle cx="21" cy="157" r="2"/><circle cx="28" cy="157" r="2"/><circle cx="35" cy="157" r="2"/><circle cx="42" cy="157" r="2"/></g>
+      <rect x="50" y="154.5" width="36" height="5" rx="1.5" style="fill:var(--text)"/>
+      <rect x="12" y="174" width="96" height="4.5" rx="2.25" style="fill:var(--accent)"/>
+      <path d="M12 192.5h156" style="stroke:var(--border)"/>
+      <rect x="12" y="202" width="30" height="6" rx="3" style="fill:var(--text-muted)"/>
+      <rect x="140" y="202" width="28" height="6" rx="3" style="fill:var(--text)"/>
+      <rect x="12" y="352" width="156" height="24" rx="6" style="fill:var(--text-muted)"/>
+      <rect x="66" y="361.5" width="48" height="5" rx="2.5" style="fill:var(--surface)"/>
+    </symbol>
+    <!-- The pasted screenshot: the account page with the whole code and Copy. -->
+    <symbol id="acct-shot" viewBox="0 0 320 200">
+      <rect width="320" height="200" style="fill:var(--surface)"/>
+      <rect width="320" height="22" style="fill:var(--surface-2)"/>
+      <rect x="14" y="8" width="36" height="6" rx="3" style="fill:var(--text-faint)"/>
+      <rect x="270" y="8" width="36" height="6" rx="3" style="fill:var(--border-strong)"/>
+      <rect x="16" y="36" width="90" height="9" rx="3" style="fill:var(--text)"/>
+      <rect x="16" y="56" width="288" height="66" rx="6" style="fill:var(--surface-2)"/>
+      <rect x="28" y="66" width="70" height="5" rx="2.5" style="fill:var(--text-muted)"/>
+      <g style="fill:var(--text)"><rect x="28" y="80" width="38" height="7" rx="1.5"/><rect x="72" y="80" width="38" height="7" rx="1.5"/><rect x="116" y="80" width="38" height="7" rx="1.5"/><rect x="160" y="80" width="38" height="7" rx="1.5"/></g>
+      <rect x="244.5" y="76.5" width="48" height="15" rx="4" style="fill:var(--surface);stroke:var(--border-strong)"/>
+      <rect x="254" y="82" width="28" height="4" rx="2" style="fill:var(--text-muted)"/>
+      <rect x="28" y="102" width="120" height="4" rx="2" style="fill:var(--text-faint)"/>
+      <rect x="16" y="138" width="60" height="5" rx="2.5" style="fill:var(--text-muted)"/>
+      <rect x="16" y="150" width="200" height="4" rx="2" style="fill:var(--text-faint)"/>
+      <rect x="16" y="160" width="160" height="4" rx="2" style="fill:var(--text-faint)"/>
+    </symbol>
+  </defs>
+</svg>
+
+<header class="appbar">
+  <a class="brand" href="index.html" aria-label="Baton home"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: PA · Project A"><span class="ws-tile">PA</span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main">
+    <a href="decide.html" title="1 to answer">Decide <span class="count on">1</span></a>
+    <a href="board.html">Board</a>
+    <a href="team.html">Team</a>
+    <a href="#">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="#">Grants</a>
+    <a href="#">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="decide-short fold-only" href="decide.html" title="1 to answer" aria-label="Decide: 1 waiting on you"><svg class="i"><use href="#i-fork"/></svg>Decide<span class="count on">1</span></a>
+  <button class="btn ghost btn-icon wide-only" type="button" aria-label="Keyboard shortcuts (?)"><svg class="i i-18"><use href="#i-help"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</header>
+
+<main class="page narrow" id="main">
+  <header class="mock-intro" aria-label="Notes on this mock-up">
+    <h1>Attachments on a ticket</h1>
+    <p>PA-9, the gift card codes in the order email, with what slice 4 adds: pictures and files that Baton stores and serves from its own address. <code>attach.md</code> beside these pages says what each view shows and where the plan says it. The pictures are wireframes drawn in the palette, so the mock-up holds in every palette and theme; Baton shows a real screenshot as it was taken.</p>
+    <ol>
+      <li><a href="#v1">The ticket</a>: a screenshot pasting in the composer, a picture in a note and in a question, the description’s image chip, attachments cited as evidence, and the gallery under the activity</li>
+      <li><a href="#v2">The composer, upload by upload</a>: uploading, stored, previewed, refused by the lint, refused by type and size, the store down, a file dragged over, and before the ticket exists</li>
+      <li><a href="#v3">The description</a>: pasting while editing it, the one-line chip in its six lines, and the picture full size behind Show more</li>
+      <li><a href="#v4">The gallery</a>: images only, the tiles that cannot show, more to load, and none yet</li>
+      <li><a href="#v5">The viewer</a>: one of the ticket’s pictures open</li>
+      <li><a href="#v6">Compare</a>: before and after, side by side and with a slider</li>
+      <li><a href="#v7">An attachment as evidence</a>: citing one, a status refused without any, and the entry that cites it</li>
+    </ol>
+  </header>
+
+  <!-- 1: the ticket -->
+  <section class="view" aria-labelledby="v1">
+    <h2 class="mock-cap" id="v1"><span class="vnum">1</span>The ticket, a screenshot pasting in the composer</h2>
+
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="board.html">Project A</a><svg class="i"><use href="#i-chev"/></svg><a href="board.html">Board</a><svg class="i"><use href="#i-chev"/></svg><span aria-current="page">PA-9</span></nav>
+
+    <header class="t-head">
+      <h1 class="t-title" title="Gift card codes in the order email">Gift card codes in the order email</h1>
+      <!-- No approval waits on the viewer, so Move is the view's one primary
+           (R92); the composer's Post stays a default button. -->
+      <div class="t-actions">
+        <button class="btn" type="button"><svg class="i i-14"><use href="#i-question"/></svg>Ask…</button>
+        <button class="btn" type="button"><svg class="i i-14"><use href="#i-pencil"/></svg>Edit<kbd>E</kbd></button>
+        <button class="btn primary" type="button" aria-haspopup="menu">Move<svg class="i i-14"><use href="#i-chev-down"/></svg><kbd>M</kbd></button>
+      </div>
+      <div class="facts-row"><div class="facts">
+        <span class="fgrp"><span class="state"><svg class="shape c-active" aria-hidden="true"><use href="#s-active"/></svg>in-progress</span><span class="prio"><span class="prio-bars"><svg aria-hidden="true"><use href="#p-normal"/></svg></span>normal</span><span>feature</span></span>
+        <span class="fgrp"><span class="who"><span class="av agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-2</span><span class="agent-tag">Agent</span></span><span class="who"><span class="av person">L</span><span class="h">lead</span></span></span>
+        <span class="fgrp"><span class="faint">Summary updated 5 min ago</span><span class="live" style="padding:0">Live</span></span>
+      </div></div>
+    </header>
+
+    <div class="layout">
+      <div class="main-col">
+        <section class="panel summary o-summary" aria-label="Summary">
+          <div class="srow"><span class="eyebrow">Goal</span><div class="v cut"><div class="txt cl2">The order email lists each gift card bought, its code masked to the last four characters, so the whole code never travels by email.</div><button class="more m-only" type="button" aria-expanded="false"><svg class="i"><use href="#i-chev"/></svg>Show more</button></div></div>
+          <div class="srow"><span class="eyebrow">Status</span><div class="v"><div class="cl3">Both emails mask the code. Checking the phone layout against the screenshots before review.</div></div></div>
+          <div class="srow"><span class="eyebrow">Next step</span><div class="v cut"><div class="txt next"><svg class="i i-14"><use href="#i-arrow"/></svg><span class="cl2">Attach the phone screenshot, then hand off to rev-1.</span></div><button class="more m-only" type="button" aria-expanded="false"><svg class="i"><use href="#i-chev"/></svg>Show more</button></div></div>
+          <!-- C4: a picture in the description takes the line its link took,
+               as a one-line chip, so the six lines hold. Full size is behind
+               Show more (view 3). -->
+          <div class="srow"><span class="eyebrow">Description</span><div class="v cut"><div class="txt cl6 faded">
+            <p>Applies to orders with at least one gift card. Gift cards sent as a present have their own email and are out of scope.</p>
+            <p>Today: <button class="img-chip" type="button" aria-label="Open the picture: The order email today, the code whole"><span class="pic-fr"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#em-before"/></svg></span><span class="t">The order email today</span></button></p>
+            <ul><li>Mask all but the last four characters: <code>•••• 7Q2K</code></li><li>Link to the account page for the whole code</li><li>The same masking as the receipt (<a class="mono" href="#">PA-D8</a>)</li></ul>
+          </div><button class="more" type="button" aria-expanded="false"><svg class="i"><use href="#i-chev"/></svg>Show more</button></div></div>
+          <div class="summary-foot"><svg class="i i-14"><use href="#i-agent"/></svg>Summary by impl-2 · 5 min ago · revision 4</div>
+        </section>
+
+        <section class="o-act" aria-labelledby="activity">
+          <div class="act-head">
+            <h2 id="activity">Activity</h2>
+            <span class="total">6 entries</span>
+            <div class="chips" role="group" aria-label="Show">
+              <button class="chip" type="button" aria-pressed="true">All <span class="n">6</span></button>
+              <button class="chip" type="button" aria-pressed="false">Notes <span class="n">1</span></button>
+              <button class="chip" type="button" aria-pressed="false">Questions <span class="n">2</span></button>
+              <button class="chip" type="button" aria-pressed="false">Evidence <span class="n">1</span></button>
+              <button class="btn ghost sm" type="button" aria-haspopup="dialog"><svg class="i i-14"><use href="#i-filter"/></svg>Filter</button>
+            </div>
+          </div>
+
+          <ol class="feed" aria-label="Entries, oldest first">
+            <!-- A picture in a note: the attachment's thumbnail, from Baton's
+                 own address, opening the viewer. An outside image stays the
+                 link "image: alt (host)" and loads nothing (R38). -->
+            <li class="entry" id="n-12">
+              <span class="rail" aria-hidden="true"><svg class="i i-14"><use href="#i-note"/></svg></span>
+              <article class="panel ecard">
+                <div class="ehead"><span class="who"><span class="av av-20 person">L</span><span class="h">lead</span></span><span class="etype">Note #12</span><time>3 h ago</time><button class="btn ghost sm btn-icon emenu" type="button" aria-haspopup="menu" aria-label="More for note #12 of 3 h ago"><svg class="i i-14"><use href="#i-dots"/></svg></button></div>
+                <div class="ebody prose">
+                  <p>Mask it the way the receipt does. This is what a customer sees today:</p>
+                  <button class="md-img" type="button" aria-label="Open the picture: The order email today, the code whole"><span class="pic-fr"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#em-before"/></svg></span></button>
+                  <p>The partner’s email, for comparison: <a href="#" target="_blank" rel="noopener noreferrer nofollow" data-image-link="">image: partner’s order email (cdn.example.org)</a></p>
+                </div>
+              </article>
+            </li>
+            <!-- A picture in a question: the same reference in its text. -->
+            <li class="entry" id="q-1012">
+              <span class="rail" aria-hidden="true"><svg class="i i-14"><use href="#i-question"/></svg></span>
+              <article class="panel ecard">
+                <div class="ehead"><span class="who"><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-2</span></span><span class="agent-tag">Agent</span><span class="etype">Question</span><span class="badge success"><svg class="i"><use href="#i-check"/></svg>answered</span><time>10:12</time><button class="btn ghost sm btn-icon emenu" type="button" aria-haspopup="menu" aria-label="More for the question of 10:12"><svg class="i i-14"><use href="#i-dots"/></svg></button></div>
+                <div class="ebody prose">
+                  <p>Should the plain-text email mask the code too? It reads like this now:</p>
+                  <button class="md-img" type="button" aria-label="Open the picture: The plain-text email"><span class="pic-fr"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#em-plain"/></svg></span></button>
+                </div>
+                <div class="erefs"><span>to lead</span><a href="#a-1105"><svg class="i i-12"><use href="#i-reply"/></svg>1 answer</a></div>
+              </article>
+            </li>
+            <li class="entry" id="a-1105">
+              <span class="rail" aria-hidden="true"><svg class="i i-14"><use href="#i-reply"/></svg></span>
+              <article class="panel ecard">
+                <div class="ehead"><span class="who"><span class="av av-20 person">L</span><span class="h">lead</span></span><span class="etype">Answer</span><span class="to">to <a href="#q-1012">impl-2’s question of 10:12</a></span><time>11:05</time><button class="btn ghost sm btn-icon emenu" type="button" aria-haspopup="menu" aria-label="More for the answer of 11:05"><svg class="i i-14"><use href="#i-dots"/></svg></button></div>
+                <div class="ebody"><p>Both. Some mail apps show only the plain text.</p></div>
+              </article>
+            </li>
+            <!-- Attachments cited as evidence: the kind in words, a small
+                 picture, the name and the size, never an address. -->
+            <li class="entry">
+              <span class="rail" aria-hidden="true"><svg class="i i-14"><use href="#i-shield"/></svg></span>
+              <article class="panel ecard">
+                <div class="ehead"><span class="who"><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-2</span></span><span class="agent-tag">Agent</span><span class="etype">Evidence</span><span class="mono">email-snapshots</span><time>11:40</time><button class="btn ghost sm btn-icon emenu" type="button" aria-haspopup="menu" aria-label="More for the evidence of 11:40"><svg class="i i-14"><use href="#i-dots"/></svg></button></div>
+                <div class="ebody"><p>Snapshot tests for the order email: 14 passed. Both emails as sent are attached.</p></div>
+                <div class="erefs">
+                  <a class="att-ref" href="#v5"><span class="kind">Attachment</span><span class="att-mini" aria-hidden="true"><svg viewBox="0 0 320 200"><use href="#em-after"/></svg></span><span class="nm">receipt-after.png</span> <span class="sz">184 KB</span></a>
+                  <a class="att-ref" href="#v5"><span class="kind">Attachment</span><span class="att-mini" aria-hidden="true"><svg viewBox="0 0 320 200"><use href="#em-plain"/></svg></span><span class="nm">email-plain-after.png</span> <span class="sz">41 KB</span></a>
+                  <a href="#"><svg class="i i-12"><use href="#i-link"/></svg>ci.example.org/runs/9120</a>
+                </div>
+              </article>
+            </li>
+            <li class="entry">
+              <span class="rail" aria-hidden="true"><svg class="i i-14"><use href="#i-check"/></svg></span>
+              <article class="panel ecard">
+                <div class="ehead"><span class="who"><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-2</span></span><span class="agent-tag">Agent</span><span class="etype">Status</span><span class="badge success"><svg class="i"><use href="#i-check"/></svg>verified</span><time>11:52</time><button class="btn ghost sm btn-icon emenu" type="button" aria-haspopup="menu" aria-label="More for the status of 11:52"><svg class="i i-14"><use href="#i-dots"/></svg></button></div>
+                <div class="ebody"><p>Both emails mask the code.</p></div>
+                <div class="erefs"><a class="att-ref" href="#v5"><span class="kind">Attachment</span><span class="att-mini" aria-hidden="true"><svg viewBox="0 0 320 200"><use href="#em-after"/></svg></span><span class="nm">receipt-after.png</span> <span class="sz">184 KB</span></a></div>
+              </article>
+            </li>
+            <li class="entry">
+              <span class="rail" aria-hidden="true"><svg class="i i-14"><use href="#i-flag"/></svg></span>
+              <article class="panel ecard">
+                <div class="ehead"><span class="who"><span class="av av-20 agent">R1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">rev-1</span></span><span class="agent-tag">Agent</span><span class="etype">Finding F1</span><span class="badge success"><svg class="i"><use href="#i-check"/></svg>resolved</span><span class="badge">minor</span><time>12:10</time><button class="btn ghost sm btn-icon emenu" type="button" aria-haspopup="menu" aria-label="More for finding F1 of 12:10"><svg class="i i-14"><use href="#i-dots"/></svg></button></div>
+                <div class="ebody"><p>The plain-text email showed the whole code. Resolved by the evidence of 11:40.</p></div>
+              </article>
+            </li>
+            <!-- The composer in use, a screenshot pasted: it uploads under
+                 its chip, under the text, with Cancel. The text is as typed;
+                 the reference goes in at the caret only once it is stored. -->
+            <li class="entry">
+              <span class="rail" aria-hidden="true"><svg class="i i-14"><use href="#i-pencil"/></svg></span>
+              <div>
+                <div class="panel composer in-use">
+                  <label class="sr-only" for="entry-text">New entry</label>
+                  <textarea class="textarea" id="entry-text" rows="2" placeholder="Write a note. Markdown works; paste or drop a picture to attach it.">On a phone the masked code sits on its own line:
+</textarea>
+                  <div class="upchips" role="status" aria-live="polite">
+                    <div class="upchip">
+                      <span class="pic-fr" aria-hidden="true"><svg viewBox="0 0 180 390" preserveAspectRatio="xMidYMin slice"><use href="#em-phone"/></svg></span>
+                      <span class="nm">Screenshot 10:41.png <span class="sz">312 KB</span></span>
+                      <span class="st"><span class="bar" aria-hidden="true"><span style="width:64%"></span></span>Uploading to PA-9 · 64%</span>
+                      <button class="btn ghost sm" type="button" aria-label="Cancel the upload of Screenshot 10:41.png">Cancel</button>
+                    </div>
+                  </div>
+                  <div class="composer-tools">
+                    <div class="ctabs" role="tablist" aria-label="Write or preview"><button class="ctab" role="tab" type="button" aria-selected="true">Write</button><button class="ctab" role="tab" type="button" aria-selected="false">Preview</button></div>
+                    <div class="etools" role="toolbar" aria-label="Formatting">
+                      <button class="btn ghost sm" type="button" aria-label="Bold"><b>B</b></button><button class="btn ghost sm d-only" type="button" aria-label="Italic"><i>I</i></button><button class="btn ghost sm d-only" type="button" aria-label="Heading">H</button><button class="btn ghost sm" type="button" aria-label="Bulleted list"><svg class="i i-14"><use href="#i-menu"/></svg></button><button class="btn ghost sm" type="button" aria-label="Link"><svg class="i i-14"><use href="#i-link"/></svg></button><button class="btn ghost sm d-only" type="button" aria-label="Code"><span class="mono" style="font-size:12px">&lt;/&gt;</span></button><button class="btn ghost sm" type="button" aria-label="Image: attach a picture or a file to PA-9"><svg class="i i-14"><use href="#i-image"/></svg></button><button class="btn ghost sm ph-only" type="button" aria-haspopup="menu" aria-label="More formatting: italic, heading, code"><svg class="i i-14"><use href="#i-dots"/></svg></button>
+                    </div>
+                  </div>
+                  <div class="composer-bar">
+                    <label class="sr-only" for="entry-type">Entry type</label>
+                    <select class="select" id="entry-type"><option selected>Note</option><option>Status</option><option>Question</option><option>Evidence</option><option>Finding</option><option>Hand-off</option></select>
+                    <span class="keyhint"><kbd>⌘</kbd><kbd>Enter</kbd> to post</span>
+                    <button class="btn sm" type="button">Post</button>
+                  </div>
+                </div>
+                <button class="disclose sm" type="button" aria-expanded="false"><svg class="i i-14"><use href="#i-chev"/></svg>Confidence and evidence (optional)</button>
+              </div>
+            </li>
+          </ol>
+        </section>
+
+        <!-- The gallery, under the activity, so the summary and the activity
+             keep the first screen (S8). -->
+        <section class="panel o-gallery" id="gallery" aria-labelledby="att-h">
+          <div class="panel-head"><svg class="i i-14"><use href="#i-clip"/></svg><h2 id="att-h">Attachments</h2><span class="count">6</span><span class="end"><button class="btn ghost sm" type="button"><svg class="i i-14"><use href="#i-plus"/></svg>Attach a file…</button></span></div>
+          <div class="gallery-tools">
+            <div class="chips" role="group" aria-label="Show">
+              <button class="chip" type="button" aria-pressed="true">All <span class="n">6</span></button>
+              <button class="chip" type="button" aria-pressed="false">Images <span class="n">4</span></button>
+              <button class="chip" type="button" aria-pressed="false">Text <span class="n">1</span></button>
+              <button class="chip" type="button" aria-pressed="false">Archives <span class="n">1</span></button>
+            </div>
+          </div>
+          <ul class="gallery" aria-label="Attachments, newest first">
+            <li class="gal-item">
+              <span class="gal-off" role="img" aria-label="email-phone.png: its preview is on its way"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg>On its way<small>the preview is being made</small></span>
+              <span class="gal-name"><span class="t">email-phone.png</span></span>
+              <span class="gal-meta"><span>390 × 844 · 296 KB · linted</span><span>impl-2 · 2 min ago</span><span class="used">Not used yet</span></span>
+            </li>
+            <li class="gal-item">
+              <button class="gal-open" type="button" aria-label="Open receipt-after.png"><span class="pic-fr"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#em-after"/></svg></span></button>
+              <span class="gal-name"><span class="t">receipt-after.png</span></span>
+              <span class="gal-meta"><span>1280 × 800 · 184 KB · linted</span><span>impl-2 · 11:38</span><span class="used">Used in <a href="#">evidence of 11:40</a> and <a href="#">the status of 11:52</a></span></span>
+            </li>
+            <li class="gal-item">
+              <button class="gal-open" type="button" aria-label="Open email-plain-after.png"><span class="pic-fr"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#em-plain"/></svg></span></button>
+              <span class="gal-name"><span class="t">email-plain-after.png</span></span>
+              <span class="gal-meta"><span>960 × 600 · 41 KB · linted</span><span>impl-2 · 11:38</span><span class="used">Used in <a href="#">evidence of 11:40</a></span></span>
+            </li>
+            <li class="gal-item">
+              <a class="gal-file" href="#" aria-label="snapshot-diffs.zip, an archive: download it"><svg class="i" aria-hidden="true"><use href="#i-archive"/></svg><span class="ext">.zip</span>14 files</a>
+              <span class="gal-name"><span class="t">snapshot-diffs.zip</span></span>
+              <span class="gal-meta"><span>1.2 MB · linted: names, text and image metadata</span><span>impl-2 · 11:36</span><span class="used">Not used yet</span></span>
+            </li>
+            <li class="gal-item">
+              <a class="gal-file" href="#" aria-label="build.log, text: download it"><svg class="i" aria-hidden="true"><use href="#i-file"/></svg><span class="ext">.log</span>1,204 lines</a>
+              <span class="gal-name"><span class="t">build.log</span></span>
+              <span class="gal-meta"><span>88 KB · linted</span><span class="gal-kv"><span class="kv">revision=9c41e7a</span></span><span>impl-2 · 09:15</span><span class="used">Not used yet</span></span>
+            </li>
+            <li class="gal-item">
+              <button class="gal-open" type="button" aria-label="Open receipt-before.png"><span class="pic-fr"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#em-before"/></svg></span></button>
+              <span class="gal-name"><span class="t">receipt-before.png</span></span>
+              <span class="gal-meta"><span>1280 × 800 · 176 KB · linted</span><span>lead · 3 h ago</span><span class="used">Used in <a href="#n-12">note #12</a> and the description</span></span>
+            </li>
+          </ul>
+        </section>
+
+        <button class="fold o-history" type="button" aria-expanded="false"><svg class="i i-14"><use href="#i-chev"/></svg>History · 6 changes</button>
+      </div>
+
+      <aside class="side-col" aria-label="Decisions and details">
+        <section class="panel o-dec" aria-labelledby="decisions">
+          <div class="panel-head"><svg class="i i-14"><use href="#i-fork"/></svg><h2 id="decisions">Decisions</h2><span class="count">1</span><span class="end"><button class="btn ghost sm" type="button"><svg class="i i-14"><use href="#i-plus"/></svg>Ask</button></span></div>
+          <div class="dec">
+            <div class="dec-top"><a class="key" href="decision.html">PA-D8</a><span class="badge success"><svg class="i"><use href="#i-check"/></svg>answered</span></div>
+            <p class="dec-q">Should the order email show the whole gift card code, or only part of it?</p>
+            <blockquote class="quote"><b>B: Last four only.</b> The whole code stays on the account page.</blockquote>
+            <div class="dec-meta">lead · 2 days ago</div>
+          </div>
+        </section>
+
+        <section class="panel o-glance" aria-label="At a glance">
+          <a class="glance-row" href="#activity"><svg class="i i-14"><use href="#i-flag"/></svg>Findings<span class="v">None open · 1 resolved</span></a>
+          <a class="glance-row" href="#activity"><svg class="i i-14"><use href="#i-question"/></svg>Questions<span class="v">None open · 1 answered</span></a>
+          <a class="glance-row" href="#activity"><svg class="i i-14"><use href="#i-shield"/></svg>Evidence<span class="v">1 current</span></a>
+        </section>
+
+        <section class="panel o-details" aria-labelledby="details">
+          <div class="panel-head"><h2 id="details">Details</h2><span class="end"><button class="btn ghost sm" type="button">Edit</button></span></div>
+          <div style="padding:6px 0 8px">
+            <div class="detail-row"><span class="k">Labels</span><span class="v"><span class="lab">gift cards</span></span></div>
+            <div class="detail-row"><span class="k">Workspace</span><span class="v">PA · Project A</span></div>
+            <div class="detail-row"><span class="k">Created</span><span class="v">by lead · 12 Oct</span></div>
+            <div class="detail-row"><span class="k">Last change</span><span class="v">by impl-2 · 2 min ago</span></div>
+          </div>
+        </section>
+      </aside>
+    </div>
+
+    <div class="mock-notes">
+      <ul>
+        <li><b>Paste, drop, or the toolbar’s Image button</b> (the photo picker on a phone) uploads to this ticket under a chip, with its progress and Cancel. Nothing in the text changes until the file is stored; then <code>![Screenshot 10:41](attachment:at_7K2F)</code> goes in at the caret, so undo takes it out (view 2). A file the note no longer cites when it is posted, or whose draft is discarded, is withdrawn, so a wrong paste leaves nothing behind (ruling 32).</li>
+        <li><b>A picture in text</b> is the attachment’s thumbnail, from Baton’s own address, at most 400 pixels wide (its 800-pixel thumbnail on a sharper screen), and opens the viewer. Note #12’s second picture is from another server, so it stays the link “image: … (cdn.example.org)” and loads nothing (R38).</li>
+        <li><b>In the description</b>, a picture is a one-line chip in the line its link took, so the six lines hold (C4); full size is behind Show more (view 3).</li>
+        <li><b>Evidence</b> cites an attachment by its kind, a small picture, its name and size, never its address (view 7).</li>
+        <li><b>The gallery</b> sits under the activity, so the summary and the activity keep the first screen (S8): newest first, each with its size, whether it was linted, its metadata, who and when, and where it is used. A preview still being made keeps the tile’s size. Text and archives show their kind and size, and download; only a raster picture opens in the viewer.</li>
+        <li><b>One primary:</b> Move. The composer’s Post, Attach a file… and Cancel stay quiet.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 2: the composer, upload by upload -->
+  <section class="view" aria-labelledby="v2">
+    <h2 class="mock-cap" id="v2"><span class="vnum">2</span>The composer, upload by upload</h2>
+    <div class="states">
+      <div>
+        <p class="state-cap"><b>Uploading.</b> The text is as typed; the chip has the progress and Cancel.</p>
+        <div class="panel composer in-use">
+          <label class="sr-only" for="c2a">New entry</label>
+          <textarea class="textarea" id="c2a" rows="2">On a phone the masked code sits on its own line:
+</textarea>
+          <div class="upchips" role="status" aria-live="polite">
+            <div class="upchip">
+              <span class="pic-fr" aria-hidden="true"><svg viewBox="0 0 180 390" preserveAspectRatio="xMidYMin slice"><use href="#em-phone"/></svg></span>
+              <span class="nm">Screenshot 10:41.png <span class="sz">312 KB</span></span>
+              <span class="st"><span class="bar" aria-hidden="true"><span style="width:64%"></span></span>Uploading to PA-9 · 64%</span>
+              <button class="btn ghost sm" type="button" aria-label="Cancel the upload of Screenshot 10:41.png">Cancel</button>
+            </div>
+          </div>
+          <div class="composer-bar"><select class="select" aria-label="Entry type"><option>Note</option></select><span class="keyhint"><kbd>⌘</kbd><kbd>Enter</kbd> to post</span><button class="btn sm" type="button">Post</button></div>
+        </div>
+      </div>
+      <div>
+        <p class="state-cap"><b>Checking.</b> Stored, and read for paths and keys before it is kept (the lint, outside the lock).</p>
+        <div class="panel composer in-use">
+          <label class="sr-only" for="c2b">New entry</label>
+          <textarea class="textarea" id="c2b" rows="2">On a phone the masked code sits on its own line:
+</textarea>
+          <div class="upchips" role="status" aria-live="polite">
+            <div class="upchip">
+              <span class="pic-fr" aria-hidden="true"><svg viewBox="0 0 180 390" preserveAspectRatio="xMidYMin slice"><use href="#em-phone"/></svg></span>
+              <span class="nm">Screenshot 10:41.png <span class="sz">312 KB</span></span>
+              <span class="st"><span class="bar" aria-hidden="true"><span style="width:100%"></span></span>Checking for paths and keys…</span>
+              <button class="btn ghost sm" type="button" aria-label="Cancel the upload of Screenshot 10:41.png">Cancel</button>
+            </div>
+          </div>
+          <div class="composer-bar"><select class="select" aria-label="Entry type"><option>Note</option></select><span class="keyhint"><kbd>⌘</kbd><kbd>Enter</kbd> to post</span><button class="btn sm" type="button">Post</button></div>
+        </div>
+      </div>
+      <div>
+        <p class="state-cap"><b>Stored.</b> The reference goes in at the caret, and the chip leaves. Undo takes the reference out; if the note is posted without it, or the draft is discarded, the file is withdrawn (ruling 32).</p>
+        <div class="panel composer in-use">
+          <label class="sr-only" for="c2c">New entry</label>
+          <textarea class="textarea" id="c2c" rows="3">On a phone the masked code sits on its own line:
+![Screenshot 10:41](attachment:at_7K2F)</textarea>
+          <div class="composer-tools">
+            <div class="ctabs" role="tablist" aria-label="Write or preview"><button class="ctab" role="tab" type="button" aria-selected="true">Write</button><button class="ctab" role="tab" type="button" aria-selected="false">Preview</button></div>
+            <div class="etools" role="toolbar" aria-label="Formatting"><button class="btn ghost sm" type="button" aria-label="Bold"><b>B</b></button><button class="btn ghost sm" type="button" aria-label="Link"><svg class="i i-14"><use href="#i-link"/></svg></button><button class="btn ghost sm" type="button" aria-label="Image: attach a picture or a file to PA-9"><svg class="i i-14"><use href="#i-image"/></svg></button></div>
+          </div>
+          <div class="composer-bar"><select class="select" aria-label="Entry type"><option>Note</option></select><span class="keyhint"><kbd>⌘</kbd><kbd>Enter</kbd> to post</span><button class="btn sm" type="button">Post</button></div>
+        </div>
+      </div>
+      <div>
+        <p class="state-cap"><b>Preview.</b> The note as it will read, the picture from Baton.</p>
+        <div class="panel composer in-use">
+          <div class="cpane prose" style="padding:10px 12px;min-height:76px">
+            <p>On a phone the masked code sits on its own line:</p>
+            <button class="md-img tall" type="button" aria-label="Open the picture: Screenshot 10:41"><span class="pic-fr"><svg viewBox="0 0 180 390" aria-hidden="true"><use href="#em-phone"/></svg></span></button>
+          </div>
+          <div class="composer-tools">
+            <div class="ctabs" role="tablist" aria-label="Write or preview"><button class="ctab" role="tab" type="button" aria-selected="false">Write</button><button class="ctab" role="tab" type="button" aria-selected="true">Preview</button></div>
+          </div>
+          <div class="composer-bar"><select class="select" aria-label="Entry type"><option>Note</option></select><span class="keyhint"><kbd>⌘</kbd><kbd>Enter</kbd> to post</span><button class="btn sm" type="button">Post</button></div>
+        </div>
+      </div>
+      <div>
+        <p class="state-cap"><b>Refused by the lint.</b> The rule, where, and the fix; nothing went into the text, and nothing was kept.</p>
+        <div class="panel composer in-use">
+          <label class="sr-only" for="c2e">New entry</label>
+          <textarea class="textarea" id="c2e" rows="2">On a phone the masked code sits on its own line:
+</textarea>
+          <div class="upchips" role="alert">
+            <div class="upchip refused">
+              <span class="pic-fr" aria-hidden="true"><svg viewBox="0 0 180 390" preserveAspectRatio="xMidYMin slice"><use href="#em-phone"/></svg></span>
+              <span class="nm">Screenshot 10:41.png <span class="sz">312 KB</span></span>
+              <span class="st"><svg class="i i-14" aria-hidden="true"><use href="#i-warning"/></svg>Not attached: its metadata holds a home-directory path.</span>
+              <button class="btn ghost sm" type="button" aria-label="Dismiss: Screenshot 10:41.png was not attached">Dismiss</button>
+              <span class="fix">Rule <code>home-path</code>, in the PNG’s text chunk. Save the picture without its metadata, or take it again, then paste it. Nothing was added to your text.</span>
+            </div>
+          </div>
+          <div class="composer-bar"><select class="select" aria-label="Entry type"><option>Note</option></select><span class="keyhint"><kbd>⌘</kbd><kbd>Enter</kbd> to post</span><button class="btn sm" type="button">Post</button></div>
+        </div>
+      </div>
+      <div>
+        <p class="state-cap"><b>Refused by type and size.</b> Two files dropped at once: each chip says why, and what is accepted.</p>
+        <div class="panel composer in-use">
+          <label class="sr-only" for="c2f">New entry</label>
+          <textarea class="textarea" id="c2f" rows="2">The mock-ups for both layouts:
+</textarea>
+          <div class="upchips" role="alert">
+            <div class="upchip refused">
+              <span class="file-mark" aria-hidden="true"><svg class="i"><use href="#i-file"/></svg></span>
+              <span class="nm">layouts.svg <span class="sz">22 KB</span></span>
+              <span class="st"><svg class="i i-14" aria-hidden="true"><use href="#i-ban"/></svg>Not attached: SVG files can’t be attached.</span>
+              <button class="btn ghost sm" type="button" aria-label="Dismiss: layouts.svg was not attached">Dismiss</button>
+              <span class="fix">Attach a PNG, JPEG, GIF or WebP picture, a text file, or a gzip or zip archive.</span>
+            </div>
+            <div class="upchip refused">
+              <span class="file-mark" aria-hidden="true"><svg class="i"><use href="#i-image"/></svg></span>
+              <span class="nm">full-page.png <span class="sz">31.4 MB</span></span>
+              <span class="st"><svg class="i i-14" aria-hidden="true"><use href="#i-ban"/></svg>Not attached: over the 25 MB limit.</span>
+              <button class="btn ghost sm" type="button" aria-label="Dismiss: full-page.png was not attached">Dismiss</button>
+              <span class="fix">Crop it to the part that matters, or save it as a JPEG.</span>
+            </div>
+          </div>
+          <div class="composer-bar"><select class="select" aria-label="Entry type"><option>Note</option></select><span class="keyhint"><kbd>⌘</kbd><kbd>Enter</kbd> to post</span><button class="btn sm" type="button">Post</button></div>
+        </div>
+      </div>
+      <div>
+        <p class="state-cap"><b>The store is down.</b> Nothing was kept and the text is unchanged; Try again sends the same file.</p>
+        <div class="panel composer in-use">
+          <label class="sr-only" for="c2g">New entry</label>
+          <textarea class="textarea" id="c2g" rows="2">On a phone the masked code sits on its own line:
+</textarea>
+          <div class="upchips" role="alert">
+            <div class="upchip refused">
+              <span class="pic-fr" aria-hidden="true"><svg viewBox="0 0 180 390" preserveAspectRatio="xMidYMin slice"><use href="#em-phone"/></svg></span>
+              <span class="nm">Screenshot 10:41.png <span class="sz">312 KB</span></span>
+              <span class="st"><svg class="i i-14" aria-hidden="true"><use href="#i-warning"/></svg>Couldn’t store it: Baton’s file storage isn’t answering.</span>
+              <button class="btn sm" type="button">Try again</button>
+              <span class="fix">Your text is unchanged. If it keeps failing, an operator can check the storage.</span>
+            </div>
+          </div>
+          <div class="composer-bar"><select class="select" aria-label="Entry type"><option>Note</option></select><span class="keyhint"><kbd>⌘</kbd><kbd>Enter</kbd> to post</span><button class="btn sm" type="button">Post</button></div>
+        </div>
+      </div>
+      <div>
+        <p class="state-cap"><b>A file dragged over.</b> The frame says where it goes.</p>
+        <div class="panel composer in-use drop-over" data-drop="Drop to attach to PA-9">
+          <label class="sr-only" for="c2h">New entry</label>
+          <textarea class="textarea" id="c2h" rows="2">On a phone the masked code sits on its own line:
+</textarea>
+          <div class="composer-bar"><select class="select" aria-label="Entry type"><option>Note</option></select><span class="keyhint"><kbd>⌘</kbd><kbd>Enter</kbd> to post</span><button class="btn sm" type="button">Post</button></div>
+        </div>
+      </div>
+      <div>
+        <p class="state-cap"><b>Before the ticket exists</b> (New ticket): the picture is kept in the browser. Its reference goes in at once, and Preview draws it from the browser’s copy. Create makes the ticket, sends the picture with its progress, and points the description at it; Remove takes the picture and its reference out.</p>
+        <div class="panel new-field">
+          <div class="field">
+            <span class="lbl" id="nt-desc">Description</span>
+            <div class="panel composer in-use" style="box-shadow:none">
+              <textarea class="textarea" rows="4" aria-labelledby="nt-desc">Applies to orders with at least one gift card.
+![Screenshot 10:41](attachment:at_0000000000K7Q2M4X9B3T6V8RW)</textarea>
+              <div class="upchips" role="status" aria-live="polite">
+                <div class="upchip">
+                  <span class="pic-fr" aria-hidden="true"><svg viewBox="0 0 180 390" preserveAspectRatio="xMidYMin slice"><use href="#em-phone"/></svg></span>
+                  <span class="nm">Screenshot 10:41.png <span class="sz">312 KB</span></span>
+                  <span class="st">Kept in this browser until you create the ticket</span>
+                  <button class="btn ghost sm" type="button" aria-label="Remove Screenshot 10:41.png">Remove</button>
+                </div>
+              </div>
+              <div class="composer-tools">
+                <div class="ctabs" role="tablist" aria-label="Write or preview"><button class="ctab" role="tab" type="button" aria-selected="true">Write</button><button class="ctab" role="tab" type="button" aria-selected="false">Preview</button></div>
+                <div class="etools" role="toolbar" aria-label="Formatting: Description"><button class="btn ghost sm" type="button" aria-label="Bold"><b>B</b></button><button class="btn ghost sm" type="button" aria-label="Link"><svg class="i i-14"><use href="#i-link"/></svg></button><button class="btn ghost sm" type="button" aria-label="Image: attach a picture or a file, sent when you create the ticket"><svg class="i i-14"><use href="#i-image"/></svg></button></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="mock-notes">
+      <ul>
+        <li><b>The chip</b> sits under the text, inside the editor’s frame, so nothing above the caret moves. Its picture is the browser’s own copy of the file, shown before anything is stored.</li>
+        <li><b>A refusal</b> keeps the server’s words: what happened, the rule or limit, and the fix. It is said once, in the chip, and announced; a refused file leaves no row, no reference and no bytes behind.</li>
+        <li><b>Each file is its own upload</b>: one refused never stops another, and each reference goes in, in the order the files were given, as each is stored.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 3: the description -->
+  <section class="view" aria-labelledby="v3">
+    <h2 class="mock-cap" id="v3"><span class="vnum">3</span>The description: pasting while editing it, then six lines and Show more</h2>
+    <div class="states">
+      <div>
+        <p class="state-cap"><b>Editing the summary.</b> The description is the shared editor, so a paste uploads to this ticket the same way.</p>
+        <section class="panel" aria-label="Edit the summary">
+          <div class="summary-edit">
+            <p class="ahead">Goal, Status and Next step above, as the summary editor draws them.</p>
+            <div class="field">
+              <span class="lbl" id="sd-desc">Description</span>
+              <div class="panel composer in-use" style="box-shadow:none">
+                <textarea class="textarea" rows="5" aria-labelledby="sd-desc">Applies to orders with at least one gift card. Gift cards sent as a present have their own email and are out of scope.
+
+Today: ![The order email today](attachment:at_2D9Q)
+After the change: </textarea>
+                <div class="upchips" role="status" aria-live="polite">
+                  <div class="upchip">
+                    <span class="pic-fr" aria-hidden="true"><svg viewBox="0 0 320 200"><use href="#em-after"/></svg></span>
+                    <span class="nm">Screenshot 11:37.png <span class="sz">184 KB</span></span>
+                    <span class="st"><span class="bar" aria-hidden="true"><span style="width:30%"></span></span>Uploading to PA-9 · 30%</span>
+                    <button class="btn ghost sm" type="button" aria-label="Cancel the upload of Screenshot 11:37.png">Cancel</button>
+                  </div>
+                </div>
+                <div class="composer-tools">
+                  <div class="ctabs" role="tablist" aria-label="Write or preview"><button class="ctab" role="tab" type="button" aria-selected="true">Write</button><button class="ctab" role="tab" type="button" aria-selected="false">Preview</button></div>
+                  <div class="etools" role="toolbar" aria-label="Formatting: Description"><button class="btn ghost sm" type="button" aria-label="Bold"><b>B</b></button><button class="btn ghost sm" type="button" aria-label="Bulleted list"><svg class="i i-14"><use href="#i-menu"/></svg></button><button class="btn ghost sm" type="button" aria-label="Link"><svg class="i i-14"><use href="#i-link"/></svg></button><button class="btn ghost sm" type="button" aria-label="Image: attach a picture or a file to PA-9"><svg class="i i-14"><use href="#i-image"/></svg></button></div>
+                </div>
+              </div>
+              <span class="hint">412 of 4,000 characters.</span>
+            </div>
+            <div class="foot"><button class="btn" type="button">Cancel</button><button class="btn primary" type="button">Save summary</button></div>
+          </div>
+        </section>
+      </div>
+      <div>
+        <p class="state-cap"><b>Six lines.</b> Each picture is a one-line chip in its line; Show more follows the cut.</p>
+        <section class="panel summary" aria-label="Summary, the description">
+          <div class="srow"><span class="eyebrow">Description</span><div class="v cut"><div class="txt cl6 faded">
+            <p>Applies to orders with at least one gift card. Gift cards sent as a present have their own email and are out of scope.</p>
+            <p>Today: <button class="img-chip" type="button" aria-label="Open the picture: The order email today"><span class="pic-fr"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#em-before"/></svg></span><span class="t">The order email today</span></button></p>
+            <p>After the change: <button class="img-chip" type="button" aria-label="Open the picture: Screenshot 11:37"><span class="pic-fr"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#em-after"/></svg></span><span class="t">Screenshot 11:37</span></button></p>
+            <ul><li>Mask all but the last four characters: <code>•••• 7Q2K</code></li><li>Link to the account page for the whole code</li></ul>
+          </div><button class="more" type="button" aria-expanded="false"><svg class="i"><use href="#i-chev"/></svg>Show more</button></div></div>
+        </section>
+        <p class="state-cap" style="margin-top:20px"><b>Show more.</b> The whole description, each picture at its thumbnail’s size.</p>
+        <section class="panel summary" aria-label="Summary, the description open">
+          <div class="srow"><span class="eyebrow">Description</span><div class="v cut"><div class="txt prose">
+            <p>Applies to orders with at least one gift card. Gift cards sent as a present have their own email and are out of scope.</p>
+            <p>Today:</p>
+            <button class="md-img" type="button" aria-label="Open the picture: The order email today"><span class="pic-fr"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#em-before"/></svg></span></button>
+            <p>After the change:</p>
+            <button class="md-img" type="button" aria-label="Open the picture: Screenshot 11:37"><span class="pic-fr"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#em-after"/></svg></span></button>
+            <ul><li>Mask all but the last four characters: <code>•••• 7Q2K</code></li><li>Link to the account page for the whole code</li></ul>
+          </div><button class="more" type="button" aria-expanded="true"><svg class="i" style="transform:rotate(90deg)"><use href="#i-chev"/></svg>Show less</button></div></div>
+        </section>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4: the gallery -->
+  <section class="view" aria-labelledby="v4">
+    <h2 class="mock-cap" id="v4"><span class="vnum">4</span>The gallery: images only, the tiles that cannot show, more to load, and none yet</h2>
+    <section class="panel" aria-labelledby="att-h4">
+      <div class="panel-head"><svg class="i i-14"><use href="#i-clip"/></svg><h2 id="att-h4">Attachments</h2><span class="count">26</span><span class="end"><button class="btn ghost sm" type="button"><svg class="i i-14"><use href="#i-plus"/></svg>Attach a file…</button></span></div>
+      <div class="gallery-tools">
+        <div class="chips" role="group" aria-label="Show">
+          <button class="chip" type="button" aria-pressed="false">All <span class="n">26</span></button>
+          <button class="chip" type="button" aria-pressed="true">Images <span class="n">22</span></button>
+          <button class="chip" type="button" aria-pressed="false">Text <span class="n">3</span></button>
+          <button class="chip" type="button" aria-pressed="false">Archives <span class="n">1</span></button>
+        </div>
+      </div>
+      <ul class="gallery" aria-label="Images, newest first">
+        <li class="gal-item">
+          <button class="gal-open" type="button" aria-label="Open receipt-after.png"><span class="pic-fr"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#em-after"/></svg></span></button>
+          <span class="gal-name"><span class="t">receipt-after.png</span></span>
+          <span class="gal-meta"><span>1280 × 800 · 184 KB · linted</span><span>impl-2 · 11:38</span><span class="used">Used in <a href="#">evidence of 11:40</a></span></span>
+        </li>
+        <li class="gal-item">
+          <span class="gal-off" role="img" aria-label="email-phone.png: its preview is on its way"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg>On its way<small>the preview is being made</small></span>
+          <span class="gal-name"><span class="t">email-phone.png</span></span>
+          <span class="gal-meta"><span>390 × 844 · 296 KB · linted</span><span>impl-2 · 2 min ago</span><span class="used">Not used yet</span></span>
+        </li>
+        <li class="gal-item">
+          <span class="gal-off" role="img" aria-label="A file redacted by lead on 26 Oct"><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg>Redacted<small>by lead · 26 Oct</small></span>
+          <span class="gal-name"><span class="t redacted-name">redacted by lead, 26 Oct: token in screenshot</span></span>
+          <span class="gal-meta"><span>1.1 MB · redacted</span><span>impl-2 · 25 Oct</span><span class="used">Was in note #9</span></span>
+        </li>
+        <li class="gal-item">
+          <a class="gal-off" href="#" aria-label="checkout-full.png: no preview; open the file"><svg class="i" aria-hidden="true"><use href="#i-image"/></svg>No preview<small>over 25 megapixels</small></a>
+          <span class="gal-name"><span class="t">checkout-full.png</span></span>
+          <span class="gal-meta"><span>8000 × 4500 · 9.6 MB · linted</span><span>lead · 24 Oct</span><span class="used">Not used yet</span></span>
+        </li>
+        <li class="gal-item">
+          <button class="gal-open" type="button" aria-label="Open receipt-before.png"><span class="pic-fr"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#em-before"/></svg></span></button>
+          <span class="gal-name"><span class="t">receipt-before.png</span></span>
+          <span class="gal-meta"><span>1280 × 800 · 176 KB · linted</span><span>lead · 3 h ago</span><span class="used">Used in <a href="#n-12">note #12</a> and the description</span></span>
+        </li>
+        <li class="gal-item">
+          <button class="gal-open" type="button" aria-label="Open account-code.png"><span class="pic-fr"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#acct-shot"/></svg></span></button>
+          <span class="gal-name"><span class="t">account-code.png</span></span>
+          <span class="gal-meta"><span>1280 × 800 · 92 KB · linted</span><span class="gal-kv"><span class="kv">page=/account</span></span><span>impl-2 · 22 Oct</span><span class="used">Not used yet</span></span>
+        </li>
+        <li class="gal-item">
+          <button class="gal-open" type="button" aria-label="Open Screenshot 14:20.png"><span class="pic-fr"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#em-plain"/></svg></span></button>
+          <span class="gal-name"><span class="t">Screenshot 14:20.png</span></span>
+          <span class="gal-meta"><span>1280 × 800 · 64 KB · linted</span><span>lead · 5 min ago</span><span class="used">Not used yet</span></span>
+          <span class="gal-acts"><button class="btn ghost sm" type="button" aria-label="Withdraw Screenshot 14:20.png: nothing cites it, so it leaves PA-9">Withdraw</button></span>
+        </li>
+      </ul>
+      <div class="gallery-foot"><button class="btn sm" type="button">Show 15 more</button></div>
+    </section>
+    <div class="states" style="margin-top:24px">
+      <div>
+        <p class="state-cap"><b>None yet.</b> What is missing and how to add one.</p>
+        <section class="panel" aria-labelledby="att-h4b">
+          <div class="panel-head"><svg class="i i-14"><use href="#i-clip"/></svg><h2 id="att-h4b">Attachments</h2><span class="count">0</span><span class="end"><button class="btn ghost sm" type="button"><svg class="i i-14"><use href="#i-plus"/></svg>Attach a file…</button></span></div>
+          <div style="padding:14px 16px 16px"><div class="empty"><b>No attachments yet.</b><p>Paste a screenshot into a note or the description, or attach a file from the command line: <code>baton attach PA-9 FILE</code>.</p></div></div>
+        </section>
+      </div>
+      <div>
+        <p class="state-cap"><b>Could not be read.</b> A failure is not an empty list: it says so, with Try again.</p>
+        <section class="panel" aria-labelledby="att-h4c">
+          <div class="panel-head"><svg class="i i-14"><use href="#i-clip"/></svg><h2 id="att-h4c">Attachments</h2></div>
+          <div style="padding:14px 16px 16px"><div class="empty"><b>The attachments couldn’t be read.</b><p>The server didn’t answer in time. Your attachments are safe.</p><p style="margin-top:6px"><button class="btn sm" type="button">Try again</button></p></div></div>
+        </section>
+      </div>
+    </div>
+    <div class="mock-notes">
+      <ul>
+        <li><b>The filters</b> are by kind and count what each holds; the gallery loads 20 at a time, and Show more loads the next.</li>
+        <li><b>A tile that cannot show</b> keeps its size: on its way while the preview is made, redacted with who and when and the reason the admin gave, or no preview past 25 megapixels, which opens the file.</li>
+        <li><b>A redacted file</b> keeps its size and hash; its bytes are gone, its name and metadata read as the marker, and a new upload of the same bytes is refused. A note that showed it keeps its text as written and shows “Redacted” in the picture’s place.</li>
+        <li><b>Withdraw</b> shows on the viewer’s own upload while nothing cites it, for 24 hours after the upload: the file leaves the ticket and its bytes go, recorded as <code>attachment.withdrawn</code>; the same bytes may be uploaded again (ruling 32). After that, or once anything cites it, only an admin’s redaction removes it. Pasting into a draft and leaving it withdraws on its own.</li>
+        <li><b>On a phone</b> the gallery is two columns.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 5: the viewer -->
+  <section class="view" aria-labelledby="v5">
+    <h2 class="mock-cap" id="v5"><span class="vnum">5</span>The viewer: one of the ticket’s pictures open</h2>
+    <div class="stagebox">
+      <div class="behind" aria-hidden="true">
+        <nav class="crumbs"><span>Project A</span><svg class="i"><use href="#i-chev"/></svg><span>Board</span><svg class="i"><use href="#i-chev"/></svg><span>PA-9</span></nav>
+        <div class="t-head"><span class="t-title">Gift card codes in the order email</span></div>
+      </div>
+      <div class="scrim-in" aria-hidden="true"></div>
+      <div class="iview" role="dialog" aria-modal="true" aria-labelledby="iv5-t" aria-describedby="iv5-note">
+        <div class="iview-head">
+          <button class="btn ghost iview-back ph-only" type="button" aria-label="Back to PA-9"><svg class="i i-20"><use href="#i-chev-left"/></svg>PA-9</button>
+          <div class="iview-title"><span class="eyebrow">PA-9’s pictures · 2 of 4</span><h2 id="iv5-t">receipt-after.png</h2><p class="cap">1280 × 800 · 184 KB · linted</p></div>
+          <button class="btn d-only" type="button" aria-pressed="false">Compare</button>
+          <button class="btn ghost btn-icon d-only" type="button" aria-label="Close, back to PA-9"><svg class="i i-18"><use href="#i-close"/></svg></button>
+        </div>
+        <div class="iview-stage">
+          <button class="btn iview-step" type="button" aria-label="Previous: 1 of 4, email-phone.png, its preview on its way"><svg class="i"><use href="#i-chev-left"/></svg></button>
+          <div class="iview-img"><svg viewBox="0 0 320 200" role="img" aria-label="The order email after the change: the gift card code masked to its last four characters, with a link to the account page"><use href="#em-after"/></svg></div>
+          <button class="btn iview-step" type="button" aria-label="Next: 3 of 4, email-plain-after.png"><svg class="i"><use href="#i-chev"/></svg></button>
+        </div>
+        <div class="iview-strip" role="group" aria-label="PA-9’s pictures">
+          <span class="off" role="img" aria-label="1 of 4: email-phone.png, on its way"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg></span>
+          <button type="button" aria-current="true" aria-label="2 of 4: receipt-after.png, showing"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#em-after"/></svg></button>
+          <button type="button" aria-label="3 of 4: email-plain-after.png"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#em-plain"/></svg></button>
+          <button type="button" aria-label="4 of 4: receipt-before.png"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#em-before"/></svg></button>
+        </div>
+        <div class="iview-foot">
+          <div class="iview-steps"><button class="btn" type="button" aria-label="Previous: 1 of 4, email-phone.png"><svg class="i i-14"><use href="#i-chev-left"/></svg>Previous</button><button class="btn" type="button" aria-pressed="false">Compare</button><button class="btn" type="button" aria-label="Next: 3 of 4, email-plain-after.png">Next<svg class="i i-14"><use href="#i-chev"/></svg></button></div>
+          <p id="iv5-note">impl-2 attached it to PA-9 at 11:38 · used in <a href="#">evidence of 11:40</a> · <a href="#" target="_blank" rel="noopener noreferrer nofollow">Open the file<span class="sr-only"> (opens in a new tab)</span></a></p>
+          <div class="iview-tools">
+            <button class="chip" type="button" aria-pressed="false">Actual size</button>
+            <span class="lbl" id="iv5-bg">Background</span>
+            <span class="chips" role="group" aria-labelledby="iv5-bg"><button class="chip" type="button" aria-pressed="true">Light</button><button class="chip" type="button" aria-pressed="false">Dark</button><button class="chip" type="button" aria-pressed="false">Checkered</button></span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="mock-notes">
+      <ul>
+        <li><b>The ticket’s pictures</b> are its raster attachments, newest first as in the gallery; ← and → step through them, and the strip shows where the one showing sits. A picture whose preview is on its way keeps its place in the strip.</li>
+        <li><b>One close</b>: the X on a desktop; on a phone the viewer fills the screen, over the app bar, and Back to PA-9 closes it, as on <a href="decision-pictures-phone.html">the decision’s phone page</a>. Esc closes; the focus goes back to the thumbnail it opened from.</li>
+        <li><b>Who and when</b>, its size, and where it is used; Actual size; a light, dark or checkered ground for a picture with clear parts. Open the file serves the original from Baton, which a browser shows and never runs.</li>
+        <li><b>No primary.</b> The viewer changes nothing; Compare opens view 6 with this picture on the right.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 6: compare -->
+  <section class="view" aria-labelledby="v6">
+    <h2 class="mock-cap" id="v6"><span class="vnum">6</span>Compare: before and after, side by side and with a slider</h2>
+    <div class="stagebox cmp">
+      <div class="behind" aria-hidden="true">
+        <nav class="crumbs"><span>Project A</span><svg class="i"><use href="#i-chev"/></svg><span>Board</span><svg class="i"><use href="#i-chev"/></svg><span>PA-9</span></nav>
+      </div>
+      <div class="scrim-in" aria-hidden="true"></div>
+      <div class="iview" role="dialog" aria-modal="true" aria-labelledby="cmp6-t" style="grid-template-rows:auto minmax(0,1fr) auto">
+        <div class="iview-head">
+          <button class="btn ghost iview-back ph-only" type="button" aria-label="Back to PA-9"><svg class="i i-20"><use href="#i-chev-left"/></svg>PA-9</button>
+          <div class="iview-title"><span class="eyebrow">PA-9’s pictures</span><h2 id="cmp6-t">Compare two pictures</h2></div>
+          <div class="chips iview-modes" role="group" aria-label="How to compare"><button class="chip" type="button" aria-pressed="true">Side by side</button><button class="chip" type="button" aria-pressed="false">Slider</button><button class="chip" type="button" aria-pressed="false">Overlay</button></div>
+          <button class="btn ghost btn-icon d-only" type="button" aria-label="Close, back to PA-9"><svg class="i i-18"><use href="#i-close"/></svg></button>
+        </div>
+        <div class="icmp-stage">
+          <section class="icmp-pane" aria-label="Left: receipt-before.png">
+            <button class="icmp-pick" type="button" aria-haspopup="listbox" aria-label="Left side shows receipt-before.png; choose another picture"><span class="side">Left</span><span class="pl">receipt-before.png</span><svg class="i i-14"><use href="#i-chev-down"/></svg></button>
+            <div class="icmp-img"><svg viewBox="0 0 320 200" role="img" aria-label="Before: the order email with the gift card code whole"><use href="#em-before"/></svg></div>
+            <p class="icmp-cap"><b>Before</b> · lead · 3 h ago · 1280 × 800</p>
+          </section>
+          <section class="icmp-pane" aria-label="Right: receipt-after.png">
+            <button class="icmp-pick" type="button" aria-haspopup="listbox" aria-label="Right side shows receipt-after.png; choose another picture"><span class="side">Right</span><span class="pl">receipt-after.png</span><svg class="i i-14"><use href="#i-chev-down"/></svg></button>
+            <div class="icmp-img"><svg viewBox="0 0 320 200" role="img" aria-label="After: the order email with the gift card code masked to its last four characters"><use href="#em-after"/></svg></div>
+            <p class="icmp-cap"><b>After</b> · impl-2 · 11:38 · 1280 × 800</p>
+          </section>
+        </div>
+        <div class="iview-foot">
+          <p>Any two of PA-9’s pictures. Each side’s menu lists them by name, newest first.</p>
+          <div class="iview-tools">
+            <span class="lbl" id="cmp6-bg">Background</span>
+            <span class="chips" role="group" aria-labelledby="cmp6-bg"><button class="chip" type="button" aria-pressed="true">Light</button><button class="chip" type="button" aria-pressed="false">Dark</button><button class="chip" type="button" aria-pressed="false">Checkered</button></span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="stagebox" style="height:640px">
+      <div class="behind" aria-hidden="true">
+        <nav class="crumbs"><span>Project A</span><svg class="i"><use href="#i-chev"/></svg><span>Board</span><svg class="i"><use href="#i-chev"/></svg><span>PA-9</span></nav>
+      </div>
+      <div class="scrim-in" aria-hidden="true"></div>
+      <div class="iview" role="dialog" aria-modal="true" aria-labelledby="cmp6b-t" style="grid-template-rows:auto minmax(0,1fr) auto">
+        <div class="iview-head">
+          <button class="btn ghost iview-back ph-only" type="button" aria-label="Back to PA-9"><svg class="i i-20"><use href="#i-chev-left"/></svg>PA-9</button>
+          <div class="iview-title"><span class="eyebrow">PA-9’s pictures</span><h2 id="cmp6b-t">Compare two pictures</h2></div>
+          <div class="chips iview-modes" role="group" aria-label="How to compare"><button class="chip" type="button" aria-pressed="false">Side by side</button><button class="chip" type="button" aria-pressed="true">Slider</button><button class="chip" type="button" aria-pressed="false">Overlay</button></div>
+          <button class="btn ghost btn-icon d-only" type="button" aria-label="Close, back to PA-9"><svg class="i i-18"><use href="#i-close"/></svg></button>
+        </div>
+        <div class="icmp-stage slide bg-check">
+          <div class="icmp-slide" style="--at: 46%">
+            <svg viewBox="0 0 320 200" role="img" aria-label="Before: the order email with the gift card code whole"><use href="#em-before"/></svg>
+            <svg class="after" viewBox="0 0 320 200" role="img" aria-label="After: the order email with the code masked"><use href="#em-after"/></svg>
+            <button class="icmp-handle" type="button" role="slider" aria-label="Divider between before and after" aria-valuemin="0" aria-valuemax="100" aria-valuenow="46" aria-valuetext="46%: receipt-before.png to the left, receipt-after.png to the right"></button>
+          </div>
+          <div class="icmp-labels"><span><b>Left</b> receipt-before.png</span><span><b>Right</b> receipt-after.png</span></div>
+        </div>
+        <div class="iview-foot">
+          <p>Drag the divider, or focus it and press ← and → (Shift for larger steps).</p>
+          <div class="iview-tools">
+            <span class="lbl" id="cmp6b-bg">Background</span>
+            <span class="chips" role="group" aria-labelledby="cmp6b-bg"><button class="chip" type="button" aria-pressed="false">Light</button><button class="chip" type="button" aria-pressed="false">Dark</button><button class="chip" type="button" aria-pressed="true">Checkered</button></span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="mock-notes">
+      <ul>
+        <li><b>Any two pictures</b> of the ticket (AD-10): Compare opens with the picture that was showing on the right and the one before it on the left; each side’s menu picks another.</li>
+        <li><b>Side by side, or a slider</b> whose divider is a slider control (arrow keys move it), on a light, dark or checkered ground. Overlay is the third mode and the first thing cut if time runs short.</li>
+        <li><b>On a phone</b> the two stack, or the slider fills the width.</li>
+        <li><b>Nothing here changes the ticket.</b> One close, as in the viewer.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 7: evidence -->
+  <section class="view" aria-labelledby="v7">
+    <h2 class="mock-cap" id="v7"><span class="vnum">7</span>An attachment as evidence</h2>
+    <div class="states">
+      <div>
+        <p class="state-cap"><b>Citing one.</b> Evidence takes a web address, an entry id or an attachment id, one a line; Cite an attachment… lists the ticket’s.</p>
+        <div class="panel composer in-use">
+          <label class="sr-only" for="c7a">New entry</label>
+          <textarea class="textarea" id="c7a" rows="2">Both emails mask the code; the phone layout keeps it on one line.</textarea>
+          <div class="composer-bar"><select class="select" aria-label="Entry type"><option>Note</option><option selected>Status</option></select><span class="keyhint"><kbd>⌘</kbd><kbd>Enter</kbd> to post</span><button class="btn sm" type="button">Post</button></div>
+        </div>
+        <div style="display:grid;gap:12px;margin-top:12px">
+          <label class="field"><span class="lbl">Confidence</span><select class="select" style="max-width:240px"><option>No confidence given</option><option selected>verified</option><option>inferred</option><option>assumed</option></select><span class="hint">Verified needs evidence.</span></label>
+          <div class="field ev-field">
+            <label class="lbl" for="c7-ev">Evidence</label>
+            <textarea class="textarea" id="c7-ev" rows="2">at_9H3V
+https://ci.example.org/runs/9120</textarea>
+            <span class="hint">One a line: a web address, an entry id (e_…) or an attachment id (at_…). At most 10.</span>
+            <div class="pop-anchor" style="display:block">
+              <button class="btn sm" type="button" aria-haspopup="menu" aria-expanded="true"><svg class="i i-14"><use href="#i-clip"/></svg>Cite an attachment…</button>
+              <div class="popover cite-pop" role="menu" aria-label="Cite one of PA-9’s attachments">
+                <div class="menu">
+                  <button class="menu-item" role="menuitem" type="button" aria-disabled="true"><span class="att-mini" aria-hidden="true"><svg viewBox="0 0 320 200"><use href="#em-after"/></svg></span><span class="nm">receipt-after.png</span> <span class="sz">cited</span></button>
+                  <button class="menu-item" role="menuitem" type="button"><span class="att-mini" aria-hidden="true"><svg viewBox="0 0 180 390" preserveAspectRatio="xMidYMin slice"><use href="#em-phone"/></svg></span><span class="nm">email-phone.png</span> <span class="sz">296 KB</span></button>
+                  <button class="menu-item" role="menuitem" type="button"><span class="att-mini" aria-hidden="true"><svg viewBox="0 0 320 200"><use href="#em-plain"/></svg></span><span class="nm">email-plain-after.png</span> <span class="sz">41 KB</span></button>
+                  <button class="menu-item" role="menuitem" type="button"><svg class="i" aria-hidden="true"><use href="#i-file"/></svg>build.log <span class="sz">88 KB</span></button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div>
+        <p class="state-cap"><b>Verified, citing nothing.</b> The fix shows before anything is sent; the server refuses it the same way.</p>
+        <div class="panel composer in-use">
+          <label class="sr-only" for="c7b">New entry</label>
+          <textarea class="textarea" id="c7b" rows="2">Both emails mask the code.</textarea>
+          <div class="composer-bar"><select class="select" aria-label="Entry type"><option selected>Status</option></select><span class="keyhint"><kbd>⌘</kbd><kbd>Enter</kbd> to post</span><button class="btn sm" type="button">Post</button></div>
+        </div>
+        <div style="display:grid;gap:12px;margin-top:12px">
+          <label class="field"><span class="lbl">Confidence</span><select class="select" style="max-width:240px"><option selected>verified</option></select></label>
+          <div class="field ev-field">
+            <label class="lbl" for="c7b-ev">Evidence</label>
+            <textarea class="textarea" id="c7b-ev" rows="2" aria-invalid="true" aria-describedby="c7b-err"></textarea>
+            <p class="field-err" id="c7b-err">Verified needs evidence: cite a web address, an entry or an attachment.</p>
+          </div>
+        </div>
+        <p class="state-cap" style="margin-top:24px"><b>Posted.</b> The status cites the picture, which opens the viewer.</p>
+        <ol class="feed" aria-label="The posted status">
+          <li class="entry">
+            <span class="rail" aria-hidden="true"><svg class="i i-14"><use href="#i-check"/></svg></span>
+            <article class="panel ecard">
+              <div class="ehead"><span class="who"><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-2</span></span><span class="agent-tag">Agent</span><span class="etype">Status</span><span class="badge success"><svg class="i"><use href="#i-check"/></svg>verified</span><time>12:31</time></div>
+              <div class="ebody"><p>Both emails mask the code; the phone layout keeps it on one line.</p></div>
+              <div class="erefs"><a class="att-ref" href="#v5"><span class="kind">Attachment</span><span class="att-mini" aria-hidden="true"><svg viewBox="0 0 320 200"><use href="#em-after"/></svg></span><span class="nm">receipt-after.png</span> <span class="sz">184 KB</span></a><a href="#"><svg class="i i-12"><use href="#i-link"/></svg>ci.example.org/runs/9120</a></div>
+            </article>
+          </li>
+        </ol>
+      </div>
+    </div>
+    <div class="mock-notes">
+      <ul>
+        <li><b>An attachment is evidence</b> wherever evidence is taken: a status, an evidence entry, an item’s and a decision’s evidence. It must be one of this workspace’s attachments; another workspace’s is refused as an invalid reference.</li>
+        <li><b>Cite an attachment…</b> inserts the id on a line of its own; one already cited is marked so and not offered again.</li>
+        <li><b>A cited attachment</b> shows as its kind, a small picture or the file’s mark, its name and size; it opens the viewer, or downloads when it is not a picture.</li>
+      </ul>
+    </div>
+  </section>
+</main>
+</body>
+</html>

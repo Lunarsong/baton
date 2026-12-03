@@ -1,0 +1,557 @@
+# Guard cases for tickets, transitions and the board (plan section 9, the
+# "ticket, workflow" row): each guard switched off, and the API test that
+# must then fail. The workflow evaluator's guards (edge_exists,
+# required_fields, requires_reason, no_open_waits, review_by_other) are
+# declared in internal/workflow and switched off here through the API.
+# scripts/guard-check.sh discovers this file.
+#
+# EXPECT ENGINE GUARDS PACKAGE TEST
+
+# Stage 7: the human-only floor on edges and fields, and allowed_roles.
+fail sqlite floor_edge ./internal/ticket TestHumanOnlyTransitionRefusesTokens
+fail postgres floor_edge ./internal/ticket TestHumanOnlyTransitionRefusesTokens
+fail sqlite floor_field ./internal/ticket TestPriorityHumanOnlyAfterCreate
+fail postgres floor_field ./internal/ticket TestPriorityHumanOnlyAfterCreate
+fail sqlite floor_field ./internal/ticket TestHumanOnlyFieldsNamesField
+fail postgres floor_field ./internal/ticket TestHumanOnlyFieldsNamesField
+fail sqlite allowed_roles ./internal/ticket TestAllowedRolesGuard
+fail postgres allowed_roles ./internal/ticket TestAllowedRolesGuard
+fail sqlite allowed_roles ./internal/ticket TestAllowedRolesOnHumanOnlyEdge
+fail postgres allowed_roles ./internal/ticket TestAllowedRolesOnHumanOnlyEdge
+
+# Stage 10, through the evaluator.
+fail sqlite edge_exists ./internal/ticket TestTransitionNotAllowedListsTargets
+fail postgres edge_exists ./internal/ticket TestTransitionNotAllowedListsTargets
+fail sqlite required_fields ./internal/ticket TestRequiredFieldsAllReportedAtOnce
+fail postgres required_fields ./internal/ticket TestRequiredFieldsAllReportedAtOnce
+fail sqlite requires_reason ./internal/ticket TestReopenNeedsReason
+fail postgres requires_reason ./internal/ticket TestReopenNeedsReason
+fail sqlite no_open_waits ./internal/ticket TestBlockedListsEachWait
+fail postgres no_open_waits ./internal/ticket TestBlockedListsEachWait
+fail sqlite review_by_other ./internal/ticket TestReviewByOther
+fail postgres review_by_other ./internal/ticket TestReviewByOther
+fail sqlite review_skipper ./internal/ticket TestReviewByOtherAfterReadyToReview
+fail postgres review_skipper ./internal/ticket TestReviewByOtherAfterReadyToReview
+
+# Stage 10, in the ticket package.
+fail sqlite fields_stay_filled ./internal/ticket TestUpdateCannotEmptyRequiredField
+fail postgres fields_stay_filled ./internal/ticket TestUpdateCannotEmptyRequiredField
+fail sqlite label_declared ./internal/ticket TestUndeclaredLabelRefused
+fail postgres label_declared ./internal/ticket TestUndeclaredLabelRefused
+fail sqlite initial_required ./internal/ticket TestCreateNeedsInitialRequiredFields
+fail postgres initial_required ./internal/ticket TestCreateNeedsInitialRequiredFields
+
+# Reads: the changed_since_seq scan's pin, changed_since's time (ruling 11),
+# and the board's 7 days.
+fail sqlite scan_pin ./internal/ticket TestChangedSinceScan
+fail postgres scan_pin ./internal/ticket TestChangedSinceScan
+fail sqlite changed_since_time ./internal/ticket TestChangedSinceTime
+fail postgres changed_since_time ./internal/ticket TestChangedSinceTime
+fail sqlite changed_since_future ./internal/ticket TestChangedSinceTime
+fail postgres changed_since_future ./internal/ticket TestChangedSinceTime
+fail sqlite board_hide ./internal/ticket TestBoardHidesDoneAfter7Days
+fail postgres board_hide ./internal/ticket TestBoardHidesDoneAfter7Days
+fail sqlite board_leaves_arcs ./internal/ticket TestArcNotOnBoard
+fail postgres board_leaves_arcs ./internal/ticket TestArcNotOnBoard
+fail sqlite arcs_agent_approve ./internal/ticket TestAgentApprovesAtEditAndApprove
+fail postgres arcs_agent_approve ./internal/ticket TestAgentApprovesAtEditAndApprove
+fail sqlite arcs_agent_approve ./internal/ticket TestPersonApprovesPlanOnWeb
+fail postgres arcs_agent_approve ./internal/ticket TestPersonApprovesPlanOnWeb
+fail sqlite children_open ./internal/ticket TestCheckingNeedsNoOpenChild
+fail postgres children_open ./internal/ticket TestCheckingNeedsNoOpenChild
+fail sqlite arc_approval_unclaimed ./internal/ticket TestArcApprovalNeedsNoClaim
+fail postgres arc_approval_unclaimed ./internal/ticket TestArcApprovalNeedsNoClaim
+fail sqlite arc_approval_owed ./internal/ticket TestArcApprovalOwedByApprovers
+fail postgres arc_approval_owed ./internal/ticket TestArcApprovalOwedByApprovers
+fail sqlite approve_place_atomic ./internal/ticket TestApproveAndPlaceOneCommand
+fail postgres approve_place_atomic ./internal/ticket TestApproveAndPlaceOneCommand
+fail sqlite reopen_place ./internal/ticket TestReopenTopOfNext
+fail postgres reopen_place ./internal/ticket TestReopenTopOfNext
+# Restore out of Dropped (BAT-D45 A): into Building at the top of Next,
+# and only to where the arc was dropped from.
+fail sqlite restore_place ./internal/ticket TestRestoreTo
+fail postgres restore_place ./internal/ticket TestRestoreTo
+fail sqlite restore_target ./internal/ticket TestRestoreTo
+fail postgres restore_target ./internal/ticket TestRestoreTo
+fail sqlite arc_row_finisher ./internal/ticket TestArcRowsNameFinisher
+fail postgres arc_row_finisher ./internal/ticket TestArcRowsNameFinisher
+
+# Appendix C2's budgets.
+fail sqlite row_fit ./internal/ticket TestGoldenSizes/rows
+fail postgres row_fit ./internal/ticket TestGoldenSizes/rows
+fail none row_fit ./internal/ticket TestReadyRowAtWriteLimits
+fail none row_fit ./internal/ticket TestDuplicateOfFits
+fail sqlite row_fit ./internal/ticket TestGoldenSizes/cards
+fail postgres row_fit ./internal/ticket TestGoldenSizes/cards
+# Slice 2a's pending ledger holds at most four short guards, so a
+# transition's acknowledgement can no longer outgrow 200 bytes: the cut is a
+# backstop, and the case passes with the guard off.
+pass sqlite ack_fit ./internal/ticket TestGoldenSizes/acks
+pass postgres ack_fit ./internal/ticket TestGoldenSizes/acks
+fail sqlite refusal_fit ./internal/ticket TestGoldenSizes/refusals
+fail postgres refusal_fit ./internal/ticket TestGoldenSizes/refusals
+
+# The independent review of slice 1: a table of blank rows fills no
+# required field (workflow's guard blank_rows); a refusal over its budget
+# drops the fix_call's body before the violations it repeats; a version
+# conflict marks yours only the caller's own session's events (core's guard
+# yours_session).
+fail sqlite blank_rows ./internal/ticket TestEmptyTableRowNotFilled
+fail postgres blank_rows ./internal/ticket TestEmptyTableRowNotFilled
+fail sqlite fit_keeps_violations ./internal/ticket TestManyRequiredFieldsListed
+fail postgres fit_keeps_violations ./internal/ticket TestManyRequiredFieldsListed
+fail sqlite yours_session ./internal/ticket TestConflictYoursOnlyForOwnSession
+fail postgres yours_session ./internal/ticket TestConflictYoursOnlyForOwnSession
+fail sqlite human_roles ./internal/ticket TestHumanRolesOnEvent
+fail postgres human_roles ./internal/ticket TestHumanRolesOnEvent
+
+# C2, slice 1 ruling R14: a ticket.list page stops at 8 KB as well as at its
+# limit, and its cursor carries on from its last row. Thirty rows at the
+# write limits pass 8 KB in one page of up to 200.
+fail sqlite page_bytes ./internal/ticket TestGoldenSizes/pages
+fail postgres page_bytes ./internal/ticket TestGoldenSizes/pages
+
+# Appendix B, C2, slice 1 ruling R14: a refusal that leaves violations out
+# names an operation that lists them all: ticket.get's next_transitions for
+# a move's missing fields; config.get's required_fields of the state for a
+# create's or an update's; config.get's fields for fields it does not
+# define. The tests follow each pointer.
+fail sqlite fit_names_rest ./internal/ticket TestManyRequiredFieldsListed
+fail postgres fit_names_rest ./internal/ticket TestManyRequiredFieldsListed
+fail sqlite fit_names_rest ./internal/ticket TestRefusalPointsToFullList
+fail postgres fit_names_rest ./internal/ticket TestRefusalPointsToFullList
+fail sqlite fit_names_rest ./internal/ticket TestRefusedMovePointsToEveryMove
+fail postgres fit_names_rest ./internal/ticket TestRefusedMovePointsToEveryMove
+
+# C2, slice 1 ruling R14 (finding budgets-02): a role_not_held refusal on an
+# edge allowing 20 roles, for a human holding 20 others, and a human_only one
+# naming the 20 roles in who_can, fit 1.5 KB at 40 characters each: the lists
+# are cut to what fits, counted, and the fix names config.get and member.get.
+fail sqlite role_fit ./internal/ticket TestGoldenSizes/refusals
+fail postgres role_fit ./internal/ticket TestGoldenSizes/refusals
+
+# C2, slice 1 ruling R14 (finding budgets-04): a ticket refusal that leaves
+# out assignees who are not members names member.list, which lists every
+# member, not config.get, which lists none.
+fail sqlite assignee_pointer ./internal/ticket TestRefusalPointsToFullList
+fail postgres assignee_pointer ./internal/ticket TestRefusalPointsToFullList
+
+# Slice 2a plan, section 4: the guards that read the summary and the
+# entries, real through the API. Each test creates the blocking object just
+# after one move and checks that the next is refused (A5). The evaluator's
+# guards are internal/workflow's, switched off here through the API.
+fail sqlite summary_required ./internal/ticket TestReadyNeedsGoal
+fail postgres summary_required ./internal/ticket TestReadyNeedsGoal
+fail sqlite summary_stays_filled ./internal/ticket TestSummaryCannotEmptyGoal
+fail postgres summary_stays_filled ./internal/ticket TestSummaryCannotEmptyGoal
+fail sqlite requires_summary_edit ./internal/ticket TestAgentLeavingActiveNeedsSummaryEdit
+fail postgres requires_summary_edit ./internal/ticket TestAgentLeavingActiveNeedsSummaryEdit
+fail sqlite requires_handoff ./internal/ticket TestHandoffGuard
+fail postgres requires_handoff ./internal/ticket TestHandoffGuard
+fail sqlite no_open_findings ./internal/ticket TestOpenFindingsBlock
+fail postgres no_open_findings ./internal/ticket TestOpenFindingsBlock
+fail sqlite no_open_questions ./internal/ticket TestOpenQuestionsBlock
+fail postgres no_open_questions ./internal/ticket TestOpenQuestionsBlock
+fail sqlite column_wip ./internal/ticket TestColumnWIPRefuses
+fail postgres column_wip ./internal/ticket TestColumnWIPRefuses
+
+# Ruling R33: a move judged without an entry source is refused, never
+# passed.
+fail sqlite entry_source_closed ./internal/ticket TestTransitionRefusedWithoutEntrySource
+fail postgres entry_source_closed ./internal/ticket TestTransitionRefusedWithoutEntrySource
+
+# Slice 2a plan, section 7: the move and its summary edit in one command;
+# entries and summary edits bump updated_seq; "summary behind" (ruling 4);
+# a verified tag carries evidence (I19, ruling 11); the lease recorded as
+# pending on an agent's summary edit of an active ticket (ruling 1).
+fail sqlite transition_summary ./internal/ticket TestTransitionWithSummaryIsOneCommand
+fail postgres transition_summary ./internal/ticket TestTransitionWithSummaryIsOneCommand
+fail sqlite entries_bump_ticket ./internal/ticket TestEntryAppearsInChangedSinceScan
+fail postgres entries_bump_ticket ./internal/ticket TestEntryAppearsInChangedSinceScan
+fail sqlite summary_behind ./internal/ticket TestSummaryBehind
+fail postgres summary_behind ./internal/ticket TestSummaryBehind
+fail sqlite verified_evidence ./internal/ticket TestVerifiedNeedsEvidence
+fail postgres verified_evidence ./internal/ticket TestVerifiedNeedsEvidence
+
+# Slice 2a plan, section 5: entry.list rows at 360 bytes (internal/entry's
+# guard) and the current-state view at 16 KB, at the write limits.
+fail sqlite entry_row_fit ./internal/ticket TestGoldenSizes2a
+fail postgres entry_row_fit ./internal/ticket TestGoldenSizes2a
+fail sqlite view_fit ./internal/ticket TestGoldenSizes2a
+fail postgres view_fit ./internal/ticket TestGoldenSizes2a
+
+# The independent review of slice 2a: a required text of white space or
+# invisible characters (U+200B) fills nothing, so a goal or a hand-off
+# cannot pass the guards empty (internal/workflow's guard); and a summary
+# edit of white space alone records nothing and is no summary edit.
+fail sqlite visible_text ./internal/ticket TestInvisibleTextFillsNothing
+fail postgres visible_text ./internal/ticket TestInvisibleTextFillsNothing
+fail sqlite whitespace_edit ./internal/ticket TestWhitespaceEditIsNoEdit
+fail postgres whitespace_edit ./internal/ticket TestWhitespaceEditIsNoEdit
+# A state may require the status's tag and evidence, which then read as
+# filled once the summary has them, and summary.update cannot clear them
+# there (the independent review of slice 2a).
+fail sqlite summary_tag_fields ./internal/ticket TestRequiredTagAndEvidence
+fail postgres summary_tag_fields ./internal/ticket TestRequiredTagAndEvidence
+# Design 4.2: a human in a web session may move past a column's WIP limit
+# after confirming, on the record; nobody else may ask to.
+fail sqlite wip_confirm_floor ./internal/ticket TestHumanConfirmsPastColumnWIP
+fail postgres wip_confirm_floor ./internal/ticket TestHumanConfirmsPastColumnWIP
+fail sqlite wip_confirm_recorded ./internal/ticket TestHumanConfirmsPastColumnWIP
+fail postgres wip_confirm_recorded ./internal/ticket TestHumanConfirmsPastColumnWIP
+# A blocked refusal names only people who can still write (the review of
+# slice 2a: a viewer was named as able to answer).
+fail sqlite blocked_names_writers ./internal/ticket TestBlockedNamesOnlyWriters
+fail postgres blocked_names_writers ./internal/ticket TestBlockedNamesOnlyWriters
+# A refusal over its budget trims who_can last (the review of slice 2a: a
+# blocked refusal with 20 granted roles of 40 characters was 1,692 bytes).
+fail sqlite fit_who_can ./internal/ticket TestGoldenSizes2a/latin
+fail postgres fit_who_can ./internal/ticket TestGoldenSizes2a/latin
+fail none view_fit ./internal/ticket TestGoldenSizes2d
+fail none snapshot_latin_cut ./internal/ticket TestGoldenSizes2d
+fail none snapshot_latin_cut ./internal/ticket TestSnapshotClaimsLine
+fail sqlite snapshot_budget ./internal/ticket TestSnapshotBudget
+fail postgres snapshot_budget ./internal/ticket TestSnapshotBudget
+fail sqlite items_mine_first ./internal/ticket TestSnapshotMyItemsFirst
+fail postgres items_mine_first ./internal/ticket TestSnapshotMyItemsFirst
+fail sqlite snapshot_since ./internal/ticket TestSnapshotSinceSeq
+fail postgres snapshot_since ./internal/ticket TestSnapshotSinceSeq
+fail sqlite snapshot_others_items ./internal/ticket TestSnapshotOthersItems
+fail postgres snapshot_others_items ./internal/ticket TestSnapshotOthersItems
+fail sqlite awaits_human_leaves_arcs ./internal/ticket TestTicketWorkflowEditsLeaveArcs
+fail postgres awaits_human_leaves_arcs ./internal/ticket TestTicketWorkflowEditsLeaveArcs
+fail sqlite remap_leaves_arcs ./internal/ticket TestTicketWorkflowEditsLeaveArcs
+fail postgres remap_leaves_arcs ./internal/ticket TestTicketWorkflowEditsLeaveArcs
+fail sqlite occupied_leaves_arcs ./internal/ticket TestTicketWorkflowEditsLeaveArcs
+fail postgres occupied_leaves_arcs ./internal/ticket TestTicketWorkflowEditsLeaveArcs
+fail sqlite ref_reads_own_workflow ./internal/ticket TestWaitOnDroppedArcClosed
+fail postgres ref_reads_own_workflow ./internal/ticket TestWaitOnDroppedArcClosed
+fail sqlite audience_arcs_approvers ./internal/ticket TestArcApprovalAddressedToApprovers
+fail postgres audience_arcs_approvers ./internal/ticket TestArcApprovalAddressedToApprovers
+#
+# The focus's claim check (arcs plan, sections 2 and 4), each refusal's
+# guard in internal/focus.
+fail sqlite arc_paused_refuses ./internal/ticket TestClaimUnderPausedArc
+fail postgres arc_paused_refuses ./internal/ticket TestClaimUnderPausedArc
+fail sqlite sent_back_holds ./internal/ticket TestSendBackToShapingHolds
+fail postgres sent_back_holds ./internal/ticket TestSendBackToShapingHolds
+fail sqlite sent_back_holds ./internal/ticket TestNeverApprovedHolds
+fail postgres sent_back_holds ./internal/ticket TestNeverApprovedHolds
+fail sqlite arc_paused_refuses ./internal/ticket TestTakeoverUnderPausedArc
+fail postgres arc_paused_refuses ./internal/ticket TestTakeoverUnderPausedArc
+fail sqlite ready_only_now ./internal/ticket TestClaimOutsideNow
+fail postgres ready_only_now ./internal/ticket TestClaimOutsideNow
+fail sqlite ready_only_now ./internal/ticket TestReadyOnlyNow
+fail postgres ready_only_now ./internal/ticket TestReadyOnlyNow
+fail sqlite arc_paused_refuses ./internal/ticket TestReadyOnlyNow
+fail postgres arc_paused_refuses ./internal/ticket TestReadyOnlyNow
+fail sqlite arc_full ./internal/ticket TestAtMostFull
+fail postgres arc_full ./internal/ticket TestAtMostFull
+fail sqlite arc_minimum ./internal/ticket TestAtLeastReserves
+fail postgres arc_minimum ./internal/ticket TestAtLeastReserves
+fail sqlite arc_minimum ./internal/ticket TestPlannerFixCallWithoutRefusedClaim
+fail postgres arc_minimum ./internal/ticket TestPlannerFixCallWithoutRefusedClaim
+fail sqlite pause_notice ./internal/ticket TestPauseNotifiesHolders
+fail postgres pause_notice ./internal/ticket TestPauseNotifiesHolders
+fail sqlite sent_back_notice ./internal/ticket TestSendBackNotifiesHolders
+fail postgres sent_back_notice ./internal/ticket TestSendBackNotifiesHolders
+fail sqlite child_before_plan ./internal/ticket TestChildBeforeApprovalFlagged
+fail postgres child_before_plan ./internal/ticket TestChildBeforeApprovalFlagged
+fail sqlite arc_approval_on_person ./internal/ticket TestRollupApprovalWaitsOnAPerson
+fail postgres arc_approval_on_person ./internal/ticket TestRollupApprovalWaitsOnAPerson
+# R410: a person's since_seen on an arc.
+fail sqlite arc_since_seen ./internal/ticket TestArcSinceSeen
+fail postgres arc_since_seen ./internal/ticket TestArcSinceSeen
+#
+# Slice 3's reference fields and the sets (R208).
+fail sqlite required_one_of ./internal/ticket TestDoneTakesMergeOrResult
+fail postgres required_one_of ./internal/ticket TestDoneTakesMergeOrResult
+fail sqlite reference_form ./internal/ticket TestReferenceFieldForms
+fail postgres reference_form ./internal/ticket TestReferenceFieldForms
+fail sqlite reference_lookup ./internal/ticket TestReferenceLookedUp
+fail postgres reference_lookup ./internal/ticket TestReferenceLookedUp
+
+# R208: the sets apply beyond the move.
+fail sqlite fields_missing_one_of ./internal/ticket TestSetsApplyBeyondTheMove
+fail postgres fields_missing_one_of ./internal/ticket TestSetsApplyBeyondTheMove
+fail sqlite initial_one_of ./internal/ticket TestSetsApplyBeyondTheMove
+fail postgres initial_one_of ./internal/ticket TestSetsApplyBeyondTheMove
+fail sqlite stay_filled_one_of ./internal/ticket TestSetsApplyBeyondTheMove
+fail postgres stay_filled_one_of ./internal/ticket TestSetsApplyBeyondTheMove
+# R243: question is a built-in label, accepted where the config declares
+# no such label.
+fail sqlite label_question ./internal/ticket TestUndeclaredLabelRefused
+fail postgres label_question ./internal/ticket TestUndeclaredLabelRefused
+
+# Design documents (design-docs plan, sections 3 and 4; R316; R323): the
+# design type's one-state workflow (declared in internal/workflow), and
+# ticket.create and ticket.update refusing the design type.
+fail sqlite design_one_state ./internal/ticket TestDesignOneState
+fail postgres design_one_state ./internal/ticket TestDesignOneState
+fail sqlite doc_type_create ./internal/ticket TestDocTypeNotCreatable
+fail postgres doc_type_create ./internal/ticket TestDocTypeNotCreatable
+fail sqlite doc_type_create ./internal/ticket TestDocTypeNotChangeable
+fail postgres doc_type_create ./internal/ticket TestDocTypeNotChangeable
+
+# R323, R327: InStates judges a document in the design workflow's one state,
+# so a ticket workflow's state of the same name never matches it.
+fail sqlite states_leave_docs ./internal/ticket TestInStatesLeavesDocs
+fail postgres states_leave_docs ./internal/ticket TestInStatesLeavesDocs
+fail sqlite states_leave_docs ./internal/ticket TestReviewRowsLeaveDocs
+fail postgres states_leave_docs ./internal/ticket TestReviewRowsLeaveDocs
+fail sqlite states_leave_docs ./internal/ticket TestColumnWIPLeavesDocs
+fail postgres states_leave_docs ./internal/ticket TestColumnWIPLeavesDocs
+
+# R327, R331: no path makes a document a parent or a child: link.add's
+# child-of and parent-of with a document at either end, and ticket.create
+# naming one as its parent.
+fail sqlite doc_no_parent ./internal/ticket TestDocNeverParent
+fail postgres doc_no_parent ./internal/ticket TestDocNeverParent
+
+# BAT-148: an arc's pictures, their caps and shape, the arc's own image
+# attachments, and a person at the arcs permission's edit.
+fail sqlite arc_pictures_shape ./internal/ticket TestArcPictures
+fail postgres arc_pictures_shape ./internal/ticket TestArcPictures
+fail sqlite arc_pictures_own ./internal/ticket TestArcPictures
+fail postgres arc_pictures_own ./internal/ticket TestArcPictures
+fail sqlite arc_pictures_edit ./internal/ticket TestArcPictures
+fail postgres arc_pictures_edit ./internal/ticket TestArcPictures
+fail sqlite arc_pictures_by_update ./internal/ticket TestArcPictures
+fail postgres arc_pictures_by_update ./internal/ticket TestArcPictures
+fail sqlite arc_pictures_found ./internal/ticket TestArcPictures
+fail postgres arc_pictures_found ./internal/ticket TestArcPictures
+fail sqlite arc_pictures_no_page ./internal/ticket TestArcPicturesLeavePages
+fail postgres arc_pictures_no_page ./internal/ticket TestArcPicturesLeavePages
+
+# R323: a state map moves no document (remap.go declares the guard;
+# internal/workspace's config.change test drives it).
+fail sqlite remap_leaves_docs ./internal/workspace TestDocsLeftOutOfStateRemaps
+fail postgres remap_leaves_docs ./internal/workspace TestDocsLeftOutOfStateRemaps
+
+# A ticket's step is one of its own arc's, the nearest above it, on
+# ticket.update (BAT-183) and at creation (R238).
+fail sqlite from_item_arc ./internal/ticket TestFromItemMoveOwnArc
+fail postgres from_item_arc ./internal/ticket TestFromItemMoveOwnArc
+fail sqlite from_item_arc ./internal/ticket TestArcNoGosAndFromItem
+fail postgres from_item_arc ./internal/ticket TestArcNoGosAndFromItem
+
+# R405: a write of fields.from_item alone moves a held ticket between its
+# arc's steps for whoever may edit the plan's steps: the arc's lease, or
+# the step it moves onto by item.update's rule.
+fail sqlite step_lease ./internal/ticket TestStepMoveByArcWriter
+fail postgres step_lease ./internal/ticket TestStepMoveByArcWriter
+fail sqlite step_owner ./internal/ticket TestStepMoveByStepOwner
+fail postgres step_owner ./internal/ticket TestStepMoveByStepOwner
+
+# R408 part 3: a steps_without_tickets row's id sorts by its count, so an
+# acknowledged arc's line comes back when the count rises past 9.
+fail none check_steps_count ./internal/ticket TestStepsRowOrder
+
+# R408: item.make_tickets leaves a step that has a ticket, whoever made it,
+# so a second call makes none.
+fail sqlite make_tickets_once ./internal/ticket TestMakeTicketsFromSteps
+fail postgres make_tickets_once ./internal/ticket TestMakeTicketsFromSteps
+
+fail sqlite arc_step_checks ./internal/ticket TestArcPlanChecks
+fail postgres arc_step_checks ./internal/ticket TestArcPlanChecks
+fail none arc_step_checks ./internal/ticket TestStepWarningsRule
+fail sqlite arc_plan_checks ./internal/ticket TestArcPlanChecks
+fail postgres arc_plan_checks ./internal/ticket TestArcPlanChecks
+fail sqlite arc_step_refuse ./internal/ticket TestArcPlanChecks
+fail postgres arc_step_refuse ./internal/ticket TestArcPlanChecks
+fail sqlite from_item_open ./internal/ticket TestFromItemStepClosed
+fail postgres from_item_open ./internal/ticket TestFromItemStepClosed
+fail sqlite from_item_arc_closed ./internal/ticket TestFromItemArcClosed
+fail postgres from_item_arc_closed ./internal/ticket TestFromItemArcClosed
+
+# The find step (find-step plan, appendix B). 1c: the find check.
+fail sqlite dup_require_review ./internal/ticket TestCreateNeedsReview
+fail postgres dup_require_review ./internal/ticket TestCreateNeedsReview
+fail sqlite dup_names_strong ./internal/ticket TestCreateNeedsReview
+fail postgres dup_names_strong ./internal/ticket TestCreateNeedsReview
+fail sqlite dup_refusal_passable ./internal/ticket TestRefusalPassable
+fail postgres dup_refusal_passable ./internal/ticket TestRefusalPassable
+fail none dup_refusal_one_cut ./internal/ticket TestRefusalOneCandidateCut
+fail sqlite dup_refusal_recorded ./internal/ticket TestRefusalRecorded
+fail postgres dup_refusal_recorded ./internal/ticket TestRefusalRecorded
+fail sqlite dup_lock_rescore ./internal/ticket TestDuplicateRace
+fail postgres dup_lock_rescore ./internal/ticket TestDuplicateRace
+fail sqlite dup_tiers ./internal/ticket TestDupWarnings
+fail postgres dup_tiers ./internal/ticket TestDupWarnings
+fail sqlite dup_warn_recorded ./internal/ticket TestDupWarnings
+fail postgres dup_warn_recorded ./internal/ticket TestDupWarnings
+fail sqlite dup_own_rule ./internal/ticket TestDupWarnings
+fail postgres dup_own_rule ./internal/ticket TestDupWarnings
+fail sqlite signals_lint ./internal/ticket TestSignalsLinted
+fail postgres signals_lint ./internal/ticket TestSignalsLinted
+fail sqlite dup_add_report ./internal/ticket TestAddReport
+fail postgres dup_add_report ./internal/ticket TestAddReport
+fail sqlite add_report_open_only ./internal/ticket TestAddReport
+fail postgres add_report_open_only ./internal/ticket TestAddReport
+fail sqlite dup_humans ./internal/ticket TestDupExemptions
+fail postgres dup_humans ./internal/ticket TestDupExemptions
+fail sqlite dup_exempt_parent ./internal/ticket TestDupExemptions
+fail postgres dup_exempt_parent ./internal/ticket TestDupExemptions
+# 2b: the fixed_by Check row.
+fail sqlite check_fixed_by ./internal/ticket TestFixedBy
+fail postgres check_fixed_by ./internal/ticket TestFixedBy
+
+# The readability step (R465, R472): the arcs a read's rows name, with their steps.
+fail sqlite arc_briefs_steps ./internal/ticket TestArcBriefsSteps
+fail postgres arc_briefs_steps ./internal/ticket TestArcBriefsSteps
+fail sqlite arc_briefs_parent ./internal/ticket TestArcBriefsParent
+fail postgres arc_briefs_parent ./internal/ticket TestArcBriefsParent
+fail sqlite board_arcs ./internal/ticket TestBoardArcs
+fail postgres board_arcs ./internal/ticket TestBoardArcs
+
+# Shape this by an agent (BAT-D32): only where agents_may_shape is on, only
+# at the arcs permission's edit level or above, and only Idea to To shape.
+fail sqlite agents_shape_switch ./internal/ticket TestAgentShapesWhereOn
+fail postgres agents_shape_switch ./internal/ticket TestAgentShapesWhereOn
+fail sqlite agents_shape_level ./internal/ticket TestAgentShapesWhereOn
+fail postgres agents_shape_level ./internal/ticket TestAgentShapesWhereOn
+fail sqlite agents_shape_move_only ./internal/ticket TestAgentShapesWhereOn
+fail postgres agents_shape_move_only ./internal/ticket TestAgentShapesWhereOn
+
+# arcs.move (BAT-231, BAT-D32): many arcs' moves in one command, each as
+# if made alone; an approval unticks moves in skip, which only narrows.
+fail sqlite arcs_move_skip ./internal/proposal TestArcsMoveProposal
+fail postgres arcs_move_skip ./internal/proposal TestArcsMoveProposal
+fail sqlite arcs_move_skip_listed ./internal/proposal TestArcsMoveProposal
+fail postgres arcs_move_skip_listed ./internal/proposal TestArcsMoveProposal
+fail sqlite arcs_move_each ./internal/proposal TestArcsMoveProposal
+fail postgres arcs_move_each ./internal/proposal TestArcsMoveProposal
+fail sqlite arcs_move_arcs_only ./internal/proposal TestArcsMoveProposal
+fail postgres arcs_move_arcs_only ./internal/proposal TestArcsMoveProposal
+fail sqlite arcs_move_outcome ./internal/proposal TestArcsMoveProposal
+fail postgres arcs_move_outcome ./internal/proposal TestArcsMoveProposal
+# Automatic assignment (BAT-225): assign auto on ticket.create and its
+# record.
+fail sqlite assign_recheck ./internal/apitest TestAssignCreateRecheck
+fail postgres assign_recheck ./internal/apitest TestAssignCreateRecheck
+fail none assign_alone ./internal/apitest TestAssignCreateAlone
+fail none assign_human_only ./internal/apitest TestAssignCreateHumanOnly
+fail sqlite assign_ready ./internal/apitest TestAssignCreateReady
+fail postgres assign_ready ./internal/apitest TestAssignCreateReady
+fail sqlite assign_clears ./internal/apitest TestAssignCreateCleared
+fail postgres assign_clears ./internal/apitest TestAssignCreateCleared
+# assign auto's request to the assign.unsure_to role (step 2).
+fail sqlite assign_request ./internal/apitest TestAssignRequest
+fail postgres assign_request ./internal/apitest TestAssignRequest
+fail sqlite assign_request_closes ./internal/apitest TestAssignRequest
+fail postgres assign_request_closes ./internal/apitest TestAssignRequest
+fail sqlite assign_request_closes ./internal/apitest TestAssignRequestClaim
+fail postgres assign_request_closes ./internal/apitest TestAssignRequestClaim
+fail none assign_request_human_only ./internal/apitest TestAssignRequestNotWhen
+fail sqlite assign_request ./internal/apitest TestAssignRequestReasons
+fail postgres assign_request ./internal/apitest TestAssignRequestReasons
+fail none assign_request_self ./internal/apitest TestAssignRequestSelf
+fail none assign_request_human_only_pick ./internal/apitest TestAssignRequestNotWhen
+fail sqlite assign_request_away ./internal/apitest TestAssignRequestHoldersAway
+fail postgres assign_request_away ./internal/apitest TestAssignRequestHoldersAway
+fail sqlite assign_ready_move ./internal/ticket TestAssignAutoReadyMove
+fail postgres assign_ready_move ./internal/ticket TestAssignAutoReadyMove
+fail sqlite assign_ready_move ./internal/ticket TestAssignAutoArc
+fail sqlite row_creator ./internal/ticket TestListCreatedBy
+fail postgres row_creator ./internal/ticket TestListCreatedBy
+fail sqlite created_by_filter ./internal/ticket TestListCreatedBy
+fail postgres created_by_filter ./internal/ticket TestListCreatedBy
+fail sqlite created_by_filter ./internal/proposal TestProposedMoveKeepsFiler
+fail postgres created_by_filter ./internal/proposal TestProposedMoveKeepsFiler
+fail sqlite status_category ./internal/ticket TestListStatus
+fail postgres status_category ./internal/ticket TestListStatus
+fail sqlite row_creator ./internal/ticket TestArcRowsNameFiler
+fail postgres row_creator ./internal/ticket TestArcRowsNameFiler
+
+# A coordinator acts for people only where the act's own power is on
+# (BAT-D39 C, D41, D47): an arc's move needs the arcs permission at edit,
+# an opened move sets only its own people-only fields, each confirmation
+# needs its own power, and a move's role is passed only under pass_roles;
+# each opened move is marked.
+fail sqlite coord_arc_level ./internal/ticket TestCoordinatorMoves
+fail postgres coord_arc_level ./internal/ticket TestCoordinatorMoves
+fail sqlite coord_move_fields ./internal/ticket TestCoordinatorMoves
+fail postgres coord_move_fields ./internal/ticket TestCoordinatorMoves
+fail sqlite coord_guard_record ./internal/ticket TestCoordinatorMoves
+fail postgres coord_guard_record ./internal/ticket TestCoordinatorMoves
+fail sqlite coord_roles ./internal/ticket TestCoordinatorMoves
+fail postgres coord_roles ./internal/ticket TestCoordinatorMoves
+fail sqlite coord_mark ./internal/ticket TestCoordinatorMoves
+fail postgres coord_mark ./internal/ticket TestCoordinatorMoves
+fail sqlite coord_named ./internal/ticket TestCoordinatorMoves
+fail postgres coord_named ./internal/ticket TestCoordinatorMoves
+# Only an agent is a coordinator: a person's CLI session acting with a
+# named role stays refused.
+fail sqlite coord_switch ./internal/ticket TestCoordinatorIsAnAgent
+fail postgres coord_switch ./internal/ticket TestCoordinatorIsAnAgent
+# Cancelling a wait, closing an external wait and breaking a claim are
+# powers, off by default; each opened act is marked.
+fail sqlite coord_power_default ./internal/ticket TestCoordinatorUnblocks
+fail postgres coord_power_default ./internal/ticket TestCoordinatorUnblocks
+fail sqlite coord_power_off ./internal/ticket TestCoordinatorUnblocks
+fail postgres coord_power_off ./internal/ticket TestCoordinatorUnblocks
+fail sqlite coord_mark ./internal/ticket TestCoordinatorUnblocks
+fail postgres coord_mark ./internal/ticket TestCoordinatorUnblocks
+# Nothing opens where no coordinator is named, for an agent not named, or
+# for a named agent below the arcs permission's edit.
+fail sqlite coord_named ./internal/ticket TestCoordinatorNotOpened
+fail postgres coord_named ./internal/ticket TestCoordinatorNotOpened
+fail sqlite coord_arc_level ./internal/ticket TestCoordinatorNotOpened
+fail postgres coord_arc_level ./internal/ticket TestCoordinatorNotOpened
+# A coordinator at edit drops an arc out of plan review past arcs_approve
+# under close, marked; close off refuses it; approving the plan still
+# needs approve.
+fail sqlite coord_power_off ./internal/ticket TestCoordinatorArcApproval
+fail postgres coord_power_off ./internal/ticket TestCoordinatorArcApproval
+fail sqlite coord_mark ./internal/ticket TestCoordinatorArcApproval
+fail postgres coord_mark ./internal/ticket TestCoordinatorArcApproval
+fail sqlite arcs_agent_approve ./internal/ticket TestCoordinatorArcApproval
+fail postgres arcs_agent_approve ./internal/ticket TestCoordinatorArcApproval
+# On a people-only edge forward out of Plan review, a coordinator at edit
+# is refused approving the plan, needed approve; at edit and approve it
+# makes it, marked; the send back stays opened at edit.
+fail sqlite arcs_agent_approve ./internal/ticket TestCoordinatorArcApprovalEdge
+fail postgres arcs_agent_approve ./internal/ticket TestCoordinatorArcApprovalEdge
+fail sqlite coord_mark ./internal/ticket TestCoordinatorArcApprovalEdge
+fail postgres coord_mark ./internal/ticket TestCoordinatorArcApprovalEdge
+# A people-only field passes only on a move the setting opened, never on an
+# ordinary edge whose target requires it.
+fail sqlite floor_field ./internal/ticket TestCoordinatorFieldOnOpenedMove
+fail postgres floor_field ./internal/ticket TestCoordinatorFieldOnOpenedMove
+fail sqlite claim_opened_closed ./internal/ticket TestOpenedClaimBinds
+fail postgres claim_opened_closed ./internal/ticket TestOpenedClaimBinds
+
+# A coordinator approves or sends back a ticket it held or moved into
+# review, since the ticket last entered a ready state, only while own_work
+# is on (D44 B).
+fail sqlite coord_own_ticket ./internal/ticket TestCoordinatorOwnWorkTicket
+fail postgres coord_own_ticket ./internal/ticket TestCoordinatorOwnWorkTicket
+# Approve by review (BAT-249): the setting, the reviewer's independence,
+# the scope and its history, the window's newest verdict and revision, a
+# send back, and the approval wait satisfied, never cancelled.
+fail sqlite approve_by_review_off ./internal/ticket TestApproveByReviewOff
+fail postgres approve_by_review_off ./internal/ticket TestApproveByReviewOff
+fail sqlite approve_by_review_independent ./internal/ticket TestApproveByReview
+fail sqlite approve_by_review_wait_satisfied ./internal/ticket TestApproveByReview
+fail postgres approve_by_review_wait_satisfied ./internal/ticket TestApproveByReview
+fail sqlite approve_by_review_scope ./internal/ticket TestApproveByReviewScope
+fail sqlite approve_by_review_scope_history ./internal/ticket TestApproveByReviewScope
+fail sqlite approve_by_review_later_verdict ./internal/ticket TestApproveByReviewWindow
+fail sqlite approve_by_review_stale ./internal/ticket TestApproveByReviewWindow
+fail sqlite approve_by_review_send_back ./internal/ticket TestApproveByReviewSendBack
+fail sqlite approve_by_review_blocker ./internal/ticket TestApproveByReviewBlocker
+fail postgres approve_by_review_blocker ./internal/ticket TestApproveByReviewBlocker
+fail sqlite approve_by_review_waits ./internal/ticket TestApproveByReviewWaits
+fail postgres approve_by_review_waits ./internal/ticket TestApproveByReviewWaits
+fail sqlite approve_by_review_send_back ./internal/ticket TestApproveByReviewReject
+fail sqlite approve_by_review_edge_guards ./internal/ticket TestApproveByReviewEdgeGuards
+# A decision's answer closes the wait that held a READY review back.
+fail sqlite approve_by_review_waits ./internal/ticket TestApproveByReviewDecisionAnswer
+# A coordinator is judged as any agent: its READY on a ticket it worked approves nothing.
+fail sqlite approve_by_review_independent ./internal/ticket TestApproveByReviewCoordinator
+# An agent that held a claim since the work began and released it is not independent.
+fail sqlite approve_by_review_independent ./internal/ticket TestApproveByReviewReleasedClaim
+fail postgres approve_by_review_independent ./internal/ticket TestApproveByReviewReleasedClaim
+# An agent that worked an earlier round, or the first round before a reject and another's rework, is not independent.
+fail sqlite approve_by_review_independent ./internal/ticket TestApproveByReviewEarlierWorker
+fail postgres approve_by_review_independent ./internal/ticket TestApproveByReviewEarlierWorker

@@ -1,0 +1,1067 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decision pictures · Blend</title>
+<script src="switcher.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Nunito+Sans:ital,opsz,wght@0,6..12,400..900;1,6..12,400..600&display=swap">
+<link rel="stylesheet" href="palettes/a.css">
+<link rel="stylesheet" href="palettes/b.css">
+<link rel="stylesheet" href="palettes/c.css">
+<link rel="stylesheet" href="palettes/d.css">
+<link rel="stylesheet" href="palettes/f.css">
+<link rel="stylesheet" href="palettes/g.css">
+<link rel="stylesheet" href="palettes/warm.css">
+<link rel="stylesheet" href="blend.css">
+<link rel="stylesheet" href="slice-4.css">
+<meta name="description" content="Slice 4's pictures on decisions, on a decision's own page in the blend, as the owner chose them: what to look at with a picture on each look; each option's several pictures inside its card under a line, the same views in the same order; a picture open full size, with no way to answer; a question whose context holds pictures, answered with a comment and pictures of its own; the answer as kept; the raise form's pictures per option; and Decide's rows and the pictures that cannot show.">
+<style>
+  /* ---- The mock-up's own frame --------------------------------------------
+   * An intro, numbered views and notes under each: the system font, dashed
+   * edges; not Baton's.
+   */
+  .vis { max-width: 1000px; margin: 0 auto; padding: 24px 32px 96px; }
+  .mock-intro, .mock-cap, .mock-notes, .state-cap { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; letter-spacing: 0; }
+  .mock-intro { margin: 0 0 28px; padding: 10px 14px 12px; border: 1px dashed var(--border-strong); border-radius: 10px; font-size: 14px; line-height: 20px; color: var(--text-muted); }
+  .mock-intro h1 { margin: 0 0 2px; font-family: inherit; font-size: 16px; line-height: 22px; font-weight: 650; letter-spacing: 0; color: var(--text); }
+  .mock-intro p { margin: 0 0 6px; }
+  .mock-intro ol { display: grid; gap: 2px; margin: 0; padding-left: 20px; }
+  .mock-intro b, .mock-notes b { color: var(--text); font-weight: 600; }
+  .mock-cap { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; font-size: 15px; line-height: 22px; font-weight: 600; color: var(--text); }
+  .vnum { display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; border: 1px dashed var(--border-strong); border-radius: 50%; font-size: 12px; font-weight: 600; color: var(--text-muted); }
+  .view + .view { margin-top: 56px; padding-top: 32px; border-top: 1px dashed var(--border-strong); }
+  .mock-notes { margin: 20px 0 0; padding: 10px 14px 12px; border: 1px dashed var(--border-strong); border-radius: 10px; font-size: 13.5px; line-height: 20px; color: var(--text-muted); }
+  .mock-notes ul { display: grid; gap: 4px; margin: 0; padding-left: 18px; }
+  .mock-notes code { font-size: 12px; }
+  .state-cap { margin: 0 0 8px; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--text-muted); }
+  .state-cap b { color: var(--text); }
+  .stagebox { position: relative; height: 720px; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg); }
+  .behind { padding: 22px 28px; }
+  .scrim-in { position: absolute; inset: 0; background: var(--backdrop); }
+  .stagebox > .iview { position: absolute; inset: 28px 36px; }
+  .dpage-card { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+
+  /* ---- Look first, on 2c's tile ------------------------------------------
+   * 2c's looks, each a tile as 2c's round draws it (its kind, its label and
+   * the host parsed from the address, with where that host opens), with the
+   * look's picture (96 × 60) where 2c's tile has its kind's icon. The
+   * picture opens the viewer and the label the live page, so the tile is two
+   * targets, not one. These rules stay page-local; the built card takes
+   * 2c's tile and adds the picture.
+   */
+  .look { margin: 0 0 16px; }
+  .look-h { display: flex; align-items: baseline; gap: 8px; margin: 0 0 8px; font-size: 15px; line-height: 22px; font-weight: 800; letter-spacing: 0; }
+  .look-h .n { font-size: 13px; font-weight: 650; color: var(--text-muted); }
+  .ltiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+  .ltile { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; min-width: 0; padding: 8px 12px 8px 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+  .ltext { display: grid; gap: 2px; min-width: 0; }
+  .lkind { font-size: 12px; line-height: 16px; font-weight: 750; color: var(--text-muted); }
+  .ltitle { display: flex; align-items: flex-start; gap: 6px; width: fit-content; max-width: 100%; color: var(--text); font-size: 15px; line-height: 21px; font-weight: 800; text-decoration: none; }
+  .ltitle .lt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+  .ltitle .i { flex: none; margin-top: 3px; color: var(--text-muted); }
+  .ltitle:hover { color: var(--text); text-decoration: underline; }
+  .lwhere { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 10px; font-size: 13px; line-height: 18px; color: var(--text-muted); overflow-wrap: anywhere; }
+  .host { font-family: var(--mono); font-size: 12.5px; font-weight: 500; color: var(--text); }
+  .ltile .pic-shot { gap: 0; }
+
+  /* The raise form (look-step-layouts.md's Raise a decision), with pictures. */
+  .rform { display: grid; gap: 18px; max-width: 720px; }
+  .rform .titlebar { margin: 0; }
+  .rform .titlebar p { flex-basis: 100%; margin: 0; font-size: var(--text-sm); color: var(--text-muted); }
+  .ropt-set { display: grid; gap: 10px; margin: 0; padding: 0; border: 0; min-width: 0; }
+  .ropt-set > legend { margin-bottom: 8px; padding: 0; font-size: 15px; line-height: 22px; font-weight: 700; }
+  .ropt { display: grid; gap: 12px; padding: 14px; border-radius: var(--radius); background: var(--surface-2); }
+  .ropt-head { display: flex; align-items: center; gap: 8px; }
+  .ropt-head .mark { box-shadow: inset 0 0 0 1.5px var(--border-strong); }
+  .ropt-head .end { margin-left: auto; display: flex; gap: 4px; }
+  .ropt .pics { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--border); }
+  .ropt .pics > .lbl { font-size: var(--text-sm); font-weight: 700; }
+  .ropt .pic-strip { margin: 0; padding: 0; gap: 12px; flex-wrap: wrap; overflow: visible; }
+  .ropt .upchips { padding: 0; border: 0; }
+  .rsec { display: grid; gap: 14px; padding-top: 16px; border-top: 1px solid var(--border); }
+  .rsec > h2 { font-size: var(--text-lg); }
+  .look-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto; align-items: end; gap: 10px; }
+  /* Blocks and About tickets side by side, as 2c's round draws them. */
+  .pick-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 16px; }
+  .rfoot { display: flex; justify-content: flex-end; gap: 8px; padding-top: 14px; border-top: 1px solid var(--border); }
+  .ans-pics { display: grid; gap: 8px; margin-top: 10px; }
+  .ans-pics .lbl-row { display: flex; align-items: center; gap: 10px; font-size: var(--text-sm); color: var(--text-muted); }
+  .ans-pics .lbl-row b { color: var(--text); font-weight: 700; }
+  .ans-pics .pic-strip { margin: 0; padding: 0; overflow: visible; flex-wrap: wrap; }
+  .quote .pic-strip { margin: 8px 0 2px; padding: 0; overflow: visible; flex-wrap: wrap; }
+  .facts-h { margin: 28px 0 10px; font-size: var(--text-lg); line-height: 24px; font-weight: 750; }
+  .qrow-pics { display: inline-flex; align-items: center; gap: 6px; }
+  @media (max-width: 699px) {
+    .vis { padding: 16px 16px 40px; }
+    .stagebox { height: 780px; border-radius: var(--radius); }
+    .stagebox > .iview { inset: 0; border: 0; border-radius: 0; }
+    .behind { padding: 16px; }
+    .look-row { grid-template-columns: minmax(0, 1fr); }
+    .pick-row { grid-template-columns: minmax(0, 1fr); }
+    .ltiles { grid-template-columns: minmax(0, 1fr); }
+    /* 44-pixel targets on a phone: a look's label, an entry's key. */
+    .ltitle { min-height: 44px; align-items: center; }
+    .ehead a.key { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin: -11px 0; }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-logo" viewBox="0 0 16 16"><path d="M5 11l6.5-6.5" style="stroke-width:2.2"/><circle cx="4.6" cy="11.4" r="1.5" style="fill:currentColor;stroke:none"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+    <symbol id="i-check" viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7"/></symbol>
+    <symbol id="i-warning" viewBox="0 0 16 16"><path d="M8 2l6.5 11.5h-13z"/><path d="M8 6.5v3M8 11.5v.01"/></symbol>
+    <symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 7.5v3.5M8 5v.01"/></symbol>
+    <symbol id="i-help" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M6.3 6.2a1.8 1.8 0 1 1 2.4 1.7c-.5.2-.7.6-.7 1.1v.3M8 11.5v.01"/></symbol>
+    <symbol id="i-question" viewBox="0 0 16 16"><path d="M2.5 4A1.5 1.5 0 0 1 4 2.5h8A1.5 1.5 0 0 1 13.5 4v6a1.5 1.5 0 0 1-1.5 1.5H7L4 14v-2.5A1.5 1.5 0 0 1 2.5 10z"/><path d="M6.7 5.6a1.4 1.4 0 0 1 2.7.5c0 .9-1.4 1-1.4 1.9M8 9.4v.01"/></symbol>
+    <symbol id="i-user" viewBox="0 0 16 16"><circle cx="8" cy="5.5" r="2.5"/><path d="M3 13.5c.8-2.5 2.7-3.5 5-3.5s4.2 1 5 3.5"/></symbol>
+    <symbol id="i-agent" viewBox="0 0 16 16"><rect x="3" y="5" width="10" height="8" rx="2"/><path d="M8 2.5V5M6 9h.01M10 9h.01"/></symbol>
+    <symbol id="i-host" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="8" rx="1.2"/><path d="M5.5 14h5M8 11v3"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 16 16"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 16 16"><path d="M6 3.5l4.5 4.5L6 12.5"/></symbol>
+    <symbol id="i-chev-down" viewBox="0 0 16 16"><path d="M3.5 6l4.5 4.5L12.5 6"/></symbol>
+    <symbol id="i-chev-up" viewBox="0 0 16 16"><path d="M3.5 10l4.5-4.5 4.5 4.5"/></symbol>
+    <symbol id="i-updown" viewBox="0 0 16 16"><path d="M5 6l3-3 3 3M5 10l3 3 3-3"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></symbol>
+    <symbol id="i-fork" viewBox="0 0 16 16"><path d="M8 14V9L4 4.5M8 9l4-4.5M4 4.5h2.5M4 4.5V7M12 4.5H9.5M12 4.5V7"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 16 16"><path d="M6 4v8M10 4v8"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 16 16"><path d="M10.5 2.5l3 3L6 13H3v-3z"/></symbol>
+    <symbol id="i-dots" viewBox="0 0 16 16"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01" stroke-width="2.4"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 16 16"><path d="M2.5 3.5h11L9.5 8.5v4l-3 1v-5z"/></symbol>
+    <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/></symbol>
+    <symbol id="i-note" viewBox="0 0 16 16"><path d="M4 2.5h5.5l3 3v8H4z"/><path d="M6.5 8h4M6.5 10.5h3"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 16 16"><path d="M3.5 14V2.5M3.5 3h8l-1.5 3 1.5 3h-8"/></symbol>
+    <symbol id="i-reply" viewBox="0 0 16 16"><path d="M6.5 4L3 7.5 6.5 11"/><path d="M3 7.5h6.5a3.5 3.5 0 0 1 3.5 3.5v1.5"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 16 16"><path d="M8 2l5 2v4c0 3-2.2 5-5 6-2.8-1-5-3-5-6V4z"/><path d="M5.8 8.2l1.6 1.6 3-3.2"/></symbol>
+    <symbol id="i-handoff" viewBox="0 0 16 16"><path d="M2.5 8h8M7.5 5l3 3-3 3M13.5 3v10"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 16 16"><path d="M5.5 3.5l-3 3 3 3"/><path d="M2.5 6.5h7a3.5 3.5 0 0 1 0 7H7"/></symbol>
+    <symbol id="i-close" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
+    <symbol id="i-link" viewBox="0 0 16 16"><path d="M7 9a3 3 0 0 0 4.2 0l2-2A3 3 0 0 0 9 2.8l-.8.8"/><path d="M9 7a3 3 0 0 0-4.2 0l-2 2A3 3 0 0 0 7 13.2l.8-.8"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 16 16"><rect x="2" y="3.5" width="12" height="9" rx="1.5"/><path d="M2.5 4.5L8 9l5.5-4.5"/></symbol>
+    <symbol id="i-star" viewBox="0 0 16 16"><path d="M8 2.2l1.8 3.7 4 .6-2.9 2.8.7 4L8 11.4l-3.6 1.9.7-4L2.2 6.5l4-.6z"/></symbol>
+    <symbol id="i-open" viewBox="0 0 16 16"><path d="M9 2.5h4.5V7M13.5 2.5L7.5 8.5"/><path d="M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 16 16"><path d="M2.5 5.5h10M10 3l2.5 2.5L10 8M13.5 10.5h-10M6 8l-2.5 2.5L6 13"/></symbol>
+    <symbol id="s-backlog" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 1.6"/></symbol>
+    <symbol id="s-ready" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="s-active" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 1.5A4.5 4.5 0 0 1 6 10.5z" fill="currentColor"/></symbol>
+    <symbol id="s-review" viewBox="0 0 12 12"><path d="M6 1.2l4.8 4.8L6 10.8 1.2 6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M6 3.8L8.2 6 6 8.2 3.8 6z" fill="currentColor"/></symbol>
+    <symbol id="s-done" viewBox="0 0 12 12"><circle cx="6" cy="6" r="5" fill="currentColor"/><path d="M3.6 6.2l1.6 1.6 3.2-3.4" fill="none" style="stroke:var(--surface)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="s-closed" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3 9L9 3" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="p-urgent" viewBox="0 0 12 12"><g fill="currentColor"><rect x="1" y="9" width="2" height="2" rx=".5"/><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5"/></g></symbol>
+    <symbol id="p-high" viewBox="0 0 12 12"><g fill="currentColor"><rect x="1" y="9" width="2" height="2" rx=".5"/><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/></g><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5" style="fill:var(--border)"/></symbol>
+    <symbol id="p-normal" viewBox="0 0 12 12"><g fill="currentColor"><rect x="1" y="9" width="2" height="2" rx=".5"/><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/></g><g style="fill:var(--border)"><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5"/></g></symbol>
+    <symbol id="p-low" viewBox="0 0 12 12"><rect x="1" y="9" width="2" height="2" rx=".5" fill="currentColor"/><g style="fill:var(--border)"><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5"/></g></symbol>
+    <symbol id="i-expand" viewBox="0 0 16 16"><path d="M9.5 2.5h4v4M13.5 2.5L9.2 6.8M6.5 13.5h-4v-4M2.5 13.5l4.3-4.3"/></symbol>
+    <symbol id="i-layout" viewBox="0 0 16 16"><rect x="2" y="2.5" width="12" height="11" rx="1.5"/><path d="M2 5.5h12M6.5 5.5v8"/></symbol>
+    <symbol id="i-chev-left" viewBox="0 0 16 16"><path d="M10 3.5L5.5 8l4.5 4.5"/></symbol>
+    <symbol id="i-image" viewBox="0 0 16 16"><rect x="2.5" y="3" width="11" height="10" rx="1.5"/><circle cx="6" cy="6.5" r="1.2"/><path d="M3 12l3.5-3.5 2.5 2.5 1.5-1.5 2.5 2.5"/></symbol>
+    <symbol id="i-file" viewBox="0 0 16 16"><path d="M4 2.5h5.5l3 3v8H4z"/><path d="M9.5 2.5v3h3"/></symbol>
+    <symbol id="i-clip" viewBox="0 0 16 16"><path d="M11.5 6.5l-4.6 4.6a1.6 1.6 0 0 1-2.3-2.3l5.1-5.1a2.9 2.9 0 0 1 4.1 4.1l-5.3 5.3a4.2 4.2 0 0 1-5.9-5.9L7 2.8"/></symbol>
+    <symbol id="i-archive" viewBox="0 0 16 16"><rect x="2.5" y="3" width="11" height="3" rx="1"/><path d="M3.5 6v6.5a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1V6M6.5 8.5h3"/></symbol>
+    <symbol id="i-ban" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M4.2 11.8l7.6-7.6"/></symbol>
+    <symbol id="i-scan" viewBox="0 0 16 16"><path d="M2.5 5.5v-2h2M11.5 3.5h2v2M13.5 10.5v2h-2M4.5 12.5h-2v-2M4.5 8h7"/></symbol>
+    <symbol id="i-eraser" viewBox="0 0 16 16"><path d="M9.5 3l4 4-6 6H4l-1.5-1.5a1 1 0 0 1 0-1.4z"/><path d="M6.5 6l4 4M7.5 13h6"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 16 16"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.2a1 1 0 0 0 1 .8h3.8a1 1 0 0 0 1-.8l.6-8.2"/></symbol>
+    <!-- The pictures. Each stands for a screenshot the asker attaches (slice 4):
+         a shop's checkout from the mock-up pages, drawn as a wireframe in the
+         palette's tokens so the mock-up holds in every palette and theme. A
+         real screenshot is shown as it was taken. -->
+    <symbol id="pic-a" viewBox="0 0 320 200">
+      <rect width="320" height="200" style="fill:var(--surface)"/>
+      <rect width="320" height="24" style="fill:var(--surface-2)"/>
+      <rect x="14" y="9" width="36" height="6" rx="3" style="fill:var(--text-faint)"/>
+      <rect x="250" y="9" width="24" height="6" rx="3" style="fill:var(--border-strong)"/>
+      <rect x="282" y="9" width="24" height="6" rx="3" style="fill:var(--border-strong)"/>
+      <circle cx="20" cy="38" r="4" style="fill:var(--border-strong)"/>
+      <rect x="28" y="35.5" width="36" height="5" rx="2.5" style="fill:var(--border-strong)"/>
+      <circle cx="80" cy="38" r="4" style="fill:var(--text-muted)"/>
+      <rect x="88" y="35.5" width="36" height="5" rx="2.5" style="fill:var(--text-muted)"/>
+      <rect x="16" y="52" width="64" height="8" rx="3" style="fill:var(--text-muted)"/>
+      <rect x="16.5" y="66.5" width="179" height="18" rx="4" style="fill:none;stroke:var(--border-strong)"/>
+      <rect x="16.5" y="90.5" width="86" height="18" rx="4" style="fill:none;stroke:var(--border-strong)"/>
+      <rect x="109.5" y="90.5" width="86" height="18" rx="4" style="fill:none;stroke:var(--border-strong)"/>
+      <rect x="16" y="118" width="46" height="5" rx="2.5" style="fill:var(--text-muted)"/>
+      <rect x="16.75" y="127.75" width="128.5" height="18.5" rx="4" style="fill:none;stroke:var(--text);stroke-width:1.5"/>
+      <rect x="24" y="134.5" width="56" height="5" rx="2.5" style="fill:var(--border)"/>
+      <rect x="150" y="127" width="46" height="20" rx="4" style="fill:var(--surface-3)"/>
+      <rect x="160" y="134.5" width="26" height="5" rx="2.5" style="fill:var(--text-muted)"/>
+      <rect x="16" y="162" width="180" height="22" rx="5" style="fill:var(--text-muted)"/>
+      <rect x="88" y="170.5" width="36" height="5" rx="2.5" style="fill:var(--surface)"/>
+      <rect x="210" y="34" width="96" height="150" rx="6" style="fill:var(--surface-2)"/>
+      <rect x="220" y="46" width="16" height="16" rx="3" style="fill:var(--surface-3)"/>
+      <rect x="242" y="48" width="44" height="5" rx="2.5" style="fill:var(--border-strong)"/>
+      <rect x="242" y="57" width="26" height="4" rx="2" style="fill:var(--text-faint)"/>
+      <rect x="220" y="70" width="16" height="16" rx="3" style="fill:var(--surface-3)"/>
+      <rect x="242" y="72" width="38" height="5" rx="2.5" style="fill:var(--border-strong)"/>
+      <rect x="242" y="81" width="22" height="4" rx="2" style="fill:var(--text-faint)"/>
+      <path d="M220 96.5h76" style="stroke:var(--border)"/>
+      <rect x="220" y="105" width="30" height="4" rx="2" style="fill:var(--text-faint)"/>
+      <rect x="276" y="105" width="20" height="4" rx="2" style="fill:var(--text-faint)"/>
+      <rect x="220.5" y="117.5" width="52" height="15" rx="3.5" style="fill:none;stroke:var(--border-strong)"/>
+      <rect x="277" y="117" width="19" height="16" rx="3.5" style="fill:var(--surface-3)"/>
+      <path d="M220 144.5h76" style="stroke:var(--border)"/>
+      <rect x="220" y="155" width="28" height="6" rx="3" style="fill:var(--text-muted)"/>
+      <rect x="268" y="155" width="28" height="6" rx="3" style="fill:var(--text)"/>
+    </symbol>
+    <symbol id="pic-b" viewBox="0 0 320 200">
+      <rect width="320" height="200" style="fill:var(--surface)"/>
+      <rect width="320" height="24" style="fill:var(--surface-2)"/>
+      <rect x="14" y="9" width="36" height="6" rx="3" style="fill:var(--text-faint)"/>
+      <rect x="250" y="9" width="24" height="6" rx="3" style="fill:var(--border-strong)"/>
+      <rect x="282" y="9" width="24" height="6" rx="3" style="fill:var(--border-strong)"/>
+      <circle cx="20" cy="38" r="4" style="fill:var(--border-strong)"/>
+      <rect x="28" y="35.5" width="36" height="5" rx="2.5" style="fill:var(--border-strong)"/>
+      <circle cx="80" cy="38" r="4" style="fill:var(--text-muted)"/>
+      <rect x="88" y="35.5" width="36" height="5" rx="2.5" style="fill:var(--text-muted)"/>
+      <rect x="16" y="52" width="64" height="8" rx="3" style="fill:var(--text-muted)"/>
+      <rect x="16.5" y="66.5" width="179" height="18" rx="4" style="fill:none;stroke:var(--border-strong)"/>
+      <rect x="16.5" y="90.5" width="86" height="18" rx="4" style="fill:none;stroke:var(--border-strong)"/>
+      <rect x="109.5" y="90.5" width="86" height="18" rx="4" style="fill:none;stroke:var(--border-strong)"/>
+      <rect x="16" y="124" width="180" height="22" rx="5" style="fill:var(--text-muted)"/>
+      <rect x="88" y="132.5" width="36" height="5" rx="2.5" style="fill:var(--surface)"/>
+      <rect x="16" y="158" width="110" height="4" rx="2" style="fill:var(--border)"/>
+      <rect x="210" y="34" width="96" height="150" rx="6" style="fill:var(--surface-2)"/>
+      <rect x="220" y="46" width="16" height="16" rx="3" style="fill:var(--surface-3)"/>
+      <rect x="242" y="48" width="44" height="5" rx="2.5" style="fill:var(--border-strong)"/>
+      <rect x="242" y="57" width="26" height="4" rx="2" style="fill:var(--text-faint)"/>
+      <rect x="220" y="70" width="16" height="16" rx="3" style="fill:var(--surface-3)"/>
+      <rect x="242" y="72" width="38" height="5" rx="2.5" style="fill:var(--border-strong)"/>
+      <rect x="242" y="81" width="22" height="4" rx="2" style="fill:var(--text-faint)"/>
+      <path d="M220 96.5h76" style="stroke:var(--border)"/>
+      <rect x="220" y="104" width="56" height="4.5" rx="2.25" style="fill:var(--text-muted)"/>
+      <rect x="220.75" y="112.75" width="52.5" height="18.5" rx="4" style="fill:none;stroke:var(--text);stroke-width:1.5"/>
+      <rect x="226" y="119.5" width="26" height="5" rx="2.5" style="fill:var(--border)"/>
+      <rect x="277" y="112" width="19" height="20" rx="4" style="fill:var(--surface-3)"/>
+      <rect x="220" y="142" width="30" height="4" rx="2" style="fill:var(--text-faint)"/>
+      <rect x="276" y="142" width="20" height="4" rx="2" style="fill:var(--text-faint)"/>
+      <path d="M220 154.5h76" style="stroke:var(--border)"/>
+      <rect x="220" y="164" width="28" height="6" rx="3" style="fill:var(--text-muted)"/>
+      <rect x="268" y="164" width="28" height="6" rx="3" style="fill:var(--text)"/>
+    </symbol>
+    <symbol id="pic-phone" viewBox="0 0 320 200">
+      <rect width="320" height="200" style="fill:var(--surface-2)"/>
+      <g style="fill:var(--surface);stroke:var(--border-strong)">
+        <rect x="38.5" y="22.5" width="70" height="156" rx="11"/>
+        <rect x="125.5" y="22.5" width="70" height="156" rx="11"/>
+        <rect x="212.5" y="22.5" width="70" height="156" rx="11"/>
+      </g>
+      <g style="fill:var(--border-strong)">
+        <rect x="48" y="36" width="34" height="5" rx="2.5"/>
+        <rect x="135" y="36" width="34" height="5" rx="2.5"/>
+        <rect x="222" y="36" width="34" height="5" rx="2.5"/>
+      </g>
+      <g style="fill:var(--surface-3)">
+        <rect x="48" y="50" width="51" height="22" rx="3"/>
+        <rect x="48" y="78" width="51" height="22" rx="3"/>
+        <rect x="222" y="50" width="51" height="40" rx="3"/>
+      </g>
+      <g style="fill:none;stroke:var(--border-strong)">
+        <rect x="135.5" y="50.5" width="50" height="12" rx="3"/>
+        <rect x="135.5" y="68.5" width="50" height="12" rx="3"/>
+      </g>
+      <rect x="135.75" y="88.75" width="38.5" height="12.5" rx="3" style="fill:none;stroke:var(--text);stroke-width:1.5"/>
+      <rect x="222" y="98" width="30" height="4" rx="2" style="fill:var(--text-faint)"/>
+      <rect x="222" y="108" width="40" height="5" rx="2.5" style="fill:var(--text)"/>
+      <g style="fill:var(--text-muted)">
+        <rect x="48" y="152" width="51" height="14" rx="4"/>
+        <rect x="135" y="152" width="51" height="14" rx="4"/>
+        <rect x="222" y="152" width="51" height="14" rx="4"/>
+      </g>
+    </symbol>
+    <!-- The three layouts on one page, for Look first's first mock-up. -->
+    <symbol id="pic-all" viewBox="0 0 320 200">
+      <rect width="320" height="200" style="fill:var(--surface)"/>
+      <rect x="16" y="14" width="120" height="8" rx="3" style="fill:var(--text-muted)"/>
+      <rect x="16" y="28" width="180" height="4.5" rx="2.25" style="fill:var(--text-faint)"/>
+      <g style="fill:var(--surface-2)">
+        <rect x="12" y="44" width="94" height="142" rx="8"/>
+        <rect x="113" y="44" width="94" height="142" rx="8"/>
+        <rect x="214" y="44" width="94" height="142" rx="8"/>
+      </g>
+      <g style="font:800 12px system-ui,sans-serif;fill:var(--text-muted)">
+        <text x="20" y="61">A</text><text x="121" y="61">B</text><text x="222" y="61">C</text>
+      </g>
+      <g style="fill:var(--surface);stroke:var(--border-strong)">
+        <rect x="20.5" y="70.5" width="50" height="9" rx="2.5"/>
+        <rect x="20.5" y="85.5" width="50" height="9" rx="2.5"/>
+        <rect x="121.5" y="70.5" width="50" height="9" rx="2.5"/>
+        <rect x="121.5" y="85.5" width="50" height="9" rx="2.5"/>
+      </g>
+      <g style="fill:var(--surface-3)">
+        <rect x="78" y="68" width="22" height="72" rx="3"/>
+        <rect x="179" y="68" width="22" height="72" rx="3"/>
+        <rect x="284" y="68" width="18" height="72" rx="3"/>
+      </g>
+      <g style="fill:var(--surface);stroke:var(--text);stroke-width:1.5">
+        <rect x="20.75" y="102.75" width="38.5" height="9.5" rx="2.5"/>
+        <rect x="181.75" y="96.75" width="17.5" height="9.5" rx="2"/>
+        <rect x="222.75" y="90.75" width="54.5" height="11.5" rx="2.5"/>
+      </g>
+      <circle cx="225" cy="76" r="3" style="fill:var(--border-strong)"/>
+      <circle cx="238" cy="76" r="3" style="fill:var(--text)"/>
+      <circle cx="251" cy="76" r="3" style="fill:var(--border-strong)"/>
+      <g style="fill:var(--text-faint)">
+        <rect x="222" y="112" width="44" height="4" rx="2"/>
+        <rect x="222" y="120" width="30" height="4" rx="2"/>
+      </g>
+      <g style="fill:var(--text-muted)">
+        <rect x="20" y="124" width="51" height="11" rx="3"/>
+        <rect x="121" y="106" width="51" height="11" rx="3"/>
+        <rect x="222" y="134" width="55" height="11" rx="3"/>
+      </g>
+    </symbol>
+    <!-- B on a phone: a 390 × 844 screenshot, tall. A card's thumbnail
+         shows its top, the order summary with the code box; the viewer shows
+         it whole. -->
+    <symbol id="pic-b-phone" viewBox="0 0 180 390">
+      <rect width="180" height="390" style="fill:var(--surface)"/>
+      <rect width="180" height="22" style="fill:var(--surface-2)"/>
+      <rect x="10" y="8" width="28" height="6" rx="3" style="fill:var(--text-faint)"/>
+      <rect x="150" y="8" width="20" height="6" rx="3" style="fill:var(--border-strong)"/>
+      <rect x="10" y="30" width="160" height="94" rx="6" style="fill:var(--surface-2)"/>
+      <rect x="18" y="38" width="14" height="14" rx="3" style="fill:var(--surface-3)"/>
+      <rect x="38" y="40" width="70" height="5" rx="2.5" style="fill:var(--border-strong)"/>
+      <rect x="38" y="48" width="40" height="4" rx="2" style="fill:var(--text-faint)"/>
+      <rect x="146" y="40" width="16" height="5" rx="2.5" style="fill:var(--border-strong)"/>
+      <rect x="18" y="62" width="60" height="4.5" rx="2.25" style="fill:var(--text-muted)"/>
+      <rect x="18.75" y="70.75" width="104.5" height="17.5" rx="3.5" style="fill:var(--surface);stroke:var(--text);stroke-width:1.5"/>
+      <rect x="25" y="77" width="44" height="5" rx="2.5" style="fill:var(--border)"/>
+      <rect x="128" y="70" width="34" height="19" rx="3.5" style="fill:var(--surface-3)"/>
+      <rect x="136" y="77" width="18" height="5" rx="2.5" style="fill:var(--text-muted)"/>
+      <path d="M18 98.5h144" style="stroke:var(--border)"/>
+      <rect x="18" y="107" width="30" height="6" rx="3" style="fill:var(--text-muted)"/>
+      <rect x="134" y="107" width="28" height="6" rx="3" style="fill:var(--text)"/>
+      <rect x="10" y="138" width="56" height="6" rx="3" style="fill:var(--text-muted)"/>
+      <g style="fill:none;stroke:var(--border-strong)">
+        <rect x="10.5" y="150.5" width="159" height="20" rx="4"/>
+        <rect x="10.5" y="178.5" width="159" height="20" rx="4"/>
+        <rect x="10.5" y="206.5" width="77" height="20" rx="4"/>
+        <rect x="92.5" y="206.5" width="77" height="20" rx="4"/>
+        <rect x="10.5" y="256.5" width="159" height="20" rx="4"/>
+      </g>
+      <rect x="10" y="242" width="48" height="5" rx="2.5" style="fill:var(--text-muted)"/>
+      <rect x="10" y="352" width="160" height="24" rx="6" style="fill:var(--text-muted)"/>
+      <rect x="72" y="361.5" width="36" height="5" rx="2.5" style="fill:var(--surface)"/>
+    </symbol>
+    <!-- B with a discount code and a gift card code both entered. -->
+    <symbol id="pic-b-both" viewBox="0 0 320 200">
+      <use href="#pic-b"/>
+      <rect x="212" y="98" width="92" height="84" style="fill:var(--surface-2)"/>
+      <rect x="220" y="104" width="48" height="4.5" rx="2.25" style="fill:var(--text-muted)"/>
+      <g style="fill:var(--surface);stroke:var(--border-strong)">
+        <rect x="220.5" y="113.5" width="58" height="13" rx="6.5"/>
+        <rect x="220.5" y="131.5" width="58" height="13" rx="6.5"/>
+      </g>
+      <g style="fill:none;stroke:var(--text);stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round">
+        <path d="M225 120l2.2 2.2 4-4.4"/>
+        <path d="M225 138l2.2 2.2 4-4.4"/>
+      </g>
+      <g style="fill:var(--text-faint)">
+        <rect x="236" y="117.5" width="34" height="5" rx="2.5"/>
+        <rect x="236" y="135.5" width="28" height="5" rx="2.5"/>
+      </g>
+      <rect x="220" y="152" width="72" height="4" rx="2" style="fill:var(--warning)"/>
+      <rect x="220" y="166" width="28" height="6" rx="3" style="fill:var(--text-muted)"/>
+      <rect x="268" y="166" width="28" height="6" rx="3" style="fill:var(--text)"/>
+    </symbol>
+    <!-- C, a gift card step of its own: the page around the field, then the
+         field and the balance in each of its states. -->
+    <symbol id="pic-c-page" viewBox="0 0 320 200">
+      <rect width="320" height="200" style="fill:var(--surface)"/>
+      <rect width="320" height="24" style="fill:var(--surface-2)"/>
+      <rect x="14" y="9" width="36" height="6" rx="3" style="fill:var(--text-faint)"/>
+      <rect x="250" y="9" width="24" height="6" rx="3" style="fill:var(--border-strong)"/>
+      <rect x="282" y="9" width="24" height="6" rx="3" style="fill:var(--border-strong)"/>
+      <circle cx="20" cy="38" r="4" style="fill:var(--border-strong)"/>
+      <rect x="28" y="35.5" width="28" height="5" rx="2.5" style="fill:var(--border-strong)"/>
+      <circle cx="70" cy="38" r="4" style="fill:var(--text-muted)"/>
+      <rect x="78" y="35.5" width="36" height="5" rx="2.5" style="fill:var(--text-muted)"/>
+      <circle cx="128" cy="38" r="4" style="fill:var(--border-strong)"/>
+      <rect x="136" y="35.5" width="28" height="5" rx="2.5" style="fill:var(--border-strong)"/>
+      <rect x="16" y="52" width="80" height="8" rx="3" style="fill:var(--text-muted)"/>
+      <rect x="16" y="162" width="180" height="22" rx="5" style="fill:var(--text-muted)"/>
+      <rect x="82" y="170.5" width="48" height="5" rx="2.5" style="fill:var(--surface)"/>
+      <rect x="210" y="34" width="96" height="150" rx="6" style="fill:var(--surface-2)"/>
+      <rect x="220" y="46" width="16" height="16" rx="3" style="fill:var(--surface-3)"/>
+      <rect x="242" y="48" width="44" height="5" rx="2.5" style="fill:var(--border-strong)"/>
+      <rect x="242" y="57" width="26" height="4" rx="2" style="fill:var(--text-faint)"/>
+      <rect x="220" y="70" width="16" height="16" rx="3" style="fill:var(--surface-3)"/>
+      <rect x="242" y="72" width="38" height="5" rx="2.5" style="fill:var(--border-strong)"/>
+      <rect x="242" y="81" width="22" height="4" rx="2" style="fill:var(--text-faint)"/>
+      <path d="M220 96.5h76" style="stroke:var(--border)"/>
+      <rect x="220" y="105" width="30" height="4" rx="2" style="fill:var(--text-faint)"/>
+      <rect x="276" y="105" width="20" height="4" rx="2" style="fill:var(--text-faint)"/>
+      <rect x="220" y="117" width="36" height="4" rx="2" style="fill:var(--text-faint)"/>
+      <rect x="276" y="117" width="20" height="4" rx="2" style="fill:var(--text-faint)"/>
+      <path d="M220 130.5h76" style="stroke:var(--border)"/>
+      <rect x="220" y="141" width="28" height="6" rx="3" style="fill:var(--text-muted)"/>
+      <rect x="268" y="141" width="28" height="6" rx="3" style="fill:var(--text)"/>
+    </symbol>
+    <symbol id="pic-c" viewBox="0 0 320 200">
+      <use href="#pic-c-page"/>
+      <rect x="16.75" y="68.75" width="128.5" height="18.5" rx="4" style="fill:none;stroke:var(--text);stroke-width:1.5"/>
+      <rect x="24" y="75.5" width="56" height="5" rx="2.5" style="fill:var(--border)"/>
+      <rect x="150" y="68" width="46" height="20" rx="4" style="fill:var(--surface-3)"/>
+      <rect x="160" y="75.5" width="26" height="5" rx="2.5" style="fill:var(--text-muted)"/>
+      <rect x="16" y="100" width="180" height="36" rx="5" style="fill:var(--surface-2)"/>
+      <rect x="24" y="108" width="60" height="4" rx="2" style="fill:var(--text-faint)"/>
+      <rect x="24" y="120" width="90" height="5" rx="2.5" style="fill:var(--text-muted)"/>
+      <rect x="160" y="120" width="28" height="5" rx="2.5" style="fill:var(--text)"/>
+    </symbol>
+    <!-- C on a phone, tall: the gift card step, its progress dots, field
+         and balance at the top. -->
+    <symbol id="pic-c-phone" viewBox="0 0 180 390">
+      <rect width="180" height="390" style="fill:var(--surface)"/>
+      <rect width="180" height="22" style="fill:var(--surface-2)"/>
+      <rect x="10" y="8" width="28" height="6" rx="3" style="fill:var(--text-faint)"/>
+      <rect x="150" y="8" width="20" height="6" rx="3" style="fill:var(--border-strong)"/>
+      <circle cx="16" cy="34" r="3.5" style="fill:var(--border-strong)"/>
+      <circle cx="30" cy="34" r="3.5" style="fill:var(--text-muted)"/>
+      <circle cx="44" cy="34" r="3.5" style="fill:var(--border-strong)"/>
+      <rect x="10" y="46" width="80" height="7" rx="3" style="fill:var(--text-muted)"/>
+      <rect x="10" y="58" width="118" height="4" rx="2" style="fill:var(--text-faint)"/>
+      <rect x="10.75" y="70.75" width="118.5" height="17.5" rx="3.5" style="fill:var(--surface);stroke:var(--text);stroke-width:1.5"/>
+      <rect x="17" y="77" width="50" height="5" rx="2.5" style="fill:var(--border)"/>
+      <rect x="134" y="70" width="36" height="19" rx="3.5" style="fill:var(--surface-3)"/>
+      <rect x="143" y="77" width="18" height="5" rx="2.5" style="fill:var(--text-muted)"/>
+      <rect x="10" y="98" width="160" height="40" rx="5" style="fill:var(--surface-2)"/>
+      <rect x="18" y="106" width="60" height="4" rx="2" style="fill:var(--text-faint)"/>
+      <rect x="18" y="118" width="90" height="6" rx="3" style="fill:var(--text-muted)"/>
+      <rect x="140" y="118" width="22" height="6" rx="3" style="fill:var(--text)"/>
+      <path d="M10 156.5h160" style="stroke:var(--border)"/>
+      <g style="fill:var(--text-faint)">
+        <rect x="10" y="166" width="50" height="4" rx="2"/>
+        <rect x="146" y="166" width="24" height="4" rx="2"/>
+        <rect x="10" y="178" width="40" height="4" rx="2"/>
+        <rect x="146" y="178" width="24" height="4" rx="2"/>
+      </g>
+      <rect x="10" y="192" width="30" height="6" rx="3" style="fill:var(--text-muted)"/>
+      <rect x="140" y="192" width="30" height="6" rx="3" style="fill:var(--text)"/>
+      <rect x="10" y="352" width="160" height="24" rx="6" style="fill:var(--text-muted)"/>
+      <rect x="66" y="361.5" width="48" height="5" rx="2.5" style="fill:var(--surface)"/>
+    </symbol>
+    <symbol id="pic-c-paid" viewBox="0 0 320 200">
+      <use href="#pic-c-page"/>
+      <rect x="16.5" y="68.5" width="120" height="19" rx="9.5" style="fill:var(--surface-2);stroke:var(--border-strong)"/>
+      <path d="M24 78l2.5 2.5 4.5-5" style="fill:none;stroke:var(--text);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"/>
+      <rect x="38" y="75.5" width="70" height="5" rx="2.5" style="fill:var(--text-muted)"/>
+      <rect x="16" y="100" width="180" height="44" rx="5" style="fill:var(--success-bg)"/>
+      <circle cx="34" cy="122" r="9" style="fill:var(--success)"/>
+      <path d="M29.5 122l3 3 6-6.5" style="fill:none;stroke:var(--surface);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round"/>
+      <rect x="52" y="113" width="80" height="6" rx="3" style="fill:var(--text)"/>
+      <rect x="52" y="125" width="56" height="4.5" rx="2.25" style="fill:var(--text-muted)"/>
+    </symbol>
+    <symbol id="pic-c-short" viewBox="0 0 320 200">
+      <use href="#pic-c-page"/>
+      <rect x="16.5" y="68.5" width="120" height="19" rx="9.5" style="fill:var(--surface-2);stroke:var(--border-strong)"/>
+      <path d="M24 78l2.5 2.5 4.5-5" style="fill:none;stroke:var(--text);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"/>
+      <rect x="38" y="75.5" width="70" height="5" rx="2.5" style="fill:var(--text-muted)"/>
+      <rect x="16" y="100" width="180" height="8" rx="4" style="fill:var(--surface-3)"/>
+      <rect x="16" y="100" width="112" height="8" rx="4" style="fill:var(--text-muted)"/>
+      <rect x="16" y="116" width="64" height="4" rx="2" style="fill:var(--text-faint)"/>
+      <rect x="148" y="115" width="48" height="6" rx="3" style="fill:var(--text)"/>
+      <rect x="16.5" y="132.5" width="179" height="18" rx="4" style="fill:none;stroke:var(--border-strong)"/>
+      <rect x="24" y="139" width="70" height="5" rx="2.5" style="fill:var(--border)"/>
+    </symbol>
+    <symbol id="pic-c-fail" viewBox="0 0 320 200">
+      <use href="#pic-c-page"/>
+      <rect x="16.75" y="68.75" width="128.5" height="18.5" rx="4" style="fill:none;stroke:var(--danger);stroke-width:1.5"/>
+      <rect x="24" y="75.5" width="80" height="5" rx="2.5" style="fill:var(--text-muted)"/>
+      <rect x="150" y="68" width="46" height="20" rx="4" style="fill:var(--surface-3)"/>
+      <rect x="160" y="75.5" width="26" height="5" rx="2.5" style="fill:var(--text-muted)"/>
+      <circle cx="20" cy="99" r="3.5" style="fill:var(--danger)"/>
+      <rect x="28" y="96.5" width="110" height="5" rx="2.5" style="fill:var(--danger)"/>
+      <rect x="16" y="110" width="150" height="4" rx="2" style="fill:var(--text-faint)"/>
+    </symbol>
+    <!-- Every option gets the same views in the same order: A and B on a
+         phone, and each option's code refused, so the strips line up. -->
+    <symbol id="pic-a-phone" viewBox="0 0 180 390">
+      <rect width="180" height="390" style="fill:var(--surface)"/>
+      <rect width="180" height="22" style="fill:var(--surface-2)"/>
+      <rect x="10" y="8" width="28" height="6" rx="3" style="fill:var(--text-faint)"/>
+      <rect x="150" y="8" width="20" height="6" rx="3" style="fill:var(--border-strong)"/>
+      <circle cx="16" cy="34" r="3.5" style="fill:var(--border-strong)"/>
+      <circle cx="30" cy="34" r="3.5" style="fill:var(--text-muted)"/>
+      <rect x="10" y="46" width="70" height="7" rx="3" style="fill:var(--text-muted)"/>
+      <g style="fill:none;stroke:var(--border-strong)">
+        <rect x="10.5" y="62.5" width="159" height="20" rx="4"/>
+        <rect x="10.5" y="88.5" width="77" height="20" rx="4"/>
+        <rect x="92.5" y="88.5" width="77" height="20" rx="4"/>
+      </g>
+      <rect x="10" y="120" width="56" height="5" rx="2.5" style="fill:var(--text-muted)"/>
+      <rect x="10.75" y="130.75" width="118.5" height="18.5" rx="3.5" style="fill:var(--surface);stroke:var(--text);stroke-width:1.5"/>
+      <rect x="17" y="137" width="50" height="5" rx="2.5" style="fill:var(--border)"/>
+      <rect x="134" y="130" width="36" height="20" rx="3.5" style="fill:var(--surface-3)"/>
+      <rect x="143" y="137" width="18" height="5" rx="2.5" style="fill:var(--text-muted)"/>
+      <rect x="10" y="164" width="160" height="70" rx="6" style="fill:var(--surface-2)"/>
+      <rect x="18" y="174" width="60" height="5" rx="2.5" style="fill:var(--border-strong)"/>
+      <rect x="18" y="186" width="40" height="4" rx="2" style="fill:var(--text-faint)"/>
+      <path d="M18 202.5h144" style="stroke:var(--border)"/>
+      <rect x="18" y="214" width="30" height="6" rx="3" style="fill:var(--text-muted)"/>
+      <rect x="134" y="214" width="28" height="6" rx="3" style="fill:var(--text)"/>
+      <rect x="10" y="352" width="160" height="24" rx="6" style="fill:var(--text-muted)"/>
+      <rect x="72" y="361.5" width="36" height="5" rx="2.5" style="fill:var(--surface)"/>
+    </symbol>
+    <symbol id="pic-a-fail" viewBox="0 0 320 200">
+      <use href="#pic-a"/>
+      <rect x="16.75" y="127.75" width="128.5" height="18.5" rx="4" style="fill:var(--surface);stroke:var(--danger);stroke-width:1.5"/>
+      <rect x="24" y="134.5" width="80" height="5" rx="2.5" style="fill:var(--text-muted)"/>
+      <rect x="16" y="150" width="180" height="10" style="fill:var(--surface)"/>
+      <circle cx="20" cy="155" r="3" style="fill:var(--danger)"/>
+      <rect x="27" y="152.5" width="100" height="5" rx="2.5" style="fill:var(--danger)"/>
+    </symbol>
+    <symbol id="pic-b-fail" viewBox="0 0 320 200">
+      <use href="#pic-b"/>
+      <rect x="220.75" y="112.75" width="52.5" height="18.5" rx="4" style="fill:var(--surface);stroke:var(--danger);stroke-width:1.5"/>
+      <rect x="226" y="119.5" width="36" height="5" rx="2.5" style="fill:var(--text-muted)"/>
+      <rect x="212" y="134" width="92" height="16" style="fill:var(--surface-2)"/>
+      <circle cx="223" cy="141" r="3" style="fill:var(--danger)"/>
+      <rect x="229" y="138.5" width="62" height="5" rx="2.5" style="fill:var(--danger)"/>
+    </symbol>
+    <!-- C with a second gift card: two balances, then what is left to pay. -->
+    <symbol id="pic-c-two" viewBox="0 0 320 200">
+      <use href="#pic-c-page"/>
+      <g style="fill:var(--surface-2);stroke:var(--border-strong)">
+        <rect x="16.5" y="68.5" width="120" height="19" rx="9.5"/>
+        <rect x="16.5" y="92.5" width="120" height="19" rx="9.5"/>
+      </g>
+      <g style="fill:none;stroke:var(--text);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="M24 78l2.5 2.5 4.5-5"/><path d="M24 102l2.5 2.5 4.5-5"/></g>
+      <g style="fill:var(--text-muted)"><rect x="38" y="75.5" width="70" height="5" rx="2.5"/><rect x="38" y="99.5" width="62" height="5" rx="2.5"/></g>
+      <rect x="16" y="122" width="64" height="4" rx="2" style="fill:var(--text-faint)"/>
+      <rect x="148" y="121" width="48" height="6" rx="3" style="fill:var(--text)"/>
+    </symbol>
+    <!-- The refusal a customer sees when a code is refused, on a phone (tall)
+         and on a desktop; and a suggested wording, for an answer's picture. -->
+    <symbol id="rf-phone" viewBox="0 0 180 390">
+      <rect width="180" height="390" style="fill:var(--surface)"/>
+      <rect width="180" height="22" style="fill:var(--surface-2)"/>
+      <rect x="10" y="8" width="28" height="6" rx="3" style="fill:var(--text-faint)"/>
+      <rect x="10" y="38" width="90" height="7" rx="3" style="fill:var(--text-muted)"/>
+      <rect x="10.75" y="54.75" width="118.5" height="18.5" rx="3.5" style="fill:var(--surface);stroke:var(--danger);stroke-width:1.5"/>
+      <rect x="17" y="61" width="70" height="5" rx="2.5" style="fill:var(--text-muted)"/>
+      <rect x="134" y="54" width="36" height="20" rx="3.5" style="fill:var(--surface-3)"/>
+      <circle cx="14" cy="86" r="3.5" style="fill:var(--danger)"/>
+      <rect x="22" y="83.5" width="96" height="5" rx="2.5" style="fill:var(--danger)"/>
+      <rect x="10" y="96" width="140" height="4" rx="2" style="fill:var(--text-faint)"/>
+      <path d="M10 116.5h160" style="stroke:var(--border)"/>
+      <g style="fill:var(--text-faint)"><rect x="10" y="128" width="50" height="4" rx="2"/><rect x="146" y="128" width="24" height="4" rx="2"/><rect x="10" y="140" width="40" height="4" rx="2"/><rect x="146" y="140" width="24" height="4" rx="2"/></g>
+      <rect x="10" y="352" width="160" height="24" rx="6" style="fill:var(--text-muted)"/>
+      <rect x="66" y="361.5" width="48" height="5" rx="2.5" style="fill:var(--surface)"/>
+    </symbol>
+    <symbol id="rf-desk" viewBox="0 0 320 200">
+      <use href="#pic-c-fail"/>
+    </symbol>
+    <symbol id="sw-shot" viewBox="0 0 320 200">
+      <use href="#pic-c-page"/>
+      <rect x="16.75" y="68.75" width="128.5" height="18.5" rx="4" style="fill:none;stroke:var(--danger);stroke-width:1.5"/>
+      <rect x="24" y="75.5" width="80" height="5" rx="2.5" style="fill:var(--text-muted)"/>
+      <rect x="150" y="68" width="46" height="20" rx="4" style="fill:var(--surface-3)"/>
+      <circle cx="20" cy="99" r="3.5" style="fill:var(--danger)"/>
+      <rect x="28" y="96.5" width="150" height="5" rx="2.5" style="fill:var(--danger)"/>
+      <rect x="28" y="106" width="120" height="5" rx="2.5" style="fill:var(--danger)"/>
+      <rect x="16" y="120" width="150" height="4" rx="2" style="fill:var(--text-faint)"/>
+      <rect x="16" y="130" width="96" height="4" rx="2" style="fill:var(--accent)"/>
+    </symbol>
+  </defs>
+</svg>
+
+<header class="appbar">
+  <a class="brand" href="index.html" aria-label="Baton home"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: PA · Project A"><span class="ws-tile">PA</span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main">
+    <a href="decide.html" aria-current="page" title="2 to answer">Decide <span class="count on">2</span></a>
+    <a href="board.html">Board</a>
+    <a href="team.html">Team</a>
+    <a href="#">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="#">Grants</a>
+    <a href="#">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="decide-short fold-only" href="decide.html" aria-current="page" title="2 to answer" aria-label="Decide: 2 waiting on you"><svg class="i"><use href="#i-fork"/></svg>Decide<span class="count on">2</span></a>
+  <button class="btn ghost btn-icon wide-only" type="button" aria-label="Keyboard shortcuts (?)"><svg class="i i-18"><use href="#i-help"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</header>
+
+<main class="vis" id="main">
+  <header class="mock-intro" aria-label="Notes on this mock-up">
+    <h1>Pictures on decisions</h1>
+    <p>Each option’s pictures sit inside its card, several per option, as the owner chose on <a href="decision-visuals.html">A design question</a> (R132, R133). This page draws them at 128 × 80, the size one token sets (ruling 20 in the slice 4 plan). <a href="decision-pictures-phone.html">Pictures on decisions on a phone</a> draws Decide’s Answer tab, and <code>attach.md</code> says what each view shows and where the plan says it.</p>
+    <ol>
+      <li><a href="#v1">The card</a>: a picture on each look, and each option’s pictures inside its card</li>
+      <li><a href="#v2">A picture open</a>: the viewer, which holds no answer</li>
+      <li><a href="#v3">A question with an image</a>: pictures in the context, and an answer with a comment and pictures</li>
+      <li><a href="#v4">Answered</a>: the card once sent, the answer as kept, and the entry on the ticket</li>
+      <li><a href="#v5">Raising one with pictures</a>: the web form, each option’s Add pictures</li>
+      <li><a href="#v6">Decide’s rows, and pictures that cannot show</a></li>
+    </ol>
+  </header>
+
+  <!-- 1: the card -->
+  <section class="view" aria-labelledby="v1">
+    <h2 class="mock-cap" id="v1"><span class="vnum">1</span>The card: a picture on each look, and each option’s pictures inside its card</h2>
+
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="decide.html">Decide</a><svg class="i"><use href="#i-chev"/></svg><a href="board.html">PA</a><svg class="i"><use href="#i-chev"/></svg><a href="ticket.html">PA-21</a><svg class="i"><use href="#i-chev"/></svg><span aria-current="page">PA-D8</span></nav>
+    <header class="d-head">
+      <h1>Where should the gift card field go at checkout?</h1>
+      <div class="acts">
+        <button class="btn" type="button" aria-haspopup="dialog">Change kind…</button>
+        <button class="btn danger" type="button" aria-haspopup="dialog">Withdraw…</button>
+      </div>
+      <div class="sub"><span class="key">PA-D8</span><span class="badge outline">open</span></div>
+    </header>
+
+    <article class="dcard dpage-card" aria-label="Your answer">
+      <div class="dhead"><span class="badge">product-direction · humans only</span><span class="badge">normal</span><span class="badge accent"><svg class="i"><use href="#i-pause"/></svg>blocks PA-21</span></div>
+      <p class="raiser"><span class="av av-20 agent">I1<svg class="bot"><use href="#i-agent"/></svg></span><span><b>impl-1</b> asked you · 25 min ago</span></p>
+
+      <section class="look" aria-labelledby="look-1">
+        <h3 class="look-h" id="look-1">Look first <span class="n">2 mock-ups</span></h3>
+        <ul class="ltiles">
+          <li class="ltile">
+            <button class="pic-shot sm" type="button" aria-label="Open the picture of Gift card field, the three layouts"><span class="pic-fr"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#pic-all"/></svg></span></button>
+            <span class="ltext">
+              <span class="lkind">Mock-up</span>
+              <a class="ltitle" href="#" target="_blank" rel="noopener noreferrer nofollow"><span class="lt">Gift card field, the three layouts</span><svg class="i i-14" aria-hidden="true"><use href="#i-open"/></svg><span class="sr-only"> (mock-up page on 127.0.0.1:8765, only on the computer that runs it; opens in a new tab)</span></a>
+              <span class="lwhere" aria-hidden="true"><span class="host">127.0.0.1:8765</span><span>only on the computer that runs it</span></span>
+            </span>
+          </li>
+          <li class="ltile">
+            <button class="pic-shot sm" type="button" aria-label="Open the picture of The checkout on a phone"><span class="pic-fr"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#pic-phone"/></svg></span></button>
+            <span class="ltext">
+              <span class="lkind">Mock-up</span>
+              <a class="ltitle" href="#" target="_blank" rel="noopener noreferrer nofollow"><span class="lt">The checkout on a phone</span><svg class="i i-14" aria-hidden="true"><use href="#i-open"/></svg><span class="sr-only"> (mock-up page on previews.example.com; opens in a new tab)</span></a>
+              <span class="lwhere" aria-hidden="true"><span class="host">previews.example.com</span></span>
+            </span>
+          </li>
+        </ul>
+      </section>
+
+      <!-- The context after Look first, above the options (R416). -->
+      <section class="why" aria-labelledby="why-1">
+        <h3 class="why-h" id="why-1">Why this is asked</h3>
+        <div class="why-body prose">
+          <p>PA-21 lets customers pay with a gift card. They type the card’s 16-character code, and its balance comes off the total.</p>
+          <p>The discount code already sits in the order summary (PA-10): <button class="img-chip" type="button" aria-label="Open the picture: The order summary today"><span class="pic-fr"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#pic-b"/></svg></span><span class="t">The order summary today</span></button></p>
+          <p>Each option shows the same views in the same order: on a desktop, on a phone, a code refused, then its own.</p>
+        </div>
+      </section>
+
+      <fieldset class="pic-opts">
+        <legend class="pic-count">3 options</legend>
+        <div class="pic-card">
+          <label class="opt"><input type="radio" name="o1"><span class="mark" aria-hidden="true"><span class="k">A</span><svg class="i"><use href="#i-check"/></svg></span>
+            <span class="obody"><span class="olabel">In the payment step, under the card<span class="rec"><svg class="i"><use href="#i-star"/></svg>Recommended</span></span>
+            <span class="owhy">Customers enter the code where they pay, and the total changes before they press Pay.</span>
+            <span class="trade">Someone who looks for it in the order summary, beside the discount code, finds it a step later.</span></span></label>
+          <div class="pic-row">
+            <ul class="pic-strip" aria-label="A’s pictures, 3">
+              <li><button class="pic-shot" type="button" aria-label="Open A’s picture, 1 of 3: On a desktop"><span class="pic-fr"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#pic-a"/></svg></span><span class="pic-cap">On a desktop</span></button></li>
+              <li><button class="pic-shot" type="button" tabindex="-1" aria-label="Open A’s picture, 2 of 3: On a phone"><span class="pic-fr"><svg viewBox="0 0 180 390" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><use href="#pic-a-phone"/></svg></span><span class="pic-cap">On a phone</span></button></li>
+              <li><button class="pic-shot" type="button" tabindex="-1" aria-label="Open A’s picture, 3 of 3: Code refused"><span class="pic-fr"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#pic-a-fail"/></svg></span><span class="pic-cap">Code refused</span></button></li>
+            </ul>
+          </div>
+        </div>
+        <div class="pic-card">
+          <label class="opt"><input type="radio" name="o1"><span class="mark" aria-hidden="true"><span class="k">B</span><svg class="i"><use href="#i-check"/></svg></span>
+            <span class="obody"><span class="olabel">In the order summary, beside the discount code</span>
+            <span class="owhy">One box takes both kinds of code, next to the total they change.</span>
+            <span class="trade">The two codes look alike there, so the box must say which kind it took, and PA-D7’s answer on stacking shows in its errors.</span></span></label>
+          <div class="pic-row">
+            <ul class="pic-strip" aria-label="B’s pictures, 4">
+              <li><button class="pic-shot" type="button" aria-label="Open B’s picture, 1 of 4: On a desktop"><span class="pic-fr"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#pic-b"/></svg></span><span class="pic-cap">On a desktop</span></button></li>
+              <li><button class="pic-shot" type="button" tabindex="-1" aria-label="Open B’s picture, 2 of 4: On a phone"><span class="pic-fr"><svg viewBox="0 0 180 390" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><use href="#pic-b-phone"/></svg></span><span class="pic-cap">On a phone</span></button></li>
+              <li><button class="pic-shot" type="button" tabindex="-1" aria-label="Open B’s picture, 3 of 4: Code refused"><span class="pic-fr"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#pic-b-fail"/></svg></span><span class="pic-cap">Code refused</span></button></li>
+              <li><button class="pic-shot" type="button" tabindex="-1" aria-label="Open B’s picture, 4 of 4: Two codes"><span class="pic-fr"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#pic-b-both"/></svg></span><span class="pic-cap">Two codes</span></button></li>
+            </ul>
+          </div>
+        </div>
+        <div class="pic-card">
+          <label class="opt"><input type="radio" name="o1"><span class="mark" aria-hidden="true"><span class="k">C</span><svg class="i"><use href="#i-check"/></svg></span>
+            <span class="obody"><span class="olabel">In a step of its own, before payment</span>
+            <span class="owhy">A gift card step between delivery and payment shows the balance and what is left to pay.</span>
+            <span class="trade">Every order gets one more step, though most use no gift card.</span></span></label>
+          <div class="pic-row">
+            <ul class="pic-strip" aria-label="C’s pictures, 6">
+              <li><button class="pic-shot" type="button" aria-label="Open C’s picture, 1 of 6: On a desktop"><span class="pic-fr"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#pic-c"/></svg></span><span class="pic-cap">On a desktop</span></button></li>
+              <li><button class="pic-shot" type="button" tabindex="-1" aria-label="Open C’s picture, 2 of 6: On a phone"><span class="pic-fr"><svg viewBox="0 0 180 390" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><use href="#pic-c-phone"/></svg></span><span class="pic-cap">On a phone</span></button></li>
+              <li><button class="pic-shot" type="button" tabindex="-1" aria-label="Open C’s picture, 3 of 6: Code refused"><span class="pic-fr"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#pic-c-fail"/></svg></span><span class="pic-cap">Code refused</span></button></li>
+              <li><button class="pic-shot" type="button" tabindex="-1" aria-label="Open C’s picture, 4 of 6: Covers the total"><span class="pic-fr"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#pic-c-paid"/></svg></span><span class="pic-cap">Covers the total</span></button></li>
+              <li><button class="pic-shot more" type="button" tabindex="-1" aria-label="Open C’s pictures 5 and 6 of 6: 2 more"><span class="pic-fr">+2</span><span class="pic-cap">more</span></button></li>
+            </ul>
+          </div>
+        </div>
+      </fieldset>
+
+      <div class="modes" role="group" aria-label="Answer another way">
+        <button class="btn" type="button">Change…</button>
+        <button class="btn" type="button">Other…</button>
+        <button class="btn" type="button">Delegate…</button>
+      </div>
+
+      <label class="field comment"><span class="lbl">Comment (optional)</span>
+        <textarea class="textarea" rows="2"></textarea>
+        <span class="hint">Optional; kept exactly as you write it.</span>
+      </label>
+      <div class="ans-pics">
+        <div class="pic-add"><button class="btn sm" type="button"><svg class="i i-14"><use href="#i-image"/></svg>Add picture</button><span class="hint">Up to 4, shown under your comment. Pasting a picture into the comment adds it here.</span></div>
+      </div>
+
+      <dl class="dfacts">
+        <dt>If unanswered</dt><dd>It waits for an answer</dd>
+        <dt>Blocks</dt><dd><a href="ticket.html">PA-21</a> leaving in-progress</dd>
+      </dl>
+
+      <!-- The recommendation under Details, open (R99, R416). -->
+      <button class="disclose" type="button" aria-expanded="true"><svg class="i i-14"><use href="#i-chev-down"/></svg>Details</button>
+      <p class="why-rec"><b>Recommended: A, In the payment step, under the card.</b> A gift card pays for the order, so it belongs with payment; it stays apart from PA-D7’s stacking rule and adds no step.</p>
+    </article>
+    <div class="sendbar docked" role="status" aria-live="polite">
+      <div class="send-row">
+        <div class="send-text"><b>Nothing chosen yet.</b><span>Choose an option, or answer another way.</span></div>
+        <button class="btn primary" type="button" disabled>Send</button>
+      </div>
+    </div>
+    <div class="mock-notes">
+      <ul>
+        <li><b>Only the text chooses.</b> Above the line, an option’s mark, label, explanation and trade-off are the label that chooses. Under it, each picture opens the viewer at that picture and never chooses. Send is the one primary (R53, R64, R92).</li>
+        <li><b>Several per option, inside its card</b> (R132, R133): up to 8 each, in the raiser’s order; a strip shows five, and past five, four and “+N”, which opens the viewer at the fifth. Every thumbnail is the same size, 128 × 80, one token (ruling 20).</li>
+        <li><b>The same views in the same order</b> (“On a desktop”, “On a phone”, “Code refused”, then each option’s own), so the strips line up as columns and Compare matches like with like. A caption is up to 24 characters and wraps rather than being cut.</li>
+        <li><b>A strip is one Tab stop</b>: ← and → move along it, Enter or Space opens the viewer. Three options add three stops between the choice and Send.</li>
+        <li><b>Look first’s pictures</b>, on 2c’s tile: its kind, its label and its host, with the look’s picture where 2c’s tile has the kind’s icon. The picture opens the viewer; the label opens the live page, with the host it opens on.</li>
+        <li><b>In the context</b>, a picture is a one-line chip that opens the viewer. Look first leads; the context comes after it, above the options, as on every card with a context (R416), and the recommendation follows the facts under Details. <b>Add picture</b> adds up to 4 pictures to your answer, under your comment, which stays plain text (ruling 22).</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 2: a picture open -->
+  <section class="view" aria-labelledby="v2">
+    <h2 class="mock-cap" id="v2"><span class="vnum">2</span>A picture open: C’s third, with no way to answer</h2>
+    <div class="stagebox">
+      <div class="behind" aria-hidden="true">
+        <nav class="crumbs"><span>Decide</span><svg class="i"><use href="#i-chev"/></svg><span>PA</span><svg class="i"><use href="#i-chev"/></svg><span>PA-21</span><svg class="i"><use href="#i-chev"/></svg><span>PA-D8</span></nav>
+        <div class="d-head"><span class="h1" style="font-size:24px;line-height:30px;font-weight:850">Where should the gift card field go at checkout?</span></div>
+      </div>
+      <div class="scrim-in" aria-hidden="true"></div>
+      <div class="iview" role="dialog" aria-modal="true" aria-labelledby="iv2-t" aria-describedby="iv2-note">
+        <div class="iview-head">
+          <div class="iview-title"><span class="eyebrow">Option C · 3 of 6</span><h2 id="iv2-t">In a step of its own, before payment</h2><p class="cap">Code refused</p></div>
+          <button class="btn d-only" type="button" aria-pressed="false">Compare</button>
+          <button class="btn ghost btn-icon" type="button" aria-label="Close, back to the card"><svg class="i i-18"><use href="#i-close"/></svg></button>
+        </div>
+        <div class="iview-stage">
+          <button class="btn iview-step" type="button" aria-label="Previous: C’s picture 2 of 6, On a phone"><svg class="i"><use href="#i-chev-left"/></svg></button>
+          <div class="iview-img"><svg viewBox="0 0 320 200" role="img" aria-label="C, the code refused: the gift card step with the code field edged in red and a line under it saying the code was not accepted"><use href="#pic-c-fail"/></svg></div>
+          <button class="btn iview-step" type="button" aria-label="Next: C’s picture 4 of 6, Covers the total"><svg class="i"><use href="#i-chev"/></svg></button>
+        </div>
+        <div class="iview-strip" role="group" aria-label="C’s pictures">
+          <button type="button" aria-label="1 of 6: On a desktop"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#pic-c"/></svg></button>
+          <button type="button" aria-label="2 of 6: On a phone"><svg viewBox="0 0 180 390" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><use href="#pic-c-phone"/></svg></button>
+          <button type="button" aria-current="true" aria-label="3 of 6: Code refused, showing"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#pic-c-fail"/></svg></button>
+          <button type="button" aria-label="4 of 6: Covers the total"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#pic-c-paid"/></svg></button>
+          <button type="button" aria-label="5 of 6: Falls short"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#pic-c-short"/></svg></button>
+          <button type="button" aria-label="6 of 6: A second card"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#pic-c-two"/></svg></button>
+        </div>
+        <div class="iview-foot">
+          <div class="iview-steps"><button class="btn" type="button" aria-label="Previous: C’s picture 2 of 6"><svg class="i i-14"><use href="#i-chev-left"/></svg>Previous</button><button class="btn" type="button" aria-pressed="false">Compare</button><button class="btn" type="button" aria-label="Next: C’s picture 4 of 6">Next<svg class="i i-14"><use href="#i-chev"/></svg></button></div>
+          <p><span class="note" id="iv2-note">To answer, close this and choose on the card.</span>impl-1 attached it to PA-21 25 min ago · 1280 × 800</p>
+          <div class="iview-tools">
+            <button class="chip" type="button" aria-pressed="false">Actual size</button>
+            <span class="lbl" id="iv2-bg">Background</span>
+            <span class="chips" role="group" aria-labelledby="iv2-bg"><button class="chip" type="button" aria-pressed="true">Light</button><button class="chip" type="button" aria-pressed="false">Dark</button><button class="chip" type="button" aria-pressed="false">Checkered</button></span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="mock-notes">
+      <ul>
+        <li><b>The decision’s pictures in the card’s order</b>: the looks’, then A’s, B’s and C’s, then the context’s. ← and → step through all of them; the eyebrow names the set and the place, and at the end of a set Next names the next (“The context’s pictures”).</li>
+        <li><b>No option, Choose or Send</b>: the answer stays on the card. One close; Esc closes, and the focus goes back to the thumbnail of the picture showing.</li>
+        <li><b>Compare</b> sets two options side by side, each stepping through its own pictures, as <a href="decision-visuals.html#v3">A design question</a> draws it.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 3: a question with an image -->
+  <section class="view" aria-labelledby="v3">
+    <h2 class="mock-cap" id="v3"><span class="vnum">3</span>A question with an image: pictures in the context, and an answer with pictures</h2>
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="decide.html">Decide</a><svg class="i"><use href="#i-chev"/></svg><a href="board.html">PA</a><svg class="i"><use href="#i-chev"/></svg><a href="ticket.html">PA-21</a><svg class="i"><use href="#i-chev"/></svg><span aria-current="page">PA-D12</span></nav>
+    <header class="d-head">
+      <span class="h1" style="font-size:24px;line-height:30px;font-weight:850;letter-spacing:-0.01em">Is the refused-code message clear enough to ship?</span>
+      <div class="acts">
+        <button class="btn" type="button" aria-haspopup="dialog">Change kind…</button>
+        <button class="btn danger" type="button" aria-haspopup="dialog">Withdraw…</button>
+      </div>
+      <div class="sub"><span class="key">PA-D12</span><span class="badge outline">open</span></div>
+    </header>
+    <article class="dcard dpage-card" aria-label="Your answer to PA-D12">
+      <div class="dhead"><span class="badge">copy · humans only</span><span class="badge">normal</span><span class="badge">about PA-21</span></div>
+      <p class="raiser"><span class="av av-20 agent">R1<svg class="bot"><use href="#i-agent"/></svg></span><span><b>rev-1</b> asked you · 10 min ago</span></p>
+      <section class="why" style="margin-top:0;padding-top:0;border-top:0" aria-labelledby="why-3">
+        <h3 class="why-h" id="why-3">Why this is asked</h3>
+        <div class="why-body prose">
+          <p>A customer who types a wrong gift card code sees this: <button class="img-chip" type="button" aria-label="Open the picture: The refusal on a phone"><span class="pic-fr"><svg viewBox="0 0 180 390" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><use href="#rf-phone"/></svg></span><span class="t">The refusal on a phone</span></button> and on a desktop <button class="img-chip" type="button" aria-label="Open the picture: The refusal on a desktop"><span class="pic-fr"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#rf-desk"/></svg></span><span class="t">The refusal on a desktop</span></button>.</p>
+          <p>It says “This code wasn’t accepted.” It doesn’t say which kind of code, and the order summary takes both.</p>
+        </div>
+      </section>
+      <fieldset class="pic-opts" style="margin-top:16px">
+        <legend class="pic-count">2 options</legend>
+        <div class="pic-card">
+          <label class="opt"><input type="radio" name="o3"><span class="mark" aria-hidden="true"><span class="k">A</span><svg class="i"><use href="#i-check"/></svg></span>
+            <span class="obody"><span class="olabel">Ship it as it is</span><span class="owhy">The message is short and the field stays edged in red.</span></span></label>
+        </div>
+        <div class="pic-card">
+          <label class="opt"><input type="radio" name="o3" checked><span class="mark" aria-hidden="true"><span class="k">B</span><svg class="i"><use href="#i-check"/></svg></span>
+            <span class="obody"><span class="olabel">Reword it first</span><span class="owhy">Say which kind of code was refused, and why.</span><span class="trade">One more copy change before PA-21 ships.</span></span></label>
+        </div>
+      </fieldset>
+      <label class="field comment"><span class="lbl">Comment (optional)</span>
+        <textarea class="textarea" rows="2">Say which code was refused; customers paste both kinds. Wording as in the picture.</textarea>
+        <span class="hint">Optional; kept exactly as you write it.</span>
+      </label>
+      <div class="ans-pics">
+        <div class="lbl-row"><b>With your comment</b><span>2 of 4 pictures</span></div>
+        <ul class="pic-strip" aria-label="Pictures with your answer">
+          <li>
+            <div class="pic-edit" style="width:96px">
+              <button class="pic-shot sm" type="button" aria-label="Open your picture 1: Suggested wording"><span class="pic-fr"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#sw-shot"/></svg></span></button>
+              <button class="btn ghost sm pic-remove" type="button" aria-label="Remove picture 1, Suggested wording: it is withdrawn from PA-21">Remove</button>
+            </div>
+          </li>
+        </ul>
+        <div class="upchips" style="padding:0;border:0" role="status" aria-live="polite">
+          <div class="upchip">
+            <span class="pic-fr" aria-hidden="true"><svg viewBox="0 0 180 390" preserveAspectRatio="xMidYMin slice"><use href="#rf-phone"/></svg></span>
+            <span class="nm">Screenshot 14:02.png <span class="sz">268 KB</span></span>
+            <span class="st"><span class="bar" aria-hidden="true"><span style="width:52%"></span></span>Uploading to PA-21 · 52%</span>
+            <button class="btn ghost sm" type="button" aria-label="Cancel the upload of Screenshot 14:02.png">Cancel</button>
+          </div>
+        </div>
+        <div class="pic-add"><button class="btn sm" type="button"><svg class="i i-14"><use href="#i-image"/></svg>Add picture</button><span class="hint">Pictures are kept on PA-21, which this decision is about.</span></div>
+      </div>
+      <dl class="dfacts">
+        <dt>If unanswered</dt><dd>It waits for an answer</dd>
+        <dt>About</dt><dd><a href="ticket.html">PA-21</a></dd>
+      </dl>
+    </article>
+    <div class="sendbar docked" role="status" aria-live="polite">
+      <div class="send-row">
+        <div class="send-text"><b>B: Reword it first</b><span>With your comment and 2 pictures, once the second is stored.</span></div>
+        <button class="btn primary" type="button" disabled>Send</button>
+      </div>
+    </div>
+    <div class="mock-notes">
+      <ul>
+        <li><b>The question stays plain text</b>; its pictures go in the context, as markdown, each a one-line chip that opens the viewer at it (“Why this is asked · 1 of 2”). <b>PA-D12 has no looks, so its context comes first</b>, above the options; a decision with looks has its context after Look first, still above the options (view 1, R416).</li>
+        <li><b>An answer’s comment is kept exactly as written</b>, so its pictures are a field of their own, under it: up to 4, uploaded to a ticket the decision blocks or is about (ruling 22). Pasting a picture into the comment uploads it here and leaves the comment’s text alone.</li>
+        <li><b>Remove withdraws the picture.</b> Nothing cites it until the answer is sent, so Remove takes it off PA-21 as well, and the file goes (ruling 32); leaving the page without sending withdraws the pictures it uploaded the same way. A picture an answer has been sent with stays, and only an admin’s redaction removes it.</li>
+        <li><b>Send waits for an upload</b> and says so; it is the one primary.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 4: answered -->
+  <section class="view" aria-labelledby="v4">
+    <h2 class="mock-cap" id="v4"><span class="vnum">4</span>Answered: the card once sent, the answer as kept, and the entry on the ticket</h2>
+    <article class="dcard" aria-label="PA-D12, sent">
+      <div class="dhead"><span class="key">PA-D12</span><span class="badge success"><svg class="i"><use href="#i-check"/></svg>answered</span></div>
+      <p class="dq">Is the refused-code message clear enough to ship?</p>
+      <p class="sent-line" role="status" tabindex="-1"><svg class="i i-14"><use href="#i-check"/></svg><span>Sent · B: Reword it first · <a href="ticket.html">PA-21 has your answer →</a></span></p>
+      <p class="sent-words">Say which code was refused; customers paste both kinds. Wording as in the picture.</p>
+      <ul class="pic-strip" style="margin:0 0 8px 24px;padding:0;overflow:visible" aria-label="Pictures with your answer, 2">
+        <li><button class="pic-shot sm" type="button" aria-label="Open the answer’s picture, 1 of 2"><span class="pic-fr"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#sw-shot"/></svg></span></button></li>
+        <li><button class="pic-shot sm" type="button" tabindex="-1" aria-label="Open the answer’s picture, 2 of 2"><span class="pic-fr"><svg viewBox="0 0 180 390" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><use href="#rf-phone"/></svg></span></button></li>
+      </ul>
+      <div class="sent-next"><a class="btn primary next" href="#" title="Next: PA-D8 · Where should the gift card field go at checkout?"><span class="lbl">Next: PA-D8 · Where should the gift card field go at checkout?</span><span aria-hidden="true">→</span></a></div>
+    </article>
+
+    <h3 class="facts-h">Answers</h3>
+    <blockquote class="quote">lead (human, web) chose <b>B: Reword it first</b> · 2026-10-26 14:05
+      <span class="c">Say which code was refused; customers paste both kinds. Wording as in the picture.</span>
+      <ul class="pic-strip" aria-label="Pictures with the answer, 2">
+        <li><button class="pic-shot sm" type="button" aria-label="Open the answer’s picture, 1 of 2"><span class="pic-fr"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#sw-shot"/></svg></span></button></li>
+        <li><button class="pic-shot sm" type="button" tabindex="-1" aria-label="Open the answer’s picture, 2 of 2"><span class="pic-fr"><svg viewBox="0 0 180 390" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><use href="#rf-phone"/></svg></span></button></li>
+      </ul>
+    </blockquote>
+
+    <p class="state-cap" style="margin-top:24px"><b>On PA-21’s timeline.</b> The decision entry carries the answer’s words and pictures, copied as given.</p>
+    <ol class="feed" aria-label="PA-21’s decision entry">
+      <li class="entry">
+        <span class="rail" aria-hidden="true"><svg class="i i-14"><use href="#i-fork"/></svg></span>
+        <article class="panel ecard">
+          <div class="ehead"><span class="who"><span class="av av-20 person">L</span><span class="h">lead</span></span><span class="etype">Decision</span><a class="key" href="#">PA-D12</a><time>14:05</time></div>
+          <div class="ebody dec-entry">
+            <p>Is the refused-code message clear enough to ship?</p>
+            <blockquote class="quote"><b>B: Reword it first.</b><span class="c">Say which code was refused; customers paste both kinds. Wording as in the picture.</span>
+              <ul class="pic-strip" aria-label="Pictures with the answer, 2">
+                <li><button class="pic-shot sm" type="button" aria-label="Open the answer’s picture, 1 of 2"><span class="pic-fr"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#sw-shot"/></svg></span></button></li>
+                <li><button class="pic-shot sm" type="button" tabindex="-1" aria-label="Open the answer’s picture, 2 of 2"><span class="pic-fr"><svg viewBox="0 0 180 390" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><use href="#rf-phone"/></svg></span></button></li>
+              </ul>
+            </blockquote>
+          </div>
+        </article>
+      </li>
+    </ol>
+    <div class="mock-notes">
+      <ul>
+        <li><b>Sent</b>: the line says what was sent, the words as written, then the answer’s pictures under them; Next is the one primary.</li>
+        <li><b>The answer as kept</b> (Answers on the decision’s page, and the decision entry on the ticket) shows the pictures under the comment, at 96 × 60, each opening the viewer. They are copied byte for byte with the answer.</li>
+        <li><b>An answered card</b> keeps its Look first and each option’s pictures, so the answer can be read later against what was shown.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 5: raising one with pictures -->
+  <section class="view" aria-labelledby="v5">
+    <h2 class="mock-cap" id="v5"><span class="vnum">5</span>Raising one with pictures: the web form</h2>
+    <form class="rform" aria-label="Ask for a decision" onsubmit="return false">
+      <div class="titlebar"><span class="h1" style="font-size:22px;line-height:28px;font-weight:800">Ask for a decision</span><p>It blocks PA-21 until it is answered.</p></div>
+      <label class="field"><span class="lbl">Question</span><input class="input" value="Where should the gift card field go at checkout?"><span class="hint">Plain text, up to 300 characters. Put what to look at in Looks and Context.</span></label>
+
+      <fieldset class="ropt-set">
+        <legend>Options</legend>
+        <div class="ropt">
+          <div class="ropt-head"><span class="mark" aria-hidden="true"><span class="k">A</span></span><span class="end"><button class="btn ghost sm" type="button">Change key</button><button class="btn ghost sm" type="button">Remove</button></span></div>
+          <label class="field"><span class="lbl">Label</span><input class="input" value="In the payment step, under the card"></label>
+          <div class="pics">
+            <span class="lbl" id="ra-pics">Pictures <span class="muted" style="font-weight:600">· 3 of 8</span></span>
+            <ul class="pic-strip" aria-labelledby="ra-pics">
+              <li><div class="pic-edit">
+                <button class="pic-shot" type="button" aria-label="Open A’s picture 1"><span class="pic-fr"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#pic-a"/></svg></span></button>
+                <input class="input" value="On a desktop" aria-label="Caption of A’s picture 1" maxlength="24">
+                <div class="pic-edit-acts"><span class="n">1</span><span><button class="btn ghost sm btn-icon" type="button" aria-haspopup="menu" aria-label="More for A’s picture 1: move it, its alt text"><svg class="i i-14"><use href="#i-dots"/></svg></button><button class="btn ghost sm btn-icon" type="button" aria-label="Remove A’s picture 1"><svg class="i i-14"><use href="#i-close"/></svg></button></span></div>
+              </div></li>
+              <li><div class="pic-edit">
+                <button class="pic-shot" type="button" aria-label="Open A’s picture 2"><span class="pic-fr"><svg viewBox="0 0 180 390" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><use href="#pic-a-phone"/></svg></span></button>
+                <input class="input" value="On a phone" aria-label="Caption of A’s picture 2" maxlength="24">
+                <div class="pic-edit-acts"><span class="n">2</span><span><button class="btn ghost sm btn-icon" type="button" aria-haspopup="menu" aria-label="More for A’s picture 2: move it, its alt text"><svg class="i i-14"><use href="#i-dots"/></svg></button><button class="btn ghost sm btn-icon" type="button" aria-label="Remove A’s picture 2"><svg class="i i-14"><use href="#i-close"/></svg></button></span></div>
+              </div></li>
+              <li><div class="pic-edit">
+                <button class="pic-shot" type="button" aria-label="Open A’s picture 3"><span class="pic-fr"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#pic-a-fail"/></svg></span></button>
+                <input class="input" value="Code refused" aria-label="Caption of A’s picture 3" maxlength="24">
+                <div class="pic-edit-acts"><span class="n">3</span><span><button class="btn ghost sm btn-icon" type="button" aria-haspopup="menu" aria-label="More for A’s picture 3: move it, its alt text"><svg class="i i-14"><use href="#i-dots"/></svg></button><button class="btn ghost sm btn-icon" type="button" aria-label="Remove A’s picture 3"><svg class="i i-14"><use href="#i-close"/></svg></button></span></div>
+              </div></li>
+            </ul>
+            <div class="pic-add"><button class="btn sm" type="button"><svg class="i i-14"><use href="#i-image"/></svg>Add pictures</button><span class="hint">PNG, JPEG, GIF or WebP, uploaded to PA-21. Give each option the same views, captioned the same.</span></div>
+          </div>
+        </div>
+        <div class="ropt">
+          <div class="ropt-head"><span class="mark" aria-hidden="true"><span class="k">B</span></span><span class="end"><button class="btn ghost sm" type="button">Change key</button><button class="btn ghost sm" type="button">Remove</button></span></div>
+          <label class="field"><span class="lbl">Label</span><input class="input" value="In the order summary, beside the discount code"></label>
+          <div class="pics">
+            <span class="lbl" id="rb-pics">Pictures <span class="muted" style="font-weight:600">· 1 of 8</span></span>
+            <ul class="pic-strip" aria-labelledby="rb-pics">
+              <li><div class="pic-edit">
+                <button class="pic-shot" type="button" aria-label="Open B’s picture 1"><span class="pic-fr"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#pic-b"/></svg></span></button>
+                <input class="input" value="On a desktop" aria-label="Caption of B’s picture 1" maxlength="24">
+                <div class="pic-edit-acts"><span class="n">1</span><span><button class="btn ghost sm btn-icon" type="button" aria-haspopup="menu" aria-label="More for B’s picture 1: move it, its alt text"><svg class="i i-14"><use href="#i-dots"/></svg></button><button class="btn ghost sm btn-icon" type="button" aria-label="Remove B’s picture 1"><svg class="i i-14"><use href="#i-close"/></svg></button></span></div>
+              </div></li>
+            </ul>
+            <div class="upchips" role="status" aria-live="polite">
+              <div class="upchip">
+                <span class="pic-fr" aria-hidden="true"><svg viewBox="0 0 180 390" preserveAspectRatio="xMidYMin slice"><use href="#pic-b-phone"/></svg></span>
+                <span class="nm">b-phone.png <span class="sz">301 KB</span></span>
+                <span class="st"><span class="bar" aria-hidden="true"><span style="width:40%"></span></span>Uploading to PA-21 · 40%</span>
+                <button class="btn ghost sm" type="button" aria-label="Cancel the upload of b-phone.png">Cancel</button>
+              </div>
+            </div>
+            <div class="pic-add"><button class="btn sm" type="button"><svg class="i i-14"><use href="#i-image"/></svg>Add pictures</button></div>
+          </div>
+        </div>
+        <div><button class="btn" type="button"><svg class="i i-14"><use href="#i-plus"/></svg>Add an option</button></div>
+      </fieldset>
+
+      <section class="rsec" aria-labelledby="r-ctx">
+        <h2 id="r-ctx">Context and links</h2>
+        <div class="pick-row">
+          <label class="field"><span class="lbl">Blocks</span><input class="input" value="PA-21"><span class="hint">It waits for the answer. Pictures are kept on a ticket named here or in About tickets.</span></label>
+          <label class="field"><span class="lbl">About tickets</span><input class="input" value="" placeholder="Add a ticket"><span class="hint">Nothing waits; the answer is written on each.</span></label>
+        </div>
+        <div class="field">
+          <span class="lbl">Looks <span class="muted" style="font-weight:600">· 1 of 4</span></span>
+          <div class="look-row">
+            <label class="field"><span class="lbl">Address</span><input class="input mono" style="font-size:13px" value="http://127.0.0.1:8765/layouts.html"></label>
+            <label class="field"><span class="lbl">Label</span><input class="input" value="Gift card field, the three layouts"></label>
+            <button class="pic-shot sm" type="button" aria-label="Open the look’s picture"><span class="pic-fr"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#pic-all"/></svg></span></button>
+          </div>
+        </div>
+      </section>
+
+      <div class="notice danger" role="alert"><svg class="i" aria-hidden="true"><use href="#i-warning"/></svg><div class="notice-body"><p>Option B’s picture 2 is on PA-12, which this decision neither blocks nor is about.</p><p class="fix">Attach it to PA-21, or add PA-12 to About tickets.</p><details><summary>Details</summary><code>invalid_reference</code> · <code>options[1].images[1].image</code></details></div></div>
+
+      <div class="rfoot"><button class="btn" type="button">Cancel</button><button class="btn primary" type="button">Ask</button></div>
+    </form>
+    <div class="mock-notes">
+      <ul>
+        <li><b>The form is 2c’s</b> (Blocks and About tickets are its Pickers, drawn here as plain fields); this view draws the picture parts slice 4 adds to it.</li>
+        <li><b>Add pictures</b> uploads to the ticket named in Blocks or About tickets; with none named, the button says to name one first. Each picture takes a caption of up to 24 characters, and its “…” moves it earlier or later and holds its alt text (up to 300 characters).</li>
+        <li><b>A picture from elsewhere is refused</b> with the field and the fix, as an agent’s raise is (<code>invalid_reference</code>). If a ticket leaves Blocks or About tickets before Ask while pictures wait on it, each of them says so in place (“On PA-21, which this decision no longer names”) and Ask refuses as the server would, until the ticket is named again or the pictures are removed. Once raised, an amend that drops such a ticket is refused.</li>
+        <li><b>Removing a picture withdraws it</b>, since nothing cites it before Ask; Cancel withdraws every picture the form uploaded (ruling 32).</li>
+        <li><b>Ask</b> is the one primary. Agents raise the same decision through the API: <code>baton attach PA-21 FILE</code> for each picture, then <code>images</code> on each option and <code>image</code> on each look.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 6: decide's rows and pictures that cannot show -->
+  <section class="view" aria-labelledby="v6">
+    <h2 class="mock-cap" id="v6"><span class="vnum">6</span>Decide’s rows, and pictures that cannot show</h2>
+    <p class="state-cap"><b>Decide’s queue.</b> A row says the card has something to look at.</p>
+    <ul class="queue" aria-label="Waiting for your answer">
+      <li><a class="qrow" href="#v1">
+        <span class="qrow-top"><span class="key">PA-D8</span><span class="qrow-q">Where should the gift card field go at checkout?</span><span class="qrow-u"><svg class="i i-14"><use href="#i-clock"/></svg>25 min</span></span>
+        <span class="qrow-meta">impl-1 · blocks PA-21 · <span class="qrow-pics"><svg class="i i-14"><use href="#i-layout"/></svg>2 mock-ups · 14 pictures</span></span>
+      </a></li>
+      <li><a class="qrow" href="#v3">
+        <span class="qrow-top"><span class="key">PA-D12</span><span class="qrow-q">Is the refused-code message clear enough to ship?</span><span class="qrow-u"><svg class="i i-14"><use href="#i-clock"/></svg>10 min</span></span>
+        <span class="qrow-meta">rev-1 · about PA-21 · <span class="qrow-pics"><svg class="i i-14"><use href="#i-image"/></svg>2 pictures</span></span>
+      </a></li>
+    </ul>
+
+    <p class="state-cap" style="margin-top:24px"><b>Pictures that cannot show</b> keep their place and size, so the card never shifts; and eight, as four and “+4”.</p>
+    <fieldset class="pic-opts">
+      <legend class="sr-only">2 options</legend>
+      <div class="pic-card">
+        <label class="opt"><input type="radio" name="o6"><span class="mark" aria-hidden="true"><span class="k">ONEPAGE</span><svg class="i"><use href="#i-check"/></svg></span>
+          <span class="obody"><span class="olabel">Every step on one page</span><span class="owhy">Delivery, gift card and payment one under another.</span></span></label>
+        <div class="pic-row">
+          <ul class="pic-strip" aria-label="ONEPAGE’s pictures, 3">
+            <li><span class="pic-shot off" role="img" aria-label="ONEPAGE’s picture, 1 of 3: on its way"><span class="pic-fr"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg>On its way</span><span class="pic-cap">On a desktop</span></span></li>
+            <li><span class="pic-shot off" role="img" aria-label="ONEPAGE’s picture, 2 of 3: redacted by lead on 26 Oct"><span class="pic-fr"><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg>Redacted<small>by lead · 26 Oct</small></span><span class="pic-cap">On a phone</span></span></li>
+            <li><a class="pic-shot off" href="#" tabindex="-1" aria-label="ONEPAGE’s picture, 3 of 3: no preview; open the file"><span class="pic-fr"><svg class="i" aria-hidden="true"><use href="#i-image"/></svg>No preview</span><span class="pic-cap">Open the file</span></a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="pic-card">
+        <label class="opt"><input type="radio" name="o6"><span class="mark" aria-hidden="true"><span class="k">STEPS3</span><svg class="i"><use href="#i-check"/></svg></span>
+          <span class="obody"><span class="olabel">Three steps</span><span class="owhy">Delivery, then the gift card, then payment.</span></span></label>
+        <div class="pic-row">
+          <ul class="pic-strip" aria-label="STEPS3’s pictures, 8">
+            <li><button class="pic-shot" type="button" aria-label="Open STEPS3’s picture, 1 of 8: On a desktop"><span class="pic-fr"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#pic-c"/></svg></span><span class="pic-cap">On a desktop</span></button></li>
+            <li><button class="pic-shot" type="button" tabindex="-1" aria-label="Open STEPS3’s picture, 2 of 8: On a phone"><span class="pic-fr"><svg viewBox="0 0 180 390" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><use href="#pic-c-phone"/></svg></span><span class="pic-cap">On a phone</span></button></li>
+            <li><button class="pic-shot" type="button" tabindex="-1" aria-label="Open STEPS3’s picture, 3 of 8: Progress line on a phone"><span class="pic-fr"><svg viewBox="0 0 180 390" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><use href="#pic-c-phone"/></svg></span><span class="pic-cap">Progress line on a phone</span></button></li>
+            <li><button class="pic-shot" type="button" tabindex="-1" aria-label="Open STEPS3’s picture, 4 of 8: Code refused"><span class="pic-fr"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#pic-c-fail"/></svg></span><span class="pic-cap">Code refused</span></button></li>
+            <li><button class="pic-shot more" type="button" tabindex="-1" aria-label="Open STEPS3’s pictures 5 to 8 of 8: 4 more"><span class="pic-fr">+4</span><span class="pic-cap">more</span></button></li>
+          </ul>
+        </div>
+      </div>
+    </fieldset>
+    <div class="mock-notes">
+      <ul>
+        <li><b>On its way</b> while the preview is made; <b>Redacted</b> with who and when, in its place, after an admin redacts the file; <b>No preview</b> past 25 megapixels, a link that opens the file. None opens the viewer except No preview’s file.</li>
+        <li><b>A caption at its 24-character limit</b> wraps to a second line and is never cut. Keys of any length keep labels and strips at one x.</li>
+        <li><b>Decide’s rows</b> count the looks as mock-ups, then every other picture in the card (the options’ and the context’s), so a card with something to look at says so before it is opened.</li>
+      </ul>
+    </div>
+  </section>
+</main>
+</body>
+</html>

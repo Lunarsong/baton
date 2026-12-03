@@ -1,0 +1,128 @@
+{
+ "about": "Each text and the handles it mentions, @handle outside code, an image, a link and an address, each once in order: read by mdref's TestMentionParity through goldmark, and for the web's rendering of mentions through markdown-it (BAT-67).",
+ "cases": [
+  {
+   "name": "in a sentence",
+   "markdown": "Ask @impl-2 about the totals.",
+   "mentions": [
+    "impl-2"
+   ]
+  },
+  {
+   "name": "before a full stop",
+   "markdown": "Thanks, @impl-2.",
+   "mentions": [
+    "impl-2"
+   ]
+  },
+  {
+   "name": "in brackets and before a possessive",
+   "markdown": "(@pat) read @lead's note.",
+   "mentions": [
+    "pat",
+    "lead"
+   ]
+  },
+  {
+   "name": "each once, in order",
+   "markdown": "@lead and @pat, then @lead again",
+   "mentions": [
+    "lead",
+    "pat"
+   ]
+  },
+  {
+   "name": "at a line's start after a break",
+   "markdown": "Totals agreed.\n@pat please check.",
+   "mentions": [
+    "pat"
+   ]
+  },
+  {
+   "name": "in emphasis",
+   "markdown": "Over to **@pat** now.",
+   "mentions": [
+    "pat"
+   ]
+  },
+  {
+   "name": "an email address",
+   "markdown": "Write to lead@example.com today.",
+   "mentions": []
+  },
+  {
+   "name": "in a code span",
+   "markdown": "Run `@impl-2 wait` first.",
+   "mentions": []
+  },
+  {
+   "name": "in a fenced block",
+   "markdown": "```\n@impl-2 owns this\n```",
+   "mentions": []
+  },
+  {
+   "name": "in a link's text",
+   "markdown": "See [@impl-2](https://example.com/x) there.",
+   "mentions": []
+  },
+  {
+   "name": "capital letters",
+   "markdown": "Ask @Lead about it.",
+   "mentions": [
+    "lead"
+   ]
+  },
+  {
+   "name": "capitals inside a handle",
+   "markdown": "Over to @Impl-2 and @PAT.",
+   "mentions": [
+    "impl-2",
+    "pat"
+   ]
+  },
+  {
+   "name": "one handle in two cases, once",
+   "markdown": "@LEAD, then @lead again",
+   "mentions": [
+    "lead"
+   ]
+  },
+  {
+   "name": "capitals in a code span",
+   "markdown": "Run `@Impl-2 wait` first.",
+   "mentions": []
+  },
+  {
+   "name": "an email address in capitals",
+   "markdown": "Write to Lead@Example.com today.",
+   "mentions": []
+  },
+  {
+   "name": "in a path",
+   "markdown": "Open docs/@pat/notes.md now.",
+   "mentions": []
+  },
+  {
+   "name": "two ats",
+   "markdown": "Ask @pat@lead now.",
+   "mentions": []
+  },
+  {
+   "name": "past 40 characters",
+   "markdown": "Ask @aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa now.",
+   "mentions": []
+  },
+  {
+   "name": "40 characters",
+   "markdown": "Ask @aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa now.",
+   "mentions": [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   ]
+  },
+  {
+   "name": "a lone at",
+   "markdown": "Meet @ noon.",
+   "mentions": []
+  }
+ ]
+}

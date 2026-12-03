@@ -1,0 +1,11 @@
+# Guard cases for thumbnails (slice 4 plan, sections 4 and 7; ruling 14):
+# each guard switched off, and the test that must then fail.
+# scripts/guard-check.sh discovers this file.
+#
+# EXPECT ENGINE GUARDS PACKAGE TEST
+
+fail none thumb_pool ./internal/thumb TestThumbPool
+fail none thumb_slot_on_return ./internal/thumb TestThumbPool
+fail none thumb_sizes ./internal/thumb TestThumbSizes
+fail none thumb_decode_bytes ./internal/thumb TestDecodeWithinBudget
+fail none thumb_stream_rows ./internal/thumb TestPreviewPastMaxPixels

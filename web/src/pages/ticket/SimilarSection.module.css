@@ -1,0 +1,8 @@
+/* The Similar section with no row to show (R453): one muted line in a
+   row's padding (SimilarList's .row), under the head. */
+.none {
+  margin: 0;
+  padding: 10px var(--space-4);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}

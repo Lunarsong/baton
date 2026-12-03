@@ -1,0 +1,376 @@
+/*
+ * A ticket's Waits and Items, as ticket-2c.html draws them (2c's section of
+ * blend.css): in the side column and in the ticket panel, a wait is one
+ * line (.wlist.one), an item a real check box with what done means under it
+ * (.items). On a phone who owes a wait takes a second line, and an item's
+ * owner goes under it.
+ */
+
+/* A block with nothing to show is its head alone, with no hairline under it. */
+.bare > :first-child {
+  border-bottom: 0;
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 6px 16px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.headCount {
+  margin-left: var(--space-2);
+}
+
+.strong {
+  color: var(--text);
+  font-weight: 700;
+}
+
+/* Waits, one line a row. */
+.wlist {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wrow {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+  min-height: 44px;
+  padding: 6px 12px 6px 10px;
+  border-top: 1px solid var(--border);
+}
+
+.wlist > .wrow:first-child {
+  border-top: 0;
+}
+
+.wopen {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-faint);
+  cursor: pointer;
+}
+
+/* The row opens from anywhere on it, its other controls above. */
+.wopen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.wopen[aria-expanded='true'] > svg {
+  transform: rotate(90deg);
+}
+
+.wopen:focus-visible {
+  outline: none;
+}
+
+.wopen:focus-visible::after {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.wrow:has(> .wopen:hover) {
+  background: var(--row-hover);
+}
+
+.kind {
+  flex: none;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 750;
+  color: var(--text-muted);
+}
+
+.wt {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 700;
+}
+
+.key {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 0;
+  min-width: 0;
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+/* A key in a line reaches 32 pixels with a mouse (R129). */
+.key::before {
+  content: '';
+  position: absolute;
+  inset: -6px -2px;
+}
+
+.wby {
+  flex: none;
+  margin-left: auto;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+/* Its verb is heard on the one-line row and shown on a second line. */
+.wverb {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+.wact {
+  position: relative;
+  z-index: 1;
+  flex: none;
+}
+
+.wfull {
+  flex-basis: 100%;
+  margin: 2px 0 4px 24px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-muted);
+}
+
+/* A link in the whole words sits above the row's open button. */
+.wfull a {
+  position: relative;
+  z-index: 1;
+}
+
+.wmore {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  margin: 0;
+  /* One line stands 40 tall, as the blend's .wmore: the link's 24-pixel
+     line, 7.5 above and below it, and the rule; a wrapped one keeps clear
+     of the rule above it. */
+  padding: 7.5px 16px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+/* The count line's words wrap within the block, as the blend's .link-btn
+   does: a line naming several kinds takes a second line, never cut at the
+   block's edge. */
+.wmore .wmoreLink {
+  white-space: normal;
+  text-align: start;
+}
+
+/* A row's menu (R161; the blend's .rmenu): the kit's "…" at the row's
+   end, above the row's open button, opening the kit's menu under it;
+   open, it sits above the rows after it. */
+.rmenu {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  flex: none;
+  margin-block: -4px;
+}
+
+.rmenu:has([aria-expanded='true']) {
+  z-index: 31;
+}
+
+.rmenuButton {
+  color: var(--text-muted);
+}
+
+/* The menu at the blend's width, so an item's words and what it does sit
+   on a line each; doubled to outweigh the kit's own minimum. */
+.menuPanel.menuPanel {
+  width: max-content;
+  min-width: 250px;
+}
+
+.rmenuButton[aria-expanded='true'] {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+/* A menu item's words and, under them, what it does (the blend's .mi). */
+.mi {
+  display: grid;
+  min-width: 0;
+  padding: 6px 0;
+}
+
+.miHint {
+  font-size: var(--text-sm);
+  line-height: var(--line-sm);
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.reading {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  color: var(--text-muted);
+}
+
+/* Items: the box and the item, what done means under it, the owner at the end. */
+.items {
+  display: grid;
+  margin: 0;
+  padding: 6px 16px 8px;
+  list-style: none;
+}
+
+.item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 2px 12px;
+  padding: 6px 0;
+}
+
+.item + .item {
+  border-top: 1px solid var(--border);
+}
+
+.check {
+  align-items: flex-start;
+  font-weight: 700;
+}
+
+.itemDone {
+  color: var(--text-muted);
+}
+
+.itemWhen {
+  grid-column: 1;
+  margin: -4px 0 0 26px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-muted);
+}
+
+.item:has(> .rmenu) {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+
+.item > .rmenu {
+  grid-column: 3;
+  grid-row: 1;
+  margin-block: 0;
+}
+
+.itemEnd {
+  display: inline-flex;
+  grid-column: 2;
+  grid-row: 1;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--control-h-sm);
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+@media (max-width: 699px) {
+  /* On a phone who owes a wait and since when take a second line, with
+     their verb (needs.md; C4's one line binds at 1,280 pixels). */
+  .wrow {
+    min-height: 52px;
+    padding-block: 8px;
+  }
+
+  .wact {
+    order: 1;
+  }
+
+  .wby {
+    order: 2;
+    flex-basis: 100%;
+    margin-left: 24px;
+  }
+
+  .wverb {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip: auto;
+  }
+
+  .wfull {
+    order: 3;
+  }
+
+  /* A row's menu keeps the row's end; an item's sits beside its first line. */
+  .wrow > .rmenu {
+    order: 1;
+    margin-block: -8px;
+    margin-left: auto;
+  }
+
+  .item:has(> .rmenu) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .item > .rmenu {
+    grid-column: 2;
+    align-self: start;
+  }
+}
+
+@media (max-width: 699px) {
+  .key {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin: -12px 0;
+  }
+
+  .item {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .check {
+    padding: 12px 0;
+  }
+
+  .itemEnd {
+    grid-column: 1;
+    grid-row: auto;
+    min-height: 0;
+    margin-left: 26px;
+  }
+
+  .itemWhen,
+  .check + .itemEnd {
+    margin-top: -10px;
+  }
+}

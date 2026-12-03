@@ -1,0 +1,49 @@
+/* A duplicate's banner across the top of its page (design B, 1280-dup-B
+   and 390-dup-B): the archived workspace's strip (Archived.module.css),
+   its words at 14 with the first clause bold, the copy icon muted and
+   Unmerge… beside the words, in a bordered box above the breadcrumb. On a
+   phone the icon, the words and the button take a line each. */
+.banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-bottom: var(--space-4);
+  padding: 9px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.icon {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.words {
+  min-width: 0;
+}
+
+/* What a merge moves, before its reason, a field's space above the reason
+   as the form's fields keep (TextField's .field). */
+.moves {
+  display: grid;
+  gap: 4px;
+  margin-bottom: var(--space-3);
+}
+
+.moves p {
+  margin: 0;
+}
+
+@media (max-width: 699px) {
+  .banner {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 12px 16px;
+  }
+}

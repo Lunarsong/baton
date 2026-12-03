@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Who works here? · Blend</title>
+<script src="switcher.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Nunito+Sans:ital,opsz,wght@0,6..12,400..900;1,6..12,400..600&display=swap">
+<link rel="stylesheet" href="palettes/a.css">
+<link rel="stylesheet" href="palettes/b.css">
+<link rel="stylesheet" href="palettes/c.css">
+<link rel="stylesheet" href="palettes/d.css">
+<link rel="stylesheet" href="palettes/f.css">
+<link rel="stylesheet" href="palettes/g.css">
+<link rel="stylesheet" href="palettes/warm.css">
+<link rel="stylesheet" href="blend.css">
+<link rel="stylesheet" href="add-agent.css">
+<meta name="description" content="Way C of adding an existing agent to a workspace (BAT-60): Server admin's Create a workspace gets a second step, Who works here?, with the same picker of people and agents and each one's role.">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-agent" viewBox="0 0 16 16"><rect x="3" y="5" width="10" height="8" rx="2"/><path d="M8 2.5V5M6 9h.01M10 9h.01"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 16 16"><path d="M4 11V7.5a4 4 0 0 1 8 0V11l1.5 1.5h-11z"/><path d="M6.5 14h3"/></symbol>
+    <symbol id="i-chev-down" viewBox="0 0 16 16"><path d="M3.5 6l4.5 4.5L12.5 6"/></symbol>
+    <symbol id="i-close" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 16 16"><path d="M2.5 9.5L4.2 3.5h7.6l1.7 6v3a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z"/><path d="M2.5 9.5h3l1 1.5h3l1-1.5h3"/></symbol>
+    <symbol id="i-logo" viewBox="0 0 16 16"><path d="M5 11l6.5-6.5" style="stroke-width:2.2"/><circle cx="4.6" cy="11.4" r="1.5" style="fill:currentColor;stroke:none"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 16 16"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></symbol>
+    <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></symbol>
+    <symbol id="i-updown" viewBox="0 0 16 16"><path d="M5 6l3-3 3 3M5 10l3 3 3-3"/></symbol>
+  </defs>
+</svg>
+<header class="appbar">
+  <a class="brand" href="needs.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: Atlas"><span class="ws-tile"><span aria-hidden="true">ATLAS</span></span><span class="ws-name">Atlas</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main">
+    <a href="needs.html" title="1 to decide · 1 to answer">Needs me <span class="count on">2</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board.html">Board</a>
+    <a href="team.html">Team</a>
+    <a href="workflow-editor.html">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="lint.html">Lint</a>
+    <a href="#" aria-current="page">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs.html" aria-label="Needs me: 2 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">2</span></a>
+  <button class="btn ghost btn-icon bell" type="button" aria-label="Notifications"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</header>
+
+<main id="main">
+<div class="page-intro">
+  <h1>Way C: the new workspace asks “Who works here?”</h1>
+  <p>lead creates Atlas on Server admin. After the key, the name and the first admin, a second step asks who works there, with the same picker as Way A. Atlas’s Team page then opens with them listed, as Way A’s result shows. Every view here is lead’s, on the web.</p>
+</div>
+
+<section class="mock-view" aria-label="Mock-up: Way C, where lead starts, Server admin's Create workspace">
+  <p class="mock-cap"><b>Where lead starts: Server admin’s <i>Create workspace</i>, step 1 of 2.</b> The key, the name and the first admin, as today; the primary goes on to the second step.<span class="whose">lead’s view, on the web.</span></p>
+  <div class="screen-frame" style="height:600px">
+    <div class="appbar">
+  <a class="brand" href="needs.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: All workspaces"><span class="ws-tile all"><svg class="i"><use href="#i-grid"/></svg></span><span class="ws-name">All workspaces</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main (mock-up)">
+    <a href="needs.html">Needs me <span class="count">0</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board.html">Board</a>
+    <a href="team.html">Team</a>
+    <a href="workflow-editor.html">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="lint.html">Lint</a>
+    <a href="#">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs.html" aria-label="Needs me: 0 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count">0</span></a>
+  <button class="btn ghost btn-icon bell" type="button" aria-label="Notifications"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</div>
+
+    <div class="page narrow" aria-hidden="true"><div class="phead"><div><h1>Server admin</h1><p>The workspaces on this server, and who runs them.</p></div></div></div>
+    <div class="scrim" aria-hidden="true"></div>
+    <div class="dialog-layer">
+      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="c1-title" style="width:min(520px,100%)">
+        <div class="dialog-head"><h2 id="c1-title">Create workspace <span class="muted" style="font-weight:600">· step 1 of 2</span></h2><button class="btn ghost btn-icon" type="button" aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div>
+        <div class="dialog-body">
+          <div class="field"><label class="lbl" for="c-key">Key</label><input class="input" id="c-key" value="ATLAS"></div>
+          <div class="field"><label class="lbl" for="c-name">Name</label><input class="input" id="c-name" value="Atlas"></div>
+          <div class="field"><label class="lbl" for="c-admin">First admin</label><select class="select" id="c-admin"><option>lead (you)</option></select></div>
+        </div>
+        <div class="dialog-foot"><button class="btn" type="button">Cancel</button><button class="btn primary" type="button">Next: who works here</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: Way C, the step, who works here">
+  <p class="mock-cap"><b>Step 2 of 2: “Who works here?”</b> The same picker as Way A, of the people and agents lead may see. Each ticked one starts with the role it holds elsewhere (for a person, an access), changed later on Atlas’s Team page; an agent joins through the connection it has, and a held decide or propose asks a tick, as in Way A. The step may be skipped.<span class="whose">lead’s view, on the web.</span></p>
+  <div class="screen-frame" style="height:860px">
+    <div class="appbar">
+  <a class="brand" href="needs.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: All workspaces"><span class="ws-tile all"><svg class="i"><use href="#i-grid"/></svg></span><span class="ws-name">All workspaces</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main (mock-up)">
+    <a href="needs.html">Needs me <span class="count">0</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board.html">Board</a>
+    <a href="team.html">Team</a>
+    <a href="workflow-editor.html">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="lint.html">Lint</a>
+    <a href="#">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs.html" aria-label="Needs me: 0 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count">0</span></a>
+  <button class="btn ghost btn-icon bell" type="button" aria-label="Notifications"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</div>
+
+    <div class="page narrow" aria-hidden="true"><div class="phead"><div><h1>Server admin</h1><p>The workspaces on this server, and who runs them.</p></div></div></div>
+    <div class="scrim" aria-hidden="true"></div>
+    <div class="dialog-layer">
+      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="c2-title" style="width:min(640px,100%)">
+        <div class="dialog-head"><h2 id="c2-title">Who works in Atlas? <span class="muted" style="font-weight:600">· step 2 of 2</span></h2><button class="btn ghost btn-icon" type="button" aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div>
+        <div class="dialog-body">
+          <label class="search pick-search"><span class="sr-only">Search people and agents</span><svg class="i"><use href="#i-search"/></svg><input class="input" type="search" placeholder="Search by handle, host or workspace"></label>
+          <ul class="pick-agents" aria-label="People and agents" role="listbox" aria-multiselectable="true">
+            <li class="on"><label class="check"><input type="checkbox" checked><span class="box"></span></label><span class="av av-28 person">D</span><span class="who"><b>dana</b><span>admin in PA · member in PB · access in Atlas: admin</span></span></li>
+            <li class="on"><label class="check"><input type="checkbox" checked><span class="box"></span></label><span class="av av-28 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><span class="who"><b>impl-2</b><span>implementer in PA · on win-1 · role in Atlas: implementer</span></span></li>
+            <li class="on focus"><label class="check"><input type="checkbox" checked><span class="box"></span></label><span class="av av-28 agent">C1<svg class="bot"><use href="#i-agent"/></svg></span><span class="who"><b>coord-1</b><span>coordinator in PA and PB · on mac-2 · role in Atlas: coordinator</span></span>
+              <span class="why"><label class="check"><input type="checkbox"><span class="box"></span><span>decide in Atlas too</span></label> <label class="check"><input type="checkbox"><span class="box"></span><span>propose in Atlas too</span></label></span></li>
+            <li><label class="check"><input type="checkbox"><span class="box"></span></label><span class="av av-28 agent">R1<svg class="bot"><use href="#i-agent"/></svg></span><span class="who"><b>rev-1</b><span>reviewer in PA and PB · on box-r2</span></span></li>
+          </ul>
+          <p class="pick-meta"><span>4 of 6 shown, 3 ticked</span><span class="keys"><kbd>↑</kbd> <kbd>↓</kbd> move · <kbd>Space</kbd> ticks</span></p>
+          <p class="note-line">Each agent is told at its next session start. Change a role or an access later on Atlas’s Team page.</p>
+        </div>
+        <div class="dialog-foot"><button class="btn" type="button">Back</button><button class="btn ghost" type="button">Skip</button><button class="btn primary" type="button">Create Atlas with 3 members</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+</body>
+</html>

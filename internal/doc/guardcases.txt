@@ -1,0 +1,44 @@
+# Guard cases for design documents (internal/doc): each guard switched
+# off, and the test that must then fail. scripts/guard-check.sh discovers
+# this file.
+#
+# EXPECT ENGINE GUARDS PACKAGE TEST
+fail none doc_section_ids ./internal/doc TestSectionIdsKept
+fail sqlite doc_versions_chain ./internal/doc TestRestoreKeepsVersions
+fail postgres doc_versions_chain ./internal/doc TestRestoreKeepsVersions
+fail sqlite doc_human_save ./internal/doc TestAgentSaveRefused
+fail postgres doc_human_save ./internal/doc TestAgentSaveRefused
+fail sqlite approval_table ./internal/doc TestAgentApprovesDocEdit
+fail postgres approval_table ./internal/doc TestAgentApprovesDocEdit
+fail sqlite proposal_floor ./internal/doc TestAgentApprovesDocEdit
+fail postgres proposal_floor ./internal/doc TestAgentApprovesDocEdit
+fail sqlite doc_approval_session ./internal/doc TestApprovalRecordsSession
+fail postgres doc_approval_session ./internal/doc TestApprovalRecordsSession
+fail sqlite doc_approval_merge ./internal/doc TestApprovalAppliedOnto
+fail postgres doc_approval_merge ./internal/doc TestApprovalAppliedOnto
+fail sqlite proposal_mismatch ./internal/doc TestDocProposalMismatch
+fail postgres proposal_mismatch ./internal/doc TestDocProposalMismatch
+fail sqlite proposal_mismatch ./internal/doc TestDocEditedApproval
+fail postgres proposal_mismatch ./internal/doc TestDocEditedApproval
+fail sqlite doc_agent_check ./internal/doc TestDocAgentChecks
+fail postgres doc_agent_check ./internal/doc TestDocAgentChecks
+fail sqlite doc_comment_agent_check ./internal/doc TestDocCommentChecked
+fail postgres doc_comment_agent_check ./internal/doc TestDocCommentChecked
+fail sqlite doc_mention ./internal/doc TestDocCommentMention
+fail postgres doc_mention ./internal/doc TestDocCommentMention
+fail sqlite doc_refs_marks_sections ./internal/doc TestRefsMarkSections
+fail postgres doc_refs_marks_sections ./internal/doc TestRefsMarkSections
+fail sqlite doc_agent_ask ./internal/doc TestBatonAsksDocAgent
+fail postgres doc_agent_ask ./internal/doc TestBatonAsksDocAgent
+fail sqlite doc_notice ./internal/doc TestDocNoticeWithoutClaim
+fail postgres doc_notice ./internal/doc TestDocNoticeWithoutClaim
+fail sqlite doc_still_right ./internal/doc TestDocStillRight
+fail postgres doc_still_right ./internal/doc TestDocStillRight
+
+# R364 with design documents: an archived workspace's sections leave the
+# notice's docs line, and its documents take no write. The core guards
+# (workspace_archived_*) are declared in internal/core.
+fail sqlite workspace_archived_hidden ./internal/doc TestArchivedWorkspaceDocs
+fail postgres workspace_archived_hidden ./internal/doc TestArchivedWorkspaceDocs
+fail sqlite workspace_archived_refused ./internal/doc TestArchivedWorkspaceDocs
+fail postgres workspace_archived_refused ./internal/doc TestArchivedWorkspaceDocs

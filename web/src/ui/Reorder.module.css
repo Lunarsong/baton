@@ -1,0 +1,23 @@
+/* Reorder (templates.md, The kit's two parts): Move up and Move down as small
+   ghost icon buttons at the row's end; 44 pixels on a phone or touch. */
+.reorder {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+}
+.reorder > button {
+  width: var(--control-h-sm);
+  padding: 0;
+  justify-content: center;
+}
+.live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}

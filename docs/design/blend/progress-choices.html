@@ -1,0 +1,898 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Approvals and progress: the open choices · Blend</title>
+<script src="switcher.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Nunito+Sans:ital,opsz,wght@0,6..12,400..900;1,6..12,400..600&display=swap">
+<link rel="stylesheet" href="palettes/a.css">
+<link rel="stylesheet" href="palettes/b.css">
+<link rel="stylesheet" href="palettes/c.css">
+<link rel="stylesheet" href="palettes/d.css">
+<link rel="stylesheet" href="palettes/f.css">
+<link rel="stylesheet" href="palettes/g.css">
+<link rel="stylesheet" href="palettes/warm.css">
+<link rel="stylesheet" href="blend.css">
+<link rel="stylesheet" href="replies.css">
+<link rel="stylesheet" href="ask.css">
+<link rel="stylesheet" href="slice-4.css">
+<link rel="stylesheet" href="progress.css">
+<meta name="description" content="The open choices for approvals and progress (BAT-66), each option alone in lead’s own views: how technical work reaches done, who decides a ticket is technical, where a technical close shows afterwards, and where progress lives.">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="g-balance" viewBox="0 0 320 200"><rect x="0" y="0" width="320" height="200" rx="0" style="fill:var(--surface);stroke:none"/><rect x="0" y="0" width="320" height="22" rx="0" style="fill:var(--surface-2);stroke:none"/><circle cx="12" cy="11" r="3" style="fill:var(--border-strong);stroke:none"/><circle cx="22" cy="11" r="3" style="fill:var(--border-strong);stroke:none"/><rect x="24" y="38" width="140" height="10" rx="3" style="fill:var(--text-muted);stroke:none"/><rect x="24" y="62" width="272" height="34" rx="8" style="fill:var(--surface-2);stroke:none"/><rect x="36" y="71" width="90" height="6" rx="3" style="fill:var(--text-faint);stroke:none"/><rect x="36" y="82" width="56" height="5" rx="3" style="fill:var(--border-strong);stroke:none"/><rect x="232" y="73" width="52" height="10" rx="3" style="fill:var(--accent);stroke:none"/><rect x="24" y="104" width="272" height="34" rx="8" style="fill:var(--surface-2);stroke:none"/><rect x="36" y="113" width="90" height="6" rx="3" style="fill:var(--text-faint);stroke:none"/><rect x="36" y="124" width="56" height="5" rx="3" style="fill:var(--border-strong);stroke:none"/><rect x="232" y="115" width="52" height="10" rx="3" style="fill:var(--accent);stroke:none"/><rect x="24" y="146" width="272" height="34" rx="8" style="fill:var(--surface-2);stroke:none"/><rect x="36" y="155" width="90" height="6" rx="3" style="fill:var(--text-faint);stroke:none"/><rect x="36" y="166" width="56" height="5" rx="3" style="fill:var(--border-strong);stroke:none"/><rect x="232" y="157" width="52" height="10" rx="3" style="fill:var(--accent);stroke:none"/></symbol>
+    <symbol id="g-email" viewBox="0 0 320 200"><rect x="0" y="0" width="320" height="200" rx="0" style="fill:var(--surface);stroke:none"/><rect x="0" y="0" width="320" height="22" rx="0" style="fill:var(--surface-2);stroke:none"/><circle cx="12" cy="11" r="3" style="fill:var(--border-strong);stroke:none"/><circle cx="22" cy="11" r="3" style="fill:var(--border-strong);stroke:none"/><rect x="70" y="34" width="180" height="156" rx="8" style="fill:var(--surface-2);stroke:none"/><rect x="86" y="48" width="80" height="10" rx="3" style="fill:var(--text-muted);stroke:none"/><rect x="86" y="70" width="148" height="5" rx="3" style="fill:var(--border-strong);stroke:none"/><rect x="86" y="82" width="120" height="5" rx="3" style="fill:var(--border-strong);stroke:none"/><rect x="86" y="104" width="148" height="22" rx="6" style="fill:var(--surface);stroke:none"/><rect x="94" y="112" width="70" height="6" rx="3" style="fill:var(--accent);stroke:none"/><rect x="86" y="136" width="148" height="5" rx="3" style="fill:var(--border-strong);stroke:none"/><rect x="86" y="148" width="100" height="5" rx="3" style="fill:var(--border-strong);stroke:none"/><rect x="86" y="168" width="60" height="8" rx="3" style="fill:var(--text-muted);stroke:none"/></symbol>
+    <symbol id="g-gift-after" viewBox="0 0 320 200"><rect x="0" y="0" width="320" height="200" rx="0" style="fill:var(--surface);stroke:none"/><rect x="0" y="0" width="320" height="22" rx="0" style="fill:var(--surface-2);stroke:none"/><circle cx="12" cy="11" r="3" style="fill:var(--border-strong);stroke:none"/><circle cx="22" cy="11" r="3" style="fill:var(--border-strong);stroke:none"/><rect x="24" y="38" width="120" height="10" rx="3" style="fill:var(--text-muted);stroke:none"/><rect x="24" y="62" width="168" height="24" rx="6" style="fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5"/><rect x="32" y="71" width="90" height="6" rx="3" style="fill:var(--text-faint);stroke:none"/><rect x="24" y="96" width="168" height="24" rx="6" style="fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5"/><rect x="32" y="105" width="60" height="6" rx="3" style="fill:var(--text-faint);stroke:none"/><rect x="24" y="122" width="168" height="24" rx="6" style="fill:var(--surface);stroke:var(--accent);stroke-width:2"/><rect x="32" y="131" width="74" height="6" rx="3" style="fill:var(--text-faint);stroke:none"/><rect x="24" y="150" width="168" height="28" rx="8" style="fill:var(--accent-fill);stroke:none"/><rect x="74" y="161" width="68" height="6" rx="3" style="fill:var(--on-accent);stroke:none"/><rect x="212" y="38" width="86" height="140" rx="8" style="fill:var(--surface-2);stroke:none"/><rect x="222" y="52" width="56" height="6" rx="3" style="fill:var(--text-muted);stroke:none"/><rect x="222" y="70" width="66" height="5" rx="3" style="fill:var(--border-strong);stroke:none"/><rect x="222" y="84" width="48" height="5" rx="3" style="fill:var(--border-strong);stroke:none"/><rect x="222" y="108" width="52" height="5" rx="3" style="fill:var(--accent);stroke:none"/><rect x="222" y="150" width="66" height="8" rx="3" style="fill:var(--text-muted);stroke:none"/></symbol>
+    <symbol id="g-gift-before" viewBox="0 0 320 200"><rect x="0" y="0" width="320" height="200" rx="0" style="fill:var(--surface);stroke:none"/><rect x="0" y="0" width="320" height="22" rx="0" style="fill:var(--surface-2);stroke:none"/><circle cx="12" cy="11" r="3" style="fill:var(--border-strong);stroke:none"/><circle cx="22" cy="11" r="3" style="fill:var(--border-strong);stroke:none"/><rect x="24" y="38" width="120" height="10" rx="3" style="fill:var(--text-muted);stroke:none"/><rect x="24" y="62" width="168" height="24" rx="6" style="fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5"/><rect x="32" y="71" width="90" height="6" rx="3" style="fill:var(--text-faint);stroke:none"/><rect x="24" y="96" width="168" height="24" rx="6" style="fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5"/><rect x="32" y="105" width="60" height="6" rx="3" style="fill:var(--text-faint);stroke:none"/><rect x="24" y="150" width="168" height="28" rx="8" style="fill:var(--accent-fill);stroke:none"/><rect x="74" y="161" width="68" height="6" rx="3" style="fill:var(--on-accent);stroke:none"/><rect x="212" y="38" width="86" height="140" rx="8" style="fill:var(--surface-2);stroke:none"/><rect x="222" y="52" width="56" height="6" rx="3" style="fill:var(--text-muted);stroke:none"/><rect x="222" y="70" width="66" height="5" rx="3" style="fill:var(--border-strong);stroke:none"/><rect x="222" y="84" width="48" height="5" rx="3" style="fill:var(--border-strong);stroke:none"/><rect x="222" y="150" width="66" height="8" rx="3" style="fill:var(--text-muted);stroke:none"/></symbol>
+    <symbol id="i-agent" viewBox="0 0 16 16"><rect x="3" y="5" width="10" height="8" rx="2"/><path d="M8 2.5V5M6 9h.01M10 9h.01"/></symbol>
+    <symbol id="i-arc" viewBox="0 0 16 16"><circle cx="3" cy="13" r="1.6"/><path d="M6 13h1M8.75 13h1"/><path d="M11.5 14.2V1.8"/><path d="M11.5 2.2l3.6 2.4-3.6 2.4z" style="fill:currentColor"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 16 16"><path d="M4 11V7.5a4 4 0 0 1 8 0V11l1.5 1.5h-11z"/><path d="M6.5 14h3"/></symbol>
+    <symbol id="i-check" viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 16 16"><path d="M6 3.5l4.5 4.5L6 12.5"/></symbol>
+    <symbol id="i-chev-down" viewBox="0 0 16 16"><path d="M3.5 6l4.5 4.5L12.5 6"/></symbol>
+    <symbol id="i-downhill" viewBox="0 0 16 16"><path d="M1.5 14C4 14 5.2 7.5 8 7.5S12 14 14.5 14"/><circle cx="11.7" cy="8.6" r="1.9" style="fill:currentColor;stroke:none"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 16 16"><path d="M1.8 8S4 3.8 8 3.8 14.2 8 14.2 8 12 12.2 8 12.2 1.8 8 1.8 8z"/><circle cx="8" cy="8" r="2"/></symbol>
+    <symbol id="i-fork" viewBox="0 0 16 16"><path d="M8 14V9L4 4.5M8 9l4-4.5M4 4.5h2.5M4 4.5V7M12 4.5H9.5M12 4.5V7"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 16 16"><path d="M2.5 9.5L4.2 3.5h7.6l1.7 6v3a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z"/><path d="M2.5 9.5h3l1 1.5h3l1-1.5h3"/></symbol>
+    <symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 7.5v3.5M8 5v.01"/></symbol>
+    <symbol id="i-logo" viewBox="0 0 16 16"><path d="M5 11l6.5-6.5" style="stroke-width:2.2"/><circle cx="4.6" cy="11.4" r="1.5" style="fill:currentColor;stroke:none"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 16 16"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 16 16"><path d="M8 2l5 2v4c0 3-2.2 5-5 6-2.8-1-5-3-5-6V4z"/><path d="M5.8 8.2l1.6 1.6 3-3.2"/></symbol>
+    <symbol id="i-term" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M4.5 6.5l2 1.5-2 1.5M8 10h3"/></symbol>
+    <symbol id="i-updown" viewBox="0 0 16 16"><path d="M5 6l3-3 3 3M5 10l3 3 3-3"/></symbol>
+    <symbol id="s-active" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 1.5A4.5 4.5 0 0 1 6 10.5z" fill="currentColor"/></symbol>
+    <symbol id="s-done" viewBox="0 0 12 12"><circle cx="6" cy="6" r="5" fill="currentColor"/><path d="M3.6 6.2l1.6 1.6 3.2-3.4" fill="none" style="stroke:var(--surface)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="s-ready" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="s-review" viewBox="0 0 12 12"><path d="M6 1.2l4.8 4.8L6 10.8 1.2 6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M6 3.8L8.2 6 6 8.2 3.8 6z" fill="currentColor"/></symbol>
+  </defs>
+</svg>
+<header class="appbar">
+  <a class="brand" href="needs.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: Project A"><span class="ws-tile"><span aria-hidden="true">PA</span></span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main">
+    <a href="needs.html" title="1 to decide · 1 to answer">Needs me <span class="count on">2</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board.html">Board</a>
+    <a href="team.html">Team</a>
+    <a href="workflow-editor.html">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="lint.html">Lint</a>
+    <a href="#">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs.html" aria-label="Needs me: 2 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">2</span></a>
+  <button class="btn ghost btn-icon bell" type="button" aria-label="Notifications"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</header>
+
+
+<main id="main">
+<div class="page-intro">
+  <h1>Approvals and progress: the open choices</h1>
+  <p>Each question’s options are the same view with the same caption, every view lead’s own. Questions 2 and 3 are drawn with question 1 at A; question 4 with any. At 390 pixels each view is lead’s phone. <code>docs/explorations/progress.md</code> says what each option means and which is recommended.</p>
+</div>
+
+<section class="mock-view" aria-label="Mock-up: A, question 1, lead’s Needs me">
+  <p class="mock-cap"><span class="opt-tag">A</span><b>Lead’s Needs me,</b> with two changes to see and three technical tickets reviewed. Technical work closes on rev-1’s review and is listed under FYI, not counted, with Reopen… (question 3 A). Approve holds only what changes for lead, each with its pictures.</p>
+  <div class="screen-frame " data-crop>
+    <div class="appbar">
+  <a class="brand" href="needs.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: Project A"><span class="ws-tile"><span aria-hidden="true">PA</span></span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main (mock-up)">
+    <a href="needs.html" aria-current="page">Needs me <span class="count on">3</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board.html">Board</a>
+    <a href="../arcs/arcs.html">Arcs</a>
+    <a href="team.html">Team</a>
+    <a href="#">Config</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs.html" aria-label="Needs me: 3 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">3</span></a>
+  <button class="btn ghost btn-icon bell" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Notifications"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</div>
+
+    <div class="page narrow">
+      <div class="needs-head"><p class="h1-like">Needs me</p></div>
+      <section class="nsec" aria-label="Decide">
+        <div class="nsec-head"><svg class="i"><use href="#i-fork"/></svg><p class="h2-like">Decide</p><span class="count wait">1</span></div>
+        <div class="panel nlist"><ul class="nrows">
+          <li class="nrow">
+            <span class="ws-tile" title="Project A"><span aria-hidden="true">PA</span></span>
+            <div class="nrow-main">
+              <a class="nrow-t" href="#"><span class="key">PA-D14</span><span class="txt">Gift cards in every currency now, or euros first?</span></a>
+              <span class="nrow-m"><span class="cost">blocks PA-42</span><span>asked by coord-1, 40 min ago</span></span>
+            </div>
+            <svg class="i nrow-go" aria-hidden="true"><use href="#i-chev"/></svg>
+          </li>
+        </ul></div>
+      </section>
+      <section class="nsec" aria-label="Approve">
+        <div class="nsec-head"><svg class="i"><use href="#i-shield"/></svg><p class="h2-like">Approve</p><span class="count wait">2</span></div>
+        <div class="panel nlist"><ul class="nrows">
+          <li class="nrow">
+            <span class="ws-tile" title="Project A"><span aria-hidden="true">PA</span></span>
+            <div class="nrow-main">
+              <a class="nrow-t" href="#"><span class="key">PA-41</span><span class="txt">Gift card field at checkout</span></a>
+              <span class="nrow-m"><span>reviewed by rev-1: ready</span><span>waiting 2 h</span></span>
+              <span class="nrow-latest"><svg class="i i-14"><use href="#i-eye"/></svg><span class="lw">For you:</span><span class="lt">Checkout takes a gift card code under the payment method; the total drops by its value.</span></span><span class="pg-thumbs"><span class="pic-fr" role="img" aria-label="checkout-before.png: Checkout before: the payment method and Pay"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#g-gift-before"/></svg></span><span class="pic-fr" role="img" aria-label="checkout-after.png: Checkout after: a gift card field under the payment method"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#g-gift-after"/></svg></span><span class="pic-fr" role="img" aria-label="gift-card-phone.gif: A recording on a phone: a code entered, the total drops"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#g-gift-after"/></svg><span class="pg-gif">GIF · 6 s</span></span></span>
+            </div>
+            <svg class="i nrow-go" aria-hidden="true"><use href="#i-chev"/></svg>
+          </li>
+          <li class="nrow">
+            <span class="ws-tile" title="Project A"><span aria-hidden="true">PA</span></span>
+            <div class="nrow-main">
+              <a class="nrow-t" href="#"><span class="key">PA-43</span><span class="txt">Gift card balance on the account page</span></a>
+              <span class="nrow-m"><span>reviewed by rev-1: ready</span><span>waiting 40 min</span></span>
+              <span class="nrow-latest"><svg class="i i-14"><use href="#i-eye"/></svg><span class="lw">For you:</span><span class="lt">Your account page shows what is left on each gift card.</span></span><span class="pg-thumbs"><span class="pic-fr" role="img" aria-label="account-balance.png: The account page with the gift card balance"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#g-balance"/></svg></span></span>
+            </div>
+            <svg class="i nrow-go" aria-hidden="true"><use href="#i-chev"/></svg>
+          </li>
+        </ul></div>
+      </section>
+      <section class="nsec" aria-label="FYI">
+        <div class="nsec-head"><svg class="i"><use href="#i-info"/></svg><p class="h2-like">FYI</p><span class="nsec-note">Technical work closed on review · not counted</span></div>
+        <div class="panel nlist"><ul class="nrows">
+          <li class="nrow">
+            <span class="ws-tile" title="Project A"><span aria-hidden="true">PA</span></span>
+            <div class="nrow-main">
+              <a class="nrow-t" href="#"><span class="key">PA-44</span><span class="txt">Keep gift card codes in a table of their own</span></a>
+              <span class="nrow-m"><span>closed on rev-1’s review</span><span>today</span><span>reopen until Wed 11 Nov</span></span>
+              <span class="nrow-latest"><svg class="i i-14"><use href="#i-eye"/></svg><span class="lw">For you:</span><span class="lt">Nothing changes on screen; codes are checked faster.</span></span>
+            </div>
+            <div class="nrow-acts"><button class="btn sm" type="button">Reopen…</button></div>
+          </li>
+          <li class="nrow">
+            <span class="ws-tile" title="Project A"><span aria-hidden="true">PA</span></span>
+            <div class="nrow-main">
+              <a class="nrow-t" href="#"><span class="key">PA-45</span><span class="txt">Retry the payment webhook after a timeout</span></a>
+              <span class="nrow-m"><span>closed on rev-1’s review</span><span>today</span><span>reopen until Wed 11 Nov</span></span>
+              <span class="nrow-latest"><svg class="i i-14"><use href="#i-eye"/></svg><span class="lw">For you:</span><span class="lt">Nothing changes on screen; fewer orders stay unpaid after a slow bank.</span></span>
+            </div>
+            <div class="nrow-acts"><button class="btn sm" type="button">Reopen…</button></div>
+          </li>
+          <li class="nrow">
+            <span class="ws-tile" title="Project A"><span aria-hidden="true">PA</span></span>
+            <div class="nrow-main">
+              <a class="nrow-t" href="#"><span class="key">PA-46</span><span class="txt">Split the checkout tests by step</span></a>
+              <span class="nrow-m"><span>closed on rev-1’s review</span><span>today</span><span>reopen until Wed 11 Nov</span></span>
+              <span class="nrow-latest"><svg class="i i-14"><use href="#i-eye"/></svg><span class="lw">For you:</span><span class="lt">Nothing changes for you.</span></span>
+            </div>
+            <div class="nrow-acts"><button class="btn sm" type="button">Reopen…</button></div>
+          </li>
+        </ul></div>
+      </section>
+    </div>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: B, question 1, lead’s Needs me">
+  <p class="mock-cap"><span class="opt-tag">B</span><b>Lead’s Needs me,</b> with two changes to see and three technical tickets reviewed. Every ticket still waits for lead; the technical ones are one row, approved together from one card that lists each with its line.</p>
+  <div class="screen-frame " data-crop>
+    <div class="appbar">
+  <a class="brand" href="needs.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: Project A"><span class="ws-tile"><span aria-hidden="true">PA</span></span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main (mock-up)">
+    <a href="needs.html" aria-current="page">Needs me <span class="count on">6</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board.html">Board</a>
+    <a href="../arcs/arcs.html">Arcs</a>
+    <a href="team.html">Team</a>
+    <a href="#">Config</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs.html" aria-label="Needs me: 6 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">6</span></a>
+  <button class="btn ghost btn-icon bell" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Notifications"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</div>
+
+    <div class="page narrow">
+      <div class="needs-head"><p class="h1-like">Needs me</p></div>
+      <section class="nsec" aria-label="Decide">
+        <div class="nsec-head"><svg class="i"><use href="#i-fork"/></svg><p class="h2-like">Decide</p><span class="count wait">1</span></div>
+        <div class="panel nlist"><ul class="nrows">
+          <li class="nrow">
+            <span class="ws-tile" title="Project A"><span aria-hidden="true">PA</span></span>
+            <div class="nrow-main">
+              <a class="nrow-t" href="#"><span class="key">PA-D14</span><span class="txt">Gift cards in every currency now, or euros first?</span></a>
+              <span class="nrow-m"><span class="cost">blocks PA-42</span><span>asked by coord-1, 40 min ago</span></span>
+            </div>
+            <svg class="i nrow-go" aria-hidden="true"><use href="#i-chev"/></svg>
+          </li>
+        </ul></div>
+      </section>
+      <section class="nsec" aria-label="Approve">
+        <div class="nsec-head"><svg class="i"><use href="#i-shield"/></svg><p class="h2-like">Approve</p><span class="count wait">5</span></div>
+        <div class="panel nlist"><ul class="nrows">
+          <li class="nrow">
+            <span class="ws-tile" title="Project A"><span aria-hidden="true">PA</span></span>
+            <div class="nrow-main">
+              <a class="nrow-t" href="#"><span class="key">PA-41</span><span class="txt">Gift card field at checkout</span></a>
+              <span class="nrow-m"><span>reviewed by rev-1: ready</span><span>waiting 2 h</span></span>
+              <span class="nrow-latest"><svg class="i i-14"><use href="#i-eye"/></svg><span class="lw">For you:</span><span class="lt">Checkout takes a gift card code under the payment method; the total drops by its value.</span></span><span class="pg-thumbs"><span class="pic-fr" role="img" aria-label="checkout-before.png: Checkout before: the payment method and Pay"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#g-gift-before"/></svg></span><span class="pic-fr" role="img" aria-label="checkout-after.png: Checkout after: a gift card field under the payment method"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#g-gift-after"/></svg></span><span class="pic-fr" role="img" aria-label="gift-card-phone.gif: A recording on a phone: a code entered, the total drops"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#g-gift-after"/></svg><span class="pg-gif">GIF · 6 s</span></span></span>
+            </div>
+            <svg class="i nrow-go" aria-hidden="true"><use href="#i-chev"/></svg>
+          </li>
+          <li class="nrow">
+            <span class="ws-tile" title="Project A"><span aria-hidden="true">PA</span></span>
+            <div class="nrow-main">
+              <a class="nrow-t" href="#"><span class="key">PA-43</span><span class="txt">Gift card balance on the account page</span></a>
+              <span class="nrow-m"><span>reviewed by rev-1: ready</span><span>waiting 40 min</span></span>
+              <span class="nrow-latest"><svg class="i i-14"><use href="#i-eye"/></svg><span class="lw">For you:</span><span class="lt">Your account page shows what is left on each gift card.</span></span><span class="pg-thumbs"><span class="pic-fr" role="img" aria-label="account-balance.png: The account page with the gift card balance"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#g-balance"/></svg></span></span>
+            </div>
+            <svg class="i nrow-go" aria-hidden="true"><use href="#i-chev"/></svg>
+          </li>
+          <li class="nrow">
+            <span class="ws-tile" title="Project A"><span aria-hidden="true">PA</span></span>
+            <div class="nrow-main">
+              <a class="nrow-t" href="#"><span class="key">3 tickets</span><span class="txt">Technical work to approve together</span></a>
+              <span class="nrow-m"><span>PA-44, PA-45, PA-46</span><span>each reviewed by rev-1: ready</span></span>
+              <span class="nrow-latest"><svg class="i i-14"><use href="#i-eye"/></svg><span class="lw">For you:</span><span class="lt">Nothing changes on screen; codes are checked faster, and fewer orders stay unpaid.</span></span>
+            </div>
+            <svg class="i nrow-go" aria-hidden="true"><use href="#i-chev"/></svg>
+          </li>
+        </ul></div>
+      </section>
+    </div>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: C, question 1, lead’s Needs me">
+  <p class="mock-cap"><span class="opt-tag">C</span><b>Lead’s Needs me,</b> with two changes to see and three technical tickets reviewed. The gift card tickets are inside the arc PA-20: lead accepts the arc’s outcome, with its pictures, instead of each ticket. Loose work, such as PA-49, waits as today.</p>
+  <div class="screen-frame " data-crop>
+    <div class="appbar">
+  <a class="brand" href="needs.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: Project A"><span class="ws-tile"><span aria-hidden="true">PA</span></span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main (mock-up)">
+    <a href="needs.html" aria-current="page">Needs me <span class="count on">3</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board.html">Board</a>
+    <a href="../arcs/arcs.html">Arcs</a>
+    <a href="team.html">Team</a>
+    <a href="#">Config</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs.html" aria-label="Needs me: 3 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">3</span></a>
+  <button class="btn ghost btn-icon bell" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Notifications"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</div>
+
+    <div class="page narrow">
+      <div class="needs-head"><p class="h1-like">Needs me</p></div>
+      <section class="nsec" aria-label="Decide">
+        <div class="nsec-head"><svg class="i"><use href="#i-fork"/></svg><p class="h2-like">Decide</p><span class="count wait">1</span></div>
+        <div class="panel nlist"><ul class="nrows">
+          <li class="nrow">
+            <span class="ws-tile" title="Project A"><span aria-hidden="true">PA</span></span>
+            <div class="nrow-main">
+              <a class="nrow-t" href="#"><span class="key">PA-D14</span><span class="txt">Gift cards in every currency now, or euros first?</span></a>
+              <span class="nrow-m"><span class="cost">blocks PA-42</span><span>asked by coord-1, 40 min ago</span></span>
+            </div>
+            <svg class="i nrow-go" aria-hidden="true"><use href="#i-chev"/></svg>
+          </li>
+        </ul></div>
+      </section>
+      <section class="nsec" aria-label="Approve">
+        <div class="nsec-head"><svg class="i"><use href="#i-shield"/></svg><p class="h2-like">Approve</p><span class="count wait">2</span></div>
+        <div class="panel nlist"><ul class="nrows">
+          <li class="nrow">
+            <span class="ws-tile" title="Project A"><span aria-hidden="true">PA</span></span>
+            <div class="nrow-main">
+              <a class="nrow-t" href="#"><span class="key">PA-20</span><span class="txt">Gift cards at checkout: accept the outcome</span><span class="pg-arc"><svg class="i"><use href="#i-arc"/></svg>Arc</span></a>
+              <span class="nrow-m"><span>Checking</span><span>8 tickets built in 2 milestones</span><span>reviewed by rev-1: ready</span></span>
+              <span class="nrow-latest"><svg class="i i-14"><use href="#i-eye"/></svg><span class="lw">For you:</span><span class="lt">Customers can pay with a gift card at checkout and see its balance; 4 changes to see, 4 technical.</span></span><span class="pg-thumbs"><span class="pic-fr" role="img" aria-label="checkout-after.png: Checkout after: a gift card field under the payment method"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#g-gift-after"/></svg></span><span class="pic-fr" role="img" aria-label="gift-card-phone.gif: A recording on a phone: a code entered, the total drops"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#g-gift-after"/></svg><span class="pg-gif">GIF · 6 s</span></span><span class="pic-fr" role="img" aria-label="account-balance.png: The account page with the gift card balance"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#g-balance"/></svg></span><span class="pic-fr" role="img" aria-label="order-email.png: The order email with the gift card line"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#g-email"/></svg></span></span>
+            </div>
+            <svg class="i nrow-go" aria-hidden="true"><use href="#i-chev"/></svg>
+          </li>
+          <li class="nrow">
+            <span class="ws-tile" title="Project A"><span aria-hidden="true">PA</span></span>
+            <div class="nrow-main">
+              <a class="nrow-t" href="#"><span class="key">PA-49</span><span class="txt">Update the email library</span></a>
+              <span class="nrow-m"><span>reviewed by rev-1: ready</span><span>waiting 1 h</span><span>no arc</span></span>
+              <span class="nrow-latest"><svg class="i i-14"><use href="#i-eye"/></svg><span class="lw">For you:</span><span class="lt">Nothing changes for you.</span></span>
+            </div>
+            <svg class="i nrow-go" aria-hidden="true"><use href="#i-chev"/></svg>
+          </li>
+        </ul></div>
+      </section>
+    </div>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: A, question 2, lead’s view of PA-44">
+  <p class="mock-cap"><span class="opt-tag">A</span><b>Lead’s view of PA-44,</b> a technical ticket, after it closed. Its template says it: a person marked the Refactor template technical. Agents cannot change it; a person can.</p>
+  <div class="screen-frame ">
+    <div class="appbar">
+  <a class="brand" href="needs.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: Project A"><span class="ws-tile"><span aria-hidden="true">PA</span></span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main (mock-up)">
+    <a href="needs.html">Needs me <span class="count on">3</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board.html" aria-current="page">Board</a>
+    <a href="../arcs/arcs.html">Arcs</a>
+    <a href="team.html">Team</a>
+    <a href="#">Config</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs.html" aria-label="Needs me: 3 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">3</span></a>
+  <button class="btn ghost btn-icon bell" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Notifications"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</div>
+
+    <div class="page narrow">
+      <nav class="crumbs"><a href="#">Project A</a><svg class="i"><use href="#i-chev"/></svg><a href="#">Board</a><svg class="i"><use href="#i-chev"/></svg><span>PA-44</span></nav>
+      <div class="t-head"><p class="h1-like">Keep gift card codes in a table of their own</p></div>
+      <div class="pg-tgrid">
+        <div class="pg-tmain">
+          <section class="call">
+            <span class="call-icon"><svg class="i"><use href="#i-check"/></svg></span>
+            <div class="call-text"><p class="h2-like">Closed on review</p><p>Technical: rev-1 reviewed it and moved it on. Listed on your Needs me until Wed 11 Nov.</p></div>
+            <div class="call-acts"><button class="btn" type="button">Reopen…</button></div>
+          </section>
+          <p class="pg-forline"><b>For you:</b> Nothing changes on screen; codes are checked faster.</p>
+          <ol class="pg-hist" aria-label="History"><li><span class="pg-hwho"><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><b>impl-2</b></span><span class="pg-hwhat">moved it to in-review</span><span class="pg-hwhen">Tue 3 Nov, 16:10</span></li><li><span class="pg-hwho"><span class="av av-20 agent">R1<svg class="bot"><use href="#i-agent"/></svg></span><b>rev-1</b></span><span class="pg-hwhat">reviewed it: <b>ready</b>, no findings</span><span class="pg-hwhen">today, 09:20</span></li><li><span class="pg-hwho"><span class="av av-20 agent">R1<svg class="bot"><use href="#i-agent"/></svg></span><b>rev-1</b></span><span class="pg-hwhat">moved it to approved: technical, closed on review</span><span class="pg-hwhen">today, 09:21</span></li><li><span class="pg-hwho"><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><b>impl-2</b></span><span class="pg-hwhat">moved it to done, merged as <span class="mono">4be81f0</span></span><span class="pg-hwhen">today, 09:40</span></li></ol>
+        </div>
+        <aside class="panel pg-side" data-crop>
+          <div class="pg-srow"><span class="pg-sk">State</span><span class="pg-sv"><svg class="shape c-done" aria-hidden="true"><use href="#s-done"/></svg>done</span></div>
+          <div class="pg-srow"><span class="pg-sk">Who it is for</span><span class="pg-sv"><span class="badge pg-aud"><svg class="i"><use href="#i-term"/></svg>Technical</span><button class="btn sm ghost" type="button">Change…</button></span><span class="pg-swhy">From the template <b>Refactor</b>, which lead marked technical.</span></div>
+          <div class="pg-srow"><span class="pg-sk">Arc</span><span class="pg-sv"><span class="key">PA-20</span>Gift cards at checkout</span></div>
+          <div class="pg-srow"><span class="pg-sk">Held by</span><span class="pg-sv"><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span>impl-2 on win-1</span></div>
+        </aside>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: B, question 2, lead’s view of PA-44">
+  <p class="mock-cap"><span class="opt-tag">B</span><b>Lead’s view of PA-44,</b> a technical ticket, after it closed. impl-2, which filed it, said it is technical; rev-1 agreed in its review. A person can change it.</p>
+  <div class="screen-frame ">
+    <div class="appbar">
+  <a class="brand" href="needs.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: Project A"><span class="ws-tile"><span aria-hidden="true">PA</span></span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main (mock-up)">
+    <a href="needs.html">Needs me <span class="count on">3</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board.html" aria-current="page">Board</a>
+    <a href="../arcs/arcs.html">Arcs</a>
+    <a href="team.html">Team</a>
+    <a href="#">Config</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs.html" aria-label="Needs me: 3 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">3</span></a>
+  <button class="btn ghost btn-icon bell" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Notifications"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</div>
+
+    <div class="page narrow">
+      <nav class="crumbs"><a href="#">Project A</a><svg class="i"><use href="#i-chev"/></svg><a href="#">Board</a><svg class="i"><use href="#i-chev"/></svg><span>PA-44</span></nav>
+      <div class="t-head"><p class="h1-like">Keep gift card codes in a table of their own</p></div>
+      <div class="pg-tgrid">
+        <div class="pg-tmain">
+          <section class="call">
+            <span class="call-icon"><svg class="i"><use href="#i-check"/></svg></span>
+            <div class="call-text"><p class="h2-like">Closed on review</p><p>Technical: rev-1 reviewed it and moved it on. Listed on your Needs me until Wed 11 Nov.</p></div>
+            <div class="call-acts"><button class="btn" type="button">Reopen…</button></div>
+          </section>
+          <p class="pg-forline"><b>For you:</b> Nothing changes on screen; codes are checked faster.</p>
+          <ol class="pg-hist" aria-label="History"><li><span class="pg-hwho"><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><b>impl-2</b></span><span class="pg-hwhat">moved it to in-review</span><span class="pg-hwhen">Tue 3 Nov, 16:10</span></li><li><span class="pg-hwho"><span class="av av-20 agent">R1<svg class="bot"><use href="#i-agent"/></svg></span><b>rev-1</b></span><span class="pg-hwhat">reviewed it: <b>ready</b>, no findings</span><span class="pg-hwhen">today, 09:20</span></li><li><span class="pg-hwho"><span class="av av-20 agent">R1<svg class="bot"><use href="#i-agent"/></svg></span><b>rev-1</b></span><span class="pg-hwhat">moved it to approved: technical, closed on review</span><span class="pg-hwhen">today, 09:21</span></li><li><span class="pg-hwho"><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><b>impl-2</b></span><span class="pg-hwhat">moved it to done, merged as <span class="mono">4be81f0</span></span><span class="pg-hwhen">today, 09:40</span></li></ol>
+        </div>
+        <aside class="panel pg-side" data-crop>
+          <div class="pg-srow"><span class="pg-sk">State</span><span class="pg-sv"><svg class="shape c-done" aria-hidden="true"><use href="#s-done"/></svg>done</span></div>
+          <div class="pg-srow"><span class="pg-sk">Who it is for</span><span class="pg-sv"><span class="badge pg-aud"><svg class="i"><use href="#i-term"/></svg>Technical</span><button class="btn sm ghost" type="button">Change…</button></span><span class="pg-swhy">Set by impl-2 when it filed PA-44; rev-1 agreed in its review.</span></div>
+          <div class="pg-srow"><span class="pg-sk">Arc</span><span class="pg-sv"><span class="key">PA-20</span>Gift cards at checkout</span></div>
+          <div class="pg-srow"><span class="pg-sk">Held by</span><span class="pg-sv"><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span>impl-2 on win-1</span></div>
+        </aside>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: C, question 2, lead’s view of PA-44">
+  <p class="mock-cap"><span class="opt-tag">C</span><b>Lead’s view of PA-44,</b> a technical ticket, after it closed. Only a person says it: lead set it, on impl-2’s suggestion.</p>
+  <div class="screen-frame ">
+    <div class="appbar">
+  <a class="brand" href="needs.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: Project A"><span class="ws-tile"><span aria-hidden="true">PA</span></span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main (mock-up)">
+    <a href="needs.html">Needs me <span class="count on">3</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board.html" aria-current="page">Board</a>
+    <a href="../arcs/arcs.html">Arcs</a>
+    <a href="team.html">Team</a>
+    <a href="#">Config</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs.html" aria-label="Needs me: 3 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">3</span></a>
+  <button class="btn ghost btn-icon bell" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Notifications"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</div>
+
+    <div class="page narrow">
+      <nav class="crumbs"><a href="#">Project A</a><svg class="i"><use href="#i-chev"/></svg><a href="#">Board</a><svg class="i"><use href="#i-chev"/></svg><span>PA-44</span></nav>
+      <div class="t-head"><p class="h1-like">Keep gift card codes in a table of their own</p></div>
+      <div class="pg-tgrid">
+        <div class="pg-tmain">
+          <section class="call">
+            <span class="call-icon"><svg class="i"><use href="#i-check"/></svg></span>
+            <div class="call-text"><p class="h2-like">Closed on review</p><p>Technical: rev-1 reviewed it and moved it on. Listed on your Needs me until Wed 11 Nov.</p></div>
+            <div class="call-acts"><button class="btn" type="button">Reopen…</button></div>
+          </section>
+          <p class="pg-forline"><b>For you:</b> Nothing changes on screen; codes are checked faster.</p>
+          <ol class="pg-hist" aria-label="History"><li><span class="pg-hwho"><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><b>impl-2</b></span><span class="pg-hwhat">moved it to in-review</span><span class="pg-hwhen">Tue 3 Nov, 16:10</span></li><li><span class="pg-hwho"><span class="av av-20 agent">R1<svg class="bot"><use href="#i-agent"/></svg></span><b>rev-1</b></span><span class="pg-hwhat">reviewed it: <b>ready</b>, no findings</span><span class="pg-hwhen">today, 09:20</span></li><li><span class="pg-hwho"><span class="av av-20 agent">R1<svg class="bot"><use href="#i-agent"/></svg></span><b>rev-1</b></span><span class="pg-hwhat">moved it to approved: technical, closed on review</span><span class="pg-hwhen">today, 09:21</span></li><li><span class="pg-hwho"><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><b>impl-2</b></span><span class="pg-hwhat">moved it to done, merged as <span class="mono">4be81f0</span></span><span class="pg-hwhen">today, 09:40</span></li></ol>
+        </div>
+        <aside class="panel pg-side" data-crop>
+          <div class="pg-srow"><span class="pg-sk">State</span><span class="pg-sv"><svg class="shape c-done" aria-hidden="true"><use href="#s-done"/></svg>done</span></div>
+          <div class="pg-srow"><span class="pg-sk">Who it is for</span><span class="pg-sv"><span class="badge pg-aud"><svg class="i"><use href="#i-term"/></svg>Technical</span><button class="btn sm ghost" type="button">Change…</button></span><span class="pg-swhy">Set by lead on Mon 2 Nov; impl-2 suggested it.</span></div>
+          <div class="pg-srow"><span class="pg-sk">Arc</span><span class="pg-sv"><span class="key">PA-20</span>Gift cards at checkout</span></div>
+          <div class="pg-srow"><span class="pg-sk">Held by</span><span class="pg-sv"><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span>impl-2 on win-1</span></div>
+        </aside>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: A, question 3, lead’s Needs me">
+  <p class="mock-cap"><span class="opt-tag">A</span><b>Lead’s Needs me,</b> after rev-1 closed three technical tickets on review today. They are listed under FYI for 7 days, not counted, each with Reopen….</p>
+  <div class="screen-frame " data-crop>
+    <div class="appbar">
+  <a class="brand" href="needs.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: Project A"><span class="ws-tile"><span aria-hidden="true">PA</span></span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main (mock-up)">
+    <a href="needs.html" aria-current="page">Needs me <span class="count on">3</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board.html">Board</a>
+    <a href="../arcs/arcs.html">Arcs</a>
+    <a href="team.html">Team</a>
+    <a href="#">Config</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs.html" aria-label="Needs me: 3 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">3</span></a>
+  <button class="btn ghost btn-icon bell" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Notifications"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</div>
+
+    <div class="page narrow">
+      <div class="needs-head"><p class="h1-like">Needs me</p></div>
+      <section class="nsec" aria-label="Decide">
+        <div class="nsec-head"><svg class="i"><use href="#i-fork"/></svg><p class="h2-like">Decide</p><span class="count wait">1</span></div>
+        <div class="panel nlist"><ul class="nrows">
+          <li class="nrow">
+            <span class="ws-tile" title="Project A"><span aria-hidden="true">PA</span></span>
+            <div class="nrow-main">
+              <a class="nrow-t" href="#"><span class="key">PA-D14</span><span class="txt">Gift cards in every currency now, or euros first?</span></a>
+              <span class="nrow-m"><span class="cost">blocks PA-42</span><span>asked by coord-1, 40 min ago</span></span>
+            </div>
+            <svg class="i nrow-go" aria-hidden="true"><use href="#i-chev"/></svg>
+          </li>
+        </ul></div>
+      </section>
+      <section class="nsec" aria-label="Approve">
+        <div class="nsec-head"><svg class="i"><use href="#i-shield"/></svg><p class="h2-like">Approve</p><span class="count wait">2</span></div>
+        <div class="panel nlist"><ul class="nrows">
+          <li class="nrow">
+            <span class="ws-tile" title="Project A"><span aria-hidden="true">PA</span></span>
+            <div class="nrow-main">
+              <a class="nrow-t" href="#"><span class="key">PA-41</span><span class="txt">Gift card field at checkout</span></a>
+              <span class="nrow-m"><span>reviewed by rev-1: ready</span><span>waiting 2 h</span></span>
+              <span class="nrow-latest"><svg class="i i-14"><use href="#i-eye"/></svg><span class="lw">For you:</span><span class="lt">Checkout takes a gift card code under the payment method; the total drops by its value.</span></span><span class="pg-thumbs"><span class="pic-fr" role="img" aria-label="checkout-before.png: Checkout before: the payment method and Pay"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#g-gift-before"/></svg></span><span class="pic-fr" role="img" aria-label="checkout-after.png: Checkout after: a gift card field under the payment method"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#g-gift-after"/></svg></span><span class="pic-fr" role="img" aria-label="gift-card-phone.gif: A recording on a phone: a code entered, the total drops"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#g-gift-after"/></svg><span class="pg-gif">GIF · 6 s</span></span></span>
+            </div>
+            <svg class="i nrow-go" aria-hidden="true"><use href="#i-chev"/></svg>
+          </li>
+          <li class="nrow">
+            <span class="ws-tile" title="Project A"><span aria-hidden="true">PA</span></span>
+            <div class="nrow-main">
+              <a class="nrow-t" href="#"><span class="key">PA-43</span><span class="txt">Gift card balance on the account page</span></a>
+              <span class="nrow-m"><span>reviewed by rev-1: ready</span><span>waiting 40 min</span></span>
+              <span class="nrow-latest"><svg class="i i-14"><use href="#i-eye"/></svg><span class="lw">For you:</span><span class="lt">Your account page shows what is left on each gift card.</span></span><span class="pg-thumbs"><span class="pic-fr" role="img" aria-label="account-balance.png: The account page with the gift card balance"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#g-balance"/></svg></span></span>
+            </div>
+            <svg class="i nrow-go" aria-hidden="true"><use href="#i-chev"/></svg>
+          </li>
+        </ul></div>
+      </section>
+      <section class="nsec" aria-label="FYI">
+        <div class="nsec-head"><svg class="i"><use href="#i-info"/></svg><p class="h2-like">FYI</p><span class="nsec-note">Technical work closed on review · not counted</span></div>
+        <div class="panel nlist"><ul class="nrows">
+          <li class="nrow">
+            <span class="ws-tile" title="Project A"><span aria-hidden="true">PA</span></span>
+            <div class="nrow-main">
+              <a class="nrow-t" href="#"><span class="key">PA-44</span><span class="txt">Keep gift card codes in a table of their own</span></a>
+              <span class="nrow-m"><span>closed on rev-1’s review</span><span>today</span><span>reopen until Wed 11 Nov</span></span>
+              <span class="nrow-latest"><svg class="i i-14"><use href="#i-eye"/></svg><span class="lw">For you:</span><span class="lt">Nothing changes on screen; codes are checked faster.</span></span>
+            </div>
+            <div class="nrow-acts"><button class="btn sm" type="button">Reopen…</button></div>
+          </li>
+          <li class="nrow">
+            <span class="ws-tile" title="Project A"><span aria-hidden="true">PA</span></span>
+            <div class="nrow-main">
+              <a class="nrow-t" href="#"><span class="key">PA-45</span><span class="txt">Retry the payment webhook after a timeout</span></a>
+              <span class="nrow-m"><span>closed on rev-1’s review</span><span>today</span><span>reopen until Wed 11 Nov</span></span>
+              <span class="nrow-latest"><svg class="i i-14"><use href="#i-eye"/></svg><span class="lw">For you:</span><span class="lt">Nothing changes on screen; fewer orders stay unpaid after a slow bank.</span></span>
+            </div>
+            <div class="nrow-acts"><button class="btn sm" type="button">Reopen…</button></div>
+          </li>
+          <li class="nrow">
+            <span class="ws-tile" title="Project A"><span aria-hidden="true">PA</span></span>
+            <div class="nrow-main">
+              <a class="nrow-t" href="#"><span class="key">PA-46</span><span class="txt">Split the checkout tests by step</span></a>
+              <span class="nrow-m"><span>closed on rev-1’s review</span><span>today</span><span>reopen until Wed 11 Nov</span></span>
+              <span class="nrow-latest"><svg class="i i-14"><use href="#i-eye"/></svg><span class="lw">For you:</span><span class="lt">Nothing changes for you.</span></span>
+            </div>
+            <div class="nrow-acts"><button class="btn sm" type="button">Reopen…</button></div>
+          </li>
+        </ul></div>
+      </section>
+    </div>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: B, question 3, lead’s Needs me">
+  <p class="mock-cap"><span class="opt-tag">B</span><b>Lead’s Needs me,</b> after rev-1 closed three technical tickets on review today. They are listed under Ratify and counted, until lead says they look right or reopens them; each stands on Wed 11 Nov.</p>
+  <div class="screen-frame " data-crop>
+    <div class="appbar">
+  <a class="brand" href="needs.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: Project A"><span class="ws-tile"><span aria-hidden="true">PA</span></span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main (mock-up)">
+    <a href="needs.html" aria-current="page">Needs me <span class="count on">6</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board.html">Board</a>
+    <a href="../arcs/arcs.html">Arcs</a>
+    <a href="team.html">Team</a>
+    <a href="#">Config</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs.html" aria-label="Needs me: 6 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">6</span></a>
+  <button class="btn ghost btn-icon bell" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Notifications"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</div>
+
+    <div class="page narrow">
+      <div class="needs-head"><p class="h1-like">Needs me</p></div>
+      <section class="nsec" aria-label="Decide">
+        <div class="nsec-head"><svg class="i"><use href="#i-fork"/></svg><p class="h2-like">Decide</p><span class="count wait">1</span></div>
+        <div class="panel nlist"><ul class="nrows">
+          <li class="nrow">
+            <span class="ws-tile" title="Project A"><span aria-hidden="true">PA</span></span>
+            <div class="nrow-main">
+              <a class="nrow-t" href="#"><span class="key">PA-D14</span><span class="txt">Gift cards in every currency now, or euros first?</span></a>
+              <span class="nrow-m"><span class="cost">blocks PA-42</span><span>asked by coord-1, 40 min ago</span></span>
+            </div>
+            <svg class="i nrow-go" aria-hidden="true"><use href="#i-chev"/></svg>
+          </li>
+        </ul></div>
+      </section>
+      <section class="nsec" aria-label="Approve">
+        <div class="nsec-head"><svg class="i"><use href="#i-shield"/></svg><p class="h2-like">Approve</p><span class="count wait">2</span></div>
+        <div class="panel nlist"><ul class="nrows">
+          <li class="nrow">
+            <span class="ws-tile" title="Project A"><span aria-hidden="true">PA</span></span>
+            <div class="nrow-main">
+              <a class="nrow-t" href="#"><span class="key">PA-41</span><span class="txt">Gift card field at checkout</span></a>
+              <span class="nrow-m"><span>reviewed by rev-1: ready</span><span>waiting 2 h</span></span>
+              <span class="nrow-latest"><svg class="i i-14"><use href="#i-eye"/></svg><span class="lw">For you:</span><span class="lt">Checkout takes a gift card code under the payment method; the total drops by its value.</span></span><span class="pg-thumbs"><span class="pic-fr" role="img" aria-label="checkout-before.png: Checkout before: the payment method and Pay"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#g-gift-before"/></svg></span><span class="pic-fr" role="img" aria-label="checkout-after.png: Checkout after: a gift card field under the payment method"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#g-gift-after"/></svg></span><span class="pic-fr" role="img" aria-label="gift-card-phone.gif: A recording on a phone: a code entered, the total drops"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#g-gift-after"/></svg><span class="pg-gif">GIF · 6 s</span></span></span>
+            </div>
+            <svg class="i nrow-go" aria-hidden="true"><use href="#i-chev"/></svg>
+          </li>
+          <li class="nrow">
+            <span class="ws-tile" title="Project A"><span aria-hidden="true">PA</span></span>
+            <div class="nrow-main">
+              <a class="nrow-t" href="#"><span class="key">PA-43</span><span class="txt">Gift card balance on the account page</span></a>
+              <span class="nrow-m"><span>reviewed by rev-1: ready</span><span>waiting 40 min</span></span>
+              <span class="nrow-latest"><svg class="i i-14"><use href="#i-eye"/></svg><span class="lw">For you:</span><span class="lt">Your account page shows what is left on each gift card.</span></span><span class="pg-thumbs"><span class="pic-fr" role="img" aria-label="account-balance.png: The account page with the gift card balance"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#g-balance"/></svg></span></span>
+            </div>
+            <svg class="i nrow-go" aria-hidden="true"><use href="#i-chev"/></svg>
+          </li>
+        </ul></div>
+      </section>
+      <section class="nsec" aria-label="Ratify">
+        <div class="nsec-head"><svg class="i"><use href="#i-check"/></svg><p class="h2-like">Ratify</p><span class="count wait">3</span></div>
+        <div class="panel nlist"><ul class="nrows">
+          <li class="nrow">
+            <span class="ws-tile" title="Project A"><span aria-hidden="true">PA</span></span>
+            <div class="nrow-main">
+              <a class="nrow-t" href="#"><span class="key">PA-44</span><span class="txt">Keep gift card codes in a table of their own</span></a>
+              <span class="nrow-m"><span>closed on rev-1’s review</span><span>stands on Wed 11 Nov unless you reopen it</span></span>
+              <span class="nrow-latest"><svg class="i i-14"><use href="#i-eye"/></svg><span class="lw">For you:</span><span class="lt">Nothing changes on screen; codes are checked faster.</span></span>
+            </div>
+            <div class="nrow-acts"><button class="btn sm" type="button">Looks right</button><button class="btn sm" type="button">Reopen…</button></div>
+          </li>
+          <li class="nrow">
+            <span class="ws-tile" title="Project A"><span aria-hidden="true">PA</span></span>
+            <div class="nrow-main">
+              <a class="nrow-t" href="#"><span class="key">PA-45</span><span class="txt">Retry the payment webhook after a timeout</span></a>
+              <span class="nrow-m"><span>closed on rev-1’s review</span><span>stands on Wed 11 Nov unless you reopen it</span></span>
+              <span class="nrow-latest"><svg class="i i-14"><use href="#i-eye"/></svg><span class="lw">For you:</span><span class="lt">Nothing changes on screen; fewer orders stay unpaid after a slow bank.</span></span>
+            </div>
+            <div class="nrow-acts"><button class="btn sm" type="button">Looks right</button><button class="btn sm" type="button">Reopen…</button></div>
+          </li>
+          <li class="nrow">
+            <span class="ws-tile" title="Project A"><span aria-hidden="true">PA</span></span>
+            <div class="nrow-main">
+              <a class="nrow-t" href="#"><span class="key">PA-46</span><span class="txt">Split the checkout tests by step</span></a>
+              <span class="nrow-m"><span>closed on rev-1’s review</span><span>stands on Wed 11 Nov unless you reopen it</span></span>
+              <span class="nrow-latest"><svg class="i i-14"><use href="#i-eye"/></svg><span class="lw">For you:</span><span class="lt">Nothing changes for you.</span></span>
+            </div>
+            <div class="nrow-acts"><button class="btn sm" type="button">Looks right</button><button class="btn sm" type="button">Reopen…</button></div>
+          </li>
+        </ul></div>
+      </section>
+    </div>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: C, question 3, lead’s Needs me">
+  <p class="mock-cap"><span class="opt-tag">C</span><b>Lead’s Needs me,</b> after rev-1 closed three technical tickets on review today. They are not on Needs me: they are on Progress, as one line a day.</p>
+  <div class="screen-frame " data-crop>
+    <div class="appbar">
+  <a class="brand" href="needs.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: Project A"><span class="ws-tile"><span aria-hidden="true">PA</span></span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main (mock-up)">
+    <a href="needs.html" aria-current="page">Needs me <span class="count on">3</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board.html">Board</a>
+    <a href="../arcs/arcs.html">Arcs</a>
+    <a href="team.html">Team</a>
+    <a href="#">Config</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs.html" aria-label="Needs me: 3 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">3</span></a>
+  <button class="btn ghost btn-icon bell" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Notifications"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</div>
+
+    <div class="page narrow">
+      <div class="needs-head"><p class="h1-like">Needs me</p></div>
+      <section class="nsec" aria-label="Decide">
+        <div class="nsec-head"><svg class="i"><use href="#i-fork"/></svg><p class="h2-like">Decide</p><span class="count wait">1</span></div>
+        <div class="panel nlist"><ul class="nrows">
+          <li class="nrow">
+            <span class="ws-tile" title="Project A"><span aria-hidden="true">PA</span></span>
+            <div class="nrow-main">
+              <a class="nrow-t" href="#"><span class="key">PA-D14</span><span class="txt">Gift cards in every currency now, or euros first?</span></a>
+              <span class="nrow-m"><span class="cost">blocks PA-42</span><span>asked by coord-1, 40 min ago</span></span>
+            </div>
+            <svg class="i nrow-go" aria-hidden="true"><use href="#i-chev"/></svg>
+          </li>
+        </ul></div>
+      </section>
+      <section class="nsec" aria-label="Approve">
+        <div class="nsec-head"><svg class="i"><use href="#i-shield"/></svg><p class="h2-like">Approve</p><span class="count wait">2</span></div>
+        <div class="panel nlist"><ul class="nrows">
+          <li class="nrow">
+            <span class="ws-tile" title="Project A"><span aria-hidden="true">PA</span></span>
+            <div class="nrow-main">
+              <a class="nrow-t" href="#"><span class="key">PA-41</span><span class="txt">Gift card field at checkout</span></a>
+              <span class="nrow-m"><span>reviewed by rev-1: ready</span><span>waiting 2 h</span></span>
+              <span class="nrow-latest"><svg class="i i-14"><use href="#i-eye"/></svg><span class="lw">For you:</span><span class="lt">Checkout takes a gift card code under the payment method; the total drops by its value.</span></span><span class="pg-thumbs"><span class="pic-fr" role="img" aria-label="checkout-before.png: Checkout before: the payment method and Pay"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#g-gift-before"/></svg></span><span class="pic-fr" role="img" aria-label="checkout-after.png: Checkout after: a gift card field under the payment method"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#g-gift-after"/></svg></span><span class="pic-fr" role="img" aria-label="gift-card-phone.gif: A recording on a phone: a code entered, the total drops"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#g-gift-after"/></svg><span class="pg-gif">GIF · 6 s</span></span></span>
+            </div>
+            <svg class="i nrow-go" aria-hidden="true"><use href="#i-chev"/></svg>
+          </li>
+          <li class="nrow">
+            <span class="ws-tile" title="Project A"><span aria-hidden="true">PA</span></span>
+            <div class="nrow-main">
+              <a class="nrow-t" href="#"><span class="key">PA-43</span><span class="txt">Gift card balance on the account page</span></a>
+              <span class="nrow-m"><span>reviewed by rev-1: ready</span><span>waiting 40 min</span></span>
+              <span class="nrow-latest"><svg class="i i-14"><use href="#i-eye"/></svg><span class="lw">For you:</span><span class="lt">Your account page shows what is left on each gift card.</span></span><span class="pg-thumbs"><span class="pic-fr" role="img" aria-label="account-balance.png: The account page with the gift card balance"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#g-balance"/></svg></span></span>
+            </div>
+            <svg class="i nrow-go" aria-hidden="true"><use href="#i-chev"/></svg>
+          </li>
+        </ul></div>
+      </section>
+    </div>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: A, question 4, lead’s progress">
+  <p class="mock-cap"><span class="opt-tag">A</span><b>Lead’s progress,</b> where what was built is shown. A Progress page of its own, in the app bar: where each arc stands, then what’s new in the workspace, loose work included, with an arc as a filter.</p>
+  <div class="screen-frame " data-crop>
+    <div class="appbar">
+  <a class="brand" href="needs.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: Project A"><span class="ws-tile"><span aria-hidden="true">PA</span></span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main (mock-up)">
+    <a href="needs.html">Needs me <span class="count on">3</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board.html">Board</a>
+    <a href="progress-view.html" aria-current="page">Progress</a>
+    <a href="../arcs/arcs.html">Arcs</a>
+    <a href="team.html">Team</a>
+    <a href="#">Config</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs.html" aria-label="Needs me: 3 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">3</span></a>
+  <button class="btn ghost btn-icon bell" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Notifications"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</div>
+
+    <div class="page narrow">
+      <div class="needs-head"><p class="h1-like">Progress</p></div>
+      <p class="pg-sub">What was built in Project A, newest first, with the pictures each ticket cites.</p>
+      <div class="chips pg-chips" role="group" aria-label="Show"><button class="chip" type="button" aria-pressed="true">All</button><button class="chip" type="button" aria-pressed="false">For you</button><button class="chip" type="button" aria-pressed="false">PA-20 Gift cards</button><button class="chip" type="button" aria-pressed="false">PA-10 Discount codes</button></div>
+      <section class="pg-where" aria-label="Where each arc stands">
+        <p class="h2-like">Where each arc stands <span class="nsec-note">Now, in Release 1.4</span></p>
+        <div class="pg-arcs">
+          <a class="panel pg-arc-card" href="#">
+            <span class="pg-arc-t"><span class="key">PA-20</span><span class="t">Gift cards at checkout</span></span>
+            <span class="pg-arc-tags"><span class="pg-state"><svg class="shape c-review" aria-hidden="true"><use href="#s-review"/></svg>Checking</span><span class="hill"><svg class="i"><use href="#i-downhill"/></svg>Downhill</span></span>
+            <ul class="arc-progress" aria-label="Tickets"><li><svg class="shape c-done" aria-hidden="true"><use href="#s-done"/></svg><b>8</b> done</li></ul>
+            <span class="pg-arc-note">Built: 2 milestones. Waits on you to accept it.</span>
+          </a>
+          <a class="panel pg-arc-card" href="#">
+            <span class="pg-arc-t"><span class="key">PA-10</span><span class="t">Discount codes at checkout</span></span>
+            <span class="pg-arc-tags"><span class="pg-state"><svg class="shape c-active" aria-hidden="true"><use href="#s-active"/></svg>Building</span><span class="hill"><svg class="i"><use href="#i-downhill"/></svg>Downhill</span></span>
+            <ul class="arc-progress" aria-label="Tickets"><li><svg class="shape c-done" aria-hidden="true"><use href="#s-done"/></svg><b>4</b> done</li><li><svg class="shape c-active" aria-hidden="true"><use href="#s-active"/></svg><b>2</b> in progress</li><li><svg class="shape c-ready" aria-hidden="true"><use href="#s-ready"/></svg><b>2</b> ready</li></ul>
+            <span class="pg-arc-note">Milestone 1 of 2 done on Mon 2 Nov.</span>
+          </a>
+        </div>
+      </section>
+      <section class="pg-new" aria-label="What's new">
+        <p class="h2-like">What’s new</p>
+        <h3 class="pg-day">Today, Wed 4 Nov</h3>
+        <ul class="pg-tl">
+          <li class="pg-tl-item">
+            <div class="pg-tl-main">
+              <a class="nrow-t" href="#"><span class="key">PA-43</span><span class="txt">Gift card balance on the account page</span></a>
+              <p class="pg-tl-line">Your account page shows what is left on each gift card.</p>
+              <span class="nrow-m"><span class="pg-arc-tag">PA-20 Gift cards</span><span>impl-2 · approved by lead</span></span>
+            </div>
+            <span class="pg-thumbs"><span class="pic-fr" role="img" aria-label="account-balance.png: The account page with the gift card balance"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#g-balance"/></svg></span></span>
+          </li>
+          <li class="pg-tl-item">
+            <div class="pg-tl-main">
+              <a class="nrow-t" href="#"><span class="key">PA-47</span><span class="txt">Gift card line in the order email</span></a>
+              <p class="pg-tl-line">The order email shows the card and what it paid.</p>
+              <span class="nrow-m"><span class="pg-arc-tag">PA-20 Gift cards</span><span>impl-2 · approved by lead</span></span>
+            </div>
+            <span class="pg-thumbs"><span class="pic-fr" role="img" aria-label="order-email.png: The order email with the gift card line"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#g-email"/></svg></span></span>
+          </li>
+          <li class="pg-tl-tech"><svg class="i"><use href="#i-term"/></svg><span>3 technical tickets closed on review: PA-44, PA-45, PA-46</span><a href="#">Show</a></li>
+        </ul>
+        <h3 class="pg-day">Mon 2 Nov</h3>
+        <ul class="pg-tl">
+          <li class="pg-tl-item">
+            <div class="pg-tl-main">
+              <a class="nrow-t" href="#"><span class="key">PA-12</span><span class="txt">Discount code field at checkout</span></a>
+              <p class="pg-tl-line">Checkout takes a discount code beside the gift card field.</p>
+              <span class="nrow-m"><span class="pg-arc-tag">PA-10 Discount codes</span><span>impl-3 · approved by lead</span></span>
+            </div>
+            <span class="pg-thumbs"><span class="pic-fr" role="img" aria-label="checkout-after.png: Checkout after: a gift card field under the payment method"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#g-gift-after"/></svg></span></span>
+          </li>
+        </ul>
+        <h3 class="pg-day">Fri 30 Oct</h3>
+        <ul class="pg-tl">
+          <li class="pg-tl-item">
+            <div class="pg-tl-main">
+              <a class="nrow-t" href="#"><span class="key">PA-41</span><span class="txt">Gift card field at checkout</span></a>
+              <p class="pg-tl-line">Checkout takes a gift card code under the payment method; the total drops by its value.</p>
+              <span class="nrow-m"><span class="pg-arc-tag">PA-20 Gift cards</span><span>impl-2 · approved by lead</span></span>
+            </div>
+            <span class="pg-thumbs"><span class="pic-fr" role="img" aria-label="checkout-before.png: Checkout before: the payment method and Pay"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#g-gift-before"/></svg></span><span class="pic-fr" role="img" aria-label="checkout-after.png: Checkout after: a gift card field under the payment method"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#g-gift-after"/></svg></span><span class="pic-fr" role="img" aria-label="gift-card-phone.gif: A recording on a phone: a code entered, the total drops"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#g-gift-after"/></svg><span class="pg-gif">GIF · 6 s</span></span></span>
+          </li>
+          <li class="pg-tl-tech"><svg class="i"><use href="#i-term"/></svg><span>2 technical tickets closed on review: PA-48, PA-49</span><a href="#">Show</a></li>
+        </ul>
+      </section>
+    </div>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: B, question 4, lead’s progress">
+  <p class="mock-cap"><span class="opt-tag">B</span><b>Lead’s progress,</b> where what was built is shown. A What’s new tab on the Arcs page: where each arc stands, then what’s new in the arcs; loose work is not in it.</p>
+  <div class="screen-frame " data-crop>
+    <div class="appbar">
+  <a class="brand" href="needs.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: Project A"><span class="ws-tile"><span aria-hidden="true">PA</span></span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main (mock-up)">
+    <a href="needs.html">Needs me <span class="count on">3</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board.html">Board</a>
+    <a href="../arcs/arcs.html" aria-current="page">Arcs</a>
+    <a href="team.html">Team</a>
+    <a href="#">Config</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs.html" aria-label="Needs me: 3 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">3</span></a>
+  <button class="btn ghost btn-icon bell" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Notifications"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</div>
+
+    <div class="page narrow">
+      <div class="needs-head"><p class="h1-like">Arcs</p></div>
+      <div class="tabs" role="tablist" aria-label="Arcs"><button class="tab" role="tab" aria-selected="false">Focus</button><button class="tab" role="tab" aria-selected="true">What’s new</button><button class="tab" role="tab" aria-selected="false">All arcs</button></div>
+      <p class="pg-sub">What was built in Project A’s arcs, newest first. Loose work is on the board.</p>
+      <section class="pg-where" aria-label="Where each arc stands">
+        <p class="h2-like">Where each arc stands <span class="nsec-note">Now, in Release 1.4</span></p>
+        <div class="pg-arcs">
+          <a class="panel pg-arc-card" href="#">
+            <span class="pg-arc-t"><span class="key">PA-20</span><span class="t">Gift cards at checkout</span></span>
+            <span class="pg-arc-tags"><span class="pg-state"><svg class="shape c-review" aria-hidden="true"><use href="#s-review"/></svg>Checking</span><span class="hill"><svg class="i"><use href="#i-downhill"/></svg>Downhill</span></span>
+            <ul class="arc-progress" aria-label="Tickets"><li><svg class="shape c-done" aria-hidden="true"><use href="#s-done"/></svg><b>8</b> done</li></ul>
+            <span class="pg-arc-note">Built: 2 milestones. Waits on you to accept it.</span>
+          </a>
+          <a class="panel pg-arc-card" href="#">
+            <span class="pg-arc-t"><span class="key">PA-10</span><span class="t">Discount codes at checkout</span></span>
+            <span class="pg-arc-tags"><span class="pg-state"><svg class="shape c-active" aria-hidden="true"><use href="#s-active"/></svg>Building</span><span class="hill"><svg class="i"><use href="#i-downhill"/></svg>Downhill</span></span>
+            <ul class="arc-progress" aria-label="Tickets"><li><svg class="shape c-done" aria-hidden="true"><use href="#s-done"/></svg><b>4</b> done</li><li><svg class="shape c-active" aria-hidden="true"><use href="#s-active"/></svg><b>2</b> in progress</li><li><svg class="shape c-ready" aria-hidden="true"><use href="#s-ready"/></svg><b>2</b> ready</li></ul>
+            <span class="pg-arc-note">Milestone 1 of 2 done on Mon 2 Nov.</span>
+          </a>
+        </div>
+      </section>
+      <section class="pg-new" aria-label="What's new">
+        <p class="h2-like">What’s new</p>
+        <h3 class="pg-day">Today, Wed 4 Nov</h3>
+        <ul class="pg-tl">
+          <li class="pg-tl-item">
+            <div class="pg-tl-main">
+              <a class="nrow-t" href="#"><span class="key">PA-43</span><span class="txt">Gift card balance on the account page</span></a>
+              <p class="pg-tl-line">Your account page shows what is left on each gift card.</p>
+              <span class="nrow-m"><span class="pg-arc-tag">PA-20 Gift cards</span><span>impl-2 · approved by lead</span></span>
+            </div>
+            <span class="pg-thumbs"><span class="pic-fr" role="img" aria-label="account-balance.png: The account page with the gift card balance"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#g-balance"/></svg></span></span>
+          </li>
+          <li class="pg-tl-item">
+            <div class="pg-tl-main">
+              <a class="nrow-t" href="#"><span class="key">PA-47</span><span class="txt">Gift card line in the order email</span></a>
+              <p class="pg-tl-line">The order email shows the card and what it paid.</p>
+              <span class="nrow-m"><span class="pg-arc-tag">PA-20 Gift cards</span><span>impl-2 · approved by lead</span></span>
+            </div>
+            <span class="pg-thumbs"><span class="pic-fr" role="img" aria-label="order-email.png: The order email with the gift card line"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#g-email"/></svg></span></span>
+          </li>
+          <li class="pg-tl-tech"><svg class="i"><use href="#i-term"/></svg><span>3 technical tickets closed on review: PA-44, PA-45, PA-46</span><a href="#">Show</a></li>
+        </ul>
+        <h3 class="pg-day">Mon 2 Nov</h3>
+        <ul class="pg-tl">
+          <li class="pg-tl-item">
+            <div class="pg-tl-main">
+              <a class="nrow-t" href="#"><span class="key">PA-12</span><span class="txt">Discount code field at checkout</span></a>
+              <p class="pg-tl-line">Checkout takes a discount code beside the gift card field.</p>
+              <span class="nrow-m"><span class="pg-arc-tag">PA-10 Discount codes</span><span>impl-3 · approved by lead</span></span>
+            </div>
+            <span class="pg-thumbs"><span class="pic-fr" role="img" aria-label="checkout-after.png: Checkout after: a gift card field under the payment method"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#g-gift-after"/></svg></span></span>
+          </li>
+        </ul>
+        <h3 class="pg-day">Fri 30 Oct</h3>
+        <ul class="pg-tl">
+          <li class="pg-tl-item">
+            <div class="pg-tl-main">
+              <a class="nrow-t" href="#"><span class="key">PA-41</span><span class="txt">Gift card field at checkout</span></a>
+              <p class="pg-tl-line">Checkout takes a gift card code under the payment method; the total drops by its value.</p>
+              <span class="nrow-m"><span class="pg-arc-tag">PA-20 Gift cards</span><span>impl-2 · approved by lead</span></span>
+            </div>
+            <span class="pg-thumbs"><span class="pic-fr" role="img" aria-label="checkout-before.png: Checkout before: the payment method and Pay"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#g-gift-before"/></svg></span><span class="pic-fr" role="img" aria-label="checkout-after.png: Checkout after: a gift card field under the payment method"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#g-gift-after"/></svg></span><span class="pic-fr" role="img" aria-label="gift-card-phone.gif: A recording on a phone: a code entered, the total drops"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#g-gift-after"/></svg><span class="pg-gif">GIF · 6 s</span></span></span>
+          </li>
+          <li class="pg-tl-tech"><svg class="i"><use href="#i-term"/></svg><span>2 technical tickets closed on review: PA-48, PA-49</span><a href="#">Show</a></li>
+        </ul>
+      </section>
+    </div>
+  </div>
+</section>
+
+</main>
+</body>
+</html>

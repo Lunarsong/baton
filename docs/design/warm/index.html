@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Common Room · Baton direction</title>
+<meta name="description" content="Baton's warm and friendly design direction: tokens, specimens and screens.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Nunito+Sans:ital,opsz,wght@0,6..12,400..900;1,6..12,400..600&display=swap">
+<link rel="stylesheet" href="warm.css">
+<script>(function(){var d=document.documentElement,t=null;try{t=localStorage.getItem('baton-warm-theme')}catch(e){}if(!t&&window.matchMedia){t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}if(t==='dark')d.classList.add('dark')})();function toggleTheme(){var d=document.documentElement,on=d.classList.toggle('dark');try{localStorage.setItem('baton-warm-theme',on?'dark':'light')}catch(e){}}</script>
+<style>
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 32px 120px; }
+  .hero { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 48px; align-items: center; padding: 64px 0 40px; }
+  .eyebrow-lg { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 16px; font-size: 13px; font-weight: 800; color: var(--accent-strong); }
+  html.dark .eyebrow-lg { color: var(--accent); }
+  .eyebrow-lg .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+  .hero h1 { font-size: 56px; line-height: 60px; font-weight: 900; letter-spacing: -0.03em; margin-bottom: 20px; }
+  .pitch { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; font-size: 18px; line-height: 28px; color: var(--text-muted); max-width: 60ch; }
+  .pitch li { display: grid; grid-template-columns: 28px 1fr; }
+  .pitch b { color: var(--text); font-weight: 750; }
+  .pitch .n { font-family: var(--mono); font-size: 13px; color: var(--text-faint); padding-top: 2px; }
+  .hero-card { padding: 22px; border-radius: 20px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--border); }
+  .demo-card { padding: 12px 14px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); box-shadow: var(--elev-1); display: grid; gap: 8px; }
+  .demo-card + .demo-card { margin-top: 10px; }
+  .demo-card .t { font-weight: 700; font-size: 15px; line-height: 21px; }
+  .demo-card .foot { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-muted); }
+  .col-head-demo { display: flex; align-items: center; gap: 8px; padding: 0 4px 12px; font-weight: 800; }
+
+  section.block { padding: 40px 0 8px; border-top: 1px solid var(--border); margin-top: 32px; }
+  .block > header { display: flex; align-items: baseline; gap: 16px; margin-bottom: 20px; }
+  .block > header h2 { font-size: 24px; line-height: 30px; font-weight: 850; }
+  .block > header p { margin: 0; color: var(--text-muted); }
+
+  .screens { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+  .screen { display: grid; gap: 6px; padding: 18px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--elev-1); color: var(--text); text-decoration: none; transition: box-shadow 140ms ease, transform 140ms ease; }
+  .screen:hover { box-shadow: var(--elev-2); transform: translateY(-1px); color: var(--text); }
+  .screen .ico { width: 36px; height: 36px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; background: var(--accent-bg); color: var(--accent-strong); margin-bottom: 6px; }
+  .screen b { font-size: 16px; font-weight: 800; display: flex; align-items: center; gap: 6px; }
+  .screen span { color: var(--text-muted); font-size: 14px; line-height: 20px; }
+  .screen .go { color: var(--accent); }
+
+  .themes { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .theme-panel { padding: 24px; border-radius: 20px; background: var(--bg); color: var(--text); box-shadow: inset 0 0 0 1px var(--border); }
+  .theme-panel > h3 { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; font-size: 15px; }
+  .group { margin-bottom: 18px; }
+  .group:last-child { margin-bottom: 0; }
+  .group > .eyebrow { display: block; margin-bottom: 8px; }
+  .swatches { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .sw { display: grid; grid-template-columns: 36px 1fr; grid-template-rows: auto auto; column-gap: 10px; align-items: center; padding: 8px; border-radius: 12px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); min-width: 0; }
+  .sw i { grid-row: 1 / span 2; width: 36px; height: 36px; border-radius: 9px; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.08); }
+  .t-dark .sw i { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08); }
+  .sw b { font-size: 12.5px; font-weight: 750; line-height: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sw span { font-family: var(--mono); font-size: 11px; line-height: 14px; color: var(--text-muted); }
+
+  .elev { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; padding: 8px 4px 4px; }
+  .elev div { height: 76px; border-radius: var(--radius); background: var(--surface); display: flex; flex-direction: column; justify-content: flex-end; padding: 10px 12px; font-size: 12px; color: var(--text-muted); border: 1px solid var(--border); }
+  .elev div b { color: var(--text); font-size: 13px; }
+
+  table.pairs { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14px; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; background: var(--surface); }
+  .pairs th, .pairs td { padding: 9px 14px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  .pairs tr:last-child td { border-bottom: 0; }
+  .pairs th { font-size: 13px; font-weight: 800; color: var(--text-muted); background: var(--surface-2); }
+  .pairs td.r { font-variant-numeric: tabular-nums; font-weight: 750; white-space: nowrap; }
+  .pairs .pv { display: inline-flex; align-items: center; justify-content: center; min-width: 46px; height: 26px; padding: 0 8px; border-radius: 7px; font-weight: 800; font-size: 13px; margin-right: 8px; box-shadow: inset 0 0 0 1px var(--border); }
+  .pairs .note { color: var(--text-muted); font-size: 13px; }
+
+  .type-row { display: grid; grid-template-columns: 200px 1fr; gap: 24px; align-items: baseline; padding: 14px 0; border-bottom: 1px dashed var(--border); }
+  .type-row:last-child { border-bottom: 0; }
+  .type-row .spec { font-size: 13px; color: var(--text-muted); line-height: 18px; }
+  .type-row .spec b { display: block; color: var(--text); font-weight: 800; font-size: 14px; }
+
+  .space-row { display: grid; grid-template-columns: 110px 60px 1fr; gap: 16px; align-items: center; padding: 6px 0; font-size: 14px; }
+  .space-row .bar { height: 14px; border-radius: 4px; background: var(--accent); opacity: 0.85; }
+  .space-row code { font-size: 12px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; }
+  .radii { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; }
+  .radius-box { aspect-ratio: 1 / 1; border: 2px solid var(--accent); background: var(--accent-bg); display: flex; align-items: flex-end; padding: 10px; font-size: 12px; font-weight: 750; color: var(--accent-strong); }
+  .radii figcaption { margin-top: 8px; font-size: 13px; color: var(--text-muted); line-height: 18px; }
+  .radii figure { margin: 0; }
+  .radii figcaption b { color: var(--text); display: block; }
+
+  .spec-grid { display: grid; gap: 18px; }
+  .spec-grid .lab { display: block; margin-bottom: 8px; }
+
+  .adopt { display: grid; grid-template-columns: 1.1fr 1fr; gap: 24px; align-items: start; }
+  .adopt ul { margin: 0; padding-left: 20px; display: grid; gap: 8px; color: var(--text-muted); }
+  .adopt li b { color: var(--text); }
+  .callout { padding: 18px 20px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border); box-shadow: var(--elev-1); }
+  .callout h3 { margin-bottom: 10px; }
+  .ok { color: var(--success); font-weight: 800; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-board" viewBox="0 0 16 16"><rect x="2" y="2.5" width="3.5" height="11" rx="1"/><rect x="6.5" y="2.5" width="3.5" height="7" rx="1"/><rect x="11" y="2.5" width="3" height="9" rx="1"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+    <symbol id="i-check" viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7"/></symbol>
+    <symbol id="i-warning" viewBox="0 0 16 16"><path d="M8 2l6.5 11.5h-13z"/><path d="M8 6.5v3M8 11.5v.01"/></symbol>
+    <symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 7.5v3.5M8 5v.01"/></symbol>
+    <symbol id="i-help" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M6.3 6.2a1.8 1.8 0 1 1 2.4 1.7c-.5.2-.7.6-.7 1.1v.3M8 11.5v.01"/></symbol>
+    <symbol id="i-user" viewBox="0 0 16 16"><circle cx="8" cy="5.5" r="2.5"/><path d="M3 13.5c.8-2.5 2.7-3.5 5-3.5s4.2 1 5 3.5"/></symbol>
+    <symbol id="i-agent" viewBox="0 0 16 16"><rect x="3" y="5" width="10" height="8" rx="2"/><path d="M8 2.5V5M6 9h.01M10 9h.01"/></symbol>
+    <symbol id="i-host" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="8" rx="1.2"/><path d="M5.5 14h5M8 11v3"/></symbol>
+    <symbol id="i-key" viewBox="0 0 16 16"><circle cx="5" cy="10" r="2.8"/><path d="M7 8l6-6M11 4l1.5 1.5M9.5 5.5L11 7"/></symbol>
+    <symbol id="i-lanes" viewBox="0 0 16 16"><path d="M2 4.5h12M2 8h12M2 11.5h12"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 16 16"><path d="M6 3.5l4.5 4.5L6 12.5"/></symbol>
+    <symbol id="i-chev-down" viewBox="0 0 16 16"><path d="M3.5 6l4.5 4.5L12.5 6"/></symbol>
+    <symbol id="i-updown" viewBox="0 0 16 16"><path d="M5 6l3-3 3 3M5 10l3 3 3-3"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></symbol>
+    <symbol id="i-fork" viewBox="0 0 16 16"><path d="M8 14V9L4 4.5M8 9l4-4.5M4 4.5h2.5M4 4.5V7M12 4.5H9.5M12 4.5V7"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 16 16"><path d="M6 4v8M10 4v8"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 16 16"><path d="M10.5 2.5l3 3L6 13H3v-3z"/></symbol>
+    <symbol id="i-dots" viewBox="0 0 16 16"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01" stroke-width="2.4"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 16 16"><path d="M2.5 3.5h11L9.5 8.5v4l-3 1v-5z"/></symbol>
+    <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 16 16"><path d="M13.5 9.5A5.5 5.5 0 1 1 6.5 2.5a4.5 4.5 0 0 0 7 7z"/></symbol>
+    <symbol id="i-stack" viewBox="0 0 16 16"><rect x="2.5" y="5.5" width="8" height="8" rx="2"/><path d="M5.5 3.5V3.2c0-.4.3-.7.7-.7h6.1c.7 0 1.2.5 1.2 1.2v6.1c0 .4-.3.7-.7.7h-.3"/></symbol>
+    <symbol id="i-note" viewBox="0 0 16 16"><path d="M4 2.5h5.5l3 3v8H4z"/><path d="M6.5 8h4M6.5 10.5h3"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 16 16"><path d="M3.5 14V2.5M3.5 3h8l-1.5 3 1.5 3h-8"/></symbol>
+    <symbol id="i-reply" viewBox="0 0 16 16"><path d="M6.5 4L3 7.5 6.5 11"/><path d="M3 7.5h6.5a3.5 3.5 0 0 1 3.5 3.5v1.5"/></symbol>
+    <symbol id="i-evidence" viewBox="0 0 16 16"><path d="M8 2l5 2v4c0 3-2.2 5-5 6-2.8-1-5-3-5-6V4z"/><path d="M5.8 8.2l1.6 1.6 3-3.2"/></symbol>
+    <symbol id="i-handoff" viewBox="0 0 16 16"><path d="M2.5 8h8M7.5 5l3 3-3 3M13.5 3v10"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 16 16"><path d="M5.5 3.5l-3 3 3 3"/><path d="M2.5 6.5h7a3.5 3.5 0 0 1 0 7H7"/></symbol>
+    <symbol id="i-close" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
+    <symbol id="i-link" viewBox="0 0 16 16"><path d="M7 9a3 3 0 0 0 4.2 0l2-2A3 3 0 0 0 9 2.8l-.8.8"/><path d="M9 7a3 3 0 0 0-4.2 0l-2 2A3 3 0 0 0 7 13.2l.8-.8"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 16 16"><rect x="2" y="3.5" width="12" height="9" rx="1.5"/><path d="M2.5 4.5L8 9l5.5-4.5"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 16 16"><path d="M8 2l5 2v4c0 3-2.2 5-5 6-2.8-1-5-3-5-6V4z"/></symbol>
+    <symbol id="i-star" viewBox="0 0 16 16"><path d="M8 2.2l1.8 3.7 4 .6-2.9 2.8.7 4L8 11.4l-3.6 1.9.7-4L2.2 6.5l4-.6z"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 16 16"><rect x="5" y="5" width="8" height="9" rx="1.5"/><path d="M3 11V3.5A1.5 1.5 0 0 1 4.5 2H10"/></symbol>
+    <symbol id="s-backlog" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 1.6"/></symbol>
+    <symbol id="s-ready" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="s-active" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 1.5A4.5 4.5 0 0 1 6 10.5z" fill="currentColor"/></symbol>
+    <symbol id="s-review" viewBox="0 0 12 12"><path d="M6 1.2l4.8 4.8L6 10.8 1.2 6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M6 3.8L8.2 6 6 8.2 3.8 6z" fill="currentColor"/></symbol>
+    <symbol id="s-done" viewBox="0 0 12 12"><circle cx="6" cy="6" r="5" fill="currentColor"/><path d="M3.6 6.2l1.6 1.6 3.2-3.4" fill="none" style="stroke:var(--surface)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="s-closed" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3 9L9 3" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="p-urgent" viewBox="0 0 12 12"><g style="fill:var(--danger)"><rect x="1" y="9" width="2" height="2" rx=".5"/><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5"/></g></symbol>
+    <symbol id="p-high" viewBox="0 0 12 12"><g fill="currentColor"><rect x="1" y="9" width="2" height="2" rx=".5"/><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/></g><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5" style="fill:var(--border-strong)"/></symbol>
+    <symbol id="p-normal" viewBox="0 0 12 12"><g fill="currentColor"><rect x="1" y="9" width="2" height="2" rx=".5"/><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/></g><g style="fill:var(--border-strong)"><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5"/></g></symbol>
+    <symbol id="p-low" viewBox="0 0 12 12"><rect x="1" y="9" width="2" height="2" rx=".5" fill="currentColor"/><g style="fill:var(--border-strong)"><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5"/></g></symbol>
+  </defs>
+</svg>
+
+<div class="wrap">
+  <section class="hero">
+    <div>
+      <div class="eyebrow-lg"><span class="dot"></span>Baton · design direction 2 of 3 · Warm and friendly</div>
+      <h1>Common Room</h1>
+      <ol class="pitch">
+        <li><span class="n">01</span><span><b>A shared workroom, not a control panel:</b> sand and stone neutrals, one confident teal, type a size larger than today's.</span></li>
+        <li><span class="n">02</span><span><b>People and agents told apart at a glance:</b> warm circles for people, cool squircles with a bot badge for agents, never colour alone.</span></li>
+        <li><span class="n">03</span><span><b>Soft depth and 10–16px radii keep the board calm,</b> while every limit, wait and count still says itself in words.</span></li>
+      </ol>
+    </div>
+    <div class="hero-card" aria-label="A sample column">
+      <div class="col-head-demo"><svg class="shape c-active"><use href="#s-active"/></svg>in-progress <span class="badge warning" style="margin-left:auto"><svg class="i"><use href="#i-warning"/></svg>3 / 3 · at limit</span></div>
+      <div class="demo-card">
+        <div class="row"><span class="key">PA-12</span><span class="tag">feature</span><svg class="shape" style="margin-left:auto;color:var(--text-muted)"><use href="#p-high"/></svg></div>
+        <div class="t">Let discount codes stack with gift cards at checkout</div>
+        <div><span class="badge accent"><svg class="i"><use href="#i-pause"/></svg>waiting on a decision</span></div>
+        <div class="foot"><span class="stack"><span class="av av-20 agent">I1<svg class="bot"><use href="#i-agent"/></svg></span><span class="av av-20 person">L</span></span><span>impl-1, lead</span><span style="margin-left:auto">4 min</span></div>
+      </div>
+      <div class="demo-card">
+        <div class="row"><span class="key">PA-15</span><span class="tag">bug</span><svg class="shape" style="margin-left:auto;color:var(--text-muted)"><use href="#p-normal"/></svg></div>
+        <div class="t">Gift card balance shows twice after a refund</div>
+        <div class="foot"><span class="stack"><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span></span><span>impl-2</span><span style="margin-left:auto">1 h</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="h-screens">
+    <header><h2 id="h-screens">Screens</h2><p>Each has a light and dark toggle, bottom right.</p></header>
+    <div class="screens">
+      <a class="screen" href="board.html"><span class="ico"><svg class="i i-18"><use href="#i-board"/></svg></span><b>Board <svg class="i i-14 go"><use href="#i-arrow"/></svg></b><span>Six columns at 1440, a WIP limit reached, a card waiting on a decision.</span></a>
+      <a class="screen" href="ticket.html"><span class="ico"><svg class="i i-18"><use href="#i-note"/></svg></span><b>Ticket <svg class="i i-14 go"><use href="#i-arrow"/></svg></b><span>Summary first, decisions in force, then a note, a question, its answer and a finding.</span></a>
+      <a class="screen" href="decision-phone.html"><span class="ico"><svg class="i i-18"><use href="#i-fork"/></svg></span><b>Decision, phone <svg class="i i-14 go"><use href="#i-arrow"/></svg></b><span>390 × 844: three options, Recommended marked, a sticky Send bar with Undo.</span></a>
+      <a class="screen" href="team.html"><span class="ico"><svg class="i i-18"><use href="#i-user"/></svg></span><b>Team <svg class="i i-14 go"><use href="#i-arrow"/></svg></b><span>R102: people and agents together, Waiting for you, an agent's connections.</span></a>
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="h-palette">
+    <header><h2 id="h-palette">Palette</h2><p>The kit's own token names; only the values change.</p></header>
+    <div class="themes">
+      <div class="theme-panel t-light">
+        <h3><svg class="i"><use href="#i-info"/></svg>Light</h3>
+        <div class="group"><span class="eyebrow">Surfaces and lines</span>
+          <div class="swatches">
+            <div class="sw"><i style="background:var(--bg)"></i><b>--bg</b><span>#f7f4ef</span></div>
+            <div class="sw"><i style="background:var(--surface)"></i><b>--surface</b><span>#fffefb</span></div>
+            <div class="sw"><i style="background:var(--surface-2)"></i><b>--surface-2</b><span>#f2ede6</span></div>
+            <div class="sw"><i style="background:var(--surface-3)"></i><b>--surface-3</b><span>#e8e1d6</span></div>
+            <div class="sw"><i style="background:var(--border)"></i><b>--border</b><span>#e4dcd0</span></div>
+            <div class="sw"><i style="background:var(--border-strong)"></i><b>--border-strong</b><span>#8f8475</span></div>
+          </div></div>
+        <div class="group"><span class="eyebrow">Text</span>
+          <div class="swatches">
+            <div class="sw"><i style="background:var(--text)"></i><b>--text</b><span>#2a2520</span></div>
+            <div class="sw"><i style="background:var(--text-muted)"></i><b>--text-muted</b><span>#5f574d</span></div>
+            <div class="sw"><i style="background:var(--text-faint)"></i><b>--text-faint</b><span>#6f665b</span></div>
+          </div></div>
+        <div class="group"><span class="eyebrow">Accent and focus</span>
+          <div class="swatches">
+            <div class="sw"><i style="background:var(--accent)"></i><b>--accent</b><span>#0f766e</span></div>
+            <div class="sw"><i style="background:var(--accent-strong)"></i><b>--accent-strong</b><span>#0b5e57</span></div>
+            <div class="sw"><i style="background:var(--accent-bg)"></i><b>--accent-bg</b><span>#e3f3ef</span></div>
+            <div class="sw"><i style="background:var(--focus)"></i><b>--focus</b><span>#b45309</span></div>
+            <div class="sw"><i style="background:var(--placeholder)"></i><b>--placeholder</b><span>#7a7064</span></div>
+            <div class="sw"><i style="background:var(--on-accent)"></i><b>--on-accent</b><span>#ffffff</span></div>
+          </div></div>
+        <div class="group"><span class="eyebrow">Signals (each with a tint)</span>
+          <div class="swatches">
+            <div class="sw"><i style="background:var(--danger)"></i><b>--danger</b><span>#b42318 / #fcebe8</span></div>
+            <div class="sw"><i style="background:var(--warning)"></i><b>--warning</b><span>#8a5300 / #fbf0d9</span></div>
+            <div class="sw"><i style="background:var(--success)"></i><b>--success</b><span>#3f6b0a / #ecf3df</span></div>
+          </div></div>
+        <div class="group"><span class="eyebrow">Who (NEW)</span>
+          <div class="swatches">
+            <div class="sw"><i style="background:var(--person-bg);display:grid;place-items:center;color:var(--person-fg);font-style:normal;font-weight:800;border-radius:50%">L</i><b>--person-*</b><span>#f5dccb / #7a3a16</span></div>
+            <div class="sw"><i style="background:var(--agent-bg);display:grid;place-items:center;color:var(--agent-fg);font-style:normal;font-weight:800">I1</i><b>--agent-*</b><span>#e3e7ed / #3d4b5f</span></div>
+            <div class="sw"><i style="background:var(--surface-2);display:flex;align-items:center;justify-content:space-evenly;padding:0 3px"><svg class="shape c-ready"><use href="#s-ready"/></svg><svg class="shape c-active"><use href="#s-active"/></svg><svg class="shape c-review"><use href="#s-review"/></svg></i><b>--cat-*</b><span>#2f6db5 #6d4fc2 #a3478f</span></div>
+          </div></div>
+      </div>
+
+      <div class="theme-panel t-dark">
+        <h3><svg class="i"><use href="#i-moon"/></svg>Dark</h3>
+        <div class="group"><span class="eyebrow">Surfaces and lines</span>
+          <div class="swatches">
+            <div class="sw"><i style="background:var(--bg)"></i><b>--bg</b><span>#1a1714</span></div>
+            <div class="sw"><i style="background:var(--surface)"></i><b>--surface</b><span>#221e1a</span></div>
+            <div class="sw"><i style="background:var(--surface-2)"></i><b>--surface-2</b><span>#2a2520</span></div>
+            <div class="sw"><i style="background:var(--surface-3)"></i><b>--surface-3</b><span>#35302a</span></div>
+            <div class="sw"><i style="background:var(--border)"></i><b>--border</b><span>#3a342d</span></div>
+            <div class="sw"><i style="background:var(--border-strong)"></i><b>--border-strong</b><span>#7a7064</span></div>
+          </div></div>
+        <div class="group"><span class="eyebrow">Text</span>
+          <div class="swatches">
+            <div class="sw"><i style="background:var(--text)"></i><b>--text</b><span>#f3eee7</span></div>
+            <div class="sw"><i style="background:var(--text-muted)"></i><b>--text-muted</b><span>#c4bab0</span></div>
+            <div class="sw"><i style="background:var(--text-faint)"></i><b>--text-faint</b><span>#a89e93</span></div>
+          </div></div>
+        <div class="group"><span class="eyebrow">Accent and focus</span>
+          <div class="swatches">
+            <div class="sw"><i style="background:var(--accent)"></i><b>--accent</b><span>#5bc8b6</span></div>
+            <div class="sw"><i style="background:var(--accent-strong)"></i><b>--accent-strong</b><span>#8ee0d1</span></div>
+            <div class="sw"><i style="background:var(--accent-bg)"></i><b>--accent-bg</b><span>#173430</span></div>
+            <div class="sw"><i style="background:var(--focus)"></i><b>--focus</b><span>#f5b454</span></div>
+            <div class="sw"><i style="background:var(--placeholder)"></i><b>--placeholder</b><span>#8f857a</span></div>
+            <div class="sw"><i style="background:var(--on-accent)"></i><b>--on-accent</b><span>#0d211e</span></div>
+          </div></div>
+        <div class="group"><span class="eyebrow">Signals (each with a tint)</span>
+          <div class="swatches">
+            <div class="sw"><i style="background:var(--danger)"></i><b>--danger</b><span>#ff9b8f / #3d221e</span></div>
+            <div class="sw"><i style="background:var(--warning)"></i><b>--warning</b><span>#f0c060 / #3a2e17</span></div>
+            <div class="sw"><i style="background:var(--success)"></i><b>--success</b><span>#a5d46a / #26311a</span></div>
+          </div></div>
+        <div class="group"><span class="eyebrow">Who (NEW)</span>
+          <div class="swatches">
+            <div class="sw"><i style="background:var(--person-bg);display:grid;place-items:center;color:var(--person-fg);font-style:normal;font-weight:800;border-radius:50%">L</i><b>--person-*</b><span>#4a3226 / #f7d2bc</span></div>
+            <div class="sw"><i style="background:var(--agent-bg);display:grid;place-items:center;color:var(--agent-fg);font-style:normal;font-weight:800">I1</i><b>--agent-*</b><span>#2c3440 / #c9d3e0</span></div>
+            <div class="sw"><i style="background:var(--surface-2);display:flex;align-items:center;justify-content:space-evenly;padding:0 3px"><svg class="shape c-ready"><use href="#s-ready"/></svg><svg class="shape c-active"><use href="#s-active"/></svg><svg class="shape c-review"><use href="#s-review"/></svg></i><b>--cat-*</b><span>#7fb0f0 #b9a3f5 #e79bd6</span></div>
+          </div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="h-contrast">
+    <header><h2 id="h-contrast">Contrast</h2><p>WCAG 2.2 ratios, worked by hand from the sRGB values and rounded down. Text needs 4.5, shapes and borders 3.</p></header>
+    <table class="pairs">
+      <thead><tr><th>Pair</th><th>Used for</th><th>Light</th><th>Dark</th><th>Needs</th></tr></thead>
+      <tbody>
+        <tr><td><b>--text</b> on --surface</td><td class="note">Titles, body</td><td class="r">15.0</td><td class="r">14.3</td><td class="r">4.5 <span class="ok">✓</span></td></tr>
+        <tr><td><b>--text</b> on --bg</td><td class="note">Page text</td><td class="r">13.8</td><td class="r">15.4</td><td class="r">4.5 <span class="ok">✓</span></td></tr>
+        <tr><td><b>--text-muted</b> on --surface / -2 / -3</td><td class="note">Meta, labels, counts</td><td class="r">7.0 / 6.1 / 5.4</td><td class="r">8.6 / 7.9 / 6.8</td><td class="r">4.5 <span class="ok">✓</span></td></tr>
+        <tr><td><b>--text-faint</b> on --surface / -2</td><td class="note">Timestamps, hints</td><td class="r">5.5 / 4.8</td><td class="r">6.2 / 5.7</td><td class="r">4.5 <span class="ok">✓</span></td></tr>
+        <tr><td><b>--text-faint</b> on --surface-3</td><td class="note">Not used in light</td><td class="r">4.3</td><td class="r">4.9</td><td class="r note">kept off -3 in light</td></tr>
+        <tr><td><b>--placeholder</b> on --surface</td><td class="note">An empty field</td><td class="r">4.8</td><td class="r">4.5</td><td class="r">4.5 <span class="ok">✓</span></td></tr>
+        <tr><td><b>--accent</b> on --surface / --bg</td><td class="note">Links</td><td class="r">5.4 / 4.9</td><td class="r">8.1 / 8.8</td><td class="r">4.5 <span class="ok">✓</span></td></tr>
+        <tr><td><b>--on-accent</b> on --accent</td><td class="note">Primary button, Decide count</td><td class="r">5.4</td><td class="r">8.2</td><td class="r">4.5 <span class="ok">✓</span></td></tr>
+        <tr><td><b>--accent-strong</b> on --accent-bg</td><td class="note">Chosen chip, current nav, accent badge</td><td class="r">6.6</td><td class="r">8.7</td><td class="r">4.5 <span class="ok">✓</span></td></tr>
+        <tr><td><b>--danger</b> on --danger-bg</td><td class="note">Overdue, over limit</td><td class="r">5.6</td><td class="r">7.1</td><td class="r">4.5 <span class="ok">✓</span></td></tr>
+        <tr><td><b>--warning</b> on --warning-bg</td><td class="note">At limit, summary behind</td><td class="r">5.5</td><td class="r">7.8</td><td class="r">4.5 <span class="ok">✓</span></td></tr>
+        <tr><td><b>--success</b> on --success-bg</td><td class="note">Passed, done</td><td class="r">5.5</td><td class="r">7.9</td><td class="r">4.5 <span class="ok">✓</span></td></tr>
+        <tr><td><b>--person-fg</b> on --person-bg · <b>--agent-fg</b> on --agent-bg</td><td class="note">Avatars' letters</td><td class="r">6.5 · 7.1</td><td class="r">8.3 · 8.2</td><td class="r">4.5 <span class="ok">✓</span></td></tr>
+        <tr><td>White on a workspace mark (PA, PB)</td><td class="note">Switcher</td><td class="r" colspan="2">5.1 · 5.5 (both themes)</td><td class="r">4.5 <span class="ok">✓</span></td></tr>
+        <tr><td><b>--border-strong</b> on --surface / -2</td><td class="note">Input and select borders</td><td class="r">3.6 / 3.1</td><td class="r">3.4 / 3.1</td><td class="r">3 <span class="ok">✓</span></td></tr>
+        <tr><td><b>--focus</b> ring on --surface</td><td class="note">Keyboard focus</td><td class="r">4.9</td><td class="r">9.0</td><td class="r">3 <span class="ok">✓</span></td></tr>
+        <tr><td><b>--cat-*</b> shapes on --surface</td><td class="note">ready, active, review, done, backlog</td><td class="r">5.2 · 5.8 · 5.4 · 6.2 · 4.1</td><td class="r">7.3 · 7.5 · 7.9 · 9.6 · 6.2</td><td class="r">3 <span class="ok">✓</span></td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="block" aria-labelledby="h-type">
+    <header><h2 id="h-type">Type</h2><p>Nunito Sans (variable, 400 to 900, optical sizes 6 to 12) for words; JetBrains Mono for keys and code. Body moves from 14/20 to 15/22.</p></header>
+    <div class="panel" style="padding: 8px 24px">
+      <div class="type-row"><div class="spec"><b>--text-2xl</b>28 / 34 · 800</div><div style="font-size:28px;line-height:34px;font-weight:800;letter-spacing:-0.02em">Let discount codes stack with gift cards</div></div>
+      <div class="type-row"><div class="spec"><b>--text-xl</b>22 / 28 · 800</div><div style="font-size:22px;line-height:28px;font-weight:800;letter-spacing:-0.01em">Board · Project A</div></div>
+      <div class="type-row"><div class="spec"><b>--text-lg</b>17 / 24 · 750</div><div style="font-size:17px;line-height:24px;font-weight:750">Should discount codes stack with gift cards at checkout?</div></div>
+      <div class="type-row"><div class="spec"><b>--text-md</b>15 / 22 · 400 and 700</div><div style="font-size:15px;line-height:22px;max-width:62ch">Stacking works in the cart. <b>Checkout totals are right</b> for codes up to 50%; above that the gift card pays more than the remaining total.</div></div>
+      <div class="type-row"><div class="spec"><b>--text-sm</b>13 / 18 · 600</div><div style="font-size:13px;line-height:18px;font-weight:600;color:var(--text-muted)">changed 4 min ago by impl-1 · summary v4</div></div>
+      <div class="type-row"><div class="spec"><b>--text-xs</b>12 / 16 · 700</div><div><span class="badge accent"><svg class="i"><use href="#i-pause"/></svg>waiting on a decision</span> <span class="count">12</span></div></div>
+      <div class="type-row"><div class="spec"><b>--mono</b>12 · 500</div><div><span class="key" style="font-size:13px">PA-12 · PA-D7 · g_…DE3B</span></div></div>
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="h-space">
+    <header><h2 id="h-space">Space, radius, elevation</h2><p>The kit's 4-point scale stays; the direction spends it more generously.</p></header>
+    <div class="two">
+      <div>
+        <div class="space-row"><code>--space-1</code><span class="nums">4px</span><span class="bar" style="width:4px"></span></div>
+        <div class="space-row"><code>--space-2</code><span class="nums">8px</span><span class="bar" style="width:8px"></span></div>
+        <div class="space-row"><code>--space-3</code><span class="nums">12px</span><span class="bar" style="width:12px"></span></div>
+        <div class="space-row"><code>--space-4</code><span class="nums">16px</span><span class="bar" style="width:16px"></span></div>
+        <div class="space-row"><code>--space-5</code><span class="nums">24px</span><span class="bar" style="width:24px"></span></div>
+        <div class="space-row"><code>--space-6</code><span class="nums">32px</span><span class="bar" style="width:32px"></span></div>
+        <div class="space-row"><code>--space-7</code><span class="nums">48px</span><span class="bar" style="width:48px"></span></div>
+        <p class="muted" style="margin-top:14px;font-size:14px">Board card 12 × 14 · panel 20 · page gutter 24 · column gap 12 · controls 36 high (30 small, 44 on a phone) · app bar 56.</p>
+      </div>
+      <div>
+        <div class="radii">
+          <figure><div class="radius-box" style="border-radius:6px">6</div><figcaption><b>--radius-xs</b>kbd, code</figcaption></figure>
+          <figure><div class="radius-box" style="border-radius:10px">10</div><figcaption><b>--radius-sm</b>controls, board cards</figcaption></figure>
+          <figure><div class="radius-box" style="border-radius:12px">12</div><figcaption><b>--radius</b>panels, entries</figcaption></figure>
+          <figure><div class="radius-box" style="border-radius:16px">16</div><figcaption><b>--radius-lg</b>columns, dialogs</figcaption></figure>
+          <figure><div class="radius-box" style="border-radius:999px;aspect-ratio:auto;height:calc(100% - 44px);min-height:60px">pill</div><figcaption><b>--radius-pill</b>badges, chips</figcaption></figure>
+        </div>
+      </div>
+    </div>
+    <div class="themes" style="margin-top:28px">
+      <div class="theme-panel t-light" style="padding:20px 24px 24px"><span class="eyebrow">Elevation, light: warm-tinted, low</span>
+        <div class="elev"><div style="box-shadow:var(--elev-1)"><b>--elev-1</b>cards, buttons</div><div style="box-shadow:var(--elev-2)"><b>--elev-2</b>hover, menus</div><div style="box-shadow:var(--elev-3)"><b>--elev-3</b>dialogs, Send bar</div></div></div>
+      <div class="theme-panel t-dark" style="padding:20px 24px 24px"><span class="eyebrow">Elevation, dark: a lit top edge, deeper shade</span>
+        <div class="elev"><div style="box-shadow:var(--elev-1)"><b>--elev-1</b>cards, buttons</div><div style="box-shadow:var(--elev-2);background:var(--surface-2)"><b>--elev-2</b>hover, menus</div><div style="box-shadow:var(--elev-3);background:var(--surface-2)"><b>--elev-3</b>dialogs, Send bar</div></div></div>
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="h-comp">
+    <header><h2 id="h-comp">Components</h2><p>Both themes side by side. The select keeps 12px of padding and room for its arrow.</p></header>
+    <div class="themes">
+      <div class="theme-panel t-light">
+        <div class="spec-grid">
+          <div><span class="eyebrow lab">Buttons</span><div class="row wrap"><button class="btn primary">Move… <kbd>M</kbd></button><button class="btn"><svg class="i i-14"><use href="#i-pencil"/></svg>Edit summary</button><button class="btn ghost">Ask…</button><button class="btn sm">Small</button><button class="btn" disabled>Send</button></div></div>
+          <div><span class="eyebrow lab">Badges</span><div class="row wrap"><span class="badge">feature</span><span class="badge accent"><svg class="i"><use href="#i-pause"/></svg>waiting on a decision</span><span class="badge warning"><svg class="i"><use href="#i-clock"/></svg>summary behind</span><span class="badge danger">overdue</span><span class="badge success"><svg class="i"><use href="#i-check"/></svg>passed</span></div></div>
+          <div><span class="eyebrow lab">Who</span><div class="row wrap" style="gap:16px"><span class="who"><span class="av person">L</span><span class="h">lead</span></span><span class="who"><span class="av agent">I1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-1</span></span><span class="who"><span class="av agent">C<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">coordinator</span></span><span class="who"><span class="av av-32 person">D</span><span class="av av-32 agent">R1<svg class="bot"><use href="#i-agent"/></svg></span></span></div></div>
+          <div><span class="eyebrow lab">States</span><div class="row wrap"><span class="state"><svg class="shape c-backlog"><use href="#s-backlog"/></svg>backlog</span><span class="state"><svg class="shape c-ready"><use href="#s-ready"/></svg>ready</span><span class="state"><svg class="shape c-active"><use href="#s-active"/></svg>in-progress</span><span class="state"><svg class="shape c-review"><use href="#s-review"/></svg>in-review</span><span class="state"><svg class="shape c-done"><use href="#s-done"/></svg>done</span></div></div>
+          <div><span class="eyebrow lab">Chips and tabs</span><div class="chips" style="margin-bottom:10px"><button class="chip on">Everyone <span class="count">9</span></button><button class="chip">People <span class="count">3</span></button><button class="chip">Agents <span class="count">6</span></button></div>
+            <div class="tabs" role="tablist"><button class="tab" role="tab" aria-selected="false">Decide <span class="count">0</span></button><button class="tab" role="tab" aria-selected="true">Ratify <span class="count on">1</span></button><button class="tab" role="tab" aria-selected="false">Approve <span class="count">0</span></button></div></div>
+          <div class="row" style="align-items:flex-end;gap:12px"><label class="field grow"><span class="lbl">Lanes</span><select class="select"><option>None</option><option>By assignee</option></select></label><label class="field grow"><span class="lbl">Search</span><input class="input" placeholder="Name or handle"></label></div>
+        </div>
+      </div>
+      <div class="theme-panel t-dark">
+        <div class="spec-grid">
+          <div><span class="eyebrow lab">Buttons</span><div class="row wrap"><button class="btn primary">Move… <kbd>M</kbd></button><button class="btn"><svg class="i i-14"><use href="#i-pencil"/></svg>Edit summary</button><button class="btn ghost">Ask…</button><button class="btn sm">Small</button><button class="btn" disabled>Send</button></div></div>
+          <div><span class="eyebrow lab">Badges</span><div class="row wrap"><span class="badge">feature</span><span class="badge accent"><svg class="i"><use href="#i-pause"/></svg>waiting on a decision</span><span class="badge warning"><svg class="i"><use href="#i-clock"/></svg>summary behind</span><span class="badge danger">overdue</span><span class="badge success"><svg class="i"><use href="#i-check"/></svg>passed</span></div></div>
+          <div><span class="eyebrow lab">Who</span><div class="row wrap" style="gap:16px"><span class="who"><span class="av person">L</span><span class="h">lead</span></span><span class="who"><span class="av agent">I1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-1</span></span><span class="who"><span class="av agent">C<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">coordinator</span></span><span class="who"><span class="av av-32 person">D</span><span class="av av-32 agent">R1<svg class="bot"><use href="#i-agent"/></svg></span></span></div></div>
+          <div><span class="eyebrow lab">States</span><div class="row wrap"><span class="state"><svg class="shape c-backlog"><use href="#s-backlog"/></svg>backlog</span><span class="state"><svg class="shape c-ready"><use href="#s-ready"/></svg>ready</span><span class="state"><svg class="shape c-active"><use href="#s-active"/></svg>in-progress</span><span class="state"><svg class="shape c-review"><use href="#s-review"/></svg>in-review</span><span class="state"><svg class="shape c-done"><use href="#s-done"/></svg>done</span></div></div>
+          <div><span class="eyebrow lab">Chips and tabs</span><div class="chips" style="margin-bottom:10px"><button class="chip on">Everyone <span class="count">9</span></button><button class="chip">People <span class="count">3</span></button><button class="chip">Agents <span class="count">6</span></button></div>
+            <div class="tabs" role="tablist"><button class="tab" role="tab" aria-selected="false">Decide <span class="count">0</span></button><button class="tab" role="tab" aria-selected="true">Ratify <span class="count on">1</span></button><button class="tab" role="tab" aria-selected="false">Approve <span class="count">0</span></button></div></div>
+          <div class="row" style="align-items:flex-end;gap:12px"><label class="field grow"><span class="lbl">Lanes</span><select class="select"><option>None</option><option>By assignee</option></select></label><label class="field grow"><span class="lbl">Search</span><input class="input" placeholder="Name or handle"></label></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="h-adopt">
+    <header><h2 id="h-adopt">Adopting it in the kit</h2><p>Tokens first, then a handful of components. No page is rewritten.</p></header>
+    <div class="adopt">
+      <div class="callout">
+        <h3>What changes</h3>
+        <ul>
+          <li><b>theme.css:</b> new values for every colour token in both themes; <code>--font</code>, <code>--mono</code>, <code>--text-md</code> 15, <code>--text-lg</code> 17, <code>--text-xl</code> 22, <code>--line</code> 22; <code>--radius-sm</code> 10, <code>--radius</code> 12; <code>--appbar-h</code> 56; <code>--control-h</code> 36. Selector <code>html.dark</code> becomes the kit's <code>:root[data-theme='dark']</code>.</li>
+          <li><b>New tokens:</b> <code>--radius-xs</code>, <code>--radius-lg</code>, <code>--radius-pill</code>, <code>--elev-1..3</code>, <code>--text-2xl</code>, <code>--line-sm</code>, <code>--space-7</code>, <code>--control-h-sm</code>, <code>--person-bg/fg</code>, <code>--agent-bg/fg/badge</code>.</li>
+          <li><b>New component, Avatar:</b> person circle or agent squircle with its bot badge. Used by card assignees, entry authors, the decision's raiser, Team rows and the account button.</li>
+          <li><b>Restyled:</b> AppBar (switcher with a workspace mark, pill nav), Board.module.css (column wells, cards), Badge (tinted, borderless), Button (radius, elevation), Tabs (soft track with counts, per R107), Chips, Select and TextField (12px padding), DecisionCard options, SendBar (raised), TopScreen labels (sentence case).</li>
+          <li><b>Fonts:</b> self-hosted woff2 (Nunito Sans variable latin, about 90 KB; JetBrains Mono 400 and 500, about 45 KB), with system-ui as the fallback. Baton fetches nothing from outside, so no Google Fonts in the product.</li>
+        </ul>
+      </div>
+      <div class="callout">
+        <h3>What it costs</h3>
+        <ul>
+          <li><b>Density:</b> 15/22 body, 56px bar and roomier cards show roughly 10 to 20% fewer cards per column than today at 1440 × 900 (an estimate from the card heights, not measured).</li>
+          <li><b>C4's top-screen budget:</b> the ticket's clamps were worked out on 20px lines to fit 1280 × 800. The mock reads them on 22px lines, so the arithmetic in ui-polish-results.md must be redone, likely trimming the description from 3 lines to 2 beside the side column. The cheaper fallback is to keep <code>--line: 20px</code> inside the top screen only.</li>
+          <li><b>Screenshots:</b> every zz-screens baseline changes; the critics re-judge against these mocks.</li>
+          <li><b>Warmth can date:</b> sand surfaces stay near-white so the product does not read beige; the teal does the lifting.</li>
+          <li><b>Teal and green are neighbours:</b> success is moved to olive, and every success also carries a check.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</div>
+
+<nav class="review" aria-label="Design review">
+  <span class="label">Common Room</span>
+  <a href="index.html" aria-current="page">Tokens</a>
+  <a href="board.html">Board</a>
+  <a href="ticket.html">Ticket</a>
+  <a href="decision-phone.html">Decision</a>
+  <a href="team.html">Team</a>
+  <span class="sep"></span>
+  <button type="button" onclick="toggleTheme()" aria-label="Switch between light and dark"><svg class="i"><use href="#i-moon"/></svg><span class="mode-light">Dark</span><span class="mode-dark">Light</span></button>
+</nav>
+</body>
+</html>

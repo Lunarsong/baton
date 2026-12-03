@@ -1,0 +1,37 @@
+/* The Dashboard (BAT-244): its tabs, Your tickets' row of filters and A's
+   table rows. */
+.dashTabs {
+  margin: 6px 0 4px;
+}
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 14px;
+}
+
+.tk {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  min-width: 0;
+}
+
+.key {
+  flex: none;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--text);
+}
+
+.empty {
+  color: var(--text-muted);
+}

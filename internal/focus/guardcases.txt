@@ -1,0 +1,42 @@
+# Guard cases for the focus (focus.get, focus.change, focus.validate):
+# each guard switched off, and the test that must then fail.
+# scripts/guard-check.sh discovers this file.
+#
+# EXPECT ENGINE GUARDS PACKAGE TEST
+
+# The focus changes only at the arcs permission's edit level; propose
+# only validates.
+fail sqlite focus_edit_only ./internal/focus TestFocusChangeNeedsEdit
+fail postgres focus_edit_only ./internal/focus TestFocusChangeNeedsEdit
+
+# The focus's checks (R252): baton audit verify and the worlds' Check
+# report a stored focus that Validate refuses, and an arc in a state its
+# arc workflow does not have.
+fail sqlite focus_valid ./internal/ticket TestFocusChecks
+fail postgres focus_valid ./internal/ticket TestFocusChecks
+fail sqlite arc_state_known ./internal/ticket TestFocusChecks
+fail postgres arc_state_known ./internal/ticket TestFocusChecks
+
+# A focus.changed with a place follows its arc's approval or reopen at
+# the seq before (R255).
+fail sqlite focus_after_approval ./internal/ticket TestFocusChecks
+fail postgres focus_after_approval ./internal/ticket TestFocusChecks
+
+# The digest's focus line keeps to its 200 bytes (CMA-G6): the release
+# cut, then the paused arcs counted and left out.
+fail none focus_line_fit ./internal/focus TestFocusLineAtLimits
+
+# Nobody claims a document (design-docs plan, section 4; R319; R323):
+# claim.take and claim.takeover, by an agent and by a person.
+fail sqlite doc_not_claimable ./internal/ticket TestDocNotClaimable
+fail postgres doc_not_claimable ./internal/ticket TestDocNotClaimable
+
+# An arc moved into a done or closed state leaves the focus in its move's
+# command, as the system (R409).
+fail sqlite finished_leaves_focus ./internal/ticket TestFinishedLeavesFocus
+fail postgres finished_leaves_focus ./internal/ticket TestFinishedLeavesFocus
+
+# With arc_finished move_up, the first open arc in Next moves up to the end
+# of Now when a finished arc leaves Now (R409).
+fail sqlite finished_moves_up ./internal/ticket TestFinishedMovesUp
+fail postgres finished_moves_up ./internal/ticket TestFinishedMovesUp

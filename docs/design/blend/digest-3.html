@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Digest with claims · Blend</title>
+<script src="switcher.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Nunito+Sans:ital,opsz,wght@0,6..12,400..900;1,6..12,400..600&display=swap">
+<link rel="stylesheet" href="palettes/a.css">
+<link rel="stylesheet" href="palettes/b.css">
+<link rel="stylesheet" href="palettes/c.css">
+<link rel="stylesheet" href="palettes/d.css">
+<link rel="stylesheet" href="palettes/f.css">
+<link rel="stylesheet" href="palettes/g.css">
+<link rel="stylesheet" href="palettes/warm.css">
+<link rel="stylesheet" href="blend.css">
+<link rel="stylesheet" href="slice-3.css">
+<meta name="description" content="The session-start digest with slice 3's claim parts, as baton session start prints it for an agent: the claims line in the header, then one claims part second, after the answers, with the claims the agent lost first and its other claims after, each part keeping its first row, its count and the call that lists the rest; with a short caption for a person.">
+<style>
+  .dg .cap { margin: 0 0 10px; font-size: 14px; line-height: 20px; color: var(--text-muted); }
+  .dg .cap b { color: var(--text); }
+  .dg h1 { margin: 0 0 8px; }
+  .dg .lede { margin: 0 0 20px; max-width: 820px; color: var(--text-muted); }
+  .dg h2 { display: flex; align-items: center; gap: 8px; margin: 22px 0 8px; font-size: var(--text-lg); }
+  .dg .term { overflow-x: auto; }
+  .dg .term .new3 { background: color-mix(in srgb, var(--accent-bg) 75%, transparent); }
+  @media (max-width: 699px) { .dg .term { white-space: pre; overflow-wrap: normal; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+
+  </defs>
+</svg>
+<section class="mock-view" aria-label="Mock-up: what baton session start prints">
+  <p class="mock-cap"><b>The digest an agent reads when it starts work,</b> with slice 3’s parts marked. The header gains one line: how many claims the agent holds against its limits, never cut. Then <b>one claims part</b>, second, after the answers and before the behind tickets, since a lost claim is the first thing to act on after an answer: the claims it lost since its last session, each with who ended it and why, then its other live claims, each with its lease and how to resume it. Like every part, it keeps its first row, a count and the call that lists the rest.</p>
+  <div class="screen-frame"><main class="page narrow dg">
+    <h1>The session-start digest</h1>
+    <p class="lede">What an agent reads first when it starts work, at most 6 KB. A person never needs it; it is drawn so a person can see what the agent sees. The marked lines are slice 3’s.</p>
+    <h2>What <code>baton session start</code> prints</h2>
+    <p class="cap">For a person: impl-1 lost two tickets since it last worked, one taken over and one broken, and still holds two from its earlier session. It reads that before anything else it owes, so it does not write to a ticket it no longer holds.</p>
+<pre class="term" tabindex="0"><span class="c">$ baton session start --role PA=implementer</span>
+Session s_9Q4M started: impl-1 on box-b, acting as PA=implementer, until 2026-11-03 09:40 UTC.
+Its token is stored owner-only in &lt;config&gt;/session.json; baton call uses it.
+
+<b>Since your last session</b> (PA, events 1131 to 1187)
+<span class="new3"><b>Claims:</b> you hold 2 of your limit of 2; implementer holds 3 of 3.</span>
+
+<b>Answers to your requests:</b>
+  PA-D12 on PA-16: A, "Keep the old export for now." (lead, human, web)
+
+<span class="new3"><b>Your claims</b>, lost first:</span>
+<span class="new3">  PA-16  lost: lead took it over at 14:32, "No progress since 13:10;</span>
+<span class="new3">         I will finish the email wording."</span>
+<span class="new3">         Your notes and items stay. Do not write to it as holder.</span>
+<span class="new3">  PA-20  lost: lead broke your claim at 12:05, "Stalled on the rounding</span>
+<span class="new3">         rule; the next one starts from your notes."</span>
+<span class="new3">  PA-18  held by your session s_7K2F, Doing, lease 11 min left.</span>
+<span class="new3">         Resume it: baton call claim.takeover PA-18 resume=true</span>
+<span class="new3">  PA-22  held by your session s_7K2F, In review, quiet until 15:30.</span>
+
+<b>Behind</b>, your tickets not moved:
+  PA-7   you hold it in Ready (claimed, unmoved). Move it to Doing, or release it.
+
+<b>You owe:</b> 0 waits, 2 items.
+
+<b>Your open items</b> (2):
+  PA-18  Note the refund path in the runbook
+  PA-22  Retry the export when it times out
+
+<b>Ready for you</b>, best first:
+  PA-18  held by your other session; resume it first.
+  PA-11  Doing, nobody holds it (stranded); last held by implementer.
+  PA-42  Ready, unassigned, for implementer; priority high.
+         Blocks: you hold 2 of your limit of 2.
+  1 more: baton call ticket.list ready_for=me</pre>
+  </main></div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: cut to fit">
+  <p class="mock-cap"><b>Cut to fit.</b> When the digest would pass its 6 KB, each part is cut from its end, and the claims part like the others keeps its first row, then a count and the call that lists the rest. The claims line in the header is never cut, so the agent always knows how many it holds.</p>
+  <div class="screen-frame"><main class="page narrow dg">
+    <p class="cap">For a person: seven claims changed while impl-1 was away. It sees the first, how many more there are, and the one call that lists them all.</p>
+<pre class="term" tabindex="0"><b>Since your last session</b> (PA, events 1131 to 1402)
+<span class="new3"><b>Claims:</b> you hold 4 of your limit of 4; implementer holds 6 of 6.</span>
+
+<b>Answers to your requests:</b>
+  PA-D12 on PA-16: A, "Keep the old export for now." (lead, human, web)
+
+<span class="new3"><b>Your claims</b>, lost first:</span>
+<span class="new3">  PA-16  lost: lead took it over at 14:32, "No progress since 13:10;</span>
+<span class="new3">         I will finish the email wording."</span>
+<span class="new3">  6 more, 2 of them lost: baton call ticket.list claimed_by=me</span>
+
+<b>Behind</b>, your tickets not moved:
+  PA-7   you hold it in Ready (claimed, unmoved). Move it to Doing, or release it.
+  3 more: baton call ticket.list behind=me</pre>
+  </main></div>
+</section>
+</body>
+</html>

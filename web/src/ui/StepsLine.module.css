@@ -1,0 +1,78 @@
+/* R465's line (d17b C4): the type word in grey with its dot, then the steps bar and its words, or a ticket's state.
+   Under a page's title the words are 14 px and the type word 13 px, both semibold, as d17b's header draws them. */
+.line {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.word {
+  font-size: 13px;
+  letter-spacing: 0.03em;
+}
+
+.bar {
+  display: inline-flex;
+  gap: 2px;
+  flex: none;
+}
+
+.seg {
+  display: inline-block;
+  width: 12px;
+  height: 7px;
+  border-radius: 2px;
+  background: var(--border-strong);
+}
+
+.seg.on {
+  background: var(--accent);
+}
+
+.track {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: 166px;
+  height: 7px;
+  border-radius: 2px;
+  background: var(--border-strong);
+  overflow: hidden;
+}
+
+.fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--accent);
+}
+
+.words {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.small {
+  gap: 6px;
+  font-size: var(--text-xs);
+}
+
+.small .word {
+  font-size: 11px;
+}
+
+.small .seg {
+  width: 8px;
+  height: 6px;
+}
+
+.small .track {
+  width: 118px;
+  height: 6px;
+}

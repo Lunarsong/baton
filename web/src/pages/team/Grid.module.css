@@ -1,0 +1,156 @@
+/* Team's Connections view: part D of team-permissions.html (blend.css's
+   .pgrid.sel, .gsel, .gtip and .dbar, over B's .gr and .gcell). A ticked row
+   is marked by its box and a bar at its left edge, never by a ground, so a
+   pending cell's soft ground stays the only ground in the grid. */
+.view { display: grid; gap: 14px; }
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.search { flex: 0 1 240px; }
+.shown { margin-left: auto; font-size: 13.5px; color: var(--text-muted); }
+
+.grid { position: relative; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+/* A top box over a column its rows hold in part: drawn with a dash. */
+.grid input[type='checkbox']:indeterminate { border-color: var(--text-muted); }
+.grid input[type='checkbox']:indeterminate::after { content: ''; width: 9px; height: 2px; border-radius: 1px; background: var(--text); }
+/* The Arcs column, eighth, reads a level in words: wider than a box's. */
+.gr { display: grid; grid-template-columns: 36px minmax(0, 2.2fr) repeat(7, minmax(56px, 0.6fr)) minmax(112px, 1.1fr); align-items: center; min-height: 54px; padding: 0 8px; border-top: 1px solid var(--border); }
+.gr.head { min-height: 64px; border-top: 0; border-radius: var(--radius) var(--radius) 0 0; background: var(--surface-2); font-size: 13px; font-weight: 750; color: var(--text-muted); }
+.gr.selected, .gr.head.scoped { box-shadow: inset 3px 0 0 var(--accent); }
+.gsel { display: grid; place-items: center; align-self: stretch; }
+.gwho { display: grid; gap: 2px; min-width: 0; padding: 8px 12px 8px 0; }
+.gall { display: block; font-size: 12.5px; line-height: 17px; font-weight: 650; color: var(--text-muted); }
+.scoped .gall { color: var(--accent); font-weight: 800; }
+.cwho { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--text); font-size: 14.5px; }
+.cwho b { font-weight: 800; }
+.on { color: var(--text-muted); font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cwss { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding-left: 36px; font-size: 12.5px; color: var(--text-muted); }
+.tile { display: inline-grid; place-items: center; min-width: 20px; height: 16px; padding: 0 3px; border-radius: 4px; background: var(--surface-2); border: 1px solid var(--border); font-size: 10px; font-weight: 800; color: var(--text-muted); }
+.more { font-size: 11.5px; font-weight: 700; }
+
+.gcell { position: relative; display: grid; place-items: center; align-self: stretch; }
+.topcheck { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 13px; font-weight: 750; color: var(--text-muted); cursor: pointer; }
+.cellcheck { display: grid; place-items: center; min-width: 32px; min-height: 32px; cursor: pointer; }
+.plabel { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.gcell.add, .gcell.remove { background: color-mix(in srgb, var(--accent-bg) 70%, transparent); }
+.sign { position: absolute; top: 6px; right: 8px; font-size: 14px; line-height: 14px; font-weight: 850; color: var(--text); }
+.remove .sign { color: var(--danger); }
+
+/* The Arcs cell: its level as a 44-pixel button opening the levels (team-arcs-permission.html). */
+.garcs { justify-content: flex-start; }
+.levelBtn { min-height: 44px; min-width: 44px; padding: 0 8px; }
+.levelWords { font-weight: 650; white-space: nowrap; color: var(--text); }
+.levelPanel { width: min(320px, calc(100vw - 24px)); padding: 12px; }
+.levels { border: 0; margin: 0; padding: 0; display: grid; gap: 2px; min-width: 0; }
+.levels legend { padding: 0 0 6px; font-size: 14px; color: var(--text); }
+.levels legend span { color: var(--text-muted); font-size: 13px; }
+.level { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; min-height: 44px; padding: 8px; border-radius: var(--radius); cursor: pointer; color: var(--text); font-size: 14px; }
+.level input { margin: 3px 0 0; width: 16px; height: 16px; accent-color: var(--accent); }
+.levelOn { background: var(--accent-bg); }
+.levelHint { display: block; margin-top: 2px; color: var(--text-muted); font-size: 13px; line-height: 1.4; }
+.gm { display: inline-flex; align-items: center; gap: 8px; }
+.gmark { display: inline-grid; place-items: center; width: 18px; height: 18px; color: var(--text-muted); font-size: 13px; font-weight: 700; }
+.locked .cwho b { color: var(--text-muted); }
+.lock { display: inline-grid; place-items: center; color: var(--text-faint); }
+.problem { background: color-mix(in srgb, var(--danger-bg) 55%, transparent); }
+.gmsg { grid-column: 2 / -1; display: flex; gap: 8px; margin: -4px 0 0; padding: 0 0 10px; font-size: 13.5px; line-height: 19px; color: var(--text); }
+.gmsg > svg { flex: none; margin-top: 2px; color: var(--danger); }
+.lockNote { display: flex; gap: 8px; margin: 14px 2px 16px; font-size: 14px; line-height: 20px; color: var(--text-muted); }
+.lockNote > svg { flex: none; width: 16px; height: 16px; margin-top: 2px; color: var(--text-faint); }
+.outcome { max-width: 640px; margin-bottom: 14px; }
+.outcome p { margin: 0; }
+.ofix { color: var(--text-muted); }
+.odetails { font-size: 13px; color: var(--text-muted); }
+.odetails summary { display: inline-flex; align-items: center; min-height: 32px; margin-block: -6px; list-style: none; cursor: pointer; font-weight: 700; }
+.odetails summary::-webkit-details-marker { display: none; }
+.gtip { position: absolute; top: calc(100% - 6px); left: 50%; z-index: 6; transform: translateX(-50%); padding: 4px 9px; border-radius: var(--radius-xs); background: var(--text); color: var(--surface); box-shadow: var(--elev-2); font-size: 12.5px; line-height: 17px; font-weight: 750; white-space: nowrap; pointer-events: none; }
+
+.dbar { position: sticky; bottom: 0; z-index: 5; display: flex; border-top: 1px solid var(--border); border-radius: 0 0 var(--radius) var(--radius); background: var(--surface); box-shadow: var(--shadow-up); }
+.part { display: flex; flex: 1 1 0; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-width: 0; padding: 10px 12px 10px 16px; }
+.part + .part { border-left: 1px solid var(--border); }
+.what { flex: 1; min-width: 0; font-size: 15px; line-height: 20px; font-weight: 800; color: var(--text); }
+.what span { display: block; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--text-muted); }
+.linkBtn { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
+
+/* A's dialogs (blend.css's .pdialog, .pstate, .seg and .pchange): the
+   change dialog 600 pixels wide on a wide screen, a sheet on a phone. */
+@media (min-width: 700px) {
+  .change { width: min(600px, calc(100vw - 32px)); }
+}
+.note { margin: 0 0 12px; font-size: 14px; line-height: 20px; color: var(--text-muted); }
+.choices { display: grid; margin: 6px 0 0; padding: 0; list-style: none; }
+.choice { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; align-items: center; padding: 10px 0; border-top: 1px solid var(--border); }
+.choice:first-child, .review li:first-child { border-top: 0; }
+.cname { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-weight: 800; color: var(--text); }
+.held { font-size: 13px; font-weight: 650; color: var(--text-muted); }
+.cwords { grid-column: 1; font-size: 13px; line-height: 18px; color: var(--text-muted); }
+.seg { grid-column: 2; grid-row: 1 / span 2; display: inline-flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--border); }
+.segOpt { position: relative; display: inline-flex; align-items: center; justify-content: center; min-height: var(--control-h-sm); padding: 0 10px; border-radius: 9px; font-size: 13.5px; font-weight: 700; white-space: nowrap; color: var(--text-muted); cursor: pointer; }
+.segOpt input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.segOn { background: var(--surface); color: var(--text); font-weight: 800; box-shadow: var(--elev-1), 0 0 0 1px var(--border); }
+.segOn.segRemove { color: var(--danger); }
+.segOff { color: var(--text-faint); opacity: 0.6; cursor: not-allowed; }
+.segOpt:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+.review { display: grid; margin: 0 0 12px; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: var(--radius); }
+.review li { display: grid; gap: 6px; padding: 10px 14px; border-top: 1px solid var(--border); }
+.rtop { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.rtop .cwho { flex: 1 1 180px; }
+.signs { display: flex; flex-wrap: wrap; gap: 4px; }
+.plus, .minus { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 7px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--border); font-size: 12px; font-weight: 800; white-space: nowrap; color: var(--text); }
+.minus { background: var(--danger-bg); box-shadow: inset 0 0 0 1px var(--danger-edge); color: var(--danger); }
+.ends, .pnote { display: flex; gap: 8px; font-size: 13.5px; line-height: 19px; color: var(--text); }
+.pnote { font-size: 14px; line-height: 20px; color: var(--text-muted); }
+.endsIcon { flex: none; margin-top: 2px; }
+.ends .endsIcon { color: var(--danger); }
+
+/* Claim by write (team-3.html): a check in the accent's tone and "by write",
+   muted, in place of a box; the head says how many hold claim so. The key
+   and the save bar follow the table (BAT-40). */
+.gvia { display: inline-flex; align-items: center; gap: 4px; color: var(--text-muted); }
+.viaIcon { color: var(--accent); }
+.viaWords { font-size: 12.5px; line-height: 16px; font-weight: 650; white-space: nowrap; }
+.gviaHead { display: block; font-size: 11.5px; line-height: 14px; font-weight: 650; color: var(--text-muted); white-space: nowrap; }
+.gkey { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 10px 16px; border-top: 1px solid var(--border); font-size: 13px; line-height: 18px; color: var(--text-muted); }
+.gkey p { margin: 0; }
+.keeps { display: flex; align-items: flex-start; gap: 6px; margin-top: 6px; font-size: 13px; line-height: 18px; color: var(--text-muted); }
+.keepsIcon { flex: none; margin-top: 2px; }
+
+@media (max-width: 699px) {
+  /* The phone: a card per connection, its select box at the left beside the
+     name and its seven named boxes in rows of three; the head is the first
+     card; the bar's two parts stack, the save part last. */
+  .tools { gap: 8px; }
+  .search { flex: 1 1 100%; }
+  .filter { flex: 1 1 40%; min-width: 0; }
+  .shown { flex-basis: 100%; margin-left: 0; }
+  .gr { grid-template-columns: 34px repeat(3, minmax(0, 1fr)); gap: 0 6px; padding: 10px 12px 8px 6px; }
+  .gr .gwho { grid-column: 2 / -1; padding: 0 0 4px; }
+  .gr > .gcell:nth-child(3), .gr > .gcell:nth-child(6), .gr > .gcell:nth-child(9) { grid-column-start: 2; }
+  /* The Arcs cell has a row of its own, under the boxes; its levels open from its left edge (ArcsCell's align), inside the screen. */
+  .gr > .garcs { grid-column: 2 / -1; }
+  .levelBtn .plabel { margin-right: 6px; }
+  .gsel { grid-column: 1; grid-row: 1; align-self: start; place-items: start center; padding-top: 4px; }
+  .gr.head { min-height: 0; }
+  .gr.head .gwho > span:first-child { display: none; }
+  .gall, .scoped .gall { font-size: 14px; line-height: 20px; font-weight: 800; color: var(--text); }
+  .scoped .gall { color: var(--accent); }
+  .cwss { padding-left: 0; }
+  .gcell { display: flex; align-items: center; justify-content: flex-start; gap: 2px; min-height: 44px; }
+  .topcheck { flex-direction: row-reverse; gap: 8px; font-size: 14px; font-weight: 650; color: var(--text); }
+  .cellcheck { display: flex; gap: 8px; min-height: 44px; }
+  .plabel { position: static; width: auto; height: auto; overflow: visible; clip: auto; font-size: 14px; font-weight: 650; color: var(--text); }
+  .sign { position: static; margin-left: 4px; }
+  .gvia { gap: 6px; min-height: 44px; }
+  .gr.head .gcell:has(.gviaHead) { flex-wrap: wrap; align-content: center; }
+  .gviaHead { flex-basis: 100%; margin: 0 0 2px 26px; font-size: 12px; }
+  .viaWords { font-size: 12px; }
+  .gcell.add, .gcell.remove { margin-right: 4px; padding-left: 4px; border-radius: var(--radius-xs); }
+  .gmark { width: auto; }
+  .gtip { display: none; }
+  .dbar { flex-direction: column; }
+  .part { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 8px; padding: 8px 12px 10px; }
+  .part + .part { border-left: 0; border-top: 1px solid var(--border); }
+  .what { grid-column: 1 / -1; font-size: 14px; line-height: 19px; }
+  .selPart .what span { display: none; }
+  .choice { grid-template-columns: minmax(0, 1fr); }
+  .seg { display: flex; grid-column: 1; grid-row: auto; margin-top: 6px; }
+  .segOpt { flex: 1; min-height: 40px; }
+}

@@ -1,0 +1,74 @@
+/* A decision's answer opened in place from its key (appendix C4). */
+.peek {
+  position: fixed;
+  z-index: 40;
+  max-height: min(60vh, 420px);
+  overflow: auto;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--elev-2);
+  font-size: var(--text-md);
+  line-height: var(--line);
+  white-space: normal;
+  text-align: left;
+}
+
+.peek:focus {
+  outline: none;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+/* The key's look is the kit's Key (round 2, R2-48); this is its link. */
+.key {
+  text-decoration: none;
+}
+
+.state {
+  flex: 1;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.close {
+  min-width: 32px;
+  min-height: 32px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-muted);
+  font-size: 18px;
+  cursor: pointer;
+}
+
+.close:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.question {
+  margin: 0 0 var(--space-2);
+  font-weight: 750;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.muted {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+@media (max-width: 699px), (pointer: coarse) {
+  .close {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

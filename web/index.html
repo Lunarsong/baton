@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en" data-theme="dark" data-palette="slate">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Baton</title>
+    <!-- This browser's last look, set before anything paints (public/boot.js). -->
+    <script src="/boot.js"></script>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <!-- How an agent connects to this server, written by the server (GET /agents). -->
+    <link rel="alternate" type="text/markdown" href="/agents" title="For agents" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

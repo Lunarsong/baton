@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A decision · Blend</title>
+<script src="switcher.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Nunito+Sans:ital,opsz,wght@0,6..12,400..900;1,6..12,400..600&display=swap">
+<link rel="stylesheet" href="palettes/a.css">
+<link rel="stylesheet" href="palettes/b.css">
+<link rel="stylesheet" href="palettes/c.css">
+<link rel="stylesheet" href="palettes/d.css">
+<link rel="stylesheet" href="palettes/f.css">
+<link rel="stylesheet" href="palettes/g.css">
+<link rel="stylesheet" href="palettes/warm.css">
+<link rel="stylesheet" href="blend.css">
+<meta name="description" content="A decision's own page in the blend: the question as its title, Change kind and Withdraw, the card with a choice made, Why this is asked open above the options, each option's explanation, the recommendation and evidence under Details, the Send bar docked under it, and the decision's facts; then the same page once sent: what was done in one line and Next, to the next decision waiting.">
+<style>
+  .page.narrow { max-width: 1000px; }
+  .dpage-card { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+  .facts-h { margin: 28px 0 10px; }
+
+  /* The mock-up's own stage: the same page once sent, in a frame of the
+     window, under a note in the system font. */
+  .mock-view { padding: 8px 16px 0; }
+  .mock-view > .mock-cap { max-width: 1000px; margin: 0 auto 14px; padding: 28px 32px 0; border-top: 1px dashed var(--border-strong); font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 14px; line-height: 20px; color: var(--text-muted); }
+  .mock-view > .mock-cap b { color: var(--text); font-weight: 600; }
+  .screen-frame { overflow: hidden; border: 1px solid var(--border-strong); border-radius: var(--radius-lg); background: var(--bg); }
+  .screen-frame .appbar { position: relative; }
+  .d-head .d-title { font-size: 24px; line-height: 30px; font-weight: 850; letter-spacing: -0.01em; }
+  .h2-like { font-size: var(--text-lg); line-height: 24px; font-weight: 750; letter-spacing: -0.01em; }
+  @media (max-width: 699px) {
+    .mock-view { padding: 8px 0 0; }
+    .mock-view > .mock-cap { padding: 20px 16px 0; }
+    .screen-frame { border-width: 1px 0; border-radius: 0; }
+    .d-head .d-title { font-size: 22px; line-height: 28px; }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-logo" viewBox="0 0 16 16"><path d="M5 11l6.5-6.5" style="stroke-width:2.2"/><circle cx="4.6" cy="11.4" r="1.5" style="fill:currentColor;stroke:none"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+    <symbol id="i-check" viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7"/></symbol>
+    <symbol id="i-warning" viewBox="0 0 16 16"><path d="M8 2l6.5 11.5h-13z"/><path d="M8 6.5v3M8 11.5v.01"/></symbol>
+    <symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 7.5v3.5M8 5v.01"/></symbol>
+    <symbol id="i-help" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M6.3 6.2a1.8 1.8 0 1 1 2.4 1.7c-.5.2-.7.6-.7 1.1v.3M8 11.5v.01"/></symbol>
+    <symbol id="i-question" viewBox="0 0 16 16"><path d="M2.5 4A1.5 1.5 0 0 1 4 2.5h8A1.5 1.5 0 0 1 13.5 4v6a1.5 1.5 0 0 1-1.5 1.5H7L4 14v-2.5A1.5 1.5 0 0 1 2.5 10z"/><path d="M6.7 5.6a1.4 1.4 0 0 1 2.7.5c0 .9-1.4 1-1.4 1.9M8 9.4v.01"/></symbol>
+    <symbol id="i-user" viewBox="0 0 16 16"><circle cx="8" cy="5.5" r="2.5"/><path d="M3 13.5c.8-2.5 2.7-3.5 5-3.5s4.2 1 5 3.5"/></symbol>
+    <symbol id="i-agent" viewBox="0 0 16 16"><rect x="3" y="5" width="10" height="8" rx="2"/><path d="M8 2.5V5M6 9h.01M10 9h.01"/></symbol>
+    <symbol id="i-host" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="8" rx="1.2"/><path d="M5.5 14h5M8 11v3"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 16 16"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 16 16"><path d="M6 3.5l4.5 4.5L6 12.5"/></symbol>
+    <symbol id="i-chev-down" viewBox="0 0 16 16"><path d="M3.5 6l4.5 4.5L12.5 6"/></symbol>
+    <symbol id="i-chev-up" viewBox="0 0 16 16"><path d="M3.5 10l4.5-4.5 4.5 4.5"/></symbol>
+    <symbol id="i-updown" viewBox="0 0 16 16"><path d="M5 6l3-3 3 3M5 10l3 3 3-3"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></symbol>
+    <symbol id="i-fork" viewBox="0 0 16 16"><path d="M8 14V9L4 4.5M8 9l4-4.5M4 4.5h2.5M4 4.5V7M12 4.5H9.5M12 4.5V7"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 16 16"><path d="M6 4v8M10 4v8"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 16 16"><path d="M10.5 2.5l3 3L6 13H3v-3z"/></symbol>
+    <symbol id="i-dots" viewBox="0 0 16 16"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01" stroke-width="2.4"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 16 16"><path d="M2.5 3.5h11L9.5 8.5v4l-3 1v-5z"/></symbol>
+    <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/></symbol>
+    <symbol id="i-note" viewBox="0 0 16 16"><path d="M4 2.5h5.5l3 3v8H4z"/><path d="M6.5 8h4M6.5 10.5h3"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 16 16"><path d="M3.5 14V2.5M3.5 3h8l-1.5 3 1.5 3h-8"/></symbol>
+    <symbol id="i-reply" viewBox="0 0 16 16"><path d="M6.5 4L3 7.5 6.5 11"/><path d="M3 7.5h6.5a3.5 3.5 0 0 1 3.5 3.5v1.5"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 16 16"><path d="M8 2l5 2v4c0 3-2.2 5-5 6-2.8-1-5-3-5-6V4z"/><path d="M5.8 8.2l1.6 1.6 3-3.2"/></symbol>
+    <symbol id="i-handoff" viewBox="0 0 16 16"><path d="M2.5 8h8M7.5 5l3 3-3 3M13.5 3v10"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 16 16"><path d="M5.5 3.5l-3 3 3 3"/><path d="M2.5 6.5h7a3.5 3.5 0 0 1 0 7H7"/></symbol>
+    <symbol id="i-close" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
+    <symbol id="i-link" viewBox="0 0 16 16"><path d="M7 9a3 3 0 0 0 4.2 0l2-2A3 3 0 0 0 9 2.8l-.8.8"/><path d="M9 7a3 3 0 0 0-4.2 0l-2 2A3 3 0 0 0 7 13.2l.8-.8"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 16 16"><rect x="2" y="3.5" width="12" height="9" rx="1.5"/><path d="M2.5 4.5L8 9l5.5-4.5"/></symbol>
+    <symbol id="i-star" viewBox="0 0 16 16"><path d="M8 2.2l1.8 3.7 4 .6-2.9 2.8.7 4L8 11.4l-3.6 1.9.7-4L2.2 6.5l4-.6z"/></symbol>
+    <symbol id="i-open" viewBox="0 0 16 16"><path d="M9 2.5h4.5V7M13.5 2.5L7.5 8.5"/><path d="M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 16 16"><path d="M2.5 5.5h10M10 3l2.5 2.5L10 8M13.5 10.5h-10M6 8l-2.5 2.5L6 13"/></symbol>
+    <symbol id="s-backlog" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 1.6"/></symbol>
+    <symbol id="s-ready" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="s-active" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 1.5A4.5 4.5 0 0 1 6 10.5z" fill="currentColor"/></symbol>
+    <symbol id="s-review" viewBox="0 0 12 12"><path d="M6 1.2l4.8 4.8L6 10.8 1.2 6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M6 3.8L8.2 6 6 8.2 3.8 6z" fill="currentColor"/></symbol>
+    <symbol id="s-done" viewBox="0 0 12 12"><circle cx="6" cy="6" r="5" fill="currentColor"/><path d="M3.6 6.2l1.6 1.6 3.2-3.4" fill="none" style="stroke:var(--surface)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="s-closed" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3 9L9 3" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="p-urgent" viewBox="0 0 12 12"><g fill="currentColor"><rect x="1" y="9" width="2" height="2" rx=".5"/><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5"/></g></symbol>
+    <symbol id="p-high" viewBox="0 0 12 12"><g fill="currentColor"><rect x="1" y="9" width="2" height="2" rx=".5"/><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/></g><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5" style="fill:var(--border)"/></symbol>
+    <symbol id="p-normal" viewBox="0 0 12 12"><g fill="currentColor"><rect x="1" y="9" width="2" height="2" rx=".5"/><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/></g><g style="fill:var(--border)"><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5"/></g></symbol>
+    <symbol id="p-low" viewBox="0 0 12 12"><rect x="1" y="9" width="2" height="2" rx=".5" fill="currentColor"/><g style="fill:var(--border)"><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5"/></g></symbol>
+  </defs>
+</svg>
+
+<header class="appbar">
+  <a class="brand" href="index.html" aria-label="Baton home"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: PA · Project A"><span class="ws-tile">PA</span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main">
+    <a href="decide.html" title="1 to answer, 1 to ratify" aria-current="page">Decide <span class="count on">2</span></a>
+    <a href="board.html">Board</a>
+    <a href="team.html">Team</a>
+    <a href="#">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="#">Grants</a>
+    <a href="#">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="decide-short fold-only" href="decide.html" aria-current="page" title="1 to answer, 1 to ratify" aria-label="Decide: 2 waiting on you"><svg class="i"><use href="#i-fork"/></svg>Decide<span class="count on">2</span></a>
+  <button class="btn ghost btn-icon wide-only" type="button" aria-label="Keyboard shortcuts (?)"><svg class="i i-18"><use href="#i-help"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</header>
+
+<main class="page narrow" id="main">
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="decide.html">Decide</a><svg class="i"><use href="#i-chev"/></svg><a href="board.html">PA</a><svg class="i"><use href="#i-chev"/></svg><a href="ticket.html">PA-12</a><svg class="i"><use href="#i-chev"/></svg><span aria-current="page">PA-D7</span></nav>
+
+  <header class="d-head">
+    <h1 tabindex="-1">Should discount codes stack with gift cards at checkout?</h1>
+    <div class="acts">
+      <button class="btn" type="button" aria-haspopup="dialog">Change kind…</button>
+      <button class="btn danger" type="button" aria-haspopup="dialog">Withdraw…</button>
+    </div>
+    <div class="sub"><span class="key">PA-D7</span><span class="badge outline">open</span></div>
+  </header>
+
+  <article class="dcard dpage-card" aria-label="Your answer">
+    <div class="dhead"><span class="badge">scope · humans only</span><span class="badge warning">high</span><span class="badge accent"><svg class="i"><use href="#i-pause"/></svg>blocks PA-12</span></div>
+    <p class="raiser"><span class="av av-20 agent">I1<svg class="bot"><use href="#i-agent"/></svg></span><span><b>impl-1</b> asked you · 12 min ago</span></p>
+    <!-- The context is open under its header above the options, never
+         behind a button (R99, R416). -->
+    <section class="why" aria-labelledby="why-h">
+      <h3 class="why-h" id="why-h">Why this is asked</h3>
+      <div class="why-body">
+        <p>PA-12 adds gift cards at checkout. Pricing applies one discount code to an order today, and nothing says what happens when a gift card pays part of it.</p>
+        <p>The terms page says a gift card works like cash. Two support tickets this week are from customers whose code was refused once they added a gift card.</p>
+      </div>
+    </section>
+    <fieldset class="opts">
+      <legend class="sr-only">Options</legend>
+      <label class="opt"><input type="radio" name="o"><span class="mark" aria-hidden="true"><span class="k">A</span><svg class="i"><use href="#i-check"/></svg></span>
+        <span class="obody"><span class="olabel">Stack both: code first, then gift cards<span class="rec"><svg class="i"><use href="#i-star"/></svg>Recommended</span></span>
+        <span class="owhy">The code comes off the total first; gift cards then pay what is left.</span>
+        <span class="trade">Customers save the most. Orders paid with gift cards earn about 4% less.</span></span></label>
+      <label class="opt chosen"><input type="radio" name="o" checked><span class="mark" aria-hidden="true"><span class="k">ONEORDER</span><svg class="i"><use href="#i-check"/></svg></span>
+        <span class="obody"><span class="olabel">One per order: the customer picks</span>
+        <span class="owhy">An order takes a discount code or gift cards, never both.</span>
+        <span class="trade">Simplest to explain. Some carts lose a discount the customer expected.</span></span></label>
+      <label class="opt"><input type="radio" name="o"><span class="mark" aria-hidden="true"><span class="k">CAP50</span><svg class="i"><use href="#i-check"/></svg></span>
+        <span class="obody"><span class="olabel">Stack, but cap the code at 50%</span>
+        <span class="owhy">Both apply, but a code never takes more than half of the order.</span>
+        <span class="trade">Protects the margin. Needs a new pricing rule and its tests, about a day.</span></span></label>
+    </fieldset>
+
+    <div class="modes" role="group" aria-label="Answer another way">
+      <button class="btn" type="button">Change…</button>
+      <button class="btn" type="button">Other…</button>
+      <button class="btn" type="button">Delegate…</button>
+    </div>
+
+    <label class="field comment"><span class="lbl">Comment (optional)</span>
+      <textarea class="textarea" rows="2"></textarea>
+      <span class="hint">Optional; kept exactly as you write it.</span>
+    </label>
+
+    <dl class="dfacts">
+      <dt>If unanswered</dt><dd>It goes to the role’s humans and the admins on Fri 17:00</dd>
+      <dt>Blocks</dt><dd><a href="ticket.html">PA-12</a> leaving in-progress</dd>
+    </dl>
+    <!-- The recommendation and the evidence under Details, open (R99, R416). -->
+    <button class="disclose" type="button" aria-expanded="true"><svg class="i i-14"><use href="#i-chev-down"/></svg>Details</button>
+    <p class="why-rec"><b>Recommended: A, Stack both.</b> It matches the terms page: a gift card is a way to pay, not a discount.</p>
+    <p class="ev"><span class="eyebrow">Evidence</span><span>Pull request</span><a href="#" target="_blank" rel="noopener noreferrer nofollow"><span class="where">git.example.com › …/pulls/48</span><svg class="i i-14" aria-hidden="true"><use href="#i-open"/></svg><span class="sr-only"> (opens in a new tab)</span></a></p>
+  </article>
+  <!-- A choice made, not yet sent: Send is the one primary. Once sent, the
+       bar counts down with Undo and Send now (R91, R92). -->
+  <div class="sendbar docked" role="status" aria-live="polite">
+    <div class="send-row">
+      <div class="send-text"><b>Answer ONEORDER: One per order: the customer picks.</b></div>
+      <button class="btn primary" type="button">Send</button>
+    </div>
+  </div>
+
+  <h2 class="facts-h">Facts</h2>
+  <dl class="facts-dl">
+    <dt>Asked</dt><dd>impl-1 (implementer) on box-a, 2026-10-19 10:38</dd>
+    <dt>Addressed to</dt><dd>lead</dd>
+    <dt>Kind</dt><dd>scope: humans only, any human member.</dd>
+    <dt>Urgency</dt><dd>high</dd>
+    <dt>Last change</dt><dd>impl-1 (implementer) on box-a, 2026-10-19 10:38 · version 1</dd>
+  </dl>
+</main>
+
+<!-- The mock-up's own stage, not part of Baton: the same page once sent.
+     In the app this view is the page itself, so its structure is one level
+     up from the frame's: the question is the page's h1, Answers and Facts
+     are h2s, the bar is the banner and the page under it the main region,
+     and the two navs are named "Main" and "Breadcrumb". The frame draws
+     them a level down, and names its navs "(once sent)", only because it
+     sits inside this page. Captured as the element .mock-view
+     .screen-frame with the page's own sticky bar (body > .appbar) hidden,
+     so it never paints over the frame. -->
+<section class="mock-view" aria-label="Mock-up: the same page once sent">
+  <p class="mock-cap"><b>Once sent.</b> Undo has passed, so the card gives way to what was done, in one line, and the one next step: Next names the next decision waiting on you, here PA-D3 to ratify, and is the view’s one primary (the owner’s Next, R127). Nothing is left waiting for an answer, so there is no Send bar. Focus moves to the line that says what was done. The app bar’s count is 1; the page’s actions are what an answered decision allows; the answer, as given, is under the card.</p>
+  <div class="screen-frame">
+    <header class="appbar">
+      <a class="brand" href="index.html" aria-label="Baton home"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+      <span class="divider-v wide-only" aria-hidden="true"></span>
+      <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: PA · Project A"><span class="ws-tile">PA</span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+      <nav class="nav" aria-label="Main (once sent)">
+        <a href="decide.html" title="1 to ratify" aria-current="page">Decide <span class="count on">1</span></a>
+        <a href="board.html">Board</a>
+        <a href="team.html">Team</a>
+        <a href="#">Config</a>
+        <span class="nav-sep" aria-hidden="true"></span>
+        <a href="#">Grants</a>
+        <a href="#">Server admin</a>
+      </nav>
+      <span class="spacer"></span>
+      <a class="decide-short fold-only" href="decide.html" aria-current="page" title="1 to ratify" aria-label="Decide: 1 waiting on you"><svg class="i"><use href="#i-fork"/></svg>Decide<span class="count on">1</span></a>
+      <button class="btn ghost btn-icon wide-only" type="button" aria-label="Keyboard shortcuts (?)"><svg class="i i-18"><use href="#i-help"/></svg></button>
+      <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+      <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+    </header>
+
+    <div class="page narrow">
+      <nav class="crumbs" aria-label="Breadcrumb (once sent)"><a href="decide.html">Decide</a><svg class="i"><use href="#i-chev"/></svg><a href="board.html">PA</a><svg class="i"><use href="#i-chev"/></svg><a href="ticket.html">PA-12</a><svg class="i"><use href="#i-chev"/></svg><span aria-current="page">PA-D7</span></nav>
+
+      <header class="d-head">
+        <h2 class="d-title">Should discount codes stack with gift cards at checkout?</h2>
+        <div class="acts">
+          <a class="btn" href="#">Ask again (replaces this)…</a>
+        </div>
+        <div class="sub"><span class="key">PA-D7</span><span class="badge success"><svg class="i"><use href="#i-check"/></svg>answered</span><span class="badge outline" title="It applies now.">in force</span></div>
+      </header>
+
+      <!-- Sent: what was done in one line, then the one next step. The
+           tickets that no longer wait on it link from the line. -->
+      <article class="dcard" aria-label="Decision PA-D7" data-state="sent">
+        <div class="dhead"><span class="badge">scope · humans only</span><span class="badge warning">high</span></div>
+        <p class="sent-line" role="status" tabindex="-1"><svg class="i i-14"><use href="#i-check"/></svg><span>Sent · ONEORDER: One per order: the customer picks · <a href="ticket.html">PA-12 no longer waits on this →</a></span></p>
+        <div class="sent-next"><a class="btn primary next" href="#" title="Next: PA-D3 · Round line-item discounts per line, or once on the order total?"><span class="lbl">Next: PA-D3 · Round line-item discounts per line, or once on the order total?</span><span aria-hidden="true">→</span></a></div>
+      </article>
+
+      <h3 class="facts-h h2-like">Answers</h3>
+      <blockquote class="quote">lead (human, web) chose <b>ONEORDER: One per order: the customer picks</b> · 2026-10-19 10:52</blockquote>
+
+      <h3 class="facts-h h2-like">Facts</h3>
+      <dl class="facts-dl">
+        <dt>Asked</dt><dd>impl-1 (implementer) on box-a, 2026-10-19 10:38</dd>
+        <dt>Addressed to</dt><dd>lead</dd>
+        <dt>Kind</dt><dd>scope: humans only, any human member.</dd>
+        <dt>Urgency</dt><dd>high</dd>
+        <dt>Last change</dt><dd>lead (human, web), 2026-10-19 10:52 · version 2</dd>
+      </dl>
+    </div>
+  </div>
+</section>
+</body>
+</html>

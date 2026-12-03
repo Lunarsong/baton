@@ -1,0 +1,387 @@
+# Guard cases for decision requests (slice 2b plan, section 7): each guard
+# switched off, and the API test that must then fail, on each engine.
+# scripts/guard-check.sh discovers this file.
+#
+# EXPECT ENGINE GUARDS PACKAGE TEST
+
+# A1: an effective answer closes its decision's waits, so the move is made;
+# the feed carries the words byte for byte (internal/feed's guard).
+fail sqlite answer_closes_waits ./internal/decision TestPhoneChangeUnblocksVerbatim
+fail postgres answer_closes_waits ./internal/decision TestPhoneChangeUnblocksVerbatim
+fail sqlite verbatim_feed ./internal/decision TestPhoneChangeUnblocksVerbatim
+fail postgres verbatim_feed ./internal/decision TestPhoneChangeUnblocksVerbatim
+
+# A2: the first valid answer wins, a later one learns so as
+# decision_closed; only the ratifier, a human on the web, ratifies.
+fail sqlite role_first_wins ./internal/decision TestAgentAsksAgentHumanRatifies
+fail postgres role_first_wins ./internal/decision TestAgentAsksAgentHumanRatifies
+fail sqlite ratify_floor ./internal/decision TestAgentAsksAgentHumanRatifies
+fail postgres ratify_floor ./internal/decision TestAgentAsksAgentHumanRatifies
+
+# A3: an agent's answer to a human-only request is refused, by its kind or
+# by its addressee.
+fail sqlite effective_authority ./internal/decision TestHumanOnlyRefusedWithWhoCan
+fail postgres effective_authority ./internal/decision TestHumanOnlyRefusedWithWhoCan
+fail sqlite addressee_human_only ./internal/decision TestHumanOnlyRefusedWithWhoCan
+fail postgres addressee_human_only ./internal/decision TestHumanOnlyRefusedWithWhoCan
+
+# S5: decision.record needs the kind's authority; a token's answer is
+# never human-backed.
+fail sqlite record_floor ./internal/decision TestAgentCannotRecordOwnerDecision
+fail postgres record_floor ./internal/decision TestAgentCannotRecordOwnerDecision
+fail sqlite token_not_backed ./internal/decision TestAgentCannotRecordOwnerDecision
+fail postgres token_not_backed ./internal/decision TestAgentCannotRecordOwnerDecision
+
+# I13: an answer's words are linted, alone and in a batch, and a refused
+# answer stores nothing (internal/core's guard).
+fail sqlite answer_lint ./internal/decision TestLintRefusesNeverRewrites
+fail postgres answer_lint ./internal/decision TestLintRefusesNeverRewrites
+
+# Workflow: an open decision wait blocks the move (internal/workflow's
+# guard); a closing move cancels the ticket's waits and moots the decision
+# (internal/wait's guard); the pending ledger is unchanged.
+fail sqlite no_open_waits ./internal/decision TestDecisionWaitBlocks
+fail postgres no_open_waits ./internal/decision TestDecisionWaitBlocks
+fail sqlite close_cancels_waits ./internal/decision TestCloseCancelsWaitsAndMoots
+fail postgres close_cancels_waits ./internal/decision TestCloseCancelsWaitsAndMoots
+
+# Raising and supersession.
+fail sqlite raise_rules ./internal/decision TestRaiserCannotWeakenKind
+fail postgres raise_rules ./internal/decision TestRaiserCannotWeakenKind
+fail sqlite min_deadline ./internal/decision TestDeadlineTooSoon
+fail postgres min_deadline ./internal/decision TestDeadlineTooSoon
+fail sqlite supersedes_required ./internal/decision TestSupersedesOrUnrelated
+fail postgres supersedes_required ./internal/decision TestSupersedesOrUnrelated
+fail sqlite reversal_kind ./internal/decision TestSupersedeHumanBackedIsReversal
+fail postgres reversal_kind ./internal/decision TestSupersedeHumanBackedIsReversal
+# With supersede_once off the second answer's conditional update finds the
+# decision already superseded and fails as a server error: the 500 the
+# guard prevents.
+fail sqlite supersede_once ./internal/decision TestTwoAnswersOneSupersedes
+fail postgres supersede_once ./internal/decision TestTwoAnswersOneSupersedes
+
+# Answering.
+fail sqlite self_answer ./internal/decision TestSelfAnswerRefused
+fail postgres self_answer ./internal/decision TestSelfAnswerRefused
+fail sqlite not_addressee ./internal/decision TestNotAddressee
+fail postgres not_addressee ./internal/decision TestNotAddressee
+fail sqlite reasoning_required ./internal/decision TestDelegateFinalNeedsReasoning
+fail postgres reasoning_required ./internal/decision TestDelegateFinalNeedsReasoning
+fail sqlite delegable ./internal/decision TestNotDelegable
+fail postgres delegable ./internal/decision TestNotDelegable
+fail sqlite override_entries ./internal/decision TestOverrideCollapsesOld
+fail postgres override_entries ./internal/decision TestOverrideCollapsesOld
+
+# Lifecycle.
+fail sqlite reclassify_marker ./internal/decision TestReclassifyTakesAnswerOutOfForce
+fail postgres reclassify_marker ./internal/decision TestReclassifyTakesAnswerOutOfForce
+fail sqlite withdraw_waits ./internal/decision TestWithdrawCancelsWaits
+fail postgres withdraw_waits ./internal/decision TestWithdrawCancelsWaits
+fail sqlite field_immutable ./internal/decision TestAmendOnlyTightens
+fail postgres field_immutable ./internal/decision TestAmendOnlyTightens
+fail sqlite reopen_moot ./internal/decision TestReopenMoot
+fail postgres reopen_moot ./internal/decision TestReopenMoot
+fail sqlite record_entries ./internal/decision TestHumanRecordsDecision
+fail postgres record_entries ./internal/decision TestHumanRecordsDecision
+
+# Entries.
+fail sqlite chain_entries ./internal/decision TestDecisionEntriesOnChain
+fail postgres chain_entries ./internal/decision TestDecisionEntriesOnChain
+
+# Deadlines, on a fake clock.
+fail sqlite default_system ./internal/decision TestDefaultAppliedAsSystem
+fail postgres default_system ./internal/decision TestDefaultAppliedAsSystem
+fail sqlite escalate_not_default ./internal/decision TestHumanOnlyEscalates
+fail postgres escalate_not_default ./internal/decision TestHumanOnlyEscalates
+fail sqlite escalate_admins ./internal/decision TestHumanOnlyEscalates
+fail postgres escalate_admins ./internal/decision TestHumanOnlyEscalates
+fail sqlite deadline_clock ./internal/decision TestDeadlineServerClock
+fail postgres deadline_clock ./internal/decision TestDeadlineServerClock
+fail sqlite deadline_once ./internal/decision TestDeadlineRestartSafe
+fail postgres deadline_once ./internal/decision TestDeadlineRestartSafe
+fail sqlite config_version ./internal/decision TestConfigChangeAppliesFromNextAnswer
+fail postgres config_version ./internal/decision TestConfigChangeAppliesFromNextAnswer
+fail sqlite ratification_stood ./internal/decision TestRatificationStands
+fail postgres ratification_stood ./internal/decision TestRatificationStands
+
+# Queues, search and config (internal/workflow's authority_config and
+# last_answerer).
+fail sqlite waiting_on ./internal/decision TestWaitingOnMe
+fail postgres waiting_on ./internal/decision TestWaitingOnMe
+fail sqlite decision_search ./internal/decision TestSearchFindsWhy
+fail postgres decision_search ./internal/decision TestSearchFindsWhy
+fail sqlite authority_config ./internal/decision TestAuthorityConfigValidation
+fail postgres authority_config ./internal/decision TestAuthorityConfigValidation
+fail sqlite last_answerer ./internal/decision TestLastAnswererKept
+fail postgres last_answerer ./internal/decision TestLastAnswererKept
+
+# Section 5: acknowledgements, rows, cards, refusals, batches and the
+# decisions block within their budgets at the write limits.
+fail sqlite decision_fit ./internal/decision TestGoldenSizes2b
+fail postgres decision_fit ./internal/decision TestGoldenSizes2b
+
+# Ruling R45 and R40 through the real handlers (internal/core's guards):
+# a retried batch replays its applied items; a key outside the caller's
+# scope is the 404 of an unknown decision.
+fail sqlite batch_items ./internal/decision TestBatchAnswersF20
+fail postgres batch_items ./internal/decision TestBatchAnswersF20
+fail sqlite decision_stream ./internal/decision TestDecisionKeyOutsideScope
+fail postgres decision_stream ./internal/decision TestDecisionKeyOutsideScope
+
+# I13: a decision entry's body is the answer's text byte for byte
+# (internal/entry's guard).
+fail sqlite decision_entry_verbatim ./internal/decision TestPhoneChangeUnblocksVerbatim
+fail postgres decision_entry_verbatim ./internal/decision TestPhoneChangeUnblocksVerbatim
+
+# Authority precedes the version stage (design 1.1): a caller without it
+# is refused by the authority on a closed decision too, quoting nothing.
+fail sqlite authority_before_closed ./internal/decision TestAuthorityBeforeClosed
+fail postgres authority_before_closed ./internal/decision TestAuthorityBeforeClosed
+# An agent's final to a decision never delegated is refused by its state.
+fail sqlite final_not_delegated ./internal/decision TestAuthorityBeforeClosed
+fail postgres final_not_delegated ./internal/decision TestAuthorityBeforeClosed
+
+# Stage 10 refuses a closed ticket and a full one in blocks at once, with
+# the other broken rules (wait.Add keeps the same refusals as a backstop).
+fail sqlite wait_ticket_closed ./internal/decision TestBlocksOpenTicketsWithRoom
+fail postgres wait_ticket_closed ./internal/decision TestBlocksOpenTicketsWithRoom
+fail sqlite wait_limit ./internal/decision TestBlocksOpenTicketsWithRoom
+fail postgres wait_limit ./internal/decision TestBlocksOpenTicketsWithRoom
+
+# The agent that raised a request, acting in the role it is delegated
+# to, is refused self_answer, never told to send a final (the soak's race).
+fail sqlite self_answer_delegated ./internal/decision TestSelfAnswerRefused
+fail postgres self_answer_delegated ./internal/decision TestSelfAnswerRefused
+
+# The slice 2b review's fixes.
+# r-1: the deadline job's default never supersedes a decision a human
+# ratified after the raise; the request escalates instead.
+fail sqlite default_reversal ./internal/decision TestDefaultNeverSupersedesHumanBacked
+fail postgres default_reversal ./internal/decision TestDefaultNeverSupersedesHumanBacked
+# r-5: a reclassified decision's pending ratification is never due, so a
+# tick with nothing else due takes no lock.
+fail sqlite deadline_reclassified ./internal/decision TestReclassifiedRatificationNotDue
+fail postgres deadline_reclassified ./internal/decision TestReclassifiedRatificationNotDue
+# r-3: reclassifying an answer whose blocking ratification kept its waits
+# open moves them to the successor; withdrawing the successor puts them
+# back.
+fail sqlite reclassify_moves_waits ./internal/decision TestReclassifyMovesBlockingWaits
+fail postgres reclassify_moves_waits ./internal/decision TestReclassifyMovesBlockingWaits
+# r-2: an amendment's addressee never lets agents answer a request its old
+# addressee kept human-only.
+fail sqlite amend_authority ./internal/decision TestAmendCannotLoosenAuthority
+fail postgres amend_authority ./internal/decision TestAmendCannotLoosenAuthority
+# r-6: a request no agent other than the raiser could answer
+# as addressed takes no default, shows as human-only, and who_can names no
+# agent role.
+fail sqlite agents_can ./internal/decision TestNoDefaultWhereNoAgentMayAnswer
+fail postgres agents_can ./internal/decision TestNoDefaultWhereNoAgentMayAnswer
+# r-4: a batch item's version_conflict fits 1.5 KB, current included, so
+# 50 of them fit the batch's 80 KB at the write limits.
+fail sqlite batch_item_fit ./internal/decision TestGoldenSizes2b
+fail postgres batch_item_fit ./internal/decision TestGoldenSizes2b
+# r-7: a human on the web withdraws a request addressed to any_human.
+fail sqlite withdraw_any_human ./internal/decision TestWithdrawAnyHuman
+fail postgres withdraw_any_human ./internal/decision TestWithdrawAnyHuman
+# r-10: a ratify or a delegate takes no option, words or reasoning.
+fail sqlite stray_fields ./internal/decision TestRatifyAndDelegateChooseNothing
+fail postgres stray_fields ./internal/decision TestRatifyAndDelegateChooseNothing
+# r-9: an amended default clears an escalation, so its new deadline
+# applies.
+fail sqlite amend_unescalates ./internal/decision TestAmendedDefaultAppliesAfterEscalation
+fail postgres amend_unescalates ./internal/decision TestAmendedDefaultAppliesAfterEscalation
+# r-11: decision.take is recorded only for a caller who may answer.
+fail sqlite take_admitted ./internal/decision TestTakeOnlyByWhoMayAnswer
+fail postgres take_admitted ./internal/decision TestTakeOnlyByWhoMayAnswer
+# r-8: a delegated decision escalates past its deadline; it is never
+# delegated to the agent that raised it.
+fail sqlite delegated_escalates ./internal/decision TestDelegatedDeadlineEscalates
+fail postgres delegated_escalates ./internal/decision TestDelegatedDeadlineEscalates
+fail sqlite delegate_not_raiser ./internal/decision TestDelegatedDeadlineEscalates
+fail postgres delegate_not_raiser ./internal/decision TestDelegatedDeadlineEscalates
+# r-12: a 409 blocked names as owing a decision wait those who may act:
+# the ratifier of a pending blocking ratification; else the party's
+# members the authority admits, or the humans who may answer.
+fail sqlite owed_by_acts ./internal/decision TestBlockedNamesWhoMayAct
+fail postgres owed_by_acts ./internal/decision TestBlockedNamesWhoMayAct
+# r-13: a request names each human-backed decision in force on the tickets
+# it blocks, in supersedes or unrelated_to.
+fail sqlite unrelated_each ./internal/decision TestUnrelatedToNamesEach
+fail postgres unrelated_each ./internal/decision TestUnrelatedToNamesEach
+# R59: an amendment adding tickets to blocks names each human-backed
+# decision in force on them, as a raise does (its supersedes, or the
+# unrelated_to it will hold).
+fail sqlite supersedes_required ./internal/decision TestAmendBlocksNamesInForce
+fail postgres supersedes_required ./internal/decision TestAmendBlocksNamesInForce
+fail sqlite unrelated_each ./internal/decision TestAmendBlocksNamesInForce
+fail postgres unrelated_each ./internal/decision TestAmendBlocksNamesInForce
+# R59: a recorded decision names each human-backed decision in force on
+# its tickets, in supersedes or unrelated_to, as a raise does.
+fail sqlite supersedes_required ./internal/decision TestRecordNamesEach
+fail postgres supersedes_required ./internal/decision TestRecordNamesEach
+fail sqlite unrelated_each ./internal/decision TestRecordNamesEach
+fail postgres unrelated_each ./internal/decision TestRecordNamesEach
+
+# Ruling R50 (the owner's answer to O6; follow-up plan, section 4): with
+# others_may_answer off, only the human a request is addressed to answers or
+# delegates it; roles, any human and admins after escalation are unaffected.
+fail sqlite others_may_answer ./internal/decision TestOthersMayAnswerSetting
+fail postgres others_may_answer ./internal/decision TestOthersMayAnswerSetting
+
+# Slice 2c (R105, R127; rulings 30 and 33): a decision's about writes its
+# answer's entries on each ticket with no wait; its looks are checked and
+# kept; a decision the caller asked of someone else reads asked.
+fail sqlite decision_about ./internal/decision TestDecisionAboutWritesEntries
+fail postgres decision_about ./internal/decision TestDecisionAboutWritesEntries
+fail sqlite decision_looks ./internal/decision TestDecisionLooks
+fail postgres decision_looks ./internal/decision TestDecisionLooks
+fail sqlite asked ./internal/decision TestDecisionAsked
+fail postgres asked ./internal/decision TestDecisionAsked
+
+# Pictures on decisions (slice 4 plan, sections 2, 4 and 5; R156): each is
+# resolved, an image on a ticket the decision blocks or is about, kept there
+# by an amendment, and a card cuts pictures before any text. A picture's
+# ticket joins about with a pictures_linked warning (R223.3), but never
+# past about's 20 tickets.
+fail sqlite decision_picture_ref ./internal/decision TestDecisionPictureRefusals
+fail postgres decision_picture_ref ./internal/decision TestDecisionPictureRefusals
+fail sqlite decision_picture_ticket ./internal/decision TestDecisionPicturesAboutFull
+fail postgres decision_picture_ticket ./internal/decision TestDecisionPicturesAboutFull
+fail sqlite decision_picture_amend ./internal/decision TestDecisionPicturesAboutFull
+fail postgres decision_picture_amend ./internal/decision TestDecisionPicturesAboutFull
+fail sqlite decision_pictures_link ./internal/decision TestDecisionPicturesLinkTheirTicket
+fail postgres decision_pictures_link ./internal/decision TestDecisionPicturesLinkTheirTicket
+# R223.2: a decision's context or option naming attachments by bare id
+# warns on raise, amend and record, and decision.get lists them (ticket's
+# guards).
+fail sqlite bare_attachment_warning ./internal/decision TestDecisionBareAttachmentIDs
+fail postgres bare_attachment_warning ./internal/decision TestDecisionBareAttachmentIDs
+fail sqlite bare_attachment_refs ./internal/decision TestDecisionBareAttachmentIDs
+fail postgres bare_attachment_refs ./internal/decision TestDecisionBareAttachmentIDs
+fail sqlite card_pictures_fit ./internal/decision TestGoldenSizes4Pictures
+fail postgres card_pictures_fit ./internal/decision TestGoldenSizes4Pictures
+fail sqlite decision_picture_warnings ./internal/decision TestDecisionPictureWarnings
+fail postgres decision_picture_warnings ./internal/decision TestDecisionPictureWarnings
+fail sqlite decision_ticket ./internal/decision TestTicketQueue
+fail postgres decision_ticket ./internal/decision TestTicketQueue
+
+# R297: an agent's decision that leaves out the pictures it attached to an
+# about-ticket in the last 6 hours, or says "see the ticket" citing none,
+# warns pictures_not_in_decision with each picture's cite line and entry.
+fail sqlite pictures_not_in_decision_warning ./internal/decision TestPicturesNotInDecision
+fail postgres pictures_not_in_decision_warning ./internal/decision TestPicturesNotInDecision
+
+# BAT-119: decision.raise, and decision.amend when it changes the question,
+# warn question_cut on a question with no question mark, or at its
+# 300-character limit and cut mid-word; never refused.
+fail sqlite decision_question_cut ./internal/decision TestDecisionQuestionCut
+fail postgres decision_question_cut ./internal/decision TestDecisionQuestionCut
+
+# BAT-120: an agent's decision.raise, and an agent's decision.amend that
+# leaves the context empty, warn context_missing; never refused, and a
+# person's raise is not warned.
+fail sqlite decision_context_missing ./internal/decision TestDecisionContextMissing
+fail postgres decision_context_missing ./internal/decision TestDecisionContextMissing
+# R406 (BAT-184): Decide counts a decision only for those it is addressed
+# to; others who may still answer it get the quiet line, and nothing with
+# others_may_answer off.
+fail sqlite owed_addressed ./internal/needs TestNeedsMeWhoSeesWhat
+fail postgres owed_addressed ./internal/needs TestNeedsMeWhoSeesWhat
+
+# R406 part 2: several addressees. A person among them makes it human-only
+# wherever they stand; each of them is asked it (counted, and answering as
+# addressed); addressee beside addressees is its first; any_human stands
+# alone; an amendment never lets agents answer what only humans may.
+fail sqlite addressees_human_only ./internal/decision TestSeveralAddressees
+fail postgres addressees_human_only ./internal/decision TestSeveralAddressees
+fail sqlite addressed_each ./internal/decision TestSeveralAddressees
+fail postgres addressed_each ./internal/decision TestSeveralAddressees
+fail sqlite addressed_each ./internal/needs TestNeedsMeSeveralAddressees
+fail postgres addressed_each ./internal/needs TestNeedsMeSeveralAddressees
+fail sqlite addressee_first ./internal/decision TestAddresseesShape
+fail postgres addressee_first ./internal/decision TestAddresseesShape
+fail sqlite any_human_alone ./internal/decision TestAddresseesShape
+fail postgres any_human_alone ./internal/decision TestAddresseesShape
+fail sqlite amend_authority ./internal/decision TestAmendAddressees
+fail postgres amend_authority ./internal/decision TestAmendAddressees
+# R406: a decision is raised, amended to ask, or reclassified only while
+# each it asks may answer its kind, so none waits on nobody's Dashboard.
+fail sqlite addressee_may_answer ./internal/decision TestRaiseAddresseeMayAnswer
+fail postgres addressee_may_answer ./internal/decision TestRaiseAddresseeMayAnswer
+
+# R407: a kind's goes_to joins whom a raise asks, with goes_to_added; and
+# config.change refuses an entry that may not answer the kind.
+fail sqlite goes_to_added ./internal/decision TestGoesToRaise
+fail postgres goes_to_added ./internal/decision TestGoesToRaise
+fail sqlite goes_to_added ./internal/decision TestGoesToKindChange
+fail postgres goes_to_added ./internal/decision TestGoesToKindChange
+fail sqlite goes_to_checked ./internal/decision TestGoesToConfig
+fail postgres goes_to_checked ./internal/decision TestGoesToConfig
+# A goes_to person skips a request to a role its agents answer, though a
+# person holding the role may answer too.
+fail sqlite goes_to_role_agents ./internal/decision TestGoesToKeepsRoleAgents
+fail postgres goes_to_role_agents ./internal/decision TestGoesToKeepsRoleAgents
+
+# R406 part 4: sharing a decision, to decide or to weigh in; leanings; a
+# share with confirm asks the sharer's ratification.
+fail sqlite share_who ./internal/decision TestShareWho
+fail postgres share_who ./internal/decision TestShareWho
+fail sqlite share_decide ./internal/decision TestShareDecide
+fail postgres share_decide ./internal/decision TestShareDecide
+fail sqlite addressee_may_answer ./internal/decision TestShareDecide
+fail postgres addressee_may_answer ./internal/decision TestShareDecide
+fail sqlite weigh_in_only ./internal/decision TestShareWeighIn
+fail postgres weigh_in_only ./internal/decision TestShareWeighIn
+fail sqlite lean_row ./internal/decision TestShareWeighIn
+fail postgres lean_row ./internal/decision TestShareWeighIn
+fail sqlite lean_closed ./internal/decision TestShareWeighIn
+fail postgres lean_closed ./internal/decision TestShareWeighIn
+fail sqlite confirm_ratifies ./internal/decision TestShareConfirm
+fail postgres confirm_ratifies ./internal/decision TestShareConfirm
+fail sqlite weighs_in_added ./internal/decision TestWeighsInKind
+fail postgres weighs_in_added ./internal/decision TestWeighsInKind
+fail sqlite weighs_in_checked ./internal/decision TestWeighsInKind
+fail postgres weighs_in_checked ./internal/decision TestWeighsInKind
+fail sqlite weighs_in_added ./internal/decision TestWeighsInKindChange
+fail postgres weighs_in_added ./internal/decision TestWeighsInKindChange
+fail sqlite replay_shares ./internal/decision TestWeighsInKindChange
+fail postgres replay_shares ./internal/decision TestWeighsInKindChange
+fail none card_shares ./internal/decision TestCardBudgetsShares
+
+# Review 38d (R406 part 4): replay rebuilds a decision's leanings from
+# decision.leaned (F3).
+fail sqlite replay_leanings ./internal/decision TestShareWeighIn
+fail postgres replay_leanings ./internal/decision TestShareWeighIn
+
+# Review 38d (R406 part 4): a share to decide with confirm that asks no one
+# new is refused 422 confirm_adds_no_one, never dropped (F5).
+fail sqlite confirm_adds ./internal/decision TestShareConfirm
+fail postgres confirm_adds ./internal/decision TestShareConfirm
+
+# Review 38d (R406 parts 1 and 4): an admin asked to weigh in answers once
+# the decision has escalated, as escalation lets them (F4).
+fail sqlite weigh_in_escalated ./internal/decision TestShareWeighInEscalates
+fail postgres weigh_in_escalated ./internal/decision TestShareWeighInEscalates
+
+# Review 38d (R406 part 4): decision.list waiting_on=me lists a decision
+# the caller is asked to weigh in on, marked lean (F2).
+fail sqlite list_lean ./internal/decision TestShareWeighIn
+fail postgres list_lean ./internal/decision TestShareWeighIn
+
+# The readability step (R466, R467, R469; BAT-209): context_long, the lean no-op and the about line.
+fail sqlite decision_context_long ./internal/decision TestDecisionContextLong
+fail postgres decision_context_long ./internal/decision TestDecisionContextLong
+fail sqlite decision_context_long_as_read ./internal/decision TestDecisionContextLongAsRead
+fail postgres decision_context_long_as_read ./internal/decision TestDecisionContextLongAsRead
+fail sqlite decision_lean_unchanged ./internal/decision TestLeanUnchanged
+fail postgres decision_lean_unchanged ./internal/decision TestLeanUnchanged
+fail sqlite decision_list_about ./internal/decision TestDecisionListAbout
+fail postgres decision_list_about ./internal/decision TestDecisionListAbout
+
+# A coordinator never answers a decision it raised, and answers a kind
+# naming roles it holds none of only under pass_roles (design section 5;
+# D44 B).
+fail sqlite coord_self_answer ./internal/decision TestCoordinatorNeverOwnDecision
+fail postgres coord_self_answer ./internal/decision TestCoordinatorNeverOwnDecision
+fail sqlite coord_kind_roles ./internal/decision TestCoordinatorDecisions
+fail postgres coord_kind_roles ./internal/decision TestCoordinatorDecisions

@@ -1,0 +1,261 @@
+/* At a glance and Details as ticket.html draws them (.glance-row,
+   .detail-row). */
+.glance {
+  overflow: hidden;
+}
+
+/* A row: 44 pixels, 14 at 650, its icon muted, its value at the right. */
+.glanceRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border-top: 1px solid var(--border);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.glanceRow:first-of-type {
+  border-top: 0;
+}
+
+.link:hover {
+  background: var(--row-hover);
+  color: var(--text);
+}
+
+.link:focus-visible {
+  outline-offset: -2px;
+}
+
+.icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--text-muted);
+}
+
+.what {
+  flex: none;
+}
+
+.v {
+  margin-left: auto;
+  color: var(--text-muted);
+  font-weight: 600;
+  text-align: right;
+}
+
+.warn {
+  color: var(--warning);
+  font-weight: 750;
+}
+
+.details {
+  margin: 0;
+  padding: 6px 0 var(--space-2);
+}
+
+/* A row: its name in a 96-pixel column at 650, muted; its value at 14 / 20. */
+.detail {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.detail dt {
+  color: var(--text-muted);
+  font-weight: 650;
+}
+
+.detail dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  min-width: 0;
+  margin: 0;
+  color: var(--text);
+  overflow-wrap: break-word;
+}
+
+/* A label (the blend's .lab): 12 at 700 on --surface-2, its small square
+   in --border-strong. */
+.lab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: var(--radius-xs);
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.lab::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 2px;
+  background: var(--border-strong);
+}
+
+.fields {
+  border-top: 1px solid var(--border);
+}
+
+/* A field's value may be a table: it takes the panel's width under its name. */
+.field {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+}
+
+.field dd {
+  display: block;
+  width: 100%;
+}
+
+.unset {
+  margin: 0;
+  padding: var(--space-2) var(--space-4) var(--space-3);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: var(--line-sm);
+}
+
+.req {
+  font-weight: 700;
+  color: var(--warning);
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+/* A time is one run: a narrow column breaks before it, never inside the
+   date at its hyphen (round 3, R3-40). */
+.whole {
+  white-space: nowrap;
+}
+
+.tableScroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+/* A field's rows as a table: its head 13 at 750 (a table's head), its
+   cells at the panel's 14 / 20. Its head and its words stay whole (R177):
+   a long word that is not an address scrolls the table in its region. */
+.valueTable {
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.valueTable th,
+.valueTable td {
+  padding: 2px var(--space-2);
+  border: 1px solid var(--border);
+  text-align: left;
+}
+
+.valueTable th {
+  font-size: var(--text-sm);
+  font-weight: 750;
+}
+
+/* A field's list of words, one per line (BAT-210), as the brief's no-gos. */
+.valueList {
+  margin: 0;
+  padding-left: 18px;
+}
+
+/* Side panels folded into one row (R464, d15c B): the row's name, then a
+   chip for each panel with its fact; the open one's panel under the row. */
+.fold {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.foldRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.foldHead {
+  margin: 0 4px 0 0;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.foldChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--border-strong, var(--border));
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.foldChip[aria-expanded='true'] {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+}
+
+.foldChip:focus-visible {
+  outline: 2px solid var(--focus, var(--accent));
+  outline-offset: 2px;
+}
+
+.foldChip > svg {
+  color: var(--text-muted);
+}
+
+.foldFact {
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+/* The open chip's panel, under the row. */
+.foldOpen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.foldDown {
+  transform: rotate(90deg);
+}
+
+/* On a phone each chip is a 44-pixel target. */
+@media (max-width: 699px) {
+  .foldChip {
+    min-height: 44px;
+  }
+}

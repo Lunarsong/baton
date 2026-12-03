@@ -1,0 +1,166 @@
+// Playwright spec 232-project-brief-first (R468 with bat7 C; readability
+// plan, W2): a project's page opens with its brief, folded to its goal (Idea),
+// its no-gos one per line and Done when, before the call in every phase;
+// Show the whole brief opens the rest in place, and Edit brief opens its
+// editor there. In Plan review the summary follows the brief without its Goal
+// row. The call names the most urgent decision that asks the viewer (BAT-212).
+// Notes the current view cut for length are read whole, and until they are
+// the brief says "cut here · Read it whole" (BAT-210).
+//
+// W2_SHOTS names a folder for the batch's pictures; W2_PHASE (before or
+// after, after by default) ends each picture's name.
+import AxeBuilder from '@axe-core/playwright'
+import { mkdirSync } from 'node:fs'
+import { join } from 'node:path'
+import type { Locator, Page } from '@playwright/test'
+import { want } from './support/api'
+import { readabilityWorld } from './support/readability'
+import { key, setLook, type Theme } from './support/ticket'
+import { expect, test, type Lead } from './support/fixtures'
+
+// The world makes its own workspace PA, so no demo.
+test.use({ demo: false })
+
+const shots = process.env.W2_SHOTS
+const phase = process.env.W2_PHASE ?? 'after'
+
+/** The page, or one part of it, as `w2-<name>-<width>-<theme>-<phase>.png`. */
+async function shot(page: Page, name: string, theme: Theme, part?: Locator, full = false) {
+  if (!shots) return
+  mkdirSync(shots, { recursive: true })
+  await page.evaluate(() => document.fonts.ready)
+  const path = join(shots, `w2-${name}-${page.viewportSize()!.width}-${theme}-${phase}.png`)
+  if (part) await part.screenshot({ path, animations: 'disabled' })
+  else await page.screenshot({ path, fullPage: full, animations: 'disabled' })
+}
+
+/** A brief whose notes run to 455 characters, past the current view's 400 (bat7's found). */
+const LONG_NOTES = [
+  '## Needs\nA card for 10.00 to 200.00, sent by email with its code.\nCheckout takes a card’s code and lowers the total before payment.\nRefunds go back to the card they were paid with. Each card shows its date.',
+  '## Done when\nA shopper pays part of an order with a card, returns it and sees the amount back on the card.',
+  '## Nice-to-haves\nCards for a set amount sold at the till, and a balance page a shopper reaches from the email.',
+  '## Rough size\nA week or two',
+].join('\n\n')
+
+async function longBrief(lead: Lead) {
+  expect(LONG_NOTES.length).toBe(455)
+  return want(
+    await lead.web.call('POST', '/v1/workspaces/PA/tickets', {
+      type: 'arc',
+      title: 'Gift card balance',
+      priority: 'normal',
+      summary: { goal: 'A shopper sees what is left on a gift card and spends it in more than one order.', notes: LONG_NOTES },
+      fields: { no_gos: ['No cards that never expire', 'No cash for a card’s balance', 'No change to how members check out'] },
+      idempotency_key: key('arc'),
+    }),
+    201,
+    'arc with a long brief',
+  ).ticket.key as string
+}
+
+const top = (l: Locator) => l.boundingBox().then((b) => b!.y)
+const heads = (brief: Locator) => brief.locator('dl > div > dt').allTextContents()
+
+test('in Building the brief comes first, folded, before the call; the call names the most urgent decision (BAT-212) @webkit', async ({ leadPage: page, lead }) => {
+  test.setTimeout(240_000)
+  const w = await readabilityWorld(lead.web)
+  await setLook(lead, { palette: 'graphite', theme: 'dark' }, { page, path: `/t/${w.arc}` })
+  const brief = page.getByTestId('arc-brief')
+  const call = page.getByTestId('arc-decision')
+  await expect(call).toBeVisible()
+  // The order: the brief, then the call, then the plan; no summary in Building.
+  await expect(page.getByTestId('arc-top').getByTestId('arc-brief')).toBeVisible()
+  expect(await top(brief)).toBeLessThan(await top(call))
+  expect(await top(call)).toBeLessThan(await top(page.getByTestId('arc-plan')))
+  await expect(page.getByTestId('arc-summary')).toHaveCount(0)
+  // PA-D1 is high, PA-D2 normal: the call is PA-D1's, whatever the rollup's order.
+  await expect(call).toContainText(w.D)
+  await expect(call).not.toContainText(w.D2)
+
+  // Folded: the goal, the no-gos one per line, Done when; the rest a click away.
+  expect(await heads(brief)).toEqual(['Idea', 'No-gos', 'Done when'])
+  await expect(brief.locator('li')).toHaveText(['No cards that never expire', 'No cash for a card’s balance'])
+  await expect(page.getByTestId('arc-brief-fold')).toContainText('Needs and rough size')
+  await expect(page.getByTestId('arc-brief-cut')).toHaveCount(0)
+  expect((await new AxeBuilder({ page }).include('[data-testid="arc-top"]').analyze()).violations).toEqual([])
+  await shot(page, 'build', 'dark')
+  await shot(page, 'build-brief', 'dark', brief)
+  const more = page.getByTestId('arc-brief-more')
+  await expect(more).toHaveAttribute('aria-expanded', 'false')
+  await more.click()
+  await expect(more).toHaveAttribute('aria-expanded', 'true')
+  expect(await heads(brief)).toEqual(['Idea', 'No-gos', 'Done when', 'Needs', 'Rough size'])
+  expect((await new AxeBuilder({ page }).include('[data-testid="arc-top"]').analyze()).violations).toEqual([])
+  await shot(page, 'build-open', 'dark', brief)
+
+  // Edit brief opens its editor where the brief sits, at the top.
+  await page.getByTestId('edit-brief').click()
+  await expect(page.getByTestId('arc-top').getByTestId('top-left')).toBeVisible()
+  await expect(brief).toHaveCount(0)
+  expect(await top(page.getByTestId('top-left'))).toBeLessThan(await top(call))
+
+  await setLook(lead, { palette: 'graphite', theme: 'light' }, { page, path: `/t/${w.arc}` })
+  await expect(call).toBeVisible()
+  expect((await new AxeBuilder({ page }).include('[data-testid="arc-top"]').analyze()).violations).toEqual([])
+  await shot(page, 'build', 'light')
+})
+
+test('in Plan review the summary follows the brief without its Goal row, and the call comes after both @webkit', async ({ leadPage: page, lead }) => {
+  test.setTimeout(240_000)
+  const w = await readabilityWorld(lead.web)
+  for (const theme of ['dark', 'light'] as const) {
+    await setLook(lead, { palette: 'graphite', theme }, { page, path: `/t/${w.rarc}` })
+    const summary = page.getByTestId('arc-summary')
+    const call = page.getByTestId('arc-call')
+    await expect(call).toBeVisible()
+    expect(await top(page.getByTestId('arc-brief'))).toBeLessThan(await top(summary))
+    expect(await top(summary)).toBeLessThan(await top(call))
+    expect(await heads(page.getByTestId('arc-brief'))).toEqual(['Idea', 'No-gos', 'Done when'])
+    expect(await heads(summary)).not.toContain('Goal')
+    expect((await new AxeBuilder({ page }).include('[data-testid="arc-top"]').analyze()).violations).toEqual([])
+    await shot(page, 'review', theme)
+  }
+})
+
+test('a brief cut for length is read whole; until it is, it says cut here · Read it whole (BAT-210)', async ({ leadPage: page, lead }) => {
+  test.setTimeout(240_000)
+  await readabilityWorld(lead.web)
+  const arc = await longBrief(lead)
+  // Hold summary.get, as a slow read would.
+  let release!: () => void
+  const held = new Promise<void>((r) => (release = r))
+  await page.route(`**/v1/tickets/${arc}/summary`, async (route) => {
+    await held
+    await route.continue()
+  })
+  await setLook(lead, { palette: 'graphite', theme: 'dark' }, { page, path: `/t/${arc}` })
+  const brief = page.getByTestId('arc-brief')
+  await expect(brief.locator('li')).toHaveCount(3)
+  const cut = page.getByTestId('arc-brief-cut')
+  await expect(cut).toHaveText(/cut here · Read it whole$/)
+  expect((await new AxeBuilder({ page }).include('[data-testid="arc-brief"]').analyze()).violations).toEqual([])
+  await page.getByTestId('arc-brief-more').click()
+  await shot(page, 'cut-held', 'dark', brief)
+  release()
+  await expect(cut).toHaveCount(0)
+  await expect(brief.locator('dl > div').filter({ hasText: 'Rough size' })).toContainText('A week or two')
+  await expect(brief.locator('dl > div').filter({ hasText: 'Nice-to-haves' })).toContainText('a balance page a shopper reaches from the email.')
+  await shot(page, 'cut-whole', 'dark', brief)
+})
+
+test('pictures: the brief first in Building, Plan review and a long brief, both themes', async ({ leadPage: page, lead }) => {
+  test.skip(!shots, 'pictures only')
+  test.setTimeout(300_000)
+  const w = await readabilityWorld(lead.web)
+  const arc = await longBrief(lead)
+  for (const theme of ['dark', 'light'] as const) {
+    for (const [name, k] of [['pic-build', w.arc], ['pic-review', w.rarc], ['pic-long', arc]] as const) {
+      await setLook(lead, { palette: 'graphite', theme }, { page, path: `/t/${k}` })
+      await expect(page.getByTestId('arc-brief')).toBeVisible()
+      await expect(page.getByTestId('arc-brief-cut')).toHaveCount(0)
+      await shot(page, `${name}-first`, theme)
+      await shot(page, `${name}-full`, theme, undefined, true)
+      await shot(page, `${name}-brief`, theme, page.getByTestId('arc-brief'))
+    }
+  }
+})

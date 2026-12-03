@@ -1,0 +1,297 @@
+// The Dashboard's rows open in place (R471; bat9 ask 1 B): one row at a time
+// grows under its title, at every width, to hold its item: a decision's
+// card with Send, a question's ticket summary with the reply box, a
+// ticket's summary with its actions. Its head says the kind and its place
+// ("Decide · 1 of 7"), links the full page (Share, Change kind, Withdraw,
+// the crumbs and the history stay there) and closes it. Escape, Close, or
+// opening another row closes it; K and J move between rows, opening the
+// next when one is open. Focus goes to the item's first control once it
+// has loaded, and back to the row's title when it closes. An item holding
+// a draft (a comment, a choice, a reply typed) stays mounted, hidden, when
+// its row closes, so opening the row again brings the draft back (R361).
+//
+// Send is R471's one move under the user (R175 holds for the rest): the
+// answered row leaves the list, the Sent line over the list says what was
+// sent with Undo for a moment, and the next row opens. A leaving row stays
+// mounted, hidden, so a send still in its undo window can be stopped and a
+// failed one comes back with its card.
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { Link } from 'react-router'
+import { Check, ChevronUp } from '../../icons'
+import { undoWindowMs } from '../../lib/decisions'
+import { isTypingTarget } from '../../lib/keys'
+import { nextAfter, placeOf, stepIn } from '../../lib/needsOpen'
+import { useShortcuts } from '../../lib/shortcuts'
+import { Button } from '../../ui/Button'
+import s from './Needs.module.css'
+
+export interface SentLine {
+  /** The row it is about: a row speaks over its own line, never over another's that can still be undone. */
+  id?: string
+  words: string
+  /** Undo while it can still be done; none once it cannot. */
+  undo?: () => void
+  /** What Undo does, for a screen reader. */
+  undoWords?: string
+}
+
+export interface InPlace {
+  open?: string
+  leaving: ReadonlySet<string>
+  /** The rows whose item holds a draft: closed, it stays mounted and hidden, the draft in it. */
+  drafts: ReadonlySet<string>
+  /** An item says whether it holds a draft. */
+  drafted: (id: string, has: boolean) => void
+  toggle: (id: string) => void
+  close: (refocus?: boolean) => void
+  /** Send: the row leaves the list, the line says so, the next row opens. */
+  leave: (id: string, line: SentLine) => void
+  /** The Sent line's words; tick marks a countdown, which a screen reader is not told. */
+  say: (line: SentLine | undefined, tick?: boolean) => void
+  /** The line goes, if it is the row's. */
+  drop: (id: string) => void
+  /** Undo, or a send that failed: the row comes back and opens again. */
+  back: (id: string) => void
+  place: (id: string) => { n: number; of: number } | undefined
+  /** The open item has loaded: focus goes to its first control when it was opened to be used. */
+  ready: (id: string, body: HTMLElement | null) => void
+}
+
+export const InPlaceContext = createContext<InPlace | undefined>(undefined)
+export const useInPlace = () => useContext(InPlaceContext)
+
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex="0"]'
+const sel = (id: string) => `[data-open-id="${id.replace(/["\\]/g, '\\$&')}"]`
+
+/** The rows that open in place, in the page's order, leaving ones left out. */
+function orderOf(list: HTMLElement | null): string[] {
+  return [...(list?.querySelectorAll<HTMLElement>('[data-open-id]') ?? [])].filter((el) => !el.closest('[hidden]')).map((el) => el.dataset.openId ?? '')
+}
+
+export function useInPlaceHost(list: RefObject<HTMLElement | null>): { ctx: InPlace; line?: SentLine; said: string } {
+  const [open, setOpen] = useState<string>()
+  const [leaving, setLeaving] = useState<ReadonlySet<string>>(new Set())
+  const [line, setLine] = useState<SentLine>()
+  const [said, setSaid] = useState('')
+  const openRef = useRef(open)
+  openRef.current = open
+  const lineRef = useRef(line)
+  lineRef.current = line
+  const leavingRef = useRef(leaving)
+  leavingRef.current = leaving
+  const [drafts, setDrafts] = useState<ReadonlySet<string>>(new Set())
+  const drafted = useCallback((id: string, has: boolean) => {
+    setDrafts((ids) => {
+      if (ids.has(id) === has) return ids
+      const next = new Set(ids)
+      if (has) next.add(id)
+      else next.delete(id)
+      return next
+    })
+  }, [])
+  // The row whose item takes the focus once it has loaded, and where the
+  // focus was when it opened: a focus the person moved meanwhile stays.
+  const wants = useRef<string | undefined>(undefined)
+  const wantsFrom = useRef<Element | null>(null)
+
+  const titleOf = useCallback((id: string) => list.current?.querySelector<HTMLElement>(`${sel(id)} [data-open-title]`) ?? null, [list])
+  const openRow = useCallback(
+    (id: string | undefined) => {
+      wants.current = id
+      wantsFrom.current = document.activeElement
+      setOpen(id)
+      if (id) titleOf(id)?.scrollIntoView?.({ block: 'nearest' })
+    },
+    [titleOf],
+  )
+  const close = useCallback(
+    (refocus = false) => {
+      const was = openRef.current
+      wants.current = undefined
+      setOpen(undefined)
+      if (refocus && was) titleOf(was)?.focus()
+    },
+    [titleOf],
+  )
+  const put = useCallback((l: SentLine | undefined, tick = false) => {
+    lineRef.current = l
+    setLine(l)
+    if (!tick) setSaid(l?.words ?? '')
+  }, [])
+  const say = useCallback(
+    (l: SentLine | undefined, tick = false) => {
+      const cur = lineRef.current
+      // A countdown ticks only on its own line; a row's news never covers
+      // another row's Undo, but a screen reader is still told it, after
+      // the line it gives way to.
+      if (l?.id && cur?.id !== l.id && (tick || cur?.undo)) {
+        if (!tick) setSaid(l.words)
+        return
+      }
+      put(l, tick)
+    },
+    [put],
+  )
+  // A sent row the list has dropped is forgotten, so the row shows if the list brings it back.
+  const kept = useCallback(
+    (ids: ReadonlySet<string>) => new Set([...ids].filter((x) => list.current?.querySelector(sel(x)))),
+    [list],
+  )
+  const ctx = useMemo<InPlace>(
+    () => ({
+      open,
+      leaving,
+      drafts,
+      drafted,
+      toggle: (id) => (openRef.current === id ? close(true) : openRow(id)),
+      close,
+      leave: (id, l) => {
+        const gone = kept(leavingRef.current).add(id)
+        const next = nextAfter(orderOf(list.current), id, gone)
+        leavingRef.current = gone
+        setLeaving(gone)
+        put(l)
+        openRow(next)
+        if (!next) list.current?.closest('main')?.querySelector<HTMLElement>('h1')?.focus()
+      },
+      say,
+      drop: (id) => {
+        if (lineRef.current?.id === id) put(undefined)
+      },
+      back: (id) => {
+        const still = kept(leavingRef.current)
+        still.delete(id)
+        leavingRef.current = still
+        setLeaving(still)
+        openRow(id)
+      },
+      place: (id) => placeOf(orderOf(list.current), id),
+      ready: (id, body) => {
+        if (wants.current !== id || !body) return
+        wants.current = undefined
+        // Moved by the person while the item loaded (another title, a
+        // field): K and J keep working from there.
+        const at = document.activeElement
+        if (at && at !== document.body && at !== wantsFrom.current && !body.contains(at)) return
+        body.querySelector<HTMLElement>(FOCUSABLE)?.focus()
+      },
+    }),
+    [open, leaving, drafts, drafted, close, openRow, say, put, kept, list],
+  )
+
+  // The line stays for the undo window, Undo with it; a countdown renews it each second.
+  useEffect(() => {
+    if (!line) return
+    const t = setTimeout(() => {
+      put(undefined)
+      setLeaving((ids) => (leavingRef.current = kept(ids)))
+    }, Math.max(4000, undoWindowMs()))
+    return () => clearTimeout(t)
+  }, [line, put, kept])
+
+  // Escape closes the open row, unless a dialog over it has the key. In a
+  // field of the row holding typed text it only leaves the field for the
+  // row's title, the draft kept, as the decision page never drops one.
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('dialog[open]')) return
+      e.preventDefault()
+      const t = e.target
+      if ((t instanceof HTMLTextAreaElement || t instanceof HTMLInputElement) && isTypingTarget(t) && t.value !== '' && t.closest('[data-open]')) return void titleOf(open)?.focus()
+      close(true)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open, close, titleOf])
+
+  // K and J: the next or previous row; with one open, it opens there.
+  useShortcuts((a) => {
+    if (a === 'undo' && lineRef.current?.undo) {
+      lineRef.current.undo()
+      return true
+    }
+    if (a !== 'down' && a !== 'up') return false
+    const at = openRef.current ?? (document.activeElement?.closest<HTMLElement>('[data-open-id]')?.dataset.openId || undefined)
+    const to = stepIn(orderOf(list.current), at, a === 'down' ? 1 : -1)
+    if (!to) return false
+    if (openRef.current) openRow(to)
+    else titleOf(to)?.focus()
+    return true
+  })
+  return { ctx, line, said }
+}
+
+/** The Sent line over the list: what was sent, and Undo while it can be done. */
+export function SentLineView({ line, said }: { line?: SentLine; said: string }) {
+  return (
+    <>
+      <span className="sr-only" role="status" data-testid="needs-sent-said">
+        {said}
+      </span>
+      {line && (
+        <p className={s.sent} data-testid="needs-sent">
+          <Check size={14} />
+          <span>{line.words}</span>
+          {line.undo && (
+            <Button variant="link" size="sm" className={s.sentUndo} onClick={line.undo} data-testid="needs-sent-undo">
+              Undo{line.undoWords && <span className="sr-only">: {line.undoWords}</span>}
+            </Button>
+          )}
+        </p>
+      )}
+    </>
+  )
+}
+
+const OpenReady = createContext<() => void>(() => {})
+/** Called by an open item once it has loaded, so the focus can go to it. */
+export function useOpenReady(loaded: boolean) {
+  const ready = useContext(OpenReady)
+  useEffect(() => {
+    if (loaded) ready()
+  }, [loaded, ready])
+}
+
+/**
+ * An item says whether it holds a draft, in the commit that changes it, so
+ * a Close pressed at once keeps it; the draft goes with the item.
+ */
+export function useDrafted(id: string, has: boolean) {
+  const drafted = useInPlace()?.drafted
+  useLayoutEffect(() => {
+    if (!drafted || !has) return
+    drafted(id, true)
+    return () => drafted(id, false)
+  }, [drafted, id, has])
+}
+
+/** The open row's part under its title: its head, then the item; hidden while the row is closed or leaving. */
+export function RowOpen({ id, kind, label, href, hidden, children }: { id: string; kind: string; label: string; href: string; hidden?: boolean; children: ReactNode }) {
+  const ip = useInPlace()
+  const body = useRef<HTMLDivElement>(null)
+  const [at, setAt] = useState<{ n: number; of: number }>()
+  useLayoutEffect(() => {
+    if (!hidden) setAt(ip?.place(id))
+  }, [ip, id, hidden])
+  const ready = useCallback(() => ip?.ready(id, body.current), [ip, id])
+  return (
+    <div className={s.open} hidden={hidden || undefined} id={`needs-open-${id}`} role="region" aria-label={`${label}, open here`} data-testid="needs-open-item">
+      <div className={s.openHead}>
+        <span className={s.openPlace} data-testid="needs-open-place">
+          {kind}
+          {at ? ` · ${at.n} of ${at.of}` : ''}
+        </span>
+        <Link className={s.openPage} to={href} data-testid="needs-open-page">
+          Open the full page <span aria-hidden="true">↗</span>
+        </Link>
+        <Button variant="ghost" size="sm" className={s.openClose} icon={<ChevronUp size={14} />} onClick={() => ip?.close(true)} data-testid="needs-open-close">
+          Close
+        </Button>
+      </div>
+      <div className={s.openBody} ref={body}>
+        <OpenReady.Provider value={ready}>{children}</OpenReady.Provider>
+      </div>
+    </div>
+  )
+}

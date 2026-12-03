@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A document's versions · Blend</title>
+<script src="switcher.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Nunito+Sans:ital,opsz,wght@0,6..12,400..900;1,6..12,400..600&display=swap">
+<link rel="stylesheet" href="palettes/a.css">
+<link rel="stylesheet" href="palettes/b.css">
+<link rel="stylesheet" href="palettes/c.css">
+<link rel="stylesheet" href="palettes/d.css">
+<link rel="stylesheet" href="palettes/f.css">
+<link rel="stylesheet" href="palettes/g.css">
+<link rel="stylesheet" href="palettes/warm.css">
+<link rel="stylesheet" href="blend.css">
+<link rel="stylesheet" href="slice-4.css">
+<link rel="stylesheet" href="design-docs.css">
+<meta name="description" content="A design document's version history, where every save is a version, named by who made it: a person's save, an approved agent edit with its approver (an agent's approval with its session), and a person's restore; the diff between two versions; and Restore asking first, which makes a new version and keeps the ones between.">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-agent" viewBox="0 0 16 16"><rect x="3" y="5" width="10" height="8" rx="2"/><path d="M8 2.5V5M6 9h.01M10 9h.01"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 16 16"><path d="M4 11V7.5a4 4 0 0 1 8 0V11l1.5 1.5h-11z"/><path d="M6.5 14h3"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 16 16"><path d="M6 3.5l4.5 4.5L6 12.5"/></symbol>
+    <symbol id="i-chev-down" viewBox="0 0 16 16"><path d="M3.5 6l4.5 4.5L12.5 6"/></symbol>
+    <symbol id="i-close" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
+    <symbol id="i-compare" viewBox="0 0 16 16"><rect x="2" y="3" width="5" height="10" rx="1"/><rect x="9" y="3" width="5" height="10" rx="1"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 16 16"><path d="M2.5 9.5L4.2 3.5h7.6l1.7 6v3a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z"/><path d="M2.5 9.5h3l1 1.5h3l1-1.5h3"/></symbol>
+    <symbol id="i-logo" viewBox="0 0 16 16"><path d="M5 11l6.5-6.5" style="stroke-width:2.2"/><circle cx="4.6" cy="11.4" r="1.5" style="fill:currentColor;stroke:none"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 16 16"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></symbol>
+    <symbol id="i-updown" viewBox="0 0 16 16"><path d="M5 6l3-3 3 3M5 10l3 3 3-3"/></symbol>
+  </defs>
+</svg>
+<section class="mock-view" aria-label="Mock-up: every save is a version">
+  <p class="mock-cap"><b>Every save is a version</b> (BAT-D49): a person’s save, or an agent’s edit once it is approved, named by who made it. The history lists versions newest first: the number, the note, who made it and when, and the proposal it came from with its approver. Version 5’s approver is an agent, review-1, at Edit and approve, so the row names it as an agent with its session (BAT-D52); version 3 is a person’s restore of version 1. Two are chosen, 5 and 7, and the diff between them is beside the list, section by section: section 3 changed, section 5 added, the rest unchanged. <b>Compare</b> is the one primary; Restore… is in each row’s menu.</p>
+  <div class="screen-frame">
+<header class="appbar">
+  <a class="brand" href="docs.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: Project A"><span class="ws-tile"><span aria-hidden="true">PA</span></span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main">
+    <a href="needs.html" title="2 to decide · 3 to approve · 1 to answer">Needs me <span class="count on">6</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="#">Arcs</a>
+    <a href="board.html">Board</a>
+    <a href="docs.html" aria-current="page">Docs</a>
+    <a href="team.html">Team</a>
+    <a href="workflow-editor.html">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="lint.html">Lint</a>
+    <a href="#">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs.html" aria-label="Needs me: 6 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">6</span></a>
+  <button class="btn ghost btn-icon bell" type="button" aria-label="Notifications"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</header>
+
+<main class="page narrow" id="main">
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="docs.html">Docs</a><svg class="i"><use href="#i-chev"/></svg><a href="doc.html">Guest checkout: the design</a><svg class="i"><use href="#i-chev"/></svg><span aria-current="page">History</span></nav>
+  <h1 class="d-title" style="margin-bottom:14px">History</h1>
+  <div class="hist">
+    <ol class="vlist" aria-label="Versions, newest first">
+      <li class="vrow picked"><span class="pick" aria-hidden="true"></span><span class="vt"><b>Version 7</b><span class="badge">current</span></span><span class="note">Sections 3 and 5 after PA-D7’s new answer</span><span class="vm"><span class="who"><span class="av av-20 agent">P1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">plan-1</span></span><span>approved by lead · 10 min ago</span><a class="key" href="doc-proposal.html">PA-P14</a></span></li>
+      <li class="vrow"><span class="pick" aria-hidden="true"></span><span class="vt"><b>Version 6</b></span><span class="note">The receipt email’s picture</span><span class="vm"><span class="who"><span class="av av-20 person" aria-hidden="true">L</span><span class="h">lead</span></span><span>2 h ago</span></span></li>
+      <li class="vrow picked"><span class="pick" aria-hidden="true"></span><span class="vt"><b>Version 5</b></span><span class="note">Which address sends the receipt</span><span class="vm"><span class="who"><span class="av av-20 agent">P1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">plan-1</span></span><span>approved by <b>review-1</b>, an agent · 3 days ago</span><a class="key" href="#">PA-P9</a><span class="sess">At Edit and approve, in session <span class="idv" title="Session id">s_…7RMA</span></span></span></li>
+      <li class="vrow"><span class="pick" aria-hidden="true"></span><span class="vt"><b>Version 4</b></span><span class="note">What we leave out</span><span class="vm"><span class="who"><span class="av av-20 person" aria-hidden="true">P</span><span class="h">pat</span></span><span>4 days ago</span></span></li>
+      <li class="vrow"><span class="pick" aria-hidden="true"></span><span class="vt"><b>Version 3</b><span class="badge">restore</span></span><span class="note">Restores version 1: the problem before the gift-card aside</span><span class="vm"><span class="who"><span class="av av-20 person" aria-hidden="true">L</span><span class="h">lead</span></span><span>restored version 1 · 5 days ago</span></span></li>
+      <li class="vrow"><span class="pick" aria-hidden="true"></span><span class="vt"><b>Version 1</b></span><span class="note">Imported from a repository</span><span class="vm"><span class="who"><span class="av av-20 agent">P1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">plan-1</span></span><span>12 Oct</span></span></li>
+    </ol>
+    <div>
+      <div class="vcompare"><span><b>Version 5</b> to <b>version 7</b></span><span class="faint">2 sections changed · 1 added</span><span class="grow"></span><button class="btn primary" type="button"><svg class="i i-14"><use href="#i-compare"/></svg>Compare</button></div>
+      <div class="dd"><div class="dd-h"><span class="n">3</span><b>Finding an order later</b><span class="badge warning">changed</span><span class="end">in 6 and 7</span></div>
+        <div class="dd-b"><div class="prose"><p>A guest finds an order <del><span class="sr-only">Taken out: </span>with its number and the email used, on the order page,</del> <ins><span class="sr-only">Put in: </span>from the link in the receipt email, which opens the order without a password,</ins> as PA-D7 settled.</p><p><ins><span class="sr-only">Put in: </span>The link works for 30 days.</ins></p></div></div></div>
+      <div class="dd"><div class="dd-h"><span class="n">5</span><b>Building it</b><span class="badge success">added</span><span class="end">in 7</span></div>
+        <div class="dd-b"><div class="prose"><p><ins><span class="sr-only">Put in: </span>PA-41 builds the guest form, PA-42 the receipt link, and PA-44 the link’s 30 days.</ins></p></div></div></div>
+      <div class="dd"><div class="dd-b same">Sections 1, 2 and 4 are unchanged. Section 2’s picture was added in version 6; pictures show as changed when one is added, removed or replaced.</div></div>
+    </div>
+  </div>
+</main>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: Restore asks first">
+  <p class="mock-cap"><b>Restore…</b> is a person’s: anyone who may write restores any earlier version (BAT-D52). It makes a new version equal to the old one, named as a restore by who made it, and never removes the versions between. Its dialog says what it does in those words; the restore is the dialog’s one primary.</p>
+  <div class="screen-frame"><div class="dialog-stage">
+    <div class="dialog" role="dialog" aria-labelledby="rs-h">
+      <div class="dialog-head"><h2 id="rs-h">Restore version 4?</h2><button class="btn ghost btn-icon" type="button" aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div>
+      <div class="dialog-body"><p>This saves version 8 with version 4’s text and pictures. Versions 5 to 7 stay in the history, and comments stay on their sections.</p><p class="from">Sections 3 and 5 will name PA-43 again, so they may be marked as needing an update.</p></div>
+      <div class="dialog-foot"><button class="btn" type="button">Cancel</button><button class="btn primary" type="button">Restore as version 8</button></div>
+    </div>
+  </div></div>
+</section>
+</body>
+</html>

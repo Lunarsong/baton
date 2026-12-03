@@ -1,0 +1,54 @@
+# Guard cases for templates (slice 4 plan, sections 2, 4 and 7; F7): each
+# guard switched off, and the API test that must then fail, on each
+# engine. scripts/guard-check.sh discovers this file.
+#
+# EXPECT ENGINE GUARDS PACKAGE TEST
+
+# A create from a template is refused without a required field or section.
+fail sqlite template_required ./internal/template TestTemplateProposal
+fail postgres template_required ./internal/template TestTemplateProposal
+
+# An approval sends the body proposed.
+fail sqlite proposal_mismatch ./internal/template TestTemplateProposal
+fail postgres proposal_mismatch ./internal/template TestTemplateProposal
+
+# A template's checklist seeds the ticket's items (F7); a vague item gets
+# its hint.
+fail sqlite template_items ./internal/template TestTemplateSeedsItems
+fail postgres template_items ./internal/template TestTemplateSeedsItems
+fail sqlite item_vague ./internal/template TestVagueItemHint
+fail postgres item_vague ./internal/template TestVagueItemHint
+
+# Template edits are a human's on the web, admins alone where the config
+# says so; a template's human-only field refuses a token.
+fail sqlite floor_op ./internal/template TestTemplateFloor
+fail postgres floor_op ./internal/template TestTemplateFloor
+fail sqlite template_editors ./internal/template TestTemplateFloor
+fail postgres template_editors ./internal/template TestTemplateFloor
+fail sqlite floor_field ./internal/template TestTemplateFloor
+fail postgres floor_field ./internal/template TestTemplateFloor
+
+# An immutable field never changes once set; an invalid version is
+# refused.
+fail sqlite template_field_immutable ./internal/template TestImmutableField
+fail postgres template_field_immutable ./internal/template TestImmutableField
+fail sqlite template_valid ./internal/template TestTemplateInvalid
+fail postgres template_valid ./internal/template TestTemplateInvalid
+
+# template.get, never cut, stays within 16 KB at the write limits in every
+# script: a version past TemplateBodyMax is refused, naming the limit, and
+# a redaction's marker takes at most 120 bytes as sent (R157; slice 4 plan,
+# section 5: template_fit).
+fail sqlite template_size ./internal/template TestGoldenSizesTemplate
+fail postgres template_size ./internal/template TestGoldenSizesTemplate
+fail sqlite marker_sent ./internal/template TestGoldenSizesTemplate
+fail postgres marker_sent ./internal/template TestGoldenSizesTemplate
+
+# An agent's proposal of a template version is checked as template.edit's
+# input when proposed, its size limit among the rules (R158).
+fail sqlite proposed_rules ./internal/template TestGoldenSizesTemplate
+fail postgres proposed_rules ./internal/template TestGoldenSizesTemplate
+# Ruling R396: a field the config makes human-only, by writable_by human or
+# by naming it in human_only_fields, keeps writable_by human in a template.
+fail sqlite template_valid ./internal/template TestTemplateKeepsHumanOnly
+fail postgres template_valid ./internal/template TestTemplateKeepsHumanOnly

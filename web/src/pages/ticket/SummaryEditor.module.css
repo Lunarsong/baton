@@ -1,0 +1,147 @@
+.editor {
+  --sticky-gutter: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--text-md);
+}
+
+.version {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  padding-top: var(--space-2);
+}
+
+.field textarea {
+  font-family: var(--font);
+}
+
+.statusMeta {
+  display: grid;
+  grid-template-columns: minmax(10rem, 14rem) minmax(0, 1fr);
+  gap: 0 var(--space-3);
+  margin-top: calc(-1 * var(--space-1));
+}
+
+.preview {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-2) var(--space-3);
+  margin: var(--space-2) 0;
+}
+
+.preview > div {
+  display: contents;
+}
+
+.preview dt {
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--text-muted);
+  line-height: var(--line);
+}
+
+.preview dd {
+  margin: 0;
+  min-width: 0;
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+.over {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.keys {
+  margin-right: auto;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.conflict,
+.changedUnder,
+.ask {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--warning-edge);
+  border-radius: var(--radius-sm);
+  background: var(--warning-bg);
+}
+
+.conflict p,
+.ask p {
+  margin: 0 0 var(--space-2);
+}
+
+.inlineButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+@media (max-width: 699px) {
+  .statusMeta {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .keys {
+    display: none;
+  }
+
+  .actions > * {
+    flex: 1;
+  }
+}
+
+.notice {
+  scroll-margin-top: calc(var(--appbar-h) + var(--space-2));
+}
+
+.notice:empty {
+  display: none;
+}
+
+/* Status evidence with Cite an attachment… under it (slice 4; attach.md view 7). */
+.evidence {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.evidence > :first-child {
+  justify-self: stretch;
+}

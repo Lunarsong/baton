@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Progress · Blend</title>
+<script src="switcher.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Nunito+Sans:ital,opsz,wght@0,6..12,400..900;1,6..12,400..600&display=swap">
+<link rel="stylesheet" href="palettes/a.css">
+<link rel="stylesheet" href="palettes/b.css">
+<link rel="stylesheet" href="palettes/c.css">
+<link rel="stylesheet" href="palettes/d.css">
+<link rel="stylesheet" href="palettes/f.css">
+<link rel="stylesheet" href="palettes/g.css">
+<link rel="stylesheet" href="palettes/warm.css">
+<link rel="stylesheet" href="blend.css">
+<link rel="stylesheet" href="replies.css">
+<link rel="stylesheet" href="ask.css">
+<link rel="stylesheet" href="slice-4.css">
+<link rel="stylesheet" href="progress.css">
+<meta name="description" content="The progress view (BAT-66): where each arc stands and what was built when, with pictures, for a workspace and for one arc.">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="g-balance" viewBox="0 0 320 200"><rect x="0" y="0" width="320" height="200" rx="0" style="fill:var(--surface);stroke:none"/><rect x="0" y="0" width="320" height="22" rx="0" style="fill:var(--surface-2);stroke:none"/><circle cx="12" cy="11" r="3" style="fill:var(--border-strong);stroke:none"/><circle cx="22" cy="11" r="3" style="fill:var(--border-strong);stroke:none"/><rect x="24" y="38" width="140" height="10" rx="3" style="fill:var(--text-muted);stroke:none"/><rect x="24" y="62" width="272" height="34" rx="8" style="fill:var(--surface-2);stroke:none"/><rect x="36" y="71" width="90" height="6" rx="3" style="fill:var(--text-faint);stroke:none"/><rect x="36" y="82" width="56" height="5" rx="3" style="fill:var(--border-strong);stroke:none"/><rect x="232" y="73" width="52" height="10" rx="3" style="fill:var(--accent);stroke:none"/><rect x="24" y="104" width="272" height="34" rx="8" style="fill:var(--surface-2);stroke:none"/><rect x="36" y="113" width="90" height="6" rx="3" style="fill:var(--text-faint);stroke:none"/><rect x="36" y="124" width="56" height="5" rx="3" style="fill:var(--border-strong);stroke:none"/><rect x="232" y="115" width="52" height="10" rx="3" style="fill:var(--accent);stroke:none"/><rect x="24" y="146" width="272" height="34" rx="8" style="fill:var(--surface-2);stroke:none"/><rect x="36" y="155" width="90" height="6" rx="3" style="fill:var(--text-faint);stroke:none"/><rect x="36" y="166" width="56" height="5" rx="3" style="fill:var(--border-strong);stroke:none"/><rect x="232" y="157" width="52" height="10" rx="3" style="fill:var(--accent);stroke:none"/></symbol>
+    <symbol id="g-email" viewBox="0 0 320 200"><rect x="0" y="0" width="320" height="200" rx="0" style="fill:var(--surface);stroke:none"/><rect x="0" y="0" width="320" height="22" rx="0" style="fill:var(--surface-2);stroke:none"/><circle cx="12" cy="11" r="3" style="fill:var(--border-strong);stroke:none"/><circle cx="22" cy="11" r="3" style="fill:var(--border-strong);stroke:none"/><rect x="70" y="34" width="180" height="156" rx="8" style="fill:var(--surface-2);stroke:none"/><rect x="86" y="48" width="80" height="10" rx="3" style="fill:var(--text-muted);stroke:none"/><rect x="86" y="70" width="148" height="5" rx="3" style="fill:var(--border-strong);stroke:none"/><rect x="86" y="82" width="120" height="5" rx="3" style="fill:var(--border-strong);stroke:none"/><rect x="86" y="104" width="148" height="22" rx="6" style="fill:var(--surface);stroke:none"/><rect x="94" y="112" width="70" height="6" rx="3" style="fill:var(--accent);stroke:none"/><rect x="86" y="136" width="148" height="5" rx="3" style="fill:var(--border-strong);stroke:none"/><rect x="86" y="148" width="100" height="5" rx="3" style="fill:var(--border-strong);stroke:none"/><rect x="86" y="168" width="60" height="8" rx="3" style="fill:var(--text-muted);stroke:none"/></symbol>
+    <symbol id="g-gift-after" viewBox="0 0 320 200"><rect x="0" y="0" width="320" height="200" rx="0" style="fill:var(--surface);stroke:none"/><rect x="0" y="0" width="320" height="22" rx="0" style="fill:var(--surface-2);stroke:none"/><circle cx="12" cy="11" r="3" style="fill:var(--border-strong);stroke:none"/><circle cx="22" cy="11" r="3" style="fill:var(--border-strong);stroke:none"/><rect x="24" y="38" width="120" height="10" rx="3" style="fill:var(--text-muted);stroke:none"/><rect x="24" y="62" width="168" height="24" rx="6" style="fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5"/><rect x="32" y="71" width="90" height="6" rx="3" style="fill:var(--text-faint);stroke:none"/><rect x="24" y="96" width="168" height="24" rx="6" style="fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5"/><rect x="32" y="105" width="60" height="6" rx="3" style="fill:var(--text-faint);stroke:none"/><rect x="24" y="122" width="168" height="24" rx="6" style="fill:var(--surface);stroke:var(--accent);stroke-width:2"/><rect x="32" y="131" width="74" height="6" rx="3" style="fill:var(--text-faint);stroke:none"/><rect x="24" y="150" width="168" height="28" rx="8" style="fill:var(--accent-fill);stroke:none"/><rect x="74" y="161" width="68" height="6" rx="3" style="fill:var(--on-accent);stroke:none"/><rect x="212" y="38" width="86" height="140" rx="8" style="fill:var(--surface-2);stroke:none"/><rect x="222" y="52" width="56" height="6" rx="3" style="fill:var(--text-muted);stroke:none"/><rect x="222" y="70" width="66" height="5" rx="3" style="fill:var(--border-strong);stroke:none"/><rect x="222" y="84" width="48" height="5" rx="3" style="fill:var(--border-strong);stroke:none"/><rect x="222" y="108" width="52" height="5" rx="3" style="fill:var(--accent);stroke:none"/><rect x="222" y="150" width="66" height="8" rx="3" style="fill:var(--text-muted);stroke:none"/></symbol>
+    <symbol id="g-gift-before" viewBox="0 0 320 200"><rect x="0" y="0" width="320" height="200" rx="0" style="fill:var(--surface);stroke:none"/><rect x="0" y="0" width="320" height="22" rx="0" style="fill:var(--surface-2);stroke:none"/><circle cx="12" cy="11" r="3" style="fill:var(--border-strong);stroke:none"/><circle cx="22" cy="11" r="3" style="fill:var(--border-strong);stroke:none"/><rect x="24" y="38" width="120" height="10" rx="3" style="fill:var(--text-muted);stroke:none"/><rect x="24" y="62" width="168" height="24" rx="6" style="fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5"/><rect x="32" y="71" width="90" height="6" rx="3" style="fill:var(--text-faint);stroke:none"/><rect x="24" y="96" width="168" height="24" rx="6" style="fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5"/><rect x="32" y="105" width="60" height="6" rx="3" style="fill:var(--text-faint);stroke:none"/><rect x="24" y="150" width="168" height="28" rx="8" style="fill:var(--accent-fill);stroke:none"/><rect x="74" y="161" width="68" height="6" rx="3" style="fill:var(--on-accent);stroke:none"/><rect x="212" y="38" width="86" height="140" rx="8" style="fill:var(--surface-2);stroke:none"/><rect x="222" y="52" width="56" height="6" rx="3" style="fill:var(--text-muted);stroke:none"/><rect x="222" y="70" width="66" height="5" rx="3" style="fill:var(--border-strong);stroke:none"/><rect x="222" y="84" width="48" height="5" rx="3" style="fill:var(--border-strong);stroke:none"/><rect x="222" y="150" width="66" height="8" rx="3" style="fill:var(--text-muted);stroke:none"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 16 16"><path d="M4 11V7.5a4 4 0 0 1 8 0V11l1.5 1.5h-11z"/><path d="M6.5 14h3"/></symbol>
+    <symbol id="i-chev-down" viewBox="0 0 16 16"><path d="M3.5 6l4.5 4.5L12.5 6"/></symbol>
+    <symbol id="i-downhill" viewBox="0 0 16 16"><path d="M1.5 14C4 14 5.2 7.5 8 7.5S12 14 14.5 14"/><circle cx="11.7" cy="8.6" r="1.9" style="fill:currentColor;stroke:none"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 16 16"><path d="M2.5 9.5L4.2 3.5h7.6l1.7 6v3a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z"/><path d="M2.5 9.5h3l1 1.5h3l1-1.5h3"/></symbol>
+    <symbol id="i-logo" viewBox="0 0 16 16"><path d="M5 11l6.5-6.5" style="stroke-width:2.2"/><circle cx="4.6" cy="11.4" r="1.5" style="fill:currentColor;stroke:none"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 16 16"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></symbol>
+    <symbol id="i-term" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M4.5 6.5l2 1.5-2 1.5M8 10h3"/></symbol>
+    <symbol id="i-updown" viewBox="0 0 16 16"><path d="M5 6l3-3 3 3M5 10l3 3 3-3"/></symbol>
+    <symbol id="s-active" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 1.5A4.5 4.5 0 0 1 6 10.5z" fill="currentColor"/></symbol>
+    <symbol id="s-done" viewBox="0 0 12 12"><circle cx="6" cy="6" r="5" fill="currentColor"/><path d="M3.6 6.2l1.6 1.6 3.2-3.4" fill="none" style="stroke:var(--surface)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="s-ready" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="s-review" viewBox="0 0 12 12"><path d="M6 1.2l4.8 4.8L6 10.8 1.2 6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M6 3.8L8.2 6 6 8.2 3.8 6z" fill="currentColor"/></symbol>
+  </defs>
+</svg>
+<header class="appbar">
+  <a class="brand" href="needs.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: Project A"><span class="ws-tile"><span aria-hidden="true">PA</span></span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main">
+    <a href="needs.html" title="1 to decide · 1 to answer">Needs me <span class="count on">2</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board.html">Board</a>
+    <a href="team.html">Team</a>
+    <a href="workflow-editor.html">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="lint.html">Lint</a>
+    <a href="#">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs.html" aria-label="Needs me: 2 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">2</span></a>
+  <button class="btn ghost btn-icon bell" type="button" aria-label="Notifications"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</header>
+
+
+<main id="main">
+<div class="page-intro">
+  <h1>Progress: what was built, with pictures</h1>
+  <p>Drawn with the recommended option, a page of its own (question 4 A). At 390 pixels each view is lead’s phone.</p>
+</div>
+
+<section class="mock-view" aria-label="Mock-up: lead’s Progress">
+  <p class="mock-cap"><b>Lead’s Progress for Project A.</b> Where each arc in Now stands, as the Arcs page counts it, never a bar; then what’s new, a day at a time, each ticket for lead with its line and pictures and the technical work as one line a day.</p>
+  <div class="screen-frame ">
+    <div class="appbar">
+  <a class="brand" href="needs.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: Project A"><span class="ws-tile"><span aria-hidden="true">PA</span></span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main (mock-up)">
+    <a href="needs.html">Needs me <span class="count on">3</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board.html">Board</a>
+    <a href="progress-view.html" aria-current="page">Progress</a>
+    <a href="../arcs/arcs.html">Arcs</a>
+    <a href="team.html">Team</a>
+    <a href="#">Config</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs.html" aria-label="Needs me: 3 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">3</span></a>
+  <button class="btn ghost btn-icon bell" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Notifications"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</div>
+
+    <div class="page narrow">
+      <div class="needs-head"><p class="h1-like">Progress</p></div>
+      <p class="pg-sub">What was built in Project A, newest first, with the pictures each ticket cites.</p>
+      <div class="chips pg-chips" role="group" aria-label="Show"><button class="chip" type="button" aria-pressed="true">All</button><button class="chip" type="button" aria-pressed="false">For you</button><button class="chip" type="button" aria-pressed="false">PA-20 Gift cards</button><button class="chip" type="button" aria-pressed="false">PA-10 Discount codes</button></div>
+      <section class="pg-where" aria-label="Where each arc stands">
+        <p class="h2-like">Where each arc stands <span class="nsec-note">Now, in Release 1.4</span></p>
+        <div class="pg-arcs">
+          <a class="panel pg-arc-card" href="#">
+            <span class="pg-arc-t"><span class="key">PA-20</span><span class="t">Gift cards at checkout</span></span>
+            <span class="pg-arc-tags"><span class="pg-state"><svg class="shape c-review" aria-hidden="true"><use href="#s-review"/></svg>Checking</span><span class="hill"><svg class="i"><use href="#i-downhill"/></svg>Downhill</span></span>
+            <ul class="arc-progress" aria-label="Tickets"><li><svg class="shape c-done" aria-hidden="true"><use href="#s-done"/></svg><b>8</b> done</li></ul>
+            <span class="pg-arc-note">Built: 2 milestones. Waits on you to accept it.</span>
+          </a>
+          <a class="panel pg-arc-card" href="#">
+            <span class="pg-arc-t"><span class="key">PA-10</span><span class="t">Discount codes at checkout</span></span>
+            <span class="pg-arc-tags"><span class="pg-state"><svg class="shape c-active" aria-hidden="true"><use href="#s-active"/></svg>Building</span><span class="hill"><svg class="i"><use href="#i-downhill"/></svg>Downhill</span></span>
+            <ul class="arc-progress" aria-label="Tickets"><li><svg class="shape c-done" aria-hidden="true"><use href="#s-done"/></svg><b>4</b> done</li><li><svg class="shape c-active" aria-hidden="true"><use href="#s-active"/></svg><b>2</b> in progress</li><li><svg class="shape c-ready" aria-hidden="true"><use href="#s-ready"/></svg><b>2</b> ready</li></ul>
+            <span class="pg-arc-note">Milestone 1 of 2 done on Mon 2 Nov.</span>
+          </a>
+        </div>
+      </section>
+      <section class="pg-new" aria-label="What's new">
+        <p class="h2-like">What’s new</p>
+        <h3 class="pg-day">Today, Wed 4 Nov</h3>
+        <ul class="pg-tl">
+          <li class="pg-tl-item">
+            <div class="pg-tl-main">
+              <a class="nrow-t" href="#"><span class="key">PA-43</span><span class="txt">Gift card balance on the account page</span></a>
+              <p class="pg-tl-line">Your account page shows what is left on each gift card.</p>
+              <span class="nrow-m"><span class="pg-arc-tag">PA-20 Gift cards</span><span>impl-2 · approved by lead</span></span>
+            </div>
+            <span class="pg-thumbs"><span class="pic-fr" role="img" aria-label="account-balance.png: The account page with the gift card balance"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#g-balance"/></svg></span></span>
+          </li>
+          <li class="pg-tl-item">
+            <div class="pg-tl-main">
+              <a class="nrow-t" href="#"><span class="key">PA-47</span><span class="txt">Gift card line in the order email</span></a>
+              <p class="pg-tl-line">The order email shows the card and what it paid.</p>
+              <span class="nrow-m"><span class="pg-arc-tag">PA-20 Gift cards</span><span>impl-2 · approved by lead</span></span>
+            </div>
+            <span class="pg-thumbs"><span class="pic-fr" role="img" aria-label="order-email.png: The order email with the gift card line"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#g-email"/></svg></span></span>
+          </li>
+          <li class="pg-tl-tech"><svg class="i"><use href="#i-term"/></svg><span>3 technical tickets closed on review: PA-44, PA-45, PA-46</span><a href="#">Show</a></li>
+        </ul>
+        <h3 class="pg-day">Mon 2 Nov</h3>
+        <ul class="pg-tl">
+          <li class="pg-tl-item">
+            <div class="pg-tl-main">
+              <a class="nrow-t" href="#"><span class="key">PA-12</span><span class="txt">Discount code field at checkout</span></a>
+              <p class="pg-tl-line">Checkout takes a discount code beside the gift card field.</p>
+              <span class="nrow-m"><span class="pg-arc-tag">PA-10 Discount codes</span><span>impl-3 · approved by lead</span></span>
+            </div>
+            <span class="pg-thumbs"><span class="pic-fr" role="img" aria-label="checkout-after.png: Checkout after: a gift card field under the payment method"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#g-gift-after"/></svg></span></span>
+          </li>
+        </ul>
+        <h3 class="pg-day">Fri 30 Oct</h3>
+        <ul class="pg-tl">
+          <li class="pg-tl-item">
+            <div class="pg-tl-main">
+              <a class="nrow-t" href="#"><span class="key">PA-41</span><span class="txt">Gift card field at checkout</span></a>
+              <p class="pg-tl-line">Checkout takes a gift card code under the payment method; the total drops by its value.</p>
+              <span class="nrow-m"><span class="pg-arc-tag">PA-20 Gift cards</span><span>impl-2 · approved by lead</span></span>
+            </div>
+            <span class="pg-thumbs"><span class="pic-fr" role="img" aria-label="checkout-before.png: Checkout before: the payment method and Pay"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#g-gift-before"/></svg></span><span class="pic-fr" role="img" aria-label="checkout-after.png: Checkout after: a gift card field under the payment method"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#g-gift-after"/></svg></span><span class="pic-fr" role="img" aria-label="gift-card-phone.gif: A recording on a phone: a code entered, the total drops"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#g-gift-after"/></svg><span class="pg-gif">GIF · 6 s</span></span></span>
+          </li>
+          <li class="pg-tl-tech"><svg class="i"><use href="#i-term"/></svg><span>2 technical tickets closed on review: PA-48, PA-49</span><a href="#">Show</a></li>
+        </ul>
+      </section>
+    </div>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: lead’s Progress for one arc">
+  <p class="mock-cap"><b>Lead’s Progress for PA-20,</b> with the arc as the filter: its steps with the day each was done, then what was built for it.</p>
+  <div class="screen-frame ">
+    <div class="appbar">
+  <a class="brand" href="needs.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: Project A"><span class="ws-tile"><span aria-hidden="true">PA</span></span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main (mock-up)">
+    <a href="needs.html">Needs me <span class="count on">3</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board.html">Board</a>
+    <a href="progress-view.html" aria-current="page">Progress</a>
+    <a href="../arcs/arcs.html">Arcs</a>
+    <a href="team.html">Team</a>
+    <a href="#">Config</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs.html" aria-label="Needs me: 3 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">3</span></a>
+  <button class="btn ghost btn-icon bell" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Notifications"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</div>
+
+    <div class="page narrow">
+      <div class="needs-head"><p class="h1-like">Progress: PA-20 Gift cards at checkout</p></div>
+      <p class="pg-sub">What was built for this arc, newest first, with the pictures each ticket cites.</p>
+      <div class="chips pg-chips" role="group" aria-label="Show"><button class="chip" type="button" aria-pressed="false">All</button><button class="chip" type="button" aria-pressed="false">For you</button><button class="chip" type="button" aria-pressed="true">PA-20 Gift cards</button><button class="chip" type="button" aria-pressed="false">PA-10 Discount codes</button></div>
+      <section class="pg-where" aria-label="Where PA-20 stands">
+        <ol class="pg-steps" aria-label="PA-20's steps">
+          <li class="done">Plan approved <span>Wed 21 Oct</span></li><li class="done">Milestone 1: pay with a gift card <span>Fri 30 Oct</span></li><li class="done">Milestone 2: after the purchase <span>today</span></li><li class="now">Checking: waits on you to accept it</li>
+        </ol>
+      </section>
+      <section class="pg-new" aria-label="What's new">
+        <p class="h2-like">What’s new</p>
+        <h3 class="pg-day">Today, Wed 4 Nov</h3>
+        <ul class="pg-tl">
+          <li class="pg-tl-item">
+            <div class="pg-tl-main">
+              <a class="nrow-t" href="#"><span class="key">PA-43</span><span class="txt">Gift card balance on the account page</span></a>
+              <p class="pg-tl-line">Your account page shows what is left on each gift card.</p>
+              <span class="nrow-m"><span class="pg-arc-tag">PA-20 Gift cards</span><span>impl-2 · approved by lead</span></span>
+            </div>
+            <span class="pg-thumbs"><span class="pic-fr" role="img" aria-label="account-balance.png: The account page with the gift card balance"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#g-balance"/></svg></span></span>
+          </li>
+          <li class="pg-tl-item">
+            <div class="pg-tl-main">
+              <a class="nrow-t" href="#"><span class="key">PA-47</span><span class="txt">Gift card line in the order email</span></a>
+              <p class="pg-tl-line">The order email shows the card and what it paid.</p>
+              <span class="nrow-m"><span class="pg-arc-tag">PA-20 Gift cards</span><span>impl-2 · approved by lead</span></span>
+            </div>
+            <span class="pg-thumbs"><span class="pic-fr" role="img" aria-label="order-email.png: The order email with the gift card line"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#g-email"/></svg></span></span>
+          </li>
+          <li class="pg-tl-tech"><svg class="i"><use href="#i-term"/></svg><span>3 technical tickets closed on review: PA-44, PA-45, PA-46</span><a href="#">Show</a></li>
+        </ul>
+        <h3 class="pg-day">Fri 30 Oct</h3>
+        <ul class="pg-tl">
+          <li class="pg-tl-item">
+            <div class="pg-tl-main">
+              <a class="nrow-t" href="#"><span class="key">PA-41</span><span class="txt">Gift card field at checkout</span></a>
+              <p class="pg-tl-line">Checkout takes a gift card code under the payment method; the total drops by its value.</p>
+              <span class="nrow-m"><span class="pg-arc-tag">PA-20 Gift cards</span><span>impl-2 · approved by lead</span></span>
+            </div>
+            <span class="pg-thumbs"><span class="pic-fr" role="img" aria-label="checkout-before.png: Checkout before: the payment method and Pay"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#g-gift-before"/></svg></span><span class="pic-fr" role="img" aria-label="checkout-after.png: Checkout after: a gift card field under the payment method"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#g-gift-after"/></svg></span><span class="pic-fr" role="img" aria-label="gift-card-phone.gif: A recording on a phone: a code entered, the total drops"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#g-gift-after"/></svg><span class="pg-gif">GIF · 6 s</span></span></span>
+          </li>
+          <li class="pg-tl-tech"><svg class="i"><use href="#i-term"/></svg><span>1 technical ticket closed on review: PA-48</span><a href="#">Show</a></li>
+        </ul>
+      </section>
+    </div>
+  </div>
+</section>
+
+</main>
+</body>
+</html>

@@ -1,0 +1,36 @@
+# Guard cases for the names check: each guard switched off, and the test that
+# must then fail. scripts/guard-check.sh discovers this file; TestGuardCases
+# runs the same cases (go test -tags guardtest ./tools/checknames).
+#
+# The names check uses no database, so ENGINE is "none": a case runs the test
+# (or the subtest it names) itself, with no engine subtest below it.
+#
+# EXPECT ENGINE GUARDS PACKAGE TEST
+fail none names_tracked ./tools/checknames TestPlantedMatchesReported
+fail none names_untracked ./tools/checknames TestPlantedMatchesReported
+fail none names_staged ./tools/checknames TestStagedVersionScanned
+fail none names_paths ./tools/checknames TestPathNamesChecked
+fail none names_fold ./tools/checknames TestMatchingFoldsCase
+fail none names_separators ./tools/checknames TestMatchingSeparatorVariants
+fail none names_redact ./tools/checknames TestOutputNeverHoldsAnEntry
+fail none names_list_union ./tools/checknames TestListSourcesUnion
+fail none names_list_comments ./tools/checknames TestListCommentsAndBlankLinesIgnored
+fail none names_no_list ./tools/checknames TestNoListExits3
+fail none names_list_unreadable ./tools/checknames TestUnreadableListFileFails
+fail none names_tracked_list ./tools/checknames TestTrackedListFileRefused/private-names
+fail none names_tracked_list ./tools/checknames TestTrackedListFileRefused/names-file
+fail none names_tracked_list ./tools/checknames TestTrackedListFileRefused/deleted-but-tracked
+fail none names_unignored_list ./tools/checknames TestUnignoredListFileRefused
+fail none names_history_blobs ./tools/checknames TestHistoryMode/blob
+fail none names_history_messages ./tools/checknames TestHistoryMode/message
+fail none names_history_refs ./tools/checknames TestHistoryMode/ref
+fail none names_history_paths ./tools/checknames TestHistoryMode/path
+fail none names_bundle ./tools/checknames TestBundle/scanned
+fail none names_require_bundle ./tools/checknames TestBundle/required
+fail none names_openapi ./tools/checknames TestOpenAPIScanned
+fail none names_seed ./tools/checknames TestSeedDump/scanned
+fail none names_seed_required ./tools/checknames TestSeedDump/fails_closed
+# Each history guard covers its own kind of object only: with the blob guard
+# off, the other history subtests still pass.
+pass none names_history_blobs ./tools/checknames TestHistoryMode/message
+pass none names_history_blobs ./tools/checknames TestHistoryMode/path

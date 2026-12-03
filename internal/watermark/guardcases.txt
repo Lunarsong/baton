@@ -1,0 +1,7 @@
+# Guard cases for the watermark: each guard switched off, and the test that
+# must then fail. scripts/guard-check.sh discovers this file.
+#
+# The watermark holds no database state, so ENGINE is "none".
+#
+# EXPECT ENGINE GUARDS PACKAGE TEST
+fail none feed_wake ./internal/watermark TestWaitCommitBetweenReadAndWait

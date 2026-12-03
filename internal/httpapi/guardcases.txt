@@ -1,0 +1,89 @@
+# Guard cases for the HTTP layer: each guard switched off, and the test that
+# must then fail. scripts/guard-check.sh discovers this file.
+#
+# TEST names the test and any subtest below the engine: TestX/sub runs
+# TestX/<engine>/sub. EXPECT is fail, pass, or any (a failure that is rare).
+#
+# EXPECT ENGINE GUARDS PACKAGE TEST
+
+# Plan section 9's httpapi guards, on both engines.
+fail sqlite raw_utf8 ./internal/httpapi TestNULAndInvalidUTF8Refused
+fail sqlite csrf_origin ./internal/httpapi TestCookieWriteNeedsSameOrigin
+fail sqlite bearer_ignores_cookie ./internal/httpapi TestAuthorizationHeaderIgnoresCookie
+fail sqlite host_check ./internal/httpapi TestUnknownHostRefused
+fail sqlite trusted_proxy ./internal/httpapi TestForgedForwardedForIgnored
+fail postgres raw_utf8 ./internal/httpapi TestNULAndInvalidUTF8Refused
+fail postgres csrf_origin ./internal/httpapi TestCookieWriteNeedsSameOrigin
+fail postgres bearer_ignores_cookie ./internal/httpapi TestAuthorizationHeaderIgnoresCookie
+fail postgres host_check ./internal/httpapi TestUnknownHostRefused
+fail postgres trusted_proxy ./internal/httpapi TestForgedForwardedForIgnored
+
+# Ported from the spike: a panic is counted and answered.
+fail sqlite panic_recover ./internal/httpapi TestPanicAfterCancelIsCounted
+fail postgres panic_recover ./internal/httpapi TestPanicAfterCancelIsCounted
+
+# Core's stages, shown over HTTP against the real API and ticket operations.
+fail sqlite detach ./internal/httpapi TestCancellationStress
+fail sqlite preauth_scope ./internal/httpapi TestOutOfScopeIsNotFound
+fail sqlite key_required ./internal/httpapi TestAgentCreateNeedsKey
+fail sqlite version_required ./internal/httpapi TestUpdateWithoutVersionIs428
+fail sqlite idem_withhold_secret ./internal/httpapi TestReplayWithholdsSecret
+fail sqlite floor_op ./internal/httpapi TestWrongCredentialsGenerated
+fail sqlite access_level ./internal/httpapi TestEvery403HasWhoCan
+fail postgres detach ./internal/httpapi TestCancellationStress
+fail postgres preauth_scope ./internal/httpapi TestOutOfScopeIsNotFound
+fail postgres key_required ./internal/httpapi TestAgentCreateNeedsKey
+fail postgres version_required ./internal/httpapi TestUpdateWithoutVersionIs428
+fail postgres idem_withhold_secret ./internal/httpapi TestReplayWithholdsSecret
+fail postgres floor_op ./internal/httpapi TestWrongCredentialsGenerated
+fail postgres access_level ./internal/httpapi TestEvery403HasWhoCan
+
+# Only the configured forwarding header is read from a trusted proxy
+# (security review).
+fail sqlite proxy_header ./internal/httpapi TestOnlyTheConfiguredForwardingHeader
+fail postgres proxy_header ./internal/httpapi TestOnlyTheConfiguredForwardingHeader
+
+# A body that arrives slowly is cut after httpapi.BodyTimeout (security
+# review). The behaviour does not depend on the engine.
+fail none body_timeout ./internal/httpapi TestSlowBodyCut
+
+# C2, slice 1 ruling R14: the 1.5 KB refusal envelope wins: a schema
+# refusal lists the fields at fault that fit, in the order its operation's
+# input declares them (R424), counts the rest under omitted, and says where
+# every field's rules are (schema_fit, a backstop that of the measured
+# requests only ticket.create's with every field broken reaches, R421). It
+# makes one violation per field first, grouping a list's entries, an
+# object's unknown properties and a field's rules (schema_group), so that
+# 50 bad workspace keys, or every field of any other operation broken at
+# once, fit with nothing left out.
+fail none schema_fit ./internal/httpapi TestSchemaRefusalBackstop
+fail sqlite schema_group ./internal/httpapi TestSchemaRefusalFits
+fail postgres schema_group ./internal/httpapi TestSchemaRefusalFits
+fail sqlite schema_group,schema_fit ./internal/httpapi TestSchemaRefusalFits
+fail postgres schema_group,schema_fit ./internal/httpapi TestSchemaRefusalFits
+fail none schema_group ./internal/httpapi TestEverySchemaRefusalFits
+
+# A UI page asked for on a loopback name other than public_url's loopback
+# host, on its port, is redirected to public_url, so its writes pass the
+# origin check (slice 1 follow-up: the owner's 403 csrf_failed on
+# 127.0.0.1 with public_url http://localhost:8080).
+fail sqlite loopback_redirect ./internal/httpapi TestLoopbackAliasRedirected
+fail postgres loopback_redirect ./internal/httpapi TestLoopbackAliasRedirected
+
+# Ruling R82f: a device's enrolment.request needs no Origin; one naming
+# another origin is still refused.
+fail sqlite device_origin ./internal/httpapi TestDeviceRequestNeedsNoOrigin
+fail sqlite csrf_origin ./internal/httpapi TestDeviceRequestNeedsNoOrigin
+fail postgres device_origin ./internal/httpapi TestDeviceRequestNeedsNoOrigin
+fail postgres csrf_origin ./internal/httpapi TestDeviceRequestNeedsNoOrigin
+
+# Hosting step, plan section 2.5: an API path holding a %-escape is refused
+# before its credential is read, so Access's block list and Baton's router
+# read every path alike.
+fail sqlite api_path_unescaped ./internal/httpapi TestEscapedAPIPathRefused
+fail postgres api_path_unescaped ./internal/httpapi TestEscapedAPIPathRefused
+
+# /cli/ serves only the builds SHA256SUMS lists (hotfix batch 35c); the
+# test is the HTTP layer's alone, on no engine of its own.
+fail none cli_listed_only ./internal/httpapi TestCLIServedFromDir
+fail none cli_download_rate ./internal/httpapi TestCLIDownloadRate

@@ -1,0 +1,93 @@
+# Guard cases for redaction and the lint's scan (slice 4 plan, sections 4
+# and 7; appendix D6): each guard switched off, and the API test that must
+# then fail, on each engine. scripts/guard-check.sh discovers this file.
+#
+# EXPECT ENGINE GUARDS PACKAGE TEST
+
+# A redaction reaches a decision answer, the events that carry the text, an
+# answer's decision entries and the stored responses, and the chain still
+# verifies.
+fail sqlite redact_answer ./internal/redact TestRedactAnswerEverywhere
+fail postgres redact_answer ./internal/redact TestRedactAnswerEverywhere
+fail sqlite redact_events ./internal/redact TestRedactAnswerEverywhere
+fail postgres redact_events ./internal/redact TestRedactAnswerEverywhere
+fail sqlite redact_copies ./internal/redact TestRedactAnswerEverywhere
+fail postgres redact_copies ./internal/redact TestRedactAnswerEverywhere
+fail sqlite idem_emptied ./internal/redact TestRedactAnswerEverywhere
+fail postgres idem_emptied ./internal/redact TestRedactAnswerEverywhere
+
+# The plan lists every place the apply changes, through the same lookups.
+fail sqlite plan_same_path ./internal/redact TestRedactionPlanMatchesApply
+fail postgres plan_same_path ./internal/redact TestRedactionPlanMatchesApply
+
+# Redaction is an admin's on the web: a token is refused at the floor, a
+# member who is no admin by the access it needs.
+fail sqlite floor_op ./internal/redact TestRedactionFloor
+fail postgres floor_op ./internal/redact TestRedactionFloor
+fail sqlite access_level ./internal/redact TestRedactionFloor
+fail postgres access_level ./internal/redact TestRedactionFloor
+
+# The observers are called in the command.
+fail sqlite redact_observe ./internal/redact TestRedactionObservers
+fail postgres redact_observe ./internal/redact TestRedactionObservers
+
+# A file's redaction marks its bytes, and makes the name and metadata of
+# every attachment sharing them the marker, in the rows and their events.
+fail sqlite redact_blob ./internal/redact TestRedactScreenshot
+fail postgres redact_blob ./internal/redact TestRedactScreenshot
+fail sqlite redact_file_name ./internal/redact TestRedactScreenshot
+fail postgres redact_file_name ./internal/redact TestRedactScreenshot
+
+# The event scan reads what the current ruleset has not checked.
+fail sqlite scan_version ./internal/redact TestScanSinceVersion
+fail postgres scan_version ./internal/redact TestScanSinceVersion
+
+# Every text column is a place a redaction reaches, or exempt.
+fail sqlite textstore_coverage ./internal/redact TestRedactionCoverage
+fail postgres textstore_coverage ./internal/redact TestRedactionCoverage
+
+# A template version's docs, checklist items, headings and hints are places
+# a redaction reaches (R157; D6).
+fail sqlite redact_template ./internal/redact TestRedactTemplateHint
+fail postgres redact_template ./internal/redact TestRedactTemplateHint
+
+# lint.scan's row hits name their ticket, or a decision's key (R159; B2-G2).
+fail sqlite scan_hit_ticket ./internal/redact TestScanHitsNameTheirPlace
+fail postgres scan_hit_ticket ./internal/redact TestScanHitsNameTheirPlace
+
+# lint.scan reads an entry's body with the marks its event records, so a
+# marked path is no hit, its host gone or not (R209, BAT-29).
+fail sqlite scan_marks ./internal/redact TestScanReadsMarks
+fail postgres scan_marks ./internal/redact TestScanReadsMarks
+
+# redaction.apply refuses version_conflict for a target changed after the
+# plan's as_of_seq (slice 4 plan, section 2; R159; B2-G4).
+fail sqlite redact_stale_plan ./internal/redact TestRedactionStalePlan
+fail postgres redact_stale_plan ./internal/redact TestRedactionStalePlan
+
+# The plan lists the events holding a target's earlier values and the
+# events holding its words elsewhere, and the apply redacts those ticked
+# (R160; D6).
+fail sqlite redact_earlier ./internal/redact TestRedactEarlierValues
+fail postgres redact_earlier ./internal/redact TestRedactEarlierValues
+
+# A target may leave its text now as it is and take only its earlier
+# values (R160's B1-Q1).
+fail sqlite redact_earlier_only ./internal/redact TestRedactEarlierOnly
+fail postgres redact_earlier_only ./internal/redact TestRedactEarlierOnly
+
+# An event of another object whose row still holds the words goes only
+# with that row's fields among the targets (R162's FC-G6).
+fail sqlite redact_occurrence_needs ./internal/redact TestOccurrenceEventGoesWithItsRow
+fail postgres redact_occurrence_needs ./internal/redact TestOccurrenceEventGoesWithItsRow
+
+# An event of an object no redaction changes goes only once the object no
+# longer holds the words (R165's RR1-G4).
+fail sqlite redact_occurrence_hold ./internal/redact TestOccurrenceEventHeldByItsObject
+fail postgres redact_occurrence_hold ./internal/redact TestOccurrenceEventHeldByItsObject
+
+# A value no operation changes, a retired template's reason or a removed
+# rule's or allow entry's rule, pattern and reason, is a target itself: the
+# redaction takes it out of the row and its events (R167's R165-G2).
+fail sqlite redact_held_values ./internal/redact TestRedactHeldValue
+fail postgres redact_held_values ./internal/redact TestRedactHeldValue

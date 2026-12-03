@@ -1,0 +1,354 @@
+/*
+ * Baton's theme (look step plan, sections 2 and 3): the blend's type, space,
+ * shape and size tokens (docs/design/blend/blend.css), the tokens derived
+ * from a palette, and the base styles. Colour comes only from the palettes
+ * in ./palettes/, generated from the blend's palette files: Slate by
+ * default and Graphite by choice, each in dark and light (R125). <html>
+ * carries data-theme and data-palette: public/boot.js sets them from this
+ * browser's last look before the first paint, and lib/look.ts applies the
+ * account's from auth.session. Dark and Slate are the defaults. This file
+ * holds no colour of its own.
+ *
+ * The look's job is a low-stress screen (R110, kept by R122): one quiet app
+ * bar, colour kept for meaning, no glows, and one primary action per view
+ * (R92). Every state signal pairs its colour with text or a shape
+ * (appendix C5).
+ */
+@import './fonts/fonts.css';
+@import './palettes/index.css';
+
+/* Mixed from the palette's tokens, on the page and on every scope that
+   carries a palette and a theme, so a preview on the account page derives
+   its own. */
+:root,
+[data-palette][data-theme] {
+  /* A tinted notice's soft edge in its tone, so a warning or a refusal is a
+     quiet tint with an edge, not a saturated line. */
+  --accent-edge: color-mix(in srgb, var(--accent) 30%, transparent);
+  --success-edge: color-mix(in srgb, var(--success) 30%, transparent);
+  --warning-edge: color-mix(in srgb, var(--warning) 30%, transparent);
+  --danger-edge: color-mix(in srgb, var(--danger) 30%, transparent);
+  /* A key cap's edge on a filled button. */
+  --on-accent-edge: color-mix(in srgb, var(--on-accent) 45%, transparent);
+  /* The app bar, a touch see-through over what scrolls under it. */
+  --appbar-bg: color-mix(in srgb, var(--surface) 92%, transparent);
+  /* A held card's edge: a decision holds it. */
+  --held-edge: color-mix(in srgb, var(--accent) 45%, var(--border));
+  /* A row under the pointer. */
+  --row-hover: color-mix(in srgb, var(--surface-2) 60%, transparent);
+}
+
+/* Type, space, shape and sizes: the same in every palette and theme. */
+:root {
+  /* Nunito Sans for everything but keys and ids, which are JetBrains Mono
+     (fonts/fonts.css). */
+  --font: 'Nunito Sans', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* Badges and counts; meta and hints, on --line-sm; body, on --line;
+     section titles and a card's question (24 line); page titles (28 line);
+     the ticket's title on a wide screen (34 line). */
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-md: 15px;
+  --text-lg: 17px;
+  --text-xl: 22px;
+  --text-2xl: 28px;
+  --line: 22px;
+  --line-sm: 18px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  /* A key cap or a tag in text; controls and board cards; panels, entries
+     and decision cards; columns, dialogs and sheets; a pill. */
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius: 12px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+  --appbar-h: 56px;
+  /* A control, and a small one: at least 32 pixels with a mouse (R121c). */
+  --control-h: 36px;
+  --control-h-sm: 32px;
+  /* Narrower on a narrower screen, so more of the workflow shows at once. */
+  --column-w: clamp(228px, 17vw, 288px);
+  /* The ticket's side column, one width for the top screen and the panels
+     under it, so both rows share their edges (round 2, R2-18). */
+  --ticket-side: 360px;
+  /* The in-place ticket panel. */
+  --peek-w: 480px;
+  /* A picture's thumbnail (R148): one kit value, 128 × 80 on a desktop and
+     112 × 70 on a phone, which every strip, card and gallery reads; the
+     small one (the Links', an answer's, a raise form's) is 96 × 60. */
+  --pic-w: 128px;
+  --pic-h: 80px;
+  --pic-sm-w: 96px;
+  --pic-sm-h: 60px;
+}
+
+/* Targets of 44 pixels on a phone and on a touch screen (R121c). */
+@media (max-width: 699px), (pointer: coarse) {
+  :root {
+    --control-h: 44px;
+    --control-h-sm: 44px;
+  }
+}
+
+@media (max-width: 699px) {
+  :root {
+    /* One column to a phone's screen. */
+    --column-w: 100%;
+    --pic-w: 112px;
+    --pic-h: 70px;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: var(--text-md);
+  line-height: var(--line);
+  /* Nunito Sans's optical sizes follow the text's size. */
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  min-height: 100vh;
+}
+
+/* A native control the kit does not draw (a radio, a range) takes the
+   palette's accent fill, never the browser's own blue. */
+:root {
+  accent-color: var(--accent-fill);
+}
+
+/* Focus and anchor scrolling stop clear of the sticky app bar, so nothing
+   scrolled to lands under it (WCAG 2.4.11). */
+html {
+  scroll-padding-top: calc(var(--appbar-h) + var(--space-2));
+}
+
+/* A link in running text keeps a quiet underline, so it never rests on
+   colour alone (WCAG 1.4.1), at full strength on hover. Links drawn as
+   buttons, tabs or nav items drop it in their own modules. */
+a {
+  color: var(--accent);
+  text-decoration-thickness: 1px;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  text-underline-offset: 3px;
+}
+
+a:hover {
+  color: var(--accent-strong);
+  text-decoration-color: currentColor;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* The type roles (look step plan, section 3): a page's title 22 / 28 at
+   800, a section's title 17 / 24 at 750, a sub-heading 15 / 22 at 700. A
+   heading carries no margin; its page or panel spaces it. */
+h1,
+h2,
+h3 {
+  margin: 0;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+
+h1 {
+  font-size: var(--text-xl);
+  line-height: 28px;
+  font-weight: 800;
+}
+
+h2 {
+  font-size: var(--text-lg);
+  line-height: 24px;
+  font-weight: 750;
+}
+
+h3 {
+  font-size: var(--text-md);
+  line-height: var(--line);
+  font-weight: 700;
+}
+
+p {
+  margin: 0 0 var(--space-3);
+}
+
+/* Code and keys in JetBrains Mono at 0.88 em of their line. */
+code,
+kbd,
+pre {
+  font-family: var(--mono);
+  font-size: 0.88em;
+}
+
+/* Inline code is a chip on --surface-2 with a hairline, so a command in a
+   sentence stands out from it; code in a block keeps the block's ground. */
+:not(pre) > code {
+  padding: 1px 5px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  background: var(--surface-2);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+/* A keyboard key: a quiet cap, 11 pixels at 400. */
+kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: var(--radius-xs);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1;
+}
+
+/*
+ * Every check box is drawn in the palette (the blend's .check .box): the
+ * native input with appearance: none, so it keeps its keyboard, its label
+ * and its form's behaviour; its edge in --border-strong and, checked, the
+ * accent's fill with the tick a mask in --on-accent (black in a mask means
+ * "shown"). Zero specificity, so a page's size or margin for its box
+ * still applies. Under forced colours the system's box returns. A switch
+ * (role switch) is drawn by the kit's Switch.
+ */
+:where(input[type='checkbox']:not([role='switch'])) {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  appearance: none;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 5px;
+  background: var(--surface);
+  cursor: pointer;
+}
+
+:where(input[type='checkbox']:not([role='switch'])):checked {
+  border-color: var(--accent);
+  background: var(--accent-fill);
+}
+
+:where(input[type='checkbox']:not([role='switch'])):checked::after {
+  content: '';
+  width: 12px;
+  height: 12px;
+  background: var(--on-accent);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3 3 7-7' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3 3 7-7' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+:where(input[type='checkbox']:not([role='switch'])):disabled {
+  border-color: var(--border);
+  background: var(--surface-2);
+  cursor: not-allowed;
+}
+
+:where(input[type='checkbox']:not([role='switch'])):disabled:checked {
+  background: var(--surface-3);
+}
+
+:where(input[type='checkbox']:not([role='switch'])):disabled:checked::after {
+  background: var(--text-faint);
+}
+
+@media (forced-colors: active) {
+  :where(input[type='checkbox']:not([role='switch'])) {
+    appearance: auto;
+  }
+
+  :where(input[type='checkbox']:not([role='switch'])):checked::after {
+    display: none;
+  }
+}
+
+/* Hidden on screen, read by screen readers. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/*
+ * A row that appeared in a live list at once (R175; lib/atOnce.ts): the
+ * accent's tint, the colour of what is the viewer's, held, then faded to
+ * the row's own. Under reduced motion the tint stays still until the mark
+ * is removed, a few seconds later; it is drawn over a card's own surface,
+ * as the animation is.
+ */
+[data-fresh] {
+  animation: fresh-row 4s ease-in;
+}
+
+@keyframes fresh-row {
+  from,
+  50% {
+    background-color: var(--accent-bg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-fresh] {
+    animation: none;
+    background-color: var(--accent-bg) !important;
+  }
+}
+
+/*
+ * A handle, host or key in a line of text (round 1, R1-22): it moves to the
+ * next line whole, and breaks only when it is longer than a line, never
+ * at its own hyphen ("box-" / "c").
+ */
+.ident {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}

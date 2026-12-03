@@ -1,0 +1,214 @@
+.form {
+  max-width: 720px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 0 var(--space-3);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.details {
+  margin-bottom: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+/* New ticket's Create, while it sends the held files (BAT-64). */
+.stage {
+  align-self: center;
+  margin-right: auto;
+}
+
+.small {
+  font-size: var(--text-sm);
+}
+
+.inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
+.inline > * {
+  margin-bottom: 0;
+}
+
+/* A row's actions side by side, a link and a button centred on one line. */
+.rowActions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* What an action does, one line each (Archive…'s question, R364). */
+.effects {
+  margin: 0;
+  padding-left: var(--space-4);
+  display: grid;
+  gap: var(--space-2);
+}
+
+/* A checkbox with a sentence for its label: the text wraps beside the box. */
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+  cursor: pointer;
+}
+
+.check input {
+  flex: none;
+  margin: 2px 0 0;
+}
+
+.card {
+  margin-bottom: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.mono {
+  font-family: var(--mono);
+}
+
+.list {
+  margin: 0;
+  padding-left: var(--space-4);
+}
+
+/* A note that the page looked again, such as after a version conflict. */
+.notice {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--warning-edge);
+  border-radius: var(--radius);
+  background: var(--warning-bg);
+}
+
+/* A ticket's label (the blend's .lab): a small square, then its name. */
+.lab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: var(--radius-xs);
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.lab::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 2px;
+  background: var(--border-strong);
+}
+
+/* On a phone the foot's buttons share the width, as a dialog's foot does. */
+@media (max-width: 699px) {
+  .actions > button,
+  .actions > a {
+    flex: 1 1 0;
+  }
+}
+
+/* A permission (the blend's .perm): 22 high at 12 and 750 on --surface-2,
+   radius 7. */
+.perm {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 var(--space-2);
+  border-radius: 7px;
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-weight: 750;
+}
+
+/* What sits under a page's table: 16 below it. */
+.under {
+  margin-top: var(--space-4);
+}
+
+/* The store's figures under Server admin's title row, in the meta role
+   (attach.md; ruling 35), and a figure past its mark in the warning tone. */
+.storeLine {
+  margin: calc(-1 * var(--space-2)) 0 var(--space-4);
+  font-size: var(--text-sm);
+  line-height: var(--line-sm);
+  color: var(--text-muted);
+}
+.warnTone {
+  color: var(--warning);
+  font-weight: 700;
+}
+
+/* New ticket's template, above Title, with Manage templates beside it, and
+   the items a template's checklist starts the ticket with (templates.md). */
+.tplRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 16px;
+}
+.tplRow > :first-child {
+  flex: 1 1 260px;
+}
+.tplLink {
+  padding-bottom: 10px;
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.tplItems {
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.tplItems ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 20px;
+}
+.tplItemsTitle {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-md);
+  font-weight: 750;
+}
+.tplDone {
+  display: block;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+@media (max-width: 699px) {
+  .tplRow > :first-child {
+    flex-basis: 100%;
+  }
+  .tplLink {
+    padding-bottom: 0;
+  }
+}

@@ -1,0 +1,223 @@
+package needs_test
+
+import (
+	"context"
+	"net/http"
+	"regexp"
+	"strings"
+	"testing"
+
+	"baton/internal/api"
+	"baton/internal/apitest"
+	"baton/internal/core"
+	"baton/internal/digest"
+	"baton/internal/identity"
+	needspkg "baton/internal/needs"
+	"baton/internal/store"
+	"baton/internal/testenv"
+)
+
+// eventWalk is a plan step that reads a workspace's events by seq alone,
+// every one of them, or the whole table.
+var eventWalk = regexp.MustCompile(`^(SEARCH \w+ USING INDEX sqlite_autoindex_event_1 \(workspace_id=\?\)|SCAN (e|event)\b)`)
+
+// TestCheckEventsByIndex (hotfix 46b): Check's reads of a workspace's
+// events, the waits', decisions' and claims', find them by an index on
+// their type on SQLite, which keeps no statistics, never by walking the
+// workspace's every event by seq to skip a sort; on a real instance, whose
+// events are nearly all within Check's 30 days, those walks were half of a
+// person's needs.get. PostgreSQL's plans, which follow its statistics, are
+// logged.
+func TestCheckEventsByIndex(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		lead := &core.Actor{ID: w.ActorID(apitest.LeadHandle), Handle: apitest.LeadHandle, Kind: core.KindHuman}
+		pr := &planReads{Queryer: w.Store().R}
+		if err := needspkg.CheckReads(context.Background(), pr, lead, w.Clock.NowMs()); err != nil {
+			t.Fatal(err)
+		}
+		reads := map[string]int{}
+		for i, s := range pr.stmts {
+			if !strings.Contains(s, "FROM event e") {
+				continue
+			}
+			for _, of := range []string{"wait", "decision", "claim"} {
+				if strings.Contains(s, "JOIN "+of+" ") {
+					reads[of]++
+				}
+			}
+			plan := queryPlan(t, w.Store().R, engine, s, pr.args[i])
+			if engine != store.SQLite {
+				t.Logf("%s: plan of\n%s\n%s", engine, s, strings.Join(plan, "\n"))
+				continue
+			}
+			for _, l := range plan {
+				if eventWalk.MatchString(l) {
+					t.Errorf("a Check read walks the workspace's events (%s):\n%s\nits plan:\n%s", l, s, strings.Join(plan, "\n"))
+				}
+			}
+		}
+		for _, of := range []string{"wait", "decision", "claim"} {
+			if reads[of] == 0 {
+				t.Errorf("Check read no events with their %s; the reads: %d", of, len(pr.stmts))
+			}
+		}
+	})
+}
+
+// TestCheckSecurityEventsByCredential (review of hotfix 46b): identity's
+// Check read of the refused pickups of the requests a person approved finds
+// each request's security events in Check's window by
+// security_event_credential on SQLite, which keeps no statistics, never by
+// scanning security_event whole for each request the person approved.
+// Check reads security_event twice, there and in secevent's refusals of
+// the agents a person is responsible for, whose plan is logged with
+// PostgreSQL's: it reads security_event first, since credential has no
+// index on its connection.
+func TestCheckSecurityEventsByCredential(t *testing.T) {
+	byIndex := regexp.MustCompile(`(?m)^SEARCH s USING INDEX security_event_credential \(credential_id=\? AND last_at>\?\)`)
+	scanned := regexp.MustCompile(`(?m)^SCAN s\b`)
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		lead := &core.Actor{ID: w.ActorID(apitest.LeadHandle), Handle: apitest.LeadHandle, Kind: core.KindHuman}
+		pr := &planReads{Queryer: w.Store().R}
+		if err := needspkg.CheckReads(context.Background(), pr, lead, w.Clock.NowMs()); err != nil {
+			t.Fatal(err)
+		}
+		reads := map[string]int{}
+		for i, s := range pr.stmts {
+			var of string
+			switch {
+			case !strings.Contains(s, "security_event s"):
+				continue
+			case strings.Contains(s, "enrolment_request r"):
+				of = "identity's refused pickups"
+			case strings.Contains(s, "credential c"):
+				of = "secevent's refusals"
+			default:
+				continue
+			}
+			reads[of]++
+			plan := strings.Join(queryPlan(t, w.Store().R, engine, s, pr.args[i]), "\n")
+			t.Logf("%s: %s, plan of\n%s\n%s", engine, of, s, plan)
+			if engine == store.SQLite && of == "identity's refused pickups" && (!byIndex.MatchString(plan) || scanned.MatchString(plan)) {
+				t.Errorf("%s do not find security events by security_event_credential:\n%s\nits plan:\n%s", of, s, plan)
+			}
+		}
+		for _, of := range []string{"identity's refused pickups", "secevent's refusals"} {
+			if reads[of] != 1 {
+				t.Errorf("Check read %s %d times; want 1", of, reads[of])
+			}
+		}
+	})
+}
+
+// workspaceWalk is a plan step that reads a workspace's entries by the
+// workspace alone, its events by seq, or its every event of a type since a
+// seq: rows of the whole workspace, read for one ticket's answer.
+var workspaceWalk = regexp.MustCompile(`INDEX (sqlite_autoindex_event_1|entry_\w+) \(workspace_id=\?( AND seq>\?)?\)|INDEX event_type \(workspace_id=\? AND type=\? AND seq>\?\)`)
+
+// TestNotMovedReadsByTicket (hotfix 46b): Check's Not moved reads, of the
+// entries an agent worked on, the summaries it edited, the hand-offs and
+// the claim flags, read a ticket's entries by the ticket, and whether a
+// claim was held since the ticket entered its state by the claim's own
+// events, on SQLite, which keeps no statistics. Walking the workspace's
+// every entry, or its every event since the ticket entered its state, for
+// each ticket was most of a person's Check on a real instance once the
+// event reads were fixed. PostgreSQL's plans are logged.
+func TestNotMovedReadsByTicket(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		// An active ticket assigned to impl-1, which lead answers for, has
+		// Check read the claim flags for its stale rows.
+		var created api.TicketCreateOut
+		w.lead.Call("ticket.create", apitest.P{"ws": apitest.PA}, body{"idempotency_key": w.key("flags"), "title": "Worked on",
+			"summary": body{"goal": "The total is right."}, "assignees": []string{"impl-1"}}).WantStatus(t, http.StatusCreated).JSON(t, &created)
+		w.move(w.lead, created.Ticket.Key, "ready", nil)
+		w.impl.Call("claim.take", apitest.P{"key": created.Ticket.Key}, body{"move_to": "in-progress", "expected_version": 2}).WantSuccess(t)
+		lead := &core.Actor{ID: w.ActorID(apitest.LeadHandle), Handle: apitest.LeadHandle, Kind: core.KindHuman}
+		pr := &planReads{Queryer: w.Store().R}
+		if err := needspkg.CheckReads(context.Background(), pr, lead, w.Clock.NowMs()); err != nil {
+			t.Fatal(err)
+		}
+		reads := map[string]int{}
+		for i, s := range pr.stmts {
+			var of string
+			switch {
+			case strings.Contains(s, "e.author_kind = 'agent'"):
+				of = "worked entries"
+			case strings.Contains(s, "FROM summary m"):
+				of = "summary edits"
+			case strings.Contains(s, "e.type = 'handoff'"):
+				of = "hand-offs"
+			case strings.Contains(s, "COALESCE(lc.end_reason, '')"):
+				of = "claim flags"
+			default:
+				continue
+			}
+			reads[of]++
+			plan := queryPlan(t, w.Store().R, engine, s, pr.args[i])
+			if engine != store.SQLite {
+				t.Logf("%s: plan of\n%s\n%s", engine, s, strings.Join(plan, "\n"))
+				continue
+			}
+			for _, l := range plan {
+				if workspaceWalk.MatchString(l) {
+					t.Errorf("Not moved's read of %s walks the workspace (%s):\n%s\nits plan:\n%s", of, l, s, strings.Join(plan, "\n"))
+				}
+			}
+		}
+		for _, of := range []string{"worked entries", "summary edits", "hand-offs", "claim flags"} {
+			if reads[of] == 0 {
+				t.Errorf("Check made no Not moved read of %s; the reads: %d", of, len(pr.stmts))
+			}
+		}
+	})
+}
+
+// TestNotifyDigestEventsByType (hotfix 46b): notification.list's read of a
+// workspace's events of its six kinds, and the digest's read of the claims
+// taken over or broken in its window, find them by event_type on SQLite,
+// which keeps no statistics, never by walking the workspace's events by
+// seq to skip a sort; a month of a real workspace's events, or a first
+// digest's every one, was walked for each. PostgreSQL's plans are logged.
+func TestNotifyDigestEventsByType(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		ctx := core.WithClock(context.Background(), w.Clock.Fake)
+		lead := &core.Actor{ID: w.ActorID(apitest.LeadHandle), Handle: apitest.LeadHandle, Kind: core.KindHuman}
+		pr := &planReads{Queryer: w.Store().R}
+		if err := needspkg.NotifyReads(ctx, pr, lead, w.Clock.NowMs()); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := digest.Read(ctx, pr, identity.SessionRef{SessionID: w.impl.SessionID, ActorID: w.ActorID("impl-1")}, nil, w.Clock.NowMs()); err != nil {
+			t.Fatal(err)
+		}
+		reads := map[string]int{}
+		for i, s := range pr.stmts {
+			var of string
+			switch {
+			case strings.Contains(s, "FROM event") && strings.Contains(s, "ticket_ids, payload"):
+				of = "notification.list"
+			case strings.Contains(s, "FROM event") && strings.Contains(s, "AND seq <= ?"):
+				of = "digest"
+			default:
+				continue
+			}
+			reads[of]++
+			plan := queryPlan(t, w.Store().R, engine, s, pr.args[i])
+			if engine != store.SQLite {
+				t.Logf("%s: plan of\n%s\n%s", engine, s, strings.Join(plan, "\n"))
+				continue
+			}
+			if len(plan) == 0 || !strings.HasPrefix(plan[0], "SEARCH event USING INDEX event_type ") {
+				t.Errorf("%s's event read does not find its events by type:\n%s\nits plan:\n%s", of, s, strings.Join(plan, "\n"))
+			}
+		}
+		for _, of := range []string{"notification.list", "digest"} {
+			if reads[of] == 0 {
+				t.Errorf("%s read no events; the reads: %d", of, len(pr.stmts))
+			}
+		}
+	})
+}

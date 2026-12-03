@@ -1,0 +1,209 @@
+// The call to action at the top of a ticket that waits on the viewer's
+// approval (slice 2c plan, section 6; ticket-2c.html's approval call, and
+// the ticket panel's in board-2c.html): "Waiting for your approval", for
+// how long the ticket has waited and who moved it there, and one primary,
+// Review and approve, which opens the review step (ruling 27); Move steps
+// back (R92). It sends nothing itself: the review step shows the work, and
+// approving is its Approve. One who may make only the other approving
+// edges (a reviewer who may reject) is asked to review and reject, and told
+// who approves. The ticket page and the ticket panel draw this one
+// component (DC-G2).
+import { useId, useState, type KeyboardEvent } from 'react'
+import { api, call } from '../../api/client'
+import { useApi } from '../../api/useApi'
+import { useMembers } from '../../api/queries'
+import type { CurrentApproval, WaitBrief } from '../../api/types'
+import { ProblemNotice } from '../../components/ProblemNotice'
+import { leaningSummary, namesViewer, partyWord, shareChoices, weighInCount, weighInShare } from '../../lib/share'
+import { SharePanel } from '../decide/SharePanel'
+import { TextArea } from '../../ui/TextField'
+import { Shield } from '../../icons'
+import type { ApprovalMoves } from '../../lib/approvalCall'
+import { approvalHeading, viewerMoves, whoApproves } from '../../lib/approvalCall'
+import { moveWord, waitedLine } from '../../lib/review'
+import { Button } from '../../ui/Button'
+import s from './ApprovalCall.module.css'
+
+/** "Review the work, then approve or reject it." */
+function callLine(moves: ApprovalMoves): string {
+  const words = viewerMoves(moves).map((t) => moveWord(t).toLowerCase())
+  const line = `Review the work, then ${words.length === 1 ? words[0] : `${words.slice(0, -1).join(', ')} or ${words[words.length - 1]}`} it.`
+  return moves.primary ? line : `${line} ${moveWord(moves.approve)} is for ${whoApproves(moves.approve)}.`
+}
+
+/** The words of an approval leaning. */
+const leanWord = (c: string) => (c === 'send_back' ? 'send back' : c)
+
+/**
+ * Who owes the approval, its shares and its leanings (R406 part 4): the
+ * ticket's read carries them (the view's approval part); the wait is read
+ * whole (wait.get) only when the view's budget cut the part, and the call
+ * knows its ticket.
+ */
+function useApprovalWait(key: string | undefined, id: string | undefined, held: CurrentApproval | undefined) {
+  const whole = useApi(key && id && !held ? `wait.get:${key}:${id}` : null, () => call(() => api.GET('/v1/tickets/{key}/waits/{id}', { params: { path: { key: key!, id: id! } } })))
+  return { w: held ?? whole.data?.wait, reload: whole.reload }
+}
+
+export interface ApprovalViewerLite {
+  handle: string
+  roles: string[]
+}
+
+/**
+ * moves is undefined for one who may make no approving edge: the call is
+ * then drawn only for one asked to weigh in, as their weigh-in card.
+ * approval is the ticket view's approval part; onChanged reads the
+ * ticket again after a share or a leaning.
+ */
+export function ApprovalCall({ moves, wait, approval, now, onReview, onChanged, ticketKey, viewer }: { moves?: ApprovalMoves; wait?: WaitBrief; approval?: CurrentApproval; now: number; onReview: () => void; onChanged?: () => void; ticketKey?: string; viewer?: ApprovalViewerLite }) {
+  const titleId = useId()
+  const since = waitedLine(wait, now)
+  const held = approval && wait && approval.wait === wait.id ? approval : undefined
+  const whole = useApprovalWait(ticketKey, wait?.id, held)
+  const w = whole.w
+  const reread = () => void (held && onChanged ? onChanged() : whole.reload())
+  const ws = ticketKey?.split('-')[0]
+  const [sharing, setSharing] = useState(false)
+  const members = useMembers(ticketKey && (sharing || (w?.shared ?? []).length > 0) ? ws : undefined)
+  const shared = (w?.shared ?? []).map((x) => ({ to: x.to, level: x.level, by: x.by }))
+  const leanings = w?.leanings ?? []
+  const mine = viewer ? weighInShare(shared, viewer) : undefined
+  const owing = viewer && w ? [w.owed_by.party, ...(w.owed_by.parties ?? []), ...shared.filter((x) => x.level === 'approve').map((x) => x.to)].some((p) => namesViewer(p, viewer) || (w.owed_by.actors ?? []).includes(viewer.handle)) : false
+  // Asked only to weigh in: a leaning, not the move (R406 part 4).
+  if (mine && !owing && ticketKey) return <ApprovalLean ticketKey={ticketKey} by={mine.by} mine={leanings.find((l) => l.by === viewer?.handle)?.lean} onDone={reread} />
+  if (!moves) return null
+  const first = moves.primary ?? moves.others[0]
+  const line = leaningSummary(
+    shared,
+    leanings.map((l) => ({ by: l.by, choice: l.lean, line: l.line })),
+    weighInCount(shared, members.data?.members ?? []),
+    leanWord,
+  )
+  return (
+    <>
+    {sharing && ticketKey && (
+      <SharePanel
+        title={`Share ${ticketKey}'s approval`}
+        choices={shareChoices(members.data?.members ?? [], [])}
+        levels={[
+          { value: 'weigh_in', name: 'Weigh in', words: 'each leans to approve or send back with a line; you decide' },
+          { value: 'approve', name: 'Approve', words: 'any of them may approve it' },
+        ]}
+        onCancel={() => setSharing(false)}
+        onShare={async (to, level) => {
+          await call(() => api.POST('/v1/tickets/{key}/approval/share', { params: { path: { key: ticketKey } }, body: { to, level: level as 'approve' | 'weigh_in', idempotency_key: `share:${ticketKey}:${wait?.id}:${level}:${to.join(',')}` } }))
+          setSharing(false)
+          reread()
+        }}
+        testid="approval-share-panel"
+      />
+    )}
+    {/* The approval card. */}
+    <section className={s.call} aria-labelledby={titleId} data-testid="approval-call" data-state={moves.state}>
+      <span className={s.icon} aria-hidden="true">
+        <Shield size={16} />
+      </span>
+      <div className={s.text}>
+        <h2 className={s.title} id={titleId}>
+          {moves.primary ? approvalHeading(moves.primary) : 'Waiting for approval'}
+        </h2>
+        <p className={s.where} data-testid="approval-line">
+          {since ? `${since} ` : ''}
+          {callLine(moves)}
+        </p>
+      </div>
+      <div className={s.actions}>
+        {ticketKey && wait && (
+          <Button aria-pressed={sharing} onClick={() => setSharing(!sharing)} data-testid="approval-share">
+            Share…
+          </Button>
+        )}
+        <Button variant="primary" onClick={onReview} aria-haspopup="dialog" data-testid="approval-review" data-to={first.to}>
+          Review and {moveWord(first).toLowerCase()}
+        </Button>
+      </div>
+      {line && (
+        <div className={s.leanings} data-testid="approval-leanings">
+          <p className={s.leanLine}>
+            <strong>Weighing in</strong>: {line}
+          </p>
+          {leanings.map((l) => (
+            <p key={l.by} className={s.leanBy} data-testid="approval-leaning">
+              <strong>{l.by}</strong> leans {leanWord(l.lean)}
+              {l.line ? `: “${l.line}”` : ''}
+            </p>
+          ))}
+        </div>
+      )}
+    </section>
+    </>
+  )
+}
+
+/**
+ * The weigh-in card on an approval (R406 part 4): who asked, approve or
+ * send back, a line on why, and Send my leaning; the move stays theirs.
+ */
+function ApprovalLean({ ticketKey, by, mine, onDone }: { ticketKey: string; by: string; mine?: string; onDone: () => void }) {
+  const titleId = useId()
+  const [lean, setLean] = useState(mine ?? '')
+  const [line, setLine] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<unknown>()
+  const [sent, setSent] = useState(mine ?? '')
+  async function send() {
+    if (!lean || busy) return
+    setBusy(true)
+    setError(undefined)
+    try {
+      await call(() => api.POST('/v1/tickets/{key}/approval/lean', { params: { path: { key: ticketKey } }, body: { lean: lean as 'approve' | 'send_back', line: line.trim() || undefined, idempotency_key: `lean:${ticketKey}:${lean}:${Date.now()}` } }))
+      setSent(lean)
+      onDone()
+    } catch (e) {
+      setError(e)
+    } finally {
+      setBusy(false)
+    }
+  }
+  // Cmd or Ctrl+Enter sends the leaning, as on a decision's weigh-in card.
+  function onKeyDown(e: KeyboardEvent<HTMLElement>) {
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.altKey) {
+      e.preventDefault()
+      void send()
+    }
+  }
+  return (
+    <section className={s.call} aria-labelledby={titleId} data-testid="approval-weigh" onKeyDown={onKeyDown}>
+      <span className={s.icon} aria-hidden="true">
+        <Shield size={16} />
+      </span>
+      <div className={s.text}>
+        <h2 className={s.title} id={titleId}>
+          {by} asked your view
+        </h2>
+        <p className={s.where}>Lean to approve or send back and say why in a line; {partyWord(by)} decides.</p>
+        <div className={s.leanChoices} role="radiogroup" aria-label="Your leaning">
+          {(['approve', 'send_back'] as const).map((c) => (
+            <Button key={c} aria-pressed={lean === c} onClick={() => setLean(c)} data-testid={`approval-lean-${c}`}>
+              {c === 'approve' ? 'Approve' : 'Send back'}
+            </Button>
+          ))}
+        </div>
+        <TextArea label={`Why, in a line (${by} sees it with your name)`} value={line} onChange={(e) => setLine(e.target.value)} rows={2} maxLength={200} data-testid="approval-lean-line" />
+        {error !== undefined && <ProblemNotice error={error} />}
+        <div className={s.leanSend}>
+          <strong data-testid="approval-lean-state">{sent ? `You lean ${leanWord(sent)}.` : lean ? `You lean ${leanWord(lean)}` : 'Choose approve or send back.'}</strong>
+          <Button
+            variant="primary"
+            disabled={!lean || busy}
+            data-testid="approval-lean-send"
+            onClick={() => void send()}
+          >
+            Send my leaning
+          </Button>
+        </div>
+      </div>
+    </section>
+  )
+}

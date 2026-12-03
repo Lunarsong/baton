@@ -1,0 +1,99 @@
+/* Paths someone needs (BAT-29): the styles needed-paths.html and
+ * needed-paths-choices.html share, after blend.css. The mock-up's own frame
+ * (intro, option heads, captions, screen frames) is team-permissions.html's;
+ * the rest are the pieces the four ways add: the refusal's step, a path on a
+ * host, a rewrite, a confirmed line and the Lint page's lists. */
+
+/* ---- The mock-up's frame ---------------------------------------------------- */
+.mock-intro, .mock-cap, .mock-opt, .mock-opt + p { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; letter-spacing: 0; }
+.mock-wrap { padding: 0 16px; }
+.mock-intro { max-width: 1240px; margin: 28px auto 0; padding: 12px 16px 14px; border: 1px dashed var(--border-strong); border-radius: 10px; font-size: 14px; line-height: 20px; color: var(--text-muted); }
+.mock-intro h1 { margin: 0 0 4px; font-family: inherit; font-size: 18px; line-height: 24px; font-weight: 650; letter-spacing: 0; color: var(--text); }
+.mock-intro p { margin: 0 0 8px; }
+.mock-intro ul { margin: 0 0 8px; padding-left: 18px; }
+.mock-intro b { color: var(--text); font-weight: 600; }
+.mock-opt { max-width: 1240px; margin: 48px auto 0; padding: 14px 0 0; border-top: 2px solid var(--border-strong); font-size: 18px; line-height: 24px; font-weight: 650; color: var(--text); }
+.mock-opt + p { max-width: 1240px; margin: 4px auto 0; font-size: 14px; line-height: 20px; color: var(--text-muted); }
+.mock-view { padding: 8px 16px 0; }
+.mock-view:last-of-type { padding-bottom: 32px; }
+.mock-view > .mock-cap { max-width: 1240px; margin: 0 auto 14px; padding: 28px 0 0; border-top: 1px dashed var(--border-strong); font-size: 14px; line-height: 20px; color: var(--text-muted); }
+.mock-view > .mock-cap b { color: var(--text); font-weight: 600; }
+.screen-frame { position: relative; overflow: hidden; max-width: 1240px; margin: 0 auto; border: 1px solid var(--border-strong); border-radius: var(--radius-lg); background: var(--bg); }
+.screen-frame .appbar { position: relative; }
+.screen-frame .page.narrow { max-width: 860px; padding-bottom: 32px; }
+.h1-like { margin: 0 0 4px; font-size: 26px; line-height: 32px; font-weight: 850; letter-spacing: -0.01em; }
+.np-head { margin-bottom: 18px; }
+.np-head .eyebrow { margin: 0 0 2px; font-size: 13px; font-weight: 750; color: var(--text-muted); }
+.np-head p { margin: 0; color: var(--text-muted); }
+
+/* ---- The refusal and its step ------------------------------------------------ */
+.np-refusal { display: grid; gap: 12px; }
+.np-refusal .notice { max-width: none; }
+.np-refusal .notice code, .np-step code, .ebody code, .np-tbl code { font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; }
+.np-matches { display: grid; gap: 4px; margin: 2px 0 0; padding-left: 18px; }
+.np-step { display: grid; gap: 12px; padding: 14px 16px 16px; }
+.np-step > h3 { margin: 0; font-size: 15px; line-height: 22px; font-weight: 800; }
+.np-step > p { margin: 0; font-size: 14px; line-height: 20px; color: var(--text-muted); }
+.np-step .choice-group { gap: 8px; }
+.np-step .choice-line code { font-size: 12px; }
+.np-step .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.np-step .row .select, .np-step .row .input { width: auto; min-width: 180px; }
+.np-step .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.np-step .acts .hint { font-size: 13px; color: var(--text-muted); }
+.np-still { display: flex; gap: 8px; align-items: flex-start; margin: 0; font-size: 14px; line-height: 20px; color: var(--text-muted); }
+.np-still .i { flex: none; margin-top: 3px; color: var(--danger); }
+
+/* A rewrite the refusal offers: the path as written, then the portable one. */
+.np-rewrite { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.np-rewrite .was { grid-column: 1; font-family: var(--mono); font-size: 13px; color: var(--text-muted); text-decoration: line-through; overflow-wrap: anywhere; }
+.np-rewrite .now { grid-column: 1; font-family: var(--mono); font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.np-rewrite .btn { grid-column: 2; grid-row: 1 / span 2; }
+.np-rewrite.none .now { font-family: inherit; font-weight: 400; color: var(--text-muted); }
+
+/* ---- A path on a host ------------------------------------------------------ */
+.mpath { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; margin: 8px 0; padding: 8px 8px 8px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
+.mpath .p { font-family: var(--mono); font-size: 13px; line-height: 19px; font-weight: 500; overflow-wrap: anywhere; }
+.mpath .on { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--text-muted); }
+.mpath .on b { color: var(--text); font-weight: 700; }
+.mpath .btn { grid-column: 2; grid-row: 1 / span 2; }
+.mchip { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 2px 6px; max-width: 100%; margin: 1px 0; padding: 0 2px 0 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-2); vertical-align: baseline; }
+.mchip .p { font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; }
+.mchip .on { font-size: 12px; font-weight: 700; color: var(--text-muted); }
+.mchip .btn { min-height: 26px; padding: 0 6px; }
+.np-confirmed { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 13px; color: var(--text-muted); }
+.np-waits { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 13px; color: var(--text-muted); }
+.np-att { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; padding: 4px 10px; border: 1px solid var(--border); border-radius: var(--radius); font-size: 13px; }
+
+/* ---- The agent's terminal ---------------------------------------------------- */
+.np-term { max-width: 860px; margin: 0 auto; }
+.np-term .term { white-space: pre-wrap; overflow-wrap: anywhere; overflow-x: visible; }
+.np-term .term .em { font-weight: 700; }
+.np-term .cap { margin: 10px 0 0; font-size: 14px; color: var(--text-muted); }
+
+/* ---- The Lint page's lists ---------------------------------------------------- */
+.np-tbl .trow { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.9fr) auto; align-items: center; gap: 4px 14px; padding: 10px 16px; border-top: 1px solid var(--border); font-size: 14px; line-height: 20px; }
+.np-tbl .trow.headrow { border-top: 0; padding-block: 8px; font-size: 12px; font-weight: 750; color: var(--text-muted); text-transform: uppercase; letter-spacing: .03em; }
+.np-tbl .tmeta { color: var(--text-muted); font-size: 13px; }
+.np-tbl .pat { font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; }
+.np-tbl .sub { display: block; margin-top: 2px; }
+.np-lsec + .np-lsec { margin-top: 16px; }
+.np-none { margin: 0; padding: 14px 16px; font-size: 14px; color: var(--text-muted); }
+
+@media (max-width: 699px) {
+  .mock-wrap { padding: 0; }
+  .mock-intro { margin: 16px 16px 8px; }
+  .mock-opt, .mock-opt + p { margin-left: 16px; margin-right: 16px; }
+  .mock-view { padding: 8px 0 0; }
+  .mock-view > .mock-cap { padding: 20px 16px 0; }
+  .screen-frame { border-width: 1px 0; border-radius: 0; }
+  .screen-frame .page.narrow { padding: 16px 16px 24px; }
+  .h1-like { font-size: 22px; line-height: 28px; }
+  .np-term { padding: 0 16px 16px; }
+  .np-rewrite, .mpath { grid-template-columns: minmax(0, 1fr); }
+  .np-rewrite .btn, .mpath .btn { grid-column: 1; grid-row: auto; justify-self: start; min-height: 44px; }
+  .np-step .row .select, .np-step .row .input { width: 100%; }
+  .np-step .acts .btn.primary { width: 100%; justify-content: center; min-height: 44px; }
+  .np-tbl .trow { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .np-tbl .trow.headrow { display: none; }
+  .np-tbl .tacts .btn { min-height: 44px; }
+}

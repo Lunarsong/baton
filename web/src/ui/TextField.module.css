@@ -1,0 +1,133 @@
+/*
+ * The blend's fields (.field, .input): the label over the field in the
+ * field label's role (13 at 700), the field's edge at 3:1 (--border-strong)
+ * on --surface, its text at 15 (16 on a phone, so the browser does not
+ * zoom), and focus as the accent's edge with its soft 3-pixel ring.
+ */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: var(--space-3);
+  min-width: 0;
+}
+
+/* The field label's role: 13 at 700, on the body's 22-pixel line, as the
+   blend's .field > .lbl takes it. */
+.label {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: var(--line);
+  color: var(--text);
+}
+
+.input {
+  width: 100%;
+  min-height: var(--control-h);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background-color: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+}
+
+.input:hover:not(:disabled, [readonly]) {
+  border-color: var(--text-faint);
+}
+
+.input:focus-visible {
+  border-color: var(--accent);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--accent-edge);
+}
+
+/* Forced colours drop the ring's shadow: the system's outline returns. */
+@media (forced-colors: active) {
+  .input:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 0;
+  }
+}
+
+/* A value the page chose, shown, not offered for change: no field box. */
+.readOnly,
+.readOnly:focus-visible {
+  padding-left: 0;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  outline: none;
+}
+
+.input::placeholder {
+  color: var(--placeholder);
+  opacity: 1;
+}
+
+.area {
+  min-height: 88px;
+  padding: 10px var(--space-3);
+  resize: vertical;
+  line-height: var(--line);
+}
+
+/* A one-line field that grows (LineField; round 3, R3-31): an input's
+   height for one line, its text centred as an input's, taller only for a
+   value that wraps. */
+.line {
+  display: block;
+  padding-top: calc((var(--control-h) - var(--line) - 2px) / 2);
+  padding-bottom: calc((var(--control-h) - var(--line) - 2px) / 2);
+  overflow: hidden;
+  resize: none;
+  line-height: var(--line);
+  field-sizing: content;
+}
+
+.invalid,
+.input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+/* A field's hint and its error: the meta role, 13 / 18. */
+.hint {
+  font-size: var(--text-sm);
+  line-height: var(--line-sm);
+  color: var(--text-muted);
+}
+
+.error {
+  font-size: var(--text-sm);
+  line-height: var(--line-sm);
+  color: var(--danger);
+}
+
+.error::before {
+  content: '! ';
+  font-weight: 700;
+}
+
+/*
+ * A field with suggestions (a datalist): Chromium's own triangle is
+ * replaced by the arrow the selects draw, in the theme's colours.
+ */
+.input[list]::-webkit-calendar-picker-indicator {
+  width: 12px;
+  height: 12px;
+  margin: 0;
+  padding: 0;
+  color: transparent;
+  background: var(--select-arrow) center / 12px 12px no-repeat;
+  opacity: 1;
+  cursor: pointer;
+}
+
+/* A phone's browser zooms into a field whose text is under 16 pixels. */
+@media (max-width: 699px) {
+  .input {
+    font-size: 16px;
+  }
+}

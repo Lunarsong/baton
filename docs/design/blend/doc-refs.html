@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>References to update · Blend</title>
+<script src="switcher.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Nunito+Sans:ital,opsz,wght@0,6..12,400..900;1,6..12,400..600&display=swap">
+<link rel="stylesheet" href="palettes/a.css">
+<link rel="stylesheet" href="palettes/b.css">
+<link rel="stylesheet" href="palettes/c.css">
+<link rel="stylesheet" href="palettes/d.css">
+<link rel="stylesheet" href="palettes/f.css">
+<link rel="stylesheet" href="palettes/g.css">
+<link rel="stylesheet" href="palettes/warm.css">
+<link rel="stylesheet" href="blend.css">
+<link rel="stylesheet" href="slice-4.css">
+<link rel="stylesheet" href="design-docs.css">
+<meta name="description" content="The references that need updating after a change, grouped by what changed: a decision answered again, a workflow state removed, a ticket closed. Baton asks each document's agent to propose the update, and a person asks for one by hand where there is no agent; and what an agent sees: doc.refs before it changes a thing, doc.stale, and the digest's line.">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-agent" viewBox="0 0 16 16"><rect x="3" y="5" width="10" height="8" rx="2"/><path d="M8 2.5V5M6 9h.01M10 9h.01"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 16 16"><path d="M4 11V7.5a4 4 0 0 1 8 0V11l1.5 1.5h-11z"/><path d="M6.5 14h3"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 16 16"><path d="M6 3.5l4.5 4.5L6 12.5"/></symbol>
+    <symbol id="i-chev-down" viewBox="0 0 16 16"><path d="M3.5 6l4.5 4.5L12.5 6"/></symbol>
+    <symbol id="i-close" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 16 16"><path d="M2.5 9.5L4.2 3.5h7.6l1.7 6v3a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z"/><path d="M2.5 9.5h3l1 1.5h3l1-1.5h3"/></symbol>
+    <symbol id="i-logo" viewBox="0 0 16 16"><path d="M5 11l6.5-6.5" style="stroke-width:2.2"/><circle cx="4.6" cy="11.4" r="1.5" style="fill:currentColor;stroke:none"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 16 16"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></symbol>
+    <symbol id="i-updown" viewBox="0 0 16 16"><path d="M5 6l3-3 3 3M5 10l3 3 3-3"/></symbol>
+    <symbol id="i-warning" viewBox="0 0 16 16"><path d="M8 2l6.5 11.5h-13z"/><path d="M8 6.5v3M8 11.5v.01"/></symbol>
+  </defs>
+</svg>
+<section class="mock-view" aria-label="Mock-up: needs updating, and Baton asks the document's agent">
+  <p class="mock-cap"><b>What needs updating, and Baton asks the document’s agent</b> (BAT-D50). Docs’ Needs updating lists each change that marked a section, newest first: what changed, who changed it and when, then each section that names it with the sentence and the name in it. Baton asks each document’s agent at once to propose the update, and each section says which agent was asked and when, then the proposal once it waits; a person, or an agent at Edit and approve, approves it. <b>Review PA-P14</b> is the one primary. A document with no agent, like How review works, keeps <b>Ask for an update…</b>, a person’s own way to ask; it is also in each change’s menu, to ask another agent. A section stays marked until a version clears it.</p>
+  <div class="screen-frame">
+<header class="appbar">
+  <a class="brand" href="docs.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: Project A"><span class="ws-tile"><span aria-hidden="true">PA</span></span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main">
+    <a href="needs.html" title="2 to decide · 3 to approve · 1 to answer">Needs me <span class="count on">6</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="#">Arcs</a>
+    <a href="board.html">Board</a>
+    <a href="docs.html" aria-current="page">Docs</a>
+    <a href="team.html">Team</a>
+    <a href="workflow-editor.html">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="lint.html">Lint</a>
+    <a href="#">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs.html" aria-label="Needs me: 6 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">6</span></a>
+  <button class="btn ghost btn-icon bell" type="button" aria-label="Notifications"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</header>
+
+<main class="page narrow" id="main">
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="docs.html">Project A</a><svg class="i"><use href="#i-chev"/></svg><a href="docs.html">Docs</a><svg class="i"><use href="#i-chev"/></svg><span aria-current="page">Needs updating</span></nav>
+  <div class="d-head" style="margin-bottom:14px"><h1 class="d-title" tabindex="-1">Needs updating</h1><p class="d-meta" style="grid-column:1/-1">4 sections in 3 documents, from 3 changes</p></div>
+  <section class="chg" aria-labelledby="c1">
+    <div class="chg-h"><svg class="i"><use href="#i-warning"/></svg><span><span class="what" id="c1"><b>PA-D7</b> answered again: a link in the receipt email</span><span class="when">by lead, 1 h ago · it was the order number and email · Baton asked each document’s agent at once</span></span><span class="acts"><a class="btn primary sm" href="doc-proposal.html">Review PA-P14</a></span></div>
+    <ul class="hits">
+      <li class="hit"><span class="where"><a href="doc.html">Guest checkout: the design</a> · <span class="n">3</span> Finding an order later</span><p class="line">…on the order page, as <mark>PA-D7</mark> settled.</p><span class="hstate"><span class="who"><span class="av av-20 agent">P1<svg class="bot"><use href="#i-agent"/></svg></span></span>plan-1 proposed PA-P14 · waits for review</span></li>
+      <li class="hit"><span class="where"><a href="#">Order emails: the receipt</a> · <span class="n">2</span> What the receipt says</span><p class="line">The receipt carries the order number, which a guest types in (<mark>PA-D7</mark>).</p><span class="hstate"><span class="who"><span class="av av-20 agent">W2<svg class="bot"><use href="#i-agent"/></svg></span></span>write-2 asked 1 h ago</span></li>
+    </ul>
+  </section>
+  <section class="chg" aria-labelledby="c2">
+    <div class="chg-h"><svg class="i"><use href="#i-warning"/></svg><span><span class="what" id="c2">The state <code class="name">in-review</code> removed from the workflow</span><span class="when">by lead, approving PA-P7, yesterday · its tickets went to In progress · this document has no agent to ask</span></span><span class="acts"><button class="btn sm" type="button" aria-haspopup="dialog"><svg class="i i-14"><use href="#i-agent"/></svg>Ask for an update…</button></span></div>
+    <ul class="hits"><li class="hit"><span class="where"><a href="#">How review works</a> · <span class="n">1</span> The steps</span><p class="line">Every ticket passes <mark>in-review</mark> before Done, with another agent as reviewer.</p><span class="hstate">Marked yesterday</span></li></ul>
+  </section>
+  <section class="chg" aria-labelledby="c3">
+    <div class="chg-h"><svg class="i"><use href="#i-warning"/></svg><span><span class="what" id="c3"><b>PA-43</b> moved to Done</span><span class="when">by impl-2, 3 h ago · Baton asked plan-1 at once</span></span><span class="acts"><a class="btn sm" href="doc-proposal.html">Review PA-P14</a></span></div>
+    <ul class="hits"><li class="hit"><span class="where"><a href="doc.html">Guest checkout: the design</a> · <span class="n">5</span> Building it</span><p class="line">…and <mark>PA-43</mark> the order page.</p><span class="hstate"><span class="who"><span class="av av-20 agent">P1<svg class="bot"><use href="#i-agent"/></svg></span></span>in PA-P14, with section 3</span></li></ul>
+  </section>
+</main>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: Ask for an update, the dialog">
+  <p class="mock-cap"><b>Ask for an update…</b>, a person’s own way to ask, names the agent, the sections and anything to say. The agent is told on its next call and in its session-start digest, as when Baton asks; its proposal waits under Approve for the person who asked or another approver.</p>
+  <div class="screen-frame"><div class="dialog-stage">
+    <div class="dialog wide" role="dialog" aria-labelledby="ask-h">
+      <div class="dialog-head"><h2 id="ask-h">Ask for an update to 2 sections</h2><button class="btn ghost btn-icon" type="button" aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div>
+      <div class="dialog-body">
+        <p class="from">PA-D7 was answered again. These sections name it:</p>
+        <ul class="import-sec"><li><span class="n">3</span>Guest checkout: the design · Finding an order later</li><li><span class="n">2</span>Order emails: the receipt · What the receipt says</li></ul>
+        <label class="field"><span class="lbl">Agent</span><select class="select"><option>plan-1, who wrote both</option></select></label>
+        <label class="field"><span class="lbl">Anything to add</span><textarea class="textarea" rows="2" placeholder="Optional"></textarea></label>
+      </div>
+      <div class="dialog-foot"><button class="btn" type="button">Cancel</button><button class="btn primary" type="button">Ask plan-1</button></div>
+    </div>
+  </div></div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: what an agent sees, doc.refs and doc.stale">
+  <p class="mock-cap"><b>What an agent sees.</b> Before it changes a thing, an agent asks which sections name it, and its hand-off can say so. When Baton asks a document’s agent for an update, the agent is told on its next call, and at the start of a session the digest says, in one line, how many sections it is asked to update; <code>doc.stale</code> lists them, and <code>doc.read</code> returns one section with its open comments and names.</p>
+  <div class="screen-frame"><div class="page narrow term-wrap">
+<pre><span class="c">$ baton call doc.refs name=in-review</span>
+in-review (workflow state) is named in 1 section:
+  How review works · 1 The steps (version 3)
+    "Every ticket passes in-review before Done, ..."
+
+<span class="c">$ baton session start --role PA=planner</span>
+...
+docs: Baton asks you to update 2 sections (doc.stale)
+
+<span class="c">$ baton call doc.stale</span>
+Guest checkout: the design · 3 Finding an order later
+  PA-D7 answered again by lead, 1 h ago
+Guest checkout: the design · 5 Building it
+  PA-43 moved to Done by impl-2, 3 h ago
+
+<span class="c">$ baton call doc.read doc="Guest checkout: the design" section=3</span>
+version 7 · 3 Finding an order later · 2 open comments
+names: PA-D7 (decision, answered)
+...</pre>
+  </div></div>
+</section>
+</body>
+</html>

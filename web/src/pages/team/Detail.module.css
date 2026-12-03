@@ -1,0 +1,119 @@
+/* A Team row, opened, as team.html's .detail draws impl-1's (R121b): on the
+   opened row's ground, its words starting under the name, past the face. */
+.detail {
+  padding: 6px var(--space-4) 18px 58px;
+  background: var(--surface-2);
+}
+
+.faint {
+  color: var(--text-faint);
+  font-weight: 400;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+/* team.html's .detail-head: a bold word, its muted note, and at its end
+   one quiet action (Add a connection). */
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 6px 0 10px;
+  font-size: 14px;
+}
+
+.head > b {
+  font-weight: 800;
+}
+
+.note {
+  color: var(--text-muted);
+  font-size: 13.5px;
+}
+
+.add {
+  margin-left: auto;
+}
+
+/* Each workspace the member is in (team.html's .wsrow): its tile or chip,
+   its roles, then Edit and Remove at the row's end. */
+.members {
+  display: flex;
+  flex-direction: column;
+}
+
+.member {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  font-size: 14px;
+}
+
+.roles {
+  display: inline-flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.memberActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
+/* The way to the account on Server admin, 8 pixels under the workspaces:
+   a 32-pixel target with a mouse (R121c, R129) on a 22-pixel line's room. */
+.account {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  min-height: 32px;
+  margin: 3px 0 -5px;
+  font-size: 14px;
+}
+
+.asks {
+  margin: 0 0 var(--space-3);
+  padding-left: var(--space-4);
+  font-size: 14px;
+}
+
+/* A request's link: a 32-pixel target with a mouse on its line. */
+.asks a {
+  padding-block: 7px;
+}
+
+/* 44 on touch, the lines keeping their room. */
+@media (max-width: 699px), (pointer: coarse) {
+  .account {
+    min-height: 44px;
+    margin: -3px 0 -11px;
+  }
+
+  .asks a {
+    padding-block: 13px;
+  }
+}
+
+.none {
+  margin: 0 0 18px;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+@media (max-width: 699px) {
+  .detail {
+    padding: 6px var(--space-3) var(--space-4);
+  }
+}

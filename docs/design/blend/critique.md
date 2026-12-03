@@ -1,0 +1,88 @@
+# Critique of the blend: dispositions (2026-10-19)
+
+Two critics read the blend: one through the owner's request and low stress (BO), one for completeness against the app's real controls (BC). Every finding is fixed; none is declined. Measurements are by script on the pages as committed.
+
+| Id | Severity | Disposition | The fix |
+|---|---|---|---|
+| BO-01 | blocker | Fixed | Palette A keeps warm's hue at about half warm's chroma (mean 0.008 against 0.015), so warm to A, A to B and B to C are steps of about the same size (ΔE 0.014, 0.011, 0.010 in light); the overview's Palette notes show the steps. |
+| BO-02 | should | Fixed | The progress rule and the chosen option's ring use the accent as text, which holds 3:1 in every palette; A's dark fill is a deep teal under white, like B's and C's. |
+| BO-03 | should | Fixed | A's workspace tile is a warm graphite in both themes (OKLCH chroma 0.010 in light, 0.009 in dark), not a clay. |
+| BO-04 | should | Fixed | The Mock-up control sits in the page's flow at the end of each page (at the top of the overview), never over the app or above the panel's scrim. |
+| BO-05 | should | Fixed | The phone's Decide is unfilled at rest and takes the nav's fill only on its own page or under the pointer. |
+| BO-06 | should | Fixed | Unlit priority bars are drawn in `--border`, so lit and unlit differ by 5.2:1 or more in every palette and theme. |
+| BO-07 | should | Fixed | The overview and README describe the three palettes as they are, without "until". |
+| BO-08 | nit | Fixed | The control and the side-by-side panels name the palettes A · Porcelain, B · Graphite and C · Slate. |
+| BO-09 | nit | Fixed | C's light tile is deeper (OKLCH L 0.81), its key at 5.5:1. |
+| BC-01 | should | Fixed | The board is one row of columns at `--column-w` that scrolls sideways with its edges fading, drawn with the Basic workflow's eight states; the approval call says Approve moves it to approved. |
+| BC-02 | should | Fixed | The title clamps to 2 lines across the head and the summary to C4's caps with a fade and Show more; at C4's write limits at 1280 × 800 the summary ends at 690 pixels (780 with the approval call) and the side column at 528. |
+| BC-03 | should | Fixed | Keys stay whole on one line and the type gives way; a 10-character workspace key is drawn on `board-states.html`, and 17-character keys pass on every card at four sizes. |
+| BC-04 | should | Fixed | `board-states.html` draws Filter open, the narrowed toolbar, updates, lanes and an over-limit column; the overview draws the done menu, hidden cards, drag hints and the Approve confirmation, with styles for check boxes, popovers, menus and dialogs. |
+| BC-05 | should | Fixed | `decide.html` draws Decide on a desktop and `decision.html` a decision's own page; the overview says which sizes each page is drawn for. |
+| BC-06 | should | Fixed | Decide on a phone adds the Ratify tab, the Approve tab with its warning ticks, an empty tab naming where the work is, and the queue's search, Filters and Answer in a batch; the Send bar at rest and with a choice made are in the overview and on the decision's page. |
+| BC-07 | should | Fixed | Every entry has its "…" after the time; the overview draws an open question with Reply, a decision entry, a collapsed run and line, older and new entries, a cut entry with Show all and the activity's Filter open. |
+| BC-08 | should | Fixed | The ticket's composer is drawn in use with Write, Preview, the toolbar and Confidence and evidence; both composers offer the six types in the app's order, and addressees use the app's labels and groups. |
+| BC-09 | should | Fixed | The panel lists Latest activity as rows with no actions, then the link to every entry, then the composer, and its summary has the Description with its clamp and Show more. |
+| BC-10 | should | Fixed | The overview's Empty states section draws the board, a column, a new ticket, a filtered timeline, the panel, a Decide tab and Team with nothing in them; the board's wont-fix column shows "No tickets". |
+| BC-11 | should | Fixed | Below 1,100 pixels the nav folds behind Menu as the app's does; the checks at 1024 and 800 find no sideways scroll. |
+| BC-12 | should | Fixed | Each assignee is its own face and handle, wrapping rather than cut; a 40-character handle is drawn on `board-states.html`. |
+| BC-13 | should | Fixed | Connection cards have Details, one drawn open with Works from, Token expires and a live session with Revoke session, and the connection and install ids in mono; the single-workspace view is noted in the overview, as the fix allows. |
+| BC-14 | should | Fixed | The same as BO-05. |
+| BC-15 | should | Fixed | Every palette defines the four theme-preview tokens, and the overview lists them. |
+| BC-16 | nit | Fixed | The overview lists the type, space, shape and size tokens, NEW ones marked, and says the kit's radius names keep their names at new values. |
+| BC-17 | nit | Fixed | On a phone the facts come before the actions; the facts are groups with a hairline between them that is clipped at a line's start, so none ends a line. |
+| BC-18 | nit | Fixed | The Decided tab shows "on" the connection's host, the full date and the Comment label, as the app does. |
+| BC-19 | nit | Fixed | The README and overview state the palettes and each page's sizes as they are. |
+
+**Counts:** 28 findings: 1 blocker, 21 shoulds and 6 nits, all fixed, none declined. BO-05 and BC-14 are one finding seen by both critics.
+
+## The mixes of Slate and Graphite (2026-10-19)
+
+One critic read the three mixes (D Slate Teal, E Cool Graphite, F Graphite Indigo) and `mixes.html` against the owner's question, whether Slate's background with some of Graphite's colours, or another mix of the two, is better than either. Its central finding: Slate's and Graphite's greys differ by less than the 0.02 OKLab step most eyes see (mean 0.010 in light, 0.011 in dark), so on screen the five palettes were two looks, an indigo one (Slate, F) and a teal one (D, E, Graphite). Each number below was recomputed before it was acted on, and the palettes were re-measured by script after the changes.
+
+| Id | Severity | Disposition | The fix |
+|---|---|---|---|
+| M1 | blocker | Fixed | `mixes.html` and the overview say plainly that the accent is the visible difference and that F looks like Slate and D like Graphite, with each mix's share of pixels past the step on screenshots of seven pages and sizes. A mix that changes what shows was added: G, Steel, Slate with a steel blue at OKLCH hue 235, halfway between the indigo and the teal, which differs from each parent in 81 to 92% of the coloured pixels, as the parents differ from each other. The critic's other route, a Slate ground at twice its chroma, was declined on evidence: at twice Slate's tint the ground is still under the step from Slate (mean 0.009 in light, 0.008 in dark) while its chroma (0.019, 0.017) passes warm's (0.015, 0.014), which R122a asks the palettes to stay under; a ground that shows needs three to four times Slate's tint, a blue page. |
+| M2 | should | Fixed | E is gone from the palettes, every page, the switcher and `mixes.html`; G takes its place. |
+| M3 | should | Fixed | G keeps the approval tint and the answered tint apart (0.029 in light, 0.048 in dark). Graphite's own tints, which D shares, are kept, because R125 settled Graphite as drawn: Graphite's and D's notes and captions say the two are close in light (0.014) and that the words and icons tell them apart, and the ranking counts it. |
+| M4 | should | Fixed | Captions and notes say what the screen shows: F matches Slate except the dark tile and the plain-grey backlog marks, D matches Graphite with Slate's light tile, and the intro names the accent as the difference. F's palette file says the same. |
+| M5 | should | Fixed | The columns are grouped by accent under Indigo (Slate, F), Between (G) and Teal (D, Graphite). Each panel adds, on a column's well, the ready, in-progress and done marks, the approval and answered badges side by side, and an agent and a person on the well itself. Each panel keeps its own palette under every page palette, nothing scrolls sideways at 1440 or 390, and `?p=g&t=dark` sets the classes. |
+| N1 | nit | Fixed in part | D's comment and notes give the right reason: Slate's deeper squircle step holds its shape on a well at 1.17:1, where Graphite's measures 1.07:1, whatever the ground's hue. Each palette takes the squircle of the parent whose greys it has, so Slate, G and D draw the deeper step and Graphite and F Graphite's; Graphite is settled (R125); its monogram (6.8:1) and the agent's badge say who is an agent, and WCAG asks no contrast of the squircle's fill. |
+| N2 | nit | Fixed | F's comments say 3.5:1 and 6.6:1 again (3.598 and 6.698, rounded down). |
+| N3 | nit | Fixed | The overview's hero names Slate and Graphite, the three mixes and, for reference, Porcelain and warm as drawn. |
+| N4 | nit | Fixed | The composer shows the accent's edge and ring while its text box has the focus; the bar's controls keep their own ring. |
+
+D also takes Slate's light workspace tile in place of Graphite's dark one: D's premise is Slate's ground, and the tile, which carries no colour of its own, is the one part of that ground the screen shows.
+
+**Counts:** 9 findings: 1 blocker, 4 shoulds and 4 nits; 8 fixed and 1 fixed in part, none declined. One of the blocker's two suggested routes was declined on evidence.
+
+## The design round's four drawings (2026-10-20)
+
+One critic read the design round's drawings (the account page, the app bar's menus, the sent card with its Next, and rendered markdown) through the owner's request, low stress, completeness against the app's real controls on `rename-step`, and whether the owner's word "themes" finds the setting. Its verdict: accept after corrections, no blockers. Each finding was checked against the code before it was acted on, and every page was captured again by script at 1440 × 900, 1280 × 800 and 390 × 844, in Slate and Graphite, light and dark: fonts loaded in every capture, and no page scrolls sideways.
+
+| Id | Severity | Disposition | The fix |
+|---|---|---|---|
+| LD-01 | should | For the coordinator | R128 lists "written layouts for the pages the blend does not draw" among the four drawings. The plan it accepts (ruling 15; section 10, step 2) lists the sent state with its Next instead, and gives the written layouts to B4 at the contract (section 4.3). The drawings follow the plan. R128 is in the rulings record, outside this branch, so its bullet is the coordinator's to correct: "the sent state with its Next", the written layouts staying with B4. |
+| LD-02 | should | Fixed; R128's sentence for the coordinator | Confirmed: `markdown.ts` sets only `target` and `rel` on a link, and `Markdown.module.css` draws a mark only before an image link (▣). So no link in a ticket's text has a ↗ today. The overview now says a link in a ticket's text shows as it does today, with no host after it and no mark (plan ruling 9). R128's "keep the external-link mark they already have" rests on the same premise; the coordinator corrects it to "unchanged (ruling 9)", or rules the mark in as new scope. |
+| LD-03 | should | Fixed | The context sample sits inside a decision card's context box (`.dcard .why .why-body`), and `.why-body .prose` gives inline code, a code block, a quote and a table's head `--surface`, a step apart from the box's `--surface-2`, in every palette and theme. |
+| LD-04 | should | Fixed | A second sample, drawn as a ticket's description: strong, emphasis and struck words; a decision key (a button, in mono, with the accent's dashed underline); a check list's read-only marks, the done one tinted with the accent's check, never filled, so a list of done items never reads as a row of lights; an ordered list; a rule; a centred column; a bare address and an image link as ticket text shows them. The context sample gains an image link and a bare address, each showing its host once, and a private range's "only on its local network". A third sample draws the compact description in its six lines, a heading as a line of strong text. The note records that a heading's role follows its level in the text, since the app moves a text's headings under the page's own (a context's `#` becomes an `h3`). |
+| LD-05 | should | Fixed | The account page draws the app's three groups: Waiting for you to confirm (one row cut to its budget, "in PA, PB and 3 more", with "+3 more" where Confirm would be), Not enrolled yet (one row with Confirm, in `connectionStatus`'s words) and Confirmed. "+3 more" is drawn as the app has it, `ShowWhole`'s small ghost button with its words for a screen reader, not a link button. |
+| LD-06 | should | Fixed | The Keyboard section's second line is cut: the switch has its one line, as section 2.4 gives it. |
+| LD-07 | should | Fixed | The off figure's caption and the overview's Settings and toasts row say that every single-key hint hides while the switch is off (C, E, M, ? in Menu, and "(?)" in the help button's name), and that hints with ⌘ or Ctrl, such as ⌘ Enter, stay; the Menu note says Keyboard shortcuts keeps its row and loses its ?. The shortcuts help with them off is drawn: "Single-key shortcuts are off. Turn them on in Your account.", then only the keys that still work. |
+| LD-08 | nit | Fixed | A note beside the sent view in `decision.html` gives its structure in the app (the question an `h1`, Answers and Facts `h2`s, banner and main, navs named Main and Breadcrumb) and its capture: the element `.mock-view .screen-frame`, with the page's own sticky bar (`body > .appbar`) hidden. The structure inventory's per-page ignore list takes that mapping. Captured so at every size, the bar no longer paints over the frame. |
+| LD-09 | nit | Fixed | The account button is `aria-label="lead, account menu"` with `aria-expanded="false"`, its initial hidden from the name, on every blend page. |
+| LD-10 | nit | Fixed | The menu item's second line reads "Settings: themes, shortcuts, name and password", in the account menu and in both Menu drawings; Appearance's line reads "Themes: dark or light, …", in the cards' order. |
+| LD-11 | nit | Fixed | Each preview carries the accent where the app puts it: the app bar's filled count, a card a decision holds (its edge in the accent's tint) and a wider fill. Between Slate dark and Graphite dark previews, the share of pixels that differ visibly rose from 2.8% to 4.4%. |
+| LD-12 | nit | Fixed | Other states lists all four of the page's toasts word for word, each setting by its shown name ("Theme: Light. …"); draws the info and error tones (an error on the danger's soft edge, read as an alert) and a phone's newest toast with its count of the others; and draws a refused change, Slate back and the kit's danger notice at the top of Appearance. The toast's close is named Dismiss, as the app's is. |
+| LD-13 | nit | Fixed | The Menu note says it also closes when focus leaves it, so it never covers what the focus lands on (WCAG 2.4.11). |
+| LD-14 | nit | Fixed | The switcher's list puts its rows on a subgrid: a column of tiles as wide as the widest key, so every name starts at one x and a ten-character key stays whole. |
+| LD-15 | nit | Fixed | Each radio is named by its card's name (`aria-labelledby`) and described by its line; the password hint sits outside its label and describes the field; the mock-up's script flips the switch's On and Off. An aria snapshot reads "Slate (default)", "New password" and "Single-key shortcuts". |
+
+**The plan's corrections** (section 10, step 2), made in this round:
+
+- **The "Theme previews" row (ruling 5).** The overview's row now says the four `--preview-*` tokens are the mock-ups' own: nothing draws from them, the app's palettes do not carry them, and each preview is a scoped palette. The tokens stay in the seven palette files, as ruling 5 chose, and the comment above them in each file says the same. Removing them from all seven, ruling 5's alternative, stays open.
+- **"Beside Inter's" (ruling 6).** The overview says Nunito Sans and JetBrains Mono are the app's only fonts, and that Inter, which nothing in the blend uses, leaves the app. The bullet above it, which put one palette's blocks in `theme.css`, now describes section 2.1's two generated palette files.
+- **The two mouse targets (section 4.1).** `.more` and `.link-btn` are 32 pixels high with a mouse, each with negative margins so the text keeps its line: full-page captures of the ticket, the board's states and the peek at 1280 and 390 are pixel-identical before and after. On a phone a link button is also 44 pixels wide, and a decision's key in a ticket's Decisions panel 44 wide, which closes the overview's remaining touch targets under 44 except two links inside a line of text.
+
+**Noticed, for the coordinator.** A target check at 1440 and 1280 still finds links that stand in a line under 32 pixels with a mouse: the crumbs (22), keys (22), a decision's evidence link (20) and the ticket's side-column links (22). Section 4.1 names only `.more` and `.link-btn`, so they are left as drawn. If R121c's 32 pixels applies to them too, the same negative-margin rule serves. Separately, on `rename-step`, `MyConnections` puts a revoked connection that was never confirmed in Confirmed, where its row offers Confirm, and lists none that was confirmed and then revoked. Nothing here draws a revoked row.
+
+**Counts:** 15 findings: no blocker, 7 shoulds and 8 nits. 14 fixed, LD-02's ruling sentence among them going to the coordinator, and LD-01 for the coordinator; none declined. The plan's three corrections are made.

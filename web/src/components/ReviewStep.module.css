@@ -1,0 +1,432 @@
+/*
+ * The review step, as ticket-2c.html's review frames draw it (2c's section
+ * of blend.css): a sheet 560 wide over the page it opened from, at the
+ * panel's width in the panel's place; the work in sections; its bar at the
+ * foot, the one primary at the end.
+ */
+
+/* The sheet's own width (.sheet.review), and in the panel's place, the panel's. */
+.sheet {
+  width: min(560px, 100vw);
+}
+
+.inPeek {
+  width: min(var(--peek-w), 100vw);
+}
+
+/* The head's first line: the ticket one tap away, and its workspace (.rv-kick). */
+.kick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+  min-width: 0;
+}
+
+.openFull {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 750;
+  text-decoration: none;
+}
+
+.openFull:hover {
+  text-decoration: underline;
+}
+
+@media (pointer: fine) {
+  .openFull {
+    min-height: 32px;
+    margin-block: -4px;
+  }
+}
+
+@media (max-width: 699px), (pointer: coarse) {
+  .openFull {
+    min-height: 44px;
+    margin-block: -10px;
+  }
+}
+
+.ws {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 650;
+  color: var(--text-muted);
+}
+
+.body {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.what {
+  margin: 0;
+  font-size: 15px;
+  line-height: 22px;
+}
+
+/* A section of the work (.rv-sec): its heading in the muted 13 / 800, then its box. */
+.sec {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 800;
+  letter-spacing: 0;
+  color: var(--text-muted);
+}
+
+.dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 14px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.dlRow {
+  display: contents;
+}
+
+.dl dt {
+  color: var(--text-muted);
+  font-weight: 650;
+}
+
+.dl dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A table field's rows: a list, each row apart. */
+.rows {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mono {
+  font-family: var(--mono);
+  font-size: 12.5px;
+}
+
+.box {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.box p {
+  margin: 0;
+}
+
+.by {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+/* An open finding, edged in the warning's tone (.rv-find). */
+.find {
+  display: grid;
+  gap: 4px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--warning);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.findHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.links {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.links li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  font-weight: 750;
+}
+
+@media (max-width: 699px), (pointer: coarse) {
+  .link {
+    min-height: 44px;
+  }
+}
+
+.where {
+  font-family: var(--mono);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.none {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.none > svg {
+  color: var(--success);
+}
+
+.muted {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+/* What else holds the move: one line a wait. */
+.waits {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.wait {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  padding: 8px 14px;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.wait + .wait {
+  border-top: 1px solid var(--border);
+}
+
+.kind {
+  font-size: 13px;
+  font-weight: 750;
+  color: var(--text-muted);
+}
+
+.key {
+  position: relative;
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.key::before {
+  content: '';
+  position: absolute;
+  inset: -6px -2px;
+}
+
+.target {
+  font-weight: 700;
+}
+
+/* The bar (.sendbar): the reason field when rejecting, the held line, then
+   what the primary does and the buttons, the one primary last. */
+.bar {
+  display: grid;
+  flex: 1 1 100%;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.held {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--warning-edge);
+  border-radius: var(--radius);
+  background: var(--warning-bg);
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text);
+}
+
+.held > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--warning);
+}
+
+.held p {
+  margin: 0;
+}
+
+.reason {
+  display: grid;
+  gap: 6px;
+}
+
+.label {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.textarea {
+  width: 100%;
+  min-height: 72px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  resize: vertical;
+}
+
+.textarea:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.hint {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-muted);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.sendText {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+.sendText b {
+  display: block;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 850;
+}
+
+.sendText span {
+  display: block;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* After the move (.rv-done): what was done, Next, the way back. */
+.done {
+  display: grid;
+  gap: 12px;
+}
+
+.sentLine {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 700;
+}
+
+.sentLine > svg {
+  margin-top: 4px;
+  color: var(--success);
+}
+
+.sentLine:focus-visible {
+  outline-offset: 4px;
+}
+
+.sentNext {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.next {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.nextLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.back {
+  justify-self: start;
+  font-weight: 750;
+}
+
+.end {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-muted);
+}

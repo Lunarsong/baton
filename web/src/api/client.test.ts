@@ -1,0 +1,182 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError, busyDelays, call, isAbort, makeClient, onRefusal, setCSRFToken, setUnauthenticatedHandler, toProblem } from './client'
+
+function recorder(status = 200, body: unknown = {}) {
+  const seen: Request[] = []
+  const fetch = async (r: Request) => {
+    seen.push(r)
+    const headers = { 'Content-Type': status < 400 ? 'application/json' : 'application/problem+json' }
+    return new Response(JSON.stringify(body), { status, headers })
+  }
+  return { seen, client: makeClient({ baseUrl: 'http://baton.test', fetch }) }
+}
+
+afterEach(() => {
+  setCSRFToken('')
+  setUnauthenticatedHandler(() => {})
+})
+
+describe('request headers (ui_csrf_header, ui_client_header)', () => {
+  it('sends Baton-Client on every request', async () => {
+    const { seen, client } = recorder()
+    await client.GET('/v1/workspaces')
+    expect(seen[0].headers.get('Baton-Client')).toBe('web')
+  })
+  it('sends the CSRF token on a cookie write, not on a read', async () => {
+    setCSRFToken('csrf-abc')
+    const { seen, client } = recorder()
+    await client.GET('/v1/workspaces')
+    await client.POST('/v1/workspaces/{ws}/tickets', { params: { path: { ws: 'PA' } }, body: { title: 'Checkout flow' } })
+    expect(seen[0].headers.get('X-CSRF-Token')).toBeNull()
+    expect(seen[1].headers.get('X-CSRF-Token')).toBe('csrf-abc')
+  })
+  it('sends no CSRF token beside a bearer link', async () => {
+    setCSRFToken('csrf-abc')
+    const { seen, client } = recorder()
+    await client.POST('/v1/setup', { headers: { Authorization: 'Bearer bt_link' }, body: { handle: 'lead', password: 'x'.repeat(12), workspace_key: 'STU', workspace_name: 'Studio' } })
+    expect(seen[0].headers.get('X-CSRF-Token')).toBeNull()
+  })
+})
+
+describe('call (ui_unauth_redirect)', () => {
+  it('opens the sign-in page on a 401', async () => {
+    const { client } = recorder(401, { status: 401, code: 'session_ended', detail: 'Your session ended.', fix: 'Sign in again.', retryable: false, end_reason: 'unseen' })
+    let seen = ''
+    setUnauthenticatedHandler((p) => (seen = p.code))
+    await expect(call(() => client.GET('/v1/workspaces'))).rejects.toBeInstanceOf(ApiError)
+    expect(seen).toBe('session_ended')
+  })
+  it('leaves a 401 to the page when asked', async () => {
+    const { client } = recorder(401, { status: 401, code: 'unauthenticated', detail: 'Wrong handle or password.', fix: '', retryable: false })
+    let called = false
+    setUnauthenticatedHandler(() => (called = true))
+    const err = await call(() => client.POST('/v1/auth/login', { body: { handle: 'lead', password: 'nope' } }), { allow401: true }).catch((e) => e)
+    expect(err).toBeInstanceOf(ApiError)
+    expect((err as ApiError).code).toBe('unauthenticated')
+    expect(called).toBe(false)
+  })
+  it('returns the data of a success', async () => {
+    const { client } = recorder(200, { workspaces: [{ key: 'PA', name: 'Project A', open_tickets: 6 }] })
+    const data = await call(() => client.GET('/v1/workspaces'))
+    expect(data.workspaces?.[0].key).toBe('PA')
+  })
+})
+
+/** A server that answers busy n times (or always, n < 0), then the workspaces. */
+function busyServer(n: number) {
+  const seen: Request[] = []
+  const busy = {
+    status: 503,
+    code: 'busy',
+    detail: 'workspace.list ran past the server’s read limit; nothing was changed.',
+    fix: 'Retry in a moment. If reads keep running past it, raise the read limit (5 s) with baton serve’s --read-timeout.',
+    retryable: true,
+    retry_after_ms: 250,
+  }
+  const fetch = async (r: Request) => {
+    seen.push(r)
+    if (n < 0 || seen.length <= n) return new Response(JSON.stringify(busy), { status: 503, headers: { 'Content-Type': 'application/problem+json' } })
+    return new Response(JSON.stringify({ workspaces: [{ key: 'PA', name: 'Project A', open_tickets: 6 }] }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+  }
+  return { seen, client: makeClient({ baseUrl: 'http://baton.test', fetch }) }
+}
+
+describe('call retries a busy read (ui_busy_retry)', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+
+  it('sends a busy read again after its retry_after, then with back-off, and returns the answer', async () => {
+    const { seen, client } = busyServer(2)
+    const heard: string[] = []
+    const stop = onRefusal((p) => heard.push(p.code))
+    const read = call(() => client.GET('/v1/workspaces'))
+    await vi.advanceTimersByTimeAsync(249)
+    expect(seen).toHaveLength(1)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(seen).toHaveLength(2)
+    await vi.advanceTimersByTimeAsync(2499)
+    expect(seen).toHaveLength(2)
+    await vi.advanceTimersByTimeAsync(1)
+    const data = await read
+    expect(seen).toHaveLength(3)
+    expect(data.workspaces?.[0].key).toBe('PA')
+    // The page heard no refusal while the read was retried.
+    expect(heard).toEqual([])
+    stop()
+  })
+  it('gives up after three retries within ten seconds, in plain words with no serve flag', async () => {
+    const { seen, client } = busyServer(-1)
+    const read = call(() => client.GET('/v1/workspaces')).catch((e) => e)
+    await vi.advanceTimersByTimeAsync(10_000)
+    const err = (await read) as ApiError
+    expect(seen).toHaveLength(4)
+    expect(err).toBeInstanceOf(ApiError)
+    expect(err.problem).toMatchObject({ status: 503, code: 'busy', retryable: true, tries: 3 })
+    expect(err.problem.detail).toBe('Baton is slow because this computer is busy. It tried again three times.')
+    expect(err.problem.fix).toBe('Try again in a moment.')
+  })
+  it('never sends a write again without the person', async () => {
+    const { seen, client } = busyServer(-1)
+    const err = (await call(() => client.POST('/v1/workspaces/{ws}/tickets', { params: { path: { ws: 'PA' } }, body: { title: 'Checkout flow' } })).catch((e) => e)) as ApiError
+    expect(seen).toHaveLength(1)
+    expect(err.problem.detail).toContain('read limit')
+  })
+  it('leaves a read with a wait (the live feed) to its own back-off', async () => {
+    const { seen, client } = busyServer(-1)
+    const err = await call(() => client.GET('/v1/events', { params: { query: { after: '0', wait: 25 } } })).catch((e) => e)
+    expect(err).toBeInstanceOf(ApiError)
+    expect(seen).toHaveLength(1)
+  })
+  it('sends a one-shot read with wait=0 (a history, the arc’s moves) again quietly', async () => {
+    const { seen, client } = busyServer(1)
+    const read = call(() => client.GET('/v1/events', { params: { query: { after: '0', wait: 0 } } }))
+    await vi.advanceTimersByTimeAsync(250)
+    await read
+    expect(seen).toHaveLength(2)
+  })
+  it('leaves a live feed’s read to its own back-off, its catch-up read with wait=0 too', async () => {
+    const { seen, client } = busyServer(-1)
+    const read = call(() => client.GET('/v1/events', { params: { query: { after: '0', wait: 0 } } }), { feed: true }).catch((e) => e)
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(await read).toBeInstanceOf(ApiError)
+    expect(seen).toHaveLength(1)
+  })
+  it('stops waiting when the read is stopped', async () => {
+    const { seen, client } = busyServer(-1)
+    const ctl = new AbortController()
+    const read = call(() => client.GET('/v1/workspaces', { signal: ctl.signal })).catch((e) => e)
+    await vi.advanceTimersByTimeAsync(100)
+    ctl.abort()
+    expect(isAbort(await read)).toBe(true)
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(seen).toHaveLength(1)
+  })
+  it('waits ten seconds at most in all', () => {
+    for (const ra of [undefined, 0, 250, 60_000]) expect(busyDelays(ra).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(10_000)
+  })
+})
+
+describe('toProblem', () => {
+  it('reads a problem document', () => {
+    const p = toProblem({ status: 409, code: 'version_conflict', detail: 'Stale.', fix: 'Reload.', retryable: false }, new Response(null, { status: 409 }))
+    expect(p.code).toBe('version_conflict')
+  })
+  it('makes one from a bare status', () => {
+    const p = toProblem('', new Response(null, { status: 502, statusText: 'Bad Gateway' }))
+    expect(p).toMatchObject({ status: 502, code: 'internal' })
+    expect(p.fix).not.toBe('')
+  })
+})
+
+describe('onRefusal', () => {
+  it('hears each refusal call() throws, until stopped', async () => {
+    const heard: string[] = []
+    const stop = onRefusal((p) => heard.push(p.code))
+    const { client } = recorder(409, { status: 409, code: 'workspace_archived', detail: 'The workspace PA is archived.', fix: '', retryable: false })
+    await expect(call(() => client.POST('/v1/workspaces/{ws}/tickets', { params: { path: { ws: 'PA' } }, body: { title: 'Checkout flow' } }))).rejects.toBeInstanceOf(ApiError)
+    expect(heard).toEqual(['workspace_archived'])
+    stop()
+    await expect(call(() => client.GET('/v1/workspaces'))).rejects.toBeInstanceOf(ApiError)
+    expect(heard).toEqual(['workspace_archived'])
+  })
+})

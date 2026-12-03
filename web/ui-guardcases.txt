@@ -1,0 +1,534 @@
+# Guard cases for the web UI's unit tests (plan section 9's guard pattern).
+# npm run guard-check (scripts/guard-check.mjs) runs them; the Go packages'
+# cases live in each package's guardcases.txt.
+#
+# EXPECT GUARDS FILE TEST
+
+# The API client: X-CSRF-Token on cookie writes, Baton-Client on every request,
+# and a 401 opens the sign-in page.
+fail ui_csrf_header src/api/client.test.ts request headers (ui_csrf_header, ui_client_header) > sends the CSRF token on a cookie write, not on a read
+fail ui_client_header src/api/client.test.ts request headers (ui_csrf_header, ui_client_header) > sends Baton-Client on every request
+fail ui_unauth_redirect src/api/client.test.ts call (ui_unauth_redirect) > opens the sign-in page on a 401
+# A read that answers 503 busy is sent again quietly, three times, before the
+# page sees an error in plain words (R394).
+fail ui_busy_retry src/api/client.test.ts call retries a busy read (ui_busy_retry) > sends a busy read again after its retry_after, then with back-off, and returns the answer
+fail ui_busy_retry src/api/client.test.ts call retries a busy read (ui_busy_retry) > gives up after three retries within ten seconds, in plain words with no serve flag
+fail ui_busy_retry src/api/client.test.ts call retries a busy read (ui_busy_retry) > sends a one-shot read with wait=0 (a history, the arc’s moves) again quietly
+
+# The board: a drag highlights only the columns the config's edges allow;
+# live updates change cards in place and hold reorders behind "n updates";
+# a card in several lanes counts once.
+fail ui_allowed_targets src/lib/workflow.test.ts allowedTargets (ui_allowed_targets)
+fail ui_live_no_reorder src/lib/board.test.ts merge (ui_live_no_reorder)
+fail ui_lane_count_once src/lib/lanes.test.ts buildLanes (ui_lane_count_once)
+
+# A live list (the Dashboard, the Decisions queue, a ticket's stream) shows new rows at
+# once when nothing would move under the pointer: no rows shown, the tab
+# hidden since the last read, or neither the pointer nor the focus in the
+# list and no row's action in flight (R175).
+fail ui_news_at_once src/lib/atOnce.test.ts showAtOnce (ui_news_at_once)
+
+# The missing-fields dialog asks for exactly the fields the refusal names.
+fail ui_missing_fields_exact src/lib/workflow.test.ts missingFields (ui_missing_fields_exact)
+
+# Shortcuts are suspended while a text field has focus.
+fail ui_shortcuts_suspended src/lib/keys.test.ts KeyReader (ui_shortcuts_suspended) > suspends shortcuts while a text field has focus
+
+# Single-key shortcuts are the account's setting (R121c's R1-35): turned off,
+# no single key acts.
+fail ui_shortcuts_off src/lib/shortcuts.test.tsx single-key shortcuts turned off (ui_shortcuts_off) > runs no single-key action
+
+# The account page's connections: a revoked one is listed under Revoked
+# only, never under Confirmed and never offered for confirmation.
+fail ui_my_connections_grouped src/lib/myConnections.test.ts myConnectionGroups (ui_my_connections_grouped)
+
+# Enter on a focused link or button is the element's own (WCAG 2.1.1): it
+# opens the selected card or row only from the page itself.
+fail ui_enter_native src/lib/keys.test.ts Enter on a link or button (ui_enter_native) > leaves Enter to a focused link, button, disclosure or control
+
+# A version conflict says who changed the object.
+fail ui_conflict_names_actor src/lib/problem.test.ts conflictText (ui_conflict_names_actor)
+
+# The user's own move shows at once, while others' wait behind "n updates".
+fail ui_own_move_applies src/lib/board.test.ts applyKeys (ui_own_move_applies) > shows the user's own move at once and holds everyone else's
+
+# The live feed's first read, and the first after a failure, answer at once.
+fail ui_feed_live_at_once src/lib/feed.test.ts Feed (ui_feed_live_at_once) > answers at once until caught up, so the mark says live without waiting out a long-poll
+
+# Leaving the page stops the live feed's long-poll through its own abort.
+fail ui_feed_pagehide src/lib/feed.test.ts stopOnPageHide (ui_feed_pagehide) > stops the feed, and its long-poll, when the page is left
+
+# The live feed resumes from its cursor after a failed read.
+fail ui_feed_resume src/lib/feed.test.ts Feed (ui_feed_resume) > hands on each event once, in order, and resumes from its cursor after a failure
+
+# The board's move picker does not list required fields the ticket may
+# already have (the server's next_transitions replace the config's targets).
+fail ui_board_needs_server src/lib/workflow.test.ts configTargets (ui_board_needs_server)
+
+# A table field's columns show in the config's order, not the stored rows'
+# sorted key order.
+fail ui_table_column_order src/lib/workflow.test.ts tableColumns (ui_table_column_order)
+
+# The member dialog offers an agent only access agent, and a human never
+# agent, so adding an agent is not refused for its access first.
+fail ui_access_by_kind src/lib/members.test.ts accessChoices (ui_access_by_kind)
+
+# The invitation and reset pages read the handle a link names after its
+# token, and say it.
+fail ui_link_handle src/lib/links.test.ts parseLinkFragment (ui_link_handle)
+
+# Messages use words, not raw event types, guard ids or operation names.
+fail ui_plain_words src/lib/problem.test.ts plain words (ui_plain_words)
+fail ui_plain_words src/pages/docs/refusalWords.test.ts the document page's refusal words > reads an arc as a project
+fail ui_plain_words src/pages/docs/refusalWords.test.ts the proposal page's refusal words > a refused approval's body reads
+fail ui_plain_words src/pages/arcs/FocusVersions.test.tsx says Now holds 3 projects
+fail ui_plain_words src/pages/board/SaveViewRefused.test.tsx says the server's arc as a project
+
+# The page's first paint uses the look last shown in this browser.
+fail ui_look_cached src/lib/look.test.ts applyLook and rememberedLook (ui_look_cached)
+
+# A refused theme, palette or switch on the account page reads the account
+# again: the page shows and remembers the look stored now, and the next
+# choice is sent against the account's version now.
+fail ui_settings_reread src/pages/Me.test.tsx the account page: Appearance > reads the account again after a refusal (ui_settings_reread)
+
+# Slice 1 ruling R14: a list page stops at its byte budget too, so a page
+# that shows a whole list follows next_cursor to the last page.
+fail ui_all_pages src/lib/pages.test.ts allPages (ui_all_pages) > follows next_cursor to the last page
+
+# Slice 1 ruling R14: a sign-in's answer lists only the memberships that fit
+# 1 KB, so the session fetches every one from auth.session.
+fail ui_whole_memberships src/lib/pages.test.ts membershipsCut (ui_whole_memberships)
+
+# Follow-up review (finding budgets-06): a config_invalid refusal cut to its
+# envelope is titled with every problem it counts, not only those it lists;
+# the page then lists every one from config.validate.
+fail ui_true_count src/lib/problem.test.ts problemCount (ui_true_count)
+
+# Follow-up review (finding budgets-07): the missing-fields dialog of a
+# refusal cut to its envelope asks for every field the move needs, from
+# ticket.get's next_transitions.
+fail ui_needs_when_cut src/lib/workflow.test.ts needsFromNext (ui_needs_when_cut)
+
+# Follow-up review (finding budgets-09): a list allPages stops after 50 pages
+# keeps its cursor, and the page says how many it shows of the total.
+fail ui_list_shortfall src/lib/pages.test.ts a list cut short (ui_list_shortfall)
+
+# Slice 2a (plan section 6; its ruling 13; coordinator ruling R38): markdown
+# shows raw HTML as text, links only http and https addresses, opening each
+# in a new tab with rel="noopener noreferrer nofollow", and never loads an
+# image of another address, which becomes the link "image: alt (host)". The
+# allow-list sanitiser is a second layer: each layer is tested alone, then
+# both. Slice 4 (ruling 34): an attachment: image is a picture only when its
+# read's refs list it, and shows as typed otherwise.
+fail ui_md_no_html src/lib/markdown.test.ts renderRaw (ui_md_no_html)
+fail ui_md_link_schemes src/lib/markdown.test.ts renderRaw (ui_md_link_schemes) > makes no link of an address that is not http or https
+fail ui_md_link_rel src/lib/markdown.test.ts renderRaw (ui_md_link_rel)
+fail ui_md_image_link src/lib/markdown.test.ts renderRaw (ui_md_image_link) > turns an image into the link
+fail ui_md_sanitize src/lib/markdown.test.ts sanitize (ui_md_sanitize)
+fail ui_md_link_schemes,ui_md_sanitize src/lib/markdown.test.ts renderMarkdown (both layers) > refuses every hostile link, image and tag
+fail ui_md_image_link,ui_md_sanitize src/lib/markdown.test.ts renderMarkdown (both layers) > refuses every hostile link, image and tag
+fail ui_md_attachment_only src/lib/markdownRefs.test.ts renderMarkdown (ui_md_attachment_only)
+
+# A field's text (BAT-33): each http or https address a link in a new tab,
+# by the markdown renderer's own schemes and rel; every other scheme text.
+fail ui_field_links src/ui/FieldText.test.tsx FieldText (ui_field_links) > links each http or https address
+fail ui_field_links src/ui/FieldText.test.tsx FieldText (ui_field_links) > keeps trailing
+fail ui_md_link_rel src/ui/FieldText.test.tsx FieldText (ui_field_links) > links each http or https address
+fail ui_md_link_schemes src/ui/FieldText.test.tsx FieldText (ui_md_link_schemes)
+
+# Slice 2a plan section 6: a summary save names only the fields the user
+# changed (a new status carrying its tag and evidence along), and Reload
+# after a conflict keeps the draft of every field the user changed.
+fail ui_summary_only_changed src/lib/summary.test.ts summaryPatch (ui_summary_only_changed) > sends only the fields the user changed
+fail ui_summary_reload_keeps_draft src/lib/summary.test.ts rebase (ui_summary_reload_keeps_draft)
+
+# Slice 2a plan ruling 11 (I19): a verified tag without evidence shows the
+# fix in the form before anything is sent, on the summary and on entries.
+fail ui_verified_needs_evidence src/lib/summary.test.ts checkDraft (ui_verified_needs_evidence)
+
+# The independent review of slice 2a: No tag on a tagged status clears the
+# tag (status_confidence "none"), instead of sending nothing.
+fail ui_summary_clear_tag src/lib/summary.test.ts summaryPatch (ui_summary_clear_tag) > sends none when the user takes the tag off a status it keeps
+fail ui_verified_needs_evidence src/lib/entries.test.ts checkEntry (ui_verified_needs_evidence)
+
+# Slice 2a plan section 6: the stream groups runs of three or more
+# collapsed entries; an entry is sent with its own type's fields only; an
+# entry's menu offers a move only to those its who_can names.
+fail ui_collapsed_runs src/lib/entries.test.ts groupStream (ui_collapsed_runs)
+fail ui_entry_type_fields src/lib/entries.test.ts appendBody (ui_entry_type_fields)
+fail ui_entry_moves_allowed src/lib/entries.test.ts mayMake (ui_entry_moves_allowed)
+# The independent review of slice 2a: an entry's move form offers only the
+# entries the server accepts for the move.
+fail ui_entry_move_candidates src/lib/entries.test.ts moveCandidates (ui_entry_move_candidates)
+
+# Slice 2a plan section 4: a move refused for a required summary field
+# (Basic's summary.goal into ready) asks for it in the missing-fields
+# dialog and sends it as the move's summary edit.
+fail ui_move_summary_fields src/lib/workflow.test.ts missingFields (ui_move_summary_fields)
+
+# The owner's report F3 and R121b: the ticket's activity is a
+# timeline, oldest first, each answer an item of its own; an answered
+# question with its answer loaded stays whole and leads to it.
+fail ui_thread_answers src/lib/entries.test.ts timeline (ui_thread_answers; R121b)
+
+# R209 item 1: the composer starts as an answer only to an open question
+# that asks the writer, never to the writer's own.
+fail ui_answer_to_me src/lib/entries.test.ts questionsToMe (ui_answer_to_me)
+
+# Slice 2b plan section 6 (design 9; appendix C5): a card marks the
+# recommendation but never chooses it; an answer's words, comment and
+# reasoning are sent byte for byte (I13); Send waits 10 s, and undo stops
+# it; only the browser tests' hook shortens that window, never lengthens it
+# (ruling R47).
+fail ui_no_preselect src/lib/decisions.test.ts newDraft (ui_no_preselect)
+fail ui_answer_verbatim src/lib/decisions.test.ts answerBody (ui_answer_verbatim)
+fail ui_undo_window src/lib/decisions.test.ts PendingSend (ui_undo_window)
+fail ui_undo_hook_bound src/lib/decisions.test.ts undoWindowMs (ui_undo_hook_bound)
+
+# Decide lists the overdue first, then by the work held up (appendix C5).
+fail ui_overdue_first src/lib/decisions.test.ts orderQueue (ui_overdue_first)
+
+# Decide keeps its tab once a card is open or a batch is on screen, so a
+# card just sent stays with its Next (ruling R107; the owner's next-card
+# flow, R127).
+fail ui_tab_kept_once_engaged src/lib/decisions.test.ts Decide’s tabs (ruling R107) > the tab after a read (ruling R107; ui_tab_kept_once_engaged) > keeps the tab once a card is open or a batch is on screen, so a sent card keeps its Next
+
+# On a phone a card sent as its tab's last keeps the search and Filters
+# under it and its Next, as decision-phone.html's second screen draws them;
+# only a tab with no card open shows its empty state.
+fail ui_sent_card_keeps_tools src/lib/decisions.test.ts Decide’s tabs (ruling R107) > the empty state on a phone (decision-phone.html; ui_sent_card_keeps_tools) > does not show while a card sent as the tab’s last stays open, so the search and Filters stay under it
+
+# A lint refusal marks each match in the words the user wrote, at code-point
+# offsets, and keeps the draft (I13; appendix D4).
+fail ui_lint_highlight src/lib/decisions.test.ts lintSegments (ui_lint_highlight)
+fail ui_lint_code_points src/lib/decisions.test.ts lintSegments (ui_lint_code_points)
+
+# A card whose decision was amended or answered since it was read cannot be
+# sent until read again (appendix C5); a batch's results go to their cards
+# by index (ruling R45).
+fail ui_amended_disables_send src/lib/decisions.test.ts sendBlocked (ui_amended_disables_send)
+fail ui_batch_by_index src/lib/decisions.test.ts resultsByCard (ui_batch_by_index)
+
+# Each action on a decision is offered only to those allowed; reclassify and
+# amend offer only stricter kinds (appendix A6); the raise form says the
+# earliest deadline a kind allows; the ticket's decisions block keeps its
+# cap of 3 (appendix C4).
+fail ui_decision_actions_allowed src/lib/decisions.test.ts decisionActions (ui_decision_actions_allowed)
+fail ui_kind_stricter_only src/lib/decisions.test.ts stricterKinds (ui_kind_stricter_only)
+fail ui_earliest_deadline src/lib/decisions.test.ts deadlineProblem (ui_earliest_deadline)
+fail ui_decision_block_cap src/lib/decisions.test.ts blockRows (ui_decision_block_cap)
+
+# A decision card's keys are suspended while the comment box has focus.
+fail ui_shortcuts_suspended src/lib/keys.test.ts KeyReader (ui_shortcuts_suspended) > suspends a decision card's keys while the comment box has focus
+
+# Appendix C4 (slice 2b): a decision key in a summary or an entry opens its
+# answer in place.
+fail ui_decision_keys_inline src/lib/decisionKeys.test.ts linkDecisionKeys (ui_decision_keys_inline)
+
+# The slice 2b review: a lint match inside another still has its fix
+# listed (r-15); an answered decision says its delegation was taken back
+# (r-16).
+fail ui_lint_every_fix src/lib/decisions.test.ts lintFixes (ui_lint_every_fix)
+fail ui_delegation_taken_back src/lib/decisions.test.ts delegationText (ui_delegation_taken_back)
+
+# The slice 2b follow-up (plan section 6; ruling R52): the one markdown
+# editor only inserts marks, never changing a character it did not insert,
+# and pressing an action again takes back only its own marks; every field
+# the API calls markdown renders the shared editor with its toolbar; a check
+# list's [ ] and [x] are read-only marks, never an input.
+fail ui_editor_insert_only src/lib/editor.test.ts runAction (ui_editor_insert_only)
+fail ui_editor_reuse src/ui/MarkdownEditor.test.tsx MarkdownEditor (ui_editor_reuse)
+fail ui_md_task_no_input src/lib/markdown.test.ts renderMarkdown (ui_md_task_no_input)
+
+# Approving what agents ask for (follow-up plan, sections 4 and 6; R53,
+# R54): decide starts unticked; the card asks for the ticks of what is
+# granted; the code the device shows is always sent, a prefilled one with
+# its tick; a card that lists only some workspaces never narrows the rest
+# away; a proposal is approved with its stored body, verbatim; a setting
+# switch changes that setting alone; revoking a grant starts with its
+# cascade ticked.
+fail ui_decide_unticked src/lib/approvals.test.ts initialGrant (ui_decide_unticked)
+fail ui_approve_ticks src/lib/approvals.test.ts warnings (ui_approve_ticks)
+fail ui_user_code_typed src/lib/approvals.test.ts approveBody (ui_user_code_typed)
+fail ui_request_cut_workspaces src/lib/approvals.test.ts approveBody (ui_request_cut_workspaces)
+fail ui_proposal_body_verbatim src/lib/approvals.test.ts approvalRequest (ui_proposal_body_verbatim)
+fail ui_setting_alone src/lib/approvals.test.ts withSetting (ui_setting_alone)
+fail ui_revoke_cascade src/lib/approvals.test.ts revokeDefaults (ui_revoke_cascade)
+fail ui_request_note_plain src/pages/approve/RequestCard.test.tsx RequestCard (ui_request_note_plain)
+
+# Finding r-35: the card checks the approver's authority before Send.
+fail ui_approver_authority src/lib/approvals.test.ts approverProblem: the approver's authority on the card (finding r-35)
+
+# Ruling R281: the web offers Approve on a proposal only when its
+# may_approve, the server's whole rule for the caller, is true.
+fail ui_proposal_approver src/lib/approvals.test.ts proposalApproveProblem (R281)
+
+# Ruling R109e (the proposals review's PS-24): Team names an outside agent's
+# workspaces only where the viewer shares them, and counts the rest.
+fail ui_team_shared_workspaces src/lib/team.test.ts sharedWorkspaces (ui_team_shared_workspaces, ruling R109e)
+
+# Ruling R95(a), revised: decide, propose and provision granted on a
+# request's card are said as consequences, not ticks, and Approve sends
+# each as the server's confirmation.
+fail ui_approve_power_confirm src/lib/approvals.test.ts approveBody (ui_approve_power_confirm, ruling R95(a))
+
+# Ruling R95(a), revised: adding a connection, changing its permissions
+# and approving a proposal of either send confirm, listing each power the
+# change adds, which the server requires.
+fail ui_connection_confirm_sent src/lib/approvals.test.ts connectionConfirm (ui_connection_confirm_sent; R95(a))
+
+# Ruling R102: Team's Waiting for you lists the people whose invitation is
+# unused, live or expired.
+fail ui_invitation_pending src/lib/team.test.ts waitingInvitations (ui_invitation_pending; R102) > lists the people whose invitation is unused
+
+# A connection's Details lists its latest live session from the connection
+# read whole, when its list row was cut to its budget and left it out.
+fail ui_latest_session_whole src/lib/team.test.ts listedSessions (ui_latest_session_whole) > lists the latest from the connection read whole when the row was cut
+
+# Audit F38: with the browser offline, the live mark stops saying "live" at
+# once, not when a held long-poll finally fails.
+fail ui_feed_offline src/lib/feed.test.ts watchNetwork (ui_feed_offline, audit F38) > stops saying live the moment the browser goes offline
+
+# The polish batch's full checks (p18): a change to the page's query starts
+# from the address as it is now, so a search typed right after a chip keeps
+# the chip, though the router renders the chip's navigation in a transition.
+fail ui_query_from_address src/lib/hooks.test.tsx useQuery (ui_query_from_address) > keeps a change that has not rendered yet when a second one follows
+
+# The owner's report F4: a ticket waiting for a human's approval asks the
+# viewer for it, at the top of the ticket and on the board's card, only in
+# a state that awaits a human (never for the close every open state
+# allows), and only when the viewer is a human who may make the move.
+fail ui_approval_awaits_human src/lib/approvalCall.test.ts approvalMoves (ui_approval_awaits_human, ui_approval_viewer; the owner's report F4) > a state that does not await a human asks nothing
+fail ui_approval_awaits_human src/lib/approvalCall.test.ts approvalMoves from the config (ui_approval_awaits_human, ui_approval_viewer) > the board's drop and pick
+fail ui_approval_viewer src/lib/approvalCall.test.ts approvalMoves (ui_approval_awaits_human, ui_approval_viewer; the owner's report F4) > an agent and a viewer are never asked
+fail ui_approval_viewer src/lib/approvalCall.test.ts approvalMoves (ui_approval_awaits_human, ui_approval_viewer; the owner's report F4) > a move that names roles asks only a human holding one
+
+# The owner's report 2 and R306: a question asked from the ticket starts
+# addressed to who works the ticket, the live claim's holder, else the agent
+# that last updated its summary, else the ticket's one assignee, so it is
+# owed to someone unless the asker changes it.
+fail ui_question_default src/lib/addressees.test.ts defaultAddressee (ui_question_default; R306, a question's addressee) > is who works the ticket, the live claim's holder, ahead of the summary's agent and the one assignee
+fail ui_question_default src/lib/addressees.test.ts defaultAddressee (ui_question_default; R306, a question's addressee) > else the agent that last updated the summary, ahead of the one assignee
+fail ui_question_default src/lib/addressees.test.ts defaultAddressee (ui_question_default; R306, a question's addressee) > else the ticket's one assignee
+
+# The owner's report F2: a plain click or Enter on a card opens the ticket in
+# place; a click that asks for a new tab or window keeps the full page.
+fail ui_peek_plain_click src/lib/peek.test.ts opensInPlace (ui_peek_plain_click; the owner's report F2) > a click that asks for a new tab or window
+
+# R121b: a column's "+" makes a ticket in that state; New ticket asks for
+# what every state on the way needs, so each move on the way goes through.
+fail ui_new_ticket_path_needs src/lib/workflow.test.ts startNeeds (ui_new_ticket_path_needs; R121b) > asks for every field and summary field the states on the way need, the first state's included
+
+# R121b: the board's "Filter cards" shows a card only when it has every
+# word typed, as a filter narrows; any one word would widen it.
+fail ui_board_filter_terms src/lib/boardFilter.test.ts cardMatches (ui_board_filter_terms; R121b) > shows a card that has every word typed, in its key, title, type, labels or assignees, in any case
+
+# R127 #6 and #9, with R129: a link on a decision, and every evidence link,
+# says where it opens, from the host its address parses to: loopback only
+# on the computer that runs it, a private range or a name no public server
+# answers only on its local network, any other host alone.
+fail ui_link_where src/lib/where.test.ts whereOpens (ui_link_where) > says a loopback host opens only on the computer that runs it
+fail ui_link_where src/lib/where.test.ts whereOpens (ui_link_where) > says a private range opens only on its local network
+fail ui_link_where src/lib/where.test.ts whereOpens (ui_link_where) > says a mesh network’s shared range, and a name no public server answers, open only on its local network
+fail ui_link_where src/lib/where.test.ts annotateLinks (ui_link_where) > shows each link’s host and where it opens, and says so in its name
+fail ui_link_where src/components/OutsideLink.test.tsx a ticket entry’s evidence link (ui_link_where) > says a loopback or private host opens only there, in its name and after it, and a public host alone
+fail ui_link_where src/components/OutsideLink.test.tsx a ticket entry’s evidence link (ui_link_where) > says so in an entry opened whole
+
+# The ticket's one primary action (R92): Move steps back while an approval
+# waits on the viewer, and while the summary is edited.
+fail ui_summary_edit_one_primary src/pages/ticket/TicketHeader.test.ts the ticket's one primary action (R92; ui_summary_edit_one_primary) > steps back while the summary is edited, whose Save summary is the primary
+
+# Slice 2c: the one count. The page title carries it, none while it is
+# unknown or zero; a count not read yet shows "–", never 0.
+fail ui_count_visible src/lib/needs.test.ts titleWithCount (ui_count_visible) > puts the count before the title, so a background tab shows it
+fail ui_count_unknown src/lib/needs.test.ts countText (ui_count_unknown)
+
+# R225: a busy server's partial read. The count marks that it leaves a
+# section out and names it; each unread section shows its line and Retry.
+fail ui_count_partial src/lib/needs.test.ts a count a busy server read in part (ui_count_partial; R225) > marks the count partial when a counted section was not read, and says which
+fail ui_needs_unread src/lib/needs.test.ts unreadOf (ui_needs_unread; R225)
+# An unread section reads as a warning, never as an empty section.
+fail ui_needs_unread_warning src/pages/needs/Unread.test.tsx an unread section (ui_needs_unread_warning; R225)
+
+# A page's live feed over its workspaces resumes from every workspace's
+# cursor after a failed read, and opens its stream again from the last
+# frame's cursor.
+fail ui_list_feed_resume src/lib/listFeed.test.ts ListFeed (ui_list_feed_resume) > hands on what it reads and resumes from its cursor after a failure
+fail ui_list_feed_resume src/lib/listFeed.test.ts ListFeed (ui_list_feed_resume) > follows the stream once caught up, and opens it again from the last frame’s cursor after a brief read
+
+# Slice 3 (ruling 14): after two streams in a row fail before a frame or
+# comment, the feed keeps event.list's long-poll; a stream gone silent past
+# the server's comments is a failure.
+fail ui_stream_fallback src/lib/listFeed.test.ts ListFeed (ui_stream_fallback) > after two streams in a row end before a frame or comment, keeps event.list’s long-poll
+fail ui_stream_stall src/lib/listFeed.test.ts ListFeed (ui_stream_stall) > a stream gone silent ends as a failure, and the mark says reconnecting
+
+# Slice 2c: approving opens the work first (ruling 27, R64). A ?move= link
+# or an Approve row onto an approving edge opens the review step and sends
+# nothing; a drop or a pick onto one does too; a ticket's approval wait
+# never joins Approve in a batch.
+fail ui_approve_detail src/lib/review.test.ts openAction (ui_approve_detail; ruling 27, R64) > opens the review step for ?review and a ?move= onto an approving edge, sending nothing
+fail ui_board_approve_detail src/lib/review.test.ts dropAction (ui_board_approve_detail; ruling 27) > opens the review step for a drop or a pick onto an approving edge
+# While the workflow is unread, a drop or a pick that may approve waits for
+# it, sending nothing (review round 2, B1).
+fail ui_board_approve_detail src/lib/review.test.ts dropAction (ui_board_approve_detail; ruling 27) > holds a drop or a pick until the workflow is read
+fail ui_no_batch_approval src/lib/review.test.ts batchable (ui_no_batch_approval; ruling 27)
+# The review step, closed after its move, gives focus to the ticket's card
+# where the board draws it now (BAT-23 on the review path; review round 3,
+# S1).
+fail ui_review_returns_focus src/components/ReviewSheet.test.tsx reviewReturn (ui_review_returns_focus; review round 3, S1) > gives focus to the moved card in its new column when the step closes
+# On the board, the review step follows its address: Next shows the
+# following ticket in the open step, and an address that names none closes
+# it (review round 3, B1).
+fail ui_board_review_follows src/lib/review.test.ts boardReview (ui_board_review_follows; review round 3, B1) > shows the next ticket in the open step when Next names it, from the chip or from m
+fail ui_board_review_follows src/lib/review.test.ts boardReview (ui_board_review_follows; review round 3, B1) > closes the open step when the address no longer names one, and leaves a step opened by m alone
+
+# The review step's Approve is the first approving edge in the config's
+# order, whoever may make it: one who may only reject gets Reject alone, with
+# its reason, and no Approve (review round 1, S1).
+fail ui_approve_first_edge src/lib/approvalCall.test.ts approvalMoves for one who may make only the other edges (ui_approve_first_edge; review round 1, S1) > Approve stays the first approving edge, whoever may make it; one who may only reject gets Reject alone, and no Approve
+
+# A card the viewer owes shows For you and no other wait mark (ruling 18, R110).
+fail ui_for_you src/lib/review.test.ts cardMark (ui_for_you; ruling 18, R110) > gives a card the viewer owes For you and no other wait mark
+
+# Items show as many whole items as fit C4's six lines (DC-G4).
+fail ui_items_lines src/pages/ticket/ItemsBlock.test.ts itemsThatFit (ui_items_lines; DC-G4, R146) > shows as many whole items as fit six lines
+
+# A look shows the host parsed from its address, never one its label names (R127; ruling 33).
+fail ui_looks_host src/lib/looks.test.ts lookWhere (ui_looks_host; R127, ruling 33) > shows the host parsed from the address, never the one the label names
+
+# Correct my answer is offered for an hour after the answer, and not after (slice 2c plan, section 2).
+fail ui_correct_window src/lib/correct.test.ts correctMinutesLeft (ui_correct_window; slice 2c plan, section 2) > offers Correct my answer for an hour by the answer’s time, and not after
+
+# Slice 4 (plan section 6; R133): a picture strip is one Tab stop that ← and
+# → move along, a roving tabindex, not a Tab stop per picture.
+fail ui_strip_one_stop src/ui/Pictures.test.tsx PictureStrip (ui_strip_one_stop) > is one Tab stop that ← and → move along
+
+# Slice 4 (plan section 6; ruling 32): a pasted picture's reference goes in
+# at the caret only once the server has stored the file; a refused upload
+# leaves the text as typed.
+fail ui_paste_insert_only src/ui/MarkdownEditorUpload.test.tsx MarkdownEditor uploads (ui_paste_insert_only) > inserts nothing when the upload is refused
+
+# Slice 4 (plan sections 4 and 6; R53, R64, R133): a picture never answers:
+# an option's pictures open the viewer, outside the label that chooses.
+fail ui_picture_never_answers src/pages/decide/Option.test.tsx OptionCard (ui_picture_never_answers) > opens the viewer from a picture and never chooses the option
+
+# A wait's row menu (R161): an approval wait has none, since only the move
+# out of its state closes it; Withdraw… is offered only on a wait the
+# viewer added by hand, Cancel… on any other; and Cancel…, Withdraw… and
+# Drop… send nothing until their reason has words.
+fail ui_wait_no_cancel_approval src/lib/undo.test.ts waitChoices (ui_wait_no_cancel_approval; R161, P-06) > offers nothing on an approval wait, which only the move out of its state closes
+fail ui_wait_withdraw_adder src/lib/undo.test.ts waitChoices (ui_wait_withdraw_adder; R161, wait.withdraw)
+fail ui_undo_reason src/lib/undo.test.ts reasonReady (ui_undo_reason; R161)
+# A row they take out of its block hands focus to the next row's "…", else
+# the previous row's, else the block's Add (review round 3, S4).
+fail ui_undo_focus src/pages/ticket/undoFocus.test.ts undoTarget (ui_undo_focus; review round 3, S4)
+
+# Slice 2d's workflow editor: a save with no edit is byte-identical, and a
+# move split off a shared rule leaves the others' rule.
+fail ui_roundtrip src/lib/workflowDraft.test.ts draft (ui_roundtrip) > a save with no edit sends the stored config byte for byte
+fail ui_shared_rule_split src/lib/workflowDraft.test.ts splitMove (ui_shared_rule_split) > splits one move off a rule several moves share, and the others keep the rule
+fail ui_change_every_workspace src/lib/grid.test.ts mayChange (ui_change_every_workspace) > refuses a connection in two workspaces where the viewer administers one
+fail ui_grid_top_box_ticked src/lib/grid.test.ts the top boxes (ui_grid_top_box_ticked) > act on the ticked rows only when any are ticked
+fail ui_grid_hidden_count src/lib/grid.test.ts the save bar (ui_grid_hidden_count) > counts the pending changes on rows the filter hides
+fail ui_grid_none_held src/lib/grid.test.ts a save (ui_grid_none_held, ui_grid_conflict_kept) > sends each change whole
+fail ui_grid_conflict_kept src/lib/grid.test.ts a save (ui_grid_none_held, ui_grid_conflict_kept) > keeps a connection changed meanwhile pending
+fail ui_grid_conflict_rebased src/lib/grid.test.ts a connection changed meanwhile (ui_grid_conflict_rebased) > re-applies the changes to the row as it is now
+fail ui_grid_give_after_read src/lib/grid.test.ts C's way in > ticks only from the rows read after the save
+fail ui_grid_choice_off src/lib/grid.test.ts the change dialog's choices (ui_grid_choice_off)
+fail ui_grid_review_words src/lib/grid.test.ts the review's words (ui_grid_review_words) > counts the changes on connections the filter hides
+fail ui_grid_review_words src/lib/grid.test.ts the review's words (ui_grid_review_words) > says that a removal ends the live sessions now
+fail ui_grid_give_one src/lib/grid.test.ts the toast after a save (ui_grid_give_one)
+fail ui_grid_none_words src/lib/grid.test.ts a connection left with none (ui_grid_none_words)
+fail ui_grid_conflict_words src/lib/grid.test.ts a connection changed meanwhile, in words (ui_grid_conflict_words)
+fail ui_change_every_workspace src/pages/team/Connections.test.tsx a connection row offers a change where the server allows it (R181; ui_change_every_workspace) > offers neither Reissue code nor Edit permissions to an admin of one of its two workspaces
+
+# Slice 3's claims: a lease whose holder stopped renewing says so in words.
+fail ui_lease_not_renewing src/lib/claims.test.ts leaseWords (ui_lease_not_renewing) > says "not renewing" in words when renewals stopped, in the warning tone
+fail ui_lanes_holder src/lib/lanes.test.ts lanes by holder and by team (ui_lanes_holder) > puts each held card in its holder's lane, agents before people, and the rest under Nobody holds
+fail ui_clock_banner_admins src/lib/clockJump.test.ts clockJump (ui_clock_banner_admins) > names only jumps in workspaces the viewer is an admin of
+fail ui_takeover_forced src/lib/holdLine.test.ts takeoverForced (ui_takeover_forced) > is forced while the holder still renews, and not once it is idle or has missed two renewals
+fail ui_unheld_active_only src/lib/holdLine.test.ts showsUnheldLine (ui_unheld_active_only) > says nobody holds it only in an active state, as ticket-3.html draws it
+fail ui_park_needs_wait src/lib/handoff.test.ts the claim after the hand-off (ui_park_needs_wait) > offers Park only with an open wait, and picks Park then and Release without one
+# Slice 3's bell: a dot while anything is new, never a number (R194).
+fail ui_bell_dot src/lib/notifications.test.ts the bell (ui_bell_dot) > shows a dot while anything is new, and none once all are read; its label says how many
+# A row names who did it (R226 item 6); Mark all read reads to the list's as_of (item 5).
+fail ui_bell_actor src/lib/notifications.test.ts the bell’s rows > name who did it first, as bell-3.html words them (ui_bell_actor)
+fail ui_bell_as_of src/lib/notifications.test.ts the bell’s rows > read all: each workspace with a new row shown to the list’s as_of, a due request’s too, never its head (ui_bell_as_of)
+fail ui_bell_forced src/lib/notifications.test.ts the bell’s rows > read forced from the row’s field, never from the server’s words (ui_bell_forced; R233)
+fail ui_view_changed src/lib/views.test.ts saved views (ui_view_changed) > reads as changed once the filter or the lanes it keeps differ, and not for lanes it does not keep
+fail ui_grid_claim_by_write src/lib/grid.test.ts claim by write (ui_grid_claim_by_write) > keeps claim, ticked, when write is taken away, unless it is taken away too
+# Slice 3's sign-in activity: the account's notice goes once the bell's row is read.
+fail ui_signin_notice_new src/lib/security.test.ts sign-in activity > opens with a notice while the bell’s failed sign-ins row is unread (ui_signin_notice_new)
+# The Dashboard's Review rows and the claim Check rows (R226 part 11, needs-3.html).
+fail ui_needs_review_row src/lib/needs.test.ts a Review row (ui_needs_review_row) > says when it goes stale within a day or once past, how long in its state, and whose it is (needs-3.html)
+fail ui_review_anyone src/lib/needs.test.ts a Review row (ui_needs_review_row) > waits on anyone here when its owed_by is any_human, never on you (ui_review_anyone; R233)
+fail ui_check_claim_words src/lib/needs.test.ts a claim’s Check row says what happened to an agent’s claim, on what, why, and where to act (ui_check_claim_words, needs-3.html) > a takeover by force, in the danger’s tone, with its reason
+fail ui_check_claim_words src/lib/needs.test.ts a claim’s Check row says what happened to an agent’s claim, on what, why, and where to act (ui_check_claim_words, needs-3.html) > stranded by an ended session, stopped at 8 hours, and stale, in the warning’s tone
+fail ui_stale_span src/lib/needs.test.ts a claim’s Check row says what happened to an agent’s claim, on what, why, and where to act (ui_check_claim_words, needs-3.html) > a stale row says its span from span_s, as the board’s badge does, never from the server’s words (ui_stale_span; R233)
+# A security row is worded from its operation and object (R226 item 8).
+fail ui_security_tried src/lib/security.test.ts security events > words a refusal from its operation and object: what was tried, on what, and why (ui_security_tried)
+# Limits and timings' workspace line says how many claims are held now (R226 item 7).
+fail ui_limits_held src/lib/limits.test.ts claim limits > the workspace’s line says how many are held now, once the board has answered (ui_limits_held, workflow-limits.html)
+# The save's confirm says when limits, timings and who may take over apply (R226 item 10).
+fail ui_confirm_applies src/lib/limits.test.ts the save’s confirm (R226 item 10) > says when limits, timings and who may take over apply, and the new moves only with another change (ui_confirm_applies)
+# Done takes a merge or a result (R208): the move's dialog asks for one of
+# a state's field sets and sends only what is filled; a cut refusal's sets
+# come from next_transitions; a reference is checked as the server checks
+# it; the editor never leaves a set empty.
+fail ui_one_of_sets src/lib/workflow.test.ts missingFields (ui_one_of_sets; R208)
+fail ui_needs_one_of_when_cut src/lib/workflow.test.ts needsFromNext (ui_needs_one_of_when_cut; R208)
+fail ui_move_sends_filled src/lib/workflow.test.ts moveExtra (ui_move_sends_filled; R208)
+fail ui_reference_form src/lib/workflow.test.ts checkInput (ui_reference_form; R208)
+fail ui_one_of_no_empty_set src/lib/workflowDraft.test.ts setOneOf (ui_one_of_no_empty_set; R208)
+fail ui_md_host_mark src/lib/hostMarks.test.ts renderMarkdown host marks
+fail ui_host_mark_step src/components/MarkdownHostPaths.test.tsx HostMarkStep > offers the refused path
+fail ui_lint_no_effect src/lib/hostMarks.test.ts allowEffect
+fail ui_add_agent_changed_separate src/lib/addAgent.test.ts joinWay
+# R223.2: an attachment id written bare that the read lists is its chip.
+fail ui_md_bare_chip src/components/MarkdownBare.test.tsx renderMarkdown bare ids (ui_md_bare_chip)
+fail ui_md_bare_chip src/components/MarkdownBare.test.tsx Markdown bare chips
+
+# BAT-67: an @handle naming a member shows as the member's name, linking to
+# them; a handle naming no member stays text.
+fail ui_mentions src/lib/mentions.test.ts mentionSlots (ui_mentions)
+# BAT-67: typing @ in the composer offers the workspace's members.
+fail ui_mention_offer src/lib/mentions.test.ts mentionOffer (ui_mention_offer)
+fail ui_mention_offer src/ui/MarkdownEditor.test.tsx MarkdownEditor's member offer
+
+# R367: an arc's plan reads whole, a row item.list cut read with item.get
+# (BAT-142); after an arc call's action focus lands on the arc's current
+# step (BAT-127); a dialog a click opened, where the click focused nothing
+# (WebKit), gives focus back to the control clicked (BAT-126).
+fail ui_items_whole src/pages/ticket/ItemsBlock.test.ts readItems (ui_items_whole; R367, BAT-142) > reads each row the list cut whole with item.get, and no other
+fail ui_arc_call_lands src/pages/arcs/landing.test.ts landing (ui_arc_call_lands) > lands once, when the arc reads the state the move named
+fail ui_dialog_pressed_opener src/ui/Dialog.test.tsx Dialog: focus back to its opener (ui_dialog_pressed_opener) > goes back to the control a click pressed, where the click focused nothing
+# R372: after an arc call's action focus lands only where the person has not
+# moved it meanwhile (on the page, inside the call, or where the redraw
+# removed the control).
+fail ui_arc_landing_free src/pages/arcs/landing.test.ts landing only where focus is free (ui_arc_landing_free; R372) > leaves focus where the person moved it, on a control outside the call, and drops the ask
+# R372: whole reads of cut item rows are kept by item and version, so a
+# reload reads only rows whose version moved, and Checking and Done read
+# each cut row once.
+fail ui_items_whole_kept src/pages/ticket/ItemsBlock.test.ts readItems (ui_items_whole; R367, BAT-142) > keeps each whole read by item and version: a reload reads only a row whose version moved, and the outcome reuses the rows read (ui_items_whole_kept; R372)
+# BAT-158: an arc's wait owed by any person reads "any person", never
+# any_human, and is for anyone here, never for you (R387); it, and a role
+# the viewer holds, count as theirs when they may write here. With the guard
+# off no role counts, so the R387 case of a viewer-access member holding a
+# role passes and is not listed.
+fail ui_arc_any_person src/lib/arcPage.test.ts whom an arc’s waits are owed by (ui_arc_any_person; BAT-158) > says any_human as "any person" and a role as "role reviewer", never raw
+fail ui_arc_any_person src/lib/arcPage.test.ts whom an arc’s waits are owed by (ui_arc_any_person; BAT-158) > waits on a person who may give it: any person for one who may write here, and a role they hold
+fail ui_arc_any_person src/lib/arcPage.test.ts who works on a plan’s ticket row (ui_arc_row_who; BAT-156) > says whom an approval waits on, and that the viewer is among a role’s holders, never among any person (R387)
+# BAT-156: a building arc's ticket row says who holds it and for how long,
+# who it is assigned to, or whom it waits on, in its hover and its name.
+fail ui_arc_row_who src/lib/arcPage.test.ts who works on a plan’s ticket row (ui_arc_row_who; BAT-156) > names the holder, where and whose agent, with the lease in words
+fail ui_arc_row_who src/lib/arcPage.test.ts who works on a plan’s ticket row (ui_arc_row_who; BAT-156) > takes the warning tone when renewals stopped, in words too
+fail ui_arc_row_who src/lib/arcPage.test.ts who works on a plan’s ticket row (ui_arc_row_who; BAT-156) > names the assignee when nobody holds it
+fail ui_arc_row_who src/lib/arcPage.test.ts who works on a plan’s ticket row (ui_arc_row_who; BAT-156) > says whom an approval waits on, and that the viewer is among a role’s holders, never among any person (R387)
+# R403: a Not moved Check row that is stale too says both reasons and what a person can do.
+fail ui_check_stale_fold src/lib/needs.test.ts a Not moved row names its ticket, what the agent did and where a person moves it on (R179, CB1-G8) > a ticket stale too is one row: both reasons, and what a person can do when nobody is working on it (ui_check_stale_fold; R403)
+# R403: a Check group's line is one line said of all its tickets, with Show and its own Acknowledge.
+fail ui_check_group_line src/pages/needs/CheckGroup.test.tsx a Check group’s line (ui_check_group_line; R403) > is one line for the agent’s hand-offs, said of them all, with Show and its own Acknowledge, never “5 times”
+# A config change that lowers the human-only floor is approved alone, never
+# in Decide's batch (R444).
+fail ui_floor_alone src/pages/decide/ApproveTab.test.ts batchItems (ui_floor_alone; R444)

@@ -1,0 +1,26 @@
+engine: sqlite
+[1] built baton; the server will listen on http://127.0.0.1:22045
+[2] baton serve --demo is ready (sqlite)
+[3] lead completed setup with the link: operator, and admin with role owner of BASIC and PA
+[4] lead created the agent impl-1 and added it to PA as agent, role implementer
+[5] lead added box-a (m_…Q4R1) and box-b (m_…44X9) for impl-1: two codes and their enrol commands
+[6] baton enroll stored a machine token owner-only on box-a and on box-b (two install ids on one host)
+[7] impl-1 started session s_…2FJZ on box-a and s_…QP62 on box-b
+[8] box-a created PA-7 at version 1 (after the six --demo tickets)
+[9] box-b labelled PA-7 checkout: version 2
+[10] box-a's update from version 1 got 409 version_conflict, naming the change by impl-1 on box-b, session s_…QP62
+      created by impl-1 (implementer) on box-a, session s_…2FJZ
+      updated by impl-1 (implementer) on box-b, session s_…QP62
+[11] event.read attributes each write to its machine and session
+[12] box-b's move to wont-fix got 403 human_only: who_can is a web session, and names lead
+[13] lead made the same move in a web session: 200, recorded as lead (human, web_session)
+[14] lead revoked box-b: its session got 401 session_ended (machine_revoked), its token 401 token_revoked; box-a still reads PA-7
+[15] box-a ended its session; the server keeps running (--keep)
+[16] baton audit verify: every chain verifies (instance 21, BASIC 2, PA 23 events)
+demo passed
+
+The server is still running on sqlite:
+  URL:      http://127.0.0.1:22045
+  handle:   lead
+  password: <redacted>
+Open http://127.0.0.1:22045/t/PA-7 to see its attribution lines and the refused move. Ctrl-C stops the server and removes everything.

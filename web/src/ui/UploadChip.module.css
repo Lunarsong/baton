@@ -1,0 +1,111 @@
+/* UploadChip (slice-4.css's .upchips and .upchip): under the text, inside
+   the editor's frame, so nothing above the caret moves. Its picture is the
+   browser's own copy of the file (a blob: address the page's policy
+   allows), with its name and size, a progress rule in the accent, and
+   Cancel. A refusal keeps the server's words: the rule or limit, and the
+   fix. */
+.chips {
+  display: grid;
+  gap: 6px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--border);
+}
+.chip {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 10px;
+  min-height: 44px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.pic,
+.mark {
+  grid-row: 1 / span 2;
+  width: 48px;
+  height: 30px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--surface);
+}
+.pic > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+}
+.mark {
+  display: grid;
+  place-items: center;
+  background: var(--surface-2);
+  color: var(--text-muted);
+}
+.nm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 750;
+  overflow-wrap: anywhere;
+}
+.sz {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+.st {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-muted);
+}
+.bar {
+  flex: 1 0 140px;
+  max-width: 220px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+.bar > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.act {
+  grid-column: 3;
+  grid-row: 1 / span 2;
+}
+.refused {
+  border-color: var(--danger-edge);
+  background: var(--danger-bg);
+}
+.refused .st {
+  color: var(--text);
+}
+.refused .st > svg {
+  color: var(--danger);
+  flex: none;
+}
+.fix {
+  grid-column: 2 / -1;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-muted);
+}
+.fix code {
+  font-family: var(--mono);
+  font-size: 12px;
+}

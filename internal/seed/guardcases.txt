@@ -1,0 +1,18 @@
+# Guard cases for the first-start seed (plan section 9): the guard switched
+# off, and the test that must then fail, on each engine.
+# scripts/guard-check.sh discovers this file.
+#
+# EXPECT ENGINE GUARDS PACKAGE TEST
+
+# The seed writes only on an empty instance: a restart seeds nothing.
+fail sqlite seed_empty ./internal/seed TestSeedOnlyOnEmptyInstance
+fail postgres seed_empty ./internal/seed TestSeedOnlyOnEmptyInstance
+
+# R364 (BAT-133): setup names the first workspace, so a first start makes
+# none, and --demo makes Project A alone.
+fail sqlite seed_no_basic ./internal/seed TestFirstStartSeedsNoWorkspace
+fail postgres seed_no_basic ./internal/seed TestFirstStartSeedsNoWorkspace
+fail sqlite seed_no_basic ./internal/seed TestDemoSeedsProjectA
+fail postgres seed_no_basic ./internal/seed TestDemoSeedsProjectA
+fail sqlite seed_no_basic ./internal/identity TestSetupNamesFirstWorkspace
+fail postgres seed_no_basic ./internal/identity TestSetupNamesFirstWorkspace

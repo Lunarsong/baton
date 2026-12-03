@@ -1,0 +1,737 @@
+/* A document's page (doc.html, design-docs-phone.html), from
+ * design-docs.css's head, outline, sections and comments with the theme's
+ * tokens. At 1,100 pixels and up a section's comments sit in a 280-pixel
+ * column beside its text, unless the person chose them under it, folded;
+ * below 1,100 they are always under it and the choice hides. Below 1,000
+ * the outline is one row that opens the list. */
+.dTitle {
+  font-size: 28px;
+  line-height: 34px;
+  font-weight: 850;
+  letter-spacing: -0.01em;
+}
+.dHead {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+.dMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text-muted);
+}
+.who {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+  font-weight: 700;
+}
+.dAbout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+}
+.lbl {
+  font-weight: 800;
+  color: var(--text-muted);
+}
+.ref {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: var(--radius-xs);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  max-width: 100%;
+  vertical-align: 1px;
+  white-space: nowrap;
+}
+.ref svg {
+  color: var(--text-muted);
+}
+.k {
+  font-family: var(--mono);
+  font-weight: 600;
+}
+.st {
+  color: var(--text-muted);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.outline a[aria-current] {
+  background: var(--surface-2);
+  font-weight: 750;
+}
+.muted {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+.linkedWrap {
+  display: grid;
+  gap: 6px;
+  margin-top: 14px;
+}
+.linked {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0 8px;
+  list-style: none;
+  font-size: 13px;
+  line-height: 18px;
+}
+.linked li {
+  display: grid;
+  gap: 2px;
+}
+.why {
+  color: var(--text-muted);
+}
+.readonly,
+.err {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  font-size: 14px;
+  line-height: 20px;
+}
+.readonly {
+  background: var(--surface-2);
+  color: var(--text-muted);
+}
+.err {
+  border: 1px solid var(--danger);
+  background: var(--danger-bg);
+  color: var(--text);
+}
+
+/* The person's own choice: a segmented pair of radios. */
+.cmtMode {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+.seg {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+}
+.seg label {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 12px;
+  border-radius: var(--radius-pill);
+  color: var(--text-muted);
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.seg label:has(input:checked) {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.seg label:has(input:focus-visible) {
+  outline: 2px solid var(--focus, var(--accent));
+  outline-offset: 1px;
+}
+.seg input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+/* The outline, then the sections. */
+.dBody {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  gap: 32px;
+  align-items: start;
+}
+.side {
+  position: sticky;
+  top: 72px;
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.sideH {
+  margin: 0;
+  padding: 0 8px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 800;
+  color: var(--text-muted);
+}
+.outline {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.outline a {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 20px;
+  text-decoration: none;
+}
+.outline a:hover {
+  background: var(--row-hover);
+}
+.n {
+  color: var(--text-faint);
+  font-family: var(--mono);
+  font-size: 12px;
+}
+.c {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.staleDot {
+  grid-column: 2 / -1;
+  color: var(--warning);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+}
+.outlineRow {
+  display: none;
+}
+.sections {
+  display: grid;
+  min-width: 0;
+}
+
+.dsec {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 22px 0;
+  border-top: 1px solid var(--border);
+  min-width: 0;
+  scroll-margin-top: 72px;
+}
+.dsec:first-child {
+  padding-top: 4px;
+  border-top: 0;
+}
+.margin {
+  grid-template-columns: minmax(0, 1fr) 280px;
+  column-gap: 28px;
+}
+.marginCol {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  min-width: 0;
+}
+.margin > .marginCol {
+  grid-column: 2;
+  grid-row: 1 / span 4;
+}
+.under {
+  display: grid;
+  gap: 10px;
+  max-width: 680px;
+  min-width: 0;
+}
+.dsecH {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  min-width: 0;
+  font-size: 19px;
+  line-height: 26px;
+  font-weight: 850;
+}
+.dsecH .n {
+  font-size: 14px;
+  font-weight: 600;
+}
+.t {
+  min-width: 0;
+}
+.end {
+  margin-left: auto;
+  display: flex;
+}
+.hash {
+  display: inline-grid;
+  place-items: center;
+  min-width: 32px;
+  min-height: 32px;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-family: var(--mono);
+  font-size: 14px;
+  text-decoration: none;
+}
+.hash:hover {
+  background: var(--row-hover);
+}
+.prose {
+  max-width: 680px;
+  min-width: 0;
+}
+.stale {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: 680px;
+  padding: 10px 14px;
+  border: 1px solid var(--warning-edge);
+  border-radius: var(--radius);
+  background: var(--warning-bg);
+  font-size: 14px;
+  line-height: 20px;
+}
+.stale > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--warning);
+}
+.stale p {
+  margin: 0;
+}
+.staleBody {
+  flex: 1;
+  min-width: 0;
+}
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.key {
+  font-family: var(--mono);
+  font-weight: 600;
+}
+/* A name that changed since its section was saved (doc.html's .ref.changed). */
+.ref.changed {
+  box-shadow: inset 0 0 0 1px var(--warning-edge);
+  background: var(--warning-bg);
+}
+.askFrom {
+  margin: 0 0 8px;
+}
+.askSec {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+.askSec li {
+  display: flex;
+  gap: 8px;
+}
+.askSec .n {
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+/* Comments. */
+.thread {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 14px;
+  line-height: 20px;
+  min-width: 0;
+}
+.resolved {
+  background: transparent;
+}
+.cmt {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px 10px;
+  scroll-margin-top: 96px;
+}
+.cmt[data-current='true'] {
+  border-radius: var(--radius-sm);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.av {
+  grid-row: 1 / span 3;
+}
+.by {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  font-size: 13px;
+  line-height: 18px;
+}
+.by b {
+  font-weight: 800;
+}
+.by time,
+.on {
+  color: var(--text-muted);
+}
+.tx {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.reply {
+  margin-left: 24px;
+}
+.quote {
+  margin: 0;
+  padding: 2px 0 2px 10px;
+  border-left: 3px solid var(--border-strong);
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+.threadFoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.grow {
+  flex: 1;
+}
+.faint {
+  color: var(--text-faint);
+  font-size: 13px;
+}
+.replyField {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.input,
+.textarea {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+.field {
+  display: block;
+}
+.folded {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-width: 680px;
+  min-height: 36px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  text-align: left;
+  cursor: pointer;
+}
+.folded b {
+  color: var(--text);
+}
+.avStack {
+  display: inline-flex;
+}
+.avStack > * + * {
+  margin-left: -6px;
+}
+.line {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1 1 200px;
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* All comments (doc.html's .c-panel): a third column in place of the
+   margin's threads; under the text below 1,100 pixels, stacked after it
+   below 1,000; a sheet on a phone (the Dialog). Choosing a thread marks
+   its section with a line in the accent (.dsec.marked). */
+.withPanel {
+  grid-template-columns: 210px minmax(0, 1fr) 300px;
+  gap: 28px;
+}
+.cPanel {
+  position: sticky;
+  top: 16px;
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  min-width: 0;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  /* Room under the last thread, so its Resolve clears the page's fixed
+     compose button at the window's foot once the panel is scrolled down. */
+  padding-bottom: 80px;
+}
+.panelHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+}
+.panelHead h2 {
+  margin: 0;
+  color: var(--text);
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 800;
+}
+.close {
+  display: inline-grid;
+  place-items: center;
+  width: var(--control-h-sm);
+  height: var(--control-h-sm);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.close:hover {
+  background: var(--row-hover);
+  color: var(--text);
+}
+.ctabs {
+  display: flex;
+  gap: 2px;
+}
+.ctab {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-h-sm);
+  padding: 0 10px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 750;
+}
+.ctab[aria-selected='true'] {
+  border-bottom-color: var(--text);
+  color: var(--text);
+}
+.panelList {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.onSec {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 800;
+  color: var(--text-muted);
+}
+.onSec a {
+  color: inherit;
+  text-decoration: none;
+}
+.onSec a:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+.pickable {
+  cursor: pointer;
+}
+.current {
+  border-color: var(--accent-edge);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.dsec.marked {
+  box-shadow: inset 3px 0 0 var(--accent);
+  padding-left: 16px;
+}
+@media (max-width: 1099px) {
+  .cmtMode {
+    display: none;
+  }
+  .withPanel {
+    grid-template-columns: 210px minmax(0, 1fr);
+  }
+  .withPanel > .cPanel {
+    grid-column: 2;
+    position: static;
+    max-height: none;
+  }
+}
+@media (max-width: 999px) {
+  .dBody {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+  }
+  .side {
+    position: static;
+  }
+  .sideH,
+  .outline {
+    display: none;
+  }
+  .outline.outlineOpen {
+    display: grid;
+  }
+  .outlineRow .grow {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* The design's phone keeps Linked here in the Sections sheet: here it opens with the outline. */
+  .linkedWrap {
+    display: none;
+  }
+  .linkedWrap.outlineOpen {
+    display: grid;
+  }
+  .linkedWrap.outlineOpen .sideH {
+    display: block;
+  }
+  .outlineRow {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    text-align: left;
+  }
+}
+@media (max-width: 699px) {
+  .dTitle {
+    font-size: 24px;
+    line-height: 30px;
+  }
+  .dsecH {
+    font-size: 17px;
+    line-height: 24px;
+  }
+  .hash,
+  .folded {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  /* The head's All comments is its icon and count (design-docs-phone.html). */
+  .allWord {
+    display: none;
+  }
+  .onSec a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .input {
+    min-height: 44px;
+  }
+}
+
+/* About on a phone (design-docs-phone.html): the label for screen readers
+   only, an arc's state without its title, and +N, which unfolds the rest. */
+.aboutMore {
+  border: 0;
+  font-family: inherit;
+  cursor: pointer;
+}
+@media (max-width: 699px) {
+  .dAbout > .lbl {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .aboutTitle {
+    display: none;
+  }
+  /* Each name and +N a 44-pixel target, still drawn 24 tall: the chip is its
+     ::before, and the margins keep the line where it was (R362). */
+  .dAbout > .ref,
+  .dAbout > .ref.changed {
+    position: relative;
+    z-index: 0;
+    height: 44px;
+    margin-block: -10px;
+    background: none;
+    box-shadow: none;
+  }
+  .dAbout > .ref::before {
+    content: '';
+    position: absolute;
+    inset: 10px 0;
+    z-index: -1;
+    border-radius: var(--radius-xs);
+    background: var(--surface-2);
+  }
+  .dAbout > .ref.changed::before {
+    box-shadow: inset 0 0 0 1px var(--warning-edge);
+    background: var(--warning-bg);
+  }
+}

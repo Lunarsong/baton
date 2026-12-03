@@ -1,0 +1,12 @@
+/* 2a's line under an entry with marks: muted 13 px, a check before it. */
+.note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: var(--space-2) 0 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+.note a {
+  color: inherit;
+}

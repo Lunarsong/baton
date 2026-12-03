@@ -1,0 +1,301 @@
+# Guard cases for proposals of admin operations (slice 2b follow-up plan,
+# sections 4, 5 and 7): each guard switched off, and the test that must then
+# fail. scripts/guard-check.sh discovers this file.
+#
+# TEST names the test and any subtest below the engine: TestX/sub runs
+# TestX/<engine>/sub. EXPECT is fail, pass, or any (a failure that is rare).
+#
+# EXPECT ENGINE GUARDS PACKAGE TEST
+
+# Section 4, "Propose": a proposal writes itself and its event, and nothing
+# else; with the guard off a new proposal is stored as approved.
+fail sqlite proposal_inert ./internal/proposal TestProposalChangesNothing
+fail postgres proposal_inert ./internal/proposal TestProposalChangesNothing
+
+# Section 4, "Approve a proposal": approval is the operation itself, whose
+# floor and access are unchanged, so an agent's approval is refused by core
+# before the proposal is read. With core's floor, credential-kind and access
+# checks off, the hook's own check still refuses the agent (the first case
+# passes), and with it off too the agent's approval applies.
+pass sqlite floor_op,cred_kind,access_level ./internal/proposal TestAgentCannotApproveWithProposal/agent
+fail sqlite floor_op,cred_kind,access_level,proposal_floor ./internal/proposal TestAgentCannotApproveWithProposal/agent
+fail postgres floor_op,cred_kind,access_level,proposal_floor ./internal/proposal TestAgentCannotApproveWithProposal/agent
+fail sqlite access_level ./internal/proposal TestAgentCannotApproveWithProposal/member
+fail postgres access_level ./internal/proposal TestAgentCannotApproveWithProposal/member
+
+# Section 4: an approval must send the body proposed (its hash, with the
+# path parameters); with the guard off a changed body applies.
+fail sqlite proposal_mismatch ./internal/proposal TestProposalBodyMustMatch
+fail postgres proposal_mismatch ./internal/proposal TestProposalBodyMustMatch
+
+# Section 7: the approval runs as the human, and proposal.approved names the
+# proposer and the operation's own event.
+fail sqlite proposal_attribution ./internal/proposal TestProposalApprovalRunsAsHuman
+fail postgres proposal_attribution ./internal/proposal TestProposalApprovalRunsAsHuman
+
+# Section 4: approve and deny share the lock; a proposal is consumed once.
+fail sqlite proposal_once ./internal/proposal TestProposalConsumedOnce
+fail postgres proposal_once ./internal/proposal TestProposalConsumedOnce
+
+# Section 4 and ruling 6: no proposal gives admin access, the operator flag
+# or a person.
+fail sqlite proposable_set ./internal/proposal TestNotProposable
+fail postgres proposable_set ./internal/proposal TestNotProposable
+
+# Ruling 9: proposing needs the propose scope, which write does not imply
+# (core's scope check, and the propose scope's own guard; plan section 7).
+fail sqlite token_scope ./internal/proposal TestProposeScope
+fail postgres token_scope ./internal/proposal TestProposeScope
+fail sqlite propose_scope ./internal/proposal TestProposeScope
+fail postgres propose_scope ./internal/proposal TestProposeScope
+
+# Section 2: a proposal against an object that has moved since reads stale.
+fail sqlite proposal_version ./internal/proposal TestStaleConfigProposal
+fail postgres proposal_version ./internal/proposal TestStaleConfigProposal
+
+# Section 2: a config proposal's card shows its diff, path by path.
+fail sqlite proposal_diff ./internal/proposal TestConfigDiff
+fail postgres proposal_diff ./internal/proposal TestConfigDiff
+
+# Section 5: rows, pages and cards within their budgets at the write limits.
+fail sqlite proposal_fit ./internal/proposal TestProposalGoldenSizes
+fail postgres proposal_fit ./internal/proposal TestProposalGoldenSizes
+
+# Ruling 7: an approved connection proposal's code goes to its proposer, once,
+# within an hour of the approval.
+fail sqlite collect_once ./internal/proposal TestConnectionCodeToProposerOnly
+fail postgres collect_once ./internal/proposal TestConnectionCodeToProposerOnly
+
+# Ruling R82a (finding r-01): a connection.add proposal adds a connection only
+# for its proposer, which collects the code; at creation and at approval.
+fail sqlite proposal_own_connection ./internal/proposal TestConnectionProposalOnlyForProposer
+fail postgres proposal_own_connection ./internal/proposal TestConnectionProposalOnlyForProposer
+
+# Rulings R82b and R444 (finding r-02): a config.change proposal never
+# lowers the human-only floor together with another change, clause by
+# clause, at creation and at approval.
+fail sqlite proposal_config_floor ./internal/proposal TestConfigProposalCannotLowerFloor/human_only_edge
+fail sqlite proposal_config_floor ./internal/proposal TestConfigProposalCannotLowerFloor/human_only_fields
+fail sqlite proposal_config_floor ./internal/proposal TestConfigProposalCannotLowerFloor/answerable_by_agents
+fail sqlite proposal_config_floor ./internal/proposal TestConfigProposalCannotLowerFloor/answers_need_web_off
+fail sqlite proposal_config_floor ./internal/proposal TestConfigProposalCannotLowerFloor/provisioning_grants_on
+fail sqlite proposal_config_floor ./internal/proposal TestConfigProposalCannotLowerFloor/kind_authority
+fail sqlite proposal_config_floor ./internal/proposal TestConfigProposalCannotLowerFloor/floor_kept
+fail sqlite proposal_config_floor ./internal/proposal TestConfigProposalCannotLowerFloor/writable_by
+fail sqlite proposal_config_floor ./internal/proposal TestConfigProposalCannotLowerFloor/writable_by_at_approval
+fail postgres proposal_config_floor ./internal/proposal TestConfigProposalCannotLowerFloor/human_only_edge
+fail postgres proposal_config_floor ./internal/proposal TestConfigProposalCannotLowerFloor/answers_need_web_off
+fail postgres proposal_config_floor ./internal/proposal TestConfigProposalCannotLowerFloor/floor_kept
+fail postgres proposal_config_floor ./internal/proposal TestConfigProposalCannotLowerFloor/writable_by
+fail postgres proposal_config_floor ./internal/proposal TestConfigProposalCannotLowerFloor/writable_by_at_approval
+# Ruling R395: removing a people-only field (a rename removes one), a
+# human_only move or an awaits_human state lowers the floor too.
+fail sqlite proposal_config_floor ./internal/proposal TestConfigProposalCannotLowerFloor/field_removed
+fail sqlite proposal_config_floor ./internal/proposal TestConfigProposalCannotLowerFloor/field_renamed
+fail sqlite proposal_config_floor ./internal/proposal TestConfigProposalCannotLowerFloor/edge_removed
+fail sqlite proposal_config_floor ./internal/proposal TestConfigProposalCannotLowerFloor/state_removed
+fail sqlite proposal_config_floor ./internal/proposal TestConfigProposalCannotLowerFloor/remove_then_add
+fail postgres proposal_config_floor ./internal/proposal TestConfigProposalCannotLowerFloor/field_removed
+fail postgres proposal_config_floor ./internal/proposal TestConfigProposalCannotLowerFloor/state_removed
+fail postgres proposal_config_floor ./internal/proposal TestConfigProposalCannotLowerFloor/remove_then_add
+# Ruling R445: the arc workflow's floor counts as the tickets'.
+fail sqlite proposal_config_floor ./internal/proposal TestConfigProposalCannotLowerFloor/arc_human_only_edge
+fail postgres proposal_config_floor ./internal/proposal TestConfigProposalCannotLowerFloor/arc_human_only_edge
+
+# Rulings 9 and R82e (finding r-17): no connection proposal gives propose or
+# provision.
+fail sqlite proposal_connection_scopes ./internal/proposal TestConnectionProposalScopes
+fail postgres proposal_connection_scopes ./internal/proposal TestConnectionProposalScopes
+
+# Ruling R82g (findings F2, r-03): every event of an approval names the
+# proposal and its proposer, which audit verify checks (core's guard).
+fail sqlite proposal_stamp ./internal/proposal TestApprovedEventsNameProposal
+fail postgres proposal_stamp ./internal/proposal TestApprovedEventsNameProposal
+
+# Finding r-15 (the plan's F4): a collect after an admin reissued the
+# connection's code is refused as closed, not a server error (identity's
+# guard). The first failure is the 500 the guard restores, so ok* is
+# expected here.
+fail sqlite code_reissued ./internal/proposal TestCollectAfterReissue
+fail postgres code_reissued ./internal/proposal TestCollectAfterReissue
+
+# Finding r-14: on the web, only who could approve a proposal reads it.
+fail sqlite proposal_read_scope ./internal/proposal TestProposalLists
+fail postgres proposal_read_scope ./internal/proposal TestProposalLists
+
+# Finding r-09: a proposal whose proposer is gone is marked and cannot be
+# approved.
+fail sqlite proposer_gone ./internal/proposal TestProposerGone/connection_revoked
+fail sqlite proposer_gone ./internal/proposal TestProposerGone/disabled
+fail sqlite proposer_gone ./internal/proposal TestProposerGone/removed
+fail postgres proposer_gone ./internal/proposal TestProposerGone/connection_revoked
+
+# Finding r-24: member.add proposals answer every handle alike.
+fail sqlite proposal_handles_alike ./internal/proposal TestMemberAddProposalHandles
+fail postgres proposal_handles_alike ./internal/proposal TestMemberAddProposalHandles
+
+# Ruling R88: an operator in a web session lists, reads and denies any
+# proposal in any workspace, a member there or not (core's guard: stage
+# 2a, the access check and the recheck under the lock, and the handlers'
+# filter).
+fail sqlite operator_proposals ./internal/proposal TestOperatorReadsAndDeniesAnyProposal
+fail postgres operator_proposals ./internal/proposal TestOperatorReadsAndDeniesAnyProposal
+
+# Slice 2d plan, section 7 (ruling 12): an approval of an agent's workflow
+# change with another state map is proposal_mismatch and moves nothing.
+fail sqlite proposal_mismatch ./internal/proposal TestAgentProposesWorkflowChange
+fail postgres proposal_mismatch ./internal/proposal TestAgentProposesWorkflowChange
+
+# A focus proposal needs the arcs permission at propose only or above
+# (arcs plan, sections 2 and 4). Stage 2a checks a scoped token for
+# arcs_propose (R256), so the handler's check refuses a person below
+# propose only and an agent with no scope list; propose alone is not
+# enough.
+fail none focus_propose_only ./internal/proposal TestProposesFocusLevel
+# On the server: with the guard off, bo, a member below propose only,
+# proposes a focus change from the web (R279's C-N1).
+fail sqlite focus_propose_only ./internal/proposal TestPersonProposesFocusOnWeb
+fail postgres focus_propose_only ./internal/proposal TestPersonProposesFocusOnWeb
+# R256: proposal.create reads the operation before its scope. coord-a, at
+# arcs_propose without propose, proposes a focus, and its config.change
+# proposal is still refused scope_missing naming propose.
+fail sqlite propose_scope ./internal/proposal TestFocusProposerNeedsNoPropose
+fail postgres propose_scope ./internal/proposal TestFocusProposerNeedsNoPropose
+# R256: a focus proposal is checked by the focus's rules when it is made, and
+# one focus.change would refuse is focus_invalid, storing nothing.
+fail sqlite proposed_rules ./internal/proposal TestFocusProposalChecked
+fail postgres proposed_rules ./internal/proposal TestFocusProposalChecked
+# A focus approval with another body is proposal_mismatch and moves nothing.
+fail sqlite proposal_mismatch ./internal/proposal TestAgentProposesFocus
+fail postgres proposal_mismatch ./internal/proposal TestAgentProposesFocus
+
+# The floor's one exception is focus.change approved by an agent at edit and
+# approve (R218): an agent at edit is refused approving it.
+fail sqlite proposal_floor ./internal/proposal TestAgentApprovesFocusOnly
+fail postgres proposal_floor ./internal/proposal TestAgentApprovesFocusOnly
+
+# R259 (arcs B2-G13): a person's web session proposes a focus change only;
+# any other operation it proposes is refused access_required.
+fail sqlite web_proposes_focus_only ./internal/proposal TestPersonProposesFocusOnWeb
+fail postgres web_proposes_focus_only ./internal/proposal TestPersonProposesFocusOnWeb
+
+# R262: a person's web session withdraws their own focus change only; a
+# proposal of any other operation is refused access_required.
+fail sqlite web_proposes_focus_only ./internal/proposal TestPersonWithdrawsFocusOnWeb
+fail postgres web_proposes_focus_only ./internal/proposal TestPersonWithdrawsFocusOnWeb
+
+# BAT-122: review_required's fix says the reviewer's connection needs the
+# write scope, review.submit's, when the caller's own connection lacks it.
+fail sqlite review_fix_scope ./internal/proposal TestMoveProposalNeedsReview
+fail postgres review_fix_scope ./internal/proposal TestMoveProposalNeedsReview
+
+# BAT-131 (R364): a proposed move's fields are checked when it is filed, as
+# the move checks them; a wont_fix_reason past its limit is refused then.
+fail sqlite proposed_field_values ./internal/proposal TestMoveProposalChecksFieldValues
+fail postgres proposed_field_values ./internal/proposal TestMoveProposalChecksFieldValues
+# BAT-131: the other operations' rules over the body are checked when filed.
+fail sqlite proposed_rules ./internal/proposal TestProposalsCheckedWhenFiled
+fail postgres proposed_rules ./internal/proposal TestProposalsCheckedWhenFiled
+# config.change's own check, the one config.validate runs, when filed.
+fail sqlite proposed_rules ./internal/proposal TestConfigProposalCheckedAsConfigChange
+fail postgres proposed_rules ./internal/proposal TestConfigProposalCheckedAsConfigChange
+
+# The approval table (design documents, section 4; R316 C): doc.save's row
+# admits an agent at edit and approve, and a person with write, beside
+# focus.change's as built.
+fail none approval_table ./internal/proposal TestApprovalTable
+fail sqlite approval_table ./internal/proposal TestDocProposalApprovers
+fail postgres approval_table ./internal/proposal TestDocProposalApprovers
+
+# R316 D (BAT-D52): no session of the agent that proposed a document's edit
+# approves it, a second session included.
+fail sqlite own_proposal ./internal/proposal TestOwnProposalRefused
+fail postgres own_proposal ./internal/proposal TestOwnProposalRefused
+
+# A doc.save proposal is a write's: withdraw and "proposer gone" read write.
+fail none doc_proposal_write ./internal/proposal TestApprovalTable
+fail sqlite doc_proposal_write ./internal/proposal TestDocProposalWithdraw
+fail postgres doc_proposal_write ./internal/proposal TestDocProposalWithdraw
+
+# R367 (BAT-134): an archived workspace's proposals leave proposal.list;
+# with the guard off they stay in the live list.
+fail sqlite workspace_archived_hidden ./internal/proposal TestArchivedWorkspaceProposals
+fail postgres workspace_archived_hidden ./internal/proposal TestArchivedWorkspaceProposals
+
+# BAT-137 review: an arc move's proposal, once its edge is no longer
+# human-only, is refused to an agent at edit and approve by the floor.
+fail sqlite proposal_floor ./internal/proposal TestArcMoveProposalKeepsArcEdge
+fail postgres proposal_floor ./internal/proposal TestArcMoveProposalKeepsArcEdge
+fail sqlite propose_way ./internal/proposal TestHumanOnlyMoveNamesProposal
+fail postgres propose_way ./internal/proposal TestHumanOnlyMoveNamesProposal
+fail sqlite propose_way ./internal/proposal TestFloorRefusalNamesProposal
+fail postgres propose_way ./internal/proposal TestFloorRefusalNamesProposal
+fail sqlite propose_way_proposable ./internal/proposal TestFloorRefusalNamesProposal
+fail postgres propose_way_proposable ./internal/proposal TestFloorRefusalNamesProposal
+fail sqlite proposal_placeholder ./internal/proposal TestFloorRefusalNamesProposal
+fail postgres proposal_placeholder ./internal/proposal TestFloorRefusalNamesProposal
+# Ruling R396: a new move, not human_only, into a state only human_only
+# moves enter, or out of one only human_only moves leave, lowers it too.
+fail sqlite proposal_config_floor ./internal/proposal TestConfigProposalCannotLowerFloor/move_into_people_only
+fail sqlite proposal_config_floor ./internal/proposal TestConfigProposalCannotLowerFloor/move_out_of_people_only
+fail postgres proposal_config_floor ./internal/proposal TestConfigProposalCannotLowerFloor/move_into_people_only
+fail postgres proposal_config_floor ./internal/proposal TestConfigProposalCannotLowerFloor/move_out_of_people_only
+# Ruling R399: making the initial state one only human_only moves enter,
+# or one that awaits a human, lowers it too.
+fail sqlite proposal_config_floor ./internal/proposal TestConfigProposalCannotLowerFloor/initial_people_only
+fail sqlite proposal_config_floor ./internal/proposal TestConfigProposalCannotLowerFloor/initial_awaits_human
+fail postgres proposal_config_floor ./internal/proposal TestConfigProposalCannotLowerFloor/initial_people_only
+fail postgres proposal_config_floor ./internal/proposal TestConfigProposalCannotLowerFloor/initial_awaits_human
+# R406 (BAT-184): a proposal is owed by its sender's person unless its
+# move names roles.
+fail sqlite proposal_asker ./internal/needs TestNeedsMeWhoSeesWhat
+fail postgres proposal_asker ./internal/needs TestNeedsMeWhoSeesWhat
+
+# Ruling R444: a config.change proposal that lowers the floor alone says
+# why; without a reason it is refused, at creation and at approval.
+fail sqlite proposal_floor_reason ./internal/proposal TestConfigProposalLowersFloor/no_reason
+fail sqlite proposal_floor_reason ./internal/proposal TestConfigProposalLowersFloor/no_reason_at_approval
+fail postgres proposal_floor_reason ./internal/proposal TestConfigProposalLowersFloor/no_reason
+fail postgres proposal_floor_reason ./internal/proposal TestConfigProposalLowersFloor/no_reason_at_approval
+
+# Turning agents_may_shape on is a person's edit, never a proposal's (BAT-D32).
+fail sqlite floor_shape_switch ./internal/proposal TestConfigProposalLowersFloor
+fail postgres floor_shape_switch ./internal/proposal TestConfigProposalLowersFloor
+
+# An arc's move that needs the arcs permission at edit is approved, owed
+# and shown only to a person at edit, so an agent's Shape this reaches one
+# who may shape it (BAT-141).
+fail sqlite proposal_arc_edit ./internal/proposal TestAgentIdeaReachesByProposal
+fail postgres proposal_arc_edit ./internal/proposal TestAgentIdeaReachesByProposal
+fail sqlite proposal_arc_edit ./internal/proposal TestArcMoveWhoCanAtEdit
+fail postgres proposal_arc_edit ./internal/proposal TestArcMoveWhoCanAtEdit
+
+# Naming a coordinator, or turning a coordinator power on, is a person's
+# edit, never a proposal's (BAT-D43 B, D46).
+fail sqlite coord_person_only ./internal/proposal TestConfigProposalLowersFloor/coordinators_alone
+fail postgres coord_person_only ./internal/proposal TestConfigProposalLowersFloor/coordinators_alone
+
+# A coordinator approves and denies the five operations' proposals only
+# while the proposals power is on, never an admin operation's, and its own
+# only while own_work is on (design section 5; D44 B).
+fail sqlite coord_proposal_power ./internal/proposal TestCoordinatorProposals
+fail postgres coord_proposal_power ./internal/proposal TestCoordinatorProposals
+fail sqlite coord_admin_ops ./internal/proposal TestCoordinatorProposals
+fail postgres coord_admin_ops ./internal/proposal TestCoordinatorProposals
+fail sqlite coord_own_work ./internal/proposal TestCoordinatorProposals
+fail postgres coord_own_work ./internal/proposal TestCoordinatorProposals
+# Turning approve_by_review on, or widening it, is never proposed (BAT-249).
+fail sqlite approve_by_review_web_only ./internal/proposal TestConfigProposalLowersFloor/approve_by_review_alone
+fail sqlite admin_agent_gate ./internal/proposal TestAdminAgentIsAdmin
+fail postgres admin_agent_gate ./internal/proposal TestAdminAgentIsAdmin
+fail sqlite admin_agent_acts ./internal/proposal TestAdminAgentIsAdmin
+fail postgres admin_agent_acts ./internal/proposal TestAdminAgentIsAdmin
+
+# An agent's Admin is an admin's own act: no member proposal gives admin
+# access (BAT-D48 B). A floor-lowering proposal is approved one at a time,
+# never as a batch's item; no operation batches config.change, so the test
+# declares one (R444, BAT-D48 B).
+fail sqlite admin_first_grant ./internal/proposal TestAdminFirstGrant
+fail postgres admin_first_grant ./internal/proposal TestAdminFirstGrant
+fail sqlite admin_floor_batch ./internal/proposal TestFloorLoweringBatchRefused
+fail postgres admin_floor_batch ./internal/proposal TestFloorLoweringBatchRefused

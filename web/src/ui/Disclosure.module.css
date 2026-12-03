@@ -1,0 +1,99 @@
+.disclosure {
+  margin-bottom: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  min-width: 0;
+}
+
+.plain {
+  border: 0;
+}
+
+.flush {
+  margin-bottom: 0;
+}
+
+.summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-h);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--text-muted);
+  cursor: pointer;
+  list-style: none;
+}
+
+.plain > .summary {
+  padding: 0 var(--space-1);
+}
+
+/* The browser's own triangle gives way to the chevron. */
+.summary::-webkit-details-marker {
+  display: none;
+}
+
+.summary:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.chevron {
+  flex: none;
+  transition: transform 0.15s ease;
+}
+
+.disclosure[open] > .summary .chevron,
+.chevronOpen {
+  transform: rotate(90deg);
+}
+
+/* A notice's Details (the blend's .notice-body summary): a small muted
+   line that opens, not a row, a 32-pixel target whose line keeps its
+   height. */
+.disclosure.compact > .summary {
+  display: inline-flex;
+  min-height: 32px;
+  margin-block: -6px;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+}
+
+.disclosure.compact > .content {
+  padding: var(--space-1) var(--space-1) 0;
+}
+
+.text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.content {
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.plain > .content {
+  padding: var(--space-2) var(--space-1) 0;
+}
+
+@media (max-width: 699px), (pointer: coarse) {
+  .summary {
+    min-height: 44px;
+  }
+
+  .disclosure.compact > .summary {
+    min-height: 44px;
+    margin-block: -12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron {
+    transition: none;
+  }
+}

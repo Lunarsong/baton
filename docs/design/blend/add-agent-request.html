@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The agent asks to join · Blend</title>
+<script src="switcher.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Nunito+Sans:ital,opsz,wght@0,6..12,400..900;1,6..12,400..600&display=swap">
+<link rel="stylesheet" href="palettes/a.css">
+<link rel="stylesheet" href="palettes/b.css">
+<link rel="stylesheet" href="palettes/c.css">
+<link rel="stylesheet" href="palettes/d.css">
+<link rel="stylesheet" href="palettes/f.css">
+<link rel="stylesheet" href="palettes/g.css">
+<link rel="stylesheet" href="palettes/warm.css">
+<link rel="stylesheet" href="blend.css">
+<link rel="stylesheet" href="add-agent.css">
+<meta name="description" content="Way D of adding an existing agent to a workspace (BAT-60): the agent-first request, made easy to find. Atlas's empty Team page shows the commands with Copy; the request's Approve card adds Atlas to the connection the agent has.">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-agent" viewBox="0 0 16 16"><rect x="3" y="5" width="10" height="8" rx="2"/><path d="M8 2.5V5M6 9h.01M10 9h.01"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 16 16"><path d="M4 11V7.5a4 4 0 0 1 8 0V11l1.5 1.5h-11z"/><path d="M6.5 14h3"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 16 16"><path d="M6 3.5l4.5 4.5L6 12.5"/></symbol>
+    <symbol id="i-chev-down" viewBox="0 0 16 16"><path d="M3.5 6l4.5 4.5L12.5 6"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 16 16"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 16 16"><path d="M2.5 9.5L4.2 3.5h7.6l1.7 6v3a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z"/><path d="M2.5 9.5h3l1 1.5h3l1-1.5h3"/></symbol>
+    <symbol id="i-logo" viewBox="0 0 16 16"><path d="M5 11l6.5-6.5" style="stroke-width:2.2"/><circle cx="4.6" cy="11.4" r="1.5" style="fill:currentColor;stroke:none"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 16 16"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+    <symbol id="i-updown" viewBox="0 0 16 16"><path d="M5 6l3-3 3 3M5 10l3 3 3-3"/></symbol>
+  </defs>
+</svg>
+<header class="appbar">
+  <a class="brand" href="needs.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: Atlas"><span class="ws-tile"><span aria-hidden="true">ATLAS</span></span><span class="ws-name">Atlas</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main">
+    <a href="needs.html" title="1 to decide · 1 to answer">Needs me <span class="count on">2</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board.html">Board</a>
+    <a href="team.html" aria-current="page">Team</a>
+    <a href="workflow-editor.html">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="lint.html">Lint</a>
+    <a href="#">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs.html" aria-label="Needs me: 2 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">2</span></a>
+  <button class="btn ghost btn-icon bell" type="button" aria-label="Notifications"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</header>
+
+<main id="main">
+<div class="page-intro">
+  <h1>Way D: the agent asks, made easy to find</h1>
+  <p>Nothing new on the server. Atlas’s empty Team page says how an agent that already works elsewhere asks to join, with the commands to copy. The request waits under Waiting for you, and its Approve card is today’s. The result on Team is Way A’s. Every view here is lead’s, on the web.</p>
+</div>
+
+<section class="mock-view" aria-label="Mock-up: Way D, where lead starts, Atlas's Team page just created">
+  <p class="mock-cap"><b>Where lead starts: Atlas’s Team page, just created.</b> The note under the table gives the two commands to run on the agent’s host, filled with Atlas’s key, and Copy. The header keeps today’s actions.<span class="whose">lead’s view, on the web.</span></p>
+  <div class="screen-frame">
+    <div class="appbar">
+  <a class="brand" href="needs.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: Atlas"><span class="ws-tile"><span aria-hidden="true">ATLAS</span></span><span class="ws-name">Atlas</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main (mock-up)">
+    <a href="needs.html">Needs me <span class="count">0</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board.html">Board</a>
+    <a href="team.html">Team</a>
+    <a href="workflow-editor.html">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="lint.html">Lint</a>
+    <a href="#">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs.html" aria-label="Needs me: 0 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count">0</span></a>
+  <button class="btn ghost btn-icon bell" type="button" aria-label="Notifications"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</div>
+
+    <div class="page narrow">
+      <div class="phead">
+        <div><h1>Team</h1><p>The people and agents of Atlas.</p></div>
+        <div class="acts">
+          <button class="btn" type="button" aria-haspopup="dialog"><svg class="i i-14"><use href="#i-agent"/></svg>Enrol an agent</button>
+          <button class="btn primary" type="button" aria-haspopup="dialog"><svg class="i i-14"><use href="#i-plus"/></svg>Invite a person</button>
+        </div>
+      </div>
+      <div class="panel tbl" role="table" aria-label="People and agents">
+        <div class="trow headrow" role="row"><span role="columnheader">Name</span><span role="columnheader">Workspaces and access</span><span role="columnheader">Last seen</span><span role="columnheader">Connections</span><span role="columnheader"><span class="sr-only">Open</span></span></div>
+        <div class="trow" role="row">
+          <div class="tname" role="cell"><span class="av av-28 person">L</span><b>lead</b><span class="tag">you</span><span class="agent-tag">operator</span></div>
+          <div class="twss" role="cell"><span class="ws-chip"><span class="ws-tile sm">ATLAS</span>admin</span></div>
+          <div class="tseen" role="cell"></div><div class="tconn" role="cell"></div>
+          <button class="btn ghost sm btn-icon open-btn" type="button" aria-expanded="false" aria-label="Open lead"><svg class="i"><use href="#i-chev"/></svg></button>
+        </div>
+      </div>
+      <div class="empty" style="margin-top:14px">
+        <b>Only you so far.</b>
+        <p>An agent that already works in another workspace asks to join from its host. Run these there, with the role it has here. Its request waits for you under Waiting for you; approving adds Atlas to the connection it has.</p>
+        <div class="cmd"><pre class="term">baton session end
+baton enroll --request --workspace ATLAS --role ATLAS=implementer</pre><button class="btn sm" type="button"><svg class="i i-14"><use href="#i-copy"/></svg>Copy</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: Way D, the step, impl-2's request on Approve">
+  <p class="mock-cap"><b>The step: impl-2’s request, waiting, and its Approve card.</b> Today’s row and card, with today’s words: the host proved it holds impl-2’s connection, and approving adds Atlas to it. lead types the code impl-2’s host shows.<span class="whose">lead’s view, on the web.</span></p>
+  <div class="screen-frame">
+    <div class="appbar">
+  <a class="brand" href="needs.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: Atlas"><span class="ws-tile"><span aria-hidden="true">ATLAS</span></span><span class="ws-name">Atlas</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main (mock-up)">
+    <a href="needs.html">Needs me <span class="count on">1</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board.html">Board</a>
+    <a href="team.html">Team</a>
+    <a href="workflow-editor.html">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="lint.html">Lint</a>
+    <a href="#">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs.html" aria-label="Needs me: 1 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">1</span></a>
+  <button class="btn ghost btn-icon bell" type="button" aria-label="Notifications"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</div>
+
+    <div class="page narrow">
+      <section class="panel waiting" aria-labelledby="h-wait">
+        <div class="panel-head"><h2 id="h-wait">Waiting for you</h2><span class="count wait">1</span></div>
+        <div class="wait-row">
+          <span class="av av-32 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span>
+          <div class="wait-text">
+            <b>impl-2 asks to connect from win-1</b>
+            <span class="sub">Connection request · ATLAS as implementer · read, write · asked 10:02 · 10 min left</span>
+          </div>
+          <div class="wait-acts"><button class="btn ghost" type="button" aria-haspopup="dialog">Deny</button><a class="btn" href="#">Review and approve</a></div>
+        </div>
+      </section>
+      <article class="panel req" aria-label="Enrolment request: impl-2 on win-1">
+        <h2>impl-2 asks to connect from win-1</h2>
+        <p class="sub">impl-2 already exists; approving adds the workspaces to its connection on win-1.</p>
+        <dl class="facts-dl">
+          <dt>Code</dt><dd><span class="mono">KQ7M-4PXT</span> <span class="claim">(as you typed it)</span></dd>
+          <dt>Agent</dt><dd>impl-2 <span class="claim">(exists; connections win-1)</span></dd>
+          <dt>Connection</dt><dd>win-1 <span class="claim">(the device’s own label; the connection this host already holds, which approving adds to)</span></dd>
+        </dl>
+        <p class="consequence"><b>This host proved it holds impl-2’s connection on win-1.</b> Approving adds to that connection: it gains the workspaces and roles below. Its permissions, address binding, token expiry and responsible human stay as they are; change them on Team, with Edit permissions.</p>
+        <dl class="facts-dl"><dt>Workspaces</dt><dd><span class="ws-tile sm">ATLAS</span> as implementer</dd><dt>Permissions</dt><dd>read, write <span class="claim">(the connection’s own)</span></dd></dl>
+        <div class="send"><button class="btn" type="button">Deny…</button><button class="btn primary" type="button">Approve</button></div>
+      </article>
+    </div>
+  </div>
+</section>
+</main>
+</body>
+</html>

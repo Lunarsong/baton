@@ -1,0 +1,55 @@
+# Guard cases for the invariant checks: each guard switched off, and the
+# test that must then fail. scripts/guard-check.sh discovers this file.
+#
+# EXPECT ENGINE GUARDS PACKAGE TEST
+
+# E7 (slice 2b plan, section 3): baton audit verify compares every decision
+# answer's option and words with the event that recorded it, byte for byte.
+fail sqlite answer_audit ./internal/check TestAuditVerifyCatchesEditedAnswer
+fail postgres answer_audit ./internal/check TestAuditVerifyCatchesEditedAnswer
+
+# I13: a decision entry comes only from an answer and holds it byte for
+# byte.
+fail sqlite decision_entry_audit ./internal/check TestAuditVerifyCatchesEditedDecisionEntry
+fail postgres decision_entry_audit ./internal/check TestAuditVerifyCatchesEditedDecisionEntry
+
+# arc_off_board (arcs plan, section 3; R258): the arcs' integration check
+# reads every workspace's board.get and names an arc among its cards. Off,
+# it passes a board that shows the arc; with the board's own guard off,
+# the check on board.get as built names the arc.
+fail sqlite arc_off_board ./internal/check TestArcOffBoard
+fail postgres arc_off_board ./internal/check TestArcOffBoard
+fail sqlite board_leaves_arcs ./internal/check TestArcOffBoard
+fail postgres board_leaves_arcs ./internal/check TestArcOffBoard
+
+# The arcs' acceptance walks (arcs plan, section 7), each by real moves,
+# with the checks, audit verify and arc_off_board after each stage.
+fail sqlite approve_place_atomic ./internal/check TestArcIdeaToDone
+fail postgres approve_place_atomic ./internal/check TestArcIdeaToDone
+fail sqlite children_open ./internal/check TestArcIdeaToDone
+fail postgres children_open ./internal/check TestArcIdeaToDone
+fail sqlite pause_notice ./internal/check TestPauseHoldsWork
+fail postgres pause_notice ./internal/check TestPauseHoldsWork
+fail sqlite pause_exception ./internal/check TestPauseHoldsWork
+fail postgres pause_exception ./internal/check TestPauseHoldsWork
+fail sqlite arc_paused_refuses ./internal/check TestPauseHoldsWork
+fail postgres arc_paused_refuses ./internal/check TestPauseHoldsWork
+
+# The arcs' golden sizes (arcs plan, section 5): focus_invalid at 50
+# unknown arcs is cut to the 1.5 KB envelope with the rest counted; the
+# pause tells the holder; the column counts paused work apart.
+fail sqlite violations_fit ./internal/check TestArcGoldenSizes
+fail postgres violations_fit ./internal/check TestArcGoldenSizes
+fail sqlite pause_notice ./internal/check TestArcGoldenSizes
+fail postgres pause_notice ./internal/check TestArcGoldenSizes
+fail sqlite paused_out_of_wip ./internal/check TestArcGoldenSizes
+fail postgres paused_out_of_wip ./internal/check TestArcGoldenSizes
+
+# Documents off the board (design-docs plan, section 3; R316 A): the check
+# that names a document on board.get, on a ready list or claimed, and
+# board.get and ready_for=me leaving documents out (lists_leave_docs,
+# declared in internal/ticket).
+fail sqlite doc_off_board ./internal/check TestDocOffBoard
+fail postgres doc_off_board ./internal/check TestDocOffBoard
+fail sqlite lists_leave_docs ./internal/check TestDocOffBoard
+fail postgres lists_leave_docs ./internal/check TestDocOffBoard

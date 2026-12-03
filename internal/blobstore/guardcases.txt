@@ -1,0 +1,10 @@
+# Guard cases for the blob stores (slice 4 plan, sections 4 and 7): each
+# guard switched off, and the test that must then fail.
+# scripts/guard-check.sh discovers this file.
+#
+# EXPECT ENGINE GUARDS PACKAGE TEST
+
+fail none store_promote ./internal/blobstore TestBlobStoreConformance/disk
+fail none store_promote ./internal/blobstore TestS3ThroughOutbound
+fail none store_delete ./internal/blobstore TestBlobStoreConformance/disk
+fail none s3_outbound ./internal/blobstore TestS3ThroughOutbound

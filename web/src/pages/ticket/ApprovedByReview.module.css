@@ -1,0 +1,61 @@
+/* Approved by review (BAT-249, A's ticket): a green panel above the summary. */
+.banner {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 10px 12px;
+  align-items: start;
+  margin: 0 0 var(--space-4, 16px);
+  padding: 14px 16px;
+  border: 1px solid var(--success-edge);
+  border-radius: 12px;
+  background: var(--success-bg);
+}
+
+.mark {
+  color: var(--success);
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.body {
+  min-width: 0;
+}
+
+.head {
+  margin: 0 0 4px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.review {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.id {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.line {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.act {
+  align-self: center;
+}
+
+@media (max-width: 699px) {
+  .banner {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .act {
+    grid-column: 2;
+    justify-self: start;
+  }
+}

@@ -1,0 +1,95 @@
+/* A group of checkboxes reads as one field: its legend as a TextField's
+   label, and no frame of its own (critique C-13). */
+.set {
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+/* The legend is drawn as a TextField's label, the field label's role (13
+   at 700) with its 6-pixel gap, so "Permissions" reads as a field beside
+   "Label", not a section's heading (round 3, R3-07). */
+.legend {
+  margin-bottom: 6px;
+  padding: 0;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: var(--line-sm);
+  color: var(--text);
+}
+
+.hint {
+  margin-bottom: var(--space-2);
+  font-size: var(--text-sm);
+  line-height: var(--line-sm);
+  color: var(--text-muted);
+}
+
+.items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+}
+
+/* A drawn check box and its words (the blend's .check): 14 at 650, a
+   32-pixel row with a mouse and 44 on a phone or a touch screen. The box
+   is the kit's drawn one (theme.css), never shrunk by a label that wraps
+   (round 1, R1-66). */
+.item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-h-sm);
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+/* Items with helper text: one per row, the hint under the label's text. */
+.stacked {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.row {
+  min-width: 0;
+}
+
+.itemHint {
+  /* Under the label's text: the box's width and the gap. */
+  padding-left: calc(18px + var(--space-2));
+  font-size: var(--text-sm);
+  line-height: var(--line-sm);
+  color: var(--text-muted);
+}
+
+.empty {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.invalid .legend {
+  color: var(--danger);
+}
+
+.error {
+  margin-top: var(--space-2);
+  font-size: var(--text-sm);
+  line-height: var(--line-sm);
+  color: var(--danger);
+}
+
+.error::before {
+  content: '! ';
+  font-weight: 700;
+}
+
+/* A phone: wrapped items keep a wide gap between them, so each box heads
+   its own label, never the word before it (round 1, R1-66). */
+@media (max-width: 699px) {
+  .items {
+    gap: var(--space-1) var(--space-5);
+  }
+}

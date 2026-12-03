@@ -1,0 +1,195 @@
+/*
+ * Palette G, "Steel": Slate with an accent between Slate's indigo and
+ * Graphite's teal.
+ *
+ * Slate's and Graphite's greys sit under one just-noticeable step apart, so
+ * what tells the two apart on screen is the accent: indigo or teal. Steel
+ * keeps all of Slate (the faintly cool blue-greys on warm's lightness
+ * steps, the tones, people, agents and the light slate workspace tile) and
+ * mixes the accent instead: a steel blue at OKLCH hue 235, as far from
+ * Slate's indigo as from Graphite's teal in light (OKLab 0.075 and 0.073),
+ * at a chroma between theirs in light and at the teal's in dark. In dark its
+ * fill stays mid-tone with white on it, so nothing on the screen glows.
+ *
+ * Ready leaves the accent's hue: Slate's steel blue would read as the
+ * accent, so ready takes Graphite's violet. Active stays Slate's teal, review
+ * its plum and done its green. The approval tint and the answered tint stay
+ * apart (OKLab 0.029 in light, 0.048 in dark).
+ *
+ * Every text and state pair blend.css draws is measured in both themes by a
+ * script; ratios are WCAG 2 contrast, rounded down.
+ *
+ * Each token is defined for light and dark, unscoped (:root and .t-light;
+ * html.dark and .t-dark), so the file works alone as the app would load it,
+ * and scoped (.pal-g.t-light, .pal-g.t-dark) for the overview and the
+ * mock-up switcher.
+ */
+
+:root,
+.t-light,
+.pal-g.t-light {
+  color-scheme: light;
+
+  /* Surfaces, from Slate: warm's steps (page 0.97, card 1.0, well 0.95 in
+     OKLCH lightness) at a faint cool hue */
+  --bg: #f3f4f6;
+  --surface: #ffffff;
+  --surface-2: #edeef1;
+  --surface-3: #e1e3e7;
+  --well: #eceef1;              /* a board column's well */
+
+  /* Lines, from Slate */
+  --border: #dcdfe3;
+  --border-strong: #80858f;     /* a field's edge: 3.7:1 on --surface, 3.1:1 on --well */
+
+  /* Text, from Slate */
+  --text: #202328;              /* 15.7:1 on --surface */
+  --text-muted: #545963;        /* 7.0:1; 5.4:1 on --surface-3 */
+  --text-faint: #626771;        /* 5.6:1; 4.8:1 on --well */
+  --placeholder: #6c717b;       /* 4.9:1 */
+
+  /* Accent: a steel blue for text, marks and the one fill; focus in the
+     same hue, a step deeper, as Slate's is */
+  --accent: #18688e;            /* 6.1:1 on --surface, 5.2:1 on --well */
+  --accent-strong: #135372;     /* 7.3:1 on --accent-bg */
+  --accent-bg: #e5f3fc;
+  --accent-fill: #18688e;       /* white on it 6.1:1 */
+  --accent-fill-hover: #135372;
+  --on-accent: #ffffff;
+  --focus: #135372;             /* 8.3:1 on --surface; 7.2:1 on --well */
+
+  /* Tones, from Slate */
+  --danger: #aa3832;
+  --danger-bg: #fdedea;
+  --warning: #8a5619;
+  --warning-bg: #fdf1dc;
+  --success: #2c7043;
+  --success-bg: #e6f6e9;
+
+  /* State categories (a state's shape), and the drop target. Slate's, except
+     ready, which takes Graphite's violet to stay apart from the accent. */
+  --cat-backlog: #7c8089;
+  --cat-ready: #705cb1;         /* 4.6:1 on --well */
+  --cat-active: #167b7c;
+  --cat-review: #945182;
+  --cat-done: #35794b;
+  --cat-closed: #7c8089;
+  --drop: #18688e;
+
+  /* NEW: who is who, from Slate. People are warm circles; agents are slate
+     squircles, a step darker than the greys so the shape holds on a well. */
+  --person-bg: #f4ded1;
+  --person-fg: #763f25;         /* 6.4:1 */
+  --agent-bg: #d5dde7;
+  --agent-fg: #374a5d;          /* 6.6:1 */
+  --agent-badge: #374a5d;
+
+  /* NEW: a workspace's tile, from Slate: a slate tint beside the brand mark */
+  --ws-tile-bg: #b9c2cf;
+  --ws-tile-fg: #35435b;        /* 5.5:1 */
+
+  /* Elevation, from Slate: warm's soft shadows in a cool ink */
+  --elev-1: 0 1px 2px rgb(20 24 34 / 0.06), 0 1px 1px rgb(20 24 34 / 0.04);
+  --elev-2: 0 6px 16px -4px rgb(20 24 34 / 0.12), 0 2px 4px rgb(20 24 34 / 0.05);
+  --elev-3: 0 20px 44px -10px rgb(20 24 34 / 0.22), 0 6px 12px rgb(20 24 34 / 0.06);
+  --shadow-sm: 0 1px 2px rgb(20 24 34 / 0.06), 0 1px 1px rgb(20 24 34 / 0.04);
+  --shadow: 0 20px 44px -10px rgb(20 24 34 / 0.22), 0 6px 12px rgb(20 24 34 / 0.06);
+  --shadow-up: 0 -10px 24px -14px rgb(20 24 34 / 0.22);
+  --backdrop: rgb(22 24 30 / 0.40);
+
+  /* The theme-preview tokens are the mock-ups' own: nothing draws from
+     them, and the app's palettes do not carry them (ruling 5 of the look
+     step's plan). Each preview on the account page is a scoped palette,
+     drawn from its own palette's tokens. */
+  --preview-dark-bg: #151618;
+  --preview-dark-accent: #1c719a;
+  --preview-light-bg: #f3f4f6;
+  --preview-light-accent: #18688e;
+
+  /* A select's arrow, in --text-muted (an image cannot read a token) */
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%23545963' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+html.dark,
+.t-dark,
+.pal-g.t-dark {
+  color-scheme: dark;
+
+  /* Surfaces, from Slate: a cool charcoal (chroma under 0.01). Cards sit
+     above the well, the well a step above the page, so a card lifts as it
+     does in light. */
+  --bg: #151618;
+  --surface: #1f2023;
+  --surface-2: #26282b;
+  --surface-3: #303236;
+  --well: #1a1b1e;
+
+  /* Lines, from Slate */
+  --border: #34373b;
+  --border-strong: #72767e;     /* 3.5:1 on --surface, 3.7:1 on --well */
+
+  /* Text, from Slate */
+  --text: #edeef1;              /* 14.0:1 on --surface */
+  --text-muted: #b9bcc3;        /* 8.5:1; 6.7:1 on --surface-3 */
+  --text-faint: #9ca0a8;        /* 6.2:1 */
+  --placeholder: #898c94;       /* 4.8:1 */
+
+  /* Accent: a soft steel blue as text; the fill mid-tone with white on it,
+     so the primary button and the Decide count do not glow */
+  --accent: #80c1e6;            /* 8.2:1 on --surface */
+  --accent-strong: #a6d5f2;     /* 8.6:1 on --accent-bg */
+  --accent-bg: #1c313d;
+  --accent-fill: #1c719a;       /* white on it 5.4:1; 3.3:1 against --bg */
+  --accent-fill-hover: #18688e; /* white on it 6.1:1 */
+  --on-accent: #ffffff;
+  --focus: #8ec6e7;             /* 8.8:1 on --surface */
+
+  /* Tones, from Slate: muted, so a badge reads as a word, not a light */
+  --danger: #ea9891;
+  --danger-bg: #3a2321;
+  --warning: #dfb274;
+  --warning-bg: #352918;
+  --success: #84c495;
+  --success-bg: #1d2f22;
+
+  /* State categories: Slate's, lighter and quiet; ready Graphite's violet */
+  --cat-backlog: #898c94;
+  --cat-ready: #b5a5e8;         /* 6.6:1 on --surface-2 */
+  --cat-active: #69bbbb;
+  --cat-review: #d195bf;
+  --cat-done: #7cbc8d;
+  --cat-closed: #898c94;
+  --drop: #80c1e6;
+
+  /* NEW: who is who, from Slate */
+  --person-bg: #493429;
+  --person-fg: #efd3c1;         /* 8.1:1 */
+  --agent-bg: #2f3943;
+  --agent-fg: #cbd6e1;          /* 7.9:1 */
+  --agent-badge: #cbd6e1;
+
+  /* NEW: a workspace's tile, from Slate */
+  --ws-tile-bg: #353d4d;
+  --ws-tile-fg: #dce2ec;        /* 8.3:1 */
+
+  /* Elevation, from Slate: black shadows and a faint cool edge of light on
+     top */
+  --elev-1: 0 1px 0 rgb(236 240 250 / 0.03) inset, 0 1px 2px rgb(0 0 0 / 0.35);
+  --elev-2: 0 1px 0 rgb(236 240 250 / 0.04) inset, 0 8px 20px -6px rgb(0 0 0 / 0.55);
+  --elev-3: 0 1px 0 rgb(236 240 250 / 0.05) inset, 0 24px 48px -12px rgb(0 0 0 / 0.70);
+  --shadow-sm: 0 1px 0 rgb(236 240 250 / 0.03) inset, 0 1px 2px rgb(0 0 0 / 0.35);
+  --shadow: 0 1px 0 rgb(236 240 250 / 0.05) inset, 0 24px 48px -12px rgb(0 0 0 / 0.70);
+  --shadow-up: 0 -10px 24px -12px rgb(0 0 0 / 0.6);
+  --backdrop: rgb(0 0 0 / 0.6);
+
+  /* The theme-preview tokens are the mock-ups' own: nothing draws from
+     them, and the app's palettes do not carry them (ruling 5 of the look
+     step's plan). Each preview on the account page is a scoped palette,
+     drawn from its own palette's tokens. */
+  --preview-dark-bg: #151618;
+  --preview-dark-accent: #1c719a;
+  --preview-light-bg: #f3f4f6;
+  --preview-light-accent: #18688e;
+
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%23b9bcc3' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}

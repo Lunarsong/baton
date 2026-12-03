@@ -1,0 +1,233 @@
+/* A person's arcs permission in an opened Team row (team-arcs-permission.html's
+   .arcs-set): the levels as one choice, then what each level allows, the
+   chosen one marked, what saving does, and Cancel and Save. */
+.set {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 10px;
+  padding: 14px 16px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+/* The page's .seg: the levels side by side in a well, the chosen one raised. */
+.seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+.opt {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(var(--control-h-sm) - 2px);
+  padding: 0 12px;
+  border-radius: 9px;
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 750;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.opt input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.opt:hover {
+  color: var(--text);
+}
+
+.opt:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.on {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--elev-1), 0 0 0 1px var(--border);
+}
+
+.unsaved {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.unsaved::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+
+/* The page's .lvls: a mark, the level's name and what it allows; the chosen
+   one in the text's colour with its mark showing. */
+.levels {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.levels li {
+  display: grid;
+  grid-template-columns: 16px 136px minmax(0, 1fr);
+  gap: 2px 10px;
+  padding: 9px 0;
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.levels li:first-child {
+  padding-top: 2px;
+  border-top: 0;
+}
+
+.levels li > b {
+  font-weight: 750;
+}
+
+.mark {
+  margin-top: 3px;
+  visibility: hidden;
+  color: var(--text);
+}
+
+.levels li.chosen {
+  color: var(--text);
+}
+
+.levels li.chosen > b {
+  font-weight: 850;
+}
+
+.levels li.chosen > .mark {
+  visibility: visible;
+}
+
+/* blend.css's .conseq: what saving does, muted on the soft ground. */
+.conseq {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.conseq b {
+  color: var(--text);
+}
+
+.key {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding-top: 2px;
+}
+
+.hint {
+  flex: 1 1 260px;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.hint b {
+  color: var(--text);
+  font-weight: 750;
+}
+
+/* An admin's membership: edit, held by its access, in words. */
+.admin {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 0 0 10px;
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.strong {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 var(--space-2);
+  border-radius: 7px;
+  background: var(--accent-bg);
+  color: var(--accent-strong);
+  font-size: var(--text-xs);
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+@media (max-width: 699px), (pointer: coarse) {
+  .opt {
+    min-height: 44px;
+  }
+}
+
+/* On a phone the levels share the panel's width, and each level's words
+   go under its name. */
+@media (max-width: 699px) {
+  .set {
+    padding: 14px 14px 16px;
+  }
+
+  .seg {
+    display: flex;
+    width: 100%;
+  }
+
+  .opt {
+    flex: 1;
+    padding: 0 8px;
+  }
+
+  .levels li {
+    grid-template-columns: 16px minmax(0, 1fr);
+  }
+
+  .levels li > span {
+    grid-column: 2;
+  }
+
+  .acts > button {
+    flex: 1;
+  }
+}

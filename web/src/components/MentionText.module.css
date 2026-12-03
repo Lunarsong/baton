@@ -1,0 +1,16 @@
+/* A mention in plain text, drawn as Markdown draws one (.md .mention). */
+.mention {
+  padding: 0 3px;
+  border-radius: 4px;
+  background: var(--accent-bg);
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+  /* Kept whole on one line; a name longer than the line wraps inside it. */
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.mention:hover {
+  text-decoration: underline;
+}

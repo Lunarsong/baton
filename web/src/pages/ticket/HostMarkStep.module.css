@@ -1,0 +1,103 @@
+/* The step under the composer's refusal (needed-paths.html, B): a panel,
+   its question at 15 / 700, each path in a mono box with its host at the
+   right, the host's select, then Mark and post with its note. */
+.step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--elev-1);
+}
+.title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+.lead,
+.note {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+.paths {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.path {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 10px var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+.path code {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: var(--mono);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+.on {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+.on strong {
+  color: var(--text);
+}
+.home {
+  display: block;
+  margin-top: 6px;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+.home code {
+  font-family: var(--mono);
+  overflow-wrap: anywhere;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+.host {
+  min-width: 180px;
+}
+/* Write … instead: the portable form's secondary button, its path cut with
+   an ellipsis when long; on its own line on a phone. */
+.portable {
+  gap: 0.3em;
+  max-width: 100%;
+  min-width: 0;
+}
+.portablePath {
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--mono);
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 699px) {
+  .portable {
+    display: flex;
+    width: fit-content;
+    margin-top: var(--space-2);
+  }
+}

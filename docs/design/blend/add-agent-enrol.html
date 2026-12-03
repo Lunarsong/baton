@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Enrol an agent, choosing another agent · Blend</title>
+<script src="switcher.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Nunito+Sans:ital,opsz,wght@0,6..12,400..900;1,6..12,400..600&display=swap">
+<link rel="stylesheet" href="palettes/a.css">
+<link rel="stylesheet" href="palettes/b.css">
+<link rel="stylesheet" href="palettes/c.css">
+<link rel="stylesheet" href="palettes/d.css">
+<link rel="stylesheet" href="palettes/f.css">
+<link rel="stylesheet" href="palettes/g.css">
+<link rel="stylesheet" href="palettes/warm.css">
+<link rel="stylesheet" href="blend.css">
+<link rel="stylesheet" href="add-agent.css">
+<meta name="description" content="Team's Enrol an agent (BAT-60): "Another agent, not in ATLAS yet…" chooses the agent from a searchable picker of the agents the person may see, in place of a typed handle.">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-agent" viewBox="0 0 16 16"><rect x="3" y="5" width="10" height="8" rx="2"/><path d="M8 2.5V5M6 9h.01M10 9h.01"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 16 16"><path d="M4 11V7.5a4 4 0 0 1 8 0V11l1.5 1.5h-11z"/><path d="M6.5 14h3"/></symbol>
+    <symbol id="i-chev-down" viewBox="0 0 16 16"><path d="M3.5 6l4.5 4.5L12.5 6"/></symbol>
+    <symbol id="i-close" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 16 16"><path d="M2.5 9.5L4.2 3.5h7.6l1.7 6v3a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z"/><path d="M2.5 9.5h3l1 1.5h3l1-1.5h3"/></symbol>
+    <symbol id="i-logo" viewBox="0 0 16 16"><path d="M5 11l6.5-6.5" style="stroke-width:2.2"/><circle cx="4.6" cy="11.4" r="1.5" style="fill:currentColor;stroke:none"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 16 16"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+    <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></symbol>
+    <symbol id="i-updown" viewBox="0 0 16 16"><path d="M5 6l3-3 3 3M5 10l3 3 3-3"/></symbol>
+  </defs>
+</svg>
+<header class="appbar">
+  <a class="brand" href="needs.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: Atlas"><span class="ws-tile"><span aria-hidden="true">ATLAS</span></span><span class="ws-name">Atlas</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main">
+    <a href="needs.html" title="1 to decide · 1 to answer">Needs me <span class="count on">2</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board.html">Board</a>
+    <a href="team.html" aria-current="page">Team</a>
+    <a href="workflow-editor.html">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="lint.html">Lint</a>
+    <a href="#">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs.html" aria-label="Needs me: 2 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">2</span></a>
+  <button class="btn ghost btn-icon bell" type="button" aria-label="Notifications"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</header>
+
+<main id="main">
+<div class="page-intro">
+  <h1>Enrol an agent: choosing another agent</h1>
+  <p>Team’s <i>Enrol an agent</i>, as it is, with one change: under “Another agent, not in ATLAS yet…” the person picks the agent from a list they can search, in place of typing its handle. The dialog still makes a new connection, as it does now. This part can ship on its own, before the ways to add an agent you already have.</p>
+</div>
+
+<section class="mock-view" aria-label="Mock-up: Enrol an agent, another agent chosen from a picker">
+  <p class="mock-cap"><b>Enrol an agent, with “Another agent, not in ATLAS yet…” chosen.</b> The picker lists the agents lead may see (every agent, for an operator; else the agents of the workspaces they administer), each with its handle, its roles and workspaces, and the hosts it runs on. Typing filters by handle, host or workspace; the arrow keys move and Enter chooses. For an operator, the last row makes a new agent with the typed handle, as the handle field does now.<span class="whose">lead’s view, on the web.</span></p>
+  <div class="screen-frame" style="height:860px">
+    <div class="appbar">
+  <a class="brand" href="needs.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: Atlas"><span class="ws-tile"><span aria-hidden="true">ATLAS</span></span><span class="ws-name">Atlas</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main (mock-up)">
+    <a href="needs.html">Needs me <span class="count">0</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board.html">Board</a>
+    <a href="team.html">Team</a>
+    <a href="workflow-editor.html">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="lint.html">Lint</a>
+    <a href="#">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs.html" aria-label="Needs me: 0 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count">0</span></a>
+  <button class="btn ghost btn-icon bell" type="button" aria-label="Notifications"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</div>
+
+    <div class="page narrow" aria-hidden="true"><div class="phead"><div><h1>Team</h1><p>The people and agents of Atlas.</p></div></div></div>
+    <div class="scrim" aria-hidden="true"></div>
+    <div class="dialog-layer">
+      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="e1-title" style="width:min(600px,100%)">
+        <div class="dialog-head"><h2 id="e1-title">Enrol an agent</h2><button class="btn ghost btn-icon" type="button" aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div>
+        <div class="dialog-body">
+          <div class="field"><label class="lbl" for="e-agent">Agent</label><select class="select" id="e-agent"><option>Another agent, not in ATLAS yet…</option></select><span class="hint">An agent can also ask to join: it runs baton enroll --request where it runs, and its request waits for you under Waiting for you.</span></div>
+          <div class="other-pick" data-crop>
+            <label class="lbl" for="e-find">Which agent</label>
+            <label class="search pick-search"><svg class="i"><use href="#i-search"/></svg><input class="input" id="e-find" type="search" value="impl" aria-controls="e-list" aria-activedescendant="e-o1"></label>
+            <ul class="pick-agents" id="e-list" role="listbox" aria-label="Agents matching impl">
+              <li class="on focus" id="e-o1" role="option" aria-selected="true"><span class="one" aria-hidden="true"></span><span class="av av-28 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><span class="who"><b><mark>impl</mark>-2</b><span>implementer in PA · on win-1 · seen 5 min ago</span></span></li>
+              <li role="option" aria-selected="false"><span class="one" aria-hidden="true"></span><span class="av av-28 agent">I3<svg class="bot"><use href="#i-agent"/></svg></span><span class="who"><b><mark>impl</mark>-3</b><span>implementer in PB · on box-c · seen 2 h ago</span></span></li>
+              <li role="option" aria-selected="false"><span class="one" aria-hidden="true"></span><span class="av av-28 agent"><svg class="i i-14"><use href="#i-plus"/></svg></span><span class="who"><b>A new agent named “impl”</b><span>operators only · it joins Atlas as an agent</span></span></li>
+            </ul>
+            <p class="pick-meta"><span>2 of 5 agents match</span><span class="keys"><kbd>↑</kbd> <kbd>↓</kbd> move · <kbd>Enter</kbd> chooses</span></p>
+          </div>
+          <div class="field"><label class="lbl" for="e-role">Role</label><input class="input" id="e-role" value="implementer"><span class="hint">The role its sessions act in there.</span></div>
+          <div class="field fade-out"><label class="lbl" for="e-host">Host label</label><input class="input" id="e-host" placeholder="e.g. box-b"><span class="hint">The label this connection enrols with; a code pasted anywhere else is refused.</span></div>
+        </div>
+        <div class="dialog-foot"><button class="btn" type="button">Cancel</button><button class="btn primary" type="button">Add connection</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+</body>
+</html>

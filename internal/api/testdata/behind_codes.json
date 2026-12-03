@@ -1,0 +1,10 @@
+{
+ "about": "Every Not moved code the server can send, a ticket's flags.behind reasons and a behind Check row's code: api's Behind constants, held to them by TestBehindCodesFixture. The web's words are tested over this list (web/src/lib/behind.test.ts), so a code without words fails there (R292).",
+ "codes": [
+  "working_unmoved",
+  "items_settled_unmoved",
+  "handoff_unmoved",
+  "claimed_unmoved",
+  "items_untouched"
+ ]
+}

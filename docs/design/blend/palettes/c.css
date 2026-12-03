@@ -1,0 +1,196 @@
+/*
+ * Palette C, "Slate": the cool-neutral end of the range (R122a).
+ *
+ * Warm's styling in calm's colour family. The greys are faintly cool, as
+ * calm's are (hue about 265, chroma under 0.02), on warm's lightness steps,
+ * so the page keeps warm's depth: a grey page, white cards, wells a step
+ * below the page. Dark is a cool charcoal, not blue-black.
+ *
+ * The accent is a quiet indigo, calm's hue at about two thirds of calm's
+ * chroma: on blue-leaning greys it reads as the same material, a deeper
+ * note of the greys rather than a second colour, and in dark its fill stays
+ * mid-tone with white on it, so nothing on the screen glows. The focus ring
+ * is the same indigo, a step deeper in light and lighter in dark.
+ *
+ * Every text and state pair blend.css draws is measured in both themes by a
+ * script kept with the palette's captures; the overview's Palette notes
+ * table holds the results.
+ *
+ * Each token is defined for light and dark, unscoped (:root and .t-light;
+ * html.dark and .t-dark), so the file works alone as the app would load it,
+ * and scoped (.pal-c.t-light, .pal-c.t-dark) for the overview and the
+ * mock-up switcher.
+ */
+
+:root,
+.t-light,
+.pal-c.t-light {
+  color-scheme: light;
+
+  /* Surfaces: warm's steps (page 0.97, card 1.0, well 0.95 in OKLCH
+     lightness) at calm's faint cool hue. */
+  --bg: #f3f4f6;
+  --surface: #ffffff;
+  --surface-2: #edeef1;
+  --surface-3: #e1e3e7;
+  --well: #eceef1;              /* a board column's well */
+
+  /* Lines */
+  --border: #dcdfe3;
+  --border-strong: #80858f;     /* a field's edge: 3.7:1 on --surface, 3.1:1 on --well */
+
+  /* Text: warm's soft near-black, without its brown */
+  --text: #202328;              /* 15.7:1 on --surface */
+  --text-muted: #545963;        /* 7.0:1; 5.4:1 on --surface-3 */
+  --text-faint: #626771;        /* 5.6:1; 4.8:1 on --well */
+  --placeholder: #6c717b;       /* 4.9:1 */
+
+  /* Accent: a quiet indigo for text, marks and the one fill; focus in the
+     same hue, a step deeper */
+  --accent: #4c59a4;            /* 6.4:1 on --surface */
+  --accent-strong: #3b4688;     /* 7.6:1 on --accent-bg */
+  --accent-bg: #ecf0fe;
+  --accent-fill: #4c59a4;       /* white on it 6.4:1 */
+  --accent-fill-hover: #3b4688;
+  --on-accent: #ffffff;
+  --focus: #3b4688;             /* 8.6:1 on --surface; 7.4:1 on --well */
+
+  /* Tones: red, amber and green at lower chroma than warm's, the green
+     moved off olive */
+  --danger: #aa3832;
+  --danger-bg: #fdedea;
+  --warning: #8a5619;
+  --warning-bg: #fdf1dc;
+  --success: #2c7043;
+  --success-bg: #e6f6e9;
+
+  /* State categories (a state's shape), and the drop target. Hues spread
+     around the indigo: not started in greys and a steel blue, active in
+     teal, review in plum, done in green; each at a quiet chroma. */
+  --cat-backlog: #7c8089;
+  --cat-ready: #477493;
+  --cat-active: #167b7c;
+  --cat-review: #945182;
+  --cat-done: #35794b;
+  --cat-closed: #7c8089;
+  --drop: #4c59a4;
+
+  /* NEW: who is who. People are warm circles; agents are slate squircles,
+     a step darker than the greys so the shape holds on a well. */
+  --person-bg: #f4ded1;
+  --person-fg: #763f25;         /* 6.4:1 */
+  --agent-bg: #d5dde7;
+  --agent-fg: #374a5d;          /* 6.6:1 */
+  --agent-badge: #374a5d;
+
+  /* NEW: a workspace's tile. Every workspace has the same tile, so it
+     carries no colour of its own: a slate tint beside the brand mark. */
+  --ws-tile-bg: #b9c2cf;        /* deep enough to hold its shape on --surface-2 */
+  --ws-tile-fg: #35435b;        /* 5.5:1 */
+
+  /* Elevation: warm's soft shadows, in a cool ink instead of brown */
+  --elev-1: 0 1px 2px rgb(20 24 34 / 0.06), 0 1px 1px rgb(20 24 34 / 0.04);
+  --elev-2: 0 6px 16px -4px rgb(20 24 34 / 0.12), 0 2px 4px rgb(20 24 34 / 0.05);
+  --elev-float: 0 10px 24px -6px rgb(20 24 34 / 0.30), 0 3px 6px rgb(20 24 34 / 0.14);
+  --elev-3: 0 20px 44px -10px rgb(20 24 34 / 0.22), 0 6px 12px rgb(20 24 34 / 0.06);
+  --shadow-sm: 0 1px 2px rgb(20 24 34 / 0.06), 0 1px 1px rgb(20 24 34 / 0.04);
+  --shadow: 0 20px 44px -10px rgb(20 24 34 / 0.22), 0 6px 12px rgb(20 24 34 / 0.06);
+  --shadow-up: 0 -10px 24px -14px rgb(20 24 34 / 0.22);
+  --backdrop: rgb(22 24 30 / 0.40);
+
+  /* The theme-preview tokens are the mock-ups' own: nothing draws from
+     them, and the app's palettes do not carry them (ruling 5 of the look
+     step's plan). Each preview on the account page is a scoped palette,
+     drawn from its own palette's tokens. */
+  --preview-dark-bg: #151618;
+  --preview-dark-accent: #5b69b5;
+  --preview-light-bg: #f3f4f6;
+  --preview-light-accent: #4c59a4;
+
+  /* A select's arrow, in --text-muted (an image cannot read a token) */
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%23545963' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+html.dark,
+.t-dark,
+.pal-c.t-dark {
+  color-scheme: dark;
+
+  /* Surfaces: a cool charcoal (chroma under 0.01). Cards sit above the
+     well, the well a step above the page, so a card lifts as it does in
+     light. */
+  --bg: #151618;
+  --surface: #1f2023;
+  --surface-2: #26282b;
+  --surface-3: #303236;
+  --well: #1a1b1e;
+
+  /* Lines */
+  --border: #34373b;
+  --border-strong: #72767e;     /* 3.5:1 on --surface, 3.7:1 on --well */
+
+  /* Text */
+  --text: #edeef1;              /* 14.0:1 on --surface */
+  --text-muted: #b9bcc3;        /* 8.5:1; 6.7:1 on --surface-3 */
+  --text-faint: #9ca0a8;        /* 6.2:1 */
+  --placeholder: #898c94;       /* 4.8:1 */
+
+  /* Accent: a soft indigo as text; the fill mid-tone with white on it,
+     so the primary button and the Decide count do not glow */
+  --accent: #a4b2f0;            /* 7.9:1 on --surface */
+  --accent-strong: #becaf7;     /* 8.6:1 on --accent-bg */
+  --accent-bg: #272b3e;
+  --accent-fill: #5b69b5;       /* white on it 5.0:1 */
+  --accent-fill-hover: #515ea6;
+  --on-accent: #ffffff;
+  --focus: #adbbf2;             /* 8.6:1 on --surface */
+
+  /* Tones: muted, so a badge reads as a word, not a light */
+  --danger: #ea9891;
+  --danger-bg: #3a2321;
+  --warning: #dfb274;
+  --warning-bg: #352918;
+  --success: #84c495;
+  --success-bg: #1d2f22;
+
+  /* State categories: light's hues, lighter and quiet */
+  --cat-backlog: #898c94;
+  --cat-ready: #7faed0;
+  --cat-active: #69bbbb;
+  --cat-review: #d195bf;
+  --cat-done: #7cbc8d;
+  --cat-closed: #898c94;
+  --drop: #a4b2f0;
+
+  /* NEW: who is who */
+  --person-bg: #493429;
+  --person-fg: #efd3c1;         /* 8.1:1 */
+  --agent-bg: #2f3943;
+  --agent-fg: #cbd6e1;          /* 7.9:1 */
+  --agent-badge: #cbd6e1;
+
+  /* NEW: a workspace's tile */
+  --ws-tile-bg: #353d4d;
+  --ws-tile-fg: #dce2ec;        /* 8.3:1 */
+
+  /* Elevation: black shadows and a faint cool edge of light on top */
+  --elev-1: 0 1px 0 rgb(236 240 250 / 0.03) inset, 0 1px 2px rgb(0 0 0 / 0.35);
+  --elev-2: 0 1px 0 rgb(236 240 250 / 0.04) inset, 0 8px 20px -6px rgb(0 0 0 / 0.55);
+  --elev-float: 0 0 0 1px rgb(236 240 250 / 0.14), 0 10px 24px -6px rgb(0 0 0 / 0.70);
+  --elev-3: 0 1px 0 rgb(236 240 250 / 0.05) inset, 0 24px 48px -12px rgb(0 0 0 / 0.70);
+  --shadow-sm: 0 1px 0 rgb(236 240 250 / 0.03) inset, 0 1px 2px rgb(0 0 0 / 0.35);
+  --shadow: 0 1px 0 rgb(236 240 250 / 0.05) inset, 0 24px 48px -12px rgb(0 0 0 / 0.70);
+  --shadow-up: 0 -10px 24px -12px rgb(0 0 0 / 0.6);
+  --backdrop: rgb(0 0 0 / 0.6);
+
+  /* The theme-preview tokens are the mock-ups' own: nothing draws from
+     them, and the app's palettes do not carry them (ruling 5 of the look
+     step's plan). Each preview on the account page is a scoped palette,
+     drawn from its own palette's tokens. */
+  --preview-dark-bg: #151618;
+  --preview-dark-accent: #5b69b5;
+  --preview-light-bg: #f3f4f6;
+  --preview-light-accent: #4c59a4;
+
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%23b9bcc3' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}

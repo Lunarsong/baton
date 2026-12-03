@@ -1,0 +1,46 @@
+/*
+ * The lease (slice-3.css's .lease, BAT-D43): minutes left as text, always,
+ * beside a 16-pixel ring that empties as the lease runs down. Renewals that
+ * stopped take the warning's tone, with "not renewing" in the words.
+ */
+.lease {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  font-size: var(--text-sm);
+  line-height: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.ring {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  transform: rotate(-90deg);
+}
+
+.ring circle {
+  fill: none;
+  stroke-width: 2.6;
+}
+
+.track {
+  stroke: var(--border);
+}
+
+.arc {
+  stroke: var(--text-muted);
+  stroke-linecap: round;
+}
+
+.low {
+  color: var(--warning);
+}
+
+.low .arc {
+  stroke: var(--warning);
+}

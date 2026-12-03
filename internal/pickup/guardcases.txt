@@ -1,0 +1,52 @@
+# Guard cases for pick-up (R481): each guard switched off, and the test
+# that must then fail. scripts/guard-check.sh discovers this file.
+#
+# EXPECT ENGINE GUARDS PACKAGE TEST
+
+# Only the agent's own action picks an item up: a listen is heard, never picked up.
+fail sqlite pickup_by_action_only ./internal/pickup TestHeardIsNotPickedUp
+
+# With pick-up off, the person is only told; the item is not sent on.
+fail sqlite pickup_off_tells ./internal/pickup TestPickupOffTellsOnly
+
+# pickup.passed wakes the agent, the person it was sent to and the asker.
+fail sqlite pickup_pass_audience ./internal/pickup TestQuestionPassesAfterPickupTime
+
+# pickup.take holds the item until its eta, and no longer than take_max_s.
+fail sqlite pickup_take_defers ./internal/pickup TestTakeDefersThenPasses
+fail sqlite pickup_take_cap ./internal/pickup TestTakeDefersThenPasses
+
+# The sweep sends an item on once: it re-checks under the lock that it is still waiting.
+fail sqlite pickup_once ./internal/pickup TestQuestionPassesAfterPickupTime
+
+# A question to a person never gets a record.
+fail sqlite pickup_never_people ./internal/pickup TestPickupNeverPeople
+
+# The person a question was sent on to sees it in Answer and may answer it.
+fail sqlite pickup_person_answers ./internal/pickup TestQuestionPassesAfterPickupTime
+
+# The agent's person's bell rings for each item told or sent to them.
+fail sqlite pickup_notice ./internal/pickup TestPickupOffTellsOnly
+
+# A ticket assigned to an agent and not claimed gets a record: told when off, reassigned when on.
+fail sqlite pickup_assigned_opens ./internal/pickup TestUnclaimedTicketReassigned
+fail sqlite pickup_assigned_opens ./internal/pickup TestAssignedOffTellsThenClaimCloses
+
+# A decision to an agent with no deadline is only told, never sent on.
+fail sqlite pickup_never_decisions ./internal/pickup TestDecisionNoDeadlineToldOnly
+
+# A ticket in review assigned to an agent goes the assigned way, with the review time.
+fail sqlite pickup_review_assigned ./internal/pickup TestReviewAssignedPassesAtReviewTime
+
+# An assigned ticket's clock runs from its assignment or its state entry, not its last edit.
+fail sqlite pickup_clock_start ./internal/pickup TestEditDoesNotRestartClock
+
+# A record closed because a wait opened waits again, its clock from the wait's close.
+fail sqlite pickup_wait_reopens ./internal/pickup TestWaitCloseReopens
+
+# The agent's review.submit picks an assigned ticket up, with no claim.
+fail sqlite pickup_review_picks_up ./internal/pickup TestReviewSubmitPicksUp
+
+# The agent's person is found at the due time.
+fail sqlite pickup_person_at_due ./internal/pickup TestPersonResolvedAtDue
+fail sqlite pickup_person_at_due ./internal/pickup TestPersonLeftBeforeDue

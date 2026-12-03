@@ -1,0 +1,39 @@
+/*
+ * The blend's feed pill (docs/design/blend/blend.css, .feed-btn and
+ * .feed-btn.new): a quiet surface pill with a hairline and --elev-1, words
+ * at 14 and 750; with news, the accent's tint and edge, its strong words
+ * and no lift.
+ */
+.feed {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--control-h-sm);
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  box-shadow: var(--elev-1);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.feed:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+
+.news {
+  border-color: var(--accent-edge);
+  background: var(--accent-bg);
+  box-shadow: none;
+  color: var(--accent-strong);
+}
+
+.news:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+}

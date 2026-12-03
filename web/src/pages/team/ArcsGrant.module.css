@@ -1,0 +1,20 @@
+/* team-arcs-permission.html's .grant: the arcs permission explained,
+   its shield beside the words. */
+.grant {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: 92ch;
+  margin: 0 0 18px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-muted);
+}
+.grantIcon {
+  flex: none;
+  margin-top: 2px;
+}
+.grant b {
+  color: var(--text);
+  font-weight: 750;
+}

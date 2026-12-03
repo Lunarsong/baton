@@ -1,0 +1,14 @@
+# Guard cases for reading references (slice 4 plan, sections 4 and 7;
+# ruling 34): each guard switched off, and the test that must then fail.
+# scripts/guard-check.sh discovers this file.
+#
+# EXPECT ENGINE GUARDS PACKAGE TEST
+
+fail none ref_parser ./internal/mdref TestAttachmentRefParity/code_span
+fail none ref_parser ./internal/mdref TestAttachmentRefParity/bare_in_prose
+fail none ref_parity ./internal/mdref TestAttachmentRefParity/image_inside_an_HTML_block_is_read,_since_raw_HTML_is_text
+
+# BAT-67: an @handle in code or a link is no mention.
+fail none mention_prose ./internal/mdref TestMentionParity/in_a_code_span
+fail none mention_prose ./internal/mdref TestMentionParity/in_a_fenced_block
+fail none mention_prose ./internal/mdref TestMentionParity/in_a_link's_text

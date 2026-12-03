@@ -1,0 +1,66 @@
+/*
+ * The blend's two families, self-hosted (R122d; look step plan, section 3).
+ * Baton fetches nothing from another origin, so both ship in the bundle,
+ * each with its licence beside it: the SIL Open Font License 1.1, word for
+ * word, in nunito-sans/OFL.txt and jetbrains-mono/OFL.txt.
+ *
+ * Nunito Sans 3.101, for everything but keys and ids: the variable font,
+ * upright and italic, from the project's official files,
+ * fonts/variable/NunitoSans[YTLC,opsz,wdth,wght].ttf and its Italic, in
+ * github.com/googlefonts/NunitoSans at commit 058bd7a2f33d (the project
+ * publishes its fonts in the repository, not as release archives). It keeps
+ * the weight axis (200 to 1000; the blend sets 400 to 850) and the
+ * optical-size axis, which font-optical-sizing: auto drives; width and
+ * lowercase height are pinned at their defaults (100 and 500).
+ *
+ * JetBrains Mono 2.304, for keys and ids: the variable font, upright only,
+ * fonts/variable/JetBrainsMono[wght].ttf from the release archive
+ * JetBrainsMono-2.304.zip (github.com/JetBrains/JetBrainsMono, tag v2.304),
+ * with its one axis, weight (100 to 800).
+ *
+ * Both are subset with fonttools 4.60.1 to Latin and Latin Extended, the
+ * ranges Google Fonts gives its latin and latin-ext subsets, keeping every
+ * OpenType feature and every name record (the copyright and licence notice
+ * among them). A character outside the subset falls back through --font or
+ * --mono. The commands, with U as that list of ranges:
+ *
+ *   fonttools varLib.instancer -o ns-upright.ttf 'NunitoSans[YTLC,opsz,wdth,wght].ttf' wdth=drop YTLC=drop
+ *   fonttools varLib.instancer -o ns-italic.ttf 'NunitoSans-Italic[YTLC,opsz,wdth,wght].ttf' wdth=drop YTLC=drop
+ *   pyftsubset ns-upright.ttf --unicodes="$U" --layout-features='*' --name-IDs='*' --flavor=woff2 --output-file=nunito-sans-latin.woff2
+ *   pyftsubset ns-italic.ttf --unicodes="$U" --layout-features='*' --name-IDs='*' --flavor=woff2 --output-file=nunito-sans-latin-italic.woff2
+ *   pyftsubset 'JetBrainsMono[wght].ttf' --unicodes="$U" --layout-features='*' --name-IDs='*' --flavor=woff2 --output-file=jetbrains-mono-latin.woff2
+ *
+ *   U=U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,
+ *     U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD,U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1D00-1DBF,
+ *     U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF
+ *
+ * The instancer stamps the time of its run in each Nunito Sans file's head
+ * table, so a run of these commands differs from these files only there.
+ *
+ * index.html preloads the two upright files (vite.config.ts adds their
+ * built names); a browser downloads the italic only when something is set
+ * in italics.
+ */
+@font-face {
+  font-family: 'Nunito Sans';
+  font-style: normal;
+  font-weight: 200 1000;
+  font-display: swap;
+  src: url('./nunito-sans/nunito-sans-latin.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Nunito Sans';
+  font-style: italic;
+  font-weight: 200 1000;
+  font-display: swap;
+  src: url('./nunito-sans/nunito-sans-latin-italic.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: swap;
+  src: url('./jetbrains-mono/jetbrains-mono-latin.woff2') format('woff2');
+}

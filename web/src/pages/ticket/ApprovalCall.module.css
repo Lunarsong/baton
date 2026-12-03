@@ -1,0 +1,124 @@
+/* The approval call as ticket.html draws it (.call; the owner's report
+   F4): a quiet accent tint with a soft edge, the accent kept for what waits
+   on the viewer (R122), Approve the view's one primary action. */
+.call {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: var(--call-pad, 14px) var(--space-4);
+  border: 1px solid var(--accent-edge);
+  border-radius: var(--radius);
+  background: var(--accent-bg);
+}
+
+.icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--accent);
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+}
+
+/* .call-text h2: 16 / 22 at 800; its line 14 / 20, muted. */
+.title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 22px;
+  letter-spacing: 0;
+}
+
+.where {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.actions {
+  display: flex;
+  flex: none;
+  gap: var(--space-2);
+}
+
+@media (max-width: 699px) {
+  .call {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
+  .text {
+    flex-basis: calc(100% - 46px);
+  }
+
+  .actions {
+    width: 100%;
+  }
+
+  .actions > * {
+    flex: 1;
+  }
+}
+
+/* In a narrow container, as the board's in-place ticket panel is
+   (board-peek.html), the call stacks as it does on a phone. */
+@container ticket-narrow (max-width: 560px) {
+  .call {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
+  .text {
+    flex-basis: calc(100% - 46px);
+  }
+
+  .actions {
+    width: 100%;
+  }
+
+  .actions > * {
+    flex: 1;
+  }
+}
+
+/* Shared (R406 part 4): the leanings by name under the call, and a
+   weigh-in's choices and send row. */
+.leanings {
+  flex-basis: 100%;
+  display: grid;
+  gap: 2px;
+  font-size: 13px;
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+}
+.leanLine,
+.leanBy {
+  margin: 0;
+  color: var(--text-muted);
+}
+.leanLine strong,
+.leanBy strong {
+  color: var(--text);
+}
+.leanChoices {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0;
+}
+.leanSend {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}

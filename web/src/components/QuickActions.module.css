@@ -1,0 +1,49 @@
+/* The quick-action button (D68): round, 56 pixels, the accent's fill, on
+   its own elevation (--elev-float: deeper in light, ringed in dark), so it
+   reads as floating over the page (R269, the owner's note), at
+   the window's foot, beside the page's cards where there is room and 16
+   pixels from the window's edge where there is not (--quick-right, BAT-76,
+   R269; QuickActions.tsx), 12 on a phone,
+   lifted over a pinned bar (--quick-lift, QuickActions.tsx), hidden under
+   a Send bar on a phone, and clear of a phone's home indicator. Its menu is the app's popover, opening upward,
+   its items the blend's menu items. Dialogs draw in the top layer, over
+   it. */
+.quick {
+  position: fixed;
+  right: var(--quick-right, var(--space-4));
+  bottom: max(calc(var(--quick-lift, 0px) + var(--space-4)), env(safe-area-inset-bottom));
+  z-index: 25;
+}
+
+.button {
+  width: 56px;
+  min-width: 56px;
+  height: 56px;
+  padding: 0;
+  border-radius: 50%;
+  box-shadow: var(--elev-float);
+}
+
+.panel {
+  top: auto;
+  bottom: calc(100% + 8px);
+  min-width: 220px;
+}
+
+.words {
+  flex: 1;
+}
+
+@media (max-width: 699px) {
+  .quick {
+    right: var(--space-3);
+    bottom: max(calc(var(--quick-lift, 0px) + var(--space-3)), calc(env(safe-area-inset-bottom) + var(--space-2)));
+  }
+
+  /* A decision's Send bar at the foot (QuickActions.tsx) hides the button
+     until the bar goes: lifted over it, the button would cover the card's
+     context and options. */
+  :global(:root[data-quick-under-send]) .quick {
+    display: none;
+  }
+}

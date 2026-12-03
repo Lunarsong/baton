@@ -1,0 +1,648 @@
+// Package notice is slice 3's notices: what rides on every reply to a
+// session token, at most one behind notice among them (slice 3 plan,
+// section 2; R106, R109g #19). httpapi reads For for each such reply.
+//
+// Notices derive on read (plan ruling 9): from each workspace's events
+// after the session's notice mark (notice_seq, ruling 16), which For moves
+// to the workspace's head as it reads. A lost flush repeats a notice, never
+// drops one.
+package notice
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"maps"
+	"slices"
+	"strconv"
+	"sync/atomic"
+	"time"
+
+	"baton/internal/core"
+	"baton/internal/guard"
+	"baton/internal/identity"
+	"baton/internal/problem"
+	"baton/internal/store"
+)
+
+var (
+	guardFit = guard.Declare("notices_fit",
+		"notice.For returns every notice due, past its budget, with no \"+n\"")
+	guardClaimLost = guard.Declare("notice_claim_lost",
+		"a session is not told that someone else took over, broke, revoked or expired its claim")
+	guardClaimMoved = guard.Declare("notice_claim_moved",
+		"a session is not told that a person's move or close of its ticket ended its claim (R210, B1-G32)")
+	guardUnblocked = guard.Declare("notice_unblocked",
+		"the actor whose claim parked a ticket is not told of its ticket.unblocked (R210, B1-G37)")
+	guardSuperseded = guard.Declare("notice_superseded",
+		"a session is not told that a decision on a ticket it holds was superseded")
+	guardBehind = guard.Declare("behind_notice",
+		"no reply carries a behind notice: a held ticket marked Not moved is never told to its holder")
+	guardItemsChanged = guard.Declare("notice_items_changed",
+		"a holder is never told that someone else changed the items or summary of a ticket it holds")
+	guardRemapClaim = guard.Declare("remap_claim",
+		"a holder is never told that a workflow change remapped the state of a ticket it still holds (ruling 12)")
+	guardBehindOwnMove = guard.Declare("behind_own_move",
+		"the reply to a holder's own move tells it the ticket is not moved, when the move into its state is what makes it so")
+)
+
+// Tickets is what notice reads of tickets through app, which may import
+// ticket and item where notice may not (R217, B3-G20).
+type Tickets struct {
+	// Behind reads R106's flag for the tickets of workspace ws named in
+	// ids: by id, the newest change that makes each behind. A ticket not
+	// behind is absent.
+	Behind func(ctx context.Context, q store.Queryer, ws int64, ids []string) (map[string]BehindMark, error)
+	// ItemEvents are the event types that change a ticket's items or its
+	// summary.
+	ItemEvents []string
+	// Related reads the notice of the related open ticket its replies
+	// listed to actor longest ago and it has left unanswered for a day
+	// (find-step plan, section 6; R447): "PA-12 may also be fixed by your
+	// PA-7"; "" when none.
+	Related func(ctx context.Context, q store.Queryer, actorID string) (string, error)
+}
+
+// BehindMark is the newest change that makes a ticket behind: when it was
+// made, in Unix milliseconds, and its event's sequence number.
+type BehindMark struct{ At, Seq int64 }
+
+var tickets atomic.Pointer[Tickets]
+
+// UseTickets sets what notice reads of tickets; nil removes it.
+func UseTickets(t *Tickets) { tickets.Store(t) }
+
+// TicketsSet reports whether UseTickets set the behind and related
+// readers and the item events, which app checks before it starts.
+func TicketsSet() bool {
+	t := tickets.Load()
+	return t != nil && t.Behind != nil && t.Related != nil && len(t.ItemEvents) > 0
+}
+
+// Marks reads and records a session's notice mark in a workspace: seen's
+// NoticeSince and SawNotice, which app sets (notice may not import seen).
+type Marks struct {
+	Since func(ctx context.Context, q store.Queryer, sessionID string, ws int64) (int64, error)
+	Saw   func(sessionID string, ws, seq int64)
+}
+
+var marks atomic.Pointer[Marks]
+
+// UseMarks sets the notice marks For reads and moves; nil removes them.
+func UseMarks(m *Marks) { marks.Store(m) }
+
+// MarksSet reports whether UseMarks set both of the marks' readers, which
+// app checks before it starts.
+func MarksSet() bool {
+	m := marks.Load()
+	return m != nil && m.Since != nil && m.Saw != nil
+}
+
+// DocsLine reads the docs line of an actor, which doc computes and app
+// sets (notice may not import doc): the sections it is asked to update,
+// "" when none (design-docs plan, section 5; R316 G).
+type DocsLine func(ctx context.Context, q store.Queryer, actorID string) (string, error)
+
+var docsLine atomic.Pointer[DocsLine]
+
+var guardDocNotice = guard.Declare("doc_notice",
+	"a document's agent that holds no claim is never told that sections of its documents need an update")
+
+// UseDocs sets the docs line For reads; nil removes it.
+func UseDocs(f DocsLine) {
+	if f == nil {
+		docsLine.Store(nil)
+		return
+	}
+	docsLine.Store(&f)
+}
+
+// DocsSet reports whether UseDocs set the docs line, which app checks
+// before it starts.
+func DocsSet() bool { return docsLine.Load() != nil }
+
+// The events a notice is read from.
+const (
+	evTakenOver  = "claim.taken_over"
+	evBroken     = "claim.broken"
+	evRevoked    = "claim.revoked"
+	evExpired    = "claim.expired"
+	evReleased   = "claim.released"
+	evUnblocked  = "ticket.unblocked"
+	evSuperseded = "decision.superseded"
+	evAnswered   = "decision.answered"
+	evRemapped   = "ticket.state_remapped"
+	// evFocus is focus.changed: its told lists the agents' sessions holding
+	// work under each arc it pauses (focus.ChangedPayload; the arcs plan's
+	// Hold). A person holding such work hears it in the bell instead.
+	evFocus = "focus.changed"
+	// evSentBack is ticket.sent_back: its told lists, in focus.changed's
+	// shape, the agents' sessions holding work under an arc whose plan was
+	// sent back to shaping (R245). A person hears it in the bell instead.
+	evSentBack = "ticket.sent_back"
+)
+
+// notice is one notice and where it sorts: section 5's order by kind, then
+// by when its event happened.
+type notice struct {
+	rank int
+	at   int64
+	ws   int64
+	seq  int64
+	text string
+}
+
+// For reads the notices due to session s, within budget bytes: the member
+// `,"notices":[...]` as it sits in a reply, the last kept notices giving way
+// to "+n" for the n left out. Its claims that someone else took over,
+// broke, revoked or let expire come first, then decisions superseded on, or
+// answered about, a ticket it holds, and a workflow change that remapped a
+// held ticket's state, which leaves its claim as it was (ruling 12). It
+// reads only the workspaces where s
+// held a claim, and moves s's mark in each to the head it read.
+func For(ctx context.Context, q store.Queryer, s identity.SessionRef, budget int) ([]string, error) {
+	m := marks.Load()
+	if m == nil {
+		return nil, problem.Internal("notice.For has no notice marks: app sets them with notice.UseMarks.")
+	}
+	var started int64
+	if err := q.QueryRowContext(ctx, "SELECT started_at FROM session WHERE id = ?", s.SessionID).Scan(&started); err != nil {
+		return nil, err
+	}
+	rows, err := q.QueryContext(ctx, `SELECT DISTINCT c.workspace_id, w.key FROM claim c JOIN workspace w ON w.id = c.workspace_id
+		WHERE (c.session_id = ? OR (c.actor_id = ? AND c.end_reason = 'parked')) AND `+core.LiveWorkspace("w")+` ORDER BY c.workspace_id`, s.SessionID, s.ActorID)
+	if err != nil {
+		return nil, err
+	}
+	type space struct {
+		id  int64
+		key string
+	}
+	var spaces []space
+	for rows.Next() {
+		var sp space
+		if err := rows.Scan(&sp.id, &sp.key); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		spaces = append(spaces, sp)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	var due []notice
+	var behind *notice // the one behind notice: the held ticket longest behind
+	for _, sp := range spaces {
+		since, err := m.Since(ctx, q, s.SessionID, sp.id)
+		if err != nil {
+			return nil, err
+		}
+		b, err := mostBehind(ctx, q, s, sp.id, sp.key, since)
+		if err != nil {
+			return nil, err
+		}
+		if b != nil && (behind == nil || b.at < behind.at) {
+			behind = b
+		}
+		var head int64
+		if err := q.QueryRowContext(ctx, "SELECT COALESCE(MAX(seq), 0) FROM event WHERE workspace_id = ?", sp.id).Scan(&head); err != nil {
+			return nil, err
+		}
+		if head <= since {
+			continue
+		}
+		got, err := inWorkspace(ctx, q, s, started, sp.id, sp.key, since, head)
+		if err != nil {
+			return nil, err
+		}
+		due = append(due, got...)
+		m.Saw(s.SessionID, sp.id, head)
+	}
+	if behind != nil {
+		due = append(due, *behind)
+	} else if tk := tickets.Load(); tk != nil && tk.Related != nil {
+		// Within the one behind notice's cap (R106): the related open
+		// ticket left unanswered longest, while no held ticket is behind,
+		// on every reply until it is answered, from a day to seven days
+		// after the listing (R448).
+		line, err := tk.Related(ctx, q, s.ActorID)
+		if err != nil {
+			return nil, err
+		}
+		if line != "" {
+			due = append(due, notice{rank: rankBehind, text: line})
+		}
+	}
+	// The docs notice (R316 G): every reply carries it while sections are
+	// asked of the actor, as the behind notice is carried, whether or not
+	// it holds a claim, so it moves no mark.
+	if f := docsLine.Load(); f != nil && !guardDocNotice.Off() {
+		line, err := (*f)(ctx, q, s.ActorID)
+		if err != nil {
+			return nil, err
+		}
+		if line != "" {
+			due = append(due, notice{rank: rankDocs, text: line})
+		}
+	}
+	slices.SortStableFunc(due, func(a, b notice) int {
+		if a.rank != b.rank {
+			return a.rank - b.rank
+		}
+		if a.at != b.at {
+			return cmpInt(a.at, b.at)
+		}
+		if a.ws != b.ws {
+			return cmpInt(a.ws, b.ws)
+		}
+		return cmpInt(a.seq, b.seq)
+	})
+	texts := make([]string, len(due))
+	for i, n := range due {
+		texts[i] = n.text
+	}
+	return Fit(texts, budget), nil
+}
+
+// Where a behind notice and an items-changed notice sort: after lost
+// claims (0), and after unblocked tickets and decisions (1).
+const (
+	rankBehind       = 2
+	rankItemsChanged = 3
+	// rankDocs is the docs notice's: last.
+	rankDocs = 4
+)
+
+// mostBehind is the behind notice for the held ticket of ws longest behind
+// (R106): every reply carries it while the ticket stays behind, so it never
+// moves a mark. nil when no held ticket is behind. The reply to session
+// s's own move skips a ticket that move made behind (its entry into its
+// state is the newest change, made by s's actor after s's notice mark
+// since): the move just happened, so it is not "not moved since". The
+// next reply carries it, as an event s made tells it nothing new; when the
+// mark that reply moved is lost before its flush, the reply after that.
+func mostBehind(ctx context.Context, q store.Queryer, s identity.SessionRef, ws int64, wsKey string, since int64) (*notice, error) {
+	tk := tickets.Load()
+	if tk == nil || tk.Behind == nil || guardBehind.Off() {
+		return nil, nil
+	}
+	held, err := heldTickets(ctx, q, s.SessionID, ws, wsKey)
+	if err != nil || len(held) == 0 {
+		return nil, err
+	}
+	ids := make([]string, 0, len(held))
+	for id := range held {
+		ids = append(ids, id)
+	}
+	slices.Sort(ids)
+	flags, err := tk.Behind(ctx, q, ws, ids)
+	if err != nil {
+		return nil, err
+	}
+	var flagged []any
+	for _, x := range ids {
+		if _, ok := flags[x]; ok {
+			flagged = append(flagged, x)
+		}
+	}
+	moves, err := stateMoves(ctx, q, flagged)
+	if err != nil {
+		return nil, err
+	}
+	var id, state string
+	var at int64
+	for _, x := range ids {
+		f, ok := flags[x]
+		if !ok || id != "" && f.At >= at {
+			continue
+		}
+		st, entered, mover := moves[x].state, moves[x].entered, moves[x].mover
+		if f.Seq == entered && entered > since && mover == s.ActorID && !guardBehindOwnMove.Off() {
+			continue
+		}
+		id, state, at = x, st, f.At
+	}
+	if id == "" {
+		return nil, nil
+	}
+	return &notice{rank: rankBehind, at: at, ws: ws, text: held[id] + ": not moved since you worked on it in " + state + ": move it, or release it."}, nil
+}
+
+// stateMove is a ticket's state, the seq of its move into it and who made
+// that move ("" when its event is gone).
+type stateMove struct {
+	state, mover string
+	entered      int64
+}
+
+// stateMoves reads each of the tickets ids' stateMove, in one read
+// however many there are. A ticket the read does not find is an error
+// (sql.ErrNoRows), never a ticket in no state.
+func stateMoves(ctx context.Context, q store.Queryer, ids []any) (map[string]stateMove, error) {
+	out := map[string]stateMove{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	in := make([]byte, 0, 3*len(ids))
+	for i := range ids {
+		if i > 0 {
+			in = append(in, ", "...)
+		}
+		in = append(in, '?')
+	}
+	rows, err := q.QueryContext(ctx, `SELECT t.id, t.state, t.state_entered_seq, COALESCE(e.actor_id, '') FROM ticket t
+		LEFT JOIN event e ON e.workspace_id = t.workspace_id AND e.seq = t.state_entered_seq WHERE t.id IN (`+string(in)+`)`, ids...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		var m stateMove
+		if err := rows.Scan(&id, &m.state, &m.entered, &m.mover); err != nil {
+			return nil, err
+		}
+		out[id] = m
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	for _, x := range ids {
+		if _, ok := out[x.(string)]; !ok {
+			return nil, fmt.Errorf("ticket %s: its state: %w", x, sql.ErrNoRows)
+		}
+	}
+	return out, nil
+}
+
+// inWorkspace reads workspace ws's notices for session s in (since, head].
+// An event the session made itself tells it nothing, and a ticket.unblocked
+// from before the session started is not told to it.
+func inWorkspace(ctx context.Context, q store.Queryer, s identity.SessionRef, started, ws int64, wsKey string, since, head int64) ([]notice, error) {
+	sessionID := s.SessionID
+	held, err := heldTickets(ctx, q, sessionID, ws, wsKey)
+	if err != nil {
+		return nil, err
+	}
+	kinds := []any{evTakenOver, evBroken, evRevoked, evExpired, evReleased, evUnblocked, evFocus, evSentBack}
+	itemEvents := map[string]bool{}
+	if len(held) > 0 {
+		kinds = append(kinds, evSuperseded, evAnswered, evRemapped)
+		if tk := tickets.Load(); tk != nil && !guardItemsChanged.Off() {
+			for _, typ := range tk.ItemEvents {
+				itemEvents[typ] = true
+				kinds = append(kinds, typ)
+			}
+		}
+	}
+	changed := map[string]bool{} // the held tickets told of a change, once a read
+	args := append([]any{ws, since, head, sessionID}, kinds...)
+	rows, err := q.QueryContext(ctx, `SELECT seq, at, type, object_id, actor, ticket_ids, payload FROM event
+		WHERE workspace_id = ? AND seq > ? AND seq <= ? AND actor_session_id <> ? AND type IN (`+marksFor(len(kinds))+`) ORDER BY seq`, args...)
+	if err != nil {
+		return nil, err
+	}
+	type ev struct {
+		seq, at                  int64
+		typ, object, actor, tids string
+		payload                  string
+	}
+	var evs []ev
+	for rows.Next() {
+		var e ev
+		if err := rows.Scan(&e.seq, &e.at, &e.typ, &e.object, &e.actor, &e.tids, &e.payload); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		evs = append(evs, e)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	var out []notice
+	for _, e := range evs {
+		var by struct {
+			Handle    string `json:"handle"`
+			HostLabel string `json:"host_label"`
+		}
+		_ = json.Unmarshal([]byte(e.actor), &by)
+		if itemEvents[e.typ] {
+			// Someone else changed the items or summary of a held ticket
+			// (F6): told once a read, at its first such change.
+			var tids []string
+			_ = json.Unmarshal([]byte(e.tids), &tids)
+			for _, id := range tids {
+				if key, ok := held[id]; ok && !changed[id] {
+					changed[id] = true
+					out = append(out, notice{rank: rankItemsChanged, at: e.at, ws: ws, seq: e.seq,
+						text: key + ": its items or summary changed at " + clock(e.at) + " by " + by.Handle + ": read its snapshot."})
+				}
+			}
+			continue
+		}
+		if e.typ == evRemapped {
+			// A workflow change moved a held ticket out of a state it
+			// removed; the claim stands, unmoved (ruling 12). Its payload's
+			// from and to are state names, so it is read on its own.
+			var r struct {
+				From string `json:"from"`
+				To   string `json:"to"`
+			}
+			var tids []string
+			_ = json.Unmarshal([]byte(e.payload), &r)
+			_ = json.Unmarshal([]byte(e.tids), &tids)
+			for _, id := range tids {
+				if key, ok := held[id]; ok && !guardRemapClaim.Off() {
+					out = append(out, notice{rank: 1, at: e.at, ws: ws, seq: e.seq,
+						text: key + " moved from " + r.From + " to " + r.To + " at " + clock(e.at) + " by a workflow change " + by.Handle + " made; you still hold it."})
+				}
+			}
+			continue
+		}
+		var p struct {
+			Ticket   string `json:"ticket"`
+			Session  string `json:"session"`
+			Key      string `json:"key"`
+			By       string `json:"by"`
+			MovedTo  string `json:"moved_to"`
+			Closed   bool   `json:"ticket_closed"`
+			ParkedBy string `json:"parked_by"`
+			From     struct {
+				Session string `json:"session"`
+			} `json:"from"`
+			Holder struct {
+				Session string `json:"session"`
+			} `json:"holder"`
+			Told map[string][]string `json:"told"`
+		}
+		if err := json.Unmarshal([]byte(e.payload), &p); err != nil {
+			return nil, fmt.Errorf("notice: event %d's payload: %w", e.seq, err)
+		}
+		at := clock(e.at)
+		add := func(rank int, text string) {
+			out = append(out, notice{rank: rank, at: e.at, ws: ws, seq: e.seq, text: text})
+		}
+		switch e.typ {
+		case evTakenOver:
+			if p.From.Session == sessionID && !guardClaimLost.Off() {
+				who := by.Handle
+				if by.HostLabel != "" { // a person has no host
+					who += " on " + by.HostLabel
+				}
+				add(0, p.Ticket+" taken over at "+at+" by "+who+": stop, and read its snapshot.")
+			}
+		case evBroken:
+			if p.Holder.Session == sessionID && !guardClaimLost.Off() {
+				add(0, p.Ticket+": your claim was broken at "+at+" by "+by.Handle+": stop, and read its snapshot.")
+			}
+		case evRevoked:
+			if p.Session == sessionID && !guardClaimLost.Off() {
+				add(0, p.Ticket+": your claim was revoked at "+at+": stop, and read its snapshot.")
+			}
+		case evExpired:
+			if p.Session == sessionID && !guardClaimLost.Off() {
+				add(0, LapseWords(p.Ticket, p.MovedTo, at))
+			}
+		case evReleased:
+			if p.Session != sessionID || guardClaimMoved.Off() {
+				break
+			}
+			if p.MovedTo != "" {
+				add(0, p.Ticket+" moved to "+p.MovedTo+" at "+at+" by "+by.Handle+", ending your claim: read its snapshot.")
+			} else if p.Closed {
+				add(0, p.Ticket+" closed at "+at+" by "+by.Handle+", ending your claim: read its snapshot.")
+			}
+		case evUnblocked:
+			if p.ParkedBy == s.ActorID && e.at >= started && !guardUnblocked.Off() {
+				add(1, p.Ticket+", which you parked, is unblocked at "+at+": claim it to resume.")
+			}
+		case evSuperseded:
+			if guardSuperseded.Off() {
+				break
+			}
+			var tids []string
+			_ = json.Unmarshal([]byte(e.tids), &tids)
+			for _, id := range tids {
+				if key, ok := held[id]; ok {
+					add(1, p.Key+" on "+key+" was superseded by "+p.By+": read it.")
+					break
+				}
+			}
+		case evFocus, evSentBack:
+			what := " paused"
+			if e.typ == evSentBack {
+				what = " went back to shaping"
+			}
+			for _, arc := range slices.Sorted(maps.Keys(p.Told)) {
+				if slices.Contains(p.Told[arc], sessionID) {
+					add(1, arc+what+": finish this step, then hand off.")
+				}
+			}
+		case evAnswered:
+			key, err := heldAbout(ctx, q, ws, e.object, held)
+			if err != nil {
+				return nil, err
+			}
+			if key != "" {
+				add(1, p.Key+" about "+key+" was answered: read it.")
+			}
+		}
+	}
+	return out, nil
+}
+
+// heldTickets maps the tickets session sessionID holds in ws, by id, to
+// their keys: its active claims, as the claim table records them.
+func heldTickets(ctx context.Context, q store.Queryer, sessionID string, ws int64, wsKey string) (map[string]string, error) {
+	rows, err := q.QueryContext(ctx, `SELECT t.id, t.number FROM claim c JOIN ticket t ON t.id = c.ticket_id
+		WHERE c.workspace_id = ? AND c.session_id = ? AND c.state = 'active'`, ws, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	held := map[string]string{}
+	for rows.Next() {
+		var id string
+		var n int64
+		if err := rows.Scan(&id, &n); err != nil {
+			return nil, err
+		}
+		held[id] = wsKey + "-" + strconv.FormatInt(n, 10)
+	}
+	return held, rows.Err()
+}
+
+// heldAbout returns the key of the first held ticket decision is about
+// (R105), "" when none is.
+func heldAbout(ctx context.Context, q store.Queryer, ws int64, decision string, held map[string]string) (string, error) {
+	rows, err := q.QueryContext(ctx, "SELECT ticket_id FROM decision_about WHERE workspace_id = ? AND decision_id = ? ORDER BY ticket_id", ws, decision)
+	if err != nil {
+		return "", err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return "", err
+		}
+		if key, ok := held[id]; ok {
+			return key, nil
+		}
+	}
+	return "", rows.Err()
+}
+
+// LapseWords tell an agent its claim on ticket lapsed at at, with no
+// renewal, and where the ticket is: back in movedTo, or where it was.
+func LapseWords(ticket, movedTo, at string) string {
+	where := ""
+	if movedTo != "" {
+		where = ", and it is back in " + movedTo
+	}
+	return ticket + ": your claim lapsed at " + at + " with no renewal" + where + ": claim it again if you are still on it, or leave it."
+}
+
+// Fit keeps the first notices whose member fits budget bytes, with "+n"
+// for the n it leaves out; nil when even "+n" alone does not fit.
+func Fit(texts []string, budget int) []string {
+	if len(texts) == 0 || guardFit.Off() || Member(texts) <= budget {
+		return texts
+	}
+	for k := len(texts) - 1; k >= 0; k-- {
+		cut := append(slices.Clone(texts[:k]), "+"+strconv.Itoa(len(texts)-k))
+		if Member(cut) <= budget {
+			return cut
+		}
+	}
+	return nil
+}
+
+// Member is the bytes texts take in a reply: `,"notices":` and the list.
+func Member(texts []string) int {
+	b, _ := json.Marshal(texts)
+	return len(`,"notices":`) + len(b)
+}
+
+// clock is an event's time as notices say it: hours and minutes, UTC.
+func clock(ms int64) string { return time.UnixMilli(ms).UTC().Format("15:04") }
+
+func marksFor(n int) string {
+	s := "?"
+	for i := 1; i < n; i++ {
+		s += ", ?"
+	}
+	return s
+}
+
+func cmpInt(a, b int64) int {
+	switch {
+	case a < b:
+		return -1
+	case a > b:
+		return 1
+	}
+	return 0
+}

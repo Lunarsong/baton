@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Team · Arc mock-ups</title>
+<script src="../blend/switcher.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Nunito+Sans:ital,opsz,wght@0,6..12,400..900;1,6..12,400..600&display=swap">
+<link rel="stylesheet" href="../blend/palettes/b.css">
+<link rel="stylesheet" href="../blend/palettes/c.css">
+<link rel="stylesheet" href="../blend/blend.css">
+<link rel="stylesheet" href="arcs.css">
+<script src="mock.js"></script>
+<meta name="description" content="Team in Project A with the arcs permission: an Arcs column beside each member's access, given by a workspace admin, and three members opened: a person set at none, propose only or edit; an agent at none, propose only, edit, or edit and approve, each level with what it allows on the focus and on an arc; and an agent at edit and approve with its last approval, which names it and its session.">
+<style>
+  .phead { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 12px 16px; margin-bottom: 14px; }
+  .phead h1 { font-size: 28px; line-height: 34px; margin-bottom: 4px; }
+  .phead p { margin: 0; color: var(--text-muted); }
+  .phead .acts { margin-left: auto; display: flex; gap: 8px; }
+  /* Who may give the arcs permission, under the title. */
+  .grant { display: flex; align-items: flex-start; gap: 10px; max-width: 92ch; margin: 0 0 18px; font-size: 14px; line-height: 20px; color: var(--text-muted); }
+  .grant > .i { flex: none; margin-top: 2px; }
+  .grant b { color: var(--text); font-weight: 750; }
+  .grant .perm { vertical-align: 1px; }
+  .grant + .mock-note { max-width: 92ch; margin: -10px 0 22px; }
+
+  .team-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 12px; margin-bottom: 14px; }
+  .team-tools .search { width: 260px; }
+  .team-tools .sort { width: auto; min-width: 168px; margin-left: auto; }
+
+  /* The blend's table, with an Arcs column after access. */
+  .tbl { overflow: hidden; }
+  .trow { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1.25fr) 176px 112px 124px 40px; align-items: center; gap: 16px; min-height: 56px; padding: 8px 12px 8px 16px; border-top: 1px solid var(--border); }
+  .trow.headrow { min-height: 42px; border-top: 0; background: var(--surface-2); font-size: 13px; font-weight: 750; color: var(--text-muted); }
+  .trow:not(.headrow):hover { background: var(--row-hover); }
+  .trow.open { background: var(--surface-2); }
+  .tname { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; min-width: 0; }
+  .tname b { font-size: 15px; line-height: 21px; font-weight: 800; }
+  .tname .sub { color: var(--text-muted); font-size: 14px; }
+  .twss { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+  .tarcs { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-width: 0; }
+  .tarcs .dash { color: var(--text-faint); font-weight: 700; }
+  .tarcs .as { font-size: 13px; color: var(--text-muted); }
+  /* A chip without the accent keeps an edge, so it shows on an open row's ground. */
+  .tarcs .perm:not(.strong) { box-shadow: inset 0 0 0 1px var(--border-strong); }
+  .tseen, .tconn { font-size: 14px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+  .trow .open-btn { justify-self: end; }
+  .trow .open-btn[aria-expanded='true'] .i { transform: rotate(90deg); }
+
+  /* An opened member: its connections (an agent's), its access, then the
+     arcs permission. */
+  .detail { padding: 6px 16px 18px 58px; background: var(--surface-2); }
+  .detail-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin: 6px 0 10px; font-size: 14px; }
+  .detail-head b { font-weight: 800; }
+  .detail-head .muted { font-size: 13.5px; }
+  .detail-head .btn { margin-left: auto; }
+  .conns { display: grid; gap: 10px; margin-bottom: 18px; }
+  .conn { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.25fr) minmax(0, 1.35fr) auto; gap: 16px; align-items: start; padding: 14px 16px; }
+  .conn .eyebrow { display: block; margin-bottom: 4px; font-size: 12.5px; }
+  .conn .host { display: flex; align-items: center; gap: 8px; font-weight: 800; }
+  .conn .host .i { color: var(--text-muted); }
+  .conn .lines { font-size: 13.5px; line-height: 20px; color: var(--text-muted); }
+  .conn .perms { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 4px; }
+  .conn-acts { display: grid; gap: 6px; justify-items: stretch; }
+  .wsrow { display: flex; align-items: center; gap: 10px; min-height: 40px; margin-bottom: 14px; font-size: 14px; }
+  .wsrow .grow { color: var(--text); }
+  .footnote { display: flex; align-items: center; gap: 8px; margin: 14px 2px 0; font-size: 14px; color: var(--text-muted); }
+
+  /* The arcs permission in a member's detail: the levels as one choice,
+     then what each level allows, the chosen one marked. */
+  .arcs-set { display: grid; gap: 12px; padding: 14px 16px 16px; }
+  .arcs-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+  .arcs-top .since { font-size: 13.5px; line-height: 19px; color: var(--text-muted); }
+  .arcs-top .since b { color: var(--text); font-weight: 750; }
+  .unsaved { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 750; color: var(--text-muted); }
+  .unsaved::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--text-muted); }
+  .seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--border); }
+  .seg button { display: inline-flex; align-items: center; gap: 6px; min-height: calc(var(--control-h-sm) - 2px); padding: 0 12px; border: 0; border-radius: 9px; background: transparent; color: var(--text-muted); font: inherit; font-size: 14px; font-weight: 750; white-space: nowrap; cursor: pointer; }
+  .seg button:hover { color: var(--text); }
+  .seg button[aria-checked='true'] { background: var(--surface); color: var(--text); box-shadow: var(--elev-1), 0 0 0 1px var(--border); }
+  .lvls { display: grid; margin: 0; padding: 0; list-style: none; }
+  .lvls li { display: grid; grid-template-columns: 16px 136px minmax(0, 1fr); gap: 2px 10px; padding: 9px 0; border-top: 1px solid var(--border); font-size: 14px; line-height: 20px; color: var(--text-muted); }
+  .lvls li:first-child { border-top: 0; padding-top: 2px; }
+  .lvls li > .i { margin-top: 3px; visibility: hidden; color: var(--text); }
+  .lvls li > b { color: var(--text-muted); font-weight: 750; }
+  .lvls li.on { color: var(--text); }
+  .lvls li.on > .i { visibility: visible; }
+  .lvls li.on > b { color: var(--text); font-weight: 850; }
+  .arcs-set .conseq { margin: 0; }
+  .arcs-set .agent-limit { font-size: 14px; line-height: 20px; color: var(--text-muted); }
+  /* An agent's approval: what it approved, when, and the agent's session. */
+  .approval-rec { display: grid; gap: 4px; padding-top: 12px; border-top: 1px solid var(--border); }
+  .approval-rec p { margin: 0; font-size: 14px; line-height: 20px; color: var(--text-muted); }
+  .approval-rec p b { color: var(--text); font-weight: 750; }
+  .arcs-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding-top: 2px; }
+  .arcs-acts .hint { flex: 1 1 260px; min-width: 0; font-size: 13px; line-height: 18px; color: var(--text-muted); }
+  .arcs-acts .hint b { color: var(--text); font-weight: 750; }
+
+  @media (max-width: 899px) {
+    .trow { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) 160px 104px 40px; }
+    .trow .tconn { display: none; }
+    .conn { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .conn-acts { grid-column: 1 / -1; display: flex; gap: 8px; }
+  }
+  @media (max-width: 699px) {
+    .phead h1 { font-size: 24px; line-height: 30px; }
+    .phead .acts { margin-left: 0; width: 100%; }
+    .phead .acts .btn { flex: 1; }
+    .team-tools .search { flex: 1 1 100%; width: auto; }
+    .team-tools .sort { margin-left: 0; flex: 1; }
+    .team-tools .chips { width: 100%; }
+    .team-tools .chip { min-height: 44px; }
+    .trow.headrow { display: none; }
+    /* A row in up to four lines: the name, its access, its arcs
+       permission when it has one, then last seen and connections. */
+    .trow { grid-template-columns: auto minmax(0, 1fr) 44px; gap: 8px 6px; padding: 12px 8px 12px 16px; }
+    .trow .tname { grid-column: 1 / 3; grid-row: 1; }
+    .trow .open-btn { grid-column: 3; grid-row: 1; }
+    .trow .twss { grid-column: 1 / -1; grid-row: 2; }
+    .trow .tarcs { grid-column: 1 / -1; grid-row: 3; }
+    .trow .tarcs.none { display: none; }
+    .trow .tseen { grid-column: 1; grid-row: 4; font-size: 13.5px; }
+    .trow .tconn { display: block; grid-column: 2 / -1; grid-row: 4; font-size: 13.5px; }
+    .trow:has(> .tarcs.none) .tseen, .trow:has(> .tarcs.none) .tconn { grid-row: 3; }
+    .trow .tseen:empty, .trow .tconn:empty { display: none; }
+    .trow .tseen:not(:empty) + .tconn:not(:empty)::before { content: '· '; }
+    .detail { padding: 6px 12px 16px; }
+    .conn { grid-template-columns: minmax(0, 1fr); }
+    .conn-acts .btn { flex: 1; }
+    .arcs-set { padding: 14px 14px 16px; }
+    .seg { display: flex; width: 100%; }
+    .seg button { flex: 1; justify-content: center; min-height: 44px; padding: 0 8px; }
+    /* An agent's four levels sit two by two on a phone. */
+    .seg.four { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .lvls li { grid-template-columns: 16px minmax(0, 1fr); }
+    .lvls li > span { grid-column: 2; }
+    .arcs-acts .btn { flex: 1; }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-logo" viewBox="0 0 16 16"><path d="M5 11l6.5-6.5" style="stroke-width:2.2"/><circle cx="4.6" cy="11.4" r="1.5" style="fill:currentColor;stroke:none"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+    <symbol id="i-check" viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7"/></symbol>
+    <symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 7.5v3.5M8 5v.01"/></symbol>
+    <symbol id="i-help" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M6.3 6.2a1.8 1.8 0 1 1 2.4 1.7c-.5.2-.7.6-.7 1.1v.3M8 11.5v.01"/></symbol>
+    <symbol id="i-agent" viewBox="0 0 16 16"><rect x="3" y="5" width="10" height="8" rx="2"/><path d="M8 2.5V5M6 9h.01M10 9h.01"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 16 16"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 16 16"><path d="M6 3.5l4.5 4.5L6 12.5"/></symbol>
+    <symbol id="i-chev-down" viewBox="0 0 16 16"><path d="M3.5 6l4.5 4.5L12.5 6"/></symbol>
+    <symbol id="i-updown" viewBox="0 0 16 16"><path d="M5 6l3-3 3 3M5 10l3 3 3-3"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 16 16"><path d="M2.5 9.5L4.2 3.5h7.6l1.7 6v3a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z"/><path d="M2.5 9.5h3l1 1.5h3l1-1.5h3"/></symbol>
+    <symbol id="i-fork" viewBox="0 0 16 16"><path d="M8 14V9L4 4.5M8 9l4-4.5M4 4.5h2.5M4 4.5V7M12 4.5H9.5M12 4.5V7"/></symbol>
+    <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></symbol>
+    <!-- For Team, as the blend draws it: a person, a host, a lock and the
+         shield that marks a permission. -->
+    <symbol id="i-user" viewBox="0 0 16 16"><circle cx="8" cy="5.5" r="2.5"/><path d="M3 13.5c.8-2.5 2.7-3.5 5-3.5s4.2 1 5 3.5"/></symbol>
+    <symbol id="i-host" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="8" rx="1.2"/><path d="M5.5 14h5M8 11v3"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 16 16"><path d="M8 2l5 2v4c0 3-2.2 5-5 6-2.8-1-5-3-5-6V4z"/><path d="M5.8 8.2l1.6 1.6 3-3.2"/></symbol>
+    <!-- Added for arcs, in the blend's 16-unit stroke style. The arc is a
+         dashed route from a start to a flag: work with an end. -->
+    <symbol id="i-arc" viewBox="0 0 16 16"><circle cx="3" cy="13" r="1.6"/><path d="M6 13h1M8.75 13h1"/><path d="M11.5 14.2V1.8"/><path d="M11.5 2.2l3.6 2.4-3.6 2.4z" style="fill:currentColor"/></symbol>
+  </defs>
+</svg>
+
+<header class="appbar">
+  <a class="brand" href="index.html" aria-label="Baton home"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: PA · Project A"><span class="ws-tile">PA</span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main">
+    <a href="#" title="2 to approve · 1 to decide · 1 to check">Needs me <span class="count on">4</span></a>
+    <a href="#">Decide</a>
+    <a href="arcs.html">Arcs</a>
+    <a href="#">Board</a>
+    <a href="team-arcs-permission.html" aria-current="page">Team</a>
+    <a href="#">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="#">Grants</a>
+    <a href="#">Lint</a>
+    <a href="#">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="#" title="2 to approve · 1 to decide · 1 to check" aria-label="Needs me: 4 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">4</span></a>
+  <button class="btn ghost btn-icon wide-only" type="button" aria-label="Keyboard shortcuts (?)"><svg class="i i-18"><use href="#i-help"/></svg></button>
+  <button class="me wide-only" type="button" aria-label="Account: lead"><span class="av av-28 person">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</header>
+
+<main class="page narrow" id="main">
+  <div class="phead">
+    <div>
+      <h1 tabindex="-1">Team</h1>
+      <p>The people and agents in Project A, their access, and who may change arcs.</p>
+    </div>
+    <div class="acts">
+      <button class="btn" type="button" aria-haspopup="dialog"><svg class="i i-14"><use href="#i-agent"/></svg>Enrol an agent</button>
+      <button class="btn primary" type="button" aria-haspopup="dialog"><svg class="i i-14"><use href="#i-plus"/></svg>Invite a person</button>
+    </div>
+  </div>
+
+  <!-- Who may give it: an admin of the workspace, as with access (BAT-D40).
+       The permission sits apart from access and from a connection's
+       permissions. Its levels: BAT-D41 and BAT-D44. -->
+  <p class="grant"><svg class="i i-14" aria-hidden="true"><use href="#i-shield"/></svg><span><b>The arcs permission</b> decides who may change the focus and move an arc forward. A person holds it at none, propose only or edit; an agent may also hold edit and approve, which approves plans and accepts outcomes. It is apart from access. An admin of Project A gives it or takes it away, and holds it at edit: here, lead.</span></p>
+  <p class="mock-note"><svg class="i i-14" aria-hidden="true"><use href="#i-info"/></svg><span><b>Decided.</b> A workspace admin gives and removes the permission and holds it at edit (BAT-D40). The levels and what each allows on the focus and on an arc are BAT-D41 and BAT-D44.</span></p>
+
+  <div class="team-tools">
+    <div class="chips" role="group" aria-label="Show">
+      <button class="chip" type="button" aria-pressed="true">Everyone <span class="n">11</span></button>
+      <button class="chip" type="button" aria-pressed="false"><svg class="i i-14"><use href="#i-user"/></svg>People <span class="n">3</span></button>
+      <button class="chip" type="button" aria-pressed="false"><svg class="i i-14"><use href="#i-agent"/></svg>Agents <span class="n">8</span></button>
+      <button class="chip" type="button" aria-pressed="false">Pending <span class="n">0</span></button>
+    </div>
+    <label class="search"><span class="sr-only">Search by handle or host</span><svg class="i"><use href="#i-search"/></svg><input class="input" type="search" placeholder="Search by handle or host"></label>
+    <label class="sr-only" for="sort">Sort</label>
+    <select class="select sort" id="sort"><option>Sort: last seen</option><option>Sort: name</option><option>Sort: kind</option></select>
+  </div>
+
+  <div class="panel tbl" role="table" aria-label="People and agents in Project A">
+    <div class="trow headrow" role="row"><span role="columnheader">Name</span><span role="columnheader">Access</span><span role="columnheader">Arcs</span><span role="columnheader">Last seen</span><span role="columnheader" class="tconn">Connections</span><span role="columnheader"><span class="sr-only">Open</span></span></div>
+
+    <div class="trow" role="row">
+      <div class="tname" role="cell"><span class="av av-28 person">D</span><b>design</b></div>
+      <div class="twss" role="cell"><span class="ws-chip"><span class="ws-tile sm">PA</span>member</span></div>
+      <div class="tarcs none" role="cell"><span class="dash" aria-hidden="true">–</span><span class="sr-only">No arcs permission</span></div>
+      <div class="tseen" role="cell"></div><div class="tconn" role="cell"></div>
+      <button class="btn ghost sm btn-icon open-btn" type="button" aria-expanded="false" aria-label="Open design"><svg class="i"><use href="#i-chev"/></svg></button>
+    </div>
+    <div class="trow" role="row">
+      <div class="tname" role="cell"><span class="av av-28 person">L</span><b>lead</b><span class="sub">Lead</span><span class="tag">you</span><span class="agent-tag">operator</span></div>
+      <div class="twss" role="cell"><span class="ws-chip"><span class="ws-tile sm">PA</span>admin</span></div>
+      <div class="tarcs" role="cell"><span class="perm strong">arcs · edit</span><span class="as">as admin</span></div>
+      <div class="tseen" role="cell"></div><div class="tconn" role="cell"></div>
+      <button class="btn ghost sm btn-icon open-btn" type="button" aria-expanded="false" aria-label="Open lead"><svg class="i"><use href="#i-chev"/></svg></button>
+    </div>
+
+    <!-- A person opened: lead is giving qa the arcs permission and has not
+         saved, so the row still shows none. -->
+    <div class="trow open" role="row">
+      <div class="tname" role="cell"><span class="av av-28 person">Q</span><b>qa</b></div>
+      <div class="twss" role="cell"><span class="ws-chip"><span class="ws-tile sm">PA</span>member</span></div>
+      <div class="tarcs none" role="cell"><span class="dash" aria-hidden="true">–</span><span class="sr-only">No arcs permission</span></div>
+      <div class="tseen" role="cell"></div><div class="tconn" role="cell"></div>
+      <button class="btn ghost sm btn-icon open-btn" type="button" aria-expanded="true" aria-controls="qa" aria-label="Close qa"><svg class="i"><use href="#i-chev"/></svg></button>
+    </div>
+    <div class="detail" id="qa">
+      <div class="detail-head"><b>Access</b><span class="muted">in Project A, which an admin here changes</span></div>
+      <div class="wsrow"><span class="ws-tile sm">PA</span><span class="grow">member</span><button class="btn sm" type="button">Edit</button><button class="btn sm ghost" type="button">Remove</button></div>
+      <div class="detail-head"><b>Arcs permission</b><span class="muted">for a person, none, propose only or edit; apart from access</span></div>
+      <section class="panel arcs-set" aria-label="qa’s arcs permission">
+        <div class="arcs-top">
+          <span class="seg" role="radiogroup" aria-label="qa’s arcs permission">
+            <button type="button" role="radio" aria-checked="false">None</button>
+            <button type="button" role="radio" aria-checked="false">Propose only</button>
+            <button type="button" role="radio" aria-checked="true">Edit</button>
+          </span>
+          <span class="unsaved">Not saved</span>
+        </div>
+        <ul class="lvls" aria-label="What each level allows">
+          <li><svg class="i i-14" aria-hidden="true"><use href="#i-check"/></svg><b>None</b><span>Sees Arcs, the focus and every arc. Files a new idea and works an arc’s tickets like any others. Cannot change the focus, edit a brief or move an arc.</span></li>
+          <li><svg class="i i-14" aria-hidden="true"><use href="#i-check"/></svg><b>Propose only</b><span>Proposes a change to the focus as a diff, which someone at edit level approves, changes or denies. Cannot edit a brief or move an arc.</span></li>
+          <li class="on"><svg class="i i-14" aria-hidden="true"><use href="#i-check"/></svg><b>Edit</b><span>Changes the focus: the rank, the release, the limits and what is paused; approves, changes or denies proposals. On an arc: edits the brief, presses Shape this, approves or sends back a plan, accepts or sends back an outcome, and drops it.</span></li>
+        </ul>
+        <p class="conseq">Saving lets <b>qa</b> change the focus, move arcs forward and answer proposals such as <span class="key">PA-P9</span>. Each change qa makes to the focus is a focus version that names qa.</p>
+        <div class="arcs-acts">
+          <span class="hint">Nothing changes until you save. qa’s access stays <b>member</b>.</span>
+          <button class="btn ghost" type="button">Cancel</button>
+          <button class="btn" type="button">Save</button>
+        </div>
+      </section>
+    </div>
+
+    <div class="trow" role="row">
+      <div class="tname" role="cell"><span class="av av-28 agent">I1<svg class="bot"><use href="#i-agent"/></svg></span><b>impl-1</b><span class="agent-tag">Agent</span></div>
+      <div class="twss" role="cell"><span class="ws-chip"><span class="ws-tile sm">PA</span>implementer</span></div>
+      <div class="tarcs none" role="cell"><span class="dash" aria-hidden="true">–</span><span class="sr-only">No arcs permission</span></div>
+      <div class="tseen" role="cell">just now</div><div class="tconn" role="cell">2 connections</div>
+      <button class="btn ghost sm btn-icon open-btn" type="button" aria-expanded="false" aria-label="Open impl-1"><svg class="i"><use href="#i-chev"/></svg></button>
+    </div>
+    <div class="trow" role="row">
+      <div class="tname" role="cell"><span class="av av-28 agent">I3<svg class="bot"><use href="#i-agent"/></svg></span><b>impl-3</b><span class="agent-tag">Agent</span></div>
+      <div class="twss" role="cell"><span class="ws-chip"><span class="ws-tile sm">PA</span>implementer</span></div>
+      <div class="tarcs none" role="cell"><span class="dash" aria-hidden="true">–</span><span class="sr-only">No arcs permission</span></div>
+      <div class="tseen" role="cell">just now</div><div class="tconn" role="cell">1 connection</div>
+      <button class="btn ghost sm btn-icon open-btn" type="button" aria-expanded="false" aria-label="Open impl-3"><svg class="i"><use href="#i-chev"/></svg></button>
+    </div>
+    <div class="trow" role="row">
+      <div class="tname" role="cell"><span class="av av-28 agent">R1<svg class="bot"><use href="#i-agent"/></svg></span><b>rev-1</b><span class="agent-tag">Agent</span></div>
+      <div class="twss" role="cell"><span class="ws-chip"><span class="ws-tile sm">PA</span>reviewer</span></div>
+      <div class="tarcs none" role="cell"><span class="dash" aria-hidden="true">–</span><span class="sr-only">No arcs permission</span></div>
+      <div class="tseen" role="cell">just now</div><div class="tconn" role="cell">1 connection</div>
+      <button class="btn ghost sm btn-icon open-btn" type="button" aria-expanded="false" aria-label="Open rev-1"><svg class="i"><use href="#i-chev"/></svg></button>
+    </div>
+    <div class="trow" role="row">
+      <div class="tname" role="cell"><span class="av av-28 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><b>impl-2</b><span class="agent-tag">Agent</span></div>
+      <div class="twss" role="cell"><span class="ws-chip"><span class="ws-tile sm">PA</span>implementer</span></div>
+      <div class="tarcs none" role="cell"><span class="dash" aria-hidden="true">–</span><span class="sr-only">No arcs permission</span></div>
+      <div class="tseen" role="cell">2 min ago</div><div class="tconn" role="cell">1 connection</div>
+      <button class="btn ghost sm btn-icon open-btn" type="button" aria-expanded="false" aria-label="Open impl-2"><svg class="i"><use href="#i-chev"/></svg></button>
+    </div>
+
+    <!-- An agent opened: its connection, its access, then the arcs
+         permission at propose only, as given. -->
+    <div class="trow open" role="row">
+      <div class="tname" role="cell"><span class="av av-28 agent">CO<svg class="bot"><use href="#i-agent"/></svg></span><b>coordinator</b><span class="agent-tag">Agent</span></div>
+      <div class="twss" role="cell"><span class="ws-chip"><span class="ws-tile sm">PA</span>coordinator</span></div>
+      <div class="tarcs" role="cell"><span class="perm">arcs · propose only</span></div>
+      <div class="tseen" role="cell">6 min ago</div><div class="tconn" role="cell">1 connection</div>
+      <button class="btn ghost sm btn-icon open-btn" type="button" aria-expanded="true" aria-controls="coord" aria-label="Close coordinator"><svg class="i"><use href="#i-chev"/></svg></button>
+    </div>
+    <div class="detail" id="coord">
+      <div class="detail-head"><b>Connections</b><span class="muted">each place it runs holds its own token and permissions</span><button class="btn ghost sm" type="button"><svg class="i i-14"><use href="#i-plus"/></svg>Add a connection</button></div>
+      <div class="conns">
+        <article class="panel conn" aria-label="Connection box-d">
+          <div><span class="eyebrow">Runs on</span><div class="host"><svg class="i i-14"><use href="#i-host"/></svg>box-d</div><div class="lines">enrolled Mon 5 Oct <span class="idv" title="Connection id">m_…K4QD</span><br>lead is responsible · confirmed</div></div>
+          <div><span class="eyebrow">Workspaces and permissions</span><div class="perms"><span class="ws-tile sm">PA</span><span class="perm">read</span><span class="perm">write</span></div></div>
+          <div><span class="eyebrow">Last seen</span><div class="lines"><span style="color:var(--text)">6 min ago</span> · 1 live session<br>Came in through a request, approved by lead</div></div>
+          <div class="conn-acts"><button class="btn sm" type="button">Edit permissions</button><button class="btn sm ghost danger" type="button">Disconnect</button><button class="btn sm ghost" type="button" aria-expanded="false">Details</button></div>
+        </article>
+      </div>
+      <div class="detail-head"><b>Access</b><span class="muted">in Project A, which an admin here changes</span></div>
+      <div class="wsrow"><span class="ws-tile sm">PA</span><span class="grow">coordinator</span><button class="btn sm" type="button">Edit</button><button class="btn sm ghost" type="button">Remove</button></div>
+      <div class="detail-head"><b>Arcs permission</b><span class="muted">for an agent, a level of its own; apart from access and its connections’ permissions</span></div>
+      <section class="panel arcs-set" aria-label="coordinator’s arcs permission">
+        <div class="arcs-top">
+          <span class="seg four" role="radiogroup" aria-label="coordinator’s arcs permission">
+            <button type="button" role="radio" aria-checked="false">None</button>
+            <button type="button" role="radio" aria-checked="true">Propose only</button>
+            <button type="button" role="radio" aria-checked="false">Edit</button>
+            <button type="button" role="radio" aria-checked="false">Edit and approve</button>
+          </span>
+          <span class="since">Given by <b>lead</b> on Mon 5 Oct</span>
+        </div>
+        <ul class="lvls" aria-label="What each level allows">
+          <li><svg class="i i-14" aria-hidden="true"><use href="#i-check"/></svg><b>None</b><span>Is offered work by the focus and reads it in its digest. Cannot propose a change to it.</span></li>
+          <li class="on"><svg class="i i-14" aria-hidden="true"><use href="#i-check"/></svg><b>Propose only</b><span>Proposes a change to the focus as a diff. Someone at edit level approves, changes or denies it; a proposal never applies itself.</span></li>
+          <li><svg class="i i-14" aria-hidden="true"><use href="#i-check"/></svg><b>Edit</b><span>Changes the focus itself, with nobody’s approval. Each change is a focus version that names the agent. It steers the focus only.</span></li>
+          <li><svg class="i i-14" aria-hidden="true"><use href="#i-check"/></svg><b>Edit and approve</b><span>Changes the focus, and also approves plans and accepts outcomes. Each approval is recorded with the agent and its session and shown on the arc’s page, and a person can still send the plan or the outcome back.</span></li>
+        </ul>
+        <p class="conseq agent-limit">Edit and approve is an agent’s level only; for a person, edit already covers approving. Editing a brief, Shape this, sending back and dropping an arc stay a person’s at every level.</p>
+        <div class="arcs-acts">
+          <span class="hint">Its proposal <a class="key" href="focus-proposal.html">PA-P9</a> waits on lead. A new level reaches coordinator on its next call.</span>
+        </div>
+      </section>
+      <p style="margin:12px 0 0;font-size:14px"><a href="#">coordinator’s account on Server admin</a></p>
+    </div>
+
+    <!-- An agent at edit and approve, opened at its arcs permission: the
+         level, and its last approval with the agent and its session. -->
+    <div class="trow open" role="row">
+      <div class="tname" role="cell"><span class="av av-28 agent">ST<svg class="bot"><use href="#i-agent"/></svg></span><b>steward</b><span class="agent-tag">Agent</span></div>
+      <div class="twss" role="cell"><span class="ws-chip"><span class="ws-tile sm">PA</span>coordinator</span></div>
+      <div class="tarcs" role="cell"><span class="perm strong">arcs · edit and approve</span></div>
+      <div class="tseen" role="cell">1 h ago</div><div class="tconn" role="cell">1 connection</div>
+      <button class="btn ghost sm btn-icon open-btn" type="button" aria-expanded="true" aria-controls="steward" aria-label="Close steward"><svg class="i"><use href="#i-chev"/></svg></button>
+    </div>
+    <div class="detail" id="steward">
+      <div class="detail-head"><b>Arcs permission</b><span class="muted">for an agent, a level of its own</span></div>
+      <section class="panel arcs-set" aria-label="steward’s arcs permission">
+        <div class="arcs-top">
+          <span class="seg four" role="radiogroup" aria-label="steward’s arcs permission">
+            <button type="button" role="radio" aria-checked="false">None</button>
+            <button type="button" role="radio" aria-checked="false">Propose only</button>
+            <button type="button" role="radio" aria-checked="false">Edit</button>
+            <button type="button" role="radio" aria-checked="true">Edit and approve</button>
+          </span>
+          <span class="since">Given by <b>lead</b> on Mon 28 Sep</span>
+        </div>
+        <p class="conseq agent-limit">steward changes the focus, approves plans and accepts outcomes. Each approval names steward and its session on the arc’s page; a person can still send the plan or the outcome back.</p>
+        <div class="approval-rec">
+          <span class="eyebrow">Last approval</span>
+          <p><b>Accepted the outcome</b> of <span class="key">PA-3</span> One-page checkout, after rev-1’s review · Fri 9 Oct, 16:05 · session <span class="idv" title="Session id">s_…7RWM</span> on box-e</p>
+        </div>
+      </section>
+    </div>
+
+    <div class="trow" role="row">
+      <div class="tname" role="cell"><span class="av av-28 agent">P2<svg class="bot"><use href="#i-agent"/></svg></span><b>plan-2</b><span class="agent-tag">Agent</span></div>
+      <div class="twss" role="cell"><span class="ws-chip"><span class="ws-tile sm">PA</span>planner</span></div>
+      <div class="tarcs none" role="cell"><span class="dash" aria-hidden="true">–</span><span class="sr-only">No arcs permission</span></div>
+      <div class="tseen" role="cell">8 min ago</div><div class="tconn" role="cell">1 connection</div>
+      <button class="btn ghost sm btn-icon open-btn" type="button" aria-expanded="false" aria-label="Open plan-2"><svg class="i"><use href="#i-chev"/></svg></button>
+    </div>
+    <div class="trow" role="row">
+      <div class="tname" role="cell"><span class="av av-28 agent">P1<svg class="bot"><use href="#i-agent"/></svg></span><b>plan-1</b><span class="agent-tag">Agent</span></div>
+      <div class="twss" role="cell"><span class="ws-chip"><span class="ws-tile sm">PA</span>planner</span></div>
+      <div class="tarcs none" role="cell"><span class="dash" aria-hidden="true">–</span><span class="sr-only">No arcs permission</span></div>
+      <div class="tseen" role="cell">45 min ago</div><div class="tconn" role="cell">1 connection</div>
+      <button class="btn ghost sm btn-icon open-btn" type="button" aria-expanded="false" aria-label="Open plan-1"><svg class="i"><use href="#i-chev"/></svg></button>
+    </div>
+  </div>
+
+  <p class="footnote"><svg class="i i-14"><use href="#i-lock"/></svg><span>Disabling an account, resetting a password and the operator flag are in <a href="#">Server admin</a>.</span></p>
+</main>
+</body>
+</html>

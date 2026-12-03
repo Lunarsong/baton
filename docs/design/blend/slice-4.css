@@ -1,0 +1,335 @@
+/* ==== slice-4.css: attachments, pictures, the lint and redaction ==========
+ * The kit's parts that attach.html, decision-pictures.html,
+ * decision-pictures-phone.html and lint.html add, loaded by those four pages
+ * only, after blend.css. blend.css stays as every other page has it (R143:
+ * design rounds in parallel add pages, changing shared files only to link
+ * them). attach.md says what each page shows.
+ * The parts: Thumbnail, PictureStrip, ImageViewer, ImageCompare and
+ * UploadChip; with the ticket's gallery, a picture in rendered markdown,
+ * the one-line image chip, an attachment cited as evidence and the redaction
+ * plan. Every name here is new to the blend. Pictures are shown as they were
+ * taken: no coloured frame, no shadow and no animation on a picture (R110,
+ * R122).
+ */
+
+/* A picture's dark ground in the viewer and Compare: near-black in both
+   themes, since it is the picture's ground, not the page's. */
+:root { --pic-ground-dark: #141518; }
+
+/* ---- PictureStrip: an option's pictures inside its card (R132, R133) ------
+ * The option's card has two parts under one edge. The top is the option
+ * itself, the label that chooses. Under a hairline, on the page's ground,
+ * its pictures: one thumbnail, a strip of up to five, or four and "+N" past
+ * five. Each opens the viewer and never chooses. A strip is one Tab stop
+ * (a roving tabindex: ← and → move along it). The cards pass the options'
+ * mark column through (subgrid, two levels), so every label and every
+ * strip starts at one x. 128 × 80 on a desktop (ruling 20's default),
+ * 112 × 70 on a phone, where the strip scrolls sideways to the card's edge.
+ */
+.pic-opts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 0; margin: 0 0 12px; padding: 0; border: 0; min-width: 0; }
+.pic-count { margin: 0 0 6px; padding: 0; font-size: 13px; line-height: 18px; font-weight: 700; color: var(--text-muted); }
+.pic-card { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; column-gap: 12px; min-width: 0; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); }
+.pic-card > .opt { border: 0; border-radius: calc(var(--radius) - 1px); }
+.pic-card > .opt:not(:last-child) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.pic-card:has(> .opt input:checked) { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.pic-card > .opt:has(input:checked) { box-shadow: none; }
+.pic-card:has(> .opt input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+.pic-card > .opt:has(input:focus-visible) { outline: 0; }
+.pic-row { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; column-gap: 12px; min-width: 0; padding: 10px 14px 10px 12px; border-top: 1px solid var(--border); border-radius: 0 0 calc(var(--radius) - 1px) calc(var(--radius) - 1px); background: var(--bg); }
+.pic-strip { display: flex; gap: 10px; min-width: 0; margin: -3px; padding: 3px; list-style: none; overflow-x: auto; }
+.pic-strip > li { flex: none; display: flex; }
+.pic-row > .pic-strip { grid-column: 2; }
+/* A thumbnail with its caption, one button. A caption names the view in up
+   to 24 characters and wraps to a second line rather than being cut. A
+   tall picture fills the frame's width from its top; the viewer shows it
+   whole. */
+.pic-shot { display: grid; align-content: start; gap: 4px; width: 128px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--text-muted); font: inherit; text-align: left; text-decoration: none; cursor: zoom-in; }
+.pic-fr { position: relative; display: block; width: 128px; height: 80px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); overflow: hidden; }
+.pic-fr > svg { display: block; width: 100%; height: 100%; }
+.pic-shot:hover .pic-fr { border-color: var(--border-strong); }
+.pic-cap { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font-size: 12.5px; line-height: 17px; font-weight: 650; }
+.pic-shot:hover .pic-cap { color: var(--text); }
+/* "+N": the pictures past the fourth when there are more than five; it opens
+   the viewer at the first of them. It never stands for one picture. */
+.pic-shot.more, .pic-shot.more .pic-fr { width: 72px; }
+.pic-shot.more .pic-fr { display: grid; place-items: center; color: var(--text); font-size: 18px; line-height: 24px; font-weight: 800; }
+/* A picture that cannot show keeps its place and size, so nothing moves:
+   on its way, redacted (who and when), or no preview (a link to the file). */
+.pic-shot.off { cursor: default; }
+.pic-shot.off .pic-fr { display: grid; place-content: center; justify-items: center; gap: 2px; padding: 0 6px; border-style: dashed; border-color: var(--border-strong); background: var(--surface-2); color: var(--text-muted); font-size: 12.5px; line-height: 16px; font-weight: 750; text-align: center; }
+.pic-shot.off .pic-fr .i { width: 16px; height: 16px; }
+.pic-shot.off .pic-fr small { font-size: 11.5px; line-height: 15px; font-weight: 600; }
+a.pic-shot.off { cursor: pointer; }
+a.pic-shot.off .pic-cap { color: var(--accent); font-weight: 750; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 3px; }
+/* The smaller thumbnail: Look first's, an answer's pictures, a raise form's
+   and the viewer's own strip on a desktop. */
+.pic-shot.sm { width: 96px; }
+.pic-shot.sm .pic-fr { width: 96px; height: 60px; }
+/* On a phone: 112 × 70, the strip running to the card's edge so the
+   picture it cuts says there is more; each thumbnail with its caption is a
+   91-pixel target. */
+.phone .pic-row { padding-right: 0; }
+.phone .pic-strip { gap: 8px; margin-right: 0; padding-right: 14px; scroll-snap-type: x proximity; scroll-padding-left: 3px; scrollbar-width: none; }
+.phone .pic-strip::-webkit-scrollbar { display: none; }
+.phone .pic-strip > li { scroll-snap-align: start; }
+.phone .pic-shot { width: 112px; }
+.phone .pic-fr { width: 112px; height: 70px; }
+.phone .pic-shot.more, .phone .pic-shot.more .pic-fr { width: 64px; }
+@media (max-width: 699px) {
+  .pic-row { padding-right: 0; }
+  .pic-strip { gap: 8px; margin-right: 0; padding-right: 14px; scroll-snap-type: x proximity; scrollbar-width: none; }
+  .pic-strip::-webkit-scrollbar { display: none; }
+  .pic-shot { width: 112px; }
+  .pic-fr { width: 112px; height: 70px; }
+  .pic-shot.more, .pic-shot.more .pic-fr { width: 64px; }
+}
+
+/* An editable picture (the raise form's options, an answer's pictures):
+   the thumbnail opens the viewer; its caption is a field; Remove and the
+   "…" menu (Move earlier, Move later, Alt text…) sit beside it. */
+.pic-edit { display: grid; gap: 6px; width: 128px; }
+.pic-edit .pic-fr { cursor: zoom-in; }
+.pic-edit .input { min-height: var(--control-h-sm); padding: 0 8px; font-size: 13px; }
+.pic-edit-acts { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.pic-edit-acts .n { font-size: 12px; font-weight: 700; color: var(--text-faint); }
+/* An answer's stored picture: the thumbnail, and Remove under it. */
+.pic-edit > .pic-remove { justify-self: start; margin-left: -8px; padding: 0 8px; }
+.pic-add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.pic-add .hint { font-size: var(--text-sm); line-height: var(--line-sm); color: var(--text-muted); }
+@media (max-width: 699px) { .pic-edit { width: 112px; } }
+.phone .pic-edit { width: 112px; }
+
+/* ---- Thumbnail in a line: the one-line image chip -------------------------
+ * In the ticket's clamped description (C4) and in a decision's context an
+ * image takes one line: a 40 × 25 picture and its alt text, a button that
+ * opens the viewer. 32 pixels tall with a mouse, 44 on a phone or touch.
+ */
+.img-chip { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; height: 32px; margin: 2px 0; padding: 0 12px 0 3px; border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--surface); color: var(--text); font: inherit; font-size: 14px; line-height: 20px; font-weight: 700; vertical-align: middle; cursor: zoom-in; }
+.img-chip:hover { border-color: var(--border-strong); }
+.img-chip .pic-fr { flex: none; width: 40px; height: 25px; border-radius: 999px 4px 4px 999px; }
+.img-chip .t { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.why-body .img-chip { background: var(--surface); }
+/* The line that holds a chip grows to fit, so a chip never covers the
+   line above or a chip that wrapped (R467). On a phone or touch the chip
+   is a 44-pixel target. */
+@media (max-width: 699px), (pointer: coarse) { .img-chip { height: 44px; margin: 2px 0; } }
+.phone .img-chip { height: 44px; margin: 2px 0; }
+
+/* ---- A picture in rendered markdown (R38) ---------------------------------
+ * `![alt](attachment:at_…)` renders the attachment's thumbnail from Baton's
+ * own origin, at most 400 pixels wide, as a button that opens the viewer.
+ * Every other image stays the link "image: alt (host)" (.prose
+ * a[data-image-link]), which loads nothing.
+ */
+.prose .md-img { display: block; width: fit-content; max-width: min(400px, 100%); margin: 4px 0 12px; padding: 0; border: 0; background: none; cursor: zoom-in; }
+.prose .md-img .pic-fr { width: 400px; max-width: 100%; height: auto; aspect-ratio: 16 / 10; }
+.prose .md-img.tall .pic-fr { width: 148px; aspect-ratio: 180 / 390; }
+.prose .md-img:hover .pic-fr { border-color: var(--border-strong); }
+.prose .md-img:last-child { margin-bottom: 0; }
+
+/* ---- An attachment cited, in an entry's references ------------------------
+ * The kind in words, a 32 × 20 picture (or the file mark), the file's name
+ * and its size: never the raw address.
+ */
+.att-ref { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-weight: 700; text-decoration: none; }
+.att-ref .nm { text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 3px; }
+.att-ref:hover .nm { text-decoration-color: currentColor; }
+.att-ref .kind { font-weight: 650; color: var(--text-muted); }
+.att-mini { display: inline-block; flex: none; width: 32px; height: 20px; border: 1px solid var(--border); border-radius: 4px; background: var(--surface); overflow: hidden; vertical-align: middle; }
+.att-mini > svg { display: block; width: 100%; height: 100%; }
+.att-ref .sz { font-weight: 500; color: var(--text-muted); }
+
+/* ---- UploadChip: a paste, a drop or the Image button uploading ------------
+ * Under the text, inside the editor's frame, so nothing above the caret
+ * moves. Its picture is the browser's own copy (a blob: address the page's
+ * policy allows), its name and size, a progress rule in the accent as
+ * text, and Cancel. Only once the server has stored it does the editor
+ * insert the reference at the caret, so undo works. A refusal says the rule
+ * and the fix, and that nothing was added to the text.
+ */
+.upchips { display: grid; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--border); }
+.upchip { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; min-height: 44px; padding: 6px 6px 6px 6px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
+.upchip .pic-fr, .upchip .file-mark { grid-row: 1 / span 2; width: 48px; height: 30px; border-radius: 6px; }
+.upchip .file-mark { display: grid; place-items: center; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-muted); }
+.upchip .nm { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-width: 0; font-size: 14px; line-height: 20px; font-weight: 750; }
+.upchip .nm .sz { font-size: 13px; font-weight: 500; color: var(--text-muted); }
+.upchip .st { grid-column: 2; display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; line-height: 18px; color: var(--text-muted); }
+.upchip .st { flex-wrap: wrap; row-gap: 4px; }
+.upchip .bar { flex: 1 0 140px; max-width: 220px; height: 3px; border-radius: 2px; background: var(--surface-3); overflow: hidden; }
+.upchip .bar > span { display: block; height: 100%; background: var(--accent); }
+.upchip > .btn { grid-column: 3; grid-row: 1 / span 2; }
+.upchip.refused { border-color: var(--danger-edge); background: var(--danger-bg); }
+.upchip.refused .st { color: var(--text); }
+.upchip.refused .st > .i { color: var(--danger); }
+.upchip .fix { grid-column: 2 / -1; font-size: 13px; line-height: 18px; color: var(--text-muted); }
+/* Dragging a file over the editor: the frame says where it goes. */
+.drop-over { position: relative; }
+.drop-over::after { content: attr(data-drop); position: absolute; inset: 4px; display: grid; place-items: center; border: 1.5px dashed var(--accent); border-radius: calc(var(--radius) - 3px); background: color-mix(in srgb, var(--accent-bg) 92%, transparent); color: var(--accent-strong); font-size: 14px; font-weight: 750; }
+
+/* ---- The gallery: a ticket's attachments, under its activity (S8) -------
+ * A thumbnail, or the file's mark, at one size; then its name, size, whether
+ * it was linted, its metadata, who and when, and where it is used. Two
+ * columns on a phone. A tile that cannot show keeps its size.
+ */
+.gallery-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 16px 0; }
+.gallery-tools .chips { gap: 6px; }
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; margin: 0; padding: 12px 16px 16px; list-style: none; }
+.gal-item { display: grid; align-content: start; gap: 6px; min-width: 0; }
+.gal-open { display: block; width: 100%; padding: 0; border: 0; border-radius: 8px; background: none; cursor: zoom-in; }
+.gal-open .pic-fr, .gal-item > .pic-fr { width: 100%; height: auto; aspect-ratio: 16 / 10; }
+.gal-open:hover .pic-fr { border-color: var(--border-strong); }
+.gal-file { display: grid; place-content: center; justify-items: center; gap: 4px; width: 100%; aspect-ratio: 16 / 10; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); color: var(--text-muted); font-size: 12.5px; line-height: 16px; font-weight: 750; text-decoration: none; }
+.gal-file .i { width: 22px; height: 22px; }
+.gal-file .ext { font-family: var(--mono); font-size: 12px; font-weight: 600; }
+a.gal-file:hover { border-color: var(--border-strong); color: var(--text); }
+.gal-off { display: grid; place-content: center; justify-items: center; gap: 2px; width: 100%; aspect-ratio: 16 / 10; padding: 0 10px; border: 1px dashed var(--border-strong); border-radius: 8px; background: var(--surface-2); color: var(--text-muted); font-size: 13px; line-height: 18px; font-weight: 750; text-align: center; }
+.gal-off small { font-size: 12px; font-weight: 600; }
+.gal-name { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-size: 14px; line-height: 20px; font-weight: 750; }
+.gal-name .t { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.gal-meta { display: grid; gap: 2px; font-size: 13px; line-height: 18px; color: var(--text-muted); }
+.gal-meta .used a { font-weight: 700; }
+.gal-kv { display: flex; flex-wrap: wrap; gap: 4px; }
+.kv { display: inline-flex; align-items: center; max-width: 100%; height: 20px; padding: 0 6px; border-radius: var(--radius-xs); background: var(--surface-2); color: var(--text-muted); font-family: var(--mono); font-size: 11.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gallery-foot { display: flex; justify-content: center; padding: 0 16px 16px; }
+@media (max-width: 699px) {
+  .gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 10px; padding: 12px 12px 14px; }
+  .gallery-tools { padding: 12px 12px 0; }
+  .gallery-tools .chip { min-height: 44px; }
+}
+
+/* ---- ImageViewer: one picture full size --------------------------------
+ * One for every picture: an attachment on a ticket, a look's or an
+ * option's picture, a picture in a context or with an answer. The picture
+ * at its own shape, fitted to the stage; its caption or name whole; the
+ * strip of its set under it; ← and → step through the set (on a decision,
+ * through all its pictures in the card's order). One close, Esc closes and
+ * the focus goes back to the thumbnail of the picture showing. It holds no
+ * answer and no move: no option, Choose, Send or Move.
+ */
+.iview { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto; min-height: 0; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--elev-3); overflow: hidden; }
+.iview-head { display: flex; align-items: center; gap: 10px; padding: 12px 12px 12px 20px; border-bottom: 1px solid var(--border); }
+.iview-head > .btn { flex: none; }
+.iview-title { flex: 1 1 200px; min-width: 0; }
+/* Compare's modes: side by side, slider, overlay. */
+.iview-modes { display: flex; flex-wrap: wrap; gap: 6px; }
+.iview-title .eyebrow { display: block; }
+.iview-title h2 { overflow-wrap: anywhere; font-size: 19px; line-height: 26px; font-weight: 850; }
+.iview-title .cap { margin: 0; font-size: 14px; line-height: 20px; color: var(--text-muted); }
+.iview-stage { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 16px; min-height: 0; padding: 16px; background: var(--surface-2); }
+.iview-img { display: grid; place-items: center; height: 100%; min-height: 0; }
+.iview-img svg { display: block; height: 100%; max-width: 100%; aspect-ratio: 16 / 10; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.iview-img svg.tall { aspect-ratio: 180 / 390; }
+.iview-step { width: 44px; height: 44px; padding: 0; border-radius: 50%; }
+/* The background behind a picture: the page's light, dark, or a checker
+   for a picture with transparent parts (C5). */
+.iview-stage.bg-dark, .icmp-stage.bg-dark { background: var(--pic-ground-dark); }
+.iview-stage.bg-check, .icmp-stage.bg-check { background-color: var(--surface); background-image: linear-gradient(45deg, var(--surface-3) 25%, transparent 25%, transparent 75%, var(--surface-3) 75%), linear-gradient(45deg, var(--surface-3) 25%, transparent 25%, transparent 75%, var(--surface-3) 75%); background-size: 16px 16px; background-position: 0 0, 8px 8px; }
+/* The set's strip: the one showing marked in the text's colour, never the
+   accent. Its thumbnails keep their size and the strip scrolls, the current
+   one kept in view. */
+.iview-strip { display: flex; justify-content: safe center; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--border); background: var(--surface-2); overflow-x: auto; }
+.iview-strip button, .iview-strip .off { display: block; flex: none; width: 80px; height: 50px; padding: 0; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); overflow: hidden; cursor: pointer; }
+.iview-strip .off { display: grid; place-items: center; border-style: dashed; border-color: var(--border-strong); color: var(--text-muted); cursor: default; }
+.iview-strip button:hover { border-color: var(--border-strong); }
+.iview-strip button[aria-current='true'] { border-color: var(--text); box-shadow: 0 0 0 1px var(--text); }
+.iview-strip svg { display: block; width: 100%; height: 100%; }
+.iview-strip .off .i { width: 16px; height: 16px; }
+.iview-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 12px 16px 12px 20px; border-top: 1px solid var(--border); font-size: 14px; line-height: 20px; color: var(--text-muted); }
+.iview-foot > p { flex: 1; min-width: 260px; margin: 0; }
+.iview-foot .note { display: block; color: var(--text); font-weight: 700; }
+.iview-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.iview-tools .lbl { font-size: 13px; font-weight: 650; }
+.iview-steps { display: none; }
+/* Full screen, on a phone: one close, Back, where the phone's back sits;
+   the picture fitted to the width with its caption; the set's strip;
+   Previous, Compare and Next; who attached it and when. */
+.iview.full { grid-template-rows: auto minmax(0, 1fr) auto auto; height: 100%; border: 0; border-radius: 0; box-shadow: none; }
+.iview.full .iview-head { min-height: 60px; padding: 8px 12px 0 4px; gap: 6px; }
+.iview.full .iview-title h2 { overflow: hidden; font-size: 16px; line-height: 22px; white-space: nowrap; text-overflow: ellipsis; }
+.iview-back { flex: none; gap: 2px; padding: 0 10px 0 6px; }
+/* A wide picture sits with its caption in the stage's middle; a tall one,
+   such as a phone's screenshot, fills the stage's height. */
+.iview.full .iview-stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; align-content: center; justify-items: center; gap: 8px; }
+.iview.full .iview-img { height: auto; }
+.iview.full .iview-img svg { width: 100%; height: auto; max-height: 100%; }
+.iview.full .iview-stage:has(svg.tall) { grid-template-rows: minmax(0, 1fr) auto; align-content: stretch; }
+.iview.full .iview-stage:has(svg.tall) .iview-img { height: 100%; }
+.iview.full .iview-img svg.tall { width: auto; height: 100%; }
+.iview.full .iview-stage .cap { margin: 0; color: var(--text); font-size: 15px; line-height: 22px; font-weight: 750; }
+.iview.full .iview-strip button, .iview.full .iview-strip .off { width: 72px; height: 45px; }
+.iview.full .iview-foot { display: grid; gap: 12px; padding: 12px 16px 24px; }
+.iview.full .iview-steps, .iview-steps.on { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; }
+.iview-steps .btn { padding: 0 10px; }
+.iview-steps .btn:first-child { justify-self: start; }
+.iview-steps .btn:last-child { justify-self: end; }
+@media (max-width: 699px) {
+  .iview-head { flex-wrap: wrap; padding: 10px 8px 10px 14px; }
+  .iview-modes { order: 3; flex-basis: 100%; }
+  .iview-stage { grid-template-columns: minmax(0, 1fr); padding: 12px; }
+  .iview-img svg { width: 100%; height: auto; max-height: 100%; }
+  .iview-step { display: none; }
+  .iview-strip button, .iview-strip .off { width: 72px; height: 45px; }
+  .iview-foot { display: grid; gap: 12px; padding: 12px 14px 16px; }
+  .iview-foot > p { min-width: 0; }
+  .iview-steps { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; }
+}
+
+/* ---- ImageCompare: two pictures, side by side or with a slider -----------
+ * On a ticket any two images (AD-10); on a decision two options, each side
+ * stepping through its own option's pictures (R133). Side by side or a
+ * slider (role="slider", arrow keys), on a light, dark or checkered ground
+ * (C5); stacked or a slider on a phone. Each side's picker names what it
+ * shows in words. Still no option, Choose or Send.
+ */
+.icmp-stage { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; min-height: 0; padding: 16px; background: var(--surface-2); }
+.icmp-pane { position: relative; display: grid; align-content: center; gap: 10px; min-width: 0; min-height: 0; }
+.icmp-pick { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; min-height: 40px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font: inherit; font-size: 14.5px; line-height: 20px; font-weight: 800; text-align: left; cursor: pointer; }
+.icmp-pick:hover { border-color: var(--border-strong); }
+.icmp-pick .side { flex: none; font-size: 13px; font-weight: 650; color: var(--text-muted); }
+.icmp-pick .pl { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.icmp-pick > .i { flex: none; color: var(--text-muted); }
+.icmp-img svg { display: block; width: 100%; aspect-ratio: 16 / 10; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.icmp-cap { margin: 0; text-align: center; font-size: 14px; line-height: 20px; color: var(--text-muted); }
+.icmp-cap b { color: var(--text); font-weight: 750; }
+/* The slider: one frame, the left picture up to the handle and the right
+   one after it, fitted to the stage; the handle is the slider, 44 pixels
+   wide to grab. */
+.icmp-stage.slide { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; justify-items: center; gap: 8px; }
+.icmp-slide { position: relative; height: 100%; max-width: 100%; aspect-ratio: 16 / 10; min-height: 0; }
+.icmp-slide svg { display: block; width: 100%; height: 100%; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.icmp-slide .after { position: absolute; inset: 0; clip-path: inset(0 0 0 var(--at, 50%)); }
+.icmp-handle { position: absolute; top: 0; bottom: 0; left: var(--at, 50%); width: 44px; margin-left: -22px; padding: 0; border: 0; background: none; cursor: ew-resize; }
+.icmp-handle::before { content: ''; position: absolute; top: 0; bottom: 0; left: 21px; width: 2px; background: var(--text); }
+.icmp-handle::after { content: '‹ ›'; position: absolute; top: 50%; left: 50%; display: grid; place-items: center; width: 32px; height: 32px; margin: -16px 0 0 -16px; border-radius: 50%; background: var(--surface); box-shadow: 0 0 0 1px var(--border-strong); color: var(--text); font-size: 14px; font-weight: 800; letter-spacing: 1px; }
+.icmp-handle:focus-visible { outline: 0; }
+.icmp-handle:focus-visible::after { outline: 2px solid var(--focus); outline-offset: 2px; }
+.icmp-labels { display: flex; justify-content: space-between; gap: 12px; width: 100%; max-width: 860px; font-size: 14px; line-height: 20px; color: var(--text-muted); }
+.icmp-labels b { color: var(--text); font-weight: 750; }
+@media (max-width: 699px) {
+  .icmp-stage { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 12px; padding: 12px; overflow-y: auto; }
+  .icmp-stage.slide { align-content: center; overflow: hidden; }
+  .icmp-stage.slide .icmp-slide { width: 100%; height: auto; }
+  .icmp-pick { min-height: 44px; }
+}
+.phone .icmp-stage { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 12px; }
+.phone .icmp-stage.side { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.phone .icmp-pick { min-height: 44px; }
+
+/* ---- The redaction plan, in Redact…'s dialog ------------------------------
+ * Every place the text or file is kept, as counted lines; other places the
+ * same words occur, each a check box to add; the reason; and the word to
+ * type. The text itself is never shown.
+ */
+.dialog.wide { width: min(640px, 100%); }
+.redact-places { display: grid; gap: 0; margin: 0 0 12px; padding: 0; border: 1px solid var(--border); border-radius: var(--radius); list-style: none; overflow: hidden; }
+.redact-places li { display: flex; align-items: baseline; gap: 10px; min-height: 40px; padding: 9px 12px; border-top: 1px solid var(--border); font-size: 14px; line-height: 20px; }
+.redact-places li:first-child { border-top: 0; }
+.redact-places .n { flex: none; min-width: 28px; font-weight: 800; font-variant-numeric: tabular-nums; text-align: right; }
+.redact-places .w { min-width: 0; color: var(--text-muted); }
+.redact-places .w b { color: var(--text); font-weight: 750; }
+.redact-marker { margin: 0 0 12px; padding: 8px 12px; border-radius: var(--radius-sm); background: var(--surface-2); font-size: 14px; line-height: 20px; color: var(--text-muted); }
+.redact-marker b { color: var(--text); }
+/* A redacted span, field or file where it was: the marker in words. */
+/* Inline, so a long marker wraps with the text around it. */
+.redacted { display: inline; padding: 1px 6px; border-radius: var(--radius-xs); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--border); color: var(--text-muted); font-size: 0.93em; font-weight: 650; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.redacted .i { width: 12px; height: 12px; margin-right: 5px; vertical-align: -1px; }

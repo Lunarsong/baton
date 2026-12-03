@@ -1,0 +1,76 @@
+.mono input {
+  font-family: var(--mono);
+}
+
+.table {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  min-width: 0;
+}
+
+/* A field's label role, 13 at 700; its hint in the meta role. */
+.legend {
+  padding: 0 var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--text);
+}
+
+.hint {
+  margin-bottom: var(--space-2);
+  font-size: var(--text-sm);
+  line-height: var(--line-sm);
+  color: var(--text-muted);
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-bottom: var(--space-2);
+}
+
+.row {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
+.cell {
+  flex: 1;
+  margin-bottom: 0;
+}
+
+.remove {
+  flex: none;
+}
+
+.removeWords {
+  display: none;
+}
+
+.error {
+  margin-top: var(--space-1);
+  font-size: var(--text-sm);
+  line-height: var(--line-sm);
+  color: var(--danger);
+}
+
+@media (max-width: 699px) {
+  .row {
+    flex-direction: column;
+    align-items: stretch;
+    padding-bottom: var(--space-2);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .remove {
+    align-self: flex-end;
+  }
+
+  .removeWords {
+    display: inline;
+  }
+}

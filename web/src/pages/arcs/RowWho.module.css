@@ -1,0 +1,59 @@
+/*
+ * Who works on a ticket row (BAT-156, option A): a face and a chip just
+ * left of the row's state. The held chip is the board card's (HeldChip);
+ * "waits on any person" is a plain 22-pixel pill of the same make.
+ */
+.state {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px 8px;
+  white-space: normal;
+}
+
+/* Above the row's stretched link (.childTitle a::after), so its hover text shows. */
+.who {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+/* With no hover (a touch screen) its hover text never shows, so a press on it
+   goes through to the row's link: on a phone the mark sits mid-row under the
+   title, and the whole row stays the link's 44-pixel target. */
+@media (hover: none) {
+  .who {
+    pointer-events: none;
+  }
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--border);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.plain {
+  padding: 0 8px;
+}
+
+@media (max-width: 720px) {
+  .state {
+    justify-content: flex-start;
+  }
+}

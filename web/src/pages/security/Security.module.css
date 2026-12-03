@@ -1,0 +1,60 @@
+/* Server admin's security section and an account's sign-in activity, as
+   security.html draws them (slice-3.css's .sec-* and .signin-* rules). */
+
+.explain { display: flex; gap: 8px; margin: 12px 2px 14px; font-size: 14px; line-height: 20px; color: var(--text-muted); }
+.explain svg { flex: none; margin-top: 2px; }
+
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0 0 12px; }
+.tools > div { margin: 0; }
+.tools select { width: auto; }
+.shown { margin-left: auto; font-size: 14px; color: var(--text-muted); }
+
+.list { overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.row { display: grid; grid-template-columns: 112px minmax(0, 1.2fr) minmax(0, 1.1fr) minmax(0, 2.2fr) 56px; gap: 4px 14px; align-items: start; padding: 12px 16px; border-top: 1px solid var(--border); color: var(--text); font-size: 14px; line-height: 20px; text-decoration: none; }
+a.row:hover { background: var(--row-hover); color: var(--text); }
+.head { border-top: 0; background: var(--surface-2); font-size: 13px; font-weight: 750; color: var(--text-muted); }
+.who { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
+.from { display: block; min-width: 0; overflow-wrap: anywhere; }
+.when { color: var(--text-muted); }
+.n { text-align: right; font-variant-numeric: tabular-nums; font-weight: 750; }
+.warn { box-shadow: inset 3px 0 0 var(--warning); }
+.more { margin: 0; padding: 10px 16px; border-top: 1px solid var(--border); font-size: 14px; color: var(--text-muted); }
+
+/* The account's section: a panel the page's width, its head, the notice,
+   the list and its foot. */
+.panel { margin: 0 0 24px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); overflow: hidden; scroll-margin-top: 72px; }
+.panelHead { display: flex; align-items: center; gap: 8px; padding: 12px 16px; }
+.panelHead h2 { margin: 0; font-size: 15px; line-height: 22px; font-weight: 800; }
+.panelHead svg { color: var(--text-muted); }
+.panelHead .end { margin-left: auto; font-size: 14px; color: var(--text-muted); }
+.notice { margin: 0 16px 8px; }
+.acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.signins { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--border); }
+.signins li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 2px 10px; padding: 10px 16px; border-top: 1px solid var(--border); font-size: 14px; line-height: 20px; }
+.signins li:first-child { border-top: 0; }
+.signins li > svg { grid-row: span 2; margin-top: 2px; color: var(--text-muted); }
+.st { font-weight: 700; }
+.m { grid-column: 2; color: var(--text-muted); overflow-wrap: anywhere; }
+.signins li.warnLine > svg, .signins li.warnLine .st { color: var(--warning); }
+.foot { margin: 0; padding: 10px 16px; border-top: 1px solid var(--border); font-size: 14px; color: var(--text-muted); }
+.empty { margin: 0; padding: 12px 16px; font-size: 14px; color: var(--text-muted); }
+
+/* The next sign-in's banner: its words, then Sign-in activity and Dismiss
+   at the line's end, as the frame draws them, beside the words on a phone too. */
+.inline { align-items: center; }
+.inline > div { display: flex; align-items: center; gap: 12px; }
+.inline > div > p { flex: 1 1 0; min-width: 0; margin: 0; }
+.inline > div > div { flex: none; flex-wrap: nowrap; margin: 0; align-items: center; }
+
+@media (max-width: 699px) {
+  .inline, .inline > div { align-items: flex-start; }
+  .shown { margin-left: 0; flex-basis: 100%; }
+  .row { grid-template-columns: minmax(0, 1fr) auto; padding: 12px; }
+  .head { display: none; }
+  .who { grid-column: 1; grid-row: 1; }
+  .n { grid-column: 2; grid-row: 1; }
+  .n::after { content: '×'; margin-left: 1px; }
+  .what { grid-column: 1 / -1; }
+  .from, .when { grid-column: 1 / -1; font-size: 13px; }
+  .notice { margin: 0 12px 8px; }
+}

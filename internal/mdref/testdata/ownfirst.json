@@ -1,0 +1,165 @@
+{
+ "about": "Each question's Markdown and the same with its own words first (R288): read by mdref's TestOwnWordsFirst through OwnWordsFirst and by the web's ownWordsFirst.test.ts through ownWordsFirst.",
+ "cases": [
+  {
+   "name": "the owner's shape: a fenced block, then the question",
+   "markdown": "```\nThree levels: the summary row for each month, the line per order with its refunds and chargebacks, and the raw export the shop’s own report gives, which holds every column whether or not the accounts read it.\n```\n\nWhich level should the accounts file start from?",
+   "want": "Which level should the accounts file start from?\n\n```\nThree levels: the summary row for each month, the line per order with its refunds and chargebacks, and the raw export the shop’s own report gives, which holds every column whether or not the accounts read it.\n```"
+  },
+  {
+   "name": "a quote first",
+   "markdown": "> The export from Monday is missing its refunds.\n\nIs that still so after the fix?",
+   "want": "Is that still so after the fix?\n\n> The export from Monday is missing its refunds."
+  },
+  {
+   "name": "several blocks, own words between them",
+   "markdown": "> The log said:\n\nI read the log first.\n\n```go\ntotal := sum(rows)\n```\n\nWhich total is right?\n\n~~~\npanic: negative total\n~~~",
+   "want": "I read the log first.\n\nWhich total is right?\n\n> The log said:\n\n```go\ntotal := sum(rows)\n```\n\n~~~\npanic: negative total\n~~~"
+  },
+  {
+   "name": "a tilde fence first",
+   "markdown": "~~~text\nrefund -12.00\nrefund -3.50\n~~~\nWhich refund is missing?",
+   "want": "Which refund is missing?\n\n~~~text\nrefund -12.00\nrefund -3.50\n~~~"
+  },
+  {
+   "name": "an unclosed fence runs to the end",
+   "markdown": "> From the run:\n\nIs this the cause?\n\n```\npanic: x\nWhere does it start?",
+   "want": "Is this the cause?\n\n> From the run:\n\n```\npanic: x\nWhere does it start?"
+  },
+  {
+   "name": "a fence inside a quote is the quote's",
+   "markdown": "> ```\n> rows = 0\n> ```\n> Their words.\n\nShould we ship it?",
+   "want": "Should we ship it?\n\n> ```\n> rows = 0\n> ```\n> Their words."
+  },
+  {
+   "name": "a quote's mark inside a fence is the fence's",
+   "markdown": "```\n> not a quote\n```\nWhat does the arrow mean?",
+   "want": "What does the arrow mean?\n\n```\n> not a quote\n```"
+  },
+  {
+   "name": "only a quote: as written",
+   "markdown": "> Which level should the accounts file start from?\n> The summary row, I think.",
+   "want": "> Which level should the accounts file start from?\n> The summary row, I think."
+  },
+  {
+   "name": "only a fence: as written",
+   "markdown": "```\nWhich level should the accounts file start from?\n```",
+   "want": "```\nWhich level should the accounts file start from?\n```"
+  },
+  {
+   "name": "only blocks and blank lines: as written",
+   "markdown": "> quoted\n\n\n~~~\ncode\n~~~\n",
+   "want": "> quoted\n\n\n~~~\ncode\n~~~\n"
+  },
+  {
+   "name": "none: as written",
+   "markdown": "Which level should the accounts file start from?\nThe summary row, or the line per order?",
+   "want": "Which level should the accounts file start from?\nThe summary row, or the line per order?"
+  },
+  {
+   "name": "CRLF line ends",
+   "markdown": "```\r\nrows = 0\r\n```\r\n\r\nWhy are there no rows?\r\n",
+   "want": "Why are there no rows?\n\n```\nrows = 0\n```"
+  },
+  {
+   "name": "fences indented up to three spaces",
+   "markdown": "   ```\n   rows = 0\n   ```\nWhy is it indented?",
+   "want": "Why is it indented?\n\n   ```\n   rows = 0\n   ```"
+  },
+  {
+   "name": "four spaces before the marks is no fence: as written",
+   "markdown": "    ```\n    rows = 0\nWhy is it indented?",
+   "want": "    ```\n    rows = 0\nWhy is it indented?"
+  },
+  {
+   "name": "a shorter run inside a fence does not close it; a longer one does",
+   "markdown": "````\n```\ninner\n```\n`````\nWhat does the inner fence hold?",
+   "want": "What does the inner fence hold?\n\n````\n```\ninner\n```\n`````"
+  },
+  {
+   "name": "tildes do not close a backtick fence",
+   "markdown": "```\n~~~\nstill code\n```\nWhich?",
+   "want": "Which?\n\n```\n~~~\nstill code\n```"
+  },
+  {
+   "name": "a picture in each part",
+   "markdown": "![chart](attachment:at_01JBAAAAAAAAAAAAAAAAAAAAAA)\n\n> ![their chart](attachment:at_01JBBBBBBBBBBBBBBBBBBBBBBB)\n\n```\n![in code](attachment:at_01JBCCCCCCCCCCCCCCCCCCCCCC)\n```\n\nWhich chart is right?",
+   "want": "![chart](attachment:at_01JBAAAAAAAAAAAAAAAAAAAAAA)\n\nWhich chart is right?\n\n> ![their chart](attachment:at_01JBBBBBBBBBBBBBBBBBBBBBBB)\n\n```\n![in code](attachment:at_01JBCCCCCCCCCCCCCCCCCCCCCC)\n```"
+  },
+  {
+   "name": "a line after a quote with no mark is the question's own",
+   "markdown": "> They asked for refunds.\nDo we include chargebacks?",
+   "want": "Do we include chargebacks?\n\n> They asked for refunds."
+  },
+  {
+   "name": "own lines keep their lines and paragraphs",
+   "markdown": "```\nx\n```\n\nFirst line.\nSecond line.\n\nThird paragraph?",
+   "want": "First line.\nSecond line.\n\nThird paragraph?\n\n```\nx\n```"
+  },
+  {
+   "name": "own words already first: as written",
+   "markdown": "Which?\n\n```\nx\n```",
+   "want": "Which?\n\n```\nx\n```"
+  },
+  {
+   "name": "a heading among the own lines",
+   "markdown": "## Context\n```\nrows = 0\n```\nWhy are there no rows?",
+   "want": "## Context\n\nWhy are there no rows?\n\n```\nrows = 0\n```"
+  },
+  {
+   "name": "a list among the own lines",
+   "markdown": "- one\n- two\n\n> quoted\n\nWhich one?",
+   "want": "- one\n- two\n\nWhich one?\n\n> quoted"
+  },
+  {
+   "name": "a fence inside a list item, on its own line, is a block",
+   "markdown": "- Run:\n  ```\n  make\n  ```\n- Then test.\n\nWhich step fails?",
+   "want": "- Run:\n\n- Then test.\n\nWhich step fails?\n\n  ```\n  make\n  ```"
+  },
+  {
+   "name": "known limit: a fence opened on a list item's line is no fence, so its close opens one",
+   "markdown": "- ```\n  make\n  ```\n\nWhich step fails?",
+   "want": "- ```\n  make\n\n  ```\n\nWhich step fails?"
+  },
+  {
+   "name": "> with no space after it is a quote",
+   "markdown": ">quoted\n\nIs that so?",
+   "want": "Is that so?\n\n>quoted"
+  },
+  {
+   "name": "a nested quote is one quote",
+   "markdown": "> > inner\n> outer\n\nWhich?",
+   "want": "Which?\n\n> > inner\n> outer"
+  },
+  {
+   "name": "four backticks with an info string",
+   "markdown": "````md\n```\ninner\n```\n````\nWhat does it hold?",
+   "want": "What does it hold?\n\n````md\n```\ninner\n```\n````"
+  },
+  {
+   "name": "text before a fence on its line: the next fence line opens one, as the ticket draws it",
+   "markdown": "See: ```\ncode\n```\nWhich?",
+   "want": "See: ```\ncode\n\n```\nWhich?"
+  },
+  {
+   "name": "backticks with a backtick after them are no fence",
+   "markdown": "> they said\n\n```x``` or ```y```?",
+   "want": "```x``` or ```y```?\n\n> they said"
+  },
+  {
+   "name": "a tilde fence's info may hold backticks",
+   "markdown": "~~~ `x`\ncode\n~~~\nWhich?",
+   "want": "Which?\n\n~~~ `x`\ncode\n~~~"
+  },
+  {
+   "name": "a close may end in spaces and a tab",
+   "markdown": "```\nx\n```  \t\nWhich?",
+   "want": "Which?\n\n```\nx\n```  \t"
+  },
+  {
+   "name": "a close indented four spaces does not close: as written",
+   "markdown": "```\nx\n    ```\nWhich?",
+   "want": "```\nx\n    ```\nWhich?"
+  }
+ ]
+}

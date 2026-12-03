@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Limits and timings · Blend</title>
+<script src="switcher.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Nunito+Sans:ital,opsz,wght@0,6..12,400..900;1,6..12,400..600&display=swap">
+<link rel="stylesheet" href="palettes/a.css">
+<link rel="stylesheet" href="palettes/b.css">
+<link rel="stylesheet" href="palettes/c.css">
+<link rel="stylesheet" href="palettes/d.css">
+<link rel="stylesheet" href="palettes/f.css">
+<link rel="stylesheet" href="palettes/g.css">
+<link rel="stylesheet" href="palettes/warm.css">
+<link rel="stylesheet" href="blend.css">
+<link rel="stylesheet" href="slice-3.css">
+<meta name="description" content="The workflow editor's Limits and timings tab in the blend, beside 2d's States and columns, Moves, Required fields and Authority: claim limits for the workspace, each role and each agent, the lease and idle timings, staleness, a person's claim, and the roles that may take over, previewed through config.validate before a save.">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-chev" viewBox="0 0 16 16"><path d="M6 3.5l4.5 4.5L6 12.5"/></symbol>
+    <symbol id="i-close" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+    <symbol id="i-warning" viewBox="0 0 16 16"><path d="M8 2l6.5 11.5h-13z"/><path d="M8 6.5v3M8 11.5v.01"/></symbol>
+  </defs>
+</svg>
+<section class="mock-view" aria-label="Mock-up: the Limits and timings tab">
+  <p class="mock-cap"><b>Limits and timings,</b> the editor’s fifth tab, after 2d’s four. It holds the workspace’s claim limits, its timings and who may take over, each field with what it does in a line under it. Limits count live claims; an empty limit means none. The lease sets how long a claim lives between renewals, and the line under it says what follows from it (holders renew every third). The timings that the server derives or fixes are shown, not edited. Every change is checked by <code>config.validate</code> as you type, and the bar says what stops a save; nothing changes until <b>Review and save</b>, the view’s one primary.</p>
+  <div class="screen-frame"><div class="page">
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="board-3.html">Project A</a><svg class="i"><use href="#i-chev"/></svg><span aria-current="page">Workflow</span></nav>
+    <div class="titlebar"><h1 tabindex="-1">Workflow</h1><span class="spacer"></span><a class="btn ghost sm" href="#">Advanced (JSON)</a></div>
+    <label class="sr-only" for="tabsel">Show</label><select class="select wf-tabsel" id="tabsel"><option>States and columns</option><option>Moves</option><option>Required fields</option><option>Authority</option><option selected>Limits and timings</option></select>
+    <div class="tabs wf-tabs has-select" role="tablist" aria-label="Edit the workflow">
+      <button class="tab" role="tab" type="button" aria-selected="false">States and columns</button>
+      <button class="tab" role="tab" type="button" aria-selected="false">Moves</button>
+      <button class="tab" role="tab" type="button" aria-selected="false">Required fields</button>
+      <button class="tab" role="tab" type="button" aria-selected="false">Authority</button>
+      <button class="tab" role="tab" type="button" aria-selected="true" aria-controls="tp-lim">Limits and timings</button>
+    </div>
+    <div id="tp-lim" role="tabpanel" aria-label="Limits and timings">
+      <p class="wf-explain">How much work may be held at once, how long a claim lives without word from its holder, and who may take one over. Column limits stay on States and columns.</p>
+
+      <section class="lt-sec" aria-labelledby="lt-lim">
+        <h2 class="h2-like" id="lt-lim">Claim limits</h2>
+        <p class="lt-why">How many tickets may be held at once. A claim past a limit is refused, and the agent is told which limit; an ended claim never counts.</p>
+        <div class="lt-rows">
+          <label class="lt-row"><span class="lt-l">This workspace</span><span class="lt-c"><input class="input lt-num" type="text" inputmode="numeric" value="" placeholder="No limit" aria-describedby="h-ws"></span><span class="hint" id="h-ws">Empty: no limit. 9 held now.</span></label>
+          <div class="lt-row"><span class="lt-l">Each role</span><span class="lt-c lt-pairs">
+            <label class="lt-pair"><span>implementer</span><input class="input lt-num" type="text" inputmode="numeric" value="3" aria-label="implementer’s limit"></label>
+            <label class="lt-pair changed"><span>reviewer</span><input class="input lt-num" type="text" inputmode="numeric" value="2" aria-label="reviewer’s limit, changed from 1"><span class="was">was 1</span></label>
+            <button class="btn ghost sm" type="button" aria-haspopup="menu"><svg class="i i-14"><use href="#i-plus"/></svg>Add a role</button>
+          </span><span class="hint">A role’s claims, by the role each session acts in.</span></div>
+          <div class="lt-row"><span class="lt-l">Each agent</span><span class="lt-c lt-pairs">
+            <label class="lt-pair"><span>impl-1</span><input class="input lt-num" type="text" inputmode="numeric" value="2" aria-label="impl-1’s limit"></label>
+            <button class="btn ghost sm" type="button" aria-haspopup="menu"><svg class="i i-14"><use href="#i-plus"/></svg>Add an agent</button>
+          </span><span class="hint">Every session of the agent together.</span></div>
+        </div>
+      </section>
+
+      <section class="lt-sec" aria-labelledby="lt-tim">
+        <h2 class="h2-like" id="lt-tim">Timings</h2>
+        <p class="lt-why">A holder renews its claim while it works, and reports progress as it goes. These set when a silent holder loses its claim, and when work is called stale.</p>
+        <div class="lt-rows">
+          <label class="lt-row changed"><span class="lt-l">Lease</span><span class="lt-c"><input class="input lt-num" type="text" value="20" aria-describedby="h-lease"><span class="unit">minutes</span><span class="was">was 15</span></span><span class="hint" id="h-lease">1 minute to 2 hours. Holders renew every 6 min 40 s, a third of it; a claim not renewed in time expires.</span></label>
+          <label class="lt-row"><span class="lt-l">Idle limit</span><span class="lt-c"><input class="input lt-num" type="text" value="2" aria-describedby="h-idle"><span class="unit">hours</span></span><span class="hint" id="h-idle">A holder that reports no progress for this long stops renewing; it hears a warning first, with the time.</span></label>
+          <label class="lt-row"><span class="lt-l">Run gap</span><span class="lt-c"><input class="input lt-num" type="text" value="2" aria-describedby="h-gap"><span class="unit">hours</span></span><span class="hint" id="h-gap">An agent that claims again within this keeps its run’s idle clocks. Never shorter than the idle limit.</span></label>
+          <div class="lt-row fixed"><span class="lt-l">With no change</span><span class="lt-c"><b>8 hours</b><span class="unit">fixed</span></span><span class="hint">A claim stops when its ticket has not changed for 8 hours; the person who answers for the agent sees it in Check.</span></div>
+          <label class="lt-row"><span class="lt-l">A person’s claim</span><span class="lt-c"><input class="input lt-num" type="text" value="8" aria-describedby="h-hum"><span class="unit">hours</span></span><span class="hint" id="h-hum">A person’s claim lasts while their web session does, renewed by their writes, up to this long, with no idle limit.</span></label>
+          <label class="lt-row"><span class="lt-l">Stale when active</span><span class="lt-c"><input class="input lt-num" type="text" value="24" aria-describedby="h-st1"><span class="unit">hours</span></span><span class="hint" id="h-st1">An active ticket with no change for this long is flagged stale. Parked tickets never are.</span></label>
+          <label class="lt-row"><span class="lt-l">Stale in review or waiting</span><span class="lt-c"><input class="input lt-num" type="text" value="72" aria-describedby="h-st2"><span class="unit">hours</span></span><span class="hint" id="h-st2">The same for a ticket in review, and for a wait.</span></label>
+        </div>
+      </section>
+
+      <section class="lt-sec" aria-labelledby="lt-tko">
+        <h2 class="h2-like" id="lt-tko">Who may take over</h2>
+        <p class="lt-why">Roles whose agents may take over another agent’s claim, when its holder is idle, has missed two renewals or has ended its session. A person takes over or breaks a claim from the ticket page; a person’s claim only another person may.</p>
+        <div class="lt-rows">
+          <div class="lt-row"><span class="lt-l" id="tk-l">Roles</span><span class="lt-c"><span class="picker" role="group" aria-labelledby="tk-l"><span class="pchip">coordinator<button type="button" aria-label="Remove coordinator"><svg class="i"><use href="#i-close"/></svg></button></span><button class="btn ghost sm" type="button" aria-haspopup="menu"><svg class="i i-14"><use href="#i-plus"/></svg>Add a role</button></span></span></div>
+        </div>
+      </section>
+    </div>
+
+    <div class="wf-bar" role="region" aria-label="Your changes">
+      <p class="wf-bar-text" aria-live="polite"><b>2 changes</b> · checked: nothing stops a save<span class="saved">Your draft is kept in this browser until you save or discard it.</span></p>
+      <button class="btn ghost" type="button">Discard…</button>
+      <button class="btn primary" type="button" aria-haspopup="dialog">Review and save</button>
+    </div>
+  </div></div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: a value the check refuses">
+  <p class="mock-cap"><b>A value the check refuses.</b> A lease of 30 seconds is under the least a lease may be, so <code>config.validate</code> refuses it: the field says why and what is allowed, in words, and the bar counts the problem and turns <b>Review and save</b> off, saying why. A run gap under the idle limit is refused the same way.</p>
+  <div class="screen-frame"><div class="page">
+    <label class="sr-only" for="tabsel2">Show</label><select class="select wf-tabsel" id="tabsel2"><option>States and columns</option><option>Moves</option><option>Required fields</option><option>Authority</option><option selected>Limits and timings</option></select>
+    <div class="tabs wf-tabs has-select" role="tablist" aria-label="Edit the workflow (Limits and timings)">
+      <button class="tab" role="tab" type="button" aria-selected="false">States and columns</button>
+      <button class="tab" role="tab" type="button" aria-selected="false">Moves</button>
+      <button class="tab" role="tab" type="button" aria-selected="false">Required fields</button>
+      <button class="tab" role="tab" type="button" aria-selected="false">Authority</button>
+      <button class="tab" role="tab" type="button" aria-selected="true">Limits and timings</button>
+    </div>
+    <section class="lt-sec" aria-labelledby="lt-tim2">
+      <h2 class="h2-like" id="lt-tim2">Timings</h2>
+      <div class="lt-rows">
+        <label class="lt-row changed bad"><span class="lt-l">Lease</span><span class="lt-c"><input class="input lt-num" type="text" value="0.5" aria-invalid="true" aria-describedby="e-lease"><span class="unit">minutes</span><span class="was">was 15</span></span><span class="hint err" id="e-lease"><svg class="i i-14" aria-hidden="true"><use href="#i-warning"/></svg>A lease is at least 1 minute and at most 2 hours. 30 seconds is too short for a holder to renew.</span></label>
+        <label class="lt-row"><span class="lt-l">Idle limit</span><span class="lt-c"><input class="input lt-num" type="text" value="2" aria-describedby="h-idle2"><span class="unit">hours</span></span><span class="hint" id="h-idle2">A holder that reports no progress for this long stops renewing; it hears a warning first, with the time.</span></label>
+      </div>
+    </section>
+    <div class="wf-bar" role="region" aria-label="Your changes">
+      <p class="wf-bar-text" aria-live="polite"><b>1 change</b> · checked: <span class="bad-t">1 problem stops a save</span>, the lease<span class="saved">Fix it to review and save.</span></p>
+      <button class="btn ghost" type="button">Discard…</button>
+      <button class="btn primary" type="button" disabled aria-describedby="e-lease">Review and save</button>
+    </div>
+  </div></div>
+</section>
+</body>
+</html>

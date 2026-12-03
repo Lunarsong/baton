@@ -1,0 +1,269 @@
+/*
+ * A decision's context in parts, as d16b draws it (R466): the summary in
+ * the body's size, the parts in one framed list (the label in a 200-pixel
+ * column beside its first line, a chevron at the right; on a phone the
+ * label heads its text), and the pictures as thumbnails in a row, each
+ * captioned with its alt text.
+ */
+/* The meta line runs on after the heading's words, as d16b draws it, and
+   wraps under them only where the line runs out. */
+.title {
+  margin: 0;
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 800;
+}
+
+.meta {
+  margin-left: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.whole {
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+}
+
+.summaryWrap {
+  margin-top: 10px;
+}
+
+.summary {
+  font-size: 15.5px;
+  line-height: 24px;
+  overflow-wrap: anywhere;
+}
+
+.summary p {
+  margin: 0;
+}
+
+/* The summary ends at its last whole line, whatever the line holds (BAT-213). */
+.clamp3,
+.clamp7 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.clamp3 {
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.clamp7 {
+  -webkit-line-clamp: 7;
+  line-clamp: 7;
+}
+
+.more {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.chev {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.chevUp {
+  transform: rotate(180deg);
+}
+
+.parts {
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.part + .part {
+  border-top: 1px solid var(--border);
+}
+
+.head {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr) 22px;
+  column-gap: 14px;
+  align-items: baseline;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+
+button.head {
+  cursor: pointer;
+}
+
+button.head:hover {
+  background: var(--surface-2);
+}
+
+.label {
+  font-size: 14px;
+  line-height: 21px;
+  font-weight: 750;
+}
+
+.count {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.first {
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 21px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.partChev {
+  grid-column: 3;
+  grid-row: 1;
+  align-self: center;
+}
+
+/* Open at a desktop's width: the label keeps its column beside the text. */
+.open:not(.phone .open) {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr) 22px;
+  column-gap: 14px;
+  padding: 12px 14px 14px;
+}
+
+.open:not(.phone .open) > .head {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  grid-template-columns: subgrid;
+  align-self: stretch;
+  align-items: start;
+  margin: -12px -14px -14px;
+  padding: 12px 14px 14px;
+  width: auto;
+}
+
+.open:not(.phone .open) > .head .partChev {
+  align-self: start;
+  margin-top: 3px;
+}
+
+.open:not(.phone .open) > .body {
+  position: relative;
+  grid-column: 2;
+  grid-row: 1;
+  padding: 0;
+}
+
+.body {
+  padding: 0 14px 14px 228px;
+  font-size: 14.5px;
+  line-height: 22px;
+  overflow-wrap: anywhere;
+}
+
+.body p {
+  margin: 0 0 8px;
+}
+
+/* On a phone each label heads its text; a folded part shows two lines of it. */
+.phone .head {
+  grid-template-columns: minmax(0, 1fr) 22px;
+  row-gap: 2px;
+  padding: 10px 12px;
+}
+
+.phone .count {
+  display: inline;
+  margin-left: 8px;
+}
+
+.phone .first {
+  grid-column: 1;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+}
+
+.phone .partChev {
+  grid-column: 2;
+}
+
+.phone .body {
+  padding: 0 12px 12px;
+}
+
+.row {
+  margin-top: 20px;
+}
+
+.rowTitle {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.body .thumbs {
+  margin-top: 14px;
+}
+
+/* The thumbnail sizes its frame by --pic-w and --pic-h: the list item's width, 94 px tall (48 on a phone). */
+.thumb {
+  width: 150px;
+  min-width: 0;
+  --pic-w: 100%;
+  --pic-h: 94px;
+}
+
+.phone .thumb,
+.row .thumb {
+  width: min(150px, calc((100% - 30px) / 4));
+}
+
+.phone .thumb {
+  --pic-h: 48px;
+}
+
+/* The row's captions keep to one line, as d16b draws them; the whole caption is the picture's spoken name. */
+.row .thumb button > span + span {
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+}
+
+.thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}

@@ -1,0 +1,240 @@
+# Guard cases for what waits on a party (slice 2c plan, sections 0, 2, 5
+# and 7): owed.list, needs.get, the one count, Check, FYI and the read
+# markers. scripts/guard-check.sh discovers this file.
+#
+# EXPECT ENGINE GUARDS PACKAGE TEST
+
+# The Dashboard's sections hold each row once; the one count is their sum, with
+# FYI and You asked left out; a request whose time is up waits on no one.
+fail sqlite needs_sections ./internal/needs TestNeedsMeSections
+fail postgres needs_sections ./internal/needs TestNeedsMeSections
+fail sqlite owed_requests_expire ./internal/needs TestNeedsMeSections
+fail postgres owed_requests_expire ./internal/needs TestNeedsMeSections
+
+# owed.list reads what a party owes and what is owed to it, the same row in
+# opposite lists.
+fail sqlite owed_lists ./internal/needs TestOwedByAndTo
+fail postgres owed_lists ./internal/needs TestOwedByAndTo
+
+# Check counts until acknowledged, and its marker moves forward only.
+fail sqlite check_marker ./internal/needs TestCheckAcknowledged
+fail postgres check_marker ./internal/needs TestCheckAcknowledged
+fail sqlite read_marker_forward ./internal/needs TestCheckAcknowledged
+fail postgres read_marker_forward ./internal/needs TestCheckAcknowledged
+
+# FYI shows what follows each workspace's marker.
+fail sqlite fyi_marker ./internal/needs TestFyiSinceMarker
+fail postgres fyi_marker ./internal/needs TestFyiSinceMarker
+
+# Check never shows a workspace the person is not in (P-03).
+fail sqlite check_scope ./internal/needs TestCheckScopedToMembership
+fail postgres check_scope ./internal/needs TestCheckScopedToMembership
+
+# Each source of Check reaches the person it concerns.
+fail sqlite check_security ./internal/needs TestCheckSources
+fail postgres check_security ./internal/needs TestCheckSources
+fail sqlite check_grants ./internal/needs TestCheckSources
+fail postgres check_grants ./internal/needs TestCheckSources
+fail sqlite check_decision ./internal/needs TestCheckSources
+fail postgres check_decision ./internal/needs TestCheckSources
+# A Check row on a decision's answer or default says what was chosen (2c's review round 1, S4).
+fail sqlite check_answer ./internal/needs TestCheckSources
+fail postgres check_answer ./internal/needs TestCheckSources
+fail sqlite check_decision ./internal/needs TestCheckAcknowledged
+fail postgres check_decision ./internal/needs TestCheckAcknowledged
+
+# Section 5: rows within 360 bytes, needs.get within 16 KB and its counts
+# within 1 KB, at the write limits in four scripts.
+fail none needs_fit ./internal/needs TestNeedsGoldenSizes
+
+
+# FYI holds every wait that ends satisfied, closed by hand or by its target.
+fail sqlite fyi_wait_closed ./internal/needs TestFyiWaitsSatisfied
+fail postgres fyi_wait_closed ./internal/needs TestFyiWaitsSatisfied
+
+# notification.list holds the person's own immediate set (C5, R194): not
+# another's claim, a break they made, or a request they raised.
+fail sqlite notify_set ./internal/needs TestNotifications
+fail postgres notify_set ./internal/needs TestNotifications
+fail sqlite notify_forced ./internal/needs TestNotificationForced
+fail postgres notify_forced ./internal/needs TestNotificationForced
+# Five failed sign-ins in an hour from addresses new to the account are a
+# sign_in_failed row on the person's bell (R207, B3-G7).
+fail sqlite signin_notice ./internal/needs TestSignInFailuresNotify
+fail postgres signin_notice ./internal/needs TestSignInFailuresNotify
+# An agent session that stopped listening is in its person's notifications.
+fail sqlite lapse_notice ./internal/identity TestListenLapseToldOnce
+fail postgres lapse_notice ./internal/identity TestListenLapseToldOnce
+# Check's rows of an agent's claims: forced, stranded, stopped, stale (R226).
+fail sqlite check_claims ./internal/needs TestCheckClaimRows
+fail postgres check_claims ./internal/needs TestCheckClaimRows
+# The stale row comes at the workspace's stale_active_s, the board's stale
+# moment, and says that span (R230, B3-G40).
+fail sqlite check_stale_timing ./internal/needs TestCheckClaimRows
+fail postgres check_stale_timing ./internal/needs TestCheckClaimRows
+fail sqlite check_stale_span ./internal/needs TestCheckClaimRows
+fail postgres check_stale_span ./internal/needs TestCheckClaimRows
+# A claim that lapsed is a release: its ticket goes back to ready, and
+# a ticket waiting on a person is never stranded (BAT-247).
+fail sqlite lapse_moves ./internal/needs TestLapseReleases
+fail postgres lapse_moves ./internal/needs TestLapseReleases
+fail sqlite lapse_waits ./internal/needs TestLapseReleases
+fail postgres lapse_waits ./internal/needs TestLapseReleases
+# The Dashboard's Review: tickets in a review state that wait on the caller (R226).
+fail sqlite needs_review ./internal/needs TestNeedsReview
+fail postgres needs_review ./internal/needs TestNeedsReview
+# A review never falls to a person by default (R346): when the review edges
+# name no role and no one but the writer is assigned, it waits under true on
+# the agents that may review, and on the people only when none is left
+# (owed by any_human, R233); under "session" on the agent that did the work.
+fail sqlite review_people_default ./internal/needs TestNeedsReviewPeople/true
+fail postgres review_people_default ./internal/needs TestNeedsReviewPeople/true
+fail sqlite review_people_default ./internal/needs TestNeedsReviewPeople/session
+fail postgres review_people_default ./internal/needs TestNeedsReviewPeople/session
+fail sqlite review_agents ./internal/needs TestNeedsReviewPeople/true
+fail postgres review_agents ./internal/needs TestNeedsReviewPeople/true
+fail sqlite review_session_writer ./internal/needs TestNeedsReviewPeople/session
+fail postgres review_session_writer ./internal/needs TestNeedsReviewPeople/session
+# Under "session", once no agent that wrote the ticket may review (disabled,
+# gone from the workspace, or with no live connection that holds write), it
+# waits as under true (R358).
+fail sqlite review_session_gone ./internal/needs TestNeedsReviewPeople/session
+fail postgres review_session_gone ./internal/needs TestNeedsReviewPeople/session
+fail sqlite review_people ./internal/needs TestNeedsReviewPeople/true
+fail postgres review_people ./internal/needs TestNeedsReviewPeople/true
+fail sqlite review_any_human ./internal/needs TestNeedsReviewPeople/true
+fail postgres review_any_human ./internal/needs TestNeedsReviewPeople/true
+# The readers agents read hold the reviews that wait on them (R353): the
+# digest's owed and ready parts and ticket.list ready_for=me agree with
+# The Dashboard's Review, under true and under "session".
+fail sqlite ready_review ./internal/needs TestNeedsReviewPeople/true
+fail postgres ready_review ./internal/needs TestNeedsReviewPeople/true
+fail sqlite ready_review ./internal/needs TestNeedsReviewPeople/session
+fail postgres ready_review ./internal/needs TestNeedsReviewPeople/session
+# R225: needs.get's later parts read on what is left of the read limit; a
+# part that runs out is named unread and the read ends cleanly.
+fail sqlite read_parts ./internal/needs TestNeedsUnderLoad
+fail postgres read_parts ./internal/needs TestNeedsUnderLoad
+fail sqlite asked_accept ./internal/needs TestYouAskedAnswers
+fail postgres asked_accept ./internal/needs TestYouAskedAnswers
+# R306: a question read marker at an open question's reply sets it aside.
+fail sqlite asked_reply_aside ./internal/needs TestYouAskedReply
+fail postgres asked_reply_aside ./internal/needs TestYouAskedReply
+# R306: an asker's reopen of an answered question, through entry.set_state,
+# moves its question read marker to the answer it lets go, in the move.
+fail sqlite reopen_answer_aside ./internal/needs TestYouAskedReopen
+fail postgres reopen_answer_aside ./internal/needs TestYouAskedReopen
+# R243: an agent's answered questions are listed in You asked, never counted.
+fail sqlite asked_agent ./internal/needs TestAgentAnswersListed
+fail postgres asked_agent ./internal/needs TestAgentAnswersListed
+fail sqlite fyi_reply_days ./internal/needs TestFyiReplies
+fail postgres fyi_reply_days ./internal/needs TestFyiReplies
+
+# R250: a You asked question row has 600 bytes of its own, without by; the
+# question keeps 120 bytes of its words and the answer 160.
+fail none asked_fit ./internal/needs TestAskedRowFit
+
+# needs.get's fit cuts FYI first, then You asked's uncounted rows, and only
+# then rows that count; section=asked lists answered questions first.
+fail none fit_counted ./internal/needs TestNeedsFitOrder
+fail sqlite asked_order ./internal/needs TestYouAskedOrder
+fail postgres asked_order ./internal/needs TestYouAskedOrder
+
+# section=asked's cursor names the run it is in, answered, open or
+# decisions, so paging never skips or repeats a row (R254).
+fail sqlite asked_cursor ./internal/needs TestYouAskedOrder
+fail postgres asked_cursor ./internal/needs TestYouAskedOrder
+
+# A mention on a ticket the person filed shows once in FYI, as a
+# mention, not also as a reply (R254).
+fail sqlite fyi_mention_once ./internal/needs TestFyiMentions
+fail postgres fyi_mention_once ./internal/needs TestFyiMentions
+
+# R368: a stale row never goes to the person of an agent its own claim
+# made the assignee.
+fail sqlite check_stale_claimed ./internal/needs TestCheckClaimRows
+fail postgres check_stale_claimed ./internal/needs TestCheckClaimRows
+
+# R367, R368: the assigned path, where a claim made its claimer the
+# ticket's assignee.
+fail sqlite assign_on_claim ./internal/needs TestNeedsReviewClaimAssigned
+fail postgres assign_on_claim ./internal/needs TestNeedsReviewClaimAssigned
+fail sqlite review_assignee_able ./internal/needs TestNeedsReviewClaimAssigned
+fail postgres review_assignee_able ./internal/needs TestNeedsReviewClaimAssigned
+# R382, R384: an agent's needs.get Check and digest list its own Not moved
+# tickets with the move each needs.
+fail sqlite needs_agent_behind ./internal/needs TestAgentNotMovedRows
+fail postgres needs_agent_behind ./internal/needs TestAgentNotMovedRows
+fail sqlite behind_move ./internal/needs TestAgentNotMovedRows
+fail postgres behind_move ./internal/needs TestAgentNotMovedRows
+# BAT-159: an agent that holds a review state's role but can't submit a
+# review (its connection lacks write) is not offered it.
+fail sqlite review_role_able ./internal/needs TestNeedsReviewPeople
+fail postgres review_role_able ./internal/needs TestNeedsReviewPeople
+
+# R403: a ticket handed off and not picked up, and stale too, makes one
+# Check row, and acknowledging it can't bring the stale row back.
+fail sqlite check_one_row_per_ticket ./internal/needs TestCheckOneRowPerTicket
+fail postgres check_one_row_per_ticket ./internal/needs TestCheckOneRowPerTicket
+# R403: a person's Check rows of one agent and situation make one line,
+# and acknowledging that line alone leaves the others.
+fail sqlite check_group ./internal/needs TestCheckGroup
+fail postgres check_group ./internal/needs TestCheckGroup
+fail sqlite check_group_mark ./internal/needs TestCheckGroup
+fail postgres check_group_mark ./internal/needs TestCheckGroup
+# R403, P-15: Check's cursor passes a line by its newest ticket, so
+# Acknowledge these n leaves a line not shown whole, and it marks each line
+# it passes, so a ticket joining one later comes back alone.
+fail sqlite check_group_cursor ./internal/needs TestCheckGroupCursor
+fail postgres check_group_cursor ./internal/needs TestCheckGroupCursor
+fail sqlite check_cursor_marks_lines ./internal/needs TestCheckGroupCursor
+fail postgres check_cursor_marks_lines ./internal/needs TestCheckGroupCursor
+
+# Review 38d (R406 part 4): a row asking only the viewer's view marks its
+# ticket's owed_by_me lean, not the action they are refused (F1).
+fail sqlite owed_lean ./internal/wait TestApprovalShare
+fail postgres owed_lean ./internal/wait TestApprovalShare
+
+# A lean names the decision it is on (lean_on), so the board's For you
+# opens the decision's card, and the ticket for a lean on its approval.
+fail sqlite owed_lean_on ./internal/decision TestShareWeighInCard
+fail postgres owed_lean_on ./internal/decision TestShareWeighInCard
+
+# R408 part 3: Check's line for an arc being built whose open steps have no ticket.
+fail sqlite check_steps_without_tickets ./internal/needs TestArcStepsWithoutTickets
+fail postgres check_steps_without_tickets ./internal/needs TestArcStepsWithoutTickets
+fail sqlite check_steps_count ./internal/needs TestArcStepsAcknowledge
+fail postgres check_steps_count ./internal/needs TestArcStepsAcknowledge
+fail sqlite check_steps_own_line ./internal/needs TestArcStepsAcknowledge
+fail postgres check_steps_own_line ./internal/needs TestArcStepsAcknowledge
+
+# The find step (find-step plan, appendix B). 2b: merged and fixed_by rows grouped.
+fail sqlite check_find_grouped ./internal/needs TestCheckFindGrouped
+fail postgres check_find_grouped ./internal/needs TestCheckFindGrouped
+
+# The readability step (R464, R465, R469, R472): rows name their arc and their ticket's type and state; Start here.
+fail sqlite needs_row_arc ./internal/needs TestNeedsRowsArc
+fail postgres needs_row_arc ./internal/needs TestNeedsRowsArc
+fail sqlite needs_row_type_state ./internal/needs TestNeedsRowsTypeState
+fail postgres needs_row_type_state ./internal/needs TestNeedsRowsTypeState
+fail sqlite needs_start ./internal/needs TestNeedsStart
+fail postgres needs_start ./internal/needs TestNeedsStart
+fail sqlite needs_start_order ./internal/needs TestNeedsStartOrder
+fail postgres needs_start_order ./internal/needs TestNeedsStartOrder
+fail sqlite needs_start_all_rows ./internal/needs TestNeedsStartPastFirstPage
+fail postgres needs_start_all_rows ./internal/needs TestNeedsStartPastFirstPage
+# BAT-167: a ticket in a review state whose roles no member able to submit
+# the review holds says so in its flags.
+fail sqlite review_unheld ./internal/needs TestReviewUnheld
+fail postgres review_unheld ./internal/needs TestReviewUnheld
+fail sqlite review_unheld ./internal/needs TestReviewUnheldSession
+fail postgres review_unheld ./internal/needs TestReviewUnheldSession
+fail sqlite review_unheld ./internal/needs TestReviewUnheldArc
+fail postgres review_unheld ./internal/needs TestReviewUnheldArc
+
+# Finished (BAT-249) is never in the one count, and a person's Dismiss
+# takes the row from them alone.
+fail sqlite finished_uncounted ./internal/ticket TestFinished
+fail postgres finished_uncounted ./internal/ticket TestFinished
+fail sqlite finished_dismissed ./internal/ticket TestFinishedDismiss
+fail postgres finished_dismissed ./internal/ticket TestFinishedDismiss

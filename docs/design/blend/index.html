@@ -1,0 +1,1057 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The blend · Overview</title>
+<script src="switcher.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Nunito+Sans:ital,opsz,wght@0,6..12,400..900;1,6..12,400..600&display=swap">
+<link rel="stylesheet" href="palettes/a.css">
+<link rel="stylesheet" href="palettes/b.css">
+<link rel="stylesheet" href="palettes/c.css">
+<link rel="stylesheet" href="palettes/d.css">
+<link rel="stylesheet" href="palettes/f.css">
+<link rel="stylesheet" href="palettes/g.css">
+<link rel="stylesheet" href="palettes/warm.css">
+<link rel="stylesheet" href="blend.css">
+<meta name="description" content="Baton's look between warm and calm: what it takes from each and why, the palettes side by side, the type, shapes, components, and how the app adopts it.">
+<style>
+  .ov-wrap { max-width: 1180px; margin: 0 auto; padding: 0 32px 96px; }
+  .hero { padding: 48px 0 8px; max-width: 78ch; }
+  .hero h1 { font-size: 40px; line-height: 46px; font-weight: 900; letter-spacing: -0.025em; margin-bottom: 14px; }
+  .hero p { font-size: 17px; line-height: 27px; color: var(--text-muted); }
+  .hero p b { color: var(--text); font-weight: 750; }
+  section.block { padding-top: 36px; margin-top: 32px; border-top: 1px solid var(--border); }
+  .block > h2 { font-size: 24px; line-height: 30px; font-weight: 850; margin-bottom: 8px; }
+  .block > p.lead { max-width: 80ch; margin-bottom: 18px; color: var(--text-muted); }
+  .block h3 { font-size: 17px; line-height: 24px; font-weight: 800; margin: 24px 0 10px; }
+
+  .pages { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+  .pagecard { display: grid; gap: 4px; align-content: start; min-height: 104px; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--elev-1); color: var(--text); text-decoration: none; }
+  .pagecard:hover { box-shadow: var(--elev-2); color: var(--text); }
+  .pagecard b { display: flex; align-items: center; gap: 6px; font-size: 16px; font-weight: 800; }
+  .pagecard span { color: var(--text-muted); font-size: 14px; line-height: 20px; }
+
+  .tbl-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 20px; }
+  th, td { padding: 10px 14px; text-align: left; vertical-align: top; border-top: 1px solid var(--border); }
+  thead th { border-top: 0; background: var(--surface-2); font-size: 13px; font-weight: 800; color: var(--text-muted); white-space: nowrap; }
+  td.r, th.r { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  td:first-child { font-weight: 750; }
+  .ways td:first-child { width: 120px; }
+  .ways td { min-width: 180px; }
+  .pairs td:first-child { font-weight: 500; white-space: nowrap; }
+  .pairs code, .tokens code { font-size: 12px; }
+
+  .quiet-list { margin: 0; padding-left: 20px; display: grid; gap: 6px; max-width: 86ch; }
+
+  /* Palettes side by side: each panel is its own scope (.pal-a.t-dark). */
+  .pals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .pal { display: grid; gap: 12px; align-content: start; min-width: 0; padding: 14px; border-radius: var(--radius-lg); background: var(--bg); box-shadow: inset 0 0 0 1px var(--border); }
+  .pal-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 14px; }
+  .pal-head b { font-size: 15px; font-weight: 850; }
+  .pal-head span { color: var(--text-muted); }
+  .swatches { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .swatch { display: grid; gap: 3px; min-width: 0; }
+  .swatch i { display: block; height: 26px; border-radius: 7px; box-shadow: inset 0 0 0 1px var(--border); }
+  .swatch code { padding: 0; border: 0; background: none; overflow: hidden; color: var(--text-muted); font-size: 9.5px; line-height: 12px; text-overflow: ellipsis; white-space: nowrap; }
+  .mini-card { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); box-shadow: var(--elev-1); }
+  .mini-card .card-title { -webkit-line-clamp: 2; line-clamp: 2; }
+  .mini-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .mini-row.shapes { gap: 10px; }
+
+  .notes-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .pal-notes { padding: 18px 20px 20px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+  .pal-notes.todo { border-style: dashed; border-color: var(--border-strong); }
+  .pal-notes h3 { margin-top: 0; }
+  .todo-tag { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 10px; padding: 4px 10px; border: 1px dashed var(--border-strong); border-radius: var(--radius-pill); font-size: 13px; font-weight: 750; color: var(--text-muted); }
+
+  .type-row { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 24px; align-items: baseline; padding: 12px 0; border-bottom: 1px dashed var(--border); }
+  .type-row .spec { font-size: 13px; line-height: 18px; color: var(--text-muted); }
+  .type-row .spec b { display: block; color: var(--text); font-size: 14px; font-weight: 800; }
+
+  .shapes-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
+  .radius-box { height: 84px; display: flex; align-items: flex-end; padding: 10px; border: 2px solid var(--border-strong); background: var(--surface-2); font-size: 12px; font-weight: 750; color: var(--text-muted); }
+  .elev-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-top: 18px; }
+  .elev-box { height: 84px; display: flex; flex-direction: column; justify-content: flex-end; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); font-size: 12px; color: var(--text-muted); }
+  .elev-box b { color: var(--text); font-size: 13px; }
+
+  .comp { display: grid; gap: 18px; }
+  .comp-row { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 20px; align-items: start; }
+  .comp-row > .eyebrow { padding-top: 8px; }
+  .comp-row > div { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; }
+  .comp-row > div.stack-col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .stack-col > .tabs, .stack-col > .chips, .stack-col > .t-actions { justify-self: start; max-width: 100%; }
+  .stack-col > .tabs { overflow-x: auto; scrollbar-width: none; }
+  .stack-col > .row { flex-wrap: wrap; }
+
+  .adopt { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+  .adopt ul { margin: 0; padding-left: 20px; display: grid; gap: 8px; color: var(--text-muted); }
+  .adopt li b { color: var(--text); }
+  .callout { padding: 18px 20px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--elev-1); }
+  .callout h3 { margin-top: 0; }
+
+  /* The app bar's menus, drawn at a width of their own: a bar in a frame,
+     the page under it, the menu open over the page. */
+  .bar-demos { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 20px; }
+  .bar-demo { position: relative; flex: none; max-width: 100%; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg); }
+  .bar-demo .appbar { position: relative; z-index: 1; gap: 4px; padding: 0 12px; }
+  .bar-demo .brand { min-width: 44px; justify-content: center; }
+  .bar-demo .under { padding: 20px 20px 0; }
+  .bar-demo .under p { margin: 4px 0 0; font-size: 13px; line-height: 18px; color: var(--text-muted); }
+  .bar-demo.tablet { width: 760px; height: 572px; }
+  .bar-demo.phone { width: 390px; height: 520px; }
+  .bar-demo.phone .ws { height: 44px; padding: 0 8px; }
+  .demo-cap { margin: 8px 2px 0; font-size: 13px; line-height: 18px; color: var(--text-muted); }
+  .ws-demo { display: grid; gap: 6px; justify-items: start; min-width: 0; }
+  .block .prose h3 { margin: 16px 0 6px; font-size: 15px; line-height: 22px; font-weight: 700; }
+
+  @media (max-width: 1099px) { .pals { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 699px) {
+    .ov-wrap { padding: 0 16px 48px; }
+    .hero { padding-top: 28px; }
+    .hero h1 { font-size: 30px; line-height: 36px; }
+    .pals { grid-template-columns: minmax(0, 1fr); }
+    .type-row, .comp-row { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+    .shapes-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .elev-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .adopt { grid-template-columns: minmax(0, 1fr); }
+    .pagecard { min-height: 0; }
+    /* The tables read as stacked blocks on a phone. */
+    .ways thead { display: none; }
+    .ways tr { display: block; padding: 12px 14px; border-top: 1px solid var(--border); }
+    .ways tr:first-child { border-top: 0; }
+    .ways td { display: block; min-width: 0; width: auto; padding: 2px 0; border: 0; }
+    .ways td:first-child { width: auto; font-size: 15px; padding-bottom: 6px; }
+    .ways td:nth-child(2)::before { content: 'From warm: '; font-weight: 750; color: var(--text); }
+    .ways td:nth-child(3)::before { content: 'From calm and the app: '; font-weight: 750; color: var(--text); }
+    .ways td:nth-child(4)::before { content: 'Why: '; font-weight: 750; color: var(--text); }
+    .ways td + td { padding-top: 6px; }
+    .pairs th:nth-child(2), .pairs td:nth-child(2) { display: none; }
+    .pairs th, .pairs td { padding: 8px; }
+    .pairs td:first-child { white-space: normal; }
+    .pal-notes { padding: 16px 14px; }
+  }
+</style>
+</head>
+<body data-mock-host="#mock-slot">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-logo" viewBox="0 0 16 16"><path d="M5 11l6.5-6.5" style="stroke-width:2.2"/><circle cx="4.6" cy="11.4" r="1.5" style="fill:currentColor;stroke:none"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+    <symbol id="i-check" viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7"/></symbol>
+    <symbol id="i-warning" viewBox="0 0 16 16"><path d="M8 2l6.5 11.5h-13z"/><path d="M8 6.5v3M8 11.5v.01"/></symbol>
+    <symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 7.5v3.5M8 5v.01"/></symbol>
+    <symbol id="i-help" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M6.3 6.2a1.8 1.8 0 1 1 2.4 1.7c-.5.2-.7.6-.7 1.1v.3M8 11.5v.01"/></symbol>
+    <symbol id="i-question" viewBox="0 0 16 16"><path d="M2.5 4A1.5 1.5 0 0 1 4 2.5h8A1.5 1.5 0 0 1 13.5 4v6a1.5 1.5 0 0 1-1.5 1.5H7L4 14v-2.5A1.5 1.5 0 0 1 2.5 10z"/><path d="M6.7 5.6a1.4 1.4 0 0 1 2.7.5c0 .9-1.4 1-1.4 1.9M8 9.4v.01"/></symbol>
+    <symbol id="i-user" viewBox="0 0 16 16"><circle cx="8" cy="5.5" r="2.5"/><path d="M3 13.5c.8-2.5 2.7-3.5 5-3.5s4.2 1 5 3.5"/></symbol>
+    <symbol id="i-agent" viewBox="0 0 16 16"><rect x="3" y="5" width="10" height="8" rx="2"/><path d="M8 2.5V5M6 9h.01M10 9h.01"/></symbol>
+    <symbol id="i-host" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="8" rx="1.2"/><path d="M5.5 14h5M8 11v3"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 16 16"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 16 16"><path d="M6 3.5l4.5 4.5L6 12.5"/></symbol>
+    <symbol id="i-chev-down" viewBox="0 0 16 16"><path d="M3.5 6l4.5 4.5L12.5 6"/></symbol>
+    <symbol id="i-chev-up" viewBox="0 0 16 16"><path d="M3.5 10l4.5-4.5 4.5 4.5"/></symbol>
+    <symbol id="i-updown" viewBox="0 0 16 16"><path d="M5 6l3-3 3 3M5 10l3 3 3-3"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></symbol>
+    <symbol id="i-fork" viewBox="0 0 16 16"><path d="M8 14V9L4 4.5M8 9l4-4.5M4 4.5h2.5M4 4.5V7M12 4.5H9.5M12 4.5V7"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 16 16"><path d="M6 4v8M10 4v8"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 16 16"><path d="M10.5 2.5l3 3L6 13H3v-3z"/></symbol>
+    <symbol id="i-dots" viewBox="0 0 16 16"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01" stroke-width="2.4"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 16 16"><path d="M2.5 3.5h11L9.5 8.5v4l-3 1v-5z"/></symbol>
+    <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/></symbol>
+    <symbol id="i-note" viewBox="0 0 16 16"><path d="M4 2.5h5.5l3 3v8H4z"/><path d="M6.5 8h4M6.5 10.5h3"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 16 16"><path d="M3.5 14V2.5M3.5 3h8l-1.5 3 1.5 3h-8"/></symbol>
+    <symbol id="i-reply" viewBox="0 0 16 16"><path d="M6.5 4L3 7.5 6.5 11"/><path d="M3 7.5h6.5a3.5 3.5 0 0 1 3.5 3.5v1.5"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 16 16"><path d="M8 2l5 2v4c0 3-2.2 5-5 6-2.8-1-5-3-5-6V4z"/><path d="M5.8 8.2l1.6 1.6 3-3.2"/></symbol>
+    <symbol id="i-handoff" viewBox="0 0 16 16"><path d="M2.5 8h8M7.5 5l3 3-3 3M13.5 3v10"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 16 16"><path d="M5.5 3.5l-3 3 3 3"/><path d="M2.5 6.5h7a3.5 3.5 0 0 1 0 7H7"/></symbol>
+    <symbol id="i-close" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
+    <symbol id="i-link" viewBox="0 0 16 16"><path d="M7 9a3 3 0 0 0 4.2 0l2-2A3 3 0 0 0 9 2.8l-.8.8"/><path d="M9 7a3 3 0 0 0-4.2 0l-2 2A3 3 0 0 0 7 13.2l.8-.8"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 16 16"><rect x="2" y="3.5" width="12" height="9" rx="1.5"/><path d="M2.5 4.5L8 9l5.5-4.5"/></symbol>
+    <symbol id="i-star" viewBox="0 0 16 16"><path d="M8 2.2l1.8 3.7 4 .6-2.9 2.8.7 4L8 11.4l-3.6 1.9.7-4L2.2 6.5l4-.6z"/></symbol>
+    <symbol id="i-open" viewBox="0 0 16 16"><path d="M9 2.5h4.5V7M13.5 2.5L7.5 8.5"/><path d="M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 16 16"><path d="M2.5 5.5h10M10 3l2.5 2.5L10 8M13.5 10.5h-10M6 8l-2.5 2.5L6 13"/></symbol>
+    <symbol id="s-backlog" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 1.6"/></symbol>
+    <symbol id="s-ready" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="s-active" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 1.5A4.5 4.5 0 0 1 6 10.5z" fill="currentColor"/></symbol>
+    <symbol id="s-review" viewBox="0 0 12 12"><path d="M6 1.2l4.8 4.8L6 10.8 1.2 6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M6 3.8L8.2 6 6 8.2 3.8 6z" fill="currentColor"/></symbol>
+    <symbol id="s-done" viewBox="0 0 12 12"><circle cx="6" cy="6" r="5" fill="currentColor"/><path d="M3.6 6.2l1.6 1.6 3.2-3.4" fill="none" style="stroke:var(--surface)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="s-closed" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3 9L9 3" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="p-urgent" viewBox="0 0 12 12"><g fill="currentColor"><rect x="1" y="9" width="2" height="2" rx=".5"/><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5"/></g></symbol>
+    <symbol id="p-high" viewBox="0 0 12 12"><g fill="currentColor"><rect x="1" y="9" width="2" height="2" rx=".5"/><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/></g><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5" style="fill:var(--border)"/></symbol>
+    <symbol id="p-normal" viewBox="0 0 12 12"><g fill="currentColor"><rect x="1" y="9" width="2" height="2" rx=".5"/><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/></g><g style="fill:var(--border)"><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5"/></g></symbol>
+    <symbol id="p-low" viewBox="0 0 12 12"><rect x="1" y="9" width="2" height="2" rx=".5" fill="currentColor"/><g style="fill:var(--border)"><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5"/></g></symbol>
+  </defs>
+</svg>
+
+<header class="appbar">
+  <a class="brand" href="index.html" aria-label="Baton home"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: PA · Project A"><span class="ws-tile">PA</span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main">
+    <a href="decide.html" title="1 to answer, 1 to ratify">Decide <span class="count on">2</span></a>
+    <a href="board.html">Board</a>
+    <a href="team.html">Team</a>
+    <a href="#">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="#">Grants</a>
+    <a href="#">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="decide-short fold-only" href="decide.html" title="1 to answer, 1 to ratify" aria-label="Decide: 2 waiting on you"><svg class="i"><use href="#i-fork"/></svg>Decide<span class="count on">2</span></a>
+  <button class="btn ghost btn-icon wide-only" type="button" aria-label="Keyboard shortcuts (?)"><svg class="i i-18"><use href="#i-help"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</header>
+
+<main class="ov-wrap" id="main">
+  <header class="hero">
+    <h1 tabindex="-1">The blend</h1>
+    <p><b>Warm’s styling over the structure the app has built.</b> Warm’s type and weights, radii, elevation, spacing, avatars and component shapes; the board, ticket, Decide and Team as the app draws them today; and every colour in a palette layer, so the same pages can be judged in each palette. <b>C, Slate</b>, calm’s cool greys and a quiet indigo, is the default, and <b>B, Graphite</b>, untinted greys under warm’s teal, the choice in each account’s settings (R125). Three mixes of the two are candidates beside them, drawn on every page and side by side on <a href="mixes.html">Slate, Graphite and the mixes</a>: <b>F, Graphite Indigo</b>, and <b>D, Slate Teal</b>, each one parent’s greys under the other’s accent, and <b>G, Steel</b>, Slate with an accent between indigo and teal. For reference, <b>A, Porcelain</b>, warm’s hue at half its tint, and warm as drawn (R122).</p>
+    <p>The <b>Mock-up</b> control below chooses the palette and light or dark. It is the mock-up’s own, not Baton’s, and on every other page it sits at the end of the page, never over it. A link carries the choice: <code>board.html?p=a&amp;t=dark</code>.</p>
+    <div id="mock-slot" data-mock-slot data-mock-open></div>
+  </header>
+
+  <section class="block" aria-labelledby="h-pages">
+    <h2 id="h-pages">Pages</h2>
+    <p class="lead">In light and dark. The board, ticket, Team and account pages are drawn for 1440 × 900 and 1280 × 800, fold the nav behind Menu below 1,100 pixels, and work on a phone at 390 × 844. Decide, a decision’s page and a design question are drawn for 1440 × 900 and 1280 × 800. On a phone, Decide is drawn as phone screens of its own page, as calm and warm drew it, and a design question as Decide’s Answer tab with the card inline, where the owner answers it.</p>
+    <div class="pages">
+      <a class="pagecard" href="mixes.html"><b>Slate, Graphite and the mixes<svg class="i i-14"><use href="#i-arrow"/></svg></b><span>The same slice of the board in Slate, the three mixes and Graphite, grouped by accent, light above dark, with what each looks like on screen and its lowest contrast pair.</span></a>
+      <a class="pagecard" href="board.html"><b>Board<svg class="i i-14"><use href="#i-arrow"/></svg></b><span>The Basic workflow’s eight states in one row that scrolls sideways, the toolbar, “+” and “…” on the column heads, a card waiting for your approval.</span></a>
+      <a class="pagecard" href="board-peek.html"><b>Board, a ticket open<svg class="i i-14"><use href="#i-arrow"/></svg></b><span>The in-place ticket panel over the board: the approval call, the common actions, the summary with Show more, the latest entries and the composer.</span></a>
+      <a class="pagecard" href="board-states.html"><b>Board, filtered, in lanes<svg class="i i-14"><use href="#i-arrow"/></svg></b><span>Filter open with two filters on, the narrowed toolbar, updates waiting, lanes by assignee, a column over its limit, hidden cards, a ten-character key.</span></a>
+      <a class="pagecard" href="ticket.html"><b>Ticket<svg class="i i-14"><use href="#i-arrow"/></svg></b><span>Header, approval call, summary in its caps, the timeline with its entry menus, the composer in use, the side column.</span></a>
+      <a class="pagecard" href="decide.html"><b>Decide<svg class="i i-14"><use href="#i-arrow"/></svg></b><span>The tabs and Live, the search and its filters, Answer in a batch and the queue with the cost of delay.</span></a>
+      <a class="pagecard" href="decision.html"><b>A decision<svg class="i i-14"><use href="#i-arrow"/></svg></b><span>The decision’s own page: Change kind and Withdraw, the card with a choice made, each option’s explanation, Why this is asked open, the Send bar, its facts; and below, the page once sent, with its Next.</span></a>
+      <a class="pagecard" href="decision-phone.html"><b>Decide on a phone<svg class="i i-14"><use href="#i-arrow"/></svg></b><span>Answer with a choice sending and the context open, the same card once sent with its Next, Ratify, Approve with its ticks, an empty tab that names where the work is, and Decided.</span></a>
+      <a class="pagecard" href="decision-visuals.html"><b>A design question<svg class="i i-14"><use href="#i-arrow"/></svg></b><span>What to look at under the question and above the options, each link with the host it opens on; each option’s pictures inside its card, one or a strip; a picture open and Compare, with no way to answer from either; the card before slice 4; and the edges the look step tests, each piece tagged with when it can land.</span></a>
+      <a class="pagecard" href="decision-visuals-phone.html"><b>A design question on a phone<svg class="i i-14"><use href="#i-arrow"/></svg></b><span>Decide’s Answer tab with the card inline: Look first’s rows with their hosts, each option’s pictures in a strip inside its card, a picture full screen with its Next to the next option’s, Compare, the context, the card before slice 4, and the edges, on the card and open.</span></a>
+      <a class="pagecard" href="team.html"><b>Team<svg class="i i-14"><use href="#i-arrow"/></svg></b><span>Waiting for you, the toolbar and table, an agent’s connections with one opened.</span></a>
+      <a class="pagecard" href="account.html"><b>Your account<svg class="i i-14"><use href="#i-arrow"/></svg></b><span>Appearance, each theme and palette previewed in its own colours; the single-key shortcuts switch; name, password and connections in their three groups; the account menu open; a change sending and refused, its toasts, and the shortcuts help with them off.</span></a>
+      <!-- Slice 4's pages -->
+      <a class="pagecard" href="attach.html"><b>Attachments on a ticket<svg class="i i-14"><use href="#i-arrow"/></svg></b><span>Slice 4: a screenshot pasted into the composer and the description, uploading, refused and failed; a picture inline in a note; the description’s one-line chip; the gallery; the viewer; Compare, before and after; an attachment as evidence.</span></a>
+      <a class="pagecard" href="decision-pictures.html"><b>Pictures on decisions<svg class="i i-14"><use href="#i-arrow"/></svg></b><span>Slice 4: several pictures inside each option’s card, a picture open with no way to answer, a question with an image answered with pictures, the answered card, the raise form’s pictures, and Decide’s rows.</span></a>
+      <a class="pagecard" href="decision-pictures-phone.html"><b>Pictures on decisions on a phone<svg class="i i-14"><use href="#i-arrow"/></svg></b><span>Slice 4 on Decide’s Answer tab: Look first above the options, each option’s strip to the card’s edge, a picture full screen, a question with an image, an answer with pictures, and the card once sent.</span></a>
+      <a class="pagecard" href="lint.html"><b>Lint and redaction<svg class="i i-14"><use href="#i-arrow"/></svg></b><span>Slice 4’s admin views, kept plain: the workspace’s rules, what is allowed, Baton’s own rules, Try a text and Scan; adding a rule; Redact…’s dialog in each state; and the marker in place.</span></a>
+      <a class="pagecard" href="needed-paths.html"><b>Paths someone needs<svg class="i i-14"><use href="#i-arrow"/></svg></b><span>Four ways to let a needed local path through the lint, each beside today: confirm and post, a path on a host, a folder the workspace allows, and a portable form first; and the open choices, one state per option.</span></a>
+    </div>
+  </section>
+
+  <!-- 2c's pages: Needs me, and what each card waits on. -->
+  <section class="block" aria-labelledby="h-pages-2c">
+    <h2 id="h-pages-2c">Needs me and what waits (2c)</h2>
+    <p class="lead">Slice 2c’s screens: Needs me as home, one count in the app bar, a For you chip on each card you owe, waits, items and links on a ticket, the review step that approving opens, and Look first on a decision. Drawn for 1280 × 800 and 390 × 844, in light and dark. <a href="needs.md">needs.md</a> says what each page shows and why.</p>
+    <div class="pages">
+      <a class="pagecard" href="needs.html"><b>Needs me<svg class="i i-14"><use href="#i-arrow"/></svg></b><span>Everything waiting on you across workspaces: Decide, Ratify, Approve, Answer and Unblock, then Check and FYI; the sections empty, nothing at all, the count known, unknown and zero, and a filter with updates waiting.</span></a>
+      <a class="pagecard" href="needs-phone.html"><b>Needs me on a phone<svg class="i i-14"><use href="#i-arrow"/></svg></b><span>The count in the bar, sticky section heads, Unblock’s actions, an approval’s review step, Reject’s reason, the next approval, Menu open with Decide in it, and nothing at all.</span></a>
+      <a class="pagecard" href="board-2c.html"><b>Board, what waits<svg class="i i-14"><use href="#i-arrow"/></svg></b><span>For you chips naming the action, one neutral badge for a wait on someone else, each column’s “n for you”, Filter’s Waiting on, and a drop or a pick that opens the review step.</span></a>
+      <a class="pagecard" href="ticket-2c.html"><b>Ticket, waits and items<svg class="i i-14"><use href="#i-arrow"/></svg></b><span>The links line, waits, items with check boxes, the description’s marks told apart; the approval call, the review step, Reject, the next approval, the move dialog, the composers and Ask’s block.</span></a>
+      <a class="pagecard" href="decision-2c.html"><b>A decision, Look first<svg class="i i-14"><use href="#i-arrow"/></svg></b><span>Look first with each link’s kind, About beside Blocks, Decide’s mock-ups mark, Decide’s Approve tab, Correct my answer, and the raise form’s About tickets.</span></a>
+    </div>
+  </section>
+
+  <!-- 2d's pages: the workflow editor, the hand-off and the digest. -->
+  <section class="block" aria-labelledby="h-pages-2d">
+    <h2 id="h-pages-2d">The workflow editor, the hand-off and the digest (2d)</h2>
+    <p class="lead">Slice 2d’s screens: the workflow drawn as the board’s columns with the moves between them and edited in place, the hand-off that settles the writer’s items and moves the ticket in one step, the Not moved mark, and the digest an agent reads at session start. Drawn for 1280 × 800 and 390 × 844; <a href="2d.md">2d.md</a> says what each shows and why, and what the snapshot, the digest and the hand-off are, in plain words.</p>
+    <div class="pages">
+      <a class="pagecard" href="workflow-editor.html"><b>Workflow editor<svg class="i i-14"><use href="#i-arrow"/></svg></b><span>The map of columns and moves, the four tabs, a move’s rules, Remove… with its map, problems, the review, Save with and without the confirm, a version saved meanwhile, an agent’s proposal and a member’s view.</span></a>
+      <a class="pagecard" href="workflow-editor-phone.html"><b>Workflow editor on a phone<svg class="i i-14"><use href="#i-arrow"/></svg></b><span>The stacked map, a state edited in place, the moves as a section per state, Rules…, Remove…, the review and the confirm, a proposal, approving and Deny, and a member’s view.</span></a>
+      <a class="pagecard" href="ticket-2d.html"><b>Ticket, the hand-off<svg class="i i-14"><use href="#i-arrow"/></svg></b><span>The hand-off with who picks the ticket up next, Copy agent snapshot, the composer settling the writer’s items with Also edit the summary and Also move to…, its refusal, the Not moved mark and fields missing.</span></a>
+      <a class="pagecard" href="digest.html"><b>Session digest<svg class="i i-14"><use href="#i-arrow"/></svg></b><span>What baton session start prints, the same digest as JSON within 6 KB, its parts in order, the ready list on its own and digest.get with a window of one’s own.</span></a>
+
+  <!-- Slice 3's pages: claims and leases, notices, saved views and team lanes (3.md). -->
+  <section class="block" aria-labelledby="h-pages-3">
+    <h2 id="h-pages-3">Claims, leases and notices (slice 3)</h2>
+    <p class="lead">Slice 3’s screens: who holds each ticket and for how long, the claim actions and what each does to the other holder, the bell, lanes by holder and team, and saved views. <code>3.md</code> says what each shows. Decided (BAT-D42, BAT-D43, R187): the Agents strip sits above the lanes, and the lease is a ring beside its minutes. Decided (BAT-D45, BAT-D46, R194): the one count stays on Needs me, and the bell beside it carries a small dot, with no number, while anything is new.</p>
+    <div class="pages">
+      <a class="pagecard" href="board-3.html"><b>Board with claims<svg class="i i-14"><use href="#i-arrow"/></svg></b><span>Lanes by holder and team, each card’s holder and lease ring, the claim badges, the Agents strip above the lanes, the View select and Save view, and on a phone the filters and the Agents list.</span></a>
+      <a class="pagecard" href="ticket-3.html"><b>Ticket with claims<svg class="i i-14"><use href="#i-arrow"/></svg></b><span>The holder and lease line, progress notes, Claim, Release, Take over (forced, and asked again) and Break claim with its optional wait confirmed, a move on a held ticket, the composer’s Release and Park.</span></a>
+      <a class="pagecard" href="bell-3.html"><b>Notifications<svg class="i i-14"><use href="#i-arrow"/></svg></b><span>The bell beside the one count, with its dot while anything is new: its list, a row arriving while it is open, the empty list, and the dot on, kept while the list is open, and gone once all are read.</span></a>
+      <a class="pagecard" href="needs-3.html"><b>Needs me with claims<svg class="i i-14"><use href="#i-arrow"/></svg></b><span>The Review section, and Check’s new rows for your agents’ claims, each saying what happened, why and where you act.</span></a>
+      <a class="pagecard" href="security.html"><b>Security<svg class="i i-14"><use href="#i-arrow"/></svg></b><span>Server admin’s security section, and your account’s sign-in activity with its notice after failed sign-ins.</span></a>
+      <a class="pagecard" href="workflow-limits.html"><b>Limits and timings<svg class="i i-14"><use href="#i-arrow"/></svg></b><span>The workflow editor’s fifth tab: claim limits, the lease and idle timings, staleness, and who may take over.</span></a>
+      <a class="pagecard" href="digest-3.html"><b>Digest with claims<svg class="i i-14"><use href="#i-arrow"/></svg></b><span>The claims line and the claims part in what <code>baton session start</code> prints, in full and cut to fit.</span></a>
+      <a class="pagecard" href="claims.html"><b>Claims in plain words<svg class="i i-14"><use href="#i-arrow"/></svg></b><span>Claims, leases, parking, takeover and breaking a claim, for a person who has never met them.</span></a>
+      <a class="pagecard" href="team-3.html"><b>Team with claim<svg class="i i-14"><use href="#i-arrow"/></svg></b><span>Team’s permissions grid with claim beside write: claim by write, the box write’s removal leaves, and what the review says when write goes: keeps claim or loses claim.</span></a>
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="h-ways">
+    <h2 id="h-ways">Warm or calm, page by page</h2>
+    <p class="lead">Warm sets how things look; the app’s structure, built to calm’s pages, sets what is on the screen. Where their layouts differ, this is the one the blend takes.</p>
+    <div class="tbl-wrap"><table class="ways">
+      <thead><tr><th>Where</th><th>From warm</th><th>From calm and the app</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr><td>Type and shape</td><td>Nunito Sans at 15/22, headings at 750 to 850, JetBrains Mono for keys; radii of 6, 10, 12 and 16; soft elevation; 36-pixel controls and a 56-pixel app bar.</td><td>Sentence case; 44-pixel targets on a phone, 32 with a mouse (R121c).</td><td>The owner likes warm’s larger UI and styling (R122).</td></tr>
+        <tr><td>People and agents</td><td>A person is a warm circle, an agent a cool squircle with a bot badge.</td><td>“Agent” in words beside a handle that stands alone, as the kit’s <code>Who</code> draws it.</td><td>Shape, badge and word each say it without colour (C5).</td></tr>
+        <tr><td>App bar</td><td>Its height, weights, the brand’s square and the account’s avatar.</td><td>Words only in the nav; an unboxed switcher with the workspace tile; Decide, Board, Team, Config, then a rule before Grants and Server admin (R121b); New ticket stays on the board. Below 1,100 pixels the nav folds behind Menu beside Decide, which is filled only on its own page.</td><td>Warm’s icons on every item, boxed switcher and New ticket in the nav make the bar busier; one quiet bar is the brief (R110, R122).</td></tr>
+        <tr><td>Board</td><td>Columns as rounded wells, its cards, labels with a small square, each assignee’s face beside its handle.</td><td>The toolbar: Filter cards, Filter, the lanes select and New ticket as the one primary (R121b); one row of columns at <code>--column-w</code> that scrolls sideways, its edges fading; “+” on open columns, “…” on finished ones; “+ New ticket” under the first; “Board” and Live on one line; the priority as bars, its level in words for screen readers; “No assignee”; Filter’s check lists, lanes and hidden cards as the app has them.</td><td>The owner could not find warm’s filter controls (R122). A workflow has as many states as it has, so the board scrolls rather than squeezing: about five and a half columns show at 1440, which is the cost of warm’s larger type. A full column and the approvals waiting there each get a line under the head, so the state’s name stays whole.</td></tr>
+        <tr><td>Board, a ticket open</td><td>The panel’s surfaces and elevation.</td><td>The app’s panel (F2): key to the full page, facts, the common actions, the approval call, the whole summary with its caps and Show more, decisions, open findings, Latest activity as rows, the link to every entry, then the composer.</td><td>Warm has no panel; the app’s content and order are what the owner uses.</td></tr>
+        <tr><td>Ticket</td><td>The 28-pixel title, panels, the summary’s rows, the finding’s edge.</td><td>The page as built (F3): crumbs; a title of at most 2 lines; Ask…, Edit and Move (on a phone, under the facts); one row of facts in groups; the approval call under the title (F4); the summary in C4’s caps with Show more; a timeline oldest first on a rail of entry types, “…” on every entry, an answer as its own item, the composer last; Decisions, At a glance and Details at the side.</td><td>Warm’s side column of four panels and its newest-first entries are not what the owner asked for in F3; the rail shows types because the chips filter by type, and each card leads with its author’s face.</td></tr>
+        <tr><td>Decide</td><td>The card, option marks, the tabs’ soft track, the chosen option’s tint.</td><td>Tabs Answer, Ratify, Approve and Decided, each with a line on what it holds (R107, R104); on a desktop the queue as rows with what waiting costs, and each decision on its own page; on a phone the first card open; one row of three other ways; keys of up to 8 characters on one line (F1); a progress rule in the Send bar (R121b); Ratify and Override…; Approve after a tick on each warning (R53).</td><td>Warm’s countdown ring is a second accent mark; the rule says the same more quietly.</td></tr>
+        <tr><td>Team</td><td>The header, chips, workspace chips and the table’s look.</td><td>Waiting for you as one panel of rows with Deny and Review and approve (R53, R64); Enrol an agent and Invite a person; the app’s columns; compact connection cards in four columns, with Details. Scoped to one workspace by the switcher, the title reads “Team of PA” and the second column “Access”; the rows are the same.</td><td>Warm’s three request cards offered Approve on the card, which R64 rules out.</td></tr>
+        <tr><td>Colour</td><td>Warm’s roles for each token, and its values as the reference.</td><td>The kit’s token names, with a fill (<code>--accent-fill</code>) apart from the accent as text.</td><td>The owner asked for colours slightly cooler and less muddy (R122a), and chose Slate as the default with Graphite in each account’s settings (R125).</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>Quieter than warm</h3>
+    <ul class="quiet-list">
+      <li>No bar beside the app bar, and no mock-up bar or floating control: the mock-up’s control is a dashed button in the flow at the end of each page, collapsed.</li>
+      <li>No halos: Live and last-seen dots are plain dots; no coloured stripe on a full column, whose badge says it in words.</li>
+      <li>The page you are on is a neutral fill in the nav, not the accent’s; on a narrow screen Decide takes that fill only on its own page.</li>
+      <li>One filled count per screen, the app bar’s Decide; counts inside a page are tinted.</li>
+      <li>In dark, no palette’s primary is a light: A, B and C fill it with a deep teal or indigo under white, where warm’s is a bright mint. In A, B and C the workspace tile is a quiet graphite or slate, not a red.</li>
+      <li>One primary action per view (R92): New ticket on the board; Move on a ticket, or Approve while an approval waits on you; Send now while a choice sends; Invite a person on Team, whose Review and approve rows open the detail.</li>
+    </ul>
+  </section>
+
+  <section class="block" aria-labelledby="h-pals">
+    <h2 id="h-pals">Palettes side by side</h2>
+    <p class="lead">The same tokens in each palette, light above and dark below. <b>A, Porcelain</b>: warm’s hue at half its tint. <b>B, Graphite</b>: untinted greys under warm’s teal. <b>C, Slate</b>: calm’s cool greys and a quiet indigo. Slate, Graphite and their three mixes, F, G and D, are side by side in the app’s own components on <a href="mixes.html">Slate, Graphite and the mixes</a>.</p>
+    <div class="pals">
+      <div class="pal pal-warm t-light" aria-label="Palette Warm as drawn, light">
+        <div class="pal-head"><b>Warm as drawn</b><span>Light</span></div>
+        <div class="swatches"><span class="swatch" title="--bg"><i style="background:var(--bg)"></i><code>bg</code></span><span class="swatch" title="--surface"><i style="background:var(--surface)"></i><code>surface</code></span><span class="swatch" title="--well"><i style="background:var(--well)"></i><code>well</code></span><span class="swatch" title="--border"><i style="background:var(--border)"></i><code>border</code></span><span class="swatch" title="--border-strong"><i style="background:var(--border-strong)"></i><code>border-strong</code></span><span class="swatch" title="--text"><i style="background:var(--text)"></i><code>text</code></span><span class="swatch" title="--text-muted"><i style="background:var(--text-muted)"></i><code>text-muted</code></span><span class="swatch" title="--accent"><i style="background:var(--accent)"></i><code>accent</code></span><span class="swatch" title="--accent-fill"><i style="background:var(--accent-fill)"></i><code>accent-fill</code></span><span class="swatch" title="--accent-bg"><i style="background:var(--accent-bg)"></i><code>accent-bg</code></span><span class="swatch" title="--success"><i style="background:var(--success)"></i><code>success</code></span><span class="swatch" title="--warning"><i style="background:var(--warning)"></i><code>warning</code></span><span class="swatch" title="--danger"><i style="background:var(--danger)"></i><code>danger</code></span><span class="swatch" title="--person-bg"><i style="background:var(--person-bg)"></i><code>person-bg</code></span><span class="swatch" title="--agent-bg"><i style="background:var(--agent-bg)"></i><code>agent-bg</code></span><span class="swatch" title="--ws-tile-bg"><i style="background:var(--ws-tile-bg)"></i><code>ws-tile-bg</code></span></div>
+        <div class="mini-card">
+          <div class="card-top"><span class="key">PA-12</span><span class="tag">feature</span><span class="prio-bars"><svg aria-hidden="true"><use href="#p-high"/></svg></span></div>
+          <span class="card-title">Let discount codes stack with gift cards</span>
+          <div class="flags"><span class="badge accent"><svg class="i"><use href="#i-pause"/></svg>Waiting on a decision</span><span class="badge warning"><svg class="i"><use href="#i-clock"/></svg>Summary behind</span></div>
+          <div class="card-foot"><span class="assignees" title="Assignees: impl-1, lead"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 agent">I1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-1</span></span><span class="assignee"><span class="av av-20 person">L</span><span class="h">lead</span></span></span><span class="ago">4m</span></div>
+        </div>
+        <div class="mini-row"><button class="btn sm primary" type="button">Approve</button><button class="btn sm" type="button">Reject</button><span class="count on">2</span><span class="ws-tile sm">PA</span></div>
+        <div class="mini-row shapes"><svg class="shape c-backlog"><use href="#s-backlog"/></svg><svg class="shape c-ready"><use href="#s-ready"/></svg><svg class="shape c-active"><use href="#s-active"/></svg><svg class="shape c-review"><use href="#s-review"/></svg><svg class="shape c-done"><use href="#s-done"/></svg><svg class="shape c-closed"><use href="#s-closed"/></svg><span class="badge success"><svg class="i"><use href="#i-check"/></svg>answered</span><span class="badge danger">refused</span></div>
+      </div>
+      <div class="pal pal-a t-light" aria-label="Palette A · Porcelain, light">
+        <div class="pal-head"><b>A · Porcelain</b><span>Light</span></div>
+        <div class="swatches"><span class="swatch" title="--bg"><i style="background:var(--bg)"></i><code>bg</code></span><span class="swatch" title="--surface"><i style="background:var(--surface)"></i><code>surface</code></span><span class="swatch" title="--well"><i style="background:var(--well)"></i><code>well</code></span><span class="swatch" title="--border"><i style="background:var(--border)"></i><code>border</code></span><span class="swatch" title="--border-strong"><i style="background:var(--border-strong)"></i><code>border-strong</code></span><span class="swatch" title="--text"><i style="background:var(--text)"></i><code>text</code></span><span class="swatch" title="--text-muted"><i style="background:var(--text-muted)"></i><code>text-muted</code></span><span class="swatch" title="--accent"><i style="background:var(--accent)"></i><code>accent</code></span><span class="swatch" title="--accent-fill"><i style="background:var(--accent-fill)"></i><code>accent-fill</code></span><span class="swatch" title="--accent-bg"><i style="background:var(--accent-bg)"></i><code>accent-bg</code></span><span class="swatch" title="--success"><i style="background:var(--success)"></i><code>success</code></span><span class="swatch" title="--warning"><i style="background:var(--warning)"></i><code>warning</code></span><span class="swatch" title="--danger"><i style="background:var(--danger)"></i><code>danger</code></span><span class="swatch" title="--person-bg"><i style="background:var(--person-bg)"></i><code>person-bg</code></span><span class="swatch" title="--agent-bg"><i style="background:var(--agent-bg)"></i><code>agent-bg</code></span><span class="swatch" title="--ws-tile-bg"><i style="background:var(--ws-tile-bg)"></i><code>ws-tile-bg</code></span></div>
+        <div class="mini-card">
+          <div class="card-top"><span class="key">PA-12</span><span class="tag">feature</span><span class="prio-bars"><svg aria-hidden="true"><use href="#p-high"/></svg></span></div>
+          <span class="card-title">Let discount codes stack with gift cards</span>
+          <div class="flags"><span class="badge accent"><svg class="i"><use href="#i-pause"/></svg>Waiting on a decision</span><span class="badge warning"><svg class="i"><use href="#i-clock"/></svg>Summary behind</span></div>
+          <div class="card-foot"><span class="assignees" title="Assignees: impl-1, lead"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 agent">I1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-1</span></span><span class="assignee"><span class="av av-20 person">L</span><span class="h">lead</span></span></span><span class="ago">4m</span></div>
+        </div>
+        <div class="mini-row"><button class="btn sm primary" type="button">Approve</button><button class="btn sm" type="button">Reject</button><span class="count on">2</span><span class="ws-tile sm">PA</span></div>
+        <div class="mini-row shapes"><svg class="shape c-backlog"><use href="#s-backlog"/></svg><svg class="shape c-ready"><use href="#s-ready"/></svg><svg class="shape c-active"><use href="#s-active"/></svg><svg class="shape c-review"><use href="#s-review"/></svg><svg class="shape c-done"><use href="#s-done"/></svg><svg class="shape c-closed"><use href="#s-closed"/></svg><span class="badge success"><svg class="i"><use href="#i-check"/></svg>answered</span><span class="badge danger">refused</span></div>
+      </div>
+      <div class="pal pal-b t-light" aria-label="Palette B · Graphite, light">
+        <div class="pal-head"><b>B · Graphite</b><span>Light</span></div>
+        <div class="swatches"><span class="swatch" title="--bg"><i style="background:var(--bg)"></i><code>bg</code></span><span class="swatch" title="--surface"><i style="background:var(--surface)"></i><code>surface</code></span><span class="swatch" title="--well"><i style="background:var(--well)"></i><code>well</code></span><span class="swatch" title="--border"><i style="background:var(--border)"></i><code>border</code></span><span class="swatch" title="--border-strong"><i style="background:var(--border-strong)"></i><code>border-strong</code></span><span class="swatch" title="--text"><i style="background:var(--text)"></i><code>text</code></span><span class="swatch" title="--text-muted"><i style="background:var(--text-muted)"></i><code>text-muted</code></span><span class="swatch" title="--accent"><i style="background:var(--accent)"></i><code>accent</code></span><span class="swatch" title="--accent-fill"><i style="background:var(--accent-fill)"></i><code>accent-fill</code></span><span class="swatch" title="--accent-bg"><i style="background:var(--accent-bg)"></i><code>accent-bg</code></span><span class="swatch" title="--success"><i style="background:var(--success)"></i><code>success</code></span><span class="swatch" title="--warning"><i style="background:var(--warning)"></i><code>warning</code></span><span class="swatch" title="--danger"><i style="background:var(--danger)"></i><code>danger</code></span><span class="swatch" title="--person-bg"><i style="background:var(--person-bg)"></i><code>person-bg</code></span><span class="swatch" title="--agent-bg"><i style="background:var(--agent-bg)"></i><code>agent-bg</code></span><span class="swatch" title="--ws-tile-bg"><i style="background:var(--ws-tile-bg)"></i><code>ws-tile-bg</code></span></div>
+        <div class="mini-card">
+          <div class="card-top"><span class="key">PA-12</span><span class="tag">feature</span><span class="prio-bars"><svg aria-hidden="true"><use href="#p-high"/></svg></span></div>
+          <span class="card-title">Let discount codes stack with gift cards</span>
+          <div class="flags"><span class="badge accent"><svg class="i"><use href="#i-pause"/></svg>Waiting on a decision</span><span class="badge warning"><svg class="i"><use href="#i-clock"/></svg>Summary behind</span></div>
+          <div class="card-foot"><span class="assignees" title="Assignees: impl-1, lead"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 agent">I1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-1</span></span><span class="assignee"><span class="av av-20 person">L</span><span class="h">lead</span></span></span><span class="ago">4m</span></div>
+        </div>
+        <div class="mini-row"><button class="btn sm primary" type="button">Approve</button><button class="btn sm" type="button">Reject</button><span class="count on">2</span><span class="ws-tile sm">PA</span></div>
+        <div class="mini-row shapes"><svg class="shape c-backlog"><use href="#s-backlog"/></svg><svg class="shape c-ready"><use href="#s-ready"/></svg><svg class="shape c-active"><use href="#s-active"/></svg><svg class="shape c-review"><use href="#s-review"/></svg><svg class="shape c-done"><use href="#s-done"/></svg><svg class="shape c-closed"><use href="#s-closed"/></svg><span class="badge success"><svg class="i"><use href="#i-check"/></svg>answered</span><span class="badge danger">refused</span></div>
+      </div>
+      <div class="pal pal-c t-light" aria-label="Palette C · Slate, light">
+        <div class="pal-head"><b>C · Slate</b><span>Light</span></div>
+        <div class="swatches"><span class="swatch" title="--bg"><i style="background:var(--bg)"></i><code>bg</code></span><span class="swatch" title="--surface"><i style="background:var(--surface)"></i><code>surface</code></span><span class="swatch" title="--well"><i style="background:var(--well)"></i><code>well</code></span><span class="swatch" title="--border"><i style="background:var(--border)"></i><code>border</code></span><span class="swatch" title="--border-strong"><i style="background:var(--border-strong)"></i><code>border-strong</code></span><span class="swatch" title="--text"><i style="background:var(--text)"></i><code>text</code></span><span class="swatch" title="--text-muted"><i style="background:var(--text-muted)"></i><code>text-muted</code></span><span class="swatch" title="--accent"><i style="background:var(--accent)"></i><code>accent</code></span><span class="swatch" title="--accent-fill"><i style="background:var(--accent-fill)"></i><code>accent-fill</code></span><span class="swatch" title="--accent-bg"><i style="background:var(--accent-bg)"></i><code>accent-bg</code></span><span class="swatch" title="--success"><i style="background:var(--success)"></i><code>success</code></span><span class="swatch" title="--warning"><i style="background:var(--warning)"></i><code>warning</code></span><span class="swatch" title="--danger"><i style="background:var(--danger)"></i><code>danger</code></span><span class="swatch" title="--person-bg"><i style="background:var(--person-bg)"></i><code>person-bg</code></span><span class="swatch" title="--agent-bg"><i style="background:var(--agent-bg)"></i><code>agent-bg</code></span><span class="swatch" title="--ws-tile-bg"><i style="background:var(--ws-tile-bg)"></i><code>ws-tile-bg</code></span></div>
+        <div class="mini-card">
+          <div class="card-top"><span class="key">PA-12</span><span class="tag">feature</span><span class="prio-bars"><svg aria-hidden="true"><use href="#p-high"/></svg></span></div>
+          <span class="card-title">Let discount codes stack with gift cards</span>
+          <div class="flags"><span class="badge accent"><svg class="i"><use href="#i-pause"/></svg>Waiting on a decision</span><span class="badge warning"><svg class="i"><use href="#i-clock"/></svg>Summary behind</span></div>
+          <div class="card-foot"><span class="assignees" title="Assignees: impl-1, lead"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 agent">I1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-1</span></span><span class="assignee"><span class="av av-20 person">L</span><span class="h">lead</span></span></span><span class="ago">4m</span></div>
+        </div>
+        <div class="mini-row"><button class="btn sm primary" type="button">Approve</button><button class="btn sm" type="button">Reject</button><span class="count on">2</span><span class="ws-tile sm">PA</span></div>
+        <div class="mini-row shapes"><svg class="shape c-backlog"><use href="#s-backlog"/></svg><svg class="shape c-ready"><use href="#s-ready"/></svg><svg class="shape c-active"><use href="#s-active"/></svg><svg class="shape c-review"><use href="#s-review"/></svg><svg class="shape c-done"><use href="#s-done"/></svg><svg class="shape c-closed"><use href="#s-closed"/></svg><span class="badge success"><svg class="i"><use href="#i-check"/></svg>answered</span><span class="badge danger">refused</span></div>
+      </div>
+      <div class="pal pal-warm t-dark" aria-label="Palette Warm as drawn, dark">
+        <div class="pal-head"><b>Warm as drawn</b><span>Dark</span></div>
+        <div class="swatches"><span class="swatch" title="--bg"><i style="background:var(--bg)"></i><code>bg</code></span><span class="swatch" title="--surface"><i style="background:var(--surface)"></i><code>surface</code></span><span class="swatch" title="--well"><i style="background:var(--well)"></i><code>well</code></span><span class="swatch" title="--border"><i style="background:var(--border)"></i><code>border</code></span><span class="swatch" title="--border-strong"><i style="background:var(--border-strong)"></i><code>border-strong</code></span><span class="swatch" title="--text"><i style="background:var(--text)"></i><code>text</code></span><span class="swatch" title="--text-muted"><i style="background:var(--text-muted)"></i><code>text-muted</code></span><span class="swatch" title="--accent"><i style="background:var(--accent)"></i><code>accent</code></span><span class="swatch" title="--accent-fill"><i style="background:var(--accent-fill)"></i><code>accent-fill</code></span><span class="swatch" title="--accent-bg"><i style="background:var(--accent-bg)"></i><code>accent-bg</code></span><span class="swatch" title="--success"><i style="background:var(--success)"></i><code>success</code></span><span class="swatch" title="--warning"><i style="background:var(--warning)"></i><code>warning</code></span><span class="swatch" title="--danger"><i style="background:var(--danger)"></i><code>danger</code></span><span class="swatch" title="--person-bg"><i style="background:var(--person-bg)"></i><code>person-bg</code></span><span class="swatch" title="--agent-bg"><i style="background:var(--agent-bg)"></i><code>agent-bg</code></span><span class="swatch" title="--ws-tile-bg"><i style="background:var(--ws-tile-bg)"></i><code>ws-tile-bg</code></span></div>
+        <div class="mini-card">
+          <div class="card-top"><span class="key">PA-12</span><span class="tag">feature</span><span class="prio-bars"><svg aria-hidden="true"><use href="#p-high"/></svg></span></div>
+          <span class="card-title">Let discount codes stack with gift cards</span>
+          <div class="flags"><span class="badge accent"><svg class="i"><use href="#i-pause"/></svg>Waiting on a decision</span><span class="badge warning"><svg class="i"><use href="#i-clock"/></svg>Summary behind</span></div>
+          <div class="card-foot"><span class="assignees" title="Assignees: impl-1, lead"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 agent">I1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-1</span></span><span class="assignee"><span class="av av-20 person">L</span><span class="h">lead</span></span></span><span class="ago">4m</span></div>
+        </div>
+        <div class="mini-row"><button class="btn sm primary" type="button">Approve</button><button class="btn sm" type="button">Reject</button><span class="count on">2</span><span class="ws-tile sm">PA</span></div>
+        <div class="mini-row shapes"><svg class="shape c-backlog"><use href="#s-backlog"/></svg><svg class="shape c-ready"><use href="#s-ready"/></svg><svg class="shape c-active"><use href="#s-active"/></svg><svg class="shape c-review"><use href="#s-review"/></svg><svg class="shape c-done"><use href="#s-done"/></svg><svg class="shape c-closed"><use href="#s-closed"/></svg><span class="badge success"><svg class="i"><use href="#i-check"/></svg>answered</span><span class="badge danger">refused</span></div>
+      </div>
+      <div class="pal pal-a t-dark" aria-label="Palette A · Porcelain, dark">
+        <div class="pal-head"><b>A · Porcelain</b><span>Dark</span></div>
+        <div class="swatches"><span class="swatch" title="--bg"><i style="background:var(--bg)"></i><code>bg</code></span><span class="swatch" title="--surface"><i style="background:var(--surface)"></i><code>surface</code></span><span class="swatch" title="--well"><i style="background:var(--well)"></i><code>well</code></span><span class="swatch" title="--border"><i style="background:var(--border)"></i><code>border</code></span><span class="swatch" title="--border-strong"><i style="background:var(--border-strong)"></i><code>border-strong</code></span><span class="swatch" title="--text"><i style="background:var(--text)"></i><code>text</code></span><span class="swatch" title="--text-muted"><i style="background:var(--text-muted)"></i><code>text-muted</code></span><span class="swatch" title="--accent"><i style="background:var(--accent)"></i><code>accent</code></span><span class="swatch" title="--accent-fill"><i style="background:var(--accent-fill)"></i><code>accent-fill</code></span><span class="swatch" title="--accent-bg"><i style="background:var(--accent-bg)"></i><code>accent-bg</code></span><span class="swatch" title="--success"><i style="background:var(--success)"></i><code>success</code></span><span class="swatch" title="--warning"><i style="background:var(--warning)"></i><code>warning</code></span><span class="swatch" title="--danger"><i style="background:var(--danger)"></i><code>danger</code></span><span class="swatch" title="--person-bg"><i style="background:var(--person-bg)"></i><code>person-bg</code></span><span class="swatch" title="--agent-bg"><i style="background:var(--agent-bg)"></i><code>agent-bg</code></span><span class="swatch" title="--ws-tile-bg"><i style="background:var(--ws-tile-bg)"></i><code>ws-tile-bg</code></span></div>
+        <div class="mini-card">
+          <div class="card-top"><span class="key">PA-12</span><span class="tag">feature</span><span class="prio-bars"><svg aria-hidden="true"><use href="#p-high"/></svg></span></div>
+          <span class="card-title">Let discount codes stack with gift cards</span>
+          <div class="flags"><span class="badge accent"><svg class="i"><use href="#i-pause"/></svg>Waiting on a decision</span><span class="badge warning"><svg class="i"><use href="#i-clock"/></svg>Summary behind</span></div>
+          <div class="card-foot"><span class="assignees" title="Assignees: impl-1, lead"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 agent">I1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-1</span></span><span class="assignee"><span class="av av-20 person">L</span><span class="h">lead</span></span></span><span class="ago">4m</span></div>
+        </div>
+        <div class="mini-row"><button class="btn sm primary" type="button">Approve</button><button class="btn sm" type="button">Reject</button><span class="count on">2</span><span class="ws-tile sm">PA</span></div>
+        <div class="mini-row shapes"><svg class="shape c-backlog"><use href="#s-backlog"/></svg><svg class="shape c-ready"><use href="#s-ready"/></svg><svg class="shape c-active"><use href="#s-active"/></svg><svg class="shape c-review"><use href="#s-review"/></svg><svg class="shape c-done"><use href="#s-done"/></svg><svg class="shape c-closed"><use href="#s-closed"/></svg><span class="badge success"><svg class="i"><use href="#i-check"/></svg>answered</span><span class="badge danger">refused</span></div>
+      </div>
+      <div class="pal pal-b t-dark" aria-label="Palette B · Graphite, dark">
+        <div class="pal-head"><b>B · Graphite</b><span>Dark</span></div>
+        <div class="swatches"><span class="swatch" title="--bg"><i style="background:var(--bg)"></i><code>bg</code></span><span class="swatch" title="--surface"><i style="background:var(--surface)"></i><code>surface</code></span><span class="swatch" title="--well"><i style="background:var(--well)"></i><code>well</code></span><span class="swatch" title="--border"><i style="background:var(--border)"></i><code>border</code></span><span class="swatch" title="--border-strong"><i style="background:var(--border-strong)"></i><code>border-strong</code></span><span class="swatch" title="--text"><i style="background:var(--text)"></i><code>text</code></span><span class="swatch" title="--text-muted"><i style="background:var(--text-muted)"></i><code>text-muted</code></span><span class="swatch" title="--accent"><i style="background:var(--accent)"></i><code>accent</code></span><span class="swatch" title="--accent-fill"><i style="background:var(--accent-fill)"></i><code>accent-fill</code></span><span class="swatch" title="--accent-bg"><i style="background:var(--accent-bg)"></i><code>accent-bg</code></span><span class="swatch" title="--success"><i style="background:var(--success)"></i><code>success</code></span><span class="swatch" title="--warning"><i style="background:var(--warning)"></i><code>warning</code></span><span class="swatch" title="--danger"><i style="background:var(--danger)"></i><code>danger</code></span><span class="swatch" title="--person-bg"><i style="background:var(--person-bg)"></i><code>person-bg</code></span><span class="swatch" title="--agent-bg"><i style="background:var(--agent-bg)"></i><code>agent-bg</code></span><span class="swatch" title="--ws-tile-bg"><i style="background:var(--ws-tile-bg)"></i><code>ws-tile-bg</code></span></div>
+        <div class="mini-card">
+          <div class="card-top"><span class="key">PA-12</span><span class="tag">feature</span><span class="prio-bars"><svg aria-hidden="true"><use href="#p-high"/></svg></span></div>
+          <span class="card-title">Let discount codes stack with gift cards</span>
+          <div class="flags"><span class="badge accent"><svg class="i"><use href="#i-pause"/></svg>Waiting on a decision</span><span class="badge warning"><svg class="i"><use href="#i-clock"/></svg>Summary behind</span></div>
+          <div class="card-foot"><span class="assignees" title="Assignees: impl-1, lead"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 agent">I1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-1</span></span><span class="assignee"><span class="av av-20 person">L</span><span class="h">lead</span></span></span><span class="ago">4m</span></div>
+        </div>
+        <div class="mini-row"><button class="btn sm primary" type="button">Approve</button><button class="btn sm" type="button">Reject</button><span class="count on">2</span><span class="ws-tile sm">PA</span></div>
+        <div class="mini-row shapes"><svg class="shape c-backlog"><use href="#s-backlog"/></svg><svg class="shape c-ready"><use href="#s-ready"/></svg><svg class="shape c-active"><use href="#s-active"/></svg><svg class="shape c-review"><use href="#s-review"/></svg><svg class="shape c-done"><use href="#s-done"/></svg><svg class="shape c-closed"><use href="#s-closed"/></svg><span class="badge success"><svg class="i"><use href="#i-check"/></svg>answered</span><span class="badge danger">refused</span></div>
+      </div>
+      <div class="pal pal-c t-dark" aria-label="Palette C · Slate, dark">
+        <div class="pal-head"><b>C · Slate</b><span>Dark</span></div>
+        <div class="swatches"><span class="swatch" title="--bg"><i style="background:var(--bg)"></i><code>bg</code></span><span class="swatch" title="--surface"><i style="background:var(--surface)"></i><code>surface</code></span><span class="swatch" title="--well"><i style="background:var(--well)"></i><code>well</code></span><span class="swatch" title="--border"><i style="background:var(--border)"></i><code>border</code></span><span class="swatch" title="--border-strong"><i style="background:var(--border-strong)"></i><code>border-strong</code></span><span class="swatch" title="--text"><i style="background:var(--text)"></i><code>text</code></span><span class="swatch" title="--text-muted"><i style="background:var(--text-muted)"></i><code>text-muted</code></span><span class="swatch" title="--accent"><i style="background:var(--accent)"></i><code>accent</code></span><span class="swatch" title="--accent-fill"><i style="background:var(--accent-fill)"></i><code>accent-fill</code></span><span class="swatch" title="--accent-bg"><i style="background:var(--accent-bg)"></i><code>accent-bg</code></span><span class="swatch" title="--success"><i style="background:var(--success)"></i><code>success</code></span><span class="swatch" title="--warning"><i style="background:var(--warning)"></i><code>warning</code></span><span class="swatch" title="--danger"><i style="background:var(--danger)"></i><code>danger</code></span><span class="swatch" title="--person-bg"><i style="background:var(--person-bg)"></i><code>person-bg</code></span><span class="swatch" title="--agent-bg"><i style="background:var(--agent-bg)"></i><code>agent-bg</code></span><span class="swatch" title="--ws-tile-bg"><i style="background:var(--ws-tile-bg)"></i><code>ws-tile-bg</code></span></div>
+        <div class="mini-card">
+          <div class="card-top"><span class="key">PA-12</span><span class="tag">feature</span><span class="prio-bars"><svg aria-hidden="true"><use href="#p-high"/></svg></span></div>
+          <span class="card-title">Let discount codes stack with gift cards</span>
+          <div class="flags"><span class="badge accent"><svg class="i"><use href="#i-pause"/></svg>Waiting on a decision</span><span class="badge warning"><svg class="i"><use href="#i-clock"/></svg>Summary behind</span></div>
+          <div class="card-foot"><span class="assignees" title="Assignees: impl-1, lead"><span class="sr-only">Assigned to </span><span class="assignee"><span class="av av-20 agent">I1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-1</span></span><span class="assignee"><span class="av av-20 person">L</span><span class="h">lead</span></span></span><span class="ago">4m</span></div>
+        </div>
+        <div class="mini-row"><button class="btn sm primary" type="button">Approve</button><button class="btn sm" type="button">Reject</button><span class="count on">2</span><span class="ws-tile sm">PA</span></div>
+        <div class="mini-row shapes"><svg class="shape c-backlog"><use href="#s-backlog"/></svg><svg class="shape c-ready"><use href="#s-ready"/></svg><svg class="shape c-active"><use href="#s-active"/></svg><svg class="shape c-review"><use href="#s-review"/></svg><svg class="shape c-done"><use href="#s-done"/></svg><svg class="shape c-closed"><use href="#s-closed"/></svg><span class="badge success"><svg class="i"><use href="#i-check"/></svg>answered</span><span class="badge danger">refused</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="h-notes">
+    <h2 id="h-notes">Palette notes</h2>
+    <p class="lead">What each palette changes from warm and why, and its contrast in both themes. Text needs 4.5:1; a field’s edge, the focus ring and a state’s shape need 3:1 against what they sit on. One script measures warm, A, B and C alike: 73 pairs in each theme, every one at or above its need. The mixes have their own notes and script, after C.</p>
+    <h3>The range, measured</h3>
+    <p class="muted" style="max-width:86ch">How far each palette’s eleven neutrals sit from its neighbour’s, as the mean OKLCH difference (ΔE): about 0.02 is the smallest step most eyes see in one colour side by side, and over a whole page smaller steps add up. Each step is about the same size, so the range runs evenly from warm to cool.</p>
+    <div class="tbl-wrap" style="max-width:720px"><table class="pairs">
+      <thead><tr><th>Step</th><th>What changes</th><th class="r">Light</th><th class="r">Dark</th></tr></thead>
+      <tbody>
+        <tr><td>Warm to A</td><td>Half the tint, the same hue</td><td class="r">0.014</td><td class="r">0.014</td></tr>
+        <tr><td>A to B</td><td>No tint</td><td class="r">0.011</td><td class="r">0.011</td></tr>
+        <tr><td>B to C</td><td>Calm’s cool tint</td><td class="r">0.010</td><td class="r">0.011</td></tr>
+        <tr><td>Warm to C</td><td>The whole range</td><td class="r">0.025</td><td class="r">0.027</td></tr>
+      </tbody>
+    </table></div>
+    <p class="muted" style="margin-top:10px;max-width:86ch">Mean chroma of the neutrals, light / dark: warm 0.015 / 0.014, A 0.008 / 0.008, B 0 / 0, C 0.009 / 0.008 (at a cool hue).</p>
+    <div class="notes-grid">
+      <article class="pal-notes" id="notes-warm" aria-labelledby="h-notes-warm">
+        <h3 id="h-notes-warm">Warm as drawn (the reference)</h3>
+        <p class="muted">Warm’s recovered original. Sand and charcoal neutrals with a yellow cast in light and a brown cast in dark, a teal accent, and a teal fill in dark bright enough to read as a light. The workspace tile is a saturated red.</p>
+        <div class="tbl-wrap"><table class="pairs">
+          <thead><tr><th>Pair</th><th>Where</th><th class="r">Needs</th><th class="r">Light</th><th class="r">Dark</th></tr></thead>
+          <tbody>
+            <tr><td><code>--text</code> on <code>--surface</code></td><td>Body text</td><td class="r">4.5:1</td><td class="r">15.0:1</td><td class="r">14.3:1</td></tr>
+            <tr><td><code>--text</code> on <code>--bg</code></td><td>Text on the page</td><td class="r">4.5:1</td><td class="r">13.8:1</td><td class="r">15.5:1</td></tr>
+            <tr><td><code>--text-muted</code> on <code>--surface</code></td><td>Muted text</td><td class="r">4.5:1</td><td class="r">7.0:1</td><td class="r">8.7:1</td></tr>
+            <tr><td><code>--text-muted</code> on <code>--well</code></td><td>Muted text in a column</td><td class="r">4.5:1</td><td class="r">6.1:1</td><td class="r">7.9:1</td></tr>
+            <tr><td><code>--text-faint</code> on <code>--surface</code></td><td>Faint text (ages, hints)</td><td class="r">4.5:1</td><td class="r">5.6:1</td><td class="r">6.3:1</td></tr>
+            <tr><td><code>--text-faint</code> on <code>--well</code></td><td>Faint text in a column</td><td class="r">4.5:1</td><td class="r">4.8:1</td><td class="r">5.8:1</td></tr>
+            <tr><td><code>--placeholder</code> on <code>--surface</code></td><td>A field’s example</td><td class="r">4.5:1</td><td class="r">4.8:1</td><td class="r">4.6:1</td></tr>
+            <tr><td><code>--accent</code> on <code>--surface</code></td><td>Links</td><td class="r">4.5:1</td><td class="r">5.4:1</td><td class="r">8.2:1</td></tr>
+            <tr><td><code>--accent-strong</code> on <code>--accent-bg</code></td><td>Tinted accent badges, chosen chips</td><td class="r">4.5:1</td><td class="r">6.7:1</td><td class="r">8.7:1</td></tr>
+            <tr><td><code>--on-accent</code> on <code>--accent-fill</code></td><td>Primary button, the filled count</td><td class="r">4.5:1</td><td class="r">5.5:1</td><td class="r">8.3:1</td></tr>
+            <tr><td><code>--danger</code> on <code>--danger-bg</code></td><td>A refusal</td><td class="r">4.5:1</td><td class="r">5.7:1</td><td class="r">7.1:1</td></tr>
+            <tr><td><code>--warning</code> on <code>--warning-bg</code></td><td>Full, summary behind, an open finding</td><td class="r">4.5:1</td><td class="r">5.6:1</td><td class="r">7.8:1</td></tr>
+            <tr><td><code>--success</code> on <code>--success-bg</code></td><td>Answered, passed</td><td class="r">4.5:1</td><td class="r">5.6:1</td><td class="r">8.0:1</td></tr>
+            <tr><td><code>--border-strong</code> on <code>--surface</code></td><td>A field’s edge</td><td class="r">3:1</td><td class="r">3.6:1</td><td class="r">3.4:1</td></tr>
+            <tr><td><code>--focus</code> on <code>--surface</code></td><td>The focus ring</td><td class="r">3:1</td><td class="r">5.0:1</td><td class="r">9.1:1</td></tr>
+            <tr><td><code>--cat-backlog</code> on <code>--surface</code></td><td>A state’s shape: backlog, closed</td><td class="r">3:1</td><td class="r">4.2:1</td><td class="r">6.3:1</td></tr>
+            <tr><td><code>--cat-ready</code> on <code>--surface</code></td><td>Ready</td><td class="r">3:1</td><td class="r">5.2:1</td><td class="r">7.4:1</td></tr>
+            <tr><td><code>--cat-active</code> on <code>--well</code></td><td>Active, on a column’s well</td><td class="r">3:1</td><td class="r">5.1:1</td><td class="r">7.0:1</td></tr>
+            <tr><td><code>--cat-review</code> on <code>--surface</code></td><td>Review</td><td class="r">3:1</td><td class="r">5.4:1</td><td class="r">7.9:1</td></tr>
+            <tr><td><code>--cat-done</code> on <code>--surface</code></td><td>Done</td><td class="r">3:1</td><td class="r">6.3:1</td><td class="r">9.6:1</td></tr>
+            <tr><td><code>--person-fg</code> on <code>--person-bg</code></td><td>A person’s initial</td><td class="r">4.5:1</td><td class="r">6.5:1</td><td class="r">8.4:1</td></tr>
+            <tr><td><code>--agent-fg</code> on <code>--agent-bg</code></td><td>An agent’s monogram</td><td class="r">4.5:1</td><td class="r">7.1:1</td><td class="r">8.3:1</td></tr>
+            <tr><td><code>--ws-tile-fg</code> on <code>--ws-tile-bg</code></td><td>A workspace tile’s key</td><td class="r">4.5:1</td><td class="r">5.2:1</td><td class="r">5.2:1</td></tr>
+          </tbody>
+        </table></div>
+      </article>
+      <article class="pal-notes" id="notes-a" aria-labelledby="h-notes-a">
+        <h3 id="h-notes-a">Palette A: Porcelain</h3>
+        <ul class="quiet-list muted" style="margin-bottom:16px">
+          <li>Slightly cooler than warm: warm with half its tint. Every grey keeps warm’s own hue (OKLCH 68 to 85) at about half of warm’s chroma and at warm’s lightness steps, so the page is a soft warm white rather than sand, text and lines are warm greys rather than brown, and dark is a warm charcoal.</li>
+          <li>Warm’s teal stays. In dark its fill is a deep teal with white on it, not a bright mint, so New ticket, the Decide count and the mark are not lights; a column’s well sits between the page and its cards, so a card is the lighter thing in its column.</li>
+          <li>States, tones and avatars keep warm’s hues at lower chroma. Success is a clean green rather than olive. The workspace tile is a warm graphite: every workspace has the same tile, so it names the workspace and carries no colour of its own.</li>
+        </ul>
+        <div class="tbl-wrap"><table class="pairs">
+          <thead><tr><th>Pair</th><th>Where</th><th class="r">Needs</th><th class="r">Light</th><th class="r">Dark</th></tr></thead>
+          <tbody>
+            <tr><td><code>--text</code> on <code>--surface</code></td><td>Body text</td><td class="r">4.5:1</td><td class="r">15.9:1</td><td class="r">13.9:1</td></tr>
+            <tr><td><code>--text</code> on <code>--bg</code></td><td>Text on the page</td><td class="r">4.5:1</td><td class="r">14.8:1</td><td class="r">15.5:1</td></tr>
+            <tr><td><code>--text-muted</code> on <code>--surface</code></td><td>Muted text</td><td class="r">4.5:1</td><td class="r">7.4:1</td><td class="r">8.7:1</td></tr>
+            <tr><td><code>--text-muted</code> on <code>--well</code></td><td>Muted text in a column</td><td class="r">4.5:1</td><td class="r">6.5:1</td><td class="r">9.2:1</td></tr>
+            <tr><td><code>--text-faint</code> on <code>--surface</code></td><td>Faint text (ages, hints)</td><td class="r">4.5:1</td><td class="r">6.0:1</td><td class="r">6.3:1</td></tr>
+            <tr><td><code>--text-faint</code> on <code>--well</code></td><td>Faint text in a column</td><td class="r">4.5:1</td><td class="r">5.2:1</td><td class="r">6.7:1</td></tr>
+            <tr><td><code>--placeholder</code> on <code>--surface</code></td><td>A field’s example</td><td class="r">4.5:1</td><td class="r">5.1:1</td><td class="r">4.8:1</td></tr>
+            <tr><td><code>--accent</code> on <code>--surface</code></td><td>Links</td><td class="r">4.5:1</td><td class="r">5.4:1</td><td class="r">7.9:1</td></tr>
+            <tr><td><code>--accent-strong</code> on <code>--accent-bg</code></td><td>Tinted accent badges, chosen chips</td><td class="r">4.5:1</td><td class="r">6.7:1</td><td class="r">9.0:1</td></tr>
+            <tr><td><code>--on-accent</code> on <code>--accent-fill</code></td><td>Primary button, the filled count</td><td class="r">4.5:1</td><td class="r">5.4:1</td><td class="r">5.2:1</td></tr>
+            <tr><td><code>--danger</code> on <code>--danger-bg</code></td><td>A refusal</td><td class="r">4.5:1</td><td class="r">5.6:1</td><td class="r">6.5:1</td></tr>
+            <tr><td><code>--warning</code> on <code>--warning-bg</code></td><td>Full, summary behind, an open finding</td><td class="r">4.5:1</td><td class="r">5.6:1</td><td class="r">7.9:1</td></tr>
+            <tr><td><code>--success</code> on <code>--success-bg</code></td><td>Answered, passed</td><td class="r">4.5:1</td><td class="r">5.5:1</td><td class="r">7.7:1</td></tr>
+            <tr><td><code>--border-strong</code> on <code>--surface</code></td><td>A field’s edge</td><td class="r">3:1</td><td class="r">3.8:1</td><td class="r">3.5:1</td></tr>
+            <tr><td><code>--focus</code> on <code>--surface</code></td><td>The focus ring</td><td class="r">3:1</td><td class="r">4.9:1</td><td class="r">8.5:1</td></tr>
+            <tr><td><code>--accent</code> on <code>--surface-3</code></td><td>The Send bar’s progress rule on its track</td><td class="r">3:1</td><td class="r">4.3:1</td><td class="r">6.3:1</td></tr>
+            <tr><td><code>--cat-backlog</code> on <code>--surface</code></td><td>A state’s shape: backlog, closed</td><td class="r">3:1</td><td class="r">4.3:1</td><td class="r">6.0:1</td></tr>
+            <tr><td><code>--cat-ready</code> on <code>--surface</code></td><td>Ready</td><td class="r">3:1</td><td class="r">5.2:1</td><td class="r">7.3:1</td></tr>
+            <tr><td><code>--cat-active</code> on <code>--well</code></td><td>Active, on a column’s well</td><td class="r">3:1</td><td class="r">5.0:1</td><td class="r">7.6:1</td></tr>
+            <tr><td><code>--cat-review</code> on <code>--surface</code></td><td>Review</td><td class="r">3:1</td><td class="r">5.4:1</td><td class="r">7.5:1</td></tr>
+            <tr><td><code>--cat-done</code> on <code>--surface</code></td><td>Done</td><td class="r">3:1</td><td class="r">6.1:1</td><td class="r">9.0:1</td></tr>
+            <tr><td><code>--text-muted</code> on <code>--border</code></td><td>A priority’s lit bars beside its unlit ones</td><td class="r">3:1</td><td class="r">5.7:1</td><td class="r">6.5:1</td></tr>
+            <tr><td><code>--person-fg</code> on <code>--person-bg</code></td><td>A person’s initial</td><td class="r">4.5:1</td><td class="r">6.1:1</td><td class="r">7.3:1</td></tr>
+            <tr><td><code>--agent-fg</code> on <code>--agent-bg</code></td><td>An agent’s monogram</td><td class="r">4.5:1</td><td class="r">7.1:1</td><td class="r">8.1:1</td></tr>
+            <tr><td><code>--ws-tile-fg</code> on <code>--ws-tile-bg</code></td><td>A workspace tile’s key</td><td class="r">4.5:1</td><td class="r">7.3:1</td><td class="r">8.6:1</td></tr>
+          </tbody>
+        </table></div>
+        <p class="muted" style="margin-top:12px">Measured by script, not by eye, rounded down. None is under its need. The closest text pairs are a primary button’s label on its fill under the pointer in dark, 4.7:1, and links on <code>--surface-2</code> and <code>--well</code> in light, 4.7:1; the closest edge is a field’s edge on <code>--surface-2</code> in dark, 3.2:1 against 3:1.</p>
+        <p class="muted">Chroma (OKLCH C) of each neutral, A beside warm, from the hex. Lightness stays within 0.02 of warm’s, except dark’s well.</p>
+        <div class="tbl-wrap"><table class="pairs">
+          <thead><tr><th>Neutral</th><th>Where</th><th class="r">Light: A / warm</th><th class="r">Dark: A / warm</th></tr></thead>
+          <tbody>
+            <tr><td><code>--bg</code></td><td>The page</td><td class="r">0.005 / 0.007</td><td class="r">0.004 / 0.008</td></tr>
+            <tr><td><code>--surface</code></td><td>Panels and cards</td><td class="r">0.002 / 0.004</td><td class="r">0.005 / 0.010</td></tr>
+            <tr><td><code>--well</code></td><td>A column’s well</td><td class="r">0.005 / 0.011</td><td class="r">0.006 / 0.012</td></tr>
+            <tr><td><code>--surface-3</code></td><td>Counts, pressed</td><td class="r">0.008 / 0.017</td><td class="r">0.006 / 0.013</td></tr>
+            <tr><td><code>--border</code></td><td>Hairlines</td><td class="r">0.009 / 0.018</td><td class="r">0.008 / 0.015</td></tr>
+            <tr><td><code>--border-strong</code></td><td>A field’s edge</td><td class="r">0.013 / 0.026</td><td class="r">0.011 / 0.022</td></tr>
+            <tr><td><code>--text</code></td><td>Text</td><td class="r">0.006 / 0.012</td><td class="r">0.005 / 0.011</td></tr>
+            <tr><td><code>--text-muted</code></td><td>Muted text</td><td class="r">0.010 / 0.019</td><td class="r">0.009 / 0.018</td></tr>
+            <tr><td><code>--text-faint</code></td><td>Faint text</td><td class="r">0.011 / 0.020</td><td class="r">0.010 / 0.020</td></tr>
+            <tr><td><code>--placeholder</code></td><td>A field’s example</td><td class="r">0.011 / 0.022</td><td class="r">0.011 / 0.020</td></tr>
+          </tbody>
+        </table></div>
+      </article>
+      <article class="pal-notes" id="notes-b" aria-labelledby="h-notes-b">
+        <h3 id="h-notes-b">Palette B: Graphite</h3>
+        <ul class="quiet-list muted">
+          <li>True neutral greys: every grey has an OKLCH chroma of 0 at warm’s own lightness steps, so light loses warm’s yellow cast and dark is a plain charcoal, neither brown nor blue-black. In dark a column’s well sits between the page and its cards, so a card lifts out of it.</li>
+          <li>Warm’s teal stays the one accent, at hue 188. In dark it is a deep fill with white on it, so the primary button, the brand mark and the Decide count sit quietly rather than glow. The focus ring is the accent, not a second colour.</li>
+          <li>Colour is kept for meaning: the states keep warm’s hues at lower chroma, the tones are a calmer red, an amber and a true green in place of warm’s olive, people stay soft peach circles beside slate agents, and the workspace tile is graphite.</li>
+          <li>In light the teal’s tint and the green’s are close: the approval call and “Needs your approval” sit 0.014 from an “answered” badge in OKLab, under the 0.02 step most eyes see (0.030 in dark). The words and icons tell them apart. Slate’s indigo keeps them 0.038 apart.</li>
+        </ul>
+        <div class="tbl-wrap"><table class="pairs">
+          <thead><tr><th>Pair</th><th>Where</th><th class="r">Needs</th><th class="r">Light</th><th class="r">Dark</th></tr></thead>
+          <tbody>
+            <tr><td><code>--text</code> on <code>--surface</code></td><td>Body text</td><td class="r">4.5:1</td><td class="r">15.7:1</td><td class="r">13.7:1</td></tr>
+            <tr><td><code>--text</code> on <code>--bg</code></td><td>Text on the page</td><td class="r">4.5:1</td><td class="r">14.2:1</td><td class="r">15.5:1</td></tr>
+            <tr><td><code>--text-muted</code> on <code>--surface</code></td><td>Muted text</td><td class="r">4.5:1</td><td class="r">7.2:1</td><td class="r">8.5:1</td></tr>
+            <tr><td><code>--text-muted</code> on <code>--well</code></td><td>Muted text in a column</td><td class="r">4.5:1</td><td class="r">6.2:1</td><td class="r">9.2:1</td></tr>
+            <tr><td><code>--text-faint</code> on <code>--surface</code></td><td>Faint text (ages, hints)</td><td class="r">4.5:1</td><td class="r">5.7:1</td><td class="r">6.3:1</td></tr>
+            <tr><td><code>--text-faint</code> on <code>--well</code></td><td>Faint text in a column</td><td class="r">4.5:1</td><td class="r">4.9:1</td><td class="r">6.8:1</td></tr>
+            <tr><td><code>--placeholder</code> on <code>--surface</code></td><td>A field’s example</td><td class="r">4.5:1</td><td class="r">4.9:1</td><td class="r">4.9:1</td></tr>
+            <tr><td><code>--accent</code> on <code>--surface</code></td><td>Links</td><td class="r">4.5:1</td><td class="r">5.6:1</td><td class="r">8.2:1</td></tr>
+            <tr><td><code>--accent-strong</code> on <code>--accent-bg</code></td><td>Tinted accent badges, chosen chips</td><td class="r">4.5:1</td><td class="r">6.9:1</td><td class="r">8.5:1</td></tr>
+            <tr><td><code>--on-accent</code> on <code>--accent-fill</code></td><td>Primary button, the filled count</td><td class="r">4.5:1</td><td class="r">5.6:1</td><td class="r">5.7:1</td></tr>
+            <tr><td><code>--danger</code> on <code>--danger-bg</code></td><td>A refusal</td><td class="r">4.5:1</td><td class="r">5.6:1</td><td class="r">6.4:1</td></tr>
+            <tr><td><code>--warning</code> on <code>--warning-bg</code></td><td>Full, summary behind, an open finding</td><td class="r">4.5:1</td><td class="r">5.2:1</td><td class="r">7.4:1</td></tr>
+            <tr><td><code>--success</code> on <code>--success-bg</code></td><td>Answered, passed</td><td class="r">4.5:1</td><td class="r">5.0:1</td><td class="r">7.1:1</td></tr>
+            <tr><td><code>--border-strong</code> on <code>--surface</code></td><td>A field’s edge</td><td class="r">3:1</td><td class="r">3.7:1</td><td class="r">3.7:1</td></tr>
+            <tr><td><code>--focus</code> on <code>--surface</code></td><td>The focus ring</td><td class="r">3:1</td><td class="r">5.6:1</td><td class="r">8.2:1</td></tr>
+            <tr><td><code>--cat-backlog</code> on <code>--surface</code></td><td>A state’s shape: backlog, closed</td><td class="r">3:1</td><td class="r">4.1:1</td><td class="r">5.9:1</td></tr>
+            <tr><td><code>--cat-ready</code> on <code>--surface</code></td><td>Ready</td><td class="r">3:1</td><td class="r">5.0:1</td><td class="r">7.1:1</td></tr>
+            <tr><td><code>--cat-active</code> on <code>--well</code></td><td>Active, on a column’s well</td><td class="r">3:1</td><td class="r">4.6:1</td><td class="r">7.8:1</td></tr>
+            <tr><td><code>--cat-review</code> on <code>--surface</code></td><td>Review</td><td class="r">3:1</td><td class="r">5.3:1</td><td class="r">7.3:1</td></tr>
+            <tr><td><code>--cat-done</code> on <code>--surface</code></td><td>Done</td><td class="r">3:1</td><td class="r">5.6:1</td><td class="r">8.3:1</td></tr>
+            <tr><td><code>--person-fg</code> on <code>--person-bg</code></td><td>A person’s initial</td><td class="r">4.5:1</td><td class="r">6.2:1</td><td class="r">7.9:1</td></tr>
+            <tr><td><code>--agent-fg</code> on <code>--agent-bg</code></td><td>An agent’s monogram</td><td class="r">4.5:1</td><td class="r">6.8:1</td><td class="r">7.9:1</td></tr>
+            <tr><td><code>--ws-tile-fg</code> on <code>--ws-tile-bg</code></td><td>A workspace tile’s key</td><td class="r">4.5:1</td><td class="r">6.4:1</td><td class="r">8.4:1</td></tr>
+          </tbody>
+        </table></div>
+        <h4>More pairs the pages draw</h4>
+        <p class="muted">A script measures the pairs the pages draw, in both themes: text on every surface it sits on, edges, the focus ring, and each state’s shape on cards, wells, pills and the page. None falls below its need. These are the closest to their need, and one that is shown but not required.</p>
+        <div class="tbl-wrap"><table class="pairs">
+          <thead><tr><th>Pair</th><th>Where</th><th class="r">Needs</th><th class="r">Light</th><th class="r">Dark</th></tr></thead>
+          <tbody>
+            <tr><td><code>--accent</code> on <code>--surface-2</code></td><td>A link on a soft fill or in a column (the lowest text pair)</td><td class="r">4.5:1</td><td class="r">4.8:1</td><td class="r">7.4:1</td></tr>
+            <tr><td><code>--text-faint</code> on <code>--surface-2</code></td><td>Faint text on a soft fill</td><td class="r">4.5:1</td><td class="r">4.9:1</td><td class="r">5.6:1</td></tr>
+            <tr><td><code>--text-muted</code> on <code>--surface-3</code></td><td>A column’s count</td><td class="r">4.5:1</td><td class="r">5.5:1</td><td class="r">6.6:1</td></tr>
+            <tr><td><code>--text-muted</code> on <code>--accent-bg</code></td><td>The approval call’s line, a chosen option’s trade-off</td><td class="r">4.5:1</td><td class="r">6.4:1</td><td class="r">6.8:1</td></tr>
+            <tr><td><code>--on-accent</code> on <code>--accent-fill-hover</code></td><td>Primary button on hover</td><td class="r">4.5:1</td><td class="r">7.8:1</td><td class="r">4.9:1</td></tr>
+            <tr><td><code>--border-strong</code> on <code>--surface-2</code></td><td>An option’s edge on hover (the lowest edge)</td><td class="r">3:1</td><td class="r">3.2:1</td><td class="r">3.3:1</td></tr>
+            <tr><td><code>--border-strong</code> on <code>--bg</code></td><td>A field’s edge on the page</td><td class="r">3:1</td><td class="r">3.4:1</td><td class="r">4.2:1</td></tr>
+            <tr><td><code>--focus</code> on <code>--accent-bg</code></td><td>The focus ring in the approval call</td><td class="r">3:1</td><td class="r">4.9:1</td><td class="r">6.5:1</td></tr>
+            <tr><td><code>--cat-backlog</code> on <code>--well</code></td><td>Backlog and closed on a column’s well</td><td class="r">3:1</td><td class="r">3.5:1</td><td class="r">6.4:1</td></tr>
+            <tr><td><code>--cat-ready</code> on <code>--well</code></td><td>Ready on a column’s well</td><td class="r">3:1</td><td class="r">4.3:1</td><td class="r">7.7:1</td></tr>
+            <tr><td><code>--accent-fill</code> on <code>--surface</code></td><td>A primary button’s fill against a card: its label names it, so no edge is required</td><td class="r">none</td><td class="r">5.6:1</td><td class="r">2.7:1</td></tr>
+          </tbody>
+        </table></div>
+        <h4>Cooler and less muddy, measured</h4>
+        <p class="muted">Each neutral in OKLCH, warm as drawn beside B: lightness (0 to 1), chroma and hue. Warm’s greys carry chroma up to 0.026 at hues 67 to 91, yellow to brown; B’s carry none, so they have no hue.</p>
+        <div class="tbl-wrap"><table class="pairs">
+          <thead><tr><th>Token</th><th class="r">Warm light</th><th class="r">B light</th><th class="r">Warm dark</th><th class="r">B dark</th></tr></thead>
+          <tbody>
+            <tr><td><code>--bg</code></td><td class="r">L 0.968 · C 0.007 · H 81</td><td class="r">L 0.967 · C 0.000 · H —</td><td class="r">L 0.207 · C 0.008 · H 67</td><td class="r">L 0.200 · C 0.000 · H —</td></tr>
+            <tr><td><code>--surface</code></td><td class="r">L 0.997 · C 0.004 · H 91</td><td class="r">L 1.000 · C 0.000 · H —</td><td class="r">L 0.238 · C 0.010 · H 67</td><td class="r">L 0.252 · C 0.000 · H —</td></tr>
+            <tr><td><code>--surface-2</code></td><td class="r">L 0.948 · C 0.011 · H 77</td><td class="r">L 0.949 · C 0.000 · H —</td><td class="r">L 0.268 · C 0.012 · H 67</td><td class="r">L 0.285 · C 0.000 · H —</td></tr>
+            <tr><td><code>--surface-3</code></td><td class="r">L 0.912 · C 0.017 · H 79</td><td class="r">L 0.913 · C 0.000 · H —</td><td class="r">L 0.312 · C 0.013 · H 72</td><td class="r">L 0.325 · C 0.000 · H —</td></tr>
+            <tr><td><code>--well</code></td><td class="r">L 0.948 · C 0.011 · H 77</td><td class="r">L 0.949 · C 0.000 · H —</td><td class="r">L 0.268 · C 0.012 · H 67</td><td class="r">L 0.222 · C 0.000 · H —</td></tr>
+            <tr><td><code>--border</code></td><td class="r">L 0.898 · C 0.018 · H 78</td><td class="r">L 0.901 · C 0.000 · H —</td><td class="r">L 0.329 · C 0.015 · H 72</td><td class="r">L 0.341 · C 0.000 · H —</td></tr>
+            <tr><td><code>--border-strong</code></td><td class="r">L 0.619 · C 0.026 · H 76</td><td class="r">L 0.610 · C 0.000 · H —</td><td class="r">L 0.551 · C 0.022 · H 72</td><td class="r">L 0.580 · C 0.000 · H —</td></tr>
+            <tr><td><code>--text</code></td><td class="r">L 0.268 · C 0.012 · H 67</td><td class="r">L 0.256 · C 0.000 · H —</td><td class="r">L 0.951 · C 0.011 · H 77</td><td class="r">L 0.949 · C 0.000 · H —</td></tr>
+            <tr><td><code>--text-muted</code></td><td class="r">L 0.461 · C 0.019 · H 73</td><td class="r">L 0.457 · C 0.000 · H —</td><td class="r">L 0.794 · C 0.018 · H 68</td><td class="r">L 0.802 · C 0.000 · H —</td></tr>
+            <tr><td><code>--text-faint</code></td><td class="r">L 0.515 · C 0.020 · H 73</td><td class="r">L 0.510 · C 0.000 · H —</td><td class="r">L 0.705 · C 0.020 · H 70</td><td class="r">L 0.715 · C 0.000 · H —</td></tr>
+            <tr><td><code>--placeholder</code></td><td class="r">L 0.551 · C 0.022 · H 72</td><td class="r">L 0.545 · C 0.000 · H —</td><td class="r">L 0.622 · C 0.020 · H 70</td><td class="r">L 0.650 · C 0.000 · H —</td></tr>
+          </tbody>
+        </table></div>
+      </article>
+      <article class="pal-notes" id="notes-c" aria-labelledby="h-notes-c">
+        <h3 id="h-notes-c">Palette C: Slate</h3>
+        <ul class="quiet-list muted" style="margin-bottom:14px">
+          <li>Warm’s depth in calm’s cool greys: the page, white cards and wells keep warm’s lightness steps at a faint blue-grey hue (about 265), the surfaces and lines at about a third to three fifths of warm’s chroma, so light has no yellow cast and dark is a cool charcoal, not blue-black. In dark a column’s well sits between the page and its cards, so a card lifts out of it.</li>
+          <li>The accent is a quiet indigo, calm’s hue at two thirds of calm’s chroma, where A and B keep warm’s teal: on blue-leaning greys it reads as a deeper note of the same material rather than a second colour. In dark its fill is mid-tone with white on it, so New ticket, the brand mark and the Decide count do not glow; the focus ring is the same indigo, not an amber.</li>
+          <li>Colour is kept for meaning, spread around the indigo at low chroma: a steel blue for ready, teal for active, plum for review and green for done, with greys for backlog and closed. Tones are a calmer red, amber and a true green; people stay soft peach circles beside slate agents; the workspace tile is a slate tint, since every workspace has the same one.</li>
+        </ul>
+        <div class="tbl-wrap"><table class="pairs">
+          <thead><tr><th>Pair</th><th>Where</th><th class="r">Needs</th><th class="r">Light</th><th class="r">Dark</th></tr></thead>
+          <tbody>
+            <tr><td><code>--text</code> on <code>--surface</code></td><td>Body text</td><td class="r">4.5:1</td><td class="r">15.7:1</td><td class="r">14.0:1</td></tr>
+            <tr><td><code>--text</code> on <code>--bg</code></td><td>Text on the page</td><td class="r">4.5:1</td><td class="r">14.3:1</td><td class="r">15.6:1</td></tr>
+            <tr><td><code>--text-muted</code> on <code>--surface</code></td><td>Muted text</td><td class="r">4.5:1</td><td class="r">7.0:1</td><td class="r">8.5:1</td></tr>
+            <tr><td><code>--text-muted</code> on <code>--well</code></td><td>Muted text in a column</td><td class="r">4.5:1</td><td class="r">6.0:1</td><td class="r">9.0:1</td></tr>
+            <tr><td><code>--text-faint</code> on <code>--surface</code></td><td>Faint text (ages, hints)</td><td class="r">4.5:1</td><td class="r">5.6:1</td><td class="r">6.2:1</td></tr>
+            <tr><td><code>--text-faint</code> on <code>--well</code></td><td>Faint text in a column</td><td class="r">4.5:1</td><td class="r">4.8:1</td><td class="r">6.5:1</td></tr>
+            <tr><td><code>--placeholder</code> on <code>--surface</code></td><td>A field’s example</td><td class="r">4.5:1</td><td class="r">4.9:1</td><td class="r">4.8:1</td></tr>
+            <tr><td><code>--accent</code> on <code>--surface</code></td><td>Links</td><td class="r">4.5:1</td><td class="r">6.4:1</td><td class="r">7.9:1</td></tr>
+            <tr><td><code>--accent-strong</code> on <code>--accent-bg</code></td><td>Tinted accent badges, chosen chips</td><td class="r">4.5:1</td><td class="r">7.6:1</td><td class="r">8.6:1</td></tr>
+            <tr><td><code>--on-accent</code> on <code>--accent-fill</code></td><td>Primary button, the filled count</td><td class="r">4.5:1</td><td class="r">6.4:1</td><td class="r">5.0:1</td></tr>
+            <tr><td><code>--danger</code> on <code>--danger-bg</code></td><td>A refusal</td><td class="r">4.5:1</td><td class="r">5.5:1</td><td class="r">6.5:1</td></tr>
+            <tr><td><code>--warning</code> on <code>--warning-bg</code></td><td>Full, summary behind, an open finding</td><td class="r">4.5:1</td><td class="r">5.4:1</td><td class="r">7.2:1</td></tr>
+            <tr><td><code>--success</code> on <code>--success-bg</code></td><td>Answered, passed</td><td class="r">4.5:1</td><td class="r">5.3:1</td><td class="r">6.9:1</td></tr>
+            <tr><td><code>--border-strong</code> on <code>--surface</code></td><td>A field’s edge</td><td class="r">3:1</td><td class="r">3.7:1</td><td class="r">3.5:1</td></tr>
+            <tr><td><code>--focus</code> on <code>--surface</code></td><td>The focus ring</td><td class="r">3:1</td><td class="r">8.6:1</td><td class="r">8.6:1</td></tr>
+            <tr><td><code>--cat-backlog</code> on <code>--surface</code></td><td>A state’s shape: backlog, closed</td><td class="r">3:1</td><td class="r">3.9:1</td><td class="r">4.8:1</td></tr>
+            <tr><td><code>--cat-ready</code> on <code>--surface</code></td><td>Ready</td><td class="r">3:1</td><td class="r">5.0:1</td><td class="r">6.8:1</td></tr>
+            <tr><td><code>--cat-active</code> on <code>--well</code></td><td>Active, on a column’s well</td><td class="r">3:1</td><td class="r">4.3:1</td><td class="r">7.7:1</td></tr>
+            <tr><td><code>--cat-review</code> on <code>--surface</code></td><td>Review</td><td class="r">3:1</td><td class="r">5.5:1</td><td class="r">6.7:1</td></tr>
+            <tr><td><code>--cat-done</code> on <code>--surface</code></td><td>Done</td><td class="r">3:1</td><td class="r">5.2:1</td><td class="r">7.3:1</td></tr>
+            <tr><td><code>--person-fg</code> on <code>--person-bg</code></td><td>A person’s initial</td><td class="r">4.5:1</td><td class="r">6.4:1</td><td class="r">8.1:1</td></tr>
+            <tr><td><code>--agent-fg</code> on <code>--agent-bg</code></td><td>An agent’s monogram</td><td class="r">4.5:1</td><td class="r">6.6:1</td><td class="r">7.9:1</td></tr>
+            <tr><td><code>--ws-tile-fg</code> on <code>--ws-tile-bg</code></td><td>A workspace tile’s key; the tile holds 1.5:1 on <code>--surface-2</code> and 1.8:1 on <code>--surface</code>, enough to keep its shape</td><td class="r">4.5:1</td><td class="r">5.5:1</td><td class="r">8.3:1</td></tr>
+          </tbody>
+        </table></div>
+        <h4>More pairs the pages draw</h4>
+        <p class="muted">A script measures the pairs the pages draw, in both themes: text on every surface it sits on, edges, the focus ring, and each state’s shape on cards, wells and pills. None falls below its need; ratios are rounded down. These are the closest to their need, and one that is shown but not required.</p>
+        <div class="tbl-wrap"><table class="pairs">
+          <thead><tr><th>Pair</th><th>Where</th><th class="r">Needs</th><th class="r">Light</th><th class="r">Dark</th></tr></thead>
+          <tbody>
+            <tr><td><code>--text-faint</code> on <code>--surface-2</code></td><td>Faint text on a soft fill (the lowest text pair in light)</td><td class="r">4.5:1</td><td class="r">4.8:1</td><td class="r">5.6:1</td></tr>
+            <tr><td><code>--placeholder</code> on <code>--surface</code></td><td>A field’s example (the lowest text pair in dark)</td><td class="r">4.5:1</td><td class="r">4.9:1</td><td class="r">4.8:1</td></tr>
+            <tr><td><code>--text-muted</code> on <code>--surface-3</code></td><td>A column’s count</td><td class="r">4.5:1</td><td class="r">5.4:1</td><td class="r">6.7:1</td></tr>
+            <tr><td><code>--text-muted</code> on <code>--accent-bg</code></td><td>The approval call’s line, a chosen option’s trade-off</td><td class="r">4.5:1</td><td class="r">6.1:1</td><td class="r">7.3:1</td></tr>
+            <tr><td><code>--accent</code> on <code>--well</code></td><td>A link in a column</td><td class="r">4.5:1</td><td class="r">5.5:1</td><td class="r">8.3:1</td></tr>
+            <tr><td><code>--accent-strong</code> on <code>--surface</code></td><td>A link under the pointer, “waits on a decision”</td><td class="r">4.5:1</td><td class="r">8.6:1</td><td class="r">10.0:1</td></tr>
+            <tr><td><code>--on-accent</code> on <code>--accent-fill-hover</code></td><td>Primary button under the pointer</td><td class="r">4.5:1</td><td class="r">8.6:1</td><td class="r">5.9:1</td></tr>
+            <tr><td><code>--border-strong</code> on <code>--well</code></td><td>An edge in a column (the lowest pair)</td><td class="r">3:1</td><td class="r">3.1:1</td><td class="r">3.7:1</td></tr>
+            <tr><td><code>--border-strong</code> on <code>--surface-2</code></td><td>An option’s edge under the pointer, the all-workspaces tile’s ring</td><td class="r">3:1</td><td class="r">3.1:1</td><td class="r">3.2:1</td></tr>
+            <tr><td><code>--border-strong</code> on <code>--bg</code></td><td>A field’s edge on the page</td><td class="r">3:1</td><td class="r">3.3:1</td><td class="r">3.9:1</td></tr>
+            <tr><td><code>--focus</code> on <code>--accent-bg</code></td><td>The focus ring in the approval call</td><td class="r">3:1</td><td class="r">7.6:1</td><td class="r">7.4:1</td></tr>
+            <tr><td><code>--cat-backlog</code> on <code>--well</code></td><td>Backlog and closed on a column’s well</td><td class="r">3:1</td><td class="r">3.4:1</td><td class="r">5.1:1</td></tr>
+            <tr><td><code>--cat-backlog</code> on <code>--surface-2</code></td><td>Backlog and closed in a state pill</td><td class="r">3:1</td><td class="r">3.4:1</td><td class="r">4.3:1</td></tr>
+            <tr><td><code>--focus</code> on <code>--accent-fill</code></td><td>The focus ring beside a primary button: it sits 2 px off the fill, on the page, so no ratio is required between them</td><td class="r">none</td><td class="r">1.3:1</td><td class="r">2.7:1</td></tr>
+          </tbody>
+        </table></div>
+        <h4>Cooler and less muddy, measured</h4>
+        <p class="muted">Each neutral in OKLCH, warm as drawn beside C: lightness (0 to 1), chroma and hue. Warm’s greys carry chroma up to 0.026 at hues 67 to 91, yellow to brown; C’s carry at most 0.017, at hues 255 to 271, a faint blue-grey, at nearly warm’s lightness, except dark’s well, which sits between the page and the cards.</p>
+        <div class="tbl-wrap"><table class="pairs">
+          <thead><tr><th>Token</th><th class="r">Warm light</th><th class="r">C light</th><th class="r">Warm dark</th><th class="r">C dark</th></tr></thead>
+          <tbody>
+            <tr><td><code>--bg</code></td><td class="r">L 0.968 · C 0.007 · H 81</td><td class="r">L 0.967 · C 0.003 · H 265</td><td class="r">L 0.207 · C 0.008 · H 67</td><td class="r">L 0.200 · C 0.004 · H 264</td></tr>
+            <tr><td><code>--surface</code></td><td class="r">L 0.997 · C 0.004 · H 91</td><td class="r">L 1.000 · C 0.000 · H —</td><td class="r">L 0.238 · C 0.010 · H 67</td><td class="r">L 0.244 · C 0.006 · H 271</td></tr>
+            <tr><td><code>--surface-2</code></td><td class="r">L 0.948 · C 0.011 · H 77</td><td class="r">L 0.949 · C 0.004 · H 271</td><td class="r">L 0.268 · C 0.012 · H 67</td><td class="r">L 0.276 · C 0.006 · H 258</td></tr>
+            <tr><td><code>--surface-3</code></td><td class="r">L 0.912 · C 0.017 · H 79</td><td class="r">L 0.915 · C 0.006 · H 265</td><td class="r">L 0.312 · C 0.013 · H 72</td><td class="r">L 0.317 · C 0.008 · H 264</td></tr>
+            <tr><td><code>--well</code></td><td class="r">L 0.948 · C 0.011 · H 77</td><td class="r">L 0.948 · C 0.005 · H 258</td><td class="r">L 0.268 · C 0.012 · H 67</td><td class="r">L 0.222 · C 0.006 · H 271</td></tr>
+            <tr><td><code>--border</code></td><td class="r">L 0.898 · C 0.018 · H 78</td><td class="r">L 0.902 · C 0.006 · H 255</td><td class="r">L 0.329 · C 0.015 · H 72</td><td class="r">L 0.335 · C 0.008 · H 256</td></tr>
+            <tr><td><code>--border-strong</code></td><td class="r">L 0.619 · C 0.026 · H 76</td><td class="r">L 0.616 · C 0.016 · H 264</td><td class="r">L 0.551 · C 0.022 · H 72</td><td class="r">L 0.565 · C 0.013 · H 264</td></tr>
+            <tr><td><code>--text</code></td><td class="r">L 0.268 · C 0.012 · H 67</td><td class="r">L 0.255 · C 0.010 · H 261</td><td class="r">L 0.951 · C 0.011 · H 77</td><td class="r">L 0.949 · C 0.004 · H 271</td></tr>
+            <tr><td><code>--text-muted</code></td><td class="r">L 0.461 · C 0.019 · H 73</td><td class="r">L 0.463 · C 0.017 · H 264</td><td class="r">L 0.794 · C 0.018 · H 68</td><td class="r">L 0.795 · C 0.010 · H 267</td></tr>
+            <tr><td><code>--text-faint</code></td><td class="r">L 0.515 · C 0.020 · H 73</td><td class="r">L 0.513 · C 0.017 · H 264</td><td class="r">L 0.705 · C 0.020 · H 70</td><td class="r">L 0.705 · C 0.012 · H 264</td></tr>
+            <tr><td><code>--placeholder</code></td><td class="r">L 0.551 · C 0.022 · H 72</td><td class="r">L 0.548 · C 0.017 · H 264</td><td class="r">L 0.622 · C 0.020 · H 70</td><td class="r">L 0.640 · C 0.012 · H 269</td></tr>
+          </tbody>
+        </table></div>
+      </article>
+    </div>
+    <h3 id="h-notes-mixes">The mixes of Slate and Graphite</h3>
+    <p class="muted" style="max-width:86ch">Slate’s and Graphite’s greys differ by less than the 0.02 step most eyes see (mean OKLab 0.010 in light, 0.011 in dark), so on screen the accent is what tells them apart. F and D each take one parent’s greys and the other’s colours, and each looks like the parent whose accent it takes; G, Steel, keeps Slate and mixes the accent itself, so it looks like neither. They are drawn side by side with both parents, grouped by accent, on <a href="mixes.html">Slate, Graphite and the mixes</a>. “On screen” below is measured on screenshots of the board, ticket, a decision and the open ticket at 1440 and the board, ticket and Decide on a phone, in both themes: the share of pixels that differ by more than that step. One script measures all five on the same 77 pairs in each theme, every pair either parent’s script checks, so a primary fill against the page is held to 3:1; every pair in all five reaches its need. Ratios are rounded down.</p>
+    <div class="notes-grid">
+      <article class="pal-notes" id="notes-d" aria-labelledby="h-notes-d">
+        <h3 id="h-notes-d">Palette D: Slate Teal</h3>
+        <ul class="quiet-list muted" style="margin-bottom:14px">
+          <li>Slate’s ground with Graphite’s colours on it. Every neutral is Slate’s, value for value: the faint blue-grey page, white cards, wells, lines and text, Slate’s shadows and backdrop, and in dark its cool charcoal.</li>
+          <li>On that ground sit Graphite’s colours: the teal accent with its deep fill under white in dark, the focus ring, the tones, the ready, active, review and done hues, and the soft peach people beside slate agents.</li>
+          <li>The workspace tile is Slate’s light slate tile, since it carries no colour of its own. Backlog and closed keep Graphite’s lightness at Slate’s faint tint, since an untinted grey reads faintly warm beside blue-greys. The agent’s light squircle is Slate’s deeper step, <code>#d5dde7</code>, as on every Slate ground: it holds its shape on a column’s well at 1.17:1, where Graphite’s lighter step measures 1.07:1.</li>
+          <li><b>On screen it matches Graphite</b>, with Slate’s light tile: 0.2% of pixels differ from Graphite by more than the step in light and 0.1% in dark, against 6.7% and 6.8% from Slate. Slate’s blue-greys are in the values but sit under the step from Graphite’s.</li>
+          <li>As in Graphite, the approval tint and the answered tint are close in light (0.014; 0.030 in dark); the words and icons tell them apart.</li>
+        </ul>
+        <div class="tbl-wrap"><table class="pairs">
+          <thead><tr><th>Pair</th><th>Where</th><th class="r">Needs</th><th class="r">Light</th><th class="r">Dark</th></tr></thead>
+          <tbody>
+            <tr><td><code>--text</code> on <code>--surface</code></td><td>Body text</td><td class="r">4.5:1</td><td class="r">15.7:1</td><td class="r">14.0:1</td></tr>
+            <tr><td><code>--text-faint</code> on <code>--well</code></td><td>Faint text in a column</td><td class="r">4.5:1</td><td class="r">4.8:1</td><td class="r">6.5:1</td></tr>
+            <tr><td><code>--placeholder</code> on <code>--surface</code></td><td>A field’s example</td><td class="r">4.5:1</td><td class="r">4.9:1</td><td class="r">4.8:1</td></tr>
+            <tr><td><code>--accent</code> on <code>--well</code></td><td>A link in a column (the lowest text pair, in light)</td><td class="r">4.5:1</td><td class="r">4.8:1</td><td class="r">8.9:1</td></tr>
+            <tr><td><code>--accent-strong</code> on <code>--accent-bg</code></td><td>Tinted accent badges, chosen chips</td><td class="r">4.5:1</td><td class="r">6.9:1</td><td class="r">8.5:1</td></tr>
+            <tr><td><code>--on-accent</code> on <code>--accent-fill</code></td><td>Primary button, the filled count</td><td class="r">4.5:1</td><td class="r">5.6:1</td><td class="r">5.7:1</td></tr>
+            <tr><td><code>--accent-fill</code> on <code>--bg</code></td><td>The primary fill against the page (the lowest pair, in dark)</td><td class="r">3:1</td><td class="r">5.0:1</td><td class="r">3.1:1</td></tr>
+            <tr><td><code>--border-strong</code> on <code>--well</code></td><td>An edge in a column</td><td class="r">3:1</td><td class="r">3.1:1</td><td class="r">3.7:1</td></tr>
+            <tr><td><code>--focus</code> on <code>--well</code></td><td>The focus ring in a column</td><td class="r">3:1</td><td class="r">4.8:1</td><td class="r">8.9:1</td></tr>
+            <tr><td><code>--cat-backlog</code> on <code>--well</code></td><td>Backlog and closed on a column’s well</td><td class="r">3:1</td><td class="r">3.5:1</td><td class="r">6.4:1</td></tr>
+            <tr><td><code>--cat-active</code> on <code>--well</code></td><td>Active on a column’s well</td><td class="r">3:1</td><td class="r">4.6:1</td><td class="r">7.8:1</td></tr>
+            <tr><td><code>--person-fg</code> on <code>--person-bg</code></td><td>A person’s initial</td><td class="r">4.5:1</td><td class="r">6.2:1</td><td class="r">7.9:1</td></tr>
+            <tr><td><code>--agent-fg</code> on <code>--agent-bg</code></td><td>An agent’s monogram</td><td class="r">4.5:1</td><td class="r">6.1:1</td><td class="r">7.9:1</td></tr>
+            <tr><td><code>--ws-tile-fg</code> on <code>--ws-tile-bg</code></td><td>A workspace tile’s key</td><td class="r">4.5:1</td><td class="r">5.5:1</td><td class="r">8.3:1</td></tr>
+          </tbody>
+        </table></div>
+        <p class="muted" style="margin:10px 0 0">Mean chroma of the eleven neutrals, light / dark: 0.009 / 0.008; at most 0.017 / 0.013. Hue 255 to 271, as Slate’s.</p>
+      </article>
+      <article class="pal-notes" id="notes-f" aria-labelledby="h-notes-f">
+        <h3 id="h-notes-f">Palette F: Graphite Indigo</h3>
+        <ul class="quiet-list muted" style="margin-bottom:14px">
+          <li>Graphite’s ground with Slate’s colours on it. Every neutral is Graphite’s, value for value, with no tint at all, and so are the shadows, the backdrop, the people, the agents and the workspace tile.</li>
+          <li>Everything that carries meaning is Slate’s: the quiet indigo accent with its mid-tone fill under white in dark, its focus ring a step deeper, the tones, and the steel blue, teal, plum and green of ready, active, review and done, which keep the states apart from the indigo. Backlog and closed are Graphite’s plain grey, as greys on this ground.</li>
+          <li><b>On screen it matches Slate</b>, except Graphite’s dark workspace tile and the plain-grey backlog and closed marks: 0.2% of pixels differ from Slate by more than the step in light and 0.1% in dark, against 6.7% and 6.8% from Graphite. Graphite’s untinted greys are in the values but sit under the step from Slate’s.</li>
+        </ul>
+        <div class="tbl-wrap"><table class="pairs">
+          <thead><tr><th>Pair</th><th>Where</th><th class="r">Needs</th><th class="r">Light</th><th class="r">Dark</th></tr></thead>
+          <tbody>
+            <tr><td><code>--text</code> on <code>--surface</code></td><td>Body text</td><td class="r">4.5:1</td><td class="r">15.7:1</td><td class="r">13.7:1</td></tr>
+            <tr><td><code>--text-faint</code> on <code>--well</code></td><td>Faint text in a column</td><td class="r">4.5:1</td><td class="r">4.9:1</td><td class="r">6.8:1</td></tr>
+            <tr><td><code>--placeholder</code> on <code>--surface</code></td><td>A field’s example (the lowest text pair, in dark)</td><td class="r">4.5:1</td><td class="r">4.9:1</td><td class="r">4.9:1</td></tr>
+            <tr><td><code>--accent</code> on <code>--well</code></td><td>A link in a column</td><td class="r">4.5:1</td><td class="r">5.5:1</td><td class="r">8.3:1</td></tr>
+            <tr><td><code>--accent-strong</code> on <code>--accent-bg</code></td><td>Tinted accent badges, chosen chips</td><td class="r">4.5:1</td><td class="r">7.6:1</td><td class="r">8.6:1</td></tr>
+            <tr><td><code>--on-accent</code> on <code>--accent-fill</code></td><td>Primary button, the filled count</td><td class="r">4.5:1</td><td class="r">6.4:1</td><td class="r">5.0:1</td></tr>
+            <tr><td><code>--accent-fill</code> on <code>--bg</code></td><td>The primary fill against the page</td><td class="r">3:1</td><td class="r">5.8:1</td><td class="r">3.5:1</td></tr>
+            <tr><td><code>--border-strong</code> on <code>--well</code></td><td>An edge in a column (the lowest pair, in light)</td><td class="r">3:1</td><td class="r">3.2:1</td><td class="r">4.0:1</td></tr>
+            <tr><td><code>--focus</code> on <code>--well</code></td><td>The focus ring in a column</td><td class="r">3:1</td><td class="r">7.4:1</td><td class="r">9.1:1</td></tr>
+            <tr><td><code>--cat-backlog</code> on <code>--well</code></td><td>Backlog and closed on a column’s well</td><td class="r">3:1</td><td class="r">3.5:1</td><td class="r">6.4:1</td></tr>
+            <tr><td><code>--cat-active</code> on <code>--well</code></td><td>Active on a column’s well</td><td class="r">3:1</td><td class="r">4.3:1</td><td class="r">7.7:1</td></tr>
+            <tr><td><code>--person-fg</code> on <code>--person-bg</code></td><td>A person’s initial</td><td class="r">4.5:1</td><td class="r">6.2:1</td><td class="r">7.9:1</td></tr>
+            <tr><td><code>--agent-fg</code> on <code>--agent-bg</code></td><td>An agent’s monogram</td><td class="r">4.5:1</td><td class="r">6.8:1</td><td class="r">7.9:1</td></tr>
+            <tr><td><code>--ws-tile-fg</code> on <code>--ws-tile-bg</code></td><td>A workspace tile’s key</td><td class="r">4.5:1</td><td class="r">6.4:1</td><td class="r">8.4:1</td></tr>
+          </tbody>
+        </table></div>
+        <p class="muted" style="margin:10px 0 0">Mean chroma of the eleven neutrals, light / dark: 0.000 / 0.000; at most 0.000 / 0.000. No hue: every grey is untinted.</p>
+      </article>
+      <article class="pal-notes" id="notes-g" aria-labelledby="h-notes-g">
+        <h3 id="h-notes-g">Palette G: Steel</h3>
+        <ul class="quiet-list muted" style="margin-bottom:14px">
+          <li>Slate, with the accent mixed instead of the greys. Every neutral, tone, person, agent and the light slate workspace tile is Slate’s, value for value.</li>
+          <li>The accent is a steel blue at OKLCH hue 235, as far from Slate’s indigo as from Graphite’s teal in light (OKLab 0.075 and 0.073), at a chroma between theirs in light and at the teal’s in dark: text, marks, the one fill and the focus ring a step deeper, as Slate’s is. In dark its fill is mid-tone with white on it, so nothing glows.</li>
+          <li>Ready leaves the accent’s hue: Slate’s steel blue would read as the accent, so ready takes Graphite’s violet. Active stays Slate’s teal, review its plum and done its green. The closest pair of marks is the accent and active, 0.073 apart in light and 0.068 in dark, as far apart as Slate’s accent and ready (0.088 and 0.068). The approval tint and the answered tint stay apart: 0.029 in light, 0.048 in dark.</li>
+          <li><b>On screen it looks like neither parent.</b> Its accent differs from each by more than the step in 81 to 82% of the coloured pixels in light and 91 to 92% in dark, as Slate and Graphite differ from each other (83% and 92%), at about half their distance. In dark that is 6.7% of all pixels against Slate and 6.9% against Graphite, about as much as the two differ (7.0%). In light its pale tints fall between the parents’ and under the step from each, so 1.5% and 1.7%, against the parents’ 6.9%; the approval call’s tint keeps its hue between theirs (OKLCH 236, where Slate’s is 273 and Graphite’s 189).</li>
+        </ul>
+        <div class="tbl-wrap"><table class="pairs">
+          <thead><tr><th>Pair</th><th>Where</th><th class="r">Needs</th><th class="r">Light</th><th class="r">Dark</th></tr></thead>
+          <tbody>
+            <tr><td><code>--text</code> on <code>--surface</code></td><td>Body text</td><td class="r">4.5:1</td><td class="r">15.7:1</td><td class="r">14.0:1</td></tr>
+            <tr><td><code>--text-faint</code> on <code>--well</code></td><td>Faint text in a column</td><td class="r">4.5:1</td><td class="r">4.8:1</td><td class="r">6.5:1</td></tr>
+            <tr><td><code>--placeholder</code> on <code>--surface</code></td><td>A field’s example (the lowest text pair, in dark)</td><td class="r">4.5:1</td><td class="r">4.9:1</td><td class="r">4.8:1</td></tr>
+            <tr><td><code>--accent</code> on <code>--well</code></td><td>A link in a column</td><td class="r">4.5:1</td><td class="r">5.2:1</td><td class="r">8.7:1</td></tr>
+            <tr><td><code>--accent-strong</code> on <code>--accent-bg</code></td><td>Tinted accent badges, chosen chips</td><td class="r">4.5:1</td><td class="r">7.3:1</td><td class="r">8.6:1</td></tr>
+            <tr><td><code>--on-accent</code> on <code>--accent-fill</code></td><td>Primary button, the filled count</td><td class="r">4.5:1</td><td class="r">6.1:1</td><td class="r">5.4:1</td></tr>
+            <tr><td><code>--accent-fill</code> on <code>--bg</code></td><td>The primary fill against the page</td><td class="r">3:1</td><td class="r">5.5:1</td><td class="r">3.3:1</td></tr>
+            <tr><td><code>--border-strong</code> on <code>--well</code></td><td>An edge in a column (the lowest pair, in light)</td><td class="r">3:1</td><td class="r">3.1:1</td><td class="r">3.7:1</td></tr>
+            <tr><td><code>--focus</code> on <code>--well</code></td><td>The focus ring in a column</td><td class="r">3:1</td><td class="r">7.2:1</td><td class="r">9.3:1</td></tr>
+            <tr><td><code>--cat-backlog</code> on <code>--well</code></td><td>Backlog and closed on a column’s well</td><td class="r">3:1</td><td class="r">3.4:1</td><td class="r">5.1:1</td></tr>
+            <tr><td><code>--cat-ready</code> on <code>--well</code></td><td>Ready on a column’s well</td><td class="r">3:1</td><td class="r">4.6:1</td><td class="r">7.8:1</td></tr>
+            <tr><td><code>--cat-active</code> on <code>--well</code></td><td>Active on a column’s well</td><td class="r">3:1</td><td class="r">4.3:1</td><td class="r">7.7:1</td></tr>
+            <tr><td><code>--person-fg</code> on <code>--person-bg</code></td><td>A person’s initial</td><td class="r">4.5:1</td><td class="r">6.4:1</td><td class="r">8.1:1</td></tr>
+            <tr><td><code>--agent-fg</code> on <code>--agent-bg</code></td><td>An agent’s monogram</td><td class="r">4.5:1</td><td class="r">6.6:1</td><td class="r">7.9:1</td></tr>
+            <tr><td><code>--ws-tile-fg</code> on <code>--ws-tile-bg</code></td><td>A workspace tile’s key</td><td class="r">4.5:1</td><td class="r">5.5:1</td><td class="r">8.3:1</td></tr>
+          </tbody>
+        </table></div>
+        <p class="muted" style="margin:10px 0 0">Mean chroma of the eleven neutrals, light / dark: 0.009 / 0.008; at most 0.017 / 0.013. Hue 255 to 271, as Slate’s.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="h-empty">
+    <h2 id="h-empty">Empty states</h2>
+    <p class="lead">Each says what is missing and where to go, in words, on a quiet dashed ground; none adds a second primary action.</p>
+    <div class="comp">
+      <div class="comp-row"><span class="eyebrow">A board with no tickets</span><div class="stack-col" style="max-width:640px"><div class="empty"><b>PA has no tickets yet.</b><p>Tickets move left to right through these states. Create the first one with New ticket above, or connect an agent from <a href="team.html">Team</a>.</p></div></div></div>
+      <div class="comp-row"><span class="eyebrow">A column with none</span><div><div class="col finished" style="width:240px"><header class="col-head"><svg class="shape c-closed" role="img" aria-label="closed category"><use href="#s-closed"/></svg><h3 class="col-name">wont-fix</h3><span class="count">0</span></header><div class="empty-cell">No tickets</div></div><span class="muted" style="font-size:14px">as <a href="board.html">the board</a> draws wont-fix; in lanes or a narrowed board an empty cell has no words</span></div></div>
+      <div class="comp-row"><span class="eyebrow">A ticket just made</span><div class="stack-col" style="max-width:720px">
+          <section class="panel summary" aria-label="Example: an unwritten summary" style="padding-top:0"><div class="srow"><span class="eyebrow">Goal</span><div class="v muted">Not set.</div></div><div class="srow"><span class="eyebrow">Status</span><div class="v muted">Not set.</div></div><div class="summary-foot"><svg class="i i-14"><use href="#i-user"/></svg>Summary not written yet</div></section>
+          <div class="empty"><p>No entries yet. Write the first below: a note, a status, a question, evidence, a finding or a hand-off.</p></div>
+          <div class="row wrap" style="align-items:flex-start;gap:12px"><section class="panel" style="width:320px"><div class="panel-head"><svg class="i i-14"><use href="#i-fork"/></svg><h3>Decisions</h3><span class="end"><button class="btn ghost sm" type="button"><svg class="i i-14"><use href="#i-plus"/></svg>Ask</button></span></div><p class="muted" style="margin:0;padding:12px 16px;font-size:14px">No decisions yet.</p></section><section class="panel" style="width:320px" aria-label="Example: at a glance"><a class="glance-row" href="#"><svg class="i i-14"><use href="#i-flag"/></svg>Findings<span class="v">None open</span></a><a class="glance-row" href="#"><svg class="i i-14"><use href="#i-shield"/></svg>Evidence<span class="v">None yet</span></a></section></div>
+        </div></div>
+      <div class="comp-row"><span class="eyebrow">A filter that leaves nothing</span><div class="stack-col" style="max-width:640px"><div class="empty"><p>No entries match these filters.</p></div></div></div>
+      <div class="comp-row"><span class="eyebrow">The ticket panel’s latest</span><div class="stack-col" style="max-width:420px"><section class="panel"><div class="panel-head"><svg class="i i-14"><use href="#i-clock"/></svg><h3>Latest activity</h3></div><p class="muted" style="margin:0;padding:12px 16px;font-size:14px">No entries yet.</p></section></div></div>
+      <div class="comp-row"><span class="eyebrow">An empty Decide tab</span><div class="stack-col" style="max-width:640px"><div class="empty"><b>Nothing to ratify.</b><p>When an agent answers a decision that needs a human’s sign-off, it waits here for you to confirm or override.</p><p><a href="decide.html">1 decision waits for your answer →</a></p></div><p class="muted" style="margin:0;font-size:14px">Nothing to decide, on a phone: <a href="decision-phone.html">Decide on a phone</a>, its fourth screen.</p></div></div>
+      <div class="comp-row"><span class="eyebrow">Team, nobody found</span><div class="stack-col" style="max-width:640px"><div class="empty"><b>Nobody matches.</b><div><button class="btn sm" type="button">Show everyone</button></div></div></div></div>
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="h-tokens">
+    <h2 id="h-tokens">Tokens a palette defines</h2>
+    <p class="lead">Every token below, for light and for dark, unscoped and scoped (see <code>palettes/warm.css</code>), with <code>color-scheme</code>. Names are the kit’s; NEW marks one the kit lacks.</p>
+    <div class="tbl-wrap"><table class="tokens">
+      <thead><tr><th>Group</th><th>Tokens</th></tr></thead>
+      <tbody>
+        <tr><td>Surfaces</td><td><code>--bg</code> <code>--surface</code> <code>--surface-2</code> <code>--surface-3</code> <code>--well</code></td></tr>
+        <tr><td>Lines</td><td><code>--border</code> <code>--border-strong</code></td></tr>
+        <tr><td>Text</td><td><code>--text</code> <code>--text-muted</code> <code>--text-faint</code> <code>--placeholder</code></td></tr>
+        <tr><td>Accent</td><td><code>--accent</code> <code>--accent-strong</code> <code>--accent-bg</code> <code>--accent-fill</code> <code>--accent-fill-hover</code> <code>--on-accent</code> <code>--focus</code></td></tr>
+        <tr><td>Tones</td><td><code>--danger</code> <code>--danger-bg</code> <code>--warning</code> <code>--warning-bg</code> <code>--success</code> <code>--success-bg</code></td></tr>
+        <tr><td>States</td><td><code>--cat-backlog</code> <code>--cat-ready</code> <code>--cat-active</code> <code>--cat-review</code> <code>--cat-done</code> <code>--cat-closed</code> <code>--drop</code></td></tr>
+        <tr><td>Who (NEW)</td><td><code>--person-bg</code> <code>--person-fg</code> <code>--agent-bg</code> <code>--agent-fg</code> <code>--agent-badge</code></td></tr>
+        <tr><td>Workspace (NEW)</td><td><code>--ws-tile-bg</code> <code>--ws-tile-fg</code></td></tr>
+        <tr><td>Elevation</td><td><code>--elev-1</code> <code>--elev-2</code> <code>--elev-3</code> (NEW) <code>--elev-float</code> (the quick-action button, which floats over the page: deeper in light, ringed in dark; Slate and Graphite) <code>--shadow-sm</code> <code>--shadow</code> <code>--shadow-up</code> <code>--backdrop</code></td></tr>
+        <tr><td>Images</td><td><code>--select-arrow</code>, drawn in <code>--text-muted</code>’s value</td></tr>
+        <tr><td>Theme previews</td><td><code>--preview-dark-bg</code> <code>--preview-dark-accent</code> <code>--preview-light-bg</code> <code>--preview-light-accent</code>: in the mock-ups’ palette files only. Nothing draws from them, and the app’s palettes do not carry them (ruling 5 of the look step’s plan). Each preview on <a href="account.html">Your account</a> is a scoped palette instead: it carries its palette and its theme, so it draws from that palette’s own tokens.</td></tr>
+        <tr><td>Derived in blend.css</td><td><code>--accent-edge</code> <code>--success-edge</code> <code>--warning-edge</code> <code>--danger-edge</code> and, NEW, <code>--on-accent-edge</code> <code>--appbar-bg</code> <code>--held-edge</code> <code>--row-hover</code>: mixed from the tokens above, so a palette does not set them.</td></tr>
+      </tbody>
+    </table></div>
+    <h3>Type, space and shape</h3>
+    <p class="muted" style="max-width:86ch">The same in every palette, set in <code>blend.css</code>. The kit’s radius names keep their names at new values: <code>--radius-xs</code> 6 (kit 4), <code>--radius-sm</code> 10 (6), <code>--radius</code> 12 (8), so every use of them grows.</p>
+    <div class="tbl-wrap"><table class="tokens">
+      <thead><tr><th>Group</th><th>Tokens</th></tr></thead>
+      <tbody>
+        <tr><td>Type</td><td><code>--font</code> <code>--mono</code> <code>--text-xs</code> <code>--text-sm</code> <code>--text-md</code> <code>--text-lg</code> <code>--text-xl</code> <code>--text-2xl</code> <code>--line</code> and, NEW, <code>--line-sm</code></td></tr>
+        <tr><td>Space</td><td><code>--space-1</code> to <code>--space-7</code>: 4, 8, 12, 16, 24, 32, 48</td></tr>
+        <tr><td>Shape</td><td><code>--radius-xs</code> <code>--radius-sm</code> <code>--radius</code> and, NEW, <code>--radius-lg</code> (16) <code>--radius-pill</code></td></tr>
+        <tr><td>Sizes</td><td><code>--appbar-h</code> 56 (kit 48) <code>--control-h</code> 36 (kit 32; 44 on touch) <code>--ticket-side</code> <code>--column-w</code> <code>clamp(228px, 17vw, 288px)</code> (kit 220 to 280) and, NEW, <code>--control-h-sm</code> 32 <code>--peek-w</code> 480</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="block" aria-labelledby="h-type">
+    <h2 id="h-type">Type</h2>
+    <p class="lead">Nunito Sans for everything but keys, which are JetBrains Mono. Sentence case throughout.</p>
+    <div class="type-row"><div class="spec"><b>Ticket title</b>28 / 34 · 850 · <code>--text-2xl</code></div><div style="font-size:28px;line-height:34px;font-weight:850;letter-spacing:-0.02em">Gift card codes in the order email</div></div>
+    <div class="type-row"><div class="spec"><b>Page title</b>22 / 28 · 800 · <code>--text-xl</code></div><div style="font-size:22px;line-height:28px;font-weight:800">Board</div></div>
+    <div class="type-row"><div class="spec"><b>Section, a card’s question</b>17 / 24 · 750 · <code>--text-lg</code></div><div style="font-size:17px;line-height:24px;font-weight:750">Should discount codes stack with gift cards?</div></div>
+    <div class="type-row"><div class="spec"><b>Card title</b>15 / 21 · 700</div><div style="font-size:15px;line-height:21px;font-weight:700">Let support void a gift card</div></div>
+    <div class="type-row"><div class="spec"><b>Body</b>15 / 22 · 400 · <code>--text-md</code></div><div>Built and reviewed. The HTML email masks the code; the plain-text version still shows it whole.</div></div>
+    <div class="type-row"><div class="spec"><b>Meta</b>13 / 18 · <code>--text-sm</code></div><div style="font-size:13px;line-height:18px;color:var(--text-muted)">Summary by impl-2 · 25 min ago · revision 3</div></div>
+    <div class="type-row"><div class="spec"><b>Badge, count</b>12 / 16 · 700 to 800 · <code>--text-xs</code></div><div class="row wrap"><span class="badge accent">Waiting on a decision</span><span class="count">4</span></div></div>
+    <div class="type-row"><div class="spec"><b>Key</b>JetBrains Mono 12 · 500</div><div><span class="key">PA-12</span> <span class="key">PA-D7</span></div></div>
+  </section>
+
+  <section class="block" aria-labelledby="h-shape">
+    <h2 id="h-shape">Shape and elevation</h2>
+    <div class="shapes-grid">
+      <div class="radius-box" style="border-radius:6px">6 · <code>--radius-xs</code></div>
+      <div class="radius-box" style="border-radius:10px">10 · <code>--radius-sm</code></div>
+      <div class="radius-box" style="border-radius:12px">12 · <code>--radius</code></div>
+      <div class="radius-box" style="border-radius:16px">16 · <code>--radius-lg</code></div>
+      <div class="radius-box" style="border-radius:999px;justify-content:center">pill</div>
+    </div>
+    <div class="elev-grid">
+      <div class="elev-box" style="box-shadow:var(--elev-1)"><b>--elev-1</b>a card, a button at rest</div>
+      <div class="elev-box" style="box-shadow:var(--elev-2)"><b>--elev-2</b>a card under the pointer, a menu</div>
+      <div class="elev-box" style="box-shadow:var(--elev-3)"><b>--elev-3</b>a dialog, the ticket panel</div>
+      <div class="elev-box" style="box-shadow:var(--shadow-up)"><b>--shadow-up</b>the sticky Send bar</div>
+    </div>
+    <p class="muted" style="margin-top:16px">Spacing steps of 4, 8, 12, 16, 24, 32 and 48. Controls are 36 pixels high, 32 for a small one, and 44 on a phone or a touch screen.</p>
+  </section>
+
+  <section class="block" aria-labelledby="h-comp">
+    <h2 id="h-comp">Components</h2>
+    <div class="comp">
+      <div class="comp-row"><span class="eyebrow">Buttons</span><div><button class="btn primary" type="button"><svg class="i i-14"><use href="#i-plus"/></svg>New ticket<kbd>C</kbd></button><button class="btn" type="button">Default</button><button class="btn ghost" type="button">Quiet</button><button class="btn ghost danger" type="button">Disconnect</button><button class="btn sm" type="button">Small</button><button class="btn" type="button" disabled>Not now</button></div></div>
+      <div class="comp-row"><span class="eyebrow">Badges and labels</span><div><span class="badge">feature</span><span class="badge accent"><svg class="i"><use href="#i-shield"/></svg>Needs your approval</span><span class="badge success"><svg class="i"><use href="#i-check"/></svg>answered</span><span class="badge warning"><svg class="i"><use href="#i-warning"/></svg>3/3 · full</span><span class="badge danger">refused</span><span class="badge outline">answered · waiting for ratification</span><span class="lab">gift cards</span><span class="agent-tag">Agent</span></div></div>
+      <div class="comp-row"><span class="eyebrow">Chips, tabs, counts</span><div class="stack-col"><div class="chips"><button class="chip" type="button" aria-pressed="true">All <span class="n">6</span></button><button class="chip" type="button" aria-pressed="false">Notes <span class="n">1</span></button><button class="chip" type="button" aria-pressed="false">Questions <span class="n">2</span></button></div><div class="tabs" role="tablist" aria-label="Example tabs"><button class="tab" role="tab" aria-selected="true">Answer <span class="count wait">1</span></button><button class="tab" role="tab" aria-selected="false">Ratify <span class="count wait">1</span></button><button class="tab" role="tab" aria-selected="false">Approve <span class="count">0</span></button><button class="tab" role="tab" aria-selected="false">Decided</button></div><div class="row"><span class="count on">2</span><span class="muted" style="font-size:13px">the app bar’s count, the one filled</span><span class="count wait">2</span><span class="muted" style="font-size:13px">a count inside a page</span></div></div></div>
+      <div class="comp-row"><span class="eyebrow">People and agents</span><div><span class="av av-20 person">L</span><span class="av person">L</span><span class="av av-32 person">L</span><span class="av av-40 person">L</span><span class="av av-20 agent">I1<svg class="bot"><use href="#i-agent"/></svg></span><span class="av agent">I1<svg class="bot"><use href="#i-agent"/></svg></span><span class="av av-32 agent">I1<svg class="bot"><use href="#i-agent"/></svg></span><span class="av av-40 agent">I1<svg class="bot"><use href="#i-agent"/></svg></span><span class="av av-32 agent pending">I4</span><span class="who"><span class="av av-20 agent">R1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">rev-1</span><span class="agent-tag">Agent</span></span></div></div>
+      <div class="comp-row"><span class="eyebrow">States</span><div><span class="state"><svg class="shape c-backlog"><use href="#s-backlog"/></svg>backlog</span><span class="state"><svg class="shape c-ready"><use href="#s-ready"/></svg>ready</span><span class="state"><svg class="shape c-active"><use href="#s-active"/></svg>in-progress</span><span class="state"><svg class="shape c-review"><use href="#s-review"/></svg>in-review</span><span class="state"><svg class="shape c-done"><use href="#s-done"/></svg>done</span><span class="state"><svg class="shape c-closed"><use href="#s-closed"/></svg>closed</span><span class="ws-tile">PA</span><span class="ws-chip"><span class="ws-tile sm">PB</span>reviewer</span></div></div>
+      <div class="comp-row"><span class="eyebrow">Fields</span><div><label class="search" style="width:220px"><span class="sr-only">Filter cards</span><svg class="i"><use href="#i-search"/></svg><input class="input" type="search" placeholder="Filter cards"></label><select class="select" style="width:auto" aria-label="Lanes"><option>Lanes: none</option></select><input class="input" style="width:200px" aria-label="Example" value="checkout/total.ts:88"></div></div>
+      <div class="comp-row"><span class="eyebrow">A ticket’s header, nothing waiting on you</span><div class="stack-col"><div class="t-actions" style="justify-content:flex-start"><button class="btn" type="button"><svg class="i i-14"><use href="#i-question"/></svg>Ask…</button><button class="btn" type="button"><svg class="i i-14"><use href="#i-pencil"/></svg>Edit<kbd>E</kbd></button><button class="btn primary" type="button">Move<svg class="i i-14"><use href="#i-chev-down"/></svg><kbd>M</kbd></button></div><p class="muted" style="margin:0;font-size:14px">Move is the ticket’s one primary action. While an approval waits on you, Approve is, and Move steps back (R92, F4).</p></div></div>
+      <div class="comp-row"><span class="eyebrow">The approval call</span><div class="stack-col"><section class="call" aria-label="Example approval call"><span class="call-icon" aria-hidden="true"><svg class="i"><use href="#i-shield"/></svg></span><div class="call-text"><h2>Waiting for your approval</h2><p>Approve moves it to approved; Reject, to in-review. Each asks you to confirm.</p></div><div class="call-acts"><button class="btn" type="button">Reject</button><button class="btn primary" type="button">Approve</button></div></section></div></div>
+      <div class="comp-row"><span class="eyebrow">A decision that holds the ticket</span><div class="stack-col"><p class="waits"><svg class="i i-14"><use href="#i-pause"/></svg>Moves out of this state wait on a decision.</p><div class="panel" style="max-width:360px"><div class="dec"><div class="dec-top"><a class="key" href="#">PA-D7</a><span class="badge accent"><svg class="i"><use href="#i-pause"/></svg>Blocks this ticket</span><span class="badge warning">high</span></div><p class="dec-q">Should discount codes stack with gift cards at checkout?</p><div class="dec-meta">scope · to lead · escalates Fri 17:00</div><div class="dec-row"><a class="btn sm" href="decision.html">Answer</a></div></div></div></div></div>
+      <div class="comp-row"><span class="eyebrow">Filter, open</span><div class="stack-col"><div class="popover static" role="group" aria-label="Example filter" style="max-width:340px">
+          <fieldset><legend>Type</legend><div class="checks"><label class="check"><input type="checkbox" checked><span class="box"></span><span>feature</span></label><label class="check"><input type="checkbox"><span class="box"></span><span>bug</span></label><label class="check"><input type="checkbox"><span class="box"></span><span>chore</span></label></div></fieldset>
+          <fieldset><legend>Assignee</legend><div class="checks"><label class="check"><input type="checkbox"><span class="box"></span><span>impl-1 <span class=k>(agent)</span></span></label><label class="check"><input type="checkbox" checked><span class="box"></span><span>lead</span></label><label class="check"><input type="checkbox"><span class="box"></span><span>No assignee</span></label></div></fieldset>
+          <div class="end"><span>2 filters on</span><button class="link-btn" type="button">Clear the filter</button></div>
+        </div><p class="muted" style="margin:0;font-size:14px">A check box is drawn, so it takes the palette: its edge in <code>--border-strong</code>, checked in the fill with the accent’s ring. The narrowed toolbar then reads <span class="toolbar-note" style="display:inline-flex"><span class="btn sm" style="pointer-events:none">Filter <span class="on-n">2</span></span> 4 of 16 cards match <button class="link-btn" type="button">Clear</button></span>.</p></div></div>
+      <div class="comp-row"><span class="eyebrow">Updates waiting</span><div><button class="btn sm" type="button">2 updates</button><span class="muted" style="font-size:14px">beside Live: what changed while you looked, shown when you choose</span></div></div>
+      <div class="comp-row"><span class="eyebrow">A finished column’s “…”</span><div class="stack-col"><div class="row wrap" style="align-items:flex-start;gap:16px"><div class="popover static menu" role="menu" aria-label="More for done" style="min-width:240px"><button class="menu-item" role="menuitem" type="button"><svg class="i i-14"><use href="#i-close"/></svg>Hide the cards in done</button></div><div class="col" style="width:240px"><div class="hidden-cell"><span>3 cards hidden</span><button class="link-btn" type="button" aria-label="Show the cards in done">Show</button></div></div></div></div></div>
+      <div class="comp-row"><span class="eyebrow">While a card is dragged</span><div class="stack-col"><p class="offscreen" style="margin:0;max-width:520px"><span>← also allowed: backlog</span><span>also allowed: approved, wont-fix →</span></p><div class="row wrap" style="align-items:flex-start;gap:12px"><div class="col allowed" style="width:220px"><div class="drop-hint">Drop to move here</div></div><div class="col" style="width:220px"><div class="card dragging" style="cursor:grabbing"><div class="card-top"><span class="key">PA-11</span><span class="tag">feature</span></div><span class="card-title">Apply discount codes before tax</span></div></div></div></div></div>
+      <div class="comp-row"><span class="eyebrow">A column over its limit</span><div><span class="badge danger" title="WIP limit 4"><svg class="i "><use href="#i-warning"/></svg>5/4 · over</span><span class="badge warning"><svg class="i "><use href="#i-warning"/></svg>3/3 · full</span><span class="muted" style="font-size:14px">a move into it asks a human first, on the record</span></div></div>
+      <div class="comp-row"><span class="eyebrow">The Approve confirmation</span><div class="stack-col"><div class="dialog" role="dialog" aria-label="Example: Approve PA-9?" style="max-width:440px">
+          <div class="dialog-head"><h2>Approve PA-9?</h2><button class="btn ghost btn-icon sm" type="button" aria-label="Close"><svg class="i i-14"><use href="#i-close"/></svg></button></div>
+          <div class="dialog-body"><p class="subject">Gift card codes in the order email</p><p class="from">It moves from awaiting-approval to approved.</p><p class="from">Human-only.</p></div>
+          <div class="dialog-foot"><button class="btn" type="button">Cancel</button><button class="btn primary" type="button">Approve</button></div>
+        </div><p class="muted" style="margin:0;font-size:14px">The dialog sits on the scrim, on <code>--elev-3</code>; on a phone it rises from the foot. Its one primary repeats the call’s word, so nothing else on it is filled.</p></div></div>
+      <div class="comp-row"><span class="eyebrow">The Send bar</span><div class="stack-col" style="max-width:560px">
+          <div class="sendbar rest" style="position:static;border:1px solid var(--border);border-radius:var(--radius)"><div class="send-row"><div class="send-text"><b>Nothing chosen yet.</b><span>Choose an option, or answer another way.</span></div><button class="btn" type="button" disabled>Send</button></div></div>
+          <div class="sendbar" style="position:static;border:1px solid var(--border);border-radius:var(--radius)"><div class="send-row"><div class="send-text"><b>Answer B: Code first, then gift card.</b></div><button class="btn primary" type="button">Send</button></div></div>
+          <div class="sendbar" style="position:static;border:1px solid var(--border);border-radius:var(--radius);overflow:hidden"><div class="progress" aria-hidden="true"><span style="width:60%"></span></div><div class="send-row"><div class="send-text"><b>Sending in 6 s</b><span>B: Code first, then gift card</span></div><button class="btn" type="button"><svg class="i i-14"><use href="#i-undo"/></svg>Undo</button><button class="btn primary" type="button">Send now</button></div></div>
+        </div></div>
+      <div class="comp-row"><span class="eyebrow">The timeline’s other items</span><div class="stack-col" style="max-width:720px"><ol class="feed" aria-label="Example entries">
+          <li class="feed-row"><button class="feed-btn" type="button">Show older entries</button></li>
+          <li class="entry"><span class="rail small" aria-hidden="true"></span><div class="run"><span>3 collapsed entries: 2 answered, 1 older than 14 days</span><button class="link-btn" type="button" aria-expanded="false">Expand</button></div></li>
+          <li class="entry"><span class="rail small" aria-hidden="true"></span><div class="cline"><span class="who"><span class="av av-20 agent">I1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-1</span></span><span class="etype">Question</span><span class="badge success"><svg class="i "><use href="#i-check"/></svg>answered</span><span>Which rounding does the receipt use?</span><time>Mon</time></div></li>
+          <li class="entry"><span class="rail" aria-hidden="true"><svg class="i i-14"><use href="#i-question"/></svg></span><article class="panel ecard"><div class="ehead"><span class="who"><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-2</span></span><span class="agent-tag">Agent</span><span class="etype">Question</span><span class="badge warning">open</span><time>12:40</time><button class="btn ghost sm btn-icon emenu" type="button" aria-haspopup="menu" aria-label="More for the question of 12:40"><svg class="i i-14"><use href="#i-dots"/></svg></button></div><div class="ebody"><p>Should the support inbox get the test order, or a test account?</p></div><div class="erefs"><span>to lead</span></div><div class="eacts"><button class="btn sm" type="button" aria-keyshortcuts="r">Reply</button></div></article></li>
+          <li class="entry"><span class="rail" aria-hidden="true"><svg class="i i-14"><use href="#i-fork"/></svg></span><article class="panel ecard"><div class="ehead"><span class="who"><span class="av av-20 person">L</span><span class="h">lead</span></span><span class="etype">Decision</span><span class="key">PA-D8</span><time>Fri</time><button class="btn ghost sm btn-icon emenu" type="button" aria-haspopup="menu" aria-label="More for the decision of Friday"><svg class="i i-14"><use href="#i-dots"/></svg></button></div><div class="ebody dec-entry"><p class="dec-q" style="margin:0">Should the order email show the whole gift card code, or only part of it?</p><blockquote class="quote">lead chose <b>B: Last four only.</b> The whole code stays on the account page.</blockquote></div></article></li>
+          <li class="entry"><span class="rail" aria-hidden="true"><svg class="i i-14"><use href="#i-note"/></svg></span><article class="panel ecard"><div class="ehead"><span class="who"><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-2</span></span><span class="agent-tag">Agent</span><span class="etype">Status</span><span class="badge success">verified</span><time>12:55</time><button class="btn ghost sm btn-icon emenu" type="button" aria-haspopup="menu" aria-label="More for the status of 12:55"><svg class="i i-14"><use href="#i-dots"/></svg></button></div><div class="ebody cut"><p>Masked both templates. The plain-text template now runs through the same masking helper as the HTML one, so a code is shown as its last four characters wherever an order email goes. The snapshot tests cover both, with a gift card bought as a present and one bought for the account.</p><p>The account page still shows the whole code behind a sign-in, as the decision says. Support keeps the whole code in its tool, where staff verify a caller first.</p><p>Left for a follow-up: the receipt PDF’s footer, which repeats the order number.</p></div><button class="link-btn" type="button" aria-expanded="false" style="margin-top:2px">Show all</button><div class="erefs"><span>corrects <a href="#">impl-2’s status of 12:20</a></span></div></article></li>
+          <li class="feed-row"><button class="feed-btn new" type="button">2 new entries: show</button></li>
+        </ol></div></div>
+      <div class="comp-row"><span class="eyebrow">The activity’s Filter, open</span><div class="stack-col"><div class="act-filters" role="group" aria-label="Example: filter the entries"><select class="select" aria-label="Entry state"><option>Every state</option><option>Current</option><option>Collapsed</option><option selected>Open</option><option>Resolved</option><option>Declined</option><option>Answered</option><option>Withdrawn</option><option>Superseded</option></select><select class="select" aria-label="Author"><option>Any author</option><option>By humans</option><option selected>By agents</option></select><select class="select" aria-label="Confidence"><option>Any confidence</option><option>Verified</option><option>Inferred</option><option>Assumed</option></select><button class="btn ghost sm" type="button">Clear filters</button></div></div></div>
+      <div class="comp-row"><span class="eyebrow">Menu, open below 1,100 pixels</span><div class="stack-col">
+        <div class="bar-demos">
+        <figure class="bar-demo tablet" style="margin:0" aria-label="Example: the bar at 760 pixels, Menu open on the board">
+          <header class="appbar">
+            <a class="brand" href="board.html" aria-label="Baton home"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span></a>
+            <button class="ws" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Switch workspace: PA · Project A"><span class="ws-tile">PA</span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+            <span class="spacer"></span>
+            <a class="decide-short" href="decide.html" title="1 to answer, 1 to ratify" aria-label="Decide: 2 waiting on you"><svg class="i"><use href="#i-fork"/></svg>Decide<span class="count on">2</span></a>
+            <button class="menu-btn" type="button" aria-expanded="true" aria-controls="demo-nav-tablet"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+            <nav class="navmenu" id="demo-nav-tablet" aria-label="Main (example)">
+            <a class="navmenu-item" href="board.html" aria-current="page">Board</a>
+            <a class="navmenu-item" href="team.html">Team</a>
+            <a class="navmenu-item" href="#">Config</a>
+            <div class="navmenu-sep" aria-hidden="true"></div>
+            <a class="navmenu-item" href="#">Grants</a>
+            <a class="navmenu-item" href="#">Server admin</a>
+            <div class="navmenu-sep" aria-hidden="true"></div>
+            <button class="navmenu-item" type="button" data-help-button>Keyboard shortcuts<kbd>?</kbd></button>
+            <div class="navmenu-sep" aria-hidden="true"></div>
+            <a class="navmenu-item" href="account.html"><span class="mi"><span>Your account</span><span class="mi-hint">Settings: themes, shortcuts, name and password</span></span></a>
+            <a class="navmenu-item" href="#">Personal tokens</a>
+            <button class="navmenu-item" type="button">Sign out</button>
+            </nav>
+          </header>
+          <div class="under" aria-hidden="true"><div style="font-size:22px;line-height:28px;font-weight:800">Board</div><p>PA · Project A</p></div>
+        </figure>
+        </div>
+        <p class="muted" style="margin:0;font-size:14px;max-width:760px">Below 1,100 pixels the bar keeps the mark, the switcher, Decide and Menu, each a 44-pixel target. Menu hangs its list under itself on <code>--elev-2</code>: the pages in the nav’s order, the one you are on in the nav’s neutral fill; a rule; the pages only some viewers have; Keyboard shortcuts; a rule; then the account’s items, the first saying what the account page holds, in the owner’s words “settings” and “themes”. Esc or a click elsewhere closes it, and focus goes back to Menu; it also closes when focus leaves it, so it never covers what the focus lands on (WCAG 2.4.11). With single-key shortcuts off, Keyboard shortcuts keeps its row and loses its <kbd>?</kbd>.</p>
+      </div></div>
+      <div class="comp-row"><span class="eyebrow">Menu, open on a phone</span><div class="stack-col">
+        <div class="bar-demos">
+        <figure class="bar-demo phone" style="margin:0" aria-label="Example: the bar on a phone, Menu open on the board">
+          <header class="appbar">
+            <a class="brand" href="board.html" aria-label="Baton home"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span></a>
+            <button class="ws" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Switch workspace: PA · Project A"><span class="ws-tile">PA</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+            <span class="spacer"></span>
+            <a class="decide-short" href="decide.html" title="1 to answer, 1 to ratify" aria-label="Decide: 2 waiting on you"><svg class="i"><use href="#i-fork"/></svg>Decide<span class="count on">2</span></a>
+            <button class="menu-btn" type="button" aria-expanded="true" aria-controls="demo-nav-phone"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+            <nav class="navmenu" id="demo-nav-phone" aria-label="Main (example)">
+            <a class="navmenu-item" href="board.html" aria-current="page">Board</a>
+            <a class="navmenu-item" href="team.html">Team</a>
+            <a class="navmenu-item" href="#">Config</a>
+            <div class="navmenu-sep" aria-hidden="true"></div>
+            <a class="navmenu-item" href="#">Grants</a>
+            <a class="navmenu-item" href="#">Server admin</a>
+            <div class="navmenu-sep" aria-hidden="true"></div>
+            <a class="navmenu-item" href="account.html"><span class="mi"><span>Your account</span><span class="mi-hint">Settings: themes, shortcuts, name and password</span></span></a>
+            <a class="navmenu-item" href="#">Personal tokens</a>
+            <button class="navmenu-item" type="button">Sign out</button>
+            </nav>
+          </header>
+          <div class="under" aria-hidden="true"><div style="font-size:22px;line-height:28px;font-weight:800">Board</div><p>PA · Project A</p></div>
+        </figure>
+        </div>
+        <p class="muted" style="margin:0;font-size:14px;max-width:760px">On a phone Menu shows its mark, its word kept for screen readers, and its list spans the screen under the bar, every row 44 pixels. A touch screen has no keys to list, so Keyboard shortcuts is not offered.</p>
+      </div></div>
+      <div class="comp-row"><span class="eyebrow">The workspace switcher, open</span><div class="stack-col">
+        <div class="ws-demo">
+          <button class="ws" type="button" role="combobox" aria-haspopup="listbox" aria-expanded="true" aria-controls="demo-ws-list" aria-activedescendant="demo-ws-pb" aria-label="Switch workspace: PA · Project A"><span class="ws-tile">PA</span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+          <ul class="ws-list" id="demo-ws-list" role="listbox" aria-label="Workspaces">
+            <li class="ws-opt" role="option" aria-selected="false"><span class="ws-tile all"><svg class="i"><use href="#i-grid"/></svg></span><span class="name">All workspaces</span></li>
+            <li class="ws-opt" role="option" aria-selected="true"><span class="ws-tile">PA</span><span class="name">Project A<span class="sr-only"> (PA)</span></span><svg class="i i-14"><use href="#i-check"/></svg></li>
+            <li class="ws-opt active" role="option" aria-selected="false" id="demo-ws-pb"><span class="ws-tile">PB</span><span class="name">Project B<span class="sr-only"> (PB)</span></span></li>
+            <li class="ws-opt" role="option" aria-selected="false"><span class="ws-tile">CHECKOUTV2</span><span class="name">Checkout v2<span class="sr-only"> (CHECKOUTV2)</span></span></li>
+          </ul>
+        </div>
+        <p class="muted" style="margin:0;font-size:14px;max-width:760px">A select-only list under the switcher, on <code>--elev-2</code>: All workspaces first, then each workspace’s tile and name, the names starting at one x after a column of tiles as wide as the widest key (a key stays whole), the chosen one checked and the one the arrows or the pointer are on in the neutral fill. The button keeps the focus: the arrows, Home, End and a name’s first letters move, Enter or Space chooses, Esc and Tab close it. Each row is 36 pixels with a mouse, 44 on a phone or a touch screen. On Team it sets the page’s scope; elsewhere a workspace opens its board.</p>
+      </div></div>
+      <div class="comp-row"><span class="eyebrow">Settings and toasts</span><div class="stack-col"><p class="muted" style="margin:0;font-size:14px;max-width:760px">A setting that applies at once is a radio group of cards, each with a preview in its own palette and theme; the single-key shortcuts setting is a check box drawn as a switch; what a change did is a toast at the foot of the screen, in one of three tones; a refusal is the kit’s danger notice at the top of the section it refused. All of these are drawn on <a href="account.html">Your account</a>, with a change sending, each preview in each palette, and the shortcuts help with single-key shortcuts off. While they are off, every single-key hint hides: <kbd>C</kbd> on New ticket, <kbd>E</kbd> and <kbd>M</kbd> on a ticket’s buttons, <kbd>?</kbd> in Menu and “(?)” in the help button’s name. Hints with ⌘ or Ctrl, such as <kbd>⌘</kbd> <kbd>Enter</kbd> on the composer’s Send, stay.</p></div></div>
+      <div class="comp-row"><span class="eyebrow">Rendered markdown, in a decision’s context</span><div class="stack-col" style="max-width:720px">
+        <article class="dcard" aria-label="Example: a decision’s context, rendered">
+          <section class="why" style="margin-top:0;padding-top:0;border-top:0" aria-labelledby="ex-why-h">
+            <h3 class="why-h" id="ex-why-h">Why this is asked</h3>
+            <div class="why-body">
+              <div class="prose">
+                <h2>Checkout with a gift card</h2>
+                <p>A gift card pays like cash, so it comes off the total after any discount code. The rule sits beside the discount’s, in <code>pricing/total.ts</code>.</p>
+                <h3>What changes</h3>
+                <ul>
+                  <li>The gift card field moves under the card number.</li>
+                  <li><code>applyGiftCard()</code> runs after <code>applyDiscount()</code>.</li>
+                  <li>A receipt shows only a code’s last four characters.</li>
+                </ul>
+                <pre><code>const total = applyGiftCard(applyDiscount(order, code), cards)</code></pre>
+                <blockquote><p>A gift card works like cash: it pays for an order, and is never a discount.</p></blockquote>
+                <table>
+                  <thead><tr><th data-align="right">Order</th><th data-align="right">Code</th><th data-align="right">Gift card</th><th data-align="right">Paid by card</th></tr></thead>
+                  <tbody>
+                    <tr><td data-align="right">80.00</td><td data-align="right">−10.00</td><td data-align="right">−50.00</td><td data-align="right">20.00</td></tr>
+                    <tr><td data-align="right">40.00</td><td data-align="right">−10.00</td><td data-align="right">−30.00</td><td data-align="right">0.00</td></tr>
+                  </tbody>
+                </table>
+                <p>The terms are in the <a href="#" target="_blank" rel="noopener noreferrer nofollow">checkout spec<svg class="i" aria-hidden="true"><use href="#i-open"/></svg><span class="sr-only"> (on docs.example.com; opens in a new tab)</span></a><span class="link-host" aria-hidden="true">docs.example.com</span>, and both layouts in the <a href="#" target="_blank" rel="noopener noreferrer nofollow">mock-up<svg class="i" aria-hidden="true"><use href="#i-open"/></svg><span class="sr-only"> (on 127.0.0.1:8765, only on the computer that runs it; opens in a new tab)</span></a><span class="link-host" aria-hidden="true">127.0.0.1:8765</span><span class="link-where" aria-hidden="true">only on the computer that runs it</span>.</p>
+                <p>The receipt as printed: <a href="#" target="_blank" rel="noopener noreferrer nofollow" data-image-link="">image: Receipt, gift card line<svg class="i" aria-hidden="true"><use href="#i-open"/></svg><span class="sr-only"> (on files.example.com; opens in a new tab)</span></a><span class="link-host" aria-hidden="true">files.example.com</span>. The staging checkout: <a href="#" target="_blank" rel="noopener noreferrer nofollow">http://10.0.4.12:3000/checkout<svg class="i" aria-hidden="true"><use href="#i-open"/></svg><span class="sr-only"> (only on its local network; opens in a new tab)</span></a><span class="link-where" aria-hidden="true">only on its local network</span>.</p>
+              </div>
+            </div>
+          </section>
+        </article>
+        <p class="muted" style="margin:0;font-size:14px">Drawn inside a decision card’s context box, on <code>--surface-2</code>: two heading levels in the section’s title and sub-heading roles, a paragraph and a list as body, inline code and a code block in mono, a quote as the kit’s quote, a table with its head in the table head’s role, scrolling sideways in its own box. Here code, the code block, the quote and the table’s head take <code>--surface</code>, a step apart from the box, as they take <code>--surface-2</code> on a card. A heading’s role follows its level in the text (<code>#</code> and <code>##</code> a section’s title, deeper a sub-heading), whatever element the app makes of it: the app moves a text’s headings under the page’s own (a context’s <code>#</code> becomes an <code>h3</code>). Each link shows the host parsed from its address, never from its words, then where it opens: “only on the computer that runs it” for loopback, “only on its local network” for a private range; its name says it opens in a new tab (R127 #6). An image, which never loads, is the link “▣ image:” and its words, with its host after it once. A bare address is its own words, so its host shows once, in it, and where it opens follows.</p>
+      </div></div>
+      <div class="comp-row"><span class="eyebrow">Rendered markdown, in a ticket’s text</span><div class="stack-col" style="max-width:720px">
+        <section class="panel summary" aria-label="Example: a ticket’s description, rendered and opened">
+          <div class="srow" style="border-bottom:0"><span class="eyebrow">Description</span><div class="v">
+            <div class="prose text-marks">
+              <p>Ship the <strong>masked</strong> code first, <em>then</em> the account link; <s>a second email</s> is out (<button type="button" data-decision-key="PA-D8" aria-haspopup="dialog">PA-D8</button>).</p>
+              <ul>
+                <li><span data-task="done">[x]</span>Mask the HTML email</li>
+                <li><span data-task="done">[x]</span>Mask the plain-text email</li>
+                <li><span data-task="open">[ ]</span>Send a test order to the support inbox</li>
+              </ul>
+              <ol>
+                <li>Buy a gift card as a present.</li>
+                <li>Open the order email.</li>
+                <li>Check that only the last four characters show.</li>
+              </ol>
+              <hr>
+              <table>
+                <thead><tr><th>Template</th><th data-align="center">Masked</th></tr></thead>
+                <tbody>
+                  <tr><td>HTML</td><td data-align="center">yes</td></tr>
+                  <tr><td>Plain text</td><td data-align="center">yes</td></tr>
+                </tbody>
+              </table>
+              <p>The run: <a href="#" target="_blank" rel="noopener noreferrer nofollow">https://ci.example.org/runs/9120</a>. The email as sent: <a href="#" target="_blank" rel="noopener noreferrer nofollow" data-image-link="">image: Order email, masked (files.example.com)</a>.</p>
+            </div>
+          </div></div>
+        </section>
+        <p class="muted" style="margin:0;font-size:14px">Drawn as a ticket’s description shows it once opened; an entry’s text is the same. Strong words at 800, emphasis in italics, struck words muted. A decision key is a button that opens its answer in place, in mono with the accent’s dashed underline. A check list’s marks are read-only text, never controls, drawn unlike a check box (R65), as a ticket draws them: an open one a small dashed square and a done one a tick with no box, both in <code>--text-muted</code>, never filled, so they never read as the ticket’s items, which are its real boxes. An ordered list, a rule in <code>--border</code>, and a column centred as its text asks. A link in a ticket’s text shows as it does today: it opens in a new tab, with no host after it and no mark (ruling 9 of the look step’s plan); an image keeps its host in its words, “▣ image: … (host)”.</p>
+        <section class="panel summary" aria-label="Example: a ticket’s description, compact and cut">
+          <div class="srow" style="border-bottom:0"><span class="eyebrow">Description</span><div class="v cut"><div class="txt prose compact text-marks cl6 faded">
+            <p><strong>Scope</strong></p>
+            <p>Applies to orders with at least one gift card. Gift cards sent as a present have their own email and are out of scope.</p>
+            <ul>
+              <li><span data-task="done">[x]</span>Mask the HTML email</li>
+              <li><span data-task="done">[x]</span>Mask the plain-text email</li>
+              <li><span data-task="open">[ ]</span>Send a test order to the support inbox</li>
+            </ul>
+            <p>The receipt PDF masks the code already. The support tool shows it whole, to staff who verify a caller first, and is out of scope too.</p>
+          </div><button class="more" type="button" aria-expanded="false"><svg class="i"><use href="#i-chev"/></svg>Show more</button></div></div>
+        </section>
+        <p class="muted" style="margin:0;font-size:14px">Compact, in the summary’s six lines: every block on the body’s 22-pixel line with no space between blocks, and a heading as a line of strong text at the body’s size, so the cut ends on a whole line; then the fade and Show more.</p>
+      </div></div>
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="h-adopt">
+    <h2 id="h-adopt">How the app adopts it</h2>
+    <div class="adopt">
+      <div class="callout">
+        <h3>What changes</h3>
+        <ul>
+          <li><b>Two palettes, generated from these files.</b> Slate (<code>c.css</code>) and Graphite (<code>b.css</code>) become one file each under <code>web/src/palettes/</code>, made by a script from the blend’s files, each with a dark and a light block that match <code>[data-palette][data-theme]</code> on the page or on any element that carries both, so a preview is a scoped palette. Slate also matches a page with no palette, and dark stays the theme’s default. The scoped <code>.pal-…</code> copies and the four theme-preview tokens stay in the mock-ups (the look step’s plan, section 2.1).</li>
+          <li><b>Type, space and shape.</b> Body 15/22 (kit 14/20), titles 17, 22 and 28, radii 6, 10, 12 and 16, a 56-pixel app bar (48), 36-pixel controls (32), 44 on touch, and board columns of 228 to 288 pixels (220 to 280). The kit’s radius names keep their names at the new values.</li>
+          <li><b>Fonts, self-hosted.</b> Nunito Sans (variable, weight and optical size) and JetBrains Mono as Latin woff2 files in <code>web/src/fonts</code>, each with its licence, the SIL Open Font License 1.1, and recorded in the notices (R122d). They are the app’s only fonts: nothing in the blend uses Inter, so its files and licence leave the app (ruling 6 of the look step’s plan). The mock-ups load the two from Google Fonts only to be viewed.</li>
+          <li><b>Components.</b> The kit’s <code>Who</code> draws a person as a circle and an agent as a squircle with its badge; the board’s column notices sit under the head; the in-page counts are tinted; check boxes, popovers, menus and dialogs take the shapes in Components; the progress rule and a chosen option’s ring are drawn in the accent as text.</li>
+          <li><b>Layouts.</b> Each page is checked side by side against these mock-ups (design fidelity).</li>
+        </ul>
+      </div>
+      <div class="callout">
+        <h3>What it costs</h3>
+        <ul>
+          <li><b>The one-screen budget, measured.</b> The ticket mock-up at appendix C4’s write limits (a 200-character title, goal 300, status 600, next step 300, description 2,000, a 40-character handle) at 1280 × 800: the title holds 2 lines of 34 pixels, the facts one line, goal 2 lines, status 3, next step 2 and the description 6, each with Show more. The summary ends at 690 pixels, or 780 with the approval call above it, and the side column at 528: both inside 800. The app’s <code>25-summary-first</code> and <code>36-decision-ticket</code> measure the built look again.</li>
+          <li><b>Specs that measure sizes.</b> Controls at 36 pixels, the app bar at 56 and the larger type move what the Playwright specs and the screenshot pass measure; they are re-run and the captures retaken.</li>
+          <li><b>Contrast, per palette.</b> Every pair in Palette notes, in both themes, before the owner chooses.</li>
+          <li><b>Where the blend differs from the app.</b> A full column’s badge and the approvals’ count under the column head; tinted counts inside a page; Team’s Review and approve as a default button, so Invite a person is the page’s one primary.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</main>
+</body>
+</html>

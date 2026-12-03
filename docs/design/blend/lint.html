@@ -1,0 +1,572 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lint and redaction · Blend</title>
+<script src="switcher.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Nunito+Sans:ital,opsz,wght@0,6..12,400..900;1,6..12,400..600&display=swap">
+<link rel="stylesheet" href="palettes/a.css">
+<link rel="stylesheet" href="palettes/b.css">
+<link rel="stylesheet" href="palettes/c.css">
+<link rel="stylesheet" href="palettes/d.css">
+<link rel="stylesheet" href="palettes/f.css">
+<link rel="stylesheet" href="palettes/g.css">
+<link rel="stylesheet" href="palettes/warm.css">
+<link rel="stylesheet" href="blend.css">
+<link rel="stylesheet" href="slice-4.css">
+<meta name="description" content="Slice 4's admin views in the blend, kept plain: a workspace's Lint page with its own rules, the allow-list with an agent's proposal, Baton's rules that are always on, Try a text and Scan with its hits; adding a rule and a pattern refused; Redact…'s dialog for a span and for a file, applying, done and refused; and what a redaction leaves in place.">
+<style>
+  /* ---- The mock-up's own frame, as attach.html draws it --------------------
+   * An intro, numbered views and notes under each: the system font, dashed
+   * edges; not Baton's.
+   */
+  .mock-intro, .mock-cap, .mock-notes, .state-cap { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; letter-spacing: 0; }
+  .mock-intro { margin: 0 0 28px; padding: 10px 14px 12px; border: 1px dashed var(--border-strong); border-radius: 10px; font-size: 14px; line-height: 20px; color: var(--text-muted); }
+  .mock-intro h1 { margin: 0 0 2px; font-family: inherit; font-size: 16px; line-height: 22px; font-weight: 650; letter-spacing: 0; color: var(--text); }
+  .mock-intro p { margin: 0 0 6px; }
+  .mock-intro ol { display: grid; gap: 2px; margin: 0; padding-left: 20px; }
+  .mock-intro b, .mock-notes b { color: var(--text); font-weight: 600; }
+  .mock-cap { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; font-size: 15px; line-height: 22px; font-weight: 600; color: var(--text); }
+  .vnum { display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; border: 1px dashed var(--border-strong); border-radius: 50%; font-size: 12px; font-weight: 600; color: var(--text-muted); }
+  .view + .view { margin-top: 56px; padding-top: 32px; border-top: 1px dashed var(--border-strong); }
+  .mock-notes { margin: 20px 0 0; padding: 10px 14px 12px; border: 1px dashed var(--border-strong); border-radius: 10px; font-size: 13.5px; line-height: 20px; color: var(--text-muted); }
+  .mock-notes ul { display: grid; gap: 4px; margin: 0; padding-left: 18px; }
+  .mock-notes code { font-size: 12px; }
+  .states { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 28px; align-items: start; }
+  .state-cap { margin: 0 0 8px; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--text-muted); }
+  .state-cap b { color: var(--text); }
+  @media (max-width: 899px) { .states { grid-template-columns: minmax(0, 1fr); } }
+  /* A dialog drawn in the page's flow, on the scrim, over the page. */
+  .stagebox { position: relative; display: grid; place-items: start center; padding: 28px 20px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--backdrop); }
+  .stagebox > .dialog { position: relative; }
+  @media (max-width: 699px) {
+    .stagebox { padding: 16px 0 0; place-items: end stretch; border-radius: var(--radius); }
+    .stagebox > .dialog { width: 100%; border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+  }
+
+  /* ---- The page: Team's frame (look-step-layouts.md, Grants, tokens, server
+   * admin): the title row, then each list a panel of rows, its actions small
+   * and quiet at the row's end.
+   */
+  .phead { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 12px 16px; margin-bottom: 22px; }
+  .phead h1 { font-size: 28px; line-height: 34px; margin-bottom: 4px; }
+  .phead p { margin: 0; max-width: 640px; color: var(--text-muted); }
+  .phead .acts { margin-left: auto; display: flex; gap: 8px; }
+  .lsec + .lsec { margin-top: 24px; }
+  .lsec > .lead { margin: 0 0 10px; max-width: 720px; font-size: 14px; line-height: 20px; color: var(--text-muted); }
+  .tbl { overflow: hidden; }
+  .trow { display: grid; align-items: center; gap: 16px; min-height: 56px; padding: 8px 12px 8px 16px; border-top: 1px solid var(--border); font-size: 14px; line-height: 20px; }
+  .trow.headrow { min-height: 42px; border-top: 0; background: var(--surface-2); font-size: 13px; font-weight: 750; color: var(--text-muted); }
+  .rules .trow { grid-template-columns: minmax(0, 2.2fr) minmax(0, 1.6fr) 150px 140px; }
+  .allow .trow { grid-template-columns: minmax(0, 1.6fr) 150px minmax(0, 1.6fr) 150px 140px; }
+  .hits .trow { grid-template-columns: minmax(0, 1.8fr) 130px 110px minmax(0, 1.4fr) 110px; }
+  .pat { font-family: var(--mono); font-size: 13px; font-weight: 500; color: var(--text); overflow-wrap: anywhere; }
+  .tcell { display: grid; gap: 2px; min-width: 0; }
+  .tcell .sub { font-size: 13px; line-height: 18px; color: var(--text-muted); }
+  .tcell .sub .badge { margin-left: 4px; }
+  .tmeta { font-size: 13px; line-height: 18px; color: var(--text-muted); }
+  .tacts { display: flex; justify-content: flex-end; gap: 4px; }
+  .rid { font-family: var(--mono); font-size: 12.5px; font-weight: 600; color: var(--text-muted); }
+  .panel-foot { padding: 10px 16px 12px; border-top: 1px solid var(--border); font-size: 13px; line-height: 18px; color: var(--text-muted); }
+  /* Baton's own rules: a quiet two-column list, read only. */
+  .defaults { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px; margin: 0; padding: 8px 16px 12px; }
+  .defaults > div { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 14px; line-height: 20px; }
+  .defaults dt { font-family: var(--mono); font-size: 13px; font-weight: 500; }
+  .defaults dd { margin: 0; color: var(--text-muted); }
+  /* Try a text, and Scan. */
+  .try { display: grid; gap: 12px; padding: 14px 16px 16px; }
+  .try .textarea { min-height: 76px; }
+  .try-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+  .try-acts .hint { font-size: 13px; color: var(--text-muted); }
+  .matches { display: grid; gap: 0; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-sm); list-style: none; }
+  .matches li { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 4px 12px; padding: 9px 12px; border-top: 1px solid var(--border); font-size: 14px; line-height: 20px; }
+  .matches li:first-child { border-top: 0; }
+  .matches .where { font-weight: 750; }
+  .matches .fix { grid-column: 2; color: var(--text-muted); }
+  .scan-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 16px; }
+  .scan-bar .select { width: auto; }
+  .scan-bar .meta { margin-left: auto; font-size: 13px; color: var(--text-muted); }
+  /* The dialogs' fields. */
+  .dlg-fields { display: grid; gap: 14px; }
+  .field-err { margin: 0; font-size: 13px; line-height: 18px; color: var(--danger); font-weight: 650; }
+  .kind-chips .chip { min-width: 0; }
+  .target { margin: 0 0 12px; padding: 0 0 12px; border-bottom: 1px solid var(--border); }
+  .target b { font-weight: 750; }
+  .sub-h { margin: 0 0 6px; font-size: 13px; line-height: 18px; font-weight: 750; color: var(--text-muted); }
+  .also { display: grid; gap: 2px; margin: 0 0 14px; }
+  .also .check { min-height: 36px; align-items: flex-start; padding-top: 8px; }
+  .also .check .box { margin-top: 1px; }
+  .reach { margin: 0 0 14px; font-size: 14px; line-height: 20px; color: var(--text-muted); }
+  .typed .input { font-family: var(--mono); max-width: 220px; }
+  .applying { display: flex; align-items: center; gap: 10px; margin: 4px 0 2px; font-size: 14px; color: var(--text-muted); }
+  .applying .bar { flex: 1; max-width: 240px; height: 3px; border-radius: 2px; background: var(--surface-3); overflow: hidden; }
+  .applying .bar > span { display: block; width: 40%; height: 100%; background: var(--accent); }
+  .notice.success { border-color: color-mix(in srgb, var(--success) 35%, var(--border)); background: var(--success-bg); }
+  .notice.success > .i { color: var(--success); }
+  /* What a redaction leaves. */
+  .leaves .ecard { max-width: 720px; }
+
+  @media (max-width: 899px) {
+    .defaults { grid-template-columns: minmax(0, 1fr); }
+  }
+  /* On a phone each row is a small card: its first cell, then the rest,
+     then its actions. */
+  @media (max-width: 699px) {
+    .phead h1 { font-size: 24px; line-height: 30px; }
+    .phead .acts { margin-left: 0; width: 100%; }
+    .phead .acts .btn { flex: 1; }
+    .trow.headrow { display: none; }
+    .rules .trow, .allow .trow, .hits .trow { grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 12px 12px 10px 16px; }
+    .tacts { justify-content: flex-start; margin-left: -8px; }
+    .tacts .btn { min-height: 44px; }
+    .tmeta.k::before { content: attr(data-k) ' · '; }
+    .defaults > div { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    .matches li { grid-template-columns: minmax(0, 1fr); }
+    .matches .fix { grid-column: 1; }
+    .scan-bar .meta { margin-left: 0; flex-basis: 100%; }
+    .typed .input { max-width: none; }
+    .hits .tcell a { display: inline-flex; align-items: center; width: fit-content; min-height: 44px; margin: -12px 0; }
+    .also .check { min-height: 44px; padding-top: 12px; }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-logo" viewBox="0 0 16 16"><path d="M5 11l6.5-6.5" style="stroke-width:2.2"/><circle cx="4.6" cy="11.4" r="1.5" style="fill:currentColor;stroke:none"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+    <symbol id="i-check" viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7"/></symbol>
+    <symbol id="i-warning" viewBox="0 0 16 16"><path d="M8 2l6.5 11.5h-13z"/><path d="M8 6.5v3M8 11.5v.01"/></symbol>
+    <symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 7.5v3.5M8 5v.01"/></symbol>
+    <symbol id="i-help" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M6.3 6.2a1.8 1.8 0 1 1 2.4 1.7c-.5.2-.7.6-.7 1.1v.3M8 11.5v.01"/></symbol>
+    <symbol id="i-question" viewBox="0 0 16 16"><path d="M2.5 4A1.5 1.5 0 0 1 4 2.5h8A1.5 1.5 0 0 1 13.5 4v6a1.5 1.5 0 0 1-1.5 1.5H7L4 14v-2.5A1.5 1.5 0 0 1 2.5 10z"/><path d="M6.7 5.6a1.4 1.4 0 0 1 2.7.5c0 .9-1.4 1-1.4 1.9M8 9.4v.01"/></symbol>
+    <symbol id="i-user" viewBox="0 0 16 16"><circle cx="8" cy="5.5" r="2.5"/><path d="M3 13.5c.8-2.5 2.7-3.5 5-3.5s4.2 1 5 3.5"/></symbol>
+    <symbol id="i-agent" viewBox="0 0 16 16"><rect x="3" y="5" width="10" height="8" rx="2"/><path d="M8 2.5V5M6 9h.01M10 9h.01"/></symbol>
+    <symbol id="i-host" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="8" rx="1.2"/><path d="M5.5 14h5M8 11v3"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 16 16"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 16 16"><path d="M6 3.5l4.5 4.5L6 12.5"/></symbol>
+    <symbol id="i-chev-down" viewBox="0 0 16 16"><path d="M3.5 6l4.5 4.5L12.5 6"/></symbol>
+    <symbol id="i-chev-up" viewBox="0 0 16 16"><path d="M3.5 10l4.5-4.5 4.5 4.5"/></symbol>
+    <symbol id="i-updown" viewBox="0 0 16 16"><path d="M5 6l3-3 3 3M5 10l3 3 3-3"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></symbol>
+    <symbol id="i-fork" viewBox="0 0 16 16"><path d="M8 14V9L4 4.5M8 9l4-4.5M4 4.5h2.5M4 4.5V7M12 4.5H9.5M12 4.5V7"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 16 16"><path d="M6 4v8M10 4v8"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 16 16"><path d="M10.5 2.5l3 3L6 13H3v-3z"/></symbol>
+    <symbol id="i-dots" viewBox="0 0 16 16"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01" stroke-width="2.4"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 16 16"><path d="M2.5 3.5h11L9.5 8.5v4l-3 1v-5z"/></symbol>
+    <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/></symbol>
+    <symbol id="i-note" viewBox="0 0 16 16"><path d="M4 2.5h5.5l3 3v8H4z"/><path d="M6.5 8h4M6.5 10.5h3"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 16 16"><path d="M3.5 14V2.5M3.5 3h8l-1.5 3 1.5 3h-8"/></symbol>
+    <symbol id="i-reply" viewBox="0 0 16 16"><path d="M6.5 4L3 7.5 6.5 11"/><path d="M3 7.5h6.5a3.5 3.5 0 0 1 3.5 3.5v1.5"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 16 16"><path d="M8 2l5 2v4c0 3-2.2 5-5 6-2.8-1-5-3-5-6V4z"/><path d="M5.8 8.2l1.6 1.6 3-3.2"/></symbol>
+    <symbol id="i-handoff" viewBox="0 0 16 16"><path d="M2.5 8h8M7.5 5l3 3-3 3M13.5 3v10"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 16 16"><path d="M5.5 3.5l-3 3 3 3"/><path d="M2.5 6.5h7a3.5 3.5 0 0 1 0 7H7"/></symbol>
+    <symbol id="i-close" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
+    <symbol id="i-link" viewBox="0 0 16 16"><path d="M7 9a3 3 0 0 0 4.2 0l2-2A3 3 0 0 0 9 2.8l-.8.8"/><path d="M9 7a3 3 0 0 0-4.2 0l-2 2A3 3 0 0 0 7 13.2l.8-.8"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 16 16"><rect x="2" y="3.5" width="12" height="9" rx="1.5"/><path d="M2.5 4.5L8 9l5.5-4.5"/></symbol>
+    <symbol id="i-star" viewBox="0 0 16 16"><path d="M8 2.2l1.8 3.7 4 .6-2.9 2.8.7 4L8 11.4l-3.6 1.9.7-4L2.2 6.5l4-.6z"/></symbol>
+    <symbol id="i-open" viewBox="0 0 16 16"><path d="M9 2.5h4.5V7M13.5 2.5L7.5 8.5"/><path d="M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 16 16"><path d="M2.5 5.5h10M10 3l2.5 2.5L10 8M13.5 10.5h-10M6 8l-2.5 2.5L6 13"/></symbol>
+    <symbol id="s-backlog" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 1.6"/></symbol>
+    <symbol id="s-ready" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="s-active" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 1.5A4.5 4.5 0 0 1 6 10.5z" fill="currentColor"/></symbol>
+    <symbol id="s-review" viewBox="0 0 12 12"><path d="M6 1.2l4.8 4.8L6 10.8 1.2 6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M6 3.8L8.2 6 6 8.2 3.8 6z" fill="currentColor"/></symbol>
+    <symbol id="s-done" viewBox="0 0 12 12"><circle cx="6" cy="6" r="5" fill="currentColor"/><path d="M3.6 6.2l1.6 1.6 3.2-3.4" fill="none" style="stroke:var(--surface)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="s-closed" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3 9L9 3" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="p-urgent" viewBox="0 0 12 12"><g fill="currentColor"><rect x="1" y="9" width="2" height="2" rx=".5"/><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5"/></g></symbol>
+    <symbol id="p-high" viewBox="0 0 12 12"><g fill="currentColor"><rect x="1" y="9" width="2" height="2" rx=".5"/><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/></g><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5" style="fill:var(--border)"/></symbol>
+    <symbol id="p-normal" viewBox="0 0 12 12"><g fill="currentColor"><rect x="1" y="9" width="2" height="2" rx=".5"/><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/></g><g style="fill:var(--border)"><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5"/></g></symbol>
+    <symbol id="p-low" viewBox="0 0 12 12"><rect x="1" y="9" width="2" height="2" rx=".5" fill="currentColor"/><g style="fill:var(--border)"><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5"/></g></symbol>
+    <symbol id="i-expand" viewBox="0 0 16 16"><path d="M9.5 2.5h4v4M13.5 2.5L9.2 6.8M6.5 13.5h-4v-4M2.5 13.5l4.3-4.3"/></symbol>
+    <symbol id="i-layout" viewBox="0 0 16 16"><rect x="2" y="2.5" width="12" height="11" rx="1.5"/><path d="M2 5.5h12M6.5 5.5v8"/></symbol>
+    <symbol id="i-chev-left" viewBox="0 0 16 16"><path d="M10 3.5L5.5 8l4.5 4.5"/></symbol>
+    <symbol id="i-image" viewBox="0 0 16 16"><rect x="2.5" y="3" width="11" height="10" rx="1.5"/><circle cx="6" cy="6.5" r="1.2"/><path d="M3 12l3.5-3.5 2.5 2.5 1.5-1.5 2.5 2.5"/></symbol>
+    <symbol id="i-file" viewBox="0 0 16 16"><path d="M4 2.5h5.5l3 3v8H4z"/><path d="M9.5 2.5v3h3"/></symbol>
+    <symbol id="i-clip" viewBox="0 0 16 16"><path d="M11.5 6.5l-4.6 4.6a1.6 1.6 0 0 1-2.3-2.3l5.1-5.1a2.9 2.9 0 0 1 4.1 4.1l-5.3 5.3a4.2 4.2 0 0 1-5.9-5.9L7 2.8"/></symbol>
+    <symbol id="i-archive" viewBox="0 0 16 16"><rect x="2.5" y="3" width="11" height="3" rx="1"/><path d="M3.5 6v6.5a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1V6M6.5 8.5h3"/></symbol>
+    <symbol id="i-ban" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M4.2 11.8l7.6-7.6"/></symbol>
+    <symbol id="i-scan" viewBox="0 0 16 16"><path d="M2.5 5.5v-2h2M11.5 3.5h2v2M13.5 10.5v2h-2M4.5 12.5h-2v-2M4.5 8h7"/></symbol>
+    <symbol id="i-eraser" viewBox="0 0 16 16"><path d="M9.5 3l4 4-6 6H4l-1.5-1.5a1 1 0 0 1 0-1.4z"/><path d="M6.5 6l4 4M7.5 13h6"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 16 16"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.2a1 1 0 0 0 1 .8h3.8a1 1 0 0 0 1-.8l.6-8.2"/></symbol>
+  </defs>
+</svg>
+
+<header class="appbar">
+  <a class="brand" href="index.html" aria-label="Baton home"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: PA · Project A"><span class="ws-tile">PA</span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main">
+    <a href="decide.html" title="1 to answer">Decide <span class="count on">1</span></a>
+    <a href="board.html">Board</a>
+    <a href="team.html">Team</a>
+    <a href="#">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="#">Grants</a>
+    <a href="#v1" aria-current="page">Lint</a>
+    <a href="#">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="decide-short fold-only" href="decide.html" title="1 to answer" aria-label="Decide: 1 waiting on you"><svg class="i"><use href="#i-fork"/></svg>Decide<span class="count on">1</span></a>
+  <button class="btn ghost btn-icon wide-only" type="button" aria-label="Keyboard shortcuts (?)"><svg class="i i-18"><use href="#i-help"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</header>
+
+<main class="page narrow" id="main">
+  <header class="mock-intro" aria-label="Notes on this mock-up">
+    <h1>Lint and redaction</h1>
+    <p>The admin views slice 4 adds that a person sees, kept plain: an admin’s Lint page for Project A, and Redact…’s dialog. They take Team’s frame, as the written layouts give Grants and Server admin: a title row, then each list a panel of rows. Nothing here shows the text a rule matched; a hit is a place, a field, characters and a rule. <code>attach.md</code> says what each view shows and where the plan says it.</p>
+    <ol>
+      <li><a href="#v1">The Lint page</a>: this workspace’s rules, what is allowed, Baton’s own rules, Try a text, and Scan with its hits</li>
+      <li><a href="#v2">Adding a rule</a>: the dialog, and a pattern refused</li>
+      <li><a href="#v3">Redact…</a>: the plan for a span and for a file, applying, done, and refused</li>
+      <li><a href="#v4">What a redaction leaves</a>: the marker in place</li>
+    </ol>
+  </header>
+
+  <!-- 1: the Lint page -->
+  <section class="view" aria-labelledby="v1">
+    <h2 class="mock-cap" id="v1"><span class="vnum">1</span>The Lint page, an admin’s</h2>
+
+    <div class="phead">
+      <div>
+        <h1 tabindex="-1">Lint</h1>
+        <p>Baton refuses text and files that match these rules before anything is kept. Project A · ruleset 3</p>
+      </div>
+      <div class="acts">
+        <button class="btn primary" type="button" aria-haspopup="dialog"><svg class="i i-14"><use href="#i-plus"/></svg>Add a rule</button>
+      </div>
+    </div>
+
+    <section class="lsec" aria-labelledby="rules-h">
+      <div class="panel tbl rules">
+        <div class="panel-head"><h2 id="rules-h">This workspace’s rules</h2><span class="count">3</span></div>
+        <div role="table" aria-labelledby="rules-h">
+          <div class="trow headrow" role="row"><span role="columnheader">Rule</span><span role="columnheader">Why</span><span role="columnheader">Added</span><span role="columnheader"><span class="sr-only">Actions</span></span></div>
+          <div class="trow" role="row">
+            <div class="tcell" role="cell"><span class="pat">build-\d+\.corp\.internal</span><span class="sub"><span class="rid">r3</span> · Pattern <span class="badge outline"><svg class="i"><use href="#i-lock"/></svg>Confidential</span></span></div>
+            <div class="tcell" role="cell">Build host names</div>
+            <div class="tmeta" role="cell">lead · 26 Oct</div>
+            <div class="tacts" role="cell"><button class="btn ghost sm" type="button" aria-haspopup="dialog" aria-label="Edit r3">Edit</button><button class="btn ghost sm danger" type="button" aria-haspopup="dialog" aria-label="Remove r3">Remove</button></div>
+          </div>
+          <div class="trow" role="row">
+            <div class="tcell" role="cell"><span class="pat">ACME-[0-9]{6}</span><span class="sub"><span class="rid">r2</span> · Pattern</span></div>
+            <div class="tcell" role="cell">Customer numbers</div>
+            <div class="tmeta" role="cell">lead · 20 Oct</div>
+            <div class="tacts" role="cell"><button class="btn ghost sm" type="button" aria-haspopup="dialog" aria-label="Edit r2">Edit</button><button class="btn ghost sm danger" type="button" aria-haspopup="dialog" aria-label="Remove r2">Remove</button></div>
+          </div>
+          <div class="trow" role="row">
+            <div class="tcell" role="cell"><span class="pat">partner-staging</span><span class="sub"><span class="rid">r1</span> · Literal text</span></div>
+            <div class="tcell" role="cell">The partner’s staging name</div>
+            <div class="tmeta" role="cell">pat · 14 Oct</div>
+            <div class="tacts" role="cell"><button class="btn ghost sm" type="button" aria-haspopup="dialog" aria-label="Edit r1">Edit</button><button class="btn ghost sm danger" type="button" aria-haspopup="dialog" aria-label="Remove r1">Remove</button></div>
+          </div>
+        </div>
+        <p class="panel-foot">A confidential rule’s pattern shows only here. Agents and the command line see its id, r3, in a refusal and a scan.</p>
+      </div>
+    </section>
+
+    <section class="lsec" aria-labelledby="allow-h">
+      <div class="panel tbl allow">
+        <div class="panel-head"><h2 id="allow-h">Allowed</h2><span class="count">2</span><span class="end"><button class="btn ghost sm" type="button" aria-haspopup="dialog"><svg class="i i-14"><use href="#i-plus"/></svg>Allow a text</button></span></div>
+        <div role="table" aria-labelledby="allow-h">
+          <div class="trow headrow" role="row"><span role="columnheader">Text</span><span role="columnheader">Passes the rule</span><span role="columnheader">Why</span><span role="columnheader">Added</span><span role="columnheader"><span class="sr-only">Actions</span></span></div>
+          <div class="trow" role="row">
+            <div class="tcell" role="cell"><span class="pat">/workspace/</span></div>
+            <div class="tcell" role="cell"><span class="pat">abs-path</span></div>
+            <div class="tcell" role="cell">The build container’s own paths</div>
+            <div class="tmeta" role="cell">lead · 21 Oct</div>
+            <div class="tacts" role="cell"><button class="btn ghost sm danger" type="button" aria-haspopup="dialog" aria-label="Remove /workspace/ from Allowed">Remove</button></div>
+          </div>
+          <div class="trow" role="row">
+            <div class="tcell" role="cell"><span class="pat">/srv/app/</span><span class="sub"><span class="badge warning">waits for approval</span></span></div>
+            <div class="tcell" role="cell"><span class="pat">abs-path</span></div>
+            <div class="tcell" role="cell">The service image’s working directory</div>
+            <div class="tmeta" role="cell">proposed by impl-1 · 10 min ago</div>
+            <div class="tacts" role="cell"><a class="btn ghost sm" href="#" aria-label="Review impl-1’s proposal to allow /srv/app/">Review</a></div>
+          </div>
+        </div>
+        <p class="panel-foot">An agent proposes what to allow, and a person approves it. Secrets never pass: no text is allowed for a token, a key or a password.</p>
+      </div>
+    </section>
+
+    <section class="lsec" aria-labelledby="try-h">
+      <div class="panel">
+        <div class="panel-head"><h2 id="try-h">Try a text</h2></div>
+        <div class="try">
+          <label class="sr-only" for="try-t">Text to check against these rules</label>
+          <textarea class="textarea" id="try-t" rows="2">The receipts match on build-17.corp.internal. Customer ACME-204118 saw the old email.</textarea>
+          <div class="try-acts"><button class="btn" type="button">Check</button><span class="hint">Nothing you type here is kept.</span></div>
+          <ul class="matches" role="status" aria-label="2 matches">
+            <li><span class="where">Line 1</span><span><span class="rid">r3</span> Build host names</span><span class="fix">Remove the host name, or ask an admin to allow it.</span></li>
+            <li><span class="where">Line 1</span><span><span class="rid">r2</span> Customer numbers</span><span class="fix">Remove the customer number, or ask an admin to allow it.</span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="lsec" aria-labelledby="scan-h">
+      <div class="panel tbl hits">
+        <div class="panel-head"><h2 id="scan-h">Scan</h2><span class="count">5</span></div>
+        <p class="lead" style="margin:12px 16px 0">Text and files kept before a rule existed can still hold a match. Scan reads Project A’s stored text and attachments against ruleset 3 and lists where each match is, never the text.</p>
+        <div class="scan-bar">
+          <label class="sr-only" for="scan-scope">What to scan</label>
+          <select class="select" id="scan-scope"><option selected>Text and attachments</option><option>Tickets, entries and decisions</option><option>Attachments</option><option>The event log</option></select>
+          <button class="btn" type="button"><svg class="i i-14"><use href="#i-scan"/></svg>Scan</button>
+          <span class="meta">Scanned 14:20 · 5 matches in 5 places · every attachment read</span>
+        </div>
+        <div role="table" aria-label="Scan matches">
+          <div class="trow headrow" role="row"><span role="columnheader">Where</span><span role="columnheader">Field</span><span role="columnheader">Characters</span><span role="columnheader">Rule</span><span role="columnheader"><span class="sr-only">Actions</span></span></div>
+          <div class="trow" role="row">
+            <div class="tcell" role="cell"><a href="attach.html#v1">PA-9 · note #12</a></div>
+            <div class="tmeta k" role="cell" data-k="Field">body</div>
+            <div class="tmeta k" role="cell" data-k="Characters">48 to 71</div>
+            <div class="tcell" role="cell"><span><span class="rid">r3</span> Build host names</span></div>
+            <div class="tacts" role="cell"><button class="btn ghost sm" type="button" aria-haspopup="dialog" aria-label="Redact the match in PA-9’s note #12">Redact…</button></div>
+          </div>
+          <div class="trow" role="row">
+            <div class="tcell" role="cell"><a href="attach.html#v3">PA-9 · summary</a></div>
+            <div class="tmeta k" role="cell" data-k="Field">description</div>
+            <div class="tmeta k" role="cell" data-k="Characters">210 to 233</div>
+            <div class="tcell" role="cell"><span><span class="rid">r3</span> Build host names</span></div>
+            <div class="tacts" role="cell"><button class="btn ghost sm" type="button" aria-haspopup="dialog" aria-label="Redact the match in PA-9’s description">Redact…</button></div>
+          </div>
+          <div class="trow" role="row">
+            <div class="tcell" role="cell"><a href="decision-pictures.html#v4">PA-D7 · lead’s answer</a></div>
+            <div class="tmeta k" role="cell" data-k="Field">comment</div>
+            <div class="tmeta k" role="cell" data-k="Characters">12 to 35</div>
+            <div class="tcell" role="cell"><span><span class="rid">r3</span> Build host names</span></div>
+            <div class="tacts" role="cell"><button class="btn ghost sm" type="button" aria-haspopup="dialog" aria-label="Redact the match in lead’s answer to PA-D7">Redact…</button></div>
+          </div>
+          <div class="trow" role="row">
+            <div class="tcell" role="cell"><a href="#">PA-14 · item 2</a></div>
+            <div class="tmeta k" role="cell" data-k="Field">done when</div>
+            <div class="tmeta k" role="cell" data-k="Characters">0 to 13</div>
+            <div class="tcell" role="cell"><span><span class="rid">r2</span> Customer numbers</span></div>
+            <div class="tacts" role="cell"><button class="btn ghost sm" type="button" aria-haspopup="dialog" aria-label="Redact the match in PA-14’s item 2">Redact…</button></div>
+          </div>
+          <div class="trow" role="row">
+            <div class="tcell" role="cell"><a href="attach.html#v4">PA-9 · build.log</a></div>
+            <div class="tmeta k" role="cell" data-k="Field">line 214</div>
+            <div class="tmeta k" role="cell" data-k="Characters">18 to 41</div>
+            <div class="tcell" role="cell"><span><span class="rid">r3</span> Build host names</span></div>
+            <div class="tacts" role="cell"><button class="btn ghost sm" type="button" aria-haspopup="dialog" aria-label="Redact the file build.log on PA-9, which holds the match">Redact…</button></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="lsec" aria-labelledby="def-h">
+      <div class="panel">
+        <div class="panel-head"><h2 id="def-h">Baton’s rules, always on</h2><span class="count">14</span></div>
+        <dl class="defaults">
+          <div><dt>home-path</dt><dd>A path in a home directory</dd></div>
+          <div><dt>abs-path</dt><dd>Any other absolute path</dd></div>
+          <div><dt>file-url</dt><dd>A <code>file:</code> address</dd></div>
+          <div><dt>user-name</dt><dd>An account name in a path or a prompt</dd></div>
+          <div><dt>email</dt><dd>An email address</dd></div>
+          <div><dt>url-credentials</dt><dd>A password inside an address</dd></div>
+          <div><dt>auth-header</dt><dd>An authorization header’s value</dd></div>
+          <div><dt>token-baton</dt><dd>A Baton token</dd></div>
+          <div><dt>private-key</dt><dd>A private key block</dd></div>
+          <div><dt>jwt</dt><dd>A signed web token</dd></div>
+          <div><dt>secret-entropy</dt><dd>A string that looks like a secret</dd></div>
+          <div><dt>known-key-prefix</dt><dd>A key in a well-known service’s format</dd></div>
+          <div><dt>image-location</dt><dd>A location in a picture’s metadata</dd></div>
+          <div><dt>image-embedded</dt><dd>A picture inside a picture’s metadata</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <div class="mock-notes">
+      <ul>
+        <li><b>One primary:</b> Add a rule. Edit, Remove, Allow a text, Check, Scan and Redact… stay quiet; Remove takes the danger’s words.</li>
+        <li><b>A rule</b> is literal text or an RE2 pattern, with a reason; Confidential keeps its pattern off every token, so an agent’s refusal and its scan cite <span class="rid">r3</span> alone. Adding or removing one moves the ruleset, and text is checked again under the lock when it moved.</li>
+        <li><b>Allowed</b> lets a text pass one rule. An agent proposes an entry through the follow-up’s proposals, and it waits, marked, until a person approves it on its card.</li>
+        <li><b>Try a text</b> checks what is typed against these rules and keeps nothing (<code>lint.check</code>). <b>Scan</b> lists stored text an older ruleset let through: the place, the field, the characters and the rule, never the text (<code>lint.scan</code>); each hit offers Redact…. Attachments are read too: a text file’s line, an archive member’s name and line, or an image’s metadata field. They are read in turns, and a long read says how far it got with Scan more; a file’s Redact… redacts the whole file.</li>
+        <li><b>Baton’s own rules</b> are read only. A workspace adds rules; it never turns these off.</li>
+        <li><b>On a phone</b> each row is a small card, its actions under it at 44 pixels.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 2: adding a rule -->
+  <section class="view" aria-labelledby="v2">
+    <h2 class="mock-cap" id="v2"><span class="vnum">2</span>Adding a rule, and a pattern refused</h2>
+    <div class="states">
+      <div>
+        <p class="state-cap"><b>Add a rule.</b> Literal text or a pattern, Confidential, and why.</p>
+        <div class="stagebox">
+          <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="add-t">
+            <div class="dialog-head"><h2 id="add-t">Add a rule</h2><button class="btn ghost btn-icon sm" type="button" aria-label="Close"><svg class="i i-14"><use href="#i-close"/></svg></button></div>
+            <div class="dialog-body dlg-fields">
+              <div class="field"><span class="lbl" id="kind-l">Kind</span>
+                <span class="chips kind-chips" role="group" aria-labelledby="kind-l"><button class="chip" type="button" aria-pressed="false">Literal text</button><button class="chip" type="button" aria-pressed="true">Pattern</button></span>
+              </div>
+              <label class="field"><span class="lbl">Pattern</span><input class="input pat" type="text" value="build-\d+\.corp\.internal"><span class="hint">RE2 syntax. It matches anywhere in a field, a file’s lines, and a picture’s text chunks.</span></label>
+              <div class="switch-row">
+                <div class="switch-text"><b id="conf-l">Confidential</b><p id="conf-d">Agents and the command line see only the rule’s id, never its pattern.</p></div>
+                <label class="switch"><input type="checkbox" role="switch" checked aria-labelledby="conf-l" aria-describedby="conf-d"><span class="track" aria-hidden="true"></span><span class="sw-state" aria-hidden="true">On</span></label>
+              </div>
+              <label class="field"><span class="lbl">Why</span><input class="input" type="text" value="Build host names"><span class="hint">Shown with the rule, and in a refusal to a person.</span></label>
+            </div>
+            <div class="dialog-foot"><button class="btn" type="button">Cancel</button><button class="btn primary" type="button">Add rule</button></div>
+          </div>
+        </div>
+      </div>
+      <div>
+        <p class="state-cap"><b>A pattern refused.</b> The server’s words at the top; nothing was added.</p>
+        <div class="stagebox">
+          <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="add2-t">
+            <div class="dialog-head"><h2 id="add2-t">Add a rule</h2><button class="btn ghost btn-icon sm" type="button" aria-label="Close"><svg class="i i-14"><use href="#i-close"/></svg></button></div>
+            <div class="dialog-body dlg-fields">
+              <div class="notice danger" role="alert"><svg class="i"><use href="#i-warning"/></svg><div class="notice-body"><p><b>That pattern doesn’t compile:</b> a group is never closed.</p><p class="fix">Close the group with ), or choose Literal text.</p><details><summary>Details</summary><span class="idv">lint_pattern_invalid</span></details></div></div>
+              <div class="field"><span class="lbl" id="kind2-l">Kind</span>
+                <span class="chips kind-chips" role="group" aria-labelledby="kind2-l"><button class="chip" type="button" aria-pressed="false">Literal text</button><button class="chip" type="button" aria-pressed="true">Pattern</button></span>
+              </div>
+              <label class="field"><span class="lbl">Pattern</span><input class="input pat" type="text" value="ACME-([0-9]{6}" aria-invalid="true"></label>
+              <label class="field"><span class="lbl">Why</span><input class="input" type="text" value="Customer numbers"></label>
+            </div>
+            <div class="dialog-foot"><button class="btn" type="button">Cancel</button><button class="btn primary" type="button">Add rule</button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="mock-notes">
+      <ul>
+        <li><b>Only admins add rules</b>, on the web; an agent asks a person. Each rule is one command, recorded with its id and the pattern’s hash, never the pattern.</li>
+        <li><b>Edit</b> opens the same dialog; <b>Remove</b> asks first, in a small dialog whose one button, Remove, takes the danger’s words.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 3: Redact… -->
+  <section class="view" aria-labelledby="v3">
+    <h2 class="mock-cap" id="v3"><span class="vnum">3</span>Redact…: the plan, applying, done, and refused</h2>
+    <div class="states">
+      <div>
+        <p class="state-cap"><b>A span.</b> Every place the text is kept, the other places with the same words to add, a reason, and the word to type.</p>
+        <div class="stagebox">
+          <div class="dialog wide" role="dialog" aria-modal="true" aria-labelledby="rd1-t" aria-describedby="rd1-d">
+            <div class="dialog-head"><h2 id="rd1-t">Redact from PA-9’s note #12?</h2><button class="btn ghost btn-icon sm" type="button" aria-label="Close"><svg class="i i-14"><use href="#i-close"/></svg></button></div>
+            <div class="dialog-body">
+              <p class="target" id="rd1-d">Characters 48 to 71 of the note, which <span class="rid">r3</span> Build host names matched. The rest of the note stays.</p>
+              <h3 class="sub-h">Where it is kept</h3>
+              <ul class="redact-places">
+                <li><span class="n">1</span><span class="w"><b>entry</b>, PA-9’s note #12</span></li>
+                <li><span class="n">3</span><span class="w"><b>events</b>: the note as posted, its correction, and the summary’s update that quoted it</span></li>
+                <li><span class="n">1</span><span class="w"><b>stored reply</b> to a retried request, emptied</span></li>
+              </ul>
+              <h3 class="sub-h">The same words elsewhere</h3>
+              <div class="also">
+                <label class="check"><input type="checkbox" checked><span class="box"></span><span>PA-9’s description, characters 210 to 233</span></label>
+                <label class="check"><input type="checkbox"><span class="box"></span><span>lead’s answer to PA-D7, its comment, characters 12 to 35</span></label>
+              </div>
+              <div class="dlg-fields">
+                <label class="field"><span class="lbl">Why</span><input class="input" type="text" value="build host name"><span class="hint">In place of the words: <b>redacted by lead, 26 Oct: build host name</b></span></label>
+                <p class="reach">Baton can’t reach a backup taken before now, or anyone who has already read it.</p>
+                <label class="field typed"><span class="lbl">Type <span class="idv">redact</span> to confirm</span><input class="input" type="text" value="redact" autocomplete="off"></label>
+              </div>
+            </div>
+            <div class="dialog-foot"><button class="btn" type="button">Cancel</button><button class="btn danger" type="button">Redact 2 places</button></div>
+          </div>
+        </div>
+      </div>
+      <div>
+        <p class="state-cap"><b>A file.</b> The picture, every attachment with the same bytes, and where it shows.</p>
+        <div class="stagebox">
+          <div class="dialog wide" role="dialog" aria-modal="true" aria-labelledby="rd2-t" aria-describedby="rd2-d">
+            <div class="dialog-head"><h2 id="rd2-t">Redact Screenshot 09:02.png?</h2><button class="btn ghost btn-icon sm" type="button" aria-label="Close"><svg class="i i-14"><use href="#i-close"/></svg></button></div>
+            <div class="dialog-body">
+              <p class="target" id="rd2-d">Its bytes and its thumbnail go, and its name and metadata read as the marker. Its size and hash stay, so the chain still verifies and the same bytes can’t be attached again.</p>
+              <h3 class="sub-h">Where it is kept</h3>
+              <ul class="redact-places">
+                <li><span class="n">2</span><span class="w"><b>attachments</b> with these bytes, on PA-9 and PA-12</span></li>
+                <li><span class="n">1</span><span class="w"><b>picture</b> on PA-D7, option B’s second; it shows “Redacted” in its place</span></li>
+                <li><span class="n">1</span><span class="w"><b>note</b> that shows it, PA-9’s note #9; its text stays as written, and “Redacted” shows in the picture’s place</span></li>
+                <li><span class="n">2</span><span class="w"><b>events</b> that carry its name and metadata, which become the marker</span></li>
+              </ul>
+              <div class="dlg-fields">
+                <label class="field"><span class="lbl">Why</span><input class="input" type="text" value="token in screenshot"></label>
+                <label class="field typed"><span class="lbl">Type <span class="idv">redact</span> to confirm</span><input class="input" type="text" value="" autocomplete="off"></label>
+              </div>
+            </div>
+            <div class="dialog-foot"><button class="btn" type="button">Cancel</button><button class="btn danger" type="button" disabled>Redact the file</button></div>
+          </div>
+        </div>
+      </div>
+      <div>
+        <p class="state-cap"><b>Applying.</b> One command; the dialog waits and says so.</p>
+        <div class="stagebox">
+          <div class="dialog wide" role="dialog" aria-modal="true" aria-labelledby="rd3-t">
+            <div class="dialog-head"><h2 id="rd3-t">Redact from PA-9’s note #12?</h2></div>
+            <div class="dialog-body">
+              <p class="applying" role="status"><span class="bar" aria-hidden="true"><span></span></span>Redacting 2 places…</p>
+            </div>
+            <div class="dialog-foot"><button class="btn" type="button" disabled>Cancel</button><button class="btn danger" type="button" disabled>Redact 2 places</button></div>
+          </div>
+        </div>
+      </div>
+      <div>
+        <p class="state-cap"><b>Done.</b> What changed, and that the record still checks.</p>
+        <div class="stagebox">
+          <div class="dialog wide" role="dialog" aria-modal="true" aria-labelledby="rd4-t">
+            <div class="dialog-head"><h2 id="rd4-t">Redacted</h2><button class="btn ghost btn-icon sm" type="button" aria-label="Close"><svg class="i i-14"><use href="#i-close"/></svg></button></div>
+            <div class="dialog-body">
+              <div class="notice success" role="status"><svg class="i"><use href="#i-check"/></svg><div class="notice-body"><p><b>2 places now read “redacted by lead, 26 Oct: build host name”.</b></p><p class="fix">1 entry, 1 description, 4 events and 1 stored reply. The record still verifies.</p></div></div>
+            </div>
+            <div class="dialog-foot"><button class="btn" type="button">Close</button></div>
+          </div>
+        </div>
+      </div>
+      <div>
+        <p class="state-cap"><b>Refused.</b> Something changed after the plan was read; nothing was redacted.</p>
+        <div class="stagebox">
+          <div class="dialog wide" role="dialog" aria-modal="true" aria-labelledby="rd5-t">
+            <div class="dialog-head"><h2 id="rd5-t">Redact from PA-9’s note #12?</h2><button class="btn ghost btn-icon sm" type="button" aria-label="Close"><svg class="i i-14"><use href="#i-close"/></svg></button></div>
+            <div class="dialog-body">
+              <div class="notice danger" role="alert"><svg class="i"><use href="#i-warning"/></svg><div class="notice-body"><p><b>The note changed after this plan was read.</b> Nothing was redacted.</p><p class="fix">Read the plan again, check the places, then redact.</p><details><summary>Details</summary><span class="idv">version_conflict</span></details></div></div>
+            </div>
+            <div class="dialog-foot"><button class="btn" type="button">Cancel</button><button class="btn" type="button">Read the plan again</button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="mock-notes">
+      <ul>
+        <li><b>Admins only</b>, on the web: Redact… is on each of Scan’s hits, in an entry’s “…” menu, and on an attachment in the gallery.</li>
+        <li><b>The plan</b> lists every place the text or file is kept, by count and name, never the text itself, and offers the other places holding the same 16 or more characters. Up to 50 targets at once.</li>
+        <li><b>Confirming</b> takes a reason, which becomes the marker, and the typed word <span class="idv">redact</span>. Its one button takes the danger’s words and names what it does; it waits for both.</li>
+        <li><b>Done</b> says what now reads as the marker. A redaction cannot be undone; the dialog says what Baton cannot reach before it is confirmed.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 4: what a redaction leaves -->
+  <section class="view leaves" aria-labelledby="v4">
+    <h2 class="mock-cap" id="v4"><span class="vnum">4</span>What a redaction leaves: the marker in place</h2>
+    <ol class="feed" aria-label="PA-9’s note #12, redacted">
+      <li class="entry">
+        <span class="rail" aria-hidden="true"><svg class="i i-14"><use href="#i-note"/></svg></span>
+        <article class="panel ecard">
+          <div class="ehead"><span class="who"><span class="av av-20 agent">I2<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">impl-2</span></span><span class="agent-tag">Agent</span><span class="etype">Note #12</span><time>3 h ago</time></div>
+          <div class="ebody"><p>The receipts match on <span class="redacted"><svg class="i"><use href="#i-eraser"/></svg>redacted by lead, 26 Oct: build host name</span>. The phone layout keeps the masked code on one line.</p></div>
+        </article>
+      </li>
+    </ol>
+    <div class="mock-notes">
+      <ul>
+        <li><b>The marker</b> takes the words’ place, in the text and in every event that carried it, so the record still verifies; the rest of the note stays.</li>
+        <li><b>A redacted file</b> keeps its tile in the gallery, “Redacted, by lead · 26 Oct”, its name read as the marker, as <a href="attach.html#v4">Attachments</a> draws it; a redacted picture on a decision keeps its place in the strip, as <a href="decision-pictures.html#v6">Pictures on decisions</a> draws it.</li>
+      </ul>
+    </div>
+  </section>
+</main>
+</body>
+</html>

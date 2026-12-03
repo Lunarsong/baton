@@ -1,0 +1,213 @@
+// Playwright test p35 (look step plan, sections 4.1 and 7; R121b; B2-G6):
+// the app bar's structure as the blend draws it. On a wide screen, the nav
+// in words: Dashboard with the one count, Board, Team, Config, a
+// rule, then Grants, Lint and Server admin, with no Menu (slice 2c plan,
+// section 0; slice 4's attach.md). Below 1,100 pixels the nav folds behind
+// Menu, Projects its first page and Templates after Board (templates.md),
+// and the Dashboard's count keeps its own control in the bar, filled only on its
+// own page. In the account menu and in Menu, the page you are on takes the
+// nav's neutral fill (--surface-2) and a hairline, the blend's
+// [aria-current='page'], and every other item none; one filled count,
+// The Dashboard's, in the bar. Under All workspaces the nav
+// keeps the workspace used last (decide.html), and has no workspace pages
+// when none is used yet (team.html). Under forced colours, which drop the
+// fill and the hairline, the page you are on keeps the system's highlight
+// edge, as the kit's chosen tab and chip do; in the switcher the row the
+// arrows are on takes the system's highlight and the chosen row the edge.
+import type { Locator, Page } from '@playwright/test'
+import { agentOn } from './support/api'
+import { raise } from './support/decision'
+import { boardReady, chooseWorkspace, expect, expectWorkspace, switcher, test } from './support/fixtures'
+
+/** A token's colour, as the browser computes it on a background. */
+async function tokenColour(page: Page, token: string): Promise<string> {
+  return page.evaluate((t) => {
+    const probe = document.createElement('div')
+    probe.style.background = `var(${t})`
+    document.body.append(probe)
+    const c = getComputedStyle(probe).backgroundColor
+    probe.remove()
+    return c
+  }, token)
+}
+
+const fill = (l: Locator) => l.evaluate((e) => getComputedStyle(e).backgroundColor)
+
+/** The current item is filled from --surface-2, and every other item of the list is not. */
+async function onlyCurrentFilled(page: Page, list: Locator, current: string) {
+  const surface2 = await tokenColour(page, '--surface-2')
+  const items = list.locator('a, button')
+  const n = await items.count()
+  expect(n).toBeGreaterThan(2)
+  let found = 0
+  for (let i = 0; i < n; i++) {
+    const item = items.nth(i)
+    const isCurrent = (await item.getAttribute('aria-current')) === 'page'
+    if (isCurrent) {
+      found++
+      await expect(item).toContainText(current)
+      expect(await fill(item), `${current}: the page you are on is filled`).toBe(surface2)
+      expect(await item.evaluate((e) => getComputedStyle(e).boxShadow), 'and edged with a hairline').toMatch(/inset/)
+    } else {
+      expect(await fill(item), `${(await item.innerText()).split('\n')[0]}: not the page you are on`).not.toBe(surface2)
+    }
+  }
+  expect(found, 'one item is the page you are on').toBe(1)
+}
+
+test('on a wide screen the nav is in words, in the blend’s order, with no Menu @desktop @webkit', async ({ leadPage: page, lead }) => {
+  // A decision waits on the viewer, so the Dashboard's count shows, filled.
+  const impl = await agentOn(lead.web, 'PA', 'impl-1', 'box-a', 'implementer')
+  await raise(impl.session)
+  await page.goto('/w/PA/board')
+  await boardReady(page)
+  const nav = page.getByRole('banner').getByRole('navigation', { name: 'Main' })
+  await expect(nav.getByRole('link')).toHaveText([/^Dashboard/, 'Projects', 'Board', 'Docs', 'Team', 'Config', 'Grants', 'Lint', 'Server admin'])
+  await expect(nav.getByRole('link', { name: 'Board', exact: true })).toHaveAttribute('aria-current', 'page')
+  await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeHidden()
+  await expect(page.getByTestId('phone-needs')).toBeHidden()
+  // One filled count on the screen: The Dashboard's (slice 2c plan, section 0).
+  await expect(page.locator('[data-tone="filled"]:visible')).toHaveCount(1)
+  await expect(page.getByRole('banner').locator('[data-tone="filled"]:visible')).toHaveCount(1)
+  // No theme toggle in the bar (R121b).
+  await expect(page.getByRole('banner').getByRole('button', { name: /theme|dark|light/i })).toHaveCount(0)
+
+  // The account menu: the page you are on filled, the others not.
+  await page.goto('/me')
+  await page.getByTestId('account-menu').click()
+  const account = page.locator('#appbar-account')
+  await expect(account.getByRole('link', { name: /Your account/ })).toHaveAttribute('aria-current', 'page')
+  await onlyCurrentFilled(page, account, 'Your account')
+  await page.keyboard.press('Escape')
+})
+
+test('below 1,100 pixels the nav folds behind Menu, the Dashboard keeps its count in the bar, and Menu fills the page you are on', async ({ leadPage: page }, info) => {
+  if (info.project.name !== 'phone') await page.setViewportSize({ width: 1024, height: 768 })
+  await page.goto('/w/PA/board')
+  await boardReady(page)
+  const bar = page.getByRole('banner')
+  await expect(bar.getByRole('navigation', { name: 'Main' })).toBeHidden()
+  const needs = page.getByTestId('phone-needs')
+  await expect(needs).toBeVisible()
+  // The Dashboard is filled only on its own page.
+  await expect(needs).not.toHaveAttribute('aria-current', 'page')
+  const menu = page.getByRole('button', { name: 'Menu', exact: true })
+  await expect(menu).toBeVisible()
+  await expect(menu).toHaveAttribute('aria-expanded', 'false')
+
+  await menu.click()
+  await expect(menu).toHaveAttribute('aria-expanded', 'true')
+  const folded = page.locator('#appbar-nav')
+  // Projects is Menu's first page: Decisions is a tab of the Dashboard.
+  await expect(folded.getByRole('link')).toHaveText(['Projects', 'Board', 'Docs', 'Templates', 'Team', 'Config', 'Grants', 'Lint', 'Server admin', /^Your account/, 'Personal tokens'])
+  await expect(folded.getByRole('button', { name: 'Sign out' })).toBeVisible()
+  await onlyCurrentFilled(page, folded, 'Board')
+  await page.keyboard.press('Escape')
+
+  await needs.click()
+  await expect(page).toHaveURL(/\/$/)
+  await expect(page.getByTestId('phone-needs')).toHaveAttribute('aria-current', 'page')
+  expect(await fill(page.getByTestId('phone-needs'))).toBe(await tokenColour(page, '--surface-2'))
+})
+
+test('board, then Decisions, then Team: the switcher reads All workspaces on Decisions and Team, and the nav keeps the board used last @desktop @webkit', async ({ leadPage: page }) => {
+  const nav = page.getByRole('banner').getByRole('navigation', { name: 'Main' })
+  const name = page.getByTestId('workspace-switcher-name')
+  // Nothing used yet: Team under All workspaces has no workspace pages, as team.html draws it.
+  await page.goto('/team')
+  await expectWorkspace(page, '*')
+  await expect(nav.getByRole('link')).toHaveText([/^Dashboard/, 'Team', 'Server admin'])
+
+  await page.goto('/w/PA/board')
+  await boardReady(page)
+  await expectWorkspace(page, 'PA')
+
+  // Decisions spans every workspace: the switcher reads All workspaces in the
+  // text colour, as its own Workspace filter does, and the nav keeps PA's
+  // pages (decide.html).
+  await nav.getByRole('link', { name: /^Dashboard/ }).click()
+  await page.getByRole('tablist', { name: 'Dashboard' }).getByRole('tab', { name: 'Decisions' }).click()
+  await expect(page).toHaveURL(/\/\?view=decisions/)
+  // The demo's ticket waiting for approval opens Decisions on Approve, which
+  // has no filters (R107); the Answer tab has them.
+  await page.getByRole('tab', { name: /Answer/ }).click()
+  await expectWorkspace(page, '*')
+  await expect(name).toHaveText('All workspaces')
+  const text = await tokenColour(page, '--text')
+  expect(await name.evaluate((e) => getComputedStyle(e).color), 'All workspaces is a choice, not the muted placeholder').toBe(text)
+  await expect(page.getByTestId('filter-ws')).toHaveValue('')
+  await expect(page.getByTestId('filter-ws').locator('option:checked')).toHaveText('All workspaces')
+  await expect(nav.getByRole('link')).toHaveText([/^Dashboard/, 'Projects', 'Board', 'Docs', 'Team', 'Config', 'Grants', 'Lint', 'Server admin'])
+  await expect(nav.getByRole('link', { name: 'Board', exact: true })).toHaveAttribute('href', '/w/PA/board')
+
+  // Team opens on what the switcher reads, All workspaces, and the nav still keeps PA's pages.
+  await nav.getByRole('link', { name: 'Team' }).click()
+  await expect(page).toHaveURL(/\/team$/)
+  await expectWorkspace(page, '*')
+  await expect(name).toHaveText('All workspaces')
+  await expect(nav.getByRole('link')).toHaveText([/^Dashboard/, 'Projects', 'Board', 'Docs', 'Team', 'Config', 'Grants', 'Lint', 'Server admin'])
+  await expect(nav.getByRole('link', { name: 'Team' })).toHaveAttribute('aria-current', 'page')
+
+  // Choosing a workspace on Team scopes it in place; from the board, Team opens on the board's workspace.
+  await chooseWorkspace(page, 'PA')
+  await expect(page).toHaveURL(/\/team\?ws=PA$/)
+  await expectWorkspace(page, 'PA')
+  await page.goto('/w/PA/board')
+  await boardReady(page)
+  await expect(nav.getByRole('link', { name: 'Team' })).toHaveAttribute('href', '/team?ws=PA')
+})
+
+test('under forced colours the page you are on keeps an edge in the nav, the account menu and Menu, and the switcher marks its rows @desktop', async ({ leadPage: page }) => {
+  await page.emulateMedia({ forcedColors: 'active' })
+  /** The edge forced colours keep: the outline's style and width. */
+  const edge = (l: Locator) => l.evaluate((e) => `${getComputedStyle(e).outlineStyle} ${getComputedStyle(e).outlineWidth}`)
+  await page.goto('/w/PA/board')
+  await boardReady(page)
+  const nav = page.getByRole('banner').getByRole('navigation', { name: 'Main' })
+  expect(await edge(nav.getByRole('link', { name: 'Board', exact: true }))).toBe('solid 2px')
+  expect(await edge(nav.getByRole('link', { name: 'Team' }))).not.toBe('solid 2px')
+
+  // The switcher: the chosen row keeps the edge; the row the arrows are on
+  // takes the system's highlight.
+  const sw = switcher(page)
+  await sw.focus()
+  await page.keyboard.press('Enter')
+  const list = page.getByRole('listbox', { name: 'Workspaces' })
+  await page.keyboard.press('ArrowUp')
+  const active = page.locator(`[id="${await sw.getAttribute('aria-activedescendant')}"]`)
+  await expect(active).toHaveAttribute('data-value', 'BASIC')
+  const highlight = await page.evaluate(() => {
+    const probe = document.createElement('div')
+    probe.style.background = 'Highlight'
+    document.body.append(probe)
+    const c = getComputedStyle(probe).backgroundColor
+    probe.remove()
+    return c
+  })
+  expect(await fill(active)).toBe(highlight)
+  // Its words in the highlight's text colour, without the plate forced
+  // colours put behind text, which would draw them on the page's ground.
+  expect(await active.evaluate((e) => getComputedStyle(e).forcedColorAdjust)).toBe('none')
+  expect(await edge(list.getByRole('option', { selected: true }))).toBe('solid 2px')
+  await page.keyboard.press('Escape')
+
+  // The account menu, on the account page.
+  await page.goto('/me')
+  await page.getByTestId('account-menu').click()
+  const account = page.locator('#appbar-account')
+  expect(await edge(account.getByRole('link', { name: /Your account/ }))).toBe('solid 2px')
+  expect(await edge(account.getByRole('link', { name: /Personal tokens/ }))).not.toBe('solid 2px')
+  await page.keyboard.press('Escape')
+
+  // Menu, below 1,100 pixels.
+  await page.setViewportSize({ width: 1024, height: 768 })
+  await page.goto('/w/PA/board')
+  await boardReady(page)
+  await page.getByRole('button', { name: 'Menu', exact: true }).click()
+  const folded = page.locator('#appbar-nav')
+  expect(await edge(folded.getByRole('link', { name: 'Board', exact: true }))).toBe('solid 2px')
+  expect(await edge(folded.getByRole('link', { name: 'Team' }))).not.toBe('solid 2px')
+  await page.keyboard.press('Escape')
+  await page.goto('/')
+  expect(await edge(page.getByTestId('phone-needs'))).toBe('solid 2px')
+})

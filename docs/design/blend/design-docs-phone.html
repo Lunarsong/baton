@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Design documents on a phone · Blend</title>
+<script src="switcher.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Nunito+Sans:ital,opsz,wght@0,6..12,400..900;1,6..12,400..600&display=swap">
+<link rel="stylesheet" href="palettes/a.css">
+<link rel="stylesheet" href="palettes/b.css">
+<link rel="stylesheet" href="palettes/c.css">
+<link rel="stylesheet" href="palettes/d.css">
+<link rel="stylesheet" href="palettes/f.css">
+<link rel="stylesheet" href="palettes/g.css">
+<link rel="stylesheet" href="palettes/warm.css">
+<link rel="stylesheet" href="blend.css">
+<link rel="stylesheet" href="slice-4.css">
+<link rel="stylesheet" href="design-docs.css">
+<meta name="description" content="Design documents on a phone: a document with the outline as one row, the outline open as a sheet, each section's comments under it with a reply, All comments as a sheet filtered open or resolved, an agent's proposed edit in the text by default with the toggle to side by side and Approve in the send bar, and the history with two versions to compare.">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="g-checkout" viewBox="0 0 320 200"><rect x="0" y="0" width="320" height="200" style="fill:var(--surface);stroke:none"/><rect x="0" y="0" width="320" height="22" style="fill:var(--surface-2);stroke:none"/><circle cx="12" cy="11" r="3" style="fill:var(--border-strong);stroke:none"/><circle cx="22" cy="11" r="3" style="fill:var(--border-strong);stroke:none"/><rect x="24" y="38" width="120" height="10" rx="3" style="fill:var(--text-muted);stroke:none"/><rect x="24" y="58" width="168" height="6" rx="3" style="fill:var(--border-strong);stroke:none"/><rect x="24" y="78" width="168" height="24" rx="6" style="fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5"/><rect x="32" y="87" width="90" height="6" rx="3" style="fill:var(--text-faint);stroke:none"/><rect x="24" y="112" width="168" height="24" rx="6" style="fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5"/><rect x="32" y="121" width="60" height="6" rx="3" style="fill:var(--text-faint);stroke:none"/><rect x="24" y="150" width="168" height="28" rx="8" style="fill:var(--accent-fill);stroke:none"/><rect x="74" y="161" width="68" height="6" rx="3" style="fill:var(--on-accent);stroke:none"/><rect x="212" y="38" width="86" height="140" rx="8" style="fill:var(--surface-2);stroke:none"/><rect x="222" y="52" width="56" height="6" rx="3" style="fill:var(--text-muted);stroke:none"/><rect x="222" y="70" width="66" height="5" rx="2.5" style="fill:var(--border-strong);stroke:none"/><rect x="222" y="84" width="48" height="5" rx="2.5" style="fill:var(--border-strong);stroke:none"/><rect x="222" y="150" width="66" height="8" rx="3" style="fill:var(--text-muted);stroke:none"/></symbol>
+    <symbol id="i-agent" viewBox="0 0 16 16"><rect x="3" y="5" width="10" height="8" rx="2"/><path d="M8 2.5V5M6 9h.01M10 9h.01"/></symbol>
+    <symbol id="i-arc" viewBox="0 0 16 16"><circle cx="3" cy="13" r="1.6"/><path d="M6 13h1M8.75 13h1"/><path d="M11.5 14.2V1.8"/><path d="M11.5 2.2l3.6 2.4-3.6 2.4z" style="fill:currentColor"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 16 16"><path d="M4 11V7.5a4 4 0 0 1 8 0V11l1.5 1.5h-11z"/><path d="M6.5 14h3"/></symbol>
+    <symbol id="i-check" viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7"/></symbol>
+    <symbol id="i-chev-down" viewBox="0 0 16 16"><path d="M3.5 6l4.5 4.5L12.5 6"/></symbol>
+    <symbol id="i-comment" viewBox="0 0 16 16"><path d="M2.5 4A1.5 1.5 0 0 1 4 2.5h8A1.5 1.5 0 0 1 13.5 4v6a1.5 1.5 0 0 1-1.5 1.5H7L4 14v-2.5A1.5 1.5 0 0 1 2.5 10z"/><path d="M5.5 6h5M5.5 8.5h3"/></symbol>
+    <symbol id="i-history" viewBox="0 0 16 16"><path d="M2.6 8a5.4 5.4 0 1 0 1.6-3.8"/><path d="M2.5 2.4v2.9h2.9"/><path d="M8 5.2v3l2 1.4"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 16 16"><path d="M2.5 9.5L4.2 3.5h7.6l1.7 6v3a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z"/><path d="M2.5 9.5h3l1 1.5h3l1-1.5h3"/></symbol>
+    <symbol id="i-logo" viewBox="0 0 16 16"><path d="M5 11l6.5-6.5" style="stroke-width:2.2"/><circle cx="4.6" cy="11.4" r="1.5" style="fill:currentColor;stroke:none"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 16 16"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></symbol>
+    <symbol id="i-outline" viewBox="0 0 16 16"><path d="M2.5 4h1M2.5 8h1M2.5 12h1M6 4h7.5M6 8h7.5M6 12h7.5"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 16 16"><path d="M10.5 2.5l3 3L6 13H3v-3z"/></symbol>
+    <symbol id="i-updown" viewBox="0 0 16 16"><path d="M5 6l3-3 3 3M5 10l3 3 3-3"/></symbol>
+  </defs>
+</svg>
+<section class="mock-view" aria-label="Mock-up: reading and commenting on a phone">
+  <p class="mock-cap"><b>Reading and commenting on a phone.</b> The outline is one row under the head that names the section on screen; it opens as a sheet with each section’s comments and marks. On a phone a section’s comments are always under it (BAT-D47), whatever the person chose on a wide screen, with the reply field at the thread’s foot. <b>All comments</b> in the head opens every thread as a sheet, by section, filtered Open or Resolved.</p>
+  <div class="phones">
+    <div class="phone"><p class="ph-cap">1 · The document</p>
+<header class="appbar">
+  <a class="brand" href="docs.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: Project A"><span class="ws-tile"><span aria-hidden="true">PA</span></span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main">
+    <a href="needs.html" title="2 to decide · 3 to approve · 1 to answer">Needs me <span class="count on">6</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="#">Arcs</a>
+    <a href="board.html">Board</a>
+    <a href="docs.html" aria-current="page">Docs</a>
+    <a href="team.html">Team</a>
+    <a href="workflow-editor.html">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="lint.html">Lint</a>
+    <a href="#">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs.html" aria-label="Needs me: 6 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">6</span></a>
+  <button class="btn ghost btn-icon bell" type="button" aria-label="Notifications"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</header>
+
+      <div class="page">
+        <div class="d-head"><h1 class="d-title">Guest checkout: the design</h1><div class="d-acts"><button class="btn" type="button" aria-expanded="false" aria-label="All comments, 3 open"><svg class="i i-14"><use href="#i-comment"/></svg>3</button><a class="btn" href="doc-history.html"><svg class="i i-14"><use href="#i-history"/></svg>History</a><button class="btn primary" type="button"><svg class="i i-14"><use href="#i-pencil"/></svg>Edit</button></div>
+          <p class="d-meta"><span>plan-1 · version 7 · 10 min ago</span></p>
+          <p class="d-about"><a class="ref" href="#"><svg class="i"><use href="#i-arc"/></svg><span class="k">PA-40</span><span class="st">Building</span></a><a class="ref" href="#"><span class="k">PA-D7</span><span class="st">answered</span></a><a class="ref" href="#">+3</a></p></div>
+        <button class="outline-row" type="button" style="display:flex" aria-haspopup="dialog"><svg class="i"><use href="#i-outline"/></svg><span class="grow">2 · What a guest sees</span><span class="muted">5 sections</span><svg class="i i-14"><use href="#i-chev-down"/></svg></button>
+        <section class="dsec" style="border-top:0"><h2 class="dsec-h"><span class="n">2</span><span class="t">What a guest sees</span></h2>
+          <div class="prose"><p>The payment step offers <b>Continue as a guest</b> beside sign-in.</p><figure><button class="md-img" type="button" aria-label="Open the picture: The payment step"><span class="pic-fr"><svg viewBox="0 0 320 200" aria-hidden="true"><use href="#g-checkout"/></svg></span></button></figure></div>
+          <div class="thread"><div class="cmt"><span class="av av-28 person" aria-hidden="true">P</span><span class="by"><b>pat</b><time>yesterday</time></span><p class="tx">Should the email field come before the card? People type the card last.</p></div>
+            <div class="cmt reply"><span class="av av-28 person" aria-hidden="true">L</span><span class="by"><b>lead</b><time>5 min ago</time></span><p class="tx">Yes. I’ll move it before the card.</p></div>
+            <div class="reply-field"><input class="input" type="text" placeholder="Reply" aria-label="Reply to pat"></div>
+            <div class="thread-foot"><span class="grow"></span><button class="btn ghost sm" type="button"><svg class="i i-14"><use href="#i-check"/></svg>Resolve</button></div></div></section>
+      </div>
+    </div>
+    <div class="phone"><p class="ph-cap">2 · The outline, open</p>
+      <div class="page" style="padding-top:120px">
+        <div class="dsheet" role="dialog" aria-label="Sections"><div class="grab"></div><h2>Sections</h2>
+          <ol class="outline" style="display:grid">
+            <li><a href="#"><span class="n">1</span><span>The problem</span><span class="c"></span></a></li>
+            <li><a href="#" aria-current="true"><span class="n">2</span><span>What a guest sees</span><span class="c"><svg class="i"><use href="#i-comment"/></svg>1</span></a></li>
+            <li><a href="#"><span class="n">3</span><span>Finding an order later</span><span class="c"><svg class="i"><use href="#i-comment"/></svg>1</span></a></li>
+            <li><a href="#"><span class="n">4</span><span>What we leave out</span><span class="c"></span></a></li>
+            <li><a href="#"><span class="n">5</span><span>Building it</span><span class="c"></span></a></li>
+          </ol>
+          <p class="side-h" style="margin-top:12px">Linked here</p><ul class="linked"><li><a href="#">PA-40 Guest checkout</a><span class="why">The arc’s Design row</span></li><li><a href="#">PA-D7</a><span class="why">Look first: section 3</span></li></ul>
+        </div>
+      </div>
+    </div>
+    <div class="phone"><p class="ph-cap">3 · All comments, as a sheet</p>
+      <div class="page" style="padding-top:60px">
+        <div class="dsheet" role="dialog" aria-label="All comments"><div class="grab"></div><h2>All comments</h2>
+          <div class="ctabs" role="tablist" aria-label="Show threads" style="margin-bottom:10px"><button class="ctab" role="tab" type="button" aria-selected="true">Open 3</button><button class="ctab" role="tab" type="button" aria-selected="false">Resolved 1</button></div>
+          <div class="c-panel" style="position:static">
+            <p class="on-sec">On 2 · What a guest sees</p>
+            <div class="thread"><div class="cmt"><span class="av av-28 person" aria-hidden="true">P</span><span class="by"><b>pat</b><time>yesterday</time></span><p class="tx">Should the email field come before the card?</p></div></div>
+            <p class="on-sec">On 3 · Finding an order later</p>
+            <div class="thread"><div class="cmt"><span class="av av-28 person" aria-hidden="true">L</span><span class="by"><b>lead</b><time>1 h ago</time></span><p class="tx">This changes with PA-D7’s new answer.</p></div>
+              <div class="cmt reply"><span class="av av-28 agent">P1<svg class="bot"><use href="#i-agent"/></svg></span><span class="by"><b>plan-1</b><span class="agent-tag">Agent</span><time>40 min ago</time></span><p class="tx">I proposed the change as PA-P14.</p></div></div>
+            <div class="thread"><div class="cmt"><span class="av av-28 person" aria-hidden="true">P</span><span class="by"><b>pat</b><span class="on">on version 4</span><time>3 days ago</time></span><p class="quote gone">sent from the shop’s address</p><p class="tx">Which address sends it?</p></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: a proposed edit and the history on a phone">
+  <p class="mock-cap"><b>Reviewing on a phone.</b> A proposed edit shows <b>in the text</b> by default (BAT-D48), one column, a changed section at a time, with Approve in the send bar at the bottom; the toggle switches to side by side, which stacks the version above the proposal. The history lists every version with who made it; choosing two shows their diff the same way.</p>
+  <div class="phones">
+    <div class="phone"><p class="ph-cap">4 · A proposed edit</p>
+      <div class="page">
+        <p style="margin:0 0 4px;font-size:20px;line-height:26px;font-weight:850">PA-P14: sections 3 and 5</p>
+        <p class="p-meta"><span class="who"><span class="av av-20 agent">P1<svg class="bot"><use href="#i-agent"/></svg></span><span class="h">plan-1</span></span><span>30 min ago · against version 6</span></p>
+        <div class="dv-mode"><fieldset class="seg"><legend class="sr-only">Show the edit</legend><label><input type="radio" name="dvp">Side by side</label><label><input type="radio" name="dvp" checked>In the text</label></fieldset></div>
+        <div class="dd"><div class="dd-h"><span class="n">3</span><b>Finding an order later</b><span class="end">1 of 2</span></div>
+          <div class="dd-b"><div class="prose"><p>A guest finds an order <del><span class="sr-only">Taken out: </span>with its number and the email used, on the order page,</del> <ins><span class="sr-only">Put in: </span>from the link in the receipt email,</ins> as PA-D7 settled.</p></div></div></div>
+        <div class="sendbar docked round"><div class="send-row"><div class="send-text"><b>Approve PA-P14</b><span>Saves version 7</span></div><button class="btn" type="button" aria-haspopup="true">Deny…</button><button class="btn primary" type="button">Approve</button></div></div>
+      </div>
+    </div>
+    <div class="phone"><p class="ph-cap">5 · The history</p>
+      <div class="page">
+        <ol class="vlist" aria-label="Versions">
+          <li class="vrow picked"><span class="pick" aria-hidden="true"></span><span class="vt"><b>Version 7</b><span class="badge">current</span></span><span class="note">Sections 3 and 5 after PA-D7</span><span class="vm">plan-1, approved by lead · 10 min ago</span></li>
+          <li class="vrow"><span class="pick" aria-hidden="true"></span><span class="vt"><b>Version 6</b></span><span class="note">The receipt email’s picture</span><span class="vm">lead · 2 h ago</span></li>
+          <li class="vrow picked"><span class="pick" aria-hidden="true"></span><span class="vt"><b>Version 5</b></span><span class="note">Which address sends the receipt</span><span class="vm">plan-1, approved by review-1, an agent · 3 days ago</span></li>
+        </ol>
+        <div class="sendbar docked round"><div class="send-row"><div class="send-text"><b>Versions 5 and 7</b><span>2 sections changed · 1 added</span></div><button class="btn primary" type="button">Compare</button></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+</body>
+</html>

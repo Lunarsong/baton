@@ -1,0 +1,530 @@
+/*
+ * The markdown editor (slice 2b follow-up, section 6): the toolbar and
+ * the Write and Preview tabs over the textarea, in one frame drawn with the
+ * theme's tokens. On a phone the toolbar is one row of 44-pixel buttons
+ * that scrolls sideways under the tabs.
+ */
+.editor {
+  min-width: 0;
+}
+
+.frame {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+/* A focused editor shows the ring a field shows (critique C-05), on its
+   edge, so the frame and a one-line field look alike.
+   A toolbar button keeps its own inset ring, and the frame draws none then. */
+.frame:has(.area:focus-visible) {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-edge);
+}
+
+@media (forced-colors: active) {
+  .frame:has(.area:focus-visible) {
+    outline: 2px solid Highlight;
+  }
+}
+
+/* The row a form puts inside the frame, under the text (the composer's
+   type and Post): on the frame's surface, the text's padding at its sides. */
+.footer {
+  padding: var(--space-2) 10px 10px;
+}
+
+.invalid {
+  border-color: var(--danger);
+}
+
+.inert {
+  background: var(--surface-2);
+}
+
+/* Write and Preview, then the tools, on the frame's own ground over a
+   hairline, as blend.css draws the composer in use (.composer-tools). */
+.bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: 0 var(--space-1);
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+}
+
+.bar:empty {
+  display: none;
+}
+
+/* With no Write and Preview tabs (preview={false}, data-tabs="none": the
+   summary editor's fields), the tools float as a small cluster at the top
+   right rather than a full-width band, so a form of several fields does not
+   read as a stack of toolbars (critique C-07). */
+.editor[data-tabs='none'] .bar {
+  justify-content: flex-end;
+  border-bottom: 0;
+  background: transparent;
+}
+
+/* Write and Preview (the blend's .ctabs and .ctab): words over a 2-pixel
+   line in the text colour under the chosen one, at 14 and 750, 32 pixels
+   with a mouse; no track and no lift inside the editor's own bar. */
+.tabs {
+  flex: none;
+  gap: 2px;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.tabs [role='tab'] {
+  min-height: var(--control-h-sm);
+  padding: 0 10px;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: 14px;
+  font-weight: 750;
+}
+
+.tabs [role='tab'][aria-selected='true'] {
+  border-bottom-color: var(--text);
+  background: transparent;
+  box-shadow: none;
+}
+
+.tabs [role='tab']:focus-visible {
+  outline-offset: -2px;
+}
+
+.tools {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 2px;
+  min-width: 0;
+  padding: 3px 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+/* The tools sit at the row's right while they fit. An auto margin, not
+   flex-end, puts them there: with more tools than the row holds (the
+   board's in-place ticket, the owner's report F2) the margin falls to
+   nothing and the row overflows at its end, where it scrolls, so the
+   first tool is never pushed past its start out of reach. */
+.tools > :first-child {
+  margin-inline-start: auto;
+}
+
+/* A toolbar with more tools than fit fades at the edge it scrolls to,
+   never cutting a tool mid-glyph (R1-15), on any screen. */
+.tools[data-more] {
+  -webkit-mask-image: linear-gradient(to right, black calc(100% - 32px), transparent);
+  mask-image: linear-gradient(to right, black calc(100% - 32px), transparent);
+}
+
+.tool {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.tool:hover {
+  background: var(--surface-3);
+  color: var(--text);
+}
+
+.tool:focus-visible {
+  outline-offset: -2px;
+}
+
+.area {
+  display: block;
+  width: 100%;
+  /* Three lines and the field's padding, as the blend's .textarea in the
+     composer (round 1, R1-15). */
+  min-height: 76px;
+  margin: 0;
+  padding: var(--space-2) 10px;
+  border: 0;
+  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  line-height: var(--line);
+  resize: vertical;
+}
+
+.area:focus-visible {
+  outline: none;
+}
+
+/* The member offer under the text (BAT-67), in the rows the app's menus
+   draw: the name, then the handle; the option the keys are on is filled. */
+.offer {
+  max-height: 240px;
+  margin: 0;
+  padding: var(--space-1);
+  overflow-y: auto;
+  border-top: 1px solid var(--border);
+  list-style: none;
+}
+
+.offerRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: var(--control-h-sm);
+  padding: 0 10px;
+  border-radius: var(--radius-xs);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.offerRow:hover {
+  background: var(--surface-2);
+}
+
+.offerRow.offerOn {
+  background: var(--accent-bg);
+}
+
+.offerName {
+  overflow: hidden;
+  color: var(--text);
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.offerHandle {
+  flex: none;
+  color: var(--text-muted);
+}
+
+@media (max-width: 699px), (pointer: coarse) {
+  .offerRow {
+    min-height: 44px;
+  }
+}
+
+@media (forced-colors: active) {
+  .offerRow.offerOn {
+    outline: 2px solid Highlight;
+  }
+}
+
+.area::placeholder {
+  color: var(--placeholder);
+  opacity: 1;
+}
+
+.preview {
+  min-height: 76px;
+  padding: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.previewInline {
+  min-height: 0;
+}
+
+.empty {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.over {
+  color: var(--danger);
+  font-weight: 700;
+}
+
+/* A desktop: an inline field with no tabs of its own (the summary
+   editor's goal, status and next step) keeps its four tools inside the
+   field at the top right, out of the text's flow, so the text starts at
+   the top and the field is no taller than its lines (round 1, R1-15). */
+@media (min-width: 700px) {
+  .editor[data-variant='inline'][data-tabs='none'] .bar {
+    position: absolute;
+    top: 3px;
+    right: 4px;
+    z-index: 1;
+    padding: 0;
+  }
+
+  /* The text keeps clear of the four tools, so a long goal never runs
+     under them (round 2, R2-17). */
+  .editor[data-variant='inline'][data-tabs='none'] .area {
+    padding-right: 140px;
+  }
+
+  /* A field whose toolbar holds the Image button alone (data-tools="image":
+     the Ask dialog's question, BAT-62) keeps it inside the box at the top
+     right in the same way, so the text starts on the box's first line, and
+     keeps the text clear of its 32 pixels. */
+  .editor[data-tabs='none'][data-tools='image'] .bar {
+    position: absolute;
+    top: 3px;
+    right: 4px;
+    z-index: 1;
+    padding: 0;
+  }
+
+  .editor[data-tabs='none'][data-tools='image'] .area {
+    padding-right: 44px;
+  }
+}
+
+@media (max-width: 699px) {
+  /* A field with no tabs shows its tools only while it is being written
+     in, so a form of four fields is not four toolbars (R1-15). The field's
+     label row is their slot (round 2, R2-16): 44 pixels tall at every
+     moment, the label at its left and the tools at its right, with no
+     frame of their own, so they never cover the label or the field above,
+     and nothing moves under a finger when they come and go. */
+  .editor[data-tabs='none'] {
+    position: relative;
+  }
+
+  .editor[data-tabs='none'] .frame {
+    position: static;
+  }
+
+  .editor[data-tabs='none'] > label {
+    display: block;
+    height: 44px;
+    margin-bottom: -6px;
+    overflow: hidden;
+    line-height: 44px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .editor[data-tabs='none']:focus-within > label {
+    padding-right: 184px;
+  }
+
+  .editor[data-tabs='none'] .bar {
+    position: absolute;
+    top: 0;
+    right: 0;
+    z-index: 2;
+    flex-direction: row;
+    max-width: calc(100% - 96px);
+    height: 44px;
+  }
+
+  /* Hidden by look, not by display: Tab still reaches the tools (they come
+     before the field, as on a desktop), and focus on one shows them
+     (round 2, R2-62). */
+  .editor[data-tabs='none'] .frame:not(:focus-within) > .bar {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding: 0;
+  }
+
+  .tabs {
+    padding: 0 var(--space-1);
+  }
+
+  .tabs [role='tab'] {
+    min-height: 44px;
+  }
+
+  .tabs + .tools {
+    border-top: 1px solid var(--border);
+  }
+
+  .tools {
+    padding: 0 var(--space-1);
+  }
+
+  /* A phone's tools start at the row's start, under the tabs or after them. */
+  .tools > :first-child {
+    margin-inline-start: 0;
+  }
+
+  .tool {
+    width: 44px;
+    height: 44px;
+    scroll-snap-align: start;
+  }
+
+  /* The block toolbar's row scrolls by whole buttons, never stopping mid-glyph (critique C-06). */
+  .tools {
+    scroll-snap-type: x proximity;
+  }
+
+  /* The inline variant's two tabs and four tools fit one 44-pixel row on a
+     phone, so it keeps one row rather than stacking two (critique C-06). */
+  .editor[data-variant='inline'] .bar {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .editor[data-variant='inline'] .tabs + .tools {
+    border-top: 0;
+  }
+
+  /* A phone's browser zooms into a field whose text is under 16 pixels. */
+  .area {
+    font-size: 16px;
+  }
+}
+
+/* The quiet box (the ticket's composer, ticket.html's .composer; R121b):
+   a panel at --elev-1 with nothing inset, the text on the panel's ground
+   with no edge of its own, 10 and 12 pixels in. In use (open), the frame
+   takes the field's focus ring (.composer.in-use), and the tabs and the
+   toolbar are one row under the text on a hairline (.composer-tools),
+   over the footer's own row (.composer-bar). */
+.editor[data-quiet] .frame {
+  border-color: var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--elev-1);
+}
+
+.editor[data-quiet='open'] .frame {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-edge);
+}
+
+.editor[data-quiet] .area {
+  min-height: 76px;
+  padding: 10px var(--space-3);
+}
+
+.editor[data-quiet] .preview {
+  min-height: 76px;
+  padding: 10px var(--space-3);
+}
+
+.editor[data-quiet] .bar {
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  padding: 2px var(--space-2) 2px 10px;
+  border-top: 1px solid var(--border);
+  border-bottom: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.editor[data-quiet] .tools {
+  padding: 0;
+}
+
+/* The toolbar's buttons as the blend's small ghost buttons (.etools .btn). */
+.editor[data-quiet] .tool {
+  border-radius: var(--radius-sm);
+}
+
+.editor[data-quiet] .footer {
+  padding: var(--space-2) 10px;
+  border-top: 1px solid var(--border);
+  border-radius: 0 0 var(--radius) var(--radius);
+  background: var(--surface);
+}
+
+@media (max-width: 699px) {
+  /* A phone draws the tabs on their row and the tools on one row under
+     them (attach.html), its rarer tools under More formatting, so the row
+     fits without scrolling. */
+  .editor[data-quiet] .bar {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    row-gap: 0;
+  }
+
+  .editor[data-quiet] .tabs {
+    padding: 0;
+  }
+
+  .editor[data-quiet] .tabs + .tools {
+    flex-basis: 100%;
+    margin: 0 calc(-1 * var(--space-2)) 0 -10px;
+    padding: 0 var(--space-1);
+    border-top: 1px solid var(--border);
+  }
+}
+
+/* Slice 4: More formatting's menu on a phone, over its toolbar's end,
+   outside the toolbar's own scroll box so nothing clips it. */
+.bar {
+  position: relative;
+}
+.moreMenu {
+  position: absolute;
+  right: 4px;
+  bottom: calc(100% + 4px);
+  z-index: 5;
+  display: grid;
+  min-width: 180px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: var(--elev-2);
+}
+.moreItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.moreItem:hover,
+.moreItem:focus-visible {
+  background: var(--surface-3);
+}
+
+/* A file dragged over the editor: the frame says where it goes. */
+.dropOver {
+  position: relative;
+}
+.dropOver::after {
+  content: attr(data-drop);
+  position: absolute;
+  inset: 4px;
+  display: grid;
+  place-items: center;
+  border: 1.5px dashed var(--accent);
+  border-radius: calc(var(--radius) - 3px);
+  background: color-mix(in srgb, var(--accent-bg) 92%, transparent);
+  color: var(--accent-strong);
+  font-size: 14px;
+  font-weight: 750;
+  pointer-events: none;
+}

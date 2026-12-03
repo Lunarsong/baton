@@ -1,0 +1,69 @@
+package httpapi
+
+import (
+	"bytes"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"baton/internal/registry"
+)
+
+// TestSlowLineWaitsByDesign: with stub operations, a slow read whose
+// operation declares a wait with a default above 0 writes no line when the
+// request leaves wait out, and neither does a slow event-stream answer; a
+// slow request with wait=0, or with a wait its operation does not declare,
+// writes one (R212 item 4).
+func TestSlowLineWaitsByDesign(t *testing.T) {
+	defer SetSlowAfter(20 * time.Millisecond)()
+	type waitsIn struct {
+		Wait int `query:"wait" minimum:"0" maximum:"600" default:"30"`
+	}
+	type embedsIn struct {
+		waitsIn
+		Limit int `query:"limit"`
+	}
+	type plainIn struct {
+		Limit int `query:"limit"`
+	}
+	var buf bytes.Buffer
+	log := slog.New(slog.NewTextHandler(&buf, nil))
+	stub := func(spec *registry.Spec, stream bool) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			note(r.Context(), spec, "PA")
+			if stream {
+				w.Header().Set("Content-Type", "text/event-stream")
+				w.WriteHeader(http.StatusOK)
+				w.(http.Flusher).Flush()
+			}
+			time.Sleep(60 * time.Millisecond)
+			_, _ = w.Write([]byte("{}"))
+		})
+	}
+	waitsOp := registry.Spec{Name: "stub.waits", In: waitsIn{}}
+	for _, c := range []struct {
+		name   string
+		spec   registry.Spec
+		stream bool
+		query  string
+		line   bool
+	}{
+		{"wait left out, its default above 0", waitsOp, false, "", false},
+		{"wait left out, declared in an embedded struct", registry.Spec{Name: "stub.embeds", In: &embedsIn{}}, false, "", false},
+		{"wait=5", waitsOp, false, "wait=5", false},
+		{"wait=0", waitsOp, false, "wait=0", true},
+		{"a wait the operation does not declare", registry.Spec{Name: "stub.plain", In: plainIn{}}, false, "wait=5", true},
+		{"an event stream", registry.Spec{Name: "stub.stream", In: plainIn{}}, true, "", false},
+		{"neither", registry.Spec{Name: "stub.plain", In: plainIn{}}, false, "", true},
+	} {
+		buf.Reset()
+		spec := c.spec
+		slowLog(log, stub(&spec, c.stream)).ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/v1/stub?"+c.query, nil))
+		if got := strings.Contains(buf.String(), `msg="slow request" op=`+c.spec.Name+" "); got != c.line {
+			t.Errorf("%s: wrote a line %v, want %v: %q", c.name, got, c.line, buf.String())
+		}
+	}
+}

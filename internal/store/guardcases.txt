@@ -1,0 +1,26 @@
+# Guard cases for the store: each guard switched off, and the test that must
+# then fail. scripts/guard-check.sh discovers this file.
+#
+# EXPECT ENGINE GUARDS PACKAGE TEST
+
+# G16: SQLite has one writer connection whose transactions begin IMMEDIATE.
+fail sqlite single_writer ./internal/store TestSQLiteSettingsThroughGoDriver
+
+# I22, G2: one server per database; the instance lock comes before migrating.
+fail sqlite instance_lock ./internal/store TestSecondServerRefused
+fail postgres instance_lock ./internal/store TestSecondServerRefused
+
+# I2, E7: events are append-only (the triggers are a Go migration).
+fail sqlite event_triggers ./internal/store TestEventsAppendOnly
+fail postgres event_triggers ./internal/store TestEventsAppendOnly
+
+# G2: a database whose schema this build does not make is refused before any
+# migration runs, and nothing is written.
+fail sqlite schema_known ./internal/store TestUnknownSchemaRefused
+fail postgres schema_known ./internal/store TestUnknownSchemaRefused
+
+# G5 (gap 19): an SQLite database an older build left is copied to backups/
+# before migrating, the newest three kept, refused when the copy will not
+# fit. PostgreSQL takes no copy, so the test opens SQLite alone, with no
+# engine subtests.
+fail none backup_first ./internal/store TestBackupBeforeMigrate

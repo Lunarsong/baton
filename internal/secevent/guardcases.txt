@@ -1,0 +1,31 @@
+# Guard cases for the security-event stream (plan section 9, the "store,
+# secevent" row). scripts/guard-check.sh discovers this file.
+#
+# EXPECT ENGINE GUARDS PACKAGE TEST
+
+fail sqlite sec_events ./internal/secevent TestRefusalsRecordedAsSecurityEvents
+fail postgres sec_events ./internal/secevent TestRefusalsRecordedAsSecurityEvents
+fail sqlite sec_events ./internal/secevent TestStreamAggregatesPerMinute
+fail postgres sec_events ./internal/secevent TestStreamAggregatesPerMinute
+
+# Past the bucket cap, refusals are counted in an overflow bucket that is
+# written (security review).
+fail sqlite sec_overflow ./internal/secevent TestOverflowWritten
+fail postgres sec_overflow ./internal/secevent TestOverflowWritten
+fail sqlite sec_list_cursor ./internal/secevent TestSecurityEventList
+fail postgres sec_list_cursor ./internal/secevent TestSecurityEventList
+
+# A sign-in and a failed sign-in recorded by account; the operators' list keeps to refusals (R207, B3-G7).
+fail sqlite signin_record ./internal/secevent TestSignInsRecorded
+fail postgres signin_record ./internal/secevent TestSignInsRecorded
+fail sqlite sec_list_refusals ./internal/secevent TestSignInsRecorded
+fail postgres sec_list_refusals ./internal/secevent TestSignInsRecorded
+# me.signins: the caller's own rows, whether an address was new to the account, and the cursor (R207, B3-G7).
+fail sqlite signins_own ./internal/secevent TestMeSignins
+fail postgres signins_own ./internal/secevent TestMeSignins
+fail sqlite signins_new ./internal/secevent TestMeSignins
+fail postgres signins_new ./internal/secevent TestMeSignins
+fail sqlite sec_list_cursor ./internal/secevent TestMeSignins
+fail postgres sec_list_cursor ./internal/secevent TestMeSignins
+fail sqlite signin_record ./internal/secevent TestMeSignins
+fail postgres signin_record ./internal/secevent TestMeSignins

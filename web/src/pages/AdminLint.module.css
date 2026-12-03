@@ -1,0 +1,222 @@
+/* The Lint page (lint.html view 1): each list a panel of rows in the kit's
+   table look, the pattern in mono, its id and kind in the meta role, and
+   the row's actions small and quiet at its end. */
+.stack {
+  display: grid;
+  gap: var(--space-4);
+}
+.body {
+  padding: 14px 16px 16px;
+}
+.cell {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  line-height: var(--line-sm);
+}
+.table th {
+  padding: 10px 16px;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-weight: 700;
+  text-align: left;
+}
+.table td {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+.pattern {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+.meta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+.meta code,
+.table code,
+.matches code,
+.defaults code {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: var(--mono);
+  font-size: 12.5px;
+}
+.conf {
+  margin-left: 4px;
+}
+.acts {
+  width: 1%;
+  white-space: nowrap;
+  text-align: right;
+}
+/* A row's Remove takes the danger's words (lint.html view 1), framed only
+   when pointed at, as team.html's Revoke session. */
+.remove:not(:hover) {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+.foot {
+  margin: 0;
+  padding: 12px 16px;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: var(--space-2) 0 0;
+}
+.end {
+  margin-left: auto;
+}
+.lead {
+  margin: 0 0 var(--space-3);
+}
+.clean {
+  margin: var(--space-3) 0 0;
+  color: var(--text-muted);
+}
+.matches {
+  display: grid;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  list-style: none;
+}
+.matches > li {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: 12px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--border);
+}
+.matches > li:first-child {
+  border-top: 0;
+}
+.matches .meta {
+  display: block;
+}
+.more {
+  display: flex;
+  justify-content: center;
+  margin: 0;
+  padding: 12px 16px;
+}
+/* Agent checks: a count in the text's own weight, then its places as links
+   and "and N more", wrapping as one line of text does. */
+.checks {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+}
+.checkNum {
+  min-width: 1.5em;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.cut {
+  margin: 0;
+  padding: 10px 16px;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+.defaults {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 28px;
+  margin: 0;
+  padding: 8px 16px 14px;
+}
+.defaults > div {
+  display: grid;
+  grid-template-columns: 160px minmax(0, 1fr);
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+.defaults dt code {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 700;
+}
+.defaults dd {
+  margin: 0;
+  color: var(--text-muted);
+}
+.form {
+  display: grid;
+  gap: var(--space-3);
+}
+.mono input {
+  font-family: var(--mono);
+}
+@media (max-width: 699px) {
+  .table thead {
+    display: none;
+  }
+  .table,
+  .table tbody,
+  .table tr,
+  .table td {
+    display: block;
+  }
+  .table tr {
+    margin: 8px 12px;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+  .table td {
+    padding: 2px 0;
+    border: 0;
+  }
+  /* A cell whose value does not say what it is ("2") shows its column's
+     name before it, as the shared table does on a phone. */
+  .table td[data-label] {
+    display: grid;
+    grid-template-columns: 6em 1fr;
+    gap: var(--space-2);
+  }
+  .table td[data-label]::before {
+    content: attr(data-label);
+    font-size: var(--text-sm);
+    font-weight: 750;
+    color: var(--text-muted);
+  }
+  .acts {
+    width: auto;
+    text-align: left;
+  }
+  .defaults {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .defaults > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}

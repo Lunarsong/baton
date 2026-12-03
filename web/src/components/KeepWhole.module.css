@@ -1,0 +1,15 @@
+/*
+ * A handle or key inside a sentence stays on one line, with the marks stuck
+ * to it, moving whole to the next line when it does not fit; one wider than
+ * its line wraps inside it.
+ */
+.whole {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+/* A separator after the text keeps the sentence's weight, not a bold head's. */
+.after {
+  font-weight: normal;
+}

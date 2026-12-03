@@ -1,0 +1,15 @@
+# A13: a credential's writes a minute, a session token's counted with its
+# connection's, and an actor's across its credentials, are limited.
+fail none rate_credential ./internal/ratelimit TestCredentialLimit
+fail none rate_actor ./internal/ratelimit TestActorLimit
+fail sqlite rate_credential ./internal/ratelimit TestRateLimitedRefusal
+fail postgres rate_credential ./internal/ratelimit TestRateLimitedRefusal
+
+# A write counts against the writes a minute only, so a caller's reads never
+# refuse its write (R374).
+fail none rate_write_bucket ./internal/ratelimit TestWriteNotStarvedByReads
+fail none rate_write_bucket ./internal/ratelimit TestCredentialLimit
+
+# A rate limit's refusal joins the security-event stream (plan section 2).
+fail sqlite rate_record ./internal/ratelimit TestRateLimitedRefusal
+fail postgres rate_record ./internal/ratelimit TestRateLimitedRefusal

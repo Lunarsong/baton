@@ -1,0 +1,267 @@
+/* An agent's connections (team.html's .conns): a card each, 10 pixels
+   apart, 18 above what follows. */
+.connections {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 18px;
+  padding: 0;
+  list-style: none;
+}
+
+/* team.html's compact connection card (.panel.conn; R121b): one row of
+   four columns, on the panel's surface at --elev-1; Details opens across
+   it. */
+.connection {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.25fr) minmax(0, 1.35fr) auto;
+  gap: var(--space-4);
+  align-items: start;
+  padding: 14px var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--elev-1);
+}
+
+.connection > :not(.cell, .actions) {
+  grid-column: 1 / -1;
+}
+
+.cell {
+  min-width: 0;
+}
+
+/* A column's name: the blend's eyebrow, at team.html's 12.5. */
+.eyebrow {
+  display: block;
+  margin-bottom: var(--space-1);
+  color: var(--text-muted);
+  font-size: 12.5px;
+  line-height: var(--line-sm);
+  font-weight: 750;
+}
+
+.host {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.host > strong {
+  font-weight: inherit;
+}
+
+.host > svg {
+  flex: none;
+  color: var(--text-muted);
+}
+
+/* team.html's .lines: muted at 13.5 / 20, the time seen and the ids in
+   the text's colour. */
+.lines {
+  color: var(--text-muted);
+  font-size: 13.5px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+.when {
+  color: var(--text);
+}
+
+/* team.html's .idv: an id in the monospace face at 12.5, in the text's
+   colour, wrapping anywhere. */
+.idv {
+  color: var(--text);
+  font-size: 12.5px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.status {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* The viewer's own "not confirmed", a link to where they confirm it: a
+   32-pixel target with a mouse (R121c, R129) whose line keeps its height;
+   44 on a phone. */
+.confirmLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  margin: -5px 0;
+}
+
+/* The workspaces' tiles, then the permissions, one wrapping line
+   (team.html's .perms). */
+.perms {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+}
+
+.part {
+  display: contents;
+}
+
+.tileItem {
+  display: inline-flex;
+}
+
+.rest {
+  color: var(--text-muted);
+}
+
+/* team.html's .perm, and .perm.strong for a power. */
+.perm {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 var(--space-2);
+  border-radius: 7px;
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-weight: 750;
+}
+
+.power {
+  background: var(--accent-bg);
+  color: var(--accent-strong);
+}
+
+/* team.html's .conn-acts: the actions stacked, each the column's width. */
+.actions {
+  display: grid;
+  gap: 6px;
+  justify-items: stretch;
+}
+
+/* The blend's .btn.sm.ghost.danger: the danger's words on no frame or
+   ground at rest; pointed at, the danger button's tint. */
+.quietDanger:not(:hover) {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* Details, open (team.html's .conn-more): how it may connect, and its
+   live sessions, across the card under a hairline. */
+.more {
+  display: grid;
+  gap: var(--space-3);
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.facts dt {
+  color: var(--text-muted);
+  font-weight: 650;
+}
+
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.sessionsTitle {
+  margin: 0 0 var(--space-1);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 800;
+}
+
+.sessionList {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* team.html's .session: its id, its roles and its times, muted at 13.5,
+   Revoke session at the row's end. */
+.session {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  min-height: 40px;
+  color: var(--text-muted);
+  font-size: 13.5px;
+  line-height: 20px;
+}
+
+.revoke {
+  margin-left: auto;
+}
+
+.countdown {
+  margin-top: var(--space-2);
+}
+
+.confirmClose {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--danger-edge);
+  border-radius: var(--radius-sm);
+  background: var(--danger-bg);
+}
+
+/* Narrower (team.html under 900 pixels): two columns, the actions a row
+   across the card. */
+@media (max-width: 899px) {
+  .connection {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .actions {
+    display: flex;
+    grid-column: 1 / -1;
+    gap: var(--space-2);
+  }
+}
+
+@media (max-width: 699px) {
+  /* On a phone the columns stack, the actions sharing their row, each at
+     least its words' width; one that does not fit takes the next row. */
+  .connection {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .actions {
+    flex-wrap: wrap;
+  }
+
+  .actions > * {
+    flex: 1 1 auto;
+  }
+
+  /* The viewer's own "confirm on your account" chip is a 44-pixel target
+     whose line stays one line tall (round 2, R2-03). */
+  .confirmLink {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin: -12px 0;
+  }
+}
+
+/* A live session not listening for Baton's events: the warning's ink, so a
+   lapse stands out in the row's quiet line. */
+.notListening {
+  color: var(--warning);
+}

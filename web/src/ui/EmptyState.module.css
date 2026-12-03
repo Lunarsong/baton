@@ -1,0 +1,46 @@
+/* The blend's empty state (.empty): what is missing and where to go, in
+   words, left-aligned on a dashed edge; its first line strong (15 / 22 at
+   800), the rest muted at 14 / 20. */
+.empty {
+  display: grid;
+  gap: var(--space-1);
+  padding: 18px 20px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.title {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--text-md);
+  font-weight: 800;
+  line-height: var(--line);
+}
+
+.text > :last-child {
+  margin-bottom: 0;
+}
+
+.action {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+/* Where to go next, under a "not here" (ui/ErrorState). */
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+/* A page's or block's failure, or its "not here" (ui/ErrorState): one
+   narrow frame everywhere, at the page's left edge, never a full-width slab. */
+.frame {
+  max-width: 640px;
+}

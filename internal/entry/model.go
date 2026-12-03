@@ -1,0 +1,364 @@
+package entry
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"sort"
+	"strings"
+	"time"
+
+	"baton/internal/api"
+	"baton/internal/store"
+	"baton/internal/workflow"
+)
+
+// The events and object type of the entry operations (appendix A10).
+const (
+	EventAppended = "entry.appended"
+	EventStateSet = "entry.state_set"
+	// EventHandoffWritten creates the hand-off entry handoff.write writes,
+	// with entry.appended's payload (slice 2d plan, section 2; CT2D-G8).
+	EventHandoffWritten = "handoff.written"
+	ObjectType          = "entry"
+	// IDPrefix starts an entry's id (slice 2a plan, section 3).
+	IDPrefix = "e"
+	// AgedAfter is how old a note or correction grows before it collapses
+	// on read (design 7.3).
+	AgedAfter = 14 * 24 * time.Hour
+)
+
+// entry is one entry row. Its body is read only where a response needs it.
+type entry struct {
+	ID, TicketID, Type, State string
+	Body                      string
+	FieldsJSON                string
+	Fields                    api.EntryFields
+	Confidence                string
+	Evidence                  []api.EvidenceRef
+	EvidenceKey, Addressee    string
+	Target                    string
+	Resolution                *api.Resolution
+	Reason, SupersededBy      string
+	FindingNo                 int64
+	CreatedSeq, CreatedAt     int64
+	AuthorID, AuthorKind      string
+	ClosedAt                  int64
+	ClosedBy                  string
+	Version                   int64
+	// Decision holds a decision entry's own fields (slice 2b).
+	Decision *api.DecisionEntryFields
+	// Verdict is a review entry's verdict, its one field.
+	Verdict string
+}
+
+// number is a finding's number in its ticket: F1, F2 and so on.
+func (e *entry) number() string {
+	if e.FindingNo == 0 {
+		return ""
+	}
+	return fmt.Sprintf("F%d", e.FindingNo)
+}
+
+// open reports whether the entry is in its type's first state: current, or
+// open for a question or finding.
+func (e *entry) open() bool { return e.State == api.EntryCurrent || e.State == api.EntryOpen }
+
+const metaColumns = `en.id, en.ticket_id, en.type, en.state, en.fields, en.confidence, en.evidence, en.evidence_key, en.addressee,
+	en.target_entry_id, en.resolution, en.reason, en.superseded_by, en.finding_no, en.created_seq, en.created_at,
+	en.author_id, en.author_kind, en.closed_at, en.closed_by, en.version`
+
+func scanMeta(sc interface{ Scan(...any) error }, extra ...any) (*entry, error) {
+	e := &entry{}
+	var conf, key, addr, target, res, reason, sup, closedBy sql.NullString
+	var no, closedAt sql.NullInt64
+	var ev string
+	dest := append([]any{&e.ID, &e.TicketID, &e.Type, &e.State, &e.FieldsJSON, &conf, &ev, &key, &addr, &target, &res, &reason, &sup,
+		&no, &e.CreatedSeq, &e.CreatedAt, &e.AuthorID, &e.AuthorKind, &closedAt, &closedBy, &e.Version}, extra...)
+	if err := sc.Scan(dest...); err != nil {
+		return nil, err
+	}
+	e.Confidence, e.EvidenceKey, e.Addressee, e.Target = conf.String, key.String, addr.String, target.String
+	e.Reason, e.SupersededBy, e.ClosedBy = reason.String, sup.String, closedBy.String
+	e.FindingNo, e.ClosedAt = no.Int64, closedAt.Int64
+	if e.Type == api.EntryDecision {
+		f, err := decisionFields(e.FieldsJSON)
+		if err != nil {
+			return nil, fmt.Errorf("entry %s: decision fields: %w", e.ID, err)
+		}
+		e.Decision = f
+	} else if e.Type == api.EntryReview {
+		var f reviewFields
+		if err := json.Unmarshal([]byte(e.FieldsJSON), &f); err != nil {
+			return nil, fmt.Errorf("entry %s: review fields: %w", e.ID, err)
+		}
+		e.Verdict = f.Verdict
+	} else if err := json.Unmarshal([]byte(e.FieldsJSON), &e.Fields); err != nil {
+		return nil, fmt.Errorf("entry %s: fields: %w", e.ID, err)
+	}
+	if err := json.Unmarshal([]byte(ev), &e.Evidence); err != nil {
+		return nil, fmt.Errorf("entry %s: evidence: %w", e.ID, err)
+	}
+	if e.Evidence == nil {
+		e.Evidence = []api.EvidenceRef{}
+	}
+	if res.Valid && res.String != "" {
+		e.Resolution = &api.Resolution{}
+		if err := json.Unmarshal([]byte(res.String), e.Resolution); err != nil {
+			return nil, fmt.Errorf("entry %s: resolution: %w", e.ID, err)
+		}
+	}
+	return e, nil
+}
+
+// loadTicketEntries reads every entry of a ticket appended at or before
+// asOf (0: all), newest first, without bodies.
+func loadTicketEntries(ctx context.Context, q store.Queryer, ws int64, ticketID string, asOf int64) ([]*entry, error) {
+	query := "SELECT " + metaColumns + " FROM entry en WHERE en.workspace_id = ? AND en.ticket_id = ?"
+	args := []any{ws, ticketID}
+	if asOf > 0 {
+		query += " AND en.created_seq <= ?"
+		args = append(args, asOf)
+	}
+	rows, err := q.QueryContext(ctx, query+" ORDER BY en.created_seq DESC", args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []*entry
+	for rows.Next() {
+		e, err := scanMeta(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}
+
+// loadOne reads one entry of a ticket, without its body; nil when the
+// ticket has no such entry.
+func loadOne(ctx context.Context, q store.Queryer, ws int64, ticketID, id string) (*entry, error) {
+	e, err := scanMeta(q.QueryRowContext(ctx, "SELECT "+metaColumns+" FROM entry en WHERE en.workspace_id = ? AND en.ticket_id = ? AND en.id = ?",
+		ws, ticketID, id))
+	if store.IsNoRows(err) {
+		return nil, nil
+	}
+	return e, err
+}
+
+// details are what a response shows of an entry beyond its row: the start
+// of its body (or all of it), its author as its event recorded them (I4),
+// and the handle of whoever closed it.
+type details struct {
+	body       string
+	actor      string
+	closedBy   string
+	bodyLength int
+}
+
+// excerptChars is how much of a body a list row reads: more than a row can
+// hold at the write limits.
+const excerptChars = 400
+
+// questionChars is how much of a question's body a list row reads, so its
+// own words, ordered first, survive a block before them that runs to the
+// excerpt's length (R290).
+const questionChars = 4000
+
+// loadDetails reads the details of the entries named, keyed by id: the
+// body whole when whole, else its first excerptChars characters, a
+// question's first questionChars.
+func loadDetails(ctx context.Context, q store.Queryer, ws int64, ids []string, whole bool) (map[string]*details, error) {
+	out := map[string]*details{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	body := fmt.Sprintf("substr(en.body, 1, CASE WHEN en.type = '%s' THEN %d ELSE %d END)", api.EntryQuestion, questionChars, excerptChars)
+	if whole {
+		body = "en.body"
+	}
+	args := []any{ws}
+	for _, id := range ids {
+		args = append(args, id)
+	}
+	rows, err := q.QueryContext(ctx, `SELECT en.id, `+body+`, length(en.body), COALESCE(ev.actor, '{}'), COALESCE(p.handle, '')
+		FROM entry en LEFT JOIN event ev ON ev.workspace_id = en.workspace_id AND ev.seq = en.created_seq
+		LEFT JOIN actor p ON p.id = en.closed_by
+		WHERE en.workspace_id = ? AND en.id IN (`+placeholders(len(ids))+")", args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		d := &details{}
+		if err := rows.Scan(&id, &d.body, &d.bodyLength, &d.actor, &d.closedBy); err != nil {
+			return nil, err
+		}
+		out[id] = d
+	}
+	return out, rows.Err()
+}
+
+// handleOf reads the handle from an event's actor JSON.
+func handleOf(actorJSON string) string {
+	var a struct {
+		Handle string `json:"handle"`
+	}
+	_ = json.Unmarshal([]byte(actorJSON), &a)
+	return a.Handle
+}
+
+// actorOf decodes an event's actor JSON into the API's compact actor.
+func actorOf(actorJSON string) api.Actor {
+	var a api.Actor
+	_ = json.Unmarshal([]byte(actorJSON), &a)
+	return api.Actor{Handle: a.Handle, Kind: a.Kind, Credential: a.Credential, Role: a.Role, HostLabel: a.HostLabel,
+		HostLabelReported: a.HostLabelReported, Session: a.Session}
+}
+
+// view is a ticket's entries as a read sees them: by id, with the last
+// current hand-off, so that each entry's collapse is worked out once.
+type view struct {
+	list []*entry // newest first
+	byID map[string]*entry
+	// lastHandoff is the newest current hand-off, or nil.
+	lastHandoff *entry
+	now         int64
+}
+
+func newView(list []*entry, now int64) *view {
+	v := &view{list: list, byID: make(map[string]*entry, len(list)), now: now}
+	for _, e := range list {
+		v.byID[e.ID] = e
+		if e.Type == api.EntryHandoff && e.State == api.EntryCurrent && (v.lastHandoff == nil || e.CreatedSeq > v.lastHandoff.CreatedSeq) {
+			v.lastHandoff = e
+		}
+	}
+	return v
+}
+
+// why says why an entry collapsed to one line (slice 2a plan, section 2),
+// or nil when it is current. Stored states: superseded (by a newer status,
+// hand-off or same-key evidence, or a move naming its superseder; corrected
+// when a correction did), resolved, declined, withdrawn, answered and
+// closed (a question closed with its ticket). On read: an answer to a
+// question already closed is a reply; a note
+// or correction older than the last hand-off, or than 14 days, collapses.
+// Actor is filled by the caller, from the closer's handle.
+func (v *view) why(e *entry) *api.CollapseWhy {
+	switch e.State {
+	case api.EntrySuperseded:
+		if guardCollapseWhy.Off() {
+			return nil
+		}
+		w := &api.CollapseWhy{Reason: "superseded", By: e.SupersededBy, At: e.ClosedAt}
+		if by := v.byID[e.SupersededBy]; by != nil && by.Type == api.EntryCorrection {
+			w.Reason = "corrected"
+		}
+		return w
+	case api.EntryOverridden, api.EntryReclassified:
+		// A decision entry collapsed by an override or a reclassification
+		// (slice 2b plan, section 3), naming the newer entry where one is
+		// on this ticket.
+		return &api.CollapseWhy{Reason: e.State, By: e.SupersededBy, At: e.ClosedAt}
+	case api.EntryResolved, api.EntryDeclined, api.EntryWithdrawn, api.EntryAnswered, api.EntryClosed:
+		// closed: a question closed with its ticket, Actor making the move
+		// into State, which the close stored as its reason.
+		w := &api.CollapseWhy{Reason: e.State, At: e.ClosedAt}
+		if e.Resolution != nil && e.Resolution.Entry != "" {
+			w.By = e.Resolution.Entry
+		}
+		if e.State == api.EntryClosed {
+			w.State = e.Reason
+		}
+		return w
+	}
+	if e.Type == api.EntryAnswer {
+		q := v.byID[e.Target]
+		if q != nil && q.Type == api.EntryQuestion && q.State != api.EntryOpen && closer(q) != e.ID {
+			by := closer(q)
+			if by == "" {
+				by = q.ID
+			}
+			at := q.ClosedAt
+			if e.CreatedAt > at {
+				at = e.CreatedAt
+			}
+			return &api.CollapseWhy{Reason: "reply", By: by, At: at}
+		}
+	}
+	if (e.Type == api.EntryNote || e.Type == api.EntryCorrection) && !guardAgedCollapse.Off() {
+		if h := v.lastHandoff; h != nil && h.CreatedSeq > e.CreatedSeq {
+			return &api.CollapseWhy{Reason: "before_handoff", By: h.ID, At: h.CreatedAt}
+		}
+		if age := AgedAfter.Milliseconds(); v.now-e.CreatedAt >= age {
+			return &api.CollapseWhy{Reason: "aged", At: e.CreatedAt + age}
+		}
+	}
+	return nil
+}
+
+// closer is the answer that closed a question, or "".
+func closer(q *entry) string {
+	if q.Resolution != nil {
+		return q.Resolution.Entry
+	}
+	return ""
+}
+
+// severityRank orders severities by the config's list, most severe first;
+// an unknown severity comes last.
+func severityRank(cfg *workflow.Config) func(string) int {
+	list := cfg.SeverityList()
+	return func(s string) int {
+		for i, x := range list {
+			if x == s {
+				return i
+			}
+		}
+		return len(list)
+	}
+}
+
+// sortFindings orders open findings most severe first, then oldest first.
+func sortFindings(list []*entry, rank func(string) int) {
+	sort.SliceStable(list, func(i, j int) bool {
+		a, b := rank(list[i].Fields.Severity), rank(list[j].Fields.Severity)
+		if a != b {
+			return a < b
+		}
+		return list[i].CreatedSeq < list[j].CreatedSeq
+	})
+}
+
+// loadConfig reads a workspace's config.
+func loadConfig(ctx context.Context, q store.Queryer, ws int64) (*workflow.Config, error) {
+	var raw string
+	if err := q.QueryRowContext(ctx, "SELECT config FROM workspace WHERE id = ?", ws).Scan(&raw); err != nil {
+		return nil, fmt.Errorf("workspace %d: %w", ws, err)
+	}
+	var cfg workflow.Config
+	if err := json.Unmarshal([]byte(raw), &cfg); err != nil {
+		return nil, fmt.Errorf("workspace %d: config: %w", ws, err)
+	}
+	return &cfg, nil
+}
+
+func placeholders(n int) string {
+	if n <= 0 {
+		return ""
+	}
+	return strings.TrimSuffix(strings.Repeat("?, ", n), ", ")
+}
+
+func contains(list []string, s string) bool {
+	for _, x := range list {
+		if x == s {
+			return true
+		}
+	}
+	return false
+}

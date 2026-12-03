@@ -1,0 +1,117 @@
+/* The claim's line under the ticket's facts (ticket-3.html's .hold-line),
+   across the header's whole width, its actions at the end. */
+.line {
+  grid-column: 1 / -1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-top: 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.unheld {
+  background: var(--well);
+}
+
+.warn {
+  border-color: color-mix(in srgb, var(--warning) 45%, var(--border));
+}
+
+.holder {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 650;
+}
+
+.holder > svg {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.at {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+/* The holder's tag, "pat’s agent", sits on the line's text (R367). */
+.agentTag {
+  vertical-align: middle;
+}
+
+.meta {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.acts {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* Break claim… is quiet, as ticket-3.html draws it (.btn.sm.ghost.danger):
+   no edge or fill, its words in the danger tone; pointed at, the danger's
+   tint (BAT-104). */
+.acts .breakClaim {
+  color: var(--danger);
+}
+
+/* The dialogs' "What happens" (the blend's .dialog .what-happens). */
+.happens {
+  margin: 8px 0 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--well);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.happens ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+.happens li {
+  margin: 2px 0;
+}
+
+.from {
+  margin: 0 0 8px;
+}
+
+.notice {
+  margin: 0 0 12px;
+}
+
+.addWait {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.hint {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+@media (max-width: 699px) {
+  .acts {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .acts > * {
+    flex: 1;
+  }
+}

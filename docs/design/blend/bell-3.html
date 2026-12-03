@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notifications · Blend</title>
+<script src="switcher.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Nunito+Sans:ital,opsz,wght@0,6..12,400..900;1,6..12,400..600&display=swap">
+<link rel="stylesheet" href="palettes/a.css">
+<link rel="stylesheet" href="palettes/b.css">
+<link rel="stylesheet" href="palettes/c.css">
+<link rel="stylesheet" href="palettes/d.css">
+<link rel="stylesheet" href="palettes/f.css">
+<link rel="stylesheet" href="palettes/g.css">
+<link rel="stylesheet" href="palettes/warm.css">
+<link rel="stylesheet" href="blend.css">
+<link rel="stylesheet" href="slice-3.css">
+<meta name="description" content="The bell in the blend, as decided (BAT-D45, BAT-D46, R194): beside the app bar's one count on Needs me, with a small dot in the accent's tone and no number while anything is new. Its list of in-app notifications for people, with rows that open where a person acts and Mark all read; a row arriving while the list is open; the empty list; and the bell's states: the dot on with the list shut, the list open with the dot still on, and the dot gone once all are read.">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-ban" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M4.2 11.8l7.6-7.6"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 16 16"><path d="M4 11V7.5a4 4 0 0 1 8 0V11l1.5 1.5h-11z"/><path d="M6.5 14h3"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 16 16"><path d="M6 3.5l4.5 4.5L6 12.5"/></symbol>
+    <symbol id="i-chev-down" viewBox="0 0 16 16"><path d="M3.5 6l4.5 4.5L12.5 6"/></symbol>
+    <symbol id="i-chev-up" viewBox="0 0 16 16"><path d="M3.5 10l4.5-4.5 4.5 4.5"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></symbol>
+    <symbol id="i-close" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 16 16"><path d="M3.5 14V2.5M3.5 3h8l-1.5 3 1.5 3h-8"/></symbol>
+    <symbol id="i-help" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M6.3 6.2a1.8 1.8 0 1 1 2.4 1.7c-.5.2-.7.6-.7 1.1v.3M8 11.5v.01"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 16 16"><path d="M2.5 9.5L4.2 3.5h7.6l1.7 6v3a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z"/><path d="M2.5 9.5h3l1 1.5h3l1-1.5h3"/></symbol>
+    <symbol id="i-key" viewBox="0 0 16 16"><circle cx="5.5" cy="10.5" r="3"/><path d="M7.6 8.4L13.5 2.5M11 5l1.8 1.8M9.5 6.5l1.5 1.5"/></symbol>
+    <symbol id="i-logo" viewBox="0 0 16 16"><path d="M5 11l6.5-6.5" style="stroke-width:2.2"/><circle cx="4.6" cy="11.4" r="1.5" style="fill:currentColor;stroke:none"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 16 16"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 16 16"><path d="M2.5 5.5h10M10 3l2.5 2.5L10 8M13.5 10.5h-10M6 8l-2.5 2.5L6 13"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 16 16"><path d="M5.5 3.5l-3 3 3 3"/><path d="M2.5 6.5h7a3.5 3.5 0 0 1 0 7H7"/></symbol>
+    <symbol id="i-updown" viewBox="0 0 16 16"><path d="M5 6l3-3 3 3M5 10l3 3 3-3"/></symbol>
+  </defs>
+</svg>
+<section class="mock-view" aria-label="Mock-up: the bell beside the count, its list open">
+  <p class="mock-cap"><b>The bell beside the count</b>, decided (BAT-D45, BAT-D46, R194). The app bar’s one count, on Needs me, counts each waiting thing once. The bell carries no number: while any row is new it has a small dot in the accent’s tone, and its label, its tooltip and the list’s heading say how many are new. Rows are yours alone: items for you that are overdue, urgent or due within a day, escalations to you, overrides of your answers, your own claims taken over or broken, and failed sign-ins to your account. Your agents’ takeovers and breaks go to Check in Needs me, and a break you made never comes back to you here. Each row opens where you act; a request opens its approve card, never approving here. A claim of yours ended by force, taken over or broken, says so in the danger’s tone. Unread rows say “New”. <b>Mark all read</b> clears them.</p>
+  <div class="screen-frame frame-bell">
+<header class="appbar">
+  <a class="brand" href="board-3.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: Project A"><span class="ws-tile"><span aria-hidden="true">PA</span></span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main">
+    <a href="needs-3.html" title="2 to decide · 8 to approve · 2 to answer · 4 to unblock · 3 to check">Needs me <span class="count on">19</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board-3.html" aria-current="page">Board</a>
+    <a href="team.html">Team</a>
+    <a href="workflow-limits.html">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="#">Grants</a>
+    <a href="security.html">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs-3.html" title="2 to decide · 8 to approve · 2 to answer · 4 to unblock · 3 to check" aria-label="Needs me: 19 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">19</span></a>
+  <button class="btn ghost btn-icon bell has-dot" type="button" aria-haspopup="dialog" aria-expanded="true" aria-label="Notifications, 3 new" title="Notifications, 3 new"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="btn ghost btn-icon wide-only" type="button" aria-label="Keyboard shortcuts (?)"><svg class="i i-18"><use href="#i-help"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</header>
+    <div class="backdrop-page" aria-hidden="true">Board</div>
+    <section class="notif-pop" role="dialog" aria-labelledby="nb-h">
+      <div class="notif-head"><h2 id="nb-h">Notifications, 3 new</h2><button class="btn sm ghost" type="button">Mark all read</button></div>
+      <ul class="notif-list">
+        <li><a class="notif unread danger" href="ticket-3.html"><svg class="i" aria-hidden="true"><use href="#i-swap"/></svg><span class="nt">ops took over <span class="key">PA-16</span> from you, forced</span><span class="nm"><span class="new">New</span><span>“Release is at 16:00; I am finishing the receipt email.”</span><span>Project A · 2 min ago</span></span><svg class="i i-14 go" aria-hidden="true"><use href="#i-chev"/></svg></a></li>
+        <li><a class="notif unread warn" href="security.html#signins"><svg class="i" aria-hidden="true"><use href="#i-key"/></svg><span class="nt">5 failed sign-ins to your account</span><span class="nm"><span class="new">New</span><span>From an address new to you · 09:12 to 09:40</span></span><svg class="i i-14 go" aria-hidden="true"><use href="#i-chev"/></svg></a></li>
+        <li><a class="notif unread" href="decision.html"><svg class="i" aria-hidden="true"><use href="#i-flag"/></svg><span class="nt"><span class="key">PA-D12</span> escalated to you</span><span class="nm"><span class="new">New</span><span>“Gift card first?” · blocks <span class="key">PA-61</span></span><span>Project A · 1 h ago</span></span><svg class="i i-14 go" aria-hidden="true"><use href="#i-chev"/></svg></a></li>
+        <li><a class="notif" href="needs-3.html#approve"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg><span class="nt">impl-3 asks for the claim permission, due 17:00 today</span><span class="nm"><span>Opens its approve card</span><span>Project A · 2 h ago</span></span><svg class="i i-14 go" aria-hidden="true"><use href="#i-chev"/></svg></a></li>
+        <li><a class="notif" href="decision.html"><svg class="i" aria-hidden="true"><use href="#i-undo"/></svg><span class="nt">design overrode your answer on <span class="key">PA-D9</span></span><span class="nm"><span>“Ship the smaller form first”</span><span>Project A · 3 h ago</span></span><svg class="i i-14 go" aria-hidden="true"><use href="#i-chev"/></svg></a></li>
+        <li><a class="notif danger" href="ticket-3.html"><svg class="i" aria-hidden="true"><use href="#i-ban"/></svg><span class="nt">ops broke your claim on <span class="key">PA-26</span></span><span class="nm"><span>“Needed for the release”</span><span>Project A · yesterday</span></span><svg class="i i-14 go" aria-hidden="true"><use href="#i-chev"/></svg></a></li>
+      </ul>
+      <div class="notif-foot"><span>The last 30 days</span><a href="security.html#signins">Sign-in activity</a></div>
+    </section>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: a notification arrives while the list is open">
+  <p class="mock-cap"><b>A row arrives while you read.</b> Nothing moves under the pointer: the new row, an escalation, waits behind a “1 new” pill at the top of the list, and a polite toast says what came. The heading and the bell’s label change at once, and so does the count, since an escalation also waits on you in Needs me.</p>
+  <div class="screen-frame frame-bell">
+<header class="appbar">
+  <a class="brand" href="board-3.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: Project A"><span class="ws-tile"><span aria-hidden="true">PA</span></span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main">
+    <a href="needs-3.html" title="2 to decide · 8 to approve · 2 to answer · 4 to unblock · 3 to check">Needs me <span class="count on">20</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board-3.html" aria-current="page">Board</a>
+    <a href="team.html">Team</a>
+    <a href="workflow-limits.html">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="#">Grants</a>
+    <a href="security.html">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs-3.html" title="2 to decide · 8 to approve · 2 to answer · 4 to unblock · 3 to check" aria-label="Needs me: 20 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">20</span></a>
+  <button class="btn ghost btn-icon bell has-dot" type="button" aria-haspopup="dialog" aria-expanded="true" aria-label="Notifications, 4 new" title="Notifications, 4 new"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="btn ghost btn-icon wide-only" type="button" aria-label="Keyboard shortcuts (?)"><svg class="i i-18"><use href="#i-help"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</header>
+    <div class="backdrop-page" aria-hidden="true">Board</div>
+    <section class="notif-pop" role="dialog" aria-labelledby="nd-h">
+      <div class="notif-head"><h2 id="nd-h">Notifications, 4 new</h2><button class="btn sm ghost" type="button">Mark all read</button></div>
+      <button class="btn sm notif-pill" type="button"><svg class="i i-14"><use href="#i-chev-up"/></svg>1 new</button>
+      <ul class="notif-list">
+        <li><a class="notif unread danger" href="ticket-3.html"><svg class="i" aria-hidden="true"><use href="#i-swap"/></svg><span class="nt">ops took over <span class="key">PA-16</span> from you, forced</span><span class="nm"><span class="new">New</span><span>Project A · 2 min ago</span></span><svg class="i i-14 go" aria-hidden="true"><use href="#i-chev"/></svg></a></li>
+        <li><a class="notif unread warn" href="security.html#signins"><svg class="i" aria-hidden="true"><use href="#i-key"/></svg><span class="nt">5 failed sign-ins to your account</span><span class="nm"><span class="new">New</span><span>09:12 to 09:40</span></span><svg class="i i-14 go" aria-hidden="true"><use href="#i-chev"/></svg></a></li>
+        <li><a class="notif unread" href="decision.html"><svg class="i" aria-hidden="true"><use href="#i-flag"/></svg><span class="nt"><span class="key">PA-D12</span> escalated to you</span><span class="nm"><span class="new">New</span><span>Project A · 1 h ago</span></span><svg class="i i-14 go" aria-hidden="true"><use href="#i-chev"/></svg></a></li>
+      </ul>
+    </section>
+    <div class="toasts"><div class="toast info" role="status"><svg class="i"><use href="#i-bell"/></svg><span class="toast-text">New: <span class="key">PA-D14</span> escalated to you.</span><button class="btn ghost sm btn-icon" type="button" aria-label="Dismiss"><svg class="i i-14"><use href="#i-close"/></svg></button></div></div>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: nothing new">
+  <p class="mock-cap"><b>Nothing to show.</b> The bell has no dot, and the empty list says what would come here.</p>
+  <div class="screen-frame frame-bell">
+<header class="appbar">
+  <a class="brand" href="board-3.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: Project A"><span class="ws-tile"><span aria-hidden="true">PA</span></span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main">
+    <a href="needs-3.html" title="2 to decide · 8 to approve · 2 to answer · 4 to unblock · 3 to check">Needs me <span class="count on">19</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board-3.html" aria-current="page">Board</a>
+    <a href="team.html">Team</a>
+    <a href="workflow-limits.html">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="#">Grants</a>
+    <a href="security.html">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs-3.html" title="2 to decide · 8 to approve · 2 to answer · 4 to unblock · 3 to check" aria-label="Needs me: 19 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">19</span></a>
+  <button class="btn ghost btn-icon bell" type="button" aria-haspopup="dialog" aria-expanded="true" aria-label="Notifications" title="Notifications"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="btn ghost btn-icon wide-only" type="button" aria-label="Keyboard shortcuts (?)"><svg class="i i-18"><use href="#i-help"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</header>
+    <div class="backdrop-page" aria-hidden="true">Board</div>
+    <section class="notif-pop" role="dialog" aria-labelledby="ne-h">
+      <div class="notif-head"><h2 id="ne-h">Notifications</h2></div>
+      <p class="notif-empty">No notifications. Items for you that are overdue, urgent or due within a day, escalations to you, overrides of your answers, your claims taken over or broken, and failed sign-ins to your account come here. Everything else goes to your digest.</p>
+    </section>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: the bell's dot: something new">
+  <p class="mock-cap"><b>The bell’s dot</b>, decided (BAT-D45, BAT-D46, R194). The bell stays beside Needs me’s one count and holds the list the first view draws. While any row is new it carries a small dot in the accent’s tone, for what is yours, and no number: the one count stays Needs me’s. The dot is never the danger’s red, even for a forced takeover; the row says that in words. The bell’s label and tooltip say “Notifications, 3 new”.</p>
+  <div class="screen-frame frame-shut">
+<header class="appbar">
+  <a class="brand" href="board-3.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: Project A"><span class="ws-tile"><span aria-hidden="true">PA</span></span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main">
+    <a href="needs-3.html" title="2 to decide · 8 to approve · 2 to answer · 4 to unblock · 3 to check">Needs me <span class="count on">19</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board-3.html" aria-current="page">Board</a>
+    <a href="team.html">Team</a>
+    <a href="workflow-limits.html">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="#">Grants</a>
+    <a href="security.html">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs-3.html" title="2 to decide · 8 to approve · 2 to answer · 4 to unblock · 3 to check" aria-label="Needs me: 19 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">19</span></a>
+  <button class="btn ghost btn-icon bell has-dot" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Notifications, 3 new" title="Notifications, 3 new"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="btn ghost btn-icon wide-only" type="button" aria-label="Keyboard shortcuts (?)"><svg class="i i-18"><use href="#i-help"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</header>
+    <div class="backdrop-page" aria-hidden="true">Board</div>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: the bell's dot: the list open">
+  <p class="mock-cap"><b>Open, the dot stays</b> while any row says “New”: opening the list reads nothing by itself. The list is the one the first view draws. Decided (BAT-D45, BAT-D46, R194).</p>
+  <div class="screen-frame frame-bell">
+<header class="appbar">
+  <a class="brand" href="board-3.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: Project A"><span class="ws-tile"><span aria-hidden="true">PA</span></span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main">
+    <a href="needs-3.html" title="2 to decide · 8 to approve · 2 to answer · 4 to unblock · 3 to check">Needs me <span class="count on">19</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board-3.html" aria-current="page">Board</a>
+    <a href="team.html">Team</a>
+    <a href="workflow-limits.html">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="#">Grants</a>
+    <a href="security.html">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs-3.html" title="2 to decide · 8 to approve · 2 to answer · 4 to unblock · 3 to check" aria-label="Needs me: 19 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">19</span></a>
+  <button class="btn ghost btn-icon bell has-dot" type="button" aria-haspopup="dialog" aria-expanded="true" aria-label="Notifications, 3 new" title="Notifications, 3 new"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="btn ghost btn-icon wide-only" type="button" aria-label="Keyboard shortcuts (?)"><svg class="i i-18"><use href="#i-help"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</header>
+    <div class="backdrop-page" aria-hidden="true">Board</div>
+    <section class="notif-pop" role="dialog" aria-labelledby="nf-h">
+      <div class="notif-head"><h2 id="nf-h">Notifications, 3 new</h2><button class="btn sm ghost" type="button">Mark all read</button></div>
+      <ul class="notif-list">
+        <li><a class="notif unread danger" href="ticket-3.html"><svg class="i" aria-hidden="true"><use href="#i-swap"/></svg><span class="nt">ops took over <span class="key">PA-16</span> from you, forced</span><span class="nm"><span class="new">New</span><span>“Release is at 16:00; I am finishing the receipt email.”</span><span>Project A · 2 min ago</span></span><svg class="i i-14 go" aria-hidden="true"><use href="#i-chev"/></svg></a></li>
+        <li><a class="notif unread warn" href="security.html#signins"><svg class="i" aria-hidden="true"><use href="#i-key"/></svg><span class="nt">5 failed sign-ins to your account</span><span class="nm"><span class="new">New</span><span>From an address new to you · 09:12 to 09:40</span></span><svg class="i i-14 go" aria-hidden="true"><use href="#i-chev"/></svg></a></li>
+        <li><a class="notif unread" href="decision.html"><svg class="i" aria-hidden="true"><use href="#i-flag"/></svg><span class="nt"><span class="key">PA-D12</span> escalated to you</span><span class="nm"><span class="new">New</span><span>“Gift card first?” · blocks <span class="key">PA-61</span></span><span>Project A · 1 h ago</span></span><svg class="i i-14 go" aria-hidden="true"><use href="#i-chev"/></svg></a></li>
+        <li><a class="notif" href="needs-3.html#approve"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg><span class="nt">impl-3 asks for the claim permission, due 17:00 today</span><span class="nm"><span>Opens its approve card</span><span>Project A · 2 h ago</span></span><svg class="i i-14 go" aria-hidden="true"><use href="#i-chev"/></svg></a></li>
+        <li><a class="notif" href="decision.html"><svg class="i" aria-hidden="true"><use href="#i-undo"/></svg><span class="nt">design overrode your answer on <span class="key">PA-D9</span></span><span class="nm"><span>“Ship the smaller form first”</span><span>Project A · 3 h ago</span></span><svg class="i i-14 go" aria-hidden="true"><use href="#i-chev"/></svg></a></li>
+        <li><a class="notif danger" href="ticket-3.html"><svg class="i" aria-hidden="true"><use href="#i-ban"/></svg><span class="nt">ops broke your claim on <span class="key">PA-26</span></span><span class="nm"><span>“Needed for the release”</span><span>Project A · yesterday</span></span><svg class="i i-14 go" aria-hidden="true"><use href="#i-chev"/></svg></a></li>
+      </ul>
+      <div class="notif-foot"><span>The last 30 days</span><a href="security.html#signins">Sign-in activity</a></div>
+    </section>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: the bell's dot: all read, the dot gone">
+  <p class="mock-cap"><b>Read, the dot goes.</b> Opening a row reads it; <b>Mark all read</b> reads them all. With nothing new the bell is plain, its heading says “Notifications”, and the rows keep their place for 30 days without “New”. A claim ended by force keeps the danger’s tone, which says what happened, not that it is unread. Decided (BAT-D45, BAT-D46, R194).</p>
+  <div class="screen-frame frame-bell">
+<header class="appbar">
+  <a class="brand" href="board-3.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: Project A"><span class="ws-tile"><span aria-hidden="true">PA</span></span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main">
+    <a href="needs-3.html" title="2 to decide · 8 to approve · 2 to answer · 4 to unblock · 3 to check">Needs me <span class="count on">19</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board-3.html" aria-current="page">Board</a>
+    <a href="team.html">Team</a>
+    <a href="workflow-limits.html">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="#">Grants</a>
+    <a href="security.html">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs-3.html" title="2 to decide · 8 to approve · 2 to answer · 4 to unblock · 3 to check" aria-label="Needs me: 19 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">19</span></a>
+  <button class="btn ghost btn-icon bell" type="button" aria-haspopup="dialog" aria-expanded="true" aria-label="Notifications" title="Notifications"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="btn ghost btn-icon wide-only" type="button" aria-label="Keyboard shortcuts (?)"><svg class="i i-18"><use href="#i-help"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</header>
+    <div class="backdrop-page" aria-hidden="true">Board</div>
+    <section class="notif-pop" role="dialog" aria-labelledby="ng-h">
+      <div class="notif-head"><h2 id="ng-h">Notifications</h2></div>
+      <ul class="notif-list">
+        <li><a class="notif danger" href="ticket-3.html"><svg class="i" aria-hidden="true"><use href="#i-swap"/></svg><span class="nt">ops took over <span class="key">PA-16</span> from you, forced</span><span class="nm"><span>“Release is at 16:00; I am finishing the receipt email.”</span><span>Project A · 2 min ago</span></span><svg class="i i-14 go" aria-hidden="true"><use href="#i-chev"/></svg></a></li>
+        <li><a class="notif warn" href="security.html#signins"><svg class="i" aria-hidden="true"><use href="#i-key"/></svg><span class="nt">5 failed sign-ins to your account</span><span class="nm"><span>From an address new to you · 09:12 to 09:40</span></span><svg class="i i-14 go" aria-hidden="true"><use href="#i-chev"/></svg></a></li>
+        <li><a class="notif" href="decision.html"><svg class="i" aria-hidden="true"><use href="#i-flag"/></svg><span class="nt"><span class="key">PA-D12</span> escalated to you</span><span class="nm"><span>“Gift card first?” · blocks <span class="key">PA-61</span></span><span>Project A · 1 h ago</span></span><svg class="i i-14 go" aria-hidden="true"><use href="#i-chev"/></svg></a></li>
+        <li><a class="notif" href="needs-3.html#approve"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg><span class="nt">impl-3 asks for the claim permission, due 17:00 today</span><span class="nm"><span>Opens its approve card</span><span>Project A · 2 h ago</span></span><svg class="i i-14 go" aria-hidden="true"><use href="#i-chev"/></svg></a></li>
+        <li><a class="notif" href="decision.html"><svg class="i" aria-hidden="true"><use href="#i-undo"/></svg><span class="nt">design overrode your answer on <span class="key">PA-D9</span></span><span class="nm"><span>“Ship the smaller form first”</span><span>Project A · 3 h ago</span></span><svg class="i i-14 go" aria-hidden="true"><use href="#i-chev"/></svg></a></li>
+        <li><a class="notif danger" href="ticket-3.html"><svg class="i" aria-hidden="true"><use href="#i-ban"/></svg><span class="nt">ops broke your claim on <span class="key">PA-26</span></span><span class="nm"><span>“Needed for the release”</span><span>Project A · yesterday</span></span><svg class="i i-14 go" aria-hidden="true"><use href="#i-chev"/></svg></a></li>
+      </ul>
+      <div class="notif-foot"><span>The last 30 days</span><a href="security.html#signins">Sign-in activity</a></div>
+    </section>
+  </div>
+</section>
+</body>
+</html>

@@ -1,0 +1,117 @@
+package feed
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"slices"
+
+	"baton/internal/api"
+	"baton/internal/core"
+	"baton/internal/store"
+)
+
+// whyWords name, for an event read with addressed_to=me, why it concerns
+// the caller when no closer reason does: the kind of object it is about.
+var whyWords = map[string]string{
+	"ticket":       "your ticket",
+	"entry":        "your ticket",
+	"decision":     "a decision",
+	"wait":         "a wait",
+	"item":         "an item",
+	proposalObject: "a proposal",
+}
+
+// why says why an event addressed to the caller (me, whose audience
+// parties in the event's workspace are parties) concerns it, in a word or
+// a short phrase that baton wait prints: a question addressed to it or one
+// of its parties, an answer to its question, a mention of it, its
+// assignment to a ticket, an item passed to it or not picked up in time;
+// else what the event is about. It reads the
+// recorded payload, and an answer's question for its asker.
+func why(ctx context.Context, db store.Queryer, ws int64, me *core.Actor, parties []string, r row) (string, error) {
+	if me == nil {
+		return "", nil
+	}
+	switch r.typ {
+	case "entry.appended":
+		var p struct {
+			Type     string          `json:"type"`
+			Fields   api.EntryFields `json:"fields"`
+			Mentions []string        `json:"mentions"`
+		}
+		if err := json.Unmarshal([]byte(r.payload), &p); err != nil {
+			return "", fmt.Errorf("event %d: payload: %w", r.seq, err)
+		}
+		if p.Type == api.EntryQuestion && p.Fields.Addressee != "" && (p.Fields.Addressee == me.Handle || slices.Contains(parties, p.Fields.Addressee)) {
+			return "a question to you", nil
+		}
+		if p.Type == api.EntryAnswer && p.Fields.Target != "" {
+			var asker string
+			err := db.QueryRowContext(ctx, "SELECT author_id FROM entry WHERE workspace_id = ? AND id = ?", ws, p.Fields.Target).Scan(&asker)
+			if err != nil && !store.IsNoRows(err) {
+				return "", err
+			}
+			if asker == me.ID {
+				return "an answer", nil
+			}
+		}
+		if slices.Contains(p.Mentions, me.Handle) {
+			return "a mention", nil
+		}
+	case "ticket.created", "ticket.updated":
+		type assignee struct {
+			ID string `json:"id"`
+		}
+		var p struct {
+			Assignees []assignee `json:"assignees"`
+			Set       struct {
+				Assignees []assignee `json:"assignees"`
+			} `json:"set"`
+			Was struct {
+				Assignees []assignee `json:"assignees"`
+			} `json:"was"`
+		}
+		if err := json.Unmarshal([]byte(r.payload), &p); err != nil {
+			return "", fmt.Errorf("event %d: payload: %w", r.seq, err)
+		}
+		mine := func(as []assignee) bool {
+			return slices.ContainsFunc(as, func(a assignee) bool { return a.ID == me.ID })
+		}
+		if mine(p.Assignees) || mine(p.Set.Assignees) && !mine(p.Was.Assignees) {
+			return "an assignment", nil
+		}
+	case "claim.expired":
+		// The caller's own claim lapsed with no renewal (BAT-247).
+		var p struct {
+			Ticket  string `json:"ticket"`
+			Actor   string `json:"actor"`
+			MovedTo string `json:"moved_to"`
+		}
+		if err := json.Unmarshal([]byte(r.payload), &p); err != nil {
+			return "", fmt.Errorf("event %d: payload: %w", r.seq, err)
+		}
+		if p.Actor == me.ID {
+			where := ""
+			if p.MovedTo != "" {
+				where = ", and it is back in " + p.MovedTo
+			}
+			return "your claim on " + p.Ticket + " lapsed" + where + ": claim it again if you are still on it, or leave it", nil
+		}
+	case "pickup.passed", "pickup.told":
+		// An item an agent did not pick up in time: sent on to the caller,
+		// its agent's person; else the caller's own item, or the item it
+		// asked, or the person told of it.
+		var p struct {
+			Person string `json:"person"`
+		}
+		if err := json.Unmarshal([]byte(r.payload), &p); err != nil {
+			return "", fmt.Errorf("event %d: payload: %w", r.seq, err)
+		}
+		if r.typ == "pickup.passed" && p.Person == me.Handle {
+			return "passed to you", nil
+		}
+		return "not picked up", nil
+	}
+	return whyWords[r.objectType], nil
+}

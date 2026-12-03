@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Design documents · Blend</title>
+<script src="switcher.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Nunito+Sans:ital,opsz,wght@0,6..12,400..900;1,6..12,400..600&display=swap">
+<link rel="stylesheet" href="palettes/a.css">
+<link rel="stylesheet" href="palettes/b.css">
+<link rel="stylesheet" href="palettes/c.css">
+<link rel="stylesheet" href="palettes/d.css">
+<link rel="stylesheet" href="palettes/f.css">
+<link rel="stylesheet" href="palettes/g.css">
+<link rel="stylesheet" href="palettes/warm.css">
+<link rel="stylesheet" href="blend.css">
+<link rel="stylesheet" href="slice-4.css">
+<link rel="stylesheet" href="design-docs.css">
+<meta name="description" content="Docs, the workspace's design documents in one list, newest change first, filtered by arc, author or needs updating; the import of a design from a repository as version 1, linked to its history there, with Bring its history as versions to tick; and the empty state.">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-arc" viewBox="0 0 16 16"><circle cx="3" cy="13" r="1.6"/><path d="M6 13h1M8.75 13h1"/><path d="M11.5 14.2V1.8"/><path d="M11.5 2.2l3.6 2.4-3.6 2.4z" style="fill:currentColor"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 16 16"><path d="M4 11V7.5a4 4 0 0 1 8 0V11l1.5 1.5h-11z"/><path d="M6.5 14h3"/></symbol>
+    <symbol id="i-chev-down" viewBox="0 0 16 16"><path d="M3.5 6l4.5 4.5L12.5 6"/></symbol>
+    <symbol id="i-close" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
+    <symbol id="i-comment" viewBox="0 0 16 16"><path d="M2.5 4A1.5 1.5 0 0 1 4 2.5h8A1.5 1.5 0 0 1 13.5 4v6a1.5 1.5 0 0 1-1.5 1.5H7L4 14v-2.5A1.5 1.5 0 0 1 2.5 10z"/><path d="M5.5 6h5M5.5 8.5h3"/></symbol>
+    <symbol id="i-doc" viewBox="0 0 16 16"><path d="M4 2.5h5.5l3 3v8H4z"/><path d="M9.5 2.5v3h3M6 8.5h4.5M6 11h3"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 16 16"><path d="M2.5 9.5L4.2 3.5h7.6l1.7 6v3a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z"/><path d="M2.5 9.5h3l1 1.5h3l1-1.5h3"/></symbol>
+    <symbol id="i-logo" viewBox="0 0 16 16"><path d="M5 11l6.5-6.5" style="stroke-width:2.2"/><circle cx="4.6" cy="11.4" r="1.5" style="fill:currentColor;stroke:none"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 16 16"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+    <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></symbol>
+    <symbol id="i-updown" viewBox="0 0 16 16"><path d="M5 6l3-3 3 3M5 10l3 3 3-3"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 16 16"><path d="M8 10.5V3M5 6l3-3 3 3"/><path d="M3 10.5v2h10v-2"/></symbol>
+    <symbol id="i-warning" viewBox="0 0 16 16"><path d="M8 2l6.5 11.5h-13z"/><path d="M8 6.5v3M8 11.5v.01"/></symbol>
+  </defs>
+</svg>
+<section class="mock-view" aria-label="Mock-up: one list, newest change first">
+  <p class="mock-cap"><b>Docs: one list, newest change first</b> (BAT-D51). Each row says the title and its first line, the arc it is about, its author, its open comments and whether a section needs updating, in words beside the mark. Search reads titles and sections; the filters are Arc, Author and Needs updating. <b>New document</b> is the one primary; Import… sits beside it, quiet.</p>
+  <div class="screen-frame">
+<header class="appbar">
+  <a class="brand" href="docs.html" aria-label="Baton"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: Project A"><span class="ws-tile"><span aria-hidden="true">PA</span></span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main">
+    <a href="needs.html" title="2 to decide · 3 to approve · 1 to answer">Needs me <span class="count on">6</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="#">Arcs</a>
+    <a href="board.html">Board</a>
+    <a href="docs.html" aria-current="page">Docs</a>
+    <a href="team.html">Team</a>
+    <a href="workflow-editor.html">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="lint.html">Lint</a>
+    <a href="#">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs.html" aria-label="Needs me: 6 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">6</span></a>
+  <button class="btn ghost btn-icon bell" type="button" aria-label="Notifications"><svg class="i i-18"><use href="#i-bell"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</header>
+
+<main class="page narrow" id="main">
+  <div class="d-head" style="margin-bottom:14px"><h1 class="d-title" tabindex="-1">Docs</h1><div class="d-acts"><button class="btn" type="button" aria-haspopup="dialog"><svg class="i i-14"><use href="#i-upload"/></svg>Import…</button><button class="btn primary" type="button"><svg class="i i-14"><use href="#i-plus"/></svg>New document</button></div></div>
+  <div class="dl-tools"><label class="search"><span class="sr-only">Search documents</span><svg class="i"><use href="#i-search"/></svg><input class="input" type="search" placeholder="Search titles and sections"></label><button class="chip" type="button">Arc<svg class="i i-14"><use href="#i-chev-down"/></svg></button><button class="chip" type="button">Author<svg class="i i-14"><use href="#i-chev-down"/></svg></button><a class="chip" href="doc-refs.html"><svg class="i i-14"><use href="#i-warning"/></svg>Needs updating · 3</a></div>
+  <ul class="dlist" aria-label="Documents">
+    <li class="drow headrow" aria-hidden="true"><span>Document</span><span>Arc</span><span>Author</span><span>Comments</span><span>Changed</span></li>
+    <li><a class="drow" href="doc.html"><span class="tt"><b>Guest checkout: the design</b><span>Pay with an email address alone, and find the order again later.</span></span><span class="dc arc"><svg class="i"><use href="#i-arc"/></svg>PA-40</span><span class="dc by">plan-1</span><span class="dc cmts"><svg class="i"><use href="#i-comment"/></svg>3 open</span><span class="dc when">10 min ago</span><span class="dc upd"><svg class="i"><use href="#i-warning"/></svg>2 sections need updating</span></a></li>
+    <li><a class="drow" href="#"><span class="tt"><b>Order emails: the receipt</b><span>What the receipt says, and which address sends it.</span></span><span class="dc arc"><svg class="i"><use href="#i-arc"/></svg>PA-40</span><span class="dc by">write-2</span><span class="dc cmts"><svg class="i"><use href="#i-comment"/></svg>0</span><span class="dc when">1 h ago</span><span class="dc upd"><svg class="i"><use href="#i-warning"/></svg>1 section needs updating</span></a></li>
+    <li><a class="drow" href="#"><span class="tt"><b>Gift cards at checkout</b><span>A gift card code beside the card details, and what it covers.</span></span><span class="dc arc"><svg class="i"><use href="#i-arc"/></svg>PA-20</span><span class="dc by">lead</span><span class="dc cmts"><svg class="i"><use href="#i-comment"/></svg>1 open</span><span class="dc when">yesterday</span></a></li>
+    <li><a class="drow" href="#"><span class="tt"><b>How review works</b><span>The steps every ticket passes, and who reviews.</span></span><span class="dc arc">No arc</span><span class="dc by">pat</span><span class="dc cmts"><svg class="i"><use href="#i-comment"/></svg>0</span><span class="dc when">2 days ago</span><span class="dc upd"><svg class="i"><use href="#i-warning"/></svg>1 section needs updating</span></a></li>
+    <li><a class="drow" href="#"><span class="tt"><b>Refunds to a gift card</b><span>Which refunds pay back a gift card, and how.</span></span><span class="dc arc"><svg class="i"><use href="#i-arc"/></svg>PA-50</span><span class="dc by">plan-2</span><span class="dc cmts"><svg class="i"><use href="#i-comment"/></svg>4 open</span><span class="dc when">4 days ago</span></a></li>
+  </ul>
+</main>
+  </div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: import as version 1, its history an option">
+  <p class="mock-cap"><b>Import from a repository as version 1</b> (BAT-D53). An agent with the repository at hand runs <code>baton doc import</code>, or a person chooses the file here. The dialog lists the sections found from the headings and the pictures it will upload as attachments. The file comes in as it is now, and version 1 links to the file’s history in the repository by its path and the commit it was read at. Beside it, <b>Bring its history as versions</b> waits unticked for the person to choose.</p>
+  <div class="screen-frame"><div class="dialog-stage">
+    <div class="dialog wide" role="dialog" aria-labelledby="im-h">
+      <div class="dialog-head"><h2 id="im-h">Import guest-checkout.md</h2><button class="btn ghost btn-icon" type="button" aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div>
+      <div class="dialog-body">
+        <p class="from">From <code class="name">docs/design/guest-checkout.md</code> at 3be42a0 · 5 sections · 2 pictures</p>
+        <ul class="import-sec"><li><span class="n">1</span>The problem</li><li><span class="n">2</span>What a guest sees · 1 picture</li><li><span class="n">3</span>Finding an order later · 1 picture</li><li><span class="n">4</span>What we leave out</li><li><span class="n">5</span>Building it</li></ul>
+        <fieldset><legend>History</legend>
+          <p class="imp-v1"><b>The file as version 1</b><span>Version 1 links to the file’s history in the repository, read at 3be42a0</span></p>
+          <label class="check"><input type="checkbox"><span class="box" aria-hidden="true"></span><span>Bring its history as versions <span class="k">· 9 commits</span></span></label>
+        </fieldset>
+        <fieldset><legend>The repository keeps</legend>
+          <div class="radio-row on"><span class="dot" aria-hidden="true"></span><span>A short file that names the document and where it is</span><span class="sub">The agent commits it in place of the design</span></div>
+        </fieldset>
+      </div>
+      <div class="dialog-foot"><button class="btn" type="button">Cancel</button><button class="btn primary" type="button">Import as version 1</button></div>
+    </div>
+  </div></div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: import with its history ticked">
+  <p class="mock-cap"><b>Bring its history as versions, ticked</b> (BAT-D53). The 9 commits that changed the file become versions 1 to 9, each with its date, its author’s handle as the note and its message; version 9 is the file as it is now. The lint checks every version; a refusal names the commit and the line. The primary says how many versions it makes.</p>
+  <div class="screen-frame"><div class="dialog-stage">
+    <div class="dialog wide" role="dialog" aria-labelledby="im2-h">
+      <div class="dialog-head"><h2 id="im2-h">Import guest-checkout.md</h2><button class="btn ghost btn-icon" type="button" aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div>
+      <div class="dialog-body">
+        <p class="from">From <code class="name">docs/design/guest-checkout.md</code> at 3be42a0 · 5 sections · 2 pictures</p>
+        <fieldset><legend>History</legend>
+          <p class="imp-v1"><b>The file’s history as versions 1 to 9</b><span>9 commits, 12 Oct to 30 Oct, each with its date and message; version 9 is the file at 3be42a0</span></p>
+          <label class="check"><input type="checkbox" checked><span class="box" aria-hidden="true"></span><span>Bring its history as versions <span class="k">· 9 commits</span></span></label>
+        </fieldset>
+      </div>
+      <div class="dialog-foot"><button class="btn" type="button">Cancel</button><button class="btn primary" type="button">Import 9 versions</button></div>
+    </div>
+  </div></div>
+</section>
+
+<section class="mock-view" aria-label="Mock-up: no documents yet">
+  <p class="mock-cap"><b>No documents yet.</b> The empty state says what a document is for and the two ways to start. New document stays the primary.</p>
+  <div class="screen-frame"><div class="page narrow">
+    <div class="empty" style="max-width:560px;margin:24px auto;text-align:center"><svg class="i i-20" style="color:var(--text-muted)"><use href="#i-doc"/></svg><p style="margin:8px 0 4px;font-weight:850;font-size:17px">No design documents yet</p><p style="margin:0 0 14px;color:var(--text-muted)">A document holds a design in sections, with pictures, comments on each section and every version. Start one, or import a markdown file from a repository.</p><div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn" type="button"><svg class="i i-14"><use href="#i-upload"/></svg>Import…</button><button class="btn primary" type="button"><svg class="i i-14"><use href="#i-plus"/></svg>New document</button></div></div>
+  </div></div>
+</section>
+</body>
+</html>

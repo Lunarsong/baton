@@ -1,0 +1,1043 @@
+/*
+ * The Dashboard, as needs.html and needs-phone.html draw it (2c's section of
+ * blend.css): the title row, the line saying what the page holds, then
+ * the sections, each a head and one panel of summary rows. On a phone each
+ * section's head sticks under the bar, rows wrap, a row's buttons go under
+ * its words, and every target is 44 pixels.
+ */
+
+/* The title, Live, "n new" and the urgency filter (.needs-title). */
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  margin-bottom: 4px;
+}
+
+.h1 {
+  margin: 0;
+  font-size: var(--text-xl);
+  line-height: 28px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.h1:focus {
+  outline: none;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.urgency {
+  margin-bottom: 0;
+}
+
+.urgency select {
+  width: auto;
+}
+
+.fresh {
+  flex: none;
+}
+
+/* What the page holds (.explain): the info mark, then one muted line. */
+.explain {
+  display: flex;
+  gap: var(--space-2);
+  margin: 12px 2px 14px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-muted);
+}
+
+.explain > svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+/* The intro's second clause, which a phone leaves out (needs-phone.html). */
+@media (max-width: 699px) {
+  .wideOnly {
+    display: none;
+  }
+}
+
+/* The filter narrows the rows, never the count (.filter-note). */
+.filterNote {
+  margin: 8px 2px 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-muted);
+}
+
+/* A section (.nsec): its mark, name and count, one quiet link or button
+   at its end, and a line saying what it holds; then one panel. */
+.sec {
+  margin-top: 24px;
+  scroll-margin-top: calc(var(--appbar-h) + 8px);
+}
+
+.sec + .collapsed,
+.collapsed + .collapsed {
+  margin-top: 12px;
+}
+
+.secHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+  margin: 0 2px 10px;
+}
+
+.mark {
+  display: inline-flex;
+  flex: none;
+  color: var(--text-muted);
+}
+
+.h2 {
+  margin: 0;
+  font-size: var(--text-lg);
+  line-height: 24px;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+}
+
+.end {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  margin-left: auto;
+  font-size: 14px;
+  font-weight: 750;
+}
+
+.endBtn {
+  margin-left: auto;
+}
+
+.what {
+  flex-basis: 100%;
+  margin: 0 0 0 26px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-muted);
+}
+
+/* The kit's panel (.panel.nlist): rows on the surface, the hairline. */
+.panel {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--elev-1);
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A row (.nrow): the tile, the summary and its few actions. The row's
+   link stretches over the row; its buttons sit above the link. */
+.row {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 14px;
+  min-height: 64px;
+  padding: 11px 12px 11px 16px;
+  border-top: 1px solid var(--border);
+}
+
+/* Approve selected: a row with its checkbox gives it a column of its own. */
+.row:has(> input[type='checkbox']) {
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+}
+
+.rows > .row:first-child {
+  border-top: 0;
+}
+
+.row:has(> .main > a.title:hover) {
+  background: var(--row-hover);
+}
+
+.tileBox {
+  display: inline-flex;
+  align-self: start;
+  margin-top: 1px;
+  min-width: 26px;
+}
+
+.main {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  color: var(--text);
+  font-size: 15px;
+  line-height: 21px;
+  font-weight: 750;
+  text-decoration: none;
+}
+
+a.title::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+a.title:hover {
+  color: var(--text);
+}
+
+a.title:hover .txt {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+}
+
+a.title:focus-visible {
+  outline: none;
+}
+
+a.title:focus-visible::after {
+  border-radius: var(--radius-sm);
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.key {
+  flex: none;
+  white-space: nowrap;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Over a row's title (R472, d15c): by kind, the project it belongs to, its
+   name in the text colour; in a project's group, the row's kind in small
+   capitals, in the accent. */
+.over {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-muted);
+}
+
+.over b {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.kindCaps {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+/* R465's steps line on a project's or an effort's row, below its meta (d17b C4). */
+.typeLine {
+  display: flex;
+  min-width: 0;
+}
+
+.txt {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The meta (.nrow-m): each part but the first led by its dot (rows.tsx
+   Meta), so the dot wraps with the part after it and a line never ends
+   with one. */
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-muted);
+}
+
+.dot::before {
+  content: '·';
+}
+
+.dot {
+  margin-right: 6px;
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+/* A part that holds an icon or a face centres its content and its dot,
+   which keeps the 6 pixels a text part's has: its gap gives 5. */
+.part:has(> .due, > .tag, > .nw, > .who) {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.part:has(> .due, > .tag, > .nw, > .who) > .dot {
+  margin-right: 1px;
+}
+
+.nw {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.cost {
+  color: var(--text);
+  font-weight: 750;
+}
+
+.who {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 650;
+  color: var(--text-muted);
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* Overdue, or a request's last minutes, with its clock: the warning's tone. */
+.due {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 800;
+  color: var(--warning);
+  white-space: nowrap;
+}
+
+/* A claim's Check row says why in a tone: the danger's for a takeover by force, else the warning's (needs-3.html). */
+.whyD {
+  color: var(--danger);
+  font-weight: 650;
+}
+
+.whyW {
+  color: var(--warning);
+  font-weight: 650;
+}
+
+/* A Check group's line (R403; check-noise B): Show, the design's plain
+   muted words with their caret, not underlined, then Acknowledge, outlined;
+   its tickets open under it, indented past the line's words, each opening
+   its ticket. */
+.groupShow {
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.groupCaret {
+  margin-left: 4px;
+}
+
+.groupAck {
+  border-color: var(--border-strong);
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
+}
+
+.groupList {
+  border-top: 1px solid var(--border);
+}
+
+.groupList > .rows > .row:first-child {
+  border-top: 0;
+}
+
+.member {
+  min-height: 0;
+  padding-left: 44px;
+}
+
+.acts {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* A question row's newest entry by the one asked (replies-needs.html B): "Your status, 14:20: Done." */
+.latest {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.latestIcon {
+  flex: none;
+  align-self: center;
+  color: var(--text-muted);
+}
+
+.latestWho {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.latestText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A You asked answer: its line, and More where the line or the row's text is cut (R263). */
+.answer {
+  min-width: 0;
+}
+
+.answerHead {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.more {
+  position: relative;
+  z-index: 1;
+  flex: none;
+}
+
+/* The answer whole, opened in the row, drawn as the ticket draws it. */
+.answerWhole {
+  position: relative;
+  z-index: 1;
+  margin-top: var(--space-1);
+  font-size: 14px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+/* A You asked question's "answered 14:05" (ask-choices.html question 1 B). */
+.ans {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text);
+  font-weight: 650;
+}
+
+.ans > svg {
+  color: var(--text-muted);
+}
+
+/* On a phone the line flows as one sentence. */
+@media (max-width: 699px) {
+  .latest {
+    display: block;
+  }
+
+  .latestIcon {
+    display: inline-block;
+    margin-right: 6px;
+    vertical-align: -2px;
+  }
+
+  .latestWho {
+    margin-right: 6px;
+  }
+
+  /* The newest entry's words wrap under their label, inside the card
+     (replies.css's .nrow-latest .lt at 390): an FYI reply's, a question's. */
+  .latestText {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  /* The answer's line keeps to the row's width, cut, its More under it (R263). */
+  .answerHead {
+    display: block;
+  }
+
+  .answerHead .latestText {
+    display: inline-block;
+    max-width: 100%;
+    vertical-align: top;
+    white-space: nowrap;
+  }
+}
+
+/* A toast's words with Undo after them. */
+.undoToast {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.go {
+  color: var(--text-faint);
+}
+
+/* Under the rows: the rest of the section, in place (.panel-foot). */
+.foot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 10px 16px;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+/* What the viewer asked of someone else: never counted (R2-24), one quiet
+   line under Decide that opens its rows in place (.asked-fold). */
+.askedFold {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: fit-content;
+  min-height: 32px;
+  margin: 6px 0 0;
+  padding: 0 10px 0 6px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.askedFold:hover {
+  background: var(--row-hover);
+  color: var(--text);
+}
+
+.askedFold[aria-expanded='true'] > svg {
+  transform: rotate(90deg);
+}
+
+.asked {
+  margin-top: 4px;
+  background: var(--surface-2);
+  box-shadow: none;
+}
+
+.asked .row {
+  min-height: 52px;
+}
+
+.asked .title {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+/* Decide's and Approve's quiet line (R406): what the viewer may still answer
+   or approve, asked of someone else; never counted, so muted and small, its
+   Show the one link (pair-1-sam). */
+.quietLine {
+  margin: 6px 0 0;
+}
+
+.quiet {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  min-height: 32px;
+  padding: 0 4px;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.quietInline {
+  min-height: 0;
+  padding: 0;
+}
+
+.quietShow {
+  font-weight: 750;
+}
+
+/* On a phone or a touch screen Decide's Show, a link, is a 44-pixel target
+   as Approve's button is (Button's .link.sm), its line kept one line tall. */
+@media (max-width: 699px), (pointer: coarse) {
+  a.quietShow {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    margin-block: -11px;
+  }
+}
+
+.quietRows {
+  margin-top: 4px;
+}
+
+/* A row asked of the viewer says so in bold, its first fact (pair-1-lead). */
+.forYou {
+  font-weight: 700;
+}
+
+/* An empty section is one line, dashed, so what does wait stands out (.nempty). */
+.empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 16px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-muted);
+}
+
+.empty > .mark {
+  color: var(--text-faint);
+}
+
+.empty b {
+  color: var(--text);
+  font-weight: 800;
+}
+
+/* An unread section (R225): the kit's warning notice in the empty line's
+   place, its words at the page's own weight; only the section's name is
+   bold, as in every section's head. */
+.unread {
+  margin: 0;
+}
+
+.unread b {
+  font-weight: 800;
+}
+
+.endLink {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  font-weight: 750;
+}
+
+/* A link in a line of text keeps its line and reaches 32 pixels (R129). */
+.endLink::before {
+  content: '';
+  position: absolute;
+  inset: -6px -2px;
+}
+
+/* Unblock's items: real check boxes, what done means under each (R65). */
+.items {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-column: 2 / -1;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px 12px;
+  padding: 2px 0;
+}
+
+.check {
+  align-items: flex-start;
+  font-weight: 700;
+}
+
+.itemDone {
+  color: var(--text-muted);
+}
+
+.itemWhen {
+  margin: -4px 0 0 26px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-muted);
+}
+
+@media (max-width: 699px) {
+  .secHead {
+    position: sticky;
+    top: var(--appbar-h);
+    z-index: 4;
+    margin: 0 -16px 8px;
+    padding: 6px 18px;
+    background: var(--bg);
+  }
+
+  .end {
+    min-height: 44px;
+  }
+
+  .row {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding: 12px 12px 12px 14px;
+  }
+
+  .member {
+    padding-left: 42px;
+  }
+
+  .txt {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
+  }
+
+  .acts {
+    grid-column: 2;
+  }
+
+  .go {
+    display: none;
+  }
+
+  .askedFold {
+    min-height: 44px;
+  }
+
+  .endLink {
+    min-height: 44px;
+  }
+
+  .check {
+    padding: 12px 0;
+  }
+
+  .itemWhen {
+    margin-top: -10px;
+  }
+}
+
+/* An owed list's page (/owed, a role's page): the tabs, then the rows. */
+.owedList {
+  margin-top: var(--space-4);
+}
+
+/* You asked, left unread by a busy server: one quiet line with Retry, where its fold goes (R225). */
+.askedBusy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--space-2);
+  min-height: 32px;
+  margin: 6px 0 0;
+  padding: 0 10px 0 6px;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.askedBusy b {
+  color: var(--text);
+  font-weight: 700;
+}
+
+/* "Group by: kind · project" in the head (R464): the words, then the chips. */
+.groupBy {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+/* Start here (R464, d15c): one card above the rows, in the accent's edge
+   and tint; its row as its section draws it, a size up; then its one button
+   and why it stands out. */
+.start {
+  margin-top: 16px;
+  padding: 14px 0 16px;
+  border: 1.5px solid var(--accent-edge);
+  border-radius: var(--radius);
+  background: var(--accent-bg);
+}
+
+.startName {
+  margin: 0 16px 2px;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.start .row {
+  border-top: 0;
+  background: transparent;
+}
+
+.start .title {
+  font-size: 18px;
+  line-height: 25px;
+}
+
+.startGo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 6px 16px 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-muted);
+}
+
+/* A project's group (d15c): its name a step bigger than a kind's, its key,
+   its count and Open the project, then its rows. */
+.project {
+  margin-top: 28px;
+}
+
+.projectHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 0 2px 10px;
+}
+
+.projectName {
+  margin: 0;
+  font-size: 21px;
+  line-height: 27px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+/* The quiet tail (d15c): after a dashed divider, what does not wait on you,
+   quieter: the empty kinds as one line, then FYI. */
+.tail {
+  margin-top: 32px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--border-strong);
+}
+
+.tailLine {
+  margin: 0 2px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-muted);
+}
+
+.tailLine b {
+  color: var(--text);
+  font-weight: 750;
+}
+
+.quietSec .h2 {
+  font-size: 15px;
+  line-height: 21px;
+  color: var(--text-muted);
+}
+
+/* Start here's title wraps whole, as d15c draws it at 390, never cut to a
+   phone row's two lines; group rows keep theirs. */
+.start .txt {
+  display: block;
+  -webkit-line-clamp: none;
+  line-clamp: none;
+  white-space: normal;
+  overflow: visible;
+}
+
+/* A row open in place (R471; bat9 ask 1 B): the title is a button that
+   opens the row's item under it; the whole row's head answers the click,
+   as a link row's does. */
+button.title {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+button.title::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+button.title:hover .txt {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+}
+
+button.title:focus-visible {
+  outline: none;
+}
+
+button.title:focus-visible::after {
+  border-radius: var(--radius-sm);
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.row:has(> .main > button.title:hover):not([data-open]) {
+  background: var(--row-hover);
+}
+
+.row[data-open] {
+  align-items: start;
+  background: var(--accent-bg);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+/* The item sits over the row's click area, at the main column's width. */
+.open {
+  position: relative;
+  z-index: 1;
+  margin-top: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  overflow: hidden;
+}
+
+.openHead {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 10px 8px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.openPlace {
+  font-weight: 700;
+  color: var(--text);
+}
+
+.openPage {
+  color: var(--accent-strong);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.openClose {
+  margin-left: auto;
+}
+
+.openBody {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+}
+
+.openTicket {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.openReply {
+  min-width: 0;
+}
+
+/* The Sent line over the list: what left it, with Undo for a moment. */
+.sent {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 10px 14px;
+  border: 1px solid var(--accent-edge);
+  border-radius: var(--radius);
+  background: var(--accent-bg);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.sent > span {
+  min-width: 0;
+  flex: 1;
+}
+
+.sentUndo {
+  margin-left: auto;
+  flex: none;
+}
+
+@media (max-width: 699px) {
+  .open {
+    margin-left: -40px;
+  }
+
+  .openHead {
+    flex-wrap: wrap;
+    gap: 6px 12px;
+  }
+
+  .openBody {
+    padding: 10px;
+  }
+}
+
+/* A sent row leaves the list while its send can be undone: hidden, still mounted. */
+.row[hidden],
+.start[hidden] {
+  display: none;
+}

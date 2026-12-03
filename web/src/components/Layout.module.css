@@ -1,0 +1,63 @@
+.layout {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.main {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Room under the last row for the quick-action button (D68), so it never
+   covers it: the button's 56 pixels and its margins. */
+:global(:root:has([data-quick-actions])) .main {
+  padding-bottom: calc(56px + 2 * var(--space-4));
+}
+
+/* A page that keeps the room inside its own boxes (the desktop board, whose
+   wells reach the window's foot; BAT-139) takes none here. */
+:global(:root:has([data-quick-actions])) .main:has([data-keeps-quick-room]) {
+  padding-bottom: 0;
+}
+
+.main:focus {
+  outline: none;
+}
+
+/* The admins' clock banner: on the page's left edge and gutter, above it. */
+.banner {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: var(--space-4) var(--space-6) 0;
+}
+
+@media (max-width: 699px) {
+  .banner {
+    padding: var(--space-4) var(--space-4) 0;
+  }
+}
+
+.skip {
+  position: absolute;
+  left: var(--space-2);
+  top: -100px;
+  z-index: 100;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--accent-fill);
+  color: var(--on-accent);
+}
+
+.skip:focus {
+  top: var(--space-2);
+}
+
+/* The bar's place while the session loads (round 3, R3-04), on the bar's
+   own ground. */
+.barGhost {
+  flex: none;
+  height: var(--appbar-h);
+  border-bottom: 1px solid var(--border);
+  background: var(--appbar-bg);
+}

@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Session digest · Blend</title>
+<script src="switcher.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Nunito+Sans:ital,opsz,wght@0,6..12,400..900;1,6..12,400..600&display=swap">
+<link rel="stylesheet" href="palettes/a.css">
+<link rel="stylesheet" href="palettes/b.css">
+<link rel="stylesheet" href="palettes/c.css">
+<link rel="stylesheet" href="palettes/d.css">
+<link rel="stylesheet" href="palettes/f.css">
+<link rel="stylesheet" href="palettes/g.css">
+<link rel="stylesheet" href="palettes/warm.css">
+<link rel="stylesheet" href="blend.css">
+<meta name="description" content="The session-start digest of slice 2d as an agent meets it: what baton session start prints, the same digest as JSON within its 6 KB, the ready list with why and what blocks each ticket, and digest.get for a window of one's own; with a caption for a person on what each part is for.">
+<style>
+  .dg { max-width: 900px; }
+  .dg h1 { margin: 8px 0 6px; font-size: var(--text-2xl); line-height: 34px; font-weight: 850; letter-spacing: -0.02em; }
+  .dg .lede { margin: 0 0 18px; font-size: 16px; line-height: 24px; color: var(--text-muted); }
+  .dg section { margin-top: 26px; }
+  .dg h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 18px; line-height: 26px; font-weight: 800; }
+  .dg h2 .i { width: 18px; height: 18px; color: var(--text-muted); }
+  .dg .cap { margin: 0 0 10px; font-size: 14px; line-height: 20px; color: var(--text-muted); }
+  .dg .cap b { color: var(--text); }
+  .parts { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+  .parts li { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 4px 14px; padding: 10px 14px; border-top: 1px solid var(--border); font-size: 14px; line-height: 20px; }
+  .parts li:first-child { border-top: 0; }
+  .parts .k { font-weight: 800; }
+  .parts .v { color: var(--text-muted); }
+  .parts .tag { justify-self: start; }
+  @media (max-width: 699px) {
+    .parts li { grid-template-columns: minmax(0, 1fr); }
+    /* A terminal keeps its lines: the block scrolls sideways, never breaks a word. */
+    .dg .term { white-space: pre; overflow-wrap: normal; }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-logo" viewBox="0 0 16 16"><path d="M5 11l6.5-6.5" style="stroke-width:2.2"/><circle cx="4.6" cy="11.4" r="1.5" style="fill:currentColor;stroke:none"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+    <symbol id="i-check" viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7"/></symbol>
+    <symbol id="i-warning" viewBox="0 0 16 16"><path d="M8 2l6.5 11.5h-13z"/><path d="M8 6.5v3M8 11.5v.01"/></symbol>
+    <symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 7.5v3.5M8 5v.01"/></symbol>
+    <symbol id="i-help" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M6.3 6.2a1.8 1.8 0 1 1 2.4 1.7c-.5.2-.7.6-.7 1.1v.3M8 11.5v.01"/></symbol>
+    <symbol id="i-question" viewBox="0 0 16 16"><path d="M2.5 4A1.5 1.5 0 0 1 4 2.5h8A1.5 1.5 0 0 1 13.5 4v6a1.5 1.5 0 0 1-1.5 1.5H7L4 14v-2.5A1.5 1.5 0 0 1 2.5 10z"/><path d="M6.7 5.6a1.4 1.4 0 0 1 2.7.5c0 .9-1.4 1-1.4 1.9M8 9.4v.01"/></symbol>
+    <symbol id="i-user" viewBox="0 0 16 16"><circle cx="8" cy="5.5" r="2.5"/><path d="M3 13.5c.8-2.5 2.7-3.5 5-3.5s4.2 1 5 3.5"/></symbol>
+    <symbol id="i-agent" viewBox="0 0 16 16"><rect x="3" y="5" width="10" height="8" rx="2"/><path d="M8 2.5V5M6 9h.01M10 9h.01"/></symbol>
+    <symbol id="i-host" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="8" rx="1.2"/><path d="M5.5 14h5M8 11v3"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 16 16"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 16 16"><path d="M6 3.5l4.5 4.5L6 12.5"/></symbol>
+    <symbol id="i-chev-down" viewBox="0 0 16 16"><path d="M3.5 6l4.5 4.5L12.5 6"/></symbol>
+    <symbol id="i-chev-up" viewBox="0 0 16 16"><path d="M3.5 10l4.5-4.5 4.5 4.5"/></symbol>
+    <symbol id="i-updown" viewBox="0 0 16 16"><path d="M5 6l3-3 3 3M5 10l3 3 3-3"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></symbol>
+    <symbol id="i-fork" viewBox="0 0 16 16"><path d="M8 14V9L4 4.5M8 9l4-4.5M4 4.5h2.5M4 4.5V7M12 4.5H9.5M12 4.5V7"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 16 16"><path d="M6 4v8M10 4v8"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 16 16"><path d="M10.5 2.5l3 3L6 13H3v-3z"/></symbol>
+    <symbol id="i-dots" viewBox="0 0 16 16"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01" stroke-width="2.4"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 16 16"><path d="M2.5 3.5h11L9.5 8.5v4l-3 1v-5z"/></symbol>
+    <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/></symbol>
+    <symbol id="i-note" viewBox="0 0 16 16"><path d="M4 2.5h5.5l3 3v8H4z"/><path d="M6.5 8h4M6.5 10.5h3"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 16 16"><path d="M3.5 14V2.5M3.5 3h8l-1.5 3 1.5 3h-8"/></symbol>
+    <symbol id="i-reply" viewBox="0 0 16 16"><path d="M6.5 4L3 7.5 6.5 11"/><path d="M3 7.5h6.5a3.5 3.5 0 0 1 3.5 3.5v1.5"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 16 16"><path d="M8 2l5 2v4c0 3-2.2 5-5 6-2.8-1-5-3-5-6V4z"/><path d="M5.8 8.2l1.6 1.6 3-3.2"/></symbol>
+    <symbol id="i-handoff" viewBox="0 0 16 16"><path d="M2.5 8h8M7.5 5l3 3-3 3M13.5 3v10"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 16 16"><path d="M5.5 3.5l-3 3 3 3"/><path d="M2.5 6.5h7a3.5 3.5 0 0 1 0 7H7"/></symbol>
+    <symbol id="i-close" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
+    <symbol id="i-link" viewBox="0 0 16 16"><path d="M7 9a3 3 0 0 0 4.2 0l2-2A3 3 0 0 0 9 2.8l-.8.8"/><path d="M9 7a3 3 0 0 0-4.2 0l-2 2A3 3 0 0 0 7 13.2l.8-.8"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 16 16"><rect x="2" y="3.5" width="12" height="9" rx="1.5"/><path d="M2.5 4.5L8 9l5.5-4.5"/></symbol>
+    <symbol id="i-star" viewBox="0 0 16 16"><path d="M8 2.2l1.8 3.7 4 .6-2.9 2.8.7 4L8 11.4l-3.6 1.9.7-4L2.2 6.5l4-.6z"/></symbol>
+    <symbol id="i-open" viewBox="0 0 16 16"><path d="M9 2.5h4.5V7M13.5 2.5L7.5 8.5"/><path d="M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 16 16"><path d="M2.5 5.5h10M10 3l2.5 2.5L10 8M13.5 10.5h-10M6 8l-2.5 2.5L6 13"/></symbol>
+    <symbol id="s-backlog" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 1.6"/></symbol>
+    <symbol id="s-ready" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="s-active" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 1.5A4.5 4.5 0 0 1 6 10.5z" fill="currentColor"/></symbol>
+    <symbol id="s-review" viewBox="0 0 12 12"><path d="M6 1.2l4.8 4.8L6 10.8 1.2 6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M6 3.8L8.2 6 6 8.2 3.8 6z" fill="currentColor"/></symbol>
+    <symbol id="s-done" viewBox="0 0 12 12"><circle cx="6" cy="6" r="5" fill="currentColor"/><path d="M3.6 6.2l1.6 1.6 3.2-3.4" fill="none" style="stroke:var(--surface)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="s-closed" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3 9L9 3" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="p-urgent" viewBox="0 0 12 12"><g fill="currentColor"><rect x="1" y="9" width="2" height="2" rx=".5"/><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5"/></g></symbol>
+    <symbol id="p-high" viewBox="0 0 12 12"><g fill="currentColor"><rect x="1" y="9" width="2" height="2" rx=".5"/><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/></g><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5" style="fill:var(--border)"/></symbol>
+    <symbol id="p-normal" viewBox="0 0 12 12"><g fill="currentColor"><rect x="1" y="9" width="2" height="2" rx=".5"/><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/></g><g style="fill:var(--border)"><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5"/></g></symbol>
+    <symbol id="p-low" viewBox="0 0 12 12"><rect x="1" y="9" width="2" height="2" rx=".5" fill="currentColor"/><g style="fill:var(--border)"><rect x="3.7" y="6.6" width="2" height="4.4" rx=".5"/><rect x="6.4" y="4.2" width="2" height="6.8" rx=".5"/><rect x="9.1" y="1.8" width="2" height="9.2" rx=".5"/></g></symbol>
+    <symbol id="i-inbox" viewBox="0 0 16 16"><path d="M2.5 9.5L4.2 3.5h7.6l1.7 6v3a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z"/><path d="M2.5 9.5h3l1 1.5h3l1-1.5h3"/></symbol>
+    <symbol id="i-layout" viewBox="0 0 16 16"><rect x="2" y="2.5" width="12" height="11" rx="1.5"/><path d="M2 5.5h12M6.5 5.5v8"/></symbol>
+    <symbol id="i-unlock" viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 4.8-1"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 16 16"><path d="M1.8 8S4 3.8 8 3.8 14.2 8 14.2 8 12 12.2 8 12.2 1.8 8 1.8 8z"/><circle cx="8" cy="8" r="2"/></symbol>
+    <symbol id="i-list" viewBox="0 0 16 16"><path d="M6.5 4.5h7M6.5 8h7M6.5 11.5h7"/><path d="M2.5 4.2l.9.9 1.6-1.7M2.5 7.7l.9.9 1.6-1.7"/><rect x="2.6" y="10.6" width="2.2" height="2.2" rx=".5"/></symbol>
+    <symbol id="i-pr" viewBox="0 0 16 16"><circle cx="4.5" cy="3.5" r="1.5"/><circle cx="4.5" cy="12.5" r="1.5"/><circle cx="11.5" cy="12.5" r="1.5"/><path d="M4.5 5v6M11.5 11V6.5a2 2 0 0 0-2-2H7.5M9 3l-1.5 1.5L9 6"/></symbol>
+    <symbol id="i-parent" viewBox="0 0 16 16"><path d="M4 2.5v6.5a2 2 0 0 0 2 2h7.5"/><path d="M10.5 8.5l3 2.5-3 2.5"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 16 16"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></symbol>
+    <symbol id="i-behind" viewBox="0 0 16 16"><path d="M9.5 4.5L13 8l-3.5 3.5M13 8H7"/><circle cx="3.5" cy="8" r="1.5"/></symbol>
+    <symbol id="i-term" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M4.5 6.5l2 1.5-2 1.5M8 10h3"/></symbol>
+  </defs>
+</svg>
+
+<header class="appbar">
+  <a class="brand" href="needs.html" aria-label="Baton: Needs me"><span class="brand-mark"><svg class="i"><use href="#i-logo"/></svg></span><span class="brand-name">Baton</span></a>
+  <span class="divider-v wide-only" aria-hidden="true"></span>
+  <button class="ws" type="button" aria-haspopup="listbox" aria-label="Switch workspace: PA · Project A"><span class="ws-tile">PA</span><span class="ws-name">Project A</span><svg class="i chev"><use href="#i-updown"/></svg></button>
+  <nav class="nav" aria-label="Main">
+    <a href="needs.html" title="2 to decide · 8 to approve · 2 to answer · 4 to unblock · 3 to check">Needs me <span class="count on">19</span></a>
+    <a href="decide.html">Decide</a>
+    <a href="board-2c.html">Board</a>
+    <a href="team.html">Team</a>
+    <a href="workflow-editor.html">Config</a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a href="#">Grants</a>
+    <a href="#">Server admin</a>
+  </nav>
+  <span class="spacer"></span>
+  <a class="needs-short fold-only" href="needs.html" title="2 to decide · 8 to approve · 2 to answer · 4 to unblock · 3 to check" aria-label="Needs me: 19 waiting on you"><svg class="i"><use href="#i-inbox"/></svg>Needs me<span class="count on">19</span></a>
+  <button class="btn ghost btn-icon wide-only" type="button" aria-label="Keyboard shortcuts (?)"><svg class="i i-18"><use href="#i-help"/></svg></button>
+  <button class="me wide-only" type="button" aria-expanded="false" aria-label="lead, account menu"><span class="av av-28 person" aria-hidden="true">L</span>lead<svg class="i i-12 muted"><use href="#i-chev-down"/></svg></button>
+  <button class="menu-btn fold-only" type="button" aria-expanded="false"><svg class="i i-20"><use href="#i-menu"/></svg><span class="menu-word">Menu</span></button>
+</header>
+
+<main class="page narrow dg" id="main">
+  <h1>The session-start digest</h1>
+  <p class="lede">What an agent reads first when it starts work: one short page, at most 6 KB, of what changed for it since its last session and what to take next. A person never needs it to use Baton; it is drawn here so a person can see what the agent sees. Agents meet it in the terminal and in the reply to <code>session.start</code>; as instructions over MCP it comes in slice 5.</p>
+
+  <section aria-labelledby="h-cli">
+    <h2 id="h-cli"><svg class="i"><use href="#i-term"/></svg>What <code>baton session start</code> prints</h2>
+    <p class="cap">The two lines it prints today (<code>&lt;config&gt;</code> stands for the configuration directory’s path it names), then the digest in words, in the order an agent should act, so that it finishes what it has before it takes new work: <b>the answers and decisions</b> that concern it, then <b>its behind tickets</b>, then <b>what it owes</b> and <b>its open items</b>, and last <b>what to take next</b>, each ready ticket with why it is ready and what blocks it (R75). Each part stops at 5 rows and names the call for the rest.</p>
+<pre class="term"><span class="c">$ baton session start --role PA=implementer</span>
+Session s_7K2F started: impl-1 on box-b, acting as PA=implementer, until 2026-11-01 09:40 UTC.
+Its token is stored owner-only in &lt;config&gt;/session.json; baton call uses it.
+
+<b>Since your last session</b> (PA, events 1088 to 1131)
+
+<b>Answers to your requests:</b>
+  PA-D3 on PA-12: B, "Gift card first for now." (lead, human, web)
+
+<b>Waiting on you:</b> no decisions.
+
+<b>Changed under your tickets:</b>
+  PA-D9 supersedes PA-D3 on PA-12: "Code first, then gift cards" (lead).
+  PA-D11, about PA-16, answered: "The last four digits only" (pat).
+
+<b>Behind</b>, your tickets not moved:
+  PA-18  handed off 9 h ago, still in Doing. Move it, or say why it stays.
+  PA-20  you wrote 3 entries while it is in Ready. Move it to Doing.
+
+<b>You owe:</b> 0 waits, 3 items.
+
+<b>Your open items</b> (3):
+  PA-16  Name the card's last four digits in the email   role implementer
+  PA-18  Note the refund path in the runbook
+  PA-22  Retry the export when it times out
+
+<b>Ready for you</b>, best first:
+  PA-16  Doing, waits on nothing; its last hand-off was to implementer.
+         Blocks: to go to In review, settle your open item there.
+  PA-42  Ready, unassigned, for implementer; priority high.
+         Blocks: Doing is at its limit, 3 of 3.
+  PA-27  Ready, unassigned, for implementer.
+         Blocks: Doing is at its limit, 3 of 3.
+  PA-14  Ready, unassigned, for implementer.
+         Blocks: Doing is at its limit, 3 of 3.
+  PA-35  Ready, unassigned, for implementer; priority low.
+         Blocks: Doing is at its limit, 3 of 3.
+  1 more: baton call ticket.list ready_for=me
+
+<b>Client:</b> baton 1.0.3 is older than this server's 1.1.0; update when you can.</pre>
+  </section>
+
+  <section aria-labelledby="h-json">
+    <h2 id="h-json"><svg class="i"><use href="#i-term"/></svg>The same digest, as JSON</h2>
+    <p class="cap"><code>baton session start --json</code> prints the reply’s <code>digest</code>, the shape an agent client reads. It holds 2,050 bytes as drawn here, and never more than 6,144; its parts and how it is cut are below. <code>omitted</code> counts what each part’s rows and the cut left out, here the 1 ready ticket past the ready list’s 5 rows. Slice 3 adds its claims and work-in-progress limits in bytes already reserved. If the digest cannot be read, the session still starts and says <code>"digest_omitted": true</code>.</p>
+<pre class="term">{"as_of_seq":{"PA":1131},"since":{"PA":1088},
+ "answers_to_my_requests":[
+  {"decision":"PA-D3","ticket":"PA-12","option":"B","text":"Gift card first for now.","by":"lead (human, web)"}],
+ "decisions_waiting_on_me":[],
+ "superseded_on_my_tickets":[
+  {"decision":"PA-D9","supersedes":"PA-D3","ticket":"PA-12","text":"Code first, then gift cards","by":"lead"},
+  {"decision":"PA-D11","about":"PA-16","text":"The last four digits only","by":"pat"}],
+ "behind":[
+  {"key":"PA-18","reason":"handoff_unmoved","state":"in-progress","label":"Doing","since":"9h"},
+  {"key":"PA-20","reason":"working_unmoved","state":"ready","label":"Ready","entries":3}],
+ "owed_by_me":{"waits":0,"items":3},
+ "my_open_items":[
+  {"ticket":"PA-16","item":"i_31","text":"Name the card's last four digits in the email","owner":"role:implementer"},
+  {"ticket":"PA-18","item":"i_27","text":"Note the refund path in the runbook"},
+  {"ticket":"PA-22","item":"i_40","text":"Retry the export when it times out"}],
+ "ready_for_me":[
+  {"key":"PA-16","state":"in-progress","label":"Doing","why":"active, no open wait, last hand-off's role implementer",
+   "blocks":[{"move":"in-review","guard":"settle_items","my_open_items":1}]},
+  {"key":"PA-42","state":"ready","label":"Ready","why":"ready, unassigned, role implementer","priority":"high",
+   "blocks":[{"move":"in-progress","guard":"column_wip","column":"3/3"}]},
+  {"key":"PA-27","state":"ready","label":"Ready","why":"ready, unassigned, role implementer",
+   "blocks":[{"move":"in-progress","guard":"column_wip","column":"3/3"}]},
+  {"key":"PA-14","state":"ready","label":"Ready","why":"ready, unassigned, role implementer",
+   "blocks":[{"move":"in-progress","guard":"column_wip","column":"3/3"}]},
+  {"key":"PA-35","state":"ready","label":"Ready","why":"ready, unassigned, role implementer","priority":"low",
+   "blocks":[{"move":"in-progress","guard":"column_wip","column":"3/3"}]}],
+ "client":{"version":"1.0.3","server":"1.1.0","warning":"older than the server"},
+ "omitted":{"ready":1,"call":"ticket.list ready_for=me"}}</pre>
+  </section>
+
+  <section aria-labelledby="h-parts">
+    <h2 id="h-parts"><svg class="i"><use href="#i-list"/></svg>Its parts, in order</h2>
+    <p class="cap">Each part, what it holds, and the call that lists the rest. The parts run in this order, so that an agent finishes what it has before it takes new work: answers to its questions and decisions; its behind tickets; what it owes (waits and items); its open items; the ready list. Each list part shows up to 5 rows, then a count and its call. When the digest is over its budget of 6,144 bytes, it is cut from the end, and each part keeps at least its first row, its count and the call that lists the rest, so nothing is cut silently. The header comes before the parts and the client warning after them; neither is cut.</p>
+    <ul class="parts">
+      <li><span class="k">Header</span><span class="v">The newest event the digest reflects and where its window began, per workspace, for up to 10 workspaces, then a count.</span></li>
+      <li><span class="k">Answers to my requests</span><span class="v">The first part, answers and decisions, begins here: decisions the agent asked for, answered, while their tickets are open. Up to 5 rows, then a count and its call.</span></li>
+      <li><span class="k">Waiting on me</span><span class="v">Decisions the agent is asked to make, from the same read as Needs me (<code>needs.get</code>). Up to 5 rows, then a count and its call.</span></li>
+      <li><span class="k">Superseded on my tickets</span><span class="v">A newer answer replaces one the agent’s tickets rest on, and decisions answered that are about its tickets without blocking them (R105). Up to 5 rows, then a count and its call.</span></li>
+      <li><span class="k">Behind</span><span class="v">The agent’s tickets whose state has fallen behind its work, which a person sees marked Not moved (R106): worked on but not moved, items settled but not moved, or handed off but not moved. Up to 5 rows, then a count and its call, <code>ticket.list behind=me</code>.</span></li>
+      <li><span class="k">Owed</span><span class="v">How many waits the agent owes others, and how many open items it or its role owns, from the same count Needs me uses (<code>owed.list</code>). The items are those of My open items, counted, so the number stays when their rows are cut.</span></li>
+      <li><span class="k">My open items</span><span class="v">Items the agent owns on any ticket, so none is left behind. Up to 5 rows, then a count and its call, <code>item.list owner=me</code>.</span></li>
+      <li><span class="k">Ready for me</span><span class="v">What to take next: ready tickets assigned to the agent, or unassigned in its role; then active tickets with no open wait, assigned to it or last handed off in its role. Each says why it is ready and what blocks its next move (R75). Up to 5 rows, then a count and its call, <code>ticket.list ready_for=me</code>.</span></li>
+      <li><span class="k">Client</span><span class="v">A warning when the agent’s baton is older than the server.</span></li>
+      <li><span class="k">Omitted</span><span class="v">What each part’s rows and the cut left out, part by part, with the call that lists it: here the 1 ready ticket past the ready list’s 5 rows. A digest cut for size counts there too, for example <code>"answers":1</code>.</span></li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="h-ready">
+    <h2 id="h-ready"><svg class="i"><use href="#i-term"/></svg>The ready list on its own</h2>
+    <p class="cap">The same rule as the digest’s ready part, with no cut: <code>ready_for=me</code> on <code>ticket.list</code>. A person sees the same thing on a ticket, in the hand-off’s line saying who picks it up next.</p>
+<pre class="term"><span class="c">$ baton call ticket.list ready_for=me</span>
+{"tickets":[
+  {"key":"PA-16","title":"Email a receipt when a gift card is refunded","state":"in-progress","label":"Doing",
+   "why":"active, no open wait, last hand-off's role implementer"},
+  {"key":"PA-42","title":"Save the gift card on the account","state":"ready","label":"Ready","priority":"high",
+   "why":"ready, unassigned, role implementer"},
+  <span class="c">… 4 more</span>],
+ "has_more":false}</pre>
+  </section>
+
+  <section aria-labelledby="h-since">
+    <h2 id="h-since"><svg class="i"><use href="#i-term"/></svg>A window of one’s own</h2>
+    <p class="cap">The digest’s window starts where the agent’s last ended session left off, never at a marker another session moves. <code>digest.get</code> reads the digest again at any time, and <code>since</code> sets the window, per workspace.</p>
+<pre class="term"><span class="c">$ baton call digest.get since=PA:1120</span>
+{"as_of_seq":{"PA":1131},"since":{"PA":1120},"answers_to_my_requests":[ <span class="c">…</span> ],"decisions_waiting_on_me":[], <span class="c">…</span> }</pre>
+  </section>
+</main>
+</body>
+</html>

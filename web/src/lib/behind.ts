@@ -1,0 +1,80 @@
+// R106's Not moved mark in words (R170). The ticket's notice, the Check row
+// and the board's one Not moved line (lib/notMoved.ts) say it whole. The
+// API's name stays behind_flag; its codes are the five below, every code
+// the server declares (internal/api/testdata/behind_codes.json). Slice 3's
+// two say what the server's digest says: the reason, then how it clears.
+
+export type BehindCode = 'working_unmoved' | 'items_settled_unmoved' | 'handoff_unmoved' | 'claimed_unmoved' | 'items_untouched'
+
+interface Words {
+  /** In full: "handed off but not moved". */
+  full: string
+  /** What the agent did, for a Check row: "handed it off but did not move it". */
+  did: string
+  /** The same, naming the ticket, for a Check row's title (needs-3.html): "handed PA-18 off but did not move it"; working_unmoved's names the state when given (R381). */
+  didOn: (key: string, state?: string) => string
+  /** How it clears, on the ticket. */
+  clears: string
+}
+
+const WORDS: Record<BehindCode, Words> = {
+  // Work by the agent that holds or took the claim since the ticket entered
+  // its state (R381), said plainly: "plan-1 worked on PA-2 but hasn't moved
+  // it out of Backlog".
+  working_unmoved: {
+    full: "an agent worked on this but hasn't moved it",
+    did: "worked on it but hasn't moved it",
+    didOn: (k, state) => (state ? `worked on ${k} but hasn't moved it out of ${state}` : `worked on ${k} but hasn't moved it`),
+    clears: 'Move it on once the work has started. It clears when the ticket moves.',
+  },
+  items_settled_unmoved: {
+    full: 'items settled but not moved',
+    did: 'settled its items but did not move it',
+    didOn: (k) => `settled its items on ${k} but did not move it`,
+    clears: 'Move it on, or reopen an item if work is left. It clears when the ticket moves.',
+  },
+  // Handed off a day ago and nobody took it, in the one wording the board's
+  // list, the ticket's notice, the Check row and the digest share (R389);
+  // the card reads "handed off · waiting" until someone takes it (R384,
+  // R388).
+  handoff_unmoved: {
+    full: 'handed off a day ago and nobody picked it up',
+    did: 'handed it off a day ago and nobody picked it up',
+    didOn: (k) => `handed ${k} off a day ago and nobody picked it up`,
+    clears: 'Pick it up, or ask a person who should. It clears when someone claims it or the ticket moves.',
+  },
+  claimed_unmoved: {
+    full: 'claimed, unmoved',
+    did: 'holds it but has not moved it',
+    didOn: (k) => `holds ${k} but has not moved it`,
+    clears: 'Move it, or release it. It clears when the ticket moves into work or its claim ends.',
+  },
+  items_untouched: {
+    full: 'items untouched',
+    did: 'has not touched its items',
+    didOn: (k) => `has not touched its items on ${k}`,
+    clears: 'Settle them, or release it. It clears when the holder touches an item or its claim ends.',
+  },
+}
+
+/** A Not moved reason in words; a code not listed reads by its name. */
+export function behindWords(code: string | undefined): Words {
+  const w = code ? WORDS[code as BehindCode] : undefined
+  if (w) return w
+  const c = code || 'not moved'
+  return { full: c, did: `left it Not moved (${c})`, didOn: (k) => `left ${k} Not moved (${c})`, clears: 'It clears when the ticket moves.' }
+}
+
+/**
+ * A Not moved reason naming who made its newest change (R386), as the
+ * ticket's notice and the card's hover say it: "plan-1 worked on this but
+ * hasn't moved it out of Backlog" (the state when given), "impl-1 handed it
+ * off but did not move it"; without a handle, its full words.
+ */
+export function behindSaid(code: string | undefined, by?: string, state?: string): string {
+  const w = behindWords(code)
+  if (!by) return w.full
+  if (code === 'working_unmoved') return `${by} worked on this but hasn't moved it${state ? ` out of ${state}` : ''}`
+  return `${by} ${w.did}`
+}
+

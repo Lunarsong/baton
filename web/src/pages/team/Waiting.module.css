@@ -1,0 +1,83 @@
+/* Team's "Waiting for you", as team.html draws it (R121b): one panel, a
+   row per request: the face, the sentence and its badges over its meta
+   line, and the row's two actions at its right. */
+.panel {
+  margin-bottom: 28px;
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* team.html's .wait-row. */
+.row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 68px;
+  padding: 12px var(--space-4);
+}
+
+.row + .row {
+  border-top: 1px solid var(--border);
+}
+
+.face {
+  flex: none;
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+}
+
+/* team.html's .wait-text b: the sentence at 15 / 21 and 750, its badges
+   after it on the line, or under it when the line is full. */
+.title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: var(--text-md);
+  line-height: 21px;
+  font-weight: 750;
+  overflow-wrap: anywhere;
+}
+
+/* team.html's .wait-text .sub: the meta role, 13 / 18. */
+.meta {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: var(--line-sm);
+}
+
+.actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+@media (max-width: 699px) {
+  .row {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
+  .text {
+    flex-basis: calc(100% - 46px);
+  }
+
+  /* The actions take a row of their own under the words, in equal parts. */
+  .actions {
+    width: 100%;
+  }
+
+  .actions > * {
+    flex: 1;
+  }
+}

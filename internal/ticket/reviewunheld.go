@@ -1,0 +1,91 @@
+package ticket
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"slices"
+
+	"baton/internal/core"
+	"baton/internal/guard"
+	"baton/internal/store"
+	"baton/internal/workflow"
+)
+
+// guardReviewUnheld is BAT-167's guard.
+var guardReviewUnheld = guard.Declare("review_unheld",
+	"A ticket in a review state whose roles no member able to submit the review holds says so in its flags")
+
+// reviewUnheld names the roles the review edges out of ticket tk's state
+// name, as at now, when no member able to submit the review holds any of
+// them, so its review reaches no one (BAT-167); nil otherwise, and for a
+// state that is no review state or whose review edges name no role, which
+// falls back (R346, R358). Able is as Review offers a row: a member above
+// viewer, not disabled, holding one of the roles; a person, or an agent
+// that may submit a review (reviewingAgents); never one that wrote or held
+// the ticket since its work began, but an agent where a review edge takes
+// a review by another session. The edges' allowed_roles refuse anyone
+// else the move, admins too, so only an admin's giving a role reaches it.
+func reviewUnheld(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Config, tk *row, now int64) ([]string, error) {
+	if guardReviewUnheld.Off() || tk.Type == cfg.DesignType() {
+		return nil, nil
+	}
+	tcfg := cfg
+	if tk.Type == cfg.ArcType() {
+		tcfg = cfg.ForType(tk.Type)
+	}
+	roles := reviewRoles(tcfg)[tk.State]
+	if len(roles) == 0 {
+		return nil, nil
+	}
+	rows, err := q.QueryContext(ctx, `SELECT p.id, p.kind, m.role_labels FROM membership m JOIN actor p ON p.id = m.actor_id
+		WHERE m.workspace_id = ? AND p.disabled_at IS NULL AND m.access <> 'viewer'`, ws)
+	if err != nil {
+		return nil, err
+	}
+	holders := map[string]string{} // by id, its kind
+	for rows.Next() {
+		var id, kind, labels string
+		if err := rows.Scan(&id, &kind, &labels); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		var held []string
+		if err := json.Unmarshal([]byte(labels), &held); err != nil {
+			rows.Close()
+			return nil, fmt.Errorf("membership role_labels: %w", err)
+		}
+		if slices.ContainsFunc(roles, func(r string) bool { return slices.Contains(held, r) }) {
+			holders[id] = kind
+		}
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if len(holders) == 0 {
+		return roles, nil
+	}
+	reviewers, err := reviewingAgents(ctx, q, ws, now)
+	if err != nil {
+		return nil, err
+	}
+	wrote, err := writers(ctx, q, ws, tcfg, tk.ID)
+	if err != nil {
+		return nil, err
+	}
+	session := bySession(tcfg, tk.State)
+	for id, kind := range holders {
+		agent := kind == core.KindAgent
+		if agent && !reviewers[id] {
+			continue
+		}
+		if wrote[id] && (!agent || !session) {
+			continue
+		}
+		return nil, nil
+	}
+	return roles, nil
+}

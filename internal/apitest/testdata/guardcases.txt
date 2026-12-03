@@ -1,0 +1,65 @@
+# Guard cases of the upgrade test (slice 2a plan, section 7; rulings R36
+# and R37), which builder B3 owns with this directory; the package's other
+# cases are in ../guardcases.txt. scripts/guard-check.sh discovers every
+# guardcases.txt, this one included.
+#
+# EXPECT ENGINE GUARDS PACKAGE TEST
+
+# Existing workspaces read the new config fields' defaults after the
+# upgrade (R36): with the defaults off, config.get on BASIC and PA gives
+# no severities.
+fail sqlite config_defaults ./internal/apitest TestUpgradeFromSlice1World
+fail postgres config_defaults ./internal/apitest TestUpgradeFromSlice1World
+
+# An upgraded ticket moves into ready only with a goal: with the guard off,
+# the move without one is applied.
+fail sqlite summary_required ./internal/apitest TestUpgradeFromSlice1World
+fail postgres summary_required ./internal/apitest TestUpgradeFromSlice1World
+
+# On PA's upgraded config, which stores no severities, an open blocker
+# finding still blocks the move out of review (R36: guards behave when a
+# field is absent).
+fail sqlite no_open_findings ./internal/apitest TestUpgradeFromSlice1World
+fail postgres no_open_findings ./internal/apitest TestUpgradeFromSlice1World
+
+# With no grants stored, only the finding's author or a human declines it.
+fail sqlite entry_authority ./internal/apitest TestUpgradeFromSlice1World
+fail postgres entry_authority ./internal/apitest TestUpgradeFromSlice1World
+
+# The upgrade from slice 2a (slice 2b plan, section 7). PA and BASIC
+# stored no authority, and read design 8's seed (R36): with the defaults
+# off they read no decision kinds.
+fail sqlite authority_defaults ./internal/apitest TestUpgradeFromSlice2aWorld
+fail postgres authority_defaults ./internal/apitest TestUpgradeFromSlice2aWorld
+
+# Migration 06003 makes decision answers insert-only on the upgraded
+# database too: with its triggers off, they are missing.
+fail sqlite answer_triggers ./internal/apitest TestUpgradeFromSlice2aWorld
+fail postgres answer_triggers ./internal/apitest TestUpgradeFromSlice2aWorld
+
+# On the upgraded world, an open decision wait blocks the move out of
+# review, and lead's answer closes it so the move is made.
+fail sqlite no_open_waits ./internal/apitest TestUpgradeFromSlice2aWorld
+fail postgres no_open_waits ./internal/apitest TestUpgradeFromSlice2aWorld
+fail sqlite answer_closes_waits ./internal/apitest TestUpgradeFromSlice2aWorld
+fail postgres answer_closes_waits ./internal/apitest TestUpgradeFromSlice2aWorld
+
+# lead's words reach the answer row and the ticket's decision entry byte for
+# byte.
+fail sqlite decision_entry_verbatim ./internal/apitest TestUpgradeFromSlice2aWorld
+fail postgres decision_entry_verbatim ./internal/apitest TestUpgradeFromSlice2aWorld
+
+# The upgrade from slice 2b (slice 2b follow-up plan, section 7; ruling R55).
+# PA and BASIC store neither follow-up setting, and read others_may_answer
+# as true (R50) and provisioning_grants as false (ruling 10): with either
+# default off, they read the other way.
+fail sqlite authority_defaults ./internal/apitest TestUpgradeFromSlice2bWorld
+fail postgres authority_defaults ./internal/apitest TestUpgradeFromSlice2bWorld
+fail sqlite grants_default_off ./internal/apitest TestUpgradeFromSlice2bWorld
+fail postgres grants_default_off ./internal/apitest TestUpgradeFromSlice2bWorld
+
+# On the upgraded world, lead's approval of the agent's proposal consumes
+# it: with core's step off, the change applies and the proposal stays
+# pending.
+fail sqlite proposal_consume ./internal/apitest TestUpgradeFromSlice2bWorld
+fail postgres proposal_consume ./internal/apitest TestUpgradeFromSlice2bWorld

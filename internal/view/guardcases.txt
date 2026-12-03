@@ -1,0 +1,21 @@
+# Guard cases for saved views (view.list, view.save, view.delete): each
+# guard switched off, and the test that must then fail.
+# scripts/guard-check.sh discovers this file.
+#
+# TEST names the test and any subtest below the engine: TestX/sub runs
+# TestX/<engine>/sub.
+#
+# EXPECT ENGINE GUARDS PACKAGE TEST
+
+# A person keeps at most 50 saved views in a workspace.
+fail sqlite view_limit ./internal/view TestViewRules
+fail postgres view_limit ./internal/view TestViewRules
+
+# Only an admin of the workspace shares a view.
+fail sqlite view_share_admin ./internal/view TestViewAuthority/share
+fail postgres view_share_admin ./internal/view TestViewAuthority/share
+
+# Only a view's owner changes it; its owner, or an admin once it is
+# shared, deletes it.
+fail sqlite view_owner ./internal/view TestViewAuthority/owner
+fail postgres view_owner ./internal/view TestViewAuthority/owner

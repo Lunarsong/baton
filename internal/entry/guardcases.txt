@@ -1,0 +1,236 @@
+# Guard cases for typed entries (slice 2a plan, section 7): each guard
+# switched off, and the API test that must then fail, on each engine.
+# scripts/guard-check.sh discovers this file.
+#
+# EXPECT ENGINE GUARDS PACKAGE TEST
+
+# I13: no caller appends, corrects or moves a decision entry.
+fail sqlite reserved_decision ./internal/entry TestDecisionEntryRefusedFromEveryCaller
+fail postgres reserved_decision ./internal/entry TestDecisionEntryRefusedFromEveryCaller
+
+# A superseded entry collapses to one line naming its superseder.
+fail sqlite collapse_why ./internal/entry TestSupersededEntryCollapsesNamingItsSuperseder
+fail postgres collapse_why ./internal/entry TestSupersededEntryCollapsesNamingItsSuperseder
+
+# A correction names an entry of its own ticket.
+fail sqlite correction_target ./internal/entry TestCorrectionPointsAtItsTarget
+fail postgres correction_target ./internal/entry TestCorrectionPointsAtItsTarget
+
+# Ruling 5: a correction never closes an open finding or question.
+fail sqlite correction_keeps_open ./internal/entry TestCorrectionNeverClosesFindingOrQuestion
+fail postgres correction_keeps_open ./internal/entry TestCorrectionNeverClosesFindingOrQuestion
+
+# Appendix F5, E6: same-key evidence supersedes the older. With the guard
+# off, the second append meets the unique index of current evidence per key
+# and fails as a server error, which the test reports.
+fail sqlite evidence_key ./internal/entry TestSameKeyEvidenceSupersedes
+fail postgres evidence_key ./internal/entry TestSameKeyEvidenceSupersedes
+
+# A newer status or hand-off supersedes the previous current one.
+fail sqlite status_supersede ./internal/entry TestNewerStatusSupersedes
+fail postgres status_supersede ./internal/entry TestNewerStatusSupersedes
+fail sqlite handoff_supersede ./internal/entry TestNewerHandoffSupersedes
+fail postgres handoff_supersede ./internal/entry TestNewerHandoffSupersedes
+
+# Design 7.3: notes and corrections collapse before the last hand-off or
+# after 14 days.
+fail sqlite aged_collapse ./internal/entry TestNotesCollapseAfterHandoffOr14Days
+fail postgres aged_collapse ./internal/entry TestNotesCollapseAfterHandoffOr14Days
+
+# Ruling 5: only the addressee's (or its role's) answer closes a question.
+fail sqlite question_close ./internal/entry TestOnlyAddresseeAnswerCloses
+fail postgres question_close ./internal/entry TestOnlyAddresseeAnswerCloses
+
+# Ruling 5: an answer to a question already answered is a collapsed reply,
+# from the addressee and from anyone else. With the guard off the second
+# answer tries to close the question again and fails as a server error:
+# that 500 is the defect the guard prevents.
+fail sqlite reply_after_close ./internal/entry TestOnlyAddresseeAnswerCloses
+fail postgres reply_after_close ./internal/entry TestOnlyAddresseeAnswerCloses
+
+# Who may withdraw, supersede, decline and accept.
+fail sqlite entry_authority ./internal/entry TestWithdrawSupersedeDeclineAuthority
+fail postgres entry_authority ./internal/entry TestWithdrawSupersedeDeclineAuthority
+fail sqlite entry_authority ./internal/entry TestOnlyAddresseeAnswerCloses
+fail postgres entry_authority ./internal/entry TestOnlyAddresseeAnswerCloses
+
+# A finding is resolved by naming what resolved it, and declined with a
+# reason.
+fail sqlite resolve_link ./internal/entry TestResolveNeedsLink
+fail postgres resolve_link ./internal/entry TestResolveNeedsLink
+fail sqlite decline_reason ./internal/entry TestDeclineNeedsReason
+fail postgres decline_reason ./internal/entry TestDeclineNeedsReason
+
+# entry.list's filters.
+fail sqlite entry_filters ./internal/entry TestEntryListFilters
+fail postgres entry_filters ./internal/entry TestEntryListFilters
+
+# E7's insert-only check (internal/check's guard, through the API world).
+fail sqlite entry_body_audit ./internal/entry TestAuditVerifyCatchesEditedBody
+fail postgres entry_body_audit ./internal/entry TestAuditVerifyCatchesEditedBody
+
+# A question's addressee is a member, or a role some member holds.
+fail sqlite question_addressee ./internal/entry TestQuestionAddressee
+fail postgres question_addressee ./internal/entry TestQuestionAddressee
+
+# Ruling 10: an entry body is at most 16,384 bytes.
+fail sqlite entry_body_limit ./internal/entry TestEntryBodyLimit
+fail postgres entry_body_limit ./internal/entry TestEntryBodyLimit
+
+# The independent review of slice 2a: an entry's body, a hand-off's
+# stopped_at and a decline's reason must show something (internal/
+# workflow's guard).
+fail sqlite visible_text ./internal/entry TestBlankEntryTextRefused
+fail postgres visible_text ./internal/entry TestBlankEntryTextRefused
+
+# The independent review of slice 2a: a question goes to someone who can
+# answer it; a finding is resolved by a newer entry that stands; a
+# correction keeps the current hand-off; an open finding or question is
+# superseded only by a restatement; an asker does not accept their own
+# reply; and a closed entry moves for no one, author or not.
+fail sqlite addressee_writes ./internal/entry TestAddresseeMustWrite
+fail postgres addressee_writes ./internal/entry TestAddresseeMustWrite
+fail sqlite resolve_newer ./internal/entry TestResolutionEntryIsNewer
+fail postgres resolve_newer ./internal/entry TestResolutionEntryIsNewer
+fail sqlite correction_keeps_handoff ./internal/entry TestCorrectionKeepsHandoffCurrent
+fail postgres correction_keeps_handoff ./internal/entry TestCorrectionKeepsHandoffCurrent
+fail sqlite supersede_same_type ./internal/entry TestSupersedeOpenNeedsSameType
+fail postgres supersede_same_type ./internal/entry TestSupersedeOpenNeedsSameType
+fail sqlite asker_self_answer ./internal/entry TestAskerCannotAcceptOwnReply
+fail postgres asker_self_answer ./internal/entry TestAskerCannotAcceptOwnReply
+fail sqlite closed_before_author ./internal/entry TestClosedEntryMovesForNoOne
+fail postgres closed_before_author ./internal/entry TestClosedEntryMovesForNoOne
+
+# Slice 2a plan, section 5, at the rows whose fixed fields are longest (the
+# review of slice 2a): each within 360 bytes. Engine-agnostic.
+fail none entry_row_fit ./internal/entry TestRowWorstCases
+
+# Slice 4 (slice 4 plan, sections 2 and 4; ruling 34): markdown and evidence
+# naming attachments resolve in their command and are recorded, and reads
+# list them.
+fail sqlite text_refs_resolved ./internal/entry TestAttachmentRefs
+fail postgres text_refs_resolved ./internal/entry TestAttachmentRefs
+# R223.2: a note naming attachments by bare id is kept with a
+# bare_attachment warning citing the first, and reads list each id's
+# attachment of the workspace (ticket's guards).
+fail sqlite bare_attachment_warning ./internal/entry TestBareAttachmentIDs
+fail postgres bare_attachment_warning ./internal/entry TestBareAttachmentIDs
+fail sqlite bare_attachment_refs ./internal/entry TestBareAttachmentIDs
+fail postgres bare_attachment_refs ./internal/entry TestBareAttachmentIDs
+# A host mark names one of the workspace's hosts (R209, BAT-29).
+fail sqlite entry_mark_host ./internal/apitest TestHostMarks
+fail postgres entry_mark_host ./internal/apitest TestHostMarks
+# A done or closed move closes the ticket's open questions, and its reopen
+# opens them again (R209, BAT-54).
+fail sqlite question_close_with_ticket ./internal/entry TestQuestionsCloseWithTheTicket
+fail postgres question_close_with_ticket ./internal/entry TestQuestionsCloseWithTheTicket
+# An agent's note on a ticket with a question open to it is kept, and its
+# reply carries question_open naming the question and how to answer it
+# (R209).
+fail sqlite question_open_warning ./internal/entry TestNoteWarnsOfAQuestionOpen
+fail postgres question_open_warning ./internal/entry TestNoteWarnsOfAQuestionOpen
+# An answer that satisfies a wait of its own ticket leaves the ticket's
+# updated_seq at the command's latest event, so the ticket audit holds.
+fail sqlite answer_touch_latest ./internal/entry TestQuestionsCloseWithTheTicket
+fail postgres answer_touch_latest ./internal/entry TestQuestionsCloseWithTheTicket
+# R209 item 2 (D60 B): the asker or the one asked marks a question answered
+# with any entry written since it, by anyone but its asker.
+fail sqlite answered_by_asked ./internal/entry TestMarkAnsweredWithWhatWasSaid
+fail postgres answered_by_asked ./internal/entry TestMarkAnsweredWithWhatWasSaid
+fail sqlite answered_any_entry ./internal/entry TestMarkAnsweredWithWhatWasSaid
+fail postgres answered_any_entry ./internal/entry TestMarkAnsweredWithWhatWasSaid
+# The one asked by role or as any_human.
+fail sqlite answered_by_asked ./internal/entry TestMarkAnsweredByRoleOrAnyHuman
+fail postgres answered_by_asked ./internal/entry TestMarkAnsweredByRoleOrAnyHuman
+# An answered question goes back to open by its asker, or within 10
+# minutes by whoever marked it (Undo); its waits reopen with it.
+fail sqlite answered_reopen ./internal/entry TestReopenAnsweredQuestion
+fail postgres answered_reopen ./internal/entry TestReopenAnsweredQuestion
+fail sqlite question_wait ./internal/entry TestReopenAnsweredQuestion
+fail postgres question_wait ./internal/entry TestReopenAnsweredQuestion
+# An answer entry that closes its question gives its author the same Undo.
+fail sqlite answered_reopen ./internal/entry TestAnswerEntryUndo
+fail postgres answered_reopen ./internal/entry TestAnswerEntryUndo
+fail sqlite question_wait ./internal/entry TestAnswerEntryUndo
+fail postgres question_wait ./internal/entry TestAnswerEntryUndo
+# D66 B, R241: an asker's entry after the answer to its question (a reply)
+# takes the question out of You asked.
+fail sqlite asked_reply ./internal/needs TestYouAskedAnswers
+fail postgres asked_reply ./internal/needs TestYouAskedAnswers
+# R306: an open You asked question shows its newest reply by someone else.
+fail sqlite asked_open_reply ./internal/needs TestYouAskedReply
+fail postgres asked_open_reply ./internal/needs TestYouAskedReply
+# D67: FYI's reply rows leave out a ticket whose newest entry is the
+# person's own.
+fail sqlite fyi_reply_own ./internal/needs TestFyiReplies
+fail postgres fyi_reply_own ./internal/needs TestFyiReplies
+
+# BAT-67: an entry's event is addressed to the members it mentions, and a
+# handle naming no member is a warning, never a refusal.
+fail sqlite mention_audience ./internal/entry TestMentions
+fail postgres mention_audience ./internal/entry TestMentions
+fail sqlite mention_warning ./internal/entry TestMentions
+fail postgres mention_warning ./internal/entry TestMentions
+
+# R254: an entry that mentions a person shows under its FYI for 7 days,
+# never counted, except where Answer or You asked shows it.
+fail sqlite fyi_mentions ./internal/needs TestFyiMentions
+fail postgres fyi_mentions ./internal/needs TestFyiMentions
+fail sqlite fyi_mention_skip ./internal/needs TestFyiMentions
+fail postgres fyi_mention_skip ./internal/needs TestFyiMentions
+
+# R297: an agent's note, hand-off or summary that asks a person is kept
+# with ask_as_question giving the command that asks where people answer;
+# a person is never warned; with agent_checks refuse it is refused, 422.
+fail sqlite ask_as_question_warning ./internal/entry TestAgentNoteAsksAPerson
+fail postgres ask_as_question_warning ./internal/entry TestAgentNoteAsksAPerson
+fail sqlite ask_as_question_warning ./internal/entry TestAgentHandoffAndSummaryAsk
+fail sqlite agent_checks_agents_only ./internal/entry TestAgentNoteAsksAPerson
+fail postgres agent_checks_agents_only ./internal/entry TestAgentNoteAsksAPerson
+fail sqlite agent_checks_refuse ./internal/entry TestAgentChecksRefuse
+fail postgres agent_checks_refuse ./internal/entry TestAgentChecksRefuse
+
+# R306: any agent's note on a ticket where a person's question is open is
+# kept with answer_as_note, whose fix sends it as the answer; it replaces
+# question_open when both name the same question; refused under refuse.
+fail sqlite answer_as_note_warning ./internal/entry TestAgentNoteAfterAPersonsQuestion
+fail postgres answer_as_note_warning ./internal/entry TestAgentNoteAfterAPersonsQuestion
+fail sqlite answer_as_note_warning ./internal/entry TestNoteWarnsOfAQuestionOpen
+fail sqlite agent_checks_refuse ./internal/entry TestAnswerAsNoteRefused
+
+# BAT-212's duplicate: a question to the person on their own ticket is no reply in FYI.
+fail sqlite reply_skips_asked ./internal/needs TestReplyNotAlsoAnswer
+fail postgres reply_skips_asked ./internal/needs TestReplyNotAlsoAnswer
+
+# BAT-228: a person's FYI mentions leave out a question their Answer lists.
+fail sqlite fyi_mentions ./internal/needs TestPersonMentionNotAlsoAnswer
+fail postgres fyi_mentions ./internal/needs TestPersonMentionNotAlsoAnswer
+
+# BAT-227: an agent's question that offers a person choices is kept with
+# choices_as_question, whose fix raises a decision and withdraws the
+# question; a person's question is never warned; under agent_checks
+# refuse it is refused, 422, and nothing is stored.
+fail sqlite choices_as_question_warning ./internal/entry TestAgentQuestionOffersChoices
+fail postgres choices_as_question_warning ./internal/entry TestAgentQuestionOffersChoices
+fail sqlite agent_checks_agents_only ./internal/entry TestAgentQuestionOffersChoices
+fail postgres agent_checks_agents_only ./internal/entry TestAgentQuestionOffersChoices
+
+# BAT-227: choices_as_question to a handle warns only a person who may
+# write, never a viewer or a disabled person.
+fail sqlite choices_as_question_warning ./internal/ticket TestChoicesSkipsPeopleWhoCannotWrite
+fail postgres choices_as_question_warning ./internal/ticket TestChoicesSkipsPeopleWhoCannotWrite
+fail sqlite agent_checks_refuse ./internal/entry TestAgentQuestionOffersChoices
+# Automatic assignment (BAT-225): a question's assign auto.
+fail none assign_addressee ./internal/apitest TestAssignQuestionAlone
+fail sqlite assign_wait ./internal/apitest TestAssignQuestionBlocks
+fail postgres assign_wait ./internal/apitest TestAssignQuestionBlocks
+fail sqlite assign_before_choices ./internal/entry TestAssignQuestionChoices
+fail postgres assign_before_choices ./internal/entry TestAssignQuestionChoices
+# Assigning withdraws only the question marked assign_request.
+fail sqlite assign_request_only ./internal/apitest TestAssignRequestClaim
+fail postgres assign_request_only ./internal/apitest TestAssignRequestClaim
+
+# A coordinator answers a question asked of any_human only while the
+# questions power is on (design section 5).
+fail sqlite coord_questions ./internal/entry TestCoordinatorQuestions
+fail postgres coord_questions ./internal/entry TestCoordinatorQuestions
