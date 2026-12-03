@@ -69,8 +69,8 @@ func TestGoldenSizesAttach(t *testing.T) {
 				}
 				res := w.impl.Upload(pa7, name, []byte("at the limits, "+s.name+"\n"), apitest.UploadForm{IdempotencyKey: w.key("fit"), Meta: meta,
 					FileType: "text/plain"}).WantStatus(t, http.StatusCreated)
-				if len(res.Body) > api.AttachmentAckMax {
-					t.Errorf("the acknowledgement takes %d bytes, past %d", len(res.Body), api.AttachmentAckMax)
+				if n := ackLen(t, res.Body); n > api.AttachmentAckMax {
+					t.Errorf("the acknowledgement takes %d bytes, past %d", n, api.AttachmentAckMax)
 				}
 				var ack api.AttachmentUploadOut
 				res.JSON(t, &ack)

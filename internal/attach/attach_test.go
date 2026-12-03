@@ -34,7 +34,7 @@ func TestUploadAndServe(t *testing.T) {
 		pa7 := w.ticket()
 		pic := pngBytes(t, 1200, 600)
 		res := w.upload(w.impl, pa7, "checkout-after.png", pic, map[string]string{"revision": "9c41e7a"}).WantStatus(t, http.StatusCreated)
-		if len(res.Body) > api.AttachmentAckMax {
+		if ackLen(t, res.Body) > api.AttachmentAckMax {
 			t.Errorf("the acknowledgement is %d bytes: %s", len(res.Body), res.Body)
 		}
 		var up api.AttachmentUploadOut

@@ -1,6 +1,7 @@
 package attach_test
 
 import (
+	"encoding/json"
 	"net/http"
 	"testing"
 
@@ -10,6 +11,21 @@ import (
 	"baton/internal/store"
 	"baton/internal/testenv"
 )
+
+// ackLen is an upload acknowledgement's length without its warnings,
+// which are the flow checks' alone and ride outside the reply budget, as
+// claim.take's warnings do (BAT-251 rulings).
+func ackLen(t testing.TB, body []byte) int {
+	t.Helper()
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(body, &m); err != nil {
+		t.Fatal(err)
+	}
+	if raw, ok := m["warnings"]; ok {
+		return len(body) - len(raw) - len(`,"warnings":`)
+	}
+	return len(body)
+}
 
 // TestPictureFlowCheck (BAT-D50 B): an agent's picture on a backlog ticket
 // it holds no claim on is work, kept with working_unheld, recorded against
