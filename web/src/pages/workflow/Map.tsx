@@ -85,6 +85,19 @@ export function WorkflowMap(p: MapProps) {
   const lane = useRef<HTMLDivElement>(null)
   const [drawing, setDrawing] = useState<{ d: Drawing; w: number; h: number }>()
   const movesKey = JSON.stringify(moves) + sel + cols.map((c) => c.state.name + (c.state.label ?? '')).join()
+  // The rules under the columns run lower the more there are: the lane's
+  // foot grows to hold the lowest lock, line or label, so the key line
+  // below never runs under them. A margin, so the lane's own size, which
+  // the drawing is measured from, stays as it is.
+  const svg = useRef<SVGSVGElement>(null)
+  const [foot, setFoot] = useState(0)
+  useLayoutEffect(() => {
+    const el = lane.current
+    const g = svg.current
+    if (!el || !g || typeof g.getBBox !== 'function') return
+    const b = g.getBBox()
+    setFoot(Math.max(0, Math.ceil(b.y + b.height) + 8 - el.clientHeight))
+  }, [drawing])
 
   useLayoutEffect(() => {
     const el = lane.current
@@ -135,9 +148,16 @@ export function WorkflowMap(p: MapProps) {
       }
     >
       <div className={s['wf-map']}>
-        <div ref={lane} className={cx(s['wf-lane'], !rails && s['no-rails'])} role="group" aria-label="The board’s columns, in board order; select one to see and change its moves" data-testid="wf-lane">
+        <div
+          ref={lane}
+          className={cx(s['wf-lane'], !rails && s['no-rails'])}
+          style={foot ? { marginBottom: foot } : undefined}
+          role="group"
+          aria-label="The board’s columns, in board order; select one to see and change its moves"
+          data-testid="wf-lane"
+        >
           {drawing && (
-            <svg className={s['wf-svg']} width={drawing.w} height={drawing.h} aria-hidden="true" focusable="false" data-testid="wf-svg">
+            <svg ref={svg} className={s['wf-svg']} width={drawing.w} height={drawing.h} aria-hidden="true" focusable="false" data-testid="wf-svg">
               {drawing.d.paths.map((x, i) => (
                 <path key={`p${i}`} d={x.d} className={x.cls} />
               ))}
