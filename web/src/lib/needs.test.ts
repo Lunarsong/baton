@@ -336,6 +336,13 @@ describe('a Not moved row names its ticket, what the agent did and where a perso
     expect(checkHref(row(code))).toBe('/t/PA-2')
   })
 
+  // A said-done row falls due after behind_check_after_h.said_done (4 h when absent), not after a day (BAT-251).
+  it('done_unmoved: the row and its group line say it was said done and not moved since, never "for a day"', () => {
+    expect(refusedWords(row('done_unmoved')).why).toBe("Said it's done, not moved since")
+    const line: CheckRow = { ...row('done_unmoved'), ticket: undefined, group: 'g3.done_unmoved.a_1', count: 2, tickets: ['PA-2', 'PA-3'] }
+    expect(groupWords(line)?.why).toBe("Said it's done, not moved since")
+  })
+
   it('a ticket stale too is one row: both reasons, and what a person can do when nobody is working on it (ui_check_stale_fold; R403)', () => {
     const stale = 1_700_000_000_000
     expect(refusedWords({ ...row('handoff_unmoved'), stale_at: stale })).toEqual({
