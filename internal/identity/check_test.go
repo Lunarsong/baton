@@ -60,8 +60,10 @@ func TestIdentityChecksCatchRowsWithoutEvents(t *testing.T) {
 			VALUES (?, 'web', ?, ?, ?, ?, 'system', ?, 'system')`, sid, lead, now, now+1, now, now)
 		exec(t, w, "UPDATE session SET ended_at = ?, end_reason = 'ended' WHERE id = ?", now, a.SessionID)
 		exec(t, w, "UPDATE actor SET disabled_at = ? WHERE id = ?", now, w.ActorID("impl-2"))
+		exec(t, w, "UPDATE credential SET workspaces = 'null' WHERE connection_id = ? AND kind = 'connection_token'", a.ConnectionID)
 
 		want := map[string]bool{
+			"a credential whose workspaces are not a JSON list":      true,
 			"a person without their person.created":                  true,
 			"an agent without its agent.created":                     true,
 			"a connection without its connection.added":              true,
