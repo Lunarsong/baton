@@ -594,7 +594,9 @@ func flowOf(flows [][2]string) string {
 		out += "\nIn " + f[0] + ": " + f[1]
 		shown++
 	}
-	if more > 0 {
+	if more == 1 {
+		out += "\n1 more workspace moves tickets differently: see its workflow with config.get."
+	} else if more > 1 {
 		out += fmt.Sprintf("\n%d more workspaces move tickets differently: see their workflow with config.get.", more)
 	}
 	return out
