@@ -38,18 +38,22 @@ export function holderTitle(h: Pick<CardHolder, 'actor' | 'host_label' | 'human'
  * C): "held · 15 min" beside the lease's ring, "held by impl-2 · 15 min"
  * when the holder is not an assignee. Its title, also its accessible name,
  * says the rest: "Held by plan-1 on box-a, pat’s agent; lease 15 min left".
+ * In a review state, heldIn, the hold is the agent's to end (R482), and the
+ * title says only that it holds it there: "…; plan-1 holds it in In review;
+ * lease 15 min left".
  */
 export function heldChip(
   h: Pick<CardHolder, 'actor' | 'host_label' | 'human' | 'responsible' | 'expires_at' | 'not_renewing'>,
   assignees: readonly string[] | null | undefined,
   now: number,
+  heldIn?: string,
 ): { text: string; title: string; low: boolean } {
   const w = leaseWords(h, now)
   const left = leaseLeft(h.expires_at, now)
   const who = (assignees ?? []).includes(h.actor) ? 'held' : `held by ${h.actor}`
   return {
     text: `${who} · ${w.text}`,
-    title: `${holderTitle(h)}; lease ${left === 'ending' ? 'ending now' : `${left} left`}${h.not_renewing ? '; renewals have stopped' : ''}`,
+    title: `${holderTitle(h)}${heldIn ? `; ${h.actor} holds it in ${heldIn}` : ''}; lease ${left === 'ending' ? 'ending now' : `${left} left`}${h.not_renewing ? '; renewals have stopped' : ''}`,
     low: w.low,
   }
 }

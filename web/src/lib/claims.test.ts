@@ -127,6 +127,9 @@ describe('heldChip', () => {
     expect(heldChip({ ...h, actor: 'impl-2', host_label: 'box-b' }, ['plan-1'], now).text).toBe('held by impl-2 · 15 min')
     expect(heldChip(h, undefined, now).text).toBe('held by plan-1 · 15 min')
   })
+  it('says a hold in a review state is held there, and no more (R482)', () => {
+    expect(heldChip(h, ['plan-1'], now, 'In review')).toEqual({ text: 'held · 15 min', title: 'Held by plan-1 on box-a; plan-1 holds it in In review; lease 15 min left', low: false })
+  })
   it('says the responsible human, a person’s claim on the web, and a lease that ends or stops renewing', () => {
     expect(heldChip({ ...h, responsible: 'lead' }, ['plan-1'], now).title).toBe('Held by plan-1 on box-a, lead’s agent; lease 15 min left')
     expect(heldChip({ actor: 'lead', human: true, expires_at: now + 90 * 1000 }, ['lead'], now).title).toBe('Held by lead on web; lease 2 min left')
