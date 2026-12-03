@@ -38,6 +38,8 @@ export function briefsByKey(prev: Readonly<Record<string, ArcBrief>>, list: read
 export interface CardViewProps {
   card: Card
   now: number
+  /** The column's state, in words, when it is a review state: a holder there holds it to release it (R482). */
+  heldIn?: string
   /** Desktop: the card can be dragged to another column. */
   draggable: boolean
   dragging: boolean
@@ -100,7 +102,7 @@ export const CardView = memo(function CardView(p: CardViewProps) {
   const mark = { ...cardMark(c), ...(parked ? { wait: undefined } : {}) }
   const idle = badges.filter((b) => b.kind === 'idle')
   const otherBadges = badges.filter((b) => b.kind !== 'idle')
-  const held = c.holder ? heldChip(c.holder, c.assignees, p.now) : undefined
+  const held = c.holder ? heldChip(c.holder, c.assignees, p.now, p.heldIn) : undefined
   const age = (
     <span className={s.changed} title={`Changed ${ago(c.changed.at, p.now)} by ${actorShort(c.changed.by)}`} data-testid="card-age">
       <span aria-hidden="true">{agoShort(c.changed.at, p.now)}</span>

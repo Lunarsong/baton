@@ -1066,6 +1066,7 @@ export function BoardPage() {
                   phone={phone}
                   forYouHref={forYouHref(card, ws)}
                   finished={finished(c.category)}
+                  heldIn={c.category === 'review' ? stateLabel(cfg, c.state) : undefined}
                   kinds={kinds}
                   onDragStart={onDragStart}
                   onDragEnd={onDragEnd}

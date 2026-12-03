@@ -156,7 +156,7 @@ const (
 // Behind is R106's flag, shown as "Not moved": the ticket was worked on,
 // its items settled or a hand-off written, and it was not moved since.
 type Behind struct {
-	Reasons []string `json:"reasons" doc:"working_unmoved, items_settled_unmoved, handoff_unmoved, claimed_unmoved (held outside the active states; Not moved · claimed, unmoved) or items_untouched (items nobody touched under the live claim; Not moved · items untouched)" example:"[\"handoff_unmoved\"]"`
+	Reasons []string `json:"reasons" doc:"working_unmoved, items_settled_unmoved, handoff_unmoved, claimed_unmoved (held by an agent in a backlog or ready state; Not moved · claimed, unmoved) or items_untouched (items nobody touched under the live claim; Not moved · items untouched)" example:"[\"handoff_unmoved\"]"`
 	Since   int64    `json:"since_seq" doc:"The sequence number of the newest such change"`
 	By      string   `json:"by,omitempty" doc:"Who made the newest such change, by handle: the agent the notice names (R386)" example:"plan-1"`
 }

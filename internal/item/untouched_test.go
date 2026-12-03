@@ -53,7 +53,7 @@ func (w *world) takenSeq(claim string) int64 {
 }
 
 // TestClaimedUnmoved (R106, ruling 21; guard behind_claimed): a ticket an
-// agent holds outside an active state is Not moved, claimed_unmoved, since
+// agent holds in a backlog or ready state is Not moved, claimed_unmoved, since
 // the newer of the claim's taking and the ticket's entry into its state; it
 // lists under the holder's behind=me, and clears when the ticket moves to
 // an active state or the claim is released. A person's claim flags
@@ -78,6 +78,14 @@ func TestClaimedUnmoved(t *testing.T) {
 		}
 		w.move(w.impl, held, "in-progress", nil)
 		w.wantBehind(held, "")
+		// Held in a review state, the claim is the agent's to end: its
+		// notice tells it, and no person reads the ticket as Not moved
+		// (R482).
+		w.move(w.impl, held, "in-review", nil)
+		w.wantBehind(held, "")
+		if got := w.behindMine(w.impl); len(got) != 0 {
+			t.Fatalf("impl-1's behind=me, holding %s in in-review, is %v; want none", held, got)
+		}
 
 		released := w.ticket(w.lead, nil)
 		w.take(w.impl, released)
@@ -144,5 +152,11 @@ func itemsUntouched(t *testing.T, engine store.Engine, owner string) {
 		t.Fatalf("impl-1's behind=me is %v; want [%s]", got, key)
 	}
 	w.settle(w.impl, key, body{"id": it.Item.ID, "to": "keep"}).WantStatus(t, http.StatusOK)
+	w.wantBehind(key, "")
+	// Kept, the item is still the holder's. Held in a review state, the
+	// hold is the agent's to end (R482): no person reads it as Not moved.
+	w.move(w.impl, key, "in-review", nil)
+	evidence("review")
+	later()
 	w.wantBehind(key, "")
 }

@@ -292,6 +292,46 @@ func behindScope(ws int64, cfg *workflow.Config, only []string, cats ...string) 
 	return cond, args
 }
 
+// ClaimedWait is how long, in milliseconds, an agent's hold outside the
+// active states goes unremarked: half config cfg's idle limit. A
+// claimed_unmoved Check row falls due then (R313), and a holder that keeps
+// its claim in a review state is told again then (R482).
+func ClaimedWait(cfg *workflow.Config) int64 {
+	return int64(cfg.TimingSet().IdleLimitS) * 1000 / 2
+}
+
+// InReview names, by id, the tickets of workspace ws in ids that are in a
+// review state of their workflow (an arc's in the arc workflow), and gives
+// the workspace's ClaimedWait: a holder that keeps its claim on one is told
+// to release it (R482). It reads nothing when ids is empty.
+func InReview(ctx context.Context, q store.Queryer, ws int64, ids []string) (map[string]bool, int64, error) {
+	out := map[string]bool{}
+	if len(ids) == 0 {
+		return out, 0, nil
+	}
+	sp, err := loadSpace(ctx, q, ws)
+	if err != nil {
+		return nil, 0, err
+	}
+	cond, args := behindScope(ws, &sp.Config, ids, workflow.CategoryReview)
+	if cond == "" {
+		return out, ClaimedWait(&sp.Config), nil
+	}
+	rows, err := q.QueryContext(ctx, "SELECT t.id FROM ticket t WHERE "+cond, args...)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, 0, err
+		}
+		out[id] = true
+	}
+	return out, ClaimedWait(&sp.Config), rows.Err()
+}
+
 // newest reads rows of (ticket id, seq, at, actor) into marks, keeping each
 // ticket's newest.
 func newest(ctx context.Context, q store.Queryer, marks map[string]BehindMark, query string, args ...any) error {
@@ -474,7 +514,7 @@ func Check(ctx context.Context, q store.Queryer, human string, workspaces []int6
 		if err != nil {
 			return nil, err
 		}
-		claimedDue := int64(sp.Config.TimingSet().IdleLimitS) * 1000 / 2
+		claimedDue := ClaimedWait(&sp.Config)
 		flags, err := Behind(ctx, q, ws, &sp.Config, nil, now)
 		if err != nil {
 			return nil, err

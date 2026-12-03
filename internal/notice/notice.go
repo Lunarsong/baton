@@ -43,6 +43,8 @@ var (
 		"a holder is never told that someone else changed the items or summary of a ticket it holds")
 	guardRemapClaim = guard.Declare("remap_claim",
 		"a holder is never told that a workflow change remapped the state of a ticket it still holds (ruling 12)")
+	guardReviewHold = guard.Declare("review_hold_notice",
+		"a holder that keeps its claim on a ticket in a review state is never told to release it (R482)")
 	guardBehindOwnMove = guard.Declare("behind_own_move",
 		"the reply to a holder's own move tells it the ticket is not moved, when the move into its state is what makes it so")
 )
@@ -54,6 +56,11 @@ type Tickets struct {
 	// ids: by id, the newest change that makes each behind. A ticket not
 	// behind is absent.
 	Behind func(ctx context.Context, q store.Queryer, ws int64, ids []string) (map[string]BehindMark, error)
+	// InReview names, by id, the tickets of workspace ws in ids that are
+	// in a review state; again is how long after a hold there began its
+	// holder is told again, and now the engine's time, both in Unix
+	// milliseconds (R482).
+	InReview func(ctx context.Context, q store.Queryer, ws int64, ids []string) (in map[string]bool, again, now int64, err error)
 	// ItemEvents are the event types that change a ticket's items or its
 	// summary.
 	ItemEvents []string
@@ -206,6 +213,11 @@ func For(ctx context.Context, q store.Queryer, s identity.SessionRef, budget int
 		if b != nil && (behind == nil || b.at < behind.at) {
 			behind = b
 		}
+		holds, err := reviewHolds(ctx, q, s, sp.id, sp.key, since)
+		if err != nil {
+			return nil, err
+		}
+		due = append(due, holds...)
 		var head int64
 		if err := q.QueryRowContext(ctx, "SELECT COALESCE(MAX(seq), 0) FROM event WHERE workspace_id = ?", sp.id).Scan(&head); err != nil {
 			return nil, err
@@ -328,6 +340,64 @@ func mostBehind(ctx context.Context, q store.Queryer, s identity.SessionRef, ws 
 		return nil, nil
 	}
 	return &notice{rank: rankBehind, at: at, ws: ws, text: held[id] + ": not moved since you worked on it in " + state + ": move it, or release it."}, nil
+}
+
+// reviewHolds are the notices for the tickets session s holds in a review
+// state of ws (R482): a hold there is the agent's to end, so the agent is
+// told, and no person reads the ticket as Not moved. It is told on the
+// reply to its own move there while holding the claim (the move is after
+// its notice mark since), and on each reply once the workspace's wait has
+// passed since the newer of the claim's taking and the ticket's entry into
+// its state; between the two it is left to finish. A claim whose lease has
+// run out is not told: claim.release would refuse it, and the reaper's
+// lapse notice tells of it.
+func reviewHolds(ctx context.Context, q store.Queryer, s identity.SessionRef, ws int64, wsKey string, since int64) ([]notice, error) {
+	tk := tickets.Load()
+	if tk == nil || tk.InReview == nil || guardReviewHold.Off() {
+		return nil, nil
+	}
+	held, err := heldTickets(ctx, q, s.SessionID, ws, wsKey)
+	if err != nil || len(held) == 0 {
+		return nil, err
+	}
+	ids := slices.Sorted(maps.Keys(held))
+	in, again, now, err := tk.InReview(ctx, q, ws, ids)
+	if err != nil || len(in) == 0 {
+		return nil, err
+	}
+	var args []any
+	for _, id := range ids {
+		if in[id] {
+			args = append(args, id)
+		}
+	}
+	rows, err := q.QueryContext(ctx, `SELECT t.id, t.state, t.state_entered_seq, COALESCE(m.at, 0), COALESCE(m.actor_id, ''), COALESCE(e.seq, 0), COALESCE(e.at, 0)
+		FROM claim c JOIN ticket t ON t.workspace_id = c.workspace_id AND t.id = c.ticket_id
+		LEFT JOIN event m ON m.workspace_id = t.workspace_id AND m.seq = t.state_entered_seq
+		LEFT JOIN event e ON e.workspace_id = c.workspace_id AND e.object_id = c.id AND e.type IN ('claim.taken', 'claim.taken_over')
+		WHERE c.workspace_id = ? AND c.session_id = ? AND c.state = 'active' AND c.expires_at > ? AND t.id IN (`+marksFor(len(args))+`) ORDER BY t.id`,
+		append([]any{ws, s.SessionID, now}, args...)...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []notice
+	for rows.Next() {
+		var id, state, mover string
+		var entered, enteredAt, taken, takenAt int64
+		if err := rows.Scan(&id, &state, &entered, &enteredAt, &mover, &taken, &takenAt); err != nil {
+			return nil, err
+		}
+		at := max(enteredAt, takenAt)
+		moved := entered > since && entered > taken && mover == s.ActorID
+		if !moved && now-at < again {
+			continue
+		}
+		key := held[id]
+		out = append(out, notice{rank: rankBehind, at: at, ws: ws, seq: entered,
+			text: "You still hold " + key + " in " + state + ": release it (baton call claim.release key=" + key + ")."})
+	}
+	return out, rows.Err()
 }
 
 // stateMove is a ticket's state, the seq of its move into it and who made
