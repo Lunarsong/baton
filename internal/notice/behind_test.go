@@ -2,6 +2,7 @@ package notice_test
 
 import (
 	"net/http"
+	"slices"
 	"testing"
 	"time"
 
@@ -66,26 +67,61 @@ func TestNoticeItemsChanged(t *testing.T) {
 }
 
 // TestBehindNotOnOwnMove (R106; guard behind_own_move): the reply to a
-// holder's own move into a review state, which leaves it holding the claim
-// there (claimed_unmoved), does not tell it the ticket is not moved: the
-// move just happened. The next reply does, while it holds the claim there.
+// holder's own move back to ready, which leaves it holding the claim there
+// (claimed_unmoved), does not tell it the ticket is not moved: the move
+// just happened. The next reply does, while it holds the claim there.
 func TestBehindNotOnOwnMove(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := newWorld(t, engine)
 		k := newTicket(t, w.World, 1)
 		w.take(k)
 		w.want("holding it in progress", 200, nil)
-		var sum api.SummaryGetOut
-		w.agent.Call("summary.get", apitest.P{"key": k}, nil).WantStatus(t, http.StatusOK).JSON(t, &sum)
-		w.agent.Call("summary.update", apitest.P{"key": k}, body{"expected_version": sum.Summary.Version, "goal": "A ticket to claim, ready for review."}).
-			WantSuccess(t)
-		r := w.agent.Call("ticket.transition", apitest.P{"key": k}, body{"expected_version": version(t, w.agent, k), "to": "in-review",
-			"fields": body{"head_revision": "a1b2c3d", "verification": []any{body{"check": "unit tests", "result": "pass", "evidence": "run 12"}}}}).
-			WantSuccess(t)
+		r := w.agent.Call("ticket.transition", apitest.P{"key": k}, body{"expected_version": version(t, w.agent, k), "to": "ready"}).WantSuccess(t)
 		if got, _ := noticesOf(t, r); len(got) != 0 {
-			t.Errorf("the reply to its own move into in-review: notices %q; want none", got)
+			t.Errorf("the reply to its own move back to ready: notices %q; want none", got)
 		}
-		w.want("the next read", 200, []string{k + ": not moved since you worked on it in in-review: move it, or release it."})
+		w.want("the next read", 200, []string{k + ": not moved since you worked on it in ready: move it, or release it."})
+	})
+}
+
+// toReview moves key, held in in-progress, into in-review as its holder,
+// and returns the reply.
+func (w *world) toReview(key string) *apitest.Response {
+	w.t.Helper()
+	var sum api.SummaryGetOut
+	w.agent.Call("summary.get", apitest.P{"key": key}, nil).WantStatus(w.t, http.StatusOK).JSON(w.t, &sum)
+	w.agent.Call("summary.update", apitest.P{"key": key}, body{"expected_version": sum.Summary.Version, "goal": "A ticket to claim, ready for review."}).
+		WantSuccess(w.t)
+	return w.agent.Call("ticket.transition", apitest.P{"key": key}, body{"expected_version": version(w.t, w.agent, key), "to": "in-review",
+		"fields": body{"head_revision": "a1b2c3d", "verification": []any{body{"check": "unit tests", "result": "pass", "evidence": "run 12"}}}}).
+		WantSuccess(w.t)
+}
+
+// TestReviewHoldNotice (R482; guard review_hold_notice; fake clock): a
+// holder that moves its ticket into a review state and keeps the claim is
+// told so, with the release, on the reply to its move; not on the replies
+// after it, until half the workspace's idle limit (an hour under A4's) has
+// passed since the move, and then on each reply while it holds the claim.
+// Released, it hears nothing more.
+func TestReviewHoldNotice(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		k := newTicket(t, w.World, 1)
+		w.ready(k)
+		// A two-hour lease, so the claim outlives the hour unrenewed.
+		w.agent.Call("claim.take", apitest.P{"key": k}, body{"move_to": "in-progress", "expected_version": 2, "ttl_s": 7200}).WantSuccess(t)
+		hold := "You still hold " + k + " in in-review: release it (baton call claim.release key=" + k + ")."
+		if got, _ := noticesOf(t, w.toReview(k)); !slices.Equal(got, []string{hold}) {
+			t.Fatalf("the reply to its own move into in-review: notices %q; want [%q]", got, hold)
+		}
+		w.want("the next read", 200, nil)
+		w.Clock.Advance(59 * time.Minute)
+		w.want("59 minutes after the move", 200, nil)
+		w.Clock.Advance(time.Minute)
+		w.want("an hour after the move", 200, []string{hold})
+		w.want("the read after that", 200, []string{hold})
+		w.agent.Call("claim.release", apitest.P{"key": k}, body{}).WantSuccess(t)
+		w.want("released", 200, nil)
 	})
 }
 

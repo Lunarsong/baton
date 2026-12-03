@@ -124,9 +124,10 @@ func TestBehindReasons(t *testing.T) {
 		w.settle(w.impl, settled, body{"id": it.Item.ID, "to": "done"}).WantStatus(t, http.StatusOK)
 		want(settled, api.BehindItemsSettled)
 		w.move(w.impl, settled, "in-review", nil)
-		// The move ends items_settled_unmoved; impl-1 keeps its claim out
-		// of the active states until it releases it (R106, R211).
-		want(settled, api.BehindClaimed)
+		// The move ends items_settled_unmoved; impl-1 keeps its claim in
+		// the review state until it releases it (R211), a hold that is its
+		// own to end: it is told, and the ticket is not Not moved (R482).
+		want(settled, "")
 		w.impl.Call("claim.release", apitest.P{"key": settled}, body{}).WantSuccess(t)
 		want(settled, "")
 

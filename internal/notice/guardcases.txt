@@ -32,3 +32,5 @@ fail postgres notice_items_changed ./internal/notice TestNoticeItemsChanged
 # Ruling 12: a remap keeps the claim, and its holder is told.
 fail sqlite remap_claim ./internal/notice TestRemapKeepsClaim
 fail postgres remap_claim ./internal/notice TestRemapKeepsClaim
+fail sqlite review_hold_notice ./internal/notice TestReviewHoldNotice
+fail postgres review_hold_notice ./internal/notice TestReviewHoldNotice

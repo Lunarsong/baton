@@ -199,6 +199,10 @@ func noticeHooks() deps.Module {
 				}
 				return out, nil
 			},
+			InReview: func(ctx context.Context, q store.Queryer, ws int64, ids []string) (map[string]bool, int64, int64, error) {
+				in, again, err := ticket.InReview(ctx, q, ws, ids)
+				return in, again, d.Clock.NowMs(), err
+			},
 			ItemEvents: []string{item.EventAdded, item.EventUpdated, ticket.EventSummaryUpdated},
 			Related: func(ctx context.Context, q store.Queryer, actorID string) (string, error) {
 				return similar.RelatedNoticeFor(ctx, q, actorID, d.Clock.NowMs())

@@ -78,6 +78,14 @@ func TestClaimedUnmoved(t *testing.T) {
 		}
 		w.move(w.impl, held, "in-progress", nil)
 		w.wantBehind(held, "")
+		// Held in a review state, the claim is the agent's to end: its
+		// notice tells it, and no person reads the ticket as Not moved
+		// (R482).
+		w.move(w.impl, held, "in-review", nil)
+		w.wantBehind(held, "")
+		if got := w.behindMine(w.impl); len(got) != 0 {
+			t.Fatalf("impl-1's behind=me, holding %s in in-review, is %v; want none", held, got)
+		}
 
 		released := w.ticket(w.lead, nil)
 		w.take(w.impl, released)

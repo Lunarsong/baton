@@ -3967,7 +3967,7 @@ export interface components {
              */
             by?: string;
             /**
-             * @description working_unmoved, items_settled_unmoved, handoff_unmoved, claimed_unmoved (held outside the active states; Not moved · claimed, unmoved) or items_untouched (items nobody touched under the live claim; Not moved · items untouched)
+             * @description working_unmoved, items_settled_unmoved, handoff_unmoved, claimed_unmoved (held by an agent in a backlog or ready state; Not moved · claimed, unmoved) or items_untouched (items nobody touched under the live claim; Not moved · items untouched)
              * @example [
              *       "handoff_unmoved"
              *     ]
