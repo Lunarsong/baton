@@ -138,7 +138,7 @@ func TestEventsAppendOnly(t *testing.T) {
 // its own table.
 var unversioned = map[string]bool{
 	"instance": true, "event": true, "event_audience": true, "idempotency": true, "security_event": true,
-	"session_seen": true, "session_seq": true, "credential_use": true, "read_marker": true, "finished_read": true, "ticket_label": true, "ticket_assignee": true,
+	"session_seen": true, "session_seq": true, "credential_use": true, "read_marker": true, "finished_read": true, "said_done_read": true, "ticket_label": true, "ticket_assignee": true,
 	"decision_about": true, "goose_db_version": true,
 	"attachment_ref": true, "attachment_ref_start": true, "blob_job": true, "lint_ruleset": true,
 	"arc_type_upgrade": true, // the arc type's marks, written by migration 11102 and cleared at the first start (R260)

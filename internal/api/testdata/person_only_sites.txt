@@ -107,6 +107,7 @@ spec me.update floor self closed
 spec notification.list floor self closed
 spec read_marker.set floor self closed
 spec finished.dismiss floor self closed
+spec said_done.dismiss floor self closed
 spec session.revoke floor self closed
 spec token.create floor self closed
 spec token.get floor self closed

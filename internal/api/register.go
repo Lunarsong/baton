@@ -857,6 +857,13 @@ func specs() []registry.Spec {
 			Creds:   web, Access: registry.Self, Scope: registry.NoScope, Floor: true, Bookkeeping: true,
 			In: FinishedDismissIn{}, Out: FinishedDismissOut{},
 			Errors: []string{problem.CodeNotFound}},
+		// Not done on a said-done Check row (BAT-251): the caller's own
+		// read mark, never the ticket, and nothing told to the agent.
+		{Name: "said_done.dismiss", Method: post, Path: "/v1/said-done/dismiss",
+			Summary: "Not done on a said-done Check row: mark the agent's note that said the work is done read for the caller; the row leaves the caller's Check, nothing changes on the ticket and the agent is told nothing; bookkeeping from the web, with no event",
+			Creds:   web, Access: registry.Self, Scope: registry.NoScope, Floor: true, Bookkeeping: true,
+			In: SaidDoneDismissIn{}, Out: SaidDoneDismissOut{},
+			Errors: []string{problem.CodeNotFound}},
 		// An agent marks its own FYI read (R366): outside the floor, as an
 		// agent session, recorded as an event; people keep read_marker.set.
 		{Name: "fyi.read", Method: post, Path: "/v1/workspaces/{ws}/fyi/read",

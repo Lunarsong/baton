@@ -178,6 +178,7 @@ var plan = map[string]planOp{
 	"needs.get":        {"GET", "/v1/needs", readCreds, registry.Viewer, nil},
 	"read_marker.set":  {"POST", "/v1/read-markers", registry.Web, registry.Self, nil},
 	"finished.dismiss": {"POST", "/v1/finished/dismiss", registry.Web, registry.Self, nil},
+	"said_done.dismiss": {"POST", "/v1/said-done/dismiss", registry.Web, registry.Self, nil},
 	"fyi.read":         {"POST", "/v1/workspaces/{ws}/fyi/read", registry.AgentSession, registry.Viewer, []string{"fyi.read"}},
 	"event.list":       {"GET", "/v1/events", readCreds, registry.Viewer, nil},
 	// An arc's pictures (BAT-148).
