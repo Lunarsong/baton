@@ -482,13 +482,14 @@ func Check(ctx context.Context, q store.Queryer, human string, workspaces []int6
 		for id, f := range flags {
 			// working_unheld is the agent's own to fix by a claim: it
 			// makes no row for its person (BAT-D50 B), nor does a said-done
-			// note the person answered Not done (BAT-251); the ticket's
+			// note while behind_check_after_h.said_done is unset, or one the
+			// person answered Not done (BAT-251); the ticket's
 			// other reasons still fall due. A held flag, or one an agent
 			// said is done, falls due at the earliest of its reasons' due
 			// times, and its row names that reason (R313).
 			left := func(i int) bool {
 				r := f.Reasons[i]
-				return r != api.BehindUnheld && (r != api.BehindDone || guardSaidDoneDismissed.Off() || !notDone[fmt.Sprintf("e%d.%d", ws, f.Marks[i].Seq)])
+				return r != api.BehindUnheld && (r != api.BehindDone || sp.Config.SaidDoneCheckOn() && (guardSaidDoneDismissed.Off() || !notDone[fmt.Sprintf("e%d.%d", ws, f.Marks[i].Seq)]))
 			}
 			var m BehindMark
 			code := ""

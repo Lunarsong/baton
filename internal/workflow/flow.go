@@ -10,14 +10,14 @@ import (
 // ticket's Check row, 0 meaning the default.
 type BehindCheckAfterH struct {
 	NotMoved int `json:"not_moved,omitempty" minimum:"1" maximum:"720" doc:"Hours, for every reason but done_unmoved; 24 when absent"`
-	SaidDone int `json:"said_done,omitempty" minimum:"1" maximum:"720" doc:"Hours, for done_unmoved; 4 when absent"`
+	SaidDone int `json:"said_done,omitempty" minimum:"1" maximum:"720" doc:"Hours, for done_unmoved; when absent, an agent's note saying the work is done warns the agent only and makes no Check row"`
 }
 
-// The Check row's waits (BAT-D50 B): a day for a ticket worked and not
-// moved, 4 hours for one its agent said is done.
+// The Check row's wait (BAT-D50 B): a day for a ticket worked and not
+// moved. A ticket its agent said is done has a row only when the config
+// sets behind_check_after_h.said_done.
 const (
 	NotMovedCheckAfterH = 24
-	SaidDoneCheckAfterH = 4
 	// CheckAfterHMax is the longest wait behind_check_after_h sets.
 	CheckAfterHMax = 720
 	// DoneWordMax is the longest of a workspace's done_words, in bytes.
@@ -25,7 +25,7 @@ const (
 )
 
 // DoneWordsSeed are Baton's own words that say work is done.
-var DoneWordsSeed = []string{"installed", "merged", "fixed in", "live", "shipped", "deployed"}
+var DoneWordsSeed = []string{"installed", "merged", "fixed in", "shipped", "deployed"}
 
 // FlowChecksOn reports whether the flow checks warn: on unless the config
 // sets flow_checks off.
@@ -39,20 +39,27 @@ func (c *Config) ClaimMovesOn() bool { return c.ClaimMoves != nil && *c.ClaimMov
 // ready: off unless the config sets release_moves_back true.
 func (c *Config) ReleaseMovesBackOn() bool { return c.ReleaseMovesBack != nil && *c.ReleaseMovesBack }
 
+// SaidDoneCheckOn reports whether a ticket its agent said is done gives
+// the agent's person a Check row: off unless the config sets
+// behind_check_after_h.said_done.
+func (c *Config) SaidDoneCheckOn() bool {
+	return c.BehindCheckAfterH != nil && c.BehindCheckAfterH.SaidDone > 0
+}
+
 // BehindCheckAfterOf is how long, in milliseconds, a ticket stays Not
-// moved before its Check row: for done_unmoved when saidDone, else for
-// every other reason.
+// moved before its Check row: for done_unmoved when saidDone (0 while
+// SaidDoneCheckOn is false), else for every other reason.
 func (c *Config) BehindCheckAfterOf(saidDone bool) int64 {
-	h := NotMovedCheckAfterH
+	b := c.BehindCheckAfterH
 	if saidDone {
-		h = SaidDoneCheckAfterH
-	}
-	if b := c.BehindCheckAfterH; b != nil {
-		if saidDone && b.SaidDone > 0 {
-			h = b.SaidDone
-		} else if !saidDone && b.NotMoved > 0 {
-			h = b.NotMoved
+		if b == nil {
+			return 0
 		}
+		return int64(b.SaidDone) * 3600 * 1000
+	}
+	h := NotMovedCheckAfterH
+	if b != nil && b.NotMoved > 0 {
+		h = b.NotMoved
 	}
 	return int64(h) * 3600 * 1000
 }

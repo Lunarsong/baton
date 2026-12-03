@@ -77,9 +77,13 @@ func FlowChecked(c *core.Cmd, ref *Ref, w FlowWrite, object, objectID string) ([
 			if to := MoveInto(&sp.Config, ref.Type, ref.State, workflow.CategoryReview); to != "" {
 				next = fmt.Sprintf("%s (ticket.transition to %q)", own.StateLabel(to), to)
 			}
+			asked := "."
+			if sp.Config.SaidDoneCheckOn() {
+				asked = fmt.Sprintf(", and your person is asked about it after %d h.", sp.Config.BehindCheckAfterOf(true)/3600000)
+			}
 			vs = append(vs, problem.Violation{Code: api.BehindDone, Detail: fmt.Sprintf(
-				"This says the work is done (%q), but %s is still in %s. If it is done, move it to %s; Baton never moves a ticket on words alone. Until it moves it reads Not moved, and your person is asked about it after %d h.",
-				word, ref.Key, label, next, sp.Config.BehindCheckAfterOf(true)/3600000)})
+				"This says the work is done (%q), but %s is still in %s. If it is done, move it to %s; Baton never moves a ticket on words alone. Until it moves it reads Not moved%s",
+				word, ref.Key, label, next, asked)})
 		}
 	}
 	if len(vs) == 0 {

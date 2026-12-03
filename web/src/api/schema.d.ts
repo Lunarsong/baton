@@ -4006,7 +4006,7 @@ export interface components {
             not_moved?: number;
             /**
              * Format: int64
-             * @description Hours, for done_unmoved; 4 when absent
+             * @description Hours, for done_unmoved; when absent, an agent's note saying the work is done warns the agent only and makes no Check row
              */
             said_done?: number;
         };
@@ -4660,7 +4660,7 @@ export interface components {
             /** @description A claim on a ticket with no assignee makes the claimer its assignee; true when absent */
             assign_on_claim?: boolean;
             attachments?: components["schemas"]["Attachments"];
-            /** @description Hours a ticket stays Not moved before the person responsible for its agent gets a Check row: not_moved for every reason but done_unmoved (24 when absent), said_done for done_unmoved (4 when absent) */
+            /** @description Hours a ticket stays Not moved before the person responsible for its agent gets a Check row: not_moved for every reason but done_unmoved (24 when absent), said_done for done_unmoved (no row when absent: the agent is warned only) */
             behind_check_after_h?: components["schemas"]["BehindCheckAfterH"];
             /** @description An agent's claim on a ticket in a backlog or ready state moves it into the workflow's active state, through ready from backlog, when the claim names no move_to; a move its rules refuse is left out and the claim kept, with a warning saying why. false when absent; a new workspace starts with true */
             claim_moves?: boolean;
@@ -4674,7 +4674,7 @@ export interface components {
             default_role?: string;
             /** @description The design type's name, checked as a type's name is: not blank, at most 40 characters; a document is a ticket of it; design when absent */
             design_type?: string;
-            /** @description The workspace's own words or phrases that say work is done, matched as whole words in an agent's note or hand-off by done_unmoved, with Baton's own: installed, merged, fixed in, live, shipped, deployed */
+            /** @description The workspace's own words or phrases that say work is done, matched as whole words in an agent's note or hand-off by done_unmoved, with Baton's own: installed, merged, fixed in, shipped, deployed */
             done_words?: string[] | null;
             fields: {
                 [key: string]: components["schemas"]["Field"];

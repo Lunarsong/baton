@@ -112,13 +112,14 @@ type Config struct {
 	// absent, it is off. Read it with ReleaseMovesBackOn.
 	ReleaseMovesBack *bool `json:"release_moves_back,omitempty" doc:"claim.release from an active state, after its hand-off, moves the ticket back to the workflow's ready state by an edge the holder may take, as a lapsed claim does; a park moves nothing. false when absent; a new workspace starts with true"`
 	// BehindCheckAfterH is how long a ticket stays Not moved before the
-	// agent's person gets a Check row, in hours. Read it with
-	// BehindCheckAfterOf.
-	BehindCheckAfterH *BehindCheckAfterH `json:"behind_check_after_h,omitempty" doc:"Hours a ticket stays Not moved before the person responsible for its agent gets a Check row: not_moved for every reason but done_unmoved (24 when absent), said_done for done_unmoved (4 when absent)"`
+	// agent's person gets a Check row, in hours; said_done unset, a
+	// ticket its agent said is done gets none. Read it with
+	// BehindCheckAfterOf and SaidDoneCheckOn.
+	BehindCheckAfterH *BehindCheckAfterH `json:"behind_check_after_h,omitempty" doc:"Hours a ticket stays Not moved before the person responsible for its agent gets a Check row: not_moved for every reason but done_unmoved (24 when absent), said_done for done_unmoved (no row when absent: the agent is warned only)"`
 	// DoneWords are the workspace's own words that say work is done, read
 	// with Baton's own (DoneWordsSeed) by done_unmoved. Read them with
 	// DoneWordsOf.
-	DoneWords []string `json:"done_words,omitempty" maxItems:"20" doc:"The workspace's own words or phrases that say work is done, matched as whole words in an agent's note or hand-off by done_unmoved, with Baton's own: installed, merged, fixed in, live, shipped, deployed"`
+	DoneWords []string `json:"done_words,omitempty" maxItems:"20" doc:"The workspace's own words or phrases that say work is done, matched as whole words in an agent's note or hand-off by done_unmoved, with Baton's own: installed, merged, fixed in, shipped, deployed"`
 	// ArcFinished says what happens to the place in Now an arc frees when
 	// it moves into a done or closed state and leaves the focus (R409):
 	// free (when absent) leaves it free; move_up moves the first open arc

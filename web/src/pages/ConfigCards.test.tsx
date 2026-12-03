@@ -634,15 +634,18 @@ describe('the Decisions and Agents and claims cards', () => {
     expect(Object.keys(out).filter((k) => !(k in cfg)).sort()).toEqual(['behind_check_after_h', 'claim_moves', 'done_words', 'flow_checks', 'release_moves_back'])
   })
 
-  it('Agents and claims: hours outside 1 to 720 hold Save; emptied, the hours read as 24 and 4', () => {
+  it('Agents and claims: hours outside 1 to 720 hold Save; emptied, Not moved reads 24 and said done reads Off, so 4 there is a change', () => {
     const m = mount(true, 'agents')
     m.type('cfg-check-after-said-done', '0')
     expect(m.el.textContent).toContain('A whole number of hours, from 1 to 720.')
     expect((m.tid('cfg-save') as HTMLButtonElement).disabled).toBe(true)
     m.type('cfg-check-after-said-done', '')
-    expect((m.tid('cfg-check-after-said-done') as HTMLInputElement).placeholder).toBe('4')
+    expect((m.tid('cfg-check-after-said-done') as HTMLInputElement).placeholder).toBe('Off')
     expect((m.tid('cfg-check-after-not-moved') as HTMLInputElement).placeholder).toBe('24')
     expect(m.tid('cfg-changes')?.textContent ?? '').not.toContain('change')
+    m.type('cfg-check-after-said-done', '4')
+    expect(m.tid('cfg-changes')?.textContent).toBe('1 change')
+    expect(m.el.textContent).toContain('was: off')
   })
 
   it('Agents and claims: a member reads how agents move tickets, with nothing to change', () => {
@@ -653,7 +656,7 @@ describe('the Decisions and Agents and claims cards', () => {
     expect((a.tid('flow-checks') as HTMLSelectElement).disabled).toBe(true)
     expect((a.tid('cfg-check-after-said-done') as HTMLInputElement).readOnly).toBe(true)
     expect((a.tid('cfg-done-words') as HTMLInputElement).readOnly).toBe(true)
-    expect(a.el.textContent).toContain('with Baton’s own: installed, merged, fixed in, live, shipped, deployed.')
+    expect(a.el.textContent).toContain('with Baton’s own: installed, merged, fixed in, shipped, deployed.')
   })
 
   it('a member opens Decisions and Agents and claims with Show and reads them, with nothing to change', () => {

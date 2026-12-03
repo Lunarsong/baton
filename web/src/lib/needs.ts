@@ -735,8 +735,8 @@ export function arcStepsMeta(r: CheckRow, label: (state: string) => string, me?:
   return [r.title, r.state ? label(r.state) : undefined, who].filter((x): x is string => !!x)
 }
 
-// A said-done row falls due after behind_check_after_h.said_done, 4 h when
-// absent, so its why never says "for a day" (BAT-251).
+// A said-done row falls due after behind_check_after_h.said_done (no row
+// while it is unset), so its why never says "for a day" (BAT-251).
 const SAID_DONE_WHY = "Said it's done, not moved since"
 
 /**

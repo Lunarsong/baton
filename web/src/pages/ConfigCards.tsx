@@ -448,7 +448,6 @@ const ABSENT: Readonly<Record<string, unknown>> = {
   claim_moves: false,
   release_moves_back: false,
   'behind_check_after_h.not_moved': 24,
-  'behind_check_after_h.said_done': 4,
   done_words: [],
   agent_rules: '',
   default_role: DEFAULT_ROLE,
@@ -1265,7 +1264,7 @@ const FLOW_TEXT: Readonly<Record<Flow, string>> = {
   off: 'Agents get neither warning, and no ticket reads Not moved for either.',
 }
 /** Baton's own words that say work is done, as the server's DoneWordsSeed. */
-const DONE_WORDS_SEED = 'installed, merged, fixed in, live, shipped, deployed'
+const DONE_WORDS_SEED = 'installed, merged, fixed in, shipped, deployed'
 /** Hours as a field shows them; '' when absent. */
 const hoursOf = (h: number | undefined) => (h === undefined ? '' : String(h))
 /** A whole number of hours from 1 to 720, undefined when empty, NaN otherwise. */
@@ -1308,7 +1307,8 @@ function FlowRows(f: FormProps) {
       .filter(Boolean)
     f.setDraft({ ...f.draft, done_words: list.length ? list : undefined })
   }
-  const hourRow = (key: 'not_moved' | 'said_done', label: string, text: string, absent: number, hint: string) => {
+  // absent is what an empty box reads as: undefined is off, no Check row.
+  const hourRow = (key: 'not_moved' | 'said_done', label: string, text: string, absent: number | undefined, hint: string) => {
     const id = `cfg-check-after-${key.replace('_', '-')}`
     const err = keyErr(f.problems, `behind_check_after_h.${key}`) ?? (Number.isNaN(parseWholeHours(text)) ? 'A whole number of hours, from 1 to 720.' : undefined)
     const was = f.read.behind_check_after_h?.[key] ?? absent
@@ -1319,8 +1319,8 @@ function FlowRows(f: FormProps) {
           {label}
         </label>
         <span className={s.c}>
-          <input id={id} className={cx(s.input, err && s.inputBad)} inputMode="numeric" placeholder={String(absent)} value={text} readOnly={f.ro} aria-invalid={err ? true : undefined} aria-describedby={`${id}-hint`} onChange={(e) => hours(key, e.target.value)} data-testid={id} />
-          {now !== was && !Number.isNaN(now) && <span className={s.was}>was: {was}</span>}
+          <input id={id} className={cx(s.input, err && s.inputBad)} inputMode="numeric" placeholder={absent === undefined ? 'Off' : String(absent)} value={text} readOnly={f.ro} aria-invalid={err ? true : undefined} aria-describedby={`${id}-hint`} onChange={(e) => hours(key, e.target.value)} data-testid={id} />
+          {now !== was && !Number.isNaN(now) && <span className={s.was}>was: {was ?? 'off'}</span>}
         </span>
         <span className={err ? s.err : s.hint} id={`${id}-hint`}>
           {err ?? hint}
@@ -1371,7 +1371,7 @@ function FlowRows(f: FormProps) {
           onToggle={() => f.setDraft({ ...f.draft, release_moves_back: !release ? true : f.read.release_moves_back === undefined ? undefined : false })}
         />
         {hourRow('not_moved', 'Check after, Not moved (hours)', notMoved, 24, 'How long a ticket stays Not moved before the person responsible for its agent gets a Check row. 24 when empty.')}
-        {hourRow('said_done', 'Check after, said done (hours)', saidDone, 4, 'How long a ticket its agent said is done stays out of review before that person gets a Check row with Move it… and Not done. 4 when empty.')}
+        {hourRow('said_done', 'Check after, said done (hours)', saidDone, undefined, 'How long a ticket its agent said is done stays out of review before that person gets a Check row with Move it… and Not done. Off when empty: the agent is still warned.')}
         <div className={cx(s.row, words.trim() !== (f.read.done_words ?? []).join(', ') && s.changed, wordsErr && s.bad)}>
           <label className={s.l} htmlFor="cfg-done-words">
             Done words

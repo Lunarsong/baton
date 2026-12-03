@@ -2583,7 +2583,7 @@
             "type": "integer"
           },
           "said_done": {
-            "description": "Hours, for done_unmoved; 4 when absent",
+            "description": "Hours, for done_unmoved; when absent, an agent's note saying the work is done warns the agent only and makes no Check row",
             "format": "int64",
             "maximum": 720,
             "minimum": 1,
@@ -3932,7 +3932,7 @@
           },
           "behind_check_after_h": {
             "$ref": "#/components/schemas/BehindCheckAfterH",
-            "description": "Hours a ticket stays Not moved before the person responsible for its agent gets a Check row: not_moved for every reason but done_unmoved (24 when absent), said_done for done_unmoved (4 when absent)"
+            "description": "Hours a ticket stays Not moved before the person responsible for its agent gets a Check row: not_moved for every reason but done_unmoved (24 when absent), said_done for done_unmoved (no row when absent: the agent is warned only)"
           },
           "claim_moves": {
             "description": "An agent's claim on a ticket in a backlog or ready state moves it into the workflow's active state, through ready from backlog, when the claim names no move_to; a move its rules refuse is left out and the claim kept, with a warning saying why. false when absent; a new workspace starts with true",
@@ -3968,7 +3968,7 @@
             "type": "string"
           },
           "done_words": {
-            "description": "The workspace's own words or phrases that say work is done, matched as whole words in an agent's note or hand-off by done_unmoved, with Baton's own: installed, merged, fixed in, live, shipped, deployed",
+            "description": "The workspace's own words or phrases that say work is done, matched as whole words in an agent's note or hand-off by done_unmoved, with Baton's own: installed, merged, fixed in, shipped, deployed",
             "items": {
               "type": "string"
             },

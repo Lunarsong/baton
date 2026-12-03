@@ -13,7 +13,8 @@ import (
 	"baton/internal/testenv"
 )
 
-// TestSaidDoneDismiss (BAT-251): Not done on a said-done Check row takes
+// TestSaidDoneDismiss (BAT-251): with behind_check_after_h.said_done set,
+// Not done on a said-done Check row takes
 // the row from its person and changes nothing on the ticket: its version,
 // its state and the workspace's events stay as they were, and the agent's
 // own Check keeps its row. Dismissing it again counts 0; a person who is
@@ -39,6 +40,7 @@ func TestSaidDoneDismiss(t *testing.T) {
 			}
 			return out
 		}
+		w.EditConfig(t, apitest.PA, func(cfg map[string]any) { cfg["behind_check_after_h"] = map[string]any{"said_done": 4} })
 		key := w.ticket(apitest.PA, "Refunds total negative")
 		w.lead.Call("ticket.transition", apitest.P{"key": key}, body{"expected_version": 1, "to": "ready"}).WantSuccess(t)
 		w.impl.Call("claim.take", apitest.P{"key": key}, body{"move_to": "in-progress", "expected_version": 2}).WantSuccess(t)
