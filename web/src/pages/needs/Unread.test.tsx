@@ -133,6 +133,17 @@ describe('automatic reads of an unread section (ui_needs_unread_auto_read; R225)
     expect(read).toHaveBeenCalledTimes(1)
   })
 
+  it('reads no more once the reads ended, though a read still running fails after', async () => {
+    let refuse: (e: Error) => void = () => {}
+    const read = vi.fn(() => new Promise<boolean>((_, r) => (refuse = r)))
+    const { state } = mount(true, read)
+    await pass(30_000)
+    await act(async () => refuse(new Error('busy')))
+    await pass(60_000)
+    expect(read).toHaveBeenCalledTimes(1)
+    expect(state()).toBe('failed')
+  })
+
   // Check and FYI are one part on the server: one chain reads them, Check
   // first, FYI only once Check's read came back.
   function PartProbe({ unread, read }: { unread: string[]; read: (s: CheckPartSection) => Promise<NeedsSection | undefined> }) {
