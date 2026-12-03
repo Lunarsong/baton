@@ -84,15 +84,20 @@ export function useCheckPartReads(
 ): { state: 'reading' | 'failed'; again: Partial<Record<CheckPartSection, NeedsSection>> } {
   const [again, setAgain] = useState<Partial<Record<CheckPartSection, NeedsSection>>>({})
   const partUnread = CHECK_PART.some((n) => unread.has(n))
-  // A read of the page that reads the part drops what these reads read.
+  // A read of the page that reads the part drops what these reads read, and
+  // what a read still running brings back after it: each spell the part is
+  // unread is its own.
+  const spell = useRef(0)
   useEffect(() => {
+    spell.current++
     if (!partUnread) setAgain((a) => (Object.keys(a).length ? {} : a))
   }, [partUnread])
   const left = CHECK_PART.filter((n) => unread.has(n) && !again[n])
   const state = useAutoRead(left.length > 0, async () => {
+    const mine = spell.current
     for (const n of left) {
       const sec = await readSection(n)
-      if (!sec) return false
+      if (!sec || spell.current !== mine) return false
       setAgain((a) => ({ ...a, [n]: sec }))
     }
     return true

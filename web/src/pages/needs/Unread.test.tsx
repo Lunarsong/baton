@@ -177,4 +177,18 @@ describe('automatic reads of an unread section (ui_needs_unread_auto_read; R225)
     await pass(60_000)
     expect(read).toHaveBeenCalledTimes(3)
   })
+
+  it('drops what a read brings back after a page read read the part, so the next busy spell shows as loading, not those rows', async () => {
+    let answer: (s: NeedsSection | undefined) => void = () => {}
+    const read = vi.fn((_: CheckPartSection) => new Promise<NeedsSection | undefined>((r) => (answer = r)))
+    const { root, state } = mountPart(['check', 'fyi'], read)
+    await pass(2_000)
+    act(() => root.render(<PartProbe unread={[]} read={read} />))
+    await act(async () => answer(secOf('check')))
+    act(() => root.render(<PartProbe unread={['check', 'fyi']} read={read} />))
+    expect(state()).toBe('reading ')
+    expect(read.mock.calls.map((c) => c[0])).toEqual(['check'])
+    await pass(2_000)
+    expect(read.mock.calls.map((c) => c[0])).toEqual(['check', 'check'])
+  })
 })
