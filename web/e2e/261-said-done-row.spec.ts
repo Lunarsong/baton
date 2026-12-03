@@ -60,7 +60,14 @@ test('the said-done row: Not done leaves the ticket as it is and the row leaves;
   const row = (t: string) => page.locator(`[data-testid="needs-check-row"][data-source="behind"]`, { hasText: t })
   await expect(row(notDone).getByTestId('needs-said-done-move')).toHaveText('Move it…')
   await expect(row(notDone).getByTestId('needs-said-done-not')).toHaveText('Not done')
-  if (shots) await page.screenshot({ path: `${shots}/said-done-row-${info.project.name === 'phone' ? 390 : 1280}.png`, fullPage: false })
+  // The row falls due after 4 h, so its why never says "for a day".
+  await expect(row(notDone)).toContainText("Said it's done, not moved since")
+  await expect(row(notDone)).not.toContainText('for a day')
+  if (shots) {
+    await expect(page.locator('#main [role="status"][data-state="live"]')).toHaveText('Live')
+    await row(notDone).evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    await page.screenshot({ path: `${shots}/said-done-row-${info.project.name === 'phone' ? 390 : 1280}.png`, fullPage: false })
+  }
 
   const before = await version(lead.web, notDone)
   const dismissed = page.waitForResponse((r) => r.url().endsWith('/v1/said-done/dismiss'))
@@ -96,7 +103,13 @@ test('the Agents and claims card shows how agents move tickets: a new workspace 
   await expect(page.getByTestId('flow-checks')).toHaveValue('warn')
   await expect(page.getByTestId('cfg-check-after-said-done')).toHaveAttribute('placeholder', '4')
   if (shots) {
-    await page.getByTestId('flow-checks').scrollIntoViewIfNeeded()
-    await page.screenshot({ path: `${shots}/config-rows-${info.project.name === 'phone' ? 390 : 1280}.png`, fullPage: false })
+    // Flow checks down to Done words, all six rows in one picture.
+    const top = await page.getByText('Flow checks', { exact: true }).boundingBox()
+    const end = await page.locator('#cfg-done-words-hint').boundingBox()
+    const scroll = await page.evaluate(() => window.scrollY)
+    const width = page.viewportSize()!.width
+    if (top && end) {
+      await page.screenshot({ path: `${shots}/config-rows-${info.project.name === 'phone' ? 390 : 1280}.png`, fullPage: true, clip: { x: 0, y: top.y + scroll - 16, width, height: end.y + end.height - top.y + 32 } })
+    }
   }
 })
