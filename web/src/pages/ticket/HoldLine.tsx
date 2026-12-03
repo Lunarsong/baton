@@ -63,7 +63,6 @@ export function HoldLine(p: HoldLineProps) {
   const c = claim.data
   if (!c) return null
   const live = c.active ?? undefined
-  if (!live && !showsUnheldLine(p.t.category)) return null
   const mine = !!live && live.actor === p.me && !!live.human
   // An agent holder's tag beside its name, with its responsible human (R367).
   const agent = !!live && !live.human && (!!live.responsible || p.members.find((m) => m.handle === live.actor)?.kind === 'agent')
@@ -76,6 +75,11 @@ export function HoldLine(p: HoldLineProps) {
     const ws = p.t.key.slice(0, p.t.key.lastIndexOf('-'))
     invalidate(`board.get:${ws}`)
   }
+  const dialog = act && <ClaimDialog act={act} p={p} c={c} names={names} onDone={done} onCancel={() => setAct(undefined)} onReread={() => claim.reload()} />
+  // A release moves the ticket back to Ready (BAT-D50 B), where nobody
+  // holding it shows no line; a dialog the person has open stays, with
+  // what they typed, and says the claim changed.
+  if (!live && !showsUnheldLine(p.t.category)) return dialog || null
   return (
     <>
       <div className={[s.line, !live && s.unheld, health?.missed && s.warn].filter(Boolean).join(' ')} role="group" aria-label="Claim" data-testid="hold-line">
@@ -129,7 +133,7 @@ export function HoldLine(p: HoldLineProps) {
           </>
         )}
       </div>
-      {act && <ClaimDialog act={act} p={p} c={c} names={names} onDone={done} onCancel={() => setAct(undefined)} onReread={() => claim.reload()} />}
+      {dialog}
     </>
   )
 }
