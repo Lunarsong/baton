@@ -4,6 +4,9 @@
 // not read in time because the server is busy, with Retry, which reads that
 // section alone. The bar counts what was read and marks it partial. You
 // asked, not read, shows its line where its fold goes, under Decide.
+// An unread section first shows as loading, "Reading Check…", and is read
+// again alone after 2 s, 5 s and 15 s; it shows when one of those reads it,
+// and turns into the warning with Retry only once they all failed.
 //
 // The busy server is played here by rewriting the real server's answer to
 // every needs.get but a section's, as the server answers when a part runs
@@ -18,10 +21,25 @@ import { needs, needsWorld } from './support/needs'
 import { rewrite } from './support/rewrite'
 import { LOOKS, lookName, setLook } from './support/ticket'
 
-/** Answers every needs.get but a section's as a busy server does when the parts named run out. */
-async function busy(page: Page, parts: string[]) {
+/**
+ * Answers every needs.get but a section's as a busy server does when the
+ * parts named run out; with sectionsFail, a section's read fails too.
+ */
+async function busy(page: Page, parts: string[], { sectionsFail = false } = {}) {
+  // Each read of Check or FYI alone, by its section, as sent.
+  const sent: string[] = []
   await page.route(/\/v1\/needs(\?|$)/, async (route) => {
-    if (new URL(route.request().url()).searchParams.get('section')) return route.continue()
+    const sec = new URL(route.request().url()).searchParams.get('section')
+    if (sec) {
+      if (sec === 'check' || sec === 'fyi') sent.push(sec)
+      if (!sectionsFail) return route.continue()
+      // The busy server's own answer: 503 busy, retryable, as call() retries quietly.
+      return route.fulfill({
+        status: 503,
+        contentType: 'application/problem+json',
+        body: JSON.stringify({ title: 'Busy', status: 503, code: 'busy', detail: 'needs.get ran past the server’s read limit; nothing was changed.', retryable: true, retry_after_ms: 250 }),
+      })
+    }
     await rewrite(route, (body) => {
       const c = body.counts
       if (parts.includes('check')) {
@@ -41,27 +59,67 @@ async function busy(page: Page, parts: string[]) {
       }
     })
   })
+  return sent
 }
 
 const section = (page: Page, name: string) => page.locator(`[data-testid="needs-section"][data-section="${name}"]`)
 
-test('a busy server: Check and FYI each say they were not read, Retry reads that section alone, and the count is marked partial; You asked the same, once, under Answer', async ({ leadPage: page, lead, baton }, info) => {
+test('a busy server: Check shows as loading, is read again alone, and shows once read, with no warning and nothing to press', async ({ leadPage: page, lead, baton }) => {
+  test.setTimeout(120_000)
+  await needsWorld(baton, lead)
+  const whole = (await needs(lead.web)).counts
+  expect(whole.check).toBeGreaterThan(0)
+  const sent = await busy(page, ['check', 'fyi'])
+  const again = page.waitForRequest((r) => r.url().includes('/v1/needs?') && new URL(r.url()).searchParams.get('section') === 'check')
+  await page.goto('/')
+  const check = section(page, 'check')
+  await expect(check.getByTestId('needs-reading').locator('p')).toHaveText('Check Reading Check…')
+  await expect(check.getByTestId('needs-unread')).toHaveCount(0)
+  await again
+  await expect(check).not.toHaveAttribute('data-unread', 'true')
+  await expect(check).toHaveAttribute('data-count', String(whole.check))
+  await expect(check.getByTestId('needs-check-row').first()).toBeVisible()
+  // FYI is read in the same round, after Check: one read each, then none.
+  await expect(section(page, 'fyi')).not.toHaveAttribute('data-unread', 'true')
+  await expect(page.getByTestId('needs-unread')).toHaveCount(0)
+  await page.waitForTimeout(6_000)
+  expect(sent).toEqual(['check', 'fyi'])
+})
+
+test('a busy server: Check and FYI each say they were not read once the automatic reads failed too, Retry reads that section alone, and the count is marked partial; You asked the same, once, under Answer', async ({ leadPage: page, lead, baton }, info) => {
   test.setTimeout(120_000)
   await needsWorld(baton, lead)
   const read = await needs(lead.web)
   const whole = read.counts
   expect(whole.check).toBeGreaterThan(0)
-  await busy(page, ['check', 'fyi'])
+  const sent = await busy(page, ['check', 'fyi'], { sectionsFail: true })
+  const firstBusy = page.waitForResponse((r) => r.url().includes('/v1/needs?') && new URL(r.url()).searchParams.get('section') === 'check')
   await page.goto('/')
   await expect(page.getByTestId('needs')).toBeVisible()
+  const shownAt = Date.now()
 
   // What was read shows: Decide's rows, and You asked under it.
   // Start here's row is on its card, so its section counts one less (R464).
   await expect(section(page, 'decide')).toHaveAttribute('data-count', String(whole.decide - (read.start?.row.section === 'decide' ? 1 : 0)))
   await expect(page.getByTestId('needs-asked')).toBeVisible()
-  // Check and FYI: one line each, with Retry; never "Nothing to check."
+  // Check and FYI: loading at first, then, once their reads after 2 s, 5 s
+  // and 15 s failed, one line each, with Retry; never "Nothing to check."
   const check = section(page, 'check')
   const fyi = section(page, 'fyi')
+  await expect(check.getByTestId('needs-reading')).toBeVisible()
+  // An automatic read the busy server refused is silent: no toast, no refusal notice.
+  await firstBusy
+  await page.waitForTimeout(500)
+  await expect(page.getByTestId('toast')).toHaveCount(0)
+  await expect(page.locator('[data-tone="danger"]')).toHaveCount(0)
+  await expect(check.getByTestId('needs-reading')).toBeVisible()
+  // The warning within 32 s of the page, after three reads of Check alone,
+  // each sent once (no quiet retries of its own), and never one of FYI.
+  await expect(check.getByTestId('needs-unread')).toBeVisible({ timeout: 32_000 })
+  expect(Date.now() - shownAt).toBeLessThan(32_000)
+  expect(sent).toEqual(['check', 'check', 'check'])
+  await expect(page.getByTestId('toast')).toHaveCount(0)
+  await expect(page.locator('[data-tone="danger"]')).toHaveCount(0)
   for (const [sec, name] of [
     [check, 'Check'],
     [fyi, 'FYI'],
@@ -91,10 +149,12 @@ test('a busy server: Check and FYI each say they were not read, Retry reads that
   }
 
   // Retry reads Check alone: its rows show and the line goes; FYI waits for its own.
+  await page.unroute(/\/v1\/needs(\?|$)/)
+  await busy(page, ['check', 'fyi'])
   const asked = page.waitForRequest((r) => r.url().includes('/v1/needs?') && new URL(r.url()).searchParams.get('section') !== null)
   await check.getByTestId('needs-retry').click()
-  const sent = new URL((await asked).url()).searchParams
-  expect(sent.get('section')).toBe('check')
+  const retried = new URL((await asked).url()).searchParams
+  expect(retried.get('section')).toBe('check')
   await expect(check).not.toHaveAttribute('data-unread', 'true')
   await expect(check).toHaveAttribute('data-count', String(whole.check))
   await expect(check.getByTestId('needs-check-row').first()).toBeVisible()
@@ -128,9 +188,11 @@ for (const look of LOOKS.filter((l) => lookName(l) === 'slate-light' || lookName
     const dir = join(out!, info.project.name, theme)
     mkdirSync(dir, { recursive: true })
     await needsWorld(baton, lead)
-    await busy(page, ['check', 'fyi'])
+    await busy(page, ['check', 'fyi'], { sectionsFail: true })
     await setLook(lead, look, { page, path: '/' })
-    await expect(section(page, 'check')).toHaveAttribute('data-unread', 'true')
+    await expect(section(page, 'check').getByTestId('needs-unread')).toBeVisible({ timeout: 32_000 })
+    await page.unroute(/\/v1\/needs(\?|$)/)
+    await busy(page, ['check', 'fyi'])
     await page.waitForTimeout(400)
     await page.screenshot({ path: join(dir, '01-needs-check-unread.png'), fullPage: true })
     await section(page, 'check').getByTestId('needs-retry').click()
