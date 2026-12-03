@@ -260,6 +260,13 @@ export function NeedsPage() {
   const filterWords = [urgency ? (urgency === 'urgent' || urgency === 'high' ? urgency : urgency) : '', ws ? `in ${membership(ws)?.name ?? ws}` : ''].filter(Boolean).join(' ')
   // A section a busy server left unread is not "nothing": it shows its line and Retry (R225).
   const unread = unreadOf(shown?.unread)
+  // What Retry read of You asked holds only while the page still leaves it
+  // out: a read that brings it, or a new filter, drops it, so a later busy
+  // spell never shows those old rows.
+  const askedOut = unread.has('asked')
+  useEffect(() => {
+    if (!askedOut) setAskedAgain(undefined)
+  }, [askedOut])
   // Check and FYI, one part on the server, are read again by one chain of
   // automatic reads, each a single request: they are their own back-off.
   const partRead = useCheckPartReads(unread, (section) => needsSection({ ...q, section, limit: section === 'fyi' ? 10 : 5 }, { once: true }))

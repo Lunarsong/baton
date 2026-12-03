@@ -146,4 +146,30 @@ describe('the Dashboard’s unread Check across page reads (R225)', () => {
     expect(checkOf(el)?.querySelector('[data-testid="needs-reading"]')).not.toBeNull()
     expect(checkOf(el)?.textContent).not.toContain('Read under any urgency.')
   })
+  it('drops what Retry read of You asked once a page read reads it, so the next busy spell offers Retry again, not those rows', async () => {
+    section = async (q) => {
+      if (q.section !== 'asked') throw busy
+      return { section: 'asked', count: 1, more: 0, rows: [{ section: 'asked', kind: 'question', object: 'PA-Q1', ticket: 'PA-6', workspace: 'PA', what: 'Retry read this question.', since: 0, for: 'builder' }] } as unknown as NeedsSection
+    }
+    const withAnswer = (unread: boolean): NeedsGet => {
+      const r = page() as unknown as { unread?: string[]; sections: unknown[] }
+      r.unread = unread ? ['asked'] : undefined
+      r.sections.push({ section: 'answer', count: 1, more: 0, rows: [{ section: 'answer', kind: 'question', object: 'PA-Q2', ticket: 'PA-6', workspace: 'PA', what: 'Which one?', since: 0, for: 'lead' }], asked: [] })
+      return r as unknown as NeedsGet
+    }
+    read = withAnswer(true)
+    const el = await draw()
+    const line = () => el.querySelector('[data-testid="needs-asked-unread"]')
+    expect(line()).not.toBeNull()
+    await act(async () => line()?.querySelector<HTMLButtonElement>('[data-testid="needs-asked-retry"]')?.click())
+    await pass(1)
+    expect(line()).toBeNull()
+    expect(el.querySelector('[data-testid="needs-asked"]')).not.toBeNull()
+    // A page read reads You asked; the next one leaves it out again.
+    await act(async () => push(withAnswer(false)))
+    await act(async () => push(withAnswer(true)))
+    expect(line()).not.toBeNull()
+    expect(el.querySelector('[data-testid="needs-asked"]')).toBeNull()
+  })
 })
+
