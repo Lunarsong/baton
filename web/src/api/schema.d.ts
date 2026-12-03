@@ -8054,6 +8054,11 @@ export interface components {
             truncated?: boolean;
             /** @example finding */
             type: string;
+            /**
+             * @description A review entry's verdict
+             * @enum {string}
+             */
+            verdict?: "READY" | "NOT-READY";
             /** Format: int64 */
             version: number;
             why?: components["schemas"]["CollapseWhy"];

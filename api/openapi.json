@@ -12400,6 +12400,14 @@
             ],
             "type": "string"
           },
+          "verdict": {
+            "description": "A review entry's verdict",
+            "enum": [
+              "READY",
+              "NOT-READY"
+            ],
+            "type": "string"
+          },
           "version": {
             "format": "int64",
             "type": "integer"
