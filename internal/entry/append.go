@@ -718,6 +718,18 @@ func appendApply(c *core.Cmd, in *api.EntryAppendIn, t *appendTarget) (*api.Entr
 		if err != nil {
 			return nil, err
 		}
+		// BAT-D50 B's working_unheld stays quiet for a reply to others: an
+		// answer as a note, a mention, and a note that asks someone or sits
+		// under another's open question.
+		reply := len(answer) > 0 || len(ment.ids) > 0 || (b.Type == api.EntryNote && len(asks) > 0)
+		if !reply && b.Type == api.EntryNote {
+			var n int
+			if err := c.Q.QueryRowContext(c.Ctx, `SELECT COUNT(*) FROM entry WHERE workspace_id = ? AND ticket_id = ?
+				AND type = 'question' AND state = 'open' AND author_id <> ?`, c.WS, t.ref.ID, c.Actor.ID).Scan(&n); err != nil {
+				return nil, err
+			}
+			reply = n > 0
+		}
 		// answer_as_note comes first, in the reply's agent-check slots and
 		// as a refusal's code.
 		asks = append(answer, asks...)
@@ -727,9 +739,8 @@ func appendApply(c *core.Cmd, in *api.EntryAppendIn, t *appendTarget) (*api.Entr
 		out.Warnings = append(out.Warnings, asks...)
 		// BAT-D50 B: work on a ticket the agent has not claimed, and a
 		// note saying the work is done on a ticket not yet in review,
-		// are kept with a warning. A note that answers a question or
-		// mentions someone is a reply to others, not work.
-		w := ticket.FlowWrite{Kind: ticket.FlowNote, Text: body, Reply: len(answer) > 0 || len(ment.ids) > 0}
+		// are kept with a warning; a reply to others is not work.
+		w := ticket.FlowWrite{Kind: ticket.FlowNote, Text: body, Reply: reply}
 		if b.Type == api.EntryHandoff {
 			w.Kind = ticket.FlowHandoff
 			for _, tx := range texts[1:] {

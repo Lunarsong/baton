@@ -3852,8 +3852,6 @@ export interface components {
             attachment: components["schemas"]["AttachmentAck"];
             /** Format: int64 */
             event_seq: number;
-            /** @description What was kept but is worth a look: working_unheld, for an agent's file on a backlog or ready ticket it holds no claim on, says to claim it if it is working on it; a file attached to an entry rides with that entry's check. It rides outside the reply budget */
-            warnings?: components["schemas"]["Violation"][] | null;
         };
         AttachmentView: {
             /** @description At most 10 places that cite it */
@@ -7900,7 +7898,7 @@ export interface components {
             marks?: components["schemas"]["HostMark"][] | null;
             /** @description For a hand-off: open tickets this work may also resolve, at most 3 and a count; link one fixed-by or relates-to, or dismiss it with similar.dismiss */
             related_open?: components["schemas"]["RelatedOpen"];
-            /** @description What was kept but is worth a look: question_open, for an agent's note where a question to it is open, names the question and how to answer it; bare_attachment names the attachment ids the body writes bare, each file of the workspace shown as a small chip and an id of no file as text, with the line that cites the first picture; unknown_mention names the body's @handles that name no member of the workspace, which stay text; choices_as_question, on body, for an agent's question that offers a person choices, gives the decision.raise that asks it in Decide and the call that withdraws the question; working_unheld, for an agent's note or hand-off on a backlog or ready ticket it holds no claim on, says to claim it if it is working on it (none for an answer, a correction or a note that mentions someone); done_unmoved, for an agent's note or hand-off that says the work is done on a ticket not yet in review, names the move to review. These two ride outside the reply budget */
+            /** @description What was kept but is worth a look: question_open, for an agent's note where a question to it is open, names the question and how to answer it; bare_attachment names the attachment ids the body writes bare, each file of the workspace shown as a small chip and an id of no file as text, with the line that cites the first picture; unknown_mention names the body's @handles that name no member of the workspace, which stay text; choices_as_question, on body, for an agent's question that offers a person choices, gives the decision.raise that asks it in Decide and the call that withdraws the question; working_unheld, for an agent's note or hand-off on a backlog or ready ticket it holds no claim on, says to claim it if it is working on it (none for a reply to others: an answer, a correction, or a note that mentions or asks someone or sits under another's open question; none for the agent's lone first write in the ticket's first hour, nor on a ticket it filed that no one has claimed); done_unmoved, for an agent's note or hand-off that says the work is done on a ticket not yet in review, names the move to review. These two ride outside the reply budget */
             warnings?: components["schemas"]["Violation"][] | null;
         };
         EntryCounts: {

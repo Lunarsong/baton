@@ -18,9 +18,9 @@ var guardFlowChecks = guard.Declare("flow_checks",
 	"an agent's work on a ticket it holds no claim on, and its note saying the work is done on a ticket not yet in review, pass with no working_unheld or done_unmoved warning")
 
 // FlowWrite is an agent's write the flow checks read (BAT-D50 B): its
-// kind (FlowNote, FlowHandoff, FlowSummary, FlowFile), its text, and whether it is
-// only a reply to others: an answer, a correction, or a note that
-// mentions someone.
+// kind (FlowNote, FlowHandoff, FlowSummary), its text, and whether it is
+// only a reply to others: an answer, a correction, a note that mentions
+// or asks someone, or a note under another's open question.
 type FlowWrite struct {
 	Kind  string
 	Text  string
@@ -32,13 +32,13 @@ const (
 	FlowNote    = "note"
 	FlowHandoff = "handoff"
 	FlowSummary = "summary"
-	FlowFile    = "file"
 )
 
 // FlowChecked is BAT-D50 B's two checks on an agent's write to ticket ref,
 // while the workspace's flow_checks is warn: working_unheld, work on a
 // ticket in a backlog or ready state that the agent holds no live claim on
-// (not a reply to others), and done_unmoved, a note or hand-off that says
+// (not a reply to others, and not one unheldSkipped skips), and
+// done_unmoved, a note or hand-off that says
 // the work is done (DoneWordsOf) on a ticket still in a backlog, ready or
 // active state. Each is kept, recorded against the object as an agent
 // check, and returned as a warning; neither moves the ticket. A refusal
@@ -59,6 +59,15 @@ func FlowChecked(c *core.Cmd, ref *Ref, w FlowWrite, object, objectID string) ([
 		if err := c.Q.QueryRowContext(c.Ctx, `SELECT COUNT(*) FROM claim WHERE workspace_id = ? AND ticket_id = ? AND actor_id = ?
 			AND state = 'active' AND expires_at > ?`, c.WS, ref.ID, c.Actor.ID, c.Now).Scan(&n); err != nil {
 			return nil, err
+		}
+		if n == 0 {
+			skip, err := unheldSkipped(c, ref.ID, object, objectID)
+			if err != nil {
+				return nil, err
+			}
+			if skip {
+				n = 1
+			}
 		}
 		if n == 0 {
 			into := "into work"
@@ -92,6 +101,39 @@ func FlowChecked(c *core.Cmd, ref *Ref, w FlowWrite, object, objectID string) ([
 	return vs, recordAgentChecks(c, vs, object, objectID, ref.ID)
 }
 
+// triageMs is the first hour of a ticket, in milliseconds: an agent's lone
+// first write in it is triage, not work.
+const triageMs = 3600000
+
+// unheldSkipped is working_unheld's two skips for the agent's write
+// (object, objectID) on ticket ticketID: a ticket the agent filed itself
+// that no one has claimed yet, and, in the ticket's first hour, the
+// agent's lone first write there (triage), when no other entry of its is
+// on the ticket and the summary was not last edited by it in another
+// write.
+func unheldSkipped(c *core.Cmd, ticketID, object, objectID string) (bool, error) {
+	var createdAt int64
+	var createdBy string
+	var claims int
+	if err := c.Q.QueryRowContext(c.Ctx, `SELECT t.created_at, t.created_by,
+		(SELECT COUNT(*) FROM claim k WHERE k.workspace_id = t.workspace_id AND k.ticket_id = t.id)
+		FROM ticket t WHERE t.workspace_id = ? AND t.id = ?`, c.WS, ticketID).Scan(&createdAt, &createdBy, &claims); err != nil {
+		return false, err
+	}
+	if createdBy == c.Actor.ID && claims == 0 {
+		return true, nil
+	}
+	if c.Now-createdAt >= triageMs {
+		return false, nil
+	}
+	var earlier int
+	err := c.Q.QueryRowContext(c.Ctx, `SELECT
+		(SELECT COUNT(*) FROM entry WHERE workspace_id = ? AND ticket_id = ? AND author_id = ? AND id <> ?)
+		+ (SELECT COUNT(*) FROM summary WHERE workspace_id = ? AND ticket_id = ? AND edited_by = ? AND ? <> 'summary')`,
+		c.WS, ticketID, c.Actor.ID, objectID, c.WS, ticketID, c.Actor.ID, object).Scan(&earlier)
+	return earlier == 0, err
+}
+
 // DoneWord is the first of words found in text as a whole word or phrase,
 // in any case, or "".
 func DoneWord(words []string, text string) string {
@@ -110,7 +152,7 @@ func DoneWord(words []string, text string) string {
 // ticket t entered its state that the check warned on, recorded as an
 // agent check of code, in the categories given. An entry's change is its
 // sequence number; a summary edit's is the summary's newest edit by the
-// same agent; a file's is its upload. unclaimed leaves out a write its agent claimed the ticket
+// same agent. unclaimed leaves out a write its agent claimed the ticket
 // after, and a ticket waiting on a person (as working_unmoved does).
 func flowMarks(code string, unclaimed bool, cats ...string) func(context.Context, store.Queryer, int64, *workflow.Config, []string, int64) (map[string]BehindMark, error) {
 	return func(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Config, only []string, _ int64) (map[string]BehindMark, error) {
@@ -129,16 +171,10 @@ func flowMarks(code string, unclaimed bool, cats ...string) func(context.Context
 			WHERE `+cond+` AND k.code = '`+code+`' AND k.object = 'entry' AND e.created_seq > t.state_entered_seq`, args...); err != nil {
 			return nil, err
 		}
-		if err := newest(ctx, q, marks, `SELECT t.id, m.edited_seq, m.edited_at, m.edited_by FROM ticket t
+		err := newest(ctx, q, marks, `SELECT t.id, m.edited_seq, m.edited_at, m.edited_by FROM ticket t
 			JOIN agent_check k ON k.workspace_id = t.workspace_id AND k.ticket_id = t.id
 			JOIN summary m ON m.workspace_id = t.workspace_id AND m.ticket_id = t.id AND m.edited_by = k.actor_id
-			WHERE `+cond+` AND k.code = '`+code+`' AND k.object = 'summary' AND m.edited_seq > t.state_entered_seq`, args...); err != nil {
-			return nil, err
-		}
-		err := newest(ctx, q, marks, `SELECT t.id, a.created_seq, a.created_at, a.created_by FROM ticket t
-			JOIN agent_check k ON k.workspace_id = t.workspace_id AND k.ticket_id = t.id
-			JOIN attachment a ON a.workspace_id = k.workspace_id AND a.id = k.object_id
-			WHERE `+cond+` AND k.code = '`+code+`' AND k.object = 'attachment' AND a.created_seq > t.state_entered_seq`, args...)
+			WHERE `+cond+` AND k.code = '`+code+`' AND k.object = 'summary' AND m.edited_seq > t.state_entered_seq`, args...)
 		return marks, err
 	}
 }

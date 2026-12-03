@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"testing"
+	"time"
 
 	"baton/internal/api"
 	"baton/internal/apitest"
@@ -27,52 +28,51 @@ func ackLen(t testing.TB, body []byte) int {
 	return len(body)
 }
 
-// TestPictureFlowCheck (BAT-D50 B): an agent's picture on a backlog ticket
-// it holds no claim on is work, kept with working_unheld, recorded against
-// the attachment, and the ticket's Not moved reason on the agent's own
-// Check; a person's picture carries none, nor the agent's once it holds
-// the claim.
+// TestPictureFlowCheck (BAT-D50 B, BAT-251 review rulings): a bare
+// upload, on the ticket and no entry, is never the agent's work there,
+// being usually a decision's picture. An agent's pictures on a ready
+// ticket it holds no claim on, past the ticket's first hour, and the
+// decision that shows them carry no working_unheld, record no agent check
+// and give the agent's Check no Not moved row.
 func TestPictureFlowCheck(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
 		w := newWorld(t, eng)
+		dec := w.Agent("dec-1", "box-c", "implementer", apitest.WithScopes("read", "write", "attach", "decide"))
 		key := w.ticket()
-		codes := func(c *apitest.Client, name string, r, g uint8) (string, []string) {
-			t.Helper()
+		w.lead.Call("ticket.transition", apitest.P{"key": key}, body{"expected_version": 1, "to": "ready"}).WantSuccess(t)
+		w.Clock.Advance(time.Hour + time.Minute)
+		var ids []string
+		for i, name := range []string{"one-page.png", "steps.png"} {
 			var out struct {
 				Attachment api.AttachmentAck   `json:"attachment"`
 				Warnings   []problem.Violation `json:"warnings"`
 			}
-			w.upload(c, key, name, pngBytes(t, 32+int(r), 20+int(g)), nil).WantStatus(t, http.StatusCreated).JSON(t, &out)
-			var cs []string
-			for _, v := range out.Warnings {
-				cs = append(cs, v.Code)
+			w.upload(dec, key, name, pngBytes(t, 32+i, 20+i), nil).WantStatus(t, http.StatusCreated).JSON(t, &out)
+			if len(out.Warnings) != 0 {
+				t.Errorf("the agent's bare upload %s: warnings %+v; want none", name, out.Warnings)
 			}
-			return out.Attachment.ID, cs
-		}
-		id, got := codes(w.impl, "screen.png", 1, 1)
-		if len(got) != 1 || got[0] != api.BehindUnheld {
-			t.Fatalf("the agent's picture on a ticket it has not claimed: %v, want working_unheld", got)
-		}
-		if n := w.count("SELECT COUNT(*) FROM agent_check WHERE code = 'working_unheld' AND object = 'attachment' AND object_id = ?", id); n != 1 {
-			t.Errorf("agent_check rows for the picture: %d, want 1", n)
+			ids = append(ids, out.Attachment.ID)
 		}
 		var mine api.NeedsGetOut
-		w.impl.CallQuery("needs.get", nil, nil, nil).WantStatus(t, http.StatusOK).JSON(t, &mine)
-		var rows []api.CheckRow
+		dec.CallQuery("needs.get", nil, nil, nil).WantStatus(t, http.StatusOK).JSON(t, &mine)
 		for _, s := range mine.Sections {
-			if s.Section == api.SectionCheck {
-				rows = s.Checks
+			if s.Section == api.SectionCheck && len(s.Checks) != 0 {
+				t.Errorf("the agent's own Check after its pictures: %+v; want no Not moved row", s.Checks)
 			}
 		}
-		if len(rows) != 1 || rows[0].Code != api.BehindUnheld {
-			t.Errorf("the agent's own Check: %+v, want its working_unheld row", rows)
+		b := raiseWithPicture(w.key("d"), key, ids[0])
+		b["options"].([]any)[1].(body)["images"] = []any{body{"image": "attachment:" + ids[1], "caption": "On a phone"}}
+		var raised struct {
+			Warnings []problem.Violation `json:"warnings"`
 		}
-		if _, got := codes(w.lead, "lead.png", 2, 2); len(got) != 0 {
-			t.Errorf("a person's picture: %v, want none", got)
+		dec.Call("decision.raise", apitest.P{"ws": apitest.PA}, b).WantSuccess(t).JSON(t, &raised)
+		for _, v := range raised.Warnings {
+			if v.Code == api.BehindUnheld {
+				t.Errorf("the decision with its pictures: %+v; want no working_unheld", raised.Warnings)
+			}
 		}
-		w.impl.Call("claim.take", apitest.P{"key": key}, body{}).WantSuccess(t)
-		if _, got := codes(w.impl, "held.png", 3, 3); len(got) != 0 {
-			t.Errorf("the agent's picture once it holds the claim: %v, want none", got)
+		if n := w.count("SELECT COUNT(*) FROM agent_check WHERE code = 'working_unheld'"); n != 0 {
+			t.Errorf("working_unheld agent checks: %d, want 0", n)
 		}
 		w.Check(t)
 	})

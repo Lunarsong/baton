@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"baton/internal/api"
 	"baton/internal/apitest"
@@ -48,6 +49,8 @@ func TestDigestFlow(t *testing.T) {
 		var tk api.TicketCreateOut
 		lead.Call("ticket.create", apitest.P{"ws": apitest.PA}, map[string]any{"idempotency_key": "PA:flow", "title": "Totals round per line",
 			"summary": map[string]any{"goal": "Totals follow the decided rule."}}).WantStatus(t, http.StatusCreated).JSON(t, &tk)
+		// Past the ticket's first hour, so the note is no triage.
+		w.Clock.Advance(time.Hour + time.Minute)
 		impl.Call("entry.append", apitest.P{"key": tk.Ticket.Key}, map[string]any{"idempotency_key": "PA:flow:note", "type": "note",
 			"body": "Reading the totals code: rounding happens per line."}).WantStatus(t, http.StatusCreated)
 		d = read(impl)

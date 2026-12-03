@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"time"
 	"testing"
 
 	"baton/internal/api"
@@ -123,6 +124,7 @@ func TestAgentHandoffAndSummaryAsk(t *testing.T) {
 		alice := w.Human("alice", apitest.Member, apitest.PA)
 		impl := w.Agent("impl-1", "box-a", "implementer")
 		key := w.ticket(alice, apitest.PA)
+		w.Clock.Advance(time.Hour + time.Minute)
 		var h api.EntryAppendOut
 		w.try(impl, key, body{"type": "handoff", "fields": map[string]any{"stopped_at": "Totals fixed. @alice should the invoice round per line too?",
 			"next": []string{"Rerun the cart suite"}}}).WantStatus(t, http.StatusCreated).JSON(t, &h)

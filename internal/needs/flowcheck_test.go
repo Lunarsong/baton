@@ -53,6 +53,8 @@ func TestFlowChecks(t *testing.T) {
 		}
 
 		unheld := w.ticket(apitest.PA, "Totals round per line")
+		// Past the ticket's first hour, so the note is no triage.
+		w.Clock.Advance(time.Hour + time.Minute)
 		if got := codes(unheld, "Reading the totals code: rounding happens per line."); len(got) != 1 || got[0] != api.BehindUnheld {
 			t.Fatalf("an agent's note on a backlog ticket it has not claimed: %v, want working_unheld", got)
 		}
