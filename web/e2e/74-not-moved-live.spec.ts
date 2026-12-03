@@ -22,12 +22,13 @@ test('a Not moved notice that appears live waits with the new entries while the 
   await expect(entries).toHaveCount(2)
   await expect(page.getByTestId('ticket-not-moved-notice')).toHaveCount(0)
 
-  // The pointer on the timeline: impl-1's note flags the ticket.
+  // The pointer on the timeline: impl-1's note flags the ticket. It no
+  // longer holds the claim, so the note is also work without a claim.
   await leads.hover()
   const at = (await leads.boundingBox())!.y
   await append(impl.session, ticket, { type: 'note', body: 'Drafted the wording.' })
   await expect(page.getByTestId('new-entries')).toHaveText('1 new entry: show')
-  await expect.poll(async () => want(await lead.web.call('GET', `/v1/tickets/${ticket}`, undefined, { view: 'current' }), 200, 'ticket.get').current.flags?.behind?.reasons).toEqual(['working_unmoved'])
+  await expect.poll(async () => want(await lead.web.call('GET', `/v1/tickets/${ticket}`, undefined, { view: 'current' }), 200, 'ticket.get').current.flags?.behind?.reasons).toEqual(['working_unmoved', 'working_unheld'])
   // The header has read the flag by the time the pill shows; give a late read its moment.
   await page.waitForTimeout(500)
   await expect(page.getByTestId('ticket-not-moved-notice')).toHaveCount(0)
@@ -37,7 +38,7 @@ test('a Not moved notice that appears live waits with the new entries while the 
   // Show brings the entry and the notice in together.
   await page.getByTestId('new-entries').click()
   await expect(entries).toHaveCount(3)
-  await expect(page.getByTestId('ticket-not-moved-notice')).toContainText("Not moved: impl-1 worked on this but hasn't moved it out of")
+  await expect(page.getByTestId('ticket-not-moved-notice')).toContainText("Not moved: an agent worked on this but hasn't moved it; worked on without a claim. The newest change is impl-1's.")
   await expect(page.getByTestId('ticket-not-moved')).toBeVisible()
   // Across the page under the header, as ticket-2d.html draws it, not in the title's column alone.
   const head = (await page.getByTestId('ticket-head').boundingBox())!
@@ -51,7 +52,7 @@ test('a Not moved notice that appears live waits with the new entries while the 
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
   await claimAndRelease(impl.session, ticket)
   await append(impl.session, ticket, { type: 'note', body: 'Wrote the second draft.' })
-  await expect(page.getByTestId('ticket-not-moved-notice')).toContainText("Not moved: impl-1 worked on this but hasn't moved it out of")
+  await expect(page.getByTestId('ticket-not-moved-notice')).toContainText("Not moved: an agent worked on this but hasn't moved it; worked on without a claim. The newest change is impl-1's.")
   await expect(page.locator('[data-entry]', { hasText: 'Wrote the second draft.' })).toHaveCount(1)
   await expect(page.getByTestId('new-entries')).toHaveCount(0)
 })
