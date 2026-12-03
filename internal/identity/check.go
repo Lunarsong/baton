@@ -35,6 +35,13 @@ func checks() []check.Check {
 			AND NOT EXISTS (SELECT 1 FROM event e WHERE e.workspace_id = 0 AND e.type = 'session.ended' AND e.object_id = s.id)`),
 		check.CountZero("a live credential of an ended session", Group, `SELECT COUNT(*) FROM credential c JOIN session s ON s.id = c.session_id
 			WHERE c.revoked_at IS NULL AND s.ended_at IS NOT NULL`),
+		// A credential's workspace and scopes lists are JSON lists: a null
+		// or empty one reaches no workspace and holds no scope (BAT-250),
+		// but none is ever written.
+		check.CountZero("a credential whose workspaces are not a JSON list", Group, `SELECT COUNT(*) FROM credential
+			WHERE workspaces NOT LIKE '[%'`),
+		check.CountZero("a credential whose scopes are not a JSON list", Group, `SELECT COUNT(*) FROM credential
+			WHERE scopes NOT LIKE '[%'`),
 		check.CountZero("a live session of a disabled person or agent", Group, `SELECT COUNT(*) FROM session s JOIN actor p ON p.id = s.actor_id
 			WHERE s.ended_at IS NULL AND p.disabled_at IS NOT NULL`),
 		check.CountZero("a live session of a revoked connection", Group, `SELECT COUNT(*) FROM session s JOIN connection m ON m.id = s.connection_id
