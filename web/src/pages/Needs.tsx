@@ -508,8 +508,15 @@ function SectionView({
   onClear: () => void
 }) {
   // What Retry read: the section alone; You asked's is the page's. Before
-  // Retry, what the page's automatic reads read.
+  // Retry, what the page's automatic reads read. Each spell the section is
+  // unread is its own: a page read that reads it drops what Retry read, and
+  // what a Retry still running brings back after.
   const [retried, setAgain] = useState<NeedsSection>()
+  const spell = useRef(0)
+  useEffect(() => {
+    spell.current++
+    if (!unread) setAgain(undefined)
+  }, [unread])
   const again = retried ?? readAgain
   const sec = unread && again ? again : read
   const isCheck = name === 'check' || name === 'fyi'
@@ -556,8 +563,9 @@ function SectionView({
         const got = await needsSection({ ...q, section: 'asked', limit: 10 })
         onAskedAgain(got?.rows ?? [])
       } else {
+        const mine = spell.current
         const got = await needsSection({ ...q, section: name, limit: name === 'fyi' ? 10 : 5 })
-        if (got) setAgain(got)
+        if (got && spell.current === mine) setAgain(got)
       }
     } catch (e) {
       setError(e)
