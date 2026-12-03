@@ -303,7 +303,7 @@ export function OwedRowView({
   const leaving = !!opens && !!ip?.leaving.has(id)
   // Closed with a draft in it, the item stays, hidden, until the row opens again.
   const drafted = !!opens && !!ip?.drafts.has(id)
-  if (!asked && arcRowHref(r, arc)) return <ArcOwedRow r={r} arc={arc} now={now} testid={testid} fresh={fresh} />
+  if (!asked && arcRowHref(r, arc)) return <ArcOwedRow r={r} arc={arc} now={now} testid={testid} fresh={fresh} readOnly={readOnly} />
   return (
     <li className={s.row} hidden={leaving || undefined} data-testid={testid} data-kind={r.kind} data-section={r.section} data-ticket={r.ticket} data-object={r.object} data-fresh={fresh ? '' : undefined} data-open-id={opens ? id : undefined} data-open={isOpen ? '' : undefined}>
       {!asked && !readOnly && <RowPick r={r} />}
@@ -440,7 +440,7 @@ export function focusHead(focus: HeadFocus, body: components['schemas']['FocusCh
  * outcome to accept, or a focus proposal. Each opens its page in full, the
  * arc's or the proposal's; nothing is approved from the list.
  */
-function ArcOwedRow({ r, arc: isArc, now, testid, fresh }: { r: OwedRow; arc: boolean; now: number; testid: string; fresh?: boolean }) {
+function ArcOwedRow({ r, arc: isArc, now, testid, fresh, readOnly }: { r: OwedRow; arc: boolean; now: number; testid: string; fresh?: boolean; readOnly?: boolean }) {
   const cfg = useConfig(r.workspace).data
   const reason = focusReason(r)
   const arc = isArc && r.ticket ? r.ticket : undefined
@@ -464,6 +464,8 @@ function ArcOwedRow({ r, arc: isArc, now, testid, fresh }: { r: OwedRow; arc: bo
   const ownGroup = own && !own.parent ? own : undefined
   return (
     <li className={s.row} data-testid={testid} data-kind={r.kind} data-section={r.section} data-ticket={r.ticket} data-object={r.object} data-arc-row={phase ?? 'focus'} data-fresh={fresh ? '' : undefined}>
+      {/* A plan is approved on its own page: no checkbox, but its column, so the badges line up. */}
+      {!readOnly && <RowPick r={r} />}
       <RowTile ws={r.workspace} />
       <div className={s.main}>
         <OverLine r={r} kind={r.section} />
