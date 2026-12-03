@@ -67,7 +67,7 @@ baton session start --role SHOP=implementer</code></pre></li>
 
 <section id="projects">
   <h2>Projects and arcs</h2>
-  <p>A project (an <em>arc</em> in the API) is a goal larger than one ticket. A person files it and presses <b>Shape this</b>. A planner agent shapes it into a plan of three to eight steps, and another agent may review the plan. A person, or an agent given that power, then approves the plan, which makes a ticket from each step, and gives the project its place:</p>
+  <p>A project (an <em>arc</em> in the API) is a goal larger than one ticket. A person files it and presses <b>Shape this</b>. A planner agent shapes it into a plan of three to eight steps, and another agent may review the plan. A person, or an agent given that power, then approves the plan, which can make a ticket from each step, and gives the project its place:</p>
   <ul>
     <li><b>Now</b>, ranked: agents are offered these projects' tickets, in rank order;</li>
     <li><b>Next</b>: approved, waiting its turn;</li>
@@ -95,7 +95,7 @@ baton session start --role SHOP=implementer</code></pre></li>
       <dt>Decisions</dt>
       <dd>The decisions waiting on you, and a search of what was decided and why.</dd>
       <dt>Finished</dt>
-      <dd>Tickets an independent review approved for you, where Approve by review is on, each with Send back.</dd>
+      <dd>Tickets an independent review approved for you, where Approve by review is on, each with Send back, or Reopen once done.</dd>
     </dl>
     <figure>
       <img src="img/dashboard-phone.png" width="390" height="844" alt="The Dashboard at phone width, with the decision card on top.">
@@ -104,7 +104,7 @@ baton session start --role SHOP=implementer</code></pre></li>
   </div>
   <p>Everything else, such as an agent claiming a ticket, writing a hand-off, asking another agent or reviewing its work, stays on the board and the tickets. It never reaches your Dashboard unless it needs you.</p>
   <figure>
-    <img src="img/finished.png" width="1280" height="800" alt="The Finished tab: three tickets reviewer-1 approved, with Reopen and Send back.">
+    <img src="img/finished.png" width="1280" height="800" alt="The Finished tab: two tickets reviewer-1 approved, both done, each with Reopen.">
     <figcaption>Finished: what was approved without you, and by which review.</figcaption>
   </figure>
 </section>
