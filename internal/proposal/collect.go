@@ -58,7 +58,7 @@ func (m *module) collectHandler() core.Write[api.ProposalCollectIn, collectTarge
 			}
 			// Only its proposer's actor sees it here: anyone else gets
 			// the 404 of an unknown proposal.
-			if r == nil || r.ProposedBy != c.Actor.ID || (c.Actor.ListsWorkspaces() && !containsInt(c.Actor.Workspaces, ws)) {
+			if r == nil || r.ProposedBy != c.Actor.ID || (c.Actor.Workspaces != nil && !containsInt(c.Actor.Workspaces, ws)) {
 				return nil, notFound(in.Key)
 			}
 			c.SetTarget(ObjectType, r.ID, r.Key())

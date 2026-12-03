@@ -68,7 +68,7 @@ func listWorkspaces(ctx context.Context, c *core.ReadCmd, in *api.WorkspaceListI
 			if archivedAt != nil {
 				w.s.ArchivedAt = *archivedAt
 			}
-			if a.ListsWorkspaces() && !scope[w.id] {
+			if a.Workspaces != nil && !scope[w.id] {
 				continue
 			}
 			if access != nil {

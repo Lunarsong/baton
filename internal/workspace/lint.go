@@ -128,7 +128,7 @@ func readableWorkspace(ctx context.Context, q store.Queryer, a *core.Actor, key 
 	if err != nil {
 		return 0, err
 	}
-	if a.ListsWorkspaces() {
+	if a.Workspaces != nil {
 		for _, w := range a.Workspaces {
 			if w == id {
 				return id, nil

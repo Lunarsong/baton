@@ -83,12 +83,9 @@ type Actor struct {
 	// connection, personal and session tokens.
 	Scopes []string
 	// Workspaces are the workspace ids a token is limited to; a workspace
-	// outside them is outside the caller's scope (404). A session,
-	// connection or personal token is always limited to them, and a nil list
-	// (a stored null) reaches no workspace; for any other credential nil
-	// means no limit beyond membership (ListsWorkspaces). The identifier
-	// fills it from the credential's workspace list, and Recheck may refresh
-	// it, with Roles, under the lock.
+	// outside them is outside the caller's scope (404). nil means no limit
+	// beyond membership. The identifier fills it from the credential's
+	// workspace list, and Recheck may refresh it, with Roles, under the lock.
 	Workspaces []int64
 	// Admin are the workspace ids where an agent holds Admin (BAT-D48 B):
 	// there it is a full admin. The identifier fills it for an agent's
@@ -101,18 +98,6 @@ type Actor struct {
 // (BAT-D48 B).
 func (a *Actor) HoldsAdmin(ws int64) bool {
 	return a != nil && a.Kind == KindAgent && ws != 0 && a.Admin[ws]
-}
-
-// ListsWorkspaces says the actor reaches only the workspaces in Workspaces:
-// a session, connection or personal token always does, so a null or absent
-// stored list reaches none (BAT-250); any other credential does when its
-// list is not nil.
-func (a *Actor) ListsWorkspaces() bool {
-	switch a.Cred {
-	case CredSessionToken, CredConnectionToken, CredPersonalToken:
-		return true
-	}
-	return a.Workspaces != nil
 }
 
 // System returns the actor of a system write (expiry, the session sweep,
