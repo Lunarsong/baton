@@ -101,7 +101,7 @@ func excerptOf(e *entry, d *details) (line string, more, joined bool) {
 func makeRow(e *entry, d *details, why *api.CollapseWhy) api.EntryRow {
 	r := api.EntryRow{ID: e.ID, Type: e.Type, State: e.State, Version: e.Version, Seq: e.CreatedSeq, CreatedAt: e.CreatedAt,
 		AuthorKind: e.AuthorKind, Confidence: e.Confidence, Number: e.number(), Severity: e.Fields.Severity, At: e.Fields.At,
-		EvidenceKey: e.EvidenceKey, Target: e.Target, Addressee: e.Addressee}
+		EvidenceKey: e.EvidenceKey, Target: e.Target, Addressee: e.Addressee, Verdict: e.Verdict}
 	if e.Decision != nil {
 		r.Decision = e.Decision.Decision
 	}

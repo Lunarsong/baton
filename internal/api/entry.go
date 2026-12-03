@@ -177,6 +177,8 @@ type EntryRow struct {
 	Addressee   string `json:"addressee,omitempty" doc:"A question's addressee, cut to 20 bytes" example:"lead"`
 	// Decision is a decision entry's decision key (slice 2b).
 	Decision string `json:"decision,omitempty" doc:"A decision entry's decision key" example:"PA-D7"`
+	// Verdict is a review entry's verdict.
+	Verdict string `json:"verdict,omitempty" enum:"READY,NOT-READY" doc:"A review entry's verdict"`
 	// Why says why a collapsed entry collapsed; absent on a current entry.
 	Why *CollapseWhy `json:"why,omitempty"`
 	// Excerpt is the start of the body, a question's with its own words

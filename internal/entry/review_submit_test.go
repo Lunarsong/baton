@@ -41,6 +41,10 @@ func TestReviewSubmit(t *testing.T) {
 		if rv.Type != api.EntryReview || rv.Verdict != "NOT-READY" || rv.Body != "Two problems remain." || rv.State != api.EntryCurrent {
 			t.Errorf("review entry %s %s %q %s; want review NOT-READY with its body, current", rv.Type, rv.Verdict, rv.Body, rv.State)
 		}
+		// Its list row carries the verdict, so the activity shows it without entry.get.
+		if rows := w.list(w.lead, key, url.Values{"type": {"review"}}).Entries; len(rows) != 1 || rows[0].Verdict != "NOT-READY" {
+			t.Errorf("entry.list type=review rows %+v; want the one review, verdict NOT-READY", rows)
+		}
 		fs := w.list(w.lead, key, url.Values{"type": {"finding"}})
 		got := map[string]string{}
 		for _, r := range fs.Entries {
