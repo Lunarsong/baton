@@ -53,7 +53,7 @@ func (w *world) takenSeq(claim string) int64 {
 }
 
 // TestClaimedUnmoved (R106, ruling 21; guard behind_claimed): a ticket an
-// agent holds outside an active state is Not moved, claimed_unmoved, since
+// agent holds in a backlog or ready state is Not moved, claimed_unmoved, since
 // the newer of the claim's taking and the ticket's entry into its state; it
 // lists under the holder's behind=me, and clears when the ticket moves to
 // an active state or the claim is released. A person's claim flags

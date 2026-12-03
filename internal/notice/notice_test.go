@@ -44,7 +44,7 @@ func newWorld(t *testing.T, engine store.Engine) *world {
 }
 
 // take claims key for the agent, moving it into in-progress: a ticket held
-// outside an active state is claimed_unmoved, and would draw a behind
+// in a backlog or ready state is claimed_unmoved, and would draw a behind
 // notice into every read (R106).
 func (w *world) take(key string) api.ClaimOut {
 	w.t.Helper()

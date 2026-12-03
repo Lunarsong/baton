@@ -50,7 +50,7 @@ fail sqlite cues_match ./internal/item TestCuesDeterministic
 fail postgres cues_match ./internal/item TestCuesDeterministic
 
 # Slice 3's behind reasons (R106, O11 F5, ruling 21): a ticket an agent
-# holds outside an active state, and a holder's items untouched across its
+# holds in a backlog or ready state, and a holder's items untouched across its
 # substantive changes.
 fail sqlite behind_claimed ./internal/item TestClaimedUnmoved
 fail postgres behind_claimed ./internal/item TestClaimedUnmoved
