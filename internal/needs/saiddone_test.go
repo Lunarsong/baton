@@ -87,3 +87,43 @@ func TestSaidDoneDismiss(t *testing.T) {
 		w.Check(t)
 	})
 }
+
+// TestSaidDoneDismissOtherWorkspace (BAT-251): Not done reaches only the
+// workspaces its person is a member of. quin, responsible for ext-1 and a
+// member of PA alone, dismisses ext-1's said-done row in PA, and gets 404
+// for ext-1's said-done note in PB, built the same way.
+func TestSaidDoneDismissOtherWorkspace(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		quin := w.Human("quin", apitest.Member, apitest.PA)
+		ext := w.Agent("ext-1", "box-e", "implementer", apitest.RunBy("quin"), apitest.OnWorkspaces(apitest.PA, apitest.PB))
+		ids := map[string]string{}
+		for _, ws := range []string{apitest.PA, apitest.PB} {
+			w.EditConfig(t, ws, func(cfg map[string]any) { cfg["behind_check_after_h"] = map[string]any{"said_done": 4} })
+			key := w.ticket(ws, "Refunds total negative")
+			w.lead.Call("ticket.transition", apitest.P{"key": key}, body{"expected_version": 1, "to": "ready"}).WantSuccess(t)
+			ext.Call("claim.take", apitest.P{"key": key}, body{"move_to": "in-progress", "expected_version": 2}).WantSuccess(t)
+			var out api.EntryAppendOut
+			ext.Call("entry.append", apitest.P{"key": key}, body{"idempotency_key": w.key(ws + ":note"), "type": "note", "body": "Fixed in 9c41e7a and installed on the server."}).
+				WantStatus(t, http.StatusCreated).JSON(t, &out)
+			ids[ws] = fmt.Sprintf("e%d.%d", w.WS(ws), out.EventSeq)
+		}
+		w.Clock.Advance(4*time.Hour + time.Minute)
+		var rows []string
+		for _, r := range section(t, needs(t, quin, nil), api.SectionCheck).Checks {
+			if r.Source == api.CheckBehind && r.Code == api.BehindDone {
+				rows = append(rows, r.ID)
+			}
+		}
+		if len(rows) != 1 || rows[0] != ids[apitest.PA] {
+			t.Fatalf("quin's said-done rows: %v, want PA's %s alone", rows, ids[apitest.PA])
+		}
+		quin.Call("said_done.dismiss", nil, body{"id": ids[apitest.PB]}).WantStatus(t, http.StatusNotFound)
+		var d api.SaidDoneDismissOut
+		quin.Call("said_done.dismiss", nil, body{"id": ids[apitest.PA]}).WantStatus(t, http.StatusOK).JSON(t, &d)
+		if d.Dismissed != 1 {
+			t.Errorf("dismissed %d in PA, want 1", d.Dismissed)
+		}
+		w.Check(t)
+	})
+}
