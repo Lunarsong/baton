@@ -338,7 +338,7 @@ describe('a Not moved row names its ticket, what the agent did and where a perso
 
   // A said-done row falls due after behind_check_after_h.said_done (4 h when absent), not after a day (BAT-251).
   it('done_unmoved: the row and its group line say it was said done and not moved since, never "for a day"', () => {
-    expect(refusedWords(row('done_unmoved')).why).toBe("Said it's done, not moved since")
+    expect(refusedWords(row('done_unmoved'))?.why).toBe("Said it's done, not moved since")
     const line: CheckRow = { ...row('done_unmoved'), ticket: undefined, group: 'g3.done_unmoved.a_1', count: 2, tickets: ['PA-2', 'PA-3'] }
     expect(groupWords(line)?.why).toBe("Said it's done, not moved since")
   })
