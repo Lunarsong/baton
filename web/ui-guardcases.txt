@@ -350,6 +350,8 @@ fail ui_count_partial src/lib/needs.test.ts a count a busy server read in part (
 fail ui_needs_unread src/lib/needs.test.ts unreadOf (ui_needs_unread; R225)
 # An unread section reads as a warning, never as an empty section.
 fail ui_needs_unread_warning src/pages/needs/Unread.test.tsx an unread section (ui_needs_unread_warning; R225)
+# An unread section is read again alone, loading meanwhile; the warning shows only once those reads failed.
+fail ui_needs_unread_auto_read src/pages/needs/Unread.test.tsx automatic reads of an unread section (ui_needs_unread_auto_read; R225)
 
 # A page's live feed over its workspaces resumes from every workspace's
 # cursor after a failed read, and opens its stream again from the last

@@ -1,10 +1,121 @@
 // A the Dashboard section a busy server left unread (R225).
-import type { ReactNode } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
+import type { NeedsSection } from '../../api/types'
 import { guard } from '../../lib/guard'
 import { UNREAD_LINE } from '../../lib/needs'
 import { Alert } from '../../ui/Alert'
 import { Button } from '../../ui/Button'
+import { Loading } from '../../ui/Spinner'
 import s from './Needs.module.css'
+
+const autoReads = guard('ui_needs_unread_auto_read', 'an unread section shows its warning and Retry at once, and is read again only by Retry')
+
+/** The waits before each automatic read of a section a busy server left unread: 2 s, 5 s, then 15 s. */
+export const AUTO_READS: readonly number[] = [2_000, 5_000, 15_000]
+
+/** The automatic reads end 30 s after the section was left unread, a read still running or not: the warning shows by then. */
+export const AUTO_READS_END = 30_000
+
+/**
+ * The automatic reads of a section a busy server left unread: read, which
+ * reads the section alone and says whether it was read, runs after each
+ * wait of AUTO_READS in turn until one reads it. "reading" while they run;
+ * "failed" once every one failed, or at AUTO_READS_END, when the warning
+ * and Retry show. A read of the page that still leaves the section out
+ * goes on with the reads as they stand; one that reads it ends them, and a
+ * later one that leaves it out again starts them afresh.
+ */
+export function useAutoRead(unread: boolean, read: () => Promise<boolean>): 'reading' | 'failed' {
+  const [failed, setFailed] = useState(false)
+  const readRef = useRef(read)
+  readRef.current = read
+  const off = autoReads.off()
+  useEffect(() => {
+    setFailed(false)
+    if (!unread || off) return
+    let gone = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const fail = () => {
+      gone = true
+      clearTimeout(timer)
+      setFailed(true)
+    }
+    const end = setTimeout(fail, AUTO_READS_END)
+    const next = (i: number) => {
+      if (i >= AUTO_READS.length) return fail()
+      timer = setTimeout(() => {
+        void readRef.current().then(
+          (ok) => {
+            if (gone) return
+            if (!ok) return next(i + 1)
+            // Read: no warning, now or at the end.
+            gone = true
+            clearTimeout(end)
+          },
+          () => !gone && next(i + 1),
+        )
+      }, AUTO_READS[i])
+    }
+    next(0)
+    return () => {
+      gone = true
+      clearTimeout(timer)
+      clearTimeout(end)
+    }
+  }, [unread, off])
+  return off || failed ? 'failed' : 'reading'
+}
+
+/** The sections the server reads as one part, Check's, in the order they are read again. */
+export const CHECK_PART = ['check', 'fyi'] as const
+export type CheckPartSection = (typeof CHECK_PART)[number]
+
+/**
+ * The automatic reads of Check and FYI, which the server reads as one part:
+ * one chain of useAutoRead for both, so a busy server is read once a round,
+ * never once a section. Each round reads Check alone, then FYI alone only
+ * once Check's read came back; a section read is kept, and the next round
+ * reads only what is still unread. again is what they read, until a read of
+ * the page reads the part again; state is the chain's.
+ */
+export function useCheckPartReads(
+  unread: ReadonlySet<string>,
+  readSection: (section: CheckPartSection) => Promise<NeedsSection | undefined>,
+): { state: 'reading' | 'failed'; again: Partial<Record<CheckPartSection, NeedsSection>> } {
+  const [again, setAgain] = useState<Partial<Record<CheckPartSection, NeedsSection>>>({})
+  const partUnread = CHECK_PART.some((n) => unread.has(n))
+  // A read of the page that reads the part drops what these reads read.
+  useEffect(() => {
+    if (!partUnread) setAgain((a) => (Object.keys(a).length ? {} : a))
+  }, [partUnread])
+  const left = CHECK_PART.filter((n) => unread.has(n) && !again[n])
+  const state = useAutoRead(left.length > 0, async () => {
+    for (const n of left) {
+      const sec = await readSection(n)
+      if (!sec) return false
+      setAgain((a) => ({ ...a, [n]: sec }))
+    }
+    return true
+  })
+  return { state, again }
+}
+
+/**
+ * An unread section while its automatic reads run: the page's quiet
+ * loading, the section's name with "Reading Check…" and the kit's
+ * skeleton rows, announced as a status; no warning and nothing to press.
+ */
+export function ReadingSection({ nameId, name, mark }: { nameId: string; name: string; mark: ReactNode }) {
+  return (
+    <div data-testid="needs-reading" role="status">
+      <p className={s.empty}>
+        <span className={s.mark}>{mark}</span>
+        <b id={nameId}>{name}</b> Reading {name}…
+      </p>
+      <Loading what={`Reading ${name}`} rows={2} />
+    </div>
+  )
+}
 
 const unreadWarns = guard('ui_needs_unread_warning', "an unread section wears an empty section's dashed frame and muted words, so at a glance it reads as empty")
 

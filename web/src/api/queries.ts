@@ -2,7 +2,7 @@
 // feed event can invalidate it by name (useApi's invalidate).
 import { allPages } from '../lib/pages'
 import { useSession } from '../session'
-import { api, call, onRefusal } from './client'
+import { api, call, onRefusal, type CallOptions } from './client'
 import type { AgentView, NeedsSection, PersonView, WorkspaceSummary } from './types'
 import { invalidate, prefetch, TRUST_FEED, TRUST_JUST_READ, TRUST_UNHEARD, useApi } from './useApi'
 
@@ -324,8 +324,8 @@ export function useNeedsWhole(q: (NeedsQuery & { section: NonNullable<NeedsQuery
 }
 
 /** One page of one section of needs.get. */
-export async function needsSection(q: NeedsQuery & { section: NonNullable<NeedsQuery['section']> }) {
-  const r = await call(() => api.GET('/v1/needs', { params: { query: q } }))
+export async function needsSection(q: NeedsQuery & { section: NonNullable<NeedsQuery['section']> }, opts?: CallOptions) {
+  const r = await call(() => api.GET('/v1/needs', { params: { query: q } }), opts)
   return r.sections?.[0]
 }
 
