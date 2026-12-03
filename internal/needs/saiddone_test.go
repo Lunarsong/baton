@@ -18,11 +18,13 @@ import (
 // the row from its person and changes nothing on the ticket: its version,
 // its state and the workspace's events stay as they were, and the agent's
 // own Check keeps its row. Dismissing it again counts 0; a person who is
-// not responsible for the agent gets 404, as does an id that is no
-// said-done note. A later note saying the work is done makes a row again.
+// not responsible for the agent, though responsible for an agent of their
+// own, gets 404, as does an id that is no said-done note. A later note
+// saying the work is done makes a row again.
 func TestSaidDoneDismiss(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := newWorld(t, engine)
+		w.Agent("build-1", "box-b", "implementer", apitest.RunBy("pat"))
 		notes := 0
 		said := func(key, text string) {
 			t.Helper()
