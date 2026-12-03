@@ -574,8 +574,6 @@ func Read(ctx context.Context, q store.Queryer, s identity.SessionRef, since map
 	return d, nil
 }
 
-// spacesOf reads the workspaces ids names that actor is still a member of,
-// by key: a session's acting roles can name a workspace the actor has left.
 // flowOf is the digest's flow paragraph from each workspace's: the first
 // workspace's alone, then each that differs from it, named before its own,
 // at most 3; a count of the rest.
@@ -602,6 +600,8 @@ func flowOf(flows [][2]string) string {
 	return out
 }
 
+// spacesOf reads the workspaces ids names that actor is still a member of,
+// by key: a session's acting roles can name a workspace the actor has left.
 func spacesOf(ctx context.Context, q store.Queryer, actor string, ids []int64) ([]space, error) {
 	var out []space
 	for _, id := range ids {
