@@ -4,8 +4,9 @@
 // ticket.transition, asking in its dialog for the fields the move needs;
 // Not done takes the row from the person and changes nothing on the
 // ticket. The agent's notes are real, so said_done.dismiss finds them; the
-// row's time is served (needs.get edited in flight), since a test cannot
-// wait the 4 hours before the row falls due. With BATON_SHOTS set to a
+// row is served (needs.get edited in flight), since a new workspace leaves
+// behind_check_after_h.said_done unset (no row) and a test cannot wait the
+// hours before one falls due. With BATON_SHOTS set to a
 // folder, the test also saves the row in Graphite dark there.
 import type { Page } from '@playwright/test'
 import { agentOn, want, type AgentSession, type WebClient } from './support/api'
@@ -60,7 +61,7 @@ test('the said-done row: Not done leaves the ticket as it is and the row leaves;
   const row = (t: string) => page.locator(`[data-testid="needs-check-row"][data-source="behind"]`, { hasText: t })
   await expect(row(notDone).getByTestId('needs-said-done-move')).toHaveText('Move it…')
   await expect(row(notDone).getByTestId('needs-said-done-not')).toHaveText('Not done')
-  // The row falls due after 4 h, so its why never says "for a day".
+  // The row falls due after behind_check_after_h.said_done, so its why never says "for a day".
   await expect(row(notDone)).toContainText("Said it's done, not moved since")
   await expect(row(notDone)).not.toContainText('for a day')
   if (shots) {
@@ -101,7 +102,8 @@ test('the Agents and claims card shows how agents move tickets: a new workspace 
   await expect(page.getByTestId('claim-moves')).toHaveAttribute('data-on', 'true')
   await expect(page.getByTestId('release-moves-back')).toHaveAttribute('data-on', 'true')
   await expect(page.getByTestId('flow-checks')).toHaveValue('warn')
-  await expect(page.getByTestId('cfg-check-after-said-done')).toHaveAttribute('placeholder', '4')
+  // The person's said-done row is off until an admin sets its hours.
+  await expect(page.getByTestId('cfg-check-after-said-done')).toHaveAttribute('placeholder', 'Off')
   if (shots) {
     // Flow checks down to Done words, all six rows in one picture.
     const top = await page.getByText('Flow checks', { exact: true }).boundingBox()
