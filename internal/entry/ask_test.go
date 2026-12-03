@@ -126,7 +126,7 @@ func TestAgentHandoffAndSummaryAsk(t *testing.T) {
 		var h api.EntryAppendOut
 		w.try(impl, key, body{"type": "handoff", "fields": map[string]any{"stopped_at": "Totals fixed. @alice should the invoice round per line too?",
 			"next": []string{"Rerun the cart suite"}}}).WantStatus(t, http.StatusCreated).JSON(t, &h)
-		if len(h.Warnings) != 1 || h.Warnings[0].Code != problem.CodeAskAsQuestion || h.Warnings[0].Field != "fields.stopped_at" {
+		if h.Warnings = w.unheld(h.Warnings); len(h.Warnings) != 1 || h.Warnings[0].Code != problem.CodeAskAsQuestion || h.Warnings[0].Field != "fields.stopped_at" {
 			t.Errorf("the hand-off's warnings: %+v; want ask_as_question under fields.stopped_at", h.Warnings)
 		}
 		summary := func(c *apitest.Client, next string) api.SummaryUpdateOut {
@@ -138,7 +138,7 @@ func TestAgentHandoffAndSummaryAsk(t *testing.T) {
 				"idempotency_key": w.key(key + ":summary")}).WantStatus(t, http.StatusOK).JSON(t, &out)
 			return out
 		}
-		if out := summary(impl, "Switch the invoice to per-line rounding unless you say otherwise."); len(out.Warnings) != 1 ||
+		if out := summary(impl, "Switch the invoice to per-line rounding unless you say otherwise."); len(w.unheld(out.Warnings)) != 1 ||
 			out.Warnings[0].Field != "next_step" || !strings.Contains(out.Warnings[0].Detail, `"on_deadline":"apply_default"`) {
 			t.Errorf("the agent's summary: warnings %+v; want ask_as_question under next_step with a default", out.Warnings)
 		}

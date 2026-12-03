@@ -324,6 +324,9 @@ func baseName(name string) string {
 type AttachmentUploadOut struct {
 	Attachment AttachmentAck `json:"attachment"`
 	EventSeq   int64         `json:"event_seq"`
+	// Warnings never refuse: working_unheld, for an agent's file on a
+	// backlog or ready ticket it holds no claim on (BAT-D50 B).
+	Warnings []problem.Violation `json:"warnings,omitempty" doc:"What was kept but is worth a look: working_unheld, for an agent's file on a backlog or ready ticket it holds no claim on, says to claim it if it is working on it; a file attached to an entry rides with that entry's check. It rides outside the reply budget"`
 }
 
 // attachment.list

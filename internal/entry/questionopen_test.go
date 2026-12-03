@@ -12,6 +12,18 @@ import (
 	"baton/internal/testenv"
 )
 
+// unheld checks that an agent's write on the unclaimed backlog ticket
+// these tests use carries working_unheld last (BAT-D50 B), and returns
+// the warnings before it.
+func (w *world) unheld(ws []problem.Violation) []problem.Violation {
+	w.t.Helper()
+	if n := len(ws); n == 0 || ws[n-1].Code != api.BehindUnheld {
+		w.t.Errorf("warnings %+v; want working_unheld last, the ticket being unclaimed", ws)
+		return ws
+	}
+	return ws[:len(ws)-1]
+}
+
 // noteOut appends a note as c, which must be kept, and returns the reply.
 func (w *world) noteOut(c *apitest.Client, key, text string) api.EntryAppendOut {
 	w.t.Helper()
@@ -40,12 +52,12 @@ func TestNoteWarnsOfAQuestionOpen(t *testing.T) {
 		rev := w.Agent("rev-1", "box-c", "reviewer")
 		key := w.ticket(w.lead, apitest.PA)
 
-		if out := w.noteOut(impl, key, "Starting on the export."); len(out.Warnings) != 0 {
+		if out := w.noteOut(impl, key, "Starting on the export."); len(w.unheld(out.Warnings)) != 0 {
 			t.Errorf("a note with no question open: warnings %+v; want none", out.Warnings)
 		}
 		q := w.question(rev, key, "impl-1", "What is the exact command?\nFrom which folder?")
 		out := w.noteOut(impl, key, "Run scripts/export.sh --month 2026-10 from the repository root.")
-		if len(out.Warnings) != 1 {
+		if out.Warnings = w.unheld(out.Warnings); len(out.Warnings) != 1 {
 			t.Fatalf("impl-1's note with rev-1's question open: warnings %+v; want one", out.Warnings)
 		}
 		v := out.Warnings[0]
@@ -64,7 +76,7 @@ func TestNoteWarnsOfAQuestionOpen(t *testing.T) {
 		if g := w.get(w.lead, key, q.ID); g.State != api.EntryOpen {
 			t.Errorf("the question after the note: %s; want open, a note never answers it", g.State)
 		}
-		if out := w.noteOut(other, key, "Reviewing the export script."); len(out.Warnings) != 0 {
+		if out := w.noteOut(other, key, "Reviewing the export script."); len(w.unheld(out.Warnings)) != 0 {
 			t.Errorf("impl-2's note, asked nothing: warnings %+v; want none", out.Warnings)
 		}
 		if out := w.noteOut(w.lead, key, "Thanks."); len(out.Warnings) != 0 {
@@ -75,7 +87,7 @@ func TestNoteWarnsOfAQuestionOpen(t *testing.T) {
 		// the count of the other.
 		r := w.question(rev, key, "role:implementer", "Which month first?")
 		out = w.noteOut(impl, key, "October first.")
-		if len(out.Warnings) != 1 || !strings.Contains(out.Warnings[0].Detail, "question "+r.ID+" ") ||
+		if out.Warnings = w.unheld(out.Warnings); len(out.Warnings) != 1 || !strings.Contains(out.Warnings[0].Detail, "question "+r.ID+" ") ||
 			!strings.Contains(out.Warnings[0].Detail, "asks role implementer, which you act as") ||
 			!strings.HasSuffix(out.Warnings[0].Detail, " 1 more question to you is open on this ticket.") {
 			t.Errorf("impl-1's note with two questions open: %+v; want the role's question named, one more", out.Warnings)
@@ -83,13 +95,14 @@ func TestNoteWarnsOfAQuestionOpen(t *testing.T) {
 
 		w.answer(impl, key, q.ID, "scripts/export.sh --month 2026-10, from the repository root.")
 		w.answer(impl, key, r.ID, "October.")
-		if out := w.noteOut(impl, key, "Export running."); len(out.Warnings) != 0 {
+		if out := w.noteOut(impl, key, "Export running."); len(w.unheld(out.Warnings)) != 0 {
 			t.Errorf("impl-1's note once both are answered: warnings %+v; want none", out.Warnings)
 		}
 
 		// A person's question to impl-1: both checks name it, and
 		// answer_as_note alone is given and recorded.
 		p := w.question(w.lead, key, "impl-1", "Is the export script committed?")
+		// It answers a person, so it is a reply: no working_unheld.
 		out = w.noteOut(impl, key, "Committed on the branch.")
 		if len(out.Warnings) != 1 || out.Warnings[0].Code != problem.CodeAnswerAsNote ||
 			!strings.Contains(out.Warnings[0].Detail, "lead's open question "+p.ID+" ") {

@@ -18,7 +18,7 @@ var guardFlowChecks = guard.Declare("flow_checks",
 	"an agent's work on a ticket it holds no claim on, and its note saying the work is done on a ticket not yet in review, pass with no working_unheld or done_unmoved warning")
 
 // FlowWrite is an agent's write the flow checks read (BAT-D50 B): its
-// kind (FlowNote, FlowHandoff, FlowSummary), its text, and whether it is
+// kind (FlowNote, FlowHandoff, FlowSummary, FlowFile), its text, and whether it is
 // only a reply to others: an answer, a correction, or a note that
 // mentions someone.
 type FlowWrite struct {
@@ -32,6 +32,7 @@ const (
 	FlowNote    = "note"
 	FlowHandoff = "handoff"
 	FlowSummary = "summary"
+	FlowFile    = "file"
 )
 
 // FlowChecked is BAT-D50 B's two checks on an agent's write to ticket ref,
@@ -105,7 +106,7 @@ func DoneWord(words []string, text string) string {
 // ticket t entered its state that the check warned on, recorded as an
 // agent check of code, in the categories given. An entry's change is its
 // sequence number; a summary edit's is the summary's newest edit by the
-// same agent. unclaimed leaves out a write its agent claimed the ticket
+// same agent; a file's is its upload. unclaimed leaves out a write its agent claimed the ticket
 // after, and a ticket waiting on a person (as working_unmoved does).
 func flowMarks(code string, unclaimed bool, cats ...string) func(context.Context, store.Queryer, int64, *workflow.Config, []string, int64) (map[string]BehindMark, error) {
 	return func(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Config, only []string, _ int64) (map[string]BehindMark, error) {
@@ -124,10 +125,16 @@ func flowMarks(code string, unclaimed bool, cats ...string) func(context.Context
 			WHERE `+cond+` AND k.code = '`+code+`' AND k.object = 'entry' AND e.created_seq > t.state_entered_seq`, args...); err != nil {
 			return nil, err
 		}
-		err := newest(ctx, q, marks, `SELECT t.id, m.edited_seq, m.edited_at, m.edited_by FROM ticket t
+		if err := newest(ctx, q, marks, `SELECT t.id, m.edited_seq, m.edited_at, m.edited_by FROM ticket t
 			JOIN agent_check k ON k.workspace_id = t.workspace_id AND k.ticket_id = t.id
 			JOIN summary m ON m.workspace_id = t.workspace_id AND m.ticket_id = t.id AND m.edited_by = k.actor_id
-			WHERE `+cond+` AND k.code = '`+code+`' AND k.object = 'summary' AND m.edited_seq > t.state_entered_seq`, args...)
+			WHERE `+cond+` AND k.code = '`+code+`' AND k.object = 'summary' AND m.edited_seq > t.state_entered_seq`, args...); err != nil {
+			return nil, err
+		}
+		err := newest(ctx, q, marks, `SELECT t.id, a.created_seq, a.created_at, a.created_by FROM ticket t
+			JOIN agent_check k ON k.workspace_id = t.workspace_id AND k.ticket_id = t.id
+			JOIN attachment a ON a.workspace_id = k.workspace_id AND a.id = k.object_id
+			WHERE `+cond+` AND k.code = '`+code+`' AND k.object = 'attachment' AND a.created_seq > t.state_entered_seq`, args...)
 		return marks, err
 	}
 }

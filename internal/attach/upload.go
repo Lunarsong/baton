@@ -871,7 +871,19 @@ func (s *service) uploadHandler(d deps.Deps) core.Write[api.AttachmentUploadIn, 
 			if err != nil {
 				return nil, err
 			}
-			return &api.AttachmentUploadOut{Attachment: a.Ack(), EventSeq: a.Seq}, nil
+			out := &api.AttachmentUploadOut{Attachment: a.Ack(), EventSeq: a.Seq}
+			// A file on the ticket alone is the agent's work there (BAT-D50
+			// B); one attached to an entry rides with that entry's check.
+			if in.Body.Entry == "" {
+				ref, err := ticket.LoadRef(c, in.Key)
+				if err != nil {
+					return nil, err
+				}
+				if out.Warnings, err = ticket.FlowChecked(c, ref, ticket.FlowWrite{Kind: ticket.FlowFile}, ObjectType, a.ID); err != nil {
+					return nil, err
+				}
+			}
+			return out, nil
 		},
 	}
 }
