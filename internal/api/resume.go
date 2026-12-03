@@ -296,7 +296,9 @@ type DigestGetIn struct {
 // may_also_resolve's rows (up to 3, its count kept), the focus line and
 // the docs line.
 type Digest struct {
-	Header      DigestHeader  `json:"header"`
+	Header DigestHeader `json:"header"`
+	// Flow is how tickets move, an agent's, never cut (BAT-D50 B).
+	Flow        string        `json:"flow,omitempty" doc:"An agent's: how tickets move, in one short paragraph built from each workspace's workflow and its claim_moves and release_moves_back: claim before you work, notes never move a ticket, move into review when done, hand off and release when you stop; a workspace whose paragraph differs from the first one's is named before its own. Never cut" example:"Claim a ticket before you work on it: claim.take moves it from Backlog through Ready into In progress."`
 	Answers     DigestAnswers `json:"answers" doc:"Answers to my requests, decisions waiting on me, decisions superseded on my tickets"`
 	PassedOn    DigestPart    `json:"passed_on" doc:"Passed on while I was away: my items not picked up in time, each sent on to my person or my person told, and the items sent on to me; the newest first; the rest through inbox.list"`
 	Claims      DigestPart    `json:"claims" doc:"The claims I lost since my window's start, newest first, each with who ended it and why; then the live claims my other sessions hold, each resumed with claim.takeover resume=true; the rest through ticket.list claimed_by=me"`
@@ -383,7 +385,7 @@ type DigestRow struct {
 	Text     string `json:"text" doc:"What it is, cut to fit"`
 	Why      string `json:"why,omitempty" doc:"Why it is ready, or why it is listed"`
 	By       string `json:"by,omitempty" example:"plan-1" doc:"Under behind, for working_unmoved: the agent that worked on it; for handoff_unmoved: the agent that handed it off; by handle"`
-	State    string `json:"state,omitempty" example:"Backlog" doc:"Under behind, for working_unmoved: the state it stands in, by its label"`
+	State    string `json:"state,omitempty" example:"Backlog" doc:"Under behind, for working_unmoved, working_unheld and done_unmoved: the state it stands in, by its label"`
 	Blocks   string `json:"blocks,omitempty" doc:"What blocks it"`
 	// Move is a behind row's: the move its ticket needs (R382, R384).
 	Move string `json:"move,omitempty" doc:"For a behind row: the move it needs, in a few words, by the states' keys" example:"move it to in-progress"`

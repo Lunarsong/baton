@@ -9105,6 +9105,13 @@
             ],
             "type": "string"
           },
+          "flow": {
+            "description": "An agent's: how tickets move, in one short paragraph built from each workspace's workflow and its claim_moves and release_moves_back: claim before you work, notes never move a ticket, move into review when done, hand off and release when you stop; a workspace whose paragraph differs from the first one's is named before its own. Never cut",
+            "examples": [
+              "Claim a ticket before you work on it: claim.take moves it from Backlog through Ready into In progress."
+            ],
+            "type": "string"
+          },
           "focus": {
             "description": "The focus in one line, at most 200 bytes",
             "examples": [
@@ -9368,7 +9375,7 @@
             "type": "integer"
           },
           "state": {
-            "description": "Under behind, for working_unmoved: the state it stands in, by its label",
+            "description": "Under behind, for working_unmoved, working_unheld and done_unmoved: the state it stands in, by its label",
             "examples": [
               "Backlog"
             ],

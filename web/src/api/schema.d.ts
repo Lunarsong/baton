@@ -6738,6 +6738,11 @@ export interface components {
              */
             docs?: string;
             /**
+             * @description An agent's: how tickets move, in one short paragraph built from each workspace's workflow and its claim_moves and release_moves_back: claim before you work, notes never move a ticket, move into review when done, hand off and release when you stop; a workspace whose paragraph differs from the first one's is named before its own. Never cut
+             * @example Claim a ticket before you work on it: claim.take moves it from Backlog through Ready into In progress.
+             */
+            flow?: string;
+            /**
              * @description The focus in one line, at most 200 bytes
              * @example Release 1.4: PA-20, PA-10 now; PA-30 paused
              */
@@ -6869,7 +6874,7 @@ export interface components {
             /** Format: int64 */
             seq?: number;
             /**
-             * @description Under behind, for working_unmoved: the state it stands in, by its label
+             * @description Under behind, for working_unmoved, working_unheld and done_unmoved: the state it stands in, by its label
              * @example Backlog
              */
             state?: string;

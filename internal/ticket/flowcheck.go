@@ -145,7 +145,36 @@ func DoneWords(agent, state string) string {
 	return agent + " said it's done, but it's still in " + state
 }
 
-// UnheldWords is working_unheld in words, as the agent's digest says it.
-func UnheldWords(state string) string {
-	return "you worked on it without claiming it; it's still in " + state
+// FlowGuide is how tickets move in a workspace, in one short paragraph
+// built from its workflow and its claim_moves and release_moves_back: an
+// agent's digest carries it always (BAT-D50 B). Empty when the workflow
+// has no move into work from its initial state.
+func FlowGuide(cfg *workflow.Config) string {
+	start := cfg.Workflow.Initial
+	work := MovesToWork(cfg, "", start)
+	if len(work) == 0 {
+		return ""
+	}
+	active := work[len(work)-1]
+	var b strings.Builder
+	b.WriteString("Claim a ticket before you work on it")
+	if cfg.ClaimMovesOn() {
+		from := []string{cfg.StateLabel(start)}
+		for _, s := range work[:len(work)-1] {
+			from = append(from, cfg.StateLabel(s))
+		}
+		fmt.Fprintf(&b, ": claim.take moves it from %s into %s.", strings.Join(from, " through "), cfg.StateLabel(active))
+	} else {
+		fmt.Fprintf(&b, ", and move it into %s (ticket.transition, or claim.take's move_to).", cfg.StateLabel(active))
+	}
+	b.WriteString(" Notes and hand-offs never move a ticket; Baton never moves one on words alone.")
+	if review := MoveInto(cfg, "", active, workflow.CategoryReview); review != "" {
+		fmt.Fprintf(&b, " When the work is done, move it into %s.", cfg.StateLabel(review))
+	}
+	b.WriteString(" When you stop, write a hand-off and release the claim")
+	if back := MoveInto(cfg, "", active, workflow.CategoryReady); back != "" && cfg.ReleaseMovesBackOn() {
+		fmt.Fprintf(&b, "; the release moves it back to %s", cfg.StateLabel(back))
+	}
+	b.WriteString(". Work without a claim, and work said done but not moved, read Not moved: your tickets left behind are listed under behind.")
+	return b.String()
 }

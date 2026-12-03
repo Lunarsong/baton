@@ -311,7 +311,11 @@ func Read(ctx context.Context, q store.Queryer, s identity.SessionRef, since map
 	reviewed := 0
 	var focus []string
 	readyN := 0
+	var flows [][2]string
 	for _, sp := range spaces {
+		if g := ticket.FlowGuide(&sp.cfg); g != "" {
+			flows = append(flows, [2]string{sp.key, g})
+		}
 		fl, err := focusLine(ctx, q, sp.id, FocusBudget)
 		if err != nil {
 			return nil, fmt.Errorf("digest focus: %w", err)
@@ -376,6 +380,10 @@ func Read(ctx context.Context, q store.Queryer, s identity.SessionRef, since map
 					if f.Newest == api.BehindWorking {
 						r.State = sp.cfg.StateLabel(tk.state)
 					}
+				}
+				// The flow checks' rows name the state it stands in.
+				if f.Newest == api.BehindUnheld || f.Newest == api.BehindDone {
+					r.State = sp.cfg.StateLabel(tk.state)
 				}
 				behind = append(behind, r)
 			}
@@ -488,6 +496,7 @@ func Read(ctx context.Context, q store.Queryer, s identity.SessionRef, since map
 	d.PassedOn = part(passed, CallPassedOn)
 	d.Claims = part(append(lost, held...), CallClaims)
 	d.Behind, d.MyOpenItems, d.ReadyForMe = part(behind, CallBehind), part(items, CallItems), part(ready, CallReady)
+	d.Flow = flowOf(flows)
 	d.Owed = part(append(asked, owed...), CallOwed)
 	if reviewed > 0 {
 		d.Owed.Call = CallOwedReviews
@@ -567,6 +576,32 @@ func Read(ctx context.Context, q store.Queryer, s identity.SessionRef, since map
 
 // spacesOf reads the workspaces ids names that actor is still a member of,
 // by key: a session's acting roles can name a workspace the actor has left.
+// flowOf is the digest's flow paragraph from each workspace's: the first
+// workspace's alone, then each that differs from it, named before its own,
+// at most 3; a count of the rest.
+func flowOf(flows [][2]string) string {
+	if len(flows) == 0 {
+		return ""
+	}
+	out := flows[0][1]
+	shown, more := 0, 0
+	for _, f := range flows[1:] {
+		if f[1] == flows[0][1] {
+			continue
+		}
+		if shown == 2 {
+			more++
+			continue
+		}
+		out += "\nIn " + f[0] + ": " + f[1]
+		shown++
+	}
+	if more > 0 {
+		out += fmt.Sprintf("\n%d more workspaces move tickets differently: see their workflow with config.get.", more)
+	}
+	return out
+}
+
 func spacesOf(ctx context.Context, q store.Queryer, actor string, ids []int64) ([]space, error) {
 	var out []space
 	for _, id := range ids {
