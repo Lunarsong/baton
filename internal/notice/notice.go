@@ -348,7 +348,9 @@ func mostBehind(ctx context.Context, q store.Queryer, s identity.SessionRef, ws 
 // reply to its own move there while holding the claim (the move is after
 // its notice mark since), and on each reply once the workspace's wait has
 // passed since the newer of the claim's taking and the ticket's entry into
-// its state; between the two it is left to finish.
+// its state; between the two it is left to finish. A claim whose lease has
+// run out is not told: claim.release would refuse it, and the reaper's
+// lapse notice tells of it.
 func reviewHolds(ctx context.Context, q store.Queryer, s identity.SessionRef, ws int64, wsKey string, since int64) ([]notice, error) {
 	tk := tickets.Load()
 	if tk == nil || tk.InReview == nil || guardReviewHold.Off() {
@@ -373,8 +375,8 @@ func reviewHolds(ctx context.Context, q store.Queryer, s identity.SessionRef, ws
 		FROM claim c JOIN ticket t ON t.workspace_id = c.workspace_id AND t.id = c.ticket_id
 		LEFT JOIN event m ON m.workspace_id = t.workspace_id AND m.seq = t.state_entered_seq
 		LEFT JOIN event e ON e.workspace_id = c.workspace_id AND e.object_id = c.id AND e.type IN ('claim.taken', 'claim.taken_over')
-		WHERE c.workspace_id = ? AND c.session_id = ? AND c.state = 'active' AND t.id IN (`+marksFor(len(args))+`) ORDER BY t.id`,
-		append([]any{ws, s.SessionID}, args...)...)
+		WHERE c.workspace_id = ? AND c.session_id = ? AND c.state = 'active' AND c.expires_at > ? AND t.id IN (`+marksFor(len(args))+`) ORDER BY t.id`,
+		append([]any{ws, s.SessionID, now}, args...)...)
 	if err != nil {
 		return nil, err
 	}

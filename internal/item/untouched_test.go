@@ -153,4 +153,10 @@ func itemsUntouched(t *testing.T, engine store.Engine, owner string) {
 	}
 	w.settle(w.impl, key, body{"id": it.Item.ID, "to": "keep"}).WantStatus(t, http.StatusOK)
 	w.wantBehind(key, "")
+	// Kept, the item is still the holder's. Held in a review state, the
+	// hold is the agent's to end (R482): no person reads it as Not moved.
+	w.move(w.impl, key, "in-review", nil)
+	evidence("review")
+	later()
+	w.wantBehind(key, "")
 }

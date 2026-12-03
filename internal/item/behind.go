@@ -121,12 +121,13 @@ func claimedUnmoved(ctx context.Context, q store.Queryer, ws int64, cfg *workflo
 // it (by its handle or its acting role), has made UntouchedChanges
 // substantive changes to the ticket since their newest touched_seq, and
 // UntouchedAfter has passed since the change that made it so, which is the
-// reason's change.
+// reason's change. A hold in a review state is the agent's to end, and its
+// notice tells it (R482), so a ticket there is never items_untouched.
 func itemsUntouched(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Config, only []string, now int64) (map[string]ticket.BehindMark, error) {
 	if guardItemsUntouched.Off() {
 		return nil, nil
 	}
-	cond, args, ok := behindIn(ws, cfg, only, workflow.CategoryBacklog, workflow.CategoryReady, workflow.CategoryActive, workflow.CategoryReview)
+	cond, args, ok := behindIn(ws, cfg, only, workflow.CategoryBacklog, workflow.CategoryReady, workflow.CategoryActive)
 	if !ok {
 		return nil, nil
 	}
