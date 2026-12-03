@@ -720,7 +720,7 @@ func cut(s string, n int) string {
 // items, owed, behind, the claims, passed on and the answers' three
 // lists, each keeping its
 // first row, its count and its call; the header, its claims lines among
-// it, and the warning are never cut. used_bytes is the size it answers.
+// it, the flow paragraph and the warning are never cut. used_bytes is the size it answers.
 func fit(d *api.Digest, budget int) error {
 	parts := []*api.DigestPart{&d.Answers.Answered, &d.Answers.Waiting, &d.Answers.Superseded, &d.PassedOn, &d.Claims, &d.Behind, &d.Owed,
 		&d.MyOpenItems, &d.ReadyForMe, &d.Mentions}

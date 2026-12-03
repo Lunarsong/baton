@@ -288,7 +288,7 @@ type DigestGetIn struct {
 }
 
 // Digest is the session-start digest (C3), at most 6,144 bytes. The header
-// comes first and the client warning last, neither cut. The parts run in
+// and the flow paragraph come first and the client warning last, none cut. The parts run in
 // R170's order: answers, claims, behind, owed, my open items, ready. Each
 // list part shows up to 5 rows, then a count and the call that lists the
 // rest; over budget it is cut from the end, each part keeping its first
