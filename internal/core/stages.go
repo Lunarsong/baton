@@ -568,9 +568,10 @@ func (e *Engine) membershipOf(ctx context.Context, q store.Queryer, ws int64, ac
 	return m, nil
 }
 
-// tokenAllows reports whether the caller's credential reaches a workspace.
+// tokenAllows reports whether the caller's credential reaches a workspace:
+// a token's null list reaches none (Actor.ListsWorkspaces).
 func tokenAllows(a *Actor, ws int64) bool {
-	if a.Workspaces == nil {
+	if !a.ListsWorkspaces() {
 		return true
 	}
 	for _, id := range a.Workspaces {

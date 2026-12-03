@@ -776,7 +776,7 @@ func callerSpaces(ctx context.Context, q store.Queryer, a *core.Actor) ([]*space
 			rows.Close()
 			return nil, err
 		}
-		if a.Workspaces == nil || containsInt(a.Workspaces, id) {
+		if !a.ListsWorkspaces() || containsInt(a.Workspaces, id) {
 			ids = append(ids, id)
 		}
 	}

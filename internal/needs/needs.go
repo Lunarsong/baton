@@ -167,7 +167,7 @@ func scopeOf(ctx context.Context, q store.Queryer, a *core.Actor) ([]space, erro
 		if err := rows.Scan(&s.id, &s.key, &s.head); err != nil {
 			return nil, err
 		}
-		if a.Workspaces == nil || containsID(a.Workspaces, s.id) {
+		if !a.ListsWorkspaces() || containsID(a.Workspaces, s.id) {
 			out = append(out, s)
 		}
 	}

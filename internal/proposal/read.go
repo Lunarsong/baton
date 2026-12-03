@@ -473,7 +473,7 @@ func listProposals(ctx context.Context, c *core.ReadCmd, in *api.ProposalListIn)
 		}
 		var hits []*row
 		for _, r := range all {
-			if c.Actor.Workspaces != nil && !containsInt(c.Actor.Workspaces, r.WS) {
+			if c.Actor.ListsWorkspaces() && !containsInt(c.Actor.Workspaces, r.WS) {
 				continue
 			}
 			read := sessionReads
