@@ -33,6 +33,7 @@ export const TYPE_LABELS: Record<string, string> = {
   answer: 'Answer',
   correction: 'Correction',
   decision: 'Decision',
+  review: 'Review',
 }
 
 export const CONFIDENCES: Confidence[] = ['verified', 'inferred', 'assumed']
