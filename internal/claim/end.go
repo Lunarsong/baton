@@ -229,6 +229,12 @@ func release(c *core.Cmd, t *releaseTarget, park bool) (*api.ClaimOut, error) {
 	if park {
 		reason = "parked"
 	}
+	// The move back is made under the claim, as its holder's: a move ends
+	// only others' claims (EndOnMove).
+	back, backVersion, err := releaseMovesBack(c, t, park)
+	if err != nil {
+		return nil, err
+	}
 	ok, err := endClaim(c, t.mine, StateReleased, reason)
 	if err != nil {
 		return nil, err
@@ -241,7 +247,11 @@ func release(c *core.Cmd, t *releaseTarget, park bool) (*api.ClaimOut, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &api.ClaimOut{Claim: t.mine.ID, Version: t.mine.Version + 1, EventSeq: seq, Ticket: t.ref.Version}, nil
+	out := &api.ClaimOut{Claim: t.mine.ID, Version: t.mine.Version + 1, EventSeq: seq, Ticket: t.ref.Version}
+	if back != "" {
+		out.Ticket, out.MovedTo = backVersion, back
+	}
+	return out, nil
 }
 
 // takeoverTarget is what claim.takeover reads under the lock.

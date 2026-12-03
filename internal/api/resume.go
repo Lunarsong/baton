@@ -174,6 +174,15 @@ const (
 	// nobody touched under the live claim (F5).
 	BehindClaimed        = "claimed_unmoved"
 	BehindItemsUntouched = "items_untouched"
+	// BAT-D50 B's two: an agent worked on a ticket it holds no claim on,
+	// in a backlog or ready state; an agent's note or hand-off says the
+	// work is done and the ticket is still in a backlog, ready or active
+	// state.
+	BehindUnheld = "working_unheld"
+	BehindDone   = "done_unmoved"
+	// WarnClaimMoves is claim.take's warning that claim_moves could not
+	// move the ticket into work, and why.
+	WarnClaimMoves = "claim_moves"
 )
 
 // handoff.write

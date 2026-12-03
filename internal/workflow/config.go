@@ -92,6 +92,33 @@ type Config struct {
 	// another tracker in a step or a ticket's title (outside_tracker) is
 	// refused with the warning's fix (R297, R408, BAT-227).
 	AgentChecks string `json:"agent_checks,omitempty" lint:"identifier" enum:"warn,refuse" doc:"warn (when absent) or refuse: refuse turns an agent's ask_as_question, answer_as_note, choices_as_question, pictures_not_in_decision, done_when_pull_request and outside_tracker warnings into 422 refusals with the same fix"`
+	// FlowChecks is warn (when absent) or off: with warn, an agent's note,
+	// summary edit or picture on a ticket it holds no claim on, in a
+	// backlog or ready state, is kept with working_unheld, and an agent's
+	// note or hand-off that says the work is done (DoneWordsOf) on a
+	// ticket still in a backlog, ready or active state with done_unmoved;
+	// the ticket reads Not moved. Off turns both off. Read it with
+	// FlowChecksOn.
+	FlowChecks string `json:"flow_checks,omitempty" lint:"identifier" enum:"warn,off" doc:"warn (when absent) or off: warn keeps an agent's note, summary edit or picture on a ticket it has not claimed, in a backlog or ready state, with a working_unheld warning that tells it to claim the ticket if it is working on it, and an agent's note or hand-off that says the work is done on a ticket not yet in review with a done_unmoved warning; answers, questions, decisions and notes that mention someone pass quietly. off turns both off"`
+	// ClaimMoves makes an agent's claim.take on a ticket in a backlog or
+	// ready state move it into the active state its workflow moves it to
+	// from there, through ready from backlog (ticket.MovesToWork), when
+	// the claim names no move_to. A new workspace starts with it on;
+	// absent, it is off. Read it with ClaimMovesOn.
+	ClaimMoves *bool `json:"claim_moves,omitempty" doc:"An agent's claim on a ticket in a backlog or ready state moves it into the workflow's active state, through ready from backlog, when the claim names no move_to; a move its rules refuse is left out and the claim kept, with a warning saying why. false when absent; a new workspace starts with true"`
+	// ReleaseMovesBack makes claim.release from an active state move the
+	// ticket back to its workflow's ready state by an edge the holder may
+	// take, as a lapsed claim does. A new workspace starts with it on;
+	// absent, it is off. Read it with ReleaseMovesBackOn.
+	ReleaseMovesBack *bool `json:"release_moves_back,omitempty" doc:"claim.release from an active state, after its hand-off, moves the ticket back to the workflow's ready state by an edge the holder may take, as a lapsed claim does; a park moves nothing. false when absent; a new workspace starts with true"`
+	// BehindCheckAfterH is how long a ticket stays Not moved before the
+	// agent's person gets a Check row, in hours. Read it with
+	// BehindCheckAfterOf.
+	BehindCheckAfterH *BehindCheckAfterH `json:"behind_check_after_h,omitempty" doc:"Hours a ticket stays Not moved before the person responsible for its agent gets a Check row: not_moved for every reason but done_unmoved (24 when absent), said_done for done_unmoved (4 when absent)"`
+	// DoneWords are the workspace's own words that say work is done, read
+	// with Baton's own (DoneWordsSeed) by done_unmoved. Read them with
+	// DoneWordsOf.
+	DoneWords []string `json:"done_words,omitempty" maxItems:"20" doc:"The workspace's own words or phrases that say work is done, matched as whole words in an agent's note or hand-off by done_unmoved, with Baton's own: installed, merged, fixed in, live, shipped, deployed"`
 	// ArcFinished says what happens to the place in Now an arc frees when
 	// it moves into a done or closed state and leaves the focus (R409):
 	// free (when absent) leaves it free; move_up moves the first open arc

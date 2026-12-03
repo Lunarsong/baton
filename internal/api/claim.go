@@ -47,6 +47,7 @@ type ClaimOut struct {
 	Ticket    int64  `json:"ticket_version,omitempty" doc:"The ticket's version after the command: a claim that moves the ticket, or makes the claimer the assignee of a ticket with none, raises it"`
 	Previous  string `json:"previous,omitempty" doc:"The id of the claim a takeover ended" example:"c_01JA6Z3E4M7Q8R2S5T6V7W8X9Z"`
 	Unchanged bool   `json:"unchanged,omitempty" doc:"A re-claim by its holder: nothing recorded"`
+	MovedTo   string `json:"moved_to,omitempty" doc:"The state the workspace's claim_moves took the ticket to on a claim, or release_moves_back on a release" example:"in-progress"`
 	// Warnings are claim.take's, outside ClaimAckBudget as every reply's
 	// warnings are (R382, R384).
 	Warnings []problem.Violation `json:"warnings,omitempty" doc:"What was kept but is worth a look: claimed_unmoved, on move_to, when an agent claims a ticket in a backlog or ready state without move_to, names the move_to into the active state its workflow moves it to from there, with the ticket's version"`
