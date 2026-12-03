@@ -1,0 +1,61 @@
+:root {
+  --bg: #fbfbfa;
+  --fg: #1d1d1f;
+  --muted: #5b5b66;
+  --line: #e3e3e8;
+  --card: #ffffff;
+  --accent: #4f5bd5;
+  --code-bg: #f1f1f4;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141417;
+    --fg: #ececf0;
+    --muted: #a3a3ae;
+    --line: #2c2c33;
+    --card: #1b1b20;
+    --accent: #8b95f5;
+    --code-bg: #24242b;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+a { color: var(--accent); }
+header, main, footer { max-width: 920px; margin: 0 auto; padding: 0 16px; }
+header { padding-top: 48px; padding-bottom: 8px; }
+header h1 { font-size: 2.4rem; line-height: 1.15; margin: 0 0 8px; }
+header .lead { font-size: 1.2rem; color: var(--muted); margin: 0 0 16px; }
+nav { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 0.95rem; padding: 12px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+nav a { text-decoration: none; }
+section { padding: 32px 0 8px; border-bottom: 1px solid var(--line); }
+section:last-of-type { border-bottom: 0; }
+h2 { font-size: 1.6rem; margin: 0 0 12px; }
+h3 { font-size: 1.1rem; margin: 24px 0 6px; }
+p, ul, ol { margin: 0 0 14px; }
+li { margin: 4px 0; }
+code { font: 0.88em/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--code-bg); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+pre { background: var(--code-bg); padding: 12px 14px; border-radius: 8px; overflow-x: auto; margin: 0 0 14px; }
+pre code { background: none; padding: 0; overflow-wrap: normal; }
+figure { margin: 8px 0 20px; }
+figure img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+figcaption { font-size: 0.9rem; color: var(--muted); margin-top: 6px; }
+.pair { display: grid; grid-template-columns: 1fr 260px; gap: 16px; align-items: start; }
+.pair figure img { max-width: 100%; }
+dl { margin: 0 0 14px; }
+dt { font-weight: 600; margin-top: 10px; }
+dd { margin: 2px 0 0; color: var(--fg); }
+footer { padding-top: 24px; padding-bottom: 48px; color: var(--muted); font-size: 0.9rem; }
+@media (max-width: 640px) {
+  body { font-size: 16px; }
+  header { padding-top: 28px; }
+  header h1 { font-size: 1.9rem; }
+  .pair { grid-template-columns: 1fr; }
+  .pair figure:last-child { max-width: 300px; }
+}
