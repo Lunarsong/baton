@@ -56,6 +56,8 @@ var behindReasons = []BehindReason{
 	{Code: api.BehindWorking, Read: workingUnmoved},
 	{Code: api.BehindItemsSettled, Read: itemsSettledUnmoved},
 	{Code: api.BehindHandoff, Read: handoffUnmoved},
+	{Code: api.BehindUnheld, Read: flowMarks(api.BehindUnheld, true, workflow.CategoryBacklog, workflow.CategoryReady)},
+	{Code: api.BehindDone, Read: flowMarks(api.BehindDone, false, workflow.CategoryBacklog, workflow.CategoryReady, workflow.CategoryActive)},
 }
 
 // AddBehindReason adds a reason to the registry. It is called before the
@@ -422,18 +424,31 @@ func Check(ctx context.Context, q store.Queryer, human string, workspaces []int6
 			return nil, err
 		}
 		for id, f := range flags {
-			// A held flag falls due at the earliest of its reasons' due
-			// times, and its row names that reason (R313).
-			m, code := f.newestMark(), f.Newest
-			at := m.At + BehindCheckAfter.Milliseconds()
-			if slices.Contains(f.Reasons, api.BehindClaimed) {
+			// working_unheld is the agent's own to fix by a claim: it
+			// makes no row for its person (BAT-D50 B). A held flag, or
+			// one an agent said is done, falls due at the earliest of its
+			// reasons' due times, and its row names that reason (R313).
+			var m BehindMark
+			code := ""
+			for i, x := range f.Marks {
+				if f.Reasons[i] != api.BehindUnheld && x.Seq > m.Seq {
+					m, code = x, f.Reasons[i]
+				}
+			}
+			if code == "" {
+				continue
+			}
+			due := func(reason string) int64 {
+				if reason == api.BehindClaimed {
+					return claimedDue
+				}
+				return sp.Config.BehindCheckAfterOf(reason == api.BehindDone)
+			}
+			at := m.At + due(code)
+			if slices.Contains(f.Reasons, api.BehindClaimed) || slices.Contains(f.Reasons, api.BehindDone) {
 				for i, x := range f.Marks {
-					due := BehindCheckAfter.Milliseconds()
-					if f.Reasons[i] == api.BehindClaimed {
-						due = claimedDue
-					}
-					if x.At+due < at {
-						m, code, at = x, f.Reasons[i], x.At+due
+					if r := f.Reasons[i]; r != api.BehindUnheld && x.At+due(r) < at {
+						m, code, at = x, r, x.At+due(r)
 					}
 				}
 			}
@@ -454,6 +469,8 @@ func Check(ctx context.Context, q store.Queryer, human string, workspaces []int6
 					what = WorkedWords(handle, sp.Config.StateLabel(state))
 				} else if code == api.BehindHandoff {
 					what = HandoffWords(handle)
+				} else if code == api.BehindDone {
+					what = DoneWords(handle, sp.Config.StateLabel(state))
 				} else if !ok {
 					what = "Not moved: " + code
 				}

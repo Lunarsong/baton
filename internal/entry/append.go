@@ -725,6 +725,22 @@ func appendApply(c *core.Cmd, in *api.EntryAppendIn, t *appendTarget) (*api.Entr
 			return nil, err
 		}
 		out.Warnings = append(out.Warnings, asks...)
+		// BAT-D50 B: work on a ticket the agent has not claimed, and a
+		// note saying the work is done on a ticket not yet in review,
+		// are kept with a warning. A note that answers a question or
+		// mentions someone is a reply to others, not work.
+		w := ticket.FlowWrite{Kind: ticket.FlowNote, Text: body, Reply: len(answer) > 0 || len(ment.ids) > 0}
+		if b.Type == api.EntryHandoff {
+			w.Kind = ticket.FlowHandoff
+			for _, tx := range texts[1:] {
+				w.Text += "\n" + tx.Text
+			}
+		}
+		flow, err := ticket.FlowChecked(c, t.ref, w, RefObject, id)
+		if err != nil {
+			return nil, err
+		}
+		out.Warnings = append(out.Warnings, flow...)
 	}
 	// A handle that names no member is kept as text, with a warning.
 	// An agent's question that offers a person choices is kept with a
