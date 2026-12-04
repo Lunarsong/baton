@@ -218,9 +218,10 @@ func newAssigned(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.C
 		return out, nil
 	}
 	// A review is not its writer's to give: the agent that held or wrote
-	// the ticket since its work began and before it entered its state,
-	// still its assignee after it released it in review, gets no record; a
-	// reviewer that claimed it in review and released it does (R481).
+	// the ticket since its work began and before its review began, still
+	// its assignee after it released it in review, gets no record; a
+	// reviewer that claimed it in review and released it does (R481), a
+	// reject back to review included.
 	kept := out[:0]
 	for i, c := range out {
 		if c.review {

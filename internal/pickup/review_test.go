@@ -234,3 +234,42 @@ func TestDecisionToSeveralAgents(t *testing.T) {
 		}
 	})
 }
+
+// TestReviewerRecordAfterReject: a reject back to review is no new
+// review: the reviewer that claimed the ticket in the first round and
+// released it did none of its work, so in the second round, still
+// assigned, its record opens, from the reject, while the author that
+// did the work still gets none.
+func TestReviewerRecordAfterReject(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		x := newWorld(t, engine)
+		rev := x.w.Agent("rev-1", "box-b", "reviewer")
+		x.w.SetPickup(t, apitest.PA, body{"assigned_s": 7200, "review_s": 600})
+		x.ready("impl-1")
+		id := x.ticketID()
+		x.sweepAfter(time.Minute)
+		x.impl.Call("claim.take", apitest.P{"key": x.key}, body{"move_to": "in-progress", "expected_version": x.ticket().Version}).WantSuccess(t)
+		x.sweepAfter(time.Minute)
+		x.impl.Call("ticket.transition", apitest.P{"key": x.key}, body{"expected_version": x.ticket().Version, "to": "in-review",
+			"summary": body{"expected_version": 1, "status": "The net total shows; ready for review."}, "fields": body{"head_revision": "a1b2c3d", "verification": []any{body{"check": "unit tests", "result": "pass", "evidence": "run 12"}}}}).
+			WantSuccess(t)
+		x.impl.Call("claim.release", apitest.P{"key": x.key}, body{}).WantSuccess(t)
+		x.w.Lead().Call("ticket.update", apitest.P{"key": x.key}, body{"assignees": []string{"impl-1", "rev-1"}, "expected_version": x.ticket().Version}).WantSuccess(t)
+		x.sweepAfter(time.Minute)
+		rev.Call("claim.take", apitest.P{"key": x.key}, body{}).WantSuccess(t)
+		x.sweepAfter(time.Minute)
+		rev.Call("claim.release", apitest.P{"key": x.key}, body{}).WantSuccess(t)
+		x.sweepAfter(time.Minute)
+		x.w.Lead().Call("ticket.transition", apitest.P{"key": x.key}, body{"to": "awaiting-approval", "expected_version": x.ticket().Version}).WantSuccess(t)
+		x.sweepAfter(time.Minute)
+		x.w.Lead().Call("ticket.transition", apitest.P{"key": x.key}, body{"to": "in-review", "expected_version": x.ticket().Version}).WantSuccess(t)
+		at := x.w.Clock.NowMs()
+		x.sweepAfter(time.Minute)
+		if it := x.inbox(rev)[id]; it.Kind != api.PickupAssigned || it.State != api.PickupWaiting || it.ClockFrom != at {
+			t.Fatalf("after the reject rev-1's item is %+v; want assigned and waiting, its clock from the reject (%d)", it, at)
+		}
+		if it, ok := x.inbox(x.impl)[id]; ok {
+			t.Fatalf("after the reject impl-1 has item %+v; its own review gets none", it)
+		}
+	})
+}
