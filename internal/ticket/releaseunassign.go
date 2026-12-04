@@ -26,7 +26,9 @@ func ClaimAssigned(c *core.Cmd, id, actor string) (bool, error) {
 		return false, err
 	}
 	defer rows.Close()
-	has := func(as []assignee) bool { return slices.ContainsFunc(as, func(a assignee) bool { return a.ID == actor }) }
+	has := func(as []assignee) bool {
+		return slices.ContainsFunc(as, func(a assignee) bool { return a.ID == actor })
+	}
 	for rows.Next() {
 		var typ, by, payload string
 		var redacted int64
@@ -104,4 +106,3 @@ func dropAssignee(c *core.Cmd, id string, a *assignee) error {
 	_, err := c.Q.ExecContext(c.Ctx, "DELETE FROM ticket_assignee WHERE workspace_id = ? AND ticket_id = ? AND actor_id = ?", c.WS, id, a.ID)
 	return err
 }
-
