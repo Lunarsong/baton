@@ -13,7 +13,7 @@ import (
 
 // TestReviewHoldsOneLine (R482, R106's one-notice cap): a session holding
 // several tickets in a review state past the wait hears one hold line per
-// reply, the oldest hold's, naming how many more it holds there; the
+// reply, the oldest hold's, naming how many more of them to release; the
 // reply to its own move of a further ticket into review names the oldest
 // too, with the count.
 func TestReviewHoldsOneLine(t *testing.T) {
@@ -34,10 +34,10 @@ func TestReviewHoldsOneLine(t *testing.T) {
 			w.Clock.Advance(2 * time.Minute)
 		}
 		w.Clock.Advance(time.Hour)
-		w.want("two holds past the wait", 4096, []string{hold(k1) + " You hold 1 more in a review state."})
+		w.want("two holds past the wait", 4096, []string{hold(k1) + " Then release 1 more ticket you hold in a review state."})
 		w.ready(k3)
 		w.agent.Call("claim.take", apitest.P{"key": k3}, body{"move_to": "in-progress", "expected_version": 2, "ttl_s": 7200}).WantSuccess(t)
-		if got, _ := noticesOf(t, w.toReview(k3)); !slices.Equal(got, []string{hold(k1) + " You hold 2 more in review states."}) {
+		if got, _ := noticesOf(t, w.toReview(k3)); !slices.Equal(got, []string{hold(k1) + " Then release 2 more tickets you hold in review states."}) {
 			t.Fatalf("the reply to its move of %s into in-review: notices %q; want the oldest hold, %s's, and 2 more", k3, got, k1)
 		}
 	})

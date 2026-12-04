@@ -419,8 +419,9 @@ func reviewHolds(ctx context.Context, q store.Queryer, s identity.SessionRef, ws
 
 // capHolds keeps the review-hold notices to one line per reply, as the
 // behind notice is kept (R106): the oldest hold's, by when it began, then
-// workspace and move, naming how many more tickets the session holds in a
-// review state. One hold reads as reviewHolds wrote it.
+// workspace and move, naming how many more of the holds told now (past
+// the wait, or just moved) the session is to release: a hold not yet
+// told is not counted. One hold reads as reviewHolds wrote it.
 func capHolds(holds []notice) []notice {
 	if len(holds) < 2 || guardReviewHoldCap.Off() {
 		return holds
@@ -434,9 +435,9 @@ func capHolds(holds []notice) []notice {
 		}
 		return cmpInt(a.seq, b.seq)
 	})
-	more := " You hold 1 more in a review state."
+	more := " Then release 1 more ticket you hold in a review state."
 	if n := len(holds) - 1; n > 1 {
-		more = " You hold " + strconv.Itoa(n) + " more in review states."
+		more = " Then release " + strconv.Itoa(n) + " more tickets you hold in review states."
 	}
 	oldest.text += more
 	return []notice{oldest}
