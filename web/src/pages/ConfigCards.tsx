@@ -1364,7 +1364,7 @@ function FlowRows(f: FormProps) {
           label="Release moves back"
           on={release}
           changed={release !== (f.read.release_moves_back === true)}
-          onText="An agent’s release from In progress, after its hand-off, moves the ticket back to Ready by a move the agent may take, as a lapsed claim does."
+          onText="An agent’s release from In progress, after its hand-off, moves the ticket back to Ready by a move the agent may take, as a lapsed claim does, and the agent stops being its assignee when its own claim assigned it."
           offText="A release leaves the ticket where it is, with a warning to the agent when it is still in progress."
           err={keyErr(f.problems, 'release_moves_back')}
           ro={f.ro}
