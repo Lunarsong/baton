@@ -47,6 +47,8 @@ var (
 		"a holder that keeps its claim on a ticket in a review state is never told to release it (R482)")
 	guardBehindLapsed = guard.Declare("behind_lapsed",
 		"a holder whose lease ran out, its claim not yet reaped, is still told to move or release a ticket marked Not moved, and release refuses it")
+	guardReviewHoldCap = guard.Declare("review_hold_cap",
+		"each ticket held in a review state adds its own hold line to every reply")
 	guardBehindOwnMove = guard.Declare("behind_own_move",
 		"the reply to a holder's own move tells it the ticket is not moved, when the move into its state is what makes it so")
 )
@@ -203,6 +205,7 @@ func For(ctx context.Context, q store.Queryer, s identity.SessionRef, budget int
 	}
 	var due []notice
 	var behind *notice // the one behind notice: the held ticket longest behind
+	var allHolds []notice
 	for _, sp := range spaces {
 		since, err := m.Since(ctx, q, s.SessionID, sp.id)
 		if err != nil {
@@ -219,7 +222,7 @@ func For(ctx context.Context, q store.Queryer, s identity.SessionRef, budget int
 		if err != nil {
 			return nil, err
 		}
-		due = append(due, holds...)
+		allHolds = append(allHolds, holds...)
 		var head int64
 		if err := q.QueryRowContext(ctx, "SELECT COALESCE(MAX(seq), 0) FROM event WHERE workspace_id = ?", sp.id).Scan(&head); err != nil {
 			return nil, err
@@ -234,6 +237,7 @@ func For(ctx context.Context, q store.Queryer, s identity.SessionRef, budget int
 		due = append(due, got...)
 		m.Saw(s.SessionID, sp.id, head)
 	}
+	due = append(due, capHolds(allHolds)...)
 	if behind != nil {
 		due = append(due, *behind)
 	} else if tk := tickets.Load(); tk != nil && tk.Related != nil {
@@ -411,6 +415,31 @@ func reviewHolds(ctx context.Context, q store.Queryer, s identity.SessionRef, ws
 			text: "You still hold " + key + " in " + state + ": release it (baton call claim.release key=" + key + ")."})
 	}
 	return out, rows.Err()
+}
+
+// capHolds keeps the review-hold notices to one line per reply, as the
+// behind notice is kept (R106): the oldest hold's, by when it began, then
+// workspace and move, naming how many more tickets the session holds in a
+// review state. One hold reads as reviewHolds wrote it.
+func capHolds(holds []notice) []notice {
+	if len(holds) < 2 || guardReviewHoldCap.Off() {
+		return holds
+	}
+	oldest := slices.MinFunc(holds, func(a, b notice) int {
+		if a.at != b.at {
+			return cmpInt(a.at, b.at)
+		}
+		if a.ws != b.ws {
+			return cmpInt(a.ws, b.ws)
+		}
+		return cmpInt(a.seq, b.seq)
+	})
+	more := " You hold 1 more in a review state."
+	if n := len(holds) - 1; n > 1 {
+		more = " You hold " + strconv.Itoa(n) + " more in review states."
+	}
+	oldest.text += more
+	return []notice{oldest}
 }
 
 // stateMove is a ticket's state, the seq of its move into it and who made
