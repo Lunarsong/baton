@@ -46,7 +46,8 @@ type OwnWork func(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.
 
 var ownWork OwnWork
 
-// UseOwnWork sets the read of a ticket's own workers that newAssigned uses.
+// UseOwnWork sets the read of a ticket's own workers that newAssigned and
+// closeAssigned use.
 func UseOwnWork(f OwnWork) { ownWork = f }
 
 var guardReviewOwnWork = guard.Declare("pickup_review_own_work",
@@ -350,10 +351,13 @@ func agentOnly() string {
 // clock start, is picked up and closed; one whose holder (the agent,
 // or the person once it was passed) is no longer an assignee, whose ticket
 // someone else claimed, that waits, or that left its ready, active and
-// review states, is closed. Any other is marked looked at, so the unlocked read passes it
-// over until the ticket changes again.
+// review states, is closed, as is one still waiting for, or taken by, an
+// agent whose own work is in review (ownWork): a move straight into
+// review, or a claim no sweep saw, leaves its earlier record open. Any
+// other is marked looked at, so the unlocked read passes it over until
+// the ticket changes again.
 func closeAssigned(c *core.Cmd, cfg *workflow.Config) (int, error) {
-	rows, err := c.Q.QueryContext(c.Ctx, `SELECT p.id, p.agent_id, t.type, t.state,
+	rows, err := c.Q.QueryContext(c.Ctx, `SELECT p.id, p.agent_id, p.state, t.id, t.type, t.state,
 		CASE WHEN EXISTS (SELECT 1 FROM ticket_assignee ta WHERE ta.workspace_id = t.workspace_id AND ta.ticket_id = t.id
 			AND ta.actor_id = CASE p.state WHEN 'passed' THEN p.person_id ELSE p.agent_id END) THEN 1 ELSE 0 END,
 		COALESCE((SELECT l.actor_id FROM claim l WHERE l.workspace_id = t.workspace_id AND l.ticket_id = t.id AND l.state = 'active'), ''),
@@ -365,13 +369,13 @@ func closeAssigned(c *core.Cmd, cfg *workflow.Config) (int, error) {
 		return 0, err
 	}
 	type row struct {
-		id, agent, typ, state, claimer string
-		assigned, waits, reviewed      int
+		id, agent, record, ticket, typ, state, claimer string
+		assigned, waits, reviewed                      int
 	}
 	var list []row
 	for rows.Next() {
 		var r row
-		if err := rows.Scan(&r.id, &r.agent, &r.typ, &r.state, &r.assigned, &r.claimer, &r.waits, &r.reviewed); err != nil {
+		if err := rows.Scan(&r.id, &r.agent, &r.record, &r.ticket, &r.typ, &r.state, &r.assigned, &r.claimer, &r.waits, &r.reviewed); err != nil {
 			rows.Close()
 			return 0, err
 		}
@@ -383,6 +387,15 @@ func closeAssigned(c *core.Cmd, cfg *workflow.Config) (int, error) {
 	}
 	n := 0
 	for _, r := range list {
+		own := false
+		if _, review := holdable(cfg, r.typ, r.state); review && (r.record == api.PickupWaiting || r.record == api.PickupTaken) &&
+			ownWork != nil && !guardReviewOwnWork.Off() {
+			who, err := ownWork(c.Ctx, c.Q, c.WS, cfg, r.typ, r.ticket)
+			if err != nil {
+				return 0, err
+			}
+			own = who[r.agent]
+		}
 		set := "updated_at = ?"
 		args := []any{c.Now}
 		switch {
@@ -392,7 +405,7 @@ func closeAssigned(c *core.Cmd, cfg *workflow.Config) (int, error) {
 		case r.reviewed > 0 && !guardReviewPicksUp.Off():
 			set = "state = 'closed', picked_up_at = ?, picked_up_how = 'review', version = version + 1, updated_at = ?, updated_by = ?"
 			args = []any{c.Now, c.Now, c.Actor.ID}
-		case r.claimer != "" || r.assigned == 0 || r.waits > 0 || !held(cfg, r.typ, r.state):
+		case r.claimer != "" || r.assigned == 0 || r.waits > 0 || !held(cfg, r.typ, r.state) || own:
 			set = "state = 'closed', version = version + 1, updated_at = ?, updated_by = ?"
 			args = []any{c.Now, c.Actor.ID}
 		}

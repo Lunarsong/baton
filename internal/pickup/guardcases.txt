@@ -53,3 +53,4 @@ fail sqlite pickup_person_at_due ./internal/pickup TestPersonLeftBeforeDue
 
 # An agent that did the work gets no assigned record for its own review.
 fail sqlite pickup_review_own_work ./internal/pickup TestReviewOwnWorkGetsNoRecord
+fail sqlite pickup_review_own_work ./internal/pickup TestReviewOwnWorkClosesOpenRecord

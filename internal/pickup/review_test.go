@@ -273,3 +273,33 @@ func TestReviewerRecordAfterReject(t *testing.T) {
 		}
 	})
 }
+
+// TestReviewOwnWorkClosesOpenRecord: the assignee that moves its ticket
+// straight into review with no claim did its work, so the record it had
+// while the ticket waited is closed: the ticket is not reassigned to its
+// person at the old record's due time, as it would be for an assignee
+// that never picked it up. A claim that a sweep never saw ends the same.
+func TestReviewOwnWorkClosesOpenRecord(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		x := newWorld(t, engine)
+		x.w.SetPickup(t, apitest.PA, body{"assigned_s": 7200, "review_s": 600})
+		x.ready("impl-1")
+		id := x.ticketID()
+		x.sweepAfter(time.Minute)
+		if it := x.inbox(x.impl)[id]; it.State != api.PickupWaiting {
+			t.Fatalf("in ready impl-1's item is %+v; want waiting", it)
+		}
+		x.w.Clock.Idle(time.Minute)
+		x.impl.Call("ticket.transition", apitest.P{"key": x.key}, body{"expected_version": x.ticket().Version, "to": "in-review",
+			"summary": body{"expected_version": 1, "status": "Done before it was claimed; ready for review."}, "fields": body{"head_revision": "a1b2c3d", "verification": []any{body{"check": "unit tests", "result": "pass", "evidence": "run 12"}}}}).
+			WantSuccess(t)
+		x.sweepAfter(time.Minute)
+		if it, ok := x.inbox(x.impl)[id]; ok {
+			t.Fatalf("in review impl-1 has item %+v; its own review gets none", it)
+		}
+		x.sweepAfter(2 * time.Hour)
+		if got := x.ticket().Assignees; !slices.Equal(got, []string{"impl-1"}) {
+			t.Fatalf("assignees %v; want impl-1 still", got)
+		}
+	})
+}
