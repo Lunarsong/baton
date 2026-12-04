@@ -237,6 +237,17 @@ func TestReleaseUnassigns(t *testing.T) {
 		move(t, lead, made.Ticket.Key, made.Ticket.Version, "ready")
 		take(a, made.Ticket.Key, nil).WantSuccess(t)
 		after("assigned at its creation", made.Ticket.Key, stop(made.Ticket.Key), "ready", "impl-1")
+
+		// A person's release keeps the person its own claim assigned.
+		mine := ready(8)
+		take(lead, mine, nil).WantSuccess(t)
+		if v := stateOf(t, lead, mine); v.State == "ready" {
+			move(t, lead, mine, v.Version, "in-progress")
+		}
+		lead.Call("handoff.write", apitest.P{"key": mine}, body{"idempotency_key": mine + "-ho", "stopped_at": "Stopped.", "release": true}).WantSuccess(t)
+		if got := stateOf(t, lead, mine); got.State != "ready" || len(got.Assignees) != 1 {
+			t.Errorf("a person's release: %s in %s assigned %v; want ready, still assigned", mine, got.State, got.Assignees)
+		}
 		w.Check(t)
 
 		// A redacted change after the claim's assignment may have assigned
