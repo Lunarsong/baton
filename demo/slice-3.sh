@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # The slice 3 demo (slice 3 plan, section 8): claims with 60-second leases.
-# box-a and box-b race for PA-7, one winner a round; box-b can neither
+# box-a and box-b race for PA-7, one winner a round, whose claim takes it
+# into in-progress and whose hand-off with release sends it back to ready
+# (the Basic workflow's claim_moves and release_moves_back); box-b can neither
 # renew box-a's claim nor take it over while box-a is healthy; box-a
 # records progress and a checkpoint, and its renewal loop is killed; past
 # the lease the reaper expires the claim once, at expires_at, which sends
@@ -490,8 +492,11 @@ for round in $(seq 1 20); do
   done
   [ -n "$winner" ] || fail "round $round: neither box claimed PA-7"
   if [ "$winner" = box-a ]; then wins_a=$((wins_a + 1)); else wins_b=$((wins_b + 1)); fi
-  call "$winner" claim.release key=PA-7 "{\"idempotency_key\":\"PA-7:3:race:$round:release\"}"
-  want_rc 0 "round $round: $winner releases PA-7"
+  # The claim took PA-7 into in-progress, an active state, so the winner
+  # releases it with a hand-off, which sends PA-7 back to ready.
+  [ "$(jq -r '.moved_to' "$tmp/race-$winner.out")" = in-progress ] || fail "round $round: $winner's claim did not move PA-7 into in-progress: $(cat "$tmp/race-$winner.out")"
+  call "$winner" handoff.write key=PA-7 "{\"idempotency_key\":\"PA-7:3:race:$round:release\",\"stopped_at\":\"Round $round of the race: nothing changed.\",\"release\":true}"
+  want_rc 0 "round $round: $winner hands off PA-7 with release"
 done
 taken=$(events_of claim.taken "$before")
 released=$(events_of claim.released "$before")
@@ -500,7 +505,10 @@ held=$(sql "SELECT COUNT(*) FROM claim WHERE state = 'active'" | tr -d ' ')
 [ "$held" = 0 ] || fail "$held active claims after the race, not 0"
 leases=$(sql "SELECT DISTINCT ttl_s FROM claim" | tr -d ' ')
 [ "$leases" = 60 ] || fail "the race's claims have leases of $leases s, not PA's 60"
-say "20 rounds: one winner each (box-a $wins_a, box-b $wins_b), the loser claim_held; 20 claim.taken, 20 claim.released"
+call box-b ticket.get key=PA-7
+want_rc 0 "PA-7 after the race"
+expect "$out" "PA-7 back in ready" '.ticket.state == "ready"'
+say "20 rounds: one winner each (box-a $wins_a, box-b $wins_b), the loser claim_held; each claim took PA-7 into in-progress and each hand-off with release sent it back to ready; 20 claim.taken, 20 claim.released"
 
 # ---------------------------------------------------------------------------
 step=2
@@ -624,12 +632,16 @@ call box-b handoff.write key=PA-8 '{"idempotency_key":"PA-8:3:handoff","stopped_
 want_rc 0 "box-b's hand-off of PA-8"
 call box-b claim.release key=PA-8 '{"idempotency_key":"PA-8:3:release"}'
 want_rc 0 "box-b releases PA-8, unparked"
+expect "$out" "the release sent PA-8 back to ready" '.moved_to == "ready"'
+call box-c ticket.get key=PA-8
+want_rc 0 "PA-8 after the release"
+expect "$out" "PA-8 in ready, impl-1 no longer its assignee" '.ticket.state == "ready" and ((.ticket.assignees // []) | index("impl-1") == null)'
 call box-c ticket.list ws=PA ready_for=me
 want_rc 0 "impl-2's ready_for=me"
 expect "$out" "PA-8 ready for impl-2" '[.tickets[] | .key] | index("PA-8") != null'
 call box-c claim.take key=PA-8 '{"idempotency_key":"PA-8:3:claim:impl-2"}'
 want_rc 0 "impl-2 claims PA-8"
-say "impl-1 released PA-8 unparked; impl-2 found it in ready_for=me and claimed it"
+say "impl-1 released PA-8 unparked, which sent it back to ready and dropped impl-1, assigned by its own claim; impl-2 found it in ready_for=me and claimed it"
 
 # ---------------------------------------------------------------------------
 step=8

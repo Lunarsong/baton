@@ -7,7 +7,8 @@
 # not_duplicate_of without because and is refused again, then with
 # because, and files it, and lead hears it in FYI; rev-1 reads
 # ticket.similar for it, with its whys, and dismisses the pair; impl-1
-# hands off the burst's ticket touching checkout/totals.go, and its
+# claims the burst's ticket, which the claim takes into in-progress, and
+# hands it off back to ready, touching checkout/totals.go, and its
 # related_open lists the ticket filed on that path, which impl-1 links
 # fixed-by the burst's; the burst's ticket reaches done and lead closes
 # the fixed one from Check; impl-1 merges a ticket holding waits, a
@@ -514,6 +515,7 @@ say "rev-1's ticket.similar for $distinct lists $fixed, why $whys; rev-1 dismiss
 step=4
 call box-1 claim.take "key=$burst_key" "$(jq -nc --arg k "$(ikey claim)" '{idempotency_key:$k}')"
 want_rc 0 "impl-1 claims $burst_key"
+expect "$out" "the claim took $burst_key into in-progress" '.moved_to == "in-progress"'
 call box-1 handoff.write "key=$burst_key" "$(jq -nc --arg k "$(ikey handoff)" \
   '{idempotency_key:$k,stopped_at:"The gift card applies once; each line rounds before the discount codes.",
     work:{head:"9C41E7A0",paths:["checkout/totals.go","checkout/round.go"]},release:true}')"
@@ -522,7 +524,12 @@ expect "$out" "the hand-off's related_open lists $fixed" '[.related_open.rows[].
 call box-1 link.add "key=$fixed" "$(jq -nc --arg k "$(ikey link)" --arg t "$burst_key" \
   '{idempotency_key:$k,kind:"fixed-by",target:$t,reason:"Rounding each line before the discount also fixes the cent on two codes."}')"
 want_rc 0 "impl-1 links $fixed fixed-by $burst_key"
-for to in ready in-progress in-review awaiting-approval approved done; do
+# The hand-off's release sent the ticket back to ready, so lead's moves
+# start there.
+call box-1 ticket.get "key=$burst_key"
+want_rc 0 "impl-1 reads $burst_key"
+expect "$out" "$burst_key back in ready after the release" '.ticket.state == "ready"'
+for to in in-progress in-review awaiting-approval approved done; do
   case "$to" in
     in-review) f='{"head_revision":"9c41e7a0","verification":[{"check":"unit tests","result":"pass","evidence":"run 12"}]}' ;;
     done) f='{"merged_revision":"d4e5f6a7"}' ;;
@@ -535,7 +542,7 @@ expect "$check" "lead's Check" 'length == 1 and .[0].ticket == $f and .[0].what 
   --arg f "$fixed" --arg x "$burst_key"
 move "$fixed" wont-fix "$(jq -nc --arg x "$burst_key" '{wont_fix_reason:("Fixed by " + $x)}')"
 expect "$(rows lead check fixed_by)" "lead's Check after the close" 'length == 0'
-say "impl-1's hand-off of $burst_key on checkout/totals.go: related_open lists $fixed, linked fixed-by; $burst_key done, lead's Check row \"$(jq -r '.[0].what' <<<"$check")\", then cleared by the close"
+say "impl-1's claim took $burst_key into in-progress and its hand-off on checkout/totals.go released it back to ready: related_open lists $fixed, linked fixed-by; $burst_key done, lead's Check row \"$(jq -r '.[0].what' <<<"$check")\", then cleared by the close"
 
 # ---------------------------------------------------------------------------
 step=5
