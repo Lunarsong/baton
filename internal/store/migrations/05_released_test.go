@@ -98,10 +98,11 @@ var released = map[string]string{
 	"12005_actor_fold_steps.sql":          "4ad8f2ee5e51e9189b6255c99197d1b656030250a81941ff0721981644aabf5b",
 	"12006_wait_satisfied_by.sql":         "d6212a1857406901f667265036f5cad8bc1e555cce7f6ad6fc4fe48fdca46ed9",
 	"12007_finished_read.sql":             "2f837115d6876c287787217347264cd7ab9373affb3b7fb6ce0ddd87b6ece421",
+	"12008_said_done_read.sql":            "addc798c2a8c59d52a20496a65a3b9cce94bbcfac83b9a0040f604efd11a7bbd",
 }
 
 // lastReleased is the highest released migration number.
-const lastReleased = 12007
+const lastReleased = 12008
 
 // versions lists every migration's number: the SQL files and the Go
 // migrations, which goose runs in number order.
