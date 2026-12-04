@@ -220,6 +220,36 @@ func TestReleaseUnassigns(t *testing.T) {
 		w.EditConfig(t, apitest.PA, func(cfg map[string]any) { cfg["release_moves_back"] = true })
 		take(a, earlier, nil).WantSuccess(t)
 		after("an earlier claim of its own assigned it", earlier, stop(earlier), "ready")
+
+		// handoff.write with release ends the claim by the same release.
+		handed := ready(6)
+		take(a, handed, nil).WantSuccess(t)
+		a.Call("handoff.write", apitest.P{"key": handed}, body{"idempotency_key": handed + "-ho-release", "stopped_at": "Stopped for the day.",
+			"release": true}).WantSuccess(t)
+		if got := stateOf(t, a, handed); got.State != "ready" || len(got.Assignees) != 0 {
+			t.Errorf("handoff.write with release: %s in %s assigned %v; want ready assigned []", handed, got.State, got.Assignees)
+		}
+
+		// Assigned at its creation, by a person: the release keeps it.
+		var made api.TicketCreateOut
+		lead.Call("ticket.create", apitest.P{"ws": apitest.PA}, body{"idempotency_key": "claim-test-created", "title": "Assigned at creation",
+			"summary": body{"goal": "A ticket to claim."}, "assignees": []string{"impl-1"}}).WantSuccess(t).JSON(t, &made)
+		move(t, lead, made.Ticket.Key, made.Ticket.Version, "ready")
+		take(a, made.Ticket.Key, nil).WantSuccess(t)
+		after("assigned at its creation", made.Ticket.Key, stop(made.Ticket.Key), "ready", "impl-1")
 		w.Check(t)
+
+		// A redacted change after the claim's assignment may have assigned
+		// it again: the release keeps it. (After Check: the redaction is
+		// raw, so no redaction.applied names it.)
+		hidden := ready(7)
+		take(a, hidden, nil).WantSuccess(t)
+		lead.Call("ticket.update", apitest.P{"key": hidden}, body{"expected_version": stateOf(t, lead, hidden).Version, "title": "Retitled"}).WantSuccess(t)
+		ws := w.WS(apitest.PA)
+		if _, err := w.Store().W.ExecContext(context.Background(), `UPDATE event SET redacted = 1, payload = '{"at":1,"reason":"x","redacted_by":"lead"}'
+			WHERE workspace_id = ? AND seq = (SELECT MAX(seq) FROM event WHERE workspace_id = ? AND type = 'ticket.updated')`, ws, ws); err != nil {
+			t.Fatal(err)
+		}
+		after("a redacted change after its claim's", hidden, stop(hidden), "ready", "impl-1")
 	})
 }

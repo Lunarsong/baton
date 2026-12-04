@@ -91,12 +91,22 @@ func TestSuggestEligible(t *testing.T) {
 		w.agents["impl-1"].Call("claim.release", apitest.P{"key": other}, body{}).WantSuccess(t)
 		w.want("its claim released", w.suggest(w.lead, next.suggestion()).AssignedView, "impl-1", api.AssignSimilar, "")
 
-		// Five open tickets assigned to it.
-		for i := range 5 {
+		// Five open tickets assigned to it. The fifth its own claim assigned
+		// stops counting when its release moves it back to Ready (R483).
+		w.w.FlowMovesOn(t, apitest.PA)
+		for i := range 6 {
 			f := filing{Title: "Receipt footer typo " + strings.Repeat("x", i+1), Type: "task", Goal: "The footer reads right."}
-			f.Assignees = []string{"impl-1"}
-			// In Ready, as a ticket filed with assign auto is.
-			w.exec("UPDATE ticket SET state = 'ready' WHERE workspace_id = ? AND number = ?", w.w.WS(apitest.PA), number(t, w.file(f)))
+			if i != 4 {
+				f.Assignees = []string{"impl-1"}
+				// In Ready, as a ticket filed with assign auto is.
+				w.exec("UPDATE ticket SET state = 'ready' WHERE workspace_id = ? AND number = ?", w.w.WS(apitest.PA), number(t, w.file(f)))
+				continue
+			}
+			key, impl := w.file(f), w.agents["impl-1"]
+			w.lead.Call("ticket.transition", apitest.P{"key": key}, body{"expected_version": 1, "to": "ready"}).WantSuccess(t)
+			impl.Call("claim.take", apitest.P{"key": key}, body{}).WantSuccess(t)
+			impl.Call("handoff.write", apitest.P{"key": key}, body{"idempotency_key": key + "-ho", "stopped_at": "Stopped.", "release": true}).WantSuccess(t)
+			w.want("its claim's ticket released", w.suggest(w.lead, next.suggestion()).AssignedView, "impl-1", api.AssignSimilar, "")
 		}
 		w.want("five open tickets", w.suggest(w.lead, next.suggestion()).AssignedView, "", api.AssignBusy, api.AssignDetailOpen)
 
