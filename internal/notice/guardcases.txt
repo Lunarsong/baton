@@ -34,3 +34,7 @@ fail sqlite remap_claim ./internal/notice TestRemapKeepsClaim
 fail postgres remap_claim ./internal/notice TestRemapKeepsClaim
 fail sqlite review_hold_notice ./internal/notice TestReviewHoldNotice
 fail postgres review_hold_notice ./internal/notice TestReviewHoldNotice
+
+# A lapsed hold is not told to move or release (F3).
+fail sqlite behind_lapsed ./internal/notice TestBehindNotForLapsedHold
+fail postgres behind_lapsed ./internal/notice TestBehindNotForLapsedHold
