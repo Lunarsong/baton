@@ -63,7 +63,6 @@ export function HoldLine(p: HoldLineProps) {
   const c = claim.data
   if (!c) return null
   const live = c.active ?? undefined
-  if (!live && !showsUnheldLine(p.t.category)) return null
   const mine = !!live && live.actor === p.me && !!live.human
   // An agent holder's tag beside its name, with its responsible human (R367).
   const agent = !!live && !live.human && (!!live.responsible || p.members.find((m) => m.handle === live.actor)?.kind === 'agent')
@@ -76,60 +75,68 @@ export function HoldLine(p: HoldLineProps) {
     const ws = p.t.key.slice(0, p.t.key.lastIndexOf('-'))
     invalidate(`board.get:${ws}`)
   }
+  const dialog = act && <ClaimDialog act={act} p={p} c={c} names={names} onDone={done} onCancel={() => setAct(undefined)} onReread={() => claim.reload()} />
+  // A release moves the ticket back to Ready (BAT-D50 B), where nobody
+  // holding it shows no line; a dialog the person has open stays, with
+  // what they typed, and says the claim changed. The dialog keeps its
+  // place after the line whether the line shows or not, so React keeps it.
+  const shows = !!live || showsUnheldLine(p.t.category)
   return (
     <>
-      <div className={[s.line, !live && s.unheld, health?.missed && s.warn].filter(Boolean).join(' ')} role="group" aria-label="Claim" data-testid="hold-line">
-        {live ? (
-          <>
-            <span className={s.holder}>
-              <Claim size={16} aria-hidden="true" />
-              <span data-testid="hold-holder">
-                {mine ? 'You hold it' : `Held by ${live.actor}`} {agent && <AgentTag className={s.agentTag} testid="hold-agent-tag">{agentTag(live.responsible ? [live.responsible] : [])}</AgentTag>}
-                {agent && ' '}
-                {live.host_label || live.human ? <span className={s.at}>· {live.host_label || 'web'}</span> : null}
+      {shows && (
+        <div className={[s.line, !live && s.unheld, health?.missed && s.warn].filter(Boolean).join(' ')} role="group" aria-label="Claim" data-testid="hold-line">
+          {live ? (
+            <>
+              <span className={s.holder}>
+                <Claim size={16} aria-hidden="true" />
+                <span data-testid="hold-holder">
+                  {mine ? 'You hold it' : `Held by ${live.actor}`} {agent && <AgentTag className={s.agentTag} testid="hold-agent-tag">{agentTag(live.responsible ? [live.responsible] : [])}</AgentTag>}
+                  {agent && ' '}
+                  {live.host_label || live.human ? <span className={s.at}>· {live.host_label || 'web'}</span> : null}
+                </span>
               </span>
-            </span>
-            {live.expires_at ? <LeaseRing expiresAt={live.expires_at} leaseS={leaseLength(live, p.timings)} notRenewing={health?.missed} now={p.now} long /> : null}
-            <span className={s.meta}>{heldMeta(live, mine, p.now)}</span>
-            {p.canWrite && (
-              <span className={s.acts}>
-                {mine ? (
-                  <Button size="sm" icon={<Unclaim size={14} />} aria-haspopup="dialog" onClick={() => setAct('release')} data-testid="hold-release">
-                    Release…
+              {live.expires_at ? <LeaseRing expiresAt={live.expires_at} leaseS={leaseLength(live, p.timings)} notRenewing={health?.missed} now={p.now} long /> : null}
+              <span className={s.meta}>{heldMeta(live, mine, p.now)}</span>
+              {p.canWrite && (
+                <span className={s.acts}>
+                  {mine ? (
+                    <Button size="sm" icon={<Unclaim size={14} />} aria-haspopup="dialog" onClick={() => setAct('release')} data-testid="hold-release">
+                      Release…
+                    </Button>
+                  ) : (
+                    <>
+                      <Button size="sm" icon={<Swap size={14} />} aria-haspopup="dialog" onClick={() => setAct('takeover')} data-testid="hold-takeover">
+                        Take over…
+                      </Button>
+                      <Button size="sm" variant="ghost" data-tone="danger" className={s.breakClaim} icon={<Ban size={14} />} aria-haspopup="dialog" onClick={() => setAct('break')} data-testid="hold-break">
+                        Break claim…
+                      </Button>
+                    </>
+                  )}
+                </span>
+              )}
+            </>
+          ) : (
+            <>
+              <span className={s.holder}>
+                <Unclaim size={16} aria-hidden="true" />
+                <span data-testid="hold-holder">Nobody holds it</span>
+              </span>
+              <span className={s.meta} data-testid="hold-unheld-meta">
+                {unheldMeta(p.t.category, p.cur?.waits?.count ?? 0, names, c.last, p.now, handedOffWaiting(p.t.category, c.last, p.t.state_entered_at))}
+              </span>
+              {p.canWrite && p.t.category !== 'done' && p.t.category !== 'closed' && (
+                <span className={s.acts}>
+                  <Button size="sm" icon={<Claim size={14} />} aria-haspopup="dialog" onClick={() => setAct('claim')} data-testid="hold-claim">
+                    Claim…
                   </Button>
-                ) : (
-                  <>
-                    <Button size="sm" icon={<Swap size={14} />} aria-haspopup="dialog" onClick={() => setAct('takeover')} data-testid="hold-takeover">
-                      Take over…
-                    </Button>
-                    <Button size="sm" variant="ghost" data-tone="danger" className={s.breakClaim} icon={<Ban size={14} />} aria-haspopup="dialog" onClick={() => setAct('break')} data-testid="hold-break">
-                      Break claim…
-                    </Button>
-                  </>
-                )}
-              </span>
-            )}
-          </>
-        ) : (
-          <>
-            <span className={s.holder}>
-              <Unclaim size={16} aria-hidden="true" />
-              <span data-testid="hold-holder">Nobody holds it</span>
-            </span>
-            <span className={s.meta} data-testid="hold-unheld-meta">
-              {unheldMeta(p.t.category, p.cur?.waits?.count ?? 0, names, c.last, p.now, handedOffWaiting(p.t.category, c.last, p.t.state_entered_at))}
-            </span>
-            {p.canWrite && p.t.category !== 'done' && p.t.category !== 'closed' && (
-              <span className={s.acts}>
-                <Button size="sm" icon={<Claim size={14} />} aria-haspopup="dialog" onClick={() => setAct('claim')} data-testid="hold-claim">
-                  Claim…
-                </Button>
-              </span>
-            )}
-          </>
-        )}
-      </div>
-      {act && <ClaimDialog act={act} p={p} c={c} names={names} onDone={done} onCancel={() => setAct(undefined)} onReread={() => claim.reload()} />}
+                </span>
+              )}
+            </>
+          )}
+        </div>
+      )}
+      {dialog}
     </>
   )
 }

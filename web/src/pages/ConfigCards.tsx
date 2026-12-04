@@ -444,6 +444,11 @@ const ABSENT: Readonly<Record<string, unknown>> = {
   assign_on_claim: true,
   agents_may_shape: false,
   agent_checks: 'warn',
+  flow_checks: 'warn',
+  claim_moves: false,
+  release_moves_back: false,
+  'behind_check_after_h.not_moved': 24,
+  done_words: [],
   agent_rules: '',
   default_role: DEFAULT_ROLE,
   arc_finished: 'free',
@@ -1248,6 +1253,137 @@ function AgentsForm(f: FormProps) {
       </div>
       {/* Shape this is found by the arc workflow's state names idea and to-shape. */}
       <FloorLine lines={f.shape.length ? ['The project workflow has no move from idea to to-shape, the one move this switch opens to agents, so it opens none.'] : undefined} testid="cfg-shape-missing" />
+      <FlowRows {...f} />
+    </>
+  )
+}
+
+type Flow = 'warn' | 'off'
+const FLOW_TEXT: Readonly<Record<Flow, string>> = {
+  warn: 'An agent’s note, summary edit or picture on a ticket it has not claimed, in Backlog or Ready, is kept with a warning that tells it to claim the ticket if it is working on it; a note or hand-off that says the work is done on a ticket not yet in review is kept with a warning that names the move to review. Answers, questions, decisions and notes that mention someone pass quietly.',
+  off: 'Agents get neither warning, and no ticket reads Not moved for either.',
+}
+/** Baton's own words that say work is done, as the server's DoneWordsSeed. */
+const DONE_WORDS_SEED = 'installed, merged, fixed in, shipped, deployed'
+/** Hours as a field shows them; '' when absent. */
+const hoursOf = (h: number | undefined) => (h === undefined ? '' : String(h))
+/** A whole number of hours from 1 to 720, undefined when empty, NaN otherwise. */
+function parseWholeHours(text: string): number | undefined {
+  const t = text.trim()
+  if (!t) return undefined
+  const n = /^\d+$/.test(t) ? Number(t) : NaN
+  return n >= 1 && n <= 720 ? n : NaN
+}
+
+/**
+ * How agents move tickets (BAT-D50 B): the flow checks, claim moves,
+ * release moves back, the hours before a Not moved ticket's Check row and
+ * the workspace's own done words. An admin edits them; a member reads them.
+ */
+function FlowRows(f: FormProps) {
+  const flow: Flow = f.draft.flow_checks ?? 'warn'
+  const claim = f.draft.claim_moves === true
+  const release = f.draft.release_moves_back === true
+  const after = f.draft.behind_check_after_h
+  const [notMoved, setNotMoved] = useState(hoursOf(after?.not_moved))
+  const [saidDone, setSaidDone] = useState(hoursOf(after?.said_done))
+  const [words, setWords] = useState((f.draft.done_words ?? []).join(', '))
+  const bad = [notMoved, saidDone].some((t) => Number.isNaN(parseWholeHours(t)))
+  const { setBad } = f
+  useEffect(() => setBad('behind_check_after_h', bad), [bad, setBad])
+  function hours(key: 'not_moved' | 'said_done', text: string) {
+    ;(key === 'not_moved' ? setNotMoved : setSaidDone)(text)
+    const n = parseWholeHours(text)
+    if (Number.isNaN(n)) return
+    const next = { ...f.draft.behind_check_after_h, [key]: n }
+    if (n === undefined) delete next[key]
+    f.setDraft({ ...f.draft, behind_check_after_h: Object.keys(next).length ? next : undefined })
+  }
+  function doneWords(text: string) {
+    setWords(text)
+    const list = text
+      .split(',')
+      .map((w) => w.trim())
+      .filter(Boolean)
+    f.setDraft({ ...f.draft, done_words: list.length ? list : undefined })
+  }
+  // absent is what an empty box reads as: undefined is off, no Check row.
+  const hourRow = (key: 'not_moved' | 'said_done', label: string, text: string, absent: number | undefined, hint: string) => {
+    const id = `cfg-check-after-${key.replace('_', '-')}`
+    const err = keyErr(f.problems, `behind_check_after_h.${key}`) ?? (Number.isNaN(parseWholeHours(text)) ? 'A whole number of hours, from 1 to 720.' : undefined)
+    const was = f.read.behind_check_after_h?.[key] ?? absent
+    const now = parseWholeHours(text) ?? absent
+    return (
+      <div className={cx(s.row, now !== was && s.changed, err && s.bad)}>
+        <label className={s.l} htmlFor={id}>
+          {label}
+        </label>
+        <span className={s.c}>
+          <input id={id} className={cx(s.input, err && s.inputBad)} inputMode="numeric" placeholder={absent === undefined ? 'Off' : String(absent)} value={text} readOnly={f.ro} aria-invalid={err ? true : undefined} aria-describedby={`${id}-hint`} onChange={(e) => hours(key, e.target.value)} data-testid={id} />
+          {now !== was && !Number.isNaN(now) && <span className={s.was}>was: {was ?? 'off'}</span>}
+        </span>
+        <span className={err ? s.err : s.hint} id={`${id}-hint`}>
+          {err ?? hint}
+        </span>
+      </div>
+    )
+  }
+  const wordsErr = keyErr(f.problems, 'done_words')
+  return (
+    <>
+      <Select
+        label="Flow checks"
+        name="flow_checks"
+        value={flow}
+        onChange={(e) => f.setDraft({ ...f.draft, flow_checks: e.target.value === (f.read.flow_checks ?? 'warn') ? f.read.flow_checks : (e.target.value as Flow) })}
+        disabled={f.ro}
+        options={[
+          { value: 'warn', label: 'Warn' },
+          { value: 'off', label: 'Off' },
+        ]}
+        hint={keyErr(f.problems, 'flow_checks') ?? FLOW_TEXT[flow]}
+        data-testid="flow-checks"
+      />
+      <div className={s.rows}>
+        {/* Both are off when absent, so switching one back off over an absent value writes nothing. */}
+        <SwitchRow
+          ws={f.ws}
+          id="claim-moves"
+          label="Claim moves"
+          on={claim}
+          changed={claim !== (f.read.claim_moves === true)}
+          onText="An agent’s claim on a ticket in Backlog or Ready moves it into In progress, through Ready from Backlog, when the claim names no move; a move the workflow refuses is left out and the claim kept, with a warning saying why."
+          offText="A claim moves nothing unless it names a move; the agent moves the ticket itself."
+          err={keyErr(f.problems, 'claim_moves')}
+          ro={f.ro}
+          onToggle={() => f.setDraft({ ...f.draft, claim_moves: !claim ? true : f.read.claim_moves === undefined ? undefined : false })}
+        />
+        <SwitchRow
+          ws={f.ws}
+          id="release-moves-back"
+          label="Release moves back"
+          on={release}
+          changed={release !== (f.read.release_moves_back === true)}
+          onText="An agent’s release from In progress, after its hand-off, moves the ticket back to Ready by a move the agent may take, as a lapsed claim does, and the agent stops being its assignee when its own claim assigned it."
+          offText="A release leaves the ticket where it is, with a warning to the agent when it is still in progress."
+          err={keyErr(f.problems, 'release_moves_back')}
+          ro={f.ro}
+          onToggle={() => f.setDraft({ ...f.draft, release_moves_back: !release ? true : f.read.release_moves_back === undefined ? undefined : false })}
+        />
+        {hourRow('not_moved', 'Check after, Not moved (hours)', notMoved, 24, 'How long a ticket stays Not moved before the person responsible for its agent gets a Check row. 24 when empty.')}
+        {hourRow('said_done', 'Check after, said done (hours)', saidDone, undefined, 'How long a ticket its agent said is done stays out of review before that person gets a Check row with Move it… and Not done. Off when empty: the agent is still warned.')}
+        <div className={cx(s.row, words.trim() !== (f.read.done_words ?? []).join(', ') && s.changed, wordsErr && s.bad)}>
+          <label className={s.l} htmlFor="cfg-done-words">
+            Done words
+          </label>
+          <span className={s.c}>
+            <input id="cfg-done-words" className={cx(s.input, wordsErr && s.inputBad)} placeholder="released, in production" value={words} readOnly={f.ro} aria-invalid={wordsErr ? true : undefined} aria-describedby="cfg-done-words-hint" onChange={(e) => doneWords(e.target.value)} data-testid="cfg-done-words" />
+          </span>
+          <span className={wordsErr ? s.err : s.hint} id="cfg-done-words-hint">
+            {wordsErr ?? `The workspace’s own words that say work is done in an agent’s note or hand-off, separated by commas, at most 20; with Baton’s own: ${DONE_WORDS_SEED}.`}
+          </span>
+        </div>
+      </div>
     </>
   )
 }

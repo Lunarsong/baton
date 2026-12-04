@@ -118,6 +118,7 @@ func Validate(cfg Config) []problem.Violation {
 		}
 	}
 	validateApproveByReview(cfg, v)
+	validateFlow(cfg, v)
 	if cfg.AgentChecks != "" && cfg.AgentChecks != "warn" && cfg.AgentChecks != "refuse" {
 		v.add("agent_checks", fmt.Sprintf("agent_checks %q is not warn or refuse", cfg.AgentChecks))
 	}

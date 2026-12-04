@@ -80,6 +80,10 @@ func SessionActor(ctx context.Context, q store.Queryer, s SessionRef) (*core.Act
 			if err := unmarshal(scopes, &a.Scopes); err != nil {
 				return nil, fmt.Errorf("credential %s scopes: %w", sess.CredentialID, err)
 			}
+			if a.Scopes == nil {
+				// A stored null holds no scope, as the identifier reads it.
+				a.Scopes = []string{}
+			}
 		}
 	}
 	for id := range sess.ActingRoles {

@@ -101,16 +101,21 @@ func Basic() Config {
 			"wont_fix_reason":  {Type: FieldText, Max: ReasonMax, WritableBy: WritableByHuman},
 			"approval_comment": {Type: FieldText, Max: 2000, WritableBy: WritableByHuman},
 		},
-		Types:           []string{"task", "bug"},
-		Priorities:      []string{"urgent", "high", "normal", "low"},
-		Labels:          []string{},
-		HumanOnlyFields: []string{"priority"},
-		Limits:          &Limits{Workspace: BasicClaimLimit},
-		Severities:      append([]string(nil), DefaultSeverities...),
-		Grants:          &Grants{},
-		AgentRules:      SeedAgentRules,
-		DefaultRole:     DefaultRoleSeed,
+		Types:            []string{"task", "bug"},
+		Priorities:       []string{"urgent", "high", "normal", "low"},
+		Labels:           []string{},
+		HumanOnlyFields:  []string{"priority"},
+		Limits:           &Limits{Workspace: BasicClaimLimit},
+		Severities:       append([]string(nil), DefaultSeverities...),
+		Grants:           &Grants{},
+		AgentRules:       SeedAgentRules,
+		DefaultRole:      DefaultRoleSeed,
+		ClaimMoves:       on(),
+		ReleaseMovesBack: on(),
 	}
 }
 
 func waits() []string { return append([]string(nil), waitsStopWork...) }
+
+// on is a setting turned on.
+func on() *bool { t := true; return &t }

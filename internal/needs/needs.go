@@ -66,6 +66,7 @@ func Module() deps.Module {
 			core.BindRead(r, "needs.get", needsGet)
 			core.BindRead(r, "read_marker.set", setMarker)
 			core.BindRead(r, "finished.dismiss", dismissFinished)
+			core.BindRead(r, "said_done.dismiss", dismissSaidDone)
 			core.BindWrite(r, "fyi.read", fyiRead)
 			core.BindRead(r, "notification.list", notificationList)
 		}}

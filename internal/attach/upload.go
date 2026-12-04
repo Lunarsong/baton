@@ -871,6 +871,9 @@ func (s *service) uploadHandler(d deps.Deps) core.Write[api.AttachmentUploadIn, 
 			if err != nil {
 				return nil, err
 			}
+			// An upload alone is never the agent's work on the ticket (BAT-D50
+			// B): a bare file is usually a decision's picture, and one
+			// attached to an entry rides with that entry's check.
 			return &api.AttachmentUploadOut{Attachment: a.Ack(), EventSeq: a.Seq}, nil
 		},
 	}

@@ -694,20 +694,38 @@ func ActingRoles(s string) (map[int64]string, error) {
 	return out, nil
 }
 
+// stringList reads a credential's scopes list. An empty value or a JSON null
+// is an empty list, never nil: a token's nil Scopes would hold every scope
+// (core's scopeRefusal), so a stored null holds none (BAT-250).
 func stringList(s string) ([]string, error) {
 	out := []string{}
 	if s == "" {
 		return out, nil
 	}
-	return out, json.Unmarshal([]byte(s), &out)
+	if err := json.Unmarshal([]byte(s), &out); err != nil {
+		return nil, err
+	}
+	if out == nil {
+		out = []string{}
+	}
+	return out, nil
 }
 
+// idList reads a credential's workspace list. An empty value or a JSON null
+// is an empty list, never nil: a token's nil Workspaces would reach every
+// workspace (core's tokenAllows), so a stored null reaches none (BAT-250).
 func idList(s string) ([]int64, error) {
 	out := []int64{}
 	if s == "" {
 		return out, nil
 	}
-	return out, json.Unmarshal([]byte(s), &out)
+	if err := json.Unmarshal([]byte(s), &out); err != nil {
+		return nil, err
+	}
+	if out == nil {
+		out = []int64{}
+	}
+	return out, nil
 }
 
 func safeMethod(m string) bool { return m == "GET" || m == "HEAD" }

@@ -115,6 +115,12 @@ describe('call retries a busy read (ui_busy_retry)', () => {
     expect(err.problem.detail).toBe('Baton is slow because this computer is busy. It tried again three times.')
     expect(err.problem.fix).toBe('Try again in a moment.')
   })
+  it('leaves a read that keeps its own schedule (once: the Dashboard’s automatic reads) to it', async () => {
+    const { seen, client } = busyServer(-1)
+    const err = await call(() => client.GET('/v1/workspaces'), { once: true }).catch((e) => e)
+    expect(err).toBeInstanceOf(ApiError)
+    expect(seen).toHaveLength(1)
+  })
   it('never sends a write again without the person', async () => {
     const { seen, client } = busyServer(-1)
     const err = (await call(() => client.POST('/v1/workspaces/{ws}/tickets', { params: { path: { ws: 'PA' } }, body: { title: 'Checkout flow' } })).catch((e) => e)) as ApiError

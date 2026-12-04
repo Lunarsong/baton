@@ -692,7 +692,9 @@ export function refusedWords(r: CheckRow, stateName: (key: string) => string = (
             ? `Not moved: ${w.full}`
             : r.code === 'working_unmoved' || handoff
               ? 'Not moved for a day'
-              : `Not moved for a day: ${w.full}`
+              : r.code === 'done_unmoved'
+                ? SAID_DONE_WHY
+                : `Not moved for a day: ${w.full}`
       // A ticket stale too has this one row (R403): both reasons, and what a person can do about nobody working on it.
       const stale = !!r.stale_at && !staleFoldGuard.off()
       return {
@@ -733,6 +735,10 @@ export function arcStepsMeta(r: CheckRow, label: (state: string) => string, me?:
   return [r.title, r.state ? label(r.state) : undefined, who].filter((x): x is string => !!x)
 }
 
+// A said-done row falls due after behind_check_after_h.said_done (no row
+// while it is unset), so its why never says "for a day" (BAT-251).
+const SAID_DONE_WHY = "Said it's done, not moved since"
+
 /**
  * A Check group's line (R403): one agent's tickets in one situation, said
  * of them all, as a row of one says it of its ticket. A hand-off's: "impl-1
@@ -770,7 +776,14 @@ export function groupWords(r: CheckRow): { title: string; why: string; where: st
     claimed_unmoved: `holds ${n} but has not moved them`,
     items_untouched: `has not touched the items of ${n}`,
   }
-  const why = r.code === 'working_unmoved' ? 'Not moved for a day' : r.code === 'claimed_unmoved' ? `Not moved: ${w.full}` : `Not moved for a day: ${w.full}`
+  const why =
+    r.code === 'working_unmoved'
+      ? 'Not moved for a day'
+      : r.code === 'claimed_unmoved'
+        ? `Not moved: ${w.full}`
+        : r.code === 'done_unmoved'
+          ? SAID_DONE_WHY
+          : `Not moved for a day: ${w.full}`
   // Every one stale too: both reasons, and what a person can do about nobody working on them.
   const stale = !!r.stale_at
   return {

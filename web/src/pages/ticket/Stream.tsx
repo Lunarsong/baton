@@ -787,6 +787,11 @@ export function EntryCard(p: CardProps) {
             </span>
           )}
           <StateBadge row={r} testid="entry-state" />
+          {r.verdict && (
+            <Badge tone={r.verdict === 'READY' ? 'success' : 'danger'} testid="entry-verdict">
+              {r.verdict === 'READY' ? 'Ready' : 'Not ready'}
+            </Badge>
+          )}
           {r.severity && <Badge testid="entry-severity">{r.severity}</Badge>}
           {r.confidence && <Badge tone={r.confidence === 'verified' ? 'success' : 'neutral'}>{r.confidence}</Badge>}
         </span>

@@ -126,6 +126,7 @@ var Exempt = map[string]string{
 	"instance.*":                 "the instance's hashes and versions",
 	"read_marker.*":              "bookkeeping of what a person has read",
 	"finished_read.*":            "bookkeeping of the Finished rows a person dismissed",
+	"said_done_read.*":           "bookkeeping of the said-done rows a person answered Not done",
 	"entry_mention.*":            "ids: an entry and a member it mentions, never text",
 	"agent_check.*":              "an agent check kept: the agent's id, the warning's code and the object by id, never text",
 	"session_seq.*":              "bookkeeping of what a session's digest delivered",

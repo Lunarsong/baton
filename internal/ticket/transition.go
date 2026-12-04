@@ -446,6 +446,14 @@ func transitionWith(settled *int64, related bool) core.Write[api.TicketTransitio
 			if rv := t.byReview; rv != nil {
 				pl.Via, pl.Review, pl.Reviewer, pl.SettingVersion = ViaApproveByReview, rv.review, &rv.reviewer, rv.settingVer
 			}
+			// A release's move back drops the agent its own claim assigned
+			// (R483).
+			if t.unassign != nil {
+				pl.Unassigned = []assignee{*t.unassign}
+				if pl.Reason == "" {
+					pl.Reason = unassignReason(t.unassign)
+				}
+			}
 			sb, err := sendsBackReview(c, r.ID, r.State, b.To, t.sp.forType(r.Type))
 			pl.SendsBack = sb
 			if err != nil {
@@ -477,6 +485,9 @@ func transitionWith(settled *int64, related bool) core.Write[api.TicketTransitio
 				updated_seq = ?, version = ?, updated_at = ?, updated_by = ?, self_reviewed_seq = ?, `+unsummarised+`
 				WHERE workspace_id = ? AND id = ? AND version = ?`, args...)
 			if err := oneRow(res, err, key); err != nil {
+				return nil, err
+			}
+			if err := dropAssignee(c, r.ID, t.unassign); err != nil {
 				return nil, err
 			}
 			// An arc's plan sent back tells the holders of the work under

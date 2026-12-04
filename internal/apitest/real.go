@@ -56,7 +56,8 @@ func NewBare(t testing.TB, engine store.Engine, opts ...Option) *World {
 func (w *World) DataDir() string { return w.dataDir }
 
 // createWorkspaces makes PA and PB with workspace.create, lead their first
-// admin with role owner, and declares PA's labels with config.change.
+// admin with role owner, and with config.change declares PA's labels and
+// turns both workspaces' claim_moves and release_moves_back off.
 func (w *World) createWorkspaces() {
 	t := w.T
 	t.Helper()
@@ -81,14 +82,23 @@ func (w *World) createWorkspaces() {
 		w.skip = append(w.skip, "config")
 		return
 	}
-	var got struct {
-		ConfigVersion int64          `json:"config_version"`
-		Config        map[string]any `json:"config"`
+	// Both leave claim_moves and release_moves_back off (absent), as New's
+	// inserted workspaces do: a test that wants a claim or a release to
+	// move its ticket turns them on (FlowMovesOn).
+	for _, ws := range []string{PA, PB} {
+		var got struct {
+			ConfigVersion int64          `json:"config_version"`
+			Config        map[string]any `json:"config"`
+		}
+		w.lead.Call("config.get", P{"ws": ws}, nil).WantStatus(t, http.StatusOK).JSON(t, &got)
+		delete(got.Config, "claim_moves")
+		delete(got.Config, "release_moves_back")
+		if ws == PA {
+			got.Config["labels"] = []string{"checkout", "docs"}
+		}
+		w.lead.Call("config.change", P{"ws": ws}, map[string]any{"expected_version": got.ConfigVersion, "config": got.Config}).
+			WantStatus(t, http.StatusOK)
 	}
-	w.lead.Call("config.get", P{"ws": PA}, nil).WantStatus(t, http.StatusOK).JSON(t, &got)
-	got.Config["labels"] = []string{"checkout", "docs"}
-	w.lead.Call("config.change", P{"ws": PA}, map[string]any{"expected_version": got.ConfigVersion, "config": got.Config}).
-		WantStatus(t, http.StatusOK)
 }
 
 // Built reports whether a feature module binds the operation, rather than

@@ -303,7 +303,7 @@ export function OwedRowView({
   const leaving = !!opens && !!ip?.leaving.has(id)
   // Closed with a draft in it, the item stays, hidden, until the row opens again.
   const drafted = !!opens && !!ip?.drafts.has(id)
-  if (!asked && arcRowHref(r, arc)) return <ArcOwedRow r={r} arc={arc} now={now} testid={testid} fresh={fresh} />
+  if (!asked && arcRowHref(r, arc)) return <ArcOwedRow r={r} arc={arc} now={now} testid={testid} fresh={fresh} readOnly={readOnly} />
   return (
     <li className={s.row} hidden={leaving || undefined} data-testid={testid} data-kind={r.kind} data-section={r.section} data-ticket={r.ticket} data-object={r.object} data-fresh={fresh ? '' : undefined} data-open-id={opens ? id : undefined} data-open={isOpen ? '' : undefined}>
       {!asked && !readOnly && <RowPick r={r} />}
@@ -440,7 +440,7 @@ export function focusHead(focus: HeadFocus, body: components['schemas']['FocusCh
  * outcome to accept, or a focus proposal. Each opens its page in full, the
  * arc's or the proposal's; nothing is approved from the list.
  */
-function ArcOwedRow({ r, arc: isArc, now, testid, fresh }: { r: OwedRow; arc: boolean; now: number; testid: string; fresh?: boolean }) {
+function ArcOwedRow({ r, arc: isArc, now, testid, fresh, readOnly }: { r: OwedRow; arc: boolean; now: number; testid: string; fresh?: boolean; readOnly?: boolean }) {
   const cfg = useConfig(r.workspace).data
   const reason = focusReason(r)
   const arc = isArc && r.ticket ? r.ticket : undefined
@@ -464,6 +464,8 @@ function ArcOwedRow({ r, arc: isArc, now, testid, fresh }: { r: OwedRow; arc: bo
   const ownGroup = own && !own.parent ? own : undefined
   return (
     <li className={s.row} data-testid={testid} data-kind={r.kind} data-section={r.section} data-ticket={r.ticket} data-object={r.object} data-arc-row={phase ?? 'focus'} data-fresh={fresh ? '' : undefined}>
+      {/* A plan is approved on its own page: no checkbox, but its column, so the badges line up. */}
+      {!readOnly && <RowPick r={r} />}
       <RowTile ws={r.workspace} />
       <div className={s.main}>
         <OverLine r={r} kind={r.section} />
@@ -915,6 +917,8 @@ export function CheckRowView({ r, now, fresh, testid = 'needs-check-row', member
         </div>
       ) : r.source === FIXED_BY && r.ticket && r.target && r.object ? (
         <FixedByActions r={r} onChanged={onChanged} />
+      ) : saidDone(r) ? (
+        <SaidDoneActions r={r} onChanged={onChanged} />
       ) : mergedWay(r) && r.ticket && r.target ? (
         <MergedUndo r={r} onChanged={onChanged} />
       ) : (
@@ -1075,6 +1079,79 @@ async function fixedByReason(ws: string, fixed: string, link: string): Promise<s
     if (!out.has_more || !out.next_after || out.next_after <= after) return undefined
     after = out.next_after
   }
+}
+
+/** A person's said-done row: a behind row whose agent said the work is done (done_unmoved), on a ticket. */
+export const saidDone = (r: Pick<CheckRow, 'source' | 'code' | 'ticket' | 'group'>) => r.source === 'behind' && r.code === 'done_unmoved' && !!r.ticket && !r.group
+
+/**
+ * Move it… and Not done on a said-done row (BAT-D50 B): the agent said the
+ * work is done and the ticket is not in review. Move it… reads the ticket
+ * and moves it into the first review state its moves from here reach,
+ * through ticket.transition: the server decides, and the fields the move
+ * needs are asked for in the move's dialog. With no move into review from
+ * here (In review needs In progress first), the usual move dialog opens
+ * with a line saying so. Not done takes the row from the viewer alone:
+ * nothing changes on the ticket and the agent is told nothing.
+ */
+function SaidDoneActions({ r, onChanged }: { r: CheckRow; onChanged?: (said?: string) => void }) {
+  const key = r.ticket ?? ''
+  const ws = r.workspace || key.replace(/-\d+$/, '')
+  const cfg = useConfig(ws).data?.config
+  const toast = useToast()
+  const [error, setError] = useState<unknown>()
+  const [busy, setBusy] = useState<'move' | 'not'>()
+  const move = useMoveFlow({
+    config: cfg,
+    onMoved: () => {
+      invalidate(needsKeys.all)
+      onChanged?.()
+    },
+    onConflict: (_t, p) => setError(new ApiError(p)),
+  })
+  async function moveIt() {
+    setBusy('move')
+    setError(undefined)
+    try {
+      const got = await call(() => api.GET('/v1/tickets/{key}', { params: { path: { key } } }))
+      const t: MoveSubject = { key, version: got.ticket.version, from: got.ticket.state, title: got.ticket.title }
+      const targets = got.next_transitions ?? []
+      const review = targets.find((x) => categoryOf(cfg, x.to) === 'review')
+      if (review) move.move(t, review.to)
+      else move.pick(t, targets, undefined, undefined, `No move from ${stateLabel(cfg, got.ticket.state)} leads to review here; pick one, or move it on first.`)
+    } catch (e) {
+      setError(e)
+    } finally {
+      setBusy(undefined)
+    }
+  }
+  async function notDone() {
+    setBusy('not')
+    setError(undefined)
+    try {
+      await call(() => api.POST('/v1/said-done/dismiss', { body: { id: r.id } }))
+      const said = `Not done: ${key} stays where it is, and the row leaves your Check.`
+      toast(said, 'success')
+      invalidate(needsKeys.all)
+      onChanged?.(said)
+    } catch (e) {
+      setError(e)
+    } finally {
+      setBusy(undefined)
+    }
+  }
+  return (
+    <div className={s.acts}>
+      <Button size="sm" busy={busy === 'move' || move.busy} aria-haspopup="dialog" onClick={() => void moveIt()} data-testid="needs-said-done-move">
+        Move it…
+      </Button>
+      <Button size="sm" variant="ghost" busy={busy === 'not'} onClick={() => void notDone()} data-testid="needs-said-done-not">
+        Not done
+      </Button>
+      {error !== undefined && <ProblemNotice error={error} />}
+      {move.ui}
+    </div>
+  )
 }
 
 /** The usual move dialog, opened once with Close…'s reason; it leaves when the move is made or the dialog closes. */
@@ -1248,8 +1325,9 @@ function CheckGroupView({ r, now, fresh, testid, onChanged }: { r: CheckRow; now
     }
   }
   const rows = notMovedOf(members ?? [], cfg)
-  // A find step's line (merged, fixed_by) lists its tickets' own rows, each with its own action.
-  const find = r.source === MERGED || r.source === FIXED_BY
+  // A find step's line (merged, fixed_by) lists its tickets' own rows, each with its own action;
+  // so does one agent's said-done line, each ticket with Move it… and Not done.
+  const find = r.source === MERGED || r.source === FIXED_BY || r.code === 'done_unmoved'
   return (
     <>
       <li ref={lineEl} className={s.row} data-testid={testid} data-source={r.source} data-id={r.id} data-group={r.group} data-count={r.count} data-fresh={fresh ? '' : undefined}>

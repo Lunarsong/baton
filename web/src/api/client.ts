@@ -140,6 +140,8 @@ export interface CallOptions {
   allow401?: boolean
   /** A live feed's read: the feed keeps its own back-off, so call() never sends it again quietly. */
   feed?: boolean
+  /** A read that keeps its own schedule (the Dashboard's automatic reads of an unread section): call() never sends it again quietly. */
+  once?: boolean
 }
 
 /**
@@ -159,7 +161,7 @@ export function busyDelays(retryAfterMs: number | undefined): number[] {
  * feed's own back-off. A write is never sent again without the person.
  */
 export function retriesQuietly(request: Request | undefined, p: ProblemDoc, opts: CallOptions = {}): boolean {
-  if (!request || request.method !== 'GET' || opts.feed || busyRetry.off()) return false
+  if (!request || request.method !== 'GET' || opts.feed || opts.once || busyRetry.off()) return false
   if (p.status !== 503 || p.code !== 'busy' || !p.retryable) return false
   const wait = new URL(request.url).searchParams.get('wait')
   return wait === null || Number(wait) === 0

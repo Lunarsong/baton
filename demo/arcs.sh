@@ -729,8 +729,10 @@ list=$(ready_list box-c)
 expect "$list" "impl-3's ready list" 'index($o) != null and index($r) == null' --arg o "$on_receipt" --arg r "$refunds"
 web GET /v1/workspaces/PA/board
 want_status 200 "board.get PA"
-expect "$body" "the ready column" '.columns[] | select(.state == "ready") | .paused == 1'
-say "lead pauses $checkout except $receipts: impl-2 is told and hands off; $refunds is refused paused; $on_receipt is still offered; ready shows 1 paused"
+# impl-2's release sent $totals back to ready, beside $refunds: both paused.
+expect "$body" "the ready column" '(.columns[] | select(.state == "ready")) as $c | $c.paused == 2 and ([$c.cards[] | select(.paused) | .key] | sort) == ([$t, $r] | sort)' \
+  --arg t "$totals" --arg r "$refunds"
+say "lead pauses $checkout except $receipts: impl-2 is told and hands off, its release sending $totals back to ready; $refunds is refused paused; $on_receipt is still offered; ready shows 2 paused ($totals, $refunds)"
 
 # ---------------------------------------------------------------------------
 step=11

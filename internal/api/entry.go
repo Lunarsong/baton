@@ -177,6 +177,8 @@ type EntryRow struct {
 	Addressee   string `json:"addressee,omitempty" doc:"A question's addressee, cut to 20 bytes" example:"lead"`
 	// Decision is a decision entry's decision key (slice 2b).
 	Decision string `json:"decision,omitempty" doc:"A decision entry's decision key" example:"PA-D7"`
+	// Verdict is a review entry's verdict.
+	Verdict string `json:"verdict,omitempty" enum:"READY,NOT-READY" doc:"A review entry's verdict"`
 	// Why says why a collapsed entry collapsed; absent on a current entry.
 	Why *CollapseWhy `json:"why,omitempty"`
 	// Excerpt is the start of the body, a question's with its own words
@@ -282,7 +284,7 @@ type EntryAppendOut struct {
 	// question and how to answer it (R209); bare_attachment names the
 	// attachment ids its body writes bare, with the line that cites the
 	// first (R223.2).
-	Warnings []problem.Violation `json:"warnings,omitempty" doc:"What was kept but is worth a look: question_open, for an agent's note where a question to it is open, names the question and how to answer it; bare_attachment names the attachment ids the body writes bare, each file of the workspace shown as a small chip and an id of no file as text, with the line that cites the first picture; unknown_mention names the body's @handles that name no member of the workspace, which stay text; choices_as_question, on body, for an agent's question that offers a person choices, gives the decision.raise that asks it in Decide and the call that withdraws the question"`
+	Warnings []problem.Violation `json:"warnings,omitempty" doc:"What was kept but is worth a look: question_open, for an agent's note where a question to it is open, names the question and how to answer it; bare_attachment names the attachment ids the body writes bare, each file of the workspace shown as a small chip and an id of no file as text, with the line that cites the first picture; unknown_mention names the body's @handles that name no member of the workspace, which stay text; choices_as_question, on body, for an agent's question that offers a person choices, gives the decision.raise that asks it in Decide and the call that withdraws the question; working_unheld, for an agent's note or hand-off on a backlog or ready ticket it holds no claim on, says to claim it if it is working on it (none for a reply to others: an answer, a correction, or a note that mentions or asks someone or sits under another's open question; none for the agent's lone first write in the ticket's first hour, nor on a ticket it filed that no one has claimed); done_unmoved, for an agent's note or hand-off that says the work is done on a ticket not yet in review, names the move to review. These two ride outside the reply budget"`
 	// RelatedOpen lists, for a hand-off, the open tickets the work may
 	// also resolve (find-step plan, section 6).
 	RelatedOpen *RelatedOpen `json:"related_open,omitempty" doc:"For a hand-off: open tickets this work may also resolve, at most 3 and a count; link one fixed-by or relates-to, or dismiss it with similar.dismiss"`

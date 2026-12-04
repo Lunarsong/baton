@@ -62,5 +62,6 @@ test('@phone the claim line puts its actions in a row across it, and Take over a
   await expect(card.getByTestId('composer-add')).toHaveText('Hand off and release')
   await card.getByLabel('Stopped at').fill('The total is on one line at 390.')
   await card.getByTestId('composer-add').click()
-  await expect(line.getByTestId('hold-holder')).toHaveText('Nobody holds it')
+  // The release moves it back to Ready (BAT-D50 B), where nobody holding it shows no line.
+  await expect(line).toHaveCount(0)
 })

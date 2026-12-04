@@ -625,8 +625,18 @@ func summaryUpdateHandler() core.Write[api.SummaryUpdateIn, summaryTarget, api.S
 			if asks, err = AgentChecked(c, asks, "summary", t.tk.ID, t.tk.ID); err != nil {
 				return nil, err
 			}
+			// An agent's summary edit on a ticket it has not claimed is
+			// kept with working_unheld (BAT-D50 B).
+			ref, err := LoadRef(c, t.tk.key(c.WSKey))
+			if err != nil {
+				return nil, err
+			}
+			flow, err := FlowChecked(c, ref, FlowWrite{Kind: FlowSummary}, "summary", t.tk.ID)
+			if err != nil {
+				return nil, err
+			}
 			// A handle naming no member warns, and the change is kept (R390).
-			out.Warnings = append(asks, unknown...)
+			out.Warnings = append(append(asks, unknown...), flow...)
 			return out, nil
 		},
 	}

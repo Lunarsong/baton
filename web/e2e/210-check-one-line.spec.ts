@@ -1,13 +1,16 @@
 // Playwright test 210 (hotfix batch 37a, BAT-181, R403): Check shows one
 // line per ticket, then per agent and situation. impl-1, lead's agent,
 // handed off and released five tickets assigned to it, left in In
-// progress; docs-1, lead's too, left one more alone there. The world is
+// progress, as a workspace whose release moves nothing back (its
+// release_moves_back off) leaves them; docs-1, lead's too, left one more
+// alone there. The world is
 // shifted back 26 hours in the database, since both the hand-off's and the
 // stale wait are a day: impl-1's five are one line, with Show and its own
 // Acknowledge, and docs-1's one ticket is its own row, "nobody is working
 // on it". On a phone Show and Acknowledge sit under the line's words.
 import type { Page } from '@playwright/test'
 import { want, agentOn, type WebClient } from './support/api'
+import { config } from './support/approve'
 import { heldTicket } from './support/claims'
 import { move } from './support/decision'
 import { expect, test } from './support/fixtures'
@@ -23,6 +26,8 @@ const SHIFT = 26 * 3600_000
 /** Project A: impl-1's five hand-offs and docs-1's one ticket left alone, all 26 h ago. */
 async function world(lead: WebClient, baton: Baton) {
   want(await lead.call('POST', '/v1/workspaces', { key: 'PA', name: 'Project A', admin: 'lead' }), 201, 'workspace.create PA')
+  const cfg = await config(lead)
+  want(await lead.call('PUT', '/v1/workspaces/PA/config', { expected_version: cfg.config_version, config: { ...cfg.config, release_moves_back: false } }), 200, 'config.change release_moves_back off')
   const impl = await agentOn(lead, 'PA', 'impl-1', 'box-a', 'implementer', ['read', 'write', 'claim'])
   await agentOn(lead, 'PA', 'docs-1', 'box-b', 'implementer', ['read', 'write', 'claim'])
   const keys: string[] = []

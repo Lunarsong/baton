@@ -238,3 +238,8 @@ fail sqlite finished_uncounted ./internal/ticket TestFinished
 fail postgres finished_uncounted ./internal/ticket TestFinished
 fail sqlite finished_dismissed ./internal/ticket TestFinishedDismiss
 fail postgres finished_dismissed ./internal/ticket TestFinishedDismiss
+
+# Not done on a said-done Check row (BAT-251) takes the row from its
+# person alone and changes nothing on the ticket.
+fail sqlite said_done_dismissed ./internal/needs TestSaidDoneDismiss
+fail postgres said_done_dismissed ./internal/needs TestSaidDoneDismiss

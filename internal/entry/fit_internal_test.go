@@ -63,6 +63,8 @@ func TestRowWorstCases(t *testing.T) {
 	finding.FindingNo = 999
 	finding.Fields.Severity, finding.Fields.At = strings.Repeat("s", 40), strings.Repeat("a", 200)
 	note := base(api.EntryNote, api.EntryCurrent)
+	review := base(api.EntryReview, api.EntrySuperseded)
+	review.Verdict = "NOT-READY"
 	for _, c := range []struct {
 		name string
 		e    entry
@@ -75,12 +77,16 @@ func TestRowWorstCases(t *testing.T) {
 		{"superseded evidence with a 128-character key", evidence, why("superseded"), 1},
 		{"a superseded finding, 40-character severity, 200-character location", finding, why("superseded"), 1},
 		{"a current note", note, nil, MinExcerpt},
+		{"a corrected review, NOT-READY", review, why("corrected"), 1},
 	} {
 		r := makeRow(&c.e, d, c.why)
 		n := encodedLen(r)
 		t.Logf("%s: %d bytes, excerpt %d bytes", c.name, n, len(r.Excerpt))
 		if n > RowBudget {
 			t.Errorf("%s: %d bytes; the budget is %d", c.name, n, RowBudget)
+		}
+		if r.Verdict != c.e.Verdict {
+			t.Errorf("%s: verdict %q; the row keeps %q whole", c.name, r.Verdict, c.e.Verdict)
 		}
 		if len(r.Excerpt) < c.min || !r.Truncated {
 			t.Errorf("%s: excerpt %d bytes, truncated %v; want at least %d, marked", c.name, len(r.Excerpt), r.Truncated, c.min)

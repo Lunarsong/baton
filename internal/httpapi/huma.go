@@ -206,6 +206,7 @@ var mounts = []mount{
 	typed[api.NeedsGetIn, api.NeedsGetOut]{},
 	typed[api.ReadMarkerSetIn, api.ReadMarkerSetOut]{},
 	typed[api.FinishedDismissIn, api.FinishedDismissOut]{},
+	typed[api.SaidDoneDismissIn, api.SaidDoneDismissOut]{},
 	typed[api.FyiReadIn, api.FyiReadOut]{},
 	typed[api.EventListIn, api.EventListOut]{},
 	// Slice 4: attachments, the lint, redaction and templates (slice 4

@@ -152,3 +152,5 @@ fail sqlite claim_flag_handed_off ./internal/claim TestHandedOffWaits
 fail postgres claim_flag_handed_off ./internal/claim TestHandedOffWaits
 fail sqlite handoff_unmoved_untaken ./internal/claim TestHandedOffWaits
 fail postgres handoff_unmoved_untaken ./internal/claim TestHandedOffWaits
+fail sqlite release_unassigns ./internal/claim TestReleaseUnassigns
+fail postgres release_unassigns ./internal/claim TestReleaseUnassigns

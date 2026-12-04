@@ -113,7 +113,7 @@ type SummaryUpdateOut struct {
 	// Warnings never refuse unless the workspace's agent_checks is refuse:
 	// ask_as_question, under the field that asks, for an agent's summary
 	// that asks a person (R297).
-	Warnings []problem.Violation `json:"warnings,omitempty" doc:"What was kept but is worth a look: ask_as_question, under each field that asks a person (an @handle of a person, or you on a person's ticket), gives the command that asks where people answer: a question with its addressee, a decision for choices, a decision with a default and a deadline for unless told otherwise, or an answer to that person's open question; unknown_mention, under each changed field whose @handles name no member of the workspace, which stay text"`
+	Warnings []problem.Violation `json:"warnings,omitempty" doc:"What was kept but is worth a look: ask_as_question, under each field that asks a person (an @handle of a person, or you on a person's ticket), gives the command that asks where people answer: a question with its addressee, a decision for choices, a decision with a default and a deadline for unless told otherwise, or an answer to that person's open question; unknown_mention, under each changed field whose @handles name no member of the workspace, which stay text; working_unheld, for an agent's edit on a backlog or ready ticket it holds no claim on, says to claim it if it is working on it, and rides outside the reply budget"`
 	EventSeq int64               `json:"event_seq"`
 }
 

@@ -9,7 +9,7 @@
 // Check row for the person who answers for the agent.
 import { agentOn, humanOn, want } from './support/api'
 import { heldTicket } from './support/claims'
-import { claimMove, move, ticketVersion } from './support/decision'
+import { claimMove, move, ticketState, ticketVersion } from './support/decision'
 import { expect, test } from './support/fixtures'
 import { addWait } from './support/needs'
 import { newTicket, openTicket, summaryVersion } from './support/ticket'
@@ -43,9 +43,12 @@ test('@desktop a person claims a ticket nobody holds, then hands off and release
   await expect(card.getByTestId('composer-add')).toHaveText('Hand off and release')
   await card.getByLabel('Stopped at').fill('The receipt line is drawn; its wording is next.')
   await card.getByTestId('composer-add').click()
-  await expect(line.getByTestId('hold-holder')).toHaveText('Nobody holds it')
+  // The release moves it back to Ready (BAT-D50 B), where nobody holding it shows no line.
+  await expect.poll(() => ticketState(lead.web, t)).toBe('ready')
+  await expect(line).toHaveCount(0)
 
-  // With an open wait, Park is on and picked, and the ticket is parked.
+  // With an open wait, Park is on and picked, and the ticket is parked where it is.
+  want(await move(lead.web, t, 'in-progress'), 200, 'ticket.transition back to in-progress')
   const first = await newTicket(lead.web, 'Agree the refund wording with support')
   await addWait(lead.web, t, { kind: 'ticket', target: first, reason: 'Support agrees the wording first.' })
   await page.reload()

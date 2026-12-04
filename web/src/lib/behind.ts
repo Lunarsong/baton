@@ -1,10 +1,17 @@
 // R106's Not moved mark in words (R170). The ticket's notice, the Check row
 // and the board's one Not moved line (lib/notMoved.ts) say it whole. The
-// API's name stays behind_flag; its codes are the five below, every code
+// API's name stays behind_flag; its codes are the seven below, every code
 // the server declares (internal/api/testdata/behind_codes.json). Slice 3's
 // two say what the server's digest says: the reason, then how it clears.
 
-export type BehindCode = 'working_unmoved' | 'items_settled_unmoved' | 'handoff_unmoved' | 'claimed_unmoved' | 'items_untouched'
+export type BehindCode =
+  | 'working_unmoved'
+  | 'items_settled_unmoved'
+  | 'handoff_unmoved'
+  | 'claimed_unmoved'
+  | 'items_untouched'
+  | 'working_unheld'
+  | 'done_unmoved'
 
 interface Words {
   /** In full: "handed off but not moved". */
@@ -54,6 +61,21 @@ const WORDS: Record<BehindCode, Words> = {
     did: 'has not touched its items',
     didOn: (k) => `has not touched its items on ${k}`,
     clears: 'Settle them, or release it. It clears when the holder touches an item or its claim ends.',
+  },
+  // The flow checks (BAT-D50 B): work on a ticket with no claim, the
+  // agent's own to fix; and a note saying the work is done on a ticket not
+  // yet in review, which Baton never moves on words alone.
+  working_unheld: {
+    full: "worked on without a claim",
+    did: "worked on it without claiming it",
+    didOn: (k, state) => (state ? `worked on ${k} without claiming it; it's still in ${state}` : `worked on ${k} without claiming it`),
+    clears: 'Claim it if the work is under way. It clears when its agent claims it or the ticket moves.',
+  },
+  done_unmoved: {
+    full: "said it's done, but not moved",
+    did: "said it's done, but did not move it",
+    didOn: (k, state) => (state ? `said ${k} is done, but it's still in ${state}` : `said ${k} is done, but did not move it`),
+    clears: 'Move it to review if it is done, or tell the agent what is left. It clears when the ticket moves.',
   },
 }
 

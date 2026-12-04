@@ -404,11 +404,15 @@ func (w *World) exec(ctx context.Context, q string, args ...any) sql.Result {
 }
 
 // insertWorkspaces adds PA and PB with the Basic config, normalised as
-// workspace.create stores it.
+// workspace.create stores it, but for claim_moves and release_moves_back,
+// left off (absent) as in a workspace made before them: a test that wants
+// a claim or a release to move its ticket turns them on (FlowMovesOn).
 func (w *World) insertWorkspaces(ctx context.Context) {
 	t := w.T
 	now := w.Clock.NowMs()
-	b, err := canon.Marshal(workflow.Normalise(workflow.Basic()))
+	basic := workflow.Basic()
+	basic.ClaimMoves, basic.ReleaseMovesBack = nil, nil
+	b, err := canon.Marshal(workflow.Normalise(basic))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -499,4 +503,10 @@ func boolInt(b bool) int64 {
 		return 1
 	}
 	return 0
+}
+
+// FlowMovesOn turns workspace ws's claim_moves and release_moves_back on,
+// as a new workspace has them.
+func (w *World) FlowMovesOn(t testing.TB, ws string) {
+	w.EditConfig(t, ws, func(cfg map[string]any) { cfg["claim_moves"], cfg["release_moves_back"] = true, true })
 }

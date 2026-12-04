@@ -60,7 +60,7 @@ import { ProjectGroups } from './needs/ProjectGroups'
 import { StartHere } from './needs/StartHere'
 import { InPlaceContext, SentLineView, useInPlaceHost } from './needs/inPlace'
 import { QuietLine, QuietRows } from './needs/quiet'
-import { UnreadSection } from './needs/Unread'
+import { ReadingSection, UnreadSection, useCheckPartReads } from './needs/Unread'
 import s from './needs/Needs.module.css'
 import { decisionsHref } from '../lib/dashboard'
 import { DashTabs } from './dashboard/DashTabs'
@@ -260,6 +260,16 @@ export function NeedsPage() {
   const filterWords = [urgency ? (urgency === 'urgent' || urgency === 'high' ? urgency : urgency) : '', ws ? `in ${membership(ws)?.name ?? ws}` : ''].filter(Boolean).join(' ')
   // A section a busy server left unread is not "nothing": it shows its line and Retry (R225).
   const unread = unreadOf(shown?.unread)
+  // What Retry read of You asked holds only while the page still leaves it
+  // out: a read that brings it, or a new filter, drops it, so a later busy
+  // spell never shows those old rows.
+  const askedOut = unread.has('asked')
+  useEffect(() => {
+    if (!askedOut) setAskedAgain(undefined)
+  }, [askedOut])
+  // Check and FYI, one part on the server, are read again by one chain of
+  // automatic reads, each a single request: they are their own back-off.
+  const partRead = useCheckPartReads(unread, (section) => needsSection({ ...q, section, limit: section === 'fyi' ? 10 : 5 }, { once: true }))
   const nothing = counts && counts.total === 0 && counts.fyi === 0 && counts.asked === 0 && counts.check === 0 && unread.size === 0
 
   const head = (
@@ -327,6 +337,8 @@ export function NeedsPage() {
       name={name}
       sec={sections.get(name)!}
       unread={unread.has(name)}
+      readAgain={name === 'check' || name === 'fyi' ? partRead.again[name] : undefined}
+      reading={(name === 'check' || name === 'fyi') && partRead.state === 'reading'}
       askedUnread={(name === 'decide' || name === 'answer') && unread.has('asked')}
       askedAgain={askedAgain}
       onAskedAgain={setAskedAgain}
@@ -449,6 +461,8 @@ function SectionView({
   name,
   sec: read,
   unread,
+  readAgain,
+  reading,
   askedUnread,
   askedAgain,
   onAskedAgain,
@@ -479,6 +493,10 @@ function SectionView({
   grouped?: boolean
   /** The read left this section out: the server was busy. */
   unread: boolean
+  /** Check or FYI as the page's automatic reads read it again. */
+  readAgain?: NeedsSection
+  /** Those reads still run: the section shows as loading, not yet as the warning. */
+  reading: boolean
   /** Decide and Answer: the read left You asked out. */
   askedUnread: boolean
   /** You asked as Answer's Retry read it; each section shows its own part. */
@@ -496,8 +514,17 @@ function SectionView({
   onChanged: (said?: string) => void
   onClear: () => void
 }) {
-  // What Retry read: the section alone; You asked's is the page's.
-  const [again, setAgain] = useState<NeedsSection>()
+  // What Retry read: the section alone; You asked's is the page's. Before
+  // Retry, what the page's automatic reads read. Each spell the section is
+  // unread is its own: a page read that reads it drops what Retry read, and
+  // what a Retry still running brings back after.
+  const [retried, setAgain] = useState<NeedsSection>()
+  const spell = useRef(0)
+  useEffect(() => {
+    spell.current++
+    if (!unread) setAgain(undefined)
+  }, [unread])
+  const again = retried ?? readAgain
   const sec = unread && again ? again : read
   const isCheck = name === 'check' || name === 'fyi'
   const [rest, setRest] = useState<{ rows: OwedRow[]; checks: CheckRow[] }>()
@@ -543,8 +570,9 @@ function SectionView({
         const got = await needsSection({ ...q, section: 'asked', limit: 10 })
         onAskedAgain(got?.rows ?? [])
       } else {
+        const mine = spell.current
         const got = await needsSection({ ...q, section: name, limit: name === 'fyi' ? 10 : 5 })
-        if (got) setAgain(got)
+        if (got && spell.current === mine) setAgain(got)
       }
     } catch (e) {
       setError(e)
@@ -587,7 +615,12 @@ function SectionView({
   if (unread && !again) {
     return (
       <section className={cx(s.sec, s.collapsed)} aria-labelledby={`${id}-name`} data-testid="needs-section" data-section={name} data-unread="true">
-        <UnreadSection nameId={`${id}-name`} name={SECTION_NAMES[name]} mark={MARKS[name]} busy={busy} onRetry={() => void retry('section')} />
+        {/* Read again alone after 2 s, 5 s and 15 s, loading meanwhile; the warning and Retry once those reads failed. */}
+        {reading ? (
+          <ReadingSection nameId={`${id}-name`} name={SECTION_NAMES[name]} mark={MARKS[name]} />
+        ) : (
+          <UnreadSection nameId={`${id}-name`} name={SECTION_NAMES[name]} mark={MARKS[name]} busy={busy} onRetry={() => void retry('section')} />
+        )}
         <ProblemNotice error={error} />
       </section>
     )

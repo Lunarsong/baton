@@ -54,5 +54,6 @@ test('@desktop a claim that changed while the dialog was open is shown, and the 
   await expect(d).toBeVisible()
   await expect(d.getByRole('alert').filter({ hasText: 'does not match' })).toHaveCount(0)
   await expect(d.getByLabel('Reason')).toHaveValue('The receipt waits on the design.')
-  await expect(line.getByTestId('hold-holder')).toHaveText('Nobody holds it')
+  // The release moved it back to Ready (BAT-D50 B): the line is gone, and the dialog stays with the reason.
+  await expect(line).toHaveCount(0)
 })

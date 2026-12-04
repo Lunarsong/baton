@@ -475,6 +475,23 @@ type FinishedDismissBody struct {
 	All bool     `json:"all,omitempty" doc:"Dismiss every Finished row the caller has now; send no ids"`
 }
 
+// said_done.dismiss
+
+// SaidDoneDismissIn is Not done on a said-done Check row (BAT-251).
+type SaidDoneDismissIn struct {
+	Body SaidDoneDismissBody
+}
+
+// SaidDoneDismissBody names the row.
+type SaidDoneDismissBody struct {
+	ID string `json:"id" pattern:"^e[0-9]{1,19}[.][0-9]{1,19}$" doc:"The said-done row's id (a behind row whose code is done_unmoved): the agent's note that said the work is done" example:"e3.1203"`
+}
+
+// SaidDoneDismissOut counts the rows dismissed.
+type SaidDoneDismissOut struct {
+	Dismissed int `json:"dismissed" doc:"1 when the row was marked read now; 0 when it was already"`
+}
+
 // FinishedDismissOut counts the rows dismissed.
 type FinishedDismissOut struct {
 	Dismissed int `json:"dismissed" doc:"Rows marked read now; a row already dismissed counts 0"`

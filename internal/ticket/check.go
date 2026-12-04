@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -184,6 +185,9 @@ func Replay(ctx context.Context, q store.Queryer) error {
 			e.state, e.stateEnteredAt, e.stateEnteredSeq = p.To, at, seq
 			e.selfReviewedSeq = selfReviewedSeq(&p, e.selfReviewedSeq, seq)
 			mergeFields(e.fields, p.Fields)
+			for _, a := range p.Unassigned {
+				e.assignees = slices.DeleteFunc(e.assignees, func(id string) bool { return id == a.ID })
+			}
 		case typ == EventStateRemapped:
 			// A remap changes the state and keeps when it was entered
 			// (slice 2d plan, ruling 7).

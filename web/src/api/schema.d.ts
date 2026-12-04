@@ -1050,6 +1050,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/said-done/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Not done on a said-done Check row: mark the agent's note that said the work is done read for the caller; the row leaves the caller's Check, nothing changes on the ticket and the agent is told nothing; bookkeeping from the web, with no event */
+        post: operations["said_done.dismiss"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/security-events": {
         parameters: {
             query?: never;
@@ -3967,7 +3984,7 @@ export interface components {
              */
             by?: string;
             /**
-             * @description working_unmoved, items_settled_unmoved, handoff_unmoved, claimed_unmoved (held outside the active states; Not moved · claimed, unmoved) or items_untouched (items nobody touched under the live claim; Not moved · items untouched)
+             * @description working_unmoved, items_settled_unmoved, handoff_unmoved, claimed_unmoved (held by an agent in a backlog or ready state; Not moved · claimed, unmoved) or items_untouched (items nobody touched under the live claim; Not moved · items untouched)
              * @example [
              *       "handoff_unmoved"
              *     ]
@@ -3978,6 +3995,18 @@ export interface components {
              * @description The sequence number of the newest such change
              */
             since_seq: number;
+        };
+        BehindCheckAfterH: {
+            /**
+             * Format: int64
+             * @description Hours, for every reason but done_unmoved; 24 when absent
+             */
+            not_moved?: number;
+            /**
+             * Format: int64
+             * @description Hours, for done_unmoved; when absent, an agent's note saying the work is done warns the agent only and makes no Check row
+             */
+            said_done?: number;
         };
         BoardAgent: {
             /** @example impl-1 */
@@ -4447,6 +4476,11 @@ export interface components {
              */
             expires_at?: number;
             /**
+             * @description The state the workspace's claim_moves took the ticket to on a claim, or release_moves_back on a release
+             * @example in-progress
+             */
+            moved_to?: string;
+            /**
              * @description The id of the claim a takeover ended
              * @example c_01JA6Z3E4M7Q8R2S5T6V7W8X9Z
              */
@@ -4624,6 +4658,10 @@ export interface components {
             /** @description A claim on a ticket with no assignee makes the claimer its assignee; true when absent */
             assign_on_claim?: boolean;
             attachments?: components["schemas"]["Attachments"];
+            /** @description Hours a ticket stays Not moved before the person responsible for its agent gets a Check row: not_moved for every reason but done_unmoved (24 when absent), said_done for done_unmoved (no row when absent: the agent is warned only) */
+            behind_check_after_h?: components["schemas"]["BehindCheckAfterH"];
+            /** @description An agent's claim on a ticket in a backlog or ready state moves it into the workflow's active state, through ready from backlog, when the claim names no move_to; a move its rules refuse is left out and the claim kept, with a warning saying why. false when absent; a new workspace starts with true */
+            claim_moves?: boolean;
             columns?: {
                 [key: string]: components["schemas"]["Column"];
             };
@@ -4634,9 +4672,16 @@ export interface components {
             default_role?: string;
             /** @description The design type's name, checked as a type's name is: not blank, at most 40 characters; a document is a ticket of it; design when absent */
             design_type?: string;
+            /** @description The workspace's own words or phrases that say work is done, matched as whole words in an agent's note or hand-off by done_unmoved, with Baton's own: installed, merged, fixed in, shipped, deployed */
+            done_words?: string[] | null;
             fields: {
                 [key: string]: components["schemas"]["Field"];
             };
+            /**
+             * @description warn (when absent) or off: warn keeps an agent's note, summary edit or picture on a ticket it has not claimed, in a backlog or ready state, with a working_unheld warning that tells it to claim the ticket if it is working on it, and an agent's note or hand-off that says the work is done on a ticket not yet in review with a done_unmoved warning; answers, questions, decisions and notes that mention someone pass quietly. off turns both off
+             * @enum {string}
+             */
+            flow_checks?: "warn" | "off";
             /**
              * @description finished (when absent) or all_but_active: which steps a project's page folds while it is built. finished folds a step with nothing left to do; all_but_active folds every step but one being worked or waiting on the viewer. A person's own fold_steps comes first
              * @enum {string}
@@ -4654,6 +4699,8 @@ export interface components {
             /** @description Admins may grant agents a bounded right to provision connections and agent members here; false when absent */
             provisioning_grants?: boolean;
             raise_rules?: components["schemas"]["RaiseRules"];
+            /** @description claim.release from an active state, after its hand-off, moves the ticket back to the workflow's ready state by an edge the holder may take, as a lapsed claim does, and an agent its own claim made an assignee stops being one; a park moves nothing. false when absent; a new workspace starts with true */
+            release_moves_back?: boolean;
             severities?: string[] | null;
             /** @description The find step's settings: human_create (panel or off), strong (70) and possible (40) thresholds, agents_may_merge (off); the defaults when absent. No setting turns the find check down or off */
             similar?: components["schemas"]["Similar"];
@@ -6706,6 +6753,11 @@ export interface components {
              */
             docs?: string;
             /**
+             * @description An agent's: how tickets move, in one short paragraph built from each workspace's workflow and its claim_moves and release_moves_back: claim before you work, notes never move a ticket, move into review when done, hand off and release when you stop; a workspace whose paragraph differs from the first one's is named before its own. Never cut
+             * @example Claim a ticket before you work on it: claim.take moves it from Backlog through Ready into In progress.
+             */
+            flow?: string;
+            /**
              * @description The focus in one line, at most 200 bytes
              * @example Release 1.4: PA-20, PA-10 now; PA-30 paused
              */
@@ -6837,7 +6889,7 @@ export interface components {
             /** Format: int64 */
             seq?: number;
             /**
-             * @description Under behind, for working_unmoved: the state it stands in, by its label
+             * @description Under behind, for working_unmoved, working_unheld and done_unmoved: the state it stands in, by its label
              * @example Backlog
              */
             state?: string;
@@ -7846,7 +7898,7 @@ export interface components {
             marks?: components["schemas"]["HostMark"][] | null;
             /** @description For a hand-off: open tickets this work may also resolve, at most 3 and a count; link one fixed-by or relates-to, or dismiss it with similar.dismiss */
             related_open?: components["schemas"]["RelatedOpen"];
-            /** @description What was kept but is worth a look: question_open, for an agent's note where a question to it is open, names the question and how to answer it; bare_attachment names the attachment ids the body writes bare, each file of the workspace shown as a small chip and an id of no file as text, with the line that cites the first picture; unknown_mention names the body's @handles that name no member of the workspace, which stay text; choices_as_question, on body, for an agent's question that offers a person choices, gives the decision.raise that asks it in Decide and the call that withdraws the question */
+            /** @description What was kept but is worth a look: question_open, for an agent's note where a question to it is open, names the question and how to answer it; bare_attachment names the attachment ids the body writes bare, each file of the workspace shown as a small chip and an id of no file as text, with the line that cites the first picture; unknown_mention names the body's @handles that name no member of the workspace, which stay text; choices_as_question, on body, for an agent's question that offers a person choices, gives the decision.raise that asks it in Decide and the call that withdraws the question; working_unheld, for an agent's note or hand-off on a backlog or ready ticket it holds no claim on, says to claim it if it is working on it (none for a reply to others: an answer, a correction, or a note that mentions or asks someone or sits under another's open question; none for the agent's lone first write in the ticket's first hour, nor on a ticket it filed that no one has claimed); done_unmoved, for an agent's note or hand-off that says the work is done on a ticket not yet in review, names the move to review. These two ride outside the reply budget */
             warnings?: components["schemas"]["Violation"][] | null;
         };
         EntryCounts: {
@@ -8054,6 +8106,11 @@ export interface components {
             truncated?: boolean;
             /** @example finding */
             type: string;
+            /**
+             * @description A review entry's verdict
+             * @enum {string}
+             */
+            verdict?: "READY" | "NOT-READY";
             /** Format: int64 */
             version: number;
             why?: components["schemas"]["CollapseWhy"];
@@ -11647,6 +11704,20 @@ export interface components {
             /** @description What was kept but is worth a look: unknown_mention, on body or on a finding's findings[N].text, names the @handles that text writes that name no member of the workspace, which stay text */
             warnings?: components["schemas"]["Violation"][] | null;
         };
+        SaidDoneDismissBody: {
+            /**
+             * @description The said-done row's id (a behind row whose code is done_unmoved): the agent's note that said the work is done
+             * @example e3.1203
+             */
+            id: string;
+        };
+        SaidDoneDismissOut: {
+            /**
+             * Format: int64
+             * @description 1 when the row was marked read now; 0 when it was already
+             */
+            dismissed: number;
+        };
         SecurityEvent: {
             actor?: string;
             address?: string;
@@ -12753,7 +12824,7 @@ export interface components {
             summary: components["schemas"]["SummaryRef"];
             /** @description Nothing changed, so nothing was recorded */
             unchanged?: boolean;
-            /** @description What was kept but is worth a look: ask_as_question, under each field that asks a person (an @handle of a person, or you on a person's ticket), gives the command that asks where people answer: a question with its addressee, a decision for choices, a decision with a default and a deadline for unless told otherwise, or an answer to that person's open question; unknown_mention, under each changed field whose @handles name no member of the workspace, which stay text */
+            /** @description What was kept but is worth a look: ask_as_question, under each field that asks a person (an @handle of a person, or you on a person's ticket), gives the command that asks where people answer: a question with its addressee, a decision for choices, a decision with a default and a deadline for unless told otherwise, or an answer to that person's open question; unknown_mention, under each changed field whose @handles name no member of the workspace, which stay text; working_unheld, for an agent's edit on a backlog or ready ticket it holds no claim on, says to claim it if it is working on it, and rides outside the reply budget */
             warnings?: components["schemas"]["Violation"][] | null;
         };
         SummaryView: {
@@ -21665,6 +21736,111 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReadMarkerSetOut"];
+                };
+            };
+            /** @description Bad Request: validation_failed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Unauthorized: session_ended, token_revoked, unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Forbidden: access_required, csrf_failed, human_only */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Not Found: not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Request Entity Too Large: too_large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Unsupported Media Type: unsupported_media_type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Too Many Requests: rate_limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Internal Server Error: internal */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Service Unavailable: busy */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+        };
+    };
+    "said_done.dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaidDoneDismissBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaidDoneDismissOut"];
                 };
             };
             /** @description Bad Request: validation_failed */

@@ -51,6 +51,10 @@ func digestText(d *api.Digest, omitted bool) string {
 	if d.Focus != "" {
 		fmt.Fprintf(&b, "Focus: %s.\n", d.Focus)
 	}
+	// How tickets move, always, from the workspaces' workflows (BAT-D50 B).
+	if d.Flow != "" {
+		fmt.Fprintf(&b, "How tickets move: %s\n", d.Flow)
+	}
 
 	digestPart(&b, "Answers to your requests", "none", d.Answers.Answered)
 	digestPart(&b, "Waiting on you", "no decisions", d.Answers.Waiting)
@@ -126,7 +130,9 @@ var behindWords = map[string]string{
 // that names its agent and state says them (R381): "plan-1 worked on this
 // but hasn't moved it out of Backlog". A handoff_unmoved row that names its
 // agent says it in the one wording (R389): "impl-2 handed it off a day ago
-// and nobody picked it up".
+// and nobody picked it up". The flow checks' rows say the state too
+// (BAT-D50 B): "you worked on it without claiming it; it's still in
+// Backlog", "you said it's done, but it's still in In progress".
 func behindPart(p api.DigestPart) api.DigestPart {
 	rows := make([]api.DigestRow, len(p.Rows))
 	for i, r := range p.Rows {
@@ -134,6 +140,10 @@ func behindPart(p api.DigestPart) api.DigestPart {
 			r.Why = r.By + " worked on this but hasn't moved it out of " + r.State
 		} else if r.Why == api.BehindHandoff && r.By != "" {
 			r.Why = r.By + " handed it off a day ago and nobody picked it up"
+		} else if r.Why == api.BehindUnheld && r.State != "" {
+			r.Why = "you worked on it without claiming it; it's still in " + r.State
+		} else if r.Why == api.BehindDone && r.State != "" {
+			r.Why = "you said it's done, but it's still in " + r.State
 		} else if w, ok := behindWords[r.Why]; ok {
 			r.Why = w
 		}
