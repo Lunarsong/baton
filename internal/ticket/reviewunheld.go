@@ -16,6 +16,15 @@ import (
 var guardReviewUnheld = guard.Declare("review_unheld",
 	"A ticket in a review state whose roles no member able to submit the review holds says so in its flags")
 
+// OwnWork names, by id, the actors that wrote or held ticket id, of type
+// typ, since its work began under its type's workflow in cfg: a review of
+// it is not theirs to give, as reviewUnheld judges. pickup reads it
+// through the hook app sets, so the assignee that did the work gets no
+// assigned record for its review.
+func OwnWork(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Config, typ, id string) (map[string]bool, error) {
+	return writers(ctx, q, ws, cfg.ForType(typ), id)
+}
+
 // reviewUnheld names the roles the review edges out of ticket tk's state
 // name, as at now, when no member able to submit the review holds any of
 // them, so its review reaches no one (BAT-167); nil otherwise, and for a

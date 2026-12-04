@@ -39,6 +39,19 @@ var reassign Reassign
 // UseReassign sets the ticket reassignment the sweep uses.
 func UseReassign(f Reassign) { reassign = f }
 
+// OwnWork names, by id, the actors that wrote or held a ticket of type
+// typ since its work began, under the workspace config cfg: internal/
+// ticket's OwnWork, wired by internal/app.
+type OwnWork func(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Config, typ, ticket string) (map[string]bool, error)
+
+var ownWork OwnWork
+
+// UseOwnWork sets the read of a ticket's own workers that newAssigned uses.
+func UseOwnWork(f OwnWork) { ownWork = f }
+
+var guardReviewOwnWork = guard.Declare("pickup_review_own_work",
+	"an agent that did a ticket's work and released it in a review state gets an assigned record for its own review, so its person hears it did not pick it up")
+
 // candidate is an item addressed to an agent that has no record yet.
 type candidate struct {
 	ws                    int64
@@ -57,7 +70,9 @@ const lastClaimEnd = `COALESCE((SELECT MAX(l.ended_at) FROM claim l WHERE l.work
 // assignment's time, the ticket's entry into its state, its last claim's
 // end, and the agent. The clock starts at the latest of the three, so an
 // edit does not restart it; a record from an earlier start (closed by the
-// agent's claim, say, before the ticket went to review) is opened again.
+// agent's claim, say, before another did the work and moved the ticket to
+// review) is opened again. newAssigned drops a review the agent's own work
+// is in.
 // Whether the ticket is held (in a ready, an active or a review state) is
 // the workspace config's, which holdableSQL reads into where. The read
 // starts at the ticket's state index, so the assignees of done tickets
@@ -181,6 +196,7 @@ func newAssigned(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.C
 	}
 	defer rows.Close()
 	var out []candidate
+	var types []string
 	for rows.Next() {
 		var c candidate
 		var typ, state string
@@ -190,8 +206,34 @@ func newAssigned(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.C
 		c.ticket = c.object
 		_, c.review = holdable(cfg, typ, state)
 		out = append(out, c)
+		types = append(types, typ)
 	}
-	return out, rows.Err()
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if ownWork == nil || guardReviewOwnWork.Off() {
+		return out, nil
+	}
+	// A review is not its writer's to give: the agent that held or wrote
+	// the ticket since its work began, still its assignee after it released
+	// it in review (a planner's arc in plan review too), gets no record.
+	kept := out[:0]
+	for i, c := range out {
+		if c.review {
+			own, err := ownWork(ctx, q, ws, cfg, types[i], c.ticket)
+			if err != nil {
+				return nil, err
+			}
+			if own[c.agent] {
+				continue
+			}
+		}
+		kept = append(kept, c)
+	}
+	return kept, nil
 }
 
 // newDecisions lists the open decisions with no deadline (none, or one

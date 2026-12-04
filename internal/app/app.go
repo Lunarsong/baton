@@ -104,11 +104,13 @@ func findHooks() deps.Module {
 
 // assignHooks is the module whose Provide wires automatic assignment's
 // pick into ticket (BAT-225): ticket imports no assign; and ticket's
-// reassignment into pickup (R481), which imports no ticket.
+// reassignment and its read of a ticket's own workers into pickup (R481),
+// which imports no ticket.
 func assignHooks() deps.Module {
 	return deps.Module{Name: "assign-hooks", Provide: func(*deps.Deps) {
 		ticket.UseAssigner(assign.Assigner{})
 		pickup.UseReassign(ticket.Reassign)
+		pickup.UseOwnWork(ticket.OwnWork)
 	}}
 }
 

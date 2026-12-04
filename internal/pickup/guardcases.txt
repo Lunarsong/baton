@@ -50,3 +50,6 @@ fail sqlite pickup_review_picks_up ./internal/pickup TestReviewSubmitPicksUp
 # The agent's person is found at the due time.
 fail sqlite pickup_person_at_due ./internal/pickup TestPersonResolvedAtDue
 fail sqlite pickup_person_at_due ./internal/pickup TestPersonLeftBeforeDue
+
+# An agent that did the work gets no assigned record for its own review.
+fail sqlite pickup_review_own_work ./internal/pickup TestReviewOwnWorkGetsNoRecord
