@@ -17,12 +17,19 @@ var guardReviewUnheld = guard.Declare("review_unheld",
 	"A ticket in a review state whose roles no member able to submit the review holds says so in its flags")
 
 // OwnWork names, by id, the actors that wrote or held ticket id, of type
-// typ, since its work began under its type's workflow in cfg: a review of
-// it is not theirs to give, as reviewUnheld judges. pickup reads it
-// through the hook app sets, so the assignee that did the work gets no
-// assigned record for its review.
+// typ, since its work began under its type's workflow in cfg, and before
+// it entered its current state (a claim taken, or a change made, at or
+// before the entry): a review of it is not theirs to give. pickup reads
+// it through the hook app sets, so the assignee that did the work gets
+// no assigned record for its review, while a reviewer that claims it in
+// review and releases it is still owed one (R481). A hold in an earlier
+// review state, before a move to the next one or a reject, counts.
 func OwnWork(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Config, typ, id string) (map[string]bool, error) {
-	return writers(ctx, q, ws, cfg.ForType(typ), id)
+	var entered int64
+	if err := q.QueryRowContext(ctx, `SELECT state_entered_at FROM ticket WHERE workspace_id = ? AND id = ?`, ws, id).Scan(&entered); err != nil {
+		return nil, err
+	}
+	return writersUntil(ctx, q, ws, cfg.ForType(typ), id, entered)
 }
 
 // reviewUnheld names the roles the review edges out of ticket tk's state

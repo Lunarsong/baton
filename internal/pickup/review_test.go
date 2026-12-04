@@ -106,6 +106,41 @@ func TestReviewOwnWorkGetsNoRecord(t *testing.T) {
 	})
 }
 
+// TestReviewerReleaseReopensRecord: the agent assigned a ticket's review
+// that claims it in review and releases it without a review did none of
+// the ticket's work: its record opens again from the claim's end (R481),
+// and its person hears it was not picked up review_s later.
+func TestReviewerReleaseReopensRecord(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		x := newWorld(t, engine)
+		rev := x.w.Agent("rev-1", "box-b", "reviewer")
+		x.w.SetPickup(t, apitest.PA, body{"assigned_s": 7200, "review_s": 600})
+		x.ready("impl-1")
+		id := x.ticketID()
+		x.sweepAfter(time.Minute)
+		x.impl.Call("claim.take", apitest.P{"key": x.key}, body{"move_to": "in-progress", "expected_version": x.ticket().Version}).WantSuccess(t)
+		x.impl.Call("ticket.transition", apitest.P{"key": x.key}, body{"expected_version": x.ticket().Version, "to": "in-review",
+			"summary": body{"expected_version": 1, "status": "The net total shows; ready for review."}, "fields": body{"head_revision": "a1b2c3d", "verification": []any{body{"check": "unit tests", "result": "pass", "evidence": "run 12"}}}}).
+			WantSuccess(t)
+		x.impl.Call("claim.release", apitest.P{"key": x.key}, body{}).WantSuccess(t)
+		x.w.Lead().Call("ticket.update", apitest.P{"key": x.key}, body{"assignees": []string{"rev-1"}, "expected_version": x.ticket().Version}).WantSuccess(t)
+		x.sweepAfter(time.Minute)
+		rev.Call("claim.take", apitest.P{"key": x.key}, body{}).WantSuccess(t)
+		x.sweepAfter(time.Minute)
+		rev.Call("handoff.write", apitest.P{"key": x.key}, body{"idempotency_key": "ho-rev", "stopped_at": "Read the diff."}).WantSuccess(t)
+		rev.Call("claim.release", apitest.P{"key": x.key}, body{}).WantSuccess(t)
+		at := x.w.Clock.NowMs()
+		x.sweepAfter(time.Minute)
+		if it := x.inbox(rev)[id]; it.Kind != api.PickupAssigned || it.State != api.PickupWaiting || it.ClockFrom != at {
+			t.Fatalf("after rev-1's release its item is %+v; want assigned and waiting, its clock from the release (%d)", it, at)
+		}
+		x.sweepAfter(10 * time.Minute)
+		if it := x.inbox(x.w.Lead())[id]; it.State != api.PickupPassed {
+			t.Fatalf("eleven minutes after rev-1's release the lead's item is %+v; want passed", it)
+		}
+	})
+}
+
 // TestReviewByRoleGetsNoRecord: a ticket in review with no agent assignee
 // gets no record: the review is owed by a role, and shows to everyone
 // holding it already.

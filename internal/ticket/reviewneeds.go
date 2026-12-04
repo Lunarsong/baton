@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math"
 	"slices"
 
 	"baton/internal/api"
@@ -285,12 +286,18 @@ func reviewSpace(ctx context.Context, q store.Queryer, a *core.Actor, ws int64, 
 // it straight into review, as review_by_other judges it, or made a
 // substantive change on it then.
 func writers(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Config, ticketID string) (map[string]bool, error) {
+	return writersUntil(ctx, q, ws, cfg, ticketID, math.MaxInt64)
+}
+
+// writersUntil is writers counting only the claims taken, and the changes
+// made, at or before until.
+func writersUntil(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Config, ticketID string, until int64) (map[string]bool, error) {
 	began, err := workBegan(ctx, q, ws, cfg, ticketID)
 	if err != nil {
 		return nil, err
 	}
 	rows, err := q.QueryContext(ctx, `SELECT DISTINCT actor_id FROM claim WHERE workspace_id = ? AND ticket_id = ?
-		AND (ended_at IS NULL OR ended_at >= ?)`, ws, ticketID, began.at)
+		AND (ended_at IS NULL OR ended_at >= ?) AND taken_at <= ?`, ws, ticketID, began.at, until)
 	if err != nil {
 		return nil, err
 	}
@@ -317,7 +324,9 @@ func writers(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Confi
 		return nil, err
 	}
 	for _, c := range changes {
-		out[c.By] = true
+		if c.At <= until {
+			out[c.By] = true
+		}
 	}
 	return out, nil
 }
