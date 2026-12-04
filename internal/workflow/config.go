@@ -108,9 +108,10 @@ type Config struct {
 	ClaimMoves *bool `json:"claim_moves,omitempty" doc:"An agent's claim on a ticket in a backlog or ready state moves it into the workflow's active state, through ready from backlog, when the claim names no move_to; a move its rules refuse is left out and the claim kept, with a warning saying why. false when absent; a new workspace starts with true"`
 	// ReleaseMovesBack makes claim.release from an active state move the
 	// ticket back to its workflow's ready state by an edge the holder may
-	// take, as a lapsed claim does. A new workspace starts with it on;
-	// absent, it is off. Read it with ReleaseMovesBackOn.
-	ReleaseMovesBack *bool `json:"release_moves_back,omitempty" doc:"claim.release from an active state, after its hand-off, moves the ticket back to the workflow's ready state by an edge the holder may take, as a lapsed claim does; a park moves nothing. false when absent; a new workspace starts with true"`
+	// take, as a lapsed claim does, dropping an agent its own claim made
+	// an assignee (R483). A new workspace starts with it on; absent, it is
+	// off. Read it with ReleaseMovesBackOn.
+	ReleaseMovesBack *bool `json:"release_moves_back,omitempty" doc:"claim.release from an active state, after its hand-off, moves the ticket back to the workflow's ready state by an edge the holder may take, as a lapsed claim does, and an agent its own claim made an assignee stops being one; a park moves nothing. false when absent; a new workspace starts with true"`
 	// BehindCheckAfterH is how long a ticket stays Not moved before the
 	// agent's person gets a Check row, in hours; said_done unset, a
 	// ticket its agent said is done gets none. Read it with

@@ -1,6 +1,9 @@
 package claim_test
 
 import (
+	"context"
+	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 
@@ -131,5 +134,92 @@ func TestReleaseMovesBack(t *testing.T) {
 		if got := stateOf(t, a, off); got.State != "in-progress" || o.MovedTo != "" {
 			t.Fatalf("a release with release_moves_back off: %+v, ticket %+v", o, got)
 		}
+	})
+}
+
+// TestReleaseUnassigns (R483, BAT-251): with release_moves_back on, an
+// agent's release that moves its ticket back to ready also drops the agent
+// from the assignees when its own claim made it one, in the move's own
+// event with a reason that says so, so another agent's ready_for=me lists
+// the ticket. An earlier claim of its own counts. An agent a person
+// assigned stays, as does one a person removed and assigned again, and a
+// co-assignee is kept; a release that moves nothing keeps the assignee.
+func TestReleaseUnassigns(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := apitest.New(t, engine)
+		w.FlowMovesOn(t, apitest.PA)
+		a := w.Agent("impl-1", "host-1", "implementer")
+		b := w.Agent("impl-2", "host-2", "implementer")
+		lead := w.Lead()
+		assign := func(key string, who ...string) {
+			t.Helper()
+			lead.Call("ticket.update", apitest.P{"key": key}, body{"expected_version": stateOf(t, lead, key).Version, "assignees": append([]string{}, who...)}).WantSuccess(t)
+		}
+		ready := func(n int) string {
+			key := newTicket(t, w, n)
+			move(t, lead, key, 1, "ready")
+			return key
+		}
+		stop := func(key string) api.ClaimOut {
+			t.Helper()
+			a.Call("handoff.write", apitest.P{"key": key}, body{"idempotency_key": key + "-ho-" + stateOf(t, a, key).State,
+				"stopped_at": "Stopped for the day."}).WantSuccess(t)
+			var r api.ClaimOut
+			a.Call("claim.release", apitest.P{"key": key}, body{}).WantSuccess(t).JSON(t, &r)
+			return r
+		}
+		after := func(name, key string, r api.ClaimOut, state string, want ...string) {
+			t.Helper()
+			got := stateOf(t, a, key)
+			if got.State != state || strings.Join(got.Assignees, ",") != strings.Join(want, ",") || r.Ticket != got.Version {
+				t.Errorf("%s: release %+v, ticket %s in %s assigned %v; want %s assigned %v", name, r, key, got.State, got.Assignees, state, want)
+			}
+		}
+
+		own := ready(1)
+		take(a, own, nil).WantSuccess(t)
+		after("its claim assigned it", own, stop(own), "ready")
+		var list api.TicketListOut
+		b.Call("ticket.list", apitest.P{"ws": apitest.PA, "ready_for": "me"}, nil).WantSuccess(t).JSON(t, &list)
+		if !slices.ContainsFunc(list.Tickets, func(i api.TicketRow) bool { return i.Key == own }) {
+			t.Errorf("impl-2's ready_for=me after impl-1's release: %+v, want %s", list.Tickets, own)
+		}
+		var moved struct {
+			Reason     string `json:"reason"`
+			Unassigned []struct {
+				Handle string `json:"handle"`
+			} `json:"unassigned"`
+		}
+		var payload string
+		if err := w.Store().R.QueryRowContext(context.Background(), `SELECT payload FROM event WHERE workspace_id = ? AND type = 'ticket.transitioned'
+			ORDER BY seq DESC LIMIT 1`, w.WS(apitest.PA)).Scan(&payload); err != nil || json.Unmarshal([]byte(payload), &moved) != nil ||
+			len(moved.Unassigned) != 1 || moved.Unassigned[0].Handle != "impl-1" || !strings.Contains(moved.Reason, "impl-1") {
+			t.Errorf("the move back's event: %s (%v)", payload, err)
+		}
+
+		person := ready(2)
+		assign(person, "impl-1")
+		take(a, person, nil).WantSuccess(t)
+		after("a person assigned it", person, stop(person), "ready", "impl-1")
+
+		readded := ready(3)
+		take(a, readded, nil).WantSuccess(t)
+		assign(readded)
+		assign(readded, "impl-1")
+		after("a person assigned it again", readded, stop(readded), "ready", "impl-1")
+
+		shared := ready(4)
+		take(a, shared, nil).WantSuccess(t)
+		assign(shared, "impl-1", "impl-2")
+		after("with a co-assignee", shared, stop(shared), "ready", "impl-2")
+
+		w.EditConfig(t, apitest.PA, func(cfg map[string]any) { cfg["release_moves_back"] = false })
+		earlier := ready(5)
+		take(a, earlier, nil).WantSuccess(t)
+		after("release_moves_back off", earlier, stop(earlier), "in-progress", "impl-1")
+		w.EditConfig(t, apitest.PA, func(cfg map[string]any) { cfg["release_moves_back"] = true })
+		take(a, earlier, nil).WantSuccess(t)
+		after("an earlier claim of its own assigned it", earlier, stop(earlier), "ready")
+		w.Check(t)
 	})
 }

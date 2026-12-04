@@ -17,6 +17,8 @@ var (
 		"an agent's claim with no move_to leaves its backlog or ready ticket where it is, though the workspace's claim_moves is on")
 	guardReleaseMovesBack = guard.Declare("release_moves_back",
 		"claim.release leaves its ticket in its active state, though the workspace's release_moves_back is on")
+	guardReleaseUnassigns = guard.Declare("release_unassigns",
+		"a release's move back to ready keeps the releasing agent as an assignee, though its own claim assigned it")
 )
 
 // claimMoves is claim_moves (BAT-D50 B, a claim moves it to In progress
@@ -64,6 +66,23 @@ func claimMoves(c *core.Cmd, in *api.ClaimTakeIn, t *takeTarget, out *api.ClaimO
 	return true, nil
 }
 
+// releaseMove is the release's move back to ref's ready state to: an
+// agent its own claim made an assignee is dropped from the assignees in
+// the move's own event (R483, BAT-251), so the ticket is ready for the
+// next agent; an agent a person assigned stays.
+func releaseMove(c *core.Cmd, ref *ticket.Ref, to string) (*api.TicketTransitionOut, error) {
+	if c.Actor.Kind == core.KindAgent && !guardReleaseUnassigns.Off() {
+		own, err := ticket.ClaimAssigned(c, ref.ID, c.Actor.ID)
+		if err != nil {
+			return nil, err
+		}
+		if own {
+			return ticket.MoveUnassigning(c, ref.Key, to, ref.Version, c.Actor.ID)
+		}
+	}
+	return ticket.Move(c, ref.Key, to, ref.Version, nil)
+}
+
 // releaseMovesBack is release_moves_back (BAT-D50 B, a release moves it
 // back to Ready): claim.release from an active state, its hand-off
 // written, moves the ticket back to its workflow's ready state by an edge
@@ -86,7 +105,7 @@ func releaseMovesBack(c *core.Cmd, t *releaseTarget, park bool) (string, int64, 
 	if to == "" || err != nil {
 		return "", 0, err
 	}
-	m, err := ticket.Move(c, ref.Key, to, ref.Version, nil)
+	m, err := releaseMove(c, ref, to)
 	var p *problem.Problem
 	if errors.As(err, &p) {
 		return "", 0, nil

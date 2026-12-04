@@ -4039,7 +4039,7 @@
             "$ref": "#/components/schemas/RaiseRules"
           },
           "release_moves_back": {
-            "description": "claim.release from an active state, after its hand-off, moves the ticket back to the workflow's ready state by an edge the holder may take, as a lapsed claim does; a park moves nothing. false when absent; a new workspace starts with true",
+            "description": "claim.release from an active state, after its hand-off, moves the ticket back to the workflow's ready state by an edge the holder may take, as a lapsed claim does, and an agent its own claim made an assignee stops being one; a park moves nothing. false when absent; a new workspace starts with true",
             "type": "boolean"
           },
           "severities": {

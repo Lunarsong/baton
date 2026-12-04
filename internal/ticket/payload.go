@@ -90,6 +90,9 @@ type transitionedPayload struct {
 	// SendsBack is the review a send back undoes the approval of: that
 	// review never approves the ticket again (BAT-249).
 	SendsBack string `json:"sends_back,omitempty"`
+	// Unassigned is the agent a release's move back dropped from the
+	// assignees, its own claim having assigned it (R483, BAT-251).
+	Unassigned []assignee `json:"unassigned,omitempty"`
 }
 
 // The event types the ticket operations record.

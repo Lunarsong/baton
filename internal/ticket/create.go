@@ -26,6 +26,8 @@ type target struct {
 	// byReview is the review an approval by review passes on (BAT-249):
 	// the system makes the move, and the move names it.
 	byReview *byReview
+	// unassign is the assignee a release's move back drops (R483).
+	unassign *assignee
 	// opened says a coordinator makes this people-only move for people
 	// (coordinatorMoves).
 	opened bool

@@ -4699,7 +4699,7 @@ export interface components {
             /** @description Admins may grant agents a bounded right to provision connections and agent members here; false when absent */
             provisioning_grants?: boolean;
             raise_rules?: components["schemas"]["RaiseRules"];
-            /** @description claim.release from an active state, after its hand-off, moves the ticket back to the workflow's ready state by an edge the holder may take, as a lapsed claim does; a park moves nothing. false when absent; a new workspace starts with true */
+            /** @description claim.release from an active state, after its hand-off, moves the ticket back to the workflow's ready state by an edge the holder may take, as a lapsed claim does, and an agent its own claim made an assignee stops being one; a park moves nothing. false when absent; a new workspace starts with true */
             release_moves_back?: boolean;
             severities?: string[] | null;
             /** @description The find step's settings: human_create (panel or off), strong (70) and possible (40) thresholds, agents_may_merge (off); the defaults when absent. No setting turns the find check down or off */
