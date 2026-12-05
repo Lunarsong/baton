@@ -54,7 +54,11 @@ func TestReviewAssignedPassesAtReviewTime(t *testing.T) {
 		// review is impl-1's to give.
 		x.w.Clock.Idle(time.Minute)
 		x.exec(`UPDATE claim SET state = 'released', ended_at = ? WHERE ticket_id = ? AND state = 'active'`, x.w.Clock.NowMs(), id)
-		x.w.Lead().Call("ticket.transition", apitest.P{"key": x.key}, body{"to": "ready", "expected_version": x.ticket().Version}).WantSuccess(t)
+		// A claim moves the ticket into work only where claim_moves is on;
+		// either way the lead brings it back to ready first.
+		if cur := x.ticket(); cur.State != "ready" {
+			x.w.Lead().Call("ticket.transition", apitest.P{"key": x.key}, body{"to": "ready", "expected_version": cur.Version}).WantSuccess(t)
+		}
 		x.w.Clock.Idle(time.Minute)
 		x.w.Lead().Call("ticket.transition", apitest.P{"key": x.key}, body{"to": "in-progress", "expected_version": x.ticket().Version}).WantSuccess(t)
 		x.w.Clock.Idle(time.Minute)
