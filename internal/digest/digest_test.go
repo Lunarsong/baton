@@ -127,11 +127,23 @@ func TestDigestWindowPerSession(t *testing.T) {
 			}
 			return window(d)
 		}
+		// New inserts the session, so its first digest starts at 0. NewReal's
+		// session.start answered the session's first digest, so digest.get
+		// starts where that one left off: a digest before any change shows
+		// where, its window empty.
+		var since int64
+		if w.Real() {
+			start := get(nil)
+			if start.Since == 0 || start.Since != start.AsOfSeq {
+				t.Fatalf("after session.start's digest, the window: %+v; want since its head, up to the same head", start)
+			}
+			since = start.AsOfSeq
+		}
 		lead.Call("ticket.create", apitest.P{"ws": apitest.PA}, map[string]any{"idempotency_key": "PA:digest:0", "title": "Refund path"}).
 			WantStatus(t, http.StatusCreated)
 		first := get(nil)
-		if first.Since != 0 || first.AsOfSeq == 0 {
-			t.Fatalf("the first digest's window: %+v; want since 0 and the workspace's head", first)
+		if first.Since != since || first.AsOfSeq <= since {
+			t.Fatalf("the first digest's window: %+v; want since %d and the workspace's head", first, since)
 		}
 		lead.Call("ticket.create", apitest.P{"ws": apitest.PA}, map[string]any{"idempotency_key": "PA:digest:1", "title": "Receipt total"}).
 			WantStatus(t, http.StatusCreated)

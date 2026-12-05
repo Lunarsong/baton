@@ -26,11 +26,6 @@ import (
 func TestAgentIdeaReachesByProposal(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := newWorld(t, engine)
-		if w.Real() {
-			// The case needs an agent run by pat, below the arcs permission's
-			// edit; the real operations' world confirms every connection as lead.
-			t.Skip("an agent run by a member other than lead needs the inserted world")
-		}
 		dev := w.Human("dev-1", apitest.Member, apitest.PA)
 		pat := w.Human("pat", apitest.Member, apitest.PA)
 		if _, err := w.Store().W.ExecContext(context.Background(), "UPDATE membership SET arcs = 'edit' WHERE workspace_id = ? AND actor_id = ?",

@@ -111,7 +111,7 @@ export function WorkflowMap(p: MapProps) {
         box[c.dataset.key!] = { l: r.left - lr.left, r: r.right - lr.left, t: r.top - lr.top, b: r.bottom - lr.top, i: i++ }
       })
       const stacked = getComputedStyle(el).gridAutoFlow.startsWith('row')
-      setDrawing({ d: mapLayout(box, moves, sel, stacked, label), w: el.scrollWidth, h: el.scrollHeight })
+      setDrawing({ d: mapLayout(box, moves, sel, stacked, label, el.clientWidth), w: el.scrollWidth, h: el.scrollHeight })
     }
     draw()
     const ro = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(draw)
@@ -258,7 +258,7 @@ export function WorkflowMap(p: MapProps) {
           </svg>
           heavier line: added by {p.whose ?? 'your changes'}
         </span>
-        {rails && <span>Under the columns, one line is a rule several moves share, named at its target: how many moves, into which state</span>}
+        {rails && <span>A line several moves share is a rule, named at its target: how many moves, into which state</span>}
       </p>
       {selState && (
         <div className={s['wf-sel']} role="group" aria-label={`${label(sel)}, selected`} data-testid="wf-sel">

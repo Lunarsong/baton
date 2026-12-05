@@ -104,11 +104,13 @@ func findHooks() deps.Module {
 
 // assignHooks is the module whose Provide wires automatic assignment's
 // pick into ticket (BAT-225): ticket imports no assign; and ticket's
-// reassignment into pickup (R481), which imports no ticket.
+// reassignment and its read of a ticket's own workers into pickup (R481),
+// which imports no ticket.
 func assignHooks() deps.Module {
 	return deps.Module{Name: "assign-hooks", Provide: func(*deps.Deps) {
 		ticket.UseAssigner(assign.Assigner{})
 		pickup.UseReassign(ticket.Reassign)
+		pickup.UseOwnWork(ticket.OwnWork)
 	}}
 }
 
@@ -182,10 +184,11 @@ func noticeHooks() deps.Module {
 		// through app, since it may import neither ticket nor item (R217,
 		// B3-G20).
 		notice.UseTickets(&notice.Tickets{
-			Behind: func(ctx context.Context, q store.Queryer, ws int64, ids []string) (map[string]notice.BehindMark, error) {
-				flags, err := ticket.BehindIn(ctx, q, ws, ids, d.Clock.NowMs())
+			Behind: func(ctx context.Context, q store.Queryer, ws int64, ids []string) (map[string]notice.BehindMark, int64, error) {
+				now := d.Clock.NowMs()
+				flags, err := ticket.BehindIn(ctx, q, ws, ids, now)
 				if err != nil {
-					return nil, err
+					return nil, 0, err
 				}
 				out := make(map[string]notice.BehindMark, len(flags))
 				for id, f := range flags {
@@ -197,7 +200,7 @@ func noticeHooks() deps.Module {
 					}
 					out[id] = notice.BehindMark{At: newest.At, Seq: newest.Seq}
 				}
-				return out, nil
+				return out, now, nil
 			},
 			InReview: func(ctx context.Context, q store.Queryer, ws int64, ids []string) (map[string]bool, int64, int64, error) {
 				in, again, err := ticket.InReview(ctx, q, ws, ids)

@@ -125,6 +125,29 @@ func TestReviewHoldNotice(t *testing.T) {
 	})
 }
 
+// TestBehindNotForLapsedHold (R106, R482): a held ticket whose lease has
+// run out, its claim not yet reaped, is not told "move it, or release it":
+// claim.release would answer 409. The live hold behind it is told instead.
+func TestBehindNotForLapsedHold(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		k1, k2 := newTicket(t, w.World, 1), newTicket(t, w.World, 2)
+		// Both held in backlog: k1 on the default 15-minute lease, worked on
+		// there (working_unmoved, which a lapse does not end), k2 on two hours.
+		w.agent.Call("claim.take", apitest.P{"key": k1}, body{}).WantSuccess(t)
+		var sum api.SummaryGetOut
+		w.agent.Call("summary.get", apitest.P{"key": k1}, nil).WantStatus(t, http.StatusOK).JSON(t, &sum)
+		w.agent.Call("summary.update", apitest.P{"key": k1}, body{"expected_version": sum.Summary.Version, "goal": "Worked on in backlog."}).
+			WantSuccess(t)
+		w.Clock.Advance(time.Minute)
+		w.agent.Call("claim.take", apitest.P{"key": k2}, body{"ttl_s": 7200}).WantSuccess(t)
+		w.want("both held", 200, []string{k1 + ": not moved since you worked on it in backlog: move it, or release it."})
+		// Read with no call between, so nothing reaps k1's claim first.
+		w.Clock.Advance(15 * time.Minute)
+		w.want("k1's lease run out", 200, []string{k2 + ": not moved since you worked on it in backlog: move it, or release it."})
+	})
+}
+
 // TestBehindOnAnothersMove (R106; guard behind_own_move): a person's move of
 // a held ticket from backlog to ready keeps the claim, and the holder's next
 // reply says it is not moved: only the holder's own move is passed by.

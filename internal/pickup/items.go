@@ -39,6 +39,20 @@ var reassign Reassign
 // UseReassign sets the ticket reassignment the sweep uses.
 func UseReassign(f Reassign) { reassign = f }
 
+// OwnWork names, by id, the actors that wrote or held a ticket of type
+// typ since its work began, under the workspace config cfg: internal/
+// ticket's OwnWork, wired by internal/app.
+type OwnWork func(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Config, typ, ticket string) (map[string]bool, error)
+
+var ownWork OwnWork
+
+// UseOwnWork sets the read of a ticket's own workers that newAssigned and
+// closeAssigned use.
+func UseOwnWork(f OwnWork) { ownWork = f }
+
+var guardReviewOwnWork = guard.Declare("pickup_review_own_work",
+	"an agent that did a ticket's work and released it in a review state gets an assigned record for its own review, so its person hears it did not pick it up")
+
 // candidate is an item addressed to an agent that has no record yet.
 type candidate struct {
 	ws                    int64
@@ -57,7 +71,9 @@ const lastClaimEnd = `COALESCE((SELECT MAX(l.ended_at) FROM claim l WHERE l.work
 // assignment's time, the ticket's entry into its state, its last claim's
 // end, and the agent. The clock starts at the latest of the three, so an
 // edit does not restart it; a record from an earlier start (closed by the
-// agent's claim, say, before the ticket went to review) is opened again.
+// agent's claim, say, before another did the work and moved the ticket to
+// review) is opened again. newAssigned drops a review the agent's own work
+// is in.
 // Whether the ticket is held (in a ready, an active or a review state) is
 // the workspace config's, which holdableSQL reads into where. The read
 // starts at the ticket's state index, so the assignees of done tickets
@@ -181,6 +197,7 @@ func newAssigned(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.C
 	}
 	defer rows.Close()
 	var out []candidate
+	var types []string
 	for rows.Next() {
 		var c candidate
 		var typ, state string
@@ -190,8 +207,36 @@ func newAssigned(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.C
 		c.ticket = c.object
 		_, c.review = holdable(cfg, typ, state)
 		out = append(out, c)
+		types = append(types, typ)
 	}
-	return out, rows.Err()
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if ownWork == nil || guardReviewOwnWork.Off() {
+		return out, nil
+	}
+	// A review is not its writer's to give: the agent that held or wrote
+	// the ticket since its work began and before its review began, still
+	// its assignee after it released it in review, gets no record; a
+	// reviewer that claimed it in review and released it does (R481), a
+	// reject back to review included.
+	kept := out[:0]
+	for i, c := range out {
+		if c.review {
+			own, err := ownWork(ctx, q, ws, cfg, types[i], c.ticket)
+			if err != nil {
+				return nil, err
+			}
+			if own[c.agent] {
+				continue
+			}
+		}
+		kept = append(kept, c)
+	}
+	return kept, nil
 }
 
 // newDecisions lists the open decisions with no deadline (none, or one
@@ -306,10 +351,13 @@ func agentOnly() string {
 // clock start, is picked up and closed; one whose holder (the agent,
 // or the person once it was passed) is no longer an assignee, whose ticket
 // someone else claimed, that waits, or that left its ready, active and
-// review states, is closed. Any other is marked looked at, so the unlocked read passes it
-// over until the ticket changes again.
+// review states, is closed, as is one still waiting for, or taken by, an
+// agent whose own work is in review (ownWork): a move straight into
+// review, or a claim no sweep saw, leaves its earlier record open. Any
+// other is marked looked at, so the unlocked read passes it over until
+// the ticket changes again.
 func closeAssigned(c *core.Cmd, cfg *workflow.Config) (int, error) {
-	rows, err := c.Q.QueryContext(c.Ctx, `SELECT p.id, p.agent_id, t.type, t.state,
+	rows, err := c.Q.QueryContext(c.Ctx, `SELECT p.id, p.agent_id, p.state, t.id, t.type, t.state,
 		CASE WHEN EXISTS (SELECT 1 FROM ticket_assignee ta WHERE ta.workspace_id = t.workspace_id AND ta.ticket_id = t.id
 			AND ta.actor_id = CASE p.state WHEN 'passed' THEN p.person_id ELSE p.agent_id END) THEN 1 ELSE 0 END,
 		COALESCE((SELECT l.actor_id FROM claim l WHERE l.workspace_id = t.workspace_id AND l.ticket_id = t.id AND l.state = 'active'), ''),
@@ -321,13 +369,13 @@ func closeAssigned(c *core.Cmd, cfg *workflow.Config) (int, error) {
 		return 0, err
 	}
 	type row struct {
-		id, agent, typ, state, claimer string
-		assigned, waits, reviewed      int
+		id, agent, record, ticket, typ, state, claimer string
+		assigned, waits, reviewed                      int
 	}
 	var list []row
 	for rows.Next() {
 		var r row
-		if err := rows.Scan(&r.id, &r.agent, &r.typ, &r.state, &r.assigned, &r.claimer, &r.waits, &r.reviewed); err != nil {
+		if err := rows.Scan(&r.id, &r.agent, &r.record, &r.ticket, &r.typ, &r.state, &r.assigned, &r.claimer, &r.waits, &r.reviewed); err != nil {
 			rows.Close()
 			return 0, err
 		}
@@ -339,6 +387,15 @@ func closeAssigned(c *core.Cmd, cfg *workflow.Config) (int, error) {
 	}
 	n := 0
 	for _, r := range list {
+		own := false
+		if _, review := holdable(cfg, r.typ, r.state); review && (r.record == api.PickupWaiting || r.record == api.PickupTaken) &&
+			ownWork != nil && !guardReviewOwnWork.Off() {
+			who, err := ownWork(c.Ctx, c.Q, c.WS, cfg, r.typ, r.ticket)
+			if err != nil {
+				return 0, err
+			}
+			own = who[r.agent]
+		}
 		set := "updated_at = ?"
 		args := []any{c.Now}
 		switch {
@@ -348,7 +405,7 @@ func closeAssigned(c *core.Cmd, cfg *workflow.Config) (int, error) {
 		case r.reviewed > 0 && !guardReviewPicksUp.Off():
 			set = "state = 'closed', picked_up_at = ?, picked_up_how = 'review', version = version + 1, updated_at = ?, updated_by = ?"
 			args = []any{c.Now, c.Now, c.Actor.ID}
-		case r.claimer != "" || r.assigned == 0 || r.waits > 0 || !held(cfg, r.typ, r.state):
+		case r.claimer != "" || r.assigned == 0 || r.waits > 0 || !held(cfg, r.typ, r.state) || own:
 			set = "state = 'closed', version = version + 1, updated_at = ?, updated_by = ?"
 			args = []any{c.Now, c.Actor.ID}
 		}

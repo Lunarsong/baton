@@ -45,6 +45,10 @@ var (
 		"a holder is never told that a workflow change remapped the state of a ticket it still holds (ruling 12)")
 	guardReviewHold = guard.Declare("review_hold_notice",
 		"a holder that keeps its claim on a ticket in a review state is never told to release it (R482)")
+	guardBehindLapsed = guard.Declare("behind_lapsed",
+		"a holder whose lease ran out, its claim not yet reaped, is still told to move or release a ticket marked Not moved, and release refuses it")
+	guardReviewHoldCap = guard.Declare("review_hold_cap",
+		"each ticket held in a review state adds its own hold line to every reply")
 	guardBehindOwnMove = guard.Declare("behind_own_move",
 		"the reply to a holder's own move tells it the ticket is not moved, when the move into its state is what makes it so")
 )
@@ -54,8 +58,8 @@ var (
 type Tickets struct {
 	// Behind reads R106's flag for the tickets of workspace ws named in
 	// ids: by id, the newest change that makes each behind. A ticket not
-	// behind is absent.
-	Behind func(ctx context.Context, q store.Queryer, ws int64, ids []string) (map[string]BehindMark, error)
+	// behind is absent. now is the engine's time, in Unix milliseconds.
+	Behind func(ctx context.Context, q store.Queryer, ws int64, ids []string) (flags map[string]BehindMark, now int64, err error)
 	// InReview names, by id, the tickets of workspace ws in ids that are
 	// in a review state; again is how long after a hold there began its
 	// holder is told again, and now the engine's time, both in Unix
@@ -201,6 +205,7 @@ func For(ctx context.Context, q store.Queryer, s identity.SessionRef, budget int
 	}
 	var due []notice
 	var behind *notice // the one behind notice: the held ticket longest behind
+	var allHolds []notice
 	for _, sp := range spaces {
 		since, err := m.Since(ctx, q, s.SessionID, sp.id)
 		if err != nil {
@@ -217,7 +222,7 @@ func For(ctx context.Context, q store.Queryer, s identity.SessionRef, budget int
 		if err != nil {
 			return nil, err
 		}
-		due = append(due, holds...)
+		allHolds = append(allHolds, holds...)
 		var head int64
 		if err := q.QueryRowContext(ctx, "SELECT COALESCE(MAX(seq), 0) FROM event WHERE workspace_id = ?", sp.id).Scan(&head); err != nil {
 			return nil, err
@@ -232,6 +237,7 @@ func For(ctx context.Context, q store.Queryer, s identity.SessionRef, budget int
 		due = append(due, got...)
 		m.Saw(s.SessionID, sp.id, head)
 	}
+	due = append(due, capHolds(allHolds)...)
 	if behind != nil {
 		due = append(due, *behind)
 	} else if tk := tickets.Load(); tk != nil && tk.Related != nil {
@@ -309,9 +315,20 @@ func mostBehind(ctx context.Context, q store.Queryer, s identity.SessionRef, ws 
 		ids = append(ids, id)
 	}
 	slices.Sort(ids)
-	flags, err := tk.Behind(ctx, q, ws, ids)
+	flags, now, err := tk.Behind(ctx, q, ws, ids)
 	if err != nil {
 		return nil, err
+	}
+	// A claim whose lease has run out, not yet reaped, is told nothing:
+	// claim.release would refuse it, and its lapse notice tells of it.
+	if len(flags) > 0 && !guardBehindLapsed.Off() {
+		lapsed, err := lapsedClaims(ctx, q, s.SessionID, ws, now)
+		if err != nil {
+			return nil, err
+		}
+		for id := range lapsed {
+			delete(flags, id)
+		}
 	}
 	var flagged []any
 	for _, x := range ids {
@@ -398,6 +415,32 @@ func reviewHolds(ctx context.Context, q store.Queryer, s identity.SessionRef, ws
 			text: "You still hold " + key + " in " + state + ": release it (baton call claim.release key=" + key + ")."})
 	}
 	return out, rows.Err()
+}
+
+// capHolds keeps the review-hold notices to one line per reply, as the
+// behind notice is kept (R106): the oldest hold's, by when it began, then
+// workspace and move, naming how many more of the holds told now (past
+// the wait, or just moved) the session is to release: a hold not yet
+// told is not counted. One hold reads as reviewHolds wrote it.
+func capHolds(holds []notice) []notice {
+	if len(holds) < 2 || guardReviewHoldCap.Off() {
+		return holds
+	}
+	oldest := slices.MinFunc(holds, func(a, b notice) int {
+		if a.at != b.at {
+			return cmpInt(a.at, b.at)
+		}
+		if a.ws != b.ws {
+			return cmpInt(a.ws, b.ws)
+		}
+		return cmpInt(a.seq, b.seq)
+	})
+	more := " Then release 1 more ticket you hold in a review state."
+	if n := len(holds) - 1; n > 1 {
+		more = " Then release " + strconv.Itoa(n) + " more tickets you hold in review states."
+	}
+	oldest.text += more
+	return []notice{oldest}
 }
 
 // stateMove is a ticket's state, the seq of its move into it and who made
@@ -643,6 +686,26 @@ func heldTickets(ctx context.Context, q store.Queryer, sessionID string, ws int6
 		held[id] = wsKey + "-" + strconv.FormatInt(n, 10)
 	}
 	return held, rows.Err()
+}
+
+// lapsedClaims are the tickets session sessionID holds in ws by an active
+// claim whose lease ran out at or before now.
+func lapsedClaims(ctx context.Context, q store.Queryer, sessionID string, ws, now int64) (map[string]bool, error) {
+	rows, err := q.QueryContext(ctx, `SELECT c.ticket_id FROM claim c
+		WHERE c.workspace_id = ? AND c.session_id = ? AND c.state = 'active' AND c.expires_at <= ?`, ws, sessionID, now)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]bool{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out[id] = true
+	}
+	return out, rows.Err()
 }
 
 // heldAbout returns the key of the first held ticket decision is about
