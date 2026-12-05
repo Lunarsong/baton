@@ -22,11 +22,6 @@ import (
 func TestResponsibleBesideAgent(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := apitest.New(t, engine)
-		if w.Real() {
-			// The case needs agents run by sam, pat, lee and kim; the real
-			// operations' world confirms every connection as lead.
-			t.Skip("agents run by members other than lead need the inserted world")
-		}
 		for _, h := range []string{"pat", "sam", "lee"} {
 			w.Human(h, apitest.Member, apitest.PA)
 		}

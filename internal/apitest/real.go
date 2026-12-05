@@ -289,19 +289,28 @@ func (w *World) realAgent(handle, host, role string, spec agentSpec) *Client {
 		w.addMember(ws, handle, "agent", []string{role})
 		acting[ws] = role
 	}
+	// lead adds the connection; its responsible human confirms it, signed in.
+	confirmer := w.lead
 	if spec.responsible != LeadHandle {
-		t.Fatalf("RunBy(%q): the real operations' world confirms every connection as lead", spec.responsible)
+		w.mu.Lock()
+		pw, ok := w.passwords[spec.responsible]
+		w.mu.Unlock()
+		if !ok {
+			t.Fatalf("RunBy(%q): no person of that handle in the world", spec.responsible)
+		}
+		r := w.Anonymous().Call("auth.login", nil, map[string]any{"handle": spec.responsible, "password": pw}).WantStatus(t, http.StatusOK)
+		confirmer = w.signedIn(r, spec.responsible, pw)
 	}
 	var added api.ConnectionAddOut
 	w.lead.Call("connection.add", P{"handle": handle}, map[string]any{"host_label": host, "workspaces": spec.workspaces,
-		"scopes": spec.scopes, "confirm": Powers(spec.scopes), "address_binding": spec.binding, "responsible": LeadHandle}).
+		"scopes": spec.scopes, "confirm": Powers(spec.scopes), "address_binding": spec.binding, "responsible": spec.responsible}).
 		WantStatus(t, http.StatusCreated).JSON(t, &added)
 	install := clock.Secret(16)
 	var enrolled api.ConnectionEnrollOut
 	w.Token(added.EnrolmentCode).From(addr).Call("connection.enroll", nil, map[string]any{"install_id": install, "host_label": host,
 		"client_version": ClientVersion}).
 		WantStatus(t, http.StatusCreated).JSON(t, &enrolled)
-	w.lead.Call("connection.confirm", P{"handle": handle, "id": added.Connection.ID}, map[string]any{"expected_version": enrolled.Connection.Version}).
+	confirmer.Call("connection.confirm", P{"handle": handle, "id": added.Connection.ID}, map[string]any{"expected_version": enrolled.Connection.Version}).
 		WantStatus(t, http.StatusOK)
 	connection := &Client{w: w, Handle: handle, Kind: "agent", secret: enrolled.ConnectionToken, Addr: addr, ConnectionID: added.Connection.ID,
 		InstallID: install, HostLabel: host}
