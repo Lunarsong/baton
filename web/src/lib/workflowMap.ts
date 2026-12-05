@@ -72,19 +72,28 @@ export function mapLayout(box: Record<string, Box>, moves: readonly MapMove[], s
   const lock = (x: number, y: number, on: string) => out.locks.push({ x, y, on: !!on })
   const flags = (m: MapMove) => `${m.ho ? 'ho ' : ''}${m.add ? 'add ' : ''}${m.gone ? 'gone ' : ''}`
   let depth = 0
-  const rails: MapMove[] = []
+  const rails = moves.filter((m) => box[m.to] && m.from.length > 1)
+  const reach = (span: number) => 12 + 9 * (span - 1)
+  // Stacked, the back moves and the rails share the gutter left of the
+  // steps: each rail clears only the back moves whose rows it spans, and a
+  // back move deeper than the gutter leaves room for is drawn flatter, the
+  // deeper ones still deeper, so it never runs wider than the gutter.
+  const backs: { lo: number; hi: number; h: number }[] = []
+  let flat = (h: number) => h
+  if (stacked) {
+    const room = Math.min(...Object.values(box).map((b) => b.l))
+    const cap = Math.max(12, rails.length ? room - 26 - 14 * (rails.length - 1) : (room - 10) / 0.75)
+    const deepest = Math.max(12, ...moves.map((m) => (m.from.length === 1 && box[m.to] && box[m.from[0]] && box[m.from[0]].i > box[m.to].i ? reach(box[m.from[0]].i - box[m.to].i) : 0)))
+    if (deepest > cap) flat = (h) => 12 + ((h - 12) * (cap - 12)) / (deepest - 12)
+  }
   for (const m of moves) {
     const T = box[m.to]
-    if (!T) continue
-    if (m.from.length > 1) {
-      rails.push(m)
-      continue
-    }
+    if (!T || m.from.length > 1) continue
     const F = box[m.from[0]]
     if (!F) continue
     const on = m.from[0] === sel ? 'on ' : ''
     const span = Math.abs(T.i - F.i)
-    let h = 12 + 9 * (span - 1)
+    let h = reach(span)
     const c = flags(m) + on
     if (!stacked) {
       if (T.i > F.i) {
@@ -107,7 +116,8 @@ export function mapLayout(box: Record<string, Box>, moves: readonly MapMove[], s
       if (m.ho) lock(x1 + h * 0.75, (y1 + y2) / 2, on)
     } else {
       const y1 = (F.t + F.b) / 2 - 6, y2 = (T.t + T.b) / 2 + 6, x1 = F.l
-      depth = Math.max(depth, h)
+      h = flat(h)
+      backs.push({ lo: T.i, hi: F.i, h })
       path(`M${x1},${y1} C${x1 - h},${y1} ${x1 - h},${y2} ${x1 - 6},${y2}`, c)
       head(x1 - 1, y2, 'right', c)
       if (m.ho) lock(x1 - h * 0.75, (y1 + y2) / 2, on)
@@ -140,7 +150,9 @@ export function mapLayout(box: Record<string, Box>, moves: readonly MapMove[], s
       if (before) label(r, tx - 34, y + 14, 'end')
       else label(r, tx + 34, y + 14, 'start')
     } else {
-      const left = Math.min(...srcs.map((s) => s.l), T.l), x = left - Math.max(depth, 8) - 12 - 14 * k, ty = (T.t + T.b) / 2
+      const rows = [...srcs.map((s) => s.i), T.i], top = Math.min(...rows), end = Math.max(...rows)
+      const crossed = Math.max(8, ...backs.filter((c) => c.lo <= end && c.hi >= top).map((c) => c.h))
+      const left = Math.min(...srcs.map((s) => s.l), T.l), x = left - crossed - 12 - 14 * k, ty = (T.t + T.b) / 2
       const ys = srcs.map((s) => (s.t + s.b) / 2), lo = Math.min(...ys, ty), hi = Math.max(...ys, ty)
       ys.forEach((yy, j) => path(`M${srcs[j].l},${yy} H${x}`, cls))
       path(`M${x},${lo} V${hi}`, cls)

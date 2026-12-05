@@ -258,7 +258,7 @@ export function WorkflowMap(p: MapProps) {
           </svg>
           heavier line: added by {p.whose ?? 'your changes'}
         </span>
-        {rails && <span>Under the columns, one line is a rule several moves share, named at its target: how many moves, into which state</span>}
+        {rails && <span>A line several moves share is a rule, named at its target: how many moves, into which state</span>}
       </p>
       {selState && (
         <div className={s['wf-sel']} role="group" aria-label={`${label(sel)}, selected`} data-testid="wf-sel">
