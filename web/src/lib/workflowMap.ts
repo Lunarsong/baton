@@ -62,7 +62,7 @@ export function mapMoves(stored: Config, draft: Config): MapMove[] {
 const HEADS = { down: [[-4.5, -8], [4.5, -8]], up: [[-4.5, 8], [4.5, 8]], left: [[8, -4.5], [8, 4.5]], right: [[-8, -4.5], [-8, 4.5]] } as const
 
 /** The arrows for measured columns: the mock's script, as data. */
-export function mapLayout(box: Record<string, Box>, moves: readonly MapMove[], sel: string, stacked: boolean, nameOf: (key: string) => string): Drawing {
+export function mapLayout(box: Record<string, Box>, moves: readonly MapMove[], sel: string, stacked: boolean, nameOf: (key: string) => string, width = Infinity): Drawing {
   const out: Drawing = { paths: [], heads: [], locks: [], texts: [] }
   const path = (d: string, cls: string) => out.paths.push({ d, cls: `wf-p ${cls}`.trim() })
   const head = (x: number, y: number, dir: keyof typeof HEADS, cls: string) => {
@@ -77,10 +77,15 @@ export function mapLayout(box: Record<string, Box>, moves: readonly MapMove[], s
   // Stacked, the back moves and the rails share the gutter left of the
   // steps: each rail clears only the back moves whose rows it spans, and a
   // back move deeper than the gutter leaves room for is drawn flatter, the
-  // deeper ones still deeper, so it never runs wider than the gutter.
+  // deeper ones still deeper, so it never runs wider than the gutter. A long
+  // move forward is drawn flatter in the same way, inside the right gutter.
   const backs: { lo: number; hi: number; h: number }[] = []
   let flat = (h: number) => h
+  let flatFwd = (h: number) => h
+  const squeeze = (deepest: number, cap: number) => (h: number) => (deepest > cap ? 12 + ((h - 12) * (cap - 12)) / (deepest - 12) : h)
   if (stacked) {
+    const right = Math.max(12, (width - Math.max(...Object.values(box).map((b) => b.r)) - 10) / 0.75)
+    flatFwd = squeeze(Math.max(12, ...moves.map((m) => (m.from.length === 1 && box[m.to] && box[m.from[0]] && box[m.from[0]].i < box[m.to].i ? reach(box[m.to].i - box[m.from[0]].i) : 0))), right)
     const room = Math.min(...Object.values(box).map((b) => b.l))
     const cap = Math.max(12, rails.length ? room - 26 - 14 * (rails.length - 1) : (room - 10) / 0.75)
     const deepest = Math.max(12, ...moves.map((m) => (m.from.length === 1 && box[m.to] && box[m.from[0]] && box[m.from[0]].i > box[m.to].i ? reach(box[m.from[0]].i - box[m.to].i) : 0)))
@@ -111,6 +116,7 @@ export function mapLayout(box: Record<string, Box>, moves: readonly MapMove[], s
       }
     } else if (T.i > F.i) {
       const y1 = (F.t + F.b) / 2 + 6, y2 = (T.t + T.b) / 2 - 6, x1 = F.r
+      h = flatFwd(h)
       path(`M${x1},${y1} C${x1 + h},${y1} ${x1 + h},${y2} ${x1 + 6},${y2}`, c)
       head(x1 + 1, y2, 'left', c)
       if (m.ho) lock(x1 + h * 0.75, (y1 + y2) / 2, on)

@@ -120,4 +120,17 @@ describe('the stacked map on a phone', () => {
     const bare = mapLayout(rows(names, 34), [{ from: ['duplicate'], to: 'ready', ho: true }], '', true, (k) => k)
     expect(Math.min(...xsOf(bare))).toBeGreaterThanOrEqual(0)
   })
+
+  it('draws a long move forward flatter, never wider than the right gutter, the longer still wider', () => {
+    const names = ['backlog', 'ready', 'doing', 'review', 'waiting', 'approved', 'done', 'wont', 'duplicate']
+    const moves: MapMove[] = [{ from: ['ready'], to: 'done', ho: true }, { from: ['backlog'], to: 'duplicate' }, { from: ['backlog'], to: 'ready' }]
+    // The lane is 390 wide: 34 right of the steps' right edge, 356.
+    const d = mapLayout(rows(names), moves, '', true, (k) => k, 390)
+    const xs = [...d.paths.flatMap((p) => [...p.d.matchAll(/(-?[\d.]+),/g)].map((m) => Number(m[1]))), ...d.locks.map((l) => l.x + 9)]
+    expect(Math.max(...xs)).toBeLessThanOrEqual(390)
+    const reach = (from: string, to: string) =>
+      Number(d.paths.find((p) => p.d.startsWith(`M356,${names.indexOf(from) * 60 + 32}`) && p.d.endsWith(`,${names.indexOf(to) * 60 + 20}`))!.d.match(/C(-?[\d.]+),/)![1])
+    expect(reach('backlog', 'duplicate')).toBeGreaterThan(reach('ready', 'done'))
+    expect(reach('ready', 'done')).toBeGreaterThan(reach('backlog', 'ready'))
+  })
 })

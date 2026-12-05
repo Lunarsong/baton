@@ -4,8 +4,9 @@
 // the key line under the map starts below the lowest of them, so no lock,
 // line or label overlaps the key, at 1280 and at 390. On a phone the rules
 // and the moves back run down the left, and all of them stay inside the
-// map's card, at 390 and at 360.
+// map's card, at 390 and at 360, long moves forward included.
 import type { Page } from '@playwright/test'
+import { want } from './support/api'
 import { expect, test } from './support/fixtures'
 
 async function openEditor(page: Page) {
@@ -33,7 +34,7 @@ test('the map\'s locks, lines and labels never overlap its key line', async ({ l
   expect(await map.evaluate((m) => m.scrollHeight - m.clientHeight)).toBeLessThanOrEqual(0)
 })
 
-test('on a phone every line, lock and label of the map stays inside its card @phone', async ({ leadPage: page }) => {
+test('on a phone every line, lock and label of the map stays inside its card @phone', async ({ leadPage: page, lead }) => {
   await openEditor(page)
   // Each mark the map draws that reaches past any side of the map's card.
   const outside = () =>
@@ -51,4 +52,13 @@ test('on a phone every line, lock and label of the map stays inside its card @ph
   await expect.poll(outside, { message: 'every mark inside the card at 390' }).toEqual([])
   await page.setViewportSize({ width: 360, height: 780 })
   await expect.poll(outside, { message: 'every mark inside the card at 360' }).toEqual([])
+  // Two long moves forward, one human only, stay inside the right gutter.
+  const cfg = want(await lead.web.call('GET', '/v1/workspaces/PA/config'), 200, 'config.get')
+  const add = [{ from: ['ready'], to: 'done', guards: { human_only: true } }, { from: ['backlog'], to: 'duplicate' }]
+  const config = { ...cfg.config, workflow: { ...cfg.config.workflow, transitions: [...cfg.config.workflow.transitions, ...add] } }
+  want(await lead.web.call('PUT', '/v1/workspaces/PA/config', { expected_version: cfg.config_version, config }), 200, 'config.change')
+  await openEditor(page)
+  await expect.poll(outside, { message: 'every mark of two long moves forward inside the card at 360' }).toEqual([])
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect.poll(outside, { message: 'every mark of two long moves forward inside the card at 390' }).toEqual([])
 })
