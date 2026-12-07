@@ -134,8 +134,10 @@ type options struct {
 	firstWS       int64
 }
 
-// WorkspaceIDsFrom gives the world's workspaces ids from n on, PA n and PB
-// n+1, so a test can measure rows whose ids have several digits.
+// WorkspaceIDsFrom gives the world's workspaces ids from n on, so a test
+// can measure rows whose ids have several digits: PA n and PB n+1, or, in
+// a world built through the real operations, where setup's own workspace
+// takes n, PA n+1 and PB n+2. A test reads the ids with WS.
 func WorkspaceIDsFrom(n int64) Option { return func(o *options) { o.firstWS = n } }
 
 // ImplicitProxyTrust serves the world with the default loopback trust, as

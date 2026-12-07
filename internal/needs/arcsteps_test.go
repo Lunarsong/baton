@@ -73,8 +73,9 @@ func TestArcStepsRowSize(t *testing.T) {
 		}
 		arc, _ := arcPlanBy(t, w, plan, title, 12, true)
 		lead, _ := arcRows(t, w.lead)
-		if len(lead) != 1 || lead[0].ID != "a123.456.000012" || lead[0].Ticket != arc || arc != "PA-456" {
-			t.Fatalf("lead's line for workspace 123's PA-456: %+v", lead)
+		id := fmt.Sprintf("a%d.456.000012", w.WS(apitest.PA))
+		if len(lead) != 1 || lead[0].ID != id || lead[0].Ticket != arc || arc != "PA-456" {
+			t.Fatalf("lead's line for %s: %+v", id, lead)
 		}
 		if r := lead[0]; r.Title != title || r.Truncated || r.What != "" || r.Count != 12 || r.Actor != handle || core.EncodedLen(&r) > api.OwedRowMax {
 			t.Fatalf("lead's line, %d bytes: title %q, truncated %v, what %q, count %d, actor %q", core.EncodedLen(&r), r.Title, r.Truncated, r.What, r.Count, r.Actor)
