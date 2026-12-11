@@ -154,6 +154,11 @@ func TestAgentSaveRefusedOn(t *testing.T) {
 			t.Errorf("a connection token's save: %d %s, want a refusal", r.Status, r.Body)
 		}
 		w.saveAs(elsewhere, 1, guestFlow, "").WantStatus(t, http.StatusNotFound)
+		// plan-1, a member of PA, through a connection and session of PB alone.
+		inPB := w.Agent("plan-1", "box-x", "coordinator", apitest.OnWorkspaces(apitest.PB), apitest.WithScopes("read", "write"))
+		if r := w.saveAs(inPB, 1, guestFlow, ""); r.Status < 400 {
+			t.Errorf("plan-1's save through a PB connection: %d %s, want a refusal", r.Status, r.Body)
+		}
 		elsewhere.Call("doc.save", apitest.P{"ws": apitest.PB, "doc": w.doc}, body{"idempotency_key": w.key("save"), "expected_version": 1,
 			"text": guestFlow}).WantStatus(t, http.StatusNotFound)
 		w.plan.Call("doc.restore", apitest.P{"ws": apitest.PA, "doc": w.doc}, body{"idempotency_key": w.key("restore"), "expected_version": 1,
