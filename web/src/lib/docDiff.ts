@@ -51,7 +51,7 @@ export type Block = Leaf | Group
 const CONTAINERS = new Set(['ul', 'ol', 'li', 'blockquote', 'table', 'thead', 'tbody', 'tr', 'pre'])
 const BLOCKS = new Set([...CONTAINERS, 'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'hr', 'td', 'th'])
 const INLINE = new Set(['a', 'strong', 'em', 's', 'del', 'code', 'span'])
-const ATTRS = ['href', 'title', 'target', 'rel', 'start', 'data-align', 'data-task', 'data-diagram']
+const ATTRS = ['href', 'title', 'target', 'rel', 'start', 'data-align', 'data-task']
 
 const tagOf = (e: Element) => e.tagName.toLowerCase()
 const attrsOf = (e: Element): Record<string, string> => Object.fromEntries(ATTRS.filter((a) => e.hasAttribute(a)).map((a) => [a, e.getAttribute(a)!]))
@@ -183,9 +183,6 @@ function lineWords(line: string): Word[] {
     .filter((x) => x !== '')
     .map((text) => ({ text, wraps: [], space: false }))
 }
-
-/** A part whose words stay but whose drawing changes (a list's first number, a column's alignment, code drawn as a diagram) is a change. */
-const sameAttrs = (a: Part, b: Part) => JSON.stringify(a.attrs) === JSON.stringify(b.attrs)
 
 const sameWords = (a: Part, b: Part) => a.words.length === b.words.length && a.words.every((w, i) => keyOf(w) === keyOf(b.words[i]!))
 
@@ -352,14 +349,13 @@ function pair(a: Part, b: Part, cols?: Columns): Block {
     const loose = (p: Part): Part[] => p.kids ?? [{ tag: 'text', attrs: {}, words: p.words }]
     return { type: 'group', ...at, children: children(loose(a), loose(b), cols) }
   }
-  if (!sameAttrs(a, b)) return { type: 'leaf', ...at, runs: runsOf([...a.words.map((w) => ({ kind: 'del' as const, w })), ...b.words.map((w) => ({ kind: 'ins' as const, w }))]) }
   return { type: 'leaf', ...at, runs: wordRuns(a.words, b.words) }
 }
 
 function children(a: readonly Part[], b: readonly Part[], cols?: Columns): Block[] {
   return align(a, b).flatMap(([x, y]) => {
     // Two tables whose columns cannot be told apart show whole, the one before and the one after.
-    if (x && y) return (x.tag === 'table' && !columns(x, y)) || (x.kids && !sameAttrs(x, y)) ? [only(x, 'before'), only(y, 'after')] : [pair(x, y, cols)]
+    if (x && y) return x.tag === 'table' && !columns(x, y) ? [only(x, 'before'), only(y, 'after')] : [pair(x, y, cols)]
     return [x ? spread(only(x, 'before'), cols, 'before') : spread(only(y!, 'after'), cols, 'after')]
   })
 }
