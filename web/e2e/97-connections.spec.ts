@@ -90,8 +90,11 @@ test('a proposal that gives a connection decide says what decide allows, and its
   await page.goto(`/p/${key}`)
   const card = page.getByTestId('proposal-card')
   await expect(card).toHaveAttribute('data-state', 'pending')
-  // The title in the UI's words, the agent named by its path.
-  await expect(page.getByTestId('proposal-what')).toHaveText("Change box-a (impl-1)'s permissions: read, write → read, write, decide")
+  // The change in a few words, the agent named by its path; who asks, why it waits and what approving does under it.
+  await expect(page.getByTestId('proposal-what')).toHaveText('Change box-a (impl-1)’s permissions')
+  await expect(card.getByTestId('proposal-why')).toHaveText(
+    'coord-1, an agent, asks for this. An agent’s change to a connection’s permissions waits for an admin of every workspace it reaches, a person who runs this server, or an agent allowed to approve. Approving gives it the new permissions from its next session.',
+  )
   const decide = card.getByTestId('proposal-permissions').locator('[data-scope="decide"]')
   await expect(decide).toContainText('new')
   await expect(decide).toContainText('impl-1 may answer the decisions its roles cover. Decisions only humans may answer stay refused.')

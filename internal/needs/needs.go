@@ -413,10 +413,11 @@ func fitRow(r *api.OwedRow) {
 		r.OwedTo, _ = core.CutText(r.OwedTo, n)
 	}
 	// Room for some of what waits: a row keeps at least this many bytes
-	// of it before its fixed fields are cut further, or 24 beside a
-	// proposal's reason, which the UI draws in its place.
+	// of it before its fixed fields are cut further, or 24 beside a focus
+	// proposal's reason, which the UI draws in its place; another
+	// proposal's words say what approving it does.
 	keep := 60
-	if r.Reason != "" {
+	if r.Reason != "" && r.Operation == "focus.change" {
 		keep = 24
 	}
 	// A question row's newest entry by the one asked keeps its id, which

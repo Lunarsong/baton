@@ -3,12 +3,16 @@
 // Approve or Deny through 2b's Send bar with its 10-second undo. Approve
 // sends the proposed operation with the stored body unchanged; the
 // operation's own floor and access apply, so an admin or an operator
-// approves on the web, as they would send it themselves.
+// approves on the web, as they would send it themselves. A document's edit
+// is reviewed on the document's page and a focus change that waits on its
+// own in Projects, so this address goes there in its place: the step back
+// from it is the page before this one.
 import { useEffect, useState } from 'react'
-import { useParams } from 'react-router'
+import { Navigate, useParams } from 'react-router'
 import { Page } from '../components/Page'
 import type { ProposalView } from '../api/types'
-import { proposalTitle } from '../lib/approvals'
+import { proposalHeading } from '../lib/proposalWhy'
+import { editedDoc, proposalLink } from '../lib/docProposal'
 import { useNow } from '../lib/hooks'
 import { useSubmit } from '../lib/useSubmit'
 import { ErrorState } from '../ui/ErrorState'
@@ -16,6 +20,7 @@ import { firstProposalDraft, ProposalFlow } from './approve/Flow'
 import { newProposalDraft, ProposalFacts, proposalState, type ProposalDraft } from './approve/ProposalCard'
 import { ApproveNext } from './approve/Next'
 import { getProposal } from './approve/requests'
+import { useArcsLevel } from './arcs/data'
 import d from './decide/Decide.module.css'
 import { setTitle } from '../lib/title'
 import { decisionsHref } from '../lib/dashboard'
@@ -27,6 +32,7 @@ export function ProposalPage() {
   const [draft, setDraft] = useState<ProposalDraft>(newProposalDraft)
   // Sent from this page: its next step follows the outcome (round 2, R2-78).
   const [acted, setActed] = useState(false)
+  const arcs = useArcsLevel(key.replace(/-P\d+$/, ''))
 
   const load = useSubmit(async () => {
     const got = (await getProposal(key, true)).proposal
@@ -51,6 +57,10 @@ export function ProposalPage() {
     )
   }
 
+  const page = proposalLink(p)
+  // Someone with no projects permission reads a focus change here: its page in Projects is closed to them.
+  if (page !== `/p/${p.key}` && !acted && (editedDoc(p) || arcs !== 'none')) return <Navigate to={page} replace />
+
   const state = proposalState(p, now)
 
   return (
@@ -66,8 +76,8 @@ export function ProposalPage() {
       // The tab's own word in the crumbs (round 2, R2-57).
       crumbs={[{ label: 'Dashboard', to: decisionsHref() }, { label: 'Approve', to: decisionsHref('?tab=approve') }, { label: p.key }]}
       crumbsTestid="proposal-crumbs"
-      // In the UI's words; the server's sentence in the tooltip (round 3, R3-28).
-      title={<span data-testid="proposal-what" title={p.what}>{proposalTitle(p)}</span>}
+      // The change in a few words; the server's sentence in the tooltip (round 3, R3-28).
+      title={<span data-testid="proposal-what" title={p.what}>{proposalHeading(p)}</span>}
       // In a decision's question's role (decision.html's .d-head h1).
       titleClassName={d.pageTitle}
       // Its key, operation, state and time left in the page's meta row, as

@@ -77,6 +77,7 @@ export const CARD_KEYS: Readonly<Record<CardId, readonly string[]>> = {
     'agent_checks',
     'assign_on_claim',
     'agents_may_shape',
+    'agents_may_save_docs',
     'flow_checks',
     'claim_moves',
     'release_moves_back',
@@ -299,7 +300,7 @@ export function summaryOf(card: CardId, cfg: Config, facts: SummaryFacts = {}): 
     case 'agents': {
       const n = ruleCount(cfg.agent_rules)
       const rules = n ? plural(n, 'agent rule') : cfg.agent_rules?.trim() ? 'Agent rules written' : 'No agent rules'
-      return `${rules}; checks ${cfg.agent_checks ?? 'warn'}; assign on claim: ${cfg.assign_on_claim === false ? 'off' : 'on'}${cfg.agents_may_shape ? '; agents shape projects' : ''}`
+      return `${rules}; checks ${cfg.agent_checks ?? 'warn'}; assign on claim: ${cfg.assign_on_claim === false ? 'off' : 'on'}${cfg.agents_may_shape ? '; agents shape projects' : ''}${cfg.agents_may_save_docs ? '; agents save documents' : ''}`
     }
     case 'review':
       return abrSummary(cfg)
@@ -342,6 +343,7 @@ const TOP: Readonly<Record<string, CardId>> = {
   agent_checks: 'agents',
   assign_on_claim: 'agents',
   agents_may_shape: 'agents',
+  agents_may_save_docs: 'agents',
   decision_kinds: 'decisions',
   raise_rules: 'decisions',
   answers_need_web: 'decisions',
@@ -550,6 +552,17 @@ export const FLOOR_LOWERED = 'floor_lowered'
 
 /** The floor_lowered warnings of a config.validate answer. */
 export const floorOf = (warnings: readonly Violation[] | null | undefined): Violation[] => (warnings ?? []).filter((w) => w.code === FLOOR_LOWERED)
+
+/** The floor lowerings no proposal makes, by path: the server's personOnly (internal/proposal/floor.go). */
+const PERSON_ONLY = ['similar.agents_may_merge', 'agents_may_shape', 'approve_by_review', 'coordinators']
+
+/** The floor confirm's last line: whether an agent could propose what the save lowers (R444). */
+export function floorNote(asked: readonly Violation[]): string {
+  const personOnly = asked.some((v) => PERSON_ONLY.some((p) => v.field === p || v.field?.startsWith(`${p}.`)))
+  return personOnly
+    ? 'A person may still make this change; an agent could not propose it.'
+    : 'A person may still make this change. An agent may propose it only on its own, with a reason, for an admin to approve.'
+}
 
 /** config.validate's warning that agents_may_shape is on and the arc workflow has no move from idea to to-shape. */
 export const SHAPE_MOVE_MISSING = 'shape_move_missing'

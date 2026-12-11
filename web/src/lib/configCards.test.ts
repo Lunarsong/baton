@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { storedText } from '../pages/ServerAdmin'
 import type { Config } from '../api/types'
-import { CARDS, decisionsLines, defaultRoleOf, fieldChanges, fieldProblems, floorByRow, floorOf, kindChanges, kindProblems, openOfHash, parseQuota, placeOf, problemsByRow, quotaText, quotaWords, retype, sentence, splitProblems, summaryOf, withCard } from './configCards'
+import { CARDS, decisionsLines, defaultRoleOf, fieldChanges, fieldProblems, floorByRow, floorNote, floorOf, kindChanges, kindProblems, openOfHash, parseQuota, placeOf, problemsByRow, quotaText, quotaWords, retype, sentence, splitProblems, summaryOf, withCard } from './configCards'
 
 // The drawing's world: 6 states, a review rule, 4 labels, 2 types, two
 // decision kinds held by roles, two agent rules.
@@ -53,6 +53,9 @@ describe('summaryOf', () => {
     expect(line('agents', { ...world, agent_rules: '', agent_checks: 'refuse', assign_on_claim: false })).toBe('No agent rules; checks refuse; assign on claim: off')
     // agents_may_shape on is named; off, it adds nothing (BAT-D32).
     expect(line('agents', { ...world, agents_may_shape: true })).toBe('2 agent rules; checks warn; assign on claim: on; agents shape projects')
+    // agents_may_save_docs the same (BAT-D118).
+    expect(line('agents', { ...world, agents_may_save_docs: true })).toBe('2 agent rules; checks warn; assign on claim: on; agents save documents')
+    expect(line('agents', { ...world, agents_may_save_docs: false })).toBe('2 agent rules; checks warn; assign on claim: on')
     expect(line('decisions')).toBe('2 kinds · owner: reversal · coordinator: process · others may answer')
     // A kind with Goes to or Weighs in says on its own who decides it and who weighs in, from its roles, Goes to and Weighs in.
     const audience = {
@@ -303,6 +306,15 @@ describe('floorByRow (R398)', () => {
     expect(Object.fromEntries(got.byRow)).toEqual({ 'a.b': ['ab'], a: ['a', 'a2'] })
     expect(got.rest.map((v) => v.detail)).toEqual(['attr', 'gone'])
     expect(floorOf([w('x', 'y'), { code: 'dead_end', field: 'x', detail: 'z' }])).toHaveLength(1)
+  })
+  it('says an agent could not propose a person-only lowering, and could propose any other alone (R444)', () => {
+    const w = (field: string) => ({ code: 'floor_lowered', field, detail: field })
+    for (const f of ['agents_may_shape', 'similar.agents_may_merge', 'approve_by_review', 'coordinators', 'coordinators.powers.close']) {
+      expect(floorNote([w('agents_may_save_docs'), w(f)])).toMatch(/could not propose/)
+    }
+    for (const f of ['agents_may_save_docs', 'answers_need_web', 'moves.review->done', 'coordinators_x']) {
+      expect(floorNote([w(f)])).toMatch(/may propose it only on its own/)
+    }
   })
 })
 

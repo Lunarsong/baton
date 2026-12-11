@@ -49,6 +49,7 @@ import {
   withCard,
   abrSettings,
   floorByRow,
+  floorNote,
   floorOf,
   shapeOf,
   type CardId,
@@ -428,7 +429,7 @@ function FormCard(p: ConfigCardsProps & { id: CardId; name: string; onDirty: (n:
               {projectWords(v.detail)}
             </p>
           ))}
-          <p className={s.askedNote}>A person may still make this change; an agent could not propose it.</p>
+          <p className={s.askedNote}>{floorNote(asked)}</p>
         </Dialog>
       )}
     </section>
@@ -443,6 +444,7 @@ const ABSENT: Readonly<Record<string, unknown>> = {
   answers_need_web: true,
   assign_on_claim: true,
   agents_may_shape: false,
+  agents_may_save_docs: false,
   agent_checks: 'warn',
   flow_checks: 'warn',
   claim_moves: false,
@@ -1148,6 +1150,7 @@ function AgentsForm(f: FormProps) {
   const checks: Checks = f.draft.agent_checks ?? 'warn'
   const assign = f.draft.assign_on_claim !== false
   const shape = f.draft.agents_may_shape === true
+  const saves = f.draft.agents_may_save_docs === true
   const count = (x: number) => x.toLocaleString('en-GB')
   const why = useReadOnlyWhy(f.ws, 'them')
   const role = f.draft.default_role ?? ''
@@ -1249,6 +1252,19 @@ function AgentsForm(f: FormProps) {
           err={keyErr(f.problems, 'agents_may_shape')}
           ro={f.ro}
           onToggle={() => f.setDraft({ ...f.draft, agents_may_shape: !shape ? true : f.read.agents_may_shape === undefined ? undefined : false })}
+        />
+        {/* Off when absent, as Agents shape projects is (BAT-D118). */}
+        <SwitchRow
+          ws={f.ws}
+          id="agents-may-save-docs"
+          label="Agents may save changes to documents"
+          on={saves}
+          changed={saves !== (f.read.agents_may_save_docs === true)}
+          onText="An agent’s change is saved at once. The document’s history names the agent, and a person who can write can restore an earlier version."
+          offText="An agent’s change waits for someone to approve it. On, it is saved at once, and a person who can write can restore an earlier version."
+          err={keyErr(f.problems, 'agents_may_save_docs')}
+          ro={f.ro}
+          onToggle={() => f.setDraft({ ...f.draft, agents_may_save_docs: !saves ? true : f.read.agents_may_save_docs === undefined ? undefined : false })}
         />
       </div>
       {/* Shape this is found by the arc workflow's state names idea and to-shape. */}

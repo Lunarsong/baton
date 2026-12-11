@@ -46,7 +46,7 @@ decision/lifecycle.go recordHandler problem.HumanOnlyDecision 1 closed
 
 # Proposals and docs.
 proposal/hook.go floorRefusal problem.HumanOnly 2 power:proposals+power:proposals
-doc/core.go saveDoc .RequireHuman 1 closed
+doc/core.go saveDoc .RequireHumanOr 1 closed
 
 # Admin operations: opened by Admin (L1b).
 spec agent.get admin closed

@@ -121,71 +121,34 @@ export function wordOps(a: readonly string[], b: readonly string[], maxCells = M
   return out
 }
 
-/** A paragraph's runs of words. */
-export type Para = WordPart[]
-
-/**
- * The ops as paragraphs: the words of the kinds kept, each run in one part,
- * a space between runs as kept text, and a new paragraph at a break of the
- * kinds that break (the new text's breaks in the text, each side's own in
- * its column).
- */
-export function paras(ops: readonly Op[], keep: readonly WordPart['kind'][], breakOn: readonly WordPart['kind'][]): Para[] {
-  const out: Para[] = [[]]
-  for (const op of ops) {
-    if (!keep.includes(op.kind)) continue
-    const p = out[out.length - 1]!
-    if (op.tok === BREAK) {
-      if (breakOn.includes(op.kind) && p.length) out.push([])
-      continue
-    }
-    const last = p[p.length - 1]
-    if (last && last.kind === op.kind) {
-      last.text += ` ${op.tok}`
-      continue
-    }
-    if (last && last.kind === 'same') last.text += ' '
-    else if (last && op.kind === 'same') {
-      p.push({ kind: 'same', text: ` ${op.tok}` })
-      continue
-    } else if (last) p.push({ kind: 'same', text: ' ' })
-    p.push({ kind: op.kind, text: op.tok })
-  }
-  return out.filter((p) => p.length > 0)
-}
-
-/** The changes a section's ops make: each run of words taken out or put in, kept words between. */
-export function changeCount(ops: readonly Op[]): number {
-  let n = 0
-  let inRun = false
-  for (const op of ops) {
-    const changed = op.kind !== 'same'
-    if (changed && !inRun) n++
-    inRun = changed
-  }
-  return n
-}
-
 /** "1 change", "2 changes". */
 export function changesWords(n: number): string {
   return n === 1 ? '1 change' : `${n} changes`
+}
+
+/** "changes 2 sections, adds 1 and removes 1": what the proposal does to the document's sections. */
+export function sectionsTouched(changes: readonly Pick<ProposedChange, 'change'>[]): string {
+  const count = (...of: DocSectionChange['change'][]) => changes.filter((c) => of.includes(c.change)).length
+  const acts: [string, number][] = [
+    ['changes', count('changed', 'renamed')],
+    ['adds', count('added')],
+    ['moves', count('moved')],
+    ['removes', count('removed')],
+  ]
+  const said = acts.filter(([, n]) => n > 0).map(([act, n], i) => `${act} ${n}${i > 0 ? '' : n === 1 ? ' section' : ' sections'}`)
+  return said.length ? andNumbers(said) : 'changes no section'
 }
 
 /** A section the proposal changes, as the review draws it. */
 export interface ProposedChange {
   /** The current section's id; a section the proposal adds has its own. */
   id: string
-  /** Its number in the proposed document; a removed section's in the current one. */
-  n: number
+  /** Its number in the proposed document; none for a section it removes. */
+  n?: number
   heading: string
   change: DocSectionChange['change']
-  /** In the text: one column, the words taken out struck and those put in underlined. */
-  inline: Para[]
-  /** Side by side: the current version's words, with those taken out struck. */
-  before: Para[]
-  /** Side by side: the proposal's words, with those put in underlined. */
-  after: Para[]
-  count: number
+  /** The markdown on each side, for the page to draw formatted (lib/docDiff). */
+  texts: { before: string; after: string }
 }
 
 export interface ProposedDiff {
@@ -194,17 +157,13 @@ export interface ProposedDiff {
   outline: { id: string }[]
 }
 
-function changeOf(id: string, n: number, heading: string, a: string, b: string, change: DocSectionChange['change']): ProposedChange {
-  const ops = wordOps(tokens(a), tokens(b))
+function changeOf(id: string, n: number | undefined, heading: string, a: string, b: string, change: DocSectionChange['change']): ProposedChange {
   return {
     id,
     n,
     heading,
     change,
-    inline: paras(ops, ['same', 'del', 'ins'], ['same', 'ins']),
-    before: paras(ops, ['same', 'del'], ['same', 'del']),
-    after: paras(ops, ['same', 'ins'], ['same', 'ins']),
-    count: changeCount(ops),
+    texts: { before: a, after: b },
   }
 }
 
@@ -258,7 +217,7 @@ export function proposedDiff(current: readonly CurrentSection[], proposedText: s
     else if (!keep.has(i)) changes.push(changeOf(id, k + 1, s.heading, c.body, s.body, 'moved'))
   })
   current.forEach((c, i) => {
-    if (!used.has(i)) changes.push(changeOf(c.id, i + 1, c.heading, c.body, '', 'removed'))
+    if (!used.has(i)) changes.push(changeOf(c.id, undefined, c.heading, c.body, '', 'removed'))
   })
   return { changes, outline }
 }
@@ -350,8 +309,7 @@ export function approvalDiff(version: readonly CurrentSection[], savedText: stri
   })
   for (const c of changes) {
     if (c.change !== 'removed') continue
-    const i = version.findIndex((x) => x.id === c.id)
-    out.push(changeOf(c.id, i + 1, c.heading, version[i]?.body ?? '', '', 'removed'))
+    out.push(changeOf(c.id, undefined, c.heading, byId.get(c.id)?.body ?? '', '', 'removed'))
   }
   return { changes: out, outline }
 }
@@ -431,6 +389,45 @@ export function blockedWords(blocked: readonly Blocked[], number: (id: string) =
 export function andNumbers(ns: readonly (number | string)[]): string {
   if (ns.length <= 1) return ns.join('')
   return `${ns.slice(0, -1).join(', ')} and ${ns[ns.length - 1]}`
+}
+
+const PICTURE = /!\[([^\]\n]*)\]\(attachment:[A-Za-z0-9_]+\)/g
+
+/**
+ * A text's pictures named in words, "(picture: the map)", for a place
+ * that draws the text without the read that lists its pictures: there an
+ * attachment's image would show as its Markdown.
+ */
+export function namePictures(text: string): string {
+  return text.replace(PICTURE, (_, alt: string) => `*(picture${alt.trim() ? `: ${alt.trim().replace(/[*_]/g, '')}` : ''})*`)
+}
+
+/** A proposal as its link needs it: one read whole, or a row of it. */
+interface Linked {
+  key: string
+  operation?: string
+  state?: string
+  doc?: string
+  params?: Record<string, string> | null
+}
+
+/**
+ * A proposal's page: a document's edit its review on the document's page, a
+ * focus change that waits its page in Projects, any other /p/KEY. A decided
+ * focus change stays at /p/KEY: the Projects page sets a change against the
+ * focus as it is now, which is no longer what it was proposed against.
+ */
+export function proposalLink(p: Linked): string {
+  const ws = p.key.replace(/-P\d+$/, '')
+  const doc = p.doc || editedDoc(p)
+  if (doc) return proposalHref(ws, doc, p.key)
+  if (p.operation === 'focus.change' && (p.state ?? 'pending') === 'pending') return `/w/${ws}/arcs/focus?proposal=${encodeURIComponent(p.key)}`
+  return `/p/${p.key}`
+}
+
+/** The document a proposal edits, by key; none for any other operation. */
+export function editedDoc(p: { operation?: string; params?: Record<string, string> | null }): string | undefined {
+  return p.operation === 'doc.save' ? p.params?.doc : undefined
 }
 
 /** The proposal's own path on the document's page. */

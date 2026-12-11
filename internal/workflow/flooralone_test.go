@@ -139,6 +139,9 @@ func TestFloorAlone(t *testing.T) {
 		}, true},
 		{"answers_need_web", func(c *Config) { c.AnswersNeedWeb = &off }, true},
 		{"provisioning_grants", func(c *Config) { c.ProvisioningGrants = &on }, true},
+		{"agents_may_save_docs", func(c *Config) { c.AgentsMaySaveDocs = &on }, true},
+		{"agents_may_save_docs and agent rules", func(c *Config) { c.AgentsMaySaveDocs, c.AgentRules = &on, "Be brief." }, false},
+		{"agents_may_save_docs written out off", func(c *Config) { c.AgentsMaySaveDocs = &off }, false},
 		{"edge removed", func(c *Config) {
 			var keep []Transition
 			for _, tr := range c.Workflow.Transitions {

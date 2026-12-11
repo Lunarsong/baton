@@ -3882,6 +3882,10 @@
             "format": "markdown",
             "type": "string"
           },
+          "agents_may_save_docs": {
+            "description": "Agents that may write save changes to documents themselves with doc.save, each version naming the agent, and a person who may write restores an earlier one on the web; an agent never approves its own proposed edit. false when absent, when an agent's change is proposed with doc.propose and waits for someone to approve it; turning it on lowers the human-only floor",
+            "type": "boolean"
+          },
           "agents_may_shape": {
             "description": "Agents at the arcs permission's edit level, or edit and approve, may move an arc from Idea to To shape themselves, each move recorded as the agent's; no other human-only move opens. false when absent; only a person turns it on, on the web",
             "type": "boolean"
@@ -18523,6 +18527,13 @@
             ],
             "type": "string"
           },
+          "doc": {
+            "description": "For the row of a proposal that edits a document (doc.save): the document's key; never cut",
+            "examples": [
+              "PA-40"
+            ],
+            "type": "string"
+          },
           "due_at": {
             "description": "When it falls due, in UTC milliseconds",
             "format": "int64",
@@ -19722,6 +19733,13 @@
       "ProposalRow": {
         "additionalProperties": false,
         "properties": {
+          "doc": {
+            "description": "For a document's edit (doc.save): the document's key; never cut",
+            "examples": [
+              "PA-40"
+            ],
+            "type": "string"
+          },
           "expires_at": {
             "description": "7 days after the proposal",
             "format": "int64",
@@ -54304,7 +54322,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity: doc_invalid, idempotency_key_reused, invalid_reference, not_proposable, proposal_mismatch, redaction_lint"
+            "description": "Unprocessable Entity: ask_as_question, doc_invalid, idempotency_key_reused, invalid_reference, not_proposable, proposal_mismatch, redaction_lint"
           },
           "428": {
             "content": {
@@ -54356,7 +54374,7 @@
             "bearer": []
           }
         ],
-        "summary": "Save a document's next version, as a person with write on the web, with a note; proposal approves an agent's proposed edit with its body as proposed, or a person's edit of it with edited, as a person with write on the web or an agent's session at the arcs permission's edit and approve, never a session of the agent that proposed it; on a document saved since the proposal's version, its sections apply onto the current version unless one of them was saved meanwhile",
+        "summary": "Save a document's next version, as a person with write on the web, or an agent's session with write where agents_may_save_docs is on, with a note; proposal approves an agent's proposed edit with its body as proposed, or a person's edit of it with edited, as a person with write on the web or an agent's session at the arcs permission's edit and approve, never a session of the agent that proposed it; on a document saved since the proposal's version, its sections apply onto the current version unless one of them was saved meanwhile",
         "tags": [
           "doc"
         ],
@@ -54376,6 +54394,7 @@
           "errors": [
             "access_required",
             "arcs_permission_required",
+            "ask_as_question",
             "connection_mismatch",
             "csrf_failed",
             "doc_changed",
@@ -56050,7 +56069,7 @@
             "bearer": []
           }
         ],
-        "summary": "Propose an edit of a document, as an agent with write: a proposal of doc.save with the version read, the sections changed, the new text and a reason, which is checked; it lives 7 days and closes the asks it answers",
+        "summary": "Propose an edit of a document, as an agent with write: a proposal of doc.save with the version read, the sections changed, the new text and a reason, which is checked; it lives 7 days and closes the asks it answers; where agents_may_save_docs is on, the agent may save with doc.save instead",
         "tags": [
           "doc"
         ],

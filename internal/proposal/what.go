@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -194,7 +195,7 @@ func whatLine(ctx context.Context, q store.Queryer, r *row) (string, error) {
 		}
 		return fmt.Sprintf("Revoke connection %s", name), nil
 	case d.config != nil:
-		return fmt.Sprintf("Replace %s's config", r.WSKey), nil
+		return configLine(ctx, q, r)
 	case d.template != nil:
 		var latest int
 		if err := q.QueryRowContext(ctx, "SELECT COALESCE(MAX(number), 0) FROM template_version WHERE workspace_id = ? AND key = ?",
@@ -219,24 +220,75 @@ func whatLine(ctx context.Context, q store.Queryer, r *row) (string, error) {
 	case d.move != nil:
 		return moveLine(ctx, q, r.WS, r.WSKey, r.Params["key"], d.move.To, d.move.ExpectedVersion)
 	case d.save != nil:
-		return saveLine(r.Params["doc"], d.save), nil
+		return saveLine(ctx, q, r)
 	case d.arcs != nil:
 		return arcsLine(ctx, q, r.WS, d.arcs)
 	}
 	return r.Operation, nil
 }
 
-// saveLine says what approving a document's edit saves: its next version,
-// over the version it was written against, and its note cut to 120.
-func saveLine(doc string, b *api.DocSaveBody) string {
-	line := "Save " + doc + "'s next version"
-	if b.ExpectedVersion != nil {
-		line += fmt.Sprintf(" over version %d", *b.ExpectedVersion)
+// docOf is the key of the document a doc.save proposal edits, else "".
+func docOf(r *row) string {
+	if r.Operation != docSave {
+		return ""
 	}
-	if b.Note != "" {
-		line += ": " + quoteCut(b.Note, 120)
+	return r.Params["doc"]
+}
+
+// saveLine names the document a proposal edits, by its title cut to 80,
+// then its key and the version it is at now: Change to the document
+// "Guest checkout" (PA-40, now version 3). A document no longer read keeps
+// its key.
+func saveLine(ctx context.Context, q store.Queryer, r *row) (string, error) {
+	doc := docOf(r)
+	f, err := ticketAt(ctx, q, r.WS, r.WSKey, doc)
+	if store.IsNoRows(err) {
+		return "Change to the document " + doc, nil
 	}
-	return line
+	if err != nil {
+		return "", err
+	}
+	_, number, _ := core.SplitTicketKey(doc)
+	var version int64
+	err = q.QueryRowContext(ctx, `SELECT d.current_version FROM document d JOIN ticket t ON t.id = d.ticket_id AND t.workspace_id = d.workspace_id
+		WHERE t.workspace_id = ? AND t.number = ?`, r.WS, number).Scan(&version)
+	if err != nil && !store.IsNoRows(err) {
+		return "", err
+	}
+	line := fmt.Sprintf("Change to the document %s (%s", quoteCut(f.Title, 80), doc)
+	if version > 0 {
+		line += fmt.Sprintf(", now version %d", version)
+	}
+	return line + ")", nil
+}
+
+// configLine names the settings a config change changes, to three, then
+// counts the rest: Change PA's config: labels, states and 2 more. One that
+// changes nothing from the config in force, as once it is approved, names
+// none.
+func configLine(ctx context.Context, q store.Queryer, r *row) (string, error) {
+	diff, err := configDiff(ctx, q, r)
+	if err != nil {
+		return "", err
+	}
+	var names []string
+	for _, c := range diff {
+		name := c.Path
+		if i := strings.IndexAny(name, ".["); i >= 0 {
+			name = name[:i]
+		}
+		if name = strings.ReplaceAll(name, "_", " "); name != "" && !contains(names, name) {
+			names = append(names, name)
+		}
+	}
+	line := fmt.Sprintf("Change %s's config", r.WSKey)
+	if len(names) > 3 {
+		return fmt.Sprintf("%s: %s and %d more", line, strings.Join(names[:3], ", "), len(names)-3), nil
+	}
+	if len(names) > 0 {
+		line += ": " + strings.Join(names, ", ")
+	}
+	return line, nil
 }
 
 // focusLine says what a focus proposal sets: Now's arcs by rank, Next's
@@ -537,6 +589,37 @@ func quoteCut(s string, n int) string {
 	return strconv.Quote(s)
 }
 
+var (
+	mdCode = regexp.MustCompile("`([^`]+)`")
+	mdMark = []*regexp.Regexp{
+		regexp.MustCompile(`!?()\[([^\]]*)\]\([^()]*\)`),
+		regexp.MustCompile(`(^|[^\w*])\*{1,3}([^\s*](?:[^*]*[^\s*])?)\*{1,3}`),
+		regexp.MustCompile(`(^|[^\w])_{1,3}([^\s_](?:[^_]*[^\s_])?)_{1,3}\b`),
+		regexp.MustCompile(`(^|[^~])~~([^~]+)~~`),
+	}
+)
+
+// plainWords is a line of markdown as words: bold, italic, struck and code
+// marks and a link's address left out, its spaces and line breaks one space
+// each. Words in code keep their own marks.
+func plainWords(s string) string {
+	var out strings.Builder
+	at := 0
+	unmark := func(s string) string {
+		for _, re := range mdMark {
+			s = re.ReplaceAllString(s, "$1$2")
+		}
+		return s
+	}
+	for _, m := range mdCode.FindAllStringSubmatchIndex(s, -1) {
+		out.WriteString(unmark(s[at:m[0]]))
+		out.WriteString(s[m[2]:m[3]])
+		at = m[1]
+	}
+	out.WriteString(unmark(s[at:]))
+	return strings.Join(strings.Fields(out.String()), " ")
+}
+
 // itemLine says what an item.update proposal does (BAT-65): the item, by
 // its words cut (by its id when the ticket holds it no longer), and its
 // ticket, then each change.
@@ -552,13 +635,13 @@ func itemLine(key, id, words string, b *api.ItemUpdateBody) string {
 	}
 	if f := b.Fields; f != nil {
 		if f.Text != nil {
-			parts = append(parts, "reword it to "+quoteCut(*f.Text, 60))
+			parts = append(parts, "reword it to "+quoteCut(plainWords(*f.Text), 60))
 		}
 		if f.DoneWhen != nil {
 			if *f.DoneWhen == "" {
 				parts = append(parts, "clear what done means")
 			} else {
-				parts = append(parts, "say done means "+quoteCut(*f.DoneWhen, 60))
+				parts = append(parts, "say done means "+quoteCut(plainWords(*f.DoneWhen), 60))
 			}
 		}
 		if f.Owner != nil {
@@ -576,7 +659,7 @@ func itemLine(key, id, words string, b *api.ItemUpdateBody) string {
 	}
 	item := id
 	if words != "" {
-		item = quoteCut(words, 40)
+		item = quoteCut(plainWords(words), 40)
 	}
 	return fmt.Sprintf("On %s's item %s, %s", key, item, strings.Join(parts, ", "))
 }

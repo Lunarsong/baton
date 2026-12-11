@@ -77,6 +77,8 @@ func floorWarning(c FloorChange) problem.Violation {
 //   - turn answers_need_web off, or provisioning_grants on;
 //   - turn similar.agents_may_merge on: an agent's merge closes the
 //     duplicate's questions and moves its waits (find-step plan, section 3).
+//   - turn agents_may_save_docs on: an agent that may write saves a
+//     document's changes with no approval (BAT-D118).
 //   - turn agents_may_shape on: an agent at the arcs permission's edit
 //     level moves an arc from Idea to To shape (BAT-D32).
 //   - name a coordinator, by handle or role, whether or not one was named
@@ -420,6 +422,10 @@ func (l *floorList) rest(cur, next Config) []FloorChange {
 	if !cur.SimilarSettings().AgentsMayMerge && next.SimilarSettings().AgentsMayMerge && !guardFloorMergeSwitch.Off() {
 		add("similar.agents_may_merge", "agents could merge a ticket into another with ticket.mark_duplicate")
 		say("similar.agents_may_merge", "Agents may now merge a ticket into another, closing its questions and moving its waits. Only people could before.")
+	}
+	if !cur.AgentsSaveDocs() && next.AgentsSaveDocs() && !guardFloorDocsSwitch.Off() {
+		add("agents_may_save_docs", "agents that may write could save a document's changes with no approval")
+		say("agents_may_save_docs", "Agents may now save changes to documents at once. Before, an agent's change waited for someone to approve it.")
 	}
 	if !cur.AgentsShape() && next.AgentsShape() && !guardFloorShapeSwitch.Off() {
 		add("agents_may_shape", "agents at the arcs permission's edit level could move an arc from Idea to To shape")

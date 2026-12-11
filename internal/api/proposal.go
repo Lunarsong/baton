@@ -122,8 +122,11 @@ type ProposalRow struct {
 	What string `json:"what" doc:"What approving it does, in a line" example:"Add the state review to PA's workflow"`
 	// Reason and Title let a row say a move whole (R244): why, and the
 	// title of the ticket it moves; each is cut before What.
-	Reason   string `json:"reason,omitempty" doc:"Why, as the proposer wrote it; cut to fit the row" example:"Reviews need their own column."`
-	Title    string `json:"title,omitempty" doc:"For a ticket's move: the ticket's title; cut to fit the row" example:"Login fails on Safari"`
+	Reason string `json:"reason,omitempty" doc:"Why, as the proposer wrote it; cut to fit the row" example:"Reviews need their own column."`
+	Title  string `json:"title,omitempty" doc:"For a ticket's move: the ticket's title; cut to fit the row" example:"Login fails on Safari"`
+	// Doc links a document's edit to its review, at
+	// /w/{ws}/docs/{doc}?proposal={key} on the web.
+	Doc      string `json:"doc,omitempty" doc:"For a document's edit (doc.save): the document's key; never cut" example:"PA-40"`
 	Proposer string `json:"proposer" doc:"The proposer's handle" example:"coord-1"`
 	State    string `json:"state" enum:"pending,approved,denied,withdrawn,expired"`
 	Stale    bool   `json:"stale,omitempty" doc:"The object it changes has moved since it was proposed, so approving it applies nothing"`

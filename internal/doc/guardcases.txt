@@ -8,6 +8,15 @@ fail sqlite doc_versions_chain ./internal/doc TestRestoreKeepsVersions
 fail postgres doc_versions_chain ./internal/doc TestRestoreKeepsVersions
 fail sqlite doc_human_save ./internal/doc TestAgentSaveRefused
 fail postgres doc_human_save ./internal/doc TestAgentSaveRefused
+fail sqlite doc_agent_save ./internal/doc TestAgentSaveRefusedOff
+fail postgres doc_agent_save ./internal/doc TestAgentSaveRefusedOff
+fail none doc_agent_save_agent_only ./internal/doc TestAgentSavesWho
+fail sqlite doc_agent_save_asks ./internal/doc TestAgentSaveClosesAsks
+fail postgres doc_agent_save_asks ./internal/doc TestAgentSaveClosesAsks
+fail sqlite doc_agent_check ./internal/doc TestAgentSaveNoteChecked
+fail postgres doc_agent_check ./internal/doc TestAgentSaveNoteChecked
+fail sqlite floor_docs_switch ./internal/doc TestAgentsSaveDocsFloor
+fail postgres floor_docs_switch ./internal/doc TestAgentsSaveDocsFloor
 fail sqlite approval_table ./internal/doc TestAgentApprovesDocEdit
 fail postgres approval_table ./internal/doc TestAgentApprovesDocEdit
 fail sqlite proposal_floor ./internal/doc TestAgentApprovesDocEdit

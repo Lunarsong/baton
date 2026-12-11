@@ -99,6 +99,8 @@ fail none required_one_of_warning ./internal/workflow TestOneOfWarnsOnlyWhenTigh
 fail none arc_workflow_valid ./internal/workflow TestArcWorkflowValidated
 fail none approvers_arc_only ./internal/workflow TestArcWorkflowValidated
 
+# Turning agents_may_save_docs on lowers the floor (BAT-D118).
+fail none floor_docs_switch ./internal/workflow TestFloorChanges
 # Turning agents_may_shape on lowers the floor (BAT-D32).
 fail none floor_shape_switch ./internal/workflow TestFloorChanges
 

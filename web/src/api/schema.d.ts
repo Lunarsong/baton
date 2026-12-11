@@ -2091,7 +2091,7 @@ export interface paths {
         };
         /** Read a document: without section, its head (title, version, agent, arcs, tickets, decisions) and outline, at most 4 KB; with section, by number or id, its text whole, then open comments and names with their states to 24 KB, names_more counting the names left out; version reads an older one */
         get: operations["doc.read"];
-        /** Save a document's next version, as a person with write on the web, with a note; proposal approves an agent's proposed edit with its body as proposed, or a person's edit of it with edited, as a person with write on the web or an agent's session at the arcs permission's edit and approve, never a session of the agent that proposed it; on a document saved since the proposal's version, its sections apply onto the current version unless one of them was saved meanwhile */
+        /** Save a document's next version, as a person with write on the web, or an agent's session with write where agents_may_save_docs is on, with a note; proposal approves an agent's proposed edit with its body as proposed, or a person's edit of it with edited, as a person with write on the web or an agent's session at the arcs permission's edit and approve, never a session of the agent that proposed it; on a document saved since the proposal's version, its sections apply onto the current version unless one of them was saved meanwhile */
         put: operations["doc.save"];
         post?: never;
         delete?: never;
@@ -2212,7 +2212,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Propose an edit of a document, as an agent with write: a proposal of doc.save with the version read, the sections changed, the new text and a reason, which is checked; it lives 7 days and closes the asks it answers */
+        /** Propose an edit of a document, as an agent with write: a proposal of doc.save with the version read, the sections changed, the new text and a reason, which is checked; it lives 7 days and closes the asks it answers; where agents_may_save_docs is on, the agent may save with doc.save instead */
         post: operations["doc.propose"];
         delete?: never;
         options?: never;
@@ -4639,6 +4639,8 @@ export interface components {
              * @description Rules for the workspace's agents, as Markdown of at most 2,000 characters; session.start returns them and the CLI prints them when a session starts
              */
             agent_rules?: string;
+            /** @description Agents that may write save changes to documents themselves with doc.save, each version naming the agent, and a person who may write restores an earlier one on the web; an agent never approves its own proposed edit. false when absent, when an agent's change is proposed with doc.propose and waits for someone to approve it; turning it on lowers the human-only floor */
+            agents_may_save_docs?: boolean;
             /** @description Agents at the arcs permission's edit level, or edit and approve, may move an arc from Idea to To shape themselves, each move recorded as the agent's; no other human-only move opens. false when absent; only a person turns it on, on the web */
             agents_may_shape?: boolean;
             answers_need_web?: boolean;
@@ -10655,6 +10657,11 @@ export interface components {
              */
             decision_kind?: string;
             /**
+             * @description For the row of a proposal that edits a document (doc.save): the document's key; never cut
+             * @example PA-40
+             */
+            doc?: string;
+            /**
              * Format: int64
              * @description When it falls due, in UTC milliseconds
              */
@@ -11098,6 +11105,11 @@ export interface components {
             version: number;
         };
         ProposalRow: {
+            /**
+             * @description For a document's edit (doc.save): the document's key; never cut
+             * @example PA-40
+             */
+            doc?: string;
             /**
              * Format: int64
              * @description 7 days after the proposal
@@ -30445,7 +30457,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDocument"];
                 };
             };
-            /** @description Unprocessable Entity: doc_invalid, idempotency_key_reused, invalid_reference, not_proposable, proposal_mismatch, redaction_lint */
+            /** @description Unprocessable Entity: ask_as_question, doc_invalid, idempotency_key_reused, invalid_reference, not_proposable, proposal_mismatch, redaction_lint */
             422: {
                 headers: {
                     [name: string]: unknown;

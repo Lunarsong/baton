@@ -19,7 +19,8 @@ import (
 
 // A document and its versions (design-docs plan, section 2; appendix A2):
 // doc.list, doc.read, doc.history, doc.create, a person's doc.save and
-// doc.restore. doc.save with proposal is approve's (proposed.go).
+// doc.restore. doc.save with proposal is approve's (proposed.go), and an
+// agent's without one saveByAgent's (agentsave.go).
 var (
 	list    = listDocs
 	read    = readDoc
@@ -145,13 +146,17 @@ func saveDoc() core.Write[api.DocSaveIn, target, api.DocAck] {
 			}
 			return loadTarget(c, in.Doc)
 		},
-		// A person saves on the web; an agent proposes (R201, appendix A6).
+		// A person saves on the web; an agent proposes (R201, appendix A6),
+		// or saves where the workspace lets agents (BAT-D118; agentSaves).
 		// An approval's checks are the approval table's and approve's.
 		Authorize: func(c *core.Cmd, in *api.DocSaveIn, t *target) error {
 			if in.Body.Proposal != "" || guardHumanSave.Off() {
 				return nil
 			}
-			return c.RequireHuman("Saving " + in.Doc + " without a proposal")
+			if agentSaves(c.Actor, t.cfg) {
+				return nil
+			}
+			return c.RequireHumanOr("Saving "+in.Doc+" without a proposal", proposeInstead(c, in.Doc))
 		},
 		// An approval's version is the proposal's: doc_changed is approve's.
 		Version: func(c *core.Cmd, in *api.DocSaveIn, t *target) error {
@@ -166,6 +171,9 @@ func saveDoc() core.Write[api.DocSaveIn, target, api.DocAck] {
 		Apply: func(c *core.Cmd, in *api.DocSaveIn, t *target) (*api.DocAck, error) {
 			if in.Body.Proposal != "" {
 				return approve(c, in)
+			}
+			if c.Actor.Kind == core.KindAgent {
+				return saveByAgent(c, in, t)
 			}
 			return saveVersion(c, t.d, t.cfg, t.cur, newVersion{Text: in.Body.Text, Sections: t.secs, Note: in.Body.Note})
 		},

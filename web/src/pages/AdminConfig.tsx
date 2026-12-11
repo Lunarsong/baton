@@ -20,7 +20,7 @@ import { Page, useWorkspaceLabel } from '../components/Page'
 import { useFocus } from './arcs/data'
 import { ConfigCards, FloorLine, floorCheck } from './ConfigCards'
 import c from './ConfigCards.module.css'
-import { CARDS, openOfHash, type CardId } from '../lib/configCards'
+import { CARDS, floorNote, openOfHash, type CardId } from '../lib/configCards'
 import { preparedFrom } from '../lib/prepared'
 import { useDraft } from '../lib/drafts'
 import { Dialog } from '../ui/Dialog'
@@ -331,7 +331,7 @@ export function AdminConfigPage() {
                   {projectWords(v.detail)}
                 </p>
               ))}
-              <p className={c.askedNote}>A person may still make this change; an agent could not propose it.</p>
+              <p className={c.askedNote}>{floorNote(asked)}</p>
             </Dialog>
           )}
         </form>

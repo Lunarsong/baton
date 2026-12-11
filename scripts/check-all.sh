@@ -149,7 +149,7 @@ else
   # The packages whose tests build worlds with apitest.New (plan section 9:
   # P11 re-runs the API suite on the real operations).
   step "API suite on the real operations, both engines" env BATON_APITEST_REAL=1 BATON_REQUIRE_PG=1 scripts/with-postgres.sh \
-    go test -count=1 -timeout "$go_timeout" ./internal/apitest ./internal/api ./internal/claim ./internal/decision ./internal/digest ./internal/entry ./internal/feed ./internal/identity ./internal/proposal ./internal/secevent \
+    go test -count=1 -timeout "$go_timeout" ./internal/apitest ./internal/api ./internal/claim ./internal/decision ./internal/digest ./internal/entry ./internal/feed ./internal/identity ./internal/needs ./internal/proposal ./internal/secevent \
     ./internal/ticket ./internal/workspace
 fi
 

@@ -5,7 +5,8 @@
 // applied, and the sections that changes), compared with the current version
 // by section and by word (lib/docProposal), side by side from 700
 // pixels and in the text below unless the person chose, the choice kept in
-// this browser; what approving does and the names it adds. Approve is the
+// this browser; over it who made the change, why it waits and what
+// approving saves, and beside it the names it adds, when it adds some. Approve is the
 // send bar's one primary and counts down with Undo and Send now, as every
 // send does: nothing is sent until it ends. Deny… asks why. The versions
 // saved since are named with who saved them and approved them; when the
@@ -29,7 +30,7 @@ import type { ProposalView } from '../../api/types'
 import { Page, useWorkspaceLabel } from '../../components/Page'
 import { History, LinkIcon } from '../../icons'
 import { historyHref, unchangedWords, changeBadge } from '../../lib/docHistory'
-import { andNumbers, approvalDiff, blockedWords, changesWords, editView, keepEditView, namesAdded, proposedDiff, sinceWords, storedEditView, type EditView, type Para, type ProposedChange, type ProposedDiff } from '../../lib/docProposal'
+import { andNumbers, approvalDiff, sectionsTouched, blockedWords, changesWords, editView, keepEditView, namesAdded, proposedDiff, sinceWords, storedEditView, type EditView, type ProposedChange, type ProposedDiff } from '../../lib/docProposal'
 import { hasMarks, mergeWhole, type Base } from '../../lib/docEdit'
 import { docHref, readWhole, type DocWhole } from '../../lib/docs'
 import { projectWords } from '../../lib/problem'
@@ -44,20 +45,25 @@ import { ErrorState } from '../../ui/ErrorState'
 import { Skeleton } from '../../ui/Skeleton'
 import { TextArea } from '../../ui/TextField'
 import { Who } from '../../ui/Who'
-import { firstProposalDraft, ProposalOutcome, useProposalSend } from '../approve/Flow'
+import { firstProposalDraft, ProposalFlow, ProposalOutcome, useProposalSend } from '../approve/Flow'
+import { ApproveNext } from '../approve/Next'
 import { newProposalDraft, type ProposalDraft } from '../approve/ProposalCard'
 import { DenyChoice, DENY_MAX } from '../approve/RequestCard'
 import { getProposal } from '../approve/requests'
 import { SendBar } from '../decide/SendBar'
 import { DocPage } from './Doc'
 import { MarkdownEditor } from '../../ui/MarkdownEditor'
-import { Marked } from './DocHistory'
+import { cx } from '../../lib/cx'
+import { diffCount, docDiff, hasWideTable, type Block } from '../../lib/docDiff'
+import { ApprovalWhy } from '../approve/ApprovalWhy'
+import { DocDiff, type DiffSide } from './DocDiff'
 import s from './DocProposal.module.css'
 
 /** The document's page, or one of its proposed edits when ?proposal= names one. */
 export function DocOrProposal() {
   const [q] = useSearchParams()
-  return q.get('proposal') ? <DocProposalPage /> : <DocPage />
+  const proposal = q.get('proposal')
+  return proposal ? <DocProposalPage key={proposal} /> : <DocPage />
 }
 
 /** The proposal's body as doc.propose stores it: doc.save's, the version it was read from and the text proposed. */
@@ -75,9 +81,16 @@ export function DocProposalPage() {
   const [whole, setWhole] = useState<DocWhole>()
   const [since, setSince] = useState<Since>()
   const [draft, setDraft] = useState<ProposalDraft>(newProposalDraft)
+  const now = useNow(30_000)
   const load = useSubmit(async () => {
     const at = (version?: number) => readWhole((section) => call(() => api.GET('/v1/workspaces/{ws}/docs/{doc}', { params: { path: { ws, doc: key }, query: { ...(section ? { section } : {}), ...(version ? { version } : {}) } } })))
-    let [got, w] = await Promise.all([getProposal(pkey, true), at()])
+    const reading = at()
+    reading.catch(() => undefined)
+    let got = await getProposal(pkey, true)
+    // The proposal stands alone when the document cannot be read: its card says what it changes and why.
+    setP(got.proposal)
+    setDraft((dr) => (dr.choice === '' ? firstProposalDraft(got.proposal) : dr))
+    const w = await reading
     // What approving saves, as the server reads it (R354), while the proposal waits. One decided a moment ago answers request_closed: read it again.
     let approval: DocApproval | undefined
     let closed: string | undefined
@@ -96,7 +109,6 @@ export function DocProposalPage() {
     setSince({ base, approval, closed })
     setP(got.proposal)
     setWhole(w)
-    setDraft((dr) => (dr.choice === '' ? firstProposalDraft(got.proposal) : dr))
   })
   useEffect(() => {
     void load.run()
@@ -112,8 +124,9 @@ export function DocProposalPage() {
   }
   if (load.error)
     return (
-      <Page {...head} title={pkey}>
-        <ErrorState error={load.error} what={pkey} title="The proposed edit could not be read." onRetry={() => load.run()} />
+      <Page {...head} title={p?.what ?? pkey}>
+        {p ? <ErrorState error={load.error} what={key} title="The document could not be read, so its changes cannot be shown beside it." onRetry={() => load.run()} /> : <ErrorState error={load.error} what={pkey} title="The proposed edit could not be read." onRetry={() => load.run()} />}
+        {p && <ProposalFlow p={p} setP={setP} draft={draft} setDraft={setDraft} onActed={() => undefined} now={now} />}
       </Page>
     )
   if (!p || !whole || !since)
@@ -196,7 +209,6 @@ function Review({ ws, docKey, p, setP, whole, since, draft, setDraft, head }: Re
     [a, saves, sections, base, body.text],
   )
   const names = useMemo(() => (saves !== undefined ? namesAdded(sections, saves) : namesAdded(base, body.text ?? '')), [saves, sections, base, body.text])
-  const touched = diff.changes.filter((c) => c.change !== 'removed').map((c) => c.n)
   const proposer = p.proposed.by?.handle ?? 'The proposer'
   const read = a?.read ?? body.expected_version
   const moved = read !== undefined && read < current
@@ -266,7 +278,7 @@ function Review({ ws, docKey, p, setP, whole, since, draft, setDraft, head }: Re
   return (
     <Page
       {...head}
-      title={<span className={s.title}>{`${p.key}: ${touched.length === 0 ? 'no section changed' : touched.length === 1 ? `section ${touched[0]}` : `sections ${andNumbers(touched)}`}`}</span>}
+      title={<span className={s.title}>Change to the document “{whole.head.title}”</span>}
       meta={
         <span className={s.meta} data-testid="doc-proposal-meta">
           {p.proposed.by?.handle && (
@@ -275,11 +287,21 @@ function Review({ ws, docKey, p, setP, whole, since, draft, setDraft, head }: Re
             </span>
           )}
           <span>{ago(p.proposed.at, now)}</span>
-          {read !== undefined && <span>{moved ? `proposed against version ${read}; version ${current} is current` : `proposed against version ${read}, the current one`}</span>}
+          <span>
+            <span className={s.key}>{docKey}</span>
+            {pending && `, now version ${current}`}
+          </span>
+          {moved && <span>written from version {read}</span>}
+          <span>{sectionsTouched(diff.changes)}</span>
         </span>
       }
     >
-      {p.reason && <p className={s.why}>{p.reason}</p>}
+      {pending && !send.cannotApprove && <ApprovalWhy p={p} saves={savesN} testid="doc-proposal-why" />}
+      {p.reason && (
+        <p className={s.why}>
+          <b>{proposer}’s reason:</b> {p.reason}
+        </p>
+      )}
       {since.closed !== undefined && (
         <Alert tone="warning" testid="doc-proposal-closed" className={s.notice}>
           <b>{p.key} was decided a moment ago.</b> {since.closed}
@@ -304,7 +326,8 @@ function Review({ ws, docKey, p, setP, whole, since, draft, setDraft, head }: Re
           )}
         </Alert>
       )}
-      <div className={s.rv}>
+      {/* What approving does stands beside the change only with more to say than the line over it: the names it adds. */}
+      <div className={cx(s.rv, names.length === 0 && s.whole)}>
         <div className={s.main}>
           {editing ? (
             // The house editor where the diff was (doc-edit-a.html's editor).
@@ -345,7 +368,7 @@ function Review({ ws, docKey, p, setP, whole, since, draft, setDraft, head }: Re
           </div>
           <div data-testid="doc-proposal-diff">
             {diff.changes.map((c) => (
-              <Change key={`${c.id}-${c.change}`} c={c} view={view} version={against} current={against === current} proposer={proposer} />
+              <Change key={`${c.id}-${c.change}`} c={c} view={view} version={against} current={pending && against === current} proposer={proposer} />
             ))}
             {same && (
               <div className={s.dd} data-testid="doc-proposal-unchanged">
@@ -355,16 +378,16 @@ function Review({ ws, docKey, p, setP, whole, since, draft, setDraft, head }: Re
           </div>
           <p className={s.key2}>
             <span>
-              <del>struck</del> taken out
+              <del>struck</del> or − taken out
             </span>
             <span>
-              <ins>underlined</ins> put in
+              <ins>underlined</ins> or + put in
             </span>
           </p>
             </>
           )}
         </div>
-        <div className={s.side}>
+        {names.length > 0 && <div className={s.side}>
           <section aria-labelledby="doc-proposal-fx">
             <h2 id="doc-proposal-fx" className={s.sideH}>
               What approving does
@@ -378,7 +401,6 @@ function Review({ ws, docKey, p, setP, whole, since, draft, setDraft, head }: Re
               </li>
             </ul>
           </section>
-          {names.length > 0 && (
             <section aria-labelledby="doc-proposal-names">
               <h2 id="doc-proposal-names" className={s.sideH}>
                 Names it adds
@@ -394,8 +416,7 @@ function Review({ ws, docKey, p, setP, whole, since, draft, setDraft, head }: Re
                 ))}
               </ul>
             </section>
-          )}
-        </div>
+        </div>}
       </div>
       {refused ? (
         <Alert tone="danger" testid="doc-proposal-refused" title={refused.title} className={s.reason}>
@@ -416,6 +437,7 @@ function Review({ ws, docKey, p, setP, whole, since, draft, setDraft, head }: Re
           <Link to={docHref(ws, docKey)}>Open the document</Link> · <Link to={historyHref(ws, docKey)}>History</Link>
         </p>
       )}
+      {acted && !pending && <ApproveNext current={p.key} now={now} />}
       {pending && (
         // Deny… opens the design's card: why, over the bar as its foot (doc-proposal.html). One frame either way, so the bar stays mounted.
         // Otherwise the frame draws no box, so the bar docks at the screen's foot while Edit before approving is open.
@@ -532,32 +554,40 @@ function Review({ ws, docKey, p, setP, whole, since, draft, setDraft, head }: Re
 /** One section the proposal changes: its number, heading, change and count, then its words side by side or in the text. */
 function Change({ c, view, version, current, proposer }: { c: ProposedChange; view: EditView; version: number; current: boolean; proposer: string }) {
   const b = changeBadge(c.change)
+  const blocks = useMemo(() => docDiff(c.texts.before, c.texts.after), [c.texts.before, c.texts.after])
+  const count = c.change === 'added' || c.change === 'removed' ? 0 : diffCount(blocks)
   return (
     <section className={s.dd} data-testid="doc-proposal-section" data-section={c.id} data-change={c.change} aria-label={`Section ${c.heading}, ${b.word}`}>
       <div className={s.ddH}>
-        <span className={s.n}>{c.n}</span>
+        {c.n !== undefined && <span className={s.n}>{c.n}</span>}
         <b>{c.heading}</b>
         <Badge tone={b.tone}>{b.word}</Badge>
-        {c.count > 0 && <span className={s.end}>{changesWords(c.count)}</span>}
+        {count > 0 && <span className={s.end}>{changesWords(count)}</span>}
       </div>
+      {c.change === 'changed' && count === 0 && (
+        // A heading's level, a code block's language: nothing a reader's words show.
+        <p className={s.same} data-testid="doc-proposal-unseen">
+          Its words stay as they are; what changes is how they are set out.
+        </p>
+      )}
       {view === 'sbs' ? (
-        <div className={s.sbs} data-testid="doc-proposal-sbs">
+        <div className={cx(s.sbs, hasWideTable(blocks) && s.stack)} data-testid="doc-proposal-sbs">
           <div data-testid="doc-proposal-before">
             <span className={s.colH}>
               Version {version}
               {current && ', current'}
             </span>
-            <Paras ps={c.before} none={c.change === 'added' ? 'Not in this version.' : undefined} />
+            <Side blocks={blocks} side="before" none={c.change === 'added' ? 'Not in this version.' : undefined} />
           </div>
           <div data-testid="doc-proposal-after">
             <span className={s.colH}>Proposed by {proposer}</span>
-            <Paras ps={c.after} none={c.change === 'removed' ? 'Taken out.' : undefined} />
+            <Side blocks={blocks} side="after" none={c.change === 'removed' ? 'Taken out.' : undefined} />
           </div>
         </div>
       ) : (
         <div className={s.ddB} data-testid="doc-proposal-inline">
           <div className={s.prose}>
-            <Paras ps={c.inline} />
+            <Side blocks={blocks} side="both" />
           </div>
         </div>
       )}
@@ -565,17 +595,9 @@ function Change({ c, view, version, current, proposer }: { c: ProposedChange; vi
   )
 }
 
-function Paras({ ps, none }: { ps: readonly Para[]; none?: string }) {
-  if (ps.length === 0) return none ? <p className={s.none}>{none}</p> : null
-  return (
-    <>
-      {ps.map((x, i) => (
-        <p key={i}>
-          <Marked parts={x} />
-        </p>
-      ))}
-    </>
-  )
+function Side({ blocks, side, none }: { blocks: readonly Block[]; side: DiffSide; none?: string }) {
+  if (none) return <p className={s.none}>{none}</p>
+  return <DocDiff blocks={blocks} side={side} />
 }
 
 /** A refusal's detail and fix as people read them: an arc is a project, a smaller arc an effort (R457). */

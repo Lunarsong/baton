@@ -30,7 +30,9 @@ import { Key } from '../../ui/Key'
 import { Panel } from '../../ui/Panel'
 import { Skeleton } from '../../ui/Skeleton'
 import { TextArea } from '../../ui/TextField'
+import { ApprovalWhy } from '../approve/ApprovalWhy'
 import { useProposalSend } from '../approve/Flow'
+import { ApproveNext } from '../approve/Next'
 import { getProposal } from '../approve/requests'
 import { ArcTags, Progress } from '../Arcs'
 import s0 from './Arcs.module.css'
@@ -53,7 +55,7 @@ export function FocusProposal({ ws, pkey, level, focus, arcs, labels, crumbs, on
     return (
       <Page {...head} testid="fp-page">
         <Alert tone="warning" testid="fp-refused" title="You cannot read this proposal here">
-          Your projects level here is none. Someone at edit level approves a focus proposal. <Link to={`/w/${ws}/arcs`}>Back to Projects</Link>
+          Your projects level here is none. Someone at edit level approves a focus proposal. <Link to={`/p/${encodeURIComponent(pkey)}`}>Read what {pkey} proposes</Link>
         </Alert>
       </Page>
     )
@@ -78,7 +80,9 @@ export function proposalItems(before: Draft, after: Draft, byKey: ReadonlyMap<st
 function Proposal({ ws, p, setP, level, focus, arcs, labels, head, now, onCopy }: { ws: string; p: ProposalView; setP: (p: ProposalView | undefined) => void; level: 'propose' | 'edit'; focus: Focus; arcs: ArcInfo[]; labels: Record<string, string>; head: { title: string; docTitle: string; crumbs: Crumb[] }; now: number; onCopy: (d: Draft) => void }) {
   const byKey = useMemo(() => new Map(arcs.map((a) => [a.key, a])), [arcs])
   const body = (p.body ?? {}) as S['FocusChangeBody']
-  const before = useMemo(() => draftOf(focus), [focus])
+  // Once sent, the change stays told against the focus it was made on, not the one it saved.
+  const [was, setWas] = useState<Focus>()
+  const before = useMemo(() => draftOf(was ?? focus), [was, focus])
   const after = useMemo(() => draftOf(proposedFocus(body)), [body])
   const items = useMemo(() => proposalItems(before, after, byKey, now), [before, after, byKey, now])
   const title = (arc: string) => byKey.get(arc)?.title
@@ -87,7 +91,13 @@ function Proposal({ ws, p, setP, level, focus, arcs, labels, head, now, onCopy }
   const check = useApi(pending ? `focus.validate:${ws}:${p.key}:${focus.version}` : null, () =>
     call(() => api.POST('/v1/workspaces/{ws}/focus/validate', { params: { path: { ws } }, body: bodyOf(after, focus.version) })),
   )
-  const onActed = () => invalidate((k) => k === arcKeys.focus(ws) || k.startsWith('arcs.') || k.startsWith('focus.'))
+  // Sent from this page: its next step follows the outcome.
+  const [acted, setActed] = useState(false)
+  const onActed = () => {
+    setActed(true)
+    setWas(focus)
+    invalidate((k) => k === arcKeys.focus(ws) || k.startsWith('arcs.') || k.startsWith('focus.'))
+  }
   const approve = useProposalSend({ p, setP: (u) => setP(typeof u === 'function' ? u(p) : u), draft: { choice: 'approve', reason: '' }, onActed, now })
   const [reason, setReason] = useState('')
   const deny = useProposalSend({ p, setP: (u) => setP(typeof u === 'function' ? u(p) : u), draft: { choice: 'deny', reason }, onActed, now })
@@ -169,12 +179,18 @@ function Proposal({ ws, p, setP, level, focus, arcs, labels, head, now, onCopy }
         <b>{who}</b> proposed it {ago(p.proposed.at, now)}, against focus version {against}
         {against === focus.version ? ', the current one' : `; the focus is at version ${focus.version} now`}
       </p>
+      {may && <ApprovalWhy p={p} />}
       {p.state !== 'pending' && (
-        <Alert tone={p.state === 'approved' ? 'success' : 'neutral'} testid="fp-outcome" title={p.state === 'approved' ? `Approved: focus version ${focus.version} is saved` : `${p.key} is ${p.state}`}>
+        <Alert tone={p.state === 'approved' ? 'success' : 'neutral'} testid="fp-outcome" title={p.state === 'approved' ? `Approved: focus version ${against + 1} is saved` : `${p.key} is ${p.state}`}>
           {p.deny_reason ? `“${p.deny_reason}”. ` : ''}
           {p.decided && `${actorShort(p.decided.by)}, ${ago(p.decided.at, now)}. `}
           <Link to={`/w/${ws}/arcs`}>Back to Projects</Link>
         </Alert>
+      )}
+      {acted && !pending && (
+        <div className={s.after}>
+          <ApproveNext current={p.key} now={now} />
+        </div>
       )}
       {p.stale && pending && (
         <Alert tone="warning" testid="fp-stale" title="The focus has moved since">
@@ -203,7 +219,7 @@ function Proposal({ ws, p, setP, level, focus, arcs, labels, head, now, onCopy }
           <section className={s0.lane} aria-labelledby="fp-now" data-testid="fp-lane-now">
             <div className={s0.laneHead}>
               <h2 id="fp-now">Now</h2>
-              <span className={s0.rule}>if you approve</span>
+              {pending && <span className={s0.rule}>if you approve</span>}
               {after.release && (
                 <span className={s0.release}>
                   <Calendar size={14} /> <b>{after.release.name}</b> {dueWords(after.release.date, now)}
@@ -272,8 +288,17 @@ function Proposal({ ws, p, setP, level, focus, arcs, labels, head, now, onCopy }
               <dd>
                 Focus version {against}. {against === focus.version ? 'It is still the current version.' : `The focus is at version ${focus.version} now.`}
               </dd>
-              <dt>Approving</dt>
-              <dd>Saves focus version {focus.version + 1}. Agents hear it on their next call.</dd>
+              {pending ? (
+                <>
+                  <dt>Approving</dt>
+                  <dd>Saves focus version {focus.version + 1}. Agents hear it on their next call.</dd>
+                </>
+              ) : p.state === 'approved' && (
+                <>
+                  <dt>Approved</dt>
+                  <dd data-testid="fp-saved">Saved focus version {against + 1}.</dd>
+                </>
+              )}
               <dt>Who approves</dt>
               <dd data-testid="fp-approvers">
                 Anyone with the projects permission at edit level
@@ -299,7 +324,7 @@ function Proposal({ ws, p, setP, level, focus, arcs, labels, head, now, onCopy }
             </dl>
           </Panel>
         </div>
-        <aside className={s.side} aria-label="If you approve">
+        {pending && <aside className={s.side} aria-label="If you approve">
           <Panel title="If you approve" level={2} count={items.length} countOn={items.length > 0} countTitle={plural(items.length, 'change')} testid="fp-review">
             <div className={s.review}>
             {check.data && (check.data.violations ?? []).length > 0 && (
@@ -379,7 +404,7 @@ function Proposal({ ws, p, setP, level, focus, arcs, labels, head, now, onCopy }
             {may && approve.problem && !sending && <p className={s.meta}>{approve.problem}</p>}
             </div>
           </Panel>
-        </aside>
+        </aside>}
       </div>
       {denying && (
         <Dialog

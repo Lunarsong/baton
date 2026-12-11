@@ -186,7 +186,7 @@ test('A moved section reads as the server names it', async ({ leadPage: page, le
   const d = await proposed(lead.web, 'box-185h', { text: MOVED, sections: (o) => [o[0]!.id] })
   const problem = d.outline[0]!.id
   await page.goto(`/w/PA/docs/${d.key}?proposal=${d.proposal}`)
-  await expect(page.getByRole('heading', { level: 1 })).toContainText(`${d.proposal}: section 2`)
+  await expect(page.getByTestId('doc-proposal-meta')).toContainText('moves 1 section')
   expect(await approvalSections(lead.web, d.key, d.proposal)).toEqual([[problem, 'moved']])
   expect(await pageSections(page)).toEqual([[problem, 'moved']])
 })

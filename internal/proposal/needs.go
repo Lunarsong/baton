@@ -236,19 +236,26 @@ func approverRows(ctx context.Context, q store.Queryer, actor string, human bool
 			return nil, nil, err
 		}
 	}
-	// A move says itself in words, with its ticket's title (R244), read
-	// once the rows are closed; approvable has kept it only for a person
-	// who may make it (canApprove's mayMakeMove, R246).
+	// Each says in words what approving it does, a move with its ticket's
+	// title (R244) and a document's edit with its document, read once the
+	// rows are closed; approvable has kept a move only for a person who may
+	// make it (canApprove's mayMakeMove, R246).
 	for i, n := range numbers {
-		m, ok := moves[n]
-		if !ok {
-			continue
-		}
-		r, err := m.row(ws)
+		m, move := moves[n]
+		r, err := byNumber(ctx, q, ws, n)
 		if err != nil {
 			return nil, nil, err
 		}
-		if err := m.fill(ctx, q, r, &found[i]); err != nil {
+		switch {
+		case move:
+			if r, err = m.row(ws); err == nil {
+				err = m.fill(ctx, q, r, &found[i])
+			}
+		case r != nil:
+			found[i].What, err = whatLine(ctx, q, r)
+			found[i].Doc = docOf(r)
+		}
+		if err != nil {
 			return nil, nil, err
 		}
 	}

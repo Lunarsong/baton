@@ -71,6 +71,10 @@ test('full: the change against the focus as it is; Approve writes the next versi
   expect(f.now.map((r: { arc: string }) => r.arc)).toEqual([w.checkout, w.gifts])
   expect((await proposal(lead.web, k)).state).toBe('approved')
 
+  // It still tells the change it made, with the next step and nothing left to approve.
+  await expect(page.getByRole('heading', { level: 1 })).not.toHaveText('No change to the focus')
+  await expect(page.getByTestId('approve-next')).toBeVisible()
+  await expect(page.getByTestId('fp-review')).toHaveCount(0)
   // Back through the app's own link: the Arcs page read before shows the new focus, and the version's line names the proposal and who approved it.
   await page.getByTestId('fp-outcome').getByRole('link', { name: 'Back to Projects' }).click()
   await expect(page).toHaveURL(/\/w\/PA\/arcs$/)

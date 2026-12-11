@@ -262,6 +262,8 @@ func classify(ctx context.Context, q store.Queryer, ws int64, wsKey string, cfg 
 // the proposer (the caller when ""), and the approver, the approving
 // session (an agent's alone; R330) and the proposal's key.
 type newVersion struct {
+	// ID is the version's id, a new one when "".
+	ID        string
 	Text      string
 	Sections  []Section
 	Note      string
@@ -399,10 +401,14 @@ func saveVersion(c *core.Cmd, d *docRow, cfg *workflow.Config, prev *versionRow,
 	if nv.Edited {
 		edited = 1
 	}
+	id := nv.ID
+	if id == "" {
+		id = clock.NewID("dv")
+	}
 	if _, err := c.Q.ExecContext(c.Ctx, `INSERT INTO document_version (id, workspace_id, ticket_id, number, text, sections, body_hash,
 		note, saved_by, approved_by, approver_session_id, edited, applied_onto, proposal_id, restore_of, import_commit, created_seq, version, created_at, created_by, updated_at, updated_by)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)`,
-		clock.NewID("dv"), c.WS, d.TicketID, n, nv.Text, secs, hex.EncodeToString(sum[:]), nullable(nv.Note), author,
+		id, c.WS, d.TicketID, n, nv.Text, secs, hex.EncodeToString(sum[:]), nullable(nv.Note), author,
 		nullable(nv.Approver), nullable(nv.Session), edited, appliedOnto, nullable(nv.Proposal), restoreOf, nullable(nv.ImportCommit), seq, c.Now, by, c.Now, by); err != nil {
 		return nil, err
 	}

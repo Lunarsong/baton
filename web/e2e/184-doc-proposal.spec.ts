@@ -3,7 +3,7 @@
 // /w/:ws/docs/:key?proposal=KEY, compared with the current version by
 // section and by word, side by side from 700 pixels and in the text on a
 // phone; the toggle switches, and the choice is kept across a reload. The
-// side says what approving does; the send bar's Approve is its one primary,
+// lines over it say who made it and why it waits; the send bar's Approve is its one primary,
 // and Edit before approving is drawn off until the editor comes.
 import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
@@ -20,9 +20,9 @@ async function box(sel: ReturnType<Page['locator']>) {
 test('A proposed edit shows side by side on a wide screen and in the text on a phone, and the choice is kept', async ({ leadPage: page, lead }) => {
   const d = await proposed(lead.web, 'box-184')
   await page.goto(`/w/PA/docs/${d.key}?proposal=${d.proposal}`)
-  await expect(page.getByRole('heading', { level: 1 })).toContainText(`${d.proposal}: section 2`)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Change to the document “Guest checkout: the design”')
   await expect(page.getByTestId('doc-proposal-meta')).toContainText('plan-1')
-  await expect(page.getByTestId('doc-proposal-meta')).toContainText('proposed against version 1, the current one')
+  await expect(page.getByTestId('doc-proposal-meta')).toContainText(`${d.key}, now version 1`)
   await expect(page.getByText('A guest opens the order from the receipt link.')).toBeVisible()
 
   const section = page.locator(`[data-testid="doc-proposal-section"][data-section="${d.order}"]`)
@@ -31,7 +31,10 @@ test('A proposed edit shows side by side on a wide screen and in the text on a p
   await expect(section).toContainText('2 changes')
   await expect(page.getByTestId('doc-proposal-section')).toHaveCount(1)
   await expect(page.getByTestId('doc-proposal-unchanged')).toHaveText('Sections 1 and 3 are unchanged.')
-  await expect(page.getByTestId('doc-proposal-effects')).toContainText(`Saves version 2, from ${d.proposal}, with plan-1 as its author and you as its approver.`)
+  // Who made it, why it waits and what approving does, over the change; the side stands only with more to say.
+  await expect(page.getByTestId('doc-proposal-meta')).toContainText('changes 1 section')
+  await expect(page.getByTestId('doc-proposal-why')).toHaveText('plan-1, an agent, made this change. An agent’s change to a document waits for a person, or an agent allowed to approve. Approving saves it as version 2; earlier versions can be restored from History.')
+  await expect(page.getByTestId('doc-proposal-effects')).toHaveCount(0)
   await expect(page.getByTestId('proposal-send-bar').getByRole('button', { name: 'Approve' })).toBeEnabled()
 
   const wide = (page.viewportSize()?.width ?? 1280) >= 700
@@ -49,10 +52,10 @@ test('A proposed edit shows side by side on a wide screen and in the text on a p
     await expect(section.getByTestId('doc-proposal-after')).toContainText('Proposed by plan-1')
     await expect(section.getByTestId('doc-proposal-after').locator('ins', { hasText: 'from a receipt link,' })).toHaveCount(1)
     await expect(section.getByTestId('doc-proposal-after').locator('p')).toHaveCount(2)
-    // What approving does sits beside the diff at 1,280.
+    // With no side, the change takes the page's width, as the send bar does.
     const diff = await box(page.getByTestId('doc-proposal-diff'))
-    const fx = await box(page.getByTestId('doc-proposal-effects'))
-    expect(fx.x, 'the side right of the diff').toBeGreaterThanOrEqual(diff.x + diff.width)
+    const bar = await box(page.getByTestId('proposal-send-bar'))
+    expect(Math.abs(diff.width - bar.width), 'the change as wide as the page').toBeLessThan(2)
     // Edit before approving is on for a person who may approve (R338).
     await expect(page.getByTestId('doc-proposal-edit')).toBeEnabled()
   } else {
