@@ -21,7 +21,9 @@ import { MoveProposal } from './MoveProposal'
 import { ArcsProposal, tickedMoves } from './ArcsProposal'
 import { DocSaveProposal } from './DocSaveProposal'
 import { proposalLink } from '../../lib/docProposal'
-import { bodyCut, bodyFields, confirmWords, FIELD_WORDS, leftText, operationLabel, paramsText, POWER_WORDS, powerName, PROPOSAL_ROUTES, proposalApproveProblem, proposalChanges, proposalTitle, SCOPE_WORDS, sortScopes, type MoveConfirm } from '../../lib/approvals'
+import { proposalHeading, scopesWas } from '../../lib/proposalWhy'
+import { ApprovalWhy } from './ApprovalWhy'
+import { bodyCut, bodyFields, confirmWords, FIELD_WORDS, leftText, operationLabel, paramsText, POWER_WORDS, powerName, proposalApproveProblem, proposalChanges, SCOPE_WORDS, sortScopes, type MoveConfirm } from '../../lib/approvals'
 import { Checkbox } from '../../ui/Check'
 import { cx } from '../../lib/cx'
 import { actorShort, ago, plural } from '../../lib/format'
@@ -127,7 +129,6 @@ export function ProposalFacts({ p, now, linkKey = false }: { p: ProposalView; no
 export function ProposalCard({ p, draft, onDraft, now, locked, focused, result, linkKey = true, testid = 'proposal-card', mode = 'batch', cannotApprove = '', footer, asks = [] }: ProposalCardProps) {
   const state = proposalState(p, now)
   const open = state === 'pending'
-  const route = PROPOSAL_ROUTES[p.operation]
   const lines = proposalChanges(p.diff)
   // A connection's permissions, each in the words /approve and Team use,
   // with the consequence of a powerful one and the new ones marked (round 2,
@@ -135,14 +136,15 @@ export function ProposalCard({ p, draft, onDraft, now, locked, focused, result, 
   const bodyScopes = (p.body as { scopes?: unknown } | null)?.scopes
   const connectionOp = p.operation === 'connection.add' || p.operation === 'connection.update'
   const scopes = connectionOp && Array.isArray(bodyScopes) ? sortScopes(bodyScopes.map(String)) : undefined
-  const was = /scopes from (.+?) to .+$/.exec(p.what)?.[1]?.split(/,\s*/)
+  const was = scopesWas(p)
   const agent = p.params?.handle ?? /\(([^)]+)\)/.exec(p.what)?.[1] ?? 'The agent'
-  const fields = (p.operation === 'config.change' ? bodyFields(p.body).filter((f) => !f.path.startsWith('config')) : bodyFields(p.body)).filter((f) => !(scopes && f.path === 'scopes'))
+  const fields = (p.operation === 'config.change' ? bodyFields(p.body).filter((f) => !f.path.startsWith('config')) : bodyFields(p.body)).filter((f) => f.path !== 'expected_version' && !(scopes && f.path === 'scopes'))
   const set = (x: Partial<ProposalDraft>) => onDraft({ ...draft, ...x })
+  const madeAgainst = (p.body as { expected_version?: unknown } | null)?.expected_version as number | undefined
   const omittedDiff = p.omitted?.diff_changes ?? 0
   const params = Object.entries(p.params ?? {})
-  // The title names the connection and its agent when it says the change in the UI's words.
-  const shownParams = proposalTitle(p) !== p.what && p.operation.startsWith('connection.') ? params.filter(([k]) => k !== 'id' && k !== 'handle') : params
+  const heading = proposalHeading(p)
+  const shownParams = params.filter(([k, v]) => !heading.includes(v) && !(k === 'id' && p.operation.startsWith('connection.') && heading !== p.what))
   const root = useRef<HTMLElement>(null)
   // On its own page the card's parts follow the page's h1 as h2s (round 1,
   // R1-76: an h3 straight after the h1 skips a level); in a list, h3s under the card's h2.
@@ -164,12 +166,20 @@ export function ProposalCard({ p, draft, onDraft, now, locked, focused, result, 
         {/* On its own page the page's heading says it (critique C-12). */}
         {mode !== 'page' && (
           <h2 className={d.question} data-testid="proposal-what" title={p.what}>
-            {proposalTitle(p)}
+            {heading}
           </h2>
         )}
+        {/* First, why it is here: who asks, why it waits and what approving
+            does; a viewer who may not approve it reads that instead. */}
+        {open && !cannotApprove && <ApprovalWhy p={p} />}
+        {open && cannotApprove && (
+          <Alert tone="neutral" role="none" testid="proposal-cannot-approve">
+            {cannotApprove}
+          </Alert>
+        )}
         <p className={s.sub}>
-          {route?.words ?? p.operation}, proposed by {actorShort(p.proposed.by)} {ago(p.proposed.at, now)}
-          {/* The connection's id is left out when the title names it (round 3, R3-28). */}
+          Proposed by {actorShort(p.proposed.by)} {ago(p.proposed.at, now)}
+          {/* What the heading names already is left out (round 3, R3-28). */}
           {shownParams.length ? ` · ${paramsText(Object.fromEntries(shownParams), p.operation)}` : ''}
         </p>
 
@@ -198,7 +208,7 @@ export function ProposalCard({ p, draft, onDraft, now, locked, focused, result, 
                 </li>
               ))}
             </ul>
-            <p>An admin approves it on its own, on this page: never in a batch, and never an agent.</p>
+            <p>It is approved on its own, on this page, never in a batch.</p>
           </Alert>
         )}
 
@@ -261,6 +271,14 @@ export function ProposalCard({ p, draft, onDraft, now, locked, focused, result, 
                   {POWER_WORDS[sc] ? <span className={s.consequence}>{POWER_WORDS[sc](agent)}</span> : <span className={d.muted}>{SCOPE_WORDS[sc] ?? ''}</span>}
                 </li>
               ))}
+              {(was ?? []).filter((sc) => !scopes.includes(sc)).map((sc) => (
+                <li key={sc} data-scope={sc} data-testid="proposal-permission-gone">
+                  <span className={s.perm}>
+                    <del>{powerName(sc)}</del>
+                  </span>
+                  <span className={d.muted}>taken away</span>
+                </li>
+              ))}
             </ul>
           </>
         )}
@@ -288,7 +306,7 @@ export function ProposalCard({ p, draft, onDraft, now, locked, focused, result, 
         )}
 
         {/* A document's edit is read on its review, formatted: its text is never printed as data. */}
-        {p.operation !== 'doc.save' && <Disclosure testid="proposal-json" summary="The body as JSON">
+        {p.operation !== 'doc.save' && <Disclosure testid="proposal-json" summary="Technical details">
           {/* Already behind a closed disclosure, so no height cap of its own;
               a long line scrolls sideways, in a box the keyboard reaches (critique C-30). */}
           <pre className={s.json} tabIndex={0} role="region" aria-label="The proposal's body as JSON">
@@ -296,16 +314,11 @@ export function ProposalCard({ p, draft, onDraft, now, locked, focused, result, 
           </pre>
           {bodyCut(p) && <p className={d.muted}>The card leaves out {plural(p.omitted?.body_bytes ?? 0, 'byte')} of it. Approve reads it whole first and sends it unchanged.</p>}
           <p className={d.muted}>
-            Its SHA-256 begins <code>{p.body_hash.slice(0, 16)}</code>.
+            {madeAgainst !== undefined && `Made against version ${madeAgainst}. `}Its SHA-256 begins <code>{p.body_hash.slice(0, 16)}</code>.
             {open ? ` Approving sends this body unchanged, with only the proposal's key${connectionOp && scopes?.some((sc) => POWER_WORDS[sc]) ? ', the powers it gives as confirmed' : ''} and an idempotency key added.` : ''}
           </p>
         </Disclosure>}
 
-        {open && cannotApprove && (
-          <Alert tone="neutral" role="none" testid="proposal-cannot-approve">
-            {cannotApprove}
-          </Alert>
-        )}
         {/* What the refused approval asks of its person, as the move dialog
             asks it; Approve again sends it (R246). */}
         {open && asks.length > 0 && (

@@ -382,7 +382,7 @@ describe('bodyFields and proposalChanges', () => {
     expect(bodyFields({ agent: 'impl-1', scopes: ['read', 'write'], config: { a: { b: { c: 1 } } } })).toEqual([
       { path: 'agent', value: 'impl-1' },
       { path: 'scopes', value: 'read, write' },
-      { path: 'config.a.b', value: 'see the JSON' },
+      { path: 'config.a.b', value: 'see the technical details' },
     ])
   })
 
@@ -570,7 +570,17 @@ describe('itemChange (BAT-65)', () => {
       { label: 'Item', value: 'Reproduce on a clean install', markdown: true },
       { label: 'Owner', value: 'Role reviewer' },
       { label: 'Done when', value: 'Cleared' },
-      { label: 'Made against version', value: '2' },
+    ])
+    // Read with the item, each field has what it is now, and the item's own words name it.
+    const was = { text: 'Reproduce it', owner: 'rev-1', done_when: 'It fails twice' }
+    expect(itemChange({ fields: { text: 'Reproduce on a clean install', owner: 'role:reviewer', done_when: '' } }, was)).toEqual([
+      { label: 'Item', value: 'Reproduce on a clean install', was: 'Reproduce it', markdown: true },
+      { label: 'Owner', value: 'Role reviewer', was: 'rev-1' },
+      { label: 'Done when', value: '', was: 'It fails twice', markdown: true },
+    ])
+    expect(itemChange({ fields: { detail: 'Use a fresh box.' } }, was)).toEqual([
+      { label: 'Item', value: 'Reproduce it', markdown: true },
+      { label: 'Notes', value: 'Use a fresh box.', was: '', markdown: true },
     ])
     expect(itemChange({ state: 'dropped', reason: 'Not needed', fields: { owner: 'rev-1', position: 2, evidence: [{}] } })).toEqual([
       { label: 'Owner', value: 'rev-1' },
@@ -670,7 +680,6 @@ describe('a move proposal (BAT-42, R244, R246)', () => {
     expect(operationLabel('ticket.transition')).toBe('Ticket move')
     expect(moveChange(move.body)).toEqual([
       { label: 'Won’t fix reason', value: 'Duplicate of PA-12' },
-      { label: 'Made against version', value: '3' },
     ])
   })
 })

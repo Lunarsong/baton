@@ -9,12 +9,13 @@ import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from
 import { ApiError } from '../../api/client'
 import type { EnrolmentRequestView, ProposalView } from '../../api/types'
 import { ProblemNotice } from '../../components/ProblemNotice'
-import { agentCase, approveBody, approveStop, blockedText, initialGrant, isArcScope, levelOf, moveConfirms, powerName, proposalApproveProblem, proposalTitle, requestLine, requestState, sortScopes, warnings, type ApprovalEdit, type Approver } from '../../lib/approvals'
+import { agentCase, approveBody, approveStop, blockedText, initialGrant, isArcScope, levelOf, moveConfirms, powerName, proposalApproveProblem, requestLine, requestState, sortScopes, warnings, type ApprovalEdit, type Approver } from '../../lib/approvals'
 import { actorShort, clock, clockSeconds, plural } from '../../lib/format'
 import { newKey } from '../../lib/useSubmit'
 import { useSession } from '../../session'
 import { Alert } from '../../ui/Alert'
 import { SendBar, useUndoSend } from '../decide/SendBar'
+import { proposalHeading } from '../../lib/proposalWhy'
 import { arcsApproveLine, arcsOutcomeLine } from './ArcsProposal'
 import { approvable, newProposalDraft, ProposalCard, proposalProblem, proposalState, type ProposalDraft } from './ProposalCard'
 import { newRequestDraft, RequestCard, type CodeFrom, type RequestDraft } from './RequestCard'
@@ -337,10 +338,10 @@ export function ProposalFlow({ p, setP, draft, setDraft, onActed, now }: Proposa
   )
 }
 
-/** The proposal's title as words inside a sentence: "add label web-ui", or the server's own title. */
+/** The proposal's heading as words inside a sentence: "add label web-ui". */
 function titleWords(p: ProposalView): string {
-  const t = proposalTitle(p)
-  return t === p.what ? t : `${t[0].toLowerCase()}${t.slice(1)}`
+  const t = proposalHeading(p)
+  return `${t[0].toLowerCase()}${t.slice(1)}`
 }
 
 /** What became of a proposal: approved (and, for a connection, whether its code was collected), denied, withdrawn, expired, or a refusal. */

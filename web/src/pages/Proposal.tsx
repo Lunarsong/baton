@@ -11,7 +11,7 @@ import { useEffect, useState } from 'react'
 import { Navigate, useParams } from 'react-router'
 import { Page } from '../components/Page'
 import type { ProposalView } from '../api/types'
-import { proposalTitle } from '../lib/approvals'
+import { proposalHeading } from '../lib/proposalWhy'
 import { editedDoc, proposalLink } from '../lib/docProposal'
 import { useNow } from '../lib/hooks'
 import { useSubmit } from '../lib/useSubmit'
@@ -76,8 +76,8 @@ export function ProposalPage() {
       // The tab's own word in the crumbs (round 2, R2-57).
       crumbs={[{ label: 'Dashboard', to: decisionsHref() }, { label: 'Approve', to: decisionsHref('?tab=approve') }, { label: p.key }]}
       crumbsTestid="proposal-crumbs"
-      // In the UI's words; the server's sentence in the tooltip (round 3, R3-28).
-      title={<span data-testid="proposal-what" title={p.what}>{proposalTitle(p)}</span>}
+      // The change in a few words; the server's sentence in the tooltip (round 3, R3-28).
+      title={<span data-testid="proposal-what" title={p.what}>{proposalHeading(p)}</span>}
       // In a decision's question's role (decision.html's .d-head h1).
       titleClassName={d.pageTitle}
       // Its key, operation, state and time left in the page's meta row, as

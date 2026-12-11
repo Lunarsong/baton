@@ -55,6 +55,7 @@ import { DocPage } from './Doc'
 import { MarkdownEditor } from '../../ui/MarkdownEditor'
 import { cx } from '../../lib/cx'
 import { diffCount, docDiff, hasWideTable, type Block } from '../../lib/docDiff'
+import { ApprovalWhy } from '../approve/ApprovalWhy'
 import { DocDiff, type DiffSide } from './DocDiff'
 import s from './DocProposal.module.css'
 
@@ -296,9 +297,7 @@ function Review({ ws, docKey, p, setP, whole, since, draft, setDraft, head }: Re
       }
     >
       {pending && (
-        <p className={s.why} data-testid="doc-proposal-why">
-          <b>{proposer}, an agent, made this change.</b> An agent’s change to a document waits for a person, or an agent allowed to approve. Approving saves it as version {savesN}; earlier versions can be restored from History.
-        </p>
+        <ApprovalWhy p={p} saves={savesN} testid="doc-proposal-why" />
       )}
       {p.reason && (
         <p className={s.why}>

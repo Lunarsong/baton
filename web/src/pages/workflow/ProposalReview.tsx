@@ -11,7 +11,7 @@ import { useEffect, useState } from 'react'
 import { api, call } from '../../api/client'
 import type { Config, ConfigValidateOut, ProposalView } from '../../api/types'
 import { Page } from '../../components/Page'
-import { proposalTitle } from '../../lib/approvals'
+import { proposalHeading } from '../../lib/proposalWhy'
 import { ago, plural } from '../../lib/format'
 import { useNow } from '../../lib/hooks'
 import { useSubmit } from '../../lib/useSubmit'
@@ -111,7 +111,7 @@ function Review({ p, setP, draft, setDraft, crumbs, ...props }: ProposalReviewPr
 
   return (
     <Page
-      title={`${p.key}: ${proposalTitle(p)}`}
+      title={`${p.key}: ${proposalHeading(p)}`}
       docTitle={`${p.key} review`}
       crumbs={crumbs}
       testid="wf-proposal"
