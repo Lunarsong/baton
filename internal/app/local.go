@@ -126,8 +126,11 @@ func (r *AuditReport) OK() bool {
 // (AuditSnapshot), it verifies each stream, the instance's first and then
 // each workspace's by id, with its head's hash, and runs every check
 // AuditChecks returns besides the chain's. A stream or a check that fails
-// is reported, not returned; the error is for a read that fails.
+// is reported, not returned; the error is for a read that fails. While no
+// server has set the doc package's reference hook, it sets one for its
+// checks (auditRefHook, R485).
 func AuditVerify(ctx context.Context, st *store.Store) (*AuditReport, error) {
+	defer auditRefHook()()
 	r := &AuditReport{}
 	err := AuditSnapshot(ctx, st, func(ctx context.Context, q store.Queryer) error {
 		streams, err := check.Streams(ctx, q)
