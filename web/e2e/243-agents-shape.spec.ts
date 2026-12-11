@@ -83,7 +83,8 @@ test('with the switch off, an agent proposes four projects’ Shape this in one 
   await page.goto(`/p/${k}`)
   const list = page.getByTestId('arcs-proposal')
   // The heading names the first three moves; the list names every one.
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Move 4 projects: ${arcs[0]} to To shape, ${arcs[1]} to To shape, ${arcs[2]} to To shape and 1 more`)
+  // The change in a few words; each move is listed under it.
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Move 4 projects')
   await expect(list).toContainText('The moves · 4 of 4 ticked')
   const rows = list.getByTestId('arcs-move')
   await expect(rows).toHaveCount(4)
