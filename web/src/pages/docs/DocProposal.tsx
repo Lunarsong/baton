@@ -29,7 +29,7 @@ import type { ProposalView } from '../../api/types'
 import { Page, useWorkspaceLabel } from '../../components/Page'
 import { History, LinkIcon } from '../../icons'
 import { historyHref, unchangedWords, changeBadge } from '../../lib/docHistory'
-import { andNumbers, approvalDiff, blockedWords, changesWords, editView, keepEditView, namesAdded, proposedDiff, sinceWords, storedEditView, type EditView, type ProposedChange, type ProposedDiff } from '../../lib/docProposal'
+import { andNumbers, approvalDiff, sectionsTouched, blockedWords, changesWords, editView, keepEditView, namesAdded, proposedDiff, sinceWords, storedEditView, type EditView, type ProposedChange, type ProposedDiff } from '../../lib/docProposal'
 import { hasMarks, mergeWhole, type Base } from '../../lib/docEdit'
 import { docHref, readWhole, type DocWhole } from '../../lib/docs'
 import { projectWords } from '../../lib/problem'
@@ -52,7 +52,8 @@ import { getProposal } from '../approve/requests'
 import { SendBar } from '../decide/SendBar'
 import { DocPage } from './Doc'
 import { MarkdownEditor } from '../../ui/MarkdownEditor'
-import { diffCount, docDiff, type Block } from '../../lib/docDiff'
+import { cx } from '../../lib/cx'
+import { diffCount, docDiff, hasWideTable, type Block } from '../../lib/docDiff'
 import { DocDiff, type DiffSide } from './DocDiff'
 import s from './DocProposal.module.css'
 
@@ -206,7 +207,6 @@ function Review({ ws, docKey, p, setP, whole, since, draft, setDraft, head }: Re
     [a, saves, sections, base, body.text],
   )
   const names = useMemo(() => (saves !== undefined ? namesAdded(sections, saves) : namesAdded(base, body.text ?? '')), [saves, sections, base, body.text])
-  const touched = diff.changes.filter((c) => c.change !== 'removed').map((c) => c.n)
   const proposer = p.proposed.by?.handle ?? 'The proposer'
   const read = a?.read ?? body.expected_version
   const moved = read !== undefined && read < current
@@ -289,7 +289,7 @@ function Review({ ws, docKey, p, setP, whole, since, draft, setDraft, head }: Re
             <span className={s.key}>{docKey}</span>, now version {current}
           </span>
           {moved && <span>written from version {read}</span>}
-          <span>{touched.length === 0 ? 'changes no section' : touched.length === 1 ? `changes section ${touched[0]}` : `changes sections ${andNumbers(touched)}`}</span>
+          <span>{sectionsTouched(diff.changes)}</span>
         </span>
       }
     >
@@ -378,10 +378,10 @@ function Review({ ws, docKey, p, setP, whole, since, draft, setDraft, head }: Re
           </div>
           <p className={s.key2}>
             <span>
-              <del>struck</del> taken out
+              <del>struck</del> or − taken out
             </span>
             <span>
-              <ins>underlined</ins> put in
+              <ins>underlined</ins> or + put in
             </span>
           </p>
             </>
@@ -567,7 +567,7 @@ function Change({ c, view, version, current, proposer }: { c: ProposedChange; vi
         {count > 0 && <span className={s.end}>{changesWords(count)}</span>}
       </div>
       {view === 'sbs' ? (
-        <div className={s.sbs} data-testid="doc-proposal-sbs">
+        <div className={cx(s.sbs, hasWideTable(blocks) && s.stack)} data-testid="doc-proposal-sbs">
           <div data-testid="doc-proposal-before">
             <span className={s.colH}>
               Version {version}

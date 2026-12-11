@@ -19,9 +19,10 @@ li.out, li.in { padding-right: 6px; }
 :is(p, div, blockquote, ul, ol).out::before { content: '−'; color: var(--danger); }
 :is(p, div, blockquote, ul, ol).in::before { content: '+'; color: var(--success); }
 .out .out, .in .in { background: none; }
+.diff .out :is(p, div).out, .diff .in :is(p, div).in { padding: 0; }
 .out .out::before, .in .in::before { content: none; }
-.in ins.in, .in ins { background: none; text-decoration: none; padding: 0; }
-.out del { background: none; text-decoration-thickness: 1px; padding: 0; }
+.diff .in ins { background: none; text-decoration: none; padding: 0; }
+.diff .out del { background: none; text-decoration-thickness: 1px; padding: 0; }
 tr.out td:first-child::before, pre .out::before { content: '− '; color: var(--danger); font-weight: 800; }
 tr.in td:first-child::before, pre .in::before { content: '+ '; color: var(--success); font-weight: 800; }
 li.out::marker { content: '−  '; color: var(--danger); font-weight: 800; }

@@ -26,7 +26,7 @@
 .seg label:has(input:checked) { background: var(--surface); color: var(--text); box-shadow: var(--elev-1); }
 .seg label:has(input:focus-visible) { outline: 2px solid var(--focus, var(--accent)); outline-offset: 1px; }
 
-.dd { display: grid; border: 1px solid var(--border); border-radius: var(--radius-lg, var(--radius)); background: var(--surface); min-width: 0; overflow: hidden; }
+.dd { display: grid; grid-template-columns: minmax(0, 1fr); border: 1px solid var(--border); border-radius: var(--radius-lg, var(--radius)); background: var(--surface); min-width: 0; overflow: hidden; }
 .dd + .dd { margin-top: 14px; }
 .ddH { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 10px 16px; border-bottom: 1px solid var(--border); background: var(--surface-2); font-size: 14px; line-height: 20px; }
 .ddH b { font-weight: 800; }
@@ -40,6 +40,9 @@
 .sbs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .sbs > div { min-width: 0; padding: 14px 16px; font-size: 15px; line-height: 22px; overflow-wrap: anywhere; }
 .sbs > div + div { border-left: 1px solid var(--border); }
+/* A section with a wide table: one version above the other, each table the review's whole width. */
+.sbs.stack { grid-template-columns: minmax(0, 1fr); }
+.sbs.stack > div + div { border-left: 0; border-top: 1px solid var(--border); }
 @media (max-width: 699px) {
   .sbs { grid-template-columns: minmax(0, 1fr); }
   .sbs > div + div { border-left: 0; border-top: 1px solid var(--border); }

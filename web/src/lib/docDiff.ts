@@ -324,6 +324,11 @@ export function docDiff(before: string, after: string): Block[] {
   return children(parts(before), parts(after))
 }
 
+/** Whether the blocks hold a table of more than three columns, too wide for half the page. */
+export function hasWideTable(blocks: readonly Block[]): boolean {
+  return blocks.some((b) => b.type === 'group' && (b.tag === 'tr' ? b.children.length > 3 : hasWideTable(b.children)))
+}
+
 /** How many changes a reader counts: each run of words, each block, row, item or line one side has, and each column once. */
 export function diffCount(blocks: readonly Block[]): number {
   let n = 0

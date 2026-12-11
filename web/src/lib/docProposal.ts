@@ -171,6 +171,19 @@ export function changesWords(n: number): string {
   return n === 1 ? '1 change' : `${n} changes`
 }
 
+/** "changes 2 sections, adds 1 and removes 1": what the proposal does to the document's sections. */
+export function sectionsTouched(changes: readonly Pick<ProposedChange, 'change'>[]): string {
+  const count = (...of: DocSectionChange['change'][]) => changes.filter((c) => of.includes(c.change)).length
+  const acts: [string, number][] = [
+    ['changes', count('changed', 'renamed')],
+    ['adds', count('added')],
+    ['moves', count('moved')],
+    ['removes', count('removed')],
+  ]
+  const said = acts.filter(([, n]) => n > 0).map(([act, n], i) => `${act} ${n}${i > 0 ? '' : n === 1 ? ' section' : ' sections'}`)
+  return said.length ? andNumbers(said) : 'changes no section'
+}
+
 /** A section the proposal changes, as the review draws it. */
 export interface ProposedChange {
   /** The current section's id; a section the proposal adds has its own. */
