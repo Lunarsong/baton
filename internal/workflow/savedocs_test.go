@@ -11,3 +11,17 @@ func TestAgentsSaveDocsOffByDefault(t *testing.T) {
 		}
 	}
 }
+
+// TestAgentsSaveDocsLowersOnce (BAT-D118): only turning agents_may_save_docs
+// on lowers the floor; a config already on that changes something else
+// lowers nothing, so it is proposed and saved as any other change.
+func TestAgentsSaveDocsLowersOnce(t *testing.T) {
+	on := true
+	cur := Basic()
+	cur.AgentsMaySaveDocs = &on
+	next := cur
+	next.AgentRules = "Keep documents short."
+	if got := FloorChanges(cur, next); len(got) != 0 {
+		t.Errorf("a change beside agents_may_save_docs already on lowers %+v, want nothing", got)
+	}
+}
