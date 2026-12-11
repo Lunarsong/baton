@@ -35,6 +35,8 @@ const scopesNow = (p: WhyOf) => (body(p).scopes ?? []).map(String)
 /** The permissions a connection holds before its change, from the server's line; none where it does not say. */
 export const scopesWas = (p: Pick<WhyOf, 'what'>) => /scopes from (.+?) to .+$/.exec(p.what)?.[1]?.split(/,\s*/)
 
+const oneMove = (p: WhyOf) => ((p.body as { moves?: unknown[] } | null)?.moves ?? []).length === 1
+
 const members: Kind['rule'] = (_, asked) => `${asked('change')} to a workspace’s members waits for an admin of it${ALSO}.`
 /** Who lets a connection's change in: the person who runs the server too, unless it changes its projects permission. */
 const connections = (p: WhyOf) => {
@@ -81,7 +83,13 @@ export const WHY: Record<string, Kind> = {
   'lint_allow.add': { rule: (_, asked) => `${asked('exception')} to a lint rule waits for a workspace admin${ALSO}.`, does: (p) => `Approving lets the text below past the rule across ${wsOf(p)}.` },
   'item.update': { rule: () => `An agent changes only the items it or its role owns, so this waits for a person${ALSO}.`, does: () => 'Approving changes the item at once.' },
   'ticket.transition': { rule: () => `The workflow keeps this move for people, so it waits for a person who may make it${ALSO}.`, does: () => 'Approving moves the ticket at once.' },
-  'arcs.move': { rule: () => `The workflow keeps these moves for people, so they wait for someone with the projects permission at edit level${ALSO}.`, does: () => 'Approving makes the moves you leave ticked, at once.' },
+  'arcs.move': {
+    rule: (p) =>
+      oneMove(p)
+        ? `The workflow keeps this move for people, so it waits for someone with the projects permission at edit level${ALSO}.`
+        : `The workflow keeps these moves for people, so they wait for someone with the projects permission at edit level${ALSO}.`,
+    does: (p) => (oneMove(p) ? 'Approving makes the move at once.' : 'Approving makes the moves you leave ticked, at once.'),
+  },
   'doc.save': {
     act: 'made this change',
     rule: (_, asked) => `${asked('change')} to a document waits for a person${ALSO}.`,
@@ -140,7 +148,8 @@ export function proposalHeading(p: WhyOf): string {
     case 'lint_allow.add':
       return (m = /^Let .* pass the lint rule (\S+) in \S+$/s.exec(p.what)) ? `Allow a text past the lint rule ${m[1]}` : p.what
     case 'arcs.move':
-      return /^Move (\d+ projects?)/.exec(p.what)?.[0] ?? p.what
+      // One move says itself: "Move SHOP-13 to To shape".
+      return (m = /^Move 1 project: (.+)$/.exec(p.what)) ? `Move ${m[1]}` : (/^Move \d+ projects/.exec(p.what)?.[0] ?? p.what)
     default: {
       // A config value too long to read as a heading is in the Changes; the server's line names the setting.
       const t = proposalTitle(p)

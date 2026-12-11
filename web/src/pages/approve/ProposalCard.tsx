@@ -147,6 +147,7 @@ export function ProposalCard({ p, draft, onDraft, now, locked, focused, result, 
   // The page's words, or in a batch the server's may_approve (R281).
   const mayNot = cannotApprove || proposalApproveProblem(p)
   const shownParams = params.filter(([k, v]) => !heading.includes(v) && !(k === 'id' && p.operation.startsWith('connection.') && heading !== p.what))
+  const paramsLine = paramsText(Object.fromEntries(shownParams), p.operation)
   const root = useRef<HTMLElement>(null)
   // On its own page the card's parts follow the page's h1 as h2s (round 1,
   // R1-76: an h3 straight after the h1 skips a level); in a list, h3s under the card's h2.
@@ -182,7 +183,7 @@ export function ProposalCard({ p, draft, onDraft, now, locked, focused, result, 
         <p className={s.sub}>
           Proposed by {actorShort(p.proposed.by)} {ago(p.proposed.at, now)}
           {/* What the heading names already is left out (round 3, R3-28). */}
-          {shownParams.length ? ` · ${paramsText(Object.fromEntries(shownParams), p.operation)}` : ''}
+          {paramsLine && ` · ${paramsLine}`}
         </p>
 
         {result}

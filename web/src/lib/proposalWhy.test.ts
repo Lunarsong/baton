@@ -81,6 +81,11 @@ describe('the line', () => {
   it('says a connection losing a permission ends its sessions', () => {
     expect(approvalWhy(of('connection.update', "Set connection box-a (b)'s scopes from read, write to read", { scopes: ['read'] }))!.does).toBe('Approving changes them at once and ends its live sessions.')
   })
+  it('says one project’s move as one, and names it in the heading', () => {
+    const p = of('arcs.move', 'Move 1 project: SHOP-13 to To shape', { moves: [{}] })
+    expect(proposalHeading(p)).toBe('Move SHOP-13 to To shape')
+    expect(line(p)).toBe('planner-1, an agent, asks for this. The workflow keeps this move for people, so it waits for someone with the projects permission at edit level, or an agent allowed to approve. Approving makes the move at once.')
+  })
   it('says a template version left inactive', () => {
     expect(approvalWhy(of('template.edit', 'Write version 3 of template bug in SHOP', {}, { key: 'bug' }))!.does).toBe('Approving saves it as version 3; the active version stays until someone changes it.')
   })
