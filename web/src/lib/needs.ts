@@ -337,7 +337,7 @@ export function rowHref(r: OwedRow, asked = false): string {
     case 'enrolment_request':
       return r.object ? `/approve/${r.object}` : '/approve'
     case 'proposal':
-      return r.object ? proposalLink(r.object, r.doc) : decisionsHref('?tab=approve')
+      return r.object ? proposalLink({ key: r.object, operation: r.operation, doc: r.doc }) : decisionsHref('?tab=approve')
     case 'question': {
       if (!r.ticket) return '/'
       if (asked) {

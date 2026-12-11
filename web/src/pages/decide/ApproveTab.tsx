@@ -255,9 +255,10 @@ function ApprovalRowLink({ r, now, ws }: { r: OwedRow; now: number; ws?: string 
 }
 
 function ProposalRowLink({ p, now }: { p: ProposalRow; now: number }) {
-  // Its page, on a desktop and on a phone (R161); a document's edit its review.
+  // Its page, on a desktop and on a phone (R161); a document's edit its review,
+  // a focus change its own in Projects.
   return (
-    <Link to={proposalLink(p.key, p.doc)} className={s.rowLink}>
+    <Link to={proposalLink(p)} className={s.rowLink}>
       {/* Its key, title and marks on one line, as Decide's rows have them. */}
       <span className={s.rowTop}>
         <Key>{p.key}</Key>

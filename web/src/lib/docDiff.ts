@@ -249,27 +249,73 @@ function only(p: Part, side: 'before' | 'after'): Block {
   return { type: 'leaf', tag: p.tag, attrs: p.attrs, side, runs: runsOf(p.words.map((w) => ({ kind: side === 'before' ? 'del' : 'ins', w }))) }
 }
 
-/** A table's columns on both sides, told by their headings; as many unmatched on each side in a gap are the same columns renamed. */
-function columns(a: Part, b: Part): [number | undefined, number | undefined][] {
+/** A table's columns on both sides, the table before's and the table after's each in its order. */
+type Columns = [number | undefined, number | undefined][]
+
+/** Below this share of cells in common, two columns under other headings are not one renamed. */
+const SAME_COLUMN = 0.5
+
+/** A table's cells in a column, its heading left out. */
+const columnCells = (t: Part, i: number) => (t.kids ?? []).slice(1).flatMap((b) => b.kids ?? []).map((row) => row.kids?.[i]?.words.map((w) => w.text).join(' ') ?? '')
+
+/** Whether two columns hold mostly the same cells. */
+function sameColumn(a: string[], b: string[]): boolean {
+  const left = [...b]
+  let common = 0
+  for (const c of a) {
+    const i = left.indexOf(c)
+    if (i < 0) continue
+    common++
+    left.splice(i, 1)
+  }
+  return a.length + b.length === 0 || (2 * common) / (a.length + b.length) >= SAME_COLUMN
+}
+
+/**
+ * The columns told by their headings. One that moved is taken out where it
+ * was and put in where it is; one whose heading alone changed, in the same
+ * place with mostly the same cells, is renamed; columns only taken out, or
+ * only put in, are just that. Undefined when nothing tells which column is
+ * which: other headings over other cells in one place, or a heading twice.
+ */
+function columns(a: Part, b: Part): Columns | undefined {
   const head = (t: Part) => t.kids?.[0]?.kids?.[0]?.kids ?? []
   const ha = head(a)
   const hb = head(b)
   const keys = (h: Part[]) => h.map((c) => c.words.map((w) => w.text).join(' '))
-  const out: [number | undefined, number | undefined][] = []
+  const ka = keys(ha)
+  const kb = keys(hb)
+  const twice = (k: string[]) => new Set(k).size < k.length
+  if (ka.join('\u0000') !== kb.join('\u0000') && (twice(ka) || twice(kb))) return undefined
+  const out: Columns = []
+  let sure = true
   let i = 0
   let j = 0
   let dels: number[] = []
   let adds: number[] = []
   const flush = () => {
-    if (dels.length === adds.length) dels.forEach((d, k) => out.push([d, adds[k]]))
-    else {
-      for (const d of dels) out.push([d, undefined])
-      for (const d of adds) out.push([undefined, d])
+    const gone = dels.filter((d) => !kb.includes(ka[d]!))
+    const come = adds.filter((d) => !ka.includes(kb[d]!))
+    const renamed = new Map<number, number>()
+    if (gone.length && come.length) {
+      if (gone.length === come.length && gone.every((d, k) => sameColumn(columnCells(a, d), columnCells(b, come[k]!)))) gone.forEach((d, k) => renamed.set(d, come[k]!))
+      else sure = false
     }
+    let at = 0
+    for (const d of dels) {
+      const to = renamed.get(d)
+      if (to === undefined) {
+        out.push([d, undefined])
+        continue
+      }
+      while (adds[at]! < to) out.push([undefined, adds[at++]])
+      out.push([d, adds[at++]])
+    }
+    for (; at < adds.length; at++) out.push([undefined, adds[at]])
     dels = []
     adds = []
   }
-  for (const op of wordOps(keys(ha), keys(hb))) {
+  for (const op of wordOps(ka, kb)) {
     if (op.kind === 'del') dels.push(i++)
     else if (op.kind === 'ins') adds.push(j++)
     else {
@@ -278,10 +324,10 @@ function columns(a: Part, b: Part): [number | undefined, number | undefined][] {
     }
   }
   flush()
-  return out
+  return sure ? out : undefined
 }
 
-function pair(a: Part, b: Part, cols?: [number | undefined, number | undefined][]): Block {
+function pair(a: Part, b: Part, cols?: Columns): Block {
   const at = { tag: b.tag, attrs: b.attrs, side: 'both' as const }
   if (a.tag === 'table') cols = columns(a, b)
   if (a.tag === 'tr' && cols && a.kids && b.kids) {
@@ -299,12 +345,16 @@ function pair(a: Part, b: Part, cols?: [number | undefined, number | undefined][
   return { type: 'leaf', ...at, runs: wordRuns(a.words, b.words) }
 }
 
-function children(a: readonly Part[], b: readonly Part[], cols?: [number | undefined, number | undefined][]): Block[] {
-  return align(a, b).map(([x, y]) => (x && y ? pair(x, y, cols) : x ? spread(only(x, 'before'), cols, 'before') : spread(only(y!, 'after'), cols, 'after')))
+function children(a: readonly Part[], b: readonly Part[], cols?: Columns): Block[] {
+  return align(a, b).flatMap(([x, y]) => {
+    // Two tables whose columns cannot be told apart show whole, the one before and the one after.
+    if (x && y) return x.tag === 'table' && !columns(x, y) ? [only(x, 'before'), only(y, 'after')] : [pair(x, y, cols)]
+    return [x ? spread(only(x, 'before'), cols, 'before') : spread(only(y!, 'after'), cols, 'after')]
+  })
 }
 
 /** A row only one side has, under both sides' columns: an empty cell where its side has no such column. */
-function spread(row: Block, cols: [number | undefined, number | undefined][] | undefined, side: 'before' | 'after'): Block {
+function spread(row: Block, cols: Columns | undefined, side: 'before' | 'after'): Block {
   if (!cols || row.type !== 'group' || row.tag !== 'tr') return row
   const cells = cols.map(([x, y]) => {
     const at = side === 'before' ? x : y

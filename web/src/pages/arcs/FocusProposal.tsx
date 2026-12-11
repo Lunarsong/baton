@@ -31,6 +31,7 @@ import { Panel } from '../../ui/Panel'
 import { Skeleton } from '../../ui/Skeleton'
 import { TextArea } from '../../ui/TextField'
 import { useProposalSend } from '../approve/Flow'
+import { ApproveNext } from '../approve/Next'
 import { getProposal } from '../approve/requests'
 import { ArcTags, Progress } from '../Arcs'
 import s0 from './Arcs.module.css'
@@ -53,7 +54,7 @@ export function FocusProposal({ ws, pkey, level, focus, arcs, labels, crumbs, on
     return (
       <Page {...head} testid="fp-page">
         <Alert tone="warning" testid="fp-refused" title="You cannot read this proposal here">
-          Your projects level here is none. Someone at edit level approves a focus proposal. <Link to={`/w/${ws}/arcs`}>Back to Projects</Link>
+          Your projects level here is none. Someone at edit level approves a focus proposal. <Link to={`/p/${encodeURIComponent(pkey)}`}>Read what {pkey} proposes</Link>
         </Alert>
       </Page>
     )
@@ -87,7 +88,12 @@ function Proposal({ ws, p, setP, level, focus, arcs, labels, head, now, onCopy }
   const check = useApi(pending ? `focus.validate:${ws}:${p.key}:${focus.version}` : null, () =>
     call(() => api.POST('/v1/workspaces/{ws}/focus/validate', { params: { path: { ws } }, body: bodyOf(after, focus.version) })),
   )
-  const onActed = () => invalidate((k) => k === arcKeys.focus(ws) || k.startsWith('arcs.') || k.startsWith('focus.'))
+  // Sent from this page: its next step follows the outcome.
+  const [acted, setActed] = useState(false)
+  const onActed = () => {
+    setActed(true)
+    invalidate((k) => k === arcKeys.focus(ws) || k.startsWith('arcs.') || k.startsWith('focus.'))
+  }
   const approve = useProposalSend({ p, setP: (u) => setP(typeof u === 'function' ? u(p) : u), draft: { choice: 'approve', reason: '' }, onActed, now })
   const [reason, setReason] = useState('')
   const deny = useProposalSend({ p, setP: (u) => setP(typeof u === 'function' ? u(p) : u), draft: { choice: 'deny', reason }, onActed, now })
@@ -176,6 +182,7 @@ function Proposal({ ws, p, setP, level, focus, arcs, labels, head, now, onCopy }
           <Link to={`/w/${ws}/arcs`}>Back to Projects</Link>
         </Alert>
       )}
+      {acted && !pending && <ApproveNext current={p.key} now={now} />}
       {p.stale && pending && (
         <Alert tone="warning" testid="fp-stale" title="The focus has moved since">
           It was proposed against version {against}; the focus is at version {focus.version}, so approving it applies nothing. Deny it, or use Change… to make it again on the focus as it is.

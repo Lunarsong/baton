@@ -4,8 +4,9 @@
 // sends the proposed operation with the stored body unchanged; the
 // operation's own floor and access apply, so an admin or an operator
 // approves on the web, as they would send it themselves. A document's edit
-// is reviewed on the document's page, so this address goes there in its
-// place: the step back from it is the page before this one.
+// is reviewed on the document's page and a focus change that waits on its
+// own in Projects, so this address goes there in its place: the step back
+// from it is the page before this one.
 import { useEffect, useState } from 'react'
 import { Navigate, useParams } from 'react-router'
 import { Page } from '../components/Page'
@@ -19,6 +20,7 @@ import { firstProposalDraft, ProposalFlow } from './approve/Flow'
 import { newProposalDraft, ProposalFacts, proposalState, type ProposalDraft } from './approve/ProposalCard'
 import { ApproveNext } from './approve/Next'
 import { getProposal } from './approve/requests'
+import { useArcsLevel } from './arcs/data'
 import d from './decide/Decide.module.css'
 import { setTitle } from '../lib/title'
 import { decisionsHref } from '../lib/dashboard'
@@ -30,6 +32,7 @@ export function ProposalPage() {
   const [draft, setDraft] = useState<ProposalDraft>(newProposalDraft)
   // Sent from this page: its next step follows the outcome (round 2, R2-78).
   const [acted, setActed] = useState(false)
+  const arcs = useArcsLevel(key.replace(/-P\d+$/, ''))
 
   const load = useSubmit(async () => {
     const got = (await getProposal(key, true)).proposal
@@ -54,8 +57,9 @@ export function ProposalPage() {
     )
   }
 
-  const doc = editedDoc(p)
-  if (doc) return <Navigate to={proposalLink(p.key, doc)} replace />
+  const page = proposalLink(p)
+  // Someone with no projects permission reads a focus change here: its page in Projects is closed to them.
+  if (page !== `/p/${p.key}` && !acted && (editedDoc(p) || arcs !== 'none')) return <Navigate to={page} replace />
 
   const state = proposalState(p, now)
 

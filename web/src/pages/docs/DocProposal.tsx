@@ -327,7 +327,8 @@ function Review({ ws, docKey, p, setP, whole, since, draft, setDraft, head }: Re
           )}
         </Alert>
       )}
-      <div className={s.rv}>
+      {/* What approving does stands beside the change only with more to say than the line over it: the names it adds. */}
+      <div className={cx(s.rv, names.length === 0 && s.whole)}>
         <div className={s.main}>
           {editing ? (
             // The house editor where the diff was (doc-edit-a.html's editor).
@@ -387,7 +388,7 @@ function Review({ ws, docKey, p, setP, whole, since, draft, setDraft, head }: Re
             </>
           )}
         </div>
-        <div className={s.side}>
+        {names.length > 0 && <div className={s.side}>
           <section aria-labelledby="doc-proposal-fx">
             <h2 id="doc-proposal-fx" className={s.sideH}>
               What approving does
@@ -401,7 +402,6 @@ function Review({ ws, docKey, p, setP, whole, since, draft, setDraft, head }: Re
               </li>
             </ul>
           </section>
-          {names.length > 0 && (
             <section aria-labelledby="doc-proposal-names">
               <h2 id="doc-proposal-names" className={s.sideH}>
                 Names it adds
@@ -417,8 +417,7 @@ function Review({ ws, docKey, p, setP, whole, since, draft, setDraft, head }: Re
                 ))}
               </ul>
             </section>
-          )}
-        </div>
+        </div>}
       </div>
       {refused ? (
         <Alert tone="danger" testid="doc-proposal-refused" title={refused.title} className={s.reason}>
@@ -561,7 +560,7 @@ function Change({ c, view, version, current, proposer }: { c: ProposedChange; vi
   return (
     <section className={s.dd} data-testid="doc-proposal-section" data-section={c.id} data-change={c.change} aria-label={`Section ${c.heading}, ${b.word}`}>
       <div className={s.ddH}>
-        <span className={s.n}>{c.n}</span>
+        {c.n !== undefined && <span className={s.n}>{c.n}</span>}
         <b>{c.heading}</b>
         <Badge tone={b.tone}>{b.word}</Badge>
         {count > 0 && <span className={s.end}>{changesWords(count)}</span>}

@@ -20,7 +20,7 @@ import { ItemProposal } from './ItemProposal'
 import { MoveProposal } from './MoveProposal'
 import { ArcsProposal, tickedMoves } from './ArcsProposal'
 import { DocSaveProposal } from './DocSaveProposal'
-import { editedDoc, proposalLink } from '../../lib/docProposal'
+import { proposalLink } from '../../lib/docProposal'
 import { bodyCut, bodyFields, confirmWords, FIELD_WORDS, leftText, operationLabel, paramsText, POWER_WORDS, powerName, PROPOSAL_ROUTES, proposalApproveProblem, proposalChanges, proposalTitle, SCOPE_WORDS, sortScopes, type MoveConfirm } from '../../lib/approvals'
 import { Checkbox } from '../../ui/Check'
 import { cx } from '../../lib/cx'
@@ -103,7 +103,7 @@ export function ProposalFacts({ p, now, linkKey = false }: { p: ProposalView; no
   return (
     <>
       {linkKey ? (
-        <Link to={proposalLink(p.key, editedDoc(p))} className={d.cardKey}>
+        <Link to={proposalLink(p)} className={d.cardKey}>
           <Key>{p.key}</Key>
         </Link>
       ) : (

@@ -24,7 +24,7 @@ export function ApproveNext({ current, now }: { current: string; now: number }) 
           <NextStep to={reviewHref(next.row.ticket!, 'decide')} lead="Next: " label={`${next.row.ticket} · ${next.row.what}`} testid="approve-next-link" />
         ) : (
           <NextStep
-            to={next.item.kind === 'proposal' ? proposalLink(next.item.id, next.item.row.doc) : `/approve/${next.item.id}`}
+            to={next.item.kind === 'proposal' ? proposalLink(next.item.row) : `/approve/${next.item.id}`}
             lead="Next: "
             label={next.item.kind === 'proposal' ? `${next.item.id} · ${proposalTitle(next.item.row)}` : `${next.item.row.agent} on ${next.item.row.host_label}`}
             testid="approve-next-link"

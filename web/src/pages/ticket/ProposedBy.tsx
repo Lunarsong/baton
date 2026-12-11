@@ -3,7 +3,7 @@
 // approved, linked to the proposal. The event names the proposer by actor
 // id; the handle comes from the proposal, for a reader who may read it.
 import { Link } from 'react-router'
-import { editedDoc, proposalLink } from '../../lib/docProposal'
+import { proposalLink } from '../../lib/docProposal'
 import { actorShort } from '../../lib/format'
 import { useProposal } from '../approve/requests'
 
@@ -14,7 +14,7 @@ export function ProposedBy({ proposal }: { proposal: string }) {
   const who = by ? by.handle || actorShort(by) : ''
   return (
     <span data-testid="history-proposal">
-      , approving {who ? `${who}’s proposal` : 'proposal'} <Link to={proposalLink(proposal, p && editedDoc(p))}>{proposal}</Link>
+      , approving {who ? `${who}’s proposal` : 'proposal'} <Link to={p ? proposalLink(p) : `/p/${proposal}`}>{proposal}</Link>
     </span>
   )
 }

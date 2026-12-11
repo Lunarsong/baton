@@ -188,8 +188,8 @@ export function sectionsTouched(changes: readonly Pick<ProposedChange, 'change'>
 export interface ProposedChange {
   /** The current section's id; a section the proposal adds has its own. */
   id: string
-  /** Its number in the proposed document; a removed section's in the current one. */
-  n: number
+  /** Its number in the proposed document; none for a section it removes. */
+  n?: number
   heading: string
   change: DocSectionChange['change']
   /** In the text: one column, the words taken out struck and those put in underlined. */
@@ -209,7 +209,7 @@ export interface ProposedDiff {
   outline: { id: string }[]
 }
 
-function changeOf(id: string, n: number, heading: string, a: string, b: string, change: DocSectionChange['change']): ProposedChange {
+function changeOf(id: string, n: number | undefined, heading: string, a: string, b: string, change: DocSectionChange['change']): ProposedChange {
   const ops = wordOps(tokens(a), tokens(b))
   return {
     id,
@@ -274,7 +274,7 @@ export function proposedDiff(current: readonly CurrentSection[], proposedText: s
     else if (!keep.has(i)) changes.push(changeOf(id, k + 1, s.heading, c.body, s.body, 'moved'))
   })
   current.forEach((c, i) => {
-    if (!used.has(i)) changes.push(changeOf(c.id, i + 1, c.heading, c.body, '', 'removed'))
+    if (!used.has(i)) changes.push(changeOf(c.id, undefined, c.heading, c.body, '', 'removed'))
   })
   return { changes, outline }
 }
@@ -366,8 +366,7 @@ export function approvalDiff(version: readonly CurrentSection[], savedText: stri
   })
   for (const c of changes) {
     if (c.change !== 'removed') continue
-    const i = version.findIndex((x) => x.id === c.id)
-    out.push(changeOf(c.id, i + 1, c.heading, version[i]?.body ?? '', '', 'removed'))
+    out.push(changeOf(c.id, undefined, c.heading, byId.get(c.id)?.body ?? '', '', 'removed'))
   }
   return { changes: out, outline }
 }
@@ -449,13 +448,31 @@ export function andNumbers(ns: readonly (number | string)[]): string {
   return `${ns.slice(0, -1).join(', ')} and ${ns[ns.length - 1]}`
 }
 
-/** A proposal's page: a document's edit its review on the document's page, any other /p/KEY. */
-export function proposalLink(key: string, doc?: string): string {
-  return doc ? proposalHref(key.replace(/-P\d+$/, ''), doc, key) : `/p/${key}`
+/** A proposal as its link needs it: one read whole, or a row of it. */
+interface Linked {
+  key: string
+  operation?: string
+  state?: string
+  doc?: string
+  params?: Record<string, string> | null
+}
+
+/**
+ * A proposal's page: a document's edit its review on the document's page, a
+ * focus change that waits its page in Projects, any other /p/KEY. A decided
+ * focus change stays at /p/KEY: the Projects page sets a change against the
+ * focus as it is now, which is no longer what it was proposed against.
+ */
+export function proposalLink(p: Linked): string {
+  const ws = p.key.replace(/-P\d+$/, '')
+  const doc = p.doc || editedDoc(p)
+  if (doc) return proposalHref(ws, doc, p.key)
+  if (p.operation === 'focus.change' && (p.state ?? 'pending') === 'pending') return `/w/${ws}/arcs/focus?proposal=${encodeURIComponent(p.key)}`
+  return `/p/${p.key}`
 }
 
 /** The document a proposal edits, by key; none for any other operation. */
-export function editedDoc(p: { operation: string; params?: Record<string, string> | null }): string | undefined {
+export function editedDoc(p: { operation?: string; params?: Record<string, string> | null }): string | undefined {
   return p.operation === 'doc.save' ? p.params?.doc : undefined
 }
 

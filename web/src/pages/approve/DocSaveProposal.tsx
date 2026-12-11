@@ -47,7 +47,7 @@ export function DocSaveProposal({ p, page, Title }: { p: ProposalView; page: boo
         </>
       )}
       <p>
-        <Link to={proposalLink(p.key, doc)} data-testid="proposal-doc-review">
+        <Link to={proposalLink(p)} data-testid="proposal-doc-review">
           Review the change to the document
         </Link>
       </p>
