@@ -4639,7 +4639,7 @@ export interface components {
              * @description Rules for the workspace's agents, as Markdown of at most 2,000 characters; session.start returns them and the CLI prints them when a session starts
              */
             agent_rules?: string;
-            /** @description Agents that may write save changes to documents themselves with doc.save, each version naming the agent, and anyone who may write can restore an earlier one; an agent never approves its own proposed edit. false when absent, when an agent's change is proposed with doc.propose and waits for someone to approve it; turning it on lowers the human-only floor */
+            /** @description Agents that may write save changes to documents themselves with doc.save, each version naming the agent, and a person who may write restores an earlier one on the web; an agent never approves its own proposed edit. false when absent, when an agent's change is proposed with doc.propose and waits for someone to approve it; turning it on lowers the human-only floor */
             agents_may_save_docs?: boolean;
             /** @description Agents at the arcs permission's edit level, or edit and approve, may move an arc from Idea to To shape themselves, each move recorded as the agent's; no other human-only move opens. false when absent; only a person turns it on, on the web */
             agents_may_shape?: boolean;

@@ -145,7 +145,7 @@ type Config struct {
 	// AgentsMaySaveDocs lets an agent that may write save a document's
 	// next version itself, with no approval (BAT-D118, the owner's
 	// answer). Turning it on lowers the floor. Read it with AgentsSaveDocs.
-	AgentsMaySaveDocs *bool `json:"agents_may_save_docs,omitempty" doc:"Agents that may write save changes to documents themselves with doc.save, each version naming the agent, and anyone who may write can restore an earlier one; an agent never approves its own proposed edit. false when absent, when an agent's change is proposed with doc.propose and waits for someone to approve it; turning it on lowers the human-only floor"`
+	AgentsMaySaveDocs *bool `json:"agents_may_save_docs,omitempty" doc:"Agents that may write save changes to documents themselves with doc.save, each version naming the agent, and a person who may write restores an earlier one on the web; an agent never approves its own proposed edit. false when absent, when an agent's change is proposed with doc.propose and waits for someone to approve it; turning it on lowers the human-only floor"`
 	// ApproveByReview is Approve by review (BAT-249): a qualifying READY
 	// review approves a ticket waiting for approval, as the system. Turning
 	// it on or widening it lowers the floor and no proposal makes it

@@ -553,6 +553,17 @@ export const FLOOR_LOWERED = 'floor_lowered'
 /** The floor_lowered warnings of a config.validate answer. */
 export const floorOf = (warnings: readonly Violation[] | null | undefined): Violation[] => (warnings ?? []).filter((w) => w.code === FLOOR_LOWERED)
 
+/** The floor lowerings no proposal makes, by path: the server's personOnly (internal/proposal/floor.go). */
+const PERSON_ONLY = ['similar.agents_may_merge', 'agents_may_shape', 'approve_by_review', 'coordinators']
+
+/** The floor confirm's last line: whether an agent could propose what the save lowers (R444). */
+export function floorNote(asked: readonly Violation[]): string {
+  const personOnly = asked.some((v) => PERSON_ONLY.some((p) => v.field === p || v.field?.startsWith(`${p}.`)))
+  return personOnly
+    ? 'A person may still make this change; an agent could not propose it.'
+    : 'A person may still make this change. An agent may propose it only on its own, with a reason, for an admin to approve.'
+}
+
 /** config.validate's warning that agents_may_shape is on and the arc workflow has no move from idea to to-shape. */
 export const SHAPE_MOVE_MISSING = 'shape_move_missing'
 

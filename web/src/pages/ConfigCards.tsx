@@ -49,6 +49,7 @@ import {
   withCard,
   abrSettings,
   floorByRow,
+  floorNote,
   floorOf,
   shapeOf,
   type CardId,
@@ -428,7 +429,7 @@ function FormCard(p: ConfigCardsProps & { id: CardId; name: string; onDirty: (n:
               {projectWords(v.detail)}
             </p>
           ))}
-          <p className={s.askedNote}>A person may still make this change; an agent could not propose it.</p>
+          <p className={s.askedNote}>{floorNote(asked)}</p>
         </Dialog>
       )}
     </section>
@@ -1259,8 +1260,8 @@ function AgentsForm(f: FormProps) {
           label="Agents may save changes to documents"
           on={saves}
           changed={saves !== (f.read.agents_may_save_docs === true)}
-          onText="An agent’s change is saved at once. The document’s history names the agent, and anyone who can write can restore an earlier version."
-          offText="An agent’s change waits for someone to approve it. On, it is saved at once, and anyone who can write can restore an earlier version."
+          onText="An agent’s change is saved at once. The document’s history names the agent, and a person who can write can restore an earlier version."
+          offText="An agent’s change waits for someone to approve it. On, it is saved at once, and a person who can write can restore an earlier version."
           err={keyErr(f.problems, 'agents_may_save_docs')}
           ro={f.ro}
           onToggle={() => f.setDraft({ ...f.draft, agents_may_save_docs: !saves ? true : f.read.agents_may_save_docs === undefined ? undefined : false })}
