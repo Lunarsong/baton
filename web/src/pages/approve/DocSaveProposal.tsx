@@ -9,7 +9,9 @@ import { useApi } from '../../api/useApi'
 import type { ProposalView } from '../../api/types'
 import { Markdown } from '../../components/Markdown'
 import { changeBadge } from '../../lib/docHistory'
-import { editedDoc, proposalLink } from '../../lib/docProposal'
+import { editedDoc, namePictures, proposalLink } from '../../lib/docProposal'
+import { projectWords } from '../../lib/problem'
+import { Alert } from '../../ui/Alert'
 import { Badge } from '../../ui/Badge'
 import s from './Approve.module.css'
 
@@ -17,20 +19,28 @@ export function DocSaveProposal({ p, page, Title }: { p: ProposalView; page: boo
   const ws = p.params?.ws ?? ''
   const doc = editedDoc(p) ?? ''
   const open = p.state === 'pending' && !page
-  const changes = useApi(open && doc ? `doc.approval:${doc}:${p.key}` : null, () =>
+  const approval = useApi(open && doc ? `doc.approval:${doc}:${p.key}` : null, () =>
     call(() => api.GET('/v1/workspaces/{ws}/docs/{doc}/proposals/{proposal}', { params: { path: { ws, doc, proposal: p.key } } })),
-  ).data?.sections
+  ).data
+  const changes = approval?.sections
+  const refused = approval?.refused
   const text = (p.body as { text?: string } | null)?.text
   if (page) {
     return text ? (
       <>
         <Title className={s.partTitle}>The whole document as proposed</Title>
-        <Markdown text={text} data-testid="proposal-doc-text" />
+        <Markdown text={namePictures(text)} data-testid="proposal-doc-text" />
       </>
     ) : null
   }
   return (
     <div data-testid="proposal-doc">
+      {refused && (
+        // Approving would be refused: the review says which sections changed since, and who changed them.
+        <Alert tone="warning" testid="proposal-doc-stale" title={`${p.key} no longer applies.`}>
+          {projectWords(refused.detail)}
+        </Alert>
+      )}
       {changes && changes.length > 0 && (
         <>
           <Title className={s.partTitle}>Sections it changes</Title>

@@ -607,6 +607,17 @@ export function bodyCut(p: Pick<ProposalView, 'truncated' | 'omitted'>): boolean
   return !!p.truncated || (p.omitted?.body_bytes ?? 0) > 0
 }
 
+/** A focus change's body as the focus page names its parts: Now by rank, Next in order, and the paused projects. */
+export function focusFields(body: unknown): BodyField[] {
+  const b = (body ?? {}) as { now?: { arc: string }[] | null; next?: { arc: string }[] | null; paused?: { arc: string }[] | null }
+  const keys = (l: { arc: string }[] | null | undefined) => (l ?? []).map((x) => x.arc).join(', ') || 'none'
+  return [
+    { path: 'Now', value: keys(b.now) },
+    { path: 'Next', value: keys(b.next) },
+    { path: 'Paused', value: keys(b.paused) },
+  ]
+}
+
 /** One field of a proposed body, flattened for the card: "scopes" → "read, write". */
 export interface BodyField {
   path: string

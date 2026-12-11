@@ -23,7 +23,7 @@ import { DocSaveProposal } from './DocSaveProposal'
 import { proposalLink } from '../../lib/docProposal'
 import { proposalHeading, scopesWas } from '../../lib/proposalWhy'
 import { ApprovalWhy } from './ApprovalWhy'
-import { bodyCut, bodyFields, confirmWords, FIELD_WORDS, leftText, operationLabel, paramsText, POWER_WORDS, powerName, proposalApproveProblem, proposalChanges, SCOPE_WORDS, sortScopes, type MoveConfirm } from '../../lib/approvals'
+import { bodyCut, bodyFields, confirmWords, FIELD_WORDS, focusFields, leftText, operationLabel, paramsText, POWER_WORDS, powerName, proposalApproveProblem, proposalChanges, SCOPE_WORDS, sortScopes, type MoveConfirm } from '../../lib/approvals'
 import { Checkbox } from '../../ui/Check'
 import { cx } from '../../lib/cx'
 import { actorShort, ago, plural } from '../../lib/format'
@@ -138,12 +138,14 @@ export function ProposalCard({ p, draft, onDraft, now, locked, focused, result, 
   const scopes = connectionOp && Array.isArray(bodyScopes) ? sortScopes(bodyScopes.map(String)) : undefined
   const was = scopesWas(p)
   const agent = p.params?.handle ?? /\(([^)]+)\)/.exec(p.what)?.[1] ?? 'The agent'
-  const fields = (p.operation === 'config.change' ? bodyFields(p.body).filter((f) => !f.path.startsWith('config')) : bodyFields(p.body)).filter((f) => f.path !== 'expected_version' && !(scopes && f.path === 'scopes'))
+  const fields = (p.operation === 'config.change' ? bodyFields(p.body).filter((f) => !f.path.startsWith('config')) : p.operation === 'focus.change' ? focusFields(p.body) : bodyFields(p.body)).filter((f) => f.path !== 'expected_version' && !(scopes && f.path === 'scopes'))
   const set = (x: Partial<ProposalDraft>) => onDraft({ ...draft, ...x })
   const madeAgainst = (p.body as { expected_version?: unknown } | null)?.expected_version as number | undefined
   const omittedDiff = p.omitted?.diff_changes ?? 0
   const params = Object.entries(p.params ?? {})
   const heading = proposalHeading(p)
+  // The page's words, or in a batch the server's may_approve (R281).
+  const mayNot = cannotApprove || proposalApproveProblem(p)
   const shownParams = params.filter(([k, v]) => !heading.includes(v) && !(k === 'id' && p.operation.startsWith('connection.') && heading !== p.what))
   const root = useRef<HTMLElement>(null)
   // On its own page the card's parts follow the page's h1 as h2s (round 1,
@@ -171,10 +173,10 @@ export function ProposalCard({ p, draft, onDraft, now, locked, focused, result, 
         )}
         {/* First, why it is here: who asks, why it waits and what approving
             does; a viewer who may not approve it reads that instead. */}
-        {open && !cannotApprove && <ApprovalWhy p={p} />}
-        {open && cannotApprove && (
+        {open && !mayNot && <ApprovalWhy p={p} />}
+        {open && mayNot && (
           <Alert tone="neutral" role="none" testid="proposal-cannot-approve">
-            {cannotApprove}
+            {mayNot}
           </Alert>
         )}
         <p className={s.sub}>
@@ -285,7 +287,7 @@ export function ProposalCard({ p, draft, onDraft, now, locked, focused, result, 
 
         {p.operation === 'template.edit' && <TemplateProposal ws={p.params?.ws} tkey={p.params?.key} body={p.body} Title={PartTitle} />}
         {p.operation === 'lint_allow.add' && <AllowProposal body={p.body} Title={PartTitle} />}
-        {p.operation === 'item.update' && <ItemProposal tkey={p.params?.key} body={p.body} Title={PartTitle} />}
+        {p.operation === 'item.update' && <ItemProposal tkey={p.params?.key} id={p.params?.id} body={p.body} open={open} Title={PartTitle} />}
         {p.operation === 'ticket.transition' && <MoveProposal tkey={p.params?.key} title={p.title} body={p.body} Title={PartTitle} />}
         {p.operation === 'doc.save' && <DocSaveProposal p={p} page={mode === 'page'} Title={PartTitle} />}
         {p.operation === 'arcs.move' && p.arcs && (

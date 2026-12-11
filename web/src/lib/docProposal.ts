@@ -391,6 +391,17 @@ export function andNumbers(ns: readonly (number | string)[]): string {
   return `${ns.slice(0, -1).join(', ')} and ${ns[ns.length - 1]}`
 }
 
+const PICTURE = /!\[([^\]\n]*)\]\(attachment:[A-Za-z0-9_]+\)/g
+
+/**
+ * A text's pictures named in words, "(picture: the map)", for a place
+ * that draws the text without the read that lists its pictures: there an
+ * attachment's image would show as its Markdown.
+ */
+export function namePictures(text: string): string {
+  return text.replace(PICTURE, (_, alt: string) => `*(picture${alt.trim() ? `: ${alt.trim().replace(/[*_]/g, '')}` : ''})*`)
+}
+
 /** A proposal as its link needs it: one read whole, or a row of it. */
 interface Linked {
   key: string

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { unchangedWords } from './docHistory'
-import { andNumbers, approvalDiff, blockedWords, changesWords, editView, keepEditView, namesAdded, proposalLink, proposedDiff, sectionsTouched, sinceWords, splitSections, storedEditView, tokens, wordOps } from './docProposal'
+import { andNumbers, approvalDiff, blockedWords, changesWords, editView, keepEditView, namePictures, namesAdded, proposalLink, proposedDiff, sectionsTouched, sinceWords, splitSections, storedEditView, tokens, wordOps } from './docProposal'
 
 const A = 'A guest finds an order with its number, as PA-D7 settled.'
 const B = 'A guest finds an order from the receipt link, as PA-D7 settled.\n\nThe link works for 30 days.'
@@ -194,5 +194,12 @@ describe('words', () => {
   it('counts changes and lists numbers', () => {
     expect([changesWords(1), changesWords(2)]).toEqual(['1 change', '2 changes'])
     expect([andNumbers([3]), andNumbers([3, 5]), andNumbers([1, 2, 4])]).toEqual(['3', '3 and 5', '1, 2 and 4'])
+  })
+})
+
+describe('namePictures', () => {
+  it('names an attachment’s picture in words, and leaves any other image and link', () => {
+    expect(namePictures('See ![the *map*](attachment:at_01ABC) and ![](attachment:at_2).')).toBe('See *(picture: the map)* and *(picture)*.')
+    expect(namePictures('![chart](https://cdn.example.org/c.png) [log](attachment:at_1)')).toBe('![chart](https://cdn.example.org/c.png) [log](attachment:at_1)')
   })
 })

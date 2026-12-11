@@ -34,6 +34,7 @@ import {
   normalizeCode,
   paramsText,
   proposalApproveProblem,
+  focusFields,
   itemChange,
   operationLabel,
   proposalLine,
@@ -561,6 +562,16 @@ describe('proposalApproveProblem (R281)', () => {
       // Absent means false.
       expect(proposalApproveProblem(row())).toBe('You can’t approve it; you can deny it.')
     }
+  })
+})
+
+describe('focusFields', () => {
+  it('names a focus change’s projects by place, never its JSON', () => {
+    expect(focusFields({ expected_version: 2, now: [{ arc: 'PA-1', at_least: 1 }, { arc: 'PA-4' }], next: [], paused: null })).toEqual([
+      { path: 'Now', value: 'PA-1, PA-4' },
+      { path: 'Next', value: 'none' },
+      { path: 'Paused', value: 'none' },
+    ])
   })
 })
 

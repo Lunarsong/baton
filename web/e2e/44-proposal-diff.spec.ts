@@ -39,10 +39,11 @@ test('a proposed config change, listed under Approve, shows its diff and applies
   // The label as written, not as JSON (BAT-176).
   await expect(diff.locator('[data-sign="+"]').filter({ hasText: 'web-ui' })).toHaveCount(1)
   await expect(diff).not.toContainText('"web-ui"')
-  // The request's fields in words, the API's name in the title (round 1, R1-38).
-  await expect(card.getByTestId('proposal-fields')).toContainText(`Made against version${before.config_version}`)
-  await card.getByTestId('proposal-json').locator('summary').click()
+  // The version it was made against is a technical detail, with the body as JSON.
+  await expect(card.getByTestId('proposal-fields')).toHaveCount(0)
+  await card.getByTestId('proposal-json').getByText('Technical details').click()
   await expect(card.getByTestId('proposal-json')).toContainText('"web-ui"')
+  await expect(card.getByTestId('proposal-json')).toContainText(`Made against version ${before.config_version}.`)
 
   // One primary action (ruling R92): Approve is the bar's alone.
   await expect(card.getByTestId('choose-approve')).toHaveCount(0)

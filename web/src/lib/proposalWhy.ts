@@ -79,7 +79,7 @@ export const WHY: Record<string, Kind> = {
     },
   },
   'lint_allow.add': { rule: (_, asked) => `${asked('exception')} to a lint rule waits for a workspace admin${ALSO}.`, does: (p) => `Approving lets the text below past the rule across ${wsOf(p)}.` },
-  'item.update': { rule: () => `An agent changes only its own items, so this waits for a person${ALSO}.`, does: () => 'Approving changes the item at once.' },
+  'item.update': { rule: () => `An agent changes only the items it or its role owns, so this waits for a person${ALSO}.`, does: () => 'Approving changes the item at once.' },
   'ticket.transition': { rule: () => `The workflow keeps this move for people, so it waits for a person who may make it${ALSO}.`, does: () => 'Approving moves the ticket at once.' },
   'arcs.move': { rule: () => `The workflow keeps these moves for people, so they wait for someone with the projects permission at edit level${ALSO}.`, does: () => 'Approving makes the moves you leave ticked, at once.' },
   'doc.save': {

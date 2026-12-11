@@ -30,6 +30,7 @@ import { Key } from '../../ui/Key'
 import { Panel } from '../../ui/Panel'
 import { Skeleton } from '../../ui/Skeleton'
 import { TextArea } from '../../ui/TextField'
+import { ApprovalWhy } from '../approve/ApprovalWhy'
 import { useProposalSend } from '../approve/Flow'
 import { ApproveNext } from '../approve/Next'
 import { getProposal } from '../approve/requests'
@@ -178,8 +179,9 @@ function Proposal({ ws, p, setP, level, focus, arcs, labels, head, now, onCopy }
         <b>{who}</b> proposed it {ago(p.proposed.at, now)}, against focus version {against}
         {against === focus.version ? ', the current one' : `; the focus is at version ${focus.version} now`}
       </p>
+      {may && <ApprovalWhy p={p} />}
       {p.state !== 'pending' && (
-        <Alert tone={p.state === 'approved' ? 'success' : 'neutral'} testid="fp-outcome" title={p.state === 'approved' ? `Approved: focus version ${focus.version} is saved` : `${p.key} is ${p.state}`}>
+        <Alert tone={p.state === 'approved' ? 'success' : 'neutral'} testid="fp-outcome" title={p.state === 'approved' ? `Approved: focus version ${against + 1} is saved` : `${p.key} is ${p.state}`}>
           {p.deny_reason ? `“${p.deny_reason}”. ` : ''}
           {p.decided && `${actorShort(p.decided.by)}, ${ago(p.decided.at, now)}. `}
           <Link to={`/w/${ws}/arcs`}>Back to Projects</Link>
@@ -286,8 +288,17 @@ function Proposal({ ws, p, setP, level, focus, arcs, labels, head, now, onCopy }
               <dd>
                 Focus version {against}. {against === focus.version ? 'It is still the current version.' : `The focus is at version ${focus.version} now.`}
               </dd>
-              <dt>Approving</dt>
-              <dd>Saves focus version {focus.version + 1}. Agents hear it on their next call.</dd>
+              {pending ? (
+                <>
+                  <dt>Approving</dt>
+                  <dd>Saves focus version {focus.version + 1}. Agents hear it on their next call.</dd>
+                </>
+              ) : p.state === 'approved' && (
+                <>
+                  <dt>Approved</dt>
+                  <dd data-testid="fp-saved">Saved focus version {against + 1}.</dd>
+                </>
+              )}
               <dt>Who approves</dt>
               <dd data-testid="fp-approvers">
                 Anyone with the projects permission at edit level

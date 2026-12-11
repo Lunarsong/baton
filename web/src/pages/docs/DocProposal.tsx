@@ -296,9 +296,7 @@ function Review({ ws, docKey, p, setP, whole, since, draft, setDraft, head }: Re
         </span>
       }
     >
-      {pending && (
-        <ApprovalWhy p={p} saves={savesN} testid="doc-proposal-why" />
-      )}
+      {pending && !send.cannotApprove && <ApprovalWhy p={p} saves={savesN} testid="doc-proposal-why" />}
       {p.reason && (
         <p className={s.why}>
           <b>{proposer}’s reason:</b> {p.reason}
