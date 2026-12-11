@@ -65,7 +65,7 @@ export const WHY: Record<string, Kind> = {
   },
   'connection.revoke': {
     rule: (_, asked) => `${asked('wish')} to end a connection waits for a workspace admin, a person who runs this server${ALSO}.`,
-    does: () => 'Approving ends it in this workspace, and in any other you are an admin of.',
+    does: () => 'Approving ends it in this workspace, and in any other you are an admin of; approved by a person who runs this server, it ends everywhere.',
   },
   'config.change': { rule: (_, asked) => `${asked('change')} to a workspace’s config waits for an admin of it${ALSO}.`, does: (p) => `Approving puts it in force at once${next(p) ? `, as config version ${next(p)}` : ''}.` },
   'focus.change': {
