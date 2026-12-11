@@ -22,6 +22,7 @@ test('an admin turns on Agents may save changes to documents, an agent saves, Hi
     if (!out) return
     const dir = join(out, info.project.name)
     mkdirSync(dir, { recursive: true })
+    await page.waitForTimeout(300)
     await page.screenshot({ path: join(dir, `${file}.png`) })
   }
   const made = want(await lead.web.call('POST', '/v1/workspaces/PA/docs', { title: 'Guest checkout', text: TEXT }), 201, 'doc.create') as { doc: string }
@@ -39,7 +40,7 @@ test('an admin turns on Agents may save changes to documents, an agent saves, Hi
   const setting = page.getByTestId('agents-may-save-docs')
   const sw = setting.getByRole('switch', { name: 'Agents may save changes to documents' })
   await expect(setting).toHaveAttribute('data-on', 'false')
-  await expect(setting).toContainText('An agent’s change waits for someone to approve it.')
+  await expect(setting).toContainText('An agent’s change waits for someone to approve it. On, it is saved at once, and anyone who can write can restore an earlier version.')
   await setting.scrollIntoViewIfNeeded()
   await shot('config-off')
   await sw.click()
@@ -70,6 +71,8 @@ test('an admin turns on Agents may save changes to documents, an agent saves, Hi
   await expect(row(2)).not.toContainText('approved')
   await expect(row(2).getByTestId('doc-version-session')).toHaveCount(0)
   await shot('history')
+  // The page keeps inside the width.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
 
   await row(1).getByRole('button', { name: 'More for version 1' }).click()
   await page.getByTestId('doc-restore-open').click()

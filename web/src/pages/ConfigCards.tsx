@@ -1260,7 +1260,7 @@ function AgentsForm(f: FormProps) {
           on={saves}
           changed={saves !== (f.read.agents_may_save_docs === true)}
           onText="An agent’s change is saved at once. The document’s history names the agent, and anyone who can write can restore an earlier version."
-          offText="An agent’s change waits for someone to approve it."
+          offText="An agent’s change waits for someone to approve it. On, it is saved at once, and anyone who can write can restore an earlier version."
           err={keyErr(f.problems, 'agents_may_save_docs')}
           ro={f.ro}
           onToggle={() => f.setDraft({ ...f.draft, agents_may_save_docs: !saves ? true : f.read.agents_may_save_docs === undefined ? undefined : false })}
