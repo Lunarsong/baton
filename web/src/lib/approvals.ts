@@ -669,6 +669,7 @@ export const FIELD_WORDS: Record<string, string> = {
   workspaces: 'Workspaces',
   display_name: 'Name',
   handle: 'Handle',
+  reason: 'Reason',
 }
 
 /**

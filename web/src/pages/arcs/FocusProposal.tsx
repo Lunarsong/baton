@@ -79,7 +79,9 @@ export function proposalItems(before: Draft, after: Draft, byKey: ReadonlyMap<st
 function Proposal({ ws, p, setP, level, focus, arcs, labels, head, now, onCopy }: { ws: string; p: ProposalView; setP: (p: ProposalView | undefined) => void; level: 'propose' | 'edit'; focus: Focus; arcs: ArcInfo[]; labels: Record<string, string>; head: { title: string; docTitle: string; crumbs: Crumb[] }; now: number; onCopy: (d: Draft) => void }) {
   const byKey = useMemo(() => new Map(arcs.map((a) => [a.key, a])), [arcs])
   const body = (p.body ?? {}) as S['FocusChangeBody']
-  const before = useMemo(() => draftOf(focus), [focus])
+  // Once sent, the change stays told against the focus it was made on, not the one it saved.
+  const [was, setWas] = useState<Focus>()
+  const before = useMemo(() => draftOf(was ?? focus), [was, focus])
   const after = useMemo(() => draftOf(proposedFocus(body)), [body])
   const items = useMemo(() => proposalItems(before, after, byKey, now), [before, after, byKey, now])
   const title = (arc: string) => byKey.get(arc)?.title
@@ -92,6 +94,7 @@ function Proposal({ ws, p, setP, level, focus, arcs, labels, head, now, onCopy }
   const [acted, setActed] = useState(false)
   const onActed = () => {
     setActed(true)
+    setWas(focus)
     invalidate((k) => k === arcKeys.focus(ws) || k.startsWith('arcs.') || k.startsWith('focus.'))
   }
   const approve = useProposalSend({ p, setP: (u) => setP(typeof u === 'function' ? u(p) : u), draft: { choice: 'approve', reason: '' }, onActed, now })
@@ -182,7 +185,11 @@ function Proposal({ ws, p, setP, level, focus, arcs, labels, head, now, onCopy }
           <Link to={`/w/${ws}/arcs`}>Back to Projects</Link>
         </Alert>
       )}
-      {acted && !pending && <ApproveNext current={p.key} now={now} />}
+      {acted && !pending && (
+        <div className={s.after}>
+          <ApproveNext current={p.key} now={now} />
+        </div>
+      )}
       {p.stale && pending && (
         <Alert tone="warning" testid="fp-stale" title="The focus has moved since">
           It was proposed against version {against}; the focus is at version {focus.version}, so approving it applies nothing. Deny it, or use Change… to make it again on the focus as it is.
@@ -210,7 +217,7 @@ function Proposal({ ws, p, setP, level, focus, arcs, labels, head, now, onCopy }
           <section className={s0.lane} aria-labelledby="fp-now" data-testid="fp-lane-now">
             <div className={s0.laneHead}>
               <h2 id="fp-now">Now</h2>
-              <span className={s0.rule}>if you approve</span>
+              {pending && <span className={s0.rule}>if you approve</span>}
               {after.release && (
                 <span className={s0.release}>
                   <Calendar size={14} /> <b>{after.release.name}</b> {dueWords(after.release.date, now)}
@@ -306,7 +313,7 @@ function Proposal({ ws, p, setP, level, focus, arcs, labels, head, now, onCopy }
             </dl>
           </Panel>
         </div>
-        <aside className={s.side} aria-label="If you approve">
+        {pending && <aside className={s.side} aria-label="If you approve">
           <Panel title="If you approve" level={2} count={items.length} countOn={items.length > 0} countTitle={plural(items.length, 'change')} testid="fp-review">
             <div className={s.review}>
             {check.data && (check.data.violations ?? []).length > 0 && (
@@ -386,7 +393,7 @@ function Proposal({ ws, p, setP, level, focus, arcs, labels, head, now, onCopy }
             {may && approve.problem && !sending && <p className={s.meta}>{approve.problem}</p>}
             </div>
           </Panel>
-        </aside>
+        </aside>}
       </div>
       {denying && (
         <Dialog

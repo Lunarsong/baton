@@ -286,7 +286,8 @@ function Review({ ws, docKey, p, setP, whole, since, draft, setDraft, head }: Re
           )}
           <span>{ago(p.proposed.at, now)}</span>
           <span>
-            <span className={s.key}>{docKey}</span>, now version {current}
+            <span className={s.key}>{docKey}</span>
+            {pending && `, now version ${current}`}
           </span>
           {moved && <span>written from version {read}</span>}
           <span>{sectionsTouched(diff.changes)}</span>
@@ -369,7 +370,7 @@ function Review({ ws, docKey, p, setP, whole, since, draft, setDraft, head }: Re
           </div>
           <div data-testid="doc-proposal-diff">
             {diff.changes.map((c) => (
-              <Change key={`${c.id}-${c.change}`} c={c} view={view} version={against} current={against === current} proposer={proposer} />
+              <Change key={`${c.id}-${c.change}`} c={c} view={view} version={against} current={pending && against === current} proposer={proposer} />
             ))}
             {same && (
               <div className={s.dd} data-testid="doc-proposal-unchanged">
