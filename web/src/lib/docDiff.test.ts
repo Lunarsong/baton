@@ -85,7 +85,7 @@ describe('a table', () => {
     const a = table(['Case', 'Where', 'Rounds', 'Note'], ['Tax', 'each line', 'up', 'x'], ['Gift card', 'never', 'no', 'y'])
     const b = table(['Note', 'Case', 'Place', 'Rounds', 'Who'], ['x', 'Tax', 'each line', 'up', 'till'], ['y', 'Gift card', 'never', 'no', 'none'])
     expect(diff(a, b)).toEqual([
-      'table(+th(Note) | Case | [-Where-] {+Place+} | Rounds | -th(Note) | +th(Who) / +td(x) | Tax | each line | up | -td(x) | +td(till) / +td(y) | Gift card | never | no | -td(y) | +td(none))',
+      'table(+th(Note) | Case | [-Where-]{+Place+} | Rounds | -th(Note) | +th(Who) / +td(x) | Tax | each line | up | -td(x) | +td(till) / +td(y) | Gift card | never | no | -td(y) | +td(none))',
     ])
   })
 
