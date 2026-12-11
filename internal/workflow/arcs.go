@@ -156,6 +156,9 @@ var (
 	// proposal may make it.
 	guardFloorShapeSwitch = guard.Declare("floor_shape_switch",
 		"turning agents_may_shape on is not a floor change, so a proposal may make it")
+	// guardFloorDocsSwitch is the floor on agents_may_save_docs (BAT-D118).
+	guardFloorDocsSwitch = guard.Declare("floor_docs_switch",
+		"turning agents_may_save_docs on is not a floor change, so a proposal may make it with no reason, beside other changes")
 	guardArcWorkflowValid = guard.Declare("arc_workflow_valid",
 		"the arc workflow is validated as the workflow is, each problem named under arc_workflow")
 	guardApproversArcOnly = guard.Declare("approvers_arc_only",

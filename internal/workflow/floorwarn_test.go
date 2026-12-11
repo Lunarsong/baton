@@ -176,6 +176,8 @@ func TestFloorWarnings(t *testing.T) {
 			func(c *Config) { c.AnswersNeedWeb = &off }},
 		{"provisioning_grants", "provisioning_grants", "Admins may now let agents add connections and members. Only people could before.",
 			func(c *Config) { c.ProvisioningGrants = &on }},
+		{"agents_may_save_docs", "agents_may_save_docs", "Agents may now save changes to documents at once. Before, an agent's change waited for someone to approve it.",
+			func(c *Config) { c.AgentsMaySaveDocs = &on }},
 		{"agents_may_shape", "agents_may_shape", "Agents at the projects permission's edit level may now move a project from Idea to To shape. Only people could before.",
 			func(c *Config) { c.AgentsMayShape = &on }},
 	} {

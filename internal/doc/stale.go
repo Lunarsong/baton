@@ -25,7 +25,7 @@ import (
 
 // Sections needing an update and the asks for one (design-docs plan,
 // sections 2 and 3): doc.refs, doc.stale and doc.ask; closeAsks, which a
-// proposal runs for the asks it answers; Baton's ask of a document's agent,
+// proposal, or an agent's own save, runs for the asks it answers; Baton's ask of a document's agent,
 // computed on read with no row and no event; and the docs line the notice
 // and the digest carry (R316 G).
 var (
@@ -42,7 +42,8 @@ var (
 )
 
 // The hooks core.go and proposed.go read: needs updating for the outline,
-// the list and needs=updating, and the asks a proposal closes (R330, R334).
+// the list and needs=updating, and the asks a proposal, or an agent's own
+// save, closes (R330, R334).
 func init() {
 	StaleSections = staleSections
 	CloseAsks = closeAsks
@@ -56,8 +57,8 @@ const (
 	outlineFix     = "The outline was cut to fit 4 KB: read each section left out with doc.read and section, its number."
 )
 
-// closeAsks closes the proposing agent's open asks that name any of the
-// proposal's sections, at the proposal's event.
+// closeAsks closes the open asks of the agent that proposes or saves that
+// name any of the sections it changes, at its command's last event.
 func closeAsks(c *core.Cmd, ticketID string, sectionIDs []string) error {
 	return closeAsksOf(c, ticketID, c.Actor.ID, sectionIDs)
 }

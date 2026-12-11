@@ -142,6 +142,10 @@ type Config struct {
 	// for everything else that reads it. Turning it on lowers the floor
 	// and no proposal makes it (personOnly). Read it with AgentsShape.
 	AgentsMayShape *bool `json:"agents_may_shape,omitempty" doc:"Agents at the arcs permission's edit level, or edit and approve, may move an arc from Idea to To shape themselves, each move recorded as the agent's; no other human-only move opens. false when absent; only a person turns it on, on the web"`
+	// AgentsMaySaveDocs lets an agent that may write save a document's
+	// next version itself, with no approval (BAT-D118, the owner's
+	// answer). Turning it on lowers the floor. Read it with AgentsSaveDocs.
+	AgentsMaySaveDocs *bool `json:"agents_may_save_docs,omitempty" doc:"Agents that may write save changes to documents themselves with doc.save, each version naming the agent, and anyone who may write can restore an earlier one; an agent never approves its own proposed edit. false when absent, when an agent's change is proposed with doc.propose and waits for someone to approve it; turning it on lowers the human-only floor"`
 	// ApproveByReview is Approve by review (BAT-249): a qualifying READY
 	// review approves a ticket waiting for approval, as the system. Turning
 	// it on or widening it lowers the floor and no proposal makes it
@@ -351,6 +355,9 @@ func (c *Config) ArcMoveNeedsEdit(typ, from, to string) bool {
 
 // AgentsShape says agents_may_shape is on: false when absent.
 func (c Config) AgentsShape() bool { return c.AgentsMayShape != nil && *c.AgentsMayShape }
+
+// AgentsSaveDocs says agents_may_save_docs is on: false when absent.
+func (c Config) AgentsSaveDocs() bool { return c.AgentsMaySaveDocs != nil && *c.AgentsMaySaveDocs }
 
 // AgentChecksRefuse says the config refuses what the agent checks find.
 func (c Config) AgentChecksRefuse() bool { return c.AgentChecks == "refuse" }

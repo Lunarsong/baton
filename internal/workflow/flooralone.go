@@ -14,8 +14,8 @@ import (
 // The floor's settings are a move's human_only, a state's awaits_human, a
 // field's writable_by, human_only_fields, a decision kind's authority
 // (answerable_by, roles, delegable, auto_default, ratification and
-// ratification_blocks), grants.finding_decline, answers_need_web and
-// provisioning_grants, and the initial state where a change names it, in
+// ratification_blocks), grants.finding_decline, answers_need_web,
+// provisioning_grants and agents_may_save_docs, and the initial state where a change names it, in
 // the ticket workflow and the arc workflow alike (R445).
 // Moves are compared by from and to, states and kinds by name, so a
 // reordered or split transition is no change of its own. What a change
@@ -155,7 +155,7 @@ func floorless(c Config, d floorDrop) []byte {
 		g.FindingDecline = nil
 		c.Grants = &g
 	}
-	c.AnswersNeedWeb, c.ProvisioningGrants = nil, nil
+	c.AnswersNeedWeb, c.ProvisioningGrants, c.AgentsMaySaveDocs = nil, nil, nil
 	if d.tickets.initial {
 		c.Workflow.Initial = ""
 	}
