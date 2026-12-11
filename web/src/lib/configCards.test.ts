@@ -53,6 +53,9 @@ describe('summaryOf', () => {
     expect(line('agents', { ...world, agent_rules: '', agent_checks: 'refuse', assign_on_claim: false })).toBe('No agent rules; checks refuse; assign on claim: off')
     // agents_may_shape on is named; off, it adds nothing (BAT-D32).
     expect(line('agents', { ...world, agents_may_shape: true })).toBe('2 agent rules; checks warn; assign on claim: on; agents shape projects')
+    // agents_may_save_docs the same (BAT-D118).
+    expect(line('agents', { ...world, agents_may_save_docs: true })).toBe('2 agent rules; checks warn; assign on claim: on; agents save documents')
+    expect(line('agents', { ...world, agents_may_save_docs: false })).toBe('2 agent rules; checks warn; assign on claim: on')
     expect(line('decisions')).toBe('2 kinds · owner: reversal · coordinator: process · others may answer')
     // A kind with Goes to or Weighs in says on its own who decides it and who weighs in, from its roles, Goes to and Weighs in.
     const audience = {

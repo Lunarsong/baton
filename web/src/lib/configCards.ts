@@ -77,6 +77,7 @@ export const CARD_KEYS: Readonly<Record<CardId, readonly string[]>> = {
     'agent_checks',
     'assign_on_claim',
     'agents_may_shape',
+    'agents_may_save_docs',
     'flow_checks',
     'claim_moves',
     'release_moves_back',
@@ -299,7 +300,7 @@ export function summaryOf(card: CardId, cfg: Config, facts: SummaryFacts = {}): 
     case 'agents': {
       const n = ruleCount(cfg.agent_rules)
       const rules = n ? plural(n, 'agent rule') : cfg.agent_rules?.trim() ? 'Agent rules written' : 'No agent rules'
-      return `${rules}; checks ${cfg.agent_checks ?? 'warn'}; assign on claim: ${cfg.assign_on_claim === false ? 'off' : 'on'}${cfg.agents_may_shape ? '; agents shape projects' : ''}`
+      return `${rules}; checks ${cfg.agent_checks ?? 'warn'}; assign on claim: ${cfg.assign_on_claim === false ? 'off' : 'on'}${cfg.agents_may_shape ? '; agents shape projects' : ''}${cfg.agents_may_save_docs ? '; agents save documents' : ''}`
     }
     case 'review':
       return abrSummary(cfg)
@@ -342,6 +343,7 @@ const TOP: Readonly<Record<string, CardId>> = {
   agent_checks: 'agents',
   assign_on_claim: 'agents',
   agents_may_shape: 'agents',
+  agents_may_save_docs: 'agents',
   decision_kinds: 'decisions',
   raise_rules: 'decisions',
   answers_need_web: 'decisions',
