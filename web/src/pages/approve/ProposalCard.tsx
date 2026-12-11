@@ -19,6 +19,8 @@ import { AllowProposal, TemplateProposal } from './TemplateProposal'
 import { ItemProposal } from './ItemProposal'
 import { MoveProposal } from './MoveProposal'
 import { ArcsProposal, tickedMoves } from './ArcsProposal'
+import { DocSaveProposal } from './DocSaveProposal'
+import { editedDoc, proposalLink } from '../../lib/docProposal'
 import { bodyCut, bodyFields, confirmWords, FIELD_WORDS, leftText, operationLabel, paramsText, POWER_WORDS, powerName, PROPOSAL_ROUTES, proposalApproveProblem, proposalChanges, proposalTitle, SCOPE_WORDS, sortScopes, type MoveConfirm } from '../../lib/approvals'
 import { Checkbox } from '../../ui/Check'
 import { cx } from '../../lib/cx'
@@ -101,7 +103,7 @@ export function ProposalFacts({ p, now, linkKey = false }: { p: ProposalView; no
   return (
     <>
       {linkKey ? (
-        <Link to={`/p/${p.key}`} className={d.cardKey}>
+        <Link to={proposalLink(p.key, editedDoc(p))} className={d.cardKey}>
           <Key>{p.key}</Key>
         </Link>
       ) : (
@@ -267,10 +269,11 @@ export function ProposalCard({ p, draft, onDraft, now, locked, focused, result, 
         {p.operation === 'lint_allow.add' && <AllowProposal body={p.body} Title={PartTitle} />}
         {p.operation === 'item.update' && <ItemProposal tkey={p.params?.key} body={p.body} Title={PartTitle} />}
         {p.operation === 'ticket.transition' && <MoveProposal tkey={p.params?.key} title={p.title} body={p.body} Title={PartTitle} />}
+        {p.operation === 'doc.save' && <DocSaveProposal p={p} page={mode === 'page'} Title={PartTitle} />}
         {p.operation === 'arcs.move' && p.arcs && (
           <ArcsProposal arcs={p.arcs} skip={draft.skip} onSkip={(skip) => set({ skip })} open={open} locked={locked} Title={PartTitle} />
         )}
-        {fields.length > 0 && p.operation !== 'template.edit' && p.operation !== 'lint_allow.add' && p.operation !== 'item.update' && p.operation !== 'ticket.transition' && p.operation !== 'arcs.move' && (
+        {fields.length > 0 && p.operation !== 'doc.save' && p.operation !== 'template.edit' && p.operation !== 'lint_allow.add' && p.operation !== 'item.update' && p.operation !== 'ticket.transition' && p.operation !== 'arcs.move' && (
           <>
             <PartTitle className={s.partTitle}>{p.operation === 'config.change' ? 'Sent with it' : 'What it sends'}</PartTitle>
             <dl className={s.factsDl} data-testid="proposal-fields">
@@ -284,7 +287,8 @@ export function ProposalCard({ p, draft, onDraft, now, locked, focused, result, 
           </>
         )}
 
-        <Disclosure testid="proposal-json" summary="The body as JSON">
+        {/* A document's edit is read on its review, formatted: its text is never printed as data. */}
+        {p.operation !== 'doc.save' && <Disclosure testid="proposal-json" summary="The body as JSON">
           {/* Already behind a closed disclosure, so no height cap of its own;
               a long line scrolls sideways, in a box the keyboard reaches (critique C-30). */}
           <pre className={s.json} tabIndex={0} role="region" aria-label="The proposal's body as JSON">
@@ -295,7 +299,7 @@ export function ProposalCard({ p, draft, onDraft, now, locked, focused, result, 
             Its SHA-256 begins <code>{p.body_hash.slice(0, 16)}</code>.
             {open ? ` Approving sends this body unchanged, with only the proposal's key${connectionOp && scopes?.some((sc) => POWER_WORDS[sc]) ? ', the powers it gives as confirmed' : ''} and an idempotency key added.` : ''}
           </p>
-        </Disclosure>
+        </Disclosure>}
 
         {open && cannotApprove && (
           <Alert tone="neutral" role="none" testid="proposal-cannot-approve">

@@ -467,7 +467,7 @@ export const PROPOSAL_ROUTES: Record<string, { method: 'POST' | 'PUT' | 'PATCH';
   'item.update': { method: 'PATCH', path: '/v1/tickets/{key}/items/{id}', words: 'Change an item' },
   'ticket.transition': { method: 'POST', path: '/v1/tickets/{key}/transition', words: 'Move a ticket' },
   'arcs.move': { method: 'POST', path: '/v1/workspaces/{ws}/arcs/moves', words: 'Move projects' },
-  'doc.save': { method: 'PUT', path: '/v1/workspaces/{ws}/docs/{doc}', words: 'Save a document' },
+  'doc.save': { method: 'PUT', path: '/v1/workspaces/{ws}/docs/{doc}', words: 'Change a document' },
 }
 
 /** A confirm a move takes from a person (R246): past its open waits, or into a column at its WIP limit. */
@@ -652,6 +652,7 @@ export const OPERATION_LABELS: Record<string, string> = {
   'item.update': 'Item change',
   'ticket.transition': 'Ticket move',
   'arcs.move': 'Project moves',
+  'doc.save': 'Document change',
 }
 
 export function operationLabel(op: string): string {

@@ -5,6 +5,7 @@
 import { behindWords } from './behind'
 import type { CheckRow, HandoffBrief, MemberView, NeedsCounts, NeedsSection, OwedRow } from '../api/types'
 import { spanWords } from './claims'
+import { proposalLink } from './docProposal'
 import { docHref } from './docs'
 import { ago } from './format'
 import { guard } from './guard'
@@ -336,7 +337,7 @@ export function rowHref(r: OwedRow, asked = false): string {
     case 'enrolment_request':
       return r.object ? `/approve/${r.object}` : '/approve'
     case 'proposal':
-      return r.object ? `/p/${r.object}` : decisionsHref('?tab=approve')
+      return r.object ? proposalLink(r.object, r.doc) : decisionsHref('?tab=approve')
     case 'question': {
       if (!r.ticket) return '/'
       if (asked) {

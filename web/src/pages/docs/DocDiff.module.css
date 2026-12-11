@@ -1,0 +1,30 @@
+/* A document's changes drawn as the document (DocDiff.tsx), in components/Markdown's type. */
+.diff { font-size: inherit; line-height: inherit; }
+.diff del, .diff s { color: var(--text); }
+.head { font-weight: 750; }
+/* A table and a code block scroll in their own box; a cell's words wrap, so most tables need no scrolling. */
+.scroll { max-width: 100%; margin: 0 0 var(--space-3); overflow-x: auto; }
+.scroll table { display: table; width: 100%; margin: 0; overflow: visible; }
+.diff .scroll th, .diff .scroll td { min-width: 72px; white-space: normal; overflow-wrap: break-word; font-size: 14px; line-height: 20px; }
+.diff pre { font-size: 13px; }
+.line { display: block; }
+/* A whole block, row, item or line taken out or put in: a tint and a − or +, its words left plain to read. */
+.out, .in { position: relative; border-radius: 3px; }
+.out { background: var(--danger-bg); }
+.in { background: var(--success-bg); }
+p.out, p.in, div.out, div.in, blockquote.out, blockquote.in { padding: 4px 10px 4px 24px; }
+ul.out, ul.in, ol.out, ol.in { padding-top: 4px; padding-bottom: 4px; padding-left: 44px; }
+p.out::before, p.in::before, div.out::before, div.in::before, blockquote.out::before, blockquote.in::before, ul.out::before, ul.in::before, ol.out::before, ol.in::before { position: absolute; left: 8px; font-weight: 800; }
+li.out, li.in { padding-right: 6px; }
+:is(p, div, blockquote, ul, ol).out::before { content: '−'; color: var(--danger); }
+:is(p, div, blockquote, ul, ol).in::before { content: '+'; color: var(--success); }
+.out .out, .in .in { background: none; }
+.out .out::before, .in .in::before { content: none; }
+.in ins.in, .in ins { background: none; text-decoration: none; padding: 0; }
+.out del { background: none; text-decoration-thickness: 1px; padding: 0; }
+tr.out td:first-child::before, pre .out::before { content: '− '; color: var(--danger); font-weight: 800; }
+tr.in td:first-child::before, pre .in::before { content: '+ '; color: var(--success); font-weight: 800; }
+li.out::marker { content: '−  '; color: var(--danger); font-weight: 800; }
+li.in::marker { content: '+  '; color: var(--success); font-weight: 800; }
+.out li.out::marker, .in li.in::marker { content: normal; }
+td.out, td.in, th.out, th.in { border-radius: 0; }

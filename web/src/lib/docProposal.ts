@@ -186,6 +186,8 @@ export interface ProposedChange {
   /** Side by side: the proposal's words, with those put in underlined. */
   after: Para[]
   count: number
+  /** The markdown on each side, for the page to draw formatted (lib/docDiff). */
+  texts: { before: string; after: string }
 }
 
 export interface ProposedDiff {
@@ -205,6 +207,7 @@ function changeOf(id: string, n: number, heading: string, a: string, b: string, 
     before: paras(ops, ['same', 'del'], ['same', 'del']),
     after: paras(ops, ['same', 'ins'], ['same', 'ins']),
     count: changeCount(ops),
+    texts: { before: a, after: b },
   }
 }
 
@@ -431,6 +434,16 @@ export function blockedWords(blocked: readonly Blocked[], number: (id: string) =
 export function andNumbers(ns: readonly (number | string)[]): string {
   if (ns.length <= 1) return ns.join('')
   return `${ns.slice(0, -1).join(', ')} and ${ns[ns.length - 1]}`
+}
+
+/** A proposal's page: a document's edit its review on the document's page, any other /p/KEY. */
+export function proposalLink(key: string, doc?: string): string {
+  return doc ? proposalHref(key.replace(/-P\d+$/, ''), doc, key) : `/p/${key}`
+}
+
+/** The document a proposal edits, by key; none for any other operation. */
+export function editedDoc(p: { operation: string; params?: Record<string, string> | null }): string | undefined {
+  return p.operation === 'doc.save' ? p.params?.doc : undefined
 }
 
 /** The proposal's own path on the document's page. */

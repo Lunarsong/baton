@@ -3,12 +3,15 @@
 // Approve or Deny through 2b's Send bar with its 10-second undo. Approve
 // sends the proposed operation with the stored body unchanged; the
 // operation's own floor and access apply, so an admin or an operator
-// approves on the web, as they would send it themselves.
+// approves on the web, as they would send it themselves. A document's edit
+// is reviewed on the document's page, so this address goes there in its
+// place: the step back from it is the page before this one.
 import { useEffect, useState } from 'react'
-import { useParams } from 'react-router'
+import { Navigate, useParams } from 'react-router'
 import { Page } from '../components/Page'
 import type { ProposalView } from '../api/types'
 import { proposalTitle } from '../lib/approvals'
+import { editedDoc, proposalLink } from '../lib/docProposal'
 import { useNow } from '../lib/hooks'
 import { useSubmit } from '../lib/useSubmit'
 import { ErrorState } from '../ui/ErrorState'
@@ -50,6 +53,9 @@ export function ProposalPage() {
       </Page>
     )
   }
+
+  const doc = editedDoc(p)
+  if (doc) return <Navigate to={proposalLink(p.key, doc)} replace />
 
   const state = proposalState(p, now)
 
