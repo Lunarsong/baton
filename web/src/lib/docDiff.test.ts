@@ -40,6 +40,12 @@ describe('a paragraph', () => {
   })
 })
 
+it('a list’s first number, a column’s alignment or code drawn as a diagram is a change, its words the same', () => {
+  expect(diff('1. a\n2. b', '3. a\n4. b')).toEqual(['-ol(-li(a) / -li(b))', '+ol(+li(a) / +li(b))'])
+  expect(diffCount(docDiff(table(['a', 'b'], ['1', '2']), '| a | b |\n|:--|--:|\n| 1 | 2 |'))).toBe(4)
+  expect(diff('```mermaid\ngraph TD\n```', '```text\ngraph TD\n```')).toEqual(['-pre(-line(graph TD))', '+pre(+line(graph TD))'])
+})
+
 it('another picture under the same words is a change', () => {
   const a = 'See ![Till](attachment:at_01JA6Z3E4M7Q8R2S5T6V7W8X9Y) here.'
   const [p] = docDiff(a, a.replace('9Y)', '9Z)'))
