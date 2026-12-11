@@ -18523,6 +18523,13 @@
             ],
             "type": "string"
           },
+          "doc": {
+            "description": "For the row of a proposal that edits a document (doc.save): the document's key; never cut",
+            "examples": [
+              "PA-40"
+            ],
+            "type": "string"
+          },
           "due_at": {
             "description": "When it falls due, in UTC milliseconds",
             "format": "int64",
@@ -19722,6 +19729,13 @@
       "ProposalRow": {
         "additionalProperties": false,
         "properties": {
+          "doc": {
+            "description": "For a document's edit (doc.save): the document's key; never cut",
+            "examples": [
+              "PA-40"
+            ],
+            "type": "string"
+          },
           "expires_at": {
             "description": "7 days after the proposal",
             "format": "int64",

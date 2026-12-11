@@ -158,12 +158,15 @@ type OwedRow struct {
 	// move proposal's row has no Reason: its What says the move and why.
 	Operation string `json:"operation,omitempty" doc:"For a proposal row: the operation it proposes; never cut" example:"focus.change"`
 	Reason    string `json:"reason,omitempty" doc:"For a proposal row: why, as its proposer wrote it; cut to fit, marked truncated. Absent on a move proposal's row (ticket.transition), whose what says the move and why" example:"Gift cards ship this week."`
-	OwedTo    string `json:"owed_to,omitempty" doc:"Whom it is owed to, by handle" example:"impl-1"`
-	By        string `json:"by,omitempty" doc:"Who asked, or moved the ticket there, by handle" example:"rev-1"`
-	Since     int64  `json:"since" doc:"Since when, in UTC milliseconds"`
-	DueAt     int64  `json:"due_at,omitempty" doc:"When it falls due, in UTC milliseconds"`
-	Overdue   bool   `json:"overdue,omitempty"`
-	Urgency   string `json:"urgency,omitempty" enum:"low,normal,high,urgent"`
+	// Doc links a document's edit to its review, at
+	// /w/{ws}/docs/{doc}?proposal={object} on the web.
+	Doc     string `json:"doc,omitempty" doc:"For the row of a proposal that edits a document (doc.save): the document's key; never cut" example:"PA-40"`
+	OwedTo  string `json:"owed_to,omitempty" doc:"Whom it is owed to, by handle" example:"impl-1"`
+	By      string `json:"by,omitempty" doc:"Who asked, or moved the ticket there, by handle" example:"rev-1"`
+	Since   int64  `json:"since" doc:"Since when, in UTC milliseconds"`
+	DueAt   int64  `json:"due_at,omitempty" doc:"When it falls due, in UTC milliseconds"`
+	Overdue bool   `json:"overdue,omitempty"`
+	Urgency string `json:"urgency,omitempty" enum:"low,normal,high,urgent"`
 	// Count is how many items an items row stands for: "3 items on
 	// PA-7", counted once.
 	Count int `json:"count,omitempty" doc:"For an items row: how many items it stands for"`

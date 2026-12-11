@@ -10655,6 +10655,11 @@ export interface components {
              */
             decision_kind?: string;
             /**
+             * @description For the row of a proposal that edits a document (doc.save): the document's key; never cut
+             * @example PA-40
+             */
+            doc?: string;
+            /**
              * Format: int64
              * @description When it falls due, in UTC milliseconds
              */
@@ -11098,6 +11103,11 @@ export interface components {
             version: number;
         };
         ProposalRow: {
+            /**
+             * @description For a document's edit (doc.save): the document's key; never cut
+             * @example PA-40
+             */
+            doc?: string;
             /**
              * Format: int64
              * @description 7 days after the proposal

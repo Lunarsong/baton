@@ -455,7 +455,7 @@ func TestProposalLists(t *testing.T) {
 		var list api.ProposalListOut
 		w.lead.Call("proposal.list", nil, nil).WantStatus(t, http.StatusOK).JSON(t, &list)
 		if list.Total != 2 || list.Proposals[0].Key != k1 || list.Proposals[1].Key != k2 || list.Proposals[0].Proposer != "coord-1" ||
-			list.Proposals[0].What != "Replace PA's config" || list.Proposals[1].What != "Create the agent coord-2" {
+			list.Proposals[0].What != "Change PA's config: labels" || list.Proposals[1].What != "Create the agent coord-2" {
 			t.Fatalf("lead's list: %+v", list)
 		}
 		dev.Call("proposal.list", nil, nil).WantStatus(t, http.StatusOK).JSON(t, &list)

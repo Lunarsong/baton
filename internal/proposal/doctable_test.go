@@ -118,6 +118,63 @@ func (w *docWorld) quiet(c *apitest.Client) []string {
 	return keys
 }
 
+// TestProposalLines: a document's edit says which document it changes, by
+// its title, then its key and the version it is at now, on proposal.get,
+// on proposal.list and on needs.get's Approve row, and both rows name the
+// document for a link to its review; needs.get's row of any other proposal
+// says what approving it does, and why apart, never its operation's name.
+// A title past 80 characters is cut; a config change names what it changes.
+func TestProposalLines(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newDocWorld(t, engine)
+		key := w.docProposal(w.plan)
+		cfg, v := w.labelsConfig(apitest.PA, "design")
+		config := w.proposed(w.coord, apitest.PA, "config.change", nil, body{"expected_version": v, "config": cfg})
+		agent := w.proposed(w.coord, apitest.PA, "agent.create", nil, body{"handle": "coord-2"})
+		lines := func(n int) map[string]string {
+			return map[string]string{key: fmt.Sprintf(`Change to the document "Guest checkout" (%s, now version %d)`, w.doc, n),
+				config: "Change PA's config: labels", agent: "Create the agent coord-2"}
+		}
+		check := func(want map[string]string) {
+			t.Helper()
+			var list api.ProposalListOut
+			w.lead.Call("proposal.list", nil, nil).WantStatus(t, http.StatusOK).JSON(t, &list)
+			listed := map[string]api.ProposalRow{}
+			for _, r := range list.Proposals {
+				listed[r.Key] = r
+			}
+			owed := map[string]api.OwedRow{}
+			for _, others := range []string{"false", "true"} {
+				var n api.NeedsGetOut
+				w.lead.CallQuery("needs.get", nil, url.Values{"section": {"approve"}, "others": {others}}, nil).WantStatus(t, http.StatusOK).JSON(t, &n)
+				for _, s := range n.Sections {
+					for _, r := range s.Rows {
+						owed[r.Object] = r
+					}
+				}
+			}
+			for k, line := range want {
+				doc := ""
+				if k == key {
+					doc = w.doc
+				}
+				if v := w.get(w.lead, k); v.What != line {
+					t.Errorf("proposal.get %s: %q, want %q", k, v.What, line)
+				}
+				if r := listed[k]; r.What != line || r.Doc != doc {
+					t.Errorf("proposal.list %s: %q of %q, want %q of %q", k, r.What, r.Doc, line, doc)
+				}
+				if r := owed[k]; r.What != line || r.Doc != doc || r.Reason == "" {
+					t.Errorf("needs.get %s: %q of %q because %q, want %q of %q with its reason", k, r.What, r.Doc, r.Reason, line, doc)
+				}
+			}
+		}
+		check(lines(1))
+		w.lead.Call("doc.save", apitest.P{"ws": apitest.PA, "doc": w.doc}, body{"expected_version": 1, "text": "# Guest checkout\n\nPay here.\n"}).WantStatus(t, http.StatusOK)
+		check(lines(2))
+	})
+}
+
 // TestDocProposalApprovers (design documents, section 4; R316 C; guard
 // approval_table): the approval table admits doc.save's proposal at the
 // arcs permission's edit and approve for an agent, and at write for a

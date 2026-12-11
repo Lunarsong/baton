@@ -298,7 +298,7 @@ func rowOf(ctx context.Context, q store.Queryer, a *core.Actor, r *row, now int6
 		return api.ProposalRow{}, err
 	}
 	out := api.ProposalRow{Key: r.Key(), Operation: r.Operation, What: what, Reason: r.Reason, Proposer: who, State: r.state(now),
-		ProposedAt: r.CreatedAt, ExpiresAt: r.ExpiresAt, Version: r.Version}
+		Doc: docOf(r), ProposedAt: r.CreatedAt, ExpiresAt: r.ExpiresAt, Version: r.Version}
 	if out.Title, err = moveTitle(ctx, q, r); err != nil {
 		return api.ProposalRow{}, err
 	}
