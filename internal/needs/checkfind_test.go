@@ -1,8 +1,6 @@
 package needs_test
 
 import (
-	"context"
-	"encoding/json"
 	"net/http"
 	"net/url"
 	"sort"
@@ -10,7 +8,6 @@ import (
 
 	"baton/internal/api"
 	"baton/internal/apitest"
-	"baton/internal/canon"
 	"baton/internal/store"
 	"baton/internal/testenv"
 )
@@ -53,20 +50,7 @@ func checkRows(t *testing.T, c *apitest.Client, group string) []api.CheckRow {
 func TestCheckFindGrouped(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := newWorld(t, engine)
-		ctx := context.Background()
-		var raw string
-		if err := w.Store().R.QueryRowContext(ctx, "SELECT config FROM workspace WHERE key = ?", apitest.PA).Scan(&raw); err != nil {
-			t.Fatal(err)
-		}
-		var cfg map[string]any
-		if err := json.Unmarshal([]byte(raw), &cfg); err != nil {
-			t.Fatal(err)
-		}
-		cfg["similar"] = map[string]any{"agents_may_merge": true}
-		if _, err := w.Store().W.ExecContext(ctx, "UPDATE workspace SET config = ?, config_version = config_version + 1 WHERE key = ?",
-			string(canon.MustMarshal(cfg)), apitest.PA); err != nil {
-			t.Fatal(err)
-		}
+		w.editConfig(func(cfg map[string]any) { cfg["similar"] = map[string]any{"agents_may_merge": true} })
 		of := w.ticket(apitest.PA, "Receipt totals drop the gift card")
 		dups := []string{w.ticket(apitest.PA, "Gift card missing from the printed total"), w.ticket(apitest.PA, "Printed receipt ignores the card balance")}
 		for _, d := range dups {

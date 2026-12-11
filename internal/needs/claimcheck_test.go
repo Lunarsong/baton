@@ -244,10 +244,7 @@ func TestLapseReleases(t *testing.T) {
 			c.Call("wait.add", apitest.P{"key": key}, body{"idempotency_key": w.key("wait"), "kind": "question", "target": q.Entry.ID}).
 				WantStatus(t, http.StatusCreated)
 		}
-		var start int64
-		if err := w.Store().R.QueryRowContext(context.Background(), `SELECT COALESCE(MAX(seq), 0) FROM event`).Scan(&start); err != nil {
-			t.Fatal(err)
-		}
+		start := headSeq(t, w, apitest.PA)
 		back, waiting := w.ticket(apitest.PA, "Worked, then left"), w.ticket(apitest.PA, "Asked the lead")
 		inProgress(w.impl, back)
 		inProgress(w.impl, waiting)
@@ -390,10 +387,7 @@ func TestLapseMovesByItsAgentsEdge(t *testing.T) {
 						}
 					}
 				})
-				var start int64
-				if err := w.Store().R.QueryRowContext(context.Background(), `SELECT COALESCE(MAX(seq), 0) FROM event`).Scan(&start); err != nil {
-					t.Fatal(err)
-				}
+				start := headSeq(t, w, apitest.PA)
 				key := w.ticket(apitest.PA, "Worked, then left")
 				w.move(w.lead, key, "ready", nil)
 				w.impl.Call("claim.take", apitest.P{"key": key}, body{"move_to": "in-progress", "expected_version": 2}).WantSuccess(t)

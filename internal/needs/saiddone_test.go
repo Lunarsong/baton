@@ -89,14 +89,23 @@ func TestSaidDoneDismiss(t *testing.T) {
 }
 
 // TestSaidDoneDismissOtherWorkspace (BAT-251): Not done reaches only the
-// workspaces its person is a member of. quin, responsible for ext-1 and a
-// member of PA alone, dismisses ext-1's said-done row in PA, and gets 404
-// for ext-1's said-done note in PB, built the same way.
+// workspaces its person is a member of. quin, responsible for ext-1 and,
+// after leaving PB, a member of PA alone, dismisses ext-1's said-done row
+// in PA, and gets 404 for ext-1's said-done note in PB, built the same way.
 func TestSaidDoneDismissOtherWorkspace(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := newWorld(t, engine)
-		quin := w.Human("quin", apitest.Member, apitest.PA)
+		// connection.add takes as responsible only a member of every
+		// workspace the agent is on, so quin leaves PB after ext-1 is added.
+		quin := w.Human("quin", apitest.Member, apitest.PA, apitest.PB)
 		ext := w.Agent("ext-1", "box-e", "implementer", apitest.RunBy("quin"), apitest.OnWorkspaces(apitest.PA, apitest.PB))
+		var ml api.MemberListOut
+		w.lead.Call("member.list", apitest.P{"ws": apitest.PB}, nil).WantStatus(t, http.StatusOK).JSON(t, &ml)
+		for _, m := range ml.Members {
+			if m.Handle == "quin" {
+				w.lead.Call("member.remove", apitest.P{"ws": apitest.PB, "handle": "quin"}, body{"expected_version": m.Version}).WantStatus(t, http.StatusOK)
+			}
+		}
 		ids := map[string]string{}
 		for _, ws := range []string{apitest.PA, apitest.PB} {
 			w.EditConfig(t, ws, func(cfg map[string]any) { cfg["behind_check_after_h"] = map[string]any{"said_done": 4} })

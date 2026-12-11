@@ -351,28 +351,30 @@ func reviewRoles(t *testing.T, w *world, roles ...string) {
 	})
 }
 
-// editConfig edits PA's config, writing the workspace's config directly,
-// as internal/wait's helpers do.
+// editConfig edits PA's config as a workflow.Config, through config.change
+// by lead (world.editConfig).
 func editConfig(t *testing.T, w *world, edit func(*workflow.Config)) {
 	t.Helper()
-	ctx := context.Background()
-	var raw string
-	if err := w.Store().R.QueryRowContext(ctx, "SELECT config FROM workspace WHERE key = ?", apitest.PA).Scan(&raw); err != nil {
-		t.Fatal(err)
-	}
-	var cfg workflow.Config
-	if err := json.Unmarshal([]byte(raw), &cfg); err != nil {
-		t.Fatal(err)
-	}
-	edit(&cfg)
-	b, err := canon.Marshal(cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := w.Store().W.ExecContext(ctx, "UPDATE workspace SET config = ?, config_version = config_version + 1 WHERE key = ?",
-		string(b), apitest.PA); err != nil {
-		t.Fatal(err)
-	}
+	w.editConfig(func(m map[string]any) {
+		raw, err := json.Marshal(m)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var cfg workflow.Config
+		if err := json.Unmarshal(raw, &cfg); err != nil {
+			t.Fatal(err)
+		}
+		edit(&cfg)
+		b, err := canon.Marshal(cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// world.editConfig sends m itself, so it is refilled in place.
+		clear(m)
+		if err := json.Unmarshal(b, &m); err != nil {
+			t.Fatal(err)
+		}
+	})
 }
 
 // TestNeedsReviewTwoWorkspaces (hotfix batch 25's follow-up): pat, a
