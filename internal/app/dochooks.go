@@ -65,8 +65,32 @@ var decisionEvents = []any{"decision.answered", "decision.recorded", "decision.d
 // does not resolve then, R336). A file, and any name not found, never
 // changes. It reads by kind with IN lists, so its queries do not grow with
 // the names (R339): the workspace, its config changes once, the tickets,
-// their moves and the decisions' events.
+// their moves and the decisions' events. Its operations are the module's
+// registry's.
 func docRefChanges(c *core.Cmd, refs []doc.Ref) (map[doc.Ref]int64, error) {
+	return refChangesIn(c, docRegistry.Load(), refs)
+}
+
+// auditRefHook is the reference hook `baton audit verify` reads while no
+// server has set one: it runs the checks without New, so neither the
+// doc-hooks module's Provide nor its Bind has run, and doc_refs_match
+// would read an operation that never resolved, which a save keeps out of
+// the names (R336), as one the index lacks (R485). Its operations are a
+// registry of every declared operation, as New's is before its Bind. The
+// restore takes away the hook it set, and leaves a hook it found.
+func auditRefHook() (restore func()) {
+	if doc.RefChanges() != nil {
+		return func() {}
+	}
+	reg := registry.New()
+	declareOperations(reg)
+	doc.UseRefChanges(func(c *core.Cmd, refs []doc.Ref) (map[doc.Ref]int64, error) { return refChangesIn(c, reg, refs) })
+	return func() { doc.UseRefChanges(nil) }
+}
+
+// refChangesIn is docRefChanges with the operations of reg, none when it
+// is nil.
+func refChangesIn(c *core.Cmd, reg *registry.Registry, refs []doc.Ref) (map[doc.Ref]int64, error) {
 	var wsKey, raw string
 	if err := c.Q.QueryRowContext(c.Ctx, "SELECT key, config FROM workspace WHERE id = ?", c.WS).Scan(&wsKey, &raw); err != nil {
 		return nil, err
@@ -84,7 +108,6 @@ func docRefChanges(c *core.Cmd, refs []doc.Ref) (map[doc.Ref]int64, error) {
 		}
 	}
 	families := map[string]bool{}
-	reg := docRegistry.Load()
 	if reg != nil {
 		for _, s := range reg.AllSpecs() {
 			f, _, _ := strings.Cut(s.Name, ".")
