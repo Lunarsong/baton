@@ -11,7 +11,7 @@ import { useEffect, useState } from 'react'
 import { api, call } from '../../api/client'
 import type { Config, ConfigValidateOut, ProposalView } from '../../api/types'
 import { Page } from '../../components/Page'
-import { proposalTitle } from '../../lib/approvals'
+import { proposalHeading } from '../../lib/proposalWhy'
 import { ago, plural } from '../../lib/format'
 import { useNow } from '../../lib/hooks'
 import { useSubmit } from '../../lib/useSubmit'
@@ -21,6 +21,7 @@ import { Button } from '../../ui/Button'
 import { ErrorState } from '../../ui/ErrorState'
 import { TextArea } from '../../ui/TextField'
 import { Who } from '../../ui/Who'
+import { ApprovalWhy } from '../approve/ApprovalWhy'
 import { firstProposalDraft, ProposalOutcome, useProposalSend } from '../approve/Flow'
 import { newProposalDraft, ProposalFacts, type ProposalDraft } from '../approve/ProposalCard'
 import { DenyChoice, DENY_MAX } from '../approve/RequestCard'
@@ -111,7 +112,7 @@ function Review({ p, setP, draft, setDraft, crumbs, ...props }: ProposalReviewPr
 
   return (
     <Page
-      title={`${p.key}: ${proposalTitle(p)}`}
+      title={`${p.key}: ${proposalHeading(p)}`}
       docTitle={`${p.key} review`}
       crumbs={crumbs}
       testid="wf-proposal"
@@ -129,6 +130,7 @@ function Review({ p, setP, draft, setDraft, crumbs, ...props }: ProposalReviewPr
         </>
       }
     >
+      {send.state === 'pending' && !send.cannotApprove && <ApprovalWhy p={p} />}
       {(moved || p.stale) && (
         <Alert tone="warning" testid="wf-proposal-stale">
           <b>The workflow changed after this was proposed:</b> version {base.version} is saved now, and the changes below are against it. Approving would apply nothing; deny it and ask {proposer} for a fresh one, or copy it into your draft.

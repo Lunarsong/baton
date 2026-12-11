@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { unchangedWords } from './docHistory'
-import { andNumbers, approvalDiff, blockedWords, changesWords, editView, keepEditView, namesAdded, paras, proposedDiff, sinceWords, splitSections, storedEditView, tokens, wordOps } from './docProposal'
+import { andNumbers, approvalDiff, blockedWords, changesWords, editView, keepEditView, namePictures, namesAdded, proposalLink, proposedDiff, sectionsTouched, sinceWords, splitSections, storedEditView, tokens, wordOps } from './docProposal'
 
 const A = 'A guest finds an order with its number, as PA-D7 settled.'
 const B = 'A guest finds an order from the receipt link, as PA-D7 settled.\n\nThe link works for 30 days.'
@@ -18,24 +18,9 @@ describe('splitSections', () => {
 describe('the word diff', () => {
   const ops = wordOps(tokens(A), tokens(B))
 
-  it('takes out and puts in whole runs, keeping the common start and end, and counts each run as a change', () => {
+  it('takes out and puts in whole runs, keeping the common start and end', () => {
     expect(ops.filter((o) => o.kind === 'del').map((o) => o.tok)).toEqual(['with', 'its', 'number,'])
     expect(ops.filter((o) => o.kind === 'ins').map((o) => o.tok)).toEqual(['from', 'the', 'receipt', 'link,', '\n\n', 'The', 'link', 'works', 'for', '30', 'days.'])
-  })
-
-  it('draws in the text with the new paragraphs, and each side in its column', () => {
-    expect(paras(ops, ['same', 'del', 'ins'], ['same', 'ins'])).toEqual([
-      [
-        { kind: 'same', text: 'A guest finds an order ' },
-        { kind: 'del', text: 'with its number,' },
-        { kind: 'same', text: ' ' },
-        { kind: 'ins', text: 'from the receipt link,' },
-        { kind: 'same', text: ' as PA-D7 settled.' },
-      ],
-      [{ kind: 'ins', text: 'The link works for 30 days.' }],
-    ])
-    expect(paras(ops, ['same', 'del'], ['same', 'del'])).toEqual([[{ kind: 'same', text: 'A guest finds an order ' }, { kind: 'del', text: 'with its number,' }, { kind: 'same', text: ' as PA-D7 settled.' }]])
-    expect(paras(ops, ['same', 'ins'], ['same', 'ins'])).toHaveLength(2)
   })
 
   it('past its bound takes the middle out and puts it in whole, as the server does', () => {
@@ -51,19 +36,19 @@ describe('proposedDiff', () => {
     { id: 'h3', heading: 'What we leave out', body: 'A hidden account per email.' },
   ]
 
-  it('names each section changed, added and removed, in the proposal’s order, with its changes; those left alone stay out', () => {
+  it('names each section changed, added and removed, in the proposal’s order, one removed with no number; those left alone stay out', () => {
     const d = proposedDiff(current, `## The problem\n\nA shopper stops at sign-up.\n\n## Finding an order later\n\n${B}\n\n## Saved cards\n\nNot for guests.\n`)
-    expect(d.changes.map((c) => [c.id, c.n, c.change, c.count])).toEqual([
-      ['h2', 2, 'changed', 2],
-      ['new-3', 3, 'added', 1],
-      ['h3', 3, 'removed', 1],
+    expect(d.changes.map((c) => [c.id, c.n, c.change])).toEqual([
+      ['h2', 2, 'changed'],
+      ['new-3', 3, 'added'],
+      ['h3', undefined, 'removed'],
     ])
     expect(unchangedWords(d.outline, d.changes)).toBe('Section 1 is unchanged.')
   })
 
   it('a section put elsewhere with its words is moved', () => {
     const d = proposedDiff(current.slice(0, 2), `## Finding an order later\n\n${A}\n\n## The problem\n\nA shopper stops at sign-up.\n`)
-    expect(d.changes.map((c) => [c.heading, c.change, c.count])).toEqual([['The problem', 'moved', 0]])
+    expect(d.changes.map((c) => [c.heading, c.change])).toEqual([['The problem', 'moved']])
   })
 
   it('names the keys the proposal adds, with the section that first names each', () => {
@@ -106,6 +91,29 @@ describe('editView', () => {
   })
 })
 
+describe('sectionsTouched', () => {
+  const of = (...cs: ('changed' | 'renamed' | 'added' | 'moved' | 'removed')[]) => sectionsTouched(cs.map((change) => ({ change })))
+  it('says what happens to the sections, the first act naming them', () => {
+    expect(of('changed')).toBe('changes 1 section')
+    expect(of('changed', 'renamed', 'added', 'removed')).toBe('changes 2 sections, adds 1 and removes 1')
+    expect(of('added', 'moved')).toBe('adds 1 section and moves 1')
+    expect(of()).toBe('changes no section')
+  })
+})
+
+describe('proposalLink', () => {
+  it('opens a document’s edit on its review, from a row or from the proposal', () => {
+    expect(proposalLink({ key: 'PA-P1', operation: 'doc.save', doc: 'PA-12' })).toBe('/w/PA/docs/PA-12?proposal=PA-P1')
+    expect(proposalLink({ key: 'PA-P1', operation: 'doc.save', state: 'denied', params: { ws: 'PA', doc: 'PA-12' } })).toBe('/w/PA/docs/PA-12?proposal=PA-P1')
+  })
+
+  it('opens a focus change on its page in Projects while it waits, and anything else at /p/KEY', () => {
+    expect(proposalLink({ key: 'PA-P1', operation: 'focus.change' })).toBe('/w/PA/arcs/focus?proposal=PA-P1')
+    expect(proposalLink({ key: 'PA-P1', operation: 'focus.change', state: 'approved' })).toBe('/p/PA-P1')
+    expect(proposalLink({ key: 'PA-P1', operation: 'item.update', state: 'pending', params: { key: 'PA-7' } })).toBe('/p/PA-P1')
+  })
+})
+
 describe('approvalDiff (R354)', () => {
   const v = [
     { id: 'h1', heading: 'Guest checkout', body: 'Intro.' },
@@ -118,7 +126,7 @@ describe('approvalDiff (R354)', () => {
   it('draws the sections the server names, with their words, and leaves the rest out', () => {
     const d = approvalDiff(v, text([v[0]!, { ...v[1]!, body: B }, v[2]!]), [{ id: 'h2', heading: 'Finding an order later', change: 'changed' }])
     expect(rows(d)).toEqual([['h2', 2, 'Finding an order later', 'changed']])
-    expect(d.changes[0]!.count).toBeGreaterThan(0)
+    expect(d.changes[0]!.texts).toEqual({ before: A, after: B })
     expect(d.outline.map((o) => o.id)).toEqual(['h1', 'h2', 'h3'])
     expect(unchangedWords(d.outline, d.changes)).toBe('Sections 1 and 3 are unchanged.')
   })
@@ -126,17 +134,17 @@ describe('approvalDiff (R354)', () => {
   it('reads a renamed section as one, its heading compared with its words', () => {
     const d = approvalDiff(v, text([v[0]!, { ...v[1]!, heading: 'Finding an order' }, v[2]!]), [{ id: 'h2', heading: 'Finding an order', change: 'renamed' }])
     expect(rows(d)).toEqual([['h2', 2, 'Finding an order', 'renamed']])
-    expect(d.changes[0]!.count).toBe(1)
+    expect(d.changes[0]!.texts).toEqual({ before: `Finding an order later\n\n${A}`, after: `Finding an order\n\n${A}` })
   })
 
-  it('reads a moved section where the server places it, and a removed one by its number before', () => {
+  it('reads a moved section where the server places it, and a removed one with no number', () => {
     const d = approvalDiff(v, text([v[1]!, v[0]!]), [
       { id: 'h1', heading: 'Guest checkout', change: 'moved' },
       { id: 'h3', heading: 'Building it', change: 'removed' },
     ])
     expect(rows(d)).toEqual([
       ['h1', 2, 'Guest checkout', 'moved'],
-      ['h3', 3, 'Building it', 'removed'],
+      ['h3', undefined, 'Building it', 'removed'],
     ])
     expect(d.outline.map((o) => o.id)).toEqual(['h2', 'h1'])
   })
@@ -186,5 +194,12 @@ describe('words', () => {
   it('counts changes and lists numbers', () => {
     expect([changesWords(1), changesWords(2)]).toEqual(['1 change', '2 changes'])
     expect([andNumbers([3]), andNumbers([3, 5]), andNumbers([1, 2, 4])]).toEqual(['3', '3 and 5', '1, 2 and 4'])
+  })
+})
+
+describe('namePictures', () => {
+  it('names an attachment’s picture in words, and leaves any other image and link', () => {
+    expect(namePictures('See ![the *map*](attachment:at_01ABC) and ![](attachment:at_2).')).toBe('See *(picture: the map)* and *(picture)*.')
+    expect(namePictures('![chart](https://cdn.example.org/c.png) [log](attachment:at_1)')).toBe('![chart](https://cdn.example.org/c.png) [log](attachment:at_1)')
   })
 })

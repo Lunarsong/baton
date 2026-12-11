@@ -5,8 +5,9 @@
 // An allowed text's proposal shows the entry as the Lint page's Allowed row
 // does: the text in mono, its kind, the rule it would pass and the reason,
 // never a matched text from a write.
-import { api, call } from '../../api/client'
+import { api, ApiError, call } from '../../api/client'
 import { useApi } from '../../api/useApi'
+import { Markdown } from '../../components/Markdown'
 import { versionChanges, typeWords, type TemplateField, type TemplateSection, type TargetKind } from '../../lib/templates'
 import { targetText, versionText } from '../../lib/templates'
 import { Alert } from '../../ui/Alert'
@@ -29,6 +30,8 @@ export function TemplateProposal({ ws, tkey, body, Title }: { ws?: string; tkey?
   const b = (body ?? {}) as Body
   const active = useApi(ws && tkey ? `template.get:${ws}:${tkey}` : null, () => call(() => api.GET('/v1/workspaces/{ws}/templates/{key}', { params: { path: { ws: ws!, key: tkey! } } })))
   const t = active.data?.template
+  // A template the workspace does not have yet: the proposal writes its first version.
+  const none = active.error instanceof ApiError && active.error.status === 404
   return (
     <div data-testid="template-proposal-card">
       <Title className={s.partTitle}>The version</Title>
@@ -59,15 +62,15 @@ export function TemplateProposal({ ws, tkey, body, Title }: { ws?: string; tkey?
         <ul className={s.tplList} aria-label="Sections">
           {(b.sections ?? []).map((x) => (
             <li key={x.heading}>
-              <b>## {x.heading}</b>
+              <b>{x.heading}</b>
               {x.required ? ' · Required' : ''}
-              {x.hint ? ` · ${x.hint}` : ''}
+              {x.hint && <Markdown text={x.hint} compact />}
             </li>
           ))}
         </ul>
       )}
-      <Title className={s.partTitle}>Against the active {t ? versionText(t.active_version, t.seed) : 'version'}</Title>
-      {active.error ? <Alert tone="warning">The active version could not be read, so the changes are not shown.</Alert> : <Diff changes={versionChanges(t, { fields: b.fields ?? [], sections: b.sections ?? [] })} label="What changes" paths unit={['line', 'lines']} testId="template-proposal-diff" />}
+      <Title className={s.partTitle}>{none ? 'Its first version' : `Against the active ${t ? versionText(t.active_version, t.seed) : 'version'}`}</Title>
+      {none ? <p className={s.muted}>This template has no version yet, so all of it is new.</p> : active.error ? <Alert tone="warning">The active version could not be read, so the changes are not shown.</Alert> : <Diff changes={versionChanges(t, { fields: b.fields ?? [], sections: b.sections ?? [] })} label="What changes" paths unit={['line', 'lines']} testId="template-proposal-diff" />}
     </div>
   )
 }

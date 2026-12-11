@@ -467,7 +467,7 @@ export const PROPOSAL_ROUTES: Record<string, { method: 'POST' | 'PUT' | 'PATCH';
   'item.update': { method: 'PATCH', path: '/v1/tickets/{key}/items/{id}', words: 'Change an item' },
   'ticket.transition': { method: 'POST', path: '/v1/tickets/{key}/transition', words: 'Move a ticket' },
   'arcs.move': { method: 'POST', path: '/v1/workspaces/{ws}/arcs/moves', words: 'Move projects' },
-  'doc.save': { method: 'PUT', path: '/v1/workspaces/{ws}/docs/{doc}', words: 'Save a document' },
+  'doc.save': { method: 'PUT', path: '/v1/workspaces/{ws}/docs/{doc}', words: 'Change a document' },
 }
 
 /** A confirm a move takes from a person (R246): past its open waits, or into a column at its WIP limit. */
@@ -514,15 +514,14 @@ export function confirmWords(cs: readonly MoveConfirm[]): string {
 }
 
 /**
- * A move's proposal in words for its card (R244): the move, its fields in
- * their own words, and the version it was made against.
+ * A move's proposal in words for its card (R244): the move's fields in
+ * their own words, and its reason.
  */
 export function moveChange(body: unknown): { label: string; value: string }[] {
-  const b = (body ?? {}) as { expected_version?: number; reason?: string; fields?: Record<string, unknown> }
+  const b = (body ?? {}) as { reason?: string; fields?: Record<string, unknown> }
   const out: { label: string; value: string }[] = []
   for (const [k, v] of Object.entries(b.fields ?? {})) out.push({ label: fieldLabel(k), value: typeof v === 'string' ? v : JSON.stringify(v) })
   if (b.reason) out.push({ label: 'Reason for the move', value: b.reason })
-  if (b.expected_version !== undefined) out.push({ label: FIELD_WORDS.expected_version, value: String(b.expected_version) })
   return out
 }
 
@@ -608,6 +607,17 @@ export function bodyCut(p: Pick<ProposalView, 'truncated' | 'omitted'>): boolean
   return !!p.truncated || (p.omitted?.body_bytes ?? 0) > 0
 }
 
+/** A focus change's body as the focus page names its parts: Now by rank, Next in order, and the paused projects. */
+export function focusFields(body: unknown): BodyField[] {
+  const b = (body ?? {}) as { now?: { arc: string }[] | null; next?: { arc: string }[] | null; paused?: { arc: string }[] | null }
+  const keys = (l: { arc: string }[] | null | undefined) => (l ?? []).map((x) => x.arc).join(', ') || 'none'
+  return [
+    { path: 'Now', value: keys(b.now) },
+    { path: 'Next', value: keys(b.next) },
+    { path: 'Paused', value: keys(b.paused) },
+  ]
+}
+
 /** One field of a proposed body, flattened for the card: "scopes" → "read, write". */
 export interface BodyField {
   path: string
@@ -620,13 +630,13 @@ export function bodyFields(body: unknown, depth = 0, prefix = ''): BodyField[] {
   if (typeof body !== 'object') return [{ path: prefix || 'value', value: String(body) }]
   if (Array.isArray(body)) {
     if (body.every((x) => x === null || typeof x !== 'object')) return [{ path: prefix || 'value', value: body.map(String).join(', ') || '(none)' }]
-    return [{ path: prefix || 'value', value: `${body.length} ${body.length === 1 ? 'item' : 'items'}; see the JSON` }]
+    return [{ path: prefix || 'value', value: `${body.length} ${body.length === 1 ? 'entry' : 'entries'}; see the technical details` }]
   }
   const out: BodyField[] = []
   for (const [k, v] of Object.entries(body as Record<string, unknown>)) {
     const path = prefix ? `${prefix}.${k}` : k
     if (v !== null && typeof v === 'object' && !Array.isArray(v)) {
-      if (depth >= 2) out.push({ path, value: 'see the JSON' })
+      if (depth >= 2) out.push({ path, value: 'see the technical details' })
       else out.push(...bodyFields(v, depth + 1, path))
     } else out.push(...bodyFields(v, depth + 1, path))
   }
@@ -652,6 +662,7 @@ export const OPERATION_LABELS: Record<string, string> = {
   'item.update': 'Item change',
   'ticket.transition': 'Ticket move',
   'arcs.move': 'Project moves',
+  'doc.save': 'Document change',
 }
 
 export function operationLabel(op: string): string {
@@ -660,27 +671,44 @@ export function operationLabel(op: string): string {
 
 /** A request field's name in words, where the card shows what it sends (R1-38). */
 export const FIELD_WORDS: Record<string, string> = {
-  expected_version: 'Made against version',
   scopes: 'Permissions',
   roles: 'Roles',
+  host_label: 'Host',
+  responsible: 'Responsible person',
+  workspaces: 'Workspaces',
+  display_name: 'Name',
+  handle: 'Handle',
+  reason: 'Reason',
+}
+
+/** An item as it stands, as its change reads it. */
+export interface ItemWas {
+  text: string
+  owner?: string
+  done_when?: string
+  detail?: string
 }
 
 /**
  * An item.update proposal's change in the words of the item's Edit… dialog
- * (BAT-65): what each field it sends becomes, never the JSON.
+ * (BAT-65): what each field it sends becomes, never the JSON, with what it
+ * is now where the item is read. A change that leaves the item's words
+ * alone says which item it is by them.
  */
-export function itemChange(body: unknown): { label: string; value: string }[] {
-  const b = (body ?? {}) as { expected_version?: number; state?: string; reason?: string; fields?: { text?: string; owner?: string; done_when?: string; position?: number; confidence?: string; evidence?: unknown[] } }
+export function itemChange(body: unknown, was?: ItemWas): { label: string; value: string; was?: string; markdown?: true }[] {
+  const b = (body ?? {}) as { state?: string; reason?: string; fields?: { text?: string; owner?: string; done_when?: string; detail?: string; position?: number; confidence?: string; evidence?: unknown[] } }
   const f = b.fields ?? {}
-  const out: { label: string; value: string }[] = []
-  if (f.text !== undefined) out.push({ label: 'Item', value: f.text })
-  if (f.owner !== undefined) out.push({ label: 'Owner', value: f.owner.startsWith('role:') ? `Role ${f.owner.slice(5)}` : f.owner })
-  if (f.done_when !== undefined) out.push({ label: 'Done when', value: f.done_when || 'Cleared' })
+  const owner = (o: string | undefined) => (o?.startsWith('role:') ? `Role ${o.slice(5)}` : o)
+  const out: { label: string; value: string; was?: string; markdown?: true }[] = []
+  if (f.text !== undefined) out.push({ label: 'Item', value: f.text, was: was?.text, markdown: true })
+  else if (was) out.push({ label: 'Item', value: was.text, markdown: true })
+  if (f.owner !== undefined) out.push({ label: 'Owner', value: owner(f.owner)!, was: owner(was?.owner) })
+  if (f.done_when !== undefined) out.push(f.done_when || was?.done_when ? { label: 'Done when', value: f.done_when, was: was && (was.done_when ?? ''), markdown: true } : { label: 'Done when', value: 'Cleared' })
+  if (f.detail !== undefined) out.push(f.detail || was?.detail ? { label: 'Notes', value: f.detail, was: was && (was.detail ?? ''), markdown: true } : { label: 'Notes', value: 'Cleared' })
   if (b.state) out.push({ label: 'State', value: b.state === 'dropped' ? `Dropped${b.reason ? `: ${b.reason}` : ''}` : b.state === 'done' ? 'Done' : 'Open again' })
   if (f.position) out.push({ label: 'Place', value: `${f.position} among the open items` })
   if (f.confidence) out.push({ label: 'Confidence', value: f.confidence })
   if (Array.isArray(f.evidence)) out.push({ label: 'Evidence', value: f.evidence.length ? `${f.evidence.length} ${f.evidence.length === 1 ? 'reference' : 'references'}` : 'Cleared' })
-  if (b.expected_version !== undefined) out.push({ label: FIELD_WORDS.expected_version, value: String(b.expected_version) })
   return out
 }
 
@@ -873,10 +901,12 @@ export function paramsText(params: Record<string, string> | null | undefined, op
   const words: Record<string, (v: string) => string> = {
     ws: (v) => `in ${v}`,
     handle: (v) => `${operation.startsWith('connection.') ? 'agent' : 'member'} ${v}`,
-    id: (v) => `${operation.startsWith('item.') ? 'item' : 'connection'} ${v.length > 12 ? `${v.slice(0, 2)}…${v.slice(-4)}` : v}`,
+    id: (v) => `connection ${v.length > 12 ? `${v.slice(0, 2)}…${v.slice(-4)}` : v}`,
     key: (v) => `ticket ${v}`,
   }
   return Object.entries(params ?? {})
+    // An item's id says nothing to a person: the title names it by its words.
+    .filter(([k]) => !(k === 'id' && operation.startsWith('item.')))
     .map(([k, v]) => (words[k] ? words[k](v) : `${k} ${v}`))
     .join(' · ')
 }

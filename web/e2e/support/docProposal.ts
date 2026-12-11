@@ -7,13 +7,13 @@ export const PROPOSED = TEXT.replace('with its number and email, as we settled.'
 
 type Outline = { id: string; heading: string }[]
 
-/** A document, and plan-1's proposed edit to its second section, or the text given, naming the sections picked. */
+/** A document, of the text from if given, and plan-1's proposed edit to its second section, or the text given, naming the sections picked. */
 export async function proposed(
   web: WebClient,
   host: string,
-  edit: { text?: string; sections?: (o: Outline) => string[] } = {},
+  edit: { from?: string; text?: string; sections?: (o: Outline) => string[] } = {},
 ): Promise<{ key: string; proposal: string; order: string; outline: Outline; plan: BearerClient }> {
-  const r = await web.call('POST', '/v1/workspaces/PA/docs', { title: 'Guest checkout: the design', text: TEXT })
+  const r = await web.call('POST', '/v1/workspaces/PA/docs', { title: 'Guest checkout: the design', text: edit.from ?? TEXT })
   expect([200, 201], `doc.create: ${JSON.stringify(r.body)}`).toContain(r.status)
   const key = (r.body as { doc: string }).doc
   const read = want(await web.call('GET', `/v1/workspaces/PA/docs/${key}`), 200, 'doc.read') as { outline: Outline }

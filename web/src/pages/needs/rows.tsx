@@ -211,7 +211,7 @@ function rowMeta(
       return [late, 'connection request', ...(request ? metaFacts(requestRowLine(request, now, whole, undefined, nameOf)).filter((f) => !/ left$|^expired$/.test(f)) : [`asked ${ago(r.since, now)}`])]
     case 'proposal':
       // A move's names its ticket by title (R244).
-      return [late, forFact, 'proposal', r.title ?? null, r.by ? `by ${r.by}` : null, `asked ${ago(r.since, now)}`]
+      return [late, forFact, r.operation === 'doc.save' ? 'document change' : 'proposal', r.title ?? null, r.by ? `by ${r.by}` : null, `asked ${ago(r.since, now)}`, r.reason && focusReason(r) === undefined ? `why: ${plainText(r.reason, { cut: r.truncated })}` : null]
     case 'question': {
       const whom = r.owed_by ? partyWords(r.owed_by, me) : ''
       const asker = r.by ? <Face handle={r.by} kind={kindOf(r.by)} /> : null

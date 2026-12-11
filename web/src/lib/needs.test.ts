@@ -161,6 +161,9 @@ describe('rows', () => {
   it('opens a decision’s card, a request’s and a proposal’s', () => {
     expect(rowHref(row({ section: 'decide', kind: 'decision', object: 'PA-D8' }))).toBe('/d/PA-D8')
     expect(rowHref(row({ kind: 'enrolment_request', object: 'er_1' }))).toBe('/approve/er_1')
+    expect(rowHref(row({ kind: 'proposal', operation: 'doc.save', object: 'PA-P3', doc: 'PA-12' }))).toBe('/w/PA/docs/PA-12?proposal=PA-P3')
+    expect(rowHref(row({ kind: 'proposal', operation: 'focus.change', object: 'PA-P3' }))).toBe('/w/PA/arcs/focus?proposal=PA-P3')
+    expect(rowHref(row({ kind: 'proposal', operation: 'item.update', object: 'PA-P3' }))).toBe('/p/PA-P3')
     expect(rowHref(row({ kind: 'proposal', object: 'PA-P2' }))).toBe('/p/PA-P2')
   })
   it('opens a question to the viewer on its composer, and one the viewer asked at its answer, never a composer (R270)', () => {
