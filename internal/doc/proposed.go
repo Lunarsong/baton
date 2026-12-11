@@ -26,14 +26,14 @@ import (
 var propose = proposeDoc()
 
 // CloseAsks closes the asks for an update of a document's sections that a
-// proposal answers (design-docs plan, section 2), once the package serving
-// asks sets it; doc.propose calls it when it is set, as reads call
-// StaleSections (R330).
+// proposal, or an agent's own save, answers (design-docs plan, section 2),
+// once the package serving asks sets it; doc.propose and saveByAgent call
+// it when it is set, as reads call StaleSections (R330).
 var CloseAsks func(c *core.Cmd, ticketID string, sectionIDs []string) error
 
 var (
 	guardAgentCheck = guard.Declare("doc_agent_check",
-		"an agent's proposal reason on a document that asks a person is kept unchecked: no agent_check row, no refusal")
+		"an agent's proposal reason, or its own save's note, on a document that asks a person is kept unchecked: no agent_check row, no refusal")
 	guardApprovalSession = guard.Declare("doc_approval_session",
 		"a version saved by approving a proposal names its approver as its author, with no approver, session or proposal")
 	guardApprovalMerge = guard.Declare("doc_approval_merge",

@@ -75,6 +75,7 @@ func TestFloorChanges(t *testing.T) {
 		{"finding_decline", func(c *Config) { c.Grants = &Grants{FindingDecline: []string{"reviewer"}} }, "grants.finding_decline"},
 		{"answers_need_web", func(c *Config) { c.AnswersNeedWeb = &off }, "answers_need_web"},
 		{"provisioning_grants", func(c *Config) { c.ProvisioningGrants = &on }, "provisioning_grants"},
+		{"agents_may_save_docs", func(c *Config) { c.AgentsMaySaveDocs = &on }, "agents_may_save_docs"},
 		// Shape this opens to agents at edit (BAT-D32, the owner's answer).
 		{"agents_may_shape", func(c *Config) { c.AgentsMayShape = &on }, "agents_may_shape"},
 		// Removing what only people may do lowers the floor (R395): what is

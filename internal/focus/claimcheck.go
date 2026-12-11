@@ -89,7 +89,7 @@ var guardDocNotClaimable = guard.Declare("doc_not_claimable",
 
 // docClaim refuses a claim on a document, 409 doc_not_claimable (R316 A,
 // R319): a document takes no claim, a person's or an agent's (R323), since
-// its agent proposes its edits. ClaimCheck asks it first, before the arc
+// its agent proposes or saves its edits. ClaimCheck asks it first, before the arc
 // limits and whether or not a focus is set.
 func docClaim(c *core.Cmd, t *ticket.Ref) *problem.Problem {
 	if guardDocNotClaimable.Off() {
@@ -110,7 +110,7 @@ func docClaim(c *core.Cmd, t *ticket.Ref) *problem.Problem {
 		return nil
 	}
 	return problem.New(problem.CodeDocNotClaimable, t.Key+" is a document, and a document takes no claim.",
-		"Its agent proposes an edit with doc.propose; a person who may write saves one on the web.")
+		"Its agent proposes an edit with doc.propose, or saves it with doc.save where agents_may_save_docs is on; a person who may write saves one on the web.")
 }
 
 // arcState is what the check reads of the focus and the workspace once.
