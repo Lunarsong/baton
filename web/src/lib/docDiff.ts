@@ -6,7 +6,8 @@
 // put in marked, each with its own formatting. A block only one side has is
 // taken out or put in whole. DocDiff.tsx draws the result: both sides in one
 // text, or each on its own.
-import { renderMarkdown } from './markdown'
+import type { AttachmentInfo } from './attachments'
+import { renderMarkdown, type Refs } from './markdown'
 import { wordOps } from './docProposal'
 
 /** Which side a block is on: both, the text before, or the text after. */
@@ -89,8 +90,8 @@ function wordsOf(root: Node, whole = false): Word[] {
       return
     }
     if (e.hasAttribute('data-attachment')) {
-      // A picture Baton keeps: its words, as the picture itself is the document's.
-      out.push({ text: `[picture${e.getAttribute('data-alt') ? `: ${e.getAttribute('data-alt')}` : ''}]`, wraps, space: space && out.length > 0 })
+      // A picture Baton keeps: its words, as the picture itself is the document's; another picture under the same words is a change.
+      out.push({ text: `[picture${e.getAttribute('data-alt') ? `: ${e.getAttribute('data-alt')}` : ''}]`, wraps: [...wraps, { tag: 'span', attrs: { 'data-picture': e.getAttribute('data-attachment')! } }], space: space && out.length > 0 })
       space = false
       return
     }
@@ -370,8 +371,13 @@ function spread(row: Block, cols: Columns | undefined, side: 'before' | 'after')
   return { ...row, children: cells }
 }
 
+/** A picture's attachment, as a text cites it (lib/attachments' ATTACHMENT_REF). */
+const CITED = /\]\(attachment:(at_[0-9A-HJKMNP-TV-Z]{26})/g
+
 function parts(text: string): Part[] {
-  const body = new DOMParser().parseFromString(renderMarkdown(text), 'text/html').body
+  // Every picture the text cites is read as one, so its words show in place of its markdown.
+  const refs: Refs = new Map([...text.matchAll(CITED)].map(([, id]) => [id!, { id: id!, ticket: '', state: 'ready' } satisfies AttachmentInfo]))
+  const body = new DOMParser().parseFromString(renderMarkdown(text, refs), 'text/html').body
   return [...body.children].map(partOf)
 }
 

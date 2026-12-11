@@ -5,7 +5,8 @@
 // applied, and the sections that changes), compared with the current version
 // by section and by word (lib/docProposal), side by side from 700
 // pixels and in the text below unless the person chose, the choice kept in
-// this browser; what approving does and the names it adds. Approve is the
+// this browser; over it who made the change, why it waits and what
+// approving saves, and beside it the names it adds, when it adds some. Approve is the
 // send bar's one primary and counts down with Undo and Send now, as every
 // send does: nothing is sent until it ends. Deny… asks why. The versions
 // saved since are named with who saved them and approved them; when the
@@ -566,6 +567,12 @@ function Change({ c, view, version, current, proposer }: { c: ProposedChange; vi
         <Badge tone={b.tone}>{b.word}</Badge>
         {count > 0 && <span className={s.end}>{changesWords(count)}</span>}
       </div>
+      {c.change === 'changed' && count === 0 && (
+        // A heading's level, a code block's language: nothing a reader's words show.
+        <p className={s.same} data-testid="doc-proposal-unseen">
+          Its words stay as they are; what changes is how they are set out.
+        </p>
+      )}
       {view === 'sbs' ? (
         <div className={cx(s.sbs, hasWideTable(blocks) && s.stack)} data-testid="doc-proposal-sbs">
           <div data-testid="doc-proposal-before">

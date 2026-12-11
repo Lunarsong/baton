@@ -40,6 +40,13 @@ describe('a paragraph', () => {
   })
 })
 
+it('another picture under the same words is a change', () => {
+  const a = 'See ![Till](attachment:at_01JA6Z3E4M7Q8R2S5T6V7W8X9Y) here.'
+  const [p] = docDiff(a, a.replace('9Y)', '9Z)'))
+  expect(say(p!)).toBe('p(See [-[picture: Till]-] {+[picture: Till]+} here.)')
+  expect(diffCount(docDiff(a, a))).toBe(0)
+})
+
 describe('a list and a code block', () => {
   it('an item put in is marked whole, the rest kept', () => {
     expect(diff('1. Read.\n2. Send.', '1. Read.\n2. Round each line.\n3. Send.')).toEqual(['ol(li(Read.) / +li(Round each line.) / li(Send.))'])
