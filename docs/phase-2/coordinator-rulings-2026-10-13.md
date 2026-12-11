@@ -4935,3 +4935,12 @@ The owner answered "Should agents be able to save changes to documents themselve
 - **Unchanged:** proposals wait for someone else's approval, on or off; no agent approves its own; turning the setting on approves nothing; only a person restores; create and import.
 
 Guards `doc_agent_save`, `doc_agent_save_agent_only`, `doc_agent_save_asks`, `floor_docs_switch`. Product-wide.
+
+## R485. `baton audit verify` reads a document's names as its save did (narrows R336's check; 2026-12-11)
+
+A save keeps out of a document's names an operation that does not resolve: one in a family the registry has, which the registry lacks (R336). doc_refs_match re-derives the names through the same filter, which asks the doc package's reference hook. The server sets that hook as it starts; `baton audit verify` runs the checks without starting one, so it had no hook, the filter let every operation through, and a document citing such a name in a code span failed the check though its index was right.
+- **The audit's hook:** while no hook is set, `baton audit verify` sets one for its checks over a registry of every operation the build declares, and takes it away after. A process that already has one, such as a running server's, keeps its own.
+- **No repair:** the saves were right, so no index changes and no event is written.
+- **Unchanged:** what a save keeps, what counts as changed, and the check itself. The audit judges a name by the operations of the build that runs it, as the server does.
+
+Product-wide.
