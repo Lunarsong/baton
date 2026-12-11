@@ -274,9 +274,9 @@ function sameColumn(a: string[], b: string[]): boolean {
 /**
  * The columns told by their headings. One that moved is taken out where it
  * was and put in where it is; one whose heading alone changed, in the same
- * place with mostly the same cells, is renamed; columns only taken out, or
- * only put in, are just that. Undefined when nothing tells which column is
- * which: other headings over other cells in one place, or a heading twice.
+ * place with mostly the same cells, is renamed; the rest are taken out or
+ * put in. Undefined when nothing tells which column is which: some left
+ * over on both sides, which may be one renamed, or a heading twice.
  */
 function columns(a: Part, b: Part): Columns | undefined {
   const head = (t: Part) => t.kids?.[0]?.kids?.[0]?.kids ?? []
@@ -288,7 +288,8 @@ function columns(a: Part, b: Part): Columns | undefined {
   const twice = (k: string[]) => new Set(k).size < k.length
   if (ka.join('\u0000') !== kb.join('\u0000') && (twice(ka) || twice(kb))) return undefined
   const out: Columns = []
-  let sure = true
+  let lost = 0
+  let found = 0
   let i = 0
   let j = 0
   let dels: number[] = []
@@ -297,10 +298,15 @@ function columns(a: Part, b: Part): Columns | undefined {
     const gone = dels.filter((d) => !kb.includes(ka[d]!))
     const come = adds.filter((d) => !ka.includes(kb[d]!))
     const renamed = new Map<number, number>()
-    if (gone.length && come.length) {
-      if (gone.length === come.length && gone.every((d, k) => sameColumn(columnCells(a, d), columnCells(b, come[k]!)))) gone.forEach((d, k) => renamed.set(d, come[k]!))
-      else sure = false
+    let next = 0
+    for (const d of gone) {
+      const like = come.slice(next).filter((c) => sameColumn(columnCells(a, d), columnCells(b, c)))
+      if (like.length !== 1) continue
+      renamed.set(d, like[0]!)
+      next = come.indexOf(like[0]!) + 1
     }
+    lost += gone.length - renamed.size
+    found += come.length - renamed.size
     let at = 0
     for (const d of dels) {
       const to = renamed.get(d)
@@ -324,7 +330,7 @@ function columns(a: Part, b: Part): Columns | undefined {
     }
   }
   flush()
-  return sure ? out : undefined
+  return lost && found ? undefined : out
 }
 
 function pair(a: Part, b: Part, cols?: Columns): Block {

@@ -49,6 +49,26 @@ function mount(p: ProposalView): HTMLElement {
   return host
 }
 
+describe('a document’s edit', () => {
+  it('links to its review and prints none of its text, raw or as JSON', () => {
+    const host = mount({ ...pending, operation: 'doc.save', params: { ws: 'PA', doc: 'PA-12' }, body: { expected_version: 1, text: '## Rules\n\n**Round** each line.' }, what: 'Change to the document "Rules" (PA-12, now version 1)' })
+    const review = '/w/PA/docs/PA-12?proposal=PA-P1'
+    expect(host.querySelector('[data-testid="proposal-doc-review"]')?.getAttribute('href')).toBe(review)
+    expect([...host.querySelectorAll('a')].find((a) => a.textContent === 'PA-P1')?.getAttribute('href')).toBe(review)
+    expect(host.textContent).not.toContain('Round')
+    expect(host.querySelector('[data-testid="proposal-json"], [data-testid="proposal-fields"]')).toBeNull()
+  })
+})
+
+describe('an item’s change', () => {
+  it('shows its words formatted, never its markdown', () => {
+    const host = mount({ ...pending, operation: 'item.update', params: { key: 'PA-7', id: 'i_1' }, body: { expected_version: 1, fields: { text: 'Ask, and **keep** them', done_when: 'It is `on` the page' } } })
+    const card = host.querySelector('[data-testid="item-proposal"]')!
+    expect(card.querySelector('strong')?.textContent).toBe('keep')
+    expect(card.textContent).not.toMatch(/\*\*|`/)
+  })
+})
+
 describe('a config change’s Changes (BAT-176)', () => {
   it('reads as the text, line by line, with no JSON escapes', () => {
     const rules = (third: string) => `# Rules\n\nKeep "claims" short.\n${third}\nAsk first.\nRun the checks.\nSay why.`

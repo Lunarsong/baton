@@ -373,7 +373,7 @@ describe('proposalLine and paramsText', () => {
     expect(paramsText({ ws: 'PA', handle: 'impl-1' })).toBe('in PA · member impl-1')
     expect(paramsText({ id: 'c_01JA6Z3E4M7Q8R2S5T6V7W8X9Y' })).toBe('connection c_…8X9Y')
     expect(paramsText({ handle: 'impl-1', id: 'c_01JA6Z3E4M7Q8R2S5T6V7W8X9Y' }, 'connection.update')).toBe('agent impl-1 · connection c_…8X9Y')
-    expect(paramsText({ key: 'PA-7', id: 'i_01JA6Z3E4M7Q8R2S5T6V7W8X9Y' }, 'item.update')).toBe('ticket PA-7 · item i_…8X9Y')
+    expect(paramsText({ key: 'PA-7', id: 'i_01JA6Z3E4M7Q8R2S5T6V7W8X9Y' }, 'item.update')).toBe('ticket PA-7')
   })
 })
 
@@ -567,7 +567,7 @@ describe('proposalApproveProblem (R281)', () => {
 describe('itemChange (BAT-65)', () => {
   it("says an item.update's change in the Edit dialog's words, never the JSON", () => {
     expect(itemChange({ expected_version: 2, fields: { text: 'Reproduce on a clean install', owner: 'role:reviewer', done_when: '' } })).toEqual([
-      { label: 'Item', value: 'Reproduce on a clean install' },
+      { label: 'Item', value: 'Reproduce on a clean install', markdown: true },
       { label: 'Owner', value: 'Role reviewer' },
       { label: 'Done when', value: 'Cleared' },
       { label: 'Made against version', value: '2' },

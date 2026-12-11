@@ -2,6 +2,7 @@
 // the words of the item's Edit… dialog, on the item it names. Only the card
 // approves; nothing here does.
 import { Link } from 'react-router'
+import { Markdown } from '../../components/Markdown'
 import { itemChange } from '../../lib/approvals'
 import s from './Approve.module.css'
 
@@ -22,7 +23,7 @@ export function ItemProposal({ tkey, body, Title }: { tkey?: string; body: unkno
         {rows.map((r) => (
           <div key={r.label}>
             <dt>{r.label}</dt>
-            <dd>{r.value}</dd>
+            <dd>{r.markdown ? <Markdown inline text={r.value} /> : r.value}</dd>
           </div>
         ))}
       </dl>

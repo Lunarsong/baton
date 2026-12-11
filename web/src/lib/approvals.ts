@@ -664,19 +664,24 @@ export const FIELD_WORDS: Record<string, string> = {
   expected_version: 'Made against version',
   scopes: 'Permissions',
   roles: 'Roles',
+  host_label: 'Host',
+  responsible: 'Responsible person',
+  workspaces: 'Workspaces',
+  display_name: 'Name',
+  handle: 'Handle',
 }
 
 /**
  * An item.update proposal's change in the words of the item's Edit… dialog
  * (BAT-65): what each field it sends becomes, never the JSON.
  */
-export function itemChange(body: unknown): { label: string; value: string }[] {
+export function itemChange(body: unknown): { label: string; value: string; markdown?: true }[] {
   const b = (body ?? {}) as { expected_version?: number; state?: string; reason?: string; fields?: { text?: string; owner?: string; done_when?: string; position?: number; confidence?: string; evidence?: unknown[] } }
   const f = b.fields ?? {}
-  const out: { label: string; value: string }[] = []
-  if (f.text !== undefined) out.push({ label: 'Item', value: f.text })
+  const out: { label: string; value: string; markdown?: true }[] = []
+  if (f.text !== undefined) out.push({ label: 'Item', value: f.text, markdown: true })
   if (f.owner !== undefined) out.push({ label: 'Owner', value: f.owner.startsWith('role:') ? `Role ${f.owner.slice(5)}` : f.owner })
-  if (f.done_when !== undefined) out.push({ label: 'Done when', value: f.done_when || 'Cleared' })
+  if (f.done_when !== undefined) out.push(f.done_when ? { label: 'Done when', value: f.done_when, markdown: true } : { label: 'Done when', value: 'Cleared' })
   if (b.state) out.push({ label: 'State', value: b.state === 'dropped' ? `Dropped${b.reason ? `: ${b.reason}` : ''}` : b.state === 'done' ? 'Done' : 'Open again' })
   if (f.position) out.push({ label: 'Place', value: `${f.position} among the open items` })
   if (f.confidence) out.push({ label: 'Confidence', value: f.confidence })
@@ -874,10 +879,12 @@ export function paramsText(params: Record<string, string> | null | undefined, op
   const words: Record<string, (v: string) => string> = {
     ws: (v) => `in ${v}`,
     handle: (v) => `${operation.startsWith('connection.') ? 'agent' : 'member'} ${v}`,
-    id: (v) => `${operation.startsWith('item.') ? 'item' : 'connection'} ${v.length > 12 ? `${v.slice(0, 2)}…${v.slice(-4)}` : v}`,
+    id: (v) => `connection ${v.length > 12 ? `${v.slice(0, 2)}…${v.slice(-4)}` : v}`,
     key: (v) => `ticket ${v}`,
   }
   return Object.entries(params ?? {})
+    // An item's id says nothing to a person: the title names it by its words.
+    .filter(([k]) => !(k === 'id' && operation.startsWith('item.')))
     .map(([k, v]) => (words[k] ? words[k](v) : `${k} ${v}`))
     .join(' · ')
 }
