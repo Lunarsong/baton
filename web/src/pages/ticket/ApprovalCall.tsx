@@ -140,7 +140,7 @@ export function ApprovalCall({ moves, wait, approval, now, onReview, onChanged, 
           </Button>
         ))}
         {moves.primary && (
-          <Button variant="primary" onClick={() => onReview()} aria-haspopup="dialog" data-testid="approval-review" data-to={moves.primary.to}>
+          <Button variant="primary" className={s.approve} onClick={() => onReview()} aria-haspopup="dialog" data-testid="approval-review" data-to={moves.primary.to}>
             {reviewWords(moves.primary)}
           </Button>
         )}
