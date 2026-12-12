@@ -4,10 +4,12 @@
 // how long the ticket has waited and who moved it there, and one primary,
 // Review and approve, which opens the review step (ruling 27); Move steps
 // back (R92). It sends nothing itself: the review step shows the work, and
-// approving is its Approve. One who may make only the other approving
-// edges (a reviewer who may reject) is asked to review and reject, and told
-// who approves. The ticket page and the ticket panel draw this one
-// component (DC-G2).
+// approving is its Approve. The blue button is only ever the forward move
+// that approves; each move back (Reject, a send back) is a quiet button
+// beside it, "Reject…", which opens the review step asking its reason. One
+// who may make only the moves back (a reviewer who may reject) gets those
+// alone, with no blue button, and is told who approves. The ticket page,
+// the ticket panel and the Dashboard's row draw this one component (DC-G2).
 import { useId, useState, type KeyboardEvent } from 'react'
 import { api, call } from '../../api/client'
 import { useApi } from '../../api/useApi'
@@ -21,6 +23,7 @@ import { Shield } from '../../icons'
 import type { ApprovalMoves } from '../../lib/approvalCall'
 import { approvalHeading, viewerMoves, whoApproves } from '../../lib/approvalCall'
 import { moveWord, waitedLine } from '../../lib/review'
+import type { Target } from '../../api/types'
 import { Button } from '../../ui/Button'
 import s from './ApprovalCall.module.css'
 
@@ -29,6 +32,18 @@ function callLine(moves: ApprovalMoves): string {
   const words = viewerMoves(moves).map((t) => moveWord(t).toLowerCase())
   const line = `Review the work, then ${words.length === 1 ? words[0] : `${words.slice(0, -1).join(', ')} or ${words[words.length - 1]}`} it.`
   return moves.primary ? line : `${line} ${moveWord(moves.approve)} is for ${whoApproves(moves.approve)}.`
+}
+
+/** The primary's words: "Review and approve"; a move named otherwise, "Review and sign off". */
+export function reviewWords(t: Pick<Target, 'label'>): string {
+  const l = (t.label ?? '').trim()
+  return `Review and ${l ? l.toLowerCase() : 'approve'}`
+}
+
+/** A move back's button: its own name, "Reject…"; an unnamed one, "Send back…". */
+export function backWords(t: Pick<Target, 'label'>): string {
+  const l = (t.label ?? '').trim()
+  return `${l ? `${l.charAt(0).toUpperCase()}${l.slice(1)}` : 'Send back'}…`
 }
 
 /** The words of an approval leaning. */
@@ -54,9 +69,10 @@ export interface ApprovalViewerLite {
  * moves is undefined for one who may make no approving edge: the call is
  * then drawn only for one asked to weigh in, as their weigh-in card.
  * approval is the ticket view's approval part; onChanged reads the
- * ticket again after a share or a leaning.
+ * ticket again after a share or a leaning. onReview opens the review
+ * step, on the move back named when one is (rejectTo), to ask its reason.
  */
-export function ApprovalCall({ moves, wait, approval, now, onReview, onChanged, ticketKey, viewer }: { moves?: ApprovalMoves; wait?: WaitBrief; approval?: CurrentApproval; now: number; onReview: () => void; onChanged?: () => void; ticketKey?: string; viewer?: ApprovalViewerLite }) {
+export function ApprovalCall({ moves, wait, approval, now, onReview, onChanged, ticketKey, viewer }: { moves?: ApprovalMoves; wait?: WaitBrief; approval?: CurrentApproval; now: number; onReview: (rejectTo?: string) => void; onChanged?: () => void; ticketKey?: string; viewer?: ApprovalViewerLite }) {
   const titleId = useId()
   const since = waitedLine(wait, now)
   const held = approval && wait && approval.wait === wait.id ? approval : undefined
@@ -73,7 +89,6 @@ export function ApprovalCall({ moves, wait, approval, now, onReview, onChanged, 
   // Asked only to weigh in: a leaning, not the move (R406 part 4).
   if (mine && !owing && ticketKey) return <ApprovalLean ticketKey={ticketKey} by={mine.by} mine={leanings.find((l) => l.by === viewer?.handle)?.lean} onDone={reread} />
   if (!moves) return null
-  const first = moves.primary ?? moves.others[0]
   const line = leaningSummary(
     shared,
     leanings.map((l) => ({ by: l.by, choice: l.lean, line: l.line })),
@@ -119,9 +134,16 @@ export function ApprovalCall({ moves, wait, approval, now, onReview, onChanged, 
             Share…
           </Button>
         )}
-        <Button variant="primary" onClick={onReview} aria-haspopup="dialog" data-testid="approval-review" data-to={first.to}>
-          Review and {moveWord(first).toLowerCase()}
-        </Button>
+        {moves.others.map((o) => (
+          <Button key={o.to} onClick={() => onReview(o.to)} aria-haspopup="dialog" data-testid="approval-send-back" data-to={o.to}>
+            {backWords(o)}
+          </Button>
+        ))}
+        {moves.primary && (
+          <Button variant="primary" onClick={() => onReview()} aria-haspopup="dialog" data-testid="approval-review" data-to={moves.primary.to}>
+            {reviewWords(moves.primary)}
+          </Button>
+        )}
       </div>
       {line && (
         <div className={s.leanings} data-testid="approval-leanings">

@@ -746,7 +746,7 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
         </Alert>
       )}
       {/* One who may make no approving edge sees the call only when asked to weigh in (R406 part 4). */}
-      {t && (approval || (canWrite && approvalWait(cur))) && <ApprovalCall moves={approval} wait={approvalWait(cur)} approval={cur?.approval} now={now} ticketKey={t.key} viewer={asker} onReview={() => move.review({ key: t.key, from: 'needs' })} onChanged={blockChanged} />}
+      {t && (approval || (canWrite && approvalWait(cur))) && <ApprovalCall moves={approval} wait={approvalWait(cur)} approval={cur?.approval} now={now} ticketKey={t.key} viewer={asker} onReview={(rejectTo) => move.review({ key: t.key, from: 'needs', rejectTo })} onChanged={blockChanged} />}
       {/* The answers that wait on the viewer (R277): Reply opens a note naming
           who answered (R268); Show answer goes to the answer as a link to it
           does, reached, opened whole and marked (R270). While the approval

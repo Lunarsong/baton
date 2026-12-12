@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest'
 import type { Config, Target } from '../api/types'
 import { approvalHeading, approvalLabel, approvalMoves, approvalOwedWords, approvalWhere, reviewOutcome, viewerMoves, whoApproves } from './approvalCall'
 import { basic } from './fixtures.test-util'
+import { plan } from './approveSelected'
 import { configTargets } from './workflow'
 
 const lead = { human: true, access: 'admin', roles: ['owner'] }
@@ -117,5 +118,41 @@ describe('approvalMoves from the config (ui_approval_awaits_human, ui_approval_v
     }
     expect(mine(cfg, 'awaiting-approval', lead)).toBe(false)
     expect(mine(cfg, 'awaiting-approval', { ...lead, roles: ['reviewer'] })).toBe(true)
+  })
+})
+
+describe('approvalMoves when Approve is open to agents (ui_approve_forward; the owner\'s report of a blue Review and reject)', () => {
+  // The workspace opened Approve to agents: awaiting-approval → approved is no longer human-only; Reject still is.
+  const opened = structuredClone(basic)
+  for (const e of opened.workflow.transitions ?? []) if (e.label === 'approve') e.guards = { ...(e.guards ?? {}), human_only: false }
+  const targets = configTargets(opened, 'awaiting-approval')
+
+  test('Approve is still the primary, and Reject a move back beside it, never the primary', () => {
+    expect(targets.find((t) => t.to === 'approved')?.human_only).toBeFalsy()
+    const m = approvalMoves(opened, 'awaiting-approval', targets, lead)
+    expect(m?.approve.to).toBe('approved')
+    expect(m?.primary?.to).toBe('approved')
+    expect(m?.others.map((t) => t.to)).toEqual(['in-review'])
+    expect(approvalHeading(m!.primary!)).toBe('Waiting for your approval')
+    expect(reviewOutcome(m, 'approved')).toBe('approved')
+    expect(reviewOutcome(m, 'in-review')).toBe('rejected')
+  })
+
+  test('one who may not make Approve gets Reject alone, never promoted to the primary', () => {
+    const roled = targets.map((t) => (t.to === 'approved' ? { ...t, roles: ['owner'] } : t))
+    const m = approvalMoves(opened, 'awaiting-approval', roled, { ...lead, roles: ['approver'] })
+    expect(m?.approve.to).toBe('approved')
+    expect(m?.primary).toBeUndefined()
+    expect(m?.others.map((t) => t.to)).toEqual(['in-review'])
+  })
+
+  test('Approve selected sends the approving move, not the move back', () => {
+    const toOf = (st: string) => approvalMoves(opened, st, configTargets(opened, st), lead)?.primary?.to
+    expect(plan([{ ticket: 'PA-1', state: 'awaiting-approval' }], new Map([['PA-1', { state: 'awaiting-approval', version: 3 }]]), toOf).planned).toEqual([{ key: 'PA-1', version: 3, to: 'approved' }])
+  })
+
+  test('who owes the wait reads Approve too, as the server does (ruling 29)', () => {
+    const roled = targets.map((t) => (t.to === 'approved' ? { ...t, roles: ['lead'] } : t.to === 'in-review' ? { ...t, roles: ['approver'] } : t))
+    expect(approvalOwedWords(opened, 'awaiting-approval', roled, false)).toBe('role approver or lead')
   })
 })
