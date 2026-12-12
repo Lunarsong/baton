@@ -403,7 +403,10 @@ test('one who may reject but not approve gets Reject… alone, with its reason, 
   // The ticket's Waits say pat owes it, though the row names only the first role.
   await page.goto(`/t/${key}`)
   await expect(page.getByTestId('waits-block').locator('[data-kind="approval"]')).toContainText('you')
-  await expect(page.getByTestId('approval-review')).toHaveText('Review and reject')
+  // pat may only send it back: no blue button, Reject… alone, beside no Review and approve.
+  await expect(page.getByTestId('approval-send-back')).toHaveText('Reject…')
+  await expect(page.getByTestId('approval-review')).toHaveCount(0)
+  await expect(page.getByTestId('approval-call').locator('[data-variant="primary"]')).toHaveCount(0)
 
   await page.goto(`/t/${key}?review&from=needs`)
   const sheet = page.getByTestId('review-sheet')
