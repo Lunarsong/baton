@@ -242,7 +242,7 @@ export function TicketPeek({ ticketKey: key, onChanged, onClose, returnFocus }: 
                 </p>
               )
             )}
-            {t && (approval || (canWrite && approvalWait(cur))) && <ApprovalCall moves={approval} wait={approvalWait(cur)} approval={cur?.approval} now={now} ticketKey={t.key} viewer={asker} onReview={() => move.review({ key: t.key, from: 'board', ws })} onChanged={changed} />}
+            {t && (approval || (canWrite && approvalWait(cur))) && <ApprovalCall moves={approval} wait={approvalWait(cur)} approval={cur?.approval} now={now} ticketKey={t.key} viewer={asker} onReview={(rejectTo) => move.review({ key: t.key, from: 'board', ws, rejectTo })} onChanged={changed} />}
             <SummaryPanel
               ticket={t.key}
               cur={cur}

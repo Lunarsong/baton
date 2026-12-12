@@ -254,7 +254,7 @@ export function useReviewParts({ open, busy, done, problem, backCloses, onSend, 
             >
               Cancel
             </Button>
-            <Button variant="primary" busy={busy} disabled={!reason.trim()} onClick={() => onSend(t, rejecting, outcomeOf(rejecting), reason.trim(), told)} data-testid="review-reject-send">
+            <Button variant="danger" busy={busy} disabled={!reason.trim()} onClick={() => onSend(t, rejecting, outcomeOf(rejecting), reason.trim(), told)} data-testid="review-reject-send">
               {moveWord(rejecting)}
             </Button>
           </>

@@ -102,7 +102,7 @@ export function OpenTicket({ id, ticket: key, ws, question, approve, lean }: { i
     <div className={s.openTicket} data-testid="needs-open-ticket" data-key={key}>
       <SummaryPanel ticket={key} cur={cur} now={now} canWrite={false} onEdit={() => {}} />
       {approval || (approve && canWrite && approvalWait(cur)) ? (
-        <ApprovalCall moves={approval} wait={approvalWait(cur)} approval={cur?.approval} now={now} ticketKey={key} viewer={asker} onReview={() => move.review({ key, from: 'needs' })} onChanged={lean ? () => void leaned() : changed} />
+        <ApprovalCall moves={approval} wait={approvalWait(cur)} approval={cur?.approval} now={now} ticketKey={key} viewer={asker} onReview={(rejectTo) => move.review({ key, from: 'needs', rejectTo })} onChanged={lean ? () => void leaned() : changed} />
       ) : null}
       {question && canWrite && (
         <div className={s.openReply} data-testid="needs-open-reply">

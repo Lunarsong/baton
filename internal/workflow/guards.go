@@ -22,6 +22,8 @@ var (
 		"no_open_waits counts decision waits only, so a ticket, question, actor, role or external wait an edge names never stops a move")
 	guardNoOpen = guard.Declare("no_open_items",
 		"open items never stop a move")
+	guardApprovalOwedForward = guard.Declare("approval_owed_forward",
+		"who owes an approval wait reads only the human-only edges, so a workspace that opens Approve to agents has its wait owed by the roles of Reject alone")
 	guardApprovalNoExit = guard.Declare("approval_no_exit",
 		"a config may leave a state that awaits a human with no human-only edge out, so its approval waits are never approved")
 	guardItemsUnverified = guard.Declare("items_unverified",

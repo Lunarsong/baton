@@ -572,3 +572,27 @@ func TestApprovingEdges(t *testing.T) {
 		t.Fatalf("no approving edge: %+v", got)
 	}
 }
+
+// TestApprovalOwedByForward: a workspace that opens Approve to agents
+// (awaiting-approval → approved no longer human-only) keeps Approve as the
+// forward move, and its wait is owed by Approve's roles with Reject's, as
+// the web's approval card asks. Guard approval_owed_forward.
+func TestApprovalOwedByForward(t *testing.T) {
+	cfg := Basic()
+	cfg.Workflow.Transitions[5].Guards.HumanOnly = false
+	cfg.Workflow.Transitions[5].Guards.AllowedRoles = []string{"lead"}
+	cfg.Workflow.Transitions[6].Guards.AllowedRoles = []string{"approver"}
+	if fwd, ok := cfg.ForwardApproval("awaiting-approval"); !ok || fwd.To != "approved" {
+		t.Fatalf("the forward move: %+v %v", fwd, ok)
+	}
+	if anyHuman, roles := cfg.ApprovalOwedBy("awaiting-approval"); anyHuman || !reflect.DeepEqual(roles, []string{"approver", "lead"}) {
+		t.Errorf("Approve open to agents: any_human %v, roles %v", anyHuman, roles)
+	}
+	// A move back is never the forward one; a closed state neither.
+	if _, ok := cfg.ForwardApproval("done"); ok {
+		t.Errorf("done has a forward approving move")
+	}
+	if vs := Validate(cfg); len(vs) > 0 {
+		t.Fatalf("Approve open to agents: %+v", vs)
+	}
+}

@@ -2,6 +2,8 @@ package workflow
 
 import (
 	"fmt"
+	"slices"
+	"strings"
 
 	"baton/internal/problem"
 )
@@ -48,12 +50,63 @@ func (c *Config) ApprovingEdges(state string) []Transition {
 	return out
 }
 
+// ForwardApproval returns the move that approves a ticket in a state that
+// awaits a human: the edge out of it to a later state in the workflow's
+// order that is not closed, whether or not it is human-only (a workspace
+// may open Approve to agents); the edge labelled approve first, then a
+// human-only one, then the config's order. The web's approval card makes
+// it the one primary, and a move back is never it.
+func (c *Config) ForwardApproval(state string) (Transition, bool) {
+	from := c.stateIndex(state)
+	if from < 0 {
+		return Transition{}, false
+	}
+	var best Transition
+	rank := 3
+	for _, e := range c.Workflow.Transitions {
+		if e.To == state || !contains(e.From, state) || c.stateIndex(e.To) <= from {
+			continue
+		}
+		if to, _ := c.StateByName(e.To); to.Category == CategoryClosed {
+			continue
+		}
+		r := 2
+		if strings.EqualFold(strings.TrimSpace(e.Label), "approve") {
+			r = 0
+		} else if e.Guards.HumanOnly {
+			r = 1
+		}
+		if r < rank {
+			best, rank = e, r
+		}
+	}
+	return best, rank < 3
+}
+
+// stateIndex is where a state comes in the workflow's order; -1 for one it
+// does not have.
+func (c *Config) stateIndex(name string) int {
+	for i, s := range c.Workflow.States {
+		if s.Name == name {
+			return i
+		}
+	}
+	return -1
+}
+
 // ApprovalOwedBy says who owes the approval wait of a ticket in state:
-// any human when an approving edge names no allowed_roles, else the union
-// of their roles, in the config's order. A state with no approving edge
-// owes nothing (anyHuman false, no roles), which Validate refuses.
+// any human when an approving edge, or the forward move that approves
+// (ForwardApproval) when it is not human-only, names no allowed_roles,
+// else the union of their roles, in the config's order. A state with no
+// approving edge owes nothing (anyHuman false, no roles), which Validate
+// refuses.
 func (c *Config) ApprovalOwedBy(state string) (anyHuman bool, roles []string) {
-	for _, e := range c.ApprovingEdges(state) {
+	edges := c.ApprovingEdges(state)
+	if fwd, ok := c.ForwardApproval(state); ok && c.AwaitsHuman(state) && !guardApprovalOwedForward.Off() &&
+		!slices.ContainsFunc(edges, func(e Transition) bool { return e.To == fwd.To }) {
+		edges = append(edges, fwd)
+	}
+	for _, e := range edges {
 		if len(e.Guards.AllowedRoles) == 0 {
 			return true, nil
 		}

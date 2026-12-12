@@ -8,7 +8,10 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CurrentApproval, WaitBrief } from '../../api/types'
 import type { ApprovalMoves } from '../../lib/approvalCall'
-import { ApprovalCall } from './ApprovalCall'
+import { approvalMoves } from '../../lib/approvalCall'
+import { basic } from '../../lib/fixtures.test-util'
+import { configTargets } from '../../lib/workflow'
+import { ApprovalCall, backWords, reviewWords } from './ApprovalCall'
 
 const post = vi.fn(async (..._a: unknown[]) => ({ data: { ticket: 'PA-1', lean: 'approve' } }))
 vi.mock('../../api/client', async (orig) => {
@@ -107,5 +110,53 @@ describe('ApprovalCall from the ticket view', () => {
     await act(async () => void line.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', metaKey: true, bubbles: true, cancelable: true })))
     expect(post).toHaveBeenCalledTimes(1)
     expect(changed).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('ApprovalCall when Approve is open to agents (ui_approve_forward)', () => {
+  const opened = structuredClone(basic)
+  for (const e of opened.workflow.transitions ?? []) if (e.label === 'approve') e.guards = { ...(e.guards ?? {}), human_only: false }
+  const targets = configTargets(opened, 'awaiting-approval')
+
+  function draw(moves: ApprovalMoves | undefined, onReview: (rejectTo?: string) => void) {
+    const host = document.createElement('div')
+    document.body.append(host)
+    root = createRoot(host)
+    act(() => root!.render(<ApprovalCall moves={moves} wait={brief} now={0} onReview={onReview} ticketKey="PA-1" viewer={{ handle: 'lead', roles: ['owner'] }} />))
+    return host
+  }
+
+  it('draws Review and approve as the one blue button, and Reject… beside it, which opens the review step on the move back', () => {
+    const onReview = vi.fn()
+    const host = draw(approvalMoves(opened, 'awaiting-approval', targets, { human: true, access: 'admin', roles: ['owner'] }), onReview)
+    const review = host.querySelector<HTMLButtonElement>('[data-testid="approval-review"]')!
+    expect(review.textContent).toBe('Review and approve')
+    expect(review.dataset.variant).toBe('primary')
+    expect(review.dataset.to).toBe('approved')
+    const back = host.querySelector<HTMLButtonElement>('[data-testid="approval-send-back"]')!
+    expect(back.textContent).toBe('Reject…')
+    expect(back.dataset.variant).not.toBe('primary')
+    expect(host.querySelectorAll('[data-variant="primary"]')).toHaveLength(1)
+    act(() => back.click())
+    expect(onReview).toHaveBeenLastCalledWith('in-review')
+    act(() => review.click())
+    expect(onReview).toHaveBeenLastCalledWith()
+  })
+
+  it('draws no blue button for one who may only send it back', () => {
+    const roled = targets.map((t) => (t.to === 'approved' ? { ...t, roles: ['lead'] } : t))
+    const host = draw(approvalMoves(opened, 'awaiting-approval', roled, { human: true, access: 'member', roles: ['owner'] }), () => {})
+    expect(host.querySelector('[data-testid="approval-review"]')).toBeNull()
+    expect(host.querySelectorAll('[data-variant="primary"]')).toHaveLength(0)
+    expect(host.querySelector('[data-testid="approval-send-back"]')?.textContent).toBe('Reject…')
+    expect(host.querySelector('[data-testid="approval-line"]')?.textContent).toContain('Approve is for role lead.')
+  })
+
+  it('names a move back with no label Send back…, and a primary named otherwise by its name', () => {
+    expect(backWords({})).toBe('Send back…')
+    expect(backWords({ label: 'reject' })).toBe('Reject…')
+    expect(reviewWords({})).toBe('Review and approve')
+    expect(reviewWords({ label: 'Approve' })).toBe('Review and approve')
+    expect(reviewWords({ label: 'sign off' })).toBe('Review and sign off')
   })
 })

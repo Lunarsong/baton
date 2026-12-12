@@ -7,12 +7,14 @@
 //
 // A ticket waits on a person's approval when its state awaits a human
 // (awaits_human, where the server adds its approval wait on entry). The
-// moves that approve are the server's approving edges (ApprovingEdges): the
-// human-only edges out of the state whose target is neither done nor
-// closed, in the config's order. The first is Approve, whoever may make it;
-// each other is a secondary action that asks a reason (Reject…). The
-// Basic workflow's close to wont-fix is human-only from every open state,
-// and goes to a closed state, so it never approves.
+// move that approves is the forward one: out of the state to a later state
+// in the workflow's order that is not closed, the edge labelled approve
+// first, then a human-only one, then the config's order, whether or not
+// it is human-only (a workspace may open Approve to agents). It is the one
+// primary, Approve, whoever may make it. Each move back to an earlier state
+// (Reject, a send back) is a secondary action that asks a reason, and is
+// never the primary. The Basic workflow's close to wont-fix goes to a
+// closed state, so it neither approves nor sends back.
 //
 // The server reads who owes an approval wait from the same edges (ruling
 // 29): any person when one names no roles, else the holders of any of
@@ -31,6 +33,7 @@ import { categoryOf, edgeOrder, states } from './workflow'
 
 const awaitsHumanOnly = guard('ui_approval_awaits_human', 'the approval call shows for any human-only move, so every open ticket asks for approval because its close to wont-fix is human-only')
 const viewerMay = guard('ui_approval_viewer', 'the approval call shows to a viewer who may not make the move: an agent, a viewer, or a human without its role')
+const forwardApprove = guard('ui_approve_forward', "the approval's Approve is the first human-only edge out of the state, so a workflow that opens Approve to agents makes Reject the blue Review and reject, and Approve selected rejects")
 const firstEdge = guard('ui_approve_first_edge', "the review step's primary is the first approving edge the viewer may make, so one who may only reject gets Reject as its one primary, sent with no reason and called an approval")
 
 /** Who is looking: a person on the web, or not. */
@@ -46,11 +49,11 @@ export interface ApprovalViewer {
 export interface ApprovalMoves {
   /** The ticket's state, which awaits a human. */
   state: string
-  /** The approving edge: the first in the config's order (Approve), whoever may make it. */
+  /** The forward move that approves (Approve), whoever may make it. */
   approve: Target
   /** The approving edge again, when the viewer may make it: the one primary action. */
   primary?: Target
-  /** The other approving edges the viewer may make (Reject…), each asking a reason. */
+  /** The moves back the viewer may make (Reject…, Send back…), each asking a reason. */
   others: Target[]
 }
 
@@ -78,19 +81,53 @@ function mayMake(t: Target, v: ApprovalViewer): boolean {
 }
 
 /**
- * The moves out of state that approve a ticket, as the server's
- * ApprovingEdges has them: human-only, to a state that is neither done nor
- * closed, in the config's order.
+ * The moves out of state that approve a ticket as the server's
+ * ApprovingEdges has them, human-only, to a state that is neither done nor
+ * closed, in the config's order; then the forward move (forwardEdge) when
+ * it is not among them, as the server's ApprovalOwedBy reads it.
  */
 export function approvingEdges(cfg: Config | undefined, state: string, targets: readonly Target[]): Target[] {
   const out = targets.filter((t) => t.human_only && t.to !== state && !['done', 'closed'].includes(categoryOf(cfg, t.to) ?? ''))
-  return cfg ? [...out].sort((a, b) => edgeOrder(cfg, state, a.to) - edgeOrder(cfg, state, b.to)) : out
+  const human = cfg ? [...out].sort((a, b) => edgeOrder(cfg, state, a.to) - edgeOrder(cfg, state, b.to)) : out
+  if (forwardApprove.off()) return human
+  const fwd = forwardEdge(cfg, state, targets)
+  return fwd && !human.includes(fwd) ? [...human, fwd] : human
+}
+
+/** Where a state comes in the workflow's order; -1 for one it does not have. */
+function placeOf(cfg: Config | undefined, state: string): number {
+  return states(cfg).findIndex((x) => x.name === state)
+}
+
+/**
+ * The move that approves a ticket in state: out of it to a later state in
+ * the workflow's order that is not closed, whether or not it is
+ * human-only; the edge labelled approve first, then a human-only one, then
+ * the config's order. Undefined when no move leads forward.
+ */
+export function forwardEdge(cfg: Config | undefined, state: string, targets: readonly Target[]): Target | undefined {
+  const from = placeOf(cfg, state)
+  if (from < 0) return undefined
+  const rank = (t: Target) => (/^approve$/i.test((t.label ?? '').trim()) ? 0 : t.human_only ? 1 : 2)
+  return targets
+    .filter((t) => t.to !== state && placeOf(cfg, t.to) > from && categoryOf(cfg, t.to) !== 'closed')
+    .sort((a, b) => rank(a) - rank(b) || edgeOrder(cfg, state, a.to) - edgeOrder(cfg, state, b.to))[0]
+}
+
+/** The moves out of state back to an earlier state (Reject, a send back), in the config's order. */
+function backEdges(cfg: Config | undefined, state: string, targets: readonly Target[]): Target[] {
+  const from = placeOf(cfg, state)
+  return targets
+    .filter((t) => t.to !== state && placeOf(cfg, t.to) >= 0 && placeOf(cfg, t.to) < from && categoryOf(cfg, t.to) !== 'closed')
+    .sort((a, b) => edgeOrder(cfg, state, a.to) - edgeOrder(cfg, state, b.to))
 }
 
 /**
  * The approval the viewer is asked for on a ticket in state, from the moves
  * out of it (ticket.get's next_transitions, or the config's), or undefined
- * when nothing waits on them.
+ * when nothing waits on them: Approve is the forward move, and the others
+ * the moves back the viewer may make. One who may not make Approve gets
+ * no primary, never a move back promoted to it.
  */
 export function approvalMoves(cfg: Config | undefined, state: string, targets: readonly Target[], v: ApprovalViewer): ApprovalMoves | undefined {
   if (awaitsHumanOnly.off()) {
@@ -98,14 +135,20 @@ export function approvalMoves(cfg: Config | undefined, state: string, targets: r
     return mine.length ? { state, approve: mine[0], primary: mine[0], others: mine.slice(1) } : undefined
   }
   if (!awaitsHuman(cfg, state)) return undefined
-  const edges = approvingEdges(cfg, state, targets)
   const may = (t: Target) => viewerMay.off() || mayMake(t, v)
+  let approve: Target | undefined
+  let rest: Target[]
+  if (forwardApprove.off()) {
+    ;[approve, ...rest] = approvingEdges(cfg, state, targets)
+  } else {
+    approve = forwardEdge(cfg, state, targets)
+    rest = backEdges(cfg, state, targets)
+  }
+  if (!approve) return undefined
   if (firstEdge.off()) {
-    const mine = edges.filter(may)
+    const mine = [approve, ...rest].filter(may)
     return mine.length ? { state, approve: mine[0], primary: mine[0], others: mine.slice(1) } : undefined
   }
-  const [approve, ...rest] = edges
-  if (!approve) return undefined
   const primary = may(approve) ? approve : undefined
   const others = rest.filter(may)
   if (!primary && others.length === 0) return undefined

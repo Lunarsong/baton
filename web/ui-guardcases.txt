@@ -389,6 +389,9 @@ fail ui_board_review_follows src/lib/review.test.ts boardReview (ui_board_review
 # order, whoever may make it: one who may only reject gets Reject alone, with
 # its reason, and no Approve (review round 1, S1).
 fail ui_approve_first_edge src/lib/approvalCall.test.ts approvalMoves for one who may make only the other edges (ui_approve_first_edge; review round 1, S1) > Approve stays the first approving edge, whoever may make it; one who may only reject gets Reject alone, and no Approve
+fail ui_approve_forward src/lib/approvalCall.test.ts approvalMoves when Approve is open to agents (ui_approve_forward; the owner's report of a blue Review and reject) > Approve is still the primary
+fail ui_approve_forward src/lib/approvalCall.test.ts approvalMoves when Approve is open to agents (ui_approve_forward; the owner's report of a blue Review and reject) > Approve selected sends the approving move
+fail ui_approve_forward src/pages/ticket/ApprovalCall.test.tsx ApprovalCall when Approve is open to agents (ui_approve_forward) > draws Review and approve as the one blue button
 
 # A card the viewer owes shows For you and no other wait mark (ruling 18, R110).
 fail ui_for_you src/lib/review.test.ts cardMark (ui_for_you; ruling 18, R110) > gives a card the viewer owes For you and no other wait mark

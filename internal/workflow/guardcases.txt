@@ -73,6 +73,7 @@ fail none grants_default_off ./internal/workflow TestFollowupConfigDefaults
 # Slice 2c (P-06; ruling 29): a state that awaits a human has a human-only
 # edge out that approves.
 fail none approval_no_exit ./internal/workflow TestApprovingEdges
+fail none approval_owed_forward ./internal/workflow TestApprovalOwedByForward
 fail none approval_no_exit ./internal/workflow TestArcApproversNeedExit
 
 # The workflow editor's pure parts (slice 2d plan, sections 2, 4 and 7):
