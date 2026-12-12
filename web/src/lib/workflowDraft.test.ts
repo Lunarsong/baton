@@ -58,6 +58,13 @@ describe('the remove dialog offers only allowed targets, never an approving one 
     expect(mapTargets(stored, d.cfg, 'awaiting-approval')).toEqual(['in-review'])
   })
 
+  it("never offers Approve's target when Approve is open to agents, as the server refuses it (R176)", () => {
+    const opened = structuredClone(stored)
+    for (const e of opened.workflow.transitions ?? []) if (e.label === 'approve') e.guards = { ...(e.guards ?? {}), human_only: false }
+    const d = removeState(draftOf(opened), 'awaiting-approval')
+    expect(mapTargets(opened, d.cfg, 'awaiting-approval')).toEqual(['in-review'])
+  })
+
   it('removes the state, its moves and its column, and writes the map', () => {
     const d = removeState(setWip(draftOf(stored), 'in-review', 4), 'in-review', 'in-progress')
     expect(d.map).toEqual({ 'in-review': 'in-progress' })

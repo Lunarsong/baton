@@ -254,7 +254,8 @@ const isTerminal = (category: string | undefined) => category === 'done' || cate
 export function mapTargets(stored: Config, draft: Config, removed: string): string[] {
   const kept = new Set((draft.workflow.states ?? []).map((s) => s.name))
   const byName = new Map((stored.workflow.states ?? []).map((s) => [s.name, s]))
-  const approve = approvingEdges(stored, removed)[0]?.to
+  // As the server's approves reads it: the edge labelled approve, which may not be human-only, else the first approving edge.
+  const approve = (stored.workflow.transitions ?? []).find((e) => e.to !== removed && (e.from ?? []).includes(removed) && /^approve$/i.test(e.label ?? ''))?.to ?? approvingEdges(stored, removed)[0]?.to
   const out: string[] = []
   for (const e of stored.workflow.transitions ?? []) {
     if (!(e.from ?? []).includes(removed) || e.to === removed || !kept.has(e.to) || e.to === approve) continue
