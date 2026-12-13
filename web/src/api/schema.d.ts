@@ -8387,7 +8387,10 @@ export interface components {
              * @enum {string}
              */
             read?: "ticket.get" | "decision.get" | "proposal.get";
-            /** @description On a coordinator's act: its reason, or the option or text it answered with */
+            /**
+             * @description On a coordinator's act: its reason; on an answer, the option it chose by its key and label, or the text it gave
+             * @example Option B, Gift card first
+             */
             reason?: string;
             /** @description The ticket is done: the caller may reopen it instead; false on a coordinator's act, whose undo says */
             reopen: boolean;

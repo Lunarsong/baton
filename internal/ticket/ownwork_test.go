@@ -76,6 +76,22 @@ func TestCoordinatorOwnWorkTicket(t *testing.T) {
 		if !w.mayApprove("lead-coord", "coordinator", held) {
 			t.Fatalf("own_work on: lead-coord may not approve %s", held)
 		}
+		// Approve and send back kept for a role lead-coord holds none of: only under pass_roles.
+		w.changeConfig(apitest.PA, func(cfg *workflow.Config) {
+			for i, tr := range cfg.Workflow.Transitions {
+				if tr.To == "approved" || tr.To == "in-review" {
+					cfg.Workflow.Transitions[i].Guards.AllowedRoles = []string{"reviewer"}
+				}
+			}
+		})
+		if w.mayApprove("lead-coord", "coordinator", held) {
+			t.Fatalf("an approve kept for reviewers, pass_roles off: lead-coord may approve %s", held)
+		}
+		w.try(coord, held, "approved", nil).WantStatus(t, http.StatusForbidden)
+		name(map[string]bool{workflow.PowerPassRoles: true})
+		if !w.mayApprove("lead-coord", "coordinator", held) {
+			t.Fatalf("pass_roles on: lead-coord may not approve %s", held)
+		}
 		w.move(coord, held, "approved", nil)
 		if e := w.lastEvent(held); e.Payload["as_coordinator"] != true {
 			t.Fatalf("%s's approve with own_work on carries no as_coordinator mark: %v", held, e.Payload)

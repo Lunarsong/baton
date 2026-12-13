@@ -51,7 +51,7 @@ test("Finished lists a coordinator's acts with their own undo, and Restore lands
   if (!phone) await expect(dropped.getByTestId('finished-by')).toHaveText(/lead-coord\s*coordinator/)
   else await expect(dropped.getByTestId('coord-chip')).toBeVisible()
   const decided = list.getByTestId('finished-row').filter({ hasText: asked.key })
-  await expect(decided.getByTestId('finished-line')).toContainText('Answered: B')
+  await expect(decided.getByTestId('finished-line')).toContainText('Answered: Option B, Gift card first')
   await expect(decided.getByTestId('finished-row-override')).toHaveAttribute('href', `/d/${asked.key}`)
   await picture(page, 'finished')
 

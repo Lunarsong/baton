@@ -17,7 +17,8 @@
 .row,
 .day {
   display: grid;
-  grid-template-columns: 36px minmax(0, 1fr) 130px 220px 150px 130px;
+  /* C-finished-1280's tracks: the last holds "Restore to Shaping…". */
+  grid-template-columns: 36px minmax(0, 1fr) 110px 200px 120px 180px;
   align-items: center;
   column-gap: 12px;
   padding: 0 14px;
@@ -98,6 +99,18 @@
 .act {
   display: flex;
   justify-content: flex-start;
+  min-width: 0;
+}
+
+/* A longer state's name ends in an ellipsis inside the column; the
+   button's aria-label says it whole. */
+.act > * {
+  max-width: 100%;
+}
+
+.cut {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .foot {

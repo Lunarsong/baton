@@ -477,7 +477,7 @@ type FinishedRow struct {
 	Actor     string `json:"actor,omitempty" doc:"On a coordinator's act: the coordinator, by handle" example:"lead-coord"`
 	Act       string `json:"act,omitempty" enum:"dropped,wont_fix,moved,proposal_approved,proposal_denied,answered,question_answered,wait_cancelled,wait_closed,claim_broken" doc:"On a coordinator's act: what it did"`
 	To        string `json:"to,omitempty" doc:"On a move (act moved, dropped or wont_fix): the state it moved the ticket to"`
-	Reason    string `json:"reason,omitempty" doc:"On a coordinator's act: its reason, or the option or text it answered with"`
+	Reason    string `json:"reason,omitempty" doc:"On a coordinator's act: its reason; on an answer, the option it chose by its key and label, or the text it gave" example:"Option B, Gift card first"`
 	What      string `json:"what,omitempty" doc:"On a coordinator's act: the act in one line, at most 140 characters, as lead-coord dropped PA-9: no budget"`
 	Object    string `json:"object,omitempty" doc:"On an act on a decision or a proposal: its key" example:"PA-D7"`
 	Read      string `json:"read,omitempty" enum:"ticket.get,decision.get,proposal.get" doc:"On a coordinator's act: the read that opens it"`

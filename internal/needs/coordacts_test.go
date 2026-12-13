@@ -60,8 +60,9 @@ func TestDoneForYou(t *testing.T) {
 		w.answer(lc, key)
 		for _, c := range []*apitest.Client{w.lead, w.pat} {
 			rows, n := doneRows(t, c)
-			if len(rows) != 1 || rows[0].Object != key || rows[0].Actor != "lead-coord" || rows[0].Undo != "override" || rows[0].Workspace != apitest.PA {
-				t.Fatalf("Done for you lists %+v, want lead-coord's answer to %s with override", rows, key)
+			if len(rows) != 1 || rows[0].Object != key || rows[0].Actor != "lead-coord" || rows[0].Undo != "override" || rows[0].Workspace != apitest.PA ||
+				rows[0].Reason != "Option A, Discount first" {
+				t.Fatalf("Done for you lists %+v, want lead-coord's answer to %s, Option A by its label, with override", rows, key)
 			}
 			if utf8.RuneCountInString(rows[0].What) > needspkg.DoneForYouText {
 				t.Fatalf("a Done for you row of %d characters: %q", utf8.RuneCountInString(rows[0].What), rows[0].What)
