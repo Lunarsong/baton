@@ -16,7 +16,7 @@ import s from '../ConfigCards.module.css'
 import c from './ApproveByReviewForm.module.css'
 
 /** One list as chips, each removable, and Add: a menu of what is left, or a word typed. */
-function ChipList(p: { id: string; label: string; values: readonly string[]; options?: readonly string[]; addText: string; danger?: boolean; ro: boolean; onChange: (v: string[]) => void }) {
+export function ChipList(p: { id: string; label: string; values: readonly string[]; options?: readonly string[]; addText: string; danger?: boolean; chipClass?: string; ro: boolean; onChange: (v: string[]) => void }) {
   const [typing, setTyping] = useState(false)
   const [text, setText] = useState('')
   const left = (p.options ?? []).filter((o) => !p.values.includes(o))
@@ -29,7 +29,7 @@ function ChipList(p: { id: string; label: string; values: readonly string[]; opt
   return (
     <span className={s.c} role="group" aria-labelledby={`${p.id}-l`} data-testid={p.id}>
       {p.values.map((v) => (
-        <span key={v} className={cx(c.chip, p.danger && c.danger)} data-testid={`${p.id}-chip`}>
+        <span key={v} className={cx(c.chip, p.danger && c.danger, p.chipClass)} data-testid={`${p.id}-chip`}>
           {v}
           {!p.ro && (
             <button type="button" className={c.x} aria-label={`Remove ${v}`} onClick={() => p.onChange(p.values.filter((x) => x !== v))}>

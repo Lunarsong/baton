@@ -1,0 +1,80 @@
+/* Config's Coordinators card (D51 A): agent chips in the agent tone, the
+   Admin agents and Done for you lines, the switch rows and the details of
+   what stays a person's. */
+span.agent {
+  background: var(--agent-bg);
+  color: var(--agent-fg);
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-3);
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 20px;
+}
+
+.tag.agent {
+  padding: 1px 8px;
+  font-size: 13px;
+  background: var(--agent-bg);
+  color: var(--agent-fg);
+}
+
+.line {
+  margin: 10px 10px 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text-muted);
+}
+
+.line b {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.line a {
+  color: var(--accent-strong, var(--accent));
+}
+
+.gwhy {
+  margin-bottom: 2px;
+}
+
+.prow {
+  margin-top: 2px;
+}
+
+.row {
+  min-height: 40px;
+}
+
+.kept {
+  margin: 12px 10px 0;
+  font-size: 13px;
+}
+
+.kept summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+@media (max-width: 699px) {
+  .line {
+    margin: 10px 0 0;
+  }
+
+  /* A power keeps its name and switch on one line; its sentence goes under. */
+  .prow .row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    min-height: 0;
+    padding: 6px 4px;
+  }
+
+  .prow .row > :nth-child(3) {
+    grid-column: 1 / -1;
+  }
+}

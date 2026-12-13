@@ -54,6 +54,7 @@ import {
   shapeOf,
   type CardId,
 } from '../lib/configCards'
+import { coordinatorChanges } from '../lib/coordinators'
 import { humanOnlyKind, kindsOf, raiseRulesOf, SEED_RAISE_RULES } from '../lib/decisions'
 import { cx } from '../lib/cx'
 import { useDraft } from '../lib/drafts'
@@ -72,6 +73,7 @@ import { Select } from '../ui/Select'
 import { Checkbox, Switch } from '../ui/Check'
 import { MarkdownEditor } from '../ui/MarkdownEditor'
 import { ApproveByReviewForm } from './config/ApproveByReviewForm'
+import { CoordinatorsForm } from './config/CoordinatorsForm'
 import { useToast } from '../ui/Toast'
 import { Warning } from '../icons'
 import { Dialog } from '../ui/Dialog'
@@ -106,13 +108,15 @@ export interface ConfigCardsProps {
   onPrepared?: (applied?: { config: Config; version: number }) => void
 }
 
-const FORMS: readonly CardId[] = ['capacity', 'labels', 'types', 'fields', 'agents', 'review', 'decisions', 'findings', 'files', 'names']
+const FORMS: readonly CardId[] = ['capacity', 'labels', 'types', 'fields', 'agents', 'coordinators', 'review', 'decisions', 'findings', 'files', 'names']
 /** The cards a member who is not an admin opens, read-only. */
-const SHOWN: readonly CardId[] = ['agents', 'review', 'decisions']
+const SHOWN: readonly CardId[] = ['agents', 'coordinators', 'review', 'decisions']
 
 export function ConfigCards(p: ConfigCardsProps) {
   // An archived workspace is read-only: no way into the editor (R397).
   const archived = useArchivedHere()
+  // The Coordinators line counts the agents its roles name.
+  const members = useMembers(p.ws)
   const [dirty, setDirty] = useState(0)
   // A conflict's words, kept here: the card remounts at the version read again.
   const [conflict, setConflict] = useState<{ id: CardId; words: string }>()
@@ -136,7 +140,7 @@ export function ConfigCards(p: ConfigCardsProps) {
   return (
     <div className={s.cards} data-testid="cfg-cards">
       {CARDS.map(({ id, name }) => {
-        const summary = summaryOf(id, p.config, { nowMax: p.nowMax })
+        const summary = summaryOf(id, p.config, { nowMax: p.nowMax, members: members.data?.members ?? undefined })
         if (id === p.open && FORMS.includes(id) && (p.admin || SHOWN.includes(id)))
           return <FormCard key={`${id}:${p.version}`} id={id} name={name} {...p} onDirty={setDirty} onClose={() => close(id)} conflict={conflict?.id === id ? conflict.words : undefined} onConflict={(words) => setConflict({ id, words })} />
         const busy = dirty > 0 && p.open !== undefined
@@ -215,7 +219,7 @@ interface FormProps {
 }
 
 /** The cards whose draft config.validate checks as the admin edits, for what it lowers of the floor (R398). */
-const FLOOR_CARDS: readonly CardId[] = ['decisions', 'fields', 'findings', 'agents', 'review']
+const FLOOR_CARDS: readonly CardId[] = ['decisions', 'fields', 'findings', 'agents', 'coordinators', 'review']
 
 /**
  * config.validate's floor_lowered warnings for a config, and whether it
@@ -379,6 +383,7 @@ function FormCard(p: ConfigCardsProps & { id: CardId; name: string; onDirty: (n:
       {p.id === 'types' && <TypesForm {...form} />}
       {p.id === 'fields' && <FieldsForm {...form} />}
       {p.id === 'agents' && <AgentsForm {...form} />}
+      {p.id === 'coordinators' && <CoordinatorsForm ws={p.ws} read={p.config} draft={draft} setDraft={setDraft} ro={ro} violations={mine ?? []} />}
       {p.id === 'review' && <ApproveByReviewForm ws={p.ws} read={p.config} draft={draft} setDraft={setDraft} ro={ro} violations={mine ?? []} floor={<FloorLine lines={form.floor.map((v) => v.detail ?? v.code)} />} />}
       {p.id === 'decisions' && <DecisionsForm {...form} />}
       {p.id === 'findings' && <FindingsForm {...form} />}
@@ -472,7 +477,9 @@ export function changeCount(card: CardId, read: Config, draft: Config): number {
     const x = get(b) ?? ABSENT[path]
     const y = get(a) ?? ABSENT[path]
     // Approve by review: its setting read against its defaults when absent, one change (BAT-249).
-    if (path === 'approve_by_review') n += JSON.stringify(abrSettings(read)) === JSON.stringify(abrSettings(a as Config)) ? 0 : 1
+    // Coordinators: each name added or removed, and each power whose state changes.
+    if (path === 'coordinators') n += coordinatorChanges(read, a as Config)
+    else if (path === 'approve_by_review') n += JSON.stringify(abrSettings(read)) === JSON.stringify(abrSettings(a as Config)) ? 0 : 1
     else if (path === 'fields') n += fieldChanges(x as Record<string, unknown>, y as Record<string, unknown>)
     else if (path === 'decision_kinds') n += kindChanges(x as DecisionKind[], y as DecisionKind[])
     else if (Array.isArray(x) || Array.isArray(y)) n += listChanges((x as string[]) ?? [], (y as string[]) ?? [])

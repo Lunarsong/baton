@@ -12,6 +12,7 @@ import { Checkbox, Switch } from '../../ui/Check'
 import { Dialog } from '../../ui/Dialog'
 import { TextField } from '../../ui/TextField'
 import { projectWords } from '../../lib/problem'
+import { COORDINATOR_MOVE_ADDED, moveAddedWords } from '../../lib/coordinators'
 import { CATEGORIES } from './EditorTabs'
 import s from './Workflow.module.css'
 
@@ -261,7 +262,9 @@ export interface ReviewProps {
 }
 
 export function ReviewSheet(p: ReviewProps) {
-  const { changes, effects, warnings, violations, label } = p
+  const { changes, effects, violations, label } = p
+  // A coordinator_move_added warning shows beside the move it names, when that row is drawn.
+  const { placed, rest: warnings } = splitNotes(changes, p.warnings, p.phone)
   const n = changes.length + p.changesMore
   const moved = effects.reduce((a, e) => a + (e.remapped ?? 0), 0)
   return (
@@ -297,7 +300,7 @@ export function ReviewSheet(p: ReviewProps) {
         <h3 className={s['rv-h']} id="wf-rv-ch">
           Changes · {n}
         </h3>
-        <ChangeList changes={changes} more={p.changesMore} label={label} effects={effects} fold={p.phone} />
+        <ChangeList changes={changes} more={p.changesMore} label={label} effects={effects} fold={p.phone} notes={placed} />
       </section>
       <section aria-labelledby="wf-rv-fx">
         <h3 className={s['rv-h']} id="wf-rv-fx">
@@ -348,13 +351,25 @@ export function ReviewSheet(p: ReviewProps) {
 const FOLDED_ROWS = 4
 
 /**
+ * config.validate's coordinator_move_added warnings whose move is a row
+ * the change list draws (the first four when folded), to show beside it;
+ * the rest stay with the other warnings. An arc workflow's move, or one
+ * past the list's end, has no row of its own.
+ */
+export function splitNotes(changes: readonly Change[], warnings: readonly Violation[], fold?: boolean): { placed: Violation[]; rest: Violation[] } {
+  const rows = new Set((fold && changes.length > FOLDED_ROWS ? changes.slice(0, FOLDED_ROWS) : changes).map((c) => c.path))
+  const placed = warnings.filter((v) => v.code === COORDINATOR_MOVE_ADDED && rows.has(v.field ?? ''))
+  return { placed, rest: warnings.filter((v) => !placed.includes(v)) }
+}
+
+/**
  * A config's changes against the stored one, marked + and − (the review's
  * and a proposal's). A removed state says where its tickets go, from the
  * effects, with the moves removed with it beneath, not counted again.
  * fold, on a phone's review, shows the first four and then "N more
  * changes", as drawn, which shows the rest.
  */
-export function ChangeList({ changes, more, label, effects, fold }: { changes: readonly Change[]; more: number; label: Label; effects?: readonly StateEffect[]; fold?: boolean }) {
+export function ChangeList({ changes, more, label, effects, fold, notes = [] }: { changes: readonly Change[]; more: number; label: Label; effects?: readonly StateEffect[]; fold?: boolean; notes?: readonly Violation[] }) {
   const [open, setOpen] = useState(false)
   const folded = !!fold && !open && changes.length > FOLDED_ROWS
   return (
@@ -371,6 +386,14 @@ export function ChangeList({ changes, more, label, effects, fold }: { changes: r
               {w.text}
             </span>
             {w.sub && <span className={s.dsub}>{w.sub}</span>}
+            {notes
+              .filter((v) => v.field === c.path)
+              .map((v, i) => (
+                <span key={i} className={s.dnote} data-testid="wf-change-coord">
+                  <Warning size={12} aria-hidden="true" />
+                  <span>{moveAddedWords(v)}</span>
+                </span>
+              ))}
           </li>
         )
       })}

@@ -19,7 +19,7 @@ import { stateLabel } from '../../lib/workflow'
 import { Alert } from '../../ui/Alert'
 import { Button } from '../../ui/Button'
 import { useToast } from '../../ui/Toast'
-import { ChangeList, violationWords } from './dialogs'
+import { ChangeList, splitNotes, violationWords } from './dialogs'
 import pc from './PreparedChange.module.css'
 import s from './Workflow.module.css'
 
@@ -58,14 +58,15 @@ export function PreparedChange({ ws, prepared, version, onApplied, onDismiss, mo
     onApplied(prepared.config, r.config_version)
   })
   const label = (key: string) => stateLabel(prepared.config, key)
-  const warnings = check?.warnings ?? []
+  // A coordinator_move_added warning shows beside its move.
+  const { placed, rest: warnings } = splitNotes(check?.changes ?? [], check?.warnings ?? [])
   return (
     <section className={pc.panel} aria-labelledby="prepared-h" data-testid="prepared-change">
       <h3 className={pc.head} id="prepared-h">
         A prepared change: the duplicate state
       </h3>
       <p className={pc.why}>Merging a ticket into another needs a duplicate state, and the move from it back to ready that unmerges. This change adds both to {ws}’s workflow; nothing else changes.</p>
-      {check && <ChangeList changes={check.changes ?? []} more={check.changes_more ?? 0} label={label} effects={check.effects ?? []} />}
+      {check && <ChangeList changes={check.changes ?? []} more={check.changes_more ?? 0} label={label} effects={check.effects ?? []} notes={placed} />}
       {warnings.length > 0 && (
         <ul className={`${s.fx} ${s.warn}`} data-testid="prepared-warnings">
           {warnings.map((v, i) => (

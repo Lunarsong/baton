@@ -27,7 +27,7 @@ import { newProposalDraft, ProposalFacts, type ProposalDraft } from '../approve/
 import { DenyChoice, DENY_MAX } from '../approve/RequestCard'
 import { getProposal } from '../approve/requests'
 import { SendBar } from '../decide/SendBar'
-import { ChangeList, EffectList, violationWords } from './dialogs'
+import { ChangeList, EffectList, splitNotes, violationWords } from './dialogs'
 import { WorkflowMap } from './Map'
 import s from './Workflow.module.css'
 
@@ -105,6 +105,8 @@ function Review({ p, setP, draft, setDraft, crumbs, ...props }: ProposalReviewPr
   const made = body?.expected_version
   const moved = made !== undefined && made !== base.version
   const changes = check?.changes ?? []
+  // A coordinator_move_added warning shows beside its move.
+  const notes = splitNotes(changes, check?.warnings ?? [])
   const nChanges = changes.length + (check?.changes_more ?? 0)
   const tickets = (check?.effects ?? []).reduce((a, e) => a + (e.remapped ?? 0), 0)
   const deny = send.state === 'pending' && draft.choice === 'deny'
@@ -161,7 +163,7 @@ function Review({ p, setP, draft, setDraft, crumbs, ...props }: ProposalReviewPr
           <h3 className={s['rv-h']} id="wf-pr-ch">
             Changes · {check ? nChanges : '…'}
           </h3>
-          {check && <ChangeList changes={changes} more={check.changes_more ?? 0} label={label} effects={check.effects ?? []} />}
+          {check && <ChangeList changes={changes} more={check.changes_more ?? 0} label={label} effects={check.effects ?? []} notes={notes.placed} />}
           {(check?.violations ?? []).length > 0 && (
             <ul className={`${s.fx} ${s.bad}`} data-testid="wf-violations">
               {check!.violations!.map((v, i) => (
@@ -175,9 +177,9 @@ function Review({ p, setP, draft, setDraft, crumbs, ...props }: ProposalReviewPr
             What approving does
           </h3>
           {check && <EffectList effects={check.effects ?? []} label={label} />}
-          {(check?.warnings ?? []).length > 0 && (
+          {notes.rest.length > 0 && (
             <ul className={`${s.fx} ${s.warn}`} data-testid="wf-warnings">
-              {check!.warnings!.map((v, i) => (
+              {notes.rest.map((v, i) => (
                 <li key={i}>{violationWords(v)}</li>
               ))}
             </ul>

@@ -151,6 +151,9 @@
 .dmark { grid-row: 1 / span 2; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: var(--radius-xs); background: var(--surface-2); font-family: var(--mono); font-size: 14px; font-weight: 600; }
 .dsub { grid-column: 2; font-size: 13px; line-height: 18px; color: var(--text-muted); }
 .dmore { grid-column: 1 / -1; justify-self: start; }
+/* A coordinator_move_added warning beside the move it names. */
+.dnote { grid-column: 2; display: flex; gap: 6px; font-size: 13px; line-height: 18px; color: var(--text); }
+.dnote > svg { flex: none; margin-top: 3px; color: var(--warning); }
 .fx { display: grid; gap: 6px; margin: 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); list-style: none; font-size: 14px; line-height: 20px; }
 .fx li { display: flex; gap: 8px; }
 .fx li > svg { flex: none; margin-top: 3px; width: 14px; height: 14px; color: var(--text-muted); }

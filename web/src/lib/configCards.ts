@@ -6,11 +6,12 @@
 // it names (placeOf); one in a key no card edits shows above the cards.
 // Every function is pure.
 import type { Config, DecisionKind, Field, Violation } from '../api/types'
+import { coordinatorsSummary, type MemberLike } from './coordinators'
 import { SEED_KINDS } from './decisions'
 import { plural } from './format'
 import { projectWords } from './problem'
 
-export type CardId = 'workflow' | 'capacity' | 'labels' | 'types' | 'fields' | 'agents' | 'review' | 'decisions' | 'findings' | 'files' | 'names'
+export type CardId = 'workflow' | 'capacity' | 'labels' | 'types' | 'fields' | 'agents' | 'coordinators' | 'review' | 'decisions' | 'findings' | 'files' | 'names'
 
 /** Approve by review's setting with every list written out (BAT-249). */
 export interface AbrSettings {
@@ -51,6 +52,7 @@ export const CARDS: readonly { id: CardId; name: string }[] = [
   { id: 'types', name: 'Types and priorities' },
   { id: 'fields', name: 'Fields' },
   { id: 'agents', name: 'Agents and claims' },
+  { id: 'coordinators', name: 'Coordinators' },
   { id: 'review', name: 'Approve by review' },
   { id: 'decisions', name: 'Decisions' },
   { id: 'findings', name: 'Findings' },
@@ -85,6 +87,7 @@ export const CARD_KEYS: Readonly<Record<CardId, readonly string[]>> = {
     'behind_check_after_h.said_done',
     'done_words',
   ],
+  coordinators: ['coordinators'],
   review: ['approve_by_review'],
   decisions: ['decision_kinds', 'raise_rules', 'answers_need_web', 'others_may_answer'],
   findings: ['severities', 'grants.finding_decline'],
@@ -205,6 +208,8 @@ function ruleCount(text: string | undefined): number {
 export interface SummaryFacts {
   /** focus.now_max: 3 when unset; undefined until the focus is read. */
   nowMax?: number
+  /** The workspace's members, once read: the Coordinators line counts the agents its roles name. */
+  members?: readonly MemberLike[]
 }
 
 /** A Goes to or Weighs in entry as the Decisions line says it: a role by its label (role:designer is designer). */
@@ -302,6 +307,8 @@ export function summaryOf(card: CardId, cfg: Config, facts: SummaryFacts = {}): 
       const rules = n ? plural(n, 'agent rule') : cfg.agent_rules?.trim() ? 'Agent rules written' : 'No agent rules'
       return `${rules}; checks ${cfg.agent_checks ?? 'warn'}; assign on claim: ${cfg.assign_on_claim === false ? 'off' : 'on'}${cfg.agents_may_shape ? '; agents shape projects' : ''}${cfg.agents_may_save_docs ? '; agents save documents' : ''}`
     }
+    case 'coordinators':
+      return coordinatorsSummary(cfg, facts.members)
     case 'review':
       return abrSummary(cfg)
     case 'decisions':
@@ -338,6 +345,7 @@ const TOP: Readonly<Record<string, CardId>> = {
   priorities: 'types',
   fields: 'fields',
   human_only_fields: 'fields',
+  coordinators: 'coordinators',
   default_role: 'agents',
   agent_rules: 'agents',
   agent_checks: 'agents',
