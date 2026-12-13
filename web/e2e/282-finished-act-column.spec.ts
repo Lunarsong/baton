@@ -35,4 +35,9 @@ test("@desktop Finished's act column holds Restore to Shaping… inside the tabl
   expect(button.x + button.width, 'the button ends inside the table').toBeLessThanOrEqual(table.x + table.width - 1)
   // Whole: its words are not cut short.
   expect(await restore.evaluate((b) => [b, ...Array.from(b.querySelectorAll('*'))].every((e) => e.scrollWidth <= e.clientWidth))).toBe(true)
+  // A longer state's name ends in an ellipsis inside the column.
+  await restore.locator('span').evaluate((e) => (e.textContent = 'Restore to Waiting for the vendor’s security sign-off…'))
+  const long = (await restore.boundingBox())!
+  expect(long.x + long.width, 'a long name stays inside its cell').toBeLessThanOrEqual(cell.x + cell.width + 0.5)
+  expect(await restore.locator('span').evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(true)
 })
