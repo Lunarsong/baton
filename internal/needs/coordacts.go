@@ -80,8 +80,8 @@ type coordAct struct {
 	folded  []coordAct
 	// act, to and reason are the act apart, as Finished's row gives them:
 	// what it did (api.FinishedRow's act), the state a move went to, and
-	// its reason or answer.
-	act, to, reason string
+	// its reason or answer; option is the key of the option an answer chose.
+	act, to, reason, option string
 }
 
 // actPayload holds what a marked event's payload says that a row needs.
@@ -154,7 +154,7 @@ func coordinatorActs(ctx context.Context, q store.Queryer, s space, since int64)
 		if a.ticket, err = firstTicket(ctx, q, s, a.ticketIDs); err != nil {
 			return nil, err
 		}
-		a.key = p.Key
+		a.key, a.option = p.Key, p.Option
 		a.what, a.undo = actWords(a, p)
 		a.act, a.to, a.reason = actOf(a, p)
 		out = append(out, a)

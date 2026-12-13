@@ -98,9 +98,17 @@ func actRow(ctx context.Context, q store.Queryer, y youAct) (api.FinishedRow, er
 	case a.typ == "decision.answered":
 		r.Object, r.Read = a.key, "decision.get"
 		_, num, _ := core.SplitDecisionKey(a.key)
-		err := q.QueryRowContext(ctx, "SELECT question, state FROM decision WHERE workspace_id = ? AND number = ?", y.s.id, num).Scan(&r.Title, &r.State)
+		var opts string
+		err := q.QueryRowContext(ctx, "SELECT question, state, options FROM decision WHERE workspace_id = ? AND number = ?", y.s.id, num).Scan(&r.Title, &r.State, &opts)
 		if err != nil && !store.IsNoRows(err) {
 			return r, errorf("finished: "+a.key, err)
+		}
+		// An option answer says the option by its label, as "Option B, Gift card first".
+		var os []struct{ Key, Label string }
+		if a.option != "" && json.Unmarshal([]byte(opts), &os) == nil {
+			if i := slices.IndexFunc(os, func(o struct{ Key, Label string }) bool { return o.Key == a.option }); i >= 0 {
+				r.Reason = "Option " + os[i].Key + ", " + strings.Join(strings.Fields(os[i].Label), " ")
+			}
 		}
 		if r.State != "answered" {
 			r.Undo = "ticket"

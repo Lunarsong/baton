@@ -13159,7 +13159,10 @@
             "type": "string"
           },
           "reason": {
-            "description": "On a coordinator's act: its reason, or the option or text it answered with",
+            "description": "On a coordinator's act: its reason; on an answer, the option it chose by its key and label, or the text it gave",
+            "examples": [
+              "Option B, Gift card first"
+            ],
             "type": "string"
           },
           "reopen": {
