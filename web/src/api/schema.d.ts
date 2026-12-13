@@ -5721,6 +5721,8 @@ export interface components {
              * @description The config version the answer was judged under
              */
             config_version: number;
+            /** @description A coordinator gave it for people, an answer kept for them that its workspace lets it give: show the coordinator chip */
+            coordinator?: boolean;
             /** @example role:reviewer */
             delegate_to?: string;
             evidence?: components["schemas"]["EvidenceRef"][] | null;

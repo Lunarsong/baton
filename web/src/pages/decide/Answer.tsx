@@ -5,6 +5,7 @@
 import type { DecisionAnswerBrief, DecisionAnswerView, DecisionOption } from '../../api/types'
 import { Check } from '../../icons'
 import { Badge } from '../../ui/Badge'
+import { CoordChip } from '../../ui/CoordChip'
 import { actorLine, actorShort, dateTime } from '../../lib/format'
 import { addresseeText, ANSWER_WORDS, STATE_WORDS, type ClosedAnswer } from '../../lib/decisions'
 import { DecisionEvidence } from './Evidence'
@@ -77,6 +78,12 @@ export function AnswerQuote({ a, options, compact, testid = 'answer', refs }: { 
             <span data-testid={`${testid}-who`} title={actor ? actorLine(actor) : undefined}>
               {by || 'Someone'}
             </span>{' '}
+            {/* An answer a coordinator gave for people (BAT-D55 A). */}
+            {view.coordinator && (
+              <>
+                <CoordChip testid={`${testid}-coord`} />{' '}
+              </>
+            )}
             {ANSWER_WORDS[kind] ?? kind}
             {choice && (
               <>

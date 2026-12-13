@@ -899,6 +899,7 @@ type DecisionAnswerView struct {
 	Overrides            string          `json:"overrides,omitempty" doc:"The answer it overrode"`
 	HumanBacked          bool            `json:"human_backed,omitempty" doc:"Given by a human on the web"`
 	ViaToken             bool            `json:"via_token,omitempty" doc:"Given from a personal token: shown \"via token\", never human-backed"`
+	Coordinator          bool            `json:"coordinator,omitempty" doc:"A coordinator gave it for people, an answer kept for them that its workspace lets it give: show the coordinator chip"`
 	Addressee            string          `json:"addressee,omitempty" doc:"Whom the decision was addressed to when answered" example:"lead"`
 	Source               string          `json:"source,omitempty" doc:"A recorded decision's source"`
 	ConfigVersion        int64           `json:"config_version" doc:"The config version the answer was judged under"`

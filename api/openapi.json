@@ -6596,6 +6596,10 @@
             "format": "int64",
             "type": "integer"
           },
+          "coordinator": {
+            "description": "A coordinator gave it for people, an answer kept for them that its workspace lets it give: show the coordinator chip",
+            "type": "boolean"
+          },
           "delegate_to": {
             "examples": [
               "role:reviewer"

@@ -419,6 +419,11 @@ function Answers({ d }: { d: DecisionView }) {
             {/* The header's badge says it is in force; only its end is said here (R1-72). */}
             {d.effective_answer?.id === a.id && !d.in_force && <p className={s.partLabel}>No longer in force</p>}
             <AnswerQuote a={a} options={d.options} testid="answer" refs={d.refs} />
+            {a.coordinator && d.effective_answer?.id === a.id && d.in_force && (
+              <p className={s.muted} data-testid="answer-coord-line">
+                A coordinator answered in your place. You can still override it, with a reason.
+              </p>
+            )}
           </div>
         ))
       )}
