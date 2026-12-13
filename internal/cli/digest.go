@@ -250,6 +250,27 @@ func arcGuideText(guide string) string {
 	return "How arcs work:\n" + guide + "\n"
 }
 
+// coordinatingText is session.start's coordinating in words, one line per
+// workspace: a coordinator's powers on, or that an agent holding Admin
+// acts for people whatever they say.
+func coordinatingText(rows []api.SessionCoordinating) string {
+	var b strings.Builder
+	for _, r := range rows {
+		on := fmt.Sprintf("%d of %d", len(r.CoordinatorPowers), api.CoordinatorPowerCount)
+		switch {
+		case r.Coordinator && r.Admin:
+			fmt.Fprintf(&b, "Coordinator in %s, holding Admin: you act for people there whatever the powers say (%s on).\n", r.Workspace, on)
+		case r.Admin:
+			fmt.Fprintf(&b, "Admin in %s: you act for people there whatever the coordinator powers say.\n", r.Workspace)
+		case len(r.CoordinatorPowers) == 0:
+			fmt.Fprintf(&b, "Coordinator in %s: 0 of %d powers on.\n", r.Workspace, api.CoordinatorPowerCount)
+		default:
+			fmt.Fprintf(&b, "Coordinator in %s: %s powers on: %s.\n", r.Workspace, on, strings.Join(r.CoordinatorPowers, ", "))
+		}
+	}
+	return b.String()
+}
+
 // agentRulesText is each acting workspace's agent rules, whole, and a cut
 // workspace's fix line, as a session starts (R297, R298).
 func agentRulesText(rules []api.SessionAgentRules) string {

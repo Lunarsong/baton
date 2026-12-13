@@ -77,7 +77,10 @@ type sessionShown struct {
 	Digest        *api.Digest             `json:"digest,omitempty"`
 	DigestOmitted bool                    `json:"digest_omitted,omitempty"`
 	AgentRules    []api.SessionAgentRules `json:"agent_rules,omitempty"`
-	ArcGuide      string                  `json:"arc_guide,omitempty"`
+	// Coordinating is session.start's, as the server sent it: where the
+	// agent may act for people, and with which powers.
+	Coordinating []api.SessionCoordinating `json:"coordinating,omitempty"`
+	ArcGuide     string                    `json:"arc_guide,omitempty"`
 	// EndedSession is the session the directory held, which --replace
 	// ended.
 	EndedSession string `json:"ended_session,omitempty"`
@@ -282,7 +285,7 @@ command exits non-zero.`,
 				}
 			}
 			shown := sessionShown{Session: api.SessionDetail{SessionView: out.Session}, Server: srv, Credential: kind, ConfigDir: d.path, EventSeq: out.EventSeq, EndedSession: ended,
-				Digest: out.Digest, DigestOmitted: out.DigestOmitted, AgentRules: out.AgentRules, ArcGuide: out.ArcGuide, Rotation: rotated}
+				Digest: out.Digest, DigestOmitted: out.DigestOmitted, AgentRules: out.AgentRules, Coordinating: out.Coordinating, ArcGuide: out.ArcGuide, Rotation: rotated}
 			if g.JSON {
 				if err := printJSON(cmd.OutOrStdout(), shown); err != nil {
 					return err
@@ -299,6 +302,7 @@ command exits non-zero.`,
 			}
 			fmt.Fprint(cmd.OutOrStdout(), digestText(out.Digest, out.DigestOmitted))
 			fmt.Fprint(cmd.OutOrStdout(), agentRulesText(out.AgentRules))
+			fmt.Fprint(cmd.OutOrStdout(), coordinatingText(out.Coordinating))
 			fmt.Fprint(cmd.OutOrStdout(), arcGuideText(out.ArcGuide))
 			return rotationErr(rotated, endErr)
 		},

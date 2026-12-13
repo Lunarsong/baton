@@ -14,6 +14,10 @@ const AgentsShapeGuide = workflow.AgentsShapeGuide
 // /agents's paragraph on what a coordinator may do for people.
 const AgentsCoordinatorGuide = workflow.AgentsCoordinatorGuide
 
+// CoordinatorPowerCount is how many coordinator powers there are, for a
+// client that says how many of them a workspace has on.
+var CoordinatorPowerCount = len(workflow.CoordinatorPowers)
+
 // Connections, enrolment, sessions and tokens (plan section 2, section 4). Each
 // of these locks the instance stream; those that end sessions also lock each
 // workspace in scope, by ascending id. An enrolment code travels as
