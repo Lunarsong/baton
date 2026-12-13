@@ -302,7 +302,7 @@ export function FinishedList(p: FinishedListProps) {
                     <span role="cell" className={s.act}>
                       {undo?.kind === 'restore' ? (
                         <Button size="sm" onClick={() => p.onRestore?.(r)} aria-label={`Restore ${key} to ${label(r.workspace, undo.to)}`} data-testid="finished-row-restore">
-                          {phone ? 'Restore…' : `Restore to ${label(r.workspace, undo.to)}…`}
+                          <span className={s.cut}>{phone ? 'Restore…' : `Restore to ${label(r.workspace, undo.to)}…`}</span>
                         </Button>
                       ) : undo?.kind === 'reopen' ? (
                         <Button size="sm" onClick={() => (setError(undefined), setAsking({ kind: 'reopen', rows: [r] }))} aria-label={`Reopen ${key}`} data-testid="finished-row-reopen">
