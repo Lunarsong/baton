@@ -474,6 +474,12 @@ fail sqlite coord_move_fields ./internal/ticket TestCoordinatorMoves
 fail postgres coord_move_fields ./internal/ticket TestCoordinatorMoves
 fail sqlite coord_guard_record ./internal/ticket TestCoordinatorMoves
 fail postgres coord_guard_record ./internal/ticket TestCoordinatorMoves
+# needs.get's may_take on an approve follows the move with each guard off:
+# one pass power past every guard, and pass_wip still asked by the evaluator.
+pass sqlite coord_guard_record ./internal/ticket TestMayTakeFollowsTheGuardsOff
+pass postgres coord_guard_record ./internal/ticket TestMayTakeFollowsTheGuardsOff
+pass sqlite wip_confirm_floor ./internal/ticket TestMayTakeFollowsTheGuardsOff
+pass postgres wip_confirm_floor ./internal/ticket TestMayTakeFollowsTheGuardsOff
 fail sqlite coord_roles ./internal/ticket TestCoordinatorMoves
 fail postgres coord_roles ./internal/ticket TestCoordinatorMoves
 fail sqlite coord_mark ./internal/ticket TestCoordinatorMoves

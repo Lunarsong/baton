@@ -560,12 +560,17 @@ func openApproval(c *core.Cmd, cfg *workflow.Config, t *ticket.Ref, state workfl
 // configFor is the config as a ticket reads it: an arc's moves and states
 // are the arc workflow's (workflow.ForType).
 func configFor(c *core.Cmd, ticketID string) (*workflow.Config, error) {
-	cfg, err := loadConfig(c.Ctx, c.Q, c.WS)
+	return configForTicket(c.Ctx, c.Q, c.WS, ticketID)
+}
+
+// configForTicket is configFor read without a command.
+func configForTicket(ctx context.Context, q store.Queryer, ws int64, ticketID string) (*workflow.Config, error) {
+	cfg, err := loadConfig(ctx, q, ws)
 	if err != nil {
 		return nil, err
 	}
 	var typ string
-	if err := c.Q.QueryRowContext(c.Ctx, "SELECT type FROM ticket WHERE workspace_id = ? AND id = ?", c.WS, ticketID).Scan(&typ); err != nil {
+	if err := q.QueryRowContext(ctx, "SELECT type FROM ticket WHERE workspace_id = ? AND id = ?", ws, ticketID).Scan(&typ); err != nil {
 		return nil, err
 	}
 	return cfg.ForType(typ), nil

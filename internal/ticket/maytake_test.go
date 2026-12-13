@@ -102,3 +102,78 @@ func TestMayTakeApproveAsTheMoveJudges(t *testing.T) {
 		w.move(coord, key, "approved", body{"confirm_review": true})
 	})
 }
+
+// TestMayTakeFollowsTheGuardsOff (the L3 fold 2): may_take's verdict on a
+// coordinator's approve is the move's, whichever guards are switched off:
+// with only pass_waits on, past a full column and past no review by
+// someone else, the approve may_take admits commits and the one it leaves
+// out is refused. With coord_guard_record off a coordinator holding one
+// pass power confirms past every guard; with wip_confirm_floor off the
+// evaluator still asks pass_wip. guardcases.txt runs it with each off.
+func TestMayTakeFollowsTheGuardsOff(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		var f workflow.Facts
+		ticket.SetFacts(t, func(context.Context, store.Queryer, int64, string) (workflow.Facts, error) { return f, nil })
+		w := newWorld(t, engine)
+		coord := w.Agent("lead-coord", "box-k", "coordinator", apitest.WithScopes("read", "write"))
+		w.changeConfig(apitest.PA, func(cfg *workflow.Config) {
+			cfg.Coordinators = &workflow.Coordinators{Agents: []string{"lead-coord"},
+				Powers: map[string]bool{workflow.PowerPassWIP: false, workflow.PowerPassReview: false}}
+			cfg.Columns = map[string]workflow.Column{"approved": {WIP: 1}}
+		})
+		agree := func(why string, confirm body) {
+			t.Helper()
+			key := w.create(w.lead, apitest.PA, body{"type": "task", "title": "Awaiting approval: " + why})
+			w.setState(key, "awaiting-approval")
+			may := w.mayApprove("lead-coord", "coordinator", key)
+			r := w.try(coord, key, "approved", confirm)
+			if commits := r.Status == http.StatusOK; may != commits {
+				t.Fatalf("%s: may_take admits lead-coord %v, the move commits %v (%d %s)", why, may, commits, r.Status, r.Body)
+			}
+		}
+		f.InState = map[string]int{"approved": 1}
+		agree("a full column, pass_wip off", body{"confirm_wip": true})
+		f.InState = nil
+		w.changeConfig(apitest.PA, func(cfg *workflow.Config) {
+			for i, tr := range cfg.Workflow.Transitions {
+				if tr.To == "approved" {
+					cfg.Workflow.Transitions[i].Guards.ReviewByOther = true
+				}
+			}
+		})
+		agree("no review by someone else, pass_review off", body{"confirm_review": true})
+	})
+}
+
+// TestPersonMayUndoAsTheMoveJudges (the L3 fold 2): Finished's Restore of
+// a dropped arc is offered to a person only where the restore itself
+// would commit: a member on the web below arcs edit, and a person at edit
+// in a CLI session, get none, and the move refuses each; a member at edit
+// on the web gets it, and the move commits.
+func TestPersonMayUndoAsTheMoveJudges(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		ws := w.WS(apitest.PA)
+		dev := w.Human("dev-1", apitest.Member, apitest.PA)
+		cli := w.humanCLI("cli-1", apitest.PA)
+		w.setArcs("cli-1", "edit")
+		arc := w.arcIn("to-shape", "Billing revamp")
+		w.move(w.lead, arc, "dropped", body{"reason": "No budget this quarter."})
+		judge := func(c *apitest.Client, handle, cred string, want bool, why string) {
+			t.Helper()
+			a := &core.Actor{ID: w.ActorID(handle), Handle: handle, Kind: core.KindHuman, Cred: cred}
+			may, err := ticket.PersonMayUndo(context.Background(), w.Store().R, ws, a, arc, "restore", "to-shape")
+			if err != nil {
+				t.Fatal(err)
+			}
+			r := w.try(c, arc, "to-shape", body{"reason": "Budget came back."})
+			if commits := r.Status == http.StatusOK; may != want || commits != want {
+				t.Fatalf("%s: PersonMayUndo %v, the restore commits %v (%d %s); want %v", why, may, commits, r.Status, r.Body, want)
+			}
+		}
+		judge(dev, "dev-1", core.CredWebSession, false, "a member on the web below arcs edit")
+		judge(cli, "cli-1", core.CredSessionToken, false, "a person at edit in a CLI session")
+		w.setArcs("dev-1", "edit")
+		judge(dev, "dev-1", core.CredWebSession, true, "a member on the web at edit")
+	})
+}
