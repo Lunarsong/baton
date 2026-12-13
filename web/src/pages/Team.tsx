@@ -42,7 +42,7 @@ import { Link, useLocation } from 'react-router'
 import { api, call } from '../api/client'
 import { getMember, keys, useAgents, useAllConnections, useConnections, useMembers, usePeople, useTeamMembers, useWorkspaces, useNeedsSection } from '../api/queries'
 import type { ConnectionAddOut, ConnectionRow, MemberView } from '../api/types'
-import { invalidate } from '../api/useApi'
+import { invalidate, useApi } from '../api/useApi'
 import { Page } from '../components/Page'
 import { ProblemNotice } from '../components/ProblemNotice'
 import { Secret, ShownOnce } from '../components/Secret'
@@ -71,6 +71,7 @@ import {
   type TeamMembership,
   type TeamRow,
 } from '../lib/team'
+import { teamMarks, type CoordSetting } from '../lib/coordinators'
 import { mayChange } from '../lib/grid'
 import { useSubmit } from '../lib/useSubmit'
 import { useMe, useSession } from '../session'
@@ -78,6 +79,7 @@ import { Alert } from '../ui/Alert'
 import { Badge } from '../ui/Badge'
 import { Button } from '../ui/Button'
 import { Chips } from '../ui/Chips'
+import { CoordChip } from '../ui/CoordChip'
 import { Tabs } from '../ui/Tabs'
 import { Grid } from './team/Grid'
 import { DisclosureChevron } from '../ui/Disclosure'
@@ -138,6 +140,19 @@ export function TeamPage() {
   const agents = useAgents(everyone)
   const scoped = useConnections(scope || undefined)
   const every = useAllConnections(!scope)
+  // The coordinator's mark (BAT-D55 A): each workspace's coordinators
+  // setting, which names agents by handle or role.
+  const coordWs = scope ? [scope] : allWs
+  const coordSets = useApi(coordWs.length ? `team.coordinators:${coordWs.join(',')}` : null, async () => {
+    const out = new Map<string, CoordSetting | undefined>()
+    await Promise.all(
+      coordWs.map(async (ws) => {
+        const got = await call(() => api.GET('/v1/workspaces/{ws}/config', { params: { path: { ws } } })).catch(() => undefined)
+        out.set(ws, got?.config?.coordinators)
+      }),
+    )
+    return out
+  })
   const connections = scope ? scoped : every
   const requests = useRequests()
   // Which requests wait on the viewer, and so the panel's count, come from
@@ -312,6 +327,8 @@ export function TeamPage() {
             </span>
           )}
           {r.kind === 'agent' && <AgentTag />}
+          {teamMarks(r, (ws) => coordSets.data?.get(ws)).coordinator && <CoordChip />}
+          {teamMarks(r, (ws) => coordSets.data?.get(ws)).admin && <CoordChip admin />}
           {r.account?.operator && <AgentTag testid="team-operator">operator</AgentTag>}
           {r.account?.disabled && <Badge tone="danger">disabled</Badge>}
           {/* What waits on the row, each part a badge of its own (R121b):
