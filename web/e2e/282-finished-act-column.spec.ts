@@ -64,10 +64,11 @@ test("@desktop Finished's Workspace, Done by and Now hold long names inside thei
   const cells = row.getByRole('cell')
   await cells.nth(4).locator('*').last().evaluate((e) => (e.textContent = 'Waiting for the vendor’s security sign-off'))
   // Workspace, Done by and Now: each holds its content inside its own column, the row inside the table.
+  // The cell itself is checked too: Workspace is a cell of bare text, with no element inside it.
   for (const [i, name] of [[2, 'Workspace'], [3, 'Done by'], [4, 'Now']] as const) {
     const out = await cells.nth(i).evaluate((cell) => {
       const right = cell.getBoundingClientRect().right
-      return Array.from(cell.querySelectorAll('*'))
+      return [cell, ...Array.from(cell.querySelectorAll('*'))]
         .filter((e) => {
           const st = getComputedStyle(e)
           const clips = st.overflowX === 'hidden' || st.overflowX === 'clip'
