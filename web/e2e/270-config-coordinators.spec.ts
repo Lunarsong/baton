@@ -14,6 +14,7 @@ import { humanOn, want } from './support/api'
 import type { WebClient } from './support/api'
 import { config } from './support/approve'
 import { expect, test } from './support/fixtures'
+import { setLook } from './support/ticket'
 
 const out = process.env.BATON_SCREENS
 const FLOOR = 'lead-coord and triage-2 may now cancel a wait and close an external wait. Only people could before. Save asks first.'
@@ -30,8 +31,12 @@ test('an admin turns on two powers off by default, sees the amber line, saves an
     if (!out) return
     const dir = join(out, info.project.name)
     mkdirSync(dir, { recursive: true })
+    // As the mock was shot: a viewport taller than the card, so the sticky bar draws over none of it.
+    const size = page.viewportSize()!
+    await page.setViewportSize({ width: size.width, height: 5200 })
     await page.waitForTimeout(300)
     await card.screenshot({ path: join(dir, `${file}.png`) })
+    await page.setViewportSize(size)
   }
   await agent(lead.web, 'lead-coord', 'agent', ['implementer'])
   await agent(lead.web, 'triage-2', 'agent', ['coordinator'])
@@ -39,6 +44,8 @@ test('an admin turns on two powers off by default, sees the amber line, saves an
   const before = await config(lead.web)
   want(await lead.web.call('PUT', '/v1/workspaces/PA/config', { config: { ...before.config, coordinators: { agents: ['lead-coord'], roles: ['coordinator'] } }, expected_version: before.config_version }), 200, 'config.put')
 
+  // The mock's look, Graphite dark, for the shots beside it.
+  if (out) await setLook(lead, { theme: 'dark', palette: 'graphite' })
   await page.goto('/w/PA/admin/config')
   await expect(page.getByTestId('cfg-sum-coordinators')).toHaveText('lead-coord, and role coordinator (2 agents); 11 of 15 powers on')
   await page.getByTestId('cfg-edit-coordinators').click()
@@ -78,10 +85,15 @@ test('an admin turns on two powers off by default, sees the amber line, saves an
   const pat = await humanOn(lead.web, 'PA', 'pat', 'member')
   await context.clearCookies()
   await context.addCookies([pat.browserCookie(baton.url)])
+  if (out) await setLook({ web: pat } as unknown as Parameters<typeof setLook>[0], { theme: 'dark', palette: 'graphite' })
   await page.goto('/w/PA/admin/config')
   await expect(page.getByTestId('cfg-edit-coordinators')).toHaveCount(0)
+  // A member reads the members too: the count, the role's holder and the Admin agents.
+  await expect(page.getByTestId('cfg-sum-coordinators')).toHaveText('lead-coord, and role coordinator (2 agents); 13 of 15 powers on')
   await page.getByTestId('cfg-show-coordinators').click()
   const shown = page.getByTestId('cfg-card-coordinators')
+  await expect(shown.getByTestId('coord-roles-hint')).toContainText('Held now by triage-2.')
+  await expect(shown.getByTestId('coord-admins')).toContainText('whatever this card says: ops-admin.')
   await expect(shown.getByTestId('coord-power-close')).toContainText('Close work: on')
   await expect(shown.getByTestId('coord-power-cancel_wait')).toContainText('Cancel a wait: on')
   await expect(shown.getByRole('switch')).toHaveCount(0)

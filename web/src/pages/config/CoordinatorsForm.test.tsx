@@ -9,6 +9,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Config } from '../../api/types'
 import { coordinatorChanges, coordinatorFloor, coordinatorsSummary, moveAddedWords, POWER_GROUPS, POWERS, withCoordinators } from '../../lib/coordinators'
+import { withCard } from '../../lib/configCards'
 import { changeCount } from '../ConfigCards'
 import { CoordinatorsForm } from './CoordinatorsForm'
 
@@ -105,6 +106,9 @@ describe('Coordinators card (D51 A)', () => {
     const none = withCoordinators(withCoordinators(saved, { agents: [] }), { roles: [] })
     expect('coordinators' in none).toBe(false)
     expect(coordinatorChanges(saved, none)).toBe(2)
+    // Through the card's save: two changes, and the config sent has no coordinators key.
+    expect(changeCount('coordinators', saved, none)).toBe(2)
+    expect('coordinators' in withCard(saved, none, 'coordinators')).toBe(false)
     // A power saved off where its default is on: dropping the key turns it on, a change.
     const off = { coordinators: { agents: ['lead-coord'], powers: { close: false } } } as unknown as Config
     expect(coordinatorChanges(off, withCoordinators(off, { power: ['close', true] }))).toBe(1)

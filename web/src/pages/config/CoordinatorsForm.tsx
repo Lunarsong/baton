@@ -29,6 +29,8 @@ export function CoordinatorsForm(p: CoordinatorsFormProps) {
   const why = useReadOnlyWhy(p.ws, 'them')
   const list = useMembers(p.ws)
   const members: readonly MemberLike[] = list.data?.members ?? []
+  // Who holds a role, and who holds Admin, are said once the members are read.
+  const loaded = !!list.data
   const agents = p.draft.coordinators?.agents ?? []
   const roles = p.draft.coordinators?.roles ?? []
   const held = holdersOf(members, roles)
@@ -60,7 +62,7 @@ export function CoordinatorsForm(p: CoordinatorsFormProps) {
           </span>
           <ChipList id="coord-roles" label="Coordinator roles" values={roles} addText="Add role" ro={p.ro} onChange={(v) => p.setDraft(withCoordinators(p.draft, { roles: v }))} />
           <span className={s.hint} data-testid="coord-roles-hint">
-            {roles.length ? (held.length ? `Held now by ${listWords(held)}. ` : 'No agent holds it now. ') : ''}Only a person, or an agent with Admin, gives an agent {roles.length === 1 ? 'this role' : 'a role'}, on Team.
+            {roles.length && loaded ? (held.length ? `Held now by ${listWords(held)}. ` : 'No agent holds it now. ') : ''}Only a person, or an agent with Admin, gives an agent {roles.length === 1 ? 'this role' : 'a role'}, on Team.
           </span>
         </div>
       </div>
@@ -70,7 +72,7 @@ export function CoordinatorsForm(p: CoordinatorsFormProps) {
         </p>
       ))}
       <p className={m.line} data-testid="coord-admins">
-        <b>Agents with Admin</b> act as admins whatever this card says: {admins.length ? admins.map((h) => <span key={h} className={cx(m.tag, m.agent)}>{h}</span>) : 'none now'}. Admin is given and taken away on <Link to="/team">Team ↗</Link>
+        <b>Agents with Admin</b> act as admins whatever this card says: {!loaded ? '…' : admins.length ? admins.map((h) => <span key={h} className={cx(m.tag, m.agent)}>{h}</span>) : 'none now'}. Admin is given and taken away on <Link to="/team">Team ↗</Link>
       </p>
       {POWER_GROUPS.map((g) => (
         <div key={g.name} data-testid="coord-group">
