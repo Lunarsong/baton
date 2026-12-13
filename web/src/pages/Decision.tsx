@@ -383,7 +383,7 @@ function DecisionPageFor({ decisionKey: key }: { decisionKey: string }) {
 
       {/* No answer yet, or the card already quotes the one answer: no
           section that says nothing or says it twice (round 2, R2-59). */}
-      {!((d.answers ?? []).length === 0 && (d.state === 'open' || d.state === 'delegated')) && !(showCard && purpose === 'ratify' && (d.answers ?? []).length <= 1) && <Answers d={d} />}
+      {!((d.answers ?? []).length === 0 && (d.state === 'open' || d.state === 'delegated')) && !(showCard && purpose === 'ratify' && (d.answers ?? []).length <= 1) && <Answers d={d} mayOverride={!!actions?.override} />}
       {!showCard && <Request d={d} now={now} />}
       <Chain d={d} />
       <Facts d={d} now={now} kinds={kinds} />
@@ -404,7 +404,8 @@ export function cardPurpose(d: DecisionView | undefined, handle: string, roles: 
   return purposeOf({ state: d.state })
 }
 
-function Answers({ d }: { d: DecisionView }) {
+/** The answers; a coordinator's answer in force says the viewer may still override it, only to a viewer who may (the page's override action). */
+function Answers({ d, mayOverride }: { d: DecisionView; mayOverride: boolean }) {
   const answers = d.answers ?? []
   return (
     <section className={s.section} data-testid="decision-answers">
@@ -419,7 +420,7 @@ function Answers({ d }: { d: DecisionView }) {
             {/* The header's badge says it is in force; only its end is said here (R1-72). */}
             {d.effective_answer?.id === a.id && !d.in_force && <p className={s.partLabel}>No longer in force</p>}
             <AnswerQuote a={a} options={d.options} testid="answer" refs={d.refs} />
-            {a.coordinator && d.effective_answer?.id === a.id && d.in_force && (
+            {a.coordinator && mayOverride && d.effective_answer?.id === a.id && d.in_force && (
               <p className={s.muted} data-testid="answer-coord-line">
                 A coordinator answered in your place. You can still override it, with a reason.
               </p>
