@@ -921,7 +921,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List proposals: on the web those the caller may approve (an operator, every one) and the person's own focus changes, for a session its actor's and, for an agent at the arcs permission's edit and approve level, the focus changes and document edits it may approve; soonest expiry first; live workspaces' only, and with archived=true an operator's archived ones */
+        /** List proposals: on the web those the caller may approve (an operator, every one) and the person's own focus changes, for a session its actor's and, for an agent at the arcs permission's edit and approve level, the focus changes and document edits it may approve, and for a coordinator the proposals it may approve while the workspace's proposals power is on; soonest expiry first; live workspaces' only, and with archived=true an operator's archived ones */
         get: operations["proposal.list"];
         put?: never;
         post?: never;
@@ -938,7 +938,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read a proposal's card: what it does, its body as approval sends it, its hash and, for a config, a diff; on the web one the caller may approve, or the person's own focus change in any state */
+        /** Read a proposal's card: what it does, its body as approval sends it, its hash and, for a config, a diff; on the web one the caller may approve, or the person's own focus change in any state; for an agent its own, or one it may approve, as a coordinator too */
         get: operations["proposal.get"];
         put?: never;
         post?: never;
@@ -1730,7 +1730,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Move a ticket along a workflow edge, optionally with a summary edit in the same command, reporting every broken rule at once; human-only edges, and a person's approval of an arc's plan or acceptance of its outcome, need a web session; a move into a state that awaits a human opens an approval wait and the move out closes it; a move into a done or closed state closes its open questions (closed with the ticket, the waits on them closed too), cancels its other open waits, drops its open items and satisfies the waits on it; the reopen opens those questions and their waits again and restores those items. An agent proposes a move along a human-only edge with proposal.create, for a person to approve under Approve, and never asks for it in chat */
+        /** Move a ticket along a workflow edge, optionally with a summary edit in the same command, reporting every broken rule at once; human-only edges need a web session, or a coordinator whose power opens the move, and a person's approval of an arc's plan or acceptance of its outcome needs a web session; a move into a state that awaits a human opens an approval wait and the move out closes it; a move into a done or closed state closes its open questions (closed with the ticket, the waits on them closed too), cancels its other open waits, drops its open items and satisfies the waits on it; the reopen opens those questions and their waits again and restores those items. An agent proposes a move along a human-only edge with proposal.create, for a person to approve under Approve, and never asks for it in chat */
         post: operations["ticket.transition"];
         delete?: never;
         options?: never;
@@ -1902,7 +1902,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Move up to 50 arcs in one command, each as ticket.transition would move it alone, with its own version, guards and rules; the reply names each move refused with its reason and the rest apply, and when none applies it is refused whole. An agent proposes it with proposal.create where its moves are a person's, for a person at the arcs permission's edit level to approve on the web, leaving out any moves in skip */
+        /** Move up to 50 arcs in one command, each as ticket.transition would move it alone, with its own version, guards and rules; the reply names each move refused with its reason and the rest apply, and when none applies it is refused whole. An agent proposes it with proposal.create where its moves are a person's, for a person at the arcs permission's edit level to approve on the web, or a coordinator while the workspace's proposals power is on, leaving out any moves in skip */
         post: operations["arcs.move"];
         delete?: never;
         options?: never;
@@ -2384,7 +2384,7 @@ export interface paths {
         /** List a workspace's lint allow entries, with its ruleset version, paged, each row cut to 360 bytes */
         get: operations["lint_allow.list"];
         put?: never;
-        /** Let a pattern pass one lint rule in a workspace, never token-baton, with a reason; an agent may propose it, for a human to approve */
+        /** Let a pattern pass one lint rule in a workspace, never token-baton, with a reason: a person's, or an agent's holding Admin there; another agent may propose it, for either to approve */
         post: operations["lint_allow.add"];
         delete?: never;
         options?: never;
@@ -2593,7 +2593,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Propose an admin operation, or a move or change only a person may make, for a human to approve on the web, with the propose scope, or a focus change with the arcs permission at propose only or above in its place, exactly as proposed; it changes nothing else. An agent proposes here what only a person may do, never asking for it in chat; a person's web session proposes a focus change only */
+        /** Propose an admin operation, or a move or change only a person may make, with the propose scope, or a focus change with the arcs permission at propose only or above in its place; it changes nothing else. It is approved exactly as proposed: by a person on the web; by a coordinator while the workspace's proposals power is on, for a ticket or arcs move, an item edit, a document or the focus; and by an agent holding Admin there, for what an admin may do. An agent proposes here what only a person may do, never asking for it in chat; a person's web session proposes a focus change only */
         post: operations["proposal.create"];
         delete?: never;
         options?: never;
@@ -2730,7 +2730,7 @@ export interface paths {
         /** Read a template's active version whole, or the version named; a seed is version 0 */
         get: operations["template.get"];
         put?: never;
-        /** Write a template's next version, or a new template's first, optionally making it active; human-only, and an agent may propose it, for a human to approve */
+        /** Write a template's next version, or a new template's first, optionally making it active: a person's, or an agent's holding Admin there; another agent may propose it, for either to approve */
         post: operations["template.edit"];
         delete?: never;
         options?: never;
@@ -2781,7 +2781,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Propose a template's next version, as proposal.create of template.edit, for a human to approve on the web */
+        /** Propose a template's next version, as proposal.create of template.edit, for a person to approve on the web, or an agent holding Admin there */
         post: operations["template.propose"];
         delete?: never;
         options?: never;
@@ -13616,11 +13616,11 @@ export interface components {
             rows: components["schemas"]["SimilarRow"][] | null;
         };
         TicketTransitionBody: {
-            /** @description A human's recorded confirmation to move past open waits; a web session only */
+            /** @description A recorded confirmation to move past open waits: a person's in a web session, a coordinator's while the workspace's pass_waits power is on, or an Admin agent's */
             confirm_open_waits?: boolean;
-            /** @description A human's recorded confirmation to move without a review by someone else; a web session only; the card then says self-reviewed */
+            /** @description A recorded confirmation to move without a review by someone else: a person's in a web session, a coordinator's while the workspace's pass_review power is on, or an Admin agent's; the card then says self-reviewed */
             confirm_review?: boolean;
-            /** @description A human's recorded confirmation to move into a column at its WIP limit; a web session only */
+            /** @description A recorded confirmation to move into a column at its WIP limit: a person's in a web session, a coordinator's while the workspace's pass_wip power is on, or an Admin agent's */
             confirm_wip?: boolean;
             /**
              * Format: int64

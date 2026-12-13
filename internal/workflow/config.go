@@ -335,6 +335,11 @@ const (
 // no room for it within its 1 KB.
 const AgentsShapeGuide = "Moving a project from Idea to To shape (Shape this) is a person's move. Where a workspace's agents_may_shape is on, an agent whose connection holds the arcs permission at edit, or edit and approve, makes it with ticket.transition; otherwise propose it with proposal.create of ticket.transition, never asking for it in chat. An agent that files an idea it thinks worth shaping, and may not make the move, proposes Shape this, so a person who may shape it sees it. Several projects' moves go in one arcs.move, made or proposed alike, and a person may untick any of them when approving."
 
+// AgentsCoordinatorGuide is the guide's paragraph at /agents on what a
+// coordinator may do for people (design section 9), at most 700 bytes. It
+// names no power as always on, since each is a switch an admin sets.
+const AgentsCoordinatorGuide = "Where a workspace names you a coordinator, session.start's coordinating says coordinator: true and lists coordinator_powers: the acts kept for people that its admins let you do, such as drop, Won't fix, send back, approve, reopen, restore, answering decisions and questions, approving proposals and passing guards. Each act is recorded as yours, marked as a coordinator's, and shown to the people it was owed by, who may undo it. Whatever your powers, you never answer a decision you raised or ratify, and unless you hold Admin you never change config, members, connections or templates. Outside your powers, propose a person's move with proposal.create; never ask for it in chat."
+
 // ArcMoveNeedsEdit says a person makes the move of a ticket of type typ
 // from one state to another only at the arcs permission's edit level (arcs
 // plan, section 4; BAT-D41, BAT-D44): an arc's move along a human-only

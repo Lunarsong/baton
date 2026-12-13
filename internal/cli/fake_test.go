@@ -129,8 +129,15 @@ func (f *fakeServer) serve(w http.ResponseWriter, r *http.Request) {
 			rules = []api.SessionAgentRules{{Workspace: "PA", Rules: "- Ask with a question entry, never in a note.\n- Cite each picture in the decision.\n"},
 				{Workspace: "PB", Cut: true, Fix: "baton call config.get ws=PB gives its agent_rules whole"}}
 		}
+		// An agent acting in PA as coordinator gets coordinating's three
+		// shapes: a coordinator, an Admin only and both (design section 8).
+		var coord []api.SessionCoordinating
+		if kind == "agent_run" && in.ActingRoles["PA"] == "coordinator" {
+			coord = fakeCoordinating
+		}
 		writeJSON(w, 201, api.SessionStartOut{
-			AgentRules: rules, ArcGuide: map[bool]string{true: "- A plan is 3 to 8 outcome steps.\n"}[kind == "agent_run"],
+			Coordinating: coord,
+			AgentRules:   rules, ArcGuide: map[bool]string{true: "- A plan is 3 to 8 outcome steps.\n"}[kind == "agent_run"],
 			Session: api.SessionView{ID: id, Kind: kind, Actor: "impl-1",
 				HostLabel: in.HostLabel, HostLabelReported: reported, ActingRoles: in.ActingRoles, StartedAt: 1, ExpiresAt: 2},
 			SessionToken: token, EventSeq: int64(n),
