@@ -262,7 +262,7 @@ export function ArcOutsideNow({ t, ws, phase }: { t: T; ws: string; phase: ArcPh
 }
 
 /** A move's confirmation: what it does, a line each with its mark (an undo by default), and the closing line about people (plan-review.html's .what and .human). */
-type Open = { kind: 'approve' | 'back'; move: ArcMove; title: string; words: string[]; marks?: ReactNode[]; human?: string; ask?: string; note?: string; send: string; makeTickets?: boolean }
+export type Open = { kind: 'approve' | 'back'; move: ArcMove; title: string; words: string[]; marks?: ReactNode[]; human?: string; ask?: string; note?: string; send: string; makeTickets?: boolean }
 
 /**
  * Drop…'s dialog, opened by an idea's call or by a project's ⋯ menu in any
@@ -536,7 +536,7 @@ export function ArcCall({ t, ws, wf, canWrite, onMove, asks }: Props) {
   )
 }
 
-function MoveDialog({ t, open, place, onClose, onDone }: { t: T; open: Open; place: string | undefined; onClose: () => void; onDone: () => void }) {
+export function MoveDialog({ t, open, place, onClose, onDone }: { t: T; open: Open; place: string | undefined; onClose: () => void; onDone: () => void }) {
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>()
