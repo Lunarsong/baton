@@ -10,7 +10,8 @@ import { COORDINATOR_POWERS, type PowerGroup, type PowerKey } from './coordinato
 import { plural } from './format'
 import type { TeamRow } from './team'
 
-type Coordinators = NonNullable<Config['coordinators']>
+/** A workspace's coordinators setting, as config.get gives it. */
+export type Coordinators = NonNullable<Config['coordinators']>
 
 /** Each power's label and its one sentence, as the card shows them. */
 const POWER_TEXT: Readonly<Record<PowerKey, { label: string; text: string }>> = {
@@ -207,11 +208,9 @@ export function moveAddedWords(v: Violation): string {
 // Admin, read on the web from the config and member.list. The chip on an
 // act a coordinator did (the bell, Finished) comes from the server's own
 // mark on the act, never from here.
-/** A workspace's coordinators setting, as config.get gives it. */
-export type CoordSetting = NonNullable<Config['coordinators']>
 
 /** The config names the agent a coordinator: by its handle, or by a role it acts with there. */
-export function namedCoordinator(set: CoordSetting | undefined | null, handle: string, roles: readonly string[] | null | undefined): boolean {
+export function namedCoordinator(set: Coordinators | undefined | null, handle: string, roles: readonly string[] | null | undefined): boolean {
   if (!set) return false
   if ((set.agents ?? []).includes(handle)) return true
   const named = set.roles ?? []
@@ -224,7 +223,7 @@ export function namedCoordinator(set: CoordSetting | undefined | null, handle: s
  * membership's access is admin, BAT-D48 B) the amber one. A person gets
  * neither.
  */
-export function teamMarks(r: Pick<TeamRow, 'kind' | 'handle' | 'memberships'>, settingOf: (ws: string) => CoordSetting | undefined | null): { coordinator: boolean; admin: boolean } {
+export function teamMarks(r: Pick<TeamRow, 'kind' | 'handle' | 'memberships'>, settingOf: (ws: string) => Coordinators | undefined | null): { coordinator: boolean; admin: boolean } {
   if (r.kind !== 'agent') return { coordinator: false, admin: false }
   return {
     coordinator: r.memberships.some((m) => namedCoordinator(settingOf(m.ws), r.handle, m.member.roles)),
