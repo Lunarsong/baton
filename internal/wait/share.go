@@ -621,35 +621,9 @@ func approvalLeanApply(c *core.Cmd, b *api.ApprovalLeanBody, t *approvalTarget) 
 // move along an approving edge out of state to to, by someone whose only link
 // to the ticket's open approval wait is a weigh-in share.
 func (source) WeighInOnly(c *core.Cmd, ticketID, state, to string) (*problem.Problem, error) {
-	ws, err := list(c.Ctx, c.Q, "SELECT "+columns+from+" WHERE w.workspace_id = ? AND w.ticket_id = ? AND w.kind = ? AND w.state = 'open' AND w.target = ?",
-		c.WS, ticketID, KindApproval, state)
-	if err != nil || len(ws) == 0 {
+	w, n, only, err := approvalWeighIns(c.Ctx, c.Q, c.WS, ticketID, state, to)
+	if err != nil || !slices.ContainsFunc(only, func(m *member) bool { return m.ID == c.Actor.ID }) {
 		return nil, err
-	}
-	w := &ws[0]
-	cfg, err := configFor(c, ticketID)
-	if err != nil {
-		return nil, err
-	}
-	if !slices.ContainsFunc(cfg.ApprovingEdges(state), func(e workflow.Transition) bool { return e.To == to }) {
-		return nil, nil
-	}
-	n, err := approvalNamed(c.Ctx, c.Q, c.WS, w)
-	if err != nil || len(n.Shared) == 0 {
-		return nil, err
-	}
-	mems, err := loadMembers(c.Ctx, c.Q, c.WS)
-	if err != nil {
-		return nil, err
-	}
-	var me *member
-	for _, m := range mems {
-		if m.ID == c.Actor.ID {
-			me = m
-		}
-	}
-	if !approvalWeighInOnly(n, me) {
-		return nil, nil
 	}
 	who := problem.WhoCan{Actors: slices.Clone(n.By.Actors)}
 	for _, p := range owingParties(n) {
@@ -663,6 +637,52 @@ func (source) WeighInOnly(c *core.Cmd, ticketID, state, to string) (*problem.Pro
 		w.TicketKey, c.Actor.Handle, strings.Join(owingParties(n), ", ")), "Send approval.lean with approve or send_back and a line on why.")
 	p.WhoCan = &who
 	return p, nil
+}
+
+// WeighInOnlyActors are the actors WeighInOnly refuses a move along an
+// approving edge of ticketID out of state to to, read without a command:
+// needs.get's may_take leaves them out (ticket.CoordinatorApproveCheck).
+func (source) WeighInOnlyActors(ctx context.Context, q store.Queryer, ws int64, ticketID, state, to string) ([]string, error) {
+	_, _, only, err := approvalWeighIns(ctx, q, ws, ticketID, state, to)
+	var ids []string
+	for _, m := range only {
+		ids = append(ids, m.ID)
+	}
+	return ids, err
+}
+
+// approvalWeighIns reads ticketID's open approval wait out of state, when
+// to is along one of its approving edges, and the members who reach it
+// only through a weigh-in share (approvalWeighInOnly); none otherwise.
+func approvalWeighIns(ctx context.Context, q store.Queryer, ws int64, ticketID, state, to string) (*Wait, Named, []*member, error) {
+	waits, err := list(ctx, q, "SELECT "+columns+from+" WHERE w.workspace_id = ? AND w.ticket_id = ? AND w.kind = ? AND w.state = 'open' AND w.target = ?",
+		ws, ticketID, KindApproval, state)
+	if err != nil || len(waits) == 0 {
+		return nil, Named{}, nil, err
+	}
+	w := &waits[0]
+	cfg, err := configForTicket(ctx, q, ws, ticketID)
+	if err != nil {
+		return nil, Named{}, nil, err
+	}
+	if !slices.ContainsFunc(cfg.ApprovingEdges(state), func(e workflow.Transition) bool { return e.To == to }) {
+		return nil, Named{}, nil, nil
+	}
+	n, err := approvalNamed(ctx, q, ws, w)
+	if err != nil || len(n.Shared) == 0 {
+		return nil, Named{}, nil, err
+	}
+	mems, err := loadMembers(ctx, q, ws)
+	if err != nil {
+		return nil, Named{}, nil, err
+	}
+	var only []*member
+	for _, m := range mems {
+		if approvalWeighInOnly(n, m) {
+			only = append(only, m)
+		}
+	}
+	return w, n, only, nil
 }
 
 // sharesView is wait.get's shares of an approval wait.

@@ -89,6 +89,9 @@ type WaitFilters interface {
 // another.
 type ApprovalWeighIn interface {
 	WeighInOnly(c *core.Cmd, ticketID, state, to string) (*problem.Problem, error)
+	// WeighInOnlyActors are the actors WeighInOnly refuses that move,
+	// read without a command (CoordinatorApproveCheck).
+	WeighInOnlyActors(ctx context.Context, q store.Queryer, ws int64, ticketID, state, to string) ([]string, error)
 }
 
 // DecisionSource is how this package reads a ticket's decisions.

@@ -75,10 +75,17 @@ func coordinatorField(cfg *workflow.Config, tk *row, to, name string, opened boo
 // coordinatorPasses are the guards the caller, a coordinator, may confirm
 // past, each by its own power.
 func coordinatorPasses(c *core.Cmd, cfg *workflow.Config) []string {
+	return passesFor(c.Actor, c.WS, cfg)
+}
+
+// passesFor is coordinatorPasses for actor a in workspace ws, read without
+// a command (ApproveCheck's Admits): with coord_guard_record off, any one
+// pass power confirms past every guard.
+func passesFor(a *core.Actor, ws int64, cfg *workflow.Config) []string {
 	var out []string
 	any := false
 	for _, p := range []string{workflow.PowerPassWaits, workflow.PowerPassWIP, workflow.PowerPassReview} {
-		if c.MayActForPeople(cfg, p) {
+		if core.MayActFor(a, ws, cfg, p) {
 			out = append(out, p)
 			any = true
 		}
@@ -210,6 +217,9 @@ type ApproveCheck struct {
 	edge  workflow.Transition
 	power string
 	needs []string
+	// weighIn are the actors the approval asks only to weigh in, whom the
+	// move refuses 403 weigh_in_only (ApprovalWeighIn).
+	weighIn []string
 }
 
 // CoordinatorApproveCheck reads ticket key of workspace ws's approve for
@@ -265,6 +275,11 @@ func CoordinatorApproveCheck(ctx context.Context, q store.Queryer, ws int64, key
 	if slices.ContainsFunc(res.Violations, func(v problem.Violation) bool { return v.Code == problem.CodeReviewRequired }) {
 		k.needs = append(k.needs, workflow.PowerPassReview)
 	}
+	if wi, ok := Waits().(ApprovalWeighIn); ok {
+		if k.weighIn, err = wi.WeighInOnlyActors(ctx, q, ws, tk.ID, tk.State, fwd.To); err != nil {
+			return nil, err
+		}
+	}
 	return k, nil
 }
 
@@ -272,8 +287,9 @@ func CoordinatorApproveCheck(ctx context.Context, q store.Queryer, ws int64, key
 // people-only approve with its power on (coordinatorMoves), allowed_roles
 // holding a's role or else pass_roles on (coordinatorRoles), for an
 // approve out of review of a ticket a worked on own_work on
-// (coordinatorOwnWork), and each confirmation's power
-// (coordinatorConfirms).
+// (coordinatorOwnWork), each confirmation's power (coordinatorConfirms,
+// passesFor), and an approval that asks a more than to weigh in
+// (ApprovalWeighIn).
 func (k *ApproveCheck) Admits(ctx context.Context, q store.Queryer, a *core.Actor) (bool, error) {
 	if k == nil || a == nil || a.Kind != core.KindAgent {
 		return false, nil
@@ -286,10 +302,14 @@ func (k *ApproveCheck) Admits(ctx context.Context, q store.Queryer, a *core.Acto
 		!core.MayActFor(a, ws, cfg, workflow.PowerPassRoles) {
 		return false, nil
 	}
+	passes := passesFor(a, ws, cfg)
 	for _, p := range k.needs {
-		if !core.MayActFor(a, ws, cfg, p) {
+		if !slices.Contains(passes, p) {
 			return false, nil
 		}
+	}
+	if slices.Contains(k.weighIn, a.ID) {
+		return false, nil
 	}
 	if e.Guards.HumanOnly && k.power == workflow.PowerReviewMoves && !guardCoordOwnTicket.Off() && !core.MayActFor(a, ws, cfg, workflow.PowerOwnWork) {
 		worked, err := WorkedOn(ctx, q, ws, cfg, k.tk.ID, a.ID)
