@@ -13,7 +13,7 @@
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Page } from '@playwright/test'
-import { agentOn, want } from './support/api'
+import { agentOn, humanOn, want } from './support/api'
 import { config } from './support/approve'
 import { newArc } from './support/arcs'
 import { answer, claimMove, move, raise } from './support/decision'
@@ -31,7 +31,7 @@ async function picture(page: Page, name: string) {
   await page.screenshot({ path: join(dir, `${name}-${page.viewportSize()!.width}.png`), animations: 'disabled' })
 }
 
-test('a coordinator is marked where it may act and where it acted for people', async ({ lead, leadPage: page }) => {
+test('a coordinator is marked where it may act and where it acted for people', async ({ lead, leadPage: page, baton, context }) => {
   test.setTimeout(240_000)
   want(await lead.web.call('POST', '/v1/workspaces', { key: 'PA', name: 'Project A', admin: 'lead' }), 201, 'workspace.create PA')
   const impl = await agentOn(lead.web, 'PA', 'impl-1', 'box-a', 'implementer', ['read', 'write', 'decide'])
@@ -61,6 +61,17 @@ test('a coordinator is marked where it may act and where it acted for people', a
   await expect(ans.getByTestId('answer-coord')).toHaveText('coordinator')
   await expect(ans.getByTestId('answer-coord-line')).toContainText('A coordinator answered in your place')
   await picture(page, 'decision')
+  // A viewer the page offers no override sees the chip, never the line.
+  const vic = await humanOn(lead.web, 'PA', 'vic', 'viewer')
+  await context.clearCookies()
+  await context.addCookies([vic.browserCookie(baton.url)])
+  await page.goto(`/d/${asked.key}`)
+  await expect(ans.getByTestId('answer-coord')).toHaveText('coordinator')
+  await expect.soft(ans.getByTestId('answer-coord-line')).toHaveCount(0)
+  await context.clearCookies()
+  await context.addCookies([lead.web.browserCookie(baton.url)])
+  await page.goto(`/d/${asked.key}`)
+  await expect(ans.getByTestId('answer-coord-line')).toBeVisible()
   await page.getByTestId('bell').click()
   const row = page.getByTestId('bell-row').filter({ hasText: asked.key })
   await expect(row.getByTestId('coord-chip')).toHaveText('coordinator')
@@ -72,6 +83,12 @@ test('a coordinator is marked where it may act and where it acted for people', a
   // Team: the grey chip on its row.
   await page.goto('/team')
   await expect(page.getByRole('row').filter({ hasText: 'lead-coord' }).getByTestId('coord-chip')).toBeVisible()
+  // An agent holding Admin: the amber chip; a coordinator without Admin has none.
+  want(await lead.web.call('POST', '/v1/agents', { handle: 'ops-bot' }), 201, 'agent.create ops-bot')
+  want(await lead.web.call('POST', '/v1/workspaces/PA/members', { handle: 'ops-bot', access: 'admin', roles: ['planner'] }), 201, 'member.add ops-bot as admin')
+  await page.reload()
+  await expect.soft(page.getByRole('row').filter({ hasText: 'ops-bot' }).getByTestId('admin-chip')).toHaveText('Admin')
+  await expect(page.getByRole('row').filter({ hasText: 'lead-coord' }).getByTestId('admin-chip')).toHaveCount(0)
   await picture(page, 'team')
 
   // A project it dropped from Shaping: the band and its way back.
