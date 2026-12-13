@@ -32,3 +32,22 @@ func TestAgentsGuideSaysShape(t *testing.T) {
 		t.Errorf("the guide at /agents says Shape this %d times, want once: %q", n, workflow.AgentsShapeGuide)
 	}
 }
+
+// TestAgentsGuideSaysCoordinators: the guide at /agents says once, within
+// 700 bytes, where a coordinator reads its powers, that its acts are marked
+// and undoable, the fixed limits, and to propose outside its powers.
+func TestAgentsGuideSaysCoordinators(t *testing.T) {
+	g := workflow.AgentsCoordinatorGuide
+	text := agentsMarkdown("https://baton.example", &cliDir{none: "No builds."})
+	if n := strings.Count(text, g); n != 1 {
+		t.Errorf("the guide at /agents says the coordinator paragraph %d times, want once", n)
+	}
+	if len(g) > 700 {
+		t.Errorf("the coordinator paragraph is %d bytes, want at most 700", len(g))
+	}
+	for _, want := range []string{"coordinator: true", "coordinator_powers", "marked as a coordinator's", "who may undo it", "never answer a decision you raised or ratify", "unless you hold Admin", "proposal.create"} {
+		if !strings.Contains(g, want) {
+			t.Errorf("the coordinator paragraph does not say %q: %q", want, g)
+		}
+	}
+}

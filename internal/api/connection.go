@@ -10,6 +10,10 @@ const PeopleSeeProjects = workflow.PeopleSeeProjects
 // sentence on who makes a project's Shape this (BAT-D32).
 const AgentsShapeGuide = workflow.AgentsShapeGuide
 
+// AgentsCoordinatorGuide is workflow.AgentsCoordinatorGuide, the guide at
+// /agents's paragraph on what a coordinator may do for people.
+const AgentsCoordinatorGuide = workflow.AgentsCoordinatorGuide
+
 // Connections, enrolment, sessions and tokens (plan section 2, section 4). Each
 // of these locks the instance stream; those that end sessions also lock each
 // workspace in scope, by ascending id. An enrolment code travels as
