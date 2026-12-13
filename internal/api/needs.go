@@ -249,10 +249,14 @@ const CheckReply = "reply"
 // mentions the person (BAT-67), shown for ReplyDays (R254).
 const CheckMention = "mention"
 
-// CheckDoneForYou is an FYI row's source for an act a coordinator did for
-// people, "Done for you by coordinators" (design section 3): shown to the
-// workspace's admins and to the people the act was owed by, never counted.
-const CheckDoneForYou = "done_for_you"
+// FinishedByReview and FinishedByCoordinator are a Finished row's by
+// (BAT-D54 C): a ticket an independent review approved, or an act a
+// coordinator did in the caller's place, shown to the workspace's admins
+// and to the people the act was owed by.
+const (
+	FinishedByReview      = "review"
+	FinishedByCoordinator = "coordinator"
+)
 
 // ReplyDays is how far back FYI reads replies and mentions (D71; R241;
 // R254).
@@ -305,7 +309,7 @@ type CheckRow struct {
 	ID string `json:"id" doc:"The row's id, opaque: what read_marker.set takes to acknowledge through it, for a person on the web; an agent marks its FYI read with fyi.read and the workspace's head from heads" example:"e3.1203"`
 	At int64  `json:"at" doc:"When, in UTC milliseconds"`
 	// Source says what the row is.
-	Source    string `json:"source" enum:"default_applied,delegation_resolved,agent_answer,answered_for_you,human_only_refused,connection_mismatch,grant_used,pickup_refused,moot,superseded,overridden,stood,wait_satisfied,item_dropped,behind,claim_forced,claim_stranded,claim_stopped,stale,steps_without_tickets,merged,fixed_by,not_duplicate,reply,mention,done_for_you" example:"default_applied"`
+	Source    string `json:"source" enum:"default_applied,delegation_resolved,agent_answer,answered_for_you,human_only_refused,connection_mismatch,grant_used,pickup_refused,moot,superseded,overridden,stood,wait_satisfied,item_dropped,behind,claim_forced,claim_stranded,claim_stopped,stale,steps_without_tickets,merged,fixed_by,not_duplicate,reply,mention" example:"default_applied"`
 	Workspace string `json:"workspace,omitempty" example:"PA"`
 	Ticket    string `json:"ticket,omitempty" example:"PA-7"`
 	Object    string `json:"object,omitempty" doc:"The decision's key, the wait's or item's id, a reply's or mention's entry, or for fixed_by the fixed-by link, which link.remove takes to say it was not fixed" example:"PA-D7"`
@@ -447,22 +451,35 @@ type NeedsGetOut struct {
 	FinishedMore int           `json:"finished_more,omitempty" doc:"With section=finished: Finished rows beyond those given"`
 }
 
-// FinishedRow is one of Finished's rows (BAT-249): a ticket approved by
-// review whose approval was owed to the caller, while it stands on that
-// approval. Its id is the event that satisfied the approval wait, what
-// finished.dismiss takes.
+// FinishedRow is one of Finished's rows (BAT-249; BAT-D54 C): a ticket
+// approved by review whose approval was owed to the caller, while it
+// stands on that approval, or an act a coordinator did in the caller's
+// place (design section 3). Its id is the event that satisfied the
+// approval wait, or the coordinator's event: what finished.dismiss takes.
 type FinishedRow struct {
 	ID        string            `json:"id" doc:"The row's id, opaque: what finished.dismiss takes" example:"e3.1203"`
-	At        int64             `json:"at" doc:"When the review approved it"`
+	At        int64             `json:"at" doc:"When the review approved it, or the coordinator acted"`
+	By        string            `json:"by" enum:"review,coordinator" doc:"review: an independent review approved the ticket; coordinator: a coordinator acted in the caller's place, as actor, act and reason say"`
 	Workspace string            `json:"workspace" example:"PA"`
-	Ticket    string            `json:"ticket" example:"PA-7"`
-	Title     string            `json:"title"`
-	State     string            `json:"state" doc:"The ticket's state now"`
+	Ticket    string            `json:"ticket" doc:"The ticket, by key; on a coordinator's act on a decision or a proposal, the ticket it is on, or empty" example:"PA-7"`
+	Title     string            `json:"title" doc:"The ticket's title, or the decision's question"`
+	State     string            `json:"state" doc:"The ticket's state now, or the decision's"`
 	Version   int64             `json:"version" doc:"The ticket's version now, for a send back or a reopen"`
-	Review    string            `json:"review" doc:"The review entry that approved it" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
+	Review    string            `json:"review,omitempty" doc:"The review entry that approved it; absent on a coordinator's act" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
 	Reviewer  *ApprovalReviewer `json:"reviewer,omitempty" doc:"The review's author"`
-	SendBack  bool              `json:"send_back" doc:"The caller may send it back to review now, as ticket.get's approval says"`
-	Reopen    bool              `json:"reopen" doc:"The ticket is done: the caller may reopen it instead"`
+	SendBack  bool              `json:"send_back" doc:"The caller may send it back to review now, as ticket.get's approval says; false on a coordinator's act"`
+	Reopen    bool              `json:"reopen" doc:"The ticket is done: the caller may reopen it instead; false on a coordinator's act, whose undo says"`
+	// A coordinator's act (by coordinator) says who, what and why, and
+	// its own undo.
+	Actor     string `json:"actor,omitempty" doc:"On a coordinator's act: the coordinator, by handle" example:"lead-coord"`
+	Act       string `json:"act,omitempty" enum:"dropped,wont_fix,moved,proposal_approved,proposal_denied,answered,question_answered,wait_cancelled,wait_closed,claim_broken" doc:"On a coordinator's act: what it did"`
+	To        string `json:"to,omitempty" doc:"On a move (act moved, dropped or wont_fix): the state it moved the ticket to"`
+	Reason    string `json:"reason,omitempty" doc:"On a coordinator's act: its reason, or the option or text it answered with"`
+	What      string `json:"what,omitempty" doc:"On a coordinator's act: the act in one line, at most 140 characters, as lead-coord dropped PA-9: no budget"`
+	Object    string `json:"object,omitempty" doc:"On an act on a decision or a proposal: its key" example:"PA-D7"`
+	Read      string `json:"read,omitempty" enum:"ticket.get,decision.get,proposal.get" doc:"On a coordinator's act: the read that opens it"`
+	Undo      string `json:"undo,omitempty" enum:"restore,reopen,override,ticket" doc:"On a coordinator's act: its undo while what it did still stands: restore (a drop, the ticket still in that state; restore_to names where on an arc), reopen (a Won't fix, still there), override (an answer, the decision still answered); else ticket: open it, with no one-step undo"`
+	RestoreTo string `json:"restore_to,omitempty" doc:"With undo restore on an arc: where Restore takes it, ticket.get's restore_to" example:"shaping"`
 }
 
 // finished.dismiss

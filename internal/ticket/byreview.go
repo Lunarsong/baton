@@ -549,3 +549,35 @@ func FinishedOf(ctx context.Context, q store.Queryer, ws int64, a *core.Actor, t
 	return &api.FinishedRow{Workspace: sp.Key, Ticket: fmt.Sprintf("%s-%d", sp.Key, n), Title: title, State: state, Version: version,
 		Review: review, Reviewer: ap.Reviewer, SendBack: ap.SendBack, Reopen: st.Category == workflow.CategoryDone && a.Kind == core.KindHuman}, nil
 }
+
+// ActTicket is a ticket as a Finished row of a coordinator's act reads it
+// (BAT-D54 C): its key, title, state now and version, the category of
+// that state, and on an arc in a closed state where Restore takes it.
+type ActTicket struct {
+	Key, Title, State, Category, RestoreTo string
+	Version                                int64
+}
+
+// ActTicketOf reads ticket ticketID of workspace ws for a coordinator's
+// act's Finished row; nil when it is gone.
+func ActTicketOf(ctx context.Context, q store.Queryer, ws int64, ticketID string) (*ActTicket, error) {
+	sp, err := loadSpace(ctx, q, ws)
+	if err != nil {
+		return nil, err
+	}
+	r, err := scanRow(q.QueryRowContext(ctx, "SELECT "+rowColumns+" FROM ticket t WHERE t.workspace_id = ? AND t.id = ?", ws, ticketID))
+	if store.IsNoRows(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	sp.withArc(r.Type)
+	wc := sp.forType(r.Type)
+	back, err := restoreTo(ctx, q, ws, wc, r)
+	if err != nil {
+		return nil, err
+	}
+	st, _ := wc.StateByName(r.State)
+	return &ActTicket{Key: fmt.Sprintf("%s-%d", sp.Key, r.Number), Title: r.Title, State: r.State, Category: st.Category, RestoreTo: back, Version: r.Version}, nil
+}

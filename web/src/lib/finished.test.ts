@@ -3,7 +3,7 @@
 // never takes Finished's rows.
 import { describe, expect, it } from 'vitest'
 import { outcome } from './approveSelected'
-import { backResultLine, dayGroups, dismissBody, finishedIntro, moreLine, planBack, reopenMove, sendBackMove, type Move } from './finished'
+import { actLine, actUndo, backResultLine, dayGroups, dismissBody, filterOf, filterRows, finishedHref, finishedIntro, moreLine, pickedNote, planBack, reopenMove, rowHref, rowKey, sendBackMove, type Move } from './finished'
 import { breakdown, countText, partialCount } from './needs'
 
 const NOW = new Date(2026, 11, 2, 15, 0).getTime()
@@ -68,7 +68,7 @@ describe('Finished rows (BAT-249)', () => {
   })
 
   it('writes the intro and the footer', () => {
-    expect(finishedIntro(37)).toBe('Tickets an independent review approved for you, in every workspace where Approve by review is on. Newest first; 37 since you last looked. Not counted.')
+    expect(finishedIntro(37)).toBe('What agents finished for you: tickets an independent review approved, and what coordinators did in your place. Newest first; 37 since you last looked. Not counted.')
     expect(finishedIntro(undefined)).toMatch(/Newest first\. Not counted\.$/)
     expect(moreLine(27, 0)).toBe('27 more')
     expect(moreLine(0, 4)).toBe('4 past the newest ones listed; dismiss some to list them')
@@ -81,5 +81,45 @@ describe('the Dashboard count leaves Finished out (BAT-249)', () => {
     expect(countText(c as never)).toBe('3')
     expect(partialCount({ ...c, unread: ['finished'] } as never)).toBe(false)
     expect(breakdown(c as never)).not.toMatch(/finish/i)
+  })
+})
+
+describe("coordinators' acts in Finished (BAT-D54 C)", () => {
+  const review = { by: 'review' as const }
+  const drop = { by: 'coordinator' as const, act: 'dropped' as const, to: 'dropped', reason: 'no budget this quarter', undo: 'restore' as const, restore_to: 'shaping', ticket: 'PA-9' }
+  it('says what happened and why, by the act, not by parsing what', () => {
+    expect(actLine(review)).toBe('Approved by review')
+    expect(actLine(drop)).toBe('Dropped: no budget this quarter')
+    expect(actLine({ by: 'coordinator', act: 'wont_fix', to: 'wont-fix', reason: 'duplicate of PB-12' }, () => "Won't fix")).toBe("Moved to won't fix: duplicate of PB-12")
+    expect(actLine({ by: 'coordinator', act: 'answered', reason: 'Option B' })).toBe('Answered: Option B')
+    expect(actLine({ by: 'coordinator', act: 'wait_cancelled', reason: 'the vendor replied by mail' })).toBe('Cancelled a wait: the vendor replied by mail')
+    expect(actLine({ by: 'coordinator', act: 'claim_broken' })).toBe('Broke the claim')
+  })
+  it("offers the server's undo: Restore with restore_to, Reopen, Override, else Open", () => {
+    expect(actUndo(drop)).toEqual({ kind: 'restore', to: 'shaping' })
+    expect(actUndo({ undo: 'restore' })).toEqual({ kind: 'open' })
+    expect(actUndo({ undo: 'reopen' })).toEqual({ kind: 'reopen' })
+    expect(actUndo({ undo: 'override', object: 'PA-D7' })).toEqual({ kind: 'override' })
+    expect(actUndo({ undo: 'ticket' })).toEqual({ kind: 'open' })
+  })
+  it('filters All, Approved by review, By coordinators; the URL names the filter', () => {
+    const rows = [{ ...review, id: 'a' }, { ...drop, id: 'b' }]
+    expect(filterRows(rows, 'all').map((r) => r.id)).toEqual(['a', 'b'])
+    expect(filterRows(rows, 'review').map((r) => r.id)).toEqual(['a'])
+    expect(filterRows(rows, 'coordinators').map((r) => r.id)).toEqual(['b'])
+    expect(filterOf('coordinators')).toBe('coordinators')
+    expect(filterOf('nonsense')).toBe('all')
+    expect(finishedHref('coordinators')).toBe('/?view=finished&by=coordinators')
+    expect(finishedHref('all', 'PA')).toBe('/?view=finished&ws=PA')
+  })
+  it('a decision row keys and links by the decision', () => {
+    const d = { ticket: '', object: 'PA-D7', read: 'decision.get' as const }
+    expect(rowKey(d)).toBe('PA-D7')
+    expect(rowHref(d)).toBe('/d/PA-D7')
+    expect(rowHref({ ticket: 'PA-9', read: 'ticket.get' })).toBe('/t/PA-9')
+  })
+  it('says Send back takes approved tickets only when acts are picked', () => {
+    expect(pickedNote([review])).toBeUndefined()
+    expect(pickedNote([review, drop, drop])).toBe('Send back moves approved tickets only: 1 of the 3 picked. A coordinator’s act has its own undo on its row.')
   })
 })

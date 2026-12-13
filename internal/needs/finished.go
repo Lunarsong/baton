@@ -2,8 +2,10 @@ package needs
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 
 	"baton/internal/api"
 	"baton/internal/core"
@@ -21,11 +23,13 @@ var (
 		"Finished lists a row its person dismissed")
 )
 
-// Finished (BAT-249) is what agents finished for a person that the person
-// may want to look at: the tickets approved by review whose approval was
-// owed to them, in the last 30 days, while each stands on that approval,
-// less the rows they dismissed. A row's id is the event that satisfied
-// the approval wait, e<workspace>.<seq>. An agent has none.
+// Finished (BAT-249; BAT-D54 C) is what agents finished for a person
+// that the person may want to look at, in the last 30 days, less the rows
+// they dismissed: the tickets approved by review whose approval was owed
+// to them, while each stands on that approval, and the acts coordinators
+// did in their place (actsFor). A row's id is its event, e<workspace>.<seq>:
+// the one that satisfied the approval wait, or the coordinator's. An agent
+// has none.
 func finishedRows(ctx context.Context, q store.Queryer, a *core.Actor, spaces []space, now int64) ([]api.FinishedRow, error) {
 	if a.Kind != core.KindHuman {
 		return nil, nil
@@ -55,8 +59,24 @@ func finishedRows(ctx context.Context, q store.Queryer, a *core.Actor, spaces []
 		if r == nil {
 			continue
 		}
-		r.ID, r.At = id, f.At
+		r.ID, r.At, r.By = id, f.At, api.FinishedByReview
 		out = append(out, *r)
+	}
+	acts, err := actsFor(ctx, q, a, spaces, now-checkDays.Milliseconds())
+	if err != nil {
+		return nil, err
+	}
+	for _, y := range acts {
+		id := fmt.Sprintf("e%d.%d", y.s.id, y.a.seq)
+		if read[id] && !guardFinishedDismissed.Off() {
+			continue
+		}
+		r, err := actRow(ctx, q, y)
+		if err != nil {
+			return nil, err
+		}
+		r.ID = id
+		out = append(out, r)
 	}
 	slices.SortStableFunc(out, func(x, y api.FinishedRow) int {
 		if x.At != y.At {
@@ -65,6 +85,53 @@ func finishedRows(ctx context.Context, q store.Queryer, a *core.Actor, spaces []
 		return 0
 	})
 	return out, nil
+}
+
+// actRow is Finished's row of act y a coordinator did for its reader
+// (BAT-D54 C): who, what and why, the ticket or the decision as it stands
+// now, and the act's undo while what it did still stands, else ticket.
+func actRow(ctx context.Context, q store.Queryer, y youAct) (api.FinishedRow, error) {
+	a := y.a
+	r := api.FinishedRow{At: a.at, By: api.FinishedByCoordinator, Workspace: y.s.key, Ticket: a.ticket, Actor: a.actor,
+		Act: a.act, To: a.to, Reason: a.reason, What: a.what, Undo: a.undo, Read: "ticket.get"}
+	switch {
+	case a.typ == "decision.answered":
+		r.Object, r.Read = a.key, "decision.get"
+		_, num, _ := core.SplitDecisionKey(a.key)
+		err := q.QueryRowContext(ctx, "SELECT question, state FROM decision WHERE workspace_id = ? AND number = ?", y.s.id, num).Scan(&r.Title, &r.State)
+		if err != nil && !store.IsNoRows(err) {
+			return r, errorf("finished: "+a.key, err)
+		}
+		if r.State != "answered" {
+			r.Undo = "ticket"
+		}
+		return r, nil
+	case strings.HasPrefix(a.typ, "proposal."):
+		r.Object, r.Read = a.key, "proposal.get"
+	}
+	var ids []string
+	if err := json.Unmarshal([]byte(a.ticketIDs), &ids); err != nil {
+		return r, errorf("finished: act", err)
+	}
+	var t *ticket.ActTicket
+	if len(ids) > 0 {
+		var err error
+		if t, err = ticket.ActTicketOf(ctx, q, y.s.id, ids[0]); err != nil {
+			return r, err
+		}
+	}
+	if t != nil {
+		r.Ticket, r.Title, r.State, r.Version = t.Key, t.Title, t.State, t.Version
+	}
+	// Restore and Reopen undo a move that still stands: the ticket is
+	// still where the coordinator put it.
+	if (r.Undo == "restore" || r.Undo == "reopen") && (t == nil || t.State != a.to) {
+		r.Undo = "ticket"
+	}
+	if r.Undo == "restore" {
+		r.RestoreTo = t.RestoreTo
+	}
+	return r, nil
 }
 
 // dismissed are the rows person actor dismissed, by id.

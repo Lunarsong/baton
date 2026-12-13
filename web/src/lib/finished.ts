@@ -1,6 +1,7 @@
-// Finished (BAT-249): the Dashboard's tab of tickets an independent review
-// approved for the viewer under Approve by review, newest first, grouped
-// by day. It is never counted in the Dashboard's count; its tab shows the
+// Finished (BAT-249; BAT-D54 C): the Dashboard's tab of tickets an
+// independent review approved for the viewer under Approve by review, and
+// of acts coordinators did in the viewer's place, newest first, grouped
+// by day, with a filter (All, Approved by review, By coordinators). It is never counted in the Dashboard's count; its tab shows the
 // rows not dismissed. Dismiss marks rows read for the viewer alone; Send
 // back moves each approved ticket back to review with one reason, each
 // its own move through ticket.transition_many, like Approve selected; a
@@ -22,7 +23,7 @@ export interface Move {
 
 /** The intro under the tabs: what the tab lists, how many are not dismissed, and that it is not counted. */
 export function finishedIntro(unread: number | undefined): string {
-  const head = 'Tickets an independent review approved for you, in every workspace where Approve by review is on.'
+  const head = 'What agents finished for you: tickets an independent review approved, and what coordinators did in your place.'
   return unread === undefined ? `${head} Newest first. Not counted.` : `${head} Newest first; ${unread} since you last looked. Not counted.`
 }
 
@@ -103,4 +104,79 @@ export function moreLine(folded: number, beyond: number): string {
   if (folded > 0) parts.push(`${folded} more`)
   if (beyond > 0) parts.push(`${beyond} past the newest ${folded > 0 ? 'rows read' : 'ones listed'}; dismiss some to list them`)
   return parts.join(' · ')
+}
+
+/** Finished's filter (BAT-D54 C): every row, the tickets approved by review, or the acts coordinators did for the viewer. */
+export type FinishedFilter = 'all' | 'review' | 'coordinators'
+
+/** The filter a URL's by= names: /?view=finished&by=coordinators opens on By coordinators. */
+export function filterOf(by: string | null | undefined): FinishedFilter {
+  return by === 'review' || by === 'coordinators' ? by : 'all'
+}
+
+/** The Dashboard's Finished with a filter, as a link: Config's "Done for you" foot links the By coordinators one. */
+export function finishedHref(f: FinishedFilter, ws?: string | null): string {
+  const p = new URLSearchParams({ view: 'finished' })
+  if (f !== 'all') p.set('by', f)
+  if (ws) p.set('ws', ws)
+  return `/?${p}`
+}
+
+/** Whether a row is a coordinator's act rather than a review's approval. */
+export const byCoordinator = (r: Pick<FinishedRow, 'by'>) => r.by === 'coordinator'
+
+/** The rows a filter keeps, in their order. */
+export function filterRows<R extends Pick<FinishedRow, 'by'>>(rows: readonly R[], f: FinishedFilter): R[] {
+  return f === 'all' ? [...rows] : rows.filter((r) => byCoordinator(r) === (f === 'coordinators'))
+}
+
+/** A row's key, what it links and names: its ticket, or the decision or proposal it is on. */
+export function rowKey(r: Pick<FinishedRow, 'ticket' | 'object' | 'read'>): string {
+  return (r.read === 'decision.get' && r.object) || r.ticket || r.object || ''
+}
+
+/** Where a row opens: a decision's page, else its ticket's. */
+export function rowHref(r: Pick<FinishedRow, 'ticket' | 'object' | 'read'>): string {
+  return r.read === 'decision.get' && r.object ? `/d/${r.object}` : `/t/${r.ticket || r.object}`
+}
+
+/**
+ * What happened, and why (BAT-D54 C's row): "Approved by review", or a
+ * coordinator's act in words, its reason after a colon, as "Dropped: no
+ * budget this quarter". label names a state.
+ */
+export function actLine(r: Pick<FinishedRow, 'by' | 'act' | 'to' | 'reason' | 'object'>, label: (state: string) => string = (s) => s): string {
+  if (!byCoordinator(r)) return 'Approved by review'
+  const to = (r.to && label(r.to).toLowerCase()) || 'another state'
+  const what: Record<string, string> = {
+    dropped: 'Dropped',
+    wont_fix: `Moved to ${to}`,
+    moved: `Moved to ${to}`,
+    proposal_approved: `Approved ${r.object ?? 'a proposal'}`,
+    proposal_denied: `Denied ${r.object ?? 'a proposal'}`,
+    answered: 'Answered',
+    question_answered: 'Answered a question',
+    wait_cancelled: 'Cancelled a wait',
+    wait_closed: 'Closed a wait',
+    claim_broken: 'Broke the claim',
+  }
+  const head = what[r.act ?? ''] ?? 'Acted for you'
+  return r.reason ? `${head}: ${r.reason}` : head
+}
+
+/** A coordinator's row's own undo, as the server offers it: Restore, Reopen, Override, or Open with none. */
+export type ActUndo = { kind: 'restore'; to: string } | { kind: 'reopen' } | { kind: 'override' } | { kind: 'open' }
+
+export function actUndo(r: Pick<FinishedRow, 'undo' | 'restore_to' | 'object'>): ActUndo {
+  if (r.undo === 'restore' && r.restore_to) return { kind: 'restore', to: r.restore_to }
+  if (r.undo === 'reopen') return { kind: 'reopen' }
+  if (r.undo === 'override' && r.object) return { kind: 'override' }
+  return { kind: 'open' }
+}
+
+/** The bar's note when coordinators' acts are among the rows picked: Send back takes the approved tickets alone. */
+export function pickedNote(picked: readonly Pick<FinishedRow, 'by'>[]): string | undefined {
+  const acts = picked.filter(byCoordinator).length
+  if (acts === 0) return undefined
+  return `Send back moves approved tickets only: ${picked.length - acts} of the ${picked.length} picked. A coordinator’s act has its own undo on its row.`
 }

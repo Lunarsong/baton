@@ -4330,7 +4330,7 @@ export interface components {
              * @example default_applied
              * @enum {string}
              */
-            source: "default_applied" | "delegation_resolved" | "agent_answer" | "answered_for_you" | "human_only_refused" | "connection_mismatch" | "grant_used" | "pickup_refused" | "moot" | "superseded" | "overridden" | "stood" | "wait_satisfied" | "item_dropped" | "behind" | "claim_forced" | "claim_stranded" | "claim_stopped" | "stale" | "steps_without_tickets" | "merged" | "fixed_by" | "not_duplicate" | "reply" | "mention" | "done_for_you";
+            source: "default_applied" | "delegation_resolved" | "agent_answer" | "answered_for_you" | "human_only_refused" | "connection_mismatch" | "grant_used" | "pickup_refused" | "moot" | "superseded" | "overridden" | "stood" | "wait_satisfied" | "item_dropped" | "behind" | "claim_forced" | "claim_stranded" | "claim_stopped" | "stale" | "steps_without_tickets" | "merged" | "fixed_by" | "not_duplicate" | "reply" | "mention";
             /**
              * Format: int64
              * @description For stale: how long, in seconds, the ticket has stood unchanged, the workspace's stale_active_s; for behind: how long, in seconds, it has been behind
@@ -8353,36 +8353,81 @@ export interface components {
         };
         FinishedRow: {
             /**
+             * @description On a coordinator's act: what it did
+             * @enum {string}
+             */
+            act?: "dropped" | "wont_fix" | "moved" | "proposal_approved" | "proposal_denied" | "answered" | "question_answered" | "wait_cancelled" | "wait_closed" | "claim_broken";
+            /**
+             * @description On a coordinator's act: the coordinator, by handle
+             * @example lead-coord
+             */
+            actor?: string;
+            /**
              * Format: int64
-             * @description When the review approved it
+             * @description When the review approved it, or the coordinator acted
              */
             at: number;
+            /**
+             * @description review: an independent review approved the ticket; coordinator: a coordinator acted in the caller's place, as actor, act and reason say
+             * @enum {string}
+             */
+            by: "review" | "coordinator";
             /**
              * @description The row's id, opaque: what finished.dismiss takes
              * @example e3.1203
              */
             id: string;
-            /** @description The ticket is done: the caller may reopen it instead */
+            /**
+             * @description On an act on a decision or a proposal: its key
+             * @example PA-D7
+             */
+            object?: string;
+            /**
+             * @description On a coordinator's act: the read that opens it
+             * @enum {string}
+             */
+            read?: "ticket.get" | "decision.get" | "proposal.get";
+            /** @description On a coordinator's act: its reason, or the option or text it answered with */
+            reason?: string;
+            /** @description The ticket is done: the caller may reopen it instead; false on a coordinator's act, whose undo says */
             reopen: boolean;
             /**
-             * @description The review entry that approved it
+             * @description With undo restore on an arc: where Restore takes it, ticket.get's restore_to
+             * @example shaping
+             */
+            restore_to?: string;
+            /**
+             * @description The review entry that approved it; absent on a coordinator's act
              * @example e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y
              */
-            review: string;
+            review?: string;
             /** @description The review's author */
             reviewer?: components["schemas"]["ApprovalReviewer"];
-            /** @description The caller may send it back to review now, as ticket.get's approval says */
+            /** @description The caller may send it back to review now, as ticket.get's approval says; false on a coordinator's act */
             send_back: boolean;
-            /** @description The ticket's state now */
+            /** @description The ticket's state now, or the decision's */
             state: string;
-            /** @example PA-7 */
+            /**
+             * @description The ticket, by key; on a coordinator's act on a decision or a proposal, the ticket it is on, or empty
+             * @example PA-7
+             */
             ticket: string;
+            /** @description The ticket's title, or the decision's question */
             title: string;
+            /** @description On a move (act moved, dropped or wont_fix): the state it moved the ticket to */
+            to?: string;
+            /**
+             * @description On a coordinator's act: its undo while what it did still stands: restore (a drop, the ticket still in that state; restore_to names where on an arc), reopen (a Won't fix, still there), override (an answer, the decision still answered); else ticket: open it, with no one-step undo
+             * @enum {string}
+             */
+            undo?: "restore" | "reopen" | "override" | "ticket";
             /**
              * Format: int64
              * @description The ticket's version now, for a send back or a reopen
              */
             version: number;
+            /** @description On a coordinator's act: the act in one line, at most 140 characters, as lead-coord dropped PA-9: no budget */
+            what?: string;
             /** @example PA */
             workspace: string;
         };
