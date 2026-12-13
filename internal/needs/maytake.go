@@ -17,8 +17,9 @@ import (
 // it too for people, by handle (BAT-D55 A; the 13 Dec ruling 3): each of
 // its workspace's coordinator agents (decision.CoordinatorAgents), judged
 // by the read its act's own check makes: decision.CoordinatorOwed,
-// ticket.CoordinatorMayApprove and proposal.CoordinatorOwed, as the agent
-// would act with each role it holds. An agent's rows get none, nor a
+// ticket.CoordinatorApproveCheck (read once per approval) and
+// proposal.CoordinatorOwed, as the agent would act with each role it
+// holds. An agent's rows get none, nor a
 // workspace with no coordinator agent.
 func mayTake(ctx context.Context, q store.Queryer, a *core.Actor, spaces []space, rows []api.OwedRow, now int64) error {
 	if a.Kind != core.KindHuman {
@@ -46,6 +47,16 @@ func mayTake(ctx context.Context, q store.Queryer, a *core.Actor, spaces []space
 		kinds := map[string]bool{}
 		for _, i := range idx {
 			kinds[rows[i].Kind] = true
+		}
+		checks := map[int]*ticket.ApproveCheck{}
+		for _, i := range idx {
+			if rows[i].Kind == "approval" {
+				k, err := ticket.CoordinatorApproveCheck(ctx, q, ws, rows[i].Ticket)
+				if err != nil {
+					return err
+				}
+				checks[i] = k
+			}
 		}
 		takes := map[string][]string{}
 		add := func(k, handle string) {
@@ -76,7 +87,7 @@ func mayTake(ctx context.Context, q store.Queryer, a *core.Actor, spaces []space
 				if rows[i].Kind != "approval" {
 					continue
 				}
-				ok, err := ticket.CoordinatorMayApprove(ctx, q, ag, ws, rows[i].Ticket)
+				ok, err := checks[i].Admits(ctx, q, ag)
 				if err != nil {
 					return err
 				}

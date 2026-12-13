@@ -3,6 +3,7 @@ package ticket
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 
@@ -183,67 +184,118 @@ func WorkedOn(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Conf
 }
 
 // CoordinatorMayApprove says agent a would approve ticket key of workspace
-// ws for people, read without recording, as the move's Authorize judges a
-// coordinator: an approving edge out of the ticket's state (the edges
-// ApprovalOwedBy reads) that, if people-only, has its power on
-// (coordinatorMoves), whose allowed_roles hold a's role or else pass_roles
-// is on (coordinatorRoles), and, for an approve out of review of a ticket
-// a worked on, own_work on (coordinatorOwnWork). An arc's approval is no
-// coordinator's here: it needs the arcs permission a token holds, and
-// approvalForward refuses its approve. A ticket not there is none.
+// ws for people, read without recording: CoordinatorApproveCheck's
+// Admits. A ticket not there is none.
 func CoordinatorMayApprove(ctx context.Context, q store.Queryer, a *core.Actor, ws int64, key string) (bool, error) {
-	_, number, ok := core.SplitTicketKey(key)
-	if !ok || a == nil || a.Kind != core.KindAgent {
+	if a == nil || a.Kind != core.KindAgent {
 		return false, nil
+	}
+	k, err := CoordinatorApproveCheck(ctx, q, ws, key)
+	if err != nil || k == nil {
+		return false, err
+	}
+	return k.Admits(ctx, q, a)
+}
+
+// ApproveCheck is a ticket's approve as the move's Authorize judges a
+// coordinator's, read once for every coordinator: the forward move
+// ForwardApproval names (a send back is not an approve), its power, and
+// the powers its confirmations need now: pass_waits past open waits that
+// stop it, pass_wip into a column at its limit, pass_review without a
+// review by someone else, as Evaluate refuses each.
+type ApproveCheck struct {
+	ws    int64
+	cfg   *workflow.Config
+	tk    *row
+	edge  workflow.Transition
+	power string
+	needs []string
+}
+
+// CoordinatorApproveCheck reads ticket key of workspace ws's approve for
+// Admits; nil when no coordinator's approve could commit: a ticket not
+// there, a state with no forward move, an arc (its approve needs the arcs
+// permission a token holds, and approvalForward refuses a coordinator's),
+// or facts it cannot read for want of a source.
+func CoordinatorApproveCheck(ctx context.Context, q store.Queryer, ws int64, key string) (*ApproveCheck, error) {
+	_, number, ok := core.SplitTicketKey(key)
+	if !ok {
+		return nil, nil
 	}
 	sp, err := loadSpace(ctx, q, ws)
 	if err != nil {
-		return false, err
+		return nil, err
 	}
 	tk, err := scanRow(q.QueryRowContext(ctx, "SELECT "+rowColumns+" FROM ticket t WHERE t.workspace_id = ? AND t.number = ?", ws, number))
 	if store.IsNoRows(err) {
-		return false, nil
+		return nil, nil
 	}
 	if err != nil {
-		return false, err
+		return nil, err
 	}
 	sp.withArc(tk.Type)
 	cfg := &sp.Config
 	if tk.Type == cfg.ArcType() {
-		return false, nil
+		return nil, nil
 	}
 	wc := sp.forType(tk.Type)
-	edges := wc.ApprovingEdges(tk.State)
-	if fwd, ok := wc.ForwardApproval(tk.State); ok && wc.AwaitsHuman(tk.State) &&
-		!slices.ContainsFunc(edges, func(e workflow.Transition) bool { return e.To == fwd.To }) {
-		edges = append(edges, fwd)
+	fwd, ok := wc.ForwardApproval(tk.State)
+	if !ok {
+		return nil, nil
 	}
-	worked := -1
-	for _, e := range edges {
-		power := workflow.EdgePower(wc.Workflow, tk.State, e.To)
-		if e.Guards.HumanOnly && !core.MayActFor(a, ws, cfg, power) {
-			continue
-		}
-		if len(e.Guards.AllowedRoles) > 0 && !slices.Contains(e.Guards.AllowedRoles, a.Roles[ws]) && !guardAllowedRoles.Off() &&
-			!core.MayActFor(a, ws, cfg, workflow.PowerPassRoles) {
-			continue
-		}
-		if e.Guards.HumanOnly && power == workflow.PowerReviewMoves && !guardCoordOwnTicket.Off() && !core.MayActFor(a, ws, cfg, workflow.PowerOwnWork) {
-			if worked < 0 {
-				w, err := WorkedOn(ctx, q, ws, cfg, tk.ID, a.ID)
-				if err != nil {
-					return false, err
-				}
-				worked = 0
-				if w {
-					worked = 1
-				}
-			}
-			if worked == 1 {
-				continue
-			}
-		}
-		return true, nil
+	sum, err := loadSummary(ctx, q, ws, tk.ID)
+	if err != nil {
+		return nil, err
 	}
-	return false, nil
+	f, _, err := facts(ctx, q, ws, cfg, tk, sum)
+	if errors.Is(err, errNoEntrySource) || errors.Is(err, errNoWaitSource) || errors.Is(err, errNoItemSource) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	res := workflow.Evaluate(*cfg, evalTicketWith(sp.Key, tk, sum), workflow.Move{To: fwd.To}, workflow.Mover{Kind: core.KindAgent}, f)
+	k := &ApproveCheck{ws: ws, cfg: cfg, tk: tk, edge: fwd, power: workflow.EdgePower(wc.Workflow, tk.State, fwd.To)}
+	if len(res.Blocked) > 0 {
+		k.needs = append(k.needs, workflow.PowerPassWaits)
+	}
+	if res.WIP != nil {
+		k.needs = append(k.needs, workflow.PowerPassWIP)
+	}
+	if slices.ContainsFunc(res.Violations, func(v problem.Violation) bool { return v.Code == problem.CodeReviewRequired }) {
+		k.needs = append(k.needs, workflow.PowerPassReview)
+	}
+	return k, nil
+}
+
+// Admits says agent a's approve would pass the move's Authorize: a
+// people-only approve with its power on (coordinatorMoves), allowed_roles
+// holding a's role or else pass_roles on (coordinatorRoles), for an
+// approve out of review of a ticket a worked on own_work on
+// (coordinatorOwnWork), and each confirmation's power
+// (coordinatorConfirms).
+func (k *ApproveCheck) Admits(ctx context.Context, q store.Queryer, a *core.Actor) (bool, error) {
+	if k == nil || a == nil || a.Kind != core.KindAgent {
+		return false, nil
+	}
+	e, ws, cfg := k.edge, k.ws, k.cfg
+	if e.Guards.HumanOnly && !core.MayActFor(a, ws, cfg, k.power) {
+		return false, nil
+	}
+	if len(e.Guards.AllowedRoles) > 0 && !slices.Contains(e.Guards.AllowedRoles, a.Roles[ws]) && !guardAllowedRoles.Off() &&
+		!core.MayActFor(a, ws, cfg, workflow.PowerPassRoles) {
+		return false, nil
+	}
+	for _, p := range k.needs {
+		if !core.MayActFor(a, ws, cfg, p) {
+			return false, nil
+		}
+	}
+	if e.Guards.HumanOnly && k.power == workflow.PowerReviewMoves && !guardCoordOwnTicket.Off() && !core.MayActFor(a, ws, cfg, workflow.PowerOwnWork) {
+		worked, err := WorkedOn(ctx, q, ws, cfg, k.tk.ID, a.ID)
+		if err != nil || worked {
+			return false, err
+		}
+	}
+	return true, nil
 }
