@@ -10,7 +10,7 @@ import (
 	"baton/internal/testenv"
 )
 
-// rowsOn is c's Done for you rows on ticket key.
+// rowsOn is c's Finished rows on ticket key.
 func rowsOn(t *testing.T, c *apitest.Client, key string) []api.FinishedRow {
 	t.Helper()
 	rows, _ := doneRows(t, c)
@@ -53,10 +53,10 @@ func TestDoneForYouAnyHuman(t *testing.T) {
 		lc.Call("wait.cancel", apitest.P{"key": tk, "id": added.Wait.ID}, body{"idempotency_key": w.key("cancel"),
 			"expected_version": got.Wait.Version, "reason": "Nobody owes it now."}).WantSuccess(t)
 		if rows := rowsOn(t, w.lead, tk); len(rows) != 1 {
-			t.Fatalf("lead, an admin, sees Done for you %+v on %s, want the cancel once", rows, tk)
+			t.Fatalf("lead, an admin, sees Finished %+v on %s, want the cancel once", rows, tk)
 		}
 		if rows := rowsOn(t, ann, tk); len(rows) != 0 {
-			t.Fatalf("ann, a member, sees Done for you %+v for a wait owed by any person", rows)
+			t.Fatalf("ann, a member, sees Finished %+v for a wait owed by any person", rows)
 		}
 		for _, n := range notifications(t, ann).Notifications {
 			if n.Kind == "coordinator_acted" {
@@ -68,7 +68,7 @@ func TestDoneForYouAnyHuman(t *testing.T) {
 
 // TestDoneForYouHolder (the 02 Dec ruling, part 4): the holder of a claim
 // a coordinator breaks was owed it: pat, no admin and no assignee, sees the
-// break in Done for you.
+// break in Finished.
 func TestDoneForYouHolder(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := newWorld(t, engine)
@@ -89,7 +89,7 @@ func TestDoneForYouHolder(t *testing.T) {
 		lc.Call("claim.break", apitest.P{"key": tk}, body{"expected_claim_id": held.Claim, "expected_claim_version": held.Version,
 			"reason": "Stopped for now."}).WantSuccess(t)
 		if rows := rowsOn(t, w.pat, tk); len(rows) != 1 || rows[0].Actor != "lead-coord" {
-			t.Fatalf("pat, the holder, sees Done for you %+v on %s, want lead-coord's break once", rows, tk)
+			t.Fatalf("pat, the holder, sees Finished %+v on %s, want lead-coord's break once", rows, tk)
 		}
 	})
 }

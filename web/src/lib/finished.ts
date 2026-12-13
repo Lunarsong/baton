@@ -140,20 +140,47 @@ export function rowHref(r: Pick<FinishedRow, 'ticket' | 'object' | 'read'>): str
   return r.read === 'decision.get' && r.object ? `/d/${r.object}` : `/t/${r.ticket || r.object}`
 }
 
+/** Each guard a move passed, as Finished's line names it after "past". */
+const PASSED: Record<string, string> = {
+  full_column: 'the full column',
+  open_waits: 'open waits',
+  review: 'the review by someone else',
+}
+
+/** "the full column", "the full column and open waits". */
+function passedWords(passed: readonly string[] | null | undefined): string {
+  const xs = (passed ?? []).map((p) => PASSED[p] ?? p)
+  return xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : (xs[0] ?? '')
+}
+
+/**
+ * A state's label as it reads mid-sentence or on a chip: its first letter
+ * lowered when the next is lower case ("Won't fix" reads "won't fix"),
+ * an acronym kept ("QA review" stays).
+ */
+export function midSentence(label: string): string {
+  return /^[A-Z][a-z']/.test(label) ? label.charAt(0).toLowerCase() + label.slice(1) : label
+}
+
 /**
  * What happened, and why (BAT-D54 C's row): "Approved by review", or a
  * coordinator's act in words, its reason after a colon, as "Dropped: no
- * budget this quarter". label names a state.
+ * budget this quarter". A move past a guard names it ("Moved to in
+ * progress past the full column"); an approved proposal names the move it
+ * made ("Approved PA-P1, moving PA-9 to won't fix"). label names a state.
  */
-export function actLine(r: Pick<FinishedRow, 'by' | 'act' | 'to' | 'reason' | 'object'>, label: (state: string) => string = (s) => s): string {
+export function actLine(r: Pick<FinishedRow, 'by' | 'act' | 'to' | 'reason' | 'object' | 'passed'> & { ticket?: string }, label: (state: string) => string = (s) => s): string {
   if (!byCoordinator(r)) return 'Approved by review'
-  const to = (r.to && label(r.to).toLowerCase()) || 'another state'
+  const to = (r.to && midSentence(label(r.to))) || 'another state'
+  const past = passedWords(r.passed)
+  const moved = `Moved to ${to}${past ? ` past ${past}` : ''}`
+  const proposal = r.object ?? 'a proposal'
   const what: Record<string, string> = {
     dropped: 'Dropped',
-    wont_fix: `Moved to ${to}`,
-    moved: `Moved to ${to}`,
-    proposal_approved: `Approved ${r.object ?? 'a proposal'}`,
-    proposal_denied: `Denied ${r.object ?? 'a proposal'}`,
+    wont_fix: moved,
+    moved,
+    proposal_approved: r.ticket && r.to ? `Approved ${proposal}, moving ${r.ticket} to ${to}${past ? ` past ${past}` : ''}` : `Approved ${proposal}`,
+    proposal_denied: `Denied ${proposal}`,
     answered: 'Answered',
     question_answered: 'Answered a question',
     wait_cancelled: 'Cancelled a wait',

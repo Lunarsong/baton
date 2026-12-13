@@ -4372,11 +4372,6 @@ export interface components {
              */
             title?: string;
             truncated?: boolean;
-            /**
-             * @description For done_for_you, what a coordinator did for people: how to take it back. restore opens the ticket's Restore move with the reason box, reopen its Reopen move, override the decision's override; ticket links to the ticket, whose act has no one-step undo
-             * @enum {string}
-             */
-            undo?: "restore" | "reopen" | "override" | "ticket";
             /** @description What happened, in words; cut to fit, marked truncated. Empty in a person's steps_without_tickets row, whose count says it */
             what: string;
             /** @example PA */
@@ -8382,6 +8377,8 @@ export interface components {
              * @example PA-D7
              */
             object?: string;
+            /** @description On a move a coordinator made, or an approved proposal's move: each guard it passed that a person confirms: full_column (a column at its limit), open_waits (the ticket's open waits), review (the review by someone else) */
+            passed?: ("full_column" | "open_waits" | "review")[] | null;
             /**
              * @description On a coordinator's act: the read that opens it
              * @enum {string}
@@ -8408,19 +8405,19 @@ export interface components {
             reviewer?: components["schemas"]["ApprovalReviewer"];
             /** @description The caller may send it back to review now, as ticket.get's approval says; false on a coordinator's act */
             send_back: boolean;
-            /** @description The ticket's state now, or the decision's */
+            /** @description The ticket's state now, or the decision's; on a proposal on no ticket, the proposal's */
             state: string;
             /**
-             * @description The ticket, by key; on a coordinator's act on a decision or a proposal, the ticket it is on, or empty
+             * @description The ticket, by key; on a coordinator's act on a decision or a proposal, the ticket it is on, or empty; on an approved proposal of a move, the ticket the move moved
              * @example PA-7
              */
             ticket: string;
             /** @description The ticket's title, or the decision's question */
             title: string;
-            /** @description On a move (act moved, dropped or wont_fix): the state it moved the ticket to */
+            /** @description On a move (act moved, dropped or wont_fix), or an approved proposal of a move: the state it moved the ticket to */
             to?: string;
             /**
-             * @description On a coordinator's act: its undo while what it did still stands and the caller may make it, as that move or answer would judge the caller: restore (a drop, the ticket still in that state; restore_to names where on an arc), reopen (a Won't fix, still there), override (an answer, the decision still answered); else ticket: open it, with no one-step undo
+             * @description On a coordinator's act: its undo while what it did still stands and the caller may make it, as that move or answer would judge the caller: restore (a drop, the ticket still in that state; restore_to names where on an arc), reopen (a Won't fix, still there), override (an answer, the decision still answered); on an approved proposal of a move, the move's own; else ticket: open it, with no one-step undo
              * @enum {string}
              */
             undo?: "restore" | "reopen" | "override" | "ticket";

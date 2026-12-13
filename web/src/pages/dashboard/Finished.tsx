@@ -9,12 +9,13 @@
 // page), else Open. Each row takes a checkbox; Select all
 // takes every row read, those folded behind Show more too. Dismiss
 // selected and Dismiss all mark rows read for the viewer alone. Send back
-// selected, a row's Send back and a done row's Reopen ask for one reason,
-// then read each ticket for its move (next_transitions) and send
+// selected and a row's Send back ask for one reason, then read each
+// ticket for its move (next_transitions) and send
 // ticket.transition_many, each ticket its own move; the result line names
 // each one not moved, with the reason and a link, as Approve selected's
-// does.
-import { useMemo, useState } from 'react'
+// does. A row's Reopen is the ticket page's move (FinishedReopen), whose
+// dialog asks for the fields the move needs.
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { api, call } from '../../api/client'
 import { needsKeys, useNeedsCounts } from '../../api/queries'
@@ -45,8 +46,7 @@ import {
   type BackKind,
   type FinishedFilter,
   type FinishedRow,
-  type Move,
-} from '../../lib/finished'
+  type Move, midSentence } from '../../lib/finished'
 import { useNow, usePhone } from '../../lib/hooks'
 import { restoreDialog } from '../../lib/restore'
 import { categoryOf, isFinished, stateLabel } from '../../lib/workflow'
@@ -56,6 +56,7 @@ import { Note, Undo } from '../../icons'
 import type { ArcMove } from '../../lib/arcActions'
 import { MoveDialog } from '../arcs/ArcActions'
 import { useToast } from '../../ui/Toast'
+import { useMoveFlow } from '../../components/MoveFlow'
 import type { components } from '../../api/schema'
 import { useSession } from '../../session'
 import { Button } from '../../ui/Button'
@@ -90,6 +91,8 @@ export interface FinishedListProps {
   label?: (ws: string, state: string) => string
   /** A drop's Restore: opens the arc page's dialog for the row. */
   onRestore?: (r: FinishedRow) => void
+  /** A row's Reopen: the ticket's own move, as the ticket page makes it; else the reason dialog and transition_many. */
+  onReopen?: (r: FinishedRow) => void
 }
 
 const plainLabel = (st: string) => (st ? st[0].toUpperCase() + st.slice(1).replace(/-/g, ' ') : st)
@@ -124,6 +127,11 @@ export function FinishedList(p: FinishedListProps) {
   const toSend = pickedRows.filter((r) => !byCoordinator(r))
   const note = pickedNote(pickedRows)
   const acts = p.rows.filter(byCoordinator).length
+  const reopen = (r: FinishedRow) => {
+    setError(undefined)
+    if (p.onReopen) p.onReopen(r)
+    else setAsking({ kind: 'reopen', rows: [r] })
+  }
 
   async function dismiss(everyRow: boolean) {
     setBusy(true)
@@ -296,7 +304,7 @@ export function FinishedList(p: FinishedListProps) {
                     )}
                     {!phone && (
                       <span role="cell">
-                        <StateChip state={r.state} category={p.category(r.workspace, r.state)} />
+                        <StateChip state={r.state && midSentence(label(r.workspace, r.state))} category={p.category(r.workspace, r.state)} testid="finished-now" />
                       </span>
                     )}
                     <span role="cell" className={s.act}>
@@ -305,7 +313,7 @@ export function FinishedList(p: FinishedListProps) {
                           <span className={s.cut}>{phone ? 'Restore…' : `Restore to ${label(r.workspace, undo.to)}…`}</span>
                         </Button>
                       ) : undo?.kind === 'reopen' ? (
-                        <Button size="sm" onClick={() => (setError(undefined), setAsking({ kind: 'reopen', rows: [r] }))} aria-label={`Reopen ${key}`} data-testid="finished-row-reopen">
+                        <Button size="sm" onClick={() => reopen(r)} aria-label={`Reopen ${r.ticket}`} data-testid="finished-row-reopen">
                           Reopen…
                         </Button>
                       ) : undo?.kind === 'override' ? (
@@ -321,7 +329,7 @@ export function FinishedList(p: FinishedListProps) {
                           Send back
                         </Button>
                       ) : r.reopen ? (
-                        <Button size="sm" variant="ghost" onClick={() => (setError(undefined), setAsking({ kind: 'reopen', rows: [r] }))} aria-label={`Reopen ${key}`} data-testid="finished-row-reopen">
+                        <Button size="sm" variant="ghost" onClick={() => reopen(r)} aria-label={`Reopen ${key}`} data-testid="finished-row-reopen">
                           Reopen
                         </Button>
                       ) : null}
@@ -425,12 +433,73 @@ function FinishedRestore({ row, onClose, onDone }: { row: FinishedRow; onClose: 
   )
 }
 
+/**
+ * A row's Reopen (BAT-30), as the ticket page's: the ticket read as it
+ * stands, its reopen move from next_transitions, sent through the move's
+ * own flow, whose dialog asks by name for the fields the move needs (a
+ * reason, a goal) and sends them. A move that needs none asks for its
+ * reason first. One the viewer may not make says so.
+ */
+function FinishedReopen({ row, config, onClose, onDone }: { row: FinishedRow; config: Cfg; onClose: () => void; onDone: () => void }) {
+  const toast = useToast()
+  const [step, setStep] = useState<'read' | 'reason' | 'sent'>('read')
+  const [opened] = useState(() => Date.now())
+  const t = useApi(`finished.reopen:${row.id}:${opened}`, () => call(() => api.GET('/v1/tickets/{key}', { params: { path: { key: row.ticket }, query: { view: 'current' } } })))
+  const flow = useMoveFlow({
+    config,
+    onMoved: (_t, to) => {
+      toast(`Reopened ${row.ticket}: it is in ${stateLabel(config, to)}.`, 'success')
+      onDone()
+    },
+    onConflict: (_t, p) => {
+      toast(p.detail || p.title, 'error')
+      onClose()
+    },
+  })
+  const tk = t.data?.ticket
+  const target = t.data ? reopenMove((t.data.next_transitions ?? []) as Move[], (st) => isFinished(config, st)) : undefined
+  const subject = tk && { key: tk.key, version: tk.version, from: tk.state, title: tk.title }
+  useEffect(() => {
+    if (step !== 'read' || !t.data) return
+    if (!target || !subject) {
+      toast(`${row.ticket}: You may not reopen it from here.`, 'error')
+      onClose()
+    } else if (target.needs?.length) {
+      setStep('sent')
+      flow.move(subject, target.to)
+    } else setStep('reason')
+    // Once, when the ticket is read.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [t.data])
+  // The flow's dialog closed without a move.
+  useEffect(() => {
+    if (step === 'sent' && !flow.open && !flow.busy) onClose()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step, flow.open, flow.busy])
+  if (t.error) return <ProblemNotice error={t.error} />
+  if (step === 'reason' && subject && target)
+    return (
+      <BackDialog
+        kind="reopen"
+        rows={[{ ticket: row.ticket, title: row.title }]}
+        busy={flow.busy}
+        onCancel={onClose}
+        onGo={(reason) => {
+          setStep('sent')
+          flow.move(subject, target.to, reason)
+        }}
+      />
+    )
+  return <>{flow.ui}</>
+}
+
 export function FinishedPage() {
   const now = useNow()
   const navigate = useNavigate()
   const search = new URLSearchParams(useLocation().search)
   const filter = filterOf(search.get('by'))
   const [restoring, setRestoring] = useState<FinishedRow>()
+  const [reopening, setReopening] = useState<FinishedRow>()
   const counts = useNeedsCounts().data as { finished?: number } | undefined
   const read = useApi(FINISHED_KEY, () => call(() => api.GET('/v1/needs', { params: { query: { section: 'finished' } } })))
   const rows = useMemo(() => read.data?.finished ?? [], [read.data])
@@ -471,6 +540,7 @@ export function FinishedPage() {
             return l && l !== st ? l : plainLabel(st)
           }}
           onRestore={setRestoring}
+          onReopen={setReopening}
           onDismiss={async (body) => {
             const out = await call(() => api.POST('/v1/finished/dismiss', { body }))
             changed()
@@ -482,6 +552,18 @@ export function FinishedPage() {
             } finally {
               changed()
             }
+          }}
+        />
+      )}
+      {reopening && (
+        <FinishedReopen
+          key={reopening.id}
+          row={reopening}
+          config={cfgOf(reopening.workspace)}
+          onClose={() => setReopening(undefined)}
+          onDone={() => {
+            setReopening(undefined)
+            changed()
           }}
         />
       )}

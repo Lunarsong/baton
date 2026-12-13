@@ -9,23 +9,26 @@ import { Dialog } from '../../ui/Dialog'
 import { TextField } from '../../ui/TextField'
 import s from '../needs/ApproveSelected.module.css'
 
-const WORDS: Record<BackKind, { verb: string; lead: string; hint: string }> = {
+// The words for several tickets, and for one.
+const WORDS: Record<BackKind, { verb: string; lead: string; one: string; hint: string }> = {
   send: {
     verb: 'Send back',
     lead: 'Each ticket goes back to review on its own, with this reason. One that cannot be sent back stays where it is, and the result says why.',
+    one: 'The ticket goes back to review with this reason. If it cannot be sent back, it stays where it is, and the result says why.',
     hint: 'Its agents read it on the ticket.',
   },
   reopen: {
     verb: 'Reopen',
     lead: 'Each ticket reopens on its own, with this reason. One that cannot reopen stays where it is, and the result says why.',
+    one: 'The ticket reopens with this reason. If it cannot reopen, it stays where it is, and the result says why.',
     hint: 'Its agents read it on the ticket.',
   },
 }
 
 export function BackDialog(p: { kind: BackKind; rows: readonly { ticket: string; title: string }[]; busy: boolean; error?: unknown; onCancel: () => void; onGo: (reason: string) => void }) {
   const [reason, setReason] = useState('')
-  const w = WORDS[p.kind]
   const n = p.rows.length
+  const w = { ...WORDS[p.kind], ...(n === 1 ? { lead: WORDS[p.kind].one } : {}) }
   const ok = reason.trim().length > 0
   return (
     <Dialog
@@ -38,7 +41,7 @@ export function BackDialog(p: { kind: BackKind; rows: readonly { ticket: string;
             Cancel
           </Button>
           <Button variant="primary" busy={p.busy} disabled={p.busy || n === 0 || !ok} onClick={() => p.onGo(reason.trim())} data-testid="back-confirm-go">
-            {w.verb} {n}
+            {n === 1 ? w.verb : `${w.verb} ${n}`}
           </Button>
         </>
       }

@@ -22,9 +22,9 @@ import (
 var coordinatorEvents = []any{"ticket.transitioned", "proposal.approved", "proposal.denied", "decision.answered",
 	"entry.appended", "entry.state_set", "wait.cancelled", "wait.closed", evBroken}
 
-// DoneForYouText is a Done for you row's words at most, in characters,
-// before its undo (design section 10).
-const DoneForYouText = 140
+// ActText is a Finished act row's words at most, in characters, before
+// its undo (design section 10).
+const ActText = 140
 
 // CoordinatorsLine is the digest's coordinators line at most, in bytes.
 const CoordinatorsLine = 200
@@ -82,6 +82,11 @@ type coordAct struct {
 	// what it did (api.FinishedRow's act), the state a move went to, and
 	// its reason or answer; option is the key of the option an answer chose.
 	act, to, reason, option string
+	// passed are the guards a move passed that a person confirms
+	// (api.FinishedRow's passed); moveIDs are the tickets an approved
+	// proposal's move moved, as event.ticket_ids, which its row shows.
+	passed  []string
+	moveIDs string
 }
 
 // actPayload holds what a marked event's payload says that a row needs.
@@ -94,6 +99,14 @@ type actPayload struct {
 	Text          string         `json:"text"`
 	Fields        map[string]any `json:"fields"`
 	ResultSeq     int64          `json:"result_seq"`
+	// Operation and ResultStream are an approval's: the proposal's
+	// operation, and the stream its result_seq is in, a workspace's key.
+	Operation    string `json:"operation"`
+	ResultStream string `json:"result_stream"`
+	// The guards a move passed that a person confirms.
+	ConfirmedWIP   json.RawMessage `json:"confirmed_wip"`
+	ConfirmedWaits []any           `json:"confirmed_waits"`
+	SelfReviewed   bool            `json:"self_reviewed"`
 	// CommandSeq is the seq of the first event of the command that wrote
 	// the event, on every marked event after that first.
 	CommandSeq int64 `json:"command_seq"`
@@ -106,7 +119,8 @@ type actPayload struct {
 // coordinatorActs reads workspace s's acts done for people since since,
 // newest first: the events marked as_coordinator, the mark filtered in SQL
 // and confirmed on the decoded payload. An approved proposal is one act:
-// its result event, the move it applied, is left out.
+// its result event, the move it applied, has no act of its own, and the
+// approval's act names that move (approvedMove).
 func coordinatorActs(ctx context.Context, q store.Queryer, s space, since int64) ([]coordAct, error) {
 	args := append([]any{s.id}, coordinatorEvents...)
 	args = append(args, since, core.KindAgent, `%"as_coordinator":true%`, coordScan)
@@ -162,9 +176,71 @@ func coordinatorActs(ctx context.Context, q store.Queryer, s space, since int64)
 		}
 		a.what, a.undo = actWords(a, p)
 		a.act, a.to, a.reason = actOf(a, p)
+		a.passed = passedOf(a.typ, p)
+		if a.typ == "proposal.approved" {
+			if err := approvedMove(ctx, q, s, &a, p); err != nil {
+				return nil, err
+			}
+		}
 		out = append(out, a)
 	}
 	return foldWaits(out), nil
+}
+
+// approvedMove names, on the act a of approving a ticket.transition
+// proposal (p its payload), the move the approval made (BAT-30): the
+// ticket, the state it went to, the move's reason, and the move's own
+// undo, Reopen or Restore, which actRow then judges as for any move. Its
+// result event is read by its seq, in s's own stream alone; an approval
+// of any other operation, or whose move is gone, is left as it is.
+func approvedMove(ctx context.Context, q store.Queryer, s space, a *coordAct, p actPayload) error {
+	if p.Operation != "ticket.transition" || p.ResultSeq <= 0 || p.ResultStream != s.key {
+		return nil
+	}
+	m := coordAct{typ: "ticket.transitioned", actor: a.actor}
+	var raw string
+	err := q.QueryRowContext(ctx, `SELECT ticket_ids, payload FROM event WHERE workspace_id = ? AND seq = ? AND type = ?`,
+		s.id, p.ResultSeq, m.typ).Scan(&m.ticketIDs, &raw)
+	if store.IsNoRows(err) {
+		return nil
+	}
+	if err != nil {
+		return errorf("coordinator acts: "+p.Key, err)
+	}
+	var mp actPayload
+	if err := json.Unmarshal([]byte(raw), &mp); err != nil {
+		return errorf("coordinator acts: "+p.Key, err)
+	}
+	_, a.undo = actWords(m, mp)
+	_, a.to, a.reason = actOf(m, mp)
+	a.ticket, a.moveIDs, a.passed = mp.Key, m.ticketIDs, passedOf(m.typ, mp)
+	what := fmt.Sprintf("%s approved %s, moving %s to %s", a.actor, p.Key, mp.Key, a.to)
+	if a.reason != "" {
+		what += ": " + a.reason
+	}
+	a.what = cutChars(what, ActText)
+	return nil
+}
+
+// passedOf is the guards a move (an event of type typ, p its payload)
+// passed that a person confirms, as Finished's row names them: a column at
+// its limit (full_column), open waits (open_waits), and the review by
+// someone else (review).
+func passedOf(typ string, p actPayload) []string {
+	if typ != "ticket.transitioned" {
+		return nil
+	}
+	var out []string
+	if len(p.ConfirmedWIP) > 0 && string(p.ConfirmedWIP) != "null" {
+		out = append(out, "full_column")
+	}
+	if len(p.ConfirmedWaits) > 0 {
+		out = append(out, "open_waits")
+	}
+	if p.SelfReviewed {
+		out = append(out, "review")
+	}
+	return out
 }
 
 // optionWords is option of decision key by its key and label, as
@@ -222,7 +298,7 @@ func foldWaits(acts []coordAct) []coordAct {
 	return out
 }
 
-// actWords is an act's words, at most DoneForYouText characters, and its
+// actWords is an act's words, at most ActText characters, and its
 // undo (design section 3): Restore for a drop, Reopen for Won't fix,
 // Override for an answer, and the ticket for the rest.
 func actWords(a coordAct, p actPayload) (string, string) {
@@ -262,7 +338,7 @@ func actWords(a coordAct, p actPayload) (string, string) {
 	if p.Reason != "" {
 		what += ": " + strings.Join(strings.Fields(p.Reason), " ")
 	}
-	return cutChars(what, DoneForYouText), undo
+	return cutChars(what, ActText), undo
 }
 
 // cutChars cuts s to at most n characters, ending it in "…" when it cuts.
@@ -408,7 +484,7 @@ func actsFor(ctx context.Context, q store.Queryer, me *core.Actor, spaces []spac
 		}
 		var access string
 		if err := q.QueryRowContext(ctx, `SELECT access FROM membership WHERE workspace_id = ? AND actor_id = ?`, s.id, me.ID).Scan(&access); err != nil && !store.IsNoRows(err) {
-			return nil, errorf("done for you", err)
+			return nil, errorf("finished: acts", err)
 		}
 		var parties []string
 		if access != "admin" {

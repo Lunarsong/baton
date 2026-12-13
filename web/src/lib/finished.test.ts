@@ -3,7 +3,7 @@
 // never takes Finished's rows.
 import { describe, expect, it } from 'vitest'
 import { outcome } from './approveSelected'
-import { actLine, actUndo, backResultLine, dayGroups, dismissBody, filterOf, filterRows, finishedHref, finishedIntro, moreLine, pickedNote, planBack, reopenMove, rowHref, rowKey, sendBackMove, type Move } from './finished'
+import { actLine, actUndo, backResultLine, dayGroups, dismissBody, filterOf, filterRows, finishedHref, finishedIntro, moreLine, pickedNote, planBack, reopenMove, rowHref, rowKey, sendBackMove, midSentence, type Move } from './finished'
 import { breakdown, countText, partialCount } from './needs'
 
 const NOW = new Date(2026, 11, 2, 15, 0).getTime()
@@ -95,6 +95,17 @@ describe("coordinators' acts in Finished (BAT-D54 C)", () => {
     expect(actLine({ by: 'coordinator', act: 'wait_cancelled', reason: 'the vendor replied by mail' })).toBe('Cancelled a wait: the vendor replied by mail')
     expect(actLine({ by: 'coordinator', act: 'claim_broken' })).toBe('Broke the claim')
   })
+  it('names the guard a move passed, and the move an approved proposal made (BAT-30)', () => {
+    const label = (st: string) => ({ 'in-progress': 'In progress', 'wont-fix': "Won't fix" })[st] ?? st
+    expect(actLine({ by: 'coordinator', act: 'moved', to: 'in-progress', passed: ['full_column'] }, label)).toBe('Moved to in progress past the full column')
+    expect(actLine({ by: 'coordinator', act: 'moved', to: 'in-review', passed: ['full_column', 'open_waits', 'review'] })).toBe(
+      'Moved to in-review past the full column, open waits and the review by someone else',
+    )
+    expect(actLine({ by: 'coordinator', act: 'proposal_approved', object: 'PA-P1', ticket: 'PA-9', to: 'wont-fix', reason: 'A duplicate.' }, label)).toBe(
+      "Approved PA-P1, moving PA-9 to won't fix: A duplicate.",
+    )
+    expect(actLine({ by: 'coordinator', act: 'proposal_approved', object: 'PA-P2' })).toBe('Approved PA-P2')
+  })
   it("offers the server's undo: Restore with restore_to, Reopen, Override, else Open", () => {
     expect(actUndo(drop)).toEqual({ kind: 'restore', to: 'shaping' })
     expect(actUndo({ undo: 'restore' })).toEqual({ kind: 'open' })
@@ -121,5 +132,14 @@ describe("coordinators' acts in Finished (BAT-D54 C)", () => {
   it('says Send back takes approved tickets only when acts are picked', () => {
     expect(pickedNote([review])).toBeUndefined()
     expect(pickedNote([review, drop, drop])).toBe('Send back moves approved tickets only: 1 of the 3 picked. A coordinator’s act has its own undo on its row.')
+  })
+})
+
+describe('midSentence', () => {
+  it('lowers a sentence-case label and keeps an acronym', () => {
+    expect(midSentence("Won't fix")).toBe("won't fix")
+    expect(midSentence('In progress')).toBe('in progress')
+    expect(midSentence('QA review')).toBe('QA review')
+    expect(midSentence('ready')).toBe('ready')
   })
 })

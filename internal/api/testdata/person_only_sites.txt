@@ -215,7 +215,7 @@ proposal/read.go ownWebFocus CredWebSession 1 closed
 proposal/read.go ownWebFocus KindHuman 1 closed
 proposal/read.go reads CredWebSession 1 power:proposals
 proposal/read.go reads KindHuman 1 power:proposals
-# Approver: whom Done for you shows a proposal's approval to, a read's
+# Approver: whom Finished shows a proposal's approval to, a read's
 # result.
 proposal/coordinator.go Approver KindHuman 1 na
 ticket/digest.go nextMove KindHuman 1 na

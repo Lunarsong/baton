@@ -32,7 +32,7 @@ func doneRows(t *testing.T, c *apitest.Client) ([]api.FinishedRow, api.NeedsCoun
 }
 
 // TestDoneForYou (design section 3): a coordinator's answer to a decision
-// asked of pat shows in "Done for you" under FYI to pat, whom it was owed
+// asked of pat shows in Finished under FYI to pat, whom it was owed
 // by, and to lead, an admin, with its undo, override, in at most 140
 // characters; ann, owed nothing, sees none. Nothing in it counts toward
 // the badge: Total is the counted sections' sum. With no coordinator
@@ -49,7 +49,7 @@ func TestDoneForYou(t *testing.T) {
 			"idempotency_key": w.key("answer")}).WantStatus(t, http.StatusForbidden)
 		for _, c := range []*apitest.Client{w.lead, w.pat, ann} {
 			if rows, _ := doneRows(t, c); len(rows) != 0 {
-				t.Fatalf("no coordinator named: Done for you lists %+v", rows)
+				t.Fatalf("no coordinator named: Finished lists %+v", rows)
 			}
 		}
 
@@ -64,16 +64,16 @@ func TestDoneForYou(t *testing.T) {
 			rows, n := doneRows(t, c)
 			if len(rows) != 1 || rows[0].Object != key || rows[0].Actor != "lead-coord" || rows[0].Undo != "override" || rows[0].Workspace != apitest.PA ||
 				rows[0].Reason != "Option A, Discount first" {
-				t.Fatalf("Done for you lists %+v, want lead-coord's answer to %s, Option A by its label, with override", rows, key)
+				t.Fatalf("Finished lists %+v, want lead-coord's answer to %s, Option A by its label, with override", rows, key)
 			}
 			if want := "lead-coord answered " + key + ": Option A, Discount first"; rows[0].What != want {
 				t.Fatalf("the row's words %q, want %q: the option by its label", rows[0].What, want)
 			}
-			if utf8.RuneCountInString(rows[0].What) > needspkg.DoneForYouText {
-				t.Fatalf("a Done for you row of %d characters: %q", utf8.RuneCountInString(rows[0].What), rows[0].What)
+			if utf8.RuneCountInString(rows[0].What) > needspkg.ActText {
+				t.Fatalf("a Finished row of %d characters: %q", utf8.RuneCountInString(rows[0].What), rows[0].What)
 			}
 			if sum := n.Decide + n.Ratify + n.Approve + n.Answer + n.Unblock + n.Review + n.Check + n.Answers; n.Total != sum || n.Finished < 1 {
-				t.Fatalf("Done for you counts toward the badge: total %d, counted sections %d, finished %d", n.Total, sum, n.Finished)
+				t.Fatalf("Finished counts toward the badge: total %d, counted sections %d, finished %d", n.Total, sum, n.Finished)
 			}
 		}
 		// Override is offered only to a reader who may give it: pat, made
@@ -85,17 +85,17 @@ func TestDoneForYou(t *testing.T) {
 			t.Fatalf("pat, a viewer, sees %+v, want the answer with undo ticket", rows)
 		}
 		if rows, _ := doneRows(t, ann); len(rows) != 0 {
-			t.Fatalf("ann, owed nothing, sees Done for you %+v", rows)
+			t.Fatalf("ann, owed nothing, sees Finished %+v", rows)
 		}
 		// lead-coord is lead's own agent: lead sees its answer once, as
-		// Done for you, not again as its agent's answer under Check.
+		// Finished, not again as its agent's answer under Check.
 		done, _ := doneRows(t, w.lead)
 		var check api.NeedsGetOut
 		w.lead.Call("needs.get", apitest.P{"section": api.SectionCheck}, nil).WantStatus(t, http.StatusOK).JSON(t, &check)
 		for _, s := range check.Sections {
 			for _, r := range s.Checks {
 				if r.ID == done[0].ID {
-					t.Fatalf("lead sees lead-coord's answer twice: %s under Check besides Done for you", r.Source)
+					t.Fatalf("lead sees lead-coord's answer twice: %s under Check besides Finished", r.Source)
 				}
 			}
 		}
@@ -103,7 +103,7 @@ func TestDoneForYou(t *testing.T) {
 }
 
 // TestDoneForYouOwers (design section 3; the 02 Dec ruling): a
-// coordinator's approval shows in Done for you to rev, who owed the
+// coordinator's approval shows in Finished to rev, who owed the
 // approval by its role, and to pip, the responsible person of the project
 // the ticket sits in, though neither is an admin or the ticket's assignee;
 // ann, owed nothing, sees none.
@@ -137,11 +137,11 @@ func TestDoneForYouOwers(t *testing.T) {
 		for who, c := range map[string]*apitest.Client{"rev": rev, "pip": pip} {
 			rows, _ := doneRows(t, c)
 			if len(rows) != 1 || rows[0].Ticket != key || rows[0].Actor != "lead-coord" {
-				t.Fatalf("%s's Done for you lists %+v, want lead-coord's approval of %s", who, rows, key)
+				t.Fatalf("%s's Finished lists %+v, want lead-coord's approval of %s", who, rows, key)
 			}
 		}
 		if rows, _ := doneRows(t, ann); len(rows) != 0 {
-			t.Fatalf("ann, owed nothing, sees Done for you %+v", rows)
+			t.Fatalf("ann, owed nothing, sees Finished %+v", rows)
 		}
 	})
 }

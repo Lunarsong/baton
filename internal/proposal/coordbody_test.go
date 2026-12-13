@@ -30,7 +30,7 @@ func TestDoneForYouUndecodable(t *testing.T) {
 			c.Call("notification.list", nil, nil).WantStatus(t, http.StatusOK)
 			rows := doneFor(t, c)
 			if want := who == "lead"; (len(rows) == 1) != want || len(rows) > 1 {
-				t.Fatalf("%s's Done for you lists %+v for an undecodable %s; want a row: %v", who, rows, key, want)
+				t.Fatalf("%s's Finished lists %+v for an undecodable %s; want a row: %v", who, rows, key, want)
 			}
 		}
 		var out api.NeedsGetOut

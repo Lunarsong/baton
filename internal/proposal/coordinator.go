@@ -317,7 +317,7 @@ func coordinatorMayMove(ctx context.Context, q store.Queryer, a *core.Actor, cfg
 
 // Approver reports whether person a is among the approvers of proposal
 // key in workspace ws, whatever its state: one whom canApprove passes on
-// the web, as Done for you shows a coordinator's approval or denial to
+// the web, as Finished shows a coordinator's approval or denial to
 // everyone who could have given it (design section 3).
 func Approver(ctx context.Context, q store.Queryer, a *core.Actor, ws int64, wsKey, key string) (bool, error) {
 	if a.Kind != core.KindHuman {

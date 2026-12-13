@@ -1,5 +1,5 @@
 /* Config's Coordinators card (D51 A): agent chips in the agent tone, the
-   Admin agents and Done for you lines, the switch rows and the details of
+   Admin agents and Finished lines, the switch rows and the details of
    what stays a person's. */
 span.agent {
   background: var(--agent-bg);

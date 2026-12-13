@@ -1,6 +1,7 @@
 package needs
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -95,7 +96,7 @@ func finishedRows(ctx context.Context, q store.Queryer, a *core.Actor, spaces []
 func actRow(ctx context.Context, q store.Queryer, me *core.Actor, y youAct) (api.FinishedRow, error) {
 	a := y.a
 	r := api.FinishedRow{At: a.at, By: api.FinishedByCoordinator, Workspace: y.s.key, Ticket: a.ticket, Actor: a.actor,
-		Act: a.act, To: a.to, Reason: a.reason, What: a.what, Undo: a.undo, Read: "ticket.get"}
+		Act: a.act, To: a.to, Reason: a.reason, What: a.what, Undo: a.undo, Read: "ticket.get", Passed: a.passed}
 	switch {
 	case a.typ == "decision.answered":
 		r.Object, r.Read = a.key, "decision.get"
@@ -116,8 +117,9 @@ func actRow(ctx context.Context, q store.Queryer, me *core.Actor, y youAct) (api
 	case strings.HasPrefix(a.typ, "proposal."):
 		r.Object, r.Read = a.key, "proposal.get"
 	}
+	// An approved proposal's row shows the ticket its move moved.
 	var ids []string
-	if err := json.Unmarshal([]byte(a.ticketIDs), &ids); err != nil {
+	if err := json.Unmarshal([]byte(cmp.Or(a.moveIDs, a.ticketIDs)), &ids); err != nil {
 		return r, errorf("finished: act", err)
 	}
 	var t *ticket.ActTicket
@@ -129,6 +131,13 @@ func actRow(ctx context.Context, q store.Queryer, me *core.Actor, y youAct) (api
 	}
 	if t != nil {
 		r.Ticket, r.Title, r.State, r.Version = t.Key, t.Title, t.State, t.Version
+	} else if r.Read == "proposal.get" {
+		// A proposal on no ticket: Now is the proposal's state.
+		_, num, _ := core.SplitProposalKey(a.key)
+		err := q.QueryRowContext(ctx, "SELECT state FROM proposal WHERE workspace_id = ? AND number = ?", y.s.id, num).Scan(&r.State)
+		if err != nil && !store.IsNoRows(err) {
+			return r, errorf("finished: "+a.key, err)
+		}
 	}
 	// Restore and Reopen undo a move that still stands: the ticket is
 	// still where the coordinator put it.

@@ -123,7 +123,25 @@ describe('Finished (BAT-249)', () => {
     expect(done.querySelector('[data-testid="finished-row-reopen"]')).not.toBeNull()
     expect(done.querySelector('[data-testid="finished-row-send-back"]')).toBeNull()
     await click(done.querySelector('[data-testid="finished-row-reopen"]')!)
-    expect(document.querySelector('[data-testid="back-confirm"]')?.textContent).toMatch(/Reopen PA-99\?/)
+    const confirm = document.querySelector('[data-testid="back-confirm"]')!
+    expect(confirm.textContent).toMatch(/Reopen PA-99\?/)
+    // One ticket, in single words (BAT-30, L3).
+    expect(confirm.textContent).toMatch(/The ticket reopens with this reason\./)
+    expect(confirm.textContent).not.toMatch(/Each ticket/)
+    expect(document.querySelector('[data-testid="back-confirm-go"]')?.textContent).toBe('Reopen')
+  })
+
+  it("a row's Reopen goes to the page's move when it gives one (BAT-30, M1)", async () => {
+    const onReopen = vi.fn()
+    mount({ onReopen })
+    await click(document.querySelector('[data-testid="finished-row"][data-key="PA-99"] [data-testid="finished-row-reopen"]')!)
+    expect(onReopen).toHaveBeenCalledWith(expect.objectContaining({ ticket: 'PA-99' }))
+    expect(document.querySelector('[data-testid="back-confirm"]')).toBeNull()
+  })
+
+  it('Now shows the state by its name, as C-finished draws it (BAT-30, L2)', () => {
+    mount({ rows: ACTS, label: (_w, st) => (st === 'wont-fix' ? "Won't fix" : st) })
+    expect(rowOf('PB-14').querySelector('[data-testid="finished-now"]')?.textContent).toBe("won't fix")
   })
 })
 

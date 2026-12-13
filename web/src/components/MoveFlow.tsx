@@ -285,8 +285,8 @@ export function useMoveFlow(o: MoveFlowOptions) {
 
   const api_ = {
     busy,
-    /** Moves t to a state; the server decides, and the dialogs follow its answer. A move onto an approving edge opens the review step. */
-    move: (t: MoveSubject, to: string) => moveOrReview(t, to),
+    /** Moves t to a state, with a reason when one is given; the server decides, and the dialogs follow its answer. A move onto an approving edge opens the review step. */
+    move: (t: MoveSubject, to: string, reason?: string) => moveOrReview(t, to, undefined, reason),
     /**
      * Opens the move picker (m): the targets given (the ticket page has the
      * server's next_transitions), or those the config allows, without the

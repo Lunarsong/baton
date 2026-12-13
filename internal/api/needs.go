@@ -371,11 +371,9 @@ type CheckRow struct {
 	// acknowledges this line alone; needs.get's group lists its tickets.
 	Group string `json:"group,omitempty" doc:"For a line of a person's Check that stands for two or more rows, Not moved or stale tickets of one agent and situation, one agent's merges and unmerges (merged) or the tickets one done fixer may have fixed (fixed_by, whose target is the fixer): its id, which needs.get's group lists the tickets of, each with its title and state, and read_marker.set's group acknowledges alone; count says how many. A steps_without_tickets row is a line of its own, one per arc, with its own group, which needs.get's group lists as the row itself: acknowledged, it stays so until the count of the arc's steps with no ticket rises" example:"g3.handoff_unmoved.a_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
 	// Tickets are a group's tickets' keys, in Check's order, as many as fit.
-	Tickets []string `json:"tickets,omitempty" doc:"For a group: its tickets' keys, in Check's order, as many as fit, none at the write limits; needs.get's group lists them all"`
-	Read    string   `json:"read,omitempty" doc:"The read that returns it whole; left out of a person's steps_without_tickets row" example:"decision.get"`
-	// Undo is a done_for_you row's way back (design section 3).
-	Undo      string `json:"undo,omitempty" enum:"restore,reopen,override,ticket" doc:"For done_for_you, what a coordinator did for people: how to take it back. restore opens the ticket's Restore move with the reason box, reopen its Reopen move, override the decision's override; ticket links to the ticket, whose act has no one-step undo"`
-	Truncated bool   `json:"truncated,omitempty"`
+	Tickets   []string `json:"tickets,omitempty" doc:"For a group: its tickets' keys, in Check's order, as many as fit, none at the write limits; needs.get's group lists them all"`
+	Read      string   `json:"read,omitempty" doc:"The read that returns it whole; left out of a person's steps_without_tickets row" example:"decision.get"`
+	Truncated bool     `json:"truncated,omitempty"`
 	// Of is what Check folds and groups the row by on the server, with or
 	// without words; never sent.
 	Of CheckOf `json:"-"`
@@ -464,9 +462,9 @@ type FinishedRow struct {
 	At        int64             `json:"at" doc:"When the review approved it, or the coordinator acted"`
 	By        string            `json:"by" enum:"review,coordinator" doc:"review: an independent review approved the ticket; coordinator: a coordinator acted in the caller's place, as actor, act and reason say"`
 	Workspace string            `json:"workspace" example:"PA"`
-	Ticket    string            `json:"ticket" doc:"The ticket, by key; on a coordinator's act on a decision or a proposal, the ticket it is on, or empty" example:"PA-7"`
+	Ticket    string            `json:"ticket" doc:"The ticket, by key; on a coordinator's act on a decision or a proposal, the ticket it is on, or empty; on an approved proposal of a move, the ticket the move moved" example:"PA-7"`
 	Title     string            `json:"title" doc:"The ticket's title, or the decision's question"`
-	State     string            `json:"state" doc:"The ticket's state now, or the decision's"`
+	State     string            `json:"state" doc:"The ticket's state now, or the decision's; on a proposal on no ticket, the proposal's"`
 	Version   int64             `json:"version" doc:"The ticket's version now, for a send back or a reopen"`
 	Review    string            `json:"review,omitempty" doc:"The review entry that approved it; absent on a coordinator's act" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
 	Reviewer  *ApprovalReviewer `json:"reviewer,omitempty" doc:"The review's author"`
@@ -474,15 +472,16 @@ type FinishedRow struct {
 	Reopen    bool              `json:"reopen" doc:"The ticket is done: the caller may reopen it instead; false on a coordinator's act, whose undo says"`
 	// A coordinator's act (by coordinator) says who, what and why, and
 	// its own undo.
-	Actor     string `json:"actor,omitempty" doc:"On a coordinator's act: the coordinator, by handle" example:"lead-coord"`
-	Act       string `json:"act,omitempty" enum:"dropped,wont_fix,moved,proposal_approved,proposal_denied,answered,question_answered,wait_cancelled,wait_closed,claim_broken" doc:"On a coordinator's act: what it did"`
-	To        string `json:"to,omitempty" doc:"On a move (act moved, dropped or wont_fix): the state it moved the ticket to"`
-	Reason    string `json:"reason,omitempty" doc:"On a coordinator's act: its reason; on an answer, the option it chose by its key and label, or the text it gave" example:"Option B, Gift card first"`
-	What      string `json:"what,omitempty" doc:"On a coordinator's act: the act in one line, at most 140 characters, as lead-coord dropped PA-9: no budget"`
-	Object    string `json:"object,omitempty" doc:"On an act on a decision or a proposal: its key" example:"PA-D7"`
-	Read      string `json:"read,omitempty" enum:"ticket.get,decision.get,proposal.get" doc:"On a coordinator's act: the read that opens it"`
-	Undo      string `json:"undo,omitempty" enum:"restore,reopen,override,ticket" doc:"On a coordinator's act: its undo while what it did still stands and the caller may make it, as that move or answer would judge the caller: restore (a drop, the ticket still in that state; restore_to names where on an arc), reopen (a Won't fix, still there), override (an answer, the decision still answered); else ticket: open it, with no one-step undo"`
-	RestoreTo string `json:"restore_to,omitempty" doc:"With undo restore on an arc: where Restore takes it, ticket.get's restore_to" example:"shaping"`
+	Actor     string   `json:"actor,omitempty" doc:"On a coordinator's act: the coordinator, by handle" example:"lead-coord"`
+	Act       string   `json:"act,omitempty" enum:"dropped,wont_fix,moved,proposal_approved,proposal_denied,answered,question_answered,wait_cancelled,wait_closed,claim_broken" doc:"On a coordinator's act: what it did"`
+	To        string   `json:"to,omitempty" doc:"On a move (act moved, dropped or wont_fix), or an approved proposal of a move: the state it moved the ticket to"`
+	Reason    string   `json:"reason,omitempty" doc:"On a coordinator's act: its reason; on an answer, the option it chose by its key and label, or the text it gave" example:"Option B, Gift card first"`
+	What      string   `json:"what,omitempty" doc:"On a coordinator's act: the act in one line, at most 140 characters, as lead-coord dropped PA-9: no budget"`
+	Object    string   `json:"object,omitempty" doc:"On an act on a decision or a proposal: its key" example:"PA-D7"`
+	Read      string   `json:"read,omitempty" enum:"ticket.get,decision.get,proposal.get" doc:"On a coordinator's act: the read that opens it"`
+	Undo      string   `json:"undo,omitempty" enum:"restore,reopen,override,ticket" doc:"On a coordinator's act: its undo while what it did still stands and the caller may make it, as that move or answer would judge the caller: restore (a drop, the ticket still in that state; restore_to names where on an arc), reopen (a Won't fix, still there), override (an answer, the decision still answered); on an approved proposal of a move, the move's own; else ticket: open it, with no one-step undo"`
+	RestoreTo string   `json:"restore_to,omitempty" doc:"With undo restore on an arc: where Restore takes it, ticket.get's restore_to" example:"shaping"`
+	Passed    []string `json:"passed,omitempty" enum:"full_column,open_waits,review" doc:"On a move a coordinator made, or an approved proposal's move: each guard it passed that a person confirms: full_column (a column at its limit), open_waits (the ticket's open waits), review (the review by someone else)"`
 }
 
 // finished.dismiss

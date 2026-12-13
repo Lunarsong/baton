@@ -16,12 +16,12 @@ export type Coordinators = NonNullable<Config['coordinators']>
 /** Each power's label and its one sentence, as the card shows them. */
 const POWER_TEXT: Readonly<Record<PowerKey, { label: string; text: string }>> = {
   close: { label: 'Close work', text: 'Drop a project, or mark a ticket Won’t fix with its reason.' },
-  review_moves: { label: 'Approve and send back', text: 'Approve or send back a ticket awaiting approval; send a project back to Shaping or Building.' },
+  review_moves: { label: 'Approve and send back', text: 'Approve or send back a ticket awaiting approval; send a project back from Plan review, Building or Checking.' },
   reopen: { label: 'Reopen and restore', text: 'Reopen a done or Won’t fix ticket or a done project; restore a dropped project to where it was.' },
-  other_moves: { label: 'Other people-only moves', text: 'Any other move kept for people, such as Shape this or your own people-only moves.' },
+  other_moves: { label: 'Other people-only moves', text: 'Any other move kept for people, such as Shape this or a people-only move an admin added.' },
   decisions: { label: 'Decisions', text: 'Answer any decision, including kinds people answer and those addressed to a person.' },
   questions: { label: 'Questions', text: 'Answer a question asked of any person.' },
-  proposals: { label: 'Proposals', text: 'Approve or deny proposals of moves, item edits, documents and the focus.' },
+  proposals: { label: 'Proposals', text: 'Approve or deny proposals of ticket and project moves, item edits, documents and the focus.' },
   pass_wip: { label: 'Full column', text: 'Confirm a move into a column at its limit.' },
   pass_waits: { label: 'Open waits', text: 'Confirm a move while the ticket has open waits.' },
   pass_review: { label: 'Review by someone else', text: 'Confirm a move that skips the review by someone else.' },

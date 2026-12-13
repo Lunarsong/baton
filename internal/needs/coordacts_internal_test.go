@@ -6,13 +6,13 @@ import (
 	"unicode/utf8"
 )
 
-// TestDoneForYouCut: a Done for you row's words, a reason of many-byte
-// characters included, are cut to DoneForYouText characters, not bytes;
+// TestDoneForYouCut: a Finished row's words, a reason of many-byte
+// characters included, are cut to ActText characters, not bytes;
 // a drop's undo is restore and a Won't fix's reopen.
 func TestDoneForYouCut(t *testing.T) {
 	long := strings.Repeat("ü", 300)
 	what, undo := actWords(coordAct{typ: "ticket.transitioned", actor: "lead-coord"}, actPayload{Key: "PA-3", To: "dropped", Reason: long})
-	if n := utf8.RuneCountInString(what); n != DoneForYouText || undo != "restore" || !strings.HasPrefix(what, "lead-coord dropped PA-3: üü") {
+	if n := utf8.RuneCountInString(what); n != ActText || undo != "restore" || !strings.HasPrefix(what, "lead-coord dropped PA-3: üü") {
 		t.Fatalf("a drop's row: %d characters, undo %q, %q", n, undo, what)
 	}
 	short, undo := actWords(coordAct{typ: "ticket.transitioned", actor: "lead-coord"},

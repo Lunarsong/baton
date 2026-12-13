@@ -295,7 +295,7 @@ func TestCoordinatorCallerView(t *testing.T) {
 // coordinator, an agent's needs.get lists none of people's decisions or
 // proposals and its session.start says nothing of coordinating, though
 // work it could take as a coordinator waits. An agent's own move there is
-// no act for people: nobody's Done for you lists it, no notice carries the
+// no act for people: nobody's Finished lists it, no notice carries the
 // chip, and no digest has a coordinators line.
 func TestCoordinatorDark(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
@@ -306,7 +306,7 @@ func TestCoordinatorDark(t *testing.T) {
 		w.lc.Call("ticket.transition", apitest.P{"key": w.tk}, body{"expected_version": tk.Ticket.Version, "to": "ready",
 			"summary": body{"expected_version": 1, "goal": "Login works on Safari."}}).WantStatus(t, http.StatusOK)
 		if rows := doneFor(t, w.lead); len(rows) != 0 {
-			t.Fatalf("a workspace naming no coordinator: lead's Done for you lists %+v", rows)
+			t.Fatalf("a workspace naming no coordinator: lead's Finished lists %+v", rows)
 		}
 		var told api.NotificationListOut
 		w.lead.Call("notification.list", nil, nil).WantStatus(t, http.StatusOK).JSON(t, &told)
@@ -346,7 +346,7 @@ func doneFor(t *testing.T, c *apitest.Client) []api.FinishedRow {
 }
 
 // TestDoneForYouApprovers (design section 3; the 02 Dec ruling): a
-// coordinator's approval of a proposal shows in Done for you to pam, a
+// coordinator's approval of a proposal shows in Finished to pam, a
 // member who could have approved it, though she is no admin and no
 // assignee of its ticket; vic, a viewer, could not and sees none.
 func TestDoneForYouApprovers(t *testing.T) {
@@ -358,10 +358,10 @@ func TestDoneForYouApprovers(t *testing.T) {
 		w.name(nil)
 		w.lc.Call("ticket.transition", w.params(key), w.approval(key)).WantStatus(t, http.StatusOK)
 		if rows := doneFor(t, pam); len(rows) != 1 || rows[0].Object != key || rows[0].Actor != "lead-coord" {
-			t.Fatalf("pam's Done for you lists %+v, want lead-coord's approval of %s", rows, key)
+			t.Fatalf("pam's Finished lists %+v, want lead-coord's approval of %s", rows, key)
 		}
 		if rows := doneFor(t, vic); len(rows) != 0 {
-			t.Fatalf("vic, a viewer, sees Done for you %+v", rows)
+			t.Fatalf("vic, a viewer, sees Finished %+v", rows)
 		}
 	})
 }

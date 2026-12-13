@@ -119,7 +119,7 @@ func TestDoneForYouOneCommand(t *testing.T) {
 		}
 		for who, c := range map[string]*apitest.Client{"lead": w.lead, "pat": w.pat} {
 			if rows := rowsOn(t, c, held); len(rows) != 1 || rows[0].Undo != "reopen" {
-				t.Fatalf("%s sees Done for you %+v on %s, want the Won't fix once, with reopen", who, rows, held)
+				t.Fatalf("%s sees Finished %+v on %s, want the Won't fix once, with reopen", who, rows, held)
 			}
 		}
 
@@ -127,7 +127,7 @@ func TestDoneForYouOneCommand(t *testing.T) {
 		w.move(lc, key, "wont-fix", body{"idempotency_key": w.key("drop"), "fields": body{"wont_fix_reason": "A duplicate."}})
 		for who, c := range map[string]*apitest.Client{"lead": w.lead, "rev": rev} {
 			if rows := rowsOn(t, c, key); len(rows) != 1 || rows[0].Undo != "reopen" {
-				t.Fatalf("%s sees Done for you %+v on %s, want the Won't fix once, with reopen", who, rows, key)
+				t.Fatalf("%s sees Finished %+v on %s, want the Won't fix once, with reopen", who, rows, key)
 			}
 		}
 		// The stamped payloads verify: their chain and every check's rebuild.
@@ -159,17 +159,17 @@ func TestDoneForYouSameMillisecond(t *testing.T) {
 			t.Fatalf("the two commands wrote marked events %+v, want a cancel and a move in one millisecond", got)
 		}
 		if rows := rowsOn(t, w.lead, waited); len(rows) != 1 || rows[0].Undo != "ticket" {
-			t.Fatalf("lead sees Done for you %+v on %s, want the cancel once", rows, waited)
+			t.Fatalf("lead sees Finished %+v on %s, want the cancel once", rows, waited)
 		}
 		if rows := rowsOn(t, w.lead, closed); len(rows) != 1 || rows[0].Undo != "reopen" {
-			t.Fatalf("lead sees Done for you %+v on %s, want the Won't fix once", rows, closed)
+			t.Fatalf("lead sees Finished %+v on %s, want the Won't fix once", rows, closed)
 		}
 	})
 }
 
 // TestDoneForYouAnyHumanDecision (the L2 review rulings, part 2): a
 // decision addressed to any_human is no one person's. A coordinator's
-// answer to it shows in Done for you to lead, an admin, and to no other
+// answer to it shows in Finished to lead, an admin, and to no other
 // member, and tells no member.
 func TestDoneForYouAnyHumanDecision(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
@@ -190,11 +190,11 @@ func TestDoneForYouAnyHumanDecision(t *testing.T) {
 			return n
 		}
 		if n := count(w.lead); n != 1 {
-			t.Fatalf("lead, an admin, sees lead-coord's answer to %s %d times in Done for you, want once", key, n)
+			t.Fatalf("lead, an admin, sees lead-coord's answer to %s %d times in Finished, want once", key, n)
 		}
 		for who, c := range map[string]*apitest.Client{"ann": ann, "pat": w.pat} {
 			if n := count(c); n != 0 {
-				t.Fatalf("%s, a member, sees lead-coord's answer to %s, addressed to any_human, in Done for you", who, key)
+				t.Fatalf("%s, a member, sees lead-coord's answer to %s, addressed to any_human, in Finished", who, key)
 			}
 			for _, n := range notifications(t, c).Notifications {
 				if n.Kind == "coordinator_acted" {
