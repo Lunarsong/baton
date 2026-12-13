@@ -25421,15 +25421,15 @@
         "additionalProperties": false,
         "properties": {
           "confirm_open_waits": {
-            "description": "A human's recorded confirmation to move past open waits; a web session only",
+            "description": "A recorded confirmation to move past open waits: a person's in a web session, a coordinator's while the workspace's pass_waits power is on, or an Admin agent's",
             "type": "boolean"
           },
           "confirm_review": {
-            "description": "A human's recorded confirmation to move without a review by someone else; a web session only; the card then says self-reviewed",
+            "description": "A recorded confirmation to move without a review by someone else: a person's in a web session, a coordinator's while the workspace's pass_review power is on, or an Admin agent's; the card then says self-reviewed",
             "type": "boolean"
           },
           "confirm_wip": {
-            "description": "A human's recorded confirmation to move into a column at its WIP limit; a web session only",
+            "description": "A recorded confirmation to move into a column at its WIP limit: a person's in a web session, a coordinator's while the workspace's pass_wip power is on, or an Admin agent's",
             "type": "boolean"
           },
           "expected_version": {
@@ -38497,7 +38497,7 @@
             "bearer": []
           }
         ],
-        "summary": "List proposals: on the web those the caller may approve (an operator, every one) and the person's own focus changes, for a session its actor's and, for an agent at the arcs permission's edit and approve level, the focus changes and document edits it may approve; soonest expiry first; live workspaces' only, and with archived=true an operator's archived ones",
+        "summary": "List proposals: on the web those the caller may approve (an operator, every one) and the person's own focus changes, for a session its actor's and, for an agent at the arcs permission's edit and approve level, the focus changes and document edits it may approve, and for a coordinator the proposals it may approve while the workspace's proposals power is on; soonest expiry first; live workspaces' only, and with archived=true an operator's archived ones",
         "tags": [
           "proposal"
         ],
@@ -38652,7 +38652,7 @@
             "bearer": []
           }
         ],
-        "summary": "Read a proposal's card: what it does, its body as approval sends it, its hash and, for a config, a diff; on the web one the caller may approve, or the person's own focus change in any state",
+        "summary": "Read a proposal's card: what it does, its body as approval sends it, its hash and, for a config, a diff; on the web one the caller may approve, or the person's own focus change in any state; for an agent its own, or one it may approve, as a coordinator too",
         "tags": [
           "proposal"
         ],
@@ -49378,7 +49378,7 @@
             "bearer": []
           }
         ],
-        "summary": "Move a ticket along a workflow edge, optionally with a summary edit in the same command, reporting every broken rule at once; human-only edges, and a person's approval of an arc's plan or acceptance of its outcome, need a web session; a move into a state that awaits a human opens an approval wait and the move out closes it; a move into a done or closed state closes its open questions (closed with the ticket, the waits on them closed too), cancels its other open waits, drops its open items and satisfies the waits on it; the reopen opens those questions and their waits again and restores those items. An agent proposes a move along a human-only edge with proposal.create, for a person to approve under Approve, and never asks for it in chat",
+        "summary": "Move a ticket along a workflow edge, optionally with a summary edit in the same command, reporting every broken rule at once; human-only edges need a web session, or a coordinator whose power opens the move, and a person's approval of an arc's plan or acceptance of its outcome needs a web session; a move into a state that awaits a human opens an approval wait and the move out closes it; a move into a done or closed state closes its open questions (closed with the ticket, the waits on them closed too), cancels its other open waits, drops its open items and satisfies the waits on it; the reopen opens those questions and their waits again and restores those items. An agent proposes a move along a human-only edge with proposal.create, for a person to approve under Approve, and never asks for it in chat",
         "tags": [
           "ticket"
         ],

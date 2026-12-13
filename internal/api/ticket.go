@@ -348,16 +348,16 @@ type TicketTransitionBody struct {
 	To               string         `json:"to" lint:"text" minLength:"1" maxLength:"40" doc:"The target state" example:"in-review"`
 	Fields           map[string]any `json:"fields,omitempty" lint:"json" maxProperties:"50" doc:"Fields the target state requires, set in the same command: each of its required_fields, and every field of one of its required_one_of sets (Basic's done: merged_revision, or result_ref)"`
 	Reason           string         `json:"reason,omitempty" lint:"text" maxLength:"200" doc:"Required on edges with requires_reason, such as reopen"`
-	ConfirmOpenWaits bool           `json:"confirm_open_waits,omitempty" doc:"A human's recorded confirmation to move past open waits; a web session only"`
-	// ConfirmWIP is a human's confirmation to move into a column at its WIP
-	// limit (design 4.2: a human may drag past a column limit after
-	// confirming, on the record).
-	ConfirmWIP bool `json:"confirm_wip,omitempty" doc:"A human's recorded confirmation to move into a column at its WIP limit; a web session only"`
-	// ConfirmReview is a person's confirmation to move along an edge that
-	// requires review_by_other with no READY review by someone else: the
-	// move records it and the card says self-reviewed (slice 3 plan,
-	// ruling 5).
-	ConfirmReview bool `json:"confirm_review,omitempty" doc:"A human's recorded confirmation to move without a review by someone else; a web session only; the card then says self-reviewed"`
+	ConfirmOpenWaits bool           `json:"confirm_open_waits,omitempty" doc:"A recorded confirmation to move past open waits: a person's in a web session, a coordinator's while the workspace's pass_waits power is on, or an Admin agent's"`
+	// ConfirmWIP is a confirmation, on the record, to move into a column at
+	// its WIP limit: a person's on the web, or a coordinator's under
+	// pass_wip (design 4.2).
+	ConfirmWIP bool `json:"confirm_wip,omitempty" doc:"A recorded confirmation to move into a column at its WIP limit: a person's in a web session, a coordinator's while the workspace's pass_wip power is on, or an Admin agent's"`
+	// ConfirmReview is a confirmation to move along an edge that requires
+	// review_by_other with no READY review by someone else: a person's on
+	// the web, or a coordinator's under pass_review. The move records it
+	// and the card says self-reviewed (slice 3 plan, ruling 5).
+	ConfirmReview bool `json:"confirm_review,omitempty" doc:"A recorded confirmation to move without a review by someone else: a person's in a web session, a coordinator's while the workspace's pass_review power is on, or an Admin agent's; the card then says self-reviewed"`
 	// Summary is a summary edit made in the same command as the move, with
 	// the summary's own expected_version: what requires_summary_edit and a
 	// required summary field ask for (slice 2a plan, sections 2 and 4).
