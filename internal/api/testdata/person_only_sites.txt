@@ -165,6 +165,7 @@ claim/unmoved.go claimedUnmovedWarning KindHuman 1 na
 item/settle.go settle KindHuman 1 na
 needs/get.go askedRows KindHuman 1 na
 needs/marker.go setMarker KindHuman 1 na
+needs/maytake.go mayTake KindHuman 1 na
 proposal/create.go mayProposeFocus KindHuman 1 na
 proposal/create.go webFocusOnly CredWebSession 1 na
 ticket/arcpictures.go picturesEdit KindHuman 1 na
