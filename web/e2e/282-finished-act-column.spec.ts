@@ -34,5 +34,5 @@ test("@desktop Finished's act column holds Restore to Shaping… inside the tabl
   expect(button.x + button.width, 'the button ends inside its cell').toBeLessThanOrEqual(cell.x + cell.width + 0.5)
   expect(button.x + button.width, 'the button ends inside the table').toBeLessThanOrEqual(table.x + table.width - 1)
   // Whole: its words are not cut short.
-  expect(await restore.evaluate((b) => [b, ...b.querySelectorAll('*')].every((e) => e.scrollWidth <= e.clientWidth))).toBe(true)
+  expect(await restore.evaluate((b) => [b, ...Array.from(b.querySelectorAll('*'))].every((e) => e.scrollWidth <= e.clientWidth))).toBe(true)
 })
