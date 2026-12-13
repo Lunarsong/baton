@@ -133,7 +133,7 @@ The responsible human named when the connection was added confirms it under **/m
 
 ```sh
 baton enroll --request --server http://localhost:8080 --host-label box-k --agent coord-1 --new-agent \
-  --role PA=coordinator --scope read,write,propose --note "Coordinator for Project A"
+  --role PA=coordinator --scope read,write,propose,decide,arcs --note "Coordinator for Project A"
 ```
 
 `--role WS=ROLE` names the agent's role in a workspace; `--workspace WS` with no role there asks for the workspace's default role, which its Config names (*Default role for new agents*, `default_role`; `implementer` in a new workspace). The approval page shows that default, and the approver may pick another.
