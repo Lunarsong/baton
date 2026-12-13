@@ -9,6 +9,7 @@ import (
 
 	"baton/internal/api"
 	"baton/internal/core"
+	"baton/internal/decision"
 	"baton/internal/guard"
 	"baton/internal/problem"
 	"baton/internal/store"
@@ -71,7 +72,7 @@ func finishedRows(ctx context.Context, q store.Queryer, a *core.Actor, spaces []
 		if read[id] && !guardFinishedDismissed.Off() {
 			continue
 		}
-		r, err := actRow(ctx, q, y)
+		r, err := actRow(ctx, q, a, y)
 		if err != nil {
 			return nil, err
 		}
@@ -89,8 +90,9 @@ func finishedRows(ctx context.Context, q store.Queryer, a *core.Actor, spaces []
 
 // actRow is Finished's row of act y a coordinator did for its reader
 // (BAT-D54 C): who, what and why, the ticket or the decision as it stands
-// now, and the act's undo while what it did still stands, else ticket.
-func actRow(ctx context.Context, q store.Queryer, y youAct) (api.FinishedRow, error) {
+// now, and the act's undo while what it did still stands and its reader
+// me may make it, judged as the undo's own act judges it, else ticket.
+func actRow(ctx context.Context, q store.Queryer, me *core.Actor, y youAct) (api.FinishedRow, error) {
 	a := y.a
 	r := api.FinishedRow{At: a.at, By: api.FinishedByCoordinator, Workspace: y.s.key, Ticket: a.ticket, Actor: a.actor,
 		Act: a.act, To: a.to, Reason: a.reason, What: a.what, Undo: a.undo, Read: "ticket.get"}
@@ -98,19 +100,16 @@ func actRow(ctx context.Context, q store.Queryer, y youAct) (api.FinishedRow, er
 	case a.typ == "decision.answered":
 		r.Object, r.Read = a.key, "decision.get"
 		_, num, _ := core.SplitDecisionKey(a.key)
-		var opts string
-		err := q.QueryRowContext(ctx, "SELECT question, state, options FROM decision WHERE workspace_id = ? AND number = ?", y.s.id, num).Scan(&r.Title, &r.State, &opts)
+		err := q.QueryRowContext(ctx, "SELECT question, state FROM decision WHERE workspace_id = ? AND number = ?", y.s.id, num).Scan(&r.Title, &r.State)
 		if err != nil && !store.IsNoRows(err) {
 			return r, errorf("finished: "+a.key, err)
 		}
-		// An option answer says the option by its label, as "Option B, Gift card first".
-		var os []struct{ Key, Label string }
-		if a.option != "" && json.Unmarshal([]byte(opts), &os) == nil {
-			if i := slices.IndexFunc(os, func(o struct{ Key, Label string }) bool { return o.Key == a.option }); i >= 0 {
-				r.Reason = "Option " + os[i].Key + ", " + strings.Join(strings.Fields(os[i].Label), " ")
-			}
-		}
+		// Override while the answer stands, for a reader who may give it.
 		if r.State != "answered" {
+			r.Undo = "ticket"
+		} else if ok, err := decision.PersonMayOverride(ctx, q, y.s.id, me, a.key); err != nil {
+			return r, err
+		} else if !ok {
 			r.Undo = "ticket"
 		}
 		return r, nil
@@ -138,6 +137,16 @@ func actRow(ctx context.Context, q store.Queryer, y youAct) (api.FinishedRow, er
 	}
 	if r.Undo == "restore" {
 		r.RestoreTo = t.RestoreTo
+	}
+	// Restore and Reopen are offered only to a reader who may make them.
+	if r.Undo == "restore" || r.Undo == "reopen" {
+		ok, err := ticket.PersonMayUndo(ctx, q, y.s.id, me, t.Key, r.Undo, t.RestoreTo)
+		if err != nil {
+			return r, err
+		}
+		if !ok {
+			r.Undo, r.RestoreTo = "ticket", ""
+		}
 	}
 	return r, nil
 }

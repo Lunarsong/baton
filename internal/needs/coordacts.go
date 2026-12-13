@@ -155,11 +155,38 @@ func coordinatorActs(ctx context.Context, q store.Queryer, s space, since int64)
 			return nil, err
 		}
 		a.key, a.option = p.Key, p.Option
+		if a.typ == "decision.answered" && p.Option != "" {
+			if p.Option, err = optionWords(ctx, q, s.id, p.Key, p.Option); err != nil {
+				return nil, err
+			}
+		}
 		a.what, a.undo = actWords(a, p)
 		a.act, a.to, a.reason = actOf(a, p)
 		out = append(out, a)
 	}
 	return foldWaits(out), nil
+}
+
+// optionWords is option of decision key by its key and label, as
+// "Option B, Gift card first", which an answer's words and reason say;
+// the key alone when the decision or the option is gone.
+func optionWords(ctx context.Context, q store.Queryer, ws int64, key, option string) (string, error) {
+	_, num, _ := core.SplitDecisionKey(key)
+	var opts string
+	err := q.QueryRowContext(ctx, "SELECT options FROM decision WHERE workspace_id = ? AND number = ?", ws, num).Scan(&opts)
+	if store.IsNoRows(err) {
+		return option, nil
+	}
+	if err != nil {
+		return "", errorf("coordinator acts: "+key, err)
+	}
+	var os []struct{ Key, Label string }
+	if json.Unmarshal([]byte(opts), &os) == nil {
+		if i := slices.IndexFunc(os, func(o struct{ Key, Label string }) bool { return o.Key == option }); i >= 0 {
+			return "Option " + os[i].Key + ", " + strings.Join(strings.Fields(os[i].Label), " "), nil
+		}
+	}
+	return option, nil
 }
 
 // foldWaits makes one command one act (the 02 Dec ruling): a wait a

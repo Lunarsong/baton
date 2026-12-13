@@ -1,7 +1,9 @@
 package needs_test
 
 import (
+	"context"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -64,12 +66,23 @@ func TestDoneForYou(t *testing.T) {
 				rows[0].Reason != "Option A, Discount first" {
 				t.Fatalf("Done for you lists %+v, want lead-coord's answer to %s, Option A by its label, with override", rows, key)
 			}
+			if want := "lead-coord answered " + key + ": Option A, Discount first"; rows[0].What != want {
+				t.Fatalf("the row's words %q, want %q: the option by its label", rows[0].What, want)
+			}
 			if utf8.RuneCountInString(rows[0].What) > needspkg.DoneForYouText {
 				t.Fatalf("a Done for you row of %d characters: %q", utf8.RuneCountInString(rows[0].What), rows[0].What)
 			}
 			if sum := n.Decide + n.Ratify + n.Approve + n.Answer + n.Unblock + n.Review + n.Check + n.Answers; n.Total != sum || n.Finished < 1 {
 				t.Fatalf("Done for you counts toward the badge: total %d, counted sections %d, finished %d", n.Total, sum, n.Finished)
 			}
+		}
+		// Override is offered only to a reader who may give it: pat, made
+		// a viewer, may not, and is offered the decision instead.
+		if _, err := w.Store().W.ExecContext(context.Background(), "UPDATE membership SET access = 'viewer' WHERE actor_id = ?", w.ActorID("pat")); err != nil {
+			t.Fatal(err)
+		}
+		if rows, _ := doneRows(t, w.pat); len(rows) != 1 || rows[0].Undo != "ticket" {
+			t.Fatalf("pat, a viewer, sees %+v, want the answer with undo ticket", rows)
 		}
 		if rows, _ := doneRows(t, ann); len(rows) != 0 {
 			t.Fatalf("ann, owed nothing, sees Done for you %+v", rows)
@@ -215,6 +228,36 @@ func TestFinishedCoordinatorActs(t *testing.T) {
 					t.Fatalf("lead-coord's Won't fix shows in FYI too, as %s", c.Source)
 				}
 			}
+		}
+		// Reopen is offered only to a reader who may make it: kept for a
+		// role lead holds none of, lead is offered the ticket instead.
+		reopenRoles := func(roles []any) {
+			w.editConfig(func(c map[string]any) {
+				for _, tr := range c["workflow"].(map[string]any)["transitions"].([]any) {
+					e := tr.(map[string]any)
+					if !slices.Contains(e["from"].([]any), any("wont-fix")) {
+						continue
+					}
+					g, _ := e["guards"].(map[string]any)
+					if g == nil {
+						g = map[string]any{}
+						e["guards"] = g
+					}
+					if roles == nil {
+						delete(g, "allowed_roles")
+					} else {
+						g["allowed_roles"] = roles
+					}
+				}
+			})
+		}
+		reopenRoles([]any{"triage"})
+		if rows, _ := doneRows(t, w.lead); len(rows) != 1 || rows[0].Undo != "ticket" {
+			t.Fatalf("the reopen kept for triage: lead's Finished lists %+v, want undo ticket", rows)
+		}
+		reopenRoles(nil)
+		if rows, _ := doneRows(t, w.lead); len(rows) != 1 || rows[0].Undo != "reopen" {
+			t.Fatalf("the reopen open again: lead's Finished lists %+v, want undo reopen", rows)
 		}
 		w.move(w.lead, key, "ready", body{"reason": "Not a duplicate."})
 		if rows, _ := doneRows(t, w.lead); len(rows) != 1 || rows[0].Undo != "ticket" || rows[0].State != "ready" {

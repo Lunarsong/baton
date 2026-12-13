@@ -481,7 +481,7 @@ type FinishedRow struct {
 	What      string `json:"what,omitempty" doc:"On a coordinator's act: the act in one line, at most 140 characters, as lead-coord dropped PA-9: no budget"`
 	Object    string `json:"object,omitempty" doc:"On an act on a decision or a proposal: its key" example:"PA-D7"`
 	Read      string `json:"read,omitempty" enum:"ticket.get,decision.get,proposal.get" doc:"On a coordinator's act: the read that opens it"`
-	Undo      string `json:"undo,omitempty" enum:"restore,reopen,override,ticket" doc:"On a coordinator's act: its undo while what it did still stands: restore (a drop, the ticket still in that state; restore_to names where on an arc), reopen (a Won't fix, still there), override (an answer, the decision still answered); else ticket: open it, with no one-step undo"`
+	Undo      string `json:"undo,omitempty" enum:"restore,reopen,override,ticket" doc:"On a coordinator's act: its undo while what it did still stands and the caller may make it, as that move or answer would judge the caller: restore (a drop, the ticket still in that state; restore_to names where on an arc), reopen (a Won't fix, still there), override (an answer, the decision still answered); else ticket: open it, with no one-step undo"`
 	RestoreTo string `json:"restore_to,omitempty" doc:"With undo restore on an arc: where Restore takes it, ticket.get's restore_to" example:"shaping"`
 }
 

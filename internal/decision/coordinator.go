@@ -141,3 +141,36 @@ func CoordinatorOwed(ctx context.Context, q store.Queryer, a *core.Actor, ws []i
 	}
 	return out, nil
 }
+
+// PersonMayOverride says person a may override decision key's answer in
+// workspace ws, as an override's authorizeAnswer judges it
+// (checkHumanAnswer): in a web session, a member who writes, within the
+// decision's effective authority (its kind's roles, or after escalation
+// an admin). Finished offers Override only then. A decision not there is
+// no one's.
+func PersonMayOverride(ctx context.Context, q store.Queryer, ws int64, a *core.Actor, key string) (bool, error) {
+	_, n, ok := core.SplitDecisionKey(key)
+	if !ok || a == nil || a.Kind != core.KindHuman || a.Cred != core.CredWebSession {
+		return false, nil
+	}
+	sp, err := loadSpace(ctx, q, ws)
+	if err != nil {
+		return false, err
+	}
+	d, err := byNumber(ctx, q, ws, n)
+	if err != nil || d == nil {
+		return false, err
+	}
+	mems, err := members(ctx, q, ws)
+	if err != nil {
+		return false, err
+	}
+	if err := withShares(ctx, q, ws, d); err != nil {
+		return false, err
+	}
+	i := slices.IndexFunc(mems, func(m *member) bool { return m.ID == a.ID })
+	if i < 0 {
+		return false, nil
+	}
+	return effective(&sp.Config, d.Kind, d.to(), mems).humanMay(mems[i], d.EscalatedAt > 0), nil
+}
