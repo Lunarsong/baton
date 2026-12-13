@@ -69,6 +69,8 @@ describe('Coordinators card (D51 A)', () => {
     expect(m.host.querySelector('[data-testid="coord-admins"]')?.textContent).toBe('Agents with Admin act as admins whatever this card says: ops-admin. Admin is given and taken away on Team ↗')
     expect(m.host.querySelector('[data-testid="coord-kept"] summary')?.textContent).toBe('Not switches: kept for a person (9)')
     expect(m.host.querySelector('[data-testid="cfg-floor"]')).toBeNull()
+    // The foot links Finished's By coordinators, where each act is listed (BAT-D54 C).
+    expect(m.host.querySelector('[data-testid="coord-done"] a')?.getAttribute('href')).toBe('/?view=finished&by=coordinators')
   })
 
   it('a default-off power turned on shades its row, says its default and shows the amber line naming the agents and powers', () => {
