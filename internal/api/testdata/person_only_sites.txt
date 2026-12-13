@@ -232,3 +232,7 @@ workspace/config.go grantViewOf CredWebSession 1 closed
 needs/finished.go finishedRows KindHuman 1 na
 ticket/byreview.go FinishedOf KindHuman 1 na
 ticket/byreview.go approvalView KindHuman 1 na
+decision/coordinator.go PersonMayOverride CredWebSession 1 na
+decision/coordinator.go PersonMayOverride KindHuman 1 na
+ticket/undo.go PersonMayUndo CredWebSession 1 na
+ticket/undo.go PersonMayUndo KindHuman 1 na

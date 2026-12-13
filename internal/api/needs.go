@@ -176,7 +176,7 @@ type OwedRow struct {
 	DecisionKind string `json:"decision_kind,omitempty" doc:"For a decision or ratification row: the decision's kind" example:"product-direction"`
 	// MayTake names the agents that may take one of the caller's Decide
 	// or Approve rows too, for people (BAT-D55 A).
-	MayTake []string `json:"may_take,omitempty" doc:"On a person's own Decide or Approve row (a decision, a ticket's approval or a proposal): the agents, by handle, that may answer or approve it too for people, as the act itself admits them: the workspace's coordinators whose power for it is on, and agents holding Admin. Absent when none may, and dropped when the row is cut to fit" example:"[\"lead-coord\"]"`
+	MayTake []string `json:"may_take,omitempty" doc:"On a person's own Decide or Approve row (a decision, a ticket's approval or a proposal): the agents, by handle, that may answer or approve it too for people, as the act itself would admit them now: the coordinators the workspace's config names, on an approval only for the approve itself, with every power that move needs on. An agent holding Admin is named only as a coordinator. Absent when none may, and dropped when the row is cut to fit" example:"[\"lead-coord\"]"`
 	// State is the state of a row's ticket, when its subject is one (an
 	// approval or review row's is the state it waits in; R465), or a You
 	// asked question's: open, or answered and waiting on the asker.
@@ -481,7 +481,7 @@ type FinishedRow struct {
 	What      string `json:"what,omitempty" doc:"On a coordinator's act: the act in one line, at most 140 characters, as lead-coord dropped PA-9: no budget"`
 	Object    string `json:"object,omitempty" doc:"On an act on a decision or a proposal: its key" example:"PA-D7"`
 	Read      string `json:"read,omitempty" enum:"ticket.get,decision.get,proposal.get" doc:"On a coordinator's act: the read that opens it"`
-	Undo      string `json:"undo,omitempty" enum:"restore,reopen,override,ticket" doc:"On a coordinator's act: its undo while what it did still stands: restore (a drop, the ticket still in that state; restore_to names where on an arc), reopen (a Won't fix, still there), override (an answer, the decision still answered); else ticket: open it, with no one-step undo"`
+	Undo      string `json:"undo,omitempty" enum:"restore,reopen,override,ticket" doc:"On a coordinator's act: its undo while what it did still stands and the caller may make it, as that move or answer would judge the caller: restore (a drop, the ticket still in that state; restore_to names where on an arc), reopen (a Won't fix, still there), override (an answer, the decision still answered); else ticket: open it, with no one-step undo"`
 	RestoreTo string `json:"restore_to,omitempty" doc:"With undo restore on an arc: where Restore takes it, ticket.get's restore_to" example:"shaping"`
 }
 

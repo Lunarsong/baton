@@ -8420,7 +8420,7 @@ export interface components {
             /** @description On a move (act moved, dropped or wont_fix): the state it moved the ticket to */
             to?: string;
             /**
-             * @description On a coordinator's act: its undo while what it did still stands: restore (a drop, the ticket still in that state; restore_to names where on an arc), reopen (a Won't fix, still there), override (an answer, the decision still answered); else ticket: open it, with no one-step undo
+             * @description On a coordinator's act: its undo while what it did still stands and the caller may make it, as that move or answer would judge the caller: restore (a drop, the ticket still in that state; restore_to names where on an arc), reopen (a Won't fix, still there), override (an answer, the decision still answered); else ticket: open it, with no one-step undo
              * @enum {string}
              */
             undo?: "restore" | "reopen" | "override" | "ticket";
@@ -10736,7 +10736,7 @@ export interface components {
              */
             looks?: number;
             /**
-             * @description On a person's own Decide or Approve row (a decision, a ticket's approval or a proposal): the agents, by handle, that may answer or approve it too for people, as the act itself admits them: the workspace's coordinators whose power for it is on, and agents holding Admin. Absent when none may, and dropped when the row is cut to fit
+             * @description On a person's own Decide or Approve row (a decision, a ticket's approval or a proposal): the agents, by handle, that may answer or approve it too for people, as the act itself would admit them now: the coordinators the workspace's config names, on an approval only for the approve itself, with every power that move needs on. An agent holding Admin is named only as a coordinator. Absent when none may, and dropped when the row is cut to fit
              * @example [
              *       "lead-coord"
              *     ]

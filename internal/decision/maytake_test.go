@@ -1,6 +1,7 @@
 package decision_test
 
 import (
+	"context"
 	"net/http"
 	"slices"
 	"testing"
@@ -52,6 +53,14 @@ func TestMayTakeDecide(t *testing.T) {
 		got.Config.Coordinators = &workflow.Coordinators{Roles: []string{"designer"}}
 		w.lead.Call("config.change", apitest.P{"ws": apitest.PA}, body{"idempotency_key": w.key("cfg"), "expected_version": got.ConfigVersion, "config": got.Config}).
 			WantStatus(t, http.StatusOK)
+		want(scope)
+		// An agent holding Admin that the setting does not name: may_take
+		// reads membership, not the credential that limits where its
+		// Admin reaches, so it leaves the agent out.
+		w.Agent("ops-bot", "box-o", "builder", apitest.WithScopes("read", "write", "decide"))
+		if _, err := w.Store().W.ExecContext(context.Background(), "UPDATE membership SET access = 'admin' WHERE actor_id = ?", w.ActorID("ops-bot")); err != nil {
+			t.Fatal(err)
+		}
 		want(scope)
 
 		w.name(nil)

@@ -71,7 +71,7 @@ import {
   type TeamMembership,
   type TeamRow,
 } from '../lib/team'
-import { teamMarks, type CoordSetting } from '../lib/coordinators'
+import { teamMarks, type Coordinators } from '../lib/coordinators'
 import { mayChange } from '../lib/grid'
 import { useSubmit } from '../lib/useSubmit'
 import { useMe, useSession } from '../session'
@@ -144,7 +144,7 @@ export function TeamPage() {
   // setting, which names agents by handle or role.
   const coordWs = scope ? [scope] : allWs
   const coordSets = useApi(coordWs.length ? `team.coordinators:${coordWs.join(',')}` : null, async () => {
-    const out = new Map<string, CoordSetting | undefined>()
+    const out = new Map<string, Coordinators | undefined>()
     await Promise.all(
       coordWs.map(async (ws) => {
         const got = await call(() => api.GET('/v1/workspaces/{ws}/config', { params: { path: { ws } } })).catch(() => undefined)
