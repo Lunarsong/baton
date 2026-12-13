@@ -188,6 +188,11 @@ func needsGet(ctx context.Context, c *core.ReadCmd, in *api.NeedsGetIn) (*api.Ne
 				if rows, err = coordinatorRows(ctx, q, c.Actor, p, rows, c.Now); err != nil {
 					return errorf("needs.get: coordinator", err)
 				}
+				if in.Fields != "counts" {
+					if err = mayTake(ctx, q, c.Actor, spaces, rows, c.Now); err != nil {
+						return errorf("needs.get: may take", err)
+					}
+				}
 				owedRead = true
 				// R406: what the caller may still answer or approve, asked
 				// of someone else; read only where a quiet line shows.

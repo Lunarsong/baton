@@ -10732,6 +10732,13 @@ export interface components {
              * @description How many looks a decision has
              */
             looks?: number;
+            /**
+             * @description On a person's own Decide or Approve row (a decision, a ticket's approval or a proposal): the agents, by handle, that may answer or approve it too for people, as the act itself admits them: the workspace's coordinators whose power for it is on, and agents holding Admin. Absent when none may, and dropped when the row is cut to fit
+             * @example [
+             *       "lead-coord"
+             *     ]
+             */
+            may_take?: string[] | null;
             /** @example PA-D7 */
             object?: string;
             /**

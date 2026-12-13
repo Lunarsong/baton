@@ -174,6 +174,9 @@ type OwedRow struct {
 	Looks int `json:"looks,omitempty" doc:"How many looks a decision has"`
 	// DecisionKind is a decision or ratification row's decision kind.
 	DecisionKind string `json:"decision_kind,omitempty" doc:"For a decision or ratification row: the decision's kind" example:"product-direction"`
+	// MayTake names the agents that may take one of the caller's Decide
+	// or Approve rows too, for people (BAT-D55 A).
+	MayTake []string `json:"may_take,omitempty" doc:"On a person's own Decide or Approve row (a decision, a ticket's approval or a proposal): the agents, by handle, that may answer or approve it too for people, as the act itself admits them: the workspace's coordinators whose power for it is on, and agents holding Admin. Absent when none may, and dropped when the row is cut to fit" example:"[\"lead-coord\"]"`
 	// State is the state of a row's ticket, when its subject is one (an
 	// approval or review row's is the state it waits in; R465), or a You
 	// asked question's: open, or answered and waiting on the asker.

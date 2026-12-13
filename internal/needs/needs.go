@@ -452,6 +452,7 @@ func fitRow(r *api.OwedRow) {
 		func() { latest(12) },
 		func() { names(12) },
 		func() { r.Waits = nil },
+		func() { r.MayTake = nil },
 		func() {
 			if r.Latest != nil {
 				r.Latest.Text = ""

@@ -285,9 +285,8 @@ export function OwedRowView({
   // its workspace's config, which every row of that workspace shares.
   const cfgRead = useConfig((r.kind === 'approval' || r.kind === 'review') && r.state ? r.workspace : undefined).data
   const stateCfg = cfgRead?.config
-  // A Decide or Approve row a coordinator may take too (BAT-D55 A).
-  const mayCfg = useConfig(!asked && !readOnly && (r.kind === 'decision' || r.kind === 'approval') ? r.workspace : undefined).data?.config
-  const mayTake = mayTakeLine(mayCfg?.coordinators, r.kind, r.by)
+  // A Decide or Approve row a coordinator may take too (BAT-D55 A), as the server names it.
+  const mayTake = asked || readOnly ? undefined : mayTakeLine(r)
   // A Review row's ask reads the ticket's last hand-off, the read its review
   // step makes; its role's other holders read the workspace's members.
   const review = r.kind === 'review' && !asked

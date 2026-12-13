@@ -48,6 +48,44 @@ func (j *judge) kindRoles(act bool) bool {
 	return j.c.MayActForPeople(j.sp.Config, workflow.PowerPassRoles)
 }
 
+// CoordinatorAgents are the agents of workspace ws that may act for people
+// there (core.MayActFor), each as the actor it would be acting with one
+// role it holds: an agent the config names, by handle or by that role,
+// and an agent holding Admin, with every role it holds. A disabled agent
+// is none. needs.get's may_take judges each by the act's own read.
+func CoordinatorAgents(ctx context.Context, q store.Queryer, ws int64) ([]*core.Actor, error) {
+	sp, err := loadSpace(ctx, q, ws)
+	if err != nil {
+		return nil, err
+	}
+	mems, err := members(ctx, q, ws)
+	if err != nil {
+		return nil, err
+	}
+	var out []*core.Actor
+	for _, m := range mems {
+		if m.Kind != core.KindAgent || m.Disabled {
+			continue
+		}
+		admin := m.Access == "admin"
+		labels := m.Labels
+		if len(labels) == 0 {
+			labels = []string{""}
+		}
+		for _, l := range labels {
+			if !admin && !sp.Config.Coordinator(m.Handle, l) {
+				continue
+			}
+			a := &core.Actor{ID: m.ID, Handle: m.Handle, Kind: core.KindAgent, Roles: map[int64]string{ws: l}}
+			if admin {
+				a.Admin = map[int64]bool{ws: true}
+			}
+			out = append(out, a)
+		}
+	}
+	return out, nil
+}
+
 // CoordinatorOwed is Decide's part of coordinator a's needs.get (design
 // section 5): the open decisions of the workspaces ws that it answers for
 // people while decisions is on, as the answer's judge admits it

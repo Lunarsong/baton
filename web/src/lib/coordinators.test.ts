@@ -24,19 +24,18 @@ describe('the coordinator mark on Team (BAT-D55 A)', () => {
 })
 
 describe('the may-take line on Decide and Approve rows (BAT-D55 A)', () => {
-  it('names the coordinator and the act', () => {
-    expect(mayTakeLine({ agents: ['lead-coord'] }, 'decision', 'impl-1')).toBe('lead-coord may answer this too')
-    expect(mayTakeLine({ agents: ['lead-coord'] }, 'approval')).toBe('lead-coord may approve this too')
-    expect(mayTakeLine({ agents: ['lead-coord'], roles: ['planner'] }, 'decision')).toBe('lead-coord or a planner coordinator may answer this too')
-    expect(mayTakeLine({ agents: ['a', 'b', 'c'] }, 'decision')).toBe('a or 2 other coordinators may answer this too')
+  // The server names who may take the row (needs.get's may_take, ruling 3):
+  // the line only words it.
+  it('names the coordinators the server names, and the act', () => {
+    expect(mayTakeLine({ kind: 'decision', may_take: ['lead-coord'] })).toBe('lead-coord may answer this too')
+    expect(mayTakeLine({ kind: 'approval', may_take: ['lead-coord'] })).toBe('lead-coord may approve this too')
+    expect(mayTakeLine({ kind: 'proposal', may_take: ['lead-coord', 'proc-coord'] })).toBe('lead-coord or proc-coord may approve this too')
+    expect(mayTakeLine({ kind: 'decision', may_take: ['a', 'b', 'c'] })).toBe('a or 2 other coordinators may answer this too')
   })
-  it('draws none with no coordinator named, the power off, the asker alone, or another kind of row', () => {
-    expect(mayTakeLine(undefined, 'decision')).toBeUndefined()
-    expect(mayTakeLine({ agents: [] }, 'decision')).toBeUndefined()
-    expect(mayTakeLine({ agents: ['lead-coord'], powers: { decisions: false } }, 'decision')).toBeUndefined()
-    expect(mayTakeLine({ agents: ['lead-coord'], powers: { review_moves: false } }, 'approval')).toBeUndefined()
-    expect(mayTakeLine({ agents: ['lead-coord'], powers: { review_moves: false } }, 'decision')).toBe('lead-coord may answer this too')
-    expect(mayTakeLine({ agents: ['lead-coord'] }, 'decision', 'lead-coord')).toBeUndefined()
-    expect(mayTakeLine({ agents: ['lead-coord'] }, 'question')).toBeUndefined()
+  it('draws none where the server names none, or on another kind of row', () => {
+    expect(mayTakeLine({ kind: 'decision' })).toBeUndefined()
+    expect(mayTakeLine({ kind: 'decision', may_take: [] })).toBeUndefined()
+    expect(mayTakeLine({ kind: 'decision', may_take: null })).toBeUndefined()
+    expect(mayTakeLine({ kind: 'question', may_take: ['lead-coord'] })).toBeUndefined()
   })
 })
