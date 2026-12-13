@@ -78,3 +78,23 @@ describe('the bell’s rows', () => {
     expect(readAll([broken], { PA: 120 })).toEqual([])
   })
 })
+
+// The coordinator's mark (BAT-D55 A): the chip follows the agent's name
+// in place of the server's "(coordinator)".
+describe('a coordinator row in the bell', () => {
+  const acted: Notification = { id: 'PA:130', seq: 130, actor: 'lead-coord', coordinator: true, at, kind: 'coordinator_acted', new: true, ticket: 'PA-9', text: 'lead-coord (coordinator) dropped PA-9: no budget this quarter' }
+  it('draws the chip after the name, not the words', () => {
+    const r = bellRow(acted)
+    expect(r.title).toBe('lead-coord dropped PA-9')
+    expect(r.chip).toBe('lead-coord')
+    expect(r.quote).toBe('no budget this quarter')
+  })
+  it('marks a coordinator who broke your claim', () => {
+    const r = bellRow({ ...broken, actor: 'lead-coord', coordinator: true, text: 'Your claim on PA-26 was broken by lead-coord (coordinator): Needed for the release' })
+    expect(r.title).toBe('lead-coord broke your claim on PA-26')
+    expect(r.chip).toBe('lead-coord')
+  })
+  it('gives no chip to a person or an agent acting as itself', () => {
+    expect(bellRow(broken).chip).toBeUndefined()
+  })
+})

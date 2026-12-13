@@ -41,6 +41,8 @@ export interface BellRow {
   title: string
   /** The rest: the reason given, or the request's question. */
   quote: string
+  /** A coordinator's act (BAT-D55 A): the agent's name the title starts with, which the coordinator chip follows. */
+  chip?: string
   /** The workspace's key, none for sign-ins. */
   ws: string
   at: number
@@ -95,6 +97,10 @@ function bellTitle(n: Notification, head: string, forced: boolean): string {
 
 /** A row in the bell-3.html frame's words and tones: a claim ended by force in the danger's tone, failed sign-ins in the warning's. */
 export function bellRow(n: Notification): BellRow {
+  // A coordinator's act names its agent "lead-coord (coordinator)": the
+  // chip stands for the words (BAT-D55 A).
+  const chip = n.coordinator && n.actor ? n.actor : undefined
+  if (chip) n = { ...n, text: n.text.replace(`${chip} (coordinator)`, chip) }
   const cut = n.text.indexOf(': ')
   const head = cut > 0 ? n.text.slice(0, cut) : n.text
   const rest = cut > 0 ? n.text.slice(cut + 2) : ''
@@ -115,7 +121,8 @@ export function bellRow(n: Notification): BellRow {
   // "From an address new to you · 09:12 to 09:40".
   const signin = n.kind === 'sign_in_failed' ? /^(.+?), from (.+? new to you), (.+)$/.exec(n.text) : null
   if (signin) return { id: n.id, kind: n.kind, href, tone, title: signin[1]!, quote: `From ${signin[2]} · ${signin[3]}`, ws: rowSpace(n), at: n.at, fresh: !!n.new }
-  return { id: n.id, kind: n.kind, href, tone, title: bellTitle(n, head, forced), quote: rest && quoted ? `“${rest}”` : rest, ws: rowSpace(n), at: n.at, fresh: !!n.new }
+  const title = bellTitle(n, head, forced)
+  return { id: n.id, kind: n.kind, href, tone, title, quote: rest && quoted ? `“${rest}”` : rest, ws: rowSpace(n), at: n.at, fresh: !!n.new, ...(chip && title.startsWith(chip) ? { chip } : {}) }
 }
 
 /**
