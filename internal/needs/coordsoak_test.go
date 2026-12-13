@@ -357,8 +357,18 @@ func TestCoordinatorSoak(t *testing.T) {
 		s.did("answer to "+rat, "lead-coord", []string{"pat"}, func() {
 			s.reply(s.lc, rat, body{"kind": "option", "option": "A"}).WantStatus(t, http.StatusCreated)
 		})
+		pending := func(when string) {
+			t.Helper()
+			var d api.DecisionGetOut
+			w.lead.Call("decision.get", apitest.P{"key": rat}, nil).WantStatus(t, http.StatusOK).JSON(t, &d)
+			if d.Decision.Ratification != api.RatificationPending {
+				t.Errorf("%s %s: ratification %q, want %q", rat, when, d.Decision.Ratification, api.RatificationPending)
+			}
+		}
+		pending("after lead-coord's answer")
 		s.refused("night-coord's ratification of "+rat, http.StatusForbidden, problem.CodeHumanOnlyDecision,
 			func() *apitest.Response { return s.reply(s.nc, rat, body{"kind": "ratify", "comment": "Agreed."}) })
+		pending("after night-coord's refused ratification")
 		mine := w.raise(s.lc, apitest.PA, "pat", nil)
 		s.refused("lead-coord's answer to its own "+mine, http.StatusForbidden, problem.CodeSelfAnswer,
 			func() *apitest.Response { return s.reply(s.lc, mine, body{"kind": "option", "option": "A"}) })
