@@ -61,3 +61,20 @@ span.agent {
   cursor: pointer;
   font-weight: 700;
 }
+
+@media (max-width: 699px) {
+  .line {
+    margin: 10px 0 0;
+  }
+
+  /* A power keeps its name and switch on one line; its sentence goes under. */
+  .prow .row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    min-height: 0;
+    padding: 6px 4px;
+  }
+
+  .prow .row > :nth-child(3) {
+    grid-column: 1 / -1;
+  }
+}
