@@ -83,10 +83,24 @@
   color: var(--text-muted);
 }
 
+/* Done by: a long handle ends in an ellipsis; the coordinator chip and the review link stay whole. */
 .by {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
+}
+
+.by > * {
+  flex: none;
+}
+
+.by > .handle {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
   text-overflow: ellipsis;
 }
 

@@ -258,10 +258,10 @@ export function FinishedList(p: FinishedListProps) {
                 const undo = coord ? actUndo(r) : undefined
                 const by = coord ? (
                   <>
-                    {r.actor} <CoordChip />
+                    <span className={s.handle}>{r.actor}</span> <CoordChip />
                   </>
                 ) : (
-                  r.reviewer?.handle ?? 'a reviewer'
+                  <span className={s.handle}>{r.reviewer?.handle ?? 'a reviewer'}</span>
                 )
                 return (
                   <div key={r.id} className={s.row} role="row" data-testid="finished-row" data-key={key} data-by={r.by}>
