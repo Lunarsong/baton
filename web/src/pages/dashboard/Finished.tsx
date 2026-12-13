@@ -1,6 +1,12 @@
-// The Dashboard's Finished tab (BAT-249, C's list, named Finished): the
-// tickets an independent review approved for the viewer, newest first and
-// grouped by day, never counted. Each row takes a checkbox; Select all
+// The Dashboard's Finished tab (BAT-249, C's list, named Finished; the
+// owner's BAT-D54 C): the tickets an independent review approved for the
+// viewer, and the acts coordinators did in the viewer's place, newest
+// first and grouped by day, never counted. A filter keeps All, Approved by
+// review or By coordinators (by= in the URL); Done by names the reviewer
+// or the coordinator, with its chip; each act's row says what happened and
+// why and offers its own undo, as the server gives it: Restore to
+// restore_to (the arc page's dialog), Reopen, Override (the decision's
+// page), else Open. Each row takes a checkbox; Select all
 // takes every row read, those folded behind Show more too. Dismiss
 // selected and Dismiss all mark rows read for the viewer alone. Send back
 // selected, a row's Send back and a done row's Reopen ask for one reason,
@@ -9,7 +15,7 @@
 // each one not moved, with the reason and a link, as Approve selected's
 // does.
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { api, call } from '../../api/client'
 import { needsKeys, useNeedsCounts } from '../../api/queries'
 import type { Config } from '../../api/types'
@@ -18,9 +24,39 @@ import { Page } from '../../components/Page'
 import { ProblemNotice } from '../../components/ProblemNotice'
 import { batches, outcome, type NotApproved, type Planned } from '../../lib/approveSelected'
 import { agoShort } from '../../lib/format'
-import { backResultLine, dayGroups, dismissBody, finishedIntro, moreLine, planBack, reopenMove, sendBackMove, type BackKind, type FinishedRow, type Move } from '../../lib/finished'
+import {
+  actLine,
+  actUndo,
+  backResultLine,
+  byCoordinator,
+  dayGroups,
+  dismissBody,
+  filterOf,
+  filterRows,
+  finishedHref,
+  finishedIntro,
+  moreLine,
+  pickedNote,
+  planBack,
+  reopenMove,
+  rowHref,
+  rowKey,
+  sendBackMove,
+  type BackKind,
+  type FinishedFilter,
+  type FinishedRow,
+  type Move,
+} from '../../lib/finished'
 import { useNow, usePhone } from '../../lib/hooks'
-import { categoryOf, isFinished } from '../../lib/workflow'
+import { restoreDialog } from '../../lib/restore'
+import { categoryOf, isFinished, stateLabel } from '../../lib/workflow'
+import { CoordChip } from '../../ui/CoordChip'
+import { Tabs } from '../../ui/Tabs'
+import { Note, Undo } from '../../icons'
+import type { ArcMove } from '../../lib/arcActions'
+import { MoveDialog } from '../arcs/ArcActions'
+import { useToast } from '../../ui/Toast'
+import type { components } from '../../api/schema'
 import { useSession } from '../../session'
 import { Button } from '../../ui/Button'
 import { StateChip } from '../../ui/StateChip'
@@ -47,7 +83,16 @@ export interface FinishedListProps {
   wsName: (ws: string) => string
   onDismiss: (body: { all: true } | { ids: string[] }) => Promise<number>
   onBack: (kind: BackKind, rows: FinishedRow[], reason: string) => Promise<BackResult>
+  /** The filter (BAT-D54 C); All when not given. */
+  filter?: FinishedFilter
+  onFilter?: (f: FinishedFilter) => void
+  /** A state's label in a workspace. */
+  label?: (ws: string, state: string) => string
+  /** A drop's Restore: opens the arc page's dialog for the row. */
+  onRestore?: (r: FinishedRow) => void
 }
+
+const plainLabel = (st: string) => (st ? st[0].toUpperCase() + st.slice(1).replace(/-/g, ' ') : st)
 
 const shortId = (id: string) => (id.length > 12 ? `${id.slice(0, 11)}…` : id)
 
@@ -55,8 +100,11 @@ const shortId = (id: string) => (id.length > 12 ? `${id.slice(0, 11)}…` : id)
 export function FinishedList(p: FinishedListProps) {
   const phone = usePhone()
   const [open, setOpen] = useState(false)
-  const shown = open ? p.rows : p.rows.slice(0, FOLD_AT)
-  const listed = useMemo(() => p.rows.map((r) => r.id), [p.rows])
+  const filter = p.filter ?? 'all'
+  const kept = useMemo(() => filterRows(p.rows, filter), [p.rows, filter])
+  const shown = open ? kept : kept.slice(0, FOLD_AT)
+  const listed = useMemo(() => kept.map((r) => r.id), [kept])
+  const label = p.label ?? ((_ws: string, st: string) => plainLabel(st))
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set())
   const picked = listed.filter((id) => selected.has(id))
   const all = listed.length > 0 && picked.length === listed.length
@@ -72,6 +120,10 @@ export function FinishedList(p: FinishedListProps) {
       return next
     })
   const byId = new Map(p.rows.map((r) => [r.id, r]))
+  const pickedRows = picked.flatMap((id) => byId.get(id) ?? [])
+  const toSend = pickedRows.filter((r) => !byCoordinator(r))
+  const note = pickedNote(pickedRows)
+  const acts = p.rows.filter(byCoordinator).length
 
   async function dismiss(everyRow: boolean) {
     setBusy(true)
@@ -102,9 +154,22 @@ export function FinishedList(p: FinishedListProps) {
     }
   }
 
-  const more = moreLine(p.rows.length - shown.length, p.beyond)
+  const more = moreLine(kept.length - shown.length, p.beyond)
   return (
     <div data-testid="finished">
+      <div className={s.filter} data-testid="finished-filter">
+        <Tabs
+          label="Show"
+          variant="segmented"
+          value={filter}
+          onChange={(v) => (setSelected(new Set()), p.onFilter?.(v as FinishedFilter))}
+          tabs={[
+            { id: 'all', label: 'All', count: p.rows.length },
+            { id: 'review', label: 'Approved by review', count: p.rows.length - acts },
+            { id: 'coordinators', label: 'By coordinators', count: acts },
+          ]}
+        />
+      </div>
       <div className={a.bar} data-testid="finished-bar">
         <label className={a.all}>
           <input
@@ -123,13 +188,18 @@ export function FinishedList(p: FinishedListProps) {
         <Button size="sm" disabled={picked.length === 0 || busy} onClick={() => void dismiss(false)} data-testid="finished-dismiss">
           Dismiss selected ({picked.length})
         </Button>
-        <Button size="sm" variant="primary" disabled={picked.length === 0 || busy} onClick={() => (setError(undefined), setAsking({ kind: 'send', rows: picked.flatMap((id) => byId.get(id) ?? []) }))} data-testid="finished-send-back">
-          Send back selected ({picked.length})
+        <Button size="sm" variant="primary" disabled={toSend.length === 0 || busy} onClick={() => (setError(undefined), setAsking({ kind: 'send', rows: toSend }))} data-testid="finished-send-back">
+          Send back selected ({toSend.length})
         </Button>
         <Button size="sm" variant="ghost" disabled={listed.length === 0 || busy} onClick={() => void dismiss(true)} data-testid="finished-dismiss-all">
           Dismiss all
         </Button>
       </div>
+      {note && (
+        <p className={s.note} data-testid="finished-picked-note">
+          {note}
+        </p>
+      )}
       {result && (
         <div className={a.result} role="status" data-testid="finished-result">
           {'dismissed' in result ? (
@@ -159,17 +229,17 @@ export function FinishedList(p: FinishedListProps) {
           <span role="columnheader" className={s.pickCol}>
             <span className={s.hidden}>Select</span>
           </span>
-          <span role="columnheader">Ticket</span>
+          <span role="columnheader">Ticket or decision</span>
           {!phone && <span role="columnheader">Workspace</span>}
-          {!phone && <span role="columnheader">Reviewed by</span>}
-          <span role="columnheader">Now</span>
+          {!phone && <span role="columnheader">Done by</span>}
+          {!phone && <span role="columnheader">Now</span>}
           <span role="columnheader">
             <span className={s.hidden}>Action</span>
           </span>
         </div>
         {dayGroups(shown, p.now).map((g) => {
           // The day's checkbox takes the day's rows folded behind Show all too, as Select all does.
-          const ids = p.rows.filter((r) => dayGroups([r], p.now)[0]?.day === g.day).map((r) => r.id)
+          const ids = kept.filter((r) => dayGroups([r], p.now)[0]?.day === g.day).map((r) => r.id)
           const dayAll = ids.every((id) => selected.has(id))
           const whole = ids.length
           return (
@@ -182,55 +252,91 @@ export function FinishedList(p: FinishedListProps) {
                   {g.day} · {whole}
                 </span>
               </div>
-              {g.rows.map((r) => (
-                <div key={r.id} className={s.row} role="row" data-testid="finished-row" data-key={r.ticket}>
-                  <span role="cell" className={s.pickCol}>
-                    <input type="checkbox" className={a.pick} aria-label={`Select ${r.ticket}`} checked={selected.has(r.id)} onChange={() => toggle([r.id], !selected.has(r.id))} data-testid="finished-pick" />
-                  </span>
-                  <span role="cell" className={s.tk}>
-                    <span>
-                      <Link to={`/t/${r.ticket}`} className={s.key}>
-                        {r.ticket}
-                      </Link>{' '}
-                      <span className={s.title}>{r.title}</span>
+              {g.rows.map((r) => {
+                const key = rowKey(r)
+                const coord = byCoordinator(r)
+                const undo = coord ? actUndo(r) : undefined
+                const by = coord ? (
+                  <>
+                    {r.actor} <CoordChip />
+                  </>
+                ) : (
+                  r.reviewer?.handle ?? 'a reviewer'
+                )
+                return (
+                  <div key={r.id} className={s.row} role="row" data-testid="finished-row" data-key={key} data-by={r.by}>
+                    <span role="cell" className={s.pickCol}>
+                      <input type="checkbox" className={a.pick} aria-label={`Select ${key}`} checked={selected.has(r.id)} onChange={() => toggle([r.id], !selected.has(r.id))} data-testid="finished-pick" />
                     </span>
-                    <span className={s.sub}>
-                      {r.reviewer?.handle ?? 'a reviewer'} · {agoShort(r.at, p.now)}
+                    <span role="cell" className={s.tk}>
+                      <span>
+                        <Link to={rowHref(r)} className={s.key}>
+                          {key}
+                        </Link>{' '}
+                        <span className={s.title}>{r.title}</span>
+                      </span>
+                      <span className={s.sub} data-testid="finished-line">
+                        {actLine(r, (st) => label(r.workspace, st))} · {agoShort(r.at, p.now)}
+                        {phone && <> · {by}</>}
+                      </span>
                     </span>
-                  </span>
-                  {!phone && <span role="cell">{p.wsName(r.workspace)}</span>}
-                  {!phone && (
-                    <span role="cell" className={s.by}>
-                      {r.reviewer?.handle}{' '}
-                      <Link to={`/t/${r.ticket}#entry-${r.review}`} className={s.review} title={r.review}>
-                        {shortId(r.review)}
-                      </Link>
+                    {!phone && <span role="cell">{p.wsName(r.workspace)}</span>}
+                    {!phone && (
+                      <span role="cell" className={s.by} data-testid="finished-by">
+                        {by}
+                        {!coord && r.review && (
+                          <>
+                            {' '}
+                            <Link to={`/t/${r.ticket}#entry-${r.review}`} className={s.review} title={r.review}>
+                              {shortId(r.review)}
+                            </Link>
+                          </>
+                        )}
+                      </span>
+                    )}
+                    {!phone && (
+                      <span role="cell">
+                        <StateChip state={r.state} category={p.category(r.workspace, r.state)} />
+                      </span>
+                    )}
+                    <span role="cell" className={s.act}>
+                      {undo?.kind === 'restore' ? (
+                        <Button size="sm" onClick={() => p.onRestore?.(r)} aria-label={`Restore ${key} to ${label(r.workspace, undo.to)}`} data-testid="finished-row-restore">
+                          {phone ? 'Restore…' : `Restore to ${label(r.workspace, undo.to)}…`}
+                        </Button>
+                      ) : undo?.kind === 'reopen' ? (
+                        <Button size="sm" onClick={() => (setError(undefined), setAsking({ kind: 'reopen', rows: [r] }))} aria-label={`Reopen ${key}`} data-testid="finished-row-reopen">
+                          Reopen…
+                        </Button>
+                      ) : undo?.kind === 'override' ? (
+                        <Link to={rowHref(r)} className={s.undoLink} aria-label={`Override ${key}`} data-testid="finished-row-override">
+                          Override…
+                        </Link>
+                      ) : undo ? (
+                        <Link to={rowHref(r)} className={s.open} data-testid="finished-row-open">
+                          Open {key}
+                        </Link>
+                      ) : r.send_back ? (
+                        <Button size="sm" onClick={() => (setError(undefined), setAsking({ kind: 'send', rows: [r] }))} aria-label={`Send back ${key}`} data-testid="finished-row-send-back">
+                          Send back
+                        </Button>
+                      ) : r.reopen ? (
+                        <Button size="sm" variant="ghost" onClick={() => (setError(undefined), setAsking({ kind: 'reopen', rows: [r] }))} aria-label={`Reopen ${key}`} data-testid="finished-row-reopen">
+                          Reopen
+                        </Button>
+                      ) : null}
                     </span>
-                  )}
-                  <span role="cell">
-                    <StateChip state={r.state} category={p.category(r.workspace, r.state)} />
-                  </span>
-                  <span role="cell" className={s.act}>
-                    {r.send_back ? (
-                      <Button size="sm" onClick={() => (setError(undefined), setAsking({ kind: 'send', rows: [r] }))} aria-label={`Send back ${r.ticket}`} data-testid="finished-row-send-back">
-                        Send back
-                      </Button>
-                    ) : r.reopen ? (
-                      <Button size="sm" variant="ghost" onClick={() => (setError(undefined), setAsking({ kind: 'reopen', rows: [r] }))} aria-label={`Reopen ${r.ticket}`} data-testid="finished-row-reopen">
-                        Reopen
-                      </Button>
-                    ) : null}
-                  </span>
-                </div>
-              ))}
+                  </div>
+                )
+              })}
             </div>
           )
         })}
-        {p.rows.length === 0 && <p className={s.empty}>Nothing an agent finished for you waits here.</p>}
+        {kept.length === 0 && <p className={s.empty}>{p.rows.length === 0 ? 'Nothing an agent finished for you waits here.' : 'No rows of this kind wait here.'}</p>}
         {more && (
           <p className={s.foot} data-testid="finished-more">
             {more}
-            {p.rows.length > shown.length && (
+            {kept.length > shown.length && (
               <>
                 {' · '}
                 <button type="button" className={s.link} onClick={() => setOpen(true)} data-testid="finished-show-all">
@@ -273,7 +379,7 @@ export async function moveBack(kind: BackKind, rows: readonly FinishedRow[], rea
   for (const [ws, list] of byWs) {
     const done = (st: string) => isFinished(cfgOf(ws), st)
     const read = await readEach(list.map((r) => r.ticket))
-    const p = planBack(list.map((r) => ({ ...r, offered: kind === 'send' ? r.send_back : r.reopen })), read, (n) => (kind === 'send' ? sendBackMove(n, done) : reopenMove(n, done)), kind)
+    const p = planBack(list.map((r) => ({ ...r, offered: kind === 'send' ? r.send_back : r.reopen || r.undo === 'reopen' })), read, (n) => (kind === 'send' ? sendBackMove(n, done) : reopenMove(n, done)), kind)
     planned.push(...p.planned)
     not.push(...p.not)
   }
@@ -292,8 +398,39 @@ export async function moveBack(kind: BackKind, rows: readonly FinishedRow[], rea
 const FINISHED_KEY = needsKeys.page('section=finished')
 
 /** /?view=finished: Finished. */
+/**
+ * Finished's Restore (BAT-D54 C; BAT-D56 B): the arc page's dialog, read
+ * from the ticket as it stands, to restore_to; the server's refusal shows
+ * in it.
+ */
+function FinishedRestore({ row, onClose, onDone }: { row: FinishedRow; onClose: () => void; onDone: () => void }) {
+  const toast = useToast()
+  const t = useApi(`finished.restore:${row.id}`, () => call(() => api.GET('/v1/tickets/{key}', { params: { path: { key: row.ticket }, query: { view: 'current' } } })))
+  if (t.error) return <ProblemNotice error={t.error} />
+  if (!t.data) return null
+  const to = t.data.restore_to || row.restore_to || ''
+  const move: ArcMove = { to, label: plainLabel(to) }
+  const words = restoreDialog(row.ticket, move.label)
+  return (
+    <MoveDialog
+      t={t.data.ticket as components['schemas']['TicketView']}
+      open={{ kind: 'back', move, title: words.title, ask: 'Why?', words: words.words, marks: [<Undo size={14} />, <Note size={14} />], send: words.send }}
+      place={undefined}
+      onClose={onClose}
+      onDone={() => {
+        toast(`Restored to ${move.label}. Claims and waits the drop ended stay ended.`, 'success')
+        onDone()
+      }}
+    />
+  )
+}
+
 export function FinishedPage() {
   const now = useNow()
+  const navigate = useNavigate()
+  const search = new URLSearchParams(useLocation().search)
+  const filter = filterOf(search.get('by'))
+  const [restoring, setRestoring] = useState<FinishedRow>()
   const counts = useNeedsCounts().data as { finished?: number } | undefined
   const read = useApi(FINISHED_KEY, () => call(() => api.GET('/v1/needs', { params: { query: { section: 'finished' } } })))
   const rows = useMemo(() => read.data?.finished ?? [], [read.data])
@@ -327,6 +464,13 @@ export function FinishedPage() {
           now={now}
           category={(ws, st) => categoryOf(cfgOf(ws), st) ?? (st === 'done' ? 'done' : '')}
           wsName={wsName}
+          filter={filter}
+          onFilter={(f) => navigate(finishedHref(f, search.get('ws')), { replace: true })}
+          label={(ws, st) => {
+            const l = stateLabel(cfgOf(ws), st)
+            return l && l !== st ? l : plainLabel(st)
+          }}
+          onRestore={setRestoring}
           onDismiss={async (body) => {
             const out = await call(() => api.POST('/v1/finished/dismiss', { body }))
             changed()
@@ -338,6 +482,16 @@ export function FinishedPage() {
             } finally {
               changed()
             }
+          }}
+        />
+      )}
+      {restoring && (
+        <FinishedRestore
+          row={restoring}
+          onClose={() => setRestoring(undefined)}
+          onDone={() => {
+            setRestoring(undefined)
+            changed()
           }}
         />
       )}

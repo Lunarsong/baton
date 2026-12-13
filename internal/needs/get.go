@@ -80,7 +80,7 @@ var actionSections = []string{api.SectionDecide, api.SectionRatify, api.SectionA
 
 // fyiSources are the Check rows that are FYI's: shown, never counted.
 var fyiSources = map[string]bool{"moot": true, "superseded": true, "overridden": true, "stood": true, "wait_satisfied": true,
-	"item_dropped": true, "not_duplicate": true, api.CheckReply: true, api.CheckMention: true, api.CheckDoneForYou: true}
+	"item_dropped": true, "not_duplicate": true, api.CheckReply: true, api.CheckMention: true}
 
 // replyDays is how far back FYI reads replies on the person's tickets and
 // mentions of the person (D71; R254), not checkDays.
@@ -187,6 +187,11 @@ func needsGet(ctx context.Context, c *core.ReadCmd, in *api.NeedsGetIn) (*api.Ne
 				}
 				if rows, err = coordinatorRows(ctx, q, c.Actor, p, rows, c.Now); err != nil {
 					return errorf("needs.get: coordinator", err)
+				}
+				if in.Fields != "counts" {
+					if err = mayTake(ctx, q, c.Actor, spaces, rows, c.Now); err != nil {
+						return errorf("needs.get: may take", err)
+					}
 				}
 				owedRead = true
 				// R406: what the caller may still answer or approve, asked
@@ -891,18 +896,17 @@ func checkRows(ctx context.Context, q store.Queryer, c *core.ReadCmd, spaces []s
 			return nil, nil, 0, err
 		}
 	}
-	// Done for you by coordinators (design section 3), under FYI.
-	if err := add(doneForYou(ctx, q, c.Actor, spaces, since.At)); err != nil {
-		return nil, nil, 0, err
-	}
 	// A person whose own agent is the coordinator sees each of its acts
 	// once (the 02 Dec ruling): its answer's agent_answer row, by the same
-	// event, gives way to the Done for you row.
+	// event, gives way to the act's row in Finished (BAT-D54 C), dismissed
+	// there or not.
+	acts, err := actsFor(ctx, q, c.Actor, spaces, since.At)
+	if err != nil {
+		return nil, nil, 0, err
+	}
 	done := map[string]bool{}
-	for _, r := range all {
-		if r.Source == api.CheckDoneForYou {
-			done[r.ID] = true
-		}
+	for _, y := range acts {
+		done["e"+strconv.FormatInt(y.s.id, 10)+"."+strconv.FormatInt(y.a.seq, 10)] = true
 	}
 	all = slices.DeleteFunc(all, func(r api.CheckRow) bool { return r.Source == "agent_answer" && done[r.ID] })
 	// R403: one row per ticket, before the marker, so an acknowledged Not

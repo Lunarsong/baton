@@ -14,18 +14,16 @@ import (
 	"baton/internal/workflow"
 )
 
-// doneRows returns c's FYI rows from "Done for you by coordinators", and
-// its counts.
-func doneRows(t *testing.T, c *apitest.Client) ([]api.CheckRow, api.NeedsCounts) {
+// doneRows returns c's Finished rows of coordinators' acts (BAT-D54 C),
+// and its counts.
+func doneRows(t *testing.T, c *apitest.Client) ([]api.FinishedRow, api.NeedsCounts) {
 	t.Helper()
 	var out api.NeedsGetOut
-	c.Call("needs.get", apitest.P{"section": api.SectionFYI}, nil).WantStatus(t, http.StatusOK).JSON(t, &out)
-	var rows []api.CheckRow
-	for _, s := range out.Sections {
-		for _, r := range s.Checks {
-			if r.Source == api.CheckDoneForYou {
-				rows = append(rows, r)
-			}
+	c.Call("needs.get", apitest.P{"section": api.SectionFinished}, nil).WantStatus(t, http.StatusOK).JSON(t, &out)
+	var rows []api.FinishedRow
+	for _, r := range out.Finished {
+		if r.By == api.FinishedByCoordinator {
+			rows = append(rows, r)
 		}
 	}
 	return rows, out.Counts
@@ -68,8 +66,8 @@ func TestDoneForYou(t *testing.T) {
 			if utf8.RuneCountInString(rows[0].What) > needspkg.DoneForYouText {
 				t.Fatalf("a Done for you row of %d characters: %q", utf8.RuneCountInString(rows[0].What), rows[0].What)
 			}
-			if sum := n.Decide + n.Ratify + n.Approve + n.Answer + n.Unblock + n.Review + n.Check + n.Answers; n.Total != sum || n.FYI < 1 {
-				t.Fatalf("Done for you counts toward the badge: total %d, counted sections %d, fyi %d", n.Total, sum, n.FYI)
+			if sum := n.Decide + n.Ratify + n.Approve + n.Answer + n.Unblock + n.Review + n.Check + n.Answers; n.Total != sum || n.Finished < 1 {
+				t.Fatalf("Done for you counts toward the badge: total %d, counted sections %d, finished %d", n.Total, sum, n.Finished)
 			}
 		}
 		if rows, _ := doneRows(t, ann); len(rows) != 0 {
@@ -176,6 +174,55 @@ func TestCoordinatorNotices(t *testing.T) {
 					t.Fatalf("%s, owed nothing, is told %+v", who, n)
 				}
 			}
+		}
+	})
+}
+
+// TestFinishedCoordinatorActs (BAT-D54 C): a coordinator's Won't fix is a
+// Finished row for lead, an admin, with who, what and why apart and its
+// undo, reopen, while the ticket stays in Won't fix; once lead reopens it,
+// the row's undo is ticket. It is not also an FYI row, and counts.finished
+// counts it but counts.total never does. finished.dismiss takes its id,
+// and the row leaves Finished.
+func TestFinishedCoordinatorActs(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		lc := w.Agent("lead-coord", "box-c", "planner", apitest.WithScopes("read", "write", "decide"))
+		w.editConfig(func(c map[string]any) {
+			c["coordinators"] = body{"agents": []any{"lead-coord"}}
+		})
+		key := w.ticket(apitest.PA, "Export fails on leap days")
+		w.move(w.lead, key, "ready", nil)
+		w.move(lc, key, "wont-fix", body{"fields": body{"wont_fix_reason": "A duplicate of  PA-1."}})
+		rows, n := doneRows(t, w.lead)
+		if len(rows) != 1 {
+			t.Fatalf("lead's Finished lists %+v, want lead-coord's Won't fix", rows)
+		}
+		r := rows[0]
+		if r.Ticket != key || r.Title != "Export fails on leap days" || r.State != "wont-fix" || r.Actor != "lead-coord" || r.Act != "wont_fix" ||
+			r.To != "wont-fix" || r.Reason != "A duplicate of PA-1." || r.Undo != "reopen" || r.Read != "ticket.get" || r.Review != "" || r.SendBack || r.Reopen {
+			t.Fatalf("lead's Finished row %+v, want the Won't fix of %s by lead-coord, its reason apart, with reopen", r, key)
+		}
+		if sum := n.Decide + n.Ratify + n.Approve + n.Answer + n.Unblock + n.Review + n.Check + n.Answers; n.Finished != 1 || n.Total != sum {
+			t.Fatalf("counts: finished %d, total %d, counted sections %d; want 1 finished, outside the total", n.Finished, n.Total, sum)
+		}
+		var fyi api.NeedsGetOut
+		w.lead.Call("needs.get", apitest.P{"section": api.SectionFYI}, nil).WantStatus(t, http.StatusOK).JSON(t, &fyi)
+		for _, s := range fyi.Sections {
+			for _, c := range s.Checks {
+				if c.ID == r.ID {
+					t.Fatalf("lead-coord's Won't fix shows in FYI too, as %s", c.Source)
+				}
+			}
+		}
+		w.move(w.lead, key, "ready", body{"reason": "Not a duplicate."})
+		if rows, _ := doneRows(t, w.lead); len(rows) != 1 || rows[0].Undo != "ticket" || rows[0].State != "ready" {
+			t.Fatalf("after the reopen lead's Finished lists %+v, want the row with undo ticket", rows)
+		}
+		var out api.FinishedDismissOut
+		w.lead.Call("finished.dismiss", nil, body{"ids": []string{r.ID}}).WantStatus(t, http.StatusOK).JSON(t, &out)
+		if rows, _ := doneRows(t, w.lead); out.Dismissed != 1 || len(rows) != 0 {
+			t.Fatalf("finished.dismiss of %s dismissed %d and left %+v", r.ID, out.Dismissed, rows)
 		}
 	})
 }

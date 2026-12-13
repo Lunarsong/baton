@@ -1,7 +1,7 @@
 // Config's Coordinators card (D51 A, settings/shots/A-*): the agents and
 // roles a workspace names as coordinators, the Admin agents line, the 15
 // powers in six groups of switch rows, what stays a person's, the amber
-// line for what a save opens, and the Done for you line. A member who is
+// line for what a save opens, and the line on where acts are listed. A member who is
 // not an admin reads each power as "Close work: on", with no control.
 import { Link } from 'react-router'
 import type { Config, Violation } from '../../api/types'
@@ -14,6 +14,7 @@ import { Switch } from '../../ui/Check'
 import s from '../ConfigCards.module.css'
 import { ChipList } from './ApproveByReviewForm'
 import m from './CoordinatorsForm.module.css'
+import { finishedHref } from '../../lib/finished'
 
 export interface CoordinatorsFormProps {
   ws: string
@@ -109,7 +110,7 @@ export function CoordinatorsForm(p: CoordinatorsFormProps) {
         </p>
       )}
       <p className={m.line} data-testid="coord-done">
-        <b>Every act is listed.</b> People see each act these switches open in Needs me, under <Link to="/">Done for you ↗</Link>, with its undo; history marks it with a <span className={m.tag}>coordinator</span> chip.
+        <b>Every act is listed.</b> People see each act these switches open on the Dashboard’s Finished tab, under <Link to={finishedHref('coordinators')}>By coordinators ↗</Link>, with its undo; history marks it with a <span className={m.tag}>coordinator</span> chip.
       </p>
     </>
   )

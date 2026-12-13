@@ -1,0 +1,23 @@
+/*
+ * The coordinator's mark (the owner's BAT-D55 A): a small grey word chip
+ * beside an agent's name, and Team's amber Admin chip.
+ */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-3);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 750;
+  line-height: 1;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.admin {
+  background: var(--warning-bg);
+  color: var(--warning);
+}

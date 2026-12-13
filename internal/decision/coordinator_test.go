@@ -99,6 +99,27 @@ func TestCoordinatorDecisions(t *testing.T) {
 	})
 }
 
+// TestCoordinatorAnswerMarked (BAT-D55 A): decision.get marks an answer a
+// coordinator gave for people, which the web draws with the coordinator
+// chip, and leaves a person's answer unmarked.
+func TestCoordinatorAnswerMarked(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newCoordWorld(t, engine)
+		w.name(nil)
+		scope := w.raise(w.impl, w.request("scope", "lead", nil, nil)).Decision.Key
+		w.answered(w.lc, scope, body{"kind": "option", "option": "A"})
+		mine := w.raise(w.impl, w.request("scope", "lead", nil, nil)).Decision.Key
+		w.answered(w.lead, mine, body{"kind": "option", "option": "A"})
+		for key, want := range map[string]bool{scope: true, mine: false} {
+			var got api.DecisionGetOut
+			w.lead.Call("decision.get", apitest.P{"key": key}, nil).WantStatus(t, http.StatusOK).JSON(t, &got)
+			if n := len(got.Decision.Answers); n != 1 || got.Decision.Answers[0].Coordinator != want {
+				t.Fatalf("%s: answers %+v, want one with coordinator %v", key, got.Decision.Answers, want)
+			}
+		}
+	})
+}
+
 // TestCoordinatorNeverOwnDecision (D44 B): a coordinator never answers a
 // decision it raised, whatever its powers.
 func TestCoordinatorNeverOwnDecision(t *testing.T) {

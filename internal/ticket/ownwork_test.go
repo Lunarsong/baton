@@ -54,13 +54,28 @@ func TestCoordinatorOwnWorkTicket(t *testing.T) {
 		w.setState(fresh, "awaiting-approval")
 		impl.Call("claim.release", apitest.P{"key": fresh}, body{}).WantSuccess(t)
 
+		// needs.get's may_take (ruling 3) reads the approve as the move
+		// judges it: review_moves off, no coordinator's; own_work off, not
+		// one it worked on.
+		name(map[string]bool{workflow.PowerReviewMoves: false})
+		if w.mayApprove("lead-coord", "coordinator", fresh) {
+			t.Fatalf("review_moves off: lead-coord may approve %s", fresh)
+		}
+		w.try(coord, fresh, "approved", nil).WantStatus(t, http.StatusForbidden)
 		name(map[string]bool{workflow.PowerOwnWork: false})
+		if w.mayApprove("lead-coord", "coordinator", held) || w.mayApprove("lead-coord", "coordinator", moved) || !w.mayApprove("lead-coord", "coordinator", fresh) {
+			t.Fatalf("own_work off: lead-coord may approve %s %v, %s %v, %s %v; want only %s", held, w.mayApprove("lead-coord", "coordinator", held),
+				moved, w.mayApprove("lead-coord", "coordinator", moved), fresh, w.mayApprove("lead-coord", "coordinator", fresh), fresh)
+		}
 		w.try(coord, held, "approved", nil).WantProblem(t, http.StatusForbidden, problem.CodeOwnWork)
 		w.try(coord, held, "in-review", nil).WantProblem(t, http.StatusForbidden, problem.CodeOwnWork)
 		w.try(coord, moved, "approved", nil).WantProblem(t, http.StatusForbidden, problem.CodeOwnWork)
 		w.move(coord, fresh, "approved", nil)
 
 		name(nil)
+		if !w.mayApprove("lead-coord", "coordinator", held) {
+			t.Fatalf("own_work on: lead-coord may not approve %s", held)
+		}
 		w.move(coord, held, "approved", nil)
 		if e := w.lastEvent(held); e.Payload["as_coordinator"] != true {
 			t.Fatalf("%s's approve with own_work on carries no as_coordinator mark: %v", held, e.Payload)

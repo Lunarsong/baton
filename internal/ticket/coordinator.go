@@ -181,3 +181,69 @@ func WorkedOn(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Conf
 		AND (ended_at IS NULL OR ended_at >= ?)`, ws, ticketID, actor, since).Scan(&n)
 	return n > 0, err
 }
+
+// CoordinatorMayApprove says agent a would approve ticket key of workspace
+// ws for people, read without recording, as the move's Authorize judges a
+// coordinator: an approving edge out of the ticket's state (the edges
+// ApprovalOwedBy reads) that, if people-only, has its power on
+// (coordinatorMoves), whose allowed_roles hold a's role or else pass_roles
+// is on (coordinatorRoles), and, for an approve out of review of a ticket
+// a worked on, own_work on (coordinatorOwnWork). An arc's approval is no
+// coordinator's here: it needs the arcs permission a token holds, and
+// approvalForward refuses its approve. A ticket not there is none.
+func CoordinatorMayApprove(ctx context.Context, q store.Queryer, a *core.Actor, ws int64, key string) (bool, error) {
+	_, number, ok := core.SplitTicketKey(key)
+	if !ok || a == nil || a.Kind != core.KindAgent {
+		return false, nil
+	}
+	sp, err := loadSpace(ctx, q, ws)
+	if err != nil {
+		return false, err
+	}
+	tk, err := scanRow(q.QueryRowContext(ctx, "SELECT "+rowColumns+" FROM ticket t WHERE t.workspace_id = ? AND t.number = ?", ws, number))
+	if store.IsNoRows(err) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	sp.withArc(tk.Type)
+	cfg := &sp.Config
+	if tk.Type == cfg.ArcType() {
+		return false, nil
+	}
+	wc := sp.forType(tk.Type)
+	edges := wc.ApprovingEdges(tk.State)
+	if fwd, ok := wc.ForwardApproval(tk.State); ok && wc.AwaitsHuman(tk.State) &&
+		!slices.ContainsFunc(edges, func(e workflow.Transition) bool { return e.To == fwd.To }) {
+		edges = append(edges, fwd)
+	}
+	worked := -1
+	for _, e := range edges {
+		power := workflow.EdgePower(wc.Workflow, tk.State, e.To)
+		if e.Guards.HumanOnly && !core.MayActFor(a, ws, cfg, power) {
+			continue
+		}
+		if len(e.Guards.AllowedRoles) > 0 && !slices.Contains(e.Guards.AllowedRoles, a.Roles[ws]) && !guardAllowedRoles.Off() &&
+			!core.MayActFor(a, ws, cfg, workflow.PowerPassRoles) {
+			continue
+		}
+		if e.Guards.HumanOnly && power == workflow.PowerReviewMoves && !guardCoordOwnTicket.Off() && !core.MayActFor(a, ws, cfg, workflow.PowerOwnWork) {
+			if worked < 0 {
+				w, err := WorkedOn(ctx, q, ws, cfg, tk.ID, a.ID)
+				if err != nil {
+					return false, err
+				}
+				worked = 0
+				if w {
+					worked = 1
+				}
+			}
+			if worked == 1 {
+				continue
+			}
+		}
+		return true, nil
+	}
+	return false, nil
+}

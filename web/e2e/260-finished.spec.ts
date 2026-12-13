@@ -78,10 +78,14 @@ test('Approve by review: Config turns it on; Finished lists the approvals, sends
   await expect(page.getByTestId('finished-intro')).toContainText('3 since you last looked. Not counted.')
   await expect(page.getByTestId('finished-row')).toHaveCount(3)
   await expect(page.getByTestId('finished-row').first()).toHaveAttribute('data-key', third)
-  // The Now header stands over each row's state, at either width.
-  const nowHead = await page.getByRole('columnheader', { name: 'Now' }).boundingBox()
-  const nowCell = await page.getByTestId('finished-row').first().getByRole('cell').nth(w === '390' ? 2 : 4).boundingBox()
-  expect(Math.abs(nowHead!.x - nowCell!.x), 'the Now header over the state column').toBeLessThan(2)
+  // The Now header stands over each row's state on a desktop; a phone
+  // has no Now column (BAT-D54 C, C-finished-390): the row's line says it.
+  if (w === '390') await expect(page.getByRole('columnheader', { name: 'Now' })).toHaveCount(0)
+  else {
+    const nowHead = await page.getByRole('columnheader', { name: 'Now' }).boundingBox()
+    const nowCell = await page.getByTestId('finished-row').first().getByRole('cell').nth(4).boundingBox()
+    expect(Math.abs(nowHead!.x - nowCell!.x), 'the Now header over the state column').toBeLessThan(2)
+  }
 
   // Select all by keyboard, then untick one row: the bar says two.
   await page.getByTestId('finished-select-all').focus()

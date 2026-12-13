@@ -117,9 +117,14 @@ func viewOf(ctx context.Context, c *core.ReadCmd, q store.Queryer, sp *space, d 
 	if err != nil {
 		return v, err
 	}
+	marked, err := coordinatorAnswers(ctx, q, d.WS, answers)
+	if err != nil {
+		return v, err
+	}
 	var eff *answer
 	for _, a := range answers {
 		av := answerView(a, names[a.By])
+		av.Coordinator = marked[a.Seq]
 		v.Answers = append(v.Answers, av)
 		if a.ID == d.EffectiveAnswerID {
 			x := av
@@ -158,6 +163,40 @@ func actorJSON(raw string) api.Actor {
 	var a api.Actor
 	_ = json.Unmarshal([]byte(raw), &a)
 	return a
+}
+
+// coordinatorAnswers are the answers a coordinator gave for people, by the
+// seq of the event that recorded each: the events whose payload carries
+// as_coordinator (BAT-D55 A), read in one query.
+func coordinatorAnswers(ctx context.Context, q store.Queryer, ws int64, answers []*answer) (map[int64]bool, error) {
+	out := map[int64]bool{}
+	args := []any{ws, `%"as_coordinator":true%`}
+	for _, a := range answers {
+		if a.Seq != 0 {
+			args = append(args, a.Seq)
+		}
+	}
+	if len(args) == 2 {
+		return out, nil
+	}
+	rows, err := q.QueryContext(ctx, `SELECT seq, payload FROM event WHERE workspace_id = ? AND payload LIKE ? AND seq IN (?`+
+		strings.Repeat(", ?", len(args)-3)+`)`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var seq int64
+		var raw string
+		if err := rows.Scan(&seq, &raw); err != nil {
+			return nil, err
+		}
+		var p answerPayload
+		if json.Unmarshal([]byte(raw), &p) == nil && p.AsCoordinator {
+			out[seq] = true
+		}
+	}
+	return out, rows.Err()
 }
 
 // answerView is one answer whole: its words byte for byte, its answerer's

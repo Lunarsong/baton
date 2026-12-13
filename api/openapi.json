@@ -3222,8 +3222,7 @@
               "fixed_by",
               "not_duplicate",
               "reply",
-              "mention",
-              "done_for_you"
+              "mention"
             ],
             "examples": [
               "default_applied"
@@ -6595,6 +6594,10 @@
             "description": "The config version the answer was judged under",
             "format": "int64",
             "type": "integer"
+          },
+          "coordinator": {
+            "description": "A coordinator gave it for people, an answer kept for them that its workspace lets it give: show the coordinator chip",
+            "type": "boolean"
           },
           "delegate_to": {
             "examples": [
@@ -13096,10 +13099,41 @@
       "FinishedRow": {
         "additionalProperties": false,
         "properties": {
+          "act": {
+            "description": "On a coordinator's act: what it did",
+            "enum": [
+              "dropped",
+              "wont_fix",
+              "moved",
+              "proposal_approved",
+              "proposal_denied",
+              "answered",
+              "question_answered",
+              "wait_cancelled",
+              "wait_closed",
+              "claim_broken"
+            ],
+            "type": "string"
+          },
+          "actor": {
+            "description": "On a coordinator's act: the coordinator, by handle",
+            "examples": [
+              "lead-coord"
+            ],
+            "type": "string"
+          },
           "at": {
-            "description": "When the review approved it",
+            "description": "When the review approved it, or the coordinator acted",
             "format": "int64",
             "type": "integer"
+          },
+          "by": {
+            "description": "review: an independent review approved the ticket; coordinator: a coordinator acted in the caller's place, as actor, act and reason say",
+            "enum": [
+              "review",
+              "coordinator"
+            ],
+            "type": "string"
           },
           "id": {
             "description": "The row's id, opaque: what finished.dismiss takes",
@@ -13108,12 +13142,39 @@
             ],
             "type": "string"
           },
+          "object": {
+            "description": "On an act on a decision or a proposal: its key",
+            "examples": [
+              "PA-D7"
+            ],
+            "type": "string"
+          },
+          "read": {
+            "description": "On a coordinator's act: the read that opens it",
+            "enum": [
+              "ticket.get",
+              "decision.get",
+              "proposal.get"
+            ],
+            "type": "string"
+          },
+          "reason": {
+            "description": "On a coordinator's act: its reason, or the option or text it answered with",
+            "type": "string"
+          },
           "reopen": {
-            "description": "The ticket is done: the caller may reopen it instead",
+            "description": "The ticket is done: the caller may reopen it instead; false on a coordinator's act, whose undo says",
             "type": "boolean"
           },
+          "restore_to": {
+            "description": "With undo restore on an arc: where Restore takes it, ticket.get's restore_to",
+            "examples": [
+              "shaping"
+            ],
+            "type": "string"
+          },
           "review": {
-            "description": "The review entry that approved it",
+            "description": "The review entry that approved it; absent on a coordinator's act",
             "examples": [
               "e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"
             ],
@@ -13124,26 +13185,46 @@
             "description": "The review's author"
           },
           "send_back": {
-            "description": "The caller may send it back to review now, as ticket.get's approval says",
+            "description": "The caller may send it back to review now, as ticket.get's approval says; false on a coordinator's act",
             "type": "boolean"
           },
           "state": {
-            "description": "The ticket's state now",
+            "description": "The ticket's state now, or the decision's",
             "type": "string"
           },
           "ticket": {
+            "description": "The ticket, by key; on a coordinator's act on a decision or a proposal, the ticket it is on, or empty",
             "examples": [
               "PA-7"
             ],
             "type": "string"
           },
           "title": {
+            "description": "The ticket's title, or the decision's question",
+            "type": "string"
+          },
+          "to": {
+            "description": "On a move (act moved, dropped or wont_fix): the state it moved the ticket to",
+            "type": "string"
+          },
+          "undo": {
+            "description": "On a coordinator's act: its undo while what it did still stands: restore (a drop, the ticket still in that state; restore_to names where on an arc), reopen (a Won't fix, still there), override (an answer, the decision still answered); else ticket: open it, with no one-step undo",
+            "enum": [
+              "restore",
+              "reopen",
+              "override",
+              "ticket"
+            ],
             "type": "string"
           },
           "version": {
             "description": "The ticket's version now, for a send back or a reopen",
             "format": "int64",
             "type": "integer"
+          },
+          "what": {
+            "description": "On a coordinator's act: the act in one line, at most 140 characters, as lead-coord dropped PA-9: no budget",
+            "type": "string"
           },
           "workspace": {
             "examples": [
@@ -13155,12 +13236,12 @@
         "required": [
           "id",
           "at",
+          "by",
           "workspace",
           "ticket",
           "title",
           "state",
           "version",
-          "review",
           "send_back",
           "reopen"
         ],
@@ -18580,6 +18661,21 @@
             "description": "How many looks a decision has",
             "format": "int64",
             "type": "integer"
+          },
+          "may_take": {
+            "description": "On a person's own Decide or Approve row (a decision, a ticket's approval or a proposal): the agents, by handle, that may answer or approve it too for people, as the act itself admits them: the workspace's coordinators whose power for it is on, and agents holding Admin. Absent when none may, and dropped when the row is cut to fit",
+            "examples": [
+              [
+                "lead-coord"
+              ]
+            ],
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "object": {
             "examples": [

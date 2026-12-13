@@ -11,10 +11,10 @@ import (
 )
 
 // rowsOn is c's Done for you rows on ticket key.
-func rowsOn(t *testing.T, c *apitest.Client, key string) []api.CheckRow {
+func rowsOn(t *testing.T, c *apitest.Client, key string) []api.FinishedRow {
 	t.Helper()
 	rows, _ := doneRows(t, c)
-	var on []api.CheckRow
+	var on []api.FinishedRow
 	for _, r := range rows {
 		if r.Ticket == key {
 			on = append(on, r)

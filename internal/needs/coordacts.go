@@ -11,7 +11,6 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"baton/internal/api"
 	"baton/internal/core"
 	"baton/internal/proposal"
 	"baton/internal/store"
@@ -79,6 +78,10 @@ type coordAct struct {
 	holder  string
 	command int64
 	folded  []coordAct
+	// act, to and reason are the act apart, as Finished's row gives them:
+	// what it did (api.FinishedRow's act), the state a move went to, and
+	// its reason or answer.
+	act, to, reason string
 }
 
 // actPayload holds what a marked event's payload says that a row needs.
@@ -153,6 +156,7 @@ func coordinatorActs(ctx context.Context, q store.Queryer, s space, since int64)
 		}
 		a.key = p.Key
 		a.what, a.undo = actWords(a, p)
+		a.act, a.to, a.reason = actOf(a, p)
 		out = append(out, a)
 	}
 	return foldWaits(out), nil
@@ -316,12 +320,57 @@ func projectOf(ctx context.Context, q store.Queryer, ws int64, id string) (strin
 	return top, nil
 }
 
-// doneForYou is a person's "Done for you by coordinators" (design section
-// 3): one FYI row per act a coordinator did for people since since, in the
-// workspaces where they are an admin or the act was owed by them. FYI
-// shows it, past each workspace's FYI marker, and never counts it.
-func doneForYou(ctx context.Context, q store.Queryer, me *core.Actor, spaces []space, since int64) ([]api.CheckRow, error) {
-	var out []api.CheckRow
+// actOf is act a apart, as Finished's row gives it: what it did, the
+// state a move went to, and its reason, or the option or text an answer
+// gave, its spaces folded.
+func actOf(a coordAct, p actPayload) (act, to, reason string) {
+	reason = p.Reason
+	switch a.typ {
+	case "ticket.transitioned":
+		to, act = p.To, "moved"
+		switch {
+		case p.Fields["wont_fix_reason"] != nil:
+			act = "wont_fix"
+			if r, ok := p.Fields["wont_fix_reason"].(string); ok && reason == "" {
+				reason = r
+			}
+		case p.To == "dropped":
+			act = "dropped"
+		}
+	case "proposal.approved":
+		act = "proposal_approved"
+	case "proposal.denied":
+		act = "proposal_denied"
+	case "decision.answered":
+		act = "answered"
+		if reason = p.Option; reason == "" {
+			reason = p.Text
+		}
+	case "entry.appended", "entry.state_set":
+		act = "question_answered"
+	case "wait.cancelled":
+		act = "wait_cancelled"
+	case "wait.closed":
+		act = "wait_closed"
+	case evBroken:
+		act = "claim_broken"
+	}
+	return act, to, strings.Join(strings.Fields(reason), " ")
+}
+
+// youAct is an act a coordinator did for a person, in workspace s.
+type youAct struct {
+	s space
+	a coordAct
+}
+
+// actsFor are the acts coordinators did for person me since since (design
+// section 3; the L2 rulings, parts 3 and 4), newest first in each
+// workspace: in the workspaces where me is an admin, every act; elsewhere
+// those owed by me. Finished lists them; FYI leaves out an agent's answer
+// one of them is.
+func actsFor(ctx context.Context, q store.Queryer, me *core.Actor, spaces []space, since int64) ([]youAct, error) {
+	var out []youAct
 	for _, s := range spaces {
 		acts, err := coordinatorActs(ctx, q, s, since)
 		if err != nil || len(acts) == 0 {
@@ -350,17 +399,7 @@ func doneForYou(ctx context.Context, q store.Queryer, me *core.Actor, spaces []s
 					continue
 				}
 			}
-			r := api.CheckRow{ID: fmt.Sprintf("e%d.%d", s.id, a.seq), At: a.at, Source: api.CheckDoneForYou, Workspace: s.key, Ticket: a.ticket,
-				Object: a.key, Actor: a.actor, What: a.what, Undo: a.undo}
-			switch {
-			case a.typ == "decision.answered":
-				r.Read = "decision.get"
-			case strings.HasPrefix(a.typ, "proposal."):
-				r.Read = "proposal.get"
-			case a.ticket != "":
-				r.Read = "ticket.get"
-			}
-			out = append(out, r)
+			out = append(out, youAct{s: s, a: a})
 		}
 	}
 	return out, nil

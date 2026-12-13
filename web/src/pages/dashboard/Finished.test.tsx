@@ -27,6 +27,7 @@ afterEach(() => {
 const NOW = new Date(2026, 11, 2, 15, 0).getTime()
 const row = (i: number): FinishedRow => ({
   id: `e1.${100 - i}`,
+  by: 'review',
   at: NOW - (i + 1) * 60_000,
   workspace: 'PA',
   ticket: `PA-${100 - i}`,
@@ -123,5 +124,54 @@ describe('Finished (BAT-249)', () => {
     expect(done.querySelector('[data-testid="finished-row-send-back"]')).toBeNull()
     await click(done.querySelector('[data-testid="finished-row-reopen"]')!)
     expect(document.querySelector('[data-testid="back-confirm"]')?.textContent).toMatch(/Reopen PA-99\?/)
+  })
+})
+
+const ACTS: FinishedRow[] = [
+  { id: 'e1.900', at: NOW - 30_000, by: 'review', workspace: 'PA', ticket: 'PA-3', title: 'Retry the export', state: 'approved', version: 2, review: 'e_01REVIEW', reviewer: { handle: 'rev-2', kind: 'agent' }, send_back: true, reopen: false },
+  { id: 'e1.899', at: NOW - 40_000, by: 'coordinator', workspace: 'PA', ticket: 'PA-9', title: 'Search that forgives typos', state: 'dropped', version: 5, send_back: false, reopen: false, actor: 'lead-coord', act: 'dropped', to: 'dropped', reason: 'no budget this quarter', undo: 'restore', restore_to: 'shaping', read: 'ticket.get' },
+  { id: 'e1.898', at: NOW - 50_000, by: 'coordinator', workspace: 'PA', ticket: '', title: 'Which currency?', state: 'answered', version: 0, send_back: false, reopen: false, actor: 'lead-coord', act: 'answered', reason: 'B', undo: 'override', object: 'PA-D7', read: 'decision.get' },
+  { id: 'e1.897', at: NOW - 60_000, by: 'coordinator', workspace: 'PB', ticket: 'PB-14', title: 'Export fails on leap days', state: 'wont-fix', version: 3, send_back: false, reopen: false, actor: 'lead-coord', act: 'wont_fix', to: 'wont-fix', reason: 'duplicate of PB-12', undo: 'reopen', read: 'ticket.get' },
+  { id: 'e1.896', at: NOW - 70_000, by: 'coordinator', workspace: 'PB', ticket: 'PB-3', title: 'Import the statement', state: 'in-progress', version: 3, send_back: false, reopen: false, actor: 'lead-coord', act: 'wait_cancelled', reason: 'the vendor replied by mail', undo: 'ticket', read: 'ticket.get' },
+]
+const rowOf = (key: string) => document.querySelector<HTMLElement>(`[data-testid="finished-row"][data-key="${key}"]`)!
+
+describe("coordinators' acts in Finished (BAT-D54 C)", () => {
+  it('names who did it in Done by, with the chip, and what happened and why', () => {
+    mount({ rows: ACTS, label: (_w, st) => (st === 'shaping' ? 'Shaping' : st === 'wont-fix' ? "Won't fix" : st) })
+    expect(rowOf('PA-9').querySelector('[data-testid="finished-by"]')?.textContent).toMatch(/lead-coord\s*coordinator/)
+    expect(rowOf('PA-9').querySelector('[data-testid="finished-line"]')?.textContent).toMatch(/^Dropped: no budget this quarter/)
+    expect(rowOf('PB-14').querySelector('[data-testid="finished-line"]')?.textContent).toMatch(/^Moved to won't fix: duplicate of PB-12/)
+    expect(rowOf('PA-3').querySelector('[data-testid="finished-line"]')?.textContent).toMatch(/^Approved by review/)
+    expect(rowOf('PA-D7').querySelector('a')?.getAttribute('href')).toBe('/d/PA-D7')
+  })
+  it("each act offers its own undo: Restore to restore_to, Reopen, Override, else Open", () => {
+    const onRestore = vi.fn()
+    mount({ rows: ACTS, label: (_w, st) => (st === 'shaping' ? 'Shaping' : st), onRestore })
+    const restore = rowOf('PA-9').querySelector<HTMLElement>('[data-testid="finished-row-restore"]')!
+    expect(restore.textContent).toBe('Restore to Shaping…')
+    act(() => restore.click())
+    expect(onRestore).toHaveBeenCalledWith(ACTS[1])
+    expect(rowOf('PB-14').querySelector('[data-testid="finished-row-reopen"]')?.textContent).toBe('Reopen…')
+    expect(rowOf('PA-D7').querySelector('[data-testid="finished-row-override"]')?.getAttribute('href')).toBe('/d/PA-D7')
+    const open = rowOf('PB-3').querySelector('[data-testid="finished-row-open"]')
+    expect(open?.textContent).toBe('Open PB-3')
+    expect(rowOf('PB-3').querySelector('button')).toBeNull()
+  })
+  it('the filter keeps By coordinators or Approved by review; Send back counts approved tickets alone', async () => {
+    const onFilter = vi.fn()
+    mount({ rows: ACTS, filter: 'coordinators', onFilter })
+    expect([...document.querySelectorAll('[data-testid="finished-row"]')].map((r) => r.getAttribute('data-key'))).toEqual(['PA-9', 'PA-D7', 'PB-14', 'PB-3'])
+    expect(q('finished-select-all').parentElement?.textContent).toBe('Select all 4')
+    await click([...document.querySelectorAll('[data-testid="finished-filter"] [role=tab]')].find((b) => b.textContent?.startsWith('Approved by review'))!)
+    expect(onFilter).toHaveBeenCalledWith('review')
+  })
+  it('Send back selected counts the approved tickets picked, and says so when acts are picked too', async () => {
+    mount({ rows: ACTS })
+    await click(pickOf('PA-3'))
+    await click(pickOf('PA-9'))
+    expect(q('finished-send-back').textContent).toBe('Send back selected (1)')
+    expect(q('finished-dismiss').textContent).toBe('Dismiss selected (2)')
+    expect(q('finished-picked-note').textContent).toMatch(/1 of the 2 picked/)
   })
 })

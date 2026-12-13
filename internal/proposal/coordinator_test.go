@@ -331,17 +331,15 @@ func TestCoordinatorDark(t *testing.T) {
 	})
 }
 
-// doneFor is c's FYI rows from "Done for you by coordinators".
-func doneFor(t *testing.T, c *apitest.Client) []api.CheckRow {
+// doneFor is c's Finished rows of coordinators' acts (BAT-D54 C).
+func doneFor(t *testing.T, c *apitest.Client) []api.FinishedRow {
 	t.Helper()
 	var out api.NeedsGetOut
-	c.Call("needs.get", apitest.P{"section": api.SectionFYI}, nil).WantStatus(t, http.StatusOK).JSON(t, &out)
-	var rows []api.CheckRow
-	for _, s := range out.Sections {
-		for _, r := range s.Checks {
-			if r.Source == api.CheckDoneForYou {
-				rows = append(rows, r)
-			}
+	c.Call("needs.get", apitest.P{"section": api.SectionFinished}, nil).WantStatus(t, http.StatusOK).JSON(t, &out)
+	var rows []api.FinishedRow
+	for _, r := range out.Finished {
+		if r.By == api.FinishedByCoordinator {
+			rows = append(rows, r)
 		}
 	}
 	return rows

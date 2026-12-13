@@ -20,6 +20,7 @@ import { useNow } from '../lib/hooks'
 import { bellDot, bellLabel, bellRow, NOTIFY_EVENTS, readAll, readOne, type BellRow, type Notification } from '../lib/notifications'
 import { useMenuClosing } from '../lib/useMenuClosing'
 import { Button } from '../ui/Button'
+import { CoordChip } from '../ui/CoordChip'
 import s from './Bell.module.css'
 
 const KEY = 'notification.list'
@@ -154,7 +155,15 @@ export function Bell({ names }: { names: ReadonlyMap<string, string> }) {
                   <li key={r.id}>
                     <Link className={cx(s.row, r.fresh && s.unread, r.tone && s[r.tone])} to={r.href} onClick={() => openRow(n)} data-testid="bell-row" data-new={r.fresh || undefined}>
                       <Icon size={16} className={s.icon} />
-                      <span className={s.nt}>{r.title}</span>
+                      <span className={s.nt}>
+                        {r.chip ? (
+                          <>
+                            {r.chip} <CoordChip /> {r.title.slice(r.chip.length).trimStart()}
+                          </>
+                        ) : (
+                          r.title
+                        )}
+                      </span>
                       <span className={s.nm}>
                         {r.fresh && <span className={s.new}>New</span>}
                         {r.quote && <span>{r.quote}</span>}

@@ -1041,3 +1041,13 @@ button.title:focus-visible::after {
 .start[hidden] {
   display: none;
 }
+
+/* A Decide or Approve row a coordinator may take too (BAT-D55 A, A-dash-*). */
+.mayTake {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 0;
+  font-size: 13.5px;
+  color: var(--text-muted);
+}

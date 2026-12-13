@@ -257,7 +257,6 @@ describe('checkHref: every Check and FYI row the server sends opens its page, or
     delegation_resolved: { row: decided('delegation_resolved'), href: '/d/PA-D7' },
     agent_answer: { row: decided('agent_answer'), href: '/d/PA-D7' },
     answered_for_you: { row: decided('answered_for_you'), href: '/d/PA-D7' },
-    done_for_you: { row: decided('done_for_you'), href: '/d/PA-D7' },
     moot: { row: decided('moot'), href: '/d/PA-D7' },
     superseded: { row: decided('superseded'), href: '/d/PA-D7' },
     overridden: { row: decided('overridden'), href: '/d/PA-D7' },

@@ -80,6 +80,7 @@ import { fromStepOf } from './ticket/FromPlan'
 import { moveIsPrimary, TicketHeader } from './ticket/TicketHeader'
 import { ArcCall, ArcDecisionCall, ArcDropDialog, ArcOutsideNow } from './arcs/ArcActions'
 import { ArcBrief, ArcDecisionsNone, ArcGoing, ArcMore, ArcPlan, ArcStrip, ArcSummary, useArcSteps } from './arcs/ArcPage'
+import { ArcDroppedBand } from './arcs/ArcRestore'
 import { ArcPictures, namesPictures, picturesKey } from './arcs/ArcPictures'
 import { arcsLevel, arcWorkflowOf } from '../lib/arcs'
 import { arcPickTargets, dropTarget } from '../lib/arcActions'
@@ -725,6 +726,7 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
         hold={holdLine}
       />
       {arcProps && arcWf && <ArcStrip {...arcProps} states={arcWf.states ?? []} asOf={ticket.data?.as_of_seq} onMove={() => void reload()} />}
+      {arcProps && arcWf && <ArcDroppedBand t={t} ws={arcProps.ws} wf={arcWf} targets={targets} restoreTo={ticket.data?.restore_to} canWrite={canWrite} onMove={() => void reload()} />}
       {arcProps && <ArcOutsideNow t={t} ws={arcProps.ws} phase={arcProps.phase} />}
       {arcProps && <ArcHeld ticket={t.key}>{holdLine}</ArcHeld>}
       {arcTop}
