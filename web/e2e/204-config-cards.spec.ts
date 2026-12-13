@@ -27,7 +27,7 @@ import { humanOn, want } from './support/api'
 import { expect, test } from './support/fixtures'
 import { chipValues, pickIn } from './support/picker'
 
-const NAMES = ['Workflow', 'Capacity', 'Labels', 'Types and priorities', 'Fields', 'Agents and claims', 'Approve by review', 'Decisions', 'Findings', 'Files and templates', 'Names']
+const NAMES = ['Workflow', 'Capacity', 'Labels', 'Types and priorities', 'Fields', 'Agents and claims', 'Coordinators', 'Approve by review', 'Decisions', 'Findings', 'Files and templates', 'Names']
 
 async function noSidewaysScroll(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
