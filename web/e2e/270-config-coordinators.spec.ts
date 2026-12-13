@@ -62,6 +62,9 @@ test('an admin turns on two powers off by default, sees the amber line, saves an
 
   await card.getByTestId('cfg-save').click()
   const ask = page.getByTestId('cfg-floor-confirm')
+  // The server knows every key the card writes: no coordinator_power_unknown, so Save asks.
+  await expect(ask.or(card.getByTestId('cfg-card-problems'))).toBeVisible()
+  await expect(card.getByTestId('coord-problem')).toHaveText([])
   await expect(ask).toContainText('Coordinators may now cancel a wait. Only people could before.')
   await expect(ask).toContainText('Coordinators may now close an external wait. Only people could before.')
   await expect(ask).toContainText('an agent could not propose it')
