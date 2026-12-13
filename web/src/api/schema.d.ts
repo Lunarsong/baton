@@ -1902,7 +1902,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Move up to 50 arcs in one command, each as ticket.transition would move it alone, with its own version, guards and rules; the reply names each move refused with its reason and the rest apply, and when none applies it is refused whole. An agent proposes it with proposal.create where its moves are a person's, for a person at the arcs permission's edit level to approve on the web, leaving out any moves in skip */
+        /** Move up to 50 arcs in one command, each as ticket.transition would move it alone, with its own version, guards and rules; the reply names each move refused with its reason and the rest apply, and when none applies it is refused whole. An agent proposes it with proposal.create where its moves are a person's, for a person at the arcs permission's edit level to approve on the web, or a coordinator while the workspace's proposals power is on, leaving out any moves in skip */
         post: operations["arcs.move"];
         delete?: never;
         options?: never;
@@ -2384,7 +2384,7 @@ export interface paths {
         /** List a workspace's lint allow entries, with its ruleset version, paged, each row cut to 360 bytes */
         get: operations["lint_allow.list"];
         put?: never;
-        /** Let a pattern pass one lint rule in a workspace, never token-baton, with a reason; an agent may propose it, for a human to approve */
+        /** Let a pattern pass one lint rule in a workspace, never token-baton, with a reason: a person's, or an agent's holding Admin there; another agent may propose it, for either to approve */
         post: operations["lint_allow.add"];
         delete?: never;
         options?: never;
@@ -2593,7 +2593,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Propose an admin operation, or a move or change only a person may make, for a human to approve on the web, with the propose scope, or a focus change with the arcs permission at propose only or above in its place, exactly as proposed; it changes nothing else. An agent proposes here what only a person may do, never asking for it in chat; a person's web session proposes a focus change only */
+        /** Propose an admin operation, or a move or change only a person may make, with the propose scope, or a focus change with the arcs permission at propose only or above in its place; it changes nothing else. It is approved exactly as proposed: by a person on the web; by a coordinator while the workspace's proposals power is on, for a ticket or arcs move, an item edit, a document or the focus; and by an agent holding Admin there, for what an admin may do. An agent proposes here what only a person may do, never asking for it in chat; a person's web session proposes a focus change only */
         post: operations["proposal.create"];
         delete?: never;
         options?: never;
@@ -2730,7 +2730,7 @@ export interface paths {
         /** Read a template's active version whole, or the version named; a seed is version 0 */
         get: operations["template.get"];
         put?: never;
-        /** Write a template's next version, or a new template's first, optionally making it active; human-only, and an agent may propose it, for a human to approve */
+        /** Write a template's next version, or a new template's first, optionally making it active: a person's, or an agent's holding Admin there; another agent may propose it, for either to approve */
         post: operations["template.edit"];
         delete?: never;
         options?: never;
@@ -2781,7 +2781,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Propose a template's next version, as proposal.create of template.edit, for a human to approve on the web */
+        /** Propose a template's next version, as proposal.create of template.edit, for a person to approve on the web, or an agent holding Admin there */
         post: operations["template.propose"];
         delete?: never;
         options?: never;
