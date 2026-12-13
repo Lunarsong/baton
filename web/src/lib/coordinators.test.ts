@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { MemberView } from '../api/types'
-import { namedCoordinator, teamMarks } from './coordinators'
+import { mayTakeLine, namedCoordinator, teamMarks } from './coordinators'
 
 const member = (access: MemberView['access'], roles: string[] = []) => ({ access, roles }) as unknown as MemberView
 
@@ -20,5 +20,23 @@ describe('the coordinator mark on Team (BAT-D55 A)', () => {
   })
   it('never marks a person', () => {
     expect(teamMarks({ kind: 'human', handle: 'lead-coord', memberships: [{ ws: 'PA', member: member('admin') }] }, () => set)).toEqual({ coordinator: false, admin: false })
+  })
+})
+
+describe('the may-take line on Decide and Approve rows (BAT-D55 A)', () => {
+  it('names the coordinator and the act', () => {
+    expect(mayTakeLine({ agents: ['lead-coord'] }, 'decision', 'impl-1')).toBe('lead-coord may answer this too')
+    expect(mayTakeLine({ agents: ['lead-coord'] }, 'approval')).toBe('lead-coord may approve this too')
+    expect(mayTakeLine({ agents: ['lead-coord'], roles: ['planner'] }, 'decision')).toBe('lead-coord or a planner coordinator may answer this too')
+    expect(mayTakeLine({ agents: ['a', 'b', 'c'] }, 'decision')).toBe('a or 2 other coordinators may answer this too')
+  })
+  it('draws none with no coordinator named, the power off, the asker alone, or another kind of row', () => {
+    expect(mayTakeLine(undefined, 'decision')).toBeUndefined()
+    expect(mayTakeLine({ agents: [] }, 'decision')).toBeUndefined()
+    expect(mayTakeLine({ agents: ['lead-coord'], powers: { decisions: false } }, 'decision')).toBeUndefined()
+    expect(mayTakeLine({ agents: ['lead-coord'], powers: { review_moves: false } }, 'approval')).toBeUndefined()
+    expect(mayTakeLine({ agents: ['lead-coord'], powers: { review_moves: false } }, 'decision')).toBe('lead-coord may answer this too')
+    expect(mayTakeLine({ agents: ['lead-coord'] }, 'decision', 'lead-coord')).toBeUndefined()
+    expect(mayTakeLine({ agents: ['lead-coord'] }, 'question')).toBeUndefined()
   })
 })

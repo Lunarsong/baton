@@ -30,6 +30,8 @@ import { categoryOf, stateLabel } from '../../lib/workflow'
 import { ARC_STEPS, FIXED_BY, MERGED, alsoHoldsWords, arcStepsMeta, arcStepsWords, askWords, owedId, assignTarget, checkHref, checkKey, dueSoon, forWords, fyiMarkers, groupWords, leftText, overdueText, partyWords, refusedWords, reviewWords, rowHref, rowKey, rowTitle, satisfiedWords, sinceText, waitedText, SECTION_NAMES, type SectionName } from '../../lib/needs'
 import { groupApprovalHead, projectLine, typeLine, type ArcBrief, type NeedsGroup } from '../../lib/needsGroup'
 import { StepsLine } from '../../ui/StepsLine'
+import { CoordChip } from '../../ui/CoordChip'
+import { mayTakeLine } from '../../lib/coordinators'
 import { requestRowLine } from '../../lib/approvals'
 import { arcApprovalHead, arcApprovalState, arcRowHref, focusReason, whenWords, type NeedsPlace } from '../../lib/arcNeeds'
 import { arcPhase, plannedWords } from '../../lib/arcPage'
@@ -283,6 +285,9 @@ export function OwedRowView({
   // its workspace's config, which every row of that workspace shares.
   const cfgRead = useConfig((r.kind === 'approval' || r.kind === 'review') && r.state ? r.workspace : undefined).data
   const stateCfg = cfgRead?.config
+  // A Decide or Approve row a coordinator may take too (BAT-D55 A).
+  const mayCfg = useConfig(!asked && !readOnly && (r.kind === 'decision' || r.kind === 'approval') ? r.workspace : undefined).data?.config
+  const mayTake = mayTakeLine(mayCfg?.coordinators, r.kind, r.by)
   // A Review row's ask reads the ticket's last hand-off, the read its review
   // step makes; its role's other holders read the workspace's members.
   const review = r.kind === 'review' && !asked
@@ -324,6 +329,11 @@ export function OwedRowView({
         {/* Someone else's row says whom it is for by owed_by: its for is theirs (R406). */}
         <Meta>{asked ? askedMeta(r, now, handle) : [type.meta, ...rowMeta(readOnly ? { ...r, for: undefined } : r, now, handle, kindOf, request, requestWhole, (ws) => membership(ws)?.name ?? ws, (st) => stateLabel(stateCfg, st), lines)]}</Meta>
         {type.below}
+        {mayTake && (
+          <p className={s.mayTake} data-testid="needs-may-take">
+            <CoordChip /> {mayTake}
+          </p>
+        )}
         {/* An owed decision's or question's ticket under a project; a You asked row draws none (R300). */}
         {!asked && <ArcDetail r={r} />}
         {r.kind === 'question' && r.latest && !asked && !readOnly && <LatestLine l={r.latest} now={now} cut={r.truncated} />}

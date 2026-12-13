@@ -30,3 +30,22 @@ export function teamMarks(r: Pick<TeamRow, 'kind' | 'handle' | 'memberships'>, s
     admin: r.memberships.some((m) => m.member.access === 'admin'),
   }
 }
+
+/** The powers the may-take line reads, with their defaults (the server's table, internal/workflow/powers.go: both on). */
+const TAKE_POWER = { decision: 'decisions', approval: 'review_moves' } as const
+
+/**
+ * The quiet line under a Decide or Approve row a coordinator may take too
+ * (A-dash-*): "lead-coord may answer this too". None when the workspace
+ * names no coordinator, when the row's power is off, or when the only
+ * coordinator named is the row's asker, which never answers its own
+ * decision. Coordinators named by a role read "a planner coordinator".
+ */
+export function mayTakeLine(set: CoordSetting | undefined | null, kind: string, asker?: string): string | undefined {
+  if (!set || (kind !== 'decision' && kind !== 'approval')) return undefined
+  if (set.powers?.[TAKE_POWER[kind]] === false) return undefined
+  const who = [...(set.agents ?? []).filter((h) => h !== asker), ...(set.roles ?? []).map((r) => `a ${r} coordinator`)]
+  if (who.length === 0) return undefined
+  const names = who.length <= 2 ? who.join(' or ') : `${who[0]} or ${who.length - 1} other coordinators`
+  return `${names} may ${kind === 'decision' ? 'answer' : 'approve'} this too`
+}
