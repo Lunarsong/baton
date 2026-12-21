@@ -20,24 +20,25 @@ describe('Finished rows (BAT-249)', () => {
     ])
   })
 
-  it('sends back by the human-only move to an open state, and reopens a done ticket, from next_transitions', () => {
+  it('sends back by the move its approval names, and reopens a done ticket, from next_transitions', () => {
     const next: Move[] = [
+      { to: 'releasing', label: 'release', human_only: true },
       { to: 'done', label: 'merge', human_only: false },
       { to: 'closed', human_only: true },
       { to: 'in-review', label: 'send back', human_only: true, needs: ['reason'] },
     ]
-    expect(sendBackMove(next, finished)?.to).toBe('in-review')
-    expect(sendBackMove([{ to: 'done', human_only: true }], finished)).toBeUndefined()
+    expect(sendBackMove(next, 'in-review')?.to).toBe('in-review')
+    expect(sendBackMove(next, undefined)).toBeUndefined()
     expect(reopenMove([{ to: 'closed' }, { to: 'ready' }, { to: 'in-progress', label: 'reopen' }], finished)?.to).toBe('in-progress')
     expect(reopenMove([{ to: 'closed' }, { to: 'ready' }], finished)?.to).toBe('ready')
   })
 
   it('plans each row from its ticket as just read, and says why one is not moved', () => {
-    const back: Move[] = [{ to: 'in-review', human_only: true }]
+    const back: Move[] = [{ to: 'releasing', human_only: true }, { to: 'in-review', human_only: true }]
     const read = new Map([
-      ['PA-1', { state: 'approved', version: 7, next: back }],
+      ['PA-1', { state: 'approved', version: 7, next: back, backTo: 'in-review' }],
       ['PA-2', { state: 'done', version: 9, next: [] }],
-      ['PA-4', { state: 'approved', version: 3, next: [] }],
+      ['PA-4', { state: 'approved', version: 3, next: [{ to: 'releasing', human_only: true }] }],
     ])
     const rows = [
       { ticket: 'PA-1', state: 'approved' },
@@ -45,11 +46,11 @@ describe('Finished rows (BAT-249)', () => {
       { ticket: 'PA-3', state: 'approved' },
       { ticket: 'PA-4', state: 'approved' },
     ]
-    const p = planBack(rows, read, finished)
+    const p = planBack(rows, read)
     expect(p.planned).toEqual([{ key: 'PA-1', version: 7, to: 'in-review' }])
     expect(p.not.map((x) => x.line)).toEqual(['PA-2: It moved to done since this list was read.', 'PA-3: It could not be read.', 'PA-4: You may not send it back from here.'])
     // A done row ticked with the rest: never moved by Send back, whatever its moves.
-    const done = planBack([{ ticket: 'PA-1', state: 'approved', send_back: false }], read, finished)
+    const done = planBack([{ ticket: 'PA-1', state: 'approved', send_back: false }], read)
     expect(done).toEqual({ planned: [], not: [{ key: 'PA-1', line: 'PA-1: It cannot be sent back now; a done ticket offers Reopen.' }] })
   })
 

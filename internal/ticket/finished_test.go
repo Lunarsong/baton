@@ -196,3 +196,43 @@ func TestFinishedOffersWhatTheMoveAllows(t *testing.T) {
 		}
 	})
 }
+
+// TestSendBackGoesBack: in a workflow that lists a people-only move
+// forward out of the approved state before the one back, Finished's row
+// and ticket.get's approval offer the move back to where the approving
+// state's reject leads, and send_back is judged on that move alone.
+func TestSendBackGoesBack(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newABR(t, engine, map[string]any{"on": true})
+		w.changeConfig(apitest.PA, func(cfg *workflow.Config) {
+			wf := &cfg.Workflow
+			wf.States = append(wf.States, workflow.State{Name: "releasing", Category: workflow.CategoryActive})
+			wf.Transitions = append([]workflow.Transition{
+				{From: []string{"approved"}, To: "releasing", Label: "release", Guards: workflow.Guards{HumanOnly: true}},
+				{From: []string{"releasing"}, To: "done"},
+			}, wf.Transitions...)
+		})
+		key := w.ticketAt("awaiting-approval", body{"assignees": []string{"lead"}})
+		w.ready(w.rev, key, nil)
+		check := func(may bool, to string) {
+			t.Helper()
+			_, rows := finishedOf(t, w.lead)
+			if len(rows) != 1 || rows[0].SendBack != may || rows[0].SendBackTo != to {
+				t.Errorf("Finished offers %+v; want send_back %v to %q", rows, may, to)
+			}
+			if a := w.get(w.lead, key, nil).Approval; a == nil || a.SendBack != may || a.SendBackTo != to {
+				t.Errorf("ticket.get's approval %+v; want send_back %v to %q", a, may, to)
+			}
+		}
+		check(true, "in-review")
+		// The move back is not the lead's to make; the one forward still is.
+		w.changeConfig(apitest.PA, func(cfg *workflow.Config) {
+			for i, e := range cfg.Workflow.Transitions {
+				if e.Label == "send back" && slices.Contains(e.From, "approved") {
+					cfg.Workflow.Transitions[i].Guards.AllowedRoles = []string{"triage"}
+				}
+			}
+		})
+		check(false, "")
+	})
+}

@@ -418,9 +418,9 @@ func HeadRevision(c *core.Cmd, ticketID string) (string, error) {
 
 // approvalRec is the approve move a ticket stands on.
 type approvalRec struct {
-	at, seq         int64
-	to, via, review string
-	reviewer        *Reviewer
+	at, seq               int64
+	from, to, via, review string
+	reviewer              *Reviewer
 }
 
 // lastApproval is the ticket's last approve move, out of an approving
@@ -452,7 +452,7 @@ func lastApproval(ctx context.Context, q store.Queryer, ws int64, ticketID strin
 		ts, _ := wc.StateByName(p.To)
 		if fs.OpensApproval() {
 			if e, ok := workflow.ApproveEdge(wc.Workflow, fs.Name); ok && e.To == p.To {
-				rec.to, rec.via, rec.review, rec.reviewer = p.To, p.Via, p.Review, p.Reviewer
+				rec.from, rec.to, rec.via, rec.review, rec.reviewer = p.From, p.To, p.Via, p.Review, p.Reviewer
 				return &rec, nil
 			}
 			return nil, nil
@@ -495,9 +495,10 @@ func sendsBackReview(c *core.Cmd, ticketID, from, to string, wc *workflow.Config
 }
 
 // approvalView is ticket.get's approval: the approve move the ticket
-// stands on, and whether the reader, a person, may send it back now: the
-// people-only move the web sends (sendBackEdge), when the move itself
-// would let them make it (personMayMove).
+// stands on, and whether the reader, a person, may send it back now, and
+// to where: the people-only move back out of the state approved
+// (sendBackEdge), which the web sends, when the move itself would let them
+// make it (personMayMove).
 func approvalView(ctx context.Context, q store.Queryer, ws int64, a *core.Actor, wc *workflow.Config, tk *row) (*api.TicketApproval, error) {
 	rec, err := lastApproval(ctx, q, ws, tk.ID, wc)
 	if err != nil || rec == nil {
@@ -511,9 +512,12 @@ func approvalView(ctx context.Context, q store.Queryer, ws int64, a *core.Actor,
 		}
 	}
 	if a.Kind == core.KindHuman && tk.State == rec.to {
-		if e := sendBackEdge(wc, tk.State); e != nil {
+		if e := sendBackEdge(wc, rec); e != nil {
 			if out.SendBack, err = personMayMove(ctx, q, ws, a, wc, tk, e); err != nil {
 				return nil, err
+			}
+			if out.SendBack {
+				out.SendBackTo = e.To
 			}
 		}
 	}
@@ -544,7 +548,7 @@ func FinishedOf(ctx context.Context, q store.Queryer, ws int64, a *core.Actor, t
 		return nil, err
 	}
 	out := &api.FinishedRow{Workspace: sp.Key, Ticket: fmt.Sprintf("%s-%d", sp.Key, tk.Number), Title: tk.Title, State: tk.State, Version: tk.Version,
-		Review: review, Reviewer: ap.Reviewer, SendBack: ap.SendBack}
+		Review: review, Reviewer: ap.Reviewer, SendBack: ap.SendBack, SendBackTo: ap.SendBackTo}
 	if st, _ := wc.StateByName(tk.State); st.Category == workflow.CategoryDone {
 		if e := reopenEdge(wc, tk.State); e != nil {
 			if out.Reopen, err = personMayMove(ctx, q, ws, a, wc, tk, e); err != nil {

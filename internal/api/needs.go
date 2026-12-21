@@ -458,18 +458,19 @@ type NeedsGetOut struct {
 // place (design section 3). Its id is the event that satisfied the
 // approval wait, or the coordinator's event: what finished.dismiss takes.
 type FinishedRow struct {
-	ID        string            `json:"id" doc:"The row's id, opaque: what finished.dismiss takes" example:"e3.1203"`
-	At        int64             `json:"at" doc:"When the review approved it, or the coordinator acted"`
-	By        string            `json:"by" enum:"review,coordinator" doc:"review: an independent review approved the ticket; coordinator: a coordinator acted in the caller's place, as actor, act and reason say"`
-	Workspace string            `json:"workspace" example:"PA"`
-	Ticket    string            `json:"ticket" doc:"The ticket, by key; on a coordinator's act on a decision or a proposal, the ticket it is on, or empty; on an approved proposal of a move, the ticket the move moved" example:"PA-7"`
-	Title     string            `json:"title" doc:"The ticket's title, or the decision's question"`
-	State     string            `json:"state" doc:"The ticket's state now, or the decision's; on a proposal on no ticket, the proposal's"`
-	Version   int64             `json:"version" doc:"The ticket's version now, for a send back or a reopen"`
-	Review    string            `json:"review,omitempty" doc:"The review entry that approved it; absent on a coordinator's act" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
-	Reviewer  *ApprovalReviewer `json:"reviewer,omitempty" doc:"The review's author"`
-	SendBack  bool              `json:"send_back" doc:"The caller may send it back to review now, as ticket.get's approval says; false on a coordinator's act"`
-	Reopen    bool              `json:"reopen" doc:"The ticket is done and the caller may reopen it instead, as that move would judge them; false on a coordinator's act, whose undo says"`
+	ID         string            `json:"id" doc:"The row's id, opaque: what finished.dismiss takes" example:"e3.1203"`
+	At         int64             `json:"at" doc:"When the review approved it, or the coordinator acted"`
+	By         string            `json:"by" enum:"review,coordinator" doc:"review: an independent review approved the ticket; coordinator: a coordinator acted in the caller's place, as actor, act and reason say"`
+	Workspace  string            `json:"workspace" example:"PA"`
+	Ticket     string            `json:"ticket" doc:"The ticket, by key; on a coordinator's act on a decision or a proposal, the ticket it is on, or empty; on an approved proposal of a move, the ticket the move moved" example:"PA-7"`
+	Title      string            `json:"title" doc:"The ticket's title, or the decision's question"`
+	State      string            `json:"state" doc:"The ticket's state now, or the decision's; on a proposal on no ticket, the proposal's"`
+	Version    int64             `json:"version" doc:"The ticket's version now, for a send back or a reopen"`
+	Review     string            `json:"review,omitempty" doc:"The review entry that approved it; absent on a coordinator's act" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
+	Reviewer   *ApprovalReviewer `json:"reviewer,omitempty" doc:"The review's author"`
+	SendBack   bool              `json:"send_back" doc:"The caller may send it back to review now, as ticket.get's approval says; false on a coordinator's act"`
+	SendBackTo string            `json:"send_back_to,omitempty" doc:"With send_back: the state it goes back to, as ticket.get's approval says" example:"in-review"`
+	Reopen     bool              `json:"reopen" doc:"The ticket is done and the caller may reopen it instead, as that move would judge them; false on a coordinator's act, whose undo says"`
 	// A coordinator's act (by coordinator) says who, what and why, and
 	// its own undo.
 	Actor     string   `json:"actor,omitempty" doc:"On a coordinator's act: the coordinator, by handle" example:"lead-coord"`

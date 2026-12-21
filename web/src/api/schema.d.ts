@@ -8410,6 +8410,11 @@ export interface components {
             reviewer?: components["schemas"]["ApprovalReviewer"];
             /** @description The caller may send it back to review now, as ticket.get's approval says; false on a coordinator's act */
             send_back: boolean;
+            /**
+             * @description With send_back: the state it goes back to, as ticket.get's approval says
+             * @example in-review
+             */
+            send_back_to?: string;
             /** @description The ticket's state now, or the decision's; on a proposal on no ticket, the proposal's */
             state: string;
             /**
@@ -13256,8 +13261,13 @@ export interface components {
             review?: string;
             /** @description For by review: the review's author */
             reviewer?: components["schemas"]["ApprovalReviewer"];
-            /** @description The reader, a person, may send it back to review now: the ticket stands where the approval moved it and a human-only move the reader may make leads out to a state neither done nor closed */
+            /** @description The reader, a person, may send it back to review now: the ticket stands where the approval moved it, and the reader may make the human-only move out to where the approval's reject move leads */
             send_back: boolean;
+            /**
+             * @description With send_back: the state it goes back to, for ticket.transition's to
+             * @example in-review
+             */
+            send_back_to?: string;
         };
         TicketCreateBody: {
             /**

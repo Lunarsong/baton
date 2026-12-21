@@ -5,8 +5,9 @@
 // rows not dismissed. Dismiss marks rows read for the viewer alone; Send
 // back moves each approved ticket back to review with one reason, each
 // its own move through ticket.transition_many, like Approve selected; a
-// done row offers Reopen. The targets come from each ticket's
-// next_transitions, never from a state's name. Every function is pure.
+// done row offers Reopen. Send back's target is the one the ticket's
+// approval names, Reopen's comes from its next_transitions, never from a
+// state's name. Every function is pure.
 import type { components } from '../api/schema'
 import { dayWords } from './security'
 import type { NotApproved, Planned } from './approveSelected'
@@ -41,12 +42,12 @@ export function dayGroups<R extends { at: number }>(rows: readonly R[], now: num
 }
 
 /**
- * The move that sends an approved ticket back: the first human-only move
- * it offers to a state neither done nor closed, as ticket.get's approval
- * reads send_back.
+ * The move that sends an approved ticket back: the one it offers to the
+ * state its approval names (send_back_to), never one picked from the moves,
+ * which may lead forward.
  */
-export function sendBackMove(next: readonly Move[], finished: (state: string) => boolean): Move | undefined {
-  return next.find((m) => m.human_only && !finished(m.to))
+export function sendBackMove(next: readonly Move[], to: string | undefined): Move | undefined {
+  return to ? next.find((m) => m.to === to) : undefined
 }
 
 /** The move that reopens a done ticket: one labelled reopen, else the first to a state neither done nor closed. */
@@ -66,8 +67,7 @@ export type BackKind = 'send' | 'reopen'
  */
 export function planBack(
   rows: readonly (Pick<FinishedRow, 'ticket' | 'state'> & { send_back?: boolean })[],
-  read: ReadonlyMap<string, { state: string; version: number; next: readonly Move[] }>,
-  finished: (state: string) => boolean,
+  read: ReadonlyMap<string, { state: string; version: number; next: readonly Move[]; backTo?: string }>,
 ): { planned: Planned[]; not: NotApproved[] } {
   const planned: Planned[] = []
   const not: NotApproved[] = []
@@ -78,7 +78,7 @@ export function planBack(
       continue
     }
     const t = read.get(key)
-    const to = t && sendBackMove(t.next, finished)
+    const to = t && sendBackMove(t.next, t.backTo)
     if (!t) not.push({ key, line: `${key}: It could not be read.` })
     else if (t.state !== r.state) not.push({ key, line: `${key}: It moved to ${t.state} since this list was read.` })
     else if (!to) not.push({ key, line: `${key}: You may not send it back from here.` })

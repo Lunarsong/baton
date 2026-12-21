@@ -92,22 +92,20 @@ func personMayMove(ctx context.Context, q store.Queryer, ws int64, a *core.Actor
 	return true, nil
 }
 
-// sendBackEdge is the move the web's sendBackMove picks out of state, in
-// next_transitions' order (one per target): the first people-only one to a
-// state neither done nor closed; nil when none.
-func sendBackEdge(cfg *workflow.Config, state string) *workflow.Transition {
-	seen := map[string]bool{}
-	for i := range cfg.Workflow.Transitions {
-		e := &cfg.Workflow.Transitions[i]
-		if seen[e.To] || !contains(e.From, state) {
-			continue
-		}
-		seen[e.To] = true
-		if to, _ := cfg.StateByName(e.To); e.Guards.HumanOnly && !finished(to) {
-			return e
-		}
+// sendBackEdge is the move that sends a ticket back from where approval
+// rec moved it, as the workflow's rule names it (workflow.SendBackEdge):
+// people-only, to where the approved state's reject leads. nil when there
+// is none, or it leads to a state done or closed. A move is judged by the
+// first edge between its two states, so that one is returned.
+func sendBackEdge(cfg *workflow.Config, rec *approvalRec) *workflow.Transition {
+	e, ok := workflow.SendBackEdge(cfg.Workflow, rec.from)
+	if !ok {
+		return nil
 	}
-	return nil
+	if to, _ := cfg.StateByName(e.To); finished(to) {
+		return nil
+	}
+	return cfg.Edge(rec.to, e.To)
 }
 
 // reopenEdge is the move the web's reopenMove picks out of state, in

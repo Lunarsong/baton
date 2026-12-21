@@ -23,7 +23,7 @@ import type { Config } from '../../api/types'
 import { invalidate, useApi } from '../../api/useApi'
 import { Page } from '../../components/Page'
 import { ProblemNotice } from '../../components/ProblemNotice'
-import { batches, outcome, type NotApproved, type Planned } from '../../lib/approveSelected'
+import { batches, outcome, type NotApproved } from '../../lib/approveSelected'
 import { agoShort } from '../../lib/format'
 import {
   actLine,
@@ -362,13 +362,13 @@ type Cfg = Config | undefined
 let calls = 0
 
 /** Each ticket as just read: its state, version and the moves it offers the viewer. */
-async function readEach(keys: readonly string[]): Promise<Map<string, { state: string; version: number; next: Move[] }>> {
-  const out = new Map<string, { state: string; version: number; next: Move[] }>()
+async function readEach(keys: readonly string[]): Promise<Map<string, { state: string; version: number; next: Move[]; backTo?: string }>> {
+  const out = new Map<string, { state: string; version: number; next: Move[]; backTo?: string }>()
   for (let i = 0; i < keys.length; i += 6) {
     await Promise.all(
       keys.slice(i, i + 6).map(async (key) => {
         const t = await call(() => api.GET('/v1/tickets/{key}', { params: { path: { key }, query: { view: 'current' } } })).catch(() => undefined)
-        if (t) out.set(key, { state: t.ticket.state, version: t.ticket.version, next: (t.next_transitions ?? []) as Move[] })
+        if (t) out.set(key, { state: t.ticket.state, version: t.ticket.version, next: (t.next_transitions ?? []) as Move[], backTo: t.approval?.send_back_to })
       }),
     )
   }
@@ -376,18 +376,8 @@ async function readEach(keys: readonly string[]): Promise<Map<string, { state: s
 }
 
 /** Sends back the rows chosen, each its own move, and says how it went. */
-export async function moveBack(rows: readonly FinishedRow[], reason: string, cfgOf: (ws: string) => Cfg): Promise<BackResult> {
-  const planned: Planned[] = []
-  const not: NotApproved[] = []
-  const byWs = new Map<string, FinishedRow[]>()
-  for (const r of rows) byWs.set(r.workspace, [...(byWs.get(r.workspace) ?? []), r])
-  for (const [ws, list] of byWs) {
-    const done = (st: string) => isFinished(cfgOf(ws), st)
-    const read = await readEach(list.map((r) => r.ticket))
-    const p = planBack(list, read, done)
-    planned.push(...p.planned)
-    not.push(...p.not)
-  }
+export async function moveBack(rows: readonly FinishedRow[], reason: string): Promise<BackResult> {
+  const { planned, not } = planBack(rows, await readEach(rows.map((r) => r.ticket)))
   let moved = 0
   calls += 1
   const stamp = `ui-send-back-${Date.now().toString(36)}-${calls}`
@@ -548,7 +538,7 @@ export function FinishedPage() {
           }}
           onBack={async (chosen, reason) => {
             try {
-              return await moveBack(chosen, reason, cfgOf)
+              return await moveBack(chosen, reason)
             } finally {
               changed()
             }
