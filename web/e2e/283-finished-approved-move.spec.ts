@@ -113,10 +113,13 @@ test('a Reopen whose ticket changed under the list says what changed and reads t
 
   // Moved since the list was read: said before anything is asked or sent.
   want(await move(lead.web, moved, 'ready', { reason: 'Not a duplicate.' }), 200, 'lead reopens it elsewhere')
+  const sent: string[] = []
+  page.on('request', (r) => void (r.method() === 'POST' && r.url().includes(`/tickets/${moved}/`) && sent.push(r.url())))
   await rowOf(moved).getByTestId('finished-row-reopen').click()
   await expect(page.getByText(`${moved} changed since this list was read: it is in ready now.`)).toBeVisible()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(rowOf(moved).getByTestId('finished-row-open')).toBeVisible()
+  expect(sent, 'no move sent for a ticket that moved').toEqual([])
 
   // Changed between the dialog's read and its send: the conflict says who, and the list is read again.
   await rowOf(edited).getByTestId('finished-row-reopen').click()

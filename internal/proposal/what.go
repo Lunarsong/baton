@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -231,9 +232,9 @@ func whatLine(ctx context.Context, q store.Queryer, r *row) (string, error) {
 // did, for a's Finished row of a coordinator's approval: whatLine's words
 // less what they read of the workspace as it stands, which the approval
 // has changed (what a member holds now, a config's changes against the one
-// in force, a template's next version). "" for a proposal that is gone,
-// that a may not read, or whose stored body no longer decodes: the row
-// then names its key alone.
+// in force, a template's next version, an item's words), and of arcs.move
+// the moves it made. "" for a proposal that is gone, that a may not read,
+// or whose stored body no longer decodes: the row then names its key alone.
 func ApprovedLine(ctx context.Context, q store.Queryer, a *core.Actor, ws int64, wsKey, key string) (string, error) {
 	r, err := byKey(ctx, q, ws, wsKey, key)
 	if err != nil || r == nil {
@@ -285,6 +286,20 @@ func ApprovedLine(ctx context.Context, q store.Queryer, a *core.Actor, ws int64,
 			return "", err
 		}
 		return fmt.Sprintf("Change to the document %s (%s)", quoteCut(f.Title, 80), doc), nil
+	case d.item != nil && d.item.Fields != nil && d.item.Fields.Text != nil:
+		// The item now has the words approved, so they don't name it.
+		id := r.Params["id"]
+		return strings.Replace(itemLine(r.Params["key"], id, "", d.item), " item "+id, " item", 1), nil
+	case d.arcs != nil && r.Outcome != "":
+		// The moves made: not one its approver left out, or one refused.
+		var did []api.ArcMoveOutcome
+		if err := json.Unmarshal([]byte(r.Outcome), &did); err != nil {
+			return "", fmt.Errorf("proposal %s's outcome: %w", key, err)
+		}
+		d.arcs.Moves = slices.DeleteFunc(d.arcs.Moves, func(m api.ArcMove) bool {
+			return !slices.ContainsFunc(did, func(o api.ArcMoveOutcome) bool { return o.Key == m.Key && o.Outcome == api.OutcomeMade })
+		})
+		return arcsLine(ctx, q, r.WS, d.arcs)
 	}
 	return whatLine(ctx, q, r)
 }

@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"testing"
 
+	"baton/internal/api"
 	"baton/internal/apitest"
 	"baton/internal/core"
 	"baton/internal/proposal"
@@ -49,6 +50,62 @@ func TestApprovedLine(t *testing.T) {
 		}
 		if got := line("lead", config); got != "" {
 			t.Errorf("an undecodable %s reads %q, want nothing", config, got)
+		}
+	})
+}
+
+// TestApprovedLineSaysWhatWasDone: the line of each other operation once
+// approved. An item is not named by the words the approval gave it, and
+// arcs.move names only the moves the approval made, not one unticked or
+// refused. pat, a member who may approve none but the item's, is told
+// nothing of the rest.
+func TestApprovedLineSaysWhatWasDone(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		w.Human("pat", apitest.Member, apitest.PA)
+		var tk api.TicketCreateOut
+		w.lead.Call("ticket.create", apitest.P{"ws": apitest.PA}, body{"idempotency_key": w.key("t"), "title": "Totals wrong"}).
+			WantStatus(t, http.StatusCreated).JSON(t, &tk)
+		item := func(op string, change body) string {
+			t.Helper()
+			var it api.ItemAddOut
+			w.lead.Call("item.add", apitest.P{"key": tk.Ticket.Key}, body{"idempotency_key": w.key("i"), "text": "Reproduce the bug", "owner": "impl-1"}).
+				WantStatus(t, http.StatusCreated).JSON(t, &it)
+			change["expected_version"] = 1
+			p := w.proposed(w.coord, apitest.PA, op, map[string]string{"key": tk.Ticket.Key, "id": it.Item.ID}, change)
+			w.lead.Call(op, w.params(p), w.approval(p)).WantStatus(t, http.StatusOK)
+			return p
+		}
+		reworded := item("item.update", body{"fields": body{"text": "Reproduce it on a clean install"}})
+		dropped := item("item.update", body{"state": "dropped", "reason": "Not needed."})
+		a, b, c := w.arc("Checkout redesign"), w.arc("Seats for four"), w.arc("Gift cards")
+		shape := func(key string) body { return body{"key": key, "to": "to-shape", "expected_version": 1} }
+		arcs := w.proposed(w.coord, apitest.PA, "arcs.move", nil, body{"moves": []body{shape(a), shape(b), shape(c)}})
+		w.lead.Call("ticket.update", apitest.P{"key": c}, body{"idempotency_key": w.key("u"), "expected_version": 1, "title": "Gift cards for teams"}).
+			WantStatus(t, http.StatusOK)
+		ap := w.approval(arcs)
+		ap["skip"] = []string{a}
+		w.lead.Call("arcs.move", w.params(arcs), ap).WantStatus(t, http.StatusOK)
+		line := func(who, key string) string {
+			t.Helper()
+			x := &core.Actor{ID: w.ActorID(who), Handle: who, Kind: core.KindHuman, Cred: core.CredWebSession}
+			got, err := proposal.ApprovedLine(context.Background(), w.Store().R, x, w.WS(apitest.PA), apitest.PA, key)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return got
+		}
+		for _, x := range []struct{ key, want string }{
+			{reworded, "On " + tk.Ticket.Key + `'s item, reword it to "Reproduce it on a clean install"`},
+			{dropped, "On " + tk.Ticket.Key + `'s item "Reproduce the bug", drop it`},
+			{arcs, "Move 1 project: " + b + " to To shape"},
+		} {
+			if got := line("lead", x.key); got != x.want {
+				t.Errorf("%s: %q, want %q", x.key, got, x.want)
+			}
+		}
+		if got := line("pat", arcs); got != "" {
+			t.Errorf("pat, who may not read %s, is told %q", arcs, got)
 		}
 	})
 }
