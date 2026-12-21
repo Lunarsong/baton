@@ -49,7 +49,7 @@ import {
   type Move, midSentence } from '../../lib/finished'
 import { useNow, usePhone } from '../../lib/hooks'
 import { restoreDialog } from '../../lib/restore'
-import { categoryOf, isFinished, stateLabel } from '../../lib/workflow'
+import { categoryOf, isFinished, plainLabel, stateLabel } from '../../lib/workflow'
 import { CoordChip } from '../../ui/CoordChip'
 import { Tabs } from '../../ui/Tabs'
 import { Note, Undo } from '../../icons'
@@ -62,7 +62,7 @@ import { useSession } from '../../session'
 import { Button } from '../../ui/Button'
 import { StateChip } from '../../ui/StateChip'
 import { BackDialog } from './BackDialog'
-import { DashTabs } from './DashTabs'
+import { DashTabs, useDashConfigs } from './DashTabs'
 import a from '../needs/ApproveSelected.module.css'
 import s from './Finished.module.css'
 
@@ -94,8 +94,6 @@ export interface FinishedListProps {
   /** A row's Reopen: the ticket's own move, as the ticket page makes it; else the reason dialog and transition_many. */
   onReopen?: (r: FinishedRow) => void
 }
-
-const plainLabel = (st: string) => (st ? st[0].toUpperCase() + st.slice(1).replace(/-/g, ' ') : st)
 
 const shortId = (id: string) => (id.length > 12 ? `${id.slice(0, 11)}…` : id)
 
@@ -504,12 +502,8 @@ export function FinishedPage() {
   const read = useApi(FINISHED_KEY, () => call(() => api.GET('/v1/needs', { params: { query: { section: 'finished' } } })))
   const rows = useMemo(() => read.data?.finished ?? [], [read.data])
   const wsList = [...new Set(rows.map((r) => r.workspace))].sort()
-  const cfgs = useApi(wsList.length ? `finished.config:${wsList.join(',')}` : null, async () => {
-    const out = new Map<string, Cfg>()
-    await Promise.all(wsList.map(async (ws) => out.set(ws, ((await call(() => api.GET('/v1/workspaces/{ws}/config', { params: { path: { ws } } })).catch(() => undefined)) as { config?: Config } | undefined)?.config)))
-    return out
-  })
-  const cfgOf = (ws: string) => cfgs.data?.get(ws)
+  const cfgs = useDashConfigs(wsList)
+  const cfgOf = (ws: string) => cfgs.data?.get(ws)?.config
   const { membership } = useSession()
   const wsName = (ws: string) => membership(ws)?.name || ws
   const changed = () => {

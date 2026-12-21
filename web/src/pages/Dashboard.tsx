@@ -12,13 +12,13 @@ import { Page } from '../components/Page'
 import { dashView, decisionsHref } from '../lib/dashboard'
 import { agoShort } from '../lib/format'
 import { useNow } from '../lib/hooks'
-import { filterYours, statusCounts, yoursAs, type Status, type Whose, type YourTicket } from '../lib/yourTickets'
+import { filterYours, stateName, statusCounts, yoursAs, type Status, type Whose, type YourTicket } from '../lib/yourTickets'
 import { GroupedPicker } from '../ui/picker/Picker'
 import type { PickerGroup } from '../ui/picker/types'
 import { StateChip } from '../ui/StateChip'
 import { Table, type Column } from '../ui/Table'
 import { Tabs } from '../ui/Tabs'
-import { DashTabs, useYourTickets } from './dashboard/DashTabs'
+import { DashTabs, useDashConfigs, useYourTickets } from './dashboard/DashTabs'
 import { FinishedPage } from './dashboard/Finished'
 import { DecidePage } from './Decide'
 import { NeedsPage } from './Needs'
@@ -64,7 +64,7 @@ function BarMenu(p: { label: string; groups: PickerGroup[]; value: string[]; onC
   return <GroupedPicker bar multi label={p.label} groups={p.groups} value={p.value} onChange={p.onChange} placeholder={`Search ${p.label.toLowerCase()}`} testid={p.testid} />
 }
 
-function columns(now: number): Column<YourTicket>[] {
+function columns(now: number, name: (r: YourTicket) => string): Column<YourTicket>[] {
   return [
     {
       key: 't',
@@ -79,7 +79,7 @@ function columns(now: number): Column<YourTicket>[] {
         </span>
       ),
     },
-    { key: 's', header: 'State', label: 'State', role: 'meta', render: (r) => <StateChip state={r.state} category={r.category ?? ''} /> },
+    { key: 's', header: 'State', label: 'State', role: 'meta', render: (r) => <StateChip state={name(r)} category={r.category ?? ''} /> },
     { key: 'r', header: 'Yours as', label: 'Yours as', role: 'meta', render: yoursAs },
     { key: 'w', header: 'Workspace', label: 'In', role: 'meta', render: (r) => r.wsName },
     { key: 'c', header: 'Changed', label: 'Changed', role: 'meta', render: (r) => (r.updated_at ? agoShort(r.updated_at, now) : '') },
@@ -91,6 +91,7 @@ export function YourTicketsPage() {
   const now = useNow()
   const read = useYourTickets(true, true)
   const rows = useMemo(() => read.data ?? [], [read.data])
+  const cfgs = useDashConfigs([...new Set(rows.map((r) => r.ws))].sort()).data
   const [whose, setWhose] = useState<Whose>('all')
   const [status, setStatus] = useState<Status>('open')
   const [states, setStates] = useState<string[]>([])
@@ -129,7 +130,7 @@ export function YourTicketsPage() {
         <BarMenu label="Type" groups={typeGroups} value={types} onChange={setTypes} testid="your-type" />
       </div>
       <Table
-        columns={columns(now)}
+        columns={columns(now, (r) => stateName(cfgs?.get(r.ws), r.type, r.state))}
         rows={shown}
         rowKey={(r) => r.key}
         rowTestId="your-ticket"
