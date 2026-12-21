@@ -25,7 +25,7 @@ import (
 // phase logs p50, p95 and max over 20 reads after 3 warm-ups: mayTake
 // alone, in a read transaction as needs.get calls it, the read of the owed
 // rows before it, and needs.get whole beside, and the statements a read
-// makes, which no other load on the machine changes. It runs only with
+// makes, which other load does not change. It runs only with
 // BATON_MEASURE=1; it asserts nothing but the fixture's rows and that each
 // names an agent exactly when a coordinator is named.
 func TestMayTakeCost(t *testing.T) {
