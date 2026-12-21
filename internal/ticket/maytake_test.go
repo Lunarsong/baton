@@ -177,3 +177,44 @@ func TestPersonMayUndoAsTheMoveJudges(t *testing.T) {
 		judge(dev, "dev-1", core.CredWebSession, true, "a member on the web at edit")
 	})
 }
+
+// TestPersonMayUndoOutOfAnApproval: in a stored arc workflow whose Dropped
+// the arcs approvers approve, with a move out that is not people-only,
+// Restore is offered as the restore itself judges the person: not in a CLI
+// session, though the move is not people-only, and to one on the web.
+func TestPersonMayUndoOutOfAnApproval(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		ws := w.WS(apitest.PA)
+		own := workflow.ArcWorkflowSeed()
+		for i, s := range own.States {
+			if s.Name == "dropped" {
+				own.States[i].Approvers = workflow.ApproversArcs
+			}
+		}
+		for i, e := range own.Transitions {
+			if e.From[0] == "dropped" && e.To == "to-shape" {
+				own.Transitions[i].Guards = workflow.Guards{}
+			}
+		}
+		w.changeConfig(apitest.PA, func(cfg *workflow.Config) { cfg.ArcWorkflow = &own })
+		cli := w.humanCLI("cli-1", apitest.PA)
+		w.setArcs("cli-1", "edit")
+		arc := w.arcIn("to-shape", "Billing revamp")
+		w.move(w.lead, arc, "dropped", body{"reason": "No budget this quarter."})
+		judge := func(c *apitest.Client, handle, cred string, want bool, why string) {
+			t.Helper()
+			a := &core.Actor{ID: w.ActorID(handle), Handle: handle, Kind: core.KindHuman, Cred: cred}
+			may, err := ticket.PersonMayUndo(context.Background(), w.Store().R, ws, a, arc, "restore", "to-shape")
+			if err != nil {
+				t.Fatal(err)
+			}
+			r := w.try(c, arc, "to-shape", nil)
+			if commits := r.Status == http.StatusOK; may != want || commits != want {
+				t.Errorf("%s: PersonMayUndo %v, the restore commits %v (%d %s); want %v", why, may, commits, r.Status, r.Body, want)
+			}
+		}
+		judge(cli, "cli-1", core.CredSessionToken, false, "a person at edit in a CLI session")
+		judge(w.lead, "lead", core.CredWebSession, true, "an admin on the web")
+	})
+}
