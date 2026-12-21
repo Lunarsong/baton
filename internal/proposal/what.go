@@ -265,7 +265,11 @@ func ApprovedLine(ctx context.Context, q store.Queryer, a *core.Actor, ws int64,
 		if m, err := connectionByID(ctx, q, name); err != nil {
 			return "", err
 		} else if m != nil {
-			name = m.HostLabel
+			agent, err := handleOf(ctx, q, m.AgentID)
+			if err != nil {
+				return "", err
+			}
+			name = m.HostLabel + " (" + agent + ")"
 		}
 		return fmt.Sprintf("Set connection %s's scopes to %s", name, scopesText(d.connUpd.Scopes)), nil
 	case d.config != nil:
