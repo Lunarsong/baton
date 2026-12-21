@@ -317,10 +317,6 @@ export function FinishedList(p: FinishedListProps) {
                         <Link to={rowHref(r)} className={s.undoLink} aria-label={`Override ${key}`} data-testid="finished-row-override">
                           Override…
                         </Link>
-                      ) : undo ? (
-                        <Link to={rowHref(r)} className={s.open} data-testid="finished-row-open">
-                          Open {key}
-                        </Link>
                       ) : r.send_back ? (
                         <Button size="sm" onClick={() => (setError(undefined), setAsking([r]))} aria-label={`Send back ${key}`} data-testid="finished-row-send-back">
                           Send back
@@ -329,7 +325,11 @@ export function FinishedList(p: FinishedListProps) {
                         <Button size="sm" variant="ghost" onClick={() => reopen(r)} aria-label={`Reopen ${key}`} data-testid="finished-row-reopen">
                           Reopen
                         </Button>
-                      ) : null}
+                      ) : (
+                        <Link to={rowHref(r)} className={s.open} data-testid="finished-row-open">
+                          Open {key}
+                        </Link>
+                      )}
                     </span>
                   </div>
                 )

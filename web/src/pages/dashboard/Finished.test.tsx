@@ -126,6 +126,13 @@ describe('Finished (BAT-249)', () => {
     expect(document.querySelector('[data-testid="back-confirm"]')).toBeNull()
   })
 
+  it('a row by review whose reader may neither send it back nor reopen it opens the ticket', () => {
+    mount({ rows: [{ ...row(0), send_back: false }] })
+    const open = q('finished-row-open') as HTMLAnchorElement
+    expect(open.textContent).toBe('Open PA-100')
+    expect(open.getAttribute('href')).toBe('/t/PA-100')
+  })
+
   it('Now shows the state by its name, as C-finished draws it (BAT-30, L2)', () => {
     mount({ rows: ACTS, label: (_w, st) => (st === 'wont-fix' ? "Won't fix" : st) })
     expect(rowOf('PB-14').querySelector('[data-testid="finished-now"]')?.textContent).toBe("won't fix")
