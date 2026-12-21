@@ -345,11 +345,11 @@ func doneFor(t *testing.T, c *apitest.Client) []api.FinishedRow {
 	return rows
 }
 
-// TestDoneForYouApprovers (design section 3; the 02 Dec ruling): a
+// TestFinishedActsApprovers (design section 3; the 02 Dec ruling): a
 // coordinator's approval of a proposal shows in Finished to pam, a
 // member who could have approved it, though she is no admin and no
 // assignee of its ticket; vic, a viewer, could not and sees none.
-func TestDoneForYouApprovers(t *testing.T) {
+func TestFinishedActsApprovers(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := newCoordWorld(t, engine)
 		pam := w.Human("pam", apitest.Member, apitest.PA)

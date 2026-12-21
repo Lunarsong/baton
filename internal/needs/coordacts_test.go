@@ -31,13 +31,12 @@ func doneRows(t *testing.T, c *apitest.Client) ([]api.FinishedRow, api.NeedsCoun
 	return rows, out.Counts
 }
 
-// TestDoneForYou (design section 3): a coordinator's answer to a decision
-// asked of pat shows in Finished under FYI to pat, whom it was owed
-// by, and to lead, an admin, with its undo, override, in at most 140
+// TestFinishedActs (design section 3): a coordinator's answer to a decision
+// asked of pat shows in Finished to pat, whom it was owed by, and to lead, an admin, with its undo, override, in at most 140
 // characters; ann, owed nothing, sees none. Nothing in it counts toward
 // the badge: Total is the counted sections' sum. With no coordinator
 // named, the agent's answer is refused and nobody sees a row.
-func TestDoneForYou(t *testing.T) {
+func TestFinishedActs(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := newWorld(t, engine)
 		lc := w.Agent("lead-coord", "box-c", "planner", apitest.WithScopes("read", "write", "decide"))
@@ -102,12 +101,12 @@ func TestDoneForYou(t *testing.T) {
 	})
 }
 
-// TestDoneForYouOwers (design section 3; the 02 Dec ruling): a
+// TestFinishedActsOwers (design section 3; the 02 Dec ruling): a
 // coordinator's approval shows in Finished to rev, who owed the
 // approval by its role, and to pip, the responsible person of the project
 // the ticket sits in, though neither is an admin or the ticket's assignee;
 // ann, owed nothing, sees none.
-func TestDoneForYouOwers(t *testing.T) {
+func TestFinishedActsOwers(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := newWorld(t, engine)
 		lc := w.Agent("lead-coord", "box-c", "planner", apitest.WithScopes("read", "write", "decide"))

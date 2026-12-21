@@ -79,14 +79,14 @@ func (w *world) actorWait(key string) api.WaitView {
 	return got.Wait
 }
 
-// TestDoneForYouOneCommand (the L2 review rulings, part 4): a coordinator's
+// TestFinishedActsOneCommand (the L2 review rulings, part 4): a coordinator's
 // Won't fix of a ticket holding an open wait writes two marked events, the
 // move and the wait's cancel (ticket closed), and makes one row: lead, an
 // admin, and pat, who owed the wait, each see the move once, with reopen.
 // Its Won't fix of a ticket awaiting approval satisfies the approval wait,
 // which makes no row of its own: rev, who owed the approval, sees the move
 // once.
-func TestDoneForYouOneCommand(t *testing.T) {
+func TestFinishedActsOneCommand(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := newWorld(t, engine)
 		lc := w.Agent("lead-coord", "box-c", "planner", apitest.WithScopes("read", "write", "decide"))
@@ -135,11 +135,11 @@ func TestDoneForYouOneCommand(t *testing.T) {
 	})
 }
 
-// TestDoneForYouSameMillisecond (the L2 review rulings, part 4): two
+// TestFinishedActsSameMillisecond (the L2 review rulings, part 4): two
 // commands one coordinator makes in the same millisecond stay two rows.
 // Its cancel of a wait on one ticket does not fold into its Won't fix of
 // another ticket, made next at the same time.
-func TestDoneForYouSameMillisecond(t *testing.T) {
+func TestFinishedActsSameMillisecond(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := newWorld(t, engine)
 		lc := w.Agent("lead-coord", "box-c", "planner", apitest.WithScopes("read", "write", "decide"))
@@ -167,11 +167,11 @@ func TestDoneForYouSameMillisecond(t *testing.T) {
 	})
 }
 
-// TestDoneForYouAnyHumanDecision (the L2 review rulings, part 2): a
+// TestFinishedActsAnyHumanDecision (the L2 review rulings, part 2): a
 // decision addressed to any_human is no one person's. A coordinator's
 // answer to it shows in Finished to lead, an admin, and to no other
 // member, and tells no member.
-func TestDoneForYouAnyHumanDecision(t *testing.T) {
+func TestFinishedActsAnyHumanDecision(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := newWorld(t, engine)
 		lc := w.Agent("lead-coord", "box-c", "planner", apitest.WithScopes("read", "write", "decide"))
