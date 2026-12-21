@@ -20,9 +20,10 @@ import (
 // it passes, under each of the powers it leans on, in two workspaces. PA
 // names lead-coord by handle and night-coord by role; PB names pb-coord
 // alone, which PA does not, and lead-coord is in both. Each agent acts on
-// a row of its own, so no act decides another's row. None but the named
-// is admitted, an agent holding Admin that no setting names apart, which
-// may_take leaves out (decision.CoordinatorAgents).
+// a row of its own, so no act decides another's row. ops-bot, which holds
+// Admin in PA and no setting names, is on no row, though its acts pass
+// (decision.CoordinatorAgents says why). Every agent here holds the scopes
+// the acts need: may_take does not read a connection's scopes.
 func TestMayTakeNamesWhoMayAct(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
 		w := newWorld(t, eng)
@@ -31,6 +32,9 @@ func TestMayTakeNamesWhoMayAct(t *testing.T) {
 		lc := w.Agent("lead-coord", "box-c", "planner", scopes, both)
 		nc := w.Agent("night-coord", "box-n", "dispatcher", scopes)
 		pb := w.Agent("pb-coord", "box-p", "builder", scopes, both)
+		w.Agent("ops-bot", "box-o", "builder", scopes)
+		w.lead.Call("member.update", apitest.P{"ws": apitest.PA, "handle": "ops-bot"},
+			body{"idempotency_key": w.key("admin"), "expected_version": s.member("ops-bot"), "access": "admin"}).WantStatus(t, http.StatusOK)
 		var cfg struct {
 			ConfigVersion int64          `json:"config_version"`
 			Config        map[string]any `json:"config"`
@@ -105,6 +109,9 @@ func TestMayTakeNamesWhoMayAct(t *testing.T) {
 					names, ok := got.Names[r.kind+"/"+key]
 					if !ok {
 						t.Fatalf("powers %s: lead has no %s row for %s, %s", set, r.kind, key, r.what)
+					}
+					if slices.Contains(names, "ops-bot") {
+						t.Errorf("powers %s, %s, %s: may_take %v names ops-bot, an Admin agent named nowhere", set, r.what, key, names)
 					}
 					has := slices.Contains(names, c.Handle)
 					if has {
