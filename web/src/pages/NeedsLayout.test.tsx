@@ -38,6 +38,12 @@ vi.mock('../lib/listFeed', () => ({ ListFeed: class { run = () => new Promise(()
 vi.mock('../lib/feed', async (orig) => ({ ...((await orig()) as object), watchNetwork: () => () => {}, stopOnPageHide: () => () => {} }))
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+  this.setAttribute('open', '')
+}
+HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+  this.removeAttribute('open')
+}
 let cleanup: (() => void)[] = []
 beforeEach(() => {
   saved = 'kind'
@@ -95,6 +101,31 @@ const saves = (async (_path: string, o: { body: { needs_group: string } }) => {
   saved = o.body.needs_group
   return { data: {}, response: new Response('{}') }
 }) as never
+
+describe('a read that drops a row while its move dialog holds typed text', () => {
+  it('keeps the row and the text until the dialog closes, then shows the read', async () => {
+    const said = { id: 'e1.60', at: 0, source: 'behind', workspace: 'PA', ticket: 'PA-12', actor: 'impl-1', code: 'done_unmoved', state: 'in-progress', what: 'Said done.' } as CheckRow
+    const w = world(false)
+    read = { ...w, sections: w.sections!.map((x) => (x.section === 'check' ? { ...x, count: 1, checks: [said] } : x)) }
+    vi.spyOn(api, 'GET').mockResolvedValue({ data: { ticket: { key: 'PA-12', state: 'in-progress', version: 5, title: 'Refunds' }, next_transitions: [{ to: 'ready' }] }, response: new Response('{}') } as never)
+    vi.spyOn(api, 'POST').mockResolvedValue({ error: { type: 'about:blank', title: 'Refused', status: 422, code: 'required_fields_missing', detail: 'Refused.', violations: [{ code: 'required_fields_missing', field: 'reason' }] }, response: new Response('{}', { status: 422 }) } as never)
+    const el = await draw()
+    await act(async () => el.querySelector<HTMLElement>(tid('needs-said-done-move'))!.click())
+    await act(async () => el.querySelector<HTMLElement>('dialog [data-item="ready"]')!.click())
+    const box = el.querySelector<HTMLTextAreaElement>('#move-fields textarea, #move-fields input')!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(box), 'value')!.set!.call(box, 'It is ready.')
+      box.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await act(async () => push(world(false)))
+    expect(box.isConnected).toBe(true)
+    expect(box.value).toBe('It is ready.')
+    const press = (words: string) => act(async () => [...el.querySelectorAll<HTMLElement>('dialog button')].find((b) => b.textContent === words)!.click())
+    await press('Cancel')
+    await press('Discard')
+    expect(el.querySelector(tid('needs-said-done-move'))).toBeNull()
+  })
+})
 
 describe('Dashboard, by kind', () => {
   it('draws Start here above the sections, says why, and draws its row once', async () => {

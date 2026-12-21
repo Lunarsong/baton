@@ -22,7 +22,7 @@ import { useToast } from '../../ui/Toast'
 import { ApprovalCall } from '../ticket/ApprovalCall'
 import { InlineComposer, useQuestionsToMe } from '../ticket/Composer'
 import { SummaryPanel } from '../ticket/SummaryPanel'
-import { useInPlace, useOpenReady } from './inPlace'
+import { useHoldList, useInPlace, useOpenReady } from './inPlace'
 import { moveQuestion } from './rows'
 import s from './Needs.module.css'
 
@@ -55,13 +55,11 @@ export function OpenTicket({ id, ticket: key, ws, question, approve, lean }: { i
     configRead: config,
     onMoved: changed,
     onConflict: (_t, p, kept) => {
-      // The dialog that stays holds typed text: the ticket is read again, not
-      // the list, whose row may leave with the dialog in it.
-      if (kept) return void read.reload()
-      toast(p.detail || p.title, 'error')
+      if (!kept) toast(p.detail || p.title, 'error')
       changed()
     },
   })
+  useHoldList(move.open)
   // The open questions to the viewer, this row's first, so the box answers it.
   const toMe = useQuestionsToMe(question && canWrite ? read.data : undefined, asker)
   const questions = useMemo(() => (question ? [...toMe.rows.filter((q) => q.id === question.id), ...toMe.rows.filter((q) => q.id !== question.id)] : []), [toMe.rows, question])
