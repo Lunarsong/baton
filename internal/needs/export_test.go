@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"baton/internal/api"
 	"baton/internal/core"
 	"baton/internal/store"
 )
@@ -90,4 +91,46 @@ func PartStarts(t testing.TB) func() []PartStart {
 		got = nil
 		return out
 	}
+}
+
+// MayTakeRead is what one read of may_take cost and found.
+type MayTakeRead struct {
+	// Took is mayTake's own time, Owed the time of the read of the rows
+	// before it.
+	Took, Owed time.Duration
+	// Rows counts the Decide and Approve rows it judged, by kind; Taken,
+	// those of them that name an agent.
+	Rows, Taken map[string]int
+}
+
+// MayTakeReads reads a's own Decide and Approve rows through q at now and
+// fills their may_take, as needs.get's owed part does, timing each.
+func MayTakeReads(ctx context.Context, q store.Queryer, a *core.Actor, now int64) (MayTakeRead, error) {
+	out := MayTakeRead{Rows: map[string]int{}, Taken: map[string]int{}}
+	spaces, err := scopeOf(ctx, q, a)
+	if err != nil {
+		return out, err
+	}
+	p := partyOf(a, spaces)
+	start := time.Now()
+	rows, err := owedRows(ctx, q, p, api.OwedDirBy, now)
+	if err != nil {
+		return out, err
+	}
+	out.Owed = time.Since(start)
+	start = time.Now()
+	if err := mayTake(ctx, q, a, spaces, rows, now); err != nil {
+		return out, err
+	}
+	out.Took = time.Since(start)
+	for _, r := range rows {
+		if takeKey(r) == "" {
+			continue
+		}
+		out.Rows[r.Kind]++
+		if len(r.MayTake) > 0 {
+			out.Taken[r.Kind]++
+		}
+	}
+	return out, nil
 }
