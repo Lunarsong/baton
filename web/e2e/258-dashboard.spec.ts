@@ -4,6 +4,8 @@
 // count. Your tickets reads each workspace's ticket.list (created_by=me,
 // assignee=me) and filters by Not done, Done or Any, All, Assigned or
 // Filed, and the State and Type menus. Desktop and phone, with axe.
+import { mkdirSync } from 'node:fs'
+import { join } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { agentOn, want } from './support/api'
 import { raise } from './support/decision'
@@ -12,6 +14,14 @@ import { moveTo } from './support/needs'
 import { key } from './support/ticket'
 
 test.use({ demo: false })
+
+async function picture(page: any, name: string) {
+  const dir = process.env.C65_SHOTS
+  if (!dir) return
+  mkdirSync(dir, { recursive: true })
+  await page.evaluate(() => document.fonts.ready)
+  await page.screenshot({ path: join(dir, `${name}-${page.viewportSize()!.width}.png`), animations: 'disabled', fullPage: true })
+}
 
 async function world(lead: any) {
   for (const [k, n] of [['PA', 'Project A'], ['PB', 'Project B']]) want(await lead.web.call('POST', '/v1/workspaces', { key: k, name: n, admin: 'lead' }), 201, 'workspace.create ' + k)
@@ -76,6 +86,9 @@ test('The Dashboard: three tabs, Your tickets and its filters, Decisions, and /d
   await status.getByRole('tab', { name: /^Done/ }).click()
   await expect(rows).toHaveCount(1)
   await expect(rows.first()).toContainText(k.closed)
+  // Each state by its name, never its key, as Finished shows it.
+  await expect(rows.first()).toContainText("won't fix")
+  await picture(page, 'your-tickets-done')
   await status.getByRole('tab', { name: 'Any' }).click()
   await expect(rows).toHaveCount(5)
   const whose = page.getByRole('tablist', { name: 'Yours as' })

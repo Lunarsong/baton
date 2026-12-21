@@ -135,13 +135,17 @@ export function NeedsPage() {
   // (R175; C5).
   const [shown, setShown] = useState<NeedsGet>()
   const [fresh, setFresh] = useState(0)
-  const data = read.data
   const shownRef = useRef<NeedsGet | undefined>(undefined)
   shownRef.current = shown
   const holdNext = useRef(false)
   const listEl = useRef<HTMLDivElement>(null)
   // A row opens in place (R471): which one, the Sent line, K, J and Escape.
   const inPlace = useInPlaceHost(listEl)
+  // While a row's dialog is open the read stands still, so a row it drops
+  // stays with what is typed in the dialog; the last read shows once it closes.
+  const lastRead = useRef(read.data)
+  if (!inPlace.held) lastRead.current = read.data
+  const data = lastRead.current
   // While a row is open nothing moves under it (R175, R471): Start here
   // keeps the item it showed, and takes the read's once the row closes.
   const startShown = useRef<NeedsGet['start']>(undefined)

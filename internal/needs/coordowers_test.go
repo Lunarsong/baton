@@ -23,10 +23,10 @@ func rowsOn(t *testing.T, c *apitest.Client, key string) []api.FinishedRow {
 	return on
 }
 
-// TestDoneForYouAnyHuman (the 02 Dec ruling, part 4): a wait owed by any
+// TestFinishedActsAnyHuman (the 02 Dec ruling, part 4): a wait owed by any
 // person is no one person's. A coordinator's cancel of one shows in Done
 // for you to lead, an admin, and to no other member, and tells no member.
-func TestDoneForYouAnyHuman(t *testing.T) {
+func TestFinishedActsAnyHuman(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := newWorld(t, engine)
 		lc := w.Agent("lead-coord", "box-c", "planner", apitest.WithScopes("read", "write", "decide"))
@@ -66,10 +66,10 @@ func TestDoneForYouAnyHuman(t *testing.T) {
 	})
 }
 
-// TestDoneForYouHolder (the 02 Dec ruling, part 4): the holder of a claim
+// TestFinishedActsHolder (the 02 Dec ruling, part 4): the holder of a claim
 // a coordinator breaks was owed it: pat, no admin and no assignee, sees the
 // break in Finished.
-func TestDoneForYouHolder(t *testing.T) {
+func TestFinishedActsHolder(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := newWorld(t, engine)
 		lc := w.Agent("lead-coord", "box-c", "planner", apitest.WithScopes("read", "write", "decide"))

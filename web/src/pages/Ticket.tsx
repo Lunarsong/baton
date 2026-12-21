@@ -367,8 +367,8 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
       void reload()
       if (ws) invalidate(`board.get:${ws}`)
     },
-    onConflict: (tt, p) => {
-      toast(conflictText(tt.key, p), 'error')
+    onConflict: (tt, p, kept) => {
+      if (!kept) toast(conflictText(tt.key, p), 'error')
       void reload()
     },
     onHandoff: (_t, to) => setComposer({ type: 'handoff', moveTo: to }),

@@ -139,7 +139,9 @@ type TicketApproval struct {
 	Review   string            `json:"review,omitempty" doc:"For by review: the READY review it passed on" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
 	Reviewer *ApprovalReviewer `json:"reviewer,omitempty" doc:"For by review: the review's author"`
 	At       int64             `json:"at" doc:"When it was approved, in UTC milliseconds"`
-	SendBack bool              `json:"send_back" doc:"The reader, a person, may send it back to review now: the ticket stands where the approval moved it and a human-only move leads out to a state neither done nor closed"`
+	SendBack bool              `json:"send_back" doc:"The reader, a person, may send it back to review now: the ticket stands where the approval moved it, and the reader may make the human-only move out to where the approval's reject move leads"`
+	// SendBackTo names the state, so no reader picks it from the moves.
+	SendBackTo string `json:"send_back_to,omitempty" doc:"With send_back: the state it goes back to, for ticket.transition's to" example:"in-review"`
 }
 
 // ApprovalReviewer is the author of the review an approval by review

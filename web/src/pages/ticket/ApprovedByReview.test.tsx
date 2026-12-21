@@ -2,7 +2,7 @@
 // The ticket's Approved by review banner (BAT-249): it names the reviewer
 // and links the review, names no setter, and offers Send back only while
 // the reader may send it back; Send back asks for a reason and moves the
-// ticket by its send-back move from next_transitions.
+// ticket by its send-back move, the one its approval names, not a people-only one forward.
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -35,17 +35,18 @@ const cfg = {
   approve_by_review: { on: true, types: ['task', 'bug'], priorities: ['normal', 'low'] },
   workflow: { states: [{ name: 'in-review', category: 'review' }, { name: 'approved', category: 'review' }, { name: 'done', category: 'done' }] },
 } as unknown as Config
-const approval = { by: 'review' as const, at: 1, review: 'e_01M8T2KQ', reviewer: { handle: 'rev-2', kind: 'agent' as const }, send_back: true }
+const approval = { by: 'review' as const, at: 1, review: 'e_01M8T2KQ', reviewer: { handle: 'rev-2', kind: 'agent' as const }, send_back: true, send_back_to: 'in-review' }
 
-function mount(sendBack: boolean, onDone = vi.fn()) {
+function mount(sendBack: boolean, onDone = vi.fn(), to: string | undefined = 'in-review') {
   const host = document.createElement('div')
   document.body.append(host)
   const root = createRoot(host)
   const targets = [
     { to: 'done', label: 'merge', needs: [] },
+    { to: 'releasing', label: 'release', human_only: true, needs: [] },
     { to: 'in-review', label: 'send back', human_only: true, needs: ['reason'] },
   ]
-  act(() => root.render(<ApprovedByReview ticket="PA-47" title="Round foreign balances" version={9} approval={{ ...approval, send_back: sendBack }} targets={targets} cfg={cfg} ws="PA" onDone={onDone} />))
+  act(() => root.render(<ApprovedByReview ticket="PA-47" title="Round foreign balances" version={9} approval={{ ...approval, send_back: sendBack, send_back_to: to || undefined }} targets={targets} cfg={cfg} ws="PA" onDone={onDone} />))
   cleanup.push(() => {
     act(() => root.unmount())
     host.remove()
@@ -82,6 +83,20 @@ describe('Approved by review (BAT-249)', () => {
     expect(opts.params.path.key).toBe('PA-47')
     expect(opts.body).toMatchObject({ to: 'in-review', expected_version: 9, reason: 'Rounding drops a cent.' })
     expect(onDone).toHaveBeenCalled()
+  })
+
+  it('sends nothing when the approval names no state to go back to', async () => {
+    const before = post.mock.calls.length
+    const host = mount(true, undefined, '')
+    await act(async () => host.querySelector<HTMLElement>('[data-testid="approved-send-back"]')!.click())
+    const input = document.querySelector<HTMLInputElement>('[data-testid="back-reason"]')!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'Rounding drops a cent.')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await act(async () => document.querySelector<HTMLElement>('[data-testid="back-confirm-go"]')!.click())
+    expect(post).toHaveBeenCalledTimes(before)
+    expect(document.querySelector('dialog')?.textContent).toContain('This ticket offers you no move back to review now.')
   })
 
   it('says the scope in words', () => {

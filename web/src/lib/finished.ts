@@ -5,8 +5,9 @@
 // rows not dismissed. Dismiss marks rows read for the viewer alone; Send
 // back moves each approved ticket back to review with one reason, each
 // its own move through ticket.transition_many, like Approve selected; a
-// done row offers Reopen. The targets come from each ticket's
-// next_transitions, never from a state's name. Every function is pure.
+// done row offers Reopen. Send back's target is the one the ticket's
+// approval names, Reopen's comes from its next_transitions, never from a
+// state's name. Every function is pure.
 import type { components } from '../api/schema'
 import { dayWords } from './security'
 import type { NotApproved, Planned } from './approveSelected'
@@ -41,12 +42,12 @@ export function dayGroups<R extends { at: number }>(rows: readonly R[], now: num
 }
 
 /**
- * The move that sends an approved ticket back: the first human-only move
- * it offers to a state neither done nor closed, as ticket.get's approval
- * reads send_back.
+ * The move that sends an approved ticket back: the one it offers to the
+ * state its approval names (send_back_to), never one picked from the moves,
+ * which may lead forward.
  */
-export function sendBackMove(next: readonly Move[], finished: (state: string) => boolean): Move | undefined {
-  return next.find((m) => m.human_only && !finished(m.to))
+export function sendBackMove(next: readonly Move[], to: string | undefined): Move | undefined {
+  return to ? next.find((m) => m.to === to) : undefined
 }
 
 /** The move that reopens a done ticket: one labelled reopen, else the first to a state neither done nor closed. */
@@ -55,42 +56,40 @@ export function reopenMove(next: readonly Move[], finished: (state: string) => b
   return open.find((m) => /reopen/i.test(m.label ?? '')) ?? open[0]
 }
 
+/** What the reason dialog asks for: Send back's moves, or one ticket's Reopen. */
 export type BackKind = 'send' | 'reopen'
 
 /**
  * Each row chosen, planned from its ticket as just read: the move that
- * sends it back (or reopens it) at the version read, or why it is not
- * moved (it could not be read, it moved since the list was read, or it
- * offers the viewer no such move).
+ * sends it back at the version read, or why it is not moved (it could not
+ * be read, it moved since the list was read, or it offers the viewer no
+ * such move).
  */
 export function planBack(
-  rows: readonly (Pick<FinishedRow, 'ticket' | 'state'> & { offered?: boolean })[],
-  read: ReadonlyMap<string, { state: string; version: number; next: readonly Move[] }>,
-  pick: (next: readonly Move[]) => Move | undefined,
-  kind: BackKind,
+  rows: readonly (Pick<FinishedRow, 'ticket' | 'state'> & { send_back?: boolean })[],
+  read: ReadonlyMap<string, { state: string; version: number; next: readonly Move[]; backTo?: string }>,
 ): { planned: Planned[]; not: NotApproved[] } {
   const planned: Planned[] = []
   const not: NotApproved[] = []
   for (const r of rows) {
     const key = r.ticket
-    if (r.offered === false) {
-      not.push({ key, line: `${key}: ${kind === 'send' ? 'It cannot be sent back now; a done ticket offers Reopen.' : 'It is not done, so there is nothing to reopen.'}` })
+    if (r.send_back === false) {
+      not.push({ key, line: `${key}: It cannot be sent back now; a done ticket offers Reopen.` })
       continue
     }
     const t = read.get(key)
-    const to = t && pick(t.next)
+    const to = t && sendBackMove(t.next, t.backTo)
     if (!t) not.push({ key, line: `${key}: It could not be read.` })
     else if (t.state !== r.state) not.push({ key, line: `${key}: It moved to ${t.state} since this list was read.` })
-    else if (!to) not.push({ key, line: `${key}: You may not ${kind === 'send' ? 'send it back' : 'reopen it'} from here.` })
+    else if (!to) not.push({ key, line: `${key}: You may not send it back from here.` })
     else planned.push({ key, version: t.version, to: to.to })
   }
   return { planned, not }
 }
 
-/** "Sent back 3.", or "Sent back 2. 1 not sent back:"; Reopen's the same in its words. */
-export function backResultLine(kind: BackKind, moved: number, not: number): string {
-  const [done, notDone] = kind === 'send' ? ['Sent back', 'not sent back'] : ['Reopened', 'not reopened']
-  return not > 0 ? `${done} ${moved}. ${not} ${notDone}:` : `${done} ${moved}.`
+/** "Sent back 3.", or "Sent back 2. 1 not sent back:". */
+export function backResultLine(moved: number, not: number): string {
+  return not > 0 ? `Sent back ${moved}. ${not} not sent back:` : `Sent back ${moved}.`
 }
 
 /** What Dismiss sends: every row the viewer has now, or the ids chosen that the list still has, in its order. */
@@ -135,9 +134,10 @@ export function rowKey(r: Pick<FinishedRow, 'ticket' | 'object' | 'read'>): stri
   return (r.read === 'decision.get' && r.object) || r.ticket || r.object || ''
 }
 
-/** Where a row opens: a decision's page, else its ticket's. */
+/** Where a row opens: a decision's page, its ticket's, or a proposal's on no ticket. */
 export function rowHref(r: Pick<FinishedRow, 'ticket' | 'object' | 'read'>): string {
-  return r.read === 'decision.get' && r.object ? `/d/${r.object}` : `/t/${r.ticket || r.object}`
+  if (r.read === 'decision.get' && r.object) return `/d/${r.object}`
+  return !r.ticket && r.read === 'proposal.get' && r.object ? `/p/${r.object}` : `/t/${r.ticket || r.object}`
 }
 
 /** Each guard a move passed, as Finished's line names it after "past". */
@@ -167,9 +167,10 @@ export function midSentence(label: string): string {
  * coordinator's act in words, its reason after a colon, as "Dropped: no
  * budget this quarter". A move past a guard names it ("Moved to in
  * progress past the full column"); an approved proposal names the move it
- * made ("Approved PA-P1, moving PA-9 to won't fix"). label names a state.
+ * made ("Approved PA-P1, moving PA-9 to won't fix"), or else what it
+ * approved ("Approved PA-P2: Set PA's focus: Now PA-3"). label names a state.
  */
-export function actLine(r: Pick<FinishedRow, 'by' | 'act' | 'to' | 'reason' | 'object' | 'passed'> & { ticket?: string }, label: (state: string) => string = (s) => s): string {
+export function actLine(r: Pick<FinishedRow, 'by' | 'act' | 'to' | 'reason' | 'object' | 'passed' | 'approved'> & { ticket?: string }, label: (state: string) => string = (s) => s): string {
   if (!byCoordinator(r)) return 'Approved by review'
   const to = (r.to && midSentence(label(r.to))) || 'another state'
   const past = passedWords(r.passed)
@@ -179,7 +180,7 @@ export function actLine(r: Pick<FinishedRow, 'by' | 'act' | 'to' | 'reason' | 'o
     dropped: 'Dropped',
     wont_fix: moved,
     moved,
-    proposal_approved: r.ticket && r.to ? `Approved ${proposal}, moving ${r.ticket} to ${to}${past ? ` past ${past}` : ''}` : `Approved ${proposal}`,
+    proposal_approved: r.ticket && r.to ? `Approved ${proposal}, moving ${r.ticket} to ${to}${past ? ` past ${past}` : ''}` : `Approved ${proposal}${r.approved ? `: ${r.approved}` : ''}`,
     proposal_denied: `Denied ${proposal}`,
     answered: 'Answered',
     question_answered: 'Answered a question',

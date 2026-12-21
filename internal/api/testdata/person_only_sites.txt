@@ -230,9 +230,9 @@ workspace/config.go grantViewOf CredWebSession 1 closed
 # Approve by review's reads: the Finished rows and the approval view a
 # person sees; they gate nothing a person alone may do.
 needs/finished.go finishedRows KindHuman 1 na
-ticket/byreview.go FinishedOf KindHuman 1 na
 ticket/byreview.go approvalView KindHuman 1 na
 decision/coordinator.go PersonMayOverride CredWebSession 1 na
 decision/coordinator.go PersonMayOverride KindHuman 1 na
-ticket/undo.go PersonMayUndo CredWebSession 1 na
+ticket/undo.go personMayMove CredWebSession 1 na
 ticket/undo.go PersonMayUndo KindHuman 1 na
+ticket/undo.go personMayMove KindHuman 1 na

@@ -10,7 +10,6 @@ import type { components } from '../../api/schema'
 import type { Config } from '../../api/types'
 import { sendBackMove, type Move } from '../../lib/finished'
 import { newKey } from '../../lib/useSubmit'
-import { isFinished } from '../../lib/workflow'
 import { Button } from '../../ui/Button'
 import { BackDialog } from '../dashboard/BackDialog'
 import s from './ApprovedByReview.module.css'
@@ -34,7 +33,7 @@ export function ApprovedByReview(p: { ticket: string; title: string; version: nu
   const review = p.approval.review ?? ''
   const scope = scopeWords(p.cfg?.approve_by_review)
   async function go(reason: string) {
-    const to = sendBackMove(p.targets, (st) => isFinished(p.cfg, st))
+    const to = sendBackMove(p.targets, p.approval.send_back_to)
     setBusy(true)
     setError(undefined)
     try {

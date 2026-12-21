@@ -54,7 +54,7 @@ import { fixedReason, mergedWay, notDuplicateWords } from '../../lib/findRows'
 import { answeredAsk, AskedActions, readAnswer, replyAsk } from './asked'
 import s from './Needs.module.css'
 import { openKind } from '../../lib/needsOpen'
-import { RowOpen, useInPlace } from './inPlace'
+import { RowOpen, useHoldList, useInPlace } from './inPlace'
 import { OpenDecision } from './OpenDecision'
 import { OpenTicket } from './OpenTicket'
 import { RowPick } from './ApproveSelected'
@@ -1116,8 +1116,9 @@ function SaidDoneActions({ r, onChanged }: { r: CheckRow; onChanged?: (said?: st
       invalidate(needsKeys.all)
       onChanged?.()
     },
-    onConflict: (_t, p) => setError(new ApiError(p)),
+    onConflict: (_t, p, kept) => void (!kept && setError(new ApiError(p))),
   })
+  useHoldList(move.open)
   async function moveIt() {
     setBusy('move')
     setError(undefined)
@@ -1165,7 +1166,8 @@ function SaidDoneActions({ r, onChanged }: { r: CheckRow; onChanged?: (said?: st
 
 /** The usual move dialog, opened once with Close…'s reason; it leaves when the move is made or the dialog closes. */
 function FixedClose({ cfg, t, targets, focus, note, reason, onConflict, onDone, onMoved }: { cfg: Config | undefined; t: MoveSubject; targets: Target[]; focus?: string; note?: string; reason: string; onConflict: (p: ApiError['problem']) => void; onDone: () => void; onMoved: () => void }) {
-  const move = useMoveFlow({ config: cfg, onMoved, onConflict: (_t, p) => onConflict(p) })
+  const move = useMoveFlow({ config: cfg, onMoved, onConflict: (_t, p, kept) => void (!kept && onConflict(p)) })
+  useHoldList(move.open)
   const opened = useRef(false)
   useEffect(() => {
     move.pick(t, targets, focus, reason, note)

@@ -285,7 +285,7 @@ func readTicket(ctx context.Context, q store.Queryer, ws int64, a *core.Actor, i
 		next = []workflow.Target{}
 	}
 	out := &api.TicketGetOut{Ticket: view(sp, r, in), NextTransitions: next, RestoreTo: back, AsOfSeq: sp.EventSeq}
-	ap, err := approvalView(ctx, q, ws, a, sp.forType(r.Type), r.ID, r.State)
+	ap, err := approvalView(ctx, q, ws, a, sp.forType(r.Type), r)
 	if err != nil {
 		return nil, nil, err
 	}

@@ -11,11 +11,11 @@ import (
 	"baton/internal/testenv"
 )
 
-// TestDoneForYouUndecodable: a proposal a coordinator approved whose
+// TestFinishedActsUndecodable: a proposal a coordinator approved whose
 // stored body no longer decodes fails closed for that row alone. pam, a
 // member who could have approved it, is no longer shown it, and her
 // needs.get and notification.list still answer; lead, an admin, sees it.
-func TestDoneForYouUndecodable(t *testing.T) {
+func TestFinishedActsUndecodable(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := newCoordWorld(t, engine)
 		pam := w.Human("pam", apitest.Member, apitest.PA)

@@ -1,14 +1,17 @@
 package ticket_test
 
 import (
+	"context"
 	"net/http"
 	"net/url"
+	"slices"
 	"testing"
 
 	"baton/internal/api"
 	"baton/internal/apitest"
 	"baton/internal/store"
 	"baton/internal/testenv"
+	"baton/internal/workflow"
 )
 
 // finishedOf reads c's needs whole and its Finished rows, which give one
@@ -136,5 +139,100 @@ func TestFinishedStands(t *testing.T) {
 			t.Fatalf("the lead's Finished: %+v, want %s alone, done, with Reopen", rows, done)
 		}
 		w.Check(t)
+	})
+}
+
+// TestFinishedOffersWhatTheMoveAllows: a row by review offers Send back,
+// and once done Reopen, only to a reader whose own move would commit: not
+// to one holding none of the move's allowed_roles, nor to one who now only
+// reads the workspace. ticket.get's approval says the same of Send back.
+func TestFinishedOffersWhatTheMoveAllows(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newABR(t, engine, map[string]any{"on": true})
+		pat := w.HumanWithRoles("pat", apitest.Member, []string{"triage"}, apitest.PA)
+		dee := w.Human("dee", apitest.Member, apitest.PA)
+		back, done := w.ticketAt("awaiting-approval", nil), w.ticketAt("awaiting-approval", nil)
+		for _, key := range []string{back, done} {
+			w.lead.Call("approval.share", apitest.P{"key": key}, body{"idempotency_key": "share-" + key, "to": []string{"pat", "dee"}, "level": "approve"}).
+				WantSuccess(t)
+			w.ready(w.rev, key, nil)
+		}
+		w.walk(w.impl, done, "done")
+		w.changeConfig(apitest.PA, func(cfg *workflow.Config) {
+			for i, e := range cfg.Workflow.Transitions {
+				if e.Label == "send back" && slices.Contains(e.From, "approved") || slices.Contains(e.From, "done") {
+					cfg.Workflow.Transitions[i].Guards.AllowedRoles = []string{"triage"}
+				}
+			}
+		})
+		if _, err := w.Store().W.ExecContext(context.Background(), "UPDATE membership SET access = 'viewer' WHERE workspace_id = ? AND actor_id = ?",
+			w.WS(apitest.PA), w.ActorID("dee")); err != nil {
+			t.Fatal(err)
+		}
+		reason := body{"reason": "The totals need another look."}
+		for _, who := range []struct {
+			name string
+			c    *apitest.Client
+			may  bool
+		}{{"lead, who holds no triage", w.lead, false}, {"dee, now a viewer", dee, false}, {"pat, who holds triage", pat, true}} {
+			_, rows := finishedOf(t, who.c)
+			got := map[string]api.FinishedRow{}
+			for _, r := range rows {
+				got[r.Ticket] = r
+			}
+			if who.c != dee && len(got) != 2 || got[back].SendBack != who.may || got[done].Reopen != who.may {
+				t.Errorf("%s: send_back %v, reopen %v of %d rows; want %v", who.name, got[back].SendBack, got[done].Reopen, len(got), who.may)
+			}
+			var g api.TicketGetOut
+			who.c.Call("ticket.get", apitest.P{"key": back}, nil).WantStatus(t, http.StatusOK).JSON(t, &g)
+			if g.Approval == nil || g.Approval.SendBack != who.may {
+				t.Errorf("%s: ticket.get's approval %+v; want send_back %v", who.name, g.Approval, who.may)
+			}
+			for key, to := range map[string]string{back: "in-review", done: "ready"} {
+				if r := w.try(who.c, key, to, reason); (r.Status == http.StatusOK) != who.may {
+					t.Errorf("%s: the move of %s to %s: %d %s; want it to commit: %v", who.name, key, to, r.Status, r.Body, who.may)
+				}
+			}
+		}
+	})
+}
+
+// TestSendBackGoesBack: in a workflow that lists a people-only move
+// forward out of the approved state before the one back, Finished's row
+// and ticket.get's approval offer the move back to where the approving
+// state's reject leads, and send_back is judged on that move alone.
+func TestSendBackGoesBack(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newABR(t, engine, map[string]any{"on": true})
+		w.changeConfig(apitest.PA, func(cfg *workflow.Config) {
+			wf := &cfg.Workflow
+			wf.States = append(wf.States, workflow.State{Name: "releasing", Category: workflow.CategoryActive})
+			wf.Transitions = append([]workflow.Transition{
+				{From: []string{"approved"}, To: "releasing", Label: "release", Guards: workflow.Guards{HumanOnly: true}},
+				{From: []string{"releasing"}, To: "done"},
+			}, wf.Transitions...)
+		})
+		key := w.ticketAt("awaiting-approval", body{"assignees": []string{"lead"}})
+		w.ready(w.rev, key, nil)
+		check := func(may bool, to string) {
+			t.Helper()
+			_, rows := finishedOf(t, w.lead)
+			if len(rows) != 1 || rows[0].SendBack != may || rows[0].SendBackTo != to {
+				t.Errorf("Finished offers %+v; want send_back %v to %q", rows, may, to)
+			}
+			if a := w.get(w.lead, key, nil).Approval; a == nil || a.SendBack != may || a.SendBackTo != to {
+				t.Errorf("ticket.get's approval %+v; want send_back %v to %q", a, may, to)
+			}
+		}
+		check(true, "in-review")
+		// The move back is not the lead's to make; the one forward still is.
+		w.changeConfig(apitest.PA, func(cfg *workflow.Config) {
+			for i, e := range cfg.Workflow.Transitions {
+				if e.Label == "send back" && slices.Contains(e.From, "approved") {
+					cfg.Workflow.Transitions[i].Guards.AllowedRoles = []string{"triage"}
+				}
+			}
+		})
+		check(false, "")
 	})
 }

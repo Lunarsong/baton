@@ -2,6 +2,9 @@
 // or is assigned, in every workspace in scope. The web asks each workspace
 // in turn, ticket.list created_by=me and assignee=me, and merges the two
 // lists here by key, so a ticket both filed and assigned counts once.
+import type { components } from '../api/schema'
+import { midSentence } from './finished'
+import { plainLabel, stateLabel } from './workflow'
 
 export type Whose = 'all' | 'assigned' | 'filed'
 export type Status = 'open' | 'done' | 'any'
@@ -49,6 +52,17 @@ export function mergeYours(lists: WorkspaceLists[]): YourTicket[] {
     }
   }
   return [...by.values()].sort((a, b) => (b.updated_at ?? 0) - (a.updated_at ?? 0) || a.key.localeCompare(b.key))
+}
+
+/**
+ * A row's state as its chip shows it, as Finished's Now does: its label in
+ * its type's workflow (a project's in the project workflow), else its key in
+ * words, mid-sentence.
+ */
+export function stateName(cfg: Pick<components['schemas']['ConfigGetOut'], 'config' | 'arc_workflow_effective'> | undefined, type: string, state: string): string {
+  const arc = cfg && type === (cfg.config.arc_type || 'arc')
+  const l = stateLabel(arc ? { ...cfg.config, workflow: cfg.arc_workflow_effective } : cfg?.config, state)
+  return midSentence(l === state ? plainLabel(state) : l)
 }
 
 /** The Yours as column: Filed, Assigned, or Filed, assigned. */

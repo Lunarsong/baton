@@ -53,6 +53,8 @@ export interface InPlace {
   /** Undo, or a send that failed: the row comes back and opens again. */
   back: (id: string) => void
   place: (id: string) => { n: number; of: number } | undefined
+  /** A row's dialog opened (1) or closed (-1): while one is open the list stays as shown. */
+  hold: (by: 1 | -1) => void
   /** The open item has loaded: focus goes to its first control when it was opened to be used. */
   ready: (id: string, body: HTMLElement | null) => void
 }
@@ -68,7 +70,7 @@ function orderOf(list: HTMLElement | null): string[] {
   return [...(list?.querySelectorAll<HTMLElement>('[data-open-id]') ?? [])].filter((el) => !el.closest('[hidden]')).map((el) => el.dataset.openId ?? '')
 }
 
-export function useInPlaceHost(list: RefObject<HTMLElement | null>): { ctx: InPlace; line?: SentLine; said: string } {
+export function useInPlaceHost(list: RefObject<HTMLElement | null>): { ctx: InPlace; line?: SentLine; said: string; held: boolean } {
   const [open, setOpen] = useState<string>()
   const [leaving, setLeaving] = useState<ReadonlySet<string>>(new Set())
   const [line, setLine] = useState<SentLine>()
@@ -79,6 +81,8 @@ export function useInPlaceHost(list: RefObject<HTMLElement | null>): { ctx: InPl
   lineRef.current = line
   const leavingRef = useRef(leaving)
   leavingRef.current = leaving
+  const [holds, setHolds] = useState(0)
+  const hold = useCallback((by: 1 | -1) => setHolds((n) => n + by), [])
   const [drafts, setDrafts] = useState<ReadonlySet<string>>(new Set())
   const drafted = useCallback((id: string, has: boolean) => {
     setDrafts((ids) => {
@@ -166,6 +170,7 @@ export function useInPlaceHost(list: RefObject<HTMLElement | null>): { ctx: InPl
         openRow(id)
       },
       place: (id) => placeOf(orderOf(list.current), id),
+      hold,
       ready: (id, body) => {
         if (wants.current !== id || !body) return
         wants.current = undefined
@@ -176,7 +181,7 @@ export function useInPlaceHost(list: RefObject<HTMLElement | null>): { ctx: InPl
         body.querySelector<HTMLElement>(FOCUSABLE)?.focus()
       },
     }),
-    [open, leaving, drafts, drafted, close, openRow, say, put, kept, list],
+    [open, leaving, drafts, drafted, close, openRow, say, put, kept, list, hold],
   )
 
   // The line stays for the undo window, Undo with it; a countdown renews it each second.
@@ -219,7 +224,7 @@ export function useInPlaceHost(list: RefObject<HTMLElement | null>): { ctx: InPl
     else titleOf(to)?.focus()
     return true
   })
-  return { ctx, line, said }
+  return { ctx, line, said, held: holds > 0 }
 }
 
 /** The Sent line over the list: what was sent, and Undo while it can be done. */
@@ -264,6 +269,16 @@ export function useDrafted(id: string, has: boolean) {
     drafted(id, true)
     return () => drafted(id, false)
   }, [drafted, id, has])
+}
+
+/** While a row's dialog is open, the list stays as shown: a read that drops the row waits, so what is typed in the dialog stays. */
+export function useHoldList(open: boolean) {
+  const hold = useInPlace()?.hold
+  useLayoutEffect(() => {
+    if (!hold || !open) return
+    hold(1)
+    return () => hold(-1)
+  }, [hold, open])
 }
 
 /** The open row's part under its title: its head, then the item; hidden while the row is closed or leaving. */

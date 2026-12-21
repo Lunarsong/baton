@@ -3,6 +3,7 @@
 // too.
 import { useLocation, useNavigate } from 'react-router'
 import { api, call } from '../../api/client'
+import type { components } from '../../api/schema'
 import { useNeedsCounts } from '../../api/queries'
 import { useApi } from '../../api/useApi'
 import { dashHref, type DashView } from '../../lib/dashboard'
@@ -49,6 +50,20 @@ export function useYourTickets(on: boolean, done: boolean) {
       lists.push({ ws: m.ws, name: m.name, filed, assigned })
     }
     return mergeYours(lists)
+  })
+}
+
+/** Each workspace's config, whose state names Your tickets and Finished show; one that could not be read is absent. */
+export function useDashConfigs(ws: readonly string[]) {
+  return useApi(ws.length ? `dash.config:${ws.join(',')}` : null, async () => {
+    const out = new Map<string, components['schemas']['ConfigGetOut']>()
+    await Promise.all(
+      ws.map(async (k) => {
+        const c = await call(() => api.GET('/v1/workspaces/{ws}/config', { params: { path: { ws: k } } })).catch(() => undefined)
+        if (c) out.set(k, c)
+      }),
+    )
+    return out
   })
 }
 

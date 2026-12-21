@@ -20,24 +20,25 @@ describe('Finished rows (BAT-249)', () => {
     ])
   })
 
-  it('sends back by the human-only move to an open state, and reopens a done ticket, from next_transitions', () => {
+  it('sends back by the move its approval names, and reopens a done ticket, from next_transitions', () => {
     const next: Move[] = [
+      { to: 'releasing', label: 'release', human_only: true },
       { to: 'done', label: 'merge', human_only: false },
       { to: 'closed', human_only: true },
       { to: 'in-review', label: 'send back', human_only: true, needs: ['reason'] },
     ]
-    expect(sendBackMove(next, finished)?.to).toBe('in-review')
-    expect(sendBackMove([{ to: 'done', human_only: true }], finished)).toBeUndefined()
+    expect(sendBackMove(next, 'in-review')?.to).toBe('in-review')
+    expect(sendBackMove(next, undefined)).toBeUndefined()
     expect(reopenMove([{ to: 'closed' }, { to: 'ready' }, { to: 'in-progress', label: 'reopen' }], finished)?.to).toBe('in-progress')
     expect(reopenMove([{ to: 'closed' }, { to: 'ready' }], finished)?.to).toBe('ready')
   })
 
   it('plans each row from its ticket as just read, and says why one is not moved', () => {
-    const back: Move[] = [{ to: 'in-review', human_only: true }]
+    const back: Move[] = [{ to: 'releasing', human_only: true }, { to: 'in-review', human_only: true }]
     const read = new Map([
-      ['PA-1', { state: 'approved', version: 7, next: back }],
+      ['PA-1', { state: 'approved', version: 7, next: back, backTo: 'in-review' }],
       ['PA-2', { state: 'done', version: 9, next: [] }],
-      ['PA-4', { state: 'approved', version: 3, next: [] }],
+      ['PA-4', { state: 'approved', version: 3, next: [{ to: 'releasing', human_only: true }] }],
     ])
     const rows = [
       { ticket: 'PA-1', state: 'approved' },
@@ -45,18 +46,17 @@ describe('Finished rows (BAT-249)', () => {
       { ticket: 'PA-3', state: 'approved' },
       { ticket: 'PA-4', state: 'approved' },
     ]
-    const p = planBack(rows, read, (n) => sendBackMove(n, finished), 'send')
+    const p = planBack(rows, read)
     expect(p.planned).toEqual([{ key: 'PA-1', version: 7, to: 'in-review' }])
     expect(p.not.map((x) => x.line)).toEqual(['PA-2: It moved to done since this list was read.', 'PA-3: It could not be read.', 'PA-4: You may not send it back from here.'])
     // A done row ticked with the rest: never moved by Send back, whatever its moves.
-    const done = planBack([{ ticket: 'PA-1', state: 'approved', offered: false }], read, (n) => sendBackMove(n, finished), 'send')
+    const done = planBack([{ ticket: 'PA-1', state: 'approved', send_back: false }], read)
     expect(done).toEqual({ planned: [], not: [{ key: 'PA-1', line: 'PA-1: It cannot be sent back now; a done ticket offers Reopen.' }] })
   })
 
   it('says the result in plain words, never as an approval', () => {
-    expect(backResultLine('send', 3, 0)).toBe('Sent back 3.')
-    expect(backResultLine('send', 2, 1)).toBe('Sent back 2. 1 not sent back:')
-    expect(backResultLine('reopen', 1, 0)).toBe('Reopened 1.')
+    expect(backResultLine(3, 0)).toBe('Sent back 3.')
+    expect(backResultLine(2, 1)).toBe('Sent back 2. 1 not sent back:')
     expect(outcome([{ index: 0, key: 'PA-1', status: 409, problem: { code: 'version_conflict' } }], 'send it back').not[0]?.line).toBe('PA-1: It changed since this list was read. Open it, then send it back again.')
     expect(outcome([{ index: 0, key: 'PA-1', status: 403, problem: { code: 'human_only' } }], 'send it back').not[0]?.line).toBe('PA-1: Only a person may send it back.')
     expect(outcome([{ index: 0, key: 'PA-1', status: 409, problem: { code: 'version_conflict' } }]).not[0]?.line).toBe('PA-1: It changed since this list was read. Open it, then approve it again.')
@@ -105,6 +105,11 @@ describe("coordinators' acts in Finished (BAT-D54 C)", () => {
       "Approved PA-P1, moving PA-9 to won't fix: A duplicate.",
     )
     expect(actLine({ by: 'coordinator', act: 'proposal_approved', object: 'PA-P2' })).toBe('Approved PA-P2')
+    // One that moved no ticket says what it approved, and opens on its own page.
+    const focus = { by: 'coordinator' as const, act: 'proposal_approved' as const, object: 'PA-P3', ticket: '', approved: "Set PA's focus: Now PA-3; Next none; paused none" }
+    expect(actLine(focus)).toBe("Approved PA-P3: Set PA's focus: Now PA-3; Next none; paused none")
+    expect(rowHref({ ...focus, read: 'proposal.get' })).toBe('/p/PA-P3')
+    expect(rowHref({ object: 'PA-P1', ticket: 'PA-9', read: 'proposal.get' })).toBe('/t/PA-9')
   })
   it("offers the server's undo: Restore with restore_to, Reopen, Override, else Open", () => {
     expect(actUndo(drop)).toEqual({ kind: 'restore', to: 'shaping' })

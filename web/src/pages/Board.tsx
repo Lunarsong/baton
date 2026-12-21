@@ -329,8 +329,8 @@ export function BoardPage() {
       focusAfterMove.current = { key: t.key, to }
       void refresh([t.key])
     },
-    onConflict: (t, p: ProblemDoc) => {
-      toast(conflictText(t.key, p), 'error')
+    onConflict: (t, p: ProblemDoc, kept) => {
+      if (!kept) toast(conflictText(t.key, p), 'error')
       void refresh([t.key])
     },
   })

@@ -418,9 +418,9 @@ func HeadRevision(c *core.Cmd, ticketID string) (string, error) {
 
 // approvalRec is the approve move a ticket stands on.
 type approvalRec struct {
-	at, seq         int64
-	to, via, review string
-	reviewer        *Reviewer
+	at, seq               int64
+	from, to, via, review string
+	reviewer              *Reviewer
 }
 
 // lastApproval is the ticket's last approve move, out of an approving
@@ -452,7 +452,7 @@ func lastApproval(ctx context.Context, q store.Queryer, ws int64, ticketID strin
 		ts, _ := wc.StateByName(p.To)
 		if fs.OpensApproval() {
 			if e, ok := workflow.ApproveEdge(wc.Workflow, fs.Name); ok && e.To == p.To {
-				rec.to, rec.via, rec.review, rec.reviewer = p.To, p.Via, p.Review, p.Reviewer
+				rec.from, rec.to, rec.via, rec.review, rec.reviewer = p.From, p.To, p.Via, p.Review, p.Reviewer
 				return &rec, nil
 			}
 			return nil, nil
@@ -495,10 +495,12 @@ func sendsBackReview(c *core.Cmd, ticketID, from, to string, wc *workflow.Config
 }
 
 // approvalView is ticket.get's approval: the approve move the ticket
-// stands on, and whether the reader, a person, may send it back now (a
-// human-only move out of the state to one neither done nor closed).
-func approvalView(ctx context.Context, q store.Queryer, ws int64, a *core.Actor, wc *workflow.Config, ticketID, state string) (*api.TicketApproval, error) {
-	rec, err := lastApproval(ctx, q, ws, ticketID, wc)
+// stands on, and whether the reader, a person, may send it back now, and
+// to where: the people-only move back out of the state approved
+// (sendBackEdge), which the web sends, when the move itself would let them
+// make it (personMayMove).
+func approvalView(ctx context.Context, q store.Queryer, ws int64, a *core.Actor, wc *workflow.Config, tk *row) (*api.TicketApproval, error) {
+	rec, err := lastApproval(ctx, q, ws, tk.ID, wc)
 	if err != nil || rec == nil {
 		return nil, err
 	}
@@ -509,12 +511,13 @@ func approvalView(ctx context.Context, q store.Queryer, ws int64, a *core.Actor,
 			out.Reviewer = &api.ApprovalReviewer{Handle: rv.Handle, Kind: rv.Kind, Session: rv.Session}
 		}
 	}
-	if a.Kind == core.KindHuman && state == rec.to {
-		for _, t := range wc.Workflow.Transitions {
-			ts, _ := wc.StateByName(t.To)
-			if slices.Contains(t.From, state) && t.Guards.HumanOnly && !finished(ts) {
-				out.SendBack = true
-				break
+	if a.Kind == core.KindHuman && tk.State == rec.to {
+		if e := sendBackEdge(wc, rec); e != nil {
+			if out.SendBack, err = personMayMove(ctx, q, ws, a, wc, tk, e); err != nil {
+				return nil, err
+			}
+			if out.SendBack {
+				out.SendBackTo = e.To
 			}
 		}
 	}
@@ -524,30 +527,36 @@ func approvalView(ctx context.Context, q store.Queryer, ws int64, a *core.Actor,
 // FinishedOf is the Finished row (BAT-249) of the ticket ticketID in
 // workspace ws, for reader a, while it stands on the approval by review
 // that names review: nil once a send back, a reject or a reopen undid it.
+// It offers a Send back, or once done a Reopen, that a may make.
 // The row's id and at are its caller's.
 func FinishedOf(ctx context.Context, q store.Queryer, ws int64, a *core.Actor, ticketID, review string) (*api.FinishedRow, error) {
 	sp, err := loadSpace(ctx, q, ws)
 	if err != nil {
 		return nil, err
 	}
-	var n, version int64
-	var typ, title, state string
-	if err := q.QueryRowContext(ctx, "SELECT number, type, title, state, version FROM ticket WHERE workspace_id = ? AND id = ?", ws, ticketID).
-		Scan(&n, &typ, &title, &state, &version); err != nil {
-		if store.IsNoRows(err) {
-			return nil, nil
-		}
+	tk, err := scanRow(q.QueryRowContext(ctx, "SELECT "+rowColumns+" FROM ticket t WHERE t.workspace_id = ? AND t.id = ?", ws, ticketID))
+	if store.IsNoRows(err) {
+		return nil, nil
+	}
+	if err != nil {
 		return nil, err
 	}
-	sp.withArc(typ)
-	wc := sp.forType(typ)
-	ap, err := approvalView(ctx, q, ws, a, wc, ticketID, state)
+	sp.withArc(tk.Type)
+	wc := sp.forType(tk.Type)
+	ap, err := approvalView(ctx, q, ws, a, wc, tk)
 	if err != nil || ap == nil || ap.By != api.ApprovalByReview || ap.Review != review {
 		return nil, err
 	}
-	st, _ := wc.StateByName(state)
-	return &api.FinishedRow{Workspace: sp.Key, Ticket: fmt.Sprintf("%s-%d", sp.Key, n), Title: title, State: state, Version: version,
-		Review: review, Reviewer: ap.Reviewer, SendBack: ap.SendBack, Reopen: st.Category == workflow.CategoryDone && a.Kind == core.KindHuman}, nil
+	out := &api.FinishedRow{Workspace: sp.Key, Ticket: fmt.Sprintf("%s-%d", sp.Key, tk.Number), Title: tk.Title, State: tk.State, Version: tk.Version,
+		Review: review, Reviewer: ap.Reviewer, SendBack: ap.SendBack, SendBackTo: ap.SendBackTo}
+	if st, _ := wc.StateByName(tk.State); st.Category == workflow.CategoryDone {
+		if e := reopenEdge(wc, tk.State); e != nil {
+			if out.Reopen, err = personMayMove(ctx, q, ws, a, wc, tk, e); err != nil {
+				return nil, err
+			}
+		}
+	}
+	return out, nil
 }
 
 // ActTicket is a ticket as a Finished row of a coordinator's act reads it

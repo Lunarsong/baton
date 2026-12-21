@@ -23,7 +23,7 @@ import type { Config } from '../../api/types'
 import { invalidate, useApi } from '../../api/useApi'
 import { Page } from '../../components/Page'
 import { ProblemNotice } from '../../components/ProblemNotice'
-import { batches, outcome, type NotApproved, type Planned } from '../../lib/approveSelected'
+import { batches, outcome, type NotApproved } from '../../lib/approveSelected'
 import { agoShort } from '../../lib/format'
 import {
   actLine,
@@ -42,27 +42,29 @@ import {
   reopenMove,
   rowHref,
   rowKey,
-  sendBackMove,
-  type BackKind,
   type FinishedFilter,
   type FinishedRow,
-  type Move, midSentence } from '../../lib/finished'
+  type Move,
+  midSentence,
+} from '../../lib/finished'
 import { useNow, usePhone } from '../../lib/hooks'
+import { conflictText } from '../../lib/problem'
 import { restoreDialog } from '../../lib/restore'
-import { categoryOf, isFinished, stateLabel } from '../../lib/workflow'
+import { categoryOf, isFinished, plainLabel, stateLabel } from '../../lib/workflow'
 import { CoordChip } from '../../ui/CoordChip'
 import { Tabs } from '../../ui/Tabs'
 import { Note, Undo } from '../../icons'
 import type { ArcMove } from '../../lib/arcActions'
 import { MoveDialog } from '../arcs/ArcActions'
 import { useToast } from '../../ui/Toast'
-import { useMoveFlow } from '../../components/MoveFlow'
+import { useMoveFlow, type MoveSubject } from '../../components/MoveFlow'
+import { moveConflict, type MoveConflict } from '../../lib/moveConflict'
 import type { components } from '../../api/schema'
 import { useSession } from '../../session'
 import { Button } from '../../ui/Button'
 import { StateChip } from '../../ui/StateChip'
 import { BackDialog } from './BackDialog'
-import { DashTabs } from './DashTabs'
+import { DashTabs, useDashConfigs } from './DashTabs'
 import a from '../needs/ApproveSelected.module.css'
 import s from './Finished.module.css'
 
@@ -70,7 +72,6 @@ import s from './Finished.module.css'
 export const FOLD_AT = 25
 
 export interface BackResult {
-  kind: BackKind
   moved: number
   not: NotApproved[]
 }
@@ -83,7 +84,7 @@ export interface FinishedListProps {
   category: (ws: string, state: string) => string
   wsName: (ws: string) => string
   onDismiss: (body: { all: true } | { ids: string[] }) => Promise<number>
-  onBack: (kind: BackKind, rows: FinishedRow[], reason: string) => Promise<BackResult>
+  onBack: (rows: FinishedRow[], reason: string) => Promise<BackResult>
   /** The filter (BAT-D54 C); All when not given. */
   filter?: FinishedFilter
   onFilter?: (f: FinishedFilter) => void
@@ -91,11 +92,9 @@ export interface FinishedListProps {
   label?: (ws: string, state: string) => string
   /** A drop's Restore: opens the arc page's dialog for the row. */
   onRestore?: (r: FinishedRow) => void
-  /** A row's Reopen: the ticket's own move, as the ticket page makes it; else the reason dialog and transition_many. */
-  onReopen?: (r: FinishedRow) => void
+  /** A row's Reopen: the ticket's own move, as the ticket page makes it. */
+  onReopen: (r: FinishedRow) => void
 }
-
-const plainLabel = (st: string) => (st ? st[0].toUpperCase() + st.slice(1).replace(/-/g, ' ') : st)
 
 const shortId = (id: string) => (id.length > 12 ? `${id.slice(0, 11)}…` : id)
 
@@ -111,7 +110,7 @@ export function FinishedList(p: FinishedListProps) {
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set())
   const picked = listed.filter((id) => selected.has(id))
   const all = listed.length > 0 && picked.length === listed.length
-  const [asking, setAsking] = useState<{ kind: BackKind; rows: FinishedRow[] }>()
+  const [asking, setAsking] = useState<FinishedRow[]>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>()
   const [result, setResult] = useState<BackResult | { dismissed: number }>()
@@ -129,8 +128,7 @@ export function FinishedList(p: FinishedListProps) {
   const acts = p.rows.filter(byCoordinator).length
   const reopen = (r: FinishedRow) => {
     setError(undefined)
-    if (p.onReopen) p.onReopen(r)
-    else setAsking({ kind: 'reopen', rows: [r] })
+    p.onReopen(r)
   }
 
   async function dismiss(everyRow: boolean) {
@@ -152,7 +150,7 @@ export function FinishedList(p: FinishedListProps) {
     setBusy(true)
     setError(undefined)
     try {
-      setResult(await p.onBack(asking.kind, asking.rows, reason))
+      setResult(await p.onBack(asking, reason))
       setSelected(new Set())
       setAsking(undefined)
     } catch (e) {
@@ -196,7 +194,7 @@ export function FinishedList(p: FinishedListProps) {
         <Button size="sm" disabled={picked.length === 0 || busy} onClick={() => void dismiss(false)} data-testid="finished-dismiss">
           Dismiss selected ({picked.length})
         </Button>
-        <Button size="sm" variant="primary" disabled={toSend.length === 0 || busy} onClick={() => (setError(undefined), setAsking({ kind: 'send', rows: toSend }))} data-testid="finished-send-back">
+        <Button size="sm" variant="primary" disabled={toSend.length === 0 || busy} onClick={() => (setError(undefined), setAsking(toSend))} data-testid="finished-send-back">
           Send back selected ({toSend.length})
         </Button>
         <Button size="sm" variant="ghost" disabled={listed.length === 0 || busy} onClick={() => void dismiss(true)} data-testid="finished-dismiss-all">
@@ -214,7 +212,7 @@ export function FinishedList(p: FinishedListProps) {
             <p className={a.line}>Dismissed {result.dismissed}.</p>
           ) : (
             <>
-              <p className={a.line}>{backResultLine(result.kind, result.moved, result.not.length)}</p>
+              <p className={a.line}>{backResultLine(result.moved, result.not.length)}</p>
               {result.not.length > 0 && (
                 <ul className={a.list}>
                   {result.not.map((x) => (
@@ -320,19 +318,19 @@ export function FinishedList(p: FinishedListProps) {
                         <Link to={rowHref(r)} className={s.undoLink} aria-label={`Override ${key}`} data-testid="finished-row-override">
                           Override…
                         </Link>
-                      ) : undo ? (
-                        <Link to={rowHref(r)} className={s.open} data-testid="finished-row-open">
-                          Open {key}
-                        </Link>
                       ) : r.send_back ? (
-                        <Button size="sm" onClick={() => (setError(undefined), setAsking({ kind: 'send', rows: [r] }))} aria-label={`Send back ${key}`} data-testid="finished-row-send-back">
+                        <Button size="sm" onClick={() => (setError(undefined), setAsking([r]))} aria-label={`Send back ${key}`} data-testid="finished-row-send-back">
                           Send back
                         </Button>
                       ) : r.reopen ? (
                         <Button size="sm" variant="ghost" onClick={() => reopen(r)} aria-label={`Reopen ${key}`} data-testid="finished-row-reopen">
                           Reopen
                         </Button>
-                      ) : null}
+                      ) : (
+                        <Link to={rowHref(r)} className={s.open} data-testid="finished-row-open">
+                          Open {key}
+                        </Link>
+                      )}
                     </span>
                   </div>
                 )
@@ -355,7 +353,7 @@ export function FinishedList(p: FinishedListProps) {
           </p>
         )}
       </div>
-      {asking && <BackDialog kind={asking.kind} rows={asking.rows} busy={busy} error={error} onCancel={() => setAsking(undefined)} onGo={(reason) => void go(reason)} />}
+      {asking && <BackDialog kind="send" rows={asking} busy={busy} error={error} onCancel={() => setAsking(undefined)} onGo={(reason) => void go(reason)} />}
     </div>
   )
 }
@@ -365,42 +363,32 @@ type Cfg = Config | undefined
 let calls = 0
 
 /** Each ticket as just read: its state, version and the moves it offers the viewer. */
-async function readEach(keys: readonly string[]): Promise<Map<string, { state: string; version: number; next: Move[] }>> {
-  const out = new Map<string, { state: string; version: number; next: Move[] }>()
+async function readEach(keys: readonly string[]): Promise<Map<string, { state: string; version: number; next: Move[]; backTo?: string }>> {
+  const out = new Map<string, { state: string; version: number; next: Move[]; backTo?: string }>()
   for (let i = 0; i < keys.length; i += 6) {
     await Promise.all(
       keys.slice(i, i + 6).map(async (key) => {
         const t = await call(() => api.GET('/v1/tickets/{key}', { params: { path: { key }, query: { view: 'current' } } })).catch(() => undefined)
-        if (t) out.set(key, { state: t.ticket.state, version: t.ticket.version, next: (t.next_transitions ?? []) as Move[] })
+        if (t) out.set(key, { state: t.ticket.state, version: t.ticket.version, next: (t.next_transitions ?? []) as Move[], backTo: t.approval?.send_back_to })
       }),
     )
   }
   return out
 }
 
-/** Sends back (or reopens) the rows chosen, each its own move, and says how it went. */
-export async function moveBack(kind: BackKind, rows: readonly FinishedRow[], reason: string, cfgOf: (ws: string) => Cfg): Promise<BackResult> {
-  const planned: Planned[] = []
-  const not: NotApproved[] = []
-  const byWs = new Map<string, FinishedRow[]>()
-  for (const r of rows) byWs.set(r.workspace, [...(byWs.get(r.workspace) ?? []), r])
-  for (const [ws, list] of byWs) {
-    const done = (st: string) => isFinished(cfgOf(ws), st)
-    const read = await readEach(list.map((r) => r.ticket))
-    const p = planBack(list.map((r) => ({ ...r, offered: kind === 'send' ? r.send_back : r.reopen || r.undo === 'reopen' })), read, (n) => (kind === 'send' ? sendBackMove(n, done) : reopenMove(n, done)), kind)
-    planned.push(...p.planned)
-    not.push(...p.not)
-  }
+/** Sends back the rows chosen, each its own move, and says how it went. */
+export async function moveBack(rows: readonly FinishedRow[], reason: string): Promise<BackResult> {
+  const { planned, not } = planBack(rows, await readEach(rows.map((r) => r.ticket)))
   let moved = 0
   calls += 1
-  const stamp = `ui-${kind === 'send' ? 'send-back' : 'reopen'}-${Date.now().toString(36)}-${calls}`
+  const stamp = `ui-send-back-${Date.now().toString(36)}-${calls}`
   for (const [i, b] of batches(planned).entries()) {
     const sent = await call(() => api.POST('/v1/tickets/transitions', { body: { idempotency_key: `${stamp}-${i}`, to: b.to, tickets: b.tickets, reason } }))
-    const o = outcome((sent?.results ?? []) as Parameters<typeof outcome>[0], kind === 'send' ? 'send it back' : 'reopen it')
+    const o = outcome((sent?.results ?? []) as Parameters<typeof outcome>[0], 'send it back')
     moved += o.approved.length
     not.push(...o.not)
   }
-  return { kind, moved, not }
+  return { moved, not }
 }
 
 const FINISHED_KEY = needsKeys.page('section=finished')
@@ -438,22 +426,31 @@ function FinishedRestore({ row, onClose, onDone }: { row: FinishedRow; onClose: 
  * stands, its reopen move from next_transitions, sent through the move's
  * own flow, whose dialog asks by name for the fields the move needs (a
  * reason, a goal) and sends them. A move that needs none asks for its
- * reason first. One the viewer may not make says so.
+ * reason first. One the viewer may not make says so. A ticket that is no
+ * longer where the row says is not moved: the person is told where it is,
+ * and the list is read again (onDone). One that changes before the move is
+ * sent is not moved either: the dialog stays with what was typed and says
+ * what changed, and the list is read again under it (onChanged).
  */
-function FinishedReopen({ row, config, onClose, onDone }: { row: FinishedRow; config: Cfg; onClose: () => void; onDone: () => void }) {
+export function FinishedReopen({ row, config, label, onClose, onDone, onChanged }: { row: FinishedRow; config: Cfg; label: (state: string) => string; onClose: () => void; onDone: () => void; onChanged: () => void }) {
   const toast = useToast()
   const [step, setStep] = useState<'read' | 'reason' | 'sent'>('read')
+  // The reason dialog's conflict, and the ticket at the version its next send names.
+  const [again, setAgain] = useState<{ t: MoveSubject; conflict: MoveConflict }>()
   const [opened] = useState(() => Date.now())
   const t = useApi(`finished.reopen:${row.id}:${opened}`, () => call(() => api.GET('/v1/tickets/{key}', { params: { path: { key: row.ticket }, query: { view: 'current' } } })))
   const flow = useMoveFlow({
     config,
-    onMoved: (_t, to) => {
-      toast(`Reopened ${row.ticket}: it is in ${stateLabel(config, to)}.`, 'success')
+    // The flow's own toast says it moved.
+    onMoved: onDone,
+    onConflict: (t, p, kept) => {
+      if (kept) return onChanged()
+      if (step === 'reason') {
+        setAgain(moveConflict(t, p, config))
+        return onChanged()
+      }
+      toast(conflictText(row.ticket, p), 'error')
       onDone()
-    },
-    onConflict: (_t, p) => {
-      toast(p.detail || p.title, 'error')
-      onClose()
     },
   })
   const tk = t.data?.ticket
@@ -461,9 +458,12 @@ function FinishedReopen({ row, config, onClose, onDone }: { row: FinishedRow; co
   const subject = tk && { key: tk.key, version: tk.version, from: tk.state, title: tk.title }
   useEffect(() => {
     if (step !== 'read' || !t.data) return
-    if (!target || !subject) {
+    if (tk && tk.state !== row.state) {
+      toast(`${row.ticket} changed since this list was read: it is in ${midSentence(label(tk.state))} now.`, 'error')
+      onDone()
+    } else if (!target || !subject) {
       toast(`${row.ticket}: You may not reopen it from here.`, 'error')
-      onClose()
+      onDone()
     } else if (target.needs?.length) {
       setStep('sent')
       flow.move(subject, target.to)
@@ -471,23 +471,25 @@ function FinishedReopen({ row, config, onClose, onDone }: { row: FinishedRow; co
     // Once, when the ticket is read.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [t.data])
+  // A send from the reason dialog that needs more: the flow's own dialog takes over, the reason in it.
+  useEffect(() => {
+    if (step === 'reason' && flow.open) setStep('sent')
+  }, [step, flow.open])
   // The flow's dialog closed without a move.
   useEffect(() => {
     if (step === 'sent' && !flow.open && !flow.busy) onClose()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, flow.open, flow.busy])
   if (t.error) return <ProblemNotice error={t.error} />
-  if (step === 'reason' && subject && target)
+  if (step === 'reason' && !flow.open && subject && target)
     return (
       <BackDialog
         kind="reopen"
         rows={[{ ticket: row.ticket, title: row.title }]}
         busy={flow.busy}
+        conflict={again?.conflict}
         onCancel={onClose}
-        onGo={(reason) => {
-          setStep('sent')
-          flow.move(subject, target.to, reason)
-        }}
+        onGo={(reason) => flow.move(again?.t ?? subject, target.to, reason)}
       />
     )
   return <>{flow.ui}</>
@@ -504,12 +506,12 @@ export function FinishedPage() {
   const read = useApi(FINISHED_KEY, () => call(() => api.GET('/v1/needs', { params: { query: { section: 'finished' } } })))
   const rows = useMemo(() => read.data?.finished ?? [], [read.data])
   const wsList = [...new Set(rows.map((r) => r.workspace))].sort()
-  const cfgs = useApi(wsList.length ? `finished.config:${wsList.join(',')}` : null, async () => {
-    const out = new Map<string, Cfg>()
-    await Promise.all(wsList.map(async (ws) => out.set(ws, ((await call(() => api.GET('/v1/workspaces/{ws}/config', { params: { path: { ws } } })).catch(() => undefined)) as { config?: Config } | undefined)?.config)))
-    return out
-  })
-  const cfgOf = (ws: string) => cfgs.data?.get(ws)
+  const cfgs = useDashConfigs(wsList)
+  const cfgOf = (ws: string) => cfgs.data?.get(ws)?.config
+  const label = (ws: string, st: string) => {
+    const l = stateLabel(cfgOf(ws), st)
+    return l && l !== st ? l : plainLabel(st)
+  }
   const { membership } = useSession()
   const wsName = (ws: string) => membership(ws)?.name || ws
   const changed = () => {
@@ -535,10 +537,7 @@ export function FinishedPage() {
           wsName={wsName}
           filter={filter}
           onFilter={(f) => navigate(finishedHref(f, search.get('ws')), { replace: true })}
-          label={(ws, st) => {
-            const l = stateLabel(cfgOf(ws), st)
-            return l && l !== st ? l : plainLabel(st)
-          }}
+          label={label}
           onRestore={setRestoring}
           onReopen={setReopening}
           onDismiss={async (body) => {
@@ -546,9 +545,9 @@ export function FinishedPage() {
             changed()
             return out.dismissed
           }}
-          onBack={async (kind, chosen, reason) => {
+          onBack={async (chosen, reason) => {
             try {
-              return await moveBack(kind, chosen, reason, cfgOf)
+              return await moveBack(chosen, reason)
             } finally {
               changed()
             }
@@ -560,11 +559,13 @@ export function FinishedPage() {
           key={reopening.id}
           row={reopening}
           config={cfgOf(reopening.workspace)}
+          label={(st) => label(reopening.workspace, st)}
           onClose={() => setReopening(undefined)}
           onDone={() => {
             setReopening(undefined)
             changed()
           }}
+          onChanged={changed}
         />
       )}
       {restoring && (

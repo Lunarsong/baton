@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { filterYours, mergeYours, statusCounts, yoursAs, type ListedTicket } from './yourTickets'
+import { filterYours, mergeYours, stateName, statusCounts, yoursAs, type ListedTicket } from './yourTickets'
 
 const t = (key: string, category: string, updated_at: number, type = 'task'): ListedTicket => ({ key, title: key, type, state: category === 'active' ? 'in-progress' : category, category, updated_at })
 
@@ -34,5 +34,21 @@ describe('Your tickets’ filters', () => {
   it('the State and Type menus narrow by category or state, and by type', () => {
     expect(filterYours(rows, { ...base, states: ['c:ready', 'in-progress'] }).map((r) => r.key)).toEqual(['PA-3', 'PA-1'])
     expect(filterYours(rows, { ...base, types: ['bug'] }).map((r) => r.key)).toEqual(['PA-3'])
+  })
+})
+
+describe('Your tickets names a state as Finished does', () => {
+  const cfg = {
+    config: { arc_type: 'arc', workflow: { initial: 'backlog', states: [{ name: 'wont-fix', category: 'closed', label: "Won't fix" }, { name: 'qa', category: 'review', label: 'QA review' }, { name: 'in-progress', category: 'active' }], transitions: [] } },
+    arc_workflow_effective: { initial: 'idea', states: [{ name: 'to-shape', category: 'ready', label: 'Ready to shape' }], transitions: [] },
+  } as unknown as Parameters<typeof stateName>[0]
+  it('by its label, mid-sentence, an acronym kept; a project by the project workflow', () => {
+    expect(stateName(cfg, 'task', 'wont-fix')).toBe("won't fix")
+    expect(stateName(cfg, 'task', 'qa')).toBe('QA review')
+    expect(stateName(cfg, 'arc', 'to-shape')).toBe('ready to shape')
+  })
+  it('by its key in words with no label, or while the config is read', () => {
+    expect(stateName(cfg, 'task', 'in-progress')).toBe('in progress')
+    expect(stateName(undefined, 'arc', 'to-shape')).toBe('to shape')
   })
 })

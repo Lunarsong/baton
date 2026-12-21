@@ -30,6 +30,9 @@ export function stateLabel(cfg: Config | undefined, key: string): string {
   return states(cfg).find((s) => s.name === key)?.label || key
 }
 
+/** A state's key in words, for a state with no label: "in-progress" reads "In progress". */
+export const plainLabel = (state: string) => (state ? state[0].toUpperCase() + state.slice(1).replace(/-/g, ' ') : state)
+
 /** A state's description, as its column's header shows it on hover and focus. */
 export function stateDescription(cfg: Config | undefined, key: string): string | undefined {
   return states(cfg).find((s) => s.name === key)?.description || undefined
