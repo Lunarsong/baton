@@ -93,27 +93,51 @@ func CoordinatorAgents(ctx context.Context, q store.Queryer, ws int64) ([]*core.
 // coordinator adds none.
 func CoordinatorOwed(ctx context.Context, q store.Queryer, a *core.Actor, ws []int64) ([]api.OwedRow, error) {
 	var out []api.OwedRow
+	err := coordinatorOwed(ctx, q, a, ws, func(d *row) error {
+		r, err := decisionRow(ctx, q, d, api.SectionDecide)
+		out = append(out, r)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// CoordinatorTakes are the keys of the decisions CoordinatorOwed lists for
+// a in workspace ws, read without the rows' own words.
+func CoordinatorTakes(ctx context.Context, q store.Queryer, a *core.Actor, ws int64) ([]string, error) {
+	var out []string
+	err := coordinatorOwed(ctx, q, a, []int64{ws}, func(d *row) error {
+		out = append(out, d.Key())
+		return nil
+	})
+	return out, err
+}
+
+// coordinatorOwed calls found with each decision CoordinatorOwed lists.
+func coordinatorOwed(ctx context.Context, q store.Queryer, a *core.Actor, ws []int64, found func(*row) error) error {
 	if a == nil || a.Kind != core.KindAgent {
-		return out, nil
+		return nil
 	}
 	for _, w := range ws {
 		sp, err := loadSpace(ctx, q, w)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		if !core.MayActFor(a, w, sp.Config, workflow.PowerDecisions) {
 			continue
 		}
 		list, err := pendingIn(ctx, q, w)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		if err := withShares(ctx, q, w, list...); err != nil {
-			return nil, err
+			return err
 		}
 		mems, err := members(ctx, q, w)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		role := a.Roles[w]
 		names := func(party string) bool {
@@ -132,14 +156,12 @@ func CoordinatorOwed(ctx context.Context, q store.Queryer, a *core.Actor, ws []i
 				!core.MayActFor(a, w, sp.Config, workflow.PowerPassRoles) {
 				continue
 			}
-			r, err := decisionRow(ctx, q, d, api.SectionDecide)
-			if err != nil {
-				return nil, err
+			if err := found(d); err != nil {
+				return err
 			}
-			out = append(out, r)
 		}
 	}
-	return out, nil
+	return nil
 }
 
 // PersonMayOverride says person a may override decision key's answer in

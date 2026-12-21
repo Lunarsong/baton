@@ -129,3 +129,41 @@ func (c counted) QueryRowContext(ctx context.Context, q string, args ...any) *sq
 	c.n[q]++
 	return c.Queryer.QueryRowContext(ctx, q, args...)
 }
+
+// TestMayTakeReadsNoRows: judging which agents may take a decision or a
+// proposal reads none of the row's own words again: naming coordinators
+// adds no read of a decision's looks or of who asked. Every row
+// still names both.
+func TestMayTakeReadsNoRows(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
+		w := newWorld(t, eng)
+		s := &soak{world: w, t: t}
+		scopes := apitest.WithScopes("read", "write", "decide", "propose")
+		w.Agent("lead-coord", "box-c", "planner", scopes)
+		w.Agent("night-coord", "box-n", "dispatcher", scopes)
+		for range 3 {
+			w.raise(w.impl, apitest.PA, apitest.LeadHandle, nil)
+			s.propose(w.coord, w.ticket(apitest.PA, "Old coupon banner"))
+		}
+		lead := &core.Actor{ID: w.ActorID(apitest.LeadHandle), Handle: apitest.LeadHandle, Kind: core.KindHuman, Cred: core.CredWebSession}
+		read := func(want map[string]int) (looks, handles int) {
+			n := map[string]int{}
+			got, err := needspkg.MayTakeReads(context.Background(), counted{w.Store().R, n}, lead, w.Clock.NowMs())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !maps.Equal(got.Taken, want) {
+				t.Fatalf("rows naming an agent %v, want %v", got.Taken, want)
+			}
+			return n["SELECT looks FROM decision WHERE workspace_id = ? AND id = ?"], n["SELECT handle FROM actor WHERE id = ?"]
+		}
+		looks, handles := read(map[string]int{})
+		if looks != 3 {
+			t.Fatalf("the owed rows read %d decisions' looks, want 3: has the statement changed?", looks)
+		}
+		s.name(nil)
+		if l, h := read(map[string]int{"decision": 3, "proposal": 3}); l != looks || h != handles {
+			t.Errorf("with 2 coordinators named: %d reads of looks and %d of a handle, want %d and %d as with none", l, h, looks, handles)
+		}
+	})
+}

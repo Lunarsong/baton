@@ -190,27 +190,53 @@ type WorkedOn func(ctx context.Context, q store.Queryer, ws int64, cfg *workflow
 // adds none.
 func CoordinatorOwed(ctx context.Context, q store.Queryer, a *core.Actor, ws []int64, now int64, worked WorkedOn) ([]api.OwedRow, error) {
 	var out []api.OwedRow
+	err := coordinatorOwed(ctx, q, a, ws, now, worked, func(r *row) error {
+		by, err := handleOf(ctx, q, r.ProposedBy)
+		out = append(out, api.OwedRow{Section: api.SectionApprove, Kind: "proposal", Workspace: r.WSKey, Object: r.Key(),
+			What: r.Operation + ": " + r.Reason, By: by, Operation: r.Operation, Reason: r.Reason, Since: r.CreatedAt,
+			DueAt: r.ExpiresAt, Read: "proposal.get"})
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// CoordinatorTakes are the keys of the proposals CoordinatorOwed lists for
+// a in workspace ws, read without the rows' own words.
+func CoordinatorTakes(ctx context.Context, q store.Queryer, a *core.Actor, ws, now int64, worked WorkedOn) ([]string, error) {
+	var out []string
+	err := coordinatorOwed(ctx, q, a, []int64{ws}, now, worked, func(r *row) error {
+		out = append(out, r.Key())
+		return nil
+	})
+	return out, err
+}
+
+// coordinatorOwed calls take with each proposal CoordinatorOwed lists.
+func coordinatorOwed(ctx context.Context, q store.Queryer, a *core.Actor, ws []int64, now int64, worked WorkedOn, take func(*row) error) error {
 	if a == nil || a.Kind != core.KindAgent {
-		return out, nil
+		return nil
 	}
 	for _, w := range ws {
 		cfg, err := configInForce(ctx, q, w, "")
 		if err != nil {
-			return nil, err
+			return err
 		}
 		if !core.MayActFor(a, w, cfg, workflow.PowerProposals) && !guardCoordProposalPower.Off() {
 			continue
 		}
 		rows, err := q.QueryContext(ctx, "SELECT "+rowCols+rowFrom+` WHERE p.workspace_id = ? AND p.state = 'pending' ORDER BY p.number`, w)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		var found []*row
 		for rows.Next() {
 			r, err := scanRow(rows)
 			if err != nil {
 				rows.Close()
-				return nil, err
+				return err
 			}
 			if r.open(now) {
 				found = append(found, r)
@@ -219,7 +245,7 @@ func CoordinatorOwed(ctx context.Context, q store.Queryer, a *core.Actor, ws []i
 		err = rows.Err()
 		rows.Close()
 		if err != nil {
-			return nil, err
+			return err
 		}
 		for _, r := range found {
 			ok, err := coordinatorMayApprove(ctx, q, a, r)
@@ -227,21 +253,17 @@ func CoordinatorOwed(ctx context.Context, q store.Queryer, a *core.Actor, ws []i
 				ok, err = coordinatorMayMove(ctx, q, a, &cfg, r, worked)
 			}
 			if err != nil {
-				return nil, err
+				return err
 			}
 			if !ok {
 				continue
 			}
-			by, err := handleOf(ctx, q, r.ProposedBy)
-			if err != nil {
-				return nil, err
+			if err := take(r); err != nil {
+				return err
 			}
-			out = append(out, api.OwedRow{Section: api.SectionApprove, Kind: "proposal", Workspace: r.WSKey, Object: r.Key(),
-				What: r.Operation + ": " + r.Reason, By: by, Operation: r.Operation, Reason: r.Reason, Since: r.CreatedAt,
-				DueAt: r.ExpiresAt, Read: "proposal.get"})
 		}
 	}
-	return out, nil
+	return nil
 }
 
 // peopleOnly says wf's edge from from to to is human-only: a coordinator
