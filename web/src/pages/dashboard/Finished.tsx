@@ -430,17 +430,15 @@ function FinishedRestore({ row, onClose, onDone }: { row: FinishedRow; onClose: 
  * not moved: the person is told what changed, and the list is read again
  * (onDone).
  */
-function FinishedReopen({ row, config, label, onClose, onDone }: { row: FinishedRow; config: Cfg; label: (state: string) => string; onClose: () => void; onDone: () => void }) {
+export function FinishedReopen({ row, config, label, onClose, onDone }: { row: FinishedRow; config: Cfg; label: (state: string) => string; onClose: () => void; onDone: () => void }) {
   const toast = useToast()
   const [step, setStep] = useState<'read' | 'reason' | 'sent'>('read')
   const [opened] = useState(() => Date.now())
   const t = useApi(`finished.reopen:${row.id}:${opened}`, () => call(() => api.GET('/v1/tickets/{key}', { params: { path: { key: row.ticket }, query: { view: 'current' } } })))
   const flow = useMoveFlow({
     config,
-    onMoved: (_t, to) => {
-      toast(`Reopened ${row.ticket}: it is in ${stateLabel(config, to)}.`, 'success')
-      onDone()
-    },
+    // The flow's own toast says it moved.
+    onMoved: onDone,
     onConflict: (_t, p) => {
       toast(conflictText(row.ticket, p), 'error')
       onDone()
