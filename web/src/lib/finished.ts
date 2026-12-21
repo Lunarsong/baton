@@ -55,42 +55,41 @@ export function reopenMove(next: readonly Move[], finished: (state: string) => b
   return open.find((m) => /reopen/i.test(m.label ?? '')) ?? open[0]
 }
 
+/** What the reason dialog asks for: Send back's moves, or one ticket's Reopen. */
 export type BackKind = 'send' | 'reopen'
 
 /**
  * Each row chosen, planned from its ticket as just read: the move that
- * sends it back (or reopens it) at the version read, or why it is not
- * moved (it could not be read, it moved since the list was read, or it
- * offers the viewer no such move).
+ * sends it back at the version read, or why it is not moved (it could not
+ * be read, it moved since the list was read, or it offers the viewer no
+ * such move).
  */
 export function planBack(
-  rows: readonly (Pick<FinishedRow, 'ticket' | 'state'> & { offered?: boolean })[],
+  rows: readonly (Pick<FinishedRow, 'ticket' | 'state'> & { send_back?: boolean })[],
   read: ReadonlyMap<string, { state: string; version: number; next: readonly Move[] }>,
-  pick: (next: readonly Move[]) => Move | undefined,
-  kind: BackKind,
+  finished: (state: string) => boolean,
 ): { planned: Planned[]; not: NotApproved[] } {
   const planned: Planned[] = []
   const not: NotApproved[] = []
   for (const r of rows) {
     const key = r.ticket
-    if (r.offered === false) {
-      not.push({ key, line: `${key}: ${kind === 'send' ? 'It cannot be sent back now; a done ticket offers Reopen.' : 'It is not done, so there is nothing to reopen.'}` })
+    if (r.send_back === false) {
+      not.push({ key, line: `${key}: It cannot be sent back now; a done ticket offers Reopen.` })
       continue
     }
     const t = read.get(key)
-    const to = t && pick(t.next)
+    const to = t && sendBackMove(t.next, finished)
     if (!t) not.push({ key, line: `${key}: It could not be read.` })
     else if (t.state !== r.state) not.push({ key, line: `${key}: It moved to ${t.state} since this list was read.` })
-    else if (!to) not.push({ key, line: `${key}: You may not ${kind === 'send' ? 'send it back' : 'reopen it'} from here.` })
+    else if (!to) not.push({ key, line: `${key}: You may not send it back from here.` })
     else planned.push({ key, version: t.version, to: to.to })
   }
   return { planned, not }
 }
 
-/** "Sent back 3.", or "Sent back 2. 1 not sent back:"; Reopen's the same in its words. */
-export function backResultLine(kind: BackKind, moved: number, not: number): string {
-  const [done, notDone] = kind === 'send' ? ['Sent back', 'not sent back'] : ['Reopened', 'not reopened']
-  return not > 0 ? `${done} ${moved}. ${not} ${notDone}:` : `${done} ${moved}.`
+/** "Sent back 3.", or "Sent back 2. 1 not sent back:". */
+export function backResultLine(moved: number, not: number): string {
+  return not > 0 ? `Sent back ${moved}. ${not} not sent back:` : `Sent back ${moved}.`
 }
 
 /** What Dismiss sends: every row the viewer has now, or the ids chosen that the list still has, in its order. */

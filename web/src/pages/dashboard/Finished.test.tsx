@@ -43,14 +43,15 @@ const ROWS = Array.from({ length: FOLD_AT + 5 }, (_, i) => row(i))
 
 function mount(over: Partial<FinishedListProps> = {}) {
   const onDismiss = vi.fn(async () => 1)
-  const onBack = vi.fn(async () => ({ kind: 'send' as const, moved: 1, not: [] }))
+  const onBack = vi.fn(async () => ({ moved: 1, not: [] }))
+  const onReopen = vi.fn()
   const host = document.createElement('div')
   document.body.append(host)
   const root = createRoot(host)
   act(() =>
     root.render(
       <MemoryRouter>
-        <FinishedList rows={ROWS} beyond={0} now={NOW} category={(_w, st) => (st === 'done' ? 'done' : 'review')} wsName={() => 'Project A'} onDismiss={onDismiss} onBack={onBack} {...over} />
+        <FinishedList rows={ROWS} beyond={0} now={NOW} category={(_w, st) => (st === 'done' ? 'done' : 'review')} wsName={() => 'Project A'} onDismiss={onDismiss} onBack={onBack} onReopen={onReopen} {...over} />
       </MemoryRouter>,
     ),
   )
@@ -58,7 +59,7 @@ function mount(over: Partial<FinishedListProps> = {}) {
     act(() => root.unmount())
     host.remove()
   })
-  return { onDismiss, onBack }
+  return { onDismiss, onBack, onReopen }
 }
 
 const q = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`)!
@@ -110,31 +111,17 @@ describe('Finished (BAT-249)', () => {
     })
     await click(go)
     expect(onBack).toHaveBeenCalledTimes(1)
-    const [kind, sent, reason] = onBack.mock.calls[0] as unknown as [string, FinishedRow[], string]
-    expect(kind).toBe('send')
+    const [sent, reason] = onBack.mock.calls[0] as unknown as [FinishedRow[], string]
     expect(reason).toBe('The totals need another look.')
     expect(sent.map((r) => r.ticket)).toEqual(ROWS.map((r) => r.ticket).filter((k) => k !== 'PA-97'))
     expect(q('finished-result').textContent).toBe('Sent back 1.')
   })
 
-  it('a done row offers Reopen; an approved one Send back', async () => {
-    mount()
+  it("a done row offers Reopen, the page's own move of that ticket, never the list's reason dialog; an approved one Send back", async () => {
+    const { onReopen } = mount()
     const done = document.querySelector('[data-testid="finished-row"][data-key="PA-99"]')!
-    expect(done.querySelector('[data-testid="finished-row-reopen"]')).not.toBeNull()
     expect(done.querySelector('[data-testid="finished-row-send-back"]')).toBeNull()
     await click(done.querySelector('[data-testid="finished-row-reopen"]')!)
-    const confirm = document.querySelector('[data-testid="back-confirm"]')!
-    expect(confirm.textContent).toMatch(/Reopen PA-99\?/)
-    // One ticket, in single words (BAT-30, L3).
-    expect(confirm.textContent).toMatch(/The ticket reopens with this reason\./)
-    expect(confirm.textContent).not.toMatch(/Each ticket/)
-    expect(document.querySelector('[data-testid="back-confirm-go"]')?.textContent).toBe('Reopen')
-  })
-
-  it("a row's Reopen goes to the page's move when it gives one (BAT-30, M1)", async () => {
-    const onReopen = vi.fn()
-    mount({ onReopen })
-    await click(document.querySelector('[data-testid="finished-row"][data-key="PA-99"] [data-testid="finished-row-reopen"]')!)
     expect(onReopen).toHaveBeenCalledWith(expect.objectContaining({ ticket: 'PA-99' }))
     expect(document.querySelector('[data-testid="back-confirm"]')).toBeNull()
   })

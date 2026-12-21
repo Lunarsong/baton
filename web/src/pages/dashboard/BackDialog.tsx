@@ -1,6 +1,6 @@
 // Send back and Reopen's confirm (BAT-249): the tickets chosen, from the
-// rows already read, and one reason for every move. Finished's list and
-// the ticket's Approved by review banner both open it.
+// rows already read, and one reason for every move; Reopen's is one ticket.
+// Finished and the ticket's Approved by review banner open it.
 import { useState } from 'react'
 import { ProblemNotice } from '../../components/ProblemNotice'
 import type { BackKind } from '../../lib/finished'
@@ -9,8 +9,8 @@ import { Dialog } from '../../ui/Dialog'
 import { TextField } from '../../ui/TextField'
 import s from '../needs/ApproveSelected.module.css'
 
-// The words for several tickets, and for one.
-const WORDS: Record<BackKind, { verb: string; lead: string; one: string; hint: string }> = {
+// The words, and Send back's for one ticket.
+const WORDS: Record<BackKind, { verb: string; lead: string; one?: string; hint: string }> = {
   send: {
     verb: 'Send back',
     lead: 'Each ticket goes back to review on its own, with this reason. One that cannot be sent back stays where it is, and the result says why.',
@@ -19,8 +19,7 @@ const WORDS: Record<BackKind, { verb: string; lead: string; one: string; hint: s
   },
   reopen: {
     verb: 'Reopen',
-    lead: 'Each ticket reopens on its own, with this reason. One that cannot reopen stays where it is, and the result says why.',
-    one: 'The ticket reopens with this reason. If it cannot reopen, it stays where it is, and the result says why.',
+    lead: 'The ticket reopens with this reason. If it cannot reopen, it stays where it is, and the result says why.',
     hint: 'Its agents read it on the ticket.',
   },
 }
@@ -28,7 +27,7 @@ const WORDS: Record<BackKind, { verb: string; lead: string; one: string; hint: s
 export function BackDialog(p: { kind: BackKind; rows: readonly { ticket: string; title: string }[]; busy: boolean; error?: unknown; onCancel: () => void; onGo: (reason: string) => void }) {
   const [reason, setReason] = useState('')
   const n = p.rows.length
-  const w = { ...WORDS[p.kind], ...(n === 1 ? { lead: WORDS[p.kind].one } : {}) }
+  const w = { ...WORDS[p.kind], ...(n === 1 && WORDS[p.kind].one ? { lead: WORDS[p.kind].one } : {}) }
   const ok = reason.trim().length > 0
   return (
     <Dialog

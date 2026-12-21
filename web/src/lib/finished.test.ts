@@ -45,18 +45,17 @@ describe('Finished rows (BAT-249)', () => {
       { ticket: 'PA-3', state: 'approved' },
       { ticket: 'PA-4', state: 'approved' },
     ]
-    const p = planBack(rows, read, (n) => sendBackMove(n, finished), 'send')
+    const p = planBack(rows, read, finished)
     expect(p.planned).toEqual([{ key: 'PA-1', version: 7, to: 'in-review' }])
     expect(p.not.map((x) => x.line)).toEqual(['PA-2: It moved to done since this list was read.', 'PA-3: It could not be read.', 'PA-4: You may not send it back from here.'])
     // A done row ticked with the rest: never moved by Send back, whatever its moves.
-    const done = planBack([{ ticket: 'PA-1', state: 'approved', offered: false }], read, (n) => sendBackMove(n, finished), 'send')
+    const done = planBack([{ ticket: 'PA-1', state: 'approved', send_back: false }], read, finished)
     expect(done).toEqual({ planned: [], not: [{ key: 'PA-1', line: 'PA-1: It cannot be sent back now; a done ticket offers Reopen.' }] })
   })
 
   it('says the result in plain words, never as an approval', () => {
-    expect(backResultLine('send', 3, 0)).toBe('Sent back 3.')
-    expect(backResultLine('send', 2, 1)).toBe('Sent back 2. 1 not sent back:')
-    expect(backResultLine('reopen', 1, 0)).toBe('Reopened 1.')
+    expect(backResultLine(3, 0)).toBe('Sent back 3.')
+    expect(backResultLine(2, 1)).toBe('Sent back 2. 1 not sent back:')
     expect(outcome([{ index: 0, key: 'PA-1', status: 409, problem: { code: 'version_conflict' } }], 'send it back').not[0]?.line).toBe('PA-1: It changed since this list was read. Open it, then send it back again.')
     expect(outcome([{ index: 0, key: 'PA-1', status: 403, problem: { code: 'human_only' } }], 'send it back').not[0]?.line).toBe('PA-1: Only a person may send it back.')
     expect(outcome([{ index: 0, key: 'PA-1', status: 409, problem: { code: 'version_conflict' } }]).not[0]?.line).toBe('PA-1: It changed since this list was read. Open it, then approve it again.')

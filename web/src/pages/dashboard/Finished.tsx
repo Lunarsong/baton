@@ -42,11 +42,11 @@ import {
   reopenMove,
   rowHref,
   rowKey,
-  sendBackMove,
-  type BackKind,
   type FinishedFilter,
   type FinishedRow,
-  type Move, midSentence } from '../../lib/finished'
+  type Move,
+  midSentence,
+} from '../../lib/finished'
 import { useNow, usePhone } from '../../lib/hooks'
 import { restoreDialog } from '../../lib/restore'
 import { categoryOf, isFinished, plainLabel, stateLabel } from '../../lib/workflow'
@@ -70,7 +70,6 @@ import s from './Finished.module.css'
 export const FOLD_AT = 25
 
 export interface BackResult {
-  kind: BackKind
   moved: number
   not: NotApproved[]
 }
@@ -83,7 +82,7 @@ export interface FinishedListProps {
   category: (ws: string, state: string) => string
   wsName: (ws: string) => string
   onDismiss: (body: { all: true } | { ids: string[] }) => Promise<number>
-  onBack: (kind: BackKind, rows: FinishedRow[], reason: string) => Promise<BackResult>
+  onBack: (rows: FinishedRow[], reason: string) => Promise<BackResult>
   /** The filter (BAT-D54 C); All when not given. */
   filter?: FinishedFilter
   onFilter?: (f: FinishedFilter) => void
@@ -91,8 +90,8 @@ export interface FinishedListProps {
   label?: (ws: string, state: string) => string
   /** A drop's Restore: opens the arc page's dialog for the row. */
   onRestore?: (r: FinishedRow) => void
-  /** A row's Reopen: the ticket's own move, as the ticket page makes it; else the reason dialog and transition_many. */
-  onReopen?: (r: FinishedRow) => void
+  /** A row's Reopen: the ticket's own move, as the ticket page makes it. */
+  onReopen: (r: FinishedRow) => void
 }
 
 const shortId = (id: string) => (id.length > 12 ? `${id.slice(0, 11)}…` : id)
@@ -109,7 +108,7 @@ export function FinishedList(p: FinishedListProps) {
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set())
   const picked = listed.filter((id) => selected.has(id))
   const all = listed.length > 0 && picked.length === listed.length
-  const [asking, setAsking] = useState<{ kind: BackKind; rows: FinishedRow[] }>()
+  const [asking, setAsking] = useState<FinishedRow[]>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>()
   const [result, setResult] = useState<BackResult | { dismissed: number }>()
@@ -127,8 +126,7 @@ export function FinishedList(p: FinishedListProps) {
   const acts = p.rows.filter(byCoordinator).length
   const reopen = (r: FinishedRow) => {
     setError(undefined)
-    if (p.onReopen) p.onReopen(r)
-    else setAsking({ kind: 'reopen', rows: [r] })
+    p.onReopen(r)
   }
 
   async function dismiss(everyRow: boolean) {
@@ -150,7 +148,7 @@ export function FinishedList(p: FinishedListProps) {
     setBusy(true)
     setError(undefined)
     try {
-      setResult(await p.onBack(asking.kind, asking.rows, reason))
+      setResult(await p.onBack(asking, reason))
       setSelected(new Set())
       setAsking(undefined)
     } catch (e) {
@@ -194,7 +192,7 @@ export function FinishedList(p: FinishedListProps) {
         <Button size="sm" disabled={picked.length === 0 || busy} onClick={() => void dismiss(false)} data-testid="finished-dismiss">
           Dismiss selected ({picked.length})
         </Button>
-        <Button size="sm" variant="primary" disabled={toSend.length === 0 || busy} onClick={() => (setError(undefined), setAsking({ kind: 'send', rows: toSend }))} data-testid="finished-send-back">
+        <Button size="sm" variant="primary" disabled={toSend.length === 0 || busy} onClick={() => (setError(undefined), setAsking(toSend))} data-testid="finished-send-back">
           Send back selected ({toSend.length})
         </Button>
         <Button size="sm" variant="ghost" disabled={listed.length === 0 || busy} onClick={() => void dismiss(true)} data-testid="finished-dismiss-all">
@@ -212,7 +210,7 @@ export function FinishedList(p: FinishedListProps) {
             <p className={a.line}>Dismissed {result.dismissed}.</p>
           ) : (
             <>
-              <p className={a.line}>{backResultLine(result.kind, result.moved, result.not.length)}</p>
+              <p className={a.line}>{backResultLine(result.moved, result.not.length)}</p>
               {result.not.length > 0 && (
                 <ul className={a.list}>
                   {result.not.map((x) => (
@@ -323,7 +321,7 @@ export function FinishedList(p: FinishedListProps) {
                           Open {key}
                         </Link>
                       ) : r.send_back ? (
-                        <Button size="sm" onClick={() => (setError(undefined), setAsking({ kind: 'send', rows: [r] }))} aria-label={`Send back ${key}`} data-testid="finished-row-send-back">
+                        <Button size="sm" onClick={() => (setError(undefined), setAsking([r]))} aria-label={`Send back ${key}`} data-testid="finished-row-send-back">
                           Send back
                         </Button>
                       ) : r.reopen ? (
@@ -353,7 +351,7 @@ export function FinishedList(p: FinishedListProps) {
           </p>
         )}
       </div>
-      {asking && <BackDialog kind={asking.kind} rows={asking.rows} busy={busy} error={error} onCancel={() => setAsking(undefined)} onGo={(reason) => void go(reason)} />}
+      {asking && <BackDialog kind="send" rows={asking} busy={busy} error={error} onCancel={() => setAsking(undefined)} onGo={(reason) => void go(reason)} />}
     </div>
   )
 }
@@ -376,8 +374,8 @@ async function readEach(keys: readonly string[]): Promise<Map<string, { state: s
   return out
 }
 
-/** Sends back (or reopens) the rows chosen, each its own move, and says how it went. */
-export async function moveBack(kind: BackKind, rows: readonly FinishedRow[], reason: string, cfgOf: (ws: string) => Cfg): Promise<BackResult> {
+/** Sends back the rows chosen, each its own move, and says how it went. */
+export async function moveBack(rows: readonly FinishedRow[], reason: string, cfgOf: (ws: string) => Cfg): Promise<BackResult> {
   const planned: Planned[] = []
   const not: NotApproved[] = []
   const byWs = new Map<string, FinishedRow[]>()
@@ -385,20 +383,20 @@ export async function moveBack(kind: BackKind, rows: readonly FinishedRow[], rea
   for (const [ws, list] of byWs) {
     const done = (st: string) => isFinished(cfgOf(ws), st)
     const read = await readEach(list.map((r) => r.ticket))
-    const p = planBack(list.map((r) => ({ ...r, offered: kind === 'send' ? r.send_back : r.reopen || r.undo === 'reopen' })), read, (n) => (kind === 'send' ? sendBackMove(n, done) : reopenMove(n, done)), kind)
+    const p = planBack(list, read, done)
     planned.push(...p.planned)
     not.push(...p.not)
   }
   let moved = 0
   calls += 1
-  const stamp = `ui-${kind === 'send' ? 'send-back' : 'reopen'}-${Date.now().toString(36)}-${calls}`
+  const stamp = `ui-send-back-${Date.now().toString(36)}-${calls}`
   for (const [i, b] of batches(planned).entries()) {
     const sent = await call(() => api.POST('/v1/tickets/transitions', { body: { idempotency_key: `${stamp}-${i}`, to: b.to, tickets: b.tickets, reason } }))
-    const o = outcome((sent?.results ?? []) as Parameters<typeof outcome>[0], kind === 'send' ? 'send it back' : 'reopen it')
+    const o = outcome((sent?.results ?? []) as Parameters<typeof outcome>[0], 'send it back')
     moved += o.approved.length
     not.push(...o.not)
   }
-  return { kind, moved, not }
+  return { moved, not }
 }
 
 const FINISHED_KEY = needsKeys.page('section=finished')
@@ -540,9 +538,9 @@ export function FinishedPage() {
             changed()
             return out.dismissed
           }}
-          onBack={async (kind, chosen, reason) => {
+          onBack={async (chosen, reason) => {
             try {
-              return await moveBack(kind, chosen, reason, cfgOf)
+              return await moveBack(chosen, reason, cfgOf)
             } finally {
               changed()
             }
