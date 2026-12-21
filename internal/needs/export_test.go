@@ -101,12 +101,14 @@ type MayTakeRead struct {
 	// Rows counts the Decide and Approve rows it judged, by kind; Taken,
 	// those of them that name an agent.
 	Rows, Taken map[string]int
+	// Names are the agents each row names, by takeKey.
+	Names map[string][]string
 }
 
 // MayTakeReads reads a's own Decide and Approve rows through q at now and
 // fills their may_take, as needs.get's owed part does, timing each.
 func MayTakeReads(ctx context.Context, q store.Queryer, a *core.Actor, now int64) (MayTakeRead, error) {
-	out := MayTakeRead{Rows: map[string]int{}, Taken: map[string]int{}}
+	out := MayTakeRead{Rows: map[string]int{}, Taken: map[string]int{}, Names: map[string][]string{}}
 	spaces, err := scopeOf(ctx, q, a)
 	if err != nil {
 		return out, err
@@ -128,6 +130,7 @@ func MayTakeReads(ctx context.Context, q store.Queryer, a *core.Actor, now int64
 			continue
 		}
 		out.Rows[r.Kind]++
+		out.Names[takeKey(r)] = r.MayTake
 		if len(r.MayTake) > 0 {
 			out.Taken[r.Kind]++
 		}
