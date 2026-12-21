@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -171,6 +172,10 @@ func approverRows(ctx context.Context, q store.Queryer, actor string, human bool
 		}
 		ops = append(ops, agentOps...)
 		only = " AND x.operation IN ('" + strings.Join(ops, "', '") + "')"
+	} else if !human && !guardCoordInstanceOffer.Off() {
+		// An agent holding Admin approves none of the instance's
+		// (opensApproval).
+		only = " AND x.operation NOT IN ('" + strings.Join(slices.Sorted(maps.Keys(unopened())), "', '") + "')"
 	}
 	// No one is owed the document's edit it proposed (R316 D).
 	var own []string

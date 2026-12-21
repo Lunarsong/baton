@@ -284,6 +284,10 @@ fail sqlite coord_admin_ops ./internal/proposal TestCoordinatorProposals
 fail postgres coord_admin_ops ./internal/proposal TestCoordinatorProposals
 fail sqlite coord_own_work ./internal/proposal TestCoordinatorProposals
 fail postgres coord_own_work ./internal/proposal TestCoordinatorProposals
+# An Admin agent is offered no approval of an instance operation's
+# proposal, which its approval is refused; it still denies one.
+fail sqlite coord_instance_offer ./internal/proposal TestInstanceProposalNotOffered
+fail postgres coord_instance_offer ./internal/proposal TestInstanceProposalNotOffered
 # Turning approve_by_review on, or widening it, is never proposed (BAT-249).
 fail sqlite approve_by_review_web_only ./internal/proposal TestConfigProposalLowersFloor/approve_by_review_alone
 fail sqlite admin_agent_gate ./internal/proposal TestAdminAgentIsAdmin

@@ -58,23 +58,48 @@ func (s *soak) did(what, by string, owed []string, f func()) {
 }
 
 // unmarked runs f, which a coordinator's own work or a refused act makes,
-// and checks it wrote no marked event.
+// and checks it wrote no marked event and no floor_passed record.
 func (s *soak) unmarked(what string, f func()) {
 	s.t.Helper()
-	from := headSeq(s.t, s.world, apitest.PA)
+	from, passed := headSeq(s.t, s.world, apitest.PA), s.passed()
 	f()
+	if got := s.passed(); got != passed {
+		s.t.Errorf("%s wrote %d floor_passed records, want none", what, got-passed)
+	}
 	if got := markedSince(s.t, s.world, apitest.PA, from); len(got) != 0 {
 		s.t.Errorf("%s wrote marked events %+v, want none", what, got)
 	}
 }
 
+// passed counts the floor_passed records so far.
+func (s *soak) passed() int64 {
+	var n int64
+	for _, b := range s.App.Deps.SecEvents.(*secevent.Stream).Pending() {
+		if b.Code == core.CodeFloorPassed {
+			n += b.Count
+		}
+	}
+	return n
+}
+
 // refused runs a call a fixed rule or a switched-off power keeps from a
 // coordinator: it must be refused with status (and code, when one is
-// given), and write no marked event.
+// given), and write no event, in PA or on the instance's stream.
 func (s *soak) refused(what string, status int, code string, call func() *apitest.Response) {
 	s.t.Helper()
+	heads := func() [2]int64 {
+		var in int64
+		if err := s.Store().R.QueryRowContext(s.t.Context(), `SELECT COALESCE(MAX(seq), 0) FROM event WHERE workspace_id = ?`, store.InstanceStream).Scan(&in); err != nil {
+			s.t.Fatal(err)
+		}
+		return [2]int64{headSeq(s.t, s.world, apitest.PA), in}
+	}
 	s.unmarked(what, func() {
+		before := heads()
 		r := call()
+		if after := heads(); after != before {
+			s.t.Errorf("%s wrote events: PA's and the instance's heads %v, want %v", what, after, before)
+		}
 		if r.Status != status {
 			s.t.Errorf("%s: status %d, want %d: %s", what, r.Status, status, r.Body)
 			return
@@ -221,7 +246,8 @@ func (s *soak) name(powers body) {
 // of 15 on from the server's table, work through a day for people: drops
 // and Won't fix, a restore, approvals and send backs, answers to
 // decisions and a question, proposals approved and denied, their own
-// proposal, and the three guards passed. A cancelled wait and a broken
+// proposal, and the three guards passed; probe adds the acts beside
+// them, most of which no power opens. A cancelled wait and a broken
 // claim are refused until an admin turns their powers on, then made. An
 // admin turns decisions off mid-run: the next answer is refused and pat's
 // may_take no longer names the coordinators, while the day goes on. At
@@ -414,6 +440,7 @@ func TestCoordinatorSoak(t *testing.T) {
 		s.name(body{"cancel_wait": true, "break_claim": true})
 		s.did("cancel of a wait on "+held, "lead-coord", []string{"rev"}, func() { cancel().WantSuccess(t) })
 		s.did("break of impl-1's claim on "+claimed, "night-coord", []string{"pat"}, func() { breakIt().WantSuccess(t) })
+		s.probe(members)
 
 		// Mid-run, an admin turns decisions off: the next answer is
 		// refused, pat's may_take names neither coordinator, and the
@@ -488,13 +515,7 @@ func (s *soak) check() {
 			}
 		}
 	}
-	var passed int64
-	for _, b := range s.App.Deps.SecEvents.(*secevent.Stream).Pending() {
-		if b.Code == core.CodeFloorPassed {
-			passed += b.Count
-		}
-	}
-	if passed != int64(len(s.acts)) {
+	if passed := s.passed(); passed != int64(len(s.acts)) {
 		t.Errorf("%d floor_passed records, want one per act: %d", passed, len(s.acts))
 	}
 }
