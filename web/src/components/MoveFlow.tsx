@@ -2,7 +2,8 @@
 // buttons run it (plan section 6): the server decides. Missing fields open
 // a dialog that asks for exactly those fields, typed from the config, and
 // resends; transition_not_allowed shows the allowed targets; a version
-// conflict refreshes and says who changed the ticket; open waits (409
+// conflict refreshes and says who changed the ticket, in the dialog when it
+// holds typed text, which stays (lib/moveConflict); open waits (409
 // blocked) list each wait and offer the recorded confirmation. A refusal
 // cut to its 1.5 KB envelope lists only the fields or moves that fit, so
 // the dialog then takes them from ticket.get's next_transitions, which
@@ -28,9 +29,12 @@ import { useToast } from '../ui/Toast'
 import { noteUnknownMentions } from '../lib/mentions'
 import { noteFocusFull } from '../lib/arcActions'
 import { fieldLabel, plural } from '../lib/format'
+import { guard } from '../lib/guard'
+import { moveConflict, type MoveConflict } from '../lib/moveConflict'
 import { allowedOf, allowedText, omittedOf, pendingText, uiText } from '../lib/problem'
 import { categoryOf, checkInputs, configTargets, dialogParts, emptyInput, missingFields, moveExtra, movedText, moveName, needsFromNext, oneOfWords, stateLabel, summaryLabel, summarySpec, type FieldInput as Value, type FieldSpec } from '../lib/workflow'
 import { CategoryShape } from '../icons'
+import { Alert } from '../ui/Alert'
 import { Button, ButtonLink } from '../ui/Button'
 import { Dialog } from '../ui/Dialog'
 import { Picker } from '../ui/Picker'
@@ -45,6 +49,8 @@ import { UNREAD, viewerMoves, type Approval } from '../lib/approvalCall'
 import { dropAction, type ReviewFrom } from '../lib/review'
 import { reviewConfirmable } from '../lib/approvals'
 import s from './MoveFlow.module.css'
+
+const conflictKept = guard('ui_move_conflict_kept', 'a move refused because the ticket changed closes its dialog, and what was typed in it is lost')
 
 export interface MoveSubject {
   key: string
@@ -65,19 +71,24 @@ interface Extra {
 
 type Step =
   | { kind: 'idle' }
-  | { kind: 'pick'; t: MoveSubject; targets: Target[]; focus?: string; reason?: string; note?: string }
+  | { kind: 'pick'; t: MoveSubject; targets: Target[]; focus?: string; reason?: string; note?: string; conflict?: MoveConflict }
   | { kind: 'held'; t: MoveSubject; to: string; target?: Target; reason?: string }
   | { kind: 'review'; open: ReviewOpen; done?: ReviewDone; problem?: unknown }
-  | { kind: 'fields'; t: MoveSubject; to: string; specs: FieldSpec[]; extra: Extra; problem?: unknown; more?: number; summaryVersion?: number; initial?: Record<string, string>; editNeeded?: boolean }
+  | { kind: 'fields'; t: MoveSubject; to: string; specs: FieldSpec[]; extra: Extra; problem?: unknown; more?: number; summaryVersion?: number; initial?: Record<string, string>; editNeeded?: boolean; conflict?: MoveConflict }
   | { kind: 'refused'; t: MoveSubject; to: string; problem: ProblemDoc; allowed?: Target[]; more?: number }
-  | { kind: 'blocked'; t: MoveSubject; to: string; problem: ProblemDoc; extra: Extra }
-  | { kind: 'wip'; t: MoveSubject; to: string; problem: ProblemDoc; extra: Extra }
-  | { kind: 'unreviewed'; t: MoveSubject; to: string; problem: ProblemDoc; extra: Extra }
+  | { kind: 'blocked'; t: MoveSubject; to: string; problem: ProblemDoc; extra: Extra; conflict?: MoveConflict }
+  | { kind: 'wip'; t: MoveSubject; to: string; problem: ProblemDoc; extra: Extra; conflict?: MoveConflict }
+  | { kind: 'unreviewed'; t: MoveSubject; to: string; problem: ProblemDoc; extra: Extra; conflict?: MoveConflict }
 
 export interface MoveFlowOptions {
   config: Config | undefined
   onMoved: (t: MoveSubject, to: string, out: TicketTransitionOut) => void
-  onConflict: (t: MoveSubject, p: ProblemDoc) => void
+  /**
+   * The ticket changed since it was read, so the move was refused: the page
+   * reads it again. kept says the dialog stays open with what was typed and
+   * says who changed the ticket, so the page neither says it nor closes it.
+   */
+  onConflict: (t: MoveSubject, p: ProblemDoc, kept: boolean) => void
   /** The move needs a hand-off first (422 handoff_required): the ticket page opens the composer. */
   onHandoff?: (t: MoveSubject, to: string) => void
   /**
@@ -203,16 +214,23 @@ export function useMoveFlow(o: MoveFlowOptions) {
         return
       }
       if (p.code === 'version_conflict') {
+        // A dialog that holds typed text stays, over a review step too.
+        const stays = keptThrough(step, t, p)
+        if (stays) {
+          setStep(stays)
+          o.onConflict(t, p, true)
+          return
+        }
         // The review step stays, saying who changed the ticket; its next read shows the ticket as it is.
         if (reviewing.current) {
           const rv = reviewing.current
           reviewing.current = undefined
           setStep({ kind: 'review', open: rv.open, problem: e })
-          o.onConflict(t, p)
+          o.onConflict(t, p, false)
           return
         }
         setStep({ kind: 'idle' })
-        o.onConflict(t, p)
+        o.onConflict(t, p, false)
         return
       }
       if (p.code === 'blocked') {
@@ -242,6 +260,28 @@ export function useMoveFlow(o: MoveFlowOptions) {
       setStep({ kind: 'refused', t, to, problem: p, allowed: left > 0 ? next : undefined, more: left > 0 && !next ? left : 0 })
     } finally {
       setBusy(false)
+    }
+  }
+
+  /** The dialog st as it stays through a version conflict on t, or undefined when it holds nothing typed. */
+  function keptThrough(st: Step, t: MoveSubject, p: ProblemDoc): Step | undefined {
+    if (conflictKept.off()) return undefined
+    const got = moveConflict(t, p, o.config)
+    switch (st.kind) {
+      case 'pick':
+        return st.reason?.trim() ? { ...st, t: got.t, conflict: got.conflict } : undefined
+      case 'fields':
+        return { ...st, t: got.t, problem: undefined, summaryVersion: got.summaryVersion ?? st.summaryVersion, conflict: got.conflict }
+      case 'blocked':
+      case 'wip':
+      case 'unreviewed': {
+        const { fields, reason, summary } = st.extra
+        if (!fields && !reason && !summary) return undefined
+        const extra = summary && got.summaryVersion !== undefined ? { ...st.extra, summary: { ...summary, expected_version: got.summaryVersion } } : st.extra
+        return { ...st, t: got.t, extra, conflict: got.conflict }
+      }
+      default:
+        return undefined
     }
   }
 
@@ -353,7 +393,8 @@ export function useMoveFlow(o: MoveFlowOptions) {
       api_.ui = (
         <Dialog title={`Move ${pk.t.key}`} onClose={close} returnFocus={opener(pk.t.key)} initialFocus={named}>
           {pk.t.title && <p className={s.subject}>{pk.t.title}</p>}
-          <p className={s.from}>Now in {stateLabel(o.config, pk.t.from)}.</p>
+          <ConflictNotice conflict={pk.conflict} />
+          {!pk.conflict?.moved && <p className={s.from}>Now in {stateLabel(o.config, pk.t.from)}.</p>}
           {pk.reason !== undefined && (
             <TextArea
               label="Reason"
@@ -373,7 +414,7 @@ export function useMoveFlow(o: MoveFlowOptions) {
               {pk.note}
             </p>
           )}
-          {pk.targets.length === 0 ? (
+          {pk.conflict?.moved ? null : pk.targets.length === 0 ? (
             <p>The workflow allows no move from {stateLabel(o.config, pk.t.from)}.</p>
           ) : (
             <Picker
@@ -503,7 +544,7 @@ export function useMoveFlow(o: MoveFlowOptions) {
               <Button onClick={close} data-keep>
                 Cancel
               </Button>
-              {passable && (
+              {passable && !step.conflict?.moved && (
                 <Button
                   variant="danger"
                   busy={busy}
@@ -515,6 +556,7 @@ export function useMoveFlow(o: MoveFlowOptions) {
             </>
           }
         >
+          <ConflictNotice conflict={step.conflict} />
           <p className={s.subject}>
             {step.t.key} cannot move to {stateLabel(o.config, step.to)} yet.
           </p>
@@ -600,12 +642,13 @@ export function useMoveFlow(o: MoveFlowOptions) {
               <Button onClick={close} data-keep>
                 Cancel
               </Button>
-              <Button variant="danger" busy={busy} onClick={() => void send(step.t, step.to, { ...step.extra, confirm_wip: true })}>
+              <Button variant="danger" busy={busy} disabled={step.conflict?.moved} onClick={() => void send(step.t, step.to, { ...step.extra, confirm_wip: true })}>
                 Move anyway
               </Button>
             </>
           }
         >
+          <ConflictNotice conflict={step.conflict} />
           <p data-testid="wip-limit">
             {column} holds {plural(wip.count ?? tickets.length, 'ticket')}; its WIP limit is {wip.limit ?? '?'}.
           </p>
@@ -627,12 +670,13 @@ export function useMoveFlow(o: MoveFlowOptions) {
               <Button onClick={close} data-keep>
                 Cancel
               </Button>
-              <Button variant="danger" busy={busy} onClick={() => void send(step.t, step.to, { ...step.extra, confirm_review: true })}>
+              <Button variant="danger" busy={busy} disabled={step.conflict?.moved} onClick={() => void send(step.t, step.to, { ...step.extra, confirm_review: true })}>
                 Move without that review
               </Button>
             </>
           }
         >
+          <ConflictNotice conflict={step.conflict} />
           <p data-testid="review-required">
             Moving {step.t.key} to {stateLabel(o.config, step.to)} needs a READY review from someone who has not held it since its work began.
           </p>
@@ -762,6 +806,22 @@ export function targetItem(config: Config | undefined, from: string, x: Target, 
   return { id: x.to, label: moveName(config, from, x.to), detail: notes.join(' · ') || undefined, icon: category ? <CategoryShape category={category} size={14} /> : undefined }
 }
 
+/** Who changed the ticket while the dialog held typed text, and, of a changed summary, how the fields it asks for (asked) read now. */
+export function ConflictNotice({ conflict, asked = [] }: { conflict: MoveConflict | undefined; asked?: readonly string[] }) {
+  if (!conflict) return null
+  const now = asked.filter((f) => conflict.now?.[f])
+  return (
+    <Alert tone="warning" role="alert" testid="move-conflict">
+      {conflict.text}
+      {now.map((f) => (
+        <p key={f}>
+          {summaryLabel(f)} now: {conflict.now?.[f]}
+        </p>
+      ))}
+    </Alert>
+  )
+}
+
 function FieldsDialog({
   step,
   toName,
@@ -799,7 +859,7 @@ function FieldsDialog({
   function submit(e: FormEvent) {
     e.preventDefault()
     setChecked(true)
-    if (!valid) return
+    if (!valid || step.conflict?.moved) return
     const got = moveExtra(step.specs, values)
     const fields: Record<string, unknown> = { ...(step.extra.fields ?? {}), ...got.fields }
     const summary = Object.keys(got.summary).length && step.summaryVersion ? { ...(step.extra.summary ?? {}), ...got.summary, expected_version: step.summaryVersion } : step.extra.summary
@@ -822,7 +882,7 @@ function FieldsDialog({
           <Button onClick={onClose} data-dialog-cancel>
             Cancel
           </Button>
-          <Button type="submit" form="move-fields" variant="primary" busy={busy}>
+          <Button type="submit" form="move-fields" variant="primary" busy={busy} disabled={step.conflict?.moved}>
             Move to {toName}
           </Button>
         </>
@@ -834,6 +894,7 @@ function FieldsDialog({
           This move needs {needs}
           {step.more ? `, and ${step.more} more the server did not list; it asks for them once these are sent` : ''}.
         </p>
+        <ConflictNotice conflict={step.conflict} asked={step.specs.flatMap((sp) => (sp.kind === 'summary' ? [sp.name] : []))} />
         <ProblemNotice error={step.problem} />
         {plain.map(input)}
         {groups.map((g) => (

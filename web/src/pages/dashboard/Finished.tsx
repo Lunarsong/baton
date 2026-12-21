@@ -57,7 +57,8 @@ import { Note, Undo } from '../../icons'
 import type { ArcMove } from '../../lib/arcActions'
 import { MoveDialog } from '../arcs/ArcActions'
 import { useToast } from '../../ui/Toast'
-import { useMoveFlow } from '../../components/MoveFlow'
+import { useMoveFlow, type MoveSubject } from '../../components/MoveFlow'
+import { moveConflict, type MoveConflict } from '../../lib/moveConflict'
 import type { components } from '../../api/schema'
 import { useSession } from '../../session'
 import { Button } from '../../ui/Button'
@@ -426,20 +427,28 @@ function FinishedRestore({ row, onClose, onDone }: { row: FinishedRow; onClose: 
  * own flow, whose dialog asks by name for the fields the move needs (a
  * reason, a goal) and sends them. A move that needs none asks for its
  * reason first. One the viewer may not make says so. A ticket that is no
- * longer where the row says, or that changes before the move is sent, is
- * not moved: the person is told what changed, and the list is read again
- * (onDone).
+ * longer where the row says is not moved: the person is told where it is,
+ * and the list is read again (onDone). One that changes before the move is
+ * sent is not moved either: the dialog stays with what was typed and says
+ * what changed, and the list is read again under it (onChanged).
  */
-export function FinishedReopen({ row, config, label, onClose, onDone }: { row: FinishedRow; config: Cfg; label: (state: string) => string; onClose: () => void; onDone: () => void }) {
+export function FinishedReopen({ row, config, label, onClose, onDone, onChanged }: { row: FinishedRow; config: Cfg; label: (state: string) => string; onClose: () => void; onDone: () => void; onChanged: () => void }) {
   const toast = useToast()
   const [step, setStep] = useState<'read' | 'reason' | 'sent'>('read')
+  // The reason dialog's conflict, and the ticket at the version its next send names.
+  const [again, setAgain] = useState<{ t: MoveSubject; conflict: MoveConflict }>()
   const [opened] = useState(() => Date.now())
   const t = useApi(`finished.reopen:${row.id}:${opened}`, () => call(() => api.GET('/v1/tickets/{key}', { params: { path: { key: row.ticket }, query: { view: 'current' } } })))
   const flow = useMoveFlow({
     config,
     // The flow's own toast says it moved.
     onMoved: onDone,
-    onConflict: (_t, p) => {
+    onConflict: (t, p, kept) => {
+      if (kept) return onChanged()
+      if (step === 'reason') {
+        setAgain(moveConflict(t, p, config))
+        return onChanged()
+      }
       toast(conflictText(row.ticket, p), 'error')
       onDone()
     },
@@ -462,23 +471,25 @@ export function FinishedReopen({ row, config, label, onClose, onDone }: { row: F
     // Once, when the ticket is read.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [t.data])
+  // A send from the reason dialog that needs more: the flow's own dialog takes over, the reason in it.
+  useEffect(() => {
+    if (step === 'reason' && flow.open) setStep('sent')
+  }, [step, flow.open])
   // The flow's dialog closed without a move.
   useEffect(() => {
     if (step === 'sent' && !flow.open && !flow.busy) onClose()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, flow.open, flow.busy])
   if (t.error) return <ProblemNotice error={t.error} />
-  if (step === 'reason' && subject && target)
+  if (step === 'reason' && !flow.open && subject && target)
     return (
       <BackDialog
         kind="reopen"
         rows={[{ ticket: row.ticket, title: row.title }]}
         busy={flow.busy}
+        conflict={again?.conflict}
         onCancel={onClose}
-        onGo={(reason) => {
-          setStep('sent')
-          flow.move(subject, target.to, reason)
-        }}
+        onGo={(reason) => flow.move(again?.t ?? subject, target.to, reason)}
       />
     )
   return <>{flow.ui}</>
@@ -554,6 +565,7 @@ export function FinishedPage() {
             setReopening(undefined)
             changed()
           }}
+          onChanged={changed}
         />
       )}
       {restoring && (

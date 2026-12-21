@@ -1116,7 +1116,7 @@ function SaidDoneActions({ r, onChanged }: { r: CheckRow; onChanged?: (said?: st
       invalidate(needsKeys.all)
       onChanged?.()
     },
-    onConflict: (_t, p) => setError(new ApiError(p)),
+    onConflict: (_t, p, kept) => void (!kept && setError(new ApiError(p))),
   })
   async function moveIt() {
     setBusy('move')
@@ -1165,7 +1165,7 @@ function SaidDoneActions({ r, onChanged }: { r: CheckRow; onChanged?: (said?: st
 
 /** The usual move dialog, opened once with Close…'s reason; it leaves when the move is made or the dialog closes. */
 function FixedClose({ cfg, t, targets, focus, note, reason, onConflict, onDone, onMoved }: { cfg: Config | undefined; t: MoveSubject; targets: Target[]; focus?: string; note?: string; reason: string; onConflict: (p: ApiError['problem']) => void; onDone: () => void; onMoved: () => void }) {
-  const move = useMoveFlow({ config: cfg, onMoved, onConflict: (_t, p) => onConflict(p) })
+  const move = useMoveFlow({ config: cfg, onMoved, onConflict: (_t, p, kept) => void (!kept && onConflict(p)) })
   const opened = useRef(false)
   useEffect(() => {
     move.pick(t, targets, focus, reason, note)

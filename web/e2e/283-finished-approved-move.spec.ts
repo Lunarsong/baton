@@ -8,7 +8,7 @@
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Page } from '@playwright/test'
-import { agentOn, want } from './support/api'
+import { agentOn, want, type WebClient } from './support/api'
 import { config, propose } from './support/approve'
 import { newArc } from './support/arcs'
 import { move, ticketState, ticketVersion } from './support/decision'
@@ -17,12 +17,17 @@ import { key as idemKey, newTicket } from './support/ticket'
 
 test.use({ demo: false })
 
-async function picture(page: Page, name: string) {
+async function picture(page: Page, name: string, fullPage = true) {
   const dir = process.env.C65_SHOTS
   if (!dir) return
   mkdirSync(dir, { recursive: true })
   await page.evaluate(() => document.fonts.ready)
-  await page.screenshot({ path: join(dir, `${name}-${page.viewportSize()!.width}.png`), animations: 'disabled', fullPage: true })
+  await page.screenshot({ path: join(dir, `${name}-${page.viewportSize()!.width}.png`), animations: 'disabled', fullPage })
+}
+
+/** Another change to the ticket, its state as it was. */
+async function retitle(c: WebClient, t: string, title: string) {
+  want(await c.call('PATCH', `/v1/tickets/${t}`, { idempotency_key: idemKey('retitle'), expected_version: await ticketVersion(c, t), title }), 200, 'retitle ' + t)
 }
 
 test("an approved proposal's row names its move, and Reopen asks for the fields the move needs", async ({ lead, leadPage: page }) => {
@@ -87,7 +92,7 @@ test("an approved proposal's row names its move, and Reopen asks for the fields 
   await picture(page, 'finished-after-reopen')
 })
 
-test('a Reopen whose ticket changed under the list says what changed and reads the list again', async ({ lead, leadPage: page }) => {
+test('a Reopen whose ticket changed under the list says what changed, keeps what was typed and reads the list again', async ({ lead, leadPage: page }) => {
   test.setTimeout(180_000)
   want(await lead.web.call('POST', '/v1/workspaces', { key: 'PA', name: 'Project A', admin: 'lead' }), 201, 'workspace.create PA')
   const coord = await agentOn(lead.web, 'PA', 'lead-coord', 'box-k', 'planner', ['read', 'write', 'claim', 'decide'])
@@ -121,15 +126,33 @@ test('a Reopen whose ticket changed under the list says what changed and reads t
   await expect(rowOf(moved).getByTestId('finished-row-open')).toBeVisible()
   expect(sent, 'no move sent for a ticket that moved').toEqual([])
 
-  // Changed between the dialog's read and its send: the conflict says who, and the list is read again.
+  // Changed between the dialog's read and its send, first in the same state,
+  // then moved: the dialog keeps what was typed and says who changed it;
+  // nothing is sent until Move is pressed, nor once the ticket has moved.
+  const posts: string[] = []
+  page.on('request', (r) => void (r.method() === 'POST' && r.url().includes(`/tickets/${edited}/transition`) && posts.push(r.url())))
   await rowOf(edited).getByTestId('finished-row-reopen').click()
   const form = page.getByTestId('missing-fields')
   await expect(form).toBeVisible()
-  want(await move(lead.web, edited, 'ready', { reason: 'Still wanted.' }), 200, 'lead reopens it first')
+  posts.length = 0
+  await retitle(lead.web, edited, 'Old export button flickers on hover')
   await form.getByLabel(/reason/i).fill('Still wanted on the old page.')
-  await page.getByRole('dialog').getByRole('button', { name: /^Move to/ }).click()
-  await expect(page.getByText(`${edited} changed since you loaded it: you, in another tab or an earlier request, moved it.`)).toBeVisible()
-  await picture(page, 'finished-reopen-conflict')
+  const send = page.getByRole('dialog').getByRole('button', { name: /^Move to/ })
+  await send.click()
+  const conflict = page.getByTestId('move-conflict')
+  await expect(conflict).toContainText(`${edited} changed since you loaded it: you, in another tab or an earlier request, edited it. It was not moved.`)
+  await expect(form.getByLabel(/reason/i)).toHaveValue('Still wanted on the old page.')
+  expect(posts).toHaveLength(1)
+  await picture(page, 'finished-reopen-conflict', false)
+  want(await move(lead.web, edited, 'ready', { reason: 'Still wanted.' }), 200, 'lead reopens it first')
+  await send.click()
+  await expect(conflict).toContainText('moved it. It is in ready now, so this move was not made.')
+  await expect(form.getByLabel(/reason/i)).toHaveValue('Still wanted on the old page.')
+  await expect(send).toBeDisabled()
+  expect(posts).toHaveLength(2)
+  await expect(page.getByTestId('toast').filter({ hasText: edited })).toHaveCount(0)
+  await picture(page, 'finished-reopen-conflict-moved', false)
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
   await expect(rowOf(edited).getByTestId('finished-row-open')).toBeVisible()
 })
 

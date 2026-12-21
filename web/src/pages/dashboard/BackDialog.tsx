@@ -2,8 +2,10 @@
 // rows already read, and one reason for every move; Reopen's is one ticket.
 // Finished and the ticket's Approved by review banner open it.
 import { useState } from 'react'
+import { ConflictNotice } from '../../components/MoveFlow'
 import { ProblemNotice } from '../../components/ProblemNotice'
 import type { BackKind } from '../../lib/finished'
+import type { MoveConflict } from '../../lib/moveConflict'
 import { Button } from '../../ui/Button'
 import { Dialog } from '../../ui/Dialog'
 import { TextField } from '../../ui/TextField'
@@ -24,7 +26,7 @@ const WORDS: Record<BackKind, { verb: string; lead: string; one?: string; hint: 
   },
 }
 
-export function BackDialog(p: { kind: BackKind; rows: readonly { ticket: string; title: string }[]; busy: boolean; error?: unknown; onCancel: () => void; onGo: (reason: string) => void }) {
+export function BackDialog(p: { kind: BackKind; rows: readonly { ticket: string; title: string }[]; busy: boolean; error?: unknown; conflict?: MoveConflict; onCancel: () => void; onGo: (reason: string) => void }) {
   const [reason, setReason] = useState('')
   const n = p.rows.length
   const w = { ...WORDS[p.kind], ...(n === 1 && WORDS[p.kind].one ? { lead: WORDS[p.kind].one } : {}) }
@@ -39,13 +41,14 @@ export function BackDialog(p: { kind: BackKind; rows: readonly { ticket: string;
           <Button variant="secondary" onClick={p.onCancel}>
             Cancel
           </Button>
-          <Button variant="primary" busy={p.busy} disabled={p.busy || n === 0 || !ok} onClick={() => p.onGo(reason.trim())} data-testid="back-confirm-go">
+          <Button variant="primary" busy={p.busy} disabled={p.busy || n === 0 || !ok || p.conflict?.moved} onClick={() => p.onGo(reason.trim())} data-testid="back-confirm-go">
             {n === 1 ? w.verb : `${w.verb} ${n}`}
           </Button>
         </>
       }
     >
       <p className={s.lead}>{w.lead}</p>
+      <ConflictNotice conflict={p.conflict} />
       <ProblemNotice error={p.error} />
       <TextField label="Reason" hint={w.hint} value={reason} onChange={(e) => setReason(e.target.value)} required data-testid="back-reason" />
       <ul className={s.list}>

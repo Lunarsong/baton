@@ -54,7 +54,10 @@ export function OpenTicket({ id, ticket: key, ws, question, approve, lean }: { i
     approval: (sub) => (canWrite && cfg ? approvalMoves(cfg, sub.from, targets, viewer) : undefined),
     configRead: config,
     onMoved: changed,
-    onConflict: (_t, p) => {
+    onConflict: (_t, p, kept) => {
+      // The dialog that stays holds typed text: the ticket is read again, not
+      // the list, whose row may leave with the dialog in it.
+      if (kept) return void read.reload()
       toast(p.detail || p.title, 'error')
       changed()
     },

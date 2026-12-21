@@ -49,6 +49,11 @@ fail ui_enter_native src/lib/keys.test.ts Enter on a link or button (ui_enter_na
 # A version conflict says who changed the object.
 fail ui_conflict_names_actor src/lib/problem.test.ts conflictText (ui_conflict_names_actor)
 
+# A move refused because the ticket changed keeps its dialog and the text
+# typed in it, and is not sent again once the ticket's state moved.
+fail ui_move_conflict_kept src/components/MoveFlow.conflict.test.tsx a move refused because the ticket changed (ui_move_conflict_kept, ui_move_conflict_state) > keeps the dialog and its text
+fail ui_move_conflict_state src/components/MoveFlow.conflict.test.tsx a move refused because the ticket changed (ui_move_conflict_kept, ui_move_conflict_state) > in another state, says which and sends nothing
+
 # The user's own move shows at once, while others' wait behind "n updates".
 fail ui_own_move_applies src/lib/board.test.ts applyKeys (ui_own_move_applies) > shows the user's own move at once and holds everyone else's
 

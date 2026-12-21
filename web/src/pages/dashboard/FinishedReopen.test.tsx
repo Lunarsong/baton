@@ -1,9 +1,13 @@
 // @vitest-environment jsdom
-// Finished's Reopen: one toast says the ticket reopened.
+// Finished's Reopen: one toast says the ticket reopened. Refused because
+// the ticket changed, it keeps the reason typed and says who changed it;
+// pressed again it sends the new version, or, the ticket in another state,
+// nothing.
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ApiError, type ProblemDoc } from '../../api/client'
 import type { Config } from '../../api/types'
 import type { FinishedRow } from '../../lib/finished'
 import { ToastProvider } from '../../ui/Toast'
@@ -43,7 +47,7 @@ const config = { workflow: { states: [{ name: 'done', label: 'Done', category: '
 const row = { id: 'e1.9', at: 1, by: 'review', workspace: 'PA', ticket: 'PA-9', title: ticket.title, state: 'done', version: 4, send_back: false, reopen: true } as FinishedRow
 
 async function mount() {
-  const on = { onClose: vi.fn(), onDone: vi.fn() }
+  const on = { onClose: vi.fn(), onDone: vi.fn(), onChanged: vi.fn() }
   const host = document.createElement('div')
   document.body.append(host)
   const root = createRoot(host)
@@ -82,5 +86,42 @@ describe('Finished’s Reopen', () => {
     expect(post).toHaveBeenCalledTimes(1)
     expect(on.onDone).toHaveBeenCalledTimes(1)
     expect(toasts()).toEqual(['PA-9 moved to Ready.'])
+  })
+
+  const changed = (state: string) =>
+    new ApiError({
+      type: 'about:blank', title: 'Conflict', status: 409, code: 'version_conflict', detail: 'PA-9 is at version 5; you sent 4.', fix: '', retryable: false,
+      current: { key: 'PA-9', state, version: 5 },
+      events_since: [{ seq: 8, type: state === 'done' ? 'ticket.updated' : 'ticket.transitioned', at: 1, actor: { handle: 'impl-1', kind: 'agent', host_label: 'box-b' } }],
+    } as unknown as ProblemDoc)
+  const sent = (n: number) => (post.mock.calls[n] as unknown as [string, { body: unknown }])[1].body
+  const notice = () => document.querySelector('[data-testid="move-conflict"]')?.textContent
+
+  it('keeps the reason when the ticket changed, and sends the new version only when pressed again', async () => {
+    const on = await mount()
+    await type(reason()!, 'Still flickers.')
+    post.mockImplementationOnce(async () => Promise.reject(changed('done')))
+    await press()
+    expect(reason()?.value).toBe('Still flickers.')
+    expect(notice()).toContain('PA-9 changed since you loaded it: impl-1 on box-b edited it.')
+    expect([on.onDone, on.onClose, on.onChanged].map((f) => f.mock.calls.length)).toEqual([0, 0, 1])
+    expect(toasts()).toEqual([])
+    expect(post).toHaveBeenCalledTimes(1)
+    await press()
+    expect(sent(1)).toEqual({ expected_version: 5, to: 'ready', reason: 'Still flickers.' })
+    expect(on.onDone).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the reason and sends nothing more when the ticket is in another state', async () => {
+    const on = await mount()
+    await type(reason()!, 'Still flickers.')
+    post.mockImplementationOnce(async () => Promise.reject(changed('dropped')))
+    await press()
+    expect(reason()?.value).toBe('Still flickers.')
+    expect(notice()).toContain('It is in Dropped now, so this move was not made.')
+    expect(go().disabled).toBe(true)
+    await press()
+    expect(post).toHaveBeenCalledTimes(1)
+    expect(on.onDone).not.toHaveBeenCalled()
   })
 })

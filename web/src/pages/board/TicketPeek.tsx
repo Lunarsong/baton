@@ -136,8 +136,8 @@ export function TicketPeek({ ticketKey: key, onChanged, onClose, returnFocus }: 
     reviewFrom: { from: 'board', ws },
     onReviewClosed: () => setFromReview(true),
     onMoved: () => changed(),
-    onConflict: (tt, p) => {
-      toast(conflictText(tt.key, p), 'error')
+    onConflict: (tt, p, kept) => {
+      if (!kept) toast(conflictText(tt.key, p), 'error')
       changed()
     },
     // A move that needs a hand-off first opens the composer on one, as the ticket page does.
