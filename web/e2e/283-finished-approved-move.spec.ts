@@ -10,6 +10,7 @@ import { join } from 'node:path'
 import type { Page } from '@playwright/test'
 import { agentOn, want } from './support/api'
 import { config, propose } from './support/approve'
+import { newArc } from './support/arcs'
 import { move, ticketState, ticketVersion } from './support/decision'
 import { expect, test } from './support/fixtures'
 import { key as idemKey, newTicket } from './support/ticket'
@@ -17,7 +18,7 @@ import { key as idemKey, newTicket } from './support/ticket'
 test.use({ demo: false })
 
 async function picture(page: Page, name: string) {
-  const dir = process.env.C2FOLD_SHOTS
+  const dir = process.env.C65_SHOTS
   if (!dir) return
   mkdirSync(dir, { recursive: true })
   await page.evaluate(() => document.fonts.ready)
@@ -84,4 +85,71 @@ test("an approved proposal's row names its move, and Reopen asks for the fields 
   await expect(row.getByTestId('finished-row-open')).toHaveText(`Open ${t}`)
   if (!phone) await expect(row.getByTestId('finished-now')).toHaveText('ready')
   await picture(page, 'finished-after-reopen')
+})
+
+test('a Reopen whose ticket changed under the list says what changed and reads the list again', async ({ lead, leadPage: page }) => {
+  test.setTimeout(180_000)
+  want(await lead.web.call('POST', '/v1/workspaces', { key: 'PA', name: 'Project A', admin: 'lead' }), 201, 'workspace.create PA')
+  const coord = await agentOn(lead.web, 'PA', 'lead-coord', 'box-k', 'planner', ['read', 'write', 'claim', 'decide'])
+  const c = await config(lead.web)
+  want(
+    await lead.web.call('PUT', '/v1/workspaces/PA/config', { idempotency_key: idemKey('cfg'), expected_version: c.config_version, config: { ...c.config, coordinators: { agents: ['lead-coord'] } } }),
+    200,
+    'config.change names lead-coord',
+  )
+  const close = async (title: string) => {
+    const t = await newTicket(lead.web, title, { goal: 'It ships.' })
+    want(await move(coord.session, t, 'wont-fix', { fields: { wont_fix_reason: 'A duplicate.' } }), 200, 'the coordinator closes ' + t)
+    return t
+  }
+  const edited = await close('Old export button flickers')
+  const moved = await close('Export fails on leap days')
+  // The list hears no live event, as on a dropped stream: it is stale until read again.
+  await page.route('**/v1/events/stream**', (r) => r.abort('connectionreset'))
+  await page.goto('/?view=finished&by=coordinators')
+  const rowOf = (k: string) => page.locator(`[data-testid="finished-row"][data-key="${k}"]`)
+  await expect(rowOf(edited)).toHaveCount(1)
+  await expect(rowOf(moved)).toHaveCount(1)
+
+  // Moved since the list was read: said before anything is asked or sent.
+  want(await move(lead.web, moved, 'ready', { reason: 'Not a duplicate.' }), 200, 'lead reopens it elsewhere')
+  await rowOf(moved).getByTestId('finished-row-reopen').click()
+  await expect(page.getByText(`${moved} changed since this list was read: it is in ready now.`)).toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(rowOf(moved).getByTestId('finished-row-open')).toBeVisible()
+
+  // Changed between the dialog's read and its send: the conflict says who, and the list is read again.
+  await rowOf(edited).getByTestId('finished-row-reopen').click()
+  const form = page.getByTestId('missing-fields')
+  await expect(form).toBeVisible()
+  want(await move(lead.web, edited, 'ready', { reason: 'Still wanted.' }), 200, 'lead reopens it first')
+  await form.getByLabel(/reason/i).fill('Still wanted on the old page.')
+  await page.getByRole('dialog').getByRole('button', { name: /^Move to/ }).click()
+  await expect(page.getByText(`${edited} changed since you loaded it: you, in another tab or an earlier request, moved it.`)).toBeVisible()
+  await picture(page, 'finished-reopen-conflict')
+  await expect(rowOf(edited).getByTestId('finished-row-open')).toBeVisible()
+})
+
+test('an approved proposal that moved no ticket says what it approved, and opens on its page', async ({ lead, leadPage: page }) => {
+  test.setTimeout(180_000)
+  want(await lead.web.call('POST', '/v1/workspaces', { key: 'PA', name: 'Project A', admin: 'lead' }), 201, 'workspace.create PA')
+  const scopes: Parameters<typeof agentOn>[5] = ['read', 'write', 'claim', 'decide', 'propose', 'arcs']
+  const coord = await agentOn(lead.web, 'PA', 'lead-coord', 'box-k', 'planner', scopes)
+  const filer = await agentOn(lead.web, 'PA', 'filer-1', 'box-f', 'implementer', scopes)
+  const c = await config(lead.web)
+  want(
+    await lead.web.call('PUT', '/v1/workspaces/PA/config', { idempotency_key: idemKey('cfg'), expected_version: c.config_version, config: { ...c.config, coordinators: { agents: ['lead-coord'] } } }),
+    200,
+    'config.change names lead-coord',
+  )
+  const arc = await newArc(lead.web, 'Gift cards at the till')
+  const body = { expected_version: 0, next: [{ arc }] }
+  const p = await propose(filer.session, 'PA', 'focus.change', body, {}, 'Next up.')
+  want(await coord.session.call('PUT', '/v1/workspaces/PA/focus', { ...body, proposal: p, idempotency_key: idemKey('approve') }), 200, 'the coordinator approves')
+  await page.goto('/?view=finished&by=coordinators')
+  const row = page.locator(`[data-testid="finished-row"][data-key="${p}"]`)
+  await expect(row.getByTestId('finished-line')).toContainText(`Approved ${p}: Set PA's focus: Now none; Next ${arc}; paused none`)
+  await picture(page, 'finished-approved-focus')
+  await row.getByTestId('finished-row-open').click()
+  await expect(page).toHaveURL(new RegExp(`/p/${p}$`))
 })

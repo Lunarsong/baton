@@ -48,6 +48,7 @@ import {
   midSentence,
 } from '../../lib/finished'
 import { useNow, usePhone } from '../../lib/hooks'
+import { conflictText } from '../../lib/problem'
 import { restoreDialog } from '../../lib/restore'
 import { categoryOf, isFinished, plainLabel, stateLabel } from '../../lib/workflow'
 import { CoordChip } from '../../ui/CoordChip'
@@ -434,9 +435,12 @@ function FinishedRestore({ row, onClose, onDone }: { row: FinishedRow; onClose: 
  * stands, its reopen move from next_transitions, sent through the move's
  * own flow, whose dialog asks by name for the fields the move needs (a
  * reason, a goal) and sends them. A move that needs none asks for its
- * reason first. One the viewer may not make says so.
+ * reason first. One the viewer may not make says so. A ticket that is no
+ * longer where the row says, or that changes before the move is sent, is
+ * not moved: the person is told what changed, and the list is read again
+ * (onDone).
  */
-function FinishedReopen({ row, config, onClose, onDone }: { row: FinishedRow; config: Cfg; onClose: () => void; onDone: () => void }) {
+function FinishedReopen({ row, config, label, onClose, onDone }: { row: FinishedRow; config: Cfg; label: (state: string) => string; onClose: () => void; onDone: () => void }) {
   const toast = useToast()
   const [step, setStep] = useState<'read' | 'reason' | 'sent'>('read')
   const [opened] = useState(() => Date.now())
@@ -448,8 +452,8 @@ function FinishedReopen({ row, config, onClose, onDone }: { row: FinishedRow; co
       onDone()
     },
     onConflict: (_t, p) => {
-      toast(p.detail || p.title, 'error')
-      onClose()
+      toast(conflictText(row.ticket, p), 'error')
+      onDone()
     },
   })
   const tk = t.data?.ticket
@@ -457,9 +461,12 @@ function FinishedReopen({ row, config, onClose, onDone }: { row: FinishedRow; co
   const subject = tk && { key: tk.key, version: tk.version, from: tk.state, title: tk.title }
   useEffect(() => {
     if (step !== 'read' || !t.data) return
-    if (!target || !subject) {
+    if (tk && tk.state !== row.state) {
+      toast(`${row.ticket} changed since this list was read: it is in ${midSentence(label(tk.state))} now.`, 'error')
+      onDone()
+    } else if (!target || !subject) {
       toast(`${row.ticket}: You may not reopen it from here.`, 'error')
-      onClose()
+      onDone()
     } else if (target.needs?.length) {
       setStep('sent')
       flow.move(subject, target.to)
@@ -502,6 +509,10 @@ export function FinishedPage() {
   const wsList = [...new Set(rows.map((r) => r.workspace))].sort()
   const cfgs = useDashConfigs(wsList)
   const cfgOf = (ws: string) => cfgs.data?.get(ws)?.config
+  const label = (ws: string, st: string) => {
+    const l = stateLabel(cfgOf(ws), st)
+    return l && l !== st ? l : plainLabel(st)
+  }
   const { membership } = useSession()
   const wsName = (ws: string) => membership(ws)?.name || ws
   const changed = () => {
@@ -527,10 +538,7 @@ export function FinishedPage() {
           wsName={wsName}
           filter={filter}
           onFilter={(f) => navigate(finishedHref(f, search.get('ws')), { replace: true })}
-          label={(ws, st) => {
-            const l = stateLabel(cfgOf(ws), st)
-            return l && l !== st ? l : plainLabel(st)
-          }}
+          label={label}
           onRestore={setRestoring}
           onReopen={setReopening}
           onDismiss={async (body) => {
@@ -552,6 +560,7 @@ export function FinishedPage() {
           key={reopening.id}
           row={reopening}
           config={cfgOf(reopening.workspace)}
+          label={(st) => label(reopening.workspace, st)}
           onClose={() => setReopening(undefined)}
           onDone={() => {
             setReopening(undefined)
