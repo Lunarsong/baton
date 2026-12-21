@@ -13,6 +13,7 @@ import (
 	"baton/internal/decision"
 	"baton/internal/guard"
 	"baton/internal/problem"
+	"baton/internal/proposal"
 	"baton/internal/store"
 	"baton/internal/ticket"
 	"baton/internal/wait"
@@ -116,6 +117,13 @@ func actRow(ctx context.Context, q store.Queryer, me *core.Actor, y youAct) (api
 		return r, nil
 	case strings.HasPrefix(a.typ, "proposal."):
 		r.Object, r.Read = a.key, "proposal.get"
+		// An approval that made no ticket's move says what it approved.
+		if a.typ == "proposal.approved" && a.moveIDs == "" {
+			var err error
+			if r.Approved, err = proposal.ApprovedLine(ctx, q, me, y.s.id, y.s.key, a.key); err != nil {
+				return r, err
+			}
+		}
 	}
 	// An approved proposal's row shows the ticket its move moved.
 	var ids []string

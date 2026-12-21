@@ -105,6 +105,11 @@ describe("coordinators' acts in Finished (BAT-D54 C)", () => {
       "Approved PA-P1, moving PA-9 to won't fix: A duplicate.",
     )
     expect(actLine({ by: 'coordinator', act: 'proposal_approved', object: 'PA-P2' })).toBe('Approved PA-P2')
+    // One that moved no ticket says what it approved, and opens on its own page.
+    const focus = { by: 'coordinator' as const, act: 'proposal_approved' as const, object: 'PA-P3', ticket: '', approved: "Set PA's focus: Now PA-3; Next none; paused none" }
+    expect(actLine(focus)).toBe("Approved PA-P3: Set PA's focus: Now PA-3; Next none; paused none")
+    expect(rowHref({ ...focus, read: 'proposal.get' })).toBe('/p/PA-P3')
+    expect(rowHref({ object: 'PA-P1', ticket: 'PA-9', read: 'proposal.get' })).toBe('/t/PA-9')
   })
   it("offers the server's undo: Restore with restore_to, Reopen, Override, else Open", () => {
     expect(actUndo(drop)).toEqual({ kind: 'restore', to: 'shaping' })

@@ -135,9 +135,10 @@ export function rowKey(r: Pick<FinishedRow, 'ticket' | 'object' | 'read'>): stri
   return (r.read === 'decision.get' && r.object) || r.ticket || r.object || ''
 }
 
-/** Where a row opens: a decision's page, else its ticket's. */
+/** Where a row opens: a decision's page, its ticket's, or a proposal's on no ticket. */
 export function rowHref(r: Pick<FinishedRow, 'ticket' | 'object' | 'read'>): string {
-  return r.read === 'decision.get' && r.object ? `/d/${r.object}` : `/t/${r.ticket || r.object}`
+  if (r.read === 'decision.get' && r.object) return `/d/${r.object}`
+  return !r.ticket && r.read === 'proposal.get' && r.object ? `/p/${r.object}` : `/t/${r.ticket || r.object}`
 }
 
 /** Each guard a move passed, as Finished's line names it after "past". */
@@ -167,9 +168,10 @@ export function midSentence(label: string): string {
  * coordinator's act in words, its reason after a colon, as "Dropped: no
  * budget this quarter". A move past a guard names it ("Moved to in
  * progress past the full column"); an approved proposal names the move it
- * made ("Approved PA-P1, moving PA-9 to won't fix"). label names a state.
+ * made ("Approved PA-P1, moving PA-9 to won't fix"), or else what it
+ * approved ("Approved PA-P2: Set PA's focus: Now PA-3"). label names a state.
  */
-export function actLine(r: Pick<FinishedRow, 'by' | 'act' | 'to' | 'reason' | 'object' | 'passed'> & { ticket?: string }, label: (state: string) => string = (s) => s): string {
+export function actLine(r: Pick<FinishedRow, 'by' | 'act' | 'to' | 'reason' | 'object' | 'passed' | 'approved'> & { ticket?: string }, label: (state: string) => string = (s) => s): string {
   if (!byCoordinator(r)) return 'Approved by review'
   const to = (r.to && midSentence(label(r.to))) || 'another state'
   const past = passedWords(r.passed)
@@ -179,7 +181,7 @@ export function actLine(r: Pick<FinishedRow, 'by' | 'act' | 'to' | 'reason' | 'o
     dropped: 'Dropped',
     wont_fix: moved,
     moved,
-    proposal_approved: r.ticket && r.to ? `Approved ${proposal}, moving ${r.ticket} to ${to}${past ? ` past ${past}` : ''}` : `Approved ${proposal}`,
+    proposal_approved: r.ticket && r.to ? `Approved ${proposal}, moving ${r.ticket} to ${to}${past ? ` past ${past}` : ''}` : `Approved ${proposal}${r.approved ? `: ${r.approved}` : ''}`,
     proposal_denied: `Denied ${proposal}`,
     answered: 'Answered',
     question_answered: 'Answered a question',

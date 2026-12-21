@@ -13112,6 +13112,13 @@
             ],
             "type": "string"
           },
+          "approved": {
+            "description": "On an approved proposal that moved no ticket by itself: what it approved, in one line, when the caller may read the proposal",
+            "examples": [
+              "Set PA's focus: Now PA-3; Next none; paused none"
+            ],
+            "type": "string"
+          },
           "at": {
             "description": "When the review approved it, or the coordinator acted",
             "format": "int64",

@@ -124,3 +124,33 @@ func TestFinishedGuardPassed(t *testing.T) {
 		}
 	})
 }
+
+// TestFinishedApprovedNoMove: a coordinator's approval of a proposal that
+// moves no ticket says what it approved, a focus change here, with no
+// ticket and the proposal's key and state; an approved move names its move
+// and has no such line.
+func TestFinishedApprovedNoMove(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		scopes := apitest.WithScopes("read", "write", "decide", "propose", "arcs")
+		s := &soak{world: w, t: t, lc: w.Agent("lead-coord", "box-c", "planner", scopes), nc: w.Agent("night-coord", "box-n", "dispatcher", scopes)}
+		s.name(nil)
+		arc := s.create("Gift cards at the till", body{"type": "arc"})
+		focus := body{"expected_version": 0, "next": []body{{"arc": arc}}}
+		var out api.ProposalCreateOut
+		s.lc.Call("proposal.create", apitest.P{"ws": apitest.PA}, body{"idempotency_key": s.key("focus"), "operation": "focus.change",
+			"params": map[string]string{}, "reason": "Next up.", "body": focus}).WantStatus(t, http.StatusCreated).JSON(t, &out)
+		p := out.Proposal.Key
+		focus["proposal"], focus["idempotency_key"] = p, s.key("approve")
+		s.nc.Call("focus.change", apitest.P{"ws": apitest.PA}, focus).WantStatus(t, http.StatusOK)
+		if r := rowOf(t, w.lead, p); r.Act != "proposal_approved" || r.Ticket != "" || r.State != "approved" ||
+			r.Approved != "Set PA's focus: Now none; Next "+arc+"; paused none" {
+			t.Fatalf("the approval's row %+v; want what it approved, the focus with %s next", r, arc)
+		}
+		mv := s.propose(w.coord, s.create("Old coupon banner", nil))
+		s.approveProposal(s.nc, mv).WantStatus(t, http.StatusOK)
+		if r := rowOf(t, w.lead, mv); r.Approved != "" || r.To != "wont-fix" {
+			t.Fatalf("an approved move's row %+v; want its move, with approved empty", r)
+		}
+	})
+}

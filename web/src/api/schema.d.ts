@@ -8358,6 +8358,11 @@ export interface components {
              */
             actor?: string;
             /**
+             * @description On an approved proposal that moved no ticket by itself: what it approved, in one line, when the caller may read the proposal
+             * @example Set PA's focus: Now PA-3; Next none; paused none
+             */
+            approved?: string;
+            /**
              * Format: int64
              * @description When the review approved it, or the coordinator acted
              */

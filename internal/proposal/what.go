@@ -227,6 +227,68 @@ func whatLine(ctx context.Context, q store.Queryer, r *row) (string, error) {
 	return r.Operation, nil
 }
 
+// ApprovedLine says in a line what approving proposal key of workspace ws
+// did, for a's Finished row of a coordinator's approval: whatLine's words
+// less what they read of the workspace as it stands, which the approval
+// has changed (what a member holds now, a config's changes against the one
+// in force, a template's next version). "" for a proposal that is gone,
+// that a may not read, or whose stored body no longer decodes: the row
+// then names its key alone.
+func ApprovedLine(ctx context.Context, q store.Queryer, a *core.Actor, ws int64, wsKey, key string) (string, error) {
+	r, err := byKey(ctx, q, ws, wsKey, key)
+	if err != nil || r == nil {
+		return "", err
+	}
+	d, err := decodeStored(r.Operation, r.Body)
+	if err != nil {
+		return "", nil
+	}
+	if ok, err := reads(ctx, q, a, r); err != nil || !ok {
+		return "", err
+	}
+	switch {
+	case d.memberUpd != nil:
+		var parts []string
+		if d.memberUpd.Access != "" {
+			parts = append(parts, d.memberUpd.Access+" access")
+		}
+		if d.memberUpd.Roles != nil {
+			parts = append(parts, rolesText(*d.memberUpd.Roles))
+		}
+		return fmt.Sprintf("Give %s in %s %s", r.Params["handle"], r.WSKey, strings.Join(parts, " and ")), nil
+	case d.connAdd != nil:
+		return fmt.Sprintf("Add connection %s for %s in %s with %s", d.connAdd.HostLabel, r.Params["handle"],
+			strings.Join(d.connAdd.Workspaces, ", "), strings.Join(d.connAdd.Scopes, ", ")), nil
+	case d.connUpd != nil:
+		name := r.Params["id"]
+		if m, err := connectionByID(ctx, q, name); err != nil {
+			return "", err
+		} else if m != nil {
+			name = m.HostLabel
+		}
+		return fmt.Sprintf("Set connection %s's scopes to %s", name, scopesText(d.connUpd.Scopes)), nil
+	case d.config != nil:
+		return fmt.Sprintf("Change %s's config", r.WSKey), nil
+	case d.template != nil:
+		line := fmt.Sprintf("Write a version of template %s in %s", r.Params["key"], r.WSKey)
+		if d.template.Activate {
+			line += ", and make it the active one"
+		}
+		return line, nil
+	case d.save != nil:
+		doc := docOf(r)
+		f, err := ticketAt(ctx, q, r.WS, r.WSKey, doc)
+		if store.IsNoRows(err) {
+			return "Change to the document " + doc, nil
+		}
+		if err != nil {
+			return "", err
+		}
+		return fmt.Sprintf("Change to the document %s (%s)", quoteCut(f.Title, 80), doc), nil
+	}
+	return whatLine(ctx, q, r)
+}
+
 // docOf is the key of the document a doc.save proposal edits, else "".
 func docOf(r *row) string {
 	if r.Operation != docSave {

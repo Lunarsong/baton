@@ -478,6 +478,7 @@ type FinishedRow struct {
 	Reason    string   `json:"reason,omitempty" doc:"On a coordinator's act: its reason; on an answer, the option it chose by its key and label, or the text it gave" example:"Option B, Gift card first"`
 	What      string   `json:"what,omitempty" doc:"On a coordinator's act: the act in one line, at most 140 characters, as lead-coord dropped PA-9: no budget"`
 	Object    string   `json:"object,omitempty" doc:"On an act on a decision or a proposal: its key" example:"PA-D7"`
+	Approved  string   `json:"approved,omitempty" doc:"On an approved proposal that moved no ticket by itself: what it approved, in one line, when the caller may read the proposal" example:"Set PA's focus: Now PA-3; Next none; paused none"`
 	Read      string   `json:"read,omitempty" enum:"ticket.get,decision.get,proposal.get" doc:"On a coordinator's act: the read that opens it"`
 	Undo      string   `json:"undo,omitempty" enum:"restore,reopen,override,ticket" doc:"On a coordinator's act: its undo while what it did still stands and the caller may make it, as that move or answer would judge the caller: restore (a drop, the ticket still in that state; restore_to names where on an arc), reopen (a Won't fix, still there), override (an answer, the decision still answered); on an approved proposal of a move, the move's own; else ticket: open it, with no one-step undo"`
 	RestoreTo string   `json:"restore_to,omitempty" doc:"With undo restore on an arc: where Restore takes it, ticket.get's restore_to" example:"shaping"`
