@@ -22,7 +22,31 @@ var (
 		"a coordinator approves or denies a proposal of an operation beyond the five the proposals power opens, an admin operation among them")
 	guardCoordOwnWork = guard.Declare("coord_own_work",
 		"a coordinator approves its own proposal while the workspace's own_work power is off")
+	guardCoordInstanceOffer = guard.Declare("coord_instance_offer",
+		"an agent holding Admin is offered the approval of an instance operation's proposal (may_approve, an Approve row), which its approval is then refused")
 )
+
+// opensApproval says a coordinator, or an agent holding Admin, may approve
+// a proposal of operation spec at all: one of a workspace's, never one of
+// the instance's (a connection's, agent.create), which only a person
+// approves. The approval asks it (coordinatorApproves), and so does each
+// offer of one: coordinatorMayApprove and an agent's rows (approverRows).
+func opensApproval(spec *registry.Spec) bool { return spec.Stream.Named() }
+
+// unopened is the proposable operations opensApproval refuses, by name.
+var unopened = sync.OnceValue(func() map[string]bool {
+	out := map[string]bool{}
+	for _, s := range api.Specs() {
+		if s.Proposable && !opensApproval(&s) {
+			out[s.Name] = true
+		}
+	}
+	return out
+})
+
+// offersNoApproval says no agent is offered the approval of a proposal of
+// op, though it may read and deny it.
+func offersNoApproval(op string) bool { return unopened()[op] && !guardCoordInstanceOffer.Off() }
 
 // adminSpans reports whether agent a holds Admin in every workspace
 // proposal r spans, as canApprove asks of a person admin: a connection's
@@ -60,14 +84,16 @@ func adminSpans(ctx context.Context, q store.Queryer, a *core.Actor, r *row) (bo
 var coordOps = []string{"ticket.transition", arcsMove, "item.update", docSave, focusChange}
 
 // coordinatorReads reports, refusing and recording nothing, whether agent
-// a is a coordinator of r's workspace that may approve or deny r: its
-// operation is one of coordOps and the proposals power is on there. A
+// a is a coordinator of r's workspace that may read and deny r, and
+// approve it where opensApproval passes: its operation is one of coordOps
+// and the proposals power is on there. A
 // move's proposal is then approved as the move itself: its own power
 // (workflow.EdgePower), approvalForward and role are the move's own checks.
 func coordinatorReads(ctx context.Context, q store.Queryer, a *core.Actor, r *row) (bool, error) {
-	// An agent holding Admin there approves and denies what an admin may
+	// An agent holding Admin there reads and denies what an admin may
 	// (BAT-D48 B), whatever the setting says: the five operations, and
-	// every operation it may call itself, never an Operator one.
+	// every operation it may call itself, never an Operator one. It
+	// approves those of them that opensApproval passes.
 	if core.MayActFor(a, r.WS, nil, "") && (slices.Contains(coordOps, r.Operation) || adminOpened()[r.Operation]) {
 		return adminSpans(ctx, q, a, r)
 	}
@@ -108,9 +134,9 @@ func (poweredOn) PowerOn(string) bool { return true }
 // coordinatorApproves is coordinatorReads at an approval, for the
 // command's operation spec: a coordinator approves the five operations'
 // proposals of its workspace while proposals is on. It opens nothing for
-// an instance operation.
+// an instance operation (opensApproval).
 func coordinatorApproves(c *core.Cmd, spec *registry.Spec) (bool, error) {
-	if c.WS == 0 || c.Actor.Kind != core.KindAgent {
+	if !opensApproval(spec) || c.Actor.Kind != core.KindAgent {
 		return false, nil
 	}
 	return coordinatorReads(c.Ctx, c.Q, c.Actor, &row{WS: c.WS, Operation: spec.Name})
@@ -136,11 +162,21 @@ func coordinatorActs(c *core.Cmd, r *row) error {
 	return nil
 }
 
-// coordinatorMayApprove is coordinatorReads less a coordinator's own
-// proposal while own_work is off: what mayApprove says of a coordinator.
-// A move's proposal also needs a role its stored edge names, or
-// pass_roles (coordinatorPassesRoles).
+// coordinatorMayApprove is coordinatorDecides for an operation whose
+// approval an agent may give (offersNoApproval): what mayApprove says of a
+// coordinator, and what its Approve rows list.
 func coordinatorMayApprove(ctx context.Context, q store.Queryer, a *core.Actor, r *row) (bool, error) {
+	if offersNoApproval(r.Operation) {
+		return false, nil
+	}
+	return coordinatorDecides(ctx, q, a, r)
+}
+
+// coordinatorDecides is coordinatorReads less a coordinator's own proposal
+// while own_work is off: what its approval and its deny both need. A
+// move's proposal also needs a role its stored edge names, or pass_roles
+// (coordinatorPassesRoles).
+func coordinatorDecides(ctx context.Context, q store.Queryer, a *core.Actor, r *row) (bool, error) {
 	ok, err := coordinatorReads(ctx, q, a, r)
 	if err != nil || !ok {
 		return ok, err
@@ -284,11 +320,13 @@ var workedOn WorkedOn
 // UseWorkedOn registers ticket.WorkedOn for proposal.deny.
 func UseWorkedOn(f WorkedOn) { workedOn = f }
 
-// coordinatorMayDeny is coordinatorMayApprove at a deny, which needs what
-// the approval needs (the L2 review rulings): a move's proposal also needs
-// the move's own power and own_work (coordinatorMayMove).
+// coordinatorMayDeny is coordinatorDecides at a deny, which needs what the
+// approval needs (the L2 review rulings): a move's proposal also needs the
+// move's own power and own_work (coordinatorMayMove). An agent holding
+// Admin denies an instance operation's proposal too, which it may not
+// approve.
 func coordinatorMayDeny(ctx context.Context, q store.Queryer, a *core.Actor, r *row) (bool, error) {
-	ok, err := coordinatorMayApprove(ctx, q, a, r)
+	ok, err := coordinatorDecides(ctx, q, a, r)
 	if err != nil || !ok || r.Operation != "ticket.transition" {
 		return ok, err
 	}
