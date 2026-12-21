@@ -114,6 +114,9 @@ describe('a move refused because the ticket changed (ui_move_conflict_kept, ui_m
     expect(notice()).toContain('PA-7 changed since you loaded it: impl-1 on box-b edited it.')
     expect(onConflict).toHaveBeenCalledWith(expect.objectContaining({ key: 'PA-7' }), expect.objectContaining({ code: 'version_conflict' }), true)
     expect(document.querySelectorAll('[data-testid="toast"]')).toHaveLength(0)
+    // The ticket as it is now opens in a new tab, so the text typed stays.
+    const link = document.querySelector<HTMLAnchorElement>('[data-testid="move-conflict"] a')!
+    expect([link.textContent, link.getAttribute('href'), link.target]).toEqual(['Open PA-7 in a new tab', '/t/PA-7', '_blank'])
     expect(post).toHaveBeenCalledTimes(2)
     await press(button(/^Move to Ready/))
     expect(post).toHaveBeenCalledTimes(3)
@@ -179,17 +182,37 @@ describe('a move refused because the ticket changed (ui_move_conflict_kept, ui_m
     expect(body(2)).toEqual({ expected_version: 4, to: 'ready', summary: { goal: 'It stops flickering.', expected_version: 3 } })
   })
 
-  it('over a review step, keeps the fields typed, and goes back to the step when closed', async () => {
-    const { flow } = mount()
+  it('over a review step, goes back to the step to show the ticket as it is, and asks again with the text typed', async () => {
+    const { flow, onConflict } = mount()
     await act(async () => flow.current!.review({ key: 'PA-7', from: 'needs' }))
     refuse(missing('reason'))
     await press(button(/^Approve/))
     await type(box(/reason/i), 'Still wanted.')
     refuse(changed('done', 5))
     await press(button(/^Move to Ready/))
+    // Nothing approves a ticket the person was not shown: the step is where Approve is pressed again.
+    expect(flow.current!.reviewing).toBe(true)
+    expect(document.querySelector('#move-fields')).toBeNull()
+    expect(onConflict).toHaveBeenCalledWith(expect.objectContaining({ key: 'PA-7' }), expect.objectContaining({ code: 'version_conflict' }), false)
+    expect(post).toHaveBeenCalledTimes(2)
+    refuse(missing('reason'))
+    await press(button(/^Approve/))
     expect(box(/reason/i).value).toBe('Still wanted.')
-    expect(notice()).toContain('edited it.')
-    expect(flow.current!.reviewing).toBe(false)
+    expect(notice()).toContain('impl-1 on box-b edited it.')
+    await press(button(/^Move to Ready/))
+    expect(body(3)).toMatchObject({ to: 'ready', reason: 'Still wanted.' })
+  })
+
+  it('over a review step, in another state, keeps the text to copy, sends nothing, and goes back to the step when closed', async () => {
+    const { flow } = mount()
+    await act(async () => flow.current!.review({ key: 'PA-7', from: 'needs' }))
+    refuse(missing('reason'))
+    await press(button(/^Approve/))
+    await type(box(/reason/i), 'Still wanted.')
+    refuse(changed('dropped', 5))
+    await press(button(/^Move to Ready/))
+    expect(box(/reason/i).value).toBe('Still wanted.')
+    expect(button(/^Move to Ready/).disabled).toBe(true)
     await press(button(/^Cancel/))
     await press(button(/^Discard/))
     expect(flow.current!.reviewing).toBe(true)

@@ -1,8 +1,9 @@
 // A move refused because the ticket changed since it was read
 // (version_conflict), while its dialog holds typed text: the dialog stays
-// open with the text and says who changed the ticket. In the same state,
-// the person's next press sends the move at the ticket's new version; in
-// another, the dialog says which and sends nothing. Nothing is ever sent
+// open with the text, says who changed the ticket and links it. In the same
+// state, the person's next press sends the move at the ticket's new
+// version (over a review step, from the step, which shows the ticket as it
+// is); in another, the dialog says which and sends nothing. Nothing is ever sent
 // again by itself.
 import type { ProblemDoc } from '../api/client'
 import type { Config } from '../api/types'
@@ -14,6 +15,8 @@ const conflictState = guard('ui_move_conflict_state', "a move refused because th
 
 /** What a dialog kept through a conflict says. */
 export interface MoveConflict {
+  /** The ticket, which the dialog links to as it is now. */
+  key: string
   /** Who changed what, and that the text typed is kept. */
   text: string
   /** The ticket is in another state now: this move is not sent. */
@@ -40,13 +43,13 @@ export function moveConflict<T extends MoveAt>(t: T, p: ProblemDoc, config: Conf
   const version = typeof cur.version === 'number' ? cur.version : undefined
   if (typeof cur.ticket === 'string') {
     const now = Object.fromEntries(['goal', 'status', 'next_step'].flatMap((f) => (typeof cur[f] === 'string' && cur[f] ? [[f, cur[f] as string]] : [])))
-    return { t, summaryVersion: version, conflict: { text: `${conflictText(`${t.key}’s summary`, p)} ${KEPT}`, moved: false, now } }
+    return { t, summaryVersion: version, conflict: { key: t.key, text: `${conflictText(`${t.key}’s summary`, p)} ${KEPT}`, moved: false, now } }
   }
   const state = typeof cur.state === 'string' ? cur.state : undefined
   const said = conflictText(t.key, p)
   if (state !== undefined && state !== t.from && !conflictState.off())
-    return { t, conflict: { text: `${said} It is in ${stateLabel(config, state)} now, so this move was not made. What you typed is still here to copy.`, moved: true } }
-  return { t: version === undefined ? t : { ...t, version }, conflict: { text: `${said} ${KEPT}`, moved: false } }
+    return { t, conflict: { key: t.key, text: `${said} It is in ${stateLabel(config, state)} now, so this move was not made. What you typed is still here to copy.`, moved: true } }
+  return { t: version === undefined ? t : { ...t, version }, conflict: { key: t.key, text: `${said} ${KEPT}`, moved: false } }
 }
 
-const KEPT = 'It was not moved. What you typed is kept: check it still holds, then press the button again.'
+const KEPT = 'It was not moved. What you typed is kept: check it still holds, then send it again.'

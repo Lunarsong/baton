@@ -69,12 +69,18 @@ interface Extra {
   summary?: Record<string, unknown> & { expected_version: number }
 }
 
+/** What was typed in the fields dialog over a review step when the ticket changed: the step's next Approve asks with it filled in. */
+interface KeptFields {
+  values: Record<string, Value>
+  conflict?: MoveConflict
+}
+
 type Step =
   | { kind: 'idle' }
   | { kind: 'pick'; t: MoveSubject; targets: Target[]; focus?: string; reason?: string; note?: string; conflict?: MoveConflict }
   | { kind: 'held'; t: MoveSubject; to: string; target?: Target; reason?: string }
-  | { kind: 'review'; open: ReviewOpen; done?: ReviewDone; problem?: unknown }
-  | { kind: 'fields'; t: MoveSubject; to: string; specs: FieldSpec[]; extra: Extra; problem?: unknown; more?: number; summaryVersion?: number; initial?: Record<string, string>; editNeeded?: boolean; conflict?: MoveConflict }
+  | { kind: 'review'; open: ReviewOpen; done?: ReviewDone; problem?: unknown; kept?: KeptFields }
+  | { kind: 'fields'; t: MoveSubject; to: string; specs: FieldSpec[]; extra: Extra; problem?: unknown; more?: number; summaryVersion?: number; initial?: Record<string, string>; kept?: KeptFields; editNeeded?: boolean; conflict?: MoveConflict }
   | { kind: 'refused'; t: MoveSubject; to: string; problem: ProblemDoc; allowed?: Target[]; more?: number }
   | { kind: 'blocked'; t: MoveSubject; to: string; problem: ProblemDoc; extra: Extra; conflict?: MoveConflict }
   | { kind: 'wip'; t: MoveSubject; to: string; problem: ProblemDoc; extra: Extra; conflict?: MoveConflict }
@@ -133,7 +139,7 @@ export function useMoveFlow(o: MoveFlowOptions) {
   // A move sent from the review step: when it is made, through whatever
   // dialog it needed, the step says what the edge taken did and offers the
   // next; a dialog closed without moving goes back to the step (ruling 27).
-  const reviewing = useRef<{ open: ReviewOpen; to: string; label?: string; outcome: ReviewOutcome; told?: string[] } | undefined>(undefined)
+  const reviewing = useRef<{ open: ReviewOpen; to: string; label?: string; outcome: ReviewOutcome; told?: string[]; kept?: KeptFields } | undefined>(undefined)
   // The decisions the viewer asked of someone else, as the server's rows
   // say (asked; ruling 30): a blocked move names who they wait on.
   const queue = useDecisionQueue()
@@ -202,7 +208,8 @@ export function useMoveFlow(o: MoveFlowOptions) {
             summaryVersion = sum?.version
             if (sum && editNeeded) initial = { 'summary.status': sum.status, 'summary.next_step': sum.next_step }
           }
-          setStep({ kind: 'fields', t, to, specs, extra, problem: inFields ? e : undefined, more, summaryVersion, initial, editNeeded })
+          const kept = reviewing.current?.kept
+          setStep({ kind: 'fields', t, to, specs, extra, problem: inFields ? e : undefined, more, summaryVersion, initial, kept, conflict: kept?.conflict, editNeeded })
           return
         }
       }
@@ -216,7 +223,8 @@ export function useMoveFlow(o: MoveFlowOptions) {
       if (p.code === 'version_conflict') {
         // A dialog that holds typed text stays, over a review step too.
         const stays = keptThrough(step, t, p)
-        if (stays) {
+        // Over a review step only in another state, where nothing more is sent: else the step shows the ticket as it is before Approve is pressed again.
+        if (stays && (!reviewing.current || stays.conflict?.moved)) {
           setStep(stays)
           o.onConflict(t, p, true)
           return
@@ -225,7 +233,7 @@ export function useMoveFlow(o: MoveFlowOptions) {
         if (reviewing.current) {
           const rv = reviewing.current
           reviewing.current = undefined
-          setStep({ kind: 'review', open: rv.open, problem: e })
+          setStep({ kind: 'review', open: rv.open, problem: e, kept: rv.kept && { values: rv.kept.values, conflict: stays?.conflict } })
           o.onConflict(t, p, false)
           return
         }
@@ -264,7 +272,7 @@ export function useMoveFlow(o: MoveFlowOptions) {
   }
 
   /** The dialog st as it stays through a version conflict on t, or undefined when it holds nothing typed. */
-  function keptThrough(st: Step, t: MoveSubject, p: ProblemDoc): Step | undefined {
+  function keptThrough(st: Step, t: MoveSubject, p: ProblemDoc): Extract<Step, { conflict?: MoveConflict }> | undefined {
     if (conflictKept.off()) return undefined
     const got = moveConflict(t, p, o.config)
     switch (st.kind) {
@@ -476,7 +484,7 @@ export function useMoveFlow(o: MoveFlowOptions) {
           inPeek={o.inPeek}
           backCloses={o.reviewBackCloses}
           onSend={(tv, target, outcome, reason, told) => {
-            reviewing.current = { open: rv.open, to: target.to, label: target.label ?? undefined, outcome, told }
+            reviewing.current = { open: rv.open, to: target.to, label: target.label ?? undefined, outcome, told, kept: rv.kept }
             void send(subjectOf(tv), target.to, reason === undefined ? {} : { reason })
           }}
           onClose={() => {
@@ -489,7 +497,18 @@ export function useMoveFlow(o: MoveFlowOptions) {
       break
     }
     case 'fields':
-      api_.ui = <FieldsDialog step={step} toName={stateLabel(o.config, step.to)} busy={busy} onClose={close} onSubmit={(extra) => void send(step.t, step.to, { ...step.extra, ...extra })} />
+      api_.ui = (
+        <FieldsDialog
+          step={step}
+          toName={stateLabel(o.config, step.to)}
+          busy={busy}
+          onClose={close}
+          onSubmit={(extra, values) => {
+            if (reviewing.current) reviewing.current.kept = { values }
+            void send(step.t, step.to, { ...step.extra, ...extra })
+          }}
+        />
+      )
       break
     case 'refused': {
       const allowed = step.allowed ?? allowedOf(step.problem)
@@ -812,7 +831,10 @@ export function ConflictNotice({ conflict, asked = [] }: { conflict: MoveConflic
   const now = asked.filter((f) => conflict.now?.[f])
   return (
     <Alert tone="warning" role="alert" testid="move-conflict">
-      {conflict.text}
+      {conflict.text}{' '}
+      <Link to={`/t/${conflict.key}`} target="_blank" rel="noopener">
+        Open {conflict.key} in a new tab
+      </Link>
       {now.map((f) => (
         <p key={f}>
           {summaryLabel(f)} now: {conflict.now?.[f]}
@@ -834,10 +856,11 @@ function FieldsDialog({
   toName: string
   busy: boolean
   onClose: () => void
-  onSubmit: (extra: Extra) => void
+  onSubmit: (extra: Extra, values: Record<string, Value>) => void
 }) {
-  const [values, setValues] = useState<Record<string, Value>>(() => Object.fromEntries(step.specs.map((sp) => [sp.path, step.initial?.[sp.path] ?? emptyInput(sp)])))
-  const [initial] = useState(() => JSON.stringify(values))
+  const [values, setValues] = useState<Record<string, Value>>(() => Object.fromEntries(step.specs.map((sp) => [sp.path, step.kept?.values[sp.path] ?? step.initial?.[sp.path] ?? emptyInput(sp)])))
+  // Text kept from before is typed text: closing asks before it goes.
+  const [initial] = useState(() => (step.kept ? '' : JSON.stringify(values)))
   const [checked, setChecked] = useState(false)
   // A field of a state's sets is needed only while no set is filled (R208).
   const errors = checkInputs(step.specs, values, fieldLabel)
@@ -863,7 +886,7 @@ function FieldsDialog({
     const got = moveExtra(step.specs, values)
     const fields: Record<string, unknown> = { ...(step.extra.fields ?? {}), ...got.fields }
     const summary = Object.keys(got.summary).length && step.summaryVersion ? { ...(step.extra.summary ?? {}), ...got.summary, expected_version: step.summaryVersion } : step.extra.summary
-    onSubmit({ ...(Object.keys(fields).length ? { fields } : {}), ...(got.reason !== undefined ? { reason: got.reason } : {}), ...(summary ? { summary } : {}) })
+    onSubmit({ ...(Object.keys(fields).length ? { fields } : {}), ...(got.reason !== undefined ? { reason: got.reason } : {}), ...(summary ? { summary } : {}) }, values)
   }
 
   // "one more field: Summary goal; and Merged revision, or Result ref"

@@ -18,7 +18,7 @@
 // to the board closes it.
 import { Fragment, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { api, call } from '../api/client'
+import { api, ApiError, call } from '../api/client'
 import { prefetchTicket, useConfig, useTicket, wholeNeedsSection } from '../api/queries'
 import type { Config, CurrentView, EntryRow, Target, TicketView, WaitBrief } from '../api/types'
 import { andWords } from '../lib/decisions'
@@ -33,6 +33,8 @@ import { approvalWait, backTo, heldBy, linksPrFirst, moveWord, reviewHref, toldL
 import { evidenceWhere } from '../lib/where'
 import { tableColumns, valueText } from '../lib/workflow'
 import { useSession } from '../session'
+import { conflictText } from '../lib/problem'
+import { Alert } from '../ui/Alert'
 import { Badge } from '../ui/Badge'
 import { Button, ButtonLink } from '../ui/Button'
 import { FieldText } from '../ui/FieldText'
@@ -216,7 +218,13 @@ export function useReviewParts({ open, busy, done, problem, backCloses, onSend, 
 
   const footer = (
     <div className={s.bar} data-testid="review-bar">
-      {problem !== undefined && <ProblemNotice error={problem} />}
+      {problem instanceof ApiError && problem.problem.code === 'version_conflict' ? (
+        <Alert tone="warning" role="alert" testid="review-conflict">
+          {conflictText(t.key, problem.problem)} It was not moved. Check it here as it is now, then choose again.
+        </Alert>
+      ) : (
+        problem !== undefined && <ProblemNotice error={problem} />
+      )}
       {!rejecting && firstHeld && (
         <div className={s.held} data-testid="review-held-line">
           <Pause size={16} />
