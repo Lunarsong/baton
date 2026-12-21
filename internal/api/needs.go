@@ -469,7 +469,7 @@ type FinishedRow struct {
 	Review    string            `json:"review,omitempty" doc:"The review entry that approved it; absent on a coordinator's act" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
 	Reviewer  *ApprovalReviewer `json:"reviewer,omitempty" doc:"The review's author"`
 	SendBack  bool              `json:"send_back" doc:"The caller may send it back to review now, as ticket.get's approval says; false on a coordinator's act"`
-	Reopen    bool              `json:"reopen" doc:"The ticket is done: the caller may reopen it instead; false on a coordinator's act, whose undo says"`
+	Reopen    bool              `json:"reopen" doc:"The ticket is done and the caller may reopen it instead, as that move would judge them; false on a coordinator's act, whose undo says"`
 	// A coordinator's act (by coordinator) says who, what and why, and
 	// its own undo.
 	Actor     string   `json:"actor,omitempty" doc:"On a coordinator's act: the coordinator, by handle" example:"lead-coord"`

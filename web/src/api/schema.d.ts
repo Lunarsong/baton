@@ -8389,7 +8389,7 @@ export interface components {
              * @example Option B, Gift card first
              */
             reason?: string;
-            /** @description The ticket is done: the caller may reopen it instead; false on a coordinator's act, whose undo says */
+            /** @description The ticket is done and the caller may reopen it instead, as that move would judge them; false on a coordinator's act, whose undo says */
             reopen: boolean;
             /**
              * @description With undo restore on an arc: where Restore takes it, ticket.get's restore_to
@@ -13251,7 +13251,7 @@ export interface components {
             review?: string;
             /** @description For by review: the review's author */
             reviewer?: components["schemas"]["ApprovalReviewer"];
-            /** @description The reader, a person, may send it back to review now: the ticket stands where the approval moved it and a human-only move leads out to a state neither done nor closed */
+            /** @description The reader, a person, may send it back to review now: the ticket stands where the approval moved it and a human-only move the reader may make leads out to a state neither done nor closed */
             send_back: boolean;
         };
         TicketCreateBody: {
