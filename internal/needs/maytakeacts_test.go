@@ -16,6 +16,7 @@ import (
 	needspkg "baton/internal/needs"
 	"baton/internal/store"
 	"baton/internal/testenv"
+	"baton/internal/workflow"
 )
 
 // TestMayTakeNamesWhoMayAct: lead's may_take names an agent on a
@@ -187,7 +188,12 @@ func TestMayTakeNamesWhoMayActByConnection(t *testing.T) {
 			"host_label": "box-c4", "client_version": apitest.ClientVersion}).WantStatus(t, http.StatusCreated).JSON(t, &started)
 		agents["new-coord"] = append(agents["new-coord"], w.Token(started.SessionToken))
 		handles := slices.Sorted(maps.Keys(agents))
-		w.editConfig(func(c map[string]any) { c["coordinators"] = body{"agents": handles} })
+		// A people-only move that approves a plan, so that an agent proposes it.
+		arcs := workflow.ArcWorkflowSeed()
+		arcs.Transitions = append(arcs.Transitions, workflow.Transition{From: []string{"plan-review"}, To: "checking", Guards: workflow.Guards{HumanOnly: true}})
+		w.editConfig(func(c map[string]any) {
+			c["coordinators"], c["arc_workflow"] = body{"agents": handles}, arcs
+		})
 
 		edit := func(by *apitest.Client) string {
 			var doc api.DocAck
@@ -205,6 +211,7 @@ func TestMayTakeNamesWhoMayActByConnection(t *testing.T) {
 		arc := func() string { return s.create("Gift cards at the till", body{"type": "arc"}) }
 		focus := s.create("Refunds at the till", body{"type": "arc"})
 		focused := 0
+		few := []string{"approve-coord", "arcs-coord", "full-coord", "levels-coord"}
 		rows := []struct {
 			what, kind string
 			make       func(by *apitest.Client) string // "" when by can't make it
@@ -221,7 +228,7 @@ func TestMayTakeNamesWhoMayActByConnection(t *testing.T) {
 			{"a document's edit", "proposal", func(*apitest.Client) string { return edit(w.impl) }, approve,
 				[]string{"approve-coord", "arcs-coord", "full-coord", "halves-coord", "levels-coord", "new-coord", "nodec-coord", "pair-coord"}},
 			{"its own document edit", "proposal", func(by *apitest.Client) string {
-				if !slices.Contains([]string{"approve-coord", "arcs-coord", "full-coord", "levels-coord"}, by.Handle) {
+				if !slices.Contains(few, by.Handle) {
 					return ""
 				}
 				return edit(by)
@@ -243,6 +250,13 @@ func TestMayTakeNamesWhoMayActByConnection(t *testing.T) {
 				key := arc()
 				return s.suggest(w.coord, "ticket.transition", map[string]string{"key": key}, body{"to": "dropped", "expected_version": s.version(key), "reason": "No budget."})
 			}, approve, []string{"approve-coord", "arcs-coord", "levels-coord"}},
+			{"an arc's plan approval", "proposal", func(by *apitest.Client) string {
+				if !slices.Contains(few, by.Handle) {
+					return "" // each plan holds one of the six claims there may be
+				}
+				key, _ := arcPlanBy(t, w, w.impl, "Gift cards by post", 1, false)
+				return s.suggest(w.coord, "ticket.transition", map[string]string{"key": key}, body{"to": "checking", "expected_version": s.version(key)})
+			}, approve, []string{"approve-coord", "levels-coord"}},
 		}
 		lead := &core.Actor{ID: w.ActorID(apitest.LeadHandle), Handle: apitest.LeadHandle, Kind: core.KindHuman, Cred: core.CredWebSession}
 		namesAt := func(kind, key string, now int64) []string {

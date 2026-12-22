@@ -60,7 +60,7 @@ func CoordinatorArcLevel(cfg *workflow.Config, a *core.Actor, typ, from, to stri
 	if peopleOnly && !coordinatorArcEdit(a) {
 		return false
 	}
-	return arcMoveHeld(cfg, a, from, false) || peopleOnly && !approvalForward(cfg, tk, to)
+	return arcMoveHeld(cfg.ForType(typ), a, from, false) || peopleOnly && !approvalForward(cfg, tk, to)
 }
 
 // approvalForward says an arc's move approves it: it leaves a state the
