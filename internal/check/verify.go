@@ -236,17 +236,20 @@ func nameRedactions(ctx context.Context, q store.Queryer, e *store.Event, unname
 	return nil
 }
 
-// actorCopies checks every event's actor columns against its JSON.
+// actorCopies checks every event's actor columns against its JSON. It reads
+// the event's numbers too: SQLite keeps text in a column of numbers, and no
+// chain reads an event past its stream's head.
 func actorCopies(ctx context.Context, q store.Queryer) error {
-	rows, err := q.QueryContext(ctx, `SELECT workspace_id, seq, actor, actor_id, actor_kind, actor_session_id, actor_connection_id
-		FROM event ORDER BY workspace_id, seq`)
+	rows, err := q.QueryContext(ctx, `SELECT workspace_id, seq, actor, actor_id, actor_kind, actor_session_id, actor_connection_id,
+		at, version_after, lint_ruleset_version, redacted FROM event ORDER BY workspace_id, seq`)
 	if err != nil {
 		return err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var e store.Event
-		if err := rows.Scan(&e.WS, &e.Seq, &e.Actor, &e.ActorID, &e.ActorKind, &e.ActorSessionID, &e.ActorConnectionID); err != nil {
+		if err := rows.Scan(&e.WS, &e.Seq, &e.Actor, &e.ActorID, &e.ActorKind, &e.ActorSessionID, &e.ActorConnectionID,
+			&e.At, &e.VersionAfter, &e.LintRulesetVersion, &e.Redacted); err != nil {
 			return err
 		}
 		if err := actorAgrees(&e); err != nil {

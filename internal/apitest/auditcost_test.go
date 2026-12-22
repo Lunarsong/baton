@@ -420,6 +420,19 @@ func TestAuditFindsEveryBreak(t *testing.T) {
 			f.event(f.ws, "ticket.updated", f.ticket, "{}")
 			f.wants(actor, fmt.Sprintf(`stream %d seq %s: actor_kind "agent", actor JSON ""`, f.ws, f.one("SELECT CAST(MAX(seq) AS TEXT) FROM event WHERE workspace_id = ?", f.ws)))
 		})
+		// It reads every number an event holds, one that no chain covers too.
+		if engine == store.SQLite {
+			for _, column := range []string{"at", "version_after", "lint_ruleset_version", "redacted"} {
+				w.forge(t, func(f *forged) {
+					f.exec("DROP TRIGGER event_no_update")
+					seq := f.event(f.ws, "ticket.updated", f.ticket, "{}")
+					f.exec("UPDATE event SET actor_kind = '', "+column+" = 'x' WHERE workspace_id = ? AND seq = ?", f.ws, seq)
+					if got := f.audit("an event whose actor columns disagree"); !strings.Contains(got, `name "`+column+`"`) {
+						t.Errorf("%s holds text: %q", column, got)
+					}
+				})
+			}
+		}
 	})
 }
 
