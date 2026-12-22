@@ -371,3 +371,91 @@ func TestMayTakeAsksTheMovesConfirmations(t *testing.T) {
 		}
 	})
 }
+
+// TestCoordinatorDeniesWhatItIsNotOffered: a deny asks less than an
+// approval. What stops a coordinator's approval of a move, and so takes
+// the proposal off what it is offered, stops no deny: the ticket's claim,
+// a people-only field, a role the edge names since, restore_to, a weigh-in
+// or a confirmation whose power is off.
+func TestCoordinatorDeniesWhatItIsNotOffered(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
+		w := newWorld(t, eng)
+		s := &soak{world: w, t: t}
+		lc := w.Agent("lead-coord", "box-c", "planner", apitest.WithScopes("read", "write", "decide", "propose", "arcs"))
+		config := func(edit func(map[string]any)) {
+			w.editConfig(func(c map[string]any) {
+				c["coordinators"], c["claim_moves"] = body{"agents": []string{"lead-coord"}, "powers": body{"pass_waits": false}}, false
+				edit(c)
+			})
+		}
+		config(func(map[string]any) {})
+		ready := func() string {
+			key := w.ticket(apitest.PA, "Old coupon banner")
+			w.move(w.lead, key, "ready", nil)
+			return key
+		}
+		started := func(by *apitest.Client) string {
+			key := ready()
+			if by != nil {
+				s.claim(by, key)
+			}
+			w.move(w.lead, key, "in-progress", nil)
+			return key
+		}
+		for _, r := range []struct {
+			what string
+			make func() string
+		}{
+			{"a Won't fix in progress, unheld", func() string { return s.propose(w.coord, started(nil)) }},
+			{"a Won't fix in progress, held by impl-1", func() string { return s.propose(w.coord, started(w.impl)) }},
+			{"a Won't fix with an approval comment", func() string {
+				key := ready()
+				return s.suggest(w.coord, "ticket.transition", map[string]string{"key": key}, body{"to": "wont-fix", "expected_version": s.version(key),
+					"fields": body{"wont_fix_reason": "A duplicate.", "approval_comment": "Fine."}})
+			}},
+			{"a restore elsewhere than restore_to", func() string {
+				key := s.create("Gift wrap", body{"type": "arc"})
+				s.try(w.lead, key, "dropped", body{"reason": "No budget."}).WantStatus(t, http.StatusOK)
+				return s.suggest(w.coord, "ticket.transition", map[string]string{"key": key}, body{"to": "to-shape", "reason": "It has a budget.", "expected_version": s.version(key)})
+			}},
+			{"a Won't fix past an open wait, pass_waits off", func() string {
+				config(func(c map[string]any) { s.guard(c, "ready", "wont-fix", body{"no_open_waits": []string{"actor"}}) })
+				key := ready()
+				w.lead.Call("wait.add", apitest.P{"key": key}, body{"kind": "actor", "target": "pat", "reason": "Pat's sign-off."}).WantSuccess(t)
+				return s.propose(w.coord, key)
+			}},
+			{"a Won't fix whose edge names a role since", func() string {
+				config(func(c map[string]any) { s.guard(c, "ready", "wont-fix", nil) })
+				p := s.propose(w.coord, ready())
+				config(func(c map[string]any) { s.guard(c, "ready", "wont-fix", body{"allowed_roles": []string{"reviewer"}}) })
+				return p
+			}},
+			{"a send back the planners are asked only to weigh in on", func() string {
+				awaits := func(on bool) {
+					config(func(c map[string]any) {
+						for _, x := range c["workflow"].(map[string]any)["states"].([]any) {
+							if st := x.(map[string]any); st["name"] == "approved" {
+								st["awaits_human"] = on
+							}
+						}
+					})
+				}
+				key := w.awaitingApproval(apitest.PA, "Round invoice totals")
+				w.move(w.lead, key, "approved", nil)
+				p := s.suggest(w.coord, "ticket.transition", map[string]string{"key": key}, body{"to": "in-review", "reason": "One total is off.", "expected_version": s.version(key)})
+				awaits(true)
+				w.lead.Call("approval.share", apitest.P{"key": key}, body{"idempotency_key": w.key("share"), "to": []string{"role:planner"}, "level": "weigh_in"}).
+					WantStatus(t, http.StatusOK)
+				return p
+			}},
+		} {
+			key := r.make()
+			if may, a := mayApprove(lc, key), s.approve(lc, key, nil); may || a.Status < 300 {
+				t.Errorf("%s: may_approve %v, and its approval answers %d; want neither", r.what, may, a.Status)
+			}
+			if d := s.deny(lc, key); d.Status != http.StatusOK {
+				t.Errorf("%s: its deny answers %d %.260s, want 200", r.what, d.Status, d.Body)
+			}
+		}
+	})
+}
