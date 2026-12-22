@@ -143,7 +143,7 @@ func mayApprove(ctx context.Context, q store.Queryer, a *core.Actor, r *row) (bo
 		return coordinatorMayApprove(ctx, q, a, r)
 	}
 	if agentReads(a, r) {
-		if refusesOwn(r, a.ID) {
+		if !connectionApproves(a, r) {
 			return false, nil
 		}
 		acc, err := accessIn(ctx, q, r.WS, a.ID)

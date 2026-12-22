@@ -163,13 +163,22 @@ func coordinatorActs(c *core.Cmd, r *row) error {
 }
 
 // coordinatorMayApprove is coordinatorDecides for an operation whose
-// approval an agent may give (offersNoApproval): what mayApprove says of a
+// approval an agent may give (offersNoApproval), through a credential
+// that may give it (connectionApproves): what mayApprove says of a
 // coordinator, and what its Approve rows list.
 func coordinatorMayApprove(ctx context.Context, q store.Queryer, a *core.Actor, r *row) (bool, error) {
-	if offersNoApproval(r.Operation) {
+	if offersNoApproval(r.Operation) || !connectionApproves(a, r) {
 		return false, nil
 	}
 	return coordinatorDecides(ctx, q, a, r)
+}
+
+// connectionApproves says a's credential lets it approve r, as the
+// approval asks it: it reaches r's workspace with the scope the proposed
+// operation needs, and where its level approves the operation as itself
+// (agentApproves) r is not its own (refusesOwn).
+func connectionApproves(a *core.Actor, r *row) bool {
+	return core.Reaches(a, r.WS, api.ScopeOf(r.Operation)) && !(agentReads(a, r) && refusesOwn(r, a.ID))
 }
 
 // coordinatorDecides is coordinatorReads less a coordinator's own proposal
@@ -217,16 +226,21 @@ func coordinatorPassesRoles(ctx context.Context, q store.Queryer, a *core.Actor,
 // ticket.
 type WorkedOn func(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Config, ticketID, actor string) (bool, error)
 
+// ArcLevel is ticket.CoordinatorArcLevel, which needs passes in as it does
+// WorkedOn.
+type ArcLevel func(cfg *workflow.Config, a *core.Actor, typ, from, to string, peopleOnly bool) bool
+
 // CoordinatorOwed is Approve's part of coordinator a's needs.get (design
 // section 5): the open proposals of the workspaces ws that it approves for
 // people while proposals is on (coordinatorMayApprove). A move's proposal
 // whose approval would approve or send back a ticket a worked on is left
 // out while own_work is off, as the move's own Authorize refuses it
-// (coordinatorOwnWork, through worked). A workspace naming no coordinator
-// adds none.
-func CoordinatorOwed(ctx context.Context, q store.Queryer, a *core.Actor, ws []int64, now int64, worked WorkedOn) ([]api.OwedRow, error) {
+// (coordinatorOwnWork, through worked), and so is an arc's whose level of
+// the arcs permission a's connection lacks (level). A workspace naming no
+// coordinator adds none.
+func CoordinatorOwed(ctx context.Context, q store.Queryer, a *core.Actor, ws []int64, now int64, worked WorkedOn, level ArcLevel) ([]api.OwedRow, error) {
 	var out []api.OwedRow
-	err := coordinatorOwed(ctx, q, a, ws, now, worked, func(r *row) error {
+	err := coordinatorOwed(ctx, q, []*core.Actor{a}, ws, now, worked, level, func(r *row) error {
 		by, err := handleOf(ctx, q, r.ProposedBy)
 		out = append(out, api.OwedRow{Section: api.SectionApprove, Kind: "proposal", Workspace: r.WSKey, Object: r.Key(),
 			What: r.Operation + ": " + r.Reason, By: by, Operation: r.Operation, Reason: r.Reason, Since: r.CreatedAt,
@@ -239,20 +253,23 @@ func CoordinatorOwed(ctx context.Context, q store.Queryer, a *core.Actor, ws []i
 	return out, nil
 }
 
-// CoordinatorTakes are the keys of the proposals CoordinatorOwed lists for
-// a in workspace ws, read without the rows' own words.
-func CoordinatorTakes(ctx context.Context, q store.Queryer, a *core.Actor, ws, now int64, worked WorkedOn) ([]string, error) {
+// CoordinatorTakes are the keys of the proposals CoordinatorOwed lists in
+// workspace ws for one agent acting with one role through any of its
+// connections, as, read once and without the rows' own words.
+func CoordinatorTakes(ctx context.Context, q store.Queryer, as []*core.Actor, ws, now int64, worked WorkedOn, level ArcLevel) ([]string, error) {
 	var out []string
-	err := coordinatorOwed(ctx, q, a, []int64{ws}, now, worked, func(r *row) error {
+	err := coordinatorOwed(ctx, q, as, []int64{ws}, now, worked, level, func(r *row) error {
 		out = append(out, r.Key())
 		return nil
 	})
 	return out, err
 }
 
-// coordinatorOwed calls take with each proposal CoordinatorOwed lists.
-func coordinatorOwed(ctx context.Context, q store.Queryer, a *core.Actor, ws []int64, now int64, worked WorkedOn, take func(*row) error) error {
-	if a == nil || a.Kind != core.KindAgent {
+// coordinatorOwed calls take with each proposal CoordinatorOwed lists for
+// the agent whose connections are as: each is judged whole, and what is
+// the agent's own is read once for them all.
+func coordinatorOwed(ctx context.Context, q store.Queryer, as []*core.Actor, ws []int64, now int64, worked WorkedOn, level ArcLevel, take func(*row) error) error {
+	if len(as) == 0 || as[0] == nil || as[0].Kind != core.KindAgent {
 		return nil
 	}
 	for _, w := range ws {
@@ -260,7 +277,7 @@ func coordinatorOwed(ctx context.Context, q store.Queryer, a *core.Actor, ws []i
 		if err != nil {
 			return err
 		}
-		if !core.MayActFor(a, w, cfg, workflow.PowerProposals) && !guardCoordProposalPower.Off() {
+		if !core.MayActFor(as[0], w, cfg, workflow.PowerProposals) && !guardCoordProposalPower.Off() {
 			continue
 		}
 		rows, err := q.QueryContext(ctx, "SELECT "+rowCols+rowFrom+` WHERE p.workspace_id = ? AND p.state = 'pending' ORDER BY p.number`, w)
@@ -284,9 +301,15 @@ func coordinatorOwed(ctx context.Context, q store.Queryer, a *core.Actor, ws []i
 			return err
 		}
 		for _, r := range found {
-			ok, err := coordinatorMayApprove(ctx, q, a, r)
+			able := slices.DeleteFunc(slices.Clone(as), func(a *core.Actor) bool { return !connectionApproves(a, r) })
+			if len(able) == 0 {
+				continue
+			}
+			ok, err := coordinatorMayApprove(ctx, q, able[0], r)
 			if err == nil && ok && r.Operation == "ticket.transition" && worked != nil {
-				ok, err = coordinatorMayMove(ctx, q, a, &cfg, r, worked)
+				ok, err = coordinatorMayMove(ctx, q, able[0], &cfg, r, worked, func(typ, from, to string, peopleOnly bool) bool {
+					return level == nil || slices.ContainsFunc(able, func(a *core.Actor) bool { return level(&cfg, a, typ, from, to, peopleOnly) })
+				})
 			}
 			if err != nil {
 				return err
@@ -334,16 +357,18 @@ func coordinatorMayDeny(ctx context.Context, q store.Queryer, a *core.Actor, r *
 	if err != nil {
 		return false, err
 	}
-	return coordinatorMayMove(ctx, q, a, &cfg, r, workedOn)
+	return coordinatorMayMove(ctx, q, a, &cfg, r, workedOn, nil)
 }
 
 // coordinatorMayMove says the move r proposes is one coordinator a may
 // approve or deny as the move's own checks allow (the L2 review rulings):
 // a people-only move needs the power workflow.EdgePower names for its edge
 // (close for a Won't fix or a drop), and a move out of review
-// (review_moves) of a ticket it worked on needs own_work. A proposal of no
-// move, or of a ticket no longer there, passes.
-func coordinatorMayMove(ctx context.Context, q store.Queryer, a *core.Actor, cfg *workflow.Config, r *row, worked WorkedOn) (bool, error) {
+// (review_moves) of a ticket it worked on needs own_work. held, at an
+// approval, says a connection of a's holds the arcs permission the move
+// needs. A proposal of no move, or of a ticket no longer there, passes.
+func coordinatorMayMove(ctx context.Context, q store.Queryer, a *core.Actor, cfg *workflow.Config, r *row, worked WorkedOn,
+	held func(typ, from, to string, peopleOnly bool) bool) (bool, error) {
 	d, err := decodeStored(r.Operation, r.Body)
 	if err != nil || d.move == nil {
 		return err == nil, err
@@ -362,7 +387,8 @@ func coordinatorMayMove(ctx context.Context, q store.Queryer, a *core.Actor, cfg
 	}
 	wf := cfg.ForType(typ).Workflow
 	power := workflow.EdgePower(wf, state, d.move.To)
-	if peopleOnly(wf, state, d.move.To) && !core.MayActFor(a, r.WS, cfg, power) {
+	people := peopleOnly(wf, state, d.move.To)
+	if people && !core.MayActFor(a, r.WS, cfg, power) || held != nil && !held(typ, state, d.move.To, people) {
 		return false, nil
 	}
 	if power != workflow.PowerReviewMoves || core.MayActFor(a, r.WS, cfg, workflow.PowerOwnWork) {

@@ -3,12 +3,15 @@ package needs_test
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"net/http"
 	"slices"
 	"testing"
+	"time"
 
 	"baton/internal/api"
 	"baton/internal/apitest"
+	"baton/internal/clock"
 	"baton/internal/core"
 	needspkg "baton/internal/needs"
 	"baton/internal/store"
@@ -125,6 +128,185 @@ func TestMayTakeNamesWhoMayAct(t *testing.T) {
 		}
 		if named == 0 {
 			t.Error("no row named an agent")
+		}
+	})
+}
+
+// TestMayTakeNamesWhoMayActByConnection: may_take names a coordinator
+// exactly when an act through one of its connections passes. Every agent
+// here is named by handle with the powers at their defaults, so its
+// connections alone tell them apart: one that only reads, or lacks the
+// scope the act needs; one revoked, never enrolled, expired or not listing
+// the workspace; and pairs of them, where what no one connection holds
+// whole names no one. A connection its person has not confirmed acts, so
+// it names its agent. An agent at edit and approve is refused its own
+// document edit, which a coordinator below that level approves.
+func TestMayTakeNamesWhoMayActByConnection(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
+		w := newWorld(t, eng)
+		s := &soak{world: w, t: t}
+		all := []string{"read", "write", "decide", "propose"}
+		on := func(handle, host string, scopes []string, ws ...string) *apitest.Client {
+			return w.Agent(handle, host, "planner", apitest.WithScopes(scopes...), apitest.OnWorkspaces(ws...))
+		}
+		revoke := func(c *apitest.Client) *apitest.Client {
+			w.lead.Call("connection.revoke", apitest.P{"handle": c.Handle, "id": c.ConnectionID}, body{"reason": "Its host is retired."}).WantStatus(t, http.StatusOK)
+			return c
+		}
+		add := func(handle, host string) api.ConnectionAddOut {
+			var added api.ConnectionAddOut
+			w.lead.Call("connection.add", apitest.P{"handle": handle}, body{"idempotency_key": w.key("conn"), "host_label": host, "workspaces": []string{apitest.PA},
+				"scopes": all, "confirm": apitest.Powers(all), "address_binding": "off", "responsible": apitest.LeadHandle, "expires_in_days": 1}).
+				WantStatus(t, http.StatusCreated).JSON(t, &added)
+			return added
+		}
+		agents := map[string][]*apitest.Client{
+			"full-coord":    {on("full-coord", "box-f", all, apitest.PA)},
+			"read-coord":    {on("read-coord", "box-r", []string{"read"}, apitest.PA)},
+			"nodec-coord":   {on("nodec-coord", "box-n", []string{"read", "write"}, apitest.PA)},
+			"nowrite-coord": {on("nowrite-coord", "box-w", []string{"read", "decide"}, apitest.PA)},
+			"gone-coord":    {revoke(on("gone-coord", "box-g", all, apitest.PA))},
+			"away-coord":    {revoke(on("away-coord", "box-a1", all, apitest.PA)), on("away-coord", "box-a2", all, apitest.PB)},
+			"split-coord":   {on("split-coord", "box-s1", []string{"read"}, apitest.PA), on("split-coord", "box-s2", all, apitest.PB)},
+			"pair-coord":    {on("pair-coord", "box-p1", []string{"read"}, apitest.PA), on("pair-coord", "box-p2", all, apitest.PA)},
+			"halves-coord":  {on("halves-coord", "box-h1", []string{"read", "decide"}, apitest.PA), on("halves-coord", "box-h2", []string{"read", "write"}, apitest.PA)},
+			"arcs-coord":    {on("arcs-coord", "box-e", append(slices.Clone(all), "arcs"), apitest.PA)},
+			"approve-coord": {on("approve-coord", "box-v", append(slices.Clone(all), "arcs_approve"), apitest.PA)},
+			"levels-coord":  {on("levels-coord", "box-l1", append(slices.Clone(all), "arcs_approve"), apitest.PA), on("levels-coord", "box-l2", all, apitest.PA)},
+			"code-coord":    {revoke(on("code-coord", "box-c1", all, apitest.PA))},
+			"new-coord":     {revoke(on("new-coord", "box-c2", all, apitest.PA))},
+		}
+		add("code-coord", "box-c3") // its code is never used
+		added := add("new-coord", "box-c4")
+		var enrolled api.ConnectionEnrollOut
+		install := clock.Secret(16)
+		w.Token(added.EnrolmentCode).Call("connection.enroll", nil, body{"install_id": install, "host_label": "box-c4", "client_version": apitest.ClientVersion}).
+			WantStatus(t, http.StatusCreated).JSON(t, &enrolled)
+		var started api.SessionStartOut
+		w.Token(enrolled.ConnectionToken).Call("session.start", nil, body{"acting_roles": map[string]string{apitest.PA: "planner"}, "install_id": install,
+			"host_label": "box-c4", "client_version": apitest.ClientVersion}).WantStatus(t, http.StatusCreated).JSON(t, &started)
+		agents["new-coord"] = append(agents["new-coord"], w.Token(started.SessionToken))
+		handles := slices.Sorted(maps.Keys(agents))
+		w.editConfig(func(c map[string]any) { c["coordinators"] = body{"agents": handles} })
+
+		edit := func(by *apitest.Client) string {
+			var doc api.DocAck
+			w.lead.Call("doc.create", apitest.P{"ws": apitest.PA}, body{"idempotency_key": w.key("doc"), "title": "Gift cards", "text": soakDoc}).
+				WantStatus(t, http.StatusCreated).JSON(t, &doc)
+			var out api.DocProposeOut
+			by.Call("doc.propose", apitest.P{"ws": apitest.PA, "doc": doc.Doc}, body{"idempotency_key": w.key("edit"), "read": 1, "sections": []string{"h2"},
+				"text": soakDocNext, "reason": "The balance moves to the page."}).WantStatus(t, http.StatusCreated).JSON(t, &out)
+			return out.Proposal
+		}
+		answer := func(c *apitest.Client, key string) *apitest.Response {
+			return s.reply(c, key, body{"kind": "option", "option": "A"})
+		}
+		approve := func(c *apitest.Client, key string) *apitest.Response { return s.approve(c, key, nil) }
+		arc := func() string { return s.create("Gift cards at the till", body{"type": "arc"}) }
+		focus := s.create("Refunds at the till", body{"type": "arc"})
+		focused := 0
+		rows := []struct {
+			what, kind string
+			make       func(by *apitest.Client) string // "" when by can't make it
+			act        func(*apitest.Client, string) *apitest.Response
+			named      []string // of those make gives a row
+		}{
+			{"a decision", "decision", func(*apitest.Client) string { return w.raise(w.impl, apitest.PA, apitest.LeadHandle, nil) }, answer,
+				[]string{"approve-coord", "arcs-coord", "full-coord", "halves-coord", "levels-coord", "new-coord", "nowrite-coord", "pair-coord"}},
+			{"an approval", "approval", func(*apitest.Client) string { return w.awaitingApproval(apitest.PA, "Round invoice totals") },
+				func(c *apitest.Client, key string) *apitest.Response { return s.try(c, key, "approved", nil) },
+				[]string{"approve-coord", "arcs-coord", "full-coord", "halves-coord", "levels-coord", "new-coord", "nodec-coord", "pair-coord"}},
+			{"a move's proposal", "proposal", func(*apitest.Client) string { return s.propose(w.coord, w.ticket(apitest.PA, "Old coupon banner")) }, approve,
+				[]string{"approve-coord", "arcs-coord", "full-coord", "halves-coord", "levels-coord", "new-coord", "nodec-coord", "pair-coord"}},
+			{"a document's edit", "proposal", func(*apitest.Client) string { return edit(w.impl) }, approve,
+				[]string{"approve-coord", "arcs-coord", "full-coord", "halves-coord", "levels-coord", "new-coord", "nodec-coord", "pair-coord"}},
+			{"its own document edit", "proposal", func(by *apitest.Client) string {
+				if !slices.Contains([]string{"approve-coord", "arcs-coord", "full-coord", "levels-coord"}, by.Handle) {
+					return ""
+				}
+				return edit(by)
+			}, approve, []string{"arcs-coord", "full-coord", "levels-coord"}},
+			{"a focus change", "proposal", func(*apitest.Client) string {
+				next := []body{{"arc": focus}}
+				if focused%2 == 1 {
+					next = []body{}
+				}
+				return s.suggest(w.lead, "focus.change", nil, body{"expected_version": focused, "next": next})
+			}, func(c *apitest.Client, key string) *apitest.Response {
+				r := approve(c, key)
+				if r.Status < 300 {
+					focused++
+				}
+				return r
+			}, []string{"approve-coord", "arcs-coord", "levels-coord"}},
+			{"an arc's move", "proposal", func(*apitest.Client) string {
+				key := arc()
+				return s.suggest(w.coord, "ticket.transition", map[string]string{"key": key}, body{"to": "dropped", "expected_version": s.version(key), "reason": "No budget."})
+			}, approve, []string{"approve-coord", "arcs-coord", "levels-coord"}},
+		}
+		lead := &core.Actor{ID: w.ActorID(apitest.LeadHandle), Handle: apitest.LeadHandle, Kind: core.KindHuman, Cred: core.CredWebSession}
+		namesAt := func(kind, key string, now int64) []string {
+			got, err := needspkg.MayTakeReads(context.Background(), w.Store().R, lead, now)
+			if err != nil {
+				t.Fatal(err)
+			}
+			names, ok := got.Names[kind+"/"+key]
+			if !ok {
+				t.Fatalf("lead has no %s row for %s", kind, key)
+			}
+			return names
+		}
+		for _, r := range rows {
+			var named []string
+			for _, h := range handles {
+				key := r.make(agents[h][0])
+				if key == "" {
+					continue
+				}
+				names := namesAt(r.kind, key, w.Clock.NowMs())
+				has, passed := slices.Contains(names, h), false
+				var last *apitest.Response
+				for _, c := range agents[h] {
+					if last = r.act(c, key); last.Status < 300 {
+						passed = true
+						break
+					}
+				}
+				if has != passed {
+					t.Errorf("%s, %s: may_take %v, but %s's act through %d connections answers %d %.300s", r.what, key, names, h, len(agents[h]), last.Status, last.Body)
+				}
+				if passed {
+					named = append(named, h)
+				}
+			}
+			if !slices.Equal(named, r.named) {
+				t.Errorf("%s: the acts of %v pass, want %v", r.what, named, r.named)
+			}
+		}
+
+		// new-coord's connection lasts a day.
+		key := w.raise(w.impl, apitest.PA, apitest.LeadHandle, nil)
+		if names := namesAt("decision", key, w.Clock.NowMs()); !slices.Contains(names, "new-coord") {
+			t.Errorf("may_take %v, want new-coord among them", names)
+		}
+		if names := namesAt("decision", key, w.Clock.NowMs()+25*time.Hour.Milliseconds()); slices.Contains(names, "new-coord") || !slices.Contains(names, "full-coord") {
+			t.Errorf("a day later: may_take %v, want full-coord and not new-coord, whose connection expired", names)
+		}
+
+		// A coordinator's own needs.get offers what its session may do.
+		for _, x := range []struct {
+			handle            string
+			decide, approvals bool
+		}{{"full-coord", true, true}, {"read-coord", false, false}, {"nodec-coord", false, true}, {"nowrite-coord", true, false}} {
+			var out api.NeedsGetOut
+			agents[x.handle][0].Call("needs.get", nil, nil).WantStatus(t, http.StatusOK).JSON(t, &out)
+			rows := map[string]int{}
+			for _, sec := range out.Sections {
+				rows[sec.Section] = len(sec.Rows)
+			}
+			if rows[api.SectionDecide] > 0 != x.decide || rows[api.SectionApprove] > 0 != x.approvals {
+				t.Errorf("%s's needs.get lists %v, want Decide rows %v and Approve rows %v", x.handle, rows, x.decide, x.approvals)
+			}
 		}
 	})
 }

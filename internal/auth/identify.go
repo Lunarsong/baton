@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/netip"
 	"strconv"
+	"strings"
 	"time"
 
 	"baton/internal/api"
@@ -168,9 +169,14 @@ const credSelect = `SELECT c.id, c.kind, COALESCE(c.actor_id, ''), COALESCE(c.co
 // secret's hash (where "c.secret_hash = ?"). A missing row is
 // store.IsNoRows.
 func ReadCred(ctx context.Context, q store.Queryer, where string, arg any) (*Cred, error) {
+	return scanCred(q.QueryRowContext(ctx, credSelect+" WHERE "+where, arg))
+}
+
+// scanCred reads one row of credSelect.
+func scanCred(row interface{ Scan(...any) error }) (*Cred, error) {
 	var r Cred
 	var operator int64
-	err := q.QueryRowContext(ctx, credSelect+" WHERE "+where, arg).Scan(
+	err := row.Scan(
 		&r.ID, &r.Kind, &r.ActorID, &r.ConnectionID, &r.SessionID, &r.ParentID,
 		&r.Scopes, &r.Workspaces, &r.ExpiresAt, &r.UsedAt, &r.RevokedAt, &r.BoundAddress, &r.FailedAttempts, &r.SecretHash,
 		&r.Handle, &r.ActorKind, &operator, &r.DisabledAt,
@@ -431,7 +437,6 @@ func (a *Auth) resolve(ctx context.Context, q store.Queryer, r *Cred, now int64)
 		actor.ConnectionID, actor.HostLabel, actor.Responsible = r.ConnectionID, r.HostLabel, r.Responsible
 		return actor, checkRequest(r)
 	}
-	disabled := r.DisabledAt.Valid
 	if r.sessioned() {
 		if err := a.checkSession(ctx, q, r, now); err != nil {
 			return nil, err
@@ -443,15 +448,8 @@ func (a *Auth) resolve(ctx context.Context, q store.Queryer, r *Cred, now int64)
 			actor.Client = "web"
 		}
 	} else {
-		switch {
-		case disabled:
-			return nil, problem.TokenRevoked(r.Handle + ", whose token this is, is disabled.")
-		case r.ConnectionRevokedAt.Valid:
-			return nil, problem.TokenRevoked(fmt.Sprintf("Connection %s (%s) was revoked.", clock.ShortID(r.ConnectionID), r.HostLabel))
-		case r.RevokedAt.Valid && (r.Kind != "personal_token" || !guardTokenRevoke.Off()):
-			return nil, problem.TokenRevoked("")
-		case r.ExpiresAt.Valid && now >= r.ExpiresAt.Int64:
-			return nil, problem.TokenRevoked("The token expired.")
+		if err := r.tokenDead(now); err != nil {
+			return nil, err
 		}
 		actor.Responsible = r.Responsible
 	}
@@ -461,12 +459,8 @@ func (a *Auth) resolve(ctx context.Context, q store.Queryer, r *Cred, now int64)
 		actor.HostLabel, actor.HostReported = r.ReportedHostLabel, true
 	}
 	if r.Kind != "web_session" {
-		var err error
-		if actor.Scopes, err = stringList(r.Scopes); err != nil {
-			return nil, fmt.Errorf("credential %s scopes: %w", r.ID, err)
-		}
-		if actor.Workspaces, err = idList(r.Workspaces); err != nil {
-			return nil, fmt.Errorf("credential %s workspaces: %w", r.ID, err)
+		if err := r.limit(actor); err != nil {
+			return nil, err
 		}
 	}
 	if r.Kind == "session_token" {
@@ -484,6 +478,72 @@ func (a *Auth) resolve(ctx context.Context, q store.Queryer, r *Cred, now int64)
 		actor.Admin = withinToken(actor.Admin, actor.Workspaces)
 	}
 	return actor, nil
+}
+
+// tokenDead refuses a connection or personal token that no longer signs
+// in at now: its actor disabled, its connection or itself revoked, or past
+// its expiry. Nil while it does.
+func (r *Cred) tokenDead(now int64) error {
+	switch {
+	case r.DisabledAt.Valid:
+		return problem.TokenRevoked(r.Handle + ", whose token this is, is disabled.")
+	case r.ConnectionRevokedAt.Valid:
+		return problem.TokenRevoked(fmt.Sprintf("Connection %s (%s) was revoked.", clock.ShortID(r.ConnectionID), r.HostLabel))
+	case r.RevokedAt.Valid && (r.Kind != "personal_token" || !guardTokenRevoke.Off()):
+		return problem.TokenRevoked("")
+	case r.ExpiresAt.Valid && now >= r.ExpiresAt.Int64:
+		return problem.TokenRevoked("The token expired.")
+	}
+	return nil
+}
+
+// limit gives actor the scopes and workspaces the credential lists.
+func (r *Cred) limit(actor *core.Actor) (err error) {
+	if actor.Scopes, err = stringList(r.Scopes); err != nil {
+		return fmt.Errorf("credential %s scopes: %w", r.ID, err)
+	}
+	if actor.Workspaces, err = idList(r.Workspaces); err != nil {
+		return fmt.Errorf("credential %s workspaces: %w", r.ID, err)
+	}
+	return nil
+}
+
+// ConnectionActors are the agents' live connections at now, by agent id,
+// oldest first, each as the actor its token signs in as (resolve), with
+// its scopes and workspaces, no role and no Admin. A connection never
+// enrolled has no token and is none; one its person has not confirmed
+// signs in. It is one read, for a read that says who may act.
+func ConnectionActors(ctx context.Context, q store.Queryer, agents []string, now int64) (map[string][]*core.Actor, error) {
+	out := map[string][]*core.Actor{}
+	if len(agents) == 0 {
+		return out, nil
+	}
+	args := make([]any, len(agents))
+	for i, id := range agents {
+		args[i] = id
+	}
+	rows, err := q.QueryContext(ctx, credSelect+` WHERE c.kind = 'connection_token' AND c.revoked_at IS NULL AND c.actor_id IN (?`+
+		strings.Repeat(", ?", len(agents)-1)+`) ORDER BY c.id`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		r, err := scanCred(rows)
+		if err != nil {
+			return nil, err
+		}
+		if r.tokenDead(now) != nil {
+			continue
+		}
+		a := &core.Actor{ID: r.ActorID, Handle: r.Handle, Kind: r.ActorKind, Cred: credKinds[r.Kind], CredentialID: r.ID,
+			ConnectionID: r.ConnectionID, HostLabel: r.HostLabel, Responsible: r.Responsible}
+		if err := r.limit(a); err != nil {
+			return nil, err
+		}
+		out[a.ID] = append(out[a.ID], a)
+	}
+	return out, rows.Err()
 }
 
 // withinToken keeps the workspaces of admin that a token listing ws

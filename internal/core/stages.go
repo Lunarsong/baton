@@ -857,10 +857,22 @@ func scopeGuardOff(need registry.Scope) bool {
 		(need == registry.Attach && guardAttachScope.Off())
 }
 
+// holdsScope says a's credential passes the check of the scope need.
+func holdsScope(a *Actor, need registry.Scope) bool {
+	return a.IsSystem() || a.Scopes == nil || !need.Token() || hasScope(a.Scopes, need) || scopeGuardOff(need)
+}
+
+// Reaches says a's credential reaches workspace ws and holds the scope
+// need, as stage 2a judges each on a call: what a read asks before it says
+// a may act there.
+func Reaches(a *Actor, ws int64, need registry.Scope) bool {
+	return tokenAllows(a, ws) && holdsScope(a, need)
+}
+
 // scopeRefusal is scope_missing when a's token lacks the scope need that
 // what (an operation, or a part of one) needs, else nil.
 func scopeRefusal(ctx context.Context, q store.Queryer, a *Actor, what string, need registry.Scope) *problem.Problem {
-	if a.IsSystem() || a.Scopes == nil || !need.Token() || hasScope(a.Scopes, need) || scopeGuardOff(need) {
+	if holdsScope(a, need) {
 		return nil
 	}
 	return scopeMissing(ctx, q, what, need, a)

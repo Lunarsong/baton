@@ -2,6 +2,7 @@ package api
 
 import (
 	"net/http"
+	"sync"
 
 	"baton/internal/problem"
 	"baton/internal/registry"
@@ -44,6 +45,19 @@ func Specs() []registry.Spec {
 	}
 	return specs
 }
+
+// scopes is every routed operation's token scope, by name.
+var scopes = sync.OnceValue(func() map[string]registry.Scope {
+	out := map[string]registry.Scope{}
+	for _, s := range specs() {
+		out[s.Name] = s.Scope
+	}
+	return out
+})
+
+// ScopeOf is the token scope operation op declares, which stage 2a checks:
+// a read that says who may call op asks it (core.Reaches).
+func ScopeOf(op string) registry.Scope { return scopes()[op] }
 
 // SystemSpecs returns the SystemOnly operations' specs: decision.deadline,
 // which the deadline job runs once per due decision; claim.reap, which

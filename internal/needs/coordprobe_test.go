@@ -53,7 +53,7 @@ func (s *soak) approve(c *apitest.Client, key string, edit func(body)) *apitest.
 		edit(b)
 	}
 	p := apitest.P{}
-	if op := out.Proposal.Operation; op == "member.update" || op == "doc.save" {
+	if op := out.Proposal.Operation; op == "member.update" || op == "doc.save" || op == "focus.change" {
 		p["ws"] = apitest.PA
 	}
 	for k, v := range out.Proposal.Params {

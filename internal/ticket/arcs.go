@@ -55,11 +55,7 @@ func arcMove(c *core.Cmd, cfg *workflow.Config, tk *row, to string, humanOnly bo
 	}
 	what := fmt.Sprintf("Moving %s to %s", tk.key(c.WSKey), cfg.StateLabel(to))
 	if c.Actor.Kind != core.KindHuman {
-		from, _ := cfg.StateByName(tk.State)
-		if !humanOnly && from.Approvers != workflow.ApproversArcs {
-			return nil
-		}
-		if contains(c.Actor.Scopes, registry.ArcsApprove.String()) && !humanOnly {
+		if arcMoveHeld(cfg, c.Actor, tk.State, humanOnly) {
 			return nil
 		}
 		return arcsRefusal(c, what, "approve")
@@ -74,6 +70,14 @@ func arcMove(c *core.Cmd, cfg *workflow.Config, tk *row, to string, humanOnly bo
 		return err
 	}
 	return arcsRefusal(c, what, core.ArcsEdit)
+}
+
+// arcMoveHeld is arcMove for an agent a and an arc in from: only a move
+// out of a state the arcs approvers approve needs the arcs permission at
+// approve, and one still human-only no level opens.
+func arcMoveHeld(cfg *workflow.Config, a *core.Actor, from string, humanOnly bool) bool {
+	s, _ := cfg.StateByName(from)
+	return !humanOnly && (guardArcsAgentApprove.Off() || s.Approvers != workflow.ApproversArcs || contains(a.Scopes, registry.ArcsApprove.String()))
 }
 
 // arcsAtEdit says the caller, a person, may make an arc's human-only move:

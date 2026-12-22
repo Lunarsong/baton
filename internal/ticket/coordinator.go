@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 
+	"baton/internal/api"
 	"baton/internal/core"
 	"baton/internal/guard"
 	"baton/internal/problem"
@@ -33,11 +34,33 @@ var (
 // and approve, as agentShapes asks. Otherwise the move's refusal is
 // today's, word for word.
 func coordinatorMoves(c *core.Cmd, cfg *workflow.Config, tk *row, to string) bool {
-	if tk.Type == cfg.ArcType() && !guardCoordArcLevel.Off() &&
-		!slices.Contains(c.Actor.Scopes, registry.Arcs.String()) && !slices.Contains(c.Actor.Scopes, registry.ArcsApprove.String()) {
+	if tk.Type == cfg.ArcType() && !coordinatorArcEdit(c.Actor) {
 		return false
 	}
 	return c.ActsForPeople(cfg, workflow.EdgePower(cfg.ForType(tk.Type).Workflow, tk.State, to))
+}
+
+// coordinatorArcEdit says a's connection holds the arcs permission at
+// edit, or edit and approve.
+func coordinatorArcEdit(a *core.Actor) bool {
+	return guardCoordArcLevel.Off() || slices.Contains(a.Scopes, registry.Arcs.String()) || slices.Contains(a.Scopes, registry.ArcsApprove.String())
+}
+
+// CoordinatorArcLevel says coordinator a's connection holds the level of
+// the arcs permission the move of a ticket of type typ from from to to
+// needs, as the move's Authorize asks it: edit for an arc's people-only
+// move (coordinatorMoves), and approve for one that approves the arc
+// (approvalForward) or that agents make out of a state the arcs approvers
+// approve (arcMove). Any other move needs none.
+func CoordinatorArcLevel(cfg *workflow.Config, a *core.Actor, typ, from, to string, peopleOnly bool) bool {
+	if typ != cfg.ArcType() {
+		return true
+	}
+	tk := &row{Type: typ, State: from}
+	if peopleOnly && !coordinatorArcEdit(a) {
+		return false
+	}
+	return arcMoveHeld(cfg, a, from, false) || peopleOnly && !approvalForward(cfg, tk, to)
 }
 
 // approvalForward says an arc's move approves it: it leaves a state the
@@ -289,12 +312,20 @@ func CoordinatorApproveCheck(ctx context.Context, q store.Queryer, ws int64, key
 // approve out of review of a ticket a worked on own_work on
 // (coordinatorOwnWork), each confirmation's power (coordinatorConfirms,
 // passesFor), and an approval that asks a more than to weigh in
-// (ApprovalWeighIn).
-func (k *ApproveCheck) Admits(ctx context.Context, q store.Queryer, a *core.Actor) (bool, error) {
-	if k == nil || a == nil || a.Kind != core.KindAgent {
+// (ApprovalWeighIn). as are a's connections, one agent with one role: one
+// of them that holds the move's scope is enough.
+func (k *ApproveCheck) Admits(ctx context.Context, q store.Queryer, as ...*core.Actor) (bool, error) {
+	if k == nil {
 		return false, nil
 	}
 	e, ws, cfg := k.edge, k.ws, k.cfg
+	i := slices.IndexFunc(as, func(a *core.Actor) bool {
+		return a != nil && a.Kind == core.KindAgent && core.Reaches(a, ws, api.ScopeOf("ticket.transition"))
+	})
+	if i < 0 {
+		return false, nil
+	}
+	a := as[i]
 	if e.Guards.HumanOnly && !core.MayActFor(a, ws, cfg, k.power) {
 		return false, nil
 	}
