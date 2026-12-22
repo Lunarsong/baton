@@ -133,7 +133,8 @@ func (c counted) QueryRowContext(ctx context.Context, q string, args ...any) *sq
 // TestMayTakeReadsNoRows: judging which agents may take a decision or a
 // proposal reads none of the row's own words again: naming coordinators
 // adds no read of a decision's looks or of who asked. Every row
-// still names both.
+// still names both. The coordinators' connections are one read for them
+// all, and a coordinator with more connections costs no more statements.
 func TestMayTakeReadsNoRows(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
 		w := newWorld(t, eng)
@@ -146,6 +147,7 @@ func TestMayTakeReadsNoRows(t *testing.T) {
 			s.propose(w.coord, w.ticket(apitest.PA, "Old coupon banner"))
 		}
 		lead := &core.Actor{ID: w.ActorID(apitest.LeadHandle), Handle: apitest.LeadHandle, Kind: core.KindHuman, Cred: core.CredWebSession}
+		all, conns := 0, 0
 		read := func(want map[string]int) (looks, handles int) {
 			n := map[string]int{}
 			got, err := needspkg.MayTakeReads(context.Background(), counted{w.Store().R, n}, lead, w.Clock.NowMs())
@@ -154,6 +156,13 @@ func TestMayTakeReadsNoRows(t *testing.T) {
 			}
 			if !maps.Equal(got.Taken, want) {
 				t.Fatalf("rows naming an agent %v, want %v", got.Taken, want)
+			}
+			all, conns = 0, 0
+			for q, c := range n {
+				all += c
+				if strings.Contains(q, "c.kind = 'connection_token'") {
+					conns += c
+				}
 			}
 			return n["SELECT looks FROM decision WHERE workspace_id = ? AND id = ?"], n["SELECT handle FROM actor WHERE id = ?"]
 		}
@@ -164,6 +173,15 @@ func TestMayTakeReadsNoRows(t *testing.T) {
 		s.name(nil)
 		if l, h := read(map[string]int{"decision": 3, "proposal": 3}); l != looks || h != handles {
 			t.Errorf("with 2 coordinators named: %d reads of looks and %d of a handle, want %d and %d as with none", l, h, looks, handles)
+		}
+		if conns != 1 {
+			t.Errorf("with 2 coordinators named: %d reads of connections, want 1", conns)
+		}
+		was := all
+		w.Agent("lead-coord", "box-c2", "planner", scopes)
+		w.Agent("lead-coord", "box-c3", "planner", apitest.WithScopes("read"))
+		if read(map[string]int{"decision": 3, "proposal": 3}); all != was {
+			t.Errorf("with 3 connections of lead-coord: %d statements, want %d as with one", all, was)
 		}
 	})
 }

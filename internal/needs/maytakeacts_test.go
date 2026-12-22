@@ -26,7 +26,7 @@ import (
 // a row of its own, so no act decides another's row. ops-bot, which holds
 // Admin in PA and no setting names, is on no row, though its acts pass
 // (decision.CoordinatorAgents says why). Every agent here holds the scopes
-// the acts need: may_take does not read a connection's scopes.
+// the acts need; TestMayTakeNamesWhoMayActByConnection varies those.
 func TestMayTakeNamesWhoMayAct(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
 		w := newWorld(t, eng)
