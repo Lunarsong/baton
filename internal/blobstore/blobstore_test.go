@@ -14,6 +14,7 @@ import (
 	"net/netip"
 	"net/url"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -358,6 +359,79 @@ func TestS3Config(t *testing.T) {
 	}
 	if _, err := S3(ok, rt, WithEnv(testEnv)); err == nil {
 		t.Error("no spool: accepted")
+	}
+	c := ok
+	c.Endpoint = "https://:9000/?X-Amz-Signature=KEXAMPLE"
+	if _, err := ForInstance(t.TempDir(), "s3", c, nil); err == nil || strings.Contains(err.Error(), "KEXAMPLE") {
+		t.Errorf("an endpoint with no host and a signed query: %v", err)
+	}
+}
+
+// TestListingIsWhole: a listing is every file or an error, never part of
+// them: a bucket's is read page by page, and one that says it goes on and
+// not from where, or that is no listing, is ErrUnavailable. So is a folder
+// whose files cannot be read.
+func TestListingIsWhole(t *testing.T) {
+	keys := []string{Key(1, strings.Repeat("a", 64)), Key(1, strings.Repeat("b", 64))}
+	page := func(key, more string) string {
+		return `<?xml version="1.0" encoding="UTF-8"?><ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/">` + more +
+			"<Contents><Key>" + key + "</Key><Size>3</Size><LastModified>2026-12-01T10:00:00.000Z</LastModified></Contents></ListBucketResult>"
+	}
+	list := func(s Store) (got []string, err error) {
+		err = s.(Lister).List(ctx, "", func(o Object) error {
+			got = append(got, o.Key)
+			return nil
+		})
+		return got, err
+	}
+	for _, c := range []struct {
+		name        string
+		first, next string // the answers without a token, and with it
+		whole       bool
+	}{
+		{"two pages", page(keys[0], "<IsTruncated>true</IsTruncated><NextContinuationToken>t1</NextContinuationToken>"),
+			page(keys[1], "<IsTruncated>false</IsTruncated>"), true},
+		{"a page that names no next", page(keys[0], "<IsTruncated>true</IsTruncated>"), "", false},
+		{"another page's answer", "<html><body>Sign in</body></html>", "", false},
+		{"a page cut short", page(keys[0], "")[:200], "", false},
+	} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Query().Get("continuation-token") == "t1" {
+				io.WriteString(w, c.next)
+				return
+			}
+			io.WriteString(w, c.first)
+		}))
+		s, err := S3(api.S3Config{Endpoint: srv.URL, Bucket: "baton", PathStyle: true, AccessKeyEnv: "TEST_S3_ACCESS", SecretKeyEnv: "TEST_S3_SECRET"},
+			http.DefaultTransport, WithSpool(t.TempDir()), WithEnv(testEnv))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, err := list(s); c.whole && (err != nil || !slices.Equal(got, keys)) || !c.whole && !errors.Is(err, ErrUnavailable) {
+			t.Errorf("%s: listed %d files, %v", c.name, len(got), err)
+		}
+		srv.Close()
+	}
+
+	if os.Geteuid() <= 0 {
+		return // root, or Windows, reads a folder whatever its mode
+	}
+	dir := t.TempDir()
+	folder := filepath.Join(dir, "1")
+	if err := os.Mkdir(folder, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, filepath.FromSlash(keys[0])), []byte("abc"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(folder, 0o700) })
+	for _, mode := range []os.FileMode{0o000, 0o400} {
+		if err := os.Chmod(folder, mode); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := list(Disk(dir)); err == nil {
+			t.Errorf("a folder of mode %o: listed %d files and no error", mode, len(got))
+		}
 	}
 }
 

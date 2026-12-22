@@ -212,8 +212,11 @@ func (s spool) list(prefix string, fn func(Object) error) error {
 			return nil
 		}
 		info, err := d.Info()
-		if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
 			return nil
+		}
+		if err != nil {
+			return err
 		}
 		return fn(Object{Key: key, Size: info.Size(), Modified: info.ModTime()})
 	})
@@ -253,7 +256,7 @@ func ForInstance(dir, kind string, cfg api.S3Config, allow []netip.Prefix) (Stor
 	case "s3":
 		u, err := url.Parse(cfg.Endpoint)
 		if err != nil || u.Hostname() == "" {
-			return nil, fmt.Errorf("storage endpoint %q is not an address", cfg.Endpoint)
+			return nil, fmt.Errorf("storage endpoint %q is not an address", endpointText(cfg.Endpoint))
 		}
 		hosts := []string{u.Hostname()}
 		if !cfg.PathStyle {
