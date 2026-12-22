@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -169,8 +171,9 @@ func TestGateKeepsBytes(t *testing.T) {
 	}
 }
 
-// TestBlobPresentCheck (guard blob_present): the check fails when a live
-// blob's bytes are missing from the store.
+// TestBlobPresentCheck (guard blob_present): the server's own check, run
+// while nothing writes, fails when a live blob's bytes are missing from the
+// store, and when a withdrawn one's are in it, however lately written.
 func TestBlobPresentCheck(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
 		w := newWorld(t, eng)
@@ -181,14 +184,27 @@ func TestBlobPresentCheck(t *testing.T) {
 		if err := attach.Store().Delete(context.Background(), blobstore.Key(w.WS(apitest.PA), sha)); err != nil {
 			t.Fatal(err)
 		}
-		var failed bool
-		for _, c := range w.App.Checks() {
-			if strings.Contains(c.Name, "blob_present") {
-				failed = c.Run(context.Background(), w.Store().R) != nil
+		failed := func() (failed bool) {
+			for _, c := range w.App.Checks() {
+				if strings.Contains(c.Name, "blob_present") {
+					failed = c.Run(context.Background(), w.Store().R) != nil
+				}
 			}
+			return failed
 		}
-		if !failed {
+		if !failed() {
 			t.Error("the check passed with a live blob's bytes missing")
+		}
+		w.withdraw(pa7, a)
+		w.RunJob(t, attach.JobBlobs)
+		if failed() {
+			t.Error("the check failed once the attachment was withdrawn")
+		}
+		if err := os.WriteFile(filepath.Join(w.DataDir(), "blobs", filepath.FromSlash(blobstore.Key(w.WS(apitest.PA), sha))), []byte("a log\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if !failed() {
+			t.Error("the check passed with a withdrawn file stored, written just now, while nothing writes")
 		}
 	})
 }

@@ -49,6 +49,9 @@ type StoredFiles struct {
 	// Assumed is the disk store's folder when no --storage named the store,
 	// so it is only the default; empty when one did.
 	Assumed string
+	// LeftAge is the age past which a file no row needs is reported: 0,
+	// with nothing writing beside the check, reports each.
+	LeftAge time.Duration
 }
 
 // blobsDir is the disk store's folder, where an S3 store stages.
@@ -76,14 +79,15 @@ func FilesOf(d deps.Deps) StoredFiles {
 		return StoredFiles{Err: err}
 	}
 	st, err := openStore(d, dir)
-	f := StoredFiles{Store: st, Err: err}
+	f := StoredFiles{Store: st, Err: err, LeftAge: leftAge}
 	if !d.Config.Storage.Named && storeKind(st) == "disk" {
 		f.Assumed = blobsDir(d)
 	}
 	return f
 }
 
-// blobPresent checks the running server's store.
+// blobPresent checks the running server's store, with nothing writing
+// beside it.
 func blobPresent(ctx context.Context, q store.Queryer) error {
 	return StoredFiles{Store: Store()}.Check(ctx, q)
 }
@@ -107,7 +111,7 @@ const leftAge = 10 * time.Minute
 // only when a second listing and the rows read again after it still say
 // so: a file missing under a blob that some attachment kept live
 // throughout, or a file still stored that no row needs. One of those
-// younger than leftAge may be of a write in flight, so it is left to a
+// younger than LeftAge may be of a write in flight, so it is left to a
 // later run. q reads the rows as they stand; over a snapshot the check
 // still holds while nothing writes.
 func (f StoredFiles) Check(ctx context.Context, q store.Queryer) error {
@@ -131,7 +135,11 @@ func (f StoredFiles) Check(ctx context.Context, q store.Queryer) error {
 	if err != nil {
 		return notChecked("the attachments' store could not be read: %w", err)
 	}
-	found := compare(rows, stored)
+	age := f.LeftAge
+	if guardBeside.Off() {
+		age = 0
+	}
+	found := compare(rows, stored, age)
 	if guardPresent.Off() {
 		return nil
 	}
@@ -143,7 +151,7 @@ func (f StoredFiles) Check(ctx context.Context, q store.Queryer) error {
 		if err != nil {
 			return err
 		}
-		still := compare(again, stored)
+		still := compare(again, stored, age)
 		for k, b := range found {
 			if now, ok := still[k]; !ok || now.left != b.left || !b.left && !liveThroughout(rows[b.blob], again[b.blob]) {
 				delete(found, k)
@@ -259,8 +267,8 @@ type disagreement struct {
 }
 
 // compare returns where the blobs and the store's files disagree, by key,
-// but for a file no row needs that is younger than leftAge.
-func compare(rows map[blobID]blobState, stored map[string]blobstore.Object) map[string]disagreement {
+// but for a file no row needs that is younger than age.
+func compare(rows map[blobID]blobState, stored map[string]blobstore.Object, age time.Duration) map[string]disagreement {
 	out := map[string]disagreement{}
 	for id, b := range rows {
 		key := blobstore.Key(id.ws, id.sha)
@@ -287,7 +295,7 @@ func compare(rows map[blobID]blobState, stored map[string]blobstore.Object) map[
 			what = "a redacted blob's"
 		}
 		for i, k := range append([]string{key}, thumbs...) {
-			if o, there := stored[k]; there && (time.Since(o.Modified) >= leftAge || guardBeside.Off()) {
+			if o, there := stored[k]; there && (age == 0 || time.Since(o.Modified) >= age) {
 				part := "bytes are"
 				if i > 0 {
 					part = "thumbnail is"
