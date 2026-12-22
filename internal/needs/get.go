@@ -1054,8 +1054,8 @@ func markers(ctx context.Context, q store.Queryer, actor string) (api.CheckCurso
 // coordinatorRows adds to rows, each once, coordinator a's Decide, Approve
 // and Answer rows (design section 5): the decisions it answers, the
 // proposals it approves and the questions asked of any person it answers
-// for people, counted for it, so it finds people's
-// work through the API. needs.get's alone, as Review's are, so owed.list,
+// for people, each where its own credential holds the act's scope, counted
+// for it, so it finds people's work through the API. needs.get's alone, as Review's are, so owed.list,
 // the board and the digest stay as they are. An approval of a ticket it
 // worked on is left out while own_work is off (ticket.WorkedOn).
 func coordinatorRows(ctx context.Context, q store.Queryer, a *core.Actor, p api.Party, rows []api.OwedRow, now int64) ([]api.OwedRow, error) {
@@ -1066,7 +1066,7 @@ func coordinatorRows(ctx context.Context, q store.Queryer, a *core.Actor, p api.
 	if err != nil {
 		return nil, err
 	}
-	approve, err := proposal.CoordinatorOwed(ctx, q, a, p.Workspaces, now, ticket.WorkedOn)
+	approve, err := proposal.CoordinatorOwed(ctx, q, a, p.Workspaces, now)
 	if err != nil {
 		return nil, err
 	}

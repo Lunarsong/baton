@@ -50,12 +50,11 @@ func (j *judge) kindRoles(act bool) bool {
 
 // CoordinatorAgents are the agents the config of workspace ws names its
 // coordinators, by handle or by a role they hold, each as the actor it
-// would be acting with that role, judged by the setting's powers
-// (core.MayActFor). A disabled agent is none. An agent holding Admin is
-// none unless named, and is judged as named: its Admin reaches only the
-// workspaces its live credential lists, which membership does not say, so
-// needs.get's may_take, which judges each by the act's own read, never
-// promises what that credential might refuse.
+// would be acting with that role, with no credential's limits: whoever
+// says one may act judges it with those of its live connections
+// (needs.get's may_take). A disabled agent is none. An agent holding Admin
+// is none unless named, and is judged as named, by the setting's powers
+// (core.MayActFor), though its Admin may open more.
 func CoordinatorAgents(ctx context.Context, q store.Queryer, ws int64) ([]*core.Actor, error) {
 	sp, err := loadSpace(ctx, q, ws)
 	if err != nil {
@@ -86,7 +85,8 @@ func CoordinatorAgents(ctx context.Context, q store.Queryer, ws int64) ([]*core.
 // CoordinatorOwed is Decide's part of coordinator a's needs.get (design
 // section 5): the open decisions of the workspaces ws that it answers for
 // people while decisions is on, as the answer's judge admits it
-// (coordinatorMay): a kind's roles it holds none of only under
+// (coordinatorMay), where a's credential holds the answer's scope: a
+// kind's roles it holds none of only under
 // pass_roles, never a decision it raised, and never one that asks it
 // only to weigh in, which its answer refuses weigh_in_only (weighInOnly,
 // as the judge of an agent's answer calls it). A workspace naming no
@@ -104,11 +104,16 @@ func CoordinatorOwed(ctx context.Context, q store.Queryer, a *core.Actor, ws []i
 	return out, nil
 }
 
-// CoordinatorTakes are the keys of the decisions CoordinatorOwed lists for
-// a in workspace ws, read without the rows' own words.
-func CoordinatorTakes(ctx context.Context, q store.Queryer, a *core.Actor, ws int64) ([]string, error) {
+// CoordinatorTakes are the keys of the decisions CoordinatorOwed lists in
+// workspace ws for one agent acting with one role through any of its
+// connections, as, read once and without the rows' own words.
+func CoordinatorTakes(ctx context.Context, q store.Queryer, as []*core.Actor, ws int64) ([]string, error) {
+	i := slices.IndexFunc(as, func(a *core.Actor) bool { return core.Reaches(a, ws, api.ScopeOf("decision.answer")) })
+	if i < 0 {
+		return nil, nil
+	}
 	var out []string
-	err := coordinatorOwed(ctx, q, a, []int64{ws}, func(d *row) error {
+	err := coordinatorOwed(ctx, q, as[i], []int64{ws}, func(d *row) error {
 		out = append(out, d.Key())
 		return nil
 	})
@@ -125,7 +130,7 @@ func coordinatorOwed(ctx context.Context, q store.Queryer, a *core.Actor, ws []i
 		if err != nil {
 			return err
 		}
-		if !core.MayActFor(a, w, sp.Config, workflow.PowerDecisions) {
+		if !core.MayActFor(a, w, sp.Config, workflow.PowerDecisions) || !core.Reaches(a, w, api.ScopeOf("decision.answer")) {
 			continue
 		}
 		list, err := pendingIn(ctx, q, w)

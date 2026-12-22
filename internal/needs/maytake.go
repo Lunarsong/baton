@@ -7,6 +7,7 @@ import (
 	"baton/internal/api"
 	"baton/internal/core"
 	"baton/internal/decision"
+	"baton/internal/identity"
 	"baton/internal/proposal"
 	"baton/internal/store"
 	"baton/internal/ticket"
@@ -18,8 +19,10 @@ import (
 // its workspace's coordinator agents (decision.CoordinatorAgents), judged
 // by the read its act's own check makes: decision.CoordinatorTakes,
 // ticket.CoordinatorApproveCheck (read once per approval) and
-// proposal.CoordinatorTakes, as the agent would act with each role it
-// holds. An agent's rows get none, nor a
+// proposal.CoordinatorPending (read once per workspace), as the agent would act with each role it
+// holds through one of its live connections, whose scopes and workspaces
+// limit it (identity.ConnectionActors, read once for them all). An agent
+// with no live connection is on none. An agent's rows get none, nor a
 // workspace with no coordinator agent.
 func mayTake(ctx context.Context, q store.Queryer, a *core.Actor, spaces []space, rows []api.OwedRow, now int64) error {
 	if a.Kind != core.KindHuman {
@@ -35,12 +38,26 @@ func mayTake(ctx context.Context, q store.Queryer, a *core.Actor, spaces []space
 			byWS[r.Workspace] = append(byWS[r.Workspace], i)
 		}
 	}
-	for key, idx := range byWS {
-		ws := ids[key]
-		agents, err := decision.CoordinatorAgents(ctx, q, ws)
+	byKey := map[string][]*core.Actor{}
+	var who []string
+	for key := range byWS {
+		agents, err := decision.CoordinatorAgents(ctx, q, ids[key])
 		if err != nil {
 			return err
 		}
+		byKey[key] = agents
+		for _, ag := range agents {
+			if !slices.Contains(who, ag.ID) {
+				who = append(who, ag.ID)
+			}
+		}
+	}
+	conns, err := identity.ConnectionActors(ctx, q, who, now)
+	if err != nil {
+		return err
+	}
+	for key, idx := range byWS {
+		ws, agents := ids[key], byKey[key]
 		if len(agents) == 0 {
 			continue
 		}
@@ -64,9 +81,16 @@ func mayTake(ctx context.Context, q store.Queryer, a *core.Actor, spaces []space
 				takes[k] = append(takes[k], handle)
 			}
 		}
+		pending := proposal.CoordinatorPending(ws, now)
 		for _, ag := range agents {
+			var as []*core.Actor
+			for _, c := range conns[ag.ID] {
+				a := *c
+				a.Roles = ag.Roles
+				as = append(as, &a)
+			}
 			if kinds["decision"] {
-				keys, err := decision.CoordinatorTakes(ctx, q, ag, ws)
+				keys, err := decision.CoordinatorTakes(ctx, q, as, ws)
 				if err != nil {
 					return err
 				}
@@ -75,7 +99,7 @@ func mayTake(ctx context.Context, q store.Queryer, a *core.Actor, spaces []space
 				}
 			}
 			if kinds["proposal"] {
-				keys, err := proposal.CoordinatorTakes(ctx, q, ag, ws, now, ticket.WorkedOn)
+				keys, err := pending.CoordinatorTakes(ctx, q, as)
 				if err != nil {
 					return err
 				}
@@ -87,7 +111,7 @@ func mayTake(ctx context.Context, q store.Queryer, a *core.Actor, spaces []space
 				if rows[i].Kind != "approval" {
 					continue
 				}
-				ok, err := checks[i].Admits(ctx, q, ag)
+				ok, err := checks[i].Admits(ctx, q, as...)
 				if err != nil {
 					return err
 				}

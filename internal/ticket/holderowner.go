@@ -25,15 +25,24 @@ var guardItemHolder = guard.Declare("item_holder",
 // claim.HolderOf). Without a claim source, as in a package's tests without
 // the app, no one holds it.
 func Holds(ctx context.Context, q store.Queryer, ws int64, ticketID, actor string) (bool, error) {
+	if actor == "" {
+		return false, nil // no one, whom a read with no clock may ask of
+	}
+	h, err := holderOf(ctx, q, ws, ticketID)
+	return h != "" && h == actor, err
+}
+
+// holderOf is the actor Holds judges by, "" when no one holds the ticket.
+func holderOf(ctx context.Context, q store.Queryer, ws int64, ticketID string) (string, error) {
 	src := Claims()
-	if src == nil || actor == "" || guardItemHolder.Off() {
-		return false, nil
+	if src == nil || guardItemHolder.Off() {
+		return "", nil
 	}
 	h, err := src.Live(ctx, q, ws, ticketID)
 	if err != nil || h == nil {
-		return false, err
+		return "", err
 	}
-	return h.Actor == actor, nil
+	return h.Actor, nil
 }
 
 // OwnsItem reports whether the command's actor owns an item of ticket
@@ -41,13 +50,22 @@ func Holds(ctx context.Context, q store.Queryer, ws int64, ticketID, actor strin
 // role it acts with (an agent's acting role), or HolderOwner while it
 // holds the ticket.
 func OwnsItem(c *core.Cmd, owner, ticketID string) (bool, error) {
+	owns, err := ItemOwners(c.Ctx, c.Q, c.WS, owner, ticketID)
+	return err == nil && owns(c.Actor), err
+}
+
+// ItemOwners is OwnsItem's rule for an item of ticket ticketID in
+// workspace ws, read once and then asked of any actor: a read has no
+// command, and may ask it of many.
+func ItemOwners(ctx context.Context, q store.Queryer, ws int64, owner, ticketID string) (func(*core.Actor) bool, error) {
 	if owner == HolderOwner {
-		return Holds(c.Ctx, c.Q, c.WS, ticketID, c.Actor.ID)
+		h, err := holderOf(ctx, q, ws, ticketID)
+		return func(a *core.Actor) bool { return h != "" && h == a.ID }, err
 	}
 	if label, ok := strings.CutPrefix(owner, "role:"); ok {
-		return c.Actor.Roles[c.WS] == label, nil
+		return func(a *core.Actor) bool { return a.Roles[ws] == label }, nil
 	}
-	return owner != "" && owner == c.Actor.Handle, nil
+	return func(a *core.Actor) bool { return owner != "" && owner == a.Handle }, nil
 }
 
 // MineOn is Mine on ticket ticketID: HolderOwner is a's too while a holds

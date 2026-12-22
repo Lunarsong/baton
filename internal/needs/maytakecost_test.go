@@ -5,17 +5,20 @@ import (
 	"database/sql"
 	"fmt"
 	"maps"
+	"net/http"
 	"os"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"baton/internal/api"
 	"baton/internal/apitest"
 	"baton/internal/core"
 	needspkg "baton/internal/needs"
 	"baton/internal/store"
 	"baton/internal/testenv"
+	"baton/internal/workflow"
 )
 
 // TestMayTakeCost measures what may_take costs lead's needs.get at 200
@@ -68,7 +71,7 @@ func TestMayTakeCost(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer tx.Rollback()
-			got, err := needspkg.MayTakeReads(ctx, counted{tx, stmts}, lead, w.Clock.NowMs())
+			got, err := needspkg.MayTakeReads(core.WithClock(ctx, w.Clock), counted{tx, stmts}, lead, w.Clock.NowMs())
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -133,7 +136,8 @@ func (c counted) QueryRowContext(ctx context.Context, q string, args ...any) *sq
 // TestMayTakeReadsNoRows: judging which agents may take a decision or a
 // proposal reads none of the row's own words again: naming coordinators
 // adds no read of a decision's looks or of who asked. Every row
-// still names both.
+// still names both. The coordinators' connections are one read for them
+// all, and a coordinator with more connections costs no more statements.
 func TestMayTakeReadsNoRows(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
 		w := newWorld(t, eng)
@@ -146,14 +150,22 @@ func TestMayTakeReadsNoRows(t *testing.T) {
 			s.propose(w.coord, w.ticket(apitest.PA, "Old coupon banner"))
 		}
 		lead := &core.Actor{ID: w.ActorID(apitest.LeadHandle), Handle: apitest.LeadHandle, Kind: core.KindHuman, Cred: core.CredWebSession}
+		all, conns := 0, 0
 		read := func(want map[string]int) (looks, handles int) {
 			n := map[string]int{}
-			got, err := needspkg.MayTakeReads(context.Background(), counted{w.Store().R, n}, lead, w.Clock.NowMs())
+			got, err := needspkg.MayTakeReads(core.WithClock(context.Background(), w.Clock), counted{w.Store().R, n}, lead, w.Clock.NowMs())
 			if err != nil {
 				t.Fatal(err)
 			}
 			if !maps.Equal(got.Taken, want) {
 				t.Fatalf("rows naming an agent %v, want %v", got.Taken, want)
+			}
+			all, conns = 0, 0
+			for q, c := range n {
+				all += c
+				if strings.Contains(q, "c.kind = 'connection_token'") {
+					conns += c
+				}
 			}
 			return n["SELECT looks FROM decision WHERE workspace_id = ? AND id = ?"], n["SELECT handle FROM actor WHERE id = ?"]
 		}
@@ -164,6 +176,78 @@ func TestMayTakeReadsNoRows(t *testing.T) {
 		s.name(nil)
 		if l, h := read(map[string]int{"decision": 3, "proposal": 3}); l != looks || h != handles {
 			t.Errorf("with 2 coordinators named: %d reads of looks and %d of a handle, want %d and %d as with none", l, h, looks, handles)
+		}
+		if conns != 1 {
+			t.Errorf("with 2 coordinators named: %d reads of connections, want 1", conns)
+		}
+		was := all
+		w.Agent("lead-coord", "box-c2", "planner", scopes)
+		w.Agent("lead-coord", "box-c3", "planner", apitest.WithScopes("read"))
+		if read(map[string]int{"decision": 3, "proposal": 3}); all != was {
+			t.Errorf("with 3 connections of lead-coord: %d statements, want %d as with one", all, was)
+		}
+
+		// One more coordinator costs the same statements at 4 more
+		// proposals, of moves, a restore and a step's change, as at 12.
+		withArcs := apitest.WithScopes("read", "write", "decide", "propose", "arcs")
+		var agents []string
+		for _, h := range []string{"arcs-one", "arcs-two"} {
+			w.Agent(h, "box-"+h, "planner", withArcs)
+			agents = append(agents, h)
+		}
+		arcs := workflow.ArcWorkflowSeed()
+		for i, tr := range arcs.Transitions {
+			if tr.To == "to-shape" && slices.Contains(tr.From, "idea") {
+				arcs.Transitions[i].Guards.AllowedRoles = []string{"planner"}
+			}
+		}
+		// lead reads a role's move only while it holds the role.
+		w.lead.Call("member.update", apitest.P{"ws": apitest.PA, "handle": apitest.LeadHandle}, body{"idempotency_key": w.key("role"),
+			"expected_version": s.member(apitest.LeadHandle), "roles": []string{"owner", "planner"}}).WantStatus(t, http.StatusOK)
+		more := func(n, rows int) (stmts int) {
+			w.editConfig(func(c map[string]any) { c["coordinators"], c["arc_workflow"] = body{"agents": agents[:n]}, arcs })
+			if rows == 0 {
+				return 0
+			}
+			c := map[string]int{}
+			got, err := needspkg.MayTakeReads(core.WithClock(context.Background(), w.Clock), counted{w.Store().R, c}, lead, w.Clock.NowMs())
+			if err != nil {
+				t.Fatal(err)
+			}
+			for key, names := range got.Names {
+				if strings.HasPrefix(key, "proposal/") && len(names) != n {
+					t.Fatalf("%s names %v, want %v", key, names, agents[:n])
+				}
+			}
+			if got.Rows["proposal"] != rows {
+				t.Fatalf("%d proposals' rows, want %d", got.Rows["proposal"], rows)
+			}
+			for _, k := range c {
+				stmts += k
+			}
+			return stmts
+		}
+		more(1, 0) // the edge's role is stored with each proposal
+		var extra []int
+		for sets, add := range []int{1, 2} {
+			for range add {
+				shaped, gone, stepped := s.create("Gift cards", body{"type": "arc"}), s.create("Gift wrap", body{"type": "arc"}), s.create("Refunds", body{"type": "arc"})
+				s.suggest(w.coord, "ticket.transition", map[string]string{"key": shaped}, body{"to": "to-shape", "expected_version": s.version(shaped)})
+				s.suggest(w.coord, "arcs.move", nil, body{"moves": []body{{"key": shaped, "to": "to-shape", "expected_version": s.version(shaped)}}})
+				s.try(w.lead, gone, "dropped", body{"reason": "No budget."}).WantStatus(t, http.StatusOK)
+				s.suggest(w.coord, "ticket.transition", map[string]string{"key": gone}, body{"to": "idea", "reason": "It has a budget.", "expected_version": s.version(gone)})
+				var it api.ItemAddOut
+				w.lead.Call("item.add", apitest.P{"key": stepped}, body{"idempotency_key": w.key("step"), "text": "Shoppers see the balance", "done_when": "A shopper sees it",
+					"owner": "role:planner"}).WantSuccess(t).JSON(t, &it)
+				s.suggest(w.coord, "item.update", map[string]string{"key": stepped, "id": it.Item.ID}, body{"expected_version": 1, "fields": body{"text": "Shoppers see it on the page"}})
+			}
+			rows := 3 + 4*(1+2*sets)
+			one, two := more(1, rows), more(2, rows)
+			t.Logf("%d proposals: %d statements with one coordinator, %d with two", rows, one, two)
+			extra = append(extra, two-one)
+		}
+		if extra[0] != extra[1] {
+			t.Errorf("one more coordinator costs %v statements as the proposals grow, want the same", extra)
 		}
 	})
 }

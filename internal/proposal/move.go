@@ -87,23 +87,34 @@ func moveEdge(ctx context.Context, q store.Queryer, ws int64, wsKey, key, to str
 // now (R251), so an approved move stays shut to a member without the
 // role.
 func mayMakeMove(ctx context.Context, q store.Queryer, r *row, actor string) (bool, error) {
-	roles := r.MoveRoles
-	if len(roles) == 0 {
+	if len(r.MoveRoles) == 0 {
 		return true, nil
 	}
+	held, err := roleLabels(ctx, q, r.WS, actor)
+	return holdsMoveRole(r, held), err
+}
+
+// holdsMoveRole says held names one of the roles r's stored edge does.
+func holdsMoveRole(r *row, held []string) bool {
+	return slices.ContainsFunc(held, func(h string) bool { return slices.Contains(r.MoveRoles, h) })
+}
+
+// roleLabels are the roles actor holds in workspace ws, none when it is no
+// member.
+func roleLabels(ctx context.Context, q store.Queryer, ws int64, actor string) ([]string, error) {
 	var labels string
-	err := q.QueryRowContext(ctx, "SELECT role_labels FROM membership WHERE workspace_id = ? AND actor_id = ?", r.WS, actor).Scan(&labels)
+	err := q.QueryRowContext(ctx, "SELECT role_labels FROM membership WHERE workspace_id = ? AND actor_id = ?", ws, actor).Scan(&labels)
 	if store.IsNoRows(err) {
-		return false, nil
+		return nil, nil
 	}
 	if err != nil {
-		return false, err
+		return nil, err
 	}
 	var held []string
 	if err := json.Unmarshal([]byte(labels), &held); err != nil {
-		return false, fmt.Errorf("membership role_labels: %w", err)
+		return nil, fmt.Errorf("membership role_labels: %w", err)
 	}
-	return slices.ContainsFunc(held, func(h string) bool { return slices.Contains(roles, h) }), nil
+	return held, nil
 }
 
 var guardProposalArcEdit = guard.Declare("proposal_arc_edit",

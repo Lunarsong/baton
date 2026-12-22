@@ -1,12 +1,15 @@
 package identity
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"sort"
 
 	"baton/internal/api"
+	"baton/internal/auth"
 	"baton/internal/core"
+	"baton/internal/store"
 	"baton/internal/workflow"
 )
 
@@ -42,4 +45,11 @@ func coordinating(c *core.Cmd, roles map[int64]string, all map[int64]workspace) 
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Workspace < out[j].Workspace })
 	return out, nil
+}
+
+// ConnectionActors are the agents' live connections at now, by agent id,
+// each as the actor its token signs in as (auth.ConnectionActors): what
+// needs.get's may_take judges a coordinator's acts by.
+func ConnectionActors(ctx context.Context, q store.Queryer, agents []string, now int64) (map[string][]*core.Actor, error) {
+	return auth.ConnectionActors(ctx, q, agents, now)
 }

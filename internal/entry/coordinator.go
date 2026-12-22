@@ -19,7 +19,8 @@ var guardCoordQuestions = guard.Declare("coord_questions",
 // CoordinatorOwed is Answer's part of coordinator a's needs.get (design
 // section 5): the open questions asked of any_human in the workspaces ws
 // where it answers them for people, while the questions power is on
-// (askedOf), never one it asked. A workspace naming no coordinator adds
+// (askedOf) and its credential holds the scope that marks one answered,
+// never one it asked. A workspace naming no coordinator adds
 // none.
 func CoordinatorOwed(ctx context.Context, q store.Queryer, a *core.Actor, ws []int64) ([]api.OwedRow, error) {
 	var out []api.OwedRow
@@ -31,7 +32,7 @@ func CoordinatorOwed(ctx context.Context, q store.Queryer, a *core.Actor, ws []i
 		if err != nil {
 			return nil, err
 		}
-		if !core.MayActFor(a, w, cfg, workflow.PowerQuestions) || guardCoordQuestions.Off() {
+		if !core.MayActFor(a, w, cfg, workflow.PowerQuestions) || !core.Reaches(a, w, api.ScopeOf("entry.set_state")) || guardCoordQuestions.Off() {
 			continue
 		}
 		list, err := openQuestions(ctx, q, w)

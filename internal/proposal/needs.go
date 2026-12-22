@@ -144,14 +144,16 @@ func approverRows(ctx context.Context, q store.Queryer, actor string, human bool
 		}
 	} else {
 		// An agent is owed the approval table's operations that a live
-		// connection of its holds the level for.
+		// connection of its holds the level and the operation's scope for.
 		items = false
 		for op := range approvalTable {
 			rule, ok := Rule(op)
 			if !ok {
 				continue
 			}
-			held, err := liveConnectionHolds(ctx, q, actor, ws, now, func(scopes []string) bool { return scopeHeld(scopes, rule.AgentApproves) })
+			held, err := liveConnectionHolds(ctx, q, actor, ws, now, func(scopes []string) bool {
+				return scopeHeld(scopes, rule.AgentApproves) && core.Reaches(&core.Actor{Scopes: scopes}, ws, api.ScopeOf(op))
+			})
 			if err != nil {
 				return nil, nil, err
 			}

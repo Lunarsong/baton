@@ -261,7 +261,7 @@ func mayEnter(c *core.Cmd, t *target, ready workflow.State) (string, error) {
 		return "", err
 	}
 	tk := &row{Type: t.typ, State: cfg.Workflow.Initial}
-	humanOnly := edge.Guards.HumanOnly && !agentShapes(c, cfg, tk, ready.Name)
+	humanOnly := edge.Guards.HumanOnly && !agentShapes(c.Actor, cfg, tk, ready.Name)
 	if humanOnly && !guardFloorEdge.Off() && !m.Web {
 		return problem.CodeHumanOnly + ": the move is a person's, on the web", nil
 	}
