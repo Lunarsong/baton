@@ -63,8 +63,8 @@ type Object struct {
 	Modified time.Time
 }
 
-// Lister lists a store's files under a prefix, for the sweep. Both stores
-// implement it.
+// Lister lists a store's files under a prefix, for the sweep and for the
+// check of the stored files. Both stores implement it.
 type Lister interface {
 	List(ctx context.Context, prefix string, fn func(Object) error) error
 }
@@ -185,9 +185,14 @@ func (s spool) remove(key string) error {
 	return fmt.Errorf("%w: %v", ErrUnavailable, err)
 }
 
-// list lists the local files under prefix.
+// list lists the local files under prefix. A walk does not enter a root
+// that is a symbolic link, which the folder may be, so it starts from what
+// the link names.
 func (s spool) list(prefix string, fn func(Object) error) error {
 	root := s.dir
+	if real, err := filepath.EvalSymlinks(root); err == nil {
+		root = real
+	}
 	return filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
 			if errors.Is(err, os.ErrNotExist) {

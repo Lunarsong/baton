@@ -32,6 +32,11 @@ type Check struct {
 	// inserting rows directly skips the identity and member
 	// rows-against-events checks, whose rows have no events.
 	Group string
+	// Files says the check reads the stored files as well as rows. baton
+	// audit verify runs it after its snapshot, on the rows as they stand:
+	// files have no snapshot, so rows from before a write beside it would
+	// disagree with them.
+	Files bool
 	// Run returns nil when the invariant holds, reading through q.
 	Run func(ctx context.Context, q store.Queryer) error
 }

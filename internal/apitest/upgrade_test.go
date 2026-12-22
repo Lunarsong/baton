@@ -1380,7 +1380,7 @@ func TestUpgradeFromFollowupWorld(t *testing.T) {
 		audit := func() {
 			t.Helper()
 			st := w.OpenReadOnly(t)
-			r, err := app.AuditVerify(ctx, st)
+			r, err := app.AuditVerify(ctx, st, w.Config())
 			if err != nil {
 				t.Fatal(err)
 			}

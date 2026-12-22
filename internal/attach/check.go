@@ -6,21 +6,13 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
-	"sort"
-	"strings"
 
-	"baton/internal/blobstore"
 	"baton/internal/check"
-	"baton/internal/guard"
 	"baton/internal/store"
-	"baton/internal/thumb"
 )
 
 // CheckGroup is the group of the attachment checks.
 const CheckGroup = "attachment"
-
-// guardPresent is the check that the store holds what the rows say.
-var guardPresent = guard.Declare("blob_present", "the check of the store passes whatever the store holds")
 
 // The checks read only attachments an upload recorded: a row a test
 // inserts directly (apitest.InsertAttachment) carries created_seq 0 and no
@@ -32,7 +24,7 @@ var guardPresent = guard.Declare("blob_present", "the check of the store passes 
 // rebuilds every row; each workspace's stored_bytes is the size of its
 // live blobs, each hash once; and the store holds every live blob, and
 // neither a redacted one's bytes nor, once its job has run, those of a
-// hash left only by withdrawn attachments.
+// hash left only by withdrawn attachments (StoredFiles).
 func Checks() []check.Check {
 	return []check.Check{
 		check.CountZero("an attachment event naming no attachment of its workspace", CheckGroup,
@@ -46,7 +38,7 @@ func Checks() []check.Check {
 			 WHERE a.size <> b.size`),
 		{Name: "an attachment row that its events do not rebuild", Group: CheckGroup, Run: Replay},
 		{Name: "a workspace's stored_bytes other than its live blobs' sizes", Group: CheckGroup, Run: storedBytes},
-		{Name: "a stored file the rows do not account for (blob_present)", Group: CheckGroup, Run: blobPresent},
+		{Name: "a stored file the rows do not account for (blob_present)", Group: CheckGroup, Files: true, Run: blobPresent},
 	}
 }
 
@@ -186,91 +178,5 @@ func storedBytes(ctx context.Context, q store.Queryer) error {
 	if err := rows.Err(); err != nil {
 		return err
 	}
-	return errors.Join(errs...)
-}
-
-// blobPresent checks the registered store against the blobs (slice 4
-// plan, section 3): a live blob's bytes are there, and so are its
-// thumbnails once ready; a redacted blob's bytes are gone once no delete
-// job is pending, and so are those of a hash left only by withdrawn
-// attachments. With no store registered (a check run outside a server)
-// it checks nothing.
-func blobPresent(ctx context.Context, q store.Queryer) error {
-	st := Store()
-	if st == nil {
-		return nil
-	}
-	rows, err := q.QueryContext(ctx, `SELECT b.workspace_id, b.sha256, b.media_type, b.thumb_state, COALESCE(b.redacted_seq, 0),
-		(SELECT COUNT(*) FROM attachment a WHERE a.workspace_id = b.workspace_id AND a.blob_sha256 = b.sha256 AND a.withdrawn_seq IS NULL
-		 AND a.redacted_seq IS NULL),
-		(SELECT COUNT(*) FROM blob_job j WHERE j.workspace_id = b.workspace_id AND j.kind = 'delete' AND j.key = b.sha256)
-		FROM blob b WHERE EXISTS (SELECT 1 FROM attachment a WHERE a.workspace_id = b.workspace_id AND a.blob_sha256 = b.sha256
-		AND a.created_seq > 0) ORDER BY b.workspace_id, b.sha256`)
-	if err != nil {
-		return err
-	}
-	type blobState struct {
-		ws                  int64
-		sha, media, thumb   string
-		redacted            int64
-		live, deletePending int
-	}
-	var all []blobState
-	for rows.Next() {
-		var b blobState
-		if err := rows.Scan(&b.ws, &b.sha, &b.media, &b.thumb, &b.redacted, &b.live, &b.deletePending); err != nil {
-			rows.Close()
-			return err
-		}
-		all = append(all, b)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return err
-	}
-	has := func(key string) (bool, error) {
-		rc, _, err := st.Open(ctx, key)
-		if errors.Is(err, blobstore.ErrNotFound) {
-			return false, nil
-		}
-		if err != nil {
-			return false, err
-		}
-		rc.Close()
-		return true, nil
-	}
-	var errs []error
-	for _, b := range all {
-		key := blobstore.Key(b.ws, b.sha)
-		there, err := has(key)
-		if err != nil {
-			return err
-		}
-		live := b.redacted == 0 && b.live > 0
-		switch {
-		case live && !there:
-			errs = append(errs, fmt.Errorf("%s: a live blob's bytes are missing", key))
-		case live && b.thumb == "ready" && strings.HasPrefix(b.media, "image/"):
-			for _, size := range []int{thumb.Small, thumb.Large} {
-				ok, err := has(blobstore.ThumbKey(b.ws, b.sha, size))
-				if err != nil {
-					return err
-				}
-				if !ok {
-					errs = append(errs, fmt.Errorf("%s: a ready thumbnail of %d is missing", key, size))
-				}
-			}
-		case !live && there && b.deletePending == 0:
-			what := "a redacted blob's"
-			if b.redacted == 0 {
-				what = "a withdrawn-only blob's"
-			}
-			errs = append(errs, fmt.Errorf("%s: %s bytes are still stored", key, what))
-		}
-	}
-	if guardPresent.Off() {
-		return nil
-	}
-	sort.Slice(errs, func(i, j int) bool { return errs[i].Error() < errs[j].Error() })
 	return errors.Join(errs...)
 }

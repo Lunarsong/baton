@@ -112,7 +112,7 @@ func TestUpgradeFromLookWorld(t *testing.T) {
 		verifyChains(t, q)
 		w.Check(t)
 		st := w.OpenReadOnly(t)
-		r, err := app.AuditVerify(ctx, st)
+		r, err := app.AuditVerify(ctx, st, w.Config())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -336,7 +336,7 @@ func TestUpgradeNamesApprovalWithNoExit(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer ro.Close()
-		r, err := app.AuditVerify(ctx, ro)
+		r, err := app.AuditVerify(ctx, ro, cfg)
 		if err != nil {
 			t.Fatal(err)
 		}

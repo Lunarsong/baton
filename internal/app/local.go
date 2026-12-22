@@ -3,11 +3,14 @@ package app
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"os"
 
+	"baton/internal/attach"
 	"baton/internal/check"
 	"baton/internal/config"
+	"baton/internal/deps"
 	"baton/internal/problem"
 	"baton/internal/store"
 	"baton/internal/workspace"
@@ -59,8 +62,9 @@ func AuditChecks() []check.Check {
 // AuditSnapshot runs fn in one read-only transaction on st's readers, a
 // snapshot on both engines: a read transaction on SQLite's WAL, and
 // REPEATABLE READ READ ONLY on PostgreSQL. `baton audit verify` verifies
-// every stream and runs AuditChecks inside it, so a write committing beside
-// it never shows as a break, and it needs no instance lock.
+// every stream and runs AuditChecks inside it, all but the stored files',
+// so a write committing beside it never shows as a break, and it needs no
+// instance lock.
 func AuditSnapshot(ctx context.Context, st *store.Store, fn func(ctx context.Context, q store.Queryer) error) error {
 	var opts *sql.TxOptions
 	if st.Engine == store.Postgres {
@@ -98,6 +102,10 @@ type AuditCheck struct {
 	Name, Group string
 	// Err says why the check fails; nil when it holds.
 	Err error
+	// NotChecked says that Err is why the check could not be made (the
+	// stored files' store cannot be read, or is not known), not a break it
+	// found.
+	NotChecked bool
 }
 
 // AuditReport is what AuditVerify found: every stream, then every check
@@ -129,9 +137,15 @@ func (r *AuditReport) OK() bool {
 // is reported, not returned; the error is for a read that fails. While no
 // server has set the doc package's reference hook, it sets one for its
 // checks (auditRefHook, R485).
-func AuditVerify(ctx context.Context, st *store.Store) (*AuditReport, error) {
+//
+// The check of the stored files (check.Check's Files) runs last, after the
+// snapshot, on the store cfg names, opened as the server opens it
+// (attach.FilesOf) and only read. When that store cannot be read, the
+// report says so and is not OK.
+func AuditVerify(ctx context.Context, st *store.Store, cfg config.Config) (*AuditReport, error) {
 	defer auditRefHook()()
 	r := &AuditReport{}
+	var ofFiles []check.Check
 	err := AuditSnapshot(ctx, st, func(ctx context.Context, q store.Queryer) error {
 		streams, err := check.Streams(ctx, q)
 		if err != nil {
@@ -173,12 +187,20 @@ func AuditVerify(ctx context.Context, st *store.Store) (*AuditReport, error) {
 			if c.Group == check.GroupChain {
 				continue
 			}
+			if c.Files {
+				ofFiles = append(ofFiles, c)
+				continue
+			}
 			r.Checks = append(r.Checks, AuditCheck{Name: c.Name, Group: c.Group, Err: c.Run(ctx, q)})
 		}
 		return nil
 	})
 	if err != nil {
 		return nil, err
+	}
+	for _, c := range ofFiles {
+		err := attach.FilesOf(deps.Deps{Config: cfg}).Check(ctx, st.R)
+		r.Checks = append(r.Checks, AuditCheck{Name: c.Name, Group: c.Group, Err: err, NotChecked: errors.Is(err, attach.ErrNotChecked)})
 	}
 	return r, nil
 }

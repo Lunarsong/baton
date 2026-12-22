@@ -268,6 +268,9 @@ func (w *World) OpenReadOnly(t testing.TB) *store.Store {
 	return st
 }
 
+// Config returns the world's server's configuration.
+func (w *World) Config() config.Config { return w.cfg }
+
 func (w *World) close() {
 	w.server.Close()
 	if w.App != nil {
@@ -341,7 +344,7 @@ func (w *World) Check(t testing.TB) {
 // fails, but for the groups Check skips.
 func (w *World) Audit(t testing.TB) {
 	t.Helper()
-	r, err := app.AuditVerify(context.Background(), w.OpenReadOnly(t))
+	r, err := app.AuditVerify(context.Background(), w.OpenReadOnly(t), w.cfg)
 	if err != nil {
 		t.Fatalf("app.AuditVerify: %v", err)
 	}

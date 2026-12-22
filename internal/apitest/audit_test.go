@@ -22,7 +22,7 @@ func auditVerify(t *testing.T, w *apitest.World) *app.AuditReport {
 	t.Helper()
 	ctx := context.Background()
 	st := w.OpenReadOnly(t)
-	r, err := app.AuditVerify(ctx, st)
+	r, err := app.AuditVerify(ctx, st, w.Config())
 	if err != nil {
 		t.Fatalf("app.AuditVerify: %v", err)
 	}
@@ -48,11 +48,18 @@ func auditVerify(t *testing.T, w *apitest.World) *app.AuditReport {
 			t.Errorf("%s: %d events, head %s; the stream's head is %d, %s", s.Name, s.Events, s.HeadHash, seq, hash)
 		}
 	}
-	var want []string
+	// The stored files' check comes last, after the snapshot.
+	var want, ofFiles []string
 	for _, c := range app.AuditChecks() {
-		if c.Group != check.GroupChain {
+		switch {
+		case c.Files:
+			ofFiles = append(ofFiles, c.Name)
+		case c.Group != check.GroupChain:
 			want = append(want, c.Name)
 		}
+	}
+	if want = append(want, ofFiles...); len(ofFiles) != 1 {
+		t.Fatalf("the checks of the stored files are %v, want one", ofFiles)
 	}
 	var got []string
 	for _, c := range r.Checks {

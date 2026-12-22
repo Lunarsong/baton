@@ -40,6 +40,14 @@ fail postgres attachment_ref ./internal/attach TestAttachmentRefs
 fail sqlite sweep_rows_only ./internal/attach TestSweepKeepsUncited
 fail postgres sweep_rows_only ./internal/attach TestSweepKeepsUncited
 fail sqlite blob_present ./internal/attach TestBlobPresentCheck
+fail sqlite blob_present ./internal/attach TestStoredFilesFound
+fail postgres blob_present ./internal/attach TestStoredFilesFound
+fail sqlite blob_size ./internal/attach TestStoredFilesFound
+fail postgres blob_size ./internal/attach TestStoredFilesFound
+fail sqlite blob_present_beside ./internal/attach TestStoredFilesBesideWrites
+fail postgres blob_present_beside ./internal/attach TestStoredFilesBesideWrites
+fail sqlite blob_present_unchecked ./internal/attach TestStoredFilesInS3
+fail postgres blob_present_unchecked ./internal/attach TestStoredFilesInS3
 fail none blob_gate ./internal/attach TestGateKeepsBytes
 fail none gate_release ./internal/attach TestGateReleasedWithoutInsert
 fail sqlite promoted_unneeded ./internal/attach TestRefusedUploadDeletesItsBytes
