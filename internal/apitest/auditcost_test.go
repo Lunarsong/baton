@@ -272,6 +272,21 @@ func TestAuditFindsEveryBreak(t *testing.T) {
 				f.wants(c.check, "")
 			})
 		}
+
+		// SQLite keeps bytes in a column of text, where they equal no text:
+		// a row no query finds, though it reads the same in Go.
+		if engine == store.SQLite {
+			for _, c := range []string{"event SET type", "event SET object_id", "workspace SET key"} {
+				w.forge(t, func(f *forged) {
+					const bytes = "stored as bytes"
+					f.exec("DROP TRIGGER event_no_update")
+					f.wants(bytes, "")
+					table, column, _ := strings.Cut(c, " SET ")
+					f.exec("UPDATE " + c + " = CAST(" + column + " AS BLOB) WHERE rowid = (SELECT MAX(rowid) FROM " + table + ")")
+					f.wants(bytes, "1 found")
+				})
+			}
+		}
 		w.forge(t, func(f *forged) {
 			const orphan = "a summary event naming no ticket"
 			f.event(f.ws, "summary.updated", "sm_"+strings.TrimPrefix(f.ticket, "t_"), "{}")
