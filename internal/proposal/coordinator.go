@@ -306,7 +306,7 @@ func coordinatorOwed(ctx context.Context, q store.Queryer, as []*core.Actor, ws 
 				continue
 			}
 			ok, err := coordinatorMayApprove(ctx, q, able[0], r)
-			if err == nil && ok && r.Operation == "ticket.transition" && worked != nil {
+			if err == nil && ok && (r.Operation == "ticket.transition" || r.Operation == arcsMove) && worked != nil {
 				ok, err = coordinatorMayMove(ctx, q, able[0], &cfg, r, worked, func(typ, from, to string, peopleOnly bool) bool {
 					return level == nil || slices.ContainsFunc(able, func(a *core.Actor) bool { return level(&cfg, a, typ, from, to, peopleOnly) })
 				})
@@ -366,19 +366,39 @@ func coordinatorMayDeny(ctx context.Context, q store.Queryer, a *core.Actor, r *
 // (close for a Won't fix or a drop), and a move out of review
 // (review_moves) of a ticket it worked on needs own_work. held, at an
 // approval, says a connection of a's holds the arcs permission the move
-// needs. A proposal of no move, or of a ticket no longer there, passes.
+// needs. One of arcs' moves (arcs.move) applies those it may, so one it may
+// make is enough. A proposal of no move, or of a ticket no longer there,
+// passes.
 func coordinatorMayMove(ctx context.Context, q store.Queryer, a *core.Actor, cfg *workflow.Config, r *row, worked WorkedOn,
 	held func(typ, from, to string, peopleOnly bool) bool) (bool, error) {
 	d, err := decodeStored(r.Operation, r.Body)
-	if err != nil || d.move == nil {
-		return err == nil, err
+	if err != nil {
+		return false, err
 	}
-	prefix, number, ok := core.SplitTicketKey(r.Params["key"])
+	if d.arcs != nil {
+		for _, m := range d.arcs.Moves {
+			if ok, err := coordinatorMakesMove(ctx, q, a, cfg, r, m.Key, m.To, worked, held); err != nil || ok {
+				return ok, err
+			}
+		}
+		return false, nil
+	}
+	if d.move == nil {
+		return true, nil
+	}
+	return coordinatorMakesMove(ctx, q, a, cfg, r, r.Params["key"], d.move.To, worked, held)
+}
+
+// coordinatorMakesMove is coordinatorMayMove for the move of ticket key to
+// to, one of r's.
+func coordinatorMakesMove(ctx context.Context, q store.Queryer, a *core.Actor, cfg *workflow.Config, r *row, key, to string, worked WorkedOn,
+	held func(typ, from, to string, peopleOnly bool) bool) (bool, error) {
+	prefix, number, ok := core.SplitTicketKey(key)
 	if !ok || prefix != r.WSKey {
 		return true, nil
 	}
 	var id, state, typ string
-	err = q.QueryRowContext(ctx, "SELECT id, state, type FROM ticket WHERE workspace_id = ? AND number = ?", r.WS, number).Scan(&id, &state, &typ)
+	err := q.QueryRowContext(ctx, "SELECT id, state, type FROM ticket WHERE workspace_id = ? AND number = ?", r.WS, number).Scan(&id, &state, &typ)
 	if store.IsNoRows(err) {
 		return true, nil
 	}
@@ -386,9 +406,9 @@ func coordinatorMayMove(ctx context.Context, q store.Queryer, a *core.Actor, cfg
 		return false, err
 	}
 	wf := cfg.ForType(typ).Workflow
-	power := workflow.EdgePower(wf, state, d.move.To)
-	people := peopleOnly(wf, state, d.move.To)
-	if people && !core.MayActFor(a, r.WS, cfg, power) || held != nil && !held(typ, state, d.move.To, people) {
+	power := workflow.EdgePower(wf, state, to)
+	people := peopleOnly(wf, state, to)
+	if people && !core.MayActFor(a, r.WS, cfg, power) || held != nil && !held(typ, state, to, people) {
 		return false, nil
 	}
 	if power != workflow.PowerReviewMoves || core.MayActFor(a, r.WS, cfg, workflow.PowerOwnWork) {

@@ -173,6 +173,7 @@ func TestMayTakeNamesWhoMayActByConnection(t *testing.T) {
 			"halves-coord":  {on("halves-coord", "box-h1", []string{"read", "decide"}, apitest.PA), on("halves-coord", "box-h2", []string{"read", "write"}, apitest.PA)},
 			"arcs-coord":    {on("arcs-coord", "box-e", append(slices.Clone(all), "arcs"), apitest.PA)},
 			"approve-coord": {on("approve-coord", "box-v", append(slices.Clone(all), "arcs_approve"), apitest.PA)},
+			"level-coord":   {on("level-coord", "box-t", []string{"read", "arcs_approve"}, apitest.PA)},
 			"levels-coord":  {on("levels-coord", "box-l1", append(slices.Clone(all), "arcs_approve"), apitest.PA), on("levels-coord", "box-l2", all, apitest.PA)},
 			"code-coord":    {revoke(on("code-coord", "box-c1", all, apitest.PA))},
 			"new-coord":     {revoke(on("new-coord", "box-c2", all, apitest.PA))},
@@ -245,11 +246,24 @@ func TestMayTakeNamesWhoMayActByConnection(t *testing.T) {
 					focused++
 				}
 				return r
-			}, []string{"approve-coord", "arcs-coord", "levels-coord"}},
+			}, []string{"approve-coord", "arcs-coord", "level-coord", "levels-coord"}},
 			{"an arc's move", "proposal", func(*apitest.Client) string {
 				key := arc()
 				return s.suggest(w.coord, "ticket.transition", map[string]string{"key": key}, body{"to": "dropped", "expected_version": s.version(key), "reason": "No budget."})
 			}, approve, []string{"approve-coord", "arcs-coord", "levels-coord"}},
+			{"moves of two arcs", "proposal", func(*apitest.Client) string {
+				one, two := arc(), arc()
+				return s.suggest(w.coord, "arcs.move", nil, body{"moves": []body{{"key": one, "to": "to-shape", "expected_version": s.version(one)},
+					{"key": two, "to": "to-shape", "expected_version": s.version(two)}}})
+			}, approve, []string{"approve-coord", "arcs-coord", "levels-coord"}},
+			{"a change of a step coordinators own", "proposal", func(*apitest.Client) string {
+				key := arc()
+				var it api.ItemAddOut
+				w.lead.Call("item.add", apitest.P{"key": key}, body{"idempotency_key": w.key("step"), "text": "Shoppers see the balance", "done_when": "A shopper sees it",
+					"owner": "role:planner"}).
+					WantSuccess(t).JSON(t, &it)
+				return s.suggest(w.coord, "item.update", map[string]string{"key": key, "id": it.Item.ID}, body{"expected_version": 1, "fields": body{"text": "Shoppers see it on the page"}})
+			}, approve, []string{"approve-coord", "arcs-coord", "full-coord", "halves-coord", "levels-coord", "new-coord", "nodec-coord", "pair-coord"}},
 			{"an arc's plan approval", "proposal", func(by *apitest.Client) string {
 				if !slices.Contains(few, by.Handle) {
 					return "" // each plan holds one of the six claims there may be
@@ -308,18 +322,38 @@ func TestMayTakeNamesWhoMayActByConnection(t *testing.T) {
 		}
 
 		// A coordinator's own needs.get offers what its session may do.
+		w.ask(w.impl, w.ticket(apitest.PA, "Totals on the receipt"), core.AudienceAnyHuman)
 		for _, x := range []struct {
-			handle            string
-			decide, approvals bool
-		}{{"full-coord", true, true}, {"read-coord", false, false}, {"nodec-coord", false, true}, {"nowrite-coord", true, false}} {
+			handle                    string
+			decide, approvals, answer bool
+		}{{"full-coord", true, true, true}, {"read-coord", false, false, false}, {"nodec-coord", false, true, true}, {"nowrite-coord", true, false, false}} {
 			var out api.NeedsGetOut
 			agents[x.handle][0].Call("needs.get", nil, nil).WantStatus(t, http.StatusOK).JSON(t, &out)
 			rows := map[string]int{}
 			for _, sec := range out.Sections {
 				rows[sec.Section] = len(sec.Rows)
 			}
-			if rows[api.SectionDecide] > 0 != x.decide || rows[api.SectionApprove] > 0 != x.approvals {
-				t.Errorf("%s's needs.get lists %v, want Decide rows %v and Approve rows %v", x.handle, rows, x.decide, x.approvals)
+			if rows[api.SectionDecide] > 0 != x.decide || rows[api.SectionApprove] > 0 != x.approvals || rows[api.SectionAnswer] > 0 != x.answer {
+				t.Errorf("%s's needs.get lists %v, want Decide rows %v, Approve rows %v and Answer rows %v", x.handle, rows, x.decide, x.approvals, x.answer)
+			}
+		}
+
+		// The level that approves a document's edit is no use without write:
+		// neither owed.list nor may_approve offers the edit.
+		edited := edit(w.impl)
+		for handle, want := range map[string]bool{"approve-coord": true, "level-coord": false} {
+			c := agents[handle][0]
+			var owed api.OwedListOut
+			c.Call("owed.list", nil, nil).WantStatus(t, http.StatusOK).JSON(t, &owed)
+			lists := slices.ContainsFunc(owed.Rows, func(r api.OwedRow) bool { return r.Operation == "doc.save" })
+			var got struct {
+				Proposal struct {
+					MayApprove bool `json:"may_approve"`
+				} `json:"proposal"`
+			}
+			c.Call("proposal.get", apitest.P{"key": edited}, nil).WantStatus(t, http.StatusOK).JSON(t, &got)
+			if lists != want || got.Proposal.MayApprove != want {
+				t.Errorf("%s: owed.list lists a document's edit %v, may_approve %v; want %v", handle, lists, got.Proposal.MayApprove, want)
 			}
 		}
 	})
