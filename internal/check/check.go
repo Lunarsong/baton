@@ -3,7 +3,8 @@
 // after their writes have finished.
 //
 // It holds the runner and the checks on the tables the foundation owns:
-// every event stream's hash chain, verified head first (E7), one effect per
+// every event stream's hash chain, verified head first (E7), with no event
+// outside it, one effect per
 // idempotency key in its life (I11, R449, R451), every event's four actor
 // columns agreeing with its actor JSON, and E7's insert-only checks: entry
 // bodies and fields match the events that created them (slice 2a);
@@ -31,6 +32,11 @@ type Check struct {
 	// inserting rows directly skips the identity and member
 	// rows-against-events checks, whose rows have no events.
 	Group string
+	// Files says the check reads the stored files as well as rows. baton
+	// audit verify runs it after its snapshot, on the rows as they stand:
+	// files have no snapshot, so rows from before a write beside it would
+	// disagree with them.
+	Files bool
 	// Run returns nil when the invariant holds, reading through q.
 	Run func(ctx context.Context, q store.Queryer) error
 }
@@ -62,6 +68,13 @@ func Run(ctx context.Context, q store.Queryer, checks []Check, skipGroups ...str
 }
 
 // CountZero is a check whose query counts violations.
+//
+// A query that looks up a row's own events by object_id compares their type
+// with an empty string appended, which no index serves. SQLite, which has no
+// statistics (store.Migrate), would otherwise choose the index on
+// (workspace_id, type) for a subquery that names both, and read every event
+// of the type for each row; by object_id it reads the row's own few events.
+// TestAuditReadsNoListForEachRow (internal/apitest) holds every check to it.
 func CountZero(name, group, query string, args ...any) Check {
 	return Check{Name: name, Group: group, Run: func(ctx context.Context, q store.Queryer) error {
 		var n int64
@@ -79,7 +92,8 @@ func CountZero(name, group, query string, args ...any) Check {
 const IdemTTL = 7 * 24 * time.Hour
 
 // Foundation returns the checks on the tables the foundation owns: every
-// chain, the idempotency records and the events' actor columns.
+// chain, the events no chain holds, the idempotency records, and the events'
+// actor columns, types and objects.
 func Foundation() []Check {
 	// A key lasts IdemTTL (appendix A8; R449, R451). A use at least
 	// that long after an earlier one is a new request, whose record
@@ -108,6 +122,15 @@ func Foundation() []Check {
 			 WHERE i.workspace_id = e.workspace_id AND i.actor_id = e.actor_id AND i.key = e.idempotency_key
 			 AND (i.event_seq = e.seq OR i.expires_at - ? >= e.at + ?))`, life, life),
 		{Name: "an event whose actor columns disagree with its actor JSON", Group: GroupEvents, Run: actorCopies},
+		// SQLite keeps bytes in a column of text as bytes, which equal no
+		// text, so no query finds the row. A comparison with an empty string
+		// appended (CountZero), or one in Go, reads them as text, so the
+		// columns the checks compare so are checked here. PostgreSQL's hold
+		// only text.
+		CountZero("an event's type or object, or a workspace's key, stored as bytes", GroupEvents,
+			`SELECT (SELECT COUNT(*) FROM event WHERE type <> type || '' OR object_id <> object_id || '')
+			 + (SELECT COUNT(*) FROM workspace WHERE key <> key || '')`),
+		{Name: "an event its stream's chain does not hold: past its head, before the first, or of no stream", Group: GroupEvents, Run: OutsideChains},
 		CountZero("an event_audience row naming no event of its workspace (P-12)", GroupEvents,
 			`SELECT COUNT(*) FROM event_audience a WHERE NOT EXISTS (SELECT 1 FROM event e
 			 WHERE e.workspace_id = a.workspace_id AND e.seq = a.seq)`),

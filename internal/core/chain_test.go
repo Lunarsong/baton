@@ -133,6 +133,8 @@ func TestHashChainDetectsTampering(t *testing.T) {
 		// names the event, so it is tampering (E7; guard redaction_named;
 		// finding semantics-verifier-accepts-unnamed-redaction).
 		marker := `{"at":1,"reason":"x","redacted_by":"p_x"}`
+		earlier := check.NewVerifier() // has verified the event before it is redacted
+		f.must(earlier.Verify(ctx, f.st.R, 1))
 		f.exec("UPDATE event SET redacted = 1, payload = ? WHERE workspace_id = 1 AND seq = 3", marker)
 		detected("an unnamed redaction marker", "seq 3")
 		// Named, with its original payload hash, by a later
@@ -155,6 +157,24 @@ func TestHashChainDetectsTampering(t *testing.T) {
 		f.must(store.InsertEvent(ctx, f.st.W, &redaction))
 		f.exec("UPDATE workspace SET event_seq = ?, head_hash = ? WHERE id = 1", redaction.Seq, redaction.Hash)
 		f.must(verify())
+		// So it does for a verifier that goes on from after the redacted
+		// event, in a transaction, whose one connection its lookup of that
+		// event shares with the read of the events after the redaction.
+		next := redaction
+		next.Seq, next.PrevHash, next.Type, next.Payload = redaction.Seq+1, redaction.Hash, head.Type, "{}"
+		next.PayloadHash = canon.SHA256([]byte(next.Payload))
+		next.Hash = core.ChainHash(&next)
+		f.must(store.InsertEvent(ctx, f.st.W, &next))
+		f.exec("UPDATE workspace SET event_seq = ?, head_hash = ? WHERE id = 1", next.Seq, next.Hash)
+		tx, err := f.st.R.BeginTx(ctx, nil)
+		f.must(err)
+		defer tx.Rollback()
+		f.must(earlier.Verify(ctx, tx, 1))
+		f.must(tx.Rollback())
+		if earlier.Verified(1) != next.Seq {
+			t.Errorf("the verifier went on to seq %d, want %d", earlier.Verified(1), next.Seq)
+		}
+		f.exec("DELETE FROM event WHERE workspace_id = 1 AND seq = ?", next.Seq)
 		// Named with another hash, it is a break at the redaction event.
 		f.exec("UPDATE workspace SET event_seq = ?, head_hash = ? WHERE id = 1", head.Seq, head.Hash)
 		f.exec("DELETE FROM event WHERE workspace_id = 1 AND seq = ?", redaction.Seq)

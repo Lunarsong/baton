@@ -2,8 +2,11 @@ package proposal
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"fmt"
+	"slices"
+	"strings"
 
 	"baton/internal/check"
 	"baton/internal/core"
@@ -23,7 +26,7 @@ func Checks() []check.Check {
 	return []check.Check{
 		check.CountZero("a proposal without exactly one proposal.created", CheckGroup,
 			`SELECT COUNT(*) FROM proposal p WHERE (SELECT COUNT(*) FROM event e WHERE e.workspace_id = p.workspace_id
-			 AND e.object_id = p.id AND e.type = 'proposal.created') <> 1`),
+			 AND e.object_id = p.id AND e.type || '' = 'proposal.created') <> 1`),
 		check.CountZero("a proposal event naming no proposal of its workspace", CheckGroup,
 			`SELECT COUNT(*) FROM event e WHERE e.object_type = 'proposal' AND NOT EXISTS (SELECT 1 FROM proposal p
 			 WHERE p.workspace_id = e.workspace_id AND p.id = e.object_id)`),
@@ -38,8 +41,8 @@ func Checks() []check.Check {
 // result_seq the event it names.
 func approvals(ctx context.Context, q store.Queryer) error {
 	rows, err := q.QueryContext(ctx, `SELECT p.id, p.proposed_by, COALESCE(p.result_seq, 0),
-		(SELECT COUNT(*) FROM event e WHERE e.workspace_id = p.workspace_id AND e.object_id = p.id AND e.type = 'proposal.approved'),
-		COALESCE((SELECT e.payload FROM event e WHERE e.workspace_id = p.workspace_id AND e.object_id = p.id AND e.type = 'proposal.approved'
+		(SELECT COUNT(*) FROM event e WHERE e.workspace_id = p.workspace_id AND e.object_id = p.id AND e.type || '' = 'proposal.approved'),
+		COALESCE((SELECT e.payload FROM event e WHERE e.workspace_id = p.workspace_id AND e.object_id = p.id AND e.type || '' = 'proposal.approved'
 		 ORDER BY e.seq LIMIT 1), '')
 		FROM proposal p WHERE p.state = 'approved' ORDER BY p.id`)
 	if err != nil {
@@ -77,17 +80,23 @@ func approvals(ctx context.Context, q store.Queryer) error {
 		return err
 	}
 	rows.Close()
+	streams, err := streamIDs(ctx, q)
+	if err != nil {
+		return err
+	}
+	payloads, err := stampedPayloads(ctx, q, stamped, streams)
+	if err != nil {
+		return err
+	}
 	for _, a := range stamped {
-		stream := store.InstanceStream
-		if a.stream != "instance" {
-			if err := q.QueryRowContext(ctx, "SELECT id FROM workspace WHERE key = ?", a.stream).Scan(&stream); err != nil {
-				bad = append(bad, fmt.Sprintf("%s: its approval's stream %s: %v", a.id, a.stream, err))
-				continue
-			}
+		stream, ok := streams[a.stream]
+		if !ok {
+			bad = append(bad, fmt.Sprintf("%s: its approval's stream %s: %v", a.id, a.stream, sql.ErrNoRows))
+			continue
 		}
-		var payload string
-		if err := q.QueryRowContext(ctx, "SELECT payload FROM event WHERE workspace_id = ? AND seq = ?", stream, a.seq).Scan(&payload); err != nil {
-			bad = append(bad, fmt.Sprintf("%s: its approval's event %s/%d: %v", a.id, a.stream, a.seq, err))
+		payload, ok := payloads[eventPlace{stream, a.seq}]
+		if !ok {
+			bad = append(bad, fmt.Sprintf("%s: its approval's event %s/%d: %v", a.id, a.stream, a.seq, sql.ErrNoRows))
 			continue
 		}
 		var st struct {
@@ -112,6 +121,71 @@ func approvals(ctx context.Context, q store.Queryer) error {
 type approvedEvent struct {
 	id, key, by, stream string
 	seq                 int64
+}
+
+// eventPlace is an event's stream and sequence number.
+type eventPlace struct{ stream, seq int64 }
+
+// streamIDs is each stream's id by the name an approval gives it:
+// "instance", or the workspace's key.
+func streamIDs(ctx context.Context, q store.Queryer) (map[string]int64, error) {
+	rows, err := q.QueryContext(ctx, "SELECT id, key FROM workspace")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]int64{}
+	for rows.Next() {
+		var id int64
+		var key string
+		if err := rows.Scan(&id, &key); err != nil {
+			return nil, err
+		}
+		out[key] = id
+	}
+	out["instance"] = store.InstanceStream
+	return out, rows.Err()
+}
+
+// payloadsPerRead is how many events one statement of stampedPayloads
+// names, well under both engines' limits on arguments.
+const payloadsPerRead = 500
+
+// stampedPayloads reads the payloads of the approvals' events, those that
+// exist, payloadsPerRead of them a statement.
+func stampedPayloads(ctx context.Context, q store.Queryer, stamped []approvedEvent, streams map[string]int64) (map[eventPlace]string, error) {
+	out := map[eventPlace]string{}
+	for part := range slices.Chunk(stamped, payloadsPerRead) {
+		var where []string
+		var args []any
+		for _, a := range part {
+			if id, ok := streams[a.stream]; ok {
+				where = append(where, "(CAST(? AS BIGINT), CAST(? AS BIGINT))")
+				args = append(args, id, a.seq)
+			}
+		}
+		if len(where) == 0 {
+			continue
+		}
+		rows, err := q.QueryContext(ctx, "SELECT workspace_id, seq, payload FROM event WHERE (workspace_id, seq) IN (VALUES "+strings.Join(where, ", ")+")", args...)
+		if err != nil {
+			return nil, err
+		}
+		for rows.Next() {
+			var at eventPlace
+			var payload string
+			if err := rows.Scan(&at.stream, &at.seq, &payload); err != nil {
+				rows.Close()
+				return nil, err
+			}
+			out[at] = payload
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
 }
 
 // stamps checks every event naming a proposal (ruling R82g): the proposal
@@ -160,17 +234,35 @@ func stamps(ctx context.Context, q store.Queryer) error {
 	if err := rows.Err(); err != nil {
 		return err
 	}
-	for _, h := range hits {
-		var state, by string
-		err := q.QueryRowContext(ctx, `SELECT p.state, p.proposed_by FROM proposal p JOIN workspace w ON w.id = p.workspace_id
-			WHERE w.key = ? AND p.number = ?`, h.proposalWS, h.proposalNumber).Scan(&state, &by)
-		switch {
-		case store.IsNoRows(err):
-			bad = append(bad, fmt.Sprintf("event %d/%d names %s, which does not exist", h.ws, h.seq, h.key))
-		case err != nil:
+	type named struct {
+		ws     string
+		number int64
+	}
+	type standing struct{ state, by string }
+	proposals := map[named]standing{}
+	prows, err := q.QueryContext(ctx, "SELECT w.key, p.number, p.state, p.proposed_by FROM proposal p JOIN workspace w ON w.id = p.workspace_id")
+	if err != nil {
+		return err
+	}
+	defer prows.Close()
+	for prows.Next() {
+		var n named
+		var s standing
+		if err := prows.Scan(&n.ws, &n.number, &s.state, &s.by); err != nil {
 			return err
-		case state != StateApproved || by != h.by:
-			bad = append(bad, fmt.Sprintf("event %d/%d names %s by %q; it is %s, proposed by %q", h.ws, h.seq, h.key, h.by, state, by))
+		}
+		proposals[n] = s
+	}
+	if err := prows.Err(); err != nil {
+		return err
+	}
+	for _, h := range hits {
+		p, ok := proposals[named{h.proposalWS, h.proposalNumber}]
+		switch {
+		case !ok:
+			bad = append(bad, fmt.Sprintf("event %d/%d names %s, which does not exist", h.ws, h.seq, h.key))
+		case p.state != StateApproved || p.by != h.by:
+			bad = append(bad, fmt.Sprintf("event %d/%d names %s by %q; it is %s, proposed by %q", h.ws, h.seq, h.key, h.by, p.state, p.by))
 		}
 	}
 	if len(bad) > 0 {

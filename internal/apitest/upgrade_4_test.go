@@ -165,7 +165,7 @@ func TestUpgradeFrom2cWorld(t *testing.T) {
 		w.Check(t)
 
 		st := w.OpenReadOnly(t)
-		r, err := app.AuditVerify(ctx, st)
+		r, err := app.AuditVerify(ctx, st, w.Config())
 		if err != nil {
 			t.Fatal(err)
 		}

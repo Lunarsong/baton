@@ -30,7 +30,7 @@ func Checks() []check.Check {
 	return []check.Check{
 		check.CountZero("an entry without exactly one entry.appended, handoff.written or review.submitted", CheckGroup,
 			`SELECT COUNT(*) FROM entry en WHERE (SELECT COUNT(*) FROM event e WHERE e.workspace_id = en.workspace_id
-			 AND e.object_id = en.id AND e.type IN ('entry.appended', 'handoff.written', 'review.submitted')) <> 1`),
+			 AND e.object_id = en.id AND e.type || '' IN ('entry.appended', 'handoff.written', 'review.submitted')) <> 1`),
 		check.CountZero("an entry event naming no entry of its workspace", CheckGroup,
 			`SELECT COUNT(*) FROM event e WHERE e.object_type = 'entry' AND NOT EXISTS (SELECT 1 FROM entry en
 			 WHERE en.workspace_id = e.workspace_id AND en.id = e.object_id)`),

@@ -3,6 +3,7 @@ package check
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"baton/internal/canon"
@@ -12,6 +13,9 @@ import (
 
 var guardRedactionNamed = guard.Declare("redaction_named",
 	"the chain verifier accepts a redacted event that no later redaction.applied event names with its original payload hash")
+
+var guardOutsideChains = guard.Declare("event_outside_chain",
+	"the audit passes an event no chain holds: past its stream's head, before the first, or of a workspace that does not exist")
 
 // RedactionApplied is the event that records a redaction (appendix D6). Its
 // payload names each event it redacted, in its own stream, as
@@ -87,15 +91,32 @@ func (v *Verifier) Verify(ctx context.Context, q store.Queryer, stream int64) er
 	if err != nil {
 		return err
 	}
-	evs, err := store.ScanEvents(rows)
-	if err != nil {
-		return err
+	defer rows.Close()
+	// The events are read one at a time, so a stream of any length takes
+	// the memory of one. Only an incremental call, whose redactions may
+	// name events an earlier call verified, reads the rest whole before it
+	// looks one up: a transaction has one connection, which open rows hold.
+	var rest []store.Event
+	read := func(e *store.Event) (bool, error) {
+		if len(rest) > 0 {
+			*e, rest = rest[0], rest[1:]
+			return true, nil
+		}
+		if !rows.Next() {
+			return false, rows.Err()
+		}
+		return true, store.ScanEvent(rows, e)
 	}
 	// Redacted events not yet named by a later redaction.applied event:
 	// sequence number to the payload hash the event keeps.
 	unnamed := map[int64]string{}
-	for i := range evs {
-		e := &evs[i]
+	for {
+		e := &store.Event{}
+		if ok, err := read(e); err != nil {
+			return err
+		} else if !ok {
+			break
+		}
 		switch {
 		case e.Seq != prev.Seq+1:
 			return fmt.Errorf("stream %d: gap: seq %d follows %d", stream, e.Seq, prev.Seq)
@@ -118,6 +139,11 @@ func (v *Verifier) Verify(ctx context.Context, q store.Queryer, stream int64) er
 			unnamed[e.Seq] = e.PayloadHash
 		}
 		if e.Type == RedactionApplied && e.Redacted == 0 {
+			if v.last[stream].Seq > 0 && len(rest) == 0 {
+				if rest, err = store.ScanEvents(rows); err != nil {
+					return err
+				}
+			}
 			if err := nameRedactions(ctx, q, e, unnamed, v.last[stream].Seq); err != nil {
 				return fmt.Errorf("stream %d seq %d: %w", stream, e.Seq, err)
 			}
@@ -138,6 +164,45 @@ func (v *Verifier) Verify(ctx context.Context, q store.Queryer, stream int64) er
 	}
 	v.last[stream] = prev
 	return nil
+}
+
+// OutsideChains finds the events Verify never reads: it verifies each
+// stream from its first event, seq 1, to its head, so an event past the
+// head, one before the first, and one of a workspace that does not exist
+// are in no chain. One statement reads the heads and the events, so its
+// answer is the same while writers commit, in a transaction or not: an
+// event and the head that names it commit together.
+func OutsideChains(ctx context.Context, q store.Queryer) error {
+	rows, err := q.QueryContext(ctx, `SELECT w.id, w.event_seq, COUNT(*), MIN(e.seq) FROM workspace w
+			JOIN event e ON e.workspace_id = w.id AND e.seq > w.event_seq GROUP BY w.id, w.event_seq
+		UNION ALL SELECT e.workspace_id, i.event_seq, COUNT(*), MIN(e.seq) FROM instance i
+			JOIN event e ON e.workspace_id = 0 AND e.seq > i.event_seq WHERE i.id = 1 GROUP BY e.workspace_id, i.event_seq
+		UNION ALL SELECT e.workspace_id, -1, COUNT(*), MIN(e.seq) FROM event e WHERE e.seq < 1
+			OR e.workspace_id <> 0 AND NOT EXISTS (SELECT 1 FROM workspace w WHERE w.id = e.workspace_id) GROUP BY e.workspace_id
+		ORDER BY 1, 2`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	var errs []error
+	for rows.Next() {
+		var stream, head, n, first int64
+		if err := rows.Scan(&stream, &head, &n, &first); err != nil {
+			return err
+		}
+		if head < 0 {
+			errs = append(errs, fmt.Errorf("stream %d: %d found before its first or of no stream, the lowest seq %d", stream, n, first))
+		} else {
+			errs = append(errs, fmt.Errorf("stream %d: %d found past its head %d, the lowest seq %d", stream, n, head, first))
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	if guardOutsideChains.Off() {
+		return nil
+	}
+	return errors.Join(errs...)
 }
 
 // actorAgrees compares an event's four copied actor columns with its actor
@@ -200,7 +265,7 @@ func nameRedactions(ctx context.Context, q store.Queryer, e *store.Event, unname
 	}
 	for _, r := range p.Events {
 		hash, ok := unnamed[r.Seq]
-		if !ok && r.Seq <= verified {
+		if !ok && verified > 0 && r.Seq <= verified {
 			var redacted int64
 			err := q.QueryRowContext(ctx, "SELECT redacted, payload_hash FROM event WHERE workspace_id = ? AND seq = ?", e.WS, r.Seq).
 				Scan(&redacted, &hash)
@@ -214,20 +279,25 @@ func nameRedactions(ctx context.Context, q store.Queryer, e *store.Event, unname
 	return nil
 }
 
-// actorCopies checks every event's actor columns against its JSON.
+// actorCopies checks every event's actor columns against its JSON. It reads
+// the event's numbers too: SQLite keeps text in a column of numbers, and no
+// chain reads an event past its stream's head (OutsideChains finds it).
 func actorCopies(ctx context.Context, q store.Queryer) error {
-	rows, err := q.QueryContext(ctx, "SELECT "+store.EventColumns+" FROM event ORDER BY workspace_id, seq")
+	rows, err := q.QueryContext(ctx, `SELECT workspace_id, seq, actor, actor_id, actor_kind, actor_session_id, actor_connection_id,
+		at, version_after, lint_ruleset_version, redacted FROM event ORDER BY workspace_id, seq`)
 	if err != nil {
 		return err
 	}
-	evs, err := store.ScanEvents(rows)
-	if err != nil {
-		return err
-	}
-	for i := range evs {
-		if err := actorAgrees(&evs[i]); err != nil {
-			return fmt.Errorf("stream %d seq %d: %w", evs[i].WS, evs[i].Seq, err)
+	defer rows.Close()
+	for rows.Next() {
+		var e store.Event
+		if err := rows.Scan(&e.WS, &e.Seq, &e.Actor, &e.ActorID, &e.ActorKind, &e.ActorSessionID, &e.ActorConnectionID,
+			&e.At, &e.VersionAfter, &e.LintRulesetVersion, &e.Redacted); err != nil {
+			return err
+		}
+		if err := actorAgrees(&e); err != nil {
+			return fmt.Errorf("stream %d seq %d: %w", e.WS, e.Seq, err)
 		}
 	}
-	return nil
+	return rows.Err()
 }

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -35,6 +36,9 @@ type auditStream struct {
 type auditCheck struct {
 	Check string `json:"check"`
 	Error string `json:"error,omitempty"`
+	// NotChecked says that error is why the check could not be made, not a
+	// break it found.
+	NotChecked bool `json:"not_checked,omitempty"`
 }
 
 // auditResult is what `baton audit verify` prints.
@@ -60,13 +64,28 @@ func newAudit(g *Globals) *cobra.Command {
 // and its actor columns against its actor JSON; then it runs every check
 // the server's modules state, the foundation's included: E7's insert-only
 // checks, the idempotency records, and each module's rows against their
-// events. It reads one snapshot and only reads (R115a, ruling 8).
+// events. It reads one snapshot and only reads (R115a, ruling 8). Last it
+// checks the attachments' files in the store that the server's own storage
+// flags name.
 func newAuditVerify(g *Globals) *cobra.Command {
 	cfg := config.Default()
 	cmd := &cobra.Command{
-		Use:   "verify --data DIR [--database-url URL]",
-		Short: "Verify every event chain, then every check of the rows against the events",
-		Args:  cobra.NoArgs,
+		Use:   "verify --data DIR [--database-url URL] [--storage disk|s3 ...]",
+		Short: "Verify every event chain, every check of the rows against the events, and the stored files",
+		Long: `Verify every event chain, then run every check of the rows against the events
+that wrote them, in one read-only snapshot. Then check the attachments' files:
+each one an attachment needs is stored, with its size (its content is not read),
+and so are the thumbnails made of it; none is left that a redaction or a
+withdrawal deleted, but for one under 10 minutes old, which an upload may have
+just stored. It writes nothing, and may run beside the server.
+
+Give it the --storage flags the server was started with, and the environment
+variables they name; with none, it looks for the files in blobs/ in --data. Files
+it cannot check, because their store does not answer or is not the one named, are
+reported as NOT CHECKED.
+
+It exits 0 only when everything was checked and verifies.`,
+		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if err := cfg.Resolve(false); err != nil {
 				return Exit(ExitRefused, err)
@@ -89,7 +108,9 @@ func newAuditVerify(g *Globals) *cobra.Command {
 					}
 				}
 				for _, c := range res.Checks {
-					if c.Error != "" {
+					if c.NotChecked {
+						fmt.Fprintf(w, "%s: NOT CHECKED: %s\n", c.Check, strings.TrimPrefix(c.Error, "not checked: "))
+					} else if c.Error != "" {
 						fmt.Fprintf(w, "%s: DOES NOT VERIFY: %s\n", c.Check, c.Error)
 					} else {
 						fmt.Fprintf(w, "%s: none\n", c.Check)
@@ -97,6 +118,9 @@ func newAuditVerify(g *Globals) *cobra.Command {
 				}
 			}
 			if !res.OK {
+				if res.onlyNotChecked() {
+					return errors.New("the stored files were not checked; everything else verifies")
+				}
 				return errors.New("an event chain or a check does not verify")
 			}
 			if !g.JSON {
@@ -106,12 +130,29 @@ func newAuditVerify(g *Globals) *cobra.Command {
 		},
 	}
 	cfg.BindStore(cmd.Flags())
+	cfg.BindStorage(cmd.Flags())
 	return cmd
+}
+
+// onlyNotChecked reports whether nothing failed but checks that could not
+// be made.
+func (r *auditResult) onlyNotChecked() bool {
+	for _, s := range r.Streams {
+		if s.Error != "" {
+			return false
+		}
+	}
+	for _, c := range r.Checks {
+		if c.Error != "" && !c.NotChecked {
+			return false
+		}
+	}
+	return true
 }
 
 // auditVerify opens the store read-only and runs app.AuditVerify: in one
 // snapshot, each stream in turn (the instance stream, then each workspace
-// by id), then every check.
+// by id), then every check, the stored files' last.
 func auditVerify(ctx context.Context, cfg config.Config) (*auditResult, error) {
 	if cfg.Engine() == "sqlite" {
 		// Opening a missing SQLite file would make an empty database.
@@ -135,7 +176,7 @@ func auditVerify(ctx context.Context, cfg config.Config) (*auditResult, error) {
 	}
 	defer st.Close()
 
-	rep, err := app.AuditVerify(ctx, st)
+	rep, err := app.AuditVerify(ctx, st, cfg)
 	if err != nil {
 		return nil, err
 	}
@@ -148,7 +189,7 @@ func auditVerify(ctx context.Context, cfg config.Config) (*auditResult, error) {
 		res.Streams = append(res.Streams, r)
 	}
 	for _, c := range rep.Checks {
-		ac := auditCheck{Check: c.Name}
+		ac := auditCheck{Check: c.Name, NotChecked: c.NotChecked}
 		if c.Err != nil {
 			ac.Error = c.Err.Error()
 		}

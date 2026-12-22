@@ -102,6 +102,10 @@ type Config struct {
 type Storage struct {
 	// Kind is "disk" (the default) or "s3".
 	Kind string
+	// Named says --storage gave Kind. Without it the disk store is only
+	// the default: a local command cannot tell from its own flags which
+	// store the server was started with.
+	Named bool
 	// Endpoint, Bucket, Region and PathStyle name an S3-compatible store;
 	// AccessKeyEnv and SecretKeyEnv name the environment variables holding
 	// its keys, never the keys.
@@ -200,9 +204,41 @@ func (c *Config) BindStore(fs *pflag.FlagSet) {
 	fs.StringVar(&c.DatabaseURL, "database-url", c.DatabaseURL, "PostgreSQL URL; empty means SQLite in --data (env "+EnvDatabaseURL+")")
 }
 
-// BindServe adds `baton serve`'s flags, the store's included.
+// BindStorage adds the flags that name where attachments' bytes are kept,
+// for `baton serve` and for a local command that reads them (audit verify),
+// so both find one store from the same flags.
+func (c *Config) BindStorage(fs *pflag.FlagSet) {
+	fs.Var(storageKind{&c.Storage}, "storage", "where attachments' bytes are kept: disk (blobs/ in --data) or s3; chosen before the first upload")
+	fs.StringVar(&c.Storage.Endpoint, "storage-endpoint", c.Storage.Endpoint, "the S3-compatible store's address, as https://s3.example.org")
+	fs.StringVar(&c.Storage.Bucket, "storage-bucket", c.Storage.Bucket, "the S3 bucket")
+	fs.StringVar(&c.Storage.Region, "storage-region", c.Storage.Region, "the S3 region (default us-east-1)")
+	fs.BoolVar(&c.Storage.PathStyle, "storage-path-style", c.Storage.PathStyle, "name the bucket in the path rather than the host name")
+	fs.StringVar(&c.Storage.AccessKeyEnv, "storage-access-key-env", c.Storage.AccessKeyEnv, "the environment variable holding the S3 access key id")
+	fs.StringVar(&c.Storage.SecretKeyEnv, "storage-secret-key-env", c.Storage.SecretKeyEnv, "the environment variable holding the S3 secret key")
+	fs.Var(&prefixList{p: &c.OutboundAllow}, "outbound-allow-range", "CIDR the outbound client may reach although it is loopback, link-local or private, such as an S3 store's (repeatable; default none)")
+}
+
+// storageKind is --storage, which marks the store as named.
+type storageKind struct{ s *Storage }
+
+func (k storageKind) String() string {
+	if k.s == nil {
+		return ""
+	}
+	return k.s.Kind
+}
+
+func (k storageKind) Set(v string) error {
+	k.s.Kind, k.s.Named = v, true
+	return nil
+}
+
+func (k storageKind) Type() string { return "string" }
+
+// BindServe adds `baton serve`'s flags, the stores' included.
 func (c *Config) BindServe(fs *pflag.FlagSet) {
 	c.BindStore(fs)
+	c.BindStorage(fs)
 	fs.StringVar(&c.Listen, "listen", c.Listen, "address to serve on")
 	fs.StringVar(&c.PublicURL, "public-url", c.PublicURL, "the server's own origin (default http://localhost:PORT when listening on loopback)")
 	fs.Var(&prefixList{p: &c.TrustedProxies, explicit: &c.TrustedProxiesExplicit}, "trusted-proxy", "CIDR of a proxy whose forwarding header is believed (repeatable; default loopback, which trusts every local process)")
@@ -214,17 +250,9 @@ func (c *Config) BindServe(fs *pflag.FlagSet) {
 	fs.BoolVar(&c.Demo, "demo", c.Demo, "seed Project A on an empty instance")
 	fs.BoolVar(&c.AllowPlainHTTP, "allow-plain-http", c.AllowPlainHTTP, "serve plain HTTP on a non-loopback address")
 	fs.StringArrayVar(&c.DevOrigins, "dev-origin", c.DevOrigins, "extra loopback origin for the same-origin check (the UI's dev server; repeatable)")
-	fs.StringVar(&c.Storage.Kind, "storage", c.Storage.Kind, "where attachments' bytes are kept: disk (blobs/ in --data) or s3; chosen before the first upload")
-	fs.StringVar(&c.Storage.Endpoint, "storage-endpoint", c.Storage.Endpoint, "the S3-compatible store's address, as https://s3.example.org")
-	fs.StringVar(&c.Storage.Bucket, "storage-bucket", c.Storage.Bucket, "the S3 bucket")
-	fs.StringVar(&c.Storage.Region, "storage-region", c.Storage.Region, "the S3 region (default us-east-1)")
-	fs.BoolVar(&c.Storage.PathStyle, "storage-path-style", c.Storage.PathStyle, "name the bucket in the path rather than the host name")
-	fs.StringVar(&c.Storage.AccessKeyEnv, "storage-access-key-env", c.Storage.AccessKeyEnv, "the environment variable holding the S3 access key id")
-	fs.StringVar(&c.Storage.SecretKeyEnv, "storage-secret-key-env", c.Storage.SecretKeyEnv, "the environment variable holding the S3 secret key")
 	fs.Int64Var(&c.Storage.MinFreeBytes, "storage-min-free-bytes", c.Storage.MinFreeBytes, "the disk store's free-space floor in bytes: an upload that would leave less is refused (-1: none)")
 	fs.StringVar(&c.CLIDir, "cli-dir", c.CLIDir, "a directory of baton CLI builds and their SHA256SUMS, served at /cli/ for agents to download; only the files SHA256SUMS lists (env "+EnvCLIDir+")")
 	fs.IntVar(&c.CLIDownloadRate, "cli-download-rate", c.CLIDownloadRate, "the CLI builds one client address may download from /cli/ an hour, past which it gets 429 rate_limited: 1 to 1000000 (the list and SHA256SUMS are not counted)")
-	fs.Var(&prefixList{p: &c.OutboundAllow}, "outbound-allow-range", "CIDR the outbound client may reach although it is loopback, link-local or private, such as an S3 store's (repeatable; default none)")
 }
 
 // prefixList is a repeatable CIDR flag whose first use replaces the default.
@@ -273,7 +301,7 @@ func (c *Config) Resolve(serve bool) error {
 		return errors.New("--data is required: the data directory")
 	}
 	if !serve {
-		return nil
+		return c.resolveStorage()
 	}
 	switch c.TrustedProxyHeader = strings.ToLower(c.TrustedProxyHeader); c.TrustedProxyHeader {
 	case "":
@@ -319,6 +347,31 @@ func (c *Config) Resolve(serve bool) error {
 		return fmt.Errorf("--public-url %q must be an origin such as https://baton.example.org", c.PublicURL)
 	}
 	c.PublicURL = u.Scheme + "://" + u.Host
+	if err := c.resolveStorage(); err != nil {
+		return err
+	}
+	for _, o := range c.DevOrigins {
+		du, err := url.Parse(o)
+		if err != nil || du.Host == "" || !IsLoopbackHost(du.Hostname()) {
+			return fmt.Errorf("--dev-origin %q must be a loopback origin such as http://localhost:5173", o)
+		}
+	}
+	if c.CLIDir == "" {
+		c.CLIDir = os.Getenv(EnvCLIDir)
+	}
+	if c.CLIDir != "" {
+		if st, err := os.Stat(c.CLIDir); err != nil || !st.IsDir() {
+			return fmt.Errorf("--cli-dir %q must be a directory: the baton CLI builds and their SHA256SUMS", c.CLIDir)
+		}
+		if c.CLIDir, err = filepath.Abs(c.CLIDir); err != nil {
+			return fmt.Errorf("--cli-dir %q: %w", c.CLIDir, err)
+		}
+	}
+	return nil
+}
+
+// resolveStorage checks the flags that name the attachments' store.
+func (c *Config) resolveStorage() error {
 	switch c.Storage.Kind = strings.ToLower(c.Storage.Kind); c.Storage.Kind {
 	case "", StorageDisk:
 		c.Storage.Kind = StorageDisk
@@ -341,23 +394,6 @@ func (c *Config) Resolve(serve bool) error {
 		}
 	default:
 		return fmt.Errorf("--storage %q must be disk or s3", c.Storage.Kind)
-	}
-	for _, o := range c.DevOrigins {
-		du, err := url.Parse(o)
-		if err != nil || du.Host == "" || !IsLoopbackHost(du.Hostname()) {
-			return fmt.Errorf("--dev-origin %q must be a loopback origin such as http://localhost:5173", o)
-		}
-	}
-	if c.CLIDir == "" {
-		c.CLIDir = os.Getenv(EnvCLIDir)
-	}
-	if c.CLIDir != "" {
-		if st, err := os.Stat(c.CLIDir); err != nil || !st.IsDir() {
-			return fmt.Errorf("--cli-dir %q must be a directory: the baton CLI builds and their SHA256SUMS", c.CLIDir)
-		}
-		if c.CLIDir, err = filepath.Abs(c.CLIDir); err != nil {
-			return fmt.Errorf("--cli-dir %q: %w", c.CLIDir, err)
-		}
 	}
 	return nil
 }

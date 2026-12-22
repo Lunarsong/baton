@@ -259,29 +259,52 @@ func docRefsMatch(ctx context.Context, q store.Queryer, names DocNames, unresolv
 	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
 		return err
 	}
+	// Each text's names, and once for each workspace those of all its
+	// documents that do not resolve: whether a name does depends on the
+	// workspace, not on the document citing it.
+	type reading struct {
+		refs []DocRef
+		err  error
+	}
+	read := make([]reading, len(docs))
+	var spaces []int64
+	cites, gone := map[int64][]DocRef{}, map[int64]map[DocRef]bool{}
+	for i, d := range docs {
+		if d.none {
+			continue
+		}
+		r := &read[i]
+		if r.refs, r.err = names(d.text, d.sections, redacted(d.text, d.hash)); r.err != nil {
+			continue
+		}
+		if _, ok := cites[d.ws]; !ok {
+			spaces = append(spaces, d.ws)
+		}
+		cites[d.ws] = append(cites[d.ws], r.refs...)
+	}
+	if unresolved != nil {
+		for _, ws := range spaces {
+			if gone[ws], err = unresolved(ctx, q, ws, cites[ws]); err != nil {
+				return err
+			}
+		}
+	}
 	var bad []string
-	for _, d := range docs {
+	for i, d := range docs {
 		ticket := d.ticket
 		have := index[ticket]
 		delete(index, ticket)
 		if d.none {
 			continue
 		}
-		refs, err := names(d.text, d.sections, redacted(d.text, d.hash))
-		if err != nil {
+		if err := read[i].err; err != nil {
 			bad = append(bad, fmt.Sprintf("%s: %v", ticket, err))
 			continue
 		}
-		var gone map[DocRef]bool
-		if unresolved != nil {
-			if gone, err = unresolved(ctx, q, d.ws, refs); err != nil {
-				return err
-			}
-		}
 		cited := map[DocRef]bool{}
-		for _, r := range refs {
+		for _, r := range read[i].refs {
 			cited[key(r)] = true
-			if !have[key(r)] && r.Kind != "state" && !gone[r] {
+			if !have[key(r)] && r.Kind != "state" && !gone[d.ws][r] {
 				bad = append(bad, fmt.Sprintf("%s: its text cites %s %s in %s, which its index lacks", ticket, r.Kind, r.Name, r.Section))
 			}
 		}

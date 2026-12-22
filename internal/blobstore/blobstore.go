@@ -63,8 +63,8 @@ type Object struct {
 	Modified time.Time
 }
 
-// Lister lists a store's files under a prefix, for the sweep. Both stores
-// implement it.
+// Lister lists a store's files under a prefix, for the sweep and for the
+// check of the stored files. Both stores implement it.
 type Lister interface {
 	List(ctx context.Context, prefix string, fn func(Object) error) error
 }
@@ -185,7 +185,9 @@ func (s spool) remove(key string) error {
 	return fmt.Errorf("%w: %v", ErrUnavailable, err)
 }
 
-// list lists the local files under prefix.
+// list lists the local files under prefix. A walk does not enter a folder
+// that is a symbolic link, so the sweep deletes nothing behind one: what it
+// names may be another server's.
 func (s spool) list(prefix string, fn func(Object) error) error {
 	root := s.dir
 	return filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
@@ -207,8 +209,11 @@ func (s spool) list(prefix string, fn func(Object) error) error {
 			return nil
 		}
 		info, err := d.Info()
-		if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
 			return nil
+		}
+		if err != nil {
+			return err
 		}
 		return fn(Object{Key: key, Size: info.Size(), Modified: info.ModTime()})
 	})
@@ -248,7 +253,7 @@ func ForInstance(dir, kind string, cfg api.S3Config, allow []netip.Prefix) (Stor
 	case "s3":
 		u, err := url.Parse(cfg.Endpoint)
 		if err != nil || u.Hostname() == "" {
-			return nil, fmt.Errorf("storage endpoint %q is not an address", cfg.Endpoint)
+			return nil, fmt.Errorf("storage endpoint %q is not an address", endpointText(cfg.Endpoint))
 		}
 		hosts := []string{u.Hostname()}
 		if !cfg.PathStyle {

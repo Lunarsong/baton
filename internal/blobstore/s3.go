@@ -230,6 +230,7 @@ func (s *s3Store) List(ctx context.Context, prefix string, fn func(Object) error
 			return s.failure(res, "the listing")
 		}
 		var page struct {
+			XMLName  xml.Name `xml:"ListBucketResult"`
 			Contents []struct {
 				Key          string
 				Size         int64
@@ -251,8 +252,11 @@ func (s *s3Store) List(ctx context.Context, prefix string, fn func(Object) error
 				return err
 			}
 		}
-		if !page.IsTruncated || page.NextContinuationToken == "" {
+		if !page.IsTruncated {
 			return nil
+		}
+		if page.NextContinuationToken == "" {
+			return fmt.Errorf("%w: the listing was cut short", ErrUnavailable)
 		}
 		token = page.NextContinuationToken
 	}

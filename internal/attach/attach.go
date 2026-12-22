@@ -28,11 +28,9 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"path/filepath"
 	"sync/atomic"
 	"time"
 
-	"baton/internal/api"
 	"baton/internal/blobstore"
 	"baton/internal/core"
 	"baton/internal/deps"
@@ -113,9 +111,7 @@ func (s *service) provide(d *deps.Deps) {
 	s.rates = newRates()
 	current.Store(&settings{minFree: d.Config.Storage.MinFree(), lease: max(d.Config.WriteTimeout, 15*time.Second) + 15*time.Second,
 		kind: d.Config.Storage.Kind})
-	st, err := blobstore.ForInstance(filepath.Join(d.Config.Data, "blobs"), d.Config.Storage.Kind, api.S3Config{Endpoint: d.Config.Storage.Endpoint,
-		Bucket: d.Config.Storage.Bucket, Region: d.Config.Storage.Region, PathStyle: d.Config.Storage.PathStyle,
-		AccessKeyEnv: d.Config.Storage.AccessKeyEnv, SecretKeyEnv: d.Config.Storage.SecretKeyEnv}, d.Config.OutboundAllow)
+	st, err := openStore(*d, blobsDir(*d))
 	if err != nil {
 		// No store is registered, so app.New refuses to start; the reason
 		// is logged.

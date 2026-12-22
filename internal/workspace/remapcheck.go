@@ -2,7 +2,9 @@ package workspace
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
+	"fmt"
 
 	"baton/internal/store"
 	"baton/internal/workflow"
@@ -82,6 +84,37 @@ func remapsFollowChanges(ctx context.Context, q store.Queryer) error {
 	if err := rows.Err(); err != nil {
 		return err
 	}
+	if len(list) == 0 {
+		return nil
+	}
+	type place struct{ ws, seq int64 }
+	type change struct {
+		at, configVersion int64
+		actor             string
+	}
+	changes := map[place]change{}
+	crows, err := q.QueryContext(ctx, "SELECT workspace_id, seq, at, actor_id, payload FROM event WHERE type = ?", EventConfigChanged)
+	if err != nil {
+		return err
+	}
+	defer crows.Close()
+	for crows.Next() {
+		var at place
+		var c change
+		var payload string
+		if err := crows.Scan(&at.ws, &at.seq, &c.at, &c.actor, &payload); err != nil {
+			return err
+		}
+		var ch struct {
+			ConfigVersion int64 `json:"config_version"`
+		}
+		_ = json.Unmarshal([]byte(payload), &ch)
+		c.configVersion = ch.ConfigVersion
+		changes[at] = c
+	}
+	if err := crows.Err(); err != nil {
+		return err
+	}
 	var p problems
 	for _, r := range list {
 		var pl struct {
@@ -93,19 +126,13 @@ func remapsFollowChanges(ctx context.Context, q store.Queryer) error {
 			p.add("ticket.state_remapped at seq %d (%s) follows no config.changed", r.seq, pl.Key)
 			continue
 		}
-		var at int64
-		var actor, payload string
-		if err := q.QueryRowContext(ctx, "SELECT at, actor_id, payload FROM event WHERE workspace_id = ? AND seq = ?", r.ws, r.changed).
-			Scan(&at, &actor, &payload); err != nil {
-			return err
+		ch, ok := changes[place{r.ws, r.changed}]
+		if !ok {
+			return fmt.Errorf("config.changed at seq %d: %w", r.changed, sql.ErrNoRows)
 		}
-		var ch struct {
-			ConfigVersion int64 `json:"config_version"`
-		}
-		_ = json.Unmarshal([]byte(payload), &ch)
-		if ch.ConfigVersion != pl.ConfigVersion || at != r.at || actor != r.actor {
+		if ch.configVersion != pl.ConfigVersion || ch.at != r.at || ch.actor != r.actor {
 			p.add("ticket.state_remapped at seq %d (%s, config_version %d) does not follow, in its command, the config.changed at seq %d (config_version %d)",
-				r.seq, pl.Key, pl.ConfigVersion, r.changed, ch.ConfigVersion)
+				r.seq, pl.Key, pl.ConfigVersion, r.changed, ch.configVersion)
 		}
 	}
 	return p.err()

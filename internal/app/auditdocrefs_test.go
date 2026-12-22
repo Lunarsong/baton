@@ -44,7 +44,7 @@ func TestAuditDocRefsWithoutServer(t *testing.T) {
 		hook := doc.RefChanges()
 		t.Cleanup(func() { doc.UseRefChanges(hook) })
 		doc.UseRefChanges(nil)
-		r, err := app.AuditVerify(ctx, w.OpenReadOnly(t))
+		r, err := app.AuditVerify(ctx, w.OpenReadOnly(t), w.Config())
 		if err != nil {
 			t.Fatal(err)
 		}
