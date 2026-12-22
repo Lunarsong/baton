@@ -111,7 +111,7 @@ func (s *service) provide(d *deps.Deps) {
 	s.rates = newRates()
 	current.Store(&settings{minFree: d.Config.Storage.MinFree(), lease: max(d.Config.WriteTimeout, 15*time.Second) + 15*time.Second,
 		kind: d.Config.Storage.Kind})
-	st, err := openStore(*d)
+	st, err := openStore(*d, blobsDir(*d))
 	if err != nil {
 		// No store is registered, so app.New refuses to start; the reason
 		// is logged.

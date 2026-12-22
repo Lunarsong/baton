@@ -429,6 +429,24 @@ func TestSweepKeepsUncited(t *testing.T) {
 			t.Errorf("sweep %+v", s)
 		}
 		w.Check(t)
+
+		// A copy of a data directory whose blobs/ is a link has the link, and
+		// so another server's files, some of them of no row here.
+		theirs := filepath.Join(t.TempDir(), "theirs")
+		if err := os.Rename(root, theirs); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(theirs, root); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(orphan, []byte("another server's"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		os.Chtimes(orphan, old, old)
+		w.RunJob(t, attach.JobSweep)
+		if _, err := os.Stat(orphan); err != nil {
+			t.Errorf("the sweep deleted a file behind a link: %v", err)
+		}
 	})
 }
 

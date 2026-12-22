@@ -185,14 +185,11 @@ func (s spool) remove(key string) error {
 	return fmt.Errorf("%w: %v", ErrUnavailable, err)
 }
 
-// list lists the local files under prefix. A walk does not enter a root
-// that is a symbolic link, which the folder may be, so it starts from what
-// the link names.
+// list lists the local files under prefix. A walk does not enter a folder
+// that is a symbolic link, so the sweep deletes nothing behind one: what it
+// names may be another server's.
 func (s spool) list(prefix string, fn func(Object) error) error {
 	root := s.dir
-	if real, err := filepath.EvalSymlinks(root); err == nil {
-		root = real
-	}
 	return filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
 			if errors.Is(err, os.ErrNotExist) {

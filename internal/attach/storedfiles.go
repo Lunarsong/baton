@@ -54,19 +54,28 @@ type StoredFiles struct {
 // blobsDir is the disk store's folder, where an S3 store stages.
 func blobsDir(d deps.Deps) string { return filepath.Join(d.Config.Data, "blobs") }
 
-// openStore opens the store that d's configuration names. It writes
-// nothing.
-func openStore(d deps.Deps) (blobstore.Store, error) {
+// openStore opens the store that d's configuration names, dir its blobsDir.
+// It writes nothing.
+func openStore(d deps.Deps, dir string) (blobstore.Store, error) {
 	s := d.Config.Storage
-	return blobstore.ForInstance(blobsDir(d), s.Kind, api.S3Config{Endpoint: s.Endpoint, Bucket: s.Bucket, Region: s.Region,
+	return blobstore.ForInstance(dir, s.Kind, api.S3Config{Endpoint: s.Endpoint, Bucket: s.Bucket, Region: s.Region,
 		PathStyle: s.PathStyle, AccessKeyEnv: s.AccessKeyEnv, SecretKeyEnv: s.SecretKeyEnv}, d.Config.OutboundAllow)
 }
 
 // FilesOf returns the stored files of a server with d's configuration, the
 // only part of d it reads, for a check run outside one (baton audit
-// verify). It opens their store as the server does.
+// verify). It opens their store as the server does, but lists the disk
+// store's files where its folder leads when that is a link, which a listing
+// does not follow.
 func FilesOf(d deps.Deps) StoredFiles {
-	st, err := openStore(d)
+	dir := blobsDir(d)
+	real, err := filepath.EvalSymlinks(dir)
+	if err == nil {
+		dir = real
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return StoredFiles{Err: err}
+	}
+	st, err := openStore(d, dir)
 	f := StoredFiles{Store: st, Err: err}
 	if !d.Config.Storage.Named && storeKind(st) == "disk" {
 		f.Assumed = blobsDir(d)
