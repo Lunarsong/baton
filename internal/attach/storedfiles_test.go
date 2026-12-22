@@ -167,24 +167,30 @@ func TestStoredFilesFound(t *testing.T) {
 	})
 }
 
-// besides is a store whose nth listing runs a step first, as a server
-// writing beside the check would.
+// besides is a store that runs a step before its nth listing, and another
+// after it, as a server writing beside the check would.
 type besides struct {
 	blobstore.Store
-	n    int
-	step func(n int)
+	n           int
+	step, after func(n int)
 }
 
 func (b *besides) List(ctx context.Context, prefix string, fn func(blobstore.Object) error) error {
 	b.n++
 	b.step(b.n)
+	defer func() {
+		if b.after != nil {
+			b.after(b.n)
+		}
+	}()
 	return b.Store.(blobstore.Lister).List(ctx, prefix, fn)
 }
 
 // TestStoredFilesBesideWrites (guard blob_present_beside): a write that
 // lands between the check's reading of the rows and its listing of the
 // files is no break: a withdrawal and a redaction whose delete jobs ran, an
-// upload of bytes only a withdrawn attachment had, and such an upload in
+// upload of bytes only a withdrawn attachment had, a withdrawal and an
+// upload of the same bytes with a listing between them, and an upload in
 // flight, its bytes promoted and its command not yet run.
 func TestStoredFilesBesideWrites(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
@@ -222,6 +228,21 @@ func TestStoredFilesBesideWrites(t *testing.T) {
 		beside("a withdrawal and its delete job", 1, func() { w.withdraw(pa7, a); w.RunJob(t, attach.JobBlobs) })
 		beside("a redaction and its delete job", 1, func() { w.redact(b); w.RunJob(t, attach.JobBlobs) })
 		beside("an upload of a withdrawn file", 1, func() { a = w.uploaded(w.impl, pa7, "one.log", one) })
+
+		// Both listings miss the file, and the rows read before and after
+		// them have it live, by another attachment.
+		if got := w.stored(&besides{Store: disk, step: func(n int) {
+			if n == 1 {
+				w.withdraw(pa7, a)
+				w.RunJob(t, attach.JobBlobs)
+			}
+		}, after: func(n int) {
+			if n == 2 {
+				a = w.uploaded(w.impl, pa7, "one.log", one)
+			}
+		}}); got != "" {
+			t.Errorf("a withdrawal, its delete job and an upload of the same bytes: %s", got)
+		}
 
 		// The upload's bytes are promoted, and its command waits until the
 		// check has looked three times.
@@ -293,7 +314,8 @@ func TestAuditBesideUploadsAndDeletes(t *testing.T) {
 				w.RunJob(t, attach.JobBlobs)
 			}
 		}()
-		for range 8 {
+		until := time.Now().Add(2 * time.Minute)
+		for n := 0; n < 8 || (uploads.Load() < 8 || deletes.Load() < 8) && time.Now().Before(until); n++ {
 			w.Audit(t)
 		}
 		close(stop)
