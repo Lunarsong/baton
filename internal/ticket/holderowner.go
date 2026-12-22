@@ -25,6 +25,9 @@ var guardItemHolder = guard.Declare("item_holder",
 // claim.HolderOf). Without a claim source, as in a package's tests without
 // the app, no one holds it.
 func Holds(ctx context.Context, q store.Queryer, ws int64, ticketID, actor string) (bool, error) {
+	if actor == "" {
+		return false, nil // no one, whom a read with no clock may ask of
+	}
 	h, err := holderOf(ctx, q, ws, ticketID)
 	return h != "" && h == actor, err
 }
