@@ -17,14 +17,6 @@ func SetRates(actor, workspace int64) func() {
 	return func() { actorRate, workspaceRate = a, w }
 }
 
-// SetLeftWatch sets how long the check of the stored files watches a young
-// file no row needs, for a test, and returns what restores it.
-func SetLeftWatch(d time.Duration) func() {
-	was := leftWatch
-	leftWatch = func() time.Duration { return d }
-	return func() { leftWatch = was }
-}
-
 // GateHeld reports whether a job could take a hash's gate alone within d:
 // false while an upload shares it.
 func GateHeld(ws int64, sha string, d time.Duration) bool {

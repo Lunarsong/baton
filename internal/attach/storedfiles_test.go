@@ -64,7 +64,6 @@ func (w *world) stored(st blobstore.Store) string {
 // row are none.
 func TestStoredFilesFound(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
-		defer attach.SetLeftWatch(300 * time.Millisecond)()
 		w := newWorld(t, eng)
 		pa7 := w.ticket()
 		log, pic, secret, dropped := []byte("a log of the run\n"), pngBytes(t, 900, 300), pngBytes(t, 32, 16), []byte("a log withdrawn\n")
@@ -111,7 +110,7 @@ func TestStoredFilesFound(t *testing.T) {
 			{"a thumbnail removed", small, nil, 0, small + ": a thumbnail made of a live blob is missing or empty" + assumed},
 			{"a thumbnail emptied", large, []byte{}, 0, large + ": a thumbnail made of a live blob is missing or empty" + assumed},
 			{"a redacted file left", w.blobKey(secret), secret, time.Hour, w.blobKey(secret) + ": a redacted blob's bytes are still stored"},
-			{"a redacted file written again just now", w.blobKey(secret), secret, 0, w.blobKey(secret) + ": a redacted blob's bytes are still stored"},
+			{"a redacted file written just now, as an upload in flight writes one", w.blobKey(secret), secret, 0, ""},
 			{"a redacted picture's thumbnail left", blobstore.ThumbKey(ws, sum(secret), 400), pic, time.Hour,
 				blobstore.ThumbKey(ws, sum(secret), 400) + ": a redacted blob's thumbnail is still stored"},
 			{"a withdrawn file left", w.blobKey(dropped), dropped, time.Hour, w.blobKey(dropped) + ": a withdrawn-only blob's bytes are still stored"},
@@ -244,8 +243,8 @@ func TestStoredFilesBesideWrites(t *testing.T) {
 			t.Errorf("a withdrawal, its delete job and an upload of the same bytes: %s", got)
 		}
 
-		// The upload's bytes are promoted, and its command waits until the
-		// check has looked three times.
+		// The upload's bytes are promoted, and its command waits longer than
+		// the check looks.
 		w.withdraw(pa7, a)
 		w.RunJob(t, attach.JobBlobs)
 		run := make(chan struct{})
@@ -256,12 +255,16 @@ func TestStoredFilesBesideWrites(t *testing.T) {
 		form := apitest.UploadForm{IdempotencyKey: w.key("attach")}
 		go func() { done <- w.impl.Upload(pa7, "one.log", one, form) }()
 		<-reached
-		beside("an upload in flight", 3, func() {
-			let()
-			if r := <-done; r.Status != http.StatusCreated {
-				t.Errorf("the upload held: %d %s", r.Status, r.Body)
-			}
-		})
+		if got := w.stored(nil); got != "" {
+			t.Errorf("an upload in flight: %s", got)
+		}
+		let()
+		if r := <-done; r.Status != http.StatusCreated {
+			t.Errorf("the upload held: %d %s", r.Status, r.Body)
+		}
+		if got := w.stored(nil); got != "" {
+			t.Errorf("after an upload in flight: %s", got)
+		}
 	})
 }
 

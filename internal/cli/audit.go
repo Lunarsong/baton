@@ -76,7 +76,8 @@ func newAuditVerify(g *Globals) *cobra.Command {
 that wrote them, in one read-only snapshot. Then check the attachments' files:
 each one an attachment needs is stored, with its size (its content is not read),
 and so are the thumbnails made of it; none is left that a redaction or a
-withdrawal deleted. It writes nothing, and may run beside the server.
+withdrawal deleted, but for one under 10 minutes old, which an upload may have
+just stored. It writes nothing, and may run beside the server.
 
 Give it the --storage flags the server was started with, and the environment
 variables they name; with none, it looks for the files in blobs/ in --data. Files

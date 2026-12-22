@@ -88,17 +88,11 @@ func blobPresent(ctx context.Context, q store.Queryer) error {
 	return StoredFiles{Store: Store()}.Check(ctx, q)
 }
 
-// The times that tell a file left behind from one an upload in flight has
-// promoted before its command commits.
-var (
-	// leftAge is the age past which a file is no upload's in flight: it was
-	// written before its upload was checked.
-	leftAge = 10 * time.Minute
-	// leftWatch is how long a younger one is watched: until its upload's
-	// share of the bytes' gate lapses, and the delete a refused upload
-	// queues had its time (queueUnneeded).
-	leftWatch = func() time.Duration { return currentSettings().lease + 10*time.Second }
-)
+// leftAge is the age past which a file no row needs is left behind. A
+// younger one may be of a write in flight, which stores its files before
+// its command commits, and an import its first picture while the rest still
+// arrive (httpapi's UploadTimeout, two minutes).
+const leftAge = 10 * time.Minute
 
 // Check compares the store with the blobs (slice 4 plan, section 3): a
 // live blob's file is there and of its row's size, and so are its
@@ -112,10 +106,10 @@ var (
 // A server may write beside it. What one look finds is therefore reported
 // only when a second listing and the rows read again after it still say
 // so: a file missing under a blob that some attachment kept live
-// throughout, or a file still stored that no row needs. A young one of
-// those may be an upload in flight, so it is watched until it settles, or
-// is too old to be one. q reads the rows as they stand; over a snapshot
-// the check still holds while nothing writes.
+// throughout, or a file still stored that no row needs. One of those
+// younger than leftAge may be of a write in flight, so it is left to a
+// later run. q reads the rows as they stand; over a snapshot the check
+// still holds while nothing writes.
 func (f StoredFiles) Check(ctx context.Context, q store.Queryer) error {
 	if f.Err != nil {
 		return notChecked("the attachments' store could not be opened: %w", f.Err)
@@ -141,8 +135,7 @@ func (f StoredFiles) Check(ctx context.Context, q store.Queryer) error {
 	if guardPresent.Off() {
 		return nil
 	}
-	first := time.Now()
-	for wait := 250 * time.Millisecond; len(found) > 0 && !guardBeside.Off(); wait = min(2*wait, 5*time.Second) {
+	if len(found) > 0 && !guardBeside.Off() {
 		if stored, err = listStore(ctx, f.Store); err != nil {
 			return notChecked("the attachments' store could not be read: %w", err)
 		}
@@ -150,22 +143,11 @@ func (f StoredFiles) Check(ctx context.Context, q store.Queryer) error {
 		if err != nil {
 			return err
 		}
-		still, unsettled := compare(again, stored), false
+		still := compare(again, stored)
 		for k, b := range found {
-			now, ok := still[k]
-			if !ok || !b.left && !liveThroughout(rows[b.blob], again[b.blob]) {
+			if now, ok := still[k]; !ok || now.left != b.left || !b.left && !liveThroughout(rows[b.blob], again[b.blob]) {
 				delete(found, k)
-				continue
 			}
-			unsettled = unsettled || b.left && time.Since(now.modified) < leftAge && time.Since(first) < leftWatch()
-		}
-		if !unsettled {
-			break
-		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(wait):
 		}
 	}
 	return f.report(found)
@@ -271,13 +253,13 @@ func listStore(ctx context.Context, st blobstore.Store) (map[string]blobstore.Ob
 type disagreement struct {
 	blob blobID
 	what string
-	// left: a file still stored that no row needs, last written at
-	// modified; else one a live blob needs is missing or of another size.
-	left     bool
-	modified time.Time
+	// left: a file still stored that no row needs; else one a live blob
+	// needs is missing or of another size.
+	left bool
 }
 
-// compare returns where the blobs and the store's files disagree, by key.
+// compare returns where the blobs and the store's files disagree, by key,
+// but for a file no row needs that is younger than leftAge.
 func compare(rows map[blobID]blobState, stored map[string]blobstore.Object) map[string]disagreement {
 	out := map[string]disagreement{}
 	for id, b := range rows {
@@ -305,12 +287,12 @@ func compare(rows map[blobID]blobState, stored map[string]blobstore.Object) map[
 			what = "a redacted blob's"
 		}
 		for i, k := range append([]string{key}, thumbs...) {
-			if o, there := stored[k]; there {
+			if o, there := stored[k]; there && (time.Since(o.Modified) >= leftAge || guardBeside.Off()) {
 				part := "bytes are"
 				if i > 0 {
 					part = "thumbnail is"
 				}
-				out[k] = disagreement{blob: id, what: what + " " + part + " still stored", left: true, modified: o.Modified}
+				out[k] = disagreement{blob: id, what: what + " " + part + " still stored", left: true}
 			}
 		}
 	}
