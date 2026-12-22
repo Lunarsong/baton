@@ -246,6 +246,9 @@ chmod 700 "$tmp/work"
 # local_args: the flags every local command takes for this engine and
 # store.
 local_args=(--data "$tmp/data")
+# storage_args: where the attachments' files are, when not in the data
+# directory: the server's flags, which baton audit verify takes too.
+storage_args=()
 
 # ---------------------------------------------------------------------------
 baton="$tmp/baton"
@@ -292,8 +295,9 @@ if [ "$storage" = s3 ]; then
     [ "$(curl -s -o /dev/null -w '%{http_code}' "$s3_url/_keys" 2>/dev/null)" = 200 ] && break
     sleep 0.1
   done
-  serve_args+=(--storage s3 --storage-endpoint "$s3_url" --storage-bucket baton --storage-path-style
+  storage_args=(--storage s3 --storage-endpoint "$s3_url" --storage-bucket baton --storage-path-style
     --storage-access-key-env BATON_DEMO_S3_ACCESS --storage-secret-key-env BATON_DEMO_S3_SECRET --outbound-allow-range 127.0.0.0/8)
+  serve_args+=("${storage_args[@]}")
 fi
 
 # sql QUERY: one value read directly from the database.
@@ -663,7 +667,7 @@ say "four screenshots and a look's picture on PA-8; a picture from PA-9 links PA
 # ---------------------------------------------------------------------------
 step=11
 stop_server
-"$baton" audit verify "${local_args[@]}" --json >"$tmp/audit.json" 2>"$tmp/agent.err" ||
+"$baton" audit verify "${local_args[@]}" ${storage_args[@]+"${storage_args[@]}"} --json >"$tmp/audit.json" 2>"$tmp/agent.err" ||
   fail "baton audit verify: $(cat "$tmp/agent.err") $(jq -c '[(.streams + .checks)[] | select(has("error"))]' "$tmp/audit.json" 2>/dev/null || cat "$tmp/audit.json")"
 say "baton audit verify passes"
 
