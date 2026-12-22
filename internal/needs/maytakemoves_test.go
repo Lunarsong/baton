@@ -235,6 +235,14 @@ func TestMayTakeAsksTheMovesFields(t *testing.T) {
 			key := move(s.create("Gift wrap", body{"type": "arc"}), "to-shape", body{"approval_comment": "Fine."})
 			s.offered(fmt.Sprintf("a Shape this with a comment it requires, agents_may_shape %v", on), key, shaper, !on, !on)
 		}
+		// It then needs no power either.
+		for _, on := range []bool{false, true} {
+			w.editConfig(func(c map[string]any) {
+				c["coordinators"], c["agents_may_shape"] = body{"agents": []string{"shape-coord"}, "powers": body{"other_moves": false}}, on
+				delete(c, "arc_workflow")
+			})
+			s.offered(fmt.Sprintf("a Shape this with other_moves off, agents_may_shape %v", on), move(s.create("Gift wrap", body{"type": "arc"}), "to-shape", nil), shaper, on, on)
+		}
 	})
 }
 

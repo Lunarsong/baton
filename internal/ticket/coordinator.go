@@ -51,16 +51,17 @@ func coordinatorArcEdit(a *core.Actor) bool {
 // needs, as the move's Authorize asks it: edit for an arc's people-only
 // move (coordinatorMoves), and approve for one that approves the arc
 // (approvalForward) or that agents make out of a state the arcs approvers
-// approve (arcMove). Any other move needs none.
-func CoordinatorArcLevel(cfg *workflow.Config, a *core.Actor, typ, from, to string, peopleOnly bool) bool {
+// approve (arcMove). Any other move needs none. own says the people-only
+// move is a's own to make (agentShapes), which needs no power.
+func CoordinatorArcLevel(cfg *workflow.Config, a *core.Actor, typ, from, to string, peopleOnly bool) (held, own bool) {
 	if typ != cfg.ArcType() {
-		return true
+		return true, false
 	}
 	tk := &row{Type: typ, State: from}
 	if peopleOnly && !coordinatorArcEdit(a) {
-		return false
+		return false, false
 	}
-	return arcMoveHeld(cfg.ForType(typ), a, from, false) || peopleOnly && !approvalForward(cfg, tk, to)
+	return arcMoveHeld(cfg.ForType(typ), a, from, false) || peopleOnly && !approvalForward(cfg, tk, to), agentShapes(a, cfg, tk, to)
 }
 
 // approvalForward says an arc's move approves it: it leaves a state the

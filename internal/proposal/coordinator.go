@@ -321,7 +321,7 @@ func coordinatorPassesRoles(c *core.Cmd, r *row) (bool, error) {
 type WorkedOn func(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Config, ticketID, actor string) (bool, error)
 
 // ArcLevel is ticket.CoordinatorArcLevel.
-type ArcLevel func(cfg *workflow.Config, a *core.Actor, typ, from, to string, peopleOnly bool) bool
+type ArcLevel func(cfg *workflow.Config, a *core.Actor, typ, from, to string, peopleOnly bool) (held, own bool)
 
 // CoordinatorOwed is Approve's part of coordinator a's needs.get (design
 // section 5): the open proposals of the workspaces ws that it approves for
@@ -490,8 +490,9 @@ func coordinatorMayDeny(ctx context.Context, q store.Queryer, a *core.Actor, r *
 // (close for a Won't fix or a drop), and a move out of review
 // (review_moves) of a ticket it worked on needs own_work. able, at an
 // approval, are a's connections, nil at a deny: one of them holds the arcs
-// permission the move needs and passes the move's own checks (moveCheck:
-// the claim rule, people-only fields and a weigh-in). An approval's move
+// permission the move needs, has the move's power or makes it as its own
+// (arcLevel), and passes the move's own checks (moveCheck: the claim rule,
+// people-only fields, a weigh-in and confirmations). An approval's move
 // also needs a role its edge names, or pass_roles, and one out of a
 // dropped arc goes only where it was dropped from (restoreRefused). One of
 // arcs' moves (arcs.move) applies those it may, so one it may make is
@@ -538,11 +539,18 @@ func (k *known) makesMove(ctx context.Context, q store.Queryer, a *core.Actor, r
 	wf := cfg.ForType(typ).Workflow
 	power := workflow.EdgePower(wf, state, to)
 	people := peopleOnly(wf, state, to)
-	if people && !core.MayActFor(a, r.WS, *cfg, power) {
+	powered := !people || core.MayActFor(a, r.WS, *cfg, power)
+	if able == nil && !powered {
 		return false, nil
 	}
 	if able != nil {
-		able = slices.DeleteFunc(slices.Clone(able), func(c *core.Actor) bool { return arcLevel == nil || !arcLevel(cfg, c, typ, state, to, people) })
+		able = slices.DeleteFunc(slices.Clone(able), func(c *core.Actor) bool {
+			if arcLevel == nil {
+				return true
+			}
+			held, own := arcLevel(cfg, c, typ, state, to, people)
+			return !held || !powered && !own
+		})
 		if len(able) == 0 {
 			return false, nil
 		}
