@@ -118,7 +118,7 @@ func assignHooks() deps.Module {
 // into proposal.deny (the L2 review rulings): proposal imports no ticket.
 func proposalHooks() deps.Module {
 	return deps.Module{Name: "proposal-hooks", Provide: func(*deps.Deps) {
-		proposal.UseCoordinatorRules(ticket.WorkedOn, ticket.CoordinatorArcLevel, ticket.RestoreRefused, item.Changers)
+		proposal.UseCoordinatorRules(ticket.WorkedOn, ticket.CoordinatorArcLevel, ticket.RestoreRefused, ticket.CoordinatorMoveCheck, item.Changers)
 	}}
 }
 

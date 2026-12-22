@@ -174,13 +174,14 @@ func coordinatorMayApprove(ctx context.Context, q store.Queryer, a *core.Actor, 
 
 // known is what judging proposals reads, each read once: the config in
 // force, a ticket a move is of, whether a restore goes elsewhere, who may
-// change a step, and the roles an agent holds. So one more coordinator
+// make a move, who may change a step, and the roles an agent holds. So one more coordinator
 // costs the same statements however many proposals are open, but for
 // workedOn, which own_work off asks of each move of review.
 type known struct {
 	cfgs     map[int64]*workflow.Config
 	tickets  map[string]*moved
 	restores map[string]bool
+	moves    map[string]func(*core.Actor) bool
 	steps    map[string]func(*core.Actor) bool
 	labels   map[string][]string
 }
@@ -239,8 +240,8 @@ func (k *known) ticket(ctx context.Context, q store.Queryer, ws, number int64) (
 // takes is decides for an operation whose approval an agent may give
 // (offersNoApproval), for one agent acting with one role through any of
 // its connections, as, that may give it (connectionApproves). A move is
-// also one it may make (mayMove) at the level of the arcs permission one
-// of them holds, and a step's change one of a step it owns (changers).
+// also one that one of them may make (mayMove), and a step's change one of
+// a step it owns (changers).
 func (k *known) takes(ctx context.Context, q store.Queryer, as []*core.Actor, r *row) (bool, error) {
 	able := slices.DeleteFunc(slices.Clone(as), func(a *core.Actor) bool { return !connectionApproves(a, r) })
 	if len(able) == 0 || offersNoApproval(r.Operation) {
@@ -252,10 +253,7 @@ func (k *known) takes(ctx context.Context, q store.Queryer, as []*core.Actor, r 
 	}
 	switch r.Operation {
 	case "ticket.transition", arcsMove:
-		return k.mayMove(ctx, q, able[0], r, func(typ, from, to string, peopleOnly bool) bool {
-			cfg := k.cfgs[r.WS] // mayMove has read it
-			return arcLevel != nil && slices.ContainsFunc(able, func(a *core.Actor) bool { return arcLevel(cfg, a, typ, from, to, peopleOnly) })
-		})
+		return k.mayMove(ctx, q, able[0], r, able)
 	case "item.update":
 		_, number, ok := core.SplitTicketKey(r.Params["key"])
 		if !ok || changers == nil {
@@ -447,6 +445,9 @@ func peopleOnly(wf workflow.Workflow, from, to string) bool {
 // RestoreRefused is ticket.RestoreRefused.
 type RestoreRefused func(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Config, typ, state, to string, entered int64) (bool, error)
 
+// MoveCheck is ticket.CoordinatorMoveCheck.
+type MoveCheck func(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Config, ticketID, to string, fields map[string]any) (func(*core.Actor) bool, error)
+
 // Changers is item.Changers: item.update's own owner rule.
 type Changers func(ctx context.Context, q store.Queryer, ws, number int64, id string) (func(*core.Actor) bool, error)
 
@@ -457,14 +458,16 @@ var (
 	workedOn       WorkedOn
 	arcLevel       ArcLevel
 	restoreRefused RestoreRefused
+	moveCheck      MoveCheck
 	changers       Changers
 )
 
 // UseCoordinatorRules registers ticket.WorkedOn, for proposal.deny and
 // what a coordinator is offered, and ticket.CoordinatorArcLevel,
-// ticket.RestoreRefused and item.Changers for the latter.
-func UseCoordinatorRules(w WorkedOn, l ArcLevel, e RestoreRefused, s Changers) {
-	workedOn, arcLevel, restoreRefused, changers = w, l, e, s
+// ticket.RestoreRefused, ticket.CoordinatorMoveCheck and item.Changers for
+// the latter.
+func UseCoordinatorRules(w WorkedOn, l ArcLevel, e RestoreRefused, m MoveCheck, s Changers) {
+	workedOn, arcLevel, restoreRefused, moveCheck, changers = w, l, e, m, s
 }
 
 // coordinatorMayDeny is decides at a deny, which needs what the
@@ -485,22 +488,22 @@ func coordinatorMayDeny(ctx context.Context, q store.Queryer, a *core.Actor, r *
 // deny as the move's own checks allow (the L2 review rulings):
 // a people-only move needs the power workflow.EdgePower names for its edge
 // (close for a Won't fix or a drop), and a move out of review
-// (review_moves) of a ticket it worked on needs own_work. held, at an
-// approval, says a connection of a's holds the arcs permission the move
-// needs; an approval's move also needs a role its edge names, or
-// pass_roles, and one out of a dropped arc goes only where it was dropped
-// from (restoreRefused). One of arcs' moves (arcs.move) applies those it
+// (review_moves) of a ticket it worked on needs own_work. able, at an
+// approval, are a's connections, nil at a deny: one of them holds the arcs
+// permission the move needs and passes the move's own checks (moveCheck:
+// the claim rule, people-only fields and a weigh-in). An approval's move
+// also needs a role its edge names, or pass_roles, and one out of a
+// dropped arc goes only where it was dropped from (restoreRefused). One of arcs' moves (arcs.move) applies those it
 // may, so one it may make is enough. A proposal of no move passes; so does
 // a deny of a move of a ticket no longer there, which no approval makes.
-func (k *known) mayMove(ctx context.Context, q store.Queryer, a *core.Actor, r *row,
-	held func(typ, from, to string, peopleOnly bool) bool) (bool, error) {
+func (k *known) mayMove(ctx context.Context, q store.Queryer, a *core.Actor, r *row, able []*core.Actor) (bool, error) {
 	d, err := decodeStored(r.Operation, r.Body)
 	if err != nil {
 		return false, err
 	}
 	if d.arcs != nil {
 		for _, m := range d.arcs.Moves {
-			if ok, err := k.makesMove(ctx, q, a, r, m.Key, m.To, held); err != nil || ok {
+			if ok, err := k.makesMove(ctx, q, a, r, m.Key, m.To, nil, able); err != nil || ok {
 				return ok, err
 			}
 		}
@@ -509,12 +512,12 @@ func (k *known) mayMove(ctx context.Context, q store.Queryer, a *core.Actor, r *
 	if d.move == nil {
 		return true, nil
 	}
-	return k.makesMove(ctx, q, a, r, r.Params["key"], d.move.To, held)
+	return k.makesMove(ctx, q, a, r, r.Params["key"], d.move.To, d.move.Fields, able)
 }
 
-// makesMove is mayMove for the move of ticket key to to, one of r's.
-func (k *known) makesMove(ctx context.Context, q store.Queryer, a *core.Actor, r *row, key, to string,
-	held func(typ, from, to string, peopleOnly bool) bool) (bool, error) {
+// makesMove is mayMove for the move of ticket key to to, setting fields,
+// one of r's.
+func (k *known) makesMove(ctx context.Context, q store.Queryer, a *core.Actor, r *row, key, to string, fields map[string]any, able []*core.Actor) (bool, error) {
 	prefix, number, ok := core.SplitTicketKey(key)
 	if !ok || prefix != r.WSKey {
 		return true, nil
@@ -524,7 +527,7 @@ func (k *known) makesMove(ctx context.Context, q store.Queryer, a *core.Actor, r
 		return false, err
 	}
 	if t == nil {
-		return held == nil, nil
+		return able == nil, nil
 	}
 	cfg, err := k.config(ctx, q, r.WS)
 	if err != nil {
@@ -534,13 +537,19 @@ func (k *known) makesMove(ctx context.Context, q store.Queryer, a *core.Actor, r
 	wf := cfg.ForType(typ).Workflow
 	power := workflow.EdgePower(wf, state, to)
 	people := peopleOnly(wf, state, to)
-	if people && !core.MayActFor(a, r.WS, *cfg, power) || held != nil && !held(typ, state, to, people) {
+	if people && !core.MayActFor(a, r.WS, *cfg, power) {
 		return false, nil
 	}
-	if roles := edgeRoles(wf, state, to); held != nil && len(roles) > 0 && !slices.Contains(roles, a.Roles[r.WS]) && !core.MayActFor(a, r.WS, *cfg, workflow.PowerPassRoles) {
+	if able != nil {
+		able = slices.DeleteFunc(slices.Clone(able), func(c *core.Actor) bool { return arcLevel == nil || !arcLevel(cfg, c, typ, state, to, people) })
+		if len(able) == 0 {
+			return false, nil
+		}
+	}
+	if roles := edgeRoles(wf, state, to); able != nil && len(roles) > 0 && !slices.Contains(roles, a.Roles[r.WS]) && !core.MayActFor(a, r.WS, *cfg, workflow.PowerPassRoles) {
 		return false, nil
 	}
-	if people && held != nil {
+	if people && able != nil {
 		if restoreRefused == nil {
 			return false, nil
 		}
@@ -548,6 +557,17 @@ func (k *known) makesMove(ctx context.Context, q store.Queryer, a *core.Actor, r
 			return restoreRefused(ctx, q, r.WS, cfg, typ, state, to, t.entered)
 		})
 		if err != nil || elsewhere {
+			return false, err
+		}
+	}
+	if able != nil {
+		if moveCheck == nil {
+			return false, nil
+		}
+		makes, err := once(&k.moves, fmt.Sprint(r.ID, "/", key), func() (func(*core.Actor) bool, error) {
+			return moveCheck(ctx, q, r.WS, cfg, t.id, to, fields)
+		})
+		if err != nil || !slices.ContainsFunc(able, makes) {
 			return false, err
 		}
 	}

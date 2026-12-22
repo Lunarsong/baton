@@ -106,7 +106,7 @@ func TestMayTakeNamesWhoMayAct(t *testing.T) {
 				}
 				for _, c := range agents {
 					key := r.make(r.ws)
-					got, err := needspkg.MayTakeReads(context.Background(), w.Store().R, lead, w.Clock.NowMs())
+					got, err := needspkg.MayTakeReads(core.WithClock(context.Background(), w.Clock), w.Store().R, lead, w.Clock.NowMs())
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -290,7 +290,7 @@ func TestMayTakeNamesWhoMayActByConnection(t *testing.T) {
 		}
 		lead := &core.Actor{ID: w.ActorID(apitest.LeadHandle), Handle: apitest.LeadHandle, Kind: core.KindHuman, Cred: core.CredWebSession}
 		namesAt := func(kind, key string, now int64) []string {
-			got, err := needspkg.MayTakeReads(context.Background(), w.Store().R, lead, now)
+			got, err := needspkg.MayTakeReads(core.WithClock(context.Background(), w.Clock), w.Store().R, lead, now)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -436,7 +436,7 @@ func TestMayTakeNamesArcMoves(t *testing.T) {
 			} {
 				for _, c := range agents {
 					key := r.make()
-					got, err := needspkg.MayTakeReads(context.Background(), w.Store().R, lead, w.Clock.NowMs())
+					got, err := needspkg.MayTakeReads(core.WithClock(context.Background(), w.Clock), w.Store().R, lead, w.Clock.NowMs())
 					if err != nil {
 						t.Fatal(err)
 					}

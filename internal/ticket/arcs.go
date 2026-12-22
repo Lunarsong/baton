@@ -19,15 +19,15 @@ import (
 	"baton/internal/workflow"
 )
 
-// agentShapes says an agent makes an arc's Shape this itself, past the
+// agentShapes says agent a makes an arc's Shape this itself, past the
 // move's human_only guard (BAT-D32, the owner's answer: "We want to allow
 // agents make the moves"): the workspace's agents_may_shape is on, the
 // ticket is an arc moving from idea to to-shape in the arc workflow in
-// force, and the agent's connection holds the arcs permission at edit or
+// force, and a's connection holds the arcs permission at edit or
 // edit and approve, as a person needs edit for it (arcMove). Every other
 // human-only move stays a person's.
-func agentShapes(c *core.Cmd, cfg *workflow.Config, tk *row, to string) bool {
-	if c.Actor.Kind != core.KindAgent || tk.Type != cfg.ArcType() {
+func agentShapes(a *core.Actor, cfg *workflow.Config, tk *row, to string) bool {
+	if a.Kind != core.KindAgent || tk.Type != cfg.ArcType() {
 		return false
 	}
 	if !cfg.AgentsShape() && !guardAgentsShapeSwitch.Off() {
@@ -36,7 +36,7 @@ func agentShapes(c *core.Cmd, cfg *workflow.Config, tk *row, to string) bool {
 	if (tk.State != workflow.ShapeFrom || to != workflow.ShapeTo) && !guardAgentsShapeMoveOnly.Off() {
 		return false
 	}
-	return guardAgentsShapeLevel.Off() || contains(c.Actor.Scopes, registry.Arcs.String()) || contains(c.Actor.Scopes, registry.ArcsApprove.String())
+	return guardAgentsShapeLevel.Off() || contains(a.Scopes, registry.Arcs.String()) || contains(a.Scopes, registry.ArcsApprove.String())
 }
 
 // arcMove refuses an arc's move that the caller's arcs permission does

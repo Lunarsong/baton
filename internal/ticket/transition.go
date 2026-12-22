@@ -287,7 +287,7 @@ func transitionWith(settled *int64, related bool) core.Write[api.TicketTransitio
 				// it (agentShapes).
 				// A coordinator makes it where the move's power is on
 				// (coordinatorMoves).
-				humanOnly := t.res.HumanOnly && !agentShapes(c, &t.sp.Config, t.tk, b.To)
+				humanOnly := t.res.HumanOnly && !agentShapes(c.Actor, &t.sp.Config, t.tk, b.To)
 				t.opened = humanOnly && coordinatorMoves(c, &t.sp.Config, t.tk, b.To)
 				humanOnly = humanOnly && !t.opened
 				// A coordinator's opened move out of a dropped arc goes only

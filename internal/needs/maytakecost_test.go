@@ -71,7 +71,7 @@ func TestMayTakeCost(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer tx.Rollback()
-			got, err := needspkg.MayTakeReads(ctx, counted{tx, stmts}, lead, w.Clock.NowMs())
+			got, err := needspkg.MayTakeReads(core.WithClock(ctx, w.Clock), counted{tx, stmts}, lead, w.Clock.NowMs())
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -153,7 +153,7 @@ func TestMayTakeReadsNoRows(t *testing.T) {
 		all, conns := 0, 0
 		read := func(want map[string]int) (looks, handles int) {
 			n := map[string]int{}
-			got, err := needspkg.MayTakeReads(context.Background(), counted{w.Store().R, n}, lead, w.Clock.NowMs())
+			got, err := needspkg.MayTakeReads(core.WithClock(context.Background(), w.Clock), counted{w.Store().R, n}, lead, w.Clock.NowMs())
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -210,7 +210,7 @@ func TestMayTakeReadsNoRows(t *testing.T) {
 				return 0
 			}
 			c := map[string]int{}
-			got, err := needspkg.MayTakeReads(context.Background(), counted{w.Store().R, c}, lead, w.Clock.NowMs())
+			got, err := needspkg.MayTakeReads(core.WithClock(context.Background(), w.Clock), counted{w.Store().R, c}, lead, w.Clock.NowMs())
 			if err != nil {
 				t.Fatal(err)
 			}
