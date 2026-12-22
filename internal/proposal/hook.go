@@ -173,7 +173,7 @@ func (hook) Consume(c *core.Cmd, spec *registry.Spec, key string, bodyHash []byt
 		}
 		// A coordinator holding none of them passes under pass_roles.
 		if !ok && coord {
-			if ok, err = coordinatorPassesRoles(c.Ctx, c.Q, c.Actor, r, c); err != nil {
+			if ok, err = coordinatorPassesRoles(c, r); err != nil {
 				return nil, err
 			}
 		}

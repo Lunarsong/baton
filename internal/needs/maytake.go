@@ -19,7 +19,7 @@ import (
 // its workspace's coordinator agents (decision.CoordinatorAgents), judged
 // by the read its act's own check makes: decision.CoordinatorTakes,
 // ticket.CoordinatorApproveCheck (read once per approval) and
-// proposal.CoordinatorTakes, as the agent would act with each role it
+// proposal.CoordinatorPending (read once per workspace), as the agent would act with each role it
 // holds through one of its live connections, whose scopes and workspaces
 // limit it (identity.ConnectionActors, read once for them all). An agent
 // with no live connection is on none. An agent's rows get none, nor a
@@ -81,6 +81,7 @@ func mayTake(ctx context.Context, q store.Queryer, a *core.Actor, spaces []space
 				takes[k] = append(takes[k], handle)
 			}
 		}
+		pending := proposal.CoordinatorPending(ws, now)
 		for _, ag := range agents {
 			var as []*core.Actor
 			for _, c := range conns[ag.ID] {
@@ -98,7 +99,7 @@ func mayTake(ctx context.Context, q store.Queryer, a *core.Actor, spaces []space
 				}
 			}
 			if kinds["proposal"] {
-				keys, err := proposal.CoordinatorTakes(ctx, q, as, ws, now, ticket.WorkedOn, ticket.CoordinatorArcLevel)
+				keys, err := pending.CoordinatorTakes(ctx, q, as)
 				if err != nil {
 					return err
 				}

@@ -614,6 +614,25 @@ func owns(c *core.Cmd, owner, ticketID string) (bool, error) {
 	return ticket.OwnsItem(c, owner, ticketID)
 }
 
+// Changers says which agents may change item id of ticket number in
+// workspace ws, as item.update's Authorize judges them (owns), read once
+// for them all. No one may change an item that is not there.
+func Changers(ctx context.Context, q store.Queryer, ws, number int64, id string) (func(*core.Actor) bool, error) {
+	var owner, tk string
+	err := q.QueryRowContext(ctx, `SELECT i.owner, i.ticket_id FROM item i JOIN ticket t ON t.workspace_id = i.workspace_id AND t.id = i.ticket_id
+		WHERE i.workspace_id = ? AND i.id = ? AND t.number = ?`, ws, id, number).Scan(&owner, &tk)
+	if store.IsNoRows(err) {
+		return func(*core.Actor) bool { return false }, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if guardItemOwner.Off() {
+		return func(*core.Actor) bool { return true }, nil
+	}
+	return ticket.ItemOwners(ctx, q, ws, owner, tk)
+}
+
 func ownerText(owner string) string {
 	if owner == "" {
 		return "no one"

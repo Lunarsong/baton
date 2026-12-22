@@ -90,12 +90,26 @@ func coordinatorOpens(cfg *workflow.Config, a *core.Actor, ws int64, tk *row, x 
 	return cfg.PowerOn(workflow.EdgePower(cfg.ForType(tk.Type).Workflow, tk.State, x.To))
 }
 
+// restoresElsewhere is restoreRefusal's rule: back is restoreTo of an arc
+// in state, and a coordinator's opened move goes to some other state, to.
+func restoresElsewhere(back, state, to string) bool {
+	return back != "" && to != back && to != state && !guardRestoreTarget.Off()
+}
+
+// RestoreRefused says restoreRefusal refuses a coordinator's opened move to
+// to of a ticket of type typ, which entered state at event entered, read
+// without a command: a proposal of that move names no coordinator.
+func RestoreRefused(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Config, typ, state, to string, entered int64) (bool, error) {
+	back, err := restoreTo(ctx, q, ws, cfg.ForType(typ), &row{Type: typ, State: state, StateEnteredSeq: entered})
+	return err == nil && restoresElsewhere(back, state, to), err
+}
+
 // restoreRefusal refuses a coordinator's opened move out of an arc's
 // closed state to any state but restoreTo (guard restore_target): a
 // restore from Idea straight to Building would skip the plan's approval.
 // A person's move out keeps every edge. Nil for any other move.
 func restoreRefusal(c *core.Cmd, t *target, to string) *problem.Problem {
-	if t.restoreTo == "" || to == t.restoreTo || to == t.tk.State || guardRestoreTarget.Off() {
+	if !restoresElsewhere(t.restoreTo, t.tk.State, to) {
 		return nil
 	}
 	cfg, key := &t.sp.Config, t.tk.key(c.WSKey)

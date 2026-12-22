@@ -1066,7 +1066,7 @@ func coordinatorRows(ctx context.Context, q store.Queryer, a *core.Actor, p api.
 	if err != nil {
 		return nil, err
 	}
-	approve, err := proposal.CoordinatorOwed(ctx, q, a, p.Workspaces, now, ticket.WorkedOn, ticket.CoordinatorArcLevel)
+	approve, err := proposal.CoordinatorOwed(ctx, q, a, p.Workspaces, now)
 	if err != nil {
 		return nil, err
 	}

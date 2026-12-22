@@ -121,7 +121,12 @@ func TestMayTakeNamesWhoMayAct(t *testing.T) {
 					if has {
 						named++
 					}
-					if a := r.act(c, key); has != (a.Status < 300) {
+					may := r.kind == "proposal" && mayApprove(c, key)
+					a := r.act(c, key)
+					if r.kind == "proposal" && may != (a.Status < 300) {
+						t.Errorf("powers %s, %s, %s: may_approve %v to %s, whose act answers %d %.120s", set, r.what, key, may, c.Handle, a.Status, a.Body)
+					}
+					if has != (a.Status < 300) {
 						t.Errorf("powers %s, %s, %s: may_take %v, but %s's act answers %d %s", set, r.what, key, names, c.Handle, a.Status, a.Body)
 					}
 				}
@@ -134,7 +139,10 @@ func TestMayTakeNamesWhoMayAct(t *testing.T) {
 }
 
 // TestMayTakeNamesWhoMayActByConnection: may_take names a coordinator
-// exactly when an act through one of its connections passes. Every agent
+// exactly when an act through one of its connections passes for people.
+// With proposals off, which no row here turns off, an agent at edit and
+// approve may still approve a document's edit as itself, and is
+// deliberately not named: may_take is of coordinators. Every agent
 // here is named by handle with the powers at their defaults, so its
 // connections alone tell them apart: one that only reads, or lacks the
 // scope the act needs; one revoked, never enrolled, expired or not listing
@@ -264,6 +272,14 @@ func TestMayTakeNamesWhoMayActByConnection(t *testing.T) {
 					WantSuccess(t).JSON(t, &it)
 				return s.suggest(w.coord, "item.update", map[string]string{"key": key, "id": it.Item.ID}, body{"expected_version": 1, "fields": body{"text": "Shoppers see it on the page"}})
 			}, approve, []string{"approve-coord", "arcs-coord", "full-coord", "halves-coord", "levels-coord", "new-coord", "nodec-coord", "pair-coord"}},
+			{"a change of a step impl-1 owns", "proposal", func(*apitest.Client) string {
+				key := arc()
+				var it api.ItemAddOut
+				w.lead.Call("item.add", apitest.P{"key": key}, body{"idempotency_key": w.key("step"), "text": "Shoppers see the balance", "done_when": "A shopper sees it",
+					"owner": w.impl.Handle}).
+					WantSuccess(t).JSON(t, &it)
+				return s.suggest(w.coord, "item.update", map[string]string{"key": key, "id": it.Item.ID}, body{"expected_version": 1, "fields": body{"text": "Shoppers see it on the page"}})
+			}, approve, nil},
 			{"an arc's plan approval", "proposal", func(by *apitest.Client) string {
 				if !slices.Contains(few, by.Handle) {
 					return "" // each plan holds one of the six claims there may be
@@ -295,7 +311,11 @@ func TestMayTakeNamesWhoMayActByConnection(t *testing.T) {
 				has, passed := slices.Contains(names, h), false
 				var last *apitest.Response
 				for _, c := range agents[h] {
-					if last = r.act(c, key); last.Status < 300 {
+					may := r.kind == "proposal" && mayApprove(c, key)
+					if last = r.act(c, key); r.kind == "proposal" && may != (last.Status < 300) {
+						t.Errorf("%s, %s: may_approve %v to %s on %s, whose act answers %d %.120s", r.what, key, may, h, c.HostLabel, last.Status, last.Body)
+					}
+					if last.Status < 300 {
 						passed = true
 						break
 					}
@@ -357,4 +377,98 @@ func TestMayTakeNamesWhoMayActByConnection(t *testing.T) {
 			}
 		}
 	})
+}
+
+// TestMayTakeNamesArcMoves: an arc's move names a coordinator, in
+// may_take, in its own Approve rows and in may_approve, exactly when its
+// approval passes: along an edge with allowed_roles, alone and among
+// arcs.move's, and out of a dropped arc, which a coordinator restores only
+// to where it was dropped from (restore_to).
+func TestMayTakeNamesArcMoves(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
+		w := newWorld(t, eng)
+		s := &soak{world: w, t: t}
+		scopes := apitest.WithScopes("read", "write", "decide", "propose", "arcs")
+		// lead reads a role's move only while it holds the role.
+		w.lead.Call("member.update", apitest.P{"ws": apitest.PA, "handle": apitest.LeadHandle}, body{"idempotency_key": w.key("role"),
+			"expected_version": s.member(apitest.LeadHandle), "roles": []string{"owner", "dispatcher"}}).WantStatus(t, http.StatusOK)
+		agents := []*apitest.Client{w.Agent("arcs-coord", "box-e", "planner", scopes), w.Agent("disp-coord", "box-d", "dispatcher", scopes)}
+		arcs := workflow.ArcWorkflowSeed()
+		for i, tr := range arcs.Transitions {
+			if tr.To == "to-shape" && slices.Contains(tr.From, "idea") {
+				arcs.Transitions[i].Guards.AllowedRoles = []string{"dispatcher"}
+			}
+		}
+		lead := &core.Actor{ID: w.ActorID(apitest.LeadHandle), Handle: apitest.LeadHandle, Kind: core.KindHuman, Cred: core.CredWebSession}
+		move := func(to string, dropped bool) string {
+			key := s.create("Gift wrap", body{"type": "arc"})
+			if dropped {
+				s.try(w.lead, key, "dropped", body{"reason": "No budget."}).WantStatus(t, http.StatusOK)
+			}
+			return s.suggest(w.coord, "ticket.transition", map[string]string{"key": key}, body{"to": to, "reason": "It has a budget.", "expected_version": s.version(key)})
+		}
+		moves := func(to string, dropped bool) string {
+			key := s.create("Gift wrap", body{"type": "arc"})
+			if dropped {
+				s.try(w.lead, key, "dropped", body{"reason": "No budget."}).WantStatus(t, http.StatusOK)
+			}
+			return s.suggest(w.coord, "arcs.move", nil, body{"moves": []body{{"key": key, "to": to, "reason": "It has a budget.", "expected_version": s.version(key)}}})
+		}
+		both := []string{"arcs-coord", "disp-coord"}
+		for _, pass := range []bool{false, true} {
+			w.editConfig(func(c map[string]any) {
+				c["coordinators"], c["arc_workflow"] = body{"agents": both, "powers": body{"pass_roles": pass}}, arcs
+			})
+			byRole := []string{"disp-coord"}
+			if pass {
+				byRole = both
+			}
+			for _, r := range []struct {
+				what  string
+				make  func() string
+				named []string
+			}{
+				{"a move along a role's edge", func() string { return move("to-shape", false) }, byRole},
+				{"arcs.move along a role's edge", func() string { return moves("to-shape", false) }, byRole},
+				{"a restore to restore_to", func() string { return move("idea", true) }, both},
+				{"a restore elsewhere", func() string { return move("to-shape", true) }, nil},
+				{"arcs.move's restore elsewhere", func() string { return moves("to-shape", true) }, nil},
+			} {
+				for _, c := range agents {
+					key := r.make()
+					got, err := needspkg.MayTakeReads(context.Background(), w.Store().R, lead, w.Clock.NowMs())
+					if err != nil {
+						t.Fatal(err)
+					}
+					names, ok := got.Names["proposal/"+key]
+					if !ok {
+						t.Fatalf("lead has no row for %s, %s", key, r.what)
+					}
+					want := slices.Contains(r.named, c.Handle)
+					var own api.NeedsGetOut
+					c.Call("needs.get", apitest.P{"section": "approve", "limit": "50"}, nil).WantStatus(t, http.StatusOK).JSON(t, &own)
+					row := slices.ContainsFunc(own.Sections, func(sec api.NeedsSection) bool {
+						return slices.ContainsFunc(sec.Rows, func(o api.OwedRow) bool { return o.Object == key })
+					})
+					may := mayApprove(c, key)
+					a := s.approve(c, key, nil)
+					if has := slices.Contains(names, c.Handle); has != want || row != want || may != want || (a.Status < 300) != want {
+						t.Errorf("pass_roles %v, %s, %s: may_take %v, its own row %v, may_approve %v, and its act answers %d %.200s; want %v", pass, r.what, c.Handle, names, row, may, a.Status, a.Body, want)
+					}
+				}
+			}
+		}
+	})
+}
+
+// mayApprove is may_approve on proposal key as c reads it; false where c
+// can't read it.
+func mayApprove(c *apitest.Client, key string) bool {
+	r := c.Call("proposal.get", apitest.P{"key": key}, nil)
+	var got struct {
+		Proposal struct {
+			MayApprove bool `json:"may_approve"`
+		} `json:"proposal"`
+	}
+	return r.Status == http.StatusOK && json.Unmarshal(r.Body, &got) == nil && got.Proposal.MayApprove
 }
