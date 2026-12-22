@@ -123,7 +123,7 @@ func TestApprovedLineNamesItsObject(t *testing.T) {
 			return key
 		}
 		scopes := approved("connection.update", w.proposed(w.coord, apitest.PA, "connection.update",
-			map[string]string{"handle": "till-1", "id": till.ConnectionID}, body{"expected_version": 1, "scopes": []string{"read", "write"}}))
+			map[string]string{"handle": "till-1", "id": till.ConnectionID}, body{"expected_version": w.connVersion(till.ConnectionID), "scopes": []string{"read", "write"}}))
 		edit := func(key string, activate bool) string {
 			t.Helper()
 			return approved("template.edit", w.proposed(w.coord, apitest.PA, "template.edit", map[string]string{"key": key},

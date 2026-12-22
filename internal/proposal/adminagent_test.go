@@ -22,7 +22,7 @@ func (w *coordWorld) giveAdmin(by *apitest.Client, handle string) *apitest.Respo
 }
 
 // connVersion reads connection id's version as lead.
-func (w *coordWorld) connVersion(id string) int64 {
+func (w *world) connVersion(id string) int64 {
 	w.t.Helper()
 	var cg api.ConnectionGetOut
 	w.lead.Call("connection.get", apitest.P{"id": id}, nil).WantStatus(w.t, http.StatusOK).JSON(w.t, &cg)
