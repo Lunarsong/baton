@@ -22,6 +22,12 @@ import (
 // when c's approval of it passes (want).
 func (s *soak) offered(what, key string, c *apitest.Client, names, want bool) {
 	s.t.Helper()
+	s.offeredWith(what, key, c, names, want, nil)
+}
+
+// offeredWith is offered where edit makes the approval's confirmation.
+func (s *soak) offeredWith(what, key string, c *apitest.Client, names, want bool, edit func(body)) {
+	s.t.Helper()
 	lead := &core.Actor{ID: s.ActorID(apitest.LeadHandle), Handle: apitest.LeadHandle, Kind: core.KindHuman, Cred: core.CredWebSession}
 	got, err := needspkg.MayTakeReads(core.WithClock(context.Background(), s.Clock), s.Store().R, lead, s.Clock.NowMs())
 	if err != nil {
@@ -37,7 +43,7 @@ func (s *soak) offered(what, key string, c *apitest.Client, names, want bool) {
 		return slices.ContainsFunc(sec.Rows, func(o api.OwedRow) bool { return o.Object == key })
 	})
 	may := mayApprove(c, key)
-	a := s.approve(c, key, nil)
+	a := s.approve(c, key, edit)
 	if slices.Contains(named, c.Handle) != names || row != want || may != want || (a.Status < 300) != want {
 		s.t.Errorf("%s, %s: may_take %v, its own row %v, may_approve %v, and its act answers %d %.260s; want named %v, passing %v",
 			what, c.Handle, named, row, may, a.Status, a.Body, names, want)
@@ -271,6 +277,89 @@ func TestMayTakeAsksTheMovesWeighIn(t *testing.T) {
 				what = "a send back, the planners asked only to weigh in"
 			}
 			s.offered(what, p, r.c, r.want, r.want)
+		}
+	})
+}
+
+// guard sets the guards of PA's edge from from to to, beside human_only.
+func (s *soak) guard(c map[string]any, from, to string, guards body) {
+	s.t.Helper()
+	for _, x := range c["workflow"].(map[string]any)["transitions"].([]any) {
+		if e := x.(map[string]any); e["to"] == to && slices.Contains(e["from"].([]any), any(from)) {
+			g := body{"human_only": true}
+			for k, v := range guards {
+				g[k] = v
+			}
+			e["guards"] = g
+			return
+		}
+	}
+	s.t.Fatalf("no edge from %s to %s", from, to)
+}
+
+// TestMayTakeAsksTheMovesConfirmations: a move's proposal that needs a
+// confirmation now, past an open wait or into a full column, is offered to
+// a coordinator only while the power for it is on, as a person confirms it
+// and a coordinator without the power is refused; with nothing to confirm,
+// whatever the powers. An agent holding Admin confirms past each.
+func TestMayTakeAsksTheMovesConfirmations(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
+		w := newWorld(t, eng)
+		s := &soak{world: w, t: t}
+		scopes := apitest.WithScopes("read", "write", "decide", "propose")
+		lc, ops := w.Agent("lead-coord", "box-c", "planner", scopes), w.Agent("ops-bot", "box-o", "builder", scopes)
+		w.lead.Call("member.update", apitest.P{"ws": apitest.PA, "handle": "ops-bot"},
+			body{"idempotency_key": w.key("admin"), "expected_version": s.member("ops-bot"), "access": "admin"}).WantStatus(t, http.StatusOK)
+		wontFix := func(waits bool) func() string {
+			return func() string {
+				key := w.ticket(apitest.PA, "Old coupon banner")
+				w.move(w.lead, key, "ready", nil)
+				p := s.propose(w.coord, key)
+				if waits {
+					w.lead.Call("wait.add", apitest.P{"key": key}, body{"kind": "actor", "target": "pat", "reason": "Pat's sign-off."}).WantSuccess(t)
+				}
+				return p
+			}
+		}
+		reopen := func() string {
+			key := w.ticket(apitest.PA, "Old coupon banner")
+			w.move(w.lead, key, "wont-fix", body{"fields": body{"wont_fix_reason": "A duplicate."}})
+			return s.suggest(w.coord, "ticket.transition", map[string]string{"key": key}, body{"to": "ready", "reason": "Needed.", "expected_version": s.version(key)})
+		}
+		pastWait, intoFull := func(b body) { b["confirm_open_waits"] = true }, func(b body) { b["confirm_wip"] = true }
+		for _, r := range []struct {
+			what   string
+			powers body
+			wip    int
+			make   func() string
+			edit   func(body)
+			want   bool
+		}{
+			{"a Won't fix past an open wait, pass_waits off", body{"pass_waits": false}, 0, wontFix(true), pastWait, false},
+			{"a Won't fix past an open wait, only pass_waits on", body{"pass_wip": false, "pass_review": false}, 0, wontFix(true), pastWait, true},
+			{"a Won't fix with no wait open, pass_waits off", body{"pass_waits": false}, 0, wontFix(false), nil, true},
+			{"a reopen into a full column, pass_wip off", body{"pass_wip": false}, 1, reopen, intoFull, false},
+			{"a reopen into a full column, only pass_wip on", body{"pass_waits": false, "pass_review": false}, 1, reopen, intoFull, true},
+			{"a reopen into a column with room, pass_wip off", body{"pass_wip": false}, 90, reopen, nil, true},
+		} {
+			w.editConfig(func(c map[string]any) {
+				c["coordinators"] = body{"agents": []string{"lead-coord"}, "powers": r.powers}
+				delete(c, "columns")
+				if r.wip > 0 {
+					c["columns"] = body{"ready": body{"wip": r.wip}}
+				}
+				s.guard(c, "ready", "wont-fix", body{"no_open_waits": []string{"actor"}})
+			})
+			if r.wip == 1 {
+				w.lead.Call("ticket.transition", apitest.P{"key": w.ticket(apitest.PA, "Gift cards")}, body{"to": "ready", "expected_version": 1, "confirm_wip": true}).
+					WantStatus(t, http.StatusOK)
+			}
+			key := r.make()
+			s.offeredWith(r.what, key, lc, r.want, r.want, r.edit)
+			if !r.want {
+				s.approve(w.lead, key, r.edit).WantStatus(t, http.StatusOK)
+			}
+			s.offeredWith(r.what, r.make(), ops, false, true, r.edit)
 		}
 	})
 }

@@ -19,7 +19,8 @@ import (
 //   - the claim rule lets it (claimLets);
 //   - it may set each people-only field the move changes (coordinatorField);
 //   - the ticket's approval, where the move is along one of its approving
-//     edges, asks it more than to weigh in (ApprovalWeighIn).
+//     edges, asks it more than to weigh in (ApprovalWeighIn);
+//   - each confirmation the move needs now has its power (confirmsNow).
 //
 // cfg is the workspace's stored config, which it leaves as it is.
 func CoordinatorMoveCheck(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Config, ticketID, to string, fields map[string]any) (func(*core.Actor) bool, error) {
@@ -59,9 +60,14 @@ func CoordinatorMoveCheck(ctx context.Context, q store.Queryer, ws int64, cfg *w
 			return nil, err
 		}
 	}
+	needs, err := confirmsNow(ctx, q, sp, tk, to)
+	if err != nil {
+		return nil, err
+	}
 	return func(a *core.Actor) bool {
-		o := opened(a)
+		o, passes := opened(a), passesFor(a, ws, own)
 		return lets(a, o) && !slices.Contains(weighIn, a.ID) &&
+			!slices.ContainsFunc(needs, func(p string) bool { return !slices.Contains(passes, p) }) &&
 			!slices.ContainsFunc(floor, func(name string) bool { return !coordinatorField(own, tk, to, name, o) })
 	}, nil
 }
@@ -98,4 +104,30 @@ func claimLets(ctx context.Context, q store.Queryer, sp *space, tk *row, to stri
 	return func(_ *core.Actor, opened bool) bool {
 		return !needs || openedUnclaimed(&target{sp: sp, tk: tk, opened: opened})
 	}, nil
+}
+
+// confirmsNow are the powers a coordinator's move of tk to to needs now,
+// as ApproveCheck's needs are an approve's: pass_waits past open waits that
+// stop it, pass_wip into a column at its limit. A power that is on is
+// every coordinator's, so what it passes is not read.
+func confirmsNow(ctx context.Context, q store.Queryer, sp *space, tk *row, to string) (needs []string, err error) {
+	cfg, f := &sp.Config, workflow.Facts{}
+	if w := Waits(); w != nil && !cfg.PowerOn(workflow.PowerPassWaits) {
+		if f.OpenWaits, err = w.Open(ctx, q, sp.ID, tk.ID); err != nil {
+			return nil, err
+		}
+	}
+	if cfg.Columns[to].WIP > 0 && !cfg.PowerOn(workflow.PowerPassWIP) {
+		if f.InState, err = inState(ctx, q, sp.ID, cfg); err != nil {
+			return nil, err
+		}
+	}
+	res := workflow.Evaluate(*cfg, evalTicket(sp.Key, tk), workflow.Move{To: to}, workflow.Mover{Kind: core.KindAgent}, f)
+	if len(res.Blocked) > 0 {
+		needs = append(needs, workflow.PowerPassWaits)
+	}
+	if res.WIP != nil {
+		needs = append(needs, workflow.PowerPassWIP)
+	}
+	return needs, nil
 }
