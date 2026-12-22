@@ -214,14 +214,14 @@ func (w *coordWorld) approves(c *apitest.Client, key string) bool {
 // coordinator's Approve lists the proposals it may approve for people,
 // counted for it: none while no coordinator is named or proposals is
 // off; with own_work off, neither its own proposal nor a proposal to
-// send back a ticket it held since the ticket last entered a ready state.
+// send back a ticket it holds.
 func TestCoordinatorNeedsApprove(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := newCoordWorld(t, engine)
 		a := w.proposed(w.coord, apitest.PA, "ticket.transition", map[string]string{"key": w.tk}, wontFix(1))
 		own := w.proposed(w.lc, apitest.PA, "ticket.transition", map[string]string{"key": w.tk}, wontFix(1))
-		// A ticket lead-coord held, then sent back along a people-only edge
-		// (review_moves): the send back is its own work.
+		// A ticket lead-coord holds, sent back along a people-only edge
+		// (review_moves): the send back is its own work, and needs its claim.
 		cfg, v := w.config(apitest.PA)
 		wf := cfg["workflow"].(map[string]any)
 		wf["transitions"] = append(wf["transitions"].([]any), body{"from": []any{"in-progress"}, "to": "backlog", "guards": body{"human_only": true}})
@@ -236,7 +236,6 @@ func TestCoordinatorNeedsApprove(t *testing.T) {
 		}
 		state("ready")
 		w.lc.Call("claim.take", apitest.P{"key": held}, body{}).WantSuccess(t)
-		w.lc.Call("claim.release", apitest.P{"key": held}, body{}).WantSuccess(t)
 		state("in-progress")
 		var tk api.TicketGetOut
 		w.lead.Call("ticket.get", apitest.P{"key": held}, nil).WantStatus(t, http.StatusOK).JSON(t, &tk)

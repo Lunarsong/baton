@@ -174,9 +174,9 @@ func coordinatorMayApprove(ctx context.Context, q store.Queryer, a *core.Actor, 
 
 // known is what judging proposals reads, each read once: the config in
 // force, a ticket a move is of, whether a restore goes elsewhere, who may
-// make a move, who may change a step, and the roles an agent holds. So one more coordinator
-// costs the same statements however many proposals are open, but for
-// workedOn, which own_work off asks of each move of review.
+// make a move, who may change a step, and the roles an agent holds. So one
+// more coordinator costs the same statements however many proposals are
+// open, but for workedOn, which own_work off asks of each move of review.
 type known struct {
 	cfgs     map[int64]*workflow.Config
 	tickets  map[string]*moved
@@ -493,9 +493,10 @@ func coordinatorMayDeny(ctx context.Context, q store.Queryer, a *core.Actor, r *
 // permission the move needs and passes the move's own checks (moveCheck:
 // the claim rule, people-only fields and a weigh-in). An approval's move
 // also needs a role its edge names, or pass_roles, and one out of a
-// dropped arc goes only where it was dropped from (restoreRefused). One of arcs' moves (arcs.move) applies those it
-// may, so one it may make is enough. A proposal of no move passes; so does
-// a deny of a move of a ticket no longer there, which no approval makes.
+// dropped arc goes only where it was dropped from (restoreRefused). One of
+// arcs' moves (arcs.move) applies those it may, so one it may make is
+// enough. A proposal of no move passes; so does a deny of a move of a
+// ticket no longer there, which no approval makes.
 func (k *known) mayMove(ctx context.Context, q store.Queryer, a *core.Actor, r *row, able []*core.Actor) (bool, error) {
 	d, err := decodeStored(r.Operation, r.Body)
 	if err != nil {
