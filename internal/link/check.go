@@ -28,7 +28,7 @@ func Checks() []check.Check {
 			 WHERE l.workspace_id = e.workspace_id AND l.id = e.object_id)`),
 		check.CountZero("a link without exactly one link.added", CheckGroup,
 			`SELECT COUNT(*) FROM link l WHERE (SELECT COUNT(*) FROM event e WHERE e.workspace_id = l.workspace_id
-			 AND e.object_id = l.id AND e.type = 'link.added') <> 1`),
+			 AND e.object_id = l.id AND e.type || '' = 'link.added') <> 1`),
 		{Name: "a link row that its events do not rebuild", Group: CheckGroup, Run: Replay},
 		{Name: "a cycle of supersedes and duplicates links, or of parents (I21)", Group: CheckGroup, Run: noCycles},
 	}

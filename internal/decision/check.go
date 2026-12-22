@@ -28,7 +28,7 @@ func Checks() []check.Check {
 	return []check.Check{
 		check.CountZero("a decision without exactly one decision.raised or decision.recorded", CheckGroup,
 			`SELECT COUNT(*) FROM decision d WHERE (SELECT COUNT(*) FROM event e WHERE e.workspace_id = d.workspace_id
-			 AND e.object_id = d.id AND e.type IN ('decision.raised', 'decision.recorded')) <> 1`),
+			 AND e.object_id = d.id AND e.type || '' IN ('decision.raised', 'decision.recorded')) <> 1`),
 		check.CountZero("a decision event naming no decision of its workspace", CheckGroup,
 			`SELECT COUNT(*) FROM event e WHERE e.object_type = 'decision' AND NOT EXISTS (SELECT 1 FROM decision d
 			 WHERE d.workspace_id = e.workspace_id AND d.id = e.object_id)`),

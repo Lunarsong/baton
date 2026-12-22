@@ -87,15 +87,32 @@ func (v *Verifier) Verify(ctx context.Context, q store.Queryer, stream int64) er
 	if err != nil {
 		return err
 	}
-	evs, err := store.ScanEvents(rows)
-	if err != nil {
-		return err
+	defer rows.Close()
+	// The events are read one at a time, so a stream of any length takes
+	// the memory of one. Only an incremental call, whose redactions may
+	// name events an earlier call verified, reads the rest whole before it
+	// looks one up: a transaction has one connection, which open rows hold.
+	var rest []store.Event
+	read := func(e *store.Event) (bool, error) {
+		if len(rest) > 0 {
+			*e, rest = rest[0], rest[1:]
+			return true, nil
+		}
+		if !rows.Next() {
+			return false, rows.Err()
+		}
+		return true, store.ScanEvent(rows, e)
 	}
 	// Redacted events not yet named by a later redaction.applied event:
 	// sequence number to the payload hash the event keeps.
 	unnamed := map[int64]string{}
-	for i := range evs {
-		e := &evs[i]
+	for {
+		e := &store.Event{}
+		if ok, err := read(e); err != nil {
+			return err
+		} else if !ok {
+			break
+		}
 		switch {
 		case e.Seq != prev.Seq+1:
 			return fmt.Errorf("stream %d: gap: seq %d follows %d", stream, e.Seq, prev.Seq)
@@ -118,6 +135,11 @@ func (v *Verifier) Verify(ctx context.Context, q store.Queryer, stream int64) er
 			unnamed[e.Seq] = e.PayloadHash
 		}
 		if e.Type == RedactionApplied && e.Redacted == 0 {
+			if v.last[stream].Seq > 0 && len(rest) == 0 {
+				if rest, err = store.ScanEvents(rows); err != nil {
+					return err
+				}
+			}
 			if err := nameRedactions(ctx, q, e, unnamed, v.last[stream].Seq); err != nil {
 				return fmt.Errorf("stream %d seq %d: %w", stream, e.Seq, err)
 			}
@@ -200,7 +222,7 @@ func nameRedactions(ctx context.Context, q store.Queryer, e *store.Event, unname
 	}
 	for _, r := range p.Events {
 		hash, ok := unnamed[r.Seq]
-		if !ok && r.Seq <= verified {
+		if !ok && verified > 0 && r.Seq <= verified {
 			var redacted int64
 			err := q.QueryRowContext(ctx, "SELECT redacted, payload_hash FROM event WHERE workspace_id = ? AND seq = ?", e.WS, r.Seq).
 				Scan(&redacted, &hash)
@@ -216,18 +238,20 @@ func nameRedactions(ctx context.Context, q store.Queryer, e *store.Event, unname
 
 // actorCopies checks every event's actor columns against its JSON.
 func actorCopies(ctx context.Context, q store.Queryer) error {
-	rows, err := q.QueryContext(ctx, "SELECT "+store.EventColumns+" FROM event ORDER BY workspace_id, seq")
+	rows, err := q.QueryContext(ctx, `SELECT workspace_id, seq, actor, actor_id, actor_kind, actor_session_id, actor_connection_id
+		FROM event ORDER BY workspace_id, seq`)
 	if err != nil {
 		return err
 	}
-	evs, err := store.ScanEvents(rows)
-	if err != nil {
-		return err
-	}
-	for i := range evs {
-		if err := actorAgrees(&evs[i]); err != nil {
-			return fmt.Errorf("stream %d seq %d: %w", evs[i].WS, evs[i].Seq, err)
+	defer rows.Close()
+	for rows.Next() {
+		var e store.Event
+		if err := rows.Scan(&e.WS, &e.Seq, &e.Actor, &e.ActorID, &e.ActorKind, &e.ActorSessionID, &e.ActorConnectionID); err != nil {
+			return err
+		}
+		if err := actorAgrees(&e); err != nil {
+			return fmt.Errorf("stream %d seq %d: %w", e.WS, e.Seq, err)
 		}
 	}
-	return nil
+	return rows.Err()
 }

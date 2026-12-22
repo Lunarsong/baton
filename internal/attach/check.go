@@ -40,7 +40,7 @@ func Checks() []check.Check {
 			 WHERE a.workspace_id = e.workspace_id AND a.id = e.object_id)`),
 		check.CountZero("an attachment without exactly one attachment.uploaded", CheckGroup,
 			`SELECT COUNT(*) FROM attachment a WHERE a.created_seq > 0 AND (SELECT COUNT(*) FROM event e WHERE e.workspace_id = a.workspace_id
-			 AND e.object_id = a.id AND e.type = 'attachment.uploaded') <> 1`),
+			 AND e.object_id = a.id AND e.type || '' = 'attachment.uploaded') <> 1`),
 		check.CountZero("an attachment whose blob is of another size", CheckGroup,
 			`SELECT COUNT(*) FROM attachment a JOIN blob b ON b.workspace_id = a.workspace_id AND b.sha256 = a.blob_sha256
 			 WHERE a.size <> b.size`),

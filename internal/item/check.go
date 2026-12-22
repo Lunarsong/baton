@@ -28,7 +28,7 @@ func Checks() []check.Check {
 			 WHERE i.workspace_id = e.workspace_id AND i.id = e.object_id)`),
 		check.CountZero("an item without exactly one item.added", CheckGroup,
 			`SELECT COUNT(*) FROM item i WHERE (SELECT COUNT(*) FROM event e WHERE e.workspace_id = i.workspace_id
-			 AND e.object_id = i.id AND e.type = 'item.added') <> 1`),
+			 AND e.object_id = i.id AND e.type || '' = 'item.added') <> 1`),
 		{Name: "an open item on a done or closed ticket (F1)", Group: CheckGroup, Run: openOnClosed},
 		{Name: "an item row that its events do not rebuild", Group: CheckGroup, Run: Replay},
 	}

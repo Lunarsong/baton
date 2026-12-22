@@ -38,7 +38,7 @@ func Checks() []check.Check {
 			 WHERE w.workspace_id = e.workspace_id AND w.id = e.object_id)`),
 		check.CountZero("a wait without exactly one wait.added", CheckGroup,
 			`SELECT COUNT(*) FROM wait w WHERE NOT (w.created_seq = 0 AND w.created_by = 'system') AND (SELECT COUNT(*) FROM event e
-			 WHERE e.workspace_id = w.workspace_id AND e.object_id = w.id AND e.type = 'wait.added') <> 1`),
+			 WHERE e.workspace_id = w.workspace_id AND e.object_id = w.id AND e.type || '' = 'wait.added') <> 1`),
 		check.CountZero("a wait with no wait.added that is not an approval wait by the system (08006)", CheckGroup,
 			`SELECT COUNT(*) FROM wait WHERE created_seq = 0 AND (kind <> 'approval' OR created_by <> 'system')`),
 		{Name: "an open wait on a done or closed ticket (I17)", Group: CheckGroup, Run: openOnClosed},
@@ -146,46 +146,69 @@ func approvalsAddedByMoves(ctx context.Context, q store.Queryer) error {
 	if err := rows.Err(); err != nil {
 		return err
 	}
+	if len(all) == 0 {
+		return nil
+	}
+	// One pass over every stream, in order, holds the moves of the command
+	// it is in: the run of events next to each other of one stream, time
+	// and actor. An added wait looks at its run's last 1000 events before
+	// it.
+	events, err := q.QueryContext(ctx, `SELECT workspace_id, seq, at, actor_id, type, object_id,
+		CASE WHEN type IN ('ticket.transitioned', 'ticket.created') THEN payload ELSE '' END FROM event ORDER BY workspace_id, seq`)
+	if err != nil {
+		return err
+	}
+	defer events.Close()
+	type move struct {
+		n               int // the event's place among all the events read
+		typ, ticket, to string
+	}
+	var run []move
+	var ws, at int64
+	var actor string
 	var bad []string
-	for _, a := range all {
-		before, err := q.QueryContext(ctx, `SELECT at, actor_id, type, object_id, payload FROM event WHERE workspace_id = ? AND seq < ?
-			ORDER BY seq DESC LIMIT 1000`, a.ws, a.seq)
-		if err != nil {
+	next := 0 // the first of all not reached
+	for n := 0; next < len(all) && events.Next(); n++ {
+		var e struct {
+			ws, seq, at                 int64
+			actor, typ, object, payload string
+		}
+		if err := events.Scan(&e.ws, &e.seq, &e.at, &e.actor, &e.typ, &e.object, &e.payload); err != nil {
 			return err
 		}
-		found := false
-		for before.Next() {
-			var at int64
-			var actor, typ, object, payload string
-			if err := before.Scan(&at, &actor, &typ, &object, &payload); err != nil {
-				before.Close()
-				return err
+		if n == 0 || e.ws != ws || e.at != at || e.actor != actor {
+			ws, at, actor, run = e.ws, e.at, e.actor, run[:0]
+		}
+		for ; next < len(all) && all[next].ws == e.ws && all[next].seq == e.seq; next++ {
+			a := all[next]
+			found := false
+			for _, m := range run {
+				found = found || n-m.n <= 1000 && (m.typ == "config.changed" || m.ticket == a.ticket && m.to == a.s)
 			}
-			if at != a.at || actor != a.actor {
-				break
-			}
-			var p struct {
-				To    string `json:"to"`
-				State string `json:"state"`
-			}
-			_ = json.Unmarshal([]byte(payload), &p)
-			switch {
-			case typ == "config.changed",
-				typ == "ticket.transitioned" && object == a.ticket && p.To == a.s,
-				typ == "ticket.created" && object == a.ticket && p.State == a.s:
-				found = true
-			}
-			if found {
-				break
+			if !found {
+				bad = append(bad, fmt.Sprintf("seq %d in workspace %d", a.seq, a.ws))
 			}
 		}
-		before.Close()
-		if err := before.Err(); err != nil {
-			return err
+		var p struct {
+			To    string `json:"to"`
+			State string `json:"state"`
 		}
-		if !found {
-			bad = append(bad, fmt.Sprintf("seq %d in workspace %d", a.seq, a.ws))
+		switch e.typ {
+		case "config.changed":
+			run = append(run, move{n: n, typ: e.typ})
+		case "ticket.transitioned":
+			_ = json.Unmarshal([]byte(e.payload), &p)
+			run = append(run, move{n: n, typ: e.typ, ticket: e.object, to: p.To})
+		case "ticket.created":
+			_ = json.Unmarshal([]byte(e.payload), &p)
+			run = append(run, move{n: n, typ: e.typ, ticket: e.object, to: p.State})
 		}
+	}
+	if err := events.Err(); err != nil {
+		return err
+	}
+	for _, a := range all[next:] {
+		bad = append(bad, fmt.Sprintf("seq %d in workspace %d", a.seq, a.ws))
 	}
 	if len(bad) > 0 {
 		return fmt.Errorf("%d found, such as %s", len(bad), bad[0])

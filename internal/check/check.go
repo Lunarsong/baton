@@ -62,6 +62,13 @@ func Run(ctx context.Context, q store.Queryer, checks []Check, skipGroups ...str
 }
 
 // CountZero is a check whose query counts violations.
+//
+// A query that looks up a row's own events by object_id compares their type
+// with an empty string appended, which no index serves. SQLite, which has no
+// statistics (store.Migrate), would otherwise choose the index on
+// (workspace_id, type) for a subquery that names both, and read every event
+// of the type for each row; by object_id it reads the row's own few events.
+// TestAuditReadsNoListForEachRow (internal/apitest) holds every check to it.
 func CountZero(name, group, query string, args ...any) Check {
 	return Check{Name: name, Group: group, Run: func(ctx context.Context, q store.Queryer) error {
 		var n int64

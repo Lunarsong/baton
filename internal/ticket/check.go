@@ -26,7 +26,7 @@ func Checks() []check.Check {
 	return []check.Check{
 		check.CountZero("a ticket without exactly one ticket.created", CheckGroup,
 			`SELECT COUNT(*) FROM ticket t WHERE (SELECT COUNT(*) FROM event e WHERE e.workspace_id = t.workspace_id
-			 AND e.object_id = t.id AND e.type = 'ticket.created') <> 1`),
+			 AND e.object_id = t.id AND e.type || '' = 'ticket.created') <> 1`),
 		check.CountZero("a ticket event naming no ticket of its workspace", CheckGroup,
 			`SELECT COUNT(*) FROM event e WHERE e.object_type = 'ticket' AND NOT EXISTS (SELECT 1 FROM ticket t
 			 WHERE t.workspace_id = e.workspace_id AND t.id = e.object_id)`),
@@ -41,7 +41,7 @@ func Checks() []check.Check {
 			 AND s.ticket_id = t.id) <> 1`),
 		check.CountZero("a summary event naming no ticket of its workspace", CheckGroup,
 			`SELECT COUNT(*) FROM event e WHERE e.object_type = 'summary' AND NOT EXISTS (SELECT 1 FROM ticket t
-			 WHERE t.workspace_id = e.workspace_id AND 'sm_' || substr(t.id, 3) = e.object_id)`),
+			 WHERE t.workspace_id = e.workspace_id AND t.id = 't_' || substr(e.object_id, 4) AND e.object_id = 'sm_' || substr(t.id, 3))`),
 		{Name: "a summary row that its events do not rebuild", Group: CheckGroup, Run: ReplaySummaries},
 	}
 }
