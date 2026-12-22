@@ -3,7 +3,8 @@
 // after their writes have finished.
 //
 // It holds the runner and the checks on the tables the foundation owns:
-// every event stream's hash chain, verified head first (E7), one effect per
+// every event stream's hash chain, verified head first (E7), with no event
+// outside it, one effect per
 // idempotency key in its life (I11, R449, R451), every event's four actor
 // columns agreeing with its actor JSON, and E7's insert-only checks: entry
 // bodies and fields match the events that created them (slice 2a);
@@ -86,8 +87,8 @@ func CountZero(name, group, query string, args ...any) Check {
 const IdemTTL = 7 * 24 * time.Hour
 
 // Foundation returns the checks on the tables the foundation owns: every
-// chain, the idempotency records, and the events' actor columns, types and
-// objects.
+// chain, the events no chain holds, the idempotency records, and the events'
+// actor columns, types and objects.
 func Foundation() []Check {
 	// A key lasts IdemTTL (appendix A8; R449, R451). A use at least
 	// that long after an earlier one is a new request, whose record
@@ -124,6 +125,7 @@ func Foundation() []Check {
 		CountZero("an event's type or object, or a workspace's key, stored as bytes", GroupEvents,
 			`SELECT (SELECT COUNT(*) FROM event WHERE type <> type || '' OR object_id <> object_id || '')
 			 + (SELECT COUNT(*) FROM workspace WHERE key <> key || '')`),
+		{Name: "an event its stream's chain does not hold: past its head, before the first, or of no stream", Group: GroupEvents, Run: OutsideChains},
 		CountZero("an event_audience row naming no event of its workspace (P-12)", GroupEvents,
 			`SELECT COUNT(*) FROM event_audience a WHERE NOT EXISTS (SELECT 1 FROM event e
 			 WHERE e.workspace_id = a.workspace_id AND e.seq = a.seq)`),

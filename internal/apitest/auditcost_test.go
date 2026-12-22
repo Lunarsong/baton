@@ -420,6 +420,27 @@ func TestAuditFindsEveryBreak(t *testing.T) {
 			f.event(f.ws, "ticket.updated", f.ticket, "{}")
 			f.wants(actor, fmt.Sprintf(`stream %d seq %s: actor_kind "agent", actor JSON ""`, f.ws, f.one("SELECT CAST(MAX(seq) AS TEXT) FROM event WHERE workspace_id = ?", f.ws)))
 		})
+		// An event no chain reads: past its stream's head, before the first,
+		// or of a workspace that does not exist.
+		outside := "an event its stream's chain does not hold"
+		w.forge(t, func(f *forged) {
+			f.wants(outside, "")
+			head := f.one("SELECT CAST(event_seq AS TEXT) FROM workspace WHERE id = ?", f.ws)
+			first := f.event(f.ws, "ticket.updated", f.ticket, "{}")
+			f.event(f.ws, "ticket.updated", f.ticket, "{}")
+			past := fmt.Sprintf("stream %d: 2 found past its head %s, the lowest seq %d", f.ws, head, first)
+			f.wants(outside, past)
+			head = f.one("SELECT CAST(event_seq AS TEXT) FROM instance")
+			first = f.event(store.InstanceStream, "person.updated", f.by, "{}")
+			past = fmt.Sprintf("stream 0: 1 found past its head %s, the lowest seq %d\n%s", head, first, past)
+			f.wants(outside, past)
+			f.exec("INSERT INTO event ("+store.EventColumns+") SELECT "+strings.NewReplacer("workspace_id", "9999", "seq", "7").Replace(store.EventColumns)+
+				" FROM event WHERE workspace_id = ? AND seq = 1", f.ws)
+			f.exec("INSERT INTO event (" + store.EventColumns + ") SELECT " + strings.Replace(store.EventColumns, "seq", "0", 1) +
+				" FROM event WHERE workspace_id = 0 AND seq = 1")
+			f.wants(outside, "stream 0: 1 found before its first or of no stream, the lowest seq 0\n"+past+
+				"\nstream 9999: 1 found before its first or of no stream, the lowest seq 7")
+		})
 		// It reads every number an event holds, one that no chain covers too.
 		if engine == store.SQLite {
 			for _, column := range []string{"at", "version_after", "lint_ruleset_version", "redacted"} {

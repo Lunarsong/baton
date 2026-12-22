@@ -84,3 +84,10 @@ fail sqlite item_mention_warning ./internal/apitest TestStepMentionTold
 fail postgres item_mention_warning ./internal/apitest TestStepMentionTold
 fail sqlite summary_mention_warning ./internal/apitest TestStepMentionTold
 fail postgres summary_mention_warning ./internal/apitest TestStepMentionTold
+
+# baton audit verify finds an event no chain holds: past its stream's head,
+# before the first, or of a workspace that does not exist.
+fail sqlite event_outside_chain ./internal/apitest TestAuditFindsAnEventPastItsHead
+fail postgres event_outside_chain ./internal/apitest TestAuditFindsAnEventPastItsHead
+fail sqlite event_outside_chain ./internal/apitest TestAuditFindsEveryBreak
+fail postgres event_outside_chain ./internal/apitest TestAuditFindsEveryBreak
