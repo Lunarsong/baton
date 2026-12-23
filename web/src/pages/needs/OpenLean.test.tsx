@@ -85,6 +85,13 @@ function mount(): HTMLElement {
 
 const q = (el: HTMLElement, id: string) => el.querySelector<HTMLElement>(`[data-testid="${id}"]`)
 const press = (el: HTMLElement, id: string) => act(async () => q(el, id)!.click())
+const write = (el: HTMLElement, text: string) => {
+  const line = q(el, 'approval-lean-line') as HTMLTextAreaElement
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(line, text)
+    line.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+}
 const said = (el: HTMLElement) => q(el, 'needs-sent')?.textContent
 
 describe('a leaning on an approval, sent from its row', () => {
@@ -93,11 +100,7 @@ describe('a leaning on an approval, sent from its row', () => {
     const el = mount()
     await press(el, 'needs-row-link')
     await press(el, 'approval-lean-send_back')
-    const line = q(el, 'approval-lean-line') as HTMLTextAreaElement
-    act(() => {
-      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(line, 'The codes differ.')
-      line.dispatchEvent(new Event('input', { bubbles: true }))
-    })
+    write(el, 'The codes differ.')
     await press(el, 'approval-lean-send')
     return el
   }
@@ -135,5 +138,18 @@ describe('a leaning on an approval, sent from its row', () => {
     expect(row(el).hidden).toBe(false)
     expect(row(el).textContent).toContain('PA-1 moved on.')
     expect((q(el, 'approval-lean-line') as HTMLTextAreaElement).value).toBe('The codes differ.')
+  })
+
+  it('typed and not sent, it is kept as its row closes, and is no draft once emptied', async () => {
+    const el = mount()
+    await press(el, 'needs-row-link')
+    write(el, 'The codes differ.')
+    await press(el, 'needs-row-link')
+    expect(row(el).dataset.open).toBeUndefined()
+    await press(el, 'needs-row-link')
+    expect((q(el, 'approval-lean-line') as HTMLTextAreaElement).value).toBe('The codes differ.')
+    write(el, '')
+    await press(el, 'needs-row-link')
+    expect(q(el, 'needs-open-item')).toBeNull()
   })
 })

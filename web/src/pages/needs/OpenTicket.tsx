@@ -25,7 +25,7 @@ import { ApprovalCall, type LeanHold } from '../ticket/ApprovalCall'
 import { InlineComposer, useQuestionsToMe } from '../ticket/Composer'
 import { SummaryPanel } from '../ticket/SummaryPanel'
 import { useHeldRow, useRowBack } from './heldRow'
-import { useHoldList, useInPlace, useOpenReady } from './inPlace'
+import { useDrafted, useHoldList, useInPlace, useOpenReady } from './inPlace'
 import { moveQuestion } from './rows'
 import s from './Needs.module.css'
 
@@ -67,8 +67,10 @@ export function OpenTicket({ id, ticket: key, ws, question, approve }: { id: str
   const toMe = useQuestionsToMe(question && canWrite ? read.data : undefined, asker)
   const questions = useMemo(() => (question ? [...toMe.rows.filter((q) => q.id === question.id), ...toMe.rows.filter((q) => q.id !== question.id)] : []), [toMe.rows, question])
   useOpenReady(!!t && !!cur)
-  const drafted = ip?.drafted
-  const onDirty = useCallback((dirty: boolean) => drafted?.(id, dirty), [drafted, id])
+  // A reply or a leaning typed and not sent: the row keeps it when it closes.
+  const [replying, setReplying] = useState(false)
+  const [leaning, setLeaning] = useState(false)
+  useDrafted(id, replying || leaning)
 
   const answered = async () => {
     if (!question) return changed()
@@ -99,6 +101,7 @@ export function OpenTicket({ id, ticket: key, ws, question, approve }: { id: str
   const stored = useHeldRow({ id, what: 'leaning', key, chose, waiting: held.waiting, msLeft: held.msLeft, undo: held.undo, failed })
   const hold: LeanHold = {
     waiting: held.waiting,
+    drafted: setLeaning,
     start: (send, words, body) => {
       setChose(words)
       setFailed(undefined)
@@ -124,7 +127,7 @@ export function OpenTicket({ id, ticket: key, ws, question, approve }: { id: str
       ) : null}
       {question && canWrite && (
         <div className={s.openReply} data-testid="needs-open-reply">
-          <InlineComposer ticket={key} config={cfg} members={memberList} asker={asker} onAdded={() => void answered()} onDirty={onDirty} questions={questions} questionsAt={toMe.at} />
+          <InlineComposer ticket={key} config={cfg} members={memberList} asker={asker} onAdded={() => void answered()} onDirty={setReplying} questions={questions} questionsAt={toMe.at} />
         </div>
       )}
       {move.ui}

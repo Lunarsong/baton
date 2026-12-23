@@ -10,7 +10,7 @@
 // who may make only the moves back (a reviewer who may reject) gets those
 // alone, with no blue button, and is told who approves. The ticket page,
 // the ticket panel and the Dashboard's row draw this one component (DC-G2).
-import { useEffect, useId, useState, type KeyboardEvent } from 'react'
+import { useEffect, useId, useLayoutEffect, useState, type KeyboardEvent } from 'react'
 import { api, call } from '../../api/client'
 import { useApi } from '../../api/useApi'
 import { useMembers } from '../../api/queries'
@@ -171,6 +171,8 @@ type ApprovalLeaning = { lean: 'approve' | 'send_back'; line?: string }
 /** A page that holds a leaning for the undo window before it goes, as a Dashboard row does (R471). */
 export interface LeanHold {
   waiting: boolean
+  /** Hears whether the card holds a leaning not yet sent, so that a row closed with one keeps it. */
+  drafted?: (has: boolean) => void
   /** Holds the send, given what it says in words and its body; the send resolves to what refused it, if anything did. */
   start: (send: () => Promise<unknown>, chose: string, body: unknown) => void
 }
@@ -208,6 +210,13 @@ function ApprovalLean({ ticketKey, by, mine, onDone, hold }: { ticketKey: string
   const held = !!hold?.waiting
   const locked = !!saved && !changing
   const canSend = !!lean && !busy && !held && !same
+  const unsent = saved ? !same : !!lean || line.trim() !== ''
+  const drafted = hold?.drafted
+  useLayoutEffect(() => {
+    if (!drafted || !unsent) return
+    drafted(true)
+    return () => drafted(false)
+  }, [drafted, unsent])
   async function post(body: ApprovalLeaning): Promise<unknown> {
     setBusy(true)
     setError(undefined)
