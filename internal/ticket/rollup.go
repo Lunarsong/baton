@@ -1,9 +1,11 @@
 package ticket
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -33,6 +35,12 @@ var guardApprovalOnPerson = guard.Declare("arc_approval_on_person",
 var guardRollupUrgent = guard.Declare("rollup_urgent_decision",
 	"an arc's blocked child names the oldest decision it waits on, though a newer one is overdue or more urgent")
 
+var guardRollupReader = guard.Declare("rollup_reader_decision",
+	"an arc's blocked child names the most urgent decision it waits on, though that one asks someone else and another waits on the reader")
+
+var guardRollupTickets = guard.Declare("rollup_urgent_tickets",
+	"an arc's rollup lists its first five blocked children by number, so an urgent decision on the sixth, the reader's own included, is never named")
+
 // rollupChild is one direct child of an arc as the rollup reads it.
 type rollupChild struct {
 	id, typ, state string
@@ -43,8 +51,35 @@ type rollupChild struct {
 	withheld       bool // an open wait or an active claim keeps it from agents' offers
 }
 
+// rollupWait is one open wait of a blocked child: on a decision, by its
+// number, on a ticket, by its number, or on whoever owes it.
+type rollupWait struct {
+	child              *rollupChild
+	kind, target, owed string
+	decision, onTicket int64
+	open, mine         bool // the decision is open or delegated, and is the reader's to answer
+	late, urgency      int  // the decision's place among others, least first
+}
+
+// compare orders the blocked children by the wait each shows: one on a
+// decision before any other; of those the reader's own first, then an
+// overdue one, then the most urgent, with one answered that waits to be
+// ratified last. At a tie they keep their order, by number.
+func (w rollupWait) compare(o rollupWait) int {
+	first := func(a, b bool) int {
+		switch {
+		case a == b:
+			return 0
+		case a:
+			return -1
+		}
+		return 1
+	}
+	return cmp.Or(first(w.decision > 0, o.decision > 0), first(w.mine, o.mine), cmp.Compare(w.late, o.late), cmp.Compare(w.urgency, o.urgency))
+}
+
 // arcRollup is an arc's children in brief (arcs plan, section 2;
-// CMA-G2), or nil when r is no arc. Its children are its direct ones, as
+// CMA-G2) as a reads it, or nil when r is no arc. Its children are its direct ones, as
 // Checking's open children are (openChildren): counted by state
 // category in each child's own workflow; the blocked, those with an open
 // wait, by key with the decision it waits on, or who owes the oldest, or
@@ -57,7 +92,7 @@ type rollupChild struct {
 // downhill once only building is left;
 // quiet when no event on the arc or a child is newer than 24 hours
 // (R239); and the newest such event's time, last_at (R410).
-func arcRollup(ctx context.Context, q store.Queryer, ws, now int64, sp *space, r *row) (*api.ArcRollup, error) {
+func arcRollup(ctx context.Context, q store.Queryer, ws, now int64, a *core.Actor, sp *space, r *row) (*api.ArcRollup, error) {
 	base := sp.forType("")
 	if r.Type != base.ArcType() {
 		return nil, nil
@@ -129,7 +164,7 @@ func arcRollup(ctx context.Context, q store.Queryer, ws, now int64, sp *space, r
 	if err := rollupDropped(ctx, q, ws, r.ID, kids, out); err != nil {
 		return nil, err
 	}
-	uphill, err := rollupWaits(ctx, q, ws, now, sp, r, byID, out)
+	uphill, err := rollupWaits(ctx, q, ws, now, a, sp, r, byID, out)
 	if err != nil {
 		return nil, err
 	}
@@ -246,18 +281,21 @@ func rollupDropped(ctx context.Context, q store.Queryer, ws int64, arc string, k
 }
 
 // rollupWaits lists the arc's blocked children, those with an open wait,
-// in key order, RollupBlocked of them and then a count. Each shows one
-// wait: the open decision it waits on, by key (B2-G22), of several an
-// overdue one first, then the most urgent, then the oldest wait's, as the
-// project page's call orders them (R469, BAT-212), and one answered that
-// waits to be ratified last; else its oldest open wait, by who owes it cut
-// to RollupOwedBy characters, or by the ticket's key when it waits on a
-// ticket; one or the other keeps the rollup within RollupMaxBytes. It
-// reports whether an open child waits on a person: on an open decision, a wait owed by a
-// person, a question to a person (a human's handle, any_human, or a
-// role a person holds), or an approval a person may give (any_human, or
-// a role a person holds); a wait on a ticket holds no person.
-func rollupWaits(ctx context.Context, q store.Queryer, ws, now int64, sp *space, arc *row, kids map[string]*rollupChild, out *api.ArcRollup) (bool, error) {
+// RollupBlocked of them and then a count. Each shows one wait: the open
+// decision it waits on, by key (B2-G22), of several one that is reader a's
+// to answer first (rollupMine, BAT-259), then an overdue one, then the
+// most urgent, then the oldest wait's, as the project page's call orders
+// them (R469, BAT-212), and one answered that waits to be ratified last;
+// else its oldest open wait, by who owes it cut to RollupOwedBy
+// characters, or by the ticket's key when it waits on a ticket; one or the
+// other keeps the rollup within RollupMaxBytes. The children come in the
+// order of what they show (rollupWait.compare), then by number, so those
+// counted are the least urgent. It reports whether an open child waits on
+// a person: on an open decision, a wait owed by a person, a question to a
+// person (a human's handle, any_human, or a role a person holds), or an
+// approval a person may give (any_human, or a role a person holds); a wait
+// on a ticket holds no person.
+func rollupWaits(ctx context.Context, q store.Queryer, ws, now int64, a *core.Actor, sp *space, arc *row, kids map[string]*rollupChild, out *api.ArcRollup) (bool, error) {
 	// A wait owed by an actor names it "actor:<id>"; the rollup shows its
 	// handle, and a role or another party as stored. A decision wait's
 	// target is its decision's id, read for the decision's number; a
@@ -272,15 +310,17 @@ func rollupWaits(ctx context.Context, q store.Queryer, ws, now int64, sp *space,
 	// A decision answered whose pending ratification blocks keeps its waits
 	// open: no longer overdue, whatever its deadline, it comes after those
 	// that wait on an answer, which the page's call may name.
-	urgent, args := "", []any{api.WaitKindDecision, api.WaitKindTicket, api.WaitKindQuestion, api.WaitKindApproval, core.KindHuman, core.KindHuman,
-		core.KindHuman, ws, arc.ID, api.WaitOpen}
+	late, args := "0 AS late, 0 AS urgency_rank", []any{api.DecisionOpen, api.DecisionDelegated}
 	if !guardRollupUrgent.Off() {
-		urgent = `CASE WHEN d.state NOT IN (?, ?) THEN 2 WHEN d.deadline > 0 AND d.deadline <= ? THEN 0 ELSE 1 END,
-			CASE d.urgency WHEN ? THEN 0 WHEN ? THEN 1 WHEN ? THEN 3 ELSE 2 END, `
+		late = `CASE WHEN d.state NOT IN (?, ?) THEN 2 WHEN d.deadline > 0 AND d.deadline <= ? THEN 0 ELSE 1 END AS late,
+			CASE d.urgency WHEN ? THEN 0 WHEN ? THEN 1 WHEN ? THEN 3 ELSE 2 END AS urgency_rank`
 		args = append(args, api.DecisionOpen, api.DecisionDelegated, now, api.UrgencyUrgent, api.UrgencyHigh, api.UrgencyLow)
 	}
+	args = append(args, api.WaitKindDecision, api.WaitKindTicket, api.WaitKindQuestion, api.WaitKindApproval, core.KindHuman, core.KindHuman,
+		core.KindHuman, ws, arc.ID, api.WaitOpen)
 	rows, err := q.QueryContext(ctx, `SELECT w.ticket_id, w.kind, w.target, COALESCE(a.handle, w.owed_by, e.addressee, ''),
-			COALESCE(a.kind, qa.kind, ''), COALESCE(d.number, 0), COALESCE(o.number, 0), COALESCE(ea.handle, '')
+			COALESCE(a.kind, qa.kind, ''), COALESCE(d.number, 0), COALESCE(o.number, 0), COALESCE(ea.handle, ''),
+			CASE WHEN d.state IN (?, ?) THEN 1 ELSE 0 END, `+late+`
 		FROM wait w JOIN ticket t ON t.workspace_id = w.workspace_id AND t.id = w.ticket_id
 		LEFT JOIN actor a ON w.owed_by LIKE 'actor:%' AND a.id = substr(w.owed_by, 7)
 		LEFT JOIN decision d ON w.kind = ? AND d.workspace_id = w.workspace_id AND d.id = w.target
@@ -291,12 +331,12 @@ func rollupWaits(ctx context.Context, q store.Queryer, ws, now int64, sp *space,
 		LEFT JOIN connection ec ON ev.actor_kind <> ? AND ec.id = ev.actor_connection_id
 		LEFT JOIN actor ea ON ea.kind = ? AND ea.id = CASE WHEN ev.actor_kind = ? THEN ev.actor_id ELSE ec.responsible_human END
 		WHERE w.workspace_id = ? AND t.parent_id = ? AND w.state = ?
-		ORDER BY t.number, CASE WHEN d.number IS NULL THEN 1 ELSE 0 END, `+urgent+`w.created_seq`, args...)
+		ORDER BY t.number, CASE WHEN d.number IS NULL THEN 1 ELSE 0 END, late, urgency_rank, w.created_seq`, args...)
 	if err != nil {
 		return false, err
 	}
 	defer rows.Close()
-	seen := map[string]bool{}
+	var waits []rollupWait // the children by number, each child's in its order
 	person := false
 	// The roles open children's questions ask, read after the rows for
 	// whether a person holds one.
@@ -304,7 +344,8 @@ func rollupWaits(ctx context.Context, q store.Queryer, ws, now int64, sp *space,
 	for rows.Next() {
 		var id, waitKind, target, owed, kind, entered string
 		var decision, onTicket int64
-		if err := rows.Scan(&id, &waitKind, &target, &owed, &kind, &decision, &onTicket, &entered); err != nil {
+		var open, late, urgency int
+		if err := rows.Scan(&id, &waitKind, &target, &owed, &kind, &decision, &onTicket, &entered, &open, &late, &urgency); err != nil {
 			return false, err
 		}
 		k := kids[id]
@@ -340,29 +381,49 @@ func rollupWaits(ctx context.Context, q store.Queryer, ws, now int64, sp *space,
 		if k.open && waitKind == api.WaitKindQuestion && strings.HasPrefix(owed, core.AudienceRole) {
 			asked[strings.TrimPrefix(owed, core.AudienceRole)] = true
 		}
-		if seen[id] {
-			continue
+		waits = append(waits, rollupWait{child: k, kind: waitKind, target: target, owed: owed, decision: decision, onTicket: onTicket,
+			open: open == 1, late: late, urgency: urgency})
+	}
+	if err := rows.Err(); err != nil {
+		return false, err
+	}
+	rows.Close()
+	if err := rollupMine(ctx, q, ws, a, sp, waits); err != nil {
+		return false, err
+	}
+	var shown []rollupWait // one a child: its first, or its first that is the reader's
+	for _, w := range waits {
+		switch n := len(shown) - 1; {
+		case n < 0 || shown[n].child != w.child:
+			shown = append(shown, w)
+		case w.mine && !shown[n].mine:
+			shown[n] = w
 		}
-		seen[id] = true
-		if len(out.Blocked) == RollupBlocked {
-			out.BlockedCount++
-			continue
-		}
+	}
+	if !guardRollupTickets.Off() {
+		slices.SortStableFunc(shown, rollupWait.compare)
+	}
+	if len(shown) > RollupBlocked {
+		out.BlockedCount = len(shown) - RollupBlocked
+		shown = shown[:RollupBlocked]
+	}
+	for _, w := range shown {
+		owed := w.owed
 		switch {
-		case waitKind == api.WaitKindTicket:
+		case w.kind == api.WaitKindTicket:
 			owed = ""
-			if onTicket > 0 {
-				owed = sp.Key + "-" + strconv.FormatInt(onTicket, 10)
+			if w.onTicket > 0 {
+				owed = sp.Key + "-" + strconv.FormatInt(w.onTicket, 10)
 			}
-		case owed == "" && waitKind == api.WaitKindApproval:
-			owed = approvers(sp.forType(k.typ), target)
+		case owed == "" && w.kind == api.WaitKindApproval:
+			owed = approvers(sp.forType(w.child.typ), w.target)
 		case owed == "":
-			owed = target
+			owed = w.target
 		}
-		b := api.ArcBlockedChild{Key: sp.Key + "-" + strconv.FormatInt(k.number, 10)}
+		b := api.ArcBlockedChild{Key: sp.Key + "-" + strconv.FormatInt(w.child.number, 10)}
 		switch {
-		case decision > 0:
-			b.Decision = sp.Key + "-D" + strconv.FormatInt(decision, 10)
+		case w.decision > 0:
+			b.Decision = sp.Key + "-D" + strconv.FormatInt(w.decision, 10)
 		case utf8.RuneCountInString(owed) > RollupOwedBy:
 			b.OwedBy, _ = cutRunes(owed, RollupOwedBy)
 		default:
@@ -370,11 +431,38 @@ func rollupWaits(ctx context.Context, q store.Queryer, ws, now int64, sp *space,
 		}
 		out.Blocked = append(out.Blocked, b)
 	}
-	if err := rows.Err(); err != nil || person || len(asked) == 0 {
-		return person, err
+	if person || len(asked) == 0 {
+		return person, nil
 	}
-	rows.Close()
 	return peopleHold(ctx, q, ws, asked)
+}
+
+// rollupMine marks the waits on a decision that is reader a's to answer, a
+// person's or an agent's, as their Decide lists it
+// (DecisionSource.ToAnswer). It reads nothing for no reader, nor when at
+// most one decision is open, where there is none to choose between.
+func rollupMine(ctx context.Context, q store.Queryer, ws int64, a *core.Actor, sp *space, waits []rollupWait) error {
+	var ids []string
+	for _, w := range waits {
+		if w.open {
+			ids = append(ids, w.target)
+		}
+	}
+	if ids = uniq(ids); a == nil || len(ids) < 2 || guardRollupReader.Off() {
+		return nil
+	}
+	src := Decisions()
+	if src == nil {
+		return errNoDecisionSource
+	}
+	mine, err := src.ToAnswer(ctx, q, ws, &sp.Config, a, ids)
+	if err != nil {
+		return err
+	}
+	for i := range waits {
+		waits[i].mine = waits[i].open && mine[waits[i].target]
+	}
+	return nil
 }
 
 // peopleHold reports whether a person who can answer, a human member

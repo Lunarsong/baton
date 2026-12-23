@@ -100,6 +100,10 @@ type DecisionSource interface {
 	// milliseconds): open requests blocking the ticket, then those in
 	// force (appendix C1).
 	Current(ctx context.Context, q store.Queryer, ws int64, ticketID string, now int64) (api.CurrentDecisions, error)
+	// ToAnswer gives which of the decisions named, by id, are a's to
+	// answer or finalise, by the one rule Decide lists them by; cfg is the
+	// workspace's config.
+	ToAnswer(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Config, a *core.Actor, ids []string) (map[string]bool, error)
 }
 
 // ItemSource is how this package reads and closes a ticket's items (slice

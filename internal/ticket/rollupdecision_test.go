@@ -16,7 +16,8 @@ import (
 // decision carries the decision's key in the arc's rollup, so the arc
 // page can name it, and an empty owed_by: the row shows the open
 // decision it waits on, even past an older wait on a person, and otherwise who
-// owes its oldest open wait. A child waiting on an open decision waits
+// owes its oldest open wait. Those that wait on a decision come before one
+// that does not (BAT-259). A child waiting on an open decision waits
 // on a person, the decision's addressee, so the arc is uphill.
 func TestRollupBlockedByDecision(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
@@ -46,7 +47,7 @@ func TestRollupBlockedByDecision(t *testing.T) {
 				"target": "dev-1"}).WantStatus(t, http.StatusCreated)
 		}
 		d1 := raise(both)
-		want := []api.ArcBlockedChild{{Key: onPerson, OwedBy: "dev-1"}, {Key: both, Decision: d1}, {Key: onDecision, Decision: d2}}
+		want := []api.ArcBlockedChild{{Key: both, Decision: d1}, {Key: onDecision, Decision: d2}, {Key: onPerson, OwedBy: "dev-1"}}
 		got := w.rollup(arc).Blocked
 		if len(got) != len(want) {
 			t.Fatalf("blocked %+v; want %+v", got, want)

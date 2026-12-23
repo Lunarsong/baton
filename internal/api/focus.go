@@ -200,8 +200,8 @@ type FocusEffects struct {
 type ArcRollup struct {
 	States             map[string]int    `json:"states" doc:"Its children's counts by state category"`
 	Offered            int               `json:"offered,omitempty" doc:"Its children agents are offered: in a ready or active state, of no arc type, with no open wait and no active claim, as an agent's claim under an arc judges ready work; its direct children only, as states counts"`
-	Blocked            []ArcBlockedChild `json:"blocked,omitempty" doc:"Blocked children, each with the decision it waits on or who owes its wait: at most 5, then blocked_count"`
-	BlockedCount       int               `json:"blocked_count,omitempty" doc:"Blocked children past the first 5"`
+	Blocked            []ArcBlockedChild `json:"blocked,omitempty" doc:"Blocked children, each with the decision it waits on or who owes its wait: at most 5, then blocked_count. Those that wait on a decision come first, in the order decision names one by, so the 5 are those with the most urgent, the caller's own before the rest; then by number"`
+	BlockedCount       int               `json:"blocked_count,omitempty" doc:"Blocked children past the 5 listed"`
 	AddedAfterPlan     int               `json:"added_after_plan,omitempty" doc:"Children created after the plan's first approval and made from none of its items"`
 	OnDroppedStep      int               `json:"on_dropped_step,omitempty" doc:"Children made from a step the plan has since dropped (fields.from_item), whenever made; item.list with state=dropped names them on their steps (made_tickets), and each moves onto an open step with ticket.update"`
 	MadeBeforeApproval int               `json:"made_before_approval,omitempty" doc:"Children created before the plan's first approval, flagged"`
@@ -211,13 +211,14 @@ type ArcRollup struct {
 }
 
 // ArcBlockedChild is one blocked child and one of its waits: the open
-// decision it waits on, of several an overdue one first, then the most
-// urgent, then the oldest, and one answered that waits to be ratified
-// last; else who owes its oldest open wait, or the ticket it waits on.
+// decision it waits on, of several one the caller is asked to answer
+// first, then an overdue one, then the most urgent, then the oldest, and
+// one answered that waits to be ratified last; else who owes its oldest
+// open wait, or the ticket it waits on.
 type ArcBlockedChild struct {
 	Key      string `json:"key" example:"PA-41"`
 	OwedBy   string `json:"owed_by" doc:"Who owes its oldest open wait, cut to 40 characters: a handle, role:<label>, any_human or arcs_approvers (whom the question asks, for a question wait; who approves, for an approval wait); the ticket's key when it waits on a ticket, which holds no person; empty when it waits on a decision" example:"role:reviewer"`
-	Decision string `json:"decision,omitempty" doc:"The decision it waits on, by key, when it waits on one: of several, an overdue one first, then the most urgent, then the oldest; one answered that waits to be ratified comes last" example:"PA-D3"`
+	Decision string `json:"decision,omitempty" doc:"The decision it waits on, by key, when it waits on one: of several, one that is the caller's to answer first, by needs.get's rule for Decide (asked of them, of a role they hold, for an agent the role it acts in, or, for a person, of any person); then an overdue one, then the most urgent, then the oldest; one answered that waits to be ratified comes last" example:"PA-D3"`
 }
 
 // SnapshotArc is a child's arc block in ticket.get and snapshot.get (arcs

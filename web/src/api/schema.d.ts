@@ -3269,7 +3269,7 @@ export interface components {
         };
         ArcBlockedChild: {
             /**
-             * @description The decision it waits on, by key, when it waits on one: of several, an overdue one first, then the most urgent, then the oldest; one answered that waits to be ratified comes last
+             * @description The decision it waits on, by key, when it waits on one: of several, one that is the caller's to answer first, by needs.get's rule for Decide (asked of them, of a role they hold, for an agent the role it acts in, or, for a person, of any person); then an overdue one, then the most urgent, then the oldest; one answered that waits to be ratified comes last
              * @example PA-D3
              */
             decision?: string;
@@ -3379,11 +3379,11 @@ export interface components {
              * @description Children created after the plan's first approval and made from none of its items
              */
             added_after_plan?: number;
-            /** @description Blocked children, each with the decision it waits on or who owes its wait: at most 5, then blocked_count */
+            /** @description Blocked children, each with the decision it waits on or who owes its wait: at most 5, then blocked_count. Those that wait on a decision come first, in the order decision names one by, so the 5 are those with the most urgent, the caller's own before the rest; then by number */
             blocked?: components["schemas"]["ArcBlockedChild"][] | null;
             /**
              * Format: int64
-             * @description Blocked children past the first 5
+             * @description Blocked children past the 5 listed
              */
             blocked_count?: number;
             /**
