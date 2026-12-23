@@ -63,3 +63,8 @@ fail postgres write_limit_after_body ./internal/doc TestImportSlowerThanTheWrite
 # approval is.
 fail sqlite coord_mark ./internal/doc TestCoordinatorApprovedDocMarked
 fail postgres coord_mark ./internal/doc TestCoordinatorApprovedDocMarked
+
+# An import that sends a picture needs the attach scope, as an upload does
+# (BAT-D120). The guard is declared in internal/core.
+fail sqlite attach_scope ./internal/doc TestImportPicturesNeedAttach
+fail postgres attach_scope ./internal/doc TestImportPicturesNeedAttach

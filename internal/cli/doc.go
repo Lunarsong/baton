@@ -62,9 +62,9 @@ type importVersion struct {
 func newDocImport(g *Globals) *cobra.Command {
 	var workspace, title, key string
 	var about []string
-	var history bool
+	var history, noPictures bool
 	cmd := &cobra.Command{
-		Use:   "import FILE --workspace KEY [--title TITLE] [--about KEY]... [--history]",
+		Use:   "import FILE --workspace KEY [--title TITLE] [--about KEY]... [--history] [--no-pictures]",
 		Short: "Import a markdown file as a design document, version 1, or with --history each of its commits as a version",
 		Long: `Import a markdown file as a design document of the workspace. In a git
 repository, the document records the file's path and the commit it was read
@@ -80,7 +80,9 @@ link that leads out of it, or with --history from each commit, and sent
 with the import as the document's attachments: 100 at most, 25 MB each,
 and 25 MB together. A picture not found, or cited outside the repository
 (or the folder), is named and not sent, and its link stays as written; so
-is one a commit does not hold yet.
+is one a commit does not hold yet. Sending a picture needs the attach
+permission, as baton attach does; with --no-pictures the text goes alone,
+which needs only write, and every picture's link stays as written.
 
 The same command run again answers the first import, for 7 days, so one
 whose answer was lost imports once; to import the same file again as
@@ -117,9 +119,12 @@ The server lints each version again with the workspace's own rules.`,
 					vers = append(vers, importVersion{Commit: h.Commit, Text: h.Text})
 				}
 			}
-			pics, missing, err := importPictures(file, &body)
-			if err != nil {
-				return Exit(ExitRefused, err)
+			var pics []client.DocPicture
+			var missing []string
+			if !noPictures {
+				if pics, missing, err = importPictures(file, &body); err != nil {
+					return Exit(ExitRefused, err)
+				}
 			}
 			for _, m := range missing {
 				fmt.Fprintf(cmd.ErrOrStderr(), "baton doc import: %s, so it is not sent.\n", m)
@@ -178,6 +183,7 @@ The server lints each version again with the workspace's own rules.`,
 	cmd.Flags().StringVar(&title, "title", "", "the document's title; the file's first heading by default")
 	cmd.Flags().StringArrayVar(&about, "about", nil, "an arc or ticket the document is about, by key; repeat for more")
 	cmd.Flags().BoolVar(&history, "history", false, "bring each commit that changed the file as a version")
+	cmd.Flags().BoolVar(&noPictures, "no-pictures", false, "send the text alone, which needs only the write permission; each picture's link stays as written")
 	cmd.Flags().StringVar(&key, "key", "", "the idempotency key (default: made from the workspace and all the import sends)")
 	_ = cmd.MarkFlagRequired("workspace")
 	return cmd

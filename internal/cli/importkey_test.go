@@ -18,7 +18,7 @@ import (
 func TestImportAgainAnswersTheFirst(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
 		w := apitest.New(t, eng)
-		cfg := agentConfig(t, w, w.Agent("write-2", "box-a", "implementer", apitest.WithBinding("off"), apitest.WithScopes("read", "write")))
+		cfg := agentConfig(t, w, w.Agent("write-2", "box-a", "implementer", apitest.WithBinding("off"), apitest.WithScopes("read", "write", "attach")))
 		dir := t.TempDir()
 		put := func(name string, b []byte) {
 			if err := os.WriteFile(filepath.Join(dir, name), b, 0o600); err != nil {
