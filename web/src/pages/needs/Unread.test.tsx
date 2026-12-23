@@ -7,6 +7,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { NeedsSection } from '../../api/types'
+import { leavingSignal } from '../../lib/longRead'
 import { AUTO_READS, type CheckPartSection, UnreadSection, useAutoRead, useCheckPartReads } from './Unread'
 
 let host: HTMLDivElement | undefined
@@ -201,5 +202,28 @@ describe('automatic reads of an unread section (ui_needs_unread_auto_read; R225)
     expect(read.mock.calls.map((c) => c[0])).toEqual(['check'])
     await pass(2_000)
     expect(read.mock.calls.map((c) => c[0])).toEqual(['check', 'check'])
+  })
+
+  // Each may hold the server, and its reader's one turn at a long read, for half a minute.
+  it('stops a read still running once its page is left, or the warning shows: Check’s, and FYI’s after it', async () => {
+    const signals: (AbortSignal | undefined)[] = []
+    let answer: (s: NeedsSection | undefined) => void = () => {}
+    const read = (_: CheckPartSection) => {
+      signals.push(leavingSignal())
+      return new Promise<NeedsSection | undefined>((r) => (answer = r))
+    }
+    const { root } = mountPart(['check', 'fyi'], read)
+    await pass(2_000)
+    await act(async () => answer(secOf('check')))
+    expect(signals.map((x) => x?.aborted)).toEqual([false, false])
+    act(() => root.unmount())
+    expect(signals.map((x) => x?.aborted)).toEqual([true, true])
+    host?.remove()
+    signals.length = 0
+    mountPart(['check'], read)
+    await pass(74_999)
+    expect(signals.map((x) => x?.aborted)).toEqual([false])
+    await pass(1)
+    expect(signals.map((x) => x?.aborted)).toEqual([true])
   })
 })

@@ -2,6 +2,7 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import type { NeedsSection } from '../../api/types'
 import { guard } from '../../lib/guard'
+import { leavingSignal, readFor } from '../../lib/longRead'
 import { UNREAD_LINE } from '../../lib/needs'
 import { Alert } from '../../ui/Alert'
 import { Button } from '../../ui/Button'
@@ -27,7 +28,8 @@ export const AUTO_READS_END = 75_000
  * "failed" once every one failed, or at AUTO_READS_END, when the warning
  * and Retry show. A read of the page that still leaves the section out
  * goes on with the reads as they stand; one that reads it ends them, and a
- * later one that leaves it out again starts them afresh.
+ * later one that leaves it out again starts them afresh. A read still
+ * running when they end, or when the page is left, is stopped (readFor).
  */
 export function useAutoRead(unread: boolean, read: () => Promise<boolean>): 'reading' | 'failed' {
   const [failed, setFailed] = useState(false)
@@ -39,8 +41,10 @@ export function useAutoRead(unread: boolean, read: () => Promise<boolean>): 'rea
     if (!unread || off) return
     let gone = false
     let timer: ReturnType<typeof setTimeout> | undefined
+    const ctl = new AbortController()
     const fail = () => {
       gone = true
+      ctl.abort()
       clearTimeout(timer)
       setFailed(true)
     }
@@ -48,7 +52,7 @@ export function useAutoRead(unread: boolean, read: () => Promise<boolean>): 'rea
     const next = (i: number) => {
       if (i >= AUTO_READS.length) return fail()
       timer = setTimeout(() => {
-        void readRef.current().then(
+        void readFor(ctl.signal, () => readRef.current()).then(
           (ok) => {
             if (gone) return
             if (!ok) return next(i + 1)
@@ -63,6 +67,7 @@ export function useAutoRead(unread: boolean, read: () => Promise<boolean>): 'rea
     next(0)
     return () => {
       gone = true
+      ctl.abort()
       clearTimeout(timer)
       clearTimeout(end)
     }
@@ -109,8 +114,9 @@ export function usePartReads<S extends string>(
   const left = part.filter((n) => unread.has(n) && !again[n])
   const state = useAutoRead(left.length > 0, async () => {
     const mine = spell.current
+    const page = leavingSignal() // each read after the first is the same page's
     for (const n of left) {
-      const sec = await readSection(n)
+      const sec = await readFor(page, () => readSection(n))
       if (!sec || spell.current !== mine) return false
       setAgain((a) => ({ ...a, [n]: sec }))
     }
