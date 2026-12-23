@@ -41,11 +41,11 @@ test('a held answer goes when its tab closes, there or on the next page; after U
   await expect.poll(() => state(w.D4)).toBe('answered')
   expect(asked).toEqual([])
 
-  // Held, then a link in the app, where it counts on, then the tab closed.
+  // Held, then a link in the app to its ticket, where it counts on, then the tab closed.
   const next = await context.newPage()
   next.on('dialog', (d) => (asked.push(d.type()), void d.accept()))
   await hold(next, w.D3)
-  await next.locator('a[href="/w/PA/docs"]').first().click()
+  await next.locator('main a[href^="/t/"]').first().click()
   await expect(next.getByTestId('held-words')).toContainText(`Sending ${w.D3}, B`)
   expect(await state(w.D3)).toBe('open')
   await next.close(browserName === 'webkit' ? {} : { runBeforeUnload: true })
@@ -64,7 +64,8 @@ test('an answer held on the Dashboard counts on past a link, then says it was se
   await row.getByTestId('send').click()
   await expect(page.getByTestId('needs-sent')).toContainText(`Sending ${w.D3} in`)
   expect(await state(w.D3)).toBe('open')
-  await page.evaluate(() => document.querySelector<HTMLAnchorElement>('a[href^="/t/"], a[href^="/d/"], a[href="/docs"]')!.click())
+  await page.evaluate(() => document.querySelector<HTMLAnchorElement>('main a[href^="/t/"]')!.click())
+  await expect(page).toHaveURL(/\/t\//)
   await expect(page.getByTestId('held-words')).toContainText(`Sending ${w.D3}, B`)
   expect(await state(w.D3)).toBe('open')
   await expect(page.getByTestId('toast')).toContainText(`Sent: ${w.D3}, B`, { timeout: 15_000 })

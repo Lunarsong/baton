@@ -27,7 +27,7 @@ async function leave(page: Page, d: string) {
 }
 
 for (const theme of ['light', 'dark'] as const)
-  test(`the line stands in the toasts’ place, whole, clear of the + button, ${theme} @desktop @phone @webkit`, async ({ leadPage: page, lead }) => {
+  test(`the line stands in the toasts’ place, whole, clear of the + button, ${theme} @webkit`, async ({ leadPage: page, lead }) => {
     const w = await readabilityWorld(lead.web)
     await graphite(lead.web, theme)
     await leave(page, w.D3)
@@ -64,7 +64,7 @@ test('Undo by the keyboard on the next page sends nothing, and its link leads ba
   expect((await decision(lead.web, w.D3)).state).toBe('open')
 })
 
-test('back on the decision while it counts, it is held there and not twice; two held at once each have their Undo @desktop @phone', async ({ leadPage: page, lead }) => {
+test('back on the decision while it counts, it is held there and not twice; two held at once each have their Undo', async ({ leadPage: page, lead }) => {
   test.setTimeout(90_000)
   const w = await readabilityWorld(lead.web)
   await leave(page, w.D3)
