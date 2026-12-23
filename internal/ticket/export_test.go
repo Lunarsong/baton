@@ -2,6 +2,7 @@ package ticket
 
 import (
 	"context"
+	"fmt"
 	"testing"
 
 	"baton/internal/api"
@@ -17,6 +18,16 @@ func LoadByKey(ctx context.Context, q store.Queryer, ws int64, key string) (stri
 		return "", err
 	}
 	return r.ID, nil
+}
+
+// NumbersOf is numbersOf: each ticket's key number and state, by id.
+func NumbersOf(ctx context.Context, q store.Queryer, ws int64, ids []string) (map[string]string, error) {
+	got, err := numbersOf(ctx, q, ws, ids)
+	out := map[string]string{}
+	for id, t := range got {
+		out[id] = fmt.Sprintf("%d %s", t.number, t.state)
+	}
+	return out, err
 }
 
 // SinceSeen is ticket.get's since_seen and read_seq for a on the ticket
