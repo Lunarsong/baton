@@ -3269,7 +3269,7 @@ export interface components {
         };
         ArcBlockedChild: {
             /**
-             * @description The decision it waits on, by key, when it waits on one: of several, an overdue one first, then the most urgent, then the oldest
+             * @description The decision it waits on, by key, when it waits on one: of several, an overdue one first, then the most urgent, then the oldest; one answered that waits to be ratified comes last
              * @example PA-D3
              */
             decision?: string;

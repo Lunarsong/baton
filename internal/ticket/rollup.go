@@ -249,10 +249,11 @@ func rollupDropped(ctx context.Context, q store.Queryer, ws int64, arc string, k
 // in key order, RollupBlocked of them and then a count. Each shows one
 // wait: the open decision it waits on, by key (B2-G22), of several an
 // overdue one first, then the most urgent, then the oldest wait's, as the
-// project page's call and Start here order them (R469); else its oldest
-// open wait, by who owes it cut to RollupOwedBy characters, or by the ticket's key when it waits on a ticket; one or
-// the other keeps the rollup within RollupMaxBytes. It reports whether an
-// open child waits on a person: on an open decision, a wait owed by a
+// project page's call orders them (R469, BAT-212), and one answered that
+// waits to be ratified last; else its oldest open wait, by who owes it cut
+// to RollupOwedBy characters, or by the ticket's key when it waits on a
+// ticket; one or the other keeps the rollup within RollupMaxBytes. It
+// reports whether an open child waits on a person: on an open decision, a wait owed by a
 // person, a question to a person (a human's handle, any_human, or a
 // role a person holds), or an approval a person may give (any_human, or
 // a role a person holds); a wait on a ticket holds no person.
@@ -268,14 +269,15 @@ func rollupWaits(ctx context.Context, q store.Queryer, ws, now int64, sp *space,
 	// moved it in (R406): that person, or the responsible person of the
 	// connection an agent moved it through.
 	//
-	// A decision with an open wait is pending, so its deadline alone says
-	// whether it is overdue.
+	// A decision answered whose pending ratification blocks keeps its waits
+	// open: no longer overdue, whatever its deadline, it comes after those
+	// that wait on an answer, which the page's call may name.
 	urgent, args := "", []any{api.WaitKindDecision, api.WaitKindTicket, api.WaitKindQuestion, api.WaitKindApproval, core.KindHuman, core.KindHuman,
 		core.KindHuman, ws, arc.ID, api.WaitOpen}
 	if !guardRollupUrgent.Off() {
-		urgent = `CASE WHEN d.deadline > 0 AND d.deadline <= ? THEN 0 ELSE 1 END,
+		urgent = `CASE WHEN d.state NOT IN (?, ?) THEN 2 WHEN d.deadline > 0 AND d.deadline <= ? THEN 0 ELSE 1 END,
 			CASE d.urgency WHEN ? THEN 0 WHEN ? THEN 1 WHEN ? THEN 3 ELSE 2 END, `
-		args = append(args, now, api.UrgencyUrgent, api.UrgencyHigh, api.UrgencyLow)
+		args = append(args, api.DecisionOpen, api.DecisionDelegated, now, api.UrgencyUrgent, api.UrgencyHigh, api.UrgencyLow)
 	}
 	rows, err := q.QueryContext(ctx, `SELECT w.ticket_id, w.kind, w.target, COALESCE(a.handle, w.owed_by, e.addressee, ''),
 			COALESCE(a.kind, qa.kind, ''), COALESCE(d.number, 0), COALESCE(o.number, 0), COALESCE(ea.handle, '')

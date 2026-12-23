@@ -212,12 +212,12 @@ type ArcRollup struct {
 
 // ArcBlockedChild is one blocked child and one of its waits: the open
 // decision it waits on, of several an overdue one first, then the most
-// urgent, then the oldest; else who owes its oldest open wait, or the
-// ticket it waits on.
+// urgent, then the oldest, and one answered that waits to be ratified
+// last; else who owes its oldest open wait, or the ticket it waits on.
 type ArcBlockedChild struct {
 	Key      string `json:"key" example:"PA-41"`
 	OwedBy   string `json:"owed_by" doc:"Who owes its oldest open wait, cut to 40 characters: a handle, role:<label>, any_human or arcs_approvers (whom the question asks, for a question wait; who approves, for an approval wait); the ticket's key when it waits on a ticket, which holds no person; empty when it waits on a decision" example:"role:reviewer"`
-	Decision string `json:"decision,omitempty" doc:"The decision it waits on, by key, when it waits on one: of several, an overdue one first, then the most urgent, then the oldest" example:"PA-D3"`
+	Decision string `json:"decision,omitempty" doc:"The decision it waits on, by key, when it waits on one: of several, an overdue one first, then the most urgent, then the oldest; one answered that waits to be ratified comes last" example:"PA-D3"`
 }
 
 // SnapshotArc is a child's arc block in ticket.get and snapshot.get (arcs

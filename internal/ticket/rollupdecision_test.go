@@ -9,6 +9,7 @@ import (
 	"baton/internal/apitest"
 	"baton/internal/store"
 	"baton/internal/testenv"
+	"baton/internal/workflow"
 )
 
 // TestRollupBlockedByDecision (B2-G22): a blocked child that waits on a
@@ -63,20 +64,23 @@ func TestRollupBlockedByDecision(t *testing.T) {
 // of the open decisions a blocked child waits on, the arc's rollup names an
 // overdue one first, then the most urgent, then the oldest, so the project
 // page's call never names a normal one while a high one holds the same
-// ticket. One answered gives way to the next.
+// ticket. One answered gives way to the next, also where its pending
+// ratification holds the ticket past its deadline: it is not overdue, and
+// comes last.
 func TestRollupMostUrgentDecision(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := newWorld(t, engine)
 		arc := w.arcIn("building", "Checkout redesign")
 		kid := w.child(arc, "Gift card totals")
+		to := "lead"
 		raise := func(urgency string, deadline time.Duration) string {
 			t.Helper()
-			f := body{"blocks": []string{kid}, "urgency": urgency}
+			f := body{"blocks": []string{kid}, "urgency": urgency, "requires_ratification": to != "lead"}
 			if deadline > 0 {
 				f["default"] = body{"option": "A", "deadline": w.Clock.NowMs() + deadline.Milliseconds(), "on_deadline": "escalate"}
 			}
 			var dec api.DecisionRaiseOut
-			w.lead.Call("decision.raise", apitest.P{"ws": apitest.PA}, body{"kind": "technical", "addressee": "lead",
+			w.lead.Call("decision.raise", apitest.P{"ws": apitest.PA}, body{"kind": "technical", "addressee": to,
 				"question": "With a discount code and a gift card, which applies first?",
 				"options": []any{body{"key": "A", "label": "Discount first", "explanation": "Code, then gift card.", "trade_off": "Matches the terms page"},
 					body{"key": "B", "label": "Gift card first", "explanation": "Gift card, then code.", "trade_off": "Simpler"}},
@@ -110,8 +114,30 @@ func TestRollupMostUrgentDecision(t *testing.T) {
 		if !got.Decision.Overdue {
 			t.Errorf("%s reads overdue %v; want what the rollup's order counts overdue", normal, got.Decision.Overdue)
 		}
-		w.lead.Call("decision.withdraw", apitest.P{"key": normal}, body{"expected_version": got.Decision.Version, "reason": "Settled in review."}).
-			WantStatus(t, http.StatusOK)
+		withdraw := func(key string) {
+			t.Helper()
+			w.lead.Call("decision.get", apitest.P{"key": key}, nil).WantStatus(t, http.StatusOK).JSON(t, &got)
+			w.lead.Call("decision.withdraw", apitest.P{"key": key}, body{"expected_version": got.Decision.Version, "reason": "Settled in review."}).
+				WantStatus(t, http.StatusOK)
+		}
+		withdraw(normal)
 		named("once the overdue one is withdrawn", urgent)
+
+		w.changeConfig(apitest.PA, func(c *workflow.Config) {
+			for i := range c.DecisionKinds {
+				if n := c.DecisionKinds[i].Name; n == "process" || n == "technical" {
+					c.DecisionKinds[i].RatificationBlocks = true
+				}
+			}
+		})
+		rev := w.Agent("rev-1", "box-b", "reviewer", apitest.WithScopes("read", "write", "decide"))
+		to = "role:reviewer"
+		settled := raise("urgent", 4*time.Hour)
+		rev.Call("decision.answer", apitest.P{"key": settled}, body{"expected_version": 1, "kind": "option", "option": "A", "idempotency_key": "answer-1"}).
+			WantStatus(t, http.StatusCreated)
+		w.Advance(4 * time.Hour)
+		named("with one answered, its ratification pending, past its deadline", urgent)
+		withdraw(urgent)
+		named("with a high one open beside it", high)
 	})
 }
