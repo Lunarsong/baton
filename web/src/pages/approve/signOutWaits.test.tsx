@@ -11,7 +11,7 @@ import { ApiError, toProblem } from '../../api/client'
 import type { ProposalView } from '../../api/types'
 import { sendAllHeld, sessionOver } from '../../lib/heldSend'
 import { ToastProvider } from '../../ui/Toast'
-import { firstProposalDraft, useProposalSend } from './Flow'
+import { firstProposalDraft, keptProposal, useProposalSend } from './Flow'
 import { newProposalDraft } from './ProposalCard'
 
 const h = vi.hoisted(() => ({ answer: () => {}, refuse: (_e: unknown) => {}, sent: 0 }))
@@ -73,4 +73,27 @@ it.each([
   act(() => root.unmount())
   sessionOver()
   vi.useRealTimers()
+})
+
+it.each([undefined, 'deny'])('undone from another page, a denial’s reason and what its page was editing are back for the page that opens on it (%s)', async (as) => {
+  const p = { key: 'PA-P4', operation: 'doc.save', state: 'pending', expires_at: 9e15, version: 1 } as unknown as ProposalView
+  const page = { text: 'The text as edited.' }
+  let flow!: ReturnType<typeof useProposalSend>
+  function Page() {
+    flow = useProposalSend({ p, setP: () => {}, draft: { ...newProposalDraft(), choice: 'deny', reason: 'Not now.' }, onActed: () => {}, now: 1, page, as })
+    return null
+  }
+  const host = document.createElement('div')
+  const root = createRoot(host)
+  const draw = (here: boolean) => act(async () => root.render(<MemoryRouter><ToastProvider>{here && <Page />}</ToastProvider></MemoryRouter>))
+  await draw(true)
+  h.sent = 0
+  act(() => flow.send())
+  await draw(false)
+  await act(async () => host.querySelector<HTMLElement>('[data-testid="held-undo"]')!.click())
+  expect(host.querySelector('[data-testid="toast"]')?.textContent).toContain('Not sent: your denial of PA-P4.')
+  expect(keptProposal('PA-P4', as)?.kept).toMatchObject({ draft: { choice: 'deny', reason: 'Not now.' }, page })
+  expect(h.sent).toBe(0)
+  act(() => root.unmount())
+  sessionOver()
 })
