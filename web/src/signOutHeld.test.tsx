@@ -93,7 +93,7 @@ it('held as the session ends by itself, it says it was not sent, never that it w
   const { host } = await mount(() => Promise.reject(new ApiError(toProblem(over, new Response(null, { status: 401 })))))
   await act(async () => void (await call(async () => ({ error: over, response: new Response(null, { status: 401 }) })).catch(() => {})))
   expect(log).toEqual([])
-  expect([...host.querySelectorAll('[data-testid="toast"]')].map((t) => t.textContent)).toEqual(['Not sent: PA-D4, B. Your session ended. Sign in again.'])
+  expect([...host.querySelectorAll('[data-testid="toast"]')].map((t) => t.textContent)).toEqual(['Not sent: PA-D4. Your session ended. Sign in again.'])
 })
 
 it('an approval held as the session ends by itself never goes, though someone else has signed in by then', async () => {
@@ -108,7 +108,19 @@ it('someone else’s session, read again in this tab, ends this one: what waited
   vi.mocked(api.GET).mockResolvedValue({ data: { csrf_token: 'y', person: { handle: 'mo' }, memberships: [], session: { id: 't' } }, response: new Response() } as never)
   await refresh()
   expect(host.querySelector('[data-testid="login-ended"]')?.textContent).toBe('You’re signed out here: someone else signed in on this browser. Nothing you did here since was sent.')
-  expect(host.querySelector('[data-testid="toast"]')?.textContent).toContain('Not sent: PA-D4, B.')
+  expect(host.querySelector('[data-testid="toast"]')?.textContent).toContain('Not sent: PA-D4. ')
+  // A page that failed to save reads the session again, after the tab's own is over: it never becomes theirs.
+  await refresh()
+  expect(host.querySelector('[data-testid="login-ended"]')).not.toBeNull()
   await act(async () => void vi.advanceTimersByTime(15_000))
   expect(log).toEqual([])
+})
+
+it('a reply that comes after sign-out gave up on it is told by key alone: whoever signs in next may read it', async () => {
+  let reply = () => {}
+  const { host, signOut } = await mount(() => new Promise<void>((r) => (reply = r)))
+  await signOut()
+  await act(async () => void vi.advanceTimersByTime(5_000))
+  await act(async () => reply())
+  expect(host.querySelector('[data-testid="toast"]')?.textContent).toMatch(/^Sent: PA-D4\.(?! B)/)
 })

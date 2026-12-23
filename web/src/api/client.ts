@@ -78,9 +78,9 @@ export function shownPerson(): string {
   return person
 }
 
-/** Whether a session read is someone else's than the one this tab shows. */
-export function isSomeoneElse(handle: string): boolean {
-  return person !== '' && handle !== person && !samePerson.off()
+/** Whether a session read is someone else's than the one this tab shows, or showed last ('' before the first). */
+export function isSomeoneElse(shown: string, handle: string): boolean {
+  return shown !== '' && handle !== shown && !samePerson.off()
 }
 
 type Handler = (p: ProblemDoc) => void

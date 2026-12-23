@@ -27,7 +27,7 @@ test('an answer held in one tab is not sent as the person who signed in from ano
 
   await expect(page.getByTestId('undo')).toHaveCount(0, { timeout: 10_000 })
   await expect.soft(page.getByTestId('login-ended')).toHaveText('You’re signed out here: someone else signed in on this browser. Nothing you did here since was sent.')
-  await expect.soft(page.getByTestId('toast')).toContainText(`Not sent: ${d}, `)
+  await expect.soft(page.getByTestId('toast')).toContainText(`Not sent: ${d}. `)
   await shot(page, 'w1-someone-else')
   const after = await decision(impl.session, d)
   expect({ state: after.state, answers: after.answers ?? [] }).toEqual({ state: 'open', answers: [] })

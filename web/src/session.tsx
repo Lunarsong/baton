@@ -9,7 +9,7 @@ import { useNavigate } from 'react-router'
 import { api, ApiError, call, isSomeoneElse, setCSRFToken, someoneElse, setUnauthenticatedHandler, type ProblemDoc } from './api/client'
 import type { AuthSession, Membership, PersonView, SignedIn } from './api/types'
 import { clearCache } from './api/useApi'
-import { sendAllHeld, sessionOver } from './lib/heldSend'
+import { sendAllHeld, sessionOver, thisSession } from './lib/heldSend'
 import { membershipsCut } from './lib/pages'
 import { applyLook } from './lib/look'
 import { setSingleKeys } from './lib/shortcuts'
@@ -67,15 +67,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // itself cut off (a long-poll) answers 401, which is no news then.
   const leaving = useRef(false)
   const navigate = useNavigate()
+  // Whose session this tab shows, or showed last: only a sign-in here changes it, never a read of the browser's session.
+  const shown = useRef('')
 
   const signedInRef = useRef<(s: SignedIn | AuthSession) => void>(() => {})
   const signedIn = useCallback((s: SignedIn | AuthSession) => {
     leaving.current = false
     // Someone else, by a link opened here: what the last person left waiting is not theirs to send.
-    if (isSomeoneElse(s.person.handle)) {
+    if (isSomeoneElse(shown.current, s.person.handle)) {
       sessionOver()
       clearCache()
     }
+    shown.current = s.person.handle
     setSignedOut(false)
     setUnconfirmed([])
     setCSRFToken(s.csrf_token, s.person.handle)
@@ -88,9 +91,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     // memberships that fit (appendix C2; slice 1 ruling R14): auth.session
     // lists them all.
     if (membershipsCut(s)) {
+      const still = thisSession()
       void call(() => api.GET('/v1/auth/session'), { allow401: true }).then(
         (full) => {
-          if (!isSomeoneElse(full.person.handle)) signedInRef.current(full)
+          if (still() && !isSomeoneElse(shown.current, full.person.handle)) signedInRef.current(full)
         },
         () => {},
       )
@@ -109,7 +113,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     try {
       const s = await call(() => api.GET('/v1/auth/session'), { allow401: true })
-      if (isSomeoneElse(s.person.handle)) throw new ApiError(someoneElse())
+      if (isSomeoneElse(shown.current, s.person.handle)) throw new ApiError(someoneElse())
       signedIn(s)
     } catch (e) {
       dropSession()

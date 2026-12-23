@@ -27,7 +27,7 @@ const holdLeave = guard('ui_hold_leave', 'a Send held when its page is left goes
 export interface Held {
   /** In words, for the toast once its page is left: "PA-D4, B: Guest checkout". */
   what: string
-  /** The keys of what it is about, all the sign-in page says of it when sign-out hears no reply. */
+  /** The keys of what it is about, all that is said of it once the session is over: on the sign-in page, and in a toast there. */
   keys: readonly string[]
   /** The request's body: a page that goes can send only a small one. Without it none is sent then, and closing the tab asks first. */
   body?: unknown
@@ -91,6 +91,9 @@ export function useUndoSend() {
     (send: () => unknown, held?: Held) => {
       if (ref.current?.waiting) return
       const still = thisSession()
+      // Once the session is over, by key alone: whoever signs in next may read it.
+      const byKey = held?.keys.join(', ')
+      const what = () => (still() ? held?.what : byKey)
       const p = new PendingSend(() => {
         ref.current = null
         setPending(null)
@@ -107,13 +110,13 @@ export function useUndoSend() {
             const own = said as Said | undefined
             if (typeof own === 'string') toast(own, 'info')
             else if (own && typeof own === 'object' && 'not' in own) toast(own.not, 'error')
-            else toast(`Sent: ${held.what}.`, 'success')
+            else toast(`Sent: ${what()}.`, 'success')
           },
           (e: unknown) => {
             over()
             if (!held || !(g.left || g.gone)) return
             if (!g.left) held.line?.()
-            toast(`${mayHaveStored(e) ? `${held.what}:` : `Not sent: ${held.what}.`} ${failureText(e)}`, 'error')
+            toast(`${mayHaveStored(e) ? `${what()}:` : `Not sent: ${what()}.`} ${failureText(e)}`, 'error')
           },
         )
       }, undoWindowMs())
