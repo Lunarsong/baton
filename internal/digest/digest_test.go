@@ -202,6 +202,14 @@ func TestDigestLeavesWorkspacesLeft(t *testing.T) {
 			t.Fatalf("PB's ready list before the removal: %+v; want %s", rl.Tickets, out.Ticket.Key)
 		}
 		impl.Call("snapshot.get", apitest.P{"key": out.Ticket.Key}, nil).WantStatus(t, http.StatusOK)
+		// A question to it there waits on it only while it can read it.
+		lead.Call("entry.append", apitest.P{"key": out.Ticket.Key}, map[string]any{"idempotency_key": "PB:left:q", "type": "question",
+			"body": "Are the terms agreed?", "fields": map[string]any{"addressee": "impl-1"}}).WantStatus(t, http.StatusCreated)
+		var while api.Digest
+		impl.Call("digest.get", nil, nil).WantStatus(t, http.StatusOK).JSON(t, &while)
+		if while.Owed.Count != 1 || while.Owed.Rows[0].Ticket != out.Ticket.Key {
+			t.Fatalf("the digest while a member of PB owes %+v; want the question on %s", while.Owed, out.Ticket.Key)
+		}
 		var ml api.MemberListOut
 		lead.Call("member.list", apitest.P{"ws": apitest.PB}, nil).WantStatus(t, http.StatusOK).JSON(t, &ml)
 		for _, m := range ml.Members {
@@ -213,8 +221,9 @@ func TestDigestLeavesWorkspacesLeft(t *testing.T) {
 		impl.Call("ticket.get", apitest.P{"key": out.Ticket.Key}, nil).WantStatus(t, http.StatusNotFound)
 		var d api.Digest
 		impl.Call("digest.get", nil, nil).WantStatus(t, http.StatusOK).JSON(t, &d)
-		if len(d.Header.Workspaces) != 1 || d.Header.Workspaces[0].Workspace != apitest.PA || d.ReadyForMe.Count != 0 {
-			t.Fatalf("the digest after leaving PB: windows %+v, ready %+v; want PA's window alone and no rows", d.Header.Workspaces, d.ReadyForMe)
+		if len(d.Header.Workspaces) != 1 || d.Header.Workspaces[0].Workspace != apitest.PA || d.ReadyForMe.Count != 0 || d.Owed.Count != 0 {
+			t.Fatalf("the digest after leaving PB: windows %+v, ready %+v, owed %+v; want PA's window alone and no rows", d.Header.Workspaces, d.ReadyForMe,
+				d.Owed)
 		}
 		list(apitest.PB, "ready_for").WantStatus(t, http.StatusNotFound)
 		list(apitest.PB, "behind").WantStatus(t, http.StatusNotFound)

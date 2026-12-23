@@ -17,7 +17,8 @@ import (
 // TestSessionStartQuestions (BAT-53): the digest a session starts with names
 // what a person asked the agent, each way a question can wait on it: to its
 // handle, on a ticket it holds and on one it does not, and to a role it
-// holds, under owed; a note that mentions it, under mentions. It leaves out
+// holds, which each of its holders is told, under owed; a note that mentions
+// it, under mentions. It leaves out
 // a question answered, withdrawn, asked of someone else, asked by the agent
 // itself, or in a workspace the agent is no member of. A coordinator's, and
 // one's of an agent that holds Admin, names the questions to any person
@@ -30,7 +31,7 @@ func TestSessionStartQuestions(t *testing.T) {
 		w := apitest.New(t, engine)
 		lead := w.Lead()
 		impl := w.Agent("impl-1", "box-a", "implementer")
-		w.Agent("impl-2", "box-b", "implementer", apitest.OnWorkspaces(apitest.PA, apitest.PB))
+		impl2 := w.Agent("impl-2", "box-b", "implementer", apitest.OnWorkspaces(apitest.PA, apitest.PB))
 		coord := w.Agent("lead-coord", "box-c", "coordinator")
 		admin := w.Agent("plan-1", "box-d", "planner")
 		var members api.MemberListOut
@@ -104,6 +105,9 @@ func TestSessionStartQuestions(t *testing.T) {
 				{"a note that mentions it", note, "mentions"}, {"answered", answered, ""}, {"withdrawn", withdrawn, ""},
 				{"to any person", anyone, ""}, {"its own, to a role it holds", ownToRole, ""}, {"its own, to any person", ownToPeople, ""},
 				{"in a workspace it is no member of", unread, ""}}},
+			{impl2, "implementer", digest.CallOwed, []asked{{"to a role it holds too", toRole, "owed"},
+				{"another agent's, to a role both hold", ownToRole, "owed"}, {"in another workspace it acts in", unread, "owed"},
+				{"to another agent", toHandleHeld, ""}}},
 			{coord, "coordinator", digest.CallOwedReviews, []asked{{"to any person, which this coordinator answers for people", anyone, "owed"},
 				{"an agent's to any person, which this coordinator answers for people", ownToPeople, "owed"},
 				{"to another agent", toHandleHeld, ""}, {"to a role it does not hold", toRole, ""}}},
@@ -111,8 +115,12 @@ func TestSessionStartQuestions(t *testing.T) {
 				{"to another agent", toHandleHeld, ""}}},
 		} {
 			m := c.agent.Connection()
+			acting := map[string]string{apitest.PA: c.role}
+			if c.agent == impl2 {
+				acting[apitest.PB] = c.role
+			}
 			var started api.SessionStartOut
-			m.Call("session.start", nil, map[string]any{"acting_roles": map[string]string{apitest.PA: c.role},
+			m.Call("session.start", nil, map[string]any{"acting_roles": acting,
 				"install_id": m.InstallID, "host_label": m.HostLabel, "client_version": "1.0.0"}).
 				WantStatus(t, http.StatusCreated).JSON(t, &started)
 			if started.Digest == nil {
@@ -127,6 +135,9 @@ func TestSessionStartQuestions(t *testing.T) {
 				if r.Entry != "" {
 					owed, in[r.Entry] = append(owed, r.Entry), "owed"
 				}
+				if r.Entry == toRole && r.Why != "answer, role implementer" {
+					t.Errorf("%s: a question to its role says %q, want the role named", c.agent.Handle, r.Why)
+				}
 			}
 			for _, a := range c.want {
 				if in[a.id] != a.where {
@@ -139,7 +150,7 @@ func TestSessionStartQuestions(t *testing.T) {
 			var answer []string
 			for _, s := range needs.Sections {
 				for _, r := range s.Rows {
-					if s.Section == api.SectionAnswer && r.Object != ownToRole {
+					if s.Section == api.SectionAnswer && (c.agent != impl || r.Object != ownToRole) {
 						answer = append(answer, r.Object)
 					}
 				}
