@@ -565,6 +565,10 @@ func FinishedOf(ctx context.Context, q store.Queryer, ws int64, a *core.Actor, t
 type ActTicket struct {
 	Key, Title, State, Category, RestoreTo string
 	Version                                int64
+	// row and cfg are the ticket as read and its type's workflow, for
+	// Undoer.
+	row *row
+	cfg *workflow.Config
 }
 
 // ActTicketOf reads ticket ticketID of workspace ws for a coordinator's
@@ -588,5 +592,5 @@ func ActTicketOf(ctx context.Context, q store.Queryer, ws int64, ticketID string
 		return nil, err
 	}
 	st, _ := wc.StateByName(r.State)
-	return &ActTicket{Key: fmt.Sprintf("%s-%d", sp.Key, r.Number), Title: r.Title, State: r.State, Category: st.Category, RestoreTo: back, Version: r.Version}, nil
+	return &ActTicket{Key: fmt.Sprintf("%s-%d", sp.Key, r.Number), Title: r.Title, State: r.State, Category: st.Category, RestoreTo: back, Version: r.Version, row: r, cfg: wc}, nil
 }

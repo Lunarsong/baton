@@ -137,3 +137,13 @@ func MayTakeReads(ctx context.Context, q store.Queryer, a *core.Actor, now int64
 	}
 	return out, nil
 }
+
+// FinishedReads reads a's Finished rows through q at now, as needs.get's
+// Finished part does.
+func FinishedReads(ctx context.Context, q store.Queryer, a *core.Actor, now int64) ([]api.FinishedRow, error) {
+	spaces, err := scopeOf(ctx, q, a)
+	if err != nil {
+		return nil, err
+	}
+	return finishedRows(ctx, q, a, spaces, now)
+}

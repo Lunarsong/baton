@@ -46,3 +46,17 @@ func SetFacts(t testing.TB, f FactsFunc) {
 	factsFor.Store(&f)
 	t.Cleanup(func() { factsFor.Store(old) })
 }
+
+// PersonMayUndo is Undoer.May for person a's undo of ticket key of
+// workspace ws, read as Finished reads it.
+func PersonMayUndo(ctx context.Context, q store.Queryer, ws int64, a *core.Actor, key, undo, to string) (bool, error) {
+	id, err := LoadByKey(ctx, q, ws, key)
+	if err != nil {
+		return false, err
+	}
+	t, err := ActTicketOf(ctx, q, ws, id)
+	if err != nil {
+		return false, err
+	}
+	return NewUndoer(a).May(ctx, q, ws, t, undo, to)
+}

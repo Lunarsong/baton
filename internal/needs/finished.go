@@ -69,12 +69,13 @@ func finishedRows(ctx context.Context, q store.Queryer, a *core.Actor, spaces []
 	if err != nil {
 		return nil, err
 	}
+	undoer := ticket.NewUndoer(a)
 	for _, y := range acts {
 		id := fmt.Sprintf("e%d.%d", y.s.id, y.a.seq)
 		if read[id] && !guardFinishedDismissed.Off() {
 			continue
 		}
-		r, err := actRow(ctx, q, a, y)
+		r, err := actRow(ctx, q, a, undoer, y)
 		if err != nil {
 			return nil, err
 		}
@@ -94,7 +95,7 @@ func finishedRows(ctx context.Context, q store.Queryer, a *core.Actor, spaces []
 // (BAT-D54 C): who, what and why, the ticket or the decision as it stands
 // now, and the act's undo while what it did still stands and its reader
 // me may make it, judged as the undo's own act judges it, else ticket.
-func actRow(ctx context.Context, q store.Queryer, me *core.Actor, y youAct) (api.FinishedRow, error) {
+func actRow(ctx context.Context, q store.Queryer, me *core.Actor, undoer *ticket.Undoer, y youAct) (api.FinishedRow, error) {
 	a := y.a
 	r := api.FinishedRow{At: a.at, By: api.FinishedByCoordinator, Workspace: y.s.key, Ticket: a.ticket, Actor: a.actor,
 		Act: a.act, To: a.to, Reason: a.reason, What: a.what, Undo: a.undo, Read: "ticket.get", Passed: a.passed}
@@ -157,7 +158,7 @@ func actRow(ctx context.Context, q store.Queryer, me *core.Actor, y youAct) (api
 	}
 	// Restore and Reopen are offered only to a reader who may make them.
 	if r.Undo == "restore" || r.Undo == "reopen" {
-		ok, err := ticket.PersonMayUndo(ctx, q, y.s.id, me, t.Key, r.Undo, t.RestoreTo)
+		ok, err := undoer.May(ctx, q, y.s.id, t, r.Undo, t.RestoreTo)
 		if err != nil {
 			return r, err
 		}
