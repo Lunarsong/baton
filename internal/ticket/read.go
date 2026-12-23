@@ -58,6 +58,8 @@ func rowCreators(ctx context.Context, q store.Queryer, ws int64, arcType string,
 	if len(ids) == 0 {
 		return nil, nil
 	}
+	// By its type, which is one event a ticket: a board's hundreds of tickets
+	// have many events each.
 	rows, err := q.QueryContext(ctx, "SELECT object_id, actor FROM event WHERE workspace_id = ? AND type = ? AND object_id IN ("+
 		placeholders(len(ids))+")", append([]any{ws, EventCreated}, ids...)...)
 	if err != nil {

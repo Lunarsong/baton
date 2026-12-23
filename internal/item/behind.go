@@ -213,7 +213,7 @@ func changedSince(ctx context.Context, q store.Queryer, ws int64, holds []hold) 
 	args = append(append(append(args, low), actors...), ticket.EventSummaryUpdated, ticket.EventTransitioned, ws)
 	args = append(append(append(args, tickets...), low), actors...)
 	rows, err := q.QueryContext(ctx, `SELECT object_id, actor_id, seq, at FROM event WHERE workspace_id = ? AND object_id IN (`+marks(len(objects))+`)
-		AND seq > ? AND actor_id IN (`+marks(len(actors))+`) AND type IN (?, ?)
+		AND seq > ? AND actor_id IN (`+marks(len(actors))+`) AND type || '' IN (?, ?)
 		UNION ALL SELECT ticket_id, author_id, created_seq, created_at FROM entry WHERE workspace_id = ? AND ticket_id IN (`+marks(len(tickets))+`)
 		AND created_seq > ? AND author_id IN (`+marks(len(actors))+`) AND type IN ('evidence', 'handoff')`, args...)
 	if err != nil {

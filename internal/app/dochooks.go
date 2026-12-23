@@ -226,8 +226,10 @@ func ticketsChanged(c *core.Cmd, cfg *workflow.Config, keys map[int64][]doc.Ref)
 	for id := range byID {
 		ids = append(ids, id)
 	}
+	// +seq sorts the tickets' few events, where SQLite would read the
+	// workspace's every one in the order of seq.
 	rows, err = c.Q.QueryContext(c.Ctx, `SELECT object_id, seq, type, payload FROM event WHERE workspace_id = ?
-		AND object_id IN (`+placeholders(len(byID))+`) AND type IN ('ticket.transitioned', 'ticket.sent_back') ORDER BY seq DESC`, ids...)
+		AND object_id IN (`+placeholders(len(byID))+`) AND type || '' IN ('ticket.transitioned', 'ticket.sent_back') ORDER BY +seq DESC`, ids...)
 	if err != nil {
 		return nil, err
 	}

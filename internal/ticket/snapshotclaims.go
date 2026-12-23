@@ -172,7 +172,7 @@ func claimProgress(ctx context.Context, q store.Queryer, ws int64, ids []any) ([
 		in = "?, ?"
 	}
 	notes := `FROM event WHERE workspace_id = ? AND object_id IN (` + in + `)
-		AND type = 'claim.renewed' AND redacted = 0 AND payload LIKE '%"note":%'`
+		AND type || '' = 'claim.renewed' AND redacted = 0 AND payload LIKE '%"note":%'`
 	args := append([]any{ws}, ids...)
 	var total int
 	if err := q.QueryRowContext(ctx, `SELECT COUNT(*) `+notes, args...).Scan(&total); err != nil {

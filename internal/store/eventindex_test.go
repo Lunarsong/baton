@@ -47,18 +47,41 @@ func byItsType(s string) bool {
 			dot = `(?:^|[^.\w])`
 		}
 		has := func(re string) bool { return regexp.MustCompile(dot + re).MatchString(part) }
-		if has(`object_id = `) && has(`type (?:=|IN) ?[(?']`) && !has(`seq = `) && !strings.Contains(part, "OR ticket_ids LIKE") {
+		if has(`object_id (?:= |IN ?\()`) && has(`type (?:=|IN) ?[(?']`) && !has(`seq = `) && !strings.Contains(part, "OR ticket_ids LIKE") {
 			return true
 		}
 	}
 	return false
 }
 
+// byTypeAsMeant are the files whose read by a bare type is the faster one,
+// as each says where it stands: how many there are.
+var byTypeAsMeant = map[string]int{"ticket/read.go": 1}
+
+// joined is the text of a string expression, a literal or several joined by
+// +, with a ? for each part that is not a literal.
+func joined(e ast.Expr) string {
+	switch x := e.(type) {
+	case *ast.BasicLit:
+		if s, err := strconv.Unquote(x.Value); err == nil && x.Kind == token.STRING {
+			return s
+		}
+	case *ast.ParenExpr:
+		return joined(x.X)
+	case *ast.BinaryExpr:
+		if x.Op == token.ADD {
+			return joined(x.X) + joined(x.Y)
+		}
+	}
+	return "?"
+}
+
 // TestEventQueriesOfOneObject reads the source: a query on one object's
-// events of a type says type || ”, so that SQLite reads the object's.
+// events of a type, or a few objects', says type || ”, so that SQLite reads
+// the objects'.
 func TestEventQueriesOfOneObject(t *testing.T) {
 	root := filepath.Join("..", "..", "internal")
-	seen := 0
+	seen, meant := 0, map[string]int{}
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
 			return err
@@ -71,21 +94,25 @@ func TestEventQueriesOfOneObject(t *testing.T) {
 			return err
 		}
 		ast.Inspect(f, func(n ast.Node) bool {
-			lit, ok := n.(*ast.BasicLit)
-			if !ok || lit.Kind != token.STRING {
+			e, ok := n.(ast.Expr)
+			if !ok {
 				return true
 			}
-			s, _ := strconv.Unquote(lit.Value)
-			if !eventRead.MatchString(s) || !strings.Contains(s, "object_id = ") {
+			s := joined(e)
+			if !eventRead.MatchString(s) || !strings.Contains(s, "object_id ") {
 				return true
 			}
 			seen++
 			// Each SELECT of a UNION is read by itself: they may share an alias.
 			if slices.ContainsFunc(strings.Split(s, "UNION ALL"), byItsType) {
+				if meant[rel]++; meant[rel] <= byTypeAsMeant[rel] {
+					return false
+				}
 				t.Errorf("%s:%d reads one object's events by a bare type, so SQLite reads every event of that type in the workspace: say type || '' (%.200s)",
-					rel, fset.Position(lit.Pos()).Line, strings.Join(strings.Fields(s), " "))
+					rel, fset.Position(e.Pos()).Line, strings.Join(strings.Fields(s), " "))
 			}
-			return true
+			// The parts of a joined query are read with it.
+			return false
 		})
 		return nil
 	})
@@ -104,6 +131,8 @@ func TestEventQueryScan(t *testing.T) {
 		`SELECT seq FROM event WHERE workspace_id = ? AND type IN (?, ?) AND object_id = ?`:                                          true,
 		`SELECT e.seq FROM event e LEFT JOIN actor a ON a.id = e.actor_id WHERE e.object_id = ? AND e.type = ?`:                      true,
 		`SELECT t.id FROM ticket t WHERE EXISTS (SELECT 1 FROM event e WHERE e.object_id = t.id AND e.type = 'x')`:                   true,
+		`SELECT seq FROM event WHERE workspace_id = ? AND object_id IN (?) AND type IN (?, ?)`:                                       true,
+		`SELECT seq FROM event WHERE workspace_id = ? AND object_id IN (?) AND type || '' IN (?, ?)`:                                 false,
 		`SELECT seq FROM event WHERE workspace_id = ? AND object_id = ? AND type || '' = ?`:                                          false,
 		`SELECT COUNT(*) FROM event WHERE workspace_id = ? AND seq = ? AND object_id = ? AND type = ?`:                               false,
 		`SELECT seq FROM event WHERE workspace_id = ? AND type = ?`:                                                                  false,
@@ -125,6 +154,8 @@ func TestEventObjectIndex(t *testing.T) {
 		`SELECT seq FROM event WHERE workspace_id = 1 AND object_id = 'a' AND %s = 'x' ORDER BY seq LIMIT 1`,
 		`SELECT COALESCE(MAX(seq), 0) FROM event WHERE workspace_id = 1 AND object_id = 'a' AND %s IN ('x', 'y')`,
 		`SELECT payload FROM event WHERE workspace_id = 1 AND object_id = 'a' AND %s = 'x' AND seq > 5`,
+		`SELECT seq, at FROM event WHERE workspace_id = 1 AND object_id IN ('a', 'b', 'c') AND seq > 5 AND %s IN ('x', 'y')`,
+		`SELECT seq, payload FROM event WHERE workspace_id = 1 AND object_id IN ('a', 'b', 'c') AND %s IN ('x', 'y') ORDER BY +seq DESC`,
 		`SELECT (SELECT MIN(e.seq) FROM event e WHERE e.workspace_id = t.workspace_id AND e.object_id = t.id AND e.%s = 'x') FROM ticket t WHERE t.workspace_id = 1`,
 	} {
 		for typ, want := range map[string]string{"type": "event_type", "type || ''": "event_object"} {
