@@ -163,3 +163,14 @@ it('its page left, sign-out sends it before the session ends, and says so', asyn
   expect(log).toEqual(['answer', 'stored', '/v1/auth/logout'])
   expect(host.querySelector('[data-testid="toast"]')!.textContent).toBe('Sent: PA-D4, B.')
 })
+
+it('undone on another page, its words are kept for its card, but not past the session (ui_hold_session)', async () => {
+  const { host, leave } = await mount(undefined)
+  leave()
+  await act(async () => host.querySelector<HTMLElement>('[data-testid="held-undo"]')!.click())
+  expect(heldDraft('decision:PA-D4')).toMatchObject({ kept: { words: 'as typed' } })
+  await act(async () => void (await call(async () => ({ error: { status: 401, code: 'session_ended' }, response: new Response(null, { status: 401 }) })).catch(() => {})))
+  expect(heldDraft('decision:PA-D4')).toBeUndefined()
+  await act(async () => void vi.advanceTimersByTime(15_000))
+  expect(log).toEqual([])
+})

@@ -5,7 +5,7 @@
 // is a list whose rows open these pages (decision-2c.html; R161). The page
 // holds what is shown (the item, its draft, what was done); the flow holds
 // the send.
-import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from 'react'
+import { useEffect, useMemo, useState, type Dispatch, type SetStateAction, useRef } from 'react'
 import { ApiError } from '../../api/client'
 import type { EnrolmentRequestView, ProposalView } from '../../api/types'
 import { ProblemNotice } from '../../components/ProblemNotice'
@@ -14,7 +14,7 @@ import { actorShort, clock, clockSeconds, plural } from '../../lib/format'
 import { newKey } from '../../lib/useSubmit'
 import { useSession } from '../../session'
 import { Alert } from '../../ui/Alert'
-import { heldDraft, tookDraft } from '../../lib/heldSend'
+import { heldDraft, tookDraft, type Hold } from '../../lib/heldSend'
 import { SendBar, useUndoSend } from '../decide/SendBar'
 import { proposalHeading } from '../../lib/proposalWhy'
 import { arcsApproveLine, arcsOutcomeLine } from './ArcsProposal'
@@ -289,9 +289,10 @@ export function useProposalSend({ p, setP, draft, onActed, now, edit, page, as }
   // The diff on screen when Approve was pressed stays through the send:
   // the server sends none for an approved proposal (round 1, R1-29).
   const readAgain = (shown?: ProposalView['diff']) => getProposal(p.key, true).then((r) => setP(r.proposal.diff?.length || !shown?.length ? r.proposal : { ...r.proposal, diff: shown }))
+  const pressed = useRef<Hold>(undefined)
   const undo = useUndoSend(id, {
-    sent: () => {
-      onActed()
+    sent: (h) => {
+      if (h !== pressed.current) onActed()
       setReading(true)
       void readAgain(p.diff)
         .catch(setError)
@@ -321,9 +322,14 @@ export function useProposalSend({ p, setP, draft, onActed, now, edit, page, as }
     const idem = newKey()
     const edited = edit
     setError(undefined)
-    undo.start(
+    pressed.current = undo.start(
       // A person's edits, as they stood when Approve was pressed (R348's countdown).
-      () => (choice === 'approve' ? approveProposal(p, idem, draft.confirms, edited, draft.skip) : denyProposal(p.key, reason, idem)),
+      async () => {
+        const reply = await (choice === 'approve' ? approveProposal(p, idem, draft.confirms, edited, draft.skip) : denyProposal(p.key, reason, idem))
+        // Whatever page is open by now: what it changed is read again.
+        onActed()
+        return reply
+      },
       {
         what: `your ${choice === 'approve' ? 'approval' : 'denial'} of ${p.key}`,
         keys: [p.key],

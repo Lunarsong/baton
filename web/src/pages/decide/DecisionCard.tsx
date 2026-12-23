@@ -251,7 +251,7 @@ export function DecisionCard(p: DecisionCardProps) {
   // (rulings 18 and 22); Send waits for them, and leaving unsent withdraws them.
   const answerTicket = (d.blocks ?? [])[0] ?? (d.about ?? [])[0]
   // Those of a held Send are its own: they stay as its card goes, and the card that takes it up has them.
-  const answerUploads = useUploads(answerTicket, { start: dr.files, keep: !!p.locked })
+  const answerUploads = useUploads(answerTicket, { start: dr.files, keep: !!p.locked && !p.weighIn })
   const [answerView, setAnswerView] = useState<number>()
   const answerPics = answerPictures(answerUploads.uploads)
   const imagesKey = answerImages(answerUploads.uploads)

@@ -45,7 +45,7 @@ const keptOf = (key: string) => heldDraft<KeptCard>(answerId(key)) ?? heldDraft<
 /** How the decision stands against what was answered, when it has moved since: as a change marks an open card. */
 function movedMark(d: DecisionView, k: KeptCard): CardState['mark'] {
   if (d.version === k.version) return undefined
-  return d.state === k.state ? 'amended' : ['open', 'delegated'].includes(k.state) && /answer|ratif/.test(d.state) ? 'answered' : 'closed'
+  return d.state === k.state ? 'amended' : d.state === 'answered' ? 'answered' : 'closed'
 }
 
 /** The card as it opens: the words of a Send that still counts, or that was undone or refused away from it; else a fresh draft. */

@@ -10,6 +10,8 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { OwedRow } from '../../api/types'
 import { api } from '../../api/client'
+import { needsKeys } from '../../api/queries'
+import * as useApiModule from '../../api/useApi'
 import { undoWindowMs } from '../../lib/decisions'
 import { sessionOver } from '../../lib/heldSend'
 import { owedId } from '../../lib/needs'
@@ -24,6 +26,7 @@ vi.mock('../../api/queries', async (orig) => {
   const read = { data: { ticket: { key: 'PA-1', title: 'Gift card codes', state: 'awaiting-approval', version: 3 }, current: { summary: { version: 1, goal: 'Codes at checkout.' }, waits: { count: 1, waits: [{ id: 'w_1', kind: 'approval', target: 'awaiting-approval', state: 'open' }] }, approval } }, reload: async () => {} }
   return { ...real, useDecision: () => ({}), useConfig: () => ({ data: undefined }), useTicket: () => read, useMembers: () => ({}) }
 })
+vi.mock('../../api/useApi', async (orig) => ({ ...((await orig()) as object) }))
 vi.mock('../../session', async (orig) => {
   const real = (await orig()) as Record<string, unknown>
   const session = { me: { person: { handle: 'ines', kind: 'human' } }, membership: () => ({ access: 'member', roles: ['designer'] }), isAdmin: () => false }
@@ -155,6 +158,18 @@ describe('a leaning on an approval, sent from its row', () => {
     expect((q(el, 'approval-lean-send') as HTMLButtonElement).disabled).toBe(false)
     await act(async () => void vi.advanceTimersByTime(30_000))
     expect(post).not.toHaveBeenCalled()
+  })
+
+  it('sent once its page is gone, the Dashboard and the ticket are still read again', async () => {
+    vi.spyOn(api, 'POST').mockResolvedValue({ data: { lean: 'send_back' }, response: new Response() } as never)
+    const el = await sent()
+    const again = vi.spyOn(useApiModule, 'invalidate')
+    for (const c of cleanup) c()
+    cleanup = []
+    expect(el.isConnected).toBe(false)
+    again.mockClear()
+    await act(async () => void (await vi.advanceTimersByTimeAsync(undoWindowMs())))
+    expect(again).toHaveBeenCalledWith(needsKeys.all)
   })
 
   it('refused, its row comes back saying why, the words kept', async () => {

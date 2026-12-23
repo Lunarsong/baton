@@ -42,6 +42,7 @@ it('waits for the answer to a proposal’s denial', async () => {
   act(() => root.unmount())
 })
 
+const acted = vi.fn()
 it.each([
   ['Sent: your denial of PA-P4.', () => h.answer()],
   ['Not sent: your denial of PA-P4. It closed meanwhile. Open PA-P4', () => h.refuse(new ApiError(toProblem({ status: 409, code: 'request_closed', detail: 'It closed meanwhile.' }, new Response(null, { status: 409 }))))],
@@ -49,7 +50,7 @@ it.each([
   const p = { key: 'PA-P4', operation: 'config.change', state: 'pending', expires_at: 9e15, version: 1 } as unknown as ProposalView
   let flow!: ReturnType<typeof useProposalSend>
   function Page() {
-    flow = useProposalSend({ p, setP: () => {}, draft: { ...newProposalDraft(), choice: 'deny', reason: 'Not now.' }, onActed: () => {}, now: 1 })
+    flow = useProposalSend({ p, setP: () => {}, draft: { ...newProposalDraft(), choice: 'deny', reason: 'Not now.' }, onActed: acted, now: 1 })
     return null
   }
   const host = document.createElement('div')
@@ -57,6 +58,7 @@ it.each([
   const draw = (here: boolean) => act(async () => root.render(<MemoryRouter><ToastProvider>{here && <Page />}</ToastProvider></MemoryRouter>))
   await draw(true)
   h.sent = 0
+  acted.mockClear()
   vi.useFakeTimers()
   act(() => flow.send())
   await draw(false)
@@ -64,6 +66,8 @@ it.each([
   await act(async () => vi.advanceTimersByTimeAsync(10_000))
   expect(h.sent).toBe(1)
   await act(async () => (reply(), vi.advanceTimersByTimeAsync(0)))
+  // Its page is gone, and what the answer changed is still read again.
+  expect(acted).toHaveBeenCalledTimes(says.startsWith('Sent') ? 1 : 0)
   expect(host.querySelector('[data-testid="toast"]')?.textContent).toBe(says)
   if (says.startsWith('Not')) expect(firstProposalDraft(p)).toMatchObject({ choice: 'deny', reason: 'Not now.' })
   act(() => root.unmount())

@@ -10,7 +10,7 @@
 // who may make only the moves back (a reviewer who may reject) gets those
 // alone, with no blue button, and is told who approves. The ticket page,
 // the ticket panel and the Dashboard's row draw this one component (DC-G2).
-import { useEffect, useId, useLayoutEffect, useState, type KeyboardEvent } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { api, call } from '../../api/client'
 import { useApi } from '../../api/useApi'
 import { useMembers } from '../../api/queries'
@@ -207,9 +207,12 @@ function ApprovalLean({ ticketKey, by, mine, onDone, hold }: { ticketKey: string
     setUnchanged(unchanged)
     setSent(body)
     setChanging(false)
-    onDone()
   }
-  const undo = useUndoSend(id, { sent: (h) => stored(h.held.kept as ApprovalLeaning, !!(h.reply as { unchanged?: boolean }).unchanged), refused: (h) => setError(h.error) }, !hold)
+  const pressed = useRef<Hold>(undefined)
+  const undo = useUndoSend(id, { sent: (h) => {
+      stored(h.held.kept as ApprovalLeaning, !!(h.reply as { unchanged?: boolean }).unchanged)
+      if (h !== pressed.current) onDone()
+    }, refused: (h) => setError(h.error) }, !hold)
   const mineKey = mine ? `${mine.lean} ${mine.line ?? ''}` : ''
   useEffect(() => {
     if (!mine || changing) return
@@ -231,8 +234,12 @@ function ApprovalLean({ ticketKey, by, mine, onDone, hold }: { ticketKey: string
     drafted(true)
     return () => drafted(false)
   }, [drafted, unsent])
-  const post = (body: ApprovalLeaning) =>
-    idem.send(ticketKey, body, (b) => sendHeld(() => call(() => api.POST('/v1/tickets/{key}/approval/lean', { params: { path: { key: ticketKey } }, body: b, keepalive: keeps(b) }))))
+  const post = async (body: ApprovalLeaning) => {
+    const r = await idem.send(ticketKey, body, (b) => sendHeld(() => call(() => api.POST('/v1/tickets/{key}/approval/lean', { params: { path: { key: ticketKey } }, body: b, keepalive: keeps(b) }))))
+    // Whatever page is open by now: the ticket and the Dashboard are read again.
+    onDone()
+    return r
+  }
   async function sendNow(body: ApprovalLeaning) {
     setBusy(true)
     try {
@@ -249,6 +256,7 @@ function ApprovalLean({ ticketKey, by, mine, onDone, hold }: { ticketKey: string
     setError(undefined)
     if (!hold) return void sendNow(body)
     const h = undo.start(() => post(body), { what: `your leaning on ${ticketKey}, ${leanWord(lean)}`, keys: [ticketKey], body, back: backTo(ticketKey), kept: body, line: { what: 'leaning', key: ticketKey, chose: leanWord(lean) } })
+    pressed.current = h
     if (h) hold.held(h)
   }
   const said = saved || lean ? leanBarText(saved && { option: leanWord(saved.lean), line: saved.line }, by, { mode: 'option', option: leanWord(lean ?? ''), comment: line }, { same, unchanged: unchanged && same }) : 'Choose approve or send back.'
