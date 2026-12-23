@@ -53,7 +53,7 @@ async function mount(reply?: () => Promise<unknown>, held = true) {
       log.push('stored')
     }, held ? { what: 'PA-D4, B', keys: ['PA-D4'], body: {} } : undefined),
   )
-  return { host, signOut: () => act(async () => void session.signOut()), undo: () => act(() => void hold.undo()), refresh: () => act(async () => void (await session.refresh().catch(() => {}))) }
+  return { host, signOut: () => act(async () => void session.signOut()), undo: () => act(() => void hold.undo()), refresh: () => act(async () => void (await session.refresh().catch(() => {}))), signIn: (handle: string) => act(async () => session.signedIn({ csrf_token: 'z', person: { handle }, memberships: [], session: { id: 'z' } } as never)) }
 }
 
 it('sends what waits, and hears its reply, before the session ends', async () => {
@@ -123,4 +123,15 @@ it('a reply that comes after sign-out gave up on it is told by key alone: whoeve
   await act(async () => void vi.advanceTimersByTime(5_000))
   await act(async () => reply())
   expect(host.querySelector('[data-testid="toast"]')?.textContent).toMatch(/^Sent: PA-D4\.(?! B)/)
+})
+
+it('what the last session sent and never heard of is neither waited for nor named by the next one’s sign-out', async () => {
+  const { host, signOut, signIn } = await mount(() => new Promise(() => {}))
+  await act(async () => void vi.advanceTimersByTime(10_000))
+  expect(log).toEqual(['answer'])
+  await act(async () => void (await call(async () => ({ error: { status: 401, code: 'session_ended' }, response: new Response(null, { status: 401 }) })).catch(() => {})))
+  await signIn('mo')
+  await signOut()
+  expect(log).toEqual(['answer', '/v1/auth/logout'])
+  expect(host.querySelector('[data-testid="login-unconfirmed"]')).toBeNull()
 })

@@ -32,6 +32,7 @@ const server = vi.hoisted(() => {
 })
 
 import { api, call } from './api/client'
+import type { SignedIn } from './api/types'
 import { failureText } from './lib/problem'
 import { LoginPage } from './pages/Login'
 import { MePage } from './pages/Me'
@@ -104,4 +105,22 @@ it('of two writes at once after someone else signed in from another tab neither 
   expect(got.map((g) => g.status === 'rejected' && failureText(g.reason))).toEqual(Array(2).fill('You’re signed out here: someone else signed in on this browser. Nothing you did here since was sent.'))
   expect(server.stored).toEqual([])
   expect(session().status).toBe('out')
+})
+
+it('what a page sends step by step stops when someone else signs in here: no later step goes as theirs (ui_same_person)', async () => {
+  const { session } = await open()
+  let reply = () => {}
+  server.hold = new Promise((r) => (reply = r))
+  void (async () => {
+    await write('Checkout flow')
+    await write('Its next step')
+  })()
+  await settle()
+  server.hold = undefined
+  await act(async () => void (await session().signOut()))
+  signIn('mo')
+  await act(async () => session().signedIn({ csrf_token: 'csrf-mo', memberships: [], person: { handle: 'mo', theme: 'dark', palette: 'slate' }, session: { id: 's-mo' } } as unknown as SignedIn))
+  reply()
+  await settle()
+  expect(server.stored).not.toContain('Its next step by mo')
 })

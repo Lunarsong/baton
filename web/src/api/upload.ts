@@ -9,7 +9,7 @@
 //
 // The parts go in the order the server reads them: idempotency_key, entry,
 // meta (one JSON object), then the file, last, under its own filename.
-import { ApiError, getCSRFToken, networkProblem, refreshCSRF, requestHeaders, shownPerson, toProblem, unauthenticated, type ProblemDoc } from './client'
+import { ApiError, getCSRFToken, networkProblem, refreshCSRF, requestHeaders, sameTurn, shownPerson, toProblem, unauthenticated, type ProblemDoc } from './client'
 import { thisSession } from '../lib/heldSend'
 import type { components } from './schema'
 
@@ -146,5 +146,6 @@ export async function uploadAttachment(r: UploadRequest): Promise<UploadOut> {
     throw new ApiError(p)
   } finally {
     release()
+    await sameTurn(mine)
   }
 }

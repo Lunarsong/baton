@@ -83,6 +83,16 @@ export function isSomeoneElse(shown: string, handle: string): boolean {
   return shown !== '' && handle !== shown && !samePerson.off()
 }
 
+/**
+ * Never settles once someone else has signed in, in this tab, since a
+ * request of the last person's (mine) went: what waits on its reply was
+ * theirs, a ticket's files after the ticket, and its next step would go as
+ * whoever is signed in now.
+ */
+export async function sameTurn(mine: string): Promise<void> {
+  if (person && isSomeoneElse(mine, person)) await new Promise(() => {})
+}
+
 type Handler = (p: ProblemDoc) => void
 let onUnauthenticated: Handler = () => {}
 
@@ -235,6 +245,14 @@ export async function call<R extends Result>(
   opts: CallOptions = {},
 ): Promise<NonNullable<R['data']>> {
   const mine = person
+  try {
+    return await ask(send, opts, mine)
+  } finally {
+    await sameTurn(mine)
+  }
+}
+
+async function ask<R extends Result>(send: () => Promise<R>, opts: CallOptions, mine: string): Promise<NonNullable<R['data']>> {
   const was = csrfToken
   let r = await sendOnce(send)
   if (!r.response.ok && r.response.status === 403) {

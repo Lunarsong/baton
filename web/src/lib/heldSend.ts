@@ -64,9 +64,10 @@ export async function sendAllHeld(): Promise<string[]> {
 
 // How many sessions have ended in this tab.
 let over = 0
-/** The session has ended, by sign-out or by itself. */
+/** The session has ended, by sign-out or by itself: the next one's sign-out neither waits for what this one sent nor names it. */
 export function sessionOver(): void {
   over++
+  unsent.clear()
 }
 /** Asked as a Send is pressed; the function returned says whether that session still runs. What waits longer is never sent: it would go as whoever signs in next. */
 export function thisSession(): () => boolean {
