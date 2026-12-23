@@ -81,8 +81,8 @@ func TestPicturesNotInDecision(t *testing.T) {
 // pictures_shown_elsewhere): the warning on the pictures an agent attached
 // in the last 6 hours lists and counts none that another decision still
 // shows: one open or answered. A picture shown only by a decision
-// withdrawn, moot or superseded, or by the one this decision supersedes, is
-// listed: whoever answers sees it nowhere. A decision that says "attached"
+// withdrawn, moot, superseded or reclassified, or by the one this decision
+// supersedes, is listed: whoever answers sees it nowhere. A decision that says "attached"
 // and cites nothing is told of each picture, shown elsewhere or not.
 func TestPicturesAnotherDecisionShows(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
@@ -149,6 +149,19 @@ func TestPicturesAnotherDecisionShows(t *testing.T) {
 		w.closeTicket(closed)
 		if d := missing(raise(closed, plain, nil).Warnings); !strings.Contains(d, moot) {
 			t.Errorf("a picture only a moot decision shows: %q; want %s", d, moot)
+		}
+
+		again := w.ticket()
+		moved := w.InsertAttachment(t, again, "image/png", 640, 400, "impl-1")
+		old := w.raise(w.impl, w.request("technical", "role:reviewer", []string{again}, body{"context": showing(moved)})).Decision.Key
+		w.answer(w.rev, old, body{"kind": "option", "option": "A"}).WantStatus(t, http.StatusCreated)
+		w.reclassify(w.lead, old, "scope").WantStatus(t, http.StatusOK)
+		if d := missing(raise(again, plain, nil).Warnings); d != "" {
+			t.Errorf("a picture a reclassified decision's successor shows: %q; want no warning", d)
+		}
+		w.closeTicket(again)
+		if d := missing(raise(again, plain, nil).Warnings); !strings.Contains(d, moved) {
+			t.Errorf("once the successor is moot: %q; want %s, which only the reclassified decision shows", d, moved)
 		}
 
 		third := w.ticket()

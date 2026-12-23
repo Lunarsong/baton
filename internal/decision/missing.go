@@ -20,7 +20,8 @@ import (
 // another decision that still shows them (BAT-229), or when its question,
 // context or options say "attached", "screenshot" or "see the ticket" and
 // it cites no picture. The warning lists each picture with the line that
-// cites it in the context and the entry for an option's images. With agent_checks refuse it is refused, 422, with the same fix.
+// cites it in the context and the entry for an option's images. With
+// agent_checks refuse it is refused, 422, with the same fix.
 
 var guardPicturesNotInDecision = guard.Declare("pictures_not_in_decision_warning",
 	"an agent's decision that leaves out the pictures it attached in the last 6 hours, or says attached with none cited, carries no pictures_not_in_decision warning")
@@ -75,14 +76,14 @@ func picturesNotInDecision(c *core.Cmd, d *row) ([]problem.Violation, error) {
 	where, args := pictures+" AND a.created_by = ? AND a.created_at >= ?"+notCited,
 		[]any{c.WS, c.WS, d.ID, c.Actor.ID, c.Now - picturesWindow, c.WS, refObjectDecision, d.ID}
 	if !guardPicturesShownElsewhere.Off() {
-		// Nor one that another decision still shows: one neither withdrawn
-		// nor moot, nor superseded, nor the one this decision supersedes,
-		// which is marked so only once this is answered. A decision that
-		// cites a picture blocks or is about the picture's ticket
-		// (linkPictures).
+		// Nor one that another decision still shows: one not withdrawn,
+		// moot, superseded or reclassified (its successor shows what it
+		// did), and not the one this decision supersedes, which is marked
+		// so only once this is answered. A decision that cites a picture
+		// blocks or is about the picture's ticket (linkPictures).
 		where += ` AND NOT EXISTS (SELECT 1 FROM attachment_ref r JOIN decision o ON o.workspace_id = r.workspace_id AND o.id = r.object_id
 			WHERE r.workspace_id = a.workspace_id AND r.attachment_id = a.id AND r.object = ?
-			AND o.state NOT IN (?, ?) AND o.superseded_by_id IS NULL AND o.id <> ?)`
+			AND o.state NOT IN (?, ?) AND o.superseded_by_id IS NULL AND o.reclassified_to_id IS NULL AND o.id <> ?)`
 		args = append(args, refObjectDecision, api.DecisionWithdrawn, api.DecisionMoot, d.SupersedesID)
 	}
 	left, err := list(where, args...)
