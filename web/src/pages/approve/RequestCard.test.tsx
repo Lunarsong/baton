@@ -176,6 +176,20 @@ describe('a request from a host already enrolled for its agent (BAT-25)', () => 
   })
 })
 
+describe('what a request already enrolled for its agent brings to the workspaces added', () => {
+  it('names every permission its connection holds, which are the ones that apply there, whatever it asks for', () => {
+    const ext: EnrolmentRequestView = {
+      ...v,
+      new_agent: false,
+      agent_exists: true,
+      scopes: ['read', 'write'],
+      extends: { id: 'c_01JA6Z3E4M7Q8R2S5T6V7W8X9Y', host_label: 'box-k', scopes: ['attach', 'read', 'write'], address_binding: 'subnet' },
+      workspaces: [{ workspace: 'PB', role: 'implementer' }],
+    }
+    expect(mount('page', 'approve', undefined, ext).querySelector('[data-testid="extends-note"]')?.textContent).toContain('Its permissions (read, write, attach), address binding,')
+  })
+})
+
 describe('a request that asks for attach (R235)', () => {
   const pics: EnrolmentRequestView = { ...v, scopes: ['read', 'write', 'attach'] }
   const ticks = new Set(['new_address', 'label_in_use', 'new_agent'])

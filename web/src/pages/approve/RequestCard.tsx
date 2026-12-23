@@ -407,7 +407,7 @@ export function RequestCard({ v, draft, onDraft, now, me, locked, focused, resul
                 <b data-testid="extends-proof">
                   This host proved it holds {v.agent}'s connection on {v.extends.host_label}.
                 </b>{' '}
-                Approving adds to that connection: it gains the workspaces and roles below. Its permissions, address binding, token expiry and responsible human stay as they are; change them on Team, with Edit permissions.
+                Approving adds to that connection: it gains the workspaces and roles below. Its permissions ({sortScopes(v.extends.scopes ?? []).map(powerName).join(', ')}), address binding, token expiry and responsible human stay as they are; change them on Team, with Edit permissions.
                 {heldPowers(v).length > 0 && (
                   <>
                     {' '}
