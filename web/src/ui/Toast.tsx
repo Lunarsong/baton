@@ -92,7 +92,10 @@ function Item({ t, older, more = 0, onClose }: { t: ToastItem; older: boolean; m
       }}
     >
       <Icon />
-      <div className={s.text}>{t.text}</div>
+      {/* Its way back taken in this tab: it has done its work. */}
+      <div className={s.text} onClick={(e) => t.stays && e.defaultPrevented && (e.target as Element).closest('a') && onClose()}>
+        {t.text}
+      </div>
       {more > 0 && (
         <span className={s.more} aria-hidden="true">
           +{more}

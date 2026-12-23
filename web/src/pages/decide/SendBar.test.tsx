@@ -246,6 +246,11 @@ describe('a held Send whose page is left (BAT-217; ui_hold_pagehide, ui_hold_fol
     click(again.all('held-undo')[0])
     click(again.all('toast')[0].querySelector<HTMLElement>('[aria-label="Dismiss"]')!)
     expect(again.toasts()).toEqual([])
+    const used = hold(small)
+    used.gone()
+    click(used.all('held-undo')[0])
+    click(used.all('held-back')[0])
+    expect(used.toasts()).toEqual([])
   })
 
   it('back on its page while it counts, it is held there and not twice; its end is that card’s to say', async () => {
