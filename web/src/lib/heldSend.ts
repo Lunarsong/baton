@@ -85,6 +85,7 @@ export interface Card {
 let made = 0
 let holds: Hold[] = []
 let shown: Hold[] = []
+const NONE: Hold[] = []
 const cards = new Map<Hold, Set<Card>>()
 /** Drafts of what was undone or refused with no card to go back to. */
 const drafts = new Map<string, { kept: unknown; error?: unknown }>()
@@ -114,7 +115,7 @@ export function watchHolds(w: () => void): () => void {
 /** The Sends waiting or in flight, oldest first. */
 export const liveHolds = (): readonly Hold[] => holds
 /** Those that nothing on the page shows: the toasts draw them. */
-export const loneHolds = (): readonly Hold[] => (holdFollows.off() ? [] : shown)
+export const loneHolds = (): readonly Hold[] => (holdFollows.off() ? NONE : shown)
 export const holdOf = (id: string | undefined): Hold | undefined => holds.find((h) => h.id === id)
 
 /** A Send's end that no card on the page says is told here; focus says the person is on its Undo. */

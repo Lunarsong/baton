@@ -56,7 +56,7 @@ export function heldLine(id: string, h: Hold): SentLine {
 /** The row of what a held Send is about, wherever it was pressed: a decision's own, or the ticket whose approval it leans on. */
 function rowOfHold(list: HTMLElement | null, h: Hold): string | undefined {
   const key = h.held.line?.key
-  const li = key && [...(list?.querySelectorAll<HTMLElement>('[data-open-id]') ?? [])].find((el) => el.dataset.object === key || (el.dataset.kind === 'approval' && el.dataset.ticket === key))
+  const li = key && [...(list?.querySelectorAll<HTMLElement>('[data-open-id]') ?? [])].find((el) => (/-D\d+$/.test(key) ? el.dataset.object === key : el.dataset.kind === 'approval' && el.dataset.ticket === key))
   return li ? li.dataset.openId : undefined
 }
 

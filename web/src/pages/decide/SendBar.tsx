@@ -53,6 +53,16 @@ export function useUndoSend(id: string | undefined, on: OnEnd = {}, shows = true
   return { waiting, busy: phase === 'sending', msLeft: live && waiting ? live.pending.left(Math.max(now, Date.now())) : 0, start, undo, sendNow }
 }
 
+/** A held leaning's Undo, on the item's own page: a button, and u. */
+export function UndoHeld({ undo }: { undo: () => boolean }) {
+  useShortcuts((a) => a === 'undo' && undo())
+  return (
+    <Button onClick={undo} icon={<Undo size={14} />} aria-keyshortcuts="u" data-testid="undo">
+      Undo<span className="sr-only">: your leaning is not sent yet</span>
+    </Button>
+  )
+}
+
 export interface SendBarProps {
   /** What Send sends, in words. */
   summary: ReactNode

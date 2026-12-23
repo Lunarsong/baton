@@ -75,6 +75,7 @@
 /* A held Send's Undo, beside its words, and the link back to what was not sent. */
 .undo {
   flex: none;
+  align-self: center;
   margin-inline: var(--space-1);
 }
 

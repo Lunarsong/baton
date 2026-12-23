@@ -39,7 +39,7 @@ export function HeldLines({ toast }: { toast: Show }) {
       onUntold((h, focus) => {
         const { words, tone } = endWords(h)
         const back = h.phase !== 'sent' && h.still() ? h.held.back : undefined
-        toast(back ? <>{words} <Back {...back} focus={focus} /></> : words, tone)
+        toast(back ? <>{words} <Back {...back} id={h.id} focus={focus} /></> : words, tone)
       }),
     [toast],
   )
@@ -98,14 +98,14 @@ function Line({ h }: { h: Hold }) {
   )
 }
 
-/** The way back to what was not sent. It takes the focus the pressed Undo had. */
-function Back({ to, words, focus }: { to: string; words: string; focus: boolean }) {
+/** The way back to what was not sent, saying which (heldBack), for a page that opens on it. It takes the focus the pressed Undo had. */
+function Back({ id, to, words, focus }: { id: string; to: string; words: string; focus: boolean }) {
   const el = useRef<HTMLAnchorElement>(null)
   useEffect(() => {
     if (focus) el.current?.focus()
   }, [focus])
   return (
-    <Link ref={el} to={to} className={s.back} data-testid="held-back">
+    <Link ref={el} to={to} state={{ heldBack: id }} className={s.back} data-testid="held-back">
       {words}
     </Link>
   )

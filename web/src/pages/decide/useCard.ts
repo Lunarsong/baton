@@ -90,6 +90,7 @@ export function useSingleCard(d: DecisionView | undefined, purpose: Purpose, onS
     setState(opening(d, purpose, comment))
   }
   const idem = useIdemKey()
+  const pressed = useRef<Hold>(undefined)
   const undoSend = useUndoSend(
     d && answerId(d.key),
     {
@@ -98,7 +99,8 @@ export function useSingleCard(d: DecisionView | undefined, purpose: Purpose, onS
         const kept = h.held.kept as KeptCard
         const ack = h.reply as DecisionAnswerOut
         setState((s) => ({ ...s, ack, ackAt: Date.now(), outcome: undefined, sent: kept.draft }))
-        onSentRef.current?.(ack, kept.draft.comment)
+        // The card it was pressed on tells its host itself, shown or not.
+        if (h !== pressed.current) onSentRef.current?.(ack, kept.draft.comment)
       },
       refused: (h) => {
         const kept = h.held.kept as KeptCard
@@ -173,10 +175,13 @@ export function useSingleCard(d: DecisionView | undefined, purpose: Purpose, onS
       () =>
         sendHeld(() => call(() => api.POST('/v1/decisions/{key}/answers', { params: { path: { key } }, body: request, keepalive: keeps(request) }))).then((ack) => {
           afterAnswer(key, ack)
+          // The page may show another decision by now.
+          if (keyRef.current === key) onSentRef.current?.(ack, sent.comment)
           return ack
         }),
       { what: `${key}, ${chose}`, keys: [key], body: request, back: backTo(key), kept, line: { what: 'decision', key, chose } },
     )
+    pressed.current = h
     if (h) onHeld?.(h)
   }, [d, canSend, state.draft, undoSend, idem, onHeld])
 

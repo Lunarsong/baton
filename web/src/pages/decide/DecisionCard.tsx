@@ -79,7 +79,7 @@ import { AnswerPictures, answerImages, answerPictures, SentPictures } from './An
 import { useUploads } from '../../lib/uploads'
 import { ImageViewer } from '../../ui/ImageViewer'
 import { AnswerQuote, optionText } from './Answer'
-import { useUndoSend } from './SendBar'
+import { UndoHeld, useUndoSend } from './SendBar'
 import { afterAnswer, backTo, leaningId, type KeptCard } from './useCard'
 import s from './Decide.module.css'
 import { Key } from '../../ui/Key'
@@ -909,9 +909,7 @@ export function LeanBar({ lean }: { lean: Leaning }) {
       <div className={s.leanBar} data-testid="lean-bar" data-state="waiting">
         <strong aria-hidden="true">{sendingText(lean.msLeft)}</strong>
         <span className={s.leanActs}>
-          <Button onClick={lean.undo} aria-keyshortcuts="u" data-testid="undo">
-            Undo<span className="sr-only">: your leaning is not sent yet</span>
-          </Button>
+          <UndoHeld undo={lean.undo} />
         </span>
       </div>
     )

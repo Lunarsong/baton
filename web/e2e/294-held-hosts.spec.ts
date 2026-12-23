@@ -1,7 +1,7 @@
 // An answer held for the undo window, in the places the other specs leave
 // out (BAT-217): a batch left for the list, a ticket's card closed, a
 // phone's Decide where another card is opened, a Dashboard row drawn again
-// by Group by, and sign-out. Each goes once and is said; after Undo none
+// by Group by, and sign-out. Each counts on, goes once and is said; after Undo none
 // goes, and what sign-out cuts never goes in the next session. The Dashboard says the same of a decision as of an approval.
 import type { Page } from '@playwright/test'
 import { agentOn, humanOn, want, type WebClient } from './support/api'
@@ -37,7 +37,8 @@ test('a batch left for the list while it is held goes once and a toast counts it
   expect([await w.state(w.a), await w.state(w.b)]).toEqual(['open', 'open'])
   await batch()
   await page.getByTestId('batch-toggle').click()
-  await expect(toast(page)).toContainText('2 sent.')
+  await expect(page.getByTestId('held-words')).toContainText('Sending 2 answers, in')
+  await expect(toast(page)).toContainText('2 sent.', { timeout: 15_000 })
   expect([await w.answers(w.a), await w.answers(w.b)]).toEqual([1, 1])
   await expect(queueItems(page)).toHaveCount(0)
 })
@@ -62,12 +63,13 @@ test('a ticket’s decision card closed while its answer is held sends it once a
   await hold()
   await close()
   await expect(card).toHaveCount(0)
-  await expect(toast(page)).toContainText(`Sent: ${w.a}, A`)
+  await expect(page.getByTestId('held-words')).toContainText(`Sending ${w.a}, A`)
+  await expect(toast(page)).toContainText(`Sent: ${w.a}, A`, { timeout: 15_000 })
   expect(await w.answers(w.a)).toBe(1)
   await expect(row).toHaveAttribute('data-state', 'answered')
 })
 
-test('on a phone’s Decide, opening another card sends the one held, under its own decision @phone', async ({ leadPage: page, lead }) => {
+test('on a phone’s Decide, opening another card leaves the one held counting, and it goes under its own decision @phone', async ({ leadPage: page, lead }) => {
   const w = await two(lead.web)
   await page.goto('/decide')
   const card = page.getByTestId('queue-card')
@@ -79,9 +81,10 @@ test('on a phone’s Decide, opening another card sends the one held, under its 
   await shot(page, 'r-queue-held-dark')
   await other(w.b).getByRole('link').first().click()
   await expect(card).toHaveAttribute('data-key', w.b)
-  await expect(toast(page)).toContainText(`Sent: ${w.a}, B`)
+  await expect(page.getByTestId('held-words')).toContainText(`Sending ${w.a}, B`)
   await expect(page.getByTestId('undo')).toHaveCount(0)
   await shot(page, 'r-queue-left-dark')
+  await expect(toast(page)).toContainText(`Sent: ${w.a}, B`, { timeout: 15_000 })
   expect([await w.answers(w.a), await w.answers(w.b)]).toEqual([1, 0])
 })
 

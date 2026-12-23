@@ -1,13 +1,12 @@
-// An answer held for the undo window is sent when its page is left (BAT-217):
-// the tab closed on the decision's page, no question asked, and the server
-// has the answer; a link in the app, and a toast says it was sent, there and
-// from the Dashboard; another site and back, and the card shows the answer,
-// never the Undo. After Undo nothing is sent, whatever leaves.
+// An answer held for the undo window when Baton is left (BAT-217): the tab
+// closed on the decision's page, or on a page the person went on to, no
+// question asked, and the server has the answer; another site and back, and
+// the card shows the answer, never the Undo. A link in the app sends nothing
+// yet: 298-undo-follows. After Undo nothing is sent, whatever leaves.
 import type { Locator, Page } from '@playwright/test'
 import { decision } from './support/decision'
 import { expect, test } from './support/fixtures'
 import { readabilityWorld } from './support/readability'
-import { shot } from './support/weighIn'
 
 test.use({ demo: false })
 
@@ -21,7 +20,7 @@ async function hold(page: Page, d: string) {
   await expect(page.getByTestId('undo')).toBeVisible()
 }
 
-test('a held answer goes when its tab closes, and when a link leaves it, which says so; after Undo it never goes @webkit', async ({ leadPage: page, lead, context, browserName }) => {
+test('a held answer goes when its tab closes, there or on the next page; after Undo it never goes @webkit', async ({ leadPage: _, lead, context, browserName }) => {
   test.setTimeout(120_000)
   const w = await readabilityWorld(lead.web)
   const state = async (d: string) => (await decision(lead.web, d)).state
@@ -42,15 +41,19 @@ test('a held answer goes when its tab closes, and when a link leaves it, which s
   await expect.poll(() => state(w.D4)).toBe('answered')
   expect(asked).toEqual([])
 
-  // Held, then a link in the app.
-  await hold(page, w.D3)
-  await page.getByRole('link', { name: /^Dashboard/ }).first().click()
-  await expect(page.getByTestId('toast')).toContainText(`Sent: ${w.D3}, B`)
-  await shot(page, 'i3-left-dark')
-  expect(await state(w.D3)).toBe('answered')
+  // Held, then a link in the app, where it counts on, then the tab closed.
+  const next = await context.newPage()
+  next.on('dialog', (d) => (asked.push(d.type()), void d.accept()))
+  await hold(next, w.D3)
+  await next.locator('a[href="/w/PA/docs"]').first().click()
+  await expect(next.getByTestId('held-words')).toContainText(`Sending ${w.D3}, B`)
+  expect(await state(w.D3)).toBe('open')
+  await next.close(browserName === 'webkit' ? {} : { runBeforeUnload: true })
+  await expect.poll(() => state(w.D3)).toBe('answered')
+  expect(asked).toEqual([])
 })
 
-test('an answer held on the Dashboard goes when a link leaves it, and one held as the page goes shows as sent when it is back @webkit', async ({ leadPage: page, lead }) => {
+test('an answer held on the Dashboard counts on past a link, then says it was sent, and one held as the page goes shows as sent when it is back @webkit', async ({ leadPage: page, lead }) => {
   test.setTimeout(120_000)
   const w = await readabilityWorld(lead.web)
   const state = async (d: string) => (await decision(lead.web, d)).state
@@ -62,7 +65,9 @@ test('an answer held on the Dashboard goes when a link leaves it, and one held a
   await expect(page.getByTestId('needs-sent')).toContainText(`Sending ${w.D3} in`)
   expect(await state(w.D3)).toBe('open')
   await page.evaluate(() => document.querySelector<HTMLAnchorElement>('a[href^="/t/"], a[href^="/d/"], a[href="/docs"]')!.click())
-  await expect(page.getByTestId('toast')).toContainText(`Sent: ${w.D3}, B`)
+  await expect(page.getByTestId('held-words')).toContainText(`Sending ${w.D3}, B`)
+  expect(await state(w.D3)).toBe('open')
+  await expect(page.getByTestId('toast')).toContainText(`Sent: ${w.D3}, B`, { timeout: 15_000 })
   expect(await state(w.D3)).toBe('answered')
   await page.goto(`/d/${w.D4}`)
 

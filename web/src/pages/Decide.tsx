@@ -120,13 +120,18 @@ export function DecidePage() {
   const [batchRows, setBatchRows] = useState<DecisionRow[] | null>(null)
   const batch = batchRows !== null
   // A batch whose Send counts, or was undone or refused away from it: the
-  // page opens on it, as its link back does while the page shows its list.
-  const { key: visit } = useLocation()
+  // page opens on it. Its link back does so from the page's list too.
+  const { key: visit, state: visited } = useLocation()
+  const came = useRef(false)
   useEffect(() => {
-    const last = heldDraft<KeptBatch>(BATCH)
+    const to = came.current ? (visited as { heldBack?: string } | null)?.heldBack : undefined
+    if (came.current && !to) return
+    came.current = true
+    const last = to === APPROVE_BATCH ? undefined : heldDraft<KeptBatch>(BATCH)
     if (last) setBatchRows(last.kept.rows)
-    const approvals = heldDraft<KeptApprovals>(APPROVE_BATCH)
+    const approvals = to === BATCH ? undefined : heldDraft<KeptApprovals>(APPROVE_BATCH)
     if (approvals) setApproveBatch(approvals.kept.items)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visit])
   // Once a batch has sent, its one primary under the results is the way
   // back; the header's copy goes (round 2, R2-79).
@@ -770,7 +775,7 @@ interface KeptBatch {
 /** A card's words at Send, by its decision. */
 const sentOf = (k: KeptBatch) => k.cards.filter((c) => c.d && c.state.draft.mode !== '' && !c.state.ack && !sendBlocked(c.state))
 
-function Batch({ rows, marks, now, onDone, onFinished }: { rows: DecisionRow[]; marks: Marks; now: number; onDone: () => void; onFinished?: (done: boolean) => void }) {
+export function Batch({ rows, marks, now, onDone, onFinished }: { rows: DecisionRow[]; marks: Marks; now: number; onDone: () => void; onFinished?: (done: boolean) => void }) {
   const [last] = useState(() => heldDraft<KeptBatch>(BATCH))
   useEffect(() => tookDraft(BATCH), [])
   const [cards, setCards] = useState<BatchCard[]>(() => last?.kept.cards ?? rows.map((row) => ({ row, readSeq: marks[row.key]?.seq ?? 0, purpose: purposeOf(row), state: { draft: newDraft({}, purposeOf(row)) } })))

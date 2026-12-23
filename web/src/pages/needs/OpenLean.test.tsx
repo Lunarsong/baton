@@ -14,6 +14,7 @@ import { undoWindowMs } from '../../lib/decisions'
 import { sessionOver } from '../../lib/heldSend'
 import { owedId } from '../../lib/needs'
 import { ToastProvider } from '../../ui/Toast'
+import { ApprovalCall } from '../ticket/ApprovalCall'
 import { InPlaceContext, SentLineView, useInPlaceHost } from './inPlace'
 import { OwedRowView } from './rows'
 
@@ -134,6 +135,26 @@ describe('a leaning on an approval, sent from its row', () => {
       await vi.advanceTimersByTimeAsync(0)
     })
     expect(said(el)).toBe('Sent: your leaning on PA-1, send back. It left the list.')
+  })
+
+  it('on the ticket’s own page while it counts, it is held there with its words and its Undo, not twice', async () => {
+    const post = vi.spyOn(api, 'POST').mockReturnValue(new Promise(() => {}) as never)
+    await sent()
+    for (const c of cleanup) c()
+    cleanup = []
+    const el = document.createElement('div')
+    document.body.append(el)
+    const root = createRoot(el)
+    cleanup.push(() => (act(() => root.unmount()), el.remove()))
+    const wait = { id: 'w1', since: 1, by: 'lead', owed_by: { party: 'role:owner' }, shared: [{ to: 'ines', level: 'weigh_in', by: 'lead' }], leanings: [] }
+    await act(async () => root.render(<MemoryRouter><ToastProvider><ApprovalCall ticketKey="PA-1" wait={{ id: 'w1' } as never} approval={{ ...wait, wait: 'w1' } as never} viewer={{ handle: 'ines', roles: [] }} now={2} onReview={() => {}} /></ToastProvider></MemoryRouter>))
+    expect(q(el, 'approval-lean-state')!.textContent).toBe('Sending in 10 s')
+    expect((q(el, 'approval-lean-line') as HTMLTextAreaElement).value).toBe('The codes differ.')
+    expect(q(el, 'held-line')).toBeNull()
+    await act(async () => q(el, 'undo')!.click())
+    expect((q(el, 'approval-lean-send') as HTMLButtonElement).disabled).toBe(false)
+    await act(async () => void vi.advanceTimersByTime(30_000))
+    expect(post).not.toHaveBeenCalled()
   })
 
   it('refused, its row comes back saying why, the words kept', async () => {

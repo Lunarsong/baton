@@ -24,7 +24,7 @@ import type { ApprovalMoves } from '../../lib/approvalCall'
 import { approvalHeading, viewerMoves, whoApproves } from '../../lib/approvalCall'
 import { heldDraft, keeps, sendHeld, tookDraft, type Hold } from '../../lib/heldSend'
 import { sendingText } from '../../lib/decisions'
-import { useUndoSend } from '../decide/SendBar'
+import { UndoHeld, useUndoSend } from '../decide/SendBar'
 import { backTo } from '../decide/useCard'
 import { moveWord, waitedLine } from '../../lib/review'
 import { useIdemKey } from '../../lib/useSubmit'
@@ -283,11 +283,7 @@ function ApprovalLean({ ticketKey, by, mine, onDone, hold }: { ticketKey: string
             {undo.waiting ? sendingText(undo.msLeft) : said}
           </strong>
           <span className={s.leanActs}>
-            {undo.waiting && (
-              <Button onClick={undo.undo} aria-keyshortcuts="u" data-testid="undo">
-                Undo<span className="sr-only">: your leaning is not sent yet</span>
-              </Button>
-            )}
+            {undo.waiting && <UndoHeld undo={undo.undo} />}
             {locked && !undo.waiting && (
               <Button
                 onClick={() => {
