@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"image"
 	"image/color"
@@ -239,6 +240,15 @@ func TestDocImportNoPictures(t *testing.T) {
 			if len(files) != 0 || !strings.Contains(texts[len(texts)-1], "](images/flow.png)") {
 				t.Errorf("%v --no-pictures: attachments %v, versions %q; want none and the link as written", history, files, texts)
 			}
+		}
+		// A CLI older than the flag has the refusal's other way: the text in
+		// baton call's JSON.
+		sent, _ := json.Marshal(api.DocImportBody{Title: "Flow", Text: text})
+		if r := inDir(t, dir, "--config-dir", cfg, "--json=false", "doc", "import", "design.md", "--workspace", "PA"); !strings.Contains(r.stderr, "where the CLI lacks that flag, baton call doc.import with title and text as its JSON") {
+			t.Errorf("the refusal names no way for a CLI with no --no-pictures: %s", r.stderr)
+		}
+		if r := inDir(t, dir, "--config-dir", cfg, "call", "doc.import", "ws=PA", "--body", string(sent)); r.code != 0 {
+			t.Errorf("baton call doc.import with the text alone: exit %d: %s", r.code, r.stderr)
 		}
 		w.Check(t)
 	})

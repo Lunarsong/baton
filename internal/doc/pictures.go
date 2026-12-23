@@ -149,7 +149,7 @@ func needAttach(p *core.Pre) error {
 	if r == nil {
 		return nil
 	}
-	r.Fix = strings.TrimSuffix(r.Fix, ".") + ". Or import the text alone, which needs only write: baton doc import --no-pictures."
+	r.Fix = strings.TrimSuffix(r.Fix, ".") + ". Or import the text alone, which needs only write: baton doc import --no-pictures, or, where the CLI lacks that flag, baton call doc.import with title and text as its JSON."
 	return r
 }
 

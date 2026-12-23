@@ -57,6 +57,9 @@ func TestImportPicturesNeedAttach(t *testing.T) {
 			}
 		}
 		refused("a first import", with)
+		// Refused at the first picture, before it is read: one no text cites
+		// is not what the refusal names.
+		importWith(t, plain, with, pic{"images/other.png", flow.data}).WantProblem(t, http.StatusForbidden, problem.CodeScopeMissing)
 
 		// The text alone needs write only, as JSON and as a form with no picture.
 		var alone api.DocAck
