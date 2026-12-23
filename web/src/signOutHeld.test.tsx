@@ -129,6 +129,16 @@ it('a reply that comes after sign-out gave up on it is told by key alone: whoeve
   expect(host.querySelector('[data-testid="toast"]')?.textContent).toMatch(/^Sent: PA-D4\.(?! B)/)
 })
 
+it('someone else signs in here while it counts, by a link opened in the app: it never goes as theirs, and is told by its key', async () => {
+  const { host, leave, signIn } = await mount(undefined)
+  leave()
+  await signIn('mo')
+  expect([...host.querySelectorAll('[data-testid="held-line"]')]).toEqual([])
+  expect(host.querySelector('[data-testid="toast"]')?.textContent).toMatch(/^Not sent: PA-D4\. (?!.*(B\b|Open))/)
+  await act(async () => void vi.advanceTimersByTime(15_000))
+  expect(log).toEqual([])
+})
+
 it('what the last session sent and never heard of is neither waited for nor named by the next one’s sign-out', async () => {
   const { host, signOut, signIn } = await mount(() => new Promise(() => {}))
   await act(async () => void vi.advanceTimersByTime(10_000))

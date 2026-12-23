@@ -150,14 +150,15 @@ describe('a held Send whose page is left (BAT-217; ui_hold_pagehide, ui_hold_fol
       act(() => root.unmount())
       host.remove()
     })
-    act(() => {
+    const press = () => act(() => {
       hook.start(() => {
         sent.n++
         return reply()
       }, held)
     })
+    press()
     const all = (t: string) => [...host.querySelectorAll<HTMLElement>(`[data-testid="${t}"]`)]
-    return { sent, ends, all, says: () => host.querySelector('b')?.textContent, lines: () => all('held-words').map((t) => t.textContent), said: () => all('held-said')[0].textContent, toasts: () => all('toast').map((t) => t.textContent), gone: () => draw(false), again: () => draw(true), undo: () => act(() => void hook.undo()) }
+    return { sent, press, ends, all, says: () => host.querySelector('b')?.textContent, lines: () => all('held-words').map((t) => t.textContent), said: () => all('held-said')[0].textContent, toasts: () => all('toast').map((t) => t.textContent), gone: () => draw(false), again: () => draw(true), undo: () => act(() => void hook.undo()) }
   }
   const pageHide = () => act(() => void window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })))
   const settled = () => act(async () => void (await Promise.resolve()))
@@ -177,6 +178,15 @@ describe('a held Send whose page is left (BAT-217; ui_hold_pagehide, ui_hold_fol
     expect(h.sent.n).toBe(1)
     expect(h.toasts()).toEqual([])
     expect(h.ends).toEqual(['sent'])
+  })
+
+  it('pressed again before the page is drawn again, it is held once and goes once', async () => {
+    const h = hold(small)
+    h.press()
+    h.gone()
+    expect(h.lines()).toHaveLength(1)
+    await pass(10_000)
+    expect(h.sent.n).toBe(1)
   })
 
   it('is never sent after Undo, whatever leaves', async () => {
