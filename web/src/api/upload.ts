@@ -4,12 +4,13 @@
 // and can be cancelled. It carries the headers every request of the UI
 // carries (client.ts's requestHeaders: Baton-Client and, on a cookie write,
 // the CSRF token), to the page's own origin, and, as call() does, sends
-// itself again once when its CSRF token was stale, and opens the sign-in
-// page on a 401.
+// itself again once when its CSRF token was stale and the session is still
+// the same person's, and opens the sign-in page on a 401.
 //
 // The parts go in the order the server reads them: idempotency_key, entry,
 // meta (one JSON object), then the file, last, under its own filename.
-import { ApiError, networkProblem, refreshCSRF, requestHeaders, toProblem, unauthenticated, type ProblemDoc } from './client'
+import { ApiError, networkProblem, refreshCSRF, requestHeaders, shownPerson, toProblem, unauthenticated, type ProblemDoc } from './client'
+import { thisSession } from '../lib/heldSend'
 import type { components } from './schema'
 
 export type AttachmentAck = components['schemas']['AttachmentAck']
@@ -130,10 +131,14 @@ async function turn(signal?: AbortSignal): Promise<() => void> {
  * a further one waits its turn.
  */
 export async function uploadAttachment(r: UploadRequest): Promise<UploadOut> {
+  const mine = shownPerson()
+  const still = thisSession()
   const release = await turn(r.signal)
   try {
+    // One that waited its turn past its session would go as whoever signed in next.
+    if (!still()) throw new ApiError(toProblem(undefined, new Response(null, { status: 401 })))
     let a = await sendOnce(r)
-    if (a.status === 403 && problemOf(a).code === 'csrf_failed' && (await refreshCSRF())) a = await sendOnce(r)
+    if (a.status === 403 && problemOf(a).code === 'csrf_failed' && (await refreshCSRF(mine))) a = await sendOnce(r)
     if (a.status >= 200 && a.status < 300) return JSON.parse(a.body) as UploadOut
     const p = problemOf(a)
     if (p.status === 401) unauthenticated(p)

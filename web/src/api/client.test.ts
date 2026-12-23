@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, busyDelays, call, isAbort, makeClient, onRefusal, setCSRFToken, setUnauthenticatedHandler, toProblem } from './client'
+import { failureText, endedText } from '../lib/problem'
+import { api, ApiError, busyDelays, call, isAbort, makeClient, onRefusal, setCSRFToken, setUnauthenticatedHandler, toProblem } from './client'
 
 function recorder(status = 200, body: unknown = {}) {
   const seen: Request[] = []
@@ -190,5 +191,52 @@ describe('onRefusal', () => {
     stop()
     await expect(call(() => client.GET('/v1/workspaces'))).rejects.toBeInstanceOf(ApiError)
     expect(heard).toEqual(['workspace_archived'])
+  })
+})
+
+/** A server whose cookie is now this person's, with a token of its own: a write under another token is refused, as the server refuses it. */
+function cookieOf(handle: string) {
+  const writes: string[] = []
+  vi.spyOn(api, 'GET').mockResolvedValue({ data: { csrf_token: 'csrf-new', person: { handle } }, response: new Response() } as never)
+  const client = makeClient({
+    baseUrl: 'http://baton.test',
+    fetch: async (r) => {
+      const ok = r.headers.get('X-CSRF-Token') === 'csrf-new'
+      writes.push(ok ? `stored as ${handle}` : 'refused')
+      return Response.json(ok ? { key: 'PA-9' } : { status: 403, code: 'csrf_failed', detail: 'The X-CSRF-Token header does not match the session.', fix: 'Read the session again.', retryable: false }, { status: ok ? 200 : 403 })
+    },
+  })
+  return { writes, send: () => call(() => client.POST('/v1/workspaces/{ws}/tickets', { params: { path: { ws: 'PA' } }, body: { title: 'Checkout flow' } })) }
+}
+
+describe('a write refused for its CSRF token (ui_same_person)', () => {
+  afterEach(() => void vi.restoreAllMocks())
+
+  it('goes again when the browser’s session is still the same person’s', async () => {
+    setCSRFToken('csrf-old', 'lead')
+    const { writes, send } = cookieOf('lead')
+    await expect(send()).resolves.toEqual({ key: 'PA-9' })
+    expect(writes).toEqual(['refused', 'stored as lead'])
+  })
+
+  it('never goes as someone else who signed in: the tab’s session ends, and says so', async () => {
+    setCSRFToken('csrf-old', 'lead')
+    const over: string[] = []
+    setUnauthenticatedHandler((p) => over.push(endedText(p)))
+    const { writes, send } = cookieOf('ines')
+    const err = await send().catch((e) => e)
+    expect(writes).toEqual(['refused'])
+    expect(over).toEqual(['You’re signed out here: someone else signed in on this browser. What you did last was not sent.'])
+    expect(failureText(err)).toBe('You’re signed out here: someone else signed in on this browser.')
+    // Nor does the next one, on the token that was theirs.
+    await send().catch(() => {})
+    expect(writes).toEqual(['refused', 'refused'])
+  })
+
+  it('never goes from a tab that is signed out', async () => {
+    setCSRFToken('')
+    const { writes, send } = cookieOf('ines')
+    await expect(send()).rejects.toBeInstanceOf(ApiError)
+    expect(writes).toEqual(['refused'])
   })
 })

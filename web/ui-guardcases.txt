@@ -9,6 +9,11 @@
 fail ui_csrf_header src/api/client.test.ts request headers (ui_csrf_header, ui_client_header) > sends the CSRF token on a cookie write, not on a read
 fail ui_client_header src/api/client.test.ts request headers (ui_csrf_header, ui_client_header) > sends Baton-Client on every request
 fail ui_unauth_redirect src/api/client.test.ts call (ui_unauth_redirect) > opens the sign-in page on a 401
+# A write refused for its CSRF token goes again only as the same person.
+fail ui_same_person src/api/client.test.ts a write refused for its CSRF token (ui_same_person) > never goes as someone else who signed in: the tab’s session ends, and says so
+fail ui_same_person src/api/client.test.ts a write refused for its CSRF token (ui_same_person) > never goes from a tab that is signed out
+fail ui_same_person src/api/upload.test.ts uploadAttachment > is not sent again as someone else who signed in on this browser (ui_same_person)
+fail ui_same_person src/signOutHeld.test.tsx someone else’s session, read again in this tab, ends this one: what waited never goes as theirs (ui_same_person)
 # A read that answers 503 busy is sent again quietly, three times, before the
 # page sees an error in plain words (R394).
 fail ui_busy_retry src/api/client.test.ts call retries a busy read (ui_busy_retry) > sends a busy read again after its retry_after, then with back-off, and returns the answer

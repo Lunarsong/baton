@@ -52,7 +52,7 @@ async function mount(reply?: () => Promise<unknown>, held = true) {
       log.push('stored')
     }, held ? { what: 'PA-D4, B', body: {} } : undefined),
   )
-  return { host, signOut: () => act(async () => void session.signOut()), undo: () => act(() => void hold.undo()) }
+  return { host, signOut: () => act(async () => void session.signOut()), undo: () => act(() => void hold.undo()), refresh: () => act(async () => void (await session.refresh().catch(() => {}))) }
 }
 
 it('sends what waits, and hears its reply, before the session ends', async () => {
@@ -95,6 +95,15 @@ it('held as the session ends by itself, it says it was not sent, never that it w
 it('an approval held as the session ends by itself never goes, though someone else has signed in by then', async () => {
   await mount(undefined, false)
   await act(async () => void (await call(async () => ({ error: { status: 401, code: 'session_ended' }, response: new Response(null, { status: 401 }) })).catch(() => {})))
+  await act(async () => void vi.advanceTimersByTime(15_000))
+  expect(log).toEqual([])
+})
+
+it('someone else’s session, read again in this tab, ends this one: what waited never goes as theirs (ui_same_person)', async () => {
+  const { host, refresh } = await mount(undefined)
+  vi.mocked(api.GET).mockResolvedValue({ data: { csrf_token: 'y', person: { handle: 'mo' }, memberships: [], session: { id: 't' } }, response: new Response() } as never)
+  await refresh()
+  expect(host.querySelector('[data-testid="toast"]')?.textContent).toContain('Not sent: PA-D4, B.')
   await act(async () => void vi.advanceTimersByTime(15_000))
   expect(log).toEqual([])
 })

@@ -6,7 +6,8 @@
 // one that carries a bearer credential (a setup, invitation or reset link)
 // does not, since the server ignores cookies there. call() turns a problem
 // document into an ApiError, a 401 into the sign-in page, and retries a write
-// once when its CSRF token was stale (another sign-in in another tab). A read
+// once when its CSRF token was stale (the same person's sign-in in another tab;
+// someone else's ends this tab's session, and nothing is sent). A read
 // that answers 503 busy it sends again quietly, three times within about ten
 // seconds, before the page sees an error (R394).
 import createClient, { type Middleware } from 'openapi-fetch'
@@ -17,6 +18,7 @@ import type { EventRef, Problem, Violation, WhoCan } from './types'
 const csrfHeader = guard('ui_csrf_header', 'cookie writes go without the X-CSRF-Token header')
 const clientHeader = guard('ui_client_header', 'requests go without the Baton-Client: web header')
 const unauthRedirect = guard('ui_unauth_redirect', 'a 401 leaves the page as it is instead of opening the sign-in page')
+const samePerson = guard('ui_same_person', 'a write goes again as whoever signed in on this browser since')
 const busyRetry = guard('ui_busy_retry', 'a read that answers 503 busy shows its error at once, with the server’s words')
 
 /**
@@ -58,14 +60,27 @@ export class ApiError extends Error {
 }
 
 let csrfToken = ''
+// Whose session this tab shows; '' while it shows none.
+let person = ''
 
-/** Sets the CSRF token that cookie writes send (from auth.session or a sign-in). */
-export function setCSRFToken(token: string): void {
+/** Sets the CSRF token that cookie writes send (from auth.session or a sign-in), and whose session it is. */
+export function setCSRFToken(token: string, handle = ''): void {
   csrfToken = token
+  person = handle
 }
 
 export function getCSRFToken(): string {
   return csrfToken
+}
+
+/** Whose session this tab shows; '' while it shows none. */
+export function shownPerson(): string {
+  return person
+}
+
+/** Whether a session read is someone else's than the one this tab shows. */
+export function isSomeoneElse(handle: string): boolean {
+  return person !== '' && handle !== person && !samePerson.off()
 }
 
 type Handler = (p: ProblemDoc) => void
@@ -219,10 +234,11 @@ export async function call<R extends Result>(
   send: () => Promise<R>,
   opts: CallOptions = {},
 ): Promise<NonNullable<R['data']>> {
+  const mine = person
   let r = await sendOnce(send)
   if (!r.response.ok && r.response.status === 403) {
     const p = toProblem(r.error, r.response)
-    if (p.code === 'csrf_failed' && (await refreshCSRF())) r = await sendOnce(send)
+    if (p.code === 'csrf_failed' && (await refreshCSRF(mine))) r = await sendOnce(send)
   }
   let tries = 0
   for (; !r.response.ok && tries < 3; tries++) {
@@ -250,18 +266,47 @@ async function sendOnce<R extends Result>(send: () => Promise<R>): Promise<R> {
   }
 }
 
-/** Fetches the session's CSRF token again; true when it changed. */
-export async function refreshCSRF(): Promise<boolean> {
+/**
+ * After a write refused for its CSRF token: reads the browser's session
+ * again, and is true when it is a new one of the person who pressed (mine,
+ * whom the tab showed as the write began), so the write may go again. When
+ * it is someone else's, this tab's session is over: the sign-in page opens,
+ * saying so, and it throws that. The token is its session's own, so a write
+ * that goes again is refused, never recorded as someone else's, if yet
+ * another signs in meanwhile.
+ */
+export async function refreshCSRF(mine: string): Promise<boolean> {
+  let now: { csrf_token: string; person: { handle: string } } | undefined
   try {
-    const { data } = await api.GET('/v1/auth/session')
-    if (data && data.csrf_token !== csrfToken) {
-      csrfToken = data.csrf_token
-      return true
-    }
+    now = (await api.GET('/v1/auth/session')).data
   } catch {
     // The original refusal stands.
   }
-  return false
+  if (!now || now.csrf_token === csrfToken) return false
+  if ((!mine || now.person.handle !== mine) && !samePerson.off()) {
+    // The tab shows no one, or has gone on to another session: it has said why.
+    if (!mine || person !== mine) return false
+    const p = someoneElse(true)
+    unauthenticated(p)
+    throw new ApiError(p)
+  }
+  csrfToken = now.csrf_token
+  return true
+}
+
+/** Someone else signed in on this browser, so this tab's session is over; unsent: something it was sending was not sent. */
+export function someoneElse(unsent = false): ProblemDoc {
+  return {
+    type: 'about:blank',
+    title: 'Signed out',
+    status: 401,
+    code: 'session_ended',
+    detail: 'Someone else signed in on this browser.',
+    fix: 'Sign in again.',
+    retryable: false,
+    end_reason: 'someone_else',
+    unsent,
+  }
 }
 
 /** A problem document from an error body, or one made from the status. */
