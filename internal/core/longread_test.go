@@ -122,7 +122,7 @@ func TestLongReadsTakeTurns(t *testing.T) {
 			t.Fatalf("the read pool holds %d connections; this test knows it as 8", n)
 		}
 		var now, most atomic.Int32
-		f.readFn = func(ctx context.Context, q store.Queryer) error {
+		counted := func(ctx context.Context, q store.Queryer) error {
 			for n := now.Add(1); ; {
 				if m := most.Load(); n <= m || most.CompareAndSwap(m, n) {
 					break
@@ -131,6 +131,7 @@ func TestLongReadsTakeTurns(t *testing.T) {
 			defer now.Add(-1)
 			return takes(500*time.Millisecond)(ctx, q)
 		}
+		f.readFn = counted
 		run := func(who ...string) time.Duration {
 			t.Helper()
 			most.Store(0)
@@ -154,13 +155,22 @@ func TestLongReadsTakeTurns(t *testing.T) {
 		if d := run("view", "view", "dev"); most.Load() != 2 || d > 1400*time.Millisecond {
 			t.Errorf("two people's long reads: %d at once, %v in all; want 2 at once, about 1 s", most.Load(), d)
 		}
+		// A read that waited has its whole time from its turn: two of 1.5 s,
+		// each asking for 2.5 s.
+		f.readFn = takes(1500 * time.Millisecond)
+		second := make(chan error, 1)
+		go func() { second <- f.read(ctx, "view", 2500*time.Millisecond) }()
+		if err := errors.Join(f.read(ctx, "view", 2500*time.Millisecond), <-second); err != nil {
+			t.Errorf("two long reads that fit their time only one after the other: %v", err)
+		}
+		f.readFn = counted
 		// Five people: four at once, and an ordinary read answers meanwhile.
 		done := make(chan struct{})
 		go func() {
 			defer close(done)
 			run("view", "dev", "lead", "impl", "adm")
 		}()
-		for now.Load() < 4 {
+		for end := time.Now().Add(5 * time.Second); now.Load() < 4 && time.Now().Before(end); {
 			time.Sleep(5 * time.Millisecond)
 		}
 		if n := pool.Stats().InUse; n > 4 {
@@ -264,6 +274,16 @@ func TestLongReadEndsWhenItsCallerLeaves(t *testing.T) {
 				}
 				time.Sleep(50 * time.Millisecond)
 			}
+		}
+		// Whatever the driver made of it: SQLite can answer its own interrupt.
+		cctx, leave = context.WithCancel(ctx)
+		f.readFn = func(ctx context.Context, _ store.Queryer) error {
+			leave()
+			<-ctx.Done()
+			return errors.New("interrupted (9)")
+		}
+		if err := f.read(cctx, "view", 20*time.Second); !errors.Is(err, context.Canceled) {
+			t.Errorf("a long read whose caller left got %v, want its cancellation", err)
 		}
 		// The turn is free.
 		f.readFn = takes(500 * time.Millisecond)

@@ -137,6 +137,7 @@ func TestNeedsLongRead(t *testing.T) {
 		w := newWorld(t, eng, apitest.WithConfig(func(c *config.Config) { c.ReadTimeout = time.Second }))
 		w.raise(w.impl, apitest.PA, apitest.LeadHandle, nil)
 		w.raise(w.lead, apitest.PA, "pat", nil)
+		w.awaitingApproval(apitest.PA, "Checkout flow")
 		whole := needs(t, w.lead, nil)
 		long := w.lead.AskingFor(30)
 
@@ -164,6 +165,12 @@ func TestNeedsLongRead(t *testing.T) {
 		}
 		if !slices.Contains(out.Unread, api.SectionDecide) || out.Counts.Decide != 0 {
 			t.Errorf("section=check, a long read past the read limit: unread %v, counts %+v; want the owed rows named unread", out.Unread, out.Counts)
+		}
+		// Approve alone: its row says its ticket's type, read after the
+		// others were passed over.
+		out = needs(t, long, url.Values{"section": {api.SectionApprove}})
+		if len(out.Sections) != 1 || len(out.Sections[0].Rows) != 1 || out.Sections[0].Rows[0].TicketType == "" {
+			t.Errorf("section=approve, a long read: sections %+v; want its row with its ticket's type", out.Sections)
 		}
 		// With time left within the read limit, the others are counted as ever.
 		needspkg.PartTakes(t, 0)
