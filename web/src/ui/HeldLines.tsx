@@ -85,7 +85,7 @@ function Line({ h }: { h: Hold }) {
     <div ref={el} className={cx(s.toast, s.success)} role="group" aria-label={`Sending ${what}`} data-testid="held-line" data-id={h.id}>
       <Check />
       <div className={s.text} aria-hidden="true" data-testid="held-words">
-        {waiting ? `Sending ${what}, in ${secsOf(h)} s.` : `Sending ${what} now.`}
+        {waiting ? <>Sending {what}, <span className={s.whole}>in {secsOf(h)} s.</span></> : `Sending ${what} now.`}
       </div>
       {waiting && (
         <Button variant="link" className={s.undo} aria-keyshortcuts="u" onClick={() => undoHold(h, { focus: !!el.current?.contains(document.activeElement) })} data-testid="held-undo">

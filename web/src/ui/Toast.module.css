@@ -72,11 +72,15 @@
   overflow-wrap: anywhere;
 }
 
+/* A held Send's seconds stay on one row. */
+.whole {
+  white-space: nowrap;
+}
+
 /* A held Send's Undo, beside its words, and the link back to what was not sent. */
 .undo {
   flex: none;
   align-self: center;
-  margin-inline: var(--space-1);
 }
 
 .back {
