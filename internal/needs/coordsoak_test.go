@@ -590,9 +590,10 @@ func (s *soak) scan() {
 				reads++
 				got := seqs("SELECT seq FROM ("+stmt+") acts ORDER BY seq DESC", pr.args[i]...)
 				// Each kind of act, but the waits an act satisfied on its
-				// way, which are no act of their own.
+				// way and the version an approved edit saved, which are no
+				// act of their own.
 				want := seqs(`SELECT seq FROM event WHERE workspace_id = ? AND at >= ? AND actor_kind = 'agent' AND payload LIKE ?
-					AND type <> 'wait.satisfied' ORDER BY seq DESC LIMIT 200`,
+					AND type NOT IN ('wait.satisfied', 'doc.saved') ORDER BY seq DESC LIMIT 200`,
 					s.WS(apitest.PA), since, `%"as_coordinator":true%`)
 				if !slices.Equal(got, want) {
 					t.Errorf("the acts since %d are read from the events %v; marked since then: %v", since, got, want)
