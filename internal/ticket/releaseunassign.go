@@ -21,7 +21,7 @@ func ClaimAssigned(c *core.Cmd, id, actor string) (bool, error) {
 		return false, err
 	}
 	rows, err := c.Q.QueryContext(c.Ctx, `SELECT type, actor_id, payload, redacted FROM event WHERE workspace_id = ? AND object_id = ?
-		AND type IN (?, ?) AND (redacted = 1 OR payload LIKE ?) ORDER BY seq DESC`, c.WS, id, EventCreated, EventUpdated, "%"+actor+"%")
+		AND type || '' IN (?, ?) AND (redacted = 1 OR payload LIKE ?) ORDER BY seq DESC`, c.WS, id, EventCreated, EventUpdated, "%"+actor+"%")
 	if err != nil {
 		return false, err
 	}

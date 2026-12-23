@@ -60,7 +60,7 @@ func arcRollup(ctx context.Context, q store.Queryer, ws, now int64, sp *space, r
 		return nil, nil
 	}
 	rows, err := q.QueryContext(ctx, `SELECT t.id, t.number, t.type, t.state, t.fields,
-		(SELECT MIN(e.seq) FROM event e WHERE e.workspace_id = t.workspace_id AND e.object_id = t.id AND e.type = ?),
+		(SELECT MIN(e.seq) FROM event e WHERE e.workspace_id = t.workspace_id AND e.object_id = t.id AND e.type || '' = ?),
 		EXISTS (SELECT 1 FROM wait w WHERE w.workspace_id = t.workspace_id AND w.ticket_id = t.id AND w.state = 'open')
 			OR EXISTS (SELECT 1 FROM claim c WHERE c.workspace_id = t.workspace_id AND c.ticket_id = t.id AND c.state = 'active')
 		FROM ticket t WHERE t.workspace_id = ? AND t.parent_id = ? ORDER BY t.number`, EventCreated, ws, r.ID)
@@ -167,7 +167,7 @@ func lastEventAt(ctx context.Context, q store.Queryer, ws int64, arc string) (sq
 			JOIN event e ON e.workspace_id = c.workspace_id AND e.object_id = c.id
 			WHERE t.workspace_id = ? AND (t.id = ? OR t.parent_id = ?)
 		UNION ALL
-		SELECT e.at FROM ticket t JOIN event e ON e.workspace_id = t.workspace_id AND e.object_id = t.id AND e.type = 'ticket.unblocked'
+		SELECT e.at FROM ticket t JOIN event e ON e.workspace_id = t.workspace_id AND e.object_id = t.id AND e.type || '' = 'ticket.unblocked'
 			WHERE t.workspace_id = ? AND (t.id = ? OR t.parent_id = ?)) x`,
 		ws, arc, arc, ws, arc, arc, ws, arc, arc).Scan(&last)
 	return last, err
@@ -177,7 +177,7 @@ func lastEventAt(ctx context.Context, q store.Queryer, ws int64, arc string) (sq
 // move out of a state the arcs approvers approve, along an edge that is
 // no send back (one asking a reason); 0 when there is none yet.
 func planApproval(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Config, arcID string) (int64, error) {
-	rows, err := q.QueryContext(ctx, "SELECT seq, payload FROM event WHERE workspace_id = ? AND object_id = ? AND type = ? ORDER BY seq",
+	rows, err := q.QueryContext(ctx, "SELECT seq, payload FROM event WHERE workspace_id = ? AND object_id = ? AND type || '' = ? ORDER BY seq",
 		ws, arcID, EventTransitioned)
 	if err != nil {
 		return 0, err

@@ -411,7 +411,7 @@ func heldSince(col string) string {
 		AND ((c.state IN ('active', 'expired', 'revoked') AND c.expires_at > t.state_entered_at
 				AND s.expires_at > t.state_entered_at AND (s.ended_at IS NULL OR s.ended_at > t.state_entered_at))
 			OR EXISTS (SELECT 1 FROM event v WHERE v.workspace_id = c.workspace_id AND v.object_id = c.id AND v.seq > t.state_entered_seq
-				AND v.type IN ('claim.taken', 'claim.taken_over', 'claim.renewed', 'claim.released', 'claim.broken'))
+				AND v.type || '' IN ('claim.taken', 'claim.taken_over', 'claim.renewed', 'claim.released', 'claim.broken'))
 			OR EXISTS (SELECT 1 FROM event v WHERE v.workspace_id = c.workspace_id AND v.seq > t.state_entered_seq
 				AND v.type || '' = 'claim.taken_over' AND v.object_id IN (SELECT n.id FROM claim n
 					WHERE n.workspace_id = c.workspace_id AND n.ticket_id = c.ticket_id AND n.replaces = c.id))))`

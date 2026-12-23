@@ -57,7 +57,7 @@ func MarkLive(c *core.Cmd, from string, seq int64) (bool, error) {
 		return false, nil
 	}
 	var n int
-	err := c.Q.QueryRowContext(c.Ctx, "SELECT COUNT(*) FROM event WHERE workspace_id = ? AND object_type = ? AND object_id = ? AND type = ? AND seq > ?",
+	err := c.Q.QueryRowContext(c.Ctx, "SELECT COUNT(*) FROM event WHERE workspace_id = ? AND object_type = ? AND object_id = ? AND type || '' = ? AND seq > ?",
 		c.WS, ObjectType, from, EventUnmerged, seq).Scan(&n)
 	return n == 0, err
 }

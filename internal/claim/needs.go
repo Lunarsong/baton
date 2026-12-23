@@ -257,7 +257,7 @@ func (s *checkSpace) claimAssigned(ticketID string) (bool, error) {
 	if guardCheckStaleClaimed.Off() {
 		return false, nil
 	}
-	rows, err := s.q.QueryContext(s.ctx, `SELECT type, payload FROM event WHERE workspace_id = ? AND object_id = ? AND type IN (?, ?)
+	rows, err := s.q.QueryContext(s.ctx, `SELECT type, payload FROM event WHERE workspace_id = ? AND object_id = ? AND type || '' IN (?, ?)
 		AND payload LIKE '%"assignees":%' ORDER BY seq DESC`, s.ws, ticketID, ticket.EventCreated, ticket.EventUpdated)
 	if err != nil {
 		return false, err

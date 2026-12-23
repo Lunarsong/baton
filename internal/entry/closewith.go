@@ -85,7 +85,7 @@ func (source) CloseQuestions(c *core.Cmd, t *ticket.Ref, reopen bool) error {
 // one that closed it, read from the event's row; 0 when it has none.
 func closingSeq(c *core.Cmd, id string) (int64, error) {
 	var seq int64
-	err := c.Q.QueryRowContext(c.Ctx, `SELECT COALESCE(MAX(seq), 0) FROM event WHERE workspace_id = ? AND object_id = ? AND type = ?`,
+	err := c.Q.QueryRowContext(c.Ctx, `SELECT COALESCE(MAX(seq), 0) FROM event WHERE workspace_id = ? AND object_id = ? AND type || '' = ?`,
 		c.WS, id, EventStateSet).Scan(&seq)
 	return seq, err
 }

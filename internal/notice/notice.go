@@ -391,7 +391,7 @@ func reviewHolds(ctx context.Context, q store.Queryer, s identity.SessionRef, ws
 	rows, err := q.QueryContext(ctx, `SELECT t.id, t.state, t.state_entered_seq, COALESCE(m.at, 0), COALESCE(m.actor_id, ''), COALESCE(e.seq, 0), COALESCE(e.at, 0)
 		FROM claim c JOIN ticket t ON t.workspace_id = c.workspace_id AND t.id = c.ticket_id
 		LEFT JOIN event m ON m.workspace_id = t.workspace_id AND m.seq = t.state_entered_seq
-		LEFT JOIN event e ON e.workspace_id = c.workspace_id AND e.object_id = c.id AND e.type IN ('claim.taken', 'claim.taken_over')
+		LEFT JOIN event e ON e.workspace_id = c.workspace_id AND e.object_id = c.id AND e.type || '' IN ('claim.taken', 'claim.taken_over')
 		WHERE c.workspace_id = ? AND c.session_id = ? AND c.state = 'active' AND c.expires_at > ? AND t.id IN (`+marksFor(len(args))+`) ORDER BY t.id`,
 		append([]any{ws, s.SessionID, now}, args...)...)
 	if err != nil {

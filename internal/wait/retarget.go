@@ -433,7 +433,7 @@ func Unmerge(c *core.Cmd, dup, of *ticket.Ref, mergedSeq, leftSeq int64, back, r
 		return returned, 0, nil
 	}
 	cancelled, err := list(c.Ctx, c.Q, "SELECT "+columns+from+` JOIN event e ON e.workspace_id = w.workspace_id AND e.object_type = 'wait'
-		AND e.object_id = w.id AND e.type = ? AND e.version_after = w.version WHERE w.workspace_id = ? AND w.state = 'cancelled'
+		AND e.object_id = w.id AND e.type || '' = ? AND e.version_after = w.version WHERE w.workspace_id = ? AND w.state = 'cancelled'
 		AND w.kind <> ? AND e.seq >= ? AND e.seq <= ? AND (w.ticket_id IN (?, ?) OR w.kind = ? AND w.target = ?) ORDER BY e.seq`,
 		EventCancelled, c.WS, KindApproval, mergedSeq, leftSeq, dup.ID, of.ID, KindTicket, dup.ID)
 	if err != nil {

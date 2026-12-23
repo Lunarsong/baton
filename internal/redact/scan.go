@@ -183,7 +183,7 @@ func scanRows(ctx context.Context, q store.Queryer, ws int64, wsKey string, rule
 			fields, rs := fieldsOf(c.Column, r.text, len(c.Paths) > 0), rules
 			if c.Object == "entry" && c.Column == "body" && strings.Contains(r.text, hostTarget) && !guardScanMarks.Off() {
 				var payload string
-				err := q.QueryRowContext(ctx, `SELECT payload FROM event WHERE workspace_id = ? AND type = 'entry.appended' AND object_id = ?`,
+				err := q.QueryRowContext(ctx, `SELECT payload FROM event WHERE workspace_id = ? AND type || '' = 'entry.appended' AND object_id = ?`,
 					ws, r.id).Scan(&payload)
 				if err != nil && !store.IsNoRows(err) {
 					return err

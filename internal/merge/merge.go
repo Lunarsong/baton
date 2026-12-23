@@ -452,7 +452,7 @@ func (Merger) Merge(c *core.Cmd, dup *ticket.Ref, in *api.TicketMarkDuplicateBod
 func (Merger) Unmerge(c *core.Cmd, dup *ticket.Ref, reason string) error {
 	var seq int64
 	var payload, tickets string
-	err := c.Q.QueryRowContext(c.Ctx, `SELECT seq, payload, ticket_ids FROM event WHERE workspace_id = ? AND type = ? AND object_id = ? ORDER BY seq DESC LIMIT 1`,
+	err := c.Q.QueryRowContext(c.Ctx, `SELECT seq, payload, ticket_ids FROM event WHERE workspace_id = ? AND type || '' = ? AND object_id = ? ORDER BY seq DESC LIMIT 1`,
 		c.WS, EventMerged, dup.ID).Scan(&seq, &payload, &tickets)
 	if store.IsNoRows(err) {
 		return nil
@@ -556,7 +556,7 @@ func wentInto(ids []string, dup string) string {
 // its id there, under the workspace's key as it is now (R437, R458).
 func mergedSince(c *core.Cmd, dup, of *ticket.Ref) error {
 	var into, tickets string
-	err := c.Q.QueryRowContext(c.Ctx, `SELECT ticket_ids FROM event WHERE workspace_id = ? AND type = ? AND object_id = ? ORDER BY seq DESC LIMIT 1`,
+	err := c.Q.QueryRowContext(c.Ctx, `SELECT ticket_ids FROM event WHERE workspace_id = ? AND type || '' = ? AND object_id = ? ORDER BY seq DESC LIMIT 1`,
 		c.WS, EventMerged, of.ID).Scan(&tickets)
 	if err != nil && !store.IsNoRows(err) {
 		return err
@@ -608,7 +608,7 @@ func unmergeNote(c *core.Cmd, dup, of *ticket.Ref, mergedSeq int64, reason strin
 	// The questions this merge closed: those with its entry.state_set,
 	// between ticket.merged and the move into duplicate.
 	questions, err := ids(c, `SELECT q.id FROM entry q WHERE q.workspace_id = ? AND q.ticket_id = ? AND q.type = ? AND q.state = ? AND EXISTS (SELECT 1
-		FROM event e WHERE e.workspace_id = q.workspace_id AND e.object_type = ? AND e.object_id = q.id AND e.type = ? AND e.seq > ? AND e.seq < ?)
+		FROM event e WHERE e.workspace_id = q.workspace_id AND e.object_type = ? AND e.object_id = q.id AND e.type || '' = ? AND e.seq > ? AND e.seq < ?)
 		ORDER BY q.created_seq`, c.WS, dup.ID, api.EntryQuestion, api.EntryClosed, entry.ObjectType, entry.EventStateSet, mergedSeq, dup.LeftSeq)
 	if err != nil {
 		return "", err
@@ -621,7 +621,7 @@ func unmergeNote(c *core.Cmd, dup, of *ticket.Ref, mergedSeq int64, reason strin
 	for _, m := range []struct{ table, typ, seq string }{{wait.ObjectType, wait.EventMoved, "moved_seq"},
 		{wait.ObjectType, wait.EventRetargeted, "retargeted_seq"}, {item.ObjectType, item.EventMoved, "moved_seq"}} {
 		got, err := ids(c, fmt.Sprintf(`SELECT r.id FROM %s r WHERE r.workspace_id = ? AND r.%s <> ? AND EXISTS (SELECT 1 FROM event e
-			WHERE e.workspace_id = r.workspace_id AND e.object_type = ? AND e.object_id = r.id AND e.type = ? AND e.seq > ? AND e.seq < ?)
+			WHERE e.workspace_id = r.workspace_id AND e.object_type = ? AND e.object_id = r.id AND e.type || '' = ? AND e.seq > ? AND e.seq < ?)
 			ORDER BY r.id`, m.table, m.seq), c.WS, mergedSeq, m.table, m.typ, mergedSeq, dup.LeftSeq)
 		if err != nil {
 			return "", err

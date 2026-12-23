@@ -128,7 +128,7 @@ func unheldSkipped(c *core.Cmd, ticketID, object, objectID string) (bool, error)
 	var earlier int
 	err := c.Q.QueryRowContext(c.Ctx, `SELECT
 		(SELECT COUNT(*) FROM entry WHERE workspace_id = ? AND ticket_id = ? AND author_id = ? AND id <> ?)
-		+ (SELECT COUNT(*) FROM event WHERE workspace_id = ? AND object_id = ? AND type = ? AND actor_id = ?)`,
+		+ (SELECT COUNT(*) FROM event WHERE workspace_id = ? AND object_id = ? AND type || '' = ? AND actor_id = ?)`,
 		c.WS, ticketID, c.Actor.ID, objectID, c.WS, SummaryObjectID(ticketID), EventSummaryUpdated, c.Actor.ID).Scan(&earlier)
 	if object == "summary" {
 		earlier-- // this edit's own summary.updated

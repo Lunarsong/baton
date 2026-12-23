@@ -540,7 +540,7 @@ func view(ctx context.Context, q store.Queryer, ws int64, t *tmpl, v *Version) (
 	if t.ActiveVersion == v.Number && v.Number > 0 {
 		var seq int64
 		err := q.QueryRowContext(ctx, `SELECT COALESCE(MAX(seq), 0) FROM event WHERE workspace_id = ? AND object_type = 'template' AND object_id = ?
-			AND type = 'template.activated'`, ws, t.ID).Scan(&seq)
+			AND type || '' = 'template.activated'`, ws, t.ID).Scan(&seq)
 		if err != nil {
 			return out, err
 		}

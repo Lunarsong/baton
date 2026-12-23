@@ -170,7 +170,7 @@ type began struct {
 // so every claim on the ticket counts.
 func workBegan(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Config, ticketID string) (began, error) {
 	rows, err := q.QueryContext(ctx, `SELECT seq, at, actor_id, actor_session_id, payload FROM event
-		WHERE workspace_id = ? AND object_id = ? AND type = ? ORDER BY seq DESC`, ws, ticketID, EventTransitioned)
+		WHERE workspace_id = ? AND object_id = ? AND type || '' = ? ORDER BY seq DESC`, ws, ticketID, EventTransitioned)
 	if err != nil {
 		return began{}, err
 	}

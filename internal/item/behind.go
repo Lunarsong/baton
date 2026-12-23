@@ -96,7 +96,7 @@ func claimedUnmoved(ctx context.Context, q store.Queryer, ws int64, cfg *workflo
 	live, largs := liveCond(now)
 	rows, err := q.QueryContext(ctx, `SELECT t.id, c.actor_id, t.state_entered_seq, COALESCE(s.at, 0), COALESCE(e.seq, 0), COALESCE(e.at, 0)`+liveHolders+`
 		LEFT JOIN event s ON s.workspace_id = t.workspace_id AND s.seq = t.state_entered_seq
-		LEFT JOIN event e ON e.workspace_id = c.workspace_id AND e.object_id = c.id AND e.type IN ('claim.taken', 'claim.taken_over')
+		LEFT JOIN event e ON e.workspace_id = c.workspace_id AND e.object_id = c.id AND e.type || '' IN ('claim.taken', 'claim.taken_over')
 		WHERE `+cond+live, append(args, largs...)...)
 	if err != nil {
 		return nil, err

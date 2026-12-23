@@ -56,7 +56,7 @@ func history(ctx context.Context, q store.Queryer, ws int64, wsKey string, cfg *
 	rows, err := q.QueryContext(ctx, `SELECT e.version_after, e.at, COALESCE(a.handle, e.actor_id), e.payload, e.redacted, COALESCE(m.payload, '') FROM event e
 		LEFT JOIN actor a ON a.id = e.actor_id
 		LEFT JOIN event m ON m.workspace_id = e.workspace_id AND m.seq = e.seq - 1 AND m.type = ? AND m.redacted = 0
-		WHERE e.workspace_id = ? AND e.object_id = ? AND e.object_type = ? AND e.type = ? ORDER BY e.seq DESC LIMIT ?`,
+		WHERE e.workspace_id = ? AND e.object_id = ? AND e.object_type = ? AND e.type || '' = ? ORDER BY e.seq DESC LIMIT ?`,
 		ticket.EventTransitioned, ws, wsKey, ObjectFocus, EventChanged, HistoryLen)
 	if err != nil {
 		return nil, err
@@ -474,7 +474,7 @@ func pausedSince(ctx context.Context, q store.Queryer, ws int64, wsKey string, p
 	}
 	rows, err := q.QueryContext(ctx, `SELECT e.version_after, e.at, COALESCE(a.handle, e.actor), e.payload, e.redacted FROM event e
 		LEFT JOIN actor a ON a.id = e.actor_id
-		WHERE e.workspace_id = ? AND e.object_id = ? AND e.object_type = ? AND e.type = ? ORDER BY e.seq DESC LIMIT ?`,
+		WHERE e.workspace_id = ? AND e.object_id = ? AND e.object_type = ? AND e.type || '' = ? ORDER BY e.seq DESC LIMIT ?`,
 		ws, wsKey, ObjectFocus, EventChanged, PausedWalk)
 	if err != nil {
 		return err

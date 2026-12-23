@@ -170,7 +170,7 @@ func coordinatorOwnWork(c *core.Cmd, cfg *workflow.Config, tk *row, to string) e
 // that never entered a ready state counts from its start.
 func WorkedOn(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Config, ticketID, actor string) (bool, error) {
 	rows, err := q.QueryContext(ctx, `SELECT at, actor_id, payload FROM event
-		WHERE workspace_id = ? AND object_id = ? AND type = ? ORDER BY seq DESC`, ws, ticketID, EventTransitioned)
+		WHERE workspace_id = ? AND object_id = ? AND type || '' = ? ORDER BY seq DESC`, ws, ticketID, EventTransitioned)
 	if err != nil {
 		return false, err
 	}

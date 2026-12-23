@@ -228,7 +228,7 @@ func readTicket(ctx context.Context, q store.Queryer, ws int64, a *core.Actor, i
 	sp.withArc(r.Type)
 	var createdActor, changedActor string
 	var changedAt int64
-	err = q.QueryRowContext(ctx, `SELECT actor FROM event WHERE workspace_id = ? AND object_id = ? AND type = ? ORDER BY seq LIMIT 1`,
+	err = q.QueryRowContext(ctx, `SELECT actor FROM event WHERE workspace_id = ? AND object_id = ? AND type || '' = ? ORDER BY seq LIMIT 1`,
 		ws, r.ID, EventCreated).Scan(&createdActor)
 	if err != nil && !store.IsNoRows(err) {
 		return nil, nil, err

@@ -164,7 +164,7 @@ func refChangesIn(c *core.Cmd, reg *registry.Registry, refs []doc.Ref) (map[doc.
 			args = append(args, n)
 		}
 		rows, err := c.Q.QueryContext(c.Ctx, `SELECT d.number, MAX(e.seq) FROM decision d JOIN event e ON e.workspace_id = d.workspace_id
-			AND e.object_id = d.id AND e.type IN (`+placeholders(len(decisionEvents))+`)
+			AND e.object_id = d.id AND e.type || '' IN (`+placeholders(len(decisionEvents))+`)
 			WHERE d.workspace_id = ? AND d.number IN (`+placeholders(len(decisions))+`) GROUP BY d.number`, args...)
 		if err != nil {
 			return nil, err

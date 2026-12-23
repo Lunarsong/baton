@@ -39,7 +39,7 @@ func OwnWork(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Confi
 // its current state.
 func reviewBegan(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Config, id string) (int64, error) {
 	rows, err := q.QueryContext(ctx, `SELECT at, payload FROM event
-		WHERE workspace_id = ? AND object_id = ? AND type = ? ORDER BY seq DESC`, ws, id, EventTransitioned)
+		WHERE workspace_id = ? AND object_id = ? AND type || '' = ? ORDER BY seq DESC`, ws, id, EventTransitioned)
 	if err != nil {
 		return 0, err
 	}

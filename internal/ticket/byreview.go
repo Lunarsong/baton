@@ -303,7 +303,7 @@ func qualifying(c *core.Cmd, cfg *workflow.Config, tk *row, w workflow.Config, e
 // closed, or out of its approving state elsewhere than approved (a
 // reject). 0 when none.
 func sentBackSince(c *core.Cmd, ticketID string, seq int64, state, approved string, w workflow.Config) (int64, error) {
-	rows, err := c.Q.QueryContext(c.Ctx, `SELECT seq, payload FROM event WHERE workspace_id = ? AND object_id = ? AND type = ? AND seq > ?
+	rows, err := c.Q.QueryContext(c.Ctx, `SELECT seq, payload FROM event WHERE workspace_id = ? AND object_id = ? AND type || '' = ? AND seq > ?
 		ORDER BY seq DESC`, c.WS, ticketID, EventTransitioned, seq)
 	if err != nil {
 		return 0, err
@@ -340,7 +340,7 @@ func workedTicket(c *core.Cmd, w workflow.Config, ticketID, actor string) (bool,
 	if n > 0 {
 		return true, nil
 	}
-	rows, err := c.Q.QueryContext(c.Ctx, "SELECT payload FROM event WHERE workspace_id = ? AND object_id = ? AND type = ? AND actor_id = ?",
+	rows, err := c.Q.QueryContext(c.Ctx, "SELECT payload FROM event WHERE workspace_id = ? AND object_id = ? AND type || '' = ? AND actor_id = ?",
 		c.WS, ticketID, EventTransitioned, actor)
 	if err != nil {
 		return false, err
@@ -366,7 +366,7 @@ func workedTicket(c *core.Cmd, w workflow.Config, ticketID, actor string) (bool,
 // scopeHeld says every type, priority and label set the ticket carried
 // since seq, by its ticket.updated events' was and set, is in scope.
 func scopeHeld(c *core.Cmd, ticketID string, seq int64, s workflow.ApproveByReview) (bool, error) {
-	rows, err := c.Q.QueryContext(c.Ctx, `SELECT payload FROM event WHERE workspace_id = ? AND object_id = ? AND type = ? AND seq > ?`,
+	rows, err := c.Q.QueryContext(c.Ctx, `SELECT payload FROM event WHERE workspace_id = ? AND object_id = ? AND type || '' = ? AND seq > ?`,
 		c.WS, ticketID, EventUpdated, seq)
 	if err != nil {
 		return false, err
@@ -429,7 +429,7 @@ type approvalRec struct {
 // approve edge leads to a state neither done nor closed (a send back), or
 // a reopen out of done or closed.
 func lastApproval(ctx context.Context, q store.Queryer, ws int64, ticketID string, wc *workflow.Config) (*approvalRec, error) {
-	rows, err := q.QueryContext(ctx, `SELECT seq, at, payload FROM event WHERE workspace_id = ? AND object_id = ? AND type = ?
+	rows, err := q.QueryContext(ctx, `SELECT seq, at, payload FROM event WHERE workspace_id = ? AND object_id = ? AND type || '' = ?
 		ORDER BY seq DESC`, ws, ticketID, EventTransitioned)
 	if err != nil {
 		return nil, err
