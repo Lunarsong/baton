@@ -133,6 +133,8 @@ type Arrived struct {
 	u     Upload
 	store blobstore.Store
 	st    blobstore.Staged
+	// counted: its bytes count in the rates already.
+	counted bool
 }
 
 // SHA256 is the file's hash.
@@ -189,9 +191,9 @@ var bound atomic.Pointer[files]
 // ReceiveFile takes in a file that a write other than attachment.upload
 // brings, before the ticket it goes on exists (doc.import's pictures,
 // R340): as an upload's body arrives, in one of the actor's turns, under
-// the quota and the free-space floor as they stand. Once the write has all
-// its files it says so (core.Pre.Received), then checks each with
-// PrepareFile, or discards it.
+// the quota and the free-space floor as they stand, and its bytes count in
+// the rates. Once the write has all its files it says so
+// (core.Pre.Received), then checks each with PrepareFile, or discards it.
 func ReceiveFile(p *core.Pre, filename string, body io.Reader) (*Arrived, error) {
 	f := bound.Load()
 	if f == nil {
@@ -209,13 +211,23 @@ func ReceiveFile(p *core.Pre, filename string, body io.Reader) (*Arrived, error)
 		return nil, err
 	}
 	defer done()
-	return f.s.receive(&one, Upload{Workspace: p.WS, Filename: filename, Body: body})
+	a, err := f.s.receive(&one, Upload{Workspace: p.WS, Filename: filename, Body: body})
+	if err != nil {
+		return nil, err
+	}
+	// Counted as it arrives: a write that then stalls keeps it staged.
+	if err := f.s.rates.check(p.Actor.ID, p.WS, a.st.Size, time.UnixMilli(f.d.Clock.NowMs())); err != nil {
+		a.Discard(ctx)
+		return nil, err
+	}
+	a.counted = true
+	return a, nil
 }
 
 // PrepareFile checks and promotes a file ReceiveFile took in, as an
 // upload's Prepare phase does one: in one of the actor's turns, the
-// redacted hash, the quota, the rates, a checking slot, the decode and the
-// lint. Its command inserts it with InsertOn. A refused file is removed.
+// redacted hash, the quota, a checking slot, the decode and the lint. Its
+// command inserts it with InsertOn. A refused file is removed.
 func PrepareFile(p *core.Pre, a *Arrived) (*Prepared, error) {
 	f := bound.Load()
 	if f == nil {
@@ -1086,6 +1098,9 @@ func (s *service) prepareArrived(p *core.Pre, a *Arrived) (*Prepared, error) {
 		}
 		if b == nil && stored+size > ws.quota && !guardQuota.Off() {
 			return quotaProblem(stored, size, ws.quota)
+		}
+		if a.counted {
+			return nil
 		}
 		return s.rates.check(p.Actor.ID, p.WS, size, time.UnixMilli(p.Now))
 	}

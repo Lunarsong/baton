@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/textproto"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -142,6 +143,8 @@ func TestAccessLostWhileTheBodyArrives(t *testing.T) {
 				handles[op] = h
 			}
 			release, done := make(chan struct{}), make(chan *apitest.Response, len(ops))
+			free := sync.OnceFunc(func() { close(release) })
+			t.Cleanup(free) // a failed change leaves no request waiting for its body
 			attached, docs := w.count("SELECT COUNT(*) FROM attachment"), w.count("SELECT COUNT(*) FROM document_version")
 			for _, op := range ops {
 				file := x.file
@@ -159,7 +162,7 @@ func TestAccessLostWhileTheBodyArrives(t *testing.T) {
 			}
 			for end := time.Now().Add(20 * time.Second); len(pendingFiles(t, w)) < len(ops); time.Sleep(5 * time.Millisecond) {
 				if len(done) > 0 || time.Now().After(end) {
-					close(release)
+					free()
 					res := <-done
 					t.Fatalf("%s: %s is not waiting for its body: %d %.300s", x.name, res.Op, res.Status, res.Body)
 				}
@@ -172,7 +175,7 @@ func TestAccessLostWhileTheBodyArrives(t *testing.T) {
 				}
 			}
 			extra := w.count("SELECT COUNT(*) FROM attachment") - attached
-			close(release)
+			free()
 			for range ops {
 				res := <-done
 				var p problem.Problem

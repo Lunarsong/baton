@@ -111,3 +111,6 @@ fail sqlite credential_recheck ./internal/attach TestAccessLostWhileTheBodyArriv
 fail postgres credential_recheck ./internal/attach TestAccessLostWhileTheBodyArrives
 fail sqlite role_recheck ./internal/attach TestAccessLostWhileTheBodyArrives
 fail postgres role_recheck ./internal/attach TestAccessLostWhileTheBodyArrives
+
+# An import's pictures count in the upload rate as each arrives.
+fail sqlite upload_rates ./internal/attach TestStalledImportCountsItsPictures
