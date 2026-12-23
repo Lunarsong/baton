@@ -259,6 +259,9 @@ fail sqlite child_before_plan ./internal/ticket TestChildBeforeApprovalFlagged
 fail postgres child_before_plan ./internal/ticket TestChildBeforeApprovalFlagged
 fail sqlite arc_approval_on_person ./internal/ticket TestRollupApprovalWaitsOnAPerson
 fail postgres arc_approval_on_person ./internal/ticket TestRollupApprovalWaitsOnAPerson
+# R469, BAT-212: a blocked child names its overdue, then most urgent, decision.
+fail sqlite rollup_urgent_decision ./internal/ticket TestRollupMostUrgentDecision
+fail postgres rollup_urgent_decision ./internal/ticket TestRollupMostUrgentDecision
 # R410: a person's since_seen on an arc.
 fail sqlite arc_since_seen ./internal/ticket TestArcSinceSeen
 fail postgres arc_since_seen ./internal/ticket TestArcSinceSeen

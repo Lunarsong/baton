@@ -13,7 +13,8 @@ import AxeBuilder from '@axe-core/playwright'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Locator, Page } from '@playwright/test'
-import { want } from './support/api'
+import { agentOn, want } from './support/api'
+import { raise } from './support/decision'
 import { readabilityWorld } from './support/readability'
 import { key, setLook, type Theme } from './support/ticket'
 import { expect, test, type Lead } from './support/fixtures'
@@ -103,6 +104,18 @@ test('in Building the brief comes first, folded, before the call; the call names
   await expect(call).toBeVisible()
   expect((await new AxeBuilder({ page }).include('[data-testid="arc-top"]').analyze()).violations).toEqual([])
   await shot(page, 'build', 'light')
+})
+
+test('a ticket two decisions hold: the call names the more urgent one, though it was asked later (BAT-212)', async ({ leadPage: page, lead }) => {
+  test.setTimeout(240_000)
+  const w = await readabilityWorld(lead.web)
+  // PA-5 waits on PA-D2, a normal one; an urgent one now holds it too, past PA-D1, the high one that holds PA-6.
+  const impl = await agentOn(lead.web, 'PA', 'impl-3', 'box-c', 'implementer')
+  const urgent = await raise(impl.session, { question: 'Which emails carry the code?', kind: 'scope', addressee: 'lead', blocks: [w.t5], urgency: 'urgent' })
+  await page.goto(`/t/${w.arc}`)
+  const call = page.getByTestId('arc-decision')
+  await expect(call).toContainText(urgent.key)
+  await expect(call).not.toContainText(w.D2)
 })
 
 test('in Plan review the summary follows the brief without its Goal row, and the call comes after both @webkit', async ({ leadPage: page, lead }) => {

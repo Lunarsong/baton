@@ -30,6 +30,9 @@ var guardChildBeforePlan = guard.Declare("child_before_plan",
 var guardApprovalOnPerson = guard.Declare("arc_approval_on_person",
 	"an arc's child awaiting approval waits on no person, so the arc's hill reads downhill though a person may approve it")
 
+var guardRollupUrgent = guard.Declare("rollup_urgent_decision",
+	"an arc's blocked child names the oldest decision it waits on, though a newer one is overdue or more urgent")
+
 // rollupChild is one direct child of an arc as the rollup reads it.
 type rollupChild struct {
 	id, typ, state string
@@ -126,7 +129,7 @@ func arcRollup(ctx context.Context, q store.Queryer, ws, now int64, sp *space, r
 	if err := rollupDropped(ctx, q, ws, r.ID, kids, out); err != nil {
 		return nil, err
 	}
-	uphill, err := rollupWaits(ctx, q, ws, sp, r, byID, out)
+	uphill, err := rollupWaits(ctx, q, ws, now, sp, r, byID, out)
 	if err != nil {
 		return nil, err
 	}
@@ -244,15 +247,16 @@ func rollupDropped(ctx context.Context, q store.Queryer, ws int64, arc string, k
 
 // rollupWaits lists the arc's blocked children, those with an open wait,
 // in key order, RollupBlocked of them and then a count. Each shows one
-// wait: its oldest open decision wait, by the decision's key (B2-G22),
-// else its oldest open wait, by who owes it cut to RollupOwedBy
-// characters, or by the ticket's key when it waits on a ticket; one or
+// wait: the open decision it waits on, by key (B2-G22), of several an
+// overdue one first, then the most urgent, then the oldest wait's, as the
+// project page's call and Start here order them (R469); else its oldest
+// open wait, by who owes it cut to RollupOwedBy characters, or by the ticket's key when it waits on a ticket; one or
 // the other keeps the rollup within RollupMaxBytes. It reports whether an
 // open child waits on a person: on an open decision, a wait owed by a
 // person, a question to a person (a human's handle, any_human, or a
 // role a person holds), or an approval a person may give (any_human, or
 // a role a person holds); a wait on a ticket holds no person.
-func rollupWaits(ctx context.Context, q store.Queryer, ws int64, sp *space, arc *row, kids map[string]*rollupChild, out *api.ArcRollup) (bool, error) {
+func rollupWaits(ctx context.Context, q store.Queryer, ws, now int64, sp *space, arc *row, kids map[string]*rollupChild, out *api.ArcRollup) (bool, error) {
 	// A wait owed by an actor names it "actor:<id>"; the rollup shows its
 	// handle, and a role or another party as stored. A decision wait's
 	// target is its decision's id, read for the decision's number; a
@@ -263,6 +267,16 @@ func rollupWaits(ctx context.Context, q store.Queryer, ws int64, sp *space, arc 
 	// party reads who sent its ticket for approval from the event that
 	// moved it in (R406): that person, or the responsible person of the
 	// connection an agent moved it through.
+	//
+	// A decision with an open wait is pending, so its deadline alone says
+	// whether it is overdue.
+	urgent, args := "", []any{api.WaitKindDecision, api.WaitKindTicket, api.WaitKindQuestion, api.WaitKindApproval, core.KindHuman, core.KindHuman,
+		core.KindHuman, ws, arc.ID, api.WaitOpen}
+	if !guardRollupUrgent.Off() {
+		urgent = `CASE WHEN d.deadline > 0 AND d.deadline <= ? THEN 0 ELSE 1 END,
+			CASE d.urgency WHEN ? THEN 0 WHEN ? THEN 1 WHEN ? THEN 3 ELSE 2 END, `
+		args = append(args, now, api.UrgencyUrgent, api.UrgencyHigh, api.UrgencyLow)
+	}
 	rows, err := q.QueryContext(ctx, `SELECT w.ticket_id, w.kind, w.target, COALESCE(a.handle, w.owed_by, e.addressee, ''),
 			COALESCE(a.kind, qa.kind, ''), COALESCE(d.number, 0), COALESCE(o.number, 0), COALESCE(ea.handle, '')
 		FROM wait w JOIN ticket t ON t.workspace_id = w.workspace_id AND t.id = w.ticket_id
@@ -275,9 +289,7 @@ func rollupWaits(ctx context.Context, q store.Queryer, ws int64, sp *space, arc 
 		LEFT JOIN connection ec ON ev.actor_kind <> ? AND ec.id = ev.actor_connection_id
 		LEFT JOIN actor ea ON ea.kind = ? AND ea.id = CASE WHEN ev.actor_kind = ? THEN ev.actor_id ELSE ec.responsible_human END
 		WHERE w.workspace_id = ? AND t.parent_id = ? AND w.state = ?
-		ORDER BY t.number, CASE WHEN d.number IS NULL THEN 1 ELSE 0 END, w.created_seq`,
-		api.WaitKindDecision, api.WaitKindTicket, api.WaitKindQuestion, api.WaitKindApproval, core.KindHuman, core.KindHuman, core.KindHuman,
-		ws, arc.ID, api.WaitOpen)
+		ORDER BY t.number, CASE WHEN d.number IS NULL THEN 1 ELSE 0 END, `+urgent+`w.created_seq`, args...)
 	if err != nil {
 		return false, err
 	}
