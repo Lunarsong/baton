@@ -12,16 +12,16 @@ import (
 	"baton/internal/workflow"
 )
 
-// Undoer judges the undos Finished offers person who (BAT-D54 C), each
+// Undoer judges the undos Finished offers person Actor (BAT-D54 C), each
 // workspace's membership read once, so a row more costs no statement more.
 type Undoer struct {
-	who     *core.Actor
+	Actor   *core.Actor
 	members map[int64]*membership
 }
 
 // NewUndoer judges for person a; an agent may undo nothing.
 func NewUndoer(a *core.Actor) *Undoer {
-	return &Undoer{who: a, members: map[int64]*membership{}}
+	return &Undoer{Actor: a, members: map[int64]*membership{}}
 }
 
 // May says the person may make Finished's undo of a coordinator's move of
@@ -31,7 +31,7 @@ func NewUndoer(a *core.Actor) *Undoer {
 // first to a state neither done nor closed), an edge out of the ticket's
 // state that personMayMove lets them make. A ticket not there is no one's.
 func (u *Undoer) May(ctx context.Context, q store.Queryer, ws int64, t *ActTicket, undo, to string) (bool, error) {
-	if t == nil || u.who == nil || u.who.Kind != core.KindHuman {
+	if t == nil || u.Actor == nil || u.Actor.Kind != core.KindHuman {
 		return false, nil
 	}
 	var edge *workflow.Transition
@@ -47,12 +47,12 @@ func (u *Undoer) May(ctx context.Context, q store.Queryer, ws int64, t *ActTicke
 	m, ok := u.members[ws]
 	if !ok {
 		var err error
-		if m, err = membershipOf(ctx, q, ws, u.who.ID); err != nil {
+		if m, err = membershipOf(ctx, q, ws, u.Actor.ID); err != nil {
 			return false, err
 		}
 		u.members[ws] = m
 	}
-	return m.mayMove(u.who, t.cfg, t.row, edge)
+	return m.mayMove(u.Actor, t.cfg, t.row, edge)
 }
 
 // membership is what a workspace's member may do, as a move's Authorize

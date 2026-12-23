@@ -233,6 +233,6 @@ needs/finished.go finishedRows KindHuman 1 na
 ticket/byreview.go approvalView KindHuman 1 na
 decision/coordinator.go PersonMayOverride CredWebSession 1 na
 decision/coordinator.go PersonMayOverride KindHuman 1 na
-ticket/undo.go personMayMove CredWebSession 1 na
-ticket/undo.go PersonMayUndo KindHuman 1 na
+ticket/undo.go membership.mayMove CredWebSession 1 na
+ticket/undo.go Undoer.May KindHuman 1 na
 ticket/undo.go personMayMove KindHuman 1 na
