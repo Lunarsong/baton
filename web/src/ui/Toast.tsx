@@ -1,6 +1,7 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { Check, Close, Info, Warning } from '../icons'
 import { cx } from '../lib/cx'
+import { watchHolds } from '../lib/heldSend'
 import { HeldLines } from './HeldLines'
 import s from './Toast.module.css'
 
@@ -10,9 +11,11 @@ interface ToastItem {
   id: number
   tone: ToastTone
   text: ReactNode
+  /** While true it stays, past its time and past newer ones: it holds the only way back to what was not sent. */
+  stays?: () => boolean
 }
 
-export type Show = (text: ReactNode, tone?: ToastTone) => void
+export type Show = (text: ReactNode, tone?: ToastTone, stays?: () => boolean) => void
 
 const ToastContext = createContext<Show>(() => {})
 
@@ -37,9 +40,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const next = useRef(1)
 
   const dismiss = useCallback((id: number) => setItems((xs) => xs.filter((x) => x.id !== id)), [])
-  const show = useCallback<Show>((text, tone = 'info') => {
+  const show = useCallback<Show>((text, tone = 'info', stays) => {
     const id = next.current++
-    setItems((xs) => [...xs.slice(-3), { id, tone, text }])
+    setItems((xs) => [...xs.filter((x, i) => i >= xs.length - 3 || x.stays?.()), { id, tone, text, stays }])
   }, [])
   const value = useMemo(() => show, [show])
   const news = items.filter((t) => t.tone !== 'error')
@@ -69,13 +72,14 @@ function Item({ t, older, more = 0, onClose }: { t: ToastItem; older: boolean; m
   // Held while a pointer is over it or focus is in it; its time runs again
   // from the start when they leave.
   const [held, setHeld] = useState(false)
+  const stays = useSyncExternalStore(watchHolds, () => !!t.stays?.())
   const close = useRef(onClose)
   close.current = onClose
   useEffect(() => {
-    if (held) return
+    if (held || stays) return
     const timer = setTimeout(() => close.current(), STAY[t.tone])
     return () => clearTimeout(timer)
-  }, [held, t.tone])
+  }, [held, stays, t.tone])
   return (
     <div
       className={cx(s.toast, s[t.tone], older && s.older)}

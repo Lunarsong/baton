@@ -171,6 +171,9 @@ it('undone on another page, its words are kept for its card, but not past the se
   expect(heldDraft('decision:PA-D4')).toMatchObject({ kept: { words: 'as typed' } })
   await act(async () => void (await call(async () => ({ error: { status: 401, code: 'session_ended' }, response: new Response(null, { status: 401 }) })).catch(() => {})))
   expect(heldDraft('decision:PA-D4')).toBeUndefined()
+  // The toast that waited with its way back says no more than the key now, and goes in its time.
+  expect([...host.querySelectorAll('[data-testid="toast"]')].map((t) => t.textContent)).toEqual(['Not sent: PA-D4.'])
   await act(async () => void vi.advanceTimersByTime(15_000))
+  expect(host.querySelector('[data-testid="toast"]')).toBeNull()
   expect(log).toEqual([])
 })

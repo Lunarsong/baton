@@ -143,7 +143,11 @@ export function heldDraft<K>(id: string | undefined): { kept: K; error?: unknown
   return (h ? { kept: h.held.kept } : drafts.get(id)) as { kept: K; error?: unknown } | undefined
 }
 /** A card has the draft now. */
-export const tookDraft = (id: string): void => void drafts.delete(id)
+export function tookDraft(id: string): void {
+  if (drafts.delete(id)) changed()
+}
+/** Whether the words of a Send undone or refused still wait for a card: its toast is the way back to them. */
+export const draftWaits = (h: Hold): boolean => h.held.kept !== undefined && drafts.get(h.id)?.kept === h.held.kept
 
 /** Holds a Send for the undo window, taken by the card it was pressed on; one at a time for each id. */
 export function holdSend(id: string, send: () => unknown, held: Held, card?: Card): Hold | undefined {

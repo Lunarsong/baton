@@ -7,7 +7,7 @@ import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, networkProblem } from '../../api/client'
-import { heldDraft, sessionOver } from '../../lib/heldSend'
+import { heldDraft, sessionOver, tookDraft } from '../../lib/heldSend'
 import { installShortcuts } from '../../lib/shortcuts'
 import { ToastProvider } from '../../ui/Toast'
 import { SendBar, useUndoSend, windowLeft, type Held } from './SendBar'
@@ -229,6 +229,23 @@ describe('a held Send whose page is left (BAT-217; ui_hold_pagehide, ui_hold_fol
     pageHide()
     await pass(15_000)
     expect(h.sent.n).toBe(0)
+  })
+
+  it('its way back stays until it is closed or its card has the words, then goes in a toast’s time', async () => {
+    const h = hold(small)
+    h.gone()
+    click(h.all('held-undo')[0])
+    await pass(60_000)
+    expect(h.toasts()).toEqual(['Not sent: PA-D4, B. It is kept as you left it. Open PA-D4'])
+    act(() => tookDraft('decision:PA-D4'))
+    expect(h.all('held-back')).toEqual([])
+    await pass(6_000)
+    expect(h.toasts()).toEqual([])
+    const again = hold(small)
+    again.gone()
+    click(again.all('held-undo')[0])
+    click(again.all('toast')[0].querySelector<HTMLElement>('[aria-label="Dismiss"]')!)
+    expect(again.toasts()).toEqual([])
   })
 
   it('back on its page while it counts, it is held there and not twice; its end is that card’s to say', async () => {
