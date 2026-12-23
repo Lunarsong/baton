@@ -216,6 +216,21 @@ describe('a Dashboard row open in place', () => {
     }
   })
 
+  it('a Send shows the next row’s title, then the line, before that row’s item has loaded', () => {
+    const el = mount()
+    const shown: string[] = []
+    HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
+      shown.push(this.dataset.testid === 'needs-sent' ? 'line' : `title, line ${el.querySelector('[data-testid="needs-sent"]') ? 'drawn' : 'not yet'}`)
+    }
+    try {
+      const id = owedId(rows[0])
+      act(() => ctx!.leave(id, { id, words: 'Sending', undo: () => {} }))
+      expect(shown.slice(-2)).toEqual(['title, line drawn', 'line'])
+    } finally {
+      delete (HTMLElement.prototype as { scrollIntoView?: unknown }).scrollIntoView
+    }
+  })
+
   it('a row speaks over its own line only, never over another row’s that can still be undone', () => {
     const el = mount()
     const [a, b] = rows.map(owedId)
