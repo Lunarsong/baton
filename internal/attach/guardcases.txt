@@ -104,3 +104,10 @@ fail sqlite body_timeout ./internal/attach TestUploadPastItsTime
 # Uploading a file again mends a stored copy that was cut short.
 fail sqlite store_promote_size ./internal/attach TestUploadMendsTruncated
 fail postgres store_promote_size ./internal/attach TestUploadMendsTruncated
+
+# What let an upload or an import begin is judged again once its body has
+# arrived.
+fail sqlite credential_recheck ./internal/attach TestAccessLostWhileTheBodyArrives
+fail postgres credential_recheck ./internal/attach TestAccessLostWhileTheBodyArrives
+fail sqlite role_recheck ./internal/attach TestAccessLostWhileTheBodyArrives
+fail postgres role_recheck ./internal/attach TestAccessLostWhileTheBodyArrives
