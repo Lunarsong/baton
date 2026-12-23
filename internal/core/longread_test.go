@@ -193,22 +193,36 @@ func TestLongReadsTakeTurns(t *testing.T) {
 			t.Errorf("two long reads that fit their time only one after the other: %v", err)
 		}
 		f.readFn = counted
-		// Five people: four at once, and an ordinary read answers meanwhile.
+		// Five people: four at once, held until an ordinary read has answered.
+		// The fifth holds a connection for its sign-in check and none while it
+		// waits, so the count is right once that check is over.
+		hold := make(chan struct{})
+		f.readFn = func(ctx context.Context, q store.Queryer) error {
+			for n := now.Add(1); ; {
+				if m := most.Load(); n <= m || most.CompareAndSwap(m, n) {
+					break
+				}
+			}
+			defer now.Add(-1)
+			<-hold
+			return takes(0)(ctx, q)
+		}
 		done := make(chan struct{})
 		go func() {
 			defer close(done)
 			run("view", "dev", "lead", "impl", "adm")
 		}()
-		for end := time.Now().Add(5 * time.Second); now.Load() < 4 && time.Now().Before(end); {
+		settled := func() bool { return now.Load() == 4 && pool.Stats().InUse == 4 }
+		for end := time.Now().Add(5 * time.Second); !settled() && time.Now().Before(end); {
 			time.Sleep(5 * time.Millisecond)
 		}
-		if n := pool.Stats().InUse; n > 4 {
-			t.Errorf("%d reader connections are held by long reads, want 4 of 8 at most", n)
+		if !settled() {
+			t.Errorf("%d long reads run and %d reader connections are held, want 4 and 4 of 8", now.Load(), pool.Stats().InUse)
 		}
-		begin = time.Now()
-		if n := f.count("SELECT COUNT(*) FROM workspace"); n != 2 || time.Since(begin) > 250*time.Millisecond {
-			t.Errorf("an ordinary read beside four long ones took %v", time.Since(begin))
+		if n := f.count("SELECT COUNT(*) FROM workspace"); n != 2 {
+			t.Errorf("an ordinary read beside four long ones counted %d workspaces, want 2", n)
 		}
+		close(hold)
 		<-done
 		if most.Load() != 4 {
 			t.Errorf("five people's long reads: %d at once, want 4", most.Load())
