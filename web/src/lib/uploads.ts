@@ -19,6 +19,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, ApiError, call, isAbort, type ProblemDoc } from '../api/client'
 import { uploadAttachment, type AttachmentAck } from '../api/upload'
 import { altFromName, isPicture, redrawPicture, screenshotName } from './attachments'
+import { newKey } from './useSubmit'
 
 export type UploadState = 'held' | 'uploading' | 'checking' | 'stored' | 'refused'
 
@@ -126,7 +127,9 @@ const HELD_UNTIL = 'you create the ticket'
  */
 export function useUploads(ticket: string | undefined, opts: { withdrawOnLeave?: boolean; hold?: boolean; until?: string } = {}) {
   const [uploads, setUploads] = useState<Upload[]>([])
-  const live = useRef(new Map<string, { file: File; abort: AbortController; opts: AddOptions }>())
+  // idem is the upload's idempotency key: Try again sends it again, so a
+  // file stored though its answer was lost is attached once.
+  const live = useRef(new Map<string, { file: File; abort: AbortController; opts: AddOptions; idem: string }>())
   const all = useRef<Upload[]>([])
   all.current = uploads
   const sent = useRef(false)
@@ -149,6 +152,7 @@ export function useUploads(ticket: string | undefined, opts: { withdrawOnLeave?:
           ticket: u.ticket,
           file: l.file,
           filename: l.file.name,
+          idempotencyKey: l.idem,
           signal: l.abort.signal,
           onProgress: (s, t) => patch(key, { progress: t > 0 ? s / t : 0 }),
           onSent: () => patch(key, { state: 'checking', progress: 1 }),
@@ -194,7 +198,7 @@ export function useUploads(ticket: string | undefined, opts: { withdrawOnLeave?:
         picture,
         ...(to ? {} : { held: heldId() }),
       }
-      live.current.set(key, { file: named, abort: new AbortController(), opts: o })
+      live.current.set(key, { file: named, abort: new AbortController(), opts: o, idem: newKey() })
       all.current = [...all.current, u]
       setUploads((us) => [...us, u])
       if (to) void send(key)
@@ -240,7 +244,7 @@ export function useUploads(ticket: string | undefined, opts: { withdrawOnLeave?:
     [forget],
   )
 
-  /** Try again: the same file, under a new request. */
+  /** Try again: the same file, under its first request's key. */
   const retry = useCallback(
     (key: string) => {
       const l = live.current.get(key)
