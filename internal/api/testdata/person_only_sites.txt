@@ -203,6 +203,7 @@ identity/permissions.go sessionDetail KindHuman 1 closed
 identity/session.go sessionVisible CredWebSession 1 closed
 identity/session.go svc.listSessions CredWebSession 1 closed
 needs/needs.go partyOf KindHuman 1 na
+entry/needs.go WaitingOn KindHuman 1 na
 needs/notify.go partiesOf KindHuman 1 na
 needs/source.go source.OwedByMe KindHuman 1 na
 proposal/create.go proposesFocus KindHuman 1 na
