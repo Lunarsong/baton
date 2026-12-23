@@ -24,11 +24,17 @@ import (
 func TestDecisionPictureWarnings(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := newWorld(t, engine)
-		pa7 := w.ticket()
-		var shots []string
-		for i := 0; i < 4; i++ {
-			shots = append(shots, w.InsertAttachment(t, pa7, "image/png", 1280, 800, "impl-1"))
+		// Each decision has a ticket and pictures of its own, so none is
+		// spared a picture that another shows (BAT-229).
+		shoot := func() (string, []string) {
+			tk := w.ticket()
+			var shots []string
+			for i := 0; i < 4; i++ {
+				shots = append(shots, w.InsertAttachment(t, tk, "image/png", 1280, 800, "impl-1"))
+			}
+			return tk, shots
 		}
+		pa7, shots := shoot()
 		desk, phone := "On a desktop", "On a phone"
 		// uncited counts the pictures impl-1 attached in the last 6 hours
 		// that the decision cites nowhere: R297's pictures_not_in_decision
@@ -77,13 +83,15 @@ func TestDecisionPictureWarnings(t *testing.T) {
 		var out api.DecisionRaiseOut
 		raised.JSON(t, &out)
 
-		b = w.request("", "role:owner", nil, body{"about": []string{pa7}, "context": "Phones show the desktop view today."})
-		b["options"] = pictureOptions([]body{pic(shots[0], desk, ""), pic(shots[1], phone, "")}, nil)
+		pa8, own := shoot()
+		b = w.request("", "role:owner", nil, body{"about": []string{pa8}, "context": "Phones show the desktop view today."})
+		b["options"] = pictureOptions([]body{pic(own[0], desk, ""), pic(own[1], phone, "")}, nil)
 		want("B with none", w.tryRaise(w.impl, b), decision.WarnPicturesMissing, "options[1].images", 2)
 
-		b = w.request("", "role:owner", nil, body{"about": []string{pa7}, "context": "Phones show the desktop view today."})
-		b["options"] = pictureOptions([]body{pic(shots[0], desk, ""), pic(shots[1], phone, "")},
-			[]body{pic(shots[3], phone, ""), pic(shots[2], desk, "")})
+		pa9, own := shoot()
+		b = w.request("", "role:owner", nil, body{"about": []string{pa9}, "context": "Phones show the desktop view today."})
+		b["options"] = pictureOptions([]body{pic(own[0], desk, ""), pic(own[1], phone, "")},
+			[]body{pic(own[3], phone, ""), pic(own[2], desk, "")})
 		want("B's order", w.tryRaise(w.impl, b), decision.WarnCaptionsOrder, "options[1].images", 0)
 
 		want("the amendment", w.impl.Call("decision.amend", apitest.P{"key": out.Decision.Key},

@@ -77,6 +77,89 @@ func TestPicturesNotInDecision(t *testing.T) {
 	})
 }
 
+// TestPicturesAnotherDecisionShows (BAT-229; guard
+// pictures_shown_elsewhere): the warning on the pictures an agent attached
+// in the last 6 hours lists and counts none that another decision still
+// shows: one open or answered. A picture shown only by a decision
+// withdrawn, moot or superseded, or by the one this decision supersedes, is
+// listed: whoever answers sees it nowhere. A decision that says "attached"
+// and cites nothing is told of each picture, shown elsewhere or not.
+func TestPicturesAnotherDecisionShows(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		missing := func(ws []problem.Violation) string {
+			for _, v := range ws {
+				if v.Code == problem.CodePicturesNotInDecision {
+					return v.Detail
+				}
+			}
+			return ""
+		}
+		raise := func(tk, context string, more body) api.DecisionRaiseOut {
+			t.Helper()
+			f := body{"about": []string{tk}, "context": context}
+			for k, v := range more {
+				f[k] = v
+			}
+			return w.raise(w.impl, w.request("technical", "role:reviewer", nil, f))
+		}
+		const plain = "The receipt rounds per line now."
+		showing := func(id string) string { return plain + " ![The receipt](attachment:" + id + ")" }
+
+		tk := w.ticket()
+		shown := w.InsertAttachment(t, tk, "image/png", 640, 400, "impl-1")
+		first := raise(tk, showing(shown), nil).Decision.Key
+		if d := missing(raise(tk, plain, nil).Warnings); d != "" {
+			t.Errorf("a second decision, the ticket's one picture in the first: %q; want no warning", d)
+		}
+		left := w.InsertAttachment(t, tk, "image/png", 640, 400, "impl-1")
+		if d := missing(raise(tk, plain, nil).Warnings); !strings.Contains(d, "does not cite the picture you attached") ||
+			!strings.Contains(d, left) || strings.Contains(d, shown) {
+			t.Errorf("with a picture no decision shows: %q; want %s alone, in the singular, not %s", d, left, shown)
+		}
+		if d := missing(raise(tk, "The receipt as it is, attached.", nil).Warnings); !strings.Contains(d, left) || strings.Contains(d, shown) {
+			t.Errorf("one that says attached, a picture shown nowhere: %q; want %s alone", d, left)
+		}
+
+		w.answer(w.rev, first, body{"kind": "option", "option": "A"}).WantStatus(t, http.StatusCreated)
+		if d := missing(raise(tk, plain, nil).Warnings); !strings.Contains(d, left) || strings.Contains(d, shown) {
+			t.Errorf("once the first is answered: %q; want %s alone, not %s", d, left, shown)
+		}
+		next := raise(tk, plain, body{"supersedes": first})
+		if d := missing(next.Warnings); !strings.Contains(d, "none of 2 pictures") || !strings.Contains(d, left) || !strings.Contains(d, shown) {
+			t.Errorf("one that supersedes the first: %q; want both %s and %s, which it leaves behind", d, shown, left)
+		}
+		w.answer(w.rev, next.Decision.Key, body{"kind": "option", "option": "A"}).WantStatus(t, http.StatusCreated)
+		if d := missing(raise(tk, plain, nil).Warnings); !strings.Contains(d, shown) {
+			t.Errorf("once the first is superseded: %q; want %s, which no decision that stands shows", d, shown)
+		}
+
+		other := w.ticket()
+		gone := w.InsertAttachment(t, other, "image/png", 640, 400, "impl-1")
+		dropped := raise(other, showing(gone), nil).Decision
+		w.impl.Call("decision.withdraw", apitest.P{"key": dropped.Key}, body{"expected_version": dropped.Version, "reason": "Asked too early"}).
+			WantStatus(t, http.StatusOK)
+		if d := missing(raise(other, plain, nil).Warnings); !strings.Contains(d, gone) {
+			t.Errorf("a picture only a withdrawn decision shows: %q; want %s", d, gone)
+		}
+
+		closed := w.ticket()
+		moot := w.InsertAttachment(t, closed, "image/png", 640, 400, "impl-1")
+		w.raise(w.impl, w.request("technical", "role:reviewer", []string{closed}, body{"context": showing(moot)}))
+		w.closeTicket(closed)
+		if d := missing(raise(closed, plain, nil).Warnings); !strings.Contains(d, moot) {
+			t.Errorf("a picture only a moot decision shows: %q; want %s", d, moot)
+		}
+
+		third := w.ticket()
+		only := w.InsertAttachment(t, third, "image/png", 640, 400, "impl-1")
+		raise(third, showing(only), nil)
+		if d := missing(raise(third, "The receipt as it is, attached.", nil).Warnings); !strings.Contains(d, `says "attached" but cites no picture`) || !strings.Contains(d, only) {
+			t.Errorf("one that says attached, its picture in another decision: %q; want its own warning, naming %s", d, only)
+		}
+	})
+}
+
 // TestPicturesNotInDecisionRefused (R297, R298): under agent_checks
 // refuse, an agent's decision leaving out seven fresh pictures with long
 // names in a three-byte script, "<" and "&" among them, is refused, 422

@@ -270,6 +270,9 @@ fail postgres decision_ticket ./internal/decision TestTicketQueue
 # warns pictures_not_in_decision with each picture's cite line and entry.
 fail sqlite pictures_not_in_decision_warning ./internal/decision TestPicturesNotInDecision
 fail postgres pictures_not_in_decision_warning ./internal/decision TestPicturesNotInDecision
+# BAT-229: it lists none that another decision still shows.
+fail sqlite pictures_shown_elsewhere ./internal/decision TestPicturesAnotherDecisionShows
+fail postgres pictures_shown_elsewhere ./internal/decision TestPicturesAnotherDecisionShows
 
 # BAT-119: decision.raise, and decision.amend when it changes the question,
 # warn question_cut on a question with no question mark, or at its

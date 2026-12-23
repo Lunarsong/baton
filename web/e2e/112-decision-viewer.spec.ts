@@ -64,9 +64,9 @@ test('a context with a picture and no looks comes above the options; a picture f
 
   // A picture on a ticket the decision neither blocks nor is about: that
   // ticket joins about, and the reply's pictures_linked names it (R223.3);
-  // pictures_missing comes first, since option B shows none (R203); then
-  // pictures_not_in_decision, since the pictures impl-1 attached to the
-  // ticket it is about are cited nowhere (R297, R298).
+  // pictures_missing comes first, since option B shows none (R203). The
+  // pictures impl-1 attached to the ticket it is about are in the ticket's
+  // first decision, so no pictures_not_in_decision follows (BAT-229).
   const other = await goalTicket(lead.web, 'Pictures: elsewhere')
   const stray = await attach(impl.session, other, 'elsewhere.png')
   const r = await impl.session.call('POST', '/v1/workspaces/PA/decisions', {
@@ -82,7 +82,7 @@ test('a context with a picture and no looks comes above the options; a picture f
     fields: { about: [ticket], context: 'The refusal reads the same on every page today.' },
   })
   expect(r.status).toBe(201)
-  expect(r.body.warnings?.map((w: { code: string }) => w.code)).toEqual(['pictures_missing', 'pictures_linked', 'pictures_not_in_decision'])
+  expect(r.body.warnings?.map((w: { code: string }) => w.code)).toEqual(['pictures_missing', 'pictures_linked'])
   expect(r.body.warnings[1].detail).toContain(other)
   const got = want(await lead.web.call('GET', `/v1/decisions/${r.body.decision.key}`), 200, 'decision.get').decision
   expect(got.about).toEqual([ticket, other])
