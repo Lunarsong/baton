@@ -40,7 +40,7 @@ func NotifyReads(ctx context.Context, q store.Queryer, a *core.Actor, now int64)
 	return nil
 }
 
-// SlowPart makes needs.get's part (owed, asked or check) start with a
+// SlowPart makes needs.get's part (owed, review, asked or check) start with a
 // statement that never ends on its own, until the test ends: on SQLite a
 // count without end, which its context interrupts; on PostgreSQL pg_sleep,
 // which the server's statement_timeout or the read's context stops; the

@@ -115,6 +115,9 @@ fail postgres ready_review ./internal/needs TestNeedsReviewPeople/session
 # part that runs out is named unread and the read ends cleanly.
 fail sqlite read_parts ./internal/needs TestNeedsUnderLoad
 fail postgres read_parts ./internal/needs TestNeedsUnderLoad
+# Review is a part of its own, which can be named unread.
+fail sqlite needs_review_part ./internal/needs TestNeedsUnderLoad/review
+fail postgres needs_review_part ./internal/needs TestNeedsUnderLoad/review
 # A long read (Baton-Read-Limit) of the Dashboard arrives whole; one of a
 # section has the time for itself, and the others' counts take none of it.
 fail sqlite read_long ./internal/needs TestNeedsLongRead

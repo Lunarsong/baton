@@ -124,6 +124,9 @@ describe('a count a busy server read in part (ui_count_partial; R225)', () => {
     expect(needsName(c)).toBe('Dashboard, 3+')
     expect(breakdown(c)).toBe('2 to decide · 1 to unblock · Check not read: the server is busy')
     expect(partialCount(c)).toBe(true)
+    const r = { ...counts({ total: 3, decide: 3 }), unread: ['review'] }
+    expect(countText(r)).toBe('3+')
+    expect(breakdown(r)).toBe('3 to decide · Review not read: the server is busy')
   })
   it('keeps the count whole when only uncounted parts were not read', () => {
     const c = { ...counts({ total: 2, decide: 2 }), unread: ['asked'] }

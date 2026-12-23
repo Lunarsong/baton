@@ -48,11 +48,16 @@ async function busy(page: Page, parts: string[], { sectionsFail = false } = {}) 
         c.fyi = 0
       }
       if (parts.includes('asked')) c.asked = 0
+      if (parts.includes('review')) {
+        c.total -= c.review
+        c.review = 0
+      }
       body.unread = parts
       for (const sec of body.sections ?? []) {
         if (parts.includes(sec.section)) {
           Object.assign(sec, { count: 0, more: 0 })
           delete sec.checks
+          delete sec.rows
           delete sec.elsewhere
         }
         if (sec.section === 'decide' && parts.includes('asked')) delete sec.asked
@@ -84,6 +89,22 @@ test('a busy server: Check shows as loading, is read again alone, and shows once
   await expect(page.getByTestId('needs-unread')).toHaveCount(0)
   await page.waitForTimeout(6_000)
   expect(sent).toEqual(['check', 'fyi'])
+})
+
+test('a busy server: Review left out leaves the rest of the Dashboard, is read again alone for up to 30 seconds, and marks the count partial', async ({ leadPage: page, lead, baton }) => {
+  test.setTimeout(120_000)
+  await needsWorld(baton, lead)
+  await busy(page, ['review'])
+  const again = page.waitForRequest((r) => r.url().includes('/v1/needs?') && new URL(r.url()).searchParams.get('section') === 'review')
+  await page.goto('/')
+  const review = section(page, 'review')
+  await expect(review.getByTestId('needs-reading')).toContainText('Reading Review…')
+  await expect(section(page, 'decide')).toBeVisible()
+  await expect(page.getByTestId('error-state')).toHaveCount(0)
+  await expect(page.getByTestId('needs-count')).toHaveAttribute('data-partial', 'true')
+  expect((await again).headers()['baton-read-limit']).toBe('30')
+  await expect(review.getByTestId('needs-reading')).toHaveCount(0)
+  await expect(review.getByTestId('needs-unread')).toHaveCount(0)
 })
 
 test('a busy server: Check and FYI each say they were not read once the automatic reads failed too, Retry reads that section alone, and the count is marked partial; You asked the same, once, under Answer', async ({ leadPage: page, lead, baton }, info) => {

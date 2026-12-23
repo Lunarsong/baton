@@ -17,8 +17,8 @@ import (
 	"baton/internal/testenv"
 )
 
-// needs.get under load (R225): needs.get reads the owed rows, then You
-// asked, then Check and FYI, each later part on what is left of the read
+// needs.get under load (R225): needs.get reads the owed rows, then Review,
+// then You asked, then Check and FYI, each later part on what is left of the read
 // limit less a fifth of it. A part slowed by a statement that never ends on
 // its own runs out: it is named in unread, counts 0 and is left out of the
 // one count, and the read ends cleanly, with its transaction rolled back
@@ -67,6 +67,18 @@ func TestNeedsUnderLoad(t *testing.T) {
 				t.Errorf("Check slowed, counts alone: %+v", counts.Counts)
 			}
 		})
+		t.Run("review", func(t *testing.T) {
+			// Review is a part of its own: the owed rows show without it, for
+			// a person and an agent, on the page and in the count.
+			out := read(t, w.lead, "review", nil, api.SectionReview, api.SectionAsked, api.SectionCheck, api.SectionFYI, api.SectionFinished)
+			if out.Counts.Decide != 1 || out.Counts.Review != 0 || out.Counts.Total != 1 || len(out.Sections) == 0 || len(out.Sections[0].Rows) != 1 {
+				t.Errorf("Review slowed: counts %+v, sections %+v; want Decide's one row counted and shown", out.Counts, out.Sections)
+			}
+			if out := read(t, w.lead, "review", url.Values{"fields": {"counts"}}, api.SectionReview, api.SectionAsked, api.SectionCheck, api.SectionFYI, api.SectionFinished); out.Counts.Decide != 1 {
+				t.Errorf("Review slowed, counts alone: %+v", out.Counts)
+			}
+			read(t, w.impl, "review", nil, api.SectionReview, api.SectionAsked, api.SectionCheck, api.SectionFYI)
+		})
 		t.Run("asked", func(t *testing.T) {
 			out := read(t, w.lead, "asked", nil, api.SectionAsked, api.SectionCheck, api.SectionFYI, api.SectionFinished)
 			if out.Counts.Decide != 1 || out.Counts.Asked != 0 {
@@ -89,6 +101,11 @@ func TestNeedsUnderLoad(t *testing.T) {
 			// rows and You asked after it.
 			out := read(t, w.lead, "owed", url.Values{"section": {api.SectionCheck}},
 				api.SectionDecide, api.SectionRatify, api.SectionApprove, api.SectionAnswer, api.SectionUnblock, api.SectionReview, api.SectionAsked, api.SectionFinished)
+			review := read(t, w.lead, "owed", url.Values{"section": {api.SectionReview}},
+				api.SectionDecide, api.SectionRatify, api.SectionApprove, api.SectionAnswer, api.SectionUnblock, api.SectionAsked, api.SectionCheck, api.SectionFYI, api.SectionFinished)
+			if len(review.Sections) != 1 || review.Sections[0].Section != api.SectionReview {
+				t.Errorf("section=review, owed slowed: sections %+v; want Review's", review.Sections)
+			}
 			if len(out.Sections) != 1 || out.Sections[0].Section != api.SectionCheck {
 				t.Errorf("section=check, owed slowed: sections %+v; want Check's", out.Sections)
 			}

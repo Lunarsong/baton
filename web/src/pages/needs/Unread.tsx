@@ -73,21 +73,31 @@ export function useAutoRead(unread: boolean, read: () => Promise<boolean>): 'rea
 /** The sections the server reads as one part, Check's, in the order they are read again. */
 export const CHECK_PART = ['check', 'fyi'] as const
 export type CheckPartSection = (typeof CHECK_PART)[number]
+/** Review, a part of its own. */
+export const REVIEW_PART = ['review'] as const
+/** A section the page reads again by itself. */
+export type AutoSection = CheckPartSection | (typeof REVIEW_PART)[number]
+
+/** The automatic reads of Check and FYI (usePartReads). */
+export function useCheckPartReads(unread: ReadonlySet<string>, readSection: (section: CheckPartSection) => Promise<NeedsSection | undefined>) {
+  return usePartReads(CHECK_PART, unread, readSection)
+}
 
 /**
- * The automatic reads of Check and FYI, which the server reads as one part:
- * one chain of useAutoRead for both, so a busy server is read once a round,
- * never once a section. Each round reads Check alone, then FYI alone only
- * once Check's read came back; a section read is kept, and the next round
- * reads only what is still unread. again is what they read, until a read of
- * the page reads the part again; state is the chain's.
+ * The automatic reads of the sections the server reads as one part: one
+ * chain of useAutoRead for them all, so a busy server is read once a round,
+ * never once a section. Each round reads the part's sections alone in
+ * order, FYI only once Check's read came back; a section read is kept, and
+ * the next round reads only what is still unread. again is what they read,
+ * until a read of the page reads the part again; state is the chain's.
  */
-export function useCheckPartReads(
+export function usePartReads<S extends string>(
+  part: readonly S[],
   unread: ReadonlySet<string>,
-  readSection: (section: CheckPartSection) => Promise<NeedsSection | undefined>,
-): { state: 'reading' | 'failed'; again: Partial<Record<CheckPartSection, NeedsSection>> } {
-  const [again, setAgain] = useState<Partial<Record<CheckPartSection, NeedsSection>>>({})
-  const partUnread = CHECK_PART.some((n) => unread.has(n))
+  readSection: (section: S) => Promise<NeedsSection | undefined>,
+): { state: 'reading' | 'failed'; again: Partial<Record<S, NeedsSection>> } {
+  const [again, setAgain] = useState<Partial<Record<S, NeedsSection>>>({})
+  const partUnread = part.some((n) => unread.has(n))
   // A read of the page that reads the part drops what these reads read, and
   // what a read still running brings back after it: each spell the part is
   // unread is its own.
@@ -96,7 +106,7 @@ export function useCheckPartReads(
     spell.current++
     if (!partUnread) setAgain((a) => (Object.keys(a).length ? {} : a))
   }, [partUnread])
-  const left = CHECK_PART.filter((n) => unread.has(n) && !again[n])
+  const left = part.filter((n) => unread.has(n) && !again[n])
   const state = useAutoRead(left.length > 0, async () => {
     const mine = spell.current
     for (const n of left) {

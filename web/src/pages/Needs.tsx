@@ -60,7 +60,7 @@ import { ProjectGroups } from './needs/ProjectGroups'
 import { StartHere } from './needs/StartHere'
 import { InPlaceContext, SentLineView, useInPlaceHost } from './needs/inPlace'
 import { QuietLine, QuietRows } from './needs/quiet'
-import { ReadingSection, UnreadSection, useCheckPartReads } from './needs/Unread'
+import { type AutoSection, ReadingSection, REVIEW_PART, UnreadSection, useCheckPartReads, usePartReads } from './needs/Unread'
 import s from './needs/Needs.module.css'
 import { decisionsHref } from '../lib/dashboard'
 import { DashTabs } from './dashboard/DashTabs'
@@ -272,9 +272,16 @@ export function NeedsPage() {
     if (!askedOut) setAskedAgain(undefined)
   }, [askedOut])
   // Check and FYI, one part on the server, are read again by one chain of
-  // automatic reads, each a single request with the longer time a busy
-  // server needs: they are their own back-off.
-  const partRead = useCheckPartReads(unread, (section) => needsSection({ ...q, section, limit: section === 'fyi' ? 10 : 5 }, { once: true, long: true }))
+  // automatic reads, and Review, another, by one of its own; each read is a
+  // single request with the longer time a busy server needs: the chains are
+  // their own back-off.
+  const readAlone = (section: AutoSection) => needsSection({ ...q, section, limit: section === 'fyi' ? 10 : 5 }, { once: true, long: true })
+  const checkRead = useCheckPartReads(unread, readAlone)
+  const reviewRead = usePartReads(REVIEW_PART, unread, readAlone)
+  const auto = (name: SectionName): { state?: 'reading' | 'failed'; again?: NeedsSection } => {
+    if (name === 'review') return { state: reviewRead.state, again: reviewRead.again.review }
+    return name === 'check' || name === 'fyi' ? { state: checkRead.state, again: checkRead.again[name] } : {}
+  }
   const nothing = counts && counts.total === 0 && counts.fyi === 0 && counts.asked === 0 && counts.check === 0 && unread.size === 0
 
   const head = (
@@ -342,8 +349,8 @@ export function NeedsPage() {
       name={name}
       sec={sections.get(name)!}
       unread={unread.has(name)}
-      readAgain={name === 'check' || name === 'fyi' ? partRead.again[name] : undefined}
-      reading={(name === 'check' || name === 'fyi') && partRead.state === 'reading'}
+      readAgain={auto(name).again}
+      reading={auto(name).state === 'reading'}
       askedUnread={(name === 'decide' || name === 'answer') && unread.has('asked')}
       askedAgain={askedAgain}
       onAskedAgain={setAskedAgain}
