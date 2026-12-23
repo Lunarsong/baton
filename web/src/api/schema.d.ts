@@ -6735,6 +6735,11 @@ export interface components {
             waits_cancelled_count: number;
         };
         Digest: {
+            /**
+             * @description How I answer a question under owed, when there is one: the operation, its type and its target, the row's entry; key is the row's ticket
+             * @example entry.append type=answer fields.target=<entry>
+             */
+            answer_with?: string;
             /** @description Answers to my requests, decisions waiting on me, decisions superseded on my tickets */
             answers: components["schemas"]["DigestAnswers"];
             /** @description My tickets marked Not moved; the rest through ticket.list behind=me */
@@ -6768,7 +6773,7 @@ export interface components {
             mentions: components["schemas"]["DigestPart"];
             /** @description My open items; the rest through item.list?owner=me */
             my_open_items: components["schemas"]["DigestPart"];
-            /** @description What I owe: first the open questions I answer, to me or to a role I hold, each with its entry and entry.get; then waits, items, the proposals I may approve and the reviews that wait on me, each review saying what to do */
+            /** @description What I owe: first the open questions that wait on me, those to me or to a role I hold, then those to any_human that I answer for people as a coordinator, each oldest first, with who asked, when, its first words, its entry and entry.get, and answered as answer_with says; then waits, items, the proposals I may approve and the reviews that wait on me, each review saying what to do */
             owed: components["schemas"]["DigestPart"];
             /** @description Passed on while I was away: my items not picked up in time, each sent on to my person or my person told, and the items sent on to me; the newest first; the rest through inbox.list */
             passed_on: components["schemas"]["DigestPart"];
@@ -6892,11 +6897,11 @@ export interface components {
              * @example Backlog
              */
             state?: string;
-            /** @description What it is, cut to fit */
+            /** @description What it is, cut to fit; a question's under owed starts with who asked it and when, in UTC: the time today, else the day */
             text: string;
             /** @example PA-42 */
             ticket?: string;
-            /** @description Why it is ready, or why it is listed */
+            /** @description Why it is ready, or why it is listed; a question's under owed is answer, then the role it is to, or for people when it is to any_human */
             why?: string;
         };
         DigestWindow: {

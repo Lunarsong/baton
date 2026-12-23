@@ -12,6 +12,7 @@ import (
 	"baton/internal/mdref"
 	"baton/internal/store"
 	"baton/internal/wait"
+	"baton/internal/workflow"
 )
 
 var guardAskedReply = guard.Declare("asked_reply",
@@ -122,6 +123,52 @@ func Answering(ctx context.Context, q store.Queryer, p api.Party) (map[string]bo
 		}
 	}
 	return ids, nil
+}
+
+// Waiting is an open question that waits on an actor, as its digest names
+// it.
+type Waiting struct {
+	ID, Ticket string
+	Author, By string // the asker, by id and by handle
+	Addressee  string
+	Body       string
+	At         int64
+	ForPeople  bool // asked of any_human, which it answers for people
+}
+
+// WaitingOn lists, oldest first, workspace ws's open questions that wait on
+// actor a: those Owed's dir by gives it, and for an agent those
+// CoordinatorOwed does (ForPeople), under cfg, ws's config in force. It
+// reads three statements however many questions are open: no question's
+// waits and no newest entry, which Owed's rows show and the digest does not.
+func WaitingOn(ctx context.Context, q store.Queryer, ws int64, a *core.Actor, cfg *workflow.Config) ([]Waiting, error) {
+	list, err := openQuestions(ctx, q, ws)
+	if err != nil || len(list) == 0 {
+		return nil, err
+	}
+	p := api.Party{Kind: "actor", Actor: a.ID, Handle: a.Handle, Human: a.Kind == core.KindHuman}
+	me, err := partyIn(ctx, q, ws, p)
+	if err != nil {
+		return nil, err
+	}
+	coordinates := false
+	if a.Kind == core.KindAgent && me.member && !me.disabled {
+		// A digest's actor is read from its session, which does not say
+		// where the agent holds Admin; its membership does.
+		as := *a
+		as.Admin = map[int64]bool{ws: me.access == "admin"}
+		coordinates = answersForPeople(&as, ws, cfg)
+	}
+	var out []Waiting
+	for _, x := range list {
+		mine := answers(x, p, me)
+		if !mine && !(coordinates && forPeople(x, a)) {
+			continue
+		}
+		out = append(out, Waiting{ID: x.id, Ticket: x.ticketKey, Author: x.author, By: x.authorHandle, Addressee: x.addressee, Body: x.body,
+			At: x.createdAt, ForPeople: !mine})
+	}
+	return out, nil
 }
 
 // answers reports whether party p (me, in this workspace) answers x.

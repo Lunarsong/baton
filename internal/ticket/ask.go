@@ -1,13 +1,13 @@
 package ticket
 
 import (
-	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"strings"
 
+	"baton/internal/api"
 	"baton/internal/core"
 	"baton/internal/guard"
 	"baton/internal/mdref"
@@ -154,7 +154,7 @@ func askDetail(c *core.Cmd, key, field, text string, a mdref.Ask, more int, answ
 		}
 		// The note is the answer, not the sentence that asks of it (R310).
 		body, cut := core.CutText(text, askSentenceMax)
-		fmt.Fprintf(&b, "It replies to %s's open question %s: send it as the answer with %s", a.Addressee, a.Target, answerCommand(key, a.Target, body, tag))
+		fmt.Fprintf(&b, "It replies to %s's open question %s: send it as the answer with %s", a.Addressee, a.Target, api.AnswerCommand(key, a.Target, body, tag))
 		if cut {
 			b.WriteString(" The body is cut here: send the whole note.")
 		}
@@ -175,7 +175,7 @@ func askDetail(c *core.Cmd, key, field, text string, a mdref.Ask, more int, answ
 		b.WriteString(raiseCommand(key, s, a.Addressee, fields, idem))
 	default:
 		fmt.Fprintf(&b, "Ask %s with a question: ", a.Addressee)
-		fmt.Fprintf(&b, "baton call entry.append key=%s --body '%s'", key, fixJSON(map[string]any{"type": "question",
+		fmt.Fprintf(&b, "baton call entry.append key=%s --body '%s'", key, api.QuotedJSON(map[string]any{"type": "question",
 			"fields": map[string]any{"addressee": a.Addressee}, "body": s, "idempotency_key": key + ":question:" + a.Addressee + tag}))
 	}
 	switch {
@@ -197,18 +197,7 @@ func raiseCommand(key, s, addressee string, fields map[string]any, idem string) 
 	if addressee != "" {
 		body["addressee"] = addressee
 	}
-	return fmt.Sprintf("baton call decision.raise ws=%s --body '%s'", ws, fixJSON(body))
-}
-
-// fixJSON is v as one line of JSON to send in single quotes: an
-// apostrophe goes as \u0027, which JSON reads as one and no shell quote
-// ends at.
-func fixJSON(v any) string {
-	var b bytes.Buffer
-	enc := json.NewEncoder(&b)
-	enc.SetEscapeHTML(false)
-	_ = enc.Encode(v)
-	return strings.ReplaceAll(strings.TrimSpace(b.String()), "'", `\u0027`)
+	return fmt.Sprintf("baton call decision.raise ws=%s --body '%s'", ws, api.QuotedJSON(body))
 }
 
 func quoteJSON(s string) string {

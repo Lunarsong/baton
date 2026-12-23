@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"baton/internal/api"
+	"baton/internal/guard"
 )
 
 // digestText is the session-start digest in words, as baton session start
@@ -76,7 +77,7 @@ func digestText(d *api.Digest, omitted bool) string {
 		owes = fmt.Sprintf("%d %s, %d %s", asked, plural(asked, "question"), waits-asked, plural(waits-asked, "wait"))
 	}
 	fmt.Fprintf(&b, "\nYou owe: %s, %d %s.\n", owes, items, plural(items, "item"))
-	digestRows(&b, d.Owed.Rows, waits, d.Owed.Call)
+	digestRows(&b, d.Owed.Rows, waits, d.Owed.Call, answerLines(d.Owed.Rows)...)
 
 	heading := "Your open items"
 	if items > 0 {
@@ -93,18 +94,51 @@ func digestText(d *api.Digest, omitted bool) string {
 	return b.String()
 }
 
-// mentionsPart is the document comments that mention me (R365), each keyed
-// by its document and section, with the call that opens that section under
-// it.
+var guardDigestAnswer = guard.Declare("digest_answer_command",
+	"baton session start prints a question the agent owes without the command that answers it (BAT-53)")
+
+// answerLines is the line under each question in the owed part's rows: the
+// command that answers it, whole, but for the answer's words (BAT-53).
+func answerLines(rows []api.DigestRow) []string {
+	lines := make([]string, len(rows))
+	for i, r := range rows {
+		if r.Entry != "" && !guardDigestAnswer.Off() {
+			lines[i] = "Answer it, your words in body: " + api.AnswerCommand(r.Ticket, r.Entry, "", "")
+		}
+	}
+	return lines
+}
+
+// openCommand is the command that opens a mention: its operation, naming
+// the document and section, the entry or the step by the operation's own
+// parameters.
+func openCommand(r api.DigestRow) string {
+	call := "baton call " + r.Read
+	switch r.Read {
+	case "doc.read":
+		ws, _, _ := strings.Cut(r.Ticket, "-")
+		call += " ws=" + ws + " doc=" + r.Ticket
+		if r.Section != "" {
+			call += " section=" + r.Section
+		}
+		return call
+	case "entry.get":
+		return call + " key=" + r.Ticket + " id=" + r.Entry
+	case "item.get":
+		return call + " key=" + r.Ticket + " id=" + r.Item
+	}
+	return call + " key=" + r.Ticket
+}
+
+// mentionsPart is what mentions me (R365, R376, R390), a document comment
+// keyed by its document and section, each with the command that opens it
+// under it.
 func mentionsPart(p api.DigestPart) (api.DigestPart, []string) {
 	rows := make([]api.DigestRow, len(p.Rows))
 	open := make([]string, len(p.Rows))
 	for i, r := range p.Rows {
 		if r.Read != "" {
-			open[i] = "Open it: baton call " + r.Read + " " + r.Ticket
-			if r.Section != "" {
-				open[i] += " section=" + r.Section
-			}
+			open[i] = "Open it: " + openCommand(r)
 		}
 		if r.Section != "" {
 			r.Ticket += " " + r.Section

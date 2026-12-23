@@ -10,6 +10,7 @@
 package digest
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -27,6 +28,7 @@ import (
 	"baton/internal/deps"
 	"baton/internal/guard"
 	"baton/internal/identity"
+	"baton/internal/mdref"
 	"baton/internal/needs"
 	"baton/internal/problem"
 	"baton/internal/proposal"
@@ -84,9 +86,19 @@ const (
 	CallReady      = "ticket.list ready_for=me"
 	CallMentions   = "needs.get section=fyi"
 	// CallOwedReviews is the owed part's call when it holds a review, which
-	// owed.list never lists (R226): needs.get lists both (R353).
+	// owed.list never lists (R226), or a question a coordinator answers for
+	// people (BAT-53): needs.get lists them all (R353).
 	CallOwedReviews = "needs.get"
 )
+
+// AnswerWith says how a question under owed is answered, once for them all:
+// the operation, its type and its target. The CLI prints the whole command
+// under each (api.AnswerCommand).
+const AnswerWith = "entry.append type=answer fields.target=<entry>"
+
+// WhyForPeople is the why of a question to any person that the agent
+// answers for people, as a coordinator does.
+const WhyForPeople = api.SectionAnswer + ", for people"
 
 var (
 	guardDigestWindow = guard.Declare("digest_window",
@@ -101,6 +113,10 @@ var (
 		"the digest has no claims part: an agent is not told of the claims it lost or of those its other sessions hold (ruling 18)")
 	guardDigestQuestions = guard.Declare("digest_questions",
 		"the digest lists no open question the agent answers, to it or to a role it holds, so an agent that reads only its digest never sees one (BAT-228)")
+	guardDigestForPeople = guard.Declare("digest_questions_for_people",
+		"a coordinator's digest lists no question to any person that it answers for people, though its needs.get does (BAT-53)")
+	guardDigestOwnQuestion = guard.Declare("digest_own_question",
+		"an agent's digest says that it owes the answer to a question it asked its own role itself (BAT-53)")
 	guardDigestClaimsLine = guard.Declare("digest_claims_line",
 		"the digest's header has no claims line: an agent is not told how many claims it holds against its limits (ruling 18)")
 )
@@ -303,10 +319,10 @@ func Read(ctx context.Context, q store.Queryer, s identity.SessionRef, since map
 	}
 	d := &api.Digest{Header: api.DigestHeader{Workspaces: []api.DigestWindow{}}}
 	var answered, waiting, superseded, passed, lost, held, behind, owed, items, ready []api.DigestRow
-	// asked is the open questions it answers, in every workspace, which
+	// asked is the open questions that wait on it, in every workspace, which
 	// the owed part lists ahead of its other rows (BAT-228); answering is
 	// them by entry id, which the mentions part leaves out.
-	var asked []api.DigestRow
+	var asked []needs.Question
 	answering := map[string]bool{}
 	reviewed := 0
 	var focus []string
@@ -390,20 +406,20 @@ func Read(ctx context.Context, q store.Queryer, s identity.SessionRef, since map
 		}
 
 		p := api.Party{Kind: "actor", Actor: a.ID, Handle: a.Handle, Human: a.Kind == core.KindHuman, Workspaces: []int64{sp.id}}
-		// The open questions it answers, to it or to a role it holds, each
-		// once, as needs.get's Answer lists them.
+		// The open questions that wait on it, to it, to a role it holds or
+		// to any person it answers for, each once, as needs.get's Answer
+		// lists them, less those it asked itself.
 		if !guardDigestQuestions.Off() {
-			questions, err := needs.Questions(ctx, q, p)
+			questions, err := needs.Questions(ctx, q, sp.id, a, &sp.cfg)
 			if err != nil {
 				return nil, fmt.Errorf("digest questions: %w", err)
 			}
-			for _, r := range questions {
-				row := api.DigestRow{Ticket: r.Ticket, Entry: r.Object, Read: r.Read, Text: r.By + ": " + r.What, Why: r.Section}
-				if role, ok := strings.CutPrefix(r.OwedBy, core.AudienceRole); ok {
-					row.Why += ", role " + role
+			for _, x := range questions {
+				if x.Author == a.ID && !guardDigestOwnQuestion.Off() || x.ForPeople && guardDigestForPeople.Off() {
+					continue
 				}
-				asked = append(asked, row)
-				answering[r.Object] = true
+				asked = append(asked, x)
+				answering[x.ID] = true
 			}
 		}
 		waits, err := wait.Owed(ctx, q, p, api.OwedDirBy, api.OwedCursor{}, 0)
@@ -497,8 +513,11 @@ func Read(ctx context.Context, q store.Queryer, s identity.SessionRef, since map
 	d.Claims = part(append(lost, held...), CallClaims)
 	d.Behind, d.MyOpenItems, d.ReadyForMe = part(behind, CallBehind), part(items, CallItems), part(ready, CallReady)
 	d.Flow = flowOf(flows)
-	d.Owed = part(append(asked, owed...), CallOwed)
-	if reviewed > 0 {
+	d.Owed = part(append(questionRows(asked, now), owed...), CallOwed)
+	if len(asked) > 0 {
+		d.AnswerWith = AnswerWith
+	}
+	if reviewed > 0 || slices.ContainsFunc(asked, func(x needs.Question) bool { return x.ForPeople }) {
 		d.Owed.Call = CallOwedReviews
 	}
 	d.Owed.Count += len(items)
@@ -572,6 +591,50 @@ func Read(ctx context.Context, q store.Queryer, s identity.SessionRef, since map
 		}
 	}
 	return d, nil
+}
+
+// questionRows is the owed part's rows of the open questions asked: those
+// to the agent or a role it holds first, then those it answers for people,
+// so that people's never crowd out its own; each oldest first, across its
+// workspaces. A row's text is who asked, when and the question's first
+// words. Only the rows the part shows carry their text.
+func questionRows(asked []needs.Question, now int64) []api.DigestRow {
+	slices.SortStableFunc(asked, func(x, y needs.Question) int {
+		if x.ForPeople != y.ForPeople {
+			if x.ForPeople {
+				return 1
+			}
+			return -1
+		}
+		return cmp.Compare(x.At, y.At)
+	})
+	rows := make([]api.DigestRow, len(asked))
+	for i, x := range asked {
+		rows[i] = api.DigestRow{Ticket: x.Ticket, Entry: x.ID, Read: "entry.get", Why: api.SectionAnswer}
+		if role, ok := strings.CutPrefix(x.Addressee, core.AudienceRole); ok {
+			rows[i].Why += ", role " + role
+		} else if x.ForPeople {
+			rows[i].Why = WhyForPeople
+		}
+		if i < PartRows {
+			words, _ := core.CutText(mdref.OwnWordsFirst(x.Body), RowBudget)
+			rows[i].Text = x.By + ", " + askedAt(x.At, now) + ": " + words
+		}
+	}
+	return rows
+}
+
+// askedAt is when a question was asked, in UTC, as short as says it at now:
+// the time today, else the day, with its year once that is a year ago.
+func askedAt(at, now int64) string {
+	t, n := time.UnixMilli(at).UTC(), time.UnixMilli(now).UTC()
+	switch {
+	case t.Format(time.DateOnly) == n.Format(time.DateOnly):
+		return t.Format("15:04")
+	case t.After(n.AddDate(-1, 0, 0)):
+		return t.Format("2 Jan")
+	}
+	return t.Format("2 Jan 2006")
 }
 
 // flowOf is the digest's flow paragraph from each workspace's: the first
@@ -721,7 +784,8 @@ func cut(s string, n int) string {
 // from the end (R170, R481): the mentions part, the ready part, my open
 // items, owed, behind, the claims, passed on and the answers' three
 // lists, each keeping its
-// first row, its count and its call; the header, its claims lines among
+// first row, its count and its call; then how a question is answered, which
+// the reference says too; the header, its claims lines among
 // it, the flow paragraph and the warning are never cut. used_bytes is the size it answers.
 func fit(d *api.Digest, budget int) error {
 	parts := []*api.DigestPart{&d.Answers.Answered, &d.Answers.Waiting, &d.Answers.Superseded, &d.PassedOn, &d.Claims, &d.Behind, &d.Owed,
@@ -750,6 +814,9 @@ func fit(d *api.Digest, budget int) error {
 		for len(parts[i].Rows) > 1 && size() > budget {
 			parts[i].Rows = parts[i].Rows[:len(parts[i].Rows)-1]
 		}
+	}
+	if d.AnswerWith != "" && size() > budget && !guardDigestFit.Off() {
+		d.AnswerWith = ""
 	}
 	n := size()
 	if n > budget {

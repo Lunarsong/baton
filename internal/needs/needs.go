@@ -43,6 +43,7 @@ import (
 	"baton/internal/store"
 	"baton/internal/ticket"
 	"baton/internal/wait"
+	"baton/internal/workflow"
 )
 
 var (
@@ -193,11 +194,16 @@ func partyOf(a *core.Actor, spaces []space) api.Party {
 	return p
 }
 
-// Questions is the open questions party p answers, as needs.get's Answer
-// lists them: for an actor, those to its handle and to each role it holds,
-// each once. The digest's owed part lists them (BAT-228).
-func Questions(ctx context.Context, q store.Queryer, p api.Party) ([]api.OwedRow, error) {
-	return entry.Owed(ctx, q, p, api.OwedDirBy, api.OwedCursor{}, 0)
+// Question is an open question that waits on an actor (entry.Waiting).
+type Question = entry.Waiting
+
+// Questions is workspace ws's open questions that wait on actor a, oldest
+// first, as its needs.get's Answer lists them: those to its handle and to
+// each role it holds, each once, and those to any_human it answers for
+// people (entry.WaitingOn). The digest's owed part lists them (BAT-228,
+// BAT-53).
+func Questions(ctx context.Context, q store.Queryer, ws int64, a *core.Actor, cfg *workflow.Config) ([]Question, error) {
+	return entry.WaitingOn(ctx, q, ws, a, cfg)
 }
 
 // owedRows gathers every source's rows for party p in direction dir, as at

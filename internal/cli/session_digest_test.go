@@ -163,7 +163,7 @@ Ready for you, best first:
 
 Comments that mention you, newest first:
   PA-3 h3  pat: @plan-1 the refund limit changed
-           Open it: baton call doc.read PA-3 section=h3
+           Open it: baton call doc.read ws=PA doc=PA-3 section=h3
   1 more: baton call needs.get section=fyi
 
 Stay reachable: keep baton wait running in the background, and start it again after each event it returns, after it times out and after a restart.
@@ -197,5 +197,64 @@ func TestDigestTextQuestions(t *testing.T) {
 		if got := cli.DigestText(d, false); !strings.Contains(got, c.want) {
 			t.Errorf("%d owed rows of %d: %s\nwant %q", len(c.rows), c.count, got, c.want)
 		}
+	}
+}
+
+// TestDigestTextCommands (BAT-53; guard digest_answer_command): under each
+// question it owes the digest prints the command that answers it, whole,
+// and under each mention the command that opens it. baton call takes each
+// as printed: its operation, its parameters and, for an answer, a body that
+// names the question and leaves the words to the agent.
+func TestDigestTextCommands(t *testing.T) {
+	const q, e, i = "e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y", "e_01JA6Z2C3D4E5F6G7H8J9K0M1N", "i_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"
+	d := &api.Digest{
+		Owed: api.DigestPart{Rows: []api.DigestRow{
+			{Ticket: "PA-1", Entry: q, Read: "entry.get", Text: "lead, 14:20: Who takes this?", Why: "answer, role coordinator"},
+			{Ticket: "PA-9", Text: "Answer rev-1", Why: "unblock"},
+		}, Count: 2, Call: "owed.list"},
+		Mentions: api.DigestPart{Rows: []api.DigestRow{
+			{Ticket: "PA-3", Comment: "dc_01JA6Z3E4M7Q8R2S5T6V7W8X9Y", Section: "h3", Read: "doc.read", Text: "pat: @impl-1 the limit changed"},
+			{Ticket: "PA-4", Entry: e, Read: "entry.get", Text: "pat: @impl-1 a new column"},
+			{Ticket: "PA-5", Section: "notes", Read: "summary.get", Text: "pat: @impl-1 owns this"},
+			{Ticket: "PA-6", Item: i, Read: "item.get", Text: "pat in “Export”: @impl-1 checks it"},
+		}, Count: 4, Call: "needs.get section=fyi"},
+	}
+	got := cli.DigestText(d, false)
+	for _, want := range []string{
+		"  PA-1  lead, 14:20: Who takes this?   answer, role coordinator\n" +
+			"        Answer it, your words in body: baton call entry.append key=PA-1 --body '{\"body\":\"\",\"fields\":{\"target\":\"" + q +
+			"\"},\"idempotency_key\":\"PA-1:answer:" + q + "\",\"type\":\"answer\"}'\n" +
+			"  PA-9  Answer rev-1   unblock\n",
+		"Open it: baton call doc.read ws=PA doc=PA-3 section=h3\n",
+		"Open it: baton call entry.get key=PA-4 id=" + e + "\n",
+		"Open it: baton call summary.get key=PA-5\n",
+		"Open it: baton call item.get key=PA-6 id=" + i + "\n",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the digest lacks %q:\n%s", want, got)
+		}
+	}
+	n := 0
+	for _, line := range strings.Split(got, "\n") {
+		_, call, ok := strings.Cut(line, "baton call ")
+		if !ok {
+			continue
+		}
+		call, body, hasBody := strings.Cut(call, " --body ")
+		if args := strings.Fields(call); strings.Contains(line, " it") {
+			n++
+			if err := cli.CheckCall(args[0], args[1:]); err != nil {
+				t.Errorf("%q: %v", line, err)
+			}
+		}
+		var b api.EntryAppendBody
+		if hasBody {
+			if err := json.Unmarshal([]byte(strings.Trim(body, "'")), &b); err != nil || b.Fields == nil || b.Fields.Target != q || b.Type != api.EntryAnswer || b.Body != "" {
+				t.Errorf("%q: body %+v, %v; want an answer to %s with no words", line, b, err, q)
+			}
+		}
+	}
+	if n != 5 {
+		t.Errorf("the digest prints %d commands under its rows, want 5:\n%s", n, got)
 	}
 }

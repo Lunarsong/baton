@@ -2,6 +2,7 @@ package cli
 
 import (
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -61,6 +62,17 @@ var DescribeSession = describeSession
 
 // DigestText is digestText, for the test of the digest in words.
 var DigestText = digestText
+
+// CheckCall says why baton call would refuse the operation op with args
+// before it sends anything, or nil.
+func CheckCall(op string, args []string) error {
+	spec, ok := operations().Spec(op)
+	if !ok {
+		return fmt.Errorf("no operation %s", op)
+	}
+	_, err := buildRequest(spec, args)
+	return err
+}
 
 // Operations is the CLI's operation registry, for the test pinning it to
 // the client's table.

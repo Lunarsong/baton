@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"baton/internal/api"
 	"baton/internal/apitest"
@@ -326,8 +327,9 @@ func TestOrphanedItems(t *testing.T) {
 // TestDigestOwesQuestions (BAT-228; guard digest_questions): an agent's
 // digest lists under owed, first, each open question it answers, as
 // needs.get's Answer lists them: one to its handle and one to a role it
-// holds, each once, with its entry, the call that reads it and why
-// ("answer", naming the role); a question to a role it does not hold is
+// holds, each once, with its entry, the call that reads it, who asked and
+// when, and why ("answer", naming the role), and says once how to answer
+// one; a question to a role it does not hold is
 // not listed; and a question to its role whose body mentions it is not
 // listed again under mentions.
 func TestDigestOwesQuestions(t *testing.T) {
@@ -355,12 +357,14 @@ func TestDigestOwesQuestions(t *testing.T) {
 		coord.Call("digest.get", nil, nil).WantStatus(t, http.StatusOK).JSON(t, &d)
 		var got []string
 		for _, r := range d.Owed.Rows {
-			got = append(got, fmt.Sprintf("%s %s %s %s %q", r.Ticket, r.Entry, r.Read, r.Why, strings.SplitN(r.Text, ":", 2)[0]))
+			got = append(got, fmt.Sprintf("%s %s %s %s %q", r.Ticket, r.Entry, r.Read, r.Why, strings.SplitN(r.Text, ": ", 2)[0]))
 		}
-		want := []string{fmt.Sprintf("%s %s entry.get answer, role coordinator %q", key, toRole, "lead"),
-			fmt.Sprintf("%s %s entry.get answer %q", key, toMe, "lead")}
-		if !slices.Equal(got, want) || d.Owed.Count != 2 {
-			t.Fatalf("owed: %d rows %q; want 2, %q", d.Owed.Count, got, want)
+		by := "lead, " + time.UnixMilli(w.Clock.NowMs()).UTC().Format("15:04")
+		want := []string{fmt.Sprintf("%s %s entry.get answer, role coordinator %q", key, toRole, by),
+			fmt.Sprintf("%s %s entry.get answer %q", key, toMe, by)}
+		if !slices.Equal(got, want) || d.Owed.Count != 2 || d.Owed.Call != digest.CallOwed || d.AnswerWith != digest.AnswerWith {
+			t.Fatalf("owed: %d rows %q, call %s, answered with %q; want 2, %q, %s, %q", d.Owed.Count, got, d.Owed.Call, d.AnswerWith, want,
+				digest.CallOwed, digest.AnswerWith)
 		}
 		for _, r := range d.Mentions.Rows {
 			if r.Entry == toRole {

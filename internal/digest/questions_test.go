@@ -8,6 +8,7 @@ import (
 
 	"baton/internal/api"
 	"baton/internal/apitest"
+	"baton/internal/digest"
 	"baton/internal/store"
 	"baton/internal/testenv"
 	"baton/internal/workflow"
@@ -18,8 +19,11 @@ import (
 // handle, on a ticket it holds and on one it does not, and to a role it
 // holds, under owed; a note that mentions it, under mentions. It leaves out
 // a question answered, withdrawn, asked of someone else, asked by the agent
-// itself, or in a workspace the agent is no member of. Its questions are
-// those needs.get's Answer lists for the same agent.
+// itself, or in a workspace the agent is no member of. A coordinator's names
+// the questions to any person too, which it answers for people. The
+// questions are those needs.get's Answer lists for the same agent, less its
+// own to its role, each once, also when a ticket waits on one. Guards:
+// digest_questions_for_people, digest_own_question.
 func TestSessionStartQuestions(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := apitest.New(t, engine)
@@ -68,6 +72,7 @@ func TestSessionStartQuestions(t *testing.T) {
 		toHandleFree := ask(lead, free, "impl-1", "Which day do returns close?")
 		toRole := ask(lead, free, "role:implementer", "Who has room for the returns export?")
 		note := write(lead, free, "note", "@impl-1 the returns list has a new column.", nil)
+		lead.Call("wait.add", apitest.P{"key": held}, map[string]any{"kind": "question", "target": toHandleHeld}).WantStatus(t, http.StatusCreated)
 		answered := ask(lead, held, "impl-1", "Is the test file current?")
 		write(impl, held, "answer", "Yes, since this morning.", map[string]any{"target": answered})
 		withdrawn := ask(lead, held, "impl-1", "Is the export on hold?")
@@ -81,14 +86,15 @@ func TestSessionStartQuestions(t *testing.T) {
 		for _, c := range []struct {
 			agent *apitest.Client
 			role  string
+			call  string // what lists the owed part's rows in all
 			want  []asked
 		}{
-			{impl, "implementer", []asked{{"to its handle, on a ticket it holds", toHandleHeld, "owed"},
+			{impl, "implementer", digest.CallOwed, []asked{{"to its handle, on a ticket it holds", toHandleHeld, "owed"},
 				{"to its handle, on a ticket it does not hold", toHandleFree, "owed"}, {"to a role it holds", toRole, "owed"},
 				{"a note that mentions it", note, "mentions"}, {"answered", answered, ""}, {"withdrawn", withdrawn, ""},
 				{"to any person", anyone, ""}, {"its own, to a role it holds", ownToRole, ""}, {"its own, to any person", ownToPeople, ""},
 				{"in a workspace it is no member of", unread, ""}}},
-			{coord, "coordinator", []asked{{"to any person, which this coordinator answers for people", anyone, "owed"},
+			{coord, "coordinator", digest.CallOwedReviews, []asked{{"to any person, which this coordinator answers for people", anyone, "owed"},
 				{"an agent's to any person, which this coordinator answers for people", ownToPeople, "owed"},
 				{"to another agent", toHandleHeld, ""}, {"to a role it does not hold", toRole, ""}}},
 		} {
@@ -121,10 +127,14 @@ func TestSessionStartQuestions(t *testing.T) {
 			var answer []string
 			for _, s := range needs.Sections {
 				for _, r := range s.Rows {
-					if s.Section == api.SectionAnswer {
+					if s.Section == api.SectionAnswer && r.Object != ownToRole {
 						answer = append(answer, r.Object)
 					}
 				}
+			}
+			if d := started.Digest; d.Owed.Count != len(owed) || d.Owed.Call != c.call || d.AnswerWith != digest.AnswerWith {
+				t.Errorf("%s: owed counts %d for %d questions, call %q, answered with %q; want %q and %q", c.agent.Handle, d.Owed.Count, len(owed),
+					d.Owed.Call, d.AnswerWith, c.call, digest.AnswerWith)
 			}
 			slices.Sort(owed)
 			slices.Sort(answer)

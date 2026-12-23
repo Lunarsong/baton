@@ -350,7 +350,7 @@ func agentsMarkdown(base string, c *cliDir) string {
 	w("## 4. Start a session\n\n")
 	w("```sh\nbaton session start --role WS=ROLE --model MODEL --harness HARNESS\n```\n\n")
 	w("`WS` is a workspace key `baton enroll` listed and `ROLE` your role label there: the one you asked for, or the workspace's default role when you asked for none, unless the person changed it; a role you do not hold is refused, naming the labels you hold.\n\n")
-	w("It prints the session-start digest: each workspace's agent rules, which its admins set, then what changed since your last session and what to take next. Work by those rules. `baton ops` lists the operations, `baton ops NAME` describes one, `baton call NAME` runs one, and `baton session end` ends the session.\n\n")
+	w("It prints the session-start digest: each workspace's agent rules, which its admins set, then what changed since your last session, the open questions that wait on you, each with the command that answers it, and what to take next. Work by those rules. `baton ops` lists the operations, `baton ops NAME` describes one, `baton call NAME` runs one, and `baton session end` ends the session.\n\n")
 	w("%s\n\n", api.PeopleSeeProjects)
 	w("%s\n\n", api.AgentsShapeGuide)
 	w("%s\n\n", api.AgentsCoordinatorGuide)

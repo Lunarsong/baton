@@ -298,15 +298,18 @@ type DigestGetIn struct {
 type Digest struct {
 	Header DigestHeader `json:"header"`
 	// Flow is how tickets move, an agent's, never cut (BAT-D50 B).
-	Flow        string        `json:"flow,omitempty" doc:"An agent's: how tickets move, in one short paragraph built from each workspace's workflow and its claim_moves and release_moves_back: claim before you work, notes never move a ticket, move into review when done, hand off and release when you stop; a workspace whose paragraph differs from the first one's is named before its own. Never cut" example:"Claim a ticket before you work on it: claim.take moves it from Backlog through Ready into In progress."`
-	Answers     DigestAnswers `json:"answers" doc:"Answers to my requests, decisions waiting on me, decisions superseded on my tickets"`
-	PassedOn    DigestPart    `json:"passed_on" doc:"Passed on while I was away: my items not picked up in time, each sent on to my person or my person told, and the items sent on to me; the newest first; the rest through inbox.list"`
-	Claims      DigestPart    `json:"claims" doc:"The claims I lost since my window's start, newest first, each with who ended it and why; then the live claims my other sessions hold, each resumed with claim.takeover resume=true; the rest through ticket.list claimed_by=me"`
-	Behind      DigestPart    `json:"behind" doc:"My tickets marked Not moved; the rest through ticket.list behind=me"`
-	Owed        DigestPart    `json:"owed" doc:"What I owe: first the open questions I answer, to me or to a role I hold, each with its entry and entry.get; then waits, items, the proposals I may approve and the reviews that wait on me, each review saying what to do"`
-	MyOpenItems DigestPart    `json:"my_open_items" doc:"My open items; the rest through item.list?owner=me"`
-	ReadyForMe  DigestPart    `json:"ready_for_me" doc:"Tickets ready for me, each with why and what blocks it, and the reviews that wait on me, each saying what to do; the rest through ticket.list ready_for=me"`
-	Warning     string        `json:"warning,omitempty" doc:"A warning for the client, such as an upgrade"`
+	Flow     string        `json:"flow,omitempty" doc:"An agent's: how tickets move, in one short paragraph built from each workspace's workflow and its claim_moves and release_moves_back: claim before you work, notes never move a ticket, move into review when done, hand off and release when you stop; a workspace whose paragraph differs from the first one's is named before its own. Never cut" example:"Claim a ticket before you work on it: claim.take moves it from Backlog through Ready into In progress."`
+	Answers  DigestAnswers `json:"answers" doc:"Answers to my requests, decisions waiting on me, decisions superseded on my tickets"`
+	PassedOn DigestPart    `json:"passed_on" doc:"Passed on while I was away: my items not picked up in time, each sent on to my person or my person told, and the items sent on to me; the newest first; the rest through inbox.list"`
+	Claims   DigestPart    `json:"claims" doc:"The claims I lost since my window's start, newest first, each with who ended it and why; then the live claims my other sessions hold, each resumed with claim.takeover resume=true; the rest through ticket.list claimed_by=me"`
+	Behind   DigestPart    `json:"behind" doc:"My tickets marked Not moved; the rest through ticket.list behind=me"`
+	Owed     DigestPart    `json:"owed" doc:"What I owe: first the open questions that wait on me, those to me or to a role I hold, then those to any_human that I answer for people as a coordinator, each oldest first, with who asked, when, its first words, its entry and entry.get, and answered as answer_with says; then waits, items, the proposals I may approve and the reviews that wait on me, each review saying what to do"`
+	// AnswerWith says how a question under owed is answered, once for them
+	// all (BAT-53).
+	AnswerWith  string     `json:"answer_with,omitempty" doc:"How I answer a question under owed, when there is one: the operation, its type and its target, the row's entry; key is the row's ticket" example:"entry.append type=answer fields.target=<entry>"`
+	MyOpenItems DigestPart `json:"my_open_items" doc:"My open items; the rest through item.list?owner=me"`
+	ReadyForMe  DigestPart `json:"ready_for_me" doc:"Tickets ready for me, each with why and what blocks it, and the reviews that wait on me, each saying what to do; the rest through ticket.list ready_for=me"`
+	Warning     string     `json:"warning,omitempty" doc:"A warning for the client, such as an upgrade"`
 	// Focus is the focus in one line, on the cut side (arcs plan, section
 	// 2): arcs by key, a count past five.
 	Focus string `json:"focus,omitempty" doc:"The focus in one line, at most 200 bytes" example:"Release 1.4: PA-20, PA-10 now; PA-30 paused"`
@@ -382,8 +385,8 @@ type DigestRow struct {
 	Entry    string `json:"entry,omitempty" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y" doc:"An open question I answer, under owed, or an entry that mentions me, under mentions; ticket is its ticket"`
 	Section  string `json:"section,omitempty" example:"h3" doc:"Under mentions: a comment's section, or the summary's field that mentions me (goal, status, next_step or notes)"`
 	Read     string `json:"read,omitempty" example:"doc.read" doc:"The call that opens it: entry.get with the entry, for a question under owed; under mentions, doc.read with the section, entry.get with the entry, summary.get with the ticket, or item.get with the item"`
-	Text     string `json:"text" doc:"What it is, cut to fit"`
-	Why      string `json:"why,omitempty" doc:"Why it is ready, or why it is listed"`
+	Text     string `json:"text" doc:"What it is, cut to fit; a question's under owed starts with who asked it and when, in UTC: the time today, else the day"`
+	Why      string `json:"why,omitempty" doc:"Why it is ready, or why it is listed; a question's under owed is answer, then the role it is to, or for people when it is to any_human"`
 	By       string `json:"by,omitempty" example:"plan-1" doc:"Under behind, for working_unmoved: the agent that worked on it; for handoff_unmoved: the agent that handed it off; by handle"`
 	State    string `json:"state,omitempty" example:"Backlog" doc:"Under behind, for working_unmoved, working_unheld and done_unmoved: the state it stands in, by its label"`
 	Blocks   string `json:"blocks,omitempty" doc:"What blocks it"`
