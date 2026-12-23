@@ -124,3 +124,22 @@ it('what a page sends step by step stops when someone else signs in here: no lat
   await settle()
   expect(server.stored).not.toContain('Its next step by mo')
 })
+
+it('come back to after someone else signed in from another tab, it ends, and shows none of theirs (ui_same_person)', async () => {
+  const { host, session } = await open()
+  const back = async () => {
+    await act(async () => void window.dispatchEvent(new Event('focus')))
+    await settle()
+  }
+  // The network down, the same person's new session, or the same one, is no one else.
+  server.down = true
+  await back()
+  server.down = false
+  signIn('lead', 'csrf-lead-2')
+  await back()
+  expect(session().status).toBe('in')
+  signIn('mo')
+  await back()
+  expect(session().status).toBe('out')
+  expect(host.querySelector('[data-testid="login-ended"]')?.textContent).toContain('someone else signed in on this browser')
+})

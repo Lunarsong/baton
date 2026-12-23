@@ -6,7 +6,7 @@
 // that someone else has signed in on this browser.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
-import { api, ApiError, call, isSomeoneElse, setCSRFToken, someoneElse, setUnauthenticatedHandler, shownPerson, type ProblemDoc } from './api/client'
+import { api, ApiError, call, isSomeoneElse, setCSRFToken, someoneElse, setUnauthenticatedHandler, shownPerson, unauthenticated, type ProblemDoc } from './api/client'
 import type { AuthSession, Membership, PersonView, SignedIn } from './api/types'
 import { clearCache } from './api/useApi'
 import { sendAllHeld, sessionOver, thisSession } from './lib/heldSend'
@@ -144,6 +144,24 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     })
     return () => setUnauthenticatedHandler(() => {})
   }, [navigate, dropSession])
+
+  // While this tab was out of sight, someone else may have signed in from
+  // another: its reads would show theirs under this person's name.
+  useEffect(() => {
+    const look = async () => {
+      const mine = shownPerson()
+      if (!mine || document.visibilityState === 'hidden') return
+      const now = (await api.GET('/v1/auth/session').catch(() => undefined))?.data
+      if (now && shownPerson() === mine && isSomeoneElse(mine, now.person.handle)) unauthenticated(someoneElse())
+    }
+    const on = () => void look()
+    window.addEventListener('focus', on)
+    document.addEventListener('visibilitychange', on)
+    return () => {
+      window.removeEventListener('focus', on)
+      document.removeEventListener('visibilitychange', on)
+    }
+  }, [])
 
   const signOut = useCallback(async () => {
     leaving.current = true
