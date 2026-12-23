@@ -36,5 +36,5 @@ export async function graphite(c: WebClient, theme: 'dark' | 'light') {
 /** A picture for the record, when BATON_SHOTS names a folder. */
 export async function shot(page: Page, name: string) {
   const dir = process.env.BATON_SHOTS
-  if (dir) await page.screenshot({ path: `${dir}/${name}-${page.viewportSize()!.width}.png` })
+  if (dir) await page.screenshot({ path: `${dir}/${name}-${page.viewportSize()!.width}.png`, animations: 'disabled' })
 }

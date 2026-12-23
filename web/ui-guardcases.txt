@@ -549,3 +549,9 @@ fail ui_floor_alone src/pages/decide/ApproveTab.test.ts batchItems (ui_floor_alo
 fail ui_submit_once src/lib/useSubmit.test.tsx a form runs once at a time (ui_submit_once)
 fail ui_submit_once src/components/AskDialog.test.tsx one question is stored once (BAT-233) > Ask pressed twice makes one ticket and asks one question
 fail ui_idem_unknown src/lib/useSubmit.test.tsx an idempotency key for one request (useIdemKey) > keeps the key when the answer does not say whether the request was stored (ui_idem_unknown)
+
+# A Send held for the undo window goes at once when its page is left, once,
+# and never after Undo (BAT-217).
+fail ui_hold_pagehide src/pages/decide/SendBar.test.tsx a held Send whose page is left (BAT-217; ui_hold_pagehide, ui_hold_leave) > is sent at once, once, as the page goes; a page brought back shows it as sent, with no Undo
+fail ui_hold_leave src/pages/decide/SendBar.test.tsx a held Send whose page is left (BAT-217; ui_hold_pagehide, ui_hold_leave) > left in the app it is sent at once, and a toast says so once it is stored
+fail ui_hold_return src/lib/heldSend.test.ts sendHeld (ui_hold_return) > asks again with the same key once the page is back, when the reply went with it

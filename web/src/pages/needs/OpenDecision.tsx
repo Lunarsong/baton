@@ -18,7 +18,7 @@ import { decisionActions, draftSummary, kindsOf, newDraft, sendingWhat, wsOfDeci
 import { useNow } from '../../lib/hooks'
 import { sentWords } from '../../lib/needsOpen'
 import { useShortcuts } from '../../lib/shortcuts'
-import { decisionWeighIn } from '../../lib/share'
+import { decisionWeighIn, leanBody } from '../../lib/share'
 import { Skeleton } from '../../ui/Skeleton'
 import { ProblemNotice } from '../../components/ProblemNotice'
 import { cardPurpose } from '../Decision'
@@ -46,7 +46,7 @@ export function OpenDecision({ id, decisionKey: key }: { id: string; decisionKey
   // when the list has dropped the row by then.
   const stored = useRef(() => {})
   stored.current = () => ip?.say({ id, words: sentWords({ what: weighIn ? 'leaning' : 'decision', key, chose: was.current.chose, phase: 'sent' }) })
-  const card = useSingleCard(d, purpose, () => stored.current())
+  const card = useSingleCard(d, purpose, () => stored.current(), '', true)
   const reread = async () => {
     invalidate(decisionKeys.of(key))
     await got.reload()
@@ -107,7 +107,19 @@ export function OpenDecision({ id, decisionKey: key }: { id: string; decisionKey
   if (got.error && !d) return <ProblemNotice error={got.error} />
   if (!d || !actions) return <Skeleton what={`Loading ${key}`} kind="rows" rows={3} />
   // A leaning the hook would not send (the saved one, or none) never starts the window.
-  const held = { ...lean, send: async () => (lean.canSend ? hold.start(() => void lean.send()) : undefined) }
+  const held = {
+    ...lean,
+    send: async () => {
+      if (!lean.canSend) return
+      hold.start(
+        async () => {
+          const failed = await lean.send()
+          if (failed) throw failed
+        },
+        { what: `your leaning on ${key}, ${chose}`, body: leanBody(dr), line: true },
+      )
+    },
+  }
   const cardSent = card.state.ack !== undefined && card.state.outcome === undefined
   return (
     <div data-testid="needs-open-decision" data-key={key}>

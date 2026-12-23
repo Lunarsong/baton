@@ -5,7 +5,9 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { SendBar, useUndoSend, windowLeft } from './SendBar'
+import { ApiError, networkProblem } from '../../api/client'
+import { ToastProvider } from '../../ui/Toast'
+import { SendBar, useUndoSend, windowLeft, type Held } from './SendBar'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -119,5 +121,110 @@ describe('windowLeft (the bar\'s rule, R121b)', () => {
     expect(windowLeft(0, 10_000)).toBe(0)
     expect(windowLeft(12_000, 10_000)).toBe(1)
     expect(windowLeft(500, 0)).toBe(0)
+  })
+})
+
+describe('a held Send whose page is left (BAT-217; ui_hold_pagehide, ui_hold_leave)', () => {
+  const refused = () => new ApiError({ ...networkProblem(new Error('x')), status: 409, code: 'version_conflict', detail: 'PA-D4 changed.', fix: 'Read it again.' })
+  /** A page holding a Send of `held`; gone() takes the page away, the toasts staying. */
+  function hold(held: Held | undefined, reply: () => Promise<unknown> = async () => undefined) {
+    const sent = { n: 0 }
+    let hook: ReturnType<typeof useUndoSend>
+    function Page() {
+      hook = useUndoSend()
+      return <span>{hook.waiting ? 'held' : 'idle'}</span>
+    }
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    const draw = (on: boolean) => act(() => root.render(<ToastProvider>{on && <Page />}</ToastProvider>))
+    draw(true)
+    cleanup.push(() => {
+      act(() => root.unmount())
+      host.remove()
+    })
+    act(() =>
+      hook.start(() => {
+        sent.n++
+        return reply()
+      }, held),
+    )
+    return { sent, says: () => host.querySelector('span')?.textContent, toasts: () => [...host.querySelectorAll('[data-testid="toast"]')].map((t) => t.textContent), gone: () => draw(false), undo: () => act(() => void hook.undo()) }
+  }
+  const pageHide = () => act(() => void window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })))
+  const settled = () => act(async () => void (await Promise.resolve()))
+  const small: Held = { what: 'PA-D4, B', body: { option: 'B' } }
+
+  it('is sent at once, once, as the page goes; a page brought back shows it as sent, with no Undo', async () => {
+    const h = hold(small)
+    expect(h.says()).toBe('held')
+    pageHide()
+    expect(h.sent.n).toBe(1)
+    act(() => void window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })))
+    expect(h.says()).toBe('idle')
+    pageHide()
+    act(() => void vi.advanceTimersByTime(15_000))
+    await settled()
+    expect(h.sent.n).toBe(1)
+    expect(h.toasts()).toEqual([])
+  })
+
+  it('is never sent after Undo, whatever leaves', () => {
+    const h = hold(small)
+    h.undo()
+    pageHide()
+    h.gone()
+    act(() => void vi.advanceTimersByTime(15_000))
+    expect(h.sent.n).toBe(0)
+  })
+
+  it('left in the app it is sent at once, and a toast says so once it is stored', async () => {
+    const h = hold(small)
+    h.gone()
+    expect(h.sent.n).toBe(1)
+    await settled()
+    expect(h.toasts()).toEqual([expect.stringContaining('Sent: PA-D4, B.')])
+    act(() => void vi.advanceTimersByTime(3_000))
+    expect(h.sent.n).toBe(1)
+  })
+
+  it('left in the app and refused, the toast says it was not sent, and why', async () => {
+    const h = hold(small, () => Promise.reject(refused()))
+    h.gone()
+    await settled()
+    expect(h.toasts()).toEqual([expect.stringContaining('Not sent: PA-D4, B. ')])
+    expect(h.toasts()[0]).toContain('PA-D4 changed.')
+  })
+
+  it('a card that goes while its page still shows the Undo waits; leaving that page sends it', () => {
+    const here = window.location.pathname
+    const h = hold({ ...small, line: true })
+    h.gone()
+    expect(h.sent.n).toBe(0)
+    act(() => void vi.advanceTimersByTime(10_000))
+    expect(h.sent.n).toBe(1)
+    const away = hold({ ...small, line: true })
+    window.history.pushState(null, '', '/t/PA-1')
+    away.gone()
+    expect(away.sent.n).toBe(1)
+    window.history.replaceState(null, '', here)
+  })
+
+  it('asks before the tab closes only when the Send cannot outlive its page', () => {
+    const asks = () => {
+      const e = new Event('beforeunload', { cancelable: true })
+      window.dispatchEvent(e)
+      return e.defaultPrevented
+    }
+    const one = hold(small)
+    expect(asks()).toBe(false)
+    one.undo()
+    const large = hold({ what: 'PA-D4, B', body: { comment: 'é'.repeat(40_000) } })
+    expect(asks()).toBe(true)
+    large.undo()
+    const other = hold(undefined)
+    expect(asks()).toBe(true)
+    pageHide()
+    expect(other.sent.n).toBe(0)
   })
 })
