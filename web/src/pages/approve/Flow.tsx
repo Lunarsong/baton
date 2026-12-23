@@ -14,6 +14,7 @@ import { actorShort, clock, clockSeconds, plural } from '../../lib/format'
 import { newKey } from '../../lib/useSubmit'
 import { useSession } from '../../session'
 import { Alert } from '../../ui/Alert'
+import { heldDraft, tookDraft } from '../../lib/heldSend'
 import { SendBar, useUndoSend } from '../decide/SendBar'
 import { proposalHeading } from '../../lib/proposalWhy'
 import { arcsApproveLine, arcsOutcomeLine } from './ArcsProposal'
@@ -43,6 +44,8 @@ export function useApprover(): Approver {
  * may approve, for a viewer who is not one (R3-33).
  */
 export function firstRequestDraft(v: EnrolmentRequestView, who: Approver, code: string, from: CodeFrom): RequestDraft {
+  const last = heldDraft<RequestDraft>(`request:${v.id}`)
+  if (last) return last.kept
   return newRequestDraft(initialGrant(v, who), code, from, blockedText(v) || (agentCase(v) === 'creates' && !who?.operator) ? 'deny' : 'approve')
 }
 
@@ -66,9 +69,22 @@ export interface RequestFlowProps {
 export function RequestFlow({ view, setView, draft, setDraft, after, setAfter, now }: RequestFlowProps) {
   const { me } = useSession()
   const who = useApprover()
-  const [sendError, setSendError] = useState<unknown>()
-  const [busy, setBusy] = useState(false)
-  const undo = useUndoSend()
+  const id = `request:${view.id}`
+  const [sendError, setSendError] = useState<unknown>(() => heldDraft(id)?.error)
+  useEffect(() => tookDraft(id), [id])
+  const readAgain = () => getRequest(view.id).then(setView, () => undefined)
+  const undo = useUndoSend(id, {
+    sent: (h) => {
+      setAfter(h.reply as After)
+      void readAgain()
+    },
+    refused: (h) => {
+      setSendError(h.error)
+      // A request decided or moved meanwhile: read it again.
+      if (h.error instanceof ApiError && ['version_conflict', 'request_closed'].includes(h.error.problem.code)) void readAgain()
+    },
+  })
+  const busy = undo.busy
 
   // After an approval, the device's pickup: read again every 2 s until it
   // collected its token, or its time to do so ran out.
@@ -140,20 +156,11 @@ export function RequestFlow({ view, setView, draft, setDraft, after, setAfter, n
     const reason = draft.reason.trim()
     const key = newKey()
     setSendError(undefined)
-    // A request has no key a person knows it by.
-    const keys = ['a connection request']
-    undo.start(() => {
-      setBusy(true)
-      const go = choice === 'approve' ? approveRequest(view.id, body, key).then((r) => setAfter({ kind: 'approved', at: Date.now(), connection: r.connection.id })) : denyRequest(view.id, reason, key).then(() => setAfter({ kind: 'denied', reason }))
-      return go.then(() => ((keys.length = 0), getRequest(view.id).then(setView, () => undefined)))
-        .catch((e) => {
-          setSendError(e)
-          // A request decided or moved meanwhile: read it again.
-          if (e instanceof ApiError && ['version_conflict', 'request_closed'].includes(e.problem.code)) void getRequest(view.id).then(setView, () => undefined)
-          throw e
-        })
-        .finally(() => setBusy(false))
-    }, { what: `your ${choice === 'approve' ? 'approval' : 'denial'} of ${view.host_label}’s connection request`, keys })
+    undo.start(
+      (): Promise<After> => (choice === 'approve' ? approveRequest(view.id, body, key).then((r) => ({ kind: 'approved', at: Date.now(), connection: r.connection.id })) : denyRequest(view.id, reason, key).then(() => ({ kind: 'denied', reason }))),
+      // A request has no key a person knows it by.
+      { what: `your ${choice === 'approve' ? 'approval' : 'denial'} of ${view.host_label}’s connection request`, keys: ['a connection request'], back: { to: `/approve/${view.id}`, words: 'Open the request' }, kept: draft },
+    )
   }
 
   return (
@@ -242,8 +249,20 @@ export function proposalWorkspace(key: string): string {
  * that cannot be approved starts at Deny.
  */
 export function firstProposalDraft(p: ProposalView): ProposalDraft {
+  const last = keptProposal(p.key)
+  if (last) return last.kept.draft
   return newProposalDraft(approvable(p) && !proposalApproveProblem(p) ? 'approve' : 'deny')
 }
+
+/** A proposal's answer as its Send left it, for the page that opens on it next. */
+interface KeptProposal {
+  draft: ProposalDraft
+  edit?: ApprovalEdit
+  /** What else its page needs back: a document's editor. */
+  page?: unknown
+}
+const proposalId = (key: string, as = '') => `proposal:${key}${as && `:${as}`}`
+export const keptProposal = (key: string, as?: string) => heldDraft<KeptProposal>(proposalId(key, as))
 
 export interface ProposalFlowProps {
   p: ProposalView
@@ -258,12 +277,32 @@ export interface ProposalFlowProps {
 /**
  * Approving or denying one proposal through the Send bar's 10-second undo:
  * the proposal's page and the workflow editor's review of a config.change
- * proposal (slice 2d plan, section 6) send through it.
+ * proposal (slice 2d plan, section 6) send through it. page is what the
+ * page opened on it next needs back; as tells two answers on one page apart.
  */
-export function useProposalSend({ p, setP, draft, onActed, now, edit }: Omit<ProposalFlowProps, 'setDraft'> & { edit?: ApprovalEdit }) {
-  const [error, setError] = useState<unknown>()
-  const [busy, setBusy] = useState(false)
-  const undo = useUndoSend()
+export function useProposalSend({ p, setP, draft, onActed, now, edit, page, as }: Omit<ProposalFlowProps, 'setDraft'> & { edit?: ApprovalEdit; page?: unknown; as?: string }) {
+  const id = proposalId(p.key, as)
+  const [error, setError] = useState<unknown>(() => heldDraft(id)?.error)
+  useEffect(() => tookDraft(id), [id])
+  // The proposal read again after its Send: the bar stays busy till then.
+  const [reading, setReading] = useState(false)
+  // The diff on screen when Approve was pressed stays through the send:
+  // the server sends none for an approved proposal (round 1, R1-29).
+  const readAgain = (shown?: ProposalView['diff']) => getProposal(p.key, true).then((r) => setP(r.proposal.diff?.length || !shown?.length ? r.proposal : { ...r.proposal, diff: shown }))
+  const undo = useUndoSend(id, {
+    sent: () => {
+      onActed()
+      setReading(true)
+      void readAgain(p.diff)
+        .catch(setError)
+        .finally(() => setReading(false))
+    },
+    refused: (h) => {
+      setError(h.error)
+      if (h.error instanceof ApiError && ['version_conflict', 'request_closed', 'proposal_mismatch'].includes(h.error.problem.code)) void readAgain().catch(() => undefined)
+    },
+  })
+  const busy = undo.busy || reading
   // An operator may read and deny any proposal, but approving runs the
   // operation as its own access requires (R88): the server says whether
   // this viewer may, by the rule the approval runs (R281).
@@ -282,24 +321,16 @@ export function useProposalSend({ p, setP, draft, onActed, now, edit }: Omit<Pro
     const idem = newKey()
     const edited = edit
     setError(undefined)
-    // Emptied once the server has it: what fails after that is only a read.
-    const keys = [p.key]
-    undo.start(() => {
-      setBusy(true)
+    undo.start(
       // A person's edits, as they stood when Approve was pressed (R348's countdown).
-      const go = choice === 'approve' ? approveProposal(p, idem, draft.confirms, edited, draft.skip) : denyProposal(p.key, reason, idem)
-      // The diff on screen when Approve was pressed stays through the send:
-      // the server sends none for an approved proposal (round 1, R1-29).
-      const shown = p.diff
-      return go.then(() => ((keys.length = 0), onActed()))
-        .then(() => getProposal(p.key, true).then((r) => setP(r.proposal.diff?.length || !shown?.length ? r.proposal : { ...r.proposal, diff: shown })))
-        .catch((e) => {
-          setError(e)
-          if (e instanceof ApiError && ['version_conflict', 'request_closed', 'proposal_mismatch'].includes(e.problem.code)) void getProposal(p.key, true).then((r) => setP(r.proposal), () => undefined)
-          if (keys.length) throw e
-        })
-        .finally(() => setBusy(false))
-    }, { what: `your ${choice === 'approve' ? 'approval' : 'denial'} of ${p.key}`, keys })
+      () => (choice === 'approve' ? approveProposal(p, idem, draft.confirms, edited, draft.skip) : denyProposal(p.key, reason, idem)),
+      {
+        what: `your ${choice === 'approve' ? 'approval' : 'denial'} of ${p.key}`,
+        keys: [p.key],
+        back: { to: window.location.pathname + window.location.search, words: `Open ${p.key}` },
+        kept: { draft, edit: edited, page } satisfies KeptProposal,
+      },
+    )
   }
   return { cannotApprove, state, problem, send, undo, busy, error, clearError: () => setError(undefined) }
 }

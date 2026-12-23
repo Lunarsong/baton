@@ -45,7 +45,7 @@ import { ErrorState } from '../../ui/ErrorState'
 import { Skeleton } from '../../ui/Skeleton'
 import { TextArea } from '../../ui/TextField'
 import { Who } from '../../ui/Who'
-import { firstProposalDraft, ProposalFlow, ProposalOutcome, useProposalSend } from '../approve/Flow'
+import { firstProposalDraft, keptProposal, ProposalFlow, ProposalOutcome, useProposalSend } from '../approve/Flow'
 import { ApproveNext } from '../approve/Next'
 import { newProposalDraft, type ProposalDraft } from '../approve/ProposalCard'
 import { DenyChoice, DENY_MAX } from '../approve/RequestCard'
@@ -189,13 +189,13 @@ function Review({ ws, docKey, p, setP, whole, since, draft, setDraft, head }: Re
   const view = editView(chosen, phone ? 699 : 700)
   const [acted, setActed] = useState(false)
   // Edit before approving (R330, R338): the person's text, on the version they read.
-  const [edit, setEdit] = useState<Editing>()
+  const [edit, setEdit] = useState<Editing | undefined>(() => keptProposal(p.key)?.kept.page as Editing | undefined)
   const [asking, setAsking] = useState(false)
   const [reading, setReading] = useState(false)
   // Deny… moves focus to its reason; the button it pressed becomes Cancel.
   const reasonId = useId()
   const toReason = useRef(false)
-  const send = useProposalSend({ p, setP: (v) => setP(typeof v === 'function' ? v(p) : v), draft, onActed: () => setActed(true), now, edit: edit && { text: edit.text, version: edit.on.head.version } })
+  const send = useProposalSend({ p, setP: (v) => setP(typeof v === 'function' ? v(p) : v), draft, onActed: () => setActed(true), now, edit: edit && { text: edit.text, version: edit.on.head.version }, page: edit })
 
   const body = (p.body ?? {}) as ProposedSave
   const current = whole.head.version
@@ -234,8 +234,8 @@ function Review({ ws, docKey, p, setP, whole, since, draft, setDraft, head }: Re
     document.getElementById(reasonId)?.focus()
   }, [deny, reasonId])
   const refused = refusal(send.error, p.key, proposer, editing)
-  // Leaving the page with edits asks first (R361).
-  useDraft(editing && edit.text !== edit.start)
+  // Leaving the page with edits asks first (R361); those of a Send that counts go with it.
+  useDraft(editing && edit.text !== edit.start && !send.undo.waiting && !send.busy)
   const marks = editing && hasMarks(edit.text)
   const own = send.error instanceof ApiError && send.error.problem.code === 'own_proposal'
   const locked = send.undo.waiting || send.busy

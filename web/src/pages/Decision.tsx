@@ -31,7 +31,7 @@ import { SendBar } from './decide/SendBar'
 import { SharePanel } from './decide/SharePanel'
 import { decisionWeighIn, mayShareDecision, shareChoices } from '../lib/share'
 import { api, call } from '../api/client'
-import { cardKey, useSingleCard } from './decide/useCard'
+import { cardKey, keptMode, useSingleCard } from './decide/useCard'
 import { useDecisionFeed, useDelegates, useViewer } from './decide/live'
 import { DecisionEvidence } from './decide/Evidence'
 import s from './decide/Decide.module.css'
@@ -62,7 +62,7 @@ function DecisionPageFor({ decisionKey: key }: { decisionKey: string }) {
   const navigate = useNavigate()
   const { me } = useSession()
   const [dialog, setDialog] = useState<Dialog>()
-  const [overriding, setOverriding] = useState(false)
+  const [overriding, setOverriding] = useState(() => keptMode(key) === 'override')
   // The Share panel (R406 part 4), and a weigh-in's leaning as sent.
   const [sharing, setSharing] = useState(false)
   // Decide's query, when the page was opened from its list (R3-23).
@@ -83,7 +83,7 @@ function DecisionPageFor({ decisionKey: key }: { decisionKey: string }) {
   const lean = useLeaning(d, card, viewer.handle, weighIn?.by ?? '', () => reread(), !!weighIn)
   // The viewer's own request to someone else: it leads with who it waits
   // on, and answering it oneself is a choice (round 1, R1-48).
-  const [answerSelf, setAnswerSelf] = useState(false)
+  const [answerSelf, setAnswerSelf] = useState(() => keptMode(key) !== undefined)
   const addressedToViewer = !!d && (d.addressee === viewer.handle || d.addressee === 'any_human' || (d.addressee.startsWith('role:') && viewer.roles.includes(d.addressee.slice(5))))
   const ownAsk = !!d && d.raised.by.handle === viewer.handle && (d.state === 'open' || d.state === 'delegated') && !addressedToViewer && !overriding
   // After a Send the card stays, saying what became of it, though the
@@ -114,7 +114,7 @@ function DecisionPageFor({ decisionKey: key }: { decisionKey: string }) {
 
   // Override puts the card into override mode.
   useEffect(() => {
-    if (overriding && d) card.setState({ draft: { ...newDraft(d), mode: 'override' } })
+    if (overriding && d && card.state.draft.mode !== 'override') card.setState({ draft: { ...newDraft(d), mode: 'override' } })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [overriding])
 

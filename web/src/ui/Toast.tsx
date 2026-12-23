@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Check, Close, Info, Warning } from '../icons'
 import { cx } from '../lib/cx'
+import { HeldLines } from './HeldLines'
 import s from './Toast.module.css'
 
 export type ToastTone = 'info' | 'success' | 'error'
@@ -11,7 +12,7 @@ interface ToastItem {
   text: ReactNode
 }
 
-type Show = (text: ReactNode, tone?: ToastTone) => void
+export type Show = (text: ReactNode, tone?: ToastTone) => void
 
 const ToastContext = createContext<Show>(() => {})
 
@@ -28,6 +29,8 @@ export function useToast(): Show {
  * over it or focus in it (its Dismiss button) holds it until they leave
  * (round 1, R1-55; WCAG 2.2.1). On a phone only the newest shows, with a
  * count of the others, and it rises above a sticky Send bar (R1-54).
+ * Under them, nearest the foot so that no toast moves its Undo, are the
+ * Sends still counting whose page was left.
  */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([])
@@ -55,6 +58,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         <div role="alert" className={s.stack}>
           {failures.map(item)}
         </div>
+        <HeldLines toast={show} />
       </div>
     </ToastContext.Provider>
   )

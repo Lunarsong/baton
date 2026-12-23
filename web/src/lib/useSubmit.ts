@@ -83,6 +83,10 @@ export function useIdemKey() {
   const settle = (e?: unknown) => {
     if (!mayHaveStored(e)) ref.current = undefined
   }
+  /** Takes up a key the form's last Send went under, when that may have been stored. */
+  const resume = (last: { key: string; of?: string } | undefined, e: unknown) => {
+    if (last && mayHaveStored(e)) ref.current = last
+  }
   /** Sends one body to one place (a ticket, a thread) under the key of the two, and settles the key by what became of it. */
   const send = async <B extends object, T>(place: string, body: B, run: (body: B & { idempotency_key: string }) => Promise<T>): Promise<T> => {
     const idempotency_key = get(`${place} ${JSON.stringify(body)}`)
@@ -95,5 +99,5 @@ export function useIdemKey() {
       throw e
     }
   }
-  return { get, settle, send }
+  return { get, settle, resume, send }
 }

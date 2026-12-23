@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DecisionView, OwedRow } from '../../api/types'
 import { api } from '../../api/client'
 import { undoWindowMs } from '../../lib/decisions'
+import { sessionOver } from '../../lib/heldSend'
 import { owedId } from '../../lib/needs'
 import { installShortcuts } from '../../lib/shortcuts'
 import { ToastProvider } from '../../ui/Toast'
@@ -55,6 +56,7 @@ beforeEach(() => {
 afterEach(() => {
   for (const c of cleanup) c()
   cleanup = []
+  sessionOver()
   vi.useRealTimers()
   vi.restoreAllMocks()
 })

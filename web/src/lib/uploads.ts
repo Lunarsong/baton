@@ -124,9 +124,13 @@ const HELD_UNTIL = 'you create the ticket'
  * every stored upload that the text handed to keepCited does not cite.
  * A holding form names what sends its held files: until, as "you ask"
  * (the Ask dialog, R249); "you create the ticket" when it names none.
+ * start is what a form taken up again already uploaded; keep, while a held
+ * Send has them, withdraws nothing on leaving.
  */
-export function useUploads(ticket: string | undefined, opts: { withdrawOnLeave?: boolean; hold?: boolean; until?: string } = {}) {
-  const [uploads, setUploads] = useState<Upload[]>([])
+export function useUploads(ticket: string | undefined, opts: { withdrawOnLeave?: boolean; hold?: boolean; until?: string; start?: Upload[]; keep?: boolean } = {}) {
+  const [uploads, setUploads] = useState<Upload[]>(opts.start ?? [])
+  const keep = useRef(false)
+  keep.current = opts.keep === true
   // idem is the upload's idempotency key: Try again sends it again, so a
   // file stored though its answer was lost is attached once.
   const live = useRef(new Map<string, { file: File; abort: AbortController; opts: AddOptions; idem: string }>())
@@ -287,7 +291,7 @@ export function useUploads(ticket: string | undefined, opts: { withdrawOnLeave?:
   useEffect(() => {
     sent.current = false
     return () => {
-      if (sent.current || !withdrawOnLeave) return
+      if (sent.current || keep.current || !withdrawOnLeave) return
       for (const u of all.current) {
         if (u.state === 'uploading' || u.state === 'checking') live.current.get(u.key)?.abort.abort()
         if (u.state === 'stored' && u.ack && u.picture) void withdrawAttachment(u.ticket, u.ack.id)

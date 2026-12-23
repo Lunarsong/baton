@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { OwedRow } from '../../api/types'
 import { api } from '../../api/client'
 import { undoWindowMs } from '../../lib/decisions'
-import { sendAllHeld } from '../../lib/heldSend'
+import { sendAllHeld, sessionOver } from '../../lib/heldSend'
 import { owedId } from '../../lib/needs'
 import { ToastProvider } from '../../ui/Toast'
 import { InPlaceContext, SentLineView, useInPlaceHost } from './inPlace'
@@ -43,6 +43,8 @@ beforeEach(() => {
 afterEach(() => {
   for (const c of cleanup) c()
   cleanup = []
+  // What one test holds is not the next one's.
+  sessionOver()
   vi.useRealTimers()
   vi.restoreAllMocks()
 })
@@ -82,6 +84,7 @@ async function hold(el: HTMLElement, k: string) {
 }
 const said = (el: HTMLElement) => el.querySelector('[data-testid="needs-sent"]')?.textContent
 const toasts = (el: HTMLElement) => [...el.querySelectorAll('[data-testid="toast"]')].map((t) => t.textContent)
+const lines = (el: HTMLElement) => [...el.querySelectorAll('[data-testid="held-words"]')].map((t) => t.textContent)
 const refusal = { error: { status: 409, code: 'decision_closed', title: 'Closed', detail: 'PA-D1 is answered.', fix: '' }, response: new Response(null, { status: 409 }) }
 
 describe('a held answer whose row goes while it waits', () => {
@@ -109,7 +112,7 @@ describe('a held answer whose row goes while it waits', () => {
     await act(async () => void vi.advanceTimersByTime(6800))
     expect(said(el)).toBe('Sending PA-D1 now: B: Gift card first. It left the list.')
   })
-  it('refused after Group by drew the rows again, it is said and its row is back', async () => {
+  it('refused after Group by drew the rows again, its row is back and says why', async () => {
     vi.spyOn(api, 'POST').mockResolvedValue(refusal as never)
     const { el, draw } = mount()
     await draw('kind')
@@ -117,9 +120,11 @@ describe('a held answer whose row goes while it waits', () => {
     await draw('project')
     await act(async () => void vi.advanceTimersByTime(undoWindowMs() + 100))
     await act(async () => void vi.advanceTimersByTime(3000))
-    expect(toasts(el).join(' ')).toContain('Not sent: PA-D1, B: Gift card first. PA-D1 is answered.')
     expect(said(el)).toBeUndefined()
     expect(li(el, 'PA-D1')!.hidden).toBe(false)
+    expect(li(el, 'PA-D1')!.dataset.open).toBe('')
+    expect(li(el, 'PA-D1')!.querySelector('[data-state="closed"]')).not.toBeNull()
+    expect(toasts(el)).toEqual([])
   })
   it('refused after the feed dropped its row, it is said, and the row being answered stays open', async () => {
     vi.spyOn(api, 'POST').mockResolvedValue(refusal as never)
@@ -169,6 +174,39 @@ describe('a held answer whose row goes while it waits', () => {
     await act(async () => void vi.advanceTimersByTime(30_000))
     expect(post.mock.calls.map((c) => (c as never as [string, { params: { path: { key: string } } }])[1].params.path.key)).toEqual(['PA-D1'])
     expect(new Set(post.mock.calls.map((c) => (c as never as [string, { body: { idempotency_key: string } }])[1].body.idempotency_key)).size).toBe(1)
+  })
+  it('its page left, it counts on with the toasts; back on the Dashboard its line has it again, its row still off the list, nothing opened', async () => {
+    const post = vi.spyOn(api, 'POST').mockReturnValue(new Promise(() => {}) as never)
+    const { el, draw } = mount()
+    await draw('kind')
+    await hold(el, 'PA-D1')
+    await act(async () => void vi.advanceTimersByTime(2000))
+    await draw('kind', rows, false)
+    expect(lines(el)).toEqual(['Sending PA-D1, B: Gift card first, in 8 s.'])
+    await act(async () => void vi.advanceTimersByTime(2000))
+    await draw('kind')
+    expect([lines(el), said(el)]).toEqual([[], expect.stringContaining('Sending PA-D1 in 6 s: B')])
+    expect(li(el, 'PA-D1')!.hidden).toBe(true)
+    expect(li(el, 'PA-D2')!.dataset.open).toBeUndefined()
+    await act(async () => el.querySelector<HTMLElement>('[data-testid="needs-sent-undo"]')!.click())
+    expect(li(el, 'PA-D1')!.dataset.open).toBe('')
+    expect(li(el, 'PA-D1')!.querySelector('[data-testid="option"][data-option="B"]')!.getAttribute('data-selected') ?? li(el, 'PA-D1')!.querySelector<HTMLInputElement>('[data-testid="option"][data-option="B"] input')?.checked).toBeTruthy()
+    await act(async () => void vi.advanceTimersByTime(30_000))
+    expect(post).not.toHaveBeenCalled()
+  })
+  it('two rows held at once: the line has the newest, the toasts the one before it, each with its Undo', async () => {
+    vi.spyOn(api, 'POST').mockReturnValue(new Promise(() => {}) as never)
+    const { el, draw } = mount()
+    await draw('kind')
+    await hold(el, 'PA-D1')
+    await act(async () => void vi.advanceTimersByTime(2000))
+    await hold(el, 'PA-D2')
+    expect(said(el)).toContain('Sending PA-D2 in 10 s')
+    expect(lines(el)).toEqual(['Sending PA-D1, B: Gift card first, in 8 s.'])
+    await act(async () => el.querySelector<HTMLElement>('[data-testid="held-undo"]')!.click())
+    expect(li(el, 'PA-D1')!.hidden).toBe(false)
+    expect(li(el, 'PA-D2')!.hidden).toBe(true)
+    expect(said(el)).toContain('Sending PA-D2 in')
   })
   it('StrictMode: one Send is one request, and Undo none', async () => {
     const post = vi.spyOn(api, 'POST').mockReturnValue(new Promise(() => {}) as never)

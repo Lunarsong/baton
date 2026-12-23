@@ -1,16 +1,17 @@
 // @vitest-environment jsdom
 // Sign-out while a proposal's approval or denial waits out its undo window
 // (BAT-217): it is sent at once, and the session ends only once it is
-// answered. One whose page is left goes at once too, and a toast says what
-// became of it.
+// answered. One whose page is left counts on with the toasts, which say what
+// became of it; undone there, its page has the answer back.
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
+import { MemoryRouter } from 'react-router'
 import { expect, it, vi } from 'vitest'
 import { ApiError, toProblem } from '../../api/client'
 import type { ProposalView } from '../../api/types'
-import { sendAllHeld } from '../../lib/heldSend'
+import { sendAllHeld, sessionOver } from '../../lib/heldSend'
 import { ToastProvider } from '../../ui/Toast'
-import { useProposalSend } from './Flow'
+import { firstProposalDraft, useProposalSend } from './Flow'
 import { newProposalDraft } from './ProposalCard'
 
 const h = vi.hoisted(() => ({ answer: () => {}, refuse: (_e: unknown) => {}, sent: 0 }))
@@ -43,8 +44,8 @@ it('waits for the answer to a proposal’s denial', async () => {
 
 it.each([
   ['Sent: your denial of PA-P4.', () => h.answer()],
-  ['Not sent: your denial of PA-P4. It closed meanwhile.', () => h.refuse(new ApiError(toProblem({ status: 409, code: 'request_closed', detail: 'It closed meanwhile.' }, new Response(null, { status: 409 }))))],
-])('left while it waits, it goes at once and a toast says: %s', async (says, reply) => {
+  ['Not sent: your denial of PA-P4. It closed meanwhile. Open PA-P4', () => h.refuse(new ApiError(toProblem({ status: 409, code: 'request_closed', detail: 'It closed meanwhile.' }, new Response(null, { status: 409 }))))],
+])('left while it waits, it counts on, goes in its time, and a toast says: %s', async (says, reply) => {
   const p = { key: 'PA-P4', operation: 'config.change', state: 'pending', expires_at: 9e15, version: 1 } as unknown as ProposalView
   let flow!: ReturnType<typeof useProposalSend>
   function Page() {
@@ -53,14 +54,19 @@ it.each([
   }
   const host = document.createElement('div')
   const root = createRoot(host)
-  const draw = (here: boolean) => act(async () => root.render(<ToastProvider>{here && <Page />}</ToastProvider>))
+  const draw = (here: boolean) => act(async () => root.render(<MemoryRouter><ToastProvider>{here && <Page />}</ToastProvider></MemoryRouter>))
   await draw(true)
   h.sent = 0
+  vi.useFakeTimers()
   act(() => flow.send())
   await draw(false)
+  expect([h.sent, host.querySelector('[data-testid="held-words"]')?.textContent]).toEqual([0, 'Sending your denial of PA-P4, in 10 s.'])
+  await act(async () => vi.advanceTimersByTimeAsync(10_000))
   expect(h.sent).toBe(1)
-  await act(async () => reply())
-  await act(async () => new Promise((r) => setTimeout(r, 10)))
+  await act(async () => (reply(), vi.advanceTimersByTimeAsync(0)))
   expect(host.querySelector('[data-testid="toast"]')?.textContent).toBe(says)
+  if (says.startsWith('Not')) expect(firstProposalDraft(p)).toMatchObject({ choice: 'deny', reason: 'Not now.' })
   act(() => root.unmount())
+  sessionOver()
+  vi.useRealTimers()
 })

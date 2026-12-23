@@ -11,22 +11,21 @@
 // only while its row is open, so Cmd or Ctrl+Enter is the open card's. A
 // row closed with a draft in its card keeps the card, hidden, until it
 // opens again.
-import { useRef } from 'react'
 import { decisionKeys, useConfig, useDecision } from '../../api/queries'
 import { invalidate } from '../../api/useApi'
 import { decisionActions, draftSummary, kindsOf, newDraft, sendingWhat, wsOfDecision, type CardDraft } from '../../lib/decisions'
 import { useNow } from '../../lib/hooks'
 import { useShortcuts } from '../../lib/shortcuts'
-import { decisionWeighIn, leanBody } from '../../lib/share'
+import { decisionWeighIn } from '../../lib/share'
 import { Skeleton } from '../../ui/Skeleton'
 import { ProblemNotice } from '../../components/ProblemNotice'
 import { cardPurpose } from '../Decision'
 import { DecisionCard, LeanBar, useLeaning } from '../decide/DecisionCard'
 import { useDelegates, useViewer } from '../decide/live'
-import { SendBar, useUndoSend } from '../decide/SendBar'
+import { SendBar } from '../decide/SendBar'
+import type { Hold } from '../../lib/heldSend'
 import { cardKey, useSingleCard } from '../decide/useCard'
-import { useHeldRow, useRowBack } from './heldRow'
-import { useDrafted, useInPlace, useOpenReady } from './inPlace'
+import { heldLine, useDrafted, useInPlace, useOpenReady } from './inPlace'
 
 export function OpenDecision({ id, decisionKey: key }: { id: string; decisionKey: string }) {
   const ip = useInPlace()
@@ -41,23 +40,15 @@ export function OpenDecision({ id, decisionKey: key }: { id: string; decisionKey
   const actions = d ? decisionActions(d, viewer, kinds) : undefined
   const purpose = cardPurpose(d, viewer.handle, viewer.roles, actions?.ratify ?? false)
   const weighIn = d ? decisionWeighIn(d, viewer) : undefined
-  // Stored: the line says Sent from the send itself, so it is said even
-  // when the list has dropped the row by then.
-  const stored = useRef(() => {})
-  const comeBack = useRowBack(id)
-  const card = useSingleCard(d, purpose, () => stored.current(), '', comeBack)
+  // Held: the row leaves the list, and the line counts down (inPlace.tsx).
+  const onHeld = (h: Hold) => ip?.leave(id, heldLine(id, h))
+  const card = useSingleCard(d, purpose, undefined, '', onHeld)
   const reread = async () => {
     invalidate(decisionKeys.of(key))
     await got.reload()
     card.clearResult()
   }
-  // useLeaning reads the decision again only once the server has the leaning.
-  const leaned = async () => {
-    stored.current()
-    await reread()
-  }
-  const lean = useLeaning(d, card, viewer.handle, weighIn?.by ?? '', leaned, !!weighIn)
-  const hold = useUndoSend()
+  const lean = useLeaning(d, card, viewer.handle, weighIn?.by ?? '', reread, !!weighIn, onHeld)
   const isOpen = ip?.open === id
   useOpenReady(!!d && !!actions)
   useShortcuts((a) => (d && isOpen ? cardKey(a, card, d.options ?? [], purpose, !!actions?.delegate, !!weighIn) : false), isOpen && !!d)
@@ -68,35 +59,8 @@ export function OpenDecision({ id, decisionKey: key }: { id: string; decisionKey
   const typed = !!fresh && card.state.ack === undefined && (weighIn ? lean.canSend : (Object.keys(fresh) as (keyof CardDraft)[]).some((k) => dr[k] !== fresh[k]) || !!dr.images?.length)
   useDrafted(id, typed)
 
-  // The window runs: the row leaves with the Sent line, counting down.
-  const chose = d ? sendingWhat(card.state.draft, d.options ?? []) : ''
-  stored.current = useHeldRow({
-    id,
-    what: weighIn ? 'leaning' : 'decision',
-    key,
-    chose,
-    waiting: card.waiting || hold.waiting,
-    msLeft: card.waiting ? card.msLeft : hold.msLeft,
-    undo: weighIn ? hold.undo : card.undo,
-    failed: card.state.outcome ?? lean.error,
-  })
-
   if (got.error && !d) return <ProblemNotice error={got.error} />
   if (!d || !actions) return <Skeleton what={`Loading ${key}`} kind="rows" rows={3} />
-  // A leaning the hook would not send (the saved one, or none) never starts the window.
-  const held = {
-    ...lean,
-    send: async () => {
-      if (!lean.canSend) return
-      hold.start(
-        async () => {
-          const failed = await lean.send()
-          if (failed) throw failed
-        },
-        { what: `your leaning on ${key}, ${chose}`, keys: [key], body: leanBody(dr), line: comeBack },
-      )
-    },
-  }
   const cardSent = card.state.ack !== undefined && card.state.outcome === undefined
   return (
     <div data-testid="needs-open-decision" data-key={key}>
@@ -107,16 +71,16 @@ export function OpenDecision({ id, decisionKey: key }: { id: string; decisionKey
         onState={card.setState}
         actions={actions}
         delegates={delegates}
-        locked={card.waiting || card.busy || hold.waiting || (!!weighIn && (lean.locked || lean.busy))}
+        locked={card.waiting || card.busy || (!!weighIn && (lean.locked || lean.busy))}
         now={now}
         level={3}
         docked={!cardSent && !weighIn}
         kinds={kinds}
         onReread={() => void reread()}
-        weighIn={weighIn ? { by: weighIn.by, onSend: () => void held.send() } : undefined}
+        weighIn={weighIn ? { by: weighIn.by, onSend: () => void lean.send() } : undefined}
         onSendKey={card.send}
       />
-      {weighIn && <LeanBar lean={held} />}
+      {weighIn && <LeanBar lean={lean} />}
       {!weighIn && !cardSent && isOpen && (
         <SendBar
           docked

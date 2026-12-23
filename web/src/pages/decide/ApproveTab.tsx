@@ -20,7 +20,7 @@ import { proposalTitle, approveBody, approveProblem, approveQueue, batchOutcomeT
 import { ApiError } from '../../api/client'
 import { cx } from '../../lib/cx'
 import { guard } from '../../lib/guard'
-import { thisSession } from '../../lib/heldSend'
+import { heldDraft, thisSession, tookDraft } from '../../lib/heldSend'
 import { plural } from '../../lib/format'
 import { mayHaveStored, newKey } from '../../lib/useSubmit'
 import { useSession } from '../../session'
@@ -330,15 +330,38 @@ export function sendProposal(p: ProposalView, draft: ProposalDraft, idem: string
 }
 
 /** Batch mode: the items' cards stacked, one Send for every card with a choice, one undo window, each its own command. */
+export const APPROVE_BATCH = 'batch:approve'
+export interface KeptApprovals {
+  items: ApproveItem[]
+  cards: BatchCard[]
+}
+/** What a batch's Send came to: each item's result, and those not done, in words. */
+interface ApprovalsSent {
+  results: Map<string, Result>
+  not?: string
+}
+
 function ApproveBatch({ items, now, onDone }: { items: ApproveItem[]; now: number; onDone: () => void }) {
   const { me, isAdmin } = useSession()
   const meHandle = me?.person.handle ?? ''
   const who = useMemo(() => ({ operator: !!me?.person.operator, admin: isAdmin }), [me, isAdmin])
-  const [cards, setCards] = useState<BatchCard[]>(() => items.map((it): BatchCard => (it.kind === 'request' ? { kind: 'request', id: it.id } : { kind: 'proposal', id: it.id, draft: newProposalDraft() })))
+  const [last] = useState(() => heldDraft<KeptApprovals>(APPROVE_BATCH))
+  useEffect(() => tookDraft(APPROVE_BATCH), [])
+  const [cards, setCards] = useState<BatchCard[]>(() => last?.kept.cards ?? items.map((it): BatchCard => (it.kind === 'request' ? { kind: 'request', id: it.id } : { kind: 'proposal', id: it.id, draft: newProposalDraft() })))
   const [leaving, setLeaving] = useState(false)
-  const [busy, setBusy] = useState(false)
   const [summary, setSummary] = useState('')
-  const undo = useUndoSend()
+  const undo = useUndoSend(APPROVE_BATCH, {
+    sent: (h) => {
+      const { results } = h.reply as ApprovalsSent
+      // A proposal done reads approved or denied, as its own page does.
+      const decided = (c: BatchCard, r?: Result) =>
+        r?.ok && c.kind === 'proposal' && c.p ? { p: { ...c.p, state: c.draft.choice === 'approve' ? ('approved' as const) : ('denied' as const), ...(r.arcs ? { arcs: r.arcs } : {}) } } : {}
+      setCards((cs) => cs.map((c) => (results.has(c.id) ? { ...c, result: results.get(c.id), ...decided(c, results.get(c.id)) } : c)))
+      const ok = [...results.values()].filter((r) => r.ok).length
+      setSummary(`${plural(ok, 'item')} done${results.size > ok ? `; ${results.size - ok} refused, each saying why` : ''}`)
+    },
+  })
+  const busy = undo.busy
 
   // Each card read whole, a few at a time.
   useEffect(() => {
@@ -400,9 +423,8 @@ function ApproveBatch({ items, now, onDone }: { items: ApproveItem[]; now: numbe
     const still = thisSession()
     // Those with no reply yet; a request has no key a person knows it by.
     const keys = go.map(({ c }) => (c.kind === 'request' ? 'a connection request' : c.p!.key))
-    undo.start(() => {
-      setBusy(true)
-      return (async () => {
+    undo.start(
+      async (): Promise<ApprovalsSent> => {
         const results = new Map<string, Result>()
         const outcomes = () =>
           go.map(({ c }) => {
@@ -412,7 +434,7 @@ function ApproveBatch({ items, now, onDone }: { items: ApproveItem[]; now: numbe
           })
         for (const { c, idem } of go) {
           // Signed out before the last had gone, a slow server's: the rest stay, and it is said here, the page being gone.
-          if (!still()) return { not: `Signed out before all were sent: ${batchOutcomeText(outcomes())}` }
+          if (!still()) return { results, not: `Signed out before all were sent: ${batchOutcomeText(outcomes())}` }
           try {
             if (c.kind === 'request') {
               if (c.draft!.choice === 'approve') {
@@ -434,16 +456,17 @@ function ApproveBatch({ items, now, onDone }: { items: ApproveItem[]; now: numbe
           }
           keys.shift()
         }
-        // A proposal done reads approved or denied, as its own page does.
-        const decided = (c: BatchCard, r?: Result) =>
-          r?.ok && c.kind === 'proposal' && c.p ? { p: { ...c.p, state: c.draft.choice === 'approve' ? ('approved' as const) : ('denied' as const), ...(r.arcs ? { arcs: r.arcs } : {}) } } : {}
-        setCards((cs) => cs.map((c) => (results.has(c.id) ? { ...c, result: results.get(c.id), ...decided(c, results.get(c.id)) } : c)))
         const ok = [...results.values()].filter((r) => r.ok).length
-        setSummary(`${plural(ok, 'item')} done${results.size > ok ? `; ${results.size - ok} refused, each saying why` : ''}`)
-        setBusy(false)
-        return ok < go.length ? { not: batchOutcomeText(outcomes()) } : undefined
-      })()
-    }, { what: `your answers to ${plural(go.length, 'approval')}`, keys })
+        return { results, not: ok < go.length ? batchOutcomeText(outcomes()) : undefined }
+      },
+      {
+        what: `your answers to ${plural(go.length, 'approval')}`,
+        keys,
+        back: { to: window.location.pathname + window.location.search, words: 'Open the approvals' },
+        kept: { items, cards } satisfies KeptApprovals,
+        says: (r: ApprovalsSent) => (r.not ? { not: r.not } : undefined),
+      },
+    )
   }
 
   const resultNode = (r?: Result) =>

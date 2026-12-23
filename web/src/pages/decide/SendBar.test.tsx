@@ -4,8 +4,11 @@
 // each send at once and once only, cancelling the window's timer.
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
+import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, networkProblem } from '../../api/client'
+import { heldDraft, sessionOver } from '../../lib/heldSend'
+import { installShortcuts } from '../../lib/shortcuts'
 import { ToastProvider } from '../../ui/Toast'
 import { SendBar, useUndoSend, windowLeft, type Held } from './SendBar'
 
@@ -18,6 +21,8 @@ beforeEach(() => {
 afterEach(() => {
   for (const c of cleanup) c()
   cleanup = []
+  // What one test holds is not the next one's.
+  sessionOver()
   vi.useRealTimers()
 })
 
@@ -25,14 +30,14 @@ afterEach(() => {
 function mount() {
   const sent = { n: 0 }
   function Harness() {
-    const undo = useUndoSend()
+    const undo = useUndoSend('test:bar')
     return (
       <SendBar
         summary="Answer A"
         canSend={!undo.waiting}
         waiting={undo.waiting}
         msLeft={undo.msLeft}
-        onSend={() => undo.start(() => sent.n++)}
+        onSend={() => undo.start(() => sent.n++, { what: 'Answer A', keys: ['A'] })}
         onUndo={undo.undo}
         onSendNow={undo.sendNow}
       />
@@ -124,93 +129,161 @@ describe('windowLeft (the bar\'s rule, R121b)', () => {
   })
 })
 
-describe('a held Send whose page is left (BAT-217; ui_hold_pagehide, ui_hold_leave)', () => {
+describe('a held Send whose page is left (BAT-217; ui_hold_pagehide, ui_hold_follows)', () => {
   const refused = () => new ApiError({ ...networkProblem(new Error('x')), status: 409, code: 'version_conflict', detail: 'PA-D4 changed.', fix: 'Read it again.' })
-  /** A page holding a Send of `held`; gone() takes the page away, the toasts staying. */
-  function hold(held: Held | undefined, reply: () => Promise<unknown> = async () => undefined) {
+  /** A page holding a Send of `held`; gone() takes the page away, the toasts staying; again() brings it back. */
+  function hold(held: Held, reply: () => Promise<unknown> = async () => undefined, id = 'decision:PA-D4') {
     const sent = { n: 0 }
     let hook: ReturnType<typeof useUndoSend>
+    const ends: string[] = []
     function Page() {
-      hook = useUndoSend()
-      return <span>{hook.waiting ? 'held' : 'idle'}</span>
+      hook = useUndoSend(id, { sent: () => ends.push('sent'), refused: () => ends.push('refused'), undone: () => ends.push('undone') })
+      return <b>{hook.waiting ? `held ${Math.ceil(hook.msLeft / 1000)}` : 'idle'}</b>
     }
     const host = document.createElement('div')
     document.body.append(host)
     const root = createRoot(host)
-    const draw = (on: boolean) => act(() => root.render(<ToastProvider>{on && <Page />}</ToastProvider>))
+    const draw = (on: boolean) => act(() => root.render(<MemoryRouter><ToastProvider>{on && <Page />}</ToastProvider></MemoryRouter>))
     draw(true)
     cleanup.push(() => {
+      act(() => void hook.undo())
       act(() => root.unmount())
       host.remove()
     })
-    act(() =>
+    act(() => {
       hook.start(() => {
         sent.n++
         return reply()
-      }, held),
-    )
-    return { sent, says: () => host.querySelector('span')?.textContent, toasts: () => [...host.querySelectorAll('[data-testid="toast"]')].map((t) => t.textContent), gone: () => draw(false), undo: () => act(() => void hook.undo()) }
+      }, held)
+    })
+    const all = (t: string) => [...host.querySelectorAll<HTMLElement>(`[data-testid="${t}"]`)]
+    return { sent, ends, all, says: () => host.querySelector('b')?.textContent, lines: () => all('held-words').map((t) => t.textContent), said: () => all('held-said')[0].textContent, toasts: () => all('toast').map((t) => t.textContent), gone: () => draw(false), again: () => draw(true), undo: () => act(() => void hook.undo()) }
   }
   const pageHide = () => act(() => void window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })))
   const settled = () => act(async () => void (await Promise.resolve()))
-  const small: Held = { what: 'PA-D4, B', keys: ['PA-D4'], body: { option: 'B' } }
+  const pass = (ms: number) => act(async () => void vi.advanceTimersByTime(ms))
+  const small: Held = { what: 'PA-D4, B', keys: ['PA-D4'], body: { option: 'B' }, back: { to: '/d/PA-D4', words: 'Open PA-D4' }, kept: { words: 'as typed' } }
 
   it('is sent at once, once, as the page goes; a page brought back shows it as sent, with no Undo', async () => {
     const h = hold(small)
-    expect(h.says()).toBe('held')
+    expect(h.says()).toBe('held 10')
     pageHide()
     expect(h.sent.n).toBe(1)
     act(() => void window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })))
     expect(h.says()).toBe('idle')
     pageHide()
-    act(() => void vi.advanceTimersByTime(15_000))
+    await pass(15_000)
     await settled()
     expect(h.sent.n).toBe(1)
     expect(h.toasts()).toEqual([])
+    expect(h.ends).toEqual(['sent'])
   })
 
-  it('is never sent after Undo, whatever leaves', () => {
+  it('is never sent after Undo, whatever leaves', async () => {
     const h = hold(small)
     h.undo()
     pageHide()
     h.gone()
-    act(() => void vi.advanceTimersByTime(15_000))
+    await pass(15_000)
     expect(h.sent.n).toBe(0)
   })
 
-  it('left in the app it is sent at once, and a toast says so once it is stored', async () => {
+  it('left in the app it counts on with the toasts, the same ten seconds, then says it was sent', async () => {
+    const h = hold(small)
+    expect(h.lines()).toEqual([])
+    await pass(2_000)
+    h.gone()
+    expect(h.sent.n).toBe(0)
+    expect(h.lines()).toEqual(['Sending PA-D4, B, in 8 s.'])
+    await pass(3_000)
+    expect(h.lines()).toEqual(['Sending PA-D4, B, in 5 s.'])
+    await pass(4_900)
+    expect(h.sent.n).toBe(0)
+    await pass(100)
+    await settled()
+    expect(h.sent.n).toBe(1)
+    expect(h.lines()).toEqual([])
+    expect(h.toasts()).toEqual(['Sent: PA-D4, B.'])
+  })
+
+  it('is said once to a screen reader, not each second, its number drawn for the eye alone', async () => {
     const h = hold(small)
     h.gone()
-    expect(h.sent.n).toBe(1)
-    await settled()
-    expect(h.toasts()).toEqual([expect.stringContaining('Sent: PA-D4, B.')])
-    act(() => void vi.advanceTimersByTime(3_000))
-    expect(h.sent.n).toBe(1)
+    expect(h.said()).toBe('Sending PA-D4, B, in 10 seconds. Press U to undo.')
+    await pass(4_000)
+    expect(h.said()).toBe('Sending PA-D4, B, in 10 seconds. Press U to undo.')
+    expect(h.all('held-words')[0].getAttribute('aria-hidden')).toBe('true')
+    expect(h.all('held-line')[0].closest('[role="status"], [aria-live]')).toBeNull()
   })
 
-  it('left in the app and refused, the toast says it was not sent, and why', async () => {
+  it('Undo there sends nothing, says so with the way back, and keeps the words for the item’s card', async () => {
+    const h = hold(small)
+    h.gone()
+    const undo = h.all('held-undo')[0]
+    act(() => undo.focus())
+    click(undo)
+    expect(h.toasts()).toEqual(['Not sent: PA-D4, B. It is kept as you left it. Open PA-D4'])
+    expect(h.all('held-back')[0].getAttribute('href')).toBe('/d/PA-D4')
+    expect(document.activeElement).toBe(h.all('held-back')[0])
+    expect(heldDraft('decision:PA-D4')).toEqual({ kept: { words: 'as typed' }, error: undefined })
+    pageHide()
+    await pass(15_000)
+    expect(h.sent.n).toBe(0)
+  })
+
+  it('back on its page while it counts, it is held there and not twice; its end is that card’s to say', async () => {
+    const h = hold(small)
+    h.gone()
+    await pass(3_000)
+    h.again()
+    expect([h.says(), h.lines()]).toEqual(['held 7', []])
+    await pass(7_000)
+    await settled()
+    expect([h.sent.n, h.ends, h.toasts()]).toEqual([1, ['sent'], []])
+  })
+
+  it('refused with its page gone, the toast says why with the way back, and the words are kept with it', async () => {
     const h = hold(small, () => Promise.reject(refused()))
     h.gone()
+    await pass(10_000)
     await settled()
-    expect(h.toasts()).toEqual([expect.stringContaining('Not sent: PA-D4, B. ')])
-    expect(h.toasts()[0]).toContain('PA-D4 changed.')
+    expect(h.toasts()).toEqual([expect.stringMatching(/^Not sent: PA-D4, B\. PA-D4 changed\..*Open PA-D4$/)])
+    expect(heldDraft('decision:PA-D4')).toMatchObject({ kept: { words: 'as typed' }, error: { status: 409 } })
   })
 
-  it('a card that goes while its page still shows the Undo waits; leaving that page sends it', () => {
-    const here = window.location.pathname
-    const h = hold({ ...small, line: () => {} })
+  it('two left at once each have their line and Undo; u stops the newest, and each goes once', async () => {
+    const stop = installShortcuts()
+    cleanup.push(stop)
+    const one = hold(small)
+    one.gone()
+    await pass(1_000)
+    const two = hold({ ...small, what: 'PA-D5, A', keys: ['PA-D5'] }, undefined, 'decision:PA-D5')
+    two.gone()
+    expect(one.lines()).toEqual(['Sending PA-D4, B, in 9 s.', 'Sending PA-D5, A, in 10 s.'])
+    act(() => void document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'u', bubbles: true })))
+    expect(one.lines()).toEqual(['Sending PA-D4, B, in 9 s.'])
+    await pass(15_000)
+    expect([one.sent.n, two.sent.n]).toEqual([1, 0])
+  })
+
+  it('hidden, it goes all the same, and its end is told', async () => {
+    const h = hold(small)
     h.gone()
-    expect(h.sent.n).toBe(0)
-    act(() => void vi.advanceTimersByTime(10_000))
-    expect(h.sent.n).toBe(1)
-    const away = hold({ ...small, line: () => {} })
-    window.history.pushState(null, '', '/t/PA-1')
-    away.gone()
-    expect(away.sent.n).toBe(1)
-    window.history.replaceState(null, '', here)
+    click(h.all('held-hide')[0])
+    expect([h.lines(), h.sent.n]).toEqual([[], 0])
+    await pass(10_000)
+    await settled()
+    expect([h.sent.n, h.toasts()]).toEqual([1, ['Sent: PA-D4, B.']])
   })
 
-  it('asks before the tab closes only when the Send cannot outlive its page', () => {
+  it('left, it still goes at once as the tab closes', () => {
+    const h = hold(small)
+    h.gone()
+    pageHide()
+    expect(h.sent.n).toBe(1)
+  })
+
+  it('asks before the tab closes only while what waits cannot outlive it, all of it counted, its page left or not', () => {
     const asks = () => {
       const e = new Event('beforeunload', { cancelable: true })
       window.dispatchEvent(e)
@@ -219,12 +292,18 @@ describe('a held Send whose page is left (BAT-217; ui_hold_pagehide, ui_hold_lea
     const one = hold(small)
     expect(asks()).toBe(false)
     one.undo()
-    const large = hold({ what: 'PA-D4, B', keys: ['PA-D4'], body: { comment: 'é'.repeat(40_000) } })
+    const half = { ...small, body: { comment: 'x'.repeat(35_000) } }
+    const first = hold(half)
+    expect(asks()).toBe(false)
+    const second = hold(half, undefined, 'decision:PA-D5')
     expect(asks()).toBe(true)
-    large.undo()
-    const other = hold(undefined)
+    first.undo()
+    second.undo()
+    expect(asks()).toBe(false)
+    const approval = hold({ ...small, body: undefined })
+    approval.gone()
     expect(asks()).toBe(true)
     pageHide()
-    expect(other.sent.n).toBe(0)
+    expect(approval.sent.n).toBe(0)
   })
 })

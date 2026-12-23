@@ -72,6 +72,18 @@
   overflow-wrap: anywhere;
 }
 
+/* A held Send's Undo, beside its words, and the link back to what was not sent. */
+.undo {
+  flex: none;
+  margin-inline: var(--space-1);
+}
+
+.back {
+  color: var(--accent);
+  font-weight: 700;
+  text-underline-offset: 3px;
+}
+
 .more {
   display: none;
   flex: none;
@@ -151,6 +163,11 @@
     width: 44px;
     height: 44px;
     margin: 0;
+  }
+
+  .undo {
+    min-width: 44px;
+    min-height: 44px;
   }
 }
 

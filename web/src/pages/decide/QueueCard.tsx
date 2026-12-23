@@ -20,7 +20,7 @@ import { cardPurpose } from '../Decision'
 import { DecisionCard } from './DecisionCard'
 import { useDecisionFeed, useDelegates, useViewer } from './live'
 import { SendBar } from './SendBar'
-import { cardKey, useSingleCard } from './useCard'
+import { cardKey, keptMode, useSingleCard } from './useCard'
 import s from './Decide.module.css'
 
 export function QueueCard({ decisionKey: key, onRatifyTab, now, after, queueNext }: { decisionKey: string; onRatifyTab: boolean; now: number; after: ReactNode; queueNext?: ReactNode }) {
@@ -31,7 +31,7 @@ export function QueueCard({ decisionKey: key, onRatifyTab, now, after, queueNext
   const viewer = useViewer(ws)
   const delegates = useDelegates(ws)
   const { me } = useSession()
-  const [overriding, setOverriding] = useState(false)
+  const [overriding, setOverriding] = useState(() => keptMode(key) === 'override')
   const [news, setNews] = useState('')
   const d = got.data?.decision
   const actions = d ? decisionActions(d, viewer, kinds) : undefined
@@ -41,7 +41,7 @@ export function QueueCard({ decisionKey: key, onRatifyTab, now, after, queueNext
 
   // Override puts the card into override mode, as on the decision's page.
   useEffect(() => {
-    if (overriding && d) card.setState({ draft: { ...newDraft(d), mode: 'override' } })
+    if (overriding && d && card.state.draft.mode !== 'override') card.setState({ draft: { ...newDraft(d), mode: 'override' } })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [overriding])
 

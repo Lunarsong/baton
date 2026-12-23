@@ -6,9 +6,9 @@ import { api, ApiError, call, type ProblemDoc } from '../../api/client'
 import { decisionKeys, keys as queryKeys } from '../../api/queries'
 import type { DecisionAnswerOut, DecisionView } from '../../api/types'
 import { invalidate } from '../../api/useApi'
-import { answerBody, draftProblem, draftUntouched, newDraft, outcomeOf, pickOption, sendBlocked, sendingWhat, setMode, type CardMode, type Purpose } from '../../lib/decisions'
+import { answerBody, draftProblem, draftUntouched, newDraft, outcomeOf, pickOption, sendBlocked, sendingWhat, setMode, type CardDraft, type CardMode, type Purpose } from '../../lib/decisions'
 import { pickIndex, type Action } from '../../lib/keys'
-import { keeps, sendHeld } from '../../lib/heldSend'
+import { heldDraft, keeps, sendHeld, tookDraft, type Hold } from '../../lib/heldSend'
 import { useIdemKey } from '../../lib/useSubmit'
 import type { CardState } from './DecisionCard'
 import { useUndoSend } from './SendBar'
@@ -25,6 +25,38 @@ export function afterAnswer(key: string, ack?: DecisionAnswerOut) {
   invalidate((k) => k.startsWith('decision.list:'))
   for (const t of [...(ack?.unblocked ?? []), ...(ack?.entries_created ?? []).map((e) => e.ticket)]) invalidate(queryKeys.ticket(t))
 }
+
+/** A decision's card as its Send left it: what the card that opens next takes up. */
+export interface KeptCard {
+  draft: CardDraft
+  /** The version answered, and its state then. */
+  version: number
+  state: string
+  /** The key it went under, and what it sent. */
+  idem?: { key: string; of: string }
+}
+
+/** The ids a decision's held answer and held leaning go by. */
+export const answerId = (key: string) => `decision:${key}`
+export const leaningId = (key: string) => `leaning:${key}`
+export const backTo = (key: string) => ({ to: `/${/-D\d+$/.test(key) ? 'd' : 't'}/${key}`, words: `Open ${key}` })
+const keptOf = (key: string) => heldDraft<KeptCard>(answerId(key)) ?? heldDraft<KeptCard>(leaningId(key))
+
+/** How the decision stands against what was answered, when it has moved since: as a change marks an open card. */
+function movedMark(d: DecisionView, k: KeptCard): CardState['mark'] {
+  if (d.version === k.version) return undefined
+  return d.state === k.state ? 'amended' : ['open', 'delegated'].includes(k.state) && /answer|ratif/.test(d.state) ? 'answered' : 'closed'
+}
+
+/** The card as it opens: the words of a Send that still counts, or that was undone or refused away from it; else a fresh draft. */
+function opening(d: DecisionView | undefined, purpose: Purpose, comment: string): CardState {
+  const k = d && keptOf(d.key)
+  if (!d || !k) return { draft: { ...newDraft(d ?? {}, purpose), comment } }
+  return { draft: k.kept.draft, resumed: true, mark: movedMark(d, k.kept), outcome: k.error === undefined ? undefined : outcomeOf(problemDocOf(k.error)) }
+}
+
+/** The mode of the draft a card will take up, so that its page opens it the way it was: an override, an answer to one's own question. */
+export const keptMode = (key: string) => keptOf(key)?.kept.draft.mode
 
 export interface SingleCard {
   state: CardState
@@ -46,20 +78,63 @@ export interface SingleCard {
 /**
  * One decision's card. comment starts its draft's comment: words carried
  * from the ticket's composer or a note (R209, BAT-48). onSent hears the
- * stored answer and the comment it was sent with. line says the page holds
- * the Send's own line with its Undo (the Dashboard's), so the card may go
- * while it waits; refused then, line brings the row back.
+ * stored answer and the comment it was sent with. onHeld hears each Send as
+ * it is held: a Dashboard row's, whose page has the line with its Undo.
  */
-export function useSingleCard(d: DecisionView | undefined, purpose: Purpose, onSent?: (ack: DecisionAnswerOut, comment: string) => void, comment = '', line?: () => void): SingleCard {
-  const [state, setState] = useState<CardState>(() => ({ draft: { ...newDraft(d ?? {}, purpose), comment } }))
-  const [busy, setBusy] = useState(false)
-  const undoSend = useUndoSend()
+export function useSingleCard(d: DecisionView | undefined, purpose: Purpose, onSent?: (ack: DecisionAnswerOut, comment: string) => void, comment = '', onHeld?: (h: Hold) => void): SingleCard {
+  const [state, setState] = useState<CardState>(() => opening(d, purpose, comment))
+  // Another decision: its own card, before anything of it is drawn.
+  const [at, setAt] = useState(d?.key)
+  if (at !== d?.key) {
+    setAt(d?.key)
+    setState(opening(d, purpose, comment))
+  }
   const idem = useIdemKey()
+  const undoSend = useUndoSend(
+    d && answerId(d.key),
+    {
+      sent: (h) => {
+        idem.settle()
+        const kept = h.held.kept as KeptCard
+        const ack = h.reply as DecisionAnswerOut
+        setState((s) => ({ ...s, ack, ackAt: Date.now(), outcome: undefined, sent: kept.draft }))
+        onSentRef.current?.(ack, kept.draft.comment)
+      },
+      refused: (h) => {
+        const kept = h.held.kept as KeptCard
+        // Only a failure that may have stored the answer keeps the key, so
+        // sending again replays it rather than answering twice.
+        idem.settle(h.error)
+        idem.resume(kept.idem, h.error)
+        setState((s) => ({ ...s, outcome: outcomeOf(problemDocOf(h.error)), sent: kept.draft, ack: undefined }))
+      },
+    },
+    !onHeld,
+  )
+  const busy = undoSend.busy
   const keyRef = useRef(d?.key)
   const onSentRef = useRef(onSent)
   onSentRef.current = onSent
 
-  // Another decision, or another purpose: a fresh draft.
+  // The card has the words now: they are its own to keep or lose.
+  useEffect(() => {
+    if (!d) return
+    const last = heldDraft<KeptCard>(answerId(d.key))
+    if (last?.error !== undefined) idem.resume(last.kept.idem, last.error)
+    tookDraft(answerId(d.key))
+    tookDraft(leaningId(d.key))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [d?.key])
+  // Back while its Send counts, and the decision has moved: it is stopped,
+  // as it would answer what the person has not read, and the draft marked.
+  useEffect(() => {
+    const k = d && undoSend.waiting ? heldDraft<KeptCard>(answerId(d.key)) : undefined
+    const mark = k && movedMark(d!, k.kept)
+    if (!mark || !undoSend.undo()) return
+    setState((s) => ({ ...s, mark }))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [d?.version, undoSend.waiting])
+
   // The same decision for another purpose (an agent's answer now waits for
   // the viewer's ratification): a draft with nothing chosen or typed takes
   // the new purpose's (round 1, R1-49).
@@ -72,11 +147,8 @@ export function useSingleCard(d: DecisionView | undefined, purpose: Purpose, onS
       }
       return
     }
-    // The page went on to another decision: what waits for the last one goes now.
-    undoSend.leave()
     keyRef.current = d?.key
     purposeRef.current = purpose
-    setState({ draft: { ...newDraft(d ?? {}, purpose), comment } })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [d?.key, purpose])
 
@@ -93,28 +165,20 @@ export function useSingleCard(d: DecisionView | undefined, purpose: Purpose, onS
     const key = d.key
     const sent = state.draft
     const body = answerBody(sent, d.version)
-    const request = { ...body, idempotency_key: idem.get(`${key} ${JSON.stringify(body)}`), client_hint: clientHint() }
-    // The card may show another decision by the time the reply comes.
-    const here = () => keyRef.current === key
-    undoSend.start(() => {
-      setBusy(true)
-      return sendHeld(() => call(() => api.POST('/v1/decisions/{key}/answers', { params: { path: { key } }, body: request, keepalive: keeps(request) })))
-        .then((ack) => {
-          idem.settle()
-          if (here()) setState((s) => ({ ...s, ack, ackAt: Date.now(), outcome: undefined, sent }))
+    const of = `${key} ${JSON.stringify(body)}`
+    const request = { ...body, idempotency_key: idem.get(of), client_hint: clientHint() }
+    const chose = sendingWhat(sent, d.options ?? [])
+    const kept: KeptCard = { draft: sent, version: d.version, state: d.state, idem: { key: request.idempotency_key, of } }
+    const h = undoSend.start(
+      () =>
+        sendHeld(() => call(() => api.POST('/v1/decisions/{key}/answers', { params: { path: { key } }, body: request, keepalive: keeps(request) }))).then((ack) => {
           afterAnswer(key, ack)
-          if (here()) onSentRef.current?.(ack, sent.comment)
-        })
-        .catch((e) => {
-          // Only a failure that may have stored the answer keeps the key, so
-          // sending again replays it rather than answering twice.
-          idem.settle(e)
-          if (here()) setState((s) => ({ ...s, outcome: outcomeOf(problemDocOf(e)), sent, ack: undefined }))
-          throw e
-        })
-        .finally(() => setBusy(false))
-    }, { what: `${key}, ${sendingWhat(sent, d.options ?? [])}`, keys: [key], body: request, line })
-  }, [d, canSend, state.draft, undoSend, idem, line])
+          return ack
+        }),
+      { what: `${key}, ${chose}`, keys: [key], body: request, back: backTo(key), kept, line: { what: 'decision', key, chose } },
+    )
+    if (h) onHeld?.(h)
+  }, [d, canSend, state.draft, undoSend, idem, onHeld])
 
   return {
     state,

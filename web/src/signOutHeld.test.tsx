@@ -3,11 +3,12 @@
 // before the session ends, never after it, and a toast says so. Sign-out
 // waits for the reply, but not for ever. A session that ends by itself says
 // what waited was not sent.
-import { act } from 'react'
+import { act, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { api, ApiError, call, toProblem } from './api/client'
+import { heldDraft } from './lib/heldSend'
 import { useUndoSend } from './pages/decide/SendBar'
 import { LoginPage } from './pages/Login'
 import { SessionProvider, useSession } from './session'
@@ -35,25 +36,28 @@ async function mount(reply?: () => Promise<unknown>, held = true) {
   let hold!: ReturnType<typeof useUndoSend>
   let session!: ReturnType<typeof useSession>
   function Page() {
-    hold = useUndoSend()
+    hold = useUndoSend('decision:PA-D4')
     return null
   }
+  let leave!: (b: boolean) => void
   function App() {
+    const [away, setAway] = useState(false)
+    leave = setAway
     session = useSession()
-    return session.status === 'in' ? <Page /> : session.status === 'out' ? <LoginPage /> : null
+    return session.status === 'in' ? (away ? null : <Page />) : session.status === 'out' ? <LoginPage /> : null
   }
   const host = document.createElement('div')
   const root = createRoot(host)
   await act(async () => root.render(<MemoryRouter><ToastProvider><SessionProvider><App /></SessionProvider></ToastProvider></MemoryRouter>))
   done = () => act(() => root.unmount())
-  act(() =>
+  act(() => {
     hold.start(async () => {
       log.push('answer')
       await reply?.()
       log.push('stored')
-    }, held ? { what: 'PA-D4, B', keys: ['PA-D4'], body: {} } : undefined),
-  )
-  return { host, signOut: () => act(async () => void session.signOut()), undo: () => act(() => void hold.undo()), refresh: () => act(async () => void (await session.refresh().catch(() => {}))), signIn: (handle: string) => act(async () => session.signedIn({ csrf_token: 'z', person: { handle }, memberships: [], session: { id: 'z' } } as never)) }
+    }, { what: 'PA-D4, B', keys: ['PA-D4'], ...(held ? { body: {} } : {}), back: { to: '/d/PA-D4', words: 'Open PA-D4' }, kept: { words: 'as typed' } })
+  })
+  return { host, leave: () => act(() => leave(true)), signOut: () => act(async () => void session.signOut()), undo: () => act(() => void hold.undo()), refresh: () => act(async () => void (await session.refresh().catch(() => {}))), signIn: (handle: string) => act(async () => session.signedIn({ csrf_token: 'z', person: { handle }, memberships: [], session: { id: 'z' } } as never)) }
 }
 
 it('sends what waits, and hears its reply, before the session ends', async () => {
@@ -134,4 +138,28 @@ it('what the last session sent and never heard of is neither waited for nor name
   await signOut()
   expect(log).toEqual(['answer', '/v1/auth/logout'])
   expect(host.querySelector('[data-testid="login-unconfirmed"]')).toBeNull()
+})
+
+it.each([true, false])('its page left (%s), the session ending by itself stops it at once: no words of it, no Undo and no draft for whoever signs in next (ui_hold_session)', async (left) => {
+  const { host, leave, signIn } = await mount(undefined)
+  if (left) {
+    leave()
+    expect(host.querySelector('[data-testid="held-words"]')?.textContent).toBe('Sending PA-D4, B, in 10 s.')
+  }
+  await act(async () => void (await call(async () => ({ error: { status: 401, code: 'session_ended' }, response: new Response(null, { status: 401 }) })).catch(() => {})))
+  expect(host.querySelector('[data-testid="held-line"]')).toBeNull()
+  expect(host.querySelector('[data-testid="held-said"]')?.textContent).toBe('')
+  expect([...host.querySelectorAll('[data-testid="toast"]')].map((t) => t.textContent)).toEqual([expect.stringMatching(/^Not sent: PA-D4\. (?!.*(B\b|Open))/)])
+  expect(heldDraft('decision:PA-D4')).toBeUndefined()
+  await signIn('mo')
+  await act(async () => void vi.advanceTimersByTime(15_000))
+  expect(log).toEqual([])
+})
+
+it('its page left, sign-out sends it before the session ends, and says so', async () => {
+  const { host, leave, signOut } = await mount(undefined)
+  leave()
+  await signOut()
+  expect(log).toEqual(['answer', 'stored', '/v1/auth/logout'])
+  expect(host.querySelector('[data-testid="toast"]')!.textContent).toBe('Sent: PA-D4, B.')
 })

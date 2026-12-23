@@ -12,6 +12,7 @@
 // draft's text, comment and reasoning go to the server exactly as the
 // browser's text box holds them (I13).
 import type { ProblemDoc } from '../api/client'
+import type { Upload } from './uploads'
 import type {
   AnswerKind,
   Config,
@@ -99,6 +100,8 @@ export interface CardDraft {
   images?: DecisionImage[]
   /** How many of the answer's pictures are still uploading: Send waits for them. */
   uploading?: number
+  /** Those pictures as the card holds them, for the one that takes up a held Send's draft; never sent. */
+  files?: Upload[]
 }
 
 /** What a queue row or a decision asks of the viewer. */

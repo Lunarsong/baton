@@ -20,12 +20,10 @@ import { approvalWait } from '../../lib/review'
 import { useSession } from '../../session'
 import { Skeleton } from '../../ui/Skeleton'
 import { useToast } from '../../ui/Toast'
-import { useUndoSend } from '../decide/SendBar'
 import { ApprovalCall, type LeanHold } from '../ticket/ApprovalCall'
 import { InlineComposer, useQuestionsToMe } from '../ticket/Composer'
 import { SummaryPanel } from '../ticket/SummaryPanel'
-import { useHeldRow, useRowBack } from './heldRow'
-import { useDrafted, useHoldList, useInPlace, useOpenReady } from './inPlace'
+import { heldLine, useDrafted, useHoldList, useInPlace, useOpenReady } from './inPlace'
 import { moveQuestion } from './rows'
 import s from './Needs.module.css'
 
@@ -94,28 +92,7 @@ export function OpenTicket({ id, ticket: key, ws, question, approve }: { id: str
 
   // A leaning on the approval waits out the undo window with its row off the
   // list, as one on a decision does (R471).
-  const held = useUndoSend()
-  const comeBack = useRowBack(id)
-  const [chose, setChose] = useState('')
-  const [failed, setFailed] = useState<unknown>()
-  const stored = useHeldRow({ id, what: 'leaning', key, chose, waiting: held.waiting, msLeft: held.msLeft, undo: held.undo, failed })
-  const hold: LeanHold = {
-    waiting: held.waiting,
-    drafted: setLeaning,
-    start: (send, words, body) => {
-      setChose(words)
-      setFailed(undefined)
-      held.start(
-        async () => {
-          const e = await send()
-          if (e === undefined) return stored()
-          setFailed(e)
-          throw e
-        },
-        { what: `your leaning on ${key}, ${words}`, keys: [key], body, line: comeBack },
-      )
-    },
-  }
+  const hold: LeanHold = { drafted: setLeaning, held: (h) => ip?.leave(id, heldLine(id, h)) }
 
   if (read.error && !t) return <ProblemNotice error={read.error} />
   if (!t) return <Skeleton what={`Loading ${key}`} kind="rows" rows={3} />

@@ -31,7 +31,7 @@ import { Panel } from '../../ui/Panel'
 import { Skeleton } from '../../ui/Skeleton'
 import { TextArea } from '../../ui/TextField'
 import { ApprovalWhy } from '../approve/ApprovalWhy'
-import { useProposalSend } from '../approve/Flow'
+import { keptProposal, useProposalSend } from '../approve/Flow'
 import { ApproveNext } from '../approve/Next'
 import { getProposal } from '../approve/requests'
 import { ArcTags, Progress } from '../Arcs'
@@ -99,9 +99,9 @@ function Proposal({ ws, p, setP, level, focus, arcs, labels, head, now, onCopy }
     invalidate((k) => k === arcKeys.focus(ws) || k.startsWith('arcs.') || k.startsWith('focus.'))
   }
   const approve = useProposalSend({ p, setP: (u) => setP(typeof u === 'function' ? u(p) : u), draft: { choice: 'approve', reason: '' }, onActed, now })
-  const [reason, setReason] = useState('')
-  const deny = useProposalSend({ p, setP: (u) => setP(typeof u === 'function' ? u(p) : u), draft: { choice: 'deny', reason }, onActed, now })
-  const [denying, setDenying] = useState(false)
+  const [reason, setReason] = useState(() => keptProposal(p.key, 'deny')?.kept.draft.reason ?? '')
+  const deny = useProposalSend({ p, setP: (u) => setP(typeof u === 'function' ? u(p) : u), draft: { choice: 'deny', reason }, onActed, now, as: 'deny' })
+  const [denying, setDenying] = useState(() => !!keptProposal(p.key, 'deny'))
   // R262: a person's own focus proposal, read on the web; they may withdraw it while it is open.
   const mine = ownProposal(p.proposed.by, useMe().person.handle)
   // R281: Approve is offered, and the proposal waits on the viewer, only when the server's view says they may approve it.

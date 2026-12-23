@@ -31,7 +31,7 @@
 // search and the filters above the rows, and each row opens its review
 // step or card; nothing is approved from the list.
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useNavigate, useLocation } from 'react-router'
 import { api, call } from '../api/client'
 import { getDecision, useConfig, useDecisionList, useWorkspaces, type DecisionListQuery, useNeedsCounts, useNeedsSection } from '../api/queries'
 import type { DecisionAnswerBatchResult, DecisionKind, DecisionRow, DecisionView, FeedEvent } from '../api/types'
@@ -68,7 +68,7 @@ import {
 } from '../lib/decisions'
 import { useAtOnce, useFresh } from '../lib/atOnce'
 import { plural } from '../lib/format'
-import { keeps, sendHeld } from '../lib/heldSend'
+import { heldDraft, keeps, sendHeld, tookDraft } from '../lib/heldSend'
 import { useNow, usePhone, useQuery } from '../lib/hooks'
 import { useShortcuts } from '../lib/shortcuts'
 import { newKey } from '../lib/useSubmit'
@@ -86,7 +86,7 @@ import { Tabs } from '../ui/Tabs'
 import { LiveMark, PolledMark } from '../ui/LiveMark'
 import { SearchField } from '../ui/SearchField'
 import type { ApproveItem } from '../lib/approvals'
-import { approveItems, ApproveTab, batchItems, batchWords, useApproveQueue } from './decide/ApproveTab'
+import { APPROVE_BATCH, approveItems, ApproveTab, batchItems, batchWords, useApproveQueue, type KeptApprovals } from './decide/ApproveTab'
 import { DecisionCard, type CardState } from './decide/DecisionCard'
 import { DecidedTab } from './decide/DecidedTab'
 import { QueueCard } from './decide/QueueCard'
@@ -119,6 +119,15 @@ export function DecidePage() {
   // queue, and their results must stay on screen.
   const [batchRows, setBatchRows] = useState<DecisionRow[] | null>(null)
   const batch = batchRows !== null
+  // A batch whose Send counts, or was undone or refused away from it: the
+  // page opens on it, as its link back does while the page shows its list.
+  const { key: visit } = useLocation()
+  useEffect(() => {
+    const last = heldDraft<KeptBatch>(BATCH)
+    if (last) setBatchRows(last.kept.rows)
+    const approvals = heldDraft<KeptApprovals>(APPROVE_BATCH)
+    if (approvals) setApproveBatch(approvals.kept.items)
+  }, [visit])
   // Once a batch has sent, its one primary under the results is the way
   // back; the header's copy goes (round 2, R2-79).
   const [batchFinished, setBatchFinished] = useState(false)
@@ -753,13 +762,37 @@ function LoadWorkspaceFacts({ ws, onFacts }: { ws: string; onFacts: (ws: string,
  * Batch mode: the page's cards stacked, one Send for every card with an
  * answer chosen, one undo window, then each card's own result (ruling R45).
  */
+const BATCH = 'batch:decide'
+interface KeptBatch {
+  rows: DecisionRow[]
+  cards: BatchCard[]
+}
+/** A card's words at Send, by its decision. */
+const sentOf = (k: KeptBatch) => k.cards.filter((c) => c.d && c.state.draft.mode !== '' && !c.state.ack && !sendBlocked(c.state))
+
 function Batch({ rows, marks, now, onDone, onFinished }: { rows: DecisionRow[]; marks: Marks; now: number; onDone: () => void; onFinished?: (done: boolean) => void }) {
-  const [cards, setCards] = useState<BatchCard[]>(() => rows.map((row) => ({ row, readSeq: marks[row.key]?.seq ?? 0, purpose: purposeOf(row), state: { draft: newDraft({}, purposeOf(row)) } })))
+  const [last] = useState(() => heldDraft<KeptBatch>(BATCH))
+  useEffect(() => tookDraft(BATCH), [])
+  const [cards, setCards] = useState<BatchCard[]>(() => last?.kept.cards ?? rows.map((row) => ({ row, readSeq: marks[row.key]?.seq ?? 0, purpose: purposeOf(row), state: { draft: newDraft({}, purposeOf(row)) } })))
   const [focus, setFocus] = useState(0)
-  const [busy, setBusy] = useState(false)
   const [summary, setSummary] = useState('')
-  const [error, setError] = useState<unknown>()
-  const undo = useUndoSend()
+  const [error, setError] = useState<unknown>(last?.error)
+  const undo = useUndoSend(BATCH, {
+    sent: (h) => {
+      const sent = sentOf(h.held.kept as KeptBatch)
+      const results = resultsByCard((h.reply as { results: Parameters<typeof resultsByCard>[0] }).results, sent.length)
+      setSummary(batchSummary(results))
+      const byKey = new Map(sent.map((c, i) => [c.row.key, { r: results[i], sent: c.state.draft }]))
+      setCards((cs) =>
+        cs.map((c) => {
+          const got = byKey.get(c.row.key)
+          return got ? { ...c, state: resultState(c.state, got.r, got.sent) } : c
+        }),
+      )
+    },
+    refused: (h) => setError(h.error),
+  })
+  const busy = undo.busy
   const { me: who, membership } = useSession()
   // Roles, decision kinds and members differ by workspace: each card is
   // judged by its own workspace's, each read once for the batch.
@@ -835,35 +868,33 @@ function Batch({ rows, marks, now, onDone, onFinished }: { rows: DecisionRow[]; 
       return
     }
     if (!canSend) return
-    const batch = ready.map((c) => ({ key: c.row.key, sent: c.state.draft, body: answerBody(c.state.draft, c.d!.version) }))
+    const batch = ready.map((c) => ({ key: c.row.key, body: answerBody(c.state.draft, c.d!.version) }))
     const key = newKey()
     setSummary('')
     setError(undefined)
     const request = batchBody(batch.map((b) => ({ decision: b.key, body: { ...b.body, client_hint: clientHint() } })), key)
-    undo.start(() => {
-      setBusy(true)
-      return sendHeld(() => call(() => api.POST('/v1/decisions/answers', { body: request, keepalive: keeps(request) })))
-        .then((r) => {
-          const results = resultsByCard(r.results, batch.length)
-          setSummary(batchSummary(results))
-          const byKey = new Map(batch.map((b, i) => [b.key, { r: results[i], sent: b.sent }]))
-          setCards((cs) =>
-            cs.map((c) => {
-              const got = byKey.get(c.row.key)
-              if (!got) return c
-              return { ...c, state: resultState(c.state, got.r, got.sent) }
-            }),
-          )
-          for (const [k, { r: res }] of byKey) if (res && res.status < 300) afterAnswer(k, res.ack)
+    const kept: KeptBatch = { rows, cards }
+    const resultsOf = (r: { results: Parameters<typeof resultsByCard>[0] }) => resultsByCard(r.results, batch.length)
+    undo.start(
+      () =>
+        sendHeld(() => call(() => api.POST('/v1/decisions/answers', { body: request, keepalive: keeps(request) }))).then((r) => {
+          const results = resultsOf(r)
+          batch.forEach((b, i) => {
+            const res = results[i]
+            if (res && res.status < 300) afterAnswer(b.key, res.ack)
+          })
           invalidate((k) => k.startsWith('decision.list:'))
-          return `${batchSummary(results)}.`
-        })
-        .catch((e) => {
-          setError(e)
-          throw e
-        })
-        .finally(() => setBusy(false))
-    }, { what: plural(batch.length, 'answer'), keys: batch.map((b) => b.key), body: request })
+          return r
+        }),
+      {
+        what: plural(batch.length, 'answer'),
+        keys: batch.map((b) => b.key),
+        body: request,
+        back: { to: window.location.pathname + window.location.search, words: batch.length === 1 ? 'Open the answer' : 'Open the answers' },
+        kept,
+        says: (r: { results: Parameters<typeof resultsByCard>[0] }) => `${batchSummary(resultsOf(r))}.`,
+      },
+    )
   }
 
   // j and k move between cards, bringing the next into view. A click that

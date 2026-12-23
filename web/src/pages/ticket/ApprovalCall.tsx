@@ -22,7 +22,10 @@ import { TextArea } from '../../ui/TextField'
 import { Shield } from '../../icons'
 import type { ApprovalMoves } from '../../lib/approvalCall'
 import { approvalHeading, viewerMoves, whoApproves } from '../../lib/approvalCall'
-import { keeps, sendHeld } from '../../lib/heldSend'
+import { heldDraft, keeps, sendHeld, tookDraft, type Hold } from '../../lib/heldSend'
+import { sendingText } from '../../lib/decisions'
+import { useUndoSend } from '../decide/SendBar'
+import { backTo } from '../decide/useCard'
 import { moveWord, waitedLine } from '../../lib/review'
 import { useIdemKey } from '../../lib/useSubmit'
 import type { Target } from '../../api/types'
@@ -170,11 +173,10 @@ type ApprovalLeaning = { lean: 'approve' | 'send_back'; line?: string }
 
 /** A page that holds a leaning for the undo window before it goes, as a Dashboard row does (R471). */
 export interface LeanHold {
-  waiting: boolean
   /** Hears whether the card holds a leaning not yet sent, so that a row closed with one keeps it. */
   drafted?: (has: boolean) => void
-  /** Holds the send, given what it says in words and its body; the send resolves to what refused it, if anything did. */
-  start: (send: () => Promise<unknown>, chose: string, body: unknown) => void
+  /** Hears each leaning as it is held; the page has the line with its Undo. */
+  held: (h: Hold) => void
 }
 
 /**
@@ -182,7 +184,8 @@ export interface LeanHold {
  * send back, a line on why, and Send my leaning; the move stays theirs. The
  * saved leaning is shown with Change, and Send waits until the draft
  * differs from it, as on a decision's weigh-in card (BAT-209). It is sent
- * at once, unless the page holds it.
+ * at once, unless the page holds it (the Dashboard); one held there shows
+ * on the ticket's page too, with its Undo.
  */
 function ApprovalLean({ ticketKey, by, mine, onDone, hold }: { ticketKey: string; by: string; mine?: ApprovalLeaning; onDone: () => void; hold?: LeanHold }) {
   const titleId = useId()
@@ -190,12 +193,23 @@ function ApprovalLean({ ticketKey, by, mine, onDone, hold }: { ticketKey: string
   const [sent, setSent] = useState<ApprovalLeaning>()
   const [unchanged, setUnchanged] = useState(false)
   const saved = sent ?? mine
-  const [lean, setLean] = useState<ApprovalLeaning['lean'] | undefined>(saved?.lean)
-  const [line, setLine] = useState(saved?.line ?? '')
-  const [changing, setChanging] = useState(false)
+  // One that counts, or was undone or refused away from here: its words, over the saved ones.
+  const id = `approval:${ticketKey}`
+  const [last] = useState(() => heldDraft<ApprovalLeaning>(id))
+  useEffect(() => tookDraft(id), [id])
+  const [lean, setLean] = useState<ApprovalLeaning['lean'] | undefined>((last?.kept ?? saved)?.lean)
+  const [line, setLine] = useState((last?.kept ?? saved)?.line ?? '')
+  const [changing, setChanging] = useState(!!last && !!saved)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<unknown>()
+  const [error, setError] = useState<unknown>(last?.error)
   const idem = useIdemKey()
+  const stored = (body: ApprovalLeaning, unchanged: boolean) => {
+    setUnchanged(unchanged)
+    setSent(body)
+    setChanging(false)
+    onDone()
+  }
+  const undo = useUndoSend(id, { sent: (h) => stored(h.held.kept as ApprovalLeaning, !!(h.reply as { unchanged?: boolean }).unchanged), refused: (h) => setError(h.error) }, !hold)
   const mineKey = mine ? `${mine.lean} ${mine.line ?? ''}` : ''
   useEffect(() => {
     if (!mine || changing) return
@@ -207,7 +221,7 @@ function ApprovalLean({ ticketKey, by, mine, onDone, hold }: { ticketKey: string
   }, [mineKey])
   const draft = { mode: 'option' as const, option: lean ?? '', text: '', comment: line }
   const same = leanSame(saved && { option: saved.lean, line: saved.line }, draft)
-  const held = !!hold?.waiting
+  const held = undo.waiting || undo.busy
   const locked = !!saved && !changing
   const canSend = !!lean && !busy && !held && !same
   const unsent = saved ? !same : !!lean || line.trim() !== ''
@@ -217,20 +231,14 @@ function ApprovalLean({ ticketKey, by, mine, onDone, hold }: { ticketKey: string
     drafted(true)
     return () => drafted(false)
   }, [drafted, unsent])
-  async function post(body: ApprovalLeaning): Promise<unknown> {
+  const post = (body: ApprovalLeaning) =>
+    idem.send(ticketKey, body, (b) => sendHeld(() => call(() => api.POST('/v1/tickets/{key}/approval/lean', { params: { path: { key: ticketKey } }, body: b, keepalive: keeps(b) }))))
+  async function sendNow(body: ApprovalLeaning) {
     setBusy(true)
-    setError(undefined)
     try {
-      const r = await idem.send(ticketKey, body, (b) =>
-        sendHeld(() => call(() => api.POST('/v1/tickets/{key}/approval/lean', { params: { path: { key: ticketKey } }, body: b, keepalive: keeps(b) }))),
-      )
-      setUnchanged(!!r.unchanged)
-      setSent(body)
-      setChanging(false)
-      onDone()
+      stored(body, !!(await post(body)).unchanged)
     } catch (e) {
       setError(e)
-      return e
     } finally {
       setBusy(false)
     }
@@ -238,8 +246,10 @@ function ApprovalLean({ ticketKey, by, mine, onDone, hold }: { ticketKey: string
   function send() {
     if (!lean || !canSend) return
     const body: ApprovalLeaning = { lean, line: line.trim() || undefined }
-    if (hold) hold.start(() => post(body), leanWord(lean), body)
-    else void post(body)
+    setError(undefined)
+    if (!hold) return void sendNow(body)
+    const h = undo.start(() => post(body), { what: `your leaning on ${ticketKey}, ${leanWord(lean)}`, keys: [ticketKey], body, back: backTo(ticketKey), kept: body, line: { what: 'leaning', key: ticketKey, chose: leanWord(lean) } })
+    if (h) hold.held(h)
   }
   const said = saved || lean ? leanBarText(saved && { option: leanWord(saved.lean), line: saved.line }, by, { mode: 'option', option: leanWord(lean ?? ''), comment: line }, { same, unchanged: unchanged && same }) : 'Choose approve or send back.'
   // Cmd or Ctrl+Enter sends the leaning, as on a decision's weigh-in card.
@@ -269,9 +279,16 @@ function ApprovalLean({ ticketKey, by, mine, onDone, hold }: { ticketKey: string
         <TextArea label={`Why, in a line (${by} sees it with your name)`} value={line} onChange={(e) => setLine(e.target.value)} rows={2} maxLength={200} disabled={locked || busy || held} data-testid="approval-lean-line" />
         {error !== undefined && <ProblemNotice error={error} />}
         <div className={s.leanSend}>
-          <strong data-testid="approval-lean-state">{said}</strong>
+          <strong data-testid="approval-lean-state" aria-hidden={undo.waiting || undefined}>
+            {undo.waiting ? sendingText(undo.msLeft) : said}
+          </strong>
           <span className={s.leanActs}>
-            {locked && (
+            {undo.waiting && (
+              <Button onClick={undo.undo} aria-keyshortcuts="u" data-testid="undo">
+                Undo<span className="sr-only">: your leaning is not sent yet</span>
+              </Button>
+            )}
+            {locked && !undo.waiting && (
               <Button
                 onClick={() => {
                   setUnchanged(false)

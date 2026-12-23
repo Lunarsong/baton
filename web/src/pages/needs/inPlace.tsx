@@ -15,12 +15,13 @@
 // sent with Undo for a moment, and the next row opens. A leaving row stays
 // mounted, hidden, so a send still in its undo window can be stopped and a
 // failed one comes back with its card.
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
 import { Link } from 'react-router'
 import { Check, ChevronUp } from '../../icons'
 import { undoWindowMs } from '../../lib/decisions'
+import { liveHolds, showHold, undoHold, watchHolds, type Card as HoldCard, type Hold } from '../../lib/heldSend'
 import { isTypingTarget } from '../../lib/keys'
-import { nextAfter, placeOf, stepIn } from '../../lib/needsOpen'
+import { nextAfter, placeOf, sentWords, stepIn } from '../../lib/needsOpen'
 import { useShortcuts } from '../../lib/shortcuts'
 import { Button } from '../../ui/Button'
 import s from './Needs.module.css'
@@ -39,6 +40,24 @@ export interface SentLine {
    * drawn again or dropped; at 0 Undo goes.
    */
   count?: { until: number; words: (secs: number) => string }
+  /** The held Send it shows, so that the toasts don't. */
+  hold?: Hold
+}
+
+/** A held Send's line, counting down with its Undo; then that it is going, or gone. */
+export function heldLine(id: string, h: Hold): SentLine {
+  const of = h.held.line!
+  const at = (secs: number) => sentWords({ ...of, phase: secs ? 'waiting' : 'sending', secs })
+  if (h.phase !== 'waiting') return { id, hold: h, words: h.phase === 'sent' ? sentWords({ ...of, phase: 'sent' }) : at(0) }
+  const left = h.pending.left()
+  return { id, hold: h, words: at(Math.ceil(left / 1000)), undo: () => void undoHold(h), undoWords: `stops it before it is sent; ${of.key} opens again`, count: { until: Date.now() + left, words: at } }
+}
+
+/** The row of what a held Send is about, wherever it was pressed: a decision's own, or the ticket whose approval it leans on. */
+function rowOfHold(list: HTMLElement | null, h: Hold): string | undefined {
+  const key = h.held.line?.key
+  const li = key && [...(list?.querySelectorAll<HTMLElement>('[data-open-id]') ?? [])].find((el) => el.dataset.object === key || (el.dataset.kind === 'approval' && el.dataset.ticket === key))
+  return li ? li.dataset.openId : undefined
 }
 
 export interface InPlace {
@@ -67,6 +86,9 @@ export interface InPlace {
 
 export const InPlaceContext = createContext<InPlace | undefined>(undefined)
 export const useInPlace = () => useContext(InPlaceContext)
+
+/** The line, as what shows a held Send. */
+const LINE: HoldCard = { shows: true }
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex="0"]'
 /** The row of an item that opens in place. */
@@ -134,8 +156,14 @@ export function useInPlaceHost(list: RefObject<HTMLElement | null>): { ctx: InPl
     [titleOf],
   )
   // tick marks a countdown, which a screen reader is not told.
+  // The held Send the line shows: another's line, or none, gives it to the toasts.
+  const shows = useRef<{ h: Hold; off: () => void }>(undefined)
   const put = useCallback((l: SentLine | undefined, tick = false) => {
     lineRef.current = l
+    if (shows.current?.h !== l?.hold) {
+      shows.current?.off()
+      shows.current = l?.hold && { h: l.hold, off: showHold(l.hold, LINE) }
+    }
     setLine(l)
     if (!tick) setSaid(l?.words ?? '')
   }, [])
@@ -204,7 +232,7 @@ export function useInPlaceHost(list: RefObject<HTMLElement | null>): { ctx: InPl
     const t = setInterval(() => {
       const secs = Math.max(0, Math.ceil((count.until - Date.now()) / 1000))
       const words = count.words(secs)
-      if (secs === 0) put({ id: line.id, words })
+      if (secs === 0) put({ id: line.id, words, hold: line.hold })
       else if (words !== line.words) put({ ...line, words }, true)
     }, 200)
     return () => clearInterval(t)
@@ -235,6 +263,50 @@ export function useInPlaceHost(list: RefObject<HTMLElement | null>): { ctx: InPl
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [open, close, titleOf])
+
+  // The rows held, wherever their Send was pressed: off the list and out of
+  // its counts while it counts, the newest on the line, those before it with
+  // the toasts. Nothing opens for one that was held before the page did.
+  useSyncExternalStore(watchHolds, liveHolds)
+  const heldRows = useRef(new Map<Hold, string>())
+  useLayoutEffect(() => {
+    const rows = heldRows.current
+    let fresh: Hold | undefined
+    for (const h of liveHolds()) {
+      const id = rowOfHold(list.current, h)
+      if (!id || rows.get(h) === id) continue
+      rows.set(h, id)
+      if (leavingRef.current.has(id)) continue
+      fresh = h
+      leavingRef.current = new Set(leavingRef.current).add(id)
+      if (openRef.current === id) setOpen(undefined)
+    }
+    if (fresh) {
+      setLeaving(leavingRef.current)
+      if (!lineRef.current?.undo) put(heldLine(rows.get(fresh)!, fresh))
+    }
+    for (const [h, id] of rows) {
+      const mine = lineRef.current?.hold === h
+      if (h.phase === 'waiting') continue
+      if (h.phase === 'sending') {
+        if (mine && lineRef.current?.undo) put(heldLine(id, h))
+        continue
+      }
+      rows.delete(h)
+      if (h.phase === 'sent') {
+        if (mine) put(heldLine(id, h))
+        continue
+      }
+      // Undone or refused: the row comes back open, if the list still has it.
+      const there = list.current?.querySelector(rowSel(id))
+      if (mine) put(h.phase === 'undone' && there ? { id, words: `Not sent: ${h.held.line!.key} is back in the list.` } : undefined)
+      if (there) ctx.back(id)
+    }
+  })
+  useEffect(() => () => {
+    shows.current?.off()
+    shows.current = undefined
+  }, [])
 
   // K and J: the next or previous row; with one open, it opens there.
   useShortcuts((a) => {

@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { OwedRow } from '../../api/types'
 import { api } from '../../api/client'
 import { undoWindowMs } from '../../lib/decisions'
+import { sessionOver } from '../../lib/heldSend'
 import { owedId } from '../../lib/needs'
 import { ToastProvider } from '../../ui/Toast'
 import { InPlaceContext, SentLineView, useInPlaceHost } from './inPlace'
@@ -38,6 +39,7 @@ beforeEach(() => {
 afterEach(() => {
   for (const c of cleanup) c()
   cleanup = []
+  sessionOver()
   vi.useRealTimers()
   vi.restoreAllMocks()
 })
@@ -127,7 +129,10 @@ describe('a leaning on an approval, sent from its row', () => {
     expect(post).toHaveBeenCalledTimes(1)
     expect(post.mock.calls[0][1]).toMatchObject({ body: { lean: 'send_back', line: 'The codes differ.' } })
     expect(said(el)).toBe('Sending your leaning on PA-1 now: send back. It left the list.')
-    await act(async () => answer({ data: { lean: 'send_back' }, response: new Response() }))
+    await act(async () => {
+      answer({ data: { lean: 'send_back' }, response: new Response() })
+      await vi.advanceTimersByTimeAsync(0)
+    })
     expect(said(el)).toBe('Sent: your leaning on PA-1, send back. It left the list.')
   })
 

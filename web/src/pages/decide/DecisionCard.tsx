@@ -53,11 +53,13 @@ import {
   type LiveMark,
   type Outcome,
   type Purpose,
+  sendingText,
+  sendingWhat,
 } from '../../lib/decisions'
 import { correctLeftWords, correctMinutesLeft, correction } from '../../lib/correct'
 import { actorLine, ago, dayClock, limitText } from '../../lib/format'
 import { optionLook } from '../../lib/looks'
-import { keeps, sendHeld } from '../../lib/heldSend'
+import { keeps, sendHeld, type Hold } from '../../lib/heldSend'
 import { usePhone } from '../../lib/hooks'
 import { useSession } from '../../session'
 import { Alert } from '../../ui/Alert'
@@ -77,12 +79,16 @@ import { AnswerPictures, answerImages, answerPictures, SentPictures } from './An
 import { useUploads } from '../../lib/uploads'
 import { ImageViewer } from '../../ui/ImageViewer'
 import { AnswerQuote, optionText } from './Answer'
+import { useUndoSend } from './SendBar'
+import { afterAnswer, backTo, leaningId, type KeptCard } from './useCard'
 import s from './Decide.module.css'
 import { Key } from '../../ui/Key'
 
 /** A card's draft and what became of its last Send. */
 export interface CardState {
   draft: CardDraft
+  /** The draft is that of a Send that counts, or was undone or refused, away from this card: it is not started afresh. */
+  resumed?: boolean
   outcome?: Outcome
   /** The draft as it was sent: a lint refusal's offsets refer to it. */
   sent?: CardDraft
@@ -244,7 +250,8 @@ export function DecisionCard(p: DecisionCardProps) {
   // An answer's pictures upload to a ticket the decision blocks or is about
   // (rulings 18 and 22); Send waits for them, and leaving unsent withdraws them.
   const answerTicket = (d.blocks ?? [])[0] ?? (d.about ?? [])[0]
-  const answerUploads = useUploads(answerTicket)
+  // Those of a held Send are its own: they stay as its card goes, and the card that takes it up has them.
+  const answerUploads = useUploads(answerTicket, { start: dr.files, keep: !!p.locked })
   const [answerView, setAnswerView] = useState<number>()
   const answerPics = answerPictures(answerUploads.uploads)
   const imagesKey = answerImages(answerUploads.uploads)
@@ -254,7 +261,7 @@ export function DecisionCard(p: DecisionCardProps) {
   useEffect(() => {
     const images = answerImages(answerUploads.uploads)
     if ((dr.images ?? []).map((x) => x.image).join(',') === imagesKey && (dr.uploading ?? 0) === uploadingNow) return
-    set({ ...dr, images, uploading: uploadingNow })
+    set({ ...dr, images, uploading: uploadingNow, files: answerUploads.uploads })
     // Only when the uploads change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [imagesKey, uploadingNow])
@@ -797,8 +804,12 @@ export interface Leaning {
   error?: unknown
   /** The bar's words. */
   text: string
-  /** Sends the draft; resolves to what refused it, if anything did. */
-  send: () => Promise<unknown>
+  /** It waits out the undo window (one sent from the Dashboard does), and Undo stops it. */
+  waiting: boolean
+  msLeft: number
+  undo: () => boolean
+  /** Sends the draft; one that a page holds, once the undo window is over. */
+  send: () => Promise<void>
   change: () => void
 }
 
@@ -808,9 +819,10 @@ export interface Leaning {
  * unlocks it, and Send waits while the draft says what is saved. A retry
  * of the same words keeps its idempotency key; new words get a new one. A
  * reply that recorded nothing says "Already sent". on is false where the
- * viewer is not asked to weigh in.
+ * viewer is not asked to weigh in. onHeld is a page that holds the Send
+ * for the undo window with a line of its own, and hears it held.
  */
-export function useLeaning(d: DecisionView | undefined, card: { state: CardState; setState: (s: CardState) => void }, viewerHandle: string, by: string, reread: () => Promise<unknown> | void, on = true): Leaning {
+export function useLeaning(d: DecisionView | undefined, card: { state: CardState; setState: (s: CardState) => void }, viewerHandle: string, by: string, reread: () => Promise<unknown> | void, on = true, onHeld?: (h: Hold) => void): Leaning {
   const saved = useMemo(() => (on && d ? savedLeaning(d.leanings, viewerHandle) : undefined), [on, d, viewerHandle])
   const [changing, setChanging] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -821,12 +833,21 @@ export function useLeaning(d: DecisionView | undefined, card: { state: CardState
   const last = useRef<{ decision: string; body: string; key: string; sent: ReturnType<typeof leanBody> }>(undefined)
   const lastHere = () => (d && last.current?.decision === d.key ? last.current : undefined)
   const seeded = useRef('')
+  const stored = (unchanged: boolean) => {
+    if (last.current) last.current = { ...last.current, key: '' }
+    setUnchanged(unchanged)
+    setChanging(false)
+    return reread()
+  }
+  const hold = useUndoSend(on && d ? leaningId(d.key) : undefined, { sent: (h) => void stored(!!(h.reply as { unchanged?: boolean }).unchanged), refused: (h) => setError(h.error) }, !onHeld)
   const savedKey = saved ? JSON.stringify(saved) : ''
   const dr = card.state.draft
   // The card starts at the saved leaning, and again when a read brings a new one.
   useEffect(() => {
     if (!d || !saved || changing || seeded.current === `${d.key}:${savedKey}`) return
     seeded.current = `${d.key}:${savedKey}`
+    // A new leaning taken up from its Send: it stays, over the saved one.
+    if (card.state.resumed) return setChanging(true)
     card.setState({ ...card.state, draft: leanDraft(saved, card.state.draft) })
     // Only when the saved leaning changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -834,34 +855,43 @@ export function useLeaning(d: DecisionView | undefined, card: { state: CardState
   const body = leanBody(dr)
   const same = leanSame(saved, dr, lastHere()?.sent)
   const send = async () => {
-    if (!d || !body || busy || same) return
+    if (!d || !body || busy || hold.waiting || hold.busy || same) return
     const json = JSON.stringify(body)
     // A retry keeps its key; a Send that went through spends it, so the same words sent again are a new intent.
     const prev = lastHere()
     const cur = prev?.body === json && prev.key ? prev : { decision: d.key, body: json, key: `lean:${d.key}:${Date.now().toString(36)}`, sent: body }
     last.current = cur
-    const key = cur.key
-    setBusy(true)
-    setError(undefined)
-    try {
-      const request = { ...body, idempotency_key: key }
+    const request = { ...body, idempotency_key: cur.key }
+    const post = async () => {
       const r = await sendHeld(() => call(() => api.POST('/v1/decisions/{key}/lean', { params: { path: { key: d.key } }, body: request, keepalive: keeps(request) })))
-      last.current = { ...cur, key: '' }
-      setUnchanged(!!r.unchanged)
-      setChanging(false)
-      await reread()
+      afterAnswer(d.key)
+      return r
+    }
+    setError(undefined)
+    if (onHeld) {
+      const chose = sendingWhat(dr, d.options ?? [])
+      const kept: KeptCard = { draft: dr, version: d.version, state: d.state }
+      const h = hold.start(post, { what: `your leaning on ${d.key}, ${chose}`, keys: [d.key], body: request, back: backTo(d.key), kept, line: { what: 'leaning', key: d.key, chose } })
+      if (h) onHeld(h)
+      return
+    }
+    setBusy(true)
+    try {
+      await stored(!!(await post()).unchanged)
     } catch (e) {
       setError(e)
-      return e
     } finally {
       setBusy(false)
     }
   }
   return {
     saved,
-    locked: !!saved && !changing,
-    canSend: !!body && !busy && !same,
-    busy,
+    locked: (!!saved && !changing) || hold.waiting,
+    canSend: !!body && !busy && !hold.waiting && !hold.busy && !same,
+    busy: busy || hold.busy,
+    waiting: hold.waiting,
+    msLeft: hold.msLeft,
+    undo: hold.undo,
     error,
     text: leanBarText(saved, by, dr, { same, unchanged: unchanged && same }),
     send,
@@ -874,6 +904,17 @@ export function useLeaning(d: DecisionView | undefined, card: { state: CardState
 
 /** A weigh-in's bar under the card: the leaning, Change while it is saved, and Send my leaning. */
 export function LeanBar({ lean }: { lean: Leaning }) {
+  if (lean.waiting)
+    return (
+      <div className={s.leanBar} data-testid="lean-bar" data-state="waiting">
+        <strong aria-hidden="true">{sendingText(lean.msLeft)}</strong>
+        <span className={s.leanActs}>
+          <Button onClick={lean.undo} aria-keyshortcuts="u" data-testid="undo">
+            Undo<span className="sr-only">: your leaning is not sent yet</span>
+          </Button>
+        </span>
+      </div>
+    )
   return (
     <div className={s.leanBar} data-testid="lean-bar" data-saved={lean.saved ? (lean.locked ? 'shown' : 'changing') : undefined}>
       <strong>{lean.text}</strong>
