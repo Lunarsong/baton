@@ -2,6 +2,7 @@ package core_test
 
 import (
 	"testing"
+	"time"
 
 	"baton/internal/core"
 	"baton/internal/problem"
@@ -35,7 +36,11 @@ func declareTestOps4(r *registry.Registry) {
 		Errors: []string{problem.CodeUnauthenticated, problem.CodeSessionEnded, problem.CodeNotFound, problem.CodeValidationFailed,
 			problem.CodeScopeMissing}})
 	core.BindWrite(r, "test.attach", core.Write[attachIn, struct{}, attachOut]{
-		Prepare: func(p *core.Pre, _ *attachIn) (any, error) {
+		Prepare: func(p *core.Pre, in *attachIn) (any, error) {
+			if in.Body.Name == lateLog {
+				time.Sleep(150 * time.Millisecond)
+				p.Received()
+			}
 			return core.InCommand(p.Ctx), nil
 		},
 		Apply: func(c *core.Cmd, _ *attachIn, _ *struct{}) (*attachOut, error) {
@@ -45,6 +50,30 @@ func declareTestOps4(r *registry.Registry) {
 			}
 			return &attachOut{Prepared: c.Prepared.(bool), Applied: core.InCommand(c.Ctx), EventSeq: seq}, nil
 		},
+	})
+}
+
+// lateLog is the name of a test attachment whose Prepare phase says, 150 ms
+// in, that its body has just arrived.
+const lateLog = "late.log"
+
+// TestReceivedIsForForms: an operation whose body is JSON, which has
+// arrived before its write begins, cannot start its write time-out again
+// (core.Pre.Received): one that says so after the time-out passed is still
+// refused as busy, and records nothing.
+func TestReceivedIsForForms(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
+		f := newFx(t, eng)
+		tok := f.token("impl-1")
+		f.limit(tok, []string{"read", "write", "attach"}, nil)
+		f.hooks.WriteTimeout = func(string) time.Duration { return 100 * time.Millisecond }
+		in := &attachIn{WS: "PA"}
+		in.Body.Name = lateLog
+		_, err := f.e.Execute(ctx, "test.attach", bearer(tok), in)
+		f.wantCode(err, "busy")
+		if n := f.count("SELECT COUNT(*) FROM event WHERE type = 'test.attached'"); n != 0 {
+			t.Errorf("%d events recorded", n)
+		}
 	})
 }
 

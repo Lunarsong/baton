@@ -21,6 +21,7 @@ var (
 	guardCommitDetach = guard.Declare("commit_detach", "the transaction begins on the deadline's context, so the write time-out can cancel COMMIT")
 	guardTimeoutBusy  = guard.Declare("timeout_busy", "after the write time-out, only context.DeadlineExceeded maps to 503 busy")
 	guardMonotonicNow = guard.Declare("monotonic_now", "now is the wall clock alone")
+	guardAfterBody    = guard.Declare("write_limit_after_body", "a write's time-out runs while its request's body still arrives, so an upload slower than it is always refused as busy")
 	guardWholeBudget  = guard.Declare("whole_budget", "PostgreSQL bounds each lock attempt (lock_timeout), not the lock statement's whole wait")
 )
 
@@ -148,8 +149,10 @@ func (e *commitError) Unwrap() error { return e.err }
 // waits, the time-out and a connection lost before COMMIT become 503 busy; a
 // failed COMMIT is 500 outcome_unknown; anything else is 500 internal and is
 // counted. keyed reports whether the request carried an idempotency key,
-// which makes outcome_unknown retryable (ruling R6).
-func (e *Engine) runWrite(ctx context.Context, op string, keyed func() bool, fn func(ctx context.Context) error) error {
+// which makes outcome_unknown retryable (ruling R6). afresh starts the
+// time-out again (Pre.Received): it ends the context fn had and returns the
+// one fn uses from there on.
+func (e *Engine) runWrite(ctx context.Context, op string, keyed func() bool, fn func(ctx context.Context, afresh func() context.Context) error) error {
 	wctx := ctx
 	limit := e.cfg.WriteTimeout
 	if h := e.hooks().WriteTimeout; h != nil {
@@ -157,13 +160,17 @@ func (e *Engine) runWrite(ctx context.Context, op string, keyed func() bool, fn 
 			limit = d
 		}
 	}
-	if !guardDetach.Off() {
-		var cancel context.CancelFunc
-		wctx, cancel = context.WithTimeout(context.WithoutCancel(ctx), limit)
-		defer cancel()
+	cancel := func() {}
+	defer func() { cancel() }()
+	afresh := func() context.Context {
+		if !guardDetach.Off() {
+			cancel()
+			wctx, cancel = context.WithTimeout(context.WithoutCancel(ctx), limit)
+		}
+		return wctx
 	}
 	callerLive := ctx.Err() == nil
-	err := fn(wctx)
+	err := fn(afresh(), afresh)
 	if callerLive && ctx.Err() != nil {
 		e.Stats.add(func(st *Stats) { st.CancelledMidWrite++ })
 	}

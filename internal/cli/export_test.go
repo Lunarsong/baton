@@ -185,3 +185,14 @@ func SetLaunchdWait(t testing.TB, poll, bound time.Duration) {
 	launchdPoll, launchdBound = poll, bound
 	t.Cleanup(func() { launchdPoll, launchdBound = oldPoll, oldBound })
 }
+
+// UploadTimeout is how long baton attach and baton doc import wait, and
+// SetUploadTimeout changes it until the test ends.
+func UploadTimeout() time.Duration { return uploadTimeout }
+
+func SetUploadTimeout(t testing.TB, d time.Duration) {
+	t.Helper()
+	old := uploadTimeout
+	uploadTimeout = d
+	t.Cleanup(func() { uploadTimeout = old })
+}

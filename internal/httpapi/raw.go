@@ -7,6 +7,7 @@ import (
 	"io"
 	"mime"
 	"mime/multipart"
+	"net"
 	"net/http"
 	"reflect"
 	"regexp"
@@ -48,6 +49,39 @@ const (
 // the moment its headers were read: a 25 MB file over a slow link, within
 // the 125 s a proxy in front of Baton waits for an answer.
 var UploadTimeout = 120 * time.Second
+
+// lateBody is a multipart body under UploadTimeout: once the deadline has
+// passed, every read answers with the refusal of a body that came too
+// slowly, whichever stage was reading it, and the connection closes, since
+// what is left of the body may yet come.
+type lateBody struct {
+	io.ReadCloser
+	w    http.ResponseWriter
+	late *problem.Problem
+}
+
+func (b *lateBody) Read(p []byte) (int, error) {
+	if b.late != nil {
+		return 0, b.late
+	}
+	n, err := b.ReadCloser.Read(p)
+	var ne net.Error
+	if errors.As(err, &ne) && ne.Timeout() {
+		b.late = problem.Validation("body", fmt.Sprintf("The body did not arrive within %s; nothing was stored.", timeText(UploadTimeout)))
+		b.late.Fix = "Send a smaller file, or send it again over a faster link."
+		b.w.Header().Set("Connection", "close")
+		return n, b.late
+	}
+	return n, err
+}
+
+// timeText is a limit as people read it: 2 minutes, 90s.
+func timeText(d time.Duration) string {
+	if d > time.Minute && d%time.Minute == 0 {
+		return fmt.Sprintf("%d minutes", d/time.Minute)
+	}
+	return d.String()
+}
 
 // registerMultipart describes a multipart operation in the OpenAPI
 // document and, when h serves it, mounts it on mux.
@@ -271,8 +305,12 @@ func readMultipart(w http.ResponseWriter, r *http.Request, spec *registry.Spec, 
 		_ = rc.SetReadDeadline(time.Now().Add(UploadTimeout))
 		release = func() { _ = rc.SetReadDeadline(time.Time{}) }
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, limit)
+	body := &lateBody{ReadCloser: http.MaxBytesReader(w, r.Body, limit), w: w}
+	r.Body = body
 	if err := mi.ReadMultipart(multipart.NewReader(r.Body, params["boundary"])); err != nil {
+		if body.late != nil {
+			return release, body.late
+		}
 		if p := problem.As(err); p != nil {
 			return release, p
 		}

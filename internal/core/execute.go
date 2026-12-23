@@ -148,7 +148,7 @@ func (e *Engine) write(ctx context.Context, spec *registry.Spec, b *registry.Bin
 	cred CredentialInput, given *Actor, in any, at *attempt, item *BatchItem) (*Reply, error) {
 	var reply *Reply
 	key := shape.KeyValue(in)
-	err := e.runWrite(ctx, spec.Name, func() bool { return key != "" }, func(ctx context.Context) error {
+	err := e.runWrite(ctx, spec.Name, func() bool { return key != "" }, func(ctx context.Context, afresh func() context.Context) error {
 		// Stage 1: identify and admit the credential's kind, outside the
 		// lock, on the reader pool.
 		a, err := e.identify(ctx, spec, shape, cred, given, in, at)
@@ -209,6 +209,10 @@ func (e *Engine) write(ctx context.Context, spec *registry.Spec, b *registry.Bin
 		var prepared any
 		if !guardPrepareUnlocked.Off() {
 			e.hook(e.hooks().BeforePrepare, spec.Name)
+			pre.afresh = func() {
+				ctx = afresh()
+				pre.Ctx, pre.Now = ctx, e.cfg.Clock.NowMs()
+			}
 			v, _, err := runner.prepare(pre, in)
 			if err != nil {
 				return err

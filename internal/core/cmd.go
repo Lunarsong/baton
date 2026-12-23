@@ -93,7 +93,8 @@ func (c *Cmd) Engine() *Engine { return c.e }
 
 // Pre is what a write's Prepare phase sees, before the lock: the identified
 // caller, its credential input and the reader pool. Now is the clock's time
-// as Prepare starts, not the command's, which is read after the lock.
+// as Prepare starts, or as its body has arrived (Received), not the
+// command's, which is read after the lock.
 type Pre struct {
 	Ctx   context.Context
 	Spec  *registry.Spec
@@ -106,6 +107,27 @@ type Pre struct {
 	// WS is the spec's stream: 0 for the instance, else the workspace id.
 	WS int64
 	at *attempt
+	// afresh starts the write's time-out again and gives Ctx and Now their
+	// new values; nil once it has, and where Prepare runs under the lock.
+	afresh func()
+}
+
+// Received says the request's body has arrived whole, so that the write's
+// time-out (Config.WriteTimeout) bounds the server's own work and not a
+// slow link: it starts then. A Prepare phase that streams a multipart body
+// calls it once its bytes are staged, holding nothing another write waits
+// for; how long the body may take is the HTTP layer's to bound
+// (httpapi.UploadTimeout). Ctx is a new context from there on, the one
+// before it ended, and Now is read again. A second call does nothing, and
+// nor does one of an operation whose body is JSON, which arrived before the
+// write began.
+func (p *Pre) Received() {
+	if p.afresh == nil || guardAfterBody.Off() || p.Spec.Raw != registry.RawMultipart && p.Spec.Raw != registry.RawJSONOrMultipart {
+		return
+	}
+	afresh := p.afresh
+	p.afresh = nil
+	afresh()
 }
 
 // Refuse marks p as a security refusal the Prepare phase made, which core

@@ -137,11 +137,11 @@ The server lints each version again with the workspace's own rules.`,
 			if err != nil {
 				return err
 			}
-			ctx, cancel := context.WithTimeout(cmd.Context(), requestTimeout)
+			ctx, cancel := context.WithTimeout(cmd.Context(), uploadTimeout)
 			defer cancel()
 			out, res, err := c.ImportDoc(ctx, workspace, body, pics...)
 			if res == nil && err != nil {
-				return requestFailed("doc.import", requestTimeout, err)
+				return requestFailed("doc.import", uploadTimeout, err)
 			}
 			if !res.OK() {
 				if report := serverLint(file, res, vers); report != "" && !guardImportLint.Off() {

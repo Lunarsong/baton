@@ -136,12 +136,12 @@ default off a terminal, the line is cite, beside the server's reply.`,
 			if err != nil {
 				return err
 			}
-			ctx, cancel := context.WithTimeout(cmd.Context(), requestTimeout)
+			ctx, cancel := context.WithTimeout(cmd.Context(), uploadTimeout)
 			defer cancel()
 			out, res, err := c.Upload(ctx, ticket, name, strings.NewReader(string(data)),
 				client.UploadForm{IdempotencyKey: key, Entry: entry, Meta: meta, Kind: kind})
 			if res == nil && err != nil {
-				return requestFailed("attachment.upload", requestTimeout, err)
+				return requestFailed("attachment.upload", uploadTimeout, err)
 			}
 			if !res.OK() {
 				if g.JSON && res.Problem != nil {

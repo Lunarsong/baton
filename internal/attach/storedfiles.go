@@ -93,9 +93,8 @@ func blobPresent(ctx context.Context, q store.Queryer) error {
 }
 
 // leftAge is the age past which a file no row needs is left behind. A
-// younger one may be of a write in flight, which stores its files before
-// its command commits, and an import its first picture while the rest still
-// arrive (httpapi's UploadTimeout, two minutes).
+// younger one may be of a write in flight, which stores its files once its
+// body has arrived and before its command commits.
 const leftAge = 10 * time.Minute
 
 // Check compares the store with the blobs (slice 4 plan, section 3): a

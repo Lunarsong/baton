@@ -81,6 +81,10 @@ func (in *DocImportIn) ReadMultipart(mr *multipart.Reader) error {
 	return nil
 }
 
+// Form reports whether the import came as a form some of which NextPicture
+// has yet to read.
+func (in *DocImportIn) Form() bool { return in.form != nil }
+
 // NextPicture returns the form's next file part, unread, or nil past the
 // last, and always nil for a JSON import. A part that is not named file,
 // or names no filename, is refused with 400 validation_failed.

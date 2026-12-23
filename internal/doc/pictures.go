@@ -13,6 +13,7 @@ import (
 	"baton/internal/attach"
 	"baton/internal/clock"
 	"baton/internal/core"
+	"baton/internal/guard"
 	"baton/internal/mdref"
 	"baton/internal/problem"
 )
@@ -84,63 +85,116 @@ func citedPaths(b *api.DocImportBody) map[string]bool {
 	return out
 }
 
-// preparePictures reads each picture the form sends and checks it: cited
-// by some version, a picture, under the limits, and not sent twice. A
-// refusal releases what it had checked. The texts are read for the paths
-// they cite at the first picture, so an import that sends none reads none.
+// guardImportWhole is an import's promotes waiting for its whole form.
+var guardImportWhole = guard.Declare("import_whole_form",
+	"an import checks and promotes each picture as it arrives, so one whose next picture stalls holds the bytes' gate of those before it, and commits after their lease")
+
+// arrivedPicture is a picture that has arrived: the path it is cited by, and its
+// file.
+type arrivedPicture struct {
+	path string
+	file *attach.Arrived
+	prep *attach.Prepared // set at once only with import_whole_form off
+}
+
+// preparePictures takes in every picture the form sends, then checks and
+// promotes each: a form whose sender stalls holds none of its pictures'
+// gates and no checking slot, and the write's time-out starts once the
+// form is whole. A refusal releases what it had promoted and discards the
+// rest.
 func preparePictures(p *core.Pre, in *api.DocImportIn) (_ *pictures, err error) {
 	out := &pictures{}
+	form := in.Form()
+	var list []arrivedPicture
 	defer func() {
 		if err != nil {
 			out.Release()
+			for _, s := range list[len(out.list):] {
+				s.file.Discard(p.Ctx)
+			}
 		}
 	}()
+	if list, err = receivePictures(p, in); err != nil {
+		return nil, err
+	}
+	if form {
+		p.Received()
+	}
+	for _, s := range list {
+		prep := s.prep
+		if prep == nil {
+			if prep, err = attach.PrepareFile(p, s.file); err != nil {
+				return nil, namePicture(err, s.path)
+			}
+		}
+		if !prep.IsImage() {
+			prep.Release()
+			bad := problem.New(problem.CodeUnsupportedMediaType, "The file "+s.path+" is not a picture: an import's file parts are the pictures its text cites.",
+				"Send a picture: PNG, JPEG, GIF or WebP.")
+			bad.Field = "file"
+			return nil, bad
+		}
+		out.list = append(out.list, &picture{path: s.path, prep: prep, id: clock.NewID(attach.IDPrefix)})
+	}
+	return out, nil
+}
+
+// receivePictures reads each picture the form sends into the store's
+// pending area: cited by some version, under the limits, and not sent
+// twice. It returns those it had read beside a refusal, for its caller to
+// discard. The texts are read for the paths they cite at the first
+// picture, so an import that sends none reads none.
+func receivePictures(p *core.Pre, in *api.DocImportIn) (list []arrivedPicture, err error) {
 	var cited map[string]bool
 	var total int64
 	for {
 		pic, err := in.NextPicture()
 		if err != nil {
-			return nil, formError(err)
+			return list, formError(err)
 		}
 		if pic == nil {
-			return out, nil
+			return list, nil
 		}
-		if len(out.list) == api.DocImportPicturesCount {
+		if len(list) == api.DocImportPicturesCount {
 			p := problem.TooLarge(fmt.Sprintf("The form sends more than the %d pictures an import sends, at %s; nothing was stored.", api.DocImportPicturesCount, pic.Path))
 			p.Fix = fmt.Sprintf("Import the file with %d pictures at most, and attach the rest to the document after.", api.DocImportPicturesCount)
 			p.Field = "file"
-			return nil, p
+			return list, p
 		}
 		if cited == nil {
 			cited = citedPaths(&in.Body)
 		}
 		where, ok := mdref.LocalPath(pic.Path)
 		if !ok || !cited[where] {
-			return nil, uncited(pic.Path)
+			return list, uncited(pic.Path)
 		}
 		c := &capped{r: pic.Body, left: api.DocImportPicturesMax - total}
-		prep, err := attach.PrepareFile(p, path.Base(where), c)
+		file, err := attach.ReceiveFile(p, path.Base(where), c)
 		total += c.n
 		if c.over {
-			return nil, picturesTooLarge(where, len(out.list) == 0)
+			return list, picturesTooLarge(where, len(list) == 0)
 		}
 		if err != nil {
-			return nil, namePicture(formError(err), where)
+			// A form that came too slowly is refused as a whole, not for
+			// the picture it was in.
+			if late := problem.As(err); late != nil && late.Field == "body" {
+				return list, err
+			}
+			return list, namePicture(formError(err), where)
 		}
-		if !prep.IsImage() {
-			prep.Release()
-			bad := problem.New(problem.CodeUnsupportedMediaType, "The file "+where+" is not a picture: an import's file parts are the pictures its text cites.",
-				"Send a picture: PNG, JPEG, GIF or WebP.")
-			bad.Field = "file"
-			return nil, bad
-		}
-		for _, x := range out.list {
-			if x.path == where && x.prep.SHA256() == prep.SHA256() {
-				prep.Release()
-				return nil, problem.Validation("file", "The form sends "+where+" twice with the same bytes.")
+		for _, x := range list {
+			if x.path == where && x.file.SHA256() == file.SHA256() {
+				file.Discard(p.Ctx)
+				return list, problem.Validation("file", "The form sends "+where+" twice with the same bytes.")
 			}
 		}
-		out.list = append(out.list, &picture{path: where, prep: prep, id: clock.NewID(attach.IDPrefix)})
+		s := arrivedPicture{path: where, file: file}
+		if guardImportWhole.Off() {
+			if s.prep, err = attach.PrepareFile(p, file); err != nil {
+				return list, namePicture(err, where)
+			}
+		}
+		list = append(list, s)
 	}
 }
 

@@ -95,10 +95,16 @@ func (c *Client) UploadStream(key string, body io.Reader, contentType string) *R
 // JSON or multipart operation takes it (doc.import's pictures).
 func (c *Client) Form(op, path string, body []byte, contentType string) *Response {
 	c.w.T.Helper()
+	return c.FormStream(op, path, bytes.NewReader(body), contentType)
+}
+
+// FormStream is Form with a body sent as it comes.
+func (c *Client) FormStream(op, path string, body io.Reader, contentType string) *Response {
+	c.w.T.Helper()
 	if c.web && c.csrf == "" && !c.csrfSet {
 		c.fetchCSRF()
 	}
-	res := c.doType(http.MethodPost, path, bytes.NewReader(body), contentType)
+	res := c.doType(http.MethodPost, path, body, contentType)
 	res.Op = op
 	return res
 }

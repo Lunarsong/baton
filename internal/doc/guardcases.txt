@@ -51,3 +51,10 @@ fail sqlite workspace_archived_hidden ./internal/doc TestArchivedWorkspaceDocs
 fail postgres workspace_archived_hidden ./internal/doc TestArchivedWorkspaceDocs
 fail sqlite workspace_archived_refused ./internal/doc TestArchivedWorkspaceDocs
 fail postgres workspace_archived_refused ./internal/doc TestArchivedWorkspaceDocs
+
+# An import promotes no picture before its whole form has arrived, and its
+# write time-out starts then (BAT-256).
+fail sqlite import_whole_form ./internal/doc TestImportSlowerThanTheWriteLimit
+fail postgres import_whole_form ./internal/doc TestImportSlowerThanTheWriteLimit
+fail sqlite write_limit_after_body ./internal/doc TestImportSlowerThanTheWriteLimit
+fail postgres write_limit_after_body ./internal/doc TestImportSlowerThanTheWriteLimit

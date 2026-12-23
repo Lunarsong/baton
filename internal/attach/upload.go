@@ -119,11 +119,31 @@ type Upload struct {
 	Page bool
 	// Check runs once the bytes are staged and hashed, before they are
 	// read: the redacted hash, the quota and the rates refuse there.
-	Check func(sha string, size int64) error
+	Check func(ctx context.Context, sha string, size int64) error
 	// Slot, when set, takes one of the instance's checking slots once the
 	// bytes are staged, for reading and linting them, and returns its
 	// release.
 	Slot func(ctx context.Context) (func(), error)
+}
+
+// Arrived is a file whose bytes have arrived whole: staged under the cap
+// and hashed, and not yet read or checked. It holds nothing but its staged
+// file: no checking slot, and no share of its bytes' gate.
+type Arrived struct {
+	u     Upload
+	store blobstore.Store
+	st    blobstore.Staged
+}
+
+// SHA256 is the file's hash.
+func (a *Arrived) SHA256() string { return a.st.SHA256 }
+
+// Discard removes the staged file, for a write that ends without checking
+// it.
+func (a *Arrived) Discard(ctx context.Context) {
+	if !guardPending.Off() {
+		_ = a.store.Delete(context.WithoutCancel(ctx), a.st.Key)
+	}
 }
 
 // Prepared is an upload checked outside the lock and promoted to its final
@@ -166,13 +186,13 @@ type files struct {
 
 var bound atomic.Pointer[files]
 
-// PrepareFile checks a file that a write other than attachment.upload
+// ReceiveFile takes in a file that a write other than attachment.upload
 // brings, before the ticket it goes on exists (doc.import's pictures,
-// R340): as an upload's Prepare phase checks one, with the actor's turn,
-// the store, the quota, the free-space floor, the redacted hash, the
-// rates, a checking slot, the decode and the lint. Its command inserts it
-// with InsertOn.
-func PrepareFile(p *core.Pre, filename string, body io.Reader) (*Prepared, error) {
+// R340): as an upload's body arrives, in one of the actor's turns, under
+// the quota and the free-space floor as they stand. Once the write has all
+// its files it says so (core.Pre.Received), then checks each with
+// PrepareFile, or discards it.
+func ReceiveFile(p *core.Pre, filename string, body io.Reader) (*Arrived, error) {
 	f := bound.Load()
 	if f == nil {
 		return nil, problem.StorageUnavailable("No attachment store is open; nothing was stored.")
@@ -182,7 +202,26 @@ func PrepareFile(p *core.Pre, filename string, body io.Reader) (*Prepared, error
 		return nil, err
 	}
 	defer done()
-	prep, err := f.s.prepareFile(p, Upload{Workspace: p.WS, Filename: filename, Body: body})
+	return f.s.receive(p, Upload{Workspace: p.WS, Filename: filename, Body: body})
+}
+
+// PrepareFile checks and promotes a file ReceiveFile took in, as an
+// upload's Prepare phase does one: in one of the actor's turns, the
+// redacted hash, the quota, the rates, a checking slot, the decode and the
+// lint. Its command inserts it with InsertOn. A refused file is removed.
+func PrepareFile(p *core.Pre, a *Arrived) (*Prepared, error) {
+	f := bound.Load()
+	if f == nil {
+		a.Discard(p.Ctx)
+		return nil, problem.StorageUnavailable("No attachment store is open; nothing was stored.")
+	}
+	done, err := f.s.turn(p)
+	if err != nil {
+		a.Discard(p.Ctx)
+		return nil, err
+	}
+	defer done()
+	prep, err := f.s.prepareArrived(p, a)
 	if err != nil {
 		return nil, err
 	}
@@ -190,13 +229,10 @@ func PrepareFile(p *core.Pre, filename string, body io.Reader) (*Prepared, error
 	return prep, nil
 }
 
-// Prepare checks an upload outside the lock: it streams the bytes to the
-// store's pending area under the cap and hashes them, runs the upload's
-// Check, takes its Slot, reads them (decode) and lints what they hold with
-// r, so nothing reaches a final key before the lint passes; then it
-// promotes them to <workspace id>/<sha256>, holding the bytes' gate until
-// Insert. A refused upload's staged file is removed.
-func Prepare(ctx context.Context, r *lint.Rules, s blobstore.Store, u Upload) (*Prepared, error) {
+// Arrive takes an upload's bytes in outside the lock: it streams them to
+// the store's pending area under the cap and hashes them. It is the one
+// part of an upload that waits on its sender.
+func Arrive(ctx context.Context, s blobstore.Store, u Upload) (*Arrived, error) {
 	if s == nil {
 		return nil, problem.StorageUnavailable("No attachment store is open; nothing was stored.")
 	}
@@ -213,19 +249,26 @@ func Prepare(ctx context.Context, r *lint.Rules, s blobstore.Store, u Upload) (*
 	if err != nil {
 		return nil, storageProblem(err)
 	}
-	cleanup := func() {
-		if !guardPending.Off() {
-			_ = s.Delete(context.WithoutCancel(ctx), st.Key)
-		}
-	}
+	return &Arrived{u: u, store: s, st: st}, nil
+}
+
+// Prepare checks a file that has arrived, outside the lock: it runs the
+// upload's Check, takes its Slot, reads the bytes (decode) and lints what
+// they hold with r, so nothing reaches a final key before the lint passes;
+// then it promotes them to <workspace id>/<sha256>, holding the bytes'
+// gate until Insert. A refused upload's staged file is removed.
+func (a *Arrived) Prepare(ctx context.Context, r *lint.Rules) (*Prepared, error) {
+	u, s, st := a.u, a.store, a.st
+	cleanup := func() { a.Discard(ctx) }
 	if u.Check != nil {
-		if err := u.Check(st.SHA256, st.Size); err != nil {
+		if err := u.Check(ctx, st.SHA256, st.Size); err != nil {
 			cleanup()
 			return nil, err
 		}
 	}
 	release := func() {}
 	if u.Slot != nil {
+		var err error
 		if release, err = u.Slot(ctx); err != nil {
 			cleanup()
 			return nil, err
@@ -901,10 +944,11 @@ func (s *service) queueUnneeded(d deps.Deps, ws int64, sha string) {
 
 // prepareUpload is the upload's Prepare phase: the actor's turn to send
 // (two at once), the ticket and entry, the free-space floor and the quota as they
-// stand, the workspace's rules and settings; then Prepare, whose Check
-// refuses a redacted hash, the rates and the quota with the file's size,
-// and which takes a checking slot once the body has arrived, so a slow
-// body holds no slot (review round 1, S5).
+// stand, and the body, which arrives in its own time; then, under the
+// write's time-out, the workspace's rules and settings and Prepare, whose
+// Check refuses a redacted hash, the rates and the quota with the file's
+// size, and which takes a checking slot, so a slow body holds no slot
+// (review round 1, S5).
 func (s *service) prepareUpload(p *core.Pre, in *api.AttachmentUploadIn) (*Prepared, error) {
 	ctx := p.Ctx
 	if bad := metaProblem(in.Body.Meta); bad != nil {
@@ -928,8 +972,13 @@ func (s *service) prepareUpload(p *core.Pre, in *api.AttachmentUploadIn) (*Prepa
 	if file == nil {
 		file = strings.NewReader("")
 	}
-	return s.prepareFile(p, Upload{Workspace: p.WS, Ticket: ref.Key, Entry: in.Body.Entry, Filename: in.Body.Filename, Meta: in.Body.Meta,
+	a, err := s.receive(p, Upload{Workspace: p.WS, Ticket: ref.Key, Entry: in.Body.Entry, Filename: in.Body.Filename, Meta: in.Body.Meta,
 		Body: file, Page: in.Body.Kind == api.AttachmentPage})
+	if err != nil {
+		return nil, err
+	}
+	p.Received()
+	return s.prepareArrived(p, a)
 }
 
 // turn waits for one of the actor's turns to send (two at once), and
@@ -946,21 +995,43 @@ func (s *service) turn(p *core.Pre) (func(), error) {
 	return done, err
 }
 
-// prepareFile checks u, whose ticket and entry are checked already or
-// made later: the free-space floor and the quota as they stand, the
-// workspace's rules and settings, then Prepare.
-func (s *service) prepareFile(p *core.Pre, u Upload) (*Prepared, error) {
+// storedAndSettings are workspace ws's stored bytes and its attachments'
+// settings, as they stand.
+func storedAndSettings(ctx context.Context, q store.Queryer, ws int64) (stored int64, _ wsSettings, _ error) {
+	var cfgText string
+	if err := q.QueryRowContext(ctx, "SELECT stored_bytes, config FROM workspace WHERE id = ?", ws).Scan(&stored, &cfgText); err != nil {
+		return 0, wsSettings{}, err
+	}
+	return stored, settingsOf(cfgText), nil
+}
+
+// slot waits for one of the instance's checking slots, and returns its
+// release.
+func (s *service) slot(ctx context.Context) (func(), error) {
+	timer := time.NewTimer(checkWait)
+	defer timer.Stop()
+	select {
+	case s.slots <- struct{}{}:
+		return func() { <-s.slots }, nil
+	case <-timer.C:
+		return nil, problem.Busy(fmt.Sprintf("%d uploads are being checked; this one waited %s and stored nothing.", checkSlots, checkWait))
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+// receive takes u's bytes in, its ticket and entry checked already or made
+// later: the quota and the free-space floor as they stand, then Arrive.
+func (s *service) receive(p *core.Pre, u Upload) (*Arrived, error) {
 	ctx := p.Ctx
 	st := Store()
 	if st == nil {
 		return nil, problem.StorageUnavailable("No attachment store is open; nothing was stored.")
 	}
-	var stored int64
-	var cfgText string
-	if err := p.Q.QueryRowContext(ctx, "SELECT stored_bytes, config FROM workspace WHERE id = ?", p.WS).Scan(&stored, &cfgText); err != nil {
+	stored, ws, err := storedAndSettings(ctx, p.Q, p.WS)
+	if err != nil {
 		return nil, err
 	}
-	ws := settingsOf(cfgText)
 	if stored >= ws.quota && !guardQuota.Off() {
 		return nil, quotaProblem(stored, 0, ws.quota)
 	}
@@ -969,32 +1040,34 @@ func (s *service) prepareFile(p *core.Pre, u Upload) (*Prepared, error) {
 		return nil, err
 	}
 	defer release()
-	slot := func(ctx context.Context) (func(), error) {
-		timer := time.NewTimer(checkWait)
-		defer timer.Stop()
-		select {
-		case s.slots <- struct{}{}:
-			return func() { <-s.slots }, nil
-		case <-timer.C:
-			return nil, problem.Busy(fmt.Sprintf("%d uploads are being checked; this one waited %s and stored nothing.", checkSlots, checkWait))
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		}
-	}
 	if guardSlotLate.Off() {
-		release, err := slot(ctx)
+		release, err := s.slot(ctx)
 		if err != nil {
 			return nil, err
 		}
 		defer release()
-		slot = nil
+	}
+	u.Max = api.AttachmentMax
+	return Arrive(ctx, st, u)
+}
+
+// prepareArrived checks and promotes a file that has arrived: the
+// workspace's rules, settings and stored bytes as they stand now, however
+// long the bytes took, then Prepare.
+func (s *service) prepareArrived(p *core.Pre, a *Arrived) (*Prepared, error) {
+	ctx := p.Ctx
+	stored, ws, err := storedAndSettings(ctx, p.Q, p.WS)
+	if err != nil {
+		a.Discard(ctx)
+		return nil, err
 	}
 	rules, err := lint.ForWorkspace(ctx, p.Q, p.WS)
 	if err != nil {
+		a.Discard(ctx)
 		return nil, err
 	}
-	u.Max, u.UnlintedBinaries = api.AttachmentMax, ws.unlinted
-	u.Check = func(sha string, size int64) error {
+	a.u.UnlintedBinaries, a.u.Slot = ws.unlinted, s.slot
+	a.u.Check = func(ctx context.Context, sha string, size int64) error {
 		if redacted, err := redactedHash(ctx, p.Q, p.WS, sha); err != nil {
 			return err
 		} else if redacted && !guardRedacted.Off() {
@@ -1009,8 +1082,7 @@ func (s *service) prepareFile(p *core.Pre, u Upload) (*Prepared, error) {
 		}
 		return s.rates.check(p.Actor.ID, p.WS, size, time.UnixMilli(p.Now))
 	}
-	u.Slot = slot
-	return Prepare(ctx, rules, st, u)
+	return a.Prepare(ctx, rules)
 }
 
 // sending holds each actor's turns to send an upload, actorUploads of

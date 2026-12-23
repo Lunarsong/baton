@@ -26,6 +26,11 @@ var labelPattern = regexp.MustCompile(api.PatternLabel)
 // long-poll.
 const requestTimeout = 60 * time.Second
 
+// uploadTimeout bounds baton attach and baton doc import, whose files may
+// take the server's two minutes to arrive (httpapi.UploadTimeout) before
+// its write begins.
+var uploadTimeout = 150 * time.Second
+
 // enrolled is what `baton enroll` prints: never the token.
 type enrolled struct {
 	Connection api.ConnectionEnrolled `json:"connection"`

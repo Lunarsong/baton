@@ -77,7 +77,7 @@ func TestBusyCause(t *testing.T) {
 		}, true},
 	} {
 		e := &Engine{cfg: Config{LockTimeout: budget, WriteTimeout: 20 * time.Millisecond}, Stats: &Stats{}}
-		err := e.runWrite(context.Background(), "op", func() bool { return false }, c.fn)
+		err := e.runWrite(context.Background(), "op", func() bool { return false }, func(ctx context.Context, _ func() context.Context) error { return c.fn(ctx) })
 		if p := problem.As(err); p == nil || p.Code != problem.CodeBusy || !p.Retryable {
 			t.Errorf("%s: %v, want a retryable busy", c.name, err)
 		}
@@ -88,7 +88,9 @@ func TestBusyCause(t *testing.T) {
 	for _, keyed := range []bool{false, true} {
 		e := &Engine{cfg: Config{LockTimeout: budget, WriteTimeout: time.Second}, Stats: &Stats{}}
 		err := e.runWrite(context.Background(), "op", func() bool { return keyed },
-			func(context.Context) error { return &commitError{errors.New("connection reset")} })
+			func(context.Context, func() context.Context) error {
+				return &commitError{errors.New("connection reset")}
+			})
 		p := problem.As(err)
 		if p == nil || p.Code != problem.CodeOutcomeUnknown || p.Status != 500 || p.Retryable != keyed {
 			t.Errorf("a failed COMMIT, keyed %v: %+v", keyed, p)
@@ -101,7 +103,10 @@ func TestBusyCause(t *testing.T) {
 	// committed: outcome_unknown, never busy.
 	e := &Engine{cfg: Config{LockTimeout: budget, WriteTimeout: 20 * time.Millisecond}, Stats: &Stats{}}
 	err := e.runWrite(context.Background(), "op", func() bool { return true },
-		func(ctx context.Context) error { <-ctx.Done(); return &commitError{errors.New("connection reset")} })
+		func(ctx context.Context, _ func() context.Context) error {
+			<-ctx.Done()
+			return &commitError{errors.New("connection reset")}
+		})
 	if p := problem.As(err); p == nil || p.Code != problem.CodeOutcomeUnknown || e.Stats.CommitUnknown != 1 {
 		t.Errorf("a failed COMMIT after the write time-out: %v, want outcome_unknown, counted", err)
 	}

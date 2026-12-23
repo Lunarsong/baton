@@ -94,3 +94,9 @@ fail sqlite redact_file_name ./internal/attach TestPageRefAndTitle
 fail postgres redact_file_name ./internal/attach TestPageRefAndTitle
 fail sqlite thumb_stream_rows ./internal/attach TestTallScreenshotPreview
 fail postgres thumb_stream_rows ./internal/attach TestTallScreenshotPreview
+
+# An upload's write time-out starts once its body has arrived, and the body
+# has two minutes to arrive (BAT-256).
+fail sqlite write_limit_after_body ./internal/attach TestUploadSlowerThanTheWriteLimit
+fail postgres write_limit_after_body ./internal/attach TestUploadSlowerThanTheWriteLimit
+fail sqlite body_timeout ./internal/attach TestUploadPastItsTime
