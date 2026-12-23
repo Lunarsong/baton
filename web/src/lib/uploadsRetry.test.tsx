@@ -5,9 +5,9 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { expect, it, vi } from 'vitest'
-import { ApiError } from '../api/client'
+import { ApiError, toProblem } from '../api/client'
 import { uploadAttachment } from '../api/upload'
-import { useUploads, type Uploads } from './uploads'
+import { canRetry, useUploads, type Uploads } from './uploads'
 
 vi.mock('../api/upload', () => ({ uploadAttachment: vi.fn() }))
 const upload = vi.mocked(uploadAttachment)
@@ -15,7 +15,9 @@ const upload = vi.mocked(uploadAttachment)
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 it('sends the same idempotency key when an upload is tried again', async () => {
-  upload.mockRejectedValue(new ApiError({ type: 'x', title: 'A timeout occurred', status: 524, code: 'network', detail: '', fix: '', retryable: true }))
+  const late = toProblem('<html>A timeout occurred</html>', new Response(null, { status: 524 }))
+  expect(canRetry(late)).toBe(true)
+  upload.mockRejectedValue(new ApiError(late))
   let ups!: Uploads
   function Harness() {
     ups = useUploads('PA-9')

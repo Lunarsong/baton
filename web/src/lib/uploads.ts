@@ -331,7 +331,8 @@ export function refusalText(p: ProblemDoc | undefined): string {
 
 /** Whether a refused upload can be sent again as it is (the store or the network). */
 export function canRetry(p: ProblemDoc | undefined): boolean {
-  return !!p && (p.retryable || p.code === 'network' || p.code === 'storage_unavailable' || p.code === 'busy' || p.code === 'lint_rules_changed')
+  // 504 and 524 are a proxy's, which gave up on an answer still to come.
+  return !!p && (p.retryable || p.status === 504 || p.status === 524 || p.code === 'network' || p.code === 'storage_unavailable' || p.code === 'busy' || p.code === 'lint_rules_changed')
 }
 
 function trimStop(s: string | undefined): string {
