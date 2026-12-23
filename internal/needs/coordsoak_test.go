@@ -473,15 +473,16 @@ func TestCoordinatorSoak(t *testing.T) {
 
 		s.check()
 
-		// Twenty hours on, an answer to a decision and one to a question:
+		// Twenty hours on, an answer to a decision that a ticket waits on,
+		// which writes the ticket a decision entry, and one to a question:
 		// a read of the acts since then starts past the day's.
 		w.Advance(20 * time.Hour)
 		s.name(body{"cancel_wait": true, "break_claim": true, "decisions": true})
-		lateKey := w.raise(w.impl, apitest.PA, "pat", nil)
+		lt := s.create("Which font does the receipt use?", nil, "ann")
+		lateKey := w.raise(w.impl, apitest.PA, "pat", nil, lt)
 		s.did("late answer to "+lateKey, "lead-coord", []string{"pat"}, func() {
 			s.reply(s.lc, lateKey, body{"kind": "option", "option": "A"}).WantStatus(t, http.StatusCreated)
 		})
-		lt := s.create("Which font does the receipt use?", nil, "ann")
 		lq := w.ask(w.impl, lt, "any_human")
 		s.did("late answer to the question on "+lt, "night-coord", []string{"ann"}, func() {
 			s.nc.Call("entry.append", apitest.P{"key": lt}, body{"idempotency_key": s.key("soak:late"), "type": "answer",
