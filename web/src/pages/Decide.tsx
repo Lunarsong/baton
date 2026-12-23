@@ -93,7 +93,7 @@ import { QueueCard } from './decide/QueueCard'
 import { QueueRow } from './decide/QueueRow'
 import { aboutOf } from './decide/rowWords'
 import { SendBar, useUndoSend } from './decide/SendBar'
-import { afterAnswer, cardKey, clientHint, problemDocOf } from './decide/useCard'
+import { afterAnswer, cardKey, clientHint, movedMark, problemDocOf } from './decide/useCard'
 import { useDecisionFeed, useDelegates } from './decide/live'
 import s from './decide/Decide.module.css'
 import { NextStep } from '../ui/NextStep'
@@ -821,7 +821,9 @@ export function Batch({ rows, marks, now, onDone, onFinished }: { rows: Decision
         try {
           const r = await getDecision(key, true)
           if (!live) return
-          setCards((cs) => cs.map((c) => (c.row.key === key ? { ...c, d: r.decision, omitted: r.omitted, state: c.d ? c.state : { draft: newDraft(r.decision, c.purpose) } } : c)))
+          // Words back from an undone Send are marked, where the decision moved since.
+          const was = (c: BatchCard) => (c.state.ack || !c.d ? c.state : { ...c.state, mark: movedMark(r.decision, c.d) ?? c.state.mark })
+          setCards((cs) => cs.map((c) => (c.row.key === key ? { ...c, d: r.decision, omitted: r.omitted, state: c.d ? was(c) : { draft: newDraft(r.decision, c.purpose) } } : c)))
         } catch (e) {
           if (live) setCards((cs) => cs.map((c) => (c.row.key === key ? { ...c, error: e } : c)))
         }

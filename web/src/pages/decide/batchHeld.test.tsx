@@ -163,3 +163,16 @@ it.each([
   // Kept alive past a page that goes, a batch's too.
   expect(post.mock.calls[0][1]).toMatchObject({ keepalive: true })
 })
+
+it('undone, and a decision of the batch changed meanwhile: its card is marked, and no answer goes to what was not read', async () => {
+  const m = mount()
+  await m.draw(decisions)
+  for (const c of m.all('decision-card')) await m.click(c.querySelector<HTMLElement>('[data-testid="option"][data-option="B"]'))
+  await m.click(m.all('send')[0])
+  await m.draw(null)
+  await m.click(m.all('held-undo')[0])
+  vi.mocked(api.GET).mockImplementation((async (_: string, o: { params: { path: { key: string } } }) => ({ data: { decision: { ...decisionOf(o.params.path.key), version: o.params.path.key === 'PA-D1' ? 5 : 4 } }, response: new Response() })) as never)
+  await m.draw(decisions)
+  await m.pass(10)
+  expect(m.all('send-summary')[0].textContent).toContain('1 answer ready to send')
+})
