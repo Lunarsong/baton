@@ -113,7 +113,7 @@ func markUsed(c *core.Cmd, id string) error {
 		return err
 	}
 	if n, _ := res.RowsAffected(); n != 1 {
-		return problem.Unauthenticated("This link was already used; each link works once.")
+		return problem.Unauthenticated("This link or code was already used; each works once.")
 	}
 	return nil
 }
