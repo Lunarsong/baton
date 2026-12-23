@@ -49,6 +49,8 @@ var (
 		"Check shows nothing of the person's agents' claims: no forced takeover, stranded or stopped claim, or stale ticket")
 	guardNeedsReview = guard.Declare("needs_review",
 		"Review shows nothing: no ticket in a review state waits on the caller, and none counts")
+	guardReviewPart = guard.Declare("needs_review_part",
+		"Review is read with the owed rows, so one that runs out of time fails the whole read")
 	guardAskedAccept = guard.Declare("asked_accept",
 		"an answer the asker accepted stays counted in You asked")
 	guardAskedReplyAside = guard.Declare("asked_reply_aside",
@@ -89,33 +91,37 @@ const replyDays = api.ReplyDays * 24 * time.Hour
 // checkDays is how far back Check and FYI read.
 const checkDays = api.CheckDays * 24 * time.Hour
 
-// needs.get's parts (R225): the owed rows (Decide to Review), You asked,
-// and Check and FYI, and the sections each fills. An agent's Check is its
+// needs.get's parts (R225): the owed rows (Decide to Unblock), Review, You
+// asked, and Check and FYI, and the sections each fills. An agent's Check is its
 // own Not moved tickets, each with the move it needs (R382, R384), and its
 // FYI is the document comments that mention it (R365).
 const (
-	partOwed  = "owed"
-	partAsked = "asked"
-	partCheck = "check"
+	partOwed   = "owed"
+	partReview = "review"
+	partAsked  = "asked"
+	partCheck  = "check"
 )
 
 var partSections = map[string][]string{
-	partOwed:  actionSections,
-	partAsked: {api.SectionAsked},
-	partCheck: {api.SectionCheck, api.SectionFYI},
+	partOwed:   {api.SectionDecide, api.SectionRatify, api.SectionApprove, api.SectionAnswer, api.SectionUnblock},
+	partReview: {api.SectionReview},
+	partAsked:  {api.SectionAsked},
+	partCheck:  {api.SectionCheck, api.SectionFYI},
 }
 
-// partsOf orders the parts a read reads: the owed rows, You asked, then
-// Check and FYI; a section read reads its own part first, so a section a
+// partsOf orders the parts a read reads: the owed rows, Review, You asked,
+// then Check and FYI; a section read reads its own part first, so a section a
 // busy server left unread is read again ahead of the rest.
 func partsOf(section string, human bool) []string {
 	human = human || !guardFyiAgent.Off()
-	parts := []string{partOwed, partAsked}
+	parts := []string{partOwed, partReview, partAsked}
 	if human {
 		parts = append(parts, partCheck)
 	}
 	first := partOwed
 	switch section {
+	case api.SectionReview:
+		first = partReview
 	case api.SectionAsked:
 		first = partAsked
 	case api.SectionCheck, api.SectionFYI:
@@ -176,7 +182,7 @@ func needsGet(ctx context.Context, c *core.ReadCmd, in *api.NeedsGetIn) (*api.Ne
 			}
 		}
 		p := partyOf(c.Actor, spaces)
-		var rows, asked, quiet []api.OwedRow
+		var rows, review, asked, quiet []api.OwedRow
 		var checks, fyis, members []api.CheckRow
 		elsewhere, answers := 0, 0
 		owedRead := false
@@ -202,18 +208,19 @@ func needsGet(ctx context.Context, c *core.ReadCmd, in *api.NeedsGetIn) (*api.Ne
 						return errorf("needs.get: others", err)
 					}
 				}
-				// R226: the tickets in a review state that wait on the caller,
-				// read with the owed rows; needs.get's alone, so owed.list and the
-				// board's "for you" stay as they are.
+				return nil
+			},
+			// R226: the tickets in a review state that wait on the caller;
+			// needs.get's alone, so owed.list and the board's "for you" stay
+			// as they are.
+			partReview: func(ctx context.Context, q store.Queryer) (err error) {
 				if guardNeedsReview.Off() {
 					return nil
 				}
-				review, err := ticket.Review(ctx, q, c.Actor, p.Workspaces, c.Now)
-				if err != nil {
+				if review, err = ticket.Review(ctx, q, c.Actor, p.Workspaces, c.Now); err != nil {
 					return errorf("needs.get: review", err)
 				}
 				sortRows(review)
-				rows = append(rows, review...)
 				return nil
 			},
 			partAsked: func(ctx context.Context, q store.Queryer) (err error) {
@@ -239,6 +246,12 @@ func needsGet(ctx context.Context, c *core.ReadCmd, in *api.NeedsGetIn) (*api.Ne
 		}
 		// The first part fails the read as a whole; each later one reads
 		// on what is left of the read limit, or is named unread (R225).
+		// Beside a section's own rows, the others' counts take none of the
+		// time a long read asked for (core's longread.go).
+		later := c.Part
+		if in.Section != "" && in.Section != api.SectionFinished {
+			later = c.PartAside
+		}
 		for i, part := range partsOf(in.Section, c.Actor.Kind == core.KindHuman) {
 			run := func(ctx context.Context, q store.Queryer) error {
 				if slow := slowPart.Load(); slow != nil {
@@ -248,13 +261,13 @@ func needsGet(ctx context.Context, c *core.ReadCmd, in *api.NeedsGetIn) (*api.Ne
 				}
 				return read[part](ctx, q)
 			}
-			if i == 0 {
+			if i == 0 || part == partReview && guardReviewPart.Off() {
 				if err := run(ctx, q); err != nil {
 					return err
 				}
 				continue
 			}
-			ok, err := c.Part(ctx, q, run)
+			ok, err := later(ctx, q, run)
 			if err != nil {
 				return err
 			}
@@ -262,6 +275,7 @@ func needsGet(ctx context.Context, c *core.ReadCmd, in *api.NeedsGetIn) (*api.Ne
 				out.Unread = append(out.Unread, partSections[part]...)
 			}
 		}
+		rows = append(rows, review...)
 		// R465, R472: each row's project or effort, and its ticket's type
 		// and state, before the rows are paged and fitted. It reads as a
 		// later part does: a busy server, or a part it stopped (which ends
@@ -279,7 +293,7 @@ func needsGet(ctx context.Context, c *core.ReadCmd, in *api.NeedsGetIn) (*api.Ne
 		// counted in the one count.
 		var finished []api.FinishedRow
 		if c.Actor.Kind == core.KindHuman {
-			ok, err := c.Part(ctx, q, func(ctx context.Context, q store.Queryer) (err error) {
+			ok, err := later(ctx, q, func(ctx context.Context, q store.Queryer) (err error) {
 				finished, err = finishedRows(ctx, q, c.Actor, spaces, c.Now, acts)
 				return err
 			})

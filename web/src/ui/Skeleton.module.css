@@ -3,6 +3,11 @@
   min-width: 0;
 }
 
+.still {
+  margin: 0 0 var(--space-3);
+  color: var(--text-muted);
+}
+
 .bone {
   display: block;
   border-radius: var(--radius-sm);

@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/url"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -16,8 +17,8 @@ import (
 	"baton/internal/testenv"
 )
 
-// needs.get under load (R225): needs.get reads the owed rows, then You
-// asked, then Check and FYI, each later part on what is left of the read
+// needs.get under load (R225): needs.get reads the owed rows, then Review,
+// then You asked, then Check and FYI, each later part on what is left of the read
 // limit less a fifth of it. A part slowed by a statement that never ends on
 // its own runs out: it is named in unread, counts 0 and is left out of the
 // one count, and the read ends cleanly, with its transaction rolled back
@@ -66,6 +67,18 @@ func TestNeedsUnderLoad(t *testing.T) {
 				t.Errorf("Check slowed, counts alone: %+v", counts.Counts)
 			}
 		})
+		t.Run("review", func(t *testing.T) {
+			// Review is a part of its own: the owed rows show without it, for
+			// a person and an agent, on the page and in the count.
+			out := read(t, w.lead, "review", nil, api.SectionReview, api.SectionAsked, api.SectionCheck, api.SectionFYI, api.SectionFinished)
+			if out.Counts.Decide != 1 || out.Counts.Review != 0 || out.Counts.Total != 1 || len(out.Sections) == 0 || len(out.Sections[0].Rows) != 1 {
+				t.Errorf("Review slowed: counts %+v, sections %+v; want Decide's one row counted and shown", out.Counts, out.Sections)
+			}
+			if out := read(t, w.lead, "review", url.Values{"fields": {"counts"}}, api.SectionReview, api.SectionAsked, api.SectionCheck, api.SectionFYI, api.SectionFinished); out.Counts.Decide != 1 {
+				t.Errorf("Review slowed, counts alone: %+v", out.Counts)
+			}
+			read(t, w.impl, "review", nil, api.SectionReview, api.SectionAsked, api.SectionCheck, api.SectionFYI)
+		})
 		t.Run("asked", func(t *testing.T) {
 			out := read(t, w.lead, "asked", nil, api.SectionAsked, api.SectionCheck, api.SectionFYI, api.SectionFinished)
 			if out.Counts.Decide != 1 || out.Counts.Asked != 0 {
@@ -88,6 +101,11 @@ func TestNeedsUnderLoad(t *testing.T) {
 			// rows and You asked after it.
 			out := read(t, w.lead, "owed", url.Values{"section": {api.SectionCheck}},
 				api.SectionDecide, api.SectionRatify, api.SectionApprove, api.SectionAnswer, api.SectionUnblock, api.SectionReview, api.SectionAsked, api.SectionFinished)
+			review := read(t, w.lead, "owed", url.Values{"section": {api.SectionReview}},
+				api.SectionDecide, api.SectionRatify, api.SectionApprove, api.SectionAnswer, api.SectionUnblock, api.SectionAsked, api.SectionCheck, api.SectionFYI, api.SectionFinished)
+			if len(review.Sections) != 1 || review.Sections[0].Section != api.SectionReview {
+				t.Errorf("section=review, owed slowed: sections %+v; want Review's", review.Sections)
+			}
 			if len(out.Sections) != 1 || out.Sections[0].Section != api.SectionCheck {
 				t.Errorf("section=check, owed slowed: sections %+v; want Check's", out.Sections)
 			}
@@ -107,5 +125,57 @@ func TestNeedsUnderLoad(t *testing.T) {
 				t.Errorf("an operator's busy fix is %q; want it to name --read-timeout", p.Fix)
 			}
 		})
+	})
+}
+
+// A read slower than the read limit arrives whole when it asks for longer
+// (Baton-Read-Limit), as the web's quiet retry does: the Dashboard's page
+// and its count. A section asked for alone has that long for itself, and
+// the counts of the others take none of it.
+func TestNeedsLongRead(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
+		w := newWorld(t, eng, apitest.WithConfig(func(c *config.Config) { c.ReadTimeout = time.Second }))
+		w.raise(w.impl, apitest.PA, apitest.LeadHandle, nil)
+		w.raise(w.lead, apitest.PA, "pat", nil)
+		w.awaitingApproval(apitest.PA, "Checkout flow")
+		whole := needs(t, w.lead, nil)
+		long := w.lead.AskingFor(30)
+
+		// The rows that must be read take 1.5 s, and each later part a while.
+		needspkg.PartTakes(t, 1500*time.Millisecond, "owed", "check")
+		w.lead.CallQuery("needs.get", nil, nil, nil).WantProblem(t, http.StatusServiceUnavailable, "busy")
+		for _, q := range []url.Values{nil, {"fields": {"counts"}}} {
+			out := needs(t, long, q)
+			if len(out.Unread) != 0 || out.Counts != whole.Counts {
+				t.Errorf("%v, a long read: unread %v, counts %+v; want everything read, %+v", q, out.Unread, out.Counts, whole.Counts)
+			}
+		}
+
+		// Check alone, asked for: its rows arrive, and the rest is not read
+		// past the read limit.
+		check := url.Values{"section": {api.SectionCheck}}
+		w.lead.CallQuery("needs.get", nil, check, nil).WantProblem(t, http.StatusServiceUnavailable, "busy")
+		begin := time.Now()
+		out := needs(t, long, check)
+		if d := time.Since(begin); d > 2500*time.Millisecond {
+			t.Errorf("section=check, a long read of 1.5 s, took %v: the owed rows' 1.5 s with it", d)
+		}
+		if len(out.Sections) != 1 || out.Sections[0].Section != api.SectionCheck || slices.Contains(out.Unread, api.SectionCheck) {
+			t.Errorf("section=check, a long read: sections %+v, unread %v; want Check read", out.Sections, out.Unread)
+		}
+		if !slices.Contains(out.Unread, api.SectionDecide) || out.Counts.Decide != 0 {
+			t.Errorf("section=check, a long read past the read limit: unread %v, counts %+v; want the owed rows named unread", out.Unread, out.Counts)
+		}
+		// Approve alone: its row says its ticket's type, read after the
+		// others were passed over.
+		out = needs(t, long, url.Values{"section": {api.SectionApprove}})
+		if len(out.Sections) != 1 || len(out.Sections[0].Rows) != 1 || out.Sections[0].Rows[0].TicketType == "" {
+			t.Errorf("section=approve, a long read: sections %+v; want its row with its ticket's type", out.Sections)
+		}
+		// With time left within the read limit, the others are counted as ever.
+		needspkg.PartTakes(t, 0)
+		if out := needs(t, long, check); len(out.Unread) != 0 || out.Counts != whole.Counts {
+			t.Errorf("section=check, a quick long read: unread %v, counts %+v; want %+v", out.Unread, out.Counts, whole.Counts)
+		}
 	})
 }

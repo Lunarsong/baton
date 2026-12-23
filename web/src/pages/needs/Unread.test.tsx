@@ -7,6 +7,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { NeedsSection } from '../../api/types'
+import { leavingSignal } from '../../lib/longRead'
 import { AUTO_READS, type CheckPartSection, UnreadSection, useAutoRead, useCheckPartReads } from './Unread'
 
 let host: HTMLDivElement | undefined
@@ -122,11 +123,11 @@ describe('automatic reads of an unread section (ui_needs_unread_auto_read; R225)
     expect(later).toHaveBeenCalledTimes(1)
   })
 
-  it('ends the reads 30 s after the section was left unread, a read still running, and shows the warning', async () => {
+  it('ends the reads 75 s after the section was left unread, a read still running, and shows the warning: a read of 30 s that waited as long for its turn arrives first', async () => {
     // A busy server's read that runs on (call()'s own retries, a slow answer).
     const read = vi.fn(() => new Promise<boolean>(() => {}))
     const { state } = mount(true, read)
-    await pass(29_999)
+    await pass(74_999)
     expect(state()).toBe('reading')
     await pass(1)
     expect(state()).toBe('failed')
@@ -137,7 +138,7 @@ describe('automatic reads of an unread section (ui_needs_unread_auto_read; R225)
     let refuse: (e: Error) => void = () => {}
     const read = vi.fn(() => new Promise<boolean>((_, r) => (refuse = r)))
     const { state } = mount(true, read)
-    await pass(30_000)
+    await pass(75_000)
     await act(async () => refuse(new Error('busy')))
     await pass(60_000)
     expect(read).toHaveBeenCalledTimes(1)
@@ -201,5 +202,29 @@ describe('automatic reads of an unread section (ui_needs_unread_auto_read; R225)
     expect(read.mock.calls.map((c) => c[0])).toEqual(['check'])
     await pass(2_000)
     expect(read.mock.calls.map((c) => c[0])).toEqual(['check', 'check'])
+  })
+
+  // Each may hold the server, and its reader's one turn at a long read, for half a minute.
+  it('stops a read still running once its page is left, Check’s and FYI’s after it, and lets one run on past the warning: its rows show late', async () => {
+    const signals: (AbortSignal | undefined)[] = []
+    let answer: (s: NeedsSection | undefined) => void = () => {}
+    const read = (_: CheckPartSection) => {
+      signals.push(leavingSignal())
+      return new Promise<NeedsSection | undefined>((r) => (answer = r))
+    }
+    const { root } = mountPart(['check', 'fyi'], read)
+    await pass(2_000)
+    await act(async () => answer(secOf('check')))
+    expect(signals.map((x) => x?.aborted)).toEqual([false, false])
+    act(() => root.unmount())
+    expect(signals.map((x) => x?.aborted)).toEqual([true, true])
+    host?.remove()
+    signals.length = 0
+    const { state } = mountPart(['check'], read)
+    await pass(75_000)
+    expect(state()).toBe('failed ')
+    expect(signals.map((x) => x?.aborted)).toEqual([false])
+    await act(async () => answer(secOf('check')))
+    expect(state()).toBe('reading check') // read: no warning
   })
 })

@@ -1,7 +1,7 @@
 // Playwright test 206 (R394; BAT-170): Baton rides out a busy host. A read
 // the server answers 503 busy is sent again quietly, after its retry_after
-// and twice more with back-off, before the page sees an error; while it
-// waits the page shows no error. A read that stays busy ends in plain words,
+// and once more with back-off, each time asking the server to read for up to
+// 30 seconds, before the page sees an error; while it waits the page shows no error. A read that stays busy ends in plain words,
 // with Try again, never the operator's serve flag.
 //
 // The busy server is played here by answering the board's read in the real
@@ -49,13 +49,13 @@ test('a read the server answers busy twice is sent again quietly: the board show
   await expect(page.getByTestId('error-state')).toHaveCount(0)
 })
 
-test('a read that stays busy ends in plain words after three retries, and Try again reads it', async ({ leadPage: page }) => {
+test('a read that stays busy ends in plain words after two retries, and Try again reads it', async ({ leadPage: page }) => {
   const board = await busyBoard(page, -1)
   await page.goto('/w/PA/board')
   const failed = page.getByTestId('error-state')
   await expect(failed).toBeVisible({ timeout: 15_000 })
-  expect(board.count()).toBe(4)
-  await expect(failed).toContainText('Baton is slow because this computer is busy. It tried again three times.')
+  expect(board.count()).toBe(3)
+  await expect(failed).toContainText(/Baton is slow because this computer is busy\. It tried again twice, for \d+ seconds in all\./)
   await expect(failed).not.toContainText('read limit')
   await expect(failed).not.toContainText('--read-timeout')
   await page.unroute(BOARD)

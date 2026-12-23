@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -35,6 +36,7 @@ type Client struct {
 	secret     string
 	csrf       string
 	csrfSet    bool // csrf was set by WithCSRF, so it is sent as it is
+	readLimit  int  // sent as Baton-Read-Limit when above 0 (AskingFor)
 	connection *Client
 }
 
@@ -53,6 +55,14 @@ func (c *Client) CSRF() string {
 func (c *Client) WithCSRF(token string) *Client {
 	cp := *c
 	cp.csrf, cp.csrfSet = token, true
+	return &cp
+}
+
+// AskingFor returns a copy whose GETs ask for a read of up to seconds, as
+// the web's quiet retry of a busy read does (Baton-Read-Limit).
+func (c *Client) AskingFor(seconds int) *Client {
+	cp := *c
+	cp.readLimit = seconds
 	return &cp
 }
 
@@ -235,6 +245,9 @@ func (c *Client) do(method, path string, body io.Reader) *Response {
 	}
 	if c.Addr != "" {
 		req.Header.Set("X-Forwarded-For", c.Addr)
+	}
+	if c.readLimit > 0 && method == http.MethodGet {
+		req.Header.Set("Baton-Read-Limit", strconv.Itoa(c.readLimit))
 	}
 	res, err := c.w.server.Client().Do(req)
 	if err != nil {

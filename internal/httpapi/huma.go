@@ -901,6 +901,7 @@ func (s *server) handle(ctx context.Context, hc huma.Context, spec *registry.Spe
 		s.stream(ctx, hc, spec, cred, st)
 		return
 	}
+	cred.ReadLimit = askedReadLimit(hc, spec)
 	rep, err := s.engine.Execute(ctx, spec.Name, cred, in)
 	if err != nil {
 		if p := problem.As(err); p != nil {

@@ -129,12 +129,18 @@ func keyShaped(s string) bool {
 	return true
 }
 
+// statusCallerLeft is the slow line's status for a request whose caller left
+// before it was answered: no answer has it.
+const statusCallerLeft = 499
+
 // slowLog writes one line to the server's log for each request that runs
 // longer than slowAfter: its operation, status, duration and workspace
 // key, the caller's kind (person, agent, cli or anonymous; core.RequestNote)
-// and the milliseconds its reads waited for a reader connection (pool_ms),
-// and no id, path or text. Reads that wait by design are left out: a
-// request whose wait is above 0, and an event stream.
+// and the milliseconds its reads waited for a reader connection, a long
+// read's wait for its turn included (pool_ms), and no id, path or text. A
+// request whose caller left before its answer has status 499.
+// Reads that wait by design are left out: a request whose wait is above 0,
+// and an event stream.
 func slowLog(log *slog.Logger, next http.Handler) http.Handler {
 	if log == nil {
 		log = slog.Default()
@@ -152,6 +158,9 @@ func slowLog(log *slog.Logger, next http.Handler) http.Handler {
 		status := sw.status
 		if status == 0 {
 			status = http.StatusOK
+			if r.Context().Err() != nil {
+				status = statusCallerLeft
+			}
 		}
 		log.Info("slow request", "op", n.op, "status", status, "ms", d.Milliseconds(), "workspace", n.ws,
 			"caller", n.req.Caller(), "pool_ms", n.req.PoolWait().Milliseconds())
@@ -161,11 +170,13 @@ func slowLog(log *slog.Logger, next http.Handler) http.Handler {
 // waits reports whether a request is held by design: its operation
 // declares a wait, and the request's wait, or the schema's default when the
 // request leaves it out, is above 0.
-func waits(r *http.Request, p waitParam) bool {
+func waits(r *http.Request, p waitParam) bool { return holds(r.URL.Query().Get("wait"), p) }
+
+// holds is waits for the request's wait as it was sent, "" for none.
+func holds(s string, p waitParam) bool {
 	if !p.declared {
 		return false
 	}
-	s := r.URL.Query().Get("wait")
 	if s == "" {
 		return p.def > 0
 	}

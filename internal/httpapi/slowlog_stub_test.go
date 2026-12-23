@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"bytes"
+	"context"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -65,5 +66,23 @@ func TestSlowLineWaitsByDesign(t *testing.T) {
 		if got := strings.Contains(buf.String(), `msg="slow request" op=`+c.spec.Name+" "); got != c.line {
 			t.Errorf("%s: wrote a line %v, want %v: %q", c.name, got, c.line, buf.String())
 		}
+	}
+}
+
+// A slow request whose caller left before it was answered, as one that
+// closes a long read, says 499, never the 200 it did not get.
+func TestSlowLineCallerLeft(t *testing.T) {
+	defer SetSlowAfter(20 * time.Millisecond)()
+	var buf bytes.Buffer
+	spec := &registry.Spec{Name: "stub.left"}
+	h := slowLog(slog.New(slog.NewTextHandler(&buf, nil)), http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		note(r.Context(), spec, "PA")
+		<-r.Context().Done()
+	}))
+	ctx, leave := context.WithTimeout(context.Background(), 60*time.Millisecond)
+	defer leave()
+	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/v1/stub", nil).WithContext(ctx))
+	if !strings.Contains(buf.String(), "op=stub.left status=499 ") {
+		t.Errorf("a slow request whose caller left wrote %q, want status=499", buf.String())
 	}
 }

@@ -2,6 +2,7 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import type { NeedsSection } from '../../api/types'
 import { guard } from '../../lib/guard'
+import { leavingSignal, readFor } from '../../lib/longRead'
 import { UNREAD_LINE } from '../../lib/needs'
 import { Alert } from '../../ui/Alert'
 import { Button } from '../../ui/Button'
@@ -13,8 +14,12 @@ const autoReads = guard('ui_needs_unread_auto_read', 'an unread section shows it
 /** The waits before each automatic read of a section a busy server left unread: 2 s, 5 s, then 15 s. */
 export const AUTO_READS: readonly number[] = [2_000, 5_000, 15_000]
 
-/** The automatic reads end 30 s after the section was left unread, a read still running or not: the warning shows by then. */
-export const AUTO_READS_END = 30_000
+/**
+ * The automatic reads end 75 s after the section was left unread, a read
+ * still running or not: the warning shows by then. Each asks the server for
+ * up to 30 s (call()'s long), so two slow ones fit.
+ */
+export const AUTO_READS_END = 75_000
 
 /**
  * The automatic reads of a section a busy server left unread: read, which
@@ -23,7 +28,9 @@ export const AUTO_READS_END = 30_000
  * "failed" once every one failed, or at AUTO_READS_END, when the warning
  * and Retry show. A read of the page that still leaves the section out
  * goes on with the reads as they stand; one that reads it ends them, and a
- * later one that leaves it out again starts them afresh.
+ * later one that leaves it out again starts them afresh. A read still
+ * running when the page is left is stopped (readFor); one still running
+ * when the warning shows goes on, and its rows show when they arrive.
  */
 export function useAutoRead(unread: boolean, read: () => Promise<boolean>): 'reading' | 'failed' {
   const [failed, setFailed] = useState(false)
@@ -35,6 +42,7 @@ export function useAutoRead(unread: boolean, read: () => Promise<boolean>): 'rea
     if (!unread || off) return
     let gone = false
     let timer: ReturnType<typeof setTimeout> | undefined
+    const ctl = new AbortController()
     const fail = () => {
       gone = true
       clearTimeout(timer)
@@ -44,7 +52,7 @@ export function useAutoRead(unread: boolean, read: () => Promise<boolean>): 'rea
     const next = (i: number) => {
       if (i >= AUTO_READS.length) return fail()
       timer = setTimeout(() => {
-        void readRef.current().then(
+        void readFor(ctl.signal, () => readRef.current()).then(
           (ok) => {
             if (gone) return
             if (!ok) return next(i + 1)
@@ -59,6 +67,7 @@ export function useAutoRead(unread: boolean, read: () => Promise<boolean>): 'rea
     next(0)
     return () => {
       gone = true
+      ctl.abort()
       clearTimeout(timer)
       clearTimeout(end)
     }
@@ -69,21 +78,31 @@ export function useAutoRead(unread: boolean, read: () => Promise<boolean>): 'rea
 /** The sections the server reads as one part, Check's, in the order they are read again. */
 export const CHECK_PART = ['check', 'fyi'] as const
 export type CheckPartSection = (typeof CHECK_PART)[number]
+/** Review, a part of its own. */
+export const REVIEW_PART = ['review'] as const
+/** A section the page reads again by itself. */
+export type AutoSection = CheckPartSection | (typeof REVIEW_PART)[number]
+
+/** The automatic reads of Check and FYI (usePartReads). */
+export function useCheckPartReads(unread: ReadonlySet<string>, readSection: (section: CheckPartSection) => Promise<NeedsSection | undefined>) {
+  return usePartReads(CHECK_PART, unread, readSection)
+}
 
 /**
- * The automatic reads of Check and FYI, which the server reads as one part:
- * one chain of useAutoRead for both, so a busy server is read once a round,
- * never once a section. Each round reads Check alone, then FYI alone only
- * once Check's read came back; a section read is kept, and the next round
- * reads only what is still unread. again is what they read, until a read of
- * the page reads the part again; state is the chain's.
+ * The automatic reads of the sections the server reads as one part: one
+ * chain of useAutoRead for them all, so a busy server is read once a round,
+ * never once a section. Each round reads the part's sections alone in
+ * order, FYI only once Check's read came back; a section read is kept, and
+ * the next round reads only what is still unread. again is what they read,
+ * until a read of the page reads the part again; state is the chain's.
  */
-export function useCheckPartReads(
+export function usePartReads<S extends string>(
+  part: readonly S[],
   unread: ReadonlySet<string>,
-  readSection: (section: CheckPartSection) => Promise<NeedsSection | undefined>,
-): { state: 'reading' | 'failed'; again: Partial<Record<CheckPartSection, NeedsSection>> } {
-  const [again, setAgain] = useState<Partial<Record<CheckPartSection, NeedsSection>>>({})
-  const partUnread = CHECK_PART.some((n) => unread.has(n))
+  readSection: (section: S) => Promise<NeedsSection | undefined>,
+): { state: 'reading' | 'failed'; again: Partial<Record<S, NeedsSection>> } {
+  const [again, setAgain] = useState<Partial<Record<S, NeedsSection>>>({})
+  const partUnread = part.some((n) => unread.has(n))
   // A read of the page that reads the part drops what these reads read, and
   // what a read still running brings back after it: each spell the part is
   // unread is its own.
@@ -92,11 +111,12 @@ export function useCheckPartReads(
     spell.current++
     if (!partUnread) setAgain((a) => (Object.keys(a).length ? {} : a))
   }, [partUnread])
-  const left = CHECK_PART.filter((n) => unread.has(n) && !again[n])
+  const left = part.filter((n) => unread.has(n) && !again[n])
   const state = useAutoRead(left.length > 0, async () => {
     const mine = spell.current
+    const page = leavingSignal() // each read after the first is the same page's
     for (const n of left) {
-      const sec = await readSection(n)
+      const sec = await readFor(page, () => readSection(n))
       if (!sec || spell.current !== mine) return false
       setAgain((a) => ({ ...a, [n]: sec }))
     }

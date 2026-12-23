@@ -15,7 +15,7 @@ let read: NeedsGet
 // A later read of the page, as the feed brings one.
 let push: (r: NeedsGet) => void = () => {}
 // One section read alone: { once: true } is an automatic read's, none Retry's.
-let section: (q: { section: string }, opts?: { once?: boolean }) => Promise<NeedsSection | undefined>
+let section: (q: { section: string }, opts?: { once?: boolean; long?: boolean }) => Promise<NeedsSection | undefined>
 vi.mock('../api/queries', async (orig) => {
   const real = (await orig()) as Record<string, unknown>
   const { useEffect, useState } = await import('react')
@@ -30,7 +30,7 @@ vi.mock('../api/queries', async (orig) => {
   return {
     ...real,
     useNeeds,
-    needsSection: (q: { section: string }, opts?: { once?: boolean }) => section(q, opts),
+    needsSection: (q: { section: string }, opts?: { once?: boolean; long?: boolean }) => section(q, opts),
     useNeedsSection: () => ({}),
     useConfig: () => ({}),
     useTicket: () => ({}),
@@ -173,3 +173,45 @@ describe('the Dashboard’s unread Check across page reads (R225)', () => {
   })
 })
 
+describe('the Dashboard with Review left unread', () => {
+  const review = (el: HTMLElement) => el.querySelector<HTMLElement>('[data-testid="needs-section"][data-section="review"]')
+  it('shows the rest, says it is reading Review, and reads it again by itself with the longer time', async () => {
+    const asked: [string, object | undefined][] = []
+    let answer: (s: NeedsSection) => void = () => {}
+    section = (q, opts) => {
+      asked.push([q.section, opts])
+      return new Promise((ok) => (answer = ok))
+    }
+    read = page()
+    read.unread = ['review']
+    read.sections?.push({ section: 'review', count: 0, more: 0, rows: [] })
+    const el = await draw()
+    expect(el.textContent).toContain('Should it?')
+    expect(review(el)?.querySelector('[data-testid="needs-reading"]')?.textContent).toContain('Reading Review…')
+    await pass(2_000)
+    expect(asked).toEqual([['review', { once: true, long: true }]])
+    // Half a minute of a busy server's reading, its wait for a turn before it.
+    await pass(55_000)
+    expect(review(el)?.querySelector('[data-testid="needs-unread"]')).toBeNull()
+    await act(async () => answer({ section: 'review', count: 1, more: 0, rows: [{ section: 'review', kind: 'review', object: 'PA-7', ticket: 'PA-7', workspace: 'PA', what: 'Checkout flow', state: 'in-review', since: 0, for: 'lead' }] } as unknown as NeedsSection))
+    expect(review(el)?.textContent).toContain('Checkout flow')
+    await pass(60_000)
+    expect(asked).toHaveLength(1)
+    expect(review(el)?.querySelector('[data-testid="needs-unread"]')).toBeNull()
+  })
+  it('says it was not read, with Retry, once its automatic reads failed', async () => {
+    const asked: string[] = []
+    section = async (q) => {
+      asked.push(q.section)
+      throw busy
+    }
+    read = page()
+    read.unread = ['review']
+    read.sections?.push({ section: 'review', count: 0, more: 0, rows: [] })
+    const el = await draw()
+    await pass(23_000)
+    expect(asked).toEqual(['review', 'review', 'review'])
+    expect(review(el)?.querySelector('[data-testid="needs-unread"]')?.textContent).toContain('Review Not read in time: the server is busy.')
+    expect(review(el)?.querySelector('[data-testid="needs-retry"]')).not.toBeNull()
+  })
+})

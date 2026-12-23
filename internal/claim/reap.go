@@ -336,6 +336,15 @@ func EndOnMove(c *core.Cmd, t *ticket.Ref, to string) error {
 	return nil
 }
 
+// lastEventBefore is when workspace ws's last event before start was
+// recorded, sql.ErrNoRows when it has none. It reads back from the newest:
+// at has no index, and a start on a busy computer has no time to read the
+// workspace's every event.
+func lastEventBefore(ctx context.Context, q store.Queryer, ws, start int64) (at int64, err error) {
+	err = q.QueryRowContext(ctx, `SELECT at FROM event WHERE workspace_id = ? AND at < ? ORDER BY seq DESC LIMIT 1`, ws, start).Scan(&at)
+	return at, err
+}
+
 // ExtendAll extends, for server.restarted in the command's workspace, each
 // claim live at the last event recorded before start to at least start
 // plus a third of its lease, so a client retrying its heartbeats after a
@@ -346,10 +355,7 @@ func ExtendAll(c *core.Cmd, start int64) (int, error) {
 	if guardRestartExtend.Off() {
 		return 0, nil
 	}
-	// Read back from the newest: at has no index, and a start on a busy
-	// computer has no time to read the workspace's every event.
-	var last int64
-	err := c.Q.QueryRowContext(c.Ctx, `SELECT at FROM event WHERE workspace_id = ? AND at < ? ORDER BY seq DESC LIMIT 1`, c.WS, start).Scan(&last)
+	last, err := lastEventBefore(c.Ctx, c.Q, c.WS, start)
 	if store.IsNoRows(err) {
 		return 0, nil
 	}

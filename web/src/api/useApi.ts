@@ -4,8 +4,13 @@
 // touches it. A read is fetched again behind each component that mounts it,
 // unless it arrived within the time its caller trusts it; and a live event
 // the page's own write made fetches nothing that write's invalidation
-// already fetched (R375).
+// already fetched (R375). A read no component shows any longer is stopped
+// where it is slow enough to have been asked for again (api/client.ts).
 import { useCallback, useEffect, useSyncExternalStore } from 'react'
+import { guard } from '../lib/guard'
+import { readFor } from '../lib/longRead'
+
+const leaveStops = guard('ui_leave_stops_read', 'a slow read asked for again runs on, on the server, after its page is left')
 
 export interface Snapshot<T> {
   data?: T
@@ -20,6 +25,8 @@ interface Entry {
   fetcher: () => Promise<unknown>
   stale: boolean
   inflight?: Promise<void>
+  /** Ends when the last component showing the read's fetch is gone. */
+  left?: AbortController
   gen: number
   /** The page's own writes, by workspace, that the read's last fetch began after: it shows their events. */
   shows?: Readonly<Record<string, number>>
@@ -106,8 +113,9 @@ export function refetch(key: string): Promise<void> {
   e.shows = { ...written }
   const gen = ++e.gen
   set(key, { ...e.snap, loading: true })
-  const p = e
-    .fetcher()
+  const left = new AbortController()
+  e.left = left
+  const p = readFor(left.signal, e.fetcher)
     .then(
       (data) => {
         if (e.gen === gen) set(key, { data, loading: false, at: Date.now() })
@@ -115,6 +123,15 @@ export function refetch(key: string): Promise<void> {
       (error) => {
         if (e.gen !== gen) return
         e.shows = showed
+        if (left.signal.aborted) {
+          // Stopped, not refused: it keeps what it had, and whoever shows it
+          // next reads it again.
+          const shown = (listeners.get(key)?.size ?? 0) > 0
+          e.stale = true
+          if (e.snap.data === undefined && !shown && entries.get(key) === e) entries.delete(key)
+          else set(key, { data: e.snap.data, loading: shown, at: e.snap.at })
+          return
+        }
         set(key, { data: e.snap.data, error, loading: false, at: e.snap.at })
       },
     )
@@ -124,6 +141,13 @@ export function refetch(key: string): Promise<void> {
     })
   e.inflight = p
   return p
+}
+
+/** Stops key's fetch once no component shows it: call() ends a read it has asked for again, and lets a first try finish. */
+function leave(key: string): void {
+  if ((listeners.get(key)?.size ?? 0) > 0 || leaveStops.off()) return
+  const e = entries.get(key)
+  if (e?.inflight) e.left?.abort()
 }
 
 /**
@@ -213,6 +237,8 @@ export function useApi<T>(key: string | null, fetcher: () => Promise<T>, opts?: 
       ls.add(l)
       return () => {
         ls.delete(l)
+        // The next page may show the same read: it mounts before this runs.
+        if (!ls.size) setTimeout(() => leave(key), 0)
       }
     },
     [key],

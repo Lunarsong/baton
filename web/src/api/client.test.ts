@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { readFor } from '../lib/longRead'
 import { failureText, endedText } from '../lib/problem'
 import { api, ApiError, busyDelays, call, isAbort, makeClient, onRefusal, setCSRFToken, setUnauthenticatedHandler, toProblem } from './client'
 
@@ -69,9 +70,15 @@ describe('call (ui_unauth_redirect)', () => {
   })
 })
 
-/** A server that answers busy n times (or always, n < 0), then the workspaces. */
-function busyServer(n: number) {
+/**
+ * A server that answers busy n times (or always, n < 0), then the
+ * workspaces: at once, or, with needs, as a server whose read needs that
+ * many ms does, busy at its read limit of 5 s or at the limit asked for. A
+ * request stopped by its signal is counted in stopped.
+ */
+function busyServer(n: number, needs = 0) {
   const seen: Request[] = []
+  const stopped: Request[] = []
   const busy = {
     status: 503,
     code: 'busy',
@@ -80,12 +87,24 @@ function busyServer(n: number) {
     retryable: true,
     retry_after_ms: 250,
   }
+  const ok = () => new Response(JSON.stringify({ workspaces: [{ key: 'PA', name: 'Project A', open_tickets: 6 }] }), { status: 200, headers: { 'Content-Type': 'application/json' } })
   const fetch = async (r: Request) => {
     seen.push(r)
-    if (n < 0 || seen.length <= n) return new Response(JSON.stringify(busy), { status: 503, headers: { 'Content-Type': 'application/problem+json' } })
-    return new Response(JSON.stringify({ workspaces: [{ key: 'PA', name: 'Project A', open_tickets: 6 }] }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+    if (needs) {
+      const limit = 1000 * Number(r.headers.get('Baton-Read-Limit') ?? 5)
+      await new Promise<void>((resolve, reject) => {
+        setTimeout(resolve, Math.min(needs, limit))
+        r.signal.addEventListener('abort', () => {
+          stopped.push(r)
+          reject(new DOMException('stopped', 'AbortError'))
+        })
+      })
+      if (n >= 0 && needs <= limit) return ok()
+    }
+    if (n < 0 || needs || seen.length <= n) return new Response(JSON.stringify(busy), { status: 503, headers: { 'Content-Type': 'application/problem+json' } })
+    return ok()
   }
-  return { seen, client: makeClient({ baseUrl: 'http://baton.test', fetch }) }
+  return { seen, stopped, client: makeClient({ baseUrl: 'http://baton.test', fetch }) }
 }
 
 describe('call retries a busy read (ui_busy_retry)', () => {
@@ -111,15 +130,15 @@ describe('call retries a busy read (ui_busy_retry)', () => {
     expect(heard).toEqual([])
     stop()
   })
-  it('gives up after three retries within ten seconds, in plain words with no serve flag', async () => {
-    const { seen, client } = busyServer(-1)
+  it('gives up after two retries, in plain words that say how long it tried, with no serve flag', async () => {
+    const { seen, client } = busyServer(-1, 30_000)
     const read = call(() => client.GET('/v1/workspaces')).catch((e) => e)
-    await vi.advanceTimersByTimeAsync(10_000)
+    await vi.advanceTimersByTimeAsync(5_000 + 250 + 30_000 + 2_500 + 30_000)
     const err = (await read) as ApiError
-    expect(seen).toHaveLength(4)
+    expect(seen).toHaveLength(3)
     expect(err).toBeInstanceOf(ApiError)
-    expect(err.problem).toMatchObject({ status: 503, code: 'busy', retryable: true, tries: 3 })
-    expect(err.problem.detail).toBe('Baton is slow because this computer is busy. It tried again three times.')
+    expect(err.problem).toMatchObject({ status: 503, code: 'busy', retryable: true, tries: 2 })
+    expect(err.problem.detail).toBe('Baton is slow because this computer is busy. It tried again twice, for 68 seconds in all.')
     expect(err.problem.fix).toBe('Try again in a moment.')
   })
   it('leaves a read that keeps its own schedule (once: the Dashboard’s automatic reads) to it', async () => {
@@ -164,8 +183,60 @@ describe('call retries a busy read (ui_busy_retry)', () => {
     await vi.advanceTimersByTimeAsync(10_000)
     expect(seen).toHaveLength(1)
   })
-  it('waits ten seconds at most in all', () => {
-    for (const ra of [undefined, 0, 250, 60_000]) expect(busyDelays(ra).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(10_000)
+  it('waits five seconds at most in all between its tries', () => {
+    for (const ra of [undefined, 0, 250, 60_000]) expect(busyDelays(ra).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(5_000)
+  })
+})
+
+describe('a read slower than the server’s read limit (ui_long_read)', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+
+  for (const needs of [6_000, 12_000, 25_000]) {
+    it(`arrives when it needs ${needs / 1000} seconds: the second try asks for thirty, the first for nothing`, async () => {
+      const { seen, client } = busyServer(0, needs)
+      const read = call(() => client.GET('/v1/workspaces'))
+      await vi.advanceTimersByTimeAsync(5_000 + 250 + needs)
+      expect((await read).workspaces?.[0].key).toBe('PA')
+      expect(seen.map((r) => r.headers.get('Baton-Read-Limit'))).toEqual([null, '30'])
+    })
+  }
+  it('asks for thirty seconds at once where the server has already left the read out (long), and no other request does', async () => {
+    const { seen, client } = busyServer(0, 12_000)
+    const read = call(() => client.GET('/v1/workspaces'), { once: true, long: true })
+    void client.GET('/v1/workspaces')
+    await vi.advanceTimersByTimeAsync(12_000)
+    await read
+    expect(seen.map((r) => r.headers.get('Baton-Read-Limit'))).toEqual(['30', null])
+  })
+  it('never asks a write for it', async () => {
+    const { seen, client } = busyServer(0)
+    await call(() => client.POST('/v1/workspaces/{ws}/tickets', { params: { path: { ws: 'PA' } }, body: { title: 'Checkout flow' } }), { long: true })
+    expect(seen[0].headers.get('Baton-Read-Limit')).toBeNull()
+  })
+  it('ends when its page is left: the retry under way is stopped, on the server too, and none follows', async () => {
+    const { seen, stopped, client } = busyServer(-1, 60_000)
+    const page = new AbortController()
+    const read = readFor(page.signal, () => call(() => client.GET('/v1/workspaces'))).catch((e) => e)
+    await vi.advanceTimersByTimeAsync(5_000 + 250 + 1_000)
+    expect(seen).toHaveLength(2)
+    page.abort()
+    expect(isAbort(await read)).toBe(true)
+    expect(stopped).toEqual([seen[1]])
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(seen).toHaveLength(2)
+  })
+  it('lets a first try finish though its page is left, and does not ask again', async () => {
+    const quick = busyServer(0, 3_000)
+    const page = new AbortController()
+    const kept = readFor(page.signal, () => call(() => quick.client.GET('/v1/workspaces')))
+    const slow = busyServer(0, 6_000)
+    const dropped = readFor(page.signal, () => call(() => slow.client.GET('/v1/workspaces'))).catch((e) => e)
+    page.abort()
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect((await kept).workspaces?.[0].key).toBe('PA')
+    expect(isAbort(await dropped)).toBe(true)
+    expect(slow.seen).toHaveLength(1)
   })
 })
 

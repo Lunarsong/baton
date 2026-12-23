@@ -17,11 +17,17 @@ fail ui_same_person src/signOutHeld.test.tsx someone else’s session, read agai
 fail ui_same_person src/whoseWrite.test.tsx what a page sends step by step stops when someone else signs in here: no later step goes as theirs (ui_same_person)
 fail ui_same_person src/whoseWrite.test.tsx come back to after someone else signed in from another tab, it ends, and shows none of theirs (ui_same_person)
 fail ui_same_person src/whoseWrite.test.tsx Sign out after someone else signed in from another tab ends this tab’s session, and leaves theirs (ui_same_person)
-# A read that answers 503 busy is sent again quietly, three times, before the
+# A read that answers 503 busy is sent again quietly, twice, before the
 # page sees an error in plain words (R394).
 fail ui_busy_retry src/api/client.test.ts call retries a busy read (ui_busy_retry) > sends a busy read again after its retry_after, then with back-off, and returns the answer
-fail ui_busy_retry src/api/client.test.ts call retries a busy read (ui_busy_retry) > gives up after three retries within ten seconds, in plain words with no serve flag
+fail ui_busy_retry src/api/client.test.ts call retries a busy read (ui_busy_retry) > gives up after two retries, in plain words that say how long it tried, with no serve flag
 fail ui_busy_retry src/api/client.test.ts call retries a busy read (ui_busy_retry) > sends a one-shot read with wait=0 (a history, the arc’s moves) again quietly
+# Each retry asks the server for longer (Baton-Read-Limit), a page with nothing
+# to show says it is still reading, and a page that is left stops the retry.
+fail ui_long_read src/api/client.test.ts a read slower than the server’s read limit (ui_long_read) > arrives when it needs 6 seconds: the second try asks for thirty, the first for nothing
+fail ui_long_read src/api/client.test.ts a read slower than the server’s read limit (ui_long_read) > asks for thirty seconds at once where the server has already left the read out (long), and no other request does
+fail ui_still_reading src/lib/longRead.test.tsx a page with nothing to show while a busy server is asked again (ui_still_reading)
+fail ui_leave_stops_read src/lib/longRead.test.tsx a read whose page is left (ui_leave_stops_read) > is stopped once no component shows it
 
 # The board: a drag highlights only the columns the config's edges allow;
 # live updates change cards in place and hold reorders behind "n updates";

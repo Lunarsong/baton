@@ -8,10 +8,11 @@
 // document into an ApiError, a 401 into the sign-in page, and retries a write
 // once when its CSRF token was stale (the same person's sign-in in another tab;
 // someone else's ends this tab's session, and nothing is sent). A read
-// that answers 503 busy it sends again quietly, three times within about ten
-// seconds, before the page sees an error (R394).
+// that answers 503 busy it sends again quietly, twice, each time asking the
+// server to read for up to 30 seconds, before the page sees an error (R394).
 import createClient, { type Middleware } from 'openapi-fetch'
 import { guard } from '../lib/guard'
+import { askingAgain, either, leavingSignal } from '../lib/longRead'
 import type { paths } from './schema'
 import type { EventRef, Problem, Violation, WhoCan } from './types'
 
@@ -19,6 +20,7 @@ const csrfHeader = guard('ui_csrf_header', 'cookie writes go without the X-CSRF-
 const clientHeader = guard('ui_client_header', 'requests go without the Baton-Client: web header')
 const unauthRedirect = guard('ui_unauth_redirect', 'a 401 leaves the page as it is instead of opening the sign-in page')
 const samePerson = guard('ui_same_person', 'a write goes again as whoever signed in on this browser since')
+const longRead = guard('ui_long_read', 'a busy read is sent again with no more time than the first, so one that needs longer never arrives')
 const busyRetry = guard('ui_busy_retry', 'a read that answers 503 busy shows its error at once, with the server’s words')
 
 /**
@@ -127,13 +129,34 @@ export function requestHeaders(method: string, bearer = false): Record<string, s
   return h
 }
 
+/** How long, in seconds, a read sent again asks the server to take (Baton-Read-Limit). */
+export const LONG_READ_S = 30
+
+// What the GET being sent asks besides its own call: more time, and to be
+// stopped when its page is left. It is set only while send() runs, and the
+// typed client calls its middleware before its first await, so no other
+// request sees it.
+let asking: { stop: AbortSignal | undefined } | undefined
+
+/** Sends a read again with LONG_READ_S to take; stop ends it, on the server too. */
+function askLonger<T>(send: () => T, stop: AbortSignal | undefined): T {
+  asking = longRead.off() ? undefined : { stop }
+  try {
+    return send()
+  } finally {
+    asking = undefined
+  }
+}
+
 /** The request each response of the typed client answered: call() reads its method, URL and signal. */
 const requestOf = new WeakMap<Response, Request>()
 
 export const headersMiddleware: Middleware = {
   onRequest({ request }) {
     for (const [k, v] of Object.entries(requestHeaders(request.method, request.headers.has('Authorization')))) request.headers.set(k, v)
-    return request
+    if (!asking || request.method !== 'GET') return request
+    request.headers.set('Baton-Read-Limit', String(LONG_READ_S))
+    return asking.stop ? new Request(request, { signal: either(request.signal, asking.stop) }) : request
   },
   onResponse({ request, response }) {
     requestOf.set(response, request)
@@ -167,15 +190,18 @@ export interface CallOptions {
   feed?: boolean
   /** A read that keeps its own schedule (the Dashboard's automatic reads of an unread section): call() never sends it again quietly. */
   once?: boolean
+  /** A read the server has already left out for want of time (an unread section): its first try asks for the longer read. */
+  long?: boolean
 }
 
 /**
  * How long call() waits before each quiet retry of a busy read (R394): the
- * server's retry_after (within 250 ms to 2.5 s), then 2.5 s, then 5 s, so
- * the three retries wait ten seconds at most in all.
+ * server's retry_after (within 250 ms to 2.5 s), then 2.5 s. Each retry then
+ * has the time it asks for (LONG_READ_S), and may first wait as long for its
+ * turn, so two are enough.
  */
 export function busyDelays(retryAfterMs: number | undefined): number[] {
-  return [Math.min(Math.max(retryAfterMs ?? 1000, 250), 2500), 2500, 5000]
+  return [Math.min(Math.max(retryAfterMs ?? 1000, 250), 2500), 2500]
 }
 
 /**
@@ -192,17 +218,18 @@ export function retriesQuietly(request: Request | undefined, p: ProblemDoc, opts
   return wait === null || Number(wait) === 0
 }
 
-const TIMES = ['', 'once', 'twice', 'three times']
+const TIMES = ['', 'once', 'twice']
 
 /**
- * A busy read's refusal once call() has retried it, in plain words: the
- * server's detail and fix (an operator's is a serve flag) stay in the server
- * log and the CLI.
+ * A busy read's refusal once call() has retried it, in plain words, with
+ * how long it tried in all (ms): the server's detail and fix (an operator's
+ * is a serve flag) stay in the server log and the CLI.
  */
-export function busyProblem(p: ProblemDoc, tries: number): ProblemDoc {
+export function busyProblem(p: ProblemDoc, tries: number, ms: number): ProblemDoc {
+  const seconds = Math.max(1, Math.round(ms / 1000))
   return {
     ...p,
-    detail: `Baton is slow because this computer is busy. It tried again ${TIMES[tries] ?? `${tries} times`}.`,
+    detail: `Baton is slow because this computer is busy. It tried again ${TIMES[tries] ?? `${tries} times`}, for ${seconds} ${seconds === 1 ? 'second' : 'seconds'} in all.`,
     fix: 'Try again in a moment.',
     tries,
   }
@@ -237,8 +264,10 @@ function pause(ms: number, signal: AbortSignal | undefined): Promise<void> {
  * Runs one request and returns its data, or throws an ApiError. The request
  * is a function so that a write refused for a stale CSRF token can be sent
  * again once with the current token, and a read the server answered busy
- * can be sent again after a wait; while it waits, the caller's promise is
- * still pending, so the page keeps what it shows.
+ * can be sent again after a wait, with longer to read; while it waits, the
+ * caller's promise is still pending, so the page keeps what it shows. A
+ * retry of a read whose page is left (readFor) is stopped, on the server
+ * too; the first try runs on, as its answer is still worth keeping.
  */
 export async function call<R extends Result>(
   send: () => Promise<R>,
@@ -254,22 +283,31 @@ export async function call<R extends Result>(
 
 async function ask<R extends Result>(send: () => Promise<R>, opts: CallOptions, mine: string): Promise<NonNullable<R['data']>> {
   const was = csrfToken
-  let r = await sendOnce(send)
+  const left = leavingSignal()
+  const begin = Date.now()
+  const again = () => sendOnce(() => askLonger(send, left))
+  let r = await (opts.long ? again() : sendOnce(send))
   if (!r.response.ok && r.response.status === 403) {
     const p = toProblem(r.error, r.response)
     if (p.code === 'csrf_failed' && (await refreshCSRF(mine, was))) r = await sendOnce(send)
   }
   let tries = 0
-  for (; !r.response.ok && tries < 3; tries++) {
-    const request = requestOf.get(r.response)
-    const p = toProblem(r.error, r.response)
-    if (!retriesQuietly(request, p, opts)) break
-    await pause(busyDelays(p.retry_after_ms)[tries], request?.signal)
-    r = await sendOnce(send)
+  let ended: (() => void) | undefined
+  try {
+    for (; !r.response.ok && tries < 2; tries++) {
+      const request = requestOf.get(r.response)
+      const p = toProblem(r.error, r.response)
+      if (!retriesQuietly(request, p, opts)) break
+      ended ??= askingAgain()
+      await pause(busyDelays(p.retry_after_ms)[tries], either(request?.signal, left))
+      r = await again()
+    }
+  } finally {
+    ended?.()
   }
   if (r.response.ok) return r.data as NonNullable<R['data']>
   let p = toProblem(r.error, r.response)
-  if (tries > 0 && p.code === 'busy') p = busyProblem(p, tries)
+  if (tries > 0 && p.code === 'busy') p = busyProblem(p, tries, Date.now() - begin)
   if (p.code === 'idempotency_key_reused') p = savedBefore(p)
   if (p.status === 401 && !opts.allow401 && !unauthRedirect.off()) onUnauthenticated(p)
   for (const h of refusalHandlers) h(p)
