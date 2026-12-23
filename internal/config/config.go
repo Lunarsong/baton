@@ -244,7 +244,7 @@ func (c *Config) BindServe(fs *pflag.FlagSet) {
 	fs.Var(&prefixList{p: &c.TrustedProxies, explicit: &c.TrustedProxiesExplicit}, "trusted-proxy", "CIDR of a proxy whose forwarding header is believed (repeatable; default loopback, which trusts every local process)")
 	fs.StringVar(&c.TrustedProxyHeader, "trusted-proxy-header", c.TrustedProxyHeader, "the one forwarding header read from a trusted proxy: x-forwarded-for, forwarded or cf-connecting-ip (Cloudflare's, when its tunnel is the only proxy)")
 	fs.IntVar(&c.MaxPollWait, "max-poll-wait", c.MaxPollWait, "the longest a long-poll (event.read's or event.list's wait) is held, in seconds: 1 to 600 (behind Cloudflare, 90)")
-	fs.Var(seconds{&c.ReadTimeout}, "read-timeout", "the read limit: the longest one read runs before it answers busy, in seconds: 1 to 60 (the Dashboard shows what it read within it)")
+	fs.Var(seconds{&c.ReadTimeout}, "read-timeout", "the read limit: the longest one read runs before it answers busy, in seconds: 1 to 60 (the Dashboard shows what it read within it; a page whose read was stopped asks again by itself, for up to 30)")
 	fs.IntVar(&c.RateWrites, "write-rate", c.RateWrites, "a credential's writes a minute, past which it gets 429 rate_limited: 1 to 1000000 (an actor's across its credentials, four times this)")
 	fs.IntVar(&c.RateRequests, "request-rate", c.RateRequests, "a credential's requests a minute, its writes aside (they count against --write-rate only), past which it gets 429 rate_limited: 1 to 1000000 (an actor's across its credentials, four times this)")
 	fs.BoolVar(&c.Demo, "demo", c.Demo, "seed Project A on an empty instance")
