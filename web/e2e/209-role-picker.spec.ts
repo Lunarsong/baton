@@ -110,11 +110,21 @@ test('on a phone an arc step’s Done panel and its … menu open fully on scree
   const width = page.viewportSize()!.width
   const onScreen = async (panel: Locator) => {
     await expect(panel).toBeVisible()
+    // It settles a frame after what loads beside its button moves it.
+    await expect.poll(async () => Math.round((await panel.boundingBox())!.x)).toBeGreaterThanOrEqual(8)
     const box = (await panel.boundingBox())!
-    expect(box.x).toBeGreaterThanOrEqual(8)
-    expect(box.x + box.width).toBeLessThanOrEqual(width - 8)
+    expect(Math.round(box.x + box.width)).toBeLessThanOrEqual(width - 8)
   }
-  await step.getByTestId('arc-step-done').click()
+  // The step's link arrives after the panel opens: it moves the button, and the panel with it, which comes back inside.
+  const done = step.getByTestId('arc-step-done')
+  const link = step.locator('a', { hasText: 'pull request #412' })
+  await expect(link).toBeVisible()
+  await link.evaluate((a) => (a.style.display = 'none'))
+  await done.click()
+  await onScreen(step.getByTestId('arc-step-done-panel'))
+  const before = (await done.boundingBox())!.x
+  await link.evaluate((a) => (a.style.display = ''))
+  expect((await done.boundingBox())!.x).toBeLessThan(before - 50)
   await onScreen(step.getByTestId('arc-step-done-panel'))
   if (shots) await page.screenshot({ path: `${shots}/done-panel-phone.png` })
   await page.keyboard.press('Escape')

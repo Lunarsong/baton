@@ -48,7 +48,8 @@ export interface PopoverProps {
  * what focus lands on (WCAG 2.4.11). Esc closes it while focus is in it or
  * on its button, and gives focus back to the button. The board's Filter and
  * a finished column's "…" use it. Its panel stays inside the window, 8
- * pixels from each edge (BAT-179): one that would cross an edge shifts back.
+ * pixels from each edge (BAT-179): one that would cross an edge shifts back,
+ * also when what loads beside its button moves it while it is open.
  */
 export function Popover({ label, text, name, icon, variant = 'secondary', size = 'md', align = 'end', fixed, on, title, className, boxClassName, panelClassName, testid, children }: PopoverProps) {
   const [open, setOpen] = useState(false)
@@ -57,7 +58,7 @@ export function Popover({ label, text, name, icon, variant = 'secondary', size =
   const panel = useRef<HTMLDivElement>(null)
   const button = () => box.current?.querySelector<HTMLButtonElement>(':scope > button')
 
-  // Shift the open panel back inside the window, measured as drawn, and again as the window resizes.
+  // Shift the open panel back inside the window, measured as drawn, and again as the window resizes or the panel moves.
   // A fixed panel is placed from its button: under it, or above it at the window's foot, and again as the page scrolls or the panel's size changes.
   useLayoutEffect(() => {
     const el = panel.current
@@ -86,19 +87,20 @@ export function Popover({ label, text, name, icon, variant = 'secondary', size =
     if (fixed) window.addEventListener('scroll', place, true)
     const sized = fixed && typeof ResizeObserver === 'function' ? new ResizeObserver(() => place()) : undefined
     sized?.observe(el)
-    // A fixed panel follows its button when the page's layout moves it (a row coming in above it): one read of the
-    // button's box a frame while open, and a new place only when that box moved.
+    // The page's layout may move an open panel's button (a row coming in above it, a link beside it) or what the panel
+    // holds may widen it: one read a frame while open, and a new place only when the box moved. A fixed panel is read
+    // from its button; any other moves with it, so its own sides are read, which scrolling up and down leaves as they are.
     let frame = 0
-    let at = fixed ? edges(box.current) : ''
+    const stands = () => (fixed ? edges(box.current) : sides(el))
+    let at = stands()
     const follow = () => {
-      const now = edges(box.current)
-      if (now !== at) {
-        at = now
+      if (stands() !== at) {
         place()
+        at = stands()
       }
       frame = requestAnimationFrame(follow)
     }
-    if (fixed) frame = requestAnimationFrame(follow)
+    frame = requestAnimationFrame(follow)
     return () => {
       window.removeEventListener('resize', place)
       window.removeEventListener('scroll', place, true)
@@ -166,6 +168,12 @@ export function Popover({ label, text, name, icon, variant = 'secondary', size =
 function edges(el: Element | null): string {
   const r = el?.getBoundingClientRect()
   return r ? `${r.left} ${r.top} ${r.right} ${r.bottom}` : ''
+}
+
+/** Where a box's sides stand in the window, as edges gives a whole box. */
+function sides(el: Element): string {
+  const r = el.getBoundingClientRect()
+  return `${r.left} ${r.right}`
 }
 
 /** The least room kept between a popover's panel and the window's edge, in pixels. */

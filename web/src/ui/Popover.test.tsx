@@ -17,11 +17,13 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-function openAt(left: number, width: number, window = 390) {
+/** A panel drawn at left, a number or a box a test moves while it is open. */
+function openAt(at: number | { left: number }, width: number, window = 390) {
   Object.defineProperty(document.documentElement, 'clientWidth', { value: window, configurable: true })
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
     // The shift moves the panel as drawn; the rest stays at the origin.
     const dx = parseFloat(this.style.translate) || 0
+    const left = typeof at === 'number' ? at : at.left
     return this.getAttribute('role') === 'group' ? ({ left: left + dx, right: left + width + dx, width, top: 40, bottom: 200, height: 160 } as DOMRect) : ({ left: 0, right: 0, width: 0, top: 0, bottom: 0, height: 0 } as DOMRect)
   })
   const host = document.createElement('div')
@@ -45,6 +47,25 @@ describe('Popover keeps its panel on screen', () => {
     cleanup.forEach((c) => c())
     cleanup = []
     expect(openAt(16, 220).style.translate).toBe('')
+  })
+  it('follows its panel when what loads beside the button moves it while open, and stops looking once closed', () => {
+    const frames = new Map<number, FrameRequestCallback>()
+    let n = 0
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => (frames.set(++n, cb), n))
+    vi.stubGlobal('cancelAnimationFrame', (id: number) => frames.delete(id))
+    cleanup.push(() => vi.unstubAllGlobals())
+    const frame = () => act(() => [...frames].forEach(([id, cb]) => (frames.delete(id), cb(0))))
+    const at = { left: -46 }
+    const p = openAt(at, 358)
+    expect(p.style.translate).toBe('54px 0')
+    frame()
+    expect(p.style.translate).toBe('54px 0')
+    // A link comes in after the button, which moves 112 to the left, and the panel with it.
+    at.left = -158
+    frame()
+    expect(p.style.translate).toBe('166px 0')
+    act(() => (document.querySelector('[data-testid="pop"]') as HTMLElement).click())
+    expect(frames.size).toBe(0)
   })
   it('panelShift: the left edge wins when the panel is wider than the window', () => {
     expect(panelShift({ left: 20, right: 420 }, 390)).toBe(-12)
