@@ -175,6 +175,13 @@ The server lints each version again with the workspace's own rules.`,
 			for _, w := range out.Warnings {
 				fmt.Fprintf(cmd.ErrOrStderr(), "baton doc import: %s: %s\n", w.Code, w.Detail)
 			}
+			var again struct {
+				Replayed bool `json:"replayed"`
+			}
+			if json.Unmarshal(res.Body, &again) == nil && again.Replayed {
+				fmt.Fprintf(cmd.OutOrStdout(), "%s version %d, already imported with this key: nothing new was stored\n", out.Doc, out.Version)
+				return nil
+			}
 			fmt.Fprintf(cmd.OutOrStdout(), "%s version %d, %d %s sent\n", out.Doc, out.Version, len(pics), plural(len(pics), "picture"))
 			return nil
 		},
