@@ -4,11 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"baton/internal/api"
 	"baton/internal/apitest"
+	"baton/internal/core"
+	"baton/internal/problem"
 	"baton/internal/restart"
 	"baton/internal/store"
 	"baton/internal/testenv"
@@ -109,6 +112,50 @@ func TestClockJumped(t *testing.T) {
 		w.RunJob(t, restart.JobClock)
 		if got := events(t, w, apitest.PA, restart.EventJumped); len(got) != 1 {
 			t.Fatalf("clock.jumped after a 1 s step: %d events; want the first only", len(got))
+		}
+		w.Check(t)
+	})
+}
+
+// TestStartWaitsWhileBusy: a start whose server.restart runs over the write
+// time-out, as on a busy computer, runs it again and goes on, with the
+// claims extended and one server.restarted recorded; one that stays busy
+// fails after BusyTries. Guard start_waits_busy.
+func TestStartWaitsWhileBusy(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		ctx := context.Background()
+		var left, tries atomic.Int64
+		w := apitest.New(t, engine, apitest.WithHooks(&core.Hooks{WriteTimeout: func(op string) time.Duration {
+			if op != "server.restart" {
+				return 0
+			}
+			tries.Add(1)
+			if left.Add(-1) >= 0 {
+				return time.Nanosecond
+			}
+			return 0
+		}}))
+		a := w.Agent("impl-1", "host-1", "implementer")
+		var created api.TicketCreateOut
+		w.Lead().Call("ticket.create", apitest.P{"ws": apitest.PA}, map[string]any{"idempotency_key": "busy-1",
+			"title": "A ticket held over a slow start", "summary": map[string]any{"goal": "A ticket to claim."}}).
+			WantStatus(t, http.StatusCreated).JSON(t, &created)
+		a.Call("claim.take", apitest.P{"key": created.Ticket.Key}, map[string]any{"ttl_s": 300}).WantSuccess(t)
+		w.Clock.Advance(20 * time.Minute)
+
+		left.Store(3)
+		if err := restart.Restarted(ctx, w.App.Deps.Core, w.Store(), w.Clock.NowMs()); err != nil {
+			t.Fatalf("a start that was busy three times: %v", err)
+		}
+		if got := events(t, w, apitest.PA, restart.EventRestarted); len(got) != 1 || got[0]["extended"] != float64(1) || tries.Load() != 4 {
+			t.Fatalf("server.restarted in PA: %v after %d tries; want one, with extended 1, at the fourth", got, tries.Load())
+		}
+
+		left.Store(1000)
+		tries.Store(0)
+		err := restart.Restarted(ctx, w.App.Deps.Core, w.Store(), w.Clock.NowMs())
+		if p := problem.As(err); p == nil || p.Code != problem.CodeBusy || tries.Load() != restart.BusyTries {
+			t.Fatalf("a start that stays busy: %v after %d tries; want busy after %d", err, tries.Load(), restart.BusyTries)
 		}
 		w.Check(t)
 	})

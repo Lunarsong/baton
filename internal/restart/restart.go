@@ -12,6 +12,7 @@ import (
 	"baton/internal/core"
 	"baton/internal/deps"
 	"baton/internal/guard"
+	"baton/internal/problem"
 	"baton/internal/registry"
 	"baton/internal/store"
 )
@@ -116,11 +117,31 @@ func Restarted(ctx context.Context, e *core.Engine, st *store.Store, start int64
 	}
 	var errs []error
 	for _, ws := range list {
-		if _, err := e.ExecuteAs(ctx, "server.restart", core.System(""), &api.ServerRestartIn{WS: ws, Start: start}); err != nil {
+		if err := restarted(ctx, e, ws, start); err != nil {
 			errs = append(errs, fmt.Errorf("server.restart in %s: %w", ws, err))
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// BusyTries is how many times a start runs server.restart in a workspace
+// while it answers busy: a busy computer makes a start slow, not fail.
+const BusyTries = 8
+
+var guardStartWaits = guard.Declare("start_waits_busy",
+	"a start whose server.restart runs over the write time-out fails, and the server does not start")
+
+// restarted runs server.restart in workspace ws, again while it answers
+// busy, which changed nothing. A start waits for it rather than going on
+// without it: the claims live before the stop would expire.
+func restarted(ctx context.Context, e *core.Engine, ws string, start int64) error {
+	for try := 1; ; try++ {
+		_, err := e.ExecuteAs(ctx, "server.restart", core.System(""), &api.ServerRestartIn{WS: ws, Start: start})
+		p := problem.As(err)
+		if p == nil || p.Code != problem.CodeBusy || try == BusyTries || ctx.Err() != nil || guardStartWaits.Off() {
+			return err
+		}
+	}
 }
 
 // Stopped runs server.stop in each workspace with live claims, once the

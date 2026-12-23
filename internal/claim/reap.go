@@ -2,7 +2,6 @@ package claim
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 	"strings"
@@ -347,12 +346,15 @@ func ExtendAll(c *core.Cmd, start int64) (int, error) {
 	if guardRestartExtend.Off() {
 		return 0, nil
 	}
-	var last sql.NullInt64
-	if err := c.Q.QueryRowContext(c.Ctx, `SELECT MAX(at) FROM event WHERE workspace_id = ? AND at < ?`, c.WS, start).Scan(&last); err != nil {
-		return 0, err
-	}
-	if !last.Valid {
+	// Read back from the newest: at has no index, and a start on a busy
+	// computer has no time to read the workspace's every event.
+	var last int64
+	err := c.Q.QueryRowContext(c.Ctx, `SELECT at FROM event WHERE workspace_id = ? AND at < ? ORDER BY seq DESC LIMIT 1`, c.WS, start).Scan(&last)
+	if store.IsNoRows(err) {
 		return 0, nil
+	}
+	if err != nil {
+		return 0, err
 	}
 	rows, err := rowsWhere(c.Ctx, c.Q, `c.workspace_id = ? AND c.state = 'active' ORDER BY c.id`, c.WS)
 	if err != nil {
@@ -362,7 +364,7 @@ func ExtendAll(c *core.Cmd, start int64) (int, error) {
 	for i := range rows {
 		r := &rows[i]
 		to := start + r.TTLS*1000/3
-		if !r.live(last.Int64) || r.ExpiresAt >= to {
+		if !r.live(last) || r.ExpiresAt >= to {
 			continue
 		}
 		res, err := c.Q.ExecContext(c.Ctx, `UPDATE claim SET expires_at = ? WHERE workspace_id = ? AND id = ? AND state = 'active' AND expires_at < ?`,
