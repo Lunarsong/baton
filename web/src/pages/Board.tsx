@@ -8,7 +8,7 @@
 import { ArchivedBanner, archivedTitle, useArchivedHere } from '../components/Archived'
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type DragEvent } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
-import { api, ApiError, call, type ProblemDoc } from '../api/client'
+import { api, ApiError, call, isAbort, type ProblemDoc } from '../api/client'
 import { useConfig, useMembers } from '../api/queries'
 import type { Board, FeedEvent } from '../api/types'
 import { invalidate, TRUST_FEED } from '../api/useApi'
@@ -27,6 +27,7 @@ import { FilterBar, PhoneViewLine, SaveViewDialog, useViews, ViewSelect } from '
 import { cx } from '../lib/cx'
 import { lastTicket } from '../lib/current'
 import { stopOnPageHide, watchNetwork, type FeedStatus } from '../lib/feed'
+import { readFor } from '../lib/longRead'
 import { ListFeed } from '../lib/listFeed'
 import { openEventStream } from '../lib/stream'
 import { plural } from '../lib/format'
@@ -201,9 +202,14 @@ export function BoardPage() {
 
   const load = useCallback(() => call(() => api.GET('/v1/workspaces/{ws}/board', { params: { path: { ws } } })), [ws])
 
+  // Ends when the board is left: a slow read of it, asked for again with
+  // longer to read, stops then.
+  const left = useRef<AbortController>(undefined)
+
   // The first load of this workspace's board.
   useEffect(() => {
     let live = true
+    const gone = (left.current = new AbortController())
     shownRef.current = undefined
     latest.current = undefined
     setShownState(undefined)
@@ -212,7 +218,7 @@ export function BoardPage() {
     setFeedFrom(undefined)
     setArcs({})
     performance.mark('baton:board-start')
-    load().then(
+    readFor(gone.signal, load).then(
       (b) => {
         if (!live) return
         latest.current = b
@@ -224,6 +230,7 @@ export function BoardPage() {
     )
     return () => {
       live = false
+      gone.abort()
     }
   }, [ws, load, show, attempt])
 
@@ -232,8 +239,9 @@ export function BoardPage() {
     async (own?: string[]) => {
       let b: Board
       try {
-        b = await load()
+        b = await readFor(left.current?.signal, load)
       } catch (e) {
+        if (isAbort(e)) return
         if (!(e instanceof ApiError && e.status === 401)) toast(`The board could not be refreshed: ${failureText(e)}`, 'error')
         return
       }
