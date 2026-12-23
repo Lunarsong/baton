@@ -32,6 +32,7 @@ const server = vi.hoisted(() => {
 })
 
 import { api, call } from './api/client'
+import { failureText } from './lib/problem'
 import { LoginPage } from './pages/Login'
 import { MePage } from './pages/Me'
 import { SessionProvider, useSession } from './session'
@@ -85,4 +86,22 @@ it('a session that cannot be read again, the network down, is not over: the page
   server.down = false
   await write('Checkout flow')
   expect(server.stored).toEqual(['Checkout flow by lead'])
+})
+
+it('two writes at once both go after the same person signed in again from another tab', async () => {
+  await open()
+  signIn('lead', 'csrf-lead-2')
+  const got = await Promise.allSettled([write('Checkout flow'), write('Gift cards')])
+  expect(got.map((g) => g.status)).toEqual(['fulfilled', 'fulfilled'])
+  expect(server.stored.sort()).toEqual(['Checkout flow by lead', 'Gift cards by lead'])
+})
+
+it('of two writes at once after someone else signed in from another tab neither goes, and both say why', async () => {
+  const { session } = await open()
+  signIn('mo')
+  let got: PromiseSettledResult<unknown>[] = []
+  await act(async () => void (got = await Promise.allSettled([write('Checkout flow'), write('Gift cards')])))
+  expect(got.map((g) => g.status === 'rejected' && failureText(g.reason))).toEqual(Array(2).fill('You’re signed out here: someone else signed in on this browser. Nothing you did here since was sent.'))
+  expect(server.stored).toEqual([])
+  expect(session().status).toBe('out')
 })

@@ -235,10 +235,11 @@ export async function call<R extends Result>(
   opts: CallOptions = {},
 ): Promise<NonNullable<R['data']>> {
   const mine = person
+  const was = csrfToken
   let r = await sendOnce(send)
   if (!r.response.ok && r.response.status === 403) {
     const p = toProblem(r.error, r.response)
-    if (p.code === 'csrf_failed' && (await refreshCSRF(mine))) r = await sendOnce(send)
+    if (p.code === 'csrf_failed' && (await refreshCSRF(mine, was))) r = await sendOnce(send)
   }
   let tries = 0
   for (; !r.response.ok && tries < 3; tries++) {
@@ -267,27 +268,28 @@ async function sendOnce<R extends Result>(send: () => Promise<R>): Promise<R> {
 }
 
 /**
- * After a write refused for its CSRF token: reads the browser's session
- * again, and is true when it is a new one of the person who pressed (mine,
- * whom the tab showed as the write began), so the write may go again. When
+ * After a write refused for its CSRF token (was): reads the browser's
+ * session again, and is true when it is a new one of the person who pressed
+ * (mine, whom the tab showed as the write began), so the write may go again,
+ * though another write of the page had the new token first. When
  * it is someone else's, this tab's session is over: the sign-in page opens,
  * saying so, and it throws that. The token is its session's own, so a write
  * that goes again is refused, never recorded as someone else's, if yet
  * another signs in meanwhile.
  */
-export async function refreshCSRF(mine: string): Promise<boolean> {
+export async function refreshCSRF(mine: string, was: string): Promise<boolean> {
   let now: { csrf_token: string; person: { handle: string } } | undefined
   try {
     now = (await api.GET('/v1/auth/session')).data
   } catch {
     // The original refusal stands.
   }
-  if (!now || now.csrf_token === csrfToken) return false
+  if (!now || now.csrf_token === was) return false
   if ((!mine || now.person.handle !== mine) && !samePerson.off()) {
-    // The tab shows no one, or has gone on to another session: it has said why.
-    if (!mine || person !== mine) return false
+    if (!mine) return false
     const p = someoneElse()
-    unauthenticated(p)
+    // Said once: the first of two writes ends the tab's session.
+    if (person === mine) unauthenticated(p)
     throw new ApiError(p)
   }
   csrfToken = now.csrf_token

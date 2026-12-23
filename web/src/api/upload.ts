@@ -9,7 +9,7 @@
 //
 // The parts go in the order the server reads them: idempotency_key, entry,
 // meta (one JSON object), then the file, last, under its own filename.
-import { ApiError, networkProblem, refreshCSRF, requestHeaders, shownPerson, toProblem, unauthenticated, type ProblemDoc } from './client'
+import { ApiError, getCSRFToken, networkProblem, refreshCSRF, requestHeaders, shownPerson, toProblem, unauthenticated, type ProblemDoc } from './client'
 import { thisSession } from '../lib/heldSend'
 import type { components } from './schema'
 
@@ -137,8 +137,9 @@ export async function uploadAttachment(r: UploadRequest): Promise<UploadOut> {
   try {
     // One that waited its turn past its session would go as whoever signed in next.
     if (!still()) throw new ApiError(toProblem(undefined, new Response(null, { status: 401 })))
+    const was = getCSRFToken()
     let a = await sendOnce(r)
-    if (a.status === 403 && problemOf(a).code === 'csrf_failed' && (await refreshCSRF(mine))) a = await sendOnce(r)
+    if (a.status === 403 && problemOf(a).code === 'csrf_failed' && (await refreshCSRF(mine, was))) a = await sendOnce(r)
     if (a.status >= 200 && a.status < 300) return JSON.parse(a.body) as UploadOut
     const p = problemOf(a)
     if (p.status === 401) unauthenticated(p)
