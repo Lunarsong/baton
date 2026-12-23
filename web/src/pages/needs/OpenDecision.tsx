@@ -11,12 +11,11 @@
 // only while its row is open, so Cmd or Ctrl+Enter is the open card's. A
 // row closed with a draft in its card keeps the card, hidden, until it
 // opens again.
-import { useEffect, useRef } from 'react'
+import { useRef } from 'react'
 import { decisionKeys, useConfig, useDecision } from '../../api/queries'
 import { invalidate } from '../../api/useApi'
 import { decisionActions, draftSummary, kindsOf, newDraft, sendingWhat, wsOfDecision, type CardDraft } from '../../lib/decisions'
 import { useNow } from '../../lib/hooks'
-import { sentWords } from '../../lib/needsOpen'
 import { useShortcuts } from '../../lib/shortcuts'
 import { decisionWeighIn, leanBody } from '../../lib/share'
 import { Skeleton } from '../../ui/Skeleton'
@@ -26,6 +25,7 @@ import { DecisionCard, LeanBar, useLeaning } from '../decide/DecisionCard'
 import { useDelegates, useViewer } from '../decide/live'
 import { SendBar, useUndoSend } from '../decide/SendBar'
 import { cardKey, useSingleCard } from '../decide/useCard'
+import { useHeldRow } from './heldRow'
 import { useDrafted, useInPlace, useOpenReady } from './inPlace'
 
 export function OpenDecision({ id, decisionKey: key }: { id: string; decisionKey: string }) {
@@ -41,11 +41,9 @@ export function OpenDecision({ id, decisionKey: key }: { id: string; decisionKey
   const actions = d ? decisionActions(d, viewer, kinds) : undefined
   const purpose = cardPurpose(d, viewer.handle, viewer.roles, actions?.ratify ?? false)
   const weighIn = d ? decisionWeighIn(d, viewer) : undefined
-  const was = useRef({ waiting: false, undone: false, chose: '' })
   // Stored: the line says Sent from the send itself, so it is said even
   // when the list has dropped the row by then.
   const stored = useRef(() => {})
-  stored.current = () => ip?.say({ id, words: sentWords({ what: weighIn ? 'leaning' : 'decision', key, chose: was.current.chose, phase: 'sent' }) })
   const card = useSingleCard(d, purpose, () => stored.current(), '', true)
   const reread = async () => {
     invalidate(decisionKeys.of(key))
@@ -60,7 +58,6 @@ export function OpenDecision({ id, decisionKey: key }: { id: string; decisionKey
   const lean = useLeaning(d, card, viewer.handle, weighIn?.by ?? '', leaned, !!weighIn)
   const hold = useUndoSend()
   const isOpen = ip?.open === id
-  const leaving = !!ip?.leaving.has(id)
   useOpenReady(!!d && !!actions)
   useShortcuts((a) => (d && isOpen ? cardKey(a, card, d.options ?? [], purpose, !!actions?.delegate, !!weighIn) : false), isOpen && !!d)
   // A draft: a leaning not yet sent, or an answer chosen or typed beyond
@@ -71,38 +68,17 @@ export function OpenDecision({ id, decisionKey: key }: { id: string; decisionKey
   useDrafted(id, typed)
 
   // The window runs: the row leaves with the Sent line, counting down.
-  const waiting = card.waiting || hold.waiting
-  const msLeft = card.waiting ? card.msLeft : hold.msLeft
   const chose = d ? sendingWhat(card.state.draft, d.options ?? []) : ''
-  const what = weighIn ? 'leaning' : 'decision'
-  const undo = weighIn ? hold.undo : card.undo
-  // Undo in the window: nothing was sent, and the row comes back open.
-  const stop = () => {
-    if (!undo()) return
-    was.current.undone = true
-    ip?.say({ id, words: `Not sent: ${key} is back in the list.` })
-    ip?.back(id)
-  }
-  useEffect(() => {
-    const secs = Math.ceil(msLeft / 1000)
-    const line = { id, words: sentWords({ what, key, chose, phase: 'waiting', secs }), undo: stop, undoWords: `stops it before it is sent; ${key} opens again` }
-    if (waiting && !was.current.waiting) {
-      was.current.undone = false
-      was.current.chose = chose
-      ip?.leave(id, line)
-    } else if (waiting) ip?.say(line, true)
-    else if (was.current.waiting && !was.current.undone) ip?.say({ id, words: sentWords({ what, key, chose, phase: 'sending' }) })
-    was.current.waiting = waiting
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [waiting, Math.ceil(msLeft / 1000)])
-
-  // Failed: the row comes back, its card saying what happened.
-  useEffect(() => {
-    if (!leaving || (card.state.outcome === undefined && lean.error === undefined)) return
-    ip?.drop(id)
-    ip?.back(id)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [card.state.outcome, lean.error])
+  stored.current = useHeldRow({
+    id,
+    what: weighIn ? 'leaning' : 'decision',
+    key,
+    chose,
+    waiting: card.waiting || hold.waiting,
+    msLeft: card.waiting ? card.msLeft : hold.msLeft,
+    undo: weighIn ? hold.undo : card.undo,
+    failed: card.state.outcome ?? lean.error,
+  })
 
   if (got.error && !d) return <ProblemNotice error={got.error} />
   if (!d || !actions) return <Skeleton what={`Loading ${key}`} kind="rows" rows={3} />

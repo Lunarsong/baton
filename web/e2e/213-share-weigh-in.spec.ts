@@ -266,8 +266,8 @@ test('an approval shared to weigh in: ines lands on its weigh-in card from the D
   await weigh.getByTestId('approval-lean-approve').click()
   await weigh.getByTestId('approval-lean-line').fill('The codes match the shop’s.')
   await weigh.getByTestId('approval-lean-send').click()
-  // Sent from the row, the leaning leaves the list with its Sent line (R471).
-  await expect(page.getByTestId('needs-sent')).toContainText(`Sent: your leaning on ${t}, approve. It left the list.`)
+  // Sent from the row, the leaning leaves the list, waits out the undo window and is Sent (R471, BAT-230).
+  await expect(page.getByTestId('needs-sent')).toContainText(`Sent: your leaning on ${t}, approve. It left the list.`, { timeout: 15_000 })
   await expect(weigh).toHaveCount(0)
 
   // lead reads her leaning and approves.
