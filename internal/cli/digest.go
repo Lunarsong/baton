@@ -77,7 +77,7 @@ func digestText(d *api.Digest, omitted bool) string {
 		owes = fmt.Sprintf("%d %s, %d %s", asked, plural(asked, "question"), waits-asked, plural(waits-asked, "wait"))
 	}
 	fmt.Fprintf(&b, "\nYou owe: %s, %d %s.\n", owes, items, plural(items, "item"))
-	digestRows(&b, d.Owed.Rows, waits, d.Owed.Call, answerLines(d.Owed.Rows)...)
+	digestRows(&b, d.Owed.Rows, waits, d.Owed.Call, answerLines(d)...)
 
 	heading := "Your open items"
 	if items > 0 {
@@ -98,12 +98,19 @@ var guardDigestAnswer = guard.Declare("digest_answer_command",
 	"baton session start prints a question the agent owes without the command that answers it (BAT-53)")
 
 // answerLines is the line under each question in the owed part's rows: the
-// command that answers it, whole, but for the answer's words (BAT-53).
-func answerLines(rows []api.DigestRow) []string {
-	lines := make([]string, len(rows))
-	for i, r := range rows {
+// command that answers it, whole, but for the answer's words (BAT-53). Its
+// idempotency key ends with the event its workspace's digest is as of, so a
+// question answered once and opened again takes a new answer.
+func answerLines(d *api.Digest) []string {
+	asOf := map[string]string{}
+	for _, w := range d.Header.Workspaces {
+		asOf[w.Workspace] = fmt.Sprintf(":%d", w.AsOfSeq)
+	}
+	lines := make([]string, len(d.Owed.Rows))
+	for i, r := range d.Owed.Rows {
 		if r.Entry != "" && !guardDigestAnswer.Off() {
-			lines[i] = "Answer it, your words in body: " + api.AnswerCommand(r.Ticket, r.Entry, "", "")
+			ws, _, _ := strings.Cut(r.Ticket, "-")
+			lines[i] = "Answer it, your words in body: " + api.AnswerCommand(r.Ticket, r.Entry, "", asOf[ws])
 		}
 	}
 	return lines

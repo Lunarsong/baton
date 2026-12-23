@@ -204,10 +204,12 @@ func TestDigestTextQuestions(t *testing.T) {
 // question it owes the digest prints the command that answers it, whole,
 // and under each mention the command that opens it. baton call takes each
 // as printed: its operation, its parameters and, for an answer, a body that
-// names the question and leaves the words to the agent.
+// names the question, leaves the words to the agent and has a key of this
+// digest's own, by the event it is as of.
 func TestDigestTextCommands(t *testing.T) {
 	const q, e, i = "e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y", "e_01JA6Z2C3D4E5F6G7H8J9K0M1N", "i_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"
 	d := &api.Digest{
+		Header: api.DigestHeader{Workspaces: []api.DigestWindow{{Workspace: "PA", AsOfSeq: 1131}}},
 		Owed: api.DigestPart{Rows: []api.DigestRow{
 			{Ticket: "PA-1", Entry: q, Read: "entry.get", Text: "lead, 14:20: Who takes this?", Why: "answer, role coordinator"},
 			{Ticket: "PA-9", Text: "Answer rev-1", Why: "unblock"},
@@ -223,7 +225,7 @@ func TestDigestTextCommands(t *testing.T) {
 	for _, want := range []string{
 		"  PA-1  lead, 14:20: Who takes this?   answer, role coordinator\n" +
 			"        Answer it, your words in body: baton call entry.append key=PA-1 --body '{\"body\":\"\",\"fields\":{\"target\":\"" + q +
-			"\"},\"idempotency_key\":\"PA-1:answer:" + q + "\",\"type\":\"answer\"}'\n" +
+			"\"},\"idempotency_key\":\"PA-1:answer:" + q + ":1131\",\"type\":\"answer\"}'\n" +
 			"  PA-9  Answer rev-1   unblock\n",
 		"Open it: baton call doc.read ws=PA doc=PA-3 section=h3\n",
 		"Open it: baton call entry.get key=PA-4 id=" + e + "\n",
