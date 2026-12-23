@@ -16,6 +16,7 @@ fail ui_same_person src/api/upload.test.ts uploadAttachment > is not sent again 
 fail ui_same_person src/signOutHeld.test.tsx someone else’s session, read again in this tab, ends this one: what waited never goes as theirs (ui_same_person)
 fail ui_same_person src/whoseWrite.test.tsx what a page sends step by step stops when someone else signs in here: no later step goes as theirs (ui_same_person)
 fail ui_same_person src/whoseWrite.test.tsx come back to after someone else signed in from another tab, it ends, and shows none of theirs (ui_same_person)
+fail ui_same_person src/whoseWrite.test.tsx Sign out after someone else signed in from another tab ends this tab’s session, and leaves theirs (ui_same_person)
 # A read that answers 503 busy is sent again quietly, three times, before the
 # page sees an error in plain words (R394).
 fail ui_busy_retry src/api/client.test.ts call retries a busy read (ui_busy_retry) > sends a busy read again after its retry_after, then with back-off, and returns the answer

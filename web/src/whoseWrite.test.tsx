@@ -26,7 +26,7 @@ const server = vi.hoisted(() => {
       await state.hold
       return json({ status: 403, code: 'csrf_failed', detail: 'No.', fix: '', retryable: false }, 403)
     }
-    const { title } = (await r.json()) as { title?: string }
+    const { title } = JSON.parse((await r.text()) || '{}') as { title?: string }
     state.stored.push(`${title ?? path} by ${handle}`)
     await state.hold
     return json({ ticket: { key: 'PA-9' } })
@@ -169,4 +169,12 @@ it('a sign-in whose memberships did not fit reads the rest, and never becomes wh
   await act(async () => session().signedIn(answerTo('lead', { truncated: true })))
   await settle()
   expect(session().me?.person.handle).toBe('lead')
+})
+
+it('Sign out after someone else signed in from another tab ends this tab’s session, and leaves theirs (ui_same_person)', async () => {
+  const { session } = await open()
+  signIn('mo')
+  await act(async () => void (await session().signOut()))
+  expect(session()).toMatchObject({ status: 'out', signedOut: true })
+  expect(server.stored).toEqual([])
 })
