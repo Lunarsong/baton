@@ -558,8 +558,9 @@ fail ui_submit_once src/lib/useSubmit.test.tsx a form runs once at a time (ui_su
 fail ui_submit_once src/components/AskDialog.test.tsx one question is stored once (BAT-233) > Ask pressed twice makes one ticket and asks one question
 fail ui_idem_unknown src/lib/useSubmit.test.tsx an idempotency key for one request (useIdemKey) > keeps the key when the answer does not say whether the request was stored (ui_idem_unknown)
 
-# A Send held for the undo window goes at once when its page is left, once,
-# and never after Undo (BAT-217).
+# A Send held for the undo window counts on when its page is left, with its
+# Undo; goes at once, once, when the tab closes; and never goes after Undo or
+# past its session (BAT-217).
 fail ui_hold_pagehide src/pages/decide/SendBar.test.tsx a held Send whose page is left (BAT-217; ui_hold_pagehide, ui_hold_follows) > is sent at once, once, as the page goes; a page brought back shows it as sent, with no Undo
 fail ui_hold_follows src/pages/decide/SendBar.test.tsx a held Send whose page is left (BAT-217; ui_hold_pagehide, ui_hold_follows) > left in the app it counts on with the toasts, the same ten seconds, then says it was sent
 fail ui_hold_session src/signOutHeld.test.tsx its page left (true), the session ending by itself stops it at once: no words of it, no Undo and no draft for whoever signs in next (ui_hold_session)

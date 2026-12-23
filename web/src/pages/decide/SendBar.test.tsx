@@ -288,10 +288,13 @@ describe('a held Send whose page is left (BAT-217; ui_hold_pagehide, ui_hold_fol
     expect([one.sent.n, two.sent.n]).toEqual([1, 0])
   })
 
-  it('hidden, it goes all the same, and its end is told', async () => {
+  it('hidden, it goes all the same, as its button says, u or not, and its end is told', async () => {
+    cleanup.push(installShortcuts())
     const h = hold(small)
     h.gone()
+    expect(h.all('held-hide')[0].getAttribute('aria-label')).toBe('Hide; it is still sent')
     click(h.all('held-hide')[0])
+    act(() => void document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'u', bubbles: true })))
     expect([h.lines(), h.sent.n]).toEqual([[], 0])
     await pass(10_000)
     await settled()
