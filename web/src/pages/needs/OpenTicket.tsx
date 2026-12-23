@@ -7,6 +7,7 @@
 // keep their own actions on the row, beside it. A reply typed and not
 // sent stays when the row closes: opening the row again brings it back.
 import { useCallback, useMemo, useState } from 'react'
+import { ApiError } from '../../api/client'
 import { getEntry, needsKeys, useConfig, useMembers, useTicket } from '../../api/queries'
 import { invalidate } from '../../api/useApi'
 import { useMoveFlow } from '../../components/MoveFlow'
@@ -14,6 +15,7 @@ import { ProblemNotice } from '../../components/ProblemNotice'
 import { approvalMoves } from '../../lib/approvalCall'
 import { useNow } from '../../lib/hooks'
 import { sentWords, undoneWords } from '../../lib/needsOpen'
+import { problemText } from '../../lib/problem'
 import { approvalWait } from '../../lib/review'
 import { useSession } from '../../session'
 import { Skeleton } from '../../ui/Skeleton'
@@ -56,7 +58,7 @@ export function OpenTicket({ id, ticket: key, ws, question, approve }: { id: str
     configRead: config,
     onMoved: changed,
     onConflict: (_t, p, kept) => {
-      if (!kept) toast(p.detail || p.title, 'error')
+      if (!kept) toast(problemText(p) || p.title, 'error')
       changed()
     },
   })
@@ -80,7 +82,7 @@ export function OpenTicket({ id, ticket: key, ws, question, approve }: { id: str
         invalidate(needsKeys.all)
         ip?.back(id)
       } catch (e) {
-        ip?.say({ id, words: `${question.asker ? `${question.asker}’s question` : 'The question'} on ${key} stays answered: ${e instanceof Error ? e.message : 'it could not be opened again'}.` })
+        ip?.say({ id, words: `${question.asker ? `${question.asker}’s question` : 'The question'} on ${key} stays answered: ${(e instanceof ApiError ? problemText(e.problem) : 'it could not be opened again').replace(/\.$/, '')}.` })
       }
     }
     // The next row opens from the list as it stands, before it is read again.

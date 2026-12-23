@@ -10,7 +10,7 @@
 
 import { useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router'
-import { api, call } from '../api/client'
+import { api, ApiError, call } from '../api/client'
 import { needsKeys, useMembers, useTicket } from '../api/queries'
 import { invalidate, useApi } from '../api/useApi'
 import { backToAsker, questionGroups } from '../lib/addressees'
@@ -20,6 +20,7 @@ import { GroupedPicker } from '../ui/picker/Picker'
 import { AUTOMATIC } from '../ui/picker/types'
 import { askedName, askedToast, askPlan, findTickets, keyTyped, type AskAbout } from '../lib/ask'
 import { mentionable, noteUnknownMentions } from '../lib/mentions'
+import { problemText } from '../lib/problem'
 import { citedIds, pointHeld, refusalText, useUploads, withoutHeld } from '../lib/uploads'
 import { newKey, useIdemKey, useSubmit } from '../lib/useSubmit'
 import { useClaim } from '../pages/ticket/HoldLine'
@@ -31,7 +32,7 @@ import { MarkdownEditor } from '../ui/MarkdownEditor'
 import { SearchField } from '../ui/SearchField'
 import { Select, type Option } from '../ui/Select'
 import { useToast } from '../ui/Toast'
-import { ProblemNotice } from './ProblemNotice'
+import { problemOf, ProblemNotice } from './ProblemNotice'
 import { AutoLineWords } from './AutoLineWords'
 import s from './AskDialog.module.css'
 
@@ -155,7 +156,7 @@ export function AskDialog({ ws: given, workspaces, start, chooseFirst, ticket, o
     noteUnknownMentions(toast, r)
     if (plan.block) {
       await call(() => api.POST('/v1/tickets/{key}/waits', { params: { path: { key: key! } }, body: { kind: 'question', target: r.entry.id, idempotency_key: newKey() } })).catch((e: unknown) =>
-        toast(`The question is asked, but its wait was not added: ${e instanceof Error ? e.message : String(e)}`, 'error'),
+        toast(`The question is asked, but its wait was not added: ${e instanceof ApiError ? problemText(e.problem) : problemOf(e).detail}`, 'error'),
       )
     }
     invalidate(needsKeys.all)

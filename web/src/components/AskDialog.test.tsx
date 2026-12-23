@@ -262,6 +262,20 @@ describe('the Ask dialog, To at Automatic (BAT-225)', () => {
     expect(calls('/entries')[0].body.fields).toEqual({ assign: 'auto', block: true })
   })
 
+  it('a wait refused after the question is asked says why in the web’s words, with the fix', async () => {
+    mount('PA-3')
+    act(() => document.querySelector<HTMLInputElement>('[data-testid="ask-block"]')!.click())
+    await write()
+    const answers = post.getMockImplementation()!
+    post.mockImplementation(async (path, ...a) => {
+      if (path.endsWith('/waits')) throw new ApiError({ ...networkProblem(new Error('x')), status: 409, code: 'too_many_waits', detail: 'PA-3 is an arc with 20 waits.', fix: 'Close one first.' })
+      return answers(path, ...a)
+    })
+    await ask()
+    post.mockImplementation(answers)
+    expect(document.body.textContent).toContain('The question is asked, but its wait was not added: PA-3 is a project with 20 waits. Close one first.')
+  })
+
   it('a chosen addressee goes as the addressee, with no assign', async () => {
     mount('PA-3')
     pickTo('impl-1')
