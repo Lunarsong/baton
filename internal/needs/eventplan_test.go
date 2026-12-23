@@ -11,10 +11,12 @@ import (
 	"baton/internal/apitest"
 	"baton/internal/core"
 	"baton/internal/digest"
+	"baton/internal/entry"
 	"baton/internal/identity"
 	needspkg "baton/internal/needs"
 	"baton/internal/store"
 	"baton/internal/testenv"
+	"baton/internal/wait"
 )
 
 // eventWalk is a plan step that reads a workspace's events by seq alone,
@@ -144,10 +146,8 @@ func TestNotMovedReadsByTicket(t *testing.T) {
 		for i, s := range pr.stmts {
 			var of string
 			switch {
-			case strings.Contains(s, "e.author_kind = 'agent'"):
-				of = "worked entries"
-			case strings.Contains(s, "FROM summary m"):
-				of = "summary edits"
+			case strings.Contains(s, "x.author_kind = 'agent'") && strings.Contains(s, "CROSS JOIN summary m"):
+				of = "worked entries and summary edits"
 			case strings.Contains(s, "e.type = 'handoff'"):
 				of = "hand-offs"
 			case strings.Contains(s, "COALESCE(lc.end_reason, '')"):
@@ -167,7 +167,7 @@ func TestNotMovedReadsByTicket(t *testing.T) {
 				}
 			}
 		}
-		for _, of := range []string{"worked entries", "summary edits", "hand-offs", "claim flags"} {
+		for _, of := range []string{"worked entries and summary edits", "hand-offs", "claim flags"} {
 			if reads[of] == 0 {
 				t.Errorf("Check made no Not moved read of %s; the reads: %d", of, len(pr.stmts))
 			}
@@ -217,6 +217,75 @@ func TestNotifyDigestEventsByType(t *testing.T) {
 		for _, of := range []string{"notification.list", "digest"} {
 			if reads[of] == 0 {
 				t.Errorf("%s read no events; the reads: %d", of, len(pr.stmts))
+			}
+		}
+	})
+}
+
+// TestDashboardReadsNoWorkspaceWhole: the Dashboard's reads that a person
+// owes little to, on SQLite, which keeps no statistics, start from what is
+// few: coordinators' acts from the events of their types near the days
+// read and from the answers, replies from the tickets the person filed,
+// their questions from the questions, a hand-off from its ticket's
+// hand-offs, and a request's open waits from the waits. Each walked the
+// workspace's every entry, event of a type or ticket, and together they
+// were most of a person's needs.get on a real instance. PostgreSQL's plans
+// are logged.
+func TestDashboardReadsNoWorkspaceWhole(t *testing.T) {
+	want := map[string]*regexp.Regexp{
+		"acts":         regexp.MustCompile(`(?s)INDEX event_type \(workspace_id=\? AND type=\? AND seq>\?\).*INDEX entry_type_state \(type=\?\)`),
+		"replies":      regexp.MustCompile(`(?s)SEARCH t .*SEARCH e USING INDEX entry_ticket_seq \(workspace_id=\? AND ticket_id=\?\)`),
+		"asked":        regexp.MustCompile(`SEARCH e USING INDEX entry_type_state \(type=\?`),
+		"hand-offs":    regexp.MustCompile(`SEARCH e USING INDEX entry_ticket_type_state \(workspace_id=\? AND ticket_id=\? AND type=\?\)`),
+		"open waits":   regexp.MustCompile(`SEARCH w USING INDEX wait_target_state \(workspace_id=\? AND kind=\? AND target=\? AND state=\?\)`),
+		"tickets' own": regexp.MustCompile(`SEARCH c USING INDEX claim_ticket \(workspace_id=\? AND ticket_id=\?\)`),
+	}
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		ctx, ws := context.Background(), w.WS(apitest.PA)
+		lead := &core.Actor{ID: w.ActorID(apitest.LeadHandle), Handle: apitest.LeadHandle, Kind: core.KindHuman}
+		pr := &planReads{Queryer: w.Store().R}
+		if err := needspkg.CheckReads(ctx, pr, lead, w.Clock.NowMs()); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := entry.Asked(ctx, pr, api.Party{Kind: "actor", Actor: lead.ID, Handle: lead.Handle, Human: true, Workspaces: []int64{ws}}, 0); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := wait.OpenOn(ctx, pr, ws, wait.KindQuestion, "e_none"); err != nil {
+			t.Fatal(err)
+		}
+		reads := map[string]int{}
+		for i, s := range pr.stmts {
+			var of string
+			switch {
+			case strings.Contains(s, "FROM entry n"):
+				of = "acts"
+			case strings.Contains(s, "FROM ticket t CROSS JOIN entry e\n\t\t\tJOIN workspace k"):
+				of = "replies"
+			case strings.Contains(s, "e.closed_by <> e.author_id"):
+				of = "asked"
+			case strings.Contains(s, "e.type = 'handoff'"):
+				of = "hand-offs"
+			case strings.Contains(s, "AND w.target = ? AND w.state = 'open'"):
+				of = "open waits"
+			case strings.Contains(s, "AS holder"):
+				of = "tickets' own"
+			default:
+				continue
+			}
+			reads[of]++
+			plan := strings.Join(queryPlan(t, w.Store().R, engine, s, pr.args[i]), "\n")
+			if engine != store.SQLite {
+				t.Logf("%s: %s, plan of\n%s\n%s", engine, of, s, plan)
+				continue
+			}
+			if !want[of].MatchString(plan) {
+				t.Errorf("the read of %s does not start from what is few:\n%s\nits plan:\n%s", of, s, plan)
+			}
+		}
+		for of := range want {
+			if reads[of] == 0 {
+				t.Errorf("no read of %s; the reads: %d", of, len(pr.stmts))
 			}
 		}
 	})

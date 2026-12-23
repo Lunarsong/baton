@@ -2,6 +2,7 @@ package needs
 
 import (
 	"context"
+	"fmt"
 	"sync"
 	"testing"
 	"time"
@@ -18,7 +19,7 @@ func CheckReads(ctx context.Context, q store.Queryer, a *core.Actor, now int64) 
 	if err != nil {
 		return err
 	}
-	_, _, _, err = checkRows(ctx, q, &core.ReadCmd{Actor: a, Now: now}, spaces, true, true, nil)
+	_, _, _, err = checkRows(ctx, q, &core.ReadCmd{Actor: a, Now: now}, spaces, true, true, nil, actsOnce(a, spaces, now))
 	return err
 }
 
@@ -136,4 +137,23 @@ func MayTakeReads(ctx context.Context, q store.Queryer, a *core.Actor, now int64
 		}
 	}
 	return out, nil
+}
+
+// ActsTwice reads the acts coordinators did for a through q at now, twice,
+// as Check and Finished each ask for them in one needs.get.
+func ActsTwice(ctx context.Context, q store.Queryer, a *core.Actor, now int64) error {
+	spaces, err := scopeOf(ctx, q, a)
+	if err != nil {
+		return err
+	}
+	acted := actsOnce(a, spaces, now)
+	first, err := acted(ctx, q)
+	if err != nil {
+		return err
+	}
+	again, err := acted(ctx, q)
+	if err == nil && len(again) != len(first) {
+		err = fmt.Errorf("the second read gave %d acts, the first %d", len(again), len(first))
+	}
+	return err
 }

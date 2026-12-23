@@ -391,7 +391,9 @@ func openOn(ctx context.Context, q store.Queryer, ws int64, kind, target string,
 			args = append(args, id)
 		}
 	}
-	return list(ctx, q, query+" ORDER BY t.number, w.created_seq", args...)
+	// + keeps SQLite on the waits: to have them by number it would walk the
+	// workspace's every ticket.
+	return list(ctx, q, query+" ORDER BY +t.number, w.created_seq", args...)
 }
 
 func list(ctx context.Context, q store.Queryer, query string, args ...any) ([]Wait, error) {
