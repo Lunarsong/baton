@@ -3,7 +3,9 @@ package restart_test
 import (
 	"context"
 	"encoding/json"
+	"log/slog"
 	"net/http"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -66,7 +68,7 @@ func TestStopAndRestart(t *testing.T) {
 
 		w.Clock.Advance(20 * time.Minute)
 		start := w.Clock.NowMs()
-		if err := restart.Restarted(ctx, w.App.Deps.Core, w.Store(), start); err != nil {
+		if err := restart.Restarted(ctx, w.App.Deps.Core, w.Store(), start, nil); err != nil {
 			t.Fatal(err)
 		}
 		if got := events(t, w, apitest.PA, restart.EventRestarted); len(got) != 1 || got[0]["extended"] != float64(1) {
@@ -119,7 +121,8 @@ func TestClockJumped(t *testing.T) {
 
 // TestStartWaitsWhileBusy: a start whose server.restart runs over the write
 // time-out, as on a busy computer, runs it again and goes on, with the
-// claims extended and one server.restarted recorded; one that stays busy
+// claims extended and one server.restarted recorded, each wait in the log;
+// one that stays busy
 // fails after BusyTries. Guard start_waits_busy.
 func TestStartWaitsWhileBusy(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
@@ -143,17 +146,23 @@ func TestStartWaitsWhileBusy(t *testing.T) {
 		a.Call("claim.take", apitest.P{"key": created.Ticket.Key}, map[string]any{"ttl_s": 300}).WantSuccess(t)
 		w.Clock.Advance(20 * time.Minute)
 
+		var said strings.Builder
+		log := slog.New(slog.NewTextHandler(&said, nil))
 		left.Store(3)
-		if err := restart.Restarted(ctx, w.App.Deps.Core, w.Store(), w.Clock.NowMs()); err != nil {
+		if err := restart.Restarted(ctx, w.App.Deps.Core, w.Store(), w.Clock.NowMs(), log); err != nil {
 			t.Fatalf("a start that was busy three times: %v", err)
 		}
 		if got := events(t, w, apitest.PA, restart.EventRestarted); len(got) != 1 || got[0]["extended"] != float64(1) || tries.Load() != 4 {
 			t.Fatalf("server.restarted in PA: %v after %d tries; want one, with extended 1, at the fourth", got, tries.Load())
 		}
 
+		if n := strings.Count(said.String(), "the start waits: the database is busy"); n != 3 {
+			t.Fatalf("the start logs %d waits, want 3:\n%s", n, said.String())
+		}
+
 		left.Store(1000)
 		tries.Store(0)
-		err := restart.Restarted(ctx, w.App.Deps.Core, w.Store(), w.Clock.NowMs())
+		err := restart.Restarted(ctx, w.App.Deps.Core, w.Store(), w.Clock.NowMs(), log)
 		if p := problem.As(err); p == nil || p.Code != problem.CodeBusy || tries.Load() != restart.BusyTries {
 			t.Fatalf("a start that stays busy: %v after %d tries; want busy after %d", err, tries.Load(), restart.BusyTries)
 		}
