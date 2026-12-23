@@ -20,7 +20,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { useConfig, useMembers } from '../../api/queries'
 import type { EnrolmentRequestView } from '../../api/types'
-import { addedText, agentCase, ARC_SCOPES, isArcScope, LEVEL_WORDS, levelOf, powerName, retick, type ArcsLevel, approverProblem, BINDING_FACT, BINDING_LABEL, BINDING_WORDS, bindingChoices, blockedText, consequences, heldPowers, initialGrant, isNarrowed, leftText, mayGrant, namedRoles, normalizeCode, requestState, roleWords, SCOPE_ORDER, SCOPE_WORDS, sortScopes, unheldRoleText, warnings, type Approver, type Binding, type Grant } from '../../lib/approvals'
+import { addedText, agentCase, ARC_SCOPES, isArcScope, LEVEL_WORDS, levelOf, powerName, retick, type ArcsLevel, approverProblem, BINDING_FACT, BINDING_LABEL, BINDING_WORDS, bindingChoices, blockedText, consequences, heldPowers, initialGrant, isNarrowed, lackedScopes, leftText, mayGrant, namedRoles, normalizeCode, requestState, roleWords, SCOPE_ORDER, SCOPE_WORDS, sortScopes, unheldRoleText, warnings, type Approver, type Binding, type Grant } from '../../lib/approvals'
 import { cx } from '../../lib/cx'
 import { clock, dateTime, plural } from '../../lib/format'
 import { Markdown } from '../../components/Markdown'
@@ -99,6 +99,7 @@ export function RequestCard({ v, draft, onDraft, now, me, locked, focused, resul
   const tick = (t: string, on: boolean) => set({ ticked: on ? [...new Set([...draft.ticked, t])] : draft.ticked.filter((x) => x !== t) })
   const c = agentCase(v)
   const cut = (v.workspaces_count ?? 0) > (v.workspaces ?? []).length
+  const lacked = lackedScopes(v)
   // Only deny is open to this viewer (critique C-27): creating an agent
   // needs an operator. Said under the title, before the facts; like R54's
   // blocked state, the card is then its facts, the notice and the Deny form,
@@ -360,7 +361,7 @@ export function RequestCard({ v, draft, onDraft, now, me, locked, focused, resul
               <span data-testid="fact-scopes">
                 {sortScopes(v.scopes ?? []).map(powerName).join(', ')}
                 {/* An extension grants none of them (R202 F6). */}
-                {v.extends ? " (the connection's own permissions apply)" : ''}
+                {!v.extends ? '' : lacked.length === 0 ? " (the connection's own permissions apply)" : ` (its connection does not hold ${lacked.map(powerName).join(' or ')}, and approving does not add ${lacked.length === 1 ? 'it' : 'them'})`}
               </span>
             </dd>
           </div>

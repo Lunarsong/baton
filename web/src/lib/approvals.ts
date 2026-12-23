@@ -303,6 +303,18 @@ export function heldPowers(v: Pick<EnrolmentRequestView, 'extends'>): string[] {
   return CONFIRMED_SCOPES.filter((sc) => (v.extends?.scopes ?? []).includes(sc))
 }
 
+/**
+ * The permissions a request asks for that the connection it extends does not
+ * hold; approving adds none of them (R202 F6). An arcs level holds those
+ * before it. baton enroll --request asks for attach unless told otherwise,
+ * so a connection made without it is asked for it here.
+ */
+export function lackedScopes(v: Pick<EnrolmentRequestView, 'extends' | 'scopes'>): string[] {
+  const held = v.extends?.scopes ?? []
+  const arcs: readonly string[] = ARC_SCOPES
+  return sortScopes(v.scopes ?? []).filter((sc) => !held.includes(sc) && !(isArcScope(sc) && arcs.indexOf(levelOf(held)) > arcs.indexOf(sc)))
+}
+
 /** The workspaces the grant adds, by key. */
 export function addedText(g: Pick<Grant, 'workspaces'>): string {
   return g.workspaces.filter((w) => w.on).map((w) => w.workspace).join(', ')

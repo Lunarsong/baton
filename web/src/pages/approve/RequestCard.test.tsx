@@ -154,7 +154,7 @@ describe('a request from a host already enrolled for its agent (BAT-25)', () => 
   it('says the host proved it holds the connection, and that the connection’s own permissions apply (R202)', () => {
     const host = mount('page', 'approve', undefined, ext)
     expect(host.querySelector('[data-testid="extends-proof"]')?.textContent?.trim()).toBe("This host proved it holds coord-1's connection on box-k.")
-    expect(host.querySelector('[data-testid="fact-scopes"]')?.textContent).toBe("read, write, decide (the connection's own permissions apply)")
+    expect(host.querySelector('[data-testid="fact-scopes"]')?.textContent).toBe('read, write, decide (its connection does not hold decide, and approving does not add it)')
     expect(mount('page', 'approve', undefined, v).querySelector('[data-testid="fact-scopes"]')?.textContent).not.toContain('own permissions')
   })
   it('asks the binding-off tick when the connection has no address binding, and Approve waits for it (R202)', () => {
@@ -187,6 +187,22 @@ describe('what a request already enrolled for its agent brings to the workspaces
       workspaces: [{ workspace: 'PB', role: 'implementer' }],
     }
     expect(mount('page', 'approve', undefined, ext).querySelector('[data-testid="extends-note"]')?.textContent).toContain('Its permissions (read, write, attach), address binding,')
+  })
+  it('says which permission it asks for that its connection does not hold, since approving does not add it', () => {
+    const asks = (scopes: string[], held: string[]) =>
+      mount('page', 'approve', undefined, {
+        ...v,
+        new_agent: false,
+        agent_exists: true,
+        scopes,
+        extends: { id: 'c_01JA6Z3E4M7Q8R2S5T6V7W8X9Y', host_label: 'box-k', scopes: held, address_binding: 'subnet' },
+      }).querySelector('[data-testid="fact-scopes"]')?.textContent
+    expect(asks(['read', 'write', 'attach'], ['read', 'write'])).toBe('read, write, attach (its connection does not hold attach, and approving does not add it)')
+    expect(asks(['read', 'write', 'attach', 'decide'], ['read', 'write'])).toBe('read, write, attach, decide (its connection does not hold attach or decide, and approving does not add them)')
+    expect(asks(['read', 'write'], ['attach', 'read', 'write'])).toBe("read, write (the connection's own permissions apply)")
+    // Edit holds Propose only.
+    expect(asks(['read', 'arcs_propose'], ['read', 'arcs'])).toContain("(the connection's own permissions apply)")
+    expect(asks(['read', 'arcs_approve'], ['read', 'arcs'])).toContain('(its connection does not hold projects · Edit and approve, and approving does not add it)')
   })
 })
 
