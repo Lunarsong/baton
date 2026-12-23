@@ -1,0 +1,136 @@
+package digest_test
+
+import (
+	"fmt"
+	"net/http"
+	"slices"
+	"testing"
+
+	"baton/internal/api"
+	"baton/internal/apitest"
+	"baton/internal/store"
+	"baton/internal/testenv"
+	"baton/internal/workflow"
+)
+
+// TestSessionStartQuestions (BAT-53): the digest a session starts with names
+// what a person asked the agent, each way a question can wait on it: to its
+// handle, on a ticket it holds and on one it does not, and to a role it
+// holds, under owed; a note that mentions it, under mentions. It leaves out
+// a question answered, withdrawn, asked of someone else, asked by the agent
+// itself, or in a workspace the agent is no member of. Its questions are
+// those needs.get's Answer lists for the same agent.
+func TestSessionStartQuestions(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := apitest.New(t, engine)
+		lead := w.Lead()
+		impl := w.Agent("impl-1", "box-a", "implementer")
+		w.Agent("impl-2", "box-b", "implementer", apitest.OnWorkspaces(apitest.PA, apitest.PB))
+		coord := w.Agent("lead-coord", "box-c", "coordinator")
+		var cfg api.ConfigGetOut
+		lead.Call("config.get", apitest.P{"ws": apitest.PA}, nil).WantStatus(t, http.StatusOK).JSON(t, &cfg)
+		cfg.Config.Coordinators = &workflow.Coordinators{Agents: []string{"lead-coord"}}
+		lead.Call("config.change", apitest.P{"ws": apitest.PA}, map[string]any{"expected_version": cfg.ConfigVersion, "config": cfg.Config}).
+			WantStatus(t, http.StatusOK)
+
+		ticket := func(ws, title string) string {
+			t.Helper()
+			var out api.TicketCreateOut
+			lead.Call("ticket.create", apitest.P{"ws": ws}, map[string]any{"title": title,
+				"summary": map[string]any{"goal": "The export runs each night."}}).WantStatus(t, http.StatusCreated).JSON(t, &out)
+			return out.Ticket.Key
+		}
+		held, free, other := ticket(apitest.PA, "Export the orders"), ticket(apitest.PA, "Export the returns"), ticket(apitest.PB, "Export the invoices")
+		impl.Call("claim.take", apitest.P{"key": held}, map[string]any{"ttl_s": 7200}).WantSuccess(t)
+
+		n := 0
+		write := func(c *apitest.Client, key, typ, body string, fields map[string]any) string {
+			t.Helper()
+			n++
+			in := map[string]any{"idempotency_key": fmt.Sprintf("%s:start:%d", key, n), "type": typ, "body": body}
+			if fields != nil {
+				in["fields"] = fields
+			}
+			var e api.EntryAppendOut
+			c.Call("entry.append", apitest.P{"key": key}, in).WantStatus(t, http.StatusCreated).JSON(t, &e)
+			return e.Entry.ID
+		}
+		ask := func(c *apitest.Client, key, to, body string) string {
+			t.Helper()
+			return write(c, key, "question", body, map[string]any{"addressee": to})
+		}
+
+		type asked struct {
+			name, id string
+			where    string // the digest part that names it, "" for none
+		}
+		toHandleHeld := ask(lead, held, "impl-1", "Does the export include refunds?")
+		toHandleFree := ask(lead, free, "impl-1", "Which day do returns close?")
+		toRole := ask(lead, free, "role:implementer", "Who has room for the returns export?")
+		note := write(lead, free, "note", "@impl-1 the returns list has a new column.", nil)
+		answered := ask(lead, held, "impl-1", "Is the test file current?")
+		write(impl, held, "answer", "Yes, since this morning.", map[string]any{"target": answered})
+		withdrawn := ask(lead, held, "impl-1", "Is the export on hold?")
+		lead.Call("entry.set_state", apitest.P{"key": held, "id": withdrawn}, map[string]any{"expected_version": 1, "state": "withdrawn"}).
+			WantStatus(t, http.StatusOK)
+		anyone := ask(lead, held, "any_human", "Who signs off the export?")
+		ownToRole := ask(impl, free, "role:implementer", "Has another implementer seen this column?")
+		ownToPeople := ask(impl, free, "any_human", "May the export skip empty days?")
+		unread := ask(lead, other, "role:implementer", "Who has room for the invoices export?")
+
+		for _, c := range []struct {
+			agent *apitest.Client
+			role  string
+			want  []asked
+		}{
+			{impl, "implementer", []asked{{"to its handle, on a ticket it holds", toHandleHeld, "owed"},
+				{"to its handle, on a ticket it does not hold", toHandleFree, "owed"}, {"to a role it holds", toRole, "owed"},
+				{"a note that mentions it", note, "mentions"}, {"answered", answered, ""}, {"withdrawn", withdrawn, ""},
+				{"to any person", anyone, ""}, {"its own, to a role it holds", ownToRole, ""}, {"its own, to any person", ownToPeople, ""},
+				{"in a workspace it is no member of", unread, ""}}},
+			{coord, "coordinator", []asked{{"to any person, which this coordinator answers for people", anyone, "owed"},
+				{"an agent's to any person, which this coordinator answers for people", ownToPeople, "owed"},
+				{"to another agent", toHandleHeld, ""}, {"to a role it does not hold", toRole, ""}}},
+		} {
+			m := c.agent.Connection()
+			var started api.SessionStartOut
+			m.Call("session.start", nil, map[string]any{"acting_roles": map[string]string{apitest.PA: c.role},
+				"install_id": m.InstallID, "host_label": m.HostLabel, "client_version": "1.0.0"}).
+				WantStatus(t, http.StatusCreated).JSON(t, &started)
+			if started.Digest == nil {
+				t.Fatalf("%s: session.start answered no digest", c.agent.Handle)
+			}
+			var owed []string
+			in := map[string]string{}
+			for _, r := range started.Digest.Mentions.Rows {
+				in[r.Entry] = "mentions"
+			}
+			for _, r := range started.Digest.Owed.Rows {
+				if r.Entry != "" {
+					owed, in[r.Entry] = append(owed, r.Entry), "owed"
+				}
+			}
+			for _, a := range c.want {
+				if in[a.id] != a.where {
+					t.Errorf("%s: a question %s is under %q of the digest, want %q", c.agent.Handle, a.name, in[a.id], a.where)
+				}
+			}
+
+			var needs api.NeedsGetOut
+			c.agent.Call("needs.get", apitest.P{"section": api.SectionAnswer}, nil).WantStatus(t, http.StatusOK).JSON(t, &needs)
+			var answer []string
+			for _, s := range needs.Sections {
+				for _, r := range s.Rows {
+					if s.Section == api.SectionAnswer {
+						answer = append(answer, r.Object)
+					}
+				}
+			}
+			slices.Sort(owed)
+			slices.Sort(answer)
+			if !slices.Equal(owed, answer) {
+				t.Errorf("%s: the digest's owed questions are %q; needs.get's Answer lists %q", c.agent.Handle, owed, answer)
+			}
+		}
+	})
+}
