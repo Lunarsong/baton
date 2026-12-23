@@ -139,6 +139,22 @@ describe('uploadAttachment', () => {
     expect(sent).toHaveLength(2)
   })
 
+  it('in flight as someone else signs in here, its form hears nothing: what would follow it is not theirs', async () => {
+    held = []
+    setCSRFToken('csrf-old', 'lead')
+    let heard = false
+    void uploadAttachment({ ticket: 'PA-9', file: file(), filename: 'a.png' }).finally(() => (heard = true))
+    await new Promise((r) => setTimeout(r, 0))
+    setCSRFToken('csrf-new', 'ines')
+    answers.push({ status: 201, body: ack }, { status: 201, body: ack })
+    held.splice(0).forEach((go) => go())
+    await new Promise((r) => setTimeout(r, 0))
+    expect(heard).toBe(false)
+    // Its turn is free again.
+    held = undefined
+    await expect(uploadAttachment({ ticket: 'PA-9', file: file(), filename: 'a.png' })).resolves.toEqual(ack)
+  })
+
   it('stops with an AbortError when cancelled before it is sent', async () => {
     const c = new AbortController()
     c.abort()

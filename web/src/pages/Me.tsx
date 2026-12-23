@@ -157,10 +157,10 @@ function Settings() {
       let reread = false
       if (!rereadOnRefusal.off()) {
         try {
-          const s = await call(() => api.GET('/v1/auth/session'))
+          const read = await call(() => api.GET('/v1/auth/session'))
           // Someone else may have signed in from another tab: this one never becomes theirs.
-          if (s.person.handle === p.handle) {
-            signedIn(s)
+          if (read.person.handle === p.handle) {
+            signedIn(read)
             reread = true
           }
         } catch {

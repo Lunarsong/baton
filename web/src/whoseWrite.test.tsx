@@ -22,7 +22,10 @@ const server = vi.hoisted(() => {
     if (state.down) throw new TypeError('Failed to fetch')
     if (path === '/v1/auth/session') return json(session())
     if (r.method === 'GET') return json({})
-    if (r.headers.get('X-CSRF-Token') !== token) return json({ status: 403, code: 'csrf_failed', detail: 'No.', fix: '', retryable: false }, 403)
+    if (r.headers.get('X-CSRF-Token') !== token) {
+      await state.hold
+      return json({ status: 403, code: 'csrf_failed', detail: 'No.', fix: '', retryable: false }, 403)
+    }
     const { title } = (await r.json()) as { title?: string }
     state.stored.push(`${title ?? path} by ${handle}`)
     await state.hold
@@ -43,6 +46,8 @@ import { ToastProvider } from './ui/Toast'
 
 const signIn = (handle: string, token = `csrf-${handle}`) => void (server.cookie = { handle, token })
 const write = (title: string) => call(() => api.POST('/v1/workspaces/{ws}/tickets', { params: { path: { ws: 'PA' } }, body: { title } }))
+/** A sign-in's answer. */
+const answerTo = (handle: string, more: object = {}) => ({ csrf_token: `csrf-${handle}`, memberships: [], person: { handle, theme: 'dark', palette: 'slate' }, session: { id: `s-${handle}` }, ...more }) as unknown as SignedIn
 const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 0))))
 
 let done = () => {}
@@ -119,7 +124,7 @@ it('what a page sends step by step stops when someone else signs in here: no lat
   server.hold = undefined
   await act(async () => void (await session().signOut()))
   signIn('mo')
-  await act(async () => session().signedIn({ csrf_token: 'csrf-mo', memberships: [], person: { handle: 'mo', theme: 'dark', palette: 'slate' }, session: { id: 's-mo' } } as unknown as SignedIn))
+  await act(async () => session().signedIn(answerTo('mo')))
   reply()
   await settle()
   expect(server.stored).not.toContain('Its next step by mo')
@@ -142,4 +147,26 @@ it('come back to after someone else signed in from another tab, it ends, and sho
   await back()
   expect(session().status).toBe('out')
   expect(host.querySelector('[data-testid="login-ended"]')?.textContent).toContain('someone else signed in on this browser')
+})
+
+it('a write refused after someone else signed in from another tab leaves them signed in here, once they have signed in here too', async () => {
+  const { session } = await open()
+  signIn('mo')
+  let reply = () => {}
+  server.hold = new Promise((r) => (reply = r))
+  void write('Checkout flow')
+  await settle()
+  await act(async () => session().signedIn(answerTo('mo')))
+  await act(async () => reply())
+  await settle()
+  expect(session().me?.person.handle).toBe('mo')
+  expect(server.stored).toEqual([])
+})
+
+it('a sign-in whose memberships did not fit reads the rest, and never becomes who signed in from another tab meanwhile', async () => {
+  const { session } = await open()
+  signIn('mo')
+  await act(async () => session().signedIn(answerTo('lead', { truncated: true })))
+  await settle()
+  expect(session().me?.person.handle).toBe('lead')
 })
