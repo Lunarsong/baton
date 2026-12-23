@@ -84,9 +84,10 @@ it('signs out after five seconds without a reply, and at once when nothing waits
 })
 
 it('held as the session ends by itself, it says it was not sent, never that it was', async () => {
-  const over = { status: 401, code: 'session_ended', title: 'Unauthorized', detail: 'Your session has ended.', fix: 'Sign in again.' }
+  // As the server words it, for a client.
+  const over = { status: 401, code: 'unauthenticated', title: 'Unauthorized', detail: 'decision.answer needs a credential: a web session\'s cookie, or a token sent as Authorization: Bearer.', fix: 'Sign in again, enrol again, or start a new session.' }
   const { host } = await mount(() => Promise.reject(new ApiError(toProblem(over, new Response(null, { status: 401 })))))
   await act(async () => void (await call(async () => ({ error: over, response: new Response(null, { status: 401 }) })).catch(() => {})))
   expect(log).toEqual(['answer'])
-  expect([...host.querySelectorAll('[data-testid="toast"]')].map((t) => t.textContent)).toEqual([expect.stringContaining('Not sent: PA-D4, B. Your session has ended. Sign in again.')])
+  expect([...host.querySelectorAll('[data-testid="toast"]')].map((t) => t.textContent)).toEqual(['Not sent: PA-D4, B. Your session ended. Sign in again.'])
 })

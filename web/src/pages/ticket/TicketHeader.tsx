@@ -16,6 +16,7 @@ import type { NeedsPlace } from '../../lib/arcNeeds'
 import type { Config, CurrentView, MemberView, TicketView } from '../../api/types'
 import { Behind, ChevronDown, ChevronLeft, Close, Copy, Dots, LinkIcon, Pencil, Question } from '../../icons'
 import { api, call } from '../../api/client'
+import { failureText } from '../../lib/problem'
 import { Popover, PopoverItem } from '../../ui/Popover'
 import { useToast } from '../../ui/Toast'
 import { behindSaid, behindWords } from '../../lib/behind'
@@ -338,7 +339,7 @@ export function TicketMenu({ ticket, drop }: { ticket: string; drop?: () => void
       const x = await snap
       toast(`Copied ${ticket}’s agent snapshot: ${(x.used_bytes / 1024).toFixed(1)} KB of ${Math.round(x.budget / 1024)}, as of event ${x.as_of_seq}.`, 'success')
     } catch (e) {
-      toast(`${ticket}’s agent snapshot was not copied: ${e instanceof Error ? e.message : String(e)}`, 'error')
+      toast(`${ticket}’s agent snapshot was not copied: ${failureText(e)}`, 'error')
     }
   }
   return (

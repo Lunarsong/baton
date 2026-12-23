@@ -36,7 +36,7 @@ import { ApproveNext } from '../approve/Next'
 import { getProposal } from '../approve/requests'
 import { ArcTags, Progress } from '../Arcs'
 import s0 from './Arcs.module.css'
-import { projectWords } from '../../lib/problem'
+import { failureText, projectWords } from '../../lib/problem'
 import { arcKeys } from './data'
 import s from './FocusProposal.module.css'
 
@@ -395,10 +395,7 @@ function Proposal({ ws, p, setP, level, focus, arcs, labels, head, now, onCopy }
             )}
             {(approve.error || deny.error || taking.error) ? (
               <Alert tone="danger" testid="fp-error" title="It was not sent">
-                {(() => {
-                  const e = approve.error ?? deny.error ?? taking.error
-                  return e instanceof Error ? e.message : String(e)
-                })()}
+                {failureText(approve.error ?? deny.error ?? taking.error)}
               </Alert>
             ) : null}
             {may && approve.problem && !sending && <p className={s.meta}>{approve.problem}</p>}

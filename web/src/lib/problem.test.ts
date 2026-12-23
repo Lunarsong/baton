@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { ProblemDoc } from '../api/client'
-import { allowedOf, allowedText, conflictText, endedText, eventVerb, omittedOf, pendingText, problemCount, problemText, uiText, whoCanText } from './problem'
+import { ApiError, type ProblemDoc } from '../api/client'
+import { allowedOf, allowedText, conflictText, endedText, eventVerb, failureText, omittedOf, pendingText, problemCount, problemText, uiText, whoCanText } from './problem'
 
 const base = { type: 'urn:baton:problem:x', title: '', retryable: false, fix: '' }
 
@@ -21,6 +21,18 @@ describe('projects in refusals (R457)', () => {
   it('reads the same in problemText', () => {
     expect(problemText({ ...base, status: 422, code: 'focus_invalid', detail: 'PA-9 is not an arc.', fix: 'Name an arc, or take it out.' })).toBe('PA-9 is not a project. Name a project, or take it out.')
   })
+})
+
+describe('failureText: why a request failed, in a toast', () => {
+  const said = (p: Partial<ProblemDoc>) => failureText(new ApiError({ ...base, ...p } as ProblemDoc))
+  it('says a refusal in the web’s words, its fix with it: an operation is a place here, an arc a project', () => {
+    expect(said({ status: 403, code: 'access_required', detail: 'PA-9 is not an arc.', fix: 'Read ticket.get again.' })).toBe('PA-9 is not a project. Read the ticket\'s page again.')
+  })
+  it('says a session is over, whatever the server calls it, with why when it says', () => {
+    expect(said({ status: 401, code: 'unauthenticated', detail: 'decision.answer needs a credential.', fix: 'Start a new session.' })).toBe('Your session ended. Sign in again.')
+    expect(said({ status: 401, code: 'session_ended', end_reason: 'revoked', detail: 'Session s_01 has ended.', fix: 'Sign in again.' } as never)).toBe('Your session ended because it was revoked. Sign in again.')
+  })
+  it('keeps an error of the page’s own', () => expect(failureText(new Error('No clipboard here.'))).toBe('No clipboard here.'))
 })
 
 describe('whoCanText', () => {

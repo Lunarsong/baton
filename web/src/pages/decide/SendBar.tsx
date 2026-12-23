@@ -7,13 +7,12 @@
 // one tap away: docked as its card's foot (decision.html), or across a
 // phone's screen after Decide's open card (decision-phone.html).
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { ApiError } from '../../api/client'
 import { Undo } from '../../icons'
 import { PendingSend, sendingText, undoWindowMs } from '../../lib/decisions'
 import { guard } from '../../lib/guard'
 import { holding, keeps } from '../../lib/heldSend'
 import { saveModifier } from '../../lib/keys'
-import { problemText } from '../../lib/problem'
+import { failureText } from '../../lib/problem'
 import { useShortcuts } from '../../lib/shortcuts'
 import { mayHaveStored } from '../../lib/useSubmit'
 import { Button } from '../../ui/Button'
@@ -102,7 +101,7 @@ export function useUndoSend() {
             over()
             if (!held || !(g.left || g.gone)) return
             if (!g.left) held.line?.()
-            toast(`${mayHaveStored(e) ? `${held.what}:` : `Not sent: ${held.what}.`} ${e instanceof ApiError ? problemText(e.problem) : String(e)}`, 'error')
+            toast(`${mayHaveStored(e) ? `${held.what}:` : `Not sent: ${held.what}.`} ${failureText(e)}`, 'error')
           },
         )
       }, undoWindowMs())
