@@ -180,9 +180,10 @@ function ended(h: Hold, phase: 'sent' | 'refused' | 'undone', what?: unknown, fr
   else h.error = what
   holds = holds.filter((x) => x !== h)
   cards.delete(h)
-  // No card to go back to: its words wait for the one that opens next.
+  // No card to go back to: its words wait for the one that opens next. So
+  // do those undone with the toasts, whose link leads off the page of its card.
   const card = on.some((c) => c.ended)
-  if (phase !== 'sent' && !card && h.held.kept !== undefined && h.still()) drafts.set(h.id, { kept: h.held.kept, error: what })
+  if (phase !== 'sent' && (!card || from) && h.held.kept !== undefined && h.still()) drafts.set(h.id, { kept: h.held.kept, error: what })
   for (const c of on) c.ended?.(h)
   if (from || signedOut.has(h) || !(phase === 'sent' ? on.some((c) => c.shows) : card)) for (const t of [...tellers]) t(h, !!from?.focus)
   changed()

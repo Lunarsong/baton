@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { OwedRow } from '../../api/types'
 import { api } from '../../api/client'
 import { undoWindowMs } from '../../lib/decisions'
-import { sendAllHeld, sessionOver } from '../../lib/heldSend'
+import { heldDraft, sendAllHeld, sessionOver } from '../../lib/heldSend'
 import { owedId } from '../../lib/needs'
 import { ToastProvider } from '../../ui/Toast'
 import { InPlaceContext, SentLineView, useInPlaceHost } from './inPlace'
@@ -207,6 +207,9 @@ describe('a held answer whose row goes while it waits', () => {
     expect(li(el, 'PA-D1')!.hidden).toBe(false)
     expect(li(el, 'PA-D2')!.hidden).toBe(true)
     expect(said(el)).toContain('Sending PA-D2 in')
+    // The toast's link leads off the Dashboard, and its row's card with it: the page it opens has the words.
+    expect(el.querySelector('[data-testid="held-back"]')?.getAttribute('href')).toBe('/d/PA-D1')
+    expect(heldDraft<{ draft: { option: string } }>('decision:PA-D1')?.kept.draft.option).toBe('B')
   })
   it('StrictMode: one Send is one request, and Undo none', async () => {
     const post = vi.spyOn(api, 'POST').mockReturnValue(new Promise(() => {}) as never)
