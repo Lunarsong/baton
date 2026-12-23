@@ -140,7 +140,7 @@ describe('a weigh-in saved on an approval (BAT-209)', () => {
     expect(q(host, 'change')).toBeNull()
     expect(sends(host)).toBe(false)
     write(host, 'The totals match, refunds too.')
-    expect(says(host)).toBe('You lean approve, not sent yet; lead still sees approve.')
+    expect(says(host)).toBe('You lean approve. Your new reason isn’t sent yet; lead still sees the old one.')
     expect(sends(host)).toBe(true)
     write(host, 'The totals match.')
     expect(sends(host)).toBe(false)

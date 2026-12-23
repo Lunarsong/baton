@@ -47,6 +47,11 @@ describe('a weigh-in saved (BAT-209)', () => {
     const saved = { option: 'B', line: 'Matches the shop.' }
     expect(leanBarText(saved, 'lead', draft, { same: true })).toBe('You lean B. lead sees it with your name; change it until it is answered.')
     expect(leanBarText(saved, 'lead', { ...draft, option: 'A' }, { same: false })).toBe('You lean A, not sent yet; lead still sees B.')
+    // The same option with other words: what is not sent yet is the reason.
+    expect(leanBarText(saved, 'lead', { ...draft, option: 'B', comment: 'Matches the shop and the app.' }, { same: false })).toBe('You lean B. Your new reason isn’t sent yet; lead still sees the old one.')
+    expect(leanBarText({ option: 'B' }, 'lead', { ...draft, option: 'B', comment: 'Matches the shop.' }, { same: false })).toBe('You lean B. Your reason isn’t sent yet; lead sees none.')
+    expect(leanBarText(saved, 'lead', { ...draft, option: 'B', comment: ' ' }, { same: false })).toBe('You lean B. You took your reason out, not sent yet; lead still sees it.')
+    expect(leanBarText({ other: 'Neither.' }, 'lead', { ...draft, mode: 'other', option: '' }, { same: false })).toBe('You suggest something else. Your new words aren’t sent yet; lead still sees the old ones.')
     expect(leanBarText(saved, 'lead', draft, { same: true, unchanged: true })).toBe('Already sent: you lean B. lead sees it with your name.')
     expect(leanBarText({ other: 'Neither.' }, 'lead', { ...draft, mode: 'other' }, { same: true, unchanged: true })).toBe('Already sent: you suggest something else. lead sees your words with your name.')
   })

@@ -55,7 +55,7 @@ test('a weigh-in on an approval stays on its card with Change, and the same word
   await expect(send).toBeDisabled()
   await line.press('ControlOrMeta+Enter')
   await line.fill('The codes match the shop’s, refunds too.')
-  await expect(says).toHaveText('You lean approve, not sent yet; lead still sees approve.')
+  await expect(says).toHaveText('You lean approve. Your new reason isn’t sent yet; lead still sees the old one.')
   await expect(send).toBeEnabled()
   await shot(page, 'i2-changing-light')
   await line.fill('The codes match the shop’s.')

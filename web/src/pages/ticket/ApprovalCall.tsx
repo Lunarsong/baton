@@ -232,7 +232,7 @@ function ApprovalLean({ ticketKey, by, mine, onDone, hold }: { ticketKey: string
     if (hold) hold.start(() => post(body), leanWord(lean), body)
     else void post(body)
   }
-  const said = saved || lean ? leanBarText(saved && { option: leanWord(saved.lean), line: saved.line }, by, { mode: 'option', option: leanWord(lean ?? '') }, { same, unchanged: unchanged && same }) : 'Choose approve or send back.'
+  const said = saved || lean ? leanBarText(saved && { option: leanWord(saved.lean), line: saved.line }, by, { mode: 'option', option: leanWord(lean ?? ''), comment: line }, { same, unchanged: unchanged && same }) : 'Choose approve or send back.'
   // Cmd or Ctrl+Enter sends the leaning, as on a decision's weigh-in card.
   function onKeyDown(e: KeyboardEvent<HTMLElement>) {
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.altKey) {
