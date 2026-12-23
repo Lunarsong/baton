@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -81,6 +82,10 @@ and 25 MB together. A picture not found, or cited outside the repository
 (or the folder), is named and not sent, and its link stays as written; so
 is one a commit does not hold yet.
 
+The same command run again answers the first import, for 7 days, so one
+whose answer was lost imports once; to import the same file again as
+another document, pass a new --key.
+
 Every version is linted with Baton's default rules before anything is sent;
 a match is printed with its commit and line, and nothing is sent (exit 5).
 The server lints each version again with the workspace's own rules.`,
@@ -126,6 +131,10 @@ The server lints each version again with the workspace's own rules.`,
 				}
 			}
 			raw, err := json.Marshal(body)
+			if err == nil && key == "" {
+				body.IdempotencyKey = importKey(workspace, raw, pics)
+				raw, err = json.Marshal(body)
+			}
 			if err != nil {
 				return err
 			}
@@ -169,7 +178,7 @@ The server lints each version again with the workspace's own rules.`,
 	cmd.Flags().StringVar(&title, "title", "", "the document's title; the file's first heading by default")
 	cmd.Flags().StringArrayVar(&about, "about", nil, "an arc or ticket the document is about, by key; repeat for more")
 	cmd.Flags().BoolVar(&history, "history", false, "bring each commit that changed the file as a version")
-	cmd.Flags().StringVar(&key, "key", "", "an idempotency key, so a retry imports once")
+	cmd.Flags().StringVar(&key, "key", "", "the idempotency key (default: made from the workspace and all the import sends)")
 	_ = cmd.MarkFlagRequired("workspace")
 	return cmd
 }
@@ -193,6 +202,25 @@ func git(dir string, args ...string) (string, error) {
 		return "", fmt.Errorf("git %s: %v: %s", args[0], err, strings.TrimSpace(errOut.String()))
 	}
 	return out.String(), nil
+}
+
+// importKey is an import's default idempotency key: the start of a SHA-256
+// over the workspace, the request's body and each picture's path and bytes,
+// each length-prefixed. The same command run again sends the same key, and
+// any other import a key of its own.
+func importKey(ws string, raw []byte, pics []client.DocPicture) string {
+	h := sha256.New()
+	part := func(b []byte) {
+		h.Write(binary.BigEndian.AppendUint64(nil, uint64(len(b))))
+		h.Write(b)
+	}
+	part([]byte(ws))
+	part(raw)
+	for _, p := range pics {
+		part([]byte(p.Path))
+		part(p.Data)
+	}
+	return "import:" + hex.EncodeToString(h.Sum(nil)[:16])
 }
 
 // importPictures reads the pictures the import's texts cite (R340): as the
