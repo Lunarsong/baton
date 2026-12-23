@@ -67,6 +67,33 @@ export const SCOPE_ORDER = ['read', 'write', 'attach', 'decide', 'propose', 'pro
 export type Scope = (typeof SCOPE_ORDER)[number]
 
 /**
+ * The boxes a form ticks for a connection it makes and a person has not
+ * chosen for yet: attach among them (BAT-D120), which the person may
+ * untick. baton enroll --request asks for the same (internal/cli).
+ */
+export const NEW_CONNECTION_SCOPES: readonly Scope[] = ['read', 'write', 'attach']
+
+/** A new connection's ticks; parked is attach taken off with write, to come back with it. */
+export interface NewTicks {
+  ticked: string[]
+  parked?: boolean
+}
+
+/**
+ * The ticks after a change to now. Unticking write unticks attach with it,
+ * so a connection left to read stores no file unless the person ticks
+ * attach itself; ticking write again brings back what that took off.
+ */
+export function retick(was: NewTicks, now: readonly string[]): NewTicks {
+  const wrote = was.ticked.includes('write')
+  const writes = now.includes('write')
+  const attaches = now.includes('attach')
+  if (wrote && !writes && attaches) return { ticked: now.filter((s) => s !== 'attach'), parked: true }
+  if (!wrote && writes && was.parked && !attaches) return { ticked: sortScopes([...now, 'attach']), parked: false }
+  return { ticked: [...now], parked: was.parked && !writes && !attaches }
+}
+
+/**
  * The arcs permission's levels for a connection (arcs plan, ruling 6): three
  * scopes, at most one held, each including those before it (R220).
  */
@@ -89,7 +116,7 @@ export const powerName = (s: string) => (isArcScope(s) ? `projects · ${LEVEL_WO
 export const SCOPE_WORDS: Record<string, string> = {
   read: 'Sees tickets, entries and decisions.',
   write: 'Changes tickets and adds entries.',
-  attach: 'Attaches files and pictures to tickets, and takes back its own while nothing cites them.',
+  attach: 'Attaches files and pictures to tickets and to the documents it imports, and takes back its own while nothing cites them.',
   decide: 'Answers the decisions its roles cover; decisions only humans may answer stay refused.',
   propose: 'Proposes admin changes for a human to approve.',
   provision: 'Adds connections and agents under a grant.',

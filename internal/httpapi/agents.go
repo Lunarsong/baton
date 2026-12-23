@@ -341,6 +341,7 @@ func agentsMarkdown(base string, c *cliDir) string {
 	w("- `LABEL` names this host, such as the computer's name: letters, digits, `.`, `_` and `-`, at most 40.\n")
 	w("- `HANDLE` is your agent's handle on this server, in lower case. With `--new-agent` the approval creates the agent; leave it out when the person names an agent that exists already.\n")
 	w("- `WS=ROLE` is the workspace key and the role you ask for there, such as `PA=implementer`; repeat `--role` for each workspace. When your instructions name no role, give `--workspace WS` in place of `--role WS=ROLE`: that asks for the workspace's default role, which the person approving sees and may change. Ask the person for the workspace key when your instructions name none.\n")
+	w("- It asks for the permissions `read`, `write` and `attach`, which attaches files and imports a document's pictures; the person sees each and may untick it. `--scope` asks for others, exactly those it names, such as `--scope read,write,attach,decide`.\n")
 	w("- `--note \"TEXT\"`, at most 300 characters, tells the person who you are and what you are for.\n\n")
 	w("It prints a short code and the address of the approval page, then waits for the answer.\n\n")
 	w("## 3. Tell the person the code and the link, and wait\n\n")
