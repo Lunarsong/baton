@@ -29,8 +29,8 @@ export interface Held {
   what: string
   /** The keys of what it is about, all the sign-in page says of it when sign-out hears no reply. */
   keys: readonly string[]
-  /** The request's body: a page that goes can send only a small one. */
-  body: unknown
+  /** The request's body: a page that goes can send only a small one. Without it none is sent then, and closing the tab asks first. */
+  body?: unknown
   /**
    * The page holds a line with its Undo, so only leaving the page is a
    * leave, not its card going. Called when a Send whose card has gone is
@@ -52,13 +52,17 @@ interface Going {
   done?: Promise<unknown>
 }
 
+/** What a Send's own words say once its page is left: a string as news, not as a failure. */
+export type Said = string | { not: string }
+
 /**
  * One Send at a time, held for the undo window. A Send that says what it
- * holds goes at once when its page is left: as the page goes for good, or
- * in the app, where a toast then says what became of it. One that does not
- * runs from the timer even if its page has gone, and closing the tab while
- * it waits asks first, as it does for one too large to outlive its page.
- * Sign-out sends either at once, before the session ends; neither goes after it.
+ * holds goes at once when its page is left: in the app, where a toast then
+ * says what became of it, or, with its body, as the page goes for good.
+ * Closing the tab while one waits asks first when it cannot outlive its
+ * page: an approval, or a body too large. One that says nothing runs from
+ * the timer even if its page has gone. Sign-out sends either at once,
+ * before the session ends; neither goes after it.
  */
 export function useUndoSend() {
   const [pending, setPending] = useState<PendingSend | null>(null)
@@ -75,7 +79,7 @@ export function useUndoSend() {
     const warn = (e: BeforeUnloadEvent) => {
       e.preventDefault()
     }
-    const asks = !held || !keeps(held.body)
+    const asks = held?.body === undefined || !keeps(held.body)
     if (asks) window.addEventListener('beforeunload', warn)
     return () => {
       clearInterval(t)
@@ -99,7 +103,11 @@ export function useUndoSend() {
         g.done.then(
           (said) => {
             over()
-            if (held && (g.left || (g.gone && window.location.pathname !== g.at))) toast(typeof said === 'string' ? said : `Sent: ${held.what}.`, typeof said === 'string' ? 'info' : 'success')
+            if (!held || !(g.left || (g.gone && window.location.pathname !== g.at))) return
+            const own = said as Said | undefined
+            if (typeof own === 'string') toast(own, 'info')
+            else if (own && typeof own === 'object' && 'not' in own) toast(own.not, 'error')
+            else toast(`Sent: ${held.what}.`, 'success')
           },
           (e: unknown) => {
             over()
@@ -117,7 +125,7 @@ export function useUndoSend() {
         gone: false,
         // From the Send itself, not its card: the card may go before the page does.
         hide: () => {
-          if (held && !holdPageHide.off()) p.sendNow()
+          if (held?.body !== undefined && !holdPageHide.off()) p.sendNow()
         },
         forget: holding(() => {
           g.left = true

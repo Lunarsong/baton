@@ -30,7 +30,6 @@ import { Button, ButtonLink } from '../../ui/Button'
 import { EmptyState } from '../../ui/EmptyState'
 import { ErrorState } from '../../ui/ErrorState'
 import { Loading } from '../../ui/Spinner'
-import { useToast } from '../../ui/Toast'
 import { arcsOutcomeLine, arcsWithReply } from '../approve/ArcsProposal'
 import { proposalLink } from '../../lib/docProposal'
 import { newProposalDraft, ProposalCard, proposalProblem, type ProposalDraft } from '../approve/ProposalCard'
@@ -340,7 +339,6 @@ function ApproveBatch({ items, now, onDone }: { items: ApproveItem[]; now: numbe
   const [busy, setBusy] = useState(false)
   const [summary, setSummary] = useState('')
   const undo = useUndoSend()
-  const toast = useToast()
 
   // Each card read whole, a few at a time.
   useEffect(() => {
@@ -400,6 +398,8 @@ function ApproveBatch({ items, now, onDone }: { items: ApproveItem[]; now: numbe
     const go = chosen.map((c, i) => ({ c, idem: `${key}:${i}` }))
     setSummary('')
     const still = thisSession()
+    // Those with no reply yet; a request has no key a person knows it by.
+    const keys = go.map(({ c }) => (c.kind === 'request' ? 'a connection request' : c.p!.key))
     undo.start(() => {
       setBusy(true)
       return (async () => {
@@ -411,7 +411,7 @@ function ApproveBatch({ items, now, onDone }: { items: ApproveItem[]; now: numbe
           })
         for (const { c, idem } of go) {
           // Signed out before the last had gone, a slow server's: the rest stay, and it is said here, the page being gone.
-          if (!still()) return toast(`Signed out before all were sent: ${batchOutcomeText(outcomes())}`, 'error')
+          if (!still()) return { not: `Signed out before all were sent: ${batchOutcomeText(outcomes())}` }
           try {
             if (c.kind === 'request') {
               if (c.draft!.choice === 'approve') {
@@ -431,6 +431,7 @@ function ApproveBatch({ items, now, onDone }: { items: ApproveItem[]; now: numbe
           } catch (e) {
             results.set(c.id, { ok: false, error: e })
           }
+          keys.shift()
         }
         // A proposal done reads approved or denied, as its own page does.
         const decided = (c: BatchCard, r?: Result) =>
@@ -439,8 +440,9 @@ function ApproveBatch({ items, now, onDone }: { items: ApproveItem[]; now: numbe
         const ok = [...results.values()].filter((r) => r.ok).length
         setSummary(`${plural(ok, 'item')} done${results.size > ok ? `; ${results.size - ok} refused, each saying why` : ''}`)
         setBusy(false)
+        return ok < go.length ? { not: batchOutcomeText(outcomes()) } : undefined
       })()
-    })
+    }, { what: `your answers to ${plural(go.length, 'approval')}`, keys })
   }
 
   const resultNode = (r?: Result) =>

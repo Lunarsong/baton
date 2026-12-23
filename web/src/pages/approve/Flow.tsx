@@ -140,17 +140,20 @@ export function RequestFlow({ view, setView, draft, setDraft, after, setAfter, n
     const reason = draft.reason.trim()
     const key = newKey()
     setSendError(undefined)
+    // A request has no key a person knows it by.
+    const keys = ['a connection request']
     undo.start(() => {
       setBusy(true)
       const go = choice === 'approve' ? approveRequest(view.id, body, key).then((r) => setAfter({ kind: 'approved', at: Date.now(), connection: r.connection.id })) : denyRequest(view.id, reason, key).then(() => setAfter({ kind: 'denied', reason }))
-      return go.then(() => getRequest(view.id).then(setView, () => undefined))
+      return go.then(() => ((keys.length = 0), getRequest(view.id).then(setView, () => undefined)))
         .catch((e) => {
           setSendError(e)
           // A request decided or moved meanwhile: read it again.
           if (e instanceof ApiError && ['version_conflict', 'request_closed'].includes(e.problem.code)) void getRequest(view.id).then(setView, () => undefined)
+          throw e
         })
         .finally(() => setBusy(false))
-    })
+    }, { what: `your ${choice === 'approve' ? 'approval' : 'denial'} of ${view.host_label}’s connection request`, keys })
   }
 
   return (
@@ -279,6 +282,8 @@ export function useProposalSend({ p, setP, draft, onActed, now, edit }: Omit<Pro
     const idem = newKey()
     const edited = edit
     setError(undefined)
+    // Emptied once the server has it: what fails after that is only a read.
+    const keys = [p.key]
     undo.start(() => {
       setBusy(true)
       // A person's edits, as they stood when Approve was pressed (R348's countdown).
@@ -286,14 +291,15 @@ export function useProposalSend({ p, setP, draft, onActed, now, edit }: Omit<Pro
       // The diff on screen when Approve was pressed stays through the send:
       // the server sends none for an approved proposal (round 1, R1-29).
       const shown = p.diff
-      return go.then(() => onActed())
+      return go.then(() => ((keys.length = 0), onActed()))
         .then(() => getProposal(p.key, true).then((r) => setP(r.proposal.diff?.length || !shown?.length ? r.proposal : { ...r.proposal, diff: shown })))
         .catch((e) => {
           setError(e)
           if (e instanceof ApiError && ['version_conflict', 'request_closed', 'proposal_mismatch'].includes(e.problem.code)) void getProposal(p.key, true).then((r) => setP(r.proposal), () => undefined)
+          if (keys.length) throw e
         })
         .finally(() => setBusy(false))
-    })
+    }, { what: `your ${choice === 'approve' ? 'approval' : 'denial'} of ${p.key}`, keys })
   }
   return { cannotApprove, state, problem, send, undo, busy, error, clearError: () => setError(undefined) }
 }
