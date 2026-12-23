@@ -162,7 +162,7 @@ test('a batch of approvals that sign-out cuts sends no more of it in the next se
   expect(states.sort()).toEqual(['denied', 'pending', 'pending'])
 })
 
-test('a proposal’s denial, and a batch of them, whose page is left goes at once, and says so @desktop', async ({ leadPage: page, lead }) => {
+test('a proposal’s denial, and a batch of them, whose page is left counts on, then goes and says so @desktop', async ({ leadPage: page, lead }) => {
   const mo = await humanOn(lead.web, 'PA', 'mo', 'admin')
   const coord = await agentOn(lead.web, 'PA', 'coord-1', 'box-k', 'coordinator', ['read', 'write', 'propose'])
   const base = await config(lead.web)
@@ -175,7 +175,7 @@ test('a proposal’s denial, and a batch of them, whose page is left goes at onc
   await page.getByTestId('proposal-send-bar').getByTestId('send').click()
   await expect(page.getByTestId('undo')).toBeVisible()
   await leave()
-  await expect(toast(page)).toHaveText(`Sent: your denial of ${keys[0]}.`)
+  await expect(toast(page)).toHaveText(`Sent: your denial of ${keys[0]}.`, { timeout: 15_000 })
   expect((await proposal(mo, keys[0])).state).toBe('denied')
 
   await page.goto('/decide?tab=approve')
@@ -188,6 +188,6 @@ test('a proposal’s denial, and a batch of them, whose page is left goes at onc
   await page.getByTestId('approve-batch-send-bar').getByTestId('send').click()
   await expect(page.getByTestId('undo')).toBeVisible()
   await leave()
-  await expect(toast(page)).toHaveText('Sent: your answers to 2 approvals.')
+  await expect(toast(page)).toHaveText('Sent: your answers to 2 approvals.', { timeout: 15_000 })
   expect((await proposal(mo, keys[2])).state).toBe('denied')
 })

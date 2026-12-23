@@ -39,7 +39,7 @@ test('a weigh-in on an approval waits in its row with Undo, then says Sent; left
   expect(await leaningsOn(lead.web, t)).toEqual([expect.objectContaining({ by: 'ines', lean: 'send_back', line: 'The codes differ from the shop’s.' })])
 })
 
-test('left while it is held, a weigh-in on an approval goes at once and a toast says so', async ({ lead, leadPage: page, baton, context }) => {
+test('left while it is held, a weigh-in on an approval counts on, then goes and a toast says so', async ({ lead, leadPage: page, baton, context }) => {
   const { ticket: t, ines } = await approvalWeighIn(lead.web)
   await graphite(ines, 'light')
   await context.clearCookies()
@@ -52,8 +52,10 @@ test('left while it is held, a weigh-in on an approval goes at once and a toast 
   await expect(page.getByTestId('needs-sent')).toContainText(`Sending your leaning on ${t} in`)
   await shot(page, 'i4-sending-light')
   expect(await leaningsOn(lead.web, t)).toEqual([])
-  await page.evaluate(() => document.querySelector<HTMLAnchorElement>('a[href^="/t/"]')!.click())
-  await expect(page.getByTestId('toast')).toContainText(`Sent: your leaning on ${t}, approve.`)
+  // To a page that shows nothing of it: the ticket's own would have it on its card.
+  await page.evaluate(() => { history.pushState(null, '', '/me'); dispatchEvent(new PopStateEvent('popstate')) })
+  await expect(page.getByTestId('held-words')).toContainText(`Sending your leaning on ${t}, approve`)
+  await expect(page.getByTestId('toast')).toContainText(`Sent: your leaning on ${t}, approve.`, { timeout: 15_000 })
   await shot(page, 'i4-left-light')
   expect(await leaningsOn(lead.web, t)).toEqual([expect.objectContaining({ by: 'ines', lean: 'approve' })])
 })
