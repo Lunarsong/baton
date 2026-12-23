@@ -1,6 +1,7 @@
 package core
 
 import (
+	"context"
 	"testing"
 	"time"
 )
@@ -10,7 +11,7 @@ import (
 func TestLongLimit(t *testing.T) {
 	cfg := Config{}
 	cfg.defaults()
-	e := &Engine{cfg: cfg, long: newLongReads(nil)}
+	e := &Engine{cfg: cfg, long: newLongReads(context.Background(), nil)}
 	ask := CredentialInput{ReadLimit: 30 * time.Second}
 	for _, c := range []struct {
 		cred, kind string

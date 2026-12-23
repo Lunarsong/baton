@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"baton/internal/guard"
+	"baton/internal/problem"
 	"baton/internal/registry"
 	"baton/internal/store"
 )
@@ -25,6 +26,8 @@ var (
 		"a long read of one section reads the other sections' counts on the long limit too")
 	guardLongReadRecheck = guard.Declare("read_long_recheck",
 		"a long read that waited its turn reads for a credential that ended meanwhile")
+	guardLongReadStop = guard.Declare("read_long_stop",
+		"a server that stops waits for its long reads, past the time its shutdown gives them")
 )
 
 // A long read is one that asks for more than the read limit (the
@@ -43,7 +46,9 @@ var (
 //   - it ends when its caller leaves, as no other read does (G16): on
 //     SQLite its statement is interrupted; on PostgreSQL pgx cancels the
 //     statement and closes the connection, which costs one reconnection
-//     and saves up to half a minute of work for no one.
+//     and saves up to half a minute of work for no one;
+//   - it ends when the server stops, busy: a shutdown waits 5 s for the
+//     requests in flight, which any other read fits.
 
 // longReads gives long reads their turns.
 type longReads struct {
@@ -52,6 +57,7 @@ type longReads struct {
 	running map[string]int  // each caller's, by actor id
 	n       int             // all of them
 	waiting []*longReadTurn // in the order they came
+	stopped context.Context // ends when the server stops
 }
 
 type longReadTurn struct {
@@ -60,17 +66,25 @@ type longReadTurn struct {
 }
 
 // newLongReads shares half of st's read pool, at least one connection,
-// among the long reads.
-func newLongReads(st *store.Store) *longReads {
+// among the long reads, until serving ends.
+func newLongReads(serving context.Context, st *store.Store) *longReads {
 	most := 1
 	if st != nil && st.R != nil {
 		most = max(most, st.R.Raw().Stats().MaxOpenConnections/2)
 	}
-	return &longReads{most: most, running: map[string]int{}}
+	return &longReads{most: most, running: map[string]int{}, stopped: serving}
 }
 
-// take waits for actor's turn, for as long as wait or until ctx ends, and
-// reports whether it came. A turn taken is given back with give.
+// stopping refuses a long read once the server stops.
+func (l *longReads) stopping() error {
+	if l.stopped.Err() == nil || guardLongReadStop.Off() {
+		return nil
+	}
+	return problem.Busy("The server is stopping; nothing was changed.")
+}
+
+// take waits for actor's turn, for as long as wait or until ctx or the
+// server ends, and reports whether it came. A turn taken is given back with give.
 func (l *longReads) take(ctx context.Context, actor string, wait time.Duration) bool {
 	t := &longReadTurn{actor: actor, come: make(chan struct{})}
 	l.mu.Lock()
@@ -83,6 +97,7 @@ func (l *longReads) take(ctx context.Context, actor string, wait time.Duration) 
 	case <-t.come:
 		return true
 	case <-ctx.Done():
+	case <-l.stopped.Done():
 	case <-timer.C:
 	}
 	l.mu.Lock()
@@ -155,6 +170,9 @@ func (c *ReadCmd) takeTurn(ctx context.Context, d time.Duration) (done func(), e
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
+		if err := c.e.long.stopping(); err != nil {
+			return nil, err
+		}
 		done = func() {}
 	} else {
 		done = func() { c.e.long.give(c.Actor.ID) }
@@ -174,7 +192,7 @@ func (c *ReadCmd) takeTurn(ctx context.Context, d time.Duration) (done func(), e
 
 // readCtx returns the context one Read of c runs on: the engine's, unless c
 // is a long read with more time left than the read limit, whose context
-// ends with its time or when its caller leaves.
+// ends with its time, when its caller leaves or when the server stops.
 func (c *ReadCmd) readCtx(ctx context.Context) (context.Context, context.CancelFunc) {
 	if c.long == 0 || time.Until(c.longEnd) <= c.e.cfg.ReadTimeout {
 		return c.e.readCtx(ctx)
@@ -183,13 +201,25 @@ func (c *ReadCmd) readCtx(ctx context.Context) (context.Context, context.CancelF
 	if guardLongReadLeave.Off() {
 		ctx = context.WithoutCancel(ctx)
 	}
-	return context.WithDeadline(ctx, c.longEnd)
+	rctx, cancel := context.WithDeadline(ctx, c.longEnd)
+	if guardLongReadStop.Off() {
+		return rctx, cancel
+	}
+	stop := context.AfterFunc(c.e.long.stopped, cancel)
+	return rctx, func() { stop(); cancel() }
 }
 
 // left returns err as the caller's own cancellation when c is a long read
-// whose caller has left, whatever the driver made of it.
+// whose caller has left, and as busy when the server's stop ended it,
+// whatever the driver made of either.
 func (c *ReadCmd) left(ctx context.Context, err error) error {
-	if c.long == 0 || ctx.Err() == nil || guardLongReadLeave.Off() {
+	if c.long == 0 {
+		return err
+	}
+	if ctx.Err() == nil || guardLongReadLeave.Off() {
+		if stop := c.e.long.stopping(); stop != nil && err != nil && problem.As(err) == nil {
+			return stop
+		}
 		return err
 	}
 	if err == nil {

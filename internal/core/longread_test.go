@@ -35,10 +35,16 @@ type longFx struct {
 
 func newLongFx(t *testing.T, eng store.Engine, limit, long time.Duration) *longFx {
 	t.Helper()
+	return newLongFxUntil(ctx, t, eng, limit, long)
+}
+
+// newLongFxUntil is newLongFx on a server that stops when serving ends.
+func newLongFxUntil(serving context.Context, t *testing.T, eng store.Engine, limit, long time.Duration) *longFx {
+	t.Helper()
 	f := newSfx(t, eng)
 	reg := registry.New()
 	f.declare(reg)
-	e, err := core.New(ctx, f.st, reg, watermark.New(), f.id, f.sec, core.Config{Clock: clock.NewFake(clock.TestEpoch), ReadTimeout: limit, LongRead: long})
+	e, err := core.New(serving, f.st, reg, watermark.New(), f.id, f.sec, core.Config{Clock: clock.NewFake(clock.TestEpoch), ReadTimeout: limit, LongRead: long})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -290,6 +296,70 @@ func TestLongReadEndsWhenItsCallerLeaves(t *testing.T) {
 		begin = time.Now()
 		if err := f.read(ctx, "view", 20*time.Second); err != nil || time.Since(begin) > 3*time.Second {
 			t.Errorf("the next long read got %v after %v", err, time.Since(begin))
+		}
+	})
+}
+
+// A server that stops ends its long reads at once, the one that runs and the
+// one that waits its turn: its shutdown waits 5 s for the requests in flight,
+// and a long read may need 30 more. Each is answered busy, uncounted.
+func TestLongReadsEndWhenTheServerStops(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
+		serving, stop := context.WithCancel(ctx)
+		defer stop()
+		f := newLongFxUntil(serving, t, eng, 300*time.Millisecond, 20*time.Second)
+		started := make(chan struct{}, 2)
+		f.readFn = func(ctx context.Context, q store.Queryer) error {
+			started <- struct{}{}
+			var x any
+			return q.QueryRowContext(ctx, endless(eng)).Scan(&x)
+		}
+		got := make(chan error, 2)
+		go func() { got <- f.read(ctx, "view", 4*time.Second) }()
+		<-started
+		go func() { got <- f.read(ctx, "view", 4*time.Second) }()
+		time.Sleep(200 * time.Millisecond) // the first into its statement, the second waiting
+		begin := time.Now()
+		stop()
+		for range 2 {
+			if p := f.want(<-got, problem.CodeBusy); !strings.Contains(p.Detail, "The server is stopping") {
+				t.Errorf("a long read of a server that stops answers %q", p.Detail)
+			}
+		}
+		if d := time.Since(begin); d > 2*time.Second {
+			t.Errorf("the long reads ended %v after the server stopped", d)
+		}
+		if n := f.st.R.Raw().Stats().InUse; n != 0 {
+			t.Errorf("%d reader connections still in use", n)
+		}
+	})
+}
+
+// A long read refused with its turn in hand, as its credential ended while it
+// waited, gives the turn back: the person's next one has its time.
+func TestLongReadRefusedGivesItsTurnBack(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
+		f := newLongFx(t, eng, 300*time.Millisecond, 10*time.Second)
+		hold, held := make(chan struct{}), make(chan struct{})
+		f.readFn = func(context.Context, store.Queryer) error {
+			close(held)
+			<-hold
+			return nil
+		}
+		first, second := make(chan error, 1), make(chan error, 1)
+		go func() { first <- f.read(ctx, "lead", 10*time.Second) }()
+		<-held
+		go func() { second <- f.read(ctx, "lead-cli", 10*time.Second) }()
+		time.Sleep(200 * time.Millisecond) // the second waits
+		f.kill("lead-cli")
+		f.readFn = takes(500 * time.Millisecond)
+		close(hold)
+		if err := <-first; err != nil {
+			t.Errorf("the first read got %v", err)
+		}
+		f.want(<-second, problem.CodeSessionEnded)
+		if err := f.read(ctx, "lead", time.Second); err != nil {
+			t.Errorf("the next long read after a refused one got %v", err)
 		}
 	})
 }

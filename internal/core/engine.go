@@ -33,13 +33,14 @@ type Engine struct {
 // New builds the engine and loads every stream's committed head into the
 // watermark. id may be nil until the auth package provides one: then every
 // call that needs a credential gets 401. sec may be nil: then security
-// events are kept in memory.
+// events are kept in memory. When ctx ends, the server stops: the long
+// reads end with it (longread.go).
 func New(ctx context.Context, st *store.Store, reg *registry.Registry, hub *watermark.Hub, id Identifier, sec SecEvents, cfg Config) (*Engine, error) {
 	cfg.defaults()
 	if sec == nil {
 		sec = NewMemSecEvents()
 	}
-	e := &Engine{cfg: cfg, st: st, reg: reg, hub: hub, id: id, sec: sec, Stats: &Stats{}, long: newLongReads(st)}
+	e := &Engine{cfg: cfg, st: st, reg: reg, hub: hub, id: id, sec: sec, Stats: &Stats{}, long: newLongReads(ctx, st)}
 	if err := e.LoadHeads(ctx); err != nil {
 		return nil, err
 	}
