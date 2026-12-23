@@ -20,6 +20,7 @@ import { proposalTitle, approveBody, approveProblem, approveQueue, initialGrant,
 import { ApiError } from '../../api/client'
 import { cx } from '../../lib/cx'
 import { guard } from '../../lib/guard'
+import { thisSession } from '../../lib/heldSend'
 import { plural } from '../../lib/format'
 import { newKey } from '../../lib/useSubmit'
 import { useSession } from '../../session'
@@ -29,6 +30,7 @@ import { Button, ButtonLink } from '../../ui/Button'
 import { EmptyState } from '../../ui/EmptyState'
 import { ErrorState } from '../../ui/ErrorState'
 import { Loading } from '../../ui/Spinner'
+import { useToast } from '../../ui/Toast'
 import { arcsOutcomeLine, arcsWithReply } from '../approve/ArcsProposal'
 import { proposalLink } from '../../lib/docProposal'
 import { newProposalDraft, ProposalCard, proposalProblem, type ProposalDraft } from '../approve/ProposalCard'
@@ -338,6 +340,7 @@ function ApproveBatch({ items, now, onDone }: { items: ApproveItem[]; now: numbe
   const [busy, setBusy] = useState(false)
   const [summary, setSummary] = useState('')
   const undo = useUndoSend()
+  const toast = useToast()
 
   // Each card read whole, a few at a time.
   useEffect(() => {
@@ -396,11 +399,14 @@ function ApproveBatch({ items, now, onDone }: { items: ApproveItem[]; now: numbe
     const key = newKey()
     const go = chosen.map((c, i) => ({ c, idem: `${key}:${i}` }))
     setSummary('')
+    const still = thisSession()
     undo.start(() => {
       setBusy(true)
       return (async () => {
         const results = new Map<string, Result>()
-        for (const { c, idem } of go) {
+        for (const [i, { c, idem }] of go.entries()) {
+          // Signed out before the last had gone, a slow server's: the rest stay, and it is said here, the page being gone.
+          if (!still()) return toast(`Signed out before all were sent: ${i} of ${go.length} went. Not sent: ${go.slice(i).map(({ c }) => (c.kind === 'request' ? c.v!.host_label : c.p!.key)).join(', ')}.`, 'error')
           try {
             if (c.kind === 'request') {
               if (c.draft!.choice === 'approve') {

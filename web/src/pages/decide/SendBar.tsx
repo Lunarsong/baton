@@ -7,10 +7,11 @@
 // one tap away: docked as its card's foot (decision.html), or across a
 // phone's screen after Decide's open card (decision-phone.html).
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { ApiError, toProblem } from '../../api/client'
 import { Undo } from '../../icons'
 import { PendingSend, sendingText, undoWindowMs } from '../../lib/decisions'
 import { guard } from '../../lib/guard'
-import { holding, keeps } from '../../lib/heldSend'
+import { holding, keeps, thisSession } from '../../lib/heldSend'
 import { saveModifier } from '../../lib/keys'
 import { failureText } from '../../lib/problem'
 import { useShortcuts } from '../../lib/shortcuts'
@@ -55,7 +56,7 @@ interface Going {
  * in the app, where a toast then says what became of it. One that does not
  * runs from the timer even if its page has gone, and closing the tab while
  * it waits asks first, as it does for one too large to outlive its page.
- * Sign-out sends either at once, before the session ends.
+ * Sign-out sends either at once, before the session ends; neither goes after it.
  */
 export function useUndoSend() {
   const [pending, setPending] = useState<PendingSend | null>(null)
@@ -83,11 +84,12 @@ export function useUndoSend() {
   const start = useCallback(
     (send: () => unknown, held?: Held) => {
       if (ref.current?.waiting) return
+      const still = thisSession()
       const p = new PendingSend(() => {
         ref.current = null
         setPending(null)
         window.removeEventListener('pagehide', g.hide)
-        g.done = Promise.resolve(send())
+        g.done = still() ? Promise.resolve(send()) : Promise.reject(new ApiError(toProblem(undefined, new Response(null, { status: 401 }))))
         const over = () => {
           g.forget()
           if (going.current === g) going.current = null

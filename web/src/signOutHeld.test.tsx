@@ -88,6 +88,13 @@ it('held as the session ends by itself, it says it was not sent, never that it w
   const over = { status: 401, code: 'unauthenticated', title: 'Unauthorized', detail: 'decision.answer needs a credential: a web session\'s cookie, or a token sent as Authorization: Bearer.', fix: 'Sign in again, enrol again, or start a new session.' }
   const { host } = await mount(() => Promise.reject(new ApiError(toProblem(over, new Response(null, { status: 401 })))))
   await act(async () => void (await call(async () => ({ error: over, response: new Response(null, { status: 401 }) })).catch(() => {})))
-  expect(log).toEqual(['answer'])
+  expect(log).toEqual([])
   expect([...host.querySelectorAll('[data-testid="toast"]')].map((t) => t.textContent)).toEqual(['Not sent: PA-D4, B. Your session ended. Sign in again.'])
+})
+
+it('an approval held as the session ends by itself never goes, though someone else has signed in by then', async () => {
+  await mount(undefined, false)
+  await act(async () => void (await call(async () => ({ error: { status: 401, code: 'session_ended' }, response: new Response(null, { status: 401 }) })).catch(() => {})))
+  await act(async () => void vi.advanceTimersByTime(15_000))
+  expect(log).toEqual([])
 })

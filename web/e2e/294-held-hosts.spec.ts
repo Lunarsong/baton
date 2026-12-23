@@ -2,9 +2,10 @@
 // out (BAT-217): a batch left for the list, a ticket's card closed, a
 // phone's Decide where another card is opened, a Dashboard row drawn again
 // by Group by, and sign-out. Each goes once and is said; after Undo none
-// goes. The Dashboard says the same of a decision as of an approval.
+// goes, and what sign-out cuts never goes in the next session. The Dashboard says the same of a decision as of an approval.
 import type { Page } from '@playwright/test'
-import { agentOn, want, type WebClient } from './support/api'
+import { agentOn, humanOn, want, type WebClient } from './support/api'
+import { config, propose, proposal } from './support/approve'
 import { decision, queueItems, raise } from './support/decision'
 import { expect, test } from './support/fixtures'
 import { newTicket, openTicket } from './support/ticket'
@@ -119,4 +120,37 @@ test('signing out sends what is held, before the session ends @desktop @webkit',
   await expect(page).toHaveURL(/\/login/)
   await expect(toast(page)).toContainText(`Sent: ${w.a}, B`)
   expect(await w.answers(w.a)).toBe(1)
+})
+
+test('a batch of approvals that sign-out cuts sends no more of it in the next session, and says what did not go @desktop', async ({ leadPage: page, lead }) => {
+  const mo = await humanOn(lead.web, 'PA', 'mo', 'admin')
+  const coord = await agentOn(lead.web, 'PA', 'coord-1', 'box-k', 'coordinator', ['read', 'write', 'propose'])
+  const base = await config(lead.web)
+  const keys: string[] = []
+  for (const l of ['one', 'two', 'three']) keys.push(await propose(coord.session, 'PA', 'config.change', { expected_version: base.config_version, config: { ...base.config, labels: [...base.config.labels, l] } }, { ws: 'PA' }, `Label ${l}.`))
+  // A slow server: each is stored at once and answered four seconds later, so sign-out's five end within the second.
+  await page.route(/\/v1\/proposals\/[^/]+\/deny$/, async (route) => {
+    const response = await route.fetch()
+    await new Promise((r) => setTimeout(r, 4000))
+    await route.fulfill({ response })
+  })
+  await page.goto('/decide?tab=approve')
+  await page.getByTestId('approve-batch-toggle').click()
+  const batch = page.getByTestId('approve-batch')
+  const deny = batch.getByText('Deny', { exact: true })
+  await expect(deny).toHaveCount(3)
+  for (let i = 0; i < 3; i++) await deny.nth(i).click()
+  for (let i = 0; i < 3; i++) await batch.locator('textarea').nth(i).fill('Not now.')
+  await page.getByTestId('approve-batch-send-bar').getByTestId('send').click()
+  await page.getByTestId('account-menu').click()
+  await page.getByRole('button', { name: 'Sign out' }).click()
+  await expect(page).toHaveURL(/\/login/, { timeout: 10_000 })
+  await page.getByLabel('Handle').fill('lead')
+  await page.getByLabel('Password', { exact: true }).fill(lead.password)
+  await page.getByRole('button', { name: /^Sign in/ }).click()
+  await expect(page).not.toHaveURL(/\/login/)
+  await expect(toast(page)).toHaveText(/^Signed out before all were sent: 2 of 3 went\. Not sent: PA-P\d\.$/, { timeout: 10_000 })
+  await page.waitForTimeout(500)
+  const states = await Promise.all(keys.map(async (k) => (await proposal(mo, k)).state))
+  expect(states.sort()).toEqual(['denied', 'denied', 'pending'])
 })

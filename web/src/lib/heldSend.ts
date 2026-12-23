@@ -45,6 +45,18 @@ export async function sendAllHeld(): Promise<void> {
   unsent.clear()
 }
 
+// How many sessions have ended in this tab.
+let over = 0
+/** The session has ended, by sign-out or by itself. */
+export function sessionOver(): void {
+  over++
+}
+/** Asked as a Send is pressed; the function returned says whether that session still runs. What waits longer is never sent: it would go as whoever signs in next. */
+export function thisSession(): () => boolean {
+  const mine = over
+  return () => mine === over
+}
+
 /** Runs a held request; one that lost its reply with its page is asked again when the page is back. */
 export async function sendHeld<R>(send: () => Promise<R>): Promise<R> {
   let hid = gone
