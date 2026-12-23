@@ -129,11 +129,16 @@ func keyShaped(s string) bool {
 	return true
 }
 
+// statusCallerLeft is the slow line's status for a request whose caller left
+// before it was answered: no answer has it.
+const statusCallerLeft = 499
+
 // slowLog writes one line to the server's log for each request that runs
 // longer than slowAfter: its operation, status, duration and workspace
 // key, the caller's kind (person, agent, cli or anonymous; core.RequestNote)
 // and the milliseconds its reads waited for a reader connection, a long
-// read's wait for its turn included (pool_ms), and no id, path or text.
+// read's wait for its turn included (pool_ms), and no id, path or text. A
+// request whose caller left before its answer has status 499.
 // Reads that wait by design are left out: a request whose wait is above 0,
 // and an event stream.
 func slowLog(log *slog.Logger, next http.Handler) http.Handler {
@@ -153,6 +158,9 @@ func slowLog(log *slog.Logger, next http.Handler) http.Handler {
 		status := sw.status
 		if status == 0 {
 			status = http.StatusOK
+			if r.Context().Err() != nil {
+				status = statusCallerLeft
+			}
 		}
 		log.Info("slow request", "op", n.op, "status", status, "ms", d.Milliseconds(), "workspace", n.ws,
 			"caller", n.req.Caller(), "pool_ms", n.req.PoolWait().Milliseconds())
