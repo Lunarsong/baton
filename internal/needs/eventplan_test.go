@@ -251,7 +251,7 @@ func TestDashboardReadsNoWorkspaceWhole(t *testing.T) {
 		if _, err := entry.Asked(ctx, pr, api.Party{Kind: "actor", Actor: lead.ID, Handle: lead.Handle, Human: true, Workspaces: []int64{ws}}, 0); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := wait.OpenOn(ctx, pr, ws, wait.KindQuestion, "e_none"); err != nil {
+		if _, err := wait.OpenOn(ctx, pr, ws, wait.KindDecision, "d_none"); err != nil {
 			t.Fatal(err)
 		}
 		reads := map[string]int{}
