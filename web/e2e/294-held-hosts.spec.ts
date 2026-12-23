@@ -86,7 +86,7 @@ test('on a phone’s Decide, opening another card sends the one held, under its 
 
 test.describe(() => {
   test.use({ demo: false })
-  test('held on the Dashboard, an answer outlives Group by: the tab closes and it goes once @desktop @webkit', async ({ context, leadPage: page, lead, browserName }) => {
+  test('held on the Dashboard, an answer outlives Group by: the tab closes and it goes once @desktop @webkit', async ({ context, leadPage: _, lead, browserName }) => {
     want(await lead.web.call('POST', '/v1/workspaces', { key: 'PA', name: 'Project A', admin: 'lead' }), 201, 'workspace.create PA')
     const w = await two(lead.web)
     // Start here holds the first; this one is in its section, which Group by draws again.
