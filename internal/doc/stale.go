@@ -559,7 +559,7 @@ func changes(ctx context.Context, q store.Queryer, ws int64, seqs map[Ref]int64,
 		ids = append(ids, id)
 	}
 	first, err := q.QueryContext(ctx, `SELECT object_id, MIN(seq) FROM event WHERE workspace_id = ?
-		AND type IN ('decision.answered', 'decision.recorded', 'decision.defaulted') AND object_id IN (`+marks(len(ids))+`) GROUP BY object_id`,
+		AND type || '' IN ('decision.answered', 'decision.recorded', 'decision.defaulted') AND object_id IN (`+marks(len(ids))+`) GROUP BY object_id`,
 		append([]any{ws}, anys(ids)...)...)
 	if err != nil {
 		return nil, err

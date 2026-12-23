@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"baton/internal/core"
 	"baton/internal/deps"
 	"baton/internal/guard"
+	"baton/internal/problem"
 	"baton/internal/registry"
 	"baton/internal/store"
 )
@@ -73,8 +75,10 @@ func Module() deps.Module {
 			core.BindWrite(r, "server.stop", core.Write[api.ServerStopIn, struct{}, api.ServerStopOut]{Apply: stopApply})
 			core.BindWrite(r, "clock.jump", core.Write[api.ClockJumpIn, struct{}, api.ClockJumpOut]{Apply: jumpApply})
 		},
-		Start: func(ctx context.Context, d deps.Deps) error { return Restarted(ctx, d.Core, d.Store, d.Clock.NowMs()) },
-		Stop:  func(ctx context.Context, d deps.Deps) error { return Stopped(ctx, d.Core, d.Store) },
+		Start: func(ctx context.Context, d deps.Deps) error {
+			return Restarted(ctx, d.Core, d.Store, d.Clock.NowMs(), d.Logger)
+		},
+		Stop: func(ctx context.Context, d deps.Deps) error { return Stopped(ctx, d.Core, d.Store) },
 		Jobs: func(d deps.Deps) []deps.Job {
 			return []deps.Job{{Name: JobClock, Every: ClockWatchEvery, Run: func(ctx context.Context) error {
 				return w.tick(ctx, d.Core, d.Store, d.Clock.NowMs(), time.Now())
@@ -105,10 +109,13 @@ func keys(ctx context.Context, q store.Queryer, query string) ([]string, error) 
 }
 
 // Restarted runs server.restart, at start, in each workspace with live
-// claims (A4's Restarts).
-func Restarted(ctx context.Context, e *core.Engine, st *store.Store, start int64) error {
+// claims (A4's Restarts). log, slog's default when nil, says when it waits.
+func Restarted(ctx context.Context, e *core.Engine, st *store.Store, start int64, log *slog.Logger) error {
 	if guardRestarted.Off() {
 		return nil
+	}
+	if log == nil {
+		log = slog.Default()
 	}
 	list, err := withLiveClaims(ctx, st.R)
 	if err != nil {
@@ -116,11 +123,33 @@ func Restarted(ctx context.Context, e *core.Engine, st *store.Store, start int64
 	}
 	var errs []error
 	for _, ws := range list {
-		if _, err := e.ExecuteAs(ctx, "server.restart", core.System(""), &api.ServerRestartIn{WS: ws, Start: start}); err != nil {
+		if err := restarted(ctx, e, ws, start, log); err != nil {
 			errs = append(errs, fmt.Errorf("server.restart in %s: %w", ws, err))
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// BusyTries is how many times a start runs server.restart in a workspace
+// while it answers busy: a busy computer makes a start slow, not fail.
+const BusyTries = 8
+
+var guardStartWaits = guard.Declare("start_waits_busy",
+	"a start whose server.restart runs over the write time-out fails, and the server does not start")
+
+// restarted runs server.restart in workspace ws, again while it answers
+// busy, which changed nothing. A start waits for it rather than going on
+// without it: the claims live before the stop would expire. The server
+// serves nothing until then, so each wait is logged.
+func restarted(ctx context.Context, e *core.Engine, ws string, start int64, log *slog.Logger) error {
+	for try := 1; ; try++ {
+		_, err := e.ExecuteAs(ctx, "server.restart", core.System(""), &api.ServerRestartIn{WS: ws, Start: start})
+		p := problem.As(err)
+		if p == nil || p.Code != problem.CodeBusy || try == BusyTries || ctx.Err() != nil || guardStartWaits.Off() {
+			return err
+		}
+		log.Warn("the start waits: the database is busy", "workspace", ws, "try", try, "of", BusyTries, "detail", p.Detail)
+	}
 }
 
 // Stopped runs server.stop in each workspace with live claims, once the

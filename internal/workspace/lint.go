@@ -285,7 +285,7 @@ func queryLintEntries(ctx context.Context, q store.Queryer, table string, ws int
 func addedBy(ctx context.Context, q store.Queryer, ws int64, objectType, id, eventType string) (*api.Changed, error) {
 	var seq, at int64
 	var actor string
-	err := q.QueryRowContext(ctx, `SELECT seq, at, actor FROM event WHERE workspace_id = ? AND object_type = ? AND object_id = ? AND type = ?
+	err := q.QueryRowContext(ctx, `SELECT seq, at, actor FROM event WHERE workspace_id = ? AND object_type = ? AND object_id = ? AND type || '' = ?
 		ORDER BY seq LIMIT 1`, ws, objectType, id, eventType).Scan(&seq, &at, &actor)
 	if store.IsNoRows(err) {
 		return nil, nil

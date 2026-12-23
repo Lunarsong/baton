@@ -310,6 +310,8 @@ func Asked(ctx context.Context, q store.Queryer, p api.Party, since int64) ([]ap
 // askedIn reads actor's questions in workspace ws, oldest first: the open
 // ones, and those someone else answered since since.
 func askedIn(ctx context.Context, q store.Queryer, ws int64, actor string, since int64) ([]askedQuestion, error) {
+	// + keeps SQLite on entry_type_state, the questions, where a plain
+	// workspace_id has it read the workspace's every entry.
 	rows, err := q.QueryContext(ctx, `SELECT e.id, e.ticket_id, w.key, t.number, e.body, COALESCE(e.addressee, ''), COALESCE(a.handle, ''),
 		e.created_at, e.created_seq, e.state, COALESCE(e.resolution, ''), COALESCE(e.closed_at, 0),
 		COALESCE((SELECT h.handle FROM actor h WHERE h.id = e.closed_by), ''),
@@ -318,7 +320,7 @@ func askedIn(ctx context.Context, q store.Queryer, ws int64, actor string, since
 		FROM entry e JOIN ticket t ON t.workspace_id = e.workspace_id AND t.id = e.ticket_id
 		JOIN workspace w ON w.id = e.workspace_id
 		LEFT JOIN actor a ON a.id = e.author_id
-		WHERE e.workspace_id = ? AND e.type = ? AND e.author_id = ?
+		WHERE +e.workspace_id = ? AND e.type = ? AND e.author_id = ?
 		AND (e.state = ? OR e.state = ? AND e.closed_at >= ? AND e.closed_by <> e.author_id)
 		ORDER BY e.created_seq`, api.LabelQuestion, ws, api.EntryQuestion, actor, api.EntryOpen, api.EntryAnswered, since)
 	if err != nil {

@@ -1,15 +1,19 @@
 package needs_test
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
+	"time"
 
 	"baton/internal/api"
 	"baton/internal/apitest"
 	"baton/internal/core"
+	needspkg "baton/internal/needs"
 	"baton/internal/problem"
 	"baton/internal/secevent"
 	"baton/internal/store"
@@ -468,6 +472,23 @@ func TestCoordinatorSoak(t *testing.T) {
 		})
 
 		s.check()
+
+		// Twenty hours on, an answer to a decision that a ticket waits on,
+		// which writes the ticket a decision entry, and one to a question:
+		// a read of the acts since then starts past the day's.
+		w.Advance(20 * time.Hour)
+		s.name(body{"cancel_wait": true, "break_claim": true, "decisions": true})
+		lt := s.create("Which font does the receipt use?", nil, "ann")
+		lateKey := w.raise(w.impl, apitest.PA, "pat", nil, lt)
+		s.did("late answer to "+lateKey, "lead-coord", []string{"pat"}, func() {
+			s.reply(s.lc, lateKey, body{"kind": "option", "option": "A"}).WantStatus(t, http.StatusCreated)
+		})
+		lq := w.ask(w.impl, lt, "any_human")
+		s.did("late answer to the question on "+lt, "night-coord", []string{"ann"}, func() {
+			s.nc.Call("entry.append", apitest.P{"key": lt}, body{"idempotency_key": s.key("soak:late"), "type": "answer",
+				"body": "The one the menu uses.", "fields": body{"target": lq}}).WantStatus(t, http.StatusCreated)
+		})
+		s.scan()
 	})
 }
 
@@ -517,5 +538,69 @@ func (s *soak) check() {
 	}
 	if passed := s.passed(); passed != int64(len(s.acts)) {
 		t.Errorf("%d floor_passed records, want one per act: %d", passed, len(s.acts))
+	}
+	s.scan()
+}
+
+// scan checks needs.get's read of the acts' events against every marked
+// event of an agent's in the workspace, whatever its type, from each one's time
+// and from the moment after: the read, which starts near its days and
+// takes an appended entry's event from the answers, leaves none out. The
+// acts are read once for Check and Finished both.
+func (s *soak) scan() {
+	t := s.t
+	t.Helper()
+	ctx, q := context.Background(), s.Store().R
+	seqs := func(query string, args ...any) (out []int64) {
+		rows, err := q.QueryContext(ctx, query, args...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var seq int64
+			if err := rows.Scan(&seq); err != nil {
+				t.Fatal(err)
+			}
+			out = append(out, seq)
+		}
+		return out
+	}
+	lead := &core.Actor{ID: s.ActorID(apitest.LeadHandle), Handle: apitest.LeadHandle, Kind: core.KindHuman}
+	marked := markedSince(t, s.world, apitest.PA, 0)
+	if len(marked) == 0 {
+		t.Fatal("no marked events")
+	}
+	days := (api.CheckDays * 24 * time.Hour).Milliseconds()
+	for _, e := range marked {
+		var at int64
+		if err := q.QueryRowContext(ctx, "SELECT at FROM event WHERE workspace_id = ? AND seq = ?", s.WS(apitest.PA), e.seq).Scan(&at); err != nil {
+			t.Fatal(err)
+		}
+		for _, since := range []int64{at, at + 1} {
+			pr := &planReads{Queryer: q}
+			if err := needspkg.ActsTwice(ctx, pr, lead, since+days); err != nil {
+				t.Fatal(err)
+			}
+			reads := 0
+			for i, stmt := range pr.stmts {
+				if !strings.Contains(stmt, "FROM entry n") || pr.args[i][0] != s.WS(apitest.PA) {
+					continue
+				}
+				reads++
+				got := seqs("SELECT seq FROM ("+stmt+") acts ORDER BY seq DESC", pr.args[i]...)
+				// Each kind of act, but the waits an act satisfied on its
+				// way, which are no act of their own.
+				want := seqs(`SELECT seq FROM event WHERE workspace_id = ? AND at >= ? AND actor_kind = 'agent' AND payload LIKE ?
+					AND type <> 'wait.satisfied' ORDER BY seq DESC LIMIT 200`,
+					s.WS(apitest.PA), since, `%"as_coordinator":true%`)
+				if !slices.Equal(got, want) {
+					t.Errorf("the acts since %d are read from the events %v; marked since then: %v", since, got, want)
+				}
+			}
+			if reads != 1 {
+				t.Errorf("needs.get reads PA's acts %d times, want once for Check and Finished both", reads)
+			}
+		}
 	}
 }

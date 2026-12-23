@@ -11,6 +11,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"baton/internal/api"
 	"baton/internal/core"
 	"baton/internal/proposal"
 	"baton/internal/store"
@@ -18,9 +19,12 @@ import (
 )
 
 // The events an act a coordinator did for people marks as_coordinator
-// (design section 2), by name, so needs imports none of their packages.
+// (design section 2), by name, so needs imports none of their packages,
+// but for entry.appended, most of a workspace's events, of which only an
+// answer's may be marked (entry's answerCloses): those are read from the
+// answers.
 var coordinatorEvents = []any{"ticket.transitioned", "proposal.approved", "proposal.denied", "decision.answered",
-	"entry.appended", "entry.state_set", "wait.cancelled", "wait.closed", evBroken}
+	"entry.state_set", "wait.cancelled", "wait.closed", evBroken}
 
 // ActText is a Finished act row's words at most, in characters, before
 // its undo (design section 10).
@@ -122,13 +126,25 @@ type actPayload struct {
 // its result event, the move it applied, has no act of its own, and the
 // approval's act names that move (approvedMove).
 func coordinatorActs(ctx context.Context, q store.Queryer, s space, since int64) ([]coordAct, error) {
-	args := append([]any{s.id}, coordinatorEvents...)
-	args = append(args, since, core.KindAgent, `%"as_coordinator":true%`, coordScan)
-	// +seq keeps SQLite on event_type, as notify's read does.
-	rows, err := q.QueryContext(ctx, `SELECT e.seq, e.at, e.type, COALESCE(h.handle, ''), e.ticket_ids, e.object_id, e.payload FROM event e
+	from, err := store.SeqBefore(ctx, q, s.id, since)
+	if err != nil {
+		return nil, errorf("coordinator acts", err)
+	}
+	marked := []any{since, core.KindAgent, `%"as_coordinator":true%`}
+	args := append(append([]any{s.id}, coordinatorEvents...), from)
+	args = append(args, marked...)
+	args = append(args, s.id, api.EntryAnswer, from)
+	args = append(args, marked...)
+	// The + keeps SQLite on event_type and, for the answers, on
+	// entry_type_state, each answer's event then read by its seq.
+	rows, err := q.QueryContext(ctx, `SELECT +e.seq AS seq, e.at, e.type, COALESCE(h.handle, ''), e.ticket_ids, e.object_id, e.payload FROM event e
 		LEFT JOIN actor h ON h.id = e.actor_id
-		WHERE e.workspace_id = ? AND e.type IN (?, ?, ?, ?, ?, ?, ?, ?, ?) AND e.at >= ? AND e.actor_kind = ? AND e.payload LIKE ?
-		ORDER BY +e.seq DESC LIMIT ?`, args...)
+		WHERE e.workspace_id = ? AND e.type IN (?, ?, ?, ?, ?, ?, ?, ?) AND e.seq > ? AND e.at >= ? AND e.actor_kind = ? AND e.payload LIKE ?
+		UNION ALL SELECT +e.seq AS seq, e.at, e.type, COALESCE(h.handle, ''), e.ticket_ids, e.object_id, e.payload FROM entry n
+		CROSS JOIN event e LEFT JOIN actor h ON h.id = e.actor_id
+		WHERE +n.workspace_id = ? AND n.type = ? AND n.created_seq > ? AND e.workspace_id = n.workspace_id AND e.seq = n.created_seq
+		AND e.type || '' = 'entry.appended' AND e.at >= ? AND e.actor_kind = ? AND e.payload LIKE ?
+		ORDER BY seq DESC LIMIT ?`, append(args, coordScan)...)
 	if err != nil {
 		return nil, errorf("coordinator acts", err)
 	}
@@ -506,4 +522,27 @@ func actsFor(ctx context.Context, q store.Queryer, me *core.Actor, spaces []spac
 		}
 	}
 	return out, nil
+}
+
+// actsRead reads the acts coordinators did for one person.
+type actsRead func(ctx context.Context, q store.Queryer) ([]youAct, error)
+
+// actsOnce is actsFor over the days before now that Check and Finished
+// list, read once, by whichever part of a read needs it first: Check
+// leaves out what Finished lists.
+func actsOnce(me *core.Actor, spaces []space, now int64) actsRead {
+	since := now - checkDays.Milliseconds()
+	var acts []youAct
+	read := false
+	return func(ctx context.Context, q store.Queryer) ([]youAct, error) {
+		if read {
+			return acts, nil
+		}
+		got, err := actsFor(ctx, q, me, spaces, since)
+		if err != nil {
+			return nil, err
+		}
+		acts, read = got, true
+		return acts, nil
+	}
 }

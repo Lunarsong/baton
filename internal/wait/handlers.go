@@ -630,7 +630,7 @@ func view(ctx context.Context, q store.Queryer, ws int64, w *Wait, n Named) (api
 	if w.State != StateOpen {
 		var seq int64
 		if err := q.QueryRowContext(ctx, `SELECT COALESCE(MAX(seq), 0) FROM event WHERE workspace_id = ? AND object_id = ?
-			AND type IN ('wait.satisfied', 'wait.cancelled', 'wait.closed')`, ws, w.ID).Scan(&seq); err != nil {
+			AND type || '' IN ('wait.satisfied', 'wait.cancelled', 'wait.closed')`, ws, w.ID).Scan(&seq); err != nil {
 			return v, err
 		}
 		closed, err := ticket.ChangedAt(ctx, q, ws, seq, w.ClosedAt)

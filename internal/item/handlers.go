@@ -659,7 +659,7 @@ func viewOf(ctx context.Context, q store.Queryer, ws int64, it *item) (api.ItemV
 	}
 	if it.State != api.ItemOpen {
 		var seq int64
-		if err := q.QueryRowContext(ctx, `SELECT COALESCE(MAX(seq), 0) FROM event WHERE workspace_id = ? AND object_id = ? AND type = ?`,
+		if err := q.QueryRowContext(ctx, `SELECT COALESCE(MAX(seq), 0) FROM event WHERE workspace_id = ? AND object_id = ? AND type || '' = ?`,
 			ws, it.ID, EventUpdated).Scan(&seq); err != nil {
 			return v, err
 		}

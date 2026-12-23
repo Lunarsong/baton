@@ -96,7 +96,7 @@ func claimedUnmoved(ctx context.Context, q store.Queryer, ws int64, cfg *workflo
 	live, largs := liveCond(now)
 	rows, err := q.QueryContext(ctx, `SELECT t.id, c.actor_id, t.state_entered_seq, COALESCE(s.at, 0), COALESCE(e.seq, 0), COALESCE(e.at, 0)`+liveHolders+`
 		LEFT JOIN event s ON s.workspace_id = t.workspace_id AND s.seq = t.state_entered_seq
-		LEFT JOIN event e ON e.workspace_id = c.workspace_id AND e.object_id = c.id AND e.type IN ('claim.taken', 'claim.taken_over')
+		LEFT JOIN event e ON e.workspace_id = c.workspace_id AND e.object_id = c.id AND e.type || '' IN ('claim.taken', 'claim.taken_over')
 		WHERE `+cond+live, append(args, largs...)...)
 	if err != nil {
 		return nil, err
@@ -213,7 +213,7 @@ func changedSince(ctx context.Context, q store.Queryer, ws int64, holds []hold) 
 	args = append(append(append(args, low), actors...), ticket.EventSummaryUpdated, ticket.EventTransitioned, ws)
 	args = append(append(append(args, tickets...), low), actors...)
 	rows, err := q.QueryContext(ctx, `SELECT object_id, actor_id, seq, at FROM event WHERE workspace_id = ? AND object_id IN (`+marks(len(objects))+`)
-		AND seq > ? AND actor_id IN (`+marks(len(actors))+`) AND type IN (?, ?)
+		AND seq > ? AND actor_id IN (`+marks(len(actors))+`) AND type || '' IN (?, ?)
 		UNION ALL SELECT ticket_id, author_id, created_seq, created_at FROM entry WHERE workspace_id = ? AND ticket_id IN (`+marks(len(tickets))+`)
 		AND created_seq > ? AND author_id IN (`+marks(len(actors))+`) AND type IN ('evidence', 'handoff')`, args...)
 	if err != nil {

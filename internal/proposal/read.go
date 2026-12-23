@@ -617,7 +617,7 @@ func viewOf(ctx context.Context, q store.Queryer, a *core.Actor, r *row, now int
 	}
 	if r.DecidedBy != "" {
 		var seq int64
-		err := q.QueryRowContext(ctx, `SELECT seq FROM event WHERE workspace_id = ? AND object_id = ? AND type IN (?, ?, ?)
+		err := q.QueryRowContext(ctx, `SELECT seq FROM event WHERE workspace_id = ? AND object_id = ? AND type || '' IN (?, ?, ?)
 			ORDER BY seq DESC LIMIT 1`, r.WS, r.ID, EventApproved, EventDenied, EventWithdrawn).Scan(&seq)
 		if err != nil && !store.IsNoRows(err) {
 			return api.ProposalView{}, err

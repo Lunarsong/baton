@@ -111,16 +111,18 @@ func Replies(ctx context.Context, q store.Queryer, human string, answer map[stri
 		// r is the review a finding names as its target, by the finding's
 		// author in the same write: only review.submit gives a finding a
 		// target, and it writes the review and its findings at one time.
+		// CROSS JOIN reads the person's tickets first, then each one's
+		// entries, on SQLite, which would walk the workspace's every entry.
 		rows, err := q.QueryContext(ctx, `SELECT e.id, e.ticket_id, k.key, t.number, t.title, e.type, e.body, COALESCE(e.fields, ''), e.created_at, e.created_seq,
 			COALESCE(a.handle, ''), e.author_id, COALESCE(x.author_id, ''),
 			COALESCE(r.id, ''), COALESCE(r.body, ''), COALESCE(r.fields, ''), COALESCE(r.created_seq, 0)
-			FROM entry e JOIN ticket t ON t.workspace_id = e.workspace_id AND t.id = e.ticket_id
+			FROM ticket t CROSS JOIN entry e
 			JOIN workspace k ON k.id = e.workspace_id
 			LEFT JOIN actor a ON a.id = e.author_id
 			LEFT JOIN entry x ON e.type = ? AND x.workspace_id = e.workspace_id AND x.id = e.target_entry_id
 			LEFT JOIN entry r ON e.type = ? AND r.workspace_id = e.workspace_id AND r.id = e.target_entry_id AND r.type = ?
 				AND r.author_id = e.author_id AND r.created_at = e.created_at
-			WHERE e.workspace_id = ? AND t.created_by = ? AND e.created_at >= ? AND e.state <> ?
+			WHERE t.workspace_id = ? AND e.workspace_id = t.workspace_id AND e.ticket_id = t.id AND t.created_by = ? AND e.created_at >= ? AND e.state <> ?
 			ORDER BY e.created_seq DESC`, api.EntryAnswer, api.EntryFinding, api.EntryReview, w, human, since, api.EntryWithdrawn)
 		if err != nil {
 			return nil, err

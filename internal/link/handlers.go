@@ -480,7 +480,7 @@ func view(ctx context.Context, q store.Queryer, ws int64, l *link, ticketID stri
 	}
 	if l.RemovedAt > 0 {
 		var seq int64
-		if err := q.QueryRowContext(ctx, `SELECT COALESCE(MAX(seq), 0) FROM event WHERE workspace_id = ? AND object_id = ? AND type = ?`,
+		if err := q.QueryRowContext(ctx, `SELECT COALESCE(MAX(seq), 0) FROM event WHERE workspace_id = ? AND object_id = ? AND type || '' = ?`,
 			ws, l.ID, EventRemoved).Scan(&seq); err != nil {
 			return v, err
 		}

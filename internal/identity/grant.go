@@ -1005,7 +1005,7 @@ func leftOf(ctx context.Context, q store.Queryer, all map[int64]workspace, g *gr
 	}
 	// The roles its member uses added to memberships it did not make, from
 	// their grant.used events, where they are still held.
-	urows, err := q.QueryContext(ctx, `SELECT payload FROM event WHERE workspace_id = 0 AND type = 'grant.used' AND object_id = ?
+	urows, err := q.QueryContext(ctx, `SELECT payload FROM event WHERE workspace_id = 0 AND type || '' = 'grant.used' AND object_id = ?
 		AND payload LIKE '%"roles_added":%' ORDER BY seq`, g.ID)
 	if err != nil {
 		return nil, err

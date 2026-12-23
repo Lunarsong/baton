@@ -74,7 +74,7 @@ func reparent(c *core.Cmd, dup, of *ticket.Ref, cycles bool) (int, error) {
 // under of and those since moved elsewhere.
 func moved(c *core.Cmd, of *ticket.Ref, mergedSeq, leftSeq int64) (under []string, elsewhere []string, err error) {
 	q := `SELECT CAST(t.number AS TEXT) FROM ticket t WHERE t.workspace_id = ? AND %s AND EXISTS (SELECT 1 FROM event e
-		WHERE e.workspace_id = t.workspace_id AND e.object_type = 'ticket' AND e.object_id = t.id AND e.type = ? AND e.seq > ? AND e.seq < ?)
+		WHERE e.workspace_id = t.workspace_id AND e.object_type = 'ticket' AND e.object_id = t.id AND e.type || '' = ? AND e.seq > ? AND e.seq < ?)
 		ORDER BY t.number`
 	if under, err = ids(c, fmt.Sprintf(q, "t.parent_id = ?"), c.WS, of.ID, ticket.EventUpdated, mergedSeq, leftSeq); err != nil {
 		return nil, nil, err

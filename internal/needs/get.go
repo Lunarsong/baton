@@ -180,6 +180,7 @@ func needsGet(ctx context.Context, c *core.ReadCmd, in *api.NeedsGetIn) (*api.Ne
 		var checks, fyis, members []api.CheckRow
 		elsewhere, answers := 0, 0
 		owedRead := false
+		acts := actsOnce(c.Actor, spaces, c.Now)
 		read := map[string]func(ctx context.Context, q store.Queryer) error{
 			partOwed: func(ctx context.Context, q store.Queryer) (err error) {
 				if rows, err = owedRows(ctx, q, p, api.OwedDirBy, c.Now); err != nil {
@@ -226,7 +227,7 @@ func needsGet(ctx context.Context, c *core.ReadCmd, in *api.NeedsGetIn) (*api.Ne
 				if err != nil {
 					return errorf("needs.get: check", err)
 				}
-				checks, fyis, elsewhere, err = checkRows(ctx, q, c, spaces, words, true, answer)
+				checks, fyis, elsewhere, err = checkRows(ctx, q, c, spaces, words, true, answer, acts)
 				if err != nil || c.Actor.Kind != core.KindHuman {
 					return errorf("needs.get: check", err)
 				}
@@ -279,7 +280,7 @@ func needsGet(ctx context.Context, c *core.ReadCmd, in *api.NeedsGetIn) (*api.Ne
 		var finished []api.FinishedRow
 		if c.Actor.Kind == core.KindHuman {
 			ok, err := c.Part(ctx, q, func(ctx context.Context, q store.Queryer) (err error) {
-				finished, err = finishedRows(ctx, q, c.Actor, spaces, c.Now)
+				finished, err = finishedRows(ctx, q, c.Actor, spaces, c.Now, acts)
 				return err
 			})
 			if err != nil {
@@ -766,8 +767,9 @@ func answering(ctx context.Context, q store.Queryer, c *core.ReadCmd, p api.Part
 // agent's are its own Not moved tickets (ticket.BehindRows) and its FYI's
 // document comments that mention it (Mentions). A person's FYI replies
 // and entry mentions leave out the questions in answer, those their
-// Answer lists (BAT-212, BAT-228).
-func checkRows(ctx context.Context, q store.Queryer, c *core.ReadCmd, spaces []space, words, cursor bool, answer map[string]bool) (checks, fyis []api.CheckRow, elsewhere int, err error) {
+// Answer lists (BAT-212, BAT-228). acted reads the acts coordinators did
+// for them in those days.
+func checkRows(ctx context.Context, q store.Queryer, c *core.ReadCmd, spaces []space, words, cursor bool, answer map[string]bool, acted actsRead) (checks, fyis []api.CheckRow, elsewhere int, err error) {
 	human := c.Actor.ID
 	since := api.CheckCursor{At: c.Now - checkDays.Milliseconds()}
 	mine := map[string]bool{}
@@ -900,7 +902,7 @@ func checkRows(ctx context.Context, q store.Queryer, c *core.ReadCmd, spaces []s
 	// once (the 02 Dec ruling): its answer's agent_answer row, by the same
 	// event, gives way to the act's row in Finished (BAT-D54 C), dismissed
 	// there or not.
-	acts, err := actsFor(ctx, q, c.Actor, spaces, since.At)
+	acts, err := acted(ctx, q)
 	if err != nil {
 		return nil, nil, 0, err
 	}

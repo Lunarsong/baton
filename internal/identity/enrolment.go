@@ -1261,7 +1261,7 @@ func (s *svc) requestView(ctx context.Context, q store.Queryer, all map[int64]wo
 		var seq, at int64
 		var actor string
 		err := q.QueryRowContext(ctx, `SELECT seq, at, actor FROM event WHERE workspace_id = 0 AND object_id = ?
-			AND type IN ('enrolment.approved', 'enrolment.denied') ORDER BY seq DESC LIMIT 1`, rq.ID).Scan(&seq, &at, &actor)
+			AND type || '' IN ('enrolment.approved', 'enrolment.denied') ORDER BY seq DESC LIMIT 1`, rq.ID).Scan(&seq, &at, &actor)
 		switch {
 		case err == nil:
 			var a api.Actor

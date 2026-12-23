@@ -3,6 +3,7 @@ package ticket
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"sort"
 	"time"
@@ -365,19 +366,20 @@ func workingUnmoved(ctx context.Context, q store.Queryer, ws int64, cfg *workflo
 	if cond == "" {
 		return nil, nil
 	}
-	cond += " AND NOT " + waitsOnPerson
 	marks := map[string]BehindMark{}
-	// CROSS JOIN reads the tickets first, and each one's entries since it entered its state by entry_ticket_seq, on
-	// SQLite, which has no statistics and would walk the workspace's every entry; PostgreSQL reads it as a join.
-	if err := newest(ctx, q, marks, `SELECT e.ticket_id, e.created_seq, e.created_at, e.author_id FROM ticket t CROSS JOIN entry e
-		WHERE e.workspace_id = t.workspace_id AND e.ticket_id = t.id
-		AND `+cond+` AND `+heldSince("e.author_id")+` AND e.author_kind = 'agent' AND e.type NOT IN ('question', 'answer', 'decision')
-		AND e.created_seq > t.state_entered_seq`, args...); err != nil {
-		return nil, err
-	}
-	err := newest(ctx, q, marks, `SELECT m.ticket_id, m.edited_seq, m.edited_at, m.edited_by FROM summary m
-		JOIN ticket t ON t.workspace_id = m.workspace_id AND t.id = m.ticket_id JOIN actor a ON a.id = m.edited_by
-		WHERE `+cond+` AND `+heldSince("m.edited_by")+` AND a.kind = 'agent' AND m.edited_seq > t.state_entered_seq`, args...)
+	// The tickets first, each one's holders since it entered its state, then each holder's newest entry since, walked
+	// back from the newest by entry_ticket_seq, and its summary edit: a ticket has few claims and many entries. CROSS
+	// JOIN keeps that order on SQLite, which has no statistics; PostgreSQL reads it as a join.
+	err := newest(ctx, q, marks, `WITH h AS MATERIALIZED (SELECT DISTINCT t.workspace_id AS ws, t.id AS id, t.state_entered_seq AS since, c.actor_id AS holder
+			FROM ticket t CROSS JOIN claim c LEFT JOIN session s ON s.id = c.session_id
+			WHERE c.workspace_id = t.workspace_id AND c.ticket_id = t.id AND `+cond+` AND NOT `+waitsOnPerson+` AND `+heldSince+`)
+		SELECT e.ticket_id, e.created_seq, e.created_at, e.author_id FROM h CROSS JOIN entry e
+			WHERE e.workspace_id = h.ws AND e.ticket_id = h.id AND e.author_id = h.holder AND e.created_seq = (SELECT x.created_seq FROM entry x
+				WHERE x.workspace_id = h.ws AND x.ticket_id = h.id AND x.created_seq > h.since AND x.author_id = h.holder
+				AND x.author_kind = 'agent' AND x.type NOT IN ('question', 'answer', 'decision') ORDER BY x.created_seq DESC LIMIT 1)
+		UNION ALL SELECT m.ticket_id, m.edited_seq, m.edited_at, m.edited_by FROM h CROSS JOIN summary m CROSS JOIN actor a
+			WHERE m.workspace_id = h.ws AND m.ticket_id = h.id AND m.edited_by = h.holder AND m.edited_seq > h.since
+			AND a.id = m.edited_by AND a.kind = 'agent'`, args...)
 	return marks, err
 }
 
@@ -391,7 +393,7 @@ const waitsOnPerson = `(EXISTS (SELECT 1 FROM decision_about da JOIN decision d 
 		WHERE qn.workspace_id = t.workspace_id AND qn.ticket_id = t.id AND qn.type = 'question' AND qn.state = 'open'
 		AND (qn.addressee = 'any_human' OR qn.addressee LIKE 'role:%' OR qa.kind = 'human')))`
 
-// heldSince is when the actor in column col held a claim on ticket t at any
+// heldSince is when claim c on ticket t, of session s, was held at any
 // moment since t entered its state (R386): taken before the entry and held
 // into it, or taken after it, live now or ended since. By the clock, its
 // lease and its session outlived the entry and nothing but them ended it
@@ -405,17 +407,13 @@ const waitsOnPerson = `(EXISTS (SELECT 1 FROM decision_about da JOIN decision d 
 // the takeovers by their type would walk every takeover since it, so their
 // type is compared joined to an empty string, which keeps it off
 // event_type.
-func heldSince(col string) string {
-	return `EXISTS (SELECT 1 FROM claim c LEFT JOIN session s ON s.id = c.session_id
-		WHERE c.workspace_id = t.workspace_id AND c.ticket_id = t.id AND c.actor_id = ` + col + `
-		AND ((c.state IN ('active', 'expired', 'revoked') AND c.expires_at > t.state_entered_at
-				AND s.expires_at > t.state_entered_at AND (s.ended_at IS NULL OR s.ended_at > t.state_entered_at))
-			OR EXISTS (SELECT 1 FROM event v WHERE v.workspace_id = c.workspace_id AND v.object_id = c.id AND v.seq > t.state_entered_seq
-				AND v.type IN ('claim.taken', 'claim.taken_over', 'claim.renewed', 'claim.released', 'claim.broken'))
-			OR EXISTS (SELECT 1 FROM event v WHERE v.workspace_id = c.workspace_id AND v.seq > t.state_entered_seq
-				AND v.type || '' = 'claim.taken_over' AND v.object_id IN (SELECT n.id FROM claim n
-					WHERE n.workspace_id = c.workspace_id AND n.ticket_id = c.ticket_id AND n.replaces = c.id))))`
-}
+const heldSince = `((c.state IN ('active', 'expired', 'revoked') AND c.expires_at > t.state_entered_at
+		AND s.expires_at > t.state_entered_at AND (s.ended_at IS NULL OR s.ended_at > t.state_entered_at))
+	OR EXISTS (SELECT 1 FROM event v WHERE v.workspace_id = c.workspace_id AND v.object_id = c.id AND v.seq > t.state_entered_seq
+		AND v.type || '' IN ('claim.taken', 'claim.taken_over', 'claim.renewed', 'claim.released', 'claim.broken'))
+	OR EXISTS (SELECT 1 FROM event v WHERE v.workspace_id = c.workspace_id AND v.seq > t.state_entered_seq
+		AND v.type || '' = 'claim.taken_over' AND v.object_id IN (SELECT n.id FROM claim n
+			WHERE n.workspace_id = c.workspace_id AND n.ticket_id = c.ticket_id AND n.replaces = c.id)))`
 
 // itemsSettledUnmoved: a ticket that is not done or closed has items, none
 // of them open, and one was closed since it entered its state.
@@ -448,10 +446,11 @@ func handoffUnmoved(ctx context.Context, q store.Queryer, ws int64, cfg *workflo
 		untaken = ""
 	}
 	marks := map[string]BehindMark{}
-	// Tickets first, as workingUnmoved reads them (CROSS JOIN, for SQLite).
+	// Tickets first, as workingUnmoved reads them, then each one's
+	// hand-offs by entry_ticket_type_state (CROSS JOIN and +, for SQLite).
 	if err := newest(ctx, q, marks, `SELECT e.ticket_id, e.created_seq, e.created_at, e.author_id FROM ticket t CROSS JOIN entry e
 		WHERE e.workspace_id = t.workspace_id AND e.ticket_id = t.id
-		AND `+cond+` AND e.type = 'handoff' AND e.created_seq > t.state_entered_seq`+untaken, args...); err != nil {
+		AND `+cond+` AND e.type = 'handoff' AND +e.created_seq > t.state_entered_seq`+untaken, args...); err != nil {
 		return nil, err
 	}
 	for id, m := range marks {
@@ -460,6 +459,44 @@ func handoffUnmoved(ctx context.Context, q store.Queryer, ws int64, cfg *workflo
 		}
 	}
 	return marks, nil
+}
+
+// numbered is a ticket's number and state.
+type numbered struct {
+	number int64
+	state  string
+}
+
+// numbersOf reads the numbers and states of workspace ws's tickets ids, by
+// id, a few hundred to a statement.
+func numbersOf(ctx context.Context, q store.Queryer, ws int64, ids []string) (map[string]numbered, error) {
+	out := make(map[string]numbered, len(ids))
+	for some := range slices.Chunk(ids, 500) {
+		args := []any{ws}
+		for _, id := range some {
+			args = append(args, id)
+		}
+		rows, err := q.QueryContext(ctx, "SELECT id, number, state FROM ticket WHERE workspace_id = ? AND id IN ("+placeholders(len(some))+")", args...)
+		if err != nil {
+			return nil, err
+		}
+		for rows.Next() {
+			var id string
+			var t numbered
+			if err := rows.Scan(&id, &t.number, &t.state); err != nil {
+				rows.Close()
+				return nil, err
+			}
+			out[id] = t
+		}
+		if err := rows.Close(); err != nil {
+			return nil, err
+		}
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
 }
 
 // WorkedWords is working_unmoved in words, naming the agent and the state
@@ -519,6 +556,7 @@ func Check(ctx context.Context, q store.Queryer, human string, workspaces []int6
 		if err != nil {
 			return nil, err
 		}
+		var tickets map[string]numbered
 		for id, f := range flags {
 			// working_unheld is the agent's own to fix by a claim: it
 			// makes no row for its person (BAT-D50 B), nor does a said-done
@@ -562,11 +600,12 @@ func Check(ctx context.Context, q store.Queryer, human string, workspaces []int6
 			r := api.CheckRow{ID: fmt.Sprintf("e%d.%d", ws, m.Seq), At: at, Source: api.CheckBehind, Workspace: sp.Key,
 				Of: api.CheckOf{Ticket: id, Agent: m.Actor, Situation: code}}
 			if words {
-				var n int64
-				var state string
-				if err := q.QueryRowContext(ctx, "SELECT number, state FROM ticket WHERE workspace_id = ? AND id = ?", ws, id).Scan(&n, &state); err != nil {
-					return nil, err
+				if tickets == nil {
+					if tickets, err = numbersOf(ctx, q, ws, slices.Collect(maps.Keys(flags))); err != nil {
+						return nil, err
+					}
 				}
+				n, state := tickets[id].number, tickets[id].state
 				what, ok := behindWords[code]
 				if code == api.BehindWorking {
 					what = WorkedWords(handle, sp.Config.StateLabel(state))

@@ -122,3 +122,29 @@ func StreamHead(ctx context.Context, q Queryer, stream int64) (seq int64, hash s
 	}
 	return seq, hash, err
 }
+
+// SeqMargin is how far before a time SeqBefore starts to look, in
+// milliseconds. An event's time is never before the one its stream holds
+// before it (core's setNow), so none is needed for what this server wrote;
+// an hour keeps whole a history whose clock was set back by up to that much.
+const SeqMargin = 3600 * 1000
+
+var guardSeqMargin = guard.Declare("seq_margin",
+	"SeqBefore starts at the time it is given, so an event whose clock stepped back just before it may be left out")
+
+// SeqBefore is a sequence number of stream ws that every event of time at
+// or later comes after, 0 when that may be all of them, so that a read of
+// what happened since at starts near it: at has no index, and a workspace's
+// history grows without end. It searches the primary key by halves, in one
+// statement. The caller keeps its own condition on at.
+func SeqBefore(ctx context.Context, q Queryer, ws, at int64) (int64, error) {
+	if !guardSeqMargin.Off() {
+		at -= SeqMargin
+	}
+	var seq int64
+	err := q.QueryRowContext(ctx, `WITH RECURSIVE b (pos, step) AS (SELECT CAST(0 AS BIGINT), CAST(1099511627776 AS BIGINT)
+		UNION ALL SELECT CASE WHEN (SELECT v.at FROM event v WHERE v.workspace_id = ? AND v.seq >= b.pos + b.step ORDER BY v.seq LIMIT 1) < ?
+			THEN b.pos + b.step ELSE b.pos END, b.step / 2 FROM b WHERE b.step > 0)
+		SELECT MAX(pos) FROM b`, ws, at).Scan(&seq)
+	return seq, err
+}

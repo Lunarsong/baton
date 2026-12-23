@@ -24,3 +24,9 @@ fail postgres schema_known ./internal/store TestUnknownSchemaRefused
 # fit. PostgreSQL takes no copy, so the test opens SQLite alone, with no
 # engine subtests.
 fail none backup_first ./internal/store TestBackupBeforeMigrate
+
+# SeqBefore, where a read of what happened since a time starts in a stream,
+# looks from an hour before it, so a history whose clock stepped back by
+# less is read whole.
+fail sqlite seq_margin ./internal/store TestSeqBefore
+fail postgres seq_margin ./internal/store TestSeqBefore

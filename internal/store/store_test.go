@@ -363,3 +363,54 @@ func describe(t *testing.T, st *store.Store) map[string]*table {
 	}
 	return out
 }
+
+// TestSeqBefore: a read of what happened since a time may start after the
+// sequence number SeqBefore gives, in a stream with gaps and with times
+// that stepped back by less than SeqMargin: every event of that time or
+// later comes after it, and no event before that time less two margins
+// does, but what follows one that is not. An empty stream gives 0.
+func TestSeqBefore(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
+		st := testenv.Open(t, eng)
+		if seq, err := store.SeqBefore(ctx, st.R, 0, 1); err != nil || seq != 0 {
+			t.Fatalf("an empty stream: %d, %v; want 0", seq, err)
+		}
+		type ev struct{ seq, at int64 }
+		const minute = 60 * 1000
+		var evs []ev
+		tx, err := st.W.BeginTx(ctx, nil)
+		must(t, err)
+		for i := range int64(240) {
+			e := ev{seq: 1 + i*3, at: 1e12 + i*17*minute}
+			if i%7 == 3 {
+				e.at -= 55 * minute // the clock was set back, then put right
+			}
+			evs = append(evs, e)
+			must(t, store.InsertEvent(ctx, tx, &store.Event{WS: 0, Seq: e.seq, At: e.at, Actor: `{"handle":"system","kind":"system"}`,
+				ActorID: "system", ActorKind: "system", Type: "test.recorded", ObjectType: "test", ObjectID: "x",
+				TicketIDs: "[]", Payload: "{}", PayloadHash: "ph", Hash: fmt.Sprintf("h%d", e.seq), LintRulesetVersion: 1}))
+		}
+		must(t, tx.Commit())
+		for _, of := range evs {
+			for _, at := range []int64{of.at, of.at + 1} {
+				seq, err := store.SeqBefore(ctx, st.R, 0, at)
+				must(t, err)
+				floor := int64(0) // the last event that every one before it, and it, is older than two margins before at
+				for _, e := range evs {
+					if e.at >= at-2*store.SeqMargin {
+						break
+					}
+					floor = e.seq
+				}
+				if seq < floor {
+					t.Errorf("since %d: starts after %d; want %d or later, or the read walks what it need not", at, seq, floor)
+				}
+				for _, e := range evs {
+					if e.at >= at && e.seq <= seq {
+						t.Fatalf("since %d: starts after %d, which leaves out event %d of %d", at, seq, e.seq, e.at)
+					}
+				}
+			}
+		}
+	})
+}

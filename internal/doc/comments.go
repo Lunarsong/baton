@@ -299,7 +299,7 @@ func setAgent() core.Write[api.DocAgentSetIn, commentT, api.DocAck] {
 				// answer, at the event that named it.
 				var seq int64
 				err := c.Q.QueryRowContext(c.Ctx, `SELECT COALESCE(MAX(seq), 0) FROM event WHERE workspace_id = ? AND object_type = ?
-					AND object_id = ? AND type IN ('doc.created', 'doc.agent_set')`, c.WS, objectType, t.d.TicketID).Scan(&seq)
+					AND object_id = ? AND type || '' IN ('doc.created', 'doc.agent_set')`, c.WS, objectType, t.d.TicketID).Scan(&seq)
 				return &api.DocAck{Doc: t.d.Key, Version: t.d.Current, EventSeq: seq}, err
 			}
 			var version int64

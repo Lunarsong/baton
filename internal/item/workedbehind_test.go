@@ -233,3 +233,39 @@ func (w *world) wantNotWorking(key string) {
 		w.t.Fatalf("%s is flagged %+v; want no %s", key, b, api.BehindWorking)
 	}
 }
+
+// TestWorkingUnmovedNewestSinceEntry (R106, R386): what a ticket's holder
+// wrote before the ticket entered its state does not flag it, an entry nor
+// a summary edit; since then, the flag's change is the newest of the
+// holder's entries and its summary edit.
+func TestWorkingUnmovedNewestSinceEntry(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		key := w.ticket(w.lead, nil)
+		write := func() int64 {
+			t.Helper()
+			w.impl.Call("entry.append", apitest.P{"key": key}, body{"idempotency_key": w.key("note"), "type": "note", "body": "Drafted the wording."}).
+				WantStatus(t, http.StatusCreated)
+			return w.head(apitest.PA)
+		}
+		edit := func(next string) int64 {
+			t.Helper()
+			w.impl.Call("summary.update", apitest.P{"key": key}, body{"expected_version": w.count(`SELECT s.version FROM summary s
+				JOIN ticket t ON t.workspace_id = s.workspace_id AND t.id = s.ticket_id WHERE t.workspace_id = ? AND t.number = ?`, w.WS(apitest.PA), 1),
+				"next_step": next}).WantStatus(t, http.StatusOK)
+			return w.head(apitest.PA)
+		}
+		w.take(w.impl, key)
+		write()
+		edit("Word the receipt.")
+		w.walk(key, "ready")
+		w.wantNotWorking(key)
+		write()
+		if want := write(); w.wantWorking(key, api.BehindWorking).Since != want {
+			t.Fatalf("%s is behind since %d; want %d, its holder's newest entry", key, w.wantWorking(key, api.BehindWorking).Since, want)
+		}
+		if want := edit("Ask again."); w.wantWorking(key, api.BehindWorking).Since != want {
+			t.Fatalf("%s is behind since %d; want %d, its holder's summary edit", key, w.wantWorking(key, api.BehindWorking).Since, want)
+		}
+	})
+}

@@ -519,7 +519,7 @@ func (st *arcState) approvedOnce(id string) (bool, error) {
 	if once, ok := st.approved[id]; ok {
 		return once, nil
 	}
-	rows, err := st.q.QueryContext(st.ctx, "SELECT payload FROM event WHERE workspace_id = ? AND object_id = ? AND type = ?",
+	rows, err := st.q.QueryContext(st.ctx, "SELECT payload FROM event WHERE workspace_id = ? AND object_id = ? AND type || '' = ?",
 		st.ws, id, ticket.EventTransitioned)
 	if err != nil {
 		return false, err

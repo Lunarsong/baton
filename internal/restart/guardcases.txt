@@ -16,3 +16,8 @@ fail sqlite server_restarted ./internal/restart TestStopAndRestart
 fail postgres server_restarted ./internal/restart TestStopAndRestart
 fail sqlite clock_jumped ./internal/restart TestClockJumped
 fail postgres clock_jumped ./internal/restart TestClockJumped
+
+# A start runs server.restart again while the computer is too busy for it,
+# rather than fail or go on with the claims live before the stop expired.
+fail sqlite start_waits_busy ./internal/restart TestStartWaitsWhileBusy
+fail postgres start_waits_busy ./internal/restart TestStartWaitsWhileBusy
