@@ -2,13 +2,11 @@ package assign_test
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"testing"
 
 	"baton/internal/api"
 	"baton/internal/apitest"
-	"baton/internal/canon"
 	"baton/internal/similar"
 	"baton/internal/store"
 )
@@ -54,25 +52,10 @@ func (w *world) startersOnly(role string) {
 	})
 }
 
-// setConfig replaces PA's config, as config.change would: edit receives
-// the stored config as JSON and changes it in place.
+// setConfig changes PA's config (apitest.World.SetConfig).
 func (w *world) setConfig(edit func(cfg map[string]any)) {
 	w.t.Helper()
-	ctx := context.Background()
-	var raw string
-	if err := w.w.Store().R.QueryRowContext(ctx, "SELECT config FROM workspace WHERE key = ?", apitest.PA).Scan(&raw); err != nil {
-		w.t.Fatal(err)
-	}
-	var cfg map[string]any
-	if err := json.Unmarshal([]byte(raw), &cfg); err != nil {
-		w.t.Fatal(err)
-	}
-	edit(cfg)
-	b, err := canon.Marshal(cfg)
-	if err != nil {
-		w.t.Fatal(err)
-	}
-	w.exec("UPDATE workspace SET config = ?, config_version = config_version + 1 WHERE key = ?", string(b), apitest.PA)
+	w.w.SetConfig(apitest.PA, edit)
 }
 
 func (w *world) exec(q string, args ...any) {

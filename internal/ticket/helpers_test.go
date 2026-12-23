@@ -294,42 +294,10 @@ func splitKey(t testing.TB, key string) (string, int64) {
 	return key[:i], n
 }
 
-// setConfig replaces a workspace's config: edit receives the config as JSON
-// and changes it in place. In a world built through the real operations it
-// goes through config.change by lead, the workspace's admin on the web, at
-// the config_version config.get reads, so the config.changed events rebuild
-// it; otherwise the stored row is updated, as config.change would.
+// setConfig changes a workspace's config (apitest.World.SetConfig).
 func (w *world) setConfig(ws string, edit func(cfg map[string]any)) {
 	w.t.Helper()
-	if w.Real() {
-		var got struct {
-			ConfigVersion int64          `json:"config_version"`
-			Config        map[string]any `json:"config"`
-		}
-		w.lead.Call("config.get", apitest.P{"ws": ws}, nil).WantStatus(w.t, http.StatusOK).JSON(w.t, &got)
-		edit(got.Config)
-		w.lead.Call("config.change", apitest.P{"ws": ws}, body{"expected_version": got.ConfigVersion, "config": got.Config}).
-			WantStatus(w.t, http.StatusOK)
-		return
-	}
-	ctx := context.Background()
-	var raw string
-	if err := w.Store().R.QueryRowContext(ctx, "SELECT config FROM workspace WHERE key = ?", ws).Scan(&raw); err != nil {
-		w.t.Fatal(err)
-	}
-	var cfg map[string]any
-	if err := json.Unmarshal([]byte(raw), &cfg); err != nil {
-		w.t.Fatal(err)
-	}
-	edit(cfg)
-	b, err := canon.Marshal(cfg)
-	if err != nil {
-		w.t.Fatal(err)
-	}
-	if _, err := w.Store().W.ExecContext(ctx, "UPDATE workspace SET config = ?, config_version = config_version + 1 WHERE key = ?",
-		string(b), ws); err != nil {
-		w.t.Fatal(err)
-	}
+	w.SetConfig(ws, edit)
 }
 
 // edge returns the config's transition into to from from, for setConfig.

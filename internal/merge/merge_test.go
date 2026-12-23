@@ -1,8 +1,6 @@
 package merge_test
 
 import (
-	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -11,7 +9,6 @@ import (
 
 	"baton/internal/api"
 	"baton/internal/apitest"
-	"baton/internal/canon"
 	"baton/internal/problem"
 	"baton/internal/store"
 	"baton/internal/testenv"
@@ -81,26 +78,10 @@ func (w *world) waits(key, state string) []api.WaitRow {
 	return out.Waits
 }
 
-// setConfig edits PA's config in place.
+// setConfig changes PA's config (apitest.World.SetConfig).
 func (w *world) setConfig(edit func(cfg map[string]any)) {
 	w.t.Helper()
-	ctx := context.Background()
-	var raw string
-	if err := w.Store().R.QueryRowContext(ctx, "SELECT config FROM workspace WHERE key = ?", apitest.PA).Scan(&raw); err != nil {
-		w.t.Fatal(err)
-	}
-	var cfg map[string]any
-	if err := json.Unmarshal([]byte(raw), &cfg); err != nil {
-		w.t.Fatal(err)
-	}
-	edit(cfg)
-	b, err := canon.Marshal(cfg)
-	if err != nil {
-		w.t.Fatal(err)
-	}
-	if _, err := w.Store().W.ExecContext(ctx, "UPDATE workspace SET config = ?, config_version = config_version + 1 WHERE key = ?", string(b), apitest.PA); err != nil {
-		w.t.Fatal(err)
-	}
+	w.SetConfig(apitest.PA, edit)
 }
 
 func (w *world) agentsMayMerge() {

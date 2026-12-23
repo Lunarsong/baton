@@ -2,7 +2,6 @@ package link_test
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -10,7 +9,6 @@ import (
 
 	"baton/internal/api"
 	"baton/internal/apitest"
-	"baton/internal/canon"
 	"baton/internal/store"
 )
 
@@ -159,27 +157,10 @@ func (w *world) getWait(key, id string) api.WaitView {
 	return out.Wait
 }
 
-// setConfig edits a workspace's config in place, as an admin's change
-// would leave it.
+// setConfig changes a workspace's config (apitest.World.SetConfig).
 func (w *world) setConfig(ws string, edit func(cfg map[string]any)) {
 	w.t.Helper()
-	ctx := context.Background()
-	var raw string
-	if err := w.Store().R.QueryRowContext(ctx, "SELECT config FROM workspace WHERE key = ?", ws).Scan(&raw); err != nil {
-		w.t.Fatal(err)
-	}
-	var cfg map[string]any
-	if err := json.Unmarshal([]byte(raw), &cfg); err != nil {
-		w.t.Fatal(err)
-	}
-	edit(cfg)
-	b, err := canon.Marshal(cfg)
-	if err != nil {
-		w.t.Fatal(err)
-	}
-	if _, err := w.Store().W.ExecContext(ctx, "UPDATE workspace SET config = ?, config_version = config_version + 1 WHERE key = ?", string(b), ws); err != nil {
-		w.t.Fatal(err)
-	}
+	w.SetConfig(ws, edit)
 }
 
 // edgeOf returns the config's transition into to from from.

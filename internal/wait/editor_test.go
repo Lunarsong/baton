@@ -208,7 +208,7 @@ func TestTicketStateKnown(t *testing.T) {
 		w := newWorld(t, engine)
 		a := w.ticket(w.impl, nil)
 		w.walk(a, "in-progress")
-		w.setConfig(apitest.PA, func(cfg map[string]any) {
+		w.StoreConfig(apitest.PA, func(cfg map[string]any) {
 			wf := cfg["workflow"].(map[string]any)
 			for _, x := range wf["states"].([]any) {
 				if s := x.(map[string]any); s["name"] == "in-progress" {
