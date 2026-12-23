@@ -55,6 +55,12 @@ describe('call (ui_unauth_redirect)', () => {
     expect((err as ApiError).code).toBe('unauthenticated')
     expect(called).toBe(false)
   })
+  it('says in plain words that a form changed after a lost reply was not sent, as its first try was saved', async () => {
+    const { client } = recorder(422, { status: 422, code: 'idempotency_key_reused', detail: 'This key was used for ticket.create on PA with a different request (event 41).', fix: 'Use a new key for a new request, or resend the original request to get its result.', retryable: false })
+    const err = (await call(() => client.POST('/v1/auth/login', { body: { handle: 'lead', password: 'x' } })).catch((e) => e)) as ApiError
+    expect(err.problem).toMatchObject({ code: 'idempotency_key_reused', detail: 'Your earlier try was saved after all, so this changed one was not sent.' })
+    expect(err.problem.fix).toBe('Look at what was saved first; send this again only if you still want it too.')
+  })
   it('returns the data of a success', async () => {
     const { client } = recorder(200, { workspaces: [{ key: 'PA', name: 'Project A', open_tickets: 6 }] })
     const data = await call(() => client.GET('/v1/workspaces'))

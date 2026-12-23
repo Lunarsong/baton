@@ -183,6 +183,15 @@ export function busyProblem(p: ProblemDoc, tries: number): ProblemDoc {
   }
 }
 
+/**
+ * A form changed after a try whose reply was lost, sent under that try's
+ * key: the server refuses the key only once the first try is stored, so that
+ * is what the person is told, in place of the key's own words.
+ */
+function savedBefore(p: ProblemDoc): ProblemDoc {
+  return { ...p, detail: 'Your earlier try was saved after all, so this changed one was not sent.', fix: 'Look at what was saved first; send this again only if you still want it too.' }
+}
+
 /** Waits ms, or throws an AbortError when signal ends first. */
 function pause(ms: number, signal: AbortSignal | undefined): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -226,6 +235,7 @@ export async function call<R extends Result>(
   if (r.response.ok) return r.data as NonNullable<R['data']>
   let p = toProblem(r.error, r.response)
   if (tries > 0 && p.code === 'busy') p = busyProblem(p, tries)
+  if (p.code === 'idempotency_key_reused') p = savedBefore(p)
   if (p.status === 401 && !opts.allow401 && !unauthRedirect.off()) onUnauthenticated(p)
   for (const h of refusalHandlers) h(p)
   throw new ApiError(p)
