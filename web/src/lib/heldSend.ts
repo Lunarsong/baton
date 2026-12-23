@@ -242,8 +242,9 @@ export function thisSession(): () => boolean {
   return () => mine === over
 }
 
-/** Runs a held request; one that lost its reply with its page is asked again when the page is back. */
+/** Runs a held request; one that lost its reply with its page is asked again when the page is back, in the session it was sent in alone. */
 export async function sendHeld<R>(send: () => Promise<R>): Promise<R> {
+  const still = thisSession()
   let hid = gone
   const note = () => {
     hid = true
@@ -254,6 +255,7 @@ export async function sendHeld<R>(send: () => Promise<R>): Promise<R> {
   } catch (e) {
     if (!hid || !(e instanceof ApiError && e.problem.code === 'network') || askAgain.off()) throw e
     if (gone) await new Promise<void>((r) => void waiting.add(r))
+    if (!still()) throw e
     return await send()
   } finally {
     window.removeEventListener('pagehide', note)
