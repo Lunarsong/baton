@@ -29,6 +29,22 @@ if (typeof window !== 'undefined') {
   })
 }
 
+// The Sends that wait or have no reply yet, each sent at once when called.
+const unsent = new Set<() => Promise<unknown> | undefined>()
+
+/** Tells sign-out of a Send that waits: go sends it at once and gives its reply. The function returned forgets it. */
+export function holding(go: () => Promise<unknown> | undefined): () => void {
+  unsent.add(go)
+  return () => void unsent.delete(go)
+}
+
+/** Sends all that waits while there is a session to send it in, and waits for the replies, five seconds at most. */
+export async function sendAllHeld(): Promise<void> {
+  if (unsent.size === 0) return
+  await Promise.race([Promise.allSettled([...unsent].map((go) => go())), new Promise((r) => setTimeout(r, 5_000))])
+  unsent.clear()
+}
+
 /** Runs a held request; one that lost its reply with its page is asked again when the page is back. */
 export async function sendHeld<R>(send: () => Promise<R>): Promise<R> {
   let hid = gone

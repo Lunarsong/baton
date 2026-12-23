@@ -11,7 +11,7 @@ import { ApiError } from '../../api/client'
 import { Undo } from '../../icons'
 import { PendingSend, sendingText, undoWindowMs } from '../../lib/decisions'
 import { guard } from '../../lib/guard'
-import { keeps } from '../../lib/heldSend'
+import { holding, keeps } from '../../lib/heldSend'
 import { saveModifier } from '../../lib/keys'
 import { problemText } from '../../lib/problem'
 import { useShortcuts } from '../../lib/shortcuts'
@@ -41,11 +41,13 @@ interface Going {
   p: PendingSend
   held?: Held
   at: string
-  /** Its page was left. */
+  /** Its page was left, or the person signs out. */
   left: boolean
   /** Its card has gone, the page and its line staying: nothing but a toast can say what became of it. */
   gone: boolean
   hide: () => void
+  forget: () => void
+  done?: Promise<unknown>
 }
 
 /**
@@ -54,6 +56,7 @@ interface Going {
  * in the app, where a toast then says what became of it. One that does not
  * runs from the timer even if its page has gone, and closing the tab while
  * it waits asks first, as it does for one too large to outlive its page.
+ * Sign-out sends either at once, before the session ends.
  */
 export function useUndoSend() {
   const [pending, setPending] = useState<PendingSend | null>(null)
@@ -85,11 +88,12 @@ export function useUndoSend() {
         ref.current = null
         setPending(null)
         window.removeEventListener('pagehide', g.hide)
-        const done = Promise.resolve(send())
+        g.done = Promise.resolve(send())
         const over = () => {
+          g.forget()
           if (going.current === g) going.current = null
         }
-        done.then(
+        g.done.then(
           (said) => {
             over()
             if (held && (g.left || (g.gone && window.location.pathname !== g.at))) toast(typeof said === 'string' ? said : `Sent: ${held.what}.`, typeof said === 'string' ? 'info' : 'success')
@@ -112,6 +116,11 @@ export function useUndoSend() {
         hide: () => {
           if (held && !holdPageHide.off()) p.sendNow()
         },
+        forget: holding(() => {
+          g.left = true
+          p.sendNow()
+          return g.done
+        }),
       }
       window.addEventListener('pagehide', g.hide)
       going.current = g
@@ -126,7 +135,10 @@ export function useUndoSend() {
   const undo = useCallback((): boolean => {
     const p = ref.current
     if (!p?.undo()) return false
-    if (going.current) window.removeEventListener('pagehide', going.current.hide)
+    if (going.current) {
+      window.removeEventListener('pagehide', going.current.hide)
+      going.current.forget()
+    }
     ref.current = null
     going.current = null
     setPending(null)

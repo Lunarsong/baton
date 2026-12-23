@@ -143,7 +143,7 @@ export function RequestFlow({ view, setView, draft, setDraft, after, setAfter, n
     undo.start(() => {
       setBusy(true)
       const go = choice === 'approve' ? approveRequest(view.id, body, key).then((r) => setAfter({ kind: 'approved', at: Date.now(), connection: r.connection.id })) : denyRequest(view.id, reason, key).then(() => setAfter({ kind: 'denied', reason }))
-      go.then(() => getRequest(view.id).then(setView, () => undefined))
+      return go.then(() => getRequest(view.id).then(setView, () => undefined))
         .catch((e) => {
           setSendError(e)
           // A request decided or moved meanwhile: read it again.
@@ -286,7 +286,7 @@ export function useProposalSend({ p, setP, draft, onActed, now, edit }: Omit<Pro
       // The diff on screen when Approve was pressed stays through the send:
       // the server sends none for an approved proposal (round 1, R1-29).
       const shown = p.diff
-      go.then(() => onActed())
+      return go.then(() => onActed())
         .then(() => getProposal(p.key, true).then((r) => setP(r.proposal.diff?.length || !shown?.length ? r.proposal : { ...r.proposal, diff: shown })))
         .catch((e) => {
           setError(e)

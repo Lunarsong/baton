@@ -398,7 +398,7 @@ function ApproveBatch({ items, now, onDone }: { items: ApproveItem[]; now: numbe
     setSummary('')
     undo.start(() => {
       setBusy(true)
-      void (async () => {
+      return (async () => {
         const results = new Map<string, Result>()
         for (const { c, idem } of go) {
           try {

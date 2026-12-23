@@ -8,6 +8,7 @@ import { useNavigate } from 'react-router'
 import { api, ApiError, call, setCSRFToken, setUnauthenticatedHandler, type ProblemDoc } from './api/client'
 import type { AuthSession, Membership, PersonView, SignedIn } from './api/types'
 import { clearCache } from './api/useApi'
+import { sendAllHeld } from './lib/heldSend'
 import { membershipsCut } from './lib/pages'
 import { applyLook } from './lib/look'
 import { setSingleKeys } from './lib/shortcuts'
@@ -125,6 +126,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     leaving.current = true
+    // An answer in its undo window was given in this session: it goes before the session does.
+    await sendAllHeld()
     try {
       await call(() => api.POST('/v1/auth/logout'), { allow401: true })
     } catch {
