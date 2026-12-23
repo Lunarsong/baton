@@ -8,7 +8,7 @@ import type { DecisionAnswerOut, DecisionView } from '../../api/types'
 import { invalidate } from '../../api/useApi'
 import { answerBody, draftProblem, draftUntouched, newDraft, outcomeOf, pickOption, sendBlocked, sendingWhat, setMode, type CardDraft, type CardMode, type Purpose } from '../../lib/decisions'
 import { pickIndex, type Action } from '../../lib/keys'
-import { heldDraft, keeps, sendHeld, tookDraft, type Hold } from '../../lib/heldSend'
+import { heldDraft, holdOf, keeps, sendHeld, tookDraft, type Hold } from '../../lib/heldSend'
 import { useIdemKey } from '../../lib/useSubmit'
 import type { CardState } from './DecisionCard'
 import { useUndoSend } from './SendBar'
@@ -43,16 +43,23 @@ export const backTo = (key: string) => ({ to: `/${/-D\d+$/.test(key) ? 'd' : 't'
 const keptOf = (key: string) => heldDraft<KeptCard>(answerId(key)) ?? heldDraft<KeptCard>(leaningId(key))
 
 /** How the decision stands against what was answered, when it has moved since: as a change marks an open card. */
-function movedMark(d: DecisionView, k: KeptCard): CardState['mark'] {
+export function movedMark(d: DecisionView, k: Pick<KeptCard, 'version' | 'state'>): CardState['mark'] {
   if (d.version === k.version) return undefined
   return d.state === k.state ? 'amended' : d.state === 'answered' ? 'answered' : 'closed'
 }
+
+/** Whether a draft has the words carried to its card. */
+const sentWith = (dr: CardDraft, comment: string) => dr.comment.includes(comment)
 
 /** The card as it opens: the words of a Send that still counts, or that was undone or refused away from it; else a fresh draft. */
 function opening(d: DecisionView | undefined, purpose: Purpose, comment: string): CardState {
   const k = d && keptOf(d.key)
   if (!d || !k) return { draft: { ...newDraft(d ?? {}, purpose), comment } }
-  return { draft: k.kept.draft, resumed: true, mark: movedMark(d, k.kept), outcome: k.error === undefined ? undefined : outcomeOf(problemDocOf(k.error)) }
+  // Words carried here join those, unless their Send counts still: it goes as it was pressed.
+  const kept = k.kept.draft
+  const joins = !sentWith(kept, comment) && !holdOf(answerId(d.key)) && !holdOf(leaningId(d.key))
+  const draft = joins ? { ...kept, comment: kept.comment ? `${kept.comment}\n\n${comment}` : comment } : kept
+  return { draft, resumed: true, mark: movedMark(d, k.kept), outcome: k.error === undefined ? undefined : outcomeOf(problemDocOf(k.error)) }
 }
 
 /** The mode of the draft a card will take up, so that its page opens it the way it was: an override, an answer to one's own question. */
@@ -100,7 +107,8 @@ export function useSingleCard(d: DecisionView | undefined, purpose: Purpose, onS
         const ack = h.reply as DecisionAnswerOut
         setState((s) => ({ ...s, ack, ackAt: Date.now(), outcome: undefined, sent: kept.draft }))
         // The card it was pressed on tells its host itself, shown or not.
-        if (h !== pressed.current) onSentRef.current?.(ack, kept.draft.comment)
+        // Words carried to it since were not in what was sent.
+        if (h !== pressed.current) onSentRef.current?.(ack, sentWith(kept.draft, comment) ? kept.draft.comment : '')
       },
       refused: (h) => {
         const kept = h.held.kept as KeptCard

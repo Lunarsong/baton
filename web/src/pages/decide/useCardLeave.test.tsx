@@ -34,14 +34,14 @@ let card: SingleCard | undefined
 const pass = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)))
 /** The decision's page, B picked with a comment on PA-D3 and Send pressed; show() goes to another decision, or to a page with none. */
 async function answered() {
-  function Page({ d }: { d: DecisionView }) {
-    card = useSingleCard(d, 'answer')
+  function Page({ d, comment, onSent }: { d: DecisionView; comment?: string; onSent?: (sent: string) => void }) {
+    card = useSingleCard(d, 'answer', onSent && ((_, sent) => onSent(sent)), comment)
     return null
   }
   const host = document.createElement('div')
   document.body.append(host)
   const root = createRoot(host)
-  const show = (d?: DecisionView) => act(async () => root.render(<MemoryRouter><ToastProvider>{d && <Page d={d} />}</ToastProvider></MemoryRouter>))
+  const show = (d?: DecisionView, comment?: string, onSent?: (sent: string) => void) => act(async () => root.render(<MemoryRouter><ToastProvider>{d && <Page d={d} comment={comment} onSent={onSent} />}</ToastProvider></MemoryRouter>))
   done = () => {
     act(() => root.unmount())
     host.remove()
@@ -126,4 +126,22 @@ it('no answer heard with its page gone: its card says so, and sent again it goes
   const keys = post.mock.calls.map((c) => (c[1] as { body: { idempotency_key: string } }).body.idempotency_key)
   expect(keys).toHaveLength(2)
   expect(new Set(keys).size).toBe(1)
+})
+
+it('words carried to its card from the ticket’s composer join those it was undone with', async () => {
+  const { show, undo } = await answered()
+  await show()
+  await undo()
+  await show(decision('PA-D3'), 'And the card number stays hidden.')
+  expect([card!.state.draft.option, card!.state.draft.comment]).toEqual(['B', 'As we said.\n\nAnd the card number stays hidden.'])
+})
+
+it('words carried to its card while it counts are not in what is sent, so the composer is not told they were', async () => {
+  const { show } = await answered()
+  const sent: string[] = []
+  await show()
+  await show(decision('PA-D3'), 'And the card number stays hidden.', (x) => sent.push(x))
+  expect([card!.waiting, card!.state.draft.comment]).toEqual([true, 'As we said.'])
+  await pass(10_000)
+  expect(sent).toEqual([''])
 })
