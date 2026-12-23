@@ -1,6 +1,7 @@
 // A row answered on the Dashboard waits out its undo window off the list
 // (R471, BAT-217). Its line with Undo stays on the screen as the next row
-// opens, that row's title with it wherever the two fit.
+// opens, that row's title with it wherever the two fit; the held row is out
+// of the counts, and a section it emptied out of sight, until Undo.
 import type { Locator, Page } from '@playwright/test'
 import { agentOn, want, type WebClient } from './support/api'
 import { raise } from './support/decision'
@@ -49,4 +50,21 @@ test('answered far down a long list, the Undo line is still on the screen', asyn
   await settled(page, keys[9])
   await shot(page, 'b1-far')
   expect(await seen(page.getByTestId('needs-sent'))).toBe(true)
+})
+
+test('a held row is in no count, and its section, left with none, is out of sight until Undo @webkit', async ({ leadPage: page, lead }) => {
+  const [, b] = await decisions(lead.web, 2)
+  await page.goto('/')
+  const decide = page.locator('[data-testid="needs-section"][data-section="decide"]')
+  const waiting = page.getByTestId('dash-tabs').getByRole('tab').first()
+  await expect(decide).toHaveAttribute('data-count', '1')
+  await expect(waiting).toContainText('2')
+  await answer(page, b)
+  await expect(decide).toBeHidden()
+  await expect(waiting).toContainText('1')
+  await shot(page, 'b2-held')
+  await page.getByTestId('needs-sent-undo').click()
+  await expect(decide).toBeVisible()
+  await expect(decide).toHaveAttribute('data-count', '1')
+  await expect(waiting).toContainText('2')
 })

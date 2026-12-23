@@ -68,17 +68,17 @@ export function useDashConfigs(ws: readonly string[]) {
 }
 
 /**
- * The Dashboard's tabs. Waiting on you carries the nav's one count, in the
- * waiting tone; Your tickets counts the not-done ones, quiet; Decisions has
+ * The Dashboard's tabs. Waiting on you carries the nav's one count, or
+ * waiting while a row of it is held (R471), in the waiting tone; Your tickets counts the not-done ones, quiet; Decisions has
  * no count, since what waits there is in Waiting on you's. On a phone the
  * words are short, so the row fits.
  */
-export function DashTabs({ current, ticketsOpen }: { current: DashView; ticketsOpen?: number }) {
+export function DashTabs({ current, ticketsOpen, waiting }: { current: DashView; ticketsOpen?: number; waiting?: number }) {
   const navigate = useNavigate()
   const phone = usePhone()
   const ws = new URLSearchParams(useLocation().search).get('ws')
   const counts = useNeedsCounts().data as { total?: number; finished?: number } | undefined
-  const total = counts?.total
+  const total = waiting ?? counts?.total
   const own = useYourTickets(ticketsOpen === undefined, false).data
   const open = ticketsOpen ?? own?.length
   return (
