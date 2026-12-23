@@ -29,15 +29,23 @@ export interface Held {
   what: string
   /** The request's body: a page that goes can send only a small one. */
   body: unknown
-  /** The page holds a line with its Undo, so only leaving the page is a leave, not its card going. */
-  line?: boolean
+  /**
+   * The page holds a line with its Undo, so only leaving the page is a
+   * leave, not its card going. Called when a Send whose card has gone is
+   * refused, a toast saying why, so that its row comes back.
+   */
+  line?: () => void
 }
 
 interface Going {
   p: PendingSend
   held?: Held
   at: string
+  /** Its page was left. */
   left: boolean
+  /** Its card has gone, the page and its line staying: nothing but a toast can say what became of it. */
+  gone: boolean
+  hide: () => void
 }
 
 /**
@@ -62,16 +70,11 @@ export function useUndoSend() {
     const warn = (e: BeforeUnloadEvent) => {
       e.preventDefault()
     }
-    const go = () => {
-      if (held && !holdPageHide.off()) pending.sendNow()
-    }
     const asks = !held || !keeps(held.body)
     if (asks) window.addEventListener('beforeunload', warn)
-    window.addEventListener('pagehide', go)
     return () => {
       clearInterval(t)
       window.removeEventListener('beforeunload', warn)
-      window.removeEventListener('pagehide', go)
     }
   }, [pending])
 
@@ -81,23 +84,36 @@ export function useUndoSend() {
       const p = new PendingSend(() => {
         ref.current = null
         setPending(null)
+        window.removeEventListener('pagehide', g.hide)
         const done = Promise.resolve(send())
-        if (!held) return
         const over = () => {
           if (going.current === g) going.current = null
         }
         done.then(
           (said) => {
             over()
-            if (g.left) toast(typeof said === 'string' ? said : `Sent: ${held.what}.`, typeof said === 'string' ? 'info' : 'success')
+            if (held && (g.left || (g.gone && window.location.pathname !== g.at))) toast(typeof said === 'string' ? said : `Sent: ${held.what}.`, typeof said === 'string' ? 'info' : 'success')
           },
           (e: unknown) => {
             over()
-            if (g.left) toast(`${mayHaveStored(e) ? `${held.what}:` : `Not sent: ${held.what}.`} ${e instanceof ApiError ? problemText(e.problem) : String(e)}`, 'error')
+            if (!held || !(g.left || g.gone)) return
+            if (!g.left) held.line?.()
+            toast(`${mayHaveStored(e) ? `${held.what}:` : `Not sent: ${held.what}.`} ${e instanceof ApiError ? problemText(e.problem) : String(e)}`, 'error')
           },
         )
       }, undoWindowMs())
-      const g: Going = { p, held, at: window.location.pathname, left: false }
+      const g: Going = {
+        p,
+        held,
+        at: window.location.pathname,
+        left: false,
+        gone: false,
+        // From the Send itself, not its card: the card may go before the page does.
+        hide: () => {
+          if (held && !holdPageHide.off()) p.sendNow()
+        },
+      }
+      window.addEventListener('pagehide', g.hide)
       going.current = g
       ref.current = p
       setNow(Date.now())
@@ -110,6 +126,7 @@ export function useUndoSend() {
   const undo = useCallback((): boolean => {
     const p = ref.current
     if (!p?.undo()) return false
+    if (going.current) window.removeEventListener('pagehide', going.current.hide)
     ref.current = null
     going.current = null
     setPending(null)
@@ -123,7 +140,10 @@ export function useUndoSend() {
   const leave = useCallback(() => {
     const g = going.current
     if (!g?.held || holdLeave.off()) return
-    if (g.held.line && window.location.pathname === g.at) return
+    if (g.held.line && window.location.pathname === g.at) {
+      g.gone = true
+      return
+    }
     g.left = true
     g.p.sendNow()
   }, [])

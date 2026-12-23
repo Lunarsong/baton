@@ -6,7 +6,7 @@
 // send through it.
 import { useEffect, useRef } from 'react'
 import { sentWords } from '../../lib/needsOpen'
-import { useInPlace } from './inPlace'
+import { rowSel, useInPlace } from './inPlace'
 
 export interface HeldRow {
   id: string
@@ -21,9 +21,19 @@ export interface HeldRow {
   failed: unknown
 }
 
+/** What a refused Send does: its line goes, and its row, if the list still has it, comes back open. */
+export function useRowBack(id: string): () => void {
+  const ip = useInPlace()
+  return () => {
+    ip?.drop(id)
+    if (document.querySelector(rowSel(id))) ip?.back(id)
+  }
+}
+
 /** Runs the row's Sent line; the function returned says it was stored. */
 export function useHeldRow({ id, what, key, chose, waiting, msLeft, undo, failed }: HeldRow): () => void {
   const ip = useInPlace()
+  const comeBack = useRowBack(id)
   const was = useRef({ waiting: false, undone: false, chose: '' })
   const leaving = !!ip?.leaving.has(id)
   // Undo in the window: nothing was sent, and the row comes back open.
@@ -49,8 +59,7 @@ export function useHeldRow({ id, what, key, chose, waiting, msLeft, undo, failed
   // Failed: the row comes back, its card saying what happened.
   useEffect(() => {
     if (!leaving || failed === undefined) return
-    ip?.drop(id)
-    ip?.back(id)
+    comeBack()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [failed])
 

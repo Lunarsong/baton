@@ -48,9 +48,9 @@ export interface SingleCard {
  * from the ticket's composer or a note (R209, BAT-48). onSent hears the
  * stored answer and the comment it was sent with. line says the page holds
  * the Send's own line with its Undo (the Dashboard's), so the card may go
- * while it waits.
+ * while it waits; refused then, line brings the row back.
  */
-export function useSingleCard(d: DecisionView | undefined, purpose: Purpose, onSent?: (ack: DecisionAnswerOut, comment: string) => void, comment = '', line = false): SingleCard {
+export function useSingleCard(d: DecisionView | undefined, purpose: Purpose, onSent?: (ack: DecisionAnswerOut, comment: string) => void, comment = '', line?: () => void): SingleCard {
   const [state, setState] = useState<CardState>(() => ({ draft: { ...newDraft(d ?? {}, purpose), comment } }))
   const [busy, setBusy] = useState(false)
   const undoSend = useUndoSend()

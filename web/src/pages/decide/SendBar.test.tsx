@@ -198,12 +198,12 @@ describe('a held Send whose page is left (BAT-217; ui_hold_pagehide, ui_hold_lea
 
   it('a card that goes while its page still shows the Undo waits; leaving that page sends it', () => {
     const here = window.location.pathname
-    const h = hold({ ...small, line: true })
+    const h = hold({ ...small, line: () => {} })
     h.gone()
     expect(h.sent.n).toBe(0)
     act(() => void vi.advanceTimersByTime(10_000))
     expect(h.sent.n).toBe(1)
-    const away = hold({ ...small, line: true })
+    const away = hold({ ...small, line: () => {} })
     window.history.pushState(null, '', '/t/PA-1')
     away.gone()
     expect(away.sent.n).toBe(1)

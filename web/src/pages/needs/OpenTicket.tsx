@@ -22,7 +22,7 @@ import { useUndoSend } from '../decide/SendBar'
 import { ApprovalCall, type LeanHold } from '../ticket/ApprovalCall'
 import { InlineComposer, useQuestionsToMe } from '../ticket/Composer'
 import { SummaryPanel } from '../ticket/SummaryPanel'
-import { useHeldRow } from './heldRow'
+import { useHeldRow, useRowBack } from './heldRow'
 import { useHoldList, useInPlace, useOpenReady } from './inPlace'
 import { moveQuestion } from './rows'
 import s from './Needs.module.css'
@@ -91,6 +91,7 @@ export function OpenTicket({ id, ticket: key, ws, question, approve }: { id: str
   // A leaning on the approval waits out the undo window with its row off the
   // list, as one on a decision does (R471).
   const held = useUndoSend()
+  const comeBack = useRowBack(id)
   const [chose, setChose] = useState('')
   const [failed, setFailed] = useState<unknown>()
   const stored = useHeldRow({ id, what: 'leaning', key, chose, waiting: held.waiting, msLeft: held.msLeft, undo: held.undo, failed })
@@ -106,7 +107,7 @@ export function OpenTicket({ id, ticket: key, ws, question, approve }: { id: str
           setFailed(e)
           throw e
         },
-        { what: `your leaning on ${key}, ${words}`, body, line: true },
+        { what: `your leaning on ${key}, ${words}`, body, line: comeBack },
       )
     },
   }

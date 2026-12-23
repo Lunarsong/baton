@@ -63,7 +63,8 @@ export const InPlaceContext = createContext<InPlace | undefined>(undefined)
 export const useInPlace = () => useContext(InPlaceContext)
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex="0"]'
-const sel = (id: string) => `[data-open-id="${id.replace(/["\\]/g, '\\$&')}"]`
+/** The row of an item that opens in place. */
+export const rowSel = (id: string) => `[data-open-id="${id.replace(/["\\]/g, '\\$&')}"]`
 
 /** The rows that open in place, in the page's order, leaving ones left out. */
 function orderOf(list: HTMLElement | null): string[] {
@@ -98,7 +99,7 @@ export function useInPlaceHost(list: RefObject<HTMLElement | null>): { ctx: InPl
   const wants = useRef<string | undefined>(undefined)
   const wantsFrom = useRef<Element | null>(null)
 
-  const titleOf = useCallback((id: string) => list.current?.querySelector<HTMLElement>(`${sel(id)} [data-open-title]`) ?? null, [list])
+  const titleOf = useCallback((id: string) => list.current?.querySelector<HTMLElement>(`${rowSel(id)} [data-open-title]`) ?? null, [list])
   const openRow = useCallback(
     (id: string | undefined) => {
       wants.current = id
@@ -138,7 +139,7 @@ export function useInPlaceHost(list: RefObject<HTMLElement | null>): { ctx: InPl
   )
   // A sent row the list has dropped is forgotten, so the row shows if the list brings it back.
   const kept = useCallback(
-    (ids: ReadonlySet<string>) => new Set([...ids].filter((x) => list.current?.querySelector(sel(x)))),
+    (ids: ReadonlySet<string>) => new Set([...ids].filter((x) => list.current?.querySelector(rowSel(x)))),
     [list],
   )
   const ctx = useMemo<InPlace>(

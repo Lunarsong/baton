@@ -25,7 +25,7 @@ import { DecisionCard, LeanBar, useLeaning } from '../decide/DecisionCard'
 import { useDelegates, useViewer } from '../decide/live'
 import { SendBar, useUndoSend } from '../decide/SendBar'
 import { cardKey, useSingleCard } from '../decide/useCard'
-import { useHeldRow } from './heldRow'
+import { useHeldRow, useRowBack } from './heldRow'
 import { useDrafted, useInPlace, useOpenReady } from './inPlace'
 
 export function OpenDecision({ id, decisionKey: key }: { id: string; decisionKey: string }) {
@@ -44,7 +44,8 @@ export function OpenDecision({ id, decisionKey: key }: { id: string; decisionKey
   // Stored: the line says Sent from the send itself, so it is said even
   // when the list has dropped the row by then.
   const stored = useRef(() => {})
-  const card = useSingleCard(d, purpose, () => stored.current(), '', true)
+  const comeBack = useRowBack(id)
+  const card = useSingleCard(d, purpose, () => stored.current(), '', comeBack)
   const reread = async () => {
     invalidate(decisionKeys.of(key))
     await got.reload()
@@ -92,7 +93,7 @@ export function OpenDecision({ id, decisionKey: key }: { id: string; decisionKey
           const failed = await lean.send()
           if (failed) throw failed
         },
-        { what: `your leaning on ${key}, ${chose}`, body: leanBody(dr), line: true },
+        { what: `your leaning on ${key}, ${chose}`, body: leanBody(dr), line: comeBack },
       )
     },
   }
