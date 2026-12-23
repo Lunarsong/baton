@@ -450,8 +450,13 @@ export function saveWords(t: Tally): string {
   return fix > 0 ? `${plural(t.changes, 'change')}, ${fix} to fix first` : `${plural(t.changes, 'change')} on ${plural(t.connections, 'connection')}`
 }
 
+/** A refusal's words as a sentence: ended with a full stop unless they end themselves. */
+export function sentence(words: string): string {
+  return words.replace(/([^.?!…])$/, '$1.')
+}
+
 /** D29: a refused connection's words; why is undefined when it changed meanwhile. signs are its pending changes ("+ attach"). */
 export function conflictWords(why: string | undefined, signs: string): string {
   if (conflictWordsOn.off()) return `Not changed: ${why ?? 'version_conflict'}.`
-  return `${why === undefined ? 'Changed since you read it: its row shows it as it is now.' : `Not changed: ${why}.`} Your change, ${signs}, is kept.`
+  return `${why === undefined ? 'Changed since you read it: its row shows it as it is now.' : `Not changed: ${sentence(why)}`} Your change, ${signs}, is kept.`
 }

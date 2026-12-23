@@ -21,7 +21,7 @@ import { plural } from '../../lib/format'
 import { usePhone } from '../../lib/hooks'
 import {
   ARCS_LEVELS, GRID_SCOPES, LEVEL_CELL, LEVEL_HINTS, LEVEL_WORDS, SAVE_LIMIT, levelCellOf, scopeName, withLevel, type ArcsLevel, afterSave, andList, applyChoices, applyColumn, cellOf, choiceCount, choicesOff, claimRows, claimWords, columnState, conflictWords, conflicted, endsWords, giveOffer, givingTicks, heldWords, holdCounts,
-  mayChange, noneWords, reviewLead, saveWords, tally, toggleCell, topBoxRows, updatesOf, type Changer, type Choice, type ItemResult, type Pending,
+  mayChange, noneWords, reviewLead, saveWords, sentence, tally, toggleCell, topBoxRows, updatesOf, type Changer, type Choice, type ItemResult, type Pending,
 } from '../../lib/grid'
 import { projectWords } from '../../lib/problem'
 import { useIdemKey, useSubmit } from '../../lib/useSubmit'
@@ -305,7 +305,7 @@ export function Grid({ rows: all, viewer, workspaces, give, onGiven, read, onSav
             <b>
               {outcome.done} of {outcome.sent} changed. {andList(notChanged.map(name))} did not:
             </b>{' '}
-            {allChanged ? (oneNot ? 'it changed since you read it.' : 'they changed since you read them.') : oneNot ? refused[notChanged[0].id].replace(/([^.?!…])$/, '$1.') : 'each row says why.'}
+            {allChanged ? (oneNot ? 'it changed since you read it.' : 'they changed since you read them.') : oneNot ? sentence(refused[notChanged[0].id]) : 'each row says why.'}
           </p>
           <p className={s.ofix}>
             {oneNot ? 'Its row shows it as it is now, with your change kept. Review it again to send it.' : 'Their rows show them as they are now, with your changes kept. Review them again to send them.'}
