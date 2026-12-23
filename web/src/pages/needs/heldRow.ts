@@ -43,18 +43,16 @@ export function useHeldRow({ id, what, key, chose, waiting, msLeft, undo, failed
     ip?.say({ id, words: `Not sent: ${key} is back in the list.` })
     ip?.back(id)
   }
-  const secs = Math.ceil(msLeft / 1000)
   useEffect(() => {
-    const line = { id, words: sentWords({ what, key, chose, phase: 'waiting', secs }), undo: stop, undoWords: `stops it before it is sent; ${key} opens again` }
+    const at = (secs: number) => sentWords({ what, key, chose, phase: secs ? 'waiting' : 'sending', secs })
     if (waiting && !was.current.waiting) {
       was.current.undone = false
       was.current.chose = chose
-      ip?.leave(id, line)
-    } else if (waiting) ip?.say(line, true)
-    else if (was.current.waiting && !was.current.undone) ip?.say({ id, words: sentWords({ what, key, chose, phase: 'sending' }) })
+      ip?.leave(id, { id, words: at(Math.ceil(msLeft / 1000)), undo: stop, undoWords: `stops it before it is sent; ${key} opens again`, count: { until: Date.now() + msLeft, words: at } })
+    } else if (!waiting && was.current.waiting && !was.current.undone) ip?.say({ id, words: at(0) })
     was.current.waiting = waiting
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [waiting, secs])
+  }, [waiting])
 
   // Failed: the row comes back, its card saying what happened.
   useEffect(() => {

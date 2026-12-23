@@ -96,6 +96,19 @@ describe('a held answer whose row goes while it waits', () => {
     act(() => void window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: false })))
     expect(post).toHaveBeenCalledTimes(1)
   })
+  it('its line counts on after Group by drew the rows again, then says it is going, Undo gone', async () => {
+    vi.spyOn(api, 'POST').mockReturnValue(new Promise(() => {}) as never)
+    const { el, draw } = mount()
+    await draw('kind')
+    await hold(el, 'PA-D1')
+    await draw('project')
+    await act(async () => void vi.advanceTimersByTime(undoWindowMs() - 6500))
+    expect(said(el)).toContain('Sending PA-D1 in 7 s: B')
+    // Counted for the eye only: a screen reader is told the start and the end.
+    expect(el.querySelector('[data-testid="needs-sent-said"]')!.textContent).toContain('Sending PA-D1 in 10 s')
+    await act(async () => void vi.advanceTimersByTime(6800))
+    expect(said(el)).toBe('Sending PA-D1 now: B: Gift card first. It left the list.')
+  })
   it('refused after Group by drew the rows again, it is said and its row is back', async () => {
     vi.spyOn(api, 'POST').mockResolvedValue(refusal as never)
     const { el, draw } = mount()

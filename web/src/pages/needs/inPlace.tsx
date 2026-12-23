@@ -33,6 +33,12 @@ export interface SentLine {
   undo?: () => void
   /** What Undo does, for a screen reader. */
   undoWords?: string
+  /**
+   * A countdown: when it ends, and the words with so many seconds left, 0
+   * once it has. The line counts by itself, so it goes on when its row is
+   * drawn again or dropped; at 0 Undo goes.
+   */
+  count?: { until: number; words: (secs: number) => string }
 }
 
 export interface InPlace {
@@ -46,8 +52,8 @@ export interface InPlace {
   close: (refocus?: boolean) => void
   /** Send: the row leaves the list, the line says so, the next row opens. */
   leave: (id: string, line: SentLine) => void
-  /** The Sent line's words; tick marks a countdown, which a screen reader is not told. */
-  say: (line: SentLine | undefined, tick?: boolean) => void
+  /** The Sent line's words. */
+  say: (line: SentLine | undefined) => void
   /** The line goes, if it is the row's. */
   drop: (id: string) => void
   /** Undo, or a send that failed: the row comes back and opens again. */
@@ -136,22 +142,19 @@ export function useInPlaceHost(list: RefObject<HTMLElement | null>): { ctx: InPl
     },
     [titleOf],
   )
+  // tick marks a countdown, which a screen reader is not told.
   const put = useCallback((l: SentLine | undefined, tick = false) => {
     lineRef.current = l
     setLine(l)
     if (!tick) setSaid(l?.words ?? '')
   }, [])
   const say = useCallback(
-    (l: SentLine | undefined, tick = false) => {
+    (l: SentLine | undefined) => {
       const cur = lineRef.current
-      // A countdown ticks only on its own line; a row's news never covers
-      // another row's Undo, but a screen reader is still told it, after
-      // the line it gives way to.
-      if (l?.id && cur?.id !== l.id && (tick || cur?.undo)) {
-        if (!tick) setSaid(l.words)
-        return
-      }
-      put(l, tick)
+      // A row's news never covers another row's Undo, but a screen reader
+      // is still told it, after the line it gives way to.
+      if (l?.id && cur?.id !== l.id && cur?.undo) return setSaid(l.words)
+      put(l)
     },
     [put],
   )
@@ -205,6 +208,18 @@ export function useInPlaceHost(list: RefObject<HTMLElement | null>): { ctx: InPl
     }),
     [open, leaving, drafts, drafted, close, openRow, showLine, say, put, kept, list, hold],
   )
+
+  useEffect(() => {
+    const count = line?.count
+    if (!count) return
+    const t = setInterval(() => {
+      const secs = Math.max(0, Math.ceil((count.until - Date.now()) / 1000))
+      const words = count.words(secs)
+      if (secs === 0) put({ id: line.id, words })
+      else if (words !== line.words) put({ ...line, words }, true)
+    }, 200)
+    return () => clearInterval(t)
+  }, [line, put])
 
   // The line stays for the undo window, Undo with it; a countdown renews it each second.
   useEffect(() => {
