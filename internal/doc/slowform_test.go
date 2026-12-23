@@ -42,9 +42,14 @@ func storedFiles(t *testing.T, w *apitest.World) (pending, promoted []string) {
 // release closes, then arrives whole.
 func slowForm(t *testing.T, release <-chan struct{}, b body, pics ...pic) (io.Reader, string) {
 	t.Helper()
+	return slowFormIn(t, release, len(pics)-1, b, pics...)
+}
+
+// slowFormIn is slowForm that stops in picture n of the form.
+func slowFormIn(t *testing.T, release <-chan struct{}, n int, b body, pics ...pic) (io.Reader, string) {
+	t.Helper()
 	form, ct := importForm(t, b, pics...)
-	last := pics[len(pics)-1].data
-	cut := strings.LastIndex(string(form), string(last)) + 20
+	cut := strings.LastIndex(string(form), string(pics[n].data)) + 20
 	pr, pw := io.Pipe()
 	go func() {
 		pw.Write(form[:cut])
@@ -87,6 +92,33 @@ func TestImportSlowerThanTheWriteLimit(t *testing.T) {
 			t.Fatalf("an import whose form took %s to arrive, over its %s time-out: %d %s", time.Since(start).Round(time.Millisecond), limit, res.Status, res.Body)
 		}
 		if pending, promoted := storedFiles(t, w); len(pending) != 0 || len(promoted) != 2 {
+			t.Errorf("once stored: %v pending and %d promoted", pending, len(promoted))
+		}
+	})
+}
+
+// TestImportPicturesStartLate: a picture whose bytes begin to arrive once
+// the write's time-out has passed, those before it having taken that long,
+// is taken in as the first is: its actor's turn, the quota and the
+// free-space floor are asked under a time-out of its own. An import of
+// several pictures over a slow link is stored.
+func TestImportPicturesStartLate(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
+		const limit = 4 * time.Second
+		w := apitest.New(t, eng, apitest.WithHooks(&core.Hooks{WriteTimeout: func(op string) time.Duration {
+			if op == "doc.import" {
+				return limit
+			}
+			return 0
+		}}))
+		release := make(chan struct{})
+		form, ct := slowFormIn(t, release, 0, body{"idempotency_key": "late:start", "title": "Checkout notes",
+			"text": "# Checkout notes\n\n![one](one.png)\n\n![two](two.png)\n\n![three](three.png)\n"},
+			pic{"one.png", pngOf(t, color.RGBA{200, 40, 40, 255})}, pic{"two.png", pngOf(t, color.RGBA{40, 40, 200, 255})},
+			pic{"three.png", pngOf(t, color.RGBA{40, 200, 40, 255})})
+		time.AfterFunc(limit+500*time.Millisecond, func() { close(release) })
+		w.Lead().FormStream("doc.import", "/v1/workspaces/PA/docs/import", form, ct).WantStatus(t, http.StatusCreated)
+		if pending, promoted := storedFiles(t, w); len(pending) != 0 || len(promoted) != 3 {
 			t.Errorf("once stored: %v pending and %d promoted", pending, len(promoted))
 		}
 	})

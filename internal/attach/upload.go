@@ -197,12 +197,19 @@ func ReceiveFile(p *core.Pre, filename string, body io.Reader) (*Arrived, error)
 	if f == nil {
 		return nil, problem.StorageUnavailable("No attachment store is open; nothing was stored.")
 	}
-	done, err := f.s.turn(p)
+	// The files before this one may have taken longer than the write's
+	// time-out, which starts again only once the write has them all, so what
+	// this one asks before its bytes has a time-out of its own.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(p.Ctx), max(f.d.Config.WriteTimeout, 15*time.Second))
+	defer cancel()
+	one := *p
+	one.Ctx = ctx
+	done, err := f.s.turn(&one)
 	if err != nil {
 		return nil, err
 	}
 	defer done()
-	return f.s.receive(p, Upload{Workspace: p.WS, Filename: filename, Body: body})
+	return f.s.receive(&one, Upload{Workspace: p.WS, Filename: filename, Body: body})
 }
 
 // PrepareFile checks and promotes a file ReceiveFile took in, as an
