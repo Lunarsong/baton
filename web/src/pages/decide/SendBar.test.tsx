@@ -153,7 +153,7 @@ describe('a held Send whose page is left (BAT-217; ui_hold_pagehide, ui_hold_lea
   }
   const pageHide = () => act(() => void window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })))
   const settled = () => act(async () => void (await Promise.resolve()))
-  const small: Held = { what: 'PA-D4, B', body: { option: 'B' } }
+  const small: Held = { what: 'PA-D4, B', keys: ['PA-D4'], body: { option: 'B' } }
 
   it('is sent at once, once, as the page goes; a page brought back shows it as sent, with no Undo', async () => {
     const h = hold(small)
@@ -219,7 +219,7 @@ describe('a held Send whose page is left (BAT-217; ui_hold_pagehide, ui_hold_lea
     const one = hold(small)
     expect(asks()).toBe(false)
     one.undo()
-    const large = hold({ what: 'PA-D4, B', body: { comment: 'é'.repeat(40_000) } })
+    const large = hold({ what: 'PA-D4, B', keys: ['PA-D4'], body: { comment: 'é'.repeat(40_000) } })
     expect(asks()).toBe(true)
     large.undo()
     const other = hold(undefined)

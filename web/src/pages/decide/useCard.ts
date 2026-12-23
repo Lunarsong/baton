@@ -113,7 +113,7 @@ export function useSingleCard(d: DecisionView | undefined, purpose: Purpose, onS
           throw e
         })
         .finally(() => setBusy(false))
-    }, { what: `${key}, ${sendingWhat(sent, d.options ?? [])}`, body: request, line })
+    }, { what: `${key}, ${sendingWhat(sent, d.options ?? [])}`, keys: [key], body: request, line })
   }, [d, canSend, state.draft, undoSend, idem, line])
 
   return {

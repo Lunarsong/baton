@@ -112,7 +112,7 @@ export function OpenTicket({ id, ticket: key, ws, question, approve }: { id: str
           setFailed(e)
           throw e
         },
-        { what: `your leaning on ${key}, ${words}`, body, line: comeBack },
+        { what: `your leaning on ${key}, ${words}`, keys: [key], body, line: comeBack },
       )
     },
   }

@@ -93,7 +93,7 @@ export function OpenDecision({ id, decisionKey: key }: { id: string; decisionKey
           const failed = await lean.send()
           if (failed) throw failed
         },
-        { what: `your leaning on ${key}, ${chose}`, body: leanBody(dr), line: comeBack },
+        { what: `your leaning on ${key}, ${chose}`, keys: [key], body: leanBody(dr), line: comeBack },
       )
     },
   }

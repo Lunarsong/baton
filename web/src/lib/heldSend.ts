@@ -29,20 +29,37 @@ if (typeof window !== 'undefined') {
   })
 }
 
-// The Sends that wait or have no reply yet, each sent at once when called.
-const unsent = new Set<() => Promise<unknown> | undefined>()
+// The Sends that wait or have no reply yet, each sent at once when called, with what each is about.
+const unsent = new Map<() => Promise<unknown> | undefined, readonly string[]>()
 
-/** Tells sign-out of a Send that waits: go sends it at once and gives its reply. The function returned forgets it. */
-export function holding(go: () => Promise<unknown> | undefined): () => void {
-  unsent.add(go)
+/**
+ * Tells sign-out of a Send that waits: go sends it at once and gives its
+ * reply. keys are what it is about, by key alone; one that leaves the list
+ * has its reply. The function returned forgets it.
+ */
+export function holding(go: () => Promise<unknown> | undefined, keys: readonly string[] = []): () => void {
+  unsent.set(go, keys)
   return () => void unsent.delete(go)
 }
 
-/** Sends all that waits while there is a session to send it in, and waits for the replies, five seconds at most. */
-export async function sendAllHeld(): Promise<void> {
-  if (unsent.size === 0) return
-  await Promise.race([Promise.allSettled([...unsent].map((go) => go())), new Promise((r) => setTimeout(r, 5_000))])
+/**
+ * Sends all that waits while there is a session to send it in, and waits
+ * for the replies, five seconds at most. Gives the keys of what had none by
+ * then, for the sign-in page to say.
+ */
+export async function sendAllHeld(): Promise<string[]> {
+  const open = new Map(unsent)
+  if (open.size === 0) return []
+  const replies = [...unsent.keys()].map(async (go) => {
+    try {
+      await go()
+    } finally {
+      open.delete(go)
+    }
+  })
+  await Promise.race([Promise.allSettled(replies), new Promise((r) => setTimeout(r, 5_000))])
   unsent.clear()
+  return [...new Set([...open.values()].flat())]
 }
 
 // How many sessions have ended in this tab.

@@ -153,6 +153,14 @@ export function endedText(p: ProblemDoc | undefined): string {
   return 'Sign in to continue.'
 }
 
+/**
+ * What sign-out sent and heard no reply to, as the sign-in page says it: by
+ * key alone, since whoever signs in next may read it.
+ */
+export function unconfirmedText(keys: readonly string[]): string {
+  return keys.length === 0 ? '' : `Signed out. Baton didn’t confirm ${keys.join(', ')}; check ${keys.length > 1 ? 'them' : 'it'} when you sign in again.`
+}
+
 /** "A human in a web session with access admin or member: lead." */
 export function whoCanText(w: WhoCan | undefined): string {
   if (!w) return ''

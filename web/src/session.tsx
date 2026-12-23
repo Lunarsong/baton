@@ -27,6 +27,8 @@ export interface SessionValue {
   ended?: ProblemDoc
   /** The user signed out here: the sign-in page needs no way back. */
   signedOut: boolean
+  /** The keys of what sign-out sent and heard no reply to, which the sign-in page says. */
+  unconfirmed: readonly string[]
   /** Takes the reply of a sign-in, setup, accepted link or auth.session. */
   signedIn(s: SignedIn | AuthSession): void
   signOut(): Promise<void>
@@ -60,6 +62,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Me>()
   const [ended, setEnded] = useState<ProblemDoc>()
   const [signedOut, setSignedOut] = useState(false)
+  const [unconfirmed, setUnconfirmed] = useState<readonly string[]>([])
   // Set from sign-out until the next sign-in: a request that the sign-out
   // itself cut off (a long-poll) answers 401, which is no news then.
   const leaving = useRef(false)
@@ -74,6 +77,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       clearCache()
     }
     setSignedOut(false)
+    setUnconfirmed([])
     setCSRFToken(s.csrf_token, s.person.handle)
     applyLook({ theme: s.person.theme, palette: s.person.palette })
     setSingleKeys(s.person.shortcuts !== false)
@@ -138,7 +142,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     leaving.current = true
     // An answer in its undo window was given in this session: it goes before the session does.
-    await sendAllHeld()
+    setUnconfirmed(await sendAllHeld())
     try {
       await call(() => api.POST('/v1/auth/logout'), { allow401: true })
     } catch {
@@ -157,13 +161,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       me,
       ended,
       signedOut,
+      unconfirmed,
       signedIn,
       signOut,
       refresh,
       membership,
       isAdmin: (ws) => membership(ws)?.access === 'admin',
     }
-  }, [status, me, ended, signedOut, signedIn, signOut, refresh])
+  }, [status, me, ended, signedOut, unconfirmed, signedIn, signOut, refresh])
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>
 }

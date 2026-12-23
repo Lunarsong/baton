@@ -27,6 +27,8 @@ const holdLeave = guard('ui_hold_leave', 'a Send held when its page is left goes
 export interface Held {
   /** In words, for the toast once its page is left: "PA-D4, B: Guest checkout". */
   what: string
+  /** The keys of what it is about, all the sign-in page says of it when sign-out hears no reply. */
+  keys: readonly string[]
   /** The request's body: a page that goes can send only a small one. */
   body: unknown
   /**
@@ -121,7 +123,7 @@ export function useUndoSend() {
           g.left = true
           p.sendNow()
           return g.done
-        }),
+        }, held?.keys),
       }
       window.addEventListener('pagehide', g.hide)
       going.current = g

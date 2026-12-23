@@ -8,7 +8,7 @@ import { decision, raise, undoWindow } from './support/decision'
 import { expect, test } from './support/fixtures'
 import { shot } from './support/weighIn'
 
-test('an answer held in one tab is not sent as the person who signed in from another, and Sign out there leaves them signed in', async ({ leadPage: page, lead, context, baton }) => {
+test('an answer held in one tab is not sent as the person who signed in from another, and Sign out there leaves them signed in @desktop', async ({ leadPage: page, lead, context, baton }) => {
   const ines = await humanOn(lead.web, 'PA', 'ines', 'admin', ['owner'])
   const impl = await agentOn(lead.web, 'PA', 'impl-1', 'box-a', 'implementer')
   const d = (await raise(impl.session, { question: 'Which rounding?', urgency: 'urgent' })).key as string

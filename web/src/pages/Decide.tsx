@@ -863,7 +863,7 @@ function Batch({ rows, marks, now, onDone, onFinished }: { rows: DecisionRow[]; 
           throw e
         })
         .finally(() => setBusy(false))
-    }, { what: plural(batch.length, 'answer'), body: request })
+    }, { what: plural(batch.length, 'answer'), keys: batch.map((b) => b.key), body: request })
   }
 
   // j and k move between cards, bringing the next into view. A click that

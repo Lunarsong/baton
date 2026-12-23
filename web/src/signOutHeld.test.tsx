@@ -9,6 +9,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { api, ApiError, call, toProblem } from './api/client'
 import { useUndoSend } from './pages/decide/SendBar'
+import { LoginPage } from './pages/Login'
 import { SessionProvider, useSession } from './session'
 import { ToastProvider } from './ui/Toast'
 
@@ -39,7 +40,7 @@ async function mount(reply?: () => Promise<unknown>, held = true) {
   }
   function App() {
     session = useSession()
-    return session.status === 'in' ? <Page /> : null
+    return session.status === 'in' ? <Page /> : session.status === 'out' ? <LoginPage /> : null
   }
   const host = document.createElement('div')
   const root = createRoot(host)
@@ -50,7 +51,7 @@ async function mount(reply?: () => Promise<unknown>, held = true) {
       log.push('answer')
       await reply?.()
       log.push('stored')
-    }, held ? { what: 'PA-D4, B', body: {} } : undefined),
+    }, held ? { what: 'PA-D4, B', keys: ['PA-D4'], body: {} } : undefined),
   )
   return { host, signOut: () => act(async () => void session.signOut()), undo: () => act(() => void hold.undo()), refresh: () => act(async () => void (await session.refresh().catch(() => {}))) }
 }
@@ -60,6 +61,7 @@ it('sends what waits, and hears its reply, before the session ends', async () =>
   await signOut()
   expect(log).toEqual(['answer', 'stored', '/v1/auth/logout'])
   expect(host.querySelector('[data-testid="toast"]')!.textContent).toContain('Sent: PA-D4, B.')
+  expect(host.querySelector('[data-testid="login-unconfirmed"]')).toBeNull()
 })
 
 it('an approval’s Send goes the same way, and never under the next person’s session', async () => {
@@ -75,6 +77,8 @@ it('signs out after five seconds without a reply, and at once when nothing waits
   expect(log).toEqual(['answer'])
   await act(async () => void vi.advanceTimersByTime(5_000))
   expect(log).toEqual(['answer', '/v1/auth/logout'])
+  // By its key alone: whoever signs in next may read it.
+  expect(slow.host.querySelector('[data-testid="login-unconfirmed"]')?.textContent).toBe('Signed out. Baton didn’t confirm PA-D4; check it when you sign in again.')
   done()
   log = []
   const undone = await mount(undefined)

@@ -4,7 +4,7 @@ import { api, ApiError, call } from '../api/client'
 import { ProblemNotice } from '../components/ProblemNotice'
 import { agentsURL } from '../lib/agentMessage'
 import { normalizeCode } from '../lib/approvals'
-import { endedText } from '../lib/problem'
+import { endedText, unconfirmedText } from '../lib/problem'
 import { useSubmit } from '../lib/useSubmit'
 import { useSession } from '../session'
 import { Alert } from '../ui/Alert'
@@ -37,7 +37,7 @@ function safeNext(next: string | null): string {
 }
 
 export function LoginPage() {
-  const { status, signedIn, ended } = useSession()
+  const { status, signedIn, ended, unconfirmed } = useSession()
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const next = safeNext(params.get('next'))
@@ -70,6 +70,11 @@ export function LoginPage() {
       {!submit.error && endedLine && (
         <Alert tone="info" testid="login-ended">
           {endedLine}
+        </Alert>
+      )}
+      {!submit.error && unconfirmed.length > 0 && (
+        <Alert tone="warning" testid="login-unconfirmed">
+          {unconfirmedText(unconfirmed)}
         </Alert>
       )}
       {!submit.error && why && (
