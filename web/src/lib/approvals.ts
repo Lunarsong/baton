@@ -171,6 +171,8 @@ export interface Grant {
   /** Each workspace asked for: whether it is granted, and the role. */
   workspaces: { workspace: string; role: string; asked: string; on: boolean; byDefault: boolean }[]
   scopes: string[]
+  /** attach was unticked with write, and comes back with it (retick). */
+  parked?: boolean
   binding: Binding
   /** Days until the connection token expires; "" for never. */
   expiresInDays: string

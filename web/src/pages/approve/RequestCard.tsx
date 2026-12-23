@@ -20,7 +20,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { useConfig, useMembers } from '../../api/queries'
 import type { EnrolmentRequestView } from '../../api/types'
-import { addedText, agentCase, ARC_SCOPES, isArcScope, LEVEL_WORDS, levelOf, powerName, type ArcsLevel, approverProblem, BINDING_FACT, BINDING_LABEL, BINDING_WORDS, bindingChoices, blockedText, consequences, heldPowers, initialGrant, isNarrowed, leftText, mayGrant, namedRoles, normalizeCode, requestState, roleWords, SCOPE_ORDER, SCOPE_WORDS, sortScopes, unheldRoleText, warnings, type Approver, type Binding, type Grant } from '../../lib/approvals'
+import { addedText, agentCase, ARC_SCOPES, isArcScope, LEVEL_WORDS, levelOf, powerName, retick, type ArcsLevel, approverProblem, BINDING_FACT, BINDING_LABEL, BINDING_WORDS, bindingChoices, blockedText, consequences, heldPowers, initialGrant, isNarrowed, leftText, mayGrant, namedRoles, normalizeCode, requestState, roleWords, SCOPE_ORDER, SCOPE_WORDS, sortScopes, unheldRoleText, warnings, type Approver, type Binding, type Grant } from '../../lib/approvals'
 import { cx } from '../../lib/cx'
 import { clock, dateTime, plural } from '../../lib/format'
 import { Markdown } from '../../components/Markdown'
@@ -91,6 +91,11 @@ export function RequestCard({ v, draft, onDraft, now, me, locked, focused, resul
   const ws = warnings(v, g, draft.codeFrom === 'link')
   const set = (p: Partial<RequestDraft>) => onDraft({ ...draft, ...p })
   const setGrant = (p: Partial<Grant>) => set({ grant: { ...g, ...p } })
+  // attach goes with write, as in the forms that make a connection (BAT-D120).
+  const setScopes = (now: string[]) => {
+    const t = retick({ ticked: g.scopes, parked: g.parked }, sortScopes(now))
+    setGrant({ scopes: t.ticked, parked: t.parked || undefined })
+  }
   const tick = (t: string, on: boolean) => set({ ticked: on ? [...new Set([...draft.ticked, t])] : draft.ticked.filter((x) => x !== t) })
   const c = agentCase(v)
   const cut = (v.workspaces_count ?? 0) > (v.workspaces ?? []).length
@@ -425,7 +430,7 @@ export function RequestCard({ v, draft, onDraft, now, me, locked, focused, resul
                   return (
                     <div key={sc}>
                       <label className={s.check}>
-                        <input type="checkbox" checked={g.scopes.includes(sc)} onChange={(e) => setGrant({ scopes: sortScopes(e.target.checked ? [...g.scopes, sc] : g.scopes.filter((x) => x !== sc)) })} data-testid={`grant-scope-${sc}`} />
+                        <input type="checkbox" checked={g.scopes.includes(sc)} onChange={(e) => setScopes(e.target.checked ? [...g.scopes, sc] : g.scopes.filter((x) => x !== sc))} data-testid={`grant-scope-${sc}`} />
                         <span>
                           <span>{sc}</span>
                           {!consequence && <span className={s.scopeWord}>{SCOPE_WORDS[sc]}</span>}

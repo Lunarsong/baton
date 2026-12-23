@@ -136,7 +136,7 @@ baton enroll --request --server http://localhost:8080 --host-label box-k --agent
   --role PA=coordinator --scope read,write,attach,propose,decide,arcs --note "Coordinator for Project A"
 ```
 
-With no `--scope`, the request asks for `read`, `write` and `attach`; with it, for exactly the permissions it names. The approval page shows each one asked for, `attach` ticked, and gives none that was not asked for.
+With no `--scope`, the request asks for `read`, `write` and `attach`; with it, for exactly the permissions it names. The approval page shows each one asked for, `attach` ticked, and gives none that was not asked for; unticking `write` there unticks `attach` with it, as on Team.
 
 `--role WS=ROLE` names the agent's role in a workspace; `--workspace WS` with no role there asks for the workspace's default role, which its Config names (*Default role for new agents*, `default_role`; `implementer` in a new workspace). The approval page shows that default, and the approver may pick another.
 

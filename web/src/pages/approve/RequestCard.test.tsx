@@ -214,4 +214,33 @@ describe('a request that asks for attach (R235)', () => {
     expect(approveBody(pics, g, 'WDJB-MJHT', false, ticks).scopes).toEqual(['read', 'write'])
     expect(mount('batch', '', ['read', 'write'], pics).querySelector<HTMLInputElement>('[data-testid="grant-scope-attach"]')!.checked).toBe(false)
   })
+  it('takes attach off with write, as the forms that make a connection do, and brings it back with it (BAT-D120)', () => {
+    const start = newRequestDraft(initialGrant(pics), 'WDJB-MJHT', 'link')
+    let draft = start
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    const render = () =>
+      act(() =>
+        root.render(
+          <MemoryRouter>
+            <RequestCard v={pics} draft={draft} onDraft={(d) => (draft = d)} now={NOW} me="lead" mode="batch" footer={(deny) => <div>{deny}</div>} />
+          </MemoryRouter>,
+        ),
+      )
+    cleanup.push(() => {
+      act(() => root.unmount())
+      host.remove()
+    })
+    const write = () => {
+      act(() => host.querySelector<HTMLInputElement>('[data-testid="grant-scope-write"]')!.click())
+      render()
+    }
+    render()
+    write()
+    expect(approveBody(pics, draft.grant, 'WDJB-MJHT', false, ticks).scopes).toEqual(['read'])
+    write()
+    // As it was, so the card no longer says narrowed.
+    expect(JSON.stringify(draft.grant)).toBe(JSON.stringify(start.grant))
+  })
 })
