@@ -1,6 +1,6 @@
 // Refusals as people read them: who can, which moves are allowed, who
 // changed an object since it was read.
-import type { ProblemDoc } from '../api/client'
+import { ApiError, type ProblemDoc } from '../api/client'
 import type { Actor, Target, WhoCan } from '../api/types'
 import { actorShort, credentialName, fieldLabel } from './format'
 import { guard } from './guard'
@@ -147,9 +147,18 @@ const endReasons: Record<string, string> = {
 /** Why the last session ended, as the sign-in page says it. */
 export function endedText(p: ProblemDoc | undefined): string {
   if (!p) return ''
+  if (p.end_reason === 'someone_else') return 'You’re signed out here: someone else signed in on this browser. Nothing you did here since was sent.'
   const reason = typeof p.end_reason === 'string' ? endReasons[p.end_reason] : undefined
   if (p.code === 'session_ended') return `Your session ended${reason ? ` because ${reason}` : ''}. Sign in again.`
   return 'Sign in to continue.'
+}
+
+/**
+ * What sign-out sent and heard no reply to, as the sign-in page says it: by
+ * key alone, since whoever signs in next may read it.
+ */
+export function unconfirmedText(keys: readonly string[]): string {
+  return keys.length === 0 ? '' : `Signed out. Baton didn’t confirm ${keys.join(', ')}; check ${keys.length > 1 ? 'them' : 'it'} when you sign in again.`
 }
 
 /** "A human in a web session with access admin or member: lead." */
@@ -208,7 +217,17 @@ export function conflictText(what: string, p: ProblemDoc): string {
 
 /** The refusal's detail, then its fix, in people's words. */
 export function problemText(p: ProblemDoc): string {
-  return [projectWords(p.detail), projectWords(p.fix)].filter(Boolean).join(' ')
+  return [uiText(p.detail), uiText(p.fix)].filter(Boolean).join(' ')
+}
+
+/**
+ * Why a request failed, in people's words, for a toast or one line. A 401
+ * is a session that is over, whatever the server calls it: what it says is
+ * for an API client.
+ */
+export function failureText(e: unknown): string {
+  if (!(e instanceof ApiError)) return e instanceof Error ? e.message : String(e)
+  return e.status === 401 ? endedText({ ...e.problem, code: 'session_ended' }) : problemText(e.problem)
 }
 
 /** How many entries of a list (violations, allowed) a refusal cut to its envelope left out, counted under omitted. */

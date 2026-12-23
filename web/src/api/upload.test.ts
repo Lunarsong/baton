@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, setCSRFToken, setUnauthenticatedHandler } from './client'
+import { sessionOver } from '../lib/heldSend'
+import { api, ApiError, setCSRFToken, setUnauthenticatedHandler } from './client'
 import { uploadAttachment, uploadPath } from './upload'
 
 // A stand-in XMLHttpRequest that records what it was given and answers as
@@ -109,6 +110,33 @@ describe('uploadAttachment', () => {
     setUnauthenticatedHandler(() => (opened = true))
     await uploadAttachment({ ticket: 'PA-9', file: file(), filename: 'a.png' }).catch(() => undefined)
     expect(opened).toBe(true)
+  })
+
+  it('is not sent again as someone else who signed in on this browser (ui_same_person)', async () => {
+    setCSRFToken('csrf-old', 'lead')
+    const get = vi.spyOn(api, 'GET').mockResolvedValue({ data: { csrf_token: 'csrf-new', person: { handle: 'ines' } }, response: new Response() } as never)
+    answers.push({ status: 403, body: { type: 'x', title: 'Forbidden', status: 403, code: 'csrf_failed', detail: 'No.', fix: '' } }, { status: 201, body: ack })
+    let over = ''
+    setUnauthenticatedHandler((p) => (over = p.code))
+    await expect(uploadAttachment({ ticket: 'PA-9', file: file(), filename: 'a.png' })).rejects.toBeInstanceOf(ApiError)
+    get.mockRestore()
+    expect(sent).toHaveLength(1)
+    expect(over).toBe('session_ended')
+  })
+
+  it('that waited its turn past its session never goes in the next one', async () => {
+    held = []
+    const file = () => ({ ticket: 'PA-9', file: new Blob(['x']), filename: 'a.txt' })
+    const first = [uploadAttachment(file()), uploadAttachment(file())]
+    const third = uploadAttachment(file()).catch((e) => e)
+    await new Promise((r) => setTimeout(r, 0))
+    sessionOver()
+    setCSRFToken('csrf-new', 'ines')
+    answers.push({ status: 201, body: ack }, { status: 201, body: ack })
+    held.splice(0).forEach((go) => go())
+    await Promise.all(first)
+    expect(await third).toBeInstanceOf(ApiError)
+    expect(sent).toHaveLength(2)
   })
 
   it('stops with an AbortError when cancelled before it is sent', async () => {

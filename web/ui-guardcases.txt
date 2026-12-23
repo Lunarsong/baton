@@ -9,6 +9,11 @@
 fail ui_csrf_header src/api/client.test.ts request headers (ui_csrf_header, ui_client_header) > sends the CSRF token on a cookie write, not on a read
 fail ui_client_header src/api/client.test.ts request headers (ui_csrf_header, ui_client_header) > sends Baton-Client on every request
 fail ui_unauth_redirect src/api/client.test.ts call (ui_unauth_redirect) > opens the sign-in page on a 401
+# A write refused for its CSRF token goes again only as the same person.
+fail ui_same_person src/api/client.test.ts a write refused for its CSRF token (ui_same_person) > never goes as someone else who signed in: the tab’s session ends, and says so
+fail ui_same_person src/api/client.test.ts a write refused for its CSRF token (ui_same_person) > never goes from a tab that is signed out
+fail ui_same_person src/api/upload.test.ts uploadAttachment > is not sent again as someone else who signed in on this browser (ui_same_person)
+fail ui_same_person src/signOutHeld.test.tsx someone else’s session, read again in this tab, ends this one: what waited never goes as theirs (ui_same_person)
 # A read that answers 503 busy is sent again quietly, three times, before the
 # page sees an error in plain words (R394).
 fail ui_busy_retry src/api/client.test.ts call retries a busy read (ui_busy_retry) > sends a busy read again after its retry_after, then with back-off, and returns the answer
@@ -542,3 +547,16 @@ fail ui_check_group_line src/pages/needs/CheckGroup.test.tsx a Check group’s l
 # A config change that lowers the human-only floor is approved alone, never
 # in Decide's batch (R444).
 fail ui_floor_alone src/pages/decide/ApproveTab.test.ts batchItems (ui_floor_alone; R444)
+
+# What a person sends from a form is stored once (BAT-233): a second press
+# while the first runs is the same request, and a request the server may have
+# stored is sent again under its own key.
+fail ui_submit_once src/lib/useSubmit.test.tsx a form runs once at a time (ui_submit_once)
+fail ui_submit_once src/components/AskDialog.test.tsx one question is stored once (BAT-233) > Ask pressed twice makes one ticket and asks one question
+fail ui_idem_unknown src/lib/useSubmit.test.tsx an idempotency key for one request (useIdemKey) > keeps the key when the answer does not say whether the request was stored (ui_idem_unknown)
+
+# A Send held for the undo window goes at once when its page is left, once,
+# and never after Undo (BAT-217).
+fail ui_hold_pagehide src/pages/decide/SendBar.test.tsx a held Send whose page is left (BAT-217; ui_hold_pagehide, ui_hold_leave) > is sent at once, once, as the page goes; a page brought back shows it as sent, with no Undo
+fail ui_hold_leave src/pages/decide/SendBar.test.tsx a held Send whose page is left (BAT-217; ui_hold_pagehide, ui_hold_leave) > left in the app it is sent at once, and a toast says so once it is stored
+fail ui_hold_return src/lib/heldSend.test.ts sendHeld (ui_hold_return) > asks again with the same key once the page is back, when the reply went with it

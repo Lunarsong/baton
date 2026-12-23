@@ -2,12 +2,14 @@
 // person, their memberships, the CSRF token, their look (theme and palette,
 // lib/look.ts) and whether their single-key shortcuts are on
 // (lib/shortcuts.ts). A sign-in, setup or accepted link returns the same. Any 401 drops the session and
-// opens the sign-in page, which says why the session ended.
+// opens the sign-in page, which says why the session ended; so does finding
+// that someone else has signed in on this browser.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
-import { api, ApiError, call, setCSRFToken, setUnauthenticatedHandler, type ProblemDoc } from './api/client'
+import { api, ApiError, call, isSomeoneElse, setCSRFToken, someoneElse, setUnauthenticatedHandler, type ProblemDoc } from './api/client'
 import type { AuthSession, Membership, PersonView, SignedIn } from './api/types'
 import { clearCache } from './api/useApi'
+import { sendAllHeld, sessionOver, thisSession } from './lib/heldSend'
 import { membershipsCut } from './lib/pages'
 import { applyLook } from './lib/look'
 import { setSingleKeys } from './lib/shortcuts'
@@ -25,6 +27,8 @@ export interface SessionValue {
   ended?: ProblemDoc
   /** The user signed out here: the sign-in page needs no way back. */
   signedOut: boolean
+  /** The keys of what sign-out sent and heard no reply to, which the sign-in page says. */
+  unconfirmed: readonly string[]
   /** Takes the reply of a sign-in, setup, accepted link or auth.session. */
   signedIn(s: SignedIn | AuthSession): void
   signOut(): Promise<void>
@@ -58,16 +62,26 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Me>()
   const [ended, setEnded] = useState<ProblemDoc>()
   const [signedOut, setSignedOut] = useState(false)
+  const [unconfirmed, setUnconfirmed] = useState<readonly string[]>([])
   // Set from sign-out until the next sign-in: a request that the sign-out
   // itself cut off (a long-poll) answers 401, which is no news then.
   const leaving = useRef(false)
   const navigate = useNavigate()
+  // Whose session this tab shows, or showed last: only a sign-in here changes it, never a read of the browser's session.
+  const shown = useRef('')
 
   const signedInRef = useRef<(s: SignedIn | AuthSession) => void>(() => {})
   const signedIn = useCallback((s: SignedIn | AuthSession) => {
     leaving.current = false
+    // Someone else, by a link opened here: what the last person left waiting is not theirs to send.
+    if (isSomeoneElse(shown.current, s.person.handle)) {
+      sessionOver()
+      clearCache()
+    }
+    shown.current = s.person.handle
     setSignedOut(false)
-    setCSRFToken(s.csrf_token)
+    setUnconfirmed([])
+    setCSRFToken(s.csrf_token, s.person.handle)
     applyLook({ theme: s.person.theme, palette: s.person.palette })
     setSingleKeys(s.person.shortcuts !== false)
     setMe({ person: s.person, memberships: s.memberships ?? [], sessionId: s.session.id })
@@ -77,8 +91,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     // memberships that fit (appendix C2; slice 1 ruling R14): auth.session
     // lists them all.
     if (membershipsCut(s)) {
+      const still = thisSession()
       void call(() => api.GET('/v1/auth/session'), { allow401: true }).then(
-        (full) => signedInRef.current(full),
+        (full) => {
+          if (still() && !isSomeoneElse(shown.current, full.person.handle)) signedInRef.current(full)
+        },
         () => {},
       )
     }
@@ -86,6 +103,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   signedInRef.current = signedIn
 
   const dropSession = useCallback(() => {
+    sessionOver()
     setCSRFToken('')
     clearCache()
     setMe(undefined)
@@ -94,7 +112,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(async () => {
     try {
-      signedIn(await call(() => api.GET('/v1/auth/session'), { allow401: true }))
+      const s = await call(() => api.GET('/v1/auth/session'), { allow401: true })
+      if (isSomeoneElse(shown.current, s.person.handle)) throw new ApiError(someoneElse())
+      signedIn(s)
     } catch (e) {
       dropSession()
       // A cookie whose session has ended (disabled, revoked, idle): the
@@ -125,6 +145,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     leaving.current = true
+    // An answer in its undo window was given in this session: it goes before the session does.
+    setUnconfirmed(await sendAllHeld())
     try {
       await call(() => api.POST('/v1/auth/logout'), { allow401: true })
     } catch {
@@ -143,13 +165,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       me,
       ended,
       signedOut,
+      unconfirmed,
       signedIn,
       signOut,
       refresh,
       membership,
       isAdmin: (ws) => membership(ws)?.access === 'admin',
     }
-  }, [status, me, ended, signedOut, signedIn, signOut, refresh])
+  }, [status, me, ended, signedOut, unconfirmed, signedIn, signOut, refresh])
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>
 }

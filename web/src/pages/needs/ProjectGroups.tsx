@@ -15,6 +15,7 @@ import { GROUPED, groupByProject, type ArcBrief, type GroupRow, type NeedsStart 
 import { Button } from '../../ui/Button'
 import { Count } from '../../ui/Count'
 import type { WhoKind } from '../../ui/Who'
+import { useInPlace } from './inPlace'
 import { CheckRowView, NeedsRowLines, OwedRowView } from './rows'
 import s from './Needs.module.css'
 
@@ -85,14 +86,17 @@ export function ProjectGroups({ sections, arcs, start, q, ...row }: RowProps & {
 /** One project's group: its head, then its rows, each drawn as its section draws it. */
 function Group({ name, arc, rows, now, kindOf, requestOf, wholeOf, fresh, onChanged }: RowProps & { name: string; arc?: string; rows: GroupRow[] }) {
   const id = useId()
+  // A held row is off the list (R471): not counted, and a group of nothing else is out of sight with it.
+  const ip = useInPlace()
+  const n = rows.filter((g) => !ip?.leaving.has(g.id)).length
   return (
-    <section className={s.project} aria-labelledby={id} data-testid="needs-project" data-arc={arc ?? ''} data-count={rows.length}>
+    <section hidden={n === 0 || undefined} className={s.project} aria-labelledby={id} data-testid="needs-project" data-arc={arc ?? ''} data-count={n}>
       <div className={s.projectHead}>
-        <h2 className={s.projectName} id={id} aria-label={`${name}, ${rows.length}`}>
+        <h2 className={s.projectName} id={id} aria-label={`${name}, ${n}`}>
           {name}
         </h2>
         {arc && <span className={s.key}>{arc}</span>}
-        <Count n={rows.length} tone="waiting" aria-hidden="true" />
+        <Count n={n} tone="waiting" aria-hidden="true" />
         {arc && (
           <Link to={`/t/${arc}`} className={s.end} data-testid="needs-project-open">
             Open the project

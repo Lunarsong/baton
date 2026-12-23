@@ -36,7 +36,7 @@ import { claimsAgainst } from '../lib/claims'
 import { buildLanes, emptyLaneName, laneClaims, type Lane, type LaneMode } from '../lib/lanes'
 import { AgentsStrip } from './board/AgentsStrip'
 import { PEEK_PARAM, peekSearch, recallPlace, rememberPlace, type BoardPlace } from '../lib/peek'
-import { conflictText } from '../lib/problem'
+import { conflictText, failureText } from '../lib/problem'
 import { useShortcuts } from '../lib/shortcuts'
 import { allowedTargets, configTargets, stateDescription, stateLabel } from '../lib/workflow'
 import { useSession } from '../session'
@@ -234,7 +234,7 @@ export function BoardPage() {
       try {
         b = await load()
       } catch (e) {
-        if (!(e instanceof ApiError && e.status === 401)) toast(`The board could not be refreshed: ${e instanceof Error ? e.message : String(e)}`, 'error')
+        if (!(e instanceof ApiError && e.status === 401)) toast(`The board could not be refreshed: ${failureText(e)}`, 'error')
         return
       }
       if (latest.current && latest.current.as_of_seq > b.as_of_seq) b = latest.current

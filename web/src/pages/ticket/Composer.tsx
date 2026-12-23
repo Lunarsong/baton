@@ -128,6 +128,7 @@ function useDraft(ticket: string, start: ComposerStart, onAdded: (id: string, se
   // A hand-off is one handoff.write: its items, summary edit and move with it.
   const ho = useHandoff(ticket, draft.type === 'handoff', start.moveTo)
   const idem = useIdemKey()
+  const tried = useRef<HandoffWriteBody | undefined>(undefined)
   const toast = useToast()
   const errors = checkEntry(draft)
   const set = (k: keyof EntryDraft, v: string) => {
@@ -171,7 +172,11 @@ function useDraft(ticket: string, start: ComposerStart, onAdded: (id: string, se
     if (draft.type === 'handoff') {
       if (Object.keys(ho.errors).length) return
       const f = (appendBody(draft).fields ?? {}) as { stopped_at?: string; next?: string[]; work?: HandoffWriteBody['work'] }
-      const hb: HandoffWriteBody = { ...handoffBody({ stopped_at: f.stopped_at ?? draft.stopped_at, next: f.next ?? [], work: f.work, body: draft.body }, ho.mine, ho.plan, ho.versions, ho.fields, ho.after), idempotency_key: idem.get() }
+      // Handed off again for the same words after a lost reply, it is the same
+      // request, its versions too: the first may have moved them.
+      const key = idem.get(JSON.stringify([ticket, draft, ho.plan, ho.after]))
+      const hb: HandoffWriteBody = tried.current?.idempotency_key === key ? tried.current : { ...handoffBody({ stopped_at: f.stopped_at ?? draft.stopped_at, next: f.next ?? [], work: f.work, body: draft.body }, ho.mine, ho.plan, ho.versions, ho.fields, ho.after), idempotency_key: key }
+      tried.current = hb
       try {
         const r = await call(() => api.POST('/v1/tickets/{key}/handoff', { params: { path: { key: ticket } }, body: hb }))
         idem.settle()
@@ -199,23 +204,16 @@ function useDraft(ticket: string, start: ComposerStart, onAdded: (id: string, se
       }
       return
     }
-    const body: EntryAppendBody = { ...appendBody(draft), ...(template ? { template } : {}), idempotency_key: idem.get() }
-    try {
-      const r = await call(() => api.POST('/v1/tickets/{key}/entries', { params: { path: { key: ticket } }, body }))
-      idem.settle()
-      // Told as soon as the post settles, before the cited pictures are kept (R289 N2).
-      if (draft.type === 'answer' && draft.target) questionClosed(ticket, draft.target, r.event_seq)
-      await uploads.keepCited(draft.body)
-      const what = r.entry.number ? `${r.entry.number}` : `the ${TYPE_LABELS[draft.type].toLowerCase()}`
-      const answered = r.entry.question_state ? ` The question is ${r.entry.question_state}.` : ''
-      toast(`Added ${what}.${answered}`, 'success')
-      noteUnknownMentions(toast, r)
-      if (clearOnAdd) reset()
-      onAdded(r.entry.id, r.event_seq)
-    } catch (e) {
-      idem.settle(e)
-      throw e
-    }
+    const r = await idem.send(ticket, { ...appendBody(draft), ...(template ? { template } : {}) } as EntryAppendBody, (body) => call(() => api.POST('/v1/tickets/{key}/entries', { params: { path: { key: ticket } }, body })))
+    // Told as soon as the post settles, before the cited pictures are kept (R289 N2).
+    if (draft.type === 'answer' && draft.target) questionClosed(ticket, draft.target, r.event_seq)
+    await uploads.keepCited(draft.body)
+    const what = r.entry.number ? `${r.entry.number}` : `the ${TYPE_LABELS[draft.type].toLowerCase()}`
+    const answered = r.entry.question_state ? ` The question is ${r.entry.question_state}.` : ''
+    toast(`Added ${what}.${answered}`, 'success')
+    noteUnknownMentions(toast, r)
+    if (clearOnAdd) reset()
+    onAdded(r.entry.id, r.event_seq)
   })
   const showErr = (k: keyof EntryDraft) => (checked || (k === 'evidence' && draft.confidence === 'verified') ? errors[k] : undefined)
   function reset(type?: ComposerType) {

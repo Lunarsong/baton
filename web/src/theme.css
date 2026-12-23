@@ -139,9 +139,10 @@ body {
 }
 
 /* Focus and anchor scrolling stop clear of the sticky app bar, so nothing
-   scrolled to lands under it (WCAG 2.4.11). */
+   scrolled to lands under it (WCAG 2.4.11), nor under a line pinned below
+   it (--pinned-h: the Dashboard's Undo line). */
 html {
-  scroll-padding-top: calc(var(--appbar-h) + var(--space-2));
+  scroll-padding-top: calc(var(--appbar-h) + var(--pinned-h, 0px) + var(--space-2));
 }
 
 /* A link in running text keeps a quiet underline, so it never rests on

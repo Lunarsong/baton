@@ -58,7 +58,7 @@ import { arcsByKey, emptyKindsWords, GROUPED, groupOf, sectionPlace, type NeedsG
 import { Chips } from '../ui/Chips'
 import { ProjectGroups } from './needs/ProjectGroups'
 import { StartHere } from './needs/StartHere'
-import { InPlaceContext, SentLineView, useInPlaceHost } from './needs/inPlace'
+import { InPlaceContext, SentLineView, useInPlace, useInPlaceHost } from './needs/inPlace'
 import { QuietLine, QuietRows } from './needs/quiet'
 import { ReadingSection, UnreadSection, useCheckPartReads } from './needs/Unread'
 import s from './needs/Needs.module.css'
@@ -383,11 +383,13 @@ export function NeedsPage() {
       if (rowsIn) layout.grouped.add(name)
     }
   }
+  // The rows held or just sent that this read still lists, in the tab's count no more than in their sections'.
+  const heldRows = [...rowIds(shown)].filter((x) => inPlace.ctx.leaving.has(x)).length
   const tailWords = emptyKindsWords(layout.empty, (sections.get('fyi')?.checks ?? []).length > 0)
   return (
     <Page docTitle="Dashboard" testid="needs">
       {head}
-      <DashTabs current="waiting" />
+      <DashTabs current="waiting" waiting={counts && heldRows > 0 ? counts.total - heldRows : undefined} />
       <ProblemNotice error={read.error} />
       {/* Over the list, and over the empty page once the last row has gone. */}
       {nothing && <SentLineView line={inPlace.line} said={inPlace.said} />}
@@ -544,7 +546,11 @@ function SectionView({
   const rows = (rest ? rest.rows : (sec.rows ?? [])).filter((r) => owedId(r) !== startId)
   // Start here's row past the first page is still in more.
   const beyond = startId && !(sec.rows ?? []).some((r) => owedId(r) === startId) ? 1 : 0
-  const count = sec.count - (startId ? 1 : 0)
+  // A row whose answer is held or just sent is off the list (R471), so it is
+  // in no count; it stays mounted, and Undo or a refusal brings both back.
+  const ip = useInPlace()
+  const here = rows.filter((r) => !ip?.leaving.has(owedId(r)))
+  const count = sec.count - (startId ? 1 : 0) - (rows.length - here.length)
   // An arc row's place is in the section's whole order, of its count as the
   // head shows it: unfiltered, the rows shown lead that order (Show more
   // reads it from the start); under a filter, the whole section's read.
@@ -725,8 +731,10 @@ function SectionView({
   }
 
   const tone = name === 'fyi' ? 'quiet' : 'waiting'
+  // Nothing left but the held rows: out of sight with them.
+  const emptied = here.length < rows.length && count === 0 && asked.length === 0 && !sec.others && !askedLine && !error
   return (
-    <section className={cx(s.sec, quiet && s.quietSec)} aria-labelledby={`${id}-name`} data-testid="needs-section" data-section={name} data-count={count}>
+    <section hidden={emptied || undefined} className={cx(s.sec, quiet && s.quietSec)} aria-labelledby={`${id}-name`} data-testid="needs-section" data-section={name} data-count={count}>
       <div className={s.secHead}>
         <span className={s.mark}>{MARKS[name]}</span>
         <h2 className={s.h2} id={`${id}-name`} aria-label={`${SECTION_NAMES[name]}, ${count}`}>
@@ -750,7 +758,7 @@ function SectionView({
       {listed > 0 && (
         <div className={s.panel}>
           <ApproveSelected
-            rows={name === 'approve' ? rows : []}
+            rows={name === 'approve' ? here : []}
             folded={more > 0}
             q={q}
             onChanged={() => {
@@ -761,7 +769,7 @@ function SectionView({
           >
           <ul className={s.rows} aria-label={SECTION_NAMES[name]}>
             {/* An arc row's place in its section, carried to the arc's page (plan-review-phone.html:188). */}
-            <ArcRowSection.Provider value={name === 'fyi' || isCheck ? undefined : { words: VERBS[name], ids: order.map(owedId), of: count }}>
+            <ArcRowSection.Provider value={name === 'fyi' || isCheck ? undefined : { words: VERBS[name], ids: order.map(owedId).filter((x) => !ip?.leaving.has(x)), of: count }}>
             {isCheck ?checks.map((r) => <CheckRowView key={checkLineKey(r)} r={r} now={now} fresh={fresh.has(checkId(r))} testid={name === 'fyi' ? 'needs-fyi-row' : 'needs-check-row'} onChanged={onChanged} />) : rows.map((r) => <OwedRowView key={owedId(r)} r={r} now={now} fresh={fresh.has(owedId(r))} kindOf={kindOf} onChanged={onChanged} request={r.kind === 'enrolment_request' ? requestOf(r.object) : undefined} requestWhole={r.kind === 'enrolment_request' ? wholeOf(r.object) : undefined} />)}
             </ArcRowSection.Provider>
           </ul>

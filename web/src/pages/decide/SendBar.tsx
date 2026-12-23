@@ -7,53 +7,154 @@
 // one tap away: docked as its card's foot (decision.html), or across a
 // phone's screen after Decide's open card (decision-phone.html).
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { ApiError, toProblem } from '../../api/client'
 import { Undo } from '../../icons'
 import { PendingSend, sendingText, undoWindowMs } from '../../lib/decisions'
+import { guard } from '../../lib/guard'
+import { holding, keeps, thisSession } from '../../lib/heldSend'
 import { saveModifier } from '../../lib/keys'
+import { failureText } from '../../lib/problem'
 import { useShortcuts } from '../../lib/shortcuts'
+import { mayHaveStored } from '../../lib/useSubmit'
 import { Button } from '../../ui/Button'
+import { useToast } from '../../ui/Toast'
 import s from './Decide.module.css'
 
+const holdPageHide = guard('ui_hold_pagehide', 'a Send held when its tab closes is lost')
+const holdLeave = guard('ui_hold_leave', 'a Send held when its page is left goes later, and nothing says so')
+
+/** What a held Send sends, so that leaving its page sends it at once and says so (BAT-217). */
+export interface Held {
+  /** In words, for the toast once its page is left: "PA-D4, B: Guest checkout". */
+  what: string
+  /** The keys of what it is about, all that is said of it once the session is over: on the sign-in page, and in a toast there. */
+  keys: readonly string[]
+  /** The request's body: a page that goes can send only a small one. Without it none is sent then, and closing the tab asks first. */
+  body?: unknown
+  /**
+   * The page holds a line with its Undo, so only leaving the page is a
+   * leave, not its card going. Called when a Send whose card has gone is
+   * refused, a toast saying why, so that its row comes back.
+   */
+  line?: () => void
+}
+
+interface Going {
+  p: PendingSend
+  held?: Held
+  at: string
+  /** Its page was left, or the person signs out. */
+  left: boolean
+  /** Its card has gone, the page and its line staying: nothing but a toast can say what became of it. */
+  gone: boolean
+  hide: () => void
+  forget: () => void
+  done?: Promise<unknown>
+}
+
+/** What a Send's own words say once its page is left: a string as news, not as a failure. */
+export type Said = string | { not: string }
+
 /**
- * One Send at a time, held for the undo window. The request runs from the
- * timer even if the page that started it has gone; closing the tab while
- * it waits asks first.
+ * One Send at a time, held for the undo window. A Send that says what it
+ * holds goes at once when its page is left: in the app, where a toast then
+ * says what became of it, or, with its body, as the page goes for good.
+ * Closing the tab while one waits asks first when it cannot outlive its
+ * page: an approval, or a body too large. One that says nothing runs from
+ * the timer even if its page has gone. Sign-out sends either at once,
+ * before the session ends; neither goes after it.
  */
 export function useUndoSend() {
   const [pending, setPending] = useState<PendingSend | null>(null)
   const [now, setNow] = useState(() => Date.now())
   const ref = useRef<PendingSend | null>(null)
+  // The Send waiting, or sent and not yet answered.
+  const going = useRef<Going | null>(null)
+  const toast = useToast()
 
   useEffect(() => {
     if (!pending) return
+    const held = going.current?.held
     const t = setInterval(() => setNow(Date.now()), 200)
     const warn = (e: BeforeUnloadEvent) => {
       e.preventDefault()
     }
-    window.addEventListener('beforeunload', warn)
+    const asks = held?.body === undefined || !keeps(held.body)
+    if (asks) window.addEventListener('beforeunload', warn)
     return () => {
       clearInterval(t)
       window.removeEventListener('beforeunload', warn)
     }
   }, [pending])
 
-  const start = useCallback((send: () => void) => {
-    if (ref.current?.waiting) return
-    const p = new PendingSend(() => {
-      ref.current = null
-      setPending(null)
-      send()
-    }, undoWindowMs())
-    ref.current = p
-    setNow(Date.now())
-    setPending(p)
-    p.start()
-  }, [])
+  const start = useCallback(
+    (send: () => unknown, held?: Held) => {
+      if (ref.current?.waiting) return
+      const still = thisSession()
+      // Once the session is over, by key alone: whoever signs in next may read it.
+      const byKey = held?.keys.join(', ')
+      const what = () => (still() ? held?.what : byKey)
+      const p = new PendingSend(() => {
+        ref.current = null
+        setPending(null)
+        window.removeEventListener('pagehide', g.hide)
+        g.done = still() ? Promise.resolve(send()) : Promise.reject(new ApiError(toProblem(undefined, new Response(null, { status: 401 }))))
+        const over = () => {
+          g.forget()
+          if (going.current === g) going.current = null
+        }
+        g.done.then(
+          (said) => {
+            over()
+            if (!held || !(g.left || (g.gone && window.location.pathname !== g.at))) return
+            const own = said as Said | undefined
+            if (typeof own === 'string') toast(own, 'info')
+            else if (own && typeof own === 'object' && 'not' in own) toast(own.not, 'error')
+            else toast(`Sent: ${what()}.`, 'success')
+          },
+          (e: unknown) => {
+            over()
+            if (!held || !(g.left || g.gone)) return
+            if (!g.left) held.line?.()
+            toast(`${mayHaveStored(e) ? `${what()}:` : `Not sent: ${what()}.`} ${failureText(e)}`, 'error')
+          },
+        )
+      }, undoWindowMs())
+      const g: Going = {
+        p,
+        held,
+        at: window.location.pathname,
+        left: false,
+        gone: false,
+        // From the Send itself, not its card: the card may go before the page does.
+        hide: () => {
+          if (held?.body !== undefined && !holdPageHide.off()) p.sendNow()
+        },
+        forget: holding(() => {
+          g.left = true
+          p.sendNow()
+          return g.done
+        }, held?.keys),
+      }
+      window.addEventListener('pagehide', g.hide)
+      going.current = g
+      ref.current = p
+      setNow(Date.now())
+      setPending(p)
+      p.start()
+    },
+    [toast],
+  )
 
   const undo = useCallback((): boolean => {
     const p = ref.current
     if (!p?.undo()) return false
+    if (going.current) {
+      window.removeEventListener('pagehide', going.current.hide)
+      going.current.forget()
+    }
     ref.current = null
+    going.current = null
     setPending(null)
     return true
   }, [])
@@ -61,7 +162,20 @@ export function useUndoSend() {
   // Sends what waits at once (ruling R91): the send itself clears the state.
   const sendNow = useCallback((): boolean => !!ref.current?.sendNow(), [])
 
-  return { waiting: !!pending, msLeft: pending ? pending.left(Math.max(now, Date.now())) : 0, start, undo, sendNow }
+  /** What was sent, or waits, is left: it goes at once, and its outcome is a toast. */
+  const leave = useCallback(() => {
+    const g = going.current
+    if (!g?.held || holdLeave.off()) return
+    if (g.held.line && window.location.pathname === g.at) {
+      g.gone = true
+      return
+    }
+    g.left = true
+    g.p.sendNow()
+  }, [])
+  useEffect(() => leave, [leave])
+
+  return { waiting: !!pending, msLeft: pending ? pending.left(Math.max(now, Date.now())) : 0, start, undo, sendNow, leave }
 }
 
 export interface SendBarProps {

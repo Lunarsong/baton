@@ -34,6 +34,15 @@ vi.mock('../session', async (orig) => {
   const real = (await orig()) as Record<string, unknown>
   return { ...real, useSession: () => ({ me: { person: { handle: 'lead', kind: 'human', version: 3, needs_group: saved }, memberships: [] }, membership: () => undefined, isAdmin: () => false, refresh }) }
 })
+// A decision's card that is one Send: it leaves the list, with Undo.
+vi.mock('./needs/OpenDecision', async () => {
+  const { useInPlace } = await import('./needs/inPlace')
+  const OpenDecision = ({ id }: { id: string }) => {
+    const ip = useInPlace()!
+    return <button data-testid="hold" onClick={() => ip.leave(id, { id, words: 'Sending', undo: () => ip.back(id) })} />
+  }
+  return { OpenDecision }
+})
 vi.mock('../lib/listFeed', () => ({ ListFeed: class { run = () => new Promise(() => {}); stop = () => {} } }))
 vi.mock('../lib/feed', async (orig) => ({ ...((await orig()) as object), watchNetwork: () => () => {}, stopOnPageHide: () => () => {} }))
 
@@ -156,6 +165,23 @@ describe('Dashboard, by kind', () => {
     expect(all(el, `[data-ticket="PA-8"]`).map((r) => r.getAttribute('data-testid'))).toEqual(['needs-start-row'])
     expect(el.querySelector(`${tid('needs-section')}[data-section="approve"]`)).toBeNull()
   })
+  it.each(['kind', 'project'])('a held row, by %s, is in no count, and what holds only it is hidden, still mounted, until Undo', async (by) => {
+    read = world()
+    saved = by
+    const el = await draw()
+    const row = el.querySelector<HTMLElement>('li[data-object="PA-D2"]')!
+    const holds = row.closest('section')!
+    const count = () => [holds.dataset.count, holds.hidden, holds.querySelector('h2')!.getAttribute('aria-label')?.split(', ')[1]]
+    expect(count()).toEqual(['1', false, '1'])
+    await act(async () => row.querySelector<HTMLElement>(tid('needs-row-link'))!.click())
+    await act(async () => row.querySelector<HTMLElement>(tid('hold'))!.click())
+    expect(count()).toEqual(['0', true, '0'])
+    expect(holds.contains(row)).toBe(true)
+    expect(el.querySelector(`${tid('dash-tabs')} [role="tab"]`)!.textContent).toBe('Waiting on you3')
+    await act(async () => el.querySelector<HTMLElement>(tid('needs-sent-undo'))!.click())
+    expect(count()).toEqual(['1', false, '1'])
+  })
+
   it('keeps the sections with rows in order, then the empty kinds as one line in the quiet tail, then FYI', async () => {
     read = world()
     const el = await draw()

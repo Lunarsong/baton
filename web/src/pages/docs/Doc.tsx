@@ -43,6 +43,7 @@ import { TextArea } from '../../ui/TextField'
 import { MarkdownEditor } from '../../ui/MarkdownEditor'
 import { useMentionable } from '../../lib/useMentionable'
 import { noteUnknownMentions } from '../../lib/mentions'
+import { useIdemKey, useSubmit } from '../../lib/useSubmit'
 import { useToast } from '../../ui/Toast'
 import { AgentTag, Avatar } from '../../ui/Who'
 import s from './Doc.module.css'
@@ -880,11 +881,13 @@ function AskUpdate({ x, talk, onClose, onAsked }: { x: DocSection; talk: Talk; o
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string>()
   const changed = x.needs?.changed ?? []
+  const idem = useIdemKey()
   const send = async () => {
+    if (busy) return
     setBusy(true)
     setErr(undefined)
     try {
-      await call(() => api.POST('/v1/workspaces/{ws}/docs/{doc}/asks', { params: { path: { ws: talk.ws, doc: talk.key } }, body: { agent, sections: [x.outline.id], ...(note.trim() ? { note: note.trim() } : {}) } }))
+      await idem.send(talk.key, { agent, sections: [x.outline.id], ...(note.trim() ? { note: note.trim() } : {}) }, (body) => call(() => api.POST('/v1/workspaces/{ws}/docs/{doc}/asks', { params: { path: { ws: talk.ws, doc: talk.key } }, body })))
       onAsked(agent)
     } catch (e) {
       setErr(wordsOf(e))
@@ -940,11 +943,13 @@ function ThreadView({ t, section, talk, onFold, foldable, panel, current, onPick
   const foot = useRef<HTMLDivElement>(null)
   // Resolve and Reopen leave a thread in place with the other button: focus moves to it.
   const keep = (ok: boolean) => ok && foot.current?.querySelector<HTMLElement>('button:last-of-type')?.focus()
-  const send = () =>
-    void talk.act('Replying', () => call(() => api.POST('/v1/workspaces/{ws}/docs/{doc}/comments', { params: { path: { ws: talk.ws, doc: talk.key } }, body: { section, body: text, reply_to: t.root.id } })), () => {
+  const idem = useIdemKey()
+  const { run: send } = useSubmit(async () => {
+    await talk.act('Replying', () => idem.send(talk.key, { section, body: text, reply_to: t.root.id }, (body) => call(() => api.POST('/v1/workspaces/{ws}/docs/{doc}/comments', { params: { path: { ws: talk.ws, doc: talk.key } }, body }))), () => {
       setText('')
       setReplying(false)
     })
+  })
   return (
     // In All comments a click on the thread, not on its controls, chooses it;
     // its section's line above is the same choice from the keyboard.
@@ -961,7 +966,7 @@ function ThreadView({ t, section, talk, onFold, foldable, panel, current, onPick
       {replying && !gone && (
         <div className={s.replyField}>
           <input className={s.input} type="text" placeholder="Reply" aria-label={`Reply to ${t.root.by}`} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && text.trim() && send()} autoFocus />
-          <Button size="sm" disabled={!text.trim()} onClick={send}>
+          <Button size="sm" disabled={!text.trim()} onClick={() => void send()}>
             Send reply
           </Button>
         </div>
@@ -1029,6 +1034,10 @@ function NewComment({ section, talk, onDone }: { section: string; talk: Talk; on
   const [text, setText] = useState('')
   // "@" offers the workspace's members, people and agents, as the ticket's composer does (R376).
   const offered = useMentionable(talk.ws)
+  const idem = useIdemKey()
+  const { run: send } = useSubmit(async () => {
+    await talk.act('Commenting', () => idem.send(talk.key, { section, body: text }, (body) => call(() => api.POST('/v1/workspaces/{ws}/docs/{doc}/comments', { params: { path: { ws: talk.ws, doc: talk.key } }, body }))), onDone)
+  })
   return (
     <div className={s.thread} data-testid="doc-new-comment">
       <MarkdownEditor
@@ -1052,7 +1061,7 @@ function NewComment({ section, talk, onDone }: { section: string; talk: Talk; on
         <Button variant="ghost" size="sm" onClick={onDone}>
           Cancel
         </Button>
-        <Button size="sm" disabled={!text.trim()} onClick={() => void talk.act('Commenting', () => call(() => api.POST('/v1/workspaces/{ws}/docs/{doc}/comments', { params: { path: { ws: talk.ws, doc: talk.key } }, body: { section, body: text } })), onDone)}>
+        <Button size="sm" disabled={!text.trim()} onClick={() => void send()}>
           Comment
         </Button>
       </div>

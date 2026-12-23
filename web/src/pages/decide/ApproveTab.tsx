@@ -16,12 +16,13 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { EnrolmentRequestView, OwedRow, ProposalRow, ProposalView } from '../../api/types'
 import { ProblemNotice } from '../../components/ProblemNotice'
-import { proposalTitle, approveBody, approveProblem, approveQueue, initialGrant, moveConfirms, operationLabel, proposalLine, type ApproveItem } from '../../lib/approvals'
+import { proposalTitle, approveBody, approveProblem, approveQueue, batchOutcomeText, initialGrant, moveConfirms, operationLabel, proposalLine, type ApproveItem } from '../../lib/approvals'
 import { ApiError } from '../../api/client'
 import { cx } from '../../lib/cx'
 import { guard } from '../../lib/guard'
+import { thisSession } from '../../lib/heldSend'
 import { plural } from '../../lib/format'
-import { newKey } from '../../lib/useSubmit'
+import { mayHaveStored, newKey } from '../../lib/useSubmit'
 import { useSession } from '../../session'
 import { Alert } from '../../ui/Alert'
 import { Badge } from '../../ui/Badge'
@@ -396,11 +397,21 @@ function ApproveBatch({ items, now, onDone }: { items: ApproveItem[]; now: numbe
     const key = newKey()
     const go = chosen.map((c, i) => ({ c, idem: `${key}:${i}` }))
     setSummary('')
+    const still = thisSession()
+    // Those with no reply yet; a request has no key a person knows it by.
+    const keys = go.map(({ c }) => (c.kind === 'request' ? 'a connection request' : c.p!.key))
     undo.start(() => {
       setBusy(true)
-      void (async () => {
+      return (async () => {
         const results = new Map<string, Result>()
+        const outcomes = () =>
+          go.map(({ c }) => {
+            const r = results.get(c.id)
+            return { name: c.kind === 'request' ? c.v!.host_label : c.p!.key, done: r?.ok, unknown: !!r && !r.ok && mayHaveStored(r.error) }
+          })
         for (const { c, idem } of go) {
+          // Signed out before the last had gone, a slow server's: the rest stay, and it is said here, the page being gone.
+          if (!still()) return { not: `Signed out before all were sent: ${batchOutcomeText(outcomes())}` }
           try {
             if (c.kind === 'request') {
               if (c.draft!.choice === 'approve') {
@@ -420,6 +431,7 @@ function ApproveBatch({ items, now, onDone }: { items: ApproveItem[]; now: numbe
           } catch (e) {
             results.set(c.id, { ok: false, error: e })
           }
+          keys.shift()
         }
         // A proposal done reads approved or denied, as its own page does.
         const decided = (c: BatchCard, r?: Result) =>
@@ -428,8 +440,9 @@ function ApproveBatch({ items, now, onDone }: { items: ApproveItem[]; now: numbe
         const ok = [...results.values()].filter((r) => r.ok).length
         setSummary(`${plural(ok, 'item')} done${results.size > ok ? `; ${results.size - ok} refused, each saying why` : ''}`)
         setBusy(false)
+        return ok < go.length ? { not: batchOutcomeText(outcomes()) } : undefined
       })()
-    })
+    }, { what: `your answers to ${plural(go.length, 'approval')}`, keys })
   }
 
   const resultNode = (r?: Result) =>

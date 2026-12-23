@@ -1,0 +1,126 @@
+// @vitest-environment jsdom
+// Sign-out while an answer waits out its undo window (BAT-217): it is sent
+// before the session ends, never after it, and a toast says so. Sign-out
+// waits for the reply, but not for ever. A session that ends by itself says
+// what waited was not sent.
+import { act } from 'react'
+import { createRoot } from 'react-dom/client'
+import { MemoryRouter } from 'react-router'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { api, ApiError, call, toProblem } from './api/client'
+import { useUndoSend } from './pages/decide/SendBar'
+import { LoginPage } from './pages/Login'
+import { SessionProvider, useSession } from './session'
+import { ToastProvider } from './ui/Toast'
+
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+let done = () => {}
+let log: string[] = []
+beforeEach(() => {
+  log = []
+  vi.useFakeTimers()
+  vi.spyOn(api, 'GET').mockResolvedValue({ data: { csrf_token: 'x', person: { handle: 'ines' }, memberships: [], session: { id: 's' } }, response: new Response() } as never)
+  vi.spyOn(api, 'POST').mockImplementation((async (path: string) => {
+    log.push(path)
+    return { data: {}, response: new Response() }
+  }) as never)
+})
+afterEach(() => {
+  done()
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+})
+
+async function mount(reply?: () => Promise<unknown>, held = true) {
+  let hold!: ReturnType<typeof useUndoSend>
+  let session!: ReturnType<typeof useSession>
+  function Page() {
+    hold = useUndoSend()
+    return null
+  }
+  function App() {
+    session = useSession()
+    return session.status === 'in' ? <Page /> : session.status === 'out' ? <LoginPage /> : null
+  }
+  const host = document.createElement('div')
+  const root = createRoot(host)
+  await act(async () => root.render(<MemoryRouter><ToastProvider><SessionProvider><App /></SessionProvider></ToastProvider></MemoryRouter>))
+  done = () => act(() => root.unmount())
+  act(() =>
+    hold.start(async () => {
+      log.push('answer')
+      await reply?.()
+      log.push('stored')
+    }, held ? { what: 'PA-D4, B', keys: ['PA-D4'], body: {} } : undefined),
+  )
+  return { host, signOut: () => act(async () => void session.signOut()), undo: () => act(() => void hold.undo()), refresh: () => act(async () => void (await session.refresh().catch(() => {}))) }
+}
+
+it('sends what waits, and hears its reply, before the session ends', async () => {
+  const { host, signOut } = await mount(undefined)
+  await signOut()
+  expect(log).toEqual(['answer', 'stored', '/v1/auth/logout'])
+  expect(host.querySelector('[data-testid="toast"]')!.textContent).toContain('Sent: PA-D4, B.')
+  expect(host.querySelector('[data-testid="login-unconfirmed"]')).toBeNull()
+})
+
+it('an approval’s Send goes the same way, and never under the next person’s session', async () => {
+  const { signOut } = await mount(undefined, false)
+  await signOut()
+  await act(async () => void vi.advanceTimersByTime(15_000))
+  expect(log).toEqual(['answer', 'stored', '/v1/auth/logout'])
+})
+
+it('signs out after five seconds without a reply, and at once when nothing waits', async () => {
+  const slow = await mount(() => new Promise(() => {}))
+  await slow.signOut()
+  expect(log).toEqual(['answer'])
+  await act(async () => void vi.advanceTimersByTime(5_000))
+  expect(log).toEqual(['answer', '/v1/auth/logout'])
+  // By its key alone: whoever signs in next may read it.
+  expect(slow.host.querySelector('[data-testid="login-unconfirmed"]')?.textContent).toBe('Signed out. Baton didn’t confirm PA-D4; check it when you sign in again.')
+  done()
+  log = []
+  const undone = await mount(undefined)
+  undone.undo()
+  await undone.signOut()
+  expect(log).toEqual(['/v1/auth/logout'])
+})
+
+it('held as the session ends by itself, it says it was not sent, never that it was', async () => {
+  // As the server words it, for a client.
+  const over = { status: 401, code: 'unauthenticated', title: 'Unauthorized', detail: 'decision.answer needs a credential: a web session\'s cookie, or a token sent as Authorization: Bearer.', fix: 'Sign in again, enrol again, or start a new session.' }
+  const { host } = await mount(() => Promise.reject(new ApiError(toProblem(over, new Response(null, { status: 401 })))))
+  await act(async () => void (await call(async () => ({ error: over, response: new Response(null, { status: 401 }) })).catch(() => {})))
+  expect(log).toEqual([])
+  expect([...host.querySelectorAll('[data-testid="toast"]')].map((t) => t.textContent)).toEqual(['Not sent: PA-D4. Your session ended. Sign in again.'])
+})
+
+it('an approval held as the session ends by itself never goes, though someone else has signed in by then', async () => {
+  await mount(undefined, false)
+  await act(async () => void (await call(async () => ({ error: { status: 401, code: 'session_ended' }, response: new Response(null, { status: 401 }) })).catch(() => {})))
+  await act(async () => void vi.advanceTimersByTime(15_000))
+  expect(log).toEqual([])
+})
+
+it('someone else’s session, read again in this tab, ends this one: what waited never goes as theirs (ui_same_person)', async () => {
+  const { host, refresh } = await mount(undefined)
+  vi.mocked(api.GET).mockResolvedValue({ data: { csrf_token: 'y', person: { handle: 'mo' }, memberships: [], session: { id: 't' } }, response: new Response() } as never)
+  await refresh()
+  expect(host.querySelector('[data-testid="login-ended"]')?.textContent).toBe('You’re signed out here: someone else signed in on this browser. Nothing you did here since was sent.')
+  expect(host.querySelector('[data-testid="toast"]')?.textContent).toContain('Not sent: PA-D4. ')
+  // A page that failed to save reads the session again, after the tab's own is over: it never becomes theirs.
+  await refresh()
+  expect(host.querySelector('[data-testid="login-ended"]')).not.toBeNull()
+  await act(async () => void vi.advanceTimersByTime(15_000))
+  expect(log).toEqual([])
+})
+
+it('a reply that comes after sign-out gave up on it is told by key alone: whoever signs in next may read it', async () => {
+  let reply = () => {}
+  const { host, signOut } = await mount(() => new Promise<void>((r) => (reply = r)))
+  await signOut()
+  await act(async () => void vi.advanceTimersByTime(5_000))
+  await act(async () => reply())
+  expect(host.querySelector('[data-testid="toast"]')?.textContent).toMatch(/^Sent: PA-D4\.(?! B)/)
+})

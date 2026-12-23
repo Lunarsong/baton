@@ -158,14 +158,20 @@ export function leanDraft(saved: SavedLeaning, base: CardDraft): CardDraft {
 
 /**
  * The weigh-in bar's words: the saved leaning while the draft says it, the
- * draft not yet sent, or what the card holds; "Already sent" when the
+ * draft not yet sent (its words alone, where the choice is the one sent), or what the card holds; "Already sent" when the
  * server found nothing new in a Send (BAT-209).
  */
-export function leanBarText(saved: SavedLeaning | undefined, by: string, dr: Pick<CardDraft, 'mode' | 'option'>, o: { same?: boolean; unchanged?: boolean } = { same: true }): string {
+export function leanBarText(saved: SavedLeaning | undefined, by: string, dr: Pick<CardDraft, 'mode' | 'option'> & { comment?: string }, o: { same?: boolean; unchanged?: boolean } = { same: true }): string {
   const savedOther = !!saved && 'other' in saved
   if (saved && o.unchanged) return savedOther ? `Already sent: you suggest something else. ${by} sees your words with your name.` : `Already sent: you lean ${(saved as { option: string }).option}. ${by} sees it with your name.`
   if (saved && o.same !== false) return savedOther ? `You suggest something else. ${by} sees your words with your name; change it until it is answered.` : `You lean ${(saved as { option: string }).option}. ${by} sees it with your name; change it until it is answered.`
   const now = dr.mode === 'other' ? 'You suggest something else' : dr.option ? `You lean ${dr.option}` : ''
+  // What was sent, with other words: the choice stands as sent, only the words wait.
+  if (savedOther && dr.mode === 'other') return `You suggest something else. Your new words aren’t sent yet; ${by} still sees the old ones.`
+  if (saved && !savedOther && dr.mode !== 'other' && dr.option === (saved as { option: string }).option) {
+    const why = !dr.comment?.trim() ? `You took your reason out, not sent yet; ${by} still sees it.` : (saved as { line?: string }).line ? `Your new reason isn’t sent yet; ${by} still sees the old one.` : `Your reason isn’t sent yet; ${by} sees none.`
+    return `You lean ${dr.option}. ${why}`
+  }
   if (saved && now) return `${now}, not sent yet; ${by} still sees ${savedOther ? 'something else' : (saved as { option: string }).option}.`
   return now || 'Choose the option you lean toward, or Other.'
 }

@@ -31,11 +31,16 @@ vi.mock('../approve/requests', async (orig) => {
     body_hash: 'ab'.repeat(32),
     reason: 'Saved carts first.',
     state: 'pending',
+    may_approve: true,
     proposed: { at: Date.UTC(2026, 10, 5, 10, 0), by: { kind: 'agent', id: 'a_01JA6Z3E4M7Q8R2S5T6V7W8X9Y', handle: 'plan-1' }, seq: 40 },
-    expires_at: Date.UTC(2026, 10, 8),
+    expires_at: Date.UTC(2126, 10, 8),
     version: 1,
   }
-  return { ...real, getProposal: vi.fn(async () => ({ proposal })) }
+  const refused = async () => {
+    const { ApiError } = await import('../../api/client')
+    throw new ApiError({ type: '', title: 'No', status: 409, code: 'validation_failed', detail: 'PA-9 is an arc no longer open.', fix: 'Read config.get again.', retryable: false })
+  }
+  return { ...real, getProposal: vi.fn(async () => ({ proposal })), approveProposal: refused }
 })
 vi.mock('../../session', async (orig) => {
   const real = (await orig()) as Record<string, unknown>
@@ -65,6 +70,22 @@ it('says project where the check says arc, and effort where it says smaller arc'
     'Now holds 4 projects; now_max is 3. Fix: move 1 to Next, or raise now_max.',
     'PA-31 is not inside PA-30. Fix: except only the efforts inside the paused project.',
   ])
+  act(() => root.unmount())
+  host.remove()
+})
+
+it('says a refused approval in the web’s words, with its fix', async () => {
+  h.checked = { violations: [], warnings: [] }
+  const host = document.createElement('div')
+  document.body.append(host)
+  const root = createRoot(host)
+  await act(async () => root.render(<MemoryRouter><FocusProposal ws="PA" pkey="PA-P4" level="edit" focus={focus} arcs={[]} labels={{}} crumbs={[]} onCopy={() => {}} /></MemoryRouter>))
+  await act(async () => {})
+  await act(async () => {})
+  await act(async () => host.querySelector<HTMLElement>('[data-testid="fp-approve"]')!.click())
+  await act(async () => host.querySelector<HTMLElement>('[data-testid="fp-send-now"]')!.click())
+  await act(async () => new Promise((r) => setTimeout(r, 20)))
+  expect(host.querySelector('[data-testid="fp-error"]')!.textContent).toBe('It was not sentPA-9 is a project no longer open. Read the config page again.')
   act(() => root.unmount())
   host.remove()
 })

@@ -10,7 +10,7 @@
 
 import { useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router'
-import { api, call } from '../api/client'
+import { api, ApiError, call } from '../api/client'
 import { needsKeys, useMembers, useTicket } from '../api/queries'
 import { invalidate, useApi } from '../api/useApi'
 import { backToAsker, questionGroups } from '../lib/addressees'
@@ -20,8 +20,9 @@ import { GroupedPicker } from '../ui/picker/Picker'
 import { AUTOMATIC } from '../ui/picker/types'
 import { askedName, askedToast, askPlan, findTickets, keyTyped, type AskAbout } from '../lib/ask'
 import { mentionable, noteUnknownMentions } from '../lib/mentions'
+import { problemText } from '../lib/problem'
 import { citedIds, pointHeld, refusalText, useUploads, withoutHeld } from '../lib/uploads'
-import { newKey, useSubmit } from '../lib/useSubmit'
+import { newKey, useIdemKey, useSubmit } from '../lib/useSubmit'
 import { useClaim } from '../pages/ticket/HoldLine'
 import { useSession } from '../session'
 import { Button } from '../ui/Button'
@@ -31,7 +32,7 @@ import { MarkdownEditor } from '../ui/MarkdownEditor'
 import { SearchField } from '../ui/SearchField'
 import { Select, type Option } from '../ui/Select'
 import { useToast } from '../ui/Toast'
-import { ProblemNotice } from './ProblemNotice'
+import { problemOf, ProblemNotice } from './ProblemNotice'
 import { AutoLineWords } from './AutoLineWords'
 import s from './AskDialog.module.css'
 
@@ -109,6 +110,11 @@ export function AskDialog({ ws: given, workspaces, start, chooseFirst, ticket, o
   // Ask again asks on, and each held reference's attachment.
   const sentTo = useRef<string | undefined>(undefined)
   const stored = useRef(new Map<string, string>())
+  // One key for the ticket and one for the question, each kept while what it
+  // sends stays the same (BAT-233): Ask again after a lost reply is the same
+  // question, not a second one.
+  const ticketKey = useIdemKey()
+  const entryKey = useIdemKey()
 
   const ask = useSubmit(async () => {
     setChecked(true)
@@ -120,7 +126,7 @@ export function AskDialog({ ws: given, workspaces, start, chooseFirst, ticket, o
     // assignee: the two name the same agent (R250).
     const auto = to === AUTOMATIC
     if (plan.create && !key) {
-      const r = await call(() => api.POST('/v1/workspaces/{ws}/tickets', { params: { path: { ws } }, body: { ...plan.create!, ...(auto ? { assign: 'auto' as const, assignees: [] } : {}), idempotency_key: newKey() } }))
+      const r = await ticketKey.send(ws, { ...plan.create, ...(auto ? { assign: 'auto' as const, assignees: [] } : {}) }, (b) => call(() => api.POST('/v1/workspaces/{ws}/tickets', { params: { path: { ws } }, body: b })))
       made.current = r.ticket.key
       key = made.current
     }
@@ -144,13 +150,13 @@ export function AskDialog({ ws: given, workspaces, start, chooseFirst, ticket, o
     }
     const body = pointHeld(text, stored.current).trim()
     const entry = { ...plan.entry, fields: questionTo(to, plan.block) }
-    const r = await call(() => api.POST('/v1/tickets/{key}/entries', { params: { path: { key: key! } }, body: { ...entry, body, idempotency_key: newKey() } }))
+    const r = await entryKey.send(key, { ...entry, body }, (b) => call(() => api.POST('/v1/tickets/{key}/entries', { params: { path: { key: key! } }, body: b })))
     pics.markSent()
     if (refused) toast(`Not attached to ${key}:${refused}`, 'error')
     noteUnknownMentions(toast, r)
     if (plan.block) {
       await call(() => api.POST('/v1/tickets/{key}/waits', { params: { path: { key: key! } }, body: { kind: 'question', target: r.entry.id, idempotency_key: newKey() } })).catch((e: unknown) =>
-        toast(`The question is asked, but its wait was not added: ${e instanceof Error ? e.message : String(e)}`, 'error'),
+        toast(`The question is asked, but its wait was not added: ${e instanceof ApiError ? problemText(e.problem) : problemOf(e).detail}`, 'error'),
       )
     }
     invalidate(needsKeys.all)

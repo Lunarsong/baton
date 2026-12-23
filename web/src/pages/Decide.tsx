@@ -68,6 +68,7 @@ import {
 } from '../lib/decisions'
 import { useAtOnce, useFresh } from '../lib/atOnce'
 import { plural } from '../lib/format'
+import { keeps, sendHeld } from '../lib/heldSend'
 import { useNow, usePhone, useQuery } from '../lib/hooks'
 import { useShortcuts } from '../lib/shortcuts'
 import { newKey } from '../lib/useSubmit'
@@ -838,9 +839,10 @@ function Batch({ rows, marks, now, onDone, onFinished }: { rows: DecisionRow[]; 
     const key = newKey()
     setSummary('')
     setError(undefined)
+    const request = batchBody(batch.map((b) => ({ decision: b.key, body: { ...b.body, client_hint: clientHint() } })), key)
     undo.start(() => {
       setBusy(true)
-      call(() => api.POST('/v1/decisions/answers', { body: { ...batchBody(batch.map((b) => ({ decision: b.key, body: { ...b.body, client_hint: clientHint() } })), key) } }))
+      return sendHeld(() => call(() => api.POST('/v1/decisions/answers', { body: request, keepalive: keeps(request) })))
         .then((r) => {
           const results = resultsByCard(r.results, batch.length)
           setSummary(batchSummary(results))
@@ -854,10 +856,14 @@ function Batch({ rows, marks, now, onDone, onFinished }: { rows: DecisionRow[]; 
           )
           for (const [k, { r: res }] of byKey) if (res && res.status < 300) afterAnswer(k, res.ack)
           invalidate((k) => k.startsWith('decision.list:'))
+          return `${batchSummary(results)}.`
         })
-        .catch((e) => setError(e))
+        .catch((e) => {
+          setError(e)
+          throw e
+        })
         .finally(() => setBusy(false))
-    })
+    }, { what: plural(batch.length, 'answer'), keys: batch.map((b) => b.key), body: request })
   }
 
   // j and k move between cards, bringing the next into view. A click that

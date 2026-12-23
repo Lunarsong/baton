@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, busyDelays, call, isAbort, makeClient, onRefusal, setCSRFToken, setUnauthenticatedHandler, toProblem } from './client'
+import { failureText, endedText } from '../lib/problem'
+import { api, ApiError, busyDelays, call, isAbort, makeClient, onRefusal, setCSRFToken, setUnauthenticatedHandler, toProblem } from './client'
 
 function recorder(status = 200, body: unknown = {}) {
   const seen: Request[] = []
@@ -54,6 +55,12 @@ describe('call (ui_unauth_redirect)', () => {
     expect(err).toBeInstanceOf(ApiError)
     expect((err as ApiError).code).toBe('unauthenticated')
     expect(called).toBe(false)
+  })
+  it('says in plain words that a form changed after a lost reply was not sent, as its first try was saved', async () => {
+    const { client } = recorder(422, { status: 422, code: 'idempotency_key_reused', detail: 'This key was used for ticket.create on PA with a different request (event 41).', fix: 'Use a new key for a new request, or resend the original request to get its result.', retryable: false })
+    const err = (await call(() => client.POST('/v1/auth/login', { body: { handle: 'lead', password: 'x' } })).catch((e) => e)) as ApiError
+    expect(err.problem).toMatchObject({ code: 'idempotency_key_reused', detail: 'Your earlier try was saved after all, so this changed one was not sent.' })
+    expect(err.problem.fix).toBe('Look at what was saved first; send this again only if you still want it too.')
   })
   it('returns the data of a success', async () => {
     const { client } = recorder(200, { workspaces: [{ key: 'PA', name: 'Project A', open_tickets: 6 }] })
@@ -184,5 +191,53 @@ describe('onRefusal', () => {
     stop()
     await expect(call(() => client.GET('/v1/workspaces'))).rejects.toBeInstanceOf(ApiError)
     expect(heard).toEqual(['workspace_archived'])
+  })
+})
+
+/** A server whose cookie is now this person's, with a token of its own: a write under another token is refused, as the server refuses it. */
+function cookieOf(handle: string) {
+  const writes: string[] = []
+  vi.spyOn(api, 'GET').mockResolvedValue({ data: { csrf_token: 'csrf-new', person: { handle } }, response: new Response() } as never)
+  const client = makeClient({
+    baseUrl: 'http://baton.test',
+    fetch: async (r) => {
+      const ok = r.headers.get('X-CSRF-Token') === 'csrf-new'
+      writes.push(ok ? `stored as ${handle}` : 'refused')
+      return Response.json(ok ? { key: 'PA-9' } : { status: 403, code: 'csrf_failed', detail: 'The X-CSRF-Token header does not match the session.', fix: 'Read the session again.', retryable: false }, { status: ok ? 200 : 403 })
+    },
+  })
+  return { writes, send: () => call(() => client.POST('/v1/workspaces/{ws}/tickets', { params: { path: { ws: 'PA' } }, body: { title: 'Checkout flow' } })) }
+}
+
+describe('a write refused for its CSRF token (ui_same_person)', () => {
+  afterEach(() => void vi.restoreAllMocks())
+
+  it('goes again when the browser’s session is still the same person’s', async () => {
+    setCSRFToken('csrf-old', 'lead')
+    const { writes, send } = cookieOf('lead')
+    await expect(send()).resolves.toEqual({ key: 'PA-9' })
+    expect(writes).toEqual(['refused', 'stored as lead'])
+  })
+
+  it('never goes as someone else who signed in: the tab’s session ends, and says so', async () => {
+    setCSRFToken('csrf-old', 'lead')
+    const over: string[] = []
+    setUnauthenticatedHandler((p) => over.push(endedText(p)))
+    const { writes, send } = cookieOf('ines')
+    const err = await send().catch((e) => e)
+    expect(writes).toEqual(['refused'])
+    const words = 'You’re signed out here: someone else signed in on this browser. Nothing you did here since was sent.'
+    expect(over).toEqual([words])
+    expect(failureText(err)).toBe(words)
+    // Nor does the next one, on the token that was theirs.
+    await send().catch(() => {})
+    expect(writes).toEqual(['refused', 'refused'])
+  })
+
+  it('never goes from a tab that is signed out', async () => {
+    setCSRFToken('')
+    const { writes, send } = cookieOf('ines')
+    await expect(send()).rejects.toBeInstanceOf(ApiError)
+    expect(writes).toEqual(['refused'])
   })
 })

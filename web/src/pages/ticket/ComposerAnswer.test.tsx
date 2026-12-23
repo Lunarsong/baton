@@ -8,6 +8,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { ApiError, networkProblem } from '../../api/client'
 import type { EntryMove, EntryRow, EntryView } from '../../api/types'
 import { atDayClock, dayClock } from '../../lib/format'
 import { Composer, InlineComposer, questionClosed } from './Composer'
@@ -375,5 +376,40 @@ describe('a question closed from the entry menu leaves the inline composer at on
     m.write('a note after the question closed.')
     await m.send()
     expect(sent()).toEqual({ type: 'note', body: 'a note after the question closed.', idempotency_key: expect.any(String) })
+  })
+})
+
+describe('one entry is stored once (BAT-233)', () => {
+  const lost = () => new ApiError(networkProblem(new Error('offline')))
+  const keys = () => post.mock.calls.map((c) => (c[1] as { body: { idempotency_key: string } }).body.idempotency_key)
+
+  it('Post again after a lost reply keeps the key; changed words take a new one', async () => {
+    const m = mount([])
+    m.use()
+    m.write('The export is done.')
+    post.mockRejectedValueOnce(lost())
+    await m.send()
+    post.mockRejectedValueOnce(lost())
+    await m.send()
+    m.write('The export is done, refunds included.')
+    await m.send()
+    expect(keys()).toHaveLength(3)
+    expect(keys()[1]).toBe(keys()[0])
+    expect(keys()[2]).not.toBe(keys()[0])
+  })
+
+  it('Post pressed twice posts once; the same words written again later are a new entry', async () => {
+    const m = mount([])
+    m.use()
+    m.write('Seen.')
+    await act(async () => {
+      m.area().form!.requestSubmit()
+      m.area().form!.requestSubmit()
+    })
+    expect(keys()).toHaveLength(1)
+    m.write('Seen.')
+    await m.send()
+    expect(keys()).toHaveLength(2)
+    expect(keys()[1]).not.toBe(keys()[0])
   })
 })

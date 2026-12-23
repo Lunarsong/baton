@@ -6,8 +6,8 @@
 // whose Review opens the review step here. Unblock, Review and FYI rows
 // keep their own actions on the row, beside it. A reply typed and not
 // sent stays when the row closes: opening the row again brings it back.
-import { useCallback, useMemo } from 'react'
-import { api, call } from '../../api/client'
+import { useCallback, useMemo, useState } from 'react'
+import { ApiError } from '../../api/client'
 import { getEntry, needsKeys, useConfig, useMembers, useTicket } from '../../api/queries'
 import { invalidate } from '../../api/useApi'
 import { useMoveFlow } from '../../components/MoveFlow'
@@ -15,18 +15,21 @@ import { ProblemNotice } from '../../components/ProblemNotice'
 import { approvalMoves } from '../../lib/approvalCall'
 import { useNow } from '../../lib/hooks'
 import { sentWords, undoneWords } from '../../lib/needsOpen'
+import { problemText } from '../../lib/problem'
 import { approvalWait } from '../../lib/review'
 import { useSession } from '../../session'
 import { Skeleton } from '../../ui/Skeleton'
 import { useToast } from '../../ui/Toast'
-import { ApprovalCall } from '../ticket/ApprovalCall'
+import { useUndoSend } from '../decide/SendBar'
+import { ApprovalCall, type LeanHold } from '../ticket/ApprovalCall'
 import { InlineComposer, useQuestionsToMe } from '../ticket/Composer'
 import { SummaryPanel } from '../ticket/SummaryPanel'
-import { useHoldList, useInPlace, useOpenReady } from './inPlace'
+import { useHeldRow, useRowBack } from './heldRow'
+import { useDrafted, useHoldList, useInPlace, useOpenReady } from './inPlace'
 import { moveQuestion } from './rows'
 import s from './Needs.module.css'
 
-export function OpenTicket({ id, ticket: key, ws, question, approve, lean }: { id: string; ticket: string; ws: string; question?: { id: string; asker?: string }; approve?: boolean; lean?: boolean }) {
+export function OpenTicket({ id, ticket: key, ws, question, approve }: { id: string; ticket: string; ws: string; question?: { id: string; asker?: string }; approve?: boolean }) {
   const ip = useInPlace()
   const read = useTicket(key)
   const t = read.data?.ticket
@@ -55,7 +58,7 @@ export function OpenTicket({ id, ticket: key, ws, question, approve, lean }: { i
     configRead: config,
     onMoved: changed,
     onConflict: (_t, p, kept) => {
-      if (!kept) toast(p.detail || p.title, 'error')
+      if (!kept) toast(problemText(p) || p.title, 'error')
       changed()
     },
   })
@@ -64,8 +67,10 @@ export function OpenTicket({ id, ticket: key, ws, question, approve, lean }: { i
   const toMe = useQuestionsToMe(question && canWrite ? read.data : undefined, asker)
   const questions = useMemo(() => (question ? [...toMe.rows.filter((q) => q.id === question.id), ...toMe.rows.filter((q) => q.id !== question.id)] : []), [toMe.rows, question])
   useOpenReady(!!t && !!cur)
-  const drafted = ip?.drafted
-  const onDirty = useCallback((dirty: boolean) => drafted?.(id, dirty), [drafted, id])
+  // A reply or a leaning typed and not sent: the row keeps it when it closes.
+  const [replying, setReplying] = useState(false)
+  const [leaning, setLeaning] = useState(false)
+  useDrafted(id, replying || leaning)
 
   const answered = async () => {
     if (!question) return changed()
@@ -79,7 +84,7 @@ export function OpenTicket({ id, ticket: key, ws, question, approve, lean }: { i
         invalidate(needsKeys.all)
         ip?.back(id)
       } catch (e) {
-        ip?.say({ id, words: `${question.asker ? `${question.asker}’s question` : 'The question'} on ${key} stays answered: ${e instanceof Error ? e.message : 'it could not be opened again'}.` })
+        ip?.say({ id, words: `${question.asker ? `${question.asker}’s question` : 'The question'} on ${key} stays answered: ${(e instanceof ApiError ? problemText(e.problem) : 'it could not be opened again').replace(/\.$/, '')}.` })
       }
     }
     // The next row opens from the list as it stands, before it is read again.
@@ -87,14 +92,29 @@ export function OpenTicket({ id, ticket: key, ws, question, approve, lean }: { i
     changed()
   }
 
-  // A row that asks only the viewer's view: the leaning sent from it leaves
-  // the list with its Sent line, as a decision's leaning does (R471). It is
-  // sent at once, so the line has no Undo.
-  const leaned = async () => {
-    const got = await call(() => api.GET('/v1/tickets/{key}', { params: { path: { key }, query: { full: true, view: 'current' } } })).catch(() => undefined)
-    const mine = got?.current?.approval?.leanings?.find((l) => l.by === me?.person.handle)
-    if (mine) ip?.leave(id, { id, words: sentWords({ what: 'leaning', key, chose: mine.lean === 'send_back' ? 'send back' : mine.lean, phase: 'sent' }) })
-    changed()
+  // A leaning on the approval waits out the undo window with its row off the
+  // list, as one on a decision does (R471).
+  const held = useUndoSend()
+  const comeBack = useRowBack(id)
+  const [chose, setChose] = useState('')
+  const [failed, setFailed] = useState<unknown>()
+  const stored = useHeldRow({ id, what: 'leaning', key, chose, waiting: held.waiting, msLeft: held.msLeft, undo: held.undo, failed })
+  const hold: LeanHold = {
+    waiting: held.waiting,
+    drafted: setLeaning,
+    start: (send, words, body) => {
+      setChose(words)
+      setFailed(undefined)
+      held.start(
+        async () => {
+          const e = await send()
+          if (e === undefined) return stored()
+          setFailed(e)
+          throw e
+        },
+        { what: `your leaning on ${key}, ${words}`, keys: [key], body, line: comeBack },
+      )
+    },
   }
 
   if (read.error && !t) return <ProblemNotice error={read.error} />
@@ -103,11 +123,11 @@ export function OpenTicket({ id, ticket: key, ws, question, approve, lean }: { i
     <div className={s.openTicket} data-testid="needs-open-ticket" data-key={key}>
       <SummaryPanel ticket={key} cur={cur} now={now} canWrite={false} onEdit={() => {}} />
       {approval || (approve && canWrite && approvalWait(cur)) ? (
-        <ApprovalCall moves={approval} wait={approvalWait(cur)} approval={cur?.approval} now={now} ticketKey={key} viewer={asker} onReview={(rejectTo) => move.review({ key, from: 'needs', rejectTo })} onChanged={lean ? () => void leaned() : changed} />
+        <ApprovalCall moves={approval} wait={approvalWait(cur)} approval={cur?.approval} now={now} ticketKey={key} viewer={asker} onReview={(rejectTo) => move.review({ key, from: 'needs', rejectTo })} onChanged={changed} hold={hold} />
       ) : null}
       {question && canWrite && (
         <div className={s.openReply} data-testid="needs-open-reply">
-          <InlineComposer ticket={key} config={cfg} members={memberList} asker={asker} onAdded={() => void answered()} onDirty={onDirty} questions={questions} questionsAt={toMe.at} />
+          <InlineComposer ticket={key} config={cfg} members={memberList} asker={asker} onAdded={() => void answered()} onDirty={setReplying} questions={questions} questionsAt={toMe.at} />
         </div>
       )}
       {move.ui}

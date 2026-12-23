@@ -6,9 +6,10 @@ import { api, ApiError, call, type ProblemDoc } from '../../api/client'
 import { decisionKeys, keys as queryKeys } from '../../api/queries'
 import type { DecisionAnswerOut, DecisionView } from '../../api/types'
 import { invalidate } from '../../api/useApi'
-import { answerBody, draftProblem, draftUntouched, newDraft, outcomeOf, pickOption, sendBlocked, setMode, type CardMode, type Purpose } from '../../lib/decisions'
+import { answerBody, draftProblem, draftUntouched, newDraft, outcomeOf, pickOption, sendBlocked, sendingWhat, setMode, type CardMode, type Purpose } from '../../lib/decisions'
 import { pickIndex, type Action } from '../../lib/keys'
-import { newKey } from '../../lib/useSubmit'
+import { keeps, sendHeld } from '../../lib/heldSend'
+import { useIdemKey } from '../../lib/useSubmit'
 import type { CardState } from './DecisionCard'
 import { useUndoSend } from './SendBar'
 
@@ -45,13 +46,15 @@ export interface SingleCard {
 /**
  * One decision's card. comment starts its draft's comment: words carried
  * from the ticket's composer or a note (R209, BAT-48). onSent hears the
- * stored answer and the comment it was sent with.
+ * stored answer and the comment it was sent with. line says the page holds
+ * the Send's own line with its Undo (the Dashboard's), so the card may go
+ * while it waits; refused then, line brings the row back.
  */
-export function useSingleCard(d: DecisionView | undefined, purpose: Purpose, onSent?: (ack: DecisionAnswerOut, comment: string) => void, comment = ''): SingleCard {
+export function useSingleCard(d: DecisionView | undefined, purpose: Purpose, onSent?: (ack: DecisionAnswerOut, comment: string) => void, comment = '', line?: () => void): SingleCard {
   const [state, setState] = useState<CardState>(() => ({ draft: { ...newDraft(d ?? {}, purpose), comment } }))
   const [busy, setBusy] = useState(false)
   const undoSend = useUndoSend()
-  const idem = useRef<string | undefined>(undefined)
+  const idem = useIdemKey()
   const keyRef = useRef(d?.key)
   const onSentRef = useRef(onSent)
   onSentRef.current = onSent
@@ -69,6 +72,8 @@ export function useSingleCard(d: DecisionView | undefined, purpose: Purpose, onS
       }
       return
     }
+    // The page went on to another decision: what waits for the last one goes now.
+    undoSend.leave()
     keyRef.current = d?.key
     purposeRef.current = purpose
     setState({ draft: { ...newDraft(d ?? {}, purpose), comment } })
@@ -88,26 +93,28 @@ export function useSingleCard(d: DecisionView | undefined, purpose: Purpose, onS
     const key = d.key
     const sent = state.draft
     const body = answerBody(sent, d.version)
-    const k = (idem.current ??= newKey())
+    const request = { ...body, idempotency_key: idem.get(`${key} ${JSON.stringify(body)}`), client_hint: clientHint() }
+    // The card may show another decision by the time the reply comes.
+    const here = () => keyRef.current === key
     undoSend.start(() => {
       setBusy(true)
-      call(() => api.POST('/v1/decisions/{key}/answers', { params: { path: { key } }, body: { ...body, idempotency_key: k, client_hint: clientHint() } }))
+      return sendHeld(() => call(() => api.POST('/v1/decisions/{key}/answers', { params: { path: { key } }, body: request, keepalive: keeps(request) })))
         .then((ack) => {
-          idem.current = undefined
-          setState((s) => ({ ...s, ack, ackAt: Date.now(), outcome: undefined, sent }))
+          idem.settle()
+          if (here()) setState((s) => ({ ...s, ack, ackAt: Date.now(), outcome: undefined, sent }))
           afterAnswer(key, ack)
-          onSentRef.current?.(ack, sent.comment)
+          if (here()) onSentRef.current?.(ack, sent.comment)
         })
         .catch((e) => {
-          const p = problemDocOf(e)
           // Only a failure that may have stored the answer keeps the key, so
           // sending again replays it rather than answering twice.
-          if (p.code !== 'network' && p.code !== 'outcome_unknown') idem.current = undefined
-          setState((s) => ({ ...s, outcome: outcomeOf(p), sent, ack: undefined }))
+          idem.settle(e)
+          if (here()) setState((s) => ({ ...s, outcome: outcomeOf(problemDocOf(e)), sent, ack: undefined }))
+          throw e
         })
         .finally(() => setBusy(false))
-    })
-  }, [d, canSend, state.draft, undoSend])
+    }, { what: `${key}, ${sendingWhat(sent, d.options ?? [])}`, keys: [key], body: request, line })
+  }, [d, canSend, state.draft, undoSend, idem, line])
 
   return {
     state,

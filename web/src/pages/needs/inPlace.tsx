@@ -33,6 +33,12 @@ export interface SentLine {
   undo?: () => void
   /** What Undo does, for a screen reader. */
   undoWords?: string
+  /**
+   * A countdown: when it ends, and the words with so many seconds left, 0
+   * once it has. The line counts by itself, so it goes on when its row is
+   * drawn again or dropped; at 0 Undo goes.
+   */
+  count?: { until: number; words: (secs: number) => string }
 }
 
 export interface InPlace {
@@ -46,8 +52,8 @@ export interface InPlace {
   close: (refocus?: boolean) => void
   /** Send: the row leaves the list, the line says so, the next row opens. */
   leave: (id: string, line: SentLine) => void
-  /** The Sent line's words; tick marks a countdown, which a screen reader is not told. */
-  say: (line: SentLine | undefined, tick?: boolean) => void
+  /** The Sent line's words. */
+  say: (line: SentLine | undefined) => void
   /** The line goes, if it is the row's. */
   drop: (id: string) => void
   /** Undo, or a send that failed: the row comes back and opens again. */
@@ -63,7 +69,8 @@ export const InPlaceContext = createContext<InPlace | undefined>(undefined)
 export const useInPlace = () => useContext(InPlaceContext)
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex="0"]'
-const sel = (id: string) => `[data-open-id="${id.replace(/["\\]/g, '\\$&')}"]`
+/** The row of an item that opens in place. */
+export const rowSel = (id: string) => `[data-open-id="${id.replace(/["\\]/g, '\\$&')}"]`
 
 /** The rows that open in place, in the page's order, leaving ones left out. */
 function orderOf(list: HTMLElement | null): string[] {
@@ -97,8 +104,10 @@ export function useInPlaceHost(list: RefObject<HTMLElement | null>): { ctx: InPl
   // focus was when it opened: a focus the person moved meanwhile stays.
   const wants = useRef<string | undefined>(undefined)
   const wantsFrom = useRef<Element | null>(null)
+  // A Send opened the open row: its title is to be shown once that Send is drawn.
+  const showNext = useRef(false)
 
-  const titleOf = useCallback((id: string) => list.current?.querySelector<HTMLElement>(`${sel(id)} [data-open-title]`) ?? null, [list])
+  const titleOf = useCallback((id: string) => list.current?.querySelector<HTMLElement>(`${rowSel(id)} [data-open-title]`) ?? null, [list])
   const openRow = useCallback(
     (id: string | undefined) => {
       wants.current = id
@@ -108,6 +117,13 @@ export function useInPlaceHost(list: RefObject<HTMLElement | null>): { ctx: InPl
     },
     [titleOf],
   )
+  // Once the sent row is hidden and the line drawn, which each move the next
+  // row: its title is scrolled clear of the line, where it is not already.
+  useLayoutEffect(() => {
+    if (!showNext.current) return
+    showNext.current = false
+    if (openRef.current) titleOf(openRef.current)?.scrollIntoView?.({ block: 'nearest' })
+  })
   const close = useCallback(
     (refocus = false) => {
       const was = openRef.current
@@ -117,28 +133,25 @@ export function useInPlaceHost(list: RefObject<HTMLElement | null>): { ctx: InPl
     },
     [titleOf],
   )
+  // tick marks a countdown, which a screen reader is not told.
   const put = useCallback((l: SentLine | undefined, tick = false) => {
     lineRef.current = l
     setLine(l)
     if (!tick) setSaid(l?.words ?? '')
   }, [])
   const say = useCallback(
-    (l: SentLine | undefined, tick = false) => {
+    (l: SentLine | undefined) => {
       const cur = lineRef.current
-      // A countdown ticks only on its own line; a row's news never covers
-      // another row's Undo, but a screen reader is still told it, after
-      // the line it gives way to.
-      if (l?.id && cur?.id !== l.id && (tick || cur?.undo)) {
-        if (!tick) setSaid(l.words)
-        return
-      }
-      put(l, tick)
+      // A row's news never covers another row's Undo, but a screen reader
+      // is still told it, after the line it gives way to.
+      if (l?.id && cur?.id !== l.id && cur?.undo) return setSaid(l.words)
+      put(l)
     },
     [put],
   )
   // A sent row the list has dropped is forgotten, so the row shows if the list brings it back.
   const kept = useCallback(
-    (ids: ReadonlySet<string>) => new Set([...ids].filter((x) => list.current?.querySelector(sel(x)))),
+    (ids: ReadonlySet<string>) => new Set([...ids].filter((x) => list.current?.querySelector(rowSel(x)))),
     [list],
   )
   const ctx = useMemo<InPlace>(
@@ -156,6 +169,7 @@ export function useInPlaceHost(list: RefObject<HTMLElement | null>): { ctx: InPl
         setLeaving(gone)
         put(l)
         openRow(next)
+        showNext.current = true
         if (!next) list.current?.closest('main')?.querySelector<HTMLElement>('h1')?.focus()
       },
       say,
@@ -183,6 +197,18 @@ export function useInPlaceHost(list: RefObject<HTMLElement | null>): { ctx: InPl
     }),
     [open, leaving, drafts, drafted, close, openRow, say, put, kept, list, hold],
   )
+
+  useEffect(() => {
+    const count = line?.count
+    if (!count) return
+    const t = setInterval(() => {
+      const secs = Math.max(0, Math.ceil((count.until - Date.now()) / 1000))
+      const words = count.words(secs)
+      if (secs === 0) put({ id: line.id, words })
+      else if (words !== line.words) put({ ...line, words }, true)
+    }, 200)
+    return () => clearInterval(t)
+  }, [line, put])
 
   // The line stays for the undo window, Undo with it; a countdown renews it each second.
   useEffect(() => {
@@ -227,15 +253,38 @@ export function useInPlaceHost(list: RefObject<HTMLElement | null>): { ctx: InPl
   return { ctx, line, said, held: holds > 0 }
 }
 
-/** The Sent line over the list: what was sent, and Undo while it can be done. */
+/** Tells the page the room a pinned line takes under the app bar, or that none does. */
+function pinned(p: HTMLElement | null) {
+  const root = document.documentElement.style
+  if (p && getComputedStyle(p).position === 'sticky') root.setProperty('--pinned-h', `${p.offsetHeight + 8}px`)
+  else root.removeProperty('--pinned-h')
+}
+
+/**
+ * The Sent line over the list: what was sent, and Undo while it can be done.
+ * It stays under the app bar as the page scrolls, so its height goes to the
+ * page's scroll padding (theme.css): what is scrolled to, or takes the
+ * focus, stops clear of it (WCAG 2.4.11).
+ */
 export function SentLineView({ line, said }: { line?: SentLine; said: string }) {
+  const el = useRef<HTMLParagraphElement>(null)
+  // Each time it is drawn, as its words may take more lines, and before the next row's title is scrolled to.
+  useLayoutEffect(() => pinned(el.current))
+  useLayoutEffect(() => {
+    const again = () => pinned(el.current)
+    window.addEventListener('resize', again)
+    return () => {
+      window.removeEventListener('resize', again)
+      pinned(null)
+    }
+  }, [])
   return (
     <>
       <span className="sr-only" role="status" data-testid="needs-sent-said">
         {said}
       </span>
       {line && (
-        <p className={s.sent} data-testid="needs-sent">
+        <p className={s.sent} ref={el} data-testid="needs-sent">
           <Check size={14} />
           <span>{line.words}</span>
           {line.undo && (

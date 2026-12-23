@@ -1038,3 +1038,20 @@ export function proposalApproveProblem(p: Pick<ProposalView, 'may_approve'>): st
   return 'You can’t approve it; you can deny it.'
 }
 
+/** What became of one item of a batch: the server took it, or refused it, or its reply was lost (unknown), or it was never sent (none). */
+export interface BatchOutcome {
+  name: string
+  done?: boolean
+  unknown?: boolean
+}
+
+/** What became of a batch whose page has gone: how many the server took, and by name what it did not. */
+export function batchOutcomeText(items: readonly BatchOutcome[]): string {
+  const names = (of: readonly BatchOutcome[]) => of.map((i) => i.name).join(', ')
+  const lost = items.filter((i) => i.unknown)
+  const not = items.filter((i) => !i.done && !i.unknown)
+  let text = `${items.filter((i) => i.done).length} of ${items.length} went.`
+  if (not.length) text += ` Not approved or denied: ${names(not)}.`
+  if (lost.length) text += ` Baton didn’t confirm ${names(lost)}; check ${lost.length > 1 ? 'them' : 'it'}.`
+  return text
+}

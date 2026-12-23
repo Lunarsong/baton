@@ -203,6 +203,9 @@ describe('a connection changed meanwhile, in words (ui_grid_conflict_words)', ()
   it("says its row shows it as it is now and the viewer's change is kept", () => {
     expect(conflictWords(undefined, '+ attach')).toBe('Changed since you read it: its row shows it as it is now. Your change, + attach, is kept.')
     expect(conflictWords('the connection is revoked', '+ attach and − write')).toBe('Not changed: the connection is revoked. Your change, + attach and − write, is kept.')
+    // The server's sentence ends once, whatever ends it (BAT-211).
+    expect(conflictWords('The connection is revoked.', '+ attach')).toBe('Not changed: The connection is revoked. Your change, + attach, is kept.')
+    expect(conflictWords('Who gives it?', '+ attach')).toBe('Not changed: Who gives it? Your change, + attach, is kept.')
   })
 })
 

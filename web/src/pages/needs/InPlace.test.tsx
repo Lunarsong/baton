@@ -216,12 +216,26 @@ describe('a Dashboard row open in place', () => {
     }
   })
 
+  it('a Send shows the next row’s title once the line is drawn, before that row’s item has loaded, and never scrolls to the line', () => {
+    const el = mount()
+    const shown: string[] = []
+    HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
+      shown.push(this.dataset.testid === 'needs-sent' ? 'line' : `title, line ${el.querySelector('[data-testid="needs-sent"]') ? 'drawn' : 'not yet'}`)
+    }
+    try {
+      const id = owedId(rows[0])
+      act(() => ctx!.leave(id, { id, words: 'Sending', undo: () => {} }))
+      expect(shown).toEqual(['title, line not yet', 'title, line drawn'])
+    } finally {
+      delete (HTMLElement.prototype as { scrollIntoView?: unknown }).scrollIntoView
+    }
+  })
+
   it('a row speaks over its own line only, never over another row’s that can still be undone', () => {
     const el = mount()
     const [a, b] = rows.map(owedId)
     act(() => ctx!.leave(a, { id: a, words: 'Sending PA-D1 in 8 s: A. It left the list.', undo: () => {} }))
     act(() => ctx!.leave(b, { id: b, words: 'Sending PA-D2 in 9 s: B. It left the list.', undo: () => {} }))
-    act(() => ctx!.say({ id: a, words: 'Sending PA-D1 in 7 s: A. It left the list.', undo: () => {} }, true))
     act(() => ctx!.say({ id: a, words: 'Sent: PA-D1, A. It left the list.' }))
     expect(el.querySelector('[data-testid="needs-sent"]')!.textContent).toContain('Sending PA-D2 in 9 s')
     act(() => ctx!.drop(a))
@@ -230,14 +244,12 @@ describe('a Dashboard row open in place', () => {
     expect(el.querySelector('[data-testid="needs-sent"]')).toBeNull()
   })
 
-  it('a row whose words give way to another row’s line is still heard: a screen reader is told them after that line, never its countdown', () => {
+  it('a row whose words give way to another row’s line is still heard: a screen reader is told them after that line', () => {
     const el = mount()
     const [a, b] = rows.map(owedId)
     const said = () => el.querySelector('[data-testid="needs-sent-said"]')!.textContent
     act(() => ctx!.leave(a, { id: a, words: 'Sending PA-D1 in 8 s: A. It left the list.', undo: () => {} }))
     act(() => ctx!.leave(b, { id: b, words: 'Sending PA-D2 in 9 s: B. It left the list.', undo: () => {} }))
-    expect(said()).toBe('Sending PA-D2 in 9 s: B. It left the list.')
-    act(() => ctx!.say({ id: a, words: 'Sending PA-D1 in 7 s: A. It left the list.', undo: () => {} }, true))
     expect(said()).toBe('Sending PA-D2 in 9 s: B. It left the list.')
     act(() => ctx!.say({ id: a, words: 'Sending PA-D1 now: A.' }))
     expect(said()).toBe('Sending PA-D1 now: A.')

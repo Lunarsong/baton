@@ -57,6 +57,7 @@ import {
 import { correctLeftWords, correctMinutesLeft, correction } from '../../lib/correct'
 import { actorLine, ago, dayClock, limitText } from '../../lib/format'
 import { optionLook } from '../../lib/looks'
+import { keeps, sendHeld } from '../../lib/heldSend'
 import { usePhone } from '../../lib/hooks'
 import { useSession } from '../../session'
 import { Alert } from '../../ui/Alert'
@@ -796,7 +797,8 @@ export interface Leaning {
   error?: unknown
   /** The bar's words. */
   text: string
-  send: () => Promise<void>
+  /** Sends the draft; resolves to what refused it, if anything did. */
+  send: () => Promise<unknown>
   change: () => void
 }
 
@@ -842,13 +844,15 @@ export function useLeaning(d: DecisionView | undefined, card: { state: CardState
     setBusy(true)
     setError(undefined)
     try {
-      const r = await call(() => api.POST('/v1/decisions/{key}/lean', { params: { path: { key: d.key } }, body: { ...body, idempotency_key: key } }))
+      const request = { ...body, idempotency_key: key }
+      const r = await sendHeld(() => call(() => api.POST('/v1/decisions/{key}/lean', { params: { path: { key: d.key } }, body: request, keepalive: keeps(request) })))
       last.current = { ...cur, key: '' }
       setUnchanged(!!r.unchanged)
       setChanging(false)
       await reread()
     } catch (e) {
       setError(e)
+      return e
     } finally {
       setBusy(false)
     }
