@@ -106,15 +106,17 @@ func (s *s3Store) Stage(ctx context.Context, r io.Reader, max int64) (Staged, er
 }
 
 // Promote sends the staged file to the bucket at key, signed with the
-// file's SHA-256, then removes the staged copy. A staged file already
-// promoted is found at key.
+// file's SHA-256, then removes the staged copy; when the bucket holds the
+// file already it sends nothing, and an object of another size at key it
+// replaces, as the disk store does. A staged file already promoted is
+// found at key.
 func (s *s3Store) Promote(ctx context.Context, st Staged, key string) error {
 	if !ValidKey(st.Key) || !ValidKey(key) || strings.HasPrefix(key, PendingPrefix) {
 		return fmt.Errorf("%w: %s to %s", ErrKey, st.Key, key)
 	}
 	f, err := os.Open(s.path(st.Key))
 	if errors.Is(err, os.ErrNotExist) {
-		if _, herr := s.head(ctx, key); herr == nil {
+		if size, herr := s.head(ctx, key); herr == nil && holds(size, st) {
 			return nil
 		}
 		return fmt.Errorf("%w: %s", ErrNotFound, st.Key)
@@ -124,7 +126,7 @@ func (s *s3Store) Promote(ctx context.Context, st Staged, key string) error {
 	}
 	defer f.Close()
 	if !guardPromote.Off() {
-		if size, herr := s.head(ctx, key); herr == nil && size == st.Size {
+		if size, herr := s.head(ctx, key); herr == nil && holds(size, st) {
 			f.Close()
 			return s.remove(st.Key)
 		}

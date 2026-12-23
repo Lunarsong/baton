@@ -8,3 +8,5 @@ fail none store_promote ./internal/blobstore TestBlobStoreConformance/disk
 fail none store_promote ./internal/blobstore TestS3ThroughOutbound
 fail none store_delete ./internal/blobstore TestBlobStoreConformance/disk
 fail none s3_outbound ./internal/blobstore TestS3ThroughOutbound
+fail none store_promote_size ./internal/blobstore TestPromoteReplacesTruncated/disk
+fail none store_promote_size ./internal/blobstore TestPromoteReplacesTruncated/fake-s3

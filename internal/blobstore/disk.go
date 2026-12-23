@@ -23,8 +23,11 @@ func (d *disk) Stage(ctx context.Context, r io.Reader, max int64) (Staged, error
 }
 
 // Promote renames the staged file to key, or, when key holds the file
-// already, removes the staged copy. Promoting a staged file already
-// promoted succeeds.
+// already, removes the staged copy. A file at key of another size is not
+// it, such as one a restore cut short: the rename replaces it at once, so
+// two promotes leave one whole file, and a reader that has the old one
+// open reads it to its end. Promoting a staged file already promoted
+// succeeds while key holds it whole.
 func (d *disk) Promote(ctx context.Context, s Staged, key string) error {
 	if !ValidKey(s.Key) || !ValidKey(key) {
 		return fmt.Errorf("%w: %s to %s", ErrKey, s.Key, key)
@@ -33,12 +36,12 @@ func (d *disk) Promote(ctx context.Context, s Staged, key string) error {
 	if err := os.MkdirAll(filepath.Dir(dst), 0o700); err != nil {
 		return fmt.Errorf("%w: %v", ErrUnavailable, err)
 	}
-	if _, err := os.Stat(dst); err == nil && !guardPromote.Off() {
+	if st, err := os.Stat(dst); err == nil && holds(st.Size(), s) && !guardPromote.Off() {
 		return d.remove(s.Key)
 	}
 	if err := os.Rename(d.path(s.Key), dst); err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			if _, serr := os.Stat(dst); serr == nil {
+			if st, serr := os.Stat(dst); serr == nil && holds(st.Size(), s) {
 				return nil
 			}
 			return fmt.Errorf("%w: %s", ErrNotFound, s.Key)

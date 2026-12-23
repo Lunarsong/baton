@@ -100,3 +100,7 @@ fail postgres thumb_stream_rows ./internal/attach TestTallScreenshotPreview
 fail sqlite write_limit_after_body ./internal/attach TestUploadSlowerThanTheWriteLimit
 fail postgres write_limit_after_body ./internal/attach TestUploadSlowerThanTheWriteLimit
 fail sqlite body_timeout ./internal/attach TestUploadPastItsTime
+
+# Uploading a file again mends a stored copy that was cut short.
+fail sqlite store_promote_size ./internal/attach TestUploadMendsTruncated
+fail postgres store_promote_size ./internal/attach TestUploadMendsTruncated

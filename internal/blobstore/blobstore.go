@@ -45,7 +45,8 @@ type Store interface {
 	// Stage streams r to the pending area, at most max bytes, hashing it.
 	Stage(ctx context.Context, r io.Reader, max int64) (Staged, error)
 	// Promote moves a staged file to key; promoting a key that holds the
-	// same bytes already succeeds.
+	// same bytes already succeeds, and a file of another size there, which
+	// is not them, is replaced.
 	Promote(ctx context.Context, s Staged, key string) error // idempotent
 	// Open returns a file's bytes and their length.
 	Open(ctx context.Context, key string) (io.ReadCloser, int64, error)
@@ -55,6 +56,10 @@ type Store interface {
 	// S4R-08); known is false for S3, where only the quota applies.
 	Free(ctx context.Context) (bytes int64, known bool, err error)
 }
+
+// holds reports whether a file of size bytes at a staged file's key is that
+// file: a key names its bytes' hash, so one of the same size is it.
+func holds(size int64, s Staged) bool { return size == s.Size || guardSize.Off() }
 
 // Object is one stored file as a listing names it.
 type Object struct {
@@ -96,6 +101,7 @@ var (
 // The guards of the stores (slice 4 plan, section 7).
 var (
 	guardPromote    = guard.Declare("store_promote", "a promote copies over a key that holds the file already, or leaves the staged file behind")
+	guardSize       = guard.Declare("store_promote_size", "a promote takes a file at its key for the one it brings whatever its size, so a truncated file stays there for good")
 	guardDelete     = guard.Declare("store_delete", "a delete of a file already gone fails, so its job never finishes")
 	guardS3Outbound = guard.Declare("s3_outbound", "the S3 store calls through Go's default transport, not the outbound client")
 )
