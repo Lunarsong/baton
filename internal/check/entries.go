@@ -19,7 +19,9 @@ const GroupInsertOnly = "insert_only"
 // VerifyEntries is E7's insert-only check for entries (slice 2a plan,
 // section 3): every entry's type, body and fields are byte-identical to
 // the entry.appended event that created it, unless that event carries the
-// redaction marker. It reads the entry table itself, so internal/check
+// redaction marker; and of them only an answer carries as_coordinator,
+// since the Dashboard finds coordinators' acts among entries by the
+// answers alone. It reads the entry table itself, so internal/check
 // imports no feature package; the fields are compared as canonical JSON,
 // as the entry package stores them.
 func VerifyEntries(ctx context.Context, q store.Queryer) error {
@@ -57,6 +59,7 @@ func VerifyEntries(ctx context.Context, q store.Queryer) error {
 			// ReviewedRevision is a review's head_revision when written
 			// (BAT-249), in its fields when set.
 			ReviewedRevision string `json:"reviewed_revision"`
+			AsCoordinator    bool   `json:"as_coordinator"`
 		}
 		if err := json.Unmarshal([]byte(payload), &p); err != nil {
 			return fmt.Errorf("entry %s: entry.appended payload: %w", id, err)
@@ -83,6 +86,8 @@ func VerifyEntries(ctx context.Context, q store.Queryer) error {
 			return fmt.Errorf("entry %s: its body differs from its entry.appended payload (E7)", id)
 		case string(want) != fields:
 			return fmt.Errorf("entry %s: its fields differ from its entry.appended payload (E7)", id)
+		case p.AsCoordinator && typ != "answer":
+			return fmt.Errorf("entry %s: a %s marked as_coordinator, which only an answer may be: the Dashboard leaves its act out", id, typ)
 		}
 	}
 	return rows.Err()
