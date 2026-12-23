@@ -136,3 +136,9 @@
   flex-wrap: wrap;
   margin-top: 8px;
 }
+.leanActs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}

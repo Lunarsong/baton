@@ -6,6 +6,7 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ApiError, networkProblem } from '../../api/client'
 import type { CurrentApproval, WaitBrief } from '../../api/types'
 import type { ApprovalMoves } from '../../lib/approvalCall'
 import { approvalMoves } from '../../lib/approvalCall'
@@ -78,7 +79,7 @@ describe('ApprovalCall for one asked to weigh in', () => {
     expect(post).toHaveBeenCalledTimes(1)
     expect(post.mock.calls[0]![0]).toBe('/v1/tickets/{key}/approval/lean')
     expect((post.mock.calls[0]![1] as { body: { lean: string } }).body.lean).toBe('approve')
-    expect(host.querySelector('[data-testid="approval-lean-state"]')!.textContent).toBe('You lean approve.')
+    expect(host.querySelector('[data-testid="approval-lean-state"]')!.textContent).toBe('You lean approve. lead sees it with your name; change it until it is answered.')
   })
 
   it('draws nothing for one neither owing it nor asked to weigh in', () => {
@@ -110,6 +111,72 @@ describe('ApprovalCall from the ticket view', () => {
     await act(async () => void line.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', metaKey: true, bubbles: true, cancelable: true })))
     expect(post).toHaveBeenCalledTimes(1)
     expect(changed).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('a weigh-in saved on an approval (BAT-209)', () => {
+  const asked = (leanings: unknown[] = []) => ({ wait: 'w_1', owed_by: { party: 'role:owner', parties: ['role:owner'], actors: [] }, shared: [{ to: 'dee', level: 'weigh_in', by: 'lead', at: 1 }], leanings }) as unknown as CurrentApproval
+  const saved = asked([{ by: 'dee', lean: 'approve', line: 'The totals match.', at: 2 }])
+  const q = <T extends HTMLElement>(host: HTMLElement, id: string) => host.querySelector<T>(`[data-testid="approval-lean-${id}"]`)
+  const press = (host: HTMLElement, id: string) => act(async () => q<HTMLButtonElement>(host, id)!.click())
+  const write = (host: HTMLElement, text: string) =>
+    act(() => {
+      const el = q<HTMLTextAreaElement>(host, 'line')!
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(el, text)
+      el.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+  const sends = (host: HTMLElement) => !q<HTMLButtonElement>(host, 'send')!.disabled
+  const says = (host: HTMLElement) => q(host, 'state')!.textContent
+  const bodies = () => post.mock.calls.map((c) => (c[1] as { body: { lean: string; line?: string; idempotency_key: string } }).body)
+
+  it('shows the saved leaning with its line and Change; Send waits until it differs', async () => {
+    const host = mount('dee', undefined, saved)
+    expect(says(host)).toBe('You lean approve. lead sees it with your name; change it until it is answered.')
+    expect(q<HTMLTextAreaElement>(host, 'line')!.value).toBe('The totals match.')
+    expect(q<HTMLTextAreaElement>(host, 'line')!.disabled).toBe(true)
+    expect(q(host, 'approve')!.getAttribute('aria-pressed')).toBe('true')
+    expect(sends(host)).toBe(false)
+    await press(host, 'change')
+    expect(q(host, 'change')).toBeNull()
+    expect(sends(host)).toBe(false)
+    write(host, 'The totals match, refunds too.')
+    expect(says(host)).toBe('You lean approve, not sent yet; lead still sees approve.')
+    expect(sends(host)).toBe(true)
+    write(host, 'The totals match.')
+    expect(sends(host)).toBe(false)
+  })
+
+  it('once sent it is the saved one: Cmd+Enter again sends nothing', async () => {
+    const host = mount('dee', undefined, asked())
+    await press(host, 'send_back')
+    write(host, 'The codes differ.')
+    await press(host, 'send')
+    const again = () => act(async () => void q(host, 'line')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', metaKey: true, bubbles: true, cancelable: true })))
+    await again()
+    await again()
+    expect(bodies().map((b) => [b.lean, b.line])).toEqual([['send_back', 'The codes differ.']])
+    expect(says(host)).toBe('You lean send back. lead sees it with your name; change it until it is answered.')
+    expect(q(host, 'change')).not.toBeNull()
+    expect(sends(host)).toBe(false)
+  })
+
+  it('sent again after a lost reply it keeps its key', async () => {
+    const host = mount('dee', undefined, asked())
+    await press(host, 'approve')
+    post.mockRejectedValueOnce(new ApiError(networkProblem(new Error('offline'))))
+    await press(host, 'send')
+    expect(sends(host)).toBe(true)
+    await press(host, 'send')
+    expect(bodies()).toHaveLength(2)
+    expect(bodies()[1]).toEqual(bodies()[0])
+  })
+
+  it('says Already sent when the server had it already', async () => {
+    const host = mount('dee', undefined, asked())
+    await press(host, 'approve')
+    post.mockResolvedValueOnce({ data: { unchanged: true } } as never)
+    await press(host, 'send')
+    expect(says(host)).toBe('Already sent: you lean approve. lead sees it with your name.')
   })
 })
 
