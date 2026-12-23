@@ -31,6 +31,7 @@ const server = vi.hoisted(() => {
   return state
 })
 
+import { api, call } from './api/client'
 import { LoginPage } from './pages/Login'
 import { MePage } from './pages/Me'
 import { SessionProvider, useSession } from './session'
@@ -39,6 +40,7 @@ import { ToastProvider } from './ui/Toast'
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const signIn = (handle: string, token = `csrf-${handle}`) => void (server.cookie = { handle, token })
+const write = (title: string) => call(() => api.POST('/v1/workspaces/{ws}/tickets', { params: { path: { ws: 'PA' } }, body: { title } }))
 const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 0))))
 
 let done = () => {}
@@ -73,4 +75,14 @@ it('a setting changed after someone else signed in from another tab ends this ta
   expect(server.stored).toEqual([])
   expect(session().me?.person.handle).toBeUndefined()
   expect(host.querySelector('[data-testid="login-ended"]')?.textContent).toContain('someone else signed in on this browser')
+})
+
+it('a session that cannot be read again, the network down, is not over: the page stays as it is', async () => {
+  const { session } = await open()
+  server.down = true
+  await act(async () => void (await session().refresh().catch(() => {})))
+  expect(session().status).toBe('in')
+  server.down = false
+  await write('Checkout flow')
+  expect(server.stored).toEqual(['Checkout flow by lead'])
 })

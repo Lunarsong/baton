@@ -6,7 +6,7 @@
 // that someone else has signed in on this browser.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
-import { api, ApiError, call, isSomeoneElse, setCSRFToken, someoneElse, setUnauthenticatedHandler, type ProblemDoc } from './api/client'
+import { api, ApiError, call, isSomeoneElse, setCSRFToken, someoneElse, setUnauthenticatedHandler, shownPerson, type ProblemDoc } from './api/client'
 import type { AuthSession, Membership, PersonView, SignedIn } from './api/types'
 import { clearCache } from './api/useApi'
 import { sendAllHeld, sessionOver, thisSession } from './lib/heldSend'
@@ -116,6 +116,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (isSomeoneElse(shown.current, s.person.handle)) throw new ApiError(someoneElse())
       signedIn(s)
     } catch (e) {
+      // A read that failed on its way says nothing of the session: the page stays as it is.
+      if (shownPerson() && !(e instanceof ApiError && e.status === 401)) throw e
       dropSession()
       // A cookie whose session has ended (disabled, revoked, idle): the
       // sign-in page says why. No cookie at all needs no explaining.
