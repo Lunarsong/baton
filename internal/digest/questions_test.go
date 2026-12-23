@@ -19,8 +19,9 @@ import (
 // handle, on a ticket it holds and on one it does not, and to a role it
 // holds, under owed; a note that mentions it, under mentions. It leaves out
 // a question answered, withdrawn, asked of someone else, asked by the agent
-// itself, or in a workspace the agent is no member of. A coordinator's names
-// the questions to any person too, which it answers for people. The
+// itself, or in a workspace the agent is no member of. A coordinator's, and
+// one's of an agent that holds Admin, names the questions to any person
+// too, which it answers for people. The
 // questions are those needs.get's Answer lists for the same agent, less its
 // own to its role, each once, also when a ticket waits on one. Guards:
 // digest_questions_for_people, digest_own_question.
@@ -31,6 +32,15 @@ func TestSessionStartQuestions(t *testing.T) {
 		impl := w.Agent("impl-1", "box-a", "implementer")
 		w.Agent("impl-2", "box-b", "implementer", apitest.OnWorkspaces(apitest.PA, apitest.PB))
 		coord := w.Agent("lead-coord", "box-c", "coordinator")
+		admin := w.Agent("plan-1", "box-d", "planner")
+		var members api.MemberListOut
+		lead.Call("member.list", apitest.P{"ws": apitest.PA}, nil).WantStatus(t, http.StatusOK).JSON(t, &members)
+		for _, m := range members.Members {
+			if m.Handle == "plan-1" {
+				lead.Call("member.update", apitest.P{"ws": apitest.PA, "handle": m.Handle}, map[string]any{"expected_version": m.Version, "access": "admin"}).
+					WantStatus(t, http.StatusOK)
+			}
+		}
 		var cfg api.ConfigGetOut
 		lead.Call("config.get", apitest.P{"ws": apitest.PA}, nil).WantStatus(t, http.StatusOK).JSON(t, &cfg)
 		cfg.Config.Coordinators = &workflow.Coordinators{Agents: []string{"lead-coord"}}
@@ -97,6 +107,8 @@ func TestSessionStartQuestions(t *testing.T) {
 			{coord, "coordinator", digest.CallOwedReviews, []asked{{"to any person, which this coordinator answers for people", anyone, "owed"},
 				{"an agent's to any person, which this coordinator answers for people", ownToPeople, "owed"},
 				{"to another agent", toHandleHeld, ""}, {"to a role it does not hold", toRole, ""}}},
+			{admin, "planner", digest.CallOwedReviews, []asked{{"to any person, which an agent holding Admin answers for people", anyone, "owed"},
+				{"to another agent", toHandleHeld, ""}}},
 		} {
 			m := c.agent.Connection()
 			var started api.SessionStartOut
