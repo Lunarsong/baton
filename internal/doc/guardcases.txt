@@ -58,3 +58,8 @@ fail sqlite import_whole_form ./internal/doc TestImportSlowerThanTheWriteLimit
 fail postgres import_whole_form ./internal/doc TestImportSlowerThanTheWriteLimit
 fail sqlite write_limit_after_body ./internal/doc TestImportSlowerThanTheWriteLimit
 fail postgres write_limit_after_body ./internal/doc TestImportSlowerThanTheWriteLimit
+
+# A version a coordinator's approval saved for people is marked as the
+# approval is.
+fail sqlite coord_mark ./internal/doc TestCoordinatorApprovedDocMarked
+fail postgres coord_mark ./internal/doc TestCoordinatorApprovedDocMarked

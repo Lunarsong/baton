@@ -285,7 +285,7 @@ type newVersion struct {
 // savedPayload is doc.saved's: at most 2 KB (appendix A3), the sections
 // changed 20 then a count, and the note cut to 600 bytes; an approved
 // version's also names the approver and its session, and core adds the
-// proposal and its proposer.
+// proposal and its proposer, and in an act for people the command.
 type savedPayload struct {
 	Doc        string   `json:"doc"`
 	Version    int64    `json:"version"`
@@ -295,6 +295,9 @@ type savedPayload struct {
 	RestoreOf  int64    `json:"restore_of,omitempty"`
 	ApprovedBy string   `json:"approved_by,omitempty"`
 	Session    string   `json:"approver_session_id,omitempty"`
+	// AsCoordinator marks a version saved by a coordinator approving its
+	// edit for people (core.Cmd.ActsForPeople).
+	AsCoordinator bool `json:"as_coordinator,omitempty"`
 }
 
 // cut is s cut to at most n bytes, at a character's start.
@@ -364,7 +367,7 @@ func saveVersion(c *core.Cmd, d *docRow, cfg *workflow.Config, prev *versionRow,
 		return nil, fmt.Errorf("%s version %d: diff: %v", d.Key, n, v)
 	}
 	pl := savedPayload{Doc: d.Key, Version: n, Sections: []string{}, Note: cut(nv.Note, 600), RestoreOf: nv.RestoreOf,
-		ApprovedBy: nv.Approver, Session: nv.Session}
+		ApprovedBy: nv.Approver, Session: nv.Session, AsCoordinator: c.ActedForPeople()}
 	for _, ch := range changes {
 		if len(pl.Sections) < 20 {
 			pl.Sections = append(pl.Sections, ch.SectionID)
