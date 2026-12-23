@@ -8,6 +8,7 @@ import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MemberView } from '../api/types'
+import { ApiError, networkProblem } from '../api/client'
 import { uploadAttachment } from '../api/upload'
 import { ToastProvider } from '../ui/Toast'
 import { AskDialog, type AskDialogProps } from './AskDialog'
@@ -267,5 +268,53 @@ describe('the Ask dialog, To at Automatic (BAT-225)', () => {
     await write()
     await ask()
     expect(calls('/entries')[0].body.fields).toEqual({ addressee: 'impl-1' })
+  })
+})
+
+describe('one question is stored once (BAT-233)', () => {
+  const lost = () => new ApiError(networkProblem(new Error('offline')))
+  const keyOf = (c: { body: Record<string, unknown> }) => c.body.idempotency_key
+  const question = (text: string) => type(document.querySelector<HTMLTextAreaElement>('[data-testid="ask-text"]')!, text)
+  const anew = () => act(() => document.querySelector<HTMLInputElement>('[data-testid="ask-about-new"]')!.click())
+
+  it('Ask again after a lost reply sends the same question under the same key; once it is changed, under a new one', async () => {
+    mount('PA-3')
+    question('Which receipt layout ships?')
+    post.mockRejectedValueOnce(lost())
+    await ask()
+    post.mockRejectedValueOnce(lost())
+    await ask()
+    question('Which receipt layout ships first?')
+    await ask()
+    const keys = calls('/entries').map(keyOf)
+    expect(keys).toHaveLength(3)
+    expect(keys[1]).toBe(keys[0])
+    expect(keys[2]).not.toBe(keys[0])
+  })
+
+  it('Ask again after the question ticket’s reply was lost makes it under the same key', async () => {
+    mount('PA-3')
+    anew()
+    question('Which receipt layout ships?')
+    post.mockRejectedValueOnce(lost())
+    await ask()
+    await ask()
+    const keys = calls('/tickets').map(keyOf)
+    expect(keys).toHaveLength(2)
+    expect(keys[1]).toBe(keys[0])
+    expect(calls('/entries')).toHaveLength(1)
+  })
+
+  it('Ask pressed twice makes one ticket and asks one question', async () => {
+    mount('PA-3')
+    anew()
+    question('Which receipt layout ships?')
+    const form = document.querySelector<HTMLFormElement>('#ask-form')!
+    await act(async () => {
+      form.requestSubmit()
+      form.requestSubmit()
+    })
+    expect(calls('/tickets')).toHaveLength(1)
+    expect(calls('/entries')).toHaveLength(1)
   })
 })

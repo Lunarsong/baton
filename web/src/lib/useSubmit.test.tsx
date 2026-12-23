@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
-// useIdemKey: a key is resent only after a network failure, and, given what
-// the request sends, only for the same content. A batch's items are keyed by
+// useIdemKey: a key is resent only after a failure that may have stored the
+// request, and, given what the request sends, only for the same content. A batch's items are keyed by
 // their index (the batch's key, "#" and the index), so a retry whose items
 // changed reuses no key: a reused key#i would be refused as
 // idempotency_key_reused (BAT-38, review round 1).
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, networkProblem } from '../api/client'
-import { useIdemKey } from './useSubmit'
+import { useIdemKey, useSubmit } from './useSubmit'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -56,5 +56,45 @@ describe('an idempotency key for one request (useIdemKey)', () => {
     expect(idem.get()).toBe(first)
     idem.settle()
     expect(idem.get()).not.toBe(first)
+  })
+  it('keeps the key when the answer does not say whether the request was stored (ui_idem_unknown)', () => {
+    const refused = (status: number, code: string) => new ApiError({ ...networkProblem(new Error('x')), status, code: code as 'internal' })
+    const idem = mount()
+    const first = idem.get('a')
+    // The server's own outcome_unknown, and a proxy's 502 or 524 with no problem document.
+    for (const e of [refused(500, 'outcome_unknown'), refused(502, 'internal'), refused(524, 'internal')]) {
+      idem.settle(e)
+      expect(idem.get('a')).toBe(first)
+    }
+    idem.settle(refused(503, 'busy'))
+    expect(idem.get('a')).not.toBe(first)
+  })
+})
+
+describe('a form runs once at a time (ui_submit_once)', () => {
+  it('drops a second press while the first runs, and runs again once it is done or for something else', async () => {
+    let run: ReturnType<typeof useSubmit<[string?]>>['run'] | undefined
+    const ends: (() => void)[] = []
+    const fn = vi.fn((_: string | undefined) => new Promise<void>((r) => void ends.push(r)))
+    function Probe() {
+      run = useSubmit<[string?]>(fn).run
+      return null
+    }
+    const host = document.createElement('div')
+    const root = createRoot(host)
+    act(() => root.render(<Probe />))
+    cleanup.push(() => act(() => root.unmount()))
+    await act(async () => {
+      void run!('a')
+      void run!('a')
+    })
+    expect(fn).toHaveBeenCalledTimes(1)
+    // Another thing asked of the same form is not the same press.
+    await act(async () => void run!('b'))
+    expect(fn).toHaveBeenCalledTimes(2)
+    await act(async () => ends.forEach((e) => e()))
+    await act(async () => void run!('a'))
+    expect(fn).toHaveBeenCalledTimes(3)
+    await act(async () => ends.forEach((e) => e()))
   })
 })

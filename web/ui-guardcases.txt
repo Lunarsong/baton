@@ -542,3 +542,10 @@ fail ui_check_group_line src/pages/needs/CheckGroup.test.tsx a Check group’s l
 # A config change that lowers the human-only floor is approved alone, never
 # in Decide's batch (R444).
 fail ui_floor_alone src/pages/decide/ApproveTab.test.ts batchItems (ui_floor_alone; R444)
+
+# What a person sends from a form is stored once (BAT-233): a second press
+# while the first runs is the same request, and a request the server may have
+# stored is sent again under its own key.
+fail ui_submit_once src/lib/useSubmit.test.tsx a form runs once at a time (ui_submit_once)
+fail ui_submit_once src/components/AskDialog.test.tsx one question is stored once (BAT-233) > Ask pressed twice makes one ticket and asks one question
+fail ui_idem_unknown src/lib/useSubmit.test.tsx an idempotency key for one request (useIdemKey) > keeps the key when the answer does not say whether the request was stored (ui_idem_unknown)
