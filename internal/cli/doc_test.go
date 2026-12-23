@@ -216,7 +216,9 @@ func TestDocImportNoPictures(t *testing.T) {
 		if err := os.MkdirAll(filepath.Join(dir, "images"), 0o700); err != nil {
 			t.Fatal(err)
 		}
-		os.WriteFile(filepath.Join(dir, "images", "flow.png"), colorPNG(t, color.RGBA{10, 160, 10, 255}), 0o600)
+		// Large, so the refusal comes while the form is still being sent, and
+		// is what the command prints all the same.
+		os.WriteFile(filepath.Join(dir, "images", "flow.png"), bytes.Repeat([]byte("picture "), 1<<20), 0o600)
 		gitT(t, dir, "add", "images")
 		text := "# Flow\n![flow](images/flow.png)\n"
 		commitDesign(t, dir, text, "Change 1", 10)
