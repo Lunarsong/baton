@@ -157,8 +157,12 @@ function Settings() {
       let reread = false
       if (!rereadOnRefusal.off()) {
         try {
-          signedIn(await call(() => api.GET('/v1/auth/session')))
-          reread = true
+          const s = await call(() => api.GET('/v1/auth/session'))
+          // Someone else may have signed in from another tab: this one never becomes theirs.
+          if (s.person.handle === p.handle) {
+            signedIn(s)
+            reread = true
+          }
         } catch {
           // Said in the refusal's fix: reload to see what is stored.
         }

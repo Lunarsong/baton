@@ -1,0 +1,76 @@
+// @vitest-environment jsdom
+// Whose name a write goes under (BAT-217): the browser keeps one session,
+// which another tab's sign-in replaces, while this tab still shows the
+// person it was opened as. The pages run through the real session and
+// client, against a fetch that answers as the server does: it takes a write
+// only with the token of the session the browser holds now.
+import { act } from 'react'
+import { createRoot } from 'react-dom/client'
+import { MemoryRouter } from 'react-router'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+
+const server = vi.hoisted(() => {
+  const state = { cookie: { handle: 'lead', token: 'csrf-lead' }, stored: [] as string[], down: false, hold: undefined as Promise<void> | undefined }
+  const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+  // The client is made when its module loads, with the fetch there then.
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const r = input instanceof Request ? input : new Request(String(input), init)
+    const path = new URL(r.url).pathname
+    // The browser sends the cookie it holds as the request leaves.
+    const { handle, token } = state.cookie
+    const session = () => ({ csrf_token: token, memberships: [], person: { handle, display_name: handle, theme: 'dark', palette: 'slate', shortcuts: true, version: 1 }, session: { id: `s-${token}` } })
+    if (state.down) throw new TypeError('Failed to fetch')
+    if (path === '/v1/auth/session') return json(session())
+    if (r.method === 'GET') return json({})
+    if (r.headers.get('X-CSRF-Token') !== token) return json({ status: 403, code: 'csrf_failed', detail: 'No.', fix: '', retryable: false }, 403)
+    const { title } = (await r.json()) as { title?: string }
+    state.stored.push(`${title ?? path} by ${handle}`)
+    await state.hold
+    return json({ ticket: { key: 'PA-9' } })
+  }) as typeof fetch
+  return state
+})
+
+import { LoginPage } from './pages/Login'
+import { MePage } from './pages/Me'
+import { SessionProvider, useSession } from './session'
+import { ToastProvider } from './ui/Toast'
+
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+const signIn = (handle: string, token = `csrf-${handle}`) => void (server.cookie = { handle, token })
+const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 0))))
+
+let done = () => {}
+beforeEach(() => {
+  signIn('lead')
+  server.stored = []
+  server.down = false
+  server.hold = undefined
+})
+afterEach(() => done())
+
+async function open(page?: React.ReactNode) {
+  let session!: ReturnType<typeof useSession>
+  function App() {
+    session = useSession()
+    return session.status === 'in' ? (page ?? null) : session.status === 'out' ? <LoginPage /> : null
+  }
+  const host = document.createElement('div')
+  const root = createRoot(host)
+  await act(async () => root.render(<MemoryRouter><ToastProvider><SessionProvider><App /></SessionProvider></ToastProvider></MemoryRouter>))
+  await settle()
+  done = () => act(() => root.unmount())
+  return { host, session: () => session }
+}
+
+it('a setting changed after someone else signed in from another tab ends this tab’s session: it never becomes theirs', async () => {
+  const { host, session } = await open(<MePage />)
+  signIn('mo')
+  await act(async () => host.querySelector<HTMLInputElement>('input[name="theme"][value="light"]')!.click())
+  await settle()
+  await settle()
+  expect(server.stored).toEqual([])
+  expect(session().me?.person.handle).toBeUndefined()
+  expect(host.querySelector('[data-testid="login-ended"]')?.textContent).toContain('someone else signed in on this browser')
+})
