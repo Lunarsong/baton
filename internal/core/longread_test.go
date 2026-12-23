@@ -44,6 +44,13 @@ func newLongFxUntil(serving context.Context, t *testing.T, eng store.Engine, lim
 	f := newSfx(t, eng)
 	reg := registry.New()
 	f.declare(reg)
+	// stage.peek is another operation, a quick one.
+	reg.Declare(registry.Spec{Name: "stage.peek", Method: "GET", Path: "/v1/workspaces/{ws}/stage-peek", Summary: "Look at a workspace",
+		Creds: registry.ReadCreds, Access: registry.Viewer, Scope: registry.Read, Stream: registry.Workspace("ws"),
+		In: stageReadIn{}, Out: stageReadOut{}, Errors: stageErrors})
+	core.BindRead(reg, "stage.peek", func(ctx context.Context, c *core.ReadCmd, _ *stageReadIn) (*stageReadOut, error) {
+		return &stageReadOut{}, c.Read(ctx, takes(0))
+	})
 	e, err := core.New(serving, f.st, reg, watermark.New(), f.id, f.sec, core.Config{Clock: clock.NewFake(clock.TestEpoch), ReadTimeout: limit, LongRead: long})
 	if err != nil {
 		t.Fatal(err)
@@ -57,13 +64,17 @@ func newLongFxUntil(serving context.Context, t *testing.T, eng store.Engine, lim
 }
 
 func (f *longFx) read(ctx context.Context, who string, ask time.Duration) error {
+	return f.readBy(ctx, "stage.read", who, ask)
+}
+
+func (f *longFx) readBy(ctx context.Context, op, who string, ask time.Duration) error {
 	cred := f.cred(who)
 	cred.Method, cred.ReadLimit = "GET", ask
 	ws := "PA"
 	if who == "adm" {
 		ws = "PB"
 	}
-	_, err := f.e.Execute(ctx, "stage.read", cred, &stageReadIn{WS: ws})
+	_, err := f.e.Execute(ctx, op, cred, &stageReadIn{WS: ws})
 	return err
 }
 
@@ -116,7 +127,7 @@ func TestLongReadArrives(t *testing.T) {
 	})
 }
 
-// One person's long reads run one at a time, in the order they came, each
+// One person's long reads of one operation run one at a time, in the order they came, each
 // with its whole time; another person's runs beside them. All together hold
 // half the reader connections at most, so the other half answers everyone
 // else at once.
@@ -157,6 +168,18 @@ func TestLongReadsTakeTurns(t *testing.T) {
 		if d := run("view", "view", "view", "view"); most.Load() != 1 || d < 2*time.Second {
 			t.Errorf("one person's four long reads: %d at once, %v in all; want one at a time, 2 s", most.Load(), d)
 		}
+		// A quick read of theirs, which asks too when every connection was
+		// taken at its first try, does not wait behind their slow ones.
+		slow := make(chan time.Duration, 1)
+		go func() { slow <- run("view", "view", "view") }()
+		for end := time.Now().Add(5 * time.Second); now.Load() < 1 && time.Now().Before(end); {
+			time.Sleep(5 * time.Millisecond)
+		}
+		begin := time.Now()
+		if err := f.readBy(ctx, "stage.peek", "view", 10*time.Second); err != nil || time.Since(begin) > 400*time.Millisecond {
+			t.Errorf("a quick read beside the same person's three slow ones: %v after %v, want it at once", err, time.Since(begin))
+		}
+		<-slow
 		// A person waiting for their own turn holds up nobody else's.
 		if d := run("view", "view", "dev"); most.Load() != 2 || d > 1400*time.Millisecond {
 			t.Errorf("two people's long reads: %d at once, %v in all; want 2 at once, about 1 s", most.Load(), d)
@@ -182,7 +205,7 @@ func TestLongReadsTakeTurns(t *testing.T) {
 		if n := pool.Stats().InUse; n > 4 {
 			t.Errorf("%d reader connections are held by long reads, want 4 of 8 at most", n)
 		}
-		begin := time.Now()
+		begin = time.Now()
 		if n := f.count("SELECT COUNT(*) FROM workspace"); n != 2 || time.Since(begin) > 250*time.Millisecond {
 			t.Errorf("an ordinary read beside four long ones took %v", time.Since(begin))
 		}

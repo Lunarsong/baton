@@ -17,7 +17,7 @@ var (
 	guardLongRead = guard.Declare("read_long",
 		"a read that asks for more than the read limit is stopped at it, however long it asked for")
 	guardLongReadOne = guard.Declare("read_long_one",
-		"one caller's long reads run side by side, taking no turns")
+		"one caller's long reads of one operation run side by side, taking no turns")
 	guardLongReadHalf = guard.Declare("read_long_half",
 		"long reads may hold every connection of the read pool at once")
 	guardLongReadLeave = guard.Declare("read_long_leave",
@@ -38,8 +38,10 @@ var (
 //
 //   - only a caller who is signed in gets one, for Config.LongRead at most,
 //     and never less than the read limit;
-//   - a caller has one at a time, and all callers together have half the
-//     read pool, so the other half (4 of 8) stays free for every other read;
+//   - a caller has one of each operation at a time, so two tabs of a slow
+//     page take turns and a quick page beside them does not wait for them;
+//     all callers together have half the read pool, so the other half (4 of
+//     8) stays free for every other read;
 //   - the next one waits its turn, first come, first served, holding no
 //     connection, for as long as it asked; when its turn comes it has its
 //     whole time, and when no turn comes it runs on the read limit;
@@ -54,16 +56,19 @@ var (
 type longReads struct {
 	mu      sync.Mutex
 	most    int             // how many run at once
-	running map[string]int  // each caller's, by actor id
+	running map[string]int  // each caller's of each operation, by turnOf
 	n       int             // all of them
 	waiting []*longReadTurn // in the order they came
 	stopped context.Context // ends when the server stops
 }
 
 type longReadTurn struct {
-	actor string
-	come  chan struct{} // closed when its turn comes
+	who  string        // turnOf
+	come chan struct{} // closed when its turn comes
 }
+
+// turnOf names whose turn c takes: its caller's, for its operation.
+func turnOf(c *ReadCmd) string { return c.Actor.ID + " " + c.Spec.Name }
 
 // newLongReads shares half of st's read pool, at least one connection,
 // among the long reads, until serving ends.
@@ -83,10 +88,10 @@ func (l *longReads) stopping() error {
 	return problem.Busy("The server is stopping; nothing was changed.")
 }
 
-// take waits for actor's turn, for as long as wait or until ctx or the
+// take waits for who's turn, for as long as wait or until ctx or the
 // server ends, and reports whether it came. A turn taken is given back with give.
-func (l *longReads) take(ctx context.Context, actor string, wait time.Duration) bool {
-	t := &longReadTurn{actor: actor, come: make(chan struct{})}
+func (l *longReads) take(ctx context.Context, who string, wait time.Duration) bool {
+	t := &longReadTurn{who: who, come: make(chan struct{})}
 	l.mu.Lock()
 	l.waiting = append(l.waiting, t)
 	l.next()
@@ -110,35 +115,35 @@ func (l *longReads) take(ctx context.Context, actor string, wait time.Duration) 
 	if ctx.Err() == nil {
 		return true
 	}
-	l.drop(actor)
+	l.drop(who)
 	return false
 }
 
-// give ends actor's turn.
-func (l *longReads) give(actor string) {
+// give ends who's turn.
+func (l *longReads) give(who string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	l.drop(actor)
+	l.drop(who)
 }
 
-func (l *longReads) drop(actor string) {
+func (l *longReads) drop(who string) {
 	l.n--
-	if l.running[actor]--; l.running[actor] <= 0 {
-		delete(l.running, actor)
+	if l.running[who]--; l.running[who] <= 0 {
+		delete(l.running, who)
 	}
 	l.next()
 }
 
 // next gives each waiting read its turn, in order, while there is room; a
-// caller with one running is passed over, so its reads hold up nobody
-// else's.
+// caller with one of the operation running is passed over, so its reads hold
+// up nobody else's, nor its own of another operation.
 func (l *longReads) next() {
 	l.waiting = slices.DeleteFunc(l.waiting, func(t *longReadTurn) bool {
-		if l.n >= l.most && !guardLongReadHalf.Off() || l.running[t.actor] > 0 && !guardLongReadOne.Off() {
+		if l.n >= l.most && !guardLongReadHalf.Off() || l.running[t.who] > 0 && !guardLongReadOne.Off() {
 			return false
 		}
 		l.n++
-		l.running[t.actor]++
+		l.running[t.who]++
 		close(t.come)
 		return true
 	})
@@ -164,7 +169,7 @@ func (e *Engine) longLimit(a *Actor, cred CredentialInput) time.Duration {
 // refused, and one that left gets its context's error.
 func (c *ReadCmd) takeTurn(ctx context.Context, d time.Duration) (done func(), err error) {
 	begin := time.Now()
-	ok := c.e.long.take(ctx, c.Actor.ID, d)
+	ok := c.e.long.take(ctx, turnOf(c), d)
 	notePoolWait(ctx, time.Since(begin))
 	if !ok {
 		if err := ctx.Err(); err != nil {
@@ -175,7 +180,7 @@ func (c *ReadCmd) takeTurn(ctx context.Context, d time.Duration) (done func(), e
 		}
 		done = func() {}
 	} else {
-		done = func() { c.e.long.give(c.Actor.ID) }
+		done = func() { c.e.long.give(turnOf(c)) }
 	}
 	if !guardLongReadRecheck.Off() {
 		if err := c.Recheck(ctx); err != nil {
