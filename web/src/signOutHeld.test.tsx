@@ -107,6 +107,7 @@ it('someone else’s session, read again in this tab, ends this one: what waited
   const { host, refresh } = await mount(undefined)
   vi.mocked(api.GET).mockResolvedValue({ data: { csrf_token: 'y', person: { handle: 'mo' }, memberships: [], session: { id: 't' } }, response: new Response() } as never)
   await refresh()
+  expect(host.querySelector('[data-testid="login-ended"]')?.textContent).toBe('You’re signed out here: someone else signed in on this browser. Nothing you did here since was sent.')
   expect(host.querySelector('[data-testid="toast"]')?.textContent).toContain('Not sent: PA-D4, B.')
   await act(async () => void vi.advanceTimersByTime(15_000))
   expect(log).toEqual([])

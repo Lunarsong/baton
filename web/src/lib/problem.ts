@@ -147,7 +147,7 @@ const endReasons: Record<string, string> = {
 /** Why the last session ended, as the sign-in page says it. */
 export function endedText(p: ProblemDoc | undefined): string {
   if (!p) return ''
-  if (p.end_reason === 'someone_else') return `You’re signed out here: someone else signed in on this browser.${p.unsent ? ' What you did last was not sent.' : ''}`
+  if (p.end_reason === 'someone_else') return 'You’re signed out here: someone else signed in on this browser. Nothing you did here since was sent.'
   const reason = typeof p.end_reason === 'string' ? endReasons[p.end_reason] : undefined
   if (p.code === 'session_ended') return `Your session ended${reason ? ` because ${reason}` : ''}. Sign in again.`
   return 'Sign in to continue.'
@@ -227,7 +227,7 @@ export function problemText(p: ProblemDoc): string {
  */
 export function failureText(e: unknown): string {
   if (!(e instanceof ApiError)) return e instanceof Error ? e.message : String(e)
-  return e.status === 401 ? endedText({ ...e.problem, code: 'session_ended', unsent: undefined }) : problemText(e.problem)
+  return e.status === 401 ? endedText({ ...e.problem, code: 'session_ended' }) : problemText(e.problem)
 }
 
 /** How many entries of a list (violations, allowed) a refusal cut to its envelope left out, counted under omitted. */

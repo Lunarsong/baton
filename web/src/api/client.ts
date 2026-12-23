@@ -286,7 +286,7 @@ export async function refreshCSRF(mine: string): Promise<boolean> {
   if ((!mine || now.person.handle !== mine) && !samePerson.off()) {
     // The tab shows no one, or has gone on to another session: it has said why.
     if (!mine || person !== mine) return false
-    const p = someoneElse(true)
+    const p = someoneElse()
     unauthenticated(p)
     throw new ApiError(p)
   }
@@ -294,8 +294,8 @@ export async function refreshCSRF(mine: string): Promise<boolean> {
   return true
 }
 
-/** Someone else signed in on this browser, so this tab's session is over; unsent: something it was sending was not sent. */
-export function someoneElse(unsent = false): ProblemDoc {
+/** Someone else signed in on this browser, so this tab's session is over, and nothing it did since was sent. */
+export function someoneElse(): ProblemDoc {
   return {
     type: 'about:blank',
     title: 'Signed out',
@@ -305,7 +305,6 @@ export function someoneElse(unsent = false): ProblemDoc {
     fix: 'Sign in again.',
     retryable: false,
     end_reason: 'someone_else',
-    unsent,
   }
 }
 

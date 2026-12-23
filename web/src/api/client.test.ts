@@ -226,8 +226,9 @@ describe('a write refused for its CSRF token (ui_same_person)', () => {
     const { writes, send } = cookieOf('ines')
     const err = await send().catch((e) => e)
     expect(writes).toEqual(['refused'])
-    expect(over).toEqual(['You’re signed out here: someone else signed in on this browser. What you did last was not sent.'])
-    expect(failureText(err)).toBe('You’re signed out here: someone else signed in on this browser.')
+    const words = 'You’re signed out here: someone else signed in on this browser. Nothing you did here since was sent.'
+    expect(over).toEqual([words])
+    expect(failureText(err)).toBe(words)
     // Nor does the next one, on the token that was theirs.
     await send().catch(() => {})
     expect(writes).toEqual(['refused', 'refused'])
