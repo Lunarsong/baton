@@ -66,6 +66,8 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), texta
 /** The row of an item that opens in place. */
 export const rowSel = (id: string) => `[data-open-id="${id.replace(/["\\]/g, '\\$&')}"]`
 
+const LINE_ID = 'needs-sent-line'
+
 /** The rows that open in place, in the page's order, leaving ones left out. */
 function orderOf(list: HTMLElement | null): string[] {
   return [...(list?.querySelectorAll<HTMLElement>('[data-open-id]') ?? [])].filter((el) => !el.closest('[hidden]')).map((el) => el.dataset.openId ?? '')
@@ -98,17 +100,33 @@ export function useInPlaceHost(list: RefObject<HTMLElement | null>): { ctx: InPl
   // focus was when it opened: a focus the person moved meanwhile stays.
   const wants = useRef<string | undefined>(undefined)
   const wantsFrom = useRef<Element | null>(null)
+  // The open row is the one a Send opened, and the line is to be shown once that Send is drawn.
+  const bySend = useRef(false)
+  const showNext = useRef(false)
 
   const titleOf = useCallback((id: string) => list.current?.querySelector<HTMLElement>(`${rowSel(id)} [data-open-title]`) ?? null, [list])
   const openRow = useCallback(
     (id: string | undefined) => {
       wants.current = id
       wantsFrom.current = document.activeElement
+      bySend.current = false
       setOpen(id)
       if (id) titleOf(id)?.scrollIntoView?.({ block: 'nearest' })
     },
     [titleOf],
   )
+  // The line is over the list and the next row may be far under it: the page
+  // scrolls no further than shows both, and shows the line where they do not fit.
+  const showLine = useCallback(() => {
+    if (openRef.current) titleOf(openRef.current)?.scrollIntoView?.({ block: 'nearest' })
+    document.getElementById(LINE_ID)?.scrollIntoView?.({ block: 'nearest' })
+  }, [titleOf])
+  // Once the sent row is hidden, the line drawn and the next row open: each moves the others.
+  useLayoutEffect(() => {
+    if (!showNext.current) return
+    showNext.current = false
+    showLine()
+  })
   const close = useCallback(
     (refocus = false) => {
       const was = openRef.current
@@ -157,6 +175,7 @@ export function useInPlaceHost(list: RefObject<HTMLElement | null>): { ctx: InPl
         setLeaving(gone)
         put(l)
         openRow(next)
+        bySend.current = showNext.current = true
         if (!next) list.current?.closest('main')?.querySelector<HTMLElement>('h1')?.focus()
       },
       say,
@@ -180,9 +199,11 @@ export function useInPlaceHost(list: RefObject<HTMLElement | null>): { ctx: InPl
         const at = document.activeElement
         if (at && at !== document.body && at !== wantsFrom.current && !body.contains(at)) return
         body.querySelector<HTMLElement>(FOCUSABLE)?.focus()
+        // The focus scrolls to the control it lands on.
+        if (bySend.current) showLine()
       },
     }),
-    [open, leaving, drafts, drafted, close, openRow, say, put, kept, list, hold],
+    [open, leaving, drafts, drafted, close, openRow, showLine, say, put, kept, list, hold],
   )
 
   // The line stays for the undo window, Undo with it; a countdown renews it each second.
@@ -236,7 +257,7 @@ export function SentLineView({ line, said }: { line?: SentLine; said: string }) 
         {said}
       </span>
       {line && (
-        <p className={s.sent} data-testid="needs-sent">
+        <p className={s.sent} id={LINE_ID} data-testid="needs-sent">
           <Check size={14} />
           <span>{line.words}</span>
           {line.undo && (
