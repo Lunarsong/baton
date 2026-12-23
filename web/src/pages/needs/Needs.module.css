@@ -714,7 +714,7 @@ a.title:focus-visible::after {
 @media (max-width: 699px) {
   .secHead {
     position: sticky;
-    top: var(--appbar-h);
+    top: calc(var(--appbar-h) + var(--pinned-h, 0px));
     z-index: 4;
     margin: 0 -16px 8px;
     padding: 6px 18px;
@@ -997,7 +997,12 @@ button.title:focus-visible::after {
 }
 
 /* The Sent line over the list: what left it, with Undo for a moment. */
+/* The line stays under the app bar while it counts, over the rows and a
+   phone's section head (.secHead), which gives it room (--pinned-h). */
 .sent {
+  position: sticky;
+  top: calc(var(--appbar-h) + 8px);
+  z-index: 6;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1006,9 +1011,18 @@ button.title:focus-visible::after {
   border: 1px solid var(--accent-edge);
   border-radius: var(--radius);
   background: var(--accent-bg);
+  /* The page's own colour between it and the app bar, so no row shows there. */
+  box-shadow: 0 -6px 0 var(--bg), 0 -12px 0 var(--bg);
   color: var(--text);
   font-size: 14px;
   line-height: 20px;
+}
+
+/* A screen this short (400% zoom) keeps its rows' room. */
+@media (max-height: 340px) {
+  .sent {
+    position: static;
+  }
 }
 
 .sent > span {

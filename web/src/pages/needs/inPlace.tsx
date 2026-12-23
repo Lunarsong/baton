@@ -72,8 +72,6 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), texta
 /** The row of an item that opens in place. */
 export const rowSel = (id: string) => `[data-open-id="${id.replace(/["\\]/g, '\\$&')}"]`
 
-const LINE_ID = 'needs-sent-line'
-
 /** The rows that open in place, in the page's order, leaving ones left out. */
 function orderOf(list: HTMLElement | null): string[] {
   return [...(list?.querySelectorAll<HTMLElement>('[data-open-id]') ?? [])].filter((el) => !el.closest('[hidden]')).map((el) => el.dataset.openId ?? '')
@@ -106,8 +104,7 @@ export function useInPlaceHost(list: RefObject<HTMLElement | null>): { ctx: InPl
   // focus was when it opened: a focus the person moved meanwhile stays.
   const wants = useRef<string | undefined>(undefined)
   const wantsFrom = useRef<Element | null>(null)
-  // The open row is the one a Send opened, and the line is to be shown once that Send is drawn.
-  const bySend = useRef(false)
+  // A Send opened the open row: its title is to be shown once that Send is drawn.
   const showNext = useRef(false)
 
   const titleOf = useCallback((id: string) => list.current?.querySelector<HTMLElement>(`${rowSel(id)} [data-open-title]`) ?? null, [list])
@@ -115,23 +112,17 @@ export function useInPlaceHost(list: RefObject<HTMLElement | null>): { ctx: InPl
     (id: string | undefined) => {
       wants.current = id
       wantsFrom.current = document.activeElement
-      bySend.current = false
       setOpen(id)
       if (id) titleOf(id)?.scrollIntoView?.({ block: 'nearest' })
     },
     [titleOf],
   )
-  // The line is over the list and the next row may be far under it: the page
-  // scrolls no further than shows both, and shows the line where they do not fit.
-  const showLine = useCallback(() => {
-    if (openRef.current) titleOf(openRef.current)?.scrollIntoView?.({ block: 'nearest' })
-    document.getElementById(LINE_ID)?.scrollIntoView?.({ block: 'nearest' })
-  }, [titleOf])
-  // Once the sent row is hidden, the line drawn and the next row open: each moves the others.
+  // Once the sent row is hidden and the line drawn, which each move the next
+  // row: its title is scrolled clear of the line, where it is not already.
   useLayoutEffect(() => {
     if (!showNext.current) return
     showNext.current = false
-    showLine()
+    if (openRef.current) titleOf(openRef.current)?.scrollIntoView?.({ block: 'nearest' })
   })
   const close = useCallback(
     (refocus = false) => {
@@ -178,7 +169,7 @@ export function useInPlaceHost(list: RefObject<HTMLElement | null>): { ctx: InPl
         setLeaving(gone)
         put(l)
         openRow(next)
-        bySend.current = showNext.current = true
+        showNext.current = true
         if (!next) list.current?.closest('main')?.querySelector<HTMLElement>('h1')?.focus()
       },
       say,
@@ -202,11 +193,9 @@ export function useInPlaceHost(list: RefObject<HTMLElement | null>): { ctx: InPl
         const at = document.activeElement
         if (at && at !== document.body && at !== wantsFrom.current && !body.contains(at)) return
         body.querySelector<HTMLElement>(FOCUSABLE)?.focus()
-        // The focus scrolls to the control it lands on.
-        if (bySend.current) showLine()
       },
     }),
-    [open, leaving, drafts, drafted, close, openRow, showLine, say, put, kept, list, hold],
+    [open, leaving, drafts, drafted, close, openRow, say, put, kept, list, hold],
   )
 
   useEffect(() => {
@@ -264,15 +253,38 @@ export function useInPlaceHost(list: RefObject<HTMLElement | null>): { ctx: InPl
   return { ctx, line, said, held: holds > 0 }
 }
 
-/** The Sent line over the list: what was sent, and Undo while it can be done. */
+/** Tells the page the room a pinned line takes under the app bar, or that none does. */
+function pinned(p: HTMLElement | null) {
+  const root = document.documentElement.style
+  if (p && getComputedStyle(p).position === 'sticky') root.setProperty('--pinned-h', `${p.offsetHeight + 8}px`)
+  else root.removeProperty('--pinned-h')
+}
+
+/**
+ * The Sent line over the list: what was sent, and Undo while it can be done.
+ * It stays under the app bar as the page scrolls, so its height goes to the
+ * page's scroll padding (theme.css): what is scrolled to, or takes the
+ * focus, stops clear of it (WCAG 2.4.11).
+ */
 export function SentLineView({ line, said }: { line?: SentLine; said: string }) {
+  const el = useRef<HTMLParagraphElement>(null)
+  // Each time it is drawn, as its words may take more lines, and before the next row's title is scrolled to.
+  useLayoutEffect(() => pinned(el.current))
+  useLayoutEffect(() => {
+    const again = () => pinned(el.current)
+    window.addEventListener('resize', again)
+    return () => {
+      window.removeEventListener('resize', again)
+      pinned(null)
+    }
+  }, [])
   return (
     <>
       <span className="sr-only" role="status" data-testid="needs-sent-said">
         {said}
       </span>
       {line && (
-        <p className={s.sent} id={LINE_ID} data-testid="needs-sent">
+        <p className={s.sent} ref={el} data-testid="needs-sent">
           <Check size={14} />
           <span>{line.words}</span>
           {line.undo && (

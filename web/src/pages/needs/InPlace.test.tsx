@@ -216,7 +216,7 @@ describe('a Dashboard row open in place', () => {
     }
   })
 
-  it('a Send shows the next row’s title, then the line, before that row’s item has loaded', () => {
+  it('a Send shows the next row’s title once the line is drawn, before that row’s item has loaded, and never scrolls to the line', () => {
     const el = mount()
     const shown: string[] = []
     HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
@@ -225,7 +225,7 @@ describe('a Dashboard row open in place', () => {
     try {
       const id = owedId(rows[0])
       act(() => ctx!.leave(id, { id, words: 'Sending', undo: () => {} }))
-      expect(shown.slice(-2)).toEqual(['title, line drawn', 'line'])
+      expect(shown).toEqual(['title, line not yet', 'title, line drawn'])
     } finally {
       delete (HTMLElement.prototype as { scrollIntoView?: unknown }).scrollIntoView
     }
