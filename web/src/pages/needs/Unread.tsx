@@ -29,7 +29,8 @@ export const AUTO_READS_END = 75_000
  * and Retry show. A read of the page that still leaves the section out
  * goes on with the reads as they stand; one that reads it ends them, and a
  * later one that leaves it out again starts them afresh. A read still
- * running when they end, or when the page is left, is stopped (readFor).
+ * running when the page is left is stopped (readFor); one still running
+ * when the warning shows goes on, and its rows show when they arrive.
  */
 export function useAutoRead(unread: boolean, read: () => Promise<boolean>): 'reading' | 'failed' {
   const [failed, setFailed] = useState(false)
@@ -44,7 +45,6 @@ export function useAutoRead(unread: boolean, read: () => Promise<boolean>): 'rea
     const ctl = new AbortController()
     const fail = () => {
       gone = true
-      ctl.abort()
       clearTimeout(timer)
       setFailed(true)
     }

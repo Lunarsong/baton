@@ -205,7 +205,7 @@ describe('automatic reads of an unread section (ui_needs_unread_auto_read; R225)
   })
 
   // Each may hold the server, and its reader's one turn at a long read, for half a minute.
-  it('stops a read still running once its page is left, or the warning shows: Check’s, and FYI’s after it', async () => {
+  it('stops a read still running once its page is left, Check’s and FYI’s after it, and lets one run on past the warning: its rows show late', async () => {
     const signals: (AbortSignal | undefined)[] = []
     let answer: (s: NeedsSection | undefined) => void = () => {}
     const read = (_: CheckPartSection) => {
@@ -220,10 +220,11 @@ describe('automatic reads of an unread section (ui_needs_unread_auto_read; R225)
     expect(signals.map((x) => x?.aborted)).toEqual([true, true])
     host?.remove()
     signals.length = 0
-    mountPart(['check'], read)
-    await pass(74_999)
+    const { state } = mountPart(['check'], read)
+    await pass(75_000)
+    expect(state()).toBe('failed ')
     expect(signals.map((x) => x?.aborted)).toEqual([false])
-    await pass(1)
-    expect(signals.map((x) => x?.aborted)).toEqual([true])
+    await act(async () => answer(secOf('check')))
+    expect(state()).toBe('reading check') // read: no warning
   })
 })
