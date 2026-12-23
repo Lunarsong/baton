@@ -789,11 +789,16 @@ func (s *svc) bindConnection(r *registry.Registry) {
 					fmt.Sprintf("Run baton enroll on the host labelled %s, with --host-label %s; or ask an admin to add this host as a connection.", m.HostLabel, m.HostLabel),
 					problem.WhoCan{Kind: core.KindHuman, Credential: core.CredWebSession, Access: []string{"admin"}, Actors: nonEmpty(hs[m.Responsible])}))
 			}
-			// Another live connection of the agent from this install id;
-			// the one a request extended is this one (BAT-25).
-			var other string
+			// A live connection of the agent from this install id: this one
+			// is no other only when a request extended it (BAT-25). Any
+			// other pickup finds this one enrolled already, and is refused
+			// here rather than by the index that keeps one live token.
+			var extended, other string
+			if t.extends() {
+				extended = m.ID
+			}
 			err := c.Q.QueryRowContext(c.Ctx, `SELECT id FROM connection WHERE agent_id = ? AND install_id = ? AND revoked_at IS NULL AND id <> ?`,
-				m.AgentID, in.Body.InstallID, m.ID).Scan(&other)
+				m.AgentID, in.Body.InstallID, extended).Scan(&other)
 			switch {
 			case err == nil:
 				return s.refuse(c, problem.ConnectionMismatch(
