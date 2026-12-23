@@ -131,7 +131,7 @@ function One() {
   const card = useSingleCard(d, 'answer')
   return (
     <>
-      <DecisionCard d={d} purpose="answer" state={card.state} onState={card.setState} actions={decisionActions(d, { handle: 'ines', human: true, roles: ['owner'] } as never, [])} delegates={[]} kinds={[]} locked={card.waiting || card.busy} now={0} />
+      <DecisionCard d={d} purpose="answer" state={card.state} onState={card.setState} actions={decisionActions(d, { handle: 'ines', human: true, roles: ['owner'] } as never, [])} delegates={[]} kinds={[]} locked={card.waiting || card.busy} now={0} onReread={() => {}} />
       <button type="button" data-testid="send" onClick={card.send} />
     </>
   )
