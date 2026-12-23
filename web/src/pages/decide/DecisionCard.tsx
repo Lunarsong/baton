@@ -228,7 +228,7 @@ export function DecisionCard(p: DecisionCardProps) {
   const phone = usePhone()
   // The comment box is open, as decision.html's card draws it, on a phone too
   // (R121b); a batch keeps each card's behind "Add a comment" (audit F25).
-  const showComment = !p.foldComment || commentWanted || !!dr.comment
+  const showComment = !p.foldComment || commentWanted || !!dr.comment || !!dr.files?.length
   const { me, membership } = useSession()
   // Asking several with a role among them (R406), the asked line names the
   // role's holders, read from the workspace's members.

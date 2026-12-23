@@ -3,22 +3,26 @@
 // the toasts for all of it, one Undo. The batch opened again while it counts
 // is held there, its answers on their cards; undone, it opens with them; a
 // Send that went says what became of it.
-import { act, type ReactNode } from 'react'
+import { act, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import type { DecisionRow } from '../../api/types'
+import type { DecisionRow, DecisionView } from '../../api/types'
 import { api } from '../../api/client'
+import { decisionActions } from '../../lib/decisions'
 import { sessionOver } from '../../lib/heldSend'
 import { ToastProvider } from '../../ui/Toast'
 import { Batch } from '../Decide'
 import { ApproveTab } from './ApproveTab'
+import { DecisionCard } from './DecisionCard'
+import { useSingleCard } from './useCard'
 
 vi.mock('../../api/queries', async (orig) => ({ ...((await orig()) as object), useConfig: () => ({ data: undefined }), useMembers: () => ({}) }))
 vi.mock('../../session', async (orig) => {
   const session = { me: { person: { handle: 'ines', kind: 'human' } }, membership: () => ({ access: 'admin', roles: ['owner'] }), isAdmin: () => true }
   return { ...((await orig()) as object), useSession: () => session, useMe: () => session.me }
 })
+vi.mock('../../api/upload', async (orig) => ({ ...((await orig()) as object), uploadAttachment: async () => ({ attachment: { id: '01J8PICTURE0000000000000A' } }) }))
 const h = vi.hoisted(() => ({ denied: [] as string[] }))
 vi.mock('../approve/requests', async (orig) => ({
   ...((await orig()) as object),
@@ -26,14 +30,16 @@ vi.mock('../approve/requests', async (orig) => ({
   denyProposal: async (key: string) => void h.denied.push(key),
 }))
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+Element.prototype.scrollIntoView = () => {}
 vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
+const decisionOf = (key: string) => ({ key, workspace: 'PA', version: 4, state: 'open', kind: 'product', question: `Which for ${key}?`, options: [{ key: 'A', label: 'Code first' }, { key: 'B', label: 'Gift card first' }], raised: { by: { handle: 'impl-1', kind: 'agent' }, at: 1 }, addressee: 'ines', about: ['PA-7'], answers: [], leanings: [] }) as unknown as DecisionView
 let done = () => {}
 beforeEach(() => {
   vi.useFakeTimers()
   vi.spyOn(api, 'GET').mockImplementation((async (path: string, o: { params?: { path?: { key?: string } } }) => {
     const key = o?.params?.path?.key ?? ''
     if (!path.startsWith('/v1/decisions/{key}')) return new Promise(() => {})
-    return { data: { decision: { key, workspace: 'PA', version: 4, state: 'open', kind: 'product', question: `Which for ${key}?`, options: [{ key: 'A', label: 'Code first' }, { key: 'B', label: 'Gift card first' }], raised: { by: { handle: 'impl-1', kind: 'agent' }, at: 1 }, addressee: 'ines', answers: [], leanings: [] } }, response: new Response() }
+    return { data: { decision: decisionOf(key) }, response: new Response() }
   }) as never)
 })
 afterEach(() => {
@@ -117,4 +123,43 @@ it('a batch of approvals counts on, its reasons back when undone, and closing th
   await m.pass(10_000)
   expect(h.denied).toEqual(['PA-P1'])
   expect(m.all('toast').at(-1)!.textContent).toBe('Sent: your answers to 1 approval.')
+})
+
+/** One decision's own card, as its page draws it. */
+function One() {
+  const [d] = useState(() => decisionOf('PA-D1'))
+  const card = useSingleCard(d, 'answer')
+  return (
+    <>
+      <DecisionCard d={d} purpose="answer" state={card.state} onState={card.setState} actions={decisionActions(d, { handle: 'ines', human: true, roles: ['owner'] } as never, [])} delegates={[]} kinds={[]} locked={card.waiting || card.busy} now={0} />
+      <button type="button" data-testid="send" onClick={card.send} />
+    </>
+  )
+}
+it.each([
+  ['a decision’s own card', <One key="one" />],
+  ['a batch', <Batch key="batch" rows={[rows[0]]} marks={{}} now={0} onDone={() => {}} />],
+])('%s: the pictures of a held answer are not withdrawn, and are back with its words after Undo', async (_, page) => {
+  const post = vi.spyOn(api, 'POST').mockResolvedValue({ data: { results: [] }, response: new Response() } as never)
+  const m = mount()
+  await m.draw(page)
+  await m.click(m.all('decision-card')[0].querySelector<HTMLElement>('[data-testid="option"][data-option="B"]'))
+  if (!m.all('comment').length) await m.click(m.all('add-comment')[0])
+  const paste = Object.assign(new Event('paste', { bubbles: true, cancelable: true }), { clipboardData: { files: [new File(['x'], 'a.png', { type: 'image/png' })] } })
+  await act(async () => void m.all('comment')[0].dispatchEvent(paste))
+  await m.pass(10)
+  expect(m.all('answer-picture')).toHaveLength(1)
+  await m.click(m.all('send')[0])
+  await m.draw(null)
+  await m.click(m.all('held-undo')[0])
+  expect(post).not.toHaveBeenCalled()
+  await m.draw(page)
+  expect(m.all('answer-picture')).toHaveLength(1)
+  await m.click(m.all('send')[0])
+  await m.draw(null)
+  await m.pass(10_000)
+  expect(post).toHaveBeenCalledTimes(1)
+  expect(JSON.stringify(post.mock.calls[0])).toContain('"images":[{"image":"attachment:01J8PICTURE0000000000000A"}]')
+  // Kept alive past a page that goes, a batch's too.
+  expect(post.mock.calls[0][1]).toMatchObject({ keepalive: true })
 })
