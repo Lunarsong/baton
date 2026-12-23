@@ -47,6 +47,7 @@ import {
   warnings,
   withSetting,
   withEdits,
+  batchOutcomeText,
 } from './approvals'
 
 const NOW = Date.UTC(2026, 9, 12, 10, 30)
@@ -713,5 +714,15 @@ describe('the grant form’s roles (BAT-180)', () => {
   })
   it('offers the roles held and the roles the config names, once each', () => {
     expect(grantRoleChoices(config, [{ roles: ['implementer', 'reviewer'] }, { roles: ['implementer'] }])).toEqual(['implementer', 'keeper', 'reviewer', 'scribe', 'steward'])
+  })
+})
+
+describe('batchOutcomeText', () => {
+  it('counts what the server took, not what was tried, and names the refused with the unsent', () => {
+    expect(batchOutcomeText([{ name: 'PA-P1', done: true }, { name: 'PA-P2', done: false }, { name: 'PA-P3' }])).toBe('1 of 3 went. Not approved or denied: PA-P2, PA-P3.')
+  })
+  it('never says one was refused when its reply was lost', () => {
+    expect(batchOutcomeText([{ name: 'PA-P1', done: true }, { name: 'PA-P2', unknown: true }])).toBe('1 of 2 went. Baton didn’t confirm PA-P2; check it.')
+    expect(batchOutcomeText([{ name: 'PA-P1', unknown: true }, { name: 'PA-P2', unknown: true }, { name: 'PA-P3' }])).toBe('0 of 3 went. Not approved or denied: PA-P3. Baton didn’t confirm PA-P1, PA-P2; check them.')
   })
 })

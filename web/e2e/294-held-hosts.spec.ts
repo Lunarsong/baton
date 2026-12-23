@@ -129,10 +129,14 @@ test('a batch of approvals that sign-out cuts sends no more of it in the next se
   const keys: string[] = []
   for (const l of ['one', 'two', 'three']) keys.push(await propose(coord.session, 'PA', 'config.change', { expected_version: base.config_version, config: { ...base.config, labels: [...base.config.labels, l] } }, { ws: 'PA' }, `Label ${l}.`))
   // A slow server: each is stored at once and answered four seconds later, so sign-out's five end within the second.
+  // The first is refused, so it is not one that went.
+  let first = true
   await page.route(/\/v1\/proposals\/[^/]+\/deny$/, async (route) => {
-    const response = await route.fetch()
+    const refused = first
+    first = false
+    const response = refused ? undefined : await route.fetch()
     await new Promise((r) => setTimeout(r, 4000))
-    await route.fulfill({ response })
+    await route.fulfill(refused ? { status: 409, contentType: 'application/problem+json', json: { type: 'about:blank', title: 'Conflict', status: 409, code: 'request_closed', detail: 'It closed meanwhile.', fix: '', retryable: false } } : { response })
   })
   await page.goto('/decide?tab=approve')
   await page.getByTestId('approve-batch-toggle').click()
@@ -149,8 +153,8 @@ test('a batch of approvals that sign-out cuts sends no more of it in the next se
   await page.getByLabel('Password', { exact: true }).fill(lead.password)
   await page.getByRole('button', { name: /^Sign in/ }).click()
   await expect(page).not.toHaveURL(/\/login/)
-  await expect(toast(page)).toHaveText(/^Signed out before all were sent: 2 of 3 went\. Not sent: PA-P\d\.$/, { timeout: 10_000 })
+  await expect(toast(page)).toHaveText(/^Signed out before all were sent: 1 of 3 went\. Not approved or denied: PA-P\d, PA-P\d\.$/, { timeout: 10_000 })
   await page.waitForTimeout(500)
   const states = await Promise.all(keys.map(async (k) => (await proposal(mo, k)).state))
-  expect(states.sort()).toEqual(['denied', 'denied', 'pending'])
+  expect(states.sort()).toEqual(['denied', 'pending', 'pending'])
 })
