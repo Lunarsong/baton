@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/url"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -107,5 +108,50 @@ func TestNeedsUnderLoad(t *testing.T) {
 				t.Errorf("an operator's busy fix is %q; want it to name --read-timeout", p.Fix)
 			}
 		})
+	})
+}
+
+// A read slower than the read limit arrives whole when it asks for longer
+// (Baton-Read-Limit), as the web's quiet retry does: the Dashboard's page
+// and its count. A section asked for alone has that long for itself, and
+// the counts of the others take none of it.
+func TestNeedsLongRead(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
+		w := newWorld(t, eng, apitest.WithConfig(func(c *config.Config) { c.ReadTimeout = time.Second }))
+		w.raise(w.impl, apitest.PA, apitest.LeadHandle, nil)
+		w.raise(w.lead, apitest.PA, "pat", nil)
+		whole := needs(t, w.lead, nil)
+		long := w.lead.AskingFor(30)
+
+		// The rows that must be read take 1.5 s, and each later part a while.
+		needspkg.PartTakes(t, 1500*time.Millisecond, "owed", "check")
+		w.lead.CallQuery("needs.get", nil, nil, nil).WantProblem(t, http.StatusServiceUnavailable, "busy")
+		for _, q := range []url.Values{nil, {"fields": {"counts"}}} {
+			out := needs(t, long, q)
+			if len(out.Unread) != 0 || out.Counts != whole.Counts {
+				t.Errorf("%v, a long read: unread %v, counts %+v; want everything read, %+v", q, out.Unread, out.Counts, whole.Counts)
+			}
+		}
+
+		// Check alone, asked for: its rows arrive, and the rest is not read
+		// past the read limit.
+		check := url.Values{"section": {api.SectionCheck}}
+		w.lead.CallQuery("needs.get", nil, check, nil).WantProblem(t, http.StatusServiceUnavailable, "busy")
+		begin := time.Now()
+		out := needs(t, long, check)
+		if d := time.Since(begin); d > 2500*time.Millisecond {
+			t.Errorf("section=check, a long read of 1.5 s, took %v: the owed rows' 1.5 s with it", d)
+		}
+		if len(out.Sections) != 1 || out.Sections[0].Section != api.SectionCheck || slices.Contains(out.Unread, api.SectionCheck) {
+			t.Errorf("section=check, a long read: sections %+v, unread %v; want Check read", out.Sections, out.Unread)
+		}
+		if !slices.Contains(out.Unread, api.SectionDecide) || out.Counts.Decide != 0 {
+			t.Errorf("section=check, a long read past the read limit: unread %v, counts %+v; want the owed rows named unread", out.Unread, out.Counts)
+		}
+		// With time left within the read limit, the others are counted as ever.
+		needspkg.PartTakes(t, 0)
+		if out := needs(t, long, check); len(out.Unread) != 0 || out.Counts != whole.Counts {
+			t.Errorf("section=check, a quick long read: unread %v, counts %+v; want %+v", out.Unread, out.Counts, whole.Counts)
+		}
 	})
 }

@@ -213,3 +213,17 @@ fail none propose_fit_rest ./internal/core TestFitProposalKeepsCutRoles
 # the server's own process, meets the error a lost connection gives.
 fail postgres read_conn_lost_busy ./internal/core TestReadConnLostIsBusy
 fail sqlite read_conn_lost_busy ./internal/core TestReadConnLostIsBusy
+
+# A read that asks for more than the read limit (Baton-Read-Limit) gets it,
+# one at a time for each caller, on half the read pool, and ends when its
+# caller leaves or their credential ends.
+fail sqlite read_long ./internal/core TestLongReadArrives
+fail postgres read_long ./internal/core TestLongReadArrives
+fail sqlite read_long_one ./internal/core TestLongReadsTakeTurns
+fail postgres read_long_one ./internal/core TestLongReadsTakeTurns
+fail sqlite read_long_half ./internal/core TestLongReadsTakeTurns
+fail postgres read_long_half ./internal/core TestLongReadsTakeTurns
+fail sqlite read_long_recheck ./internal/core TestLongReadTurnNeverComes
+fail postgres read_long_recheck ./internal/core TestLongReadTurnNeverComes
+fail sqlite read_long_leave ./internal/core TestLongReadEndsWhenItsCallerLeaves
+fail postgres read_long_leave ./internal/core TestLongReadEndsWhenItsCallerLeaves

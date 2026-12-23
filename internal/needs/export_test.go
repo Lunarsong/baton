@@ -3,6 +3,7 @@ package needs
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -60,6 +61,24 @@ func SlowPart(t testing.TB, engine store.Engine, part string, before ...string) 
 			}
 		}
 		return q.QueryRowContext(ctx, stmt).Scan(&x)
+	}
+	slowPart.Store(&f)
+	t.Cleanup(func() { slowPart.Store(nil) })
+}
+
+// PartTakes makes each of needs.get's parts named take d, or until its
+// context ends, before it reads, until the test ends.
+func PartTakes(t testing.TB, d time.Duration, parts ...string) {
+	f := func(ctx context.Context, _ store.Queryer, p string) error {
+		if !slices.Contains(parts, p) {
+			return nil
+		}
+		select {
+		case <-time.After(d):
+			return nil
+		case <-ctx.Done():
+			return ctx.Err()
+		}
 	}
 	slowPart.Store(&f)
 	t.Cleanup(func() { slowPart.Store(nil) })

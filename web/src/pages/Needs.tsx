@@ -272,8 +272,9 @@ export function NeedsPage() {
     if (!askedOut) setAskedAgain(undefined)
   }, [askedOut])
   // Check and FYI, one part on the server, are read again by one chain of
-  // automatic reads, each a single request: they are their own back-off.
-  const partRead = useCheckPartReads(unread, (section) => needsSection({ ...q, section, limit: section === 'fyi' ? 10 : 5 }, { once: true }))
+  // automatic reads, each a single request with the longer time a busy
+  // server needs: they are their own back-off.
+  const partRead = useCheckPartReads(unread, (section) => needsSection({ ...q, section, limit: section === 'fyi' ? 10 : 5 }, { once: true, long: true }))
   const nothing = counts && counts.total === 0 && counts.fyi === 0 && counts.asked === 0 && counts.check === 0 && unread.size === 0
 
   const head = (

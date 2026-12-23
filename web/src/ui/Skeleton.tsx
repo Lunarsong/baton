@@ -1,15 +1,24 @@
 import { cx } from '../lib/cx'
+import { STILL_READING, useStillReading } from '../lib/longRead'
 import s from './Skeleton.module.css'
 
 /**
  * Placeholder shapes while a page loads (audit F26): blocks in --surface-2
  * where the content will be, so nothing jumps when it arrives. It says what
- * is loading once, to screen readers; the shapes are decoration.
+ * is loading once, to screen readers; the shapes are decoration. While a
+ * busy server is asked again, the first on the page says so in words
+ * (lib/longRead.ts).
  */
 export function Skeleton({ what, kind, rows = 4, testid = 'skeleton' }: { what: string; kind: 'board' | 'ticket' | 'rows'; rows?: number; testid?: string }) {
+  const still = useStillReading()
   return (
     <div className={cx(s.skeleton, s[kind])} role="status" data-testid={testid} data-kind={kind}>
       <span className="sr-only">{what}…</span>
+      {still && (
+        <p className={s.still} data-testid="still-reading">
+          {STILL_READING}
+        </p>
+      )}
       {kind === 'board' ? <BoardBones /> : kind === 'ticket' ? <TicketBones /> : <RowBones n={rows} />}
     </div>
   )

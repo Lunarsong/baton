@@ -5,6 +5,7 @@
 // truncated, with a count beside each list it shortened; the operation it
 // names returns it whole.
 import { guard } from './guard'
+import { leavingSignal, readFor } from './longRead'
 
 const allPagesGuard = guard('ui_all_pages', 'a paged list shows only its first page')
 const wholeMembershipsGuard = guard('ui_whole_memberships', 'a sign-in whose answer lists only the memberships that fit keeps that cut list')
@@ -22,12 +23,14 @@ const shortfallGuard = guard('ui_list_shortfall', 'a list cut short after MAX_PA
  * whole (finding budgets-09).
  */
 export async function allPages<P extends { next_cursor?: string }, K extends keyof P & string>(page: (cursor?: string) => Promise<P>, member: K): Promise<P> {
+  const left = leavingSignal() // each page after the first is the same reader's
   const first = await page()
   const rows: unknown[] = [...(((first as Record<string, unknown>)[member] as unknown[] | null) ?? [])]
   let cursor = first.next_cursor
   let pages = 1
   for (; cursor && pages < MAX_PAGES && !allPagesGuard.off(); pages++) {
-    const next = await page(cursor)
+    const at = cursor
+    const next = await readFor(left, () => page(at))
     rows.push(...(((next as Record<string, unknown>)[member] as unknown[] | null) ?? []))
     if (!next.next_cursor || next.next_cursor === cursor) {
       cursor = undefined

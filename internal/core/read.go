@@ -42,6 +42,10 @@ type ReadCmd struct {
 	scope *scope // the spec's workspace as stage 2a found it, for Recheck
 	// partial is set when a part of Read's fn ran out (Part).
 	partial bool
+	// long is a long read's own limit, 0 for any other read, longEnd when
+	// it ends, and began when its Read did (longread.go).
+	long           time.Duration
+	longEnd, began time.Time
 }
 
 // Engine returns the engine running the read.
@@ -51,11 +55,13 @@ func (c *ReadCmd) Engine() *Engine { return c.e }
 // from ctx's cancellation and bounded by the read limit (G16: 5 s): a client
 // that leaves never interrupts a query. An ordinary read calls it once; a
 // long-poll calls it once per batch and waits between calls, never inside
-// one (design 1.3).
+// one (design 1.3). A long read has its own limit, and ends when its client
+// leaves (longread.go).
 func (c *ReadCmd) Read(ctx context.Context, fn func(ctx context.Context, q store.Queryer) error) (err error) {
-	rctx, cancel := c.e.readCtx(ctx)
+	c.began = time.Now()
+	rctx, cancel := c.readCtx(ctx)
 	defer cancel()
-	defer func() { err = pastLimit(rctx, err) }()
+	defer func() { err = c.left(ctx, pastLimit(rctx, err, c.long)) }()
 	var opts *sql.TxOptions
 	if c.e.st.Engine == store.Postgres {
 		opts = &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true}
@@ -116,16 +122,20 @@ func rollbackCtx(rctx context.Context) (context.Context, context.CancelFunc) {
 // driver answered then (context.DeadlineExceeded, an interrupted SQLite
 // statement, a connection pgx closed, sql.ErrTxDone from a transaction
 // database/sql ended), the read ran out of time (R290).
-type lateError struct{ err error }
+type lateError struct {
+	err error
+	// long is the limit a long read ran past, 0 for the read limit.
+	long time.Duration
+}
 
 func (e *lateError) Error() string { return e.err.Error() }
 func (e *lateError) Unwrap() error { return e.err }
 
 // pastLimit marks err as late when rctx, a read's own context, has passed
 // its deadline.
-func pastLimit(rctx context.Context, err error) error {
+func pastLimit(rctx context.Context, err error, long time.Duration) error {
 	if err != nil && errors.Is(rctx.Err(), context.DeadlineExceeded) {
-		return &lateError{err}
+		return &lateError{err, long}
 	}
 	return err
 }
@@ -139,7 +149,8 @@ var guardReadParts = guard.Declare("read_parts",
 // transaction, on the read limit's remaining time less a reserve of a fifth
 // of the limit (ruling R225). It reports whether fn read: a part with no
 // time left does not run, and one that runs out of time is stopped and
-// reports false with no error. Once a part runs out, no later part has time
+// reports false with no error. A long read's reserve is the same fifth of
+// the read limit: what follows its last part takes no longer. Once a part runs out, no later part has time
 // to run, and Read ends the transaction with a rollback.
 //
 // A part is stopped without closing its connection. On SQLite its context
@@ -306,7 +317,7 @@ func (e *Engine) read(ctx context.Context, spec *registry.Spec, b *registry.Bind
 	if err == nil {
 		sc, err = e.preauthorize(rctx, e.st.R, spec, shape, a, in, at)
 	}
-	err = pastLimit(rctx, err)
+	err = pastLimit(rctx, err, 0)
 	cancel()
 	if err != nil {
 		return nil, e.readErr(spec.Name, ctx, a, err)
@@ -316,6 +327,13 @@ func (e *Engine) read(ctx context.Context, spec *registry.Spec, b *registry.Bind
 		ws = -1 // a read names a workspace, or none
 	}
 	c := &ReadCmd{Spec: spec, Actor: a, WS: ws, WSKey: sc.key, Now: e.cfg.Clock.NowMs(), Cred: cred, e: e, scope: sc}
+	if d := e.longLimit(a, cred); d > 0 {
+		done, err := c.takeTurn(ctx, d)
+		if err != nil {
+			return nil, e.readErr(spec.Name, ctx, a, err)
+		}
+		defer done()
+	}
 	out, err := b.Handler.(readRunner).run(ctx, c, in)
 	if err != nil {
 		return nil, e.readErr(spec.Name, ctx, a, err)
@@ -344,13 +362,18 @@ func (e *Engine) readErr(op string, ctx context.Context, a *Actor, err error) er
 		return err
 	}
 	var late *lateError
-	if errors.Is(err, context.DeadlineExceeded) || errors.As(err, &late) {
+	if errors.As(err, &late) || errors.Is(err, context.DeadlineExceeded) {
 		code := store.DriverCode(err)
 		if code == "" {
 			code = "deadline"
 		}
-		e.log().Warn("a read ran past the read limit and answered 503 busy", "op", op, "code", code, "err", err)
-		p := problem.Busy(op + " ran past the server's read limit; nothing was changed.")
+		limit, detail := e.cfg.ReadTimeout, " ran past the server's read limit; nothing was changed."
+		if late != nil && late.long > 0 {
+			limit = late.long
+			detail = fmt.Sprintf(" ran past the %d s it asked for; nothing was changed.", int(limit.Round(time.Second)/time.Second))
+		}
+		e.log().Warn("a read ran past the read limit and answered 503 busy", "op", op, "limit", limit.String(), "code", code, "err", err)
+		p := problem.Busy(op + detail)
 		p.Fix = "Retry in a moment."
 		if a != nil && a.Operator {
 			p.Fix = fmt.Sprintf("Retry in a moment. If reads keep running past it, raise the read limit (%d s) with baton serve's --read-timeout.",

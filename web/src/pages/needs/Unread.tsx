@@ -13,8 +13,12 @@ const autoReads = guard('ui_needs_unread_auto_read', 'an unread section shows it
 /** The waits before each automatic read of a section a busy server left unread: 2 s, 5 s, then 15 s. */
 export const AUTO_READS: readonly number[] = [2_000, 5_000, 15_000]
 
-/** The automatic reads end 30 s after the section was left unread, a read still running or not: the warning shows by then. */
-export const AUTO_READS_END = 30_000
+/**
+ * The automatic reads end 75 s after the section was left unread, a read
+ * still running or not: the warning shows by then. Each asks the server for
+ * up to 30 s (call()'s long), so two slow ones fit.
+ */
+export const AUTO_READS_END = 75_000
 
 /**
  * The automatic reads of a section a busy server left unread: read, which

@@ -26,6 +26,8 @@ type Engine struct {
 	Stats *Stats
 
 	shapes sync.Map // reflect.Type -> *registry.Shape
+
+	long *longReads // the long reads' turns
 }
 
 // New builds the engine and loads every stream's committed head into the
@@ -37,7 +39,7 @@ func New(ctx context.Context, st *store.Store, reg *registry.Registry, hub *wate
 	if sec == nil {
 		sec = NewMemSecEvents()
 	}
-	e := &Engine{cfg: cfg, st: st, reg: reg, hub: hub, id: id, sec: sec, Stats: &Stats{}}
+	e := &Engine{cfg: cfg, st: st, reg: reg, hub: hub, id: id, sec: sec, Stats: &Stats{}, long: newLongReads(st)}
 	if err := e.LoadHeads(ctx); err != nil {
 		return nil, err
 	}

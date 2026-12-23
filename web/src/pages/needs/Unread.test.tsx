@@ -122,11 +122,11 @@ describe('automatic reads of an unread section (ui_needs_unread_auto_read; R225)
     expect(later).toHaveBeenCalledTimes(1)
   })
 
-  it('ends the reads 30 s after the section was left unread, a read still running, and shows the warning', async () => {
+  it('ends the reads 75 s after the section was left unread, a read still running, and shows the warning: a read of 30 s that waited as long for its turn arrives first', async () => {
     // A busy server's read that runs on (call()'s own retries, a slow answer).
     const read = vi.fn(() => new Promise<boolean>(() => {}))
     const { state } = mount(true, read)
-    await pass(29_999)
+    await pass(74_999)
     expect(state()).toBe('reading')
     await pass(1)
     expect(state()).toBe('failed')
@@ -137,7 +137,7 @@ describe('automatic reads of an unread section (ui_needs_unread_auto_read; R225)
     let refuse: (e: Error) => void = () => {}
     const read = vi.fn(() => new Promise<boolean>((_, r) => (refuse = r)))
     const { state } = mount(true, read)
-    await pass(30_000)
+    await pass(75_000)
     await act(async () => refuse(new Error('busy')))
     await pass(60_000)
     expect(read).toHaveBeenCalledTimes(1)

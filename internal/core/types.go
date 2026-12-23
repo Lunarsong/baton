@@ -134,6 +134,9 @@ type CredentialInput struct {
 	// (finding r-11). It is unset when Addr is the peer's own, or when a
 	// proxy the operator named reported it.
 	Via netip.Addr
+	// ReadLimit is how long a GET asked that its read may take
+	// (Baton-Read-Limit); 0 asks for nothing past the read limit.
+	ReadLimit time.Duration
 }
 
 // Empty reports whether the request carried no credential at all.
@@ -300,6 +303,9 @@ type Config struct {
 	WriteTimeout time.Duration
 	// ReadTimeout bounds one short read (G16: 5 s).
 	ReadTimeout time.Duration
+	// LongRead bounds a read that asks for more than ReadTimeout (30 s;
+	// longread.go).
+	LongRead time.Duration
 	// Clock is read once per write, after the lock. Defaults to the wall
 	// clock.
 	Clock clock.Clock
@@ -323,6 +329,9 @@ func (c *Config) defaults() {
 	}
 	if c.ReadTimeout <= 0 {
 		c.ReadTimeout = 5 * time.Second
+	}
+	if c.LongRead <= 0 {
+		c.LongRead = 30 * time.Second
 	}
 	if c.Clock == nil {
 		c.Clock = clock.Wall{}

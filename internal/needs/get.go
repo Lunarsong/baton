@@ -239,6 +239,12 @@ func needsGet(ctx context.Context, c *core.ReadCmd, in *api.NeedsGetIn) (*api.Ne
 		}
 		// The first part fails the read as a whole; each later one reads
 		// on what is left of the read limit, or is named unread (R225).
+		// Beside a section's own rows, the others' counts take none of the
+		// time a long read asked for (core's longread.go).
+		later := c.Part
+		if in.Section != "" && in.Section != api.SectionFinished {
+			later = c.PartAside
+		}
 		for i, part := range partsOf(in.Section, c.Actor.Kind == core.KindHuman) {
 			run := func(ctx context.Context, q store.Queryer) error {
 				if slow := slowPart.Load(); slow != nil {
@@ -254,7 +260,7 @@ func needsGet(ctx context.Context, c *core.ReadCmd, in *api.NeedsGetIn) (*api.Ne
 				}
 				continue
 			}
-			ok, err := c.Part(ctx, q, run)
+			ok, err := later(ctx, q, run)
 			if err != nil {
 				return err
 			}
@@ -279,7 +285,7 @@ func needsGet(ctx context.Context, c *core.ReadCmd, in *api.NeedsGetIn) (*api.Ne
 		// counted in the one count.
 		var finished []api.FinishedRow
 		if c.Actor.Kind == core.KindHuman {
-			ok, err := c.Part(ctx, q, func(ctx context.Context, q store.Queryer) (err error) {
+			ok, err := later(ctx, q, func(ctx context.Context, q store.Queryer) (err error) {
 				finished, err = finishedRows(ctx, q, c.Actor, spaces, c.Now, acts)
 				return err
 			})
