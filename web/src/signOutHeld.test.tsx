@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 // Sign-out while an answer waits out its undo window (BAT-217): it is sent
 // before the session ends, never after it, and a toast says so. Sign-out
-// waits for the reply, but not for ever.
+// waits for the reply, but not for ever. A session that ends by itself says
+// what waited was not sent.
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { api } from './api/client'
+import { api, ApiError, call, toProblem } from './api/client'
 import { useUndoSend } from './pages/decide/SendBar'
 import { SessionProvider, useSession } from './session'
 import { ToastProvider } from './ui/Toast'
@@ -29,7 +30,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-async function mount(reply: Promise<unknown> | undefined, held = true) {
+async function mount(reply?: () => Promise<unknown>, held = true) {
   let hold!: ReturnType<typeof useUndoSend>
   let session!: ReturnType<typeof useSession>
   function Page() {
@@ -47,7 +48,7 @@ async function mount(reply: Promise<unknown> | undefined, held = true) {
   act(() =>
     hold.start(async () => {
       log.push('answer')
-      await reply
+      await reply?.()
       log.push('stored')
     }, held ? { what: 'PA-D4, B', body: {} } : undefined),
   )
@@ -69,7 +70,7 @@ it('an approval’s Send goes the same way, and never under the next person’s 
 })
 
 it('signs out after five seconds without a reply, and at once when nothing waits', async () => {
-  const slow = await mount(new Promise(() => {}))
+  const slow = await mount(() => new Promise(() => {}))
   await slow.signOut()
   expect(log).toEqual(['answer'])
   await act(async () => void vi.advanceTimersByTime(5_000))
@@ -80,4 +81,12 @@ it('signs out after five seconds without a reply, and at once when nothing waits
   undone.undo()
   await undone.signOut()
   expect(log).toEqual(['/v1/auth/logout'])
+})
+
+it('held as the session ends by itself, it says it was not sent, never that it was', async () => {
+  const over = { status: 401, code: 'session_ended', title: 'Unauthorized', detail: 'Your session has ended.', fix: 'Sign in again.' }
+  const { host } = await mount(() => Promise.reject(new ApiError(toProblem(over, new Response(null, { status: 401 })))))
+  await act(async () => void (await call(async () => ({ error: over, response: new Response(null, { status: 401 }) })).catch(() => {})))
+  expect(log).toEqual(['answer'])
+  expect([...host.querySelectorAll('[data-testid="toast"]')].map((t) => t.textContent)).toEqual([expect.stringContaining('Not sent: PA-D4, B. Your session has ended. Sign in again.')])
 })

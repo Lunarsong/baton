@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { OwedRow } from '../../api/types'
 import { api } from '../../api/client'
 import { undoWindowMs } from '../../lib/decisions'
+import { sendAllHeld } from '../../lib/heldSend'
 import { owedId } from '../../lib/needs'
 import { ToastProvider } from '../../ui/Toast'
 import { InPlaceContext, SentLineView, useInPlaceHost } from './inPlace'
@@ -129,6 +130,20 @@ describe('a held answer whose row goes while it waits', () => {
     await act(async () => void vi.advanceTimersByTime(undoWindowMs() + 100))
     window.history.replaceState(null, '', '/')
     expect(toasts(el).join(' ')).toContain('Sent: PA-D1, B: Gift card first.')
+  })
+  it('undone after Group by drew the rows again, it never goes: not by the timer, the tab or sign-out', async () => {
+    const post = vi.spyOn(api, 'POST').mockReturnValue(new Promise(() => {}) as never)
+    const { el, draw } = mount()
+    await draw('kind')
+    await hold(el, 'PA-D1')
+    await draw('project')
+    await act(async () => el.querySelector<HTMLElement>('[data-testid="needs-sent-undo"]')!.click())
+    expect(said(el)).toBe('Not sent: PA-D1 is back in the list.')
+    expect(li(el, 'PA-D1')!.hidden).toBe(false)
+    act(() => void window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: false })))
+    act(() => void sendAllHeld())
+    await act(async () => void vi.advanceTimersByTime(30_000))
+    expect(post).not.toHaveBeenCalled()
   })
   it('two rows held at once: each goes once, under its own decision; Undo stops only its own', async () => {
     const post = vi.spyOn(api, 'POST').mockReturnValue(new Promise(() => {}) as never)
