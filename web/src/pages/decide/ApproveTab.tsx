@@ -407,7 +407,8 @@ function ApproveBatch({ items, now, onDone }: { items: ApproveItem[]; now: numbe
         const outcomes = () =>
           go.map(({ c }) => {
             const r = results.get(c.id)
-            return { name: c.kind === 'request' ? c.v!.host_label : c.p!.key, done: r?.ok, unknown: !!r && !r.ok && mayHaveStored(r.error) }
+            // Once the session is over, no device's name: whoever signs in next may read it.
+            return { name: c.kind !== 'request' ? c.p!.key : still() ? c.v!.host_label : 'a connection request', done: r?.ok, unknown: !!r && !r.ok && mayHaveStored(r.error) }
           })
         for (const { c, idem } of go) {
           // Signed out before the last had gone, a slow server's: the rest stay, and it is said here, the page being gone.
