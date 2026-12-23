@@ -17,7 +17,7 @@ import { Count, Page, Section, useWorkspaceLabel } from '../components/Page'
 import { CheckList } from '../components/CheckList'
 import { ProblemNotice } from '../components/ProblemNotice'
 import { SettingSwitch } from '../components/SettingSwitch'
-import { BINDING_FACT, BINDING_LABEL, BINDING_WORDS, emptyGrantDraft, grantBody, grantProblems, grantRoleChoices, grantState, namedRoles, revokeDefaults, SCOPE_WORDS, splitList, useLine, type Binding, type GrantDraft } from '../lib/approvals'
+import { BINDING_FACT, BINDING_LABEL, BINDING_WORDS, emptyGrantDraft, grantBody, grantProblems, grantRoleChoices, grantState, namedRoles, retick, revokeDefaults, SCOPE_WORDS, splitList, useLine, type Binding, type GrantDraft } from '../lib/approvals'
 import { ago, clock, dateTime, plural, until } from '../lib/format'
 import { focusFirstInvalid, useNow } from '../lib/hooks'
 import { allPages } from '../lib/pages'
@@ -264,7 +264,7 @@ function GrantCard({ g, now, onRevoke }: { g: GrantView; now: number; onRevoke?:
   )
 }
 
-function GrantDialog({ ws, operator, onClose, onDone }: { ws: string; operator: boolean; onClose: () => void; onDone: (id: string) => void }) {
+export function GrantDialog({ ws, operator, onClose, onDone }: { ws: string; operator: boolean; onClose: () => void; onDone: (id: string) => void }) {
   const [d, setD] = useState<GrantDraft>(() => emptyGrantDraft(ws))
   const [checked, setChecked] = useState(false)
   const idem = useIdemKey()
@@ -358,7 +358,10 @@ function GrantDialog({ ws, operator, onClose, onDone }: { ws: string; operator: 
           legend="Permissions, at most"
           items={GRANT_SCOPES.map((sc) => ({ value: sc, label: sc, hint: SCOPE_WORDS[sc] }))}
           value={d.scopes}
-          onChange={(v) => set({ scopes: v })}
+          onChange={(v) => {
+            const t = retick({ ticked: d.scopes, parked: d.parked }, v)
+            set({ scopes: t.ticked, parked: t.parked })
+          }}
           hint="Never propose or provision: a human gives those to a connection directly. Never admin access or the operator flag."
           error={err('scopes')}
         />

@@ -67,9 +67,9 @@ export const SCOPE_ORDER = ['read', 'write', 'attach', 'decide', 'propose', 'pro
 export type Scope = (typeof SCOPE_ORDER)[number]
 
 /**
- * The boxes a form ticks for a connection it makes and a person has not
- * chosen for yet: attach among them (BAT-D120), which the person may
- * untick. baton enroll --request asks for the same (internal/cli).
+ * The boxes a form ticks for a connection it makes, or a grant to make
+ * some, and a person has not chosen for yet: attach among them (BAT-D120),
+ * which the person may untick. baton enroll --request asks for the same (internal/cli).
  */
 export const NEW_CONNECTION_SCOPES: readonly Scope[] = ['read', 'write', 'attach']
 
@@ -974,6 +974,8 @@ export interface GrantDraft {
   grantee: string
   workspaces: string[]
   scopes: string[]
+  /** attach was unticked with write, and comes back with it (retick). */
+  parked?: boolean
   roles: string
   agents: string
   newAgents: boolean
@@ -983,7 +985,7 @@ export interface GrantDraft {
 }
 
 export function emptyGrantDraft(ws: string): GrantDraft {
-  return { grantee: '', workspaces: [ws], scopes: ['read', 'write'], roles: '', agents: '', newAgents: false, binding: 'subnet', maxCount: '2', expiresInDays: '1' }
+  return { grantee: '', workspaces: [ws], scopes: [...NEW_CONNECTION_SCOPES], roles: '', agents: '', newAgents: false, binding: 'subnet', maxCount: '2', expiresInDays: '1' }
 }
 
 /** A comma- or space-separated list, trimmed, without blanks or repeats. */

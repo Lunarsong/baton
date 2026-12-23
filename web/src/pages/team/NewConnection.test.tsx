@@ -8,6 +8,7 @@ import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { ConnectionRow } from '../../api/types'
+import { GrantDialog } from '../AdminGrants'
 import { AddAgentDialog } from './AddAgent'
 import { AddConnectionDialog } from './Connections'
 
@@ -120,6 +121,20 @@ describe('Add connection', () => {
     await label(host)
     await press(host, 'Add connection')
     expect(connectionSent()?.scopes).toEqual(['read'])
+  })
+})
+
+describe('New grant, for a coordinator to add agents', () => {
+  it('starts with attach ticked, and takes it off with write, so a grant left with neither names none', async () => {
+    const host = await mount(<GrantDialog ws="PA" operator onClose={() => {}} onDone={() => {}} />)
+    const on = () => ['read', 'write', 'attach', 'decide'].filter((n) => box(host, n).checked)
+    expect(on()).toEqual(['read', 'write', 'attach'])
+    await click(host, 'write')
+    expect(on()).toEqual(['read'])
+    await click(host, 'write')
+    expect(on()).toEqual(['read', 'write', 'attach'])
+    await click(host, 'attach')
+    expect(on()).toEqual(['read', 'write'])
   })
 })
 

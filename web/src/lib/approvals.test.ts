@@ -499,6 +499,10 @@ describe('revokeDefaults (ui_revoke_cascade)', () => {
 })
 
 describe('grants', () => {
+  it('starts with attach ticked beside read and write, as a new connection does (BAT-D120), and sends what the form shows', () => {
+    expect(emptyGrantDraft('PA').scopes).toEqual([...NEW_CONNECTION_SCOPES])
+    expect(grantBody({ ...emptyGrantDraft('PA'), grantee: 'coord-1' }).scopes).toEqual(['read', 'write', 'attach'])
+  })
   it('checks a draft and builds its body, never with provision', () => {
     const d = { ...emptyGrantDraft('PA'), grantee: 'coord-1', scopes: ['write', 'read', 'provision'], roles: 'implementer, implementer', newAgents: true }
     expect(grantProblems(d)).toEqual({})
