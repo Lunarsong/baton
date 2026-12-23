@@ -154,7 +154,7 @@ describe('a request from a host already enrolled for its agent (BAT-25)', () => 
   it('says the host proved it holds the connection, and that the connection’s own permissions apply (R202)', () => {
     const host = mount('page', 'approve', undefined, ext)
     expect(host.querySelector('[data-testid="extends-proof"]')?.textContent?.trim()).toBe("This host proved it holds coord-1's connection on box-k.")
-    expect(host.querySelector('[data-testid="fact-scopes"]')?.textContent).toBe("read, write, decide (the connection's own permissions apply)")
+    expect(host.querySelector('[data-testid="fact-scopes"]')?.textContent).toBe('read, write, decide (its connection does not hold decide, and approving does not add it)')
     expect(mount('page', 'approve', undefined, v).querySelector('[data-testid="fact-scopes"]')?.textContent).not.toContain('own permissions')
   })
   it('asks the binding-off tick when the connection has no address binding, and Approve waits for it (R202)', () => {
@@ -173,6 +173,36 @@ describe('a request from a host already enrolled for its agent (BAT-25)', () => 
     const ticks = new Set(['existing_agent', 'new_address', 'new_agent'])
     expect(approveBody(ext, initialGrant(ext), 'WDJB-MJHT', false, ticks).extends).toBe('c_01JA6Z3E4M7Q8R2S5T6V7W8X9Y')
     expect('extends' in approveBody(v, initialGrant(v), 'WDJB-MJHT', false, ticks)).toBe(false)
+  })
+})
+
+describe('what a request already enrolled for its agent brings to the workspaces added', () => {
+  it('names every permission its connection holds, which are the ones that apply there, whatever it asks for', () => {
+    const ext: EnrolmentRequestView = {
+      ...v,
+      new_agent: false,
+      agent_exists: true,
+      scopes: ['read', 'write'],
+      extends: { id: 'c_01JA6Z3E4M7Q8R2S5T6V7W8X9Y', host_label: 'box-k', scopes: ['attach', 'read', 'write'], address_binding: 'subnet' },
+      workspaces: [{ workspace: 'PB', role: 'implementer' }],
+    }
+    expect(mount('page', 'approve', undefined, ext).querySelector('[data-testid="extends-note"]')?.textContent).toContain('Its permissions (read, write, attach), address binding,')
+  })
+  it('says which permission it asks for that its connection does not hold, since approving does not add it', () => {
+    const asks = (scopes: string[], held: string[]) =>
+      mount('page', 'approve', undefined, {
+        ...v,
+        new_agent: false,
+        agent_exists: true,
+        scopes,
+        extends: { id: 'c_01JA6Z3E4M7Q8R2S5T6V7W8X9Y', host_label: 'box-k', scopes: held, address_binding: 'subnet' },
+      }).querySelector('[data-testid="fact-scopes"]')?.textContent
+    expect(asks(['read', 'write', 'attach'], ['read', 'write'])).toBe('read, write, attach (its connection does not hold attach, and approving does not add it)')
+    expect(asks(['read', 'write', 'attach', 'decide'], ['read', 'write'])).toBe('read, write, attach, decide (its connection does not hold attach or decide, and approving does not add them)')
+    expect(asks(['read', 'write'], ['attach', 'read', 'write'])).toBe("read, write (the connection's own permissions apply)")
+    // Edit holds Propose only.
+    expect(asks(['read', 'arcs_propose'], ['read', 'arcs'])).toContain("(the connection's own permissions apply)")
+    expect(asks(['read', 'arcs_approve'], ['read', 'arcs'])).toContain('(its connection does not hold projects · Edit and approve, and approving does not add it)')
   })
 })
 
@@ -213,5 +243,34 @@ describe('a request that asks for attach (R235)', () => {
     expect(isNarrowed(pics, g)).toBe(true)
     expect(approveBody(pics, g, 'WDJB-MJHT', false, ticks).scopes).toEqual(['read', 'write'])
     expect(mount('batch', '', ['read', 'write'], pics).querySelector<HTMLInputElement>('[data-testid="grant-scope-attach"]')!.checked).toBe(false)
+  })
+  it('takes attach off with write, as the forms that make a connection do, and brings it back with it (BAT-D120)', () => {
+    const start = newRequestDraft(initialGrant(pics), 'WDJB-MJHT', 'link')
+    let draft = start
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    const render = () =>
+      act(() =>
+        root.render(
+          <MemoryRouter>
+            <RequestCard v={pics} draft={draft} onDraft={(d) => (draft = d)} now={NOW} me="lead" mode="batch" footer={(deny) => <div>{deny}</div>} />
+          </MemoryRouter>,
+        ),
+      )
+    cleanup.push(() => {
+      act(() => root.unmount())
+      host.remove()
+    })
+    const write = () => {
+      act(() => host.querySelector<HTMLInputElement>('[data-testid="grant-scope-write"]')!.click())
+      render()
+    }
+    render()
+    write()
+    expect(approveBody(pics, draft.grant, 'WDJB-MJHT', false, ticks).scopes).toEqual(['read'])
+    write()
+    // As it was, so the card no longer says narrowed.
+    expect(JSON.stringify(draft.grant)).toBe(JSON.stringify(start.grant))
   })
 })

@@ -37,7 +37,7 @@ import { agentMessage } from '../../lib/agentMessage'
 import { ago, countdown, dateTime, limitText, plural, shortId, until } from '../../lib/format'
 import { allPages, moreThanShown } from '../../lib/pages'
 import { checkHandle } from '../../lib/password'
-import { BINDING_LABEL, BINDING_WORDS, CHOSEN_SCOPES, connectionConfirm, powerName, scopeChange, SCOPE_ORDER, SCOPE_WORDS, sortScopes, type Binding } from '../../lib/approvals'
+import { BINDING_LABEL, BINDING_WORDS, CHOSEN_SCOPES, connectionConfirm, NEW_CONNECTION_SCOPES, powerName, retick, scopeChange, SCOPE_ORDER, SCOPE_WORDS, sortScopes, type Binding, type NewTicks } from '../../lib/approvals'
 import { listedSessions, sharedText, sharedWorkspaces } from '../../lib/team'
 import { ARC_SCOPES, LEVEL_WORDS, levelOf, scopeName } from '../../lib/grid'
 import { useIdemKey, useSubmit } from '../../lib/useSubmit'
@@ -482,7 +482,8 @@ export function AddConnectionDialog({
   const [role, setRole] = useState('')
   const [host, setHost] = useState('')
   const [wss, setWss] = useState<string[]>(ws ? [ws] : [])
-  const [scopes, setScopes] = useState<string[]>(['read', 'write'])
+  const [ticks, setTicks] = useState<NewTicks>({ ticked: [...NEW_CONNECTION_SCOPES] })
+  const scopes = ticks.ticked
   const [binding, setBinding] = useState<'subnet' | 'exact' | 'off'>('subnet')
   const [responsible, setResponsible] = useState(me.person.handle)
   const [days, setDays] = useState('')
@@ -683,7 +684,7 @@ export function AddConnectionDialog({
             items={PERMISSION_ITEMS}
             value={scopes}
             onChange={(v) => {
-              setScopes(v)
+              setTicks((was) => retick(was, v))
               setConfirming(false)
             }}
             error={checked && scopes.length === 0 ? 'Choose at least one permission.' : undefined}

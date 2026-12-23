@@ -2057,7 +2057,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Import a markdown file as a document's version 1, with its repository path and commit, and with history each commit's text as a version, each linted; as multipart/form-data, with the pictures the text cites, each stored as the document's attachment and every version's links rewritten to it */
+        /** Import a markdown file as a document's version 1, with its repository path and commit, and with history each commit's text as a version, each linted; as multipart/form-data, with the pictures the text cites, which need the attach scope too, each stored as the document's attachment and every version's links rewritten to it */
         post: operations["doc.import"];
         delete?: never;
         options?: never;
@@ -4855,7 +4855,7 @@ export interface components {
              */
             responsible: string;
             /**
-             * @description The connection's permissions: claim takes and holds claims, which write implies; decide answers decisions, propose proposes admin operations, provision uses a provisioning grant, attach uploads and withdraws attachments, and write implies none of these; arcs_propose proposes focus changes, arcs also edits the focus, and arcs_approve also approves arcs, at most one of the three held
+             * @description The connection's permissions: claim takes and holds claims, which write implies; decide answers decisions, propose proposes admin operations, provision uses a provisioning grant, attach uploads and withdraws attachments and imports a document's pictures, and write implies none of these; arcs_propose proposes focus changes, arcs also edits the focus, and arcs_approve also approves arcs, at most one of the three held
              * @example [
              *       "read",
              *       "write"
@@ -13885,7 +13885,7 @@ export interface components {
             /** @example laptop CLI */
             label: string;
             /**
-             * @description The token's scopes: decide answers decisions where answers_need_web is off; attach uploads and withdraws attachments
+             * @description The token's scopes: decide answers decisions where answers_need_web is off; attach uploads and withdraws attachments and imports a document's pictures
              * @example [
              *       "read",
              *       "write"

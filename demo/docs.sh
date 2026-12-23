@@ -346,7 +346,7 @@ connect() {
   want_rc 0 "the session on $1"
   printf -v "sid_${1#box-}" '%s' "$(jq -r '.session.id' <<<"$out")"
 }
-connect box-p plan-1 planner '["read","write"]'
+connect box-p plan-1 planner '["read","write","attach"]'
 connect box-r review-1 reviewer '["read","write","decide","arcs_approve"]'
 connect box-w write-2 implementer '["read","write"]'
 

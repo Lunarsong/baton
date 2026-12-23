@@ -16,6 +16,7 @@ import (
 	"baton/internal/guard"
 	"baton/internal/mdref"
 	"baton/internal/problem"
+	"baton/internal/registry"
 )
 
 // An import's pictures (R340): the files a multipart doc.import sends
@@ -23,7 +24,8 @@ import (
 // and promotes each as attachment.upload's Prepare phase does a file; the
 // command rewrites every version's links to the attachments' ids, minted
 // here, before it splits them, and stores each as the new document's
-// attachment.
+// attachment. A token that sends one needs the attach scope, as an upload
+// does (BAT-D120); the text alone needs write.
 
 // picture is one picture the request sends: the path it is cited by, its
 // checked bytes, and its attachment's id.
@@ -139,11 +141,24 @@ func preparePictures(p *core.Pre, in *api.DocImportIn) (_ *pictures, err error) 
 	return out, nil
 }
 
+// needAttach refuses a form that sends a picture from a token without the
+// attach scope, as attachment.upload is refused, and says the text alone
+// imports.
+func needAttach(p *core.Pre) error {
+	r := p.NeedScope("An import that sends pictures", registry.Attach)
+	if r == nil {
+		return nil
+	}
+	r.Fix = strings.TrimSuffix(r.Fix, ".") + ". Or import the text alone, which needs only write: baton doc import --no-pictures, or, where the CLI lacks that flag, baton call doc.import with title and text as its JSON."
+	return r
+}
+
 // receivePictures reads each picture the form sends into the store's
-// pending area: cited by some version, under the limits, and not sent
-// twice. It returns those it had read beside a refusal, for its caller to
-// discard. The texts are read for the paths they cite at the first
-// picture, so an import that sends none reads none.
+// pending area, the first only once the caller may store one (needAttach):
+// cited by some version, under the limits, and not sent twice. It returns
+// those it had read beside a refusal, for its caller to discard. The texts
+// are read for the paths they cite at the first picture, so an import that
+// sends none reads none.
 func receivePictures(p *core.Pre, in *api.DocImportIn) (list []arrivedPicture, err error) {
 	var cited map[string]bool
 	var total int64
@@ -154,6 +169,11 @@ func receivePictures(p *core.Pre, in *api.DocImportIn) (list []arrivedPicture, e
 		}
 		if pic == nil {
 			return list, nil
+		}
+		if len(list) == 0 {
+			if err := needAttach(p); err != nil {
+				return list, err
+			}
 		}
 		if len(list) == api.DocImportPicturesCount {
 			p := problem.TooLarge(fmt.Sprintf("The form sends more than the %d pictures an import sends, at %s; nothing was stored.", api.DocImportPicturesCount, pic.Path))
