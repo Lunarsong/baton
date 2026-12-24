@@ -100,6 +100,8 @@ const (
 	partReview = "review"
 	partAsked  = "asked"
 	partCheck  = "check"
+	// partNews is News (BAT-240), a part only of a read with since.
+	partNews = "news"
 )
 
 var partSections = map[string][]string{
@@ -107,6 +109,7 @@ var partSections = map[string][]string{
 	partReview: {api.SectionReview},
 	partAsked:  {api.SectionAsked},
 	partCheck:  {api.SectionCheck, api.SectionFYI},
+	partNews:   {api.SectionNews},
 }
 
 // partsOf orders the parts a read reads: the owed rows, Review, You asked,
@@ -165,7 +168,22 @@ func needsGet(ctx context.Context, c *core.ReadCmd, in *api.NeedsGetIn) (*api.Ne
 	if in.Group != "" && in.Section != api.SectionCheck {
 		return nil, problem.Validation("group", "group lists one Check line's tickets: send it with section=check.")
 	}
+	if err := checkNews(in); err != nil {
+		return nil, err
+	}
 	out := &api.NeedsGetOut{}
+	withNews := in.Since != "" && in.Fields != "counts"
+	var at newsCursor
+	if in.Since != "" {
+		var err error
+		if at, err = parseNews(in.Since); err != nil {
+			return nil, err
+		}
+	}
+	if withNews {
+		// Where the caller stands until its news is read.
+		out.NextSince, out.Epoch = in.Since, in.Epoch
+	}
 	err := c.Read(ctx, func(ctx context.Context, q store.Queryer) error {
 		spaces, err := scopeOf(ctx, q, c.Actor)
 		if err != nil {
@@ -185,6 +203,7 @@ func needsGet(ctx context.Context, c *core.ReadCmd, in *api.NeedsGetIn) (*api.Ne
 		var rows, review, asked, quiet []api.OwedRow
 		var checks, fyis, members []api.CheckRow
 		elsewhere, answers := 0, 0
+		var news *newsRead
 		owedRead := false
 		acts := actsOnce(c.Actor, spaces, c.Now)
 		read := map[string]func(ctx context.Context, q store.Queryer) error{
@@ -235,13 +254,29 @@ func needsGet(ctx context.Context, c *core.ReadCmd, in *api.NeedsGetIn) (*api.Ne
 					return errorf("needs.get: check", err)
 				}
 				checks, fyis, elsewhere, err = checkRows(ctx, q, c, spaces, words, true, answer, acts)
-				if err != nil || c.Actor.Kind != core.KindHuman {
+				if err == nil && c.Actor.Kind == core.KindHuman {
+					// R403: a person's rows of one agent and situation are one
+					// line; an agent's own Check keeps a row per ticket.
+					checks, members, err = groupChecks(ctx, q, c.Actor.ID, spaces, checks, in.Group, words)
+				}
+				if err != nil || in.Since == "" {
 					return errorf("needs.get: check", err)
 				}
-				// R403: a person's rows of one agent and situation are one
-				// line; an agent's own Check keeps a row per ticket.
-				checks, members, err = groupChecks(ctx, q, c.Actor.ID, spaces, checks, in.Group, words)
-				return errorf("needs.get: check", err)
+				own, err := lapsing(ctx, q, c.Actor, spaces, c.Now)
+				checks = append(checks, own...)
+				sortChecks(checks)
+				return errorf("needs.get: claims about to lapse", err)
+			},
+			partNews: func(ctx context.Context, q store.Queryer) (err error) {
+				limit := api.NewsRows
+				if in.Section == api.SectionNews && in.Limit > 0 {
+					limit = in.Limit
+				}
+				got, err := readNews(ctx, q, c.Actor, spaces, at, in, limit)
+				if err == nil {
+					news = got
+				}
+				return errorf("needs.get: news", err)
 			},
 		}
 		// The first part fails the read as a whole; each later one reads
@@ -252,7 +287,17 @@ func needsGet(ctx context.Context, c *core.ReadCmd, in *api.NeedsGetIn) (*api.Ne
 		if in.Section != "" && in.Section != api.SectionFinished {
 			later = c.PartAside
 		}
-		for i, part := range partsOf(in.Section, c.Actor.Kind == core.KindHuman) {
+		parts := partsOf(in.Section, c.Actor.Kind == core.KindHuman)
+		if withNews {
+			// News is read first for its own section, else second: it is
+			// short, and nothing else tells the caller of it.
+			i := 1
+			if in.Section == api.SectionNews {
+				i = 0
+			}
+			parts = slices.Insert(parts, i, partNews)
+		}
+		for i, part := range parts {
 			run := func(ctx context.Context, q store.Queryer) error {
 				if slow := slowPart.Load(); slow != nil {
 					if err := (*slow)(ctx, q, part); err != nil {
@@ -276,6 +321,9 @@ func needsGet(ctx context.Context, c *core.ReadCmd, in *api.NeedsGetIn) (*api.Ne
 			}
 		}
 		rows = append(rows, review...)
+		// Before the rows are fitted, so the mark is inside their budget.
+		news.mark(rows, checks, fyis)
+		news.place(out)
 		// R465, R472: each row's project or effort, and its ticket's type
 		// and state, before the rows are paged and fitted. It reads as a
 		// later part does: a busy server, or a part it stopped (which ends
@@ -351,6 +399,11 @@ func needsGet(ctx context.Context, c *core.ReadCmd, in *api.NeedsGetIn) (*api.Ne
 			listArcs(out, arcs)
 			return nil
 		}
+		if in.Section == api.SectionNews {
+			out.Sections = []api.NeedsSection{news.section()}
+			fitNews(out, nil, news)
+			return nil
+		}
 		if in.Section != "" {
 			// A group's read pages its tickets in place of Check's lines;
 			// the counts stay the lines'.
@@ -373,7 +426,10 @@ func needsGet(ctx context.Context, c *core.ReadCmd, in *api.NeedsGetIn) (*api.Ne
 		}
 		out.Sections = firstRows(in, bySection, asked, checks, fyis, elsewhere)
 		withOthers(out.Sections, quiet)
-		fitNeeds(out, arcs)
+		if withNews {
+			out.Sections = slices.Insert(out.Sections, 0, news.section())
+		}
+		fitNews(out, arcs, news)
 		return nil
 	})
 	if err != nil {
@@ -594,7 +650,13 @@ func questionMarkers(ctx context.Context, q store.Queryer, actor string) (map[st
 // Every section keeps one row, and a row cut from Rows or Checks is
 // counted under its section's more. The read's arcs follow the rows it
 // keeps (R465).
-func fitNeeds(out *api.NeedsGetOut, arcs ticket.ArcIndex) {
+func fitNeeds(out *api.NeedsGetOut, arcs ticket.ArcIndex) { fitNews(out, arcs, nil) }
+
+// fitNews is fitNeeds for an answer that gives news. News's rows go after
+// You asked's uncounted ones: a news row cut is not lost, since next_since
+// stands before it and the next read gives it.
+func fitNews(out *api.NeedsGetOut, arcs ticket.ArcIndex, news *newsRead) {
+	news.place(out)
 	listArcs(out, arcs)
 	if guardNeedsFit.Off() {
 		return
@@ -637,6 +699,11 @@ func fitNeeds(out *api.NeedsGetOut, arcs ticket.ArcIndex) {
 			steps[7], steps[8], steps[9],
 		}
 	}
+	steps = slices.Insert(steps, 3, func() bool {
+		ok := cutRow(sec(api.SectionNews))
+		news.place(out)
+		return ok
+	})
 	for encodedPage(out) > api.NeedsMax {
 		cut := false
 		for _, step := range steps {

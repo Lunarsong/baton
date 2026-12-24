@@ -473,3 +473,46 @@ func nameTargets(ctx context.Context, q store.Queryer, ws int64, rows []api.Chec
 	}
 	return nil
 }
+
+// News is what the end of a wait says to the actor it is owed to
+// (BAT-240): how it ended, as needs.get's news names it, what it waited
+// on, as people name it, cut to api.WaitTargetCut characters, and that in
+// words.
+type News struct {
+	Source, Target, What string
+}
+
+// NewsOf reads the news in event typ's payload, the end of a wait of kind
+// on target with an external wait's condition; name is a ticket's or
+// decision's key or an actor's handle, "" for another kind.
+func NewsOf(typ, payload, kind, target, condition, name string) News {
+	var pl closedPayload
+	_ = json.Unmarshal([]byte(payload), &pl)
+	if name == "" && kind == KindRole {
+		name = partyRole + target
+	}
+	on, n := "", News{}
+	switch kind {
+	case KindQuestion:
+		on = "your question"
+	case KindApproval:
+		on = "approval in " + target
+	default:
+		n.Target, _ = cutRunes(nameOf(Wait{Kind: kind, Target: target, Condition: condition}, Named{Name: name}), api.WaitTargetCut)
+		on = n.Target
+	}
+	end := ""
+	switch typ {
+	case EventSatisfied:
+		n.Source, end = "wait_satisfied", "met"
+	case EventClosed:
+		n.Source, end = api.NewsWaitClosed, "closed by hand"
+	default:
+		n.Source, end = api.NewsWaitCancelled, "cancelled"
+	}
+	n.What = "your wait on " + on + " was " + end
+	if pl.Reason != "" {
+		n.What += ": " + pl.Reason
+	}
+	return n
+}

@@ -3070,14 +3070,14 @@
         "additionalProperties": false,
         "properties": {
           "actor": {
-            "description": "The agent concerned, who answered, or who wrote a reply or a mention, by handle; for steps_without_tickets in a person's Check, the agent that planned or holds the arc, or the person themselves",
+            "description": "The agent concerned, who answered or acted (none on a lapsed claim), or who wrote a reply or a mention, by handle; for steps_without_tickets in a person's Check, the agent that planned or holds the arc, or the person themselves",
             "examples": [
               "impl-1"
             ],
             "type": "string"
           },
           "answer": {
-            "description": "For a decision's answer or default: the chosen option's label, or the answer's words, cut to 60 bytes, marked truncated",
+            "description": "For a decision's answer or default: the chosen option's label, or the answer's words, cut to 60 bytes, marked truncated; for delegated: whom to",
             "examples": [
               "Round per line"
             ],
@@ -3103,7 +3103,7 @@
             "type": "string"
           },
           "code": {
-            "description": "A refusal's code, a Not moved ticket's newest reason, a stranded claim's end (session_ended, abandoned or connection_revoked), a stopped claim's stop (no_change), for merged what the agent did: merged or unmerged (a line of one agent's merges and unmerges has none), or for steps_without_tickets the part of the agent or person it names: planner (planned the arc) or holder (holds the arc, which another planned)",
+            "description": "A refusal's code, how a claim was lost (expired, taken_over or broken), a Not moved ticket's newest reason, a stranded claim's end (session_ended, abandoned or connection_revoked), a stopped claim's stop (no_change), for merged what the agent did: merged or unmerged (a line of one agent's merges and unmerges has none), or for steps_without_tickets the part of the agent or person it names: planner (planned the arc) or holder (holds the arc, which another planned)",
             "examples": [
               "human_only"
             ],
@@ -3148,6 +3148,10 @@
               "move it to in-progress"
             ],
             "type": "string"
+          },
+          "new": {
+            "description": "With since, on a Check or FYI row: it began after its workspace's cursor. A hint for order; a row without it still waits",
+            "type": "boolean"
           },
           "object": {
             "description": "The decision's key, the wait's or item's id, a reply's or mention's entry, or for fixed_by the fixed-by link, which link.remove takes to say it was not fixed",
@@ -3197,6 +3201,7 @@
             "type": "string"
           },
           "source": {
+            "description": "What the row is. News alone gives answered, delegated, ratified, question_answered, wait_closed, wait_cancelled and claim_lost, on the caller's own decision, question, wait or claim; claim_lapsing is the session's own claim in the last third of its lease, in Check on a read with since",
             "enum": [
               "default_applied",
               "delegation_resolved",
@@ -3222,7 +3227,15 @@
               "fixed_by",
               "not_duplicate",
               "reply",
-              "mention"
+              "mention",
+              "answered",
+              "delegated",
+              "ratified",
+              "question_answered",
+              "wait_closed",
+              "wait_cancelled",
+              "claim_lost",
+              "claim_lapsing"
             ],
             "examples": [
               "default_applied"
@@ -3257,7 +3270,7 @@
             "type": "string"
           },
           "target": {
-            "description": "For a satisfied wait: what it waited on, as people name it (a ticket's or decision's key, a handle, role:\u003clabel\u003e or an external wait's reference), cut to 40 characters; for merged: the ticket the duplicate went into, or came out of in an unmerge, by key",
+            "description": "For superseded in news: the decision that superseded it, by key; for a satisfied, closed or cancelled wait: what it waited on, as people name it (a ticket's or decision's key, a handle, role:\u003clabel\u003e or an external wait's reference), cut to 40 characters; for merged: the ticket the duplicate went into, or came out of in an unmerge, by key",
             "examples": [
               "PA-5"
             ],
@@ -18046,6 +18059,10 @@
           "counts": {
             "$ref": "#/components/schemas/NeedsCounts"
           },
+          "epoch": {
+            "description": "With since: the server's epoch, which changes when it is restored from a backup: send it as epoch beside next_since",
+            "type": "string"
+          },
           "finished": {
             "description": "With section=finished: the caller's Finished rows not dismissed, the newest first, at most 100",
             "items": {
@@ -18061,6 +18078,16 @@
             "format": "int64",
             "type": "integer"
           },
+          "from_head": {
+            "description": "With since, for a caller with no session, as a connection token: the workspaces with no cursor that holds, which start at their head, so their earlier news is not given",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "heads": {
             "additionalProperties": {
               "format": "int64",
@@ -18073,6 +18100,33 @@
             "description": "Workspaces read beyond those named",
             "format": "int64",
             "type": "integer"
+          },
+          "left_out": {
+            "description": "With since: the workspaces since names that the caller may not read now, or that do not exist, by key; next_since keeps the place of each, so its news goes on from there once the caller may read it",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "next_since": {
+            "description": "With since: send it as since on the next read. It passes only the news this answer gives: a workspace with more news stands at its last row given, and one whose news this read does not show, or did not read in time, stays where it was",
+            "examples": [
+              "PA:1290,PB:91,PC:9"
+            ],
+            "type": "string"
+          },
+          "restarted": {
+            "description": "With since: the workspaces whose cursor no longer holds, because the server was restored since (epoch differs) or the cursor is past the workspace's head: each starts where the session's digest last read",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "sections": {
             "description": "Absent with fields=counts",
@@ -18101,7 +18155,8 @@
                 "check",
                 "fyi",
                 "asked",
-                "finished"
+                "finished",
+                "news"
               ],
               "type": "string"
             },
@@ -18130,6 +18185,7 @@
             ]
           },
           "checks": {
+            "description": "Check's, FYI's and News's rows; News's are the oldest first, at most 20 or limit",
             "items": {
               "$ref": "#/components/schemas/CheckRow"
             },
@@ -18196,7 +18252,8 @@
               "review",
               "check",
               "fyi",
-              "asked"
+              "asked",
+              "news"
             ],
             "type": "string"
           }
@@ -18721,6 +18778,10 @@
               "array",
               "null"
             ]
+          },
+          "new": {
+            "description": "With since: the row began after its workspace's cursor. A hint for order; a row without it still waits",
+            "type": "boolean"
           },
           "object": {
             "examples": [
@@ -36898,12 +36959,12 @@
         "operationId": "needs.get",
         "parameters": [
           {
-            "description": "Page this section alone, read ahead of the rest; asked is You asked: answered questions, then open ones, then decisions; finished gives Finished's rows in finished, a person's, with no sections",
+            "description": "Page this section alone, read ahead of the rest; news needs since, and goes on by next_since, not cursor; asked is You asked: answered questions, then open ones, then decisions; finished gives Finished's rows in finished, a person's, with no sections",
             "explode": false,
             "in": "query",
             "name": "section",
             "schema": {
-              "description": "Page this section alone, read ahead of the rest; asked is You asked: answered questions, then open ones, then decisions; finished gives Finished's rows in finished, a person's, with no sections",
+              "description": "Page this section alone, read ahead of the rest; news needs since, and goes on by next_since, not cursor; asked is You asked: answered questions, then open ones, then decisions; finished gives Finished's rows in finished, a person's, with no sections",
               "enum": [
                 "decide",
                 "ratify",
@@ -36914,7 +36975,8 @@
                 "check",
                 "fyi",
                 "asked",
-                "finished"
+                "finished",
+                "news"
               ],
               "type": "string"
             }
@@ -37010,6 +37072,33 @@
             "schema": {
               "description": "With section decide or approve: page its quiet line instead, what the caller may still answer or approve that is asked of someone else; never counted, so the section's count is 0 (R406)",
               "type": "boolean"
+            }
+          },
+          {
+            "description": "Adds news, what happened to the caller's own things after this place: the last answer's next_since, each workspace key and the sequence number to read after; or session, from where this session's digest last read, where a workspace the list leaves out starts too. It also marks each waiting row that began since as new, and lists the session's claims about to lapse in check. The read moves nothing: the caller keeps next_since",
+            "explode": false,
+            "in": "query",
+            "name": "since",
+            "schema": {
+              "description": "Adds news, what happened to the caller's own things after this place: the last answer's next_since, each workspace key and the sequence number to read after; or session, from where this session's digest last read, where a workspace the list leaves out starts too. It also marks each waiting row that began since as new, and lists the session's claims about to lapse in check. The read moves nothing: the caller keeps next_since",
+              "examples": [
+                "PA:1131,PB:77"
+              ],
+              "maxLength": 6200,
+              "pattern": "^(session|[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(,[A-Z][A-Z0-9]{1,9}:[0-9]{1,18})*)$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "With since: the epoch of the answer since came from. Without it a restore of the server between the two reads goes unseen",
+            "explode": false,
+            "in": "query",
+            "name": "epoch",
+            "schema": {
+              "description": "With since: the epoch of the answer since came from. Without it a restore of the server between the two reads goes unseen",
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
             }
           }
         ],

@@ -31,6 +31,29 @@ const (
 	// FinishedMax is how many Finished rows a section=finished read
 	// gives, the newest first.
 	FinishedMax = 100
+	// SectionNews is News (BAT-240): what happened to the caller's own
+	// things after the cursor since names, given only with since; never
+	// counted.
+	SectionNews = "news"
+	// NewsRows is how many news rows a read gives, the oldest first.
+	NewsRows = 20
+	// SinceSession is since's word for every workspace from where the
+	// session's digest last read.
+	SinceSession = "session"
+)
+
+// News's sources beside Check's and FYI's default_applied, moot,
+// superseded, overridden, stood and wait_satisfied, and an agent's own
+// claim about to lapse, which is Check's.
+const (
+	NewsAnswered         = "answered"
+	NewsDelegated        = "delegated"
+	NewsRatified         = "ratified"
+	NewsQuestionAnswered = "question_answered"
+	NewsWaitClosed       = "wait_closed"
+	NewsWaitCancelled    = "wait_cancelled"
+	NewsClaimLost        = "claim_lost"
+	CheckClaimLapsing    = "claim_lapsing"
 )
 
 // OwedLean is owed_by_me's mark for a ticket the viewer is asked only to
@@ -212,6 +235,8 @@ type OwedRow struct {
 	// the caller, and whether the caller is asked to weigh in.
 	SharedBy string `json:"shared_by,omitempty" doc:"On a Decide or Approve row: who shared the decision or the approval with the caller (\"for you, shared by lead\", or with lean \"lead asks your view\"), by handle" example:"lead"`
 	Lean     bool   `json:"lean,omitempty" doc:"On a Decide or Approve row: the caller is asked to weigh in, not to answer (for an agent: lean, don't answer): lean toward an option with a line on why or toward Other in your own words (decision.lean), or to approve or send back with a line on why (approval.lean), counted until they lean; an answer or the move is refused (403 weigh_in_only)"`
+	// New is set only on a read with since.
+	New bool `json:"new,omitempty" doc:"With since: the row began after its workspace's cursor. A hint for order; a row without it still waits"`
 	// Read names the read that returns it whole.
 	Read      string `json:"read" doc:"The read that returns it whole" example:"ticket.get"`
 	Truncated bool   `json:"truncated,omitempty" doc:"Something was cut; the read named returns it whole"`
@@ -317,7 +342,7 @@ type CheckRow struct {
 	ID string `json:"id" doc:"The row's id, opaque: what read_marker.set takes to acknowledge through it, for a person on the web; an agent marks its FYI read with fyi.read and the workspace's head from heads" example:"e3.1203"`
 	At int64  `json:"at" doc:"When, in UTC milliseconds"`
 	// Source says what the row is.
-	Source    string `json:"source" enum:"default_applied,delegation_resolved,agent_answer,answered_for_you,human_only_refused,connection_mismatch,grant_used,pickup_refused,moot,superseded,overridden,stood,wait_satisfied,item_dropped,behind,claim_forced,claim_stranded,claim_stopped,stale,steps_without_tickets,merged,fixed_by,not_duplicate,reply,mention" example:"default_applied"`
+	Source    string `json:"source" enum:"default_applied,delegation_resolved,agent_answer,answered_for_you,human_only_refused,connection_mismatch,grant_used,pickup_refused,moot,superseded,overridden,stood,wait_satisfied,item_dropped,behind,claim_forced,claim_stranded,claim_stopped,stale,steps_without_tickets,merged,fixed_by,not_duplicate,reply,mention,answered,delegated,ratified,question_answered,wait_closed,wait_cancelled,claim_lost,claim_lapsing" doc:"What the row is. News alone gives answered, delegated, ratified, question_answered, wait_closed, wait_cancelled and claim_lost, on the caller's own decision, question, wait or claim; claim_lapsing is the session's own claim in the last third of its lease, in Check on a read with since" example:"default_applied"`
 	Workspace string `json:"workspace,omitempty" example:"PA"`
 	Ticket    string `json:"ticket,omitempty" example:"PA-7"`
 	Object    string `json:"object,omitempty" doc:"The decision's key, the wait's or item's id, a reply's or mention's entry, or for fixed_by the fixed-by link, which link.remove takes to say it was not fixed" example:"PA-D7"`
@@ -338,8 +363,8 @@ type CheckRow struct {
 	Link    string `json:"link,omitempty" doc:"For a mention in an agent's FYI: its page on the web, the comment's, the entry's or the ticket's; for a step's detail's, the arc's with that step's detail open (#step-<id>)" example:"/w/PA/docs/PA-40#comment-dc_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
 	// Target is what a satisfied wait waited on, as people name it, or
 	// the ticket a merged row's duplicate went into or came out of.
-	Target string `json:"target,omitempty" doc:"For a satisfied wait: what it waited on, as people name it (a ticket's or decision's key, a handle, role:<label> or an external wait's reference), cut to 40 characters; for merged: the ticket the duplicate went into, or came out of in an unmerge, by key" example:"PA-5"`
-	Actor  string `json:"actor,omitempty" doc:"The agent concerned, who answered, or who wrote a reply or a mention, by handle; for steps_without_tickets in a person's Check, the agent that planned or holds the arc, or the person themselves" example:"impl-1"`
+	Target string `json:"target,omitempty" doc:"For superseded in news: the decision that superseded it, by key; for a satisfied, closed or cancelled wait: what it waited on, as people name it (a ticket's or decision's key, a handle, role:<label> or an external wait's reference), cut to 40 characters; for merged: the ticket the duplicate went into, or came out of in an unmerge, by key" example:"PA-5"`
+	Actor  string `json:"actor,omitempty" doc:"The agent concerned, who answered or acted (none on a lapsed claim), or who wrote a reply or a mention, by handle; for steps_without_tickets in a person's Check, the agent that planned or holds the arc, or the person themselves" example:"impl-1"`
 	// By, Reason and ProgressAt say who took an agent's claim over by
 	// force, why, and when the agent last reported progress before it.
 	By         string `json:"by,omitempty" doc:"For claim_forced: who took the claim over, by handle" example:"ops"`
@@ -359,8 +384,8 @@ type CheckRow struct {
 	// Option and Answer say what a decision's answer or default chose,
 	// so a person can confirm what was done for them without opening it.
 	Option string `json:"option,omitempty" doc:"For a decision's answer or default: the option chosen, by its key" example:"B"`
-	Answer string `json:"answer,omitempty" doc:"For a decision's answer or default: the chosen option's label, or the answer's words, cut to 60 bytes, marked truncated" example:"Round per line"`
-	Code   string `json:"code,omitempty" doc:"A refusal's code, a Not moved ticket's newest reason, a stranded claim's end (session_ended, abandoned or connection_revoked), a stopped claim's stop (no_change), for merged what the agent did: merged or unmerged (a line of one agent's merges and unmerges has none), or for steps_without_tickets the part of the agent or person it names: planner (planned the arc) or holder (holds the arc, which another planned)" example:"human_only"`
+	Answer string `json:"answer,omitempty" doc:"For a decision's answer or default: the chosen option's label, or the answer's words, cut to 60 bytes, marked truncated; for delegated: whom to" example:"Round per line"`
+	Code   string `json:"code,omitempty" doc:"A refusal's code, how a claim was lost (expired, taken_over or broken), a Not moved ticket's newest reason, a stranded claim's end (session_ended, abandoned or connection_revoked), a stopped claim's stop (no_change), for merged what the agent did: merged or unmerged (a line of one agent's merges and unmerges has none), or for steps_without_tickets the part of the agent or person it names: planner (planned the arc) or holder (holds the arc, which another planned)" example:"human_only"`
 	// Operation is what a refused agent called.
 	Operation string `json:"operation,omitempty" doc:"For a refusal: the operation the agent called" example:"connection.get"`
 	What      string `json:"what" doc:"What happened, in words; cut to fit, marked truncated. Empty in a person's steps_without_tickets row, whose count says it"`
@@ -376,9 +401,11 @@ type CheckRow struct {
 	// acknowledges this line alone; needs.get's group lists its tickets.
 	Group string `json:"group,omitempty" doc:"For a line of a person's Check that stands for two or more rows, Not moved or stale tickets of one agent and situation, one agent's merges and unmerges (merged) or the tickets one done fixer may have fixed (fixed_by, whose target is the fixer): its id, which needs.get's group lists the tickets of, each with its title and state, and read_marker.set's group acknowledges alone; count says how many. A steps_without_tickets row is a line of its own, one per arc, with its own group, which needs.get's group lists as the row itself: acknowledged, it stays so until the count of the arc's steps with no ticket rises" example:"g3.handoff_unmoved.a_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
 	// Tickets are a group's tickets' keys, in Check's order, as many as fit.
-	Tickets   []string `json:"tickets,omitempty" doc:"For a group: its tickets' keys, in Check's order, as many as fit, none at the write limits; needs.get's group lists them all"`
-	Read      string   `json:"read,omitempty" doc:"The read that returns it whole; left out of a person's steps_without_tickets row" example:"decision.get"`
-	Truncated bool     `json:"truncated,omitempty"`
+	Tickets []string `json:"tickets,omitempty" doc:"For a group: its tickets' keys, in Check's order, as many as fit, none at the write limits; needs.get's group lists them all"`
+	// New is set only on a read with since, never on a news row.
+	New       bool   `json:"new,omitempty" doc:"With since, on a Check or FYI row: it began after its workspace's cursor. A hint for order; a row without it still waits"`
+	Read      string `json:"read,omitempty" doc:"The read that returns it whole; left out of a person's steps_without_tickets row" example:"decision.get"`
+	Truncated bool   `json:"truncated,omitempty"`
 	// Of is what Check folds and groups the row by on the server, with or
 	// without words; never sent.
 	Of CheckOf `json:"-"`
@@ -421,7 +448,7 @@ type OwedListOut struct {
 // read of every workspace the caller is in. section pages one section;
 // fields=counts gives the counts alone, for the app bar.
 type NeedsGetIn struct {
-	Section   string `query:"section" enum:"decide,ratify,approve,answer,unblock,review,check,fyi,asked,finished" doc:"Page this section alone, read ahead of the rest; asked is You asked: answered questions, then open ones, then decisions; finished gives Finished's rows in finished, a person's, with no sections"`
+	Section   string `query:"section" enum:"decide,ratify,approve,answer,unblock,review,check,fyi,asked,finished,news" doc:"Page this section alone, read ahead of the rest; news needs since, and goes on by next_since, not cursor; asked is You asked: answered questions, then open ones, then decisions; finished gives Finished's rows in finished, a person's, with no sections"`
 	Fields    string `query:"fields" enum:"counts" doc:"counts: the counts alone, at most 1 KB"`
 	Workspace string `query:"workspace" pattern:"^[A-Z][A-Z0-9]{1,9}$" doc:"Only rows of this workspace; the counts never narrow" example:"PA"`
 	Urgency   string `query:"urgency" enum:"low,normal,high,urgent" doc:"Only rows of this urgency; the counts never narrow"`
@@ -431,6 +458,10 @@ type NeedsGetIn struct {
 	// the section's rows are the group's, each with its ticket's title.
 	Group  string `query:"group" maxLength:"96" pattern:"^g[0-9]{1,19}[.][a-z_]{1,32}[.][A-Za-z0-9_]{1,40}$" doc:"With section=check: list this Check group's tickets instead, oldest first, each with its title and state; a steps_without_tickets line's group lists its own row; the counts stay the lines'" example:"g3.handoff_unmoved.a_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
 	Others bool   `query:"others" doc:"With section decide or approve: page its quiet line instead, what the caller may still answer or approve that is asked of someone else; never counted, so the section's count is 0 (R406)"`
+	// Since and Epoch are News's place (BAT-240): the caller keeps them,
+	// and a read moves nothing.
+	Since string `query:"since" maxLength:"6200" pattern:"^(session|[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(,[A-Z][A-Z0-9]{1,9}:[0-9]{1,18})*)$" doc:"Adds news, what happened to the caller's own things after this place: the last answer's next_since, each workspace key and the sequence number to read after; or session, from where this session's digest last read, where a workspace the list leaves out starts too. It also marks each waiting row that began since as new, and lists the session's claims about to lapse in check. The read moves nothing: the caller keeps next_since" example:"PA:1131,PB:77"`
+	Epoch string `query:"epoch" maxLength:"64" pattern:"^[A-Za-z0-9_-]+$" doc:"With since: the epoch of the answer since came from. Without it a restore of the server between the two reads goes unseen"`
 }
 
 // NeedsGetOut is Waiting on you: the counts, then each section with its first
@@ -446,7 +477,7 @@ type NeedsGetOut struct {
 	// gives each later part what is left of the read limit, and one that
 	// runs out is not read. An unread section counts 0, so the one count
 	// leaves it out.
-	Unread []string `json:"unread,omitempty" enum:"decide,ratify,approve,answer,unblock,review,check,fyi,asked,finished" doc:"Sections not read in time because the server is busy: each counts 0 and is left out of counts.total; read one again with section="`
+	Unread []string `json:"unread,omitempty" enum:"decide,ratify,approve,answer,unblock,review,check,fyi,asked,finished,news" doc:"Sections not read in time because the server is busy: each counts 0 and is left out of counts.total; read one again with section="`
 	// Start is Start here (R464, R469): the one row that stands out.
 	Start *NeedsStart `json:"start,omitempty" doc:"Start here: the one action row that stands out, picked from every action section's rows before paging; absent when none stands out, with fields=counts, on a section= or others= read, and when the server is too busy to pick it"`
 	// Arcs names each arc the rows name once (R465, R472).
@@ -455,6 +486,14 @@ type NeedsGetOut struct {
 	// (BAT-249).
 	Finished     []FinishedRow `json:"finished,omitempty" doc:"With section=finished: the caller's Finished rows not dismissed, the newest first, at most 100"`
 	FinishedMore int           `json:"finished_more,omitempty" doc:"With section=finished: Finished rows beyond those given"`
+	// Epoch to FromHead come only with since, and not with fields=counts
+	// (BAT-240). A read whose news was not read in time gives back the
+	// since and epoch it was sent.
+	Epoch     string   `json:"epoch,omitempty" doc:"With since: the server's epoch, which changes when it is restored from a backup: send it as epoch beside next_since"`
+	NextSince string   `json:"next_since,omitempty" doc:"With since: send it as since on the next read. It passes only the news this answer gives: a workspace with more news stands at its last row given, and one whose news this read does not show, or did not read in time, stays where it was" example:"PA:1290,PB:91,PC:9"`
+	LeftOut   []string `json:"left_out,omitempty" doc:"With since: the workspaces since names that the caller may not read now, or that do not exist, by key; next_since keeps the place of each, so its news goes on from there once the caller may read it"`
+	Restarted []string `json:"restarted,omitempty" doc:"With since: the workspaces whose cursor no longer holds, because the server was restored since (epoch differs) or the cursor is past the workspace's head: each starts where the session's digest last read"`
+	FromHead  []string `json:"from_head,omitempty" doc:"With since, for a caller with no session, as a connection token: the workspaces with no cursor that holds, which start at their head, so their earlier news is not given"`
 }
 
 // FinishedRow is one of Finished's rows (BAT-249; BAT-D54 C): a ticket
@@ -572,12 +611,12 @@ type NeedsCounts struct {
 // NeedsSection is one section of needs.get: its count, its first rows, and
 // how to page the rest.
 type NeedsSection struct {
-	Section string `json:"section" enum:"decide,ratify,approve,answer,unblock,review,check,fyi,asked"`
+	Section string `json:"section" enum:"decide,ratify,approve,answer,unblock,review,check,fyi,asked,news"`
 	Count   int    `json:"count"`
 	// Rows are an action section's; Checks are Check's and FYI's. A
 	// weigh-in never waits behind more (R427).
 	Rows   []OwedRow  `json:"rows,omitempty" doc:"An action section's first rows, then every weigh-in (lean) past them, so more counts only the rest; with section, a page after a cursor leaves out the weigh-ins the first page carried"`
-	Checks []CheckRow `json:"checks,omitempty"`
+	Checks []CheckRow `json:"checks,omitempty" doc:"Check's, FYI's and News's rows; News's are the oldest first, at most 20 or limit"`
 	// Asked are You asked: on Decide the decisions the caller raised and
 	// addressed to someone else, never counted (ruling 30); on Answer its
 	// questions to others, answered ones first, counted until it acts.

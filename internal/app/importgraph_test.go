@@ -59,7 +59,7 @@ var allowed = map[string][]string{
 	"internal/blobstore":        {"outbound", "api"},
 	"internal/thumb":            {"decode", "blobstore", "store", "clock"},
 	"internal/textstore":        {"core", "store", "api", "lint"},
-	// seen keeps session_seq, the touch table of R76, for feed and digest
+	// seen keeps session_seq, the touch table of R76, for feed, digest and needs
 	// (slice 2d plan, section 10).
 	"internal/seen":    {"store"},
 	"internal/apitest": {"app", "client", "testenv", "store", "api", "registry", "clock", "config", "problem", "core", "canon", "workflow"},
@@ -91,7 +91,7 @@ var (
 	featureDeps = []string{"deps", "core", "api", "registry", "store", "problem", "workflow", "clock", "canon", "check", "watermark", "lint", "mdref"}
 	betweenThem = map[string][]string{"identity": {"auth"}, "seed": {"workspace"}, "entry": {"ticket", "wait", "template"}, "wait": {"ticket"},
 		"decision": {"ticket", "entry", "wait", "template"}, "proposal": {"identity"}, "item": {"ticket", "decision"}, "link": {"ticket", "wait"},
-		"needs": {"ticket", "entry", "wait", "decision", "item", "secevent", "identity", "proposal", "claim", "similar", "merge"}, "feed": {"auth", "seen"},
+		"needs": {"ticket", "entry", "wait", "decision", "item", "secevent", "identity", "proposal", "claim", "similar", "merge", "seen"}, "feed": {"auth", "seen"},
 		"similar": {"ticket"}, "assign": {"ticket", "entry", "similar", "claim"}, "merge": {"ticket", "entry", "wait", "item", "link", "decision", "similar"},
 		"attach": {"ticket", "blobstore", "thumb", "decode", "lint", "mdref"}, "template": {"proposal"}, "redact": {"textstore", "attach"},
 		"ticket": {"template"},
