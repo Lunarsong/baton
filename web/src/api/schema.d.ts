@@ -8247,7 +8247,7 @@ export interface components {
              */
             version?: number;
             /**
-             * @description With addressed_to=me, why the event concerns the caller: a question to you, an answer (to your question), a mention, an assignment, a review for you (a ticket that entered review and waits on you), passed to you (an item an agent did not pick up in time, sent on to you, its person), not picked up (your item, or one you asked, that its agent did not pick up in time), your claim on a ticket lapsed (with where the ticket is and what to do); else your ticket, a decision, a wait, an item or a proposal
+             * @description With addressed_to=me, why the event concerns the caller: a question to you, a question to any person, which you may answer (a coordinator that answers for people), an answer (to your question), a mention, an assignment, a review for you (a ticket that entered review and waits on you), passed to you (an item an agent did not pick up in time, sent on to you, its person), not picked up (your item, or one you asked, that its agent did not pick up in time), your claim on a ticket lapsed (with where the ticket is and what to do); else your ticket, a decision, a wait, an item or a proposal
              * @example a mention
              */
             why?: string;

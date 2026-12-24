@@ -11,6 +11,7 @@ import (
 
 	"baton/internal/api"
 	"baton/internal/core"
+	"baton/internal/entry"
 	"baton/internal/guard"
 	"baton/internal/problem"
 	"baton/internal/registry"
@@ -22,6 +23,8 @@ var (
 		"addressed_to=me keeps every event of the workspace, not only those stamped for the caller, its roles or any human")
 	feedArcsApprovers = guard.Declare("audience_arcs_approvers",
 		"addressed_to=me leaves out the events addressed to the arcs approvers, so an approver misses an arc's approval wait")
+	feedCoordQuestions = guard.Declare("audience_coord_questions",
+		"addressed_to=me leaves out, for a coordinator that answers for people, the questions asked of any person, so its baton wait sleeps on while needs.get lists them")
 	feedFilters = guard.Declare("feed_filters",
 		"event.read and event.list ignore decision=, actor_kind= and exclude_self=, so a filtered long-poll wakes on any event")
 )
@@ -121,17 +124,28 @@ func (fl *filter) findDecision(ctx context.Context, db store.Queryer, ws int64) 
 	return err
 }
 
-// audience returns the stored audience parties that name actor a in
-// workspace ws (slice 2c plan, ruling 20): actor:<id>, role:<label> for
+// addressees is whom an addressed read in one workspace keeps events for:
+// the stored audience parties that name the caller, and whether it hears
+// the questions asked of any person, as a coordinator that answers them
+// for people (entry.AnswersForPeople) and so finds them in its needs.get.
+// The rest of what any_human is told, a decision or an approval wait, is
+// not a coordinator's by that power, so any_human is not one of its parties.
+type addressees struct {
+	parties   []string
+	questions bool
+}
+
+// audience returns the addressees that name actor a in workspace ws
+// (slice 2c plan, ruling 20): the parties actor:<id>, role:<label> for
 // each role it holds there, any_human for a person whose access is above
 // viewer, and arcs_approvers for one of them above viewer: an admin or a
 // person at edit, or an agent whose connection holds arcs_approve (arcs
 // plan, section 3; guard audience_arcs_approvers). They are read in the
 // page's own transaction, so a role added or removed while a long-poll
 // waits counts from its next read.
-func audience(ctx context.Context, db store.Queryer, a *core.Actor, ws int64) ([]string, error) {
+func audience(ctx context.Context, db store.Queryer, a *core.Actor, ws int64) (addressees, error) {
 	if a == nil || a.ID == "" {
-		return nil, nil
+		return addressees{}, nil
 	}
 	parties := []string{core.AudienceActor + a.ID}
 	var access, labels, arcs string
@@ -139,14 +153,14 @@ func audience(ctx context.Context, db store.Queryer, a *core.Actor, ws int64) ([
 		Scan(&access, &labels, &arcs)
 	switch {
 	case store.IsNoRows(err):
-		return parties, nil
+		return addressees{parties: parties}, nil
 	case err != nil:
-		return nil, err
+		return addressees{}, err
 	}
 	var roles []string
 	if labels != "" {
 		if err := json.Unmarshal([]byte(labels), &roles); err != nil {
-			return nil, fmt.Errorf("membership role_labels: %w", err)
+			return addressees{}, fmt.Errorf("membership role_labels: %w", err)
 		}
 	}
 	for _, r := range roles {
@@ -164,16 +178,30 @@ func audience(ctx context.Context, db store.Queryer, a *core.Actor, ws int64) ([
 			parties = append(parties, core.AudienceArcsApprovers)
 		}
 	}
-	return parties, nil
+	questions := false
+	if !feedCoordQuestions.Off() {
+		if questions, err = entry.AnswersForPeople(ctx, db, a, ws); err != nil {
+			return addressees{}, err
+		}
+	}
+	return addressees{parties: parties, questions: questions}, nil
+}
+
+// actorID is a's id, "" for no actor.
+func actorID(a *core.Actor) string {
+	if a == nil {
+		return ""
+	}
+	return a.ID
 }
 
 // where returns the filter's conditions on the event table for workspace
 // ws, and their arguments, for a read of the events after seq after and no
-// later than head; parties are the caller's audience there when addressed
-// is set. ticketID, when set, keeps the events on that ticket. The audience
+// later than head; to is the caller's audience there when addressed is
+// set, and self its id. ticketID, when set, keeps the events on that ticket. The audience
 // is read within the same two bounds, by event_audience's key, so a page
 // costs what is new to the caller and not its whole history.
-func (fl *filter) where(ws, after, head int64, ticketID string, parties []string) (string, []any) {
+func (fl *filter) where(ws, after, head int64, ticketID, self string, to addressees) (string, []any) {
 	var b strings.Builder
 	var args []any
 	if len(fl.types)+len(fl.prefixes) > 0 {
@@ -211,16 +239,24 @@ func (fl *filter) where(ws, after, head int64, ticketID string, parties []string
 		}
 	}
 	if fl.addressed && !feedAddressed.Off() {
-		if len(parties) == 0 {
+		if len(to.parties) == 0 {
 			b.WriteString(" AND 1 = 0")
 		} else {
 			b.WriteString(" AND seq IN (SELECT seq FROM event_audience WHERE workspace_id = ? AND party IN (?" +
-				strings.Repeat(", ?", len(parties)-1) + ") AND seq > ? AND seq <= ?)")
+				strings.Repeat(", ?", len(to.parties)-1) + ") AND seq > ? AND seq <= ?")
 			args = append(args, ws)
-			for _, p := range parties {
+			for _, p := range to.parties {
 				args = append(args, p)
 			}
 			args = append(args, after, head)
+			if to.questions {
+				// Of what is addressed to any person, an entry is a
+				// question; one the caller asked is not its to answer.
+				b.WriteString(` UNION ALL SELECT q.seq FROM event_audience q JOIN event x ON x.workspace_id = q.workspace_id AND x.seq = q.seq
+					WHERE q.workspace_id = ? AND q.party = ? AND q.seq > ? AND q.seq <= ? AND x.type = 'entry.appended' AND x.actor_id <> ?`)
+				args = append(args, ws, core.AudienceAnyHuman, after, head, self)
+			}
+			b.WriteString(")")
 		}
 	}
 	return b.String(), args

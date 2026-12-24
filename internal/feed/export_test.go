@@ -15,11 +15,11 @@ import (
 func AddressedPage(ctx context.Context, db store.Queryer, a *core.Actor, ws, after, head int64, limit int) (string, []any, error) {
 	q := &query{limit: limit}
 	q.addressed = true
-	parties, err := audience(ctx, db, a, ws)
+	to, err := audience(ctx, db, a, ws)
 	if err != nil {
 		return "", nil, err
 	}
-	stmt, args := q.sql(ws, after, head, parties)
+	stmt, args := q.sql(ws, after, head, a.ID, to)
 	return stmt, args, nil
 }
 

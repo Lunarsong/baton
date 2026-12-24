@@ -53,6 +53,20 @@ func CoordinatorOwed(ctx context.Context, q store.Queryer, a *core.Actor, ws []i
 	return out, nil
 }
 
+// AnswersForPeople says actor a answers workspace ws's questions to
+// any_human for people, under the config in force: those CoordinatorOwed
+// lists for it. The feed wakes a on such a question by it.
+func AnswersForPeople(ctx context.Context, q store.Queryer, a *core.Actor, ws int64) (bool, error) {
+	if a == nil || a.Kind != core.KindAgent {
+		return false, nil
+	}
+	cfg, err := loadConfig(ctx, q, ws)
+	if err != nil {
+		return false, err
+	}
+	return answersForPeople(a, ws, cfg), nil
+}
+
 // answersForPeople says agent a answers workspace ws's questions to
 // any_human for people: a coordinator there under cfg while the questions
 // power is on, or an agent holding Admin, whose credential holds the scope

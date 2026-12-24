@@ -100,36 +100,48 @@ func TestAddressedPlan(t *testing.T) {
 		exec(`UPDATE workspace SET event_seq = ? WHERE id = ?`, first+many, ws)
 		exec(`ANALYZE`)
 
-		head := first + many
-		bound := regexp.MustCompile(` AND seq > \? AND seq <= \?\)`)
-		for _, after := range []int64{first, first + many/2, head - 500, head - 1, head} {
-			stmt, args, err := feed.AddressedPage(ctx, q, me, ws, after, head, 50)
-			if err != nil {
-				t.Fatal(err)
+		// A coordinator that answers for people reads two parts: its own
+		// audience, and the questions asked of any person.
+		for _, coordinator := range []bool{false, true} {
+			parts := 1
+			if coordinator {
+				parts = 2
+				w.StoreConfig(apitest.PA, func(cfg map[string]any) {
+					cfg["coordinators"] = map[string]any{"agents": []any{"impl-1"}, "powers": map[string]any{"questions": true}}
+				})
 			}
-			got := pageSeqs(t, q, stmt, args)
-			// The same read with no bound on its audience: its two
-			// arguments go with it, the last before the page's limit.
-			whole := bound.ReplaceAllString(stmt, ")")
-			if whole == stmt {
-				t.Fatalf("%s: the audience is read with no bound:\n%s", eng, stmt)
-			}
-			free := append(slices.Clone(args[:len(args)-3]), args[len(args)-1])
-			if want := pageSeqs(t, q, whole, free); !slices.Equal(got, want) {
-				t.Errorf("%s, after %d: the bounded read gives %d events, the whole one %d", eng, after, len(got), len(want))
-			}
-			if after != head-500 {
-				continue
-			}
-			if len(got) != 50 {
-				t.Errorf("%s: %d events after %d, want 50", eng, len(got), after)
-			}
-			plan := explained(t, q, eng, stmt, args)
-			t.Logf("%s, 500 events after the cursor:\n%s\n\nwith no bound:\n%s", eng, plan, explained(t, q, eng, whole, free))
-			byKey := regexp.MustCompile(`event_audience(_1)? \(workspace_id=\? AND party=\? AND seq>\? AND seq<\?\)|event_audience_pkey[\s\S]*Index Cond: \(\(workspace_id = [^)]*\) AND \(party = ANY [\s\S]*\(seq > [\s\S]*\(seq <= `)
-			walks := regexp.MustCompile(`SCAN (event|event_audience)\b|Seq Scan on event`)
-			if !byKey.MatchString(plan) || walks.MatchString(plan) {
-				t.Errorf("%s: the page does not read its audience by event_audience's key between its bounds:\n%s", eng, plan)
+			head := first + many
+			for _, after := range []int64{first, first + many/2, head - 500, head - 1, head} {
+				stmt, args, err := feed.AddressedPage(ctx, q, me, ws, after, head, 50)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if n := strings.Count(stmt, "seq > ? AND"); n != 1+parts {
+					t.Fatalf("%s: %d of the audience's %d parts are bounded:\n%s", eng, n-1, parts, stmt)
+				}
+				got := pageSeqs(t, q, stmt, args)
+				// The same read of the whole audience: its parts' bounds,
+				// after the page's own and the two parties, opened wide.
+				whole := slices.Clone(args)
+				for _, at := range []int{6, 10}[:parts] {
+					whole[at], whole[at+1] = int64(0), int64(1)<<60
+				}
+				if want := pageSeqs(t, q, stmt, whole); !slices.Equal(got, want) {
+					t.Errorf("%s, after %d: the bounded read gives %d events, the whole one %d", eng, after, len(got), len(want))
+				}
+				if after != head-500 {
+					continue
+				}
+				if want := map[bool]int{false: 50, true: 51}[coordinator]; len(got) != want {
+					t.Errorf("%s: %d events after %d, want %d", eng, len(got), after, want)
+				}
+				plan := explained(t, q, eng, stmt, args)
+				t.Logf("%s, coordinator %v, 500 events after the cursor:\n%s", eng, coordinator, plan)
+				byKey := regexp.MustCompile(`event_audience(_1)? \(workspace_id=\? AND party=\? AND seq>\? AND seq<\?\)|Index Cond: \(\(workspace_id = [^)]*\) AND \(party = .*\(seq > .*\(seq <= `)
+				walks := regexp.MustCompile(`SCAN (event|event_audience|q|x)\b|Seq Scan on event|event_type \(workspace_id=\? AND type=\?\)`)
+				if len(byKey.FindAllString(plan, -1)) != parts || walks.MatchString(plan) {
+					t.Errorf("%s: the page does not read its audience by event_audience's key between its bounds:\n%s", eng, plan)
+				}
 			}
 		}
 	})

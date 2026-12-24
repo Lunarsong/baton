@@ -23,14 +23,14 @@ var whyWords = map[string]string{
 }
 
 // why says why an event addressed to the caller (me, whose audience
-// parties in the event's workspace are parties) concerns it, in a word or
+// in the event's workspace is to) concerns it, in a word or
 // a short phrase that baton wait prints: a question addressed to it or one
 // of its parties, an answer to its question, a mention of it, its
 // assignment to a ticket, a ticket that enters review and waits on it, an
 // item passed to it or not picked up in time; else what the event is
 // about. It reads the recorded payload, an answer's question for its
 // asker, and a moved ticket's assignees and claims.
-func why(ctx context.Context, db store.Queryer, ws int64, me *core.Actor, parties []string, r row) (string, error) {
+func why(ctx context.Context, db store.Queryer, ws int64, me *core.Actor, to addressees, r row) (string, error) {
 	if me == nil {
 		return "", nil
 	}
@@ -44,8 +44,11 @@ func why(ctx context.Context, db store.Queryer, ws int64, me *core.Actor, partie
 		if err := json.Unmarshal([]byte(r.payload), &p); err != nil {
 			return "", fmt.Errorf("event %d: payload: %w", r.seq, err)
 		}
-		if p.Type == api.EntryQuestion && p.Fields.Addressee != "" && (p.Fields.Addressee == me.Handle || slices.Contains(parties, p.Fields.Addressee)) {
+		if p.Type == api.EntryQuestion && p.Fields.Addressee != "" && (p.Fields.Addressee == me.Handle || slices.Contains(to.parties, p.Fields.Addressee)) {
 			return "a question to you", nil
+		}
+		if p.Type == api.EntryQuestion && p.Fields.Addressee == core.AudienceAnyHuman && to.questions {
+			return "a question to any person, which you may answer", nil
 		}
 		if p.Type == api.EntryAnswer && p.Fields.Target != "" {
 			var asker string
