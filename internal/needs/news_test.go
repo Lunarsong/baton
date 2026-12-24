@@ -745,7 +745,7 @@ func TestNewsOfAQuestionMarkedAnswered(t *testing.T) {
 		told := news(t, w.impl, start)
 		wantTold(t, "its question, marked answered", told, "question_answered "+tk)
 		for _, s := range told.Sections {
-			if s.Section == api.SectionNews && (s.Checks[0].Object != n.Entry.ID || s.Checks[0].What != "The one with tax." || s.Checks[0].Actor != apitest.LeadHandle) {
+			if s.Section == api.SectionNews && len(s.Checks) == 1 && (s.Checks[0].Object != n.Entry.ID || s.Checks[0].What != "The one with tax." || s.Checks[0].Actor != apitest.LeadHandle) {
 				t.Errorf("the news row is %+v", s.Checks[0])
 			}
 		}

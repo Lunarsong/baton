@@ -1,8 +1,10 @@
 package cli_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -66,6 +68,24 @@ func TestNeedsReplies(t *testing.T) {
 		write(lead, keys[0], map[string]any{"type": "note", "body": "Tomorrow."})
 		if r := needs(); !strings.Contains(r.stdout, "lead replied: Tomorrow.") || strings.Contains(r.stdout, "I ask the shop") {
 			t.Errorf("a second note: exit %d\n%s", r.code, r.stdout)
+		}
+		// --json prints the answer, which lists five of the six: the sixth's
+		// reply is still new to the next run.
+		for _, key := range keys {
+			write(lead, key, map[string]any{"type": "note", "body": "Soon."})
+		}
+		var listed api.NeedsGetOut
+		if r := run(t, "--config-dir", cfg, "needs", "--json"); json.Unmarshal([]byte(r.stdout), &listed) != nil || r.code != 0 {
+			t.Fatalf("--json: exit %d\n%s%s", r.code, r.stdout, r.stderr)
+		}
+		left := slices.Clone(keys)
+		for _, s := range listed.Sections {
+			for _, a := range s.Asked {
+				left = slices.DeleteFunc(left, func(k string) bool { return k == a.Ticket })
+			}
+		}
+		if r := needs(); len(left) != 1 || !strings.HasPrefix(r.stdout, "Your open questions (1 new)\n  "+left[0]+"  lead replied: Soon.") {
+			t.Errorf("past --json, which left out %v: exit %d\n%s%s", left, r.code, r.stdout, r.stderr)
 		}
 		write(lead, keys[1], map[string]any{"type": "answer", "body": "Paid ones.", "fields": map[string]any{"target": asked[1]}})
 		if r := needs(); !strings.HasPrefix(r.stdout, "News (1)\n") || strings.Contains(r.stdout, "Your open questions") {

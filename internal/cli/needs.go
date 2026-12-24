@@ -214,8 +214,9 @@ func (n *needsRun) replies(ctx context.Context, cur savedCursor, out *api.NeedsG
 		asked, shown = append(asked, s.Asked...), shown+len(s.Asked)
 	}
 	whole := out.Counts.Asked <= shown
-	if !whole {
-		// The answer lists the first few alone.
+	// The answer lists the first few alone; printed as it is, with --json,
+	// it tells of no other, which stays unseen.
+	if !whole && !n.answer {
 		if res, err := n.get(ctx, url.Values{"section": {api.SectionAsked}, "limit": {"50"}}, requestTimeout); err == nil && res.OK() {
 			if page, err := client.Decode[api.NeedsGetOut](res); err == nil && len(page.Sections) == 1 {
 				asked, whole = page.Sections[0].Rows, page.Sections[0].More == 0
