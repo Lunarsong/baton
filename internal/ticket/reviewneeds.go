@@ -112,7 +112,7 @@ type reviewOf struct {
 }
 
 // reviewSpace is Review's rows in workspace ws, and beside each its
-// reviewOf. A row's cost (blocksLine) is read only with costs: the
+// reviewOf. A row's cost (blocksLines) is read only with costs: the
 // readers agents read show none.
 func reviewSpace(ctx context.Context, q store.Queryer, a *core.Actor, ws int64, now int64, costs bool) ([]api.OwedRow, []reviewOf, error) {
 	var key, raw string
