@@ -301,7 +301,7 @@ type Digest struct {
 	Flow     string        `json:"flow,omitempty" doc:"An agent's: how tickets move, in one short paragraph built from each workspace's workflow and its claim_moves and release_moves_back: claim before you work, notes never move a ticket, move into review when done, hand off and release when you stop; a workspace whose paragraph differs from the first one's is named before its own. Never cut" example:"Claim a ticket before you work on it: claim.take moves it from Backlog through Ready into In progress."`
 	Answers  DigestAnswers `json:"answers" doc:"Answers to my requests, decisions waiting on me, decisions superseded on my tickets"`
 	PassedOn DigestPart    `json:"passed_on" doc:"Passed on while I was away: my items not picked up in time, each sent on to my person or my person told, and the items sent on to me; the newest first; the rest through inbox.list"`
-	Claims   DigestPart    `json:"claims" doc:"The claims I lost since my window's start, newest first, each with who ended it and why; then the live claims my other sessions hold, each resumed with claim.takeover resume=true; the rest through ticket.list claimed_by=me"`
+	Claims   DigestPart    `json:"claims" doc:"The claims I lost since my window's start, newest first, each with who ended it and why; then the live claims my other sessions hold, each resumed with claim.takeover, resume true and the row's claim and claim_version; the rest through ticket.list claimed_by=me"`
 	Behind   DigestPart    `json:"behind" doc:"My tickets marked Not moved; the rest through ticket.list behind=me"`
 	Owed     DigestPart    `json:"owed" doc:"What I owe: first the open questions that wait on me, to me or to the role I act in, oldest first, each with who asked, when, its first words, its entry and entry.get, and answered as answer_with says; then waits, items, the proposals I may approve and the reviews that wait on me, each review saying what to do"`
 	// AnswerWith says how a question under owed is answered, once for them
@@ -310,7 +310,7 @@ type Digest struct {
 	// ForPeople is the questions to any person that a coordinator may
 	// answer for people, apart from what it owes (BAT-53).
 	ForPeople   *DigestPart `json:"for_people,omitempty" doc:"The open questions to any_human that I may answer for people, as a coordinator or holding Admin, oldest first, each as a question under owed; not mine to owe, so owed neither lists nor counts them, and absent when there is none. Its rows and owed's questions are at most 5 together, mine first; the rest through needs.get section=answer"`
-	MyOpenItems DigestPart  `json:"my_open_items" doc:"My open items; the rest through item.list?owner=me"`
+	MyOpenItems DigestPart  `json:"my_open_items" doc:"My open items; the rest, a ticket's in one row, through owed.list section=unblock"`
 	ReadyForMe  DigestPart  `json:"ready_for_me" doc:"Tickets ready for me, each with why and what blocks it, and the reviews that wait on me, each saying what to do; the rest through ticket.list ready_for=me"`
 	Warning     string      `json:"warning,omitempty" doc:"A warning for the client, such as an upgrade"`
 	// Focus is the focus in one line, on the cut side (arcs plan, section
@@ -375,7 +375,7 @@ type DigestAnswers struct {
 type DigestPart struct {
 	Rows  []DigestRow `json:"rows" doc:"At most 5 rows"`
 	Count int         `json:"count" doc:"Rows in all"`
-	Call  string      `json:"call,omitempty" doc:"The call that lists them all" example:"ticket.list ready_for=me"`
+	Call  string      `json:"call,omitempty" doc:"The call that lists them all; ticket.list takes ws too, once for each of my workspaces" example:"ticket.list ready_for=me"`
 }
 
 // DigestRow is one row, at most 160 bytes.
@@ -395,7 +395,11 @@ type DigestRow struct {
 	Blocks   string `json:"blocks,omitempty" doc:"What blocks it"`
 	// Move is a behind row's: the move its ticket needs (R382, R384).
 	Move string `json:"move,omitempty" doc:"For a behind row: the move it needs, in a few words, by the states' keys" example:"move it to in-progress"`
-	Seq  int64  `json:"seq,omitempty"`
+	// Claim and ClaimVersion are a claim another session of mine holds,
+	// which claim.takeover names to resume it.
+	Claim        string `json:"claim,omitempty" example:"c_01JA6Z3E4M7Q8R2S5T6V7W8X9Y" doc:"Under claims, a claim my other session holds: claim.takeover's expected_claim_id"`
+	ClaimVersion int64  `json:"claim_version,omitempty" doc:"With claim, its version: claim.takeover's expected_claim_version"`
+	Seq          int64  `json:"seq,omitempty"`
 }
 
 // Remapped is one ticket a config change moved from a removed state

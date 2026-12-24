@@ -23,6 +23,7 @@ import (
 
 	"baton/internal/api"
 	"baton/internal/canon"
+	"baton/internal/clock"
 	"baton/internal/core"
 	"baton/internal/decision"
 	"baton/internal/deps"
@@ -82,9 +83,11 @@ const (
 	CallSuperseded = "decision.list"
 	CallBehind     = "ticket.list behind=me"
 	CallOwed       = "owed.list"
-	CallItems      = "item.list?owner=me"
-	CallReady      = "ticket.list ready_for=me"
-	CallMentions   = "needs.get section=fyi"
+	// CallItems lists the items it owes, a ticket's in one row: item.list
+	// reads one ticket's.
+	CallItems    = "owed.list section=" + api.SectionUnblock
+	CallReady    = "ticket.list ready_for=me"
+	CallMentions = "needs.get section=fyi"
 	// CallOwedReviews is the owed part's call when it holds a review, which
 	// owed.list never lists (R226): needs.get lists both (R353).
 	CallOwedReviews = "needs.get"
@@ -122,7 +125,10 @@ var (
 const (
 	WhyTakenOver = "taken_over"
 	WhyBroken    = "broken"
-	WhyResume    = "resume: claim.takeover resume=true"
+	WhyResume    = "resume"
+	// WhyElsewhere is a claim held by a session of another connection of
+	// the agent's, which only that connection's session resumes.
+	WhyElsewhere = "on another connection"
 )
 
 // claimsOf reads workspace sp's claims for actor a's session: the claims a
@@ -195,7 +201,7 @@ func claimsOf(ctx context.Context, q store.Queryer, sp space, a *core.Actor, ses
 	}
 	rows.Close()
 
-	rs, err := q.QueryContext(ctx, `SELECT t.number, t.state, c.session_id, c.expires_at FROM claim c
+	rs, err := q.QueryContext(ctx, `SELECT t.number, t.state, c.id, c.version, c.session_id, COALESCE(c.connection_id, ''), c.expires_at FROM claim c
 		JOIN ticket t ON t.workspace_id = c.workspace_id AND t.id = c.ticket_id
 		JOIN session s ON s.id = c.session_id WHERE c.workspace_id = ? AND c.actor_id = ? AND c.session_id <> ? AND c.state = 'active'
 		AND c.expires_at > ? AND s.ended_at IS NULL AND s.expires_at > ? ORDER BY c.taken_at, t.number`, sp.id, a.ID, session, now, now)
@@ -204,14 +210,18 @@ func claimsOf(ctx context.Context, q store.Queryer, sp space, a *core.Actor, ses
 	}
 	defer rs.Close()
 	for rs.Next() {
-		var n, expires int64
-		var state, session string
-		if err = rs.Scan(&n, &state, &session, &expires); err != nil {
+		var n, version, expires int64
+		var state, id, session, connection string
+		if err = rs.Scan(&n, &state, &id, &version, &session, &connection, &expires); err != nil {
 			return nil, nil, line, err
 		}
 		mins := (expires - now + 59_999) / 60_000
-		held = append(held, api.DigestRow{Ticket: fmt.Sprintf("%s-%d", sp.key, n),
-			Text: fmt.Sprintf("held by your session %s, %s, lease %d min left", session, state, mins), Why: WhyResume})
+		r := api.DigestRow{Ticket: fmt.Sprintf("%s-%d", sp.key, n),
+			Text: fmt.Sprintf("held by your session %s, lease %d min left, %s", clock.ShortID(session), mins, state), Why: WhyElsewhere}
+		if connection != "" && connection == a.ConnectionID {
+			r.Why, r.Claim, r.ClaimVersion = WhyResume, id, version
+		}
+		held = append(held, r)
 	}
 	return lost, held, line, rs.Err()
 }

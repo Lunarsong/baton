@@ -26,3 +26,12 @@ func QuotedJSON(v any) string {
 	_ = enc.Encode(v)
 	return strings.ReplaceAll(strings.TrimSpace(b.String()), "'", `\u0027`)
 }
+
+// ResumeCommand is the command by which an agent's session takes on, at
+// version, the live claim on the ticket key that another session of its
+// own connection holds.
+func ResumeCommand(key, claim string, version int64) string {
+	return fmt.Sprintf("baton call claim.takeover key=%s --body '%s'", key, QuotedJSON(map[string]any{"expected_claim_id": claim,
+		"expected_claim_version": version, "resume": true, "reason": "Resumed by my next session.",
+		"idempotency_key": fmt.Sprintf("%s:resume:%s:%d", key, claim, version)}))
+}

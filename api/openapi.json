@@ -9083,7 +9083,7 @@
           },
           "claims": {
             "$ref": "#/components/schemas/DigestPart",
-            "description": "The claims I lost since my window's start, newest first, each with who ended it and why; then the live claims my other sessions hold, each resumed with claim.takeover resume=true; the rest through ticket.list claimed_by=me"
+            "description": "The claims I lost since my window's start, newest first, each with who ended it and why; then the live claims my other sessions hold, each resumed with claim.takeover, resume true and the row's claim and claim_version; the rest through ticket.list claimed_by=me"
           },
           "coordinators": {
             "description": "How many acts coordinators did for people today, since midnight UTC, in each of my workspaces where they did any, in one line of at most 200 bytes",
@@ -9130,7 +9130,7 @@
           },
           "my_open_items": {
             "$ref": "#/components/schemas/DigestPart",
-            "description": "My open items; the rest through item.list?owner=me"
+            "description": "My open items; the rest, a ticket's in one row, through owed.list section=unblock"
           },
           "owed": {
             "$ref": "#/components/schemas/DigestPart",
@@ -9272,7 +9272,7 @@
         "additionalProperties": false,
         "properties": {
           "call": {
-            "description": "The call that lists them all",
+            "description": "The call that lists them all; ticket.list takes ws too, once for each of my workspaces",
             "examples": [
               "ticket.list ready_for=me"
             ],
@@ -9313,6 +9313,18 @@
               "plan-1"
             ],
             "type": "string"
+          },
+          "claim": {
+            "description": "Under claims, a claim my other session holds: claim.takeover's expected_claim_id",
+            "examples": [
+              "c_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"
+            ],
+            "type": "string"
+          },
+          "claim_version": {
+            "description": "With claim, its version: claim.takeover's expected_claim_version",
+            "format": "int64",
+            "type": "integer"
           },
           "comment": {
             "description": "A document comment that mentions me, under mentions; ticket is its document",

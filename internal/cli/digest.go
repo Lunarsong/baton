@@ -29,8 +29,9 @@ func digestText(d *api.Digest, omitted bool) string {
 		return ""
 	}
 	var b strings.Builder
-	var windows []string
+	var windows, acting []string
 	for _, w := range d.Header.Workspaces {
+		acting = append(acting, w.Workspace)
 		windows = append(windows, fmt.Sprintf("%s, events %d to %d", w.Workspace, w.Since, w.AsOfSeq))
 	}
 	if d.Header.More > 0 {
@@ -57,12 +58,12 @@ func digestText(d *api.Digest, omitted bool) string {
 		fmt.Fprintf(&b, "How tickets move: %s\n", d.Flow)
 	}
 
-	digestPart(&b, "Answers to your requests", "none", d.Answers.Answered)
-	digestPart(&b, "Waiting on you", "no decisions", d.Answers.Waiting)
-	digestPart(&b, "Changed under your tickets", "nothing", d.Answers.Superseded)
+	digestPart(&b, acting, "Answers to your requests", "none", d.Answers.Answered)
+	digestPart(&b, acting, "Waiting on you", "no decisions", d.Answers.Waiting)
+	digestPart(&b, acting, "Changed under your tickets", "nothing", d.Answers.Superseded)
 	claims, under := claimsPart(d.Claims)
-	digestPart(&b, "Your claims, lost first", "none lost, none held by your other sessions", claims, under...)
-	digestPart(&b, "Behind, your tickets not moved", "none of your tickets", behindPart(d.Behind))
+	digestPart(&b, acting, "Your claims, lost first", "none lost, none held by your other sessions", claims, under...)
+	digestPart(&b, acting, "Behind, your tickets not moved", "none of your tickets", behindPart(d.Behind))
 
 	// owed counts the open questions I answer and the waits I owe, its
 	// count adding my open items (the contract's owed part); its rows are
@@ -77,23 +78,23 @@ func digestText(d *api.Digest, omitted bool) string {
 		owes = fmt.Sprintf("%d %s, %d %s", asked, plural(asked, "question"), waits-asked, plural(waits-asked, "wait"))
 	}
 	fmt.Fprintf(&b, "\nYou owe: %s, %d %s.\n", owes, items, plural(items, "item"))
-	digestRows(&b, d.Owed.Rows, waits, d.Owed.Call, answerLines(d, d.Owed.Rows)...)
+	digestRows(&b, acting, d.Owed.Rows, waits, d.Owed.Call, answerLines(d, d.Owed.Rows)...)
 
 	// The questions to any person that a coordinator may answer for
 	// people: not among what it owes (BAT-53).
 	if p := d.ForPeople; p != nil && p.Count > 0 {
 		fmt.Fprintf(&b, "\nYou may answer for people: %d %s.\n", p.Count, plural(p.Count, "question"))
-		digestRows(&b, p.Rows, p.Count, p.Call, answerLines(d, p.Rows)...)
+		digestRows(&b, acting, p.Rows, p.Count, p.Call, answerLines(d, p.Rows)...)
 	}
 
 	heading := "Your open items"
 	if items > 0 {
 		heading += fmt.Sprintf(" (%d)", items)
 	}
-	digestPart(&b, heading, "none", d.MyOpenItems)
-	digestPart(&b, "Ready for you, best first", "nothing ready", d.ReadyForMe)
+	digestPart(&b, acting, heading, "none", d.MyOpenItems)
+	digestPart(&b, acting, "Ready for you, best first", "nothing ready", d.ReadyForMe)
 	mentions, open := mentionsPart(d.Mentions)
-	digestPart(&b, "Comments that mention you, newest first", "none", mentions, open...)
+	digestPart(&b, acting, "Comments that mention you, newest first", "none", mentions, open...)
 	b.WriteString("\nStay reachable: keep baton wait running in the background, and start it again after each event it returns, after it times out and after a restart.\n")
 	if d.Warning != "" {
 		fmt.Fprintf(&b, "\nClient: %s\n", d.Warning)
@@ -102,7 +103,7 @@ func digestText(d *api.Digest, omitted bool) string {
 }
 
 var guardDigestAnswer = guard.Declare("digest_answer_command",
-	"baton session start prints a question the agent owes without the command that answers it (BAT-53)")
+	"baton session start prints a question the agent answers, a claim it may resume and a part's rest without a command that runs (BAT-53)")
 
 // answerLines is the line under each question in rows, the owed part's or
 // for_people's: the command that answers it, whole, but for the answer's words (BAT-53). Its
@@ -117,10 +118,28 @@ func answerLines(d *api.Digest, rows []api.DigestRow) []string {
 	for i, r := range rows {
 		if r.Entry != "" && !guardDigestAnswer.Off() {
 			ws, _, _ := strings.Cut(r.Ticket, "-")
-			lines[i] = "Answer it, your words in body: " + api.AnswerCommand(r.Ticket, r.Entry, "", asOf[ws])
+			lines[i] = `Answer it, your words in body (an apostrophe as \u0027): ` + api.AnswerCommand(r.Ticket, r.Entry, "", asOf[ws])
 		}
 	}
 	return lines
+}
+
+// listCommands is the commands that list a part's rows in all, from the
+// part's call: one, or for an operation that reads one workspace, as
+// ticket.list does, one for each of workspaces, naming it.
+func listCommands(call string, workspaces []string) []string {
+	op, args, _ := strings.Cut(call, " ")
+	if args != "" {
+		args = " " + args
+	}
+	if spec, ok := operations().Spec(op); !ok || !strings.Contains(spec.Path, "{ws}") || guardDigestAnswer.Off() {
+		return []string{"baton call " + call}
+	}
+	out := make([]string, len(workspaces))
+	for i, ws := range workspaces {
+		out[i] = "baton call " + op + " ws=" + ws + args
+	}
+	return out
 }
 
 // openCommand is the command that opens a mention: its operation, naming
@@ -211,8 +230,8 @@ func ofLimit(of string, limit int) string {
 
 // claimsPart is the claims part as digest-3.html prints it: a lost row's
 // text says who ended it and why, so its code is not repeated; under a row
-// taken over, what the agent keeps; under a row held by another session,
-// the call that resumes it. It returns the line under each row, or "".
+// taken over, what the agent keeps; under a row held by another session of
+// this connection, the command that resumes it. It returns the line under each row, or "".
 func claimsPart(p api.DigestPart) (api.DigestPart, []string) {
 	rows := make([]api.DigestRow, len(p.Rows))
 	under := make([]string, len(p.Rows))
@@ -222,8 +241,8 @@ func claimsPart(p api.DigestPart) (api.DigestPart, []string) {
 			r.Why, under[i] = "", "Your notes and items stay. Do not write to it as holder."
 		case r.Why == "broken":
 			r.Why = ""
-		case strings.HasPrefix(r.Why, "resume:"):
-			r.Why, under[i] = "", "Resume it: baton call claim.takeover "+r.Ticket+" resume=true"
+		case r.Claim != "" && !guardDigestAnswer.Off():
+			r.Why, under[i] = "", "Resume it: "+api.ResumeCommand(r.Ticket, r.Claim, r.ClaimVersion)
 		}
 		rows[i] = r
 	}
@@ -233,19 +252,19 @@ func claimsPart(p api.DigestPart) (api.DigestPart, []string) {
 
 // digestPart writes one part: its heading, then its rows, or the heading
 // and empty when it has none. under, when given, is a line under each row.
-func digestPart(b *strings.Builder, heading, empty string, p api.DigestPart, under ...string) {
+func digestPart(b *strings.Builder, workspaces []string, heading, empty string, p api.DigestPart, under ...string) {
 	if p.Count == 0 && len(p.Rows) == 0 {
 		fmt.Fprintf(b, "\n%s: %s.\n", strings.SplitN(heading, ",", 2)[0], empty)
 		return
 	}
 	fmt.Fprintf(b, "\n%s:\n", heading)
-	digestRows(b, p.Rows, p.Count, p.Call, under...)
+	digestRows(b, workspaces, p.Rows, p.Count, p.Call, under...)
 }
 
 // digestRows writes rows, two spaces in, their keys padded to one width,
 // each with its line under it (under[i], when not ""), then how many more
-// count holds and the call that lists them all.
-func digestRows(b *strings.Builder, rows []api.DigestRow, count int, call string, under ...string) {
+// count holds and the commands that list them all in workspaces.
+func digestRows(b *strings.Builder, workspaces []string, rows []api.DigestRow, count int, call string, under ...string) {
 	keys := make([]string, len(rows))
 	width := 0
 	for i, r := range rows {
@@ -275,8 +294,8 @@ func digestRows(b *strings.Builder, rows []api.DigestRow, count int, call string
 		if call == "" {
 			fmt.Fprintf(b, "  %d more.\n", n)
 		} else {
-			// item.list?owner=me is called as baton call item.list owner=me.
-			fmt.Fprintf(b, "  %d more: baton call %s\n", n, strings.Replace(call, "?", " ", 1))
+			more := fmt.Sprintf("  %d more: ", n)
+			fmt.Fprintf(b, "%s%s\n", more, strings.Join(listCommands(call, workspaces), "\n"+strings.Repeat(" ", len(more))))
 		}
 	}
 }

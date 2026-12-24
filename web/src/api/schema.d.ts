@@ -6744,7 +6744,7 @@ export interface components {
             answers: components["schemas"]["DigestAnswers"];
             /** @description My tickets marked Not moved; the rest through ticket.list behind=me */
             behind: components["schemas"]["DigestPart"];
-            /** @description The claims I lost since my window's start, newest first, each with who ended it and why; then the live claims my other sessions hold, each resumed with claim.takeover resume=true; the rest through ticket.list claimed_by=me */
+            /** @description The claims I lost since my window's start, newest first, each with who ended it and why; then the live claims my other sessions hold, each resumed with claim.takeover, resume true and the row's claim and claim_version; the rest through ticket.list claimed_by=me */
             claims: components["schemas"]["DigestPart"];
             /**
              * @description How many acts coordinators did for people today, since midnight UTC, in each of my workspaces where they did any, in one line of at most 200 bytes
@@ -6773,7 +6773,7 @@ export interface components {
             may_also_resolve: components["schemas"]["DigestPart"];
             /** @description What mentions me that I have not read, the newest first: document comments I have not answered, each with its section and doc.read; entries, each with entry.get; summaries' fields, each with the field and summary.get; steps' details, each with the step and item.get; the rest, with their links, through needs.get section=fyi; an agent marks them read with fyi.read, a person with read_marker.set on the web */
             mentions: components["schemas"]["DigestPart"];
-            /** @description My open items; the rest through item.list?owner=me */
+            /** @description My open items; the rest, a ticket's in one row, through owed.list section=unblock */
             my_open_items: components["schemas"]["DigestPart"];
             /** @description What I owe: first the open questions that wait on me, to me or to the role I act in, oldest first, each with who asked, when, its first words, its entry and entry.get, and answered as answer_with says; then waits, items, the proposals I may approve and the reviews that wait on me, each review saying what to do */
             owed: components["schemas"]["DigestPart"];
@@ -6838,7 +6838,7 @@ export interface components {
         };
         DigestPart: {
             /**
-             * @description The call that lists them all
+             * @description The call that lists them all; ticket.list takes ws too, once for each of my workspaces
              * @example ticket.list ready_for=me
              */
             call?: string;
@@ -6858,6 +6858,16 @@ export interface components {
              * @example plan-1
              */
             by?: string;
+            /**
+             * @description Under claims, a claim my other session holds: claim.takeover's expected_claim_id
+             * @example c_01JA6Z3E4M7Q8R2S5T6V7W8X9Y
+             */
+            claim?: string;
+            /**
+             * Format: int64
+             * @description With claim, its version: claim.takeover's expected_claim_version
+             */
+            claim_version?: number;
             /**
              * @description A document comment that mentions me, under mentions; ticket is its document
              * @example dc_01JA6Z3E4M7Q8R2S5T6V7W8X9Y

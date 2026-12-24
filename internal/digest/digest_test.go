@@ -1,6 +1,7 @@
 package digest_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"slices"
@@ -10,6 +11,7 @@ import (
 
 	"baton/internal/api"
 	"baton/internal/apitest"
+	"baton/internal/clock"
 	"baton/internal/digest"
 	"baton/internal/store"
 	"baton/internal/testenv"
@@ -47,7 +49,7 @@ func TestDigestClaims(t *testing.T) {
 		lead.Call("claim.break", apitest.P{"key": keys[1]}, map[string]any{"expected_claim_id": held[1].Claim, "expected_claim_version": 1,
 			"reason": "Stalled on the rounding rule."}).WantSuccess(t)
 
-		check := func(who string, d *api.Digest, other string) {
+		check := func(who string, d *api.Digest, other string, lease int) {
 			t.Helper()
 			if d == nil {
 				t.Fatalf("%s: no digest", who)
@@ -68,7 +70,7 @@ func TestDigestClaims(t *testing.T) {
 			if r := p.Rows[1].Text; !strings.HasPrefix(r, "lost: "+lead.Handle+" took it over at ") || !strings.HasSuffix(r, `, "No progress since noon."`) {
 				t.Errorf("%s: the takeover's row reads %q", who, r)
 			}
-			if r := p.Rows[2].Text; !strings.HasPrefix(r, "held by your session "+other+", ") || !strings.HasSuffix(r, ", lease 120 min left") {
+			if r := p.Rows[2].Text; !strings.HasPrefix(r, fmt.Sprintf("held by your session %s, lease %d min left", clock.ShortID(other), lease)) {
 				t.Errorf("%s: the other session's row reads %q", who, r)
 			}
 			var line *api.DigestClaimsLine
@@ -89,16 +91,40 @@ func TestDigestClaims(t *testing.T) {
 		m.Call("session.start", nil, map[string]any{"acting_roles": map[string]string{apitest.PA: "implementer"},
 			"install_id": m.InstallID, "host_label": m.HostLabel, "client_version": "1.0.0"}).
 			WantStatus(t, http.StatusCreated).JSON(t, &started)
-		check("the next session's start", started.Digest, impl.SessionID)
+		check("the next session's start", started.Digest, impl.SessionID, 120)
 
 		// The next session resumes keys[2]: the first session's digest lists
-		// it as held by the next one, and not as lost.
 		next := m.WithToken(started.SessionToken)
-		next.Call("claim.takeover", apitest.P{"key": keys[2]}, map[string]any{"expected_claim_id": held[2].Claim, "expected_claim_version": 1,
-			"resume": true, "reason": "Resuming my own claim.", "ttl_s": 7200}).WantSuccess(t)
+		// it as held by the next one, and not as lost. It sends the command
+		// the CLI prints under the row, as it stands.
+		r := started.Digest.Claims.Rows[2]
+		call, quoted, _ := strings.Cut(api.ResumeCommand(r.Ticket, r.Claim, r.ClaimVersion), " --body ")
+		var body map[string]any
+		if err := json.Unmarshal([]byte(strings.Trim(quoted, "'")), &body); err != nil || call != "baton call claim.takeover key="+keys[2] {
+			t.Fatalf("the command under the row: %q, %v", call, err)
+		}
+		next.Call("claim.takeover", apitest.P{"key": keys[2]}, body).WantSuccess(t)
 		var d api.Digest
 		impl.Call("digest.get", nil, nil).WantStatus(t, http.StatusOK).JSON(t, &d)
-		check("the first session's digest.get", &d, started.Session.ID)
+		check("the first session's digest.get", &d, started.Session.ID, 15)
+
+		// A session of another connection of impl-1's is told where the claim
+		// is, and not to resume it: a resume there is refused.
+		apart := w.Agent("impl-1", "box-b", "implementer")
+		var there api.Digest
+		apart.Call("digest.get", nil, nil).WantStatus(t, http.StatusOK).JSON(t, &there)
+		i := slices.IndexFunc(there.Claims.Rows, func(r api.DigestRow) bool { return r.Ticket == keys[2] })
+		if i < 0 || there.Claims.Rows[i].Why != digest.WhyElsewhere || there.Claims.Rows[i].Claim != "" {
+			t.Fatalf("the digest on another connection: claims %+v; want %s held %s, with no claim to resume", there.Claims, keys[2], digest.WhyElsewhere)
+		}
+		r = d.Claims.Rows[2]
+		_, quoted, _ = strings.Cut(api.ResumeCommand(r.Ticket, r.Claim, r.ClaimVersion), " --body ")
+		if err := json.Unmarshal([]byte(strings.Trim(quoted, "'")), &body); err != nil {
+			t.Fatal(err)
+		}
+		if got := apart.Call("claim.takeover", apitest.P{"key": keys[2]}, body); got.Status < 400 {
+			t.Errorf("a resume on another connection: %d; want it refused", got.Status)
+		}
 	})
 }
 
