@@ -28,6 +28,8 @@ vi.mock('../approve/requests', async (orig) => ({
   ...((await orig()) as object),
   getProposal: async (key: string) => ({ proposal: { key, operation: 'config.change', what: 'Change the config', state: 'pending', expires_at: 9e15, version: 1, body_hash: 'abcdef0123456789', proposed: { by: { handle: 'impl-1', kind: 'agent' }, at: 1 } } }),
   denyProposal: async (key: string) => void h.denied.push(key),
+  getRequest: async (id: string) => ({ id, state: 'pending', agent: 'coord-1', new_agent: true, agent_exists: false, agent_connections: [], host_label: 'box-k', label_in_use: false, install_id: '01JA6Z3E4M7Q8R2S5T6V7W8X9Y', address_seen: false, client_address: '198.51.100.7', client_version: '1.0.3', workspaces: [{ workspace: 'PA', role: 'coordinator' }], scopes: ['read'], requested_at: 1, expires_at: 9e15, version: 1 }),
+  denyRequest: () => Promise.reject(new Error('It closed meanwhile.')),
 }))
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 Element.prototype.scrollIntoView = () => {}
@@ -123,6 +125,23 @@ it('a batch of approvals counts on, its reasons back when undone, and closing th
   await m.pass(10_000)
   expect(h.denied).toEqual(['PA-P1'])
   expect(m.all('toast').at(-1)!.textContent).toBe('Sent: your answers to 1 approval.')
+})
+
+it('a device’s denial refused in a batch is told by the device’s name, but not past the session', async () => {
+  const m = mount()
+  await m.draw(<ApproveTab {...({ queue: { items: [] }, source: { loading: false } } as object as Parameters<typeof ApproveTab>[0])} now={1} batch={[{ kind: 'request', id: 'er_1' }] as never} onBatchDone={() => {}} />)
+  await m.click([...m.el.querySelectorAll<HTMLElement>('button, input')].find((x) => /deny/i.test(x.textContent || x.getAttribute('value') || '')))
+  const why = m.el.querySelector<HTMLTextAreaElement>('textarea')!
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(why, 'Not one of ours.')
+    why.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  await m.click(m.all('send')[0])
+  await m.draw(null)
+  await m.pass(10_000)
+  expect(m.all('toast').at(-1)!.textContent).toBe('0 of 1 went. Not approved or denied: box-k.')
+  act(() => sessionOver())
+  expect(m.all('toast').at(-1)!.textContent).toBe('0 of 1 went. Not approved or denied: a connection request.')
 })
 
 /** One decision's own card, as its page draws it. */

@@ -9,7 +9,7 @@ import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { api, ApiError, call, toProblem } from './api/client'
-import { heldDraft } from './lib/heldSend'
+import { heldDraft, type Said } from './lib/heldSend'
 import { useUndoSend } from './pages/decide/SendBar'
 import { LoginPage } from './pages/Login'
 import { SessionProvider, useSession } from './session'
@@ -33,7 +33,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-async function mount(reply?: () => Promise<unknown>, held = true) {
+async function mount(reply?: () => Promise<unknown>, held = true, says?: () => Said | undefined) {
   let hold!: ReturnType<typeof useUndoSend>
   let session!: ReturnType<typeof useSession>
   function Page() {
@@ -56,7 +56,7 @@ async function mount(reply?: () => Promise<unknown>, held = true) {
       log.push('answer')
       await reply?.()
       log.push('stored')
-    }, { what: 'PA-D4, B', keys: ['PA-D4'], ...(held ? { body: {} } : {}), back: { to: '/d/PA-D4', words: 'Open PA-D4' }, kept: { words: 'as typed' } })
+    }, { what: 'PA-D4, B', keys: ['PA-D4'], ...(held ? { body: {} } : {}), says, back: { to: '/d/PA-D4', words: 'Open PA-D4' }, kept: { words: 'as typed' } })
   })
   return { host, leave: () => act(() => leave(true)), signOut: () => act(async () => void session.signOut()), undo: () => act(() => void hold.undo()), refresh: () => act(async () => void (await session.refresh().catch(() => {}))), signIn: (handle: string) => act(async () => session.signedIn({ csrf_token: 'z', person: { handle }, memberships: [], session: { id: 'z' } } as never)) }
 }
@@ -173,7 +173,24 @@ it('refused as sign-out sends it, the sign-in page says it was not sent', async 
   const { host, signOut } = await mount(() => Promise.reject(new ApiError(toProblem(closed, new Response(null, { status: 409 })))))
   await signOut()
   expect(log).toEqual(['answer', '/v1/auth/logout'])
-  expect(host.querySelector('[data-testid="toast"]')?.textContent).toMatch(/^Not sent: PA-D4, B\./)
+  // By its key alone, though the refusal was heard while the session ran.
+  expect(host.querySelector('[data-testid="toast"]')?.textContent).toMatch(/^Not sent: PA-D4\. (?!.*B\b)/)
+})
+
+it('its reply lost as sign-out sends it, the sign-in page says so, by its key alone', async () => {
+  const { host, signOut } = await mount(() => Promise.reject(new ApiError(toProblem({ status: 0, code: 'network', title: 'No reply', detail: 'Baton did not answer.' }, new Response(null, { status: 503 })))))
+  await signOut()
+  expect(host.querySelector('[data-testid="toast"]')?.textContent).toMatch(/^PA-D4: (?!.*B\b)/)
+})
+
+it.each([
+  ['went whole', undefined, []],
+  ['went in part', { not: '1 of 2 went. Not approved or denied: PA-P2.' }, ['1 of 2 went. Not approved or denied: PA-P2.']],
+  ['in its own words', '1 sent, 1 refused. Not sent: PA-D4.', ['1 sent, 1 refused. Not sent: PA-D4.']],
+])('a batch that %s as sign-out sends it: only what did not go is said on the sign-in page', async (_, said, toasts) => {
+  const { host, signOut } = await mount(undefined, true, () => said)
+  await signOut()
+  expect([...host.querySelectorAll('[data-testid="toast"]')].map((t) => t.textContent)).toEqual(toasts)
 })
 
 it('its page left, sign-out sends it before the session ends, and leaves no toast on the sign-in page', async () => {
