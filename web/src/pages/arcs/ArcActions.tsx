@@ -376,6 +376,9 @@ export function ArcCall({ t, ws, wf, canWrite, onMove, asks }: Props) {
     if (may && acts.reopen && to === acts.reopen.to) return reopenOpen(acts.reopen)
     return undefined
   }
+  // An open dialog of these keeps up with what the page reads: the planner's name, read after it opened.
+  const now = open?.kind === 'back' ? offered(open.move.to) : undefined
+  const shown = now && now.ask === open?.ask ? now : open
   useEffect(() => {
     if (!asks) return
     asks.current = (to) => {
@@ -519,11 +522,11 @@ export function ArcCall({ t, ws, wf, canWrite, onMove, asks }: Props) {
   return (
     <>
       {call}
-      {open && (
+      {shown && (
         <MoveDialog
           t={t}
-          open={open}
-          place={open.kind === 'approve' && plan && f.edit && choice !== 'leave' ? (choice === 'now' ? `now:${nowRank}` : 'next') : undefined}
+          open={shown}
+          place={shown.kind === 'approve' && plan && f.edit && choice !== 'leave' ? (choice === 'now' ? `now:${nowRank}` : 'next') : undefined}
           onClose={() => setOpen(undefined)}
           onDone={() => {
             setOpen(undefined)
