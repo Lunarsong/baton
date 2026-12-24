@@ -255,7 +255,17 @@ describe('checkHref: every Check and FYI row the server sends opens its page, or
     count: 2,
     what: `impl-1 was refused ${code} calling ${operation} on 2026-01-02`,
   })
-  const sent: Record<CheckRow['source'], { row: CheckRow; href: string | undefined }> = {
+  // What a read without since never gives: the web sends none.
+  type WithSince =
+    | 'answered'
+    | 'delegated'
+    | 'ratified'
+    | 'question_answered'
+    | 'wait_closed'
+    | 'wait_cancelled'
+    | 'claim_lost'
+    | 'claim_lapsing'
+  const sent: Record<Exclude<CheckRow['source'], WithSince>, { row: CheckRow; href: string | undefined }> = {
     default_applied: { row: decided('default_applied'), href: '/d/PA-D7' },
     delegation_resolved: { row: decided('delegation_resolved'), href: '/d/PA-D7' },
     agent_answer: { row: decided('agent_answer'), href: '/d/PA-D7' },

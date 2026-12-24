@@ -18,8 +18,8 @@ const countUnknown = guard('ui_count_unknown', 'a count not read yet, or that co
 const countPartial = guard('ui_count_partial', 'a count a busy server read in part shows as whole, with no word of the section it left out')
 const unreadShown = guard('ui_needs_unread', 'a section a busy server left unread shows as empty, claiming nothing waits there')
 
-/** The Dashboard's sections; You asked folds under Decide and Answer, read and retried on its own as section=asked. */
-export type SectionName = Exclude<NeedsSection['section'], 'asked'>
+/** The Dashboard's sections; You asked folds under Decide and Answer, read and retried on its own as section=asked. News comes only with since, which the web never sends. */
+export type SectionName = Exclude<NeedsSection['section'], 'asked' | 'news'>
 export type ActionSection = OwedRow['section']
 /** The count as needs.get?fields=counts reads it, with the sections a busy server left unread (R225). */
 export type CountsRead = NeedsCounts & { unread?: readonly string[] | null }

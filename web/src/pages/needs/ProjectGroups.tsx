@@ -44,7 +44,7 @@ export function ProjectGroups({ sections, arcs, start, q, ...row }: RowProps & {
     try {
       const read = await Promise.all(
         sections.map(async (sec) => {
-          if (!sec.more || !GROUPED.includes(sec.section as never)) return sec
+          if (!sec.more || sec.section === 'news' || !GROUPED.includes(sec.section as never)) return sec
           const got: { rows: OwedRow[]; checks: CheckRow[] } = { rows: [], checks: [] }
           let cursor: string | undefined
           for (let i = 0; i < 10; i++) {
