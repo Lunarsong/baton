@@ -2,6 +2,7 @@ package ticket
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"slices"
 
@@ -169,38 +170,45 @@ type began struct {
 // computed on read (slice 3 plan, ruling 17). It is at 0 when no event did,
 // so every claim on the ticket counts.
 func workBegan(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Config, ticketID string) (began, error) {
-	rows, err := q.QueryContext(ctx, `SELECT seq, at, actor_id, actor_session_id, payload FROM event
-		WHERE workspace_id = ? AND object_id = ? AND type || '' = ? ORDER BY seq DESC`, ws, ticketID, EventTransitioned)
-	if err != nil {
-		return began{}, err
-	}
-	defer rows.Close()
-	is := func(state, category string) bool {
-		s, ok := cfg.StateByName(state)
-		return ok && s.Category == category
-	}
-	for rows.Next() {
+	of, err := worksBegan(ctx, q, ws, map[string]*workflow.Config{ticketID: cfg}, []string{ticketID})
+	return of[ticketID], err
+}
+
+// worksBegan is workBegan of each of workspace ws's tickets ids, by id,
+// each under its own type's workflow in cfgs.
+func worksBegan(ctx context.Context, q store.Queryer, ws int64, cfgs map[string]*workflow.Config, ids []string) (map[string]began, error) {
+	out := make(map[string]began, len(ids))
+	err := store.EachIn(ctx, q, `SELECT object_id, seq, at, actor_id, actor_session_id, payload FROM event
+		WHERE workspace_id = ? AND type || '' = ? AND object_id IN (?...)`, []any{ws, EventTransitioned}, ids, func(rows *sql.Rows) error {
+		var id, payload string
 		var b began
-		var payload string
-		if err := rows.Scan(&b.seq, &b.at, &b.actor, &b.session, &payload); err != nil {
-			return began{}, err
+		if err := rows.Scan(&id, &b.seq, &b.at, &b.actor, &b.session, &payload); err != nil {
+			return err
+		}
+		if b.seq <= out[id].seq {
+			return nil // a newer move began it
 		}
 		var p struct {
 			From string `json:"from"`
 			To   string `json:"to"`
 		}
 		if json.Unmarshal([]byte(payload), &p) != nil {
-			continue
+			return nil
+		}
+		is := func(state, category string) bool {
+			s, ok := cfgs[id].StateByName(state)
+			return ok && s.Category == category
 		}
 		fromWork := is(p.From, workflow.CategoryActive) || is(p.From, workflow.CategoryReview)
 		switch {
 		case is(p.To, workflow.CategoryActive) && !is(p.From, workflow.CategoryActive):
-			return began{at: b.at, seq: b.seq}, nil
+			out[id] = began{at: b.at, seq: b.seq}
 		case is(p.To, workflow.CategoryReview) && !fromWork && !guardReviewSkipper.Off():
-			return b, nil
+			out[id] = b
 		}
-	}
-	return began{}, rows.Err()
+		return nil
+	})
+	return out, err
 }
 
 // guardReviewSkipper is review_by_other's rule for a move straight into

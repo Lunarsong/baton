@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"baton/internal/api"
@@ -167,16 +168,14 @@ func flowMarks(code string, unclaimed bool, cats ...string) func(context.Context
 				AND c.ticket_id = t.id AND c.actor_id = k.actor_id AND c.taken_at >= k.created_at)`
 		}
 		marks := map[string]BehindMark{}
-		if err := newest(ctx, q, marks, `SELECT t.id, e.created_seq, e.created_at, e.author_id FROM ticket t
+		err := newest(ctx, q, marks, `SELECT t.id, e.created_seq, e.created_at, e.author_id FROM ticket t
 			JOIN agent_check k ON k.workspace_id = t.workspace_id AND k.ticket_id = t.id
 			JOIN entry e ON e.workspace_id = k.workspace_id AND e.id = k.object_id
-			WHERE `+cond+` AND k.code = '`+code+`' AND k.object = 'entry' AND e.created_seq > t.state_entered_seq`, args...); err != nil {
-			return nil, err
-		}
-		err := newest(ctx, q, marks, `SELECT t.id, m.edited_seq, m.edited_at, m.edited_by FROM ticket t
+			WHERE `+cond+` AND k.code = '`+code+`' AND k.object = 'entry' AND e.created_seq > t.state_entered_seq
+			UNION ALL SELECT t.id, m.edited_seq, m.edited_at, m.edited_by FROM ticket t
 			JOIN agent_check k ON k.workspace_id = t.workspace_id AND k.ticket_id = t.id
 			JOIN summary m ON m.workspace_id = t.workspace_id AND m.ticket_id = t.id AND m.edited_by = k.actor_id
-			WHERE `+cond+` AND k.code = '`+code+`' AND k.object = 'summary' AND m.edited_seq > t.state_entered_seq`, args...)
+			WHERE `+cond+` AND k.code = '`+code+`' AND k.object = 'summary' AND m.edited_seq > t.state_entered_seq`, slices.Concat(args, args)...)
 		return marks, err
 	}
 }
