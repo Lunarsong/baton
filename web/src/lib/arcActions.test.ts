@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { approveFootLine, arcActions, arcPickTargets, dropMove, dropTarget, firstPlace, focusFullNotice, noteFocusFull, placeChoice, placeLine, shapeMove } from './arcActions'
+import { approveFootLine, arcActions, arcPickTargets, dropMove, dropTarget, firstPlace, focusFullNotice, noteFocusFull, placeChoice, placeLine, shapeMove, moveOnLine } from './arcActions'
 
 describe('focusFullNotice and noteFocusFull (a reopen into a full focus)', () => {
   const words = 'The focus is full, so PA-51 is not placed; place it by hand.'
@@ -59,6 +59,11 @@ const wf = {
 }
 
 describe('arcActions (the arc page\'s moves, from the arc workflow\'s shape)', () => {
+  it('puts one small move on the arc\'s line past the first approval and once done, never where a call holds the moves', () => {
+    expect(['idea', 'shaping', 'plan-review', 'building', 'checking', 'done', 'dropped'].filter((x) => moveOnLine(wf, x))).toEqual(['building', 'done'])
+    expect(moveOnLine(undefined, 'building')).toBe(false)
+  })
+
   it('in the first approvers state: Approve plan onward and Send back… to the step before, never Drop', () => {
     expect(arcActions(wf, 'plan-review')).toEqual({ approval: 'plan', approve: { to: 'building', label: 'Building' }, sendBack: { to: 'shaping', label: 'Shaping' } })
   })

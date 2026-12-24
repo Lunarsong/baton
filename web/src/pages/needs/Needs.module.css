@@ -1007,21 +1007,32 @@ button.title:focus-visible::after {
   align-items: center;
   gap: 8px;
   margin: 12px 0 0;
-  padding: 10px 14px;
-  border: 1px solid var(--accent-edge);
-  border-radius: var(--radius);
-  background: var(--accent-bg);
-  /* The page's own colour between it and the app bar, so no row shows there. */
-  box-shadow: 0 -6px 0 var(--bg), 0 -12px 0 var(--bg);
+  padding: 11px 15px;
+  /* The page's own colour behind it, to its square corners, and between it
+     and the app bar, so no row shows there. */
+  background: var(--bg);
+  box-shadow: 0 -8px 0 var(--bg);
   color: var(--text);
   font-size: 14px;
   line-height: 20px;
 }
 
+/* Its box, whose corners are round. */
+.sent::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border: 1px solid var(--accent-edge);
+  border-radius: var(--radius);
+  background: var(--accent-bg);
+  content: '';
+}
+
 /* A screen this short (400% zoom) keeps its rows' room. */
 @media (max-height: 340px) {
   .sent {
-    position: static;
+    position: relative;
+    top: auto;
   }
 }
 

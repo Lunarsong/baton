@@ -166,12 +166,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     leaving.current = true
     // An answer in its undo window was given in this session: it goes before the session does.
-    setUnconfirmed(await sendAllHeld())
+    const unheard = await sendAllHeld()
     try {
       await call(() => api.POST('/v1/auth/logout'), { allow401: true })
     } catch {
       // Signed out either way: the cookie's session is gone or ending.
     }
+    setUnconfirmed(unheard())
     setEnded(undefined)
     setSignedOut(true)
     dropSession()

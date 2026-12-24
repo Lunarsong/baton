@@ -15,6 +15,13 @@
   .steps .aside::before { margin: 0 12px 0 0; }
 }
 .line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0; font-size: 14px; line-height: 20px; }
+/* The line, and at its end the one move made from it (ArcActions.module.css .moveRow); on a phone the move fills the row under it (bat7 C). */
+.lineRow { display: flex; align-items: flex-start; gap: 10px 8px; }
+.lineRow > .line { flex: 1; min-width: 0; }
+@media (max-width: 720px) {
+  .lineRow { flex-wrap: wrap; }
+  .lineRow > .line { flex-basis: 100%; }
+}
 /* On a phone, a line that wraps sits 2 pixels lower, so the hill's 44-pixel
    target ends where the hint's under it begins, which reaches down (Tip
    below), as an Arcs row's tags. */

@@ -38,7 +38,7 @@ test('a batch left for the list while it is held goes once and a toast counts it
   await batch()
   await page.getByTestId('batch-toggle').click()
   await expect(page.getByTestId('held-words')).toContainText('Sending 2 answers, in')
-  await expect(toast(page)).toContainText('2 sent.', { timeout: 15_000 })
+  await expect(toast(page)).toContainText('Sent: 2 answers.', { timeout: 15_000 })
   expect([await w.answers(w.a), await w.answers(w.b)]).toEqual([1, 1])
   await expect(queueItems(page)).toHaveCount(0)
 })
@@ -112,7 +112,7 @@ test.describe(() => {
   })
 })
 
-test('signing out sends what is held, before the session ends @desktop @webkit', async ({ leadPage: page, lead }) => {
+test('signing out sends what is held, before the session ends, and the sign-in page says nothing of it @desktop @webkit', async ({ leadPage: page, lead }) => {
   const w = await two(lead.web)
   await page.goto(`/d/${w.a}`)
   await page.getByTestId('decision-card').getByTestId('option').nth(1).click()
@@ -121,8 +121,11 @@ test('signing out sends what is held, before the session ends @desktop @webkit',
   await page.getByTestId('account-menu').click()
   await page.getByRole('button', { name: 'Sign out' }).click()
   await expect(page).toHaveURL(/\/login/)
-  await expect(toast(page)).toContainText(`Sent: ${w.a}, B`)
+  await expect(page.getByLabel('Password')).toBeVisible()
   expect(await w.answers(w.a)).toBe(1)
+  // It went: the sign-in page has nothing to say of it.
+  await expect(toast(page)).toHaveCount(0)
+  await expect(page.getByTestId('login-unconfirmed')).toHaveCount(0)
 })
 
 test('a batch of approvals that sign-out cuts sends no more of it in the next session, and says what did not go @desktop', async ({ leadPage: page, lead }) => {

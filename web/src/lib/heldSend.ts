@@ -57,10 +57,10 @@ export interface Held {
   kept?: unknown
   /** What the Dashboard's line says of it, if its row is there. */
   line?: { what: 'decision' | 'leaning'; key: string; chose: string }
-  /** The reply in the Send's own words, for the toasts: a string as news, not as a failure. */
+  /** What of it did not go, by the reply, in the Send's own words, for the toasts. */
   says?: (reply: never) => Said | undefined
 }
-export type Said = string | { not: string }
+export type Said = { not: string }
 
 /** One Send: waiting out its window, or sent and not yet answered; then how it ended. */
 export interface Hold {
@@ -208,18 +208,19 @@ export function hideHold(h: Hold): void {
 
 /**
  * Sends all that waits while there is a session to send it in, and waits
- * for the replies, five seconds at most. Gives the keys of what had none by
- * then, for the sign-in page to say.
+ * for the replies, five seconds at most. Gives a way to ask, once the
+ * session is over, for the keys of what still has none, for the sign-in
+ * page to say: one may be heard while the sign-out itself is answered.
  */
-export async function sendAllHeld(): Promise<string[]> {
+export async function sendAllHeld(): Promise<() => string[]> {
   const open = holds
-  if (open.length === 0) return []
+  if (open.length === 0) return () => []
   for (const h of open) {
     signedOut.add(h)
     h.pending.sendNow()
   }
   await Promise.race([Promise.all(open.map((h) => replies.get(h))), new Promise((r) => setTimeout(r, 5_000))])
-  return [...new Set(open.filter((h) => h.phase === 'sending').flatMap((h) => h.held.keys))]
+  return () => [...new Set(open.filter((h) => h.phase === 'sending').flatMap((h) => h.held.keys))]
 }
 
 // How many sessions have ended in this tab.
@@ -241,6 +242,9 @@ export function sessionOver(): void {
   }
   changed()
 }
+/** Sent by its person's sign-out, and its reply heard before the session ended: the sign-in page has nothing to add. */
+export const sentAtSignOut = (h: Hold): boolean => h.phase === 'sent' && signedOut.has(h) && h.still()
+
 /** Asked as a Send is pressed; the function returned says whether that session still runs. What waits longer is never sent: it would go as whoever signs in next. */
 export function thisSession(): () => boolean {
   const mine = over

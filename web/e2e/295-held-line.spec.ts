@@ -5,8 +5,9 @@
 // of the counts, and a section it emptied out of sight, until Undo.
 import type { Locator, Page } from '@playwright/test'
 import { agentOn, want, type WebClient } from './support/api'
-import { raise } from './support/decision'
+import { raise, undoWindow } from './support/decision'
 import { expect, test } from './support/fixtures'
+import { setLook } from './support/ticket'
 import { shot } from './support/weighIn'
 
 test.use({ demo: false })
@@ -94,4 +95,29 @@ test('a held row is in no count, and its section, left with none, is out of sigh
   await expect(decide).toBeVisible()
   await expect(decide).toHaveAttribute('data-count', '1')
   await expect(waiting).toContainText('2')
+})
+
+test('no row shows in the line’s corners as the list scrolls under it', async ({ leadPage: page, lead }) => {
+  // The line stays while each corner is read.
+  await undoWindow(page, 60_000)
+  const keys = await decisions(lead.web, 9)
+  await setLook(lead, { palette: 'slate', theme: 'light' })
+  await page.goto('/')
+  await page.getByTestId('needs-more').click()
+  await answer(page, keys[1])
+  await settled(page, keys[2])
+  const line = page.getByTestId('needs-sent')
+  // The page's own colour, in its gutter; a row's card is another.
+  const at = async (x: number, y: number) => (await page.screenshot({ clip: { x, y, width: 1, height: 1 }, animations: 'disabled' })).toString('base64')
+  await page.evaluate(() => scrollTo(0, 0))
+  const sticks = (await line.boundingBox())!.y - 64
+  for (const past of [20, 70, 150]) {
+    const top = sticks + past
+    await page.evaluate((y) => scrollTo(0, y), top)
+    await expect.poll(async () => Math.round((await line.boundingBox())!.y)).toBe(64)
+    const b = (await line.boundingBox())!
+    const ground = await at(4, 90)
+    const [l, r, t, f] = [b.x, b.x + b.width - 1, b.y, b.y + b.height - 1]
+    for (const [name, x, y] of [['top left', l, t], ['top right', r, t], ['bottom left', l, f], ['bottom right', r, f], ['above, left', l, t - 4], ['above, right', r, t - 4]] as const) expect(await at(x, y), `${name} at ${top}`).toBe(ground)
+  }
 })

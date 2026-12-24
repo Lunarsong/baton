@@ -151,6 +151,17 @@
   .arcActions > :last-child {
     flex: none;
   }
+
+  /* Its menu alone (no Edit brief, as in Plan review) sits beside the title,
+     with no row of its own. */
+  .head:has(> .arcActions > :only-child) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .arcActions:has(> :only-child) {
+    grid-column: 2;
+    grid-row: 1;
+  }
 }
 
 /* R106's mark, Not moved (blend.css's .badge.behind and .notice.behind). */
