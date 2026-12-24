@@ -366,13 +366,13 @@ func (w *waiter) run(ctx context.Context) error {
 	for {
 		left := time.Duration(-1)
 		if !deadline.IsZero() {
-			left = time.Until(deadline)
-			if left <= 0 || left < time.Second && (found || lastFail != "") {
+			left = max(time.Until(deadline), 0)
+			if left < time.Second && (found || lastFail != "") {
 				// Too little is left for a call: wait it out, then end. A
-				// first run's first call is still made, so that it leaves a
-				// cursor to carry on from.
+				// first run's first call is still made, though starting took
+				// all its time, so that it leaves a cursor to carry on from.
 				select {
-				case <-time.After(max(left, 0)):
+				case <-time.After(left):
 				case <-ctx.Done():
 					return requestFailed("baton wait", w.timeout, ctx.Err())
 				}
