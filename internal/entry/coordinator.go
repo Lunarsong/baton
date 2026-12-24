@@ -32,7 +32,7 @@ func CoordinatorOwed(ctx context.Context, q store.Queryer, a *core.Actor, ws []i
 		if err != nil {
 			return nil, err
 		}
-		if !core.MayActFor(a, w, cfg, workflow.PowerQuestions) || !core.Reaches(a, w, api.ScopeOf("entry.set_state")) || guardCoordQuestions.Off() {
+		if !answersForPeople(a, w, cfg) {
 			continue
 		}
 		list, err := openQuestions(ctx, q, w, nil)
@@ -40,7 +40,7 @@ func CoordinatorOwed(ctx context.Context, q store.Queryer, a *core.Actor, ws []i
 			return nil, err
 		}
 		for _, x := range list {
-			if x.addressee != core.AudienceAnyHuman || x.author == a.ID {
+			if !forPeople(x, a) {
 				continue
 			}
 			r, err := questionRow(ctx, q, w, x)
@@ -51,4 +51,17 @@ func CoordinatorOwed(ctx context.Context, q store.Queryer, a *core.Actor, ws []i
 		}
 	}
 	return out, nil
+}
+
+// answersForPeople says agent a answers workspace ws's questions to
+// any_human for people: a coordinator there under cfg while the questions
+// power is on, or an agent holding Admin, whose credential holds the scope
+// that marks one answered.
+func answersForPeople(a *core.Actor, ws int64, cfg *workflow.Config) bool {
+	return core.MayActFor(a, ws, cfg, workflow.PowerQuestions) && core.Reaches(a, ws, api.ScopeOf("entry.set_state")) && !guardCoordQuestions.Off()
+}
+
+// forPeople says x is one such question for a: to any_human, by another.
+func forPeople(x openQuestion, a *core.Actor) bool {
+	return x.addressee == core.AudienceAnyHuman && x.author != a.ID
 }

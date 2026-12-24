@@ -239,3 +239,14 @@ fail postgres coord_questions ./internal/entry TestCoordinatorQuestions
 # working_unheld, past the triage skip (BAT-D50 B).
 fail sqlite flow_checks ./internal/entry TestFlowSkips
 fail postgres flow_checks ./internal/entry TestFlowSkips
+
+# BAT-53: a question to a role waits on an agent's session only when it acts
+# in that role, as its answer closes one only then; the digest, needs.get and
+# owed.list go by the one rule.
+fail sqlite question_acting_role ./internal/digest TestQuestionsByActingRole
+fail postgres question_acting_role ./internal/digest TestQuestionsByActingRole
+
+# BAT-53: a question an agent asked its own role is in none of its digest,
+# needs.get and owed.list.
+fail sqlite own_question ./internal/digest TestSessionStartQuestions
+fail postgres own_question ./internal/digest TestSessionStartQuestions

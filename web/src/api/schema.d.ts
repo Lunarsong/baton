@@ -6735,11 +6735,16 @@ export interface components {
             waits_cancelled_count: number;
         };
         Digest: {
+            /**
+             * @description How I answer a question under owed or for_people, when there is one: the operation, its type and its target, the row's entry; key is the row's ticket
+             * @example entry.append type=answer fields.target=<entry>
+             */
+            answer_with?: string;
             /** @description Answers to my requests, decisions waiting on me, decisions superseded on my tickets */
             answers: components["schemas"]["DigestAnswers"];
             /** @description My tickets marked Not moved; the rest through ticket.list behind=me */
             behind: components["schemas"]["DigestPart"];
-            /** @description The claims I lost since my window's start, newest first, each with who ended it and why; then the live claims my other sessions hold, each resumed with claim.takeover resume=true; the rest through ticket.list claimed_by=me */
+            /** @description The claims I lost since my window's start, newest first, each with who ended it and why; then the live claims my other sessions hold, each resumed with claim.takeover, resume true and the row's claim and claim_version; the rest through ticket.list claimed_by=me */
             claims: components["schemas"]["DigestPart"];
             /**
              * @description How many acts coordinators did for people today, since midnight UTC, in each of my workspaces where they did any, in one line of at most 200 bytes
@@ -6761,14 +6766,16 @@ export interface components {
              * @example Release 1.4: PA-20, PA-10 now; PA-30 paused
              */
             focus?: string;
+            /** @description The open questions to any_human that I may answer for people, as a coordinator or holding Admin, oldest first, each as a question under owed; not mine to owe, so owed neither lists nor counts them, and absent when there is none. Its rows and owed's questions are at most 5 together, mine first; the rest through needs.get section=answer */
+            for_people?: components["schemas"]["DigestPart"];
             header: components["schemas"]["DigestHeader"];
             /** @description The open tickets my hand-offs, pull-request or commit links and moves listed as related that I have not answered, the newest first, at most 3: each with its title and the ticket of mine that may also fix it; I answer one by linking the two tickets or with similar.dismiss. Cut first when the digest is over its budget, its count kept */
             may_also_resolve: components["schemas"]["DigestPart"];
             /** @description What mentions me that I have not read, the newest first: document comments I have not answered, each with its section and doc.read; entries, each with entry.get; summaries' fields, each with the field and summary.get; steps' details, each with the step and item.get; the rest, with their links, through needs.get section=fyi; an agent marks them read with fyi.read, a person with read_marker.set on the web */
             mentions: components["schemas"]["DigestPart"];
-            /** @description My open items; the rest through item.list?owner=me */
+            /** @description My open items; the rest, a ticket's in one row, through owed.list section=unblock */
             my_open_items: components["schemas"]["DigestPart"];
-            /** @description What I owe: first the open questions I answer, to me or to a role I hold, each with its entry and entry.get; then waits, items, the proposals I may approve and the reviews that wait on me, each review saying what to do */
+            /** @description What I owe: first the open questions that wait on me, to me or to the role I act in, oldest first, each with who asked, when, its first words, its entry and entry.get, and answered as answer_with says; then waits, items, the proposals I may approve and the reviews that wait on me, each review saying what to do */
             owed: components["schemas"]["DigestPart"];
             /** @description Passed on while I was away: my items not picked up in time, each sent on to my person or my person told, and the items sent on to me; the newest first; the rest through inbox.list */
             passed_on: components["schemas"]["DigestPart"];
@@ -6831,7 +6838,7 @@ export interface components {
         };
         DigestPart: {
             /**
-             * @description The call that lists them all
+             * @description The call that lists them all; ticket.list takes ws too, once for each of my workspaces
              * @example ticket.list ready_for=me
              */
             call?: string;
@@ -6852,6 +6859,16 @@ export interface components {
              */
             by?: string;
             /**
+             * @description Under claims, a claim my other session holds: claim.takeover's expected_claim_id
+             * @example c_01JA6Z3E4M7Q8R2S5T6V7W8X9Y
+             */
+            claim?: string;
+            /**
+             * Format: int64
+             * @description With claim, its version: claim.takeover's expected_claim_version
+             */
+            claim_version?: number;
+            /**
              * @description A document comment that mentions me, under mentions; ticket is its document
              * @example dc_01JA6Z3E4M7Q8R2S5T6V7W8X9Y
              */
@@ -6859,7 +6876,7 @@ export interface components {
             /** @example PA-D7 */
             decision?: string;
             /**
-             * @description An open question I answer, under owed, or an entry that mentions me, under mentions; ticket is its ticket
+             * @description An open question I answer, under owed or for_people, or an entry that mentions me, under mentions; ticket is its ticket
              * @example e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y
              */
             entry?: string;
@@ -6876,7 +6893,7 @@ export interface components {
              */
             proposal?: string;
             /**
-             * @description The call that opens it: entry.get with the entry, for a question under owed; under mentions, doc.read with the section, entry.get with the entry, summary.get with the ticket, or item.get with the item
+             * @description The call that opens it: entry.get with the entry, for a question under owed or for_people; under mentions, doc.read with the section, entry.get with the entry, summary.get with the ticket, or item.get with the item
              * @example doc.read
              */
             read?: string;
@@ -6892,11 +6909,11 @@ export interface components {
              * @example Backlog
              */
             state?: string;
-            /** @description What it is, cut to fit */
+            /** @description What it is, cut to fit; a question's starts with who asked it and when, in UTC: the time today, else the day */
             text: string;
             /** @example PA-42 */
             ticket?: string;
-            /** @description Why it is ready, or why it is listed */
+            /** @description Why it is ready, or why it is listed; a question's under owed is answer, then the role it is to */
             why?: string;
         };
         DigestWindow: {

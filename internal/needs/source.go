@@ -49,7 +49,8 @@ func (source) OwedByMe(ctx context.Context, q store.Queryer, ws int64, viewer co
 	if err := q.QueryRowContext(ctx, "SELECT key FROM workspace WHERE id = ?", ws).Scan(&key); err != nil {
 		return nil, err
 	}
-	p := api.Party{Kind: "actor", Actor: viewer.ID, Handle: viewer.Handle, Human: viewer.Kind == core.KindHuman, Workspaces: []int64{ws}}
+	p := api.Party{Kind: "actor", Actor: viewer.ID, Handle: viewer.Handle, Human: viewer.Kind == core.KindHuman, Workspaces: []int64{ws},
+		Acting: entry.ActingRoles(&viewer)}
 	// A ticket's rows never fall due away, so the time is not read: an
 	// enrolment request or a proposal names no ticket.
 	rows, err := owedRows(ctx, q, p, api.OwedDirBy, 0)

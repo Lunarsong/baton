@@ -20,3 +20,10 @@ fail postgres digest_questions ./internal/digest TestDigestOwesQuestions
 # workspaces, ahead of another workspace's waits.
 fail sqlite digest_questions ./internal/digest TestDigestQuestionsFirst
 fail postgres digest_questions ./internal/digest TestDigestQuestionsFirst
+
+# BAT-53: a coordinator's digest lists the questions to any person that it
+# may answer for people, as its needs.get does, apart from what it owes.
+fail sqlite digest_questions_for_people ./internal/digest TestSessionStartQuestions
+fail postgres digest_questions_for_people ./internal/digest TestSessionStartQuestions
+# How a question is answered stays while the digest fits with it.
+fail none digest_fit ./internal/digest TestFitAnswerWith

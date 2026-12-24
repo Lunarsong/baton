@@ -1,0 +1,37 @@
+package api
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"strings"
+)
+
+// AnswerCommand is the command that sends body as the answer to the open
+// question target on the ticket key; tag ends its idempotency key. With no
+// body, for the reader to write, the server refuses the command as it
+// stands (422 required_fields_missing).
+func AnswerCommand(key, target, body, tag string) string {
+	return fmt.Sprintf("baton call entry.append key=%s --body '%s'", key, QuotedJSON(map[string]any{"type": EntryAnswer,
+		"fields": map[string]any{"target": target}, "body": body, "idempotency_key": key + ":answer:" + target + tag}))
+}
+
+// QuotedJSON is v as one line of JSON to send in single quotes: an
+// apostrophe goes as \u0027, which JSON reads as one and no shell quote
+// ends at.
+func QuotedJSON(v any) string {
+	var b bytes.Buffer
+	enc := json.NewEncoder(&b)
+	enc.SetEscapeHTML(false)
+	_ = enc.Encode(v)
+	return strings.ReplaceAll(strings.TrimSpace(b.String()), "'", `\u0027`)
+}
+
+// ResumeCommand is the command by which an agent's session takes on, at
+// version, the live claim on the ticket key that another session of its
+// own connection holds.
+func ResumeCommand(key, claim string, version int64) string {
+	return fmt.Sprintf("baton call claim.takeover key=%s --body '%s'", key, QuotedJSON(map[string]any{"expected_claim_id": claim,
+		"expected_claim_version": version, "resume": true, "reason": "Resumed by my next session.",
+		"idempotency_key": fmt.Sprintf("%s:resume:%s:%d", key, claim, version)}))
+}

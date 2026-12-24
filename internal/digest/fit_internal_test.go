@@ -64,6 +64,8 @@ func digestFitAt(t *testing.T, long string) {
 			Superseded: part(rows(50, dec), CallSuperseded)}
 		d.Behind, d.Owed = part(rows(50, tk), CallBehind), part(rows(50, tk), CallOwed)
 		d.MyOpenItems, d.ReadyForMe = part(rows(50, item), CallItems), part(rows(50, ready), CallReady)
+		q := api.DigestRow{Ticket: "WORKSPACEA-999999999", Entry: "e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y", Read: "entry.get", Text: long, Why: api.SectionAnswer}
+		d.ForPeople, d.AnswerWith = peoplePart(rows(50, q), 0), AnswerWith
 		also := api.DigestRow{Ticket: "WORKSPACEA-999999999", Text: long, Why: similar.MayAlsoFix("WORKSPACEA-999999999")}
 		d.MayAlsoResolve = part(rows(MayAlsoRows, also), "")
 		d.MayAlsoResolve.Count = 50
@@ -101,6 +103,9 @@ func digestFitAt(t *testing.T, long string) {
 	if len(d.Answers.Answered.Rows) != PartRows {
 		t.Errorf("the first part keeps %d rows; the cut runs from the end", len(d.Answers.Answered.Rows))
 	}
+	if d.ForPeople.Count != 50 || d.ForPeople.Call != CallForPeople {
+		t.Errorf("for_people keeps count %d, call %q; want 50 and its call", d.ForPeople.Count, d.ForPeople.Call)
+	}
 	if len(d.MayAlsoResolve.Rows) != 0 || d.MayAlsoResolve.Count != 50 {
 		t.Errorf("may_also_resolve keeps %d rows, count %d; want none, cut first, and 50", len(d.MayAlsoResolve.Rows), d.MayAlsoResolve.Count)
 	}
@@ -109,6 +114,7 @@ func digestFitAt(t *testing.T, long string) {
 		&floor.Owed, &floor.MyOpenItems, &floor.ReadyForMe} {
 		p.Rows = p.Rows[:1]
 	}
+	floor.ForPeople.Rows, floor.AnswerWith = []api.DigestRow{}, ""
 	floor.MayAlsoResolve.Rows = []api.DigestRow{}
 	fb, _ := canon.Marshal(floor)
 	t.Logf("at the limits: %d bytes after the cut; the floor %d bytes; the 5 ready rows with their count and call %d bytes",
