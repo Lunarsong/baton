@@ -526,8 +526,9 @@ export function ImageViewer({ pictures, index, setName, title, detail, note, ins
           </div>
         </div>
 
-        {/* The arrows stay focusable at either end (aria-disabled, not disabled), so
-            focus never drops to the page and the arrow keys keep working. */}
+        {/* The arrows, and a phone's Previous and Next, stay focusable at either end
+            (aria-disabled, not disabled), so focus never drops to the page and the
+            arrow keys keep working. */}
         {!phone && n > 1 && (
           <>
             <button type="button" className={cx(v.arrow, v.prev)} aria-label={prevAria} aria-disabled={at === 0 || undefined} onClick={() => at > 0 && go(at - 1)} data-testid="viewer-prev">
@@ -560,7 +561,7 @@ export function ImageViewer({ pictures, index, setName, title, detail, note, ins
         {phone && (
           <div ref={foot} className={v.pfoot} data-testid="viewer-foot">
             {grounds}
-            <button type="button" className={v.bt} onClick={() => go(at - 1)} disabled={at === 0} aria-label={prevAria}>
+            <button type="button" className={v.bt} onClick={() => go(at - 1)} aria-disabled={at === 0 || undefined} aria-label={prevAria}>
               ‹ Previous
             </button>
             {onCompare && n > 1 ? (
@@ -570,7 +571,7 @@ export function ImageViewer({ pictures, index, setName, title, detail, note, ins
             ) : (
               <span />
             )}
-            <button type="button" className={v.bt} onClick={() => go(at + 1)} disabled={at >= n - 1} aria-label={nextAria}>
+            <button type="button" className={v.bt} onClick={() => go(at + 1)} aria-disabled={at >= n - 1 || undefined} aria-label={nextAria}>
               <span className={v.nextName}>{nextSet ?? (nx ? nx.caption || nx.alt || 'Next' : 'Next')}</span> ›
             </button>
           </div>

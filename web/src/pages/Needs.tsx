@@ -86,6 +86,15 @@ const WHAT: Partial<Record<SectionName, string>> = {
   fyi: 'News about your work since you last looked. Not counted.',
 }
 
+/** Gives a section its head's height as drawn (--head-h), which its rows keep clear of on a phone. */
+function headHeight(head: HTMLElement | null) {
+  const sec = head?.parentElement
+  if (!sec || typeof ResizeObserver === 'undefined') return
+  const ro = new ResizeObserver(() => sec.style.setProperty('--head-h', `${head.offsetHeight}px`))
+  ro.observe(head)
+  return () => ro.disconnect()
+}
+
 const checkId = (r: CheckRow) => `${r.source}:${r.id}`
 
 /** Every row id a read holds, by section. */
@@ -743,7 +752,7 @@ function SectionView({
   const emptied = here.length < rows.length && count === 0 && asked.length === 0 && !sec.others && !askedLine && !error
   return (
     <section hidden={emptied || undefined} className={cx(s.sec, quiet && s.quietSec)} aria-labelledby={`${id}-name`} data-testid="needs-section" data-section={name} data-count={count}>
-      <div className={s.secHead}>
+      <div className={s.secHead} ref={headHeight}>
         <span className={s.mark}>{MARKS[name]}</span>
         <h2 className={s.h2} id={`${id}-name`} aria-label={`${SECTION_NAMES[name]}, ${count}`}>
           {SECTION_NAMES[name]}

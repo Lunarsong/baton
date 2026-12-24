@@ -253,7 +253,8 @@ test('A member at no arcs level has Arcs in the bar, as Board, and the page with
   await ctx.close()
 })
 
-test('Where the bar is short of room its links tighten before the switcher’s name is cut: at 1280 All workspaces reads whole (BAT-224) @desktop', async ({ leadPage: page }) => {
+test('Where the bar is short of room its links tighten before the switcher’s name is cut: at 1280 All workspaces reads whole (BAT-224) @desktop', async ({ leadPage: page, lead }) => {
+  want(await lead.web.call('POST', '/v1/workspaces', { key: 'QUARTERMAS', name: 'Quartermaster logistics', admin: 'lead' }), 201, 'workspace.create QUARTERMAS')
   await widest(page.context(), 'margaret-lane')
   // The workspace used last, whose links the bar holds.
   await page.goto('/w/PA/board')
@@ -267,5 +268,11 @@ test('Where the bar is short of room its links tighten before the switcher’s n
   await expect.poll(() => name.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
   // With room to spare the links keep theirs.
   await page.setViewportSize({ width: 1440, height: 800 })
+  await expect(page.getByRole('banner')).toHaveAttribute('data-fit', 'full')
+  // A name cut at the widest it ever gets is no lack of room.
+  await page.setViewportSize({ width: 1560, height: 800 })
+  await page.goto('/w/QUARTERMAS/board')
+  await expect(name).toHaveText('Quartermaster logistics')
+  await expect.poll(() => name.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeGreaterThan(0)
   await expect(page.getByRole('banner')).toHaveAttribute('data-fit', 'full')
 })

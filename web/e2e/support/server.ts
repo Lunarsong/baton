@@ -140,7 +140,7 @@ export async function startBaton(opts: StartOptions = {}): Promise<Baton> {
 }
 
 async function waitReady(url: string, exited: Promise<number | null>, out: () => string): Promise<void> {
-  const deadline = Date.now() + 20_000
+  const deadline = Date.now() + 60_000
   let gone = false
   void exited.then(() => (gone = true))
   while (Date.now() < deadline) {
@@ -153,5 +153,5 @@ async function waitReady(url: string, exited: Promise<number | null>, out: () =>
     }
     await new Promise((r) => setTimeout(r, 100))
   }
-  throw new Error(`baton serve was not ready within 20 s:\n${out()}`)
+  throw new Error(`baton serve was not ready within 60 s:\n${out()}`)
 }

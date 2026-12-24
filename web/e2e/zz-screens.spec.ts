@@ -172,11 +172,14 @@ for (const look of LOOKS) {
     await card(d3.key).getByTestId('mode-other').click()
     await card(d3.key).getByTestId('other-text').fill(LINT_TEXT)
     await shot('batch-filled', true)
+    // Held a minute, so a busy computer has the time for the picture and the change before it goes.
+    await page.evaluate(() => ((window as unknown as { __BATON_UNDO_MS__: number }).__BATON_UNDO_MS__ = 60_000))
     await page.getByTestId('batch-send-bar').getByTestId('send').click()
     await expect(page.getByTestId('sending')).toBeVisible()
     await shot('batch-sending')
     const v2 = (await (await lead.web.call('GET', `/v1/decisions/${d2.key}`)).body).decision.version
     want(await impl.session.call('PATCH', `/v1/decisions/${d2.key}`, { expected_version: v2, question: 'Show the gift card balance on receipts, the account page, or both, from next month?', idempotency_key: `scr:amend:${theme}` }), 200, 'amend')
+    await page.getByTestId('send-now').click()
     await expect(page.getByTestId('batch-summary')).toBeVisible({ timeout: 15_000 })
     await shot('batch-results')
     await shot('batch-results-full', true)
@@ -203,6 +206,7 @@ for (const look of LOOKS) {
     await c.getByTestId('mode-delegate').click()
     await shot('card-delegate')
     await c.getByTestId('mode-change').click()
+    await page.evaluate(() => ((window as unknown as { __BATON_UNDO_MS__: number }).__BATON_UNDO_MS__ = 60_000))
     await page.getByTestId('send').click()
     await expect(page.getByTestId('sending')).toBeVisible()
     await shot('card-sending')

@@ -137,6 +137,9 @@ test('Full screen opens the viewer over the window: fit, width with the map, dra
   else await viewer.getByTestId('viewer-next').click()
   await expect(viewer.getByTestId('viewer-image')).toHaveAttribute('src', new RegExp(faq))
   await expect(viewer.getByRole('button', { name: 'Fit to the screen' })).toHaveAttribute('aria-pressed', 'true')
+  // At the last picture the focus stays in the viewer, once drawn, so the arrow keys still work.
+  await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))))
+  expect(await viewer.evaluate((d) => d.contains(document.activeElement))).toBe(true)
   await page.keyboard.press('ArrowLeft')
   await expect(viewer.getByTestId('viewer-image')).toHaveAttribute('src', new RegExp(tall))
 

@@ -217,10 +217,29 @@ test('in Building, Send back to shaping… is on the project’s line, above the
   if (page.viewportSize()!.width < 700) {
     expect(back.y).toBeGreaterThanOrEqual(line.y + line.height)
     expect(back.width).toBeCloseTo(brief.width, 0)
+    // The longest name a workflow may give the state takes a second line, not the page's width.
+    await page.setViewportSize({ width: 320, height: 844 })
+    const long = await page.getByTestId('arc-send-back').evaluate((e) => {
+      const words = Array.from(e.childNodes).filter((n) => n.nodeType === Node.TEXT_NODE)
+      words.forEach((n, i) => (n.textContent = i ? '' : 'Send back to being shaped again with design, research…'))
+      const d = document.documentElement
+      return { words: words.length, tall: (e as HTMLElement).offsetHeight, sideways: d.scrollWidth - d.clientWidth }
+    })
+    expect(long.words).toBeGreaterThan(0)
+    expect(long.sideways).toBe(0)
+    await page.setViewportSize({ width: 390, height: 844 })
   } else {
     expect(back.x).toBeGreaterThanOrEqual(line.x + line.width)
     // One row: its middle is the line's.
     expect(Math.abs(back.y + back.height / 2 - (line.y + line.height / 2))).toBeLessThanOrEqual(2)
+    // Still one row with its longest first word, before the page has heard from the server.
+    const before = await page.getByTestId('arc-live').evaluate((el) => {
+      const p = el.parentElement!
+      const h = p.offsetHeight
+      el.lastChild!.textContent = 'Connecting…'
+      return [h, p.offsetHeight]
+    })
+    expect(before[1]).toBe(before[0])
   }
   // Nothing alone between the call and How it is going.
   const call = await box(page.getByTestId('arc-decision'))

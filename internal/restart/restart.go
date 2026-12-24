@@ -130,30 +130,44 @@ func Restarted(ctx context.Context, e *core.Engine, st *store.Store, start int64
 	return errors.Join(errs...)
 }
 
-// BusyTries is how many times a start runs server.restart in a workspace
-// while it answers busy: a busy computer makes a start slow, not fail.
+// BusyTries is how many times a start runs server.restart in a workspace,
+// and a stop server.stop, while it answers busy: a busy computer makes them
+// slow, not fail.
 const BusyTries = 8
 
 var guardStartWaits = guard.Declare("start_waits_busy",
 	"a start whose server.restart runs over the write time-out fails, and the server does not start")
 
+var guardStopWaits = guard.Declare("stop_waits_busy",
+	"a stop whose server.stop runs over the write time-out records no server.stopped")
+
 // restarted runs server.restart in workspace ws, again while it answers
-// busy, which changed nothing. A start waits for it rather than going on
-// without it: the claims live before the stop would expire. The server
-// serves nothing until then, so each wait is logged.
+// busy. A start waits for it rather than going on without it: the claims
+// live before the stop would expire. The server serves nothing until then,
+// so each wait is logged.
 func restarted(ctx context.Context, e *core.Engine, ws string, start int64, log *slog.Logger) error {
+	return whileBusy(ctx, e, "server.restart", &api.ServerRestartIn{WS: ws, Start: start}, func(try int, detail string) bool {
+		log.Warn("the start waits: the database is busy", "workspace", ws, "try", try, "of", BusyTries, "detail", detail)
+		return !guardStartWaits.Off()
+	})
+}
+
+// whileBusy runs one of the server's own commands, again while it answers
+// busy, which changed nothing: BusyTries times at most, and while ctx
+// lasts and again, told of each busy answer, agrees.
+func whileBusy(ctx context.Context, e *core.Engine, op string, in any, again func(try int, detail string) bool) error {
 	for try := 1; ; try++ {
-		_, err := e.ExecuteAs(ctx, "server.restart", core.System(""), &api.ServerRestartIn{WS: ws, Start: start})
+		_, err := e.ExecuteAs(ctx, op, core.System(""), in)
 		p := problem.As(err)
-		if p == nil || p.Code != problem.CodeBusy || try == BusyTries || ctx.Err() != nil || guardStartWaits.Off() {
+		if p == nil || p.Code != problem.CodeBusy || try == BusyTries || ctx.Err() != nil || !again(try, p.Detail) {
 			return err
 		}
-		log.Warn("the start waits: the database is busy", "workspace", ws, "try", try, "of", BusyTries, "detail", p.Detail)
 	}
 }
 
 // Stopped runs server.stop in each workspace with live claims, once the
-// requests in flight have finished (A4's Restarts).
+// requests in flight have finished (A4's Restarts), again while the
+// database is busy.
 func Stopped(ctx context.Context, e *core.Engine, st *store.Store) error {
 	if guardStopped.Off() {
 		return nil
@@ -164,7 +178,7 @@ func Stopped(ctx context.Context, e *core.Engine, st *store.Store) error {
 	}
 	var errs []error
 	for _, ws := range list {
-		if _, err := e.ExecuteAs(ctx, "server.stop", core.System(""), &api.ServerStopIn{WS: ws}); err != nil {
+		if err := whileBusy(ctx, e, "server.stop", &api.ServerStopIn{WS: ws}, func(int, string) bool { return !guardStopWaits.Off() }); err != nil {
 			errs = append(errs, fmt.Errorf("server.stop in %s: %w", ws, err))
 		}
 	}

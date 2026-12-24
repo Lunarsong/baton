@@ -11,10 +11,12 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"time"
 
 	"baton/internal/api"
 	"baton/internal/check"
 	"baton/internal/client"
+	"baton/internal/problem"
 )
 
 const (
@@ -266,14 +268,21 @@ func (s *soak) checkArcs(ctx context.Context, q queryer) []error {
 }
 
 // boardCards is ws's board.get cards' keys as lead reads them, signing in
-// again once when the session has ended.
+// again once when the session has ended. A busy answer, a loaded host's,
+// says nothing of the board: it is asked again for some seconds.
 func (s *soak) boardCards(ctx context.Context, ws string) ([]string, error) {
-	for again := false; ; again = true {
+	for again, busy := false, 0; ; {
 		res, err := s.arcs.board.c.Call(ctx, "board.get", map[string]string{"ws": ws}, nil)
 		if err != nil {
 			return nil, err
 		}
+		if res.Problem != nil && res.Problem.Code == problem.CodeBusy && busy < 10 {
+			busy++
+			time.Sleep(250 * time.Millisecond)
+			continue
+		}
 		if res.Status == http.StatusUnauthorized && !again {
+			again = true
 			s.arcs.board = s.login(leadHandle, s.arcs.password)
 			continue
 		}
