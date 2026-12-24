@@ -61,18 +61,50 @@ export function freePort(): Promise<number> {
   })
 }
 
-let dbCounter = 0
-
-/** A fresh database in the cluster BATON_TEST_PG_URL names, and its URL. */
-async function freshDatabase(): Promise<string> {
-  const base = process.env.BATON_TEST_PG_URL!
-  const name = `e2e_${process.pid}_${Date.now().toString(36)}_${dbCounter++}`
+/** Runs one statement in the cluster BATON_TEST_PG_URL names. */
+async function inCluster(sql: string): Promise<void> {
   const psql = process.env.PG_BIN ? join(process.env.PG_BIN, 'psql') : 'psql'
-  await run(psql, ['-q', base, '-c', `CREATE DATABASE "${name}"`])
+  await run(psql, ['-q', process.env.BATON_TEST_PG_URL!, '-c', sql])
+}
+
+/** The URL of the cluster's database name. */
+function databaseURL(name: string): string {
   // The URL's host may be empty (a socket directory in ?host=), which URL rejects.
-  const m = base.match(/^([a-z]+:\/\/[^/?]*)(?:\/[^?]*)?(\?.*)?$/)
+  const m = process.env.BATON_TEST_PG_URL!.match(/^([a-z]+:\/\/[^/?]*)(?:\/[^?]*)?(\?.*)?$/)
   if (!m) throw new Error('BATON_TEST_PG_URL is not a postgres:// URL')
   return `${m[1]}/${name}${m[2] ?? ''}`
+}
+
+/**
+ * A migrated database for the tests' servers to start on copies of, which
+ * takes a third of the time a start on an empty one does. The global setup
+ * makes it, and names it in BATON_E2E_TEMPLATE; what this returns drops it.
+ */
+export async function makeTemplate(): Promise<() => Promise<void>> {
+  const name = `e2e_template_${process.pid}_${Date.now().toString(36)}`
+  const dir = mkdtempSync(join(tmpdir(), 'baton-e2e-'))
+  await inCluster(`CREATE DATABASE "${name}"`)
+  const drop = () => inCluster(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`)
+  try {
+    await run(binary(), ['migrate', '--data', dir, '--database-url', databaseURL(name)], { env: { ...process.env, BATON_DATABASE_URL: '' } })
+  } catch (e) {
+    await drop()
+    throw e
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+  process.env.BATON_E2E_TEMPLATE = name
+  return drop
+}
+
+let dbCounter = 0
+
+/** A fresh database, its URL, and what drops it. */
+async function freshDatabase(): Promise<{ url: string; drop: () => Promise<void> }> {
+  const name = `e2e_${process.pid}_${Date.now().toString(36)}_${dbCounter++}`
+  const template = process.env.BATON_E2E_TEMPLATE
+  await inCluster(`CREATE DATABASE "${name}"${template ? ` TEMPLATE "${template}"` : ''}`)
+  return { url: databaseURL(name), drop: () => inCluster(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`) }
 }
 
 export async function startBaton(opts: StartOptions = {}): Promise<Baton> {
@@ -89,7 +121,8 @@ export async function startBaton(opts: StartOptions = {}): Promise<Baton> {
   if (opts.demo) args.push('--demo')
   if (!opts.defaultRates) args.push('--write-rate', RATE_MAX, '--request-rate', RATE_MAX)
   if (mode === 'proxy') args.push('--dev-origin', `http://127.0.0.1:${proxyPort}`)
-  const databaseUrl = eng === 'postgres' ? await freshDatabase() : undefined
+  const database = eng === 'postgres' ? await freshDatabase() : undefined
+  const databaseUrl = database?.url
   if (databaseUrl) args.push('--database-url', databaseUrl)
 
   let output = ''
@@ -111,6 +144,7 @@ export async function startBaton(opts: StartOptions = {}): Promise<Baton> {
     await waitReady(apiUrl, exited, () => output)
   } catch (e) {
     await stopChild()
+    await database?.drop()
     rmSync(dataDir, { recursive: true, force: true })
     throw e
   }
@@ -134,6 +168,7 @@ export async function startBaton(opts: StartOptions = {}): Promise<Baton> {
     async stop() {
       await proxy?.close()
       await stopChild()
+      await database?.drop()
       rmSync(dataDir, { recursive: true, force: true })
     },
   }
