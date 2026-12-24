@@ -352,6 +352,10 @@ func createHandler() core.Write[api.TicketCreateIn, target, api.TicketCreateOut]
 				}
 				out.Waits = tr.Waits
 			}
+			// Created into a review state: whom its review waits on hears of it.
+			if err := addressReview(c, t.sp, r.Type, r.ID, r.State, seq); err != nil {
+				return nil, err
+			}
 			return out, nil
 		},
 	}

@@ -142,6 +142,13 @@ func Remap(c *core.Cmd, from, to workflow.State, cfgVersion int64) ([]api.Remapp
 		if err := oneRow(res, err, key); err != nil {
 			return nil, fmt.Errorf("remapping %s: %w", key, err)
 		}
+		// A remap from a review state to another keeps the review going on;
+		// into one from elsewhere, it asks for a review as a move does.
+		if from.Category != workflow.CategoryReview && !guardRemapEvents.Off() {
+			if err := addressReview(c, sp, r.Type, r.ID, to.Name, seq); err != nil {
+				return nil, err
+			}
+		}
 		out = append(out, api.Remapped{Ticket: key, From: from.Name, To: to.Name, Version: next, FieldsMissing: pl.FieldsMissing,
 			WaitsAdded: added, WaitsCancelled: cancelled, OverWIP: pl.OverWIP})
 	}

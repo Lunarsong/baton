@@ -251,6 +251,20 @@ func (c *Cmd) Emit(in EventIn) (int64, error) {
 	return seq, nil
 }
 
+// Address adds parties to the audience of the event at seq, one this
+// command emitted in its workspace, for a writer that knows whom the event
+// concerns only once the command has written what follows it. A party the
+// event names already is kept once.
+func (c *Cmd) Address(seq int64, parties []string) error {
+	if c.w == nil {
+		return errors.New("Address outside a write")
+	}
+	if c.first == 0 || seq < c.first {
+		return fmt.Errorf("%s: Address of event %d, which this command did not emit", c.Spec.Name, seq)
+	}
+	return c.w.addParties(c.WS, seq, "", parties)
+}
+
 // RequireHuman refuses with 403 human_only unless the actor is a human in a
 // web session, the only credential that passes the human-only floor (I14).
 // rule says what is human-only ("Moving PA-7 to wont-fix"). roles, when

@@ -559,6 +559,10 @@ func transitionWith(settled *int64, related bool) core.Write[api.TicketTransitio
 					}
 				}
 			}
+			// The members a review now waits on hear of the move (BAT-240).
+			if err := addressReview(c, t.sp, r.Type, r.ID, b.To, seq); err != nil {
+				return nil, err
+			}
 			// After the fit: warnings are sent outside the budget. An arc's
 			// move into plan review warns on its plan (R408).
 			if r.Type == t.sp.forType("").ArcType() && IntoPlanReview(t.sp.forType(r.Type), b.To) {

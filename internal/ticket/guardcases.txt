@@ -573,3 +573,6 @@ fail postgres approve_by_review_independent ./internal/ticket TestApproveByRevie
 # An agent that worked an earlier round, or the first round before a reject and another's rework, is not independent.
 fail sqlite approve_by_review_independent ./internal/ticket TestApproveByReviewEarlierWorker
 fail postgres approve_by_review_independent ./internal/ticket TestApproveByReviewEarlierWorker
+# A move into review is addressed to those whose needs.get then lists it.
+fail sqlite review_addressed ./internal/ticket TestReviewWakes
+fail postgres review_addressed ./internal/ticket TestReviewWakes

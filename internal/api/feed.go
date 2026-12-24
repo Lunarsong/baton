@@ -20,7 +20,8 @@ type EventReadIn struct {
 	// event.
 	// AddressedTo=me keeps the events addressed to the caller: tickets
 	// assigned to it, questions and decisions addressed to it or its role,
-	// entries that mention it, waits it owes or that are owed to it, and
+	// entries that mention it, tickets whose review waits on it, waits it owes
+	// or that are owed to it, and
 	// items it or its role owns.
 	// An event's audience only narrows what the caller may read; it never
 	// grants a read.
@@ -62,7 +63,7 @@ type Event struct {
 	// only; proposal.get reads the rest (R253).
 	Data any `json:"data,omitempty" doc:"The event's payload (full=true); a decision answer's, record's or default's always, verbatim; a proposal's: its key, operation, state and proposer only (proposal.get reads the rest)"`
 	// Why says, with addressed_to=me, why the event concerns the caller.
-	Why string `json:"why,omitempty" doc:"With addressed_to=me, why the event concerns the caller: a question to you, an answer (to your question), a mention, an assignment, passed to you (an item an agent did not pick up in time, sent on to you, its person), not picked up (your item, or one you asked, that its agent did not pick up in time), your claim on a ticket lapsed (with where the ticket is and what to do); else your ticket, a decision, a wait, an item or a proposal" example:"a mention"`
+	Why string `json:"why,omitempty" doc:"With addressed_to=me, why the event concerns the caller: a question to you, an answer (to your question), a mention, an assignment, a review for you (a ticket that entered review and waits on you), passed to you (an item an agent did not pick up in time, sent on to you, its person), not picked up (your item, or one you asked, that its agent did not pick up in time), your claim on a ticket lapsed (with where the ticket is and what to do); else your ticket, a decision, a wait, an item or a proposal" example:"a mention"`
 }
 
 // event.list
@@ -85,7 +86,8 @@ type EventListIn struct {
 	// event.
 	// AddressedTo=me keeps the events addressed to the caller: tickets
 	// assigned to it, questions and decisions addressed to it or its role,
-	// entries that mention it, waits it owes or that are owed to it, and
+	// entries that mention it, tickets whose review waits on it, waits it owes
+	// or that are owed to it, and
 	// items it or its role owns.
 	// An event's audience only narrows what the caller may read; it never
 	// grants a read.

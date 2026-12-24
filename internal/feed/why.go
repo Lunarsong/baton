@@ -26,9 +26,10 @@ var whyWords = map[string]string{
 // parties in the event's workspace are parties) concerns it, in a word or
 // a short phrase that baton wait prints: a question addressed to it or one
 // of its parties, an answer to its question, a mention of it, its
-// assignment to a ticket, an item passed to it or not picked up in time;
-// else what the event is about. It reads the
-// recorded payload, and an answer's question for its asker.
+// assignment to a ticket, a ticket that enters review and waits on it, an
+// item passed to it or not picked up in time; else what the event is
+// about. It reads the recorded payload, an answer's question for its
+// asker, and a moved ticket's assignees and claims.
 func why(ctx context.Context, db store.Queryer, ws int64, me *core.Actor, parties []string, r row) (string, error) {
 	if me == nil {
 		return "", nil
@@ -80,6 +81,20 @@ func why(ctx context.Context, db store.Queryer, ws int64, me *core.Actor, partie
 		}
 		if mine(p.Assignees) || mine(p.Set.Assignees) && !mine(p.Was.Assignees) {
 			return "an assignment", nil
+		}
+	case "ticket.transitioned", "ticket.state_remapped":
+		// A move names its ticket's assignees, its holder, and those the
+		// review it asks for waits on (BAT-240): the caller is one of the
+		// last when it is neither of the others.
+		var own int
+		err := db.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM ticket_assignee WHERE workspace_id = ? AND ticket_id = ? AND actor_id = ?)
+			+ (SELECT COUNT(*) FROM claim WHERE workspace_id = ? AND ticket_id = ? AND actor_id = ? AND taken_at <= ? AND (ended_at IS NULL OR ended_at >= ?))`,
+			ws, r.objectID, me.ID, ws, r.objectID, me.ID, r.at, r.at).Scan(&own)
+		if err != nil {
+			return "", err
+		}
+		if own == 0 {
+			return "a review for you", nil
 		}
 	case "claim.expired":
 		// The caller's own claim lapsed with no renewal (BAT-247).
