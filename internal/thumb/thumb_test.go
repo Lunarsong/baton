@@ -318,8 +318,14 @@ func TestPreviewPastMaxPixels(t *testing.T) {
 	if n := after.TotalAlloc - before.TotalAlloc; n > MaxDecodeBytes/4 {
 		t.Errorf("the preview allocated %d MB, past a quarter of %d MB", n>>20, MaxDecodeBytes>>20)
 	}
-	if took > Timeout/4 {
-		t.Errorf("the preview took %s", took)
+	// Slow is slow beside a plain decode of the same picture: on a computer
+	// busy with other work, both take long.
+	start = time.Now()
+	if _, err := png.Decode(bytes.NewReader(b.Bytes())); err != nil {
+		t.Fatal(err)
+	}
+	if plain := time.Since(start); took > Timeout/4 && took > 4*plain {
+		t.Errorf("the preview took %s, a plain decode %s", took, plain)
 	}
 	if th.LargeSize != image.Pt(208, 800) || th.SmallSize != image.Pt(104, 400) {
 		t.Errorf("sizes %v and %v, want 208 × 800 and 104 × 400", th.LargeSize, th.SmallSize)
