@@ -47,7 +47,8 @@ type waitFake struct {
 	calls  []waitCall
 	head   int64
 	epoch  string
-	review int // needs.get's counts.review, which the owed hint reads (R358)
+	review int  // needs.get's counts.review, which the owed hint reads (R358)
+	since  bool // needs.get takes since, as an older server's does not
 	answer func(w http.ResponseWriter, r *http.Request, n int) bool
 }
 
@@ -62,8 +63,15 @@ func newWaitFake(t *testing.T) *waitFake {
 func (f *waitFake) serve(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path == "/v1/needs" { // the owed hint's read, not an event call
 		f.mu.Lock()
-		review := f.review
+		review, since := f.review, f.since
 		f.mu.Unlock()
+		if r.URL.Query().Has("since") && !since {
+			w.Header().Set("Content-Type", "application/problem+json")
+			w.WriteHeader(http.StatusBadRequest)
+			_ = json.NewEncoder(w).Encode(map[string]any{"status": 400, "code": "validation_failed", "field": "since",
+				"detail": "The request does not match the operation's schema: since: unknown query parameter."})
+			return
+		}
 		switch review { // -1: the read fails; -2: a busy server left Review unread
 		case -1:
 			writeWaitJSON(w, http.StatusInternalServerError, map[string]any{"title": "Internal Server Error"})
@@ -454,18 +462,22 @@ func TestWaitFirstRun(t *testing.T) {
 	}
 }
 
-// TestWaitOwedHint (R358): a first run with no saved cursor, and a run
-// whose server's epoch changed, say where to read what the agent already
-// owes: needs.get when that includes a review, which owed.list never
-// lists, and owed.list otherwise.
+// TestWaitOwedHint (R358; BAT-240): a first run with no saved cursor, and a
+// run whose server's epoch changed, say where to read what the agent already
+// owes: baton needs; on a server whose needs.get has no since, needs.get
+// when that includes a review, which owed.list never lists, and owed.list
+// otherwise.
 func TestWaitOwedHint(t *testing.T) {
-	for _, review := range []int{0, 2, -1, -2} { // -1, -2: the counts can't say (waitFake.serve)
-		want, not := "baton call owed.list dir=by party=me", "needs.get"
+	for _, review := range []int{0, 2, -1, -2, 1} { // -1, -2: the counts can't say (waitFake.serve); 1: a server with since
+		want, not := "baton call owed.list dir=by party=me", "needs"
 		if review != 0 {
 			want, not = "baton call needs.get", "owed.list"
 		}
 		f := newWaitFake(t)
-		f.review = review
+		f.review, f.since = review, review == 1
+		if f.since {
+			want, not = "with baton needs", "baton call"
+		}
 		cfg := waitConfig(t, f.URL, "bt_s_fake", "")
 		r := run(t, "--config-dir", cfg, "wait", "--timeout", "2s")
 		if !strings.Contains(r.stderr, "no saved cursor") || !strings.Contains(r.stderr, want) || strings.Contains(r.stderr, not) {

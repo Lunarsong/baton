@@ -205,9 +205,8 @@ proposal.
 It keeps a cursor for each kind of wait in the configuration directory, so a
 wait started again reports at once what happened while none ran. With no
 saved cursor, it starts at each workspace's head and says so on standard
-error. Read what you already owe first: baton call needs.get when that
-includes a review, which owed.list never lists; else baton call owed.list
-dir=by party=me. The note says which.
+error. Read what you already owe first with baton needs; the note says so,
+or names the call that lists it on a server older than that command.
 --decision and --ticket first read their object, so nothing done before
 the wait began is missed: a decision no longer open reports its last change
 at once (its answer, with the words); a ticket whose last change someone
@@ -604,14 +603,24 @@ func (w *waiter) firstFrom(ctx context.Context) (after, note string) {
 	return "", ""
 }
 
-// owedHint names where to read what the agent already owes (R358):
-// needs.get when that includes a review, which owed.list never lists, as
-// needs.get's counts say, and when they can't say (the read failed, or left
-// Review unread); owed.list only when they count no review.
+// owedHint names where to read what the agent already owes: baton needs,
+// when the server's needs.get takes since. An older server's refuses it:
+// there it is needs.get when what is owed includes a review, which
+// owed.list never lists (R358), as needs.get's counts say, and when they
+// can't say (the read failed, or left Review unread); owed.list only when
+// they count no review.
 func (w *waiter) owedHint(ctx context.Context) string {
 	cctx, cancel := context.WithTimeout(ctx, requestTimeout)
 	defer cancel()
-	res, err := w.c.Do(cctx, client.Request{Method: http.MethodGet, Path: "/v1/needs", Query: url.Values{"fields": {"counts"}}})
+	counts := func(q url.Values) (*client.Response, error) {
+		q.Set("fields", "counts")
+		return w.c.Do(cctx, client.Request{Method: http.MethodGet, Path: "/v1/needs", Query: q})
+	}
+	res, err := counts(url.Values{"since": {api.SinceSession}})
+	if err != nil || !takesNoSince(res) {
+		return "baton needs"
+	}
+	res, err = counts(url.Values{})
 	var out api.NeedsGetOut
 	if err == nil && res.OK() && json.Unmarshal(res.Body, &out) == nil && out.Counts.Review == 0 && !slices.Contains(out.Unread, api.SectionReview) {
 		return "baton call owed.list dir=by party=me"
