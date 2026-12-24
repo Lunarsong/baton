@@ -23,9 +23,8 @@ import (
 // itself, or in a workspace the agent is no member of. A coordinator's, and
 // one's of an agent that holds Admin, names the questions to any person
 // under for_people, which owed neither lists nor counts. The questions are
-// those needs.get's Answer lists for the same agent, less its own to its
-// role, each once, also when a ticket waits on one. Guards:
-// digest_questions_for_people, digest_own_question.
+// those needs.get's Answer lists for the same agent, each once, also when a
+// ticket waits on one. Guards: digest_questions_for_people, own_question.
 func TestSessionStartQuestions(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := apitest.New(t, engine)
@@ -159,7 +158,7 @@ func TestSessionStartQuestions(t *testing.T) {
 			var answer []string
 			for _, s := range needs.Sections {
 				for _, r := range s.Rows {
-					if s.Section == api.SectionAnswer && (c.agent != impl || r.Object != ownToRole) {
+					if s.Section == api.SectionAnswer {
 						answer = append(answer, r.Object)
 					}
 				}
@@ -172,6 +171,14 @@ func TestSessionStartQuestions(t *testing.T) {
 			slices.Sort(answer)
 			if !slices.Equal(named, answer) {
 				t.Errorf("%s: the digest's questions are %q; needs.get's Answer lists %q", c.agent.Handle, named, answer)
+			}
+			// owed.list lists its own alone: none for people, none it asked.
+			var list api.OwedListOut
+			c.agent.Call("owed.list", apitest.P{"section": api.SectionAnswer}, nil).WantStatus(t, http.StatusOK).JSON(t, &list)
+			for _, r := range list.Rows {
+				if in[r.Object] != "owed" {
+					t.Errorf("%s: owed.list lists %s, which the digest has under %q", c.agent.Handle, r.Object, in[r.Object])
+				}
 			}
 		}
 	})

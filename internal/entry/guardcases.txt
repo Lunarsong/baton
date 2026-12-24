@@ -245,3 +245,8 @@ fail postgres flow_checks ./internal/entry TestFlowSkips
 # owed.list go by the one rule.
 fail sqlite question_acting_role ./internal/digest TestQuestionsByActingRole
 fail postgres question_acting_role ./internal/digest TestQuestionsByActingRole
+
+# BAT-53: a question an agent asked its own role is in none of its digest,
+# needs.get and owed.list.
+fail sqlite own_question ./internal/digest TestSessionStartQuestions
+fail postgres own_question ./internal/digest TestSessionStartQuestions

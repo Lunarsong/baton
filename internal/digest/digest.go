@@ -113,8 +113,6 @@ var (
 		"the digest lists no open question the agent answers, to it or to the role it acts in, so an agent that reads only its digest never sees one (BAT-228)")
 	guardDigestForPeople = guard.Declare("digest_questions_for_people",
 		"a coordinator's digest lists no question to any person that it answers for people, though its needs.get does (BAT-53)")
-	guardDigestOwnQuestion = guard.Declare("digest_own_question",
-		"an agent's digest says that it owes the answer to a question it asked its own role itself (BAT-53)")
 	guardDigestClaimsLine = guard.Declare("digest_claims_line",
 		"the digest's header has no claims line: an agent is not told how many claims it holds against its limits (ruling 18)")
 )
@@ -414,7 +412,7 @@ func Read(ctx context.Context, q store.Queryer, s identity.SessionRef, since map
 				return nil, fmt.Errorf("digest questions: %w", err)
 			}
 			for _, x := range questions {
-				if x.Author == a.ID && !guardDigestOwnQuestion.Off() || x.ForPeople && guardDigestForPeople.Off() {
+				if x.ForPeople && guardDigestForPeople.Off() {
 					continue
 				}
 				asked = append(asked, x)

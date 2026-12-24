@@ -22,6 +22,9 @@ var guardAskedReply = guard.Declare("asked_reply",
 var guardQuestionActingRole = guard.Declare("question_acting_role",
 	"an agent is told that a question to a role it holds waits on its session, which acts in another and whose answer leaves it open (BAT-53)")
 
+var guardOwnQuestion = guard.Declare("own_question",
+	"an agent is told that it owes the answer to a question it asked its own role itself (BAT-53)")
+
 var guardAskedOpenReply = guard.Declare("asked_open_reply",
 	"an open You asked question shows no reply, so its asker cannot accept one")
 
@@ -74,7 +77,8 @@ func ActingRoles(a *core.Actor) map[int64]string {
 // holder of its role, or any human other than the asker; of the roles an
 // agent holds, its session answers for the one it acts in, as answerCloses
 // has it: authority goes by the acting role, so the role shown is the role
-// used (docs/phase-1/design.md, section 6). One with no
+// used (docs/phase-1/design.md, section 6); and none an agent asked waits
+// on itself. One with no
 // addressee goes to the ticket's person assignees other than the asker,
 // and with none, to the asking agent's responsible human, or, when a person
 // asked, to any human other than the asker (ruling 29).
@@ -149,7 +153,7 @@ func Answering(ctx context.Context, q store.Queryer, p api.Party) (map[string]bo
 // it.
 type Waiting struct {
 	ID, Ticket string
-	Author, By string // the asker, by id and by handle
+	By         string // the asker's handle
 	Addressee  string
 	Body       string
 	At         int64
@@ -185,7 +189,7 @@ func WaitingOn(ctx context.Context, q store.Queryer, ws int64, a *core.Actor, cf
 		if !mine && !(coordinates && forPeople(x, a)) {
 			continue
 		}
-		out = append(out, Waiting{ID: x.id, Ticket: x.ticketKey, Author: x.author, By: x.authorHandle, Addressee: x.addressee, Body: x.body,
+		out = append(out, Waiting{ID: x.id, Ticket: x.ticketKey, By: x.authorHandle, Addressee: x.addressee, Body: x.body,
 			At: x.createdAt, ForPeople: !mine})
 	}
 	return out, nil
@@ -203,6 +207,12 @@ func answers(x openQuestion, p api.Party, me questionParty) bool {
 		return true
 	}
 	human := me.kind == core.KindHuman
+	// What an agent asked waits on whoever else holds the role it asked,
+	// never on itself, by the digest, needs.get, owed.list and the board
+	// alike.
+	if !human && x.author == me.id && !guardOwnQuestion.Off() {
+		return false
+	}
 	switch {
 	case x.addressee == "":
 		var people []string
