@@ -21,3 +21,5 @@ fail postgres clock_jumped ./internal/restart TestClockJumped
 # rather than fail or go on with the claims live before the stop expired.
 fail sqlite start_waits_busy ./internal/restart TestStartWaitsWhileBusy
 fail postgres start_waits_busy ./internal/restart TestStartWaitsWhileBusy
+fail sqlite stop_waits_busy ./internal/restart TestStopWaitsWhileBusy
+fail postgres stop_waits_busy ./internal/restart TestStopWaitsWhileBusy

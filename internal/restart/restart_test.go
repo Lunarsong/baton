@@ -169,3 +169,32 @@ func TestStartWaitsWhileBusy(t *testing.T) {
 		w.Check(t)
 	})
 }
+
+// A stop on a busy computer: server.stop runs over the write time-out and
+// changes nothing, and is run again, so the stop is recorded. Guard
+// stop_waits_busy.
+func TestStopWaitsWhileBusy(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		var left atomic.Int64
+		w := apitest.New(t, engine, apitest.WithHooks(&core.Hooks{WriteTimeout: func(op string) time.Duration {
+			if op == "server.stop" && left.Add(-1) >= 0 {
+				return time.Nanosecond
+			}
+			return 0
+		}}))
+		a := w.Agent("impl-1", "host-1", "implementer")
+		var created api.TicketCreateOut
+		w.Lead().Call("ticket.create", apitest.P{"ws": apitest.PA}, map[string]any{"idempotency_key": "busy-1",
+			"title": "A ticket held over a slow stop", "summary": map[string]any{"goal": "A ticket to claim."}}).
+			WantStatus(t, http.StatusCreated).JSON(t, &created)
+		a.Call("claim.take", apitest.P{"key": created.Ticket.Key}, map[string]any{"ttl_s": 300}).WantSuccess(t)
+		left.Store(3)
+		if err := restart.Stopped(context.Background(), w.App.Deps.Core, w.Store()); err != nil {
+			t.Fatalf("a stop that was busy three times: %v", err)
+		}
+		if got := events(t, w, apitest.PA, restart.EventStopped); len(got) != 1 || got[0]["live"] != float64(1) {
+			t.Fatalf("server.stopped in PA: %v; want one, with live 1", got)
+		}
+		w.Check(t)
+	})
+}
