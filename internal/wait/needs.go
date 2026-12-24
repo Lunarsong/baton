@@ -494,7 +494,7 @@ func NewsOf(typ, payload, kind, target, condition, name string) News {
 	on, n := "", News{}
 	switch kind {
 	case KindQuestion:
-		on = "your question"
+		on = "a question"
 	case KindApproval:
 		on = "approval in " + target
 	default:

@@ -259,7 +259,7 @@ func (n *newsRead) mark(rows []api.OwedRow, checks ...[]api.CheckRow) {
 // ownAudience keeps, of the events addressed to the caller, those on its
 // own things: the audience names too whoever holds or is assigned the
 // ticket.
-const ownAudience = ` AND (e.type IN ('decision.answered', 'decision.defaulted', 'decision.overridden', 'decision.superseded', 'decision.moot', 'ratification.stood')
+const ownAudience = ` AND (e.type IN ('decision.answered', 'decision.defaulted', 'decision.superseded', 'decision.moot', 'decision.withdrawn', 'decision.reclassified', 'ratification.stood')
 		AND EXISTS (SELECT 1 FROM decision d WHERE d.workspace_id = e.workspace_id AND d.id = e.object_id AND d.raised_by = ?)
 	OR e.type IN ('wait.satisfied', 'wait.closed', 'wait.cancelled')
 		AND EXISTS (SELECT 1 FROM wait w WHERE w.workspace_id = e.workspace_id AND w.id = e.object_id AND w.owed_to = ?)
@@ -268,28 +268,31 @@ const ownAudience = ` AND (e.type IN ('decision.answered', 'decision.defaulted',
 			WHERE x.workspace_id = e.workspace_id AND x.id = e.object_id AND x.type = 'answer' AND y.type = 'question' AND y.author_id = ?))`
 
 // anyAudience is ownAudience with needs_news_own off.
-const anyAudience = ` AND e.type IN ('decision.answered', 'decision.defaulted', 'decision.overridden', 'decision.superseded', 'decision.moot', 'ratification.stood',
+const anyAudience = ` AND e.type IN ('decision.answered', 'decision.defaulted', 'decision.superseded', 'decision.moot', 'decision.withdrawn', 'decision.reclassified', 'ratification.stood',
 	'wait.satisfied', 'wait.closed', 'wait.cancelled') AND ? <> '' AND ? <> '' AND ? <> ''`
 
 // newsQuery reads a workspace's news: the time of the event at the cursor;
 // then the first rows after it, up to the head the read saw, with how many
 // there are; each with what its words name. The events addressed to the
-// caller are found by event_audience's key and the losses of its claims,
-// which address no one, by event_type; a loss is the claim's own, or for a
-// takeover the one it replaced. The caller's own acts are left out, but a
-// lapse is no one's act, whichever command found it.
+// caller are found by event_audience's key: CROSS JOIN keeps SQLite, which
+// has no statistics, from walking the workspace's every event after the
+// cursor instead. The losses of its claims, which address no one, are found
+// by event_type; a loss is the claim's own, or for a takeover the one it
+// replaced. The caller's own acts are left out, its releases among them, so
+// a release here is a move or a close by someone else that ended the claim;
+// but a lapse is no one's act, whichever command found it.
 func newsQuery(audience string) string {
 	return `SELECT COALESCE((SELECT c.at FROM event c WHERE c.workspace_id = ? AND c.seq = ?), 0), COALESCE(n.total, 0),
 	COALESCE(e.seq, 0), COALESCE(e.at, 0), COALESCE(e.type, ''), COALESCE(e.actor, ''), COALESCE(e.payload, ''), COALESCE(e.redacted, 0), COALESCE(e.object_id, ''),
 	COALESCE(d.number, 0), COALESCE(d.question, ''), COALESCE(d.options, ''), COALESCE(t.number, 0),
 	COALESCE(w.kind, ''), COALESCE(w.target, ''), COALESCE(w.condition, ''), COALESCE(wt.number, 0), COALESCE(wd.number, 0), COALESCE(wa.handle, '')
 	FROM (SELECT 1 AS one) o LEFT JOIN (SELECT m.workspace_id, m.seq, COUNT(*) OVER () AS total FROM (
-		SELECT a.workspace_id, a.seq FROM event_audience a JOIN event e ON e.workspace_id = a.workspace_id AND e.seq = a.seq
-			WHERE a.workspace_id = ? AND a.party = ? AND a.seq > ? AND a.seq <= ? AND e.actor_id <> ?` + audience + `
+		SELECT a.workspace_id, a.seq FROM event_audience a CROSS JOIN event e
+			WHERE e.workspace_id = a.workspace_id AND e.seq = a.seq AND a.workspace_id = ? AND a.party = ? AND a.seq > ? AND a.seq <= ? AND e.actor_id <> ?` + audience + `
 		UNION ALL
 		SELECT e.workspace_id, e.seq FROM event e JOIN claim c ON c.workspace_id = e.workspace_id AND c.id = e.object_id
 			LEFT JOIN claim p ON p.workspace_id = c.workspace_id AND p.id = c.replaces
-			WHERE e.workspace_id = ? AND e.type IN ('claim.taken_over', 'claim.broken', 'claim.expired') AND e.seq > ? AND e.seq <= ?
+			WHERE e.workspace_id = ? AND e.type IN ('claim.taken_over', 'claim.broken', 'claim.expired', 'claim.released') AND e.seq > ? AND e.seq <= ?
 			AND CASE WHEN e.type = 'claim.taken_over' THEN p.actor_id ELSE c.actor_id END = ? AND (e.actor_id <> ? OR e.type = 'claim.expired')
 		) m ORDER BY m.seq LIMIT ?) n ON 1 = 1
 	LEFT JOIN event e ON e.workspace_id = n.workspace_id AND e.seq = n.seq
@@ -347,9 +350,12 @@ func (s *newsSpace) row(e *newsEvent) api.CheckRow {
 	r := api.CheckRow{ID: fmt.Sprintf("e%d.%d", s.id, e.seq), At: e.at, Workspace: s.key, Object: e.object, Read: "ticket.get"}
 	var by struct {
 		Handle string `json:"handle"`
+		Kind   string `json:"kind"`
 	}
 	_ = json.Unmarshal([]byte(e.actor), &by)
-	r.Actor = by.Handle
+	if by.Kind != core.KindSystem {
+		r.Actor = by.Handle
+	}
 	if e.ticket > 0 {
 		r.Ticket = fmt.Sprintf("%s-%d", s.key, e.ticket)
 	}
@@ -357,7 +363,7 @@ func (s *newsSpace) row(e *newsEvent) api.CheckRow {
 	case e.decision > 0:
 		n := decision.NewsOf(e.typ, e.payload, e.options)
 		r.Object, r.Read, r.What = fmt.Sprintf("%s-D%d", s.key, e.decision), "decision.get", e.question
-		r.Source, r.Option, r.Answer, r.Target, r.Truncated = n.Source, n.Option, n.Answer, n.By, n.Truncated
+		r.Source, r.Option, r.Answer, r.Target, r.Reason, r.Truncated = n.Source, n.Option, n.Answer, n.By, n.Reason, n.Truncated
 	case e.kind != "":
 		name := e.onActor
 		if e.onTicket > 0 {
@@ -370,10 +376,16 @@ func (s *newsSpace) row(e *newsEvent) api.CheckRow {
 	case strings.HasPrefix(e.typ, "claim."):
 		r.Source, r.Code = api.NewsClaimLost, strings.TrimPrefix(e.typ, "claim.")
 		var pl struct {
-			Reason string `json:"reason"`
+			Reason  string `json:"reason"`
+			MovedTo string `json:"moved_to"`
 		}
 		_ = json.Unmarshal([]byte(e.payload), &pl)
 		switch r.Code {
+		case "released":
+			r.Code, r.What = "closed", "your claim ended: the ticket was closed"
+			if pl.MovedTo != "" {
+				r.Code, r.What = "moved", "your claim ended: the ticket was moved to "+pl.MovedTo
+			}
 		case "taken_over":
 			r.What = "your claim was taken over"
 		case "broken":
@@ -392,7 +404,7 @@ func (s *newsSpace) row(e *newsEvent) api.CheckRow {
 		r.Source, r.Read, r.What = api.NewsQuestionAnswered, "entry.get", mdref.OwnWordsFirst(pl.Body)
 	}
 	if e.redacted != 0 {
-		r.What, r.Option, r.Answer, r.Target, r.Truncated = "", "", "", "", false
+		r.What, r.Option, r.Answer, r.Target, r.Reason, r.Truncated = "", "", "", "", "", false
 	}
 	return r
 }

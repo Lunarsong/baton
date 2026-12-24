@@ -3070,14 +3070,14 @@
         "additionalProperties": false,
         "properties": {
           "actor": {
-            "description": "The agent concerned, who answered or acted (none on a lapsed claim), or who wrote a reply or a mention, by handle; for steps_without_tickets in a person's Check, the agent that planned or holds the arc, or the person themselves",
+            "description": "The agent concerned, who answered or acted (none on a lapsed claim or for what the server did by itself, as a default), or who wrote a reply or a mention, by handle; for steps_without_tickets in a person's Check, the agent that planned or holds the arc, or the person themselves",
             "examples": [
               "impl-1"
             ],
             "type": "string"
           },
           "answer": {
-            "description": "For a decision's answer or default: the chosen option's label, or the answer's words, cut to 60 bytes, marked truncated; for delegated: whom to",
+            "description": "For a decision's answer or default: the chosen option's label, or the answer's words, cut to 60 bytes, marked truncated; for delegated: whom to; for reclassified: the kind it now has",
             "examples": [
               "Round per line"
             ],
@@ -3103,7 +3103,7 @@
             "type": "string"
           },
           "code": {
-            "description": "A refusal's code, how a claim was lost (expired, taken_over or broken), a Not moved ticket's newest reason, a stranded claim's end (session_ended, abandoned or connection_revoked), a stopped claim's stop (no_change), for merged what the agent did: merged or unmerged (a line of one agent's merges and unmerges has none), or for steps_without_tickets the part of the agent or person it names: planner (planned the arc) or holder (holds the arc, which another planned)",
+            "description": "A refusal's code, how a claim was lost (expired, taken_over, broken, or moved or closed when someone else moved its ticket out of work or closed it), a Not moved ticket's newest reason, a stranded claim's end (session_ended, abandoned or connection_revoked), a stopped claim's stop (no_change), for merged what the agent did: merged or unmerged (a line of one agent's merges and unmerges has none), or for steps_without_tickets the part of the agent or person it names: planner (planned the arc) or holder (holds the arc, which another planned)",
             "examples": [
               "human_only"
             ],
@@ -3187,7 +3187,7 @@
             "type": "string"
           },
           "reason": {
-            "description": "For claim_forced: the takeover's reason, cut to fit, marked truncated",
+            "description": "For claim_forced: the takeover's reason; for withdrawn: why; cut to fit, marked truncated",
             "examples": [
               "Needed for today's release."
             ],
@@ -3201,7 +3201,7 @@
             "type": "string"
           },
           "source": {
-            "description": "What the row is. News alone gives answered, delegated, ratified, question_answered, wait_closed, wait_cancelled and claim_lost, on the caller's own decision, question, wait or claim; claim_lapsing is the session's own claim in the last third of its lease, in Check on a read with since",
+            "description": "What the row is. News alone gives answered, delegated, ratified, withdrawn, reclassified, question_answered, wait_closed, wait_cancelled and claim_lost, on the caller's own decision, question, wait or claim; claim_lapsing is the session's own claim in the last third of its lease, in Check on a read with since",
             "enum": [
               "default_applied",
               "delegation_resolved",
@@ -3231,6 +3231,8 @@
               "answered",
               "delegated",
               "ratified",
+              "withdrawn",
+              "reclassified",
               "question_answered",
               "wait_closed",
               "wait_cancelled",
@@ -3270,7 +3272,7 @@
             "type": "string"
           },
           "target": {
-            "description": "For superseded in news: the decision that superseded it, by key; for a satisfied, closed or cancelled wait: what it waited on, as people name it (a ticket's or decision's key, a handle, role:\u003clabel\u003e or an external wait's reference), cut to 40 characters; for merged: the ticket the duplicate went into, or came out of in an unmerge, by key",
+            "description": "For superseded in news: the decision that superseded it, by key; for reclassified: the decision that takes its place, by key, none for one that was still open; for a satisfied, closed or cancelled wait: what it waited on, as people name it (a ticket's or decision's key, a handle, role:\u003clabel\u003e or an external wait's reference), cut to 40 characters; for merged: the ticket the duplicate went into, or came out of in an unmerge, by key",
             "examples": [
               "PA-5"
             ],
