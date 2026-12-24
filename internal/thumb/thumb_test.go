@@ -166,8 +166,8 @@ func TestThumbPool(t *testing.T) {
 	p := newPool(2, 50*time.Millisecond, slow)
 	src := Source{MediaType: "image/png", Width: 4, Height: 4}
 	for i := 0; i < 2; i++ {
-		if _, err := p.Make(context.Background(), bytes.NewReader(nil), src); !errors.Is(err, ErrNoPreview) {
-			t.Fatalf("a decode past the time-out: %v, want ErrNoPreview", err)
+		if _, err := p.Make(context.Background(), bytes.NewReader(nil), src); !errors.Is(err, ErrSlow) || errors.Is(err, ErrNoPreview) {
+			t.Fatalf("a decode past the time-out: %v, want ErrSlow", err)
 		}
 	}
 	if n, oldest := p.Running(); n != 2 || oldest < 50*time.Millisecond {

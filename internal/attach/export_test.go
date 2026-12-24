@@ -2,7 +2,10 @@ package attach
 
 import (
 	"context"
+	"io"
 	"time"
+
+	"baton/internal/thumb"
 )
 
 func contextWithTimeout(d time.Duration) (context.Context, context.CancelFunc) {
@@ -33,3 +36,19 @@ func GateHeld(ws int64, sha string, d time.Duration) bool {
 // ShareGate shares a hash's gate as an upload does, until the returned
 // leave.
 func ShareGate(ws int64, sha string) func() { return bytesGate.share(gateKey(ws, sha), time.Minute) }
+
+// SlowTries is how often a picture too slow to draw is tried again.
+const SlowTries = slowTries
+
+// SetSlowDraws makes a picture's drawing run past its time while slow says
+// so, and returns what restores it.
+func SetSlowDraws(slow func() bool) func() {
+	was := draw
+	draw = func(p *thumb.Pool, ctx context.Context, src io.Reader, s thumb.Source) (*thumb.Thumbs, error) {
+		if slow() {
+			return nil, thumb.ErrSlow
+		}
+		return was(p, ctx, src, s)
+	}
+	return func() { draw = was }
+}

@@ -60,7 +60,8 @@ type job struct {
 
 // runBlobJobs runs the jobs that are due: thumbnails two at a time, then
 // deletes. A job that fails is retried later, its wait doubling up to an
-// hour; a job never gives up.
+// hour; a job never gives up, but for a picture too slow to draw
+// (slowTries).
 func (s *service) runBlobJobs(ctx context.Context, d deps.Deps) error {
 	if s.store == nil {
 		return nil
@@ -105,7 +106,7 @@ func (s *service) runBlobJobs(ctx context.Context, d deps.Deps) error {
 		go func(j job) {
 			defer wg.Done()
 			defer func() { <-sem }()
-			run(j, func() error { return s.makeThumbnails(ctx, d, j.ws, j.sha) })
+			run(j, func() error { return s.makeThumbnails(ctx, d, j) })
 		}(j)
 	}
 	wg.Wait()
@@ -124,6 +125,8 @@ func (s *service) retry(ctx context.Context, d deps.Deps, j job, cause error) {
 	reason := "the store failed"
 	if errors.Is(cause, blobstore.ErrUnavailable) {
 		reason = "the store did not answer"
+	} else if errors.Is(cause, thumb.ErrSlow) {
+		reason = "the picture took too long to draw"
 	}
 	now := d.Clock.NowMs()
 	_ = bookkeep(ctx, d.Store, 0, func(ctx context.Context, tx *store.Tx) error {
@@ -187,10 +190,21 @@ type closerFunc func() error
 
 func (f closerFunc) Close() error { return f() }
 
+// slowTries is how often a picture whose drawing runs past its time is
+// tried again before it is said to have no preview: a computer busy for
+// some minutes delays a preview and does not lose it, and a picture made
+// to be slow takes a slot eleven times at most. The waits between, from
+// 1 s and doubling, come to 17 minutes.
+const slowTries = 10
+
+// draw makes a picture's thumbnails; the tests put a slow one in its place.
+var draw = (*thumb.Pool).Make
+
 // makeThumbnails makes a picture's two thumbnails and records them: ready,
 // or no_preview when no thumbnail can be made. It shares the bytes' gate
 // while it reads them, so a delete job waits.
-func (s *service) makeThumbnails(ctx context.Context, d deps.Deps, ws int64, sha string) error {
+func (s *service) makeThumbnails(ctx context.Context, d deps.Deps, j job) error {
+	ws, sha := j.ws, j.sha
 	leave := bytesGate.share(gateKey(ws, sha), currentSettings().lease)
 	defer leave()
 	b, err := loadBlob(ctx, d.Store.R, ws, sha)
@@ -221,11 +235,11 @@ func (s *service) makeThumbnails(ctx context.Context, d deps.Deps, ws int64, sha
 	state := api.AttachmentNoPreview
 	var made *thumb.Thumbs
 	if err == nil && info.Kind == decode.KindImage {
-		made, err = s.pool.Make(ctx, io.NewSectionReader(src, 0, srcSize), thumb.Source{MediaType: info.MediaType, Width: info.FirstWidth,
+		made, err = draw(s.pool, ctx, io.NewSectionReader(src, 0, srcSize), thumb.Source{MediaType: info.MediaType, Width: info.FirstWidth,
 			Height: info.FirstHeight, Orientation: info.Orientation})
 		if err == nil {
 			state = api.AttachmentReady
-		} else if !errors.Is(err, thumb.ErrNoPreview) {
+		} else if slow := errors.Is(err, thumb.ErrSlow); slow && j.attempts < slowTries || !slow && !errors.Is(err, thumb.ErrNoPreview) {
 			return err
 		}
 	}

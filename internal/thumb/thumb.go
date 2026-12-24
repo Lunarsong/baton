@@ -4,7 +4,7 @@
 // pixels on the long side, never larger than the picture. A PNG past 25
 // megapixels, a tall screenshot, is read row by row and reduced as it
 // streams (R473, rows.go), within the same memory. A slot is freed
-// only when its decode returns; a decode past 20 s answers ErrNoPreview at
+// only when its decode returns; a decode past 20 s answers ErrSlow at
 // once and keeps its slot until it returns, so no more than two decodes
 // ever run, each holding at most about 100 MB of pixels.
 //
@@ -63,9 +63,12 @@ func Previewable(mediaType string, w, h int) bool {
 }
 
 // ErrNoPreview is a picture no thumbnail is made of: past MaxPixels (a PNG past MaxStreamPixels), in a
-// form the decoders do not read, or a decode past the time-out. It is
-// never retried.
+// form the decoders do not read. It is never retried.
 var ErrNoPreview = errors.New("thumb: no preview")
+
+// ErrSlow is a decode past the time-out: a picture that takes long to
+// draw, or a computer busy with other work, where a later try may do.
+var ErrSlow = errors.New("thumb: the decode took too long")
 
 // The guards of the pool (slice 4 plan, section 4; ruling 14).
 var (
@@ -125,7 +128,7 @@ func (p *Pool) Running() (int, time.Duration) {
 
 // Make makes a picture's thumbnails from src, its bytes. It waits for a
 // slot while ctx allows; a picture past MaxPixels, or one the decoders do
-// not read, or a decode past the time-out, is ErrNoPreview.
+// not read, is ErrNoPreview, and a decode past the time-out ErrSlow.
 func (p *Pool) Make(ctx context.Context, src io.Reader, s Source) (*Thumbs, error) {
 	if !Previewable(s.MediaType, s.Width, s.Height) {
 		return nil, fmt.Errorf("%w: a first frame of %d × %d pixels", ErrNoPreview, s.Width, s.Height)
@@ -174,7 +177,7 @@ func (p *Pool) Make(ctx context.Context, src io.Reader, s Source) (*Thumbs, erro
 		if guardSlotOnReturn.Off() {
 			release()
 		}
-		return nil, fmt.Errorf("%w: the decode ran past %s", ErrNoPreview, p.timeout)
+		return nil, fmt.Errorf("%w: past %s", ErrSlow, p.timeout)
 	}
 }
 
