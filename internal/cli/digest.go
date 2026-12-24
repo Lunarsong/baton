@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"runtime"
 	"slices"
 	"strings"
 
@@ -95,12 +96,20 @@ func digestText(d *api.Digest, omitted bool) string {
 	digestPart(&b, acting, "Ready for you, best first", "nothing ready", d.ReadyForMe)
 	mentions, open := mentionsPart(d.Mentions)
 	digestPart(&b, acting, "Comments that mention you, newest first", "none", mentions, open...)
+	// PowerShell passes quotes to programs differently from version to
+	// version, so a body as printed may not arrive whole.
+	if digestOS == "windows" && strings.Contains(b.String(), " --body '") {
+		b.WriteString("\nIn PowerShell, save a command's JSON in a file and give it with --body-file FILE in place of --body and the JSON.\n")
+	}
 	b.WriteString("\nStay reachable: keep baton wait running in the background, and start it again after each event it returns, after it times out and after a restart.\n")
 	if d.Warning != "" {
 		fmt.Fprintf(&b, "\nClient: %s\n", d.Warning)
 	}
 	return b.String()
 }
+
+// digestOS is the system the digest is read on. Tests replace it.
+var digestOS = runtime.GOOS
 
 var guardDigestAnswer = guard.Declare("digest_answer_command",
 	"baton session start prints a question the agent answers, a claim it may resume and a part's rest without a command that runs (BAT-53)")

@@ -65,6 +65,15 @@ const CodeRequiredFieldsMissing = codeRequiredFieldsMissing
 // answer's budget.
 var DescribeSession = describeSession
 
+// SetDigestOS has the digest in words speak to an agent on system, until
+// the test ends.
+func SetDigestOS(t testing.TB, system string) {
+	t.Helper()
+	old := digestOS
+	digestOS = system
+	t.Cleanup(func() { digestOS = old })
+}
+
 // DigestText is digestText, for the test of the digest in words.
 var DigestText = digestText
 

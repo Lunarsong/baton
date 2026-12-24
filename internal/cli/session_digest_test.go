@@ -229,6 +229,34 @@ func TestDigestTextForPeople(t *testing.T) {
 	}
 }
 
+// TestDigestTextPowerShell: on Windows, a digest that prints a command with
+// a JSON body says once how to give it in PowerShell, which passes quotes
+// on differently from version to version; one that prints none, and one on
+// another system, says nothing of it.
+func TestDigestTextPowerShell(t *testing.T) {
+	const says = "\nIn PowerShell, save a command's JSON in a file and give it with --body-file FILE in place of --body and the JSON.\n"
+	q := api.DigestRow{Ticket: "PA-1", Entry: "e_1", Read: "entry.get", Text: "lead: Who takes this?", Why: "answer"}
+	c := api.DigestRow{Ticket: "PA-8", Text: "held by your session s_1", Why: digest.WhyResume, Claim: "c_1", ClaimVersion: 3}
+	w := api.DigestRow{Ticket: "PA-9", Text: "Answer rev-1", Why: "unblock"}
+	for _, x := range []struct {
+		name, system string
+		owed, claims []api.DigestRow
+		want         int
+	}{
+		{"two questions and a claim, on Windows", "windows", []api.DigestRow{q, q}, []api.DigestRow{c}, 1},
+		{"a claim, on Windows", "windows", nil, []api.DigestRow{c}, 1},
+		{"a wait, on Windows", "windows", []api.DigestRow{w}, nil, 0},
+		{"a question, on Linux", "linux", []api.DigestRow{q}, nil, 0},
+	} {
+		cli.SetDigestOS(t, x.system)
+		d := &api.Digest{Owed: api.DigestPart{Rows: x.owed, Count: len(x.owed), Call: "owed.list"},
+			Claims: api.DigestPart{Rows: x.claims, Count: len(x.claims), Call: "claim.list"}}
+		if got := cli.DigestText(d, false); strings.Count(got, says) != x.want || strings.Count(got, "PowerShell") != x.want {
+			t.Errorf("%s: the digest speaks of PowerShell %d times, want %d:\n%s", x.name, strings.Count(got, "PowerShell"), x.want, got)
+		}
+	}
+}
+
 // shellWords is line as a shell splits it: at spaces outside single quotes.
 func shellWords(line string) (words []string) {
 	in, word := false, ""
