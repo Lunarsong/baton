@@ -1,8 +1,10 @@
 package entry_test
 
 import (
+	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 
@@ -137,6 +139,20 @@ func TestQuestionsCloseWithTheTicket(t *testing.T) {
 			}
 			if n := answerCount(t, w.lead); n != 1 {
 				t.Errorf("round %d, lead's Answer count after the reopen: %d; want 1", round, n)
+			}
+			// Open again, a question wakes the one it is asked of, but not
+			// lead, who opened it.
+			for c, want := range map[*apitest.Client][]string{impl: {toImpl.ID}, w.lead: nil} {
+				var page api.EventReadOut
+				c.CallQuery("event.read", apitest.P{"ws": apitest.PA}, url.Values{"after": {fmt.Sprint(out.EventSeq)}, "addressed_to": {"me"},
+					"types": {"entry.state_set"}}, nil).WantStatus(t, http.StatusOK).JSON(t, &page)
+				var got []string
+				for _, e := range page.Events {
+					got = append(got, e.Object)
+				}
+				if !slices.Equal(got, want) {
+					t.Errorf("round %d, after the reopen the addressed read has the questions %v; want %v", round, got, want)
+				}
 			}
 		}
 		w.Check(t)

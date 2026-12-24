@@ -64,7 +64,8 @@ func why(ctx context.Context, db store.Queryer, ws int64, me *core.Actor, to add
 			return "a mention", nil
 		}
 	case "entry.state_set":
-		// The caller's question, marked answered with an entry written before.
+		// The caller's question, marked answered with an entry written
+		// before; or one asked of it, open again.
 		var p struct {
 			To string `json:"to"`
 		}
@@ -79,6 +80,19 @@ func why(ctx context.Context, db store.Queryer, ws int64, me *core.Actor, to add
 			}
 			if asker == me.ID {
 				return "an answer", nil
+			}
+		}
+		if p.To == api.EntryOpen {
+			var asked string
+			err := db.QueryRowContext(ctx, "SELECT COALESCE(addressee, '') FROM entry WHERE workspace_id = ? AND id = ? AND type = 'question'", ws, r.objectID).Scan(&asked)
+			if err != nil && !store.IsNoRows(err) {
+				return "", err
+			}
+			if asked != "" && (asked == me.Handle || slices.Contains(to.parties, asked)) {
+				return "a question to you", nil
+			}
+			if asked == core.AudienceAnyHuman && to.questions {
+				return "a question to any person, which you may answer", nil
 			}
 		}
 	case "ticket.created", "ticket.updated":

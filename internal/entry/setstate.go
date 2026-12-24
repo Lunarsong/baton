@@ -313,6 +313,12 @@ func setStateHandler() core.Write[api.EntrySetStateIn, setTarget, api.EntrySetSt
 			if b.State == api.EntryAnswered && e.Type == api.EntryQuestion && e.AuthorID != "" && e.AuthorID != c.Actor.ID && !guardMarkedAudience.Off() {
 				audience = []string{core.AudienceActor + e.AuthorID}
 			}
+			if b.State == api.EntryOpen {
+				var err error
+				if audience, err = reopenedAudience(c, e.Type, e.Addressee); err != nil {
+					return nil, err
+				}
+			}
 			seq, err := c.Emit(core.EventIn{Type: EventStateSet, ObjectType: ObjectType, ObjectID: e.ID, VersionAfter: next,
 				TicketIDs: []string{t.ref.ID}, Payload: pl, Audience: audience})
 			if err != nil {

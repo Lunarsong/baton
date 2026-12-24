@@ -3,10 +3,12 @@ package entry
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"baton/internal/api"
 	"baton/internal/core"
+	"baton/internal/guard"
 	"baton/internal/problem"
 	"baton/internal/store"
 	"baton/internal/wait"
@@ -131,6 +133,23 @@ func appendAudience(c *core.Cmd, typ string, t *appendTarget) ([]string, error) 
 		return []string{core.AudienceActor + t.target.AuthorID}, nil
 	}
 	return nil, nil
+}
+
+var guardReopenedAudience = guard.Declare("reopened_audience",
+	"a question open again tells the one it is asked of nothing: no wake, while its needs.get lists it")
+
+// reopenedAudience is whom an entry open again is told to: for a question
+// the one it is asked of, as when it was asked (appendAudience), but not
+// the one who opens it again.
+func reopenedAudience(c *core.Cmd, typ, addressee string) ([]string, error) {
+	if typ != api.EntryQuestion || addressee == "" || guardReopenedAudience.Off() {
+		return nil, nil
+	}
+	to, err := partyOf(c, addressee)
+	if err != nil || slices.Contains(to, core.AudienceActor+c.Actor.ID) {
+		return nil, err
+	}
+	return to, nil
 }
 
 // partyOf is an addressee as an audience names it: role:<label> and
