@@ -38,12 +38,16 @@ export const test = base.extend<Fixtures>({
   defaultRates: [false, { option: true }],
   cliDir: ['', { option: true }],
 
-  baton: async ({ demo, publicHost, defaultRates, cliDir }, use, testInfo) => {
-    const b = await startBaton({ demo, publicHost, defaultRates, cliDir })
-    await use(b)
-    if (testInfo.status !== testInfo.expectedStatus) await testInfo.attach('baton serve log', { body: b.log(), contentType: 'text/plain' })
-    await b.stop()
-  },
+  // Its own time to start and stop: on a busy computer a start can take most of a test's minute.
+  baton: [
+    async ({ demo, publicHost, defaultRates, cliDir }, use, testInfo) => {
+      const b = await startBaton({ demo, publicHost, defaultRates, cliDir })
+      await use(b)
+      if (testInfo.status !== testInfo.expectedStatus) await testInfo.attach('baton serve log', { body: b.log(), contentType: 'text/plain' })
+      await b.stop()
+    },
+    { timeout: 120_000 },
+  ],
 
   baseURL: async ({ baton }, use) => {
     await use(baton.url)
