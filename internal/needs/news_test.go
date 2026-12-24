@@ -275,6 +275,12 @@ func TestNewsPages(t *testing.T) {
 		if s := section(t, out, api.SectionNews); len(s.Checks) != 8 || s.More != 0 || s.Count != 25 || !strings.HasPrefix(out.NextSince, pa+",") {
 			t.Errorf("workspace=PB: %d rows, more %d of %d, next_since %s; want PB's 8, none more, 25, and PA where it was, %s", len(s.Checks), s.More, s.Count, out.NextSince, pa)
 		}
+		// One workspace fills the page alone: its place is its last row given.
+		one := news(t, w.impl, fmt.Sprintf("%s,PB:%d", pa, headSeq(t, w, apitest.PB)), "section", "news", "limit", "5")
+		rest := news(t, w.impl, one.NextSince, "section", "news")
+		if a, b := section(t, one, api.SectionNews), section(t, rest, api.SectionNews); len(a.Checks) != 5 || a.More != 12 || len(b.Checks) != 12 {
+			t.Errorf("PA's 17 rows alone: %d, more %d, then %d; want 5, 12 and 12", len(a.Checks), a.More, len(b.Checks))
+		}
 		// Fifty rows whose words fill them are more than 16 KB.
 		for i := 25; i < 50; i++ {
 			record(i)
@@ -463,6 +469,14 @@ func TestClaimNews(t *testing.T) {
 		out := news(t, w.impl, start)
 		wantTold(t, "lapsed", out, "claim_lost "+lapses)
 		wantTold(t, "lapsed, past the cursor", news(t, w.impl, out.NextSince))
+
+		// The agent's own next claim finds the lapse before the reaper does:
+		// a lapse is not its act, so it is told.
+		again, _ := take("Totals on the label")
+		start = here(t, w, apitest.PA)
+		w.Advance(16 * time.Minute)
+		w.impl.Call("claim.take", apitest.P{"key": again}, body{}).WantSuccess(t)
+		wantTold(t, "a lapse its own command found", news(t, w.impl, start), "claim_lost "+again)
 
 		taken, tc := take("Totals on the invoice")
 		broken, bc := take("Totals on the order")
