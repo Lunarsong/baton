@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 
 	"baton/internal/api"
@@ -17,6 +18,9 @@ import (
 
 var guardAskedReply = guard.Declare("asked_reply",
 	"an answer to the asker's question stays in You asked after the asker replied on its ticket")
+
+var guardQuestionActingRole = guard.Declare("question_acting_role",
+	"an agent is told that a question to a role it holds waits on its session, which acts in another and whose answer leaves it open (BAT-53)")
 
 var guardAskedOpenReply = guard.Declare("asked_open_reply",
 	"an open You asked question shows no reply, so its asker cannot accept one")
@@ -52,9 +56,25 @@ type questionParty struct {
 	member, disabled         bool
 }
 
+// ActingRoles is Party.Acting for actor a: the roles its session acts in
+// when it is an agent's session, nil for a person, who acts with every
+// role, and for a connection, which acts in none.
+func ActingRoles(a *core.Actor) map[int64]string {
+	if a.Kind == core.KindHuman || a.SessionID == "" || guardQuestionActingRole.Off() {
+		return nil
+	}
+	if a.Roles == nil {
+		return map[int64]string{}
+	}
+	return a.Roles
+}
+
 // Owed lists the open questions party p answers here (dir by), or the open
 // questions an actor asked (dir to). A question goes to its addressee, a
-// holder of its role, or any human other than the asker; one with no
+// holder of its role, or any human other than the asker; of the roles an
+// agent holds, its session answers for the one it acts in, as answerCloses
+// has it: authority goes by the acting role, so the role shown is the role
+// used (docs/phase-1/design.md, section 6). One with no
 // addressee goes to the ticket's person assignees other than the asker,
 // and with none, to the asking agent's responsible human, or, when a person
 // asked, to any human other than the asker (ruling 29).
@@ -146,7 +166,7 @@ func WaitingOn(ctx context.Context, q store.Queryer, ws int64, a *core.Actor, cf
 	if err != nil || len(list) == 0 {
 		return nil, err
 	}
-	p := api.Party{Kind: "actor", Actor: a.ID, Handle: a.Handle, Human: a.Kind == core.KindHuman}
+	p := api.Party{Kind: "actor", Actor: a.ID, Handle: a.Handle, Human: a.Kind == core.KindHuman, Acting: ActingRoles(a)}
 	me, err := partyIn(ctx, q, ws, p)
 	if err != nil {
 		return nil, err
@@ -217,7 +237,8 @@ func answers(x openQuestion, p api.Party, me questionParty) bool {
 	return x.addressee == me.handle
 }
 
-// partyIn reads actor p's membership of workspace ws.
+// partyIn reads actor p's membership of workspace ws, with the roles it
+// answers for there: those it holds, or of them the one its session acts in.
 func partyIn(ctx context.Context, q store.Queryer, ws int64, p api.Party) (questionParty, error) {
 	me := questionParty{id: p.Actor, handle: p.Handle, kind: core.KindAgent}
 	if p.Human {
@@ -238,6 +259,9 @@ func partyIn(ctx context.Context, q store.Queryer, ws int64, p api.Party) (quest
 		if err := json.Unmarshal([]byte(labels), &me.roles); err != nil {
 			return me, fmt.Errorf("membership role_labels: %w", err)
 		}
+	}
+	if p.Acting != nil {
+		me.roles = slices.DeleteFunc(me.roles, func(r string) bool { return r != p.Acting[ws] })
 	}
 	return me, nil
 }

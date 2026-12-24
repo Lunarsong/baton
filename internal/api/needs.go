@@ -91,6 +91,11 @@ type Party struct {
 	// Role is a role's label.
 	Role       string  `json:"role,omitempty" example:"reviewer"`
 	Workspaces []int64 `json:"-"`
+	// Acting is, for an agent read as its session, the role the session
+	// acts in in each workspace, by id: a question to another role the
+	// agent holds does not wait on it there. Nil when no session is read,
+	// where every role it holds counts.
+	Acting map[int64]string `json:"-"`
 }
 
 // OwedCursor is owed.list's keyset (slice 2c plan, section 2): the due

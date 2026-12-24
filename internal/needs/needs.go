@@ -187,7 +187,7 @@ func containsID(list []int64, id int64) bool {
 
 // partyOf is the caller as an owed party, over the workspaces given.
 func partyOf(a *core.Actor, spaces []space) api.Party {
-	p := api.Party{Kind: "actor", Actor: a.ID, Handle: a.Handle, Human: a.Kind == core.KindHuman}
+	p := api.Party{Kind: "actor", Actor: a.ID, Handle: a.Handle, Human: a.Kind == core.KindHuman, Acting: entry.ActingRoles(a)}
 	for _, s := range spaces {
 		p.Workspaces = append(p.Workspaces, s.id)
 	}
@@ -199,7 +199,7 @@ type Question = entry.Waiting
 
 // Questions is workspace ws's open questions that wait on actor a, oldest
 // first, as its needs.get's Answer lists them: those to its handle and to
-// each role it holds, each once, and those to any_human it answers for
+// the role its session acts in, each once, and those to any_human it answers for
 // people (entry.WaitingOn). The digest's owed part lists them (BAT-228,
 // BAT-53).
 func Questions(ctx context.Context, q store.Queryer, ws int64, a *core.Actor, cfg *workflow.Config) ([]Question, error) {
