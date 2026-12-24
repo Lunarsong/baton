@@ -3269,14 +3269,14 @@ export interface components {
         };
         ArcBlockedChild: {
             /**
-             * @description The decision it waits on, by key, when it waits on one: of several, an overdue one first, then the most urgent, then the oldest; one answered that waits to be ratified comes last
+             * @description The decision it waits on, by key, when that is the wait it shows: of several, one that is the caller's to answer first, by needs.get's rule for Decide (asked of them, of a role they hold, for an agent the role it acts in, or delegated to them; then, for a person, of any person); then an overdue one, then the most urgent, then the oldest; one answered that waits to be ratified comes last, unless the caller ratifies it, which counts as a wait they owe
              * @example PA-D3
              */
             decision?: string;
             /** @example PA-41 */
             key: string;
             /**
-             * @description Who owes its oldest open wait, cut to 40 characters: a handle, role:<label>, any_human or arcs_approvers (whom the question asks, for a question wait; who approves, for an approval wait); the ticket's key when it waits on a ticket, which holds no person; empty when it waits on a decision
+             * @description Who owes the wait it shows, cut to 40 characters: the oldest the caller owes, by needs.get's rules, even when someone else's decision, or one any person may answer, holds the ticket too, else, with no decision, the oldest; a handle, role:<label>, any_human or arcs_approvers (whom the question asks, for a question wait; who approves, for an approval wait); the ticket's key when it waits on a ticket, which holds no person; empty when it waits on a decision
              * @example role:reviewer
              */
             owed_by: string;
@@ -3379,11 +3379,11 @@ export interface components {
              * @description Children created after the plan's first approval and made from none of its items
              */
             added_after_plan?: number;
-            /** @description Blocked children, each with the decision it waits on or who owes its wait: at most 5, then blocked_count */
+            /** @description Blocked children, each with the decision it waits on or who owes its wait: at most 5, then blocked_count. In the order of the wait each shows: a decision that asks the caller by name or role; then another wait the caller owes that does, oldest first; then a decision any person may answer, for a person who may; then another wait any person may end; then a decision that waits on someone else; then the rest; by number at a tie */
             blocked?: components["schemas"]["ArcBlockedChild"][] | null;
             /**
              * Format: int64
-             * @description Blocked children past the first 5
+             * @description Blocked children past the 5 listed
              */
             blocked_count?: number;
             /**

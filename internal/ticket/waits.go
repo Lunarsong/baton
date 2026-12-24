@@ -150,7 +150,35 @@ type OwedSource interface {
 	// section it would act on it in (decide, ratify, approve, answer,
 	// unblock, or lean); a ticket the viewer owes nothing on is absent.
 	OwedByMe(ctx context.Context, q store.Queryer, ws int64, viewer core.Actor, ticketIDs []string) (map[string]OwedMark, error)
+	// Owes gives, by wait id, how each open wait named is viewer a's, by
+	// the rules needs.get lists its sections by, a kind at a time: the
+	// statements it makes do not grow with the waits. An agent's are those
+	// of the role it acts in. A wait a owes nothing on is absent; cfg is
+	// the workspace's config.
+	Owes(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Config, a *core.Actor, waits []OpenWait) (map[string]Owing, error)
 }
+
+// OpenWait is one open wait as Owes reads it: its id, its kind, its target
+// and the owed_by its row stores.
+type OpenWait struct {
+	ID, Kind, Target, OwedBy string
+}
+
+// Owing is how an open wait is a reader's, the most theirs last.
+type Owing int
+
+const (
+	// OwesNothing: it waits on someone else, or on their view alone.
+	OwesNothing Owing = iota
+	// OwesWait: any other wait they owe: a question, an approval, a
+	// ticket, actor, role or external wait, or an answer they ratify.
+	OwesWait
+	// OwesAsAnyone: a decision theirs to answer as anyone's who may.
+	OwesAsAnyone
+	// OwesByName: a decision theirs to answer, asked of them, of a role
+	// they hold, or delegated to them.
+	OwesByName
+)
 
 // OwedMark is what a viewer owes on a ticket: the first section they
 // would act on it in, and, when that is lean, the decision the lean is on

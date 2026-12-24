@@ -13,6 +13,7 @@ import (
 	"baton/internal/guard"
 	"baton/internal/registry"
 	"baton/internal/store"
+	"baton/internal/ticket"
 	"baton/internal/workflow"
 )
 
@@ -69,6 +70,8 @@ type member struct {
 	// arcs_approve.
 	Arcs        string
 	ArcsApprove bool
+	// Acting says Roles is the one role an agent acts in, not all it holds.
+	Acting bool
 }
 
 // acts reports whether a member can act on a wait: not disabled and not a
@@ -654,7 +657,8 @@ func uniq(list []string) []string {
 // Owing reads the party named, so a
 // role's holder owes its waits whoever holds it. What only a person can
 // give (HumanOnly: an approval wait, above all) no agent owes, whatever
-// role it holds (ruling 29).
+// role it holds (ruling 29). The actors named with a role are all who hold
+// it, so an agent judged by the role it acts in is not owed by them.
 func owes(n Named, m *member) bool {
 	if m == nil || !m.acts() || n.HumanOnly && m.Kind != core.KindHuman {
 		return false
@@ -681,7 +685,7 @@ func owes(n Named, m *member) bool {
 			}
 		}
 	}
-	return contains(n.By.Actors, m.Handle)
+	return contains(n.By.Actors, m.Handle) && !(m.Acting && strings.HasPrefix(n.By.Party, partyRole))
 }
 
 // owedByRole reports whether a wait is owed by the holders of role label.
@@ -714,18 +718,7 @@ func (source) TicketsOwed(ctx context.Context, q store.Queryer, ws int64, party 
 	label := ""
 	switch {
 	case party == "me":
-		for _, m := range mems {
-			if viewer != nil && m.ID == viewer.ID {
-				x := *m
-				if viewer.Kind != core.KindHuman {
-					x.Roles = nil
-					if r := viewer.Roles[ws]; r != "" {
-						x.Roles = []string{r}
-					}
-				}
-				who = &x
-			}
-		}
+		who = acting(mems, viewer, ws)
 	case strings.HasPrefix(party, "actor:"):
 		h := strings.TrimPrefix(party, "actor:")
 		for _, m := range mems {
@@ -743,6 +736,52 @@ func (source) TicketsOwed(ctx context.Context, q store.Queryer, ws int64, party 
 			if len(out) == 0 || out[len(out)-1] != w.TicketID {
 				out = append(out, w.TicketID)
 			}
+		}
+	}
+	return out, nil
+}
+
+// acting is the viewer as a member who owes with the roles it acts with in
+// workspace ws: an agent's acting role, a person's labels. It is nil for
+// one who is no member.
+func acting(mems []*member, viewer *core.Actor, ws int64) *member {
+	for _, m := range mems {
+		if viewer == nil || m.ID != viewer.ID {
+			continue
+		}
+		x := *m
+		if viewer.Kind != core.KindHuman {
+			x.Roles, x.Acting = nil, true
+			if r := viewer.Roles[ws]; r != "" {
+				x.Roles = []string{r}
+			}
+		}
+		return &x
+	}
+	return nil
+}
+
+// Owes reports, by id, which of the open waits named viewer a owes: those
+// Owed's dir by lists as its Approve and Unblock rows, less an approval it
+// is asked only to weigh in on. An agent owes by the role it acts in, as
+// in TicketsOwed. A decision or question wait is its own source's.
+func Owes(ctx context.Context, q store.Queryer, ws int64, a *core.Actor, waits []ticket.OpenWait) (map[string]bool, error) {
+	list := make([]Wait, len(waits))
+	for i, w := range waits {
+		list[i] = Wait{ID: w.ID, Kind: w.Kind, Target: w.Target, OwedBy: w.OwedBy}
+	}
+	named, err := resolve(ctx, q, ws, list)
+	if err != nil {
+		return nil, err
+	}
+	mems, err := loadMembers(ctx, q, ws)
+	if err != nil {
+		return nil, err
+	}
+	me, out := acting(mems, a, ws), map[string]bool{}
+	for _, w := range waits {
+		if owes(named[w.ID], me) {
+			out[w.ID] = true
 		}
 	}
 	return out, nil

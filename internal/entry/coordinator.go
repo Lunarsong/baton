@@ -35,7 +35,7 @@ func CoordinatorOwed(ctx context.Context, q store.Queryer, a *core.Actor, ws []i
 		if !core.MayActFor(a, w, cfg, workflow.PowerQuestions) || !core.Reaches(a, w, api.ScopeOf("entry.set_state")) || guardCoordQuestions.Off() {
 			continue
 		}
-		list, err := openQuestions(ctx, q, w)
+		list, err := openQuestions(ctx, q, w, nil)
 		if err != nil {
 			return nil, err
 		}

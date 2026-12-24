@@ -262,6 +262,15 @@ fail postgres arc_approval_on_person ./internal/ticket TestRollupApprovalWaitsOn
 # R469, BAT-212: a blocked child names its overdue, then most urgent, decision.
 fail sqlite rollup_urgent_decision ./internal/ticket TestRollupMostUrgentDecision
 fail postgres rollup_urgent_decision ./internal/ticket TestRollupMostUrgentDecision
+# BAT-259: of several, the reader's own; and of more than five blocked children, those with the most urgent.
+fail sqlite rollup_reader_decision ./internal/ticket TestRollupNamesTheReadersDecision
+fail postgres rollup_reader_decision ./internal/ticket TestRollupNamesTheReadersDecision
+fail sqlite rollup_by_name ./internal/ticket TestRollupNamesTheReadersDecision
+fail postgres rollup_by_name ./internal/ticket TestRollupNamesTheReadersDecision
+fail sqlite rollup_reader_waits ./internal/ticket TestRollupListsWhatTheReaderOwes
+fail postgres rollup_reader_waits ./internal/ticket TestRollupListsWhatTheReaderOwes
+fail sqlite rollup_urgent_tickets ./internal/ticket TestRollupMostUrgentTickets
+fail postgres rollup_urgent_tickets ./internal/ticket TestRollupMostUrgentTickets
 # R410: a person's since_seen on an arc.
 fail sqlite arc_since_seen ./internal/ticket TestArcSinceSeen
 fail postgres arc_since_seen ./internal/ticket TestArcSinceSeen

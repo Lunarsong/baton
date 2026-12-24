@@ -71,3 +71,19 @@ func PersonMayUndo(ctx context.Context, q store.Queryer, ws int64, a *core.Actor
 	}
 	return NewUndoer(a).May(ctx, q, ws, t, undo, to)
 }
+
+// ArcRollup is an arc's rollup as ticket.get gives it at now, its own
+// reads made through cq: the space and the arc are loaded through q, as
+// ticket.get loads them before it.
+func ArcRollup(ctx context.Context, q, cq store.Queryer, ws, now int64, a *core.Actor, key string) (*api.ArcRollup, error) {
+	sp, err := loadSpace(ctx, q, ws)
+	if err != nil {
+		return nil, err
+	}
+	r, err := loadByKey(ctx, q, ws, key)
+	if err != nil {
+		return nil, err
+	}
+	sp.withArc(r.Type)
+	return arcRollup(ctx, cq, ws, now, a, sp, r)
+}

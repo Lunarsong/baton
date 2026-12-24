@@ -157,7 +157,7 @@ func getTicket(ctx context.Context, c *core.ReadCmd, in *api.TicketGetIn) (*api.
 			if out.PicturesCount, err = picturesCount(ctx, q, c.WS, l.sp, l.r); err != nil {
 				return err
 			}
-			if out.Rollup, err = arcRollup(ctx, q, c.WS, c.Now, l.sp, l.r); err != nil {
+			if out.Rollup, err = arcRollup(ctx, q, c.WS, c.Now, c.Actor, l.sp, l.r); err != nil {
 				return err
 			}
 			out.SinceSeen, out.ReadSeq, err = sinceSeen(ctx, q, c.WS, c.Actor, l.sp, l.r)

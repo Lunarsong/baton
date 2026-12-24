@@ -543,6 +543,9 @@ fail ui_items_whole_kept src/pages/ticket/ItemsBlock.test.ts readItems (ui_items
 fail ui_arc_any_person src/lib/arcPage.test.ts whom an arc’s waits are owed by (ui_arc_any_person; BAT-158) > says any_human as "any person" and a role as "role reviewer", never raw
 fail ui_arc_any_person src/lib/arcPage.test.ts whom an arc’s waits are owed by (ui_arc_any_person; BAT-158) > waits on a person who may give it: any person for one who may write here, and a role they hold
 fail ui_arc_any_person src/lib/arcPage.test.ts who works on a plan’s ticket row (ui_arc_row_who; BAT-156) > says whom an approval waits on, and that the viewer is among a role’s holders, never among any person (R387)
+# BAT-259: a decision asked of any person is offered to all who may answer it.
+fail ui_arc_any_decision src/lib/arcPage.test.ts the lines’ words > reads how a decision is the viewer’s as its own page offers its actions: asked of them, of anyone who may answer, or not theirs (ui_arc_any_decision; BAT-259)
+fail ui_arc_any_decision src/pages/arcs/ArcAnyone.test.tsx offers a decision asked of any_human to a member in the page’s own words (ui_arc_any_decision)
 # BAT-156: a building arc's ticket row says who holds it and for how long,
 # who it is assigned to, or whom it waits on, in its hover and its name.
 fail ui_arc_row_who src/lib/arcPage.test.ts who works on a plan’s ticket row (ui_arc_row_who; BAT-156) > names the holder, where and whose agent, with the lease in words
