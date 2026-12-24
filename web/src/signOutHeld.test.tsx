@@ -183,6 +183,19 @@ it('its reply lost as sign-out sends it, the sign-in page says so, by its key al
   expect(host.querySelector('[data-testid="toast"]')?.textContent).toMatch(/^PA-D4: (?!.*B\b)/)
 })
 
+it('its reply heard while the sign-out itself is out, the sign-in page does not call it unconfirmed', async () => {
+  let reply = () => {}
+  let out = () => {}
+  const { host, signOut } = await mount(() => new Promise<void>((r) => (reply = r)))
+  vi.mocked(api.POST).mockImplementation((() => new Promise((r) => (out = () => r({ data: {}, response: new Response() })))) as never)
+  await signOut()
+  await act(async () => void vi.advanceTimersByTime(5_000))
+  await act(async () => reply())
+  await act(async () => out())
+  expect(host.querySelector('[data-testid="toast"]')).toBeNull()
+  expect(host.querySelector('[data-testid="login-unconfirmed"]')).toBeNull()
+})
+
 it.each([
   ['went whole', undefined, []],
   ['went in part', { not: '1 of 2 went. Not approved or denied: PA-P2.' }, ['1 of 2 went. Not approved or denied: PA-P2.']],

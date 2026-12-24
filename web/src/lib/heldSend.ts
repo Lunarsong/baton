@@ -208,18 +208,19 @@ export function hideHold(h: Hold): void {
 
 /**
  * Sends all that waits while there is a session to send it in, and waits
- * for the replies, five seconds at most. Gives the keys of what had none by
- * then, for the sign-in page to say.
+ * for the replies, five seconds at most. Gives a way to ask, once the
+ * session is over, for the keys of what still has none, for the sign-in
+ * page to say: one may be heard while the sign-out itself is answered.
  */
-export async function sendAllHeld(): Promise<string[]> {
+export async function sendAllHeld(): Promise<() => string[]> {
   const open = holds
-  if (open.length === 0) return []
+  if (open.length === 0) return () => []
   for (const h of open) {
     signedOut.add(h)
     h.pending.sendNow()
   }
   await Promise.race([Promise.all(open.map((h) => replies.get(h))), new Promise((r) => setTimeout(r, 5_000))])
-  return [...new Set(open.filter((h) => h.phase === 'sending').flatMap((h) => h.held.keys))]
+  return () => [...new Set(open.filter((h) => h.phase === 'sending').flatMap((h) => h.held.keys))]
 }
 
 // How many sessions have ended in this tab.
