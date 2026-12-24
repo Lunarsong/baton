@@ -35,7 +35,7 @@ async function mount() {
   const host = document.createElement('div')
   const root = createRoot(host)
   done = () => act(() => root.unmount())
-  await act(async () => root.render(<MemoryRouter><ToastProvider><InPlaceContext.Provider value={ip}><OpenTicket id="r1" ticket="PA-1" ws="PA" question={{ id: 'en_1', asker: 'impl-1' }} /></InPlaceContext.Provider></ToastProvider></MemoryRouter>))
+  await act(async () => root.render(<MemoryRouter><ToastProvider><InPlaceContext.Provider value={ip}><OpenTicket id="r1" ticket="PA-1" ws="PA" question={{ id: 'en_1', asker: 'impl-1', at: 1, text: 'Which code?' }} /></InPlaceContext.Provider></ToastProvider></MemoryRouter>))
   return { host, said }
 }
 
