@@ -274,20 +274,21 @@ const anyAudience = ` AND e.type IN ('decision.answered', 'decision.defaulted', 
 // newsQuery reads a workspace's news: the time of the event at the cursor;
 // then the first rows after it, up to the head the read saw, with how many
 // there are; each with what its words name. The events addressed to the
-// caller are found by event_audience's key and the losses of its claims,
-// which address no one, by event_type; a loss is the claim's own, or for a
-// takeover the one it replaced. The caller's own acts are left out, its
-// releases among them, so a release here is a move or a close by someone
-// else that ended the claim; but a lapse is no one's act, whichever command
-// found it.
+// caller are found by event_audience's key: CROSS JOIN keeps SQLite, which
+// has no statistics, from walking the workspace's every event after the
+// cursor instead. The losses of its claims, which address no one, are found
+// by event_type; a loss is the claim's own, or for a takeover the one it
+// replaced. The caller's own acts are left out, its releases among them, so
+// a release here is a move or a close by someone else that ended the claim;
+// but a lapse is no one's act, whichever command found it.
 func newsQuery(audience string) string {
 	return `SELECT COALESCE((SELECT c.at FROM event c WHERE c.workspace_id = ? AND c.seq = ?), 0), COALESCE(n.total, 0),
 	COALESCE(e.seq, 0), COALESCE(e.at, 0), COALESCE(e.type, ''), COALESCE(e.actor, ''), COALESCE(e.payload, ''), COALESCE(e.redacted, 0), COALESCE(e.object_id, ''),
 	COALESCE(d.number, 0), COALESCE(d.question, ''), COALESCE(d.options, ''), COALESCE(t.number, 0),
 	COALESCE(w.kind, ''), COALESCE(w.target, ''), COALESCE(w.condition, ''), COALESCE(wt.number, 0), COALESCE(wd.number, 0), COALESCE(wa.handle, '')
 	FROM (SELECT 1 AS one) o LEFT JOIN (SELECT m.workspace_id, m.seq, COUNT(*) OVER () AS total FROM (
-		SELECT a.workspace_id, a.seq FROM event_audience a JOIN event e ON e.workspace_id = a.workspace_id AND e.seq = a.seq
-			WHERE a.workspace_id = ? AND a.party = ? AND a.seq > ? AND a.seq <= ? AND e.actor_id <> ?` + audience + `
+		SELECT a.workspace_id, a.seq FROM event_audience a CROSS JOIN event e
+			WHERE e.workspace_id = a.workspace_id AND e.seq = a.seq AND a.workspace_id = ? AND a.party = ? AND a.seq > ? AND a.seq <= ? AND e.actor_id <> ?` + audience + `
 		UNION ALL
 		SELECT e.workspace_id, e.seq FROM event e JOIN claim c ON c.workspace_id = e.workspace_id AND c.id = e.object_id
 			LEFT JOIN claim p ON p.workspace_id = c.workspace_id AND p.id = c.replaces

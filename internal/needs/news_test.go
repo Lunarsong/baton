@@ -680,8 +680,8 @@ func TestNewsCost(t *testing.T) {
 	})
 }
 
-// TestNewsPlan (BAT-240): on a workspace of many events, with statistics,
-// the news statement finds the events addressed to the caller by
+// TestNewsPlan (BAT-240): on a workspace of many events, with the
+// statistics each engine has as a server runs it, the news statement finds the events addressed to the caller by
 // event_audience's key after its cursor and its claims' losses by
 // event_type, and walks no workspace's events, on both engines.
 func TestNewsPlan(t *testing.T) {
@@ -698,7 +698,9 @@ func TestNewsPlan(t *testing.T) {
 		w.exec(gen+` INSERT INTO event_audience (workspace_id, seq, party) SELECT CAST(? AS BIGINT), CAST(? AS BIGINT) + x,
 			CASE WHEN x % 10 = 0 THEN CAST(? AS TEXT) ELSE 'actor:other' || (x % 7) END FROM n`, w.WS(apitest.PA), first, "actor:"+w.ActorID("impl-1"))
 		w.exec(`UPDATE workspace SET event_seq = ? WHERE id = ?`, first+many, w.WS(apitest.PA))
-		w.exec(`ANALYZE`)
+		if eng == store.Postgres {
+			w.exec(`ANALYZE`) // as autovacuum does; a server's SQLite has no statistics
+		}
 		impl := &core.Actor{ID: w.ActorID("impl-1"), Handle: "impl-1", Kind: core.KindAgent, SessionID: w.impl.SessionID, Workspaces: []int64{w.WS(apitest.PA)}}
 		for _, back := range []int64{500, many} {
 			pr := &planReads{Queryer: w.Store().R}
