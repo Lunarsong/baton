@@ -1,14 +1,15 @@
 // @vitest-environment jsdom
 // Sign-out while an answer waits out its undo window (BAT-217): it is sent
-// before the session ends, never after it, and a toast says so. Sign-out
-// waits for the reply, but not for ever. A session that ends by itself says
-// what waited was not sent.
+// before the session ends, never after it. Sign-out waits for the reply, but
+// not for ever: the sign-in page says nothing of one that went, and names
+// one refused or not confirmed. A session that ends by itself says what
+// waited was not sent.
 import { act, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { api, ApiError, call, toProblem } from './api/client'
-import { heldDraft } from './lib/heldSend'
+import { heldDraft, type Said } from './lib/heldSend'
 import { useUndoSend } from './pages/decide/SendBar'
 import { LoginPage } from './pages/Login'
 import { SessionProvider, useSession } from './session'
@@ -32,7 +33,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-async function mount(reply?: () => Promise<unknown>, held = true) {
+async function mount(reply?: () => Promise<unknown>, held = true, says?: () => Said | undefined) {
   let hold!: ReturnType<typeof useUndoSend>
   let session!: ReturnType<typeof useSession>
   function Page() {
@@ -55,7 +56,7 @@ async function mount(reply?: () => Promise<unknown>, held = true) {
       log.push('answer')
       await reply?.()
       log.push('stored')
-    }, { what: 'PA-D4, B', keys: ['PA-D4'], ...(held ? { body: {} } : {}), back: { to: '/d/PA-D4', words: 'Open PA-D4' }, kept: { words: 'as typed' } })
+    }, { what: 'PA-D4, B', keys: ['PA-D4'], ...(held ? { body: {} } : {}), says, back: { to: '/d/PA-D4', words: 'Open PA-D4' }, kept: { words: 'as typed' } })
   })
   return { host, leave: () => act(() => leave(true)), signOut: () => act(async () => void session.signOut()), undo: () => act(() => void hold.undo()), refresh: () => act(async () => void (await session.refresh().catch(() => {}))), signIn: (handle: string) => act(async () => session.signedIn({ csrf_token: 'z', person: { handle }, memberships: [], session: { id: 'z' } } as never)) }
 }
@@ -64,7 +65,8 @@ it('sends what waits, and hears its reply, before the session ends', async () =>
   const { host, signOut } = await mount(undefined)
   await signOut()
   expect(log).toEqual(['answer', 'stored', '/v1/auth/logout'])
-  expect(host.querySelector('[data-testid="toast"]')!.textContent).toContain('Sent: PA-D4, B.')
+  // Its reply was heard in the session: the sign-in page says nothing of it.
+  expect(host.querySelector('[data-testid="toast"]')).toBeNull()
   expect(host.querySelector('[data-testid="login-unconfirmed"]')).toBeNull()
 })
 
@@ -166,12 +168,49 @@ it.each([true, false])('its page left (%s), the session ending by itself stops i
   expect(log).toEqual([])
 })
 
-it('its page left, sign-out sends it before the session ends, and says so', async () => {
+it('refused as sign-out sends it, the sign-in page says it was not sent', async () => {
+  const closed = { status: 409, code: 'decision_closed', title: 'Conflict', detail: 'PA-D4 is closed.' }
+  const { host, signOut } = await mount(() => Promise.reject(new ApiError(toProblem(closed, new Response(null, { status: 409 })))))
+  await signOut()
+  expect(log).toEqual(['answer', '/v1/auth/logout'])
+  // By its key alone, though the refusal was heard while the session ran.
+  expect(host.querySelector('[data-testid="toast"]')?.textContent).toMatch(/^Not sent: PA-D4\. (?!.*B\b)/)
+})
+
+it('its reply lost as sign-out sends it, the sign-in page says so, by its key alone', async () => {
+  const { host, signOut } = await mount(() => Promise.reject(new ApiError(toProblem({ status: 0, code: 'network', title: 'No reply', detail: 'Baton did not answer.' }, new Response(null, { status: 503 })))))
+  await signOut()
+  expect(host.querySelector('[data-testid="toast"]')?.textContent).toMatch(/^PA-D4: (?!.*B\b)/)
+})
+
+it('its reply heard while the sign-out itself is out, the sign-in page does not call it unconfirmed', async () => {
+  let reply = () => {}
+  let out = () => {}
+  const { host, signOut } = await mount(() => new Promise<void>((r) => (reply = r)))
+  vi.mocked(api.POST).mockImplementation((() => new Promise((r) => (out = () => r({ data: {}, response: new Response() })))) as never)
+  await signOut()
+  await act(async () => void vi.advanceTimersByTime(5_000))
+  await act(async () => reply())
+  await act(async () => out())
+  expect(host.querySelector('[data-testid="toast"]')).toBeNull()
+  expect(host.querySelector('[data-testid="login-unconfirmed"]')).toBeNull()
+})
+
+it.each([
+  ['went whole', undefined, []],
+  ['went in part', { not: '1 of 2 went. Not approved or denied: PA-P2.' }, ['1 of 2 went. Not approved or denied: PA-P2.']],
+])('a batch that %s as sign-out sends it: only what did not go is said on the sign-in page', async (_, said, toasts) => {
+  const { host, signOut } = await mount(undefined, true, () => said)
+  await signOut()
+  expect([...host.querySelectorAll('[data-testid="toast"]')].map((t) => t.textContent)).toEqual(toasts)
+})
+
+it('its page left, sign-out sends it before the session ends, and leaves no toast on the sign-in page', async () => {
   const { host, leave, signOut } = await mount(undefined)
   leave()
   await signOut()
   expect(log).toEqual(['answer', 'stored', '/v1/auth/logout'])
-  expect(host.querySelector('[data-testid="toast"]')!.textContent).toBe('Sent: PA-D4, B.')
+  expect(host.querySelector('[data-testid="toast"]')).toBeNull()
 })
 
 it('undone on another page, its words are kept for its card, but not past the session (ui_hold_session)', async () => {

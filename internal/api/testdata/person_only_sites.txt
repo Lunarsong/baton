@@ -203,6 +203,11 @@ identity/permissions.go sessionDetail KindHuman 1 closed
 identity/session.go sessionVisible CredWebSession 1 closed
 identity/session.go svc.listSessions CredWebSession 1 closed
 needs/needs.go partyOf KindHuman 1 na
+entry/needs.go ActingRoles KindHuman 1 na
+entry/needs.go WaitingOn KindHuman 1 na
+entry/needs.go AnswersOf KindHuman 1 na
+# Owes: whether a decision reads as the reader's by name or as anyone's.
+decision/needs.go Owes KindHuman 1 na
 needs/notify.go partiesOf KindHuman 1 na
 needs/source.go source.OwedByMe KindHuman 1 na
 proposal/create.go proposesFocus KindHuman 1 na
@@ -225,7 +230,7 @@ ticket/model.go isWeb KindHuman 1 closed
 ticket/ready.go takerRole KindHuman 2 na+na
 ticket/reviewneeds.go actsAsPerson KindHuman 1 na
 ticket/sinceseen.go sinceSeen KindHuman 1 na
-wait/owing.go source.TicketsOwed KindHuman 1 na
+wait/owing.go acting KindHuman 1 na
 workspace/config.go grantViewOf CredWebSession 1 closed
 # Approve by review's reads: the Finished rows and the approval view a
 # person sees; they gate nothing a person alone may do.

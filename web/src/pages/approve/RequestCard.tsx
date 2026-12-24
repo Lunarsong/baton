@@ -20,7 +20,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { useConfig, useMembers } from '../../api/queries'
 import type { EnrolmentRequestView } from '../../api/types'
-import { addedText, agentCase, ARC_SCOPES, isArcScope, LEVEL_WORDS, levelOf, powerName, type ArcsLevel, approverProblem, BINDING_FACT, BINDING_LABEL, BINDING_WORDS, bindingChoices, blockedText, consequences, heldPowers, initialGrant, isNarrowed, leftText, mayGrant, namedRoles, normalizeCode, requestState, roleWords, SCOPE_ORDER, SCOPE_WORDS, sortScopes, unheldRoleText, warnings, type Approver, type Binding, type Grant } from '../../lib/approvals'
+import { addedText, agentCase, ARC_SCOPES, isArcScope, LEVEL_WORDS, levelOf, powerName, retick, type ArcsLevel, approverProblem, BINDING_FACT, BINDING_LABEL, BINDING_WORDS, bindingChoices, blockedText, consequences, heldPowers, initialGrant, isNarrowed, lackedScopes, leftText, mayGrant, namedRoles, normalizeCode, requestState, roleWords, SCOPE_ORDER, SCOPE_WORDS, sortScopes, unheldRoleText, warnings, type Approver, type Binding, type Grant } from '../../lib/approvals'
 import { cx } from '../../lib/cx'
 import { clock, dateTime, plural } from '../../lib/format'
 import { Markdown } from '../../components/Markdown'
@@ -91,9 +91,15 @@ export function RequestCard({ v, draft, onDraft, now, me, locked, focused, resul
   const ws = warnings(v, g, draft.codeFrom === 'link')
   const set = (p: Partial<RequestDraft>) => onDraft({ ...draft, ...p })
   const setGrant = (p: Partial<Grant>) => set({ grant: { ...g, ...p } })
+  // attach goes with write, as in the forms that make a connection (BAT-D120).
+  const setScopes = (now: string[]) => {
+    const t = retick({ ticked: g.scopes, parked: g.parked }, sortScopes(now))
+    setGrant({ scopes: t.ticked, parked: t.parked || undefined })
+  }
   const tick = (t: string, on: boolean) => set({ ticked: on ? [...new Set([...draft.ticked, t])] : draft.ticked.filter((x) => x !== t) })
   const c = agentCase(v)
   const cut = (v.workspaces_count ?? 0) > (v.workspaces ?? []).length
+  const lacked = lackedScopes(v)
   // Only deny is open to this viewer (critique C-27): creating an agent
   // needs an operator. Said under the title, before the facts; like R54's
   // blocked state, the card is then its facts, the notice and the Deny form,
@@ -355,7 +361,7 @@ export function RequestCard({ v, draft, onDraft, now, me, locked, focused, resul
               <span data-testid="fact-scopes">
                 {sortScopes(v.scopes ?? []).map(powerName).join(', ')}
                 {/* An extension grants none of them (R202 F6). */}
-                {v.extends ? " (the connection's own permissions apply)" : ''}
+                {!v.extends ? '' : lacked.length === 0 ? " (the connection's own permissions apply)" : ` (its connection does not hold ${lacked.map(powerName).join(' or ')}, and approving does not add ${lacked.length === 1 ? 'it' : 'them'})`}
               </span>
             </dd>
           </div>
@@ -402,7 +408,7 @@ export function RequestCard({ v, draft, onDraft, now, me, locked, focused, resul
                 <b data-testid="extends-proof">
                   This host proved it holds {v.agent}'s connection on {v.extends.host_label}.
                 </b>{' '}
-                Approving adds to that connection: it gains the workspaces and roles below. Its permissions, address binding, token expiry and responsible human stay as they are; change them on Team, with Edit permissions.
+                Approving adds to that connection: it gains the workspaces and roles below. Its permissions ({sortScopes(v.extends.scopes ?? []).map(powerName).join(', ')}), address binding, token expiry and responsible human stay as they are; change them on Team, with Edit permissions.
                 {heldPowers(v).length > 0 && (
                   <>
                     {' '}
@@ -425,7 +431,7 @@ export function RequestCard({ v, draft, onDraft, now, me, locked, focused, resul
                   return (
                     <div key={sc}>
                       <label className={s.check}>
-                        <input type="checkbox" checked={g.scopes.includes(sc)} onChange={(e) => setGrant({ scopes: sortScopes(e.target.checked ? [...g.scopes, sc] : g.scopes.filter((x) => x !== sc)) })} data-testid={`grant-scope-${sc}`} />
+                        <input type="checkbox" checked={g.scopes.includes(sc)} onChange={(e) => setScopes(e.target.checked ? [...g.scopes, sc] : g.scopes.filter((x) => x !== sc))} data-testid={`grant-scope-${sc}`} />
                         <span>
                           <span>{sc}</span>
                           {!consequence && <span className={s.scopeWord}>{SCOPE_WORDS[sc]}</span>}

@@ -27,7 +27,7 @@ import { Host } from '../../icons'
 import { adminOnly, extendable, halfAdded, isIn, joinWay, levelRefusal, listText, separateHost } from '../../lib/addAgent'
 import { defaultRoleOf } from '../../lib/configCards'
 import { allPages } from '../../lib/pages'
-import { LEVEL_WORDS, levelOf, powersGiven, SCOPE_ORDER, sortScopes } from '../../lib/approvals'
+import { LEVEL_WORDS, levelOf, NEW_CONNECTION_SCOPES, powersGiven, retick, SCOPE_ORDER, sortScopes } from '../../lib/approvals'
 import { plural } from '../../lib/format'
 import { useIdemKey, useSubmit } from '../../lib/useSubmit'
 import { useMe, useSession } from '../../session'
@@ -49,6 +49,8 @@ export interface Join {
   /** The connection it joins through, when it has one that can gain the workspace. */
   conn?: ConnectionRow
   ticked: string[]
+  /** attach was unticked with write, and comes back with it (retick). */
+  parked?: boolean
   /** A separate connection's host label. */
   host: string
   /** Its connections and role have been read. */
@@ -386,7 +388,7 @@ function JoinPart({
   useEffect(() => {
     if (join?.ready || !conns.data || !roleRead) return
     const c = can[0]
-    set({ role: member.data?.roles?.[0] ?? defaultRoleOf(config.data?.config), conn: c, ticked: c ? sortScopes([...(c.scopes ?? [])]) : ['read', 'write'], host: separateHost(c?.host_label ?? handle, ws), ready: true })
+    set({ role: member.data?.roles?.[0] ?? defaultRoleOf(config.data?.config), conn: c, ticked: c ? sortScopes([...(c.scopes ?? [])]) : [...NEW_CONNECTION_SCOPES], host: separateHost(c?.host_label ?? handle, ws), ready: true })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conns.data, roleRead, join?.ready])
 
@@ -420,7 +422,7 @@ function JoinPart({
                 value={c?.id ?? ''}
                 onChange={(e) => {
                   const n = can.find((x) => x.id === e.target.value)!
-                  set({ conn: n, ticked: sortScopes([...(n.scopes ?? [])]), host: separateHost(n.host_label, ws) })
+                  set({ conn: n, ticked: sortScopes([...(n.scopes ?? [])]), parked: false, host: separateHost(n.host_label, ws) })
                 }}
                 options={can.map((x) => ({ value: x.id, label: `${x.host_label}, which holds ${listText(x.workspaces ?? [])}` }))}
               />
@@ -449,7 +451,7 @@ function JoinPart({
                     label={p.label}
                     title={p.hint}
                     checked={join.ticked.includes(p.value)}
-                    onChange={(e) => set({ ticked: sortScopes(e.target.checked ? [...join.ticked, p.value] : join.ticked.filter((x) => x !== p.value)) })}
+                    onChange={(e) => set(retick(join, sortScopes(e.target.checked ? [...join.ticked, p.value] : join.ticked.filter((x) => x !== p.value))))}
                   />
                 ))}
               </div>

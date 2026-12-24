@@ -11,7 +11,9 @@ import (
 	"baton/internal/core"
 	"baton/internal/guard"
 	"baton/internal/store"
+	"baton/internal/ticket"
 	"baton/internal/wait"
+	"baton/internal/workflow"
 )
 
 // What waits on a party here, for internal/needs (slice 2c plan, sections
@@ -38,8 +40,14 @@ func sourceParty(p api.Party) *party {
 // pendingIn lists a workspace's decisions that still ask something of
 // someone: open or delegated, or with a ratification pending.
 func pendingIn(ctx context.Context, q store.Queryer, ws int64) ([]*row, error) {
-	rows, err := q.QueryContext(ctx, "SELECT "+rowColumns+rowFrom+` WHERE d.workspace_id = ? AND (d.state IN (?, ?) OR d.ratification = ?)
-		ORDER BY d.number`, ws, api.DecisionOpen, api.DecisionDelegated, api.RatificationPending)
+	return rowsIn(ctx, q, ws, "d.workspace_id = ? AND (d.state IN (?, ?) OR d.ratification = ?)",
+		ws, api.DecisionOpen, api.DecisionDelegated, api.RatificationPending)
+}
+
+// rowsIn lists workspace ws's decisions that where picks, by number, each
+// with whom it is shared with and their leanings.
+func rowsIn(ctx context.Context, q store.Queryer, ws int64, where string, args ...any) ([]*row, error) {
+	rows, err := q.QueryContext(ctx, "SELECT "+rowColumns+rowFrom+" WHERE "+where+" ORDER BY d.number", args...)
 	if err != nil {
 		return nil, err
 	}
@@ -81,6 +89,53 @@ func askedOfAnother(d *row, actorID, handle string) bool {
 	return len(to) > 0
 }
 
+// owes is what a decision asks of party p under Decide and Ratify, in
+// waitingFor's words: "" too for one p asked of another named person or
+// agent, which is under You asked and never Decide, unless p ratifies it.
+func owes(cfg *workflow.Config, d *row, p *party, mems []*member) string {
+	w := waitingFor(cfg, d, p, mems)
+	if w != "ratify" && p.actor != "" && askedOfAnother(d, p.actor, p.handle) {
+		return ""
+	}
+	return w
+}
+
+// Owes gives how the workspace's decisions named, by id, are a's: to
+// answer or finalise, those its Decide lists (owes), by name or as
+// anyone's (forOf), or to ratify; one that asks only its view is absent.
+// An agent's are judged by the role it acts in, as decision.list's
+// waiting_on=me judges them. The decisions, whom they are shared with,
+// their leanings and the members are each one read, however many are
+// named.
+func Owes(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Config, a *core.Actor, ids []string) (map[string]ticket.Owing, error) {
+	args := []any{ws}
+	for _, id := range ids {
+		args = append(args, id)
+	}
+	list, err := rowsIn(ctx, q, ws, "d.workspace_id = ? AND d.id IN ("+placeholders(len(ids))+")", args...)
+	if err != nil || len(list) == 0 {
+		return nil, err
+	}
+	mems, err := members(ctx, q, ws)
+	if err != nil {
+		return nil, err
+	}
+	who, out := &party{actor: a.ID, handle: a.Handle, kind: a.Kind, acting: a.Roles}, map[string]ticket.Owing{}
+	for _, d := range list {
+		switch owes(cfg, d, who, mems) {
+		case "answer", "final":
+			out[d.ID] = ticket.OwesByName
+			// Not one an agent is asked: it is asked by name alone.
+			if _, part := forOf(d, who, mems); a.Kind == core.KindHuman && (part == "" || part == anyHuman) {
+				out[d.ID] = ticket.OwesAsAnyone
+			}
+		case "ratify":
+			out[d.ID] = ticket.OwesWait
+		}
+	}
+	return out, nil
+}
+
 // Owed lists the rows party p owes here (dir by: Decide and Ratify) or is
 // owed (dir to: the decisions an actor raised that still wait on someone).
 func Owed(ctx context.Context, q store.Queryer, p api.Party, dir api.OwedDir, after api.OwedCursor, limit int) ([]api.OwedRow, error) {
@@ -114,15 +169,13 @@ func Owed(ctx context.Context, q store.Queryer, p api.Party, dir api.OwedDir, af
 				out = append(out, r)
 				continue
 			}
-			w := waitingFor(&sp.Config, d, who, mems)
+			w := owes(&sp.Config, d, who, mems)
 			section := api.SectionDecide
 			switch {
 			case w == "" || (w == "may") != (dir == api.OwedDirMay):
 				continue // dir may: what the party may answer, asked of another (R406)
 			case w == "ratify":
 				section = api.SectionRatify
-			case p.Kind == "actor" && askedOfAnother(d, p.Actor, p.Handle):
-				continue // You asked: never Decide
 			}
 			r, err := decisionRow(ctx, q, d, section)
 			if err != nil {

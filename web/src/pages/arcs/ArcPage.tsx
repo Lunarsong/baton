@@ -22,7 +22,8 @@ import { whenWords } from '../../lib/arcNeeds'
 import { kindWords } from '../../lib/where'
 import { stateLook } from '../../ui/Badge'
 import { Disclosure } from '../../ui/Disclosure'
-import { addedWords, arcSteps, askedOf, asksViewer, beforeWords, childWait, decisionCall, decisionKeys, dropWords, evidenceWords, hasNone, hillReason, owedWords, owesViewer, planCounts, planGroups, planSteps, planTally, planTitle, pausedSince, positionWords, readyHeldWords, rowWho, settledWords, shapePressed, smallerPausedWords, stepMark, touchesArc, waitsForAnyone, waitsOnMe, type ArcChild, type ArcPhase, type PlanGroup, type RowHolder } from '../../lib/arcPage'
+import { type Asks, addedWords, arcSteps, beforeWords, childWait, decisionAsks, decisionCall, decisionKeys, dropWords, evidenceWords, hasNone, hillReason, owedWords, owesViewer, planCounts, planGroups, planSteps, planTally, planTitle, pausedSince, positionWords, readyHeldWords, rowWho, settledWords, shapePressed, smallerPausedWords, stepMark, touchesArc, waitsForAnyone, waitsOnMe, type ArcChild, type ArcPhase, type PlanGroup, type RowHolder } from '../../lib/arcPage'
+import { useViewer } from '../decide/live'
 import { OutsideLink } from '../../components/OutsideLink'
 import { cx } from '../../lib/cx'
 import { RowWhoMark } from './RowWho'
@@ -128,15 +129,17 @@ export function useArcDecisions(rollup: Rollup | undefined) {
   })
 }
 
-/** Whom the arc's decisions ask: the decisions read, whether an addressee is the viewer, and whether a decision, by its key, asks them. */
-export function useAsksMe({ rollup, me, roles }: Pick<ArcProps, 'rollup' | 'me' | 'roles'>) {
+/** How the arc's decisions are the viewer's (decisionAsks): the decisions read, and whether one, or the one of a key, asks them or anyone here. */
+export function useAsksMe({ ws, rollup }: Pick<ArcProps, 'ws' | 'rollup'>) {
   const read = useArcDecisions(rollup).data
-  const mine = (addressee: string) => asksViewer(addressee, { handle: me ?? '', roles })
+  const cfg = useConfig(ws).data?.config
+  const viewer = useViewer(ws)
+  const how = (d: S['DecisionView']) => decisionAsks(d, viewer, cfg)
   const byKey = (k: string) => {
     const d = read?.get(k)
-    return !!d && askedOf(d).some(mine)
+    return d && how(d)
   }
-  return { read, mine, byKey }
+  return { read, how, byKey }
 }
 
 /** Whether a wait's party is the viewer's to give (BAT-158): their handle, a role they hold, or any person when they may write here. */
@@ -168,7 +171,7 @@ export interface ArcProps {
  * or the focus changed reads the tickets, the plan, the holds, the focus and
  * the arc again.
  */
-export function ArcStrip({ t, ws, rollup, me, roles, now, phase, states, asOf, onMove, seen, stateLabel }: ArcProps & { states: readonly { name: string; label?: string; category: string }[]; asOf: number | undefined; onMove: () => void }) {
+export function ArcStrip({ t, ws, rollup, me, roles, now, phase, states, asOf, onMove, seen, stateLabel, action }: ArcProps & { states: readonly { name: string; label?: string; category: string }[]; asOf: number | undefined; onMove: () => void; /** The one move made from the arc's line, at its end (bat7 C). */ action?: ReactNode }) {
   // At an approval, a person at the arcs permission's edit level is who it waits on (plan-review.html, arc-checking.html).
   const m = useSession().membership(ws)
   const approval = arcsLevel(m?.access, m?.arcs) === 'edit' ? (phase === 'plan-review' ? 'Plan' : phase === 'checking' ? 'Outcome' : undefined) : undefined
@@ -184,7 +187,7 @@ export function ArcStrip({ t, ws, rollup, me, roles, now, phase, states, asOf, o
   const place = placeOf(focus, { key: t.key, category: t.category }, useArcWalk(t.key, t.parent, ws, focus).walk)
   const paused = (focus?.paused ?? []).find((p) => p.arc === t.key)
   const held = place.lane === 'paused' && !place.running
-  const asksMe = useAsksMe({ rollup, me, roles }).byKey
+  const asksMe = useAsksMe({ ws, rollup }).byKey
   const owes = useOwes(ws, me, roles)
   const reason = useHillReason(ws, t.key, rollup, me)
   // The hint (R410): what changed since the viewer's previous look, as this visit's first read said, else when it last moved.
@@ -194,7 +197,7 @@ export function ArcStrip({ t, ws, rollup, me, roles, now, phase, states, asOf, o
     return st ? stateLabel(st) : undefined
   }
   const waitsOnViewer = (k: string) => (rollup?.blocked ?? []).some((b) => b.key === k && !!me && b.owed_by === me)
-  // The strip splits the viewer's waits: theirs, and approvals any person may give (R387).
+  // The strip splits the viewer's waits: theirs, and those any person may give or answer (R387).
   const anyone = waitsForAnyone(rollup?.blocked, me, asksMe, owes)
   const owed = waitsOnMe(rollup?.blocked, me, asksMe, owes) - anyone
   const steps = arcSteps(states, t.state)
@@ -221,6 +224,7 @@ export function ArcStrip({ t, ws, rollup, me, roles, now, phase, states, asOf, o
       <span className="sr-only" aria-live="polite" data-testid="arc-landed">
         {moved}
       </span>
+      <div className={s.lineRow}>
       <p className={s.line}>
         <span className={s.part}>
           {/* The type word the line under the title leads with (R465): an arc inside another is an effort. */}
@@ -269,6 +273,8 @@ export function ArcStrip({ t, ws, rollup, me, roles, now, phase, states, asOf, o
         </span>
         <LiveMark status={live} now={now} testid="arc-live" />
       </p>
+      {action}
+      </div>
     </div>
   )
 }
@@ -284,10 +290,10 @@ export function ArcGoing({ t, ws, rollup, me, roles, now, phase }: ArcProps) {
   const reason = useHillReason(ws, t.key, rollup, me)
   // From its tickets not closed (BAT-241): a won't-fix or duplicate ticket leaves the count, as on the plan. The rollup counts by category.
   const total = liveTotal(rollup?.states ?? {})
-  const asks = useAsksMe({ rollup, me, roles })
+  const asks = useAsksMe({ ws, rollup })
   const owes = useOwes(ws, me, roles)
-  const mine = decisionCall(rollup?.blocked, asks.read, asks.mine)
-  const release = releaseLine(focus?.release?.date, rollup, now, mine && { key: mine.d.key, since: mine.d.raised.at })
+  const mine = decisionCall(rollup?.blocked, asks.read, asks.how)
+  const release = releaseLine(focus?.release?.date, rollup, now, mine && { key: mine.d.key, since: mine.d.raised.at, anyone: mine.asks === 'anyone' })
   const blocked = rollup?.blocked ?? []
   const place = placeOf(focus, { key: t.key, category: t.category }, useArcWalk(t.key, t.parent, ws, focus).walk)
   const held = place.lane === 'paused' && !place.running
@@ -344,7 +350,7 @@ export function ArcGoing({ t, ws, rollup, me, roles, now, phase }: ArcProps) {
                       {asks.byKey(b.decision) && (
                         <>
                           {' '}
-                          <Badge tone="accent">you</Badge>
+                          <Badge tone="accent">{asks.byKey(b.decision) === 'anyone' ? 'anyone here' : 'you'}</Badge>
                         </>
                       )}
                     </>
@@ -475,7 +481,7 @@ function ArcPaused({ t, ws, kids, now }: Pick<ArcProps, 't' | 'ws' | 'now'> & { 
 }
 
 /** A smaller arc's row (arc-parent.html): its title, its state, held with this arc or its own place, its tickets, who made it, and its planner; blocked and Waits on you as a ticket's row marks them. */
-function SmallerArcRow({ c, arc, ws, rollup, me, asks, owes, stateLabel, now }: { c: ArcChild; arc: Pick<T, 'key' | 'parent'>; ws: string; rollup: Rollup | undefined; me: string | undefined; asks: (decision: string) => boolean; owes: (owedBy: string) => boolean; stateLabel: (s: string) => string; now: number }) {
+function SmallerArcRow({ c, arc, ws, rollup, me, asks, owes, stateLabel, now }: { c: ArcChild; arc: Pick<T, 'key' | 'parent'>; ws: string; rollup: Rollup | undefined; me: string | undefined; asks: (decision: string) => Asks; owes: (owedBy: string) => boolean; stateLabel: (s: string) => string; now: number }) {
   const wait = childWait(c.key, rollup?.blocked, me, asks, owes)
   const focus = useFocus(ws).data
   const planner = usePlanner(c.key).data
@@ -537,7 +543,7 @@ function SmallerArcRow({ c, arc, ws, rollup, me, asks, owes, stateLabel, now }: 
  * A row's wait as the viewer reads it, for a ticket's row and a smaller
  * arc's alike: "Waits on you" when it is theirs by handle, a role they may
  * give or a decision that asks them; "For anyone here" when it is theirs
- * only as any person's (R233, R387); else otherwise.
+ * only as any person's, a decision included (R233, R387); else otherwise.
  */
 function WaitsBadge({ wait, otherwise, testid }: { wait: ReturnType<typeof childWait>; otherwise?: string; testid: string }) {
   if (!wait?.onMe) return <>{otherwise}</>
@@ -556,7 +562,7 @@ interface RowsRead {
   isAgent: (handle: string) => boolean
 }
 
-function ChildRow({ c, rollup, me, asks, rows, stateLabel, by, now, changed }: { c: ArcChild; rollup: Rollup | undefined; me: string | undefined; asks: (decision: string) => boolean; rows: RowsRead; stateLabel: (s: string) => string; by?: boolean; now: number; changed?: boolean }) {
+function ChildRow({ c, rollup, me, asks, rows, stateLabel, by, now, changed }: { c: ArcChild; rollup: Rollup | undefined; me: string | undefined; asks: (decision: string) => Asks; rows: RowsRead; stateLabel: (s: string) => string; by?: boolean; now: number; changed?: boolean }) {
   const b = childWait(c.key, rollup?.blocked, me, asks, rows.owes)
   const who = rows.who ? rowWho(c, rows.holders.get(c.key), b, me, now, stateLabel, rows.isAgent) : undefined
   const title = <Link to={`/t/${c.key}`}>{c.title}</Link>
@@ -711,7 +717,7 @@ export function StepState({ g, n, now, onMake, folded }: { g: PlanGroup; n: numb
  * A smaller arc inside it is listed on its own, before the plan.
  */
 export function ArcPlan({ t, ws, rollup, me, roles, now, stateLabel, approved, phase, seen }: ArcProps & { approved?: { by: string; at: number } }) {
-  const asks = useAsksMe({ rollup, me, roles }).byKey
+  const asks = useAsksMe({ ws, rollup }).byKey
   // The tickets changed since the viewer's previous look (R410), each marked "changed".
   const changed = new Set(seen?.count ? (seen.keys ?? []) : [])
   // Add a smaller arc opens New arc, which files an arc for anyone but a viewer.

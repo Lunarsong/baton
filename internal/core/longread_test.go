@@ -78,6 +78,26 @@ func (f *longFx) readBy(ctx context.Context, op, who string, ask time.Duration) 
 	return err
 }
 
+// begin starts who's long read of ask and returns once started says that its
+// body runs, with where its end will come. A busy computer can use up the
+// read limit in the sign-in check, before the body: that read is asked again,
+// so the caller never waits for a body that will not run.
+func (f *longFx) begin(ctx context.Context, who string, ask time.Duration, started <-chan struct{}) <-chan error {
+	f.t.Helper()
+	for range 40 {
+		got := make(chan error, 1)
+		go func() { got <- f.read(ctx, who, ask) }()
+		select {
+		case <-started:
+			return got
+		case err := <-got:
+			f.want(err, problem.CodeBusy)
+		}
+	}
+	f.t.Fatal("40 long reads ended before their bodies ran")
+	return nil
+}
+
 // takes is a read that needs d, and stops when its context ends.
 func takes(d time.Duration) func(context.Context, store.Queryer) error {
 	return func(ctx context.Context, q store.Queryer) error {
@@ -238,14 +258,12 @@ func TestLongReadTurnNeverComes(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
 		f := newLongFx(t, eng, 300*time.Millisecond, 10*time.Second)
 		hold, held := make(chan struct{}), make(chan struct{})
-		first := make(chan error, 1)
 		f.readFn = func(ctx context.Context, q store.Queryer) error {
 			close(held)
 			<-hold
 			return nil
 		}
-		go func() { first <- f.read(ctx, "lead", 10*time.Second) }()
-		<-held
+		first := f.begin(ctx, "lead", 10*time.Second, held)
 		f.readFn = takes(100 * time.Millisecond)
 		time.AfterFunc(400*time.Millisecond, func() {
 			if n := f.st.R.Raw().Stats().InUse; n != 1 {
@@ -288,9 +306,7 @@ func TestLongReadEndsWhenItsCallerLeaves(t *testing.T) {
 			return q.QueryRowContext(ctx, endless(eng)).Scan(&x)
 		}
 		cctx, leave := context.WithCancel(ctx)
-		gone := make(chan error, 1)
-		go func() { gone <- f.read(cctx, "view", 20*time.Second) }()
-		<-started
+		gone := f.begin(cctx, "view", 20*time.Second, started)
 		// A second one waits, and its caller leaves first.
 		wctx, leaveWait := context.WithCancel(ctx)
 		time.AfterFunc(100*time.Millisecond, leaveWait)
@@ -351,14 +367,12 @@ func TestLongReadsEndWhenTheServerStops(t *testing.T) {
 			var x any
 			return q.QueryRowContext(ctx, endless(eng)).Scan(&x)
 		}
-		got := make(chan error, 2)
-		go func() { got <- f.read(ctx, "view", 4*time.Second) }()
-		<-started
-		go func() { got <- f.read(ctx, "view", 4*time.Second) }()
+		first, second := f.begin(ctx, "view", 4*time.Second, started), make(chan error, 1)
+		go func() { second <- f.read(ctx, "view", 4*time.Second) }()
 		time.Sleep(200 * time.Millisecond) // the first into its statement, the second waiting
 		begin := time.Now()
 		stop()
-		for range 2 {
+		for _, got := range []<-chan error{first, second} {
 			if p := f.want(<-got, problem.CodeBusy); !strings.Contains(p.Detail, "The server is stopping") {
 				t.Errorf("a long read of a server that stops answers %q", p.Detail)
 			}
@@ -383,9 +397,7 @@ func TestLongReadRefusedGivesItsTurnBack(t *testing.T) {
 			<-hold
 			return nil
 		}
-		first, second := make(chan error, 1), make(chan error, 1)
-		go func() { first <- f.read(ctx, "lead", 10*time.Second) }()
-		<-held
+		first, second := f.begin(ctx, "lead", 10*time.Second, held), make(chan error, 1)
 		go func() { second <- f.read(ctx, "lead-cli", 10*time.Second) }()
 		time.Sleep(200 * time.Millisecond) // the second waits
 		f.kill("lead-cli")

@@ -773,11 +773,11 @@ export function changesQuestions(e: { type: string; data?: unknown }): boolean {
  * moves neither the ticket's entries, state nor version. A page whose feed
  * hears the ticket's events passes heard, the newest event that changesQuestions
  * says may change them, and they are read again only when it moves.
- * None until read. `at` is the as_of_seq or event the rows were read at or
+ * None until read, which `read` tells. `at` is the as_of_seq or event the rows were read at or
  * past (InlineComposer's questionsAt).
  */
-export function useQuestionsToMe(read: { ticket: { key: string }; as_of_seq?: number } | undefined, viewer: Pick<Viewer, 'handle' | 'roles'>, heard?: number): { rows: EntryRow[]; at?: number } {
-  const [rows, setRows] = useState<{ rows: EntryRow[]; at?: number }>({ rows: [] })
+export function useQuestionsToMe(read: { ticket: { key: string }; as_of_seq?: number } | undefined, viewer: Pick<Viewer, 'handle' | 'roles'>, heard?: number): { rows: EntryRow[]; at?: number; read?: boolean } {
+  const [rows, setRows] = useState<{ rows: EntryRow[]; at?: number; read?: boolean }>({ rows: [] })
   const ticket = read?.ticket.key
   const seq = read?.as_of_seq
   const seqRef = useRef(seq)
@@ -790,7 +790,7 @@ export function useQuestionsToMe(read: { ticket: { key: string }; as_of_seq?: nu
     let live = true
     const at = Math.max(seqRef.current ?? 0, when ?? 0) || undefined
     openQuestions(ticket).then(
-      (qs) => live && setRows({ rows: questionsToMe(qs, { handle, roles: roles ? roles.split(',') : [] }), at }),
+      (qs) => live && setRows({ rows: questionsToMe(qs, { handle, roles: roles ? roles.split(',') : [] }), at, read: true }),
       () => undefined,
     )
     return () => {

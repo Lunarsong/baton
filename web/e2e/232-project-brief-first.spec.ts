@@ -177,3 +177,60 @@ test('pictures: the brief first in Building, Plan review and a long brief, both 
     }
   }
 })
+
+test('@phone a project’s menu, with no Edit brief beside it, sits beside the title, with no row of its own (BAT-221)', async ({ leadPage: page, lead }) => {
+  test.setTimeout(240_000)
+  const w = await readabilityWorld(lead.web)
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 })
+    // Plan review: the menu alone.
+    await page.goto(`/t/${w.rarc}`)
+    await expect(page.getByTestId('arc-plan')).toBeVisible()
+    await expect(page.getByTestId('edit-brief')).toHaveCount(0)
+    const title = (await page.getByTestId('ticket-title').boundingBox())!
+    const menu = (await page.getByTestId('ticket-actions').locator('button').boundingBox())!
+    const steps = (await page.getByTestId('ticket-steps').boundingBox())!
+    expect(menu.x, `${width}`).toBeGreaterThanOrEqual(title.x + title.width)
+    expect(menu.y, `${width}`).toBeLessThan(title.y + title.height)
+    expect([menu.width, menu.height, Math.round(menu.x + menu.width)], `${width}`).toEqual([44, 44, width - 16])
+    expect(steps.y - Math.max(title.y + title.height, menu.y + menu.height), `${width}`).toBeLessThanOrEqual(12)
+    // Building: Edit brief and the menu share the row under the steps.
+    await page.goto(`/t/${w.arc}`)
+    const edit = (await page.getByTestId('edit-brief').boundingBox())!
+    expect(edit.x, `${width}`).toBe(16)
+    expect(edit.y, `${width}`).toBeGreaterThan((await page.getByTestId('ticket-steps').boundingBox())!.y)
+  }
+})
+
+test('in Building, Send back to shaping… is on the project’s line, above the brief; on a phone it fills the row under the line (BAT-222, bat7 C)', async ({ leadPage: page, lead }) => {
+  test.setTimeout(240_000)
+  const w = await readabilityWorld(lead.web)
+  await page.goto(`/t/${w.arc}`)
+  await expect(page.getByTestId('arc-decision')).toBeVisible()
+  await expect(page.getByTestId('arc-live')).toHaveAttribute('data-state', 'live')
+  const box = async (l: Locator) => (await l.boundingBox())!
+  const back = await box(page.getByTestId('arc-send-back'))
+  const line = await box(page.getByTestId('arc-live').locator('xpath=..'))
+  const brief = await box(page.getByTestId('arc-brief'))
+  expect(back.y + back.height).toBeLessThanOrEqual(brief.y)
+  expect(back.x + back.width).toBeCloseTo(brief.x + brief.width, 0)
+  if (page.viewportSize()!.width < 700) {
+    expect(back.y).toBeGreaterThanOrEqual(line.y + line.height)
+    expect(back.width).toBeCloseTo(brief.width, 0)
+  } else {
+    expect(back.x).toBeGreaterThanOrEqual(line.x + line.width)
+    // One row: its middle is the line's.
+    expect(Math.abs(back.y + back.height / 2 - (line.y + line.height / 2))).toBeLessThanOrEqual(2)
+    // Still one row with its longest first word, before the page has heard from the server.
+    const before = await page.getByTestId('arc-live').evaluate((el) => {
+      const p = el.parentElement!
+      const h = p.offsetHeight
+      el.lastChild!.textContent = 'Connecting…'
+      return [h, p.offsetHeight]
+    })
+    expect(before[1]).toBe(before[0])
+  }
+  // Nothing alone between the call and How it is going.
+  const call = await box(page.getByTestId('arc-decision'))
+  expect((await box(page.getByTestId('arc-going'))).y - (call.y + call.height)).toBeLessThanOrEqual(24)
+})

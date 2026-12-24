@@ -9,6 +9,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { ApiError } from '../../api/client'
 import { getEntry, needsKeys, useConfig, useMembers, useTicket } from '../../api/queries'
+import type { EntryRow } from '../../api/types'
 import { invalidate } from '../../api/useApi'
 import { useMoveFlow } from '../../components/MoveFlow'
 import { ProblemNotice } from '../../components/ProblemNotice'
@@ -27,7 +28,16 @@ import { heldLine, useDrafted, useHoldList, useInPlace, useOpenReady } from './i
 import { moveQuestion } from './rows'
 import s from './Needs.module.css'
 
-export function OpenTicket({ id, ticket: key, ws, question, approve }: { id: string; ticket: string; ws: string; question?: { id: string; asker?: string }; approve?: boolean }) {
+/** The question a row asks, as the row shows it: when it was asked, and its text, which may be cut. */
+export interface RowQuestion {
+  id: string
+  asker?: string
+  at: number
+  text: string
+  cut?: boolean
+}
+
+export function OpenTicket({ id, ticket: key, ws, question, approve }: { id: string; ticket: string; ws: string; question?: RowQuestion; approve?: boolean }) {
   const ip = useInPlace()
   const read = useTicket(key)
   const t = read.data?.ticket
@@ -61,9 +71,16 @@ export function OpenTicket({ id, ticket: key, ws, question, approve }: { id: str
     },
   })
   useHoldList(move.open)
-  // The open questions to the viewer, this row's first, so the box answers it.
+  // The open questions to the viewer, this row's first, so the box answers
+  // it. Until they are read, or when they cannot be, the row's own stands
+  // as the row shows it: what is typed meanwhile is its answer, not a note.
   const toMe = useQuestionsToMe(question && canWrite ? read.data : undefined, asker)
-  const questions = useMemo(() => (question ? [...toMe.rows.filter((q) => q.id === question.id), ...toMe.rows.filter((q) => q.id !== question.id)] : []), [toMe.rows, question])
+  const { id: asks, asker: by = '', at, text, cut } = question ?? {}
+  const questions = useMemo(() => {
+    if (!asks) return []
+    if (toMe.read) return [...toMe.rows.filter((q) => q.id === asks), ...toMe.rows.filter((q) => q.id !== asks)]
+    return [{ id: asks, type: 'question', state: 'open', version: 0, seq: 0, created_at: at ?? 0, author: by, author_kind: 'agent', excerpt: text ?? '', truncated: cut } satisfies EntryRow]
+  }, [toMe, asks, by, at, text, cut])
   useOpenReady(!!t && !!cur)
   // A reply or a leaning typed and not sent: the row keeps it when it closes.
   const [replying, setReplying] = useState(false)

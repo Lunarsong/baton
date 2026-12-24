@@ -2057,7 +2057,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Import a markdown file as a document's version 1, with its repository path and commit, and with history each commit's text as a version, each linted; as multipart/form-data, with the pictures the text cites, each stored as the document's attachment and every version's links rewritten to it */
+        /** Import a markdown file as a document's version 1, with its repository path and commit, and with history each commit's text as a version, each linted; as multipart/form-data, with the pictures the text cites, which need the attach scope too, each stored as the document's attachment and every version's links rewritten to it */
         post: operations["doc.import"];
         delete?: never;
         options?: never;
@@ -3269,14 +3269,14 @@ export interface components {
         };
         ArcBlockedChild: {
             /**
-             * @description The decision it waits on, by key, when it waits on one: of several, an overdue one first, then the most urgent, then the oldest; one answered that waits to be ratified comes last
+             * @description The decision it waits on, by key, when that is the wait it shows: of several, one that is the caller's to answer first, by needs.get's rule for Decide (asked of them, of a role they hold, for an agent the role it acts in, or delegated to them; then, for a person, of any person); then an overdue one, then the most urgent, then the oldest; one answered that waits to be ratified comes last, unless the caller ratifies it, which counts as a wait they owe
              * @example PA-D3
              */
             decision?: string;
             /** @example PA-41 */
             key: string;
             /**
-             * @description Who owes its oldest open wait, cut to 40 characters: a handle, role:<label>, any_human or arcs_approvers (whom the question asks, for a question wait; who approves, for an approval wait); the ticket's key when it waits on a ticket, which holds no person; empty when it waits on a decision
+             * @description Who owes the wait it shows, cut to 40 characters: the oldest the caller owes, by needs.get's rules, even when someone else's decision, or one any person may answer, holds the ticket too, else, with no decision, the oldest; a handle, role:<label>, any_human or arcs_approvers (whom the question asks, for a question wait; who approves, for an approval wait); the ticket's key when it waits on a ticket, which holds no person; empty when it waits on a decision
              * @example role:reviewer
              */
             owed_by: string;
@@ -3379,11 +3379,11 @@ export interface components {
              * @description Children created after the plan's first approval and made from none of its items
              */
             added_after_plan?: number;
-            /** @description Blocked children, each with the decision it waits on or who owes its wait: at most 5, then blocked_count */
+            /** @description Blocked children, each with the decision it waits on or who owes its wait: at most 5, then blocked_count. In the order of the wait each shows: a decision that asks the caller by name or role; then another wait the caller owes that does, oldest first; then a decision any person may answer, for a person who may; then another wait any person may end; then a decision that waits on someone else; then the rest; by number at a tie */
             blocked?: components["schemas"]["ArcBlockedChild"][] | null;
             /**
              * Format: int64
-             * @description Blocked children past the first 5
+             * @description Blocked children past the 5 listed
              */
             blocked_count?: number;
             /**
@@ -4855,7 +4855,7 @@ export interface components {
              */
             responsible: string;
             /**
-             * @description The connection's permissions: claim takes and holds claims, which write implies; decide answers decisions, propose proposes admin operations, provision uses a provisioning grant, attach uploads and withdraws attachments, and write implies none of these; arcs_propose proposes focus changes, arcs also edits the focus, and arcs_approve also approves arcs, at most one of the three held
+             * @description The connection's permissions: claim takes and holds claims, which write implies; decide answers decisions, propose proposes admin operations, provision uses a provisioning grant, attach uploads and withdraws attachments and imports a document's pictures, and write implies none of these; arcs_propose proposes focus changes, arcs also edits the focus, and arcs_approve also approves arcs, at most one of the three held
              * @example [
              *       "read",
              *       "write"
@@ -6735,11 +6735,16 @@ export interface components {
             waits_cancelled_count: number;
         };
         Digest: {
+            /**
+             * @description How I answer a question under owed or for_people, when there is one: the operation, its type and its target, the row's entry; key is the row's ticket
+             * @example entry.append type=answer fields.target=<entry>
+             */
+            answer_with?: string;
             /** @description Answers to my requests, decisions waiting on me, decisions superseded on my tickets */
             answers: components["schemas"]["DigestAnswers"];
             /** @description My tickets marked Not moved; the rest through ticket.list behind=me */
             behind: components["schemas"]["DigestPart"];
-            /** @description The claims I lost since my window's start, newest first, each with who ended it and why; then the live claims my other sessions hold, each resumed with claim.takeover resume=true; the rest through ticket.list claimed_by=me */
+            /** @description The claims I lost since my window's start, newest first, each with who ended it and why; then the live claims my other sessions hold, each resumed with claim.takeover, resume true and the row's claim and claim_version; the rest through ticket.list claimed_by=me */
             claims: components["schemas"]["DigestPart"];
             /**
              * @description How many acts coordinators did for people today, since midnight UTC, in each of my workspaces where they did any, in one line of at most 200 bytes
@@ -6761,14 +6766,16 @@ export interface components {
              * @example Release 1.4: PA-20, PA-10 now; PA-30 paused
              */
             focus?: string;
+            /** @description The open questions to any_human that I may answer for people, as a coordinator or holding Admin, oldest first, each as a question under owed; not mine to owe, so owed neither lists nor counts them, and absent when there is none. Its rows and owed's questions are at most 5 together, mine first; the rest through needs.get section=answer */
+            for_people?: components["schemas"]["DigestPart"];
             header: components["schemas"]["DigestHeader"];
             /** @description The open tickets my hand-offs, pull-request or commit links and moves listed as related that I have not answered, the newest first, at most 3: each with its title and the ticket of mine that may also fix it; I answer one by linking the two tickets or with similar.dismiss. Cut first when the digest is over its budget, its count kept */
             may_also_resolve: components["schemas"]["DigestPart"];
             /** @description What mentions me that I have not read, the newest first: document comments I have not answered, each with its section and doc.read; entries, each with entry.get; summaries' fields, each with the field and summary.get; steps' details, each with the step and item.get; the rest, with their links, through needs.get section=fyi; an agent marks them read with fyi.read, a person with read_marker.set on the web */
             mentions: components["schemas"]["DigestPart"];
-            /** @description My open items; the rest through item.list?owner=me */
+            /** @description My open items; the rest, a ticket's in one row, through owed.list section=unblock */
             my_open_items: components["schemas"]["DigestPart"];
-            /** @description What I owe: first the open questions I answer, to me or to a role I hold, each with its entry and entry.get; then waits, items, the proposals I may approve and the reviews that wait on me, each review saying what to do */
+            /** @description What I owe: first the open questions that wait on me, to me or to the role I act in, oldest first, each with who asked, when, its first words, its entry and entry.get, and answered as answer_with says; then waits, items, the proposals I may approve and the reviews that wait on me, each review saying what to do */
             owed: components["schemas"]["DigestPart"];
             /** @description Passed on while I was away: my items not picked up in time, each sent on to my person or my person told, and the items sent on to me; the newest first; the rest through inbox.list */
             passed_on: components["schemas"]["DigestPart"];
@@ -6831,7 +6838,7 @@ export interface components {
         };
         DigestPart: {
             /**
-             * @description The call that lists them all
+             * @description The call that lists them all; ticket.list takes ws too, once for each of my workspaces
              * @example ticket.list ready_for=me
              */
             call?: string;
@@ -6852,6 +6859,16 @@ export interface components {
              */
             by?: string;
             /**
+             * @description Under claims, a claim my other session holds: claim.takeover's expected_claim_id
+             * @example c_01JA6Z3E4M7Q8R2S5T6V7W8X9Y
+             */
+            claim?: string;
+            /**
+             * Format: int64
+             * @description With claim, its version: claim.takeover's expected_claim_version
+             */
+            claim_version?: number;
+            /**
              * @description A document comment that mentions me, under mentions; ticket is its document
              * @example dc_01JA6Z3E4M7Q8R2S5T6V7W8X9Y
              */
@@ -6859,7 +6876,7 @@ export interface components {
             /** @example PA-D7 */
             decision?: string;
             /**
-             * @description An open question I answer, under owed, or an entry that mentions me, under mentions; ticket is its ticket
+             * @description An open question I answer, under owed or for_people, or an entry that mentions me, under mentions; ticket is its ticket
              * @example e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y
              */
             entry?: string;
@@ -6876,7 +6893,7 @@ export interface components {
              */
             proposal?: string;
             /**
-             * @description The call that opens it: entry.get with the entry, for a question under owed; under mentions, doc.read with the section, entry.get with the entry, summary.get with the ticket, or item.get with the item
+             * @description The call that opens it: entry.get with the entry, for a question under owed or for_people; under mentions, doc.read with the section, entry.get with the entry, summary.get with the ticket, or item.get with the item
              * @example doc.read
              */
             read?: string;
@@ -6892,11 +6909,11 @@ export interface components {
              * @example Backlog
              */
             state?: string;
-            /** @description What it is, cut to fit */
+            /** @description What it is, cut to fit; a question's starts with who asked it and when, in UTC: the time today, else the day */
             text: string;
             /** @example PA-42 */
             ticket?: string;
-            /** @description Why it is ready, or why it is listed */
+            /** @description Why it is ready, or why it is listed; a question's under owed is answer, then the role it is to */
             why?: string;
         };
         DigestWindow: {
@@ -13885,7 +13902,7 @@ export interface components {
             /** @example laptop CLI */
             label: string;
             /**
-             * @description The token's scopes: decide answers decisions where answers_need_web is off; attach uploads and withdraws attachments
+             * @description The token's scopes: decide answers decisions where answers_need_web is off; attach uploads and withdraws attachments and imports a document's pictures
              * @example [
              *       "read",
              *       "write"

@@ -115,8 +115,20 @@ func TestDigestParts(t *testing.T) {
 		if r := first("behind", d.Behind, "ticket.list behind=me"); r.Ticket != worked || r.Why != api.BehindWorking || r.By != "impl-1" || r.State != "ready" {
 			t.Errorf("behind: %+v; want %s, %s, by impl-1 in ready", d.Behind, worked, api.BehindWorking)
 		}
-		if r := first("my_open_items", d.MyOpenItems, "item.list?owner=me"); r.Item != it.Item.ID || r.Ticket != handed {
+		if r := first("my_open_items", d.MyOpenItems, "owed.list section=unblock"); r.Item != it.Item.ID || r.Ticket != handed {
 			t.Errorf("my_open_items: %+v; want %s on %s", d.MyOpenItems, it.Item.ID, handed)
+		}
+		// The call it names lists every open item, a ticket's in one row.
+		var all api.OwedListOut
+		w.impl.Call("owed.list", apitest.P{"section": "unblock"}, nil).WantStatus(t, http.StatusOK).JSON(t, &all)
+		listed := 0
+		for _, r := range all.Rows {
+			if r.Kind == "items" {
+				listed += r.Count
+			}
+		}
+		if listed != d.MyOpenItems.Count {
+			t.Errorf("owed.list section=unblock lists %d open items, the digest counts %d", listed, d.MyOpenItems.Count)
 		}
 		if r := first("owed", d.Owed, "owed.list"); r.Ticket != blocked || d.Owed.Count != 1+d.MyOpenItems.Count {
 			t.Errorf("owed: %+v; want the wait on %s, and the open items counted", d.Owed, blocked)

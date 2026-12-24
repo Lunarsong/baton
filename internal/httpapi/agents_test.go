@@ -235,6 +235,7 @@ func TestAgentsPage(t *testing.T) {
 		"This server offers no CLI builds. Ask the person who runs this server for the baton CLI",
 		"## 2. Ask to enrol\n",
 		"baton enroll --request --server " + public + " --host-label LABEL --agent HANDLE --new-agent --role WS=ROLE\n",
+		"It asks for the permissions `read`, `write` and `attach`, which attaches files and imports a document's pictures; the person sees each and may untick it.",
 		"## 3. Tell the person the code and the link, and wait\n",
 		"they approve the request on Baton's web",
 		"## If a person gave you an enrolment code instead\n",

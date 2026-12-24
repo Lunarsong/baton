@@ -164,3 +164,6 @@ fail postgres similar_rebuild ./internal/cli TestSimilarRebuild
 # The PostToolUse hook renews the session's claims at most once a minute
 # (BAT-247).
 fail none hook_renews ./internal/cli TestHookRenews
+# Under each question it answers and each claim it may resume, and for each
+# part's rest, the digest prints a command that baton call takes (BAT-53).
+fail none digest_answer_command ./internal/cli TestDigestTextCommands

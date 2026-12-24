@@ -131,7 +131,7 @@ func buildCurrent(ctx context.Context, q store.Queryer, ws, now int64, a *core.A
 	if out.Arc, err = arcBlock(ctx, q, ws, l.sp, l.r); err != nil {
 		return nil, nil, err
 	}
-	if out.Rollup, err = arcRollup(ctx, q, ws, now, l.sp, l.r); err != nil {
+	if out.Rollup, err = arcRollup(ctx, q, ws, now, a, l.sp, l.r); err != nil {
 		return nil, nil, err
 	}
 	return out, l, nil

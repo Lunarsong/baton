@@ -860,15 +860,12 @@
   border-radius: 0 0 calc(var(--radius-lg) - 1px) calc(var(--radius-lg) - 1px);
 }
 
-/* While a sticky bar is shown, focus scrolls a field clear of it (critique C-14). */
+/* While a sticky bar is shown, focus scrolls a field clear of it (critique
+   C-14), by the bar's own height (SendBar.tsx): more than that, and a short
+   window (400% zoom) has no room left to scroll a control into, which then
+   lands under the app bar. */
 :root:has(.sticky) {
-  scroll-padding-bottom: calc(72px + var(--space-3));
-}
-
-@media (max-width: 699px) {
-  :root:has(.sticky) {
-    scroll-padding-bottom: calc(112px + var(--space-3));
-  }
+  scroll-padding-bottom: calc(var(--sendbar-h, 72px) + var(--space-3));
 }
 
 .sticky {

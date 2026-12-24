@@ -10,13 +10,14 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const server = vi.hoisted(() => {
-  const state: { seen: string[]; answers: number } = { seen: [], answers: 0 }
+  const state: { seen: string[]; answers: number; hold?: Promise<void> } = { seen: [], answers: 0 }
   // The client is made when its module loads, with the fetch there then.
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const r = input instanceof Request ? input : new Request(String(input), init)
     const u = new URL(r.url)
     state.seen.push(`${r.method} ${u.pathname}${u.search}`)
     const counts = u.searchParams.get('fields') === 'counts'
+    if (!counts) await state.hold
     const body = u.pathname !== '/v1/needs' ? {} : counts ? { counts: { answers: state.answers }, unread: 0 } : { sections: [{ section: 'asked', count: 0, more: 0, rows: [] }] }
     return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
   }) as typeof fetch
@@ -61,6 +62,7 @@ async function view(me: string, rows = stream) {
 afterEach(() => {
   server.seen = []
   server.answers = 0
+  server.hold = undefined
   clearCache()
 })
 
@@ -118,6 +120,34 @@ describe('the ticket’s You asked read', () => {
     expect(await step(live)).toBe(2)
     // The read gave no row for it (here, none at all): it is not read a third time.
     expect(await step([...live, row({ id: 'e_n2', seq: 7, type: 'note', author: 'ana' })])).toBe(2)
+    await act(async () => root.unmount())
+    host.remove()
+  })
+
+  // The section's read began before the answer was there, so what it brings
+  // lacks it, though the stream holds it by then: it is read once more.
+  it('is made again for an answer the stream gains while the section is still being read', async () => {
+    server.answers = 1
+    let go = () => {}
+    server.hold = new Promise<void>((r) => (go = r))
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    const step = async (rows: EntryRow[]) => {
+      await act(async () => root.render(<Probe me="lead" rows={rows} />))
+      await act(async () => new Promise((r) => setTimeout(r, 20)))
+      return sectionReads().length
+    }
+    const asked = row({ id: 'e_q3', seq: 1, type: 'question', author: 'lead', state: 'open' })
+    expect(await step([asked])).toBe(1)
+    const live = [
+      { ...asked, state: 'answered', why: { reason: 'answered', by: 'e_a3' } } as EntryRow,
+      row({ id: 'e_a3', seq: 2, type: 'answer', author: 'impl-2', target: 'e_q3' }),
+    ]
+    expect(await step(live)).toBe(1)
+    go()
+    expect(await step(live)).toBe(2)
+    expect(await step([...live, row({ id: 'e_n2', seq: 3, type: 'note', author: 'ana' })])).toBe(2)
     await act(async () => root.unmount())
     host.remove()
   })

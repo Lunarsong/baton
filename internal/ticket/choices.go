@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"baton/internal/api"
 	"baton/internal/core"
 	"baton/internal/guard"
 	"baton/internal/mdref"
@@ -57,7 +58,7 @@ func ChoicesAsQuestion(c *core.Cmd, ticketID, key, entryID, body, addressee stri
 	if !refuse {
 		// Kept: the question still waits in Answer until it is withdrawn.
 		fmt.Fprintf(&b, " Then withdraw this question: baton call entry.set_state key=%s id=%s --body '%s'", key, entryID,
-			fixJSON(map[string]any{"state": "withdrawn", "expected_version": 1}))
+			api.QuotedJSON(map[string]any{"state": "withdrawn", "expected_version": 1}))
 	}
 	return []problem.Violation{{Code: problem.CodeChoicesAsQuestion, Field: "body", Detail: b.String()}}, nil
 }

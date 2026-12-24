@@ -339,7 +339,7 @@ export function OwedRowView({
         {asked && answered && <AnswerLine r={r} />}
         {opens && (isOpen || leaving || drafted) && (
           <RowOpen id={id} kind={SECTION_NAMES[r.section as SectionName] ?? 'Open'} label={[key, String(title)].filter(Boolean).join(' ')} href={rowHref(r)} hidden={!isOpen}>
-            {opens === 'decision' ? <OpenDecision id={id} decisionKey={r.object ?? ''} /> : <OpenTicket id={id} ticket={r.ticket ?? ''} ws={r.workspace} question={opens === 'question' && r.object ? { id: r.object, asker: r.by } : undefined} approve={r.kind === 'approval'} />}
+            {opens === 'decision' ? <OpenDecision id={id} decisionKey={r.object ?? ''} /> : <OpenTicket id={id} ticket={r.ticket ?? ''} ws={r.workspace} question={opens === 'question' && r.object ? { id: r.object, asker: r.by, at: r.since, text: r.what, cut: r.truncated } : undefined} approve={r.kind === 'approval'} />}
           </RowOpen>
         )}
       </div>

@@ -87,8 +87,13 @@ checks it and keeps nothing of it. The host keeps its connection token, or
 with --replace, which sends the token as proof again, gets a new one for
 the same connection, and the old one is revoked.
 
+With no --scope the request asks for read, write and attach, which the
+approver sees, ticked, and may untick. --scope asks for exactly the
+permissions it names, so name attach too for an agent that attaches files
+or imports documents with pictures.
+
   baton enroll --request --server URL --host-label box-k --agent coord-1 \
-    --new-agent --role PA=coordinator --scope read,write,decide \
+    --new-agent --role PA=coordinator --scope read,write,attach,decide \
     --note "Coordinator for Project A"
 
 A session this directory holds belongs to the enrolment it replaces. If the
@@ -278,7 +283,7 @@ func (r *enrolRequestFlags) flags(cmd *cobra.Command) {
 	f.BoolVar(&r.newAgent, "new-agent", false, "with --request: the approval creates the agent; without it, the agent must exist")
 	f.StringSliceVar(&r.workspaces, "workspace", nil, "with --request: a workspace to join (repeatable, or comma-separated); with no --role there, it asks for the workspace's default role")
 	f.StringArrayVar(&r.roles, "role", nil, "with --request: WS=ROLE, the agent's role in a workspace (repeatable); names the workspace too")
-	f.StringSliceVar(&r.scopes, "scope", []string{"read", "write"}, "with --request: the connection's permissions (scopes): "+strings.Join(enrolScopes(), ", "))
+	f.StringSliceVar(&r.scopes, "scope", []string{"read", "write", "attach"}, "with --request: the connection's permissions (scopes), exactly those named: "+strings.Join(enrolScopes(), ", "))
 	f.StringVar(&r.binding, "binding", "", "with --request: the address binding asked for, subnet (the default), exact or off")
 	f.StringVar(&r.note, "note", "", "with --request: a note for the approver, plain text, at most 300 characters")
 }

@@ -31,7 +31,9 @@ import {
   initialGrant,
   isNarrowed,
   leftText,
+  NEW_CONNECTION_SCOPES,
   normalizeCode,
+  retick,
   paramsText,
   proposalApproveProblem,
   focusFields,
@@ -86,6 +88,22 @@ describe('normalizeCode', () => {
     expect(codeProblem('wdjb-mjha')).toMatch(/A is not among them/)
     expect(codeProblem('wdjb')).toBe('A code has 8 letters; this has 4.')
     expect(codeProblem('wdjb-mjht')).toBe('')
+  })
+})
+
+describe('retick: attach goes with write in a new connection (BAT-D120)', () => {
+  const start = { ticked: [...NEW_CONNECTION_SCOPES] }
+  it('takes attach off with write, and brings it back with it', () => {
+    const read = retick(start, ['read', 'attach'])
+    expect(read.ticked).toEqual(['read'])
+    expect(retick(read, ['read', 'write'])).toEqual({ ticked: ['read', 'write', 'attach'], parked: false })
+  })
+  it('leaves attach as the person set it: unticked itself, it never comes back; ticked alone, it stays', () => {
+    const off = retick(start, ['read', 'write'])
+    expect(retick(retick(off, ['read']), ['read', 'write']).ticked).toEqual(['read', 'write'])
+    const alone = retick(retick(start, ['read', 'attach']), ['read', 'attach'])
+    expect(alone.ticked).toEqual(['read', 'attach'])
+    expect(retick(retick(alone, ['read']), ['read', 'write']).ticked).toEqual(['read', 'write'])
   })
 })
 
@@ -481,6 +499,10 @@ describe('revokeDefaults (ui_revoke_cascade)', () => {
 })
 
 describe('grants', () => {
+  it('starts with attach ticked beside read and write, as a new connection does (BAT-D120), and sends what the form shows', () => {
+    expect(emptyGrantDraft('PA').scopes).toEqual([...NEW_CONNECTION_SCOPES])
+    expect(grantBody({ ...emptyGrantDraft('PA'), grantee: 'coord-1' }).scopes).toEqual(['read', 'write', 'attach'])
+  })
   it('checks a draft and builds its body, never with provision', () => {
     const d = { ...emptyGrantDraft('PA'), grantee: 'coord-1', scopes: ['write', 'read', 'provision'], roles: 'implementer, implementer', newAgents: true }
     expect(grantProblems(d)).toEqual({})

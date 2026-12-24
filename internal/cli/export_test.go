@@ -1,13 +1,19 @@
 package cli
 
 import (
+	"encoding/json"
 	"errors"
+	"fmt"
+	"reflect"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/spf13/cobra"
 
 	"baton/internal/app"
+	"baton/internal/registry"
 )
 
 // SetAppOptions replaces the options the local commands start the app with,
@@ -59,8 +65,43 @@ const CodeRequiredFieldsMissing = codeRequiredFieldsMissing
 // answer's budget.
 var DescribeSession = describeSession
 
+// SetDigestOS has the digest in words speak to an agent on system, until
+// the test ends.
+func SetDigestOS(t testing.TB, system string) {
+	t.Helper()
+	old := digestOS
+	digestOS = system
+	t.Cleanup(func() { digestOS = old })
+}
+
 // DigestText is digestText, for the test of the digest in words.
 var DigestText = digestText
+
+// CheckBody says why the --body among words, a baton call's words from the
+// operation on, is no body of that operation: a field it does not have, or
+// none given where it takes one. A command without a body is checked by
+// baton call itself.
+func CheckBody(words []string) error {
+	spec, ok := operations().Spec(words[0])
+	if !ok {
+		return fmt.Errorf("no operation %s", words[0])
+	}
+	shape, err := registry.InputShape(reflect.TypeOf(spec.In))
+	if err != nil || shape.Body == nil && !slices.Contains(words, "--body") {
+		return err
+	}
+	at := slices.Index(words, "--body")
+	if at < 0 || at+1 == len(words) {
+		return fmt.Errorf("%s takes a body and is given none", words[0])
+	}
+	in := reflect.TypeOf(spec.In)
+	for in.Kind() == reflect.Pointer {
+		in = in.Elem()
+	}
+	d := json.NewDecoder(strings.NewReader(words[at+1]))
+	d.DisallowUnknownFields()
+	return d.Decode(reflect.New(in.FieldByIndex(shape.Body).Type).Interface())
+}
 
 // Operations is the CLI's operation registry, for the test pinning it to
 // the client's table.

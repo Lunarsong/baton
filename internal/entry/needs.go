@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 
 	"baton/internal/api"
@@ -12,10 +13,17 @@ import (
 	"baton/internal/mdref"
 	"baton/internal/store"
 	"baton/internal/wait"
+	"baton/internal/workflow"
 )
 
 var guardAskedReply = guard.Declare("asked_reply",
 	"an answer to the asker's question stays in You asked after the asker replied on its ticket")
+
+var guardQuestionActingRole = guard.Declare("question_acting_role",
+	"an agent is told that a question to a role it holds waits on its session, which acts in another and whose answer leaves it open (BAT-53)")
+
+var guardOwnQuestion = guard.Declare("own_question",
+	"an agent is told that it owes the answer to a question it asked its own role itself (BAT-53)")
 
 var guardAskedOpenReply = guard.Declare("asked_open_reply",
 	"an open You asked question shows no reply, so its asker cannot accept one")
@@ -51,16 +59,33 @@ type questionParty struct {
 	member, disabled         bool
 }
 
+// ActingRoles is Party.Acting for actor a: the roles its session acts in
+// when it is an agent's session, nil for a person, who acts with every
+// role, and for a connection, which acts in none.
+func ActingRoles(a *core.Actor) map[int64]string {
+	if a.Kind == core.KindHuman || a.SessionID == "" || guardQuestionActingRole.Off() {
+		return nil
+	}
+	if a.Roles == nil {
+		return map[int64]string{}
+	}
+	return a.Roles
+}
+
 // Owed lists the open questions party p answers here (dir by), or the open
 // questions an actor asked (dir to). A question goes to its addressee, a
-// holder of its role, or any human other than the asker; one with no
+// holder of its role, or any human other than the asker; of the roles an
+// agent holds, its session answers for the one it acts in, as answerCloses
+// has it: authority goes by the acting role, so the role shown is the role
+// used (docs/phase-1/design.md, section 6); and none an agent asked waits
+// on itself. One with no
 // addressee goes to the ticket's person assignees other than the asker,
 // and with none, to the asking agent's responsible human, or, when a person
 // asked, to any human other than the asker (ruling 29).
 func Owed(ctx context.Context, q store.Queryer, p api.Party, dir api.OwedDir, after api.OwedCursor, limit int) ([]api.OwedRow, error) {
 	var out []api.OwedRow
 	for _, ws := range p.Workspaces {
-		list, err := openQuestions(ctx, q, ws)
+		list, err := openQuestions(ctx, q, ws, nil)
 		if err != nil {
 			return nil, err
 		}
@@ -102,7 +127,7 @@ func Owed(ctx context.Context, q store.Queryer, p api.Party, dir api.OwedDir, af
 func Answering(ctx context.Context, q store.Queryer, p api.Party) (map[string]bool, error) {
 	ids := map[string]bool{}
 	for _, ws := range p.Workspaces {
-		list, err := openQuestions(ctx, q, ws)
+		list, err := openQuestions(ctx, q, ws, nil)
 		if err != nil {
 			return nil, err
 		}
@@ -124,6 +149,52 @@ func Answering(ctx context.Context, q store.Queryer, p api.Party) (map[string]bo
 	return ids, nil
 }
 
+// Waiting is an open question that waits on an actor, as its digest names
+// it.
+type Waiting struct {
+	ID, Ticket string
+	By         string // the asker's handle
+	Addressee  string
+	Body       string
+	At         int64
+	ForPeople  bool // asked of any_human, which it answers for people
+}
+
+// WaitingOn lists, oldest first, workspace ws's open questions that wait on
+// actor a: those Owed's dir by gives it, and for an agent those
+// CoordinatorOwed does (ForPeople), under cfg, ws's config in force. It
+// reads three statements however many questions are open: no question's
+// waits and no newest entry, which Owed's rows show and the digest does not.
+func WaitingOn(ctx context.Context, q store.Queryer, ws int64, a *core.Actor, cfg *workflow.Config) ([]Waiting, error) {
+	list, err := openQuestions(ctx, q, ws, nil)
+	if err != nil || len(list) == 0 {
+		return nil, err
+	}
+	p := api.Party{Kind: "actor", Actor: a.ID, Handle: a.Handle, Human: a.Kind == core.KindHuman, Acting: ActingRoles(a)}
+	me, err := partyIn(ctx, q, ws, p)
+	if err != nil {
+		return nil, err
+	}
+	coordinates := false
+	if a.Kind == core.KindAgent && me.member && !me.disabled {
+		// A digest's actor is read from its session, which does not say
+		// where the agent holds Admin; its membership does.
+		as := *a
+		as.Admin = map[int64]bool{ws: me.access == "admin"}
+		coordinates = answersForPeople(&as, ws, cfg)
+	}
+	var out []Waiting
+	for _, x := range list {
+		mine := answers(x, p, me)
+		if !mine && !(coordinates && forPeople(x, a)) {
+			continue
+		}
+		out = append(out, Waiting{ID: x.id, Ticket: x.ticketKey, By: x.authorHandle, Addressee: x.addressee, Body: x.body,
+			At: x.createdAt, ForPeople: !mine})
+	}
+	return out, nil
+}
+
 // answers reports whether party p (me, in this workspace) answers x.
 func answers(x openQuestion, p api.Party, me questionParty) bool {
 	if p.Kind == "role" {
@@ -136,6 +207,12 @@ func answers(x openQuestion, p api.Party, me questionParty) bool {
 		return true
 	}
 	human := me.kind == core.KindHuman
+	// What an agent asked waits on whoever else holds the role it asked,
+	// never on itself, by the digest, needs.get, owed.list and the board
+	// alike.
+	if !human && x.author == me.id && !guardOwnQuestion.Off() {
+		return false
+	}
 	switch {
 	case x.addressee == "":
 		var people []string
@@ -170,7 +247,8 @@ func answers(x openQuestion, p api.Party, me questionParty) bool {
 	return x.addressee == me.handle
 }
 
-// partyIn reads actor p's membership of workspace ws.
+// partyIn reads actor p's membership of workspace ws, with the roles it
+// answers for there: those it holds, or of them the one its session acts in.
 func partyIn(ctx context.Context, q store.Queryer, ws int64, p api.Party) (questionParty, error) {
 	me := questionParty{id: p.Actor, handle: p.Handle, kind: core.KindAgent}
 	if p.Human {
@@ -192,12 +270,44 @@ func partyIn(ctx context.Context, q store.Queryer, ws int64, p api.Party) (quest
 			return me, fmt.Errorf("membership role_labels: %w", err)
 		}
 	}
+	if p.Acting != nil {
+		me.roles = slices.DeleteFunc(me.roles, func(r string) bool { return r != p.Acting[ws] })
+	}
 	return me, nil
 }
 
-// openQuestions lists a workspace's open questions, oldest first, each
-// with its ticket's key and assignees and its asker.
-func openQuestions(ctx context.Context, q store.Queryer, ws int64) ([]openQuestion, error) {
+// AnswersOf lists, by entry id, which of the open questions named viewer a
+// answers, by the rule Owed lists them by.
+func AnswersOf(ctx context.Context, q store.Queryer, ws int64, a *core.Actor, entries []string) (map[string]bool, error) {
+	list, err := openQuestions(ctx, q, ws, entries)
+	if err != nil || len(list) == 0 {
+		return nil, err
+	}
+	p := api.Party{Kind: "actor", Actor: a.ID, Handle: a.Handle, Human: a.Kind == core.KindHuman, Acting: ActingRoles(a)}
+	me, err := partyIn(ctx, q, ws, p)
+	if err != nil {
+		return nil, err
+	}
+	ids := map[string]bool{}
+	for _, x := range list {
+		if answers(x, p, me) {
+			ids[x.id] = true
+		}
+	}
+	return ids, nil
+}
+
+// openQuestions lists a workspace's open questions, or of those the ones
+// named by id when any are, oldest first, each with its ticket's key and
+// assignees and its asker.
+func openQuestions(ctx context.Context, q store.Queryer, ws int64, only []string) ([]openQuestion, error) {
+	which, args := "", []any{ws, api.EntryQuestion, api.EntryOpen}
+	if len(only) > 0 {
+		which = " AND e.id IN (" + placeholders(len(only)) + ")"
+		for _, id := range only {
+			args = append(args, id)
+		}
+	}
 	rows, err := q.QueryContext(ctx, `SELECT e.id, e.ticket_id, w.key, t.number, e.body, COALESCE(e.addressee, ''), e.author_id, e.author_kind,
 		COALESCE(a.handle, ''), COALESCE(c.responsible_human, ''), e.created_at, e.created_seq, COALESCE(pk.person_id, ''),
 		COALESCE(pk.passed_at, 0)
@@ -206,7 +316,7 @@ func openQuestions(ctx context.Context, q store.Queryer, ws int64) ([]openQuesti
 		LEFT JOIN actor a ON a.id = e.author_id
 		LEFT JOIN connection c ON c.id = e.author_connection_id
 		LEFT JOIN pickup pk ON pk.workspace_id = e.workspace_id AND pk.item_kind = 'question' AND pk.object_id = e.id AND pk.state = 'passed'
-		WHERE e.workspace_id = ? AND e.type = ? AND e.state = ? ORDER BY e.created_seq`, ws, api.EntryQuestion, api.EntryOpen)
+		WHERE e.workspace_id = ? AND e.type = ? AND e.state = ?`+which+` ORDER BY e.created_seq`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -230,11 +340,18 @@ func openQuestions(ctx context.Context, q store.Queryer, ws int64) ([]openQuesti
 	if err != nil || len(out) == 0 {
 		return out, err
 	}
+	which, args = "", []any{ws}
+	if len(only) > 0 {
+		which = " AND x.ticket_id IN (" + placeholders(len(byTicket)) + ")"
+		for id := range byTicket {
+			args = append(args, id)
+		}
+	}
 	as, err := q.QueryContext(ctx, `SELECT x.ticket_id, x.actor_id, p.kind, COALESCE(m.access, 'viewer'),
 		CASE WHEN p.disabled_at IS NULL THEN 0 ELSE 1 END
 		FROM ticket_assignee x JOIN actor p ON p.id = x.actor_id
 		LEFT JOIN membership m ON m.workspace_id = x.workspace_id AND m.actor_id = x.actor_id
-		WHERE x.workspace_id = ?`, ws)
+		WHERE x.workspace_id = ?`+which, args...)
 	if err != nil {
 		return nil, err
 	}

@@ -4,10 +4,10 @@
 // fallback font stayed folded behind Menu where, in its own font, the
 // switcher's tile fits. With spec 158's widest bar (a ten-letter key, a
 // 20-letter handle, a count of 128) the fit turns on the font from about
-// 1,360 to 1,390 pixels: folded in the fallback font, the whole nav with
-// the switcher's name in Nunito Sans. The fonts are held 2.5 s at 1,375
-// pixels; once they are in, the
-// bar fits as a fresh measure of it says.
+// 1,300 to 1,330 pixels: folded in the fallback font, the whole nav with
+// the switcher's name, cut short, in Nunito Sans. The fonts are held 2.5 s
+// at 1,315 pixels; once they are in, the bar fits as a fresh measure of it
+// says.
 import type { Page } from '@playwright/test'
 import { want } from './support/api'
 import { expect, test } from './support/fixtures'
@@ -16,9 +16,9 @@ import { rewrite } from './support/rewrite'
 /** Two frames: what a resize or a font starts has been measured. */
 const frames = (page: Page) => page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))))
 
-const WIDTH = 1375
+const WIDTH = 1315
 
-test('@desktop @webkit fonts held 2.5 s: once they arrive the bar fits as a fresh measure says, at 1,375 pixels with the widest bar (BAT-152)', async ({ leadPage: page, lead }) => {
+test('@desktop @webkit fonts held 2.5 s: once they arrive the bar fits as a fresh measure says, at 1,315 pixels with the widest bar (BAT-152)', async ({ leadPage: page, lead }) => {
   // Spec 158's widest bar: a ten-letter key, the Dashboard's count at 128 and a
   // 20-letter handle, by rewriting their reads.
   want(await lead.web.call('POST', '/v1/workspaces', { key: 'QUARTERMAS', name: 'Quartermaster logistics', admin: 'lead' }), 201, 'workspace.create QUARTERMAS')

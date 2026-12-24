@@ -8,6 +8,7 @@ import (
 
 	"baton/internal/api"
 	"baton/internal/cli"
+	"baton/internal/digest"
 )
 
 // baton session start --json prints the digest session.start answered: a
@@ -80,7 +81,9 @@ func TestDigestText(t *testing.T) {
 		Claims: api.DigestPart{Rows: []api.DigestRow{
 			{Ticket: "PA-16", Text: `lost: lead took it over at 14:32, "No progress since 13:10."`, Why: "taken_over"},
 			{Ticket: "PA-20", Text: `lost: lead broke your claim at 12:05, "Stalled."`, Why: "broken"},
-			{Ticket: "PA-18", Text: "held by your session s_7K2F, Doing, lease 11 min left", Why: "resume: claim.takeover resume=true"},
+			{Ticket: "PA-18", Text: "held by your session s_…7K2F, lease 11 min left", Why: "resume",
+				Claim: "c_01JA6Z3E4M7Q8R2S5T6V7W8X9Y", ClaimVersion: 3},
+			{Ticket: "PA-19", Text: "held by your session s_…8M3G, lease 9 min left", Why: "on another connection"},
 		}, Count: 9, Call: "ticket.list claimed_by=me"},
 		Answers: api.DigestAnswers{
 			Answered:   api.DigestPart{Rows: []api.DigestRow{{Decision: "PA-D3", Ticket: "PA-12", Text: "B: Gift card first for now."}}, Count: 1, Call: "decision.list"},
@@ -99,7 +102,7 @@ func TestDigestText(t *testing.T) {
 			{Ticket: "PA-24", Text: "Refunds", Why: "done_unmoved", State: "In progress"},
 		}, Count: 7},
 		Owed:        api.DigestPart{Rows: []api.DigestRow{{Ticket: "PA-9", Text: "Answer rev-1", Why: "unblock"}}, Count: 4, Call: "owed.list"},
-		MyOpenItems: api.DigestPart{Rows: []api.DigestRow{{Ticket: "PA-16", Item: "i_31", Text: "Name the last four digits", Why: "role implementer"}}, Count: 3, Call: "item.list?owner=me"},
+		MyOpenItems: api.DigestPart{Rows: []api.DigestRow{{Ticket: "PA-16", Item: "i_31", Text: "Name the last four digits", Why: "role implementer"}}, Count: 3, Call: "owed.list section=unblock"},
 		ReadyForMe: api.DigestPart{Rows: []api.DigestRow{
 			{Ticket: "PA-16", Text: "Email a receipt", Why: "active, no open wait, assigned to me", Blocks: "to in-review: settle_items"},
 			{Ticket: "PA-142", Text: "Save the card", Why: "ready, unassigned, role implementer"},
@@ -135,9 +138,11 @@ Your claims, lost first:
   PA-16  lost: lead took it over at 14:32, "No progress since 13:10."
          Your notes and items stay. Do not write to it as holder.
   PA-20  lost: lead broke your claim at 12:05, "Stalled."
-  PA-18  held by your session s_7K2F, Doing, lease 11 min left
-         Resume it: baton call claim.takeover PA-18 resume=true
-  6 more: baton call ticket.list claimed_by=me
+  PA-18  held by your session s_…7K2F, lease 11 min left
+         Resume it: baton call claim.takeover key=PA-18 --body '{"expected_claim_id":"c_01JA6Z3E4M7Q8R2S5T6V7W8X9Y","expected_claim_version":3,"idempotency_key":"PA-18:resume:c_01JA6Z3E4M7Q8R2S5T6V7W8X9Y:3","reason":"Resumed by my next session.","resume":true}'
+  PA-19  held by your session s_…8M3G, lease 9 min left   on another connection
+  5 more: baton call ticket.list ws=PA claimed_by=me
+          baton call ticket.list ws=PB claimed_by=me
 
 Behind, your tickets not moved:
   PA-18  Refund path   impl-2 handed it off a day ago and nobody picked it up
@@ -153,17 +158,18 @@ You owe: 1 wait, 3 items.
 
 Your open items (3):
   PA-16  Name the last four digits   role implementer
-  2 more: baton call item.list owner=me
+  2 more: baton call owed.list section=unblock
 
 Ready for you, best first:
   PA-16   Email a receipt   active, no open wait, assigned to me
           Blocks: to in-review: settle_items
   PA-142  Save the card   ready, unassigned, role implementer
-  5 more: baton call ticket.list ready_for=me
+  5 more: baton call ticket.list ws=PA ready_for=me
+          baton call ticket.list ws=PB ready_for=me
 
 Comments that mention you, newest first:
   PA-3 h3  pat: @plan-1 the refund limit changed
-           Open it: baton call doc.read PA-3 section=h3
+           Open it: baton call doc.read ws=PA doc=PA-3 section=h3
   1 more: baton call needs.get section=fyi
 
 Stay reachable: keep baton wait running in the background, and start it again after each event it returns, after it times out and after a restart.
@@ -196,6 +202,150 @@ func TestDigestTextQuestions(t *testing.T) {
 		d := &api.Digest{Owed: api.DigestPart{Rows: c.rows, Count: c.count, Call: "owed.list"}}
 		if got := cli.DigestText(d, false); !strings.Contains(got, c.want) {
 			t.Errorf("%d owed rows of %d: %s\nwant %q", len(c.rows), c.count, got, c.want)
+		}
+	}
+}
+
+// TestDigestTextForPeople (BAT-53): the
+// questions a coordinator may answer for people come after what it owes,
+// outside its count, under words of their own, each with the command that
+// answers it. An agent that may answer none reads nothing of them.
+func TestDigestTextForPeople(t *testing.T) {
+	row := func(entry string) api.DigestRow {
+		return api.DigestRow{Ticket: "PA-1", Entry: entry, Read: "entry.get", Text: "pat, 09:00: Who signs off?", Why: "answer"}
+	}
+	d := &api.Digest{Header: api.DigestHeader{Workspaces: []api.DigestWindow{{Workspace: "PA", AsOfSeq: 7}}},
+		Owed:      api.DigestPart{Rows: []api.DigestRow{row("e_1")}, Count: 1, Call: "owed.list"},
+		ForPeople: &api.DigestPart{Rows: []api.DigestRow{row("e_2")}, Count: 2, Call: "needs.get section=answer"}}
+	got := cli.DigestText(d, false)
+	owes, people := strings.Index(got, "\nYou owe: 1 question, 0 waits, 0 items.\n"), strings.Index(got, "\nYou may answer for people: 2 questions.\n  PA-1  pat, 09:00: Who signs off?   answer\n")
+	if owes < 0 || people < owes || !strings.Contains(got[max(people, 0):], `"target":"e_2"`) || strings.Contains(got[:max(people, 0)], "e_2") ||
+		!strings.Contains(got, "  1 more: baton call needs.get section=answer\n") {
+		t.Errorf("the digest of a coordinator:\n%s\nwant what it owes, then the 2 questions it may answer for people", got)
+	}
+	d.ForPeople = nil
+	if got := cli.DigestText(d, false); strings.Contains(got, "people") {
+		t.Errorf("the digest of an agent that answers none for people speaks of them:\n%s", got)
+	}
+}
+
+// TestDigestTextPowerShell: on Windows, a digest that prints a command with
+// a JSON body says once how to give it in PowerShell, which passes quotes
+// on differently from version to version; one that prints none, and one on
+// another system, says nothing of it.
+func TestDigestTextPowerShell(t *testing.T) {
+	const says = "\nIn PowerShell, save a command's JSON in a file and give it with --body-file FILE in place of --body and the JSON.\n"
+	q := api.DigestRow{Ticket: "PA-1", Entry: "e_1", Read: "entry.get", Text: "lead: Who takes this?", Why: "answer"}
+	c := api.DigestRow{Ticket: "PA-8", Text: "held by your session s_1", Why: digest.WhyResume, Claim: "c_1", ClaimVersion: 3}
+	w := api.DigestRow{Ticket: "PA-9", Text: "Answer rev-1", Why: "unblock"}
+	for _, x := range []struct {
+		name, system string
+		owed, claims []api.DigestRow
+		want         int
+	}{
+		{"two questions and a claim, on Windows", "windows", []api.DigestRow{q, q}, []api.DigestRow{c}, 1},
+		{"a claim, on Windows", "windows", nil, []api.DigestRow{c}, 1},
+		{"a wait, on Windows", "windows", []api.DigestRow{w}, nil, 0},
+		{"a question, on Linux", "linux", []api.DigestRow{q}, nil, 0},
+	} {
+		cli.SetDigestOS(t, x.system)
+		d := &api.Digest{Owed: api.DigestPart{Rows: x.owed, Count: len(x.owed), Call: "owed.list"},
+			Claims: api.DigestPart{Rows: x.claims, Count: len(x.claims), Call: "claim.list"}}
+		if got := cli.DigestText(d, false); strings.Count(got, says) != x.want || strings.Count(got, "PowerShell") != x.want {
+			t.Errorf("%s: the digest speaks of PowerShell %d times, want %d:\n%s", x.name, strings.Count(got, "PowerShell"), x.want, got)
+		}
+	}
+}
+
+// shellWords is line as a shell splits it: at spaces outside single quotes.
+func shellWords(line string) (words []string) {
+	in, word := false, ""
+	for _, r := range line + " " {
+		switch {
+		case r == '\'':
+			in = !in
+		case r == ' ' && !in:
+			if word != "" {
+				words = append(words, word)
+			}
+			word = ""
+		default:
+			word += string(r)
+		}
+	}
+	return words
+}
+
+// TestDigestTextCommands (BAT-53; guard digest_answer_command): baton call
+// takes every command the digest prints, as printed, up to where it needs a
+// server: with every part past its rows, in one workspace and in two, each
+// of an operation it knows, with every parameter it must have and, for one
+// that takes a body, a body of the operation's own fields. An answer's body
+// names its question, leaves the words to the agent and has a key of this
+// digest's own, by the event it is as of.
+func TestDigestTextCommands(t *testing.T) {
+	const q, e, i, c = "e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y", "e_01JA6Z2C3D4E5F6G7H8J9K0M1N", "i_01JA6Z3E4M7Q8R2S5T6V7W8X9Y", "c_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"
+	more := func(call string, rows ...api.DigestRow) api.DigestPart {
+		return api.DigestPart{Rows: rows, Count: 9, Call: call}
+	}
+	row := api.DigestRow{Ticket: "PA-7", Text: "Export"}
+	d := &api.Digest{
+		Header: api.DigestHeader{Workspaces: []api.DigestWindow{{Workspace: "PA", AsOfSeq: 1131}}},
+		Answers: api.DigestAnswers{Answered: more(digest.CallAnswered, row), Waiting: more(digest.CallWaiting, row),
+			Superseded: more(digest.CallSuperseded, row)},
+		PassedOn: more(digest.CallPassedOn, row), Behind: more(digest.CallBehind, row), MyOpenItems: more(digest.CallItems, row), ReadyForMe: more(digest.CallReady, row),
+		Claims: more(digest.CallClaims, api.DigestRow{Ticket: "PA-8", Text: "held by your session s_…7K2F", Why: digest.WhyResume, Claim: c, ClaimVersion: 3}),
+		Owed: more(digest.CallOwed, api.DigestRow{Ticket: "PA-1", Entry: q, Read: "entry.get", Text: "lead, 14:20: Who takes this?", Why: "answer, role coordinator"},
+			api.DigestRow{Ticket: "PA-9", Text: "Answer rev-1", Why: "unblock"}),
+		ForPeople: &api.DigestPart{Rows: []api.DigestRow{{Ticket: "PA-2", Entry: e, Read: "entry.get", Text: "pat, 14:21: Who signs off?", Why: "answer"}}, Count: 9, Call: digest.CallForPeople},
+		Mentions: more(digest.CallMentions,
+			api.DigestRow{Ticket: "PA-3", Comment: "dc_01JA6Z3E4M7Q8R2S5T6V7W8X9Y", Section: "h3", Read: "doc.read", Text: "pat: @impl-1 the limit changed"},
+			api.DigestRow{Ticket: "PA-4", Entry: e, Read: "entry.get", Text: "pat: @impl-1 a new column"},
+			api.DigestRow{Ticket: "PA-5", Section: "notes", Read: "summary.get", Text: "pat: @impl-1 owns this"},
+			api.DigestRow{Ticket: "PA-6", Item: i, Read: "item.get", Text: "pat in “Export”: @impl-1 checks it"}),
+	}
+	d.Owed.Count += d.MyOpenItems.Count // owed counts the open items too
+	got := cli.DigestText(d, false)
+	for _, want := range []string{
+		"  PA-1  lead, 14:20: Who takes this?   answer, role coordinator\n" +
+			"        Answer it, your words in body (an apostrophe as \\u0027): baton call entry.append key=PA-1 --body '{\"body\":\"\",\"fields\":{\"target\":\"" + q +
+			"\"},\"idempotency_key\":\"PA-1:answer:" + q + ":1131\",\"type\":\"answer\"}'\n" +
+			"  PA-9  Answer rev-1   unblock\n",
+		"Open it: baton call doc.read ws=PA doc=PA-3 section=h3\n",
+		"Open it: baton call entry.get key=PA-4 id=" + e + "\n",
+		"Open it: baton call summary.get key=PA-5\n",
+		"Open it: baton call item.get key=PA-6 id=" + i + "\n",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the digest lacks %q:\n%s", want, got)
+		}
+	}
+	nowhere := newConfigDir(t)
+	for _, c := range []struct {
+		workspaces []api.DigestWindow
+		commands   int
+	}{{d.Header.Workspaces, 18}, {append(d.Header.Workspaces, api.DigestWindow{Workspace: "PB", AsOfSeq: 9}), 21}} {
+		d.Header.Workspaces = c.workspaces
+		n := 0
+		for _, text := range []string{cli.DigestText(d, false), cli.DigestText(nil, true)} {
+			for _, line := range strings.Split(text, "\n") {
+				_, call, ok := strings.Cut(line, "baton call ")
+				if !ok {
+					continue
+				}
+				n++
+				call, _, _ = strings.Cut(call, " reads it.")
+				words := shellWords(call)
+				if r := run(t, append([]string{"--config-dir", nowhere, "call"}, words...)...); r.code == 0 || !strings.Contains(r.stderr, "no server") {
+					t.Errorf("%d workspaces: baton call refuses the digest's %q: exit %d, %s", len(c.workspaces), line, r.code, r.stderr)
+				}
+				if err := cli.CheckBody(words); err != nil {
+					t.Errorf("%q: %v", line, err)
+				}
+			}
+		}
+		if n != c.commands {
+			t.Errorf("%d workspaces: %d commands, want %d:\n%s", len(c.workspaces), n, c.commands, cli.DigestText(d, false))
 		}
 	}
 }

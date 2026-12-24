@@ -83,7 +83,7 @@ import { ArcBrief, ArcDecisionsNone, ArcGoing, ArcMore, ArcPlan, ArcStrip, ArcSu
 import { ArcDroppedBand } from './arcs/ArcRestore'
 import { ArcPictures, namesPictures, picturesKey } from './arcs/ArcPictures'
 import { arcsLevel, arcWorkflowOf } from '../lib/arcs'
-import { arcPickTargets, dropTarget } from '../lib/arcActions'
+import { arcPickTargets, dropTarget, moveOnLine } from '../lib/arcActions'
 import { useArcLook, useShownSince } from './arcs/data'
 import { arcPhase, decisionKeys, decisionsFact, planApproval, stateWords, waitsFact } from '../lib/arcPage'
 import { blockRows } from '../lib/decisions'
@@ -667,6 +667,10 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
       {summaryFirst && <ArcSummary ws={arcProps.ws} arc={t.key} summary={cur?.summary} now={now} phase={arcProps.phase} />}
     </div>
   )
+  // The arc's call, or the one move back made from its line: Send back to
+  // shaping… and Reopen… end the project's line, above the brief (bat7 C).
+  const arcCall = arcProps && arcWf && <ArcCall t={t} ws={arcProps.ws} wf={arcWf} canWrite={canWrite} onMove={() => void reload()} asks={arcAsks} />
+  const onLine = moveOnLine(arcWf, t.state)
   // The claim line, under a ticket's facts or an arc's steps strip.
   const holdLine = (
     <HoldLine
@@ -725,13 +729,13 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
         call={phone ? byReview : undefined}
         hold={holdLine}
       />
-      {arcProps && arcWf && <ArcStrip {...arcProps} states={arcWf.states ?? []} asOf={ticket.data?.as_of_seq} onMove={() => void reload()} />}
+      {arcProps && arcWf && <ArcStrip {...arcProps} states={arcWf.states ?? []} asOf={ticket.data?.as_of_seq} onMove={() => void reload()} action={onLine && arcCall} />}
       {arcProps && arcWf && <ArcDroppedBand t={t} ws={arcProps.ws} wf={arcWf} targets={targets} restoreTo={ticket.data?.restore_to} canWrite={canWrite} onMove={() => void reload()} />}
       {arcProps && <ArcOutsideNow t={t} ws={arcProps.ws} phase={arcProps.phase} />}
       {arcProps && <ArcHeld ticket={t.key}>{holdLine}</ArcHeld>}
       {arcTop}
       {arcProps && <ArcDecisionCall {...arcProps} />}
-      {arcProps && arcWf && <ArcCall t={t} ws={arcProps.ws} wf={arcWf} canWrite={canWrite} onMove={() => void reload()} asks={arcAsks} />}
+      {!onLine && arcCall}
       {dropping && arcProps && arcDrop && (
         <ArcDropDialog t={t} ws={arcProps.ws} move={arcDrop} idea={t.state === arcWf?.initial} onClose={() => setDropping(false)} onDone={() => (setDropping(false), void reload())} />
       )}

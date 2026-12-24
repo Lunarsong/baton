@@ -52,7 +52,7 @@ go build ./cmd/baton
 <section id="enrol">
   <h2>Enrol an agent</h2>
   <ol>
-    <li>On <b>Team</b>, press <b>Add agent</b> and choose <b>A new agent…</b>. Give its handle, role, a label for the host it runs on and its permissions. <b>Add connection</b> shows a one-time code, the command and a message you can paste to the agent.</li>
+    <li>On <b>Team</b>, press <b>Add agent</b> and choose <b>A new agent…</b>. Give its handle, role, a label for the host it runs on and its permissions: read, write and attach, which lets it send files and pictures, start ticked. <b>Add connection</b> shows a one-time code, the command and a message you can paste to the agent.</li>
     <li>On the agent's host, with the <code>baton</code> command line:
 <pre><code>baton enroll --server http://localhost:8080 --code bt_e_… --host-label build-box-3
 baton session start --role SHOP=implementer</code></pre></li>

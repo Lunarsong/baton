@@ -338,7 +338,8 @@ export interface KeptApprovals {
 /** What a batch's Send came to: each item's result, and those not done, in words. */
 interface ApprovalsSent {
   results: Map<string, Result>
-  not?: string
+  /** Asked each time it is shown: a session over since names no device. */
+  not?: () => string
 }
 
 function ApproveBatch({ items, now, onDone }: { items: ApproveItem[]; now: number; onDone: () => void }) {
@@ -434,7 +435,7 @@ function ApproveBatch({ items, now, onDone }: { items: ApproveItem[]; now: numbe
           })
         for (const { c, idem } of go) {
           // Signed out before the last had gone, a slow server's: the rest stay, and it is said here, the page being gone.
-          if (!still()) return { results, not: `Signed out before all were sent: ${batchOutcomeText(outcomes())}` }
+          if (!still()) return { results, not: () => `Signed out before all were sent: ${batchOutcomeText(outcomes())}` }
           try {
             if (c.kind === 'request') {
               if (c.draft!.choice === 'approve') {
@@ -457,14 +458,14 @@ function ApproveBatch({ items, now, onDone }: { items: ApproveItem[]; now: numbe
           keys.shift()
         }
         const ok = [...results.values()].filter((r) => r.ok).length
-        return { results, not: ok < go.length ? batchOutcomeText(outcomes()) : undefined }
+        return { results, not: ok < go.length ? () => batchOutcomeText(outcomes()) : undefined }
       },
       {
         what: `your answers to ${plural(go.length, 'approval')}`,
         keys,
         back: { to: window.location.pathname + window.location.search, words: 'Open the approvals' },
         kept: { items, cards } satisfies KeptApprovals,
-        says: (r: ApprovalsSent) => (r.not ? { not: r.not } : undefined),
+        says: (r: ApprovalsSent) => (r.not ? { not: r.not() } : undefined),
       },
     )
   }

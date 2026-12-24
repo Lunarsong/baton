@@ -74,6 +74,12 @@ export function arcActions(wf: Wf | undefined, state: string): ArcActions {
   return { back: target((to, i, reason) => i < at && reason && open(to.category)) }
 }
 
+/** Whether the arc's move here is one small action at the end of its line (Send back to shaping…, Reopen…), not a call of its own (bat7 C). */
+export function moveOnLine(wf: Wf | undefined, state: string): boolean {
+  const { back, reopen } = arcActions(wf, state)
+  return !!(back || reopen)
+}
+
 // An idea's two moves (R347), found by their shape, never by order or name
 // (R233): each is a person's move out of state.
 function humanMove(wf: Wf | undefined, state: string, pick: (category: string, reason: boolean) => boolean): ArcMove | undefined {

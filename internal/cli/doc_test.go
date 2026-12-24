@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"image"
 	"image/color"
@@ -144,7 +145,7 @@ func TestDocImport(t *testing.T) {
 func TestDocImportPictures(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
 		w := apitest.New(t, eng)
-		agent := w.Agent("write-2", "box-a", "implementer", apitest.WithBinding("off"), apitest.WithScopes("read", "write"))
+		agent := w.Agent("write-2", "box-a", "implementer", apitest.WithBinding("off"), apitest.WithScopes("read", "write", "attach"))
 		cfg := agentConfig(t, w, agent)
 		dir, _ := gitRepo(t)
 		a, b := colorPNG(t, color.RGBA{10, 160, 10, 255}), colorPNG(t, color.RGBA{160, 10, 160, 255})
@@ -198,6 +199,56 @@ func TestDocImportPictures(t *testing.T) {
 		if r = inDir(t, dir, "--config-dir", cfg, "doc", "import", "big.md", "--workspace", "PA"); r.code != 2 ||
 			!strings.Contains(r.stderr, "big.md cites images/big.png, which is over the 25 MB a picture holds") {
 			t.Errorf("a picture over the limit: exit %d: %s", r.code, r.stderr)
+		}
+		w.Check(t)
+	})
+}
+
+// TestDocImportNoPictures (guard attach_scope, core's): from a connection
+// without the attach permission, baton doc import of a text that cites a
+// picture is refused and names what works: the permission, and
+// --no-pictures, which imports the text alone, each link as written, with
+// --history too.
+func TestDocImportNoPictures(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
+		w := apitest.New(t, eng)
+		cfg := agentConfig(t, w, w.Agent("write-2", "box-a", "implementer", apitest.WithBinding("off"), apitest.WithScopes("read", "write")))
+		dir, _ := gitRepo(t)
+		if err := os.MkdirAll(filepath.Join(dir, "images"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		// Large, so the refusal comes while the form is still being sent, and
+		// is what the command prints all the same.
+		os.WriteFile(filepath.Join(dir, "images", "flow.png"), bytes.Repeat([]byte("picture "), 1<<20), 0o600)
+		gitT(t, dir, "add", "images")
+		text := "# Flow\n![flow](images/flow.png)\n"
+		commitDesign(t, dir, text, "Change 1", 10)
+		commitDesign(t, dir, text+"\n## Part 2\nMore.\n", "Change 2", 11)
+
+		for _, history := range [][]string{nil, {"--history"}} {
+			args := append([]string{"--config-dir", cfg, "--json=false", "doc", "import", "design.md", "--workspace", "PA"}, history...)
+			if r := inDir(t, dir, args...); r.code != cli.ExitRefused || !strings.Contains(r.stderr, "scope_missing") ||
+				!strings.Contains(r.stderr, "to add attach to connection") || !strings.Contains(r.stderr, "baton doc import --no-pictures") {
+				t.Errorf("%v: exit %d: %q %s; want the attach permission and --no-pictures named", history, r.code, r.stdout, r.stderr)
+			}
+			r := inDir(t, dir, append(args, "--no-pictures")...)
+			if want := map[int]string{0: " version 1, 0 pictures sent", 1: " version 2, 0 pictures sent"}[len(history)]; r.code != 0 ||
+				!strings.HasSuffix(strings.TrimSpace(r.stdout), want) || !strings.Contains(r.stderr, "picture_missing: The picture images/flow.png is cited") {
+				t.Fatalf("%v --no-pictures: exit %d: %q %s; want%s", history, r.code, r.stdout, r.stderr, want)
+			}
+			files, texts := importedPictures(t, w, strings.Fields(r.stdout)[0])
+			if len(files) != 0 || !strings.Contains(texts[len(texts)-1], "](images/flow.png)") {
+				t.Errorf("%v --no-pictures: attachments %v, versions %q; want none and the link as written", history, files, texts)
+			}
+		}
+		// A CLI older than the flag has the refusal's other way: the text in
+		// baton call's JSON.
+		sent, _ := json.Marshal(api.DocImportBody{Title: "Flow", Text: text})
+		if r := inDir(t, dir, "--config-dir", cfg, "--json=false", "doc", "import", "design.md", "--workspace", "PA"); !strings.Contains(r.stderr, "where the CLI lacks that flag, baton call doc.import with title and text as its JSON") {
+			t.Errorf("the refusal names no way for a CLI with no --no-pictures: %s", r.stderr)
+		}
+		if r := inDir(t, dir, "--config-dir", cfg, "call", "doc.import", "ws=PA", "--body", string(sent)); r.code != 0 {
+			t.Errorf("baton call doc.import with the text alone: exit %d: %s", r.code, r.stderr)
 		}
 		w.Check(t)
 	})
@@ -346,7 +397,7 @@ func TestImportPicturesAtMost100(t *testing.T) {
 func TestDocImportLatePicture(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
 		w := apitest.New(t, eng)
-		agent := w.Agent("write-2", "box-a", "implementer", apitest.WithBinding("off"), apitest.WithScopes("read", "write"))
+		agent := w.Agent("write-2", "box-a", "implementer", apitest.WithBinding("off"), apitest.WithScopes("read", "write", "attach"))
 		cfg := agentConfig(t, w, agent)
 		dir, _ := gitRepo(t)
 		a, b := colorPNG(t, color.RGBA{10, 160, 10, 255}), colorPNG(t, color.RGBA{160, 10, 160, 255})

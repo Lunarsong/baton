@@ -134,6 +134,16 @@ func (p *Pre) Received() {
 // records if the call ends with it, and returns it.
 func (p *Pre) Refuse(r *problem.Problem) *problem.Problem { return p.at.refuse(r) }
 
+// NeedScope is Cmd.NeedScope for the Prepare phase: a part of the command
+// whose bytes that phase stores needs its scope before the first of them.
+// It returns the refusal, for its caller to add a way out to, or nil.
+func (p *Pre) NeedScope(what string, need registry.Scope) *problem.Problem {
+	if r := scopeRefusal(p.Ctx, p.Q, p.Actor, what, need); r != nil {
+		return p.Refuse(r)
+	}
+	return nil
+}
+
 // Refuse marks r as a refusal the command's handler made, which core
 // records in the security-event stream if the call ends with it and its
 // code is one the stream records (appendix A3: human_only,

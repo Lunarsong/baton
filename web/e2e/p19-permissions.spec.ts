@@ -64,5 +64,5 @@ test('Enrol an agent with propose confirms once before the code is shown', async
   await add.getByRole('button', { name: 'Give these permissions' }).click()
   await expect(page.getByRole('dialog', { name: 'Enrol box-p' })).toBeVisible({ timeout: 10_000 })
   const m = (await lead.web.call('GET', '/v1/connections?workspace=PA')).body.connections.find((x: { host_label: string }) => x.host_label === 'box-p')
-  expect(m.scopes).toEqual(['propose', 'read', 'write'])
+  expect(m.scopes).toEqual(['attach', 'propose', 'read', 'write'])
 })

@@ -43,6 +43,7 @@ import (
 	"baton/internal/store"
 	"baton/internal/ticket"
 	"baton/internal/wait"
+	"baton/internal/workflow"
 )
 
 var (
@@ -186,18 +187,23 @@ func containsID(list []int64, id int64) bool {
 
 // partyOf is the caller as an owed party, over the workspaces given.
 func partyOf(a *core.Actor, spaces []space) api.Party {
-	p := api.Party{Kind: "actor", Actor: a.ID, Handle: a.Handle, Human: a.Kind == core.KindHuman}
+	p := api.Party{Kind: "actor", Actor: a.ID, Handle: a.Handle, Human: a.Kind == core.KindHuman, Acting: entry.ActingRoles(a)}
 	for _, s := range spaces {
 		p.Workspaces = append(p.Workspaces, s.id)
 	}
 	return p
 }
 
-// Questions is the open questions party p answers, as needs.get's Answer
-// lists them: for an actor, those to its handle and to each role it holds,
-// each once. The digest's owed part lists them (BAT-228).
-func Questions(ctx context.Context, q store.Queryer, p api.Party) ([]api.OwedRow, error) {
-	return entry.Owed(ctx, q, p, api.OwedDirBy, api.OwedCursor{}, 0)
+// Question is an open question that waits on an actor (entry.Waiting).
+type Question = entry.Waiting
+
+// Questions is workspace ws's open questions that wait on actor a, oldest
+// first, as its needs.get's Answer lists them: those to its handle and to
+// the role its session acts in, each once, and those to any_human it answers for
+// people (entry.WaitingOn). The digest's owed part lists them (BAT-228,
+// BAT-53).
+func Questions(ctx context.Context, q store.Queryer, ws int64, a *core.Actor, cfg *workflow.Config) ([]Question, error) {
+	return entry.WaitingOn(ctx, q, ws, a, cfg)
 }
 
 // owedRows gathers every source's rows for party p in direction dir, as at

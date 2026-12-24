@@ -1310,7 +1310,7 @@ func specs() []registry.Spec {
 			Events: []string{"doc.agent_set"},
 			Errors: []string{problem.CodeNotAnAgent}},
 		{Name: "doc.import", Method: post, Path: "/v1/workspaces/{ws}/docs/import",
-			Summary: "Import a markdown file as a document's version 1, with its repository path and commit, and with history each commit's text as a version, each linted; as multipart/form-data, with the pictures the text cites, each stored as the document's attachment and every version's links rewritten to it",
+			Summary: "Import a markdown file as a document's version 1, with its repository path and commit, and with history each commit's text as a version, each linted; as multipart/form-data, with the pictures the text cites, which need the attach scope too, each stored as the document's attachment and every version's links rewritten to it",
 			Creds:   writeCred, Access: registry.Writer, Scope: registry.Write, Stream: inWS, Key: registry.KeyAccepted, Status: 201,
 			Raw: registry.RawJSONOrMultipart, In: DocImportIn{}, Out: DocAck{},
 			Events: []string{"ticket.created", "link.added", "attachment.uploaded", "doc.created", "doc.saved"},

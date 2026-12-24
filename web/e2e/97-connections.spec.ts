@@ -37,7 +37,7 @@ test('Enrol an agent sends confirm for decide; Edit permissions confirms propose
   await add.getByTestId('permission-confirm-give').click()
   expect((await created).postDataJSON()).toMatchObject({ handle: 'impl-7' })
   const body = (await connected).postDataJSON()
-  expect(body).toMatchObject({ host_label: 'box-c', workspaces: ['PA'], scopes: ['read', 'write', 'decide'], confirm: ['decide'], responsible: 'lead' })
+  expect(body).toMatchObject({ host_label: 'box-c', workspaces: ['PA'], scopes: ['read', 'write', 'attach', 'decide'], confirm: ['decide'], responsible: 'lead' })
   expect(body).not.toHaveProperty('agent')
 
   const shown = page.getByRole('dialog', { name: 'Enrol box-c' })
@@ -62,9 +62,9 @@ test('Enrol an agent sends confirm for decide; Edit permissions confirms propose
   await expect(dialog.getByTestId('permission-confirm')).toContainText('impl-7 may put admin changes in front of humans to approve.')
   const updated = sent(page, 'PATCH', connectionPath('impl-7', impl.connectionId))
   await dialog.getByRole('button', { name: 'Give these permissions' }).click()
-  expect((await updated).postDataJSON()).toMatchObject({ scopes: ['read', 'write', 'decide', 'propose'], confirm: ['propose'] })
+  expect((await updated).postDataJSON()).toMatchObject({ scopes: ['read', 'write', 'attach', 'decide', 'propose'], confirm: ['propose'] })
   await expect(dialog).toBeHidden({ timeout: 10_000 })
-  expect(want(await lead.web.call('GET', connectionPath('impl-7', impl.connectionId)), 200, 'connection.get').connection.scopes).toEqual(['decide', 'propose', 'read', 'write'])
+  expect(want(await lead.web.call('GET', connectionPath('impl-7', impl.connectionId)), 200, 'connection.get').connection.scopes).toEqual(['attach', 'decide', 'propose', 'read', 'write'])
 
   // Disconnect: the revoke goes to the connection's own path.
   const revoked = sent(page, 'POST', connectionPath('impl-7', impl.connectionId, '/revoke'))

@@ -9,7 +9,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Link } from 'react-router'
 import { Check, Close } from '../icons'
 import { cx } from '../lib/cx'
-import { draftWaits, hideHold, loneHolds, onUntold, undoHold, watchHolds, type Hold } from '../lib/heldSend'
+import { draftWaits, hideHold, loneHolds, onUntold, sentAtSignOut, undoHold, watchHolds, type Hold } from '../lib/heldSend'
 import { failureText } from '../lib/problem'
 import { useShortcuts, useSingleKeys } from '../lib/shortcuts'
 import { mayHaveStored } from '../lib/useSubmit'
@@ -27,8 +27,7 @@ function endWords(h: Hold): { words: string; tone: ToastTone } {
   if (h.phase === 'undone') return { words: `Not sent: ${what}.${h.still() ? ' It is kept as you left it.' : ''}`, tone: 'info' }
   if (h.phase === 'refused') return { words: `${mayHaveStored(h.error) ? `${what}:` : `Not sent: ${what}.`} ${failureText(h.error)}`, tone: 'error' }
   const own = h.held.says?.(h.reply as never)
-  if (own === undefined) return { words: `Sent: ${what}.`, tone: 'success' }
-  return typeof own === 'string' ? { words: own, tone: 'info' } : { words: own.not, tone: 'error' }
+  return own ? { words: own.not, tone: 'error' } : { words: `Sent: ${what}.`, tone: 'success' }
 }
 
 export function HeldLines({ toast }: { toast: Show }) {
@@ -37,10 +36,12 @@ export function HeldLines({ toast }: { toast: Show }) {
   useEffect(
     () =>
       onUntold((h, focus) => {
-        const { words, tone } = endWords(h)
+        const { tone } = endWords(h)
+        // Plain good news is not taken to the sign-in page; whatever did not go is said there.
+        if (tone === 'success' && sentAtSignOut(h)) return
         // One with a way back stays while its words wait there.
-        if (h.phase !== 'sent' && h.held.back && draftWaits(h)) toast(<NotSent h={h} back={h.held.back} focus={focus} />, tone, () => draftWaits(h))
-        else toast(words, tone)
+        const back = h.phase !== 'sent' && draftWaits(h) ? h.held.back : undefined
+        toast(<Ended h={h} back={back} focus={focus} />, tone, back && (() => draftWaits(h)))
       }),
     [toast],
   )
@@ -99,12 +100,12 @@ function Line({ h }: { h: Hold }) {
   )
 }
 
-/** What was not sent, with its way back while its words wait there; by its keys alone once its session is over. */
-function NotSent({ h, back, focus }: { h: Hold; back: { to: string; words: string }; focus: boolean }) {
+/** How a Send ended, with its way back while its words wait there; by its keys alone once its session is over. */
+function Ended({ h, back, focus }: { h: Hold; back?: { to: string; words: string }; focus: boolean }) {
   const waits = useSyncExternalStore(watchHolds, () => draftWaits(h))
   // Read again as the session ends, its words taken up or not.
   useSyncExternalStore(watchHolds, h.still)
-  return <>{endWords(h).words}{waits && <> <Back {...back} id={h.id} focus={focus} /></>}</>
+  return <>{endWords(h).words}{back && waits && <> <Back {...back} id={h.id} focus={focus} /></>}</>
 }
 
 /** The way back to what was not sent, saying which (heldBack), for a page that opens on it. It takes the focus the pressed Undo had. */

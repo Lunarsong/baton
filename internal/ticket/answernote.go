@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"baton/internal/api"
 	"baton/internal/core"
 	"baton/internal/guard"
 	"baton/internal/problem"
@@ -23,13 +24,6 @@ import (
 
 var guardAnswerAsNote = guard.Declare("answer_as_note_warning",
 	"an agent's note on a ticket where a person's question is open carries no answer_as_note warning")
-
-// answerCommand is the command that sends body as the answer to the
-// question target on the ticket key; tag ends its idempotency key.
-func answerCommand(key, target, body, tag string) string {
-	return fmt.Sprintf("baton call entry.append key=%s --body '%s'", key, fixJSON(map[string]any{"type": "answer",
-		"fields": map[string]any{"target": target}, "body": body, "idempotency_key": key + ":answer:" + target + tag}))
-}
 
 // AnswerAsNote is the answer_as_note warning of an agent's note on the
 // ticket ticketID, key, whose text is body, and the id of the question it
@@ -68,7 +62,7 @@ func AnswerAsNote(c *core.Cmd, ticketID, key, body string) ([]problem.Violation,
 	s, cut := core.CutText(body, askSentenceMax)
 	var b strings.Builder
 	fmt.Fprintf(&b, "A note does not answer %s's open question %s of %s UTC, %s. If this note answers it, send it as the answer: %s",
-		asker, id, time.UnixMilli(at).UTC().Format("15:04"), quoteJSON(q), answerCommand(key, id, s, ""))
+		asker, id, time.UnixMilli(at).UTC().Format("15:04"), quoteJSON(q), api.AnswerCommand(key, id, s, ""))
 	if cut {
 		b.WriteString(" The body is cut here: send the whole note.")
 	}
