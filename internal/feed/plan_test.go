@@ -98,10 +98,14 @@ func TestAddressedPlan(t *testing.T) {
 			CASE WHEN x % 20 = 0 THEN CAST(? AS TEXT) WHEN x % 20 = 10 THEN 'role:implementer' WHEN x % 25 = 0 THEN 'any_human' ELSE 'actor:other' || (x % 7) END FROM n`,
 			ws, first, core.AudienceActor+me.ID)
 		exec(`UPDATE workspace SET event_seq = ? WHERE id = ?`, first+many, ws)
-		exec(`ANALYZE`)
 
 		// A coordinator that answers for people reads two parts: its own
 		// audience, and the questions asked of any person.
+		// SQLite reads as a server runs it, with no statistics; PostgreSQL
+		// gathers its own.
+		if eng == store.Postgres {
+			exec(`ANALYZE`)
+		}
 		for _, coordinator := range []bool{false, true} {
 			parts := 1
 			if coordinator {
@@ -138,7 +142,7 @@ func TestAddressedPlan(t *testing.T) {
 				plan := explained(t, q, eng, stmt, args)
 				t.Logf("%s, coordinator %v, 500 events after the cursor:\n%s", eng, coordinator, plan)
 				byKey := regexp.MustCompile(`event_audience(_1)? \(workspace_id=\? AND party=\? AND seq>\? AND seq<\?\)|Index Cond: \(\(workspace_id = [^)]*\) AND \(party = .*\(seq > .*\(seq <= `)
-				walks := regexp.MustCompile(`SCAN (event|event_audience|q|x)\b|Seq Scan on event|event_type \(workspace_id=\? AND type=\?\)`)
+				walks := regexp.MustCompile(`SCAN (event|event_audience|q|x)\b|Seq Scan on event|SEARCH x USING INDEX \S+ \(workspace_id=\? AND seq>|event_type \(workspace_id=\? AND type=\?\)`)
 				if len(byKey.FindAllString(plan, -1)) != parts || walks.MatchString(plan) {
 					t.Errorf("%s: the page does not read its audience by event_audience's key between its bounds:\n%s", eng, plan)
 				}

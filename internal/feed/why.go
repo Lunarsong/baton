@@ -63,6 +63,24 @@ func why(ctx context.Context, db store.Queryer, ws int64, me *core.Actor, to add
 		if slices.Contains(p.Mentions, me.Handle) {
 			return "a mention", nil
 		}
+	case "entry.state_set":
+		// The caller's question, marked answered with an entry written before.
+		var p struct {
+			To string `json:"to"`
+		}
+		if err := json.Unmarshal([]byte(r.payload), &p); err != nil {
+			return "", fmt.Errorf("event %d: payload: %w", r.seq, err)
+		}
+		if p.To == api.EntryAnswered {
+			var asker string
+			err := db.QueryRowContext(ctx, "SELECT author_id FROM entry WHERE workspace_id = ? AND id = ?", ws, r.objectID).Scan(&asker)
+			if err != nil && !store.IsNoRows(err) {
+				return "", err
+			}
+			if asker == me.ID {
+				return "an answer", nil
+			}
+		}
 	case "ticket.created", "ticket.updated":
 		type assignee struct {
 			ID string `json:"id"`

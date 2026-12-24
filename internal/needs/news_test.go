@@ -727,3 +727,34 @@ func TestNewsPlan(t *testing.T) {
 		}
 	})
 }
+
+// TestNewsOfAQuestionMarkedAnswered (BAT-240): the one asked marks a
+// question answered with a note it wrote before. Its asker is told once, as
+// of an answer: the event is addressed to it, with why, and the news names
+// the note and gives its words. Guard marked_answered_audience.
+func TestNewsOfAQuestionMarkedAnswered(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
+		w := newWorld(t, eng)
+		tk := w.ticket(apitest.PA, "Totals on the receipt")
+		q := w.ask(w.impl, tk, apitest.LeadHandle)
+		start := here(t, w, apitest.PA)
+		var n api.EntryAppendOut
+		w.lead.Call("entry.append", apitest.P{"key": tk}, body{"idempotency_key": w.key("note"), "type": "note", "body": "The one with tax."}).
+			WantStatus(t, http.StatusCreated).JSON(t, &n)
+		w.lead.Call("entry.set_state", apitest.P{"key": tk, "id": q}, body{"state": "answered", "answer": n.Entry.ID, "expected_version": 1}).WantStatus(t, http.StatusOK)
+		told := news(t, w.impl, start)
+		wantTold(t, "its question, marked answered", told, "question_answered "+tk)
+		for _, s := range told.Sections {
+			if s.Section == api.SectionNews && (s.Checks[0].Object != n.Entry.ID || s.Checks[0].What != "The one with tax." || s.Checks[0].Actor != apitest.LeadHandle) {
+				t.Errorf("the news row is %+v", s.Checks[0])
+			}
+		}
+		var page api.EventReadOut
+		w.impl.CallQuery("event.read", apitest.P{"ws": apitest.PA}, url.Values{"after": {fmt.Sprint(n.EventSeq)}, "addressed_to": {"me"}}, nil).
+			WantStatus(t, http.StatusOK).JSON(t, &page)
+		if len(page.Events) != 1 || page.Events[0].Type != "entry.state_set" || page.Events[0].Why != "an answer" {
+			t.Errorf("impl-1's baton wait hears %+v", page.Events)
+		}
+		wantTold(t, "past it", news(t, w.impl, here(t, w, apitest.PA)))
+	})
+}

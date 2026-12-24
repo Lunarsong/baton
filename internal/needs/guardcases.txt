@@ -266,3 +266,6 @@ fail sqlite needs_news_left_out ./internal/needs TestNewsPlaces
 fail postgres needs_news_left_out ./internal/needs TestNewsPlaces
 fail sqlite needs_claim_lapsing ./internal/needs TestClaimNews
 fail postgres needs_claim_lapsing ./internal/needs TestClaimNews
+# Marking a question answered with an entry already written tells its asker.
+fail sqlite marked_answered_audience ./internal/needs TestNewsOfAQuestionMarkedAnswered
+fail postgres marked_answered_audience ./internal/needs TestNewsOfAQuestionMarkedAnswered

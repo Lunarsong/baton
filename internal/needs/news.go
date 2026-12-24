@@ -11,6 +11,7 @@ import (
 	"baton/internal/api"
 	"baton/internal/core"
 	"baton/internal/decision"
+	"baton/internal/entry"
 	"baton/internal/guard"
 	"baton/internal/mdref"
 	"baton/internal/problem"
@@ -258,18 +259,22 @@ func (n *newsRead) mark(rows []api.OwedRow, checks ...[]api.CheckRow) {
 
 // ownAudience keeps, of the events addressed to the caller, those on its
 // own things: the audience names too whoever holds or is assigned the
-// ticket.
+// ticket. A question's change of state is news when it is the one that
+// left it answered, with an entry already written.
 const ownAudience = ` AND (e.type IN ('decision.answered', 'decision.defaulted', 'decision.superseded', 'decision.moot', 'decision.withdrawn', 'decision.reclassified', 'ratification.stood')
 		AND EXISTS (SELECT 1 FROM decision d WHERE d.workspace_id = e.workspace_id AND d.id = e.object_id AND d.raised_by = ?)
 	OR e.type IN ('wait.satisfied', 'wait.closed', 'wait.cancelled')
 		AND EXISTS (SELECT 1 FROM wait w WHERE w.workspace_id = e.workspace_id AND w.id = e.object_id AND w.owed_to = ?)
 	OR e.type = 'entry.appended'
 		AND EXISTS (SELECT 1 FROM entry x JOIN entry y ON y.workspace_id = x.workspace_id AND y.id = x.target_entry_id
-			WHERE x.workspace_id = e.workspace_id AND x.id = e.object_id AND x.type = 'answer' AND y.type = 'question' AND y.author_id = ?))`
+			WHERE x.workspace_id = e.workspace_id AND x.id = e.object_id AND x.type = 'answer' AND y.type = 'question' AND y.author_id = ?)
+	OR e.type = 'entry.state_set'
+		AND EXISTS (SELECT 1 FROM entry x WHERE x.workspace_id = e.workspace_id AND x.id = e.object_id AND x.type = 'question' AND x.author_id = ?
+			AND x.state = 'answered' AND x.closed_at = e.at))`
 
 // anyAudience is ownAudience with needs_news_own off.
 const anyAudience = ` AND e.type IN ('decision.answered', 'decision.defaulted', 'decision.superseded', 'decision.moot', 'decision.withdrawn', 'decision.reclassified', 'ratification.stood',
-	'wait.satisfied', 'wait.closed', 'wait.cancelled') AND ? <> '' AND ? <> '' AND ? <> ''`
+	'wait.satisfied', 'wait.closed', 'wait.cancelled') AND ? <> '' AND ? <> '' AND ? <> '' AND ? <> ''`
 
 // newsQuery reads a workspace's news: the time of the event at the cursor;
 // then the first rows after it, up to the head the read saw, with how many
@@ -314,12 +319,13 @@ func (s *newsSpace) read(ctx context.Context, q store.Queryer, a *core.Actor, li
 		audience = anyAudience
 	}
 	rows, err := q.QueryContext(ctx, newsQuery(audience), s.id, s.from,
-		s.id, core.AudienceActor+a.ID, s.from, s.head, a.ID, a.ID, a.ID, a.ID,
+		s.id, core.AudienceActor+a.ID, s.from, s.head, a.ID, a.ID, a.ID, a.ID, a.ID,
 		s.id, s.from, s.head, a.ID, a.ID, limit)
 	if err != nil {
 		return fmt.Errorf("news of %s: %w", s.key, err)
 	}
 	defer rows.Close()
+	marked := map[int]string{} // the entries questions were marked answered with, by row
 	for rows.Next() {
 		var e newsEvent
 		if err := rows.Scan(&s.fromAt, &s.total, &e.seq, &e.at, &e.typ, &e.actor, &e.payload, &e.redacted, &e.object,
@@ -327,10 +333,35 @@ func (s *newsSpace) read(ctx context.Context, q store.Queryer, a *core.Actor, li
 			return err
 		}
 		if e.seq > 0 {
+			if e.typ == entry.EventStateSet && e.redacted == 0 {
+				var pl struct {
+					Answer string `json:"answer"`
+				}
+				_ = json.Unmarshal([]byte(e.payload), &pl)
+				marked[len(s.rows)] = pl.Answer
+			}
 			s.rows, s.seqs = append(s.rows, s.row(&e)), append(s.seqs, e.seq)
 		}
 	}
-	return rows.Err()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	if err := rows.Close(); err != nil {
+		return err
+	}
+	// Such a row names the entry and gives its words, as an answer's does.
+	for i, id := range marked {
+		var body string
+		err := q.QueryRowContext(ctx, "SELECT body FROM entry WHERE workspace_id = ? AND id = ?", s.id, id).Scan(&body)
+		if store.IsNoRows(err) {
+			continue
+		}
+		if err != nil {
+			return fmt.Errorf("news of %s: %w", s.key, err)
+		}
+		s.rows[i].Object, s.rows[i].What = id, mdref.OwnWordsFirst(body)
+	}
+	return nil
 }
 
 // newsEvent is one event newsQuery reads, with what its words name.

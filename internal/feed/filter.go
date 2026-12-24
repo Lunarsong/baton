@@ -251,9 +251,11 @@ func (fl *filter) where(ws, after, head int64, ticketID, self string, to address
 			args = append(args, after, head)
 			if to.questions {
 				// Of what is addressed to any person, an entry is a
-				// question; one the caller asked is not its to answer.
-				b.WriteString(` UNION ALL SELECT q.seq FROM event_audience q JOIN event x ON x.workspace_id = q.workspace_id AND x.seq = q.seq
-					WHERE q.workspace_id = ? AND q.party = ? AND q.seq > ? AND q.seq <= ? AND x.type = 'entry.appended' AND x.actor_id <> ?`)
+				// question; one the caller asked is not its to answer. The
+				// event is read in a subselect, not a join: SQLite, which
+				// has no statistics, joins the two by walking the events.
+				b.WriteString(` UNION ALL SELECT q.seq FROM event_audience q WHERE q.workspace_id = ? AND q.party = ? AND q.seq > ? AND q.seq <= ?
+					AND (SELECT x.type FROM event x WHERE x.workspace_id = q.workspace_id AND x.seq = q.seq AND x.actor_id <> ?) = 'entry.appended'`)
 				args = append(args, ws, core.AudienceAnyHuman, after, head, self)
 			}
 			b.WriteString(")")
