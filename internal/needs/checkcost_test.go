@@ -1,0 +1,75 @@
+package needs_test
+
+import (
+	"context"
+	"net/http"
+	"regexp"
+	"strings"
+	"testing"
+
+	"baton/internal/api"
+	"baton/internal/apitest"
+	"baton/internal/core"
+	needspkg "baton/internal/needs"
+	"baton/internal/store"
+	"baton/internal/testenv"
+	"baton/internal/ticket"
+)
+
+// checkReads is what each read of a person's Check, known by of's words in
+// its statement, looks its rows up by on SQLite, which keeps no statistics
+// (by), and the step that reads rows it then throws away (never).
+var checkReads = map[string]struct {
+	of        string
+	by, never *regexp.Regexp
+}{
+	// Each ticket's claims once, and the open decisions and waits once.
+	"working": {"AS holder", regexp.MustCompile(`(?s)LIST SUBQUERY \d+\n.*SEARCH d USING INDEX decision_state_deadline`),
+		regexp.MustCompile(`SEARCH n USING INDEX claim_ticket|SEARCH da USING INDEX decision_about_ticket`)},
+	"hand-offs":   {"e.type = 'handoff'", regexp.MustCompile(`SEARCH t USING INDEX ticket_state \(workspace_id=\? AND state=\?\)`), nil},
+	"claim flags": {"COALESCE(lc.end_reason, '')", regexp.MustCompile(`SEARCH t USING INDEX ticket_state \(workspace_id=\? AND state=\?\)`), nil},
+	"review":      {"FROM ticket_assignee x WHERE", regexp.MustCompile(`SEARCH t USING INDEX ticket_state \(workspace_id=\? AND state=\?\)`), nil},
+}
+
+// TestCheckReadsWhatItShows: the reads of a person's Check and Review visit
+// the rows they answer with, not every ticket, claim or decision of the
+// workspace. PostgreSQL's plans, which follow its statistics, are logged.
+func TestCheckReadsWhatItShows(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		w.ReviewByOther(t, apitest.PA)
+		// An active ticket assigned to impl-1, which lead answers for, has
+		// Check read the claim flags for its stale rows.
+		var made api.TicketCreateOut
+		w.lead.Call("ticket.create", apitest.P{"ws": apitest.PA}, body{"idempotency_key": w.key("cost"), "title": "Receipts",
+			"summary": body{"goal": "The total is right."}, "assignees": []string{"impl-1"}}).WantStatus(t, http.StatusCreated).JSON(t, &made)
+		w.move(w.lead, made.Ticket.Key, "ready", nil)
+		w.impl.Call("claim.take", apitest.P{"key": made.Ticket.Key}, body{"move_to": "in-progress", "expected_version": 2}).WantSuccess(t)
+		lead := &core.Actor{ID: w.ActorID(apitest.LeadHandle), Handle: apitest.LeadHandle, Kind: core.KindHuman}
+		pr, now := &planReads{Queryer: w.Store().R}, w.Clock.NowMs()
+		if err := needspkg.CheckReads(context.Background(), pr, lead, now); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := ticket.Review(context.Background(), pr, &core.Actor{ID: w.ActorID("impl-1"), Handle: "impl-1", Kind: core.KindAgent}, []int64{w.WS(apitest.PA)}, now); err != nil {
+			t.Fatal(err)
+		}
+		for name, r := range checkReads {
+			n := 0
+			for i, s := range pr.stmts {
+				if !strings.Contains(s, r.of) {
+					continue
+				}
+				n++
+				plan := strings.Join(queryPlan(t, w.Store().R, engine, s, pr.args[i]), "\n")
+				if engine != store.SQLite {
+					t.Logf("%s: %s, plan of\n%s\n%s", engine, name, s, plan)
+				} else if !r.by.MatchString(plan) || r.never != nil && r.never.MatchString(plan) {
+					t.Errorf("the read of %s visits rows it does not answer with:\n%s\nits plan:\n%s", name, s, plan)
+				}
+			}
+			if n == 0 {
+				t.Errorf("no read of %s in %d statements", name, len(pr.stmts))
+			}
+		}
+	})
+}

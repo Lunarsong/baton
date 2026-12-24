@@ -162,7 +162,7 @@ func reviewSpace(ctx context.Context, q store.Queryer, a *core.Actor, ws int64, 
 		LEFT JOIN event e ON e.workspace_id = t.workspace_id AND e.seq = t.state_entered_seq
 		LEFT JOIN actor p ON p.id = e.actor_id
 		LEFT JOIN summary m ON m.workspace_id = t.workspace_id AND m.ticket_id = t.id
-		WHERE t.workspace_id = ? AND t.type <> ? AND t.state IN (`+placeholders(len(args)-3)+`) ORDER BY t.number`, args...)
+		WHERE t.workspace_id = ? AND t.type <> ? AND t.state IN (`+placeholders(len(args)-3)+`) ORDER BY +t.number`, args...)
 	if err != nil {
 		return nil, nil, err
 	}
