@@ -99,6 +99,9 @@ test('at 400% zoom the keyboard’s way to Send, Undo and Send now keeps each cl
     await expect(page.getByTestId(id)).toBeFocused()
     const top = await page.evaluate(() => [document.activeElement!.getBoundingClientRect().top, document.querySelector('header')!.getBoundingClientRect().bottom])
     expect(top[0], id).toBeGreaterThanOrEqual(top[1])
+    // The room kept at the foot is the bar's own height and 12 pixels, however many lines the bar has.
+    const over = () => page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom) - document.querySelector('[data-sticky-bar]')!.getBoundingClientRect().height)
+    await expect.poll(async () => Math.abs((await over()) - 12), id).toBeLessThan(1)
   }
   await page.getByTestId('option').nth(1).focus()
   for (let i = 0; i < 16 && !(await page.getByTestId('send').evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab')
