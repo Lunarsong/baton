@@ -252,6 +252,11 @@ func TestNewsByCommand(t *testing.T) {
 		late := toRole(body{"default": body{"option": "B", "deadline": w.Clock.NowMs() + (4 * time.Hour).Milliseconds(), "on_deadline": "apply_default"}})
 		blocked, tk, held := w.ticket(apitest.PA, "The export"), w.ticket(apitest.PA, "Totals on the receipt"), w.ticket(apitest.PA, "Totals on the invoice")
 		moot := w.raise(w.impl, apitest.PA, apitest.LeadHandle, nil, blocked)
+		withdrawn, open, answered := w.raise(w.impl, apitest.PA, apitest.LeadHandle, nil), w.raise(w.impl, apitest.PA, apitest.LeadHandle, nil), toRole(nil)
+		w.answer(rev, answered)
+		stricter := func(key string, version int) {
+			w.lead.Call("decision.reclassify", apitest.P{"key": key}, body{"idempotency_key": w.key("reclassify"), "expected_version": version, "kind": "product-direction"}).WantSuccess(t)
+		}
 		theirs := w.ask(w.coord, tk, apitest.LeadHandle)
 		w.move(w.lead, held, "ready", nil)
 		impl2.Call("claim.take", apitest.P{"key": held}, body{"move_to": "in-progress", "expected_version": 2}).WantSuccess(t)
@@ -276,6 +281,12 @@ func TestNewsByCommand(t *testing.T) {
 			{"ratified", func() { w.reply(w.lead, ratified, body{"kind": "ratify"}) }, []string{"ratified " + ratified + "|lead||||"}},
 			{"moot", func() { w.move(w.lead, blocked, "wont-fix", body{"fields": body{"wont_fix_reason": "Not needed."}}) },
 				[]string{"moot " + moot + "|lead||||"}},
+			{"withdrawn by whom it was addressed to", func() {
+				w.lead.Call("decision.withdraw", apitest.P{"key": withdrawn}, body{"expected_version": 1, "reason": "Settled in the plan."}).WantStatus(t, http.StatusOK)
+			}, []string{"withdrawn " + withdrawn + "|lead||||"}},
+			{"reclassified while open", func() { stricter(open, 1) }, []string{"reclassified " + open + "|lead||product-direction||"}},
+			{"reclassified once answered", func() { stricter(answered, 2) },
+				[]string{"reclassified " + answered + "|lead||product-direction|" + "PA-D12" + "|"}},
 			{"a wait on another's question", func() {
 				w.lead.Call("entry.append", apitest.P{"key": tk}, body{"idempotency_key": w.key("answer"), "type": "answer", "body": "The one with tax.",
 					"fields": body{"target": theirs}}).WantStatus(t, http.StatusCreated)
@@ -297,6 +308,9 @@ func TestNewsByCommand(t *testing.T) {
 			for _, r := range section(t, news(t, w.impl, at), api.SectionNews).Checks {
 				if strings.Contains(r.What, "your question") {
 					t.Errorf("%s: %q, and the question is another's", x.name, r.What)
+				}
+				if want := map[string]string{"withdrawn": "Settled in the plan."}[r.Source]; r.Reason != want {
+					t.Errorf("%s: reason %q, want %q", x.name, r.Reason, want)
 				}
 			}
 		}

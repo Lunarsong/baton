@@ -49,6 +49,8 @@ const (
 	NewsAnswered         = "answered"
 	NewsDelegated        = "delegated"
 	NewsRatified         = "ratified"
+	NewsWithdrawn        = "withdrawn"
+	NewsReclassified     = "reclassified"
 	NewsQuestionAnswered = "question_answered"
 	NewsWaitClosed       = "wait_closed"
 	NewsWaitCancelled    = "wait_cancelled"
@@ -342,7 +344,7 @@ type CheckRow struct {
 	ID string `json:"id" doc:"The row's id, opaque: what read_marker.set takes to acknowledge through it, for a person on the web; an agent marks its FYI read with fyi.read and the workspace's head from heads" example:"e3.1203"`
 	At int64  `json:"at" doc:"When, in UTC milliseconds"`
 	// Source says what the row is.
-	Source    string `json:"source" enum:"default_applied,delegation_resolved,agent_answer,answered_for_you,human_only_refused,connection_mismatch,grant_used,pickup_refused,moot,superseded,overridden,stood,wait_satisfied,item_dropped,behind,claim_forced,claim_stranded,claim_stopped,stale,steps_without_tickets,merged,fixed_by,not_duplicate,reply,mention,answered,delegated,ratified,question_answered,wait_closed,wait_cancelled,claim_lost,claim_lapsing" doc:"What the row is. News alone gives answered, delegated, ratified, question_answered, wait_closed, wait_cancelled and claim_lost, on the caller's own decision, question, wait or claim; claim_lapsing is the session's own claim in the last third of its lease, in Check on a read with since" example:"default_applied"`
+	Source    string `json:"source" enum:"default_applied,delegation_resolved,agent_answer,answered_for_you,human_only_refused,connection_mismatch,grant_used,pickup_refused,moot,superseded,overridden,stood,wait_satisfied,item_dropped,behind,claim_forced,claim_stranded,claim_stopped,stale,steps_without_tickets,merged,fixed_by,not_duplicate,reply,mention,answered,delegated,ratified,withdrawn,reclassified,question_answered,wait_closed,wait_cancelled,claim_lost,claim_lapsing" doc:"What the row is. News alone gives answered, delegated, ratified, withdrawn, reclassified, question_answered, wait_closed, wait_cancelled and claim_lost, on the caller's own decision, question, wait or claim; claim_lapsing is the session's own claim in the last third of its lease, in Check on a read with since" example:"default_applied"`
 	Workspace string `json:"workspace,omitempty" example:"PA"`
 	Ticket    string `json:"ticket,omitempty" example:"PA-7"`
 	Object    string `json:"object,omitempty" doc:"The decision's key, the wait's or item's id, a reply's or mention's entry, or for fixed_by the fixed-by link, which link.remove takes to say it was not fixed" example:"PA-D7"`
@@ -363,12 +365,12 @@ type CheckRow struct {
 	Link    string `json:"link,omitempty" doc:"For a mention in an agent's FYI: its page on the web, the comment's, the entry's or the ticket's; for a step's detail's, the arc's with that step's detail open (#step-<id>)" example:"/w/PA/docs/PA-40#comment-dc_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
 	// Target is what a satisfied wait waited on, as people name it, or
 	// the ticket a merged row's duplicate went into or came out of.
-	Target string `json:"target,omitempty" doc:"For superseded in news: the decision that superseded it, by key; for a satisfied, closed or cancelled wait: what it waited on, as people name it (a ticket's or decision's key, a handle, role:<label> or an external wait's reference), cut to 40 characters; for merged: the ticket the duplicate went into, or came out of in an unmerge, by key" example:"PA-5"`
+	Target string `json:"target,omitempty" doc:"For superseded in news: the decision that superseded it, by key; for reclassified: the decision that takes its place, by key, none for one that was still open; for a satisfied, closed or cancelled wait: what it waited on, as people name it (a ticket's or decision's key, a handle, role:<label> or an external wait's reference), cut to 40 characters; for merged: the ticket the duplicate went into, or came out of in an unmerge, by key" example:"PA-5"`
 	Actor  string `json:"actor,omitempty" doc:"The agent concerned, who answered or acted (none on a lapsed claim or for what the server did by itself, as a default), or who wrote a reply or a mention, by handle; for steps_without_tickets in a person's Check, the agent that planned or holds the arc, or the person themselves" example:"impl-1"`
 	// By, Reason and ProgressAt say who took an agent's claim over by
 	// force, why, and when the agent last reported progress before it.
 	By         string `json:"by,omitempty" doc:"For claim_forced: who took the claim over, by handle" example:"ops"`
-	Reason     string `json:"reason,omitempty" doc:"For claim_forced: the takeover's reason, cut to fit, marked truncated" example:"Needed for today's release."`
+	Reason     string `json:"reason,omitempty" doc:"For claim_forced: the takeover's reason; for withdrawn: why; cut to fit, marked truncated" example:"Needed for today's release."`
 	ProgressAt int64  `json:"progress_at,omitempty" doc:"For claim_forced: when the agent last reported progress before it, in UTC milliseconds"`
 	// State is the state of a row's ticket, when its subject is one: a
 	// reply's or a mention's ticket's (R465), a stranded or stale ticket's,
@@ -384,7 +386,7 @@ type CheckRow struct {
 	// Option and Answer say what a decision's answer or default chose,
 	// so a person can confirm what was done for them without opening it.
 	Option string `json:"option,omitempty" doc:"For a decision's answer or default: the option chosen, by its key" example:"B"`
-	Answer string `json:"answer,omitempty" doc:"For a decision's answer or default: the chosen option's label, or the answer's words, cut to 60 bytes, marked truncated; for delegated: whom to" example:"Round per line"`
+	Answer string `json:"answer,omitempty" doc:"For a decision's answer or default: the chosen option's label, or the answer's words, cut to 60 bytes, marked truncated; for delegated: whom to; for reclassified: the kind it now has" example:"Round per line"`
 	Code   string `json:"code,omitempty" doc:"A refusal's code, how a claim was lost (expired, taken_over, broken, or moved or closed when someone else moved its ticket out of work or closed it), a Not moved ticket's newest reason, a stranded claim's end (session_ended, abandoned or connection_revoked), a stopped claim's stop (no_change), for merged what the agent did: merged or unmerged (a line of one agent's merges and unmerges has none), or for steps_without_tickets the part of the agent or person it names: planner (planned the arc) or holder (holds the arc, which another planned)" example:"human_only"`
 	// Operation is what a refused agent called.
 	Operation string `json:"operation,omitempty" doc:"For a refusal: the operation the agent called" example:"connection.get"`

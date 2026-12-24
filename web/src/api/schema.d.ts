@@ -4237,7 +4237,7 @@ export interface components {
              */
             actor?: string;
             /**
-             * @description For a decision's answer or default: the chosen option's label, or the answer's words, cut to 60 bytes, marked truncated; for delegated: whom to
+             * @description For a decision's answer or default: the chosen option's label, or the answer's words, cut to 60 bytes, marked truncated; for delegated: whom to; for reclassified: the kind it now has
              * @example Round per line
              */
             answer?: string;
@@ -4319,7 +4319,7 @@ export interface components {
              */
             read?: string;
             /**
-             * @description For claim_forced: the takeover's reason, cut to fit, marked truncated
+             * @description For claim_forced: the takeover's reason; for withdrawn: why; cut to fit, marked truncated
              * @example Needed for today's release.
              */
             reason?: string;
@@ -4329,11 +4329,11 @@ export interface components {
              */
             section?: string;
             /**
-             * @description What the row is. News alone gives answered, delegated, ratified, question_answered, wait_closed, wait_cancelled and claim_lost, on the caller's own decision, question, wait or claim; claim_lapsing is the session's own claim in the last third of its lease, in Check on a read with since
+             * @description What the row is. News alone gives answered, delegated, ratified, withdrawn, reclassified, question_answered, wait_closed, wait_cancelled and claim_lost, on the caller's own decision, question, wait or claim; claim_lapsing is the session's own claim in the last third of its lease, in Check on a read with since
              * @example default_applied
              * @enum {string}
              */
-            source: "default_applied" | "delegation_resolved" | "agent_answer" | "answered_for_you" | "human_only_refused" | "connection_mismatch" | "grant_used" | "pickup_refused" | "moot" | "superseded" | "overridden" | "stood" | "wait_satisfied" | "item_dropped" | "behind" | "claim_forced" | "claim_stranded" | "claim_stopped" | "stale" | "steps_without_tickets" | "merged" | "fixed_by" | "not_duplicate" | "reply" | "mention" | "answered" | "delegated" | "ratified" | "question_answered" | "wait_closed" | "wait_cancelled" | "claim_lost" | "claim_lapsing";
+            source: "default_applied" | "delegation_resolved" | "agent_answer" | "answered_for_you" | "human_only_refused" | "connection_mismatch" | "grant_used" | "pickup_refused" | "moot" | "superseded" | "overridden" | "stood" | "wait_satisfied" | "item_dropped" | "behind" | "claim_forced" | "claim_stranded" | "claim_stopped" | "stale" | "steps_without_tickets" | "merged" | "fixed_by" | "not_duplicate" | "reply" | "mention" | "answered" | "delegated" | "ratified" | "withdrawn" | "reclassified" | "question_answered" | "wait_closed" | "wait_cancelled" | "claim_lost" | "claim_lapsing";
             /**
              * Format: int64
              * @description For stale: how long, in seconds, the ticket has stood unchanged, the workspace's stale_active_s; for behind: how long, in seconds, it has been behind
@@ -4356,7 +4356,7 @@ export interface components {
              */
             step?: string;
             /**
-             * @description For superseded in news: the decision that superseded it, by key; for a satisfied, closed or cancelled wait: what it waited on, as people name it (a ticket's or decision's key, a handle, role:<label> or an external wait's reference), cut to 40 characters; for merged: the ticket the duplicate went into, or came out of in an unmerge, by key
+             * @description For superseded in news: the decision that superseded it, by key; for reclassified: the decision that takes its place, by key, none for one that was still open; for a satisfied, closed or cancelled wait: what it waited on, as people name it (a ticket's or decision's key, a handle, role:<label> or an external wait's reference), cut to 40 characters; for merged: the ticket the duplicate went into, or came out of in an unmerge, by key
              * @example PA-5
              */
             target?: string;

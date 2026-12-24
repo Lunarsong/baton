@@ -259,7 +259,7 @@ func (n *newsRead) mark(rows []api.OwedRow, checks ...[]api.CheckRow) {
 // ownAudience keeps, of the events addressed to the caller, those on its
 // own things: the audience names too whoever holds or is assigned the
 // ticket.
-const ownAudience = ` AND (e.type IN ('decision.answered', 'decision.defaulted', 'decision.superseded', 'decision.moot', 'ratification.stood')
+const ownAudience = ` AND (e.type IN ('decision.answered', 'decision.defaulted', 'decision.superseded', 'decision.moot', 'decision.withdrawn', 'decision.reclassified', 'ratification.stood')
 		AND EXISTS (SELECT 1 FROM decision d WHERE d.workspace_id = e.workspace_id AND d.id = e.object_id AND d.raised_by = ?)
 	OR e.type IN ('wait.satisfied', 'wait.closed', 'wait.cancelled')
 		AND EXISTS (SELECT 1 FROM wait w WHERE w.workspace_id = e.workspace_id AND w.id = e.object_id AND w.owed_to = ?)
@@ -268,7 +268,7 @@ const ownAudience = ` AND (e.type IN ('decision.answered', 'decision.defaulted',
 			WHERE x.workspace_id = e.workspace_id AND x.id = e.object_id AND x.type = 'answer' AND y.type = 'question' AND y.author_id = ?))`
 
 // anyAudience is ownAudience with needs_news_own off.
-const anyAudience = ` AND e.type IN ('decision.answered', 'decision.defaulted', 'decision.superseded', 'decision.moot', 'ratification.stood',
+const anyAudience = ` AND e.type IN ('decision.answered', 'decision.defaulted', 'decision.superseded', 'decision.moot', 'decision.withdrawn', 'decision.reclassified', 'ratification.stood',
 	'wait.satisfied', 'wait.closed', 'wait.cancelled') AND ? <> '' AND ? <> '' AND ? <> ''`
 
 // newsQuery reads a workspace's news: the time of the event at the cursor;
@@ -362,7 +362,7 @@ func (s *newsSpace) row(e *newsEvent) api.CheckRow {
 	case e.decision > 0:
 		n := decision.NewsOf(e.typ, e.payload, e.options)
 		r.Object, r.Read, r.What = fmt.Sprintf("%s-D%d", s.key, e.decision), "decision.get", e.question
-		r.Source, r.Option, r.Answer, r.Target, r.Truncated = n.Source, n.Option, n.Answer, n.By, n.Truncated
+		r.Source, r.Option, r.Answer, r.Target, r.Reason, r.Truncated = n.Source, n.Option, n.Answer, n.By, n.Reason, n.Truncated
 	case e.kind != "":
 		name := e.onActor
 		if e.onTicket > 0 {
@@ -403,7 +403,7 @@ func (s *newsSpace) row(e *newsEvent) api.CheckRow {
 		r.Source, r.Read, r.What = api.NewsQuestionAnswered, "entry.get", mdref.OwnWordsFirst(pl.Body)
 	}
 	if e.redacted != 0 {
-		r.What, r.Option, r.Answer, r.Target, r.Truncated = "", "", "", "", false
+		r.What, r.Option, r.Answer, r.Target, r.Reason, r.Truncated = "", "", "", "", "", false
 	}
 	return r
 }

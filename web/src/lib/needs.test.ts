@@ -260,6 +260,8 @@ describe('checkHref: every Check and FYI row the server sends opens its page, or
     | 'answered'
     | 'delegated'
     | 'ratified'
+    | 'withdrawn'
+    | 'reclassified'
     | 'question_answered'
     | 'wait_closed'
     | 'wait_cancelled'

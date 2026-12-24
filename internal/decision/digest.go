@@ -131,10 +131,11 @@ func answerText(option, text string) string {
 
 // News is what a decision's event says to its raiser (BAT-240): what the
 // event did, as needs.get's news names it, the option chosen and its
-// label or the answer's words, cut, and the decision that superseded it.
+// label or the answer's words, cut; the decision that superseded it or took
+// its place, and the kind it now has; and why it was withdrawn.
 type News struct {
-	Source, Option, Answer, By string
-	Truncated                  bool
+	Source, Option, Answer, By, Reason string
+	Truncated                          bool
 }
 
 // NewsOf reads the news in event typ's payload, on a decision whose
@@ -147,9 +148,16 @@ func NewsOf(typ, payload, options string) News {
 		Text       string `json:"text"`
 		DelegateTo string `json:"delegate_to"`
 		By         string `json:"by"`
+		Reason     string `json:"reason"`
+		To         string `json:"to"`
+		Successor  string `json:"reclassified_to"`
 	}
 	_ = json.Unmarshal([]byte(payload), &pl)
 	switch typ {
+	case EventWithdrawn:
+		return News{Source: api.NewsWithdrawn, Reason: pl.Reason}
+	case EventReclassified:
+		return News{Source: api.NewsReclassified, Answer: pl.To, By: pl.Successor}
 	case EventDefaulted:
 		return newsAnswer("default_applied", pl.Option, pl.Text, options)
 	case EventMoot:
