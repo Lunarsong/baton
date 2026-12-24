@@ -250,6 +250,41 @@ func TestRollupListsWhatTheReaderOwes(t *testing.T) {
 	})
 }
 
+// TestRollupNamedBeforeAnyones (BAT-259; guard rollup_by_name): what asks
+// the reader by name or role comes before what any person may do, a question
+// of theirs before anyone's urgent decision; of anyone's, decisions first,
+// then other waits; then other people's. A ticket held by both shows theirs.
+func TestRollupNamedBeforeAnyones(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		w.Human("dev-1", apitest.Member, apitest.PA)
+		sam := w.Human("sam", apitest.Member, apitest.PA)
+		outside := w.create(w.lead, apitest.PA, body{"title": "Payments page copy"})
+		arc := w.arcIn("building", "Checkout redesign")
+		asks := func(kid, to string) {
+			t.Helper()
+			q := w.appendEntry(w.lead, outside, body{"type": "question", "body": "Which page does the email link?", "fields": body{"addressee": to}})
+			w.lead.Call("wait.add", apitest.P{"key": kid}, body{"idempotency_key": "named-" + kid, "kind": "question", "target": q.Entry.ID,
+				"reason": "The page waits on it."}).WantStatus(t, http.StatusCreated)
+		}
+		var kids []string
+		for _, title := range []string{"Receipts", "Discount codes", "Shipping costs", "Gift card totals", "Currency rounding"} {
+			kids = append(kids, w.child(arc, title))
+		}
+		devs := w.holding(kids[0], "dev-1", "urgent", nil)
+		asks(kids[1], "any_human")
+		anyones := w.holding(kids[2], "any_human", "urgent", nil)
+		w.holding(kids[3], "any_human", "urgent", nil)
+		asks(kids[3], "sam")
+		sams := w.holding(kids[4], "sam", "low", nil)
+		want := []api.ArcBlockedChild{{Key: kids[4], Decision: sams}, {Key: kids[3], OwedBy: "sam"}, {Key: kids[2], Decision: anyones},
+			{Key: kids[1], OwedBy: "any_human"}, {Key: kids[0], Decision: devs}}
+		if got := w.get(sam, arc, nil).Rollup.Blocked; !slices.Equal(got, want) {
+			t.Errorf("sam reads %+v; want %+v", got, want)
+		}
+	})
+}
+
 // TestRollupReaderDelegatedAndShared (BAT-259): the rollup reads what is
 // the reader's by Decide's own rule. A decision delegated to them is
 // theirs, and no longer the delegator's; one shared with them to decide is

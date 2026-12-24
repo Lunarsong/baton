@@ -3276,7 +3276,7 @@ export interface components {
             /** @example PA-41 */
             key: string;
             /**
-             * @description Who owes the wait it shows, cut to 40 characters: the oldest the caller owes, by needs.get's rules, even when someone else's decision holds the ticket too, else, with no decision, the oldest; a handle, role:<label>, any_human or arcs_approvers (whom the question asks, for a question wait; who approves, for an approval wait); the ticket's key when it waits on a ticket, which holds no person; empty when it waits on a decision
+             * @description Who owes the wait it shows, cut to 40 characters: the oldest the caller owes, by needs.get's rules, even when someone else's decision, or one any person may answer, holds the ticket too, else, with no decision, the oldest; a handle, role:<label>, any_human or arcs_approvers (whom the question asks, for a question wait; who approves, for an approval wait); the ticket's key when it waits on a ticket, which holds no person; empty when it waits on a decision
              * @example role:reviewer
              */
             owed_by: string;
@@ -3379,7 +3379,7 @@ export interface components {
              * @description Children created after the plan's first approval and made from none of its items
              */
             added_after_plan?: number;
-            /** @description Blocked children, each with the decision it waits on or who owes its wait: at most 5, then blocked_count. In the order of the wait each shows: a decision the caller is asked to answer, by name or role, then as any person; then another wait the caller owes, oldest first; then a decision that waits on someone else; then the rest; by number at a tie */
+            /** @description Blocked children, each with the decision it waits on or who owes its wait: at most 5, then blocked_count. In the order of the wait each shows: a decision that asks the caller by name or role; then another wait the caller owes that does, oldest first; then a decision any person may answer, for a person who may; then another wait any person may end; then a decision that waits on someone else; then the rest; by number at a tie */
             blocked?: components["schemas"]["ArcBlockedChild"][] | null;
             /**
              * Format: int64

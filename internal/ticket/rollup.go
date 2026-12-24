@@ -43,7 +43,7 @@ var guardRollupOwed = guard.Declare("rollup_reader_waits",
 	"an arc's rollup lists a question or an approval the reader owes after every decision, so other people's low ones push it off the list and its ticket names their decision instead")
 
 var guardRollupByName = guard.Declare("rollup_by_name",
-	"an arc's rollup orders a decision asked of any person among those asked of the reader by name or role, so an urgent one for anybody hides one only the reader is asked")
+	"an arc's rollup orders what any person may do among what asks the reader by name or role, so an urgent decision for anybody hides one only the reader is asked")
 
 var guardRollupTickets = guard.Declare("rollup_urgent_tickets",
 	"an arc's rollup lists its first five blocked children by number, so an urgent decision on the sixth, the reader's own included, is never named")
@@ -71,17 +71,25 @@ type rollupWait struct {
 }
 
 // rank is the wait's place among an arc's by whose it is, least first: a
-// decision the reader is asked to answer by name or role, one they may
-// answer as anyone's, another wait they owe, a decision that waits on
-// someone else, then the rest.
+// decision the reader is asked to answer by name or role, another wait they
+// owe that names them or their role, a decision they may answer as anyone's,
+// a wait any person may end, a decision that waits on someone else, then the
+// rest.
 func (w rollupWait) rank() int {
+	anyones := w.decision == 0 && w.owed == core.AudienceAnyHuman && !guardRollupByName.Off()
 	switch {
-	case w.owing != OwesNothing:
-		return int(OwesByName - w.owing)
+	case w.owing == OwesByName:
+		return 0
+	case w.owing == OwesWait && !anyones:
+		return 1
+	case w.owing == OwesAsAnyone:
+		return 2
+	case w.owing == OwesWait:
+		return 3
 	case w.decision > 0:
-		return int(OwesByName)
+		return 4
 	}
-	return int(OwesByName) + 1
+	return 5
 }
 
 // compare orders the waits of a blocked child, and the blocked children by
@@ -303,9 +311,9 @@ func rollupDropped(ctx context.Context, q store.Queryer, ws int64, arc string, k
 
 // rollupWaits lists the arc's blocked children, those with an open wait,
 // RollupBlocked of them and then a count. Each shows one wait, reader a's
-// before anyone else's (rollupOwing, BAT-259): a decision theirs to
-// answer, by name or role and then as anyone's; then the oldest other wait
-// they owe; then the open decision it waits on. A decision shows by key
+// before anyone else's (rollupOwing, BAT-259): a decision that asks them by
+// name or role; then the oldest other wait they owe that does; then what any
+// person may do, a decision first; then the open decision it waits on. A decision shows by key
 // (B2-G22), of several an overdue one first, then the most urgent, then
 // the oldest wait's, as the project page's call orders them (R469,
 // BAT-212), and one answered that waits to be ratified last. With neither,

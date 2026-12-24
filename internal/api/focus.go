@@ -200,7 +200,7 @@ type FocusEffects struct {
 type ArcRollup struct {
 	States             map[string]int    `json:"states" doc:"Its children's counts by state category"`
 	Offered            int               `json:"offered,omitempty" doc:"Its children agents are offered: in a ready or active state, of no arc type, with no open wait and no active claim, as an agent's claim under an arc judges ready work; its direct children only, as states counts"`
-	Blocked            []ArcBlockedChild `json:"blocked,omitempty" doc:"Blocked children, each with the decision it waits on or who owes its wait: at most 5, then blocked_count. In the order of the wait each shows: a decision the caller is asked to answer, by name or role, then as any person; then another wait the caller owes, oldest first; then a decision that waits on someone else; then the rest; by number at a tie"`
+	Blocked            []ArcBlockedChild `json:"blocked,omitempty" doc:"Blocked children, each with the decision it waits on or who owes its wait: at most 5, then blocked_count. In the order of the wait each shows: a decision that asks the caller by name or role; then another wait the caller owes that does, oldest first; then a decision any person may answer, for a person who may; then another wait any person may end; then a decision that waits on someone else; then the rest; by number at a tie"`
 	BlockedCount       int               `json:"blocked_count,omitempty" doc:"Blocked children past the 5 listed"`
 	AddedAfterPlan     int               `json:"added_after_plan,omitempty" doc:"Children created after the plan's first approval and made from none of its items"`
 	OnDroppedStep      int               `json:"on_dropped_step,omitempty" doc:"Children made from a step the plan has since dropped (fields.from_item), whenever made; item.list with state=dropped names them on their steps (made_tickets), and each moves onto an open step with ticket.update"`
@@ -211,14 +211,15 @@ type ArcRollup struct {
 }
 
 // ArcBlockedChild is one blocked child and one of its waits, the caller's
-// before anyone else's: a decision they are asked to answer; else the
-// oldest other wait they owe; else the open decision it waits on; else its
-// oldest open wait. Of several decisions, an overdue one first, then the
+// before anyone else's: a decision that asks them by name or role; else the
+// oldest other wait they owe that does; else what any person may do, a
+// decision first; else the open decision it waits on; else its oldest open
+// wait. Of several decisions, an overdue one first, then the
 // most urgent, then the oldest, and one answered that waits to be ratified
 // last.
 type ArcBlockedChild struct {
 	Key      string `json:"key" example:"PA-41"`
-	OwedBy   string `json:"owed_by" doc:"Who owes the wait it shows, cut to 40 characters: the oldest the caller owes, by needs.get's rules, even when someone else's decision holds the ticket too, else, with no decision, the oldest; a handle, role:<label>, any_human or arcs_approvers (whom the question asks, for a question wait; who approves, for an approval wait); the ticket's key when it waits on a ticket, which holds no person; empty when it waits on a decision" example:"role:reviewer"`
+	OwedBy   string `json:"owed_by" doc:"Who owes the wait it shows, cut to 40 characters: the oldest the caller owes, by needs.get's rules, even when someone else's decision, or one any person may answer, holds the ticket too, else, with no decision, the oldest; a handle, role:<label>, any_human or arcs_approvers (whom the question asks, for a question wait; who approves, for an approval wait); the ticket's key when it waits on a ticket, which holds no person; empty when it waits on a decision" example:"role:reviewer"`
 	Decision string `json:"decision,omitempty" doc:"The decision it waits on, by key, when that is the wait it shows: of several, one that is the caller's to answer first, by needs.get's rule for Decide (asked of them, of a role they hold, for an agent the role it acts in, or delegated to them; then, for a person, of any person); then an overdue one, then the most urgent, then the oldest; one answered that waits to be ratified comes last, unless the caller ratifies it, which counts as a wait they owe" example:"PA-D3"`
 }
 
