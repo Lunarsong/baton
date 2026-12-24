@@ -4257,7 +4257,7 @@ export interface components {
              */
             by?: string;
             /**
-             * @description A refusal's code, how a claim was lost (expired, taken_over or broken), a Not moved ticket's newest reason, a stranded claim's end (session_ended, abandoned or connection_revoked), a stopped claim's stop (no_change), for merged what the agent did: merged or unmerged (a line of one agent's merges and unmerges has none), or for steps_without_tickets the part of the agent or person it names: planner (planned the arc) or holder (holds the arc, which another planned)
+             * @description A refusal's code, how a claim was lost (expired, taken_over, broken, or moved or closed when someone else moved its ticket out of work or closed it), a Not moved ticket's newest reason, a stranded claim's end (session_ended, abandoned or connection_revoked), a stopped claim's stop (no_change), for merged what the agent did: merged or unmerged (a line of one agent's merges and unmerges has none), or for steps_without_tickets the part of the agent or person it names: planner (planned the arc) or holder (holds the arc, which another planned)
              * @example human_only
              */
             code?: string;

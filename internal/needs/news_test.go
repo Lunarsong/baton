@@ -526,8 +526,8 @@ func TestNewsIsTheCallers(t *testing.T) {
 
 // TestClaimNews (BAT-240): the session's claim is in Check from the last
 // third of its lease, until it is renewed or lapses, on a read with since;
-// then a lapse, a takeover and a break each show once as news, and a
-// release of its own never does.
+// then a lapse, a takeover, a break, and a person's move or close of the
+// ticket each show once as news, and a release of its own never does.
 func TestClaimNews(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
 		w := newWorld(t, eng)
@@ -584,6 +584,8 @@ func TestClaimNews(t *testing.T) {
 
 		taken, tc := take("Totals on the invoice")
 		broken, bc := take("Totals on the order")
+		moved, _ := take("Totals on the quote")
+		closed, _ := take("Totals on the label again")
 		released := w.ticket(apitest.PA, "Totals on the refund")
 		w.move(w.lead, released, "ready", nil)
 		w.impl.Call("claim.take", apitest.P{"key": released}, body{}).WantSuccess(t)
@@ -592,14 +594,17 @@ func TestClaimNews(t *testing.T) {
 			"expected_claim_version": 1, "reason": "Needed today", "force": true}).WantSuccess(t)
 		w.lead.Call("claim.break", apitest.P{"key": broken}, body{"idempotency_key": w.key("break"), "expected_claim_id": bc.Claim,
 			"expected_claim_version": 1, "reason": "Wrong ticket"}).WantSuccess(t)
+		w.move(w.lead, moved, "ready", nil)
+		w.move(w.lead, closed, "wont-fix", body{"fields": body{"wont_fix_reason": "Not needed."}})
 		w.impl.Call("claim.release", apitest.P{"key": released}, body{}).WantSuccess(t)
 		out = news(t, w.impl, start)
-		wantTold(t, "taken over and broken", out, "claim_lost "+taken, "claim_lost "+broken)
+		wantTold(t, "taken over, broken, moved and closed", out, "claim_lost "+taken, "claim_lost "+broken, "claim_lost "+moved, "claim_lost "+closed)
 		var said []string
 		for _, r := range section(t, out, api.SectionNews).Checks {
 			said = append(said, r.Code+" "+r.Actor+" "+r.What)
 		}
-		if want := []string{"taken_over lead your claim was taken over: Needed today", "broken lead your claim was broken: Wrong ticket"}; !slices.Equal(said, want) {
+		if want := []string{"taken_over lead your claim was taken over: Needed today", "broken lead your claim was broken: Wrong ticket",
+			"moved lead your claim ended: the ticket was moved to ready", "closed lead your claim ended: the ticket was closed"}; !slices.Equal(said, want) {
 			t.Errorf("the losses say %q, want %q", said, want)
 		}
 		wantTold(t, "who took it over", news(t, w.lead, start))

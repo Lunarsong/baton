@@ -276,8 +276,10 @@ const anyAudience = ` AND e.type IN ('decision.answered', 'decision.defaulted', 
 // there are; each with what its words name. The events addressed to the
 // caller are found by event_audience's key and the losses of its claims,
 // which address no one, by event_type; a loss is the claim's own, or for a
-// takeover the one it replaced. The caller's own acts are left out, but a
-// lapse is no one's act, whichever command found it.
+// takeover the one it replaced. The caller's own acts are left out, its
+// releases among them, so a release here is a move or a close by someone
+// else that ended the claim; but a lapse is no one's act, whichever command
+// found it.
 func newsQuery(audience string) string {
 	return `SELECT COALESCE((SELECT c.at FROM event c WHERE c.workspace_id = ? AND c.seq = ?), 0), COALESCE(n.total, 0),
 	COALESCE(e.seq, 0), COALESCE(e.at, 0), COALESCE(e.type, ''), COALESCE(e.actor, ''), COALESCE(e.payload, ''), COALESCE(e.redacted, 0), COALESCE(e.object_id, ''),
@@ -289,7 +291,7 @@ func newsQuery(audience string) string {
 		UNION ALL
 		SELECT e.workspace_id, e.seq FROM event e JOIN claim c ON c.workspace_id = e.workspace_id AND c.id = e.object_id
 			LEFT JOIN claim p ON p.workspace_id = c.workspace_id AND p.id = c.replaces
-			WHERE e.workspace_id = ? AND e.type IN ('claim.taken_over', 'claim.broken', 'claim.expired') AND e.seq > ? AND e.seq <= ?
+			WHERE e.workspace_id = ? AND e.type IN ('claim.taken_over', 'claim.broken', 'claim.expired', 'claim.released') AND e.seq > ? AND e.seq <= ?
 			AND CASE WHEN e.type = 'claim.taken_over' THEN p.actor_id ELSE c.actor_id END = ? AND (e.actor_id <> ? OR e.type = 'claim.expired')
 		) m ORDER BY m.seq LIMIT ?) n ON 1 = 1
 	LEFT JOIN event e ON e.workspace_id = n.workspace_id AND e.seq = n.seq
@@ -373,10 +375,16 @@ func (s *newsSpace) row(e *newsEvent) api.CheckRow {
 	case strings.HasPrefix(e.typ, "claim."):
 		r.Source, r.Code = api.NewsClaimLost, strings.TrimPrefix(e.typ, "claim.")
 		var pl struct {
-			Reason string `json:"reason"`
+			Reason  string `json:"reason"`
+			MovedTo string `json:"moved_to"`
 		}
 		_ = json.Unmarshal([]byte(e.payload), &pl)
 		switch r.Code {
+		case "released":
+			r.Code, r.What = "closed", "your claim ended: the ticket was closed"
+			if pl.MovedTo != "" {
+				r.Code, r.What = "moved", "your claim ended: the ticket was moved to "+pl.MovedTo
+			}
 		case "taken_over":
 			r.What = "your claim was taken over"
 		case "broken":
