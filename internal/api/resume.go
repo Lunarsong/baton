@@ -303,13 +303,16 @@ type Digest struct {
 	PassedOn DigestPart    `json:"passed_on" doc:"Passed on while I was away: my items not picked up in time, each sent on to my person or my person told, and the items sent on to me; the newest first; the rest through inbox.list"`
 	Claims   DigestPart    `json:"claims" doc:"The claims I lost since my window's start, newest first, each with who ended it and why; then the live claims my other sessions hold, each resumed with claim.takeover resume=true; the rest through ticket.list claimed_by=me"`
 	Behind   DigestPart    `json:"behind" doc:"My tickets marked Not moved; the rest through ticket.list behind=me"`
-	Owed     DigestPart    `json:"owed" doc:"What I owe: first the open questions that wait on me, those to me or to a role I hold, then those to any_human that I answer for people as a coordinator, each oldest first, with who asked, when, its first words, its entry and entry.get, and answered as answer_with says; then waits, items, the proposals I may approve and the reviews that wait on me, each review saying what to do"`
+	Owed     DigestPart    `json:"owed" doc:"What I owe: first the open questions that wait on me, to me or to the role I act in, oldest first, each with who asked, when, its first words, its entry and entry.get, and answered as answer_with says; then waits, items, the proposals I may approve and the reviews that wait on me, each review saying what to do"`
 	// AnswerWith says how a question under owed is answered, once for them
 	// all (BAT-53).
-	AnswerWith  string     `json:"answer_with,omitempty" doc:"How I answer a question under owed, when there is one: the operation, its type and its target, the row's entry; key is the row's ticket" example:"entry.append type=answer fields.target=<entry>"`
-	MyOpenItems DigestPart `json:"my_open_items" doc:"My open items; the rest through item.list?owner=me"`
-	ReadyForMe  DigestPart `json:"ready_for_me" doc:"Tickets ready for me, each with why and what blocks it, and the reviews that wait on me, each saying what to do; the rest through ticket.list ready_for=me"`
-	Warning     string     `json:"warning,omitempty" doc:"A warning for the client, such as an upgrade"`
+	AnswerWith string `json:"answer_with,omitempty" doc:"How I answer a question under owed or for_people, when there is one: the operation, its type and its target, the row's entry; key is the row's ticket" example:"entry.append type=answer fields.target=<entry>"`
+	// ForPeople is the questions to any person that a coordinator may
+	// answer for people, apart from what it owes (BAT-53).
+	ForPeople   *DigestPart `json:"for_people,omitempty" doc:"The open questions to any_human that I may answer for people, as a coordinator or holding Admin, oldest first, each as a question under owed; not mine to owe, so owed neither lists nor counts them, and absent when there is none. Its rows and owed's questions are at most 5 together, mine first; the rest through needs.get section=answer"`
+	MyOpenItems DigestPart  `json:"my_open_items" doc:"My open items; the rest through item.list?owner=me"`
+	ReadyForMe  DigestPart  `json:"ready_for_me" doc:"Tickets ready for me, each with why and what blocks it, and the reviews that wait on me, each saying what to do; the rest through ticket.list ready_for=me"`
+	Warning     string      `json:"warning,omitempty" doc:"A warning for the client, such as an upgrade"`
 	// Focus is the focus in one line, on the cut side (arcs plan, section
 	// 2): arcs by key, a count past five.
 	Focus string `json:"focus,omitempty" doc:"The focus in one line, at most 200 bytes" example:"Release 1.4: PA-20, PA-10 now; PA-30 paused"`
@@ -382,11 +385,11 @@ type DigestRow struct {
 	Proposal string `json:"proposal,omitempty" example:"PA-P7" doc:"A proposal it may approve, under owed"`
 	Item     string `json:"item,omitempty" example:"i_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
 	Comment  string `json:"comment,omitempty" example:"dc_01JA6Z3E4M7Q8R2S5T6V7W8X9Y" doc:"A document comment that mentions me, under mentions; ticket is its document"`
-	Entry    string `json:"entry,omitempty" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y" doc:"An open question I answer, under owed, or an entry that mentions me, under mentions; ticket is its ticket"`
+	Entry    string `json:"entry,omitempty" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y" doc:"An open question I answer, under owed or for_people, or an entry that mentions me, under mentions; ticket is its ticket"`
 	Section  string `json:"section,omitempty" example:"h3" doc:"Under mentions: a comment's section, or the summary's field that mentions me (goal, status, next_step or notes)"`
-	Read     string `json:"read,omitempty" example:"doc.read" doc:"The call that opens it: entry.get with the entry, for a question under owed; under mentions, doc.read with the section, entry.get with the entry, summary.get with the ticket, or item.get with the item"`
-	Text     string `json:"text" doc:"What it is, cut to fit; a question's under owed starts with who asked it and when, in UTC: the time today, else the day"`
-	Why      string `json:"why,omitempty" doc:"Why it is ready, or why it is listed; a question's under owed is answer, then the role it is to, or for people when it is to any_human"`
+	Read     string `json:"read,omitempty" example:"doc.read" doc:"The call that opens it: entry.get with the entry, for a question under owed or for_people; under mentions, doc.read with the section, entry.get with the entry, summary.get with the ticket, or item.get with the item"`
+	Text     string `json:"text" doc:"What it is, cut to fit; a question's starts with who asked it and when, in UTC: the time today, else the day"`
+	Why      string `json:"why,omitempty" doc:"Why it is ready, or why it is listed; a question's under owed is answer, then the role it is to"`
 	By       string `json:"by,omitempty" example:"plan-1" doc:"Under behind, for working_unmoved: the agent that worked on it; for handoff_unmoved: the agent that handed it off; by handle"`
 	State    string `json:"state,omitempty" example:"Backlog" doc:"Under behind, for working_unmoved, working_unheld and done_unmoved: the state it stands in, by its label"`
 	Blocks   string `json:"blocks,omitempty" doc:"What blocks it"`

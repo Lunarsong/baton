@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -40,8 +41,8 @@ func TestDigestAnswerCommand(t *testing.T) {
 		}
 		var d api.Digest
 		coord.Call("digest.get", nil, nil).WantStatus(t, http.StatusOK).JSON(t, &d)
-		if len(d.Owed.Rows) != 3 {
-			t.Fatalf("owed lists %d rows, want the 3 questions: %+v", len(d.Owed.Rows), d.Owed.Rows)
+		if len(d.Owed.Rows) != 2 || d.ForPeople == nil || len(d.ForPeople.Rows) != 1 {
+			t.Fatalf("owed lists %+v, for people %+v; want its 2 questions and the 1 to any person", d.Owed.Rows, d.ForPeople)
 		}
 		answer := func(d api.Digest, r api.DigestRow) {
 			t.Helper()
@@ -63,12 +64,12 @@ func TestDigestAnswerCommand(t *testing.T) {
 				t.Errorf("%s (%s) after its answer: %q, want answered", r.Entry, r.Why, e.Entry.QuestionState)
 			}
 		}
-		for _, r := range d.Owed.Rows {
+		for _, r := range slices.Concat(d.Owed.Rows, d.ForPeople.Rows) {
 			answer(d, r)
 		}
 		var after api.Digest
 		coord.Call("digest.get", nil, nil).WantStatus(t, http.StatusOK).JSON(t, &after)
-		if after.Owed.Count != 0 || after.AnswerWith != "" {
+		if after.Owed.Count != 0 || after.ForPeople != nil || after.AnswerWith != "" {
 			t.Errorf("after the answers owed counts %d, answered with %q; want none", after.Owed.Count, after.AnswerWith)
 		}
 

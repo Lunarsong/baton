@@ -200,6 +200,29 @@ func TestDigestTextQuestions(t *testing.T) {
 	}
 }
 
+// TestDigestTextForPeople (BAT-53): the
+// questions a coordinator may answer for people come after what it owes,
+// outside its count, under words of their own, each with the command that
+// answers it. An agent that may answer none reads nothing of them.
+func TestDigestTextForPeople(t *testing.T) {
+	row := func(entry string) api.DigestRow {
+		return api.DigestRow{Ticket: "PA-1", Entry: entry, Read: "entry.get", Text: "pat, 09:00: Who signs off?", Why: "answer"}
+	}
+	d := &api.Digest{Header: api.DigestHeader{Workspaces: []api.DigestWindow{{Workspace: "PA", AsOfSeq: 7}}},
+		Owed:      api.DigestPart{Rows: []api.DigestRow{row("e_1")}, Count: 1, Call: "owed.list"},
+		ForPeople: &api.DigestPart{Rows: []api.DigestRow{row("e_2")}, Count: 2, Call: "needs.get section=answer"}}
+	got := cli.DigestText(d, false)
+	owes, people := strings.Index(got, "\nYou owe: 1 question, 0 waits, 0 items.\n"), strings.Index(got, "\nYou may answer for people: 2 questions.\n  PA-1  pat, 09:00: Who signs off?   answer\n")
+	if owes < 0 || people < owes || !strings.Contains(got[max(people, 0):], `"target":"e_2"`) || strings.Contains(got[:max(people, 0)], "e_2") ||
+		!strings.Contains(got, "  1 more: baton call needs.get section=answer\n") {
+		t.Errorf("the digest of a coordinator:\n%s\nwant what it owes, then the 2 questions it may answer for people", got)
+	}
+	d.ForPeople = nil
+	if got := cli.DigestText(d, false); strings.Contains(got, "people") {
+		t.Errorf("the digest of an agent that answers none for people speaks of them:\n%s", got)
+	}
+}
+
 // TestDigestTextCommands (BAT-53; guard digest_answer_command): under each
 // question it owes the digest prints the command that answers it, whole,
 // and under each mention the command that opens it. baton call takes each

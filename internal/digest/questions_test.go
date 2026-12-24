@@ -22,9 +22,9 @@ import (
 // a question answered, withdrawn, asked of someone else, asked by the agent
 // itself, or in a workspace the agent is no member of. A coordinator's, and
 // one's of an agent that holds Admin, names the questions to any person
-// too, which it answers for people. The
-// questions are those needs.get's Answer lists for the same agent, less its
-// own to its role, each once, also when a ticket waits on one. Guards:
+// under for_people, which owed neither lists nor counts. The questions are
+// those needs.get's Answer lists for the same agent, less its own to its
+// role, each once, also when a ticket waits on one. Guards:
 // digest_questions_for_people, digest_own_question.
 func TestSessionStartQuestions(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
@@ -97,21 +97,20 @@ func TestSessionStartQuestions(t *testing.T) {
 		for _, c := range []struct {
 			agent *apitest.Client
 			role  string
-			call  string // what lists the owed part's rows in all
 			want  []asked
 		}{
-			{impl, "implementer", digest.CallOwed, []asked{{"to its handle, on a ticket it holds", toHandleHeld, "owed"},
+			{impl, "implementer", []asked{{"to its handle, on a ticket it holds", toHandleHeld, "owed"},
 				{"to its handle, on a ticket it does not hold", toHandleFree, "owed"}, {"to a role it holds", toRole, "owed"},
 				{"a note that mentions it", note, "mentions"}, {"answered", answered, ""}, {"withdrawn", withdrawn, ""},
 				{"to any person", anyone, ""}, {"its own, to a role it holds", ownToRole, ""}, {"its own, to any person", ownToPeople, ""},
 				{"in a workspace it is no member of", unread, ""}}},
-			{impl2, "implementer", digest.CallOwed, []asked{{"to a role it holds too", toRole, "owed"},
+			{impl2, "implementer", []asked{{"to a role it holds too", toRole, "owed"},
 				{"another agent's, to a role both hold", ownToRole, "owed"}, {"in another workspace it acts in", unread, "owed"},
 				{"to another agent", toHandleHeld, ""}}},
-			{coord, "coordinator", digest.CallOwedReviews, []asked{{"to any person, which this coordinator answers for people", anyone, "owed"},
-				{"an agent's to any person, which this coordinator answers for people", ownToPeople, "owed"},
+			{coord, "coordinator", []asked{{"to any person, which this coordinator answers for people", anyone, "for people"},
+				{"an agent's to any person, which this coordinator answers for people", ownToPeople, "for people"},
 				{"to another agent", toHandleHeld, ""}, {"to a role it does not hold", toRole, ""}}},
-			{admin, "planner", digest.CallOwedReviews, []asked{{"to any person, which an agent holding Admin answers for people", anyone, "owed"},
+			{admin, "planner", []asked{{"to any person, which an agent holding Admin answers for people", anyone, "for people"},
 				{"to another agent", toHandleHeld, ""}}},
 		} {
 			m := c.agent.Connection()
@@ -126,17 +125,27 @@ func TestSessionStartQuestions(t *testing.T) {
 			if started.Digest == nil {
 				t.Fatalf("%s: session.start answered no digest", c.agent.Handle)
 			}
-			var owed []string
+			var named, forPeople []string
 			in := map[string]string{}
 			for _, r := range started.Digest.Mentions.Rows {
 				in[r.Entry] = "mentions"
 			}
 			for _, r := range started.Digest.Owed.Rows {
 				if r.Entry != "" {
-					owed, in[r.Entry] = append(owed, r.Entry), "owed"
+					named, in[r.Entry] = append(named, r.Entry), "owed"
 				}
 				if r.Entry == toRole && r.Why != "answer, role implementer" {
 					t.Errorf("%s: a question to its role says %q, want the role named", c.agent.Handle, r.Why)
+				}
+			}
+			owed := len(named)
+			if p := started.Digest.ForPeople; p != nil {
+				for _, r := range p.Rows {
+					named, forPeople, in[r.Entry] = append(named, r.Entry), append(forPeople, r.Entry), "for people"
+				}
+				if p.Count != len(forPeople) || p.Count == 0 || p.Call != digest.CallForPeople {
+					t.Errorf("%s: %d questions for people counted, %d named, call %q; want them all, or no part, and %q", c.agent.Handle, p.Count, len(forPeople),
+						p.Call, digest.CallForPeople)
 				}
 			}
 			for _, a := range c.want {
@@ -155,14 +164,14 @@ func TestSessionStartQuestions(t *testing.T) {
 					}
 				}
 			}
-			if d := started.Digest; d.Owed.Count != len(owed) || d.Owed.Call != c.call || d.AnswerWith != digest.AnswerWith {
-				t.Errorf("%s: owed counts %d for %d questions, call %q, answered with %q; want %q and %q", c.agent.Handle, d.Owed.Count, len(owed),
-					d.Owed.Call, d.AnswerWith, c.call, digest.AnswerWith)
+			if d := started.Digest; d.Owed.Count != owed || d.Owed.Call != digest.CallOwed || d.AnswerWith != digest.AnswerWith {
+				t.Errorf("%s: owed counts %d for %d questions, call %q, answered with %q; want %q and %q", c.agent.Handle, d.Owed.Count, owed,
+					d.Owed.Call, d.AnswerWith, digest.CallOwed, digest.AnswerWith)
 			}
-			slices.Sort(owed)
+			slices.Sort(named)
 			slices.Sort(answer)
-			if !slices.Equal(owed, answer) {
-				t.Errorf("%s: the digest's owed questions are %q; needs.get's Answer lists %q", c.agent.Handle, owed, answer)
+			if !slices.Equal(named, answer) {
+				t.Errorf("%s: the digest's questions are %q; needs.get's Answer lists %q", c.agent.Handle, named, answer)
 			}
 		}
 	})

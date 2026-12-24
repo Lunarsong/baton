@@ -15,7 +15,7 @@ import (
 // order, so that an agent finishes what it has before it takes new work:
 // the header's windows and claims lines (digest-3.html), the answers and
 // decisions, its claims lost and held by its other sessions, the behind
-// tickets, what it owes, its open items, the ready list, then the client
+// tickets, what it owes, what a coordinator may answer for people, its open items, the ready list, then the client
 // warning.
 // Each row is its key, its text and why it is listed, a ready row's
 // blocks on a line of their own; a part whose count passes its rows names
@@ -77,7 +77,14 @@ func digestText(d *api.Digest, omitted bool) string {
 		owes = fmt.Sprintf("%d %s, %d %s", asked, plural(asked, "question"), waits-asked, plural(waits-asked, "wait"))
 	}
 	fmt.Fprintf(&b, "\nYou owe: %s, %d %s.\n", owes, items, plural(items, "item"))
-	digestRows(&b, d.Owed.Rows, waits, d.Owed.Call, answerLines(d)...)
+	digestRows(&b, d.Owed.Rows, waits, d.Owed.Call, answerLines(d, d.Owed.Rows)...)
+
+	// The questions to any person that a coordinator may answer for
+	// people: not among what it owes (BAT-53).
+	if p := d.ForPeople; p != nil && p.Count > 0 {
+		fmt.Fprintf(&b, "\nYou may answer for people: %d %s.\n", p.Count, plural(p.Count, "question"))
+		digestRows(&b, p.Rows, p.Count, p.Call, answerLines(d, p.Rows)...)
+	}
 
 	heading := "Your open items"
 	if items > 0 {
@@ -97,17 +104,17 @@ func digestText(d *api.Digest, omitted bool) string {
 var guardDigestAnswer = guard.Declare("digest_answer_command",
 	"baton session start prints a question the agent owes without the command that answers it (BAT-53)")
 
-// answerLines is the line under each question in the owed part's rows: the
-// command that answers it, whole, but for the answer's words (BAT-53). Its
+// answerLines is the line under each question in rows, the owed part's or
+// for_people's: the command that answers it, whole, but for the answer's words (BAT-53). Its
 // idempotency key ends with the event its workspace's digest is as of, so a
 // question answered once and opened again takes a new answer.
-func answerLines(d *api.Digest) []string {
+func answerLines(d *api.Digest, rows []api.DigestRow) []string {
 	asOf := map[string]string{}
 	for _, w := range d.Header.Workspaces {
 		asOf[w.Workspace] = fmt.Sprintf(":%d", w.AsOfSeq)
 	}
-	lines := make([]string, len(d.Owed.Rows))
-	for i, r := range d.Owed.Rows {
+	lines := make([]string, len(rows))
+	for i, r := range rows {
 		if r.Entry != "" && !guardDigestAnswer.Off() {
 			ws, _, _ := strings.Cut(r.Ticket, "-")
 			lines[i] = "Answer it, your words in body: " + api.AnswerCommand(r.Ticket, r.Entry, "", asOf[ws])

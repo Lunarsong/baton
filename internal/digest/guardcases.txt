@@ -21,9 +21,9 @@ fail postgres digest_questions ./internal/digest TestDigestOwesQuestions
 fail sqlite digest_questions ./internal/digest TestDigestQuestionsFirst
 fail postgres digest_questions ./internal/digest TestDigestQuestionsFirst
 
-# BAT-53: a coordinator's digest lists the questions to any person it
-# answers for people, as its needs.get does; an agent's leaves out a
-# question it asked its own role.
+# BAT-53: a coordinator's digest lists the questions to any person that it
+# may answer for people, as its needs.get does, apart from what it owes; an
+# agent's leaves out a question it asked its own role.
 fail sqlite digest_questions_for_people ./internal/digest TestSessionStartQuestions
 fail postgres digest_questions_for_people ./internal/digest TestSessionStartQuestions
 fail sqlite digest_own_question ./internal/digest TestSessionStartQuestions
