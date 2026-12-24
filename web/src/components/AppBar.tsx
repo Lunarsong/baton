@@ -90,24 +90,26 @@ function heardBatch(es: readonly FeedEvent[]): Heard[] | undefined {
 
 /**
  * Whether the bar's items fit as it is laid out now: nothing past its end,
- * and enough of the switcher's name to read, so its tile and arrow stay
+ * and the switcher's name whole, or as wide as it ever gets (the bar has
+ * room to spare); with cut, enough of it to read, so its tile and arrow stay
  * inside its box.
  */
-function fits(bar: HTMLElement): boolean {
+function fits(bar: HTMLElement, cut: boolean): boolean {
   const end = bar.getBoundingClientRect().right - parseFloat(getComputedStyle(bar).paddingRight)
   for (const c of Array.from(bar.children)) if (c.getBoundingClientRect().right > end + 0.5) return false
   const name = bar.querySelector<HTMLElement>('[data-testid="workspace-switcher-name"]')
-  return !name || name.clientWidth >= Math.min(name.scrollWidth, NAME_MIN)
+  if (!name || name.clientWidth >= name.scrollWidth) return true
+  return cut ? name.clientWidth >= NAME_MIN : (bar.querySelector<HTMLElement>('[data-spare]')?.offsetWidth ?? 0) > 0
 }
 
 /**
  * From 1,100 pixels the bar measures what fits as it lays out, its width or
  * its words changing (R372): the whole bar with the switcher's name
- * (data-fit "full"); else the links tightened (BAT-144's step, "tight");
- * else the nav folds behind Menu as below 1,100 ("fold"). In each the
- * switcher's tile and arrow are whole and its name shows, whole or cut
- * short with an ellipsis, never hidden. Below 1,100 the bar's media rule
- * folds it, as before.
+ * (data-fit "full"); else the links tightened (BAT-144's step, "tight"),
+ * then the switcher's name cut short with an ellipsis too; else the nav
+ * folds behind Menu as below 1,100 ("fold"). In each the switcher's tile and
+ * arrow are whole and its name shows, never hidden. Below 1,100 the bar's
+ * media rule folds it, as before.
  */
 function useFit(bar: RefObject<HTMLElement | null>) {
   useLayoutEffect(() => {
@@ -119,9 +121,9 @@ function useFit(bar: RefObject<HTMLElement | null>) {
         delete el.dataset.fit
         return
       }
-      for (const fit of ['full', 'tight'] as const) {
+      for (const [fit, cut] of [['full', false], ['tight', false], ['tight', true]] as const) {
         el.dataset.fit = fit
-        if (fits(el)) return
+        if (fits(el, cut)) return
       }
       el.dataset.fit = 'fold'
     }
@@ -355,7 +357,7 @@ export function AppBar({ ws, arcPage, archived, onHelp }: { ws: string | undefin
           </NavLink>
         )}
       </nav>
-      <span className={s.spacer} />
+      <span className={s.spacer} data-spare="" />
 
       {/* Below 1,100 pixels the count keeps its own place in the bar, before
           Menu, and never folds into it (needs-phone.html, screen 6). */}

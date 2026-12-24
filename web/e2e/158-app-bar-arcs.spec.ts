@@ -252,3 +252,20 @@ test('A member at no arcs level has Arcs in the bar, as Board, and the page with
   expect(await wrapped(page)).toEqual({ bad: [], wide: false })
   await ctx.close()
 })
+
+test('Where the bar is short of room its links tighten before the switcher’s name is cut: at 1280 All workspaces reads whole (BAT-224) @desktop', async ({ leadPage: page }) => {
+  await widest(page.context(), 'margaret-lane')
+  // The workspace used last, whose links the bar holds.
+  await page.goto('/w/PA/board')
+  await expect(page.getByTestId('account-menu')).toContainText('margaret-lane')
+  await page.goto('/')
+  await expect(page.getByTestId('needs-count')).toHaveText('128')
+  await expect(page.getByTestId('nav-arcs')).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  const name = page.getByTestId('workspace-switcher-name')
+  await expect(name).toHaveText('All workspaces')
+  await expect.poll(() => name.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
+  // With room to spare the links keep theirs.
+  await page.setViewportSize({ width: 1440, height: 800 })
+  await expect(page.getByRole('banner')).toHaveAttribute('data-fit', 'full')
+})
