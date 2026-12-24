@@ -16,7 +16,7 @@
 }
 .line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0; font-size: 14px; line-height: 20px; }
 /* The line, and at its end the one move made from it (ArcActions.module.css .moveRow); on a phone the move fills the row under it (bat7 C). */
-.lineRow { display: flex; align-items: flex-start; gap: 10px 16px; }
+.lineRow { display: flex; align-items: flex-start; gap: 10px 8px; }
 .lineRow > .line { flex: 1; min-width: 0; }
 @media (max-width: 720px) {
   .lineRow { flex-wrap: wrap; }
