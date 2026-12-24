@@ -144,7 +144,7 @@ func deadlineApply(c *core.Cmd, t *answerTarget) (*api.DecisionDeadlineOut, erro
 		d.ReclassifiedToID == "" {
 		version := d.Version + 1
 		seq, err := c.Emit(core.EventIn{Type: EventStood, ObjectType: ObjectType, ObjectID: d.ID, VersionAfter: version,
-			Payload: stoodPayload{Key: d.Key(), Answer: d.EffectiveAnswerID, Due: d.RatificationDue}})
+			Payload: stoodPayload{Key: d.Key(), Answer: d.EffectiveAnswerID, Due: d.RatificationDue}, Audience: raiserOf(d)})
 		if err != nil {
 			return nil, err
 		}

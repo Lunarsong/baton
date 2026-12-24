@@ -60,8 +60,9 @@ type questionParty struct {
 }
 
 // ActingRoles is Party.Acting for actor a: the roles its session acts in
-// when it is an agent's session, nil for a person, who acts with every
-// role, and for a connection, which acts in none.
+// when it is an agent's session. It is nil for a person and for an agent's
+// connection, which has no session: with nil, every role the actor holds
+// counts.
 func ActingRoles(a *core.Actor) map[int64]string {
 	if a.Kind == core.KindHuman || a.SessionID == "" || guardQuestionActingRole.Off() {
 		return nil
