@@ -40,7 +40,7 @@ func TestNeedsUnderLoad(t *testing.T) {
 			t.Helper()
 			needspkg.SlowPart(t, eng, part)
 			before := w.Store().Connects()
-			out := needs(t, c, q)
+			out := needsOnce(t, c, q)
 			if !reflect.DeepEqual(out.Unread, want) {
 				t.Errorf("%s slowed, %v: unread %v, want %v", part, q, out.Unread, want)
 			}
@@ -91,7 +91,7 @@ func TestNeedsUnderLoad(t *testing.T) {
 				// The server stops You asked before the part's end: Check is
 				// left unread, never read on the aborted transaction.
 				needspkg.SlowPart(t, eng, "asked", "SELECT set_config('statement_timeout', '50', true)")
-				if out := needs(t, w.lead, nil); !reflect.DeepEqual(out.Unread, []string{api.SectionAsked, api.SectionCheck, api.SectionFYI, api.SectionFinished}) {
+				if out := needsOnce(t, w.lead, nil); !reflect.DeepEqual(out.Unread, []string{api.SectionAsked, api.SectionCheck, api.SectionFYI, api.SectionFinished}) {
 					t.Errorf("You asked stopped early: unread %v", out.Unread)
 				}
 			}
@@ -145,7 +145,7 @@ func TestNeedsLongRead(t *testing.T) {
 		needspkg.PartTakes(t, 1500*time.Millisecond, "owed", "check")
 		w.lead.CallQuery("needs.get", nil, nil, nil).WantProblem(t, http.StatusServiceUnavailable, "busy")
 		for _, q := range []url.Values{nil, {"fields": {"counts"}}} {
-			out := needs(t, long, q)
+			out := needsOnce(t, long, q)
 			if len(out.Unread) != 0 || out.Counts != whole.Counts {
 				t.Errorf("%v, a long read: unread %v, counts %+v; want everything read, %+v", q, out.Unread, out.Counts, whole.Counts)
 			}
@@ -156,7 +156,7 @@ func TestNeedsLongRead(t *testing.T) {
 		check := url.Values{"section": {api.SectionCheck}}
 		w.lead.CallQuery("needs.get", nil, check, nil).WantProblem(t, http.StatusServiceUnavailable, "busy")
 		begin := time.Now()
-		out := needs(t, long, check)
+		out := needsOnce(t, long, check)
 		if d := time.Since(begin); d > 2500*time.Millisecond {
 			t.Errorf("section=check, a long read of 1.5 s, took %v: the owed rows' 1.5 s with it", d)
 		}
@@ -168,7 +168,7 @@ func TestNeedsLongRead(t *testing.T) {
 		}
 		// Approve alone: its row says its ticket's type, read after the
 		// others were passed over.
-		out = needs(t, long, url.Values{"section": {api.SectionApprove}})
+		out = needsOnce(t, long, url.Values{"section": {api.SectionApprove}})
 		if len(out.Sections) != 1 || len(out.Sections[0].Rows) != 1 || out.Sections[0].Rows[0].TicketType == "" {
 			t.Errorf("section=approve, a long read: sections %+v; want its row with its ticket's type", out.Sections)
 		}
