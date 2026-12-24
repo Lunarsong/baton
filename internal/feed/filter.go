@@ -168,9 +168,12 @@ func audience(ctx context.Context, db store.Queryer, a *core.Actor, ws int64) ([
 }
 
 // where returns the filter's conditions on the event table for workspace
-// ws, and their arguments; parties are the caller's audience there when
-// addressed is set. ticketID, when set, keeps the events on that ticket.
-func (fl *filter) where(ws int64, ticketID string, parties []string) (string, []any) {
+// ws, and their arguments, for a read of the events after seq after and no
+// later than head; parties are the caller's audience there when addressed
+// is set. ticketID, when set, keeps the events on that ticket. The audience
+// is read within the same two bounds, by event_audience's key, so a page
+// costs what is new to the caller and not its whole history.
+func (fl *filter) where(ws, after, head int64, ticketID string, parties []string) (string, []any) {
 	var b strings.Builder
 	var args []any
 	if len(fl.types)+len(fl.prefixes) > 0 {
@@ -212,11 +215,12 @@ func (fl *filter) where(ws int64, ticketID string, parties []string) (string, []
 			b.WriteString(" AND 1 = 0")
 		} else {
 			b.WriteString(" AND seq IN (SELECT seq FROM event_audience WHERE workspace_id = ? AND party IN (?" +
-				strings.Repeat(", ?", len(parties)-1) + "))")
+				strings.Repeat(", ?", len(parties)-1) + ") AND seq > ? AND seq <= ?)")
 			args = append(args, ws)
 			for _, p := range parties {
 				args = append(args, p)
 			}
+			args = append(args, after, head)
 		}
 	}
 	return b.String(), args

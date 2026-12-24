@@ -1,10 +1,27 @@
 package feed
 
 import (
+	"context"
 	"time"
 
 	"baton/internal/auth"
+	"baton/internal/core"
+	"baton/internal/store"
 )
+
+// AddressedPage is the statement and arguments of an addressed_to=me page
+// of actor a in workspace ws: its events after after and no later than
+// head, at most limit.
+func AddressedPage(ctx context.Context, db store.Queryer, a *core.Actor, ws, after, head int64, limit int) (string, []any, error) {
+	q := &query{limit: limit}
+	q.addressed = true
+	parties, err := audience(ctx, db, a, ws)
+	if err != nil {
+		return "", nil, err
+	}
+	stmt, args := q.sql(ws, after, head, parties)
+	return stmt, args, nil
+}
 
 // SetAfterRead sets a hook that runs in a long-poll between an empty read and
 // its wait. Set it before the poll starts.

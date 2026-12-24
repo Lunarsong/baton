@@ -356,7 +356,7 @@ func fitPage(out *api.EventReadOut) {
 // cursor and no later than head that the filters keep, one more than the
 // limit. parties are the caller's audience there, for addressed_to=me.
 func (q *query) sql(ws, after, head int64, parties []string) (string, []any) {
-	cond, cargs := q.where(ws, q.ticketID, parties)
+	cond, cargs := q.where(ws, after, head, q.ticketID, parties)
 	args := append([]any{ws, after, head}, cargs...)
 	args = append(args, int64(q.limit+1))
 	return eventColumns + ` FROM event WHERE workspace_id = ? AND seq > ? AND seq <= ?` + cond + " ORDER BY seq LIMIT ?", args

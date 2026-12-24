@@ -368,7 +368,7 @@ func (f *Feed) listPage(ctx context.Context, c *core.ReadCmd, q *listQuery) (*ap
 					return err
 				}
 			}
-			cond, cargs := q.where(s.id, "", parties)
+			cond, cargs := q.where(s.id, s.after, head, "", parties)
 			args := append([]any{s.id, s.after, head}, cargs...)
 			args = append(args, int64(q.limit+1))
 			rs, err := db.QueryContext(ctx, eventColumns+" FROM event WHERE workspace_id = ? AND seq > ? AND seq <= ?"+cond+" ORDER BY seq LIMIT ?", args...)
