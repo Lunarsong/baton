@@ -28,6 +28,7 @@ var checkReads = map[string]struct {
 		regexp.MustCompile(`SEARCH n USING INDEX claim_ticket|SEARCH da USING INDEX decision_about_ticket`)},
 	"hand-offs":   {"e.type = 'handoff'", regexp.MustCompile(`SEARCH t USING INDEX ticket_state \(workspace_id=\? AND state=\?\)`), nil},
 	"claim flags": {"COALESCE(lc.end_reason, '')", regexp.MustCompile(`SEARCH t USING INDEX ticket_state \(workspace_id=\? AND state=\?\)`), nil},
+	"stale":       {"SELECT t.id, t.number, t.state, a.handle, a.id FROM ticket", regexp.MustCompile(`(?s)SEARCH t USING INDEX ticket_state \(workspace_id=\? AND state=\?\).*SEARCH ta USING COVERING INDEX \w+ \(workspace_id=\? AND ticket_id=\? AND actor_id=\?\)`), nil},
 	"review":      {"FROM ticket_assignee x WHERE", regexp.MustCompile(`SEARCH t USING INDEX ticket_state \(workspace_id=\? AND state=\?\)`), nil},
 }
 
@@ -52,6 +53,13 @@ func TestCheckReadsWhatItShows(t *testing.T) {
 		}
 		if _, err := ticket.Review(context.Background(), pr, &core.Actor{ID: w.ActorID("impl-1"), Handle: "impl-1", Kind: core.KindAgent}, []int64{w.WS(apitest.PA)}, now); err != nil {
 			t.Fatal(err)
+		}
+		for _, s := range pr.stmts {
+			for _, words := range []string{"d.context", "d.evidence", "d.search_text"} {
+				if strings.Contains(s, "FROM event e") && strings.Contains(s, words) {
+					t.Errorf("Check reads %s of every decision it looks at, which no row says:\n%s", words, s)
+				}
+			}
 		}
 		for name, r := range checkReads {
 			n := 0
