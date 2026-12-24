@@ -171,7 +171,7 @@ export interface ArcProps {
  * or the focus changed reads the tickets, the plan, the holds, the focus and
  * the arc again.
  */
-export function ArcStrip({ t, ws, rollup, me, roles, now, phase, states, asOf, onMove, seen, stateLabel }: ArcProps & { states: readonly { name: string; label?: string; category: string }[]; asOf: number | undefined; onMove: () => void }) {
+export function ArcStrip({ t, ws, rollup, me, roles, now, phase, states, asOf, onMove, seen, stateLabel, action }: ArcProps & { states: readonly { name: string; label?: string; category: string }[]; asOf: number | undefined; onMove: () => void; /** The one move made from the arc's line, at its end (bat7 C). */ action?: ReactNode }) {
   // At an approval, a person at the arcs permission's edit level is who it waits on (plan-review.html, arc-checking.html).
   const m = useSession().membership(ws)
   const approval = arcsLevel(m?.access, m?.arcs) === 'edit' ? (phase === 'plan-review' ? 'Plan' : phase === 'checking' ? 'Outcome' : undefined) : undefined
@@ -224,6 +224,7 @@ export function ArcStrip({ t, ws, rollup, me, roles, now, phase, states, asOf, o
       <span className="sr-only" aria-live="polite" data-testid="arc-landed">
         {moved}
       </span>
+      <div className={s.lineRow}>
       <p className={s.line}>
         <span className={s.part}>
           {/* The type word the line under the title leads with (R465): an arc inside another is an effort. */}
@@ -272,6 +273,8 @@ export function ArcStrip({ t, ws, rollup, me, roles, now, phase, states, asOf, o
         </span>
         <LiveMark status={live} now={now} testid="arc-live" />
       </p>
+      {action}
+      </div>
     </div>
   )
 }

@@ -201,3 +201,28 @@ test('@phone a project’s menu, with no Edit brief beside it, sits beside the t
     expect(edit.y, `${width}`).toBeGreaterThan((await page.getByTestId('ticket-steps').boundingBox())!.y)
   }
 })
+
+test('in Building, Send back to shaping… is on the project’s line, above the brief; on a phone it fills the row under the line (BAT-222, bat7 C)', async ({ leadPage: page, lead }) => {
+  test.setTimeout(240_000)
+  const w = await readabilityWorld(lead.web)
+  await page.goto(`/t/${w.arc}`)
+  await expect(page.getByTestId('arc-decision')).toBeVisible()
+  await expect(page.getByTestId('arc-live')).toHaveAttribute('data-state', 'live')
+  const box = async (l: Locator) => (await l.boundingBox())!
+  const back = await box(page.getByTestId('arc-send-back'))
+  const line = await box(page.getByTestId('arc-live').locator('xpath=..'))
+  const brief = await box(page.getByTestId('arc-brief'))
+  expect(back.y + back.height).toBeLessThanOrEqual(brief.y)
+  expect(back.x + back.width).toBeCloseTo(brief.x + brief.width, 0)
+  if (page.viewportSize()!.width < 700) {
+    expect(back.y).toBeGreaterThanOrEqual(line.y + line.height)
+    expect(back.width).toBeCloseTo(brief.width, 0)
+  } else {
+    expect(back.x).toBeGreaterThanOrEqual(line.x + line.width)
+    // One row: its middle is the line's.
+    expect(Math.abs(back.y + back.height / 2 - (line.y + line.height / 2))).toBeLessThanOrEqual(2)
+  }
+  // Nothing alone between the call and How it is going.
+  const call = await box(page.getByTestId('arc-decision'))
+  expect((await box(page.getByTestId('arc-going'))).y - (call.y + call.height)).toBeLessThanOrEqual(24)
+})
