@@ -330,6 +330,9 @@ type savedCursor struct {
 	After  string `json:"after"`
 	// Agent is whose place it is, by handle, in baton needs' file.
 	Agent string `json:"agent,omitempty"`
+	// Replies are, in baton needs' file, the replies shown last to the
+	// agent's own open questions, by question.
+	Replies map[string]string `json:"replies,omitempty"`
 	// Used is when the cursor was last saved, in UTC milliseconds.
 	Used int64 `json:"used"`
 }

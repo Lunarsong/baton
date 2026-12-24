@@ -144,7 +144,8 @@ PC is left out: this session does not act there.
 
 // TestNeedsPicture: the design's answer prints as its picture; the first run
 // asks since=session, the next from the place and epoch the answer gave,
-// saved together; and with --json the answer is printed as it came.
+// saved together. Off a terminal, as here, it prints the text all the same;
+// with --json given the answer is printed as it came.
 func TestNeedsPicture(t *testing.T) {
 	var raw []byte
 	f := newNeedsFake(t, func(w http.ResponseWriter, _ url.Values, _ int) {
@@ -153,7 +154,7 @@ func TestNeedsPicture(t *testing.T) {
 		_, _ = w.Write(raw)
 	})
 	cfg := waitConfig(t, f.URL, "bt_s_fake", "")
-	r := run(t, "--config-dir", cfg, "--json=false", "needs")
+	r := run(t, "--config-dir", cfg, "needs")
 	if r.code != 0 || r.stdout != pictureText || r.stderr != "" {
 		t.Fatalf("exit %d, stderr %q, printed\n%s\nwant\n%s", r.code, r.stderr, r.stdout, pictureText)
 	}

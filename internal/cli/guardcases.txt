@@ -137,6 +137,8 @@ fail none wait_unreadable ./internal/cli TestWaitEndsOnASuccessNotAPage
 fail none cli_needs_save ./internal/cli TestNeedsSavesAfterPrinting
 fail none cli_needs_unread ./internal/cli TestNeedsExitCodes
 fail none cli_needs_own_place ./internal/cli TestNeedsOwnPlace
+fail sqlite cli_needs_replies ./internal/cli TestNeedsReplies
+fail postgres cli_needs_replies ./internal/cli TestNeedsReplies
 
 # Hosting step, review round 2: a success that is not Baton's answer, a
 # proxy's page or JSON that does not decode, never makes session end,

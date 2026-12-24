@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
@@ -59,9 +60,13 @@ it each time baton wait exits, and before you hand off.
                   claims about to lapse and your tickets left unmoved. Each
                   is shown until it is handled; "new" marks one that began
                   since the last run.
+  Your open questions
+                  a reply that did not answer yours: a note, a status, a
+                  finding. Shown once, and only when there is one.
   FYI             what mentions you, until you mark it read.
 
-Under or beside each row is the command that acts on it or reads it.
+Under or beside each row is the command that acts on it or reads it. It
+prints this text off a terminal too.
 
 It keeps its place in the configuration directory, one for each session name
 (--session), and saves it only after the rows are printed: news a failed
@@ -69,8 +74,8 @@ write loses is shown again. The first run starts where this session's digest
 last read. It prints up to ` + strconv.Itoa(newsShown) + ` news rows, then says how many are left; running
 it again goes on from there.
 
-With --json it prints the server's answer to one needs.get as it came, with
-at most ` + strconv.Itoa(api.NewsRows) + ` news rows; more, in the news section, counts those left, which the
+With --json given it prints the server's answer to one needs.get as it came
+instead, with at most ` + strconv.Itoa(api.NewsRows) + ` news rows; more, in the news section, counts those left, which the
 next run gives.
 
 It sends the session token held here (--session NAME for a named one), or
@@ -105,7 +110,8 @@ server is busy or does not answer, it tries again after 5 s, doubling, until
 				return err
 			}
 			n := &needsRun{waiter: waiter{g: g, c: c, dir: &configDir{path: cred.dir, name: g.Session}, server: cred.server,
-				stdout: cmd.OutOrStdout(), stderr: cmd.ErrOrStderr(), timeout: timeout}}
+				stdout: cmd.OutOrStdout(), stderr: cmd.ErrOrStderr(), timeout: timeout},
+				answer: g.JSON && cmd.Flags().Changed("json")}
 			n.self = n.dir.selfHandle(cred.kind)
 			return n.run(cmd.Context())
 		},
@@ -115,7 +121,13 @@ server is busy or does not answer, it tries again after 5 s, doubling, until
 }
 
 // needsRun is one baton needs. It backs off as the waiter it is made of.
-type needsRun struct{ waiter }
+type needsRun struct {
+	waiter
+	// answer prints the server's answer, as --json asks. Its reader is an
+	// agent, off a terminal, and the text carries the commands, so being
+	// off a terminal does not ask for it.
+	answer bool
+}
 
 // run reads what is new and what waits, prints it, and only then saves the
 // place the next run goes on from.
@@ -141,14 +153,15 @@ func (n *needsRun) run(ctx context.Context) error {
 	}
 	news := newsOf(out)
 	rows, left, last := news.Checks, news.More, out
-	if !n.g.JSON {
+	if !n.answer {
 		rows, left, last = n.moreNews(ctx, rows, left, out)
 	}
+	replies, seen := n.replies(ctx, cur, out, rows)
 	save := func() error {
-		return n.dir.keepCursor(needsCursorsFile, n.key(), savedCursor{Server: n.server, Agent: n.self, Epoch: last.Epoch, After: last.NextSince})
+		return n.dir.keepCursor(needsCursorsFile, n.key(), savedCursor{Server: n.server, Agent: n.self, Epoch: last.Epoch, After: last.NextSince, Replies: seen})
 	}
 	notes := n.notes(cur, out)
-	if len(rows) == 0 && !waits(out) {
+	if len(rows) == 0 && len(replies) == 0 && !waits(out) {
 		if len(out.Unread) > 0 && !guardNeedsUnread.Off() {
 			if err := save(); err != nil {
 				return err
@@ -168,19 +181,72 @@ func (n *needsRun) run(ctx context.Context) error {
 			return err
 		}
 	}
-	if n.g.JSON {
+	if n.answer {
 		// The answer holds every note but that the epoch is another.
 		if restored(cur, out) {
 			fmt.Fprintf(n.stderr, "baton needs: %s\n", notes[0])
 		}
 		err = printBody(n.stdout, n.g, res.Body)
 	} else {
-		_, err = io.WriteString(n.stdout, needsText(out, rows, left, notes, n.person()))
+		_, err = io.WriteString(n.stdout, needsText(out, rows, left, replies, notes, n.person()))
 	}
 	if err != nil {
 		return err
 	}
 	return save()
+}
+
+var guardNeedsReplies = guard.Declare("cli_needs_replies",
+	"baton needs leaves out a reply to the agent's own open question that did not answer it, which no news row tells")
+
+// replies are the agent's own open questions with a reply it was not shown
+// yet, a note say, which no event is addressed to it for: cur.Replies holds,
+// by question, the reply shown last. news is what this run prints; a reply
+// among it is not shown twice. It returns too what to save. A person's
+// questions are on the web.
+func (n *needsRun) replies(ctx context.Context, cur savedCursor, out *api.NeedsGetOut, news []api.CheckRow) ([]api.OwedRow, map[string]string) {
+	if n.person() || slices.Contains(out.Unread, api.SectionAsked) || guardNeedsReplies.Off() {
+		return nil, cur.Replies
+	}
+	var asked []api.OwedRow
+	shown := 0
+	for _, s := range out.Sections {
+		asked, shown = append(asked, s.Asked...), shown+len(s.Asked)
+	}
+	whole := out.Counts.Asked <= shown
+	if !whole {
+		// The answer lists the first few alone.
+		if res, err := n.get(ctx, url.Values{"section": {api.SectionAsked}, "limit": {"50"}}, requestTimeout); err == nil && res.OK() {
+			if page, err := client.Decode[api.NeedsGetOut](res); err == nil && len(page.Sections) == 1 {
+				asked, whole = page.Sections[0].Rows, page.Sections[0].More == 0
+			}
+		}
+	}
+	seen := map[string]string{}
+	if !whole {
+		maps.Copy(seen, cur.Replies)
+	}
+	var fresh []api.OwedRow
+	for _, r := range asked {
+		if r.Kind != "question" || r.State != api.EntryOpen || r.Answer == nil || r.Answer.Entry == "" {
+			continue
+		}
+		seen[r.Object] = r.Answer.Entry
+		if cur.Replies[r.Object] != r.Answer.Entry && !slices.ContainsFunc(news, func(c api.CheckRow) bool { return c.Object == r.Answer.Entry }) {
+			fresh = append(fresh, r)
+		}
+	}
+	return fresh, seen
+}
+
+// replyWords says who replied to the agent's question r, with what, and
+// what it asked.
+func replyWords(r api.OwedRow) string {
+	text := r.Answer.By + " replied"
+	if r.Answer.Text != "" {
+		text += ": " + r.Answer.Text
+	}
+	return oneLine(text + " (you asked: " + r.What + ")")
 }
 
 // errOldServer is baton needs' end at a server whose needs.get has no since.
@@ -361,10 +427,10 @@ type needsRow struct {
 }
 
 // needsText is the answer as a person or an agent reads it: news, of which
-// left more rows are for the next run, then what waits, then what mentions
-// the caller, and the notes. A person marks a mention read on the web, so
+// left more rows are for the next run, then what waits, then the replies to
+// the caller's open questions, then what mentions it, and the notes. A person marks a mention read on the web, so
 // person leaves out the command that does.
-func needsText(out *api.NeedsGetOut, news []api.CheckRow, left int, notes []string, person bool) string {
+func needsText(out *api.NeedsGetOut, news []api.CheckRow, left int, replies []api.OwedRow, notes []string, person bool) string {
 	var b strings.Builder
 	if len(news) > 0 {
 		rows := make([]needsRow, len(news))
@@ -406,6 +472,14 @@ func needsText(out *api.NeedsGetOut, news []api.CheckRow, left int, notes []stri
 	if count > 0 {
 		fmt.Fprintf(&b, "Waiting on you (%d%s)\n", count, newCount(waiting))
 		writeRows(&b, waiting, true)
+	}
+	if len(replies) > 0 {
+		rows := make([]needsRow, len(replies))
+		for i, r := range replies {
+			rows[i] = needsRow{key: owedKey(r), text: replyWords(r), command: command("entry.get", r.Ticket, r.Answer.Entry, "")}
+		}
+		fmt.Fprintf(&b, "Your open questions (%d new)\n", len(replies))
+		writeRows(&b, rows, false)
 	}
 	if fyis > 0 {
 		fmt.Fprintf(&b, "FYI (%d%s)\n", fyis, newCount(fyi))
