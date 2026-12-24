@@ -127,24 +127,25 @@ export function useAskedHere(rows: readonly EntryRow[], me: string, workspace: s
   const asked = useNeedsSection(on ? 'asked' : null, workspace)
   const waiting = useMemo(() => waitingOn(asked.data?.rows ?? undefined, ticket), [asked.data, ticket])
   const marks = useMemo(() => waitingAnswers(waiting, answers), [waiting, answers])
-  // The answers the section was read with. While another answer waits on
-  // the viewer the read's key is already set, so an answer the stream
-  // gains later (it arrives live, or a question is marked answered) and no
-  // mark holds reads it again, once; the stream's first rows only seed it.
-  const readWith = useRef<{ data?: unknown; ids: Set<string>; rows: number }>({ ids: new Set(), rows: 0 })
+  // The answers the stream has held so far; its first rows only seed them.
+  // While another answer waits on the viewer the section's read is already
+  // made, or under way, when the stream gains one (it arrives live, or a
+  // question is marked answered), so it may lack it: gained and held by no
+  // mark, it has the section read again, once. A read under way is
+  // followed by another (useApi's refetch); one that this answer itself
+  // asks for starts now, and holds it.
+  const known = useRef({ ids: new Set<string>(), rows: 0, on: false })
   const { reload } = asked
   useEffect(() => {
-    const r = readWith.current
-    if (asked.data === undefined) return
-    if (r.data !== asked.data || r.rows === 0) {
-      readWith.current = { data: asked.data, ids: new Set(answers.keys()), rows: rows.length }
-      return
-    }
-    const gained = [...answers.keys()].filter((a) => !r.ids.has(a))
-    for (const a of gained) r.ids.add(a)
-    if (gained.some((a) => !marks.has(a))) void reload()
-  }, [asked.data, answers, marks, rows.length, reload])
-  const read =(x: { data?: unknown; error?: unknown }) => x.data !== undefined || x.error !== undefined
+    const k = known.current
+    const before = k.on
+    k.on = on
+    const gained = [...answers.keys()].filter((a) => !k.ids.has(a))
+    for (const a of gained) k.ids.add(a)
+    if (k.rows === 0) k.rows = rows.length
+    else if (before && gained.some((a) => !marks.has(a))) void reload()
+  }, [on, answers, marks, rows.length, reload])
+  const read = (x: { data?: unknown; error?: unknown }) => x.data !== undefined || x.error !== undefined
   const settled = !me || (read(counts) && (!on || read(asked)))
   return { answers, asked, waiting, marks, settled }
 }
