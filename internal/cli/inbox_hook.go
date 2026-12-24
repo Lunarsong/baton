@@ -242,7 +242,7 @@ func runHook(in io.Reader, out, errw io.Writer, g *Globals, reader, event string
 	switch {
 	case len(shown) > 0:
 		var b strings.Builder
-		fmt.Fprintf(&b, "Baton: %d new in your inbox, heard by baton listen. What you owe is on the server: baton call needs.get.\n", len(shown))
+		fmt.Fprintf(&b, "Baton: %d new in your inbox, heard by baton listen. What is new and what waits on you: baton needs.\n", len(shown))
 		for _, l := range shown {
 			b.WriteString(l.Line + "\n")
 		}

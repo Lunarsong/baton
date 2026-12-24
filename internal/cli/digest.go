@@ -99,7 +99,7 @@ func digestText(d *api.Digest, omitted bool) string {
 	if note := powerShellNote(b.String()); note != "" {
 		b.WriteString("\n" + note)
 	}
-	b.WriteString("\nStay reachable: keep baton wait running in the background, and start it again after each event it returns, after it times out and after a restart.\n")
+	b.WriteString("\nStay reachable: keep baton wait --timeout 30m running in the background; each time it exits, exit 8 included, run baton needs and start it again. Run baton needs before you hand off too.\n")
 	if d.Warning != "" {
 		fmt.Fprintf(&b, "\nClient: %s\n", d.Warning)
 	}

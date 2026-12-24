@@ -323,8 +323,8 @@ unless given).
 Each reader (--reader, "default" unless given) keeps its own place, the last
 line it read, in <config>/inbox/<session>.<reader>.offset, so a Monitor, a
 hook and a person reading the same inbox never take lines from each other.
-The inbox says what was heard; the server stays the truth for what is owed
-(baton call needs.get).
+The inbox says what was heard; baton needs says what is new and what waits
+on the agent.
 
 Off a terminal each line is printed as the inbox holds it, in JSON; on one,
 its text.`,

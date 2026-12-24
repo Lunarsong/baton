@@ -51,7 +51,7 @@ func TestSessionStartPrintsAgentRules(t *testing.T) {
 	cfg := newConfigDir(t)
 	mustRun(t, "--config-dir", cfg, "enroll", "--server", srv.URL, "--code", "bt_e_x_CODE", "--host-label", "box-a")
 	r := mustRun(t, "--config-dir", cfg, "--json=false", "session", "start", "--role", "PA=implementer")
-	want := "\nReady for you: nothing ready.\n\nComments that mention you: none.\n\nStay reachable: keep baton wait running in the background, and start it again after each event it returns, after it times out and after a restart.\n" +
+	want := "\nReady for you: nothing ready.\n\nComments that mention you: none.\n\nStay reachable: keep baton wait --timeout 30m running in the background; each time it exits, exit 8 included, run baton needs and start it again. Run baton needs before you hand off too.\n" +
 		"Agent rules for PA:\n- Ask with a question entry, never in a note.\n- Cite each picture in the decision.\n" +
 		"Agent rules for PB did not fit: baton call config.get ws=PB gives its agent_rules whole.\n" +
 		"How arcs work:\n- A plan is 3 to 8 outcome steps.\n"
@@ -172,7 +172,7 @@ Comments that mention you, newest first:
            Open it: baton call doc.read ws=PA doc=PA-3 section=h3
   1 more: baton call needs.get section=fyi
 
-Stay reachable: keep baton wait running in the background, and start it again after each event it returns, after it times out and after a restart.
+Stay reachable: keep baton wait --timeout 30m running in the background; each time it exits, exit 8 included, run baton needs and start it again. Run baton needs before you hand off too.
 
 Client: baton 1.0.3 is older than this server's 1.1.0
 `

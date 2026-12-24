@@ -185,8 +185,11 @@ It waits on one of:
   --addressed-to-me  what concerns the caller, in every workspace its
                      session acts in: tickets assigned to it, questions and
                      decisions addressed to it or its role, entries that
-                     mention it (@handle), waits it owes or that are owed to
-                     it, and items it or its role owns. The default.
+                     mention it (@handle), tickets that enter review and
+                     wait on it, waits it owes or that are owed to it, and
+                     items it or its role owns; for a coordinator that
+                     answers for people, questions to any person too. The
+                     default.
   --decision KEY     the decision's answer, or any change of its state.
   --ticket KEY       the ticket's moves, and its waits closing.
   --all              any event in the caller's workspaces: for
@@ -198,9 +201,11 @@ It waits on one of:
 It prints each event on a line, as JSON off a terminal, an answer's words
 verbatim; at most 20, then a count of the rest and where to read them. --all
 gathers a burst for up to 2 s first. With --addressed-to-me each line says why
-it woke (in JSON, "why"): a question to you, an answer to your question, a
-mention, an assignment; else your ticket, a decision, a wait, an item or a
-proposal.
+it woke (in JSON, "why"): a question to you, a question to any person, which
+you may answer, an answer to your question, a mention, an assignment, a review
+for you; else your ticket, a decision, a wait, an item or a proposal. Each
+time it exits, exit 8 included, run baton needs: it says what is new and what
+waits, with the command for each.
 
 It keeps a cursor for each kind of wait in the configuration directory, so a
 wait started again reports at once what happened while none ran. With no

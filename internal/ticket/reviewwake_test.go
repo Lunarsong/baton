@@ -62,6 +62,20 @@ func (w *world) reviewers(cast wakeCast, key string) []string {
 	return out
 }
 
+// lines counts the rows of c's Dashboard and of its bell.
+func (w *world) lines(c *apitest.Client) [2]int {
+	w.t.Helper()
+	var n api.NeedsGetOut
+	c.Call("needs.get", nil, nil).WantStatus(w.t, http.StatusOK).JSON(w.t, &n)
+	var bell api.NotificationListOut
+	c.Call("notification.list", nil, nil).WantStatus(w.t, http.StatusOK).JSON(w.t, &bell)
+	rows := 0
+	for _, s := range n.Sections {
+		rows += len(s.Rows) + len(s.Checks) + len(s.Asked)
+	}
+	return [2]int{rows, len(bell.Notifications)}
+}
+
 func (w *world) head() int64 {
 	w.t.Helper()
 	var n int64
@@ -144,8 +158,22 @@ func TestReviewWakes(t *testing.T) {
 		w.move(cast["rita"], key, "in-progress", body{"reason": "One case is missing."})
 		w.Advance(time.Minute)
 		at = w.head()
+		// The people the review does not wait on get no new line of it: not
+		// on the Dashboard, nor in the bell. rita has the review's row, as
+		// her role gives her, and nothing in the bell.
+		people := []string{"lead", "pat", "vic", "rita"}
+		before := map[string][2]int{}
+		for _, h := range people {
+			before[h] = w.lines(cast[h])
+		}
 		w.move(w.lead, key, "in-review", body{"fields": verified})
 		check("asked again", moved, key, at, "lead", []string{"rev-1", "rev-2", "rita"}, []string{"both-1"})
+		before["rita"] = [2]int{before["rita"][0] + 1, before["rita"][1]}
+		for _, h := range people {
+			if got := w.lines(cast[h]); got != before[h] {
+				t.Errorf("%s has %d Dashboard rows and %d in the bell after the move, want %v", h, got[0], got[1], before[h])
+			}
+		}
 
 		// The mover holds the role: its own move never wakes it.
 		key, at = inWork(), w.head()
