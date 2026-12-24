@@ -141,7 +141,7 @@ step "with-postgres.sh self-test" scripts/with-postgres.sh --self-test
 # package's tests may run longer than go test's default of 10 minutes:
 # internal/ticket took 569 s under -race on both engines in one run, and
 # timed out at 600 s in another, with other builds sharing the host.
-go_timeout=45m
+go_timeout=120m
 if [ "$quick" -eq 1 ]; then
   step "go test (SQLite)" env BATON_TEST_PG_URL= go test -count=1 -timeout "$go_timeout" ./...
 else
