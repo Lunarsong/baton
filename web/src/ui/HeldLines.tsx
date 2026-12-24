@@ -27,8 +27,7 @@ function endWords(h: Hold): { words: string; tone: ToastTone } {
   if (h.phase === 'undone') return { words: `Not sent: ${what}.${h.still() ? ' It is kept as you left it.' : ''}`, tone: 'info' }
   if (h.phase === 'refused') return { words: `${mayHaveStored(h.error) ? `${what}:` : `Not sent: ${what}.`} ${failureText(h.error)}`, tone: 'error' }
   const own = h.held.says?.(h.reply as never)
-  if (own === undefined) return { words: `Sent: ${what}.`, tone: 'success' }
-  return typeof own === 'string' ? { words: own, tone: 'info' } : { words: own.not, tone: 'error' }
+  return own ? { words: own.not, tone: 'error' } : { words: `Sent: ${what}.`, tone: 'success' }
 }
 
 export function HeldLines({ toast }: { toast: Show }) {

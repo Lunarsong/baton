@@ -899,7 +899,12 @@ export function Batch({ rows, marks, now, onDone, onFinished }: { rows: Decision
         body: request,
         back: { to: window.location.pathname + window.location.search, words: batch.length === 1 ? 'Open the answer' : 'Open the answers' },
         kept,
-        says: (r: { results: Parameters<typeof resultsByCard>[0] }) => `${batchSummary(resultsOf(r))}.`,
+        // All of it gone is plain good news; else how many went, and which did not.
+        says: (r: { results: Parameters<typeof resultsByCard>[0] }) => {
+          const results = resultsOf(r)
+          const not = batch.filter((_, i) => !((results[i]?.status ?? 500) < 300)).map((b) => b.key)
+          return not.length ? { not: `${batchSummary(results)}. Not sent: ${not.join(', ')}.` } : undefined
+        },
       },
     )
   }

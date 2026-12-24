@@ -38,7 +38,7 @@ test('a batch left for the list while it is held goes once and a toast counts it
   await batch()
   await page.getByTestId('batch-toggle').click()
   await expect(page.getByTestId('held-words')).toContainText('Sending 2 answers, in')
-  await expect(toast(page)).toContainText('2 sent.', { timeout: 15_000 })
+  await expect(toast(page)).toContainText('Sent: 2 answers.', { timeout: 15_000 })
   expect([await w.answers(w.a), await w.answers(w.b)]).toEqual([1, 1])
   await expect(queueItems(page)).toHaveCount(0)
 })

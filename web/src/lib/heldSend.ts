@@ -57,10 +57,10 @@ export interface Held {
   kept?: unknown
   /** What the Dashboard's line says of it, if its row is there. */
   line?: { what: 'decision' | 'leaning'; key: string; chose: string }
-  /** The reply in the Send's own words, for the toasts: a string as news, not as a failure. */
+  /** What of it did not go, by the reply, in the Send's own words, for the toasts. */
   says?: (reply: never) => Said | undefined
 }
-export type Said = string | { not: string }
+export type Said = { not: string }
 
 /** One Send: waiting out its window, or sent and not yet answered; then how it ended. */
 export interface Hold {

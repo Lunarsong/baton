@@ -199,7 +199,6 @@ it('its reply heard while the sign-out itself is out, the sign-in page does not 
 it.each([
   ['went whole', undefined, []],
   ['went in part', { not: '1 of 2 went. Not approved or denied: PA-P2.' }, ['1 of 2 went. Not approved or denied: PA-P2.']],
-  ['in its own words', '1 sent, 1 refused. Not sent: PA-D4.', ['1 sent, 1 refused. Not sent: PA-D4.']],
 ])('a batch that %s as sign-out sends it: only what did not go is said on the sign-in page', async (_, said, toasts) => {
   const { host, signOut } = await mount(undefined, true, () => said)
   await signOut()

@@ -84,6 +84,22 @@ it('a batch of answers counts on as one, is held there when opened again, and go
   expect(m.all('toast')).toHaveLength(1)
 })
 
+it.each([
+  ['all of it', 200, 'Sent: 2 answers.', 'Sent: PA-D1, PA-D2.'],
+  ['part of it', 409, '1 sent, 1 already answered. Not sent: PA-D2.', '1 sent, 1 already answered. Not sent: PA-D2.'],
+])('a batch of answers left while it counts says, %s gone, what became of it; past the session, by keys alone', async (_, status, says, after) => {
+  vi.spyOn(api, 'POST').mockResolvedValue({ data: { results: [{ index: 0, status: 200 }, { index: 1, status, ...(status === 409 ? { problem: { code: 'decision_closed' } } : {}) }] }, response: new Response() } as never)
+  const m = mount()
+  await m.draw(decisions)
+  for (const c of m.all('decision-card')) await m.click(c.querySelector<HTMLElement>('[data-testid="option"][data-option="B"]'))
+  await m.click(m.all('send')[0])
+  await m.draw(null)
+  await m.pass(10_000)
+  expect(m.all('toast').at(-1)!.textContent).toBe(says)
+  act(() => sessionOver())
+  expect(m.all('toast').at(-1)!.textContent).toBe(after)
+})
+
 it('undone with the toasts, the batch opens with its answers, ready to send', async () => {
   const post = vi.spyOn(api, 'POST')
   const m = mount()
