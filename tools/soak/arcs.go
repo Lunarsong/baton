@@ -16,7 +16,6 @@ import (
 	"baton/internal/api"
 	"baton/internal/check"
 	"baton/internal/client"
-	"baton/internal/problem"
 )
 
 const (
@@ -276,7 +275,7 @@ func (s *soak) boardCards(ctx context.Context, ws string) ([]string, error) {
 		if err != nil {
 			return nil, err
 		}
-		if res.Problem != nil && res.Problem.Code == problem.CodeBusy && busy < 10 {
+		if res.Problem != nil && res.Problem.Code == "busy" && busy < 10 {
 			busy++
 			time.Sleep(250 * time.Millisecond)
 			continue

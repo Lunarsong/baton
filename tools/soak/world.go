@@ -16,7 +16,6 @@ import (
 	"baton/internal/api"
 	"baton/internal/app"
 	"baton/internal/client"
-	"baton/internal/problem"
 )
 
 // soak is one run: the server, the world built on it, and what the checks
@@ -158,7 +157,7 @@ func (s *soak) newClient(name string, h http.Header) *client.Client {
 // some seconds: a loaded host's, and no part of what the rounds judge.
 func (s *soak) call(c *client.Client, op string, params map[string]string, body any, want int) *client.Response {
 	res, err := c.Call(context.Background(), op, params, body)
-	for try := 1; try < 20 && err == nil && res.Problem != nil && res.Problem.Code == problem.CodeBusy; try++ {
+	for try := 1; try < 20 && err == nil && res.Problem != nil && res.Problem.Code == "busy"; try++ {
 		time.Sleep(250 * time.Millisecond)
 		res, err = c.Call(context.Background(), op, params, body)
 	}
