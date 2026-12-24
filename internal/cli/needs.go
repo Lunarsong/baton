@@ -569,9 +569,10 @@ func owedKey(r api.OwedRow) string {
 // newsWords says what happened, on one line. A redacted event has no words
 // of its own, and a source this client does not know is printed as it came.
 func newsWords(r api.CheckRow) string {
+	// No actor is the server, by itself.
 	who := r.Actor
 	if who == "" {
-		who = "someone"
+		who = "the server"
 	}
 	chose := r.Option
 	if chose != "" && r.Answer != "" {
@@ -598,7 +599,22 @@ func newsWords(r api.CheckRow) string {
 	case api.NewsRatified:
 		text = who + " ratified it"
 	case "overridden":
-		text = who + " overrode its answer"
+		if text = who + " overrode its answer"; chose != "" {
+			text, about = text+": "+chose, ""
+		}
+	case api.NewsWithdrawn:
+		if text = who + " withdrew it"; r.Reason != "" {
+			if text += ": " + r.Reason; about != "" {
+				text, about = text+" ("+about+")", ""
+			}
+		}
+	case api.NewsReclassified:
+		if text = who + " changed its kind"; r.Answer != "" {
+			text += " to " + r.Answer
+		}
+		if r.Target != "" {
+			text += ", and " + r.Target + " takes its place"
+		}
 	case "superseded":
 		text = "superseded"
 		if r.Target != "" {
@@ -621,9 +637,17 @@ func newsWords(r api.CheckRow) string {
 		text, about = r.What, ""
 		if text == "" {
 			text = "you lost your claim"
-		} else if r.Actor != "" {
-			for _, end := range []string{"was taken over", "was broken"} {
-				text = strings.Replace(text, "your claim "+end, "your claim "+end+" by "+r.Actor, 1)
+		} else if r.Code != "expired" {
+			for _, end := range [][2]string{
+				{"your claim was taken over", "your claim was taken over by " + who},
+				{"your claim was broken", "your claim was broken by " + who},
+				{"your claim ended: the ticket was moved to ", "your claim ended: " + who + " moved the ticket to "},
+				{"your claim ended: the ticket was closed", "your claim ended: " + who + " closed the ticket"},
+			} {
+				if rest, ok := strings.CutPrefix(text, end[0]); ok {
+					text = end[1] + rest
+					break
+				}
 			}
 		}
 	default:

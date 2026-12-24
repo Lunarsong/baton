@@ -565,7 +565,7 @@ func TestNeedsRows(t *testing.T) {
 			return
 		}
 		writeWaitJSON(w, http.StatusOK, needsAnswer("PA:50", nil,
-			map[string]any{"section": "news", "count": 16, "more": 0, "checks": []any{
+			map[string]any{"section": "news", "count": 24, "more": 0, "checks": []any{
 				news("answered", "PA-D1", map[string]any{"answer": "Neither"}), news("answered", "PA-D2", map[string]any{"what": ""}),
 				news("default_applied", "PA-D3", map[string]any{"option": "A", "answer": "Discount first"}), news("delegated", "PA-D4", map[string]any{"answer": "pat"}),
 				news("ratified", "PA-D5", nil), news("overridden", "PA-D6", nil), news("superseded", "PA-D7", map[string]any{"target": "PA-D9"}),
@@ -574,7 +574,14 @@ func TestNeedsRows(t *testing.T) {
 				news("claim_lost", "PA-3", map[string]any{"code": "expired", "actor": "", "what": "your claim lapsed"}),
 				news("claim_lost", "PA-4", map[string]any{"code": "taken_over", "what": "your claim was taken over: Needed today"}),
 				news("claim_lost", "PA-5", map[string]any{"code": "broken", "what": "your claim was broken"}),
-				news("claim_lost", "PA-6", map[string]any{"code": "broken"}), news("moon_phase", "PA-7", map[string]any{"what": "It is full", "read": "moon.get"})}},
+				news("claim_lost", "PA-6", map[string]any{"code": "broken"}),
+				news("overridden", "PA-D10", map[string]any{"option": "B", "answer": "Gift cards first"}),
+				news("withdrawn", "PA-D11", map[string]any{"reason": "The export is dropped."}), news("withdrawn", "PA-D12", nil),
+				news("reclassified", "PA-D13", map[string]any{"answer": "business", "target": "PA-D14"}), news("reclassified", "PA-D15", map[string]any{"answer": "business"}),
+				news("claim_lost", "PA-10", map[string]any{"code": "moved", "what": "your claim ended: the ticket was moved to ready: Not yet"}),
+				news("claim_lost", "PA-11", map[string]any{"code": "closed", "what": "your claim ended: the ticket was closed"}),
+				news("claim_lost", "PA-12", map[string]any{"code": "closed", "actor": "", "what": "your claim ended: the ticket was closed"}),
+				news("moon_phase", "PA-7", map[string]any{"what": "It is full", "read": "moon.get"})}},
 			map[string]any{"section": "decide", "count": 16, "more": 4, "rows": []any{
 				owed("decision", "decision.get", map[string]any{"object": "PA-D1"}), owed("decision", "decision.get", map[string]any{"object": "PA-D2", "lean": true, "shared_by": "lead"}),
 				owed("decision", "decision.get", map[string]any{"object": "PA-D3", "lean": true}), owed("ratification", "decision.get", map[string]any{"object": "PA-D4"}),
@@ -591,26 +598,41 @@ func TestNeedsRows(t *testing.T) {
 	})
 	cfg := waitConfig(t, f.URL, "bt_s_fake", "")
 	r := run(t, "--config-dir", cfg, "--json=false", "needs")
-	const want = `News (16)
-  PA-D1  lead answered: Neither                   baton call decision.get key=PA-D1
-  PA-D2  lead answered                            baton call decision.get key=PA-D2
-  PA-D3  its default was applied: A, Discount first
-         baton call decision.get key=PA-D3
-  PA-D4  lead passed it on to pat: Which first?   baton call decision.get key=PA-D4
-  PA-D5  lead ratified it: Which first?           baton call decision.get key=PA-D5
-  PA-D6  lead overrode its answer: Which first?   baton call decision.get key=PA-D6
-  PA-D7  superseded by PA-D9: Which first?        baton call decision.get key=PA-D7
-  PA-D8  no longer needed: Which first?           baton call decision.get key=PA-D8
-  PA-D9  its answer stands: Which first?          baton call decision.get key=PA-D9
-  PA-1   your wait was closed by hand             baton call ticket.get key=PA-1
-  PA-2   your wait on PA-3 was cancelled: Not needed
-         baton call ticket.get key=PA-2
-  PA-3   your claim lapsed                        baton call ticket.get key=PA-3
-  PA-4   your claim was taken over by lead: Needed today
-         baton call ticket.get key=PA-4
-  PA-5   your claim was broken by lead            baton call ticket.get key=PA-5
-  PA-6   you lost your claim                      baton call ticket.get key=PA-6
-  PA-7   moon phase: It is full
+	const want = `News (24)
+  PA-D1   lead answered: Neither                   baton call decision.get key=PA-D1
+  PA-D2   lead answered                            baton call decision.get key=PA-D2
+  PA-D3   its default was applied: A, Discount first
+          baton call decision.get key=PA-D3
+  PA-D4   lead passed it on to pat: Which first?   baton call decision.get key=PA-D4
+  PA-D5   lead ratified it: Which first?           baton call decision.get key=PA-D5
+  PA-D6   lead overrode its answer: Which first?   baton call decision.get key=PA-D6
+  PA-D7   superseded by PA-D9: Which first?        baton call decision.get key=PA-D7
+  PA-D8   no longer needed: Which first?           baton call decision.get key=PA-D8
+  PA-D9   its answer stands: Which first?          baton call decision.get key=PA-D9
+  PA-1    your wait was closed by hand             baton call ticket.get key=PA-1
+  PA-2    your wait on PA-3 was cancelled: Not needed
+          baton call ticket.get key=PA-2
+  PA-3    your claim lapsed                        baton call ticket.get key=PA-3
+  PA-4    your claim was taken over by lead: Needed today
+          baton call ticket.get key=PA-4
+  PA-5    your claim was broken by lead            baton call ticket.get key=PA-5
+  PA-6    you lost your claim                      baton call ticket.get key=PA-6
+  PA-D10  lead overrode its answer: B, Gift cards first
+          baton call decision.get key=PA-D10
+  PA-D11  lead withdrew it: The export is dropped. (Which first?)
+          baton call decision.get key=PA-D11
+  PA-D12  lead withdrew it: Which first?           baton call decision.get key=PA-D12
+  PA-D13  lead changed its kind to business, and PA-D14 takes its place: Which first?
+          baton call decision.get key=PA-D13
+  PA-D15  lead changed its kind to business: Which first?
+          baton call decision.get key=PA-D15
+  PA-10   your claim ended: lead moved the ticket to ready: Not yet
+          baton call ticket.get key=PA-10
+  PA-11   your claim ended: lead closed the ticket
+          baton call ticket.get key=PA-11
+  PA-12   your claim ended: the server closed the ticket
+          baton call ticket.get key=PA-12
+  PA-7    moon phase: It is full
 Waiting on you (18)
           PA-D1  rev-1 asks you to decide: The words      baton call decision.get key=PA-D1
           PA-D2  lead asks your view: The words           baton call decision.get key=PA-D2
