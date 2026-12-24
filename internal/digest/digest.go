@@ -380,9 +380,13 @@ func Read(ctx context.Context, q store.Queryer, s identity.SessionRef, since map
 		if err != nil {
 			return nil, fmt.Errorf("digest behind: %w", err)
 		}
-		flags, err := ticket.Behind(ctx, q, sp.id, &sp.cfg, ids, now)
-		if err != nil {
-			return nil, err
+		// With none of its own, Behind would read the workspace's every
+		// ticket again.
+		var flags map[string]*ticket.BehindFlag
+		if len(ids) > 0 {
+			if flags, err = ticket.Behind(ctx, q, sp.id, &sp.cfg, ids, now); err != nil {
+				return nil, err
+			}
 		}
 		tickets, err := ticketsOf(ctx, q, sp, ids)
 		if err != nil {

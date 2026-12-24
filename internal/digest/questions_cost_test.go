@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -20,14 +21,18 @@ import (
 	"baton/internal/workflow"
 )
 
-// counted is a read that counts its statements.
+// counted is a read that counts its statements, and those that begin a read
+// of the tickets marked Not moved.
 type counted struct {
 	store.Queryer
-	n *int
+	n, behind *int
 }
 
 func (c counted) QueryContext(ctx context.Context, q string, args ...any) (*sql.Rows, error) {
 	*c.n++
+	if strings.HasPrefix(q, "WITH h AS MATERIALIZED") {
+		*c.behind++
+	}
 	return c.Queryer.QueryContext(ctx, q, args...)
 }
 
@@ -39,7 +44,8 @@ func (c counted) QueryRowContext(ctx context.Context, q string, args ...any) *sq
 // TestDigestQuestionsCost (BAT-53): a digest reads the same statements with
 // 200 questions open to its agent, to its handle, to its role and to any
 // person, whom it answers for as a coordinator, as with 8, and stays within
-// its bytes. It logs the statements, the bytes and the median time.
+// its bytes; with none of its tickets marked Not moved it looks for them
+// once. It logs the statements, the bytes and the median time.
 func TestDigestQuestionsCost(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := apitest.New(t, engine)
@@ -70,14 +76,18 @@ func TestDigestQuestionsCost(t *testing.T) {
 			ref := identity.SessionRef{SessionID: coord.SessionID, ActorID: w.ActorID("lead-coord")}
 			var took []time.Duration
 			var d *api.Digest
+			behind := 0
 			for range 21 {
-				statements = 0
+				statements, behind = 0, 0
 				from := time.Now()
 				var err error
-				if d, err = digest.Read(ctx, counted{w.Store().R, &statements}, ref, nil, w.Clock.NowMs()); err != nil {
+				if d, err = digest.Read(ctx, counted{w.Store().R, &statements, &behind}, ref, nil, w.Clock.NowMs()); err != nil {
 					t.Fatal(err)
 				}
 				took = append(took, time.Since(from))
+			}
+			if behind != 1 {
+				t.Errorf("%d questions open: the digest looks for tickets marked Not moved %d times, want once", open, behind)
 			}
 			slices.Sort(took)
 			b, err := canon.Marshal(d)
