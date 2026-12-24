@@ -70,9 +70,9 @@ test('a note whose whole read stays busy keeps its excerpt as an excerpt, says t
   await page.goto(`/t/${t}#entry-${n}`)
   const card = page.locator(`#entry-${n}`)
   const unread = card.getByTestId('entry-unread')
-  // Three quiet retries first (R394), then the failure in plain words.
+  // Two quiet retries first (R394), then the failure in plain words.
   await expect(unread).toBeVisible({ timeout: 15_000 })
-  expect(read.count()).toBe(4)
+  expect(read.count()).toBe(3)
   await expect(unread).toContainText('The rest of this note couldn’t be read.')
   await expect(card.getByTestId('entry-body')).toContainText(/@lead about the shelf plan/i)
   await expect(card.getByTestId('entry-body')).toContainText(/…\s*$/)
