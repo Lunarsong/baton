@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addedWords, arcPhase, arcSteps, asksViewer, beforeWords, callWordParts, childWait, decisionCall, decisionKeys, dropWords, evidenceWords, firstStateNeeds, decisionsFact, hillReason, makeWords, noneWords, planTitle, waitsFact, owedWords, owesViewer, rowWho, planApproval, planCounts, planGroups, planSteps, plannedWords, planTally, planWordParts, pausedSince, positionWords, readyHeldWords, settledWords, shapePressed, smallerPausedWords, stateWords, stepMark, stepNames, stepsWithNone, touchesArc, waitsForAnyone, waitsOnMe, type ArcChild } from './arcPage'
+import { addedWords, arcPhase, arcSteps, beforeWords, callWordParts, childWait, decisionAsks, decisionCall, decisionKeys, dropWords, evidenceWords, firstStateNeeds, decisionsFact, hillReason, makeWords, noneWords, planTitle, waitsFact, owedWords, owesViewer, rowWho, planApproval, planCounts, planGroups, planSteps, plannedWords, planTally, planWordParts, pausedSince, positionWords, readyHeldWords, settledWords, shapePressed, smallerPausedWords, stateWords, stepMark, stepNames, stepsWithNone, touchesArc, waitsForAnyone, waitsOnMe, type ArcChild } from './arcPage'
 
 describe('arcPhase', () => {
   const wf = [
@@ -215,8 +215,8 @@ describe('the lines’ words', () => {
     expect(childWait('PA-23', blocked, 'lead')).toBeUndefined()
     expect(childWait('PA-22', null, 'lead')).toBeUndefined()
     // A decision that asks me holds it: blocked by its key, and mine.
-    expect(childWait('PA-22', blocked, 'lead', (d) => d === 'PA-D3')).toEqual({ decision: 'PA-D3', onMe: true })
-    expect(childWait('PA-22', blocked, 'ria', () => false)).toEqual({ decision: 'PA-D3', onMe: false })
+    expect(childWait('PA-22', blocked, 'lead', (d) => (d === 'PA-D3' ? 'you' : undefined))).toEqual({ decision: 'PA-D3', onMe: true })
+    expect(childWait('PA-22', blocked, 'ria', () => undefined)).toEqual({ decision: 'PA-D3', onMe: false })
     // A wait I owe is mine with no decision; a wait on a ticket is no one's.
     expect(childWait('PA-38', blocked, 'lead')).toEqual({ decision: undefined, party: 'lead', onMe: true })
     expect(childWait('PA-24', blocked, 'lead')).toEqual({ decision: undefined, onMe: false })
@@ -229,31 +229,23 @@ describe('the lines’ words', () => {
     expect(waitsOnMe([{ key: 'PA-22', owed_by: 'lead' }], undefined)).toBe(0)
     // A decision wait has no owed_by (B2-G22): it waits on me when the decision asks me.
     const blocked = [{ key: 'PA-22', owed_by: '', decision: 'PA-D3' }, { key: 'PA-23', owed_by: '', decision: 'PA-D4' }, { key: 'PA-24', owed_by: 'lead' }]
-    expect(waitsOnMe(blocked, 'lead', (d) => d === 'PA-D3')).toBe(2)
+    expect(waitsOnMe(blocked, 'lead', (d) => (d === 'PA-D3' ? 'you' : undefined))).toBe(2)
     expect(waitsOnMe(blocked, 'lead')).toBe(1)
   })
   it('finds the decision that holds the arc and asks me, with every ticket that waits on it', () => {
-    const viewer = { handle: 'lead', roles: ['owner'] }
-    expect(asksViewer('lead', viewer)).toBe(true)
-    expect(asksViewer('role:owner', viewer)).toBe(true)
-    expect(asksViewer('role:reviewer', viewer)).toBe(false)
-    expect(asksViewer('', { handle: '', roles: [] })).toBe(false)
     const blocked = [{ key: 'PA-21', owed_by: 'rae' }, { key: 'PA-22', owed_by: '', decision: 'PA-D2' }, { key: 'PA-23', owed_by: '', decision: 'PA-D3' }, { key: 'PA-25', owed_by: '', decision: 'PA-D3' }]
     expect(decisionKeys(blocked)).toEqual(['PA-D2', 'PA-D3'])
     const read = new Map([
       ['PA-D2', { key: 'PA-D2', state: 'open', addressee: 'rae' }],
       ['PA-D3', { key: 'PA-D3', state: 'open', addressee: 'role:owner' }],
     ])
-    const mine = (a: string) => asksViewer(a, viewer)
-    expect(decisionCall(blocked, read, mine)).toEqual({ d: read.get('PA-D3'), waiting: ['PA-23', 'PA-25'] })
+    const mine = (d: { key: string }) => (d.key === 'PA-D3' ? ('you' as const) : undefined)
+    expect(decisionCall(blocked, read, mine)).toEqual({ d: read.get('PA-D3'), asks: 'you', waiting: ['PA-23', 'PA-25'] })
     expect(decisionCall(blocked, new Map([['PA-D3', { key: 'PA-D3', state: 'answered', addressee: 'lead' }]]), mine)).toBeUndefined()
     expect(decisionCall(blocked, undefined, mine)).toBeUndefined()
-    // Asking several (R406), a later addressee is asked it too.
-    const several = new Map([['PA-D2', { key: 'PA-D2', state: 'open', addressee: 'rae', addressees: ['rae', 'role:owner'] }]])
-    expect(decisionCall(blocked, several, mine)?.d.key).toBe('PA-D2')
   })
   it('calls the overdue decision that asks the viewer, then the most urgent, then the rollup’s order (R469, BAT-212)', () => {
-    const me = (a: string) => a === 'lead'
+    const me = (d: Dv) => (d.addressee === 'lead' ? ('you' as const) : d.addressee === 'any_human' ? ('anyone' as const) : undefined)
     const blocked = [{ key: 'PA-5', owed_by: '', decision: 'PA-D2' }, { key: 'PA-6', owed_by: '', decision: 'PA-D1' }, { key: 'PA-7', owed_by: '', decision: 'PA-D3' }, { key: 'PA-9', owed_by: '', decision: 'PA-D4' }]
     type Dv = { key: string; state: string; addressee: string; urgency?: string; overdue?: boolean }
     const d = (key: string, urgency: string, overdue?: boolean, over: Partial<Dv> = {}): [string, Dv] => [key, { key, state: 'open', addressee: 'lead', urgency, overdue, ...over }]
@@ -270,6 +262,51 @@ describe('the lines’ words', () => {
     // A more urgent one that asks someone else, or is answered, is passed over.
     const other = new Map([d('PA-D2', 'low'), d('PA-D1', 'urgent', false, { addressee: 'rae' }), d('PA-D4', 'urgent', false, { state: 'answered' })])
     expect(decisionCall(blocked, other, me)?.d.key).toBe('PA-D2')
+    // One asked of the viewer comes before one any person may answer, overdue and urgent though that is (BAT-259); of those for anyone, the same order.
+    const any = { addressee: 'any_human' }
+    expect(decisionCall(blocked, new Map([d('PA-D2', 'urgent', true, any), d('PA-D1', 'low')]), me)).toMatchObject({ d: { key: 'PA-D1' }, asks: 'you', waiting: ['PA-6'] })
+    expect(decisionCall(blocked, new Map([d('PA-D1', 'low'), d('PA-D3', 'urgent', true, any)]), me)?.d.key).toBe('PA-D1')
+    expect(decisionCall(blocked, new Map([d('PA-D2', 'urgent', false, any), d('PA-D3', 'low', true, any), d('PA-D4', 'high', false, any)]), me)).toMatchObject({ d: { key: 'PA-D3' }, asks: 'anyone', waiting: ['PA-7'] })
+  })
+  it('reads how a decision is the viewer’s as its own page offers its actions: asked of them, of anyone who may answer, or not theirs (ui_arc_any_decision; BAT-259)', () => {
+    type V = Parameters<typeof decisionAsks>[1]
+    const cfg = { decision_kinds: [{ name: 'technical', roles: [] }, { name: 'design', roles: ['designer'] }] } as never
+    const how = (over: object, v: Partial<V> = {}, c = cfg) =>
+      decisionAsks({ key: 'PA-D3', kind: 'technical', state: 'open', addressee: 'rae', raised: { by: { handle: 'impl-1' } }, who_can: {}, ...over } as never, { handle: 'lead', human: true, access: 'member', roles: ['owner'], ...v }, c)
+    // Asked of them by handle, by a role they hold, among several (R406), or handed to them.
+    expect(how({ addressee: 'lead' })).toBe('you')
+    expect(how({ addressee: 'role:owner' })).toBe('you')
+    expect(how({ addressees: ['rae', 'role:owner'] })).toBe('you')
+    expect(how({ state: 'delegated', delegated_to: 'lead' })).toBe('you')
+    expect(how({ addressees: ['any_human', 'lead'] })).toBe('you')
+    // Asked of any person: of everyone who may answer it, never of a viewer-access member nor of one its kind keeps out.
+    expect(how({ addressee: 'any_human' })).toBe('anyone')
+    expect(how({ addressee: 'any_human' }, { access: 'viewer' })).toBeUndefined()
+    expect(how({ addressee: 'any_human', kind: 'design' })).toBeUndefined()
+    expect(how({ addressee: 'any_human', kind: 'design' }, { roles: ['designer'] })).toBe('anyone')
+    expect(how({ state: 'delegated', delegated_to: 'lead' }, { access: 'viewer' })).toBeUndefined()
+    // Not theirs: asked of someone else, of a role a viewer holds, or handed on by them.
+    expect(how({})).toBeUndefined()
+    expect(how({ addressee: 'role:reviewer' })).toBeUndefined()
+    expect(how({ addressee: 'role:owner' }, { access: 'viewer' })).toBeUndefined()
+    expect(how({ addressee: 'lead', state: 'delegated', delegated_to: 'rae' })).toBeUndefined()
+    // Escalated past its deadline, it is anyone's who may take it: an admin's alone where only the one asked answers.
+    expect(how({ escalated_at: 5 })).toBe('anyone')
+    const alone = { decision_kinds: [{ name: 'technical', roles: [] }], others_may_answer: false } as never
+    expect(how({ escalated_at: 5 }, {}, alone)).toBeUndefined()
+    expect(how({ escalated_at: 5 }, { access: 'admin' }, alone)).toBe('anyone')
+    // Answered, it is theirs only while they ratify it.
+    expect(how({ addressee: 'lead', state: 'answered' })).toBeUndefined()
+    expect(how({ addressee: 'role:reviewer', state: 'answered', ratification: 'pending', ratified_by: 'role:owner' })).toBe('you')
+    expect(how({ addressee: 'role:reviewer', state: 'answered', ratification: 'pending', ratified_by: 'rae' })).toBeUndefined()
+  })
+  it('marks a decision any person may answer for anyone here, never as waiting on the viewer (BAT-259)', () => {
+    const blocked = [{ key: 'PA-22', owed_by: '', decision: 'PA-D3' }, { key: 'PA-23', owed_by: '', decision: 'PA-D4' }]
+    const asks = (k: string) => (k === 'PA-D3' ? ('anyone' as const) : ('you' as const))
+    expect(childWait('PA-22', blocked, 'lead', asks)).toEqual({ decision: 'PA-D3', onMe: true, anyone: true })
+    expect(childWait('PA-23', blocked, 'lead', asks)).toEqual({ decision: 'PA-D4', onMe: true })
+    expect(waitsOnMe(blocked, 'lead', asks)).toBe(2)
+    expect(waitsForAnyone(blocked, 'lead', asks)).toBe(1)
   })
   it('heads the plan by its phase: a draft while shaping, a review of its steps in Plan review (d15c)', () => {
     expect(planTitle('shaping', 3)).toBe('The plan so far')
@@ -404,22 +441,22 @@ describe('whom an arc’s waits are owed by (ui_arc_any_person; BAT-158)', () =>
   it('waits on a person who may give it: any person for one who may write here, and a role they hold', () => {
     const blocked = [{ key: 'PA-5', owed_by: 'any_human' }, { key: 'PA-6', owed_by: 'role:owner' }, { key: 'PA-7', owed_by: 'PA-2' }]
     // Any person's wait is for anyone here, never for you (R233, R387); the strip still counts it.
-    expect(childWait('PA-5', blocked, 'lead', () => false, writer)).toEqual({ decision: undefined, party: 'any_human', onMe: true, anyone: true })
-    expect(childWait('PA-6', blocked, 'lead', () => false, writer)).toEqual({ decision: undefined, party: 'role:owner', onMe: true })
-    expect(waitsOnMe(blocked, 'lead', () => false, writer)).toBe(2)
+    expect(childWait('PA-5', blocked, 'lead', () => undefined, writer)).toEqual({ decision: undefined, party: 'any_human', onMe: true, anyone: true })
+    expect(childWait('PA-6', blocked, 'lead', () => undefined, writer)).toEqual({ decision: undefined, party: 'role:owner', onMe: true })
+    expect(waitsOnMe(blocked, 'lead', () => undefined, writer)).toBe(2)
     // The strip splits them: 1 waits on you (the role), 1 for anyone here (R387).
-    expect(waitsForAnyone(blocked, 'lead', () => false, writer)).toBe(1)
-    expect(waitsForAnyone([{ key: 'PA-5', owed_by: 'any_human', decision: 'PA-D3' }], 'lead', (d) => d === 'PA-D3', writer)).toBe(0)
+    expect(waitsForAnyone(blocked, 'lead', () => undefined, writer)).toBe(1)
+    expect(waitsForAnyone([{ key: 'PA-5', owed_by: 'any_human', decision: 'PA-D3' }], 'lead', (d) => (d === 'PA-D3' ? 'you' : undefined), writer)).toBe(0)
     // A viewer may give none; a wait on a ticket is no one's.
-    expect(childWait('PA-5', blocked, 'vic', () => false, reader)?.onMe).toBe(false)
-    expect(waitsOnMe(blocked, 'vic', () => false, reader)).toBe(0)
-    expect(waitsForAnyone(blocked, 'vic', () => false, reader)).toBe(0)
+    expect(childWait('PA-5', blocked, 'vic', () => undefined, reader)?.onMe).toBe(false)
+    expect(waitsOnMe(blocked, 'vic', () => undefined, reader)).toBe(0)
+    expect(waitsForAnyone(blocked, 'vic', () => undefined, reader)).toBe(0)
   })
   it('never waits on a viewer-access member, not even for a role they hold (R387)', () => {
     const blocked = [{ key: 'PA-6', owed_by: 'role:owner' }]
     const roleReader = owesViewer({ handle: 'rhea', roles: ['owner'], writes: false })
-    expect(childWait('PA-6', blocked, 'rhea', () => false, roleReader)).toEqual({ decision: undefined, party: 'role:owner', onMe: false })
-    expect(waitsOnMe(blocked, 'rhea', () => false, roleReader)).toBe(0)
+    expect(childWait('PA-6', blocked, 'rhea', () => undefined, roleReader)).toEqual({ decision: undefined, party: 'role:owner', onMe: false })
+    expect(waitsOnMe(blocked, 'rhea', () => undefined, roleReader)).toBe(0)
   })
 })
 

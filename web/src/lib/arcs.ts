@@ -432,7 +432,7 @@ export function ticketsWords(r: Rollup | undefined, planned?: number): string {
  * The arc's one line of facts against the release's date (q17): days left
  * and what is open, in words only: no forecast, no percentage, no "at risk".
  */
-export function releaseLine(date: string | undefined, r: Rollup | undefined, now: number, waiting?: { key: string; since: number }): string | undefined {
+export function releaseLine(date: string | undefined, r: Rollup | undefined, now: number, waiting?: { key: string; since: number; anyone?: boolean }): string | undefined {
   if (!date) return undefined
   const due = Date.parse(`${date}T00:00:00`)
   if (Number.isNaN(due)) return undefined
@@ -444,8 +444,8 @@ export function releaseLine(date: string | undefined, r: Rollup | undefined, now
   today.setHours(0, 0, 0, 0)
   const left = Math.round((due - today.getTime()) / DAY)
   const when = left > 1 ? `${left} days left` : left === 1 ? '1 day left' : left === 0 ? 'Due today' : `${plural(-left, 'day')} past the date`
-  // A decision that waits on the viewer says how long it has, as arc-building.html draws it.
-  const held = waiting ? `; ${waiting.key} has waited on you since ${dayDate(waiting.since, now)}` : blocked > 0 ? `, ${blocked} blocked` : ''
+  // A decision that waits on the viewer, or on anyone here, says how long it has, as arc-building.html draws it.
+  const held = waiting ? `; ${waiting.key} has waited ${waiting.anyone ? 'for anyone here' : 'on you'} since ${dayDate(waiting.since, now)}` : blocked > 0 ? `, ${blocked} blocked` : ''
   const what = open === 0 ? 'no ticket open' : `${plural(open, 'ticket')} open${held}`
   return `${when}: ${what}.`
 }

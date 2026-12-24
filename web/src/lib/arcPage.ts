@@ -5,8 +5,10 @@
 import type { components } from '../api/schema'
 import { dayDate } from './arcs'
 import { agentTag, holderTitle, leaseLeft, leaseWords } from './claims'
+import { decisionActions, kindsOf, type Viewer } from './decisions'
 import { actorShort, clock, plural } from './format'
 import { guard } from './guard'
+import { namesViewer } from './share'
 
 type S = components['schemas']
 
@@ -32,6 +34,7 @@ export interface ArcChild {
 }
 
 const anyPersonGuard = guard('ui_arc_any_person', 'an arc’s wait owed by any person or a role reads its party raw ("any_human"), and waits on the viewer only by their handle')
+const anyDecisionGuard = guard('ui_arc_any_decision', 'a decision asked of any person holds an arc’s ticket and the arc page tells no one who may answer it: no "for anyone here", no Answer')
 const rowWhoGuard = guard('ui_arc_row_who', 'a building arc’s ticket rows say nothing of who holds them, who they are assigned to or whom they wait on')
 
 /** Whom a wait is owed by, in words (BAT-158): "you" for the viewer's handle, "any person" for any_human, "role reviewer" for a role, else the handle. */
@@ -263,15 +266,41 @@ export function arcSteps(states: readonly { name: string; label?: string; catego
   ]
 }
 
+/** How a decision is the viewer's: asked of them ('you'), or theirs to answer as any person who may ('anyone'); undefined when it is not theirs. */
+export type Asks = 'you' | 'anyone' | undefined
+
+type Decision = S['DecisionView']
+
+/**
+ * How a decision that holds an arc's ticket is the viewer's, by the rule the
+ * decision's page offers its actions by (decisionActions), as the server
+ * ranks the rollup: 'you' when it asks them by handle or by a role they
+ * hold, is handed to them, or is theirs to ratify; 'anyone' when it asks any
+ * person, or has escalated to them, and they may answer it. A viewer-access
+ * member may answer none, and one handed on is its delegate's.
+ */
+export function decisionAsks(d: Decision, v: Viewer, cfg: S['Config'] | undefined): Asks {
+  const can = decisionActions(d, v, kindsOf(cfg))
+  const names = (party: string) => namesViewer(party, v)
+  if (can.ratify) return d.ratified_by ? 'you' : 'anyone'
+  if (d.state === 'delegated' && names(d.delegated_to ?? '')) return v.access === 'viewer' ? undefined : 'you'
+  if (!can.answer) return undefined
+  const asked = askedOf(d).some(names)
+  if (asked && d.state === 'open') return 'you'
+  if (anyDecisionGuard.off()) return undefined
+  const escalated = !!d.escalated_at && (asked || v.access === 'admin' || cfg?.others_may_answer !== false)
+  return escalated || (d.state === 'open' && askedOf(d).includes('any_human')) ? 'anyone' : undefined
+}
+
 /**
  * How many of the arc's blocked tickets wait on this person: a wait they
  * owe (owes: their handle by default; owesViewer adds any person and their
- * roles), or a decision that asks them.
+ * roles), or a decision that is theirs (asksMe).
  */
 export function waitsOnMe(
   blocked: readonly S['ArcBlockedChild'][] | null | undefined,
   me: string | undefined,
-  asksMe: (decision: string) => boolean = () => false,
+  asksMe: (decision: string) => Asks = () => undefined,
   owes: (owedBy: string) => boolean = (o) => o === me,
 ): number {
   return me ? (blocked ?? []).filter((b) => (!!b.owed_by && owes(b.owed_by)) || (!!b.decision && asksMe(b.decision))).length : 0
@@ -285,7 +314,7 @@ export function waitsOnMe(
 export function waitsForAnyone(
   blocked: readonly S['ArcBlockedChild'][] | null | undefined,
   me: string | undefined,
-  asksMe: (decision: string) => boolean = () => false,
+  asksMe: (decision: string) => Asks = () => undefined,
   owes: (owedBy: string) => boolean = (o) => o === me,
 ): number {
   return (blocked ?? []).filter((b) => childWait(b.key, [b], me, asksMe, owes)?.anyone).length
@@ -303,20 +332,16 @@ export function childWait(
   key: string,
   blocked: readonly S['ArcBlockedChild'][] | null | undefined,
   me: string | undefined,
-  asksMe: (decision: string) => boolean = () => false,
+  asksMe: (decision: string) => Asks = () => undefined,
   owes: (owedBy: string) => boolean = (o) => o === me,
 ): { decision?: string; party?: string; onMe: boolean; anyone?: true } | undefined {
   const b = (blocked ?? []).find((x) => x.key === key)
   if (!b) return undefined
   const party = !b.decision && b.owed_by && !TICKET_KEY.test(b.owed_by) ? b.owed_by : undefined
   const owed = !!me && !!b.owed_by && owes(b.owed_by)
-  const asked = !!me && !!b.decision && asksMe(b.decision)
-  return { decision: b.decision || undefined, ...(party ? { party } : {}), onMe: owed || asked, ...(owed && !asked && b.owed_by === 'any_human' ? { anyone: true as const } : {}) }
-}
-
-/** Whether a decision asks this viewer, as the card's "asked you" says it: addressed to their handle or to a role they hold. */
-export function asksViewer(addressee: string, viewer: { handle: string; roles: readonly string[] }): boolean {
-  return (!!addressee && addressee === viewer.handle) || (addressee.startsWith('role:') && viewer.roles.includes(addressee.slice(5)))
+  const asked = me && b.decision ? asksMe(b.decision) : undefined
+  const anyone = asked ? asked === 'anyone' : owed && b.owed_by === 'any_human'
+  return { decision: b.decision || undefined, ...(party ? { party } : {}), onMe: owed || !!asked, ...(anyone ? { anyone: true as const } : {}) }
 }
 
 /** Everyone a decision asks (R406): its addressees, else its addressee alone. */
@@ -328,27 +353,30 @@ export function decisionKeys(blocked: readonly S['ArcBlockedChild'][] | null | u
 }
 
 /**
- * The decision that holds the arc and asks the viewer (arc-building.html's
- * call), with every blocked ticket that waits on it: of those still open,
- * an overdue one first, then the most urgent, then the first in the rollup's
- * order, as Start here orders (R469, BAT-212). A decision read without its
- * urgency counts as normal.
+ * The decision that holds the arc and is the viewer's to answer
+ * (arc-building.html's call), with every blocked ticket that waits on it and
+ * how it is theirs: of those still open, one asked of them before one any
+ * person may answer, then an overdue one, then the most urgent, then the
+ * first in the rollup's order, as Start here orders (R469, BAT-212). A
+ * decision read without its urgency counts as normal.
  */
-export function decisionCall<D extends { key: string; state: string; addressee: string; addressees?: readonly string[] | null; urgency?: string; overdue?: boolean }>(
+export function decisionCall<D extends { key: string; state: string; urgency?: string; overdue?: boolean }>(
   blocked: readonly S['ArcBlockedChild'][] | null | undefined,
   read: ReadonlyMap<string, D> | undefined,
-  asksMe: (addressee: string) => boolean,
-): { d: D; waiting: string[] } | undefined {
+  asksMe: (d: D) => Asks,
+): { d: D; asks: 'you' | 'anyone'; waiting: string[] } | undefined {
   const rank = (d: D) => URGENCY_RANK[d.urgency ?? 'normal'] ?? URGENCY_RANK.normal
-  let best: D | undefined
+  let best: { d: D; asks: 'you' | 'anyone' } | undefined
   for (const k of decisionKeys(blocked)) {
     const d = read?.get(k)
-    if (!d || (d.state !== 'open' && d.state !== 'delegated') || !askedOf(d).some(asksMe)) continue
+    const asks = d && (d.state === 'open' || d.state === 'delegated') ? asksMe(d) : undefined
+    if (!d || !asks) continue
     // Strictly ahead only, so at a tie the rollup's order stands.
-    if (!best || (!!d.overdue && !best.overdue) || (!!d.overdue === !!best.overdue && rank(d) > rank(best))) best = d
+    const ahead = !best || (asks !== best.asks ? asks === 'you' : !!d.overdue !== !!best.d.overdue ? !!d.overdue : rank(d) > rank(best.d))
+    if (ahead) best = { d, asks }
   }
   const call = best
-  return call && { d: call, waiting: (blocked ?? []).filter((b) => b.decision === call.key).map((b) => b.key) }
+  return call && { ...call, waiting: (blocked ?? []).filter((b) => b.decision === call.d.key).map((b) => b.key) }
 }
 
 const lower = (w: string) => w.charAt(0).toLowerCase() + w.slice(1)

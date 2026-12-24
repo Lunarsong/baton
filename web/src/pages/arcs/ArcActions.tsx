@@ -297,14 +297,14 @@ export function ArcDropDialog({ t, ws, move, idea, onClose, onDone }: { t: T; ws
 
 /**
  * The decision that holds the arc (arc-building.html's call): while it is
- * built, the first decision a ticket of it waits on that asks the viewer
- * carries the page's one primary action, Answer…, which opens its card.
+ * built, the decision a ticket of it waits on that is the viewer's to answer
+ * (decisionCall), asked of them or of any person, carries the page's one primary action, Answer…, which opens its card.
  * Nothing is chosen from here.
  */
-export function ArcDecisionCall({ rollup, me, roles, now, phase }: Pick<ArcProps, 'rollup' | 'me' | 'roles' | 'now' | 'phase'>) {
+export function ArcDecisionCall({ ws, rollup, me, roles, now, phase }: Pick<ArcProps, 'ws' | 'rollup' | 'me' | 'roles' | 'now' | 'phase'>) {
   const phone = usePhone()
-  const asks = useAsksMe({ rollup, me, roles })
-  const c = phase === 'building' ? decisionCall(rollup?.blocked, asks.read, asks.mine) : undefined
+  const asks = useAsksMe({ ws, rollup })
+  const c = phase === 'building' ? decisionCall(rollup?.blocked, asks.read, asks.how) : undefined
   if (!c) return null
   const { d, waiting } = c
   const fallback = d.default && (d.options ?? []).find((o) => o.key === d.default!.option)
@@ -325,7 +325,7 @@ export function ArcDecisionCall({ rollup, me, roles, now, phase }: Pick<ArcProps
               <Key>{k}</Key>
             </Fragment>
           ))}{' '}
-          {waiting.length === 1 ? 'waits' : 'wait'} on your answer
+          {waiting.length === 1 ? 'waits' : 'wait'} on {c.asks === 'anyone' ? 'an answer from anyone here' : 'your answer'}
           {d.default ? `. ${defaultText(fallback?.label ?? d.default.option, d.default.deadline, d.default.on_deadline, now)}` : '; until then nothing is chosen for you.'}
         </p>
       </div>
