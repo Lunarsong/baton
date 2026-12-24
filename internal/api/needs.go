@@ -364,7 +364,7 @@ type CheckRow struct {
 	// Target is what a satisfied wait waited on, as people name it, or
 	// the ticket a merged row's duplicate went into or came out of.
 	Target string `json:"target,omitempty" doc:"For superseded in news: the decision that superseded it, by key; for a satisfied, closed or cancelled wait: what it waited on, as people name it (a ticket's or decision's key, a handle, role:<label> or an external wait's reference), cut to 40 characters; for merged: the ticket the duplicate went into, or came out of in an unmerge, by key" example:"PA-5"`
-	Actor  string `json:"actor,omitempty" doc:"The agent concerned, who answered or acted (none on a lapsed claim), or who wrote a reply or a mention, by handle; for steps_without_tickets in a person's Check, the agent that planned or holds the arc, or the person themselves" example:"impl-1"`
+	Actor  string `json:"actor,omitempty" doc:"The agent concerned, who answered or acted (none on a lapsed claim or for what the server did by itself, as a default), or who wrote a reply or a mention, by handle; for steps_without_tickets in a person's Check, the agent that planned or holds the arc, or the person themselves" example:"impl-1"`
 	// By, Reason and ProgressAt say who took an agent's claim over by
 	// force, why, and when the agent last reported progress before it.
 	By         string `json:"by,omitempty" doc:"For claim_forced: who took the claim over, by handle" example:"ops"`

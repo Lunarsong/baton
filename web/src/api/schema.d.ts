@@ -4232,7 +4232,7 @@ export interface components {
         };
         CheckRow: {
             /**
-             * @description The agent concerned, who answered or acted (none on a lapsed claim), or who wrote a reply or a mention, by handle; for steps_without_tickets in a person's Check, the agent that planned or holds the arc, or the person themselves
+             * @description The agent concerned, who answered or acted (none on a lapsed claim or for what the server did by itself, as a default), or who wrote a reply or a mention, by handle; for steps_without_tickets in a person's Check, the agent that planned or holds the arc, or the person themselves
              * @example impl-1
              */
             actor?: string;

@@ -259,7 +259,7 @@ func (n *newsRead) mark(rows []api.OwedRow, checks ...[]api.CheckRow) {
 // ownAudience keeps, of the events addressed to the caller, those on its
 // own things: the audience names too whoever holds or is assigned the
 // ticket.
-const ownAudience = ` AND (e.type IN ('decision.answered', 'decision.defaulted', 'decision.overridden', 'decision.superseded', 'decision.moot', 'ratification.stood')
+const ownAudience = ` AND (e.type IN ('decision.answered', 'decision.defaulted', 'decision.superseded', 'decision.moot', 'ratification.stood')
 		AND EXISTS (SELECT 1 FROM decision d WHERE d.workspace_id = e.workspace_id AND d.id = e.object_id AND d.raised_by = ?)
 	OR e.type IN ('wait.satisfied', 'wait.closed', 'wait.cancelled')
 		AND EXISTS (SELECT 1 FROM wait w WHERE w.workspace_id = e.workspace_id AND w.id = e.object_id AND w.owed_to = ?)
@@ -268,7 +268,7 @@ const ownAudience = ` AND (e.type IN ('decision.answered', 'decision.defaulted',
 			WHERE x.workspace_id = e.workspace_id AND x.id = e.object_id AND x.type = 'answer' AND y.type = 'question' AND y.author_id = ?))`
 
 // anyAudience is ownAudience with needs_news_own off.
-const anyAudience = ` AND e.type IN ('decision.answered', 'decision.defaulted', 'decision.overridden', 'decision.superseded', 'decision.moot', 'ratification.stood',
+const anyAudience = ` AND e.type IN ('decision.answered', 'decision.defaulted', 'decision.superseded', 'decision.moot', 'ratification.stood',
 	'wait.satisfied', 'wait.closed', 'wait.cancelled') AND ? <> '' AND ? <> '' AND ? <> ''`
 
 // newsQuery reads a workspace's news: the time of the event at the cursor;
@@ -347,9 +347,12 @@ func (s *newsSpace) row(e *newsEvent) api.CheckRow {
 	r := api.CheckRow{ID: fmt.Sprintf("e%d.%d", s.id, e.seq), At: e.at, Workspace: s.key, Object: e.object, Read: "ticket.get"}
 	var by struct {
 		Handle string `json:"handle"`
+		Kind   string `json:"kind"`
 	}
 	_ = json.Unmarshal([]byte(e.actor), &by)
-	r.Actor = by.Handle
+	if by.Kind != core.KindSystem {
+		r.Actor = by.Handle
+	}
 	if e.ticket > 0 {
 		r.Ticket = fmt.Sprintf("%s-%d", s.key, e.ticket)
 	}

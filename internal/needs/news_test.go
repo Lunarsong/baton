@@ -144,7 +144,7 @@ func TestNewsKinds(t *testing.T) {
 		w.event(apitest.PA, "decision.answered", "decision", id, now, body{"key": d, "kind": "delegate", "delegate_to": "pat"}, me)
 		w.event(apitest.PA, "decision.answered", "decision", id, now, body{"key": d, "kind": "ratify"}, me)
 		w.event(apitest.PA, "decision.defaulted", "decision", id, now, body{"key": d, "kind": "default", "option": "B"}, me)
-		w.event(apitest.PA, "decision.overridden", "decision", id, now, body{"key": d, "by": "a_x"}, me)
+		w.event(apitest.PA, "decision.answered", "decision", id, now, body{"key": d, "kind": "override", "option": "B"}, me)
 		w.event(apitest.PA, "decision.superseded", "decision", id, now, body{"key": d, "by": "PA-D9"}, me)
 		w.event(apitest.PA, "decision.moot", "decision", id, now, body{"key": d}, me)
 		w.event(apitest.PA, "ratification.stood", "decision", id, now, body{"key": d}, me)
@@ -178,7 +178,7 @@ func TestNewsKinds(t *testing.T) {
 			"default_applied":   "lead|B|Gift card first||" + asked + "|decision.get",
 			"superseded":        "lead|||PA-D9|" + asked + "|decision.get",
 			"question_answered": "lead||||The one with tax.|entry.get",
-			"wait_satisfied":    "lead||||your wait on your question was met|ticket.get",
+			"wait_satisfied":    "lead||||your wait on a question was met|ticket.get",
 			"wait_closed":       "lead|||lead|your wait on lead was closed by hand|ticket.get",
 			"wait_cancelled":    "lead|||" + third + "|your wait on " + third + " was cancelled: Not needed|ticket.get",
 		} {
@@ -202,6 +202,110 @@ func TestNewsKinds(t *testing.T) {
 		wantTold(t, "past the cursor", next)
 		if next.NextSince != out.NextSince || out.NextSince != here(t, w, apitest.PA, apitest.PB) {
 			t.Errorf("next_since %s, then %s; want both the heads, %s", out.NextSince, next.NextSince, here(t, w, apitest.PA, apitest.PB))
+		}
+	})
+}
+
+// reply answers a decision as c with b.
+func (w *world) reply(c *apitest.Client, key string, b body) {
+	w.t.Helper()
+	var d api.DecisionGetOut
+	w.lead.Call("decision.get", apitest.P{"key": key}, nil).WantStatus(w.t, http.StatusOK).JSON(w.t, &d)
+	b["expected_version"], b["idempotency_key"] = d.Decision.Version, w.key("reply")
+	c.Call("decision.answer", apitest.P{"key": key}, b).WantStatus(w.t, http.StatusCreated)
+}
+
+// said is c's news after since, each row its source and object, then who
+// did it, the option, the answer, the target and the code.
+func said(t *testing.T, c *apitest.Client, since string) []string {
+	t.Helper()
+	got := []string{}
+	for _, r := range section(t, news(t, c, since, "section", "news"), api.SectionNews).Checks {
+		on := r.Ticket
+		if on == "" {
+			on = r.Object
+		}
+		got = append(got, strings.Join([]string{r.Source + " " + on, r.Actor, r.Option, r.Answer, r.Target, r.Code}, "|"))
+	}
+	return got
+}
+
+// TestNewsByCommand (BAT-240): what the commands that end a decision or a
+// wait record reads as news to its raiser or to whom the wait was owed:
+// an override is one row, with the answer it gives; what the server did by
+// itself, a default applied or a ratification that stood, names no actor; a
+// wait on another's question is not said to be on the agent's own; and a
+// wait's end is no news to who holds its ticket.
+func TestNewsByCommand(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
+		w := newWorld(t, eng)
+		rev := w.Agent("rev-1", "box-r", "reviewer", apitest.WithScopes("read", "write", "decide"))
+		impl2 := w.Agent("impl-2", "box-b", "implementer", apitest.OnWorkspaces(apitest.PA, apitest.PB))
+		toRole := func(fields body) string { return w.raise(w.impl, apitest.PA, "role:reviewer", fields) }
+		over, old := toRole(nil), w.raise(w.impl, apitest.PA, apitest.LeadHandle, nil)
+		w.answer(rev, over)
+		w.answer(w.lead, old)
+		later := w.raise(w.impl, apitest.PA, apitest.LeadHandle, body{"supersedes": old})
+		given, ratified, stood := w.raise(w.impl, apitest.PA, apitest.LeadHandle, nil), toRole(body{"requires_ratification": true}), toRole(body{"requires_ratification": true})
+		w.answer(rev, ratified)
+		w.answer(rev, stood)
+		late := toRole(body{"default": body{"option": "B", "deadline": w.Clock.NowMs() + (4 * time.Hour).Milliseconds(), "on_deadline": "apply_default"}})
+		blocked, tk, held := w.ticket(apitest.PA, "The export"), w.ticket(apitest.PA, "Totals on the receipt"), w.ticket(apitest.PA, "Totals on the invoice")
+		moot := w.raise(w.impl, apitest.PA, apitest.LeadHandle, nil, blocked)
+		theirs := w.ask(w.coord, tk, apitest.LeadHandle)
+		w.move(w.lead, held, "ready", nil)
+		impl2.Call("claim.take", apitest.P{"key": held}, body{"move_to": "in-progress", "expected_version": 2}).WantSuccess(t)
+		var onLead api.WaitAddOut
+		w.impl.Call("wait.add", apitest.P{"key": held}, body{"idempotency_key": w.key("wait"), "kind": "actor", "target": apitest.LeadHandle}).
+			WantStatus(t, http.StatusCreated).JSON(t, &onLead)
+		w.impl.Call("wait.add", apitest.P{"key": tk}, body{"idempotency_key": w.key("wait"), "kind": "question", "target": theirs}).WantStatus(t, http.StatusCreated)
+
+		for _, x := range []struct {
+			name string
+			do   func()
+			want []string
+		}{
+			{"overridden", func() {
+				w.reply(w.lead, over, body{"kind": "override", "option": "B", "reasoning": "Second thoughts."})
+			},
+				[]string{"overridden " + over + "|lead|B|Gift card first||"}},
+			{"superseded", func() { w.answer(w.lead, later) },
+				[]string{"answered " + later + "|lead|A|Discount first||", "superseded " + old + "|lead|||" + later + "|"}},
+			{"delegated", func() { w.reply(w.lead, given, body{"kind": "delegate", "delegate_to": "pat"}) },
+				[]string{"delegated " + given + "|lead||pat||"}},
+			{"ratified", func() { w.reply(w.lead, ratified, body{"kind": "ratify"}) }, []string{"ratified " + ratified + "|lead||||"}},
+			{"moot", func() { w.move(w.lead, blocked, "wont-fix", body{"fields": body{"wont_fix_reason": "Not needed."}}) },
+				[]string{"moot " + moot + "|lead||||"}},
+			{"a wait on another's question", func() {
+				w.lead.Call("entry.append", apitest.P{"key": tk}, body{"idempotency_key": w.key("answer"), "type": "answer", "body": "The one with tax.",
+					"fields": body{"target": theirs}}).WantStatus(t, http.StatusCreated)
+			}, []string{"wait_satisfied " + tk + "|lead||||"}},
+			{"a wait on the ticket another holds", func() {
+				w.lead.Call("wait.close", apitest.P{"key": held, "id": onLead.Wait.ID}, body{"expected_version": 1}).WantStatus(t, http.StatusOK)
+			}, []string{"wait_closed " + held + "|lead|||lead|"}},
+			{"defaulted", func() { w.Advance(5 * time.Hour); w.RunJob(t, "decision.deadline") },
+				[]string{"default_applied " + late + "||B|Gift card first||"}},
+		} {
+			at := here(t, w, apitest.PA)
+			x.do()
+			if got := said(t, w.impl, at); !slices.Equal(got, x.want) {
+				t.Errorf("%s: news %q, want %q", x.name, got, x.want)
+			}
+			if got := said(t, impl2, at); len(got) != 0 {
+				t.Errorf("%s: news to another agent, %q; want none", x.name, got)
+			}
+			for _, r := range section(t, news(t, w.impl, at), api.SectionNews).Checks {
+				if strings.Contains(r.What, "your question") {
+					t.Errorf("%s: %q, and the question is another's", x.name, r.What)
+				}
+			}
+		}
+		// Seven days on, past the session's end: the agent's connection reads.
+		at := here(t, w, apitest.PA)
+		w.Advance(7 * 24 * time.Hour)
+		w.RunJob(t, "decision.deadline")
+		if got, want := said(t, w.impl.Connection(), at), []string{"stood " + stood + "|||||"}; !slices.Equal(got, want) {
+			t.Errorf("stood: news %q, want %q", got, want)
 		}
 	})
 }

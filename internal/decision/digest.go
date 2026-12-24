@@ -156,8 +156,6 @@ func NewsOf(typ, payload, options string) News {
 		return News{Source: "moot"}
 	case EventStood:
 		return News{Source: "stood"}
-	case EventOverridden:
-		return News{Source: "overridden"}
 	case EventSuperseded:
 		return News{Source: "superseded", By: pl.By}
 	}
@@ -166,6 +164,10 @@ func NewsOf(typ, payload, options string) News {
 		return News{Source: api.NewsDelegated, Answer: pl.DelegateTo}
 	case api.AnswerRatify:
 		return News{Source: api.NewsRatified}
+	case api.AnswerOverride:
+		// The answer it gives is the news; the decision.overridden recorded
+		// after it names only the answers it replaced.
+		return newsAnswer("overridden", pl.Option, pl.Text, options)
 	}
 	return newsAnswer(api.NewsAnswered, pl.Option, pl.Text, options)
 }
