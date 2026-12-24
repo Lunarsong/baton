@@ -221,6 +221,14 @@ test('in Building, Send back to shaping… is on the project’s line, above the
     expect(back.x).toBeGreaterThanOrEqual(line.x + line.width)
     // One row: its middle is the line's.
     expect(Math.abs(back.y + back.height / 2 - (line.y + line.height / 2))).toBeLessThanOrEqual(2)
+    // Still one row with its longest first word, before the page has heard from the server.
+    const before = await page.getByTestId('arc-live').evaluate((el) => {
+      const p = el.parentElement!
+      const h = p.offsetHeight
+      el.lastChild!.textContent = 'Connecting…'
+      return [h, p.offsetHeight]
+    })
+    expect(before[1]).toBe(before[0])
   }
   // Nothing alone between the call and How it is going.
   const call = await box(page.getByTestId('arc-decision'))
