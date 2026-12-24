@@ -536,3 +536,111 @@ func TestNeedsLongNews(t *testing.T) {
 		}
 	})
 }
+
+// TestNeedsRows: every kind of row prints its words on one line, a redacted
+// one and one of a kind this client does not know included, and each
+// command names its operation's own parameters.
+func TestNeedsRows(t *testing.T) {
+	news := func(source, key string, more map[string]any) map[string]any {
+		r := map[string]any{"id": "e3.1", "at": 1, "source": source, "workspace": "PA", "actor": "lead", "read": "ticket.get", "ticket": key}
+		if strings.Contains(key, "-D") {
+			r["ticket"], r["object"], r["read"], r["what"] = "", key, "decision.get", "Which first?"
+		}
+		for k, v := range more {
+			r[k] = v
+		}
+		return r
+	}
+	owed := func(kind, read string, more map[string]any) map[string]any {
+		r := map[string]any{"section": "decide", "kind": kind, "workspace": "PA", "ticket": "PA-7", "by": "rev-1", "what": "The words", "since": 1, "read": read}
+		for k, v := range more {
+			r[k] = v
+		}
+		return r
+	}
+	f := newNeedsFake(t, func(w http.ResponseWriter, _ url.Values, n int) {
+		if n > 1 { // the commands
+			writeWaitJSON(w, http.StatusOK, map[string]any{})
+			return
+		}
+		writeWaitJSON(w, http.StatusOK, needsAnswer("PA:50", nil,
+			map[string]any{"section": "news", "count": 16, "more": 0, "checks": []any{
+				news("answered", "PA-D1", map[string]any{"answer": "Neither"}), news("answered", "PA-D2", map[string]any{"what": ""}),
+				news("default_applied", "PA-D3", map[string]any{"option": "A", "answer": "Discount first"}), news("delegated", "PA-D4", map[string]any{"answer": "pat"}),
+				news("ratified", "PA-D5", nil), news("overridden", "PA-D6", nil), news("superseded", "PA-D7", map[string]any{"target": "PA-D9"}),
+				news("moot", "PA-D8", nil), news("stood", "PA-D9", nil), news("wait_closed", "PA-1", nil),
+				news("wait_cancelled", "PA-2", map[string]any{"what": "your wait on PA-3 was cancelled: Not needed"}),
+				news("claim_lost", "PA-3", map[string]any{"code": "expired", "actor": "", "what": "your claim lapsed"}),
+				news("claim_lost", "PA-4", map[string]any{"code": "taken_over", "what": "your claim was taken over: Needed today"}),
+				news("claim_lost", "PA-5", map[string]any{"code": "broken", "what": "your claim was broken"}),
+				news("claim_lost", "PA-6", map[string]any{"code": "broken"}), news("moon_phase", "PA-7", map[string]any{"what": "It is full", "read": "moon.get"})}},
+			map[string]any{"section": "decide", "count": 16, "more": 4, "rows": []any{
+				owed("decision", "decision.get", map[string]any{"object": "PA-D1"}), owed("decision", "decision.get", map[string]any{"object": "PA-D2", "lean": true, "shared_by": "lead"}),
+				owed("decision", "decision.get", map[string]any{"object": "PA-D3", "lean": true}), owed("ratification", "decision.get", map[string]any{"object": "PA-D4"}),
+				owed("proposal", "proposal.get", map[string]any{"object": "PA-P5", "what": "focus.change: Gift cards ship"}), owed("approval", "ticket.get", nil),
+				owed("enrolment_request", "enrolment.get", map[string]any{"ticket": "", "object": "er_1"}), owed("actor", "wait.get", map[string]any{"waits": []string{"w_1"}}),
+				owed("ticket", "wait.get", map[string]any{"waits": []string{"w_2"}}), owed("items", "item.list", nil), owed("review", "ticket.get", nil),
+				owed("moon", "wait.get", nil)}},
+			map[string]any{"section": "check", "count": 2, "more": 0, "checks": []any{
+				news("behind", "PA-8", map[string]any{"what": "you worked on it", "move": "move it to in-progress"}), news("steps_without_tickets", "PA-9", map[string]any{"read": "", "what": "3 steps have no ticket"})}},
+			map[string]any{"section": "fyi", "count": 14, "more": 11, "checks": []any{
+				news("mention", "PA-1", map[string]any{"what": "@impl-1", "entry_type": "summary", "read": "summary.get", "section": "goal"}),
+				news("mention", "PA-2", map[string]any{"what": "@impl-1", "entry_type": "step", "read": "item.get", "object": "i_1"}),
+				news("mention", "PA-3", map[string]any{"what": "@impl-1", "entry_type": "note", "read": "entry.get", "object": "e_1"})}}))
+	})
+	cfg := waitConfig(t, f.URL, "bt_s_fake", "")
+	r := run(t, "--config-dir", cfg, "--json=false", "needs")
+	const want = `News (16)
+  PA-D1  lead answered: Neither                   baton call decision.get key=PA-D1
+  PA-D2  lead answered                            baton call decision.get key=PA-D2
+  PA-D3  its default was applied: A, Discount first
+         baton call decision.get key=PA-D3
+  PA-D4  lead passed it on to pat: Which first?   baton call decision.get key=PA-D4
+  PA-D5  lead ratified it: Which first?           baton call decision.get key=PA-D5
+  PA-D6  lead overrode its answer: Which first?   baton call decision.get key=PA-D6
+  PA-D7  superseded by PA-D9: Which first?        baton call decision.get key=PA-D7
+  PA-D8  no longer needed: Which first?           baton call decision.get key=PA-D8
+  PA-D9  its answer stands: Which first?          baton call decision.get key=PA-D9
+  PA-1   your wait was closed by hand             baton call ticket.get key=PA-1
+  PA-2   your wait on PA-3 was cancelled: Not needed
+         baton call ticket.get key=PA-2
+  PA-3   your claim lapsed                        baton call ticket.get key=PA-3
+  PA-4   your claim was taken over by lead: Needed today
+         baton call ticket.get key=PA-4
+  PA-5   your claim was broken by lead            baton call ticket.get key=PA-5
+  PA-6   you lost your claim                      baton call ticket.get key=PA-6
+  PA-7   moon phase: It is full
+Waiting on you (18)
+          PA-D1  rev-1 asks you to decide: The words      baton call decision.get key=PA-D1
+          PA-D2  lead asks your view: The words           baton call decision.get key=PA-D2
+          PA-D3  rev-1 asks your view: The words          baton call decision.get key=PA-D3
+          PA-D4  ratify or override: The words            baton call decision.get key=PA-D4
+          PA-P5  rev-1 proposes focus.change: Gift cards ship
+          baton call proposal.get key=PA-P5
+          PA-7   approve it or send it back: The words    baton call ticket.get key=PA-7
+          PA     The words                                baton call enrolment.get id=er_1
+          PA-7   rev-1 waits on you: The words            baton call wait.get key=PA-7 id=w_1
+          PA-7   The words                                baton call wait.get key=PA-7 id=w_2
+          PA-7   The words                                baton call item.list key=PA-7
+          PA-7   review it with review.submit: The words  baton call ticket.get key=PA-7
+          PA-7   The words
+          4 more: baton call needs.get section=decide
+          PA-8   you worked on it: move it to in-progress
+          baton call ticket.get key=PA-8
+          PA-9   3 steps have no ticket
+FYI (14)
+          PA-1  lead mentioned you in a summary: @impl-1
+          baton call summary.get key=PA-1
+          PA-2  lead mentioned you in a step: @impl-1    baton call item.get key=PA-2 id=i_1
+          PA-3  lead mentioned you in a note: @impl-1    baton call entry.get key=PA-3 id=e_1
+          11 more: baton call needs.get section=fyi
+`
+	if r.code != 0 || r.stdout != want {
+		t.Fatalf("exit %d, stderr %q, printed\n%s\nwant\n%s", r.code, r.stderr, r.stdout, want)
+	}
+	for _, args := range printed(t, r.stdout) {
+		if r := run(t, append([]string{"--config-dir", cfg}, args...)...); r.code != 0 {
+			t.Errorf("%q: exit %d %s", args, r.code, r.stderr)
+		}
+	}
+}

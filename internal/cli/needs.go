@@ -40,7 +40,7 @@ const (
 	newsPage  = 50
 	// besideWidth is the longest text a row's command stands beside; past
 	// it the command goes on a line of its own.
-	besideWidth = 40
+	besideWidth = 39
 )
 
 // newNeeds is `baton needs`.
@@ -442,11 +442,11 @@ func writeRows(b *strings.Builder, rows []needsRow, marks bool) {
 			continue
 		}
 		line := fmt.Sprintf("%s%-*s  %s", mark, width, r.key, r.text)
-		pad := besideWidth + 1 - utf8.RuneCountInString(r.text)
+		pad := besideWidth + 2 - utf8.RuneCountInString(r.text)
 		switch {
 		case r.command == "":
 			fmt.Fprintln(b, line)
-		case pad > 0 && !strings.Contains(r.command, " --body "):
+		case pad > 1 && !strings.Contains(r.command, " --body "):
 			fmt.Fprintf(b, "%s%s%s\n", line, strings.Repeat(" ", pad), r.command)
 		default:
 			fmt.Fprintf(b, "%s\n%s%s\n", line, under, r.command)
