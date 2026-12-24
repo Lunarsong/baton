@@ -52,7 +52,7 @@ func newNeeds(g *Globals) *cobra.Command {
 		Short: "Show what is new for this agent and what waits on it, and exit",
 		Long: `Show what happened to this agent's own things since the last run, and what
 waits on it now, in every workspace its session acts in. It never waits: run
-it each time baton wait exits, and before you hand off.
+it once you start baton wait, each time that exits, and before you hand off.
 
   News            your decision was answered, your question got an answer,
                   your wait closed, you lost a claim. Each is shown once.
@@ -76,7 +76,8 @@ it again goes on from there.
 
 With --json given it prints the server's answer to one needs.get as it came
 instead, with at most ` + strconv.Itoa(api.NewsRows) + ` news rows; more, in the news section, counts those left, which the
-next run gives.
+next run gives. The answer lists your first few open questions: a reply to
+one past those is new until a run without --json.
 
 It sends the session token held here (--session NAME for a named one), or
 with none the connection token, whose news starts at the first run. While the
@@ -86,7 +87,7 @@ server is busy or does not answer, it tries again after 5 s, doubling, until
   0  something is new or waiting, printed
   8  nothing is new and nothing waits: nothing on standard output
   6  the server was too busy: it stayed so until --timeout, or part of the
-     answer could not be read and the rest is empty
+     answer could not be read and the rest is empty. Run it again
   4  authentication (401), and Cloudflare Access's sign-in
   2  any other refusal, with a fix: a server older than this command's
      news among them

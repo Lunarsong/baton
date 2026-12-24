@@ -210,8 +210,8 @@ waits, with the command for each.
 It keeps a cursor for each kind of wait in the configuration directory, so a
 wait started again reports at once what happened while none ran. With no
 saved cursor, it starts at each workspace's head and says so on standard
-error. Read what you already owe first with baton needs; the note says so,
-or names the call that lists it on a server older than that command.
+error. Run baton needs once it has started, for what came before; the note
+says so, or names the call that lists it on a server older than that command.
 --decision and --ticket first read their object, so nothing done before
 the wait began is missed: a decision no longer open reports its last change
 at once (its answer, with the words); a ticket whose last change someone

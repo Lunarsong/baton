@@ -327,6 +327,28 @@ func TestNeedsRepliesUnread(t *testing.T) {
 	}
 }
 
+// TestNeedsDamagedPlace: a file of places that cannot be read ends the run
+// before it asks, saying to remove it, which the session outlives; with the
+// file gone the next run starts where the digest last read.
+func TestNeedsDamagedPlace(t *testing.T) {
+	f := newNeedsFake(t, func(w http.ResponseWriter, _ url.Values, _ int) {
+		writeWaitJSON(w, http.StatusOK, needsAnswer("PA:41", nil, newsSection(41, 1, 0)))
+	})
+	cfg := waitConfig(t, f.URL, "bt_s_fake", "")
+	file := filepath.Join(cfg, "needs-cursors.json")
+	writePrivate(t, file, `{"needs":{"server":"`)
+	r := run(t, "--config-dir", cfg, "needs")
+	if r.code != cli.ExitFailure || r.stdout != "" || !strings.Contains(r.stderr, "remove it and run this again") || strings.Contains(r.stderr, "session") || f.sent(1) != "" {
+		t.Errorf("exit %d, asked %q\nstdout: %s\nstderr: %s", r.code, f.sent(1), r.stdout, r.stderr)
+	}
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	if r := run(t, "--config-dir", cfg, "needs"); r.code != 0 || f.sent(1) != "since=session" || needsPlace(t, cfg, "needs") != "ep1 PA:41" {
+		t.Errorf("with the file gone: exit %d, asked %q, place %q", r.code, f.sent(1), needsPlace(t, cfg, "needs"))
+	}
+}
+
 // TestNeedsOwnPlace: each session name, each agent and each server has a
 // place of its own, so what one was shown is not hidden from another.
 // Guard cli_needs_own_place.
