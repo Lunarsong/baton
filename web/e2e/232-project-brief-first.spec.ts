@@ -177,3 +177,27 @@ test('pictures: the brief first in Building, Plan review and a long brief, both 
     }
   }
 })
+
+test('@phone a project’s menu, with no Edit brief beside it, sits beside the title, with no row of its own (BAT-221)', async ({ leadPage: page, lead }) => {
+  test.setTimeout(240_000)
+  const w = await readabilityWorld(lead.web)
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 })
+    // Plan review: the menu alone.
+    await page.goto(`/t/${w.rarc}`)
+    await expect(page.getByTestId('arc-plan')).toBeVisible()
+    await expect(page.getByTestId('edit-brief')).toHaveCount(0)
+    const title = (await page.getByTestId('ticket-title').boundingBox())!
+    const menu = (await page.getByTestId('ticket-actions').locator('button').boundingBox())!
+    const steps = (await page.getByTestId('ticket-steps').boundingBox())!
+    expect(menu.x, `${width}`).toBeGreaterThanOrEqual(title.x + title.width)
+    expect(menu.y, `${width}`).toBeLessThan(title.y + title.height)
+    expect([menu.width, menu.height, Math.round(menu.x + menu.width)], `${width}`).toEqual([44, 44, width - 16])
+    expect(steps.y - Math.max(title.y + title.height, menu.y + menu.height), `${width}`).toBeLessThanOrEqual(12)
+    // Building: Edit brief and the menu share the row under the steps.
+    await page.goto(`/t/${w.arc}`)
+    const edit = (await page.getByTestId('edit-brief').boundingBox())!
+    expect(edit.x, `${width}`).toBe(16)
+    expect(edit.y, `${width}`).toBeGreaterThan((await page.getByTestId('ticket-steps').boundingBox())!.y)
+  }
+})
