@@ -16,10 +16,12 @@ import (
 )
 
 // TestNeedsReadCost: needs.get's parts run as many statements for fifty
-// rows as for five. The agent's are its open questions, each with a reply,
-// its answered ones, the tickets it left Not moved and those it may review;
-// the person's are the questions they answer, with their own newest entry,
-// and the agent's Not moved tickets a day on.
+// questions, Review rows and Not moved rows as for five of each. The
+// agent's are its open questions, each with a reply, its answered ones, the
+// tickets it left Not moved and those it may review; the person's are the
+// questions they answer, with their own newest entry, and the agent's Not
+// moved tickets a day on. A decision's row and a stale claim's have reads
+// of their own, which this does not count.
 func TestNeedsReadCost(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
 		w := newWorld(t, eng)
