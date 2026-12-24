@@ -87,6 +87,11 @@ func TestNeedsReplies(t *testing.T) {
 		if r := needs(); len(left) != 1 || !strings.HasPrefix(r.stdout, "Your open questions (1 new)\n  "+left[0]+"  lead replied: Soon.") {
 			t.Errorf("past --json, which left out %v: exit %d\n%s%s", left, r.code, r.stdout, r.stderr)
 		}
+		// What --json does not list stays seen, once it was shown.
+		if r := run(t, "--config-dir", cfg, "needs", "--json"); r.code != cli.ExitNothing {
+			t.Fatalf("--json again: exit %d\n%s%s", r.code, r.stdout, r.stderr)
+		}
+		quiet("all shown, then --json")
 		write(lead, keys[1], map[string]any{"type": "answer", "body": "Paid ones.", "fields": map[string]any{"target": asked[1]}})
 		if r := needs(); !strings.HasPrefix(r.stdout, "News (1)\n") || strings.Contains(r.stdout, "Your open questions") {
 			t.Errorf("an answer: exit %d\n%s", r.code, r.stdout)

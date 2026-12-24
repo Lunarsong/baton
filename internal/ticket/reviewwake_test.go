@@ -241,6 +241,22 @@ func TestReviewWakes(t *testing.T) {
 		key = w.create(w.lead, apitest.PA, body{"fields": verified})
 		check("created in review", "ticket.created", key, at, "lead", []string{"rev-1", "rev-2", "rita"}, []string{"both-1"})
 	})
+	// With no agent that can review, it falls to the people, a viewer never.
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		cast := wakeCast{"lead": w.lead, "pat": w.Human("pat", apitest.Member, apitest.PA), "vic": w.Human("vic", apitest.Viewer, apitest.PA)}
+		w.reviewBy(true)
+		key := w.create(w.lead, apitest.PA, nil)
+		w.move(w.lead, key, "ready", nil)
+		w.move(w.lead, key, "in-progress", nil)
+		at := w.head()
+		w.move(w.lead, key, "in-review", body{"fields": body{"head_revision": "4f2a9c1e",
+			"verification": []any{body{"check": "unit tests", "result": "pass", "evidence": "50 of 50 passed"}}}})
+		listed, woken := w.reviewers(cast, key), w.woken(cast, at, "ticket.transitioned", key, nil)
+		if want := []string{"pat"}; !slices.Equal(listed, want) || !slices.Equal(woken, want) {
+			t.Errorf("no agent can review: needs.get lists it for %v, the move wakes %v; want %v", listed, woken, want)
+		}
+	})
 }
 
 // remapToReview takes state out of PA's workflow through config.change,

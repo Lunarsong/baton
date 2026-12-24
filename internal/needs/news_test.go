@@ -756,5 +756,17 @@ func TestNewsOfAQuestionMarkedAnswered(t *testing.T) {
 			t.Errorf("impl-1's baton wait hears %+v", page.Events)
 		}
 		wantTold(t, "past it", news(t, w.impl, here(t, w, apitest.PA)))
+		// Opened again by lead and marked again, on a ticket impl-1 is
+		// assigned: one row, of the mark that holds.
+		var v api.TicketGetOut
+		w.lead.Call("ticket.get", apitest.P{"key": tk}, nil).WantStatus(t, http.StatusOK).JSON(t, &v)
+		w.lead.Call("ticket.update", apitest.P{"key": tk}, body{"assignees": []string{"impl-1"}, "expected_version": v.Ticket.Version}).WantStatus(t, http.StatusOK)
+		start = here(t, w, apitest.PA)
+		w.Advance(time.Second)
+		w.lead.Call("entry.set_state", apitest.P{"key": tk, "id": q}, body{"state": "open", "expected_version": 2}).WantStatus(t, http.StatusOK)
+		wantTold(t, "open again", news(t, w.impl, start))
+		w.Advance(time.Second)
+		w.lead.Call("entry.set_state", apitest.P{"key": tk, "id": q}, body{"state": "answered", "answer": n.Entry.ID, "expected_version": 3}).WantStatus(t, http.StatusOK)
+		wantTold(t, "marked again", news(t, w.impl, start), "question_answered "+tk)
 	})
 }

@@ -312,6 +312,21 @@ func TestNeedsNotes(t *testing.T) {
 	}
 }
 
+// TestNeedsRepliesUnread: a run that could not read what the agent asked
+// forgets no reply it was shown.
+func TestNeedsRepliesUnread(t *testing.T) {
+	f := newNeedsFake(t, func(w http.ResponseWriter, _ url.Values, _ int) {
+		writeWaitJSON(w, http.StatusOK, needsAnswer("PA:41", map[string]any{"unread": []string{"asked"}}, newsSection(41, 1, 0)))
+	})
+	cfg := waitConfig(t, f.URL, "bt_s_fake", "")
+	writePrivate(t, filepath.Join(cfg, "needs-cursors.json"), `{"needs":{"server":"`+f.URL+`","agent":"impl-1","epoch":"ep1","after":"PA:40","replies":{"`+question1+`":"`+answered1+`"}}}`)
+	r := run(t, "--config-dir", cfg, "needs")
+	b, err := os.ReadFile(filepath.Join(cfg, "needs-cursors.json"))
+	if r.code != 0 || err != nil || !strings.Contains(string(b), answered1) {
+		t.Errorf("exit %d, %v, the file:\n%s", r.code, err, b)
+	}
+}
+
 // TestNeedsOwnPlace: each session name, each agent and each server has a
 // place of its own, so what one was shown is not hidden from another.
 // Guard cli_needs_own_place.
