@@ -9,7 +9,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Link } from 'react-router'
 import { Check, Close } from '../icons'
 import { cx } from '../lib/cx'
-import { draftWaits, hideHold, loneHolds, onUntold, undoHold, watchHolds, type Hold } from '../lib/heldSend'
+import { draftWaits, hideHold, loneHolds, onUntold, sentAtSignOut, undoHold, watchHolds, type Hold } from '../lib/heldSend'
 import { failureText } from '../lib/problem'
 import { useShortcuts, useSingleKeys } from '../lib/shortcuts'
 import { mayHaveStored } from '../lib/useSubmit'
@@ -38,6 +38,8 @@ export function HeldLines({ toast }: { toast: Show }) {
     () =>
       onUntold((h, focus) => {
         const { words, tone } = endWords(h)
+        // Plain good news is not taken to the sign-in page; whatever did not go is said there.
+        if (tone === 'success' && sentAtSignOut(h)) return
         // One with a way back stays while its words wait there.
         if (h.phase !== 'sent' && h.held.back && draftWaits(h)) toast(<NotSent h={h} back={h.held.back} focus={focus} />, tone, () => draftWaits(h))
         else toast(words, tone)

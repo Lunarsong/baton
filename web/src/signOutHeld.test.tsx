@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 // Sign-out while an answer waits out its undo window (BAT-217): it is sent
-// before the session ends, never after it, and a toast says so. Sign-out
-// waits for the reply, but not for ever. A session that ends by itself says
-// what waited was not sent.
+// before the session ends, never after it. Sign-out waits for the reply, but
+// not for ever: the sign-in page says nothing of one that went, and names
+// one refused or not confirmed. A session that ends by itself says what
+// waited was not sent.
 import { act, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router'
@@ -64,7 +65,8 @@ it('sends what waits, and hears its reply, before the session ends', async () =>
   const { host, signOut } = await mount(undefined)
   await signOut()
   expect(log).toEqual(['answer', 'stored', '/v1/auth/logout'])
-  expect(host.querySelector('[data-testid="toast"]')!.textContent).toContain('Sent: PA-D4, B.')
+  // Its reply was heard in the session: the sign-in page says nothing of it.
+  expect(host.querySelector('[data-testid="toast"]')).toBeNull()
   expect(host.querySelector('[data-testid="login-unconfirmed"]')).toBeNull()
 })
 
@@ -166,12 +168,20 @@ it.each([true, false])('its page left (%s), the session ending by itself stops i
   expect(log).toEqual([])
 })
 
-it('its page left, sign-out sends it before the session ends, and says so', async () => {
+it('refused as sign-out sends it, the sign-in page says it was not sent', async () => {
+  const closed = { status: 409, code: 'decision_closed', title: 'Conflict', detail: 'PA-D4 is closed.' }
+  const { host, signOut } = await mount(() => Promise.reject(new ApiError(toProblem(closed, new Response(null, { status: 409 })))))
+  await signOut()
+  expect(log).toEqual(['answer', '/v1/auth/logout'])
+  expect(host.querySelector('[data-testid="toast"]')?.textContent).toMatch(/^Not sent: PA-D4, B\./)
+})
+
+it('its page left, sign-out sends it before the session ends, and leaves no toast on the sign-in page', async () => {
   const { host, leave, signOut } = await mount(undefined)
   leave()
   await signOut()
   expect(log).toEqual(['answer', 'stored', '/v1/auth/logout'])
-  expect(host.querySelector('[data-testid="toast"]')!.textContent).toBe('Sent: PA-D4, B.')
+  expect(host.querySelector('[data-testid="toast"]')).toBeNull()
 })
 
 it('undone on another page, its words are kept for its card, but not past the session (ui_hold_session)', async () => {

@@ -241,6 +241,9 @@ export function sessionOver(): void {
   }
   changed()
 }
+/** Sent by its person's sign-out, and its reply heard before the session ended: the sign-in page has nothing to add. */
+export const sentAtSignOut = (h: Hold): boolean => h.phase === 'sent' && signedOut.has(h) && h.still()
+
 /** Asked as a Send is pressed; the function returned says whether that session still runs. What waits longer is never sent: it would go as whoever signs in next. */
 export function thisSession(): () => boolean {
   const mine = over
