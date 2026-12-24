@@ -1,0 +1,708 @@
+package cli
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/spf13/cobra"
+
+	"baton/internal/api"
+	"baton/internal/client"
+	"baton/internal/guard"
+)
+
+var (
+	guardNeedsSave = guard.Declare("cli_needs_save",
+		"baton needs saves its place before it prints, so news a failed write loses is never shown again")
+	guardNeedsUnread = guard.Declare("cli_needs_unread",
+		"baton needs exits 8, nothing new or waiting, though a busy server left a part of the answer unread")
+	guardNeedsOwnPlace = guard.Declare("cli_needs_own_place",
+		"baton needs keeps one place for every session and agent of a configuration directory, so what one was shown is never shown to another")
+)
+
+const (
+	// needsCursorsFile holds baton needs' places, one per session name,
+	// beside baton wait's.
+	needsCursorsFile = "needs-cursors.json"
+	// newsShown is how many news rows one run prints before a count, and
+	// newsPage the most one call asks for.
+	newsShown = 100
+	newsPage  = 50
+	// besideWidth is the longest text a row's command stands beside; past
+	// it the command goes on a line of its own.
+	besideWidth = 40
+)
+
+// newNeeds is `baton needs`.
+func newNeeds(g *Globals) *cobra.Command {
+	var timeout time.Duration
+	cmd := &cobra.Command{
+		Use:   "needs [--timeout DURATION]",
+		Short: "Show what is new for this agent and what waits on it, and exit",
+		Long: `Show what happened to this agent's own things since the last run, and what
+waits on it now, in every workspace its session acts in. It never waits: run
+it each time baton wait exits, and before you hand off.
+
+  News            your decision was answered, your question got an answer,
+                  your wait closed, you lost a claim. Each is shown once.
+  Waiting on you  decisions, approvals, questions, waits and reviews, your
+                  claims about to lapse and your tickets left unmoved. Each
+                  is shown until it is handled; "new" marks one that began
+                  since the last run.
+  FYI             what mentions you, until you mark it read.
+
+Under or beside each row is the command that acts on it or reads it.
+
+It keeps its place in the configuration directory, one for each session name
+(--session), and saves it only after the rows are printed: news a failed
+write loses is shown again. The first run starts where this session's digest
+last read. It prints up to ` + strconv.Itoa(newsShown) + ` news rows, then says how many are left; running
+it again goes on from there.
+
+With --json it prints the server's answer to one needs.get as it came, with
+at most ` + strconv.Itoa(api.NewsRows) + ` news rows; more, in the news section, counts those left, which the
+next run gives.
+
+It sends the session token held here (--session NAME for a named one), or
+with none the connection token, whose news starts at the first run. While the
+server is busy or does not answer, it tries again after 5 s, doubling, until
+--timeout, saying so on standard error. It exits with:
+
+  0  something is new or waiting, printed
+  8  nothing is new and nothing waits: nothing on standard output
+  6  the server was too busy: it stayed so until --timeout, or part of the
+     answer could not be read and the rest is empty
+  4  authentication (401), and Cloudflare Access's sign-in
+  2  any other refusal, with a fix: a server older than this command's
+     news among them
+  1  any other failure, a server that does not answer included`,
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			spec, ok := operations().Spec("needs.get")
+			if !ok {
+				return errors.New("no operation needs.get in this build")
+			}
+			cred, err := chooseCredential(g, spec)
+			if err != nil {
+				return err
+			}
+			noteConnectionRead(cmd.ErrOrStderr(), "baton needs", cred, spec)
+			if cred.server == "" || cred.token == "" {
+				return Exit(ExitAuth, errors.New("no session or connection token held here: enrol this host and start a session first (baton enroll, then baton session start)"))
+			}
+			c, err := newClient(cred.dir, client.Options{Server: cred.server, CAFile: cred.caFile, Name: clientName(), Token: cred.token})
+			if err != nil {
+				return err
+			}
+			n := &needsRun{waiter: waiter{g: g, c: c, dir: &configDir{path: cred.dir, name: g.Session}, server: cred.server,
+				stdout: cmd.OutOrStdout(), stderr: cmd.ErrOrStderr(), timeout: timeout}}
+			n.self = n.dir.selfHandle(cred.kind)
+			return n.run(cmd.Context())
+		},
+	}
+	cmd.Flags().DurationVar(&timeout, "timeout", requestTimeout, "how long to go on asking a busy server")
+	return cmd
+}
+
+// needsRun is one baton needs. It backs off as the waiter it is made of.
+type needsRun struct{ waiter }
+
+// run reads what is new and what waits, prints it, and only then saves the
+// place the next run goes on from.
+func (n *needsRun) run(ctx context.Context) error {
+	cur, err := n.place()
+	if err != nil {
+		return err
+	}
+	q := url.Values{"since": {cur.After}}
+	if cur.Epoch != "" {
+		q.Set("epoch", cur.Epoch)
+	}
+	res, err := n.ask(ctx, q)
+	if err != nil {
+		return err
+	}
+	out, err := client.Decode[api.NeedsGetOut](res)
+	if err != nil {
+		return unreadable(res, err, "")
+	}
+	if out.NextSince == "" {
+		return errOldServer
+	}
+	news := newsOf(out)
+	rows, left, last := news.Checks, news.More, out
+	if !n.g.JSON {
+		rows, left, last = n.moreNews(ctx, rows, left, out)
+	}
+	save := func() error {
+		return n.dir.keepCursor(needsCursorsFile, n.key(), savedCursor{Server: n.server, Agent: n.self, Epoch: last.Epoch, After: last.NextSince})
+	}
+	notes := n.notes(cur, out)
+	if len(rows) == 0 && !waits(out) {
+		if len(out.Unread) > 0 && !guardNeedsUnread.Off() {
+			if err := save(); err != nil {
+				return err
+			}
+			return Exit(ExitRetryable, errors.New(strings.Join(notes, " ")))
+		}
+		for _, l := range notes {
+			fmt.Fprintf(n.stderr, "baton needs: %s\n", l)
+		}
+		if err := save(); err != nil {
+			return err
+		}
+		return Exit(ExitNothing, errors.New("nothing is new and nothing waits on you"))
+	}
+	if guardNeedsSave.Off() {
+		if err := save(); err != nil {
+			return err
+		}
+	}
+	if n.g.JSON {
+		// The answer holds every note but that the epoch is another.
+		if restored(cur, out) {
+			fmt.Fprintf(n.stderr, "baton needs: %s\n", notes[0])
+		}
+		err = printBody(n.stdout, n.g, res.Body)
+	} else {
+		_, err = io.WriteString(n.stdout, needsText(out, rows, left, notes, n.person()))
+	}
+	if err != nil {
+		return err
+	}
+	return save()
+}
+
+// errOldServer is baton needs' end at a server whose needs.get has no since.
+var errOldServer = Exit(ExitRefused, errors.New("this server gives no news yet: it is older than this baton. Fix: read what waits on you with baton call needs.get, and what happened with baton call event.list addressed_to=me"))
+
+// takesNoSince reports whether res refuses since itself, as a server does
+// whose needs.get has no such parameter.
+func takesNoSince(res *client.Response) bool {
+	return res.Edge == nil && res.Status >= 400 && res.Status < 500 && strings.Contains(string(res.Body), "since: unknown query parameter")
+}
+
+// person reports whether the session held is a person's.
+func (n *needsRun) person() bool {
+	s, _, err := n.dir.session()
+	return err == nil && s != nil && s.Credential == credPersonal
+}
+
+// key names this session's place in the file.
+func (n *needsRun) key() string {
+	if n.dir.name == "" || guardNeedsOwnPlace.Off() {
+		return "needs"
+	}
+	return "needs " + n.dir.name
+}
+
+// place is the saved place of this session name, server and agent; with
+// none, where the session's digest last read.
+func (n *needsRun) place() (savedCursor, error) {
+	all := map[string]savedCursor{}
+	if _, err := n.dir.readJSON(needsCursorsFile, &all); err != nil {
+		return savedCursor{}, err
+	}
+	c, ok := all[n.key()]
+	if !ok || c.Server != n.server || c.Agent != n.self && !guardNeedsOwnPlace.Off() || c.After == "" {
+		return savedCursor{After: api.SinceSession}, nil
+	}
+	return c, nil
+}
+
+// ask sends needs.get with q and returns its success. A server that is busy
+// or does not answer is asked again as baton wait does, until --timeout;
+// any other refusal ends it.
+func (n *needsRun) ask(ctx context.Context, q url.Values) (*client.Response, error) {
+	deadline := time.Now().Add(n.timeout)
+	backoff := time.Duration(0)
+	var busy *client.Response // the last answer that said to ask again
+	for {
+		res, err := n.get(ctx, q, min(requestTimeout, time.Until(deadline)))
+		var why string
+		switch {
+		case ctx.Err() != nil:
+			return nil, requestFailed("baton needs", n.timeout, ctx.Err())
+		case res != nil && res.OK():
+			return res, nil
+		case res != nil && takesNoSince(res):
+			return nil, errOldServer
+		case res != nil && !n.retryable(res):
+			return nil, reportRefusal(n.stdout, n.g, res)
+		case res != nil:
+			why, busy = describe(res), res
+		default:
+			why = "the server did not answer: " + err.Error()
+		}
+		backoff = n.nextBackoff(backoff, res)
+		if time.Until(deadline) <= backoff {
+			// --timeout may cut the last call to a busy server short.
+			if busy != nil && (res != nil || errors.Is(err, context.DeadlineExceeded)) {
+				return nil, reportRefusal(n.stdout, n.g, busy)
+			}
+			return nil, requestFailed("baton needs", n.timeout, err)
+		}
+		fmt.Fprintf(n.stderr, "baton needs: %s; trying again in %s\n", why, backoff.Round(time.Millisecond))
+		select {
+		case <-time.After(backoff):
+		case <-ctx.Done():
+			return nil, requestFailed("baton needs", n.timeout, ctx.Err())
+		}
+	}
+}
+
+func (n *needsRun) get(ctx context.Context, q url.Values, limit time.Duration) (*client.Response, error) {
+	cctx, cancel := context.WithTimeout(ctx, limit)
+	defer cancel()
+	return n.c.Do(cctx, client.Request{Method: http.MethodGet, Path: "/v1/needs", Query: q})
+}
+
+// moreNews reads on from first, whose news is rows with left more, until
+// the news is whole or newsShown rows are read. next_since passes every row
+// an answer gives, so a page asks for no more rows than are printed. It
+// returns the rows, how many are left, and the answer whose place holds
+// after them; a page that cannot be read ends it, for the next run to go on.
+func (n *needsRun) moreNews(ctx context.Context, rows []api.CheckRow, left int, first *api.NeedsGetOut) ([]api.CheckRow, int, *api.NeedsGetOut) {
+	last := first
+	for left > 0 && len(rows) < newsShown {
+		res, err := n.get(ctx, url.Values{"section": {api.SectionNews}, "since": {last.NextSince}, "epoch": {last.Epoch},
+			"limit": {strconv.Itoa(min(newsPage, newsShown-len(rows)))}}, requestTimeout)
+		if err != nil || !res.OK() {
+			break
+		}
+		page, err := client.Decode[api.NeedsGetOut](res)
+		if err != nil || page.Epoch != last.Epoch {
+			break
+		}
+		news := newsOf(page)
+		if len(news.Checks) == 0 {
+			break
+		}
+		rows, left, last = append(rows, news.Checks...), news.More, page
+	}
+	return rows, left, last
+}
+
+// newsOf is out's news section, empty when it has none.
+func newsOf(out *api.NeedsGetOut) api.NeedsSection {
+	for _, s := range out.Sections {
+		if s.Section == api.SectionNews {
+			return s
+		}
+	}
+	return api.NeedsSection{}
+}
+
+// waits reports whether out lists anything beside news.
+func waits(out *api.NeedsGetOut) bool {
+	return slices.ContainsFunc(out.Sections, func(s api.NeedsSection) bool { return s.Section != api.SectionNews && s.Count > 0 })
+}
+
+// restored reports whether the server was restored since cur was saved.
+func restored(cur savedCursor, out *api.NeedsGetOut) bool {
+	return cur.Epoch != "" && out.Epoch != cur.Epoch
+}
+
+// notes is a line for each thing the rows do not say: a restored server
+// first, then the workspaces whose news starts elsewhere or is left out,
+// and the parts not read.
+func (n *needsRun) notes(cur savedCursor, out *api.NeedsGetOut) []string {
+	var lines []string
+	if restored(cur, out) {
+		lines = append(lines, "The server was restored from a backup since the last run, so news starts again where this session's digest last read.")
+	} else if len(out.Restarted) > 0 {
+		lines = append(lines, fmt.Sprintf("News of %s starts again where this session's digest last read: the saved place no longer holds.", and(out.Restarted)))
+	}
+	if len(out.FromHead) > 0 {
+		lines = append(lines, fmt.Sprintf("News of %s starts now: with no session there is no earlier place to start from.", and(out.FromHead)))
+	}
+	if len(out.LeftOut) > 0 {
+		lines = append(lines, fmt.Sprintf("%s %s left out: this session does not act there.", and(out.LeftOut), isAre(out.LeftOut)))
+	}
+	if len(out.Unread) > 0 {
+		lines = append(lines, fmt.Sprintf("The server was too busy to read %s. Run baton needs again to see what is there.", and(out.Unread)))
+	}
+	return lines
+}
+
+// and is words as a list in a sentence.
+func and(words []string) string {
+	if len(words) < 2 {
+		return strings.Join(words, "")
+	}
+	return strings.Join(words[:len(words)-1], ", ") + " and " + words[len(words)-1]
+}
+
+func isAre(words []string) string {
+	if len(words) == 1 {
+		return "is"
+	}
+	return "are"
+}
+
+// needsRow is one printed row: its key, its text on one line, the command
+// that acts on it or reads it, and whether it began since the last run.
+type needsRow struct {
+	key, text, command string
+	isNew              bool
+	// more, on a row of its own, says how many a section has past those
+	// shown.
+	more string
+}
+
+// needsText is the answer as a person or an agent reads it: news, of which
+// left more rows are for the next run, then what waits, then what mentions
+// the caller, and the notes. A person marks a mention read on the web, so
+// person leaves out the command that does.
+func needsText(out *api.NeedsGetOut, news []api.CheckRow, left int, notes []string, person bool) string {
+	var b strings.Builder
+	if len(news) > 0 {
+		rows := make([]needsRow, len(news))
+		for i, r := range news {
+			rows[i] = needsRow{key: rowKey(r), text: newsWords(r), command: readCommand(r)}
+		}
+		fmt.Fprintf(&b, "News (%d)\n", len(news)+left)
+		writeRows(&b, rows, false)
+		if left > 0 {
+			fmt.Fprintf(&b, "  %d more: run baton needs again, which goes on from here.\n", left)
+		}
+	}
+	var waiting, fyi []needsRow
+	count, fyis, unmarked := 0, 0, []string(nil)
+	for _, s := range out.Sections {
+		var rows []needsRow
+		for _, r := range s.Rows {
+			rows = append(rows, needsRow{key: owedKey(r), text: owedWords(r), command: owedCommand(r, out), isNew: r.New})
+		}
+		if s.Section != api.SectionNews {
+			for _, r := range s.Checks {
+				rows = append(rows, needsRow{key: rowKey(r), text: checkWords(r), command: readCommand(r), isNew: r.New})
+			}
+		}
+		if s.More > 0 && s.Section != api.SectionNews {
+			rows = append(rows, needsRow{more: fmt.Sprintf("%d more: baton call needs.get section=%s", s.More, s.Section)})
+		}
+		switch s.Section {
+		case api.SectionNews:
+		case api.SectionFYI:
+			fyi, fyis = rows, s.Count
+			if s.More == 0 && !person {
+				unmarked = markRead(s.Checks, out.Heads)
+			}
+		default:
+			waiting, count = append(waiting, rows...), count+s.Count
+		}
+	}
+	if count > 0 {
+		fmt.Fprintf(&b, "Waiting on you (%d%s)\n", count, newCount(waiting))
+		writeRows(&b, waiting, true)
+	}
+	if fyis > 0 {
+		fmt.Fprintf(&b, "FYI (%d%s)\n", fyis, newCount(fyi))
+		writeRows(&b, fyi, true)
+		for _, c := range unmarked {
+			fmt.Fprintf(&b, "  Mark read: %s\n", c)
+		}
+	}
+	for _, l := range notes {
+		b.WriteString(l + "\n")
+	}
+	b.WriteString(powerShellNote(b.String()))
+	return b.String()
+}
+
+// writeRows writes rows, two spaces in, their keys padded to one width; with
+// marks each has a column that says new. A command stands beside a short
+// text and under a longer one, or under a body's row at its key.
+func writeRows(b *strings.Builder, rows []needsRow, marks bool) {
+	width := 0
+	for _, r := range rows {
+		width = max(width, len(r.key))
+	}
+	for _, r := range rows {
+		mark, under := "  ", strings.Repeat(" ", width+4)
+		if marks {
+			mark, under = "          ", strings.Repeat(" ", 10)
+			if r.isNew {
+				mark = "  new     "
+			}
+		}
+		if r.more != "" {
+			fmt.Fprintf(b, "%s%s\n", mark, r.more)
+			continue
+		}
+		line := fmt.Sprintf("%s%-*s  %s", mark, width, r.key, r.text)
+		pad := besideWidth + 1 - utf8.RuneCountInString(r.text)
+		switch {
+		case r.command == "":
+			fmt.Fprintln(b, line)
+		case pad > 0 && !strings.Contains(r.command, " --body "):
+			fmt.Fprintf(b, "%s%s%s\n", line, strings.Repeat(" ", pad), r.command)
+		default:
+			fmt.Fprintf(b, "%s\n%s%s\n", line, under, r.command)
+		}
+	}
+}
+
+// newCount is "; N new" for a heading, or nothing when none is.
+func newCount(rows []needsRow) string {
+	n := 0
+	for _, r := range rows {
+		if r.isNew {
+			n++
+		}
+	}
+	if n == 0 {
+		return ""
+	}
+	return fmt.Sprintf("; %d new", n)
+}
+
+// rowKey is what a news, Check or FYI row is about: its ticket, else its
+// decision, else its workspace.
+func rowKey(r api.CheckRow) string {
+	switch {
+	case r.Ticket != "":
+		return r.Ticket
+	case r.Read == "decision.get":
+		return r.Object
+	}
+	return r.Workspace
+}
+
+// owedKey is what a waiting row is about: a decision or a proposal by its
+// own key, else its ticket.
+func owedKey(r api.OwedRow) string {
+	switch {
+	case (r.Read == "decision.get" || r.Read == "proposal.get") && r.Object != "":
+		return r.Object
+	case r.Ticket != "":
+		return r.Ticket
+	}
+	return r.Workspace
+}
+
+// newsWords says what happened, on one line. A redacted event has no words
+// of its own, and a source this client does not know is printed as it came.
+func newsWords(r api.CheckRow) string {
+	who := r.Actor
+	if who == "" {
+		who = "someone"
+	}
+	chose := r.Option
+	if chose != "" && r.Answer != "" {
+		chose += ", "
+	}
+	chose += r.Answer
+	text, about := "", r.What
+	switch r.Source {
+	case api.NewsAnswered:
+		if text, about = who+" answered", ""; r.Option != "" {
+			text += " " + chose
+		} else if chose != "" {
+			text += ": " + chose
+		}
+	case "default_applied":
+		if text, about = "its default was applied", ""; chose != "" {
+			text += ": " + chose
+		}
+	case api.NewsDelegated:
+		text = who + " passed it on"
+		if r.Answer != "" {
+			text += " to " + r.Answer
+		}
+	case api.NewsRatified:
+		text = who + " ratified it"
+	case "overridden":
+		text = who + " overrode its answer"
+	case "superseded":
+		text = "superseded"
+		if r.Target != "" {
+			text += " by " + r.Target
+		}
+	case "moot":
+		text = "no longer needed"
+	case "stood":
+		text = "its answer stands"
+	case api.NewsQuestionAnswered:
+		text = who + " answered you"
+	case "wait_satisfied", api.NewsWaitClosed, api.NewsWaitCancelled:
+		if text, about = r.What, ""; text == "" {
+			text = map[string]string{"wait_satisfied": "your wait was met", api.NewsWaitClosed: "your wait was closed by hand"}[r.Source]
+			if text == "" {
+				text = "your wait was cancelled"
+			}
+		}
+	case api.NewsClaimLost:
+		text, about = r.What, ""
+		if text == "" {
+			text = "you lost your claim"
+		} else if r.Actor != "" {
+			for _, end := range []string{"was taken over", "was broken"} {
+				text = strings.Replace(text, "your claim "+end, "your claim "+end+" by "+r.Actor, 1)
+			}
+		}
+	default:
+		text = strings.ReplaceAll(r.Source, "_", " ")
+	}
+	if about != "" {
+		text += ": " + about
+	}
+	return oneLine(text)
+}
+
+// owedWords says what waits, on one line.
+func owedWords(r api.OwedRow) string {
+	by := r.By
+	if by == "" {
+		by = "someone"
+	}
+	switch {
+	case r.Lean && r.SharedBy != "":
+		return oneLine(r.SharedBy + " asks your view: " + r.What)
+	case r.Lean:
+		return oneLine(by + " asks your view: " + r.What)
+	case r.Kind == "question":
+		return oneLine(by + " asks: " + r.What)
+	case r.Kind == "decision":
+		return oneLine(by + " asks you to decide: " + r.What)
+	case r.Kind == "ratification":
+		return oneLine("ratify or override: " + r.What)
+	case r.Kind == "proposal":
+		return oneLine(by + " proposes " + r.What)
+	case r.Kind == "approval":
+		return oneLine("approve it or send it back: " + r.What)
+	case r.Kind == "actor" || r.Kind == "role":
+		return oneLine(by + " waits on you: " + r.What)
+	case r.Kind == "review":
+		return oneLine("review it with review.submit: " + r.What)
+	}
+	return oneLine(r.What)
+}
+
+// checkWords says what a Check or FYI row is, on one line, with the move its
+// ticket needs.
+func checkWords(r api.CheckRow) string {
+	switch {
+	case r.Source == api.CheckClaimLapsing:
+		return oneLine(r.What + ": renew it")
+	case r.Source == api.CheckMention:
+		who, in := r.Actor, strings.ReplaceAll(r.EntryType, "_", " ")
+		if who == "" {
+			who = "someone"
+		}
+		if in != "" {
+			in = " in a " + in
+		}
+		return oneLine(who + " mentioned you" + in + ": " + r.What)
+	case r.Move != "":
+		return oneLine(r.What + ": " + r.Move)
+	}
+	return oneLine(r.What)
+}
+
+// oneLine is s with each run of white space as one space.
+func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
+
+// owedCommand is the command that answers a question, or that reads any
+// other waiting row; "" for a read this client does not know.
+func owedCommand(r api.OwedRow, out *api.NeedsGetOut) string {
+	if r.Kind == "question" && r.Ticket != "" && r.Object != "" {
+		return api.AnswerCommand(r.Ticket, r.Object, "", asOf(out, r.Workspace))
+	}
+	id := r.Object
+	if r.Read == "wait.get" && len(r.Waits) > 0 {
+		id = r.Waits[0]
+	}
+	return command(r.Read, r.Ticket, id, "")
+}
+
+// readCommand is the command that renews a claim about to lapse, or that
+// reads any other news, Check or FYI row.
+func readCommand(r api.CheckRow) string {
+	if r.Source == api.CheckClaimLapsing && r.Ticket != "" {
+		return "baton call claim.renew --body '" + api.QuotedJSON(map[string]any{"tickets": []string{r.Ticket}}) + "'"
+	}
+	return command(r.Read, r.Ticket, r.Object, r.Section)
+}
+
+// command is baton call of the read op, naming the ticket key and the object
+// id by the operation's own parameters; "" when the row lacks one it needs,
+// or the read is one this client does not know.
+func command(op, key, id, section string) string {
+	call := "baton call " + op
+	switch op {
+	case "ticket.get", "summary.get", "item.list":
+		id = ""
+	case "decision.get", "proposal.get":
+		key, id = id, ""
+	case "entry.get", "item.get", "wait.get":
+		if id == "" {
+			return ""
+		}
+	case "enrolment.get":
+		if id == "" {
+			return ""
+		}
+		return call + " id=" + id
+	case "doc.read":
+		ws, _, ok := strings.Cut(key, "-")
+		if !ok {
+			return ""
+		}
+		if section != "" {
+			section = " section=" + section
+		}
+		return call + " ws=" + ws + " doc=" + key + section
+	default:
+		return ""
+	}
+	if key == "" {
+		return ""
+	}
+	if id != "" {
+		id = " id=" + id
+	}
+	return call + " key=" + key + id
+}
+
+// asOf ends the idempotency key of an answer: the event of its workspace the
+// read saw, so a question answered once and opened again takes a new answer.
+func asOf(out *api.NeedsGetOut, ws string) string {
+	if head, ok := out.Heads[ws]; ok {
+		return fmt.Sprintf(":%d", head)
+	}
+	for _, part := range strings.Split(out.NextSince, ",") {
+		if key, seq, _ := strings.Cut(part, ":"); key == ws {
+			return ":" + seq
+		}
+	}
+	return ""
+}
+
+// markRead is the command that marks each workspace's mentions among rows
+// read, up to the event the read saw.
+func markRead(rows []api.CheckRow, heads map[string]int64) []string {
+	var out []string
+	for _, r := range rows {
+		head, ok := heads[r.Workspace]
+		if r.Source != api.CheckMention || !ok {
+			continue
+		}
+		body, _ := json.Marshal(map[string]int64{"seq": head})
+		if c := fmt.Sprintf("baton call fyi.read ws=%s --body '%s'", r.Workspace, body); !slices.Contains(out, c) {
+			out = append(out, c)
+		}
+	}
+	return out
+}

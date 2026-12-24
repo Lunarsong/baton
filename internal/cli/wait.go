@@ -329,6 +329,8 @@ type savedCursor struct {
 	Server string `json:"server"`
 	Epoch  string `json:"epoch"`
 	After  string `json:"after"`
+	// Agent is whose place it is, by handle, in baton needs' file.
+	Agent string `json:"agent,omitempty"`
 	// Used is when the cursor was last saved, in UTC milliseconds.
 	Used int64 `json:"used"`
 }
@@ -886,9 +888,21 @@ func (w *waiter) saveCursor(c savedCursor) error {
 	if guardWaitCursor.Off() {
 		return nil
 	}
-	return w.editCursors(func(all map[string]savedCursor) {
-		c.Server, c.Used = w.server, time.Now().UnixMilli()
-		all[w.mode.key] = c
+	c.Server = w.server
+	return w.dir.keepCursor(cursorsFile, w.mode.key, c)
+}
+
+// forgetCursor removes this kind of wait's cursor.
+func (w *waiter) forgetCursor() error {
+	return w.dir.editCursors(cursorsFile, func(all map[string]savedCursor) { delete(all, w.mode.key) })
+}
+
+// keepCursor saves c under key in file, with the time, and drops all but
+// the cursorsKept used last.
+func (d *configDir) keepCursor(file, key string, c savedCursor) error {
+	return d.editCursors(file, func(all map[string]savedCursor) {
+		c.Used = time.Now().UnixMilli()
+		all[key] = c
 		if len(all) > cursorsKept {
 			keys := make([]string, 0, len(all))
 			for k := range all {
@@ -902,23 +916,19 @@ func (w *waiter) saveCursor(c savedCursor) error {
 	})
 }
 
-// forgetCursor removes this kind of wait's cursor.
-func (w *waiter) forgetCursor() error {
-	return w.editCursors(func(all map[string]savedCursor) { delete(all, w.mode.key) })
-}
-
-func (w *waiter) editCursors(edit func(map[string]savedCursor)) error {
-	unlock, err := w.dir.lock()
+// editCursors edits file's cursors under the configuration directory's lock.
+func (d *configDir) editCursors(file string, edit func(map[string]savedCursor)) error {
+	unlock, err := d.lock()
 	if err != nil {
 		return err
 	}
 	defer unlock()
 	all := map[string]savedCursor{}
-	if _, err := w.dir.readJSON(cursorsFile, &all); err != nil {
+	if _, err := d.readJSON(file, &all); err != nil {
 		return err
 	}
 	edit(all)
-	return w.dir.writeJSON(cursorsFile, all)
+	return d.writeJSON(file, all)
 }
 
 // selfHandle is the caller's handle: its session's actor, or its

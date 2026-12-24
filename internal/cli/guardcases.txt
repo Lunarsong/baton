@@ -131,6 +131,13 @@ fail none wait_edge ./internal/cli TestWaitThroughTheEdge
 # exit 1 after one call, as A11 has every command do: no wait fixes it.
 fail none wait_unreadable ./internal/cli TestWaitEndsOnASuccessNotAPage
 
+# baton needs (BAT-240) saves its place only after the rows are printed;
+# never says nothing waits when a part was left unread; and keeps a place for
+# each session name and agent.
+fail none cli_needs_save ./internal/cli TestNeedsSavesAfterPrinting
+fail none cli_needs_unread ./internal/cli TestNeedsExitCodes
+fail none cli_needs_own_place ./internal/cli TestNeedsOwnPlace
+
 # Hosting step, review round 2: a success that is not Baton's answer, a
 # proxy's page or JSON that does not decode, never makes session end,
 # session start or enroll forget a held session. The first guard is the
