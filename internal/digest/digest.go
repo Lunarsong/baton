@@ -201,7 +201,7 @@ func claimsOf(ctx context.Context, q store.Queryer, sp space, a *core.Actor, ses
 	}
 	rows.Close()
 
-	rs, err := q.QueryContext(ctx, `SELECT t.number, t.state, c.id, c.version, c.session_id, COALESCE(c.connection_id, ''), c.expires_at FROM claim c
+	rs, err := q.QueryContext(ctx, `SELECT t.number, c.id, c.version, c.session_id, COALESCE(c.connection_id, ''), c.expires_at FROM claim c
 		JOIN ticket t ON t.workspace_id = c.workspace_id AND t.id = c.ticket_id
 		JOIN session s ON s.id = c.session_id WHERE c.workspace_id = ? AND c.actor_id = ? AND c.session_id <> ? AND c.state = 'active'
 		AND c.expires_at > ? AND s.ended_at IS NULL AND s.expires_at > ? ORDER BY c.taken_at, t.number`, sp.id, a.ID, session, now, now)
@@ -211,13 +211,13 @@ func claimsOf(ctx context.Context, q store.Queryer, sp space, a *core.Actor, ses
 	defer rs.Close()
 	for rs.Next() {
 		var n, version, expires int64
-		var state, id, session, connection string
-		if err = rs.Scan(&n, &state, &id, &version, &session, &connection, &expires); err != nil {
+		var id, session, connection string
+		if err = rs.Scan(&n, &id, &version, &session, &connection, &expires); err != nil {
 			return nil, nil, line, err
 		}
 		mins := (expires - now + 59_999) / 60_000
 		r := api.DigestRow{Ticket: fmt.Sprintf("%s-%d", sp.key, n),
-			Text: fmt.Sprintf("held by your session %s, lease %d min left, %s", clock.ShortID(session), mins, state), Why: WhyElsewhere}
+			Text: fmt.Sprintf("held by your session %s, lease %d min left", clock.ShortID(session), mins), Why: WhyElsewhere}
 		if connection != "" && connection == a.ConnectionID {
 			r.Why, r.Claim, r.ClaimVersion = WhyResume, id, version
 		}

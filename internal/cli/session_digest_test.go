@@ -81,9 +81,9 @@ func TestDigestText(t *testing.T) {
 		Claims: api.DigestPart{Rows: []api.DigestRow{
 			{Ticket: "PA-16", Text: `lost: lead took it over at 14:32, "No progress since 13:10."`, Why: "taken_over"},
 			{Ticket: "PA-20", Text: `lost: lead broke your claim at 12:05, "Stalled."`, Why: "broken"},
-			{Ticket: "PA-18", Text: "held by your session s_…7K2F, lease 11 min left, Doing", Why: "resume",
+			{Ticket: "PA-18", Text: "held by your session s_…7K2F, lease 11 min left", Why: "resume",
 				Claim: "c_01JA6Z3E4M7Q8R2S5T6V7W8X9Y", ClaimVersion: 3},
-			{Ticket: "PA-19", Text: "held by your session s_…8M3G, lease 9 min left, Doing", Why: "on another connection"},
+			{Ticket: "PA-19", Text: "held by your session s_…8M3G, lease 9 min left", Why: "on another connection"},
 		}, Count: 9, Call: "ticket.list claimed_by=me"},
 		Answers: api.DigestAnswers{
 			Answered:   api.DigestPart{Rows: []api.DigestRow{{Decision: "PA-D3", Ticket: "PA-12", Text: "B: Gift card first for now."}}, Count: 1, Call: "decision.list"},
@@ -138,9 +138,9 @@ Your claims, lost first:
   PA-16  lost: lead took it over at 14:32, "No progress since 13:10."
          Your notes and items stay. Do not write to it as holder.
   PA-20  lost: lead broke your claim at 12:05, "Stalled."
-  PA-18  held by your session s_…7K2F, lease 11 min left, Doing
+  PA-18  held by your session s_…7K2F, lease 11 min left
          Resume it: baton call claim.takeover key=PA-18 --body '{"expected_claim_id":"c_01JA6Z3E4M7Q8R2S5T6V7W8X9Y","expected_claim_version":3,"idempotency_key":"PA-18:resume:c_01JA6Z3E4M7Q8R2S5T6V7W8X9Y:3","reason":"Resumed by my next session.","resume":true}'
-  PA-19  held by your session s_…8M3G, lease 9 min left, Doing   on another connection
+  PA-19  held by your session s_…8M3G, lease 9 min left   on another connection
   5 more: baton call ticket.list ws=PA claimed_by=me
           baton call ticket.list ws=PB claimed_by=me
 

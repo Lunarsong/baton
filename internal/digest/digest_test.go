@@ -70,7 +70,7 @@ func TestDigestClaims(t *testing.T) {
 			if r := p.Rows[1].Text; !strings.HasPrefix(r, "lost: "+lead.Handle+" took it over at ") || !strings.HasSuffix(r, `, "No progress since noon."`) {
 				t.Errorf("%s: the takeover's row reads %q", who, r)
 			}
-			if r := p.Rows[2].Text; !strings.HasPrefix(r, fmt.Sprintf("held by your session %s, lease %d min left", clock.ShortID(other), lease)) {
+			if r := p.Rows[2].Text; r != fmt.Sprintf("held by your session %s, lease %d min left", clock.ShortID(other), lease) {
 				t.Errorf("%s: the other session's row reads %q", who, r)
 			}
 			var line *api.DigestClaimsLine
