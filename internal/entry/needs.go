@@ -1,7 +1,6 @@
 package entry
 
 import (
-	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -303,7 +302,7 @@ func AnswersOf(ctx context.Context, q store.Queryer, ws int64, a *core.Actor, en
 
 // openIn lists the open questions of the workspaces, or of those the ones
 // named by id when any are, each with its ticket's key and assignees and its
-// asker: a workspace's together, in the order given, and oldest first. One
+// asker, a workspace's oldest first: needs orders them over workspaces. One
 // statement reads them for every workspace: entry_type_state, which finds
 // them, has no workspace, so one a workspace would walk them all each time.
 func openIn(ctx context.Context, q store.Queryer, spaces []int64, only []string) ([]openQuestion, error) {
@@ -353,7 +352,6 @@ func openIn(ctx context.Context, q store.Queryer, spaces []int64, only []string)
 	if err != nil {
 		return nil, err
 	}
-	bySpace(out, spaces, func(x openQuestion) int64 { return x.ws })
 	// The assignees decide who answers a question with no addressee alone.
 	byTicket := map[string][]int{}
 	var tickets []string
@@ -381,19 +379,6 @@ func openIn(ctx context.Context, q store.Queryer, spaces []int64, only []string)
 		}
 		return nil
 	})
-}
-
-// bySpace puts a list read over several workspaces in their order, each
-// one's rows staying in theirs.
-func bySpace[T any](list []T, spaces []int64, of func(T) int64) {
-	if len(spaces) < 2 {
-		return
-	}
-	at := make(map[int64]int, len(spaces))
-	for i, ws := range spaces {
-		at[ws] = i
-	}
-	slices.SortStableFunc(list, func(a, b T) int { return cmp.Compare(at[of(a)], at[of(b)]) })
 }
 
 // askedQuestion is one of an actor's questions to others, open or
@@ -488,7 +473,6 @@ func askedIn(ctx context.Context, q store.Queryer, spaces []int64, actor string,
 		x.author, x.ticketKey = actor, fmt.Sprintf("%s-%d", key, n)
 		out = append(out, x)
 	}
-	bySpace(out, spaces, func(x askedQuestion) int64 { return x.ws })
 	return out, rows.Err()
 }
 
