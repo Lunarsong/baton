@@ -19,8 +19,8 @@ import (
 // a withdrawn reply is none; a reopened question's reply is the newest
 // since it was asked; an answered one leaves the list once its asker wrote
 // on the ticket after the answer by the clock, whatever the entries' order,
-// and one on another ticket stays. The rows are oldest first over both
-// workspaces.
+// and one on another ticket stays; an answer in another workspace gives the
+// row no words. The rows are oldest first over both workspaces.
 func TestAskedTogether(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
 		w := newWorld(t, eng)
@@ -83,7 +83,8 @@ func TestAskedTogether(t *testing.T) {
 		want("at first", "q4 answered: answer to q4 by lead", "q5 answered: answer to q5 by lead", "q1 open: answer to q1 by coord-1", "q2 open: note by lead", "q3 open")
 		set(w.impl, away, q4, "open", nil)
 		say("later", w.pat, away, "note", nil)
-		want("q4 reopened", "q5 answered: answer to q5 by lead", "q1 open: answer to q1 by coord-1", "q2 open: note by lead", "q3 open: later by pat", "q4 open: later by pat")
+		w.exec("UPDATE entry SET resolution = ? WHERE id = ?", `{"entry":"`+q4+`"}`, q5) // q4 is PB's, q5 PA's
+		want("q4 reopened", "q5 answered:  by lead", "q1 open: answer to q1 by coord-1", "q2 open: note by lead", "q3 open: later by pat", "q4 open: later by pat")
 		// The asker's entry from before q5, written after its answer by the clock.
 		w.exec("UPDATE entry SET created_at = ? WHERE id = ?", w.Clock.NowMs(), early)
 		want("the asker wrote on q5's ticket since", "q1 open: answer to q1 by coord-1", "q2 open: note by lead", "q3 open: later by pat", "q4 open: later by pat")

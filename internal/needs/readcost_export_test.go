@@ -39,3 +39,23 @@ func PartReads(ctx context.Context, q store.Queryer, a *core.Actor, now int64) (
 	checks, _, _, err := checkRows(ctx, q, c, spaces, true, true, answer, actsOnce(a, spaces, now))
 	return map[string]int{partOwed: len(owed), partReview: len(review), partAsked: len(asked), partCheck: len(checks)}, err
 }
+
+// CoordScan is coordScan.
+const CoordScan = coordScan
+
+// ActSeqs is the events of the coordinators' acts in each of the workspaces
+// ids since since, by workspace, as Finished and Check read them.
+func ActSeqs(ctx context.Context, q store.Queryer, ids []int64, since int64) (map[int64][]int64, error) {
+	var spaces []space
+	for _, id := range ids {
+		spaces = append(spaces, space{id: id})
+	}
+	of, err := coordinatorActsIn(ctx, q, spaces, since)
+	out := map[int64][]int64{}
+	for ws, acts := range of {
+		for _, a := range acts {
+			out[ws] = append(out[ws], a.seq)
+		}
+	}
+	return out, err
+}
