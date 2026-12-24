@@ -51,6 +51,30 @@ func (w *world) blockedArc(title string, n int) string {
 	return arc
 }
 
+// otherWaits adds n rounds of tickets to arc, each round one held by a
+// question to lead, one by lead, one by a role, one by a ticket and one by
+// an approval.
+func (w *world) otherWaits(arc string, n int) {
+	w.t.Helper()
+	outside := w.create(w.lead, apitest.PA, body{"title": "Payments page copy"})
+	for range n {
+		for _, kind := range []string{"question", "actor", "role", "ticket", "approval"} {
+			kid := w.child(arc, "Waits on a "+kind)
+			target := map[string]string{"actor": "lead", "role": "owner", "ticket": outside}[kind]
+			switch kind {
+			case "approval":
+				w.walk(w.lead, kid, "awaiting-approval")
+				continue
+			case "question":
+				target = w.appendEntry(w.lead, outside, body{"type": "question", "body": "Which page does the email link?",
+					"fields": body{"addressee": "lead"}}).Entry.ID
+			}
+			w.lead.Call("wait.add", apitest.P{"key": kid}, body{"idempotency_key": "rollup-" + kid, "kind": kind, "target": target,
+				"reason": "The page waits on it."}).WantStatus(w.t, http.StatusCreated)
+		}
+	}
+}
+
 // readRollup reads arc's rollup as lead, and says how many statements it
 // took and how long.
 func (w *world) readRollup(arc string) (*api.ArcRollup, int, time.Duration) {
@@ -58,7 +82,7 @@ func (w *world) readRollup(arc string) (*api.ArcRollup, int, time.Duration) {
 	lead := &core.Actor{ID: w.ActorID(apitest.LeadHandle), Handle: apitest.LeadHandle, Kind: core.KindHuman, Cred: core.CredWebSession}
 	n, q := 0, w.Store().R
 	start := time.Now()
-	got, err := ticket.ArcRollup(context.Background(), q, rollupReads{q, &n}, w.WS(apitest.PA), w.Clock.NowMs(), lead, arc)
+	got, err := ticket.ArcRollup(core.WithClock(context.Background(), w.Clock), q, rollupReads{q, &n}, w.WS(apitest.PA), w.Clock.NowMs(), lead, arc)
 	took := time.Since(start)
 	if err != nil {
 		w.t.Fatal(err)
@@ -67,19 +91,23 @@ func (w *world) readRollup(arc string) (*api.ArcRollup, int, time.Duration) {
 }
 
 // TestRollupStatements: an arc's rollup makes as many statements with
-// twelve blocked tickets as with two, whoever their decisions ask.
+// twelve tickets held by decisions as with two, whoever they ask, and with
+// four held by each other kind of wait as with one.
 func TestRollupStatements(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := newWorld(t, engine)
 		w.Human("dev-1", apitest.Member, apitest.PA)
 		few, many := w.blockedArc("Checkout redesign", 2), w.blockedArc("Refunds redesign", 12)
+		w.otherWaits(few, 1)
+		w.otherWaits(many, 4)
 		_, a, _ := w.readRollup(few)
 		got, b, _ := w.readRollup(many)
-		if len(got.Blocked)+got.BlockedCount != 12 {
-			t.Fatalf("rollup %+v; want 12 blocked", got)
+		if len(got.Blocked)+got.BlockedCount != 32 {
+			t.Fatalf("rollup %+v; want 32 blocked", got)
 		}
+		t.Logf("%s: %d statements with every kind of wait", engine, b)
 		if a != b {
-			t.Errorf("%d statements with 2 blocked tickets, %d with 12; want the same", a, b)
+			t.Errorf("%d statements with 7 blocked tickets, %d with 32; want the same", a, b)
 		}
 	})
 }
@@ -122,6 +150,54 @@ func TestRollupCost(t *testing.T) {
 			slices.Sort(whole)
 			t.Logf("%s: %d blocked tickets, %d decisions: the rollup %d statements; median %.1f ms, least %.1f; ticket.get median %.1f ms, least %.1f",
 				engine, n, n+n/2, stmts, alone[len(alone)/2], alone[0], whole[len(whole)/2], whole[0])
+		}
+	})
+}
+
+// TestProjectsListCost measures the Projects list's reads of thirty arcs,
+// one ticket.get each, with ten blocked tickets apiece: held by decisions
+// alone, and by every kind of wait. It runs only with BATON_MEASURE=1 and
+// asserts nothing but the fixture; a guardtest build with
+// rollup_reader_decision off measures it without the reads of what is the
+// reader's.
+func TestProjectsListCost(t *testing.T) {
+	if os.Getenv("BATON_MEASURE") != "1" {
+		t.Skip("set BATON_MEASURE=1 to measure the Projects list at 30 arcs")
+	}
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		w.Human("dev-1", apitest.Member, apitest.PA)
+		sets := map[string][]string{}
+		names := []string{"decisions alone", "every kind of wait"}
+		for i := range 30 {
+			sets[names[0]] = append(sets[names[0]], w.blockedArc(fmt.Sprintf("Checkout redesign %d", i), 10))
+			mixed := w.blockedArc(fmt.Sprintf("Refunds redesign %d", i), 5)
+			w.otherWaits(mixed, 1)
+			sets[names[1]] = append(sets[names[1]], mixed)
+		}
+		testenv.Analyze(t, w.Store())
+		for _, name := range names {
+			var whole []float64
+			stmts := 0
+			for i := range 13 {
+				stmts = 0
+				for _, arc := range sets[name] {
+					got, made, _ := w.readRollup(arc)
+					if len(got.Blocked)+got.BlockedCount != 10 {
+						t.Fatalf("rollup %+v; want 10 blocked", got)
+					}
+					stmts += made
+				}
+				start := time.Now()
+				for _, arc := range sets[name] {
+					w.lead.Call("ticket.get", apitest.P{"key": arc}, nil).WantStatus(t, http.StatusOK)
+				}
+				if i >= 3 {
+					whole = append(whole, float64(time.Since(start).Microseconds())/1000)
+				}
+			}
+			slices.Sort(whole)
+			t.Logf("%s: 30 arcs, %s: the rollups %d statements; 30 ticket.get one after another median %.0f ms, least %.0f", engine, name, stmts, whole[len(whole)/2], whole[0])
 		}
 	})
 }

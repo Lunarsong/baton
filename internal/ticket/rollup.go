@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"slices"
 	"strconv"
 	"strings"
@@ -38,6 +39,12 @@ var guardRollupUrgent = guard.Declare("rollup_urgent_decision",
 var guardRollupReader = guard.Declare("rollup_reader_decision",
 	"an arc's blocked child names the most urgent decision it waits on, though that one asks someone else and another waits on the reader")
 
+var guardRollupOwed = guard.Declare("rollup_reader_waits",
+	"an arc's rollup lists a question or an approval the reader owes after every decision, so other people's low ones push it off the list and its ticket names their decision instead")
+
+var guardRollupByName = guard.Declare("rollup_by_name",
+	"an arc's rollup orders a decision asked of any person among those asked of the reader by name or role, so an urgent one for anybody hides one only the reader is asked")
+
 var guardRollupTickets = guard.Declare("rollup_urgent_tickets",
 	"an arc's rollup lists its first five blocked children by number, so an urgent decision on the sixth, the reader's own included, is never named")
 
@@ -55,27 +62,41 @@ type rollupChild struct {
 // number, on a ticket, by its number, or on whoever owes it.
 type rollupWait struct {
 	child              *rollupChild
+	id, stored         string // the wait's id and the owed_by its row stores
 	kind, target, owed string
 	decision, onTicket int64
-	open, mine         bool // the decision is open or delegated, and is the reader's to answer
-	late, urgency      int  // the decision's place among others, least first
+	owing              Owing // how the wait is the reader's
+	late, urgency      int   // the decision's place among others, least first
+	seq                int64 // when it was opened
 }
 
-// compare orders the blocked children by the wait each shows: one on a
-// decision before any other; of those the reader's own first, then an
-// overdue one, then the most urgent, with one answered that waits to be
-// ratified last. At a tie they keep their order, by number.
-func (w rollupWait) compare(o rollupWait) int {
-	first := func(a, b bool) int {
-		switch {
-		case a == b:
-			return 0
-		case a:
-			return -1
-		}
-		return 1
+// rank is the wait's place among an arc's by whose it is, least first: a
+// decision the reader is asked to answer by name or role, one they may
+// answer as anyone's, another wait they owe, a decision that waits on
+// someone else, then the rest.
+func (w rollupWait) rank() int {
+	switch {
+	case w.owing != OwesNothing:
+		return int(OwesByName - w.owing)
+	case w.decision > 0:
+		return int(OwesByName)
 	}
-	return cmp.Or(first(w.decision > 0, o.decision > 0), first(w.mine, o.mine), cmp.Compare(w.late, o.late), cmp.Compare(w.urgency, o.urgency))
+	return int(OwesByName) + 1
+}
+
+// compare orders the waits of a blocked child, and the blocked children by
+// the wait each shows: by rank, then the waits the reader owes by age, and
+// decisions by overdue, then urgency, with one answered that waits to be
+// ratified last. At a tie they keep their order: a child's by age, the
+// children by number.
+func (w rollupWait) compare(o rollupWait) int {
+	if c := cmp.Compare(w.rank(), o.rank()); c != 0 {
+		return c
+	}
+	if w.owing == OwesWait {
+		return cmp.Compare(w.seq, o.seq)
+	}
+	return cmp.Or(cmp.Compare(w.late, o.late), cmp.Compare(w.urgency, o.urgency))
 }
 
 // arcRollup is an arc's children in brief (arcs plan, section 2;
@@ -281,16 +302,19 @@ func rollupDropped(ctx context.Context, q store.Queryer, ws int64, arc string, k
 }
 
 // rollupWaits lists the arc's blocked children, those with an open wait,
-// RollupBlocked of them and then a count. Each shows one wait: the open
-// decision it waits on, by key (B2-G22), of several one that is reader a's
-// to answer first (rollupMine, BAT-259), then an overdue one, then the
-// most urgent, then the oldest wait's, as the project page's call orders
-// them (R469, BAT-212), and one answered that waits to be ratified last;
-// else its oldest open wait, by who owes it cut to RollupOwedBy
-// characters, or by the ticket's key when it waits on a ticket; one or the
-// other keeps the rollup within RollupMaxBytes. The children come in the
-// order of what they show (rollupWait.compare), then by number, so those
-// counted are the least urgent. It reports whether an open child waits on
+// RollupBlocked of them and then a count. Each shows one wait, reader a's
+// before anyone else's (rollupOwing, BAT-259): a decision theirs to
+// answer, by name or role and then as anyone's; then the oldest other wait
+// they owe; then the open decision it waits on. A decision shows by key
+// (B2-G22), of several an overdue one first, then the most urgent, then
+// the oldest wait's, as the project page's call orders them (R469,
+// BAT-212), and one answered that waits to be ratified last. With neither,
+// it shows its oldest open wait. A wait on no decision shows by who owes
+// it cut to RollupOwedBy characters, or by the ticket's key when it waits
+// on a ticket; one or the other keeps the rollup within RollupMaxBytes.
+// The children come in the order of what they show (rollupWait.compare),
+// then by number, so those counted are never the reader's while one listed
+// is not. It reports whether an open child waits on
 // a person: on an open decision, a wait owed by a person, a question to a
 // person (a human's handle, any_human, or a role a person holds), or an
 // approval a person may give (any_human, or a role a person holds); a wait
@@ -310,7 +334,7 @@ func rollupWaits(ctx context.Context, q store.Queryer, ws, now int64, a *core.Ac
 	// A decision answered whose pending ratification blocks keeps its waits
 	// open: no longer overdue, whatever its deadline, it comes after those
 	// that wait on an answer, which the page's call may name.
-	late, args := "0 AS late, 0 AS urgency_rank", []any{api.DecisionOpen, api.DecisionDelegated}
+	late, args := "0 AS late, 0 AS urgency_rank", []any{}
 	if !guardRollupUrgent.Off() {
 		late = `CASE WHEN d.state NOT IN (?, ?) THEN 2 WHEN d.deadline > 0 AND d.deadline <= ? THEN 0 ELSE 1 END AS late,
 			CASE d.urgency WHEN ? THEN 0 WHEN ? THEN 1 WHEN ? THEN 3 ELSE 2 END AS urgency_rank`
@@ -320,7 +344,7 @@ func rollupWaits(ctx context.Context, q store.Queryer, ws, now int64, a *core.Ac
 		core.KindHuman, ws, arc.ID, api.WaitOpen)
 	rows, err := q.QueryContext(ctx, `SELECT w.ticket_id, w.kind, w.target, COALESCE(a.handle, w.owed_by, e.addressee, ''),
 			COALESCE(a.kind, qa.kind, ''), COALESCE(d.number, 0), COALESCE(o.number, 0), COALESCE(ea.handle, ''),
-			CASE WHEN d.state IN (?, ?) THEN 1 ELSE 0 END, `+late+`
+			w.id, COALESCE(w.owed_by, ''), w.created_seq, `+late+`
 		FROM wait w JOIN ticket t ON t.workspace_id = w.workspace_id AND t.id = w.ticket_id
 		LEFT JOIN actor a ON w.owed_by LIKE 'actor:%' AND a.id = substr(w.owed_by, 7)
 		LEFT JOIN decision d ON w.kind = ? AND d.workspace_id = w.workspace_id AND d.id = w.target
@@ -342,10 +366,10 @@ func rollupWaits(ctx context.Context, q store.Queryer, ws, now int64, a *core.Ac
 	// whether a person holds one.
 	asked := map[string]bool{}
 	for rows.Next() {
-		var id, waitKind, target, owed, kind, entered string
-		var decision, onTicket int64
-		var open, late, urgency int
-		if err := rows.Scan(&id, &waitKind, &target, &owed, &kind, &decision, &onTicket, &entered, &open, &late, &urgency); err != nil {
+		var id, waitKind, target, owed, kind, entered, waitID, stored string
+		var decision, onTicket, seq int64
+		var late, urgency int
+		if err := rows.Scan(&id, &waitKind, &target, &owed, &kind, &decision, &onTicket, &entered, &waitID, &stored, &seq, &late, &urgency); err != nil {
 			return false, err
 		}
 		k := kids[id]
@@ -381,22 +405,22 @@ func rollupWaits(ctx context.Context, q store.Queryer, ws, now int64, a *core.Ac
 		if k.open && waitKind == api.WaitKindQuestion && strings.HasPrefix(owed, core.AudienceRole) {
 			asked[strings.TrimPrefix(owed, core.AudienceRole)] = true
 		}
-		waits = append(waits, rollupWait{child: k, kind: waitKind, target: target, owed: owed, decision: decision, onTicket: onTicket,
-			open: open == 1, late: late, urgency: urgency})
+		waits = append(waits, rollupWait{child: k, id: waitID, stored: stored, kind: waitKind, target: target, owed: owed, decision: decision,
+			onTicket: onTicket, late: late, urgency: urgency, seq: seq})
 	}
 	if err := rows.Err(); err != nil {
 		return false, err
 	}
 	rows.Close()
-	if err := rollupMine(ctx, q, ws, a, sp, waits); err != nil {
+	if err := rollupOwing(ctx, q, ws, a, sp, waits); err != nil {
 		return false, err
 	}
-	var shown []rollupWait // one a child: its first, or its first that is the reader's
+	var shown []rollupWait // one a child: the first by compare
 	for _, w := range waits {
 		switch n := len(shown) - 1; {
 		case n < 0 || shown[n].child != w.child:
 			shown = append(shown, w)
-		case w.mine && !shown[n].mine:
+		case w.compare(shown[n]) < 0:
 			shown[n] = w
 		}
 	}
@@ -437,33 +461,41 @@ func rollupWaits(ctx context.Context, q store.Queryer, ws, now int64, a *core.Ac
 	return peopleHold(ctx, q, ws, asked)
 }
 
-// rollupMine marks the waits on a decision that is reader a's to answer, a
-// person's or an agent's, as their Decide lists it
-// (DecisionSource.ToAnswer). It reads nothing for no reader, nor when at
-// most one decision is open, where there is none to choose between.
-func rollupMine(ctx context.Context, q store.Queryer, ws int64, a *core.Actor, sp *space, waits []rollupWait) error {
-	var ids []string
-	for _, w := range waits {
-		if w.open {
-			ids = append(ids, w.target)
-		}
-	}
-	if ids = uniq(ids); a == nil || len(ids) < 2 || guardRollupReader.Off() {
+// rollupOwing marks how each wait is reader a's, a person's or an agent's,
+// as needs.get's sections list it (OwedSource.Owes). It reads nothing for
+// no reader, nor for a single wait, where there is none to choose between.
+func rollupOwing(ctx context.Context, q store.Queryer, ws int64, a *core.Actor, sp *space, waits []rollupWait) error {
+	if a == nil || len(waits) < 2 || guardRollupReader.Off() {
 		return nil
 	}
-	src := Decisions()
+	src := Owed()
 	if src == nil {
-		return errNoDecisionSource
+		return errNoOwedSource
 	}
-	mine, err := src.ToAnswer(ctx, q, ws, &sp.Config, a, ids)
+	open := make([]OpenWait, len(waits))
+	for i, w := range waits {
+		open[i] = OpenWait{ID: w.id, Kind: w.kind, Target: w.target, OwedBy: w.stored}
+	}
+	owed, err := src.Owes(ctx, q, ws, &sp.Config, a, open)
 	if err != nil {
 		return err
 	}
 	for i := range waits {
-		waits[i].mine = waits[i].open && mine[waits[i].target]
+		o := owed[waits[i].id]
+		if o == OwesWait && guardRollupOwed.Off() {
+			o = OwesNothing
+		}
+		if o == OwesAsAnyone && guardRollupByName.Off() {
+			o = OwesByName
+		}
+		waits[i].owing = o
 	}
 	return nil
 }
+
+// errNoOwedSource answers a rollup read when nothing says what its reader
+// owes: internal/app refuses to start without the source.
+var errNoOwedSource = errors.New("ticket: no owed source is registered, so an arc's rollup cannot tell which waits are its reader's")
 
 // peopleHold reports whether a person who can answer, a human member
 // neither disabled nor a viewer, holds one of the roles.

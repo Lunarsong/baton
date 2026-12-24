@@ -3,6 +3,7 @@ package ticket_test
 import (
 	"context"
 	"net/http"
+	"net/url"
 	"slices"
 	"testing"
 	"time"
@@ -11,6 +12,7 @@ import (
 	"baton/internal/apitest"
 	"baton/internal/store"
 	"baton/internal/testenv"
+	"baton/internal/workflow"
 )
 
 // holding raises, as lead, a decision that asks to and holds the ticket
@@ -34,23 +36,25 @@ func (w *world) holding(kid, to, urgency string, fields body) string {
 // TestRollupNamesTheReadersDecision (BAT-259; guard
 // rollup_reader_decision): of the open decisions a blocked child waits on,
 // the rollup names the most urgent the reader can answer, as their Decide
-// lists it: asked of them, of a role they hold or of any person; an
-// agent's by its handle or its acting role. A reader whom none asks, and a
-// viewer, who answers none, reads the most urgent of them all.
+// lists it: asked of them or of a role they hold, else of any person,
+// however urgent that one is (guard rollup_by_name); an agent's by its
+// handle or its acting role. A reader whom none asks, and a viewer, who
+// answers none, reads the most urgent of them all.
 func TestRollupNamesTheReadersDecision(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := newWorld(t, engine)
 		dev, vic := w.Human("dev-1", apitest.Member, apitest.PA), w.Human("vic", apitest.Viewer, apitest.PA)
 		dee := w.HumanWithRoles("dee", apitest.Member, []string{"designer"}, apitest.PA)
+		sam := w.Human("sam", apitest.Member, apitest.PA)
 		rev := w.Agent("rev-1", "box-b", "reviewer", apitest.WithScopes("read", "write", "decide"))
 		impl := w.Agent("impl-1", "box-k", "implementer", apitest.WithScopes("read", "write", "decide"))
-		people := []*apitest.Client{w.lead, dev, dee, vic}
+		people := []*apitest.Client{w.lead, dev, dee, vic, sam}
 		arc := w.arcIn("building", "Checkout redesign")
 		kid := w.child(arc, "Gift card totals")
 		named := func(when string, want ...string) {
 			t.Helper()
 			for i, c := range append(slices.Clone(people), rev, impl) {
-				who := []string{"lead", "dev-1", "dee", "vic", "rev-1", "impl-1"}[i]
+				who := []string{"lead", "dev-1", "dee", "vic", "sam", "rev-1", "impl-1"}[i]
 				got := w.get(c, arc, nil).Rollup.Blocked
 				if len(got) != 1 || got[0] != (api.ArcBlockedChild{Key: kid, Decision: want[i]}) {
 					t.Errorf("%s: %s reads blocked %+v; want %s waiting on %s", when, who, got, kid, want[i])
@@ -81,22 +85,22 @@ func TestRollupNamesTheReadersDecision(t *testing.T) {
 			}
 		}
 		urgent := w.holding(kid, "dev-1", "urgent", nil)
-		named("one asked of dev-1", urgent, urgent, urgent, urgent, urgent, urgent)
+		named("one asked of dev-1", urgent, urgent, urgent, urgent, urgent, urgent, urgent)
 		leads := w.holding(kid, "lead", "normal", nil)
-		named("then a less urgent one asked of lead", leads, urgent, urgent, urgent, urgent, urgent)
+		named("then a less urgent one asked of lead", leads, urgent, urgent, urgent, urgent, urgent, urgent)
 		designers := w.holding(kid, "role:designer", "low", nil)
-		named("then a low one asked of dee's role", leads, urgent, designers, urgent, urgent, urgent)
+		named("then a low one asked of dee's role", leads, urgent, designers, urgent, urgent, urgent, urgent)
 		reviewers := w.holding(kid, "role:reviewer", "normal", nil)
-		named("then one asked of the agent's acting role", leads, urgent, designers, urgent, reviewers, urgent)
+		named("then one asked of the agent's acting role", leads, urgent, designers, urgent, urgent, reviewers, urgent)
 		anyone := w.holding(kid, "any_human", "high", nil)
-		named("then a high one asked of any person", anyone, urgent, anyone, urgent, reviewers, urgent)
+		named("then a high one asked of any person", leads, urgent, designers, urgent, anyone, reviewers, urgent)
 		more := w.holding(kid, "lead", "high", nil)
-		named("then a second high one, asked of lead", anyone, urgent, anyone, urgent, reviewers, urgent)
+		named("then a high one asked of lead", more, urgent, designers, urgent, anyone, reviewers, urgent)
 		var got api.DecisionGetOut
 		w.lead.Call("decision.get", apitest.P{"key": anyone}, nil).WantStatus(t, http.StatusOK).JSON(t, &got)
 		w.lead.Call("decision.withdraw", apitest.P{"key": anyone}, body{"expected_version": got.Decision.Version, "reason": "Settled in review."}).
 			WantStatus(t, http.StatusOK)
-		named("once any person's is withdrawn", more, urgent, designers, urgent, reviewers, urgent)
+		named("once any person's is withdrawn", more, urgent, designers, urgent, urgent, reviewers, urgent)
 	})
 }
 
@@ -148,12 +152,110 @@ func TestRollupMostUrgentTickets(t *testing.T) {
 	})
 }
 
+// TestRollupListsWhatTheReaderOwes (BAT-259; guard rollup_reader_waits):
+// after the decisions a reader is asked to answer come the other waits they
+// owe, oldest first: a question, an approval, a wait on them, an answer
+// they ratify; then other people's decisions, however urgent. A ticket held
+// by one of those and by someone else's decision shows the reader theirs.
+// What a reader owes is what the ticket list marks for them (owed_by_me).
+func TestRollupListsWhatTheReaderOwes(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		dev, sam := w.Human("dev-1", apitest.Member, apitest.PA), w.Human("sam", apitest.Member, apitest.PA)
+		vic := w.Human("vic", apitest.Viewer, apitest.PA)
+		dee := w.HumanWithRoles("dee", apitest.Member, []string{"designer"}, apitest.PA)
+		impl := w.Agent("impl-1", "box-k", "implementer", apitest.WithScopes("read", "write", "decide"))
+		rev := w.Agent("rev-1", "box-b", "reviewer", apitest.WithScopes("read", "write", "decide"))
+		w.changeConfig(apitest.PA, func(c *workflow.Config) {
+			for i := range c.DecisionKinds {
+				c.DecisionKinds[i].RatificationBlocks = true
+			}
+		})
+		outside := w.create(w.lead, apitest.PA, body{"title": "Payments page copy"})
+		arc := w.arcIn("building", "Checkout redesign")
+		waits := func(kid, kind, target string) {
+			t.Helper()
+			w.lead.Call("wait.add", apitest.P{"key": kid}, body{"idempotency_key": "rollup-" + kid + kind, "kind": kind, "target": target,
+				"reason": "The page waits on it."}).WantStatus(t, http.StatusCreated)
+		}
+		asks := func(kid, to string) {
+			t.Helper()
+			q := w.appendEntry(w.lead, outside, body{"type": "question", "body": "Which page does the email link?", "fields": body{"addressee": to}})
+			waits(kid, "question", q.Entry.ID)
+		}
+		var kids, decs []string
+		for i, title := range []string{"Receipts", "Discount codes", "Shipping costs", "Gift card totals", "Currency rounding", "Order emails",
+			"Refund notices", "Tax lines", "Card art", "Page speed", "Basket copy", "Price labels"} {
+			kids, decs = append(kids, w.child(arc, title)), append(decs, "")
+			if i < 5 {
+				decs[i] = w.holding(kids[i], "dev-1", "low", nil)
+			}
+		}
+		decs[6] = w.holding(kids[6], "dev-1", "urgent", nil)
+		asks(kids[6], "sam") // the older of sam's two, on the later ticket
+		asks(kids[5], "sam")
+		w.walk(w.lead, kids[7], "awaiting-approval")
+		asks(kids[8], "role:designer")
+		waits(kids[9], "actor", "impl-1")
+		decs[10] = w.holding(kids[10], "sam", "low", nil)
+		decs[11] = w.holding(kids[11], "role:reviewer", "urgent", body{"requires_ratification": true})
+		rev.Call("decision.answer", apitest.P{"key": decs[11]}, body{"expected_version": 1, "kind": "option", "option": "A", "idempotency_key": "answer-1"}).
+			WantStatus(t, http.StatusCreated)
+
+		// A row names a decision by its ticket's place, or who owes the wait.
+		type row struct {
+			kid int
+			by  string
+		}
+		for _, r := range []struct {
+			c    *apitest.Client
+			who  string
+			want []row
+		}{
+			{sam, "sam", []row{{10, ""}, {6, "sam"}, {5, "sam"}, {0, ""}, {1, ""}}},
+			{w.lead, "lead", []row{{7, "lead"}, {11, ""}, {6, ""}, {0, ""}, {1, ""}}},
+			{dee, "dee", []row{{8, "role:designer"}, {6, ""}, {0, ""}, {1, ""}, {2, ""}}},
+			{impl, "impl-1", []row{{9, "impl-1"}, {6, ""}, {0, ""}, {1, ""}, {2, ""}}},
+			{dev, "dev-1", []row{{6, ""}, {0, ""}, {1, ""}, {2, ""}, {3, ""}}},
+			{vic, "vic", []row{{6, ""}, {0, ""}, {1, ""}, {2, ""}, {3, ""}}},
+			{rev, "rev-1", []row{{6, ""}, {0, ""}, {1, ""}, {2, ""}, {3, ""}}},
+		} {
+			var want []api.ArcBlockedChild
+			for _, x := range r.want {
+				b := api.ArcBlockedChild{Key: kids[x.kid], OwedBy: x.by}
+				if x.by == "" {
+					b.Decision = decs[x.kid]
+				}
+				want = append(want, b)
+			}
+			got := w.get(r.c, arc, nil).Rollup
+			if !slices.Equal(got.Blocked, want) || got.BlockedCount != 7 || got.Hill != "uphill" {
+				t.Errorf("%s reads %+v and %d more, %s; want %+v and 7 more, uphill", r.who, got.Blocked, got.BlockedCount, got.Hill, want)
+			}
+			var list api.TicketListOut
+			r.c.CallQuery("ticket.list", apitest.P{"ws": apitest.PA}, url.Values{"parent": {arc}, "limit": {"200"}}, nil).
+				WantStatus(t, http.StatusOK).JSON(t, &list)
+			owed := map[string]bool{}
+			for _, k := range list.Tickets {
+				if k.OwedByMe != "" && k.OwedByMe != "lean" {
+					owed[k.Key] = true
+				}
+			}
+			for i, b := range got.Blocked {
+				if owed[b.Key] != (i < len(owed)) {
+					t.Errorf("%s's row %d is %s, owed %v; want the %d the list marks theirs before the rest", r.who, i, b.Key, owed[b.Key], len(owed))
+				}
+			}
+		}
+	})
+}
+
 // TestRollupReaderDelegatedAndShared (BAT-259): the rollup reads what is
 // the reader's by Decide's own rule. A decision delegated to them is
 // theirs, and no longer the delegator's; one shared with them to decide is
 // theirs; one they are asked only to weigh in on is not, since they may
 // not answer it. An agent's are those of the role it acts in, not of
-// another it holds.
+// another it holds, a question's and a role wait's too.
 func TestRollupReaderDelegatedAndShared(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := newWorld(t, engine)
@@ -200,7 +302,13 @@ func TestRollupReaderDelegatedAndShared(t *testing.T) {
 			t.Fatal(err)
 		}
 		w.holding(kid, "role:implementer", "low", nil)
-		named("one asked of a role the agent holds and does not act in", "rev-1", rev, urgent)
+		q := w.appendEntry(w.lead, w.create(w.lead, apitest.PA, body{"title": "Payments page copy"}), body{"type": "question",
+			"body": "Which page does the email link?", "fields": body{"addressee": "role:implementer"}})
+		for kind, target := range map[string]string{"question": q.Entry.ID, "role": "implementer"} {
+			w.lead.Call("wait.add", apitest.P{"key": kid}, body{"idempotency_key": "rollup-" + kind, "kind": kind, "target": target,
+				"reason": "The page waits on it."}).WantStatus(t, http.StatusCreated)
+		}
+		named("a decision, a question and a wait on a role the agent holds and does not act in", "rev-1", rev, urgent)
 		reviewers := w.holding(kid, "role:reviewer", "low", nil)
 		named("one asked of the role it acts in", "rev-1", rev, reviewers)
 	})

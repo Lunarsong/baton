@@ -11,6 +11,7 @@ import (
 	"baton/internal/core"
 	"baton/internal/guard"
 	"baton/internal/store"
+	"baton/internal/ticket"
 	"baton/internal/wait"
 	"baton/internal/workflow"
 )
@@ -99,13 +100,14 @@ func owes(cfg *workflow.Config, d *row, p *party, mems []*member) string {
 	return w
 }
 
-// ToAnswer gives which of the workspace's decisions named, by id, are a's
-// to answer or finalise: those its Decide lists (owes), less those that
-// ask only its view. An agent's are judged by the role it acts in, as
-// decision.list's waiting_on=me judges them. The decisions, whom they are
-// shared with, their leanings and the members are each one read, however
-// many are named.
-func (source) ToAnswer(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Config, a *core.Actor, ids []string) (map[string]bool, error) {
+// Owes gives how the workspace's decisions named, by id, are a's: to
+// answer or finalise, those its Decide lists (owes), by name or as
+// anyone's (forOf), or to ratify; one that asks only its view is absent.
+// An agent's are judged by the role it acts in, as decision.list's
+// waiting_on=me judges them. The decisions, whom they are shared with,
+// their leanings and the members are each one read, however many are
+// named.
+func Owes(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Config, a *core.Actor, ids []string) (map[string]ticket.Owing, error) {
 	args := []any{ws}
 	for _, id := range ids {
 		args = append(args, id)
@@ -118,10 +120,17 @@ func (source) ToAnswer(ctx context.Context, q store.Queryer, ws int64, cfg *work
 	if err != nil {
 		return nil, err
 	}
-	who, out := &party{actor: a.ID, handle: a.Handle, kind: a.Kind, acting: a.Roles}, map[string]bool{}
+	who, out := &party{actor: a.ID, handle: a.Handle, kind: a.Kind, acting: a.Roles}, map[string]ticket.Owing{}
 	for _, d := range list {
-		if w := owes(cfg, d, who, mems); w == "answer" || w == "final" {
-			out[d.ID] = true
+		switch owes(cfg, d, who, mems) {
+		case "answer", "final":
+			out[d.ID] = ticket.OwesByName
+			// Not one an agent is asked: it is asked by name alone.
+			if _, part := forOf(d, who, mems); a.Kind == core.KindHuman && (part == "" || part == anyHuman) {
+				out[d.ID] = ticket.OwesAsAnyone
+			}
+		case "ratify":
+			out[d.ID] = ticket.OwesWait
 		}
 	}
 	return out, nil

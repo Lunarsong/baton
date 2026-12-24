@@ -7,9 +7,13 @@ import (
 
 	"baton/internal/api"
 	"baton/internal/core"
+	"baton/internal/decision"
+	"baton/internal/entry"
 	"baton/internal/guard"
 	"baton/internal/store"
 	"baton/internal/ticket"
+	"baton/internal/wait"
+	"baton/internal/workflow"
 )
 
 // source is the ticket package's way into what a viewer owes: board.get's
@@ -93,6 +97,58 @@ func (source) OwedByMe(ctx context.Context, q store.Queryer, ws int64, viewer co
 		}
 		for _, w := range r.Waits {
 			mark(waitTickets[w], o)
+		}
+	}
+	return out, nil
+}
+
+// Owes gives, by wait id, how each open wait named is viewer a's, each
+// kind by the rule its own source lists needs.get's rows by: a decision by
+// Decide's and Ratify's, a question by Answer's, the rest by Approve's and
+// Unblock's. A kind with no wait named reads nothing.
+func (source) Owes(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Config, a *core.Actor, waits []ticket.OpenWait) (map[string]ticket.Owing, error) {
+	out := map[string]ticket.Owing{}
+	if a == nil || a.ID == "" {
+		return out, nil
+	}
+	var decisions, questions []string
+	var others []ticket.OpenWait
+	for _, w := range waits {
+		switch w.Kind {
+		case api.WaitKindDecision:
+			decisions = append(decisions, w.Target)
+		case api.WaitKindQuestion:
+			questions = append(questions, w.Target)
+		default:
+			others = append(others, w)
+		}
+	}
+	var asked map[string]ticket.Owing
+	var answers, owed map[string]bool
+	var err error
+	if len(decisions) > 0 {
+		if asked, err = decision.Owes(ctx, q, ws, cfg, a, decisions); err != nil {
+			return nil, errorf("owes: decisions", err)
+		}
+	}
+	if len(questions) > 0 {
+		if answers, err = entry.AnswersOf(ctx, q, ws, a, questions); err != nil {
+			return nil, errorf("owes: questions", err)
+		}
+	}
+	if len(others) > 0 {
+		if owed, err = wait.Owes(ctx, q, ws, a, others); err != nil {
+			return nil, errorf("owes: waits", err)
+		}
+	}
+	for _, w := range waits {
+		switch {
+		case w.Kind == api.WaitKindDecision:
+			if o := asked[w.Target]; o != ticket.OwesNothing {
+				out[w.ID] = o
+			}
+		case w.Kind == api.WaitKindQuestion && answers[w.Target], owed[w.ID]:
+			out[w.ID] = ticket.OwesWait
 		}
 	}
 	return out, nil

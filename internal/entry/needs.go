@@ -60,7 +60,7 @@ type questionParty struct {
 func Owed(ctx context.Context, q store.Queryer, p api.Party, dir api.OwedDir, after api.OwedCursor, limit int) ([]api.OwedRow, error) {
 	var out []api.OwedRow
 	for _, ws := range p.Workspaces {
-		list, err := openQuestions(ctx, q, ws)
+		list, err := openQuestions(ctx, q, ws, nil)
 		if err != nil {
 			return nil, err
 		}
@@ -102,7 +102,7 @@ func Owed(ctx context.Context, q store.Queryer, p api.Party, dir api.OwedDir, af
 func Answering(ctx context.Context, q store.Queryer, p api.Party) (map[string]bool, error) {
 	ids := map[string]bool{}
 	for _, ws := range p.Workspaces {
-		list, err := openQuestions(ctx, q, ws)
+		list, err := openQuestions(ctx, q, ws, nil)
 		if err != nil {
 			return nil, err
 		}
@@ -195,9 +195,44 @@ func partyIn(ctx context.Context, q store.Queryer, ws int64, p api.Party) (quest
 	return me, nil
 }
 
-// openQuestions lists a workspace's open questions, oldest first, each
-// with its ticket's key and assignees and its asker.
-func openQuestions(ctx context.Context, q store.Queryer, ws int64) ([]openQuestion, error) {
+// AnswersOf lists, by entry id, which of the open questions named viewer a
+// answers, by the rule Owed lists them by. An agent answers by the role it
+// acts in, as a reply does (heldRoles).
+func AnswersOf(ctx context.Context, q store.Queryer, ws int64, a *core.Actor, entries []string) (map[string]bool, error) {
+	list, err := openQuestions(ctx, q, ws, entries)
+	if err != nil || len(list) == 0 {
+		return nil, err
+	}
+	p := api.Party{Kind: "actor", Actor: a.ID, Handle: a.Handle, Human: a.Kind == core.KindHuman}
+	me, err := partyIn(ctx, q, ws, p)
+	if err != nil {
+		return nil, err
+	}
+	if a.Kind != core.KindHuman {
+		if me.roles, err = heldRoles(ctx, q, a, ws); err != nil {
+			return nil, err
+		}
+	}
+	ids := map[string]bool{}
+	for _, x := range list {
+		if answers(x, p, me) {
+			ids[x.id] = true
+		}
+	}
+	return ids, nil
+}
+
+// openQuestions lists a workspace's open questions, or of those the ones
+// named by id when any are, oldest first, each with its ticket's key and
+// assignees and its asker.
+func openQuestions(ctx context.Context, q store.Queryer, ws int64, only []string) ([]openQuestion, error) {
+	which, args := "", []any{ws, api.EntryQuestion, api.EntryOpen}
+	if len(only) > 0 {
+		which = " AND e.id IN (" + placeholders(len(only)) + ")"
+		for _, id := range only {
+			args = append(args, id)
+		}
+	}
 	rows, err := q.QueryContext(ctx, `SELECT e.id, e.ticket_id, w.key, t.number, e.body, COALESCE(e.addressee, ''), e.author_id, e.author_kind,
 		COALESCE(a.handle, ''), COALESCE(c.responsible_human, ''), e.created_at, e.created_seq, COALESCE(pk.person_id, ''),
 		COALESCE(pk.passed_at, 0)
@@ -206,7 +241,7 @@ func openQuestions(ctx context.Context, q store.Queryer, ws int64) ([]openQuesti
 		LEFT JOIN actor a ON a.id = e.author_id
 		LEFT JOIN connection c ON c.id = e.author_connection_id
 		LEFT JOIN pickup pk ON pk.workspace_id = e.workspace_id AND pk.item_kind = 'question' AND pk.object_id = e.id AND pk.state = 'passed'
-		WHERE e.workspace_id = ? AND e.type = ? AND e.state = ? ORDER BY e.created_seq`, ws, api.EntryQuestion, api.EntryOpen)
+		WHERE e.workspace_id = ? AND e.type = ? AND e.state = ?`+which+` ORDER BY e.created_seq`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -230,11 +265,18 @@ func openQuestions(ctx context.Context, q store.Queryer, ws int64) ([]openQuesti
 	if err != nil || len(out) == 0 {
 		return out, err
 	}
+	which, args = "", []any{ws}
+	if len(only) > 0 {
+		which = " AND x.ticket_id IN (" + placeholders(len(byTicket)) + ")"
+		for id := range byTicket {
+			args = append(args, id)
+		}
+	}
 	as, err := q.QueryContext(ctx, `SELECT x.ticket_id, x.actor_id, p.kind, COALESCE(m.access, 'viewer'),
 		CASE WHEN p.disabled_at IS NULL THEN 0 ELSE 1 END
 		FROM ticket_assignee x JOIN actor p ON p.id = x.actor_id
 		LEFT JOIN membership m ON m.workspace_id = x.workspace_id AND m.actor_id = x.actor_id
-		WHERE x.workspace_id = ?`, ws)
+		WHERE x.workspace_id = ?`+which, args...)
 	if err != nil {
 		return nil, err
 	}

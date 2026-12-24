@@ -265,6 +265,10 @@ fail postgres rollup_urgent_decision ./internal/ticket TestRollupMostUrgentDecis
 # BAT-259: of several, the reader's own; and of more than five blocked children, those with the most urgent.
 fail sqlite rollup_reader_decision ./internal/ticket TestRollupNamesTheReadersDecision
 fail postgres rollup_reader_decision ./internal/ticket TestRollupNamesTheReadersDecision
+fail sqlite rollup_by_name ./internal/ticket TestRollupNamesTheReadersDecision
+fail postgres rollup_by_name ./internal/ticket TestRollupNamesTheReadersDecision
+fail sqlite rollup_reader_waits ./internal/ticket TestRollupListsWhatTheReaderOwes
+fail postgres rollup_reader_waits ./internal/ticket TestRollupListsWhatTheReaderOwes
 fail sqlite rollup_urgent_tickets ./internal/ticket TestRollupMostUrgentTickets
 fail postgres rollup_urgent_tickets ./internal/ticket TestRollupMostUrgentTickets
 # R410: a person's since_seen on an arc.
