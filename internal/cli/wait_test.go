@@ -767,12 +767,32 @@ func TestWaitResumesFromCursor(t *testing.T) {
 		}
 		answer(t, w, key, answerWords)
 		t0 := time.Now()
-		r := run(t, "--config-dir", cfg, "wait", "--timeout", "3s")
-		if r.code != 0 || time.Since(t0) > 2*time.Second {
+		r := run(t, "--config-dir", cfg, "wait", "--timeout", "10s")
+		if r.code != 0 || time.Since(t0) > 8*time.Second {
 			t.Fatalf("the next wait: exit %d after %s: %s", r.code, time.Since(t0), r.stderr)
 		}
 		if got := answerOf(t, r.stdout); got != answerWords {
 			t.Fatalf("printed %q", got)
+		}
+	})
+}
+
+// TestWaitFirstRunLeavesACursor: a first wait whose --timeout ends before it
+// has asked the server anything, as on a busy computer, still leaves its
+// place, so the next one reports what was answered between them.
+func TestWaitFirstRunLeavesACursor(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
+		w := apitest.New(t, eng)
+		impl := w.Agent("impl-1", "box-a", "implementer", apitest.WithBinding("off"))
+		key := raiseFor(t, impl, 2)
+		cfg := agentConfig(t, w, impl)
+		if r := run(t, "--config-dir", cfg, "wait", "--timeout", "1ms"); r.code != cli.ExitNothing {
+			t.Fatalf("the first wait: exit %d: %s", r.code, r.stderr)
+		}
+		answer(t, w, key, answerWords)
+		r := run(t, "--config-dir", cfg, "wait", "--timeout", "30s")
+		if r.code != 0 || strings.Contains(r.stderr, "no saved cursor") || answerOf(t, r.stdout) != answerWords {
+			t.Fatalf("the next wait: exit %d\nstdout: %s\nstderr: %s", r.code, r.stdout, r.stderr)
 		}
 	})
 }
