@@ -1,9 +1,11 @@
 // The live feed (appendix C5, plan section 6): a long-poll on event.read
 // that resumes from its cursor. It reports "live" after each answered read
 // and "reconnecting" while reads fail, with the time of the last answer,
-// which the board shows as "live / reconnecting / as of 10:42".
+// which the board shows as "live / reconnecting / as of 10:42". Out of
+// sight, or refused a held read, it keeps the rules of heldReads.ts.
 import type { FeedEvent, FeedPage } from '../api/types'
 import { guard } from './guard'
+import { ASK_MS, HeldReads, Rested, type HeldReadsOptions } from './heldReads'
 
 const resumeFromCursor = guard('ui_feed_resume', 'after a failed read the feed starts again from the board, skipping or repeating events')
 const pageHide = guard('ui_feed_pagehide', 'leaving the page leaves the long-poll for the browser to cut off mid-request')
@@ -19,7 +21,7 @@ export interface FeedStatus {
   asOf?: number
 }
 
-export interface FeedOptions {
+export interface FeedOptions extends HeldReadsOptions {
   /**
    * One read of the feed after a sequence number. With wait it is a
    * long-poll; without, the server answers at once. The feed waits only once
@@ -45,8 +47,6 @@ export interface FeedOptions {
   fatal?: (e: unknown) => boolean
   /** How long to wait before the next read after an error; undefined takes the back-off. */
   retryDelay?: (attempt: number, e: unknown) => number | undefined
-  now?: () => number
-  sleep?: (ms: number, signal: AbortSignal) => Promise<void>
 }
 
 const backoff = [1000, 2000, 5000, 10000]
@@ -74,21 +74,6 @@ export function tellHearers(events: FeedEvent[]): void {
   for (const h of hearers) h(events)
 }
 
-function defaultSleep(ms: number, signal: AbortSignal): Promise<void> {
-  return new Promise((resolve) => {
-    if (signal.aborted) return resolve()
-    const t = setTimeout(resolve, ms)
-    signal.addEventListener(
-      'abort',
-      () => {
-        clearTimeout(t)
-        resolve()
-      },
-      { once: true },
-    )
-  })
-}
-
 /** Runs the feed until stop() or a fatal error. */
 export class Feed {
   private ctl = new AbortController()
@@ -97,11 +82,11 @@ export class Feed {
   private epoch = ''
   private status: FeedStatus = { state: 'connecting' }
   private readonly o: FeedOptions
-  /** Ends the wait before the next read early, when the browser is back online. */
-  private wake?: AbortController
+  private readonly held: HeldReads
 
   constructor(o: FeedOptions) {
     this.o = o
+    this.held = new HeldReads(o)
     this.cursor = o.after
     this.start = o.after
   }
@@ -128,31 +113,45 @@ export class Feed {
 
   /**
    * The browser went offline (audit F38): the mark stops saying "live" at
-   * once, rather than when a held long-poll finally fails.
+   * once, rather than when a held long-poll finally fails. A page out of
+   * sight that reads nothing learns it from its next read.
    */
   offline(): void {
-    if (this.ctl.signal.aborted || offlineAtOnce.off()) return
+    if (this.ctl.signal.aborted || this.held.resting || offlineAtOnce.off()) return
     if (this.status.state === 'live' || this.status.state === 'connecting') this.set({ state: 'reconnecting', asOf: this.status.asOf })
   }
 
   /** The browser is back online: a feed waiting out its back-off reads again now. */
   online(): void {
-    this.wake?.abort()
+    this.held.wake()
   }
 
   async run(): Promise<void> {
     const signal = this.ctl.signal
     const now = this.o.now ?? Date.now
-    const sleep = this.o.sleep ?? defaultSleep
     let failures = 0
     const answered = this.o.answered
-    let caughtUp = liveAtOnce.off() || answered !== undefined
+    // Whether the server has answered the reader since it was last looked at.
+    let heard = answered !== undefined
+    let caughtUp = liveAtOnce.off() || heard
     this.set(answered !== undefined ? { state: 'live', asOf: answered } : { state: 'connecting' })
+    this.held.watch(signal)
     while (!signal.aborted) {
+      if (this.held.resting && (heard || failures > 0)) {
+        await this.held.seen(signal)
+        heard = caughtUp = false
+        continue
+      }
+      if (caughtUp && this.held.asking) {
+        await this.held.pause((this.status.asOf ?? 0) + ASK_MS - now(), signal)
+        if (signal.aborted || this.held.resting) continue
+      }
+      const wait = caughtUp && !this.held.asking
       try {
-        const page = await this.o.read(this.cursor, signal, caughtUp)
+        const page = wait ? await this.held.hold(signal, (s) => this.o.read(this.cursor, s, true)) : await this.o.read(this.cursor, signal, false)
         if (signal.aborted) return
         failures = 0
+        heard = true
         caughtUp = !page.has_more || liveAtOnce.off()
         if (this.epoch && page.epoch !== this.epoch) {
           this.epoch = page.epoch
@@ -171,6 +170,8 @@ export class Feed {
         }
       } catch (e) {
         if (signal.aborted) return
+        // Given up out of sight, or refused for the limit: neither is a failure.
+        if (e instanceof Rested || (wait && this.held.refused(e))) continue
         if (this.o.fatal?.(e)) {
           this.set({ state: 'stopped', asOf: this.status.asOf })
           return
@@ -180,14 +181,7 @@ export class Feed {
         this.set({ state: 'reconnecting', asOf: this.status.asOf })
         const delay = this.o.retryDelay?.(failures, e) ?? backoff[Math.min(failures, backoff.length - 1)]
         failures++
-        // The wait ends early on stop() or when the browser is back online.
-        const wake = new AbortController()
-        this.wake = wake
-        const end = () => wake.abort()
-        signal.addEventListener('abort', end, { once: true })
-        await sleep(delay, wake.signal)
-        signal.removeEventListener('abort', end)
-        this.wake = undefined
+        await this.held.pause(delay, signal)
       }
     }
   }

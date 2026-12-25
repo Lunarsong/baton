@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { EventListPage, FeedEvent } from '../api/types'
 import type { FeedStatus } from './feed'
+import { FeedClock, HandSight, limited } from './feedClock.test-util'
+import { ASK_MS, TRY_MS, UNSEEN_MS } from './heldReads'
 import { ListFeed } from './listFeed'
 
 const ev = (ws: string, seq: number): FeedEvent => ({ seq, at: seq, type: 'wait.added', object_type: 'wait', object: `w_${seq}`, workspace: ws, actor: { handle: 'impl-1', kind: 'agent' } as FeedEvent['actor'] })
@@ -128,5 +130,143 @@ describe('ListFeed (ui_stream_stall)', () => {
     f.stop()
     await run
     expect(sc.opens[0]).toBe('open PA:10')
+  })
+})
+
+/** A server whose streams stay open until ended by hand, on a clock and a page moved by hand. */
+function openServer() {
+  const clock = new FeedClock()
+  const sight = new HandSight()
+  const calls: string[] = []
+  const got: number[] = []
+  const states: FeedStatus['state'][] = []
+  let events: FeedEvent[] = []
+  let head = 10
+  /** At most this many events a read, and then has_more. */
+  let most = 500
+  let refusing = false
+  let sent: ReadableStreamDefaultController<Uint8Array> | undefined
+  const after = (cursor: string) => events.filter((e) => e.seq > Number(cursor.split(':')[1]))
+  const f = new ListFeed({
+    after: 'PA:10',
+    now: clock.now,
+    sleep: clock.sleep,
+    sight,
+    stallMs: Infinity,
+    onEvents: (es) => got.push(...es.map((e) => e.seq)),
+    onStatus: (s) => states.push(s.state),
+    read: async (cursor, signal, short) => {
+      calls.push(`${short ? 'now' : 'held'} ${cursor}`)
+      const es = after(cursor).slice(0, most)
+      if (!short && es.length === 0) await new Promise((_, reject) => signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true }))
+      return { ...page(es, `PA:${es.at(-1)?.seq ?? head}`), has_more: es.length < after(cursor).length }
+    },
+    open: async (cursor, resume, signal) => {
+      calls.push(`${resume ? 'resume' : 'open'} ${cursor}`)
+      if (refusing) throw limited()
+      return new ReadableStream<Uint8Array>({
+        start(c) {
+          sent = c
+          signal.addEventListener('abort', () => (sent = undefined), { once: true })
+          c.enqueue(enc.encode(': keep-alive\n\n' + after(cursor).map((e) => frame(e, `PA:${e.seq}`)).join('')))
+        },
+      })
+    },
+  })
+  return {
+    clock,
+    sight,
+    calls,
+    got,
+    states: () => [...new Set(states)],
+    f,
+    streaming: () => !!sent,
+    page: (n: number) => (most = n),
+    refuse: (on: boolean) => (refusing = on),
+    commit: () => {
+      const e = ev('PA', ++head)
+      events = [...events, e]
+      sent?.enqueue(enc.encode(frame(e, `PA:${head}`)))
+    },
+    /** The server refuses the open stream's next read for the limit, in its last frame. */
+    displace: () => {
+      sent?.enqueue(enc.encode(`event: problem\ndata: ${JSON.stringify(limited().problem)}\n\n`))
+      sent?.close()
+      sent = undefined
+    },
+  }
+}
+
+describe('ListFeed out of sight (BAT-279)', () => {
+  it('ends its stream once hidden for a while, and reads on from its cursor when looked at again, with nothing said to have failed', async () => {
+    const s = openServer()
+    void s.f.run()
+    await s.clock.pass(0)
+    s.commit()
+    await s.clock.pass(0)
+    for (let i = 0; i < 3; i++) {
+      s.sight.hide()
+      await s.clock.pass(UNSEEN_MS)
+      expect(s.streaming()).toBe(false)
+      s.commit()
+      await s.clock.pass(60_000)
+      expect(s.got).toHaveLength(1 + i)
+      s.sight.show()
+      await s.clock.pass(0)
+      expect(s.got).toHaveLength(2 + i)
+      expect(s.streaming()).toBe(true)
+    }
+    expect(s.calls).toEqual(['now PA:10', 'open PA:10', 'now PA:11', 'resume PA:12', 'now PA:12', 'resume PA:13', 'now PA:13', 'resume PA:14'])
+    expect(s.states()).toEqual(['connecting', 'live'])
+    s.f.stop()
+  })
+
+  it('what a long absence left to read comes by the stream, not a request a page', async () => {
+    const s = openServer()
+    void s.f.run()
+    await s.clock.pass(0)
+    s.sight.hide()
+    await s.clock.pass(UNSEEN_MS)
+    for (let i = 0; i < 9; i++) s.commit()
+    s.page(2)
+    s.sight.show()
+    await s.clock.pass(0)
+    expect(s.got).toEqual([11, 12, 13, 14, 15, 16, 17, 18, 19])
+    expect(s.calls).toEqual(['now PA:10', 'open PA:10', 'now PA:10', 'resume PA:12'])
+    s.f.stop()
+  })
+})
+
+describe('ListFeed refused a stream for the limit (BAT-279)', () => {
+  it('reads every few seconds without waiting, live, and tries the stream again now and then, however often it is refused', async () => {
+    const s = openServer()
+    s.refuse(true)
+    void s.f.run()
+    await s.clock.pass(ASK_MS)
+    s.commit()
+    await s.clock.pass(ASK_MS)
+    expect(s.got).toEqual([11])
+    expect(s.calls).toEqual(['now PA:10', 'open PA:10', 'now PA:10', 'now PA:10'])
+    await s.clock.pass(3 * TRY_MS)
+    s.refuse(false)
+    await s.clock.pass(TRY_MS)
+    expect(s.streaming()).toBe(true)
+    // A refusal for the limit is not a stream that failed: the page never fell back to the long-poll.
+    expect(s.calls.filter((c) => c.startsWith('held'))).toEqual([])
+    expect(s.states()).toEqual(['connecting', 'live'])
+    s.f.stop()
+  })
+
+  it('an open stream refused its next read by another page’s asks too, and says nothing failed', async () => {
+    const s = openServer()
+    void s.f.run()
+    await s.clock.pass(ASK_MS)
+    s.displace()
+    s.commit()
+    await s.clock.pass(0)
+    expect(s.got).toEqual([11])
+    expect(s.calls).toEqual(['now PA:10', 'open PA:10', 'now PA:10'])
+    expect(s.states()).toEqual(['connecting', 'live'])
+    s.f.stop()
   })
 })

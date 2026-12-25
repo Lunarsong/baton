@@ -1,0 +1,75 @@
+// What the feeds' tests pass in for the time and for whether the page can be
+// seen: a clock moved by hand, whose sleeps end as it passes them, and a page
+// hidden and shown by hand.
+import { ApiError } from '../api/client'
+import type { Sight, Sleep } from './heldReads'
+
+export class FeedClock {
+  private at = 1_000_000
+  private sleepers: { until: number; end: () => void }[] = []
+
+  now = (): number => this.at
+
+  sleep: Sleep = (ms, signal) =>
+    new Promise((resolve) => {
+      if (signal.aborted) return resolve()
+      const s = {
+        until: this.at + ms,
+        end: () => {
+          this.sleepers = this.sleepers.filter((x) => x !== s)
+          resolve()
+        },
+      }
+      this.sleepers.push(s)
+      signal.addEventListener('abort', s.end, { once: true })
+    })
+
+  /** Moves the clock on, ending each sleep at its own time, and lets what follows from each run. */
+  async pass(ms: number): Promise<void> {
+    const to = this.at + ms
+    await settle()
+    for (;;) {
+      const next = this.sleepers.filter((s) => s.until <= to).sort((a, b) => a.until - b.until)[0]
+      if (!next) break
+      this.at = Math.max(this.at, next.until)
+      next.end()
+      await settle()
+    }
+    this.at = to
+  }
+}
+
+/** Lets everything already resolved run. */
+export async function settle(): Promise<void> {
+  for (let i = 0; i < 3; i++) await new Promise((r) => setTimeout(r, 0))
+}
+
+/** A page hidden and shown by hand. */
+export class HandSight implements Sight {
+  private handlers = new Set<() => void>()
+  private out: boolean
+  constructor(hidden = false) {
+    this.out = hidden
+  }
+  hidden = (): boolean => this.out
+  onChange = (h: () => void): (() => void) => {
+    this.handlers.add(h)
+    return () => {
+      this.handlers.delete(h)
+    }
+  }
+  private to(hidden: boolean) {
+    this.out = hidden
+    for (const h of [...this.handlers]) h()
+  }
+  hide(): void {
+    this.to(true)
+  }
+  show(): void {
+    this.to(false)
+  }
+}
+
+/** The server's refusal of a fifth held read, or of any request past the sign-in's allowance. */
+export const limited = (): ApiError =>
+  new ApiError({ type: 'about:blank', title: 'Rate limited', status: 429, code: 'rate_limited', detail: 'This credential already holds 4 open long-polls; at most 4 are open at once.', fix: '', retryable: true, retry_after_ms: 25_000 })

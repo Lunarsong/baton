@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { FeedEvent, FeedPage } from '../api/types'
 import { Feed, stopOnPageHide, watchNetwork, type FeedStatus } from './feed'
+import { FeedClock, HandSight, limited } from './feedClock.test-util'
+import { ASK_MS, TRY_MS, UNSEEN_MS } from './heldReads'
 
 function ev(seq: number): FeedEvent {
   return { seq, at: seq * 1000, type: 'ticket.updated', object_type: 'ticket', object: `t_${seq}`, actor: { handle: 'impl-1', kind: 'agent' } }
@@ -182,5 +184,189 @@ describe('watchNetwork (ui_feed_offline, audit F38)', () => {
     await done
     expect(got).toEqual([6])
     unwatch()
+  })
+})
+
+/** A server that holds a waiting read until an event comes, on a clock and a page moved by hand. */
+function heldServer(o: { hidden?: boolean; answered?: boolean } = {}) {
+  const clock = new FeedClock()
+  const sight = new HandSight(o.hidden)
+  const reads: string[] = []
+  const got: number[] = []
+  const marks: FeedStatus[] = []
+  let events: FeedEvent[] = []
+  let head = 10
+  let open = 0
+  let news = () => {}
+  /** What the next reads throw, held ones and those answered at once. */
+  const refuse: { held?: Error; now?: Error } = {}
+  const f = new Feed({
+    after: head,
+    answered: o.answered ? clock.now() : undefined,
+    now: clock.now,
+    sleep: clock.sleep,
+    sight,
+    onEvents: (es) => got.push(...es.map((e) => e.seq)),
+    onStatus: (s) => marks.push(s),
+    read: async (after, signal, wait) => {
+      reads.push(`${wait ? 'held' : 'now'} ${after}`)
+      const no = wait ? refuse.held : refuse.now
+      if (no) throw no
+      if (wait && head <= after) {
+        open++
+        try {
+          await new Promise<void>((resolve, reject) => {
+            news = resolve
+            signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')), { once: true })
+          })
+        } finally {
+          open--
+        }
+      }
+      return page(events.filter((e) => e.seq > after), head)
+    },
+  })
+  return {
+    clock,
+    sight,
+    reads,
+    got,
+    marks,
+    refuse,
+    f,
+    states: () => marks.map((m) => m.state),
+    open: () => open,
+    commit: () => {
+      events = [...events, ev(++head)]
+      news()
+    },
+  }
+}
+
+describe('Feed out of sight (BAT-279)', () => {
+  it('gives its held read up once hidden for a while, reads nothing meanwhile, and reads on from its cursor at once when looked at again', async () => {
+    const s = heldServer()
+    void s.f.run()
+    await s.clock.pass(0)
+    expect(s.open()).toBe(1)
+    s.sight.hide()
+    await s.clock.pass(UNSEEN_MS)
+    expect(s.open()).toBe(0)
+    s.commit()
+    await s.clock.pass(10 * 60_000)
+    expect(s.reads).toEqual(['now 10', 'held 10'])
+    expect(s.got).toEqual([])
+
+    s.sight.show()
+    await s.clock.pass(0)
+    expect(s.reads).toEqual(['now 10', 'held 10', 'now 10', 'held 11'])
+    expect(s.got).toEqual([11])
+    // Nothing failed, so the mark never said so.
+    expect([...new Set(s.states())]).toEqual(['connecting', 'live'])
+    expect(s.marks.at(-1)?.asOf).toBe(s.clock.now())
+    s.f.stop()
+  })
+
+  it('a flip to another tab and back costs nothing: the held read stays', async () => {
+    const s = heldServer()
+    void s.f.run()
+    await s.clock.pass(0)
+    for (let i = 0; i < 3; i++) {
+      s.sight.hide()
+      await s.clock.pass(UNSEEN_MS - 1)
+      s.sight.show()
+      await s.clock.pass(1)
+    }
+    await s.clock.pass(60_000)
+    expect(s.reads).toEqual(['now 10', 'held 10'])
+    expect(s.open()).toBe(1)
+    s.f.stop()
+  })
+
+  it('opened out of sight, it reads once and holds nothing until it is looked at', async () => {
+    const s = heldServer({ hidden: true })
+    void s.f.run()
+    await s.clock.pass(60_000)
+    expect(s.reads).toEqual(['now 10'])
+    expect(s.states()).toEqual(['connecting', 'live'])
+    s.sight.show()
+    await s.clock.pass(0)
+    expect(s.reads).toEqual(['now 10', 'now 10', 'held 10'])
+    s.f.stop()
+  })
+
+  it('looked at again while it waits after a failure, it reads at once', async () => {
+    const s = heldServer()
+    s.refuse.now = new Error('connection reset')
+    void s.f.run()
+    await s.clock.pass(0)
+    expect(s.states()).toEqual(['connecting', 'reconnecting'])
+    s.refuse.now = undefined
+    s.sight.hide()
+    s.sight.show()
+    await s.clock.pass(0)
+    expect(s.states().at(-1)).toBe('live')
+    s.f.stop()
+  })
+
+  it('the network gone and back while nobody looked is not said, as nothing failed', async () => {
+    const s = heldServer()
+    void s.f.run()
+    await s.clock.pass(0)
+    s.sight.hide()
+    await s.clock.pass(UNSEEN_MS)
+    s.f.offline()
+    await s.clock.pass(60_000)
+    s.f.online()
+    s.sight.show()
+    await s.clock.pass(0)
+    expect([...new Set(s.states())]).toEqual(['connecting', 'live'])
+    s.f.stop()
+  })
+
+  it('stopped while out of sight, it ends', async () => {
+    const s = heldServer()
+    const run = s.f.run()
+    await s.clock.pass(0)
+    s.sight.hide()
+    await s.clock.pass(UNSEEN_MS)
+    s.f.stop()
+    await run
+    s.sight.show()
+    await s.clock.pass(60_000)
+    expect(s.reads).toHaveLength(2)
+  })
+})
+
+describe('Feed refused a held read for the limit (BAT-279)', () => {
+  it('reads every few seconds without waiting, live as of its last answer, and tries for a held read again now and then', async () => {
+    const s = heldServer({ answered: true })
+    s.refuse.held = limited()
+    void s.f.run()
+    await s.clock.pass(ASK_MS)
+    s.commit()
+    await s.clock.pass(ASK_MS)
+    expect(s.got).toEqual([11])
+    expect(s.reads).toEqual(['held 10', 'now 10', 'now 10'])
+    expect(s.marks.at(-1)).toEqual({ state: 'live', asOf: s.clock.now() })
+    // A place is free: it is taken at the next try, and kept.
+    s.refuse.held = undefined
+    await s.clock.pass(TRY_MS)
+    expect(s.reads.filter((r) => r.startsWith('held'))).toEqual(['held 10', 'held 11'])
+    expect(s.open()).toBe(1)
+    const settled = s.reads.length
+    await s.clock.pass(60_000)
+    expect(s.reads).toHaveLength(settled)
+    expect([...new Set(s.states())]).toEqual(['live'])
+    s.f.stop()
+  })
+
+  it('a read that asks for nothing to be held, refused, is a failure and says so', async () => {
+    const s = heldServer({ answered: true })
+    s.refuse.held = s.refuse.now = limited()
+    void s.f.run()
+    await s.clock.pass(ASK_MS)
+    expect(s.states()).toEqual(['live', 'reconnecting'])
+    s.f.stop()
   })
 })
