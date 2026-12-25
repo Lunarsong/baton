@@ -118,9 +118,10 @@ function cardLink(key: string): HTMLElement | null {
   return document.querySelector<HTMLElement>(`[data-card-link="${CSS.escape(key)}"]`)
 }
 
-/** The cards drawn in a card's column, or its lane's cell of it: those after it, then those before it, the nearest first. */
+/** The cards drawn in a card's column, or its lane's cell of it (the focused one's, when it is in several): those after it, then those before it, the nearest first. */
 function cardsBeside(key: string): string[] {
-  const column = cardLink(key)?.closest('[data-testid="column"]')
+  const own = document.activeElement?.closest<HTMLElement>(`[data-key="${CSS.escape(key)}"]`) ?? cardLink(key)
+  const column = own?.closest('[data-testid="column"]')
   const keys = [...(column?.querySelectorAll<HTMLElement>('[data-card-link]') ?? [])].map((l) => l.dataset.cardLink!)
   const at = keys.indexOf(key)
   return at < 0 ? [] : [...keys.slice(at + 1), ...keys.slice(0, at).reverse()]
@@ -192,7 +193,7 @@ export function BoardPage() {
   // The card a move just placed, and the column it went to: focus follows
   // it in the commit that draws it there (BAT-23).
   const focusAfterMove = useRef<{ key: string; to: string } | undefined>(undefined)
-  // The card last focused and the cards beside it, for a move to where no card is drawn (BAT-270).
+  // The card last focused, or whose Move button was pressed, and the cards beside it, for a move to where no card is drawn (BAT-270).
   const beside = useRef<{ key: string; keys: string[] } | undefined>(undefined)
   const latest = useRef<Board | undefined>(undefined)
   const draggingRef = useRef(false)
@@ -443,7 +444,9 @@ export function BoardPage() {
   const onMoveButton = useCallback(
     (key: string) => {
       const t = subject(key)
-      if (t) moveRef.current.pick(t)
+      if (!t) return
+      beside.current = { key, keys: cardsBeside(key) }
+      moveRef.current.pick(t)
     },
     [subject],
   )

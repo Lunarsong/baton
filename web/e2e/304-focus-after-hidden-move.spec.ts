@@ -4,13 +4,15 @@
 // none left, on what says where it went.
 import type { Page } from '@playwright/test'
 import { boardReady, column, expect, test } from './support/fixtures'
-import { goalTicket } from './support/needs'
+import { want } from './support/api'
+import { goalTicket, version } from './support/needs'
+import { key } from './support/ticket'
 
 const focused = (page: Page) => page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset?.cardLink ?? document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent ?? null)
 
-/** Moves the focused card to its picker's button of this name, with the keyboard alone. */
-async function moveFocused(page: Page, key: string, to: RegExp): Promise<void> {
-  await page.keyboard.press('m')
+/** Moves the focused card, or the one whose Move button has the focus, to its picker's button of this name, with the keyboard alone. */
+async function moveFocused(page: Page, key: string, to: RegExp, open = 'm'): Promise<void> {
+  await page.keyboard.press(open)
   const picker = page.getByRole('dialog', { name: `Move ${key}` })
   await expect(picker.getByRole('button', { name: /Move to Ready/ })).toBeFocused()
   const target = picker.getByRole('button', { name: to })
@@ -40,6 +42,36 @@ test.describe('@desktop', () => {
       keys = keys.filter((k) => k !== key)
       at = keys.length - 1
     }
+  })
+
+  test('a card in two lanes, moved from the second: the next card of that lane', async ({ leadPage: page, lead }) => {
+    const both = await goalTicket(lead.web, 'In two lanes')
+    const next = await goalTicket(lead.web, 'In the second alone')
+    for (const [t, labels] of [[both, ['checkout', 'docs']], [next, ['docs']]] as const)
+      want(await lead.web.call('PATCH', `/v1/tickets/${t}`, { expected_version: await version(lead.web, t), labels, idempotency_key: key('labels') }), 200, 'ticket.update labels')
+    await page.addInitScript(() => localStorage.setItem('baton.hidden-columns:PA', JSON.stringify(['ready'])))
+    await page.goto('/w/PA/board')
+    await boardReady(page)
+    await page.getByRole('combobox', { name: 'Lanes' }).selectOption('label')
+    const copies = page.locator(`[data-card-link="${both}"]`)
+    await expect(copies).toHaveCount(2)
+    await copies.nth(1).focus()
+    await moveFocused(page, both, /Move to Ready/)
+    await expect(copies).toHaveCount(0)
+    await expect.poll(() => focused(page)).toBe(next)
+  })
+
+  test('on a phone’s width, by a card’s Move button, though another card had the focus last: the next card', async ({ leadPage: page, lead }) => {
+    for (let i = 0; i < 3; i++) await goalTicket(lead.web, `By its button ${i + 1}`)
+    await page.setViewportSize({ width: 390, height: 800 })
+    await page.goto('/w/PA/board')
+    await boardReady(page)
+    const keys = await page.locator('[data-card-link]').evaluateAll((ls) => ls.map((l) => (l as HTMLElement).dataset.cardLink!))
+    await page.locator(`[data-card-link="${keys[0]}"]`).focus()
+    await page.getByRole('button', { name: `Move ${keys[1]}`, exact: true }).focus()
+    await moveFocused(page, keys[1], /Move to Ready/, 'Enter')
+    await expect(page.locator(`[data-card-link="${keys[1]}"]`)).toHaveCount(0)
+    await expect.poll(() => focused(page)).toBe(keys[2])
   })
 
   test('on a phone’s width, which shows one state at a time: the next card, then the state’s tab', async ({ leadPage: page, lead }) => {
