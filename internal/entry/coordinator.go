@@ -2,6 +2,7 @@ package entry
 
 import (
 	"context"
+	"slices"
 
 	"baton/internal/api"
 	"baton/internal/core"
@@ -23,34 +24,24 @@ var guardCoordQuestions = guard.Declare("coord_questions",
 // never one it asked. A workspace naming no coordinator adds
 // none.
 func CoordinatorOwed(ctx context.Context, q store.Queryer, a *core.Actor, ws []int64) ([]api.OwedRow, error) {
-	var out []api.OwedRow
 	if a == nil || a.Kind != core.KindAgent {
-		return out, nil
+		return nil, nil
 	}
+	var there []int64
 	for _, w := range ws {
 		cfg, err := loadConfig(ctx, q, w)
 		if err != nil {
 			return nil, err
 		}
-		if !answersForPeople(a, w, cfg) {
-			continue
-		}
-		list, err := openQuestions(ctx, q, w, nil)
-		if err != nil {
-			return nil, err
-		}
-		for _, x := range list {
-			if !forPeople(x, a) {
-				continue
-			}
-			r, err := questionRow(ctx, q, w, x)
-			if err != nil {
-				return nil, err
-			}
-			out = append(out, r)
+		if answersForPeople(a, w, cfg) {
+			there = append(there, w)
 		}
 	}
-	return out, nil
+	list, err := openIn(ctx, q, there, nil)
+	if err != nil {
+		return nil, err
+	}
+	return questionRows(ctx, q, slices.DeleteFunc(list, func(x openQuestion) bool { return !forPeople(x, a) }))
 }
 
 // AnswersForPeople says actor a answers workspace ws's questions to

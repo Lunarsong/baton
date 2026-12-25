@@ -1,6 +1,7 @@
 package needs
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"strconv"
@@ -1064,11 +1065,7 @@ func foldStale(all []api.CheckRow) []api.CheckRow {
 
 // sortChecks orders Check and FYI rows oldest first, then by id.
 func sortChecks(rows []api.CheckRow) {
-	for i := 1; i < len(rows); i++ {
-		for j := i; j > 0 && afterCheck(rows[j-1], api.CheckCursor{At: rows[j].At, ID: rows[j].ID}); j-- {
-			rows[j-1], rows[j] = rows[j], rows[j-1]
-		}
-	}
+	slices.SortStableFunc(rows, func(a, b api.CheckRow) int { return cmp.Or(cmp.Compare(a.At, b.At), cmp.Compare(a.ID, b.ID)) })
 }
 
 // eventOf reads an event row's id, e<workspace>.<seq>.

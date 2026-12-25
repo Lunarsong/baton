@@ -1,6 +1,7 @@
 package needs_test
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -582,13 +583,22 @@ func (s *soak) scan() {
 			if err := needspkg.ActsTwice(ctx, pr, lead, since+days); err != nil {
 				t.Fatal(err)
 			}
-			reads := 0
+			// PA's events of the acts' types, and every workspace's answers.
+			events, answers := 0, 0
+			var got []int64
 			for i, stmt := range pr.stmts {
-				if !strings.Contains(stmt, "FROM entry n") || pr.args[i][0] != s.WS(apitest.PA) {
+				switch {
+				case strings.Contains(stmt, "FROM entry n"):
+					answers++
+				case strings.Contains(stmt, "e.payload LIKE ?") && pr.args[i][0] == s.WS(apitest.PA):
+					events++
+				default:
 					continue
 				}
-				reads++
-				got := seqs("SELECT seq FROM ("+stmt+") acts ORDER BY seq DESC", pr.args[i]...)
+				got = append(got, seqs("SELECT seq FROM ("+stmt+") acts WHERE workspace_id = ? ORDER BY seq DESC", append(slices.Clone(pr.args[i]), s.WS(apitest.PA))...)...)
+			}
+			if events == 1 && answers == 1 {
+				slices.SortFunc(got, func(a, b int64) int { return cmp.Compare(b, a) })
 				// Each kind of act, but the waits an act satisfied on its
 				// way and the version an approved edit saved, which are no
 				// act of their own.
@@ -599,8 +609,8 @@ func (s *soak) scan() {
 					t.Errorf("the acts since %d are read from the events %v; marked since then: %v", since, got, want)
 				}
 			}
-			if reads != 1 {
-				t.Errorf("needs.get reads PA's acts %d times, want once for Check and Finished both", reads)
+			if events != 1 || answers != 1 {
+				t.Errorf("needs.get reads PA's acts %d times and the answers %d, want once for Check and Finished both", events, answers)
 			}
 		}
 	}

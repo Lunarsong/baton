@@ -419,18 +419,20 @@ func OpenOn(ctx context.Context, q store.Queryer, ws int64, kind, target string)
 	return openOn(ctx, q, ws, kind, target, nil)
 }
 
-// OpenOnTargets lists the open waits of kind on any of targets, by ticket
-// number.
+// OpenOnTargets lists the open waits of kind on any of targets, each
+// target's by ticket number, as OpenOn has them.
 func OpenOnTargets(ctx context.Context, q store.Queryer, ws int64, kind string, targets []string) ([]Wait, error) {
-	if len(targets) == 0 {
-		return nil, nil
-	}
-	args := []any{ws, kind}
-	for _, t := range targets {
-		args = append(args, t)
-	}
-	return list(ctx, q, "SELECT "+columns+from+" WHERE w.workspace_id = ? AND w.kind = ? AND w.state = 'open' AND w.target IN ("+
-		placeholders(len(targets))+") ORDER BY t.number, w.created_seq", args...)
+	var out []Wait
+	// + for the reason openOn gives.
+	err := store.EachIn(ctx, q, "SELECT "+columns+from+` WHERE w.workspace_id = ? AND w.kind = ? AND w.state = 'open' AND w.target IN (?...)
+		ORDER BY +t.number, w.created_seq`, []any{ws, kind}, targets, func(rows *sql.Rows) error {
+		w, err := scan(rows)
+		if err == nil {
+			out = append(out, *w)
+		}
+		return err
+	})
+	return out, err
 }
 
 // OfTicket lists a ticket's waits of kind, open or closed, oldest first.

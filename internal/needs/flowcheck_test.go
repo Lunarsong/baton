@@ -15,8 +15,8 @@ import (
 
 // TestFlowChecks (BAT-D50 B): an agent's note on a ticket it has not
 // claimed, in backlog, is kept with working_unheld, which tells it to claim
-// the ticket if it is working on it; a note that mentions someone passes
-// quietly. The flag is the agent's own (its Check), never its person's.
+// the ticket if it is working on it, as its edit of such a ticket's summary
+// is; a note that mentions someone passes quietly. The flag is the agent's own (its Check), never its person's.
 // An agent's note saying the work is done on a ticket in progress is kept
 // with done_unmoved and moves nothing; bare "live" is no done word. Its
 // person gets no Check row while behind_check_after_h.said_done is unset,
@@ -64,6 +64,12 @@ func TestFlowChecks(t *testing.T) {
 		mine := checks(w.impl)
 		if len(mine) != 1 || mine[0].Code != api.BehindUnheld {
 			t.Fatalf("the agent's own Check: %+v, want its working_unheld row", mine)
+		}
+		edited := w.ticket(apitest.PA, "Refund rows")
+		w.Clock.Advance(time.Hour + time.Minute)
+		w.impl.Call("summary.update", apitest.P{"key": edited}, body{"expected_version": 1, "status": "Rounding traced to the refund rows."}).WantSuccess(t)
+		if mine = checks(w.impl); len(mine) != 2 || mine[1].Ticket != edited || mine[1].Code != api.BehindUnheld {
+			t.Fatalf("after its summary edit on a backlog ticket it has not claimed, the agent's Check: %+v, want a second working_unheld row", mine)
 		}
 
 		done := w.ticket(apitest.PA, "Refunds total negative")

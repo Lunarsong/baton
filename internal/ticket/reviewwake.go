@@ -70,7 +70,8 @@ func addressReview(c *core.Cmd, sp *space, typ, id, state string, seq int64) err
 	if err := rows.Err(); err != nil {
 		return err
 	}
-	rv := &reviewed{ws: c.WS, now: c.Now, cfg: cfg, id: id, state: state, roles: roles, able: &ableAgents{}}
+	rv := &reviewed{ws: c.WS, now: c.Now, cfg: cfg, id: id, state: state, roles: roles, able: &ableAgents{}, facts: &reviewFacts{ws: c.WS}}
+	rv.facts.add(id, cfg)
 	var parties []string
 	for _, p := range members {
 		owes, _, err := rv.waitsOn(c.Ctx, c.Q, p)
