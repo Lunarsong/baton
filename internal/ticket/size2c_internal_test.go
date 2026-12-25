@@ -190,6 +190,16 @@ func TestCardTitleAtWriteLimits(t *testing.T) {
 	if with, five := encodedLen(&[]string{api.FlagStale, api.FlagUnheld, api.FlagHandedOff}), encodedLen(&r.ClaimFlags); with >= five {
 		t.Errorf("stale, unheld and handed_off are %d bytes, the five flags %d", with, five)
 	}
+	// quiet goes only on a card nobody holds: at its longest it is shorter
+	// than the holder's line it stands in for.
+	if q, h := encodedLen(&api.QuietTicket{Since: 1791715443733, Until: 1791715443733, BackTo: h40, Actor: h40, SessionEnded: true}),
+		encodedLen(&api.CardHolder{Actor: h40, HostLabel: h40, Responsible: h40, ExpiresAt: 1791715443733, LeaseS: 7200, NotRenewing: true}); q >= h {
+		t.Errorf("a card's quiet part is %d bytes, its holder's line %d", q, h)
+	}
+	if q, h := encodedLen(&api.QuietTicket{Since: 1791715443733, Until: 1791715443733, Actor: h40, SessionEnded: true, Asks: h40}),
+		encodedLen(&api.CardHolder{Actor: h40, HostLabel: h40, Responsible: h40, ExpiresAt: 1791715443733, LeaseS: 7200, NotRenewing: true}); q >= h {
+		t.Errorf("the quiet part of a card that stays is %d bytes, its holder's line %d", q, h)
+	}
 	if n := encodedLen(&r); n > CardBudget || len(r.Title) < 61 || r.Holder == nil || r.Holder.Responsible != "" || len(r.ClaimFlags) != 5 || len(r.Arc) != 29 || !r.Paused {
 		t.Fatalf("a card with its claim and arc members at the write limits is %d bytes with %d title characters (holder %v, flags %v, arc %q, paused %v); want at most %d and at least 61, the members kept",
 			n, len(r.Title), r.Holder, r.ClaimFlags, r.Arc, r.Paused, CardBudget)

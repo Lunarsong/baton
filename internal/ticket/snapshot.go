@@ -156,7 +156,7 @@ func snapshotAt(ctx context.Context, q store.Queryer, ws, now int64, key string,
 		return nil, err
 	}
 	r := l.r
-	claims, err := snapshotClaims(ctx, q, ws, now, r.ID)
+	claims, err := snapshotClaims(ctx, q, ws, now, &l.sp.Config, r)
 	if err != nil {
 		return nil, err
 	}

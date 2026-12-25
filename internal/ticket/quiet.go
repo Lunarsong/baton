@@ -34,6 +34,10 @@ var (
 		"an agent is not told that its ticket is quiet, or that it lost it: no row, no line and no command to take it again (BAT-239)")
 	guardLostHeld = guard.Declare("lost_held",
 		"an agent whose lost ticket another holds is not told who has it")
+	guardStrandedOld = guard.Declare("stranded_old",
+		"a person is asked at once to look at every ticket whose claim ran out and that stayed, though its quiet hours ended weeks ago, before the server knew them")
+	guardQuietAsks = guard.Declare("quiet_asks",
+		"a quiet ticket that stays says that a person is asked to look at it, though it is a person's own, was stopped for no change or was moved since, and nobody is")
 )
 
 // Quiet is a ticket nobody has held since its last claim died.
@@ -42,12 +46,17 @@ type Quiet struct {
 	Ticket, Type, State              string
 	Number, TicketVersion, EnteredAt int64
 	Claim, Session, Actor            string
-	Human                            bool
+	// Handle is Actor's, Answers the handle of the person who answers for
+	// it, "" for a person's own claim.
+	Handle, Answers string
+	Human           bool
 	// Lapsed says that its claim ran out, at Ended; else it ended with its
 	// session. TTLS is the claim's length, in seconds.
 	Lapsed bool
 	Ended  int64
 	TTLS   int64
+	// stop is the idle limit its claim's renewals stopped at, "" for none.
+	stop string
 	// Closed is when the last wait on the ticket closed, 0 for none.
 	Closed int64
 	// role is an agent's acting role under the claim, labels a person's
@@ -102,6 +111,39 @@ func (q *Quiet) Stays(cfg *workflow.Config, now int64) (bool, error) {
 	return now >= due, err
 }
 
+// askedFor is how long after the hours of a lapse's ticket end a person is
+// asked to look at it. One that lapsed before the server knew the hours is
+// older: its card says stranded, and nobody is asked, or a workspace's
+// person would have a row for each at the first read after an upgrade.
+const askedFor = 24 * 3600 * 1000
+
+// Old says that a lapse's ticket stayed past askedFor.
+func (q *Quiet) Old(cfg *workflow.Config, now int64) bool {
+	return q.Lapsed && now >= q.Due(cfg)+askedFor && !guardStrandedOld.Off()
+}
+
+// noChangeStop is a claim's idle_stop after 8 hours with no change on its
+// ticket (claim.StopNoChange): its person's Check says that it was stopped,
+// and no more.
+const noChangeStop = "no_change"
+
+// view is what the pages say of q at now, nil once its hours are over.
+func (q *Quiet) view(cfg *workflow.Config, now int64) (*api.QuietTicket, error) {
+	due := q.Due(cfg)
+	if now >= due {
+		return nil, nil
+	}
+	back, err := q.BackTo(cfg)
+	if err != nil {
+		return nil, err
+	}
+	v := &api.QuietTicket{Since: q.Since, Until: due, BackTo: back, Actor: q.Handle, SessionEnded: !q.Lapsed}
+	if asks := !q.Human && (!q.Lapsed || q.EnteredAt <= q.Ended && q.stop != noChangeStop); back == "" && (asks || guardQuietAsks.Off()) {
+		v.Asks = q.Answers
+	}
+	return v, nil
+}
+
 // roles are the roles q's holder moves with: an agent the one it acted in,
 // a person all its labels.
 func (q *Quiet) roles() ([]string, error) {
@@ -154,7 +196,9 @@ func OwnMoveInto(cfg *workflow.Config, typ, state, cat string, roles func() ([]s
 // active counts once it is dead, which the reaper records so.
 func quietSQL(also, more string) string {
 	return `SELECT c.workspace_id, t.id, t.type, t.state, t.number, t.version, t.state_entered_at, c.id, c.session_id, c.actor_id, c.human, c.state,
-		c.expires_at, COALESCE(c.ended_at, 0), COALESCE(s.ended_at, 0), s.expires_at, c.ttl_s, COALESCE(c.acting_role, ''),
+		c.expires_at, COALESCE(c.ended_at, 0), COALESCE(s.ended_at, 0), s.expires_at, c.ttl_s, COALESCE(c.acting_role, ''), COALESCE(c.idle_stop, ''),
+		COALESCE((SELECT a.handle FROM actor a WHERE a.id = c.actor_id), ''),
+		COALESCE((SELECT h.handle FROM connection cn JOIN actor h ON h.id = cn.responsible_human WHERE cn.id = c.connection_id), ''),
 		CASE WHEN c.human THEN COALESCE((SELECT m.role_labels FROM membership m WHERE m.workspace_id = c.workspace_id AND m.actor_id = c.actor_id), '') ELSE '' END,
 		COALESCE((SELECT MAX(n.created_at) FROM entry n WHERE n.workspace_id = c.workspace_id AND n.ticket_id = c.ticket_id AND n.author_id = c.actor_id), 0),
 		COALESCE((SELECT MAX(i.updated_at) FROM item i WHERE i.workspace_id = c.workspace_id AND i.ticket_id = c.ticket_id AND i.updated_by = c.actor_id), 0),
@@ -177,7 +221,7 @@ func scanQuiet(rows *sql.Rows, now int64, also any) (*Quiet, error) {
 	var state string
 	var expires, ended, sessionEnded, sessionExpires, wrote, ticked int64
 	if err := rows.Scan(&q.WS, &q.Ticket, &q.Type, &q.State, &q.Number, &q.TicketVersion, &q.EnteredAt, &q.Claim, &q.Session, &q.Actor, &q.Human, &state,
-		&expires, &ended, &sessionEnded, &sessionExpires, &q.TTLS, &q.role, &q.labels, &wrote, &ticked, &q.Closed, also); err != nil {
+		&expires, &ended, &sessionEnded, &sessionExpires, &q.TTLS, &q.role, &q.stop, &q.Handle, &q.Answers, &q.labels, &wrote, &ticked, &q.Closed, also); err != nil {
 		return nil, err
 	}
 	q.Lapsed = state == "expired"
@@ -333,7 +377,7 @@ func Lost(ctx context.Context, q store.Queryer, actorID string, workspaces []int
 				return nil, err
 			}
 			if l.Asked && !guardLostStays.Off() {
-				l.BackTo = ""
+				l.BackTo, l.Old = "", x.Old(&sp.Config, now)
 			}
 		case cat == workflow.CategoryReady && backs[i].MovedTo == x.State:
 			l.ReturnedAt, l.Version, l.Since = x.EnteredAt, x.TicketVersion, backs[i].QuietSince

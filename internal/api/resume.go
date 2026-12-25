@@ -96,6 +96,7 @@ type SnapshotTicket struct {
 type SnapshotClaim struct {
 	Active            *ClaimBrief     `json:"active" doc:"The live claim, or null"`
 	Last              *ClaimBrief     `json:"last" doc:"The last ended claim, or null"`
+	Quiet             *QuietTicket    `json:"quiet,omitempty" doc:"While the ticket is quiet: nobody has held it since its last claim ran out or ended with its session, and what happens next"`
 	Progress          []ClaimProgress `json:"progress,omitempty" doc:"The 3 newest progress notes across both claims, newest first"`
 	ProgressCount     int             `json:"progress_count,omitempty" doc:"How many progress notes the live and the last claim reported in all"`
 	ClaimsCount       int             `json:"claims_count,omitempty" doc:"How many claims the ticket has had, the live one among them"`

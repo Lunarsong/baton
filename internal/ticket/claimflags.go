@@ -38,13 +38,13 @@ var guardQuietFlag = guard.Declare("claim_flag_quiet",
 	"a ticket whose claim ran out, or ended with its session, reads stranded at once, and its person's stale row comes, while it is only quiet (BAT-238)")
 
 // claimFlags is a ticket's claim flags, when its idle and stale flags
-// began, since when it is quiet and until when it waits, and when it last
+// began, what its quiet flag means for it, and when it last
 // changed substantively.
 type claimFlags struct {
-	Flags                  []string
-	IdleSince, StaleSince  int64
-	QuietSince, QuietUntil int64
-	Changed                int64
+	Flags                 []string
+	IdleSince, StaleSince int64
+	Quiet                 *api.QuietTicket
+	Changed               int64
 }
 
 func (f *claimFlags) has(flag string) bool {
@@ -62,7 +62,7 @@ func (f *claimFlags) has(flag string) bool {
 //     stranded in its place when its last claim expired or was revoked (or
 //     is dead, which the reaper records so) with no hand-off since it began;
 //     quiet in stranded's place for the workspace's quiet hours (QuietOf),
-//     with since when and, for a lapse, when it goes back to ready;
+//     with since when and what happens when they end;
 //   - idle: an agent holds it, stopped at an idle limit or quiet for half
 //     of it, as claim's holder health judges it;
 //   - parked: no live claim, an open wait, and its last claim released
@@ -160,20 +160,15 @@ func readClaimFlags(ctx context.Context, q store.Queryer, ws int64, cfg *workflo
 		return nil, err
 	}
 	for id, x := range quiet {
-		due := x.Due(cfg)
-		if now >= due {
-			continue
-		}
-		f := out[id]
-		f.Flags[slices.Index(f.Flags, FlagStranded)] = FlagQuiet
-		f.QuietSince = x.Since
-		back, err := x.BackTo(cfg)
+		v, err := x.view(cfg, now)
 		if err != nil {
 			return nil, err
 		}
-		if back != "" {
-			f.QuietUntil = due
+		if v == nil {
+			continue
 		}
+		f := out[id]
+		f.Flags[slices.Index(f.Flags, FlagStranded)], f.Quiet = FlagQuiet, v
 	}
 	return out, nil
 }
@@ -237,6 +232,5 @@ func setCardFlags(k *api.Card, f *claimFlags) {
 	if f == nil {
 		return
 	}
-	k.ClaimFlags, k.IdleSince, k.StaleSince = f.Flags, f.IdleSince, f.StaleSince
-	k.QuietSince, k.QuietUntil = f.QuietSince, f.QuietUntil
+	k.ClaimFlags, k.IdleSince, k.StaleSince, k.Quiet = f.Flags, f.IdleSince, f.StaleSince, f.Quiet
 }

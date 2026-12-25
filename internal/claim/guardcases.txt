@@ -187,3 +187,9 @@ fail sqlite lapse_frees ./internal/claim TestLostStays
 fail postgres lapse_frees ./internal/claim TestLostStays
 fail sqlite quiet_answer ./internal/claim TestQuietAnswer
 fail postgres quiet_answer ./internal/claim TestQuietAnswer
+fail sqlite stranded_old ./internal/claim TestStrandedOld
+fail postgres stranded_old ./internal/claim TestStrandedOld
+fail sqlite quiet_asks ./internal/claim TestQuietView
+fail postgres quiet_asks ./internal/claim TestQuietView
+fail sqlite claim_flag_quiet ./internal/claim TestQuietView
+fail postgres claim_flag_quiet ./internal/claim TestQuietView

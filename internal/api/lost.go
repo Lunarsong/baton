@@ -19,10 +19,11 @@ type LostTicket struct {
 	Since int64
 	// Until is when a quiet ticket's hours end, BackTo the ready state it
 	// goes back to then: "" when it stays, and a person is asked to look at
-	// it. Asked says that they are over, and the ticket stayed.
-	Until  int64
-	BackTo string
-	Asked  bool
+	// it. Asked says that they are over, and the ticket stayed; Old that
+	// nobody is asked to look at it any more.
+	Until      int64
+	BackTo     string
+	Asked, Old bool
 	// ReturnedAt is when it went back to State, its ready state; MoveTo the
 	// state claim.take's move_to takes it on to, "" when its agent has no
 	// such move; Version the ticket's.
@@ -67,6 +68,8 @@ func (l *LostTicket) Words() string {
 	switch {
 	case l.BackTo != "":
 		return w + "goes back to " + l.BackTo + " at " + day(l.Until)
+	case l.Old:
+		return w + "stays in " + l.State
 	case l.Asked:
 		return w + "stays in " + l.State + ", a person is asked to look at it"
 	}

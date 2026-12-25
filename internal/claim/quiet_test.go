@@ -71,8 +71,8 @@ func TestQuietWaits(t *testing.T) {
 		end := w.Clock.NowMs() + 15*60_000
 		tick(20 * time.Minute)
 		card := is("after the claim ran out", left, "in-progress", "quiet")
-		if card.QuietSince != end || card.QuietUntil != end+4*3600_000 {
-			t.Errorf("quiet since %d until %d, want %d and 4 hours on", card.QuietSince, card.QuietUntil, end)
+		if want := (api.QuietTicket{Since: end, Until: end + 4*3600_000, BackTo: "ready", Actor: "impl-1"}); card.Quiet == nil || *card.Quiet != want {
+			t.Errorf("the card is quiet %+v, want %+v", card.Quiet, want)
 		}
 		take(b, other, nil).WantSuccess(t)
 		tick(3 * time.Hour)
@@ -83,8 +83,8 @@ func TestQuietWaits(t *testing.T) {
 		is("a minute before its hours are over", left, "in-progress", "quiet")
 		tick(2 * time.Minute)
 		is("once its hours are over", left, "ready")
-		if c := is("after the agent wrote on it", wrote, "in-progress", "quiet"); c.QuietSince != signed {
-			t.Errorf("quiet since %d, want the agent's note at %d", c.QuietSince, signed)
+		if c := is("after the agent wrote on it", wrote, "in-progress", "quiet"); c.Quiet == nil || c.Quiet.Since != signed {
+			t.Errorf("quiet %+v, want since the agent's note at %d", c.Quiet, signed)
 		}
 		if got, _ := quietCard(t, w, other); got != "in-progress" {
 			t.Errorf("the ticket impl-2 took is in %s, want in-progress", got)
@@ -102,7 +102,7 @@ func TestQuietWaits(t *testing.T) {
 		week := start(5)
 		tick(16 * time.Minute)
 		tick(167 * time.Hour)
-		if got, c := quietCard(t, w, week); got != "in-progress" || c.QuietUntil == 0 {
+		if got, c := quietCard(t, w, week); got != "in-progress" || c.Quiet == nil || c.Quiet.BackTo != "ready" {
 			t.Errorf("within a week's wait: %s, %v", got, c.ClaimFlags)
 		}
 		tick(time.Hour)

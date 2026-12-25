@@ -280,8 +280,8 @@ func TestLostStays(t *testing.T) {
 			if len(got.stream) != 1 || !strings.HasSuffix(got.stream[0], ": "+line) {
 				t.Errorf("%s, the stream: %q", how, got.stream)
 			}
-			if _, card := quietCard(t, w, key); card.QuietSince != end || card.QuietUntil != 0 {
-				t.Errorf("%s: the card is quiet since %d until %d, want %d and no end", how, card.QuietSince, card.QuietUntil, end)
+			if _, card := quietCard(t, w, key); card.Quiet == nil || card.Quiet.Since != end || card.Quiet.BackTo != "" {
+				t.Errorf("%s: the card is quiet %+v, want since %d and no way back", how, card.Quiet, end)
 			}
 			same(t, how+", the person's rows meanwhile", strandedRows(t, w), nil)
 			w.Clock.Advance(4 * time.Hour)

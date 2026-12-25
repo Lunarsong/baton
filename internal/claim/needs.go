@@ -25,8 +25,9 @@ import (
 //     revoked) and the ticket's quiet hours are over, from then, while no
 //     hand-off has been written on the ticket since the claim began,
 //     nobody has claimed it since, and it is in an active state. A claim
-//     that lapsed makes none: its ticket goes back to ready, and its agent
-//     is told (BAT-247, BAT-D121).
+//     that lapsed makes one only when its ticket has no way back to ready,
+//     for a day from the end of those hours; else the ticket goes back,
+//     and its agent alone is told (BAT-247, BAT-D121).
 //   - claim_stopped: an agent's claim stopped at the 8-hour limit
 //     (no_change), at the stop.
 //   - stale: an active ticket assigned to an agent, that nobody holds,
@@ -112,8 +113,9 @@ func (s *checkSpace) forced() ([]api.CheckRow, error) {
 // were held, on tickets still active that nobody holds and that wait on no
 // person, once the ticket's quiet hours are over (BAT-238): a lapse whose
 // ticket goes back to ready is told to its agent alone (BAT-247), one
-// whose ticket stays, with no way back there, to its person too, unless
-// their Check says that it was stopped (stopped).
+// whose ticket stays, with no way back there, to its person too, for a day
+// (ticket.Quiet.Old), unless their Check says that it was stopped
+// (stopped).
 func (s *checkSpace) stranded() ([]api.CheckRow, error) {
 	lapses := EventExpired
 	if guardStrandedLapse.Off() {
@@ -187,7 +189,7 @@ func (s *checkSpace) stranded() ([]api.CheckRow, error) {
 		if err != nil {
 			return nil, err
 		}
-		if r.At = max(r.At, q.Due(s.cfg)); stays {
+		if r.At = max(r.At, q.Due(s.cfg)); stays && !q.Old(s.cfg, s.now) {
 			kept = append(kept, r)
 		}
 	}

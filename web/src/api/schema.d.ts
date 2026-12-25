@@ -4108,7 +4108,7 @@ export interface components {
             /** @description "changed 4 min ago by impl-1 on box-b" */
             changed: components["schemas"]["Changed"];
             /**
-             * @description stale, unheld, quiet, stranded, idle or parked; quiet: its claim ran out or ended with its session, and it waits for a sign of its agent (quiet_since, quiet_until); handed_off beside unheld: handed off and waiting to be picked up, until someone takes it; after a day it is Not moved · handed off too
+             * @description stale, unheld, quiet, stranded, idle or parked; quiet: its claim ran out or ended with its session, and it waits for a sign of its agent (quiet); handed_off beside unheld: handed off and waiting to be picked up, until someone takes it; after a day it is Not moved · handed off too
              * @example [
              *       "stale"
              *     ]
@@ -4150,16 +4150,8 @@ export interface components {
             paused?: boolean;
             /** @example high */
             priority: string;
-            /**
-             * Format: int64
-             * @description With the quiet flag: since when there is no sign of its agent, whose claim ran out or ended with its session
-             */
-            quiet_since?: number;
-            /**
-             * Format: int64
-             * @description With the quiet flag: when it goes back to the ready state, the workspace's timings.quiet_hours after quiet_since; none for a ticket that stays, its claim ended with its session or its workflow with no way back
-             */
-            quiet_until?: number;
+            /** @description With the quiet flag: since when, and what happens next */
+            quiet?: components["schemas"]["QuietTicket"];
             /** @description Confirmed past review_by_other by a person */
             self_reviewed?: boolean;
             /**
@@ -11488,6 +11480,35 @@ export interface components {
             /** @description The member's handle was cut to fit 200 bytes; it is the one the request named */
             truncated?: boolean;
         };
+        QuietTicket: {
+            /**
+             * @description The handle of whoever held it last
+             * @example impl-1
+             */
+            actor: string;
+            /**
+             * @description With no back_to: the person who is asked in Check to look at it then, who answers for its agent; none when nobody is, as for a person's own ticket
+             * @example lead
+             */
+            asks?: string;
+            /**
+             * @description The ready state it goes back to then; none for a ticket that stays, its claim ended with its session or its workflow with no way back
+             * @example ready
+             */
+            back_to?: string;
+            /** @description Its claim ended with its session; else it ran out */
+            session_ended?: boolean;
+            /**
+             * Format: int64
+             * @description Since when there is no sign of whoever held it last: the latest of the claim's end, its holder's own entry or item on the ticket, and the close of its last wait
+             */
+            since: number;
+            /**
+             * Format: int64
+             * @description When its hours end, the workspace's timings.quiet_hours after since
+             */
+            until: number;
+        };
         RaiseChange: {
             /** @enum {string} */
             field: "kind" | "on_deadline";
@@ -12701,6 +12722,8 @@ export interface components {
              * @description How many progress notes the live and the last claim reported in all
              */
             progress_count?: number;
+            /** @description While the ticket is quiet: nobody has held it since its last claim ran out or ended with its session, and what happens next */
+            quiet?: components["schemas"]["QuietTicket"];
             /** @description The newest work pointer a renewal reported, at most 200 bytes */
             work?: components["schemas"]["WorkPointer"];
         };
