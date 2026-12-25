@@ -129,5 +129,14 @@ func TestArcApprovedAndNotClosed(t *testing.T) {
 		if b := got.Current.Flags.Behind; b == nil || !slices.Contains(b.Reasons, api.BehindApproved) || b.By != "impl-1" {
 			t.Fatalf("an arc accepted two hours ago and not closed is flagged %+v; want approved_unmoved by impl-1", b)
 		}
+		var needs api.NeedsGetOut
+		w.impl.CallQuery("needs.get", nil, url.Values{"section": {"check"}}, nil).WantStatus(t, http.StatusOK).JSON(t, &needs)
+		if i := slices.IndexFunc(needs.Sections, func(s api.NeedsSection) bool {
+			return slices.ContainsFunc(s.Checks, func(r api.CheckRow) bool {
+				return r.Ticket == arc && r.Code == api.BehindApproved && r.Move == "move it to done"
+			})
+		}); i < 0 {
+			t.Errorf("its agent's Check has no row of it: %+v", needs.Sections)
+		}
 	})
 }

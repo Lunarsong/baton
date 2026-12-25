@@ -3979,7 +3979,7 @@ export interface components {
         };
         Behind: {
             /**
-             * @description Who made the newest such change, by handle: the agent the notice names (R386)
+             * @description Who made the newest such change, by handle: the agent the notice names (R386); for approved_unmoved, the agent that is to close the ticket
              * @example plan-1
              */
             by?: string;

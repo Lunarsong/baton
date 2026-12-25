@@ -239,7 +239,7 @@ var guardBehindFor = guard.Declare("behind_for",
 	"ticket.list behind=me and the digest's behind part list every ticket marked Not moved, whoever's it is")
 
 // BehindMine lists, by id, the tickets of ws behind for a: those it is
-// assigned, and those it made behind (any reason's change is its own).
+// assigned, and those whose mark, for any reason, names it.
 // This is ticket.list behind=me and the digest's behind part.
 func BehindMine(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Config, a *core.Actor, now int64) ([]string, error) {
 	ids, _, err := behindMine(ctx, q, ws, cfg, a, now)
