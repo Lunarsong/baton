@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { ApiError } from '../api/client'
 import type { FeedEvent, FeedPage } from '../api/types'
 import { Feed, stopOnPageHide, watchNetwork, type FeedStatus } from './feed'
 import { FeedClock, HandSight, limited } from './feedClock.test-util'
-import { ASK_MS, LATE_MS, TRY_MS, UNSEEN_MS } from './heldReads'
+import { ASK_MS, HeldReads, LATE_MS, TRY_MS, UNSEEN_MS } from './heldReads'
 
 function ev(seq: number): FeedEvent {
   return { seq, at: seq * 1000, type: 'ticket.updated', object_type: 'ticket', object: `t_${seq}`, actor: { handle: 'impl-1', kind: 'agent' } }
@@ -376,9 +377,47 @@ describe('Feed out of sight (BAT-279)', () => {
     await s.clock.pass(UNSEEN_MS)
     s.f.stop()
     await run
+    expect(s.sight.followers).toBe(0)
     s.sight.show()
     await s.clock.pass(60_000)
     expect(s.reads).toHaveLength(2)
+  })
+
+  it('failing while nobody looks, it stops reading until it is looked at', async () => {
+    const s = heldServer({ hidden: true })
+    s.refuse.now = new Error('connection reset')
+    void s.f.run()
+    await s.clock.pass(60 * 60_000)
+    expect(s.reads).toEqual(['now 10'])
+    s.refuse.now = undefined
+    s.sight.show()
+    await s.clock.pass(0)
+    expect(s.states()).toEqual(['connecting', 'reconnecting', 'live'])
+    s.f.stop()
+  })
+
+  it('twenty looks and twenty waits leave nothing listening to the page or to the feed', async () => {
+    const s = heldServer()
+    void s.f.run()
+    for (let i = 0; i < 20; i++) {
+      s.sight.hide()
+      await s.clock.pass(UNSEEN_MS)
+      s.sight.show()
+      await s.clock.pass(0)
+    }
+    expect(s.sight.followers).toBe(1)
+    s.f.stop()
+
+    const { signal } = new AbortController()
+    const on = vi.spyOn(signal, 'addEventListener')
+    const off = vi.spyOn(signal, 'removeEventListener')
+    const held = new HeldReads({ sleep: noSleep, sight: s.sight })
+    for (let i = 0; i < 20; i++) {
+      await held.hold(signal, async () => {})
+      await held.pause(1, signal)
+      await held.atOnce(signal, async () => {}, () => {})
+    }
+    expect(off.mock.calls.length).toBe(on.mock.calls.length)
   })
 })
 
@@ -402,6 +441,15 @@ describe('Feed refused a held read for the limit (BAT-279)', () => {
     await s.clock.pass(60_000)
     expect(s.reads).toHaveLength(settled)
     expect([...new Set(s.states())]).toEqual(['live'])
+    s.f.stop()
+  })
+
+  it('a held read that fails for anything else is a failure and says so', async () => {
+    const s = heldServer({ answered: true })
+    s.refuse.held = new ApiError({ ...limited().problem, status: 503, code: 'busy' })
+    void s.f.run()
+    await s.clock.pass(0)
+    expect(s.states()).toEqual(['live', 'reconnecting'])
     s.f.stop()
   })
 

@@ -145,6 +145,10 @@ function openServer() {
   /** At most this many events a read, and then has_more. */
   let most = 500
   let refusing = false
+  let epoch = 'e1'
+  let resets = 0
+  /** What the reads that ask for an answer at once throw. */
+  const fail: { now?: Error } = {}
   /** What the reads that ask for an answer at once wait on first. */
   const slow: { by?: Promise<void> } = {}
   let sent: ReadableStreamDefaultController<Uint8Array> | undefined
@@ -157,12 +161,14 @@ function openServer() {
     stallMs: Infinity,
     onEvents: (es) => got.push(...es.map((e) => e.seq)),
     onStatus: (s) => states.push(s.state),
+    onReset: () => resets++,
     read: async (cursor, signal, short) => {
       calls.push(`${short ? 'now' : 'held'} ${cursor}`)
       if (short) await slow.by
+      if (short && fail.now) throw fail.now
       const es = after(cursor).slice(0, most)
       if (!short && es.length === 0) await new Promise((_, reject) => signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true }))
-      return { ...page(es, `PA:${es.at(-1)?.seq ?? head}`), has_more: es.length < after(cursor).length }
+      return { ...page(es, `PA:${es.at(-1)?.seq ?? head}`), epoch, has_more: es.length < after(cursor).length }
     },
     open: async (cursor, resume, signal) => {
       calls.push(`${resume ? 'resume' : 'open'} ${cursor}`)
@@ -185,6 +191,14 @@ function openServer() {
     said: () => states,
     f,
     slow,
+    fail,
+    resets: () => resets,
+    /** The server restored from a backup, its head at n. */
+    restore: (n: number) => {
+      epoch = 'e2'
+      events = []
+      head = n
+    },
     streaming: () => !!sent,
     page: (n: number) => (most = n),
     refuse: (on: boolean) => (refusing = on),
@@ -259,6 +273,55 @@ describe('ListFeed out of sight (BAT-279)', () => {
     s.f.stop()
   })
 
+  it('a restore while nobody looked is seen at the first read: the page reads its state again, and the feed follows from the heads', async () => {
+    const s = openServer()
+    void s.f.run()
+    await s.clock.pass(0)
+    s.sight.hide()
+    await s.clock.pass(UNSEEN_MS)
+    s.restore(40)
+    s.sight.show()
+    await s.clock.pass(0)
+    expect(s.resets()).toBe(1)
+    expect(s.calls.slice(2)).toEqual(['now PA:10', 'now ', 'resume PA:40'])
+    s.commit()
+    await s.clock.pass(0)
+    expect(s.got).toEqual([41])
+    s.f.stop()
+  })
+
+  it('the network gone and back while nobody looked is not said, as nothing failed', async () => {
+    const s = openServer()
+    void s.f.run()
+    await s.clock.pass(0)
+    s.sight.hide()
+    await s.clock.pass(UNSEEN_MS)
+    s.f.offline()
+    await s.clock.pass(60_000)
+    s.f.online()
+    s.sight.show()
+    await s.clock.pass(0)
+    expect(s.states()).toEqual(['connecting', 'live'])
+    s.f.stop()
+  })
+
+  it('failing while nobody looks, it stops reading until it is looked at', async () => {
+    const s = openServer()
+    s.fail.now = new Error('connection reset')
+    void s.f.run()
+    await s.clock.pass(0)
+    s.sight.hide()
+    await s.clock.pass(UNSEEN_MS)
+    const tried = s.calls.length
+    await s.clock.pass(60 * 60_000)
+    expect(s.calls.length - tried).toBeLessThanOrEqual(1)
+    s.fail.now = undefined
+    s.sight.show()
+    await s.clock.pass(0)
+    expect(s.streaming()).toBe(true)
+    s.f.stop()
+  })
+
   it('what a long absence left to read comes by the stream, not a request a page', async () => {
     const s = openServer()
     void s.f.run()
@@ -292,6 +355,17 @@ describe('ListFeed refused a stream for the limit (BAT-279)', () => {
     // A refusal for the limit is not a stream that failed: the page never fell back to the long-poll.
     expect(s.calls.filter((c) => c.startsWith('held'))).toEqual([])
     expect(s.states()).toEqual(['connecting', 'live'])
+    s.f.stop()
+  })
+
+  it('a read that asks for nothing to be held, refused, is a failure and says so', async () => {
+    const s = openServer()
+    s.refuse(true)
+    void s.f.run()
+    await s.clock.pass(0)
+    s.fail.now = limited()
+    await s.clock.pass(ASK_MS)
+    expect(s.states()).toEqual(['connecting', 'live', 'reconnecting'])
     s.f.stop()
   })
 

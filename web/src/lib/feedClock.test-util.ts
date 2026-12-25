@@ -64,6 +64,10 @@ export class HandSight implements Sight {
       this.handlers.delete(h)
     }
   }
+  /** How many follow whether the page can be seen. */
+  get followers(): number {
+    return this.handlers.size
+  }
   private to(hidden: boolean) {
     this.out = hidden
     for (const h of [...this.handlers]) h()
