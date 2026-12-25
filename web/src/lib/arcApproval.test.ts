@@ -40,6 +40,8 @@ describe('whom a project’s approval waits on (BAT-245)', () => {
     const a = part('lead', 'lead', ['sam', 'approve', 'lead'], ['ines', 'approve', 'lead'])
     expect(says(a, 'sam')).toBe('Plan waits on you | Waiting for your approval | lead asked for this plan. | lead asks you to approve it too. | lead asked ines to approve it too. | theirs | may share')
     expect(says(a, 'lead')).toBe('Plan waits on you | Waiting for your approval | You asked sam and ines to approve it too. | theirs | may share')
+    // One who may no longer approve projects is not asked, as needs.get gives them no row.
+    expect(says(a, 'sam', { may: false })).toBe('Plan waits on lead | Waiting for lead’s approval | lead asked for this plan. | lead asked ines to approve it too.')
     expect(says(a, 'max')).toContain('You may approve it too. | lead asked sam and ines to approve it too.')
   })
   it('asks only the view of one it is shared with to weigh in, unless it is theirs too', () => {

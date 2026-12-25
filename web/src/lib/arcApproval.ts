@@ -21,6 +21,9 @@ type S = components['schemas']
 /** The party of an approval that waits on everyone who may approve it. */
 const EVERYONE = 'arcs_approvers'
 
+/** The one person a project's approval waits on, from the party that owes it; undefined when it waits on everyone who may approve it. */
+export const onePerson = (party: string | undefined): string | undefined => (party && party !== EVERYONE ? party : undefined)
+
 export interface ArcAsk {
   /** The one person it waits on; undefined when it waits on everyone who may approve it. */
   on?: string
@@ -40,10 +43,9 @@ export const ARC_ASK_UNREAD: ArcAsk = { mine: false, weighIn: false, shared: [] 
 /** Whom an approval waits on, for a viewer who may approve projects or not. */
 export function arcAsk(a: Pick<S['CurrentApproval'], 'owed_by' | 'asked_by' | 'shared'>, me: string, roles: readonly string[], may: boolean): ArcAsk {
   const v = { handle: me, roles: [...roles] }
-  const party = a.owed_by.party
-  const on = party && party !== EVERYONE && !namedGuard.off() ? party : undefined
+  const on = namedGuard.off() ? undefined : onePerson(a.owed_by.party)
   const shared = (a.shared ?? []).map((x) => ({ to: x.to, level: x.level, by: x.by }))
-  const mine = on ? on === me || shared.some((x) => x.level === 'approve' && namesViewer(x.to, v)) : may
+  const mine = may && (!on || on === me || shared.some((x) => x.level === 'approve' && namesViewer(x.to, v)))
   return {
     on,
     agent: on && a.asked_by && a.asked_by !== on ? a.asked_by : undefined,
@@ -78,7 +80,7 @@ export function arcAskWords(plan: boolean, ask: ArcAsk, me: string, may: boolean
   if (ask.agent) out.push({ bold: `${ask.agent}, ${ask.on === me ? 'your' : `${ask.on}’s`} agent, asked for ${whose}.` })
   else if (ask.on !== me) out.push({ bold: `${ask.on} asked for ${whose}.` })
   const toMe = ask.shared.find((x) => x.level === 'approve' && x.to === me)
-  if (toMe && ask.on !== me) out.push({ bold: `${toMe.by} asks you to ${verb} it too.` })
+  if (toMe && ask.mine && ask.on !== me) out.push({ bold: `${toMe.by} asks you to ${verb} it too.` })
   else if (may && !ask.mine) out.push({ text: `You may ${verb} ${plan ? 'it' : 'the outcome'} too.` })
   const others = new Map<string, string[]>()
   for (const x of ask.shared) if (x.level === 'approve' && x.to !== me) others.set(x.by, [...(others.get(x.by) ?? []), x.to])
