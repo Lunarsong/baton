@@ -63,8 +63,7 @@ export interface HoldLineProps {
   timings: ClaimTimings | undefined
   members: readonly MemberView[]
   roles: readonly string[]
-  stateLabel: string
-  /** A state's display name, by its key. */
+  /** A state's display name, by its key: a project's from the projects' workflow. */
   stateName: (key: string) => string
   now: number
   /** Release from an active state without a hand-off: open the hand-off composer. */
@@ -137,7 +136,7 @@ export function HoldLine(p: HoldLineProps) {
                 <span data-testid="hold-holder">Nobody holds it</span>
               </span>
               <span className={s.meta} data-testid="hold-unheld-meta">
-                {quietMeta(c.quiet, { state: p.stateLabel, backTo: c.quiet?.back_to && p.stateName(c.quiet.back_to), me: p.me }, p.now) ||
+                {quietMeta(c.quiet, { state: p.stateName(p.t.state), backTo: c.quiet?.back_to && p.stateName(c.quiet.back_to), me: p.me }, p.now) ||
                   unheldMeta(p.t.category, p.cur?.waits?.count ?? 0, names, c.last, p.now, handedOffWaiting(p.t.category, c.last, p.t.state_entered_at))}
               </span>
               {p.canWrite && p.t.category !== 'done' && p.t.category !== 'closed' && (
@@ -323,7 +322,7 @@ function ClaimDialog({ act, p, c, names, onDone, onCancel, onReread }: { act: Ac
               <b>What happens</b>
               <ul>
                 <li>
-                  Nobody holds it. It stays in {p.stateLabel}.
+                  Nobody holds it. It stays in {p.stateName(p.t.state)}.
                 </li>
                 {needsHandoff ? (
                   <li>It is active, so a hand-off comes first: the hand-off composer writes one, then releases it.</li>
@@ -349,7 +348,7 @@ function ClaimDialog({ act, p, c, names, onDone, onCancel, onReread }: { act: Ac
                   <li>{youHold}</li>
                 ) : (
                   <li>
-                    Nobody holds {key}. It stays in {p.stateLabel}, unheld.{' '}
+                    Nobody holds {key}. It stays in {p.stateName(p.t.state)}, unheld.{' '}
                     {readyNames([...(p.t.assignees ?? []), live.actor], live.role).length > 0 && !wait
                       ? `Without a wait it is in the ready lists of ${readyNames([...(p.t.assignees ?? []), live.actor], live.role).join(', ')}, and any of them can claim it again now.`
                       : ''}

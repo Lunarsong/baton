@@ -37,7 +37,7 @@ import { conflictText, pendingText } from '../lib/problem'
 import { useShortcuts } from '../lib/shortcuts'
 import { useIdemKey, useSubmit } from '../lib/useSubmit'
 import { fieldsMissingWords, lastRemap } from '../lib/fieldsMissing'
-import { eitherStateLabel, emptyInput, fieldSpec, inputValue, states, stateLabel, valueText, type FieldInput as Value, type TableRows } from '../lib/workflow'
+import { emptyInput, fieldSpec, inputValue, states, stateLabel, valueText, type FieldInput as Value, type TableRows } from '../lib/workflow'
 import { useSession } from '../session'
 import { Alert } from '../ui/Alert'
 import { Button } from '../ui/Button'
@@ -683,8 +683,7 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
       timings={config.data?.config?.timings}
       members={memberList}
       roles={[...new Set(memberList.flatMap((m) => m.roles ?? []))]}
-      stateLabel={cfg ? stateLabel(cfg, t.state) : t.state}
-      stateName={(st) => eitherStateLabel(config.data, st)}
+      stateName={stateName}
       now={now}
       onHandoff={() => setComposer({ type: 'handoff' })}
     />
