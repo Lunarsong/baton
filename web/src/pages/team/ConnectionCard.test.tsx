@@ -84,12 +84,12 @@ describe('a permission given from its card', () => {
   it('offers a button for each it lacks, and what it holds has none', async () => {
     const c = await card(row())
     expect(c.gives()).toBe('attach,decide,propose,provision')
-    expect([...c.host.querySelectorAll('[data-held]')].map((x) => x.textContent)).toEqual(['See tickets read', 'Change tickets write', 'projects · Propose only'])
+    expect([...c.host.querySelectorAll('[data-held]')].map((x) => x.textContent)).toEqual(['See tickets, read', 'Change tickets, write', 'projects · Propose only'])
   })
   it('offers none to a viewer who may not change the connection, who still sees what it lacks', async () => {
     const c = await card(row(), false)
     expect(c.gives()).toBe('')
-    expect(c.host.querySelector('[data-scope="attach"]')!.textContent).toBe('Not yet: Attach pictures and files attach')
+    expect(c.host.querySelector('[data-scope="attach"]')!.textContent).toBe('Not yet: Attach pictures and files, attach')
   })
   it('gives attach with one press: the whole set at the version shown, then says it can be used now', async () => {
     const c = await card(row())

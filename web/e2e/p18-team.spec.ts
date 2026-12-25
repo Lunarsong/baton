@@ -80,7 +80,7 @@ test('people and agents in one list, with chips, a search, and an agent opening 
   const boxA = opened.locator('[data-testid="connection"][data-host="box-a"]')
   await expect(boxA.getByTestId('connection-status')).toHaveText('in use now')
   await expect(boxA.getByTestId('connection-workspaces')).toHaveText('PA')
-  await expect(boxA.locator('[data-held]')).toHaveText(['See tickets read', 'Change tickets write'])
+  await expect(boxA.locator('[data-held]')).toHaveText(['See tickets, read', 'Change tickets, write'])
   await expect(boxA).toContainText('What impl-1 may do in')
   // Which one it is and what it may do side by side, and beneath each other on a phone.
   if (!isMobile) expect((await boxA.boundingBox())!.height, 'a connection card is one row').toBeLessThan(150)

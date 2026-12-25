@@ -41,7 +41,7 @@ test('of three on one host the one in use comes first; attach, given with one pr
   await expect(cards.filter({ visible: true })).toHaveCount(1)
 
   // A phone's buttons are 44 pixels tall at least, two to a line, and nothing scrolls sideways.
-  const attach = first.getByRole('button', { name: /^Attach pictures and files attach/ })
+  const attach = first.getByRole('button', { name: /^Attach pictures and files, attach: allow it on box-a/ })
   if (isMobile) {
     for (const b of await first.getByTestId('connection-give').all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44)
     const [a, b] = [(await attach.boundingBox())!, (await first.locator('[data-give="decide"]').boundingBox())!]
@@ -82,7 +82,7 @@ test('a stronger permission asks once more, and Cancel gives nothing; axe finds 
 
   await page.goto('/team?ws=PA&open=impl-1')
   const card = page.locator('[data-testid="connection"][data-host="box-a"]')
-  const decide = card.getByRole('button', { name: /^Answer decisions… decide/ })
+  const decide = card.getByRole('button', { name: /^Answer decisions…, decide: allow it on box-a/ })
   await decide.click()
   const dialog = page.getByRole('dialog', { name: 'Permissions of box-a' })
   await expect(dialog.getByTestId('permission-confirm')).toContainText('decide: impl-1 may answer the decisions its roles cover.')

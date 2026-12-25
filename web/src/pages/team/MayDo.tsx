@@ -76,7 +76,15 @@ function Slot({ slot: x, children }: { slot: MaySlot; children: (words: ReactNod
     <>
       {x.words}
       {!x.held && asksFirst(x.scope) && '…'}
-      {x.key && <span className={s.key}> {x.key}</span>}
+      {x.key && (
+        // The key is a chip, apart from the words, so nobody reads it as the
+        // end of them; a screen reader pauses before it.
+        <>
+          <span className="sr-only">,</span>
+          <span className={s.apart}> </span>
+          <code className={s.key}>{x.key}</code>
+        </>
+      )}
     </>
   )
   return (
