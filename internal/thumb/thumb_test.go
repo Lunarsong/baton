@@ -274,6 +274,56 @@ func TestDecodeWithinBudget(t *testing.T) {
 	}
 }
 
+// line is a grey PNG of w × h black pixels, a few KB however long it is.
+func line(w, h int) []byte {
+	ihdr := make([]byte, 13)
+	binary.BigEndian.PutUint32(ihdr, uint32(w))
+	binary.BigEndian.PutUint32(ihdr[4:], uint32(h))
+	ihdr[8] = 8
+	var z bytes.Buffer
+	zw := zlib.NewWriter(&z)
+	for row := make([]byte, w+1); h > 0; h-- {
+		zw.Write(row)
+	}
+	zw.Close()
+	return append(append(append([]byte("\x89PNG\r\n\x1a\n"), chunk("IHDR", ihdr)...), chunk("IDAT", z.Bytes())...), chunk("IEND", nil)...)
+}
+
+// TestPreviewWithinMaxSide (guard thumb_max_side): a PNG with a side past
+// MaxSide answers no preview, though it holds few pixels, before anything
+// is allocated for it, also where the upload reported another size. One of
+// MaxSide gets its thumbnails, either way round, within MaxDecodeBytes.
+func TestPreviewWithinMaxSide(t *testing.T) {
+	p := NewPool()
+	run := func(b []byte, w, h int) (*Thumbs, uint64, error) {
+		var before, after runtime.MemStats
+		runtime.GC()
+		runtime.ReadMemStats(&before)
+		th, err := p.Make(context.Background(), bytes.NewReader(b), Source{MediaType: "image/png", Width: w, Height: h})
+		runtime.ReadMemStats(&after)
+		return th, after.TotalAlloc - before.TotalAlloc, err
+	}
+	for _, c := range [][2]int{{MaxSide + 1, 1}, {1, MaxSide + 1}, {1_000_000, 1}} {
+		if Previewable("image/png", c[0], c[1]) {
+			t.Errorf("Previewable of %d × %d, want no", c[0], c[1])
+		}
+		for _, said := range [][2]int{c, {10, 10}} {
+			if _, n, err := run(line(c[0], c[1]), said[0], said[1]); !errors.Is(err, ErrNoPreview) || n > 4<<20 {
+				t.Errorf("%d × %d, said to be %v: %v after %d MB; want no preview, and nothing allocated", c[0], c[1], said, err, n>>20)
+			}
+		}
+	}
+	for _, c := range [][2]int{{MaxSide, 1}, {1, MaxSide}, {MaxSide, MaxPixels / MaxSide}, {MaxPixels / MaxSide, MaxSide}} {
+		th, n, err := run(line(c[0], c[1]), c[0], c[1])
+		if err != nil || n > MaxDecodeBytes {
+			t.Fatalf("%d × %d: %v after %d MB; want both thumbnails within %d MB", c[0], c[1], err, n>>20, MaxDecodeBytes>>20)
+		}
+		if long := max(th.LargeSize.X, th.LargeSize.Y); long != Large {
+			t.Errorf("%d × %d: a thumbnail of %v, want %d on its long side", c[0], c[1], th.LargeSize, Large)
+		}
+	}
+}
+
 // tall is a screenshot of w × h pixels: red over its top half, blue under
 // it, with a grey stripe every 50 rows, opaque.
 func tall(w, h int) *image.RGBA {

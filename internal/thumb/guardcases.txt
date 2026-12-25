@@ -9,3 +9,4 @@ fail none thumb_slot_on_return ./internal/thumb TestThumbPool
 fail none thumb_sizes ./internal/thumb TestThumbSizes
 fail none thumb_decode_bytes ./internal/thumb TestDecodeWithinBudget
 fail none thumb_stream_rows ./internal/thumb TestPreviewPastMaxPixels
+fail none thumb_max_side ./internal/thumb TestPreviewWithinMaxSide

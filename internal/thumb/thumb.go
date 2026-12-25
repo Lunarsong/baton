@@ -40,6 +40,10 @@ const (
 	// MaxStreamPixels is the largest PNG read row by row: the most a
 	// frame may have on upload (decode.MaxFramePixels).
 	MaxStreamPixels = 50_000_000
+	// MaxSide is the longest side a picture may have. What a scale holds
+	// grows with the side, not with the pixels: a picture of 24,000,000 × 1
+	// would take 3 GB. A JPEG and a GIF hold no longer side than this.
+	MaxSide = 65_535
 	// MaxDecodeBytes is the most a decode may allocate for its picture:
 	// MaxPixels at four bytes each, about 100 MB (ruling 14). A picture
 	// whose decoder takes more a pixel, a 16-bit PNG or a progressive
@@ -56,14 +60,17 @@ const (
 
 // Previewable says whether a first frame of w × h pixels of this type
 // gets thumbnails: one within MaxPixels, or a PNG within MaxStreamPixels
-// (one found interlaced then gets none).
+// (one found interlaced then gets none), neither side past MaxSide.
 func Previewable(mediaType string, w, h int) bool {
 	px := int64(w) * int64(h)
-	return w > 0 && h > 0 && (px <= MaxPixels || mediaType == "image/png" && px <= MaxStreamPixels && !guardStreamRows.Off())
+	return w > 0 && h > 0 && withinSide(w, h) && (px <= MaxPixels || mediaType == "image/png" && px <= MaxStreamPixels && !guardStreamRows.Off())
 }
 
-// ErrNoPreview is a picture no thumbnail is made of: past MaxPixels (a PNG past MaxStreamPixels), in a
-// form the decoders do not read. It is never retried.
+func withinSide(w, h int) bool { return max(w, h) <= MaxSide || guardMaxSide.Off() }
+
+// ErrNoPreview is a picture no thumbnail is made of: past MaxPixels (a PNG
+// past MaxStreamPixels) or MaxSide, or in a form the decoders do not read.
+// It is never retried.
 var ErrNoPreview = errors.New("thumb: no preview")
 
 // ErrSlow is a decode past the time-out: a picture that takes long to
@@ -76,6 +83,7 @@ var (
 	guardSlotOnReturn = guard.Declare("thumb_slot_on_return", "a decode's slot is freed at its time-out, while the decode still runs")
 	guardSizes        = guard.Declare("thumb_sizes", "a thumbnail is made at the picture's own size and orientation, not 400 and 800 pixels on its long side, upright")
 	guardStreamRows   = guard.Declare("thumb_stream_rows", "a PNG past MaxPixels gets no thumbnails, as any picture past it")
+	guardMaxSide      = guard.Declare("thumb_max_side", "a picture with a side past MaxSide is scaled, which holds memory by its longest side")
 	guardDecodeBytes  = guard.Declare("thumb_decode_bytes", "a picture is decoded at whatever size and depth its header declares, past MaxPixels or MaxDecodeBytes, before the size is checked")
 )
 
@@ -217,6 +225,9 @@ func decodeFirst(r io.Reader, mediaType string) (image.Image, error) {
 		cfg, err := configOf(io.TeeReader(r, &head), mediaType)
 		if err != nil {
 			return nil, err
+		}
+		if !withinSide(cfg.Width, cfg.Height) {
+			return nil, fmt.Errorf("a %d × %d picture, a side past %d", cfg.Width, cfg.Height, MaxSide)
 		}
 		px := int64(cfg.Width) * int64(cfg.Height)
 		if n := decodeBytes(mediaType, cfg, head.Bytes()); px > MaxPixels || n > MaxDecodeBytes || cfg.Width <= 0 || cfg.Height <= 0 {
