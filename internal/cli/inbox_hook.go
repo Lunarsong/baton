@@ -123,8 +123,11 @@ context, at most 20 lines (the rest stay unread for the next hook), and
 nothing when there is nothing. It never fails: whatever goes wrong, it
 exits 0 with nothing on standard output and says why on standard error.
 After PostToolUse it first renews the claims of the session the agent's
-baton calls use, at most once a minute, silently: a claim then lasts while
-the agent works and lapses once it stops. baton listen never renews one.
+baton calls use, at most once a minute: a claim then lasts while the agent
+works and lapses once it stops. baton listen never renews one. What Baton
+tells the session with those calls, such as a claim someone took over, is
+printed first, by the main conversation's next hook: each notice once an
+hour at most.
 For Claude Code's SessionStart, UserPromptSubmit and PostToolUse it prints
 the hook's JSON with the lines as additionalContext; a subagent's tool call
 (input with agent_id), or an input it cannot read, leaves them for the main
@@ -220,15 +223,17 @@ func runHook(in io.Reader, out, errw io.Writer, g *Globals, reader, event string
 	if input.AgentID != "" || (event == "Stop" && input.StopHookActive) {
 		return
 	}
-	f, err := inboxFor(g, reader)
+	told, err := hookNoticesDue(g)
 	if err != nil {
 		report(err)
-		return
 	}
-	fresh, err := unread(f)
+	var fresh []rawLine
+	f, err := inboxFor(g, reader)
+	if err == nil {
+		fresh, err = unread(f)
+	}
 	if err != nil {
 		report(err)
-		return
 	}
 	shown, size := fresh, 0
 	for i, l := range fresh {
@@ -240,8 +245,18 @@ func runHook(in io.Reader, out, errw io.Writer, g *Globals, reader, event string
 	}
 	var text string
 	switch {
-	case len(shown) > 0:
+	case len(told)+len(shown) > 0:
 		var b strings.Builder
+		if len(told) > 0 {
+			b.WriteString("Baton tells you:\n")
+		}
+		for _, n := range told {
+			b.WriteString(n + "\n")
+		}
+		if len(shown) == 0 {
+			text = b.String()
+			break
+		}
 		fmt.Fprintf(&b, "Baton: %d new in your inbox, heard by baton listen. What is new and what waits on you: baton needs.\n", len(shown))
 		for _, l := range shown {
 			b.WriteString(l.Line + "\n")

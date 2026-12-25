@@ -173,7 +173,7 @@ func rotateHeld(d *configDir, srv string, acting map[string]string) (*sessionSta
 // with its own token whatever the takeovers answered, so that no token is
 // left live unrecorded; a claim not resumed is then revoked with it. ended
 // is the held session's id once it ended; endErr says why it did not.
-func rotateTo(ctx context.Context, d *configDir, c *client.Client, newID string, held *sessionState) (resumed, failed []string, ended string, endErr error) {
+func rotateTo(ctx context.Context, g *Globals, d *configDir, c *client.Client, newID string, held *sessionState) (resumed, failed []string, ended string, endErr error) {
 	rctx, cancel := context.WithTimeout(ctx, 2*requestTimeout)
 	defer cancel()
 	claims, err := claimsOf(rctx, c, held.Session)
@@ -182,7 +182,7 @@ func rotateTo(ctx context.Context, d *configDir, c *client.Client, newID string,
 	} else {
 		resumed, failed = resumeClaims(rctx, c, newID, claims)
 	}
-	old, err := newClient(d.path, client.Options{Server: held.Server, CAFile: held.CAFile, Name: clientName(), Token: held.SessionToken})
+	old, err := newClient(g, d.path, client.Options{Server: held.Server, CAFile: held.CAFile, Name: clientName(), Token: held.SessionToken})
 	if err != nil {
 		return resumed, failed, "", err
 	}

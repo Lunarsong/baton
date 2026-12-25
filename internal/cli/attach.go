@@ -359,7 +359,7 @@ func heldClient(g *Globals, spec *registry.Spec) (*client.Client, string, error)
 	if cred.server == "" {
 		return nil, cred.dir, errors.New("no server: enrol this host first (baton enroll), then start a session")
 	}
-	c, err := newClient(cred.dir, client.Options{Server: cred.server, CAFile: cred.caFile, Name: clientName(), Token: cred.token})
+	c, err := newClient(g, cred.dir, client.Options{Server: cred.server, CAFile: cred.caFile, Name: clientName(), Token: cred.token})
 	return c, cred.dir, err
 }
 

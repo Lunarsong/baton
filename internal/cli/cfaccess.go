@@ -143,9 +143,11 @@ var edgeDelay = time.Second
 // here, so that each sends the Cloudflare Access token that dir, the
 // configuration directory, holds: client.New keeps it only for its own
 // https origin. dir is "" when there is none. A damaged or open
-// cf-access.json fails the command before anything is sent.
-func newClient(dir string, o client.Options) (*client.Client, error) {
+// cf-access.json fails the command before anything is sent. The notices of
+// its replies are kept in g's box, for the command to say.
+func newClient(g *Globals, dir string, o client.Options) (*client.Client, error) {
 	o.EdgeDelay = edgeDelay
+	o.Answered = g.notices.heard
 	if dir != "" && !guardAccessHeaders.Off() {
 		a, found, err := readAccess(dir)
 		if err != nil {
