@@ -90,9 +90,10 @@ test('words typed in the composer after the card was sent and closed stay, once 
   const dialog = cardDialog(page, d.key)
   await dialog.getByTestId('option').nth(1).click()
   await dialog.getByTestId('send').click()
-  await dialog.getByTestId('in-place-close').click()
+  // Closed as the answer counts on; a new note is begun meanwhile.
+  await expect(dialog.getByTestId('undo')).toBeVisible()
+  await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
-  // The answer counts on; a new note is begun meanwhile.
   await expect(page.getByTestId('held-line')).toBeVisible()
   await composerText(page).fill('The accounts want a date column too.')
   await expect(page.getByTestId('toast').filter({ hasText: `Sent: ${d.key}` })).toBeVisible({ timeout: 15_000 })
