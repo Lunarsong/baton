@@ -10,13 +10,14 @@ import { fetching, invalidate, useApi } from '../../api/useApi'
 import { stopOnPageHide, watchNetwork, type FeedStatus } from '../../lib/feed'
 import { ListFeed } from '../../lib/listFeed'
 import { openEventStream } from '../../lib/stream'
-import { ARC_ASK_UNREAD, arcAsk, type ArcAsk } from '../../lib/arcApproval'
+import { ARC_ASK_UNREAD, arcAsk, onePerson, type ArcAsk } from '../../lib/arcApproval'
 import { hasNone, type PlanTally } from '../../lib/arcPage'
 import { approvalOf, arcAbove, arcsLevel, arcWalk, arcWorkflowOf, listedLane, type ArcInfo, type ArcLook, type ArcsLevel, type Focus, type SinceSeen } from '../../lib/arcs'
 import { keys as queryKeys } from '../../api/queries'
 import { actorShort } from '../../lib/format'
 import { bodyOf, draftOf, othersProposals } from '../../lib/focusDraft'
 import { allPages, inBatches } from '../../lib/pages'
+import { approvalWait } from '../../lib/review'
 import { useSession } from '../../session'
 import { useApprovalWait } from '../ticket/ApprovalCall'
 
@@ -129,8 +130,13 @@ export async function readArcs(ws: string): Promise<ArcsRead> {
   const categories = Object.fromEntries(states.map((st) => [st.name, st.category]))
   const list = await allPages((cursor?: string) => call(() => api.GET('/v1/workspaces/{ws}/tickets', { params: { path: { ws }, query: { type, limit: 200, cursor } } })), 'tickets')
   const rows = list.tickets ?? []
-  // One that waits for approval is read with its approval's part: the person it waits on (BAT-245).
-  const got = await inBatches(rows, 6, (r) => call(() => api.GET('/v1/tickets/{key}', { params: { path: { key: r.key }, query: approvalOf(states, r.state) ? { view: 'current' } : {} } })).catch(() => undefined))
+  const get = (key: string, view?: 'current') => call(() => api.GET('/v1/tickets/{key}', { params: { path: { key }, query: view ? { view } : {} } }))
+  // One that waits for approval is read with its waits: the person it waits on (BAT-245). A view cut for size gives up its rollup, which its own read has.
+  const got = await inBatches(rows, 6, async (r) => {
+    if (!approvalOf(states, r.state)) return get(r.key).catch(() => undefined)
+    const g = await get(r.key, 'current').catch(() => undefined)
+    return g?.current?.omitted?.arc ? { ...(await get(r.key).catch(() => g)), current: g.current } : g
+  })
   const waiting = rows.filter((r) => approvalOf(states, r.state) === 'plan')
   const plans = new Map(await inBatches(waiting, 6, async (r) => [r.key, await readPlan(ws, r.key, type).catch(() => undefined)] as const))
   // A parent that isn't an arc is walked past, as the claim check walks (review 44): each such ticket's own parent, read
@@ -157,7 +163,7 @@ export async function readArcs(ws: string): Promise<ArcsRead> {
       rollup: g?.rollup,
       owedByMe: r.owed_by_me,
       approval: approvalOf(states, r.state),
-      waitsOn: g?.current?.approval?.asked_by ? g.current.approval.owed_by.party : undefined,
+      waitsOn: onePerson(approvalWait(g?.current)?.owed_by),
       held: !!r.holder,
       plan: plans.get(r.key),
       finished: r.state_entered_at ? { at: r.state_entered_at, by: r.state_entered_by?.handle } : undefined,
