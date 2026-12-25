@@ -41,7 +41,7 @@ export function MayDo({ slots, host, busy, give }: { slots: readonly MaySlot[]; 
   return (
     <ul className={s.list} data-testid="connection-permissions">
       {slots.map((x) => (
-        <Slot key={x.scope} slot={x}>
+        <Slot key={x.scope} slot={x} asks={!!give && asksFirst(x.scope)}>
           {(words) =>
             give ? (
               // One at a time: each sends the connection's whole set.
@@ -64,8 +64,8 @@ export function MayDo({ slots, host, busy, give }: { slots: readonly MaySlot[]; 
   )
 }
 
-/** One permission's place, which stays where it is when the permission is given. */
-function Slot({ slot: x, children }: { slot: MaySlot; children: (words: ReactNode) => ReactNode }) {
+/** One permission's place, which stays where it is when the permission is given. asks: its button opens a question, which its three dots say. */
+function Slot({ slot: x, asks, children }: { slot: MaySlot; asks: boolean; children: (words: ReactNode) => ReactNode }) {
   const ref = useRef<HTMLLIElement>(null)
   // When the button goes, the focus it had stays in its place.
   useLayoutEffect(() => {
@@ -75,7 +75,7 @@ function Slot({ slot: x, children }: { slot: MaySlot; children: (words: ReactNod
   const words = (
     <>
       {x.words}
-      {!x.held && asksFirst(x.scope) && '…'}
+      {!x.held && asks && '…'}
       {x.key && (
         // The key is a chip, apart from the words, so nobody reads it as the
         // end of them; a screen reader pauses before it.
