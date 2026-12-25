@@ -24,7 +24,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { api, call } from '../../api/client'
-import { useAgents, useMembers, usePeople, useWorkspaces } from '../../api/queries'
+import { hasAccount, useMembers, usePeople, useWorkspaces } from '../../api/queries'
 import type { ConnectionAddOut, ConnectionRow, ConnectionView, SessionRow, SessionView } from '../../api/types'
 import { useApi } from '../../api/useApi'
 import { CheckList } from '../../components/CheckList'
@@ -470,7 +470,6 @@ export function AddConnectionDialog({
   const members = useMembers(ws || undefined)
   const workspaces = useWorkspaces()
   const people = usePeople()
-  const knownAgents = useAgents()
   const idem = useIdemKey()
   const idemAgent = useIdemKey()
   const idemMember = useIdemKey()
@@ -496,7 +495,6 @@ export function AddConnectionDialog({
   const powers = SCOPE_ORDER.filter((sc) => scopes.includes(sc) && CHOSEN_SCOPES.includes(sc))
   const other = agent === OTHER_AGENT
   const handle = other ? otherHandle.trim() : agent
-  const known = (knownAgents.data?.agents ?? []).some((a) => a.handle === handle)
   const person = (people.data?.people ?? []).some((p) => p.handle === handle)
 
   // The first agent member, or, in a workspace with none, another agent.
@@ -536,7 +534,7 @@ export function AddConnectionDialog({
     }
     if (other) {
       // An operator's new handle becomes an agent account first.
-      if (!known && operator && done.current.created !== handle) {
+      if (operator && done.current.created !== handle && !(await hasAccount('agent', handle))) {
         await step(idemAgent, (k) => call(() => api.POST('/v1/agents', { body: { handle, idempotency_key: k } })))
         done.current.created = handle
       }

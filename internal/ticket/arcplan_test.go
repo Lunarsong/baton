@@ -258,3 +258,48 @@ func TestAgentStepRefused(t *testing.T) {
 		}
 	})
 }
+
+// TestStepsAtOnePosition: item.add's position is the page's place, so two
+// steps may share one, and item.list puts the one touched last first. The
+// places a warning counts, the order tickets are made in and the steps a
+// refusal names follow that order.
+func TestStepsAtOnePosition(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		plan := func(state string) (arc string, listed []string) {
+			arc = w.arcIn(state, "Gift cards at checkout")
+			w.planItem(arc, "A shopper pays with a gift card at checkout", "")
+			w.planItem(arc, "A gift card and a bank card can share one order", "")
+			w.lead.Call("item.add", apitest.P{"key": arc}, body{"text": "Finance sees every gift card charge", "position": 1}).WantStatus(t, http.StatusCreated)
+			var out api.ItemListOut
+			w.lead.Call("item.list", apitest.P{"key": arc}, nil).WantStatus(t, http.StatusOK).JSON(t, &out)
+			for _, it := range out.Items {
+				listed = append(listed, it.ID)
+			}
+			return arc, listed
+		}
+
+		arc, listed := plan("shaping")
+		w.create(w.lead, apitest.PA, body{"title": "Gift card number field", "parent": arc, "fields": body{"from_item": listed[1]}})
+		out := w.move(w.lead, arc, "plan-review", nil)
+		if len(out.Warnings) != 1 || !strings.HasPrefix(out.Warnings[0].Detail, "2 steps have no ticket (steps 1 and 3)") {
+			t.Errorf("into plan review: %+v; want steps 1 and 3 to have no ticket", out.Warnings)
+		}
+
+		arc, listed = plan("plan-review")
+		loose := w.create(w.lead, apitest.PA, body{"title": "Look after the help desk", "parent": arc})
+		fix := w.lead.Call("ticket.update", apitest.P{"key": loose}, body{"expected_version": w.version(loose), "fields": body{"from_item": "i_00000000000000000000000000"}}).WantProblem(t, http.StatusUnprocessableEntity, problem.CodeInvalidReference).Fix
+		if want := strings.Join(listed, ", "); !strings.Contains(fix, want) {
+			t.Errorf("the refusal's fix %q; want the open steps as listed, %s", fix, want)
+		}
+		var made api.ItemMakeTicketsOut
+		w.lead.Call("item.make_tickets", apitest.P{"key": arc}, body{"idempotency_key": "PA:make:places"}).WantStatus(t, http.StatusOK).JSON(t, &made)
+		var from []string
+		for _, m := range made.Tickets {
+			from = append(from, m.Item)
+		}
+		if !slices.Equal(from, listed) {
+			t.Errorf("tickets made from %v; want the list's order %v", from, listed)
+		}
+	})
+}

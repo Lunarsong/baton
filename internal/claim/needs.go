@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"baton/internal/api"
 	"baton/internal/guard"
@@ -186,12 +187,22 @@ func (s *checkSpace) stale() ([]api.CheckRow, error) {
 		number                int64
 		state, agent, agentID string
 	}
-	rows, err := s.q.QueryContext(s.ctx, `SELECT t.id, t.number, t.state, a.handle, a.id FROM ticket_assignee ta
-		JOIN ticket t ON t.workspace_id = ta.workspace_id AND t.id = ta.ticket_id
-		JOIN actor a ON a.id = ta.actor_id
-		WHERE ta.workspace_id = ? AND ta.actor_id IN (SELECT cn.agent_id FROM connection cn
-			WHERE cn.responsible_human = ? AND cn.revoked_at IS NULL)
-		ORDER BY t.number, a.handle`, s.ws, s.human)
+	args := []any{s.ws}
+	for _, st := range s.cfg.Workflow.States {
+		if s.active(st.Name) {
+			args = append(args, st.Name)
+		}
+	}
+	if len(args) == 1 {
+		return nil, nil
+	}
+	// The tickets in an active state first, by ticket_state (CROSS JOIN and +, for SQLite, which has no statistics),
+	// then who each is assigned to: most tickets ever assigned are done.
+	rows, err := s.q.QueryContext(s.ctx, `SELECT t.id, t.number, t.state, a.handle, a.id FROM ticket t
+		CROSS JOIN ticket_assignee ta JOIN actor a ON a.id = ta.actor_id
+		WHERE t.workspace_id = ? AND t.state IN (?`+strings.Repeat(", ?", len(args)-2)+`) AND ta.workspace_id = t.workspace_id AND ta.ticket_id = t.id
+		AND ta.actor_id IN (SELECT cn.agent_id FROM connection cn WHERE cn.responsible_human = ? AND cn.revoked_at IS NULL)
+		ORDER BY +t.number, a.handle`, append(args, s.human)...)
 	if err != nil {
 		return nil, err
 	}

@@ -127,6 +127,7 @@ export function AddAgentDialog({
   const joins: Record<string, Join> = Object.fromEntries(chosen.flatMap((h) => (byKey[`${ws} ${h}`] ? [[h, byKey[`${ws} ${h}`]]] : [])))
   const [checked, setChecked] = useState(false)
   const [confirming, setConfirming] = useState(false)
+  const [pressed, setPressed] = useState(false)
   const idemExtend = useIdemKey()
   const idemMember = useIdemKey()
   const idemConn = useIdemKey()
@@ -248,11 +249,24 @@ export function AddAgentDialog({
       if (chosen.length && ws) setStep('set')
       return
     }
+    add()
+  }
+
+  function add() {
     setChecked(true)
+    if (!ready) return setPressed(true)
     if (!valid || !ws) return
     if (powers.length && !confirming) setConfirming(true)
     else void submit.run()
   }
+
+  // An Add pressed before each agent's part has loaded is carried out once they have, as Add connection's is.
+  useEffect(() => {
+    if (!pressed || !ready) return
+    setPressed(false)
+    add()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pressed, ready])
 
   const many = chosen.length > 1
   const heading =
@@ -294,7 +308,7 @@ export function AddAgentDialog({
           </>
         ) : (
           <>
-            {preset ? <Button onClick={close(onClose)}>Cancel</Button> : <Button onClick={() => (setStep('pick'), setConfirming(false))}>Back</Button>}
+            {preset ? <Button onClick={close(onClose)}>Cancel</Button> : <Button onClick={() => (setStep('pick'), setConfirming(false), setPressed(false))}>Back</Button>}
             <Button type="submit" form="add-agent-form" variant="primary" busy={submit.busy || (checked && !ready)} disabled={adminOnlyPart} data-testid="add-agent-add">
               {addText}
             </Button>
@@ -317,7 +331,7 @@ export function AddAgentDialog({
             label="Workspace"
             name="workspace"
             value={ws}
-            onChange={(e) => (setWs(e.target.value), setConfirming(false))}
+            onChange={(e) => (setWs(e.target.value), setConfirming(false), setPressed(false))}
             options={(preset ? offered : (choices ?? [])).map((w) => ({ value: w.key, label: `${w.key} · ${w.name}` }))}
             error={!ws ? 'No workspace to add it to: you administer none it is not in already.' : undefined}
           />

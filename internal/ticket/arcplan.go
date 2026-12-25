@@ -202,6 +202,11 @@ func IntoPlanReview(cfg *workflow.Config, to string) bool {
 	return false
 }
 
+// stepOrder orders an arc's steps as item.list does, so that a step's
+// place counted in it is the page's: where steps share a position, the one
+// touched last is first.
+const stepOrder = "position, touched_seq DESC, id"
+
 // planStep is one live step of a plan: its id, its place among the live
 // steps by position (as the arc page numbers them), and whether it is
 // open.
@@ -217,7 +222,7 @@ func PlanWarnings(ctx context.Context, q store.Queryer, ws int64, wsKey string, 
 	if guardPlanChecks.Off() {
 		return nil, nil
 	}
-	rows, err := q.QueryContext(ctx, "SELECT id, COALESCE(done_when, ''), state FROM item WHERE ticket_id = ? AND state <> 'dropped' ORDER BY position, created_seq", ref.ID)
+	rows, err := q.QueryContext(ctx, "SELECT id, COALESCE(done_when, ''), state FROM item WHERE ticket_id = ? AND state <> 'dropped' ORDER BY "+stepOrder, ref.ID)
 	if err != nil {
 		return nil, err
 	}

@@ -61,7 +61,8 @@ test('an arc’s pictures: no read until Show and none without pictures; the res
   await page.goto(`/t/${arc}`)
   const panel = page.getByTestId('arc-pictures')
   await expect(panel).toBeVisible()
-  expect((await panel.boundingBox())!.y).toBeGreaterThan((await page.getByTestId('arc-plan').boundingBox())!.y)
+  // Both places in one reading, once the page above them has settled.
+  await expect.poll(() => panel.evaluate((p) => p.getBoundingClientRect().y > document.querySelector('[data-testid="arc-plan"]')!.getBoundingClientRect().y)).toBe(true)
   await expect(page.getByTestId('arc-pictures-count')).toHaveText('5')
   const toggle = page.getByTestId('arc-pictures-toggle')
   await expect(toggle).toHaveAccessibleName('Show the pictures')
