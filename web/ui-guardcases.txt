@@ -574,3 +574,9 @@ fail ui_hold_pagehide src/pages/decide/SendBar.test.tsx a held Send whose page i
 fail ui_hold_follows src/pages/decide/SendBar.test.tsx a held Send whose page is left (BAT-217; ui_hold_pagehide, ui_hold_follows) > left in the app it counts on with the toasts, the same ten seconds, then says it was sent
 fail ui_hold_session src/signOutHeld.test.tsx its page left (true), the session ending by itself stops it at once: no words of it, no Undo and no draft for whoever signs in next (ui_hold_session)
 fail ui_hold_return src/lib/heldSend.test.ts sendHeld (ui_hold_return) > asks again with the same key once the page is back, when the reply went with it
+# A project's plan and its outcome wait on the one who asked for the plan (BAT-245).
+fail ui_arc_approval_named src/lib/arcApproval.test.ts whom a project’s approval waits on (BAT-245) > names the one who asked to everyone else, who may still approve it
+fail ui_arc_weigh_in_only src/lib/arcApproval.test.ts whom a project’s approval waits on (BAT-245) > asks only the view of one it is shared with to weigh in, unless it is theirs too
+fail ui_arc_share_may src/lib/arcApproval.test.ts whom a project’s approval waits on (BAT-245) > offers Share… the people who may approve projects and are not asked yet
+fail ui_needs_arc_asker src/lib/needs.test.ts forWords on a project’s plan or outcome (BAT-245) > says the viewer asked for it, or whose person they are, never the planner’s
+fail ui_needs_quiet_alone src/pages/NeedsLayout.test.tsx Dashboard, by kind > with nothing of the viewer’s, keeps the line of what waits on someone else; with none, says nothing waits (BAT-245)

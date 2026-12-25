@@ -116,7 +116,7 @@ test('a plan goes to the one who asked for it, who asks another to weigh in, the
   await weigh.getByTestId('approval-lean-send').click()
   await expect(weigh.getByTestId('approval-lean-change')).toBeVisible()
   await page.goto('/w/PA/arcs')
-  await expect(listed).toHaveText(/Weigh in|Plan waits on lead/)
+  await expect(listed).toHaveText('Plan waits on lead')
 
   // lead reads it, and asks sam to approve it too: it is then sam's as well as lead's.
   await as(lead.web, project)

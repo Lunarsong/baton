@@ -616,6 +616,13 @@ a.title:focus-visible::after {
   }
 }
 
+/* On a phone an empty section's quiet line wraps under its words: the box keeps room over and under the two. */
+@media (max-width: 699px) {
+  .empty:has(.quietInline) {
+    padding-block: 8px;
+  }
+}
+
 .quietRows {
   margin-top: 4px;
 }

@@ -147,6 +147,16 @@ describe('Dashboard, by kind', () => {
     expect(all(el, `${tid('needs-row')}[data-object="PA-D1"]`)).toHaveLength(0)
     expect(el.querySelector(`${tid('needs-section')}[data-section="decide"]`)?.getAttribute('data-count')).toBe('1')
   })
+  it('with nothing of the viewer’s, keeps the line of what waits on someone else; with none, says nothing waits (BAT-245)', async () => {
+    const w = world(false)
+    const empty = { ...w, counts: { total: 0, fyi: 0, asked: 0, check: 0 } as NeedsGet['counts'], sections: w.sections!.map((sec) => ({ ...sec, count: 0, rows: [], checks: [] })) }
+    read = { ...empty, sections: empty.sections.map((sec) => (sec.section === 'approve' ? { ...sec, others: 1, others_of: ['sam'] } : sec)) } as NeedsGet
+    const el = await draw()
+    expect(el.querySelector(tid('needs-quiet'))?.textContent).toContain('1 waits on sam.')
+    expect(el.querySelector(tid('needs-nothing'))).toBeNull()
+    await act(async () => push(empty as NeedsGet))
+    expect(el.querySelector(tid('needs-nothing'))).not.toBeNull()
+  })
   it('has no Start here when nothing stands out', async () => {
     read = world(false)
     const el = await draw()
