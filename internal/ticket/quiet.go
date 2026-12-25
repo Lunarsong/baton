@@ -402,7 +402,7 @@ func LostTo(ctx context.Context, q store.Queryer, actorID string, workspaces []i
 	more, args := lostWhere(actorID, workspaces, key, now)
 	rows, err := q.QueryContext(ctx, `SELECT k.key, k.id, t.number, t.state, c.id, c.ended_at, a.handle, h.taken_at,
 		COALESCE((SELECT MIN(e.seq) FROM event e WHERE e.workspace_id = h.workspace_id AND e.object_id = h.id), 0)
-		FROM claim c JOIN claim h ON h.workspace_id = c.workspace_id AND h.ticket_id = c.ticket_id AND h.state = 'active' AND h.actor_id <> c.actor_id
+		FROM claim c JOIN claim h ON h.workspace_id = c.workspace_id AND h.ticket_id = c.ticket_id AND h.state = 'active'
 		JOIN session s ON s.id = h.session_id JOIN actor a ON a.id = h.actor_id
 		JOIN ticket t ON t.workspace_id = c.workspace_id AND t.id = c.ticket_id JOIN workspace k ON k.id = c.workspace_id
 		WHERE c.state IN ('expired', 'revoked') AND h.expires_at > ? AND s.ended_at IS NULL AND s.expires_at > ?

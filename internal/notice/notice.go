@@ -886,7 +886,7 @@ func lostText(lost []api.LostTicket, budget int) string {
 			return text
 		}
 	}
-	return l.Ticket + ": " + l.Words() + ". To take it: baton needs"
+	return l.Ticket + ": " + l.Words() + ". See baton needs"
 }
 
 // Fit keeps the first notices whose member fits budget bytes, with "+n"

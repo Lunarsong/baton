@@ -88,6 +88,9 @@ const (
 	CallItems    = "owed.list section=" + api.SectionUnblock
 	CallReady    = "ticket.list ready_for=me"
 	CallMentions = "needs.get section=fyi"
+	// CallLost is the claims part's call when it holds more lost tickets
+	// than it shows: they are not mine to list by claimed_by.
+	CallLost = "needs.get section=" + api.SectionCheck
 	// CallOwedReviews is the owed part's call when it holds a review, which
 	// owed.list never lists (R226): needs.get lists both (R353).
 	CallOwedReviews = "needs.get"
@@ -558,6 +561,9 @@ func Read(ctx context.Context, q store.Queryer, s identity.SessionRef, since map
 		return nil, fmt.Errorf("digest lost tickets: %w", err)
 	}
 	d.Claims = part(slices.Concat(gone, lost, held), CallClaims)
+	if len(gone) > PartRows {
+		d.Claims.Call = CallLost
+	}
 	d.Behind, d.MyOpenItems, d.ReadyForMe = part(behind, CallBehind), part(items, CallItems), part(ready, CallReady)
 	d.Flow = flowOf(flows)
 	mine, people := questionRows(asked, now)

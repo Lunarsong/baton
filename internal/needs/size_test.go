@@ -560,3 +560,17 @@ func TestAskedRowFit(t *testing.T) {
 		})
 	}
 }
+
+// TestLostRowFits (BAT-239): a lost ticket's Check row at the longest key
+// and state names is cut to its budget, and its command never is.
+func TestLostRowFits(t *testing.T) {
+	l := api.LostTicket{Ticket: "ABCDEFGHIJ-999999", State: strings.Repeat("s", 40), Since: 1798761540000, ReturnedAt: 1798761540000,
+		MoveTo: strings.Repeat("m", 40), Version: 1234}
+	move := l.Take() + ", " + api.GiveUp
+	r := api.CheckRow{ID: "kc_01JA6Z3E4M7Q8R2S5T6V7W8X9Y", At: l.Since, Source: api.NewsClaimLost, Workspace: "ABCDEFGHIJ", Ticket: l.Ticket, State: l.State,
+		Code: l.Code(), What: l.Words(), Move: move, Read: "ticket.get", New: true}
+	fitCheck(&r)
+	if n := core.EncodedLen(&r); n > RowBudget || r.Move != move || !strings.HasPrefix(r.What, "you lost it: back in ") {
+		t.Errorf("%d bytes of %d: %+v", n, RowBudget, r)
+	}
+}
