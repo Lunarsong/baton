@@ -166,6 +166,22 @@ describe('stopOnPageHide (ui_feed_pagehide)', () => {
     })
   }
 
+  it('brought back where the browser says only that it was hidden, it stays live past the time a hidden page rests at', async () => {
+    const s = heldServer()
+    const target = new EventTarget()
+    const unlisten = stopOnPageHide(s.f, target as unknown as Window)
+    void s.f.run()
+    await s.clock.pass(0)
+    target.dispatchEvent(new Event('pagehide'))
+    s.sight.hide()
+    s.sight.showUnsaid()
+    target.dispatchEvent(new Event('pageshow'))
+    await s.clock.pass(2 * UNSEEN_MS)
+    expect(s.open()).toBe(1)
+    unlisten()
+    s.f.stop()
+  })
+
   it('left before its first read answered, it reads nothing until it is back; brought back behind another tab, until it is looked at', async () => {
     const s = heldServer()
     const target = new EventTarget()

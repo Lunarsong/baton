@@ -143,8 +143,9 @@ export class HeldReads {
       void this.sleep(UNSEEN_MS, l.signal).then(() => {
         if (l.signal.aborted) return
         leaving = undefined
-        this.unseen = true
-        if (this.open?.held) this.giveUp()
+        // A page brought back may be in sight with no event that said so.
+        this.unseen = this.sight.hidden()
+        if (this.unseen && this.open?.held) this.giveUp()
       })
     }
     const off = this.sight.onChange(seen)

@@ -91,6 +91,10 @@ export class HandSight implements Sight {
   show(): void {
     this.to(false)
   }
+  /** In sight again, with no event that says so. */
+  showUnsaid(): void {
+    this.out = false
+  }
 }
 
 /** The server's refusal of a cursor past its head, as after a restore to an older backup. */
