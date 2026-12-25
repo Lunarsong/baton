@@ -306,7 +306,11 @@ export function BoardPage() {
         for (const k of heardReads(events, ws)) invalidate(k)
         scheduleRefresh()
       },
-      onReset: () => scheduleRefresh(),
+      onReset: () => {
+        // The restored board's sequence may be lower than the one on screen.
+        latest.current = undefined
+        scheduleRefresh()
+      },
       onStatus: setFeed,
       fatal: (e) => e instanceof ApiError && [401, 403, 404].includes(e.status),
       retryDelay: (_n, e) => (e instanceof ApiError && e.problem.retry_after_ms ? e.problem.retry_after_ms : undefined),

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../api/client'
 import type { FeedEvent, FeedPage } from '../api/types'
 import { Feed, stopOnPageHide, watchNetwork, type FeedStatus } from './feed'
-import { cutBy, FeedClock, HandSight, limited, noSleep } from './feedClock.test-util'
+import { cutBy, FeedClock, HandSight, limited, noSleep, pastItsHead } from './feedClock.test-util'
 import { ASK_MS, HeldReads, HUNG_MS, LATE_MS, TRY_MS, UNSEEN_MS } from './heldReads'
 
 function ev(seq: number): FeedEvent {
@@ -96,6 +96,18 @@ describe('Feed', () => {
     expect(sc.afters).toEqual([10, 11, 4, 5])
   })
 
+  it('a restore to before its cursor is seen by the refusal, whatever the epoch: it hands on nothing old, and follows from the head', async () => {
+    const sc = scripted([page([], 12), pastItsHead(), page([ev(1), ev(2)], 4), page([ev(5)], 5)])
+    const got: number[] = []
+    const resets: number[] = []
+    const f = new Feed({ read: sc.read, after: 12, onEvents: (es) => got.push(...es.map((e) => e.seq)), onReset: (p) => resets.push(p.head_seq), sleep: noSleep })
+    sc.bind(f)
+    await f.run()
+    expect(resets).toEqual([4])
+    expect(sc.afters).toEqual([12, 12, 0, 4, 5])
+    expect(got).toEqual([5])
+  })
+
   it('stops for good on a fatal error', async () => {
     const sc = scripted([new Error('401')])
     const states: FeedStatus['state'][] = []
@@ -125,6 +137,54 @@ describe('stopOnPageHide (ui_feed_pagehide)', () => {
     target.dispatchEvent(new Event('pagehide'))
     expect(signal?.aborted).toBe(true)
     unlisten()
+  })
+
+  /** The browser's events as a page is left, and as the Back button brings it back, with and without the change of sight between. */
+  for (const seen of [true, false]) {
+    it(`a page the Back button brings back reads on from its cursor, once, ${seen ? 'where the browser says it was hidden' : 'where it says nothing of that'} (ui_feed_back)`, async () => {
+      const s = heldServer()
+      const target = new EventTarget()
+      const unlisten = stopOnPageHide(s.f, target as unknown as Window)
+      void s.f.run()
+      target.dispatchEvent(new Event('pageshow'))
+      await s.clock.pass(0)
+      for (let i = 0; i < 2; i++) {
+        target.dispatchEvent(new Event('pagehide'))
+        if (seen) s.sight.hide()
+        await s.clock.pass(60 * 60_000)
+        expect(s.open()).toBe(0)
+        s.commit()
+        if (seen) s.sight.show()
+        target.dispatchEvent(new Event('pageshow'))
+        await s.clock.pass(0)
+      }
+      expect(s.reads).toEqual(['now 10', 'held 10', 'now 10', 'held 11', 'now 11', 'held 12'])
+      expect(s.got).toEqual([11, 12])
+      expect([...new Set(s.states())]).toEqual(['connecting', 'live'])
+      unlisten()
+      s.f.stop()
+    })
+  }
+
+  it('left before its first read answered, it reads nothing until it is back; brought back behind another tab, until it is looked at', async () => {
+    const s = heldServer()
+    const target = new EventTarget()
+    const unlisten = stopOnPageHide(s.f, target as unknown as Window)
+    s.slow.by = new Promise(() => {})
+    void s.f.run()
+    await s.clock.pass(0)
+    target.dispatchEvent(new Event('pagehide'))
+    s.slow.by = undefined
+    s.sight.hide()
+    await s.clock.pass(60_000)
+    target.dispatchEvent(new Event('pageshow'))
+    await s.clock.pass(60_000)
+    expect(s.reads).toEqual(['now 10'])
+    s.sight.show()
+    await s.clock.pass(60_000)
+    expect(s.reads).toEqual(['now 10', 'now 10', 'held 10'])
+    unlisten()
+    s.f.stop()
   })
 })
 

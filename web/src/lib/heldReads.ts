@@ -15,7 +15,9 @@
 //
 // A page that still says live from before, as one looked at again does,
 // stops saying so when a read meant to answer at once has not after LATE_MS;
-// after HUNG_MS that read has failed, and is asked again.
+// after HUNG_MS that read has failed, and is asked again. A page that is left
+// reads nothing, and reads on as one looked at again does if the browser
+// kept it and the Back button brings it back.
 //
 // Feed and ListFeed both keep them here, so no page has to.
 import { ApiError } from '../api/client'
@@ -103,6 +105,10 @@ export class HeldReads {
   private readonly now: () => number
   /** Out of sight for UNSEEN_MS, or since the page was opened. */
   private unseen = false
+  /** Left for another page, and not brought back. */
+  private left = false
+  /** Ends seen()'s wait. */
+  private look?: () => void
   /** Until when the page asks rather than waits. */
   private askUntil = -Infinity
   /** The read now open: whether it is held, and what ends it. */
@@ -128,8 +134,7 @@ export class HeldReads {
         if (leaving && this.now() - since >= UNSEEN_MS && !slept.off() && this.open?.held) this.giveUp()
         leaving?.abort()
         leaving = undefined
-        this.unseen = false
-        if (!wakes.off()) this.wake()
+        this.show()
         return
       }
       if (this.unseen || leaving) return
@@ -153,24 +158,46 @@ export class HeldReads {
     )
   }
 
+  /** The page is looked at again, or is back: it reads on. */
+  private show(): void {
+    this.unseen = this.left = false
+    this.look?.()
+    if (!wakes.off()) this.wake()
+  }
+
+  /** The page is left: whatever read is open ends, and none begins until it is back. */
+  leave(): void {
+    this.left = true
+    this.giveUp()
+  }
+
+  /** The browser brought the page back as it was; one behind another tab reads on once it is looked at. */
+  back(): void {
+    if (this.left && !this.sight.hidden()) this.show()
+  }
+
   /** Whether the page reads nothing until it is looked at again. */
   get resting(): boolean {
-    return this.unseen
+    return this.unseen || this.left
+  }
+
+  /** Whether a read must wait for that: out of sight, one that has neither answered nor failed yet need not. */
+  rests(read: boolean): boolean {
+    return this.left || (this.unseen && read)
   }
 
   /** Resolves when the page is looked at again, or the signal aborts. */
   async seen(signal: AbortSignal): Promise<void> {
-    while (this.unseen && !signal.aborted) {
-      await new Promise<void>((resolve) => {
-        const off = this.sight.onChange(done)
-        function done() {
-          off()
-          signal.removeEventListener('abort', done)
-          resolve()
-        }
-        signal.addEventListener('abort', done, { once: true })
-      })
-    }
+    if (!this.resting || signal.aborted) return
+    await new Promise<void>((resolve) => {
+      const done = () => {
+        this.look = undefined
+        signal.removeEventListener('abort', done)
+        resolve()
+      }
+      this.look = done
+      signal.addEventListener('abort', done, { once: true })
+    })
   }
 
   /** Runs one read, which ends with the error given to open.end. */

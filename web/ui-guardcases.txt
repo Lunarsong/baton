@@ -400,6 +400,16 @@ fail ui_late_read_says src/lib/listFeed.test.ts ListFeed out of sight (BAT-279) 
 fail ui_hung_read_ends src/lib/feed.test.ts Feed out of sight (BAT-279) > a read at once that never answers is ended as failed after a while, and asked again from the same cursor
 fail ui_hung_read_ends src/lib/listFeed.test.ts ListFeed out of sight (BAT-279) > a read at once that never answers is ended as failed after a while, and asked again; a stream is not
 
+# A page the browser kept, brought back by the Back button, reads on (BAT-284).
+fail ui_feed_back src/lib/feed.test.ts stopOnPageHide (ui_feed_pagehide) > a page the Back button brings back reads on from its cursor, once, where the browser says it was hidden (ui_feed_back)
+fail ui_feed_back src/lib/feed.test.ts stopOnPageHide (ui_feed_pagehide) > a page the Back button brings back reads on from its cursor, once, where it says nothing of that (ui_feed_back)
+fail ui_feed_back src/lib/listFeed.test.ts ListFeed out of sight (BAT-279) > left, and brought back by the Back button, it opens its stream again from its cursor, with nothing said to have failed (ui_feed_back)
+
+# After a restore to before a page's cursor the server refuses it; the page
+# reads its state again and follows from the head (BAT-284).
+fail ui_feed_past_head src/lib/feed.test.ts Feed > a restore to before its cursor is seen by the refusal, whatever the epoch: it hands on nothing old, and follows from the head
+fail ui_feed_past_head src/lib/listFeed.test.ts ListFeed out of sight (BAT-279) > a restore to before the page’s cursor is seen by the refusal, whatever the epoch: the page reads its state again, and the feed follows from the heads
+
 # A page refused a held read for the limit asks every few seconds and stays
 # live, and tries for a held read again.
 fail ui_limit_asks src/lib/feed.test.ts Feed refused a held read for the limit (BAT-279) > reads every few seconds without waiting, live as of its last answer, and tries for a held read again now and then

@@ -354,7 +354,7 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
     },
     [ws, me, key],
   )
-  const history = useHistory(ws, key, ticket.data?.as_of_seq, onEvents)
+  const history = useHistory(ws, key, ticket.data?.as_of_seq, onEvents, () => stream.current?.reload())
 
   const move = useMoveFlow({
     config: cfg,
@@ -1154,12 +1154,14 @@ function EditForm({ t: latest, cfg, ws, onDone, onReload, onCancel }: { t: Ticke
  * on every event of the ticket from the read the page began with, which
  * keeps the history, the top screen and the stream live.
  */
-export function useHistory(ws: string | undefined, key: string, startAfter: number | undefined, onEvents: (es: FeedEvent[]) => void) {
+export function useHistory(ws: string | undefined, key: string, startAfter: number | undefined, onEvents: (es: FeedEvent[]) => void, onReset?: () => void) {
   const [events, setEvents] = useState<FeedEvent[]>([])
   const [status, setStatus] = useState<FeedStatus>({ state: 'connecting' })
   const [error, setError] = useState<unknown>()
   const onEventsRef = useRef(onEvents)
   onEventsRef.current = onEvents
+  const onResetRef = useRef(onReset)
+  onResetRef.current = onReset
   const started = startAfter !== undefined
   const startRef = useRef(startAfter)
   if (startRef.current === undefined) startRef.current = startAfter
@@ -1185,7 +1187,8 @@ export function useHistory(ws: string | undefined, key: string, startAfter: numb
     let live = true
     setEvents([])
     setError(undefined)
-    ;(async () => {
+    /** Reads and shows the history whole; its last sequence. */
+    const history = async () => {
       let after = 0
       const all: FeedEvent[] = []
       for (let i = 0; i < 10; i++) {
@@ -1194,8 +1197,12 @@ export function useHistory(ws: string | undefined, key: string, startAfter: numb
         after = page.next_after
         if (!page.has_more) break
       }
+      if (live) setEvents(all)
+      return after
+    }
+    ;(async () => {
+      const after = await history()
       if (!live) return
-      setEvents(all)
       const own = (e: FeedEvent) => e.type.startsWith('ticket.') || e.type.startsWith('summary.')
       // The history's read just answered: the feed is live as of it and
       // goes straight to its long-poll, the page's one (BAT-160).
@@ -1206,6 +1213,10 @@ export function useHistory(ws: string | undefined, key: string, startAfter: numb
         onEvents: (es) => {
           setEvents((xs) => [...xs, ...es.filter((e) => own(e) && !xs.some((x) => x.seq === e.seq))])
           onEventsRef.current(es)
+        },
+        onReset: () => {
+          onResetRef.current?.()
+          history().catch((e) => live && setError(e))
         },
         onStatus: setStatus,
         fatal: (e) => e instanceof ApiError && [401, 403, 404].includes(e.status),

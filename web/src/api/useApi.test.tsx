@@ -35,7 +35,7 @@ const server = vi.hoisted(() => {
 })
 
 import { keys, prefetchTicket, useConfig, useTicket } from './queries'
-import { clearCache, heardOf, invalidate, TRUST_FEED, TRUST_JUST_READ, TRUST_UNHEARD, wrote } from './useApi'
+import { clearCache, heardOf, invalidate, readAllAgain, TRUST_FEED, TRUST_JUST_READ, TRUST_UNHEARD, wrote } from './useApi'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -182,6 +182,18 @@ describe('a write’s invalidation stands in for its live event (R375)', () => {
     invalidate(keys.ticket('PA-3'), heardOf('PA', [{ seq: 43, at: 6, actor: { handle: 'impl-1' } }]))
     await settle()
     expect(server.reads).toBe(4)
+  })
+
+  it('after a restore every read on screen is asked again, and an event below the page’s old write is news', async () => {
+    await openPage([])
+    await settle()
+    wrote('PA', 41)
+    readAllAgain()
+    await settle()
+    expect(server.reads).toBe(2)
+    invalidate(keys.ticket('PA-3'), heardOf('PA', [{ seq: 5, at: 5, actor: { handle: 'impl-1' } }]))
+    await settle()
+    expect(server.reads).toBe(3)
   })
 
   it('reads another actor’s event in the batch of a write’s events, at the same time', async () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { EventListPage, FeedEvent } from '../api/types'
-import type { FeedStatus } from './feed'
-import { cutBy, FeedClock, HandSight, limited, noSleep } from './feedClock.test-util'
+import { stopOnPageHide, type FeedStatus } from './feed'
+import { cutBy, FeedClock, HandSight, limited, noSleep, pastItsHead } from './feedClock.test-util'
 import { ASK_MS, HUNG_MS, LATE_MS, TRY_MS, UNSEEN_MS } from './heldReads'
 import { ListFeed } from './listFeed'
 
@@ -165,6 +165,7 @@ function openServer() {
       calls.push(`${short ? 'now' : 'held'} ${cursor}`)
       if (short && slow.by) await cutBy(slow.by, signal)
       if (short && fail.now) throw fail.now
+      if (Number(cursor.split(':')[1]) > head) throw pastItsHead()
       const es = after(cursor).slice(0, most)
       if (!short && es.length === 0) await new Promise((_, reject) => signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true }))
       return { ...page(es, `PA:${es.at(-1)?.seq ?? head}`), epoch, has_more: es.length < after(cursor).length }
@@ -193,8 +194,8 @@ function openServer() {
     fail,
     resets: () => resets,
     /** The server restored from a backup, its head at n. */
-    restore: (n: number) => {
-      epoch = 'e2'
+    restore: (n: number, as = 'e2') => {
+      epoch = as
       events = []
       head = n
     },
@@ -306,6 +307,56 @@ describe('ListFeed out of sight (BAT-279)', () => {
     s.commit()
     await s.clock.pass(0)
     expect(s.got).toEqual([41])
+    s.f.stop()
+  })
+
+  it('left, and brought back by the Back button, it opens its stream again from its cursor, with nothing said to have failed (ui_feed_back)', async () => {
+    const s = openServer()
+    const target = new EventTarget()
+    const unlisten = stopOnPageHide(s.f, target as unknown as Window)
+    void s.f.run()
+    await s.clock.pass(0)
+    target.dispatchEvent(new Event('pagehide'))
+    await s.clock.pass(0)
+    expect(s.streaming()).toBe(false)
+    s.commit()
+    target.dispatchEvent(new Event('pageshow'))
+    await s.clock.pass(0)
+    expect(s.calls).toEqual(['now PA:10', 'open PA:10', 'now PA:10', 'resume PA:11'])
+    expect(s.got).toEqual([11])
+    expect(s.states()).toEqual(['connecting', 'live'])
+    unlisten()
+    s.f.stop()
+  })
+
+  it('a restore to before the page’s cursor is seen by the refusal, whatever the epoch: the page reads its state again, and the feed follows from the heads', async () => {
+    const s = openServer()
+    void s.f.run()
+    await s.clock.pass(0)
+    s.sight.hide()
+    await s.clock.pass(UNSEEN_MS)
+    s.restore(4, 'e1')
+    s.sight.show()
+    await s.clock.pass(1000)
+    expect(s.resets()).toBe(1)
+    expect(s.calls.slice(2)).toEqual(['now PA:10', 'now ', 'now ', 'resume PA:4'])
+    s.commit()
+    await s.clock.pass(0)
+    expect(s.got).toEqual([5])
+    expect(s.said().at(-1)).toBe('live')
+    s.f.stop()
+  })
+
+  it('a refusal of anything else keeps the cursor, and one that goes on is asked ever less often', async () => {
+    const s = openServer()
+    s.fail.now = pastItsHead('types')
+    void s.f.run()
+    await s.clock.pass(1000)
+    expect(s.calls).toEqual(['now PA:10', 'now PA:10'])
+    s.fail.now = pastItsHead()
+    await s.clock.pass(60_000)
+    expect(s.calls.length).toBeLessThan(12)
+    expect(s.resets()).toBe(0)
     s.f.stop()
   })
 

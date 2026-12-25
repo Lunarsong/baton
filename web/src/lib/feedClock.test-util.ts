@@ -93,6 +93,10 @@ export class HandSight implements Sight {
   }
 }
 
+/** The server's refusal of a cursor past its head, as after a restore to an older backup. */
+export const pastItsHead = (field = 'after'): ApiError =>
+  new ApiError({ type: 'about:blank', title: 'Validation failed', status: 400, code: 'validation_failed', detail: 'after is beyond the latest sequence number.', fix: '', retryable: false, field })
+
 /** The server's refusal of a fifth held read, or of any request past the sign-in's allowance. */
 export const limited = (): ApiError =>
   new ApiError({ type: 'about:blank', title: 'Rate limited', status: 429, code: 'rate_limited', detail: 'This credential already holds 4 open long-polls; at most 4 are open at once.', fix: '', retryable: true, retry_after_ms: 25_000 })

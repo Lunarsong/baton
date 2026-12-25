@@ -12,7 +12,8 @@
 // and the bell hear what it reads.
 import { ApiError } from '../api/client'
 import type { EventListPage, FeedEvent } from '../api/types'
-import { tellHearers, type FeedStatus } from './feed'
+import { readAllAgain } from '../api/useApi'
+import { NO_EPOCH, pastHead, tellHearers, type FeedStatus } from './feed'
 import { guard } from './guard'
 import { ASK_MS, HeldReads, Rested, type HeldReadsOptions } from './heldReads'
 import { readFrames, type StreamFrame } from './stream'
@@ -93,6 +94,16 @@ export class ListFeed {
   stop(): void {
     this.ctl.abort()
     this.set({ state: 'stopped', asOf: this.status.asOf })
+  }
+
+  /** The page is left: the open read ends, and none begins until back(). */
+  leave(): void {
+    this.held.leave()
+  }
+
+  /** The browser brought the page back: it reads on from its cursor at once. */
+  back(): void {
+    this.held.back()
   }
 
   private set(s: FeedStatus) {
@@ -189,7 +200,7 @@ export class ListFeed {
     this.set({ state: 'connecting' })
     this.held.watch(signal)
     while (!signal.aborted) {
-      if (this.held.resting && (heard || failures > 0)) {
+      if (this.held.rests(heard || failures > 0)) {
         await this.held.seen(signal)
         heard = caughtUp = false
         continue
@@ -219,6 +230,7 @@ export class ListFeed {
           this.cursor = ''
           heard = caughtUp = false
           this.live(now())
+          readAllAgain()
           this.o.onReset?.()
           continue
         }
@@ -239,6 +251,8 @@ export class ListFeed {
           return
         }
         if (resumeFromCursor.off()) this.cursor = this.start
+        // The next answer, from the heads, is then read as a new epoch's.
+        if (pastHead(e)) [this.cursor, this.epoch] = ['', NO_EPOCH]
         heard = caughtUp = false
         this.set({ state: 'reconnecting', asOf: this.status.asOf })
         const delay = this.o.retryDelay?.(failures, e) ?? backoff[Math.min(failures, backoff.length - 1)]
