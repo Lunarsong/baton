@@ -33,9 +33,9 @@ func sortAsk(addressee string) body {
 }
 
 // TestSortStepsPlace (BAT-182): a question marked sort_steps is taken on a
-// project and to an agent alone, its row and its entry carry the mark,
-// which no other question has, and entry.list lists those marked alone
-// with sort_steps. Guard: sort_steps_place.
+// project that is not finished and to an agent alone, its row and its entry
+// carry the mark, which no other question has, and entry.list lists those
+// marked alone with sort_steps. Guard: sort_steps_place.
 func TestSortStepsPlace(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := newWorld(t, engine)
@@ -78,6 +78,12 @@ func TestSortStepsPlace(t *testing.T) {
 		if got := w.list(w.lead, arc, query("type", "question", "state", "all", "sort_steps", "true")); got.Total != 1 || got.Entries[0].ID != asked.ID {
 			t.Errorf("those marked alone: %s; want %s", jsonOf(t, got), asked.ID)
 		}
+		shut := w.project("Refunds to a gift card")
+		w.lead.Call("ticket.transition", apitest.P{"key": shut}, body{"expected_version": 1, "to": "dropped", "reason": "The partner left."}).
+			WantStatus(t, http.StatusOK)
+		if p := w.try(w.lead, shut, sortAsk("plan-1")).WantProblem(t, http.StatusBadRequest, problem.CodeValidationFailed); !strings.Contains(p.Detail, "dropped") {
+			t.Errorf("on a dropped project: %s", p.Detail)
+		}
 		w.Check(t)
 	})
 }
@@ -86,7 +92,8 @@ func TestSortStepsPlace(t *testing.T) {
 // sort_steps. Of several sent at once by two people one is taken, and each
 // other is refused 409 already_asked, naming it; its sender's retry gets
 // its result again; another project, and a question without the mark, are
-// free; and once it is answered, or withdrawn, the next is taken. Guard:
+// free; once it is answered, or withdrawn, the next is taken; and an
+// answered one goes back to open only while no other is open. Guard:
 // sort_steps_once.
 func TestSortStepsOnce(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
@@ -149,7 +156,15 @@ func TestSortStepsOnce(t *testing.T) {
 		if a := w.answer(plan, arc, next.ID, "Each is on a step."); a.QuestionState != api.EntryAnswered {
 			t.Fatalf("the answer left it %s", a.QuestionState)
 		}
-		w.add(alice, arc, sortAsk("plan-1"))
+		last := w.add(alice, arc, sortAsk("plan-1"))
+		reopen := func() *apitest.Response {
+			return w.lead.Call("entry.set_state", apitest.P{"key": arc, "id": next.ID}, body{"expected_version": 2, "state": "open"})
+		}
+		if p := reopen().WantProblem(t, http.StatusConflict, problem.CodeAlreadyAsked); p.Field != "state" || !strings.Contains(p.Detail, last.ID) {
+			t.Errorf("back to open while %s is: refused on %q: %s", last.ID, p.Field, p.Detail)
+		}
+		alice.Call("entry.set_state", apitest.P{"key": arc, "id": last.ID}, body{"expected_version": 1, "state": "withdrawn"}).WantStatus(t, http.StatusOK)
+		reopen().WantStatus(t, http.StatusOK)
 		w.Check(t)
 	})
 }

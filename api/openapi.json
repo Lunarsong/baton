@@ -17924,7 +17924,7 @@
             "type": "string"
           },
           "live_connection": {
-            "description": "member.get of an agent: whether it has a live connection to this workspace, one confirmed by a person who may write here, enrolled, not revoked and not expired; without one nothing sent to it is read. Absent for a person, and from every other reply",
+            "description": "member.get of an agent: whether it has a live connection to this workspace, one confirmed by a person who may write here, enrolled, not revoked and not expired. Absent for a person, and from every other reply",
             "type": "boolean"
           },
           "roles": {
@@ -45816,7 +45816,7 @@
                 }
               }
             },
-            "description": "Conflict: version_conflict, workspace_archived"
+            "description": "Conflict: already_asked, version_conflict, workspace_archived"
           },
           "413": {
             "content": {
@@ -45916,6 +45916,7 @@
           "versioned": true,
           "errors": [
             "access_required",
+            "already_asked",
             "connection_mismatch",
             "csrf_failed",
             "idempotency_key_reused",

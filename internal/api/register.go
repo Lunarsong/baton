@@ -535,7 +535,7 @@ func specs() []registry.Spec {
 			In: EntrySetStateIn{}, Out: EntrySetStateOut{},
 			Events: []string{"entry.state_set", "wait.satisfied", "ticket.unblocked", "wait.cancelled"},
 			Errors: []string{problem.CodeNotAuthor, problem.CodeTransitionNotAllowed, problem.CodeRequiredFieldsMissing,
-				problem.CodeReservedEntryType, problem.CodeInvalidReference}},
+				problem.CodeReservedEntryType, problem.CodeInvalidReference, problem.CodeAlreadyAsked}},
 
 		// Decisions (slice 2b plan, section 2). Every operation on
 		// /v1/decisions/{key} locks or reads the workspace of the key's

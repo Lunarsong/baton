@@ -10387,7 +10387,7 @@ export interface components {
             handle: string;
             /** @enum {string} */
             kind: "human" | "agent";
-            /** @description member.get of an agent: whether it has a live connection to this workspace, one confirmed by a person who may write here, enrolled, not revoked and not expired; without one nothing sent to it is read. Absent for a person, and from every other reply */
+            /** @description member.get of an agent: whether it has a live connection to this workspace, one confirmed by a person who may write here, enrolled, not revoked and not expired. Absent for a person, and from every other reply */
             live_connection?: boolean;
             /**
              * @description The role labels held; only the first of them when roles_count is sent
@@ -25378,7 +25378,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDocument"];
                 };
             };
-            /** @description Conflict: version_conflict, workspace_archived */
+            /** @description Conflict: already_asked, version_conflict, workspace_archived */
             409: {
                 headers: {
                     [name: string]: unknown;

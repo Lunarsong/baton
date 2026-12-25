@@ -262,7 +262,7 @@ type MemberView struct {
 	Truncated   bool     `json:"truncated,omitempty" doc:"The display name or the role labels were cut to fit the row; member.get returns them whole"`
 	Disabled    bool     `json:"disabled,omitempty" doc:"True when the member's account is disabled; absent otherwise"`
 	// LiveConnection is member.get's alone, and an agent's.
-	LiveConnection *bool `json:"live_connection,omitempty" doc:"member.get of an agent: whether it has a live connection to this workspace, one confirmed by a person who may write here, enrolled, not revoked and not expired; without one nothing sent to it is read. Absent for a person, and from every other reply"`
+	LiveConnection *bool `json:"live_connection,omitempty" doc:"member.get of an agent: whether it has a live connection to this workspace, one confirmed by a person who may write here, enrolled, not revoked and not expired. Absent for a person, and from every other reply"`
 }
 
 // member.get
