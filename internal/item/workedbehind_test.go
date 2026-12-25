@@ -62,21 +62,25 @@ func TestWorkingUnmovedCountsWork(t *testing.T) {
 			t.Fatalf("%s's flag names %q; want impl-1 (R386)", k, b.By)
 		}
 
-		// An open decision about it: it waits on a person, so it is not
-		// flagged; answered, the flag is back.
-		d := w.raise(w.impl, "scope", apitest.LeadHandle, body{"about": []string{k}})
-		w.wantBehind(k, "")
-		w.answer(d)
-		w.wantBehind(k, api.BehindWorking)
-
-		// A wait on a decision still open holds it by itself: a pending
-		// ratification keeps the wait open once the decision is answered.
 		sql := func(q string, args ...any) {
 			t.Helper()
 			if _, err := w.Store().W.ExecContext(context.Background(), q, args...); err != nil {
 				t.Fatal(err)
 			}
 		}
+
+		// An open decision about it, delegated or not: it waits on a
+		// person, so it is not flagged; answered, the flag is back.
+		d := w.raise(w.impl, "scope", apitest.LeadHandle, body{"about": []string{k}})
+		w.wantBehind(k, "")
+		sql("UPDATE decision SET state = 'delegated' WHERE state = 'open'")
+		w.wantBehind(k, "")
+		sql("UPDATE decision SET state = 'open' WHERE state = 'delegated'")
+		w.answer(d)
+		w.wantBehind(k, api.BehindWorking)
+
+		// A wait on a decision still open holds it by itself: a pending
+		// ratification keeps the wait open once the decision is answered.
 		sql(`INSERT INTO wait (id, workspace_id, ticket_id, kind, target, state, created_seq, created_at, created_by, updated_at, updated_by)
 			SELECT 'w_ratify', workspace_id, id, 'decision', 'd_ratify', 'open', 1, 1, created_by, 1, created_by FROM ticket WHERE workspace_id = ? AND ? = '`+apitest.PA+`-' || number`,
 			w.WS(apitest.PA), k)
