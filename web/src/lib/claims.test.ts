@@ -92,6 +92,8 @@ describe('claim badges', () => {
     expect(at({ quiet: { ...stays, session_ended: true } })[0][3]).toContain(': impl-1’s session ended, and it stays')
     // The next day, with the day.
     expect(at({ quiet: { ...quiet, until: since + 48 * 60 * MIN } }, since + 24 * 60 * MIN)[0].slice(1, 4)).toEqual(['quiet since Wed\u00a014:05', 'outline', 'quiet since Wed\u00a014:05: impl-1’s claim ran out, and it goes back to Ready on Fri\u00a014:05'])
+    // A week on is the same weekday: the date tells them apart.
+    expect(at({ quiet: { ...quiet, until: since + 168 * 60 * MIN } }, since + 24 * 60 * MIN)[0][3]).toBe('quiet since Wed\u00a014:05: impl-1’s claim ran out, and it goes back to Ready on 21\u00a0Oct\u00a014:05')
   })
 
   it('never draws the quiet mark beside held, stranded, stale or Not moved (ui_quiet_alone)', () => {

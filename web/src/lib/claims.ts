@@ -4,7 +4,7 @@
 // things (R170). Every signal is in words beside its colour or shape.
 import type { components } from '../api/schema'
 import type { Card, CardHolder } from '../api/types'
-import { atDayClock, dayClock } from './format'
+import { atDayClock, clock, dayClock, shortDate } from './format'
 import { guard } from './guard'
 
 const MIN = 60_000
@@ -138,6 +138,16 @@ export function quietOver(q: Pick<QuietTicket, 'until' | 'back_to'>, now: number
 export const quietSince = (q: Pick<QuietTicket, 'since'>, now: number) => `quiet since ${dayClock(q.since, now)}`
 
 /**
+ * When q's hours end, after a verb: "at 18:05", "on Tue 14:05"; with the date
+ * when that is the weekday it went quiet on, a week before, "on 2 Jan 14:05".
+ */
+function quietEnds(q: Pick<QuietTicket, 'since' | 'until'>, now: number): string {
+  const [a, b] = [new Date(q.since), new Date(q.until)]
+  const again = a.getDay() === b.getDay() && a.toDateString() !== b.toDateString() && b.toDateString() !== new Date(now).toDateString()
+  return again ? `on ${shortDate(q.until, now).replaceAll(' ', '\u00a0')}\u00a0${clock(q.until)}` : atDayClock(q.until, now)
+}
+
+/**
  * What became of a quiet ticket and what happens next (BAT-D121):
  * "impl-1’s claim ran out, and it goes back to Ready at 18:05", or "…, and
  * it stays in In progress; you are asked to look at it at 18:05".
@@ -145,7 +155,7 @@ export const quietSince = (q: Pick<QuietTicket, 'since'>, now: number) => `quiet
 export function quietNext(q: QuietTicket, names: QuietNames, now: number): string {
   const whose = q.actor === names.me ? 'your' : `${q.actor}’s`
   const how = `${whose} ${q.session_ended ? 'session ended' : 'claim ran out'}`
-  const then = atDayClock(q.until, now)
+  const then = quietEnds(q, now)
   if (q.back_to) return `${how}, and it goes back to ${names.backTo ?? q.back_to} ${then}`
   const asked = q.asks ? `; ${q.asks === names.me ? 'you are' : `${q.asks} is`} asked to look at it ${then}` : ''
   return `${how}, and it stays in ${names.state}${asked}`

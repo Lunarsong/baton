@@ -115,7 +115,7 @@ export function TicketPeek({ ticketKey: key, onChanged, onClose, returnFocus }: 
   // The approval the viewer is asked for (report F4): the ticket page's own rule.
   const approval = t && canWrite ? approvalMoves(cfg, t.state, targets, { human: asker.human, access, roles: mship?.roles ?? [] }) : undefined
   // A question starts at whoever works the ticket, the live claim's holder first (R306).
-  const claim = useClaim(key).data
+  const claim = useClaim(key, t?.changed?.seq).data
   const holder = claim?.active?.actor
   // A quiet ticket's mark, as its card draws it (BAT-D121): never beside the
   // facts' Not moved.

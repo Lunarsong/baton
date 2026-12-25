@@ -5,7 +5,7 @@
 // dialog that says what happens. A takeover of a holder that still renews is
 // forced and says so; a claim that changed while a dialog was open is read
 // again and shown, keeping the reason.
-import { useEffect, useId, useState, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { api, ApiError, call } from '../../api/client'
 import type { components } from '../../api/schema'
 import type { CurrentView, MemberView, TicketView } from '../../api/types'
@@ -37,10 +37,22 @@ export const claimKey = (key: string) => `claim:${key}`
  * The ticket's claim block, from snapshot.get; one read for the line and the
  * hand-off composer. A read just made is trusted by the next part of the
  * page that mounts it, as the ticket's own read is: a claim's event, a
- * claim action and an invalidation read it again.
+ * claim action and an invalidation read it again. With the ticket's last
+ * change, changed, a quiet ticket's is read again at each: its holder's
+ * entry, a hand-off or a wait moves its hours or ends them, and none of them
+ * is a claim's event.
  */
-export function useClaim(key: string | undefined) {
-  return useApi<SnapshotClaim>(key ? claimKey(key) : null, async () => (await call(() => api.GET('/v1/tickets/{key}/snapshot', { params: { path: { key: key! } } }))).claim, { trust: TRUST_JUST_READ })
+export function useClaim(key: string | undefined, changed?: number) {
+  const read = useApi<SnapshotClaim>(key ? claimKey(key) : null, async () => (await call(() => api.GET('/v1/tickets/{key}/snapshot', { params: { path: { key: key! } } }))).claim, { trust: TRUST_JUST_READ })
+  const seen = useRef(changed)
+  const quiet = !!read.data?.quiet
+  const { reload } = read
+  useEffect(() => {
+    if (changed === seen.current) return
+    seen.current = changed
+    if (quiet) void reload()
+  }, [changed, quiet, reload])
+  return read
 }
 
 export interface HoldLineProps {
@@ -60,7 +72,7 @@ export interface HoldLineProps {
 }
 
 export function HoldLine(p: HoldLineProps) {
-  const claim = useClaim(p.t.key)
+  const claim = useClaim(p.t.key, p.t.changed?.seq)
   const [act, setAct] = useState<Act>()
   const c = claim.data
   if (!c) return null
