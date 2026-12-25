@@ -43,3 +43,22 @@ func TestClaimsConfigDefaults(t *testing.T) {
 		t.Errorf("an empty takeover list stored as %s reads %v, want no role", raw, got)
 	}
 }
+
+// TestQuietMs (BAT-D121): how long a quiet ticket waits is the config's
+// whole hours, 4 when it names none, and 0 is no wait, not an absent one.
+// Guard quiet_hours.
+func TestQuietMs(t *testing.T) {
+	hours := func(h int) *Config { return &Config{Timings: &Timings{QuietHours: &h}} }
+	for _, c := range []struct {
+		name string
+		cfg  *Config
+		want int64
+	}{
+		{"no timings", &Config{}, 4}, {"timings without it", &Config{Timings: &Timings{LeaseS: 900}}, 4},
+		{"none", hours(0), 0}, {"a week", hours(168), 168},
+	} {
+		if got := c.cfg.QuietMs(); got != c.want*3600*1000 {
+			t.Errorf("%s: %d ms, want %d hours", c.name, got, c.want)
+		}
+	}
+}
