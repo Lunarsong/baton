@@ -167,7 +167,11 @@ func readClaimFlags(ctx context.Context, q store.Queryer, ws int64, cfg *workflo
 		f := out[id]
 		f.Flags[slices.Index(f.Flags, FlagStranded)] = FlagQuiet
 		f.QuietSince = x.Since
-		if x.Lapsed {
+		back, err := x.BackTo(cfg)
+		if err != nil {
+			return nil, err
+		}
+		if back != "" {
 			f.QuietUntil = due
 		}
 	}

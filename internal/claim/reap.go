@@ -208,10 +208,22 @@ func reapHandler() core.Write[api.ClaimReapIn, reapTarget, api.ClaimReapOut] {
 			// waits quiet, and the end names where it goes and when.
 			var l lapse
 			if state, at := deathOf(t.r, c.Now); state == StateExpired && t.r.State == StateActive {
-				if cfg.QuietMs() == 0 || guardLapseWaitsHours.Off() {
+				due := at + cfg.QuietMs()
+				if cfg.QuietMs() == 0 {
+					// An answer just before the end leaves its agent time to
+					// come back for it (Quiet.Due).
+					quiet, err := ticket.QuietOf(c.Ctx, c.Q, c.WS, []string{t.ref.ID}, c.Now)
+					if err != nil {
+						return nil, err
+					}
+					if q := quiet[t.ref.ID]; q != nil {
+						due = q.Due(cfg)
+					}
+				}
+				if cfg.QuietMs() == 0 && c.Now >= due || guardLapseWaitsHours.Off() {
 					l.movedTo, err = lapseBack(c, cfg, t.ref, t.r, "")
 				} else if l.returnsTo, err = lapseTo(c, cfg, t.ref, t.r); l.returnsTo != "" {
-					l.returnsAt = at + cfg.QuietMs()
+					l.returnsAt = due
 				}
 				if err != nil {
 					return nil, err
@@ -266,7 +278,7 @@ type lapse struct {
 // longer, so its listener hears of it.
 func endDeadTo(c *core.Cmd, ws int64, key string, r *row, why string, l lapse) (string, error) {
 	state, at := deathOf(r, c.Now)
-	reason, typ := "lease", EventExpired
+	reason, typ := lapsedReason, EventExpired
 	if state == StateRevoked {
 		reason, typ = why, EventRevoked
 		if reason == "" {
@@ -289,6 +301,9 @@ func endDeadTo(c *core.Cmd, ws int64, key string, r *row, why string, l lapse) (
 	handoff, err := handoffUnder(c, ws, r)
 	if err != nil {
 		return "", err
+	}
+	if handoff { // handed off, not quiet: it stays for whoever takes it
+		l.returnsTo, l.returnsAt = "", 0
 	}
 	var audience []string
 	if !r.Human {

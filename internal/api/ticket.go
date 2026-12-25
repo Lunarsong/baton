@@ -520,7 +520,7 @@ type Card struct {
 	IdleSince    int64       `json:"idle_since,omitempty" doc:"When its holder went idle"`
 	StaleSince   int64       `json:"stale_since,omitempty" doc:"When it went stale"`
 	QuietSince   int64       `json:"quiet_since,omitempty" doc:"With the quiet flag: since when there is no sign of its agent, whose claim ran out or ended with its session"`
-	QuietUntil   int64       `json:"quiet_until,omitempty" doc:"With the quiet flag, when its claim ran out: when it goes back to the ready state, the workspace's timings.quiet_hours after quiet_since"`
+	QuietUntil   int64       `json:"quiet_until,omitempty" doc:"With the quiet flag: when it goes back to the ready state, the workspace's timings.quiet_hours after quiet_since; none for a ticket that stays, its claim ended with its session or its workflow with no way back"`
 	SelfReviewed bool        `json:"self_reviewed,omitempty" doc:"Confirmed past review_by_other by a person"`
 	// DuplicateOf is a merged ticket's: the ticket it went into.
 	DuplicateOf string `json:"duplicate_of,omitempty" doc:"For a ticket in the duplicate state: the ticket it was merged into" example:"PA-42"`

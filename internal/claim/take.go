@@ -88,7 +88,7 @@ func takeHandler() core.Write[api.ClaimTakeIn, takeTarget, api.ClaimOut] {
 			}
 			if t.mine == nil && t.held == nil {
 				if t.run, err = runOf(c, ref.ID, t.cfg.TimingSet()); err == nil {
-					t.run, err = afterLapse(c, t.cfg, ref, t.run)
+					t.run, err = afterLapse(c, ref, t.run)
 				}
 			}
 			return t, err

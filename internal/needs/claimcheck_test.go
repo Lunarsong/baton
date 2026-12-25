@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -75,7 +76,7 @@ func TestCheckClaimRows(t *testing.T) {
 		}
 
 		// impl-1's claims lapse and the reaper ends them (R230): the
-		// lapsed ticket is stranded; the stopped one's lapse makes no
+		// lapsed tickets are stranded; the stopped one's lapse makes no
 		// second row, and coord-1 claims the picked-up one again.
 		lapsed, pickedUp, quiet := w.ticket(apitest.PA, "Lapsed"), w.ticket(apitest.PA, "Picked up"), w.ticket(apitest.PA, "Quiet")
 		inProgress(w.impl, lapsed)
@@ -124,11 +125,11 @@ func TestCheckClaimRows(t *testing.T) {
 		for _, r := range got[api.CheckClaimStranded] {
 			strandedOn[r.Ticket] = r
 		}
-		// A lapse is a release told to its agent, never a person's row
-		// (BAT-247): in a stored config with no edge back to ready, the
-		// lapsed ticket stays where it was, and the config is unchanged.
-		if len(got[api.CheckClaimStranded]) != 1 || len(strandedOn) != 1 {
-			t.Fatalf("lead's claim_stranded rows: %+v, want %s's alone", got[api.CheckClaimStranded], stranded)
+		// In a stored config with no edge back to ready, a lapsed ticket
+		// stays where it was, the config is unchanged, and its person is
+		// asked to look at it (BAT-239); the stopped one has its own row.
+		if len(got[api.CheckClaimStranded]) != 3 || strandedOn[stranded].Code != "abandoned" || strandedOn[lapsed].Code != "lease" || strandedOn[quiet].Code != "lease" {
+			t.Fatalf("lead's claim_stranded rows: %+v, want those of %s, %s and %s", got[api.CheckClaimStranded], stranded, lapsed, quiet)
 		}
 		if st := w.state(lapsed); st != "in-progress" {
 			t.Errorf("the lapsed ticket, with no edge back, is in %s, want in-progress", st)
@@ -372,8 +373,13 @@ func TestLapseReleases(t *testing.T) {
 				whys[e.Why] = true
 			}
 		}
+		for w := range whys {
+			if strings.HasPrefix(w, back+": you lost it: back in ready, quiet since ") {
+				whys[back] = true
+			}
+		}
 		for _, want := range []string{
-			"your claim on " + back + " lapsed: claim it again if you are still on it, or leave it",
+			back,
 			"your claim on " + waiting + " lapsed: claim it again if you are still on it, or leave it",
 		} {
 			if !whys[want] {
@@ -456,9 +462,9 @@ func TestLapseMovesByItsAgentsEdge(t *testing.T) {
 				w.Advance(4 * time.Hour)
 				w.RunJob(t, "claim.reap")
 
-				want, why := "in-progress", "your claim on "+key+" lapsed: claim it again if you are still on it, or leave it"
+				want, why := "in-progress", key+": quiet since 9 Oct 09:15 UTC, stays in in-progress, a person is asked to look at it. Take it: baton call claim.take key="+key
 				if c.moved {
-					want = "ready"
+					want, why = "ready", key+": you lost it: back in ready, quiet since 9 Oct 09:15 UTC. Take it: "+api.TakeCommand(key, "in-progress", 5)
 				}
 				if st := w.state(key); st != want {
 					t.Errorf("the lapsed ticket is in %s, want %s", st, want)

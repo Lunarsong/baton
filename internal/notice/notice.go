@@ -20,6 +20,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"baton/internal/api"
 	"baton/internal/core"
 	"baton/internal/guard"
 	"baton/internal/identity"
@@ -54,6 +55,8 @@ var (
 		"a session is not told that its connection gained a permission, which it may use at once")
 	guardGainedWaits = guard.Declare("notice_gained_waits",
 		"a read that waits for events carries and uses up the notice of a permission gained, which baton wait shows to nobody")
+	guardLost = guard.Declare("notice_lost",
+		"an agent's reply says nothing of the tickets it lost once the reply that told of the lapse is gone, so its next session hears nothing (BAT-239)")
 	guardBehindOwnMove = guard.Declare("behind_own_move",
 		"the reply to a holder's own move tells it the ticket is not moved, when the move into its state is what makes it so")
 )
@@ -70,6 +73,11 @@ type Tickets struct {
 	// holder is told again, and now the engine's time, both in Unix
 	// milliseconds (R482).
 	InReview func(ctx context.Context, q store.Queryer, ws int64, ids []string) (in map[string]bool, again, now int64, err error)
+	// Lost reads the tickets actorID held last and nobody has taken since
+	// its claim ran out or ended with its session; LostNow what became of
+	// one of them, nil when it is not lost (BAT-D121).
+	Lost    func(ctx context.Context, q store.Queryer, actorID string) ([]api.LostTicket, error)
+	LostNow func(ctx context.Context, q store.Queryer, actorID, key string) (*api.LostTicket, error)
 	// ItemEvents are the event types that change a ticket's items or its
 	// summary.
 	ItemEvents []string
@@ -89,11 +97,11 @@ var tickets atomic.Pointer[Tickets]
 // UseTickets sets what notice reads of tickets; nil removes it.
 func UseTickets(t *Tickets) { tickets.Store(t) }
 
-// TicketsSet reports whether UseTickets set the behind and related
+// TicketsSet reports whether UseTickets set the behind, related and lost
 // readers and the item events, which app checks before it starts.
 func TicketsSet() bool {
 	t := tickets.Load()
-	return t != nil && t.Behind != nil && t.Related != nil && len(t.ItemEvents) > 0
+	return t != nil && t.Behind != nil && t.Related != nil && t.Lost != nil && t.LostNow != nil && len(t.ItemEvents) > 0
 }
 
 // Marks reads and records a session's notice mark in a workspace: seen's
@@ -144,6 +152,7 @@ const (
 	evBroken     = "claim.broken"
 	evRevoked    = "claim.revoked"
 	evExpired    = "claim.expired"
+	evReturned   = "claim.returned"
 	evReleased   = "claim.released"
 	evUnblocked  = "ticket.unblocked"
 	evSuperseded = "decision.superseded"
@@ -241,7 +250,7 @@ func For(ctx context.Context, q store.Queryer, s identity.SessionRef, budget int
 		if head <= since {
 			continue
 		}
-		got, err := inWorkspace(ctx, q, s, started, sp.id, sp.key, since, head)
+		got, err := inWorkspace(ctx, q, s, started, sp.id, sp.key, since, head, budget)
 		if err != nil {
 			return nil, err
 		}
@@ -249,6 +258,23 @@ func For(ctx context.Context, q store.Queryer, s identity.SessionRef, budget int
 		m.Saw(s.SessionID, sp.id, head)
 	}
 	due = append(due, capHolds(allHolds)...)
+	if tk := tickets.Load(); tk != nil && tk.Lost != nil && !guardLost.Off() {
+		// The tickets it lost stand on every reply, whether or not this
+		// session held them, until someone holds them or they move on, in
+		// one line, the newest loss first. One that a person was asked to
+		// look at is left to its lists.
+		lost, err := tk.Lost(ctx, q, s.ActorID)
+		if err != nil {
+			return nil, err
+		}
+		lost = slices.DeleteFunc(lost, func(l api.LostTicket) bool {
+			return l.Asked || slices.ContainsFunc(due, func(n notice) bool { return n.text == lostText([]api.LostTicket{l}, budget) })
+		})
+		if len(lost) > 0 {
+			slices.Reverse(lost)
+			due = append(due, notice{rank: rankLost, text: lostText(lost, budget)})
+		}
+	}
 	if connection != "" && !guardGained.Off() && (!waiting(ctx) || guardGainedWaits.Off()) {
 		got, err := gainedScopes(ctx, q, m, s.SessionID, connection, started)
 		if err != nil {
@@ -368,8 +394,11 @@ func gainedScopes(ctx context.Context, q store.Queryer, m *Marks, sessionID, con
 const (
 	rankBehind       = 2
 	rankItemsChanged = 3
+	// rankLost is the lost tickets' line, after all that a reply tells
+	// once; the reply that tells of the loss itself has it first.
+	rankLost = 4
 	// rankDocs is the docs notice's: last.
-	rankDocs = 4
+	rankDocs = 5
 )
 
 // mostBehind is the behind notice for the held ticket of ws longest behind
@@ -572,13 +601,13 @@ func stateMoves(ctx context.Context, q store.Queryer, ids []any) (map[string]sta
 // inWorkspace reads workspace ws's notices for session s in (since, head].
 // An event the session made itself tells it nothing, and a ticket.unblocked
 // from before the session started is not told to it.
-func inWorkspace(ctx context.Context, q store.Queryer, s identity.SessionRef, started, ws int64, wsKey string, since, head int64) ([]notice, error) {
+func inWorkspace(ctx context.Context, q store.Queryer, s identity.SessionRef, started, ws int64, wsKey string, since, head int64, budget int) ([]notice, error) {
 	sessionID := s.SessionID
 	held, err := heldTickets(ctx, q, sessionID, ws, wsKey)
 	if err != nil {
 		return nil, err
 	}
-	kinds := []any{evTakenOver, evBroken, evRevoked, evExpired, evReleased, evUnblocked, evFocus, evSentBack}
+	kinds := []any{evTakenOver, evBroken, evRevoked, evExpired, evReturned, evReleased, evUnblocked, evFocus, evSentBack}
 	itemEvents := map[string]bool{}
 	if len(held) > 0 {
 		kinds = append(kinds, evSuperseded, evAnswered, evRemapped)
@@ -677,6 +706,25 @@ func inWorkspace(ctx context.Context, q store.Queryer, s identity.SessionRef, st
 		add := func(rank int, text string) {
 			out = append(out, notice{rank: rank, at: e.at, ws: ws, seq: e.seq, text: text})
 		}
+		// lost tells what became of a ticket whose claim ran out, once for
+		// its lapse and its return; other when it is not lost, as while it
+		// waits on a person.
+		lost := func(key, other string) error {
+			text := other
+			if tk := tickets.Load(); tk != nil && tk.LostNow != nil {
+				l, err := tk.LostNow(ctx, q, s.ActorID, key)
+				if err != nil {
+					return err
+				}
+				if l != nil {
+					text = lostText([]api.LostTicket{*l}, budget)
+				}
+			}
+			if !slices.ContainsFunc(out, func(n notice) bool { return n.text == text }) {
+				add(0, text)
+			}
+			return nil
+		}
 		switch e.typ {
 		case evTakenOver:
 			if p.From.Session == sessionID && !guardClaimLost.Off() {
@@ -696,7 +744,15 @@ func inWorkspace(ctx context.Context, q store.Queryer, s identity.SessionRef, st
 			}
 		case evExpired:
 			if p.Session == sessionID && !guardClaimLost.Off() {
-				add(0, LapseWords(p.Ticket, p.MovedTo, at))
+				if err := lost(p.Ticket, LapseWords(p.Ticket, p.MovedTo, at)); err != nil {
+					return nil, err
+				}
+			}
+		case evReturned:
+			if p.Session == sessionID && !guardClaimLost.Off() {
+				if err := lost(p.Ticket, p.Ticket+" went back to "+p.MovedTo+" at "+at+": read its snapshot."); err != nil {
+					return nil, err
+				}
 			}
 		case evReleased:
 			if p.Session != sessionID || guardClaimMoved.Off() {
@@ -815,6 +871,22 @@ func LapseWords(ticket, movedTo, at string) string {
 		where = ", and it is back in " + movedTo
 	}
 	return ticket + ": your claim lapsed at " + at + " with no renewal" + where + ": claim it again if you are still on it, or leave it."
+}
+
+// lostText is the line of the lost tickets in lost: the first's, and how
+// many more. One that has no room for its command within budget says where
+// to read it.
+func lostText(lost []api.LostTicket, budget int) string {
+	l, more := &lost[0], ""
+	if n := len(lost) - 1; n > 0 {
+		more = ". " + strconv.Itoa(n) + " more: baton needs"
+	}
+	for _, text := range []string{l.Line() + more, l.Line()} {
+		if Member([]string{text}) <= budget {
+			return text
+		}
+	}
+	return l.Ticket + ": " + l.Words() + ". To take it: baton needs"
 }
 
 // Fit keeps the first notices whose member fits budget bytes, with "+n"

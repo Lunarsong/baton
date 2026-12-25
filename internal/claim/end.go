@@ -294,7 +294,7 @@ func takeoverHandler() core.Write[api.ClaimTakeoverIn, takeoverTarget, api.Claim
 			}
 			if t.live == nil || t.live.SessionID != c.Actor.SessionID {
 				if t.run, err = runOf(c, ref.ID, t.cfg.TimingSet()); err == nil && t.live == nil {
-					t.run, err = afterLapse(c, t.cfg, ref, t.run)
+					t.run, err = afterLapse(c, ref, t.run)
 				}
 			}
 			return t, err

@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"slices"
 	"unicode"
 
 	"baton/internal/api"
@@ -26,7 +25,7 @@ var (
 	guardLapseReturns = guard.Declare("lapse_returns",
 		"a quiet ticket stays in its active state for good once its claim lapsed: no reaper's tick moves it back when its hours are over")
 	guardLapseFrees = guard.Declare("lapse_frees",
-		"an agent stopped at an idle limit is refused the ticket its claim lapsed on, while it waits quiet for that agent")
+		"an agent stopped at an idle limit is refused the ticket it held last, while the ticket is quiet and Baton tells it to take it again")
 )
 
 // personWaits are the wait kinds a person owes: a ticket with one open is
@@ -136,12 +135,13 @@ type returnedPayload struct {
 
 // afterLapse is the run of a new claim by the caller on ticket ref, given
 // the run rn that runOf found: a new one when an idle limit would refuse
-// the claim and the caller's own last claim lapsed on a ticket that waits
-// to go back to ready. The move back frees the agent as a change by
-// someone else; while the ticket waits in its place, the claim that Baton
-// tells its agent to take must not be refused (BAT-D121).
-func afterLapse(c *core.Cmd, cfg *workflow.Config, ref *ticket.Ref, rn run) (run, error) {
-	if rn.idle == "" || guardLapseFrees.Off() {
+// the claim, on an active ticket whose last claim was the caller's own and
+// died, waiting on no person. Baton tells that agent to take the ticket
+// again, and must not refuse the command it gave (BAT-D121); once the
+// ticket is back in ready, the move there frees it, as a change by someone
+// else.
+func afterLapse(c *core.Cmd, ref *ticket.Ref, rn run) (run, error) {
+	if rn.idle == "" || ref.Category != workflow.CategoryActive || guardLapseFrees.Off() {
 		return rn, nil
 	}
 	last, err := rowsWhere(c.Ctx, c.Q, `c.workspace_id = ? AND c.ticket_id = ? ORDER BY c.taken_at DESC, c.id DESC LIMIT 1`, ref.WS, ref.ID)
@@ -149,50 +149,20 @@ func afterLapse(c *core.Cmd, cfg *workflow.Config, ref *ticket.Ref, rn run) (run
 		return rn, err
 	}
 	r := &last[0]
-	lapsed := r.State == StateExpired
-	if r.State == StateActive && !r.live(c.Now) {
-		state, _ := deathOf(r, c.Now)
-		lapsed = state == StateExpired
-	}
-	if !lapsed {
+	if died := r.State == StateExpired || r.State == StateRevoked || r.State == StateActive && !r.live(c.Now); !died {
 		return rn, nil
 	}
-	to, err := lapseTo(c, cfg, ref, r)
-	if to == "" || err != nil {
+	if waiting, err := waitsOnPerson(c, ref.WS, ref.ID); waiting || err != nil {
 		return rn, err
 	}
 	return run{started: c.Now, active: c.Now}, nil
 }
 
-// lapseInto is the ready state a lapse moves ref from its state into: by
-// the first edge of its type's workflow, in their order, that is not a
-// person's alone and that r's holder may take itself, the edge's
-// allowed_roles naming one of its roles; "" when there is none (BAT-247).
-// The system makes the move, and would pass any role.
+// lapseInto is the ready state a lapse moves ref from its state into, by an
+// edge that r's holder may take itself (ticket.OwnMoveInto); "" when there
+// is none (BAT-247). The system makes the move, and would pass any role.
 func lapseInto(c *core.Cmd, cfg *workflow.Config, ref *ticket.Ref, r *row) (string, error) {
-	own := cfg.ForType(ref.Type)
-	var held []string
-	for _, e := range own.Workflow.Transitions {
-		if e.Guards.HumanOnly || e.To == ref.State || !slices.Contains(e.From, ref.State) {
-			continue
-		}
-		if s, ok := own.StateByName(e.To); !ok || s.Category != workflow.CategoryReady {
-			continue
-		}
-		if len(e.Guards.AllowedRoles) > 0 {
-			if held == nil {
-				var err error
-				if held, err = holderRoles(c, r); err != nil {
-					return "", err
-				}
-			}
-			if !slices.ContainsFunc(e.Guards.AllowedRoles, func(role string) bool { return slices.Contains(held, role) }) {
-				continue
-			}
-		}
-		return e.To, nil
-	}
-	return "", nil
+	return ticket.OwnMoveInto(cfg, ref.Type, ref.State, workflow.CategoryReady, func() ([]string, error) { return holderRoles(c, r) })
 }
 
 // holderRoles are the roles r's holder moves with: an agent its acting
