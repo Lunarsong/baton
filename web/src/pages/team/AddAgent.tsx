@@ -365,7 +365,7 @@ export function AddAgentDialog({
         ) : (
           <>
             {preset || submit.busy ? <Button onClick={close(preset ? onClose : (onSkip ?? onClose))}>Cancel</Button> : <Button onClick={() => (setStep('pick'), setConfirming(false))}>Back</Button>}
-            <Button type="submit" form="add-agent-form" variant="primary" busy={submit.busy} blocked={reading || adminOnlyPart} aria-describedby={noteId} data-testid="add-agent-add">
+            <Button type="submit" form="add-agent-form" variant="primary" busy={submit.busy} blocked={reading} disabled={adminOnlyPart} aria-describedby={noteId} data-testid="add-agent-add">
               {addText}
             </Button>
           </>

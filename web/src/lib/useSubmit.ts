@@ -54,7 +54,7 @@ export type Step = <T>(key: ReturnType<typeof useIdemKey>, run: (key: string) =>
  * two of them: once cancelled, or once the form is gone, step sends nothing.
  * cancel(then) runs then, which closes the form or says what was already
  * made. A request on its way cannot be called back, so its answer is waited
- * for first (stopping), unless cancel is asked a second time:
+ * for first (stopping), and a second cancel meanwhile changes nothing:
  * - it was the last: the submit ends as ever, and then is not run;
  * - nobody can tell whether it was stored: the form stays, showing that.
  */
@@ -97,9 +97,9 @@ export function useSteps(fn: (step: Step) => Promise<void>) {
   })
   const run = () => (last.current = submit.run())
   const cancel = async (then: () => void) => {
-    const again = cancelled.current
+    if (cancelled.current && sending.current) return
     cancelled.current = true
-    if (sending.current && !again) {
+    if (sending.current) {
       setStopping(true)
       await last.current
       if (gone.current) return

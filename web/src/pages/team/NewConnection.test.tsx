@@ -249,7 +249,7 @@ describe('Add connection', () => {
     await press(host, 'Cancel')
     expect([why(host), onClose.mock.calls.length]).toEqual([STOPPING, 0])
     await release()
-    expect([paths(), left(host), onAdded.mock.calls.length]).toEqual([['/v1/agents'], 'rev-5 now has an account, with no connection: none was made. Its row on Team adds one.', 0])
+    expect([paths(), left(host), onAdded.mock.calls.length]).toEqual([['/v1/agents'], 'rev-5 now has an account, and is in no workspace. Add agent adds it to one.', 0])
     await press(host, 'Close')
     expect(onClose).toHaveBeenCalledTimes(1)
   })
@@ -289,14 +289,13 @@ describe('Add connection', () => {
     await press(host, 'Cancel')
     expect(onClose).toHaveBeenCalledTimes(1)
   })
-  it('closes at a second Cancel, without the answer', async () => {
+  it('says what was made after a double click on Cancel too', async () => {
     const { host, onClose, release } = await enrolling('rev-9', 'POST /v1/agents')
     await press(host, 'Cancel')
     await press(host, 'Cancel')
-    expect(onClose).toHaveBeenCalledTimes(1)
-    act(() => cleanup.pop()!())
+    expect([why(host), onClose.mock.calls.length]).toEqual([STOPPING, 0])
     await release()
-    expect([paths(), onClose.mock.calls.length]).toEqual([['/v1/agents'], 1])
+    expect([paths(), left(host), onClose.mock.calls.length]).toEqual([['/v1/agents'], 'rev-9 now has an account, and is in no workspace. Add agent adds it to one.', 0])
   })
 })
 

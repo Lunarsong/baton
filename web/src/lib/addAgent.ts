@@ -99,8 +99,8 @@ export function madeBefore(made: readonly { handle: string; account?: boolean; j
   return made
     .map(({ handle, account, joined }) => {
       const place = listText(joined)
-      const what = !account ? `is now a member of ${place}` : `now has an account${place && ` and is a member of ${place}`}`
-      return `${handle} ${what}, with no connection: none was made. Its row on Team adds one.`
+      if (!place) return `${handle} now has an account, and is in no workspace. Add agent adds it to one.`
+      return `${handle} ${account ? 'now has an account and is' : 'is now'} a member of ${place}, with no connection: none was made. Its row on Team adds one.`
     })
     .join(' ')
 }

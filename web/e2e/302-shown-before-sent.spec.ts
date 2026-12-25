@@ -134,11 +134,11 @@ test('Enrol an agent: Cancel while the account is being made sends nothing more,
   const account = await hold(page, /\/v1\/agents$/, 'POST')
   await enrol.getByRole('button', { name: 'Add connection' }).click()
   await account.held
-  await enrol.getByRole('button', { name: 'Cancel' }).click()
+  await enrol.getByRole('button', { name: 'Cancel' }).dblclick()
   await expect(enrol.getByTestId('foot-note')).toHaveText('Stopping: one request is on its way, and nothing more is sent.')
   account.release()
   const left = enrol.getByTestId('add-connection-left')
-  await expect(left).toHaveText('rev-9 now has an account, with no connection: none was made. Its row on Team adds one.')
+  await expect(left).toHaveText('rev-9 now has an account, and is in no workspace. Add agent adds it to one.')
   await expect(left).toBeFocused()
   await enrol.getByRole('button', { name: 'Close', exact: true }).last().click()
   await expect(enrol).toBeHidden()
