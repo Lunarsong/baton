@@ -403,6 +403,8 @@ func TestDecodeWithinBudget(t *testing.T) {
 		{"an APNG of 10,000 × 7,000 at 16 bits, its first fcTL 1 × 1", "image/png",
 			headerPNG(10000, 7000, 16, 6, chunk("acTL", []byte{0, 0, 0, 1, 0, 0, 0, 0}), chunk("fcTL", frame)), 1, 1, 1},
 		{"a PNG of 2,147,483,647 pixels a side", "image/png", headerPNG(1<<31-1, 1<<31-1, 16, 6), 10, 10, 1},
+		{"a PNG whose second IHDR says 50,000,000 × 1 at 16 bits", "image/png", headerPNG(8000, 6000, 8, 6, headerPNG(50_000_000, 1, 16, 6)[8:33]), 8000, 6000, 1},
+		{"a small PNG of 70,000 empty chunks", "image/png", headerPNG(64, 48, 8, 6, bytes.Repeat(chunk("gAMA", nil), 70_000)), 64, 48, 1},
 		{"a GIF whose screen is 65,535 a side", "image/gif", []byte("GIF89a\xff\xff\xff\xff\x00\x00\x00,"), 10, 10, 1},
 		{"a WebP whose header says 16,777,216 a side", "image/webp", webpFile(vp8x(1<<24, 1<<24, 1<<4), riffChunk("ALPH", []byte{0, 0})), 10, 10, 1},
 		{"a WebP whose chunk says it is of 15 MB", "image/webp", long, 16, 16, 1},

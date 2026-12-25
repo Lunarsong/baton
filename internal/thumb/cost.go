@@ -108,7 +108,7 @@ func planPNG(src io.ReaderAt) (image.Point, int64, func(io.Reader) (image.Image,
 	size := image.Pt(hd.w, hd.h)
 	n := pngBytes(hd)
 	if n <= wholePNG || hd.interlaced || guardStreamRows.Off() {
-		return size, n, png.Decode, nil
+		return size, n + chunkBytes(src), png.Decode, nil
 	}
 	return size, rowsBytes(hd, reduceFactor(hd.w, hd.h)), func(r io.Reader) (image.Image, error) { return reducePNG(r, 0) }, nil
 }
@@ -131,6 +131,19 @@ func pngBytes(hd pngHeader) int64 {
 		return 2*n + 3*rows
 	}
 	return n + rows
+}
+
+// chunkBytes is what png.Decode allocates for a PNG's chunks: 4 KB for each
+// it passes over, an empty one too. It stops counting past Budget.
+func chunkBytes(src io.ReaderAt) (n int64) {
+	var b [8]byte
+	for at := int64(8); n <= Budget && string(b[4:]) != "IEND"; at += 12 + int64(binary.BigEndian.Uint32(b[:])) {
+		if _, err := src.ReadAt(b[:], at); err != nil {
+			break
+		}
+		n += 4 << 10
+	}
+	return n
 }
 
 // rowsBytes is what reducePNG allocates: two rows, the sums of a row of

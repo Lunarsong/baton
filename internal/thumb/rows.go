@@ -55,8 +55,8 @@ func reducePNG(r io.Reader, factor int) (image.Image, error) {
 		}
 		switch typ {
 		case "IHDR":
-			if len(data) != 13 {
-				return nil, errors.New("a short IHDR")
+			if len(data) != 13 || seen { // planPNG counted the first
+				return nil, errors.New("a second IHDR, or a short one")
 			}
 			hd = pngHeader{w: int(binary.BigEndian.Uint32(data[0:])), h: int(binary.BigEndian.Uint32(data[4:])), depth: data[8], colorType: data[9], interlaced: data[12] != 0}
 			hd.channels = pngChannels[hd.colorType]
