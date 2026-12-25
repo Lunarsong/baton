@@ -71,7 +71,7 @@ async function world(lead: Lead, { steps = STEPS, loose = LOOSE.map(([t]) => t),
   return { arc, planner, loose: made, asks: async () => want(await lead.web.call('GET', `/v1/tickets/${arc}/entries?type=question&state=all&limit=50`), 200, 'entry.list').entries }
 }
 
-/** plan-1's real client on a machine of its own: runs a line as a shell does, with baton on its path. */
+/** plan-1's real client on a host of its own: runs a line as a shell does, with baton on its path. */
 async function client(lead: Lead) {
   const dir = mkdtempSync(join(tmpdir(), 'baton-sort-'))
   symlinkSync(binary(), join(dir, 'baton'))
@@ -221,7 +221,7 @@ test('nobody is asked in vain: a viewer sees no line, and a planner with no conn
   await expect(line(viewer)).toHaveCount(0)
   await viewer.context().close()
 
-  want(await lead.web.call('POST', `/v1/agents/plan-1/connections/${w.planner.connectionId}/revoke`, { reason: 'The machine is gone' }), 200, 'connection.revoke')
+  want(await lead.web.call('POST', `/v1/agents/plan-1/connections/${w.planner.connectionId}/revoke`, { reason: 'The host is gone' }), 200, 'connection.revoke')
   await page.goto(`/t/${w.arc}`)
   await expect(line(page)).toHaveText('3 tickets are on no step. plan-1 wrote the plan and cannot be asked just now: put each on its step from the ticket’s own page.')
   await expect(line(page).getByRole('button')).toHaveCount(0)
