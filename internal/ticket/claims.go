@@ -62,12 +62,12 @@ const (
 // the write is refused, never passed (ruling R33).
 var errNoClaims = errors.New("ticket: no claim source is registered, so a write the lease guards cannot be judged")
 
-// lease is stage 8 for a write on tk, whose state is in category: the
+// lease is stage 8 for a write on tk, whose state sp's config holds: the
 // claim source's Require, first in the write's Version phase, since core
 // runs no phase between authority and the version.
-func lease(c *core.Cmd, tk *row, category, write string) error {
-	return requireRef(c, &Ref{ID: tk.ID, Key: tk.key(c.WSKey), State: tk.State, Category: category, WS: c.WS, Version: tk.Version,
-		StateEnteredSeq: tk.StateEnteredSeq}, write)
+func lease(c *core.Cmd, tk *row, sp *space, write string) error {
+	return requireRef(c, &Ref{ID: tk.ID, Key: tk.key(c.WSKey), State: tk.State, Category: sp.category(tk.State), Label: sp.Config.StateLabel(tk.State),
+		WS: c.WS, Version: tk.Version, StateEnteredSeq: tk.StateEnteredSeq}, write)
 }
 
 // RequireLease is stage 8 for a write another package makes on the ticket

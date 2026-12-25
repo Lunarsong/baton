@@ -483,8 +483,10 @@ type Named struct {
 	// Name is the target as people call it: a decision's key.
 	Name string
 	// Label is the state an approval wait is in as words name it, where
-	// Name is its key; "" for another kind, and for an arc's state.
+	// Name is its key; "" for another kind.
 	Label string
+	// arcLabel is that state's label in the arc workflow, for an arc's wait.
+	arcLabel string
 	// By names the party that owes the next step: a handle, role:<label>
 	// or any_human, and the actors now able to give it.
 	By OwedBy

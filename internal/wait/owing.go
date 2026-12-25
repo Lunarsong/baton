@@ -335,7 +335,8 @@ func owingApproval(ctx context.Context, q store.Queryer, ws int64, targets []str
 	out := map[string]Named{}
 	for _, state := range targets {
 		all, roles := cfg.ApprovalOwedBy(state)
-		out[state] = Named{Name: state, Label: cfg.StateLabel(state), By: approvalParty(cfg, state, mems), Parties: approvalAudience(cfg, state), HumanOnly: true,
+		out[state] = Named{Name: state, Label: cfg.StateLabel(state), arcLabel: cfg.ForType(cfg.ArcType()).StateLabel(state),
+			By: approvalParty(cfg, state, mems), Parties: approvalAudience(cfg, state), HumanOnly: true,
 			AnyMay: all || len(roles) == 0}
 	}
 	return out, nil
@@ -542,8 +543,9 @@ func resolve(ctx context.Context, q store.Queryer, ws int64, list []Wait) (map[s
 			if err != nil {
 				return nil, err
 			}
+			label := n.arcLabel
 			n = arcsApprovers(ms)
-			n.Name = w.Target
+			n.Name, n.Label = w.Target, label
 		}
 		if w.Kind == KindApproval && n.AnyMay && !guardApprovalAsker.Off() {
 			// R406: owed by whoever sent the ticket for approval, as the

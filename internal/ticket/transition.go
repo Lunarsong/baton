@@ -357,7 +357,7 @@ func transitionWith(settled *int64, related bool) core.Write[api.TicketTransitio
 			// An arc's approval needs no claim (R221), but is refused,
 			// as the lease is, while no claim source is registered (R222).
 			if !arcApproval(&t.sp.Config, t.tk) {
-				if err := lease(c, t.tk, t.sp.category(t.tk.State), WriteMove); err != nil {
+				if err := lease(c, t.tk, t.sp, WriteMove); err != nil {
 					return err
 				}
 			} else if Claims() == nil {
@@ -705,7 +705,7 @@ func transitionRules(c *core.Cmd, in *api.TicketTransitionIn, t *target, r *rule
 	// An arc's open children are reported alone: the move waits on them,
 	// whatever else it lacks.
 	if len(t.openChildren) > 0 {
-		r.add(childrenOpenRefusal(c.WSKey, key, b.To, t.openChildren))
+		r.add(childrenOpenRefusal(c.WSKey, key, t.sp.Config.StateLabel(b.To), t.openChildren))
 		return
 	}
 	var missing, blocked []problem.Violation
@@ -782,7 +782,7 @@ func transitionRules(c *core.Cmd, in *api.TicketTransitionIn, t *target, r *rule
 		if b.Summary != nil {
 			// An edit of nothing counts as none: say so, since one was sent (BAT-110).
 			detail = fmt.Sprintf("The summary edit sent with the move repeats the current text, so it counts as none. Leaving %s for %s needs an edit that changes the text since %s entered %s.",
-				t.tk.State, b.To, key, t.tk.State)
+				t.sp.Config.StateLabel(t.tk.State), t.sp.Config.StateLabel(b.To), key, t.sp.Config.StateLabel(t.tk.State))
 		}
 		p := problem.New(problem.CodeSummaryEditRequired, detail,
 			"Resend the move with a summary edit that changes what the summary says of where the work stands: summary, with the summary's expected_version.")

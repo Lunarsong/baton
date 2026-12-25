@@ -56,6 +56,25 @@ func arcPlanBy(t *testing.T, w *world, planner *apitest.Client, title string, n 
 	return arc, steps
 }
 
+// TestArcApprovalClosesByLabel (BAT-75): an arc's approval wait says when
+// it closes by the arc workflow's label of its state.
+func TestArcApprovalClosesByLabel(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		arc, _ := arcPlan(t, w, "Gift cards at checkout", 1, false)
+		var list api.WaitListOut
+		w.lead.Call("wait.list", apitest.P{"key": arc}, nil).WantStatus(t, http.StatusOK).JSON(t, &list)
+		if len(list.Waits) != 1 {
+			t.Fatalf("%s in plan review has waits %+v; want its approval alone", arc, list.Waits)
+		}
+		var got api.WaitGetOut
+		w.lead.Call("wait.get", apitest.P{"key": arc, "id": list.Waits[0].ID}, nil).WantStatus(t, http.StatusOK).JSON(t, &got)
+		if got.Wait.ClosesWhen != "closes with the move out of Plan review" {
+			t.Errorf("closes_when %q; want the state named Plan review", got.Wait.ClosesWhen)
+		}
+	})
+}
+
 // TestArcStepsRowSize (R408 part 3): at ordinary sizes, a 40-character
 // title, workspace 123's arc PA-456 and an agent's 40-character handle, the
 // person's row keeps the arc's title whole and is not cut: it leaves out

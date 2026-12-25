@@ -251,7 +251,7 @@ func mayEnter(c *core.Cmd, t *target, ready workflow.State) (string, error) {
 	}
 	edge := cfg.Edge(cfg.Workflow.Initial, ready.Name)
 	if edge == nil {
-		return problem.CodeTransitionNotAllowed + ": no move leads from " + cfg.Workflow.Initial + " to " + ready.Name, nil
+		return problem.CodeTransitionNotAllowed + ": no move leads from " + cfg.StateLabel(cfg.Workflow.Initial) + " to " + cfg.StateLabel(ready.Name), nil
 	}
 	if guardAssignReadyMove.Off() {
 		return "", nil

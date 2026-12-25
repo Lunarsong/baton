@@ -157,7 +157,7 @@ func TestSetsApplyBeyondTheMove(t *testing.T) {
 		}
 		p := agent.Call("ticket.create", apitest.P{"ws": apitest.PA}, body{"title": "Release 1.4", "idempotency_key": "sets:1",
 			"summary": body{"goal": "Ship 1.4."}}).WantProblem(t, http.StatusUnprocessableEntity, problem.CodeRequiredFieldsMissing)
-		if p.Detail != "Creating a ticket in backlog needs merged_revision, or result_ref." || len(p.Violations) != 2 || len(p.Violations[0].OneOf) != 2 {
+		if p.Detail != "Creating a ticket in Backlog needs merged_revision, or result_ref." || len(p.Violations) != 2 || len(p.Violations[0].OneOf) != 2 {
 			t.Errorf("create: %s", jsonOf(t, p))
 		}
 		if p.FixCall == nil || !reflect.DeepEqual(p.FixCall.Body.(map[string]any)["fields"], map[string]any{"merged_revision": "…"}) {

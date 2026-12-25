@@ -373,3 +373,35 @@ func TestWorkspaceLease(t *testing.T) {
 		}
 	})
 }
+
+// TestClaimClosedNamesLabel (BAT-75): a claim or a takeover of a closed
+// ticket names its state by the label, and by the key where it has none.
+func TestClaimClosedNamesLabel(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := apitest.New(t, engine)
+		a := w.Agent("impl-1", "host-1", "implementer")
+		key := newTicket(t, w, 1)
+		w.Lead().Call("ticket.transition", apitest.P{"key": key}, body{"expected_version": 1, "to": "wont-fix",
+			"fields": body{"wont_fix_reason": "No budget this quarter"}}).WantSuccess(t)
+		refused := func(state string) {
+			t.Helper()
+			for what, r := range map[string]*apitest.Response{
+				"claim.take": take(a, key, nil),
+				"claim.takeover": a.Call("claim.takeover", apitest.P{"key": key}, body{"expected_claim_id": "c_01JA6Z3E4M7Q8R2S5T6V7W8X9Y",
+					"expected_claim_version": 1, "reason": "The holder left."}),
+			} {
+				if p := r.WantProblem(t, http.StatusUnprocessableEntity, problem.CodeTicketClosed); p.Detail != key+" is "+state+", so it cannot be claimed." {
+					t.Errorf("%s: %q; want the state named %q", what, p.Detail, state)
+				}
+			}
+		}
+		refused("Won't fix")
+		changeConfig(t, w.Lead(), func(cfg *workflow.Config) {
+			for i := range cfg.Workflow.States {
+				cfg.Workflow.States[i].Label = ""
+			}
+		})
+		refused("wont-fix")
+		w.Check(t)
+	})
+}

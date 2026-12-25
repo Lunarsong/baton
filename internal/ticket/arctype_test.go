@@ -129,6 +129,9 @@ func TestCheckingNeedsNoOpenChild(t *testing.T) {
 		set(w.create(w.lead, apitest.PA, body{"parent": arc}), "wont-fix")
 		set(w.create(w.lead, apitest.PA, body{"type": "arc", "title": "Refunds", "parent": arc}), "dropped")
 		p := w.try(w.lead, arc, "checking", nil).WantProblem(t, http.StatusConflict, problem.CodeChildrenOpen)
+		if !strings.HasPrefix(p.Detail, "Moving "+arc+" to Checking needs ") {
+			t.Errorf("children_open: %q; want the state named by its label", p.Detail)
+		}
 		if kids, _ := p.Extra["children"].([]any); len(kids) != 1 || kids[0] != open || p.FixCall == nil ||
 			p.FixCall.Path != "/v1/workspaces/"+apitest.PA+"/tickets?parent="+arc {
 			t.Errorf("children_open: children %v, fix_call %+v; want [%s] and the arc's children", p.Extra["children"], p.FixCall, open)
