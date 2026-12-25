@@ -305,6 +305,20 @@ func TestThumbPool(t *testing.T) {
 	if err := <-last; err != nil {
 		t.Errorf("once the slow decode returned: %v", err)
 	}
+
+	// One let in as it gives up gives its bytes back.
+	given, up := context.WithCancel(ctx)
+	up()
+	for range 100 {
+		if release, err := f.take(given, 1); err == nil {
+			release()
+		}
+	}
+	f.Pool.mu.Lock()
+	defer f.Pool.mu.Unlock()
+	if f.used != 0 || f.running != 0 {
+		t.Errorf("after 100 that gave up as they were let in, %d bytes of %d previews are held", f.used, f.running)
+	}
 }
 
 // again is head and then b over and over.

@@ -209,6 +209,9 @@ func TestPreviewTheServerEndsIn(t *testing.T) {
 			}
 			if end {
 				ends()
+				// Withdrawn and sent again, the same bytes keep the count.
+				w.impl.Call("attachment.withdraw", apitest.P{"key": pa7, "id": a.ID}, body{"idempotency_key": w.key("withdraw")}).WantStatus(t, http.StatusOK)
+				a = w.uploaded(w.impl, pa7, "again.png", pngBytes(t, 40, 30)).Attachment
 			}
 			w.Advance(time.Hour)
 		}
@@ -266,4 +269,32 @@ func TestPreviewTheServerEndsIn(t *testing.T) {
 			t.Errorf("after three stops: %q, %v; want ready", state(c.ID), err)
 		}
 	})
+}
+
+// TestPageStillsOneAtATime: a page's preview.png is read into memory whole,
+// so however many pages wait, one is read and drawn at a time.
+func TestPageStillsOneAtATime(t *testing.T) {
+	w := newWorld(t, store.SQLite)
+	pa7 := w.ticket()
+	var mu sync.Mutex
+	running, most, draws := 0, 0, 0
+	t.Cleanup(attach.SetDraws(func(_ context.Context, real func() (*thumb.Thumbs, error)) (*thumb.Thumbs, error) {
+		mu.Lock()
+		running, draws = running+1, draws+1
+		most = max(most, running)
+		mu.Unlock()
+		time.Sleep(100 * time.Millisecond)
+		mu.Lock()
+		running--
+		mu.Unlock()
+		return real()
+	}))
+	for i := range 3 {
+		z := pageZip(t, map[string][]byte{"index.html": []byte(pageHTML), "preview.png": pngBytes(t, 8+i, 4)})
+		w.impl.Upload(pa7, "steps.zip", z, apitest.UploadForm{IdempotencyKey: w.key("page"), Kind: api.AttachmentPage}).WantStatus(t, http.StatusCreated)
+	}
+	w.drawn(t)
+	if draws != 3 || most != 1 {
+		t.Errorf("%d pages' stills drawn, %d at once; want 3, one at a time", draws, most)
+	}
 }
