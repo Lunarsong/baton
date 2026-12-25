@@ -121,7 +121,7 @@ test('the ticket made from a step shows it under the Goal with its detail folded
   ).ticket.key as string
   await page.goto(`/t/${t}`)
   const row = page.getByTestId('summary-from-plan')
-  await expect(row).toContainText('From the plan')
+  await expect(row).toContainText('Plan step')
   await expect(row).toContainText(`${arc} · step 2 of 2`)
   await expect(row).toContainText('Each part goes back to its card')
   await expect(row).toContainText('Each part lands on its own card')
