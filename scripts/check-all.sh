@@ -147,8 +147,10 @@ if [ "$quick" -eq 1 ]; then
 else
   step "go test -race on both engines" env BATON_REQUIRE_PG=1 scripts/with-postgres.sh go test -race -count=1 -timeout "$go_timeout" ./...
   # The packages whose tests build worlds with apitest.New (plan section 9:
-  # P11 re-runs the API suite on the real operations).
-  step "API suite on the real operations, both engines" env BATON_APITEST_REAL=1 BATON_REQUIRE_PG=1 scripts/with-postgres.sh \
+  # P11 re-runs the API suite on the real operations). Its cluster flushes
+  # nothing (BATON_PG_FAST), as the guard check's: the same tests run above
+  # on one whose commits last.
+  step "API suite on the real operations, both engines" env BATON_APITEST_REAL=1 BATON_REQUIRE_PG=1 BATON_PG_FAST=1 scripts/with-postgres.sh \
     go test -count=1 -timeout "$go_timeout" ./internal/apitest ./internal/api ./internal/claim ./internal/decision ./internal/digest ./internal/entry ./internal/feed ./internal/identity ./internal/item ./internal/merge ./internal/needs ./internal/proposal ./internal/secevent \
     ./internal/ticket ./internal/wait ./internal/workspace
 fi
@@ -165,7 +167,7 @@ fi
 
 # 3. Each guard's test fails without it.
 if [ "$quick" -eq 0 ]; then
-  step "guard check" scripts/with-postgres.sh scripts/guard-check.sh
+  step "guard check" env BATON_PG_FAST=1 scripts/with-postgres.sh scripts/guard-check.sh
 fi
 
 # 4. The committed OpenAPI file and UI types match the registry.
