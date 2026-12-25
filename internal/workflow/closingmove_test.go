@@ -69,6 +69,14 @@ func TestClosingMove(t *testing.T) {
 			c.Workflow.Transitions = append(c.Workflow.Transitions, Transition{From: []string{"in-progress"}, To: "approved", Guards: Guards{ReviewByOther: true}})
 			edge(c, "awaiting-approval", "approved").To = "in-review"
 		}), map[string]string{"approved": "done"}},
+		{"another session's review approves", config(func(c *Config) {
+			c.Workflow.Transitions = append(c.Workflow.Transitions, Transition{From: []string{"in-progress"}, To: "approved", Guards: Guards{ReviewByOther: ReviewBySession}})
+			edge(c, "awaiting-approval", "approved").To = "in-review"
+		}), map[string]string{"approved": "done"}},
+		{"in-review goes to approved with no review, and only a person moves it to wont-fix", config(func(c *Config) {
+			c.Workflow.Transitions = append(c.Workflow.Transitions, Transition{From: []string{"in-review"}, To: "approved"})
+			edge(c, "awaiting-approval", "approved").To = "in-review"
+		}), nil},
 		{"two done states, the first a person's", config(func(c *Config) {
 			edge(c, "approved", "done").Guards.HumanOnly = true
 			c.Workflow.States = append(c.Workflow.States, State{Name: "shipped", Category: CategoryDone})

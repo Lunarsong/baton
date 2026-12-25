@@ -240,11 +240,19 @@ func TestApprovedUnmovedWhose(t *testing.T) {
 		both := heldBoth(body{"assignees": []string{"rev-1", "impl-1"}}, w.rev, w.impl)
 		alsoBoth := heldBoth(body{"assignees": []string{"rev-1", "impl-1"}}, w.impl, w.rev)
 		nobody := heldBoth(nil, w.impl, w.rev)
+		persons := heldBoth(nil, w.impl, w.pat)
+		later := byPerson(body{"assignees": []string{"rev-1"}})
+		w.Advance(time.Minute)
+		v, _ := w.version(later)
+		w.lead.Call("ticket.update", apitest.P{"key": later}, body{"expected_version": v, "assignees": []string{"rev-1", "impl-1"}}).WantStatus(t, http.StatusOK)
 		w.Advance(ticket.ApprovedUnmovedAfter + time.Minute)
-		for key, want := range map[string]string{both: "impl-1", alsoBoth: "rev-1", nobody: "rev-1"} {
+		for key, want := range map[string]string{both: "impl-1", alsoBoth: "rev-1", nobody: "rev-1", persons: "impl-1"} {
 			if b := w.behindOf(key); b == nil || b.By != want {
-				t.Errorf("%s, last held by %s, is flagged %+v; want approved_unmoved by it", key, want, b)
+				t.Errorf("%s, whose last agent holder is %s, is flagged %+v; want approved_unmoved by it", key, want, b)
 			}
+		}
+		if b := w.behindOf(later); b == nil || b.By != "rev-1" {
+			t.Errorf("assigned to rev-1, then to impl-1 too, held by neither, it is flagged %+v; want approved_unmoved by rev-1", b)
 		}
 		w.lead.Call("member.remove", apitest.P{"ws": apitest.PA, "handle": "rev-1"}, body{"expected_version": 1, "reason": "Left the project"}).WantStatus(t, http.StatusOK)
 		if b := w.behindOf(nobody); b == nil || b.By != "impl-1" {
