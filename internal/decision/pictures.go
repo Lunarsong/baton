@@ -205,9 +205,16 @@ type pictureRef struct {
 const optionLabelMax = 40
 
 // optionName is how a refusal says option o: "option B (Guest page)", by
-// the key and label its writer gave it, never by its index.
+// the key and label its writer gave it, never by its index. A label that
+// says the key itself, as "B: Guest page" or "Option B", says it once.
 func optionName(o api.DecisionOption) string {
 	label := strings.Join(strings.Fields(o.Label), " ")
+	for _, own := range []string{"option " + o.Key, o.Key} {
+		if len(label) >= len(own) && strings.EqualFold(label[:len(own)], own) && (len(label) == len(own) || label[len(own)] == ':') {
+			label = strings.TrimSpace(strings.TrimPrefix(label[len(own):], ":"))
+			break
+		}
+	}
 	if short, cut := core.CutRunes(label, optionLabelMax-1); cut && len([]rune(label)) > optionLabelMax {
 		label = strings.TrimSpace(short) + "…"
 	}
@@ -334,7 +341,7 @@ func (rc *refsCheck) resolve(place, field, name string, ids []string, picture bo
 func (rc *refsCheck) checkPicture(field, name string, info api.AttachmentInfo) {
 	switch {
 	case !rasterTypes[info.MediaType] && !guardPictureRef.Off():
-		p := problem.InvalidReference(fmt.Sprintf("%s names %s, a %s file: a picture is a PNG, JPEG, GIF or WebP.", name, info.ID, mediaName(info.MediaType)),
+		p := problem.InvalidReference(fmt.Sprintf("%s names %s, a file of type %s: a picture is a PNG, JPEG, GIF or WebP.", name, info.ID, mediaName(info.MediaType)),
 			"Attach the picture as a PNG, JPEG, GIF or WebP, and name that attachment.")
 		p.Field = field
 		rc.probs = append(rc.probs, p)
@@ -355,7 +362,7 @@ func (rc *refsCheck) checkPicture(field, name string, info api.AttachmentInfo) {
 
 func mediaName(t string) string {
 	if t == "" {
-		return "non-picture"
+		return "unknown"
 	}
 	return t
 }

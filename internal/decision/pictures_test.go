@@ -157,9 +157,15 @@ func TestDecisionPictureRefusals(t *testing.T) {
 			}
 		}
 		refused(elsewhere, []string{pa7}, "options[1].images[0].image", ", which is no attachment of PA.")
-		refused(pdf, []string{pa7}, "options[1].images[0].image", ", a application/pdf file: a picture is")
+		refused(pdf, []string{pa7}, "options[1].images[0].image", ", a file of type application/pdf: a picture is")
 		refused(gone, []string{pa7}, "options[1].images[0].image", ", which is redacted.")
 		refused(withdrawn, []string{pa7}, "options[1].images[0].image", ", which is withdrawn.")
+		// A picture is no text: the fix offers no code span.
+		b := w.request("", "role:owner", nil, body{"about": []string{pa7}})
+		b["options"] = pictureOptions([]body{pic(elsewhere, "", "")}, nil)
+		if p := problemOf(t, w.tryRaise(w.impl, b).WantStatus(t, 422)); p.Fix != "Attach the file to a ticket of PA, then name it." {
+			t.Errorf("an unknown picture's fix: %q", p.Fix)
+		}
 		// An option whose look names no look, its label long.
 		look := w.request("", "role:owner", nil, body{"about": []string{pa7}})
 		opts := options()
@@ -170,7 +176,7 @@ func TestDecisionPictureRefusals(t *testing.T) {
 			t.Errorf("a look of none: %s %q; want options[1].look.n, and option B by its label cut to 40 characters", p.Field, p.Detail)
 		}
 		// A decision about no ticket, with another workspace's picture.
-		b := w.request("", "role:owner", nil, nil)
+		b = w.request("", "role:owner", nil, nil)
 		b["options"] = pictureOptions([]body{pic(elsewhere, "", "")}, nil)
 		if p := problemOf(t, w.tryRaise(w.impl, b).WantStatus(t, 422)); p.Code != "invalid_reference" {
 			t.Errorf("another workspace's picture, no ticket: %+v", p)

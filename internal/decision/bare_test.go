@@ -213,6 +213,13 @@ func TestBareAttachmentGone(t *testing.T) {
 			imageEntry(t, d)["image"] != "attachment:"+shot {
 			t.Errorf("options[B].explanation: %q; want %s said to be gone, and the entry for %s", d, withdrawn, shot)
 		}
+		opts[1].(body)["explanation"] = "As " + withdrawn + " and " + redacted + " show."
+		both := w.request("", "role:owner", nil, body{"about": []string{pa7}})
+		both["options"] = opts
+		if d := bareWarnings(t, "raise", w.raise(w.impl, both).Warnings)["options[B].explanation"]; !strings.HasSuffix(d,
+			" are withdrawn or redacted and cannot be shown. Take the ids out of the text, or name another attachment.") {
+			t.Errorf("two pictures gone: %q", d)
+		}
 		for field, d := range got {
 			if strings.Contains(d, "card-of-a-guest") {
 				t.Errorf("%s names the file: %q", field, d)

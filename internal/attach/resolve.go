@@ -87,7 +87,11 @@ func (resolver) Resolve(c *core.Cmd, place core.RefPlace, refs []string) ([]api.
 		gone := ok && (info.State == api.AttachmentRedacted || info.State == api.AttachmentWithdrawn) && !cited[id]
 		if (!ok || gone) && !guardRef.Off() {
 			what := "no attachment of " + c.WSKey
-			fix := "Attach the file to a ticket of " + c.WSKey + ", then name it; or put the reference in a code span if it is only quoted."
+			fix := "Attach the file to a ticket of " + c.WSKey + ", then name it."
+			if !strings.Contains(place.Place, "[") {
+				// A text's place, as body; options[1].images[2] holds no quote.
+				fix = strings.TrimSuffix(fix, ".") + "; or put the reference in a code span if it is only quoted."
+			}
 			if ok {
 				what = info.State
 				fix = "Name another attachment; this one's bytes are gone."

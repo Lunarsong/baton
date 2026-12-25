@@ -192,7 +192,11 @@ func bareDetail(t BareText, ids []string, files map[string]bareFile) string {
 	}
 	switch {
 	case first == "":
-		b.WriteString(". Take the id out of the text, or name another attachment.")
+		them := "id"
+		if len(gone) > 1 {
+			them = "ids"
+		}
+		fmt.Fprintf(&b, ". Take the %s out of the text, or name another attachment.", them)
 	case t.Option != "" && picture != "":
 		fmt.Fprintf(&b, ". To show the picture in option %s's card, take the id out of its text and add %s to the option's images.",
 			t.Option, imageEntry(picture, files[picture].name))
