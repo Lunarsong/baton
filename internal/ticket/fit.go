@@ -122,10 +122,13 @@ func fitList(list []string) []string {
 }
 
 // fitRow cuts a list row to RowBudget bytes, or ReadyRowBudget with why,
-// and marks it truncated: first the names by C1's rule, and why's role
-// with them (WhyBytes), then the labels and assignees down to one each,
-// then the title down to a few characters, then the last label and
-// assignee, then the title to what is left.
+// and marks it truncated: first why's role (WhyBytes), then lean_on,
+// whole, then item, whole; then the names by C1's rule, then the labels
+// and assignees down to one each, then the title down to a few characters,
+// then the last label and assignee, then the title to what is left. The
+// arc and the step are never cut: a row without them says the ticket has
+// none. For the same reason an item with no step beside it, one of a step
+// the plan has dropped, goes only when the rest cannot fit.
 func fitRow(r *api.TicketRow) {
 	budget := RowBudget
 	if r.Why != "" {
@@ -146,6 +149,24 @@ func fitRowTo(r *api.TicketRow, budget int) {
 	if size() > budget && r.LeanOn != "" {
 		r.LeanOn, r.Truncated = "", true
 	}
+	if size() > budget && r.Item != "" {
+		if r.Step == 0 {
+			kept := *r
+			fitRowShape(&kept, budget)
+			if encodedLen(&kept) <= budget && len(kept.Title) >= minTitle {
+				*r = kept
+				return
+			}
+		}
+		r.Item, r.Truncated = "", true
+	}
+	fitRowShape(r, budget)
+}
+
+// fitRowShape cuts a list row's names, labels, assignees and title to
+// budget bytes.
+func fitRowShape(r *api.TicketRow, budget int) {
+	size := func() int { return encodedLen(r) }
 	var by []*string
 	if r.CreatedBy != nil {
 		by = []*string{&r.CreatedBy.Handle}

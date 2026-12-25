@@ -230,8 +230,9 @@ type TicketListIn struct {
 	ClaimedBy    string `query:"claimed_by" maxLength:"40" pattern:"^[a-z0-9][a-z0-9._-]{0,39}$" doc:"Only tickets claimed by this handle; me for the caller"`
 	Flag         string `query:"flag" enum:"stale,unheld,stranded,idle,parked" doc:"Only tickets with this flag"`
 	ChangedSince string `query:"changed_since" format:"date-time" maxLength:"64" doc:"Only tickets changed at or after this RFC 3339 time, resolved under server time to a sequence number; a future time is refused" example:"2026-11-02T09:00:00Z"`
-	// Arc is the arcs step's (arcs plan, section 2).
-	Arc    string `query:"arc" pattern:"^[A-Z][A-Z0-9]{1,9}-[1-9][0-9]{0,17}$" doc:"Only the tickets whose nearest arc is this one" example:"PA-20"`
+	// Arc is the arcs step's (arcs plan, section 2); none is for tidying a
+	// board (BAT-186).
+	Arc    string `query:"arc" pattern:"^(none|[A-Z][A-Z0-9]{1,9}-[1-9][0-9]{0,17})$" doc:"Only the tickets whose nearest arc is this one; none: those with no arc above them, arcs themselves left out" example:"PA-20"`
 	Cursor string `query:"cursor" maxLength:"512" doc:"The next_cursor of the previous page"`
 	Limit  int    `query:"limit" minimum:"1" maximum:"200" default:"20" doc:"At most this many rows; a page also stops at 8 KB, keeping at least one row, and then carries next_cursor"`
 }
@@ -289,7 +290,13 @@ type TicketRow struct {
 	StateEnteredBy *Actor `json:"state_entered_by,omitempty" doc:"A done or dropped arc's row only: who moved it into its state, by handle and kind"`
 	// DuplicateOf is a merged ticket's: the ticket it went into.
 	DuplicateOf string `json:"duplicate_of,omitempty" doc:"For a ticket in the duplicate state: the ticket it was merged into" example:"PA-42"`
-	Truncated   bool   `json:"truncated,omitempty" doc:"Some text was cut; ticket.get returns it whole"`
+	// Arc, Step and Item say where the ticket stands, so a coordinator
+	// tidying a board opens none for it (BAT-186): Arc as a card and a
+	// needs.get row name it, Item as item.make_tickets names a ticket's step.
+	Arc       string `json:"arc,omitempty" doc:"Its nearest arc's key; absent when no arc is above it. ticket.list alone gives arc, step and item" example:"PA-20"`
+	Step      int    `json:"step,omitempty" doc:"The step it was made from, by its place among the open and done steps of arc's plan, from 1, as the project page numbers them; absent when it was made from none, and when item is a step the plan has dropped or another arc's" example:"3"`
+	Item      string `json:"item,omitempty" doc:"The step it was made from, by id, its fields.from_item. Cut whole, before the title, from a row over its size that has step, and last from one that has none; the row says truncated" example:"i_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
+	Truncated bool   `json:"truncated,omitempty" doc:"Some text was cut; ticket.get returns it whole"`
 }
 
 // The list row's short claim values (R200).

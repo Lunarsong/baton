@@ -87,3 +87,9 @@ func ArcRollup(ctx context.Context, q, cq store.Queryer, ws, now int64, a *core.
 	sp.withArc(r.Type)
 	return arcRollup(ctx, cq, ws, now, a, sp, r)
 }
+
+// ListThrough is ticket.list with its read made through q, which may count
+// the statements.
+func ListThrough(ctx context.Context, c *core.ReadCmd, in *api.TicketListIn, q store.Queryer) (*api.TicketListOut, error) {
+	return listThrough(ctx, c, in, func(ctx context.Context, fn func(context.Context, store.Queryer) error) error { return fn(ctx, q) })
+}

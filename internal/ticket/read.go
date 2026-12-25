@@ -456,6 +456,13 @@ func changedSince(c *core.ReadCmd, in *api.TicketListIn) (int64, error) {
 // the work in hand first (ruling 5, R179), then the reviews that wait on
 // it (R353), each row with why it is ready or what to do.
 func listTickets(ctx context.Context, c *core.ReadCmd, in *api.TicketListIn) (*api.TicketListOut, error) {
+	return listThrough(ctx, c, in, c.Read)
+}
+
+// listThrough is listTickets with its read run by read, c.Read or a
+// test's, which counts the statements.
+func listThrough(ctx context.Context, c *core.ReadCmd, in *api.TicketListIn,
+	read func(context.Context, func(context.Context, store.Queryer) error) error) (*api.TicketListOut, error) {
 	sinceAt, err := changedSince(c, in)
 	if err != nil {
 		return nil, err
@@ -484,7 +491,7 @@ func listTickets(ctx context.Context, c *core.ReadCmd, in *api.TicketListIn) (*a
 	scan := in.ChangedSinceSeq > 0 || in.ChangedSince != ""
 	after := in.ChangedSinceSeq
 	var out *api.TicketListOut
-	err = c.Read(ctx, func(ctx context.Context, q store.Queryer) error {
+	err = read(ctx, func(ctx context.Context, q store.Queryer) error {
 		sp, err := loadSpace(ctx, q, c.WS)
 		if err != nil {
 			return err
@@ -518,9 +525,13 @@ func listTickets(ctx context.Context, c *core.ReadCmd, in *api.TicketListIn) (*a
 		if where, args, empty, err = waitFilters(ctx, q, c, in, where, args); err != nil || empty {
 			return err
 		}
+		var tree *ArcTree
 		if in.Arc != "" {
-			if where, args, empty, err = arcFilter(ctx, q, c, &sp.Config, in.Arc, where, args); err != nil || empty {
+			if tree, err = ReadArcTree(ctx, q, c.WS, sp.Config.ArcType()); err != nil {
 				return err
+			}
+			if where, args, empty = arcFilter(tree, in.Arc, where, args); empty {
+				return nil
 			}
 		}
 		// flag=: the tickets with that claim flag (ruling 21).
@@ -651,6 +662,10 @@ func listTickets(ctx context.Context, c *core.ReadCmd, in *api.TicketListIn) (*a
 		if err != nil {
 			return err
 		}
+		arcs, err := rowArcs(ctx, q, c.WS, sp.Config.ArcType(), tree, list)
+		if err != nil {
+			return err
+		}
 		listed := make([]api.TicketRow, 0, len(list))
 		for _, r := range list {
 			row := listRow(sp.Key, r)
@@ -668,6 +683,8 @@ func listTickets(ctx context.Context, c *core.ReadCmd, in *api.TicketListIn) (*a
 				row.Holder, row.Lease = rowHolder(l, c.Actor.SessionID, c.Now)
 			}
 			row.DuplicateOf = dups[r.ID]
+			at := arcs[r.ID]
+			row.Arc, row.Step, row.Item = at.arc, at.step, at.item
 			fitRow(&row)
 			listed = append(listed, row)
 		}
@@ -758,30 +775,6 @@ func filters(c *core.ReadCmd, sp *space, in *api.TicketListIn) (where []string, 
 		where, args = append(where, cond), append(args, more...)
 	}
 	return where, args, false
-}
-
-// arcFilter adds ticket.list's arc to its conditions on ticket t: the
-// tickets whose nearest arc is that arc (arcs plan, section 2), each
-// under the arc or under a ticket that holds it as its children's nearest
-// arc (ArcTree.Holders). empty reports a key that is no arc of the
-// workspace, which matches nothing.
-func arcFilter(ctx context.Context, q store.Queryer, c *core.ReadCmd, cfg *workflow.Config, arc string, where []string, args []any) ([]string, []any, bool, error) {
-	if ws, _, ok := core.SplitTicketKey(arc); !ok || ws != c.WSKey {
-		return nil, nil, true, nil
-	}
-	tree, err := ReadArcTree(ctx, q, c.WS, cfg.ArcType())
-	if err != nil {
-		return nil, nil, false, err
-	}
-	if _, _, ok := tree.Arc(arc); !ok {
-		return nil, nil, true, nil
-	}
-	ids := tree.Holders(arc)
-	where = append(where, "t.parent_id IN ("+placeholders(len(ids))+")")
-	for _, id := range ids {
-		args = append(args, id)
-	}
-	return where, args, false, nil
 }
 
 // waitFilters adds ticket.list's parent, waiting_on and blocked_on to its

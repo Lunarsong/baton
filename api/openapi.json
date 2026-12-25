@@ -25330,6 +25330,13 @@
       "TicketRow": {
         "additionalProperties": false,
         "properties": {
+          "arc": {
+            "description": "Its nearest arc's key; absent when no arc is above it. ticket.list alone gives arc, step and item",
+            "examples": [
+              "PA-20"
+            ],
+            "type": "string"
+          },
           "assignees": {
             "examples": [
               [
@@ -25372,6 +25379,13 @@
             "enum": [
               "me",
               "other"
+            ],
+            "type": "string"
+          },
+          "item": {
+            "description": "The step it was made from, by id, its fields.from_item. Cut whole, before the title, from a row over its size that has step, and last from one that has none; the row says truncated",
+            "examples": [
+              "i_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"
             ],
             "type": "string"
           },
@@ -25442,6 +25456,14 @@
           "state_entered_by": {
             "$ref": "#/components/schemas/Actor",
             "description": "A done or dropped arc's row only: who moved it into its state, by handle and kind"
+          },
+          "step": {
+            "description": "The step it was made from, by its place among the open and done steps of arc's plan, from 1, as the project page numbers them; absent when it was made from none, and when item is a step the plan has dropped or another arc's",
+            "examples": [
+              3
+            ],
+            "format": "int64",
+            "type": "integer"
           },
           "title": {
             "examples": [
@@ -64686,16 +64708,16 @@
             }
           },
           {
-            "description": "Only the tickets whose nearest arc is this one",
+            "description": "Only the tickets whose nearest arc is this one; none: those with no arc above them, arcs themselves left out",
             "explode": false,
             "in": "query",
             "name": "arc",
             "schema": {
-              "description": "Only the tickets whose nearest arc is this one",
+              "description": "Only the tickets whose nearest arc is this one; none: those with no arc above them, arcs themselves left out",
               "examples": [
                 "PA-20"
               ],
-              "pattern": "^[A-Z][A-Z0-9]{1,9}-[1-9][0-9]{0,17}$",
+              "pattern": "^(none|[A-Z][A-Z0-9]{1,9}-[1-9][0-9]{0,17})$",
               "type": "string"
             }
           },

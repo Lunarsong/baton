@@ -13572,6 +13572,11 @@ export interface components {
         };
         TicketRow: {
             /**
+             * @description Its nearest arc's key; absent when no arc is above it. ticket.list alone gives arc, step and item
+             * @example PA-20
+             */
+            arc?: string;
+            /**
              * @example [
              *       "impl-1"
              *     ]
@@ -13594,6 +13599,11 @@ export interface components {
              * @enum {string}
              */
             holder?: "me" | "other";
+            /**
+             * @description The step it was made from, by id, its fields.from_item. Cut whole, before the title, from a row over its size that has step, and last from one that has none; the row says truncated
+             * @example i_01JA6Z3E4M7Q8R2S5T6V7W8X9Y
+             */
+            item?: string;
             /** @example PA-7 */
             key: string;
             /**
@@ -13628,6 +13638,12 @@ export interface components {
             state_entered_at?: number;
             /** @description A done or dropped arc's row only: who moved it into its state, by handle and kind */
             state_entered_by?: components["schemas"]["Actor"];
+            /**
+             * Format: int64
+             * @description The step it was made from, by its place among the open and done steps of arc's plan, from 1, as the project page numbers them; absent when it was made from none, and when item is a step the plan has dropped or another arc's
+             * @example 3
+             */
+            step?: number;
             /** @example Checkout flow: wrong total when a discount code and a gift card are combined */
             title: string;
             /** @description Some text was cut; ticket.get returns it whole */
@@ -36454,7 +36470,7 @@ export interface operations {
                 flag?: "stale" | "unheld" | "stranded" | "idle" | "parked";
                 /** @description Only tickets changed at or after this RFC 3339 time, resolved under server time to a sequence number; a future time is refused */
                 changed_since?: string;
-                /** @description Only the tickets whose nearest arc is this one */
+                /** @description Only the tickets whose nearest arc is this one; none: those with no arc above them, arcs themselves left out */
                 arc?: string;
                 /** @description The next_cursor of the previous page */
                 cursor?: string;
