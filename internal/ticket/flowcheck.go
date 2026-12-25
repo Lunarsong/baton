@@ -186,6 +186,12 @@ func DoneWords(agent, state string) string {
 	return agent + " said it's done, but it's still in " + state
 }
 
+// UnheldWords is working_unheld in words: "impl-1 worked on this without
+// claiming it; it's still in Backlog", as its agent's own row says it.
+func UnheldWords(agent, state string) string {
+	return agent + " worked on this without claiming it; it's still in " + state
+}
+
 // FlowGuide is how tickets move in a workspace, in one short paragraph
 // built from its workflow and its claim_moves and release_moves_back: an
 // agent's digest carries it always (BAT-D50 B). Empty when the workflow
