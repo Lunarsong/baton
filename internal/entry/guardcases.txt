@@ -255,3 +255,20 @@ fail sqlite reopened_audience ./internal/entry TestQuestionsCloseWithTheTicket
 fail postgres reopened_audience ./internal/entry TestQuestionsCloseWithTheTicket
 fail sqlite reopened_audience ./internal/feed TestCoordinatorHearsQuestions
 fail postgres reopened_audience ./internal/feed TestCoordinatorHearsQuestions
+
+# satisfies closes the waits an entry is the result of, under wait.close's
+# rules, and an agent's entry that leaves one open on it says so (BAT-49).
+fail sqlite entry_satisfies ./internal/entry TestEntrySatisfiesWaits
+fail postgres entry_satisfies ./internal/entry TestEntrySatisfiesWaits
+fail sqlite wait_party ./internal/entry TestEntrySatisfiesRefused
+fail postgres wait_party ./internal/entry TestEntrySatisfiesRefused
+fail sqlite reserved_wait_kind ./internal/entry TestEntrySatisfiesRefused
+fail postgres reserved_wait_kind ./internal/entry TestEntrySatisfiesRefused
+fail sqlite entry_satisfies_fit ./internal/entry TestEntrySatisfiesWaits
+fail postgres entry_satisfies_fit ./internal/entry TestEntrySatisfiesWaits
+fail sqlite entry_satisfies_unknown ./internal/entry TestEntrySatisfiesRefused
+fail postgres entry_satisfies_unknown ./internal/entry TestEntrySatisfiesRefused
+fail sqlite wait_open_warning ./internal/entry TestWaitOpenWarning
+fail postgres wait_open_warning ./internal/entry TestWaitOpenWarning
+fail sqlite awaited_replies ./internal/entry TestWaitOpenWarning
+fail postgres awaited_replies ./internal/entry TestWaitOpenWarning

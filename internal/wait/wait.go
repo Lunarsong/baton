@@ -150,7 +150,10 @@ type closedPayload struct {
 	// SatisfiedByReview names the review an approval by review passed on
 	// (BAT-249).
 	SatisfiedByReview string `json:"satisfied_by_review,omitempty"`
-	Reason            string `json:"reason,omitempty"`
+	// Entry names the entry a wait.closed closed it with, sent with
+	// satisfies (BAT-49).
+	Entry  string `json:"entry,omitempty"`
+	Reason string `json:"reason,omitempty"`
 	// AsCoordinator marks a wait a coordinator closed or cancelled for
 	// people, or one its act for people closed (BAT-D39 C).
 	AsCoordinator bool `json:"as_coordinator,omitempty"`
@@ -290,7 +293,7 @@ func Cancel(c *core.Cmd, kind, target string, ticketIDs []string, reason string)
 // closeWait closes an open wait, recording typ: wait.satisfied (its
 // condition met by the event pl names), wait.cancelled (with pl's reason)
 // or wait.closed (by hand, satisfied by its own event, with pl's optional
-// reason), addressed to whom it is owed; then it raises its ticket's
+// reason or entry), addressed to whom it is owed; then it raises its ticket's
 // updated_seq.
 func closeWait(c *core.Cmd, w *Wait, typ string, pl closedPayload) error {
 	state, cancelReason := StateSatisfied, ""

@@ -460,7 +460,7 @@ func TestNeedsCommandsRun(t *testing.T) {
 			got := run(t, append([]string{"--config-dir", cfg}, args...)...)
 			if op == "entry.append" {
 				if got.code != cli.ExitRefused || !strings.Contains(got.stdout, "required_fields_missing") {
-					t.Errorf("the answer with no words: exit %d %s", got.code, got.stdout)
+					t.Errorf("the answer or the result with no words: exit %d %s", got.code, got.stdout)
 				}
 				args[len(args)-1] = strings.Replace(args[len(args)-1], `"body":""`, `"body":"Yes, all of them."`, 1)
 				got = run(t, append([]string{"--config-dir", cfg}, args...)...)
@@ -470,12 +470,12 @@ func TestNeedsCommandsRun(t *testing.T) {
 			}
 		}
 		slices.Sort(ops)
-		if want := []string{"claim.renew", "decision.get", "entry.append", "entry.get", "entry.get", "fyi.read", "wait.get"}; !slices.Equal(ops, want) {
+		if want := []string{"claim.renew", "decision.get", "entry.append", "entry.append", "entry.get", "entry.get", "fyi.read"}; !slices.Equal(ops, want) {
 			t.Errorf("the commands call %q, want %q", ops, want)
 		}
 		r = run(t, "--config-dir", cfg, "--json=false", "needs")
-		if r.code != 0 || !strings.HasPrefix(r.stdout, "Waiting on you (1)\n") || !strings.Contains(r.stdout, "Send the sample") || strings.Contains(r.stdout, "FYI") {
-			t.Errorf("after them: exit %d\n%s%s\nwant the wait alone", r.code, r.stdout, r.stderr)
+		if r.code != cli.ExitNothing || r.stdout != "" {
+			t.Errorf("after them: exit %d\n%s%s\nwant nothing: the wait closed with its result", r.code, r.stdout, r.stderr)
 		}
 	})
 }
@@ -680,7 +680,8 @@ Waiting on you (19)
           baton call proposal.get key=PA-P5
           PA-7   approve it or send it back: The words    baton call ticket.get key=PA-7
           PA     The words                                baton call enrolment.get id=er_1
-          PA-7   rev-1 waits on you: The words            baton call wait.get key=PA-7 id=w_1
+          PA-7   rev-1 waits on you: The words
+          baton call entry.append key=PA-7 --body '{"body":"","idempotency_key":"PA-7:result:w_1","satisfies":["w_1"],"type":"note"}'
           PA-7   The words                                baton call wait.get key=PA-7 id=w_2
           PA-7   The words                                baton call item.list key=PA-7
           PA-7   review it with review.submit: The words  baton call ticket.get key=PA-7

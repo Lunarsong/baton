@@ -16,6 +16,22 @@ func AnswerCommand(key, target, body, tag string) string {
 		"fields": map[string]any{"target": target}, "body": body, "idempotency_key": key + ":answer:" + target + tag}))
 }
 
+// ResultCommand is the command that sends the result the open waits named
+// wait for, on the ticket key, and closes them with it (BAT-49). It has no
+// body, for the reader to write, so the server refuses it as it stands, as
+// AnswerCommand's.
+func ResultCommand(key string, waits []string) string {
+	return fmt.Sprintf("baton call entry.append key=%s --body '%s'", key, QuotedJSON(map[string]any{"type": EntryNote,
+		"body": "", "satisfies": waits, "idempotency_key": key + ":result:" + strings.Join(waits, ":")}))
+}
+
+// CloseWaitCommand is the command that closes the open wait id, at version,
+// on the ticket key, naming the entry that is its result.
+func CloseWaitCommand(key, id string, version int64, entry string) string {
+	return fmt.Sprintf("baton call wait.close key=%s id=%s --body '%s'", key, id,
+		QuotedJSON(map[string]any{"expected_version": version, "reason": "Its result is entry " + entry}))
+}
+
 // QuotedJSON is v as one line of JSON to send in single quotes: an
 // apostrophe goes as \u0027, which JSON reads as one and no shell quote
 // ends at.

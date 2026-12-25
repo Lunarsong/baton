@@ -70,6 +70,44 @@ func TestTicketGetViews(t *testing.T) {
 	})
 }
 
+// TestTicketGetSummaryStatus (BAT-52): the read without the view gives the
+// summary's status on one line, cut to CompactChars characters and marked
+// truncated as a field's text is, whole and as written with full, and cut
+// to max_chars; nothing when the summary has no status, and nothing beside
+// view=current's own summary. Guard: ticket_summary_status.
+func TestTicketGetSummaryStatus(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		key := w.create(w.lead, apitest.PA, body{"title": "The October export stops at page 3"})
+		r := w.lead.Call("ticket.get", apitest.P{"key": key}, nil).WantStatus(t, http.StatusOK)
+		if strings.Contains(string(r.Body), "summary_status") || w.get(w.lead, key, nil).Ticket.Truncated {
+			t.Errorf("with no status: %s; want no summary_status", r.Body)
+		}
+		set := func(status string) {
+			t.Helper()
+			w.lead.Call("summary.update", apitest.P{"key": key}, w.sumBody(key, body{"status": status})).WantStatus(t, http.StatusOK)
+		}
+		set("Pages 1 and 2 export.\n\n- Page 3 times out.")
+		if g := w.get(w.lead, key, nil).Ticket; g.SummaryStatus != "Pages 1 and 2 export. - Page 3 times out." || g.Truncated {
+			t.Errorf("summary_status %q, truncated %v; want the status on one line, uncut", g.SummaryStatus, g.Truncated)
+		}
+		if g := w.get(w.lead, key, query("view", "current")); g.Ticket.SummaryStatus != "" || g.Current.Summary.Status == "" {
+			t.Errorf("view=current: summary_status %q beside its summary's %q; want the summary's alone", g.Ticket.SummaryStatus, g.Current.Summary.Status)
+		}
+		long := strings.Repeat("Página lista.\n", 40) // 560 characters
+		set(long)
+		if g := w.get(w.lead, key, nil).Ticket; utf8.RuneCountInString(g.SummaryStatus) != ticket.CompactChars || strings.Contains(g.SummaryStatus, "\n") || !g.Truncated {
+			t.Errorf("a long status: %d characters, truncated %v; want %d, true", utf8.RuneCountInString(g.SummaryStatus), g.Truncated, ticket.CompactChars)
+		}
+		if g := w.get(w.lead, key, query("full", "true")).Ticket; strings.TrimSpace(g.SummaryStatus) != strings.TrimSpace(long) || g.Truncated {
+			t.Errorf("full: summary_status %q, truncated %v; want it as written", g.SummaryStatus, g.Truncated)
+		}
+		if g := w.get(w.lead, key, query("max_chars", "20")).Ticket; utf8.RuneCountInString(g.SummaryStatus) != 20 || !g.Truncated {
+			t.Errorf("max_chars=20: summary_status %q, truncated %v", g.SummaryStatus, g.Truncated)
+		}
+	})
+}
+
 // listKeys lists a workspace's tickets as c with q, every page, and
 // returns the keys and the first page's total.
 func (w *world) list(c *apitest.Client, ws string, q url.Values) ([]string, int) {
