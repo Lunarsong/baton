@@ -6,7 +6,7 @@
 // once accepted, each asking a reason (arc-steps-compare.html row 3). Each
 // opens its own confirmation, and sends one ticket.transition: the plan's
 // place rides on its approval (guard approve_place_atomic).
-import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
 import { api, call } from '../../api/client'
 import { useConfig, useMembers } from '../../api/queries'
 import type { components } from '../../api/schema'
@@ -161,19 +161,44 @@ function IdeaCall({ t, ws, wf, may, phone, onMove }: { t: T; ws: string; wf: Non
   )
 }
 
+/** Reads the plan again, busy until it has. Read, it goes, and the focus it had goes on to the call's head, which then says what waits. */
+function TryAgain({ run }: { run: () => Promise<unknown> }) {
+  const [busy, setBusy] = useState(false)
+  const at = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const el = at.current
+    return () => {
+      if (el?.contains(document.activeElement)) document.getElementById('arc-call-title')?.focus()
+    }
+  }, [])
+  return (
+    <div ref={at} className={s.callMore}>
+      <Button size="sm" busy={busy} data-testid="try-again" onClick={() => {
+        setBusy(true)
+        void run().finally(() => setBusy(false))
+      }}>
+        Try again
+      </Button>
+    </div>
+  )
+}
+
 function useArcFacts(t: T, ws: string) {
   const m = useSession().membership(ws)
   const planner = usePlanner(t.key).data?.actor
-  const items = useArcItems(t.key).data?.items ?? []
+  const list = useArcItems(t.key)
+  const items = list.data?.items ?? []
   // Every ticket under the arc so far, as the plan note and Size count them, and the open steps with none (R114): tickets may be made while shaping.
-  const kids = useArcChildren(ws, t.key).data ?? []
+  const under = useArcChildren(ws, t.key)
+  const kids = under.data ?? []
   const plan = planGroups(items, kids.filter((c) => c.type !== t.type))
   const tally = planTally(plan)
   // The open steps with none, by their number among the live steps, and the tickets on a live step, for the call's words and the tick (R408).
   const noneAt = stepsWithNone(plan.groups)
   const onSteps = plan.groups.reduce((n, g) => n + g.children.length, 0)
-  const focus = useFocus(ws).data
-  const place = placeOf(focus, { key: t.key, category: t.category }, useArcWalk(t.key, t.parent, ws, focus).walk)
+  const { data: focus, error: noFocus } = useFocus(ws)
+  const up = useArcWalk(t.key, t.parent, ws, focus)
+  const place = placeOf(focus, { key: t.key, category: t.category }, up.walk)
   // An arc in no lane whose tickets no arc above it offers either: Then put it in starts at Now, or Next while Now is full (R411).
   const counts = useCountsIn(t, ws, focus)
   const unplaced = place.lane === 'later' && (counts === 'next' || counts === 'later')
@@ -181,7 +206,12 @@ function useArcFacts(t: T, ws: string) {
   const nowFull = !!focus && (focus.now ?? []).length >= (focus.now_max || 3)
   // The arc it goes with, with no place of its own (R412): leaving it there is its first choice, and its tickets are offered while that arc is in Now.
   const goes = goesWith(place)
-  return { edit: arcsLevel(m?.access, m?.arcs) === 'edit', planner: planner ?? 'the planner', tally, noneAt, onSteps, focus, place, goes, unplaced, first, nowFull }
+  // Whether what approving the plan does can be said: its steps, its tickets and its place are read. A place that could not be read is left as it is.
+  const failed = (!list.data && list.error !== undefined) || (!under.data && under.error !== undefined)
+  const placed = focus ? up.read || up.failed : noFocus !== undefined
+  const read: 'yes' | 'reading' | 'failed' = failed ? 'failed' : list.data && under.data && placed ? 'yes' : 'reading'
+  const again = () => Promise.all([list.data ? undefined : list.reload(), under.data ? undefined : under.reload()])
+  return { read, again, edit: arcsLevel(m?.access, m?.arcs) === 'edit', planner: planner ?? 'the planner', tally, noneAt, onSteps, focus, place, goes, unplaced, first, nowFull }
 }
 
 /**
@@ -378,7 +408,9 @@ export function ArcCall({ t, ws, wf, canWrite, onMove, asks, approval: open = {}
   useEffect(() => {
     if (sent.current && people.length === 0 && document.activeElement === document.body) whose.current?.focus()
   }, [people.length])
-  const offer = plan && may && f.noneAt.length > 0
+  // Approve waits until the plan is read: its dialog says what it does, in words fixed as it opens (BAT-275).
+  const unread = plan && f.read !== 'yes'
+  const offer = plan && may && !unread && f.noneAt.length > 0
   const making = offer && make
   // The phone's pinned foot counts the tickets under the plan and those the tick makes.
   const footTickets = f.tally.tickets + (making ? f.noneAt.length : 0)
@@ -422,7 +454,9 @@ export function ArcCall({ t, ws, wf, canWrite, onMove, asks, approval: open = {}
 
   let call = null
   if (acts.approval && acts.approve) {
-    const head = plan ? (
+    const head = unread ? (
+      arcAskHead(true, ask)
+    ) : plan ? (
       <>
         {arcAskHead(true, ask)}:{' '}
         <b>{callWordParts(f.tally, f.noneAt, f.onSteps, t.key)[0]}</b>
@@ -439,7 +473,11 @@ export function ArcCall({ t, ws, wf, canWrite, onMove, asks, approval: open = {}
         ? ''
         : `${how}; Send back… returns it to ${f.planner} with your words.`
       : `A person at the projects permission’s edit level ${plan ? 'approves the plan' : 'accepts the outcome'} or sends it back to ${f.planner}.`
-    const line = [plan && !f.tally.tickets ? 'No ticket exists yet.' : '', why].filter(Boolean).join(' ')
+    const line = unread && may
+      ? f.read === 'failed'
+        ? 'The plan could not be read, so it cannot be approved yet.'
+        : 'Reading the plan. You can approve it once it is here.'
+      : [plan && !unread && !f.tally.tickets ? 'No ticket exists yet.' : '', why].filter(Boolean).join(' ')
     const approve: Open = plan
       ? {
           kind: 'approve',
@@ -505,7 +543,7 @@ export function ArcCall({ t, ws, wf, canWrite, onMove, asks, approval: open = {}
           <Shield size={18} />
         </span>
         <div className={s.callText}>
-          <h2 id="arc-call-title">{head}</h2>
+          <h2 id="arc-call-title" tabIndex={-1}>{head}</h2>
           {words.length > 0 && (
             <p ref={whose} tabIndex={-1} className={s.callWhose} data-testid="arc-call-whose">
               {words.map((x, i) => (
@@ -525,7 +563,8 @@ export function ArcCall({ t, ws, wf, canWrite, onMove, asks, approval: open = {}
               data-testid="arc-make-tick"
             />
           )}
-          {line && <p>{line}</p>}
+          {line && <p id="arc-call-line">{line}</p>}
+          {unread && may && f.read === 'failed' && <TryAgain run={f.again} />}
           {(!may || phone) && (whatToggle || share) && (
             <div className={s.callMore}>
               {whatToggle}
@@ -540,7 +579,7 @@ export function ArcCall({ t, ws, wf, canWrite, onMove, asks, approval: open = {}
               <p className={s.footHead}>
                 <b>{plan ? 'Approve the plan?' : 'Accept the outcome?'}</b>
                 <span className={s.sub}>
-                  {plan ? approveFootLine(footTickets ? plural(footTickets, 'ticket') : plural(f.tally.steps, 'step'), f.edit ? choice : 'leave', f.goes ? `with ${f.goes}` : placeWords(f.place), f.focus?.now?.at(-1)?.arc) :`${t.key} moves to ${acts.approve.label} · asks you to confirm`}
+                  {unread ? (f.read === 'failed' ? 'The plan could not be read' : 'Reading the plan…') : plan ? approveFootLine(footTickets ? plural(footTickets, 'ticket') : plural(f.tally.steps, 'step'), f.edit ? choice : 'leave', f.goes ? `with ${f.goes}` : placeWords(f.place), f.focus?.now?.at(-1)?.arc) :`${t.key} moves to ${acts.approve.label} · asks you to confirm`}
                 </span>
               </p>
             )}
@@ -551,7 +590,7 @@ export function ArcCall({ t, ws, wf, canWrite, onMove, asks, approval: open = {}
                 Send back…
               </Button>
             )}
-            <Button variant="primary" icon={<Check size={14} />} onClick={() => setOpen(approve)} aria-haspopup="dialog" data-testid="arc-approve">
+            <Button variant="primary" icon={<Check size={14} />} onClick={() => setOpen(approve)} blocked={unread} aria-describedby={unread ? 'arc-call-line' : undefined} aria-haspopup="dialog" data-testid="arc-approve">
               {approve.send}
             </Button>
           </div>
@@ -695,7 +734,9 @@ export function ArcWhenApproved({ t, ws, wf, canWrite }: Omit<Props, 'onMove'>) 
           <Key>{t.key}</Key> moves to {acts.approve.label} and returns to the planners’ ready list.
         </li>
         <li>
-          {f.tally.tickets ? (
+          {f.read !== 'yes' && !f.tally.tickets ? (
+            'Its tickets are not read yet.'
+          ) : f.tally.tickets ? (
             <>
               The {plural(f.tally.tickets, 'ticket')} under <Key>{t.key}</Key> can be started; agents take {f.tally.tickets === 1 ? 'it' : 'them'} once it is approved.{f.tally.none ? ` ${cap(noneWords(f.tally))} yet.` : ''}
             </>

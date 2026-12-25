@@ -248,14 +248,14 @@ export function useArcs(ws: string | undefined) {
  * do: by each arc's nearest arc above, past a parent that isn't an arc. The
  * arcs list is read only when the walk goes past the parent: the focus
  * places neither the arc itself nor its parent. Until the list is read, read
- * is false and the walk ends at the parent.
+ * is false and the walk ends at the parent; failed says it could not be.
  */
-export function useArcWalk(key: string, parent: string | undefined, ws: string, focus: Focus | undefined): { walk: (k: string) => string | undefined; read: boolean } {
+export function useArcWalk(key: string, parent: string | undefined, ws: string, focus: Focus | undefined): { walk: (k: string) => string | undefined; read: boolean; failed: boolean } {
   const own = [...(focus?.now ?? []), ...(focus?.next ?? []), ...(focus?.paused ?? [])].some((r) => r.arc === key)
   const far = !!focus?.version && !!parent && !own && !listedLane(focus, parent)
-  const arcs = useArcs(far ? ws : undefined).data
+  const { data: arcs, error } = useArcs(far ? ws : undefined)
   const walk = useMemo(() => arcWalk(new Map((arcs?.arcs ?? []).map((a) => [a.key, a])), key, parent), [arcs, key, parent])
-  return { walk, read: !far || !!arcs }
+  return { walk, read: !far || !!arcs, failed: far && !arcs && error !== undefined }
 }
 
 /**
