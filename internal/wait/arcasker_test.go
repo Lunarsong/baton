@@ -128,6 +128,12 @@ func (w *shaper) approval(key string) string {
 	if a == nil {
 		return "none"
 	}
+	// wait.get, which a page reads when the view was cut for size, says the same.
+	var whole api.WaitGetOut
+	w.ops.Call("wait.get", apitest.P{"key": key, "id": a.Wait}, nil).WantStatus(w.t, http.StatusOK).JSON(w.t, &whole)
+	if x := whole.Wait; x.AskedBy != a.AskedBy || x.OwedBy.Party != a.OwedBy.Party || len(x.Shared) != len(a.Shared) {
+		w.t.Errorf("%s: wait.get says %s, asked by %q, %d shares; the view says %s, %q, %d", key, x.OwedBy.Party, x.AskedBy, len(x.Shared), a.OwedBy.Party, a.AskedBy, len(a.Shared))
+	}
 	s := fmt.Sprintf("%s %v asked by %q", a.OwedBy.Party, a.OwedBy.Actors, a.AskedBy)
 	for _, x := range a.Shared {
 		s += fmt.Sprintf(" %s:%s by %s", x.To, x.Level, x.By)

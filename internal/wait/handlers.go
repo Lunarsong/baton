@@ -637,7 +637,7 @@ func cancelOne(c *core.Cmd, w *Wait, reason string) (int64, error) {
 // view is a wait whole, as wait.get gives it.
 func view(ctx context.Context, q store.Queryer, ws int64, w *Wait, n Named) (api.WaitView, error) {
 	v := api.WaitView{ID: w.ID, Ticket: w.TicketKey, Kind: w.Kind, Target: nameOf(*w, n), Condition: conditionOf(w.Condition), Reason: w.Reason,
-		OwedBy: api.OwedBy{Party: n.By.Party, Actors: n.By.Actors, Parties: n.By.Parties}, State: w.State, ClosesWhen: closesWhen(w, n),
+		OwedBy: api.OwedBy{Party: n.By.Party, Actors: n.By.Actors, Parties: n.By.Parties}, AskedBy: n.AskedBy, State: w.State, ClosesWhen: closesWhen(w, n),
 		SatisfiedBySeq: w.SatisfiedBySeq, CancelReason: w.CancelReason, Version: w.Version}
 	if w.Kind == KindExternal {
 		v.Target = ""

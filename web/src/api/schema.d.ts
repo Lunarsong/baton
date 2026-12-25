@@ -14302,6 +14302,11 @@ export interface components {
         WaitView: {
             /** @description When it was added, its event and who added it */
             added: components["schemas"]["Changed"];
+            /**
+             * @description On a project's plan or outcome that waits on the person who asked for the plan: who asked, by handle, that person or an agent they are responsible for
+             * @example lead
+             */
+            asked_by?: string;
             cancel_reason?: string;
             /** @description When it closed, its event and who closed it */
             closed?: components["schemas"]["Changed"];

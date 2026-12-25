@@ -223,6 +223,7 @@ type WaitView struct {
 	Condition *WaitCondition `json:"condition,omitempty" doc:"An external wait's condition"`
 	Reason    string         `json:"reason,omitempty"`
 	OwedBy    OwedBy         `json:"owed_by"`
+	AskedBy   string         `json:"asked_by,omitempty" doc:"On a project's plan or outcome that waits on the person who asked for the plan: who asked, by handle, that person or an agent they are responsible for" example:"lead"`
 	OwedTo    string         `json:"owed_to,omitempty" doc:"Whom it is owed to, by handle" example:"impl-1"`
 	State     string         `json:"state" enum:"open,satisfied,cancelled"`
 	// ClosesWhen says what closes it, in words ("closes when PA-8 is

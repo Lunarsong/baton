@@ -27138,6 +27138,13 @@
             "$ref": "#/components/schemas/Changed",
             "description": "When it was added, its event and who added it"
           },
+          "asked_by": {
+            "description": "On a project's plan or outcome that waits on the person who asked for the plan: who asked, by handle, that person or an agent they are responsible for",
+            "examples": [
+              "lead"
+            ],
+            "type": "string"
+          },
           "cancel_reason": {
             "type": "string"
           },
