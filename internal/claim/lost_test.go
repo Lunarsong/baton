@@ -134,7 +134,14 @@ func TestLostTold(t *testing.T) {
 		same(t, "returned, the digest", got.digest, []string{key + " returned: " + lost + "; in-progress v5"})
 		same(t, "returned, the stream", got.stream[1:], []string{"claim.returned: " + key + ": " + lost + ". Take it: " + call})
 		tick(20 * time.Hour)
-		same(t, "a day later, a new session's notices", readLost(t, w.Agent("impl-1", "host-8", "implementer"), start).notices, got.notices)
+		day := w.Agent("impl-1", "host-8", "implementer")
+		same(t, "a day later, a new session's notices", readLost(t, day, start).notices, got.notices)
+
+		var news api.NeedsGetOut
+		day.Call("needs.get", apitest.P{"since": fmt.Sprintf("PA:%d", start), "section": "news"}, nil).WantStatus(t, http.StatusOK).JSON(t, &news)
+		if rows := news.Sections[0].Checks; len(rows) != 1 || rows[0].Code != "returned" || rows[0].What != lost {
+			t.Errorf("news of the lapse and the return: %+v, want one row", rows)
+		}
 
 		runCall(t, next, got.notices[0]).WantSuccess(t)
 		if state, card := quietCard(t, w, key); state != "in-progress" || card.Holder == nil {
@@ -142,6 +149,9 @@ func TestLostTold(t *testing.T) {
 		}
 		if g := readLost(t, next, start); g.notices != nil || g.check != nil {
 			t.Errorf("held again, it is still told %q, %q", g.notices, g.check)
+		}
+		if g := readLost(t, day, start); len(g.digest) != 1 || !strings.HasPrefix(g.digest[0], key+" on another connection: held by your session") {
+			t.Errorf("its other session's digest: %q, want the ticket as its own", g.digest)
 		}
 
 		// The ready ticket is handed off with no claim: given up, once.
@@ -151,12 +161,27 @@ func TestLostTold(t *testing.T) {
 		tick(16 * time.Minute)
 		tick(4 * time.Hour)
 		a.Call("handoff.write", apitest.P{"key": gave}, body{"idempotency_key": "give-up", "stopped_at": "Not going on."}).WantSuccess(t)
+		w.Clock.Advance(time.Minute)
 		move(t, lead, moved, 5, "in-progress")
 		if g := readLost(t, a, start); g.notices != nil || g.check != nil || g.digest != nil {
 			t.Errorf("given up and moved on, it is still told %q, %q, %q", g.notices, g.check, g.digest)
 		}
 		if state, _ := quietCard(t, w, gave); state != "ready" {
 			t.Errorf("the ticket given up is in %s, want ready", state)
+		}
+		// A person's own move there is not the loss.
+		move(t, lead, moved, 6, "ready")
+		if g := readLost(t, a, start); g.notices != nil || g.check != nil {
+			t.Errorf("moved to ready by a person, it is told %q, %q", g.notices, g.check)
+		}
+		// One handed off under its claim, which then runs out, is not quiet.
+		off := working(t, w, a, 4)
+		a.Call("handoff.write", apitest.P{"key": off}, body{"idempotency_key": "off", "stopped_at": "Half done."}).WantSuccess(t)
+		tick(16 * time.Minute)
+		var payload string
+		if err := w.Store().R.QueryRowContext(context.Background(), "SELECT payload FROM event WHERE type = 'claim.expired' ORDER BY seq DESC LIMIT 1").Scan(&payload); err != nil ||
+			!strings.Contains(payload, off) || strings.Contains(payload, "returns_to") {
+			t.Errorf("the lapse of a ticket handed off: %s, %v; want no return", payload, err)
 		}
 	})
 }
@@ -184,8 +209,8 @@ func TestLostHeld(t *testing.T) {
 		if len(news.Sections) != 1 || len(news.Sections[0].Checks) != 1 || news.Sections[0].Checks[0].What != words {
 			t.Errorf("news: %+v", news.Sections)
 		}
-		if g := readLost(t, a, start); g.notices != nil {
-			t.Errorf("told again: %q", g.notices)
+		if g := readLost(t, a, start); g.notices != nil || g.digest != nil {
+			t.Errorf("told again: %q, %q", g.notices, g.digest)
 		}
 	})
 }

@@ -169,3 +169,21 @@ fail sqlite quiet_hours ./internal/claim TestQuietWaits
 fail postgres quiet_hours ./internal/claim TestQuietWaits
 fail sqlite lapse_frees ./internal/claim TestQuietTakenBack
 fail postgres lapse_frees ./internal/claim TestQuietTakenBack
+
+# An agent is told that its ticket is quiet, then that it lost it, and the
+# call that takes it again; a ticket with no way back to ready says that it
+# stays, and its person is asked to look at it (BAT-239).
+fail sqlite lost_told ./internal/claim TestLostTold
+fail postgres lost_told ./internal/claim TestLostTold
+fail sqlite notice_lost ./internal/claim TestLostTold
+fail postgres notice_lost ./internal/claim TestLostTold
+fail sqlite lost_held ./internal/claim TestLostHeld
+fail postgres lost_held ./internal/claim TestLostHeld
+fail sqlite lost_stays ./internal/claim TestLostStays
+fail postgres lost_stays ./internal/claim TestLostStays
+fail sqlite stranded_lapse ./internal/claim TestLostStays
+fail postgres stranded_lapse ./internal/claim TestLostStays
+fail sqlite lapse_frees ./internal/claim TestLostStays
+fail postgres lapse_frees ./internal/claim TestLostStays
+fail sqlite quiet_answer ./internal/claim TestQuietAnswer
+fail postgres quiet_answer ./internal/claim TestQuietAnswer

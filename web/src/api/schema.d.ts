@@ -4157,7 +4157,7 @@ export interface components {
             quiet_since?: number;
             /**
              * Format: int64
-             * @description With the quiet flag, when its claim ran out: when it goes back to the ready state, the workspace's timings.quiet_hours after quiet_since
+             * @description With the quiet flag: when it goes back to the ready state, the workspace's timings.quiet_hours after quiet_since; none for a ticket that stays, its claim ended with its session or its workflow with no way back
              */
             quiet_until?: number;
             /** @description Confirmed past review_by_other by a person */
@@ -4267,7 +4267,7 @@ export interface components {
              */
             by?: string;
             /**
-             * @description A refusal's code, how a claim was lost (expired, taken_over, broken, or moved or closed when someone else moved its ticket out of work or closed it), a Not moved ticket's newest reason, a stranded claim's end (session_ended, abandoned or connection_revoked), a stopped claim's stop (no_change), for merged what the agent did: merged or unmerged (a line of one agent's merges and unmerges has none), or for steps_without_tickets the part of the agent or person it names: planner (planned the arc) or holder (holds the arc, which another planned)
+             * @description A refusal's code, how a claim was lost (in News expired, returned when its ticket then went back to ready, revoked with its session, taken_over, broken, or moved or closed when someone else moved its ticket out of work or closed it; in Check quiet, while the ticket is still in its state, or returned, once it went back to ready), a Not moved ticket's newest reason, a stranded claim's end (session_ended, abandoned or connection_revoked, or lease for one that ran out on a ticket with no way back to ready), a stopped claim's stop (no_change), for merged what the agent did: merged or unmerged (a line of one agent's merges and unmerges has none), or for steps_without_tickets the part of the agent or person it names: planner (planned the arc) or holder (holds the arc, which another planned)
              * @example human_only
              */
             code?: string;
@@ -4297,7 +4297,7 @@ export interface components {
              */
             link?: string;
             /**
-             * @description For behind, in an agent's own Check: the move the ticket needs, in a few words, by the states' keys; for steps_without_tickets: how to give the arc's steps their tickets
+             * @description For behind, in an agent's own Check: the move the ticket needs, in a few words, by the states' keys; for claim_lost there: the command that takes the ticket again; for steps_without_tickets: how to give the arc's steps their tickets
              * @example move it to in-progress
              */
             move?: string;
@@ -4339,7 +4339,7 @@ export interface components {
              */
             section?: string;
             /**
-             * @description What the row is. News alone gives answered, delegated, ratified, withdrawn, reclassified, question_answered, wait_closed, wait_cancelled and claim_lost, on the caller's own decision, question, wait or claim; claim_lapsing is the session's own claim in the last third of its lease, in Check on a read with since
+             * @description What the row is. News alone gives answered, delegated, ratified, withdrawn, reclassified, question_answered, wait_closed, wait_cancelled and claim_lost, on the caller's own decision, question, wait or claim; claim_lost in an agent's Check is a ticket it held until its claim ran out or its session ended, until someone holds it, it moves on or its agent hands it off; claim_lapsing is the session's own claim in the last third of its lease, in Check on a read with since
              * @example default_applied
              * @enum {string}
              */
@@ -6767,7 +6767,7 @@ export interface components {
             answers: components["schemas"]["DigestAnswers"];
             /** @description My tickets marked Not moved; the rest through ticket.list behind=me */
             behind: components["schemas"]["DigestPart"];
-            /** @description The claims I lost since my window's start, newest first, each with who ended it and why; then the live claims my other sessions hold, each resumed with claim.takeover, resume true and the row's claim and claim_version; the rest through ticket.list claimed_by=me */
+            /** @description The tickets I lost when my claim ran out or my session ended, until someone holds them or they move on: why is quiet (it is still in its state; claim.take takes it again) or returned (back in ready; claim.take with the row's move_to, and its ticket_version as expected_version, takes it on), all of them in needs.get's Check, or held (another took it since my window's start: nothing to take); the claims someone took or broke since then, newest first, each with who ended it and why; then the live claims my other sessions hold, each resumed with claim.takeover, resume true and the row's claim and claim_version; the rest through ticket.list claimed_by=me */
             claims: components["schemas"]["DigestPart"];
             /**
              * @description How many acts coordinators did for people today, since midnight UTC, in each of my workspaces where they did any, in one line of at most 200 bytes
@@ -6911,6 +6911,11 @@ export interface components {
              */
             move?: string;
             /**
+             * @description Under claims, for a ticket I lost that went back to ready (why returned): claim.take's move_to
+             * @example in-progress
+             */
+            move_to?: string;
+            /**
              * @description A proposal it may approve, under owed
              * @example PA-P7
              */
@@ -6936,6 +6941,11 @@ export interface components {
             text: string;
             /** @example PA-42 */
             ticket?: string;
+            /**
+             * Format: int64
+             * @description With why returned, the ticket's version: claim.take's expected_version
+             */
+            ticket_version?: number;
             /** @description Why it is ready, or why it is listed; a question's under owed is answer, then the role it is to */
             why?: string;
         };
