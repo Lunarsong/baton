@@ -27,7 +27,10 @@ var checkReads = map[string]struct {
 	// Each ticket's claims once, and the open decisions and waits once.
 	"working": {"AS holder", regexp.MustCompile(`(?s)LIST SUBQUERY \d+\n.*SEARCH d USING INDEX decision_state_deadline`),
 		regexp.MustCompile(`SEARCH n USING INDEX claim_ticket|SEARCH da USING INDEX decision_about_ticket`)},
-	"hand-offs":   {"e.type = 'handoff'", regexp.MustCompile(`SEARCH t USING INDEX ticket_state \(workspace_id=\? AND state=\?\)`), nil},
+	"hand-offs": {"e.type = 'handoff'", regexp.MustCompile(`SEARCH t USING INDEX ticket_state \(workspace_id=\? AND state=\?\)`), nil},
+	// The approved tickets first, then each one's waits and findings.
+	"approved": {"AS agent", regexp.MustCompile(`(?s)SEARCH t USING INDEX ticket_state \(workspace_id=\? AND state=\?\).*SEARCH w USING INDEX wait_ticket_state \(workspace_id=\? AND ticket_id=\? AND state=\?\).*SEARCH f USING INDEX entry_ticket_type_state`),
+		regexp.MustCompile(`SCAN (t|c|w|f|d|da|qn|s)\b`)},
 	"claim flags": {"COALESCE(lc.end_reason, '')", regexp.MustCompile(`SEARCH t USING INDEX ticket_state \(workspace_id=\? AND state=\?\)`), nil},
 	"stale":       {"SELECT t.id, t.number, t.state, a.handle, a.id FROM ticket", regexp.MustCompile(`(?s)SEARCH t USING INDEX ticket_state \(workspace_id=\? AND state=\?\).*SEARCH ta USING COVERING INDEX \w+ \(workspace_id=\? AND ticket_id=\? AND actor_id=\?\)`), nil},
 	"review":      {"FROM ticket_assignee x WHERE", regexp.MustCompile(`SEARCH t USING INDEX ticket_state \(workspace_id=\? AND state=\?\)`), nil},
