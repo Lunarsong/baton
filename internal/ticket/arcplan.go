@@ -2,8 +2,10 @@ package ticket
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -23,6 +25,8 @@ import (
 // open steps with no ticket are warned. A warning keeps the write. Where
 // the workspace's agent checks say refuse, an agent's
 // done_when_pull_request and outside_tracker are refused (AgentRefused).
+// An agent that makes or puts a ticket under an arc whose plan has open
+// steps, on none of them, is told the open steps (withoutStep).
 
 var (
 	guardStepChecks = guard.Declare("arc_step_checks",
@@ -31,6 +35,8 @@ var (
 		"an arc's move into plan review gives no plan_long, steps_alike or steps_without_tickets warning")
 	guardStepRefuse = guard.Declare("arc_step_refuse",
 		"an agent's done_when_pull_request and outside_tracker are kept with a warning where the agent checks say refuse")
+	guardWithoutStep = guard.Declare("ticket_without_step",
+		"an agent's ticket.create or link.add that leaves a ticket under an arc whose plan has open steps, on none of them, gives no ticket_without_step warning")
 )
 
 const (
@@ -46,6 +52,9 @@ const (
 	// WarnStepsWithoutTickets is the warning of open steps no ticket is
 	// made from, on the plan's move into plan review.
 	WarnStepsWithoutTickets = "steps_without_tickets"
+	// WarnTicketWithoutStep is the warning of a ticket an agent makes or
+	// puts under an arc whose plan has open steps, on none of them.
+	WarnTicketWithoutStep = "ticket_without_step"
 
 	// PlanStepsMost is the most steps a plan has before plan_long.
 	PlanStepsMost = 8
@@ -56,6 +65,11 @@ const (
 	StepsAlikeWords = 4
 	// stepsNamedMost is how many step places a warning names.
 	stepsNamedMost = 5
+	// stepWordsMost and stepWordsBytes cut a step's words in
+	// ticket_without_step: characters, then bytes as sent, which hold the
+	// warning to 1 KB whatever the words' alphabet.
+	stepWordsMost  = 60
+	stepWordsBytes = 64
 )
 
 // pullRequest matches a pull or merge request named in words or by its
@@ -258,6 +272,123 @@ func PlanWarnings(ctx context.Context, q store.Queryer, ws int64, wsKey string, 
 			Detail: fmt.Sprintf("%s no ticket (%s). Open one per piece: baton step ticket %s <step> --title \"…\", or ticket.create with %s as parent and fields.from_item the step.", stepCount(len(none)), places(none), ref.Key, ref.Key)})
 	}
 	return out, nil
+}
+
+// WithoutStep is withoutStep for a command that has put child, now at
+// version, under a parent: link.add's child-of and parent-of. A child
+// closed without being done, as a duplicate is, is no work for a step.
+func WithoutStep(c *core.Cmd, child *Ref, version int64) ([]problem.Violation, error) {
+	if c.Actor.Kind != core.KindAgent || child.Category == workflow.CategoryClosed {
+		return nil, nil
+	}
+	sp, err := loadSpace(c.Ctx, c.Q, c.WS)
+	if err != nil {
+		return nil, err
+	}
+	return withoutStep(c, &sp.Config, child, version, true)
+}
+
+// withoutStep warns an agent that ticket t, at version and as it is
+// stored, is on no step of the plan of the nearest arc above it, and
+// records the warning for the Lint page (AgentWarned). It gives none to a
+// person, for an arc, where no arc is above t, the arc is done or closed
+// or its plan has no open step, and where t, or a ticket between it and
+// the arc, names a live step of the plan in fields.from_item, as the plan
+// then shows the work. The warning names the open steps, stepsNamedMost
+// and a count, each by its place as the arc page numbers it (rowArcs), its
+// words and its id, and the call that puts t on one. Where t was linked
+// and its lease refuses the agent that call, it says who can make it, as
+// stepLease judges. The read is one statement, however far above the arc
+// is; UNION takes a ticket once, so a damaged link that cycles ends it.
+func withoutStep(c *core.Cmd, cfg *workflow.Config, t *Ref, version int64, linked bool) ([]problem.Violation, error) {
+	arcType := cfg.ArcType()
+	if c.Actor.Kind != core.KindAgent || t.Type == arcType || guardWithoutStep.Off() {
+		return nil, nil
+	}
+	p, err := planAbove(c, arcType, t.ID)
+	if err != nil || len(p.open) == 0 || p.on() {
+		return nil, err
+	}
+	if s, ok := cfg.ForType(arcType).StateByName(p.state); ok && closedCategory(s.Category) {
+		return nil, nil
+	}
+	named := p.open[:min(len(p.open), stepsNamedMost):min(len(p.open), stepsNamedMost)]
+	steps, fits, leave := "Its open steps, by place in the plan: ", "one of them", "If no step fits, leave it."
+	if len(p.open) == 1 {
+		steps, fits, leave = "Its one open step is step ", "that step", "If it does not fit, leave it."
+	}
+	if more := len(p.open) - len(named); more > 0 {
+		named = append(named, fmt.Sprintf("%d more, which item.list (GET /v1/tickets/%s/items) lists", more, p.arc))
+	}
+	put := fmt.Sprintf("put it there with ticket.update (PATCH /v1/tickets/%s): expected_version %d and", t.Key, version)
+	if linked {
+		if err := requireRef(c, t, WriteFields); problem.As(err) != nil {
+			put = fmt.Sprintf("its holder, %s's or the step's owner can put it there with ticket.update (PATCH /v1/tickets/%s):", p.arc, t.Key)
+		} else if err != nil {
+			return nil, err
+		}
+	}
+	out := []problem.Violation{{Code: WarnTicketWithoutStep, Field: "fields." + FieldFromItem,
+		Detail: fmt.Sprintf("%s is on no step of %s's plan, so the plan does not show this work. %s%s. If it is work on %s, %s fields.from_item the step's id. %s",
+			t.Key, p.arc, steps, core.AndList(named), fits, put, leave)}}
+	return out, AgentWarned(c, out, "ticket", t.ID, t.ID)
+}
+
+// abovePlan is the plan of the nearest arc above a ticket: the arc's key
+// and state, its live steps' ids, its open steps in words (place, words
+// and id), and what the ticket and those between it and the arc name in
+// fields.from_item.
+type abovePlan struct {
+	arc, state string
+	live       map[string]bool
+	open       []string
+	names      []string
+}
+
+// on reports whether the ticket, or one between it and the arc, names a
+// live step of the plan.
+func (p abovePlan) on() bool {
+	return slices.ContainsFunc(p.names, func(id string) bool { return p.live[id] })
+}
+
+// planAbove reads the abovePlan of the ticket with id, which is no arc, in
+// one statement: a row for each ticket up to the arc, and one for each of
+// the arc's live steps, in the order the arc page numbers them.
+func planAbove(c *core.Cmd, arcType, id string) (abovePlan, error) {
+	p := abovePlan{live: map[string]bool{}}
+	rows, err := c.Q.QueryContext(c.Ctx, `WITH RECURSIVE up (above, number, type, state, parent_id, fields) AS (
+			SELECT id, number, type, state, parent_id, fields FROM ticket WHERE workspace_id = ? AND id = ?
+			UNION SELECT t.id, t.number, t.type, t.state, t.parent_id, t.fields FROM up JOIN ticket t ON t.workspace_id = ? AND t.id = up.parent_id WHERE up.type <> ?)
+		SELECT up.number, up.state, CASE WHEN up.type = ? THEN '' ELSE up.fields END, COALESCE(i.id, ''), COALESCE(i.text, ''), COALESCE(i.state, '')
+		FROM up LEFT JOIN item i ON up.type = ? AND i.workspace_id = ? AND i.ticket_id = up.above AND i.state <> 'dropped'
+		ORDER BY `+stepOrder,
+		c.WS, id, c.WS, arcType, arcType, arcType, c.WS)
+	if err != nil {
+		return p, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var number int64
+		var state, fields, item, text, itemState string
+		if err := rows.Scan(&number, &state, &fields, &item, &text, &itemState); err != nil {
+			return p, err
+		}
+		if item == "" {
+			var f map[string]any
+			if json.Unmarshal([]byte(fields), &f) == nil {
+				if from, _ := f[FieldFromItem].(string); from != "" {
+					p.names = append(p.names, from)
+				}
+			}
+			continue
+		}
+		p.arc, p.state, p.live[item] = c.WSKey+"-"+strconv.FormatInt(number, 10), state, true
+		if itemState == "open" {
+			words, _ := core.CutWords(strings.Join(strings.Fields(text), " "), stepWordsMost)
+			p.open = append(p.open, fmt.Sprintf("%d “%s” (%s)", len(p.live), core.CutSent(words, stepWordsBytes), item))
+		}
+	}
+	return p, rows.Err()
 }
 
 // stepCount is "1 step has" or "N steps have".

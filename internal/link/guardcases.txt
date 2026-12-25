@@ -20,3 +20,5 @@ fail sqlite cycle_fixed_by ./internal/link TestFixedBy
 fail postgres cycle_fixed_by ./internal/link TestFixedBy
 fail sqlite fixed_by_reason ./internal/link TestFixedBy
 fail postgres fixed_by_reason ./internal/link TestFixedBy
+fail sqlite ticket_without_step ./internal/link TestLinkWithoutStep
+fail postgres ticket_without_step ./internal/link TestLinkWithoutStep

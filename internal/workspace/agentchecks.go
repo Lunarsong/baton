@@ -56,7 +56,7 @@ func countAgentChecks(ctx context.Context, c *core.ReadCmd, in *api.AgentCheckCo
 				row.Pictures += n
 			case problem.CodeAnswerAsNote:
 				row.Answers += n
-			case problem.CodeDoneWhenPullRequest, "step_measure", "plan_long", "steps_alike", "steps_without_tickets":
+			case problem.CodeDoneWhenPullRequest, "step_measure", "plan_long", "steps_alike", "steps_without_tickets", "ticket_without_step":
 				// ticket's arc warnings (R408), named here as workspace
 				// does not import ticket (TestImportGraph);
 				// TestArcChecksCounted pins them.
