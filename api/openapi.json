@@ -12248,6 +12248,10 @@
             "minLength": 1,
             "type": "string"
           },
+          "sort_steps": {
+            "description": "Question on a project, to an agent: it asks the agent to put the project's tickets that are on no step on the steps they belong to; the project's page shows it and its answer. A project has one open at a time",
+            "type": "boolean"
+          },
           "stopped_at": {
             "description": "Where the work stopped: required of a hand-off; at most 400 characters",
             "examples": [
@@ -12533,6 +12537,10 @@
               "blocker"
             ],
             "type": "string"
+          },
+          "sort_steps": {
+            "description": "A question asking an agent to put the project's tickets that are on no step where they belong",
+            "type": "boolean"
           },
           "state": {
             "examples": [
@@ -17931,6 +17939,10 @@
             ],
             "type": "string"
           },
+          "live_connection": {
+            "description": "member.get of an agent: whether it has a live connection to this workspace, one confirmed by a person who may write here, enrolled, not revoked and not expired. Absent for a person, and from every other reply",
+            "type": "boolean"
+          },
           "roles": {
             "description": "The role labels held; only the first of them when roles_count is sent",
             "examples": [
@@ -19492,6 +19504,7 @@
             "enum": [
               "access_required",
               "agent_exists",
+              "already_asked",
               "answer_as_note",
               "approval_no_exit",
               "arcs_permission_required",
@@ -45225,6 +45238,16 @@
             }
           },
           {
+            "description": "Only questions marked fields.sort_steps",
+            "explode": false,
+            "in": "query",
+            "name": "sort_steps",
+            "schema": {
+              "description": "Only questions marked fields.sort_steps",
+              "type": "boolean"
+            }
+          },
+          {
             "description": "The next_cursor of the previous page",
             "explode": false,
             "in": "query",
@@ -45467,7 +45490,7 @@
                 }
               }
             },
-            "description": "Conflict: claim_expired, claim_lost, claim_required, not_holder, workspace_archived"
+            "description": "Conflict: already_asked, claim_expired, claim_lost, claim_required, not_holder, workspace_archived"
           },
           "413": {
             "content": {
@@ -45556,6 +45579,7 @@
           "key": "required_for_agents",
           "errors": [
             "access_required",
+            "already_asked",
             "answer_as_note",
             "ask_as_question",
             "choices_as_question",
@@ -45865,7 +45889,7 @@
                 }
               }
             },
-            "description": "Conflict: version_conflict, workspace_archived"
+            "description": "Conflict: already_asked, version_conflict, workspace_archived"
           },
           "413": {
             "content": {
@@ -45965,6 +45989,7 @@
           "versioned": true,
           "errors": [
             "access_required",
+            "already_asked",
             "connection_mismatch",
             "csrf_failed",
             "idempotency_key_reused",

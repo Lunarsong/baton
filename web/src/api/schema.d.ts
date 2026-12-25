@@ -8012,6 +8012,8 @@ export interface components {
              * @example blocker
              */
             severity?: string;
+            /** @description Question on a project, to an agent: it asks the agent to put the project's tickets that are on no step on the steps they belong to; the project's page shows it and its answer. A project has one open at a time */
+            sort_steps?: boolean;
             /**
              * @description Where the work stopped: required of a hand-off; at most 400 characters
              * @example F3 fixed at 9c41e7a; CI green.
@@ -8148,6 +8150,8 @@ export interface components {
              * @example blocker
              */
             severity?: string;
+            /** @description A question asking an agent to put the project's tickets that are on no step where they belong */
+            sort_steps?: boolean;
             /** @example open */
             state: string;
             /** @description The entry a correction or answer points at */
@@ -10395,6 +10399,8 @@ export interface components {
             handle: string;
             /** @enum {string} */
             kind: "human" | "agent";
+            /** @description member.get of an agent: whether it has a live connection to this workspace, one confirmed by a person who may write here, enrolled, not revoked and not expired. Absent for a person, and from every other reply */
+            live_connection?: boolean;
             /**
              * @description The role labels held; only the first of them when roles_count is sent
              * @example [
@@ -11084,7 +11090,7 @@ export interface components {
         };
         ProblemDocument: {
             /** @enum {string} */
-            code: "access_required" | "agent_exists" | "answer_as_note" | "approval_no_exit" | "arcs_permission_required" | "ask_as_question" | "attachment_in_use" | "blocked" | "busy" | "children_open" | "choices_as_question" | "claim_changed" | "claim_expired" | "claim_held" | "claim_lost" | "claim_required" | "client_too_old" | "config_invalid" | "confirm_adds_no_one" | "confirmation_required" | "connection_mismatch" | "content_redacted" | "csrf_failed" | "cursor_reset" | "deadline_too_soon" | "decision_closed" | "dependency_cycle" | "doc_changed" | "doc_invalid" | "doc_not_claimable" | "doc_not_marked" | "doc_section_unknown" | "done_when_pull_request" | "duplicate_of_closed" | "duplicate_state_missing" | "enrolment_denied" | "evidence_required" | "field_immutable" | "focus_invalid" | "gone" | "grant_exceeded" | "grants_disabled" | "handoff_required" | "human_only" | "human_only_decision" | "idempotency_key_required" | "idempotency_key_reused" | "idle" | "install_id_in_use" | "internal" | "invalid_reference" | "items_unsettled" | "last_admin" | "lint_pattern_invalid" | "lint_rules_changed" | "merge_kind" | "merge_not_allowed" | "merged_since" | "no_eligible_answerer" | "not_addressee" | "not_an_agent" | "not_author" | "not_delegable" | "not_found" | "not_holder" | "not_item_owner" | "not_member" | "not_narrowing" | "not_proposable" | "not_raiser" | "not_wait_party" | "open_question_to_person" | "outcome_unknown" | "outside_tracker" | "own_proposal" | "own_work" | "pages_need_https" | "park_needs_wait" | "pictures_not_in_decision" | "possible_duplicate" | "proposal_mismatch" | "quota_exceeded" | "rate_limited" | "reasoning_required" | "redaction_lint" | "redaction_too_large" | "request_closed" | "required_fields_missing" | "reserved_entry_type" | "reserved_wait_kind" | "review_required" | "role_not_held" | "scope_missing" | "self_answer" | "session_ended" | "storage_full" | "storage_unavailable" | "summary_edit_required" | "supersedes_or_unrelated_required" | "supersession_conflict" | "template_invalid" | "ticket_closed" | "token_revoked" | "too_large" | "too_many_items" | "too_many_links" | "too_many_sessions" | "too_many_views" | "too_many_waits" | "transition_not_allowed" | "unauthenticated" | "unsupported_media_type" | "use_mark_duplicate" | "validation_failed" | "version_conflict" | "version_required" | "weigh_in_only" | "wip_limit_reached" | "withdraw_window_closed" | "workspace_archived" | "workspace_not_in_session";
+            code: "access_required" | "agent_exists" | "already_asked" | "answer_as_note" | "approval_no_exit" | "arcs_permission_required" | "ask_as_question" | "attachment_in_use" | "blocked" | "busy" | "children_open" | "choices_as_question" | "claim_changed" | "claim_expired" | "claim_held" | "claim_lost" | "claim_required" | "client_too_old" | "config_invalid" | "confirm_adds_no_one" | "confirmation_required" | "connection_mismatch" | "content_redacted" | "csrf_failed" | "cursor_reset" | "deadline_too_soon" | "decision_closed" | "dependency_cycle" | "doc_changed" | "doc_invalid" | "doc_not_claimable" | "doc_not_marked" | "doc_section_unknown" | "done_when_pull_request" | "duplicate_of_closed" | "duplicate_state_missing" | "enrolment_denied" | "evidence_required" | "field_immutable" | "focus_invalid" | "gone" | "grant_exceeded" | "grants_disabled" | "handoff_required" | "human_only" | "human_only_decision" | "idempotency_key_required" | "idempotency_key_reused" | "idle" | "install_id_in_use" | "internal" | "invalid_reference" | "items_unsettled" | "last_admin" | "lint_pattern_invalid" | "lint_rules_changed" | "merge_kind" | "merge_not_allowed" | "merged_since" | "no_eligible_answerer" | "not_addressee" | "not_an_agent" | "not_author" | "not_delegable" | "not_found" | "not_holder" | "not_item_owner" | "not_member" | "not_narrowing" | "not_proposable" | "not_raiser" | "not_wait_party" | "open_question_to_person" | "outcome_unknown" | "outside_tracker" | "own_proposal" | "own_work" | "pages_need_https" | "park_needs_wait" | "pictures_not_in_decision" | "possible_duplicate" | "proposal_mismatch" | "quota_exceeded" | "rate_limited" | "reasoning_required" | "redaction_lint" | "redaction_too_large" | "request_closed" | "required_fields_missing" | "reserved_entry_type" | "reserved_wait_kind" | "review_required" | "role_not_held" | "scope_missing" | "self_answer" | "session_ended" | "storage_full" | "storage_unavailable" | "summary_edit_required" | "supersedes_or_unrelated_required" | "supersession_conflict" | "template_invalid" | "ticket_closed" | "token_revoked" | "too_large" | "too_many_items" | "too_many_links" | "too_many_sessions" | "too_many_views" | "too_many_waits" | "transition_not_allowed" | "unauthenticated" | "unsupported_media_type" | "use_mark_duplicate" | "validation_failed" | "version_conflict" | "version_required" | "weigh_in_only" | "wip_limit_reached" | "withdraw_window_closed" | "workspace_archived" | "workspace_not_in_session";
             /** @description The object as it stands, in compact form (version_conflict) */
             current?: unknown;
             detail: string;
@@ -25035,6 +25041,8 @@ export interface operations {
                 evidence_key?: string;
                 /** @description Only entries written after this entry of the ticket, such as those that may mark a question answered */
                 since?: string;
+                /** @description Only questions marked fields.sort_steps */
+                sort_steps?: boolean;
                 /** @description The next_cursor of the previous page */
                 cursor?: string;
                 /** @description At most this many rows; a page also stops at 8 KB, keeping at least one row, and then carries next_cursor */
@@ -25193,7 +25201,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDocument"];
                 };
             };
-            /** @description Conflict: claim_expired, claim_lost, claim_required, not_holder, workspace_archived */
+            /** @description Conflict: already_asked, claim_expired, claim_lost, claim_required, not_holder, workspace_archived */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -25418,7 +25426,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDocument"];
                 };
             };
-            /** @description Conflict: version_conflict, workspace_archived */
+            /** @description Conflict: already_asked, version_conflict, workspace_archived */
             409: {
                 headers: {
                     [name: string]: unknown;

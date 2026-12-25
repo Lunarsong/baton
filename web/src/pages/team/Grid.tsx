@@ -20,7 +20,7 @@ import { cx } from '../../lib/cx'
 import { plural } from '../../lib/format'
 import { usePhone } from '../../lib/hooks'
 import {
-  ARCS_LEVELS, GRID_SCOPES, LEVEL_CELL, LEVEL_HINTS, LEVEL_WORDS, SAVE_LIMIT, levelCellOf, scopeName, withLevel, type ArcsLevel, afterSave, andList, applyChoices, applyColumn, cellOf, choiceCount, choicesOff, claimRows, claimWords, columnState, conflictWords, conflicted, endsWords, giveOffer, givingTicks, heldWords, holdCounts,
+  ARCS_LEVELS, GRID_SCOPES, atOnceWords, LEVEL_CELL, LEVEL_HINTS, LEVEL_WORDS, SAVE_LIMIT, levelCellOf, scopeName, withLevel, type ArcsLevel, afterSave, andList, applyChoices, applyColumn, cellOf, choiceCount, choicesOff, claimRows, claimWords, columnState, conflictWords, conflicted, endsWords, giveOffer, givingTicks, heldWords, holdCounts,
   mayChange, noneWords, reviewLead, saveWords, sentence, tally, toggleCell, topBoxRows, updatesOf, type Changer, type Choice, type ItemResult, type Pending,
 } from '../../lib/grid'
 import { projectWords } from '../../lib/problem'
@@ -213,7 +213,8 @@ export function Grid({ rows: all, viewer, workspaces, give, onGiven, read, onSav
       )
       const changes = doneList.reduce((n, ch) => n + ch.added.length + ch.removed.length, 0)
       const hidden = doneList.filter((ch) => ch.hidden)
-      const added = doneList.some((ch) => ch.added.length > 0)
+      // A connection that also lost a permission had its sessions ended: what it gained waits for the next.
+      const atOnce = !!atOnceWords(doneList) && doneList.every((ch) => ch.added.length === 0 || !endsWords(ch))
       setPending(afterSave(pending, results, all))
       setSaved(new Set(done.map((x) => x.key)))
       const why: Record<string, string> = {}
@@ -246,7 +247,7 @@ export function Grid({ rows: all, viewer, workspaces, give, onGiven, read, onSav
           ? `, ${hidden.reduce((n, ch) => n + ch.added.length + ch.removed.length, 0)} of them on ${hidden.map((ch) => name(ch.row)).join(', ')}, which the filter hides`
           : ''
         toast(
-          `${plural(done.length, 'connection')} changed, ${plural(changes, 'change')}${hiddenWords}.${ended ? ` ${ended} ended.` : ''}${added ? ' What is added works at once.' : ''}`,
+          `${plural(done.length, 'connection')} changed, ${plural(changes, 'change')}${hiddenWords}.${ended ? ` ${ended} ended.` : ''}${atOnce ? ' What is added works at once.' : ''}`,
           'success',
         )
       }
@@ -634,10 +635,10 @@ export function Grid({ rows: all, viewer, workspaces, give, onGiven, read, onSav
           </ul>
           {over && <p className={s.note}>This save sends the first {SAVE_LIMIT} connections; the rest stay pending.</p>}
           {powered.length > 0 && <PermissionConfirm who={powered.length === 1 ? powered[0] : 'these agents'} powers={[...new Set(sending.flatMap((u) => u.confirm ?? []))]} />}
-          {sentList.some((ch) => ch.added.length > 0) && (
+          {atOnceWords(sentList) && (
             <p className={cx(s.note, s.pnote)}>
               <Info size={14} className={s.endsIcon} aria-hidden="true" />
-              What is added works at once, in the session each agent is in.
+              {atOnceWords(sentList)}
             </p>
           )}
         </Dialog>

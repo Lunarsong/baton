@@ -262,34 +262,6 @@ func member(ws, actor string) string {
 	return "EXISTS (SELECT 1 FROM membership mm WHERE mm.workspace_id = " + ws + " AND mm.actor_id = " + actor + ")"
 }
 
-// personOf is agent's person in ws at now: the responsible human of the
-// agent's newest live connection to ws among those whose human is an
-// enabled member who may write there; none when no live connection has
-// such a human. Live is confirmed by its human, enrolled, not revoked,
-// not expired, and listing ws.
-func personOf(ctx context.Context, q store.Queryer, ws, now int64, agent string) (string, error) {
-	rows, err := q.QueryContext(ctx, `SELECT c.responsible_human, c.workspaces FROM connection c
-		JOIN actor p ON p.id = c.responsible_human AND p.disabled_at IS NULL
-		JOIN membership m ON m.workspace_id = ? AND m.actor_id = p.id AND m.access <> 'viewer'
-		WHERE c.agent_id = ? AND c.revoked_at IS NULL AND c.responsible_confirmed_at IS NOT NULL AND c.enrolled_at IS NOT NULL
-		AND (c.expires_at IS NULL OR c.expires_at > ?) ORDER BY c.created_at DESC, c.id DESC`, ws, agent, now)
-	if err != nil {
-		return "", err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var id, spaces string
-		var ids []int64
-		if err := rows.Scan(&id, &spaces); err != nil {
-			return "", err
-		}
-		if json.Unmarshal([]byte(spaces), &ids) == nil && slices.Contains(ids, ws) {
-			return id, nil
-		}
-	}
-	return "", rows.Err()
-}
-
 // open inserts a waiting record for a question, due its question time
 // after it was asked.
 func open(c *core.Cmd, s workflow.Pickup, entry, ticket, agent string, askedAt int64) error {
@@ -300,7 +272,7 @@ func open(c *core.Cmd, s workflow.Pickup, entry, ticket, agent string, askedAt i
 // with its clock from from and due at due, as a new record would be; with
 // no record it inserts one.
 func reopen(c *core.Cmd, kind, object, ticket, agent string, from, due int64) error {
-	person, err := personOf(c.Ctx, c.Q, c.WS, c.Now, agent)
+	person, err := core.PersonOf(c.Ctx, c.Q, c.WS, c.Now, agent)
 	if err != nil {
 		return err
 	}
@@ -320,7 +292,7 @@ func reopen(c *core.Cmd, kind, object, ticket, agent string, from, due int64) er
 // insert inserts a waiting record of kind for object, addressed to agent,
 // its clock from from, due at due.
 func insert(c *core.Cmd, kind, object, ticket, agent string, from, due int64) error {
-	person, err := personOf(c.Ctx, c.Q, c.WS, c.Now, agent)
+	person, err := core.PersonOf(c.Ctx, c.Q, c.WS, c.Now, agent)
 	if err != nil {
 		return err
 	}
@@ -464,7 +436,7 @@ func sweep(c *core.Cmd) (*api.PickupSweepOut, error) {
 		// The agent's person is the one responsible for it now, not when
 		// the record opened.
 		if !guardPersonAtDue.Off() {
-			person, err := personOf(c.Ctx, c.Q, c.WS, c.Now, r.agent)
+			person, err := core.PersonOf(c.Ctx, c.Q, c.WS, c.Now, r.agent)
 			if err != nil {
 				return nil, err
 			}

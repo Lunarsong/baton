@@ -37,7 +37,7 @@ var typeFields = map[string]struct{ takes, needs []string }{
 	api.EntryEvidence:   {takes: []string{"evidence_key"}, needs: []string{"evidence_key"}},
 	api.EntryHandoff:    {takes: []string{"stopped_at", "next", "work"}, needs: []string{"stopped_at"}},
 	api.EntryCorrection: {takes: []string{"target"}, needs: []string{"target"}},
-	api.EntryQuestion:   {takes: []string{"addressee", "assign", "block"}},
+	api.EntryQuestion:   {takes: []string{"addressee", "assign", "block", "sort_steps"}},
 	api.EntryAnswer:     {takes: []string{"target"}, needs: []string{"target"}},
 	api.EntryFinding:    {takes: []string{"severity", "at"}, needs: []string{"severity"}},
 }
@@ -69,6 +69,7 @@ func given(f *api.EntryFields, filled bool) []string {
 	// assign_reason is the server's: no type takes it from a client.
 	add("assign_reason", text(f.AssignReason))
 	add("assign_request", f.AssignRequest)
+	add("sort_steps", f.SortSteps)
 	add("severity", text(f.Severity))
 	add("at", text(f.At))
 	return out
@@ -92,6 +93,9 @@ type appendTarget struct {
 	// closes is whether an answer closes its question.
 	closes bool
 	next   int64 // a finding's number
+	// sort is what a question marked sort_steps is judged by, nil for any
+	// other entry (sortsteps.go).
+	sort *sortAsk
 	// tpl is the template version it is appended from, tplProbs what is
 	// wrong with naming it (slice 4 plan, section 2).
 	tpl      *template.Version
@@ -195,6 +199,9 @@ func appendHandler() core.Write[api.EntryAppendIn, appendTarget, api.EntryAppend
 				if err = t.resolveAuto(c); err == nil {
 					err = t.checkAddressee(c, t.fields.Addressee)
 				}
+				if err == nil && t.fields.SortSteps {
+					err = t.loadSortSteps(c)
+				}
 			case api.EntryAnswer:
 				if t.target != nil && t.target.Type == api.EntryQuestion && t.target.State == api.EntryOpen {
 					t.closes, err = answerCloses(c, t.target, t.cfg)
@@ -222,6 +229,7 @@ func appendHandler() core.Write[api.EntryAppendIn, appendTarget, api.EntryAppend
 		Rules: func(c *core.Cmd, in *api.EntryAppendIn, t *appendTarget, v *core.Violations) {
 			appendRules(c, in, t, v)
 			t.satisfiesRules(v)
+			t.sortStepsRules(v)
 		},
 		Apply: func(c *core.Cmd, in *api.EntryAppendIn, t *appendTarget) (*api.EntryAppendOut, error) {
 			if err := t.loadAwaited(c); err != nil {

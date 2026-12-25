@@ -590,9 +590,12 @@ done
 move box-p "$baskets" plan-review
 want_rc 0 "plan-1 submits the plan"
 review box-r "$baskets"
+needs lead
+expect "$body" "lead's Approve rows, who asked for the plan" '[.sections[] | select(.section == "approve") | .rows[] | select(.ticket == $k)] | length == 1' --arg k "$baskets"
 needs pat
-expect "$body" "pat's Approve rows" '[.sections[] | select(.section == "approve") | .rows[] | select(.ticket == $k)] | length == 1' --arg k "$baskets"
-say "plan-1 shapes $baskets outside Now, counted in Capacity ($free places free, then $((free - 1))); rev-1 reviews; pat has one Approve row"
+expect "$body" "pat's Approve rows: none, and one plan that waits on lead" '.sections[] | select(.section == "approve")
+  | ([.rows[]? | select(.ticket == $k)] | length == 0) and .others == 1 and .others_of == ["lead"]' --arg k "$baskets"
+say "plan-1 shapes $baskets outside Now, counted in Capacity ($free places free, then $((free - 1))); rev-1 reviews; lead, who asked for the plan, has one Approve row, and pat reads that one waits on lead"
 
 # ---------------------------------------------------------------------------
 step=4

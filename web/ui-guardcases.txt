@@ -590,3 +590,13 @@ fail ui_quiet_over src/lib/claims.test.ts claim badges > reads stranded once its
 fail ui_quiet_zero src/lib/limits.test.ts timings (workflow-limits.html) > reads a quiet ticket’s wait of 0 hours as 0, and none named as 4 (ui_quiet_zero)
 fail ui_no_way_back src/lib/workflow.test.ts noWayBack (ui_no_way_back) > names the active states with no move to ready that an agent may make by itself
 fail ui_no_way_back src/pages/ConfigCards.test.tsx the Decisions and Agents and claims cards > Agents and claims: where the workflow has no way back to Ready
+
+# BAT-182: a ticket's page offers a step only where the server takes it.
+fail ui_step_move src/pages/ticket/FromPlan.test.tsx moving a ticket between its project’s steps (ui_step_move; BAT-182) > offers the plan’s open steps in order by their numbers in the plan, never the one it is on, a done one or a dropped one
+fail ui_step_move src/pages/ticket/FromPlan.test.tsx moving a ticket between its project’s steps (ui_step_move; BAT-182) > offers nothing for a reader who may not edit the plan
+fail ui_step_move src/pages/ticket/FromPlan.test.tsx moving a ticket between its project’s steps (ui_step_move; BAT-182) > offers nothing for a done project
+
+# BAT-182: a project's page asks the agent that wrote the plan to sort the tickets on no step, and says what it did.
+fail ui_sort_nobody src/lib/sortSteps.test.ts the line over the tickets on no step > never offers to ask nobody (ui_sort_nobody)
+fail ui_sort_count src/lib/sortSteps.test.ts the line over the tickets on no step > says how many are on steps, counted from where they are, then who answered and its words (ui_sort_count)
+fail ui_sort_again src/lib/sortSteps.test.ts the line over the tickets on no step > offers the ask again only for a ticket or an open step the last did not name (ui_sort_again)

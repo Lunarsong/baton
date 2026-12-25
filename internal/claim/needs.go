@@ -69,8 +69,10 @@ type checkSpace struct {
 
 func (s *checkSpace) ticketKey(number int64) string { return fmt.Sprintf("%s-%d", s.key, number) }
 
-func (s *checkSpace) active(state string) bool {
-	st, ok := s.cfg.StateByName(state)
+// active says whether state is an active one for a ticket of type typ, a
+// project's in the projects' workflow.
+func (s *checkSpace) active(typ, state string) bool {
+	st, ok := s.cfg.ForType(typ).StateByName(state)
 	return ok && st.Category == workflow.CategoryActive
 }
 
@@ -129,7 +131,7 @@ func (s *checkSpace) stranded() ([]api.CheckRow, error) {
 	}
 	// +e.seq keeps SQLite, which has no statistics, on event_type: ORDER BY e.seq would walk the
 	// workspace's every event by seq.
-	rows, err := s.q.QueryContext(s.ctx, `SELECT e.seq, e.at, t.id, t.number, t.state, a.handle, COALESCE(r.end_reason, ''), r.state
+	rows, err := s.q.QueryContext(s.ctx, `SELECT e.seq, e.at, t.id, t.type, t.number, t.state, a.handle, COALESCE(r.end_reason, ''), r.state
 		FROM event e
 		JOIN claim r ON r.workspace_id = e.workspace_id AND r.id = e.object_id
 		JOIN connection cn ON cn.id = r.connection_id
@@ -150,11 +152,11 @@ func (s *checkSpace) stranded() ([]api.CheckRow, error) {
 	var tickets []string // each row's
 	for rows.Next() {
 		var seq, at, number int64
-		var id, state, agent, reason, died string
-		if err := rows.Scan(&seq, &at, &id, &number, &state, &agent, &reason, &died); err != nil {
+		var id, typ, state, agent, reason, died string
+		if err := rows.Scan(&seq, &at, &id, &typ, &number, &state, &agent, &reason, &died); err != nil {
 			return nil, err
 		}
-		if !s.active(state) {
+		if !s.active(typ, state) {
 			continue
 		}
 		tk := s.ticketKey(number)
@@ -238,7 +240,7 @@ func (s *checkSpace) stale() ([]api.CheckRow, error) {
 	}
 	args := []any{s.ws}
 	for _, st := range s.cfg.Workflow.States {
-		if s.active(st.Name) {
+		if s.active("", st.Name) {
 			args = append(args, st.Name)
 		}
 	}
@@ -263,7 +265,7 @@ func (s *checkSpace) stale() ([]api.CheckRow, error) {
 			rows.Close()
 			return nil, err
 		}
-		if _, ok := mine[id]; !ok && s.active(a.state) {
+		if _, ok := mine[id]; !ok && s.active("", a.state) {
 			mine[id] = a
 		}
 	}

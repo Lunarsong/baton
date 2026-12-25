@@ -103,7 +103,8 @@ func fitRoles(roles *[]string, count *int, size func() int) {
 	}
 }
 
-// getMember is member.get: one member, whole.
+// getMember is member.get: one member, whole; an agent's says whether it
+// has a live connection to the workspace, as pick-up judges it.
 func getMember(ctx context.Context, c *core.ReadCmd, in *api.MemberGetIn) (*api.MemberGetOut, error) {
 	var out *api.MemberGetOut
 	err := c.Read(ctx, func(ctx context.Context, q store.Queryer) error {
@@ -116,7 +117,13 @@ func getMember(ctx context.Context, c *core.ReadCmd, in *api.MemberGetIn) (*api.
 		}
 		out = &api.MemberGetOut{Workspace: c.WSKey, Member: api.MemberView{Handle: m.P.Handle, Kind: m.P.Kind,
 			DisplayName: m.P.DisplayName, Access: m.Access, Arcs: arcsLevel(m.P.Kind, m.Access, m.Arcs), Roles: nonNil(m.Roles), Version: m.Version, Disabled: m.P.Disabled}}
-		return nil
+		if m.P.Kind != kindAgent {
+			return nil
+		}
+		person, err := core.PersonOf(ctx, q, c.WS, c.Now, m.P.ID)
+		live := person != "" || guardMemberLive.Off()
+		out.Member.LiveConnection = &live
+		return err
 	})
 	return out, err
 }

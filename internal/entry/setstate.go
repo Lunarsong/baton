@@ -143,6 +143,9 @@ type setTarget struct {
 	// other is the entry the move names: a resolution's, the superseder,
 	// or the accepted answer; nil when it names none or none is found.
 	other *entry
+	// asked is the project's open question marked sort_steps, and askedTo
+	// whom it goes, read when another so marked goes back to open.
+	asked, askedTo string
 }
 
 func setStateHandler() core.Write[api.EntrySetStateIn, setTarget, api.EntrySetStateOut] {
@@ -174,6 +177,11 @@ func setStateHandler() core.Write[api.EntrySetStateIn, setTarget, api.EntrySetSt
 			}
 			b := &in.Body
 			other := ""
+			if b.State == api.EntryOpen && e.Fields.SortSteps {
+				if t.asked, t.askedTo, err = openSortAsk(c, ref.ID); err != nil {
+					return nil, err
+				}
+			}
 			switch b.State {
 			case api.EntryResolved:
 				if b.Resolution != nil {
@@ -420,13 +428,17 @@ func setRules(in *api.EntrySetStateIn, t *setTarget, v *core.Violations) {
 		v.Add(p)
 		return
 	}
-	if b.State == api.EntryOpen && !t.cfg.IsOpen(t.ref.State) {
+	if b.State == api.EntryOpen && !t.cfg.ForType(t.ref.Type).IsOpen(t.ref.State) {
 		// Its ticket's close left it answered; an open question on a
 		// closed ticket is what closing the ticket ends (R209).
 		p := problem.TransitionNotAllowed(fmt.Sprintf("%s is %s; its answered questions go back to open once the ticket is open again.", key, t.ref.State),
 			e.State, b.State, moves)
 		p.Fix = "Move the ticket back to an open state first; then take the question back to open."
 		v.Add(p)
+		return
+	}
+	if b.State == api.EntryOpen && t.asked != "" && !guardSortStepsOnce.Off() {
+		v.Add(alreadyAsked(key, t.asked, t.askedTo, "state"))
 		return
 	}
 	missing := func(field, detail string) {

@@ -131,3 +131,8 @@ fail postgres occupied_leaves_docs ./internal/workspace TestDocsLeftOutOfStateRe
 # human-only floor, first, in plain words (R398).
 fail sqlite floor_warning ./internal/workspace TestValidateWarnsFloorLowered
 fail postgres floor_warning ./internal/workspace TestValidateWarnsFloorLowered
+
+# BAT-182: member.get says whether an agent has a live connection to the
+# workspace, as pick-up judges it.
+fail sqlite member_live_connection ./internal/workspace TestMemberLiveConnection
+fail postgres member_live_connection ./internal/workspace TestMemberLiveConnection

@@ -114,7 +114,8 @@ func TestSessionRotateKeepsClaims(t *testing.T) {
 		if err := json.Unmarshal([]byte(r.stdout), &second); err != nil {
 			t.Fatal(err)
 		}
-		if !strings.Contains(r.stderr, "notice: "+third.Ticket.Key+": your claim was broken") || strings.Contains(r.stderr, "taken over") {
+		if !strings.Contains(r.stderr, "notice: "+third.Ticket.Key+": your claim was broken") || strings.Contains(r.stderr, "taken over") ||
+			strings.Contains(r.stderr, "no room") {
 			t.Fatalf("--rotate says %q; want %s's lost claim, and nothing of the claims it resumed", r.stderr, third.Ticket.Key)
 		}
 		if second.Session.ID == first.Session.ID || second.Ended != first.Session.ID || !slices.Equal(second.Rotation.Resumed, keys) ||

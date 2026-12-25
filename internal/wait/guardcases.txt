@@ -10,6 +10,11 @@ fail sqlite no_open_waits_kinds ./internal/wait TestBlockedUntilWaitCloses
 fail postgres no_open_waits_kinds ./internal/wait TestBlockedUntilWaitCloses
 fail sqlite ticket_wait_close ./internal/wait TestBlockedUntilWaitCloses
 fail postgres ticket_wait_close ./internal/wait TestBlockedUntilWaitCloses
+# A project is open or finished by its own workflow, wherever it waits or is waited on.
+fail sqlite wait_own_workflow ./internal/wait TestTicketWaitOnAProject
+fail postgres wait_own_workflow ./internal/wait TestTicketWaitOnAProject
+fail sqlite wait_own_workflow ./internal/merge TestUnmergeReopensAProjectsWait
+fail postgres wait_own_workflow ./internal/merge TestUnmergeReopensAProjectsWait
 fail sqlite ticket_wait_close ./internal/wait TestTicketWaitFollowsTarget
 fail postgres ticket_wait_close ./internal/wait TestTicketWaitFollowsTarget
 fail sqlite ticket_wait_reopen ./internal/wait TestTicketWaitFollowsTarget

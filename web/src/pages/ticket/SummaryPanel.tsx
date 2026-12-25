@@ -23,7 +23,7 @@ import { Button } from '../../ui/Button'
 import { DisclosureChevron } from '../../ui/Disclosure'
 import { Panel } from '../../ui/Panel'
 import { Spinner } from '../../ui/Spinner'
-import { FromPlanRow } from './FromPlan'
+import { PlanStepRow, type PlanPlace } from './FromPlan'
 import s from './SummaryPanel.module.css'
 
 export interface SummaryPanelProps {
@@ -34,11 +34,11 @@ export interface SummaryPanelProps {
   onEdit: () => void
   /** The summary editor, shown in the panel's place while editing. */
   editor?: ReactNode
-  /** The plan step the ticket was made from: a row under the Goal (BAT-143). */
-  from?: { arc: string; item: string }
+  /** The ticket's place in its project's plan: the Plan step row under the Goal (BAT-143, BAT-182). */
+  plan?: PlanPlace
 }
 
-export function SummaryPanel({ ticket, cur, now, canWrite, onEdit, editor, from }: SummaryPanelProps) {
+export function SummaryPanel({ ticket, cur, now, canWrite, onEdit, editor, plan }: SummaryPanelProps) {
   if (editor) return <>{editor}</>
   const summary = cur?.summary
   if (!summary) {
@@ -56,7 +56,7 @@ export function SummaryPanel({ ticket, cur, now, canWrite, onEdit, editor, from 
   return (
     <Panel label="Summary" testid="summary" className={s.panel} data={{ block: 'summary' }}>
       {(summary.goal || !empty) && <Row field="goal" lines={2} text={summary.goal} refs={cur?.refs} ticket={ticket} />}
-      {from && <FromPlanRow from={from} rowClass={s.row} labelClass={s.label} />}
+      {plan && <PlanStepRow plan={plan} rowClass={s.row} labelClass={s.label} />}
       {summary.status && <Row field="status" lines={3} text={summary.status} tag={summary.status_confidence} evidence={(summary.status_evidence ?? []).length} refs={cur?.refs} ticket={ticket} />}
       {summary.next_step && <Row field="next_step" lines={2} text={summary.next_step} arrow refs={cur?.refs} ticket={ticket} />}
       {summary.notes && <NotesRow ticket={ticket} summary={summary} refs={cur?.refs} />}
