@@ -129,7 +129,7 @@ test('on a phone 320 wide the switcher is whole and the Dashboard shows its mark
     await boardReady(page)
     // The key as the tile draws it: a longer one takes more of the bar.
     await button.evaluate((b, k) => {
-      const tile = [...b.querySelectorAll('span')].find((x) => x.textContent === 'PA' && !x.children.length)!
+      const tile = Array.from(b.querySelectorAll('span')).find((x) => x.textContent === 'PA' && !x.children.length)!
       if (k !== 'PA') tile.textContent = k
     }, key)
     await expect(word, `${width}, ${key}`).toBeVisible({ visible: worded })
