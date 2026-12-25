@@ -33,7 +33,7 @@ test('past one page of the Approve source, Decide’s Approve tab lists every ro
   await page.goto(`/t/${key}?review&from=needs`)
   const sheet = page.getByTestId('review-sheet')
   await sheet.getByTestId('review-approve').click()
-  await expect(sheet.getByTestId('review-done')).toContainText(`Approved · ${key} moved to approved.`)
+  await expect(sheet.getByTestId('review-done')).toContainText(`Approved · ${key} moved to Approved.`)
   const after = await counts(lead.web)
   expect(after.approve).toBe(before.approve - 1)
   const tickets = after.approve - (after.requests ?? 0)

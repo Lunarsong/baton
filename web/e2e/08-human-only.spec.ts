@@ -45,7 +45,7 @@ test('a human-only move to wont-fix asks for the reason @webkit', async ({ leadP
   await expect(page.getByTestId('last-change')).toHaveAttribute('title', /lead \(human, web\)/)
   // The activity attributes each change: the agent's with its role, host and session.
   const activity = page.getByTestId('activity')
-  await expect(activity).toContainText('moved from backlog to wont-fix, setting won’t fix reason')
+  await expect(activity).toContainText("moved from Backlog to Won't fix, setting won’t fix reason")
   await expect(activity).toContainText('lead (human, web)')
   await expect(activity).toContainText(`impl-1 (implementer) on box-b · session s_…${impl.sessionId.slice(-4)}`)
 

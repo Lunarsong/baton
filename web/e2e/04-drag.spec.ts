@@ -25,15 +25,15 @@ test.describe('@desktop', () => {
     // backlog -> ready: allowed, and the card moves at once.
     await dragCard(page, fromBacklog, 'ready')
     await expect(column(page, 'ready').locator(`[data-key="${fromBacklog}"]`)).toBeVisible()
-    await expect(page.getByText(`${fromBacklog} moved to ready.`)).toBeVisible()
+    await expect(page.getByText(`${fromBacklog} moved to Ready.`)).toBeVisible()
     await expect.poll(async () => (await lead.web.call('GET', `/v1/tickets/${fromBacklog}`)).body.ticket.state).toBe('ready')
 
     // awaiting-approval -> done: refused; the allowed targets are shown and the card stays.
     await dragCard(page, refused, 'done')
     const dialog = page.getByRole('dialog', { name: `${refused} was not moved` })
     await expect(dialog).toBeVisible()
-    await expect(dialog).toContainText('cannot move from awaiting-approval to done')
-    await expect(dialog.getByTestId('allowed-targets')).toHaveText('approved (human-only); in-review (human-only); wont-fix (human-only; needs won’t fix reason)')
+    await expect(dialog).toContainText('cannot move from Awaiting approval to Done')
+    await expect(dialog.getByTestId('allowed-targets')).toHaveText("Approved (human-only); In review (human-only); Won't fix (human-only; needs won’t fix reason)")
     await page.keyboard.press('Escape')
     await expect(dialog).toBeHidden()
     await expect(column(page, 'awaiting-approval').locator(`[data-key="${refused}"]`)).toBeVisible()
@@ -55,11 +55,11 @@ test.describe('@desktop', () => {
     await fields.getByLabel('Check, row 1').fill('unit tests')
     await fields.getByLabel('Result, row 1').fill('pass')
     await fields.getByLabel('Evidence, row 1').fill('go test ./... ok')
-    await page.getByRole('button', { name: 'Move to in-review' }).click()
+    await page.getByRole('button', { name: 'Move to In review' }).click()
     await expect(fields).toContainText('7 to 40 hexadecimal characters.')
 
     await fields.getByLabel('Head revision').fill('a1b2c3d4')
-    await page.getByRole('button', { name: 'Move to in-review' }).click()
+    await page.getByRole('button', { name: 'Move to In review' }).click()
     await expect(fields).toBeHidden()
     await expect(column(page, 'in-review').locator(`[data-key="${working}"]`)).toBeVisible()
 

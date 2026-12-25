@@ -93,8 +93,8 @@ test('a reply on a ticket lead filed: under FYI, Open opens the entry, and Mark 
   const row = page.locator('[data-testid="needs-fyi-row"][data-source="reply"]')
   await expect(row.getByRole('link', { name: `${t} A print view for invoices` })).toBeVisible()
   // R465: the ticket's type and state lead the meta.
-  await expect(row.getByTestId('needs-row-type')).toHaveText(/^Task ·\s*backlog$/)
-  await expect(row.getByTestId('needs-row-meta')).toHaveText(/^Task ·\s*backlogyou filed ita reply at \d\d:\d\d$/)
+  await expect(row.getByTestId('needs-row-type')).toHaveText(/^Task ·\s*Backlog$/)
+  await expect(row.getByTestId('needs-row-meta')).toHaveText(/^Task ·\s*Backlogyou filed ita reply at \d\d:\d\d$/)
   await expect(row.getByTestId('needs-reply-words')).toHaveText('coord-1’s note:Three layouts are drawn in the brief; layout B fits A4 and Letter.')
   await expect(row.getByTestId('needs-open')).toHaveAttribute('href', `/t/${t}#entry-${note}`)
   await row.getByTestId('needs-mark-read').click()

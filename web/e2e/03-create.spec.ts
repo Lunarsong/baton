@@ -21,7 +21,7 @@ test('creates a ticket by the form and with c @webkit', async ({ leadPage: page,
   // The heading is the title alone; the key ends the crumbs (ticket.html).
   await expect(page.getByRole('heading', { level: 1, name: 'Checkout flow: the total ignores the gift card' })).toBeVisible()
   await expect(page.getByTestId('ticket-crumbs').locator('[aria-current="page"]')).toHaveText('PA-7')
-  await expect(page.getByTestId('ticket-state')).toContainText('backlog')
+  await expect(page.getByTestId('ticket-state')).toContainText('Backlog')
   await expect(page.getByTestId('ticket-labels')).toContainText('checkout')
   // Details names who as ticket.html's Details do, the full identity line in its title
   // (the owner's report F3).

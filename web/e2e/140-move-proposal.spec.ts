@@ -38,7 +38,7 @@ test('an agent’s human-only move reads in words on the Dashboard, Approve and 
   await page.goto('/')
   const row = page.locator(`[data-testid="needs-row"][data-section="approve"][data-object="${k}"]`)
   // Basic's states have no labels, so the move names them.
-  await expect(row).toContainText(`Move ${t} from backlog to Won't fix: ${WHY[0]}`)
+  await expect(row).toContainText(`Move ${t} from Backlog to Won't fix: ${WHY[0]}`)
   await expect(row.getByTestId('needs-row-meta')).toContainText('Login fails on the old browser')
   await expect(row.getByTestId('needs-row-meta')).toContainText('by coord-1')
 
@@ -46,7 +46,7 @@ test('an agent’s human-only move reads in words on the Dashboard, Approve and 
   await page.goto('/decide?tab=approve')
   const arow = page.locator('[data-testid="approve-row"][data-kind="proposal"]')
   await expect(arow).toHaveCount(1)
-  await expect(arow).toContainText(`Move ${t} from backlog to Won't fix`)
+  await expect(arow).toContainText(`Move ${t} from Backlog to Won't fix`)
   await expect(arow.getByTestId('approve-row-line')).toContainText('coord-1')
   await expect(arow.getByTestId('approve-row-move')).toContainText(`Login fails on the old browser`)
   await expect(arow.getByTestId('approve-row-move')).toContainText(`why: ${WHY[0]}`)
@@ -69,7 +69,7 @@ test('an agent’s human-only move reads in words on the Dashboard, Approve and 
   const history = page.getByTestId('history')
   await history.locator('summary').click()
   const ev = history.locator('[data-type="ticket.transitioned"]').first()
-  await expect(ev).toContainText('moved from backlog to wont-fix')
+  await expect(ev).toContainText("moved from Backlog to Won't fix")
   await expect(ev.getByTestId('history-proposal')).toHaveText(`, approving coord-1’s proposal ${k}`)
   await expect(ev.getByTestId('identity-line')).toHaveText('lead (human, web)')
 })

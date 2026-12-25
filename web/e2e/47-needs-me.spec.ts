@@ -61,7 +61,7 @@ test('The Dashboard holds what waits on lead once, in sections, and the bar coun
   // Approve: the tickets, the request; a row says how long and who moved it there.
   const approve = section('approve')
   await expect(approve.locator(`[data-ticket="${world.approvals[0]}"]`)).toContainText('moved here by')
-  await expect(approve.locator(`[data-ticket="${world.approvals[0]}"]`)).toContainText('in awaiting-approval')
+  await expect(approve.locator(`[data-ticket="${world.approvals[0]}"]`)).toContainText('in Awaiting approval')
   await expect(approve.locator('[data-kind="enrolment_request"]')).toContainText('impl-4')
 
   // Unblock: lead's three items on one ticket are one row, with their boxes.
@@ -107,7 +107,7 @@ test('an Approve row opens the review step, which records no move until Approve,
   // Approve: the human-only move by the web session; then Next, from the Dashboard's Approve.
   await page.getByTestId('review-sheet').getByTestId('review-approve').click()
   const done = page.getByTestId('review-done')
-  await expect(done).toContainText(`Approved · ${world.approvals[1]} moved to approved.`)
+  await expect(done).toContainText(`Approved · ${world.approvals[1]} moved to Approved.`)
   const moved = want(await lead.web.call('GET', `/v1/tickets/${world.approvals[1]}`, undefined, { full: true }), 200, 'ticket.get').ticket
   expect(moved.changed.by).toMatchObject({ handle: 'lead', credential: 'web_session' })
   const next = done.getByTestId('review-next')
@@ -122,7 +122,7 @@ test('Decide’s Approve in a batch takes only requests and proposals; a ticket�
   await page.goto('/decide?tab=approve')
   const ticketRow = page.locator(`[data-testid="approve-row"][data-kind="approval"][data-id="${world.approvals[0]}"]`)
   await expect(ticketRow).toContainText('Review')
-  await expect(ticketRow).toContainText('in awaiting-approval')
+  await expect(ticketRow).toContainText('in Awaiting approval')
   const toggle = page.getByTestId('approve-batch-toggle')
   await expect(toggle).toHaveText(/^Approve in a batch · 1 request$/)
   await toggle.click()

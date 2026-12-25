@@ -278,6 +278,6 @@ test('an approval shared to weigh in: ines lands on its weigh-in card from the D
   await page.getByTestId('approval-review').click()
   const sheet = page.getByTestId('review-sheet')
   await sheet.getByTestId('review-approve').click()
-  await expect(sheet.getByTestId('review-done')).toContainText(`Approved · ${t} moved to approved.`)
+  await expect(sheet.getByTestId('review-done')).toContainText(`Approved · ${t} moved to Approved.`)
   expect(want(await lead.web.call('GET', `/v1/tickets/${t}`), 200, 'ticket.get').ticket.state).toBe('approved')
 })

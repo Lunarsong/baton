@@ -65,7 +65,7 @@ test('an entry that mentions lead shows under FYI, “mentioned you at”; Open 
   await expect(row).toHaveCount(1)
   await expect(row.getByRole('link', { name: `${t} A print view for invoices` })).toBeVisible()
   // R465: the ticket's type and state lead the meta.
-  await expect(row.getByTestId('needs-row-meta')).toHaveText(/^Task ·\s*backlogmentioned you at \d\d:\d\d$/)
+  await expect(row.getByTestId('needs-row-meta')).toHaveText(/^Task ·\s*Backlogmentioned you at \d\d:\d\d$/)
   await expect(row.getByTestId('needs-reply-words')).toHaveText('coord-1’s note:@lead, layout B fits A4 and Letter: is one page enough?')
   await expect(row.getByTestId('needs-open')).toHaveAttribute('href', `/t/${t}#entry-${note}`)
   await row.getByTestId('needs-mark-read').click()
@@ -186,7 +186,7 @@ test('a mention typed in the summary’s description is linked and tells pat and
   const row = page.locator('[data-testid="needs-fyi-row"][data-source="mention"]')
   await expect(row).toHaveCount(1)
   // R465: the ticket's type and state lead the meta.
-  await expect(row.getByTestId('needs-row-meta')).toHaveText(/^Task ·\s*backlogmentioned you at \d\d:\d\d$/)
+  await expect(row.getByTestId('needs-row-meta')).toHaveText(/^Task ·\s*Backlogmentioned you at \d\d:\d\d$/)
   await expect(row.getByTestId('needs-reply-words')).toHaveText('pat in the goal:@lead, the export lists refunds as their own rows.')
   await expect(row.getByTestId('needs-open')).toHaveAttribute('href', `/t/${t}`)
 })

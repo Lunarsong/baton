@@ -88,7 +88,7 @@ test.describe('@desktop', () => {
     expect((columns?.y ?? 0) - ((notice?.y ?? 0) + (notice?.height ?? 0)), 'the gap below the empty board notice').toBeGreaterThanOrEqual(8)
     await expect(page.getByRole('region', { name: 'BASIC board columns' })).toHaveAttribute('tabindex', '0')
     // A state named for its category is not labelled twice ("backlog backlog").
-    await expect(page.locator('[data-testid="column-head"][data-state="backlog"]')).not.toContainText('backlogbacklog')
+    await expect(page.locator('[data-testid="column-head"][data-state="backlog"]')).not.toContainText('BacklogBacklog')
     const r = await new AxeBuilder({ page }).analyze()
     expect(r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join('; ')}`)).toEqual([])
   })

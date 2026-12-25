@@ -65,7 +65,7 @@ test('@desktop the board at 1280 and 1440: in-progress whole on one line, "‖ 1
   const head = page.locator('[data-testid="column-head"][data-state="in-progress"]')
   const name = head.getByTestId('column-name')
   await expect(head.getByTestId('column-paused')).toBeVisible()
-  await expect(name).toHaveText('in-progress')
+  await expect(name).toHaveText('In progress')
   const cut = (l: Locator) => l.evaluate((e) => e.scrollWidth > e.clientWidth)
   const oneLine = async () => (await name.boundingBox())!.height <= 21
   expect(await cut(name), 'in-progress is not cut').toBe(false)
@@ -128,9 +128,9 @@ test('@phone the board at 390: no column heads; each state named whole on one li
   // At 390 the states are tabs over one column; the heads' row is not drawn.
   await expect(page.locator('[data-testid="column-head"][data-state="in-progress"]')).toBeHidden()
   const strip = page.getByRole('tablist', { name: 'States' })
-  const tab = strip.getByRole('tab', { name: /in-progress/ })
+  const tab = strip.getByRole('tab', { name: /In progress/ })
   await tab.scrollIntoViewIfNeeded()
-  await expect(tab).toContainText('in-progress')
+  await expect(tab).toContainText('In progress')
   expect(await tab.evaluate((e) => e.scrollWidth > e.clientWidth), 'in-progress is not cut').toBe(false)
   const s = (await strip.boundingBox())!
   const t = (await tab.boundingBox())!
@@ -144,7 +144,7 @@ test('@phone the board at 390: no column heads; each state named whole on one li
   want(await lead.web.call('PUT', '/v1/workspaces/PA/config', { expected_version: c.config_version, config: cfg }), 200, 'config.change label')
   await page.reload()
   await expect(strip.getByRole('tab', { name: /awaiting-customer-approval/ })).toBeVisible()
-  await expect(strip.getByRole('tab', { name: /in-progress/ })).toHaveCount(0)
+  await expect(strip.getByRole('tab', { name: /In progress/ })).toHaveCount(0)
 })
 
 test('@desktop Team says what the arcs permission is and, in one workspace, names its admins', async ({ leadPage: page }) => {

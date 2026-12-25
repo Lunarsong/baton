@@ -145,8 +145,8 @@ test('where the workflow has no duplicate state, Open Config carries the prepare
 
   // Config's workflow card: the prepared change as a diff, with Apply.
   const prepared = page.locator('#cfg-workflow').getByTestId('prepared-change')
-  await expect(prepared).toContainText('State duplicate added (key duplicate)')
-  await expect(prepared).toContainText('Allows duplicate → ready')
+  await expect(prepared).toContainText('State Duplicate added (key duplicate)')
+  await expect(prepared).toContainText('Allows Duplicate → Ready')
   expect(await scrollsSideways(page)).toBe(false)
   const put = page.waitForResponse((r) => r.request().method() === 'PUT' && r.url().endsWith('/v1/workspaces/PA/config'))
   await prepared.getByTestId('prepared-apply').click()
@@ -162,5 +162,5 @@ test('where the workflow has no duplicate state, Open Config carries the prepare
   await expect(page.getByText(`${t} is merged into PA-5.`)).toBeVisible()
   await expect(again).toHaveCount(0)
   await expect(page.getByTestId('duplicate-banner')).toContainText(`${t} is a duplicate of PA-5`)
-  await expect(page.getByTestId('ticket-state')).toHaveText('duplicate')
+  await expect(page.getByTestId('ticket-state')).toHaveText('Duplicate')
 })

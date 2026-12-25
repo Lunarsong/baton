@@ -47,7 +47,7 @@ test('a card the viewer owes shows For you and no other wait mark; one that wait
   await expect(owed.getByTestId('card-waiting')).toHaveCount(0)
   if (onPhone()) {
     // The state's tab carries its "n for you" in the tint of the viewer's own (DC-G7).
-    await expect(page.getByRole('tab', { name: /awaiting-approval/ }).getByTestId('tab-for-you')).toHaveText(`${col.for_you} for you`)
+    await expect(page.getByRole('tab', { name: /Awaiting approval/ }).getByTestId('tab-for-you')).toHaveText(`${col.for_you} for you`)
   } else {
     await expect(page.locator('[data-testid="column-head"][data-state="awaiting-approval"]').getByTestId('column-for-you')).toHaveText(`${col.for_you} of ${col.cards.length} for you`)
     // The accent's fill is the bar's count's alone (R110).
@@ -69,14 +69,14 @@ test('the board’s chip opens the review step over the board, which sends nothi
   await card(page, key).getByTestId('for-you').click()
   await expect(page).toHaveURL(new RegExp(`/w/PA/board\\?review=${key}$`))
   const sheet = page.getByTestId('review-sheet')
-  await expect(sheet.getByTestId('review-what')).toContainText(`Approve moves ${key} from awaiting-approval to approved.`)
+  await expect(sheet.getByTestId('review-what')).toContainText(`Approve moves ${key} from Awaiting approval to Approved.`)
   await expect(sheet.getByTestId('review-held-none')).toHaveText('Nothing. Your approval is the only wait.')
   expect(await state(lead, key)).toBe('awaiting-approval')
   // Its one primary is Approve (R92).
   await expect(sheet.locator('[data-variant="primary"]:visible')).toHaveText(['Approve'])
 
   await sheet.getByTestId('review-approve').click()
-  await expect(sheet.getByTestId('review-done')).toContainText(`Approved · ${key} moved to approved.`)
+  await expect(sheet.getByTestId('review-done')).toContainText(`Approved · ${key} moved to Approved.`)
   expect(await state(lead, key)).toBe('approved')
   // The board's list held one: its end says so, and Back is the one primary.
   await expect(sheet.getByTestId('review-end')).toBeVisible()
@@ -88,7 +88,7 @@ test('the board’s chip opens the review step over the board, which sends nothi
 // Approve, and Back to the board closes the step, whether the chip, m or
 // the ticket panel opened it (DC-G2; ui_board_review_follows).
 const reviewSheet = (page: Page) => page.getByTestId('review-sheet')
-const approveWords = (k: string) => `Approve moves ${k} from awaiting-approval to approved.`
+const approveWords = (k: string) => `Approve moves ${k} from Awaiting approval to Approved.`
 
 /** The board's cards that wait for lead's approval, in the board's order. */
 async function approvalsOnBoard(lead: { web: { call: (m: string, p: string) => Promise<{ status: number; body: any }> } }): Promise<string[]> {
@@ -110,7 +110,7 @@ async function approveInStep(page: Page, lead: Lead, key: string): Promise<strin
   await expect(sheet.getByTestId('review-what')).toContainText(approveWords(key))
   expect(await state(lead, key), 'nothing moves until Approve').toBe('awaiting-approval')
   await sheet.getByTestId('review-approve').click()
-  await expect(sheet.getByTestId('review-done')).toContainText(`Approved · ${key} moved to approved.`)
+  await expect(sheet.getByTestId('review-done')).toContainText(`Approved · ${key} moved to Approved.`)
   const next = sheet.getByTestId('review-next')
   await expect(next.or(sheet.getByTestId('review-end'))).toBeVisible({ timeout: 10_000 })
   if (!(await next.count())) return undefined
@@ -225,7 +225,7 @@ test('the ticket panel’s Review and approve opens the review step, and Reject�
   await expect(send).toBeDisabled()
   await sheet.getByTestId('review-reason').fill('The plain-text email still shows the whole code.')
   await send.click()
-  await expect(sheet.getByTestId('review-done')).toContainText(`Rejected · ${key} moved back to in-review, with your reason.`)
+  await expect(sheet.getByTestId('review-done')).toContainText(`Rejected · ${key} moved back to In review, with your reason.`)
   const t = want(await lead.web.call('GET', `/v1/tickets/${key}`, undefined, { full: true }), 200, 'ticket.get').ticket
   expect(t.state).toBe('in-review')
   expect(t.changed.by).toMatchObject({ handle: 'lead', credential: 'web_session' })
@@ -277,7 +277,7 @@ test('a drop onto a column no edge reaches, then Approve picked from the refusal
     await approve.click()
     const sheet = page.getByTestId('review-sheet')
     await expect(sheet.getByTestId('review-approve')).toBeVisible()
-    await expect(sheet.getByTestId('review-what')).toContainText(`Approve moves ${key} from awaiting-approval to approved.`)
+    await expect(sheet.getByTestId('review-what')).toContainText(`Approve moves ${key} from Awaiting approval to Approved.`)
     await page.keyboard.press('Escape')
     await expect(sheet).toHaveCount(0)
   }
@@ -421,7 +421,7 @@ test('one who may reject but not approve gets Reject… alone, with its reason, 
   await sheet.getByTestId('review-reason').fill('The receipt still prints the whole code.')
   await send.click()
   // The sent line names whom the move is addressed to: lead moved it there, and it has no assignee (review round 2, N4).
-  await expect(sheet.getByTestId('review-done')).toContainText(`Rejected · ${key} moved back to in-review, with your reason. lead is told.`)
+  await expect(sheet.getByTestId('review-done')).toContainText(`Rejected · ${key} moved back to In review, with your reason. lead is told.`)
   const moved = want(await lead.web.call('GET', `/v1/tickets/${key}`, undefined, { full: true }), 200, 'ticket.get').ticket
   expect(moved.state).toBe('in-review')
   expect(moved.changed.by).toMatchObject({ handle: 'pat', credential: 'web_session' })

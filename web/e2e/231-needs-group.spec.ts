@@ -121,7 +121,7 @@ test('Group by: kind or project, saved for the person; projects in the order of 
     await expect(approve.getByTestId('needs-row-link')).toHaveText(`Plan for ${w.rarc} ${w.titles[w.rarc]}`)
     await expect(approve.getByTestId('needs-row-type')).toHaveText(/^Project ·\s*2 of 8 steps$/)
     await expect(approve.getByTestId('needs-row-project')).toHaveCount(0)
-    await expect(page.getByTestId('needs-fyi-row').getByTestId('needs-row-type')).toHaveText(/^Task ·\s*in-progress$/)
+    await expect(page.getByTestId('needs-fyi-row').getByTestId('needs-row-type')).toHaveText(/^Task ·\s*In progress$/)
     await expect(page.getByTestId('needs-row-kind')).toHaveCount(0)
     if (isMobile) expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
     await axe(page)
