@@ -288,3 +288,35 @@ func TestPassing(t *testing.T) {
 		}
 	}
 }
+
+// TestReturnBusy (BAT-239): a quiet ticket whose move back ran over the
+// server's write time-out goes back at the reaper's next tick, not an hour
+// later.
+func TestReturnBusy(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		busy := false
+		w := apitest.New(t, engine, apitest.WithHooks(&core.Hooks{WriteTimeout: func(op string) time.Duration {
+			if busy && op == "claim.reap" {
+				return time.Nanosecond
+			}
+			return 0
+		}}))
+		key := working(t, w, w.Agent("impl-1", "host-1", "implementer"), 1)
+		w.Clock.Advance(20 * time.Minute)
+		w.RunJob(t, "claim.reap")
+		w.Clock.Advance(4 * time.Hour)
+		busy = true
+		if err := claim.Reap(context.Background(), w.App.Deps.Core, w.Store(), w.Clock.NowMs()); !claim.Passing(err) {
+			t.Fatalf("a tick over the write time-out: %v, want a passing error", err)
+		}
+		busy = false
+		if state, _ := quietCard(t, w, key); state != "in-progress" {
+			t.Fatalf("after the refused move %s is in %s", key, state)
+		}
+		w.Clock.Advance(claim.ReapEvery)
+		w.RunJob(t, "claim.reap")
+		if state, _ := quietCard(t, w, key); state != "ready" {
+			t.Errorf("at the next tick %s is in %s, want ready", key, state)
+		}
+	})
+}
