@@ -68,6 +68,8 @@ for (const [w, h] of [[390, 844], [320, 568]] as const)
     await expect(page.getByTestId('needs-asked')).toBeVisible()
     // Room to scroll the last of them up to the head too.
     await page.evaluate(() => (document.body.style.paddingBottom = '100vh'))
+    // A head of three lines, as a larger text makes it: the rows keep clear of it as drawn.
+    if (w === 320) await page.evaluate(() => document.querySelectorAll<HTMLElement>('[data-testid="needs-section"] > div:first-child').forEach((e) => (e.style.minHeight = '96px')))
     const bad: string[] = []
     const seen = new Set<string>()
     for (let i = 0; ; i++) {
