@@ -145,3 +145,22 @@ it('words carried to its card while it counts are not in what is sent, so the co
   await pass(10_000)
   expect(sent).toEqual([''])
 })
+
+it('words carried to its card while it counts join the draft once it is undone there, and are in what is sent then', async () => {
+  const { show } = await answered()
+  const sent: string[] = []
+  await show()
+  await show(decision('PA-D3'), 'And the card number stays hidden.', (x) => sent.push(x))
+  act(() => void card!.undo())
+  expect([card!.waiting, card!.state.draft.comment]).toEqual([false, 'As we said.\n\nAnd the card number stays hidden.'])
+  // Taken out by hand, then sent and undone again: they do not come back.
+  act(() => card!.setState({ ...card!.state, draft: { ...card!.state.draft, comment: 'As we said.' } }))
+  act(() => card!.send())
+  act(() => void card!.undo())
+  expect(card!.state.draft.comment).toBe('As we said.')
+  act(() => card!.setState({ ...card!.state, draft: { ...card!.state.draft, comment: 'As we said.\n\nAnd the card number stays hidden.' } }))
+  act(() => card!.send())
+  await pass(10_000)
+  expect(post.mock.calls.at(-1)![1]).toMatchObject({ body: { comment: 'As we said.\n\nAnd the card number stays hidden.' } })
+  expect(sent).toEqual(['As we said.\n\nAnd the card number stays hidden.'])
+})
