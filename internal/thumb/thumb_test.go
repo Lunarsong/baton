@@ -200,6 +200,41 @@ func TestThumbPool(t *testing.T) {
 	}
 }
 
+// again reads b over and over.
+type again struct {
+	b []byte
+	n int
+}
+
+func (a *again) Read(p []byte) (int, error) {
+	for i := range p {
+		p[i] = a.b[a.n%len(a.b)]
+		a.n++
+	}
+	return len(p), nil
+}
+
+// TestSlowDecodeEnds: a decode past its time ends at its next read and
+// frees its slot, for a progressive JPEG whose scans never end.
+func TestSlowDecodeEnds(t *testing.T) {
+	head := []byte{0xff, 0xd8, 0xff, 0xc2, 0, 11, 8, 0x03, 0xe8, 0x03, 0xe8, 1, 1, 0x11, 0,
+		0xff, 0xc4, 0, 20, 0x10, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xe0}
+	scan := []byte{0xff, 0xda, 0, 8, 1, 1, 0, 1, 63, 0, 0, 0, 0} // one run of empty blocks over the whole picture
+	p := newPool(1, 50*time.Millisecond, decodeFirst)
+	_, err := p.Make(context.Background(), io.MultiReader(bytes.NewReader(head), &again{b: scan}), Source{MediaType: "image/jpeg", Width: 1000, Height: 1000})
+	if !errors.Is(err, ErrSlow) {
+		t.Fatalf("a decode that never ends: %v, want ErrSlow", err)
+	}
+	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(5 * time.Millisecond) {
+		if n, _ := p.Running(); n == 0 {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the decode still runs 10 s past its time")
+		}
+	}
+}
+
 // chunk is a PNG chunk with its CRC.
 func chunk(typ string, data []byte) []byte {
 	var b bytes.Buffer

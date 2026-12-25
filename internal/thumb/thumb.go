@@ -5,8 +5,8 @@
 // megapixels, a tall screenshot, is read row by row and reduced as it
 // streams (R473, rows.go), within the same memory. A slot is freed
 // only when its decode returns; a decode past 20 s answers ErrSlow at
-// once and keeps its slot until it returns, so no more than two decodes
-// ever run, each holding at most about 100 MB of pixels.
+// once, ends at its next read of the picture and keeps its slot until it
+// returns, so no more than two decodes ever run, each holding at most about 100 MB of pixels.
 //
 // The attach package runs it from its thumbnail jobs and stores what it
 // makes; it reads and writes no store itself.
@@ -165,9 +165,9 @@ func (p *Pool) Make(ctx context.Context, src io.Reader, s Source) (*Thumbs, erro
 		t   *Thumbs
 		err error
 	}
-	done := make(chan result, 1)
+	done, stop := make(chan result, 1), make(chan struct{})
 	go func() {
-		t, err := p.make(src, s)
+		t, err := p.make(until{src, stop}, s)
 		if !guardSlotOnReturn.Off() {
 			release()
 		}
@@ -182,10 +182,27 @@ func (p *Pool) Make(ctx context.Context, src io.Reader, s Source) (*Thumbs, erro
 		}
 		return r.t, r.err
 	case <-timer.C:
+		close(stop)
 		if guardSlotOnReturn.Off() {
 			release()
 		}
 		return nil, fmt.Errorf("%w: past %s", ErrSlow, p.timeout)
+	}
+}
+
+// until reads r until stop closes: a JPEG of 25 MB may hold half a million
+// scans, an hour and more to decode.
+type until struct {
+	r    io.Reader
+	stop <-chan struct{}
+}
+
+func (u until) Read(p []byte) (int, error) {
+	select {
+	case <-u.stop:
+		return 0, ErrSlow
+	default:
+		return u.r.Read(p)
 	}
 }
 
