@@ -1,9 +1,9 @@
 // Package thumb makes pictures' thumbnails (slice 4 plan, section 4;
 // ruling 14): two at a time, each decoding only a first frame of at most
-// 25 megapixels, with EXIF's orientation applied, into PNGs of 400 and 800
-// pixels on the long side, never larger than the picture. A PNG past 25
-// megapixels, a tall screenshot, is read row by row and reduced as it
-// streams (R473, rows.go), within the same memory. A slot is freed
+// 50 megapixels, with EXIF's orientation applied, into PNGs of 400 and 800
+// pixels on the long side, never larger than the picture. A PNG whose
+// decode would pass 100 MB, a tall screenshot, is read row by row and
+// reduced as it streams (R473, rows.go). A slot is freed
 // only when its decode returns; a decode past 20 s answers ErrSlow at
 // once and keeps its slot until it returns, so no more than two decodes
 // ever run, each holding at most about 100 MB of pixels.
@@ -35,16 +35,16 @@ import (
 
 // The limits (ruling 14).
 const (
-	// MaxPixels is the largest first frame decoded whole.
-	MaxPixels = 25_000_000
-	// MaxStreamPixels is the largest PNG read row by row: the most a
-	// frame may have on upload (decode.MaxFramePixels).
-	MaxStreamPixels = 50_000_000
-	// MaxDecodeBytes is the most a decode may allocate for its picture:
-	// MaxPixels at four bytes each, about 100 MB (ruling 14). A picture
-	// whose decoder takes more a pixel, a 16-bit PNG or a progressive
-	// JPEG, is held to fewer pixels.
-	MaxDecodeBytes = MaxPixels * 4
+	// MaxPixels is the largest first frame a thumbnail is made of: the
+	// most a frame may have on upload (decode.MaxFramePixels).
+	MaxPixels = 50_000_000
+	// MaxDecodeBytes is the most a decode may allocate for its picture,
+	// about 100 MB (ruling 14). It holds a phone's photo of 48 megapixels,
+	// a JPEG of one and a half bytes a pixel. A picture whose decoder
+	// takes more a pixel, a progressive JPEG or a lossless WebP, is held
+	// to fewer pixels; a PNG that is not interlaced is read row by row
+	// instead.
+	MaxDecodeBytes = 100_000_000
 	// Slots is how many decodes run at once.
 	Slots = 2
 	// Timeout is how long a decode is waited for.
@@ -54,16 +54,16 @@ const (
 	Large = 800
 )
 
-// Previewable says whether a first frame of w × h pixels of this type
-// gets thumbnails: one within MaxPixels, or a PNG within MaxStreamPixels
-// (one found interlaced then gets none).
-func Previewable(mediaType string, w, h int) bool {
-	px := int64(w) * int64(h)
-	return w > 0 && h > 0 && (px <= MaxPixels || mediaType == "image/png" && px <= MaxStreamPixels && !guardStreamRows.Off())
+// Previewable says whether a first frame of w × h pixels may get
+// thumbnails: one within MaxPixels. Its header then says whether the
+// decode is within MaxDecodeBytes.
+func Previewable(w, h int) bool {
+	return w > 0 && h > 0 && int64(w)*int64(h) <= MaxPixels
 }
 
-// ErrNoPreview is a picture no thumbnail is made of: past MaxPixels (a PNG past MaxStreamPixels), in a
-// form the decoders do not read. It is never retried.
+// ErrNoPreview is a picture no thumbnail is made of: past MaxPixels or
+// MaxDecodeBytes, or in a form the decoders do not read. It is never
+// retried.
 var ErrNoPreview = errors.New("thumb: no preview")
 
 // ErrSlow is a decode past the time-out: a picture that takes long to
@@ -75,8 +75,9 @@ var (
 	guardPool         = guard.Declare("thumb_pool", "thumbnails are decoded without the pool's two slots, as many at once as are asked")
 	guardSlotOnReturn = guard.Declare("thumb_slot_on_return", "a decode's slot is freed at its time-out, while the decode still runs")
 	guardSizes        = guard.Declare("thumb_sizes", "a thumbnail is made at the picture's own size and orientation, not 400 and 800 pixels on its long side, upright")
-	guardStreamRows   = guard.Declare("thumb_stream_rows", "a PNG past MaxPixels gets no thumbnails, as any picture past it")
+	guardStreamRows   = guard.Declare("thumb_stream_rows", "a PNG whose decode is past MaxDecodeBytes gets no thumbnails, as any picture past it")
 	guardDecodeBytes  = guard.Declare("thumb_decode_bytes", "a picture is decoded at whatever size and depth its header declares, past MaxPixels or MaxDecodeBytes, before the size is checked")
+	guardReduceFirst  = guard.Declare("thumb_reduce_first", "a large picture is scaled from its full size, which takes more memory than the picture")
 )
 
 // Source is the picture a thumbnail is made from: its type, its first
@@ -130,7 +131,7 @@ func (p *Pool) Running() (int, time.Duration) {
 // slot while ctx allows; a picture past MaxPixels, or one the decoders do
 // not read, is ErrNoPreview, and a decode past the time-out ErrSlow.
 func (p *Pool) Make(ctx context.Context, src io.Reader, s Source) (*Thumbs, error) {
-	if !Previewable(s.MediaType, s.Width, s.Height) {
+	if !Previewable(s.Width, s.Height) {
 		return nil, fmt.Errorf("%w: a first frame of %d × %d pixels", ErrNoPreview, s.Width, s.Height)
 	}
 	if !guardPool.Off() {
@@ -190,6 +191,9 @@ func (p *Pool) make(src io.Reader, s Source) (*Thumbs, error) {
 	if b := img.Bounds(); int64(b.Dx())*int64(b.Dy()) > MaxPixels {
 		return nil, fmt.Errorf("%w: a frame of %d × %d pixels", ErrNoPreview, b.Dx(), b.Dy())
 	}
+	if !guardReduceFirst.Off() {
+		img = reduce(img)
+	}
 	t := &Thumbs{}
 	for _, size := range []int{Small, Large} {
 		out := scale(img, size, s.Orientation)
@@ -221,7 +225,7 @@ func decodeFirst(r io.Reader, mediaType string) (image.Image, error) {
 		px := int64(cfg.Width) * int64(cfg.Height)
 		if n := decodeBytes(mediaType, cfg, head.Bytes()); px > MaxPixels || n > MaxDecodeBytes || cfg.Width <= 0 || cfg.Height <= 0 {
 			// A PNG not interlaced is read as it streams, reduced.
-			if h := head.Bytes(); mediaType == "image/png" && cfg.Width > 0 && cfg.Height > 0 && len(h) > 28 && h[28] == 0 && px <= MaxStreamPixels && !guardStreamRows.Off() {
+			if h := head.Bytes(); mediaType == "image/png" && cfg.Width > 0 && cfg.Height > 0 && len(h) > 28 && h[28] == 0 && px <= MaxPixels && !guardStreamRows.Off() {
 				return reducePNG(io.MultiReader(&head, r), 0)
 			}
 			return nil, fmt.Errorf("a %d × %d picture takes %d MB to decode, past %d MB", cfg.Width, cfg.Height, n>>20, MaxDecodeBytes>>20)

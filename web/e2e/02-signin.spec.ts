@@ -63,8 +63,10 @@ test('sign in, the workspace list and switcher, sign out, a wrong password and t
 
   // Once the wait is over, the right password signs in and returns to the board.
   await page.getByLabel('Password').fill(lead.password)
+  // A sign-in that takes longer than a try has still left the page: there is
+  // no button to press again.
   await expect(async () => {
-    await page.getByRole('button', { name: 'Sign in' }).click()
+    if (new URL(page.url()).pathname === '/login') await page.getByRole('button', { name: 'Sign in' }).click({ timeout: 1000 })
     await expect(page).toHaveURL(/\/w\/PA\/board$/, { timeout: 1000 })
   }).toPass({ timeout: 40_000, intervals: [1000, 2000, 4000] })
   await expect(page.getByTestId('board')).toBeVisible()
