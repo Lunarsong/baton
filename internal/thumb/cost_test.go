@@ -20,6 +20,8 @@ import (
 	"time"
 
 	xdraw "golang.org/x/image/draw"
+
+	"baton/internal/testenv"
 )
 
 func sect(b []byte) *io.SectionReader {
@@ -433,7 +435,12 @@ func TestPassedOverTakesNothing(t *testing.T) {
 	var err1, err2 error
 	n := allocated(func() { _, err1 = planPicture(sect(segments), "image/jpeg") })
 	m := allocated(func() { _, err2 = reducePNG(sect(chunks), 0) })
-	if err1 != nil || err2 != nil || n > 1<<20 || m > 8<<20 {
+	// A PNG's chunk costs 16 bytes, let go at once; built for the race detector, 32.
+	most := int64(8 << 20)
+	if testenv.Race {
+		most *= 2
+	}
+	if err1 != nil || err2 != nil || n > 1<<20 || m > most {
 		t.Errorf("%d empty pieces: a JPEG's took %.1f MB, a PNG's %.1f; %v, %v", pieces, mb(n), mb(m), err1, err2)
 	}
 }
