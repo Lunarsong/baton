@@ -20,10 +20,16 @@ import (
 // not fix.
 var randomID = regexp.MustCompile(`\b[a-z]+_[0-9A-HJKMNP-TV-Z]{26}\b`)
 
-// namedIDs is b with each id replaced by its order of first appearance.
+// heads is an answer's workspaces and how many events each holds, which
+// counts how its world was made: seeded, or with the real operations
+// (BATON_APITEST_REAL), which write more events and one more workspace.
+var heads = regexp.MustCompile(`"heads":\{[^{}]*\}`)
+
+// namedIDs is b with each id replaced by its order of first appearance and
+// its heads left empty.
 func namedIDs(b []byte) []byte {
 	seen := map[string]string{}
-	return randomID.ReplaceAllFunc(b, func(id []byte) []byte {
+	return randomID.ReplaceAllFunc(heads.ReplaceAll(b, []byte(`"heads":{}`)), func(id []byte) []byte {
 		if seen[string(id)] == "" {
 			seen[string(id)] = fmt.Sprintf("id-%d", len(seen)+1)
 		}

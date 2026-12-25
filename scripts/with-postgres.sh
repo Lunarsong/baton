@@ -19,6 +19,11 @@
 # the only setting there that makes a commit survive a power loss (design
 # 1.3, G16); elsewhere it keeps PostgreSQL's default sync method.
 # BATON_PG_NONDURABLE=1 keeps the default on macOS too, for comparison only.
+# BATON_PG_FAST=1 flushes nothing to disk (fsync, synchronous_commit and
+# full_page_writes off): the cluster is deleted at the end, so only a power
+# loss, which ends the run anyway, could tell. It is for tests of what
+# Baton does, which make and drop a database each and run about twice as
+# fast; tests that measure time, and the soak, run without it.
 # PG_OPTS passes further server options.
 #
 #   scripts/with-postgres.sh --self-test
@@ -195,6 +200,9 @@ initdb -D "$dir/data" -U baton --auth=trust -E UTF8 --no-locale >"$dir/initdb.lo
 durable=""
 if [ "$(uname -s)" = Darwin ] && [ -z "${BATON_PG_NONDURABLE:-}" ]; then
   durable="-c wal_sync_method=fsync_writethrough"
+fi
+if [ "${BATON_PG_FAST:-}" = 1 ]; then
+  durable="-c fsync=off -c synchronous_commit=off -c full_page_writes=off"
 fi
 
 # A free TCP port: try random ports until one is unused and the server starts.

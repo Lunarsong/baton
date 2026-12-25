@@ -369,6 +369,8 @@ fail postgres arc_step_checks ./internal/ticket TestArcPlanChecks
 fail none arc_step_checks ./internal/ticket TestStepWarningsRule
 fail sqlite arc_plan_checks ./internal/ticket TestArcPlanChecks
 fail postgres arc_plan_checks ./internal/ticket TestArcPlanChecks
+fail sqlite ticket_without_step ./internal/ticket TestTicketWithoutStep
+fail postgres ticket_without_step ./internal/ticket TestTicketWithoutStep
 fail sqlite arc_step_refuse ./internal/ticket TestArcPlanChecks
 fail postgres arc_step_refuse ./internal/ticket TestArcPlanChecks
 fail sqlite from_item_open ./internal/ticket TestFromItemStepClosed
