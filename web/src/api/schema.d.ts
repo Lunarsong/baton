@@ -3276,7 +3276,7 @@ export interface components {
             /** @example PA-41 */
             key: string;
             /**
-             * @description Who owes the wait it shows, cut to 40 characters: the oldest the caller owes, by needs.get's rules, even when someone else's decision, or one any person may answer, holds the ticket too, else, with no decision, the oldest; a handle, role:<label>, any_human or arcs_approvers (whom the question asks, for a question wait; who approves, for an approval wait); the ticket's key when it waits on a ticket, which holds no person; empty when it waits on a decision
+             * @description Who owes the wait it shows, cut to 40 characters: the oldest the caller owes, by needs.get's rules, even when someone else's decision, or one any person may answer, holds the ticket too, else, with no decision, the oldest; a handle, role:<label>, any_human or arcs_approvers (whom the question asks, for a question wait; who approves, for an approval wait: for an effort's plan or outcome the person who asked for the plan, or arcs_approvers when it waits on everyone who may approve it); the ticket's key when it waits on a ticket, which holds no person; empty when it waits on a decision
              * @example role:reviewer
              */
             owed_by: string;

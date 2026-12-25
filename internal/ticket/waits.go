@@ -156,6 +156,9 @@ type OwedSource interface {
 	// of the role it acts in. A wait a owes nothing on is absent; cfg is
 	// the workspace's config.
 	Owes(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Config, a *core.Actor, waits []OpenWait) (map[string]Owing, error)
+	// Parties gives, by wait id, the party each open wait named is owed
+	// by, as wait.list shows it.
+	Parties(ctx context.Context, q store.Queryer, ws int64, waits []OpenWait) (map[string]string, error)
 }
 
 // OpenWait is one open wait as Owes reads it: its id, its kind, its target

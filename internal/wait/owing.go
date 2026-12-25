@@ -871,16 +871,35 @@ func acting(mems []*member, viewer *core.Actor, ws int64) *member {
 	return nil
 }
 
+// asWaits is the open waits named as resolve reads them.
+func asWaits(waits []ticket.OpenWait) []Wait {
+	list := make([]Wait, len(waits))
+	for i, w := range waits {
+		list[i] = Wait{ID: w.ID, Kind: w.Kind, Target: w.Target, OwedBy: w.OwedBy}
+	}
+	return list
+}
+
+// Parties gives, by id, the party each open wait named is owed by: an
+// effort's plan, for its project's rollup, the person who asked for it.
+func Parties(ctx context.Context, q store.Queryer, ws int64, waits []ticket.OpenWait) (map[string]string, error) {
+	named, err := resolve(ctx, q, ws, asWaits(waits))
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]string, len(named))
+	for id, n := range named {
+		out[id] = n.By.Party
+	}
+	return out, nil
+}
+
 // Owes reports, by id, which of the open waits named viewer a owes: those
 // Owed's dir by lists as its Approve and Unblock rows, less an approval it
 // is asked only to weigh in on. An agent owes by the role it acts in, as
 // in TicketsOwed. A decision or question wait is its own source's.
 func Owes(ctx context.Context, q store.Queryer, ws int64, a *core.Actor, waits []ticket.OpenWait) (map[string]bool, error) {
-	list := make([]Wait, len(waits))
-	for i, w := range waits {
-		list[i] = Wait{ID: w.ID, Kind: w.Kind, Target: w.Target, OwedBy: w.OwedBy}
-	}
-	named, err := resolve(ctx, q, ws, list)
+	named, err := resolve(ctx, q, ws, asWaits(waits))
 	if err != nil {
 		return nil, err
 	}

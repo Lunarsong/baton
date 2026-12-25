@@ -8,6 +8,7 @@ import (
 
 	"baton/internal/api"
 	"baton/internal/apitest"
+	"baton/internal/core"
 	"baton/internal/store"
 	"baton/internal/testenv"
 )
@@ -48,6 +49,35 @@ func TestRollupNamesWhatItWaitsOn(t *testing.T) {
 		if len(list.Waits) != 1 || list.Waits[0].Kind != api.WaitKindApproval || list.Waits[0].OwedBy != "role:owner" {
 			t.Errorf("wait.list of %s: %+v; want its approval wait, owed by role:owner as the rollup reads it", approval, list.Waits)
 		}
+	})
+}
+
+// TestRollupNamesWhoAskedForAPlan (BAT-245; guard rollup_plan_asker): an
+// effort whose plan waits for approval names, in its project's blocked
+// list, the person who asked for the plan, whoever reads it, and the arcs
+// approvers where no other person approves arcs.
+func TestRollupNamesWhoAskedForAPlan(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		planner := w.Agent("plan-1", "box-p", "planner", apitest.WithScopes("read", "write", "arcs", "propose"))
+		arc := w.arcIn("building", "Checkout redesign")
+		effort := w.create(w.lead, apitest.PA, body{"type": "arc", "title": "Gift cards", "parent": arc})
+		w.move(w.lead, effort, "to-shape", nil)
+		w.setState(effort, "shaping")
+		w.move(planner, effort, "plan-review", nil)
+		blocked := func(when, want string) {
+			t.Helper()
+			if got := w.rollup(arc).Blocked; len(got) != 1 || got[0] != (api.ArcBlockedChild{Key: effort, OwedBy: want}) {
+				t.Errorf("%s: blocked %+v; want %s owed by %s", when, got, effort, want)
+			}
+		}
+		blocked("with one person who approves arcs", core.AudienceArcsApprovers)
+		w.Human("sam", apitest.Member, apitest.PA)
+		if _, err := w.Store().W.ExecContext(context.Background(), "UPDATE membership SET arcs = ? WHERE workspace_id = ? AND actor_id = ?",
+			core.ArcsEdit, w.WS(apitest.PA), w.ActorID("sam")); err != nil {
+			t.Fatal(err)
+		}
+		blocked("with two", "lead")
 	})
 }
 
