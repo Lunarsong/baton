@@ -371,8 +371,9 @@ func newHooks(g *Globals) *cobra.Command {
 		Short: "Add Claude Code hooks that read baton listen's inbox, or take them out",
 		Long: `Add Claude Code hooks that run baton inbox read --hook, as the inbox reader
 "claude-code", or take them out. SessionStart, UserPromptSubmit and
-PostToolUse add the unread inbox lines to the agent's context; Stop keeps a
-session from stopping, once, while lines are unread. With
+PostToolUse add the unread inbox lines to the agent's context, after what
+Baton told the session as its claims were renewed; Stop keeps a session from
+stopping, once, while either is still to show. With
 --stop-without-waiter, for an unattended agent, Stop also blocks while no
 baton inbox follow or wait runs. PostToolUse also renews the live claims of
 the session the agent's baton calls use, at most once a minute, so a claim

@@ -131,8 +131,8 @@ hour at most.
 For Claude Code's SessionStart, UserPromptSubmit and PostToolUse it prints
 the hook's JSON with the lines as additionalContext; a subagent's tool call
 (input with agent_id), or an input it cannot read, leaves them for the main
-conversation. For Stop it blocks the stop on unread lines, and never when
-stop_hook_active is set; with --stop-without-waiter it also blocks when the
+conversation. For Stop it blocks the stop on a notice or unread lines, and
+never when stop_hook_active is set; with --stop-without-waiter it also blocks when the
 input's background_tasks show no baton inbox follow or wait running.
 Any other EVENT prints the lines as text, for any other hook system.`,
 		Args: cobra.NoArgs,
