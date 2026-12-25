@@ -9,6 +9,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { api, unauthenticated } from './api/client'
 import type { SignedIn } from './api/types'
+import { holdSend } from './lib/heldSend'
 import { SessionProvider, useSession } from './session'
 import { ToastProvider, useToast, type Show } from './ui/Toast'
 
@@ -50,6 +51,15 @@ it('leaves no toast up after a sign-out', async () => {
   await act(async () => session.signOut())
   expect(session.status).toBe('out')
   expect(shown()).toBe(0)
+})
+
+it('says what waited and did not go as it was sent at the sign-out, by its key alone', async () => {
+  act(() => void holdSend('decision:PA-D3', () => Promise.reject(new Error('no reply')), { what: 'PA-D3, B: Gift card first', keys: ['PA-D3'] }))
+  await act(async () => session.signOut())
+  expect(shown()).toBe(1)
+  const said = document.querySelector('[data-testid="toast"]')!.textContent
+  expect(said).toContain('PA-D3')
+  expect(said).not.toContain('Gift card')
 })
 
 it('leaves none for someone else who signs in here', async () => {
