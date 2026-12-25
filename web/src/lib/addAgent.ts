@@ -98,7 +98,8 @@ export function adminOnly(x: { agent: string; wsName: string; admins: readonly s
 export function madeBefore(made: readonly { handle: string; account?: boolean; joined: readonly string[] }[]): string {
   return made
     .map(({ handle, account, joined }) => {
-      const what = [account ? 'now has an account' : '', joined.length ? `is now a member of ${listText(joined)}` : ''].filter(Boolean).join(' and ')
+      const place = listText(joined)
+      const what = !account ? `is now a member of ${place}` : `now has an account${place && ` and is a member of ${place}`}`
       return `${handle} ${what}, with no connection: none was made. Its row on Team adds one.`
     })
     .join(' ')
