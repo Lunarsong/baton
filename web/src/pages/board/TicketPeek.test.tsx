@@ -99,6 +99,30 @@ it("starts a question at the live claim's holder, before the summary's agent and
   expect(get).toHaveBeenCalledWith('/v1/tickets/{key}/snapshot', expect.anything())
 })
 
+// One mark for one fact (BAT-D121): the panel's facts say Not moved, so the quiet mark is not drawn beside it.
+it.each([[false, 1], [true, 0]])('a quiet ticket’s mark in the panel; Not moved %s, %i marks', async (behind, marks) => {
+  const since = Date.now() - 60_000
+  get.mockImplementation(async (path: string) =>
+    (path.endsWith('/snapshot') ? { data: { claim: { quiet: { since, until: since + 4 * 3_600_000, back_to: 'ready', actor: 'impl-1' } } } } : { data: { entries: [] } }) as never,
+  )
+  const key = `PA-${marks + 20}`
+  Object.assign(ticket.current, { flags: behind ? { behind: { since, reasons: ['handed_off'], by: 'impl-1' } } : undefined })
+  const host = document.createElement('div')
+  document.body.append(host)
+  const root = createRoot(host)
+  unmount = () => {
+    act(() => root.unmount())
+    host.remove()
+    Object.assign(ticket.current, { flags: undefined })
+  }
+  await act(async () => {
+    root.render(<MemoryRouter><ToastProvider><TicketPeek ticketKey={key} onChanged={() => {}} onClose={() => {}} returnFocus={() => undefined} /></ToastProvider></MemoryRouter>)
+  })
+  await act(async () => {})
+  expect(host.querySelectorAll('[data-testid="ticket-not-moved"]')).toHaveLength(behind ? 1 : 0)
+  expect(host.querySelectorAll('[data-testid="card-quiet"]')).toHaveLength(marks)
+})
+
 // A cut entry's More reads it whole (BAT-175): a read that fails is said,
 // with Retry, never left as the excerpt under Less.
 it('says the rest of a cut entry couldn’t be read when More’s read fails, and Retry reads it whole', async () => {
