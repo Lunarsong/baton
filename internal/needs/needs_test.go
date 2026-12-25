@@ -1284,6 +1284,29 @@ func TestCheckSources(t *testing.T) {
 	})
 }
 
+// TestCheckDecisionAskedOfSeveral: an agent's answer to a decision asked of
+// it and of pat is a row of pat's, and a ratification that stood is one of
+// the person who gave it, though neither raised the decision.
+func TestCheckDecisionAskedOfSeveral(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		d := w.raise(w.lead, apitest.PA, "impl-1", nil)
+		w.answer(w.impl, d)
+		w.exec(`UPDATE decision SET addressees = '["impl-1","pat"]', ratified_by = 'pat' WHERE id = ?`, w.decisionID(d))
+		w.event(apitest.PA, "ratification.stood", "decision", w.decisionID(d), w.Clock.NowMs(), body{"key": d})
+		got := map[string]string{}
+		out := needs(t, w.pat, nil)
+		for _, s := range out.Sections {
+			for _, r := range s.Checks {
+				got[r.Source] = r.Object + " " + r.Answer
+			}
+		}
+		if got["answered_for_you"] != d+" Discount first" || got["stood"] != d+" " {
+			t.Errorf("pat's rows on %s: %v", d, got)
+		}
+	})
+}
+
 // TestNeedsSectionPages: section= pages one section after its cursor, its
 // more counting the rows past the page.
 func TestNeedsSectionPages(t *testing.T) {
