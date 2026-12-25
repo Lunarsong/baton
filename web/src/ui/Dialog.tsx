@@ -181,7 +181,7 @@ export function Dialog({ title, kicker, onClose, children, footer, wide, fill, s
   // Chrome closes a dialog itself at a second Esc with nothing pressed between
   // the two, which cannot be prevented. One that is still mounted has not been
   // closed by its page, and may have something to say: it opens again, the
-  // focus where it was.
+  // focus where it was, or, "Discard your text?" gone, in the text.
   const escFrom = useRef<Element | null>(null)
 
   return (
@@ -201,7 +201,8 @@ export function Dialog({ title, kicker, onClose, children, footer, wide, fill, s
       onClose={() => {
         if (!ref.current || ref.current.open) return
         ref.current.showModal()
-        if (escFrom.current instanceof HTMLElement) escFrom.current.focus()
+        const back = escFrom.current?.isConnected ? escFrom.current : askedFrom.current
+        if (back instanceof HTMLElement) back.focus()
       }}
       onPointerDown={side ? (e) => (downOnBackdrop.current = e.target === ref.current) : undefined}
       onClick={
