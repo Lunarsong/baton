@@ -200,6 +200,11 @@ describe('the words', () => {
     expect(owesWords({ owedByMe: 'approve', approval: 'outcome' })).toBe('Waits on you')
     expect(owesWords({ owedByMe: 'approve' })).toBe('Waits on you')
     expect(owesWords({})).toBe('')
+    // On the one who asked for the plan, for whoever else reads the list (BAT-245).
+    expect(owesWords({ approval: 'plan', waitsOn: 'lead' })).toBe('Plan waits on lead')
+    expect(owesWords({ approval: 'outcome', waitsOn: 'lead' })).toBe('Outcome waits on lead')
+    expect(owesWords({ owedByMe: 'approve', approval: 'plan', waitsOn: 'lead' })).toBe('Plan waits on you')
+    expect(owesWords({ owedByMe: 'lean', approval: 'plan', waitsOn: 'lead' })).toBe('Weigh in')
   })
   it('words a paused arc ready work as held, how long a hold has run, the loose row and who is shaping', () => {
     expect(progressParts({ states: { done: 2, active: 1, ready: 4 } }, true).map((p) => `${p.n} ${p.words}`)).toEqual(['2 done', '1 in progress', '4 ready, held'])

@@ -485,8 +485,8 @@ type Named struct {
 	// Label is the state an approval wait is in as words name it, where
 	// Name is its key; "" for another kind.
 	Label string
-	// arcLabel is that state's label in the arc workflow, for an arc's wait.
-	arcLabel string
+	// arc is the arc workflow's config, which an arc's wait is read by.
+	arc *workflow.Config
 	// By names the party that owes the next step: a handle, role:<label>
 	// or any_human, and the actors now able to give it.
 	By OwedBy
@@ -497,10 +497,16 @@ type Named struct {
 	// HumanOnly says only a person can give what is owed: blocked_on=human
 	// (design 10.1; P-23).
 	HumanOnly bool
-	// AnyMay says every person who acts may give it, whoever owes it: an
+	// May is the party that may give it, whoever owes it: any_human for an
 	// approval whose approving edge names no roles, owed by whoever sent
-	// the ticket for approval (R406).
-	AnyMay bool
+	// the ticket for approval (R406); arcs_approvers for an arc's plan or
+	// outcome, owed by whoever asked for the plan (BAT-245). "" where only
+	// those who owe it may.
+	May string
+	// AskedBy is who asked for the plan of an arc whose approval is owed
+	// by them, or by the person an agent asked for: whoever pressed Shape
+	// this, by handle. "" for any other wait.
+	AskedBy string
 	// Shared is an approval wait's shares (R406 part 4): those shared
 	// with to approve are among Parties.
 	Shared []apShare

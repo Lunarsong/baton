@@ -3276,7 +3276,7 @@ export interface components {
             /** @example PA-41 */
             key: string;
             /**
-             * @description Who owes the wait it shows, cut to 40 characters: the oldest the caller owes, by needs.get's rules, even when someone else's decision, or one any person may answer, holds the ticket too, else, with no decision, the oldest; a handle, role:<label>, any_human or arcs_approvers (whom the question asks, for a question wait; who approves, for an approval wait); the ticket's key when it waits on a ticket, which holds no person; empty when it waits on a decision
+             * @description Who owes the wait it shows, cut to 40 characters: the oldest the caller owes, by needs.get's rules, even when someone else's decision, or one any person may answer, holds the ticket too, else, with no decision, the oldest; a handle, role:<label>, any_human or arcs_approvers (whom the question asks, for a question wait; who approves, for an approval wait: for an effort's plan or outcome the person who asked for the plan, or arcs_approvers when it waits on everyone who may approve it); the ticket's key when it waits on a ticket, which holds no person; empty when it waits on a decision
              * @example role:reviewer
              */
             owed_by: string;
@@ -5324,9 +5324,14 @@ export interface components {
             roles?: string[] | null;
         };
         CurrentApproval: {
+            /**
+             * @description On a project's plan or outcome that waits on the person who asked for the plan: who asked, by handle, that person or an agent they are responsible for
+             * @example lead
+             */
+            asked_by?: string;
             /** @description Its leanings, by name, oldest first; they close with the move */
             leanings?: components["schemas"]["ApprovalLeaning"][] | null;
-            /** @description Who owes it: the party, those it asks, and at most five actors now able to act on it */
+            /** @description Who owes it: the party, those it asks, and at most five actors now able to act on it. A project's plan or outcome names the person who asked for the plan, while another person may approve it too */
             owed_by: components["schemas"]["OwedBy"];
             /** @description Its shares, oldest first */
             shared?: components["schemas"]["ApprovalShare"][] | null;
@@ -10747,6 +10752,11 @@ export interface components {
              */
             arc?: string;
             /**
+             * @description On a project's plan or outcome that waits on the person who asked for the plan (owed_by): who asked, by handle, that person or an agent they are responsible for; never cut in part
+             * @example lead
+             */
+            asked_by?: string;
+            /**
              * @description Who asked, or moved the ticket there, by handle
              * @example rev-1
              */
@@ -10774,7 +10784,7 @@ export interface components {
              */
             due_at?: number;
             /**
-             * @description On a Decide or Approve row the caller owes: you (asked of the caller, of any person, or delegated to them), role (asked of a role the caller holds, owed_by names it), or person (sent by an agent whose responsible person the caller is, by names it); absent when it is not asked of the caller, and owed_by names whom it is for
+             * @description On a Decide or Approve row the caller owes: you (asked of the caller, of any person, or delegated to them), role (asked of a role the caller holds, owed_by names it), or person (sent by an agent whose responsible person the caller is, by names it; on a project's plan or outcome, asked for by such an agent, asked_by names it); absent when it is not asked of the caller, and owed_by names whom it is for
              * @enum {string}
              */
             for?: "you" | "role" | "person";
@@ -10810,7 +10820,7 @@ export interface components {
             operation?: string;
             overdue?: boolean;
             /**
-             * @description With dir=to: the party that owes it; on an approval row, in either direction, the party it waits on, arcs_approvers for an arc's plan or outcome, never cut in part; on a review row, role:<label> when it waits on a role the caller acts in, any_human when it waits on any person of the workspace, none when it is assigned to the caller
+             * @description With dir=to: the party that owes it; on an approval row, in either direction, the party it waits on, never cut in part: for a project's plan or outcome the person who asked for the plan (asked_by then says who asked), or arcs_approvers when it waits on everyone who may approve it; on a review row, role:<label> when it waits on a role the caller acts in, any_human when it waits on any person of the workspace, none when it is assigned to the caller
              * @example lead
              */
             owed_by?: string;
@@ -14292,6 +14302,11 @@ export interface components {
         WaitView: {
             /** @description When it was added, its event and who added it */
             added: components["schemas"]["Changed"];
+            /**
+             * @description On a project's plan or outcome that waits on the person who asked for the plan: who asked, by handle, that person or an agent they are responsible for
+             * @example lead
+             */
+            asked_by?: string;
             cancel_reason?: string;
             /** @description When it closed, its event and who closed it */
             closed?: components["schemas"]["Changed"];

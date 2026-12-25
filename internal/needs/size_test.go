@@ -53,6 +53,9 @@ func kindRows(unit string) map[string]api.OwedRow {
 		"approval": {Section: api.SectionApprove, Kind: "approval", Workspace: limWS, Ticket: limTicket, Waits: []string{limID("w", 0)},
 			What: text(unit, 200), By: text("b", 40), OwedBy: core.AudienceArcsApprovers, State: text(unit, 40), Since: limTime,
 			Read: "ticket.get"},
+		"approval_asked": {Section: api.SectionApprove, Kind: "approval", Workspace: limWS, Ticket: limTicket, Waits: []string{limID("w", 0)},
+			What: text(unit, 200), By: text("b", 40), OwedBy: text("o", 40), AskedBy: text("a", 40), For: "person", State: text(unit, 40),
+			Since: limTime, Read: "ticket.get"},
 		"enrolment_request": {Section: api.SectionApprove, Kind: "enrolment_request", Workspace: limWS, Object: limID("er", 0),
 			What: text(unit, 300), Since: limTime, DueAt: limTime, Overdue: true, Read: "enrolment.get"},
 		"proposal": {Section: api.SectionApprove, Kind: "proposal", Workspace: limWS, Object: limWS + "-P999999999999999999",
@@ -301,6 +304,7 @@ func TestNeedsGoldenSizes(t *testing.T) {
 				// approval row keeps its owing party whole, and a proposal row
 				// its operation whole and, in Latin, some of its reason.
 				if kind == "approval" && r.OwedBy != core.AudienceArcsApprovers ||
+					kind == "approval_asked" && (len(r.OwedBy) != 40 || len(r.AskedBy) != 40) ||
 					kind == "proposal" && (r.Operation != "connection.update" || name == "latin" && len(r.Reason) < 20) {
 					t.Fatalf("a %s row at the limits cut what the UI reads: owed_by %q, operation %q, reason %q", kind, r.OwedBy, r.Operation, r.Reason)
 				}

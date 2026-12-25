@@ -682,6 +682,8 @@ func owedWords(r api.OwedRow) string {
 		return oneLine("ratify or override: " + r.What)
 	case r.Kind == "proposal":
 		return oneLine(by + " proposes " + r.What)
+	case r.Kind == "approval" && r.AskedBy != "":
+		return oneLine("approve what " + r.AskedBy + " asked for or send it back: " + r.What)
 	case r.Kind == "approval":
 		return oneLine("approve it or send it back: " + r.What)
 	case r.Kind == "actor" || r.Kind == "role":

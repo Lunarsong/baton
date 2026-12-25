@@ -32,6 +32,7 @@ const reviewAnyoneGuard = guard('ui_review_anyone', "a Review row that waits on 
 const staleSpanGuard = guard('ui_stale_span', "a stale Check row's title says its span from the row's span_s, in the board badge's words, never from the server's text")
 const staleFoldGuard = guard('ui_check_stale_fold', "a Not moved Check row that is stale too says only its Not moved reason, and offers only to move it")
 const groupLineGuard = guard('ui_check_group_line', "a Check group's line reads as one ticket's row, its count as how many times")
+const arcRowGuard = guard('ui_needs_arc_asker', "a project's plan reads as sent by its planner, not as asked for by the one it waits on")
 const claimRowGuard = guard('ui_check_claim_words', "a claim's Check row says what happened to the agent's claim and on what, why, and where the person acts")
 
 /** How near a Review row's stale moment must be for the row to say it: within a day. */
@@ -262,15 +263,19 @@ export function partyWords(party: string | undefined, me: string): string {
  * Whom a Decide or Approve row is for (R406), its first fact: "for you",
  * "for you, as designer" (a role the viewer holds), "for you, as impl-1’s
  * person" (an agent the viewer answers for sent it), or, not asked of the
- * viewer (escalated to them, or on a quiet line), "for lead". A decision
+ * viewer (escalated to them, or on a quiet line), "for lead". A project's
+ * plan or outcome says "for you, as you asked for it" (BAT-245). A decision
  * asking several names each, the viewer's part first: "for you and
  * designer", "for you, as designer, and lead", "for lead and designer".
  */
-export function forWords(r: Pick<OwedRow, 'kind' | 'for' | 'owed_by' | 'by' | 'addressees' | 'addressees_omitted' | 'shared_by' | 'lean'>, me: string): string {
+export function forWords(r: Pick<OwedRow, 'kind' | 'for' | 'owed_by' | 'asked_by' | 'by' | 'addressees' | 'addressees_omitted' | 'shared_by' | 'lean'>, me: string): string {
   if (r.kind !== 'decision' && r.kind !== 'approval' && r.kind !== 'proposal') return ''
   // Shared with the viewer (R406 part 4): asked their view, or to decide.
   if (r.lean && r.shared_by) return `${r.shared_by} asks your view`
   if (r.shared_by && r.for) return `for you, shared by ${r.shared_by}`
+  // A project's plan or outcome (BAT-245): the person who asked for the plan, or whose agent did; asked of everyone who may approve it, it says no name.
+  if (r.kind === 'approval' && r.owed_by === 'arcs_approvers') return ''
+  if (r.asked_by && r.for && !arcRowGuard.off()) return r.for === 'person' ? `for you, as ${r.asked_by}’s person` : r.asked_by === me ? 'for you, as you asked for it' : 'for you'
   if (r.kind === 'decision' && r.addressees && r.addressees.length + (r.addressees_omitted ?? 0) > 1) {
     // owed_by names the viewer's part when the row is theirs (for set); a
     // fit that cut it to a prefix and "…" leaves the part whole in the list.

@@ -134,3 +134,24 @@ fail sqlite finished_not_fyi ./internal/ticket TestFinished
 fail postgres finished_not_fyi ./internal/ticket TestFinished
 fail sqlite finished_owed ./internal/ticket TestFinished
 fail postgres finished_owed ./internal/ticket TestFinished
+
+# A project's plan and its outcome are given to approve to the person who
+# asked for the plan (BAT-245): the others lose the row and the count, an
+# agent that approves arcs keeps it, one who no longer approves arcs is
+# not asked, and where no other person approves nothing reads otherwise.
+fail sqlite arc_approval_asker ./internal/wait TestArcApprovalAsker
+fail postgres arc_approval_asker ./internal/wait TestArcApprovalAsker
+fail sqlite arc_asker_agents ./internal/wait TestArcApprovalAsker
+fail postgres arc_asker_agents ./internal/wait TestArcApprovalAsker
+fail sqlite arc_asker_approves ./internal/wait TestArcApprovalAskerGone
+fail postgres arc_asker_approves ./internal/wait TestArcApprovalAskerGone
+fail sqlite arc_asker_alone ./internal/wait TestArcApprovalAlone
+fail postgres arc_asker_alone ./internal/wait TestArcApprovalAlone
+fail sqlite approval_share_owes ./internal/wait TestArcApprovalShare
+fail postgres approval_share_owes ./internal/wait TestArcApprovalShare
+fail sqlite approval_share_may ./internal/wait TestArcApprovalShare
+fail postgres approval_share_may ./internal/wait TestArcApprovalShare
+fail sqlite approval_share_who ./internal/wait TestArcApprovalShare
+fail postgres approval_share_who ./internal/wait TestArcApprovalShare
+fail sqlite approval_weigh_in_only ./internal/wait TestArcApprovalShare
+fail postgres approval_weigh_in_only ./internal/wait TestArcApprovalShare

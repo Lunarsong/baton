@@ -89,6 +89,8 @@ export interface ArcInfo {
   owedByMe?: string
   /** Which of the arc workflow's approvals its state opens: the first approvers state is the plan's, the second the outcome's. */
   approval?: 'plan' | 'outcome'
+  /** The person its plan or outcome waits on, who asked for the plan; absent when it waits on everyone who may approve it. */
+  waitsOn?: string
   /** Someone holds the arc itself: a planner shaping it (the row's holder). */
   held?: boolean
   /** A plan waiting on its approval: its tickets and live steps as the arc's page counts them, and the planner who last held the arc. */
@@ -105,9 +107,10 @@ export function approvalOf(states: readonly { name: string; approvers?: string }
   return i === 0 ? 'plan' : i > 0 ? 'outcome' : undefined
 }
 
-/** What waits on the viewer: the plan by name when the arc waits for its plan's approval, else plain. */
-export function owesWords(a: Pick<ArcInfo, 'owedByMe' | 'approval'>): string {
-  if (!a.owedByMe) return ''
+/** What waits, and on whom: on the viewer, the plan by name when the arc waits for its plan's approval, else plain; on the one who asked for the plan, by name (BAT-245). */
+export function owesWords(a: Pick<ArcInfo, 'owedByMe' | 'approval' | 'waitsOn'>): string {
+  if (a.owedByMe === 'lean') return 'Weigh in'
+  if (!a.owedByMe) return a.approval && a.waitsOn ? `${a.approval === 'plan' ? 'Plan' : 'Outcome'} waits on ${a.waitsOn}` : ''
   return a.owedByMe === 'approve' && a.approval === 'plan' ? 'Plan waits on you' : 'Waits on you'
 }
 

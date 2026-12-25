@@ -123,8 +123,9 @@ func Owed(ctx context.Context, q store.Queryer, p api.Party, dir api.OwedDir, af
 				}
 			case api.OwedDirMay:
 				// R406's quiet line: an approval a person may give though
-				// whoever sent the ticket for approval owes it.
-				if me == nil || me.Kind != core.KindHuman || !n.AnyMay || owes(n, me) || !owes(Named{By: OwedBy{Party: partyAnyHuman}, HumanOnly: true}, me) ||
+				// whoever sent the ticket for approval, or asked for the
+				// arc's plan, owes it.
+				if me == nil || me.Kind != core.KindHuman || owes(n, me) || !mayGive(n.May, me) ||
 					approvalWeighInOnly(n, me) {
 					continue
 				}
@@ -168,14 +169,22 @@ func leanRow(ctx context.Context, q store.Queryer, ws int64, w owedWait, n Named
 // approvalFor says why an approval wait member m owes is theirs (R406):
 // role when owed by a role m holds, with that role as role:<label>, which
 // the row names; person when m is the responsible person of the agent
-// that sent it; you otherwise.
+// that sent it, or that asked for an arc's plan; you otherwise.
 func approvalFor(n Named, m *member, moverKind string) (string, string) {
 	for _, p := range n.Parties {
 		if label, ok := strings.CutPrefix(p, partyRole); ok && m.holds(label) {
 			return "role", p
 		}
 	}
-	if n.AnyMay && n.By.Party == m.Handle && moverKind != "" && moverKind != core.KindHuman {
+	if n.AskedBy != "" {
+		// An arc's plan or outcome: whoever sent it wrote or built it, and
+		// says nothing of whose it is.
+		if n.By.Party == m.Handle && n.AskedBy != m.Handle {
+			return "person", ""
+		}
+		return "you", ""
+	}
+	if n.May != "" && n.By.Party == m.Handle && moverKind != "" && moverKind != core.KindHuman {
 		return "person", ""
 	}
 	return "you", ""
@@ -209,10 +218,10 @@ func owedRow(w owedWait, n Named, handles map[string]string, dir api.OwedDir) ap
 		r.By, r.OwedTo = r.OwedTo, ""
 		r.What, r.State = w.title, w.target
 		r.Read = "ticket.get"
-		// The party it waits on, in either direction, so a reader tells an
-		// arc's plan or outcome (arcs_approvers) by it, never by the
-		// state's name.
-		r.OwedBy = n.By.Party
+		// The party it waits on, in either direction. A reader tells an
+		// arc's plan or outcome by arcs_approvers there, or by who asked
+		// for the plan, never by the state's name.
+		r.OwedBy, r.AskedBy = n.By.Party, n.AskedBy
 	case KindTicket:
 		r.By = handles[w.createdBy]
 		if len(n.Parties) == 0 {

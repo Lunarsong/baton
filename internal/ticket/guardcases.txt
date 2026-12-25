@@ -267,6 +267,8 @@ fail sqlite rollup_reader_decision ./internal/ticket TestRollupNamesTheReadersDe
 fail postgres rollup_reader_decision ./internal/ticket TestRollupNamesTheReadersDecision
 fail sqlite rollup_by_name ./internal/ticket TestRollupNamesTheReadersDecision
 fail postgres rollup_by_name ./internal/ticket TestRollupNamesTheReadersDecision
+fail sqlite rollup_plan_asker ./internal/ticket TestRollupNamesWhoAskedForAPlan
+fail postgres rollup_plan_asker ./internal/ticket TestRollupNamesWhoAskedForAPlan
 fail sqlite rollup_reader_waits ./internal/ticket TestRollupListsWhatTheReaderOwes
 fail postgres rollup_reader_waits ./internal/ticket TestRollupListsWhatTheReaderOwes
 fail sqlite rollup_urgent_tickets ./internal/ticket TestRollupMostUrgentTickets

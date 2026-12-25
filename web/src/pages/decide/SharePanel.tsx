@@ -4,7 +4,7 @@
 // line; you decide) or decide / approve. A decision's Decide offers "I
 // confirm": the sharer ratifies the answer.
 
-import { useId, useState } from 'react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { ProblemNotice } from '../../components/ProblemNotice'
 import { Button } from '../../ui/Button'
 import { Checkbox } from '../../ui/Check'
@@ -25,6 +25,8 @@ export interface SharePanelProps {
   title: string
   /** People, then Roles: whom it may be shared with (shareChoices). */
   choices: PickerGroup[]
+  /** The choices are people alone, so no word here names a role. */
+  people?: boolean
   levels: ShareLevel[]
   /** The level that offers "I confirm" (a decision's decide). */
   confirmLevel?: string
@@ -41,6 +43,16 @@ export function SharePanel(p: SharePanelProps) {
   const [confirm, setConfirm] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>()
+  // Closed, sent or not, it gives the focus back to what opened it, unless the focus has gone elsewhere.
+  const panel = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    const from = document.activeElement
+    const el = panel.current
+    return () => {
+      const at = document.activeElement
+      if (from instanceof HTMLElement && (!at || at === document.body || el?.contains(at))) from.focus()
+    }
+  }, [])
   async function share() {
     setBusy(true)
     setError(undefined)
@@ -53,11 +65,11 @@ export function SharePanel(p: SharePanelProps) {
     }
   }
   return (
-    <section className={s.panel} aria-labelledby={`${id}-t`} data-testid={p.testid ?? 'share-panel'}>
+    <section ref={panel} className={s.panel} aria-labelledby={`${id}-t`} data-testid={p.testid ?? 'share-panel'}>
       <h3 className={s.title} id={`${id}-t`}>
         {p.title}
       </h3>
-      <GroupedPicker label="With people or roles" groups={p.choices} multi value={to} onChange={setTo} placeholder="Search people and roles" empty="No one yet" disabled={busy} testid="share-to" />
+      <GroupedPicker label={p.people ? 'With people' : 'With people or roles'} groups={p.choices} multi value={to} onChange={setTo} placeholder={p.people ? 'Search people' : 'Search people and roles'} empty="No one yet" disabled={busy} testid="share-to" />
       <fieldset className={s.levels}>
         <legend className={s.label}>They may</legend>
         {p.levels.map((l) => (

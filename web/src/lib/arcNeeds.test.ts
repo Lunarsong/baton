@@ -11,6 +11,8 @@ describe('arc rows on the Dashboard', () => {
   it('tells an arc approval by its owing party, never by its state’s name (R279, B-B3)', () => {
     expect(arcApprovalState(row)).toBe(true)
     // A ticket workflow's state named as the arc workflow's is not an arc's (B2-G6).
+    expect(arcApprovalState({ ...row, owed_by: 'lead', asked_by: 'lead' })).toBe(true)
+    expect(arcApprovalState({ ...row, owed_by: 'lead' })).toBe(false)
     expect(arcApprovalState({ ...row, owed_by: 'role:lead' })).toBe(false)
     expect(arcApprovalState({ ...row, owed_by: undefined })).toBe(false)
     expect(arcApprovalState({ ...row, kind: 'review' })).toBe(false)

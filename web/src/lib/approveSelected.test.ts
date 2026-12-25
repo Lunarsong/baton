@@ -9,6 +9,7 @@ describe('Approve selected', () => {
     expect(selectable({ kind: 'proposal', ticket: 'PA-1' })).toBe(false)
     // A plan is approved on its own page: no checkbox, and Select all leaves it out.
     expect(selectable({ kind: 'approval', ticket: 'PA-6', owed_by: 'arcs_approvers' })).toBe(false)
+    expect(selectable({ kind: 'approval', ticket: 'PA-6', owed_by: 'lead', asked_by: 'lead' })).toBe(false)
     expect(approvable([{ kind: 'approval', ticket: 'PA-6', owed_by: 'arcs_approvers' }, { kind: 'approval', ticket: 'PA-8' }], undefined).map((r) => r.ticket)).toEqual(['PA-8'])
   })
 

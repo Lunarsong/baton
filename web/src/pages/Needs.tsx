@@ -33,6 +33,7 @@ import { cx } from '../lib/cx'
 import { stopOnPageHide, watchNetwork, type FeedStatus } from '../lib/feed'
 import { useAtOnce, useFresh } from '../lib/atOnce'
 import { lastWs } from '../lib/current'
+import { guard } from '../lib/guard'
 import { plural } from '../lib/format'
 import { useNow, useQuery } from '../lib/hooks'
 import { afterOf, checkLineKey, checkMarker, elsewhereRow, fyiMarkers, owedId, SECTION_EMPTY, SECTION_NAMES, UNREAD_LINE, unreadOf, VERBS, type SectionName } from '../lib/needs'
@@ -67,6 +68,7 @@ import { decisionsHref } from '../lib/dashboard'
 import { DashTabs } from './dashboard/DashTabs'
 
 const URGENCIES = ['urgent', 'high', 'normal', 'low'] as const
+const quietAloneGuard = guard('ui_needs_quiet_alone', 'a Dashboard with no row of the viewer’s says nothing waits on them and drops the line of what waits on someone else, which they may approve')
 
 /** Each section's mark, as needs.html draws it. */
 const MARKS: Record<SectionName, ReactNode> = {
@@ -292,6 +294,8 @@ export function NeedsPage() {
     if (name === 'review') return { state: reviewRead.state, again: reviewRead.again.review }
     return name === 'check' || name === 'fyi' ? { state: checkRead.state, again: checkRead.again[name] } : {}
   }
+  // What waits on someone else and the viewer may give too keeps its quiet line under the empty page's words, as beside rows (BAT-245).
+  const others = quietAloneGuard.off() ? [] : GROUPED.filter((name) => !!sections.get(name)?.others)
   const nothing = counts && counts.total === 0 && counts.fyi === 0 && counts.asked === 0 && counts.check === 0 && unread.size === 0
 
   const head = (
@@ -412,17 +416,26 @@ export function NeedsPage() {
       {/* Over the list, and over the empty page once the last row has gone. */}
       {nothing && <SentLineView line={inPlace.line} said={inPlace.said} />}
       {nothing ? (
-        <EmptyState title="Nothing waits on you." testid="needs-nothing">
-          <p>New work shows here as it arrives, and the count in the bar says when.</p>
-          <p>
-            {board && (
-              <>
-                <Link to={`/w/${board}/board`}>Open a board</Link> ·{' '}
-              </>
-            )}
-            <Link to="/workspaces">Your workspaces</Link>
-          </p>
-        </EmptyState>
+        <>
+          <EmptyState title="Nothing waits on you." testid="needs-nothing">
+            <p>New work shows here as it arrives, and the count in the bar says when.</p>
+            <p>
+              {board && (
+                <>
+                  <Link to={`/w/${board}/board`}>Open a board</Link> ·{' '}
+                </>
+              )}
+              <Link to="/workspaces">Your workspaces</Link>
+            </p>
+          </EmptyState>
+          {others.length > 0 && (
+            <div className={s.quietAlone} data-testid="needs-quiet-alone">
+              <InPlaceContext.Provider value={inPlace.ctx}>
+                <NeedsRowLines.Provider value={kindLines}>{others.map((name) => view(name, { quiet: true }))}</NeedsRowLines.Provider>
+              </InPlaceContext.Provider>
+            </div>
+          )}
+        </>
       ) : (
         <>
           {filtered ? (
