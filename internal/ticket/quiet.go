@@ -17,8 +17,8 @@ import (
 )
 
 // A ticket goes quiet when its last claim ran out, or ended with its
-// session, and nobody has taken it, handed it off or put it to a person
-// since (BAT-D121). It stays where it is for the workspace's quiet hours;
+// session, and nobody has taken it, handed it off (HandedOffFrom) or put it
+// to a person since (BAT-D121). It stays where it is for the workspace's quiet hours;
 // then a lapse's goes back to ready (claim.reap), and one that stays is
 // stranded (BAT-238).
 
@@ -28,6 +28,8 @@ var guardQuietSigns = guard.Declare("quiet_signs",
 var (
 	guardQuietAnswer = guard.Declare("quiet_answer",
 		"with no quiet hours, a ticket goes back to ready in the moment a person answers its agent, who has no time to come back for it")
+	guardQuietNote = guard.Declare("quiet_note",
+		"a hand-off an agent wrote while it kept its claim leaves the ticket in its active state for good once the claim runs out, and nobody is told")
 	guardLostStays = guard.Declare("lost_stays",
 		"an agent is told that its quiet ticket goes back to ready, though its workflow has no way back or its session ended, and it stays")
 	guardLostTold = guard.Declare("lost_told",
@@ -204,6 +206,17 @@ func OwnMoveInto(cfg *workflow.Config, typ, state, cat string, roles func() ([]s
 	return "", nil
 }
 
+// HandedOffFrom is the time from which a hand-off on the ticket of claim c,
+// an SQL alias, leaves the ticket where it is, for whoever takes it: the
+// end of a claim that ran out, since a hand-off its holder wrote before and
+// kept the claim is a note on the way; the taking of any other.
+func HandedOffFrom(c string) string {
+	if guardQuietNote.Off() {
+		return c + ".taken_at"
+	}
+	return "CASE WHEN " + c + ".state IN ('active', 'expired') THEN " + c + ".expires_at ELSE " + c + ".taken_at END"
+}
+
 // quietSQL reads the quiet tickets where more, a condition on their last
 // claim c and ticket t, holds, each with the column also. A claim still
 // active counts once it is dead, which the reaper records so.
@@ -223,7 +236,7 @@ func quietSQL(also, more string) string {
 		AND NOT EXISTS (SELECT 1 FROM wait w WHERE w.workspace_id = c.workspace_id AND w.ticket_id = c.ticket_id AND w.state = 'open'
 			AND w.kind IN ('decision', 'question', 'approval'))
 		AND NOT EXISTS (SELECT 1 FROM entry h WHERE h.workspace_id = c.workspace_id AND h.ticket_id = c.ticket_id AND h.type = 'handoff'
-			AND h.created_at >= c.taken_at)
+			AND h.created_at >= ` + HandedOffFrom("c") + `)
 		AND ` + more
 }
 

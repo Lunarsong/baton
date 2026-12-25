@@ -60,7 +60,8 @@ func (f *claimFlags) has(flag string) bool {
 //     ticket is never stale;
 //   - unheld: in an active state with no live claim and no open wait;
 //     stranded in its place when its last claim expired or was revoked (or
-//     is dead, which the reaper records so) with no hand-off since it began;
+//     is dead, which the reaper records so) with no hand-off since
+//     (HandedOffFrom);
 //     quiet in stranded's place for the workspace's quiet hours (QuietOf),
 //     with since when and what happens when they end;
 //   - idle: an agent holds it, stopped at an idle limit or quiet for half
@@ -68,7 +69,8 @@ func (f *claimFlags) has(flag string) bool {
 //   - parked: no live claim, an open wait, and its last claim released
 //     parked;
 //   - handed_off, beside unheld: a hand-off since it entered its state,
-//     after its last claim was taken, until someone takes it; after
+//     after its last claim was taken or, when that ran out, after its end
+//     (HandedOffFrom), until someone takes it; after
 //     BehindCheckAfter it is Not moved · handed off too (handoffUnmoved;
 //     R384, R389).
 //
@@ -90,7 +92,7 @@ func readClaimFlags(ctx context.Context, q store.Queryer, ws int64, cfg *workflo
 		COALESCE((SELECT MAX(n.created_at) FROM entry n WHERE n.workspace_id = t.workspace_id AND n.ticket_id = t.id AND n.type = 'evidence'), 0),
 		COALESCE((SELECT MAX(n.created_at) FROM entry n WHERE n.workspace_id = t.workspace_id AND n.ticket_id = t.id AND n.type = 'handoff'), 0),
 		(SELECT COUNT(*) FROM wait w WHERE w.workspace_id = t.workspace_id AND w.ticket_id = t.id AND w.state = 'open'),
-		COALESCE(lc.state, ''), COALESCE(lc.end_reason, ''), COALESCE(lc.taken_at, 0)
+		COALESCE(lc.state, ''), COALESCE(lc.end_reason, ''), COALESCE(`+HandedOffFrom("lc")+`, 0)
 		FROM ticket t
 		LEFT JOIN summary m ON m.workspace_id = t.workspace_id AND m.ticket_id = t.id
 		LEFT JOIN claim lc ON lc.id = (SELECT c.id FROM claim c WHERE c.workspace_id = t.workspace_id AND c.ticket_id = t.id
@@ -105,9 +107,9 @@ func readClaimFlags(ctx context.Context, q store.Queryer, ws int64, cfg *workflo
 	var dead []string // the stranded, which may be only quiet
 	for rows.Next() {
 		var id, typ, state, lastState, lastReason string
-		var entered, edited, evidence, handoff, lastTaken int64
+		var entered, edited, evidence, handoff, handedFrom int64
 		var open int
-		if err := rows.Scan(&id, &typ, &state, &entered, &edited, &evidence, &handoff, &open, &lastState, &lastReason, &lastTaken); err != nil {
+		if err := rows.Scan(&id, &typ, &state, &entered, &edited, &evidence, &handoff, &open, &lastState, &lastReason, &handedFrom); err != nil {
 			return nil, err
 		}
 		category := categoryOf(cfg.ForType(typ), state)
@@ -127,13 +129,13 @@ func readClaimFlags(ctx context.Context, q store.Queryer, ws int64, cfg *workflo
 		}
 		if l == nil && open == 0 && category == workflow.CategoryActive {
 			died := lastState == "expired" || lastState == "revoked" || lastState == "active"
-			if died && handoff < lastTaken {
+			if died && handoff < handedFrom {
 				f.Flags = append(f.Flags, FlagStranded)
 				dead = append(dead, id)
 			} else {
 				f.Flags = append(f.Flags, FlagUnheld)
 			}
-			if handoff >= entered && handoff >= lastTaken && !guardHandedOff.Off() {
+			if handoff >= entered && handoff >= handedFrom && !guardHandedOff.Off() {
 				f.Flags = append(f.Flags, FlagHandedOff)
 			}
 		}

@@ -23,7 +23,8 @@ import (
 //     takeover's reason and the agent's last progress before it.
 //   - claim_stranded: an agent's session ended holding a ticket (its claim
 //     revoked) and the ticket's quiet hours are over, from then, while no
-//     hand-off has been written on the ticket since the claim began,
+//     hand-off has been written on the ticket since the claim began or,
+//     when it ran out, since its end (ticket.HandedOffFrom),
 //     nobody has claimed it since, and it is in an active state. A claim
 //     that lapsed makes one only when its ticket has no way back to ready,
 //     at the end of those hours; else the ticket goes back, and its agent
@@ -142,7 +143,7 @@ func (s *checkSpace) stranded() ([]api.CheckRow, error) {
 		AND NOT EXISTS (SELECT 1 FROM claim n WHERE n.workspace_id = r.workspace_id AND n.ticket_id = r.ticket_id
 			AND n.id <> r.id AND n.taken_at >= r.taken_at)
 		AND NOT EXISTS (SELECT 1 FROM entry h WHERE h.workspace_id = r.workspace_id AND h.ticket_id = r.ticket_id
-			AND h.type = 'handoff' AND h.created_at >= r.taken_at)
+			AND h.type = 'handoff' AND h.created_at >= `+ticket.HandedOffFrom("r")+`)
 		ORDER BY +e.seq`, append(args, s.since, false, s.human)...)
 	if err != nil {
 		return nil, err

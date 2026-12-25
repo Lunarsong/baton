@@ -174,15 +174,54 @@ func TestLostTold(t *testing.T) {
 		if g := readLost(t, a, start); g.notices != nil || g.check != nil {
 			t.Errorf("moved to ready by a person, it is told %q, %q", g.notices, g.check)
 		}
-		// One handed off under its claim, which then runs out, is not quiet.
-		off := working(t, w, a, 4)
-		a.Call("handoff.write", apitest.P{"key": off}, body{"idempotency_key": "off", "stopped_at": "Half done."}).WantSuccess(t)
+	})
+}
+
+// TestLapseAfterNote (BAT-239, BAT-D121): a hand-off an agent writes while
+// it keeps its claim is a note on the way. When the claim then runs out,
+// the ticket is quiet like any other, its agent told and, after the hours,
+// back in ready; where the workflow has no way back it stays, and its
+// person is asked to look. Guard quiet_note.
+func TestLapseAfterNote(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := apitest.New(t, engine)
+		tick := func(d time.Duration) { w.Clock.Advance(d); w.RunJob(t, "claim.reap") }
+		note := func(a *apitest.Client, key, at string) {
+			t.Helper()
+			a.Call("handoff.write", apitest.P{"key": key}, body{"idempotency_key": "note:" + key, "stopped_at": at}).WantSuccess(t)
+		}
+		flags := func(when, key, state, flag string) {
+			t.Helper()
+			if s, card := quietCard(t, w, key); s != state || !slices.Contains(card.ClaimFlags, flag) && flag != "" ||
+				flag != api.FlagHandedOff && slices.Contains(card.ClaimFlags, api.FlagHandedOff) {
+				t.Errorf("%s: %s is in %s, flagged %v; want %s, %q", when, key, s, card.ClaimFlags, state, flag)
+			}
+		}
+		a := w.Agent("impl-1", "host-1", "implementer")
+		key := working(t, w, a, 1)
+		start := head(t, w)
+		note(a, key, "Half done.")
 		tick(16 * time.Minute)
 		var payload string
 		if err := w.Store().R.QueryRowContext(context.Background(), "SELECT payload FROM event WHERE type = 'claim.expired' ORDER BY seq DESC LIMIT 1").Scan(&payload); err != nil ||
-			!strings.Contains(payload, off) || strings.Contains(payload, "returns_to") || strings.Contains(payload, `"quiet"`) {
-			t.Errorf("the lapse of a ticket handed off: %s, %v; want no return and no quiet", payload, err)
+			!strings.Contains(payload, key) || !strings.Contains(payload, `"returns_to":"ready"`) || !strings.Contains(payload, `"quiet":true`) {
+			t.Errorf("the lapse after a note: %s, %v; want it quiet, back to ready", payload, err)
 		}
+		flags("its claim ran out", key, "in-progress", api.FlagQuiet)
+		if g := readLost(t, a, start); len(g.check) != 1 || !strings.Contains(g.check[0], "goes back to ready") {
+			t.Errorf("its agent's Check: %q, want the ticket quiet", g.check)
+		}
+		tick(4 * time.Hour)
+		flags("its hours are over", key, "ready", "")
+
+		noWayBack(t, w)
+		a = w.Agent("impl-1", "host-1", "implementer")
+		stays := working(t, w, a, 2)
+		note(a, stays, "Half done.")
+		tick(16 * time.Minute)
+		tick(4*time.Hour + 2*time.Minute)
+		flags("with no way back", stays, "in-progress", "stranded")
+		same(t, "its person's Check", strandedRows(t, w), []string{"lease: impl-1's claim on " + stays + " ran out, and nobody is working on it"})
 	})
 }
 

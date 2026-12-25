@@ -302,9 +302,6 @@ func endDeadTo(c *core.Cmd, ws int64, key string, r *row, why string, l lapse) (
 	if err != nil {
 		return "", err
 	}
-	if handoff { // handed off, not quiet: it stays for whoever takes it
-		l.returnsTo, l.returnsAt = "", 0
-	}
 	var audience []string
 	if !r.Human {
 		audience = []string{core.AudienceActor + r.ActorID}
@@ -312,7 +309,7 @@ func endDeadTo(c *core.Cmd, ws int64, key string, r *row, why string, l lapse) (
 	_, err = c.Emit(core.EventIn{Stream: ws, Type: typ, ObjectType: ObjectType, ObjectID: r.ID, VersionAfter: r.Version + 1,
 		TicketIDs: []string{r.TicketID}, Payload: endedPayload{Claim: r.ID, Ticket: key, Session: r.SessionID, Actor: r.ActorID,
 			DetectedBy: c.Actor.ID, ProgressAt: r.ProgressAt.Int64, Handoff: handoff, MovedTo: l.movedTo, ReturnsTo: l.returnsTo, ReturnsAt: l.returnsAt,
-			Quiet: typ == EventExpired && l.movedTo == "" && !handoff}, Audience: audience})
+			Quiet: typ == EventExpired && l.movedTo == ""}, Audience: audience})
 	return state, err
 }
 
