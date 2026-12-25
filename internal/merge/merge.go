@@ -188,7 +188,7 @@ func stateMissing(c *core.Cmd, t *target) *problem.Problem {
 // added: the prepared change.
 func withDuplicate(cfg workflow.Config) workflow.Config {
 	cfg.Workflow.States = append(append([]workflow.State(nil), cfg.Workflow.States...), workflow.State{Name: workflow.DuplicateState,
-		Category: workflow.CategoryClosed})
+		Label: workflow.DuplicateLabel, Category: workflow.CategoryClosed})
 	edges := append([]workflow.Transition(nil), cfg.Workflow.Transitions...)
 	for _, e := range workflow.Basic().Workflow.Transitions {
 		if len(e.From) == 1 && e.From[0] == workflow.DuplicateState {

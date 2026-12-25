@@ -80,7 +80,7 @@ func TestTransitionNotAllowedListsTargets(t *testing.T) {
 	if doc["status"] != float64(422) || doc["code"] != "transition_not_allowed" || doc["from"] != "backlog" || doc["to"] != "done" {
 		t.Errorf("refusal %s", b)
 	}
-	if doc["detail"] != "PA-7 cannot move from backlog to done." || !strings.Contains(doc["fix"].(string), "allowed states") {
+	if doc["detail"] != "PA-7 cannot move from Backlog to Done." || !strings.Contains(doc["fix"].(string), "allowed states") {
 		t.Errorf("detail or fix: %s", b)
 	}
 	allowed, _ := json.Marshal(doc["allowed"])
@@ -261,7 +261,7 @@ func TestBlockedListsEachWait(t *testing.T) {
 	if len(ps) != 1 || ps[0].Status != 409 || ps[0].Code != problem.CodeBlocked {
 		t.Fatalf("problems %+v", ps)
 	}
-	if ps[0].Detail != "PA-7 has 2 open waits that stop the move to in-review." || !strings.Contains(ps[0].Fix, "confirm_open_waits") {
+	if ps[0].Detail != "PA-7 has 2 open waits that stop the move to In review." || !strings.Contains(ps[0].Fix, "confirm_open_waits") {
 		t.Errorf("refusal %q %q", ps[0].Detail, ps[0].Fix)
 	}
 	b, _ := json.Marshal(ps[0].Extra["waits"])
@@ -310,7 +310,7 @@ func TestBlockedListsEachWait(t *testing.T) {
 	}
 	// One wait: singular wording.
 	r = Evaluate(cfg, ticketIn("ready", nil), Move{To: "in-progress"}, humanWeb, Facts{OpenWaits: waits[:1]})
-	if ps := r.Problems(cfg, 2); len(ps) != 1 || ps[0].Detail != "PA-7 has 1 open wait that stops the move to in-progress." {
+	if ps := r.Problems(cfg, 2); len(ps) != 1 || ps[0].Detail != "PA-7 has 1 open wait that stops the move to In progress." {
 		t.Errorf("one wait: %+v", ps)
 	}
 }
@@ -327,7 +327,7 @@ func TestNoOpenFindingsBlock(t *testing.T) {
 		t.Fatalf("code %q, open %v", r.Code, r.Open)
 	}
 	ps := r.Problems(cfg, 4)
-	if len(ps) != 1 || ps[0].Detail != "PA-7 has 2 blocker findings open that stop the move to awaiting-approval." {
+	if len(ps) != 1 || ps[0].Detail != "PA-7 has 2 blocker findings open that stop the move to Awaiting approval." {
 		t.Errorf("problems %+v", ps)
 	}
 	// Only the named severities count.
@@ -337,7 +337,7 @@ func TestNoOpenFindingsBlock(t *testing.T) {
 	// Items and questions, where the edge names them.
 	cfg.Workflow.Transitions[3].Guards.NoOpen = &NoOpen{Items: true, Questions: true}
 	r = Evaluate(cfg, ticketIn("in-review", nil), Move{To: "in-progress"}, agent, Facts{OpenItems: 1, OpenQuestions: 2, UnverifiedItems: 4, HoldsClaim: true})
-	if r.Code != problem.CodeBlocked || r.Violations[0].Detail != "PA-7 has 1 item and 2 questions open that stop the move to in-progress." {
+	if r.Code != problem.CodeBlocked || r.Violations[0].Detail != "PA-7 has 1 item and 2 questions open that stop the move to In progress." {
 		t.Errorf("items and questions: %q %v", r.Code, r.Violations)
 	}
 	// true counts a done item without evidence as closed; "unverified"
@@ -349,11 +349,11 @@ func TestNoOpenFindingsBlock(t *testing.T) {
 	cfg.Workflow.Transitions[3].Guards.NoOpen = &NoOpen{Items: NoOpenItemsUnverified}
 	r = Evaluate(cfg, ticketIn("in-review", nil), Move{To: "in-progress"}, agent, Facts{UnverifiedItems: 1, HoldsClaim: true})
 	if r.Code != problem.CodeBlocked || r.Open[OpenItemsUnverified] != 1 ||
-		r.Violations[0].Detail != "PA-7 has 1 item done without evidence that stops the move to in-progress." {
+		r.Violations[0].Detail != "PA-7 has 1 item done without evidence that stops the move to In progress." {
 		t.Errorf("unverified: %q %v %v", r.Code, r.Open, r.Violations)
 	}
 	r = Evaluate(cfg, ticketIn("in-review", nil), Move{To: "in-progress"}, agent, Facts{OpenItems: 2, UnverifiedItems: 1, HoldsClaim: true})
-	if r.Code != problem.CodeBlocked || r.Violations[0].Detail != "PA-7 has 2 items open, and 1 item done without evidence that stop the move to in-progress." {
+	if r.Code != problem.CodeBlocked || r.Violations[0].Detail != "PA-7 has 2 items open, and 1 item done without evidence that stop the move to In progress." {
 		t.Errorf("open and unverified: %q %v", r.Code, r.Violations)
 	}
 	// The seed puts it on the move into awaiting-approval.

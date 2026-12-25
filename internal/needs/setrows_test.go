@@ -59,7 +59,7 @@ func TestRowsKeepTheirOwn(t *testing.T) {
 			w.impl.Call("entry.append", apitest.P{"key": stood}, body{"idempotency_key": w.key("note"), "type": "note", "body": "Refunds are rows with a negative total."}).
 				WantStatus(t, http.StatusCreated)
 			w.impl.Call("claim.release", apitest.P{"key": stood}, body{}).WantSuccess(t)
-			left = append(left, stood+" ready: impl-1 worked on this but hasn't moved it out of ready")
+			left = append(left, stood+" ready: impl-1 worked on this but hasn't moved it out of Ready")
 
 			review, free := w.ticket(ws, "Rounding"), w.ticket(ws, "Till colours")
 			for _, key := range []string{review, free} {

@@ -74,11 +74,11 @@ func TestAgentWorkedRowWords(t *testing.T) {
 		}
 		var d api.Digest
 		w.impl.Call("digest.get", nil, nil).WantStatus(t, http.StatusOK).JSON(t, &d)
-		const words = "impl-1 worked on this but hasn't moved it out of ready"
+		const words = "impl-1 worked on this but hasn't moved it out of Ready"
 		if len(checks) != 1 || checks[0].Code != api.BehindWorking || checks[0].What != words {
 			t.Fatalf("the agent's own row: %+v, want %q", checks, words)
 		}
-		if r := d.Behind.Rows; len(r) != 1 || r[0].Why != api.BehindWorking || r[0].By != "impl-1" || r[0].State != "ready" {
+		if r := d.Behind.Rows; len(r) != 1 || r[0].Why != api.BehindWorking || r[0].By != "impl-1" || r[0].State != "Ready" {
 			t.Fatalf("the digest's row: %+v", r)
 		}
 	})

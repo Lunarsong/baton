@@ -11,7 +11,10 @@ import (
 // reads as its name; a target the workflow does not hold is named as sent;
 // and a move to the state the ticket stands in says it is there already.
 func TestRefusalsNameLabels(t *testing.T) {
-	cfg := Basic()
+	cfg, bare := Basic(), Basic()
+	for i := range bare.Workflow.States {
+		bare.Workflow.States[i].Label = ""
+	}
 	arc := *cfg.ForType(cfg.ArcType())
 	for _, c := range []struct {
 		name  string
@@ -24,7 +27,8 @@ func TestRefusalsNameLabels(t *testing.T) {
 		{"arc, no edge", arc, "idea", "building", problem.CodeTransitionNotAllowed, "PA-7 cannot move from Idea to Building."},
 		{"arc, there already", arc, "to-shape", "to-shape", problem.CodeTransitionNotAllowed, "PA-7 is in To shape already."},
 		{"arc, no state", arc, "idea", "ready", problem.CodeTransitionNotAllowed, `PA-7 cannot move from Idea to ready: the workflow has no state "ready".`},
-		{"no label", cfg, "backlog", "done", problem.CodeTransitionNotAllowed, "PA-7 cannot move from backlog to done."},
+		{"Basic", cfg, "backlog", "in-progress", problem.CodeTransitionNotAllowed, "PA-7 cannot move from Backlog to In progress."},
+		{"no label", bare, "backlog", "done", problem.CodeTransitionNotAllowed, "PA-7 cannot move from backlog to done."},
 		{"arc, the claim", arc, "to-shape", "shaping", problem.CodeClaimRequired, "Moving PA-7 to Shaping needs your session's claim on it."},
 	} {
 		r := Evaluate(c.cfg, ticketIn(c.state, nil), Move{To: c.to}, agent, Facts{})

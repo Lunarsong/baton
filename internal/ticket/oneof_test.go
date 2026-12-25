@@ -43,7 +43,7 @@ func TestDoneTakesMergeOrResult(t *testing.T) {
 		v := w.version(key)
 		p := w.try(agent, key, "done", nil).WantProblem(t, http.StatusUnprocessableEntity, problem.CodeRequiredFieldsMissing)
 		wantViolations(t, p, "required_fields_missing fields.merged_revision", "required_fields_missing fields.result_ref")
-		if p.Detail != "Moving "+key+" to done needs merged_revision, or result_ref." {
+		if p.Detail != "Moving "+key+" to Done needs merged_revision, or result_ref." {
 			t.Errorf("detail %q", p.Detail)
 		}
 		if p.Fix != `Resend once with "fields": {"merged_revision":"…"}, or "fields": {"result_ref":"…"}.` {
@@ -166,7 +166,7 @@ func TestSetsApplyBeyondTheMove(t *testing.T) {
 		key := w.create(agent, apitest.PA, body{"fields": body{"result_ref": "v1.4.0"}})
 		v := w.version(key)
 		p = w.update(agent, key, body{"fields": body{"result_ref": nil}}).WantProblem(t, http.StatusUnprocessableEntity, problem.CodeRequiredFieldsMissing)
-		if p.Detail != key+" is in backlog, which needs merged_revision, or result_ref; the update would empty it." || len(p.Violations) != 1 || p.Violations[0].OneOf == nil {
+		if p.Detail != key+" is in Backlog, which needs merged_revision, or result_ref; the update would empty it." || len(p.Violations) != 1 || p.Violations[0].OneOf == nil {
 			t.Errorf("update: %s", jsonOf(t, p))
 		}
 		w.wantUnchanged(key, v)

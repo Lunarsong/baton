@@ -137,10 +137,10 @@ func TestFloorWarnings(t *testing.T) {
 		{"an attribute", "human_only_fields", "Agents may now change a ticket's priority once it is made. Only people could before.",
 			func(c *Config) { c.HumanOnlyFields = nil }},
 		{"a human_only move", "moves.awaiting-approval->approved",
-			"Agents may now move a ticket from awaiting-approval to approved. Only people could before.",
+			"Agents may now move a ticket from Awaiting approval to Approved. Only people could before.",
 			func(c *Config) { c.Edge("awaiting-approval", "approved").Guards.HumanOnly = false }},
 		{"a state's wait", "states.awaiting-approval",
-			"Tickets in awaiting-approval would no longer wait for a person's approval: agents may move them on.",
+			"Tickets in Awaiting approval would no longer wait for a person's approval: agents may move them on.",
 			func(c *Config) {
 				for i := range c.Workflow.States {
 					c.Workflow.States[i].AwaitsHuman = false
@@ -148,25 +148,25 @@ func TestFloorWarnings(t *testing.T) {
 			}},
 		// A new open move, and the initial state (R396, R399).
 		{"a new move into a people-only state", "moves.in-review->approved",
-			"Agents may now move a ticket from in-review to approved. Only people moved a ticket into approved before.",
+			"Agents may now move a ticket from In review to Approved. Only people moved a ticket into Approved before.",
 			func(c *Config) {
 				c.Workflow.Transitions = append(c.Workflow.Transitions, Transition{From: []string{"in-review"}, To: "approved"})
 			}},
 		{"a new move out of a people-only state", "moves.done->in-progress",
-			"Agents may now move a ticket from done to in-progress. Only people moved a ticket out of done before.",
+			"Agents may now move a ticket from Done to In progress. Only people moved a ticket out of Done before.",
 			func(c *Config) {
 				c.Workflow.Transitions = append(c.Workflow.Transitions, Transition{From: []string{"done"}, To: "in-progress"})
 			}},
 		{"a new move out of and into people-only states", "moves.done->approved",
-			"Agents may now move a ticket from done to approved. Only people moved a ticket out of done or into approved before.",
+			"Agents may now move a ticket from Done to Approved. Only people moved a ticket out of Done or into Approved before.",
 			func(c *Config) {
 				c.Workflow.Transitions = append(c.Workflow.Transitions, Transition{From: []string{"done"}, To: "approved"})
 			}},
 		{"the initial state one only people move into", "workflow.initial",
-			"Agents may now make a ticket that starts in approved. Only people moved a ticket into approved before.",
+			"Agents may now make a ticket that starts in Approved. Only people moved a ticket into Approved before.",
 			func(c *Config) { c.Workflow.Initial = "approved" }},
 		{"the initial state one that awaits a person", "workflow.initial",
-			"Agents may now make a ticket that starts in awaiting-approval, where tickets wait for a person's approval.",
+			"Agents may now make a ticket that starts in Awaiting approval, where tickets wait for a person's approval.",
 			func(c *Config) { c.Workflow.Initial = "awaiting-approval" }},
 		{"finding_decline", "grants.finding_decline",
 			"Holders of the role reviewer may now decline another's finding. Only its author or a person could before.",
