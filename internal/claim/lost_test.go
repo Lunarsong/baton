@@ -180,8 +180,8 @@ func TestLostTold(t *testing.T) {
 		tick(16 * time.Minute)
 		var payload string
 		if err := w.Store().R.QueryRowContext(context.Background(), "SELECT payload FROM event WHERE type = 'claim.expired' ORDER BY seq DESC LIMIT 1").Scan(&payload); err != nil ||
-			!strings.Contains(payload, off) || strings.Contains(payload, "returns_to") {
-			t.Errorf("the lapse of a ticket handed off: %s, %v; want no return", payload, err)
+			!strings.Contains(payload, off) || strings.Contains(payload, "returns_to") || strings.Contains(payload, `"quiet"`) {
+			t.Errorf("the lapse of a ticket handed off: %s, %v; want no return and no quiet", payload, err)
 		}
 	})
 }

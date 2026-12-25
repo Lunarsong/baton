@@ -2,12 +2,15 @@ package claim_test
 
 import (
 	"context"
+	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
 	"baton/internal/api"
 	"baton/internal/apitest"
+	"baton/internal/claim"
 	"baton/internal/core"
 	"baton/internal/store"
 	"baton/internal/testenv"
@@ -99,6 +102,10 @@ func TestQuietWaits(t *testing.T) {
 		now := start(4)
 		tick(16 * time.Minute)
 		is("with no wait", now, "ready")
+		var said int
+		if err := w.Store().R.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM event WHERE type = 'claim.expired' AND payload LIKE '%"moved_to":"ready"%"quiet"%'`).Scan(&said); err != nil || said != 0 {
+			t.Errorf("%d lapses, %v, say both that their ticket went back and that it is quiet, want none", said, err)
+		}
 		setQuietHours(t, w, 168)
 		week := start(5)
 		tick(16 * time.Minute)
@@ -210,6 +217,54 @@ func TestQuietLeftAlone(t *testing.T) {
 			if got := stateOf(t, lead, k).State; got != want {
 				t.Errorf("%s is in %s, want %s", k, got, want)
 			}
+		}
+	})
+}
+
+// TestQuietProject (BAT-D121, BAT-277): a project is quiet by its own
+// workflow, which has no way back from Shaping: it stays, its agent reads
+// so, and its person's row comes at the end of the hours, dated then. The
+// reaper tries its move once an hour. A ticket that does go back asks
+// nobody in the moments before the tick that moves it.
+func TestQuietProject(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := apitest.New(t, engine)
+		a, lead := w.Agent("plan-1", "host-1", "planner"), w.Lead()
+		var p api.TicketCreateOut
+		lead.Call("ticket.create", apitest.P{"ws": apitest.PA}, body{"idempotency_key": "p", "title": "Checkout", "type": "arc"}).WantSuccess(t).JSON(t, &p)
+		move(t, lead, p.Ticket.Key, 1, "to-shape")
+		take(a, p.Ticket.Key, body{"move_to": "shaping", "expected_version": 2}).WantSuccess(t)
+		working(t, w, a, 2)
+		due := w.Clock.NowMs() + 15*60_000 + 4*3600_000
+		w.Clock.Advance(20 * time.Minute)
+		w.RunJob(t, "claim.reap")
+		if got := readLost(t, a, 0).check; len(got) != 2 || !strings.Contains(got[0], " UTC, stays in shaping, and a person is asked to look at it at ") {
+			t.Errorf("its agent reads %q, want that the project stays", got)
+		}
+		w.Clock.Advance(time.Duration(due-w.Clock.NowMs()+30_000) * time.Millisecond)
+		var n api.NeedsGetOut
+		lead.Call("needs.get", nil, nil).WantStatus(t, http.StatusOK).JSON(t, &n)
+		var rows []string
+		for _, s := range n.Sections {
+			for _, k := range s.Checks {
+				if k.Source == api.CheckClaimStranded {
+					rows = append(rows, fmt.Sprintf("%s in %s at %d", k.Ticket, k.State, k.At))
+				}
+			}
+		}
+		same(t, "the person's rows before the tick", rows, []string{fmt.Sprintf("%s in shaping at %d", p.Ticket.Key, due)})
+		for _, x := range []struct {
+			after time.Duration
+			want  int
+		}{{0, 2}, {59 * time.Minute, 0}, {2 * time.Minute, 1}} {
+			w.Clock.Advance(x.after)
+			if got, err := claim.Overdue(context.Background(), w.Store().R, w.Clock.NowMs()); err != nil || got != x.want {
+				t.Errorf("%v on, the tick finds %d tickets, %v; want %d", x.after, got, err, x.want)
+			}
+			w.RunJob(t, "claim.reap")
+		}
+		if got := stateOf(t, lead, p.Ticket.Key).State; got != "shaping" {
+			t.Errorf("the project is in %s, want shaping", got)
 		}
 	})
 }
