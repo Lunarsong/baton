@@ -12,7 +12,7 @@
 import type { BrowserContext, Page } from '@playwright/test'
 import { agentOn, want } from './support/api'
 import { newArc } from './support/arcs'
-import { raise } from './support/decision'
+import { decision, raise } from './support/decision'
 import { card, expect, test } from './support/fixtures'
 import { goalTicket, version } from './support/needs'
 
@@ -81,7 +81,7 @@ async function world(lead: Parameters<typeof agentOn>[0]) {
     { name: 'project', path: `/t/${project}`, shows: (p, n) => expect(p.getByTestId('ticket-title')).toContainText(`change ${n}`, { timeout: 8_000 }) },
     { name: 'Decide', path: '/decide', shows: (p, n) => expect(p.getByText(`Change ${n}:`).first()).toBeVisible({ timeout: 8_000 }) },
   ]
-  return { change, kinds }
+  return { change, kinds, impl, ticket }
 }
 
 test('@desktop six tabs of one browser: each shows an agent’s change once it is looked at, and none is refused @webkit', async ({ leadPage, context, lead }) => {
@@ -141,4 +141,36 @@ test('@desktop five pages in sight, more than the server holds reads for: every 
   await change(1)
   await Promise.all(tabs.map((t, i) => kinds[i].shows(t.page, 1)))
   for (const [i, t] of tabs.entries()) expect(await t.said(), kinds[i].name).toEqual(['live'])
+})
+
+test('@desktop a tab put away and looked at again keeps the words half written in it, and an answer held for its undo is sent, once', async ({ leadPage: ticketTab, context, lead }) => {
+  test.setTimeout(90_000)
+  const feeds = watchFeeds(context)
+  const { change, kinds, impl, ticket } = await world(lead.web)
+  const d = await raise(impl.session, { question: 'Which export is sent first?' })
+  await ticketTab.clock.install()
+
+  await ticketTab.goto(`/t/${ticket}`)
+  const words = ticketTab.getByTestId('composer-inline').getByRole('textbox').first()
+  await words.fill('Half a sentence about the cap')
+  const answerTab = await context.newPage()
+  await answerTab.goto(`/d/${d.key}`)
+  await answerTab.getByTestId('decision-card').getByTestId('option').first().click()
+  await answerTab.getByTestId('send').click()
+  await expect(answerTab.getByTestId('undo')).toBeVisible()
+
+  for (const p of [ticketTab, answerTab]) await sight(p, 'hidden')
+  await ticketTab.clock.fastForward(10_000)
+  for (const p of [ticketTab, answerTab]) await expect.poll(() => feeds.held(p)).toBe(0)
+  await change(1)
+  for (const p of [ticketTab, answerTab]) await sight(p, 'visible')
+
+  await kinds[2].shows(ticketTab, 1)
+  await expect(words).toHaveText('Half a sentence about the cap')
+  await expect(words).toBeFocused()
+  await expect(words).toBeInViewport()
+  // Its ten seconds ran out while nobody looked, as its words said they would.
+  await expect(answerTab.getByTestId('card-result')).toHaveAttribute('data-outcome', 'sent')
+  await expect.poll(() => feeds.held(answerTab)).toBeGreaterThan(0)
+  expect((await decision(lead.web, d.key)).answers).toHaveLength(1)
 })
