@@ -254,13 +254,25 @@ describe('Add connection', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
   })
   it('says the account and the membership made before a refusal, when cancelled after it', async () => {
-    const { host, onClose, release } = await enrolling('rev-6', 'POST /v1/workspaces/{ws}/members')
+    const { host, onClose, release } = await enrolling('rev-6', 'POST /v1/agents/{handle}/connections')
     refuse = () => new ApiError({ status: 403, code: 'access_required', detail: 'Not here.', fix: '' } as ApiError['problem'])
     await release()
-    expect(paths()).toEqual(['/v1/agents', '/v1/workspaces/{ws}/members'])
-    refuse = undefined
+    expect(paths()).toEqual(['/v1/agents', ...joins])
     await press(host, 'Cancel')
-    expect([left(host), onClose.mock.calls.length]).toEqual(['rev-6 now has an account, with no connection: none was made. Its row on Team adds one.', 0])
+    expect([left(host), onClose.mock.calls.length]).toEqual(['rev-6 now has an account and is a member of PA, with no connection: none was made. Its row on Team adds one.', 0])
+  })
+  it('sends nothing more when cancelled after its powers were given', async () => {
+    accounts = ['rev-10']
+    const host = await mount(<AddConnectionDialog ws="PA" newHandle="rev-10" title="Enrol an agent" onClose={() => {}} onAdded={() => {}} />)
+    await fill(host, 'agent_role', 'reviewer')
+    await label(host)
+    await click(host, 'decide')
+    await press(host, 'Add connection')
+    const release = holdReads((path) => path.startsWith('POST '))
+    await press(host, 'Give these permissions')
+    await press(host, 'Cancel')
+    await release()
+    expect([paths(), left(host)]).toEqual([['/v1/workspaces/{ws}/members'], 'rev-10 is now a member of PA, with no connection: none was made. Its row on Team adds one.'])
   })
   it('shows the code when the request on its way at Cancel was the last', async () => {
     const { host, onClose, onAdded, release } = await enrolling('rev-7', 'POST /v1/agents/{handle}/connections')
@@ -471,7 +483,7 @@ describe('Add to a workspace', () => {
     await settle()
     expect([blocked(host), document.activeElement === again, why(host)]).toEqual([true, true, 'Reading what impl-5 and impl-3 have now…'])
     await release()
-    expect([blocked(host), sent, host.querySelector<HTMLInputElement>('input[name="role-impl-5"]')!.value, document.activeElement?.textContent]).toEqual([false, [], 'rev', expect.stringContaining('impl-3')])
+    expect([blocked(host), sent, host.querySelector<HTMLInputElement>('input[name="role-impl-5"]')!.value, document.activeElement?.tagName, document.activeElement?.textContent]).toEqual([false, [], 'rev', 'H3', expect.stringContaining('impl-3')])
     await press(host, 'Add 2 agents')
     expect(sent.map((s) => [s.path, s.handle, s.body.roles?.[0]])).toEqual([[extended, 'impl-5', 'rev'], [extended, 'impl-3', 'implementer']])
   })
@@ -501,14 +513,15 @@ describe('Add to a workspace', () => {
     await press(host, 'Keep')
     expect(onClose).toHaveBeenCalledTimes(1)
   })
-  it('adds no further agent once cancelled, and tells of those added as Add does', async () => {
-    connections = [inPB]
+  it.each([[['read', 'write']], [['read', 'write', 'decide']]])('adds no further agent once cancelled, and tells of those added as Add does (%s)', async (scopes) => {
+    connections = [{ ...inPB, scopes }]
     const onClose = vi.fn()
     const onDone = vi.fn()
     const host = await mount(<AddAgentDialog ws="PA" onClose={onClose} onDone={onDone} />)
     await pick(host, 'impl-5', 'impl-3')
     const release = holdReads((path) => path.startsWith('POST '))
     await press(host, 'Add 2 agents')
+    if (scopes.includes('decide')) await press(host, 'Give these permissions')
     await press(host, 'Cancel')
     await release()
     expect(sent.map((s) => s.handle)).toEqual(['impl-5'])
