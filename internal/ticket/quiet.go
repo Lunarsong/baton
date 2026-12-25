@@ -293,11 +293,12 @@ func QuietEnds(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Con
 // well past the longest wait, 168 hours.
 const quietWindow = 30 * 24 * 3600 * 1000
 
-// Lapsed reads the tickets of every workspace whose last claim ran out in
+// Lapsed reads the tickets of every live workspace whose last claim ran out in
 // the last 30 days and that have not moved since, for the reaper: one
 // statement, by claim_state_expiry.
 func Lapsed(ctx context.Context, q store.Queryer, now int64) ([]*Quiet, error) {
 	rows, err := q.QueryContext(ctx, quietSQL("0", `c.state = 'expired' AND c.expires_at > ? AND c.expires_at <= ? AND t.state_entered_at <= c.ended_at
+		AND EXISTS (SELECT 1 FROM workspace w WHERE w.id = c.workspace_id AND `+core.LiveWorkspace("w")+`)
 		ORDER BY c.workspace_id, t.number`), now-quietWindow, now)
 	if err != nil {
 		return nil, err

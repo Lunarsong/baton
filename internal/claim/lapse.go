@@ -92,7 +92,7 @@ func lapseBack(c *core.Cmd, cfg *workflow.Config, ref *ticket.Ref, r *row, quiet
 // returnQuiet moves back to ready the ticket of a claim that lapsed before,
 // once its quiet hours are over at the command's time (BAT-D121): judged
 // under the lock, so an agent that took the ticket, wrote on it or handed
-// it off first keeps it where it is. Its claim.returned is addressed to
+// it off first, or whoever moved it, keeps it where it is. Its claim.returned is addressed to
 // the claim's agent, who lost the ticket. It returns the state moved to,
 // or "".
 func returnQuiet(c *core.Cmd, cfg *workflow.Config, ref *ticket.Ref, r *row) (string, error) {
@@ -101,7 +101,7 @@ func returnQuiet(c *core.Cmd, cfg *workflow.Config, ref *ticket.Ref, r *row) (st
 		return "", err
 	}
 	q := quiet[ref.ID]
-	if q == nil || q.Claim != r.ID || !q.Lapsed || c.Now < q.Due(cfg) {
+	if q == nil || q.Claim != r.ID || !q.Lapsed || q.EnteredAt > q.Ended || c.Now < q.Due(cfg) {
 		return "", nil
 	}
 	words := ""

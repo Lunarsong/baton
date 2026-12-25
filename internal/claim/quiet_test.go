@@ -8,6 +8,7 @@ import (
 
 	"baton/internal/api"
 	"baton/internal/apitest"
+	"baton/internal/core"
 	"baton/internal/store"
 	"baton/internal/testenv"
 	"baton/internal/workflow"
@@ -176,6 +177,39 @@ func TestQuietTakeRacesReturn(t *testing.T) {
 		}
 		if late != 0 {
 			t.Errorf("%d tickets went back to ready under impl-2's claim", late)
+		}
+	})
+}
+
+// TestQuietLeftAlone (BAT-D121): the reaper leaves an archived workspace's
+// quiet tickets until it is restored; and claim.reap leaves one that
+// someone moved since its claim ran out, however long ago.
+func TestQuietLeftAlone(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := apitest.New(t, engine)
+		a, lead := w.Agent("impl-1", "host-1", "implementer"), w.Lead()
+		key, moved := working(t, w, a, 1), working(t, w, a, 2)
+		var last string
+		if err := w.Store().R.QueryRowContext(context.Background(), "SELECT c.id FROM claim c JOIN ticket t ON t.id = c.ticket_id WHERE t.number = 2").Scan(&last); err != nil {
+			t.Fatal(err)
+		}
+		w.Clock.Advance(16 * time.Minute)
+		w.RunJob(t, "claim.reap")
+		w.Clock.Advance(time.Minute)
+		move(t, lead, moved, stateOf(t, lead, moved).Version, "ready")
+		move(t, lead, moved, stateOf(t, lead, moved).Version, "in-progress")
+		lead.Call("workspace.archive", apitest.P{"ws": apitest.PA}, body{}).WantStatus(t, http.StatusOK)
+		w.Clock.Advance(5 * time.Hour)
+		w.RunJob(t, "claim.reap") // fails the test on an error
+		lead.Call("workspace.restore", apitest.P{"ws": apitest.PA}, body{}).WantStatus(t, http.StatusOK)
+		w.RunJob(t, "claim.reap")
+		if _, err := w.App.Deps.Core.ExecuteAs(context.Background(), "claim.reap", core.System(""), &api.ClaimReapIn{Key: moved, Claim: last}); err != nil {
+			t.Fatal(err)
+		}
+		for k, want := range map[string]string{key: "ready", moved: "in-progress"} {
+			if got := stateOf(t, lead, k).State; got != want {
+				t.Errorf("%s is in %s, want %s", k, got, want)
+			}
 		}
 	})
 }
