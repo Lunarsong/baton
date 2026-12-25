@@ -55,6 +55,10 @@ func TestCheckReadsWhatItShows(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, s := range pr.stmts {
+			// working_unheld makes a person no Check row (BAT-D50 B).
+			if strings.Contains(s, "k.code = '"+api.BehindUnheld+"'") {
+				t.Errorf("Check reads the reason no row of it gives:\n%s", s)
+			}
 			for _, words := range []string{"d.context", "d.evidence", "d.search_text"} {
 				if strings.Contains(s, "FROM event e") && strings.Contains(s, words) {
 					t.Errorf("Check reads %s of every decision it looks at, which no row says:\n%s", words, s)
