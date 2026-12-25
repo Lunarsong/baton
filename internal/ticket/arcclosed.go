@@ -103,33 +103,39 @@ func (a ticketless) closedRow(sp *space, agent, handle, part string, words bool)
 	return r
 }
 
+// personsHere are the workspace's people who can still sign in: one who left
+// it or is disabled reads no line there.
+const personsHere = "SELECT p.actor_id FROM membership p JOIN actor h ON h.id = p.actor_id WHERE p.workspace_id = ? AND h.disabled_at IS NULL"
+
 // closedOthers are those of arcs, whose every ticket is closed, that person
 // is to be told of though neither they nor an agent of theirs planned or
 // holds it, with their part: nobody holds the arc and its planner's
-// connection is revoked, or it has no planner, and the arc is assigned to
-// the person, or to nobody but agents and the person asked for its plan
-// (arcAskers in internal/wait).
+// connection is revoked or answers to nobody of the workspace, or it has no
+// planner, and the arc is assigned to the person, or to nobody but agents
+// and people gone and the person asked for its plan (arcAskers in
+// internal/wait).
 func closedOthers(ctx context.Context, q store.Queryer, sp *space, arcs []ticketless, person string) ([]ticketless, []string, error) {
 	if guardTicketsClosedOther.Off() {
 		return nil, nil, nil
 	}
-	args, people := []any{core.KindHuman, sp.ID, sp.ID}, []any{sp.ID, core.KindHuman}
+	args, people := []any{core.KindHuman, sp.ID, sp.ID, sp.ID}, []any{sp.ID, core.KindHuman, sp.ID}
 	moves := []any{core.KindHuman, sp.ID, EventTransitioned}
 	for _, a := range arcs {
 		args, people, moves = append(args, a.planner), append(people, a.id), append(moves, a.id)
 	}
 	in := " IN (" + placeholders(len(arcs)) + ")"
 	// A planner is there to be told as a person of the workspace, or as an
-	// agent with a live connection, as responsibleAgents reads one.
+	// agent with a live connection that answers to one.
 	there, err := textPairs(ctx, q, `SELECT a.id, a.id FROM actor a WHERE CASE WHEN a.kind = ?
-		THEN EXISTS (SELECT 1 FROM membership m WHERE m.workspace_id = ? AND m.actor_id = a.id)
-		ELSE EXISTS (SELECT 1 FROM connection c JOIN membership m ON m.workspace_id = ? AND m.actor_id = a.id WHERE c.agent_id = a.id AND c.revoked_at IS NULL) END
+		THEN a.id IN (`+personsHere+`)
+		ELSE EXISTS (SELECT 1 FROM connection c JOIN membership m ON m.workspace_id = ? AND m.actor_id = a.id WHERE c.agent_id = a.id AND c.revoked_at IS NULL
+			AND c.responsible_human IN (`+personsHere+`)) END
 		AND a.id`+in, args)
 	if err != nil {
 		return nil, nil, err
 	}
 	assigned, err := textPairs(ctx, q, `SELECT ta.ticket_id, ta.actor_id FROM ticket_assignee ta JOIN actor a ON a.id = ta.actor_id
-		WHERE ta.workspace_id = ? AND a.kind = ? AND ta.ticket_id`+in, people)
+		WHERE ta.workspace_id = ? AND a.kind = ? AND a.id IN (`+personsHere+`) AND ta.ticket_id`+in, people)
 	if err != nil {
 		return nil, nil, err
 	}

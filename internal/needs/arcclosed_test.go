@@ -178,6 +178,57 @@ func TestTicketsClosedOthers(t *testing.T) {
 		if rows, _ := about(t, w.pat, arc); len(rows) == 1 && rows[0].Actor != "pat" {
 			t.Errorf("pat's line names %q, want pat", rows[0].Actor)
 		}
+		var gone struct {
+			Member struct {
+				Version int64 `json:"version"`
+			} `json:"member"`
+		}
+		w.lead.Call("member.get", apitest.P{"ws": apitest.PA, "handle": "pat"}, nil).WantStatus(t, http.StatusOK).JSON(t, &gone)
+		w.lead.Call("member.remove", apitest.P{"ws": apitest.PA, "handle": "pat"}, body{"expected_version": gone.Member.Version}).WantStatus(t, http.StatusOK)
+		both("pat left the workspace", closedSource+"/asker", "")
+	})
+}
+
+// TestTicketsClosedPersonDisabled (BAT-283): a planner whose connection
+// lives on, but whose person can no longer sign in, tells no person: the one
+// who asked for the plan has the line, and not while the planner holds the
+// project. Guard check_tickets_closed_other.
+func TestTicketsClosedPersonDisabled(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		plan := w.Agent("plan-1", "box-p", "implementer", apitest.RunBy("pat"))
+		arc, steps := arcPlanBy(t, w, plan, "Gift cards at checkout", 1, true)
+		closeTicket(t, w, stepTicket(t, w, arc, steps[0]))
+		w.exec("UPDATE actor SET disabled_at = ? WHERE handle = 'pat'", w.Clock.NowMs())
+		if _, got := about(t, w.lead, arc); got != "" {
+			t.Errorf("plan-1 holds it: lead has %q", got)
+		}
+		plan.Call("handoff.write", apitest.P{"key": arc}, body{"idempotency_key": w.key("handoff"), "stopped_at": "Every piece is in.", "release": true}).WantSuccess(t)
+		if rows, got := about(t, w.lead, arc); !strings.Contains(got, closedSource+"/asker") {
+			t.Errorf("nobody holds it: lead has %+v", rows)
+		}
+	})
+}
+
+// TestTicketsClosedNone (BAT-283): a project being built with no ticket,
+// whose steps were ticked by hand, is still Not moved and says nothing of
+// tickets; one whose ticket is done, not dropped, has the line. Guards
+// items_settled_built and check_tickets_closed.
+func TestTicketsClosedNone(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		arc, steps := arcPlan(t, w, "Gift cards at checkout", 1, true)
+		w.Clock.Advance(time.Second)
+		settleStep(t, w, arc, steps[0], "done")
+		if _, got := about(t, w.impl, arc); got != "behind/items_settled_unmoved" {
+			t.Errorf("no ticket, its step ticked: impl-1 has %q", got)
+		}
+		other, steps := arcPlan(t, w, "Receipts by email", 1, true)
+		stepTicket(t, w, other, steps[0])
+		w.exec("UPDATE ticket SET state = 'done' WHERE parent_id = ?", arcID(t, w, other))
+		if _, got := about(t, w.lead, other); got != closedSource+"/planner" {
+			t.Errorf("its ticket done: lead has %q", got)
+		}
 	})
 }
 

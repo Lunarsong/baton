@@ -36,8 +36,8 @@ const (
 // actor of its newest move into the first state its approvers approve
 // (Plan review in the seed), and its holder, its live claim's actor.
 //
-// closedSeq and closedAt are when the last of its tickets closed, and 0
-// while one is open and for an arc with none (BAT-283).
+// closedSeq is the event that closed the last of its tickets, 0 while one is
+// open and for an arc with none, and closedAt is its time (BAT-283).
 type ticketless struct {
 	id, title, state    string
 	number, at, version int64
