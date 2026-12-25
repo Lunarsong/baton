@@ -137,6 +137,9 @@ fail none wait_unreadable ./internal/cli TestWaitEndsOnASuccessNotAPage
 fail none cli_needs_save ./internal/cli TestNeedsSavesAfterPrinting
 fail none cli_needs_unread ./internal/cli TestNeedsExitCodes
 fail none cli_needs_own_place ./internal/cli TestNeedsOwnPlace
+fail none cli_needs_result ./internal/cli TestNeedsRows
+fail sqlite cli_needs_result ./internal/cli TestNeedsCommandsRun
+fail postgres cli_needs_result ./internal/cli TestNeedsCommandsRun
 fail sqlite cli_needs_replies ./internal/cli TestNeedsReplies
 fail postgres cli_needs_replies ./internal/cli TestNeedsReplies
 

@@ -15,6 +15,7 @@ import (
 	"baton/internal/problem"
 	"baton/internal/store"
 	"baton/internal/ticket"
+	"baton/internal/wait"
 	"baton/internal/workflow"
 )
 
@@ -98,6 +99,10 @@ type appendTarget struct {
 	// event is the event that creates it: entry.appended, or
 	// handoff.written for handoff.write's hand-off.
 	event string
+	// satisfies are the waits it closes, awaited those it leaves open on
+	// its writer (satisfies.go).
+	satisfies []satisfied
+	awaited   []wait.Awaited
 }
 
 func appendHandler() core.Write[api.EntryAppendIn, appendTarget, api.EntryAppendOut] {
@@ -160,6 +165,9 @@ func appendHandler() core.Write[api.EntryAppendIn, appendTarget, api.EntryAppend
 					return nil, err
 				}
 			}
+			if err = t.loadSatisfies(c, b.Satisfies); err != nil {
+				return nil, err
+			}
 			switch b.Type {
 			case api.EntryStatus, api.EntryHandoff:
 				t.replaced, err = currentOf(c.Ctx, c.Q, c.WS, ref.ID, b.Type, "")
@@ -200,6 +208,8 @@ func appendHandler() core.Write[api.EntryAppendIn, appendTarget, api.EntryAppend
 			}
 			return t, nil
 		},
+		// Stage 7: whoever may close the waits satisfies names (BAT-49).
+		Authorize: func(c *core.Cmd, in *api.EntryAppendIn, t *appendTarget) error { return t.maySatisfy(c) },
 		// Stage 8: a hand-off is the ticket's current hand-off, which
 		// requires_handoff reads, so an agent writes it under its claim, as
 		// with handoff.write (R211, B1-G42); other entries need none.
@@ -211,12 +221,22 @@ func appendHandler() core.Write[api.EntryAppendIn, appendTarget, api.EntryAppend
 		},
 		Rules: func(c *core.Cmd, in *api.EntryAppendIn, t *appendTarget, v *core.Violations) {
 			appendRules(c, in, t, v)
+			t.satisfiesRules(v)
 		},
 		Apply: func(c *core.Cmd, in *api.EntryAppendIn, t *appendTarget) (*api.EntryAppendOut, error) {
+			if err := t.loadAwaited(c); err != nil {
+				return nil, err
+			}
 			out, err := appendApply(c, in, t)
 			if err != nil {
 				return nil, err
 			}
+			// The waits it satisfies close after its own event, or a
+			// warning names those it leaves open on its writer (BAT-49).
+			if err := t.closeSatisfied(c, out); err != nil {
+				return nil, err
+			}
+			out.Warnings = append(t.waitOpen(out.Entry.ID), out.Warnings...)
 			// The finder writes the signal rows a hand-off's work or a
 			// finding's at carries, and a hand-off lists the open tickets
 			// it may also resolve (find-step plan, section 2).
@@ -719,9 +739,10 @@ func appendApply(c *core.Cmd, in *api.EntryAppendIn, t *appendTarget) (*api.Entr
 			return nil, err
 		}
 		// BAT-D50 B's working_unheld stays quiet for a reply to others: an
-		// answer as a note, a mention, and a note that asks someone or sits
-		// under another's open question.
-		reply := len(answer) > 0 || len(ment.ids) > 0 || (b.Type == api.EntryNote && len(asks) > 0)
+		// answer as a note, a mention, a note that asks someone or sits
+		// under another's open question, and what is written for whoever
+		// waits on the agent (BAT-49).
+		reply := t.repliesToWait() || len(answer) > 0 || len(ment.ids) > 0 || (b.Type == api.EntryNote && len(asks) > 0)
 		if !reply && b.Type == api.EntryNote {
 			var n int
 			if err := c.Q.QueryRowContext(c.Ctx, `SELECT COUNT(*) FROM entry WHERE workspace_id = ? AND ticket_id = ?

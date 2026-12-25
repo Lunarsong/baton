@@ -29,6 +29,8 @@ var (
 		"baton needs exits 8, nothing new or waiting, though a busy server left a part of the answer unread")
 	guardNeedsOwnPlace = guard.Declare("cli_needs_own_place",
 		"baton needs keeps one place for every session and agent of a configuration directory, so what one was shown is never shown to another")
+	guardNeedsResult = guard.Declare("cli_needs_result",
+		"baton needs gives a wait on the reader the command that reads it, not the one that sends its result and closes it")
 )
 
 const (
@@ -714,11 +716,15 @@ func checkWords(r api.CheckRow) string {
 // oneLine is s with each run of white space as one space.
 func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
 
-// owedCommand is the command that answers a question, or that reads any
-// other waiting row; "" for a read this client does not know.
+// owedCommand is the command that answers a question, that sends the result
+// a wait on the reader or its role waits for and closes it (BAT-49), or that
+// reads any other waiting row; "" for a read this client does not know.
 func owedCommand(r api.OwedRow, out *api.NeedsGetOut) string {
 	if r.Kind == "question" && r.Ticket != "" && r.Object != "" {
 		return api.AnswerCommand(r.Ticket, r.Object, "", asOf(out, r.Workspace))
+	}
+	if (r.Kind == "actor" || r.Kind == "role") && r.Ticket != "" && len(r.Waits) > 0 && !guardNeedsResult.Off() {
+		return api.ResultCommand(r.Ticket, r.Waits)
 	}
 	id := r.Object
 	if r.Read == "wait.get" && len(r.Waits) > 0 {

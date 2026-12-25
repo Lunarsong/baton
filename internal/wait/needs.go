@@ -507,6 +507,9 @@ func NewsOf(typ, payload, kind, target, condition, name string) News {
 		n.Source, end = "wait_satisfied", "met"
 	case EventClosed:
 		n.Source, end = api.NewsWaitClosed, "closed by hand"
+		if pl.Entry != "" {
+			end = "closed with entry " + pl.Entry
+		}
 	default:
 		n.Source, end = api.NewsWaitCancelled, "cancelled"
 	}

@@ -3,6 +3,7 @@ package wait
 import (
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -328,14 +329,23 @@ func loadOne(c *core.Cmd, key, id string) (*oneTarget, error) {
 	if err != nil {
 		return nil, err
 	}
-	ws, err := list(c.Ctx, c.Q, "SELECT "+columns+from+" WHERE w.workspace_id = ? AND w.ticket_id = ? AND w.id = ?", c.WS, ref.ID, id)
+	t, err := loadOf(c, ref, id)
 	if err != nil {
 		return nil, err
 	}
-	if len(ws) == 0 {
+	if t == nil {
 		return nil, problem.NotFound("Wait " + id)
 	}
 	c.SetTarget(ObjectType, id, "Wait "+id)
+	return t, nil
+}
+
+// loadOf reads the wait id of ticket ref; nil when the ticket has none.
+func loadOf(c *core.Cmd, ref *ticket.Ref, id string) (*oneTarget, error) {
+	ws, err := list(c.Ctx, c.Q, "SELECT "+columns+from+" WHERE w.workspace_id = ? AND w.ticket_id = ? AND w.id = ?", c.WS, ref.ID, id)
+	if err != nil || len(ws) == 0 {
+		return nil, err
+	}
 	named, err := resolve(c.Ctx, c.Q, c.WS, ws)
 	if err != nil {
 		return nil, err
@@ -423,66 +433,85 @@ func closeHandler() core.Write[api.WaitCloseIn, oneTarget, api.WaitCloseOut] {
 		Load: func(c *core.Cmd, in *api.WaitCloseIn) (*oneTarget, error) { return loadOne(c, in.Key, in.ID) },
 		// Stage 7: an actor or role wait by either party; an external one
 		// by a human (R83h).
-		Authorize: func(c *core.Cmd, in *api.WaitCloseIn, t *oneTarget) error {
-			w := t.w
-			if guardWaitParty.Off() {
-				return nil
-			}
-			switch w.Kind {
-			case KindExternal:
-				if c.Actor.Kind != core.KindHuman {
-					// A coordinator closes it under close_external (BAT-D46).
-					cfg, err := loadConfig(c.Ctx, c.Q, c.WS)
-					if err != nil {
-						return err
-					}
-					if c.ActsForPeople(cfg, workflow.PowerCloseExternal) {
-						return nil
-					}
-					who := c.WhoCan(core.WhoCanQuery{Workspace: c.WS, Kind: core.KindHuman, Access: []string{"admin", "member"}})
-					return c.Refuse(problem.NotWaitParty(fmt.Sprintf("An external wait closes by hand only by a human until its event arrives; %s.", c.Actor.Describe()), who))
-				}
-			case KindActor, KindRole:
-				ok, err := isParty(c, w)
-				if err != nil {
-					return err
-				}
-				if !ok {
-					who := problem.WhoCan{Actors: partyHandles(c, w, t.named)}
-					if w.Kind == KindRole {
-						who.Roles = []string{w.Target}
-					}
-					return c.Refuse(problem.NotWaitParty(fmt.Sprintf("Wait %s is between %s and %s; %s is party to neither.",
-						w.ID, t.named.By.Party, ownerHandle(c, w), c.Actor.Handle), who))
-				}
-			}
-			return nil
-		},
+		Authorize: func(c *core.Cmd, in *api.WaitCloseIn, t *oneTarget) error { return t.mayClose(c) },
 		Version: func(c *core.Cmd, in *api.WaitCloseIn, t *oneTarget) error {
 			return c.CheckVersion(in.Body.ExpectedVersion, t.w.Version, ack(t.w))
 		},
 		Rules: func(c *core.Cmd, in *api.WaitCloseIn, t *oneTarget, v *core.Violations) {
-			w := t.w
-			switch {
-			case w.Kind != KindActor && w.Kind != KindRole && w.Kind != KindExternal && !guardReservedWaitKind.Off():
-				p := problem.ReservedWaitKind(fmt.Sprintf("A %s wait closes itself: it %s.", w.Kind, closesWhen(w, t.named)),
-					fmt.Sprintf("Nothing was changed: it %s. A human on the web may cancel it with wait.cancel.", closesWhen(w, t.named)))
-				if w.Kind == KindApproval {
-					p.Fix = fmt.Sprintf("Nothing was changed: it %s; make that move.", closesWhen(w, t.named))
-				}
+			if p := t.closable(); p != nil {
 				v.Add(p)
-			case w.State != StateOpen:
-				v.Add(notOpen(w))
 			}
 		},
 		Apply: func(c *core.Cmd, in *api.WaitCloseIn, t *oneTarget) (*api.WaitCloseOut, error) {
-			w := t.w
-			if err := closeWait(c, w, EventClosed, closedPayload{Ticket: t.ref.Key, Kind: w.Kind, Target: w.Target, Reason: in.Body.Reason}); err != nil {
+			if err := t.closeByHand(c, in.Body.Reason, ""); err != nil {
 				return nil, err
 			}
-			return &api.WaitCloseOut{Wait: ack(w), EventSeq: w.SatisfiedBySeq}, nil
+			return &api.WaitCloseOut{Wait: ack(t.w), EventSeq: t.w.SatisfiedBySeq}, nil
 		},
 	}
+}
+
+// mayClose refuses (403 not_wait_party) an actor who may not close the wait
+// by hand: an actor or role wait is closed by either party, an external one
+// by a human, or a coordinator under close_external (BAT-D46).
+func (t *oneTarget) mayClose(c *core.Cmd) error {
+	w := t.w
+	if guardWaitParty.Off() {
+		return nil
+	}
+	switch w.Kind {
+	case KindExternal:
+		if c.Actor.Kind != core.KindHuman {
+			cfg, err := loadConfig(c.Ctx, c.Q, c.WS)
+			if err != nil {
+				return err
+			}
+			if c.ActsForPeople(cfg, workflow.PowerCloseExternal) {
+				return nil
+			}
+			who := c.WhoCan(core.WhoCanQuery{Workspace: c.WS, Kind: core.KindHuman, Access: []string{"admin", "member"}})
+			return c.Refuse(problem.NotWaitParty(fmt.Sprintf("An external wait closes by hand only by a human until its event arrives; %s.", c.Actor.Describe()), who))
+		}
+	case KindActor, KindRole:
+		ok, err := isParty(c, w)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			who := problem.WhoCan{Actors: partyHandles(c, w, t.named)}
+			if w.Kind == KindRole {
+				who.Roles = []string{w.Target}
+			}
+			return c.Refuse(problem.NotWaitParty(fmt.Sprintf("Wait %s is between %s and %s; %s is party to neither.",
+				w.ID, t.named.By.Party, ownerHandle(c, w), c.Actor.Handle), who))
+		}
+	}
+	return nil
+}
+
+// closable is the refusal of closing the wait by hand: a kind that closes
+// itself, naming what closes it, or a wait no longer open; nil when it may
+// be closed.
+func (t *oneTarget) closable() *problem.Problem {
+	w := t.w
+	switch {
+	case w.Kind != KindActor && w.Kind != KindRole && w.Kind != KindExternal && !guardReservedWaitKind.Off():
+		p := problem.ReservedWaitKind(fmt.Sprintf("A %s wait closes itself: it %s.", w.Kind, closesWhen(w, t.named)),
+			fmt.Sprintf("Nothing was changed: it %s. A human on the web may cancel it with wait.cancel.", closesWhen(w, t.named)))
+		if w.Kind == KindApproval {
+			p.Fix = fmt.Sprintf("Nothing was changed: it %s; make that move.", closesWhen(w, t.named))
+		}
+		return p
+	case w.State != StateOpen:
+		return notOpen(w)
+	}
+	return nil
+}
+
+// closeByHand closes the wait, recording wait.closed with the reason, or
+// the entry that closed it (BAT-49).
+func (t *oneTarget) closeByHand(c *core.Cmd, reason, entry string) error {
+	return closeWait(c, t.w, EventClosed, closedPayload{Ticket: t.ref.Key, Kind: t.w.Kind, Target: t.w.Target, Reason: reason, Entry: entry})
 }
 
 // partyHandles names the parties of an actor or role wait: those who owe
@@ -629,10 +658,15 @@ func view(ctx context.Context, q store.Queryer, ws int64, w *Wait, n Named) (api
 	}
 	if w.State != StateOpen {
 		var seq int64
-		if err := q.QueryRowContext(ctx, `SELECT COALESCE(MAX(seq), 0) FROM event WHERE workspace_id = ? AND object_id = ?
-			AND type || '' IN ('wait.satisfied', 'wait.cancelled', 'wait.closed')`, ws, w.ID).Scan(&seq); err != nil {
+		var payload string
+		err := q.QueryRowContext(ctx, `SELECT seq, payload FROM event WHERE workspace_id = ? AND object_id = ?
+			AND type || '' IN ('wait.satisfied', 'wait.cancelled', 'wait.closed') ORDER BY seq DESC LIMIT 1`, ws, w.ID).Scan(&seq, &payload)
+		if err != nil && !store.IsNoRows(err) {
 			return v, err
 		}
+		var pl closedPayload
+		_ = json.Unmarshal([]byte(payload), &pl)
+		v.Entry = pl.Entry
 		closed, err := ticket.ChangedAt(ctx, q, ws, seq, w.ClosedAt)
 		if err != nil {
 			return v, err

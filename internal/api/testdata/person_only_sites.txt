@@ -137,7 +137,6 @@ core/coordinator.go Cmd.ForPeople KindHuman 1 closed
 # confirms pass for a coordinator with the guard's power.
 wait/add.go source.Moved CredWebSession 1 power:edge
 wait/add.go source.Moved KindHuman 1 power:edge
-wait/handlers.go closeHandler KindHuman 1 power:close_external
 workflow/evaluate.go Mover.passes KindHuman 1 power:pass_waits/pass_wip/pass_review
 # L2's: proposals and decisions, and a coordinator's needs.get rows.
 proposal/hook.go hook.Consume CredWebSession 2 power:proposals+closed
@@ -173,6 +172,7 @@ ticket/assigner.go mayEnter KindHuman 2 na+na
 ticket/assignrequest.go requestApply KindHuman 1 na
 ticket/transition.go moved KindHuman 1 na
 wait/handlers.go isParty KindHuman 1 na
+wait/handlers.go oneTarget.mayClose KindHuman 1 power:close_external
 
 # Helpers that take the caller as an Actor parameter: the caller's kind
 # or credential shapes a read, a word or an agent's own rule (na), keeps
