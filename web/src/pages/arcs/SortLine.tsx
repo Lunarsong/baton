@@ -92,7 +92,7 @@ export function SortLine({ ws, arc, children, groups, none, now, alone, classNam
   }, [standing])
   if (read.data === undefined) return null
   const on = new Set(groups.map((g) => g.item.id))
-  const line = sortLine({ ...at, children: children.map((c) => ({ key: c.key, onStep: !!c.fromItem && on.has(c.fromItem), changedAt: c.changedAt })), planner, now })
+  const line = sortLine({ ...at, children: children.map((c) => ({ key: c.key, onStep: !!c.fromItem && on.has(c.fromItem) })), planner, now })
   if (!line.said && !line.offer) return null
   const box = (
     <div className={alone ? `${s.box} ${s.alone}` : s.box} data-testid="arc-sort">

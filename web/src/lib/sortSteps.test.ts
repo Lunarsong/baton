@@ -45,8 +45,8 @@ const now = 1_800_000_000_000
 const MIN = 60_000
 const ask = (more: Partial<SortAsk> = {}): SortAsk => ({ id: 'e_1', to: 'plan-1', at: now - 10 * MIN, tickets: keys(8), steps: [id(0), id(1)], ...more })
 const answered = (more: Partial<NonNullable<SortAsk['answer']>> = {}): SortAsk => ask({ answer: { entry: 'e_2', by: 'plan-1', at: now - 4 * MIN, words: 'PA-7 and PA-9 fit no step: the terms page and order search are not in the plan.', ...more } })
-/** The project's tickets, those of off on no step, each last changed before the answer. */
-const kids = (off: string[], all = keys(8)) => all.map((key) => ({ key, onStep: !off.includes(key), changedAt: now - 5 * MIN }))
+/** The project's tickets, those of off on no step. */
+const kids = (off: string[], all = keys(8)) => all.map((key) => ({ key, onStep: !off.includes(key) }))
 const live = { handle: 'plan-1', live: true }
 const line = (o: Partial<Parameters<typeof sortLine>[0]>) => sortLine({ children: [], none: [], openSteps: [id(0), id(1)], ask: undefined, planner: live, now, ...o })
 const words = (s: { lead: string; rest: string } | undefined) => s && `${s.lead}${s.rest}`
@@ -79,23 +79,21 @@ describe('the line over the tickets on no step', () => {
     expect(words(line({ children: kids(['PA-5'], ['PA-5']), none: ['PA-5'], ask: ask({ tickets: ['PA-5'] }) }).said)).toBe('plan-1 was asked to put PA-5 on a step, 10 minutes ago.')
   })
 
-  it('says what the agent did, counted from where the tickets are, and its own words (ui_sort_count)', () => {
+  it('says how many are on steps, counted from where they are, then who answered and its words (ui_sort_count)', () => {
     const at = (off: string[], more = {}) => words(line({ children: kids(off), none: off, ask: answered(more) }).said)
-    expect(at(['PA-7', 'PA-9'])).toBe('plan-1 put 6 of 8 on steps, 4 minutes ago: “PA-7 and PA-9 fit no step: the terms page and order search are not in the plan.”')
-    expect(at([], { words: 'Each is on a step.' })).toBe('plan-1 put all 8 on steps, 4 minutes ago: “Each is on a step.”')
-    expect(at(keys(8), { words: 'None fits.' })).toBe('plan-1 put none of 8 on a step, 4 minutes ago: “None fits.”')
-    expect(words(line({ children: kids([], ['PA-5']), ask: { ...answered({ words: 'Done.' }), tickets: ['PA-5'] } }).said)).toBe('plan-1 put PA-5 on a step, 4 minutes ago: “Done.”')
-    expect(words(line({ children: kids(['PA-5'], ['PA-5']), none: ['PA-5'], ask: { ...answered({ words: 'It fits none.' }), tickets: ['PA-5'] } }).said)).toBe('plan-1 left PA-5 on no step, 4 minutes ago: “It fits none.”')
+    expect(at(['PA-7', 'PA-9'])).toBe('6 of 8 are on steps. plan-1 answered 4 minutes ago: “PA-7 and PA-9 fit no step: the terms page and order search are not in the plan.”')
+    expect(at([], { words: 'Each is on a step.' })).toBe('All 8 are on steps. plan-1 answered 4 minutes ago: “Each is on a step.”')
+    expect(at(keys(8), { words: 'None fits.' })).toBe('None of 8 is on a step. plan-1 answered 4 minutes ago: “None fits.”')
+    expect(words(line({ children: kids([], ['PA-5']), ask: { ...answered({ words: 'Done.' }), tickets: ['PA-5'] } }).said)).toBe('PA-5 is on a step. plan-1 answered 4 minutes ago: “Done.”')
+    expect(words(line({ children: kids(['PA-5'], ['PA-5']), none: ['PA-5'], ask: { ...answered({ words: 'It fits none.' }), tickets: ['PA-5'] } }).said)).toBe('PA-5 is on no step. plan-1 answered 4 minutes ago: “It fits none.”')
   })
 
   it('leaves a ticket that left the project out of both numbers, and one added since out of the count', () => {
-    const some = [...kids(['PA-7'], keys(6)), { key: 'PA-90', onStep: true, changedAt: now - 5 * MIN }]
-    expect(words(line({ children: some, none: ['PA-7'], ask: answered({ words: 'So.' }) }).said)).toBe('plan-1 put 5 of 6 on steps, 4 minutes ago: “So.”')
+    const some = [...kids(['PA-7'], keys(6)), { key: 'PA-90', onStep: true }]
+    expect(words(line({ children: some, none: ['PA-7'], ask: answered({ words: 'So.' }) }).said)).toBe('5 of 6 are on steps. plan-1 answered 4 minutes ago: “So.”')
   })
 
-  it('credits the agent with no ticket moved after its answer, nor with an answer another gave (ui_sort_count)', () => {
-    const moved = kids(['PA-9']).map((c) => (c.key === 'PA-7' ? { ...c, changedAt: now - MIN } : c))
-    expect(words(line({ children: moved, none: ['PA-9'], ask: answered({ words: 'PA-7 and PA-9 fit no step.' }) }).said)).toBe('7 of 8 are on steps. plan-1 answered 4 minutes ago: “PA-7 and PA-9 fit no step.”')
+  it('names whoever answered, and says when it was marked answered without an answer', () => {
     expect(words(line({ children: kids(['PA-9']), none: ['PA-9'], ask: answered({ by: 'lead', words: 'I moved them.' }) }).said)).toBe('7 of 8 are on steps. lead answered 4 minutes ago: “I moved them.”')
     expect(words(line({ children: kids(['PA-9']), none: ['PA-9'], ask: answered({ by: 'lead', words: undefined }) }).said)).toBe('7 of 8 are on steps. lead marked the question answered 4 minutes ago.')
     expect(words(line({ children: kids([]), ask: { ...answered({ words: 'Sorted.' }), tickets: [] } }).said)).toBe('plan-1 answered, 4 minutes ago: “Sorted.”')
@@ -109,7 +107,7 @@ describe('the line over the tickets on no step', () => {
     expect(offersAsk({ ...o, openSteps: [id(1)] })).toBe(false)
     expect(offersAsk({ ...o, none: ['PA-40'], ask: ask() })).toBe(false)
     const both = line({ children: kids(['PA-7']), none: ['PA-7', 'PA-40'], ask: answered() })
-    expect([words(both.said)?.slice(0, 11), both.offer?.lead]).toEqual(['plan-1 put ', '2 tickets are on no step.'])
+    expect([words(both.said)?.slice(0, 11), both.offer?.lead]).toEqual(['7 of 8 are ', '2 tickets are on no step.'])
   })
 
   it('stands alone for a day once each is on a step, then goes', () => {
@@ -122,10 +120,10 @@ describe('the line over the tickets on no step', () => {
 
   it('cuts a long answer and links the whole, markdown read as words', () => {
     const at = (w: string) => line({ children: kids(['PA-7']), none: ['PA-7'], ask: answered({ words: w }) }).said!
-    expect(at('**PA-7** fits none:\n\n- the terms page')).toMatchObject({ rest: ', 4 minutes ago: “PA-7 fits none: the terms page”', whole: undefined })
+    expect(at('**PA-7** fits none:\n\n- the terms page')).toMatchObject({ rest: ' plan-1 answered 4 minutes ago: “PA-7 fits none: the terms page”', whole: undefined })
     const long = at('word '.repeat(400))
     expect(long.whole).toBe('e_2')
-    expect(long.rest.length).toBeLessThan(ANSWER_CHARS + 30)
+    expect(long.rest.length).toBeLessThan(ANSWER_CHARS + 40)
     expect(long.rest.endsWith('…”')).toBe(true)
   })
 })

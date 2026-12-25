@@ -58,7 +58,7 @@ const reads = (end: string) => net.get.mock.calls.filter(([p]) => String(p).ends
 
 it('takes the open ask over an answered one, and passes over other questions and an ask withdrawn or closed', async () => {
   net.pages = [[row('e_other', 'open', { sort_steps: undefined }), row('e_gone', 'withdrawn'), row('e_shut', 'closed'), row('e_was', 'answered', { why: { by: 'e_answer', at: now } })]]
-  expect((await draw()).textContent).toBe('plan-1 left PA-5 on no step, 1 minute ago: “It fits none.”')
+  expect((await draw()).textContent).toBe('PA-5 is on no step. plan-1 answered 1 minute ago: “It fits none.”')
   done?.()
   clearCache()
   net.pages = [[row('e_was', 'answered', { why: { by: 'e_answer', at: now } }), row('e_open', 'open')]]

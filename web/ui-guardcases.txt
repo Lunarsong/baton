@@ -591,6 +591,5 @@ fail ui_step_move src/pages/ticket/FromPlan.test.tsx moving a ticket between its
 
 # BAT-182: a project's page asks the agent that wrote the plan to sort the tickets on no step, and says what it did.
 fail ui_sort_nobody src/lib/sortSteps.test.ts the line over the tickets on no step > never offers to ask nobody (ui_sort_nobody)
-fail ui_sort_count src/lib/sortSteps.test.ts the line over the tickets on no step > says what the agent did, counted from where the tickets are, and its own words (ui_sort_count)
-fail ui_sort_count src/lib/sortSteps.test.ts the line over the tickets on no step > credits the agent with no ticket moved after its answer, nor with an answer another gave (ui_sort_count)
+fail ui_sort_count src/lib/sortSteps.test.ts the line over the tickets on no step > says how many are on steps, counted from where they are, then who answered and its words (ui_sort_count)
 fail ui_sort_again src/lib/sortSteps.test.ts the line over the tickets on no step > offers the ask again only for a ticket or an open step the last did not name (ui_sort_again)

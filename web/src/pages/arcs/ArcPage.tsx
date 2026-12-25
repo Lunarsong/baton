@@ -71,7 +71,6 @@ export function useArcChildren(ws: string, key: string) {
         fromItem: typeof from === 'string' ? from : undefined,
         createdBy: g?.created_by ? actorShort(g.created_by) : undefined,
         createdAt: g?.created_at,
-        changedAt: g?.changed?.at,
         type: g?.type,
         tickets: states ? Object.values(states).reduce((n, x) => n + x, 0) : undefined,
         assignees: g?.assignees ?? undefined,

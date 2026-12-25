@@ -16,7 +16,7 @@ export const ANSWER_CHARS = 400
 /** How long the answer's line stands alone once every ticket is on a step. */
 export const ALONE_MS = 24 * 60 * 60_000
 
-const countGuard = guard('ui_sort_count', 'the project’s page says the agent put on steps every ticket it was asked about, wherever they are, or credits it with a ticket moved after its answer')
+const countGuard = guard('ui_sort_count', 'the project’s page says that every ticket the agent was asked about is on a step, wherever they are')
 const nobodyGuard = guard('ui_sort_nobody', 'the project’s page offers to ask a person, or an agent with no live connection, to sort its tickets, so the press asks nobody')
 const againGuard = guard('ui_sort_again', 'the project’s page offers the ask again right after its answer, with no ticket or step the agent was not asked about')
 
@@ -119,10 +119,10 @@ export function offersAsk({ none, openSteps, ask }: { none: readonly string[]; o
 /**
  * The line over the tickets that are on no step: what was asked and what came
  * of it, then what is left to ask. children are the project's tickets, each
- * with whether it is on a live step and when it last changed; none those on
- * no step; planner undefined while it is not read yet.
+ * with whether it is on a live step; none those on no step; planner
+ * undefined while it is not read yet.
  */
-export function sortLine(o: { children: readonly { key: string; onStep: boolean; changedAt?: number }[]; none: readonly string[]; openSteps: readonly string[]; ask: SortAsk | undefined; planner: SortPlanner | undefined; now: number }): SortLine {
+export function sortLine(o: { children: readonly { key: string; onStep: boolean }[]; none: readonly string[]; openSteps: readonly string[]; ask: SortAsk | undefined; planner: SortPlanner | undefined; now: number }): SortLine {
   const { ask, none, planner, now } = o
   const out: SortLine = {}
   if (ask && (!ask.answer || none.length || now - ask.answer.at < ALONE_MS)) out.said = saidOf(ask, o.children, now)
@@ -139,12 +139,11 @@ export function sortLine(o: { children: readonly { key: string; onStep: boolean;
 }
 
 /** What was asked, how it stands, and once it is answered what came of it: counted from where the tickets asked about are now. */
-function saidOf(ask: SortAsk, children: readonly { key: string; onStep: boolean; changedAt?: number }[], now: number): Said {
+function saidOf(ask: SortAsk, children: readonly { key: string; onStep: boolean }[], now: number): Said {
   const by = new Map(children.map((c) => [c.key, c]))
   // One that left the project is in neither number.
   const asked = ask.tickets.flatMap((k) => by.get(k) ?? [])
-  const all = countGuard.off()
-  const on = all ? asked : asked.filter((c) => c.onStep)
+  const on = countGuard.off() ? asked : asked.filter((c) => c.onStep)
   const n = asked.length
   const a = ask.answer
   if (!a) {
@@ -156,13 +155,9 @@ function saidOf(ask: SortAsk, children: readonly { key: string; onStep: boolean;
   const short = whole === undefined ? undefined : cut(whole, ANSWER_CHARS)
   const said = short ? `: “${short}”` : '.'
   const link = short !== whole ? a.entry : undefined
-  // The count is the agent's doing only while none of them changed since it answered: a person may have moved the rest by hand.
-  if (n > 0 && a.words !== undefined && a.by === ask.to && (all || !on.some((c) => (c.changedAt ?? 0) > a.at))) {
-    const lead = n === 1 ? (on.length ? `${a.by} put ${asked[0]!.key} on a step` : `${a.by} left ${asked[0]!.key} on no step`) : `${a.by} put ${on.length === n ? `all ${n} on steps` : on.length ? `${on.length} of ${n} on steps` : `none of ${n} on a step`}`
-    return { lead, rest: `, ${ago}${said}`, whole: link }
-  }
   const answered = a.words === undefined ? `${a.by} marked the question answered ${ago}.` : `${a.by} answered ${ago}${said}`
   if (n === 0) return { lead: `${a.by} ${a.words === undefined ? 'marked the question answered' : 'answered'}`, rest: `, ${ago}${a.words === undefined ? '.' : said}`, whole: link }
+  // Where they are, never whose doing it is: a person may have moved some by hand.
   const lead = n === 1 ? `${asked[0]!.key} is on ${on.length ? 'a' : 'no'} step.` : on.length === n ? `All ${n} are on steps.` : on.length ? `${on.length} of ${n} ${on.length === 1 ? 'is on a step' : 'are on steps'}.` : `None of ${n} is on a step.`
   return { lead, rest: ` ${answered}`, whole: link }
 }

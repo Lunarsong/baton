@@ -180,14 +180,14 @@ test('one press asks the planner, who sorts the tickets from the ask alone, and 
     const words = `${w.loose[2]} and ${w.loose[4]} fit no step: the terms page and order search are not in the plan.`
     await agent.ok(answer.replace('"body":""', `"body":"${words}"`))
 
-    // Without a reload: what plan-1 did, its own words, and the two that are left, with nothing to press.
-    await expect(page.getByTestId('arc-sort-said')).toHaveText(`plan-1 put 6 of 8 on steps, just now: “${words}”`)
+    // Without a reload: where the eight are, plan-1's own words, and the two that are left, with nothing to press.
+    await expect(page.getByTestId('arc-sort-said')).toHaveText(`6 of 8 are on steps. plan-1 answered just now: “${words}”`)
     await expect(line(page).getByRole('button')).toHaveCount(0)
     await expect(page.getByTestId('arc-added').locator('h3')).toContainText('2')
     expect(await agent.ok('baton needs')).not.toContain('that are on no step')
     await shoot(page, lead, 'answered')
 
-    // A person moves one of the two: the count is no longer plan-1's doing alone, and is not said to be.
+    // A person moves one of the two: the count is of where they are now.
     const items = want(await lead.web.call('GET', `/v1/tickets/${w.arc}/items?state=all&limit=50`), 200, 'item.list').items
     const place = async (k: string) => {
       const version = want(await lead.web.call('GET', `/v1/tickets/${k}`), 200, 'ticket.get').ticket.version
@@ -245,7 +245,7 @@ test('the longest step words and a long answer stay in the page', async ({ leadP
   const [ask] = await w.asks()
   const words = `**${w.loose.join(', ')}** fit no step.\n\n- ${long('The bank card is refunded by the bank’s own page')}\n- https://shop.example.com/${'a'.repeat(120)}\n- ${long('The visits are counted elsewhere, by the page that lists them')}`
   want(await w.planner.session.call('POST', `/v1/tickets/${w.arc}/entries`, { type: 'answer', body: words, fields: { target: ask.id }, idempotency_key: key('answer') }), 201, 'the answer')
-  await expect(page.getByTestId('arc-sort-said')).toContainText('plan-1 put none of 3 on a step')
+  await expect(page.getByTestId('arc-sort-said')).toContainText('None of 3 is on a step. plan-1 answered')
   await shoot(page, lead, 'long')
   await line(page).getByRole('link', { name: 'Read the whole answer' }).click()
   await expect(page.getByText('The visits are counted elsewhere').first()).toBeVisible()
