@@ -18,8 +18,8 @@ import (
 // say the same of a quiet ticket: since when, who was on it, whether its
 // claim ran out or ended with its session, when its hours end, and what
 // happens then: the state it goes back to, or who is asked to look at it.
-// Nobody is asked of a person's own ticket, nor of one stopped for no
-// change, whose stop is in Check already. A held ticket and one past its
+// Nobody is asked of a person's own ticket, of one that someone moved
+// since, nor of one stopped for no change, whose stop is in Check already. A held ticket and one past its
 // hours say none of it. Guards quiet_asks and claim_flag_quiet.
 func TestQuietView(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
@@ -53,6 +53,19 @@ func TestQuietView(t *testing.T) {
 		take(a, goes, nil).WantSuccess(t)
 		says("taken again", goes, nil)
 
+		// Someone moved it since: it is theirs, so it stays, and nobody is
+		// asked to look at it.
+		moved := working(t, w, a, 6)
+		tick(16 * time.Minute)
+		_, card := quietCard(t, w, moved)
+		move(t, lead, moved, card.Version, "ready")
+		move(t, lead, moved, card.Version+1, "in-progress")
+		at := w.Clock.NowMs()
+		if card.Quiet == nil || card.Quiet.BackTo != "ready" {
+			t.Errorf("run out, before the move: %+v", card.Quiet)
+		}
+		says("moved since", moved, &api.QuietTicket{Since: at, Until: at + hours, Actor: "impl-1"})
+
 		noWayBack(t, w)
 		ended, own, stopped := working(t, w, a, 2), newTicket(t, w, 3), newTicket(t, w, 4)
 		end = w.Clock.NowMs()
@@ -84,7 +97,7 @@ func TestQuietView(t *testing.T) {
 			renew(t, a, body{"tickets": []string{stopped}, "progress": body{"note": fmt.Sprintf("Hour %d.", i+1)}})
 		}
 		tick(2 * time.Hour)
-		_, card := quietCard(t, w, stopped)
+		_, card = quietCard(t, w, stopped)
 		if q := card.Quiet; q == nil || q.Asks != "" || q.BackTo != "" || q.Actor != "impl-1" {
 			t.Errorf("stopped for no change: the card says %+v, want impl-1's, with nobody asked", q)
 		}
@@ -145,5 +158,7 @@ func TestStrandedOld(t *testing.T) {
 		w.Clock.Advance(time.Minute)
 		same(t, "after a day", strandedRows(t, w), []string{ended})
 		stranded("after a day", fresh, " UTC, stays in in-progress")
+		w.Clock.Advance(24 * time.Hour)
+		same(t, "after two", strandedRows(t, w), []string{ended})
 	})
 }

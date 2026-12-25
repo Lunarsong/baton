@@ -44,7 +44,7 @@ test('@desktop a quiet ticket on the board, in the panel and on its page, as it 
   test.setTimeout(300_000)
   const impl = await agentOn(lead.web, 'PA', 'impl-1', 'box-b', 'implementer')
   const other = await agentOn(lead.web, 'PA', 'impl-2', 'box-c', 'implementer')
-  const [taken, asked, back] = [await holdFor60s(lead.web, impl, 'Move the old order history to the new store'), await holdFor60s(lead.web, impl, 'Show the refund on the receipt'), await holdFor60s(lead.web, impl, 'Let support void a gift card')]
+  const [taken, asked, back] = [await holdFor60s(lead.web, impl, 'Move the order history to the new store'), await holdFor60s(lead.web, impl, 'Show the refund on the receipt'), await holdFor60s(lead.web, impl, 'Let support void a gift card')]
   await page.goto('/w/PA/board')
   await boardReady(page)
   await expect(card(page, back).getByTestId('card-held')).toHaveText(/^held · /)
@@ -152,7 +152,7 @@ test('@phone a quiet ticket with long state names and the longest handle fits th
       else if (st.name === 'ready') st.label = ready
   })
   const impl = await agentOn(lead.web, 'PA', long, 'box-b', 'implementer')
-  const t = await holdFor60s(lead.web, impl, 'Move the old order history to the new store')
+  const t = await holdFor60s(lead.web, impl, 'Move the order history to the new store')
   const fits = async (testid: string) => {
     const b = (await page.getByTestId(testid).first().boundingBox())!
     expect(b.x, testid).toBeGreaterThanOrEqual(0)

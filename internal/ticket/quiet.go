@@ -37,7 +37,7 @@ var (
 	guardStrandedOld = guard.Declare("stranded_old",
 		"a person is asked at once to look at every ticket whose claim ran out and that stayed, though its quiet hours ended weeks ago, before the server knew them")
 	guardQuietAsks = guard.Declare("quiet_asks",
-		"a quiet ticket that stays says that a person is asked to look at it, though it is a person's own, was stopped for no change or was moved since, and nobody is")
+		"a quiet ticket that stays says that a person is asked to look at it, though it was stopped for no change or was moved since, and nobody is")
 )
 
 // Quiet is a ticket nobody has held since its last claim died.
@@ -138,7 +138,8 @@ func (q *Quiet) view(cfg *workflow.Config, now int64) (*api.QuietTicket, error) 
 		return nil, err
 	}
 	v := &api.QuietTicket{Since: q.Since, Until: due, BackTo: back, Actor: q.Handle, SessionEnded: !q.Lapsed}
-	if asks := !q.Human && (!q.Lapsed || q.EnteredAt <= q.Ended && q.stop != noChangeStop); back == "" && (asks || guardQuietAsks.Off()) {
+	// Nobody answers for a person's own claim.
+	if asks := !q.Lapsed || q.EnteredAt <= q.Ended && q.stop != noChangeStop; back == "" && (asks || guardQuietAsks.Off()) {
 		v.Asks = q.Answers
 	}
 	return v, nil
