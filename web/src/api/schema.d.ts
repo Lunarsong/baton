@@ -9634,7 +9634,7 @@ export interface components {
             related_open?: components["schemas"]["RelatedOpen"];
             /** @description For blocks and blocked-by: the ticket wait added */
             wait?: components["schemas"]["WaitAck"];
-            /** @description What was kept but is worth a look: ticket_without_step on fields.from_item, as ticket.create's, when an agent's child-of or parent-of leaves the child under an arc whose plan has open steps, on none of them; its ticket.update names the child and its new version */
+            /** @description What was kept but is worth a look: ticket_without_step on fields.from_item, as ticket.create's, when an agent's child-of or parent-of leaves the child under an arc whose plan has open steps, on none of them (one closed without being done is not warned); its ticket.update names the child and its new version, or, where the child's claim refuses the agent that call, says who can make it */
             warnings?: components["schemas"]["Violation"][] | null;
         };
         LinkBrief: {

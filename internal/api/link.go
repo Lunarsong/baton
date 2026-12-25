@@ -99,7 +99,7 @@ type LinkAddOut struct {
 	// tickets the work may also resolve (find-step plan, section 6).
 	RelatedOpen *RelatedOpen `json:"related_open,omitempty" doc:"For an external link of url_kind pull_request or commit: open tickets this work may also resolve, at most 3 and a count"`
 	// Warnings never refuse: the parent is set.
-	Warnings []problem.Violation `json:"warnings,omitempty" doc:"What was kept but is worth a look: ticket_without_step on fields.from_item, as ticket.create's, when an agent's child-of or parent-of leaves the child under an arc whose plan has open steps, on none of them; its ticket.update names the child and its new version"`
+	Warnings []problem.Violation `json:"warnings,omitempty" doc:"What was kept but is worth a look: ticket_without_step on fields.from_item, as ticket.create's, when an agent's child-of or parent-of leaves the child under an arc whose plan has open steps, on none of them (one closed without being done is not warned); its ticket.update names the child and its new version, or, where the child's claim refuses the agent that call, says who can make it"`
 }
 
 // link.remove

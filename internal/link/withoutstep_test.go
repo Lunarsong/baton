@@ -17,9 +17,12 @@ import (
 // parent-of that leaves a ticket under an arc whose plan has open steps, on
 // none of them, replies with ticket.create's warning, for the child at its
 // new version, and the ticket.update it gives works as sent. A child that
-// names a live step of the plan, or goes under a ticket that does, a
-// person's link, a smaller arc, the parent already set and a link of
-// another kind reply without the member warnings.
+// names a live step of the plan, or goes under a ticket that does, one
+// closed without being done, a person's link, a smaller arc with a plan of
+// its own, the parent already set and a link of another kind reply without
+// the member warnings. For a child the agent may not write, as another
+// session holds it, or it is active and nobody does, the warning says who
+// can make the call: the agent's is refused, the holder's works.
 func TestLinkWithoutStep(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := newWorld(t, engine)
@@ -47,7 +50,18 @@ func TestLinkWithoutStep(t *testing.T) {
 		moved := w.ticket(w.lead, body{"parent": other, "fields": body{"from_item": otherStep}})
 		same := loose()
 		w.link(w.lead, same, body{"kind": "child-of", "target": arc})
-		effort := w.ticket(w.lead, body{"type": "arc", "title": "Gift card emails"})
+		effort, _ := planned("Gift card emails", "A shopper gets the card by email")
+		dup := loose()
+		w.move(w.lead, dup, "wont-fix", nil)
+		ready := func() string {
+			key := loose()
+			w.move(w.lead, key, "ready", nil)
+			return key
+		}
+		held, active, mine := ready(), ready(), ready()
+		w.rev.Call("claim.take", apitest.P{"key": held}, body{}).WantSuccess(t)
+		w.move(w.lead, active, "in-progress", nil)
+		w.impl.Call("claim.take", apitest.P{"key": mine}, body{}).WantSuccess(t)
 
 		for _, c := range []struct {
 			what              string
@@ -64,6 +78,10 @@ func TestLinkWithoutStep(t *testing.T) {
 			{"child-of the parent it has", w.impl, same, "child-of", arc, ""},
 			{"a person's child-of", w.pat, loose(), "child-of", arc, ""},
 			{"a smaller arc", w.impl, effort, "child-of", arc, ""},
+			{"one closed without being done", w.impl, dup, "child-of", arc, ""},
+			{"one the agent holds", w.impl, mine, "child-of", arc, "key"},
+			{"one another session holds", w.impl, held, "child-of", arc, "key"},
+			{"an active one nobody holds", w.impl, active, "child-of", arc, "key"},
 			{"relates-to", w.impl, loose(), "relates-to", arc, ""},
 		} {
 			r := w.addLink(c.as, c.key, body{"kind": c.kind, "target": c.target}).WantSuccess(t)
@@ -80,14 +98,28 @@ func TestLinkWithoutStep(t *testing.T) {
 				child = c.target
 			}
 			version := w.ticketVersion(child)
-			want := fmt.Sprintf("%s is on no step of %s's plan, so the plan does not show this work. Its one open step is step 1 “A shopper pays with a gift card” (%s). If it is work on that step, put it there with ticket.update (PATCH /v1/tickets/%s): expected_version %d and fields.from_item the step's id. If it does not fit, leave it.",
-				child, arc, step, child, version)
+			put := fmt.Sprintf("put it there with ticket.update (PATCH /v1/tickets/%s): expected_version %d and", child, version)
+			if child == held || child == active {
+				put = fmt.Sprintf("its holder, %s's or the step's owner can put it there with ticket.update (PATCH /v1/tickets/%s):", arc, child)
+			}
+			want := fmt.Sprintf("%s is on no step of %s's plan, so the plan does not show this work. Its one open step is step 1 “A shopper pays with a gift card” (%s). If it is work on that step, %s fields.from_item the step's id. If it does not fit, leave it.",
+				child, arc, step, put)
 			if len(out.Warnings) != 1 || out.Warnings[0].Code != "ticket_without_step" || out.Warnings[0].Field != "fields.from_item" || out.Warnings[0].Detail != want {
 				t.Errorf("%s: warnings %+v; want ticket_without_step on fields.from_item, %q", c.what, out.Warnings, want)
 				continue
 			}
-			// The call as the warning gives it, by the agent it warned.
-			c.as.Call("ticket.update", apitest.P{"key": child}, body{"expected_version": version, "fields": body{"from_item": step}}).WantStatus(t, http.StatusOK)
+			// The call as the warning gives it, by the agent it warned or,
+			// where it names others, by the holder.
+			as, b := c.as, body{"expected_version": version, "fields": body{"from_item": step}}
+			if child == held || child == active {
+				as.Call("ticket.update", apitest.P{"key": child}, b).WantStatus(t, http.StatusConflict)
+				as = w.rev
+			}
+			if child == active {
+				as.Call("claim.take", apitest.P{"key": child}, body{}).WantSuccess(t)
+				b["expected_version"] = w.ticketVersion(child)
+			}
+			as.Call("ticket.update", apitest.P{"key": child}, b).WantStatus(t, http.StatusOK)
 		}
 	})
 }

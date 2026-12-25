@@ -275,16 +275,17 @@ func PlanWarnings(ctx context.Context, q store.Queryer, ws int64, wsKey string, 
 }
 
 // WithoutStep is withoutStep for a command that has put child, now at
-// version, under a parent: link.add's child-of and parent-of.
+// version, under a parent: link.add's child-of and parent-of. A child
+// closed without being done, as a duplicate is, is no work for a step.
 func WithoutStep(c *core.Cmd, child *Ref, version int64) ([]problem.Violation, error) {
-	if c.Actor.Kind != core.KindAgent {
+	if c.Actor.Kind != core.KindAgent || child.Category == workflow.CategoryClosed {
 		return nil, nil
 	}
 	sp, err := loadSpace(c.Ctx, c.Q, c.WS)
 	if err != nil {
 		return nil, err
 	}
-	return withoutStep(c, &sp.Config, child, version)
+	return withoutStep(c, &sp.Config, child, version, true)
 }
 
 // withoutStep warns an agent that ticket t, at version and as it is
@@ -295,10 +296,11 @@ func WithoutStep(c *core.Cmd, child *Ref, version int64) ([]problem.Violation, e
 // the arc, names a live step of the plan in fields.from_item, as the plan
 // then shows the work. The warning names the open steps, stepsNamedMost
 // and a count, each by its place as the arc page numbers it (rowArcs), its
-// words and its id, and the call that puts t on one. The read is one
-// statement, however far above the arc is; UNION takes a ticket once, so a
-// damaged link that cycles ends it.
-func withoutStep(c *core.Cmd, cfg *workflow.Config, t *Ref, version int64) ([]problem.Violation, error) {
+// words and its id, and the call that puts t on one. Where t was linked
+// and its lease refuses the agent that call, it says who can make it, as
+// stepLease judges. The read is one statement, however far above the arc
+// is; UNION takes a ticket once, so a damaged link that cycles ends it.
+func withoutStep(c *core.Cmd, cfg *workflow.Config, t *Ref, version int64, linked bool) ([]problem.Violation, error) {
 	arcType := cfg.ArcType()
 	if c.Actor.Kind != core.KindAgent || t.Type == arcType || guardWithoutStep.Off() {
 		return nil, nil
@@ -318,9 +320,17 @@ func withoutStep(c *core.Cmd, cfg *workflow.Config, t *Ref, version int64) ([]pr
 	if more := len(p.open) - len(named); more > 0 {
 		named = append(named, fmt.Sprintf("%d more, which item.list (GET /v1/tickets/%s/items) lists", more, p.arc))
 	}
+	put := fmt.Sprintf("put it there with ticket.update (PATCH /v1/tickets/%s): expected_version %d and", t.Key, version)
+	if linked {
+		if err := requireRef(c, t, WriteFields); problem.As(err) != nil {
+			put = fmt.Sprintf("its holder, %s's or the step's owner can put it there with ticket.update (PATCH /v1/tickets/%s):", p.arc, t.Key)
+		} else if err != nil {
+			return nil, err
+		}
+	}
 	out := []problem.Violation{{Code: WarnTicketWithoutStep, Field: "fields." + FieldFromItem,
-		Detail: fmt.Sprintf("%s is on no step of %s's plan, so the plan does not show this work. %s%s. If it is work on %s, put it there with ticket.update (PATCH /v1/tickets/%s): expected_version %d and fields.from_item the step's id. %s",
-			t.Key, p.arc, steps, core.AndList(named), fits, t.Key, version, leave)}}
+		Detail: fmt.Sprintf("%s is on no step of %s's plan, so the plan does not show this work. %s%s. If it is work on %s, %s fields.from_item the step's id. %s",
+			t.Key, p.arc, steps, core.AndList(named), fits, put, leave)}}
 	return out, AgentWarned(c, out, "ticket", t.ID, t.ID)
 }
 
@@ -346,12 +356,12 @@ func (p abovePlan) on() bool {
 // the arc's live steps, in the order the arc page numbers them.
 func planAbove(c *core.Cmd, arcType, id string) (abovePlan, error) {
 	p := abovePlan{live: map[string]bool{}}
-	rows, err := c.Q.QueryContext(c.Ctx, `WITH RECURSIVE up (id, number, type, state, parent_id, fields) AS (
+	rows, err := c.Q.QueryContext(c.Ctx, `WITH RECURSIVE up (above, number, type, state, parent_id, fields) AS (
 			SELECT id, number, type, state, parent_id, fields FROM ticket WHERE workspace_id = ? AND id = ?
 			UNION SELECT t.id, t.number, t.type, t.state, t.parent_id, t.fields FROM up JOIN ticket t ON t.workspace_id = ? AND t.id = up.parent_id WHERE up.type <> ?)
 		SELECT up.number, up.state, CASE WHEN up.type = ? THEN '' ELSE up.fields END, COALESCE(i.id, ''), COALESCE(i.text, ''), COALESCE(i.state, '')
-		FROM up LEFT JOIN item i ON up.type = ? AND i.workspace_id = ? AND i.ticket_id = up.id AND i.state <> 'dropped'
-		ORDER BY i.position, i.touched_seq DESC, i.id`,
+		FROM up LEFT JOIN item i ON up.type = ? AND i.workspace_id = ? AND i.ticket_id = up.above AND i.state <> 'dropped'
+		ORDER BY `+stepOrder,
 		c.WS, id, c.WS, arcType, arcType, arcType, c.WS)
 	if err != nil {
 		return p, err

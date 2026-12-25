@@ -43,6 +43,7 @@ func TestTicketWithoutStep(t *testing.T) {
 		} {
 			open = append(open, w.planItem(arc, text, ""))
 		}
+		found := w.create(w.lead, apitest.PA, body{"title": "Card number search", "parent": arc, "fields": body{"from_item": done}})
 		w.setStep(arc, done, "done")
 		posted := w.create(w.lead, apitest.PA, body{"title": "Card in an envelope", "parent": arc, "fields": body{"from_item": gone}})
 		w.setStep(arc, gone, "dropped")
@@ -131,6 +132,7 @@ func TestTicketWithoutStep(t *testing.T) {
 				strings.Join(widest[:5], ", ") + " and 1 more, which item.list (GET /v1/tickets/" + wide + "/items) lists", "one of them", "If no step fits, leave it."}},
 			{"an agent's made from a step", impl, body{"parent": arc, "fields": body{"from_item": open[1]}}, "", nil},
 			{"an agent's under a ticket on a step", impl, body{"parent": task}, "", nil},
+			{"an agent's under a ticket on a done step", impl, body{"parent": found}, "", nil},
 			{"an agent's two below a ticket on a step", impl, body{"parent": below}, "", nil},
 			{"a person's", w.lead, body{"parent": arc}, "", nil},
 			{"an agent's smaller arc", impl, body{"parent": arc, "type": "arc"}, "", nil},

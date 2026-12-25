@@ -106,7 +106,7 @@ describe('AgentChecksPanel', () => {
       'Asks outside Answer and Decide',
       'Decisions without pictures',
       'Answers sent as notes',
-      'Steps and plans as tasks',
+      'Plans as tasks, tickets on no step',
       'Other trackers’ issues',
       'Near-duplicates',
     ])

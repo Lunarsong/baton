@@ -254,10 +254,10 @@ function CheckCount({ label, count, places, place = checkPlace }: { label: strin
  * warnings first, with its asks left in a note, a hand-off or a summary,
  * its decisions sent without their pictures, its notes left where a
  * person's question is open, its arc steps and plans written as tasks and
- * its steps and titles naming another tracker's issue (R408), and its
- * near-duplicate tickets, warned and refused (R414; agent_check.counts);
- * each count links to its
- * newest places, and the agents left out of the reply are counted below.
+ * its tickets on no step of their arc's plan, its steps and titles naming
+ * another tracker's issue (R408), and its near-duplicate tickets, warned
+ * and refused (R414; agent_check.counts); each count links to its newest
+ * places, and the agents left out of the reply are counted below.
  */
 export function AgentChecksPanel({ ws }: { ws: string }) {
   const q = useApi(ws ? `agent_check.counts:${ws}` : null, () => call(() => api.GET('/v1/workspaces/{ws}/lint/agent-checks', { params: { path: { ws } } })))
@@ -270,7 +270,7 @@ export function AgentChecksPanel({ ws }: { ws: string }) {
         <div className={s.body}>
           <EmptyState title="No agent was warned in the last 7 days.">
             An agent that asks a person in a note, a hand-off or a summary, sends a decision without its pictures, leaves a note where a person’s question is open, writes a project’s step or plan
-            as tasks, names another tracker’s issue in a step or a title, or files a ticket like one already open, is warned with the fix, and counted here.
+            as tasks, leaves a ticket on no step of its project’s plan, names another tracker’s issue in a step or a title, or files a ticket like one already open, is warned with the fix, and counted here.
           </EmptyState>
         </div>
       ) : (
@@ -282,7 +282,7 @@ export function AgentChecksPanel({ ws }: { ws: string }) {
                 <th scope="col">Asks outside Answer and Decide</th>
                 <th scope="col">Decisions without pictures</th>
                 <th scope="col">Answers sent as notes</th>
-                <th scope="col">Steps and plans as tasks</th>
+                <th scope="col">Plans as tasks, tickets on no step</th>
                 <th scope="col">Other trackers’ issues</th>
                 <th scope="col">Near-duplicates</th>
               </tr>
@@ -297,7 +297,7 @@ export function AgentChecksPanel({ ws }: { ws: string }) {
                   <CheckCount label="Asks" count={a.asks} places={(a.places ?? []).filter((p) => p.code === 'ask_as_question' || p.code === 'choices_as_question').slice(0, 10)} />
                   <CheckCount label="Pictures" count={a.pictures} places={(a.places ?? []).filter((p) => p.code === 'pictures_not_in_decision')} />
                   <CheckCount label="Answers" count={a.answers} places={(a.places ?? []).filter((p) => p.code === 'answer_as_note')} />
-                  {/* Five codes of up to ten places each: the newest ten, as each other count shows. */}
+                  {/* Six codes of up to ten places each: the newest ten, as each other count shows. */}
                   <CheckCount label="Plans" place={planPlace} count={a.plans} places={(a.places ?? []).filter((p) => planCodes.includes(p.code)).slice(0, 10)} />
                   <CheckCount label="Trackers" count={a.trackers} places={(a.places ?? []).filter((p) => p.code === 'outside_tracker')} />
                   <CheckCount label="Near-duplicates" count={a.duplicates} places={(a.places ?? []).filter((p) => p.code === POSSIBLE_DUPLICATE)} place={duplicatePlace} />
