@@ -10,6 +10,7 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { agentOn } from './support/api'
 import { expect, test } from './support/fixtures'
+import { rewrite } from './support/rewrite'
 import { LOOKS, lookName, setLook } from './support/ticket'
 
 const out = process.env.BATON_SCREENS
@@ -47,16 +48,16 @@ test('a session that stops listening reads not listening, and its person is told
   await shot('244-team-listening')
 
   // The lapse, as the sweep tells the responsible person: one new bell row, linking to Team.
-  await page.route('**/v1/notifications', async (route) => {
-    const real = await (await route.fetch()).json()
-    const at = Date.now() - 60_000
-    real.notifications = [
-      { id: `lapse:${impl.sessionId}`, kind: 'agent_not_listening', actor: 'impl-1', at, new: true, text: "impl-1's session on box-a has not listened for Baton's events since 14:02: start baton wait again" },
-      ...real.notifications,
-    ]
-    real.new = (real.new ?? 0) + 1
-    await route.fulfill({ json: real })
-  })
+  await page.route('**/v1/notifications', (route) =>
+    rewrite(route, (real) => {
+      const at = Date.now() - 60_000
+      real.notifications = [
+        { id: `lapse:${impl.sessionId}`, kind: 'agent_not_listening', actor: 'impl-1', at, new: true, text: "impl-1's session on box-a has not listened for Baton's events since 14:02: start baton wait again" },
+        ...real.notifications,
+      ]
+      real.new = (real.new ?? 0) + 1
+    }),
+  )
   await page.goto('/')
   await page.getByTestId('bell').click()
   const lapse = page.getByTestId('bell-row').filter({ hasText: 'impl-1' })
