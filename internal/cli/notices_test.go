@@ -290,12 +290,12 @@ func TestHookNoticesOutliveAFailedHook(t *testing.T) {
 }
 
 // TestHooksAtOnceShareNotices: hooks of parallel tool calls show each kept
-// notice once between them, and lose none.
+// notice once between them, at most twenty each, and lose none.
 func TestHooksAtOnceShareNotices(t *testing.T) {
 	f := newFake(t)
 	cfg := enrolledConfig(t, f.URL)
 	mustRun(t, "--config-dir", cfg, "session", "start", "--role", "PA=implementer")
-	const hooks, notices = 8, 40
+	const hooks, notices, most = 8, 60, 20
 	if err := os.MkdirAll(filepath.Join(cfg, "inbox"), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -316,7 +316,11 @@ func TestHooksAtOnceShareNotices(t *testing.T) {
 	}
 	var all strings.Builder
 	for range hooks {
-		all.WriteString(<-got)
+		one := <-got
+		if n := strings.Count(one, "taken over."); n > most {
+			t.Errorf("one hook shows %d notices; want at most %d", n, most)
+		}
+		all.WriteString(one)
 	}
 	for n := range notices {
 		if text := fmt.Sprintf("PA-%d taken over.", 100+n); strings.Count(all.String(), text) != 1 {

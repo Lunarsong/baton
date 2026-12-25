@@ -210,13 +210,16 @@ func (f hookNotices) take(now time.Time) (texts []string, printed func() error, 
 		return nil, nil, err
 	}
 	return out, func() error {
+		// Recorded first: a file left by a hook killed between the two is
+		// then taken as shown already.
+		err := writeFileAtomic(f.shown, jsonBytes(shown))
 		remove()
-		return writeFileAtomic(f.shown, jsonBytes(shown))
+		return err
 	}, err
 }
 
 // claim takes the kept files nobody is printing, and reads the notices in
-// them.
+// them: as many as one hook shows of the inbox, and the next hook the rest.
 func (f hookNotices) claim(now time.Time) (files, texts []string, err error) {
 	entries, err := os.ReadDir(f.dir)
 	if errors.Is(err, os.ErrNotExist) {
@@ -228,16 +231,20 @@ func (f hookNotices) claim(now time.Time) (files, texts []string, err error) {
 		if !ok {
 			continue
 		}
+		if len(texts) >= hookMaxLines {
+			break
+		}
 		kept, _, taken := strings.Cut(kept, by)
 		if taken {
 			if fi, err := e.Info(); err != nil || now.Sub(fi.ModTime()) < hookPrints {
 				continue
 			}
 		}
-		mine := filepath.Join(f.dir, fmt.Sprintf("%s%s%s%d", f.due, kept, by, os.Getpid()))
-		b, rerr := []byte(nil), os.Rename(filepath.Join(f.dir, e.Name()), mine)
+		old, mine := filepath.Join(f.dir, e.Name()), filepath.Join(f.dir, fmt.Sprintf("%s%s%s%d", f.due, kept, by, os.Getpid()))
+		// Its time first: a hook that sees it taken then never sees it old.
+		_ = os.Chtimes(old, now, now)
+		b, rerr := []byte(nil), os.Rename(old, mine)
 		if rerr == nil {
-			_ = os.Chtimes(mine, now, now)
 			b, rerr = os.ReadFile(mine)
 		}
 		if errors.Is(rerr, os.ErrNotExist) {
