@@ -110,6 +110,34 @@ test('below 1,100 pixels the nav folds behind Menu, the Dashboard keeps its coun
   expect(await fill(page.getByTestId('phone-needs'))).toBe(await tokenColour(page, '--surface-2'))
 })
 
+// The bar of a narrow phone, or of a page zoomed to 400%: the switcher's
+// tile and arrow stay whole, and the Dashboard's word gives way to its mark
+// and count where there is no room for both, its name still said.
+test('on a phone 320 wide the switcher is whole and the Dashboard shows its mark and count; at 390 its word too', async ({ leadPage: page }) => {
+  const bar = page.getByRole('banner')
+  const dash = bar.getByRole('link', { name: /^Dashboard, / })
+  const word = dash.getByText('Dashboard', { exact: true })
+  const button = page.getByTestId('workspace-switcher-name').locator('xpath=ancestor::button')
+  const whole = () => button.evaluate((b) => b.scrollWidth <= b.clientWidth)
+  const apart = async () => {
+    const [a, b] = [await button.boundingBox(), await dash.boundingBox()]
+    return !!a && !!b && a.x + a.width <= b.x
+  }
+  for (const [width, key, worded] of [[320, 'PA', false], [390, 'PA', true], [360, 'SHOPS', false], [320, 'SHOPS', false], [390, 'SHOPS', true]] as const) {
+    await page.setViewportSize({ width, height: 700 })
+    await page.goto('/w/PA/board')
+    await boardReady(page)
+    // The key as the tile draws it: a longer one takes more of the bar.
+    await button.evaluate((b, k) => {
+      const tile = [...b.querySelectorAll('span')].find((x) => x.textContent === 'PA' && !x.children.length)!
+      if (k !== 'PA') tile.textContent = k
+    }, key)
+    await expect(word, `${width}, ${key}`).toBeVisible({ visible: worded })
+    expect([await whole(), await apart()], `${width}, ${key}: the switcher whole, and clear of the Dashboard`).toEqual([true, true])
+    await expect(dash.getByText(/^(\d+|–)$/)).toBeVisible()
+  }
+})
+
 test('board, then Decisions, then Team: the switcher reads All workspaces on Decisions and Team, and the nav keeps the board used last @desktop @webkit', async ({ leadPage: page }) => {
   const nav = page.getByRole('banner').getByRole('navigation', { name: 'Main' })
   const name = page.getByTestId('workspace-switcher-name')

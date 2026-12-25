@@ -450,6 +450,10 @@
   }
 }
 
+.bar[data-fit='short'] .needsWord {
+  display: none;
+}
+
 /* A phone: the bar's own gutters, and Menu's list spans the screen under
    the bar. */
 @media (max-width: 699px) {
@@ -476,8 +480,9 @@
     padding: 0;
   }
 
-  /* The Dashboard keeps its words whole beside a workspace's five-letter
-     key, and the switcher keeps its tile whole at 390. */
+  /* The Dashboard keeps its word beside a workspace's five-letter key at
+     390; where the word leaves the switcher's tile no room, it gives way
+     (AppBar.tsx's useFit). */
   .needsShort {
     gap: 6px;
     padding: 0 6px;
