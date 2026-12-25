@@ -165,6 +165,10 @@ func TestSortStepsOnce(t *testing.T) {
 		}
 		alice.Call("entry.set_state", apitest.P{"key": arc, "id": last.ID}, body{"expected_version": 1, "state": "withdrawn"}).WantStatus(t, http.StatusOK)
 		reopen().WantStatus(t, http.StatusOK)
+		// A page of those marked alone goes on only as one of them.
+		page := w.list(w.lead, arc, query("state", "all", "sort_steps", "true", "limit", "1"))
+		w.lead.CallQuery("entry.list", apitest.P{"key": arc}, query("state", "all", "limit", "1", "cursor", page.NextCursor), nil).
+			WantProblem(t, http.StatusBadRequest, problem.CodeValidationFailed)
 		w.Check(t)
 	})
 }
