@@ -131,7 +131,7 @@ function due(r: OwedRow, now: number): ReactNode {
   return null
 }
 
-/** The row's meta: what waiting costs, then where it stands, who and when. */
+/** The row's meta: what waiting costs, then where it stands, who and when; typed says its type and state lead it, so an approval's state is not said again. */
 function rowMeta(
   r: OwedRow,
   now: number,
@@ -142,6 +142,7 @@ function rowMeta(
   nameOf?: (ws: string) => string,
   stateName: (key: string) => string = (key) => key,
   review?: { ask?: string; also?: string },
+  typed = false,
 ): ReactNode[] {
   const late = due(r, now)
   // Whom a decision, approval or proposal is for (R406), after its time.
@@ -196,7 +197,7 @@ function rowMeta(
       return [
         late,
         forFact,
-        r.state ? `in ${stateName(r.state)}` : null,
+        r.state && !typed ? `in ${stateName(r.state)}` : null,
         waitedText(r.since, now),
         r.urgency && r.urgency !== 'normal' ? r.urgency : null,
         r.by ? (
@@ -326,7 +327,7 @@ export function OwedRowView({
           </Link>
         )}
         {/* Someone else's row says whom it is for by owed_by: its for is theirs (R406). */}
-        <Meta>{asked ? askedMeta(r, now, handle) : [type.meta, ...rowMeta(readOnly ? { ...r, for: undefined } : r, now, handle, kindOf, request, requestWhole, (ws) => membership(ws)?.name ?? ws, (st) => stateLabel(stateCfg, st), lines)]}</Meta>
+        <Meta>{asked ? askedMeta(r, now, handle) : [type.meta, ...rowMeta(readOnly ? { ...r, for: undefined } : r, now, handle, kindOf, request, requestWhole, (ws) => membership(ws)?.name ?? ws, (st) => stateLabel(stateCfg, st), lines, !!type.meta)]}</Meta>
         {type.below}
         {mayTake && (
           <p className={s.mayTake} data-testid="needs-may-take">

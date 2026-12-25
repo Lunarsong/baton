@@ -61,7 +61,8 @@ test('The Dashboard holds what waits on lead once, in sections, and the bar coun
   // Approve: the tickets, the request; a row says how long and who moved it there.
   const approve = section('approve')
   await expect(approve.locator(`[data-ticket="${world.approvals[0]}"]`)).toContainText('moved here by')
-  await expect(approve.locator(`[data-ticket="${world.approvals[0]}"]`)).toContainText('in Awaiting approval')
+  await expect(approve.locator(`[data-ticket="${world.approvals[0]}"]`).getByTestId('needs-row-type')).toHaveText(/^Task ·\s*Awaiting approval$/)
+  await expect(approve.locator(`[data-ticket="${world.approvals[0]}"]`)).not.toContainText('in Awaiting approval')
   await expect(approve.locator('[data-kind="enrolment_request"]')).toContainText('impl-4')
 
   // Unblock: lead's three items on one ticket are one row, with their boxes.
