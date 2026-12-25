@@ -221,3 +221,33 @@ func TestApprovedUnmovedWhose(t *testing.T) {
 		}
 	})
 }
+
+// TestApprovedUnmovedByItsMove (BAT-269; fake clock): a ticket is
+// approved_unmoved by the move that took it into its state, not by the state
+// alone: one moved there with no approval, or reopened into it, never is,
+// beside one approved into it.
+func TestApprovedUnmovedByItsMove(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		w.setConfig(apitest.PA, func(cfg map[string]any) {
+			wf := cfg["workflow"].(map[string]any)
+			wf["transitions"] = append(wf["transitions"].([]any), map[string]any{"from": []any{"in-progress"}, "to": "approved", "label": "no review needed"},
+				map[string]any{"from": []any{"done"}, "to": "approved", "label": "reopen", "guards": map[string]any{"human_only": true, "requires_reason": true}})
+		})
+		approved, skipped, reopened := w.ticket(w.lead, nil), w.ticket(w.lead, nil), w.ticket(w.lead, nil)
+		w.walk(approved, "approved")
+		w.walk(skipped, "in-progress")
+		w.move(w.impl, skipped, "approved", nil)
+		w.walk(reopened, "done")
+		w.move(w.lead, reopened, "approved", body{"reason": "The totals are wrong again"})
+		w.Advance(ticket.ApprovedUnmovedAfter + time.Minute)
+		if b := w.behindOf(approved); b == nil || !slices.Equal(b.Reasons, []string{api.BehindApproved}) {
+			t.Errorf("approved, it is flagged %+v; want approved_unmoved", b)
+		}
+		for what, key := range map[string]string{"moved there with no approval": skipped, "reopened": reopened} {
+			if b := w.behindOf(key); b != nil {
+				t.Errorf("%s, it is flagged %+v; want none", what, b)
+			}
+		}
+	})
+}

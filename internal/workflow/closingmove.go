@@ -1,5 +1,7 @@
 package workflow
 
+import "slices"
+
 // ClosingMove is the move that closes a ticket approved into state: the
 // first, in the config's order, out of it into a done state that needs
 // neither a person nor another's review. ok is false for a state that no
@@ -23,30 +25,26 @@ func (c *Config) ClosingMove(state string) (Transition, bool) {
 	return Transition{}, false
 }
 
-// approvedInto reports whether a move into state from one before it, in the
-// workflow's order, is an approval: only a person makes it, it needs
-// another's review, or it is the forward move out of a state that waits for
-// an approval (ForwardApproval), whoever may make it. A move back, as
-// Basic's reject into in-review, is none.
+// approvedInto reports whether some move into state is an approval.
 func (c *Config) approvedInto(state string) bool {
-	at := c.stateIndex(state)
-	for _, e := range c.Workflow.Transitions {
-		if e.To != state {
-			continue
-		}
-		for _, from := range e.From {
-			if i := c.stateIndex(from); i < 0 || i >= at {
-				continue
-			}
-			if e.Guards.HumanOnly || e.Guards.ReviewKind() != "" {
-				return true
-			}
-			if s, _ := c.StateByName(from); s.OpensApproval() {
-				if fwd, ok := c.ForwardApproval(from); ok && fwd.To == state {
-					return true
-				}
-			}
-		}
+	return slices.ContainsFunc(c.Workflow.States, func(s State) bool { return c.Approves(s.Name, state) })
+}
+
+// Approves reports whether the move from from into to, a later state in the
+// workflow's order, is an approval: it needs another's review, only a person
+// makes it out of a review state, or it is the forward move out of a state
+// that waits for an approval (ForwardApproval), whoever may make it. A move
+// back, as Basic's reject into in-review, is none, nor is a person's move
+// into review of work nobody has reviewed.
+func (c *Config) Approves(from, to string) bool {
+	s, ok := c.StateByName(from)
+	if !ok || c.stateIndex(from) >= c.stateIndex(to) {
+		return false
 	}
-	return false
+	if fwd, ok := c.ForwardApproval(from); ok && s.OpensApproval() && fwd.To == to {
+		return true
+	}
+	return slices.ContainsFunc(c.Workflow.Transitions, func(e Transition) bool {
+		return e.To == to && contains(e.From, from) && (e.Guards.ReviewKind() != "" || e.Guards.HumanOnly && s.Category == CategoryReview)
+	})
 }

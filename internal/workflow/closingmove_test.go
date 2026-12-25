@@ -61,6 +61,23 @@ func TestClosingMove(t *testing.T) {
 			edge(c, "in-review", "awaiting-approval").Guards.ReviewByOther = true
 			c.Workflow.Transitions = append(c.Workflow.Transitions, Transition{From: []string{"awaiting-approval"}, To: "done"})
 		}), map[string]string{"approved": "done"}},
+		{"a person moves work into in-review, which goes straight to done", config(func(c *Config) {
+			edge(c, "in-progress", "in-review").Guards.HumanOnly = true
+			c.Workflow.Transitions = append(c.Workflow.Transitions, Transition{From: []string{"in-review"}, To: "done"})
+		}), map[string]string{"approved": "done"}},
+		{"a review approves, with no state that awaits a person", config(func(c *Config) {
+			c.Workflow.Transitions = append(c.Workflow.Transitions, Transition{From: []string{"in-progress"}, To: "approved", Guards: Guards{ReviewByOther: true}})
+			edge(c, "awaiting-approval", "approved").To = "in-review"
+		}), map[string]string{"approved": "done"}},
+		{"two done states, the first a person's", config(func(c *Config) {
+			edge(c, "approved", "done").Guards.HumanOnly = true
+			c.Workflow.States = append(c.Workflow.States, State{Name: "shipped", Category: CategoryDone})
+			c.Workflow.Transitions = append(c.Workflow.Transitions, Transition{From: []string{"approved"}, To: "shipped"})
+		}), map[string]string{"approved": "shipped"}},
+		{"two done states, both open", config(func(c *Config) {
+			c.Workflow.States = append(c.Workflow.States, State{Name: "shipped", Category: CategoryDone})
+			c.Workflow.Transitions = append(c.Workflow.Transitions, Transition{From: []string{"approved"}, To: "shipped"})
+		}), map[string]string{"approved": "done"}},
 		{"an arc in Checking still awaits its approval", *arcs.ForType(arcs.ArcType()), nil},
 	} {
 		for _, s := range tc.cfg.Workflow.States {

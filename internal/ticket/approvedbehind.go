@@ -26,7 +26,8 @@ func closingStates(cfg *workflow.Config) []string {
 }
 
 // approvedUnmoved (BAT-269): a ticket was approved more than
-// ApprovedUnmovedAfter ago, an agent may close it (ClosingMove, in the
+// ApprovedUnmovedAfter ago, by the move that took it into its state
+// (Approves), an agent may close it (ClosingMove, in the
 // ticket's own workflow), and nothing stops the move: it waits on no person
 // (waitsOnPerson) and has no open wait or finding of the kinds and
 // severities the move names. Its change is the ticket's entry into the
@@ -57,8 +58,10 @@ func approvedUnmoved(ctx context.Context, q store.Queryer, ws int64, cfg *workfl
 	args = append(args, now-ApprovedUnmovedAfter.Milliseconds())
 	waits, more := waitsOnPersonIn(ws, "t.workspace_id", "t.id", true)
 	// The tickets first, each once, with its agent; then, beside each, its
-	// open waits' kinds and its open findings' fields, which the ticket's
-	// own move is judged by below. CROSS JOIN keeps that order on SQLite.
+	// move into the state, which must be an approval (a state may have other
+	// ways in), and its open waits' kinds and its open findings' fields,
+	// which the move that closes it is judged by below. CROSS JOIN keeps that
+	// order on SQLite.
 	rows, err := q.QueryContext(ctx, `WITH a AS MATERIALIZED (SELECT t.workspace_id AS ws, t.id AS id, t.type AS typ, t.state AS state,
 			t.state_entered_seq AS seq, t.state_entered_at AS entered,
 			COALESCE((SELECT c.actor_id FROM claim c JOIN actor h ON h.id = c.actor_id WHERE c.workspace_id = t.workspace_id AND c.ticket_id = t.id
@@ -66,10 +69,11 @@ func approvedUnmoved(ctx context.Context, q store.Queryer, ws int64, cfg *workfl
 				(SELECT s.actor_id FROM ticket_assignee s JOIN actor h ON h.id = s.actor_id WHERE s.workspace_id = t.workspace_id AND s.ticket_id = t.id
 				AND h.kind = 'agent' ORDER BY s.assigned_at, s.actor_id LIMIT 1), '') AS agent
 			FROM ticket t WHERE t.workspace_id = ? AND `+cond+` AND t.state_entered_at < ? AND NOT `+waits+`)
-		SELECT a.id, a.typ, a.state, a.seq, a.entered, a.agent, '', '' FROM a WHERE a.agent <> ''
-		UNION ALL SELECT a.id, a.typ, a.state, a.seq, a.entered, a.agent, w.kind, '' FROM a CROSS JOIN wait w
+		SELECT a.id, a.typ, a.state, a.seq, a.entered, a.agent, '', '', v.payload FROM a CROSS JOIN event v
+			WHERE v.workspace_id = a.ws AND v.seq = a.seq AND a.agent <> ''
+		UNION ALL SELECT a.id, a.typ, a.state, a.seq, a.entered, a.agent, w.kind, '', '' FROM a CROSS JOIN wait w
 			WHERE w.workspace_id = a.ws AND w.ticket_id = a.id AND w.state = 'open' AND a.agent <> ''
-		UNION ALL SELECT a.id, a.typ, a.state, a.seq, a.entered, a.agent, '', f.fields FROM a CROSS JOIN entry f
+		UNION ALL SELECT a.id, a.typ, a.state, a.seq, a.entered, a.agent, '', f.fields, '' FROM a CROSS JOIN entry f
 			WHERE f.workspace_id = a.ws AND f.ticket_id = a.id AND f.type = 'finding' AND f.state = 'open' AND a.agent <> ''`,
 		append(args, more...)...)
 	if err != nil {
@@ -78,15 +82,18 @@ func approvedUnmoved(ctx context.Context, q store.Queryer, ws int64, cfg *workfl
 	defer rows.Close()
 	marks, stopped := map[string]BehindMark{}, map[string]bool{}
 	for rows.Next() {
-		var id, typ, state, wait, finding string
+		var id, typ, state, wait, finding, entry string
 		var m BehindMark
-		if err := rows.Scan(&id, &typ, &state, &m.Seq, &m.At, &m.Actor, &wait, &finding); err != nil {
+		if err := rows.Scan(&id, &typ, &state, &m.Seq, &m.At, &m.Actor, &wait, &finding, &entry); err != nil {
 			return nil, err
 		}
-		marks[id] = m
 		of := cfg
 		if typ == cfg.ArcType() {
 			of = arcs
+		}
+		var move transitionedPayload
+		if entry != "" && json.Unmarshal([]byte(entry), &move) == nil && move.To == state && of.Approves(move.From, state) {
+			marks[id] = m
 		}
 		if e, ok := of.ClosingMove(state); !ok || stops(e.Guards, wait, finding) {
 			stopped[id] = true
