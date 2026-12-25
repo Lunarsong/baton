@@ -3,6 +3,7 @@ package needs_test
 import (
 	"context"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
@@ -202,6 +203,53 @@ func TestStaleRowFieldNamedClaim(t *testing.T) {
 		}
 		if len(rows) != 1 || rows[0].Ticket != key || rows[0].Actor != "impl-1" {
 			t.Fatalf("lead's stale rows: %+v, want one for %s, impl-1's", rows, key)
+		}
+	})
+}
+
+// TestStaleRowOfEachActiveState: a ticket left alone in any of its
+// workflow's active states makes one stale row, naming the first by handle
+// of its assignees whose agent the person still answers for; one in no
+// active state makes none.
+func TestStaleRowOfEachActiveState(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		w.Agent("docs-1", "box-d", "implementer")
+		w.Agent("able-1", "box-e", "implementer")
+		w.exec("UPDATE connection SET revoked_at = 1 WHERE agent_id = ?", w.ActorID("able-1"))
+		editConfig(t, w, func(cfg *workflow.Config) {
+			cfg.Workflow.States = append(cfg.Workflow.States, workflow.State{Name: "in-test", Category: workflow.CategoryActive})
+			cfg.Workflow.Transitions = append(cfg.Workflow.Transitions, workflow.Transition{From: []string{"in-progress"}, To: "in-test"},
+				workflow.Transition{From: []string{"in-test"}, To: "in-review"})
+		})
+		want := map[string]string{}
+		for _, state := range []string{"in-progress", "in-test", "in-review", "ready"} {
+			key := w.ticket(apitest.PA, "Left alone, "+state)
+			w.lead.Call("ticket.update", apitest.P{"key": key}, body{"expected_version": 1, "assignees": []string{"impl-1", "docs-1", "able-1"}}).WantSuccess(t)
+			w.exec("UPDATE ticket SET state = ? WHERE workspace_id = ? AND number = ?", state, w.WS(apitest.PA), numberOf(t, key))
+			if state == "in-progress" || state == "in-test" {
+				want[key] = "docs-1 " + state
+			}
+		}
+		w.Advance(25 * time.Hour)
+		got := map[string]string{}
+		check := func(group string) []api.CheckRow {
+			t.Helper()
+			q := url.Values{"section": {api.SectionCheck}}
+			if group != "" {
+				q.Set("group", group)
+			}
+			return section(t, needs(t, w.lead, q), api.SectionCheck).Checks
+		}
+		for _, r := range check("") {
+			if r.Source == api.CheckStale {
+				for _, m := range check(r.Group) {
+					got[m.Ticket] = m.Actor + " " + m.State
+				}
+			}
+		}
+		if !maps.Equal(got, want) {
+			t.Fatalf("lead's stale rows: %v, want %v", got, want)
 		}
 	})
 }

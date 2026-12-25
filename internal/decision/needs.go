@@ -2,7 +2,6 @@ package decision
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -378,8 +377,10 @@ func blocksLine(keys []string) string {
 type checkEvent struct {
 	seq, at          int64
 	typ, actor, data string
-	id               string
-	d                *row
+	// d is what a row says of its decision; options is its options as they
+	// are stored, read into d for a row that is shown.
+	d       *row
+	options string
 }
 
 // Check lists the person's Check and FYI rows here, from the workspaces
@@ -479,6 +480,9 @@ func Check(ctx context.Context, q store.Queryer, human string, workspaces []int6
 			if source == "" {
 				continue
 			}
+			if err := json.Unmarshal([]byte(e.options), &d.Options); err != nil {
+				return nil, fmt.Errorf("decision %s: options: %w", d.Key(), err)
+			}
 			r := api.CheckRow{ID: fmt.Sprintf("e%d.%d", ws, e.seq), At: e.at, Source: source, Workspace: d.WSKey, Object: d.Key(),
 				What: d.Question, Read: "decision.get"}
 			switch source {
@@ -496,12 +500,14 @@ func Check(ctx context.Context, q store.Queryer, human string, workspaces []int6
 }
 
 // checkEvents reads a workspace's decision events of the kinds Check and
-// FYI show, at or after since, each with its decision: one statement reads
-// the events and their decisions together, and an event whose decision is
-// gone is left out.
+// FYI show, at or after since, each with what a row says of its decision
+// and whose it is, never its context, evidence or search text: one
+// statement reads the events and their decisions together, and an event
+// whose decision is gone is left out.
 func checkEvents(ctx context.Context, q store.Queryer, ws, since int64) ([]checkEvent, error) {
 	// +e.seq keeps SQLite, which has no statistics, on event_type: ORDER BY e.seq would walk the workspace's every event by seq to skip a sort.
-	rows, err := q.QueryContext(ctx, `SELECT e.seq, e.at, e.type, e.actor, e.payload, e.object_id, `+rowColumns+` FROM event e
+	rows, err := q.QueryContext(ctx, `SELECT e.seq, e.at, e.type, e.actor, e.payload, w.key, d.number, d.question, d.options,
+		COALESCE(d.ratified_by, ''), d.raised_by, d.addressee, d.addressees FROM event e
 		JOIN decision d ON d.workspace_id = e.workspace_id AND d.id = e.object_id JOIN workspace w ON w.id = d.workspace_id
 		WHERE e.workspace_id = ? AND e.object_type = ? AND e.at >= ? AND e.type IN (?, ?, ?, ?, ?, ?) ORDER BY +e.seq`,
 		ws, ObjectType, since, EventDefaulted, EventAnswered, EventMoot, EventSuperseded, EventOverridden, EventStood)
@@ -510,34 +516,19 @@ func checkEvents(ctx context.Context, q store.Queryer, ws, since int64) ([]check
 	}
 	defer rows.Close()
 	var out []checkEvent
-	seen := map[string]*row{}
 	for rows.Next() {
-		var e checkEvent
-		d, err := scanRow(prefixed{rows, []any{&e.seq, &e.at, &e.typ, &e.actor, &e.data, &e.id}})
-		if err != nil {
+		var addrs string
+		e := checkEvent{d: &row{WS: ws}}
+		if err := rows.Scan(&e.seq, &e.at, &e.typ, &e.actor, &e.data, &e.d.WSKey, &e.d.Number, &e.d.Question, &e.options,
+			&e.d.RatifiedBy, &e.d.RaisedBy, &e.d.Addressee, &addrs); err != nil {
 			return nil, err
 		}
-		// Each decision is kept once, however many of its events there are.
-		if first, ok := seen[e.id]; ok {
-			d = first
-		} else {
-			seen[e.id] = d
+		if err := json.Unmarshal([]byte(addrs), &e.d.Addressees); err != nil {
+			return nil, fmt.Errorf("decision %s: addressees: %w", e.d.Key(), err)
 		}
-		e.d = d
 		out = append(out, e)
 	}
 	return out, rows.Err()
-}
-
-// prefixed scans a row's leading columns into pre and the rest into what
-// its caller asks for.
-type prefixed struct {
-	rows *sql.Rows
-	pre  []any
-}
-
-func (p prefixed) Scan(dest ...any) error {
-	return p.rows.Scan(append(append([]any{}, p.pre...), dest...)...)
 }
 
 var guardCheckAnswer = guard.Declare("check_answer",
