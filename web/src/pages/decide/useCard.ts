@@ -48,6 +48,9 @@ export function movedMark(d: DecisionView, k: Pick<KeptCard, 'version' | 'state'
   return d.state === k.state ? 'amended' : d.state === 'answered' ? 'answered' : 'closed'
 }
 
+/** Whether a word goes on where text a ends and text b begins. */
+const midWord = (a: string, b: string) => /[\p{L}\p{N}]$/u.test(a) && /^[\p{L}\p{N}]/u.test(b)
+
 /** Whether a draft has the words carried to its card, or none were; not where they are only part of a longer word, as "no" is of "now". */
 function sentWith(dr: CardDraft, comment: string): boolean {
   const words = comment.trim()
@@ -55,8 +58,11 @@ function sentWith(dr: CardDraft, comment: string): boolean {
   return !words || around.slice(1).some((after, i) => !/[\p{L}\p{N}]$/u.test(around[i]) && !/^[\p{L}\p{N}]/u.test(after))
 }
 
-/** A draft with the words carried to its card under its own, or in their place where they begin with them. */
-const joined = (dr: CardDraft, comment: string): CardDraft => ({ ...dr, comment: dr.comment && !comment.startsWith(dr.comment) ? `${dr.comment}\n\n${comment}` : comment })
+/** A draft with the words carried to its card under its own, or in their place where they go on from them, not where only a word does, as "Good" from "Go". */
+function joined(dr: CardDraft, comment: string): CardDraft {
+  const goesOn = comment.startsWith(dr.comment) && !midWord(dr.comment, comment.slice(dr.comment.length))
+  return { ...dr, comment: goesOn ? comment : `${dr.comment}\n\n${comment}` }
+}
 /** Whether an answer or a leaning of the decision counts still. */
 const counts = (key: string) => !!holdOf(answerId(key)) || !!holdOf(leaningId(key))
 /** Whether the card opens on a Send that counts still and has none of the words carried to it: they join its draft once it is undone. */

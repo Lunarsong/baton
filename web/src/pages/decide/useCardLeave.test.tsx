@@ -33,7 +33,7 @@ const decision = (key: string, version = 4, state = 'open') => ({ key, version, 
 let card: SingleCard | undefined
 const pass = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)))
 /** The decision's page, B picked with a comment on PA-D3 and Send pressed; show() goes to another decision, or to a page with none. */
-async function answered() {
+async function answered(comment = 'As we said.') {
   function Page({ d, comment, onSent }: { d: DecisionView; comment?: string; onSent?: (sent: string) => void }) {
     card = useSingleCard(d, 'answer', onSent && ((_, sent) => onSent(sent)), comment)
     return null
@@ -47,7 +47,7 @@ async function answered() {
     host.remove()
   }
   await show(decision('PA-D3'))
-  act(() => card!.setState({ draft: { ...card!.state.draft, mode: 'option', option: 'B', comment: 'As we said.' } }))
+  act(() => card!.setState({ draft: { ...card!.state.draft, mode: 'option', option: 'B', comment } }))
   act(() => card!.send())
   expect(card!.waiting).toBe(true)
   const q = (id: string) => host.querySelector<HTMLElement>(`[data-testid="${id}"]`)
@@ -209,4 +209,12 @@ it('words carried that go on from those the card has take their place, said once
   await undo()
   await show(decision('PA-D3'), 'As we said. And the card number stays hidden.')
   expect(card!.state.draft.comment).toBe('As we said. And the card number stays hidden.')
+})
+
+it('a comment the words carried begin with only by part of a word stays, above them', async () => {
+  const { show, undo } = await answered('Go')
+  await show()
+  await undo()
+  await show(decision('PA-D3'), 'Good, ship it.')
+  expect(card!.state.draft.comment).toBe('Go\n\nGood, ship it.')
 })

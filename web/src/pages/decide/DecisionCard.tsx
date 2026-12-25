@@ -571,8 +571,9 @@ export function DecisionCard(p: DecisionCardProps) {
       {!p.weighIn && <OtherLeanings leanings={d.leanings ?? []} />}
 
       {/* Links (R467; R127, R133): below the options, never folded, each
-          once: a link the context already names is not repeated. A card
-          the budget cut says how many more. */}
+          once: a link the context already names is not repeated, unless
+          it says why to look at it. A card the budget cut says how many
+          more. */}
       <LookFirst
         looks={d.looks}
         items={linksNotIn(d.looks, d.context ?? '')}
