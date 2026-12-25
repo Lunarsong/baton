@@ -418,6 +418,16 @@ export function endsWords(ch: Change): string {
     : `Taking ${andList(gone)} away ends any live session it has now.`
 }
 
+/** When what the changes add works: at once, in the sessions there are, but for a connection that loses a permission too, whose sessions end. Empty when nothing added works at once. */
+export function atOnceWords(list: Change[]): string {
+  const gains = list.filter((ch) => ch.added.length > 0)
+  const now = gains.filter((ch) => lost(ch).length === 0)
+  if (now.length === 0) return ''
+  return now.length === gains.length
+    ? 'What is added works at once, in the session each agent is in.'
+    : 'What is added works at once, in the session each agent is in. A connection that loses a permission too has what is added from its next session.'
+}
+
 /** A review line's claim, when write is taken away from a connection that held claim: Keeps claim or Loses claim. */
 export function claimWords(ch: Change): { lead: string; rest: string } | undefined {
   if (!ch.removed.includes('write') || !heldOf(ch.row).includes('claim')) return undefined

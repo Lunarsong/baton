@@ -26,7 +26,7 @@ import { lookWords } from '../../lib/looks'
 import { notMovedOf } from '../../lib/notMoved'
 import { plainText } from '../../lib/markdown'
 import { problemText } from '../../lib/problem'
-import { categoryOf, stateLabel } from '../../lib/workflow'
+import { categoryOf, eitherStateLabel, stateLabel } from '../../lib/workflow'
 import { ARC_STEPS, FIXED_BY, MERGED, alsoHoldsWords, arcStepsMeta, arcStepsWords, askWords, owedId, assignTarget, checkHref, checkKey, dueSoon, forWords, fyiMarkers, groupWords, leftText, overdueText, partyWords, refusedWords, reviewWords, rowHref, rowKey, rowTitle, satisfiedWords, sinceText, waitedText, SECTION_NAMES, type SectionName } from '../../lib/needs'
 import { groupApprovalHead, projectLine, typeLine, type ArcBrief, type NeedsGroup } from '../../lib/needsGroup'
 import { StepsLine } from '../../ui/StepsLine'
@@ -282,10 +282,9 @@ export function OwedRowView({
   const { me, membership } = useSession()
   const handle = me?.person.handle ?? ''
   const key = rowKey(r)
-  // An approval row names its state by its label (stateLabel), read from
-  // its workspace's config, which every row of that workspace shares.
+  // An approval row names its state by its label, a ticket's or a project's,
+  // read from its workspace's config, which every row of that workspace shares.
   const cfgRead = useConfig((r.kind === 'approval' || r.kind === 'review') && r.state ? r.workspace : undefined).data
-  const stateCfg = cfgRead?.config
   // A Decide or Approve row a coordinator may take too (BAT-D55 A), as the server names it.
   const mayTake = asked || readOnly ? undefined : mayTakeLine(r)
   // A Review row's ask reads the ticket's last hand-off, the read its review
@@ -327,7 +326,7 @@ export function OwedRowView({
           </Link>
         )}
         {/* Someone else's row says whom it is for by owed_by: its for is theirs (R406). */}
-        <Meta>{asked ? askedMeta(r, now, handle) : [type.meta, ...rowMeta(readOnly ? { ...r, for: undefined } : r, now, handle, kindOf, request, requestWhole, (ws) => membership(ws)?.name ?? ws, (st) => stateLabel(stateCfg, st), lines, !!type.meta)]}</Meta>
+        <Meta>{asked ? askedMeta(r, now, handle) : [type.meta, ...rowMeta(readOnly ? { ...r, for: undefined } : r, now, handle, kindOf, request, requestWhole, (ws) => membership(ws)?.name ?? ws, (st) => eitherStateLabel(cfgRead, st), lines, !!type.meta)]}</Meta>
         {type.below}
         {mayTake && (
           <p className={s.mayTake} data-testid="needs-may-take">
@@ -876,7 +875,7 @@ export function CheckRowView({ r, now, fresh, testid = 'needs-check-row', member
   // A claim's row names its ticket's state by its label, read from its
   // workspace's config. The hook runs before any return, so a row drawn
   // again as another kind keeps its hooks in order; only a plain row reads.
-  const stateCfg = useConfig(!reply && !steps && !group && r.state ? r.workspace : undefined).data?.config
+  const cfgRead = useConfig(!reply && !steps && !group && r.state ? r.workspace : undefined).data
   const type = useTypeLine(r)
   if (reply) return <ReplyRowView r={r} now={now} fresh={fresh} testid={testid} onChanged={onChanged} />
   if (steps) return <ArcStepsView r={r} fresh={fresh} testid={testid} onChanged={onChanged} />
@@ -893,7 +892,7 @@ export function CheckRowView({ r, now, fresh, testid = 'needs-check-row', member
   // filed and quotes the agent's because, or that ticket's title.
   const distinct = r.source === 'not_duplicate'
   const chose = chosenWords(r)
-  const refused = refusedWords(r, (st) => stateLabel(stateCfg, st))
+  const refused = refusedWords(r, (st) => eitherStateLabel(cfgRead, st))
   const words = (
     <>
       {key && <span className={s.key}>{key}</span>}
