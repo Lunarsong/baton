@@ -93,15 +93,8 @@ for (const [w, h] of [[390, 844], [320, 568]] as const)
     expect(bad).toEqual([])
   })
 
-// An arc's approval has its buttons pinned at the foot: between them and the
-// app bar there is just room for a control (320 × 230).
-test('@desktop Tab, either way, lands clear of the app bar over an arc’s pinned approval', async ({ leadPage: page, lead }) => {
-  const planner = await agentOn(lead.web, 'PA', 'plan-1', 'box-p', 'coordinator', ['read', 'write', 'arcs_propose'])
-  const arc = await newArc(lead.web, 'Gift wrap at checkout')
-  await shape(lead.web, planner, arc, ['A wrap option on the payment step'])
-  await page.setViewportSize({ width: 320, height: 230 })
-  await page.goto(`/t/${arc}`)
-  await expect(page.getByTestId('arc-approve')).toBeVisible()
+/** Tabs through the page both ways: what fits between the app bar and the row pinned at the foot, yet lies under the app bar. */
+async function underAppBar(page: Page) {
   const bad: string[] = []
   let fits = 0
   for (const key of ['Tab', 'Shift+Tab'])
@@ -110,7 +103,8 @@ test('@desktop Tab, either way, lands clear of the app bar over an arc’s pinne
       const at = await page.evaluate(async () => {
         await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())))
         const e = document.activeElement as HTMLElement
-        const bar = document.querySelector('[data-sticky-bar]')!
+        const pinned = (x: Element) => ['sticky', 'fixed'].includes(getComputedStyle(x).position) && getComputedStyle(x).bottom === '0px'
+        const bar = Array.from(document.querySelectorAll('main *')).find(pinned)!
         const top = document.querySelector('header')!.getBoundingClientRect().bottom
         const r = e.getBoundingClientRect()
         if (!e.closest('main') || bar.contains(e) || r.height > bar.getBoundingClientRect().top - top) return
@@ -121,5 +115,24 @@ test('@desktop Tab, either way, lands clear of the app bar over an arc’s pinne
       if (at.under > 0) bad.push(`${key}: ${at.name} by ${at.under}`)
     }
   expect(fits).toBeGreaterThan(20)
-  expect(bad).toEqual([])
+  return bad
+}
+
+// Windows with just room for a control between the app bar and the row
+// pinned at the foot: an arc's approval, and a long form's actions.
+test('@desktop Tab, either way, lands clear of the app bar over an arc’s pinned approval', async ({ leadPage: page, lead }) => {
+  const planner = await agentOn(lead.web, 'PA', 'plan-1', 'box-p', 'coordinator', ['read', 'write', 'arcs_propose'])
+  const arc = await newArc(lead.web, 'Gift wrap at checkout')
+  await shape(lead.web, planner, arc, ['A wrap option on the payment step'])
+  await page.setViewportSize({ width: 320, height: 230 })
+  await page.goto(`/t/${arc}`)
+  await expect(page.getByTestId('arc-approve')).toBeVisible()
+  expect(await underAppBar(page)).toEqual([])
+})
+
+test('@desktop Tab, either way, lands clear of the app bar over a long form’s pinned actions', async ({ leadPage: page }) => {
+  await page.setViewportSize({ width: 320, height: 176 })
+  await page.goto('/w/PA/new')
+  await expect(page.getByTestId('new-goal')).toBeVisible()
+  expect(await underAppBar(page)).toEqual([])
 })
