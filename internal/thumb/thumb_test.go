@@ -235,13 +235,27 @@ func headerPNG(w, h uint32, depth, colorType byte, chunks ...[]byte) []byte {
 // the size an upload reported (review round 1, S4). An APNG whose IHDR is
 // 7,000 × 7,000 at 16 bits, its first fcTL 1 × 1; a 16-bit PNG of 25
 // megapixels, 200 MB decoded; and a progressive JPEG of 24 megapixels,
-// its coefficients 360 MB: each answers no preview without allocating
-// it. A 16-bit PNG of 12 megapixels, 96 MB, is within the budget.
+// its coefficients 360 MB, also where its frame header comes after what is
+// no segment; and an interlaced grey PNG at 16 bits, decoded as NRGBA for
+// its transparent colour, 400 MB: each answers no preview without
+// allocating it. A 16-bit PNG of 12 megapixels, 96 MB, is within the budget.
 func TestDecodeWithinBudget(t *testing.T) {
 	frame := make([]byte, 26)
 	binary.BigEndian.PutUint32(frame[4:], 1)
 	binary.BigEndian.PutUint32(frame[8:], 1)
 	sof2 := []byte{0xff, 0xd8, 0xff, 0xc2, 0, 17, 8, 0x0f, 0xa0, 0x17, 0x70, 3, 1, 0x11, 0, 2, 0x11, 0, 3, 0x11, 0, 0xff, 0xda, 0, 8, 1, 1, 0, 0, 63, 0}
+	// The same frame at 5,000 × 5,000, after a restart marker, or after a
+	// stuffed byte whose length would lead to a small grey frame's header.
+	sof2at := func(before ...byte) []byte {
+		b := append([]byte{0xff, 0xd8}, before...)
+		b = append(append(b, 0xff, 0xc2, 0, 17, 8, 0x13, 0x88, 0x13, 0x88), sof2[11:21]...)
+		return append(b, 0xff, 0xda, 0, 12, 3, 1, 0, 2, 0, 3, 0, 0, 0, 0)
+	}
+	hidden := append([]byte{0xff, 0, 0xff, 0xe1, 0xff, 0xff}, make([]byte, 0xfffd)...)
+	copy(hidden[2+0xffe1:], []byte{0xff, 0xc0, 0, 11, 8, 0, 8, 0, 8, 1, 1, 0x11, 0})
+	interlaced := headerPNG(5000, 5000, 16, 0, chunk("tRNS", []byte{0, 0}))
+	interlaced[28] = 1
+	binary.BigEndian.PutUint32(interlaced[29:], crc32.ChecksumIEEE(interlaced[12:29]))
 	p := NewPool()
 	for _, c := range []struct {
 		name string
@@ -249,6 +263,9 @@ func TestDecodeWithinBudget(t *testing.T) {
 		b    []byte
 		src  Source
 	}{
+		{"a progressive JPEG of 5,000 × 5,000 after a restart marker", "image/jpeg", sof2at(0xff, 0xd0), Source{Width: 5000, Height: 5000}},
+		{"a progressive JPEG of 5,000 × 5,000, another frame's header in a segment before its own", "image/jpeg", sof2at(hidden...), Source{Width: 5000, Height: 5000}},
+		{"an interlaced grey PNG of 5,000 × 5,000 at 16 bits with a transparent colour", "image/png", interlaced, Source{Width: 5000, Height: 5000}},
 		{"an APNG of 7,000 × 7,000 at 16 bits, its first fcTL 1 × 1", "image/png",
 			headerPNG(7000, 7000, 16, 6, chunk("acTL", []byte{0, 0, 0, 1, 0, 0, 0, 0}), chunk("fcTL", frame)), Source{Width: 1, Height: 1}},
 		{"a 16-bit PNG of 5,000 × 5,000", "image/png", headerPNG(5000, 5000, 16, 6), Source{Width: 5000, Height: 5000}},

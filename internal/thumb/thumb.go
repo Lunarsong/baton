@@ -278,12 +278,8 @@ func decodeBytes(mediaType string, cfg image.Config, head []byte) int64 {
 	case "image/png":
 		per := int64(4)
 		switch cfg.ColorModel {
-		case color.RGBA64Model, color.NRGBA64Model:
-			per = 8
-		case color.Gray16Model:
-			per = 2
-		case color.GrayModel, color.AlphaModel:
-			per = 1
+		case color.RGBA64Model, color.NRGBA64Model, color.Gray16Model:
+			per = 8 // grey too: with a transparent colour, which the config leaves out, it is decoded as NRGBA
 		default:
 			if _, ok := cfg.ColorModel.(color.Palette); ok {
 				per = 1
@@ -310,7 +306,9 @@ func decodeBytes(mediaType string, cfg image.Config, head []byte) int64 {
 
 // jpegBytes is what decoding a JPEG allocates: each component's plane,
 // subsampled as its frame header says, and for a progressive JPEG each
-// plane's coefficients, 64 four-byte values a block of 64 pixels.
+// plane's coefficients, 64 four-byte values a block of 64 pixels. Only a
+// segment the decoder reads as one is passed over by its length, so no
+// other header is taken for the frame's.
 func jpegBytes(cfg image.Config, head []byte) int64 {
 	px := int64(cfg.Width) * int64(cfg.Height)
 	// The frame header: the first SOFn segment, read segment by segment
@@ -323,6 +321,13 @@ func jpegBytes(cfg image.Config, head []byte) int64 {
 		if m == 0xff {
 			i++
 			continue
+		}
+		if m >= 0xd0 && m <= 0xd7 { // a restart marker, which has no length
+			i += 2
+			continue
+		}
+		if m < 0xc0 { // the decoder reads on from here byte by byte
+			break
 		}
 		n := int(head[i+2])<<8 | int(head[i+3])
 		if m >= 0xc0 && m <= 0xcf && m != 0xc4 && m != 0xc8 && m != 0xcc && i+4+n-2 <= len(head) && n >= 8 {
@@ -347,7 +352,9 @@ func jpegBytes(cfg image.Config, head []byte) int64 {
 		}
 		i += 2 + n
 	}
-	return px * 4
+	// No frame header where one belongs: the most a JPEG takes, four
+	// planes, their coefficients and the picture made of them.
+	return px * (4 + 16 + 4)
 }
 
 // scale scales img so its long side, once upright, is at most long, and
