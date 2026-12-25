@@ -528,6 +528,8 @@ describe('a claim’s Check row says what happened to an agent’s claim, on wha
   })
   it('stranded by an ended session, stopped at 8 hours, and stale, in the warning’s tone', () => {
     expect(refusedWords(row({ source: 'claim_stranded', ticket: 'PA-11', actor: 'impl-4', state: 'in-progress', code: 'abandoned' }), label)).toMatchObject({ title: 'impl-4 ended its session still holding PA-11', why: 'stranded in Doing', tone: 'warn', where: 'you can claim it or hand it on, on PA-11' })
+    // One whose claim ran out, with no way back to ready (BAT-239).
+    expect(refusedWords(row({ source: 'claim_stranded', ticket: 'PA-12', actor: 'impl-4', state: 'in-progress', code: 'lease' }), label)).toMatchObject({ title: 'impl-4’s claim on PA-12 ran out, and it stays', why: 'stranded in Doing', tone: 'warn', where: 'you can claim it or hand it on, on PA-12' })
     expect(refusedWords(row({ source: 'claim_stopped', ticket: 'PA-5', actor: 'impl-3', code: 'no_change' }), label)).toEqual({
       title: 'impl-3 was stopped on PA-5',
       why: '8 hours with no change to PA-5, so its claim ended',
