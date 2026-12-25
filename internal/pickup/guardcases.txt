@@ -57,3 +57,7 @@ fail sqlite pickup_review_own_work ./internal/pickup TestReviewOwnWorkClosesOpen
 
 # A quiet ticket is not told as not picked up until its hours are over (BAT-D121).
 fail sqlite pickup_quiet_clock ./internal/pickup TestQuietTicketIsNotOffered
+
+# A project being built, once held, is not told as not picked up when its claim ends (BAT-283).
+fail sqlite pickup_built ./internal/pickup TestBuiltProjectIsNotOfferedAgain
+fail postgres pickup_built ./internal/pickup TestBuiltProjectIsNotOfferedAgain

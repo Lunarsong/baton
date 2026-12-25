@@ -1,0 +1,237 @@
+package needs_test
+
+import (
+	"fmt"
+	"net/http"
+	"net/url"
+	"strings"
+	"testing"
+	"time"
+
+	"baton/internal/api"
+	"baton/internal/apitest"
+	"baton/internal/core"
+	"baton/internal/store"
+	"baton/internal/testenv"
+)
+
+// closedSource is the Check source of a project being built whose every
+// ticket is closed (BAT-283), written out as stepsSource is.
+const closedSource = "tickets_closed"
+
+// about are c's Check rows about the ticket key, each as source/code.
+func about(t *testing.T, c *apitest.Client, key string) ([]api.CheckRow, string) {
+	t.Helper()
+	var rows []api.CheckRow
+	var said []string
+	for _, r := range section(t, needs(t, c, url.Values{"section": {api.SectionCheck}}), api.SectionCheck).Checks {
+		if r.Ticket == key {
+			rows, said = append(rows, r), append(said, r.Source+"/"+r.Code)
+		}
+	}
+	return rows, strings.Join(said, " ")
+}
+
+// closeTicket closes the ticket key as lead, as not done.
+func closeTicket(t *testing.T, w *world, key string) {
+	t.Helper()
+	w.Clock.Advance(time.Second)
+	w.move(w.lead, key, "wont-fix", body{"fields": body{"wont_fix_reason": "Covered by another."}})
+}
+
+// TestTicketsClosedLine (BAT-283): a project in Building has a Check line
+// once its last open ticket closes, and not before, for the agent that
+// planned it, with the move into Checking, and for the person that agent
+// answers to; nobody else has one. With its steps settled it has that one
+// line and no Not moved row, which before the last close told the agent to
+// make a move that is refused. A step with no ticket keeps the steps' line
+// instead. The line goes while a ticket is open and once the project is in
+// Checking. Guards check_tickets_closed and items_settled_built.
+func TestTicketsClosedLine(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		arc, steps := arcPlan(t, w, "Gift cards at checkout", 3, true)
+		one, two := stepTicket(t, w, arc, steps[0]), stepTicket(t, w, arc, steps[1])
+		says := func(when, lead, impl string) {
+			t.Helper()
+			for _, c := range []struct {
+				who  string
+				c    *apitest.Client
+				want string
+			}{{"lead", w.lead, lead}, {"impl-1", w.impl, impl}, {"pat", w.pat, ""}} {
+				if _, got := about(t, c.c, arc); got != c.want {
+					t.Fatalf("%s: %s's Check has %q for %s, want %q", when, c.who, got, arc, c.want)
+				}
+			}
+		}
+		closeTicket(t, w, one)
+		closeTicket(t, w, two)
+		says("a step has no ticket", stepsSource+"/planner", stepsSource+"/planner")
+		three := stepTicket(t, w, arc, steps[2])
+		says("a ticket is open", "", "")
+		for _, s := range steps {
+			settleStep(t, w, arc, s, "done")
+		}
+		w.Clock.Advance(25 * time.Hour)
+		w.impl = w.Agent("impl-1", "box-a", "implementer")
+		w.impl.Call("claim.take", apitest.P{"key": arc}, body{}).WantSuccess(t)
+		says("its steps are settled and a ticket is open", "", "")
+		closeTicket(t, w, three)
+		says("every ticket is closed", closedSource+"/planner", closedSource+"/planner")
+
+		rows, _ := about(t, w.lead, arc)
+		if r := rows[0]; r.What != "every ticket is closed · move it to Checking" || r.Title != "Gift cards at checkout" || r.State != "building" || r.Actor != "impl-1" ||
+			r.At != w.Clock.NowMs() || r.Group != fmt.Sprintf("g%d.%s.%s", w.WS(apitest.PA), closedSource, arcID(t, w, arc)) || r.Truncated {
+			t.Errorf("lead's line: %+v", r)
+		}
+		rows, _ = about(t, w.impl, arc)
+		if r := rows[0]; r.What != "every ticket is closed · move it to Checking" || r.Move != "move it to checking" {
+			t.Errorf("impl-1's own row, holding it: %+v", r)
+		}
+		w.impl.Call("handoff.write", apitest.P{"key": arc}, body{"idempotency_key": w.key("handoff"), "stopped_at": "Every piece is in.", "release": true}).WantSuccess(t)
+		rows, _ = about(t, w.impl, arc)
+		var got api.TicketGetOut
+		w.lead.Call("ticket.get", apitest.P{"key": arc}, nil).WantStatus(t, http.StatusOK).JSON(t, &got)
+		if len(rows) != 1 || rows[0].Move != api.TakeCommand(arc, "checking", got.Ticket.Version) {
+			t.Errorf("impl-1's own row, not holding it: %+v", rows)
+		}
+
+		four := childOf(t, w, arc)
+		if _, got := about(t, w.impl, arc); got != "" {
+			t.Fatalf("a ticket opened: impl-1's Check has %q", got)
+		}
+		closeTicket(t, w, four)
+		if _, got := about(t, w.impl, arc); got != closedSource+"/planner" {
+			t.Fatalf("it closed: impl-1's Check has %q", got)
+		}
+		w.move(w.lead, arc, "checking", nil)
+		if _, got := about(t, w.impl, arc); got != "" {
+			t.Fatalf("in Checking: impl-1's Check has %q", got)
+		}
+	})
+}
+
+// childOf makes a ticket on no step under arc, as lead.
+func childOf(t *testing.T, w *world, arc string) string {
+	t.Helper()
+	var out api.TicketCreateOut
+	w.lead.Call("ticket.create", apitest.P{"ws": apitest.PA}, body{"idempotency_key": w.key("child"), "title": "One more thing", "parent": arc}).
+		WantStatus(t, http.StatusCreated).JSON(t, &out)
+	return out.Ticket.Key
+}
+
+// TestTicketsClosedAcknowledge (BAT-283): a person acknowledges a project's
+// line alone; it stays away, and comes back once another ticket of the
+// project has opened and closed. Check's own cursor, moved past the last
+// close while a step still had no ticket, does not hide it. Guard
+// check_tickets_closed_again.
+func TestTicketsClosedAcknowledge(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		arc, steps := arcPlan(t, w, "Gift cards at checkout", 2, true)
+		closeTicket(t, w, stepTicket(t, w, arc, steps[0]))
+		w.Clock.Advance(time.Hour)
+		w.lead.Call("read_marker.set", nil, body{"scope": "check", "at": w.Clock.NowMs(), "id": "e1.1"}).WantSuccess(t)
+		settleStep(t, w, arc, steps[1], "dropped")
+		rows, got := about(t, w.lead, arc)
+		if got != closedSource+"/planner" {
+			t.Fatalf("Check's cursor passed the line: %q", got)
+		}
+		w.lead.Call("read_marker.set", nil, body{"scope": "check", "group": rows[0].Group, "at": rows[0].At, "id": rows[0].ID}).WantSuccess(t)
+		if _, got := about(t, w.lead, arc); got != "" {
+			t.Fatalf("acknowledged: %q", got)
+		}
+		closeTicket(t, w, childOf(t, w, arc))
+		if _, got := about(t, w.lead, arc); got != closedSource+"/planner" {
+			t.Fatalf("another ticket closed since: %q", got)
+		}
+	})
+}
+
+// TestTicketsClosedOthers (BAT-283): once the planner's connection is
+// revoked and nobody holds the project, its line goes to the person it is
+// assigned to, and with no such person to the one who asked for its plan.
+// While its planner is there, neither has one. Guard
+// check_tickets_closed_other.
+func TestTicketsClosedOthers(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		plan := w.Agent("plan-1", "box-p", "implementer", apitest.RunBy("pat"))
+		arc, steps := arcPlanBy(t, w, plan, "Gift cards at checkout", 1, true)
+		closeTicket(t, w, stepTicket(t, w, arc, steps[0]))
+		both := func(when, lead, pat string) {
+			t.Helper()
+			if _, got := about(t, w.lead, arc); got != lead {
+				t.Errorf("%s: lead has %q, want %q", when, got, lead)
+			}
+			if _, got := about(t, w.pat, arc); got != pat {
+				t.Errorf("%s: pat has %q, want %q", when, got, pat)
+			}
+		}
+		both("plan-1 is there", "", closedSource+"/planner")
+		w.lead.Call("connection.revoke", apitest.P{"handle": plan.Handle, "id": plan.ConnectionID}, body{"reason": "Its host is retired."}).WantStatus(t, http.StatusOK)
+		both("plan-1's connection is revoked", closedSource+"/asker", "")
+		var got api.TicketGetOut
+		w.lead.Call("ticket.get", apitest.P{"key": arc}, nil).WantStatus(t, http.StatusOK).JSON(t, &got)
+		w.lead.Call("ticket.update", apitest.P{"key": arc}, body{"expected_version": got.Ticket.Version, "assignees": []string{"pat"}}).WantSuccess(t)
+		both("it is assigned to pat", "", closedSource+"/assignee")
+		if rows, _ := about(t, w.pat, arc); len(rows) == 1 && rows[0].Actor != "pat" {
+			t.Errorf("pat's line names %q, want pat", rows[0].Actor)
+		}
+	})
+}
+
+// TestTicketsClosedRowSize (BAT-283): at ordinary sizes, as
+// TestArcStepsRowSize has them, a person's line keeps the project's title
+// and its words whole within the row's 420 bytes, and so does the agent's
+// own row its command.
+func TestTicketsClosedRowSize(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine, apitest.WorkspaceIDsFrom(123))
+		const handle = "planner-of-gift-cards-at-checkout-agent1"
+		const title = "Let support void a gift card at the till"
+		plan := w.Agent(handle, "box-z", "implementer", apitest.WithScopes("read", "write", "decide"), apitest.OnWorkspaces(apitest.PA))
+		w.exec("UPDATE workspace SET next_ticket_no = 456 WHERE id = ?", w.WS(apitest.PA))
+		arc, steps := arcPlanBy(t, w, plan, title, 1, true)
+		closeTicket(t, w, stepTicket(t, w, arc, steps[0]))
+		plan.Call("handoff.write", apitest.P{"key": arc}, body{"idempotency_key": w.key("handoff"), "stopped_at": "Every piece is in.", "release": true}).WantSuccess(t)
+		const words = "every ticket is closed · move it to Checking"
+		rows, _ := about(t, w.lead, arc)
+		if len(rows) != 1 {
+			t.Fatalf("lead's Check: %+v", rows)
+		}
+		if r := rows[0]; r.What != words || r.Title != title || r.Actor != handle || r.Truncated || core.EncodedLen(&r) > api.OwedRowMax {
+			t.Errorf("lead's line, %d bytes: %+v", core.EncodedLen(&r), r)
+		}
+		rows, _ = about(t, plan, arc)
+		if len(rows) != 1 || rows[0].What != words || !strings.Contains(rows[0].Move, "move_to") || rows[0].Truncated {
+			t.Errorf("%s's own row: %+v", handle, rows)
+		}
+	})
+}
+
+// TestBuiltProjectHandedOff (BAT-283): a day after its planner handed it
+// off and let it go, a project in Building tells nobody that nobody picked
+// it up, since its tickets are where the work is; one in Shaping still
+// does. Guard handoff_built.
+func TestBuiltProjectHandedOff(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		built, steps := arcPlan(t, w, "Gift cards at checkout", 1, true)
+		stepTicket(t, w, built, steps[0])
+		shaping, _ := arcPlan(t, w, "Receipts by email", 1, false)
+		w.move(w.lead, shaping, "shaping", body{"reason": "Split the refunds out."})
+		for _, k := range []string{built, shaping} {
+			w.Clock.Advance(time.Second)
+			w.impl.Call("handoff.write", apitest.P{"key": k}, body{"idempotency_key": w.key("handoff"), "stopped_at": "Stopped for the day.", "release": true}).WantSuccess(t)
+		}
+		w.Clock.Advance(49 * time.Hour)
+		for _, c := range []*apitest.Client{w.lead, w.Agent("impl-1", "box-a", "implementer")} {
+			for key, want := range map[string]bool{built: false, shaping: true} {
+				if _, got := about(t, c, key); strings.Contains(got, "behind/handoff_unmoved") != want {
+					t.Errorf("%s's Check for %s has %q; want the hand-off's row: %v", c.Handle, key, got, want)
+				}
+			}
+		}
+	})
+}

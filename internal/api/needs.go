@@ -332,6 +332,15 @@ const (
 // arc; a person's line comes back when the count of such steps rises.
 const CheckStepsWithoutTickets = "steps_without_tickets"
 
+// CheckTicketsClosed is a Check row's source for an arc being built whose
+// every ticket is closed, with no open step that has none, so that it can
+// move to Checking (BAT-283): for those a steps_without_tickets row is for,
+// and, when nobody holds the arc and its planner's connection is revoked,
+// for the people it is assigned to, else the one who asked for its plan.
+// It goes when the arc moves or a ticket opens; a person's acknowledged
+// line comes back once another ticket has closed.
+const CheckTicketsClosed = "tickets_closed"
+
 // CheckRow is one row of Check or FYI (slice 2c plan, section 2): at most
 // 420 bytes, from the human's own workspaces only. A security event's row
 // names the agent's handle, the code, the operation refused, the object
@@ -347,7 +356,7 @@ type CheckRow struct {
 	ID string `json:"id" doc:"The row's id, opaque: what read_marker.set takes to acknowledge through it, for a person on the web; an agent marks its FYI read with fyi.read and the workspace's head from heads" example:"e3.1203"`
 	At int64  `json:"at" doc:"When, in UTC milliseconds"`
 	// Source says what the row is.
-	Source    string `json:"source" enum:"default_applied,delegation_resolved,agent_answer,answered_for_you,human_only_refused,connection_mismatch,grant_used,pickup_refused,moot,superseded,overridden,stood,wait_satisfied,item_dropped,behind,claim_forced,claim_stranded,claim_stopped,stale,steps_without_tickets,merged,fixed_by,not_duplicate,reply,mention,answered,delegated,ratified,withdrawn,reclassified,question_answered,wait_closed,wait_cancelled,claim_lost,claim_lapsing" doc:"What the row is. News alone gives answered, delegated, ratified, withdrawn, reclassified, question_answered, wait_closed, wait_cancelled and claim_lost, on the caller's own decision, question, wait or claim; claim_lost in an agent's Check is a ticket it held until its claim ran out or its session ended, until someone holds it, it moves on or its agent hands it off; claim_lapsing is the session's own claim in the last third of its lease, in Check on a read with since" example:"default_applied"`
+	Source    string `json:"source" enum:"default_applied,delegation_resolved,agent_answer,answered_for_you,human_only_refused,connection_mismatch,grant_used,pickup_refused,moot,superseded,overridden,stood,wait_satisfied,item_dropped,behind,claim_forced,claim_stranded,claim_stopped,stale,steps_without_tickets,tickets_closed,merged,fixed_by,not_duplicate,reply,mention,answered,delegated,ratified,withdrawn,reclassified,question_answered,wait_closed,wait_cancelled,claim_lost,claim_lapsing" doc:"What the row is. News alone gives answered, delegated, ratified, withdrawn, reclassified, question_answered, wait_closed, wait_cancelled and claim_lost, on the caller's own decision, question, wait or claim; claim_lost in an agent's Check is a ticket it held until its claim ran out or its session ended, until someone holds it, it moves on or its agent hands it off; claim_lapsing is the session's own claim in the last third of its lease, in Check on a read with since" example:"default_applied"`
 	Workspace string `json:"workspace,omitempty" example:"PA"`
 	Ticket    string `json:"ticket,omitempty" example:"PA-7"`
 	Object    string `json:"object,omitempty" doc:"The decision's key, the wait's or item's id, a reply's or mention's entry, or for fixed_by the fixed-by link, which link.remove takes to say it was not fixed" example:"PA-D7"`
@@ -357,7 +366,7 @@ type CheckRow struct {
 	TicketType string `json:"ticket_type,omitempty" doc:"When the row's subject is a ticket: its type, whose label leads the row's state line" example:"task"`
 	// Title and EntryType are a reply's or a mention's: its ticket's title
 	// and the entry's type ("coord-1's note").
-	Title     string `json:"title,omitempty" doc:"For a reply or a mention: its ticket's title, and for steps_without_tickets the arc's; cut to fit, marked truncated, and left out of a step's mention's row that needs the room for the step's words" example:"A print view for invoices"`
+	Title     string `json:"title,omitempty" doc:"For a reply or a mention: its ticket's title, and for steps_without_tickets and tickets_closed the arc's; cut to fit, marked truncated, and left out of a step's mention's row that needs the room for the step's words" example:"A print view for invoices"`
 	EntryType string `json:"entry_type,omitempty" doc:"For a reply or a mention: the entry's type; doc_comment for a document comment's mention, summary for a summary's, step for a step's detail's (object is the step)" example:"note"`
 	// Section is a document comment's mention's (doc.read with the section
 	// opens the comment among its open comments, R365) or a summary's (the
@@ -369,7 +378,7 @@ type CheckRow struct {
 	// Target is what a satisfied wait waited on, as people name it, or
 	// the ticket a merged row's duplicate went into or came out of.
 	Target string `json:"target,omitempty" doc:"For superseded in news: the decision that superseded it, by key; for reclassified: the decision that takes its place, by key, none for one that was still open; for a satisfied, closed or cancelled wait: what it waited on, as people name it (a ticket's or decision's key, a handle, role:<label> or an external wait's reference), cut to 40 characters; for merged: the ticket the duplicate went into, or came out of in an unmerge, by key" example:"PA-5"`
-	Actor  string `json:"actor,omitempty" doc:"The agent concerned, who answered or acted (none on a lapsed claim or for what the server did by itself, as a default), or who wrote a reply or a mention, by handle; for steps_without_tickets in a person's Check, the agent that planned or holds the arc, or the person themselves" example:"impl-1"`
+	Actor  string `json:"actor,omitempty" doc:"The agent concerned, who answered or acted (none on a lapsed claim or for what the server did by itself, as a default), or who wrote a reply or a mention, by handle; for steps_without_tickets and tickets_closed in a person's Check, the agent that planned or holds the arc, or the person themselves" example:"impl-1"`
 	// By, Reason and ProgressAt say who took an agent's claim over by
 	// force, why, and when the agent last reported progress before it.
 	By         string `json:"by,omitempty" doc:"For claim_forced: who took the claim over, by handle" example:"ops"`
@@ -378,7 +387,7 @@ type CheckRow struct {
 	// State is the state of a row's ticket, when its subject is one: a
 	// reply's or a mention's ticket's (R465), a stranded or stale ticket's,
 	// which nobody holds, or the state a behind ticket stands in.
-	State string `json:"state,omitempty" doc:"When the row's subject is a ticket: its state; for claim_stranded and stale, the state where nobody is working on it; for behind, the state the ticket stands in; for steps_without_tickets: the arc's state" example:"in-progress"`
+	State string `json:"state,omitempty" doc:"When the row's subject is a ticket: its state; for claim_stranded and stale, the state where nobody is working on it; for behind, the state the ticket stands in; for steps_without_tickets and tickets_closed: the arc's state" example:"in-progress"`
 	// SpanS is how long a stale ticket has stood unchanged when its row
 	// comes: the workspace's stale_active_s (R233); for a behind ticket,
 	// how long it has been behind when the row is read.
@@ -390,13 +399,13 @@ type CheckRow struct {
 	// so a person can confirm what was done for them without opening it.
 	Option string `json:"option,omitempty" doc:"For a decision's answer or default: the option chosen, by its key" example:"B"`
 	Answer string `json:"answer,omitempty" doc:"For a decision's answer or default: the chosen option's label, or the answer's words, cut to 60 bytes, marked truncated; for delegated: whom to; for reclassified: the kind it now has" example:"Round per line"`
-	Code   string `json:"code,omitempty" doc:"A refusal's code, how a claim was lost (in News expired, returned when its ticket then went back to ready, revoked with its session, taken_over, broken, or moved or closed when someone else moved its ticket out of work or closed it; in Check quiet, while the ticket is still in its state, or returned, once it went back to ready), a Not moved ticket's newest reason, a stranded claim's end (session_ended, abandoned or connection_revoked, or lease for one that ran out on a ticket with no way back to ready), a stopped claim's stop (no_change), for merged what the agent did: merged or unmerged (a line of one agent's merges and unmerges has none), or for steps_without_tickets the part of the agent or person it names: planner (planned the arc) or holder (holds the arc, which another planned)" example:"human_only"`
+	Code   string `json:"code,omitempty" doc:"A refusal's code, how a claim was lost (in News expired, returned when its ticket then went back to ready, revoked with its session, taken_over, broken, or moved or closed when someone else moved its ticket out of work or closed it; in Check quiet, while the ticket is still in its state, or returned, once it went back to ready), a Not moved ticket's newest reason, a stranded claim's end (session_ended, abandoned or connection_revoked, or lease for one that ran out on a ticket with no way back to ready), a stopped claim's stop (no_change), for merged what the agent did: merged or unmerged (a line of one agent's merges and unmerges has none), or for steps_without_tickets and tickets_closed the part of the agent or person it names: planner (planned the arc) or holder (holds the arc, which another planned), and for tickets_closed alone, where neither is there to tell, assignee (the arc is assigned to them) or asker (they asked for its plan)" example:"human_only"`
 	// Operation is what a refused agent called.
 	Operation string `json:"operation,omitempty" doc:"For a refusal: the operation the agent called" example:"connection.get"`
 	What      string `json:"what" doc:"What happened, in words; cut to fit, marked truncated. Empty in a person's steps_without_tickets row, whose count says it"`
 	// Move is an agent's own behind row's: the move its ticket needs
 	// (R382, R384).
-	Move string `json:"move,omitempty" doc:"For behind, in an agent's own Check: the move the ticket needs, in a few words, by the states' keys; for claim_lost there: the command that takes the ticket again; for steps_without_tickets: how to give the arc's steps their tickets" example:"move it to in-progress"`
+	Move string `json:"move,omitempty" doc:"For behind, in an agent's own Check: the move the ticket needs, in a few words, by the states' keys; for claim_lost there: the command that takes the ticket again; for steps_without_tickets: how to give the arc's steps their tickets; for tickets_closed: the move into Checking, or the command that claims the arc and makes it" example:"move it to in-progress"`
 	// Count is how many a row stands for: refused attempts on one day, or
 	// a group's tickets.
 	Count int `json:"count,omitempty" doc:"How many the row stands for: refused attempts on one day, a group's tickets, or an arc's open steps with no ticket made from them (steps_without_tickets)"`
@@ -404,7 +413,7 @@ type CheckRow struct {
 	// stale rows of one agent and situation, two or more (R403): its id,
 	// which holds no name anyone chose. read_marker.set's group
 	// acknowledges this line alone; needs.get's group lists its tickets.
-	Group string `json:"group,omitempty" doc:"For a line of a person's Check that stands for two or more rows, Not moved or stale tickets of one agent and situation, one agent's merges and unmerges (merged) or the tickets one done fixer may have fixed (fixed_by, whose target is the fixer): its id, which needs.get's group lists the tickets of, each with its title and state, and read_marker.set's group acknowledges alone; count says how many. A steps_without_tickets row is a line of its own, one per arc, with its own group, which needs.get's group lists as the row itself: acknowledged, it stays so until the count of the arc's steps with no ticket rises" example:"g3.handoff_unmoved.a_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
+	Group string `json:"group,omitempty" doc:"For a line of a person's Check that stands for two or more rows, Not moved or stale tickets of one agent and situation, one agent's merges and unmerges (merged) or the tickets one done fixer may have fixed (fixed_by, whose target is the fixer): its id, which needs.get's group lists the tickets of, each with its title and state, and read_marker.set's group acknowledges alone; count says how many. A steps_without_tickets row is a line of its own, one per arc, with its own group, which needs.get's group lists as the row itself: acknowledged, it stays so until the count of the arc's steps with no ticket rises; so is a tickets_closed row, until another of the arc's tickets closes" example:"g3.handoff_unmoved.a_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
 	// Tickets are a group's tickets' keys, in Check's order, as many as fit.
 	Tickets []string `json:"tickets,omitempty" doc:"For a group: its tickets' keys, in Check's order, as many as fit, none at the write limits; needs.get's group lists them all"`
 	// New is set only on a read with since, never on a news row.
@@ -461,7 +470,7 @@ type NeedsGetIn struct {
 	Limit     int    `query:"limit" minimum:"1" maximum:"50" default:"20" doc:"With section: at most this many rows, and on the first page every weigh-in (lean) past them"`
 	// Group lists one Check line's tickets (R403): with section=check,
 	// the section's rows are the group's, each with its ticket's title.
-	Group  string `query:"group" maxLength:"96" pattern:"^g[0-9]{1,19}[.][a-z_]{1,32}[.][A-Za-z0-9_]{1,40}$" doc:"With section=check: list this Check group's tickets instead, oldest first, each with its title and state; a steps_without_tickets line's group lists its own row; the counts stay the lines'" example:"g3.handoff_unmoved.a_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
+	Group  string `query:"group" maxLength:"96" pattern:"^g[0-9]{1,19}[.][a-z_]{1,32}[.][A-Za-z0-9_]{1,40}$" doc:"With section=check: list this Check group's tickets instead, oldest first, each with its title and state; a steps_without_tickets or tickets_closed line's group lists its own row; the counts stay the lines'" example:"g3.handoff_unmoved.a_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
 	Others bool   `query:"others" doc:"With section decide or approve: page its quiet line instead, what the caller may still answer or approve that is asked of someone else; never counted, so the section's count is 0 (R406)"`
 	// Since and Epoch are News's place (BAT-240): the caller keeps them,
 	// and a read moves nothing.

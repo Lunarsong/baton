@@ -869,7 +869,7 @@ func checkRows(ctx context.Context, q store.Queryer, c *core.ReadCmd, spaces []s
 			return nil, nil, 0, err
 		}
 		// R408: the arcs it planned or holds, being built, whose open steps
-		// have no ticket.
+		// have no ticket, or whose every ticket is closed (BAT-283).
 		arcs, err := ticket.ArcRows(ctx, q, c.Actor, ids, c.Now, words)
 		if err != nil {
 			return nil, nil, 0, err
@@ -955,7 +955,8 @@ func checkRows(ctx context.Context, q store.Queryer, c *core.ReadCmd, spaces []s
 		return nil, nil, 0, err
 	}
 	// R408: the arcs being built that they or their agents planned or
-	// hold, whose open steps have no ticket.
+	// hold, whose open steps have no ticket, or whose every ticket is
+	// closed (BAT-283).
 	if err := add(ticket.ArcCheck(ctx, q, c.Actor, wide, c.Now, words)); err != nil {
 		return nil, nil, 0, err
 	}

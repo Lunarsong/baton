@@ -24,12 +24,19 @@ var (
 		"Check's one cursor hides an arc's steps_without_tickets line, whose time is when the arc entered its state, so a cursor moved past that time hides it and a rise in its count never brings it back")
 )
 
-// ownLine says a person's Check row is an arc's steps_without_tickets line
-// (R408), which its own marker alone acknowledges: its time is when the
-// arc entered its state, often before Check's cursor, and its id rises
-// with its count. "Acknowledge these n" marks it as it passes.
+// arcLine says a Check row is of an arc being built: its
+// steps_without_tickets row (R408) or its tickets_closed row (BAT-283).
+func arcLine(r api.CheckRow) bool {
+	return r.Source == api.CheckStepsWithoutTickets || r.Source == api.CheckTicketsClosed
+}
+
+// ownLine says a person's Check row is an arc's line (arcLine), which its
+// own marker alone acknowledges: its time, when the arc entered its state
+// or its last ticket closed, is often before Check's cursor, and its id
+// rises with its count or that close. "Acknowledge these n" marks it as it
+// passes.
 func ownLine(r api.CheckRow, ws map[string]int64) bool {
-	return r.Source == api.CheckStepsWithoutTickets && groupOf(r, ws) != "" && !guardCheckArcLine.Off()
+	return arcLine(r) && groupOf(r, ws) != "" && !guardCheckArcLine.Off()
 }
 
 // spaceIDs are a person's workspaces' ids by key.
@@ -73,11 +80,11 @@ var groupDid = map[string]string{
 // groupOf is a Check row's group id in a person's Check (R403): a Not
 // moved or stale row of one of the person's workspaces, by workspace,
 // situation and agent, g<workspace>.<situation>.<agent>, which holds no
-// name anyone chose; an arc's steps_without_tickets row, a line of its
-// own, by its arc (R408); "" for any other row.
+// name anyone chose; an arc's own line, by its arc (arcLine); "" for any
+// other row.
 func groupOf(r api.CheckRow, ws map[string]int64) string {
 	id, ok := ws[r.Workspace]
-	if ok && r.Source == api.CheckStepsWithoutTickets && r.Of.Ticket != "" {
+	if ok && arcLine(r) && r.Of.Ticket != "" {
 		return fmt.Sprintf("g%d.%s.%s", id, r.Source, r.Of.Ticket)
 	}
 	// The find step's rows (find-step plan, section 6): an agent's merges
@@ -117,7 +124,7 @@ func groupChecks(ctx context.Context, q store.Queryer, actor string, spaces []sp
 			continue
 		}
 		// An arc's line names its group, which its Acknowledge sends.
-		if g != "" && r.Source == api.CheckStepsWithoutTickets {
+		if g != "" && arcLine(r) {
 			r.Group = g
 		}
 		if g != "" {

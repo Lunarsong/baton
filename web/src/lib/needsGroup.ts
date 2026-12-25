@@ -5,7 +5,7 @@
 // line, and the lines a row draws from its arc and the read's arcs.
 import type { components } from '../api/schema'
 import type { CheckRow, NeedsSection, OwedRow } from '../api/types'
-import { ACTION_SECTIONS, ARC_STEPS, checkLineKey, owedId, rowKey, type SectionName } from './needs'
+import { ACTION_SECTIONS, checkLineKey, isArcLine, owedId, rowKey, type SectionName } from './needs'
 
 export type ArcBrief = components['schemas']['ArcBrief']
 export type NeedsStart = components['schemas']['NeedsStart']
@@ -74,7 +74,7 @@ export function groupByProject(sections: readonly NeedsSection[], arcs: Readonly
       if (id !== skip) put(r.arc, { id, section: name, owed: r })
     }
     // A steps row's ticket is its arc: the row drops `arc` first at the byte limit.
-    for (const c of sec?.checks ?? []) put(c.arc ?? (c.source === ARC_STEPS ? c.ticket : undefined), { id: `${name}:${checkLineKey(c)}`, section: name, check: c })
+    for (const c of sec?.checks ?? []) put(c.arc ?? (isArcLine(c) ? c.ticket : undefined), { id: `${name}:${checkLineKey(c)}`, section: name, check: c })
   }
   return { projects: [...by.values()].filter((g) => g.rows.length > 0), loose }
 }
