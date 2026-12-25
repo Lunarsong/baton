@@ -23,8 +23,8 @@
 // are named only where the viewer shares them; the rest are a count.
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
-import { api, call } from '../../api/client'
-import { hasAccount, useMembers, usePeople, useWorkspaces } from '../../api/queries'
+import { ApiError, api, call } from '../../api/client'
+import { useMembers, usePeople, useWorkspaces } from '../../api/queries'
 import type { ConnectionAddOut, ConnectionRow, ConnectionView, SessionRow, SessionView } from '../../api/types'
 import { useApi } from '../../api/useApi'
 import { CheckList } from '../../components/CheckList'
@@ -533,8 +533,18 @@ export function AddConnectionDialog({
       }
     }
     if (other) {
-      // An operator's new handle becomes an agent account first.
-      if (operator && done.current.created !== handle && !(await hasAccount('agent', handle))) {
+      // An operator's new handle becomes an agent account first. The server
+      // says whether it is new when it is needed: a list of the agents may
+      // still be on its way, or out of date.
+      const isNew = () =>
+        call(() => api.GET('/v1/agents/{handle}', { params: { path: { handle } } })).then(
+          () => false,
+          (e: unknown) => {
+            if (e instanceof ApiError && e.status === 404) return true
+            throw e
+          },
+        )
+      if (operator && done.current.created !== handle && (await isNew())) {
         await step(idemAgent, (k) => call(() => api.POST('/v1/agents', { body: { handle, idempotency_key: k } })))
         done.current.created = handle
       }
