@@ -16,6 +16,7 @@ import {
   setLimit,
   setTakeover,
   setTiming,
+  quietHoursOf,
   shown,
   takeoverRoles,
   timingOf,
@@ -32,12 +33,18 @@ describe('timings (workflow-limits.html)', () => {
   it('reads A4 when the config sets none, and shows seconds in the field’s unit', () => {
     expect(timingOf(bare, 'lease_s')).toBe(900)
     expect(timingOf(bare, 'stale_review_s')).toBe(259200)
+    expect(timingOf({ ...bare, timings: { lease_s: 0 } }, 'lease_s')).toBe(0)
     expect(shown(900, 'minutes')).toBe('15')
     expect(shown(600, 'hours')).toBe('0.17')
     expect(parseShown('20', 'minutes')).toBe(1200)
     expect(parseShown('0.5', 'minutes')).toBe(30)
     expect(parseShown(' ', 'hours')).toBeUndefined()
     expect(parseShown('two', 'hours')).toBeNaN()
+  })
+
+  // BAT-D121: 0 is a wait of its own, at once, not the default.
+  it('reads a quiet ticket’s wait of 0 hours as 0, and none named as 4 (ui_quiet_zero)', () => {
+    expect([bare, { timings: {} }, { timings: { quiet_hours: 0 } }, { timings: { quiet_hours: 168 } }].map((c) => quietHoursOf(c as Config))).toEqual([4, 4, 0, 168])
   })
 
   it('says when holders renew, a third of the lease, and what a refused value may be', () => {

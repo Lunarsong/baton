@@ -14,7 +14,7 @@ import { ProblemNotice } from '../../components/ProblemNotice'
 import { agentTag } from '../../lib/claims'
 import { ago } from '../../lib/format'
 import { projectWords } from '../../lib/problem'
-import { breakWaitTarget, claimDrift, heldMeta, holderHealth, holderName, leaseLength, readyNames, handedOffWaiting, showsUnheldLine, takeoverForced, unheldMeta, type ClaimTimings } from '../../lib/holdLine'
+import { breakWaitTarget, claimDrift, heldMeta, holderHealth, holderName, leaseLength, readyNames, handedOffWaiting, quietMeta, showsUnheldLine, takeoverForced, unheldMeta, type ClaimTimings } from '../../lib/holdLine'
 import { useIdemKey, useSubmit } from '../../lib/useSubmit'
 import { Ban, Claim, Swap, Unclaim } from '../../icons'
 import { Alert } from '../../ui/Alert'
@@ -52,6 +52,8 @@ export interface HoldLineProps {
   members: readonly MemberView[]
   roles: readonly string[]
   stateLabel: string
+  /** A state's display name, by its key. */
+  stateName: (key: string) => string
   now: number
   /** Release from an active state without a hand-off: open the hand-off composer. */
   onHandoff: () => void
@@ -96,7 +98,7 @@ export function HoldLine(p: HoldLineProps) {
                 </span>
               </span>
               {live.expires_at ? <LeaseRing expiresAt={live.expires_at} leaseS={leaseLength(live, p.timings)} notRenewing={health?.missed} now={p.now} long /> : null}
-              <span className={s.meta}>{heldMeta(live, mine, p.now)}</span>
+              <span className={s.meta}>{heldMeta(live, p.now)}</span>
               {p.canWrite && (
                 <span className={s.acts}>
                   {mine ? (
@@ -123,7 +125,8 @@ export function HoldLine(p: HoldLineProps) {
                 <span data-testid="hold-holder">Nobody holds it</span>
               </span>
               <span className={s.meta} data-testid="hold-unheld-meta">
-                {unheldMeta(p.t.category, p.cur?.waits?.count ?? 0, names, c.last, p.now, handedOffWaiting(p.t.category, c.last, p.t.state_entered_at))}
+                {quietMeta(c.quiet, { state: p.stateLabel, backTo: c.quiet?.back_to && p.stateName(c.quiet.back_to), me: p.me }, p.now) ||
+                  unheldMeta(p.t.category, p.cur?.waits?.count ?? 0, names, c.last, p.now, handedOffWaiting(p.t.category, c.last, p.t.state_entered_at))}
               </span>
               {p.canWrite && p.t.category !== 'done' && p.t.category !== 'closed' && (
                 <span className={s.acts}>
@@ -225,7 +228,7 @@ function ClaimDialog({ act, p, c, names, onDone, onCancel, onReread }: { act: Ac
   const h = live ? holderHealth(live, p.timings, p.now) : undefined
   const idleFor = live ? p.now - (live.progress_at ?? live.taken_at) : 0
   const hours = Math.round((p.timings?.human_claim_s ?? 28_800) / 3600)
-  const youHold = `You hold ${key} while your session lasts, renewed by your writes, up to ${hours} hours.`
+  const youHold = `You hold ${key} for up to ${hours} hours, while your session lasts.`
   const seen = shown?.human ? `${shown.actor} sees it.` : `${shown?.actor} and its owner see it.`
   const title =
     act === 'claim' ? `Claim ${key}?` : act === 'release' ? `Release ${key}?` : act === 'takeover' ? `Take over ${key} from ${shown?.actor}?` : `Break ${shown?.actor}’s claim on ${key}?`

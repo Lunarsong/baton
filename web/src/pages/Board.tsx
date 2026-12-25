@@ -39,7 +39,7 @@ import { AgentsStrip } from './board/AgentsStrip'
 import { PEEK_PARAM, peekSearch, recallPlace, rememberPlace, type BoardPlace } from '../lib/peek'
 import { conflictText, failureText } from '../lib/problem'
 import { useShortcuts } from '../lib/shortcuts'
-import { allowedTargets, configTargets, stateDescription, stateLabel } from '../lib/workflow'
+import { allowedTargets, configTargets, eitherStateLabel, stateDescription, stateLabel } from '../lib/workflow'
 import { useSession } from '../session'
 import { Badge } from '../ui/Badge'
 import { Button, ButtonLink } from '../ui/Button'
@@ -1119,6 +1119,9 @@ export function BoardPage() {
                   forYouHref={forYouHref(card, ws)}
                   finished={finished(c.category)}
                   heldIn={c.category === 'review' ? stateLabel(cfg, c.state) : undefined}
+                  stateName={card.quiet ? stateLabel(cfg, c.state) : undefined}
+                  backTo={card.quiet?.back_to ? eitherStateLabel(config.data, card.quiet.back_to) : undefined}
+                  me={card.quiet ? me?.person.handle : undefined}
                   kinds={kinds}
                   onDragStart={onDragStart}
                   onDragEnd={onDragEnd}

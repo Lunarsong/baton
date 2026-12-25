@@ -15,6 +15,7 @@ const pathNeedsAll = guard('ui_new_ticket_path_needs', "New ticket in a later st
 const oneOfSets = guard('ui_one_of_sets', "the missing-fields dialog asks for every field of a state's required_one_of sets, not one set (done: merged_revision or result_ref)")
 const oneOfWhenCut = guard('ui_needs_one_of_when_cut', "the missing-fields dialog of a cut refusal leaves out next_transitions' needs_one_of, so the move is refused again")
 const sendFilled = guard('ui_move_sends_filled', 'a move sends every input of its dialog, an empty one too, so a field of the set left empty is refused as a bad revision or reference')
+const waysBack = guard('ui_no_way_back', 'the quiet hours’ row says which active states have no move back to ready, by the server’s rule: a person’s move, or one that needs a reason, is none')
 const referenceForm = guard('ui_reference_form', 'a reference field takes any text, so a bad one is refused only by the server')
 
 export function states(cfg: Pick<Config, 'workflow'> | undefined): State[] {
@@ -60,6 +61,38 @@ export function allowedTargets(cfg: Config | undefined, state: string): string[]
   const to = new Set<string>()
   for (const t of transitions(cfg)) if (fromMatches(t, state) && t.to !== state) to.add(t.to)
   return all.filter((s) => to.has(s))
+}
+
+/** An active state that a quiet ticket has no way back from, or one that agents of some roles alone may make. */
+export interface NoWayBack {
+  /** The active states' keys. */
+  from: string[]
+  /** The roles whose agents may make the move back; empty when no agent may. */
+  roles: string[]
+}
+
+/**
+ * The active states of the tickets' workflow from which a ticket whose claim
+ * ran out does not go back to ready (BAT-D121), by the roles that still may:
+ * with no move there that its holder may take itself and that needs no
+ * reason, as the server judges it (OwnMoveInto). The states a config's `*`
+ * leaves are named one by one there, so `*` is none here.
+ */
+export function noWayBack(cfg: Pick<Config, 'workflow'> | undefined): NoWayBack[] {
+  if (waysBack.off()) return []
+  const all = states(cfg)
+  const out = new Map<string, NoWayBack>()
+  for (const st of all.filter((x) => x.category === 'active')) {
+    const back = (cfg?.workflow?.transitions ?? []).filter(
+      (t) => (t.from ?? []).includes(st.name) && t.to !== st.name && all.some((x) => x.name === t.to && x.category === 'ready') && !t.guards?.human_only && !t.guards?.requires_reason,
+    )
+    if (back.some((t) => !t.guards?.allowed_roles?.length)) continue
+    const roles = [...new Set(back.flatMap((t) => t.guards?.allowed_roles ?? []))]
+    const same = out.get(roles.join())
+    if (same) same.from.push(st.name)
+    else out.set(roles.join(), { from: [st.name], roles })
+  }
+  return [...out.values()]
 }
 
 /** The edge from one state to another, if the workflow has one. */

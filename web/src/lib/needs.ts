@@ -644,7 +644,8 @@ export function refusedWords(r: CheckRow, stateName: (key: string) => string = (
       }
     case 'claim_stranded':
       return {
-        title: `${who} ended its session still holding ${tk}`,
+        // A claim that ran out on a ticket with no way back to ready (code lease), or one that ended with its session.
+        title: r.code === 'lease' ? `${who}’s claim on ${tk} ran out, and it stays` : `${who} ended its session still holding ${tk}`,
         why: r.state ? `stranded ${inState(stateName(r.state))}` : 'stranded',
         tone: 'warn',
         where: `you can claim it or hand it on, on ${tk}`,

@@ -648,6 +648,43 @@ describe('the Decisions and Agents and claims cards', () => {
     expect(m.el.textContent).toContain('was: off')
   })
 
+  // BAT-D121: how long a quiet ticket waits before it goes back to Ready.
+  it('Agents and claims: a quiet ticket waits 4 hours unless an admin says otherwise; 0 is saved as 0, 168 is the most, and 4 typed is no change', async () => {
+    const m = mount(true, 'agents')
+    const box = m.tid('cfg-quiet-hours') as HTMLInputElement
+    expect([box.value, box.placeholder]).toEqual(['', '4'])
+    for (const t of ['169', '1.5', '-1', 'two']) {
+      m.type('cfg-quiet-hours', t)
+      expect(m.tid('cfg-quiet-row')?.textContent).toContain('A whole number of hours, from 0 to 168.')
+      expect((m.tid('cfg-save') as HTMLButtonElement).disabled).toBe(true)
+    }
+    m.type('cfg-quiet-hours', '4')
+    expect(m.tid('cfg-changes')?.textContent ?? '').not.toContain('change')
+    m.type('cfg-quiet-hours', '168')
+    expect(m.tid('cfg-changes')?.textContent).toBe('1 change')
+    m.type('cfg-quiet-hours', '0')
+    expect(m.tid('cfg-quiet-row')?.textContent).toContain('was: 4')
+    act(() => m.tid('cfg-save')!.click())
+    await flush()
+    const out = sent()
+    expect(out.timings).toEqual({ ...cfg.timings, quiet_hours: 0 })
+    expect(Object.keys(out).filter((k) => !(k in cfg))).toEqual(cfg.timings ? [] : ['timings'])
+  })
+
+  it('Agents and claims: where the workflow has no way back to Ready, the row says that a quiet ticket stays, who is asked, and links to the moves (ui_no_way_back)', () => {
+    const states = [{ name: 'ready', label: 'Ready', category: 'ready' }, { name: 'in-progress', label: 'In progress', category: 'active' }]
+    const of = (transitions: unknown[], admin = true) => mount(admin, 'agents', { config: { ...cfg, workflow: { initial: 'ready', states, transitions } } as unknown as Config })
+    expect(of([{ from: ['in-progress'], to: 'ready' }]).tid('cfg-quiet-stays')).toBeNull()
+    const m = of([{ from: ['in-progress'], to: 'ready', guards: { requires_reason: true } }])
+    expect(m.tid('cfg-quiet-stays')?.textContent).toBe(
+      'The workflow has no move from In progress to Ready that an agent may make by itself, with no reason to give. A quiet ticket that cannot go back stays there, and when its hours end the person who answers for its agent is asked to look at it. Add the move',
+    )
+    expect(m.tid('cfg-quiet-moves')?.getAttribute('href')).toBe('/w/PA/admin/workflow?tab=moves')
+    expect(of([{ from: ['in-progress'], to: 'ready', guards: { allowed_roles: ['qa'] } }]).tid('cfg-quiet-stays')?.textContent).toMatch(/^From In progress, only an agent in the role qa may move a ticket to Ready by itself\. A quiet ticket/)
+    const ro = of([], false)
+    expect([ro.tid('cfg-quiet-moves')?.textContent, (ro.tid('cfg-quiet-hours') as HTMLInputElement).readOnly]).toEqual(['See the workflow’s moves', true])
+  })
+
   it('Agents and claims: a member reads how agents move tickets, with nothing to change', () => {
     const a = mount(false, 'agents')
     expect(a.tid('claim-moves')?.textContent).toContain('Claim moves: off')
