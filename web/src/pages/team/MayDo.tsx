@@ -4,14 +4,16 @@
 // that gives it, for a viewer who may change the connection. A stronger one
 // (decide, propose, provision) asks once more first, in GiveDialog.
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
-import { api, call } from '../../api/client'
+import { api, ApiError, call } from '../../api/client'
 import type { ConnectionRow, ConnectionUpdateBody, ConnectionUpdateOut } from '../../api/types'
 import { GiveButton, PermissionConfirm } from '../../components/PermissionConfirm'
 import { ProblemNotice } from '../../components/ProblemNotice'
 import { Check, Lock, Plus } from '../../icons'
 import { SCOPE_WORDS } from '../../lib/approvals'
 import { asksFirst, givenWords, inUse, withScope, type MaySlot } from '../../lib/connections'
+import { conflictText } from '../../lib/problem'
 import { useIdemKey, useSubmit } from '../../lib/useSubmit'
+import { Alert } from '../../ui/Alert'
 import { Button } from '../../ui/Button'
 import { Dialog } from '../../ui/Dialog'
 import s from './MayDo.module.css'
@@ -34,6 +36,16 @@ export async function sendScopes(m: ConnectionRow, change: Pick<ConnectionUpdate
     idem.settle(e)
     throw e
   }
+}
+
+/** Why a permission was not given. Of a connection changed meanwhile, who changed it: the page reads it again, so the next press goes by what it holds now. */
+export function NotGiven({ host, error }: { host: string; error: unknown }) {
+  if (!(error instanceof ApiError && error.code === 'version_conflict')) return <ProblemNotice error={error} />
+  return (
+    <Alert tone="warning" role="alert">
+      {conflictText(host, error.problem)} Nothing was given. Press again to give it.
+    </Alert>
+  )
 }
 
 /** The list. busy is the permission on its way; give is absent for a viewer who may not change the connection. */
@@ -119,11 +131,16 @@ function GiveOne({ scope, host, busy, onClick, children }: { scope: string; host
   )
 }
 
-/** A stronger permission, given to one connection: asked once, in words (R95(a), revised). */
-export function GiveDialog({ m, scope, onClose, onDone }: { m: ConnectionRow; scope: string; onClose: () => void; onDone: (text: string, added: string[]) => void }) {
+/** A stronger permission, given to one connection: asked once, in words (R95(a), revised). m is its row as the page has it now, which reread reads again after a refusal. */
+export function GiveDialog({ m, scope, onClose, onDone, reread }: { m: ConnectionRow; scope: string; onClose: () => void; onDone: (text: string, added: string[]) => void; reread: () => Promise<void> }) {
   const idem = useIdemKey()
   const submit = useSubmit(async () => {
-    await sendScopes(m, withScope(m, scope), idem)
+    try {
+      await sendScopes(m, withScope(m, scope), idem)
+    } catch (e) {
+      void reread()
+      throw e
+    }
     onDone(givenWords(m, scope), [scope])
   })
   return (
@@ -139,7 +156,7 @@ export function GiveDialog({ m, scope, onClose, onDone }: { m: ConnectionRow; sc
         </>
       }
     >
-      <ProblemNotice error={submit.error} />
+      <NotGiven host={m.host_label} error={submit.error} />
       <PermissionConfirm who={m.agent} powers={[scope]} note={inUse(m) ? AT_ONCE : undefined} />
     </Dialog>
   )

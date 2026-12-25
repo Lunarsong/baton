@@ -52,7 +52,7 @@ import s from './Connections.module.css'
 import { ShortId } from '../../ui/ShortId'
 import { WorkspaceTile } from '../../ui/WorkspaceTile'
 import { cx } from '../../lib/cx'
-import { AT_ONCE, MayDo, sendScopes } from './MayDo'
+import { AT_ONCE, MayDo, NotGiven, sendScopes } from './MayDo'
 import { RolePicker } from './RolePicker'
 import { useTell } from './tell'
 
@@ -341,7 +341,8 @@ export function ConnectionItem({
       >
         {open ? 'Hide details' : 'Details'}
       </Button>
-      <ProblemNotice error={giveOne.error ?? details.error ?? allSessions.error ?? sessionWhole.error} />
+      <NotGiven host={m.host_label} error={giveOne.error} />
+      <ProblemNotice error={details.error ?? allSessions.error ?? sessionWhole.error} />
       {open && (
         <div className={s.more} id={detailsId}>
           <dl className={s.facts}>

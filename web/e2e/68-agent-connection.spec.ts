@@ -106,3 +106,28 @@ test('a stronger permission asks once more, and Cancel gives nothing; axe finds 
   const r = await new AxeBuilder({ page }).analyze()
   expect(r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join('; ')}`)).toEqual([])
 })
+
+test('a stronger permission refused because another admin changed the connection meanwhile is given by the next press', async ({ leadPage: page, lead }) => {
+  const web = lead.web
+  const live = await agentOn(web, 'PA', 'impl-1', 'box-a', 'implementer', ['read', 'write', 'decide'])
+  const at = connectionPath('impl-1', live.connectionId)
+  const row = async () => want(await web.call('GET', at), 200, 'connection.get').connection
+  await page.goto('/team?ws=PA&open=impl-1')
+  const card = page.locator('[data-testid="connection"][data-host="box-a"]')
+  const dialog = page.getByRole('dialog', { name: 'Permissions of box-a' })
+  await expect(card.locator('[data-give="propose"]')).toBeVisible()
+
+  // Write is taken away: the first press is refused and gives nothing back,
+  // and the next, in the same dialog, goes by what the connection holds now.
+  want(await web.call('PATCH', at, { expected_version: (await row()).version, scopes: ['read', 'decide'] }), 200, 'connection.update')
+  await card.locator('[data-give="propose"]').click()
+  await page.waitForTimeout(600)
+  await dialog.getByRole('button', { name: 'Give this permission' }).click()
+  await expect(dialog.getByRole('alert')).toContainText('box-a changed since you loaded it')
+  await expect(dialog.getByRole('alert')).toContainText('Nothing was given. Press again to give it.')
+  await expect(card.locator('[data-give="write"]')).toBeVisible()
+  expect((await row()).scopes).toEqual(['decide', 'read'])
+  await dialog.getByRole('button', { name: 'Give this permission' }).click()
+  await expect(dialog).toHaveCount(0)
+  expect((await row()).scopes).toEqual(['decide', 'propose', 'read'])
+})

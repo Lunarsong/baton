@@ -6,6 +6,7 @@ import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ConnectionRow } from '../../api/types'
+import { ApiError, type ProblemDoc } from '../../api/client'
 import { ConnectionItem } from './Connections'
 
 const sent: { scopes?: string[]; confirm?: string[]; expected_version?: number }[] = []
@@ -127,6 +128,14 @@ describe('a permission given from its card', () => {
     expect(c.said).toEqual([])
     expect(c.reread()).toBe(1)
     expect(c.host.querySelector('[role="alert"]')).not.toBeNull()
+  })
+  it('says who changed the connection meanwhile, not the versions', async () => {
+    answer = async () => {
+      throw new ApiError({ status: 409, code: 'version_conflict', detail: 'Connection c_1 is at version 4; you sent 3.', events_since: [{ seq: 9, type: 'connection.updated', actor: { handle: 'ana', kind: 'human' } }] } as unknown as ProblemDoc)
+    }
+    const c = await card(row())
+    await c.press('attach')
+    expect(c.host.querySelector('[role="alert"]')!.textContent).toBe("box-a changed since you loaded it: ana changed the connection's permissions. Nothing was given. Press again to give it.")
   })
   it('offers one its live session does not hold yet, and gives it with the same set', async () => {
     session = { session_scopes: ['read', 'write'] }

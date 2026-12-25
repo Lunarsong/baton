@@ -758,8 +758,9 @@ export function TeamPage() {
       )}
       {giving && (
         <GiveDialog
-          m={giving.m}
+          m={connectionList.find((c) => c.id === giving.m.id) ?? giving.m}
           scope={giving.scope}
+          reread={afterConnections}
           onClose={() => setGiving(undefined)}
           onDone={(text, added) => {
             setGiving(undefined)
