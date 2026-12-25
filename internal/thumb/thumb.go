@@ -44,8 +44,10 @@ const (
 	// the most one takes alone. It holds a photo of 50 megapixels as phones
 	// write them, a JPEG of 75 to 150 MB decoded, and a PNG of any size that
 	// is not interlaced. A picture whose decoder takes more a pixel is held
-	// to fewer: a progressive JPEG to about 32 megapixels, or 16 with its
-	// colours at full size; a lossless WebP to about 16.
+	// to fewer: a progressive JPEG to about 33 megapixels, or 16 with its
+	// colours at full size; an RGB JPEG to 35 to 45, a CMYK one and an
+	// interlaced PNG to 31; a lossless WebP to 14, or 10 for a lossy one
+	// with lossless transparency.
 	Budget = 256 << 20
 	// Slots is how many previews run at once, however small they are.
 	Slots = 4

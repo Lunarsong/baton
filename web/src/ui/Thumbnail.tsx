@@ -20,7 +20,9 @@
 //
 // A picture that cannot show keeps its place and size, so nothing moves:
 // "On its way" while its thumbnail is made, "Redacted" with who and when,
-// and "No preview" (past 25 megapixels), a link that opens the file.
+// and "No preview", a link that opens the file: a picture past 50
+// megapixels, one that takes over 256 MB to decode, or one the server
+// cannot read, as an animated WebP. The state does not say which.
 //
 // MoreTile is the "+N" tile, and ImageChip the one-line chip that a
 // clamped description and a decision's context show in a picture's place.
@@ -73,11 +75,14 @@ export function canOpen(p: Picture): boolean {
   return p.state === 'ready' && !!p.src
 }
 
+/** Why a picture has no preview. Its state does not say which. */
+export const noPreviewWhy = 'too large, or it cannot be drawn'
+
 /** The words a picture that cannot show keeps in its place. */
 export function offWords(p: Picture): { title: string; small?: string } {
   if (p.state === 'pending') return { title: 'On its way', small: 'the preview is being made' }
   if (p.state === 'redacted') return { title: 'Redacted', small: p.redacted }
-  if (p.state === 'no_preview') return { title: 'No preview', small: 'too large to preview' }
+  if (p.state === 'no_preview') return { title: 'No preview', small: noPreviewWhy }
   if (p.state === 'withdrawn') return { title: 'Withdrawn', small: 'its uploader took it back' }
   return { title: 'Not available', small: 'its read does not list it' }
 }

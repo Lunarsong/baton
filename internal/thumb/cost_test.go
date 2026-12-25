@@ -251,7 +251,7 @@ func noisePNG(t testing.TB, w, h int) []byte {
 
 type harm struct {
 	name, mt string
-	b        []byte
+	b        func() []byte
 	huffman  int64 // what a lossless WebP's code groups take besides, which its trees let go at once
 }
 
@@ -264,31 +264,53 @@ func harmful(t testing.TB, w, h int) []harm {
 	}
 	trees := int64(vp8lGroups * 26 << 10)
 	return []harm{
-		{"PNG, grey with a transparent colour", "image/png", blankPNG(w, h, 8, 0, false, chunk("tRNS", []byte{0, 0})), 0},
-		{"PNG, RGBA at 16 bits, after 20 MB of text", "image/png", blankPNG(w, h, 16, 6, false, chunk("tEXt", make([]byte, 20<<20))), 0},
-		{"PNG, grey at 16 bits with a transparent colour, interlaced", "image/png", blankPNG(w, h, 16, 0, true, chunk("tRNS", []byte{0, 0})), 0},
-		{"PNG, RGBA interlaced", "image/png", blankPNG(w, h, 8, 6, true), 0},
-		{"JPEG 4:2:0", "image/jpeg", blankJPEG(w, h, 0xc0, nil, [2]byte{y, 0x22}, [2]byte{cb, 0x11}, [2]byte{cr, 0x11}), 0},
-		{"JPEG 4:4:4", "image/jpeg", blankJPEG(w, h, 0xc0, nil, [2]byte{y, 0x11}, [2]byte{cb, 0x11}, [2]byte{cr, 0x11}), 0},
-		{"JPEG, each component of another sampling", "image/jpeg", blankJPEG(w, h, 0xc0, nil, [2]byte{y, 0x11}, [2]byte{cb, 0x22}, [2]byte{cr, 0x42}), 0},
-		{"JPEG, a quarter of its colours' rows, held at full size", "image/jpeg", blankJPEG(w, h, 0xc0, nil, [2]byte{y, 0x24}, [2]byte{cb, 0x21}, [2]byte{cr, 0x21}), 0},
-		{"JPEG, progressive 4:2:0 after a restart marker", "image/jpeg", blankJPEG(w, h, 0xc2, []byte{0xff, 0xd0}, [2]byte{y, 0x22}, [2]byte{cb, 0x11}, [2]byte{cr, 0x11}), 0},
-		{"JPEG, progressive 4:4:4", "image/jpeg", blankJPEG(w, h, 0xc2, nil, [2]byte{y, 0x11}, [2]byte{cb, 0x11}, [2]byte{cr, 0x11}), 0},
-		{"JPEG, RGB by its ids", "image/jpeg", blankJPEG(w, h, 0xc0, nil, [2]byte{'R', 0x22}, [2]byte{'G', 0x11}, [2]byte{'B', 0x11}), 0},
-		{"JPEG, RGB by Adobe's marker, JFIF before it", "image/jpeg", blankJPEG(w, h, 0xc0, append([]byte{0xff, 0xe0, 0, 7, 'J', 'F', 'I', 'F', 0, 0xff, 0xe0, 0, 7, 0, 0, 0, 0, 0}, adobe(0)...), [2]byte{y, 0x11}, [2]byte{cb, 0x11}, [2]byte{cr, 0x11}), 0},
-		{"JPEG, CMYK", "image/jpeg", blankJPEG(w, h, 0xc0, adobe(0), [2]byte{y, 0x11}, [2]byte{cb, 0x11}, [2]byte{cr, 0x11}, [2]byte{k, 0x11}), 0},
-		{"JPEG, YCCK progressive", "image/jpeg", blankJPEG(w, h, 0xc2, adobe(2), [2]byte{y, 0x22}, [2]byte{cb, 0x11}, [2]byte{cr, 0x11}, [2]byte{k, 0x22}), 0},
-		{"JPEG, grey, progressive", "image/jpeg", blankJPEG(w, h, 0xc2, nil, [2]byte{y, 0x11}), 0},
-		{"PNG of noise, whose thumbnails do not compress", "image/png", noisePNG(t, w, h), 0},
-		{"GIF, interlaced", "image/gif", blankGIF(t, w, h, 1), 0},
-		{"GIF of 20 frames", "image/gif", blankGIF(t, w, h, 20), 0},
-		{"WebP, lossy", "image/webp", webpFile(riffChunk("VP8 ", lossyFrame(w, h))), 0},
-		{"WebP, lossy with its alpha as it is", "image/webp", webpFile(vp8x(w, h, 1<<4), riffChunk("ALPH", make([]byte, 1+w*h)), riffChunk("VP8 ", lossyFrame(w, h))), 0},
-		{"WebP, lossy with a lossless alpha of 2,600 code groups", "image/webp", webpFile(vp8x(w, h, 1<<4), alph(2600), riffChunk("VP8 ", lossyFrame(w, h))), trees},
-		{"WebP, lossless", "image/webp", webpFile(riffChunk("VP8L", losslessBits(w, h, 1, false))), 0},
-		{"WebP, lossless of 16 colours", "image/webp", webpFile(vp8x(w, h, 0), riffChunk("VP8L", losslessBits(w, h, 1, true))), 0},
-		{"WebP, lossless of 2,600 code groups", "image/webp", webpFile(riffChunk("VP8L", losslessBits(w, h, 2600, false))), trees},
-		{"WebP, lossless of 16 colours and 2,600 code groups", "image/webp", webpFile(vp8x(w, h, 0), riffChunk("VP8L", losslessBits(w, h, 2600, true))), trees},
+		{"PNG, grey with a transparent colour", "image/png", func() []byte { return blankPNG(w, h, 8, 0, false, chunk("tRNS", []byte{0, 0})) }, 0},
+		{"PNG, RGBA at 16 bits, after 20 MB of text", "image/png", func() []byte { return blankPNG(w, h, 16, 6, false, chunk("tEXt", make([]byte, 20<<20))) }, 0},
+		{"PNG, grey at 16 bits with a transparent colour, interlaced", "image/png", func() []byte { return blankPNG(w, h, 16, 0, true, chunk("tRNS", []byte{0, 0})) }, 0},
+		{"PNG, RGBA interlaced", "image/png", func() []byte { return blankPNG(w, h, 8, 6, true) }, 0},
+		{"JPEG 4:2:0", "image/jpeg", func() []byte {
+			return blankJPEG(w, h, 0xc0, nil, [2]byte{y, 0x22}, [2]byte{cb, 0x11}, [2]byte{cr, 0x11})
+		}, 0},
+		{"JPEG 4:4:4", "image/jpeg", func() []byte {
+			return blankJPEG(w, h, 0xc0, nil, [2]byte{y, 0x11}, [2]byte{cb, 0x11}, [2]byte{cr, 0x11})
+		}, 0},
+		{"JPEG, each component of another sampling", "image/jpeg", func() []byte {
+			return blankJPEG(w, h, 0xc0, nil, [2]byte{y, 0x11}, [2]byte{cb, 0x22}, [2]byte{cr, 0x42})
+		}, 0},
+		{"JPEG, a quarter of its colours' rows, held at full size", "image/jpeg", func() []byte {
+			return blankJPEG(w, h, 0xc0, nil, [2]byte{y, 0x24}, [2]byte{cb, 0x21}, [2]byte{cr, 0x21})
+		}, 0},
+		{"JPEG, progressive 4:2:0 after a restart marker", "image/jpeg", func() []byte {
+			return blankJPEG(w, h, 0xc2, []byte{0xff, 0xd0}, [2]byte{y, 0x22}, [2]byte{cb, 0x11}, [2]byte{cr, 0x11})
+		}, 0},
+		{"JPEG, progressive 4:4:4", "image/jpeg", func() []byte {
+			return blankJPEG(w, h, 0xc2, nil, [2]byte{y, 0x11}, [2]byte{cb, 0x11}, [2]byte{cr, 0x11})
+		}, 0},
+		{"JPEG, RGB by its ids", "image/jpeg", func() []byte {
+			return blankJPEG(w, h, 0xc0, nil, [2]byte{'R', 0x22}, [2]byte{'G', 0x11}, [2]byte{'B', 0x11})
+		}, 0},
+		{"JPEG, RGB by Adobe's marker, JFIF before it", "image/jpeg", func() []byte {
+			return blankJPEG(w, h, 0xc0, append([]byte{0xff, 0xe0, 0, 7, 'J', 'F', 'I', 'F', 0, 0xff, 0xe0, 0, 7, 0, 0, 0, 0, 0}, adobe(0)...), [2]byte{y, 0x11}, [2]byte{cb, 0x11}, [2]byte{cr, 0x11})
+		}, 0},
+		{"JPEG, CMYK", "image/jpeg", func() []byte {
+			return blankJPEG(w, h, 0xc0, adobe(0), [2]byte{y, 0x11}, [2]byte{cb, 0x11}, [2]byte{cr, 0x11}, [2]byte{k, 0x11})
+		}, 0},
+		{"JPEG, YCCK progressive", "image/jpeg", func() []byte {
+			return blankJPEG(w, h, 0xc2, adobe(2), [2]byte{y, 0x22}, [2]byte{cb, 0x11}, [2]byte{cr, 0x11}, [2]byte{k, 0x22})
+		}, 0},
+		{"JPEG, grey, progressive", "image/jpeg", func() []byte { return blankJPEG(w, h, 0xc2, nil, [2]byte{y, 0x11}) }, 0},
+		{"PNG of noise, whose thumbnails do not compress", "image/png", func() []byte { return noisePNG(t, w, h) }, 0},
+		{"GIF, interlaced", "image/gif", func() []byte { return blankGIF(t, w, h, 1) }, 0},
+		{"GIF of 20 frames", "image/gif", func() []byte { return blankGIF(t, w, h, 20) }, 0},
+		{"WebP, lossy", "image/webp", func() []byte { return webpFile(riffChunk("VP8 ", lossyFrame(w, h))) }, 0},
+		{"WebP, lossy with its alpha as it is", "image/webp", func() []byte {
+			return webpFile(vp8x(w, h, 1<<4), riffChunk("ALPH", make([]byte, 1+w*h)), riffChunk("VP8 ", lossyFrame(w, h)))
+		}, 0},
+		{"WebP, lossy with a lossless alpha of 2,600 code groups", "image/webp", func() []byte { return webpFile(vp8x(w, h, 1<<4), alph(2600), riffChunk("VP8 ", lossyFrame(w, h))) }, trees},
+		{"WebP, lossless", "image/webp", func() []byte { return webpFile(riffChunk("VP8L", losslessBits(w, h, 1, false))) }, 0},
+		{"WebP, lossless of 16 colours", "image/webp", func() []byte { return webpFile(vp8x(w, h, 0), riffChunk("VP8L", losslessBits(w, h, 1, true))) }, 0},
+		{"WebP, lossless of 2,600 code groups", "image/webp", func() []byte { return webpFile(riffChunk("VP8L", losslessBits(w, h, 2600, false))) }, trees},
+		{"WebP, lossless of 16 colours and 2,600 code groups", "image/webp", func() []byte { return webpFile(vp8x(w, h, 0), riffChunk("VP8L", losslessBits(w, h, 2600, true))) }, trees},
 	}
 }
 
@@ -309,15 +331,22 @@ func TestPreviewCounts(t *testing.T) {
 	p := newPool(1<<40, 1, time.Hour, planPicture)
 	for _, size := range []image.Point{{2400, 1800}, {331, 77}} {
 		for _, c := range harmful(t, size.X, size.Y) {
-			pl, err := planPicture(sect(c.b), c.mt)
+			b := c.b()
+			pl, err := planPicture(sect(b), c.mt)
 			if err != nil {
 				t.Errorf("%s: %v", c.name, err)
 				continue
 			}
+			// The decode alone, which the thumbnails' share would hide a
+			// part of.
+			counted := pl.bytes - drawBytes(size)
+			if n := allocated(func() { _, err = pl.decode(sect(b)) }); err != nil || n > counted+c.huffman+1<<20 || size.X > 1000 && n < counted*2/5 {
+				t.Errorf("%s, %v: its decode allocated %.1f MB, %.1f counted: %v", c.name, size, mb(n), mb(counted), err)
+			}
 			src := Source{MediaType: c.mt, Width: size.X, Height: size.Y, Orientation: 6}
 			n := allocated(func() {
 				var th *Thumbs
-				if th, err = p.Make(context.Background(), sect(c.b), src); err == nil && th.SmallSize == (image.Point{}) {
+				if th, err = p.Make(context.Background(), sect(b), src); err == nil && th.SmallSize == (image.Point{}) {
 					err = errors.New("no small thumbnail")
 				}
 			})
@@ -330,7 +359,7 @@ func TestPreviewCounts(t *testing.T) {
 			if size.X > 1000 && n < pl.bytes*2/5 {
 				t.Errorf("%s, %v: %.1f MB allocated, %.1f counted: far too many", c.name, size, mb(n), mb(pl.bytes))
 			}
-			t.Logf("%-62s %9v %6.1f MB allocated %6.1f counted, a file of %d KB", c.name, size, mb(n), mb(pl.bytes), len(c.b)>>10)
+			t.Logf("%-62s %9v %6.1f MB allocated %6.1f counted, a file of %d KB", c.name, size, mb(n), mb(pl.bytes), len(b)>>10)
 		}
 	}
 }
@@ -349,13 +378,14 @@ func TestDecodeWithinBudget(t *testing.T) {
 	}
 	// A stuffed byte whose length would lead to a small grey frame's header.
 	hidden := append([]byte{0xff, 0, 0xff, 0xe1, 0xff, 0xff}, make([]byte, 0xfffd)...)
-	copy(hidden[2+0xffe1:], []byte{0xff, 0xc0, 0, 11, 8, 0, 8, 0, 8, 1, 1, 0x11, 0})
+	copy(hidden[2+0xffe1:], []byte{0xff, 0xc0, 0, 11, 8, 0, 8, 0, 8, 1, 1, 0x11, 0, 0xff, 0xda, 0, 8, 1, 1, 0, 0, 63, 0})
 	interlaced := headerPNG(5000, 5000, 16, 0, chunk("tRNS", []byte{0, 0}))
 	interlaced[28] = 1
 	binary.BigEndian.PutUint32(interlaced[29:], crc32.ChecksumIEEE(interlaced[12:29]))
-	long := webpFile(riffChunk("VP8 ", lossyFrame(16, 16)[:64]))
+	// Its first partition is there, of 16 bytes, and the rest is not.
+	long := webpFile(riffChunk("VP8 ", append([]byte{0x10, 2, 0, 0x9d, 1, 0x2a, 16, 0, 16, 0}, make([]byte, 40)...)))
 	binary.LittleEndian.PutUint32(long[4:], 1<<31)
-	binary.LittleEndian.PutUint32(long[16:], 120<<20)
+	binary.LittleEndian.PutUint32(long[16:], 15<<20)
 	late := blankJPEG(4000, 3000, 0xc0, nil, [2]byte{1, 0x22}, [2]byte{2, 0x11}, [2]byte{3, 0x11})
 	late = append(append(late[:len(late)-2:len(late)-2], adobe(0)...), 0xff, 0xd9)
 	p := NewPool()
@@ -375,7 +405,7 @@ func TestDecodeWithinBudget(t *testing.T) {
 		{"a PNG of 2,147,483,647 pixels a side", "image/png", headerPNG(1<<31-1, 1<<31-1, 16, 6), 10, 10, 1},
 		{"a GIF whose screen is 65,535 a side", "image/gif", []byte("GIF89a\xff\xff\xff\xff\x00\x00\x00,"), 10, 10, 1},
 		{"a WebP whose header says 16,777,216 a side", "image/webp", webpFile(vp8x(1<<24, 1<<24, 1<<4), riffChunk("ALPH", []byte{0, 0})), 10, 10, 1},
-		{"a WebP whose chunk says it is of 120 MB", "image/webp", long, 16, 16, 1},
+		{"a WebP whose chunk says it is of 15 MB", "image/webp", long, 16, 16, 1},
 		{"a lossless WebP of 40 megapixels, its groups unknown", "image/webp", webpFile(riffChunk("VP8L", append(losslessBits(8000, 5000, 1, false), make([]byte, 100<<10)...))), 8000, 5000, 1},
 		{"a JPEG called RGB only after its scans", "image/jpeg", late, 4000, 3000, 24},
 	} {
