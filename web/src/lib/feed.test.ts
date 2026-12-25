@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../api/client'
 import type { FeedEvent, FeedPage } from '../api/types'
 import { Feed, stopOnPageHide, watchNetwork, type FeedStatus } from './feed'
-import { FeedClock, HandSight, limited } from './feedClock.test-util'
-import { ASK_MS, HeldReads, LATE_MS, TRY_MS, UNSEEN_MS } from './heldReads'
+import { cutBy, FeedClock, HandSight, limited, noSleep } from './feedClock.test-util'
+import { ASK_MS, HeldReads, HUNG_MS, LATE_MS, TRY_MS, UNSEEN_MS } from './heldReads'
 
 function ev(seq: number): FeedEvent {
   return { seq, at: seq * 1000, type: 'ticket.updated', object_type: 'ticket', object: `t_${seq}`, actor: { handle: 'impl-1', kind: 'agent' } }
@@ -32,8 +32,6 @@ function scripted(steps: (FeedPage | Error)[]) {
   }
   return { afters, waits, read, bind: (f: Feed) => (feed = f) }
 }
-
-const noSleep = async () => {}
 
 describe('Feed (ui_feed_resume)', () => {
   it('hands on each event once, in order, and resumes from its cursor after a failure', async () => {
@@ -215,7 +213,7 @@ function heldServer(o: { hidden?: boolean; answered?: boolean } = {}) {
       reads.push(`${wait ? 'held' : 'now'} ${after}`)
       const no = wait ? refuse.held : refuse.now
       if (no) throw no
-      if (!wait) await slow.by
+      if (!wait && slow.by) await cutBy(slow.by, signal)
       if (wait && head <= after) {
         open++
         try {
@@ -323,6 +321,31 @@ describe('Feed out of sight (BAT-279)', () => {
     s.sight.show()
     await s.clock.pass(60_000)
     expect(s.states()).toEqual(['connecting', 'live', 'reconnecting', 'live', 'live'])
+    s.f.stop()
+  })
+
+  it('a read at once that never answers is ended as failed after a while, and asked again from the same cursor', async () => {
+    const s = heldServer()
+    void s.f.run()
+    await s.clock.pass(0)
+    s.sight.hide()
+    await s.clock.pass(UNSEEN_MS)
+    s.commit()
+    s.slow.by = new Promise(() => {})
+    s.sight.show()
+    await s.clock.pass(HUNG_MS - 1)
+    expect(s.reads).toEqual(['now 10', 'held 10', 'now 10'])
+    // The network is well again: only a read that is asked again finds out.
+    s.slow.by = undefined
+    await s.clock.pass(1)
+    expect(s.states().at(-1)).toBe('reconnecting')
+    await s.clock.pass(1000)
+    expect(s.reads.slice(3)).toEqual(['now 10', 'held 11'])
+    expect(s.got).toEqual([11])
+    expect(s.states().at(-1)).toBe('live')
+    // One that answered is not ended, nor is the held read after it, however long it lasts.
+    await s.clock.pass(10 * HUNG_MS)
+    expect(s.reads).toHaveLength(5)
     s.f.stop()
   })
 

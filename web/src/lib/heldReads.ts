@@ -14,7 +14,8 @@
 //     read again every TRY_MS. It stays live as of its last answer.
 //
 // A page that still says live from before, as one looked at again does,
-// stops saying so when a read meant to answer at once has not after LATE_MS.
+// stops saying so when a read meant to answer at once has not after LATE_MS;
+// after HUNG_MS that read has failed, and is asked again.
 //
 // Feed and ListFeed both keep them here, so no page has to.
 import { ApiError } from '../api/client'
@@ -26,6 +27,7 @@ const wakes = guard('ui_unseen_wake', 'a page looked at again waits out its paus
 const slept = guard('ui_unseen_slept', 'a tab whose computer slept, or that was frozen, before its time out of sight ran out trusts the held read it had, which may be dead')
 const asks = guard('ui_limit_asks', 'a page refused a held read for the limit says "reconnecting" for as long as the others are open')
 const lateSays = guard('ui_late_read_says', 'a page looked at again whose read hangs says "live" over what it showed before it was left')
+const hungEnds = guard('ui_hung_read_ends', 'a read that never answers is waited for until the browser fails it, so the page says "reconnecting" though the network is well again')
 const triesAgain = guard('ui_limit_tries', 'a page once refused a held read never tries for one again')
 
 /** How long a page is out of sight before it gives up its held read: a flip to another tab and back costs nothing. */
@@ -40,6 +42,12 @@ export const TRY_MS = 30_000
  * it does not flicker as tabs are changed.
  */
 export const LATE_MS = 2_000
+/**
+ * How long a read that asks for an answer at once may go without one before
+ * it is ended and asked again: as long as a stream may be silent, and longer
+ * than the server takes over any read, so only a lost one is ended.
+ */
+export const HUNG_MS = 45_000
 
 /** Whether the page can be seen: the document, or a test's stand-in. */
 export interface Sight {
@@ -97,8 +105,8 @@ export class HeldReads {
   private unseen = false
   /** Until when the page asks rather than waits. */
   private askUntil = -Infinity
-  /** Ends the held read now open, as given up. */
-  private giveUp?: () => void
+  /** The read now open: whether it is held, and what ends it. */
+  private open?: { held: boolean; end: (e?: Error) => void }
   /** Ends the pause now waited out. */
   private wakeUp?: () => void
 
@@ -117,7 +125,7 @@ export class HeldReads {
     const seen = () => {
       if (!this.sight.hidden()) {
         // No timer runs while the computer sleeps or the tab is frozen: the clock says how long it was.
-        if (leaving && this.now() - since >= UNSEEN_MS && !slept.off()) this.giveUp?.()
+        if (leaving && this.now() - since >= UNSEEN_MS && !slept.off() && this.open?.held) this.giveUp()
         leaving?.abort()
         leaving = undefined
         this.unseen = false
@@ -131,7 +139,7 @@ export class HeldReads {
         if (l.signal.aborted) return
         leaving = undefined
         this.unseen = true
-        this.giveUp?.()
+        if (this.open?.held) this.giveUp()
       })
     }
     const off = this.sight.onChange(seen)
@@ -165,37 +173,50 @@ export class HeldReads {
     }
   }
 
-  /** Runs one held read, or a stream; it ends with Rested when the page gives it up. */
-  async hold<T>(signal: AbortSignal, run: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  /** Runs one read, which ends with the error given to open.end. */
+  private async run<T>(held: boolean, signal: AbortSignal, read: (signal: AbortSignal) => Promise<T>): Promise<T> {
     const ctl = new AbortController()
-    const end = () => ctl.abort()
-    if (signal.aborted) end()
-    signal.addEventListener('abort', end, { once: true })
-    let given = false
-    this.giveUp = () => {
-      given = !quietRest.off()
-      end()
+    let why: Error | undefined
+    const end = (e?: Error) => {
+      why ??= e
+      ctl.abort()
     }
+    const stop = () => end()
+    if (signal.aborted) stop()
+    signal.addEventListener('abort', stop, { once: true })
+    this.open = { held, end }
     try {
-      const got = await run(ctl.signal)
-      if (given) throw new Rested()
+      const got = await read(ctl.signal)
+      if (why) throw why
       return got
     } catch (e) {
-      throw given ? new Rested() : e
+      throw why ?? e
     } finally {
-      this.giveUp = undefined
-      signal.removeEventListener('abort', end)
+      this.open = undefined
+      signal.removeEventListener('abort', stop)
     }
   }
 
-  /** Runs a read that asks for an answer at once; late is called when none has come after LATE_MS. */
-  async atOnce<T>(signal: AbortSignal, run: (signal: AbortSignal) => Promise<T>, late: () => void): Promise<T> {
+  private giveUp(): void {
+    this.open?.end(quietRest.off() ? undefined : new Rested())
+  }
+
+  /** Runs one held read, or a stream; it ends with Rested when the page gives it up. */
+  hold<T>(signal: AbortSignal, read: (signal: AbortSignal) => Promise<T>): Promise<T> {
+    return this.run(true, signal, read)
+  }
+
+  /** Runs a read that asks for an answer at once: late is called when none has come after LATE_MS, and after HUNG_MS it fails. */
+  async atOnce<T>(signal: AbortSignal, read: (signal: AbortSignal) => Promise<T>, late: () => void): Promise<T> {
     const answered = new AbortController()
-    void this.sleep(LATE_MS, answered.signal).then(() => {
-      if (!answered.signal.aborted && !signal.aborted && !lateSays.off()) late()
-    })
+    const after = (ms: number, then: () => void) =>
+      void this.sleep(ms, answered.signal).then(() => {
+        if (!answered.signal.aborted && !signal.aborted) then()
+      })
+    if (!lateSays.off()) after(LATE_MS, late)
+    if (!hungEnds.off()) after(HUNG_MS, () => this.open?.end(new Error('The read was not answered.')))
     try {
-      return await run(signal)
+      return await this.run(false, signal, read)
     } finally {
       answered.abort()
     }

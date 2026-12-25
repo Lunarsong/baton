@@ -1,13 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { EventListPage, FeedEvent } from '../api/types'
 import type { FeedStatus } from './feed'
-import { FeedClock, HandSight, limited } from './feedClock.test-util'
-import { ASK_MS, LATE_MS, TRY_MS, UNSEEN_MS } from './heldReads'
+import { cutBy, FeedClock, HandSight, limited, noSleep } from './feedClock.test-util'
+import { ASK_MS, HUNG_MS, LATE_MS, TRY_MS, UNSEEN_MS } from './heldReads'
 import { ListFeed } from './listFeed'
 
 const ev = (ws: string, seq: number): FeedEvent => ({ seq, at: seq, type: 'wait.added', object_type: 'wait', object: `w_${seq}`, workspace: ws, actor: { handle: 'impl-1', kind: 'agent' } as FeedEvent['actor'] })
 const page = (events: FeedEvent[], next: string): EventListPage => ({ epoch: 'e1', events, next_after: next, has_more: false })
-const noSleep = () => Promise.resolve()
 const enc = new TextEncoder()
 
 /** A stream that sends these chunks and ends; with none, one that stays silent until cancelled. */
@@ -164,7 +163,7 @@ function openServer() {
     onReset: () => resets++,
     read: async (cursor, signal, short) => {
       calls.push(`${short ? 'now' : 'held'} ${cursor}`)
-      if (short) await slow.by
+      if (short && slow.by) await cutBy(slow.by, signal)
       if (short && fail.now) throw fail.now
       const es = after(cursor).slice(0, most)
       if (!short && es.length === 0) await new Promise((_, reject) => signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true }))
@@ -257,6 +256,26 @@ describe('ListFeed out of sight (BAT-279)', () => {
     await s.clock.pass(60_000)
     expect(s.said().slice(-2)).toEqual(['reconnecting', 'live'])
     expect(s.streaming()).toBe(true)
+    s.f.stop()
+  })
+
+  it('a read at once that never answers is ended as failed after a while, and asked again; a stream is not', async () => {
+    const s = openServer()
+    void s.f.run()
+    await s.clock.pass(0)
+    s.sight.hide()
+    await s.clock.pass(UNSEEN_MS)
+    s.slow.by = new Promise(() => {})
+    s.sight.show()
+    await s.clock.pass(HUNG_MS - 1)
+    expect(s.calls.slice(2)).toEqual(['now PA:10'])
+    s.slow.by = undefined
+    await s.clock.pass(1001)
+    expect(s.calls.slice(2)).toEqual(['now PA:10', 'now PA:10', 'resume PA:10'])
+    expect(s.said().slice(-2)).toEqual(['reconnecting', 'live'])
+    await s.clock.pass(10 * HUNG_MS)
+    expect(s.streaming()).toBe(true)
+    expect(s.calls).toHaveLength(5)
     s.f.stop()
   })
 

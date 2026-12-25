@@ -2,7 +2,7 @@
 // seen: a clock moved by hand, whose sleeps end as it passes them, and a page
 // hidden and shown by hand.
 import { ApiError } from '../api/client'
-import type { Sight, Sleep } from './heldReads'
+import { HUNG_MS, type Sight, type Sleep } from './heldReads'
 
 export class FeedClock {
   private at = 1_000_000
@@ -48,6 +48,19 @@ export class FeedClock {
 /** Lets everything already resolved run. */
 export async function settle(): Promise<void> {
   for (let i = 0; i < 3; i++) await new Promise((r) => setTimeout(r, 0))
+}
+
+/** Passes every back-off at once; a read's time to answer never runs out. */
+export const noSleep: Sleep = (ms) => (ms < HUNG_MS ? Promise.resolve() : new Promise(() => {}))
+
+/** What a read waits on, cut off as the browser cuts one whose signal aborts. */
+export function cutBy<T>(p: Promise<T>, signal: AbortSignal): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const cut = () => reject(new DOMException('aborted', 'AbortError'))
+    if (signal.aborted) return cut()
+    signal.addEventListener('abort', cut, { once: true })
+    p.then(resolve, reject)
+  })
 }
 
 /** A page hidden and shown by hand. */
