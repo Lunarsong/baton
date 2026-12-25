@@ -3,6 +3,8 @@ package cli_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -206,8 +208,11 @@ func TestHookNoticesAtStop(t *testing.T) {
 	if r := hook("impl", "PostToolUse", `{"agent_id":"sub-1"}`); r.stdout != "" {
 		t.Fatalf("a subagent's hook shows %q", r.stdout)
 	}
-	fi, err := os.Stat(filepath.Join(cfg, "inbox", "impl.notices"))
-	if err != nil || runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600 {
+	kept, _ := filepath.Glob(filepath.Join(cfg, "inbox", "impl.notices.*"))
+	if len(kept) != 1 {
+		t.Fatalf("the kept notices: %q; want one file", kept)
+	}
+	if fi, err := os.Stat(kept[0]); err != nil || runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600 {
 		t.Fatalf("the kept notices: %v, %v; want a file of mode 0600", fi, err)
 	}
 	const armed = `{"background_tasks":[{"command":"baton inbox follow"}]}`
@@ -227,5 +232,95 @@ func TestHookNoticesAtStop(t *testing.T) {
 	writePrivate(t, filepath.Join(cfg, "inbox", "impl.claude-code.offset"), "not a number")
 	if r := hook("impl", "Stop", `{"background_tasks":[]}`); r.stdout != "" || r.stderr == "" {
 		t.Errorf("a stop whose inbox cannot be read prints %q, %q; want its reason on standard error alone", r.stdout, r.stderr)
+	}
+}
+
+// noOutput refuses each write, as the pipe of a session that has gone does.
+type noOutput struct{}
+
+func (noOutput) Write([]byte) (int, error) { return 0, errors.New("broken pipe") }
+
+// TestHookNoticesOutliveAFailedHook: a notice a hook took and could not
+// print is shown by the next hook a minute on, once, and by none before,
+// since the hook that took it may still be printing it.
+func TestHookNoticesOutliveAFailedHook(t *testing.T) {
+	f := newFake(t)
+	cfg := enrolledConfig(t, f.URL)
+	mustRun(t, "--config-dir", cfg, "session", "start", "--role", "PA=implementer")
+	f.answer = func(w http.ResponseWriter, r seen) { withNotices(w, api.TicketListOut{}, lostClaim) }
+	args := []string{"--config-dir", cfg, "inbox", "read", "--hook", "PostToolUse", "--reader", "claude-code"}
+	keptAMinute := func() {
+		t.Helper()
+		kept, _ := filepath.Glob(filepath.Join(cfg, "inbox", "session.notices.*"))
+		if len(kept) != 1 {
+			t.Fatalf("kept: %q; want the notice's one file", kept)
+		}
+		ago := time.Now().Add(-61 * time.Second)
+		if err := os.Chtimes(kept[0], ago, ago); err != nil {
+			t.Fatal(err)
+		}
+	}
+	runIn(t, strings.NewReader(`{"agent_id":"sub-1"}`), args...) // it hears the notice, and leaves it
+	keptAMinute()
+	var errb strings.Builder
+	root := cli.NewRoot(noOutput{}, &errb)
+	root.SetIn(strings.NewReader("{}"))
+	root.SetArgs(args)
+	if err := root.Execute(); err != nil || !strings.Contains(errb.String(), "broken pipe") {
+		t.Fatalf("a hook that cannot print: %v, %q; want exit 0 and why on standard error", err, errb.String())
+	}
+	next := func() string {
+		t.Helper()
+		r := runIn(t, strings.NewReader("{}"), args...)
+		if r.code != 0 || r.stderr != "" {
+			t.Fatalf("exit %d, %q", r.code, r.stderr)
+		}
+		return r.stdout
+	}
+	if got := next(); got != "" {
+		t.Errorf("a hook within the minute shows %q; want it left to the one that took it", got)
+	}
+	keptAMinute()
+	if got := next(); !strings.Contains(got, lostClaim) {
+		t.Errorf("a minute on the hook shows %q; want %q", got, lostClaim)
+	}
+	if left, _ := filepath.Glob(filepath.Join(cfg, "inbox", "session.notices.*")); len(left) != 0 {
+		t.Errorf("shown, the notice is still kept: %q", left)
+	}
+}
+
+// TestHooksAtOnceShareNotices: hooks of parallel tool calls show each kept
+// notice once between them, and lose none.
+func TestHooksAtOnceShareNotices(t *testing.T) {
+	f := newFake(t)
+	cfg := enrolledConfig(t, f.URL)
+	mustRun(t, "--config-dir", cfg, "session", "start", "--role", "PA=implementer")
+	const hooks, notices = 8, 40
+	if err := os.MkdirAll(filepath.Join(cfg, "inbox"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for n := range notices {
+		line := fmt.Sprintf("%q\n", fmt.Sprintf("PA-%d taken over.", 100+n))
+		writePrivate(t, filepath.Join(cfg, "inbox", fmt.Sprintf("session.notices.%d-1", 1_000_000_000_000_000_000+n)), line)
+	}
+	got := make(chan string, hooks)
+	for range hooks {
+		go func() {
+			var out, errb strings.Builder
+			root := cli.NewRoot(&out, &errb)
+			root.SetIn(strings.NewReader("{}"))
+			root.SetArgs([]string{"--config-dir", cfg, "inbox", "read", "--hook", "UserPromptSubmit", "--reader", "claude-code"})
+			_ = root.Execute()
+			got <- out.String() + errb.String()
+		}()
+	}
+	var all strings.Builder
+	for range hooks {
+		all.WriteString(<-got)
+	}
+	for n := range notices {
+		if text := fmt.Sprintf("PA-%d taken over.", 100+n); strings.Count(all.String(), text) != 1 {
+			t.Errorf("%q is shown %d times", text, strings.Count(all.String(), text))
+		}
 	}
 }

@@ -4,9 +4,11 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -144,14 +146,19 @@ func sayNotices(c *cobra.Command, b *noticeBox) {
 }
 
 // hookNotices are the files in which the hooks keep the notices of the
-// session the configuration directory works as: due, those heard and not
-// shown yet, a JSON string a line, which one hook at a time takes by
-// renaming it; and shown, when each was shown last.
-type hookNotices struct{ due, shown string }
+// session the configuration directory works as. Each renewal that hears some
+// writes a file of its own, a JSON string a line. A hook takes one by
+// renaming it, so of two hooks at once one shows it, and removes it once it
+// has printed it: one it left behind, killed before that, the next hook
+// takes after hookPrints. shown says when each notice was shown last.
+type hookNotices struct{ dir, due, shown string }
+
+// hookPrints is how long a hook that has taken notices is left to print them.
+const hookPrints = time.Minute
 
 func hookNoticesFor(d *configDir) hookNotices {
 	p := strings.TrimSuffix(renewStampFile(d), ".renewed")
-	return hookNotices{due: p + ".notices", shown: p + ".notices-shown.json"}
+	return hookNotices{dir: filepath.Dir(p), due: filepath.Base(p) + ".notices.", shown: p + ".notices-shown.json"}
 }
 
 // keep adds the notices a renewal heard. They are kept in a file because
@@ -166,31 +173,15 @@ func (f hookNotices) keep(texts []string) error {
 		line, _ := json.Marshal(t)
 		b.Write(append(line, '\n'))
 	}
-	w, err := os.OpenFile(f.due, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
-	if err != nil {
-		return err
-	}
-	_, err = w.Write(b.Bytes())
-	if cerr := w.Close(); err == nil {
-		err = cerr
-	}
-	return err
+	return writeFileAtomic(filepath.Join(f.dir, fmt.Sprintf("%s%d-%d", f.due, time.Now().UnixNano(), os.Getpid())), b.Bytes())
 }
 
-// take returns the notices to show now, those shown within hookNoticeAgain
-// left out, and records them as shown.
-func (f hookNotices) take(now time.Time) ([]string, error) {
-	mine := fmt.Sprintf("%s.%d", f.due, os.Getpid())
-	if err := os.Rename(f.due, mine); err != nil {
-		if os.IsNotExist(err) {
-			return nil, nil
-		}
-		return nil, err
-	}
-	b, err := os.ReadFile(mine)
-	_ = os.Remove(mine)
-	if err != nil {
-		return nil, err
+// take returns the notices to show now, oldest first, those shown within
+// hookNoticeAgain left out, and what to call once they are printed.
+func (f hookNotices) take(now time.Time) (texts []string, printed func() error, err error) {
+	files, texts, err := f.claim(now)
+	if len(files) == 0 {
+		return nil, nil, err
 	}
 	shown := map[string]int64{}
 	if s, err := os.ReadFile(f.shown); err == nil {
@@ -202,29 +193,77 @@ func (f hookNotices) take(now time.Time) ([]string, error) {
 		}
 	}
 	var out []string
-	for sc := bufio.NewScanner(bytes.NewReader(b)); sc.Scan(); {
-		var t string
-		if json.Unmarshal(sc.Bytes(), &t) != nil {
-			continue
-		}
+	for _, t := range texts {
 		if _, again := shown[t]; again && !guardHookNoticesOnce.Off() {
 			continue
 		}
 		shown[t] = now.UnixMilli()
 		out = append(out, noticeWords(t))
 	}
-	if len(out) == 0 {
-		return nil, nil
+	remove := func() {
+		for _, p := range files {
+			_ = os.Remove(p)
+		}
 	}
-	return out, writeFileAtomic(f.shown, jsonBytes(shown))
+	if len(out) == 0 {
+		remove()
+		return nil, nil, err
+	}
+	return out, func() error {
+		remove()
+		return writeFileAtomic(f.shown, jsonBytes(shown))
+	}, err
+}
+
+// claim takes the kept files nobody is printing, and reads the notices in
+// them.
+func (f hookNotices) claim(now time.Time) (files, texts []string, err error) {
+	entries, err := os.ReadDir(f.dir)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil, nil
+	}
+	const by = ".by-"
+	for _, e := range entries {
+		kept, ok := strings.CutPrefix(e.Name(), f.due)
+		if !ok {
+			continue
+		}
+		kept, _, taken := strings.Cut(kept, by)
+		if taken {
+			if fi, err := e.Info(); err != nil || now.Sub(fi.ModTime()) < hookPrints {
+				continue
+			}
+		}
+		mine := filepath.Join(f.dir, fmt.Sprintf("%s%s%s%d", f.due, kept, by, os.Getpid()))
+		b, rerr := []byte(nil), os.Rename(filepath.Join(f.dir, e.Name()), mine)
+		if rerr == nil {
+			_ = os.Chtimes(mine, now, now)
+			b, rerr = os.ReadFile(mine)
+		}
+		if errors.Is(rerr, os.ErrNotExist) {
+			continue // another hook has it
+		}
+		if rerr != nil {
+			err = rerr
+			continue
+		}
+		files = append(files, mine)
+		for sc := bufio.NewScanner(bytes.NewReader(b)); sc.Scan(); {
+			var t string
+			if json.Unmarshal(sc.Bytes(), &t) == nil {
+				texts = append(texts, t)
+			}
+		}
+	}
+	return files, texts, err
 }
 
 // hookNoticesDue takes the notices the hook adds to the agent's context. A
 // configuration directory it cannot name is the inbox's to report.
-func hookNoticesDue(g *Globals) ([]string, error) {
+func hookNoticesDue(g *Globals) (texts []string, printed func() error, err error) {
 	d, err := g.configDir()
 	if err != nil {
-		return nil, nil
+		return nil, nil, nil
 	}
 	return hookNoticesFor(d).take(time.Now())
 }

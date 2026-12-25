@@ -223,7 +223,7 @@ func runHook(in io.Reader, out, errw io.Writer, g *Globals, reader, event string
 	if input.AgentID != "" || (event == "Stop" && input.StopHookActive) {
 		return
 	}
-	told, err := hookNoticesDue(g)
+	told, saidNotices, err := hookNoticesDue(g)
 	if err != nil {
 		report(err)
 	}
@@ -287,6 +287,11 @@ func runHook(in io.Reader, out, errw io.Writer, g *Globals, reader, event string
 	if _, err := out.Write(outb); err != nil {
 		report(err)
 		return
+	}
+	if len(told) > 0 {
+		if err := saidNotices(); err != nil {
+			report(err)
+		}
 	}
 	if len(shown) > 0 {
 		if err := f.writeOffset(shown[len(shown)-1].N); err != nil {
