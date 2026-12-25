@@ -1204,12 +1204,12 @@ export function choiceOf(d: Pick<DecisionView, 'options' | 'recommendation' | 'r
 
 /**
  * The decision's links below its options (R467), each once: a link the
- * context already names is not repeated, unless it says why to look at it,
- * which the context's link does not. i is the look's own index, which its
+ * context already names is not repeated, unless it has a picture or says why
+ * to look at it, which the context's link does not. i is the look's own index, which its
  * picture's key ("look-i") keeps.
  */
 export function linksNotIn(looks: readonly DecisionLook[] | null | undefined, text: string): { look: DecisionLook; i: number }[] {
-  return (looks ?? []).map((look, i) => ({ look, i })).filter(({ look }) => look.why || !namesLink(text, look.url))
+  return (looks ?? []).map((look, i) => ({ look, i })).filter(({ look }) => look.image || look.why || !namesLink(text, look.url))
 }
 
 /** The text names this address, not a longer one it starts: pull/12 is not pull/123. */

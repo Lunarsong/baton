@@ -1,8 +1,8 @@
 // Links (R467; slice 2c plan, section 6; ruling 33; R127, R133;
 // decision-2c.html): what the asker wants seen, below the options, never
 // folded, and kept once the decision is answered; a link the context
-// already names is not repeated unless it says why to look at it (the host
-// passes the rest as items). Each
+// already names is not repeated unless it has a picture or says why to look
+// at it (the host passes the rest as items). Each
 // look is a quiet tile: its kind, its label, why to look at it, and the
 // host it opens on, parsed from its address, with where that host opens;
 // the whole tile is its link. On a phone each is a compact row, the icon
