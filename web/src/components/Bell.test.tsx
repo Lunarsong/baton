@@ -38,12 +38,18 @@ async function bell() {
       waiting = []
       for (const r of w) r({ data: { notifications: rows, new: rows.length, as_of: { PA: 60 } }, response: new Response('{}') })
     })
+  const fail = () =>
+    act(async () => {
+      const w = waiting
+      waiting = []
+      for (const r of w) r({ error: { type: 'about:blank', title: 'No', status: 500, code: 'internal', detail: 'No.' }, response: new Response('{}', { status: 500 }) })
+    })
   const press = () => act(async () => host.querySelector<HTMLElement>(tid('bell'))!.click())
   const again = () => act(async () => window.dispatchEvent(new Event('focus')))
   const text = () => host.querySelector(tid('bell-list'))?.textContent ?? ''
   const rows = () => host.querySelectorAll(tid('bell-row')).length
   const pill = () => host.querySelector(tid('bell-pill'))?.textContent
-  return { answer, press, again, text, rows, pill }
+  return { answer, fail, press, again, text, rows, pill }
 }
 
 it('opened before its first read, the list says it is reading, then shows the rows, none behind a pill', async () => {
@@ -67,4 +73,25 @@ it('opened empty, it takes the first rows to come at once and holds the next beh
   await b.answer(row(8), row(7))
   expect(b.rows()).toBe(1)
   expect(b.pill()).toBe('1 new')
+})
+
+it('a first read that failed says so, not No notifications, and the next read shows the rows', async () => {
+  const b = await bell()
+  await b.press()
+  await b.fail()
+  expect(b.text()).toContain('could not be read')
+  expect(b.text()).not.toContain('No notifications.')
+  await b.again()
+  await b.answer(row(7))
+  expect(b.rows()).toBe(1)
+})
+
+it('its rows gone while it is open, a new one waits behind the pill, beside no word that there are none', async () => {
+  const b = await bell()
+  await b.answer(row(7))
+  await b.press()
+  await b.answer(row(8))
+  expect(b.rows()).toBe(0)
+  expect(b.pill()).toBe('1 new')
+  expect(b.text()).not.toContain('No notifications.')
 })

@@ -46,6 +46,8 @@ const ICONS: Record<BellRow['kind'], ComponentType<{ size?: number; className?: 
 const EMPTY =
   'No notifications. Items for you that are overdue, urgent or due within a day, escalations to you, overrides of your answers, your claims taken over or broken, and failed sign-ins to your account come here. Everything else goes to your digest.'
 
+const UNREAD = 'Your notifications could not be read. The bell reads again within a minute.'
+
 /** The bell and its list. names: workspace names by key, for each row's place. */
 export function Bell({ names }: { names: ReadonlyMap<string, string> }) {
   const q = useApi(KEY, () => call(() => api.GET('/v1/notifications')), { trust: EVERY_MS })
@@ -147,7 +149,8 @@ export function Bell({ names }: { names: ReadonlyMap<string, string> }) {
             </Button>
           )}
           {shown.length === 0 ? (
-            <p className={s.empty}>{q.data || q.error ? EMPTY : 'Reading your notifications…'}</p>
+            // With rows behind the pill, those shown having gone, the pill says it all.
+            arrived === 0 && <p className={s.empty}>{q.data ? EMPTY : q.error ? UNREAD : 'Reading your notifications…'}</p>
           ) : (
             <ul className={s.list}>
               {shown.map((n) => {
