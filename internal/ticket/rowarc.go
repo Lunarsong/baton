@@ -43,9 +43,10 @@ type rowArc struct {
 // two reads however many the tickets: the tickets above them, from tree
 // when the caller has read it and else those alone, and the plans of the
 // arcs whose steps they were made from. A step's place counts the plan's
-// open and done steps from 1, as the project page numbers them; a step the
-// plan has dropped has none, nor has one of another arc's plan, as a
-// ticket moved under another arc keeps it.
+// open and done steps from 1, as the project page numbers them, in
+// item.list's order: of steps at one position the one placed or changed
+// last comes first. A step the plan has dropped has none, nor has one of
+// another arc's plan, as a ticket moved under another arc keeps it.
 func rowArcs(ctx context.Context, q store.Queryer, sp *space, ws int64, tree *ArcTree, list []*row) (map[string]rowArc, error) {
 	out := map[string]rowArc{}
 	if tree == nil {
@@ -83,7 +84,7 @@ func rowArcs(ctx context.Context, q store.Queryer, sp *space, ws int64, tree *Ar
 		return out, nil
 	}
 	rows, err := q.QueryContext(ctx, "SELECT ticket_id, id FROM item WHERE workspace_id = ? AND ticket_id IN ("+placeholders(len(arcs))+
-		") AND state <> ? ORDER BY ticket_id, position, created_seq", append(append([]any{ws}, toAny(arcs)...), api.ItemDropped)...)
+		") AND state <> ? ORDER BY ticket_id, position, touched_seq DESC, id", append(append([]any{ws}, toAny(arcs)...), api.ItemDropped)...)
 	if err != nil {
 		return nil, err
 	}
