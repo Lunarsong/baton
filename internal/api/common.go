@@ -68,6 +68,8 @@ const (
 	// PatternWaitingOn is decision.list's and ticket.list's waiting_on,
 	// and owed.list's party: me, actor:<handle> or role:<label>.
 	PatternWaitingOn = `^(me|actor:[a-z0-9][a-z0-9._-]{0,39}|role:[A-Za-z0-9][A-Za-z0-9._-]{0,39})$`
+	// PatternArcFilter is ticket.list's arc: an arc's key, or none.
+	PatternArcFilter = `^(none|[A-Z][A-Z0-9]{1,9}-[1-9][0-9]{0,17})$`
 	// PatternItemOwner is an item's owner: a member's handle,
 	// role:<label>, or ticket:holder for whoever holds the ticket
 	// (ruling 19); PatternItemOwnerFilter is item.list's owner, which
@@ -157,7 +159,7 @@ var Patterns = []string{PatternKey, PatternWorkspace, PatternTicket, PatternHand
 	PatternSectionID, PatternSectionRef, PatternCommentID, PatternAskID,
 	PatternConnectionID, PatternSessionID, PatternCredentialID, PatternInstallID, PatternVersion,
 	PatternEntryID, PatternRevision, PatternURL, PatternAddressee,
-	PatternDecision, PatternOptionKey, PatternBatchKey, PatternManyKey, PatternDelegate, PatternWaitingOn, PatternItemOwner, PatternItemOwnerFilter,
+	PatternDecision, PatternOptionKey, PatternBatchKey, PatternManyKey, PatternDelegate, PatternWaitingOn, PatternArcFilter, PatternItemOwner, PatternItemOwnerFilter,
 	PatternProposal, PatternEnrolmentRequestID, PatternGrantID, PatternUserCode,
 	PatternWaitID, PatternItemID, PatternLinkID, PatternLinkRef, PatternEventCursor, PatternFragment,
 	PatternAttachmentID, PatternAttachmentRef, PatternName, PatternLintRuleID, PatternLintAllowID, PatternLintRuleRef,
