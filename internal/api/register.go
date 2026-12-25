@@ -518,7 +518,7 @@ func specs() []registry.Spec {
 			Events: []string{"entry.appended", "wait.satisfied", "wait.closed", "ticket.unblocked", "similar.related_shown"},
 			Errors: []string{problem.CodeNotWaitParty, problem.CodeReservedWaitKind,
 				problem.CodeAskAsQuestion, problem.CodeAnswerAsNote, problem.CodeChoicesAsQuestion, problem.CodeReservedEntryType, problem.CodeInvalidReference, problem.CodeEvidenceRequired,
-				problem.CodeRequiredFieldsMissing, problem.CodeNotMember, problem.CodeNoEligibleAnswerer,
+				problem.CodeRequiredFieldsMissing, problem.CodeNotMember, problem.CodeNoEligibleAnswerer, problem.CodeAlreadyAsked,
 				// The lease guards a hand-off entry, as handoff.write's (R211).
 				problem.CodeClaimRequired, problem.CodeNotHolder, problem.CodeClaimLost, problem.CodeClaimExpired}},
 		{Name: "entry.list", Method: get, Path: "/v1/tickets/{key}/entries",

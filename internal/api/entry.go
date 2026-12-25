@@ -104,6 +104,9 @@ type EntryFields struct {
 	AssignRequest bool `json:"assign_request,omitempty" doc:"Question: set by the server on the question asking the assign.unsure_to role to assign a ticket the board was not sure of; never sent"`
 	// Block says the asker of an assign auto question waits on its answer.
 	Block bool `json:"block,omitempty" doc:"Question with assign auto: the asker waits on the answer, so with no fit it goes to any_human, whom a question wait can name"`
+	// SortSteps marks the question that asks an agent to put a project's
+	// tickets that are on no step of its plan where they belong (BAT-182).
+	SortSteps bool `json:"sort_steps,omitempty" doc:"Question on a project, to an agent: it asks the agent to put the project's tickets that are on no step on the steps they belong to; the project's page shows it and its answer. A project has one open at a time"`
 	// Severity is a finding's severity, one of the config's severities.
 	Severity string `json:"severity,omitempty" lint:"text" minLength:"1" maxLength:"40" doc:"Finding: one of the config's severities" example:"blocker"`
 	// At is where a finding is.
@@ -175,6 +178,7 @@ type EntryRow struct {
 	EvidenceKey string `json:"evidence_key,omitempty" doc:"An evidence entry's key, cut to 40 bytes" example:"checkout-runs"`
 	Target      string `json:"target,omitempty" doc:"The entry a correction or answer points at"`
 	Addressee   string `json:"addressee,omitempty" doc:"A question's addressee, cut to 20 bytes" example:"lead"`
+	SortSteps   bool   `json:"sort_steps,omitempty" doc:"A question asking an agent to put the project's tickets that are on no step where they belong"`
 	// Decision is a decision entry's decision key (slice 2b).
 	Decision string `json:"decision,omitempty" doc:"A decision entry's decision key" example:"PA-D7"`
 	// Verdict is a review entry's verdict.

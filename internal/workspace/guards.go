@@ -15,6 +15,8 @@ var (
 		"member.update gives a viewer an arcs level, or makes a person holding one a viewer and keeps it, so a viewer holds the arcs permission")
 	guardMemberRowFit = guard.Declare("member_row_fit",
 		"member.list and workspace.list rows are sent whole, past 360 bytes with many long role labels")
+	guardMemberLive = guard.Declare("member_live_connection",
+		"member.get says an agent has a live connection when its last was revoked, has expired or is not to this workspace")
 	guardConfigFit = guard.Declare("config_fit",
 		"a config_invalid refusal lists every violation whatever its size, and names no operation for the rest")
 	guardValidateSamePath = guard.Declare("validate_same_path",

@@ -58,7 +58,7 @@ func TestEveryCodeHasStatusFixAndRetryRule(t *testing.T) {
 		CodeFieldImmutable: 422, CodeDeadlineTooSoon: 422, CodeSupersedesOrUnrelatedRequired: 422,
 		CodeReasoningRequired: 422, CodeNotDelegable: 422,
 		CodePossibleDuplicate: 422, CodeDuplicateOfClosed: 422, CodeDuplicateStateMissing: 422, CodeUseMarkDuplicate: 422,
-		CodeMergeKind: 422, CodeMergeNotAllowed: 403, CodeOpenQuestionToPerson: 409,
+		CodeMergeKind: 422, CodeMergeNotAllowed: 403, CodeOpenQuestionToPerson: 409, CodeAlreadyAsked: 409,
 		CodeEnrolmentDenied: 403, CodeRequestClosed: 409, CodeNotNarrowing: 422, CodeConfirmationRequired: 422,
 		CodeAgentExists: 409, CodeNotProposable: 422, CodeProposalMismatch: 422, CodeGrantsDisabled: 403, CodeGrantExceeded: 403, CodeInstallIDInUse: 409,
 		CodeNotWaitParty: 403, CodeReservedWaitKind: 422, CodeDependencyCycle: 422, CodeTooManyItems: 422, CodeTooManyLinks: 422,

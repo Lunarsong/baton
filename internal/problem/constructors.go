@@ -296,6 +296,12 @@ func SupersessionConflict(detail, newer string) *Problem {
 	return New(CodeSupersessionConflict, detail, "Supersede or answer "+newer+" instead.").With("newer", newer)
 }
 
+// AlreadyAsked is 409 already_asked: a question whose like is open already;
+// entry names the one that stands.
+func AlreadyAsked(detail, entry string) *Problem {
+	return New(CodeAlreadyAsked, detail, "").With("entry", entry)
+}
+
 // DecisionClosed is 409 decision_closed: a plain answer to a decision
 // already answered, defaulted, withdrawn or moot. answer is the effective
 // answer, verbatim (cut and marked only to fit the refusal envelope).
