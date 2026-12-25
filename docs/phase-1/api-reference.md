@@ -638,7 +638,7 @@ Golden-size tests (tests that fail when a response outgrows its budget) run in C
 | Session-start digest | 6 KB |
 | Session-start agent rules | 8 KB (8,192 bytes), beside the digest and the session's 1 KB part, for agents' sessions only: every acting workspace with rules is listed cut first, then each gets its rules whole, in key order, while the list fits; a cut one says `cut: true` and names `baton call config.get ws=KEY` |
 | Agent-check warnings | 1 KB in all, after the fitted reply: at most 3 of `answer_as_note` and `ask_as_question`, each fix with its asking sentence and no length limit of its own; one `choices_as_question`, its fix with the choosing sentence; `pictures_not_in_decision` lists at most 6 pictures, then the read that lists the rest. Under `agent_checks: refuse`, the refusal's detail counts every one found, and its violations fit the refusal envelope, the rest under `omitted` (B) |
-| `ticket_without_step` | 1 KB, beside `ticket.create`'s acknowledgement: five open steps, each step's words cut to 60 characters and 80 bytes, and a count |
+| `ticket_without_step` | 1 KB, beside `ticket.create`'s acknowledgement: five open steps, each step's words cut to 60 characters and 64 bytes, and a count |
 | Daily rollup | 8 KB per workspace |
 | Since I last looked | 50 lines |
 | MCP tool list, per profile | Pending owner question 6 (design 19). Measured below; the 14 KB (14,336 bytes) once assumed fits no profile |

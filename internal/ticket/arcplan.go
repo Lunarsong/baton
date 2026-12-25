@@ -67,7 +67,7 @@ const (
 	// ticket_without_step: characters, then bytes as sent, which hold the
 	// warning to 1 KB whatever the words' alphabet.
 	stepWordsMost  = 60
-	stepWordsBytes = 80
+	stepWordsBytes = 64
 )
 
 // pullRequest matches a pull or merge request named in words or by its
@@ -311,16 +311,16 @@ func withoutStep(c *core.Cmd, cfg *workflow.Config, parent, key string, version 
 	if s, ok := cfg.ForType(arcType).StateByName(arcState); ok && closedCategory(s.Category) {
 		return nil, nil
 	}
-	steps := "Its open steps are "
+	steps, fits, leave := "Its open steps, by place in the plan: ", "one of them", "If no step fits, leave it."
 	if open == 1 {
-		steps = "Its one open step is "
+		steps, fits, leave = "Its one open step is step ", "that step", "If it does not fit, leave it."
 	}
 	if more := open - len(named); more > 0 {
 		named = append(named, fmt.Sprintf("%d more, which item.list (GET /v1/tickets/%s/items) lists", more, arc))
 	}
 	return []problem.Violation{{Code: WarnTicketWithoutStep, Field: "fields." + FieldFromItem,
-		Detail: fmt.Sprintf("%s is on no step of %s's plan, so the plan does not show this work. %s%s. If it is work on one of them, put it there with ticket.update (PATCH /v1/tickets/%s): expected_version %d and fields.from_item the step's id. If no step fits, leave it.",
-			key, arc, steps, core.AndList(named), key, version)}}, nil
+		Detail: fmt.Sprintf("%s is on no step of %s's plan, so the plan does not show this work. %s%s. If it is work on %s, put it there with ticket.update (PATCH /v1/tickets/%s): expected_version %d and fields.from_item the step's id. %s",
+			key, arc, steps, core.AndList(named), fits, key, version, leave)}}, nil
 }
 
 // stepCount is "1 step has" or "N steps have".
