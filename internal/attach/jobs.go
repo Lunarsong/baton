@@ -27,8 +27,20 @@ const (
 	jobDelete    = "delete"
 )
 
+// A job's states. A thumbnail's row says a try has begun before anything of
+// the picture is read, so a try the server ended in is counted: the next
+// start finds the row still drawing. A try that returns, whatever it found,
+// and one stopped with the server, leaves it waiting.
+const (
+	jobPending   = "pending"      // waiting, or a delete to do
+	jobRunning   = "running"      // a delete, or a first try to draw
+	jobEnded     = "ended"        // waiting; the server ended in a try once
+	jobRedrawing = "ended_redraw" // a try to draw after the server ended in one
+)
+
 // The guards of the jobs (slice 4 plan, sections 2 and 7).
 var (
+	guardDrawEnds  = guard.Declare("thumb_draw_ends", "a picture the server ends in drawing is drawn again at every start, without limit")
 	guardSweepRows = guard.Declare("sweep_rows_only", "the sweep deletes an attachment nothing cites, not only the objects no row needs")
 	guardDeleteJob = guard.Declare("blob_delete_job", "a delete job leaves a withdrawn or redacted file's bytes and thumbnails in the store")
 )
@@ -55,19 +67,33 @@ type job struct {
 	ws       int64
 	kind     string
 	sha      string
+	state    string
 	attempts int
 }
 
-// runBlobJobs runs the jobs that are due: thumbnails two at a time, then
-// deletes. A job that fails is retried later, its wait doubling up to an
-// hour; a job never gives up, but for a picture too slow to draw
-// (slowTries).
+// ended says the server ended in a try to draw it.
+func (j job) ended() bool { return j.state != jobPending }
+
+// waits is the state a thumbnail's job waits in once a try returns.
+func (j job) waits() string {
+	if j.kind == jobThumbnail && j.ended() {
+		return jobEnded
+	}
+	return jobPending
+}
+
+// runBlobJobs runs the jobs that are due: thumbnails, thumb.Slots at a
+// time, then those the server ended in once, each alone, so a picture that
+// ends the server is found and no other is blamed for it, then deletes. A
+// job that fails is retried later, its wait doubling up to an hour; a job
+// never gives up, but for a picture too slow to draw (slowTries) and one
+// the server ended in twice.
 func (s *service) runBlobJobs(ctx context.Context, d deps.Deps) error {
 	if s.store == nil {
 		return nil
 	}
 	now := d.Clock.NowMs()
-	rows, err := d.Store.R.QueryContext(ctx, `SELECT workspace_id, kind, key, attempts FROM blob_job WHERE state IN ('pending', 'running')
+	rows, err := d.Store.R.QueryContext(ctx, `SELECT workspace_id, kind, key, state, attempts FROM blob_job WHERE state IN ('pending', 'running', 'ended', 'ended_redraw')
 		AND next_at <= ? ORDER BY next_at, workspace_id, key LIMIT 32`, now)
 	if err != nil {
 		return err
@@ -75,7 +101,7 @@ func (s *service) runBlobJobs(ctx context.Context, d deps.Deps) error {
 	var due []job
 	for rows.Next() {
 		var j job
-		if err := rows.Scan(&j.ws, &j.kind, &j.sha, &j.attempts); err != nil {
+		if err := rows.Scan(&j.ws, &j.kind, &j.sha, &j.state, &j.attempts); err != nil {
 			rows.Close()
 			return err
 		}
@@ -98,7 +124,7 @@ func (s *service) runBlobJobs(ctx context.Context, d deps.Deps) error {
 		}
 	}
 	for _, j := range due {
-		if j.kind != jobThumbnail {
+		if j.kind != jobThumbnail || j.ended() {
 			continue
 		}
 		wg.Add(1)
@@ -111,6 +137,11 @@ func (s *service) runBlobJobs(ctx context.Context, d deps.Deps) error {
 	}
 	wg.Wait()
 	for _, j := range due {
+		if j.kind == jobThumbnail && j.ended() {
+			run(j, func() error { return s.makeThumbnails(ctx, d, j) })
+		}
+	}
+	for _, j := range due {
 		if j.kind == jobDelete {
 			run(j, func() error { return s.deleteBytes(ctx, d, j.ws, j.sha) })
 		}
@@ -119,7 +150,8 @@ func (s *service) runBlobJobs(ctx context.Context, d deps.Deps) error {
 }
 
 // retry records a job's failure and when it is tried again; only the kind
-// of failure is recorded, never an address or a body.
+// of failure is recorded, never an address or a body. A job stopped with
+// the server is no failure: it waits as it did.
 func (s *service) retry(ctx context.Context, d deps.Deps, j job, cause error) {
 	wait := min(time.Duration(1<<min(j.attempts, 12))*time.Second, time.Hour)
 	reason := "the store failed"
@@ -129,11 +161,49 @@ func (s *service) retry(ctx context.Context, d deps.Deps, j job, cause error) {
 		reason = "the picture took too long to draw"
 	}
 	now := d.Clock.NowMs()
-	_ = bookkeep(ctx, d.Store, 0, func(ctx context.Context, tx *store.Tx) error {
-		_, err := tx.ExecContext(ctx, `UPDATE blob_job SET attempts = attempts + 1, next_at = ?, last_error = ?, updated_at = ?
-			WHERE workspace_id = ? AND kind = ? AND key = ?`, now+wait.Milliseconds(), reason, now, j.ws, j.kind, j.sha)
+	stopped := ctx.Err() != nil
+	_ = bookkeep(context.WithoutCancel(ctx), d.Store, 0, func(ctx context.Context, tx *store.Tx) error {
+		if stopped {
+			_, err := tx.ExecContext(ctx, `UPDATE blob_job SET state = ?, updated_at = ? WHERE workspace_id = ? AND kind = ? AND key = ?`,
+				j.waits(), now, j.ws, j.kind, j.sha)
+			return err
+		}
+		_, err := tx.ExecContext(ctx, `UPDATE blob_job SET state = ?, attempts = attempts + 1, next_at = ?, last_error = ?, updated_at = ?
+			WHERE workspace_id = ? AND kind = ? AND key = ?`, j.waits(), now+wait.Milliseconds(), reason, now, j.ws, j.kind, j.sha)
 		return err
 	})
+}
+
+// begin records that a try to draw a picture begins, committed before
+// anything of it is read. It answers false when there is nothing to draw:
+// the job is gone, or the server ended in two tries, and then the picture
+// has no preview.
+func (s *service) begin(ctx context.Context, d deps.Deps, j job) (bool, error) {
+	if guardDrawEnds.Off() {
+		return true, nil
+	}
+	if j.state == jobRedrawing {
+		if s.log != nil {
+			s.log.Warn("attach.no_preview", "workspace", j.ws, "sha256", j.sha[:12], "why", "the server ended twice while it was drawn")
+		}
+		return false, s.finishThumb(ctx, d, j.ws, j.sha, api.AttachmentNoPreview)
+	}
+	next := jobRunning
+	if j.ended() {
+		next = jobRedrawing
+	}
+	begun := false
+	err := bookkeep(ctx, d.Store, 0, func(ctx context.Context, tx *store.Tx) error {
+		res, err := tx.ExecContext(ctx, `UPDATE blob_job SET state = ?, updated_at = ? WHERE workspace_id = ? AND kind = ? AND key = ? AND state = ?`,
+			next, d.Clock.NowMs(), j.ws, j.kind, j.sha, j.state)
+		if err != nil {
+			return err
+		}
+		n, err := res.RowsAffected()
+		begun = n > 0
+		return err
+	})
+	return begun, err
 }
 
 // putter writes a file the server made itself.
@@ -205,6 +275,9 @@ var draw = (*thumb.Pool).Make
 // while it reads them, so a delete job waits.
 func (s *service) makeThumbnails(ctx context.Context, d deps.Deps, j job) error {
 	ws, sha := j.ws, j.sha
+	if ok, err := s.begin(ctx, d, j); err != nil || !ok {
+		return err
+	}
 	leave := bytesGate.share(gateKey(ws, sha), currentSettings().lease)
 	defer leave()
 	b, err := loadBlob(ctx, d.Store.R, ws, sha)

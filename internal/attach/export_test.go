@@ -40,6 +40,16 @@ func ShareGate(ws int64, sha string) func() { return bytesGate.share(gateKey(ws,
 // SlowTries is how often a picture too slow to draw is tried again.
 const SlowTries = slowTries
 
+// SetDraws puts f in the place of a picture's drawing, which it is given,
+// and returns what restores it.
+func SetDraws(f func(ctx context.Context, draw func() (*thumb.Thumbs, error)) (*thumb.Thumbs, error)) func() {
+	was := draw
+	draw = func(p *thumb.Pool, ctx context.Context, src io.Reader, s thumb.Source) (*thumb.Thumbs, error) {
+		return f(ctx, func() (*thumb.Thumbs, error) { return was(p, ctx, src, s) })
+	}
+	return func() { draw = was }
+}
+
 // SetSlowDraws makes a picture's drawing run past its time while slow says
 // so, and returns what restores it.
 func SetSlowDraws(slow func() bool) func() {

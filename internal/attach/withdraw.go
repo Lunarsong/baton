@@ -128,10 +128,11 @@ func withdrawHandler() core.Write[api.AttachmentWithdrawIn, withdrawTarget, api.
 }
 
 // queueJob queues a bookkeeping job for a hash, due at once: a thumbnail
-// or a delete. A job of the same kind and hash already queued stays.
+// or a delete. A job of the same kind and hash already queued stays, and a
+// thumbnail's keeps its state, which counts the tries the server ended in.
 func queueJob(ctx context.Context, q store.Queryer, ws int64, kind, sha string, now int64) error {
 	_, err := q.ExecContext(ctx, `INSERT INTO blob_job (workspace_id, kind, key, state, attempts, next_at, created_at, updated_at)
-		VALUES (?, ?, ?, 'pending', 0, ?, ?, ?) ON CONFLICT (workspace_id, kind, key) DO UPDATE SET state = 'pending', next_at = excluded.next_at,
-		updated_at = excluded.updated_at`, ws, kind, sha, now, now, now)
+		VALUES (?, ?, ?, 'pending', 0, ?, ?, ?) ON CONFLICT (workspace_id, kind, key) DO UPDATE SET
+		state = CASE WHEN blob_job.kind = 'thumbnail' THEN blob_job.state ELSE 'pending' END, next_at = excluded.next_at, updated_at = excluded.updated_at`, ws, kind, sha, now, now, now)
 	return err
 }
