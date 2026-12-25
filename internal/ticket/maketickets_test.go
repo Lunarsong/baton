@@ -114,7 +114,7 @@ func TestMakeTicketsOnClosedArc(t *testing.T) {
 			w.setState(arc, st)
 			p := w.lead.Call("item.make_tickets", apitest.P{"key": arc}, body{"idempotency_key": "PA:closed:" + st}).
 				WantProblem(t, http.StatusUnprocessableEntity, problem.CodeTicketClosed)
-			if want := fmt.Sprintf("%s is %s, a %s state: no ticket is made from its steps.", arc, st, map[string]string{"done": "done", "dropped": "closed"}[st]); p.Detail != want {
+			if want := fmt.Sprintf("%s is %s: no ticket is made from its steps.", arc, map[string]string{"done": "Done, a done state", "dropped": "Dropped, a closed state"}[st]); p.Detail != want {
 				t.Errorf("%s arc: %q; want %q", st, p.Detail, want)
 			}
 			// The one refusal is item.make_tickets's own: no step's create
