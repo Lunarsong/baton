@@ -226,6 +226,12 @@ test('nobody is asked in vain: a viewer sees no line, and a planner with no conn
   await expect(line(page)).toHaveText('3 tickets are on no step. plan-1 wrote the plan and cannot be asked just now: put each on its step from the ticket’s own page.')
   await expect(line(page).getByRole('button')).toHaveCount(0)
   await shoot(page, lead, 'nobody')
+
+  // Once the project is finished no ticket of it moves, so the line goes.
+  want(await move(lead.web, w.arc, 'dropped', { reason: 'The card partner left.' }), 200, 'drop the project')
+  await page.reload()
+  await expect(page.getByTestId('arc-added')).toBeVisible()
+  await expect(line(page)).toHaveCount(0)
 })
 
 test('the longest step words and a long answer stay in the page', async ({ leadPage: page, lead }) => {
@@ -246,19 +252,27 @@ test('the longest step words and a long answer stay in the page', async ({ leadP
   await fits(page)
 })
 
-test('a ticket’s page reads its project’s plan and the project once each, for its Plan step row', async ({ leadPage: page, lead }) => {
+test('a ticket’s page reads its project’s plan and the project once each, for its Plan step row, on a step or on none', async ({ leadPage: page, lead }, info) => {
   test.setTimeout(120_000)
   const w = await world(lead, { loose: LOOSE.slice(6).map(([t]) => t) })
-  const reads: string[] = []
+  const rows = want(await lead.web.call('GET', `/v1/workspaces/PA/tickets?parent=${w.arc}&limit=50`), 200, 'ticket.list').tickets as { key: string }[]
+  const onStep = rows.map((r) => r.key).find((k) => !w.loose.includes(k))!
+  let reads: string[] = []
   page.on('request', (r) => {
     const u = new URL(r.url())
-    if (r.method() === 'GET' && u.pathname.startsWith('/v1/tickets/')) reads.push(u.pathname.slice('/v1/tickets/'.length))
+    if (r.method() === 'GET' && u.pathname.startsWith('/v1/') && u.pathname !== '/v1/events') reads.push(u.pathname + u.search)
   })
-  await page.goto(`/t/${w.loose[0]}`)
-  await expect(page.getByTestId('summary-from-plan')).toContainText(`On no step of ${w.arc}’s plan`)
-  await page.waitForLoadState('load')
-  await page.waitForTimeout(1500)
-  // The project itself is the row's one read more: its state, which says whether a ticket may still be moved.
-  expect(reads.filter((r) => r === w.arc || r.startsWith(`${w.arc}/`)).sort()).toEqual([w.arc, `${w.arc}/items`])
-  expect(reads.filter((r) => r === w.loose[0])).toHaveLength(1)
+  for (const [k, says] of [[w.loose[0]!, `On no step of ${w.arc}’s plan`], [onStep, `${w.arc} · step 1 of 4`]] as const) {
+    reads = []
+    await page.goto(`/t/${k}`)
+    await expect(page.getByTestId('summary-from-plan')).toContainText(says)
+    await page.waitForTimeout(1500)
+    // The plan's items, and the project itself, whose state says whether the ticket may still be moved: each once.
+    const ofProject = reads.map((r) => r.split('?')[0]!.slice('/v1/tickets/'.length)).filter((r) => r === w.arc || r.startsWith(`${w.arc}/`))
+    expect(ofProject.sort()).toEqual([w.arc, `${w.arc}/items`])
+    const twice = reads.filter((r, n) => reads.indexOf(r) !== n)
+    info.annotations.push({ type: 'reads', description: `${says}: ${reads.length}, twice: ${twice.join(' ') || 'none'}` })
+    console.log(`reads of ${says}: ${reads.length}, twice: ${twice.join(' ') || 'none'}`)
+    expect(twice).toEqual([])
+  }
 })
