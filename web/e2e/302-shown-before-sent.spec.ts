@@ -4,7 +4,8 @@
 // once the answer comes. An agent that proves to be in the workspace chosen
 // is added to the next one only by a press made after that one is shown; a
 // read that fails is offered again, what was typed kept; and Cancel sends
-// nothing more, and says what was already made.
+// nothing more, and says what was already made. Two quick presses in one place,
+// or a key held down, give no power that the first press only asks about.
 import type { Locator, Page } from '@playwright/test'
 import { agentOn, connectionPath, want } from './support/api'
 import { expect, test } from './support/fixtures'
@@ -191,4 +192,104 @@ test('Enrol an agent: Cancel while the account is being made sends nothing more,
   expect(sent).toEqual(['POST /v1/agents'])
   expect((await lead.web.call('GET', '/v1/agents/rev-9')).status).toBe(200)
   expect((await lead.web.call('GET', '/v1/workspaces/PA/members/rev-9')).status).toBe(404)
+})
+
+/** Two quick presses in one place, as a hand makes them: a double click, or on a phone a double tap. */
+async function pressTwice(page: Page, button: Locator) {
+  await button.scrollIntoViewIfNeeded()
+  const b = (await button.boundingBox())!
+  const [x, y] = [b.x + b.width / 2, b.y + b.height / 2]
+  if (test.info().project.name !== 'phone') return page.mouse.dblclick(x, y)
+  await page.touchscreen.tap(x, y)
+  await page.touchscreen.tap(x, y)
+}
+
+/** Holds a key down on what has the focus, as long as a slow hand does: a press and its repeats. */
+async function holdKey(page: Page, key: string) {
+  for (let i = 0; i < 6; i++) await page.keyboard.down(key)
+  await page.keyboard.up(key)
+}
+
+test('two quick presses, or a key held down, on a button that asks before it gives powers give none @webkit', async ({ leadPage: page, lead }) => {
+  want(await lead.web.call('POST', '/v1/workspaces', { key: 'ATLAS', name: 'Atlas', admin: 'lead' }), 201, 'workspace.create')
+  await agentOn(lead.web, 'PA', 'impl-2', 'win-1', 'implementer', ['read', 'write', 'decide'])
+  const sent = writes(page)
+  /** The button that asks, pressed each way, and what gives them there; by a single press at the end. */
+  const asksOnly = async (dialog: Locator, ask: Locator) => {
+    const confirm = dialog.getByTestId('permission-confirm')
+    for (const press of [() => pressTwice(page, ask), async () => (await ask.focus(), await holdKey(page, 'Enter')), async () => (await ask.focus(), await holdKey(page, 'Space'))]) {
+      await press()
+      await expect(confirm).toBeVisible()
+      await page.evaluate(() => new Promise((r) => setTimeout(r, 300)))
+      expect(sent).toEqual([])
+      await dialog.getByRole('button', { name: 'Cancel' }).click()
+      await expect(confirm).toHaveCount(0)
+    }
+  }
+
+  await page.goto('/team?ws=PA&open=impl-2')
+  await page.locator('[data-testid="connection"][data-host="win-1"]').getByTestId('connection-rescope').click()
+  const permissions = page.getByRole('dialog', { name: 'Permissions of win-1' })
+  await permissions.getByRole('checkbox', { name: 'propose', exact: true }).check()
+  await asksOnly(permissions, permissions.getByTestId('rescope-save'))
+  await permissions.getByRole('button', { name: 'Cancel' }).click()
+
+  const enrol = await openEnrol(page)
+  await enrol.getByLabel('Agent', { exact: true }).selectOption('impl-2')
+  await enrol.getByLabel('Host label').fill('box-r')
+  await enrol.getByRole('checkbox', { name: 'decide', exact: true }).check()
+  await asksOnly(enrol, enrol.getByRole('button', { name: 'Add connection' }))
+  await enrol.getByRole('button', { name: 'Cancel' }).click()
+
+  await page.goto('/team?open=impl-2')
+  await page.getByRole('button', { name: 'Add impl-2 to a workspace…' }).click()
+  const add = page.getByTestId('add-agent')
+  await add.getByLabel('Workspace').selectOption('ATLAS')
+  await expect(add.getByTestId('add-agent-add')).not.toHaveAttribute('aria-disabled')
+  await asksOnly(add, add.getByTestId('add-agent-add'))
+
+  // One press on each, a moment between them, gives them.
+  await add.getByTestId('add-agent-add').click()
+  await add.getByTestId('permission-confirm-give').click()
+  await expect(add).toBeHidden()
+  expect(sent).toHaveLength(1)
+})
+
+test('the grid: two quick presses on Review send none of the changes', async ({ leadPage: page, lead }) => {
+  await agentOn(lead.web, 'PA', 'impl-2', 'win-1', 'implementer')
+  await page.goto('/team?view=connections')
+  const sent = writes(page)
+  await page.locator('[data-scope="decide"] input').first().check()
+  await pressTwice(page, page.getByTestId('grid-review'))
+  await expect(page.getByTestId('grid-review-dialog').getByTestId('permission-confirm')).toBeVisible()
+  // Where Review was may be the page beside the dialog, so the dialog's own button is pressed as the second click too.
+  await page.getByTestId('grid-save-now').dispatchEvent('click', { detail: 2 })
+  expect(sent).toEqual([])
+  await page.getByTestId('grid-save-now').click()
+  await expect(page.getByTestId('grid-review-dialog')).toBeHidden()
+  expect(sent).toHaveLength(1)
+})
+
+test('Add agents: a key held down since before the agent is read adds nothing once it is @desktop', async ({ leadPage: page, lead }) => {
+  want(await lead.web.call('POST', '/v1/workspaces', { key: 'ATLAS', name: 'Atlas', admin: 'lead' }), 201, 'workspace.create')
+  await agentOn(lead.web, 'PA', 'impl-2', 'win-1', 'implementer')
+  await page.goto('/team?open=impl-2')
+  const sent = writes(page)
+  const dialog = page.getByTestId('add-agent')
+  const add = dialog.getByTestId('add-agent-add')
+  for (const key of ['Enter', 'Space']) {
+    const read = await hold(page, /\/v1\/agents\?.*\bin=ATLAS\b/)
+    await page.getByRole('button', { name: 'Add impl-2 to a workspace…' }).click()
+    await read.held
+    await add.focus()
+    await page.keyboard.down(key)
+    read.release()
+    await expect(add).not.toHaveAttribute('aria-disabled')
+    await page.keyboard.down(key)
+    await page.keyboard.up(key)
+    await page.evaluate(() => new Promise((r) => setTimeout(r, 300)))
+    expect(sent).toEqual([])
+    await dialog.getByRole('button', { name: 'Cancel' }).click()
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
+  }
 })

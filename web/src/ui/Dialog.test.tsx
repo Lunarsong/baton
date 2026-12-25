@@ -64,11 +64,10 @@ describe('Dialog: a key held down', () => {
     const host = document.createElement('div')
     document.body.append(host)
     const root = createRoot(host)
+    cleanup.push(() => (act(() => root.unmount()), host.remove()))
     await act(async () => root.render(<Dialog title="Invite" onClose={() => {}}><input /><textarea /></Dialog>))
     const taken = (on: string, key: string, repeat: boolean) => host.querySelector(on)!.dispatchEvent(new KeyboardEvent('keydown', { key, repeat, bubbles: true, cancelable: true }))
     expect([taken('input', 'Enter', false), taken('input', 'Enter', true), taken('input', 'a', true), taken('textarea', 'Enter', true)]).toEqual([true, false, true, true])
-    act(() => root.unmount())
-    host.remove()
   })
 })
 
