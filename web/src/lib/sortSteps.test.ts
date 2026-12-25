@@ -11,12 +11,12 @@ describe('the ask’s words', () => {
     const body = askText({ ws: 'PA', arc: 'PA-1', tickets: keys(8), steps: steps(3) })
     expect(askNames(body)).toEqual({ tickets: keys(8), steps: steps(3).map((x) => x.id) })
     for (const call of ['entry.get key=PA-1 id=', 'ticket.list ws=PA arc=PA-1', 'ticket.get key=PA-5', 'item.list key=PA-1', 'ticket.update key=PA-5', 'claim.take key=PA-1', 'handoff.write key=PA-1', 'baton needs']) expect(body).toContain(call)
-    expect(body.startsWith('Put the 8 tickets of PA-1 that are on no step of its plan on the step each belongs to.')).toBe(true)
+    expect(body.startsWith('Put the 8 tickets of PA-1 that are on no step where they belong. Read how with `baton call entry.get key=PA-1 id=ID`')).toBe(true)
   })
 
   it('names one ticket as one', () => {
     const body = askText({ ws: 'PA', arc: 'PA-1', tickets: ['PA-5'], steps: steps(1) })
-    expect(body.startsWith('Put the ticket of PA-1 that is on no step of its plan on the step it belongs to.')).toBe(true)
+    expect(body.startsWith('Put the ticket of PA-1 that is on no step where it belongs.')).toBe(true)
     expect(askNames(body)).toEqual({ tickets: ['PA-5'], steps: [id(0)] })
   })
 

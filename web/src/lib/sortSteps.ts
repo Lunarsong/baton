@@ -35,7 +35,8 @@ export function askText({ ws, arc, tickets, steps }: { ws: string; arc: string; 
   const one = tickets.length === 1
   const text = (chars: number) =>
     [
-      `Put ${one ? 'the ticket' : `the ${tickets.length} tickets`} of ${arc} that ${one ? 'is' : 'are'} on no step of its plan on the step ${one ? 'it belongs' : 'each belongs'} to. Read this question whole for which and how: \`baton call entry.get key=${arc} id=ID\`, where ID is the target of the command that answers it.`,
+      // A row of baton needs keeps the start alone: what is asked, then the read that gives the rest.
+      `Put the ${one ? 'ticket' : `${tickets.length} tickets`} of ${arc} that ${one ? 'is' : 'are'} on no step where ${one ? 'it belongs' : 'they belong'}. Read how with \`baton call entry.get key=${arc} id=ID\`: ID is the target in the command that answers this question. Move ${one ? 'it' : 'each'} onto the step of the plan it belongs to, then answer with what fits no step, and why.`,
       `Tickets on no step${more > 0 ? `, the first ${named.length} of ${tickets.length}` : ''}: ${named.join(', ')}`,
       ...(more > 0 ? [`The other ${more} are the rows with no item that \`${list}\` gives. Sort them too.`] : []),
       'Open steps of the plan, each by its number, its id and its words:',

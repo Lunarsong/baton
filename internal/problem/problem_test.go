@@ -28,7 +28,7 @@ import (
 // retryable.
 func TestEveryCodeHasStatusFixAndRetryRule(t *testing.T) {
 	codes := Codes()
-	if len(codes) != 121 {
+	if len(codes) != 122 {
 		t.Fatalf("%d codes: %v", len(codes), codes)
 	}
 	retryable := map[string]bool{CodeBusy: true, CodeRateLimited: true, CodeOutcomeUnknown: true, CodeLintRulesChanged: true}
