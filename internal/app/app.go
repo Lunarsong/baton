@@ -198,7 +198,7 @@ func noticeHooks() deps.Module {
 							newest = m
 						}
 					}
-					out[id] = notice.BehindMark{At: newest.At, Seq: newest.Seq}
+					out[id] = notice.BehindMark{At: newest.At, Seq: newest.Seq, Approved: f.Newest == api.BehindApproved}
 				}
 				return out, now, nil
 			},

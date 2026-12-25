@@ -691,7 +691,7 @@ export function refusedWords(r: CheckRow, stateName: (key: string) => string = (
           ? `${w.full}: ${inState(stateName(r.state))} for ${spanWords} while held`
           : claimed
             ? `Not moved: ${w.full}`
-            : r.code === 'working_unmoved' || handoff
+            : r.code === 'working_unmoved' || r.code === 'approved_unmoved' || handoff
               ? 'Not moved for a day'
               : r.code === 'done_unmoved'
                 ? SAID_DONE_WHY
@@ -699,8 +699,9 @@ export function refusedWords(r: CheckRow, stateName: (key: string) => string = (
       // A ticket stale too has this one row (R403): both reasons, and what a person can do about nobody working on it.
       const stale = !!r.stale_at && !staleFoldGuard.off()
       return {
-        // working_unmoved's title names the agent and the state, so its why
-        // says only how long (R381); a hand-off's is the one wording, "handed
+        // working_unmoved's title names the agent and the state, and
+        // approved_unmoved's says it whole, so the why says only how long
+        // (R381); a hand-off's is the one wording, "handed
         // it off a day ago and nobody picked it up" (R389).
         title: handoff ? `${who} ${w.did}` : `${who} ${w.didOn(tk, r.state ? stateName(r.state) : undefined)}`,
         why: !stale ? why : handoff ? 'Not moved, and nothing has changed since: nobody is working on it' : `${why}; nothing has changed since: nobody is working on it`,
@@ -776,9 +777,10 @@ export function groupWords(r: CheckRow): { title: string; why: string; where: st
     items_settled_unmoved: `settled the items of ${n} but did not move them`,
     claimed_unmoved: `holds ${n} but has not moved them`,
     items_untouched: `has not touched the items of ${n}`,
+    approved_unmoved: `has not closed ${n} since they were approved`,
   }
   const why =
-    r.code === 'working_unmoved'
+    r.code === 'working_unmoved' || r.code === 'approved_unmoved'
       ? 'Not moved for a day'
       : r.code === 'claimed_unmoved'
         ? `Not moved: ${w.full}`

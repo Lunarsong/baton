@@ -77,7 +77,12 @@ type Tickets struct {
 
 // BehindMark is the newest change that makes a ticket behind: when it was
 // made, in Unix milliseconds, and its event's sequence number.
-type BehindMark struct{ At, Seq int64 }
+type BehindMark struct {
+	At, Seq int64
+	// Approved: the change is the ticket's approval, not work on it, so
+	// the holder is told to close it (BAT-269).
+	Approved bool
+}
 
 var tickets atomic.Pointer[Tickets]
 
@@ -355,6 +360,9 @@ func mostBehind(ctx context.Context, q store.Queryer, s identity.SessionRef, ws 
 	}
 	if id == "" {
 		return nil, nil
+	}
+	if flags[id].Approved {
+		return &notice{rank: rankBehind, at: at, ws: ws, text: held[id] + " was approved and is not closed: close it, or release it."}, nil
 	}
 	return &notice{rank: rankBehind, at: at, ws: ws, text: held[id] + ": not moved since you worked on it in " + state + ": move it, or release it."}, nil
 }

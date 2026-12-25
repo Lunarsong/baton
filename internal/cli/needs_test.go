@@ -626,8 +626,9 @@ func TestNeedsRows(t *testing.T) {
 				owed("enrolment_request", "enrolment.get", map[string]any{"ticket": "", "object": "er_1"}), owed("actor", "wait.get", map[string]any{"waits": []string{"w_1"}}),
 				owed("ticket", "wait.get", map[string]any{"waits": []string{"w_2"}}), owed("items", "item.list", nil), owed("review", "ticket.get", nil),
 				owed("moon", "wait.get", nil)}},
-			map[string]any{"section": "check", "count": 2, "more": 0, "checks": []any{
-				news("behind", "PA-8", map[string]any{"what": "you worked on it", "move": "move it to in-progress"}), news("steps_without_tickets", "PA-9", map[string]any{"read": "", "what": "3 steps have no ticket"})}},
+			map[string]any{"section": "check", "count": 3, "more": 0, "checks": []any{
+				news("behind", "PA-8", map[string]any{"what": "you worked on it", "move": "move it to in-progress"}),
+				news("behind", "PA-10", map[string]any{"what": "PA-10 was approved and is not closed", "move": "move it to done"}), news("steps_without_tickets", "PA-9", map[string]any{"read": "", "what": "3 steps have no ticket"})}},
 			map[string]any{"section": "fyi", "count": 14, "more": 11, "checks": []any{
 				news("mention", "PA-1", map[string]any{"what": "@impl-1", "entry_type": "summary", "read": "summary.get", "section": "goal"}),
 				news("mention", "PA-2", map[string]any{"what": "@impl-1", "entry_type": "step", "read": "item.get", "object": "i_1"}),
@@ -670,7 +671,7 @@ func TestNeedsRows(t *testing.T) {
   PA-12   your claim ended: the server closed the ticket
           baton call ticket.get key=PA-12
   PA-7    moon phase: It is full
-Waiting on you (18)
+Waiting on you (19)
           PA-D1  rev-1 asks you to decide: The words      baton call decision.get key=PA-D1
           PA-D2  lead asks your view: The words           baton call decision.get key=PA-D2
           PA-D3  rev-1 asks your view: The words          baton call decision.get key=PA-D3
@@ -687,6 +688,8 @@ Waiting on you (18)
           4 more: baton call needs.get section=decide
           PA-8   you worked on it: move it to in-progress
           baton call ticket.get key=PA-8
+          PA-10  was approved and is not closed: move it to done
+          baton call ticket.get key=PA-10
           PA-9   3 steps have no ticket
 FYI (14)
           PA-1  lead mentioned you in a summary: @impl-1

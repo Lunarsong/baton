@@ -161,3 +161,24 @@ func TestBehindOnAnothersMove(t *testing.T) {
 		w.want("after a person's move to ready", 200, []string{k + ": not moved since you worked on it in ready: move it, or release it."})
 	})
 }
+
+// TestApprovedHoldNotice (BAT-269; fake clock): a holder whose ticket was
+// approved over an hour ago is told to close it, never that it was not
+// moved since it was worked on, beside the line that tells it that it
+// still holds the claim (R482).
+func TestApprovedHoldNotice(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		lead := w.Lead()
+		k := newTicket(t, w.World, 1)
+		w.ready(k)
+		w.agent.Call("claim.take", apitest.P{"key": k}, body{"move_to": "in-progress", "expected_version": 2, "ttl_s": 7200}).WantSuccess(t)
+		w.toReview(k)
+		for _, to := range []string{"awaiting-approval", "approved"} {
+			lead.Call("ticket.transition", apitest.P{"key": k}, body{"expected_version": version(t, lead, k), "to": to}).WantSuccess(t)
+		}
+		w.Clock.Advance(61 * time.Minute)
+		w.want("an hour after the approval", 200, []string{k + " was approved and is not closed: close it, or release it.",
+			"You still hold " + k + " in approved: release it (baton call claim.release key=" + k + ")."})
+	})
+}
