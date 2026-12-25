@@ -71,6 +71,7 @@ test('@desktop a quiet ticket on the board, in the panel and on its page, as it 
   await quiet(page, taken).waitFor()
   await card(page, taken).locator('[data-card-link]').click()
   await expect(page.getByTestId('peek-quiet').getByTestId('card-quiet')).toHaveAccessibleName(says)
+  await expect(page.getByTestId('peek-quiet-next')).toHaveText(new RegExp(`^impl-1’s claim ran out, and it goes back to Ready ${AT}$`))
 
   // Another agent takes one: the panel's mark and the card's go, and the card names its holder.
   want(await other.session.call('POST', `/v1/tickets/${taken}/claim`, {}), 200, 'claim by another')

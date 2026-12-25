@@ -121,6 +121,10 @@ it.each([[false, 1], [true, 0]])('a quiet ticket’s mark in the panel; Not move
   await act(async () => {})
   expect(host.querySelectorAll('[data-testid="ticket-not-moved"]')).toHaveLength(behind ? 1 : 0)
   expect(host.querySelectorAll('[data-testid="card-quiet"]')).toHaveLength(marks)
+  // In sight, not in the mark's tip alone.
+  const next = host.querySelector('[data-testid="peek-quiet-next"]')?.textContent
+  if (marks) expect(next).toMatch(/^impl-1’s claim ran out, and it goes back to ready (on|at) /i)
+  else expect(next).toBeUndefined()
 })
 
 // A cut entry's More reads it whole (BAT-175): a read that fails is said,

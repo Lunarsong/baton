@@ -36,7 +36,7 @@ import { wsOfTicket } from '../../lib/current'
 import { cx } from '../../lib/cx'
 import { TYPE_LABELS } from '../../lib/entries'
 import type { AttachmentInfo } from '../../lib/attachments'
-import { claimBadges } from '../../lib/claims'
+import { claimBadges, quietNext } from '../../lib/claims'
 import { ago, dateTime, dayClock, plural } from '../../lib/format'
 import { useNow, useOverflow } from '../../lib/hooks'
 import { conflictText } from '../../lib/problem'
@@ -119,10 +119,9 @@ export function TicketPeek({ ticketKey: key, onChanged, onClose, returnFocus }: 
   const holder = claim?.active?.actor
   // A quiet ticket's mark, as its card draws it (BAT-D121): never beside the
   // facts' Not moved.
+  const quietNames = t && claim?.quiet ? { state: eitherStateLabel(config.data, t.state), backTo: claim.quiet.back_to && eitherStateLabel(config.data, claim.quiet.back_to), me: asker.handle } : undefined
   const quiet =
-    t && claim?.quiet
-      ? claimBadges({ quiet: claim.quiet, behind: cur?.flags?.behind ? 'behind' : undefined }, now, { state: eitherStateLabel(config.data, t.state), backTo: claim.quiet.back_to && eitherStateLabel(config.data, claim.quiet.back_to), me: asker.handle }).filter((b) => b.kind === 'quiet')
-      : []
+    claim?.quiet && quietNames ? claimBadges({ quiet: claim.quiet, behind: cur?.flags?.behind ? 'behind' : undefined }, now, quietNames).filter((b) => b.kind === 'quiet') : []
   const defaultTo = defaultAddressee({ holder, assignees: t?.assignees ?? [], summaryBy: cur?.summary?.edited?.by, members: memberList, asker })
 
   // The panel's own change may end the claim (a hand-off's release or park,
@@ -225,10 +224,16 @@ export function TicketPeek({ ticketKey: key, onChanged, onClose, returnFocus }: 
             {ticket.error ? <ProblemNotice error={ticket.error} /> : null}
             <TicketFacts t={t} cur={cur} members={memberList} now={now} faces={20} config={cfg} runBy={ticket.data?.assignee_responsible} />
             {quiet.length > 0 && (
-              <div data-testid="peek-quiet">
+              <div className={s.quiet} data-testid="peek-quiet">
                 {quiet.map((b) => (
                   <ClaimBadgeView key={b.kind} b={b} />
                 ))}
+                {/* What happens next, which the card keeps in its mark's tip. A screen reader has it with the mark. */}
+                {claim?.quiet && quietNames && (
+                  <span className={s.muted} aria-hidden="true" data-testid="peek-quiet-next">
+                    {quietNext(claim.quiet, quietNames, now)}
+                  </span>
+                )}
               </div>
             )}
             {canWrite ? (
