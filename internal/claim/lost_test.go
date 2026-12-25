@@ -222,6 +222,24 @@ func TestLapseAfterNote(t *testing.T) {
 		tick(4*time.Hour + 2*time.Minute)
 		flags("with no way back", stays, "in-progress", "stranded")
 		same(t, "its person's Check", strandedRows(t, w), []string{"lease: impl-1's claim on " + stays + " ran out, and nobody is working on it"})
+
+		// A day after a note the ticket is not Not moved, handed off, as
+		// well, which would be a second row for one fact; nor is one that
+		// its holder still holds.
+		a = w.Agent("impl-1", "host-1", "implementer")
+		held := working(t, w, a, 3)
+		note(a, held, "Half done.")
+		for _, q := range []string{`UPDATE claim SET expires_at = ? WHERE state = 'active' AND session_id = ?`, `UPDATE session SET expires_at = ? WHERE id = ?`} {
+			if _, err := w.Store().W.ExecContext(context.Background(), q, w.Clock.NowMs()+48*3600_000, a.SessionID); err != nil {
+				t.Fatal(err)
+			}
+		}
+		tick(25 * time.Hour)
+		for _, key := range []string{stays, held} {
+			if s, card := quietCard(t, w, key); s != "in-progress" || card.Behind != "" || (card.Holder != nil) != (key == held) {
+				t.Errorf("a day after its note %s is in %s, Not moved %q, holder %+v", key, s, card.Behind, card.Holder)
+			}
+		}
 	})
 }
 
