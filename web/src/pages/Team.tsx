@@ -45,10 +45,9 @@ import type { ConnectionAddOut, ConnectionRow, MemberView } from '../api/types'
 import { invalidate, useApi } from '../api/useApi'
 import { Page } from '../components/Page'
 import { ProblemNotice } from '../components/ProblemNotice'
-import { Secret, ShownOnce } from '../components/Secret'
 import { useWholeRows } from '../components/Whole'
 import { Agent as AgentIcon, Lock, Plus, User } from '../icons'
-import { ago, dateTime, plural, shortId } from '../lib/format'
+import { ago, plural, shortId } from '../lib/format'
 import { useNow, useQuery } from '../lib/hooks'
 import {
   arcsHeld,
@@ -98,7 +97,7 @@ import { WorkspaceChip } from './team/Chip'
 import { AddConnectionDialog, CodeDialog, PermissionsDialog, ReasonDialog, useProvenance, type ConnectionViewer } from './team/Connections'
 import { AddAgentDialog, type AddAgentResult } from './team/AddAgent'
 import { RowDetail } from './team/Detail'
-import { InviteDialog, MemberDialog, RemoveMemberDialog, type ShownLink } from './team/MemberDialogs'
+import { InvitationLink, InviteDialog, MemberDialog, RemoveMemberDialog, type ShownLink } from './team/MemberDialogs'
 import { WaitingForYou } from './team/Waiting'
 import f from './Forms.module.css'
 import s from './Team.module.css'
@@ -685,15 +684,7 @@ export function TeamPage() {
       )}
       {link && (
         <Dialog title={link.title} onClose={() => setLink(undefined)} wide footer={<Button onClick={() => setLink(undefined)}>Done</Button>}>
-          {!link.url ? (
-            <p>The link was withheld from this replayed request. Issue a reset link on Server admin for a new one.</p>
-          ) : (
-            <>
-              <ShownOnce>Shown once: send it to them privately. It works once, for 24 hours.</ShownOnce>
-              <Secret label="Invitation link" value={link.url} testId="person-link" />
-              {link.expiresAt && <p className={f.muted}>Expires {dateTime(link.expiresAt)}.</p>}
-            </>
-          )}
+          <InvitationLink link={link} />
         </Dialog>
       )}
       {editing && <MemberDialog ws={editing.ws} member={editing.member} onClose={() => setEditing(undefined)} onSaved={async () => (setEditing(undefined), await afterMembers(editing.ws))} />}

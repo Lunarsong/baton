@@ -4,19 +4,21 @@
 // these: Invite a person in Team's header (under All workspaces it asks
 // which workspace), Edit and Remove in a member's opened row, each naming
 // its workspace. An agent joins with Add agent (team/AddAgent).
-import { useRef, useState, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { api, ApiError, call } from '../../api/client'
 import { hasAccount, keys, useAgents, usePeople } from '../../api/queries'
 import type { MemberView } from '../../api/types'
 import { invalidate } from '../../api/useApi'
 import { ProblemNotice } from '../../components/ProblemNotice'
+import { Secret, ShownOnce } from '../../components/Secret'
 import { accessChoices, accessFor } from '../../lib/members'
 import { conflictText, problemText } from '../../lib/problem'
 import { checkHandle } from '../../lib/password'
-import { useIdemKey, useSubmit } from '../../lib/useSubmit'
+import { dateTime } from '../../lib/format'
+import { mayHaveStored, STOPPING, useIdemKey, useSteps, useSubmit } from '../../lib/useSubmit'
 import { useMe } from '../../session'
 import { Button } from '../../ui/Button'
-import { Dialog } from '../../ui/Dialog'
+import { Dialog, FootNote } from '../../ui/Dialog'
 import { Select } from '../../ui/Select'
 import { TextField } from '../../ui/TextField'
 import { useToast } from '../../ui/Toast'
@@ -157,13 +159,26 @@ export interface ShownLink {
   expiresAt?: number
 }
 
+/** An invitation's link, shown once; or why there is none to show. */
+export function InvitationLink({ link }: { link: ShownLink }) {
+  if (!link.url) return <p>The link was withheld from this replayed request. Issue a reset link on Server admin for a new one.</p>
+  return (
+    <>
+      <ShownOnce>Shown once: send it to them privately. It works once, for 24 hours.</ShownOnce>
+      <Secret label="Invitation link" value={link.url} testId="person-link" />
+      {link.expiresAt && <p className={f.muted}>Expires {dateTime(link.expiresAt)}.</p>}
+    </>
+  )
+}
+
 /**
  * Invite a person (R121b): a person joins a workspace with an access and
  * role labels. Without a workspace (Team's All workspaces) it asks which
  * one first, from choices. The person has an account already, or, for an
  * operator, a new handle makes one, whose invitation link is shown once
  * afterwards (person.create, operators only, then member.add). A handle
- * agent.list names is an agent's, which joins with Add agent.
+ * agent.list names is an agent's, which joins with Add agent. Cancel sends
+ * nothing more; an account made by then is told of, with its link (BAT-265).
  */
 export function InviteDialog({ ws: fixedWs, choices, onClose, onInvited }: { ws?: string; choices?: { key: string; name: string }[]; onClose: () => void; onInvited: (ws: string, link?: ShownLink) => Promise<void> }) {
   const me = useMe()
@@ -179,37 +194,40 @@ export function InviteDialog({ ws: fixedWs, choices, onClose, onInvited }: { ws?
   const [roles, setRoles] = useState('')
   const [checked, setChecked] = useState(false)
   // An account made by an earlier try, so a retry after member.add's refusal does not make it again.
-  const made = useRef<{ handle: string; link?: ShownLink } | undefined>(undefined)
+  const made = useRef<Record<string, ShownLink>>({})
+  // The handle an earlier try asked an account for, with no answer: a retry asks again under its key, and
+  // so learns that the account is made and its link was not seen.
+  const unanswered = useRef('')
+  // Cancelled after an account was made: its words take the focus.
+  const [left, setLeft] = useState<Record<string, ShownLink>>()
+  const leftRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (left) leftRef.current?.focus()
+  }, [left])
+  const noteId = useId()
   const h = handle.trim()
   const known = (people.data?.people ?? []).some((p) => p.handle === h)
   const agent = (agents.data?.agents ?? []).some((a) => a.handle === h)
-  const handleError = !h ? 'Their handle.' : agent ? `${h} is an agent: enrol it instead.` : known || made.current?.handle === h ? '' : checkHandle(h)
+  const handleError = !h ? 'Their handle.' : agent ? `${h} is an agent: enrol it instead.` : known || made.current[h] ? '' : checkHandle(h)
   const listId = `people-${ws || 'any'}`
 
-  const submit = useSubmit(async () => {
-    let link = made.current?.handle === h ? made.current.link : undefined
-    if (operator && made.current?.handle !== h && !(await hasAccount('person', h))) {
+  const submit = useSteps(async (step) => {
+    if (operator && !made.current[h] && (unanswered.current === h || !(await hasAccount('person', h)))) {
       try {
-        const r = await call(() => api.POST('/v1/people', { body: { handle: h, idempotency_key: idemAccount.get() } }))
-        idemAccount.settle()
-        link = { title: `Invitation for ${h}`, url: r.invitation_link, expiresAt: r.invitation_expires_at }
-        made.current = { handle: h, link }
+        const r = await step(idemAccount, (k) => call(() => api.POST('/v1/people', { body: { handle: h, idempotency_key: k } })), h)
+        made.current[h] = { title: `Invitation for ${h}`, url: r.invitation_link, expiresAt: r.invitation_expires_at }
+        unanswered.current = ''
         invalidate(keys.people)
       } catch (e) {
-        idemAccount.settle(e)
+        unanswered.current = mayHaveStored(e) ? h : ''
         throw e
       }
     }
-    try {
-      await call(() => api.POST('/v1/workspaces/{ws}/members', { params: { path: { ws } }, body: { handle: h, access, roles: parseRoles(roles), idempotency_key: idemMember.get() } }))
-      idemMember.settle()
-    } catch (e) {
-      idemMember.settle(e)
-      throw e
-    }
+    await step(idemMember, (k) => call(() => api.POST('/v1/workspaces/{ws}/members', { params: { path: { ws } }, body: { handle: h, access, roles: parseRoles(roles), idempotency_key: k } })))
     toast(`${h} added to ${ws}.`, 'success')
-    await onInvited(ws, link)
+    await onInvited(ws, made.current[h])
   })
+  const close = () => void submit.cancel(() => (Object.keys(made.current).length ? setLeft(made.current) : onClose()))
 
   function onSubmit(e: FormEvent) {
     e.preventDefault()
@@ -217,13 +235,28 @@ export function InviteDialog({ ws: fixedWs, choices, onClose, onInvited }: { ws?
     if (ws && !handleError) void submit.run()
   }
 
+  const title = fixedWs ? `Invite a person to ${fixedWs}` : 'Invite a person'
+  if (left)
+    return (
+      <Dialog title={title} onClose={onClose} wide footer={<Button onClick={onClose}>Close</Button>}>
+        <div data-testid="invite-left" tabIndex={-1} ref={leftRef}>
+          {Object.entries(left).map(([who, link]) => (
+            <div key={who}>
+              <p>{who} now has an account, and was added to no workspace. Invite a person adds them.</p>
+              <InvitationLink link={link} />
+            </div>
+          ))}
+        </div>
+      </Dialog>
+    )
   return (
     <Dialog
-      title={fixedWs ? `Invite a person to ${fixedWs}` : 'Invite a person'}
-      onClose={onClose}
+      title={title}
+      onClose={close}
       footer={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <FootNote id={noteId} text={submit.stopping ? STOPPING : ''} />
+          <Button onClick={close}>Cancel</Button>
           <Button type="submit" form="invite-form" variant="primary" busy={submit.busy}>
             Invite
           </Button>
