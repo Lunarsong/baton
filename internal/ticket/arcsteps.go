@@ -297,7 +297,7 @@ func ArcCheck(ctx context.Context, q store.Queryer, me *core.Actor, workspaces [
 		return "", ""
 	}, func(sp *space, a ticketless, actor, part string, n int) {
 		if n == 0 {
-			out = append(out, a.closedRow(sp, actor, hands[actor], part, words))
+			out = append(out, a.closedRow(sp, actor, hands[actor], part, closedMove(sp, a.state, true), words))
 			return
 		}
 		out = append(out, a.row(sp, actor, hands[actor], part, n, words))
@@ -327,7 +327,7 @@ func ArcRows(ctx context.Context, q store.Queryer, me *core.Actor, workspaces []
 	}, func(sp *space, a ticketless, agent, part string, n int) {
 		if n == 0 {
 			if to := closedMove(sp, a.state, false); to != "" {
-				r := a.closedRow(sp, agent, "", part, words)
+				r := a.closedRow(sp, agent, "", part, to, words)
 				if words {
 					r.Title, r.Truncated = "", false
 					if r.Move = "move it to " + to; a.holder != me.ID {

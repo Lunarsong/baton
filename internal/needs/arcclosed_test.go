@@ -13,6 +13,7 @@ import (
 	"baton/internal/core"
 	"baton/internal/store"
 	"baton/internal/testenv"
+	"baton/internal/workflow"
 )
 
 // closedSource is the Check source of a project being built whose every
@@ -228,6 +229,33 @@ func TestTicketsClosedNone(t *testing.T) {
 		w.exec("UPDATE ticket SET state = 'done' WHERE parent_id = ?", arcID(t, w, other))
 		if _, got := about(t, w.lead, other); got != closedSource+"/planner" {
 			t.Errorf("its ticket done: lead has %q", got)
+		}
+	})
+}
+
+// TestTicketsClosedMove (BAT-283): where a person alone moves a project from
+// Building to Checking and an agent may finish it, each one's line names the
+// move that they can make.
+func TestTicketsClosedMove(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		arc, steps := arcPlan(t, w, "Gift cards at checkout", 1, true)
+		closeTicket(t, w, stepTicket(t, w, arc, steps[0]))
+		wf := workflow.ArcWorkflowSeed()
+		for i, e := range wf.Transitions {
+			if e.To == "checking" {
+				wf.Transitions[i].Guards.HumanOnly = true
+			}
+		}
+		wf.Transitions = append(wf.Transitions, workflow.Transition{From: []string{"building"}, To: "done", Label: "finish"})
+		w.editConfig(func(c map[string]any) { c["arc_workflow"] = wf })
+		rows, _ := about(t, w.lead, arc)
+		if len(rows) != 1 || !strings.HasSuffix(rows[0].What, "move it to Checking") {
+			t.Errorf("lead's line: %+v", rows)
+		}
+		rows, _ = about(t, w.impl, arc)
+		if len(rows) != 1 || !strings.HasSuffix(rows[0].What, "move it to Done") || rows[0].Move != "move it to done" {
+			t.Errorf("impl-1's own row: %+v", rows)
 		}
 	})
 }

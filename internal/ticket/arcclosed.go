@@ -82,10 +82,11 @@ func closedMove(sp *space, state string, human bool) string {
 }
 
 // closedRow is the arc's tickets_closed row for agent, whose part it
-// names. Its time and its id are its last ticket's close, so an
-// acknowledged line comes back once another has closed. Without words the
+// names; to is the state it moves into, "" for none. Its time and its id are
+// its last ticket's close, so an acknowledged line comes back once another
+// has closed. Without words the
 // row leaves out the arc's key, as Check's do.
-func (a ticketless) closedRow(sp *space, agent, handle, part string, words bool) api.CheckRow {
+func (a ticketless) closedRow(sp *space, agent, handle, part, to string, words bool) api.CheckRow {
 	r := api.CheckRow{ID: fmt.Sprintf("a%d.%d.t%012d", sp.ID, a.number, a.closedSeq), At: a.closedAt, Source: api.CheckTicketsClosed, Workspace: sp.Key,
 		Of: api.CheckOf{Ticket: a.id, Agent: agent, Situation: api.CheckTicketsClosed}}
 	if guardTicketsClosedAgain.Off() {
@@ -96,7 +97,7 @@ func (a ticketless) closedRow(sp *space, agent, handle, part string, words bool)
 		r.Title, r.Truncated = core.CutText(a.title, 80)
 		r.State, r.Actor, r.Code = a.state, handle, part
 		r.What, r.Read = "every ticket is closed", "ticket.get"
-		if to := closedMove(sp, a.state, true); to != "" {
+		if to != "" {
 			r.What += " · move it to " + sp.forType(sp.Config.ArcType()).StateLabel(to)
 		}
 	}
