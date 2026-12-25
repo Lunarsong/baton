@@ -33,6 +33,7 @@ import { cx } from '../lib/cx'
 import { stopOnPageHide, watchNetwork, type FeedStatus } from '../lib/feed'
 import { useAtOnce, useFresh } from '../lib/atOnce'
 import { lastWs } from '../lib/current'
+import { guard } from '../lib/guard'
 import { plural } from '../lib/format'
 import { useNow, useQuery } from '../lib/hooks'
 import { afterOf, checkLineKey, checkMarker, elsewhereRow, fyiMarkers, owedId, SECTION_EMPTY, SECTION_NAMES, UNREAD_LINE, unreadOf, VERBS, type SectionName } from '../lib/needs'
@@ -67,6 +68,7 @@ import { decisionsHref } from '../lib/dashboard'
 import { DashTabs } from './dashboard/DashTabs'
 
 const URGENCIES = ['urgent', 'high', 'normal', 'low'] as const
+const quietAloneGuard = guard('ui_needs_quiet_alone', 'a Dashboard with no row of the viewer’s says nothing waits on them and drops the line of what waits on someone else, which they may approve')
 
 /** Each section's mark, as needs.html draws it. */
 const MARKS: Record<SectionName, ReactNode> = {
@@ -292,7 +294,9 @@ export function NeedsPage() {
     if (name === 'review') return { state: reviewRead.state, again: reviewRead.again.review }
     return name === 'check' || name === 'fyi' ? { state: checkRead.state, again: checkRead.again[name] } : {}
   }
-  const nothing = counts && counts.total === 0 && counts.fyi === 0 && counts.asked === 0 && counts.check === 0 && unread.size === 0
+  // What waits on someone else and the viewer may give too keeps its quiet line, alone on the page as beside rows (BAT-245).
+  const others = [...sections.values()].some((sec) => !!sec.others) && !quietAloneGuard.off()
+  const nothing = counts && counts.total === 0 && counts.fyi === 0 && counts.asked === 0 && counts.check === 0 && unread.size === 0 && !others
 
   const head = (
     <div className={s.head}>
