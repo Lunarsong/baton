@@ -251,3 +251,58 @@ func TestApprovedUnmovedByItsMove(t *testing.T) {
 		}
 	})
 }
+
+// TestApprovedUnmovedReassigned (BAT-269; fake clock): an approved ticket
+// is its assignees': the agent it was taken from, and one that held it last
+// only to review it, are not told. Given to a person, or its agent removed
+// from the workspace, it is marked for nobody; sent back, it is not marked.
+func TestApprovedUnmovedReassigned(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		approved := func() string {
+			t.Helper()
+			key := w.ticket(w.lead, nil)
+			w.walk(key, "approved")
+			return key
+		}
+		assign := func(key, to string) {
+			t.Helper()
+			v, _ := w.version(key)
+			w.lead.Call("ticket.update", apitest.P{"key": key}, body{"expected_version": v, "assignees": []string{to}}).WantStatus(t, http.StatusOK)
+		}
+		given, persons, back, reviewed := approved(), approved(), approved(), w.ticket(w.lead, nil)
+		w.walk(reviewed, "in-review")
+		w.impl.Call("claim.release", apitest.P{"key": reviewed}, body{}).WantStatus(t, http.StatusOK)
+		w.rev.Call("claim.take", apitest.P{"key": reviewed}, body{"ttl_s": 3600}).WantStatus(t, http.StatusOK)
+		w.rev.Call("claim.release", apitest.P{"key": reviewed}, body{}).WantStatus(t, http.StatusOK)
+		w.move(w.lead, reviewed, "awaiting-approval", nil)
+		w.move(w.lead, reviewed, "approved", nil)
+		w.Advance(ticket.ApprovedUnmovedAfter + time.Minute)
+		for _, key := range []string{given, persons, back, reviewed} {
+			if b := w.behindOf(key); b == nil || b.By != "impl-1" {
+				t.Errorf("%s, impl-1's, is flagged %+v; want approved_unmoved by impl-1", key, b)
+			}
+		}
+		assign(given, "rev-1")
+		assign(persons, "pat")
+		w.move(w.lead, back, "in-review", body{"reason": "Not yet"})
+		if b := w.behindOf(given); b == nil || b.By != "rev-1" {
+			t.Errorf("given to rev-1, it is flagged %+v; want approved_unmoved by rev-1", b)
+		}
+		for what, key := range map[string]string{"given to a person": persons, "sent back": back} {
+			if b := w.behindOf(key); b != nil {
+				t.Errorf("%s, it is flagged %+v; want none", what, b)
+			}
+		}
+		if got := w.behindMine(w.impl); !slices.Equal(got, []string{reviewed}) {
+			t.Errorf("impl-1's behind=me is %v; want [%s]", got, reviewed)
+		}
+		if got := w.behindMine(w.rev); !slices.Equal(got, []string{given}) {
+			t.Errorf("rev-1's behind=me is %v; want [%s]", got, given)
+		}
+		w.lead.Call("member.remove", apitest.P{"ws": apitest.PA, "handle": "impl-1"}, body{"expected_version": 1, "reason": "Left the project"}).WantStatus(t, http.StatusOK)
+		if b := w.behindOf(reviewed); b != nil {
+			t.Errorf("its agent removed from the workspace, it is flagged %+v; want none", b)
+		}
+	})
+}

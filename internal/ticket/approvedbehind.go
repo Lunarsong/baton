@@ -31,8 +31,11 @@ func closingStates(cfg *workflow.Config) []string {
 // ticket's own workflow), and nothing stops the move: it waits on no person
 // (waitsOnPerson) and has no open wait or finding of the kinds and
 // severities the move names. Its change is the ticket's entry into the
-// state; its actor is the agent that last held the ticket, else its first
-// agent assignee. A ticket with neither is no agent's, and is not marked.
+// state; its actor is, of its agent assignees, the one that held it last,
+// else the first assigned; with no assignee at all it is the agent that held
+// it last. So an agent it was taken from, or one that held it only to review
+// it, is not told. A ticket with neither, or whose agent has left the
+// workspace, is no agent's, and is not marked.
 func approvedUnmoved(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Config, only []string, now int64) (map[string]BehindMark, error) {
 	if guardBehindApproved.Off() {
 		return nil, nil
@@ -64,10 +67,15 @@ func approvedUnmoved(ctx context.Context, q store.Queryer, ws int64, cfg *workfl
 	// order on SQLite.
 	rows, err := q.QueryContext(ctx, `WITH a AS MATERIALIZED (SELECT t.workspace_id AS ws, t.id AS id, t.type AS typ, t.state AS state,
 			t.state_entered_seq AS seq, t.state_entered_at AS entered,
-			COALESCE((SELECT c.actor_id FROM claim c JOIN actor h ON h.id = c.actor_id WHERE c.workspace_id = t.workspace_id AND c.ticket_id = t.id
-				AND h.kind = 'agent' ORDER BY c.taken_at DESC, c.id DESC LIMIT 1),
-				(SELECT s.actor_id FROM ticket_assignee s JOIN actor h ON h.id = s.actor_id WHERE s.workspace_id = t.workspace_id AND s.ticket_id = t.id
-				AND h.kind = 'agent' ORDER BY s.assigned_at, s.actor_id LIMIT 1), '') AS agent
+			COALESCE((SELECT s.actor_id FROM ticket_assignee s JOIN actor h ON h.id = s.actor_id
+				JOIN membership m ON m.workspace_id = s.workspace_id AND m.actor_id = s.actor_id
+				WHERE s.workspace_id = t.workspace_id AND s.ticket_id = t.id AND h.kind = 'agent'
+				ORDER BY COALESCE((SELECT MAX(c.taken_at) FROM claim c WHERE c.workspace_id = s.workspace_id AND c.ticket_id = s.ticket_id
+					AND c.actor_id = s.actor_id), 0) DESC, s.assigned_at, s.actor_id LIMIT 1),
+				(SELECT c.actor_id FROM claim c JOIN actor h ON h.id = c.actor_id JOIN membership m ON m.workspace_id = c.workspace_id AND m.actor_id = c.actor_id
+				WHERE c.workspace_id = t.workspace_id AND c.ticket_id = t.id AND h.kind = 'agent'
+				AND NOT EXISTS (SELECT 1 FROM ticket_assignee s WHERE s.workspace_id = c.workspace_id AND s.ticket_id = c.ticket_id)
+				ORDER BY c.taken_at DESC, c.id DESC LIMIT 1), '') AS agent
 			FROM ticket t WHERE t.workspace_id = ? AND `+cond+` AND t.state_entered_at < ? AND NOT `+waits+`)
 		SELECT a.id, a.typ, a.state, a.seq, a.entered, a.agent, '', '', v.payload FROM a CROSS JOIN event v
 			WHERE v.workspace_id = a.ws AND v.seq = a.seq AND a.agent <> ''
