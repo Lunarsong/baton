@@ -226,3 +226,39 @@ func TestRedactLeaningOther(t *testing.T) {
 		w.Check(t)
 	})
 }
+
+// TestRedactLookWhy (R467): why to look at a decision's link is a redaction
+// target of its own, looks[0].why: the apply takes its words out of the
+// decision and of the events that carry them, and leaves the link.
+func TestRedactLookWhy(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := apitest.New(t, engine)
+		lead := w.Lead()
+		impl := w.Agent("impl-1", "box-a", "implementer")
+		var raised api.DecisionRaiseOut
+		impl.Call("decision.raise", apitest.P{"ws": apitest.PA}, body{"idempotency_key": "d:1", "question": "Which applies first?",
+			"options":        []any{body{"key": "A", "label": "Discount first"}, body{"key": "B", "label": "Gift card first"}},
+			"recommendation": body{"option": "A"}, "addressee": "role:owner",
+			"fields": body{"looks": []any{body{"url": "https://design.example.org/checkout", "label": "Checkout mock-up", "kind": "design", "why": "Shows the Zephyrquartz7731 key in use"}}},
+		}).WantStatus(t, http.StatusCreated).JSON(t, &raised)
+		var id string
+		if err := w.Store().R.QueryRowContext(context.Background(), "SELECT id FROM decision").Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		target := []any{body{"object": "decision", "id": id, "field": "looks[0].why"}}
+		var plan api.RedactionPlanOut
+		lead.Call("redaction.plan", apitest.P{"ws": apitest.PA}, body{"targets": target}).WantStatus(t, http.StatusOK).JSON(t, &plan)
+		var applied api.RedactionApplyOut
+		lead.Call("redaction.apply", apitest.P{"ws": apitest.PA}, body{"targets": target, "reason": "a key in the words",
+			"as_of_seq": plan.AsOfSeq, "idempotency_key": "r:1"}).WantStatus(t, http.StatusCreated).JSON(t, &applied)
+		if got := tablesHolding(t, w, engine, "Zephyrquartz7731"); len(got) > 0 {
+			t.Errorf("the word is still in %v", got)
+		}
+		var got api.DecisionGetOut
+		lead.Call("decision.get", apitest.P{"key": raised.Decision.Key}, nil).WantStatus(t, http.StatusOK).JSON(t, &got)
+		if l := got.Decision.Looks; len(l) != 1 || l[0].Why != applied.Redaction.Marker || l[0].Label != "Checkout mock-up" {
+			t.Errorf("the link after: %+v (marker %q)", l, applied.Redaction.Marker)
+		}
+		w.Check(t)
+	})
+}
