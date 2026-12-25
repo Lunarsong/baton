@@ -467,9 +467,11 @@ export interface InlineComposerHandle {
   /**
    * Empties the composer once its words went elsewhere (a decision's card
    * sent with them as its comment): the text, its type's fields and the
-   * pictures the sent words do not cite, so no draft is left behind.
+   * pictures the sent words do not cite, so no draft is left behind. It
+   * holds on to all it has when that is no longer the words carried there
+   * (typed since, the card closed while its Send counted), or none were.
    */
-  clear: (sent: string) => void
+  clear: (sent: string, carried: string) => void
 }
 
 /**
@@ -594,7 +596,8 @@ export function InlineComposer({
         area?.scrollIntoView({ block: 'center' })
         area?.focus({ preventScroll: true })
       },
-      clear: (sent) => {
+      clear: (sent, carried) => {
+        if (!carried.trim() || latest.current.draft.body !== carried) return
         void latest.current.uploads.keepCited(sent)
         latest.current.reset('note')
       },

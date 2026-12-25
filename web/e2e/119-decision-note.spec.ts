@@ -81,6 +81,26 @@ test('the composer names a decision waiting on the writer and carries the words 
   await expect(composerText(page)).toHaveValue('')
 })
 
+test('words typed in the composer after the card was sent and closed stay, once its answer has gone', async ({ leadPage: page, lead }) => {
+  await undoWindow(page, 8_000)
+  const { t, d } = await scene(lead)
+  await page.goto(`/t/${t}`)
+  await composerText(page).fill('Go')
+  await page.getByTestId('composer-decision-answer').click()
+  const dialog = cardDialog(page, d.key)
+  await dialog.getByTestId('option').nth(1).click()
+  await dialog.getByTestId('send').click()
+  await dialog.getByTestId('in-place-close').click()
+  await expect(dialog).toBeHidden()
+  // The answer counts on; a new note is begun meanwhile.
+  await expect(page.getByTestId('held-line')).toBeVisible()
+  await composerText(page).fill('The accounts want a date column too.')
+  await expect(page.getByTestId('toast').filter({ hasText: `Sent: ${d.key}` })).toBeVisible({ timeout: 15_000 })
+  const got = await decision(lead.web, d.key)
+  expect(got.answer?.comment ?? got.answers?.[0]?.comment).toBe('Go')
+  await expect(composerText(page)).toHaveValue('The accounts want a date column too.')
+})
+
 test('past two decisions the composer has one line to Decide, which lists only this ticket’s', async ({ leadPage: page, lead }) => {
   const { t, d, impl } = await scene(lead)
   // One more blocks the ticket and one is about it: the composer counts

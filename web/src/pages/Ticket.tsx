@@ -906,9 +906,10 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
           // Sent with the composer's words as its comment, the composer
           // empties: its words went to the card, so no draft is left behind
           // (R209 item 5's ruling). A comment emptied before Send took none
-          // of them, and the composer keeps them.
+          // of them, and the composer keeps them, as it does what was typed
+          // in it since.
           onSent={(sent) => {
-            if (onCard.from === 'composer' && sent.trim() !== '') inline.current?.clear(sent)
+            if (onCard.from === 'composer' && sent.trim() !== '') inline.current?.clear(sent, onCard.words)
           }}
           onClose={() => {
             setOnCard(undefined)
