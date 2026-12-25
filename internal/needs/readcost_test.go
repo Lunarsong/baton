@@ -50,6 +50,16 @@ func TestNeedsReadCost(t *testing.T) {
 				w.impl.Call("claim.take", apitest.P{"key": left}, body{}).WantSuccess(t)
 				say(w.impl, left, "note", nil)
 				w.impl.Call("claim.release", apitest.P{"key": left}, body{}).WantSuccess(t)
+				lost := w.ticket(apitest.PA, title("Print view"))
+				w.impl.Call("claim.take", apitest.P{"key": lost}, body{}).WantSuccess(t)
+				for _, sql := range []string{"UPDATE claim SET state = 'expired', end_reason = 'lease', ended_at = taken_at, expires_at = taken_at WHERE workspace_id = ? AND ticket_id = (SELECT id FROM ticket WHERE workspace_id = claim.workspace_id AND number = ?)",
+					"UPDATE ticket SET state = 'in-progress' WHERE workspace_id = ? AND number = ?",
+					// A stale row's assignee is read ticket by ticket, for a person.
+					"DELETE FROM ticket_assignee WHERE workspace_id = ? AND ticket_id = (SELECT id FROM ticket WHERE workspace_id = ticket_assignee.workspace_id AND number = ?)"} {
+					if _, err := w.Store().W.ExecContext(context.Background(), sql, w.WS(apitest.PA), numberOf(t, lost)); err != nil {
+						t.Fatal(err)
+					}
+				}
 				review := w.ticket(apitest.PA, title("Rounding"))
 				if _, err := w.Store().W.ExecContext(context.Background(), "UPDATE ticket SET state = 'in-review' WHERE workspace_id = ? AND number = ?",
 					w.WS(apitest.PA), numberOf(t, review)); err != nil {
@@ -69,7 +79,7 @@ func TestNeedsReadCost(t *testing.T) {
 				}
 				return q.n
 			}
-			return read(impl, now, map[string]int{"owed": 0, "review": n, "asked": 2 * n, "check": n}),
+			return read(impl, now, map[string]int{"owed": 0, "review": n, "asked": 2 * n, "check": 2 * n}),
 				read(lead, now+2*(24*time.Hour).Milliseconds(), map[string]int{"owed": n, "review": 0, "asked": 0, "check": n})
 		}
 		agent, person := cost(5)

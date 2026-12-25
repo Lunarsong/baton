@@ -90,6 +90,14 @@
   font-weight: 700;
 }
 
+/* A quiet ticket's mark, as on its card, and what happens next. */
+.quiet {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
 /* A panel's rows, hairlines between. */
 .list {
   margin: 0;

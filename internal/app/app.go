@@ -111,6 +111,7 @@ func assignHooks() deps.Module {
 		ticket.UseAssigner(assign.Assigner{})
 		pickup.UseReassign(ticket.Reassign)
 		pickup.UseOwnWork(ticket.OwnWork)
+		pickup.UseQuietEnds(ticket.QuietEnds)
 	}}
 }
 
@@ -212,11 +213,16 @@ func noticeHooks() deps.Module {
 				in, again, err := ticket.InReview(ctx, q, ws, ids)
 				return in, again, d.Clock.NowMs(), err
 			},
+			Lost: func(ctx context.Context, q store.Queryer, actorID string) ([]api.LostTicket, error) {
+				return ticket.Lost(ctx, q, actorID, nil, "", d.Clock.NowMs())
+			},
+			LostNow:    lostNow(d),
 			ItemEvents: []string{item.EventAdded, item.EventUpdated, ticket.EventSummaryUpdated},
 			Related: func(ctx context.Context, q store.Queryer, actorID string) (string, error) {
 				return similar.RelatedNoticeFor(ctx, q, actorID, d.Clock.NowMs())
 			},
 		})
+		feed.UseLostNow(lostNow(d))
 		httpapi.UseNotices(func(ctx context.Context, d deps.Deps, sessionID, actorID string, waited bool, budget int) ([]string, error) {
 			if waited {
 				ctx = notice.Waiting(ctx)
@@ -225,6 +231,14 @@ func noticeHooks() deps.Module {
 			return notice.For(core.WithClock(ctx, d.Clock), d.Store.R, identity.SessionRef{SessionID: sessionID, ActorID: actorID}, budget)
 		})
 	}}
+}
+
+// lostNow is ticket.LostNow at the engine's time, which feed and notice
+// name a lost ticket by: neither imports ticket.
+func lostNow(d *deps.Deps) func(context.Context, store.Queryer, string, string) (*api.LostTicket, error) {
+	return func(ctx context.Context, q store.Queryer, actorID, key string) (*api.LostTicket, error) {
+		return ticket.LostNow(ctx, q, actorID, key, d.Clock.NowMs())
+	}
 }
 
 // claimHooks is the module whose Provide wires the claim package's fixed

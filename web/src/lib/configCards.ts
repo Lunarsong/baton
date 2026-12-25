@@ -83,6 +83,7 @@ export const CARD_KEYS: Readonly<Record<CardId, readonly string[]>> = {
     'flow_checks',
     'claim_moves',
     'release_moves_back',
+    'timings.quiet_hours',
     'behind_check_after_h.not_moved',
     'behind_check_after_h.said_done',
     'done_words',
@@ -377,6 +378,7 @@ export function placeOf(field: string | undefined): Place {
     }
     return f.startsWith('grants.claim_takeover') ? { card: 'workflow', key: 'grants.claim_takeover' } : { key: 'grants' }
   }
+  if (f.startsWith('timings.quiet_hours')) return { card: 'agents', key: 'timings.quiet_hours' }
   if (top === 'attachments' || top === 'templates') {
     const key = /^[a-z_]+\.[a-z_]+/.exec(f)?.[0] ?? top
     return { card: 'files', key }

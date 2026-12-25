@@ -20,7 +20,7 @@ import (
 // with the first's hand-off as its fix_call (handoff.write with release); a
 // claim outside the active states, or with a hand-off under it, does not
 // count. abandon ends the session "ended" and revokes its claims
-// "abandoned", so the unhanded ticket is stranded. A guard case turns the
+// "abandoned", so the unhanded ticket is quiet, then stranded. A guard case turns the
 // refusal off.
 func TestSessionEndHandoff(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
@@ -39,10 +39,10 @@ func TestSessionEndHandoff(t *testing.T) {
 		end := func(c *apitest.Client, b body) *apitest.Response {
 			return c.Call("session.end", apitest.P{"id": c.SessionID}, b)
 		}
-		stranded := func() []string {
+		quiet := func() []string {
 			t.Helper()
 			var out api.TicketListOut
-			lead.CallQuery("ticket.list", apitest.P{"ws": apitest.PA}, url.Values{"flag": {"stranded"}}, nil).WantStatus(t, http.StatusOK).JSON(t, &out)
+			lead.CallQuery("ticket.list", apitest.P{"ws": apitest.PA}, url.Values{"flag": {"quiet"}}, nil).WantStatus(t, http.StatusOK).JSON(t, &out)
 			var keys []string
 			for _, r := range out.Tickets {
 				keys = append(keys, r.Key)
@@ -91,8 +91,8 @@ func TestSessionEndHandoff(t *testing.T) {
 		if n, _ := events(t, w, c2.Claim, "claim.revoked"); n != 1 {
 			t.Errorf("the abandoned claim: %d claim.revoked", n)
 		}
-		if got := stranded(); !slices.Equal(got, []string{key2}) {
-			t.Errorf("flag=stranded lists %v, want %s", got, key2)
+		if got := quiet(); !slices.Equal(got, []string{key2}) {
+			t.Errorf("flag=quiet lists %v, want %s", got, key2)
 		}
 
 		// A hand-off under the claim, without release: the session ends.
@@ -102,8 +102,8 @@ func TestSessionEndHandoff(t *testing.T) {
 		if got := claimCol[string](t, w, c4.Claim, "end_reason"); got != "ended" {
 			t.Errorf("a handed-off claim's end_reason %q, want ended", got)
 		}
-		if got := stranded(); !slices.Equal(got, []string{key2}) {
-			t.Errorf("after a handed-off end, flag=stranded lists %v, want %s alone", got, key2)
+		if got := quiet(); !slices.Equal(got, []string{key2}) {
+			t.Errorf("after a handed-off end, flag=quiet lists %v, want %s alone", got, key2)
 		}
 	})
 }

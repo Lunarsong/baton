@@ -683,7 +683,7 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
       timings={config.data?.config?.timings}
       members={memberList}
       roles={[...new Set(memberList.flatMap((m) => m.roles ?? []))]}
-      stateLabel={cfg ? stateLabel(cfg, t.state) : t.state}
+      stateName={stateName}
       now={now}
       onHandoff={() => setComposer({ type: 'handoff' })}
     />

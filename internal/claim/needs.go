@@ -22,13 +22,13 @@ import (
 //     the person, at its claim.taken_over event; by the taker, with the
 //     takeover's reason and the agent's last progress before it.
 //   - claim_stranded: an agent's session ended holding a ticket (its claim
-//     revoked), at its claim.revoked event, or its claim lapsed, its lease
-//     run out without renewal, at its claim.expired event (R230), while no
-//     hand-off has been written on the ticket since the claim began,
+//     revoked) and the ticket's quiet hours are over, from then, while no
+//     hand-off has been written on the ticket since the claim began or,
+//     when it ran out, since its end (ticket.HandedOffFrom),
 //     nobody has claimed it since, and it is in an active state. A claim
-//     stopped at 8 hours (no_change) that then lapses makes none: its
-//     claim_stopped row says its claim ended. One stopped at the idle
-//     limit (no_progress) has no row of its own, so its lapse makes one.
+//     that lapsed makes one only when its ticket has no way back to ready,
+//     at the end of those hours; else the ticket goes back, and its agent
+//     alone is told (BAT-247, BAT-D121).
 //   - claim_stopped: an agent's claim stopped at the 8-hour limit
 //     (no_change), at the stop.
 //   - stale: an active ticket assigned to an agent, that nobody holds,
@@ -112,11 +112,19 @@ func (s *checkSpace) forced() ([]api.CheckRow, error) {
 	return out, rows.Err()
 }
 
-// stranded lists the claims whose session ended while they were held, on
-// tickets still active that nobody holds and that wait on no person: a
-// claim that lapsed is a release instead, told to its agent (BAT-247).
+// stranded lists the claims that ran out or whose session ended while they
+// were held, on tickets still active that nobody holds and that wait on no
+// person, once the ticket's quiet hours are over (BAT-238): a lapse whose
+// ticket goes back to ready is told to its agent alone (BAT-247), one
+// whose ticket stays, with no way back there, to its person too, but for
+// an old one recorded with no word of its quiet (ticket.Quiet.Old), unless
+// their Check says that it was stopped (stopped).
 func (s *checkSpace) stranded() ([]api.CheckRow, error) {
-	ended, args := `e.type = ?`, []any{s.ws, EventRevoked}
+	lapses := EventExpired
+	if guardStrandedLapse.Off() {
+		lapses = EventRevoked
+	}
+	ended, args := `e.type IN (?, ?)`, []any{s.ws, EventRevoked, lapses}
 	if !guardLapseWaits.Off() {
 		ended += ` AND NOT EXISTS (SELECT 1 FROM wait w WHERE w.workspace_id = r.workspace_id AND w.ticket_id = r.ticket_id
 			AND w.state = 'open' AND w.kind IN (?, ?, ?))`
@@ -124,27 +132,30 @@ func (s *checkSpace) stranded() ([]api.CheckRow, error) {
 	}
 	// +e.seq keeps SQLite, which has no statistics, on event_type: ORDER BY e.seq would walk the
 	// workspace's every event by seq.
-	rows, err := s.q.QueryContext(s.ctx, `SELECT e.seq, e.at, t.type, t.number, t.state, a.handle, COALESCE(r.end_reason, '')
+	rows, err := s.q.QueryContext(s.ctx, `SELECT e.seq, e.at, t.id, t.type, t.number, t.state, a.handle, COALESCE(r.end_reason, ''), r.state, e.payload
 		FROM event e
 		JOIN claim r ON r.workspace_id = e.workspace_id AND r.id = e.object_id
 		JOIN connection cn ON cn.id = r.connection_id
 		JOIN actor a ON a.id = r.actor_id
 		JOIN ticket t ON t.workspace_id = r.workspace_id AND t.id = r.ticket_id
 		WHERE e.workspace_id = ? AND `+ended+` AND e.at >= ? AND r.human = ? AND cn.responsible_human = ?
+		AND (r.state <> 'expired' OR COALESCE(r.idle_stop, '') <> '`+StopNoChange+`')
 		AND NOT EXISTS (SELECT 1 FROM claim n WHERE n.workspace_id = r.workspace_id AND n.ticket_id = r.ticket_id
 			AND n.id <> r.id AND n.taken_at >= r.taken_at)
 		AND NOT EXISTS (SELECT 1 FROM entry h WHERE h.workspace_id = r.workspace_id AND h.ticket_id = r.ticket_id
-			AND h.type = 'handoff' AND h.created_at >= r.taken_at)
+			AND h.type = 'handoff' AND h.created_at >= `+ticket.HandedOffFrom("r")+`)
 		ORDER BY +e.seq`, append(args, s.since, false, s.human)...)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	var out []api.CheckRow
+	var tickets []string // each row's
+	var recorded []bool  // each row's: its lapse says that its ticket was quiet
 	for rows.Next() {
 		var seq, at, number int64
-		var typ, state, agent, reason string
-		if err := rows.Scan(&seq, &at, &typ, &number, &state, &agent, &reason); err != nil {
+		var id, typ, state, agent, reason, died, payload string
+		if err := rows.Scan(&seq, &at, &id, &typ, &number, &state, &agent, &reason, &died, &payload); err != nil {
 			return nil, err
 		}
 		if !s.active(typ, state) {
@@ -152,11 +163,51 @@ func (s *checkSpace) stranded() ([]api.CheckRow, error) {
 		}
 		tk := s.ticketKey(number)
 		what := fmt.Sprintf("%s ended its session still holding %s, and nobody is working on it", agent, tk)
+		if died == StateExpired {
+			what = fmt.Sprintf("%s's claim on %s ran out, and nobody is working on it", agent, tk)
+		}
 		out = append(out, api.CheckRow{ID: fmt.Sprintf("e%d.%d", s.ws, seq), At: at, Source: api.CheckClaimStranded, Workspace: s.key,
 			Ticket: tk, Actor: agent, State: state, Code: reason, What: what, Read: "ticket.get"})
+		tickets, recorded = append(tickets, id), append(recorded, ticket.LapseQuiet(payload))
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil || guardStrandedWaits.Off() {
+		return out, err
+	}
+	rows.Close()
+	quiet, err := ticket.QuietOf(s.ctx, s.q, s.ws, tickets, s.now)
+	if err != nil {
+		return nil, err
+	}
+	// A row comes when its ticket's quiet hours end, dated then, so a Check
+	// acknowledged meanwhile does not pass it.
+	kept := out[:0]
+	for i, r := range out {
+		q := quiet[tickets[i]]
+		if q == nil {
+			if r.Code != lapsedReason {
+				kept = append(kept, r)
+			}
+			continue
+		}
+		stays, err := q.Stays(s.cfg, s.now)
+		if err != nil {
+			return nil, err
+		}
+		if r.At = max(r.At, q.Due(s.cfg)); stays && !q.Old(s.cfg, s.now, recorded[i]) {
+			kept = append(kept, r)
+		}
+	}
+	return kept, nil
 }
+
+// lapsedReason is the end_reason of a claim that ran out.
+const lapsedReason = "lease"
+
+var guardStrandedLapse = guard.Declare("stranded_lapse",
+	"no person is asked to look at a ticket whose claim ran out and that has no way back to ready, though its agent is told that one is")
+
+var guardStrandedWaits = guard.Declare("stranded_waits",
+	"a person's Check row says an agent left its ticket stranded as soon as its session ends, while the ticket is only quiet (BAT-238)")
 
 func (s *checkSpace) stopped() ([]api.CheckRow, error) {
 	rows, err := s.q.QueryContext(s.ctx, `SELECT c.id, c.idle_stopped_at, t.number, a.handle FROM claim c

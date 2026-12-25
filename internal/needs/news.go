@@ -17,6 +17,7 @@ import (
 	"baton/internal/problem"
 	"baton/internal/seen"
 	"baton/internal/store"
+	"baton/internal/ticket"
 	"baton/internal/wait"
 )
 
@@ -285,7 +286,10 @@ const anyAudience = ` AND e.type IN ('decision.answered', 'decision.defaulted', 
 // by event_type; a loss is the claim's own, or for a takeover the one it
 // replaced. The caller's own acts are left out, its releases among them, so
 // a release here is a move or a close by someone else that ended the claim;
-// but a lapse is no one's act, whichever command found it.
+// but a lapse and a session's end are news, whichever command found them.
+// A lapse whose ticket has gone back to ready since is told by that: the
+// return comes after it (r.seq > e.seq), which keeps PostgreSQL on
+// event_object instead of hashing the workspace's events.
 func newsQuery(audience string) string {
 	return `SELECT COALESCE((SELECT c.at FROM event c WHERE c.workspace_id = ? AND c.seq = ?), 0), COALESCE(n.total, 0),
 	COALESCE(e.seq, 0), COALESCE(e.at, 0), COALESCE(e.type, ''), COALESCE(e.actor, ''), COALESCE(e.payload, ''), COALESCE(e.redacted, 0), COALESCE(e.object_id, ''),
@@ -297,8 +301,10 @@ func newsQuery(audience string) string {
 		UNION ALL
 		SELECT e.workspace_id, e.seq FROM event e JOIN claim c ON c.workspace_id = e.workspace_id AND c.id = e.object_id
 			LEFT JOIN claim p ON p.workspace_id = c.workspace_id AND p.id = c.replaces
-			WHERE e.workspace_id = ? AND e.type IN ('claim.taken_over', 'claim.broken', 'claim.expired', 'claim.released') AND e.seq > ? AND e.seq <= ?
-			AND CASE WHEN e.type = 'claim.taken_over' THEN p.actor_id ELSE c.actor_id END = ? AND (e.actor_id <> ? OR e.type = 'claim.expired')
+			WHERE e.workspace_id = ? AND e.type IN ('claim.taken_over', 'claim.broken', 'claim.expired', 'claim.revoked', 'claim.returned', 'claim.released') AND e.seq > ? AND e.seq <= ?
+			AND CASE WHEN e.type = 'claim.taken_over' THEN p.actor_id ELSE c.actor_id END = ? AND (e.actor_id <> ? OR e.type IN ('claim.expired', 'claim.revoked'))
+			AND NOT (e.type = 'claim.expired' AND EXISTS (SELECT 1 FROM event r WHERE r.workspace_id = e.workspace_id AND r.object_id = e.object_id
+				AND r.type || '' = 'claim.returned' AND r.seq > e.seq AND r.seq <= ?))
 		) m ORDER BY m.seq LIMIT ?) n ON 1 = 1
 	LEFT JOIN event e ON e.workspace_id = n.workspace_id AND e.seq = n.seq
 	LEFT JOIN decision d ON d.workspace_id = e.workspace_id AND d.id = e.object_id
@@ -320,11 +326,12 @@ func (s *newsSpace) read(ctx context.Context, q store.Queryer, a *core.Actor, li
 	}
 	rows, err := q.QueryContext(ctx, newsQuery(audience), s.id, s.from,
 		s.id, core.AudienceActor+a.ID, s.from, s.head, a.ID, a.ID, a.ID, a.ID, a.ID,
-		s.id, s.from, s.head, a.ID, a.ID, limit)
+		s.id, s.from, s.head, a.ID, a.ID, s.head, limit)
 	if err != nil {
 		return fmt.Errorf("news of %s: %w", s.key, err)
 	}
 	defer rows.Close()
+	died := map[int]string{}   // the claims that ran out or ended with their session, by row
 	marked := map[int]string{} // the entries questions were marked answered with, by row
 	for rows.Next() {
 		var e newsEvent
@@ -340,6 +347,9 @@ func (s *newsSpace) read(ctx context.Context, q store.Queryer, a *core.Actor, li
 				_ = json.Unmarshal([]byte(e.payload), &pl)
 				marked[len(s.rows)] = pl.Answer
 			}
+			if e.redacted == 0 && slices.Contains([]string{"claim.expired", "claim.revoked", "claim.returned"}, e.typ) {
+				died[len(s.rows)] = e.object
+			}
 			s.rows, s.seqs = append(s.rows, s.row(&e)), append(s.seqs, e.seq)
 		}
 	}
@@ -347,6 +357,9 @@ func (s *newsSpace) read(ctx context.Context, q store.Queryer, a *core.Actor, li
 		return err
 	}
 	if err := rows.Close(); err != nil {
+		return err
+	}
+	if err := s.lost(ctx, q, a, died); err != nil {
 		return err
 	}
 	// Such a row names the entry and gives its words, as an answer's does.
@@ -360,6 +373,32 @@ func (s *newsSpace) read(ctx context.Context, q store.Queryer, a *core.Actor, li
 			return fmt.Errorf("news of %s: %w", s.key, err)
 		}
 		s.rows[i].Object, s.rows[i].What = id, mdref.OwnWordsFirst(body)
+	}
+	return nil
+}
+
+// lost puts, in the rows of claims that died, by row, what became of each
+// claim's ticket since: quiet, back in ready or held by another. The row of
+// one that is none of them keeps its own words.
+func (s *newsSpace) lost(ctx context.Context, q store.Queryer, a *core.Actor, died map[int]string) error {
+	now, ok := core.NowOf(ctx)
+	if len(died) == 0 || a.Kind != core.KindAgent || !ok {
+		return nil
+	}
+	words := map[string]string{}
+	for _, read := range []func(context.Context, store.Queryer, string, []int64, string, int64) ([]api.LostTicket, error){ticket.Lost, ticket.LostTo} {
+		lost, err := read(ctx, q, a.ID, []int64{s.id}, "", now)
+		if err != nil {
+			return fmt.Errorf("news of %s: %w", s.key, err)
+		}
+		for i := range lost {
+			words[lost[i].Claim] = lost[i].Words()
+		}
+	}
+	for i, claim := range died {
+		if w := words[claim]; w != "" {
+			s.rows[i].What = w
+		}
 	}
 	return nil
 }
@@ -421,6 +460,10 @@ func (s *newsSpace) row(e *newsEvent) api.CheckRow {
 			r.What = "your claim was taken over"
 		case "broken":
 			r.What = "your claim was broken"
+		case "revoked":
+			r.What, r.Actor = "your claim ended with your session", ""
+		case "returned":
+			r.What = "your claim lapsed, and the ticket went back to " + pl.MovedTo
 		default:
 			r.What, r.Actor = "your claim lapsed", ""
 		}

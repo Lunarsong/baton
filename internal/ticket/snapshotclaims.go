@@ -8,6 +8,7 @@ import (
 	"baton/internal/api"
 	"baton/internal/guard"
 	"baton/internal/store"
+	"baton/internal/workflow"
 )
 
 // The snapshot's claims block (appendix C1's claims row; slice 3 plan,
@@ -51,8 +52,11 @@ type claimRow struct {
 // renewal set, and how many notes both reported; how many claims the
 // ticket has had; the newest work pointer; and,
 // under the live claim, the newest hand-off its session wrote since taking
-// it, as the checkpoint.
-func snapshotClaims(ctx context.Context, q store.Queryer, ws, now int64, id string) (api.SnapshotClaim, error) {
+// it, as the checkpoint. With none live, on a ticket in an active state of
+// cfg whose newest claim is dead, one more statement reads whether it is
+// quiet.
+func snapshotClaims(ctx context.Context, q store.Queryer, ws, now int64, cfg *workflow.Config, r *row) (api.SnapshotClaim, error) {
+	id := r.ID
 	var out api.SnapshotClaim
 	if guardSnapshotClaims.Off() {
 		return out, nil
@@ -118,6 +122,14 @@ func snapshotClaims(ctx context.Context, q store.Queryer, ws, now int64, id stri
 	}
 	if live != nil {
 		return out, checkpoint(ctx, q, ws, now, id, live, &out)
+	}
+	if (out.Last.State == "expired" || out.Last.State == "revoked") && categoryOf(cfg.ForType(r.Type), r.State) == workflow.CategoryActive && !guardQuietFlag.Off() {
+		quiet, err := QuietOf(ctx, q, ws, []string{id}, now)
+		if err != nil || quiet[id] == nil {
+			return out, err
+		}
+		out.Quiet, err = quiet[id].view(cfg, now)
+		return out, err
 	}
 	return out, nil
 }

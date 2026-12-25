@@ -118,6 +118,41 @@ func TestAssignedOffTellsThenClaimCloses(t *testing.T) {
 	})
 }
 
+// TestQuietTicketIsNotOffered (BAT-D121): while a ticket waits quiet for
+// the agent whose claim ran out, nobody is told that the agent did not
+// pick it up; its clock starts when the quiet hours, here 4, are over and
+// it goes back to ready. Guard pickup_quiet_clock.
+func TestQuietTicketIsNotOffered(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		x := newWorld(t, engine)
+		x.ready("impl-1")
+		id := x.ticketID()
+		x.impl.Call("claim.take", apitest.P{"key": x.key}, body{"move_to": "in-progress", "expected_version": x.ticket().Version}).WantSuccess(t)
+		told := func() bool {
+			x.w.RunJob(t, "claim.reap")
+			x.sweepAfter(0)
+			x.inbox(x.impl)
+			return x.inbox(x.w.Lead())[id].Object != ""
+		}
+		// The claim's 15 minutes, 4 quiet hours, then pick-up's 2.
+		for m := 20; m <= 6*60+10; m += 10 {
+			if m == 20 {
+				x.w.Clock.Advance(10 * time.Minute)
+			}
+			x.w.Clock.Advance(10 * time.Minute)
+			if told() {
+				t.Fatalf("the lead is told %d minutes after the claim, want none before 6 hours 15", m)
+			}
+		}
+		x.w.Clock.Advance(10 * time.Minute)
+		told()
+		x.w.Clock.Advance(10 * time.Minute)
+		if !told() {
+			t.Error("two hours after the ticket went back to ready the lead is told nothing")
+		}
+	})
+}
+
 // TestUnassignedBeforeDueIsNotTold: an agent taken off its ticket before
 // the due time leaves nothing to tell: its record closes, and its person
 // is never told.

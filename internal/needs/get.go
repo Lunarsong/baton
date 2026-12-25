@@ -846,8 +846,8 @@ func answering(ctx context.Context, q store.Queryer, c *core.ReadCmd, p api.Part
 // all of them (for read_marker.set to mark the lines it passes), oldest first, those
 // from a workspace the person is not in kept with no key and no words and
 // counted under elsewhere (P-03); FYI's after each workspace's marker. An
-// agent's are its own Not moved tickets (ticket.BehindRows) and its FYI's
-// document comments that mention it (Mentions). A person's FYI replies
+// agent's are its own Not moved tickets (ticket.BehindRows), those it lost
+// (ticket.LostRows) and its FYI's document comments that mention it (Mentions). A person's FYI replies
 // and entry mentions leave out the questions in answer, those their
 // Answer lists (BAT-212, BAT-228). acted reads the acts coordinators did
 // for them in those days.
@@ -860,7 +860,8 @@ func checkRows(ctx context.Context, q store.Queryer, c *core.ReadCmd, spaces []s
 		mine[s.key] = true
 		ids = append(ids, s.id)
 	}
-	// An agent's Check is its own Not moved tickets (R382, R384); its FYI
+	// An agent's Check is its own Not moved tickets (R382, R384) and those
+	// it lost; its FYI
 	// is what mentions it: document comments (R365), entries and
 	// summaries' changes (R376).
 	if c.Actor.Kind != core.KindHuman {
@@ -874,6 +875,13 @@ func checkRows(ctx context.Context, q store.Queryer, c *core.ReadCmd, spaces []s
 			return nil, nil, 0, err
 		}
 		checks = append(checks, arcs...)
+		// The tickets it lost when its claim ran out or its session ended,
+		// each with the command that takes it again (BAT-D121).
+		lost, err := ticket.LostRows(ctx, q, c.Actor, ids, c.Now)
+		if err != nil {
+			return nil, nil, 0, err
+		}
+		checks = append(checks, lost...)
 		sortChecks(checks)
 		fyis, err = Mentions(ctx, q, c.Actor.ID, c.Actor.Handle, ids, c.Now, words)
 		// A question its Answer lists is no mention as well (BAT-228).

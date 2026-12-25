@@ -231,7 +231,7 @@ type TicketListIn struct {
 	// ClaimedBy, Flag and ChangedSince are slice 3's (slice 3 plan,
 	// section 2; ruling 11).
 	ClaimedBy    string `query:"claimed_by" maxLength:"40" pattern:"^[a-z0-9][a-z0-9._-]{0,39}$" doc:"Only tickets claimed by this handle; me for the caller"`
-	Flag         string `query:"flag" enum:"stale,unheld,stranded,idle,parked" doc:"Only tickets with this flag"`
+	Flag         string `query:"flag" enum:"stale,unheld,quiet,stranded,idle,parked" doc:"Only tickets with this flag"`
 	ChangedSince string `query:"changed_since" format:"date-time" maxLength:"64" doc:"Only tickets changed at or after this RFC 3339 time, resolved under server time to a sequence number; a future time is refused" example:"2026-11-02T09:00:00Z"`
 	// Arc is the arcs step's (arcs plan, section 2); none is for tidying a
 	// board (BAT-186).
@@ -515,14 +515,27 @@ type Card struct {
 	// its own beside "Not moved"; IdleSince and StaleSince date the idle
 	// and stale badges; SelfReviewed marks a confirm past review_by_other
 	// (ruling 5). Typed to the contract's measured shape (R200, CM3-G9).
-	Holder       *CardHolder `json:"holder,omitempty" doc:"Who holds it, and its lease"`
-	ClaimFlags   []string    `json:"claim_flags,omitempty" doc:"stale, unheld, stranded, idle or parked; handed_off beside unheld: handed off and waiting to be picked up, until someone takes it; after a day it is Not moved · handed off too" example:"[\"stale\"]"`
-	IdleSince    int64       `json:"idle_since,omitempty" doc:"When its holder went idle"`
-	StaleSince   int64       `json:"stale_since,omitempty" doc:"When it went stale"`
-	SelfReviewed bool        `json:"self_reviewed,omitempty" doc:"Confirmed past review_by_other by a person"`
+	Holder       *CardHolder  `json:"holder,omitempty" doc:"Who holds it, and its lease"`
+	ClaimFlags   []string     `json:"claim_flags,omitempty" doc:"stale, unheld, quiet, stranded, idle or parked; quiet: its claim ran out or ended with its session, and it waits for a sign of its agent (quiet); handed_off beside unheld: handed off and waiting to be picked up, until someone takes it; after a day it is Not moved · handed off too" example:"[\"stale\"]"`
+	IdleSince    int64        `json:"idle_since,omitempty" doc:"When its holder went idle"`
+	StaleSince   int64        `json:"stale_since,omitempty" doc:"When it went stale"`
+	Quiet        *QuietTicket `json:"quiet,omitempty" doc:"With the quiet flag: since when, and what happens next"`
+	SelfReviewed bool         `json:"self_reviewed,omitempty" doc:"Confirmed past review_by_other by a person"`
 	// DuplicateOf is a merged ticket's: the ticket it went into.
 	DuplicateOf string `json:"duplicate_of,omitempty" doc:"For a ticket in the duplicate state: the ticket it was merged into" example:"PA-42"`
 	Truncated   bool   `json:"truncated,omitempty"`
+}
+
+// QuietTicket says, of a ticket nobody has held since its claim ran out or
+// ended with its session (the quiet claim flag; BAT-D121), who was on it,
+// since when, and what happens when the workspace's quiet hours end.
+type QuietTicket struct {
+	Since        int64  `json:"since" doc:"Since when there is no sign of whoever held it last: the latest of the claim's end, its holder's own entry or item on the ticket, the close of its last wait and its entry into its state"`
+	Until        int64  `json:"until" doc:"When its hours end, the workspace's timings.quiet_hours after since"`
+	BackTo       string `json:"back_to,omitempty" doc:"The ready state it goes back to then; none for a ticket that stays, its claim ended with its session or its workflow with no way back" example:"ready"`
+	Actor        string `json:"actor" doc:"The handle of whoever held it last" example:"impl-1"`
+	SessionEnded bool   `json:"session_ended,omitempty" doc:"Its claim ended with its session; else it ran out"`
+	Asks         string `json:"asks,omitempty" doc:"With no back_to: the person who is asked in Check to look at it then, who answers for its agent; none when nobody is, as for a person's own ticket" example:"lead"`
 }
 
 // CardHolder is a card's holder line: "impl-1 · box-b", and the lease

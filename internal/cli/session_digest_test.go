@@ -79,12 +79,15 @@ func TestDigestText(t *testing.T) {
 		// Slice 3's claims part (digest-3.html): lost rows say who and why,
 		// a row another session holds names the call that resumes it.
 		Claims: api.DigestPart{Rows: []api.DigestRow{
+			{Ticket: "PA-12", Text: "you lost it: back in ready, quiet since 9 Oct 14:05 UTC", Why: "returned", MoveTo: "in-progress", TicketVersion: 9},
+			{Ticket: "PA-13", Text: "quiet since 9 Oct 15:05 UTC, goes back to ready at 9 Oct 19:05", Why: "quiet"},
+			{Ticket: "PA-14", Text: "you lost it, and impl-2 holds it since 9 Oct 15:20 UTC: nothing to take", Why: "held"},
 			{Ticket: "PA-16", Text: `lost: lead took it over at 14:32, "No progress since 13:10."`, Why: "taken_over"},
 			{Ticket: "PA-20", Text: `lost: lead broke your claim at 12:05, "Stalled."`, Why: "broken"},
 			{Ticket: "PA-18", Text: "held by your session s_…7K2F, lease 11 min left", Why: "resume",
 				Claim: "c_01JA6Z3E4M7Q8R2S5T6V7W8X9Y", ClaimVersion: 3},
 			{Ticket: "PA-19", Text: "held by your session s_…8M3G, lease 9 min left", Why: "on another connection"},
-		}, Count: 9, Call: "ticket.list claimed_by=me"},
+		}, Count: 12, Call: "ticket.list claimed_by=me"},
 		Answers: api.DigestAnswers{
 			Answered:   api.DigestPart{Rows: []api.DigestRow{{Decision: "PA-D3", Ticket: "PA-12", Text: "B: Gift card first for now."}}, Count: 1, Call: "decision.list"},
 			Waiting:    api.DigestPart{Rows: []api.DigestRow{}, Call: "needs.get"},
@@ -137,6 +140,11 @@ Changed under your tickets:
   PA-D11  The last four digits only   about PA-16
 
 Your claims, lost first:
+  PA-12  you lost it: back in ready, quiet since 9 Oct 14:05 UTC
+         Take it: baton call claim.take key=PA-12 --body '{"expected_version":9,"move_to":"in-progress"}'
+  PA-13  quiet since 9 Oct 15:05 UTC, goes back to ready at 9 Oct 19:05
+         Take it: baton call claim.take key=PA-13
+  PA-14  you lost it, and impl-2 holds it since 9 Oct 15:20 UTC: nothing to take
   PA-16  lost: lead took it over at 14:32, "No progress since 13:10."
          Your notes and items stay. Do not write to it as holder.
   PA-20  lost: lead broke your claim at 12:05, "Stalled."

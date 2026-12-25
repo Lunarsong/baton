@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { components } from '../api/schema'
-import { breakWaitTarget, claimDrift, handedOffWaiting, heldMeta, holderName, lastClaimWords, showsUnheldLine, takeoverForced, unheldMeta } from './holdLine'
+import { breakWaitTarget, claimDrift, handedOffWaiting, heldMeta, holderName, lastClaimWords, quietMeta, showsUnheldLine, takeoverForced, unheldMeta } from './holdLine'
 
 type ClaimBrief = components['schemas']['ClaimBrief']
 const MIN = 60_000
@@ -27,8 +27,20 @@ describe('showsUnheldLine (ui_unheld_active_only)', () => {
 describe('the hold line in words', () => {
   it('names the holder and its host, when it was claimed and its progress', () => {
     expect(holderName(agent())).toBe('impl-2 · box-c')
-    expect(heldMeta(agent(), false, now)).toBe('claimed 2 h ago · progress 4 min ago')
-    expect(heldMeta(agent({ actor: 'lead', host_label: '', human: true, taken_at: now - 60 * MIN }), true, now)).toBe('claimed 1 h ago · renewed by your writes')
+    expect(heldMeta(agent(), now)).toBe('claimed 2 h ago · progress 4 min ago')
+    expect(heldMeta(agent({ actor: 'lead', host_label: '', human: true, taken_at: now - 60 * MIN, progress_at: undefined }), now)).toBe('claimed 1 h ago')
+  })
+
+  // BAT-D121: one sentence, the card's words; none once its hours are over and it stayed.
+  it('says since when a quiet ticket is quiet, whose it was and what happens next', () => {
+    const since = new Date(2026, 9, 14, 14, 5).getTime()
+    const H = 60 * MIN
+    const q = { since, until: since + 4 * H, actor: 'impl-1' }
+    const names = { state: 'In progress', backTo: 'Ready', me: 'lead' }
+    expect(quietMeta({ ...q, back_to: 'ready' }, names, since + H)).toBe('Quiet since 14:05: impl-1’s claim ran out, and it goes back to Ready at 18:05.')
+    expect(quietMeta({ ...q, asks: 'lead', session_ended: true }, names, since + H)).toBe('Quiet since 14:05: impl-1’s session ended, and it stays in In progress; you are asked to look at it at 18:05.')
+    expect(quietMeta({ ...q, asks: 'lead' }, names, since + 4 * H)).toBe('')
+    expect(quietMeta(undefined, names, since)).toBe('')
   })
 
   it('says why nobody holding it matters, and how the last claim ended', () => {

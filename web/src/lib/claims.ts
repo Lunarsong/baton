@@ -2,13 +2,19 @@
 // ticket-3.html): who holds a ticket and where, the lease's time left beside
 // its ring, and the claim's badges, one word each and never one word for two
 // things (R170). Every signal is in words beside its colour or shape.
+import type { components } from '../api/schema'
 import type { Card, CardHolder } from '../api/types'
+import { atDayClock, clock, dayClock, shortDate } from './format'
 import { guard } from './guard'
 
 const MIN = 60_000
 const HOUR = 60 * MIN
 const DAY = 24 * HOUR
 
+type QuietTicket = components['schemas']['QuietTicket']
+
+const quietAlone = guard('ui_quiet_alone', 'a quiet ticket’s mark is never beside held, stranded, stale or Not moved: one mark for one fact')
+const quietOverGuard = guard('ui_quiet_over', 'a ticket that stays reads stranded once its quiet hours are over, as the server says it from then')
 const notRenewingWords = guard('ui_lease_not_renewing', 'a lease whose holder stopped renewing says "not renewing" in words beside its ring')
 
 /** "impl-1 · box-b" for an agent; "lead · web" for a person's claim, taken on the web. */
@@ -110,7 +116,50 @@ export function spanWords(ms: number): string {
   return days === 1 ? '1 day' : `${days} days`
 }
 
-export type ClaimBadgeKind = 'idle' | 'unheld' | 'handed_off' | 'stranded' | 'parked' | 'stale' | 'self_reviewed'
+/** The names a quiet ticket's words use: the states by their display names, and the viewer. */
+export interface QuietNames {
+  /** Its state's name: "In progress". */
+  state: string
+  /** The name of the ready state it goes back to, when it does. */
+  backTo?: string
+  /** The viewer's handle. */
+  me?: string
+}
+
+/** Whether q's hours are over and it stays: the server says stranded from then, which no event tells an open page. One that goes back has its events. */
+export function quietOver(q: Pick<QuietTicket, 'until' | 'back_to'>, now: number): boolean {
+  return !quietOverGuard.off() && !q.back_to && now >= q.until
+}
+
+/** "quiet since 14:05", with the day when it is not today: "quiet since Tue 14:05". */
+export const quietSince = (q: Pick<QuietTicket, 'since'>, now: number) => `quiet since ${dayClock(q.since, now)}`
+
+/**
+ * When q's hours end, after a verb: "at 18:05", "on Tue 14:05"; with the date
+ * when that is the weekday it went quiet on, a week before, "on 2 Jan 14:05".
+ */
+function quietEnds(q: Pick<QuietTicket, 'since' | 'until'>, now: number): string {
+  const [a, b] = [new Date(q.since), new Date(q.until)]
+  const again = a.getDay() === b.getDay() && a.toDateString() !== b.toDateString() && b.toDateString() !== new Date(now).toDateString()
+  return again ? `on ${shortDate(q.until, now).replaceAll(' ', '\u00a0')}\u00a0${clock(q.until)}` : atDayClock(q.until, now)
+}
+
+/**
+ * What became of a quiet ticket and what happens next (BAT-D121):
+ * "impl-1’s claim ran out, and it goes back to Ready at 18:05", or "…, and
+ * it stays in In progress; you are asked to look at it at 18:05".
+ */
+export function quietNext(q: QuietTicket, names: QuietNames, now: number): string {
+  const whose = q.actor === names.me ? 'your' : `${q.actor}’s`
+  const how = `${whose} ${q.session_ended ? 'session ended' : 'claim ran out'}`
+  const then = quietEnds(q, now)
+  // Past its time, a tick or two, or while the board holds the card's move for the viewer.
+  if (q.back_to) return now < q.until ? `${how}, and it goes back to ${names.backTo ?? q.back_to} ${then}` : `${how}, and its hours are over: it goes back to ${names.backTo ?? q.back_to}`
+  const asked = q.asks ? `; ${q.asks === names.me ? 'you are' : `${q.asks} is`} asked to look at it ${then}` : ''
+  return `${how}, and it stays in ${names.state}${asked}`
+}
+
+export type ClaimBadgeKind = 'idle' | 'unheld' | 'quiet' | 'handed_off' | 'stranded' | 'parked' | 'stale' | 'self_reviewed'
 
 export interface ClaimBadge {
   kind: ClaimBadgeKind
@@ -133,10 +182,20 @@ export interface ClaimBadge {
  * someone takes it (R384, R389): after a day it also counts in the board's
  * Not moved line, and its pill stays the one pill. Stale beside it folds
  * into that pill, whose name and hover text say how long it has been stale
- * (R392); a card stale and not handed off keeps its stale pill.
+ * (R392); a card stale and not handed off keeps its stale pill. A quiet
+ * ticket says since when in unheld's place, in the same outline, and in its
+ * name and hover text who was on it and what happens next (BAT-D121); never
+ * on a held, stranded or Not moved card, and stale folds into it the same
+ * way.
  */
-export function claimBadges(c: Pick<Card, 'claim_flags' | 'idle_since' | 'stale_since' | 'self_reviewed' | 'wait'>, now: number): ClaimBadge[] {
+export function claimBadges(
+  c: Pick<Card, 'claim_flags' | 'idle_since' | 'stale_since' | 'self_reviewed' | 'wait' | 'quiet' | 'holder' | 'behind'>,
+  now: number,
+  names: QuietNames = { state: 'its state' },
+): ClaimBadge[] {
   const flags = new Set(c.claim_flags ?? [])
+  if (c.quiet && quietOver(c.quiet, now) && !c.holder) flags.add('stranded')
+  const quiet = c.quiet && (quietAlone.off() || !(c.holder || flags.has('stranded') || c.behind)) ? c.quiet : undefined
   const out: ClaimBadge[] = []
   if (flags.has('idle')) {
     const span = c.idle_since ? spanWords(now - c.idle_since) : ''
@@ -167,11 +226,15 @@ export function claimBadges(c: Pick<Card, 'claim_flags' | 'idle_since' | 'stale_
       tone: 'outline',
     })
   }
+  if (quiet) {
+    const words = `${quietSince(quiet, now)}: ${quietNext(quiet, names, now)}${flags.has('stale') ? (staleSpan ? `. Stale for ${staleSpan}` : '. Stale') : ''}`
+    out.push({ kind: 'quiet', text: quietSince(quiet, now), label: words, title: words.charAt(0).toUpperCase() + words.slice(1), tone: 'outline' })
+  }
   if (flags.has('stranded')) {
     out.push({
       kind: 'stranded',
       text: 'stranded',
-      title: "Its holder's session ended with its claim abandoned: a person decides who picks it up",
+      title: "Its last claim ran out or ended with its session, with no hand-off, and its quiet hours are over: a person decides who picks it up",
       tone: 'warning',
     })
   }
@@ -184,7 +247,7 @@ export function claimBadges(c: Pick<Card, 'claim_flags' | 'idle_since' | 'stale_
       tone: 'outline',
     })
   }
-  if (flags.has('stale') && !flags.has('handed_off')) {
+  if (flags.has('stale') && !flags.has('handed_off') && (!quiet || quietAlone.off())) {
     out.push({
       kind: 'stale',
       text: staleSpan ? `stale · ${staleSpan}` : 'stale',

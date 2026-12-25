@@ -74,7 +74,7 @@ func TestClaimFlags(t *testing.T) {
 
 		w.Clock.Advance(61 * time.Minute)
 		m := cards()
-		for key, want := range map[string][]string{idle: {"idle"}, stranded: {"stranded"}, unheld: {"unheld"}, parked: {"parked"}} {
+		for key, want := range map[string][]string{idle: {"idle"}, stranded: {"quiet"}, unheld: {"unheld"}, parked: {"parked"}} {
 			if !slices.Equal(m[key].ClaimFlags, want) {
 				t.Errorf("%s's flags after an hour: %v, want %v", key, m[key].ClaimFlags, want)
 			}
@@ -82,7 +82,7 @@ func TestClaimFlags(t *testing.T) {
 		if got, want := m[idle].IdleSince, start+3600*1000; got > want || got < want-60*1000 {
 			t.Errorf("idle_since %d, want about %d", got, want)
 		}
-		for flag, want := range map[string][]string{"idle": {idle}, "stranded": {stranded}, "unheld": {unheld}, "parked": {parked}, "stale": nil} {
+		for flag, want := range map[string][]string{"idle": {idle}, "quiet": {stranded}, "stranded": nil, "unheld": {unheld}, "parked": {parked}, "stale": nil} {
 			if got := listed(flag); !slices.Equal(got, want) {
 				t.Errorf("flag=%s lists %v, want %v", flag, got, want)
 			}
