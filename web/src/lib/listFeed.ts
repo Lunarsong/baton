@@ -126,6 +126,11 @@ export class ListFeed {
     }
   }
 
+  /** A read that should have answered at once has not: the mark stops saying live, as of the last answer. */
+  private late(): void {
+    if (this.status.state === 'live') this.set({ state: 'reconnecting', asOf: this.status.asOf })
+  }
+
   /** The browser is back online: a feed waiting out its back-off reads again now. */
   online(): void {
     this.held.wake()
@@ -204,7 +209,7 @@ export class ListFeed {
           if (signal.aborted) return
           throw new StreamEnded()
         }
-        const page: EventListPage = wait ? await this.held.hold(signal, (s) => this.o.read(this.cursor, s, false)) : await this.o.read(this.cursor, signal, true)
+        const page: EventListPage = wait ? await this.held.hold(signal, (s) => this.o.read(this.cursor, s, false)) : await this.held.atOnce(signal, (s) => this.o.read(this.cursor, s, true), () => this.late())
         if (signal.aborted) return
         failures = 0
         heard = true

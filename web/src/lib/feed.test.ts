@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { FeedEvent, FeedPage } from '../api/types'
 import { Feed, stopOnPageHide, watchNetwork, type FeedStatus } from './feed'
 import { FeedClock, HandSight, limited } from './feedClock.test-util'
-import { ASK_MS, TRY_MS, UNSEEN_MS } from './heldReads'
+import { ASK_MS, LATE_MS, TRY_MS, UNSEEN_MS } from './heldReads'
 
 function ev(seq: number): FeedEvent {
   return { seq, at: seq * 1000, type: 'ticket.updated', object_type: 'ticket', object: `t_${seq}`, actor: { handle: 'impl-1', kind: 'agent' } }
@@ -200,6 +200,8 @@ function heldServer(o: { hidden?: boolean; answered?: boolean } = {}) {
   let news = () => {}
   /** What the next reads throw, held ones and those answered at once. */
   const refuse: { held?: Error; now?: Error } = {}
+  /** What the reads that ask for an answer at once wait on first. */
+  const slow: { by?: Promise<void> } = {}
   const f = new Feed({
     after: head,
     answered: o.answered ? clock.now() : undefined,
@@ -212,6 +214,7 @@ function heldServer(o: { hidden?: boolean; answered?: boolean } = {}) {
       reads.push(`${wait ? 'held' : 'now'} ${after}`)
       const no = wait ? refuse.held : refuse.now
       if (no) throw no
+      if (!wait) await slow.by
       if (wait && head <= after) {
         open++
         try {
@@ -233,6 +236,7 @@ function heldServer(o: { hidden?: boolean; answered?: boolean } = {}) {
     got,
     marks,
     refuse,
+    slow,
     f,
     states: () => marks.map((m) => m.state),
     open: () => open,
@@ -292,6 +296,32 @@ describe('Feed out of sight (BAT-279)', () => {
     s.sight.show()
     await s.clock.pass(0)
     expect(s.reads).toEqual(['now 10', 'now 10', 'held 10'])
+    s.f.stop()
+  })
+
+  it('looked at again, it says live no longer than its read may take: one that hangs says reconnecting, as of the last answer, until it answers', async () => {
+    const s = heldServer()
+    void s.f.run()
+    await s.clock.pass(0)
+    const left = s.clock.now()
+    s.sight.hide()
+    await s.clock.pass(60 * 60_000)
+    let answer = () => {}
+    s.slow.by = new Promise((r) => (answer = r))
+    s.sight.show()
+    await s.clock.pass(LATE_MS - 1)
+    expect(s.states()).toEqual(['connecting', 'live'])
+    await s.clock.pass(1)
+    expect(s.marks.at(-1)).toEqual({ state: 'reconnecting', asOf: left })
+    answer()
+    await s.clock.pass(0)
+    expect(s.marks.at(-1)).toEqual({ state: 'live', asOf: s.clock.now() })
+    // Answered in time, nothing is said, however long the held read after it lasts.
+    s.sight.hide()
+    await s.clock.pass(UNSEEN_MS)
+    s.sight.show()
+    await s.clock.pass(60_000)
+    expect(s.states()).toEqual(['connecting', 'live', 'reconnecting', 'live', 'live'])
     s.f.stop()
   })
 

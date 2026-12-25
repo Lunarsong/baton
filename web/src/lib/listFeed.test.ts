@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { EventListPage, FeedEvent } from '../api/types'
 import type { FeedStatus } from './feed'
 import { FeedClock, HandSight, limited } from './feedClock.test-util'
-import { ASK_MS, TRY_MS, UNSEEN_MS } from './heldReads'
+import { ASK_MS, LATE_MS, TRY_MS, UNSEEN_MS } from './heldReads'
 import { ListFeed } from './listFeed'
 
 const ev = (ws: string, seq: number): FeedEvent => ({ seq, at: seq, type: 'wait.added', object_type: 'wait', object: `w_${seq}`, workspace: ws, actor: { handle: 'impl-1', kind: 'agent' } as FeedEvent['actor'] })
@@ -145,6 +145,8 @@ function openServer() {
   /** At most this many events a read, and then has_more. */
   let most = 500
   let refusing = false
+  /** What the reads that ask for an answer at once wait on first. */
+  const slow: { by?: Promise<void> } = {}
   let sent: ReadableStreamDefaultController<Uint8Array> | undefined
   const after = (cursor: string) => events.filter((e) => e.seq > Number(cursor.split(':')[1]))
   const f = new ListFeed({
@@ -157,6 +159,7 @@ function openServer() {
     onStatus: (s) => states.push(s.state),
     read: async (cursor, signal, short) => {
       calls.push(`${short ? 'now' : 'held'} ${cursor}`)
+      if (short) await slow.by
       const es = after(cursor).slice(0, most)
       if (!short && es.length === 0) await new Promise((_, reject) => signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true }))
       return { ...page(es, `PA:${es.at(-1)?.seq ?? head}`), has_more: es.length < after(cursor).length }
@@ -179,7 +182,9 @@ function openServer() {
     calls,
     got,
     states: () => [...new Set(states)],
+    said: () => states,
     f,
+    slow,
     streaming: () => !!sent,
     page: (n: number) => (most = n),
     refuse: (on: boolean) => (refusing = on),
@@ -218,6 +223,26 @@ describe('ListFeed out of sight (BAT-279)', () => {
     }
     expect(s.calls).toEqual(['now PA:10', 'open PA:10', 'now PA:11', 'resume PA:12', 'now PA:12', 'resume PA:13', 'now PA:13', 'resume PA:14'])
     expect(s.states()).toEqual(['connecting', 'live'])
+    s.f.stop()
+  })
+
+  it('looked at again, it says live no longer than its read may take: one that hangs says reconnecting until it answers', async () => {
+    const s = openServer()
+    void s.f.run()
+    await s.clock.pass(0)
+    s.sight.hide()
+    await s.clock.pass(UNSEEN_MS)
+    let answer = () => {}
+    s.slow.by = new Promise((r) => (answer = r))
+    s.sight.show()
+    await s.clock.pass(LATE_MS - 1)
+    expect(s.states()).toEqual(['connecting', 'live'])
+    await s.clock.pass(1)
+    expect(s.states()).toEqual(['connecting', 'live', 'reconnecting'])
+    answer()
+    await s.clock.pass(60_000)
+    expect(s.said().slice(-2)).toEqual(['reconnecting', 'live'])
+    expect(s.streaming()).toBe(true)
     s.f.stop()
   })
 

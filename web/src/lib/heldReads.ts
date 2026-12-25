@@ -13,6 +13,9 @@
 //     ASK_MS without waiting, which takes no place, and tries for a held
 //     read again every TRY_MS. It stays live as of its last answer.
 //
+// A page that still says live from before, as one looked at again does,
+// stops saying so when a read meant to answer at once has not after LATE_MS.
+//
 // Feed and ListFeed both keep them here, so no page has to.
 import { ApiError } from '../api/client'
 import { guard } from './guard'
@@ -21,6 +24,7 @@ const rest = guard('ui_unseen_rest', 'a page nobody can see keeps its held read,
 const quietRest = guard('ui_unseen_quiet', 'a page that gave its held read up counts it as failed, so it says "reconnecting" and backs off when it is looked at again')
 const wakes = guard('ui_unseen_wake', 'a page looked at again waits out its pause before it reads')
 const asks = guard('ui_limit_asks', 'a page refused a held read for the limit says "reconnecting" for as long as the others are open')
+const lateSays = guard('ui_late_read_says', 'a page looked at again whose read hangs says "live" over what it showed before it was left')
 const triesAgain = guard('ui_limit_tries', 'a page once refused a held read never tries for one again')
 
 /** How long a page is out of sight before it gives up its held read: a flip to another tab and back costs nothing. */
@@ -29,6 +33,12 @@ export const UNSEEN_MS = 10_000
 export const ASK_MS = 5_000
 /** How long a page refused a held read asks before it tries for one again. */
 export const TRY_MS = 30_000
+/**
+ * How long a read that asks for an answer at once may take before the page
+ * stops saying live: one that answers sooner changes nothing in the mark, so
+ * it does not flicker as tabs are changed.
+ */
+export const LATE_MS = 2_000
 
 /** Whether the page can be seen: the document, or a test's stand-in. */
 export interface Sight {
@@ -170,6 +180,19 @@ export class HeldReads {
     } finally {
       this.giveUp = undefined
       signal.removeEventListener('abort', end)
+    }
+  }
+
+  /** Runs a read that asks for an answer at once; late is called when none has come after LATE_MS. */
+  async atOnce<T>(signal: AbortSignal, run: (signal: AbortSignal) => Promise<T>, late: () => void): Promise<T> {
+    const answered = new AbortController()
+    void this.sleep(LATE_MS, answered.signal).then(() => {
+      if (!answered.signal.aborted && !signal.aborted && !lateSays.off()) late()
+    })
+    try {
+      return await run(signal)
+    } finally {
+      answered.abort()
     }
   }
 

@@ -393,6 +393,8 @@ fail ui_unseen_rest src/lib/listFeed.test.ts ListFeed out of sight (BAT-279) > e
 fail ui_unseen_quiet src/lib/feed.test.ts Feed out of sight (BAT-279) > gives its held read up once hidden for a while, reads nothing meanwhile, and reads on from its cursor at once when looked at again
 fail ui_unseen_quiet src/lib/listFeed.test.ts ListFeed out of sight (BAT-279) > ends its stream once hidden for a while, and reads on from its cursor when looked at again, with nothing said to have failed
 fail ui_unseen_wake src/lib/feed.test.ts Feed out of sight (BAT-279) > looked at again while it waits after a failure, it reads at once
+fail ui_late_read_says src/lib/feed.test.ts Feed out of sight (BAT-279) > looked at again, it says live no longer than its read may take: one that hangs says reconnecting, as of the last answer, until it answers
+fail ui_late_read_says src/lib/listFeed.test.ts ListFeed out of sight (BAT-279) > looked at again, it says live no longer than its read may take: one that hangs says reconnecting until it answers
 
 # A page refused a held read for the limit asks every few seconds and stays
 # live, and tries for a held read again.
