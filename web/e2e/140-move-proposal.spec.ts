@@ -37,7 +37,7 @@ test('an agent’s human-only move reads in words on the Dashboard, Approve and 
   // The Dashboard: the move in words and why, the ticket's title, who proposed it.
   await page.goto('/')
   const row = page.locator(`[data-testid="needs-row"][data-section="approve"][data-object="${k}"]`)
-  // Basic's states have no labels, so the move names them.
+  // The move names the states by their labels.
   await expect(row).toContainText(`Move ${t} from Backlog to Won't fix: ${WHY[0]}`)
   await expect(row.getByTestId('needs-row-meta')).toContainText('Login fails on the old browser')
   await expect(row.getByTestId('needs-row-meta')).toContainText('by coord-1')
