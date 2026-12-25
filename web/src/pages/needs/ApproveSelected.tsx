@@ -17,7 +17,7 @@ import { invalidate } from '../../api/useApi'
 import { ProblemNotice } from '../../components/ProblemNotice'
 import { approvalMoves } from '../../lib/approvalCall'
 import { approvable, batches, chosen, outcome, plan, resultLine, selectable, type NotApproved, type Planned } from '../../lib/approveSelected'
-import { configTargets } from '../../lib/workflow'
+import { configTargets, stateLabel } from '../../lib/workflow'
 import { useSession } from '../../session'
 import { Button } from '../../ui/Button'
 import { Dialog } from '../../ui/Dialog'
@@ -106,7 +106,7 @@ export function ApproveSelected({ rows, folded, q, onChanged, children }: { rows
         const cfg = (got as { config?: Cfg } | undefined)?.config
         const m = membership(ws)
         const viewer = { human: true, access: m?.access, roles: m?.roles ?? [] }
-        const p = plan(list, read, (st) => approvalMoves(cfg, st, configTargets(cfg, st), viewer)?.primary?.to)
+        const p = plan(list, read, (st) => approvalMoves(cfg, st, configTargets(cfg, st), viewer)?.primary?.to, (st) => stateLabel(cfg, st))
         planned.push(...p.planned)
         not.push(...p.not)
       }

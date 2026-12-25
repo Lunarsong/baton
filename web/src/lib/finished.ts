@@ -63,11 +63,12 @@ export type BackKind = 'send' | 'reopen'
  * Each row chosen, planned from its ticket as just read: the move that
  * sends it back at the version read, or why it is not moved (it could not
  * be read, it moved since the list was read, or it offers the viewer no
- * such move).
+ * such move). stateName names a state of the ticket's workspace.
  */
 export function planBack(
   rows: readonly (Pick<FinishedRow, 'ticket' | 'state'> & { send_back?: boolean })[],
   read: ReadonlyMap<string, { state: string; version: number; next: readonly Move[]; backTo?: string }>,
+  stateName: (ticket: string, key: string) => string = (_, k) => k,
 ): { planned: Planned[]; not: NotApproved[] } {
   const planned: Planned[] = []
   const not: NotApproved[] = []
@@ -80,7 +81,7 @@ export function planBack(
     const t = read.get(key)
     const to = t && sendBackMove(t.next, t.backTo)
     if (!t) not.push({ key, line: `${key}: It could not be read.` })
-    else if (t.state !== r.state) not.push({ key, line: `${key}: It moved to ${t.state} since this list was read.` })
+    else if (t.state !== r.state) not.push({ key, line: `${key}: It moved to ${stateName(key, t.state)} since this list was read.` })
     else if (!to) not.push({ key, line: `${key}: You may not send it back from here.` })
     else planned.push({ key, version: t.version, to: to.to })
   }

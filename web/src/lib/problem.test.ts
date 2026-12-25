@@ -56,6 +56,7 @@ describe('allowed targets of a refusal', () => {
       ],
     } as ProblemDoc
     expect(allowedText(allowedOf(p))).toBe('ready; wont-fix (human-only; needs won’t fix reason)')
+    expect(allowedText(allowedOf(p), (st) => (st === 'wont-fix' ? "Won't fix" : 'Ready'))).toBe("Ready; Won't fix (human-only; needs won’t fix reason)")
   })
 })
 

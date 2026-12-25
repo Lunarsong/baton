@@ -20,7 +20,7 @@
 // route, so the in-place ticket panel can show it.
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from 'react'
 import { api, ApiError, busyDelays, call } from '../../api/client'
-import { getEntry } from '../../api/queries'
+import { getEntry, useConfig } from '../../api/queries'
 import type { EntryRow, EntryView, EvidenceRef } from '../../api/types'
 import { AttachmentRef } from '../../components/AttachmentRef'
 import { Markdown } from '../../components/Markdown'
@@ -31,6 +31,7 @@ import { ProblemNotice } from '../../components/ProblemNotice'
 import { Check, Clock, Dots, Filter, Flag, Fork, Handoff, LinkIcon, Note, Pencil, Pulse, Question, Reply, Shield, Warning } from '../../icons'
 import { showAtOnce, stillnessOf, useAtOnce, useFresh } from '../../lib/atOnce'
 import { wsOfTicket } from '../../lib/current'
+import { stateLabel } from '../../lib/workflow'
 import { cx } from '../../lib/cx'
 import { askedAutomatically } from '../../lib/autoAssign'
 import { ACTIVITY_CHIPS, answeredBy, answeredQuestions, answerShown, chipOf, drawnCollapsed, entryName, entryTitle, evidenceName, filterQuery, filtersOn, groupStream, NO_FILTERS, runText, STATE_CHOICES, timeline, TYPE_LABELS, whyText, type EntryFilters, type StreamItem } from '../../lib/entries'
@@ -1006,7 +1007,7 @@ function CollapsedLine({ ticket, row: r, open, focused, onToggle, onFocus, onGo,
           {r.truncated ? '…' : ''}
         </span>
         <span className={s.why} data-testid="collapsed-why" data-reason={r.why?.reason}>
-          {whyText(r)}{' '}
+          <WhyWords ticket={ticket} row={r} />{' '}
           {r.why?.by && (
             <a
               href={`#entry-${r.why.by}`}
@@ -1037,6 +1038,12 @@ function CollapsedLine({ ticket, row: r, open, focused, onToggle, onFocus, onGo,
   )
 }
 
+/** Why an entry collapsed (whyText), a ticket's state by its label. */
+function WhyWords({ ticket, row }: { ticket: string; row: Pick<EntryRow, 'why'> }) {
+  const cfg = useConfig(row.why?.state ? wsOfTicket(ticket) : undefined).data?.config
+  return <>{whyText(row, undefined, (key) => stateLabel(cfg, key))}</>
+}
+
 /** An entry a line links to that the stream has not loaded. */
 function LinkedEntry({ ticket, id, onClose }: { ticket: string; id: string; onClose: () => void }) {
   const [e, setE] = useState<EntryView>()
@@ -1048,7 +1055,7 @@ function LinkedEntry({ ticket, id, onClose }: { ticket: string; id: string; onCl
     <Dialog title={e ? `${entryTitle({ type: e.type, number: e.number, severity: e.fields?.severity, addressee: e.fields?.addressee, evidence_key: e.fields?.evidence_key })}` : `Entry ${shortId(id)}`} onClose={onClose} wide>
       {e ? (
         <>
-          {e.why && <p className={s.muted}>Collapsed: {whyText(e)} <ShortId id={e.why.by} /></p>}
+          {e.why && <p className={s.muted}>Collapsed: <WhyWords ticket={ticket} row={e} /> <ShortId id={e.why.by} /></p>}
           <EntryWhole entry={e} />
         </>
       ) : error ? (

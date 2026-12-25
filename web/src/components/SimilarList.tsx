@@ -4,7 +4,10 @@
 // words, who judged the pair distinct (R439), and the place's own actions.
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
+import { useConfig } from '../api/queries'
+import { wsOfTicket } from '../lib/current'
 import { distinctWords, kindWord, whyWords, type ShownRow } from '../lib/similar'
+import { stateLabel } from '../lib/workflow'
 import { Badge, stateLook } from '../ui/Badge'
 import s from './SimilarList.module.css'
 
@@ -17,6 +20,8 @@ export interface SimilarListProps {
 }
 
 export function SimilarList({ rows, actions, newTab }: SimilarListProps) {
+  // Similar tickets are of one workspace, whose config names their states.
+  const cfg = useConfig(rows[0] && wsOfTicket(rows[0].key)).data?.config
   return (
     <ul className={s.rows}>
       {rows.map((r) => {
@@ -32,7 +37,7 @@ export function SimilarList({ rows, actions, newTab }: SimilarListProps) {
               <span className={s.title}>{r.title}</span>
             </div>
             <div className={s.meta}>
-              <Badge {...stateLook(r.state)}>{r.state}</Badge>
+              <Badge {...stateLook(r.state)}>{stateLabel(cfg, r.state)}</Badge>
               {kind && (
                 <Badge outline testid="similar-kind">
                   {kind}

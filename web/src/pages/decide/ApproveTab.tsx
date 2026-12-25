@@ -43,6 +43,8 @@ import { MetaLine, metaFacts } from '../../ui/MetaLine'
 import { Chevron, ChevronDown } from '../../icons'
 import { waitedText } from '../../lib/needs'
 import { batchable, reviewHref } from '../../lib/review'
+import { useConfig } from '../../api/queries'
+import { stateLabel } from '../../lib/workflow'
 
 /** The Approve tab's items, and the count its tab shows. */
 export function useApproveQueue(now: number) {
@@ -235,6 +237,7 @@ export function approvalRowWords(r: OwedRow): { action: string; who: string } {
  */
 function ApprovalRowLink({ r, now, ws }: { r: OwedRow; now: number; ws?: string }) {
   const words = approvalRowWords(r)
+  const cfg = useConfig(r.state ? r.workspace : undefined).data?.config
   return (
     <Link to={approvalRowHref(r, ws)} className={s.rowLink} data-testid="approve-review">
       <span className={cx(s.rowTop, s.rowTopReview)}>
@@ -249,7 +252,7 @@ function ApprovalRowLink({ r, now, ws }: { r: OwedRow; now: number; ws?: string 
         </span>
       </span>
       <MetaLine className={s.rowMeta} testid="approve-row-line">
-        {[r.state ? `in ${r.state}` : '', waitedText(r.since, now), words.who, r.workspace]}
+        {[r.state ? `in ${stateLabel(cfg, r.state)}` : '', waitedText(r.since, now), words.who, r.workspace]}
       </MetaLine>
     </Link>
   )

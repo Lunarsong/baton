@@ -615,7 +615,7 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
   const historyFold = (
     <div className={s.slot}>
       <Disclosure summary={history.events.length ? `History · ${plural(history.events.length, 'change')}` : 'History'} className={s.history} testid="history">
-        <History events={history.events} error={history.error} now={now} />
+        <History events={history.events} error={history.error} now={now} stateName={(st) => stateLabel(cfg, st)} />
       </Disclosure>
     </div>
   )
@@ -1225,7 +1225,7 @@ export function useHistory(ws: string | undefined, key: string, startAfter: numb
   return { events, status, error }
 }
 
-function History({ events, error, now }: { events: FeedEvent[]; error: unknown; now: number }) {
+function History({ events, error, now, stateName }: { events: FeedEvent[]; error: unknown; now: number; stateName: (key: string) => string }) {
   // One verb for a failed read on every page (round 3, R3-53).
   if (error) return <ProblemNotice error={error} title="The history could not be read." />
   return (
@@ -1243,7 +1243,7 @@ function History({ events, error, now }: { events: FeedEvent[]; error: unknown; 
             return (
               <li key={e.seq} className={s.event} data-type={e.type}>
                 <div className={s.eventWhat}>
-                  {describeEvent(e)}
+                  {describeEvent(e, stateName)}
                   {proposal && <ProposedBy proposal={proposal} />}
                   {/* What a Move anyway skipped, each decision linked (round 3, R3-21). */}
                   {(skipped.decisions.length > 0 || skipped.others > 0) && (

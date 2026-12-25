@@ -210,8 +210,8 @@ function whyWord(reason: string | undefined): string {
   }
 }
 
-/** Why an entry collapsed, in words; the entry that collapsed it is linked beside. */
-export function whyText(r: Pick<EntryRow, 'why'>, now = Date.now()): string {
+/** Why an entry collapsed, in words; the entry that collapsed it is linked beside. stateName names a ticket's state. */
+export function whyText(r: Pick<EntryRow, 'why'>, now = Date.now(), stateName: (key: string) => string = (k) => k): string {
   const w = r.why
   if (!w) return ''
   const by = w.actor ? ` by ${w.actor}` : ''
@@ -225,7 +225,7 @@ export function whyText(r: Pick<EntryRow, 'why'>, now = Date.now()): string {
     case 'closed':
       // A question closed with its ticket (R209): who moved the ticket,
       // to which state, and when.
-      return `${w.actor ? `closed with the ticket when ${w.actor} moved it${w.state ? ` to ${w.state}` : ''}` : 'closed with the ticket'} · ${dayClock(w.at, now)}`
+      return `${w.actor ? `closed with the ticket when ${w.actor} moved it${w.state ? ` to ${stateName(w.state)}` : ''}` : 'closed with the ticket'} · ${dayClock(w.at, now)}`
     case 'resolved':
       return `resolved${by}`
     case 'declined':

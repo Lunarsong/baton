@@ -33,11 +33,12 @@ describe('Approve selected', () => {
       ['PA-2', { state: 'approved', version: 9 }],
       ['PA-4', { state: 'held', version: 2 }],
     ])
-    const got = plan(rows, read, (st) => (st === 'awaiting-approval' ? 'approved' : undefined))
+    const label = (st: string) => ({ approved: 'Approved', 'awaiting-approval': 'Awaiting approval' })[st] ?? st
+    const got = plan(rows, read, (st) => (st === 'awaiting-approval' ? 'approved' : undefined), label)
     expect(got.planned).toEqual([{ key: 'PA-1', version: 7, to: 'approved' }])
     expect(got.not).toEqual([
-      { key: 'PA-2', line: 'PA-2: It moved to approved since this list was read.' },
-      { key: 'PA-3', line: 'PA-3: It is no longer waiting in awaiting-approval.' },
+      { key: 'PA-2', line: 'PA-2: It moved to Approved since this list was read.' },
+      { key: 'PA-3', line: 'PA-3: It is no longer waiting in Awaiting approval.' },
       { key: 'PA-4', line: 'PA-4: You may not approve it from here.' },
     ])
   })

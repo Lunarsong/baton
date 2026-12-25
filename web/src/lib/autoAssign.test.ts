@@ -75,8 +75,8 @@ describe("New ticket's State hint under Automatic, from files_in", () => {
     expect(autoStateHint(named, { state: 'backlog', not_ready: 'ready', why: 'role_not_held: the move needs the role gatekeeper' }, 'ready')).toBe(
       'Automatic files it in Backlog: the move needs the role gatekeeper. Agents see it once it is in Ready.',
     )
-    expect(autoStateHint(named, { state: 'backlog', not_ready: 'ready', why: "required_fields_missing: ready's required fields are not all filled" }, 'ready')).toBe(
-      "Automatic files it in Backlog: ready's required fields are not all filled. Agents see it once it is in Ready.",
+    expect(autoStateHint(named, { state: 'backlog', not_ready: 'ready', why: "required_fields_missing: Ready's required fields are not all filled" }, 'ready')).toBe(
+      "Automatic files it in Backlog: Ready's required fields are not all filled. Agents see it once it is in Ready.",
     )
   })
 })
