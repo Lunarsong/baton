@@ -2,7 +2,18 @@ import { describe, expect, it } from 'vitest'
 import type { Config } from '../api/types'
 import { fieldLabel } from './format'
 import { basic } from './fixtures.test-util'
-import { allowedTargets, checkInput, checkInputs, configTargets, dialogParts, emptyInput, fieldSpec, inputValue, missingFields, movedText, moveExtra, moveName, needsFromNext, pathTo, startNeeds, startStates, stateLabel, tableColumns } from './workflow'
+import { allowedTargets, checkInput, checkInputs, configTargets, dialogParts, eitherStateLabel, emptyInput, fieldSpec, inputValue, missingFields, movedText, moveExtra, moveName, needsFromNext, pathTo, startNeeds, startStates, stateLabel, tableColumns } from './workflow'
+
+describe('eitherStateLabel', () => {
+  it('names a state by the tickets’ workflow, else by the projects’, else by its key', () => {
+    const arcs = { initial: 'idea', states: [{ name: 'plan-review', category: 'review', label: 'Plan review' }, { name: 'done', category: 'done', label: 'Shipped' }], transitions: [] } as unknown as Config['workflow']
+    const cfg = { config: basic, arc_workflow_effective: arcs }
+    expect(eitherStateLabel(cfg, 'plan-review')).toBe('Plan review')
+    expect(eitherStateLabel(cfg, 'done')).toBe(stateLabel(basic, 'done'))
+    expect(eitherStateLabel(cfg, 'gone')).toBe('gone')
+    expect(eitherStateLabel(undefined, 'done')).toBe('done')
+  })
+})
 
 describe('movedText (R209: questions closed with the ticket)', () => {
   it('counts the open questions a close closed with the ticket', () => {

@@ -5,7 +5,7 @@
 import type { Page } from '@playwright/test'
 import { boardReady, column, expect, test } from './support/fixtures'
 import { want } from './support/api'
-import { goalTicket, version } from './support/needs'
+import { goalTicket, needsWorld, version } from './support/needs'
 import { key } from './support/ticket'
 
 const focused = (page: Page) => page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset?.cardLink ?? document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent ?? null)
@@ -72,6 +72,31 @@ test.describe('@desktop', () => {
     await moveFocused(page, keys[1], /Move to Ready/, 'Enter')
     await expect(page.locator(`[data-card-link="${keys[1]}"]`)).toHaveCount(0)
     await expect.poll(() => focused(page)).toBe(keys[2])
+  })
+
+  test('approved in the review step into a column whose cards are hidden: the next card once the step has closed', async ({ leadPage: page, lead, baton }) => {
+    test.setTimeout(120_000)
+    await needsWorld(baton, lead)
+    await page.addInitScript(() => localStorage.setItem('baton.hidden-columns:PA', JSON.stringify(['approved'])))
+    await page.goto('/w/PA/board')
+    await boardReady(page)
+    const keys = await column(page, 'awaiting-approval').locator('[data-card-link]').evaluateAll((ls) => ls.map((l) => (l as HTMLElement).dataset.cardLink!))
+    expect(keys.length).toBeGreaterThanOrEqual(3)
+    await page.locator(`[data-card-link="${keys[0]}"]`).focus()
+    await page.keyboard.press('m')
+    const picker = page.getByRole('dialog', { name: `Move ${keys[0]}` })
+    const to = picker.getByRole('button', { name: /Approved/ })
+    await expect(to).toBeVisible()
+    while (!(await to.evaluate((b) => b === document.activeElement))) await page.keyboard.press('j')
+    await page.keyboard.press('Enter')
+    await expect(page.getByTestId('review-step')).toBeVisible()
+    await page.getByTestId('review-approve').click()
+    await expect(page.locator(`[data-card-link="${keys[0]}"]`)).toHaveCount(0)
+    // The step stays, to offer the next approval, until it is closed.
+    await expect(page.getByRole('dialog').getByText('Back to the board')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect.poll(() => focused(page)).toBe(keys[1])
   })
 
   test('on a phone’s width, which shows one state at a time: the next card, then the state’s tab', async ({ leadPage: page, lead }) => {

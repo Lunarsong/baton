@@ -195,6 +195,8 @@ export function BoardPage() {
   const focusAfterMove = useRef<{ key: string; to: string } | undefined>(undefined)
   // The card last focused, or whose Move button was pressed, and the cards beside it, for a move to where no card is drawn (BAT-270).
   const beside = useRef<{ key: string; keys: string[] } | undefined>(undefined)
+  // The cards beside one approved in the review step to where no card is drawn, and its new state: for when the step closes.
+  const afterReview = useRef<{ keys: string[]; to: string } | undefined>(undefined)
   const latest = useRef<Board | undefined>(undefined)
   const draggingRef = useRef(false)
   const deferred = useRef(false)
@@ -377,8 +379,10 @@ export function BoardPage() {
   useEffect(() => {
     const act = boardReview(reviewBefore.current, reviewKey, moveRef.current.reviewingKey)
     reviewBefore.current = reviewKey
-    if (act.kind === 'open' || act.kind === 'show') moveRef.current.review({ key: act.key, from: 'board', ws })
-    else if (act.kind === 'close') moveRef.current.closeReview()
+    if (act.kind === 'open' || act.kind === 'show') {
+      beside.current = { key: act.key, keys: cardsBeside(act.key) }
+      moveRef.current.review({ key: act.key, from: 'board', ws })
+    } else if (act.kind === 'close') moveRef.current.closeReview()
     // Once for each change of the key the address names.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reviewKey])
@@ -648,10 +652,21 @@ export function BoardPage() {
     const want = focusAfterMove.current
     if (!want || !shown || columnOf(shown, want.key) !== want.to) return
     focusAfterMove.current = undefined
-    if (!focusIsLost(want.key)) return
+    if (!focusIsLost(want.key)) {
+      // The review step is still open over the board: once it has closed.
+      if (!cardLink(want.key) && beside.current?.key === want.key) afterReview.current = { keys: beside.current.keys, to: want.to }
+      return
+    }
     if (cardLink(want.key)) focusCard(want.key)
     else if (beside.current?.key === want.key) focusBeside(beside.current.keys, want.to)
   }, [shown])
+  const reviewing = move.reviewingKey
+  useEffect(() => {
+    if (reviewing) return
+    const left = afterReview.current
+    afterReview.current = undefined
+    if (left && focusIsLost()) focusBeside(left.keys, left.to)
+  }, [reviewing])
 
   // The first card takes keyboard focus once every column is shown: the
   // moment the board is usable (appendix C5's 1.5 s target). Not on a touch
