@@ -3,7 +3,9 @@ package needs_test
 import (
 	"net/http"
 	"net/url"
+	"slices"
 	"testing"
+	"time"
 
 	"baton/internal/api"
 	"baton/internal/apitest"
@@ -80,6 +82,23 @@ func TestAgentWorkedRowWords(t *testing.T) {
 		}
 		if r := d.Behind.Rows; len(r) != 1 || r[0].Why != api.BehindWorking || r[0].By != "impl-1" || r[0].State != "ready" {
 			t.Fatalf("the digest's row: %+v", r)
+		}
+	})
+}
+
+// TestArcInCheckingNotApproved (BAT-269; fake clock): an arc in Checking
+// still waits for its approval, though its move to done is not a person's
+// alone, so a day later it is approved_unmoved to nobody.
+func TestArcInCheckingNotApproved(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		arc, _ := arcPlan(t, w, "Receipts by email", 2, true)
+		w.move(w.lead, arc, "checking", nil)
+		w.Advance(25 * time.Hour)
+		var got api.TicketGetOut
+		w.lead.CallQuery("ticket.get", apitest.P{"key": arc}, url.Values{"view": {"current"}}, nil).WantStatus(t, http.StatusOK).JSON(t, &got)
+		if b := got.Current.Flags.Behind; got.Ticket.State != "checking" || b != nil && slices.Contains(b.Reasons, api.BehindApproved) {
+			t.Fatalf("an arc in %s, waiting for its approval, is flagged %+v", got.Ticket.State, b)
 		}
 	})
 }

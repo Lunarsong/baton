@@ -473,7 +473,7 @@ type TicketFlags struct {
 	FieldsMissing []string `json:"fields_missing,omitempty" doc:"Fields its state requires that are empty" example:"[\"summary.goal\"]"`
 	// Behind is R106's flag, shown as "Not moved" (slice 2d plan, ruling
 	// 13).
-	Behind *Behind `json:"behind,omitempty" doc:"Not moved: worked on, items settled or handed off, and not moved since"`
+	Behind *Behind `json:"behind,omitempty" doc:"Not moved: worked on, items settled, handed off or approved, and not moved since"`
 	// Claim are slice 3's flags of their own (ruling 21): stale, unheld,
 	// stranded, idle and parked.
 	Claim []string `json:"claim,omitempty" doc:"stale, unheld, stranded, idle or parked" example:"[\"unheld\"]"`

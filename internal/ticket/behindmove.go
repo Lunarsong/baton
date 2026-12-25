@@ -91,6 +91,10 @@ func NotMovedMove(cfg *workflow.Config, typ, state, code string) string {
 		if m := MovesToWork(cfg, typ, state); len(m) > 0 {
 			return "move it to " + strings.Join(m, ", then ") + " and on to review, or say what is left"
 		}
+	case api.BehindApproved:
+		if e, ok := cfg.ForType(typ).ClosingMove(state); ok {
+			return "move it to " + e.To
+		}
 	}
 	return ""
 }
@@ -129,7 +133,8 @@ func BehindRows(ctx context.Context, q store.Queryer, a *core.Actor, workspaces 
 				t := tickets[id]
 				// Each names its agent, and the state where the reason is
 				// about it, as Check's rows do (WorkedWords, HandoffWords,
-				// DoneWords); working_unheld has a row here alone.
+				// DoneWords); working_unheld has a row here alone, and an
+				// approved ticket's names the ticket (ApprovedWords).
 				what, ok := behindWords[f.Newest]
 				switch {
 				case f.Newest == api.BehindHandoff:
@@ -140,6 +145,8 @@ func BehindRows(ctx context.Context, q store.Queryer, a *core.Actor, workspaces 
 					what = UnheldWords(f.By, sp.Config.StateLabel(t.state))
 				case f.Newest == api.BehindDone:
 					what = DoneWords(f.By, sp.Config.StateLabel(t.state))
+				case f.Newest == api.BehindApproved:
+					what = ApprovedWords(fmt.Sprintf("%s-%d", sp.Key, t.number))
 				case !ok:
 					what = "Not moved: " + f.Newest
 				}

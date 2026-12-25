@@ -7,6 +7,7 @@
   "claimed_unmoved",
   "items_untouched",
   "working_unheld",
-  "done_unmoved"
+  "done_unmoved",
+  "approved_unmoved"
  ]
 }

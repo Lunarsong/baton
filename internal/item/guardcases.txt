@@ -56,6 +56,9 @@ fail sqlite behind_claimed ./internal/item TestClaimedUnmoved
 fail postgres behind_claimed ./internal/item TestClaimedUnmoved
 fail sqlite items_untouched ./internal/item TestItemsUntouched
 fail postgres items_untouched ./internal/item TestItemsUntouched
+# An approved ticket its agent has not closed after an hour (BAT-269).
+fail sqlite behind_approved ./internal/item TestApprovedUnmoved
+fail postgres behind_approved ./internal/item TestApprovedUnmoved
 
 fail sqlite item_plain_steps ./internal/item TestItemPlainWarnings
 fail postgres item_plain_steps ./internal/item TestItemPlainWarnings

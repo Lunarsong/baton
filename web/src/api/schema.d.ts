@@ -3984,7 +3984,7 @@ export interface components {
              */
             by?: string;
             /**
-             * @description working_unmoved, items_settled_unmoved, handoff_unmoved, claimed_unmoved (held by an agent in a backlog or ready state; Not moved · claimed, unmoved) or items_untouched (items nobody touched under the live claim; Not moved · items untouched)
+             * @description working_unmoved, items_settled_unmoved, handoff_unmoved, claimed_unmoved (held by an agent in a backlog or ready state; Not moved · claimed, unmoved) items_untouched (items nobody touched under the live claim; Not moved · items untouched), working_unheld (worked on by an agent that has not claimed it), done_unmoved (an agent said it is done) or approved_unmoved (approved over an hour ago and not closed, though an agent may close it)
              * @example [
              *       "handoff_unmoved"
              *     ]
@@ -13399,7 +13399,7 @@ export interface components {
             warnings?: components["schemas"]["Violation"][] | null;
         };
         TicketFlags: {
-            /** @description Not moved: worked on, items settled or handed off, and not moved since */
+            /** @description Not moved: worked on, items settled, handed off or approved, and not moved since */
             behind?: components["schemas"]["Behind"];
             /**
              * @description stale, unheld, stranded, idle or parked
