@@ -25,6 +25,8 @@ export interface SharePanelProps {
   title: string
   /** People, then Roles: whom it may be shared with (shareChoices). */
   choices: PickerGroup[]
+  /** The choices are people alone, so no word here names a role. */
+  people?: boolean
   levels: ShareLevel[]
   /** The level that offers "I confirm" (a decision's decide). */
   confirmLevel?: string
@@ -57,7 +59,7 @@ export function SharePanel(p: SharePanelProps) {
       <h3 className={s.title} id={`${id}-t`}>
         {p.title}
       </h3>
-      <GroupedPicker label="With people or roles" groups={p.choices} multi value={to} onChange={setTo} placeholder="Search people and roles" empty="No one yet" disabled={busy} testid="share-to" />
+      <GroupedPicker label={p.people ? 'With people' : 'With people or roles'} groups={p.choices} multi value={to} onChange={setTo} placeholder={p.people ? 'Search people' : 'Search people and roles'} empty="No one yet" disabled={busy} testid="share-to" />
       <fieldset className={s.levels}>
         <legend className={s.label}>They may</legend>
         {p.levels.map((l) => (

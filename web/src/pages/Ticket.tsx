@@ -671,7 +671,7 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
   )
   // The arc's call, or the one move back made from its line: Send back to
   // shaping… and Reopen… end the project's line, above the brief (bat7 C).
-  const arcCall = arcProps && arcWf && <ArcCall t={t} ws={arcProps.ws} wf={arcWf} canWrite={canWrite} onMove={() => void reload()} asks={arcAsks} />
+  const arcCall = arcProps && arcWf && <ArcCall t={t} ws={arcProps.ws} wf={arcWf} canWrite={canWrite} onMove={() => void reload()} asks={arcAsks} approval={{ approval: cur?.approval, wait: approvalWait(cur) }} now={now} />
   const onLine = moveOnLine(arcWf, t.state)
   // The claim line, under a ticket's facts or an arc's steps strip.
   const holdLine = (
@@ -731,7 +731,7 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
         call={phone ? byReview : undefined}
         hold={holdLine}
       />
-      {arcProps && arcWf && <ArcStrip {...arcProps} states={arcWf.states ?? []} asOf={ticket.data?.as_of_seq} onMove={() => void reload()} action={onLine && arcCall} />}
+      {arcProps && arcWf && <ArcStrip {...arcProps} states={arcWf.states ?? []} asOf={ticket.data?.as_of_seq} onMove={() => void reload()} action={onLine && arcCall} approval={{ approval: cur?.approval, wait: approvalWait(cur) }} />}
       {arcProps && arcWf && <ArcDroppedBand t={t} ws={arcProps.ws} wf={arcWf} targets={targets} restoreTo={ticket.data?.restore_to} canWrite={canWrite} onMove={() => void reload()} />}
       {arcProps && <ArcOutsideNow t={t} ws={arcProps.ws} phase={arcProps.phase} />}
       {arcProps && <ArcHeld ticket={t.key}>{holdLine}</ArcHeld>}
@@ -753,8 +753,8 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
           <p className={s.fixLine}>{canWrite ? 'Fill them in; the card shows “Fields missing” until you do.' : 'The card shows “Fields missing” until they are filled in.'}</p>
         </Alert>
       )}
-      {/* One who may make no approving edge sees the call only when asked to weigh in (R406 part 4). */}
-      {t && (approval || (canWrite && approvalWait(cur))) && <ApprovalCall moves={approval} wait={approvalWait(cur)} approval={cur?.approval} now={now} ticketKey={t.key} viewer={asker} onReview={(rejectTo) => move.review({ key: t.key, from: 'needs', rejectTo })} onChanged={blockChanged} />}
+      {/* One who may make no approving edge sees the call only when asked to weigh in (R406 part 4); a project's ArcCall draws that card itself. */}
+      {t && !arcProps && (approval || (canWrite && approvalWait(cur))) && <ApprovalCall moves={approval} wait={approvalWait(cur)} approval={cur?.approval} now={now} ticketKey={t.key} viewer={asker} onReview={(rejectTo) => move.review({ key: t.key, from: 'needs', rejectTo })} onChanged={blockChanged} />}
       {/* The answers that wait on the viewer (R277): Reply opens a note naming
           who answered (R268); Show answer goes to the answer as a link to it
           does, reached, opened whole and marked (R270). While the approval

@@ -8,12 +8,13 @@
 // place rides on its approval (guard approve_place_atomic).
 import { Fragment, useEffect, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
 import { api, call } from '../../api/client'
-import { useConfig } from '../../api/queries'
+import { useConfig, useMembers } from '../../api/queries'
 import type { components } from '../../api/schema'
 import { invalidate } from '../../api/useApi'
 import { ProblemNotice } from '../../components/ProblemNotice'
 import { ArcMark, Calendar, Check, Close, Fork, Handoff, Note, Shield, Undo } from '../../icons'
 import { approveFootLine, arcActions, dropMove, firstPlace, noteFocusFull, placeChoice, placeLine, shapeMove, type ArcMove } from '../../lib/arcActions'
+import { arcAskHead, arcAskWords, arcShareChoices, mayShareArc, type ArcAsk } from '../../lib/arcApproval'
 import { callWordParts, decisionCall, firstStateNeeds, makeWords, noneWords, planGroups, planTally, stepsWithNone, type ArcPhase } from '../../lib/arcPage'
 import { arcsLevel, countsIn, dayDate, goesWith, placeOf, placeWords, type Focus } from '../../lib/arcs'
 import { askedWhom, cap, defaultText } from '../../lib/decisions'
@@ -28,9 +29,10 @@ import { Key } from '../../ui/Key'
 import { Panel } from '../../ui/Panel'
 import { TextArea } from '../../ui/TextField'
 import { useToast } from '../../ui/Toast'
+import { ApprovalCall, ApprovalLeanings, ApprovalShare } from '../ticket/ApprovalCall'
 import { itemsKey } from '../ticket/ItemsBlock'
 import { useArcChildren, useArcItems, useAsksMe, usePlanner, type ArcProps } from './ArcPage'
-import { arcKeys, FocusMoved, putArc, useArcsLevel, useArcWalk, useFocus } from './data'
+import { arcKeys, FocusMoved, putArc, useArcAsk, useArcsLevel, useArcWalk, useFocus, type ArcApprovalRead } from './data'
 import { dropLanding, landOnStep } from './landing'
 import { useShapeThis } from './ShapeThis'
 import s from './ArcActions.module.css'
@@ -79,6 +81,9 @@ interface Props {
    * dialog, and the ask says true.
    */
   asks?: RefObject<((to: string) => boolean) | undefined>
+  /** The project's open approval: whom it waits on, its shares and its leanings (BAT-245). */
+  approval?: ArcApprovalRead
+  now?: number
 }
 
 /**
@@ -339,11 +344,16 @@ export function ArcDecisionCall({ ws, rollup, me, roles, now, phase }: Pick<ArcP
 }
 
 /** Under the arc's line: the approval's call, or the one move back a person makes here. */
-export function ArcCall({ t, ws, wf, canWrite, onMove, asks }: Props) {
+export function ArcCall({ t, ws, wf, canWrite, onMove, asks, approval: open = {}, now: at = 0 }: Props) {
+  const { me: session, membership } = useSession()
+  const me = session?.person.handle ?? ''
+  // Whom the approval waits on, and Share…, offered to one it waits on while someone else may approve it.
+  const { ask: read, w, reload } = useArcAsk(t.key, ws, open)
   const acts = arcActions(wf, t.state)
   const f = useArcFacts(t, ws)
   const [choice] = usePlaceChoice(t.key, f.first, f.nowFull)
-  const [open, setOpen] = useState<Open>()
+  const [dialog, setOpen] = useState<Open>()
+  const [sharing, setSharing] = useState(false)
   // What approving does: When you approve, with Then put it in, opened under the call in place (d15c, B).
   const [what, setWhat] = useState(false)
   // Approving makes a ticket from each step that has none (R408): ticked by default, unless a new ticket's first state
@@ -354,6 +364,14 @@ export function ArcCall({ t, ws, wf, canWrite, onMove, asks }: Props) {
   const phone = usePhone()
   const may = canWrite && f.edit
   const plan = acts.approval === 'plan'
+  const ask: ArcAsk = read ?? { mine: may, weighIn: false, shared: [] }
+  const mayShare = canWrite && !!acts.approval && mayShareArc(ask, membership(ws)?.access)
+  const members = useMembers(mayShare || ask.shared.length > 0 ? ws : undefined).data?.members ?? []
+  const people = mayShare ? arcShareChoices(members, ask, me) : []
+  const reread = () => {
+    void reload()
+    onMove()
+  }
   const offer = plan && may && f.noneAt.length > 0
   const making = offer && make
   // The phone's pinned foot counts the tickets under the plan and those the tick makes.
@@ -372,13 +390,13 @@ export function ArcCall({ t, ws, wf, canWrite, onMove, asks }: Props) {
   // M picks a move a button here offers (Send back to shaping…, Send back…, Reopen…): its dialog opens, as the button opens it.
   const offered = (to: string): Open | undefined => {
     if (back && to === back.to) return backOpen(back)
-    if (may && acts.approval && acts.approve && acts.sendBack && to === acts.sendBack.to) return sendBack(acts.sendBack)
+    if (may && !ask.weighIn && acts.approval && acts.approve && acts.sendBack && to === acts.sendBack.to) return sendBack(acts.sendBack)
     if (may && acts.reopen && to === acts.reopen.to) return reopenOpen(acts.reopen)
     return undefined
   }
   // An open dialog of these keeps up with what the page reads: the planner's name, read after it opened.
-  const now = open?.kind === 'back' ? offered(open.move.to) : undefined
-  const shown = now && now.ask === open?.ask ? now : open
+  const now = dialog?.kind === 'back' ? offered(dialog.move.to) : undefined
+  const shown = now && now.ask === dialog?.ask ? now : dialog
   useEffect(() => {
     if (!asks) return
     asks.current = (to) => {
@@ -392,19 +410,22 @@ export function ArcCall({ t, ws, wf, canWrite, onMove, asks }: Props) {
   })
   if (wf?.initial !== undefined && t.state === wf.initial) return <IdeaCall t={t} ws={ws} wf={wf} may={may} phone={phone} onMove={onMove} />
 
+  // Asked only to weigh in: the weigh-in card a ticket shows, never an Approve that is refused.
+  if (acts.approval && ask.weighIn && canWrite)
+    return <ApprovalCall wait={open.wait} approval={open.approval} now={at} ticketKey={t.key} viewer={{ handle: me, roles: membership(ws)?.roles ?? [] }} onReview={() => undefined} onChanged={reread} />
+
   let call = null
   if (acts.approval && acts.approve) {
     const head = plan ? (
       <>
-        {may ? 'Waiting for your approval' : 'Waiting for approval'}:{' '}
+        {arcAskHead(true, ask)}:{' '}
         <b>{callWordParts(f.tally, f.noneAt, f.onSteps, t.key)[0]}</b>
         {callWordParts(f.tally, f.noneAt, f.onSteps, t.key)[1]}
       </>
-    ) : may ? (
-      'Waiting for you to accept the outcome'
     ) : (
-      'Waiting for the outcome to be accepted'
+      arcAskHead(false, ask)
     )
+    const words = arcAskWords(plan, ask, me, may)
     const how = plan ? 'Approve asks you to confirm' : 'Accept asks you to confirm'
     // On a phone the pinned foot says what Approve asks, so the call keeps only its first line.
     const why = may
@@ -452,14 +473,42 @@ export function ArcCall({ t, ws, wf, canWrite, onMove, asks }: Props) {
         What approving does
       </button>
     )
+    const share = people.length > 0 && (
+      <Button aria-pressed={sharing} onClick={() => setSharing(!sharing)} data-testid="approval-share">
+        Share…
+      </Button>
+    )
     call = (
       <>
+      {sharing && people.length > 0 && (
+        <ApprovalShare
+          ticketKey={t.key}
+          wait={open.wait?.id}
+          choices={people}
+          people
+          onCancel={() => setSharing(false)}
+          onShared={() => {
+            setSharing(false)
+            reread()
+          }}
+        />
+      )}
       <section className={s.call} aria-labelledby="arc-call-title" data-testid="arc-call" data-arc-call="">
         <span className={s.callIcon} aria-hidden="true">
           <Shield size={18} />
         </span>
         <div className={s.callText}>
           <h2 id="arc-call-title">{head}</h2>
+          {words.length > 0 && (
+            <p className={s.callWhose} data-testid="arc-call-whose">
+              {words.map((x, i) => (
+                <Fragment key={i}>
+                  {i > 0 && ' '}
+                  {x.bold ? <b>{x.bold}</b> : x.text}
+                </Fragment>
+              ))}
+            </p>
+          )}
           {offer && (
             <Checkbox
               className={s.callTick}
@@ -470,7 +519,12 @@ export function ArcCall({ t, ws, wf, canWrite, onMove, asks }: Props) {
             />
           )}
           {line && <p>{line}</p>}
-          {(!may || phone) && whatToggle}
+          {(!may || phone) && (whatToggle || share) && (
+            <div className={s.callMore}>
+              {whatToggle}
+              {share}
+            </div>
+          )}
         </div>
         {may && (
           // On a phone the buttons are pinned at the screen's foot under the question (plan-review-phone.html).
@@ -484,6 +538,7 @@ export function ArcCall({ t, ws, wf, canWrite, onMove, asks }: Props) {
               </p>
             )}
             {!phone && whatToggle}
+            {!phone && share}
             {acts.sendBack && (
               <Button icon={<Undo size={14} />} onClick={() => setOpen(sendBack(acts.sendBack!))} aria-haspopup="dialog" data-testid="arc-send-back">
                 Send back…
@@ -494,6 +549,7 @@ export function ArcCall({ t, ws, wf, canWrite, onMove, asks }: Props) {
             </Button>
           </div>
         )}
+        <ApprovalLeanings w={w} members={members} />
       </section>
       {what && <ArcWhenApproved t={t} ws={ws} wf={wf} canWrite={canWrite} />}
       </>

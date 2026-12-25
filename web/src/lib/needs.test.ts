@@ -2,6 +2,22 @@ import { describe, expect, it } from 'vitest'
 import type { CheckRow, NeedsCounts, OwedRow } from '../api/types'
 import { afterOf, arcStepsMeta, assignTarget, breakdown, changesCount, checkHref, checkKey, checkMarker, countText, elsewhereRow, forWords, groupWords, fyiMarkers, needsName, overdueText, partialCount, quietWords, refusalWhy, refusedWords, reviewWords, rowHref, rowKey, rowTitle, satisfiedWords, titleWithCount, UNREAD_LINE, unreadOf, waitedText } from './needs'
 
+describe('forWords on a project’s plan or outcome (BAT-245)', () => {
+  const row = { kind: 'approval', by: 'plan-1', owed_by: 'lead', asked_by: 'lead' } as const
+  it('says the viewer asked for it, or whose person they are, never the planner’s', () => {
+    expect(forWords({ ...row, for: 'you' }, 'lead')).toBe('for you, as you asked for it')
+    expect(forWords({ ...row, for: 'person', asked_by: 'coord-1' }, 'lead')).toBe('for you, as coord-1’s person')
+  })
+  it('says who shared it, who asks the viewer’s view, and on the quiet line whom it waits on', () => {
+    expect(forWords({ ...row, for: 'you', shared_by: 'lead' }, 'sam')).toBe('for you, shared by lead')
+    expect(forWords({ ...row, for: 'you', shared_by: 'lead', lean: true }, 'sam')).toBe('lead asks your view')
+    expect(forWords(row, 'sam')).toBe('for lead')
+  })
+  it('names nobody where it waits on everyone who may approve it', () => {
+    expect(forWords({ kind: 'approval', for: 'you', by: 'plan-1', owed_by: 'arcs_approvers' }, 'lead')).toBe('')
+  })
+})
+
 describe('forWords asking several (R406)', () => {
   it('a decision every person may answer that asks two agents is "for you"', () => {
     expect(forWords({ kind: 'decision', for: 'you', owed_by: 'impl-1', addressees: ['impl-1', 'impl-2'] }, 'lead')).toBe('for you')
