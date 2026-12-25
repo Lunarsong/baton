@@ -185,8 +185,11 @@ It waits on one of:
   --addressed-to-me  what concerns the caller, in every workspace its
                      session acts in: tickets assigned to it, questions and
                      decisions addressed to it or its role, entries that
-                     mention it (@handle), waits it owes or that are owed to
-                     it, and items it or its role owns. The default.
+                     mention it (@handle), tickets that enter review and
+                     wait on it, waits it owes or that are owed to it, and
+                     items it or its role owns; for a coordinator that
+                     answers for people, questions to any person too. The
+                     default.
   --decision KEY     the decision's answer, or any change of its state.
   --ticket KEY       the ticket's moves, and its waits closing.
   --all              any event in the caller's workspaces: for
@@ -198,16 +201,17 @@ It waits on one of:
 It prints each event on a line, as JSON off a terminal, an answer's words
 verbatim; at most 20, then a count of the rest and where to read them. --all
 gathers a burst for up to 2 s first. With --addressed-to-me each line says why
-it woke (in JSON, "why"): a question to you, an answer to your question, a
-mention, an assignment; else your ticket, a decision, a wait, an item or a
-proposal.
+it woke (in JSON, "why"): a question to you, a question to any person, which
+you may answer, an answer to your question, a mention, an assignment, a review
+for you; else your ticket, a decision, a wait, an item or a proposal. Each
+time it exits, exit 8 included, run baton needs: it says what is new and what
+waits, with the command for each.
 
 It keeps a cursor for each kind of wait in the configuration directory, so a
 wait started again reports at once what happened while none ran. With no
 saved cursor, it starts at each workspace's head and says so on standard
-error. Read what you already owe first: baton call needs.get when that
-includes a review, which owed.list never lists; else baton call owed.list
-dir=by party=me. The note says which.
+error. Run baton needs once it has started, for what came before; the note
+says so, or names the call that lists it on a server older than that command.
 --decision and --ticket first read their object, so nothing done before
 the wait began is missed: a decision no longer open reports its last change
 at once (its answer, with the words); a ticket whose last change someone
@@ -329,6 +333,11 @@ type savedCursor struct {
 	Server string `json:"server"`
 	Epoch  string `json:"epoch"`
 	After  string `json:"after"`
+	// Agent is whose place it is, by handle, in baton needs' file.
+	Agent string `json:"agent,omitempty"`
+	// Replies are, in baton needs' file, the replies shown last to the
+	// agent's own open questions, by question.
+	Replies map[string]string `json:"replies,omitempty"`
 	// Used is when the cursor was last saved, in UTC milliseconds.
 	Used int64 `json:"used"`
 }
@@ -602,14 +611,24 @@ func (w *waiter) firstFrom(ctx context.Context) (after, note string) {
 	return "", ""
 }
 
-// owedHint names where to read what the agent already owes (R358):
-// needs.get when that includes a review, which owed.list never lists, as
-// needs.get's counts say, and when they can't say (the read failed, or left
-// Review unread); owed.list only when they count no review.
+// owedHint names where to read what the agent already owes: baton needs,
+// when the server's needs.get takes since. An older server's refuses it:
+// there it is needs.get when what is owed includes a review, which
+// owed.list never lists (R358), as needs.get's counts say, and when they
+// can't say (the read failed, or left Review unread); owed.list only when
+// they count no review.
 func (w *waiter) owedHint(ctx context.Context) string {
 	cctx, cancel := context.WithTimeout(ctx, requestTimeout)
 	defer cancel()
-	res, err := w.c.Do(cctx, client.Request{Method: http.MethodGet, Path: "/v1/needs", Query: url.Values{"fields": {"counts"}}})
+	counts := func(q url.Values) (*client.Response, error) {
+		q.Set("fields", "counts")
+		return w.c.Do(cctx, client.Request{Method: http.MethodGet, Path: "/v1/needs", Query: q})
+	}
+	res, err := counts(url.Values{"since": {api.SinceSession}})
+	if err != nil || !takesNoSince(res) {
+		return "baton needs"
+	}
+	res, err = counts(url.Values{})
 	var out api.NeedsGetOut
 	if err == nil && res.OK() && json.Unmarshal(res.Body, &out) == nil && out.Counts.Review == 0 && !slices.Contains(out.Unread, api.SectionReview) {
 		return "baton call owed.list dir=by party=me"
@@ -886,9 +905,21 @@ func (w *waiter) saveCursor(c savedCursor) error {
 	if guardWaitCursor.Off() {
 		return nil
 	}
-	return w.editCursors(func(all map[string]savedCursor) {
-		c.Server, c.Used = w.server, time.Now().UnixMilli()
-		all[w.mode.key] = c
+	c.Server = w.server
+	return w.dir.keepCursor(cursorsFile, w.mode.key, c)
+}
+
+// forgetCursor removes this kind of wait's cursor.
+func (w *waiter) forgetCursor() error {
+	return w.dir.editCursors(cursorsFile, func(all map[string]savedCursor) { delete(all, w.mode.key) })
+}
+
+// keepCursor saves c under key in file, with the time, and drops all but
+// the cursorsKept used last.
+func (d *configDir) keepCursor(file, key string, c savedCursor) error {
+	return d.editCursors(file, func(all map[string]savedCursor) {
+		c.Used = time.Now().UnixMilli()
+		all[key] = c
 		if len(all) > cursorsKept {
 			keys := make([]string, 0, len(all))
 			for k := range all {
@@ -902,23 +933,19 @@ func (w *waiter) saveCursor(c savedCursor) error {
 	})
 }
 
-// forgetCursor removes this kind of wait's cursor.
-func (w *waiter) forgetCursor() error {
-	return w.editCursors(func(all map[string]savedCursor) { delete(all, w.mode.key) })
-}
-
-func (w *waiter) editCursors(edit func(map[string]savedCursor)) error {
-	unlock, err := w.dir.lock()
+// editCursors edits file's cursors under the configuration directory's lock.
+func (d *configDir) editCursors(file string, edit func(map[string]savedCursor)) error {
+	unlock, err := d.lock()
 	if err != nil {
 		return err
 	}
 	defer unlock()
 	all := map[string]savedCursor{}
-	if _, err := w.dir.readJSON(cursorsFile, &all); err != nil {
+	if _, err := d.readJSON(file, &all); err != nil {
 		return err
 	}
 	edit(all)
-	return w.dir.writeJSON(cursorsFile, all)
+	return d.writeJSON(file, all)
 }
 
 // selfHandle is the caller's handle: its session's actor, or its

@@ -47,14 +47,19 @@ func (source) CloseQuestions(c *core.Cmd, t *ticket.Ref, reopen bool) error {
 		next := e.Version + 1
 		pl := stateSetPayload{Ticket: t.Key, From: from, To: to}
 		var closedAt, closedBy any
-		if !reopen {
+		var audience []string
+		if reopen {
+			if audience, err = reopenedAudience(c, e.Type, e.Addressee); err != nil {
+				return err
+			}
+		} else {
 			// Its reason is the state the move entered, which the
 			// collapsed line names.
 			pl.ClosedSeq, pl.Reason = t.StateEnteredSeq, t.State
 			closedAt, closedBy = c.Now, c.Actor.ID
 		}
 		seq, err := c.Emit(core.EventIn{Type: EventStateSet, ObjectType: ObjectType, ObjectID: e.ID, VersionAfter: next,
-			TicketIDs: []string{t.ID}, Payload: pl})
+			TicketIDs: []string{t.ID}, Payload: pl, Audience: audience})
 		if err != nil {
 			return err
 		}

@@ -4,7 +4,7 @@
 // workspace, so its next digest starts there. A touch table is a
 // bookkeeping write outside execute, unversioned and without events: Saw
 // coalesces in memory, and Flush writes it every FlushEvery and when the
-// server stops, so a lost flush only widens a window. feed and digest
+// server stops, so a lost flush only widens a window. feed, digest and needs
 // import this package, and it imports only store.
 package seen
 

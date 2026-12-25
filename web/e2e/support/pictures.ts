@@ -17,7 +17,7 @@ let made: Promise<string> | undefined
 /** The demo's files, written once per worker. */
 export function demoDir(): Promise<string> {
   made ??= (async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'baton-e2e-files-'))
+    const dir = mkdtempSync(join(process.env.BATON_E2E_FILES ?? tmpdir(), 'pictures-'))
     await run('go', ['run', './tools/demofiles', '--out', dir], { cwd: repoDir })
     return dir
   })()

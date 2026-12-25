@@ -250,3 +250,8 @@ fail postgres question_acting_role ./internal/digest TestQuestionsByActingRole
 # needs.get and owed.list.
 fail sqlite own_question ./internal/digest TestSessionStartQuestions
 fail postgres own_question ./internal/digest TestSessionStartQuestions
+# A question open again is told to the one it is asked of.
+fail sqlite reopened_audience ./internal/entry TestQuestionsCloseWithTheTicket
+fail postgres reopened_audience ./internal/entry TestQuestionsCloseWithTheTicket
+fail sqlite reopened_audience ./internal/feed TestCoordinatorHearsQuestions
+fail postgres reopened_audience ./internal/feed TestCoordinatorHearsQuestions

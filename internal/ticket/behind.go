@@ -2,8 +2,8 @@ package ticket
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
-	"maps"
 	"slices"
 	"sort"
 	"time"
@@ -226,26 +226,32 @@ var guardBehindFor = guard.Declare("behind_for",
 // assigned, and those it made behind (any reason's change is its own).
 // This is ticket.list behind=me and the digest's behind part.
 func BehindMine(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Config, a *core.Actor, now int64) ([]string, error) {
+	ids, _, err := behindMine(ctx, q, ws, cfg, a, now)
+	return ids, err
+}
+
+// behindMine is BehindMine with the flags it read, every ticket's.
+func behindMine(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Config, a *core.Actor, now int64) ([]string, map[string]*BehindFlag, error) {
 	flags, err := Behind(ctx, q, ws, cfg, nil, now)
 	if err != nil || len(flags) == 0 {
-		return nil, err
+		return nil, nil, err
 	}
 	assigned := map[string]bool{}
 	rows, err := q.QueryContext(ctx, "SELECT ticket_id FROM ticket_assignee WHERE workspace_id = ? AND actor_id = ?", ws, a.ID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	for rows.Next() {
 		var id string
 		if err := rows.Scan(&id); err != nil {
 			rows.Close()
-			return nil, err
+			return nil, nil, err
 		}
 		assigned[id] = true
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	var out []string
 	for id, f := range flags {
@@ -258,7 +264,7 @@ func BehindMine(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Co
 		}
 	}
 	sort.Strings(out)
-	return out, nil
+	return out, flags, nil
 }
 
 // statesIn lists the config's states of the categories given.
@@ -461,42 +467,24 @@ func handoffUnmoved(ctx context.Context, q store.Queryer, ws int64, cfg *workflo
 	return marks, nil
 }
 
-// numbered is a ticket's number and state.
+// numbered is a ticket's number, type and state.
 type numbered struct {
-	number int64
-	state  string
+	number     int64
+	typ, state string
 }
 
-// numbersOf reads the numbers and states of workspace ws's tickets ids, by
-// id, a few hundred to a statement.
+// numbersOf reads the numbers, types and states of workspace ws's tickets
+// ids, by id, a few hundred to a statement.
 func numbersOf(ctx context.Context, q store.Queryer, ws int64, ids []string) (map[string]numbered, error) {
 	out := make(map[string]numbered, len(ids))
-	for some := range slices.Chunk(ids, 500) {
-		args := []any{ws}
-		for _, id := range some {
-			args = append(args, id)
-		}
-		rows, err := q.QueryContext(ctx, "SELECT id, number, state FROM ticket WHERE workspace_id = ? AND id IN ("+placeholders(len(some))+")", args...)
-		if err != nil {
-			return nil, err
-		}
-		for rows.Next() {
-			var id string
-			var t numbered
-			if err := rows.Scan(&id, &t.number, &t.state); err != nil {
-				rows.Close()
-				return nil, err
-			}
-			out[id] = t
-		}
-		if err := rows.Close(); err != nil {
-			return nil, err
-		}
-		if err := rows.Err(); err != nil {
-			return nil, err
-		}
-	}
-	return out, nil
+	err := store.EachIn(ctx, q, "SELECT id, number, type, state FROM ticket WHERE workspace_id = ? AND id IN (?...)", []any{ws}, ids, func(rows *sql.Rows) error {
+		var id string
+		var t numbered
+		err := rows.Scan(&id, &t.number, &t.typ, &t.state)
+		out[id] = t
+		return err
+	})
+	return out, err
 }
 
 // WorkedWords is working_unmoved in words, naming the agent and the state
@@ -556,7 +544,8 @@ func Check(ctx context.Context, q store.Queryer, human string, workspaces []int6
 		if err != nil {
 			return nil, err
 		}
-		var tickets map[string]numbered
+		var shown []string // the ticket of each row of ws, from out's first on
+		first := len(out)
 		for id, f := range flags {
 			// working_unheld is the agent's own to fix by a claim: it
 			// makes no row for its person (BAT-D50 B), nor does a said-done
@@ -600,12 +589,20 @@ func Check(ctx context.Context, q store.Queryer, human string, workspaces []int6
 			r := api.CheckRow{ID: fmt.Sprintf("e%d.%d", ws, m.Seq), At: at, Source: api.CheckBehind, Workspace: sp.Key,
 				Of: api.CheckOf{Ticket: id, Agent: m.Actor, Situation: code}}
 			if words {
-				if tickets == nil {
-					if tickets, err = numbersOf(ctx, q, ws, slices.Collect(maps.Keys(flags))); err != nil {
-						return nil, err
-					}
-				}
-				n, state := tickets[id].number, tickets[id].state
+				// How long it has been behind, for the row's "in Ready for
+				// 26 h while held" (needs-3.html).
+				r.Actor, r.Code, r.Read, r.SpanS = handle, code, "ticket.get", (now-m.At)/1000
+			}
+			out, shown = append(out, r), append(shown, id)
+		}
+		if words {
+			tickets, err := numbersOf(ctx, q, ws, shown)
+			if err != nil {
+				return nil, err
+			}
+			for i, id := range shown {
+				r := &out[first+i]
+				handle, code, state := r.Actor, r.Code, tickets[id].state
 				what, ok := behindWords[code]
 				if code == api.BehindWorking {
 					what = WorkedWords(handle, sp.Config.StateLabel(state))
@@ -616,12 +613,8 @@ func Check(ctx context.Context, q store.Queryer, human string, workspaces []int6
 				} else if !ok {
 					what = "Not moved: " + code
 				}
-				r.Ticket, r.Actor, r.Code, r.What, r.Read = fmt.Sprintf("%s-%d", sp.Key, n), handle, code, what, "ticket.get"
-				// The state it stands in and how long it has been behind, for
-				// the row's "in Ready for 26 h while held" (needs-3.html).
-				r.State, r.SpanS = state, (now-m.At)/1000
+				r.Ticket, r.What, r.State = fmt.Sprintf("%s-%d", sp.Key, tickets[id].number), what, state
 			}
-			out = append(out, r)
 		}
 	}
 	return out, nil

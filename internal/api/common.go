@@ -162,7 +162,7 @@ var Patterns = []string{PatternKey, PatternWorkspace, PatternTicket, PatternHand
 	PatternWaitID, PatternItemID, PatternLinkID, PatternLinkRef, PatternEventCursor, PatternFragment,
 	PatternAttachmentID, PatternAttachmentRef, PatternName, PatternLintRuleID, PatternLintAllowID, PatternLintRuleRef,
 	PatternFieldPath, PatternVersionNumber, PatternDigestSince, PatternClaimID, PatternViewID, PatternDate, PatternArcPlace, PatternCheckGroup, PatternFinishedID,
-	PatternFingerprint, PatternCommit, PatternUnsureTo}
+	PatternFingerprint, PatternCommit, PatternUnsureTo, PatternNeedsSince, PatternEpoch}
 
 // PatternClaimID and PatternViewID are a claim's and a saved view's ids
 // (slice 3 plan, sections 2 and 3).
@@ -189,6 +189,14 @@ const ArcPlaceRankMax = 20
 // PatternDigestSince is digest.get's since: each workspace's window start,
 // as KEY:seq, for at most 10 workspaces (slice 2d plan, section 2).
 const PatternDigestSince = `^[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(,[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}){0,9}$`
+
+// PatternNeedsSince is needs.get's since: session, or each workspace's
+// place in its events, as KEY:seq (BAT-240); PatternEpoch is the server's
+// epoch, as an answer gave it.
+const (
+	PatternNeedsSince = `^(session|[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(,[A-Z][A-Z0-9]{1,9}:[0-9]{1,18})*)$`
+	PatternEpoch      = `^[A-Za-z0-9_-]+$`
+)
 
 // Confidence tags (design 7.8; slice 2a plan, ruling 11): a verified tag
 // needs evidence (I19, 422 evidence_required).

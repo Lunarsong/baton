@@ -6,6 +6,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/textproto"
+	"sync"
 	"testing"
 	"time"
 
@@ -60,12 +61,20 @@ func TestSlowBodiesHoldNoSlot(t *testing.T) {
 		other := w.Agent("impl-3", "box-c", "implementer", apitest.WithScopes("read", "write", "attach"))
 		pa7 := w.ticket()
 		release := make(chan struct{})
+		whole := sync.OnceFunc(func() { close(release) })
+		// Before the server stops, which waits for the uploads still arriving.
+		t.Cleanup(whole)
 		done := make(chan *apitest.Response, 4)
 		for i, c := range []*apitest.Client{w.impl, w.impl, other, other} {
 			go trickle(c, pa7, fmt.Sprintf("slow:%d", i), release, done)
 		}
-		// The four bodies are arriving.
-		time.Sleep(300 * time.Millisecond)
+		// The four bodies are arriving: each has its turn, and its bytes in
+		// pending/.
+		for start := time.Now(); len(pendingFiles(t, w)) < 4; time.Sleep(20 * time.Millisecond) {
+			if time.Since(start) > 30*time.Second {
+				t.Fatalf("the four slow uploads did not begin: %v", pendingFiles(t, w))
+			}
+		}
 		third := make(chan *apitest.Response, 1)
 		start := time.Now()
 		go func() {
@@ -73,10 +82,9 @@ func TestSlowBodiesHoldNoSlot(t *testing.T) {
 			defer func() { third <- res }()
 			res = w.impl.Upload(pa7, "third.log", []byte("third\n"), apitest.UploadForm{IdempotencyKey: "third"})
 		}()
+		// Waiting for a slot, it would be refused after 10 s: none comes free
+		// before release.
 		w.upload(w.lead, pa7, "lead.log", []byte("lead's\n"), nil).WantStatus(t, http.StatusCreated)
-		if took := time.Since(start); took > 5*time.Second {
-			t.Errorf("lead's upload took %s while four bodies trickled; want no wait for a slot", took)
-		}
 		// The third holds no turn while impl-1's two trickle: within 3 s,
 		// well inside the 10 s it may wait, it is still waiting.
 		var early *apitest.Response
@@ -85,7 +93,7 @@ func TestSlowBodiesHoldNoSlot(t *testing.T) {
 			t.Errorf("impl-1's third upload did not wait for its turn while its two trickled: %+v", early)
 		case <-time.After(3*time.Second - time.Since(start)):
 		}
-		close(release)
+		whole()
 		for i := 0; i < 4; i++ {
 			if res := <-done; res == nil || res.Status != http.StatusCreated {
 				t.Errorf("a slow upload, once whole: %+v", res)

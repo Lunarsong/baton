@@ -96,16 +96,24 @@ func digestText(d *api.Digest, omitted bool) string {
 	digestPart(&b, acting, "Ready for you, best first", "nothing ready", d.ReadyForMe)
 	mentions, open := mentionsPart(d.Mentions)
 	digestPart(&b, acting, "Comments that mention you, newest first", "none", mentions, open...)
-	// PowerShell passes quotes to programs differently from version to
-	// version, so a body as printed may not arrive whole.
-	if digestOS == "windows" && strings.Contains(b.String(), " --body '") {
-		b.WriteString("\nIn PowerShell, save a command's JSON in a file and give it with --body-file FILE in place of --body and the JSON.\n")
+	if note := powerShellNote(b.String()); note != "" {
+		b.WriteString("\n" + note)
 	}
-	b.WriteString("\nStay reachable: keep baton wait running in the background, and start it again after each event it returns, after it times out and after a restart.\n")
+	b.WriteString("\nStay reachable: keep baton wait --timeout 30m running in the background; each time it exits, exit 8 included, run baton needs and start it again. Run baton needs before you hand off too.\n")
 	if d.Warning != "" {
 		fmt.Fprintf(&b, "\nClient: %s\n", d.Warning)
 	}
 	return b.String()
+}
+
+// powerShellNote is the line text needs on Windows when it prints a command
+// with a body: PowerShell passes quotes to programs differently from version
+// to version, so a body as printed may not arrive whole.
+func powerShellNote(text string) string {
+	if digestOS != "windows" || !strings.Contains(text, " --body '") {
+		return ""
+	}
+	return "In PowerShell, save a command's JSON in a file and give it with --body-file FILE in place of --body and the JSON.\n"
 }
 
 // digestOS is the system the digest is read on. Tests replace it.

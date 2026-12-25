@@ -4232,12 +4232,12 @@ export interface components {
         };
         CheckRow: {
             /**
-             * @description The agent concerned, who answered, or who wrote a reply or a mention, by handle; for steps_without_tickets in a person's Check, the agent that planned or holds the arc, or the person themselves
+             * @description The agent concerned, who answered or acted (none on a lapsed claim or for what the server did by itself, as a default), or who wrote a reply or a mention, by handle; for steps_without_tickets in a person's Check, the agent that planned or holds the arc, or the person themselves
              * @example impl-1
              */
             actor?: string;
             /**
-             * @description For a decision's answer or default: the chosen option's label, or the answer's words, cut to 60 bytes, marked truncated
+             * @description For a decision's answer or default: the chosen option's label, or the answer's words, cut to 60 bytes, marked truncated; for delegated: whom to; for reclassified: the kind it now has
              * @example Round per line
              */
             answer?: string;
@@ -4257,7 +4257,7 @@ export interface components {
              */
             by?: string;
             /**
-             * @description A refusal's code, a Not moved ticket's newest reason, a stranded claim's end (session_ended, abandoned or connection_revoked), a stopped claim's stop (no_change), for merged what the agent did: merged or unmerged (a line of one agent's merges and unmerges has none), or for steps_without_tickets the part of the agent or person it names: planner (planned the arc) or holder (holds the arc, which another planned)
+             * @description A refusal's code, how a claim was lost (expired, taken_over, broken, or moved or closed when someone else moved its ticket out of work or closed it), a Not moved ticket's newest reason, a stranded claim's end (session_ended, abandoned or connection_revoked), a stopped claim's stop (no_change), for merged what the agent did: merged or unmerged (a line of one agent's merges and unmerges has none), or for steps_without_tickets the part of the agent or person it names: planner (planned the arc) or holder (holds the arc, which another planned)
              * @example human_only
              */
             code?: string;
@@ -4291,6 +4291,8 @@ export interface components {
              * @example move it to in-progress
              */
             move?: string;
+            /** @description With since, on a Check or FYI row: it began after its workspace's cursor. A hint for order; a row without it still waits */
+            new?: boolean;
             /**
              * @description The decision's key, the wait's or item's id, a reply's or mention's entry, or for fixed_by the fixed-by link, which link.remove takes to say it was not fixed
              * @example PA-D7
@@ -4317,7 +4319,7 @@ export interface components {
              */
             read?: string;
             /**
-             * @description For claim_forced: the takeover's reason, cut to fit, marked truncated
+             * @description For claim_forced: the takeover's reason; for withdrawn: why; cut to fit, marked truncated
              * @example Needed for today's release.
              */
             reason?: string;
@@ -4327,10 +4329,11 @@ export interface components {
              */
             section?: string;
             /**
+             * @description What the row is. News alone gives answered, delegated, ratified, withdrawn, reclassified, question_answered, wait_closed, wait_cancelled and claim_lost, on the caller's own decision, question, wait or claim; claim_lapsing is the session's own claim in the last third of its lease, in Check on a read with since
              * @example default_applied
              * @enum {string}
              */
-            source: "default_applied" | "delegation_resolved" | "agent_answer" | "answered_for_you" | "human_only_refused" | "connection_mismatch" | "grant_used" | "pickup_refused" | "moot" | "superseded" | "overridden" | "stood" | "wait_satisfied" | "item_dropped" | "behind" | "claim_forced" | "claim_stranded" | "claim_stopped" | "stale" | "steps_without_tickets" | "merged" | "fixed_by" | "not_duplicate" | "reply" | "mention";
+            source: "default_applied" | "delegation_resolved" | "agent_answer" | "answered_for_you" | "human_only_refused" | "connection_mismatch" | "grant_used" | "pickup_refused" | "moot" | "superseded" | "overridden" | "stood" | "wait_satisfied" | "item_dropped" | "behind" | "claim_forced" | "claim_stranded" | "claim_stopped" | "stale" | "steps_without_tickets" | "merged" | "fixed_by" | "not_duplicate" | "reply" | "mention" | "answered" | "delegated" | "ratified" | "withdrawn" | "reclassified" | "question_answered" | "wait_closed" | "wait_cancelled" | "claim_lost" | "claim_lapsing";
             /**
              * Format: int64
              * @description For stale: how long, in seconds, the ticket has stood unchanged, the workspace's stale_active_s; for behind: how long, in seconds, it has been behind
@@ -4353,7 +4356,7 @@ export interface components {
              */
             step?: string;
             /**
-             * @description For a satisfied wait: what it waited on, as people name it (a ticket's or decision's key, a handle, role:<label> or an external wait's reference), cut to 40 characters; for merged: the ticket the duplicate went into, or came out of in an unmerge, by key
+             * @description For superseded in news: the decision that superseded it, by key; for reclassified: the decision that takes its place, by key, none for one that was still open; for a satisfied, closed or cancelled wait: what it waited on, as people name it (a ticket's or decision's key, a handle, role:<label> or an external wait's reference), cut to 40 characters; for merged: the ticket the duplicate went into, or came out of in an unmerge, by key
              * @example PA-5
              */
             target?: string;
@@ -8244,7 +8247,7 @@ export interface components {
              */
             version?: number;
             /**
-             * @description With addressed_to=me, why the event concerns the caller: a question to you, an answer (to your question), a mention, an assignment, passed to you (an item an agent did not pick up in time, sent on to you, its person), not picked up (your item, or one you asked, that its agent did not pick up in time), your claim on a ticket lapsed (with where the ticket is and what to do); else your ticket, a decision, a wait, an item or a proposal
+             * @description With addressed_to=me, why the event concerns the caller: a question to you, a question to any person, which you may answer (a coordinator that answers for people), an answer (to your question), a mention, an assignment, a review for you (a ticket that entered review and waits on you), passed to you (an item an agent did not pick up in time, sent on to you, its person), not picked up (your item, or one you asked, that its agent did not pick up in time), your claim on a ticket lapsed (with where the ticket is and what to do); else your ticket, a decision, a wait, an item or a proposal
              * @example a mention
              */
             why?: string;
@@ -10461,6 +10464,8 @@ export interface components {
             /** @description Each project or effort the rows and start name by arc, and each effort's parent, once: its title and steps */
             arcs?: components["schemas"]["ArcBrief"][] | null;
             counts: components["schemas"]["NeedsCounts"];
+            /** @description With since: the server's epoch, which changes when it is restored from a backup: send it as epoch beside next_since */
+            epoch?: string;
             /** @description With section=finished: the caller's Finished rows not dismissed, the newest first, at most 100 */
             finished?: components["schemas"]["FinishedRow"][] | null;
             /**
@@ -10468,6 +10473,8 @@ export interface components {
              * @description With section=finished: Finished rows beyond those given
              */
             finished_more?: number;
+            /** @description With since, for a caller with no session, as a connection token: the workspaces with no cursor that holds, which start at their head, so their earlier news is not given */
+            from_head?: string[] | null;
             /** @description Each workspace's head the read saw, at most 10 */
             heads?: {
                 [key: string]: number;
@@ -10477,16 +10484,26 @@ export interface components {
              * @description Workspaces read beyond those named
              */
             heads_more?: number;
+            /** @description With since: the workspaces since names that the caller may not read now, or that do not exist, by key; next_since keeps the place of each, so its news goes on from there once the caller may read it */
+            left_out?: string[] | null;
+            /**
+             * @description With since: send it as since on the next read. It passes only the news this answer gives: a workspace with more news stands at its last row given, and one whose news this read does not show, or did not read in time, stays where it was
+             * @example PA:1290,PB:91,PC:9
+             */
+            next_since?: string;
+            /** @description With since: the workspaces whose cursor no longer holds, because the server was restored since (epoch differs) or the cursor is past the workspace's head: each starts where the session's digest last read */
+            restarted?: string[] | null;
             /** @description Absent with fields=counts */
             sections?: components["schemas"]["NeedsSection"][] | null;
             /** @description Start here: the one action row that stands out, picked from every action section's rows before paging; absent when none stands out, with fields=counts, on a section= or others= read, and when the server is too busy to pick it */
             start?: components["schemas"]["NeedsStart"];
             /** @description Sections not read in time because the server is busy: each counts 0 and is left out of counts.total; read one again with section= */
-            unread?: ("decide" | "ratify" | "approve" | "answer" | "unblock" | "review" | "check" | "fyi" | "asked" | "finished")[] | null;
+            unread?: ("decide" | "ratify" | "approve" | "answer" | "unblock" | "review" | "check" | "fyi" | "asked" | "finished" | "news")[] | null;
         };
         NeedsSection: {
             /** @description Decide and Answer only: what the caller asked of someone else; an answer waiting on the caller is counted */
             asked?: components["schemas"]["OwedRow"][] | null;
+            /** @description Check's, FYI's and News's rows; News's are the oldest first, at most 20 or limit */
             checks?: components["schemas"]["CheckRow"][] | null;
             /** Format: int64 */
             count: number;
@@ -10517,7 +10534,7 @@ export interface components {
             /** @description An action section's first rows, then every weigh-in (lean) past them, so more counts only the rest; with section, a page after a cursor leaves out the weigh-ins the first page carried */
             rows?: components["schemas"]["OwedRow"][] | null;
             /** @enum {string} */
-            section: "decide" | "ratify" | "approve" | "answer" | "unblock" | "review" | "check" | "fyi" | "asked";
+            section: "decide" | "ratify" | "approve" | "answer" | "unblock" | "review" | "check" | "fyi" | "asked" | "news";
         };
         NeedsStart: {
             /**
@@ -10766,6 +10783,8 @@ export interface components {
              *     ]
              */
             may_take?: string[] | null;
+            /** @description With since: the row began after its workspace's cursor. A hint for order; a row without it still waits */
+            new?: boolean;
             /** @example PA-D7 */
             object?: string;
             /**
@@ -20150,8 +20169,8 @@ export interface operations {
     "needs.get": {
         parameters: {
             query?: {
-                /** @description Page this section alone, read ahead of the rest; asked is You asked: answered questions, then open ones, then decisions; finished gives Finished's rows in finished, a person's, with no sections */
-                section?: "decide" | "ratify" | "approve" | "answer" | "unblock" | "review" | "check" | "fyi" | "asked" | "finished";
+                /** @description Page this section alone, read ahead of the rest; news needs since, and goes on by next_since, not cursor; asked is You asked: answered questions, then open ones, then decisions; finished gives Finished's rows in finished, a person's, with no sections */
+                section?: "decide" | "ratify" | "approve" | "answer" | "unblock" | "review" | "check" | "fyi" | "asked" | "finished" | "news";
                 /** @description counts: the counts alone, at most 1 KB */
                 fields?: "counts";
                 /** @description Only rows of this workspace; the counts never narrow */
@@ -20166,6 +20185,10 @@ export interface operations {
                 group?: string;
                 /** @description With section decide or approve: page its quiet line instead, what the caller may still answer or approve that is asked of someone else; never counted, so the section's count is 0 (R406) */
                 others?: boolean;
+                /** @description Adds news, what happened to the caller's own things after this place: the last answer's next_since, each workspace key and the sequence number to read after; or session, from where this session's digest last read, where a workspace the list leaves out starts too. It also marks each waiting row that began since as new, and lists the session's claims about to lapse in check. The read moves nothing: the caller keeps next_since */
+                since?: string;
+                /** @description With since: the epoch of the answer since came from. Without it a restore of the server between the two reads goes unseen */
+                epoch?: string;
             };
             header?: never;
             path?: never;

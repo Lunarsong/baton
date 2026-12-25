@@ -192,7 +192,7 @@
   font: inherit;
   cursor: pointer;
 }
-.bt:disabled {
+.bt[aria-disabled='true'] {
   opacity: 0.4;
   cursor: default;
 }

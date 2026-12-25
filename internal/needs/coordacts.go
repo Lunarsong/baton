@@ -126,41 +126,93 @@ type actPayload struct {
 // its result event, the move it applied, has no act of its own, and the
 // approval's act names that move (approvedMove).
 func coordinatorActs(ctx context.Context, q store.Queryer, s space, since int64) ([]coordAct, error) {
-	from, err := store.SeqBefore(ctx, q, s.id, since)
-	if err != nil {
-		return nil, errorf("coordinator acts", err)
-	}
+	of, err := coordinatorActsIn(ctx, q, []space{s}, since)
+	return of[s.id], err
+}
+
+// coordinatorActsIn is coordinatorActs of each of the workspaces, by id.
+func coordinatorActsIn(ctx context.Context, q store.Queryer, spaces []space, since int64) (map[int64][]coordAct, error) {
 	marked := []any{since, core.KindAgent, `%"as_coordinator":true%`}
-	args := append(append([]any{s.id}, coordinatorEvents...), from)
-	args = append(args, marked...)
-	args = append(args, s.id, api.EntryAnswer, from)
-	args = append(args, marked...)
-	// The + keeps SQLite on event_type and, for the answers, on
-	// entry_type_state, each answer's event then read by its seq.
-	rows, err := q.QueryContext(ctx, `SELECT +e.seq AS seq, e.at, e.type, COALESCE(h.handle, ''), e.ticket_ids, e.object_id, e.payload FROM event e
-		LEFT JOIN actor h ON h.id = e.actor_id
-		WHERE e.workspace_id = ? AND e.type IN (?, ?, ?, ?, ?, ?, ?, ?) AND e.seq > ? AND e.at >= ? AND e.actor_kind = ? AND e.payload LIKE ?
-		UNION ALL SELECT +e.seq AS seq, e.at, e.type, COALESCE(h.handle, ''), e.ticket_ids, e.object_id, e.payload FROM entry n
-		CROSS JOIN event e LEFT JOIN actor h ON h.id = e.actor_id
-		WHERE +n.workspace_id = ? AND n.type = ? AND n.created_seq > ? AND e.workspace_id = n.workspace_id AND e.seq = n.created_seq
-		AND e.type || '' = 'entry.appended' AND e.at >= ? AND e.actor_kind = ? AND e.payload LIKE ?
-		ORDER BY seq DESC LIMIT ?`, append(args, coordScan)...)
-	if err != nil {
-		return nil, errorf("coordinator acts", err)
+	of := map[int64][]markedEvent{}
+	from := map[int64]int64{}
+	for _, s := range spaces {
+		seq, err := store.SeqBefore(ctx, q, s.id, since)
+		if err != nil {
+			return nil, errorf("coordinator acts", err)
+		}
+		from[s.id] = seq
+		args := append(append([]any{s.id}, coordinatorEvents...), seq)
+		// The + keeps SQLite on event_type.
+		if err := markedEvents(ctx, q, of, `SELECT e.workspace_id, +e.seq AS seq, e.at, e.type, COALESCE(h.handle, ''), e.ticket_ids, e.object_id, e.payload
+			FROM event e LEFT JOIN actor h ON h.id = e.actor_id
+			WHERE e.workspace_id = ? AND e.type IN (?, ?, ?, ?, ?, ?, ?, ?) AND e.seq > ? AND e.at >= ? AND e.actor_kind = ? AND e.payload LIKE ?
+			ORDER BY seq DESC LIMIT ?`, append(append(args, marked...), coordScan)); err != nil {
+			return nil, err
+		}
 	}
+	if len(spaces) > 0 {
+		// The answers, by entry_type_state, which has no workspace: one
+		// statement for every workspace, each answer after its workspace's
+		// seq, its event then read by its own.
+		args, after := []any{api.EntryAnswer}, "CASE n.workspace_id"
+		for _, s := range spaces {
+			after += " WHEN ? THEN CAST(? AS BIGINT)"
+			args = append(args, s.id, from[s.id])
+		}
+		if err := markedEvents(ctx, q, of, `SELECT e.workspace_id, e.seq, e.at, e.type, COALESCE(h.handle, ''), e.ticket_ids, e.object_id, e.payload
+			FROM entry n CROSS JOIN event e LEFT JOIN actor h ON h.id = e.actor_id
+			WHERE n.type = ? AND n.created_seq > `+after+` END AND e.workspace_id = n.workspace_id AND e.seq = n.created_seq
+			AND e.type || '' = 'entry.appended' AND e.at >= ? AND e.actor_kind = ? AND e.payload LIKE ?`, append(args, marked...)); err != nil {
+			return nil, err
+		}
+	}
+	out := map[int64][]coordAct{}
+	for _, s := range spaces {
+		events := of[s.id]
+		slices.SortStableFunc(events, func(a, b markedEvent) int { return cmp.Compare(b.seq, a.seq) })
+		acts, err := actsOf(ctx, q, s, events[:min(len(events), coordScan)])
+		if err != nil {
+			return nil, err
+		}
+		out[s.id] = acts
+	}
+	return out, nil
+}
+
+// markedEvent is an event marked as_coordinator, with its payload as it is
+// stored.
+type markedEvent struct {
+	coordAct
+	raw string
+}
+
+// markedEvents reads the events query gives into of, by workspace.
+func markedEvents(ctx context.Context, q store.Queryer, of map[int64][]markedEvent, query string, args []any) error {
+	rows, err := q.QueryContext(ctx, query, args...)
+	if err != nil {
+		return errorf("coordinator acts", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var ws int64
+		var e markedEvent
+		if err := rows.Scan(&ws, &e.seq, &e.at, &e.typ, &e.actor, &e.ticketIDs, &e.objectID, &e.raw); err != nil {
+			return errorf("coordinator acts", err)
+		}
+		of[ws] = append(of[ws], e)
+	}
+	return errorf("coordinator acts", rows.Err())
+}
+
+// actsOf is workspace s's acts from its marked events, newest first.
+func actsOf(ctx context.Context, q store.Queryer, s space, events []markedEvent) ([]coordAct, error) {
 	var acts []coordAct
 	var pls []actPayload
 	results := map[int64]bool{}
-	for rows.Next() {
-		var a coordAct
-		var raw string
-		if err := rows.Scan(&a.seq, &a.at, &a.typ, &a.actor, &a.ticketIDs, &a.objectID, &raw); err != nil {
-			rows.Close()
-			return nil, errorf("coordinator acts", err)
-		}
+	for _, e := range events {
+		a := e.coordAct
 		var p actPayload
-		if err := json.Unmarshal([]byte(raw), &p); err != nil {
-			rows.Close()
+		if err := json.Unmarshal([]byte(e.raw), &p); err != nil {
 			return nil, errorf("coordinator acts: "+a.typ, err)
 		}
 		if !p.AsCoordinator {
@@ -172,9 +224,7 @@ func coordinatorActs(ctx context.Context, q store.Queryer, s space, since int64)
 		a.holder, a.command = p.Holder.Actor, cmp.Or(p.CommandSeq, a.seq)
 		acts, pls = append(acts, a), append(pls, p)
 	}
-	if err := rows.Close(); err != nil {
-		return nil, errorf("coordinator acts", err)
-	}
+	var err error
 	var out []coordAct
 	for i, a := range acts {
 		if results[a.seq] {
@@ -489,13 +539,14 @@ type youAct struct {
 // those owed by me. Finished lists them; FYI leaves out an agent's answer
 // one of them is.
 func actsFor(ctx context.Context, q store.Queryer, me *core.Actor, spaces []space, since int64) ([]youAct, error) {
+	of, err := coordinatorActsIn(ctx, q, spaces, since)
+	if err != nil {
+		return nil, err
+	}
 	var out []youAct
 	for _, s := range spaces {
-		acts, err := coordinatorActs(ctx, q, s, since)
-		if err != nil || len(acts) == 0 {
-			if err != nil {
-				return nil, err
-			}
+		acts := of[s.id]
+		if len(acts) == 0 {
 			continue
 		}
 		var access string

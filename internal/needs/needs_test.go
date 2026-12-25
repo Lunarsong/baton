@@ -161,8 +161,27 @@ func (w *world) ask(c *apitest.Client, key, to string) string {
 	return out.Entry.ID
 }
 
-// needs reads needs.get as c.
+// needs reads c's needs.get, again while a stalled computer's answer is
+// busy or leaves parts unread, as the Dashboard does.
 func needs(t *testing.T, c *apitest.Client, q url.Values) api.NeedsGetOut {
+	t.Helper()
+	for try := 0; try < 20; try++ {
+		res := c.CallQuery("needs.get", nil, q, nil)
+		if res.Status == http.StatusServiceUnavailable {
+			continue
+		}
+		var out api.NeedsGetOut
+		res.WantStatus(t, http.StatusOK).JSON(t, &out)
+		if len(out.Unread) == 0 {
+			return out
+		}
+	}
+	return needsOnce(t, c, q)
+}
+
+// needsOnce is c's needs.get as it first answers, parts left unread and
+// all.
+func needsOnce(t *testing.T, c *apitest.Client, q url.Values) api.NeedsGetOut {
 	t.Helper()
 	var out api.NeedsGetOut
 	c.CallQuery("needs.get", nil, q, nil).WantStatus(t, http.StatusOK).JSON(t, &out)

@@ -186,3 +186,21 @@ func ActsTwice(ctx context.Context, q store.Queryer, a *core.Actor, now int64) e
 	}
 	return err
 }
+
+// NewsReads reads a's news through q after since, KEY:seq,... or session,
+// limit rows of it, as needs.get's news part does.
+func NewsReads(ctx context.Context, q store.Queryer, a *core.Actor, since string, limit int) ([]api.CheckRow, error) {
+	at, err := parseNews(since)
+	if err != nil {
+		return nil, err
+	}
+	spaces, err := scopeOf(ctx, q, a)
+	if err != nil {
+		return nil, err
+	}
+	n, err := readNews(ctx, q, a, spaces, at, &api.NeedsGetIn{}, limit)
+	if err != nil {
+		return nil, err
+	}
+	return n.rows, nil
+}

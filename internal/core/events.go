@@ -258,17 +258,26 @@ func (w *wtx) addressEvent(ws, seq int64, in EventIn) error {
 	if ws == 0 {
 		return fmt.Errorf("%s: event %s names an audience, which only a workspace's events carry", w.op, in.Type)
 	}
-	parties := append([]string(nil), in.Audience...)
+	return w.addParties(ws, seq, in.Type, in.Audience)
+}
+
+// addParties adds parties to the audience of event seq, each once, keeping
+// those it has. typ is the event's type, for an error's words.
+func (w *wtx) addParties(ws, seq int64, typ string, add []string) error {
+	if guardAudienceDeclared.Off() {
+		return nil
+	}
+	parties := append([]string(nil), add...)
 	sort.Strings(parties)
 	for i, p := range parties {
 		if i > 0 && p == parties[i-1] {
 			continue
 		}
 		if !validAudience(p) {
-			return fmt.Errorf("%s: event %s: audience %q is not actor:<id>, role:<label>, any_human or arcs_approvers", w.op, in.Type, p)
+			return fmt.Errorf("%s: event %s: audience %q is not actor:<id>, role:<label>, any_human or arcs_approvers", w.op, typ, p)
 		}
-		if _, err := w.tx.ExecContext(w.ctx, "INSERT INTO event_audience (workspace_id, seq, party) VALUES (?, ?, ?)", ws, seq, p); err != nil {
-			return fmt.Errorf("%s: event %s audience: %w", w.op, in.Type, err)
+		if _, err := w.tx.ExecContext(w.ctx, "INSERT INTO event_audience (workspace_id, seq, party) VALUES (?, ?, ?) ON CONFLICT DO NOTHING", ws, seq, p); err != nil {
+			return fmt.Errorf("%s: event %s audience: %w", w.op, typ, err)
 		}
 	}
 	return nil

@@ -158,3 +158,8 @@ fail postgres feed_auth ./internal/feed TestSSEMatchesLongPoll
 # from the feed only that the proposal exists.
 fail sqlite feed_proposal_body ./internal/proposal TestProposalEventsCarryNoBody
 fail postgres feed_proposal_body ./internal/proposal TestProposalEventsCarryNoBody
+
+# A coordinator that answers for people hears the questions asked of any
+# person that its needs.get lists.
+fail sqlite audience_coord_questions ./internal/feed TestCoordinatorHearsQuestions
+fail postgres audience_coord_questions ./internal/feed TestCoordinatorHearsQuestions

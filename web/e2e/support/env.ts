@@ -7,7 +7,7 @@
 //   BATON_E2E_ENGINE   sqlite (default) or postgres; postgres is the
 //                      default when BATON_TEST_PG_URL is set, and needs it
 //   BATON_TEST_PG_URL  the cluster scripts/with-postgres.sh starts; each test
-//                      gets a fresh database in it
+//                      gets a fresh database in it, dropped when it ends
 //   BATON_E2E_UI       auto (default), direct or proxy: whether the browser
 //                      talks to baton itself, or to a small test server that
 //                      serves web/dist and forwards /v1 to baton (for a

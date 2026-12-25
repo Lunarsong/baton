@@ -208,7 +208,12 @@ func (d *configDir) readJSON(name string, v any) (found bool, err error) {
 		return false, err
 	}
 	if err := json.Unmarshal(b, v); err != nil {
-		return false, fmt.Errorf("%s is damaged (%v): remove it and enrol or start a session again", p, err)
+		fix := "remove it and enrol or start a session again"
+		if name == cursorsFile || name == needsCursorsFile {
+			// It holds places alone, no credential.
+			fix = "remove it and run this again, and baton needs for what came before"
+		}
+		return false, fmt.Errorf("%s is damaged (%v): %s", p, err, fix)
 	}
 	return true, nil
 }

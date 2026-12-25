@@ -59,7 +59,7 @@ var allowed = map[string][]string{
 	"internal/blobstore":        {"outbound", "api"},
 	"internal/thumb":            {"decode", "blobstore", "store", "clock"},
 	"internal/textstore":        {"core", "store", "api", "lint"},
-	// seen keeps session_seq, the touch table of R76, for feed and digest
+	// seen keeps session_seq, the touch table of R76, for feed, digest and needs
 	// (slice 2d plan, section 10).
 	"internal/seen":    {"store"},
 	"internal/apitest": {"app", "client", "testenv", "store", "api", "registry", "clock", "config", "problem", "core", "canon", "workflow"},
@@ -78,8 +78,9 @@ var allowed = map[string][]string{
 // section 10), never the reverse; ticket, entry and decision import
 // template, which checks a create from a template and imports none of
 // them; digest may import ticket, decision, needs, wait, seen and
-// identity, and feed may import seen (slice 2d plan, section 10; R173),
-// never the reverse. Every feature may import the lint, whose
+// identity, and feed may import seen (slice 2d plan, section 10; R173), and entry,
+// whose rule says which coordinator hears a question to any person
+// (BAT-240), never the reverse. Every feature may import the lint, whose
 // rules a workspace's own lint operations, templates and redaction read, and
 // mdref, the one reader of attachment: references in markdown, so the
 // packages that store text find the references they resolve through
@@ -91,7 +92,7 @@ var (
 	featureDeps = []string{"deps", "core", "api", "registry", "store", "problem", "workflow", "clock", "canon", "check", "watermark", "lint", "mdref"}
 	betweenThem = map[string][]string{"identity": {"auth"}, "seed": {"workspace"}, "entry": {"ticket", "wait", "template"}, "wait": {"ticket"},
 		"decision": {"ticket", "entry", "wait", "template"}, "proposal": {"identity"}, "item": {"ticket", "decision"}, "link": {"ticket", "wait"},
-		"needs": {"ticket", "entry", "wait", "decision", "item", "secevent", "identity", "proposal", "claim", "similar", "merge"}, "feed": {"auth", "seen"},
+		"needs": {"ticket", "entry", "wait", "decision", "item", "secevent", "identity", "proposal", "claim", "similar", "merge", "seen"}, "feed": {"auth", "seen", "entry"},
 		"similar": {"ticket"}, "assign": {"ticket", "entry", "similar", "claim"}, "merge": {"ticket", "entry", "wait", "item", "link", "decision", "similar"},
 		"attach": {"ticket", "blobstore", "thumb", "decode", "lint", "mdref"}, "template": {"proposal"}, "redact": {"textstore", "attach"},
 		"ticket": {"template"},

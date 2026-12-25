@@ -2,8 +2,10 @@ package ticket
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"net/http"
+	"slices"
 
 	"baton/internal/core"
 	"baton/internal/guard"
@@ -63,27 +65,33 @@ type Change struct {
 // so an earlier edit that a later one replaced is not listed. Claims' runs
 // and idle limits read it (appendix A4).
 func SubstantiveChanges(ctx context.Context, q store.Queryer, ws int64, ticketID string, since int64) ([]Change, error) {
-	rs, err := q.QueryContext(ctx, `SELECT t.state_entered_at, COALESCE(e.actor_id, '') FROM ticket t
-			LEFT JOIN event e ON e.workspace_id = t.workspace_id AND e.seq = t.state_entered_seq
-			WHERE t.workspace_id = ? AND t.id = ? AND t.state_entered_at > ?
-		UNION ALL SELECT m.edited_at, COALESCE(m.edited_by, '') FROM summary m
-			WHERE m.workspace_id = ? AND m.ticket_id = ? AND m.edited_at > ?
-		UNION ALL SELECT n.created_at, n.author_id FROM entry n
-			WHERE n.workspace_id = ? AND n.ticket_id = ? AND n.type IN ('evidence', 'handoff') AND n.created_at > ?`,
-		ws, ticketID, since, ws, ticketID, since, ws, ticketID, since)
+	of, err := substantiveChanges(ctx, q, ws, []string{ticketID})
 	if err != nil {
 		return nil, err
 	}
-	defer rs.Close()
-	var out []Change
-	for rs.Next() {
+	return slices.DeleteFunc(of[ticketID], func(c Change) bool { return c.At <= since }), nil
+}
+
+// substantiveChanges is SubstantiveChanges of each of workspace ws's tickets
+// ids, by id, whenever they were made.
+func substantiveChanges(ctx context.Context, q store.Queryer, ws int64, ids []string) (map[string][]Change, error) {
+	out := make(map[string][]Change, len(ids))
+	err := store.EachIn(ctx, q, `WITH x AS MATERIALIZED (SELECT t.workspace_id AS ws, t.id, t.state_entered_at AS at, t.state_entered_seq AS seq
+			FROM ticket t WHERE t.workspace_id = ? AND t.id IN (?...))
+		SELECT x.id, x.at, COALESCE(e.actor_id, '') FROM x LEFT JOIN event e ON e.workspace_id = x.ws AND e.seq = x.seq
+		UNION ALL SELECT x.id, m.edited_at, COALESCE(m.edited_by, '') FROM x CROSS JOIN summary m
+			WHERE m.workspace_id = x.ws AND m.ticket_id = x.id AND m.edited_at IS NOT NULL
+		UNION ALL SELECT x.id, n.created_at, n.author_id FROM x CROSS JOIN entry n
+			WHERE n.workspace_id = x.ws AND n.ticket_id = x.id AND n.type IN ('evidence', 'handoff')`, []any{ws}, ids, func(rows *sql.Rows) error {
+		var id string
 		var ch Change
-		if err := rs.Scan(&ch.At, &ch.By); err != nil {
-			return nil, err
+		if err := rows.Scan(&id, &ch.At, &ch.By); err != nil {
+			return err
 		}
-		out = append(out, ch)
-	}
-	return out, rs.Err()
+		out[id] = append(out[id], ch)
+		return nil
+	})
+	return out, err
 }
 
 var guardSettledSubstantive = guard.Declare("settled_substantive",

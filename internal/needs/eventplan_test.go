@@ -233,7 +233,8 @@ func TestNotifyDigestEventsByType(t *testing.T) {
 // are logged.
 func TestDashboardReadsNoWorkspaceWhole(t *testing.T) {
 	want := map[string]*regexp.Regexp{
-		"acts":         regexp.MustCompile(`(?s)INDEX event_type \(workspace_id=\? AND type=\? AND seq>\?\).*INDEX entry_type_state \(type=\?\)`),
+		"acts":         regexp.MustCompile(`SEARCH e USING INDEX event_type \(workspace_id=\? AND type=\? AND seq>\?\)`),
+		"answers":      regexp.MustCompile(`(?s)SEARCH n USING INDEX entry_type_state \(type=\?\).*SEARCH e USING INDEX sqlite_autoindex_event_1 \(workspace_id=\? AND seq=\?\)`),
 		"replies":      regexp.MustCompile(`(?s)SEARCH t .*SEARCH e USING INDEX entry_ticket_seq \(workspace_id=\? AND ticket_id=\?\)`),
 		"asked":        regexp.MustCompile(`SEARCH e USING INDEX entry_type_state \(type=\?`),
 		"hand-offs":    regexp.MustCompile(`SEARCH e USING INDEX entry_ticket_type_state \(workspace_id=\? AND ticket_id=\? AND type=\?\)`),
@@ -259,6 +260,8 @@ func TestDashboardReadsNoWorkspaceWhole(t *testing.T) {
 			var of string
 			switch {
 			case strings.Contains(s, "FROM entry n"):
+				of = "answers"
+			case strings.Contains(s, "e.payload LIKE ?"):
 				of = "acts"
 			case strings.Contains(s, "FROM ticket t CROSS JOIN entry e\n\t\t\tJOIN workspace k"):
 				of = "replies"

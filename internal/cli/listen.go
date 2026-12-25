@@ -270,7 +270,7 @@ func (l *listener) run(ctx context.Context) error {
 			needStart = true
 		default:
 			if w.epochChanged {
-				if err := l.inbox.add(inboxLine{Kind: "gap", Line: "The server's epoch changed (it was restored from a backup), so events before this line may be missing: read what you owe with baton call needs.get. baton listen goes on from each workspace's head"}); err != nil {
+				if err := l.inbox.add(inboxLine{Kind: "gap", Line: "The server's epoch changed (it was restored from a backup), so events before this line may be missing: read what is new and what waits on you with baton needs. baton listen goes on from each workspace's head"}); err != nil {
 					l.say("writing the inbox: %v", err)
 				}
 				l.writeState(l.state)

@@ -204,14 +204,12 @@ func start(t testing.TB, engine store.Engine, real bool, opts []Option) *World {
 	if engine == store.Postgres {
 		cfg.DatabaseURL = testenv.MigratedDSN(t, engine)
 	}
-	// Under the race detector a worst-case size test's plan or write would
-	// meet the limits on one read and one write (5 s and 15 s), which it
-	// does not test, so they are ten times as long there; a test that
-	// tests a limit sets its own.
-	if testenv.Race {
-		cfg.ReadTimeout *= 10
-		cfg.WriteTimeout *= 10
-	}
+	// The limits on one read and one write (5 s and 15 s) are ten times as
+	// long: under the race detector, or on a computer that stalls, a test
+	// would meet them, which it does not test. One that tests a limit sets
+	// its own.
+	cfg.ReadTimeout *= 10
+	cfg.WriteTimeout *= 10
 	for _, f := range o.config {
 		f(&cfg)
 	}

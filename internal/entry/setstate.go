@@ -7,10 +7,14 @@ import (
 	"baton/internal/api"
 	"baton/internal/canon"
 	"baton/internal/core"
+	"baton/internal/guard"
 	"baton/internal/problem"
 	"baton/internal/ticket"
 	"baton/internal/workflow"
 )
+
+var guardMarkedAudience = guard.Declare("marked_answered_audience",
+	"marking a question answered with an entry already written tells its asker nothing: no wake, and no news")
 
 // movesOf lists the moves an entry's type has, from its current or open
 // state (slice 2a plan, section 2): every type but decision may be
@@ -303,8 +307,20 @@ func setStateHandler() core.Write[api.EntrySetStateIn, setTarget, api.EntrySetSt
 			if b.State == api.EntryDeclined || b.State == api.EntryWithdrawn {
 				pl.Reason = b.Reason
 			}
+			// A question marked answered with an entry already written tells
+			// its asker, as an answer does (appendAudience).
+			var audience []string
+			if b.State == api.EntryAnswered && e.Type == api.EntryQuestion && e.AuthorID != "" && e.AuthorID != c.Actor.ID && !guardMarkedAudience.Off() {
+				audience = []string{core.AudienceActor + e.AuthorID}
+			}
+			if b.State == api.EntryOpen {
+				var err error
+				if audience, err = reopenedAudience(c, e.Type, e.Addressee); err != nil {
+					return nil, err
+				}
+			}
 			seq, err := c.Emit(core.EventIn{Type: EventStateSet, ObjectType: ObjectType, ObjectID: e.ID, VersionAfter: next,
-				TicketIDs: []string{t.ref.ID}, Payload: pl})
+				TicketIDs: []string{t.ref.ID}, Payload: pl, Audience: audience})
 			if err != nil {
 				return nil, err
 			}

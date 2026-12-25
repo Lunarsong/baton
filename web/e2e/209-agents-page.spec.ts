@@ -5,7 +5,6 @@
 // enrolment code gives one message to copy for the agent.
 import { createHash } from 'node:crypto'
 import { mkdtempSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { want } from './support/api'
 import { expect, test } from './support/fixtures'
@@ -13,10 +12,15 @@ import { shot } from './support/shots'
 import { openEnrol } from './support/team'
 import { setLook } from './support/ticket'
 
-const cliDir = mkdtempSync(join(tmpdir(), 'baton-cli-'))
+// The file is also read to list its tests, before the global setup has made
+// the directory of the tests' files: it writes none then.
+const files = process.env.BATON_E2E_FILES
 const build = 'a linux build'
-writeFileSync(join(cliDir, 'baton-linux-amd64'), build)
-writeFileSync(join(cliDir, 'SHA256SUMS'), `${createHash('sha256').update(build).digest('hex')}  baton-linux-amd64\n`)
+const cliDir = files ? mkdtempSync(join(files, 'cli-')) : ''
+if (files) {
+  writeFileSync(join(cliDir, 'baton-linux-amd64'), build)
+  writeFileSync(join(cliDir, 'SHA256SUMS'), `${createHash('sha256').update(build).digest('hex')}  baton-linux-amd64\n`)
+}
 test.use({ cliDir })
 
 const graphiteDark = { palette: 'graphite', theme: 'dark' } as const

@@ -2,6 +2,7 @@ package ticket
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -111,7 +112,7 @@ type reviewOf struct {
 }
 
 // reviewSpace is Review's rows in workspace ws, and beside each its
-// reviewOf. A row's cost (blocksLine) is read only with costs: the
+// reviewOf. A row's cost (blocksLines) is read only with costs: the
 // readers agents read show none.
 func reviewSpace(ctx context.Context, q store.Queryer, a *core.Actor, ws int64, now int64, costs bool) ([]api.OwedRow, []reviewOf, error) {
 	var key, raw string
@@ -186,99 +187,196 @@ func reviewSpace(ctx context.Context, q store.Queryer, a *core.Actor, ws int64, 
 	staleAfter := int64(cfg.TimingSet().StaleReviewS) * 1000
 	var out []api.OwedRow
 	var of []reviewOf
-	var reviewers map[string]bool // read once, when first needed
+	able, facts := &ableAgents{}, &reviewFacts{ws: ws}
+	who := reviewParty{a: a, held: held, person: person}
+	var gated []*reviewed
+	var waiting []inReview
 	for _, r := range list {
 		tcfg, own := &cfg, states
 		if r.typ == cfg.ArcType() {
 			tcfg, own = cfg.ForType(r.typ), arcStates
 		}
-		roles, gated := own[r.state]
-		if !gated {
-			continue
+		if roles, ok := own[r.state]; ok {
+			gated = append(gated, &reviewed{ws: ws, now: now, cfg: tcfg, id: r.id, state: r.state, roles: roles, able: able, facts: facts})
+			waiting = append(waiting, r)
+			facts.add(r.id, tcfg)
 		}
-		// An agent assignee that can't submit a review is not asked to
-		// (BAT-151, as R358 leaves it out of the fallback): the row goes
-		// where it would go without it.
-		assigned := r.assigned
-		if assigned && a.Kind == core.KindAgent && !guardReviewAssigneeAble.Off() {
-			if reviewers == nil {
-				if reviewers, err = reviewingAgents(ctx, q, ws, now); err != nil {
-					return nil, nil, err
-				}
-			}
-			assigned = reviewers[a.ID]
-		}
-		owedBy, fallback := "", false
-		if !assigned {
-			switch i := slices.IndexFunc(roles, func(role string) bool { return slices.Contains(held, role) }); {
-			case len(roles) == 0:
-				fallback = true
-			case i < 0:
-				continue
-			default:
-				// An agent that holds the role but can't submit a review
-				// is not asked to, as an assignee is not (BAT-159).
-				if a.Kind == core.KindAgent && !guardReviewRoleAble.Off() {
-					if reviewers == nil {
-						if reviewers, err = reviewingAgents(ctx, q, ws, now); err != nil {
-							return nil, nil, err
-						}
-					}
-					if !reviewers[a.ID] {
-						continue
-					}
-				}
-				owedBy = "role:" + roles[i]
-			}
-		}
-		wrote, err := writers(ctx, q, ws, tcfg, r.id)
+	}
+	for i, rv := range gated {
+		r := waiting[i]
+		who.assigned = r.assigned
+		owes, owedBy, err := rv.waitsOn(ctx, q, who)
 		if err != nil {
 			return nil, nil, err
 		}
-		session := bySession(tcfg, r.state)
-		if wrote[a.ID] && (a.Kind != core.KindAgent || !session) {
+		if !owes {
 			continue
-		}
-		if fallback {
-			if reviewers == nil {
-				if reviewers, err = reviewingAgents(ctx, q, ws, now); err != nil {
-					return nil, nil, err
-				}
-			}
-			other, err := assignedBeyond(ctx, q, ws, r.id, wrote, reviewers)
-			if err != nil {
-				return nil, nil, err
-			}
-			if other {
-				continue
-			}
-			agent := false
-			if session {
-				if agent, err = agentWrote(ctx, q, wrote, reviewers); err != nil {
-					return nil, nil, err
-				}
-			}
-			owes, people := fallsTo(a, person, session, agent, wrote, reviewers)
-			if !owes {
-				continue
-			}
-			if people && !guardReviewAnyHuman.Off() {
-				owedBy = api.PartyAnyHuman
-			}
-		}
-		var cost string
-		if costs {
-			if cost, err = blocksLine(ctx, q, ws, key, r.id); err != nil {
-				return nil, nil, err
-			}
 		}
 		due := r.change + staleAfter
 		out = append(out, api.OwedRow{Section: api.SectionReview, Kind: "review", Workspace: key,
-			Ticket: fmt.Sprintf("%s-%d", key, r.number), What: r.title, State: r.state, By: r.by, OwedBy: owedBy, Cost: cost,
+			Ticket: fmt.Sprintf("%s-%d", key, r.number), What: r.title, State: r.state, By: r.by, OwedBy: owedBy,
 			Since: r.entered, DueAt: due, Overdue: due <= now, Read: "ticket.get"})
-		of = append(of, reviewOf{id: r.id, own: wrote[a.ID]})
+		of = append(of, reviewOf{id: r.id, own: rv.wrote[a.ID]})
+	}
+	if costs {
+		lines, err := blocksLines(ctx, q, ws, key, of)
+		if err != nil {
+			return nil, nil, err
+		}
+		for i := range out {
+			out[i].Cost = lines[of[i].id]
+		}
 	}
 	return out, of, nil
+}
+
+// ableAgents is reviewingAgents of one workspace, read once, when first
+// needed.
+type ableAgents struct{ ids map[string]bool }
+
+func (l *ableAgents) read(ctx context.Context, q store.Queryer, ws, now int64) (map[string]bool, error) {
+	var err error
+	if l.ids == nil {
+		l.ids, err = reviewingAgents(ctx, q, ws, now)
+	}
+	return l.ids, err
+}
+
+// reviewParty is one a review may wait on: the roles it holds or acts in,
+// whether it acts as a person there (actsAsPerson), and whether it is
+// assigned to the ticket.
+type reviewParty struct {
+	a                *core.Actor
+	held             []string
+	person, assigned bool
+}
+
+// reviewed is a ticket in a review state, as waitsOn judges it: cfg is its
+// type's workflow and roles are its state's (reviewRoles). wrote, other
+// and agent are read once, when first needed.
+type reviewed struct {
+	ws, now      int64
+	cfg          *workflow.Config
+	id, state    string
+	roles        []string
+	able         *ableAgents
+	facts        *reviewFacts // of a set of tickets, this one among them
+	wrote        map[string]bool
+	other, agent *bool
+}
+
+// waitsOn says whether the ticket's review waits on p, by the rules Review
+// states, and whom its row names as owing it: role:<label>, any_human, or
+// "" for an assignee or an agent the fallback picks. needs.get's review
+// section and the wake of a move into review (addressReview) both ask it,
+// so they name the same parties.
+func (r *reviewed) waitsOn(ctx context.Context, q store.Queryer, p reviewParty) (owes bool, owedBy string, err error) {
+	agent := p.a.Kind == core.KindAgent
+	// An agent assignee that can't submit a review is not asked to
+	// (BAT-151, as R358 leaves it out of the fallback): the row goes
+	// where it would go without it.
+	assigned := p.assigned
+	if assigned && agent && !guardReviewAssigneeAble.Off() {
+		able, err := r.able.read(ctx, q, r.ws, r.now)
+		if err != nil {
+			return false, "", err
+		}
+		assigned = able[p.a.ID]
+	}
+	fallback := false
+	if !assigned {
+		switch i := slices.IndexFunc(r.roles, func(role string) bool { return slices.Contains(p.held, role) }); {
+		case len(r.roles) == 0:
+			fallback = true
+		case i < 0:
+			return false, "", nil
+		default:
+			// An agent that holds the role but can't submit a review
+			// is not asked to, as an assignee is not (BAT-159).
+			if agent && !guardReviewRoleAble.Off() {
+				able, err := r.able.read(ctx, q, r.ws, r.now)
+				if err != nil || !able[p.a.ID] {
+					return false, "", err
+				}
+			}
+			owedBy = core.AudienceRole + r.roles[i]
+		}
+	}
+	if r.wrote == nil {
+		if r.wrote, err = r.facts.writers(ctx, q, r.id); err != nil {
+			return false, "", err
+		}
+	}
+	session := bySession(r.cfg, r.state)
+	if r.wrote[p.a.ID] && (!agent || !session) {
+		return false, "", nil
+	}
+	if !fallback {
+		return true, owedBy, nil
+	}
+	able, err := r.able.read(ctx, q, r.ws, r.now)
+	if err != nil {
+		return false, "", err
+	}
+	if r.other == nil {
+		other, err := r.facts.assignedBeyond(ctx, q, r.id, r.wrote, able)
+		if err != nil {
+			return false, "", err
+		}
+		r.other = &other
+	}
+	if *r.other {
+		return false, "", nil
+	}
+	if r.agent == nil {
+		byAgent := false
+		if session {
+			if byAgent, err = r.facts.agentWrote(ctx, q, r.wrote, able); err != nil {
+				return false, "", err
+			}
+		}
+		r.agent = &byAgent
+	}
+	owes, people := fallsTo(p.a, p.person, session, *r.agent, r.wrote, able)
+	if owes && people && !guardReviewAnyHuman.Off() {
+		owedBy = api.PartyAnyHuman
+	}
+	return owes, owedBy, nil
+}
+
+// reviewFacts are what the review rules read of a set of tickets of one
+// workspace: who wrote each, whom each is assigned to, and which of the
+// writers are agents. Each is read for the whole set at once, when first
+// needed.
+type reviewFacts struct {
+	ws       int64
+	ids      []string
+	cfg      map[string]*workflow.Config // each ticket's type's workflow
+	wrote    map[string]map[string]bool
+	assigned map[string][]assignedTo
+	agents   map[string]bool
+}
+
+// assignedTo is one assignee of a ticket: its id and kind.
+type assignedTo struct{ id, kind string }
+
+// add puts a ticket in the set, before anything of it is read.
+func (f *reviewFacts) add(id string, cfg *workflow.Config) {
+	if f.cfg == nil {
+		f.cfg = map[string]*workflow.Config{}
+	}
+	f.ids, f.cfg[id] = append(f.ids, id), cfg
+}
+
+func (f *reviewFacts) writers(ctx context.Context, q store.Queryer, id string) (map[string]bool, error) {
+	if f.wrote == nil {
+		var err error
+		if f.wrote, err = writersOf(ctx, q, f.ws, f.cfg, f.ids, math.MaxInt64); err != nil {
+			f.wrote = nil
+			return nil, err
+		}
+	}
+	return f.wrote[id], nil
 }
 
 // writers lists, by actor id, who wrote or held the ticket since its work
@@ -292,40 +390,47 @@ func writers(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Confi
 // writersUntil is writers counting only the claims taken, and the changes
 // made, at or before until.
 func writersUntil(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Config, ticketID string, until int64) (map[string]bool, error) {
-	began, err := workBegan(ctx, q, ws, cfg, ticketID)
+	wrote, err := writersOf(ctx, q, ws, map[string]*workflow.Config{ticketID: cfg}, []string{ticketID}, until)
+	return wrote[ticketID], err
+}
+
+// writersOf is writersUntil of each of workspace ws's tickets ids, by id,
+// each under its own type's workflow in cfgs.
+func writersOf(ctx context.Context, q store.Queryer, ws int64, cfgs map[string]*workflow.Config, ids []string, until int64) (map[string]map[string]bool, error) {
+	since, err := worksBegan(ctx, q, ws, cfgs, ids)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := q.QueryContext(ctx, `SELECT DISTINCT actor_id FROM claim WHERE workspace_id = ? AND ticket_id = ?
-		AND (ended_at IS NULL OR ended_at >= ?) AND taken_at <= ?`, ws, ticketID, began.at, until)
-	if err != nil {
-		return nil, err
-	}
-	out := map[string]bool{}
-	if began.actor != "" {
-		out[began.actor] = true
-	}
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			rows.Close()
-			return nil, err
+	out := make(map[string]map[string]bool, len(ids))
+	for _, id := range ids {
+		out[id] = map[string]bool{}
+		if by := since[id].actor; by != "" {
+			out[id][by] = true
 		}
-		out[id] = true
 	}
-	if err := rows.Close(); err != nil {
+	if err := store.EachIn(ctx, q, `SELECT ticket_id, actor_id, ended_at FROM claim WHERE workspace_id = ? AND taken_at <= ? AND ticket_id IN (?...)`,
+		[]any{ws, until}, ids, func(rows *sql.Rows) error {
+			var id, by string
+			var ended sql.NullInt64
+			if err := rows.Scan(&id, &by, &ended); err != nil {
+				return err
+			}
+			if !ended.Valid || ended.Int64 >= since[id].at {
+				out[id][by] = true
+			}
+			return nil
+		}); err != nil {
 		return nil, err
 	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	changes, err := SubstantiveChanges(ctx, q, ws, ticketID, began.at-1)
+	changes, err := substantiveChanges(ctx, q, ws, ids)
 	if err != nil {
 		return nil, err
 	}
-	for _, c := range changes {
-		if c.At <= until {
-			out[c.By] = true
+	for id, list := range changes {
+		for _, c := range list {
+			if c.At >= since[id].at && c.At <= until {
+				out[id][c.By] = true
+			}
 		}
 	}
 	return out, nil
@@ -430,20 +535,40 @@ func reviewingAgents(ctx context.Context, q store.Queryer, ws int64, now int64) 
 // agentWrote reports whether an agent wrote the ticket, of wrote, its
 // writers: at once when one of them is a reviewer, which is an agent, and
 // otherwise from their kinds.
-func agentWrote(ctx context.Context, q store.Queryer, wrote, reviewers map[string]bool) (bool, error) {
-	ids := make([]any, 0, len(wrote))
+func (f *reviewFacts) agentWrote(ctx context.Context, q store.Queryer, wrote, reviewers map[string]bool) (bool, error) {
 	for id := range wrote {
 		if reviewers[id] {
 			return true, nil
 		}
-		ids = append(ids, id)
 	}
-	if len(ids) == 0 {
-		return false, nil
+	if f.agents == nil {
+		// Every ticket's writers, once: wrote is one of f's.
+		agents, seen := map[string]bool{}, map[string]bool{}
+		var ids []string
+		for _, of := range f.wrote {
+			for id := range of {
+				if !seen[id] {
+					seen[id] = true
+					ids = append(ids, id)
+				}
+			}
+		}
+		if err := store.EachIn(ctx, q, `SELECT id FROM actor WHERE kind = 'agent' AND id IN (?...)`, nil, ids, func(rows *sql.Rows) error {
+			var id string
+			err := rows.Scan(&id)
+			agents[id] = true
+			return err
+		}); err != nil {
+			return false, err
+		}
+		f.agents = agents
 	}
-	var n int
-	err := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM actor WHERE kind = 'agent' AND id IN (`+placeholders(len(ids))+`)`, ids...).Scan(&n)
-	return n > 0, err
+	for id := range wrote {
+		if f.agents[id] {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // guardReviewAnyHuman is the fallback row's owed_by, any_human (R233).
@@ -466,28 +591,31 @@ func actsAsPerson(ctx context.Context, q store.Queryer, a *core.Actor, ws int64)
 	return err == nil && access != "viewer", err
 }
 
-// assignedBeyond reports whether the ticket has an assignee outside wrote:
+// assignedBeyond reports whether ticket id has an assignee outside wrote:
 // one asked to review it, in place of the fallback (fallsTo). An agent
 // assignee that can't submit a review, not among reviewers, is not asked
 // (BAT-151).
-func assignedBeyond(ctx context.Context, q store.Queryer, ws int64, ticketID string, wrote, reviewers map[string]bool) (bool, error) {
-	rows, err := q.QueryContext(ctx, `SELECT x.actor_id, p.kind FROM ticket_assignee x JOIN actor p ON p.id = x.actor_id
-		WHERE x.workspace_id = ? AND x.ticket_id = ?`, ws, ticketID)
-	if err != nil {
-		return false, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var id, kind string
-		if err := rows.Scan(&id, &kind); err != nil {
+func (f *reviewFacts) assignedBeyond(ctx context.Context, q store.Queryer, id string, wrote, reviewers map[string]bool) (bool, error) {
+	if f.assigned == nil {
+		assigned := map[string][]assignedTo{}
+		if err := store.EachIn(ctx, q, `SELECT x.ticket_id, x.actor_id, p.kind FROM ticket_assignee x JOIN actor p ON p.id = x.actor_id
+			WHERE x.workspace_id = ? AND x.ticket_id IN (?...)`, []any{f.ws}, f.ids, func(rows *sql.Rows) error {
+			var ticket string
+			var a assignedTo
+			err := rows.Scan(&ticket, &a.id, &a.kind)
+			assigned[ticket] = append(assigned[ticket], a)
+			return err
+		}); err != nil {
 			return false, err
 		}
-		if wrote[id] || kind == core.KindAgent && !reviewers[id] && !guardReviewAssigneeAble.Off() {
-			continue
-		}
-		return true, nil
+		f.assigned = assigned
 	}
-	return false, rows.Err()
+	for _, a := range f.assigned[id] {
+		if !wrote[a.id] && (a.kind != core.KindAgent || reviewers[a.id] || guardReviewAssigneeAble.Off()) {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // guardReviewRoleAble is BAT-159's guard.
@@ -498,28 +626,32 @@ var guardReviewRoleAble = guard.Declare("review_role_able",
 var guardReviewAssigneeAble = guard.Declare("review_assignee_able",
 	"Review is offered to an agent assignee that can't submit one (no live connection that holds write), and its row reaches no one else")
 
-// blocksLine is a review row's cost: the tickets whose open ticket waits
-// are on it, "blocks PA-18" or "blocks PA-18 and 2 more"; "" when none.
-func blocksLine(ctx context.Context, q store.Queryer, ws int64, key, ticketID string) (string, error) {
-	rows, err := q.QueryContext(ctx, `SELECT DISTINCT t.number FROM wait w JOIN ticket t ON t.workspace_id = w.workspace_id AND t.id = w.ticket_id
-		WHERE w.workspace_id = ? AND w.kind = 'ticket' AND w.state = 'open' AND w.target = ? ORDER BY t.number`, ws, ticketID)
-	if err != nil {
-		return "", err
+// blocksLines are review rows' costs, by ticket id: the tickets whose open
+// ticket waits are on each, "blocks PA-18" or "blocks PA-18 and 2 more";
+// one that blocks none is absent.
+func blocksLines(ctx context.Context, q store.Queryer, ws int64, key string, of []reviewOf) (map[string]string, error) {
+	ids := make([]string, len(of))
+	for i, r := range of {
+		ids[i] = r.id
 	}
-	defer rows.Close()
-	var numbers []int64
-	for rows.Next() {
+	numbers := map[string][]int64{}
+	if err := store.EachIn(ctx, q, `SELECT DISTINCT w.target, t.number FROM wait w JOIN ticket t ON t.workspace_id = w.workspace_id AND t.id = w.ticket_id
+		WHERE w.workspace_id = ? AND w.kind = 'ticket' AND w.state = 'open' AND w.target IN (?...)`, []any{ws}, ids, func(rows *sql.Rows) error {
+		var id string
 		var n int64
-		if err := rows.Scan(&n); err != nil {
-			return "", err
+		err := rows.Scan(&id, &n)
+		numbers[id] = append(numbers[id], n)
+		return err
+	}); err != nil {
+		return nil, err
+	}
+	out := map[string]string{}
+	for id, list := range numbers {
+		slices.Sort(list)
+		out[id] = fmt.Sprintf("blocks %s-%d", key, list[0])
+		if len(list) > 1 {
+			out[id] += fmt.Sprintf(" and %d more", len(list)-1)
 		}
-		numbers = append(numbers, n)
 	}
-	if err := rows.Err(); err != nil || len(numbers) == 0 {
-		return "", err
-	}
-	if len(numbers) == 1 {
-		return fmt.Sprintf("blocks %s-%d", key, numbers[0]), nil
-	}
-	return fmt.Sprintf("blocks %s-%d and %d more", key, numbers[0], len(numbers)-1), nil
+	return out, nil
 }

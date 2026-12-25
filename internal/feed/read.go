@@ -272,13 +272,13 @@ func (f *Feed) page(ctx context.Context, c *core.ReadCmd, q *query, after int64)
 			return problem.Validation("after", fmt.Sprintf("after is %d, beyond %s's latest sequence number, %d: send 0, or the previous page's next_after.",
 				after, c.WSKey, head))
 		}
-		var parties []string
+		var to addressees
 		if q.addressed {
-			if parties, err = audience(ctx, db, c.Actor, c.WS); err != nil {
+			if to, err = audience(ctx, db, c.Actor, c.WS); err != nil {
 				return err
 			}
 		}
-		text, args := q.sql(c.WS, after, head, parties)
+		text, args := q.sql(c.WS, after, head, actorID(c.Actor), to)
 		rs, err := db.QueryContext(ctx, text, args...)
 		if err != nil {
 			return err
@@ -354,9 +354,9 @@ func fitPage(out *api.EventReadOut) {
 
 // sql is the page's event query: the events of workspace ws after the
 // cursor and no later than head that the filters keep, one more than the
-// limit. parties are the caller's audience there, for addressed_to=me.
-func (q *query) sql(ws, after, head int64, parties []string) (string, []any) {
-	cond, cargs := q.where(ws, q.ticketID, parties)
+// limit. to is the audience there of the caller, self, for addressed_to=me.
+func (q *query) sql(ws, after, head int64, self string, to addressees) (string, []any) {
+	cond, cargs := q.where(ws, after, head, q.ticketID, self, to)
 	args := append([]any{ws, after, head}, cargs...)
 	args = append(args, int64(q.limit+1))
 	return eventColumns + ` FROM event WHERE workspace_id = ? AND seq > ? AND seq <= ?` + cond + " ORDER BY seq LIMIT ?", args
@@ -431,9 +431,9 @@ func (f *Feed) events(ctx context.Context, db store.Queryer, c *core.ReadCmd, q 
 	if err != nil {
 		return nil, err
 	}
-	var parties []string
+	var to addressees
 	if q.addressed {
-		if parties, err = audience(ctx, db, c.Actor, c.WS); err != nil {
+		if to, err = audience(ctx, db, c.Actor, c.WS); err != nil {
 			return nil, err
 		}
 	}
@@ -473,7 +473,7 @@ func (f *Feed) events(ctx context.Context, db store.Queryer, c *core.ReadCmd, q 
 			e.Actor = compact(e.Actor)
 		}
 		if q.addressed {
-			if e.Why, err = why(ctx, db, c.WS, c.Actor, parties, r); err != nil {
+			if e.Why, err = why(ctx, db, c.WS, c.Actor, to, r); err != nil {
 				return nil, err
 			}
 		}

@@ -275,16 +275,21 @@ func itoa(n int64) string {
 	return string(b)
 }
 
+// raiserOf addresses an event to the decision's raiser alone.
+func raiserOf(d *row) []string {
+	if d.RaisedBy == "" {
+		return nil
+	}
+	return []string{core.AudienceActor + d.RaisedBy}
+}
+
 // audienceOf addresses a decision's event (appendix A9; R93): to its
 // raiser, so the answers, overrides, supersessions and applied defaults of
 // what it asked reach it, and to whom it is addressed, delegated and
 // ratified by, each an actor, a role or any_human; the tickets it names
 // add their assignees through the ticket package.
 func audienceOf(c *core.Cmd, d *row) ([]string, error) {
-	var out []string
-	if d.RaisedBy != "" {
-		out = append(out, core.AudienceActor+d.RaisedBy)
-	}
+	out := raiserOf(d)
 	for _, party := range append(append(append([]string{}, d.to()...), d.DelegatedTo, d.RatifiedBy), d.weighsIn()...) {
 		switch {
 		case party == "":

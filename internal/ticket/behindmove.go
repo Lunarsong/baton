@@ -102,50 +102,36 @@ func BehindRows(ctx context.Context, q store.Queryer, a *core.Actor, workspaces 
 		if err != nil {
 			return nil, err
 		}
-		ids, err := BehindMine(ctx, q, ws, &sp.Config, a, now)
-		if err != nil || len(ids) == 0 {
-			if err != nil {
-				return nil, err
-			}
-			continue
-		}
-		flags, err := Behind(ctx, q, ws, &sp.Config, ids, now)
+		ids, flags, err := behindMine(ctx, q, ws, &sp.Config, a, now)
 		if err != nil {
 			return nil, err
 		}
+		var tickets map[string]numbered
+		if words {
+			if tickets, err = numbersOf(ctx, q, ws, ids); err != nil {
+				return nil, err
+			}
+		}
 		for _, id := range ids {
 			f := flags[id]
-			if f == nil {
-				continue
-			}
 			m := f.newestMark()
 			r := api.CheckRow{ID: fmt.Sprintf("e%d.%d", ws, m.Seq), At: m.At, Source: api.CheckBehind, Workspace: sp.Key}
 			if words {
-				var n int64
-				var typ, state string
-				if err := q.QueryRowContext(ctx, "SELECT number, type, state FROM ticket WHERE workspace_id = ? AND id = ?", ws, id).
-					Scan(&n, &typ, &state); err != nil {
-					return nil, err
-				}
+				t := tickets[id]
 				// working_unmoved names the agent that worked on it and the
 				// state, and handoff_unmoved the agent that handed it off,
 				// as Check's rows do (WorkedWords, HandoffWords).
 				what, ok := behindWords[f.Newest]
-				if f.Newest == api.BehindWorking || f.Newest == api.BehindHandoff {
-					var handle string
-					if err := q.QueryRowContext(ctx, "SELECT handle FROM actor WHERE id = ?", m.Actor).Scan(&handle); err != nil {
-						return nil, err
-					}
-					if f.Newest == api.BehindHandoff {
-						what = HandoffWords(handle)
-					} else {
-						what = WorkedWords(handle, sp.Config.StateLabel(state))
-					}
-				} else if !ok {
+				switch {
+				case f.Newest == api.BehindHandoff:
+					what = HandoffWords(f.By)
+				case f.Newest == api.BehindWorking:
+					what = WorkedWords(f.By, sp.Config.StateLabel(t.state))
+				case !ok:
 					what = "Not moved: " + f.Newest
 				}
-				r.Ticket, r.Code, r.What, r.Read = fmt.Sprintf("%s-%d", sp.Key, n), f.Newest, what, "ticket.get"
-				r.State, r.SpanS, r.Move = state, (now-m.At)/1000, NotMovedMove(&sp.Config, typ, state, f.Newest)
+				r.Ticket, r.Code, r.What, r.Read = fmt.Sprintf("%s-%d", sp.Key, t.number), f.Newest, what, "ticket.get"
+				r.State, r.SpanS, r.Move = t.state, (now-m.At)/1000, NotMovedMove(&sp.Config, t.typ, t.state, f.Newest)
 			}
 			out = append(out, r)
 		}

@@ -23,13 +23,14 @@ var whyWords = map[string]string{
 }
 
 // why says why an event addressed to the caller (me, whose audience
-// parties in the event's workspace are parties) concerns it, in a word or
+// in the event's workspace is to) concerns it, in a word or
 // a short phrase that baton wait prints: a question addressed to it or one
 // of its parties, an answer to its question, a mention of it, its
-// assignment to a ticket, an item passed to it or not picked up in time;
-// else what the event is about. It reads the
-// recorded payload, and an answer's question for its asker.
-func why(ctx context.Context, db store.Queryer, ws int64, me *core.Actor, parties []string, r row) (string, error) {
+// assignment to a ticket, a ticket that enters review and waits on it, an
+// item passed to it or not picked up in time; else what the event is
+// about. It reads the recorded payload, an answer's question for its
+// asker, and a moved ticket's assignees and claims.
+func why(ctx context.Context, db store.Queryer, ws int64, me *core.Actor, to addressees, r row) (string, error) {
 	if me == nil {
 		return "", nil
 	}
@@ -43,8 +44,11 @@ func why(ctx context.Context, db store.Queryer, ws int64, me *core.Actor, partie
 		if err := json.Unmarshal([]byte(r.payload), &p); err != nil {
 			return "", fmt.Errorf("event %d: payload: %w", r.seq, err)
 		}
-		if p.Type == api.EntryQuestion && p.Fields.Addressee != "" && (p.Fields.Addressee == me.Handle || slices.Contains(parties, p.Fields.Addressee)) {
+		if p.Type == api.EntryQuestion && p.Fields.Addressee != "" && (p.Fields.Addressee == me.Handle || slices.Contains(to.parties, p.Fields.Addressee)) {
 			return "a question to you", nil
+		}
+		if p.Type == api.EntryQuestion && p.Fields.Addressee == core.AudienceAnyHuman && to.questions {
+			return "a question to any person, which you may answer", nil
 		}
 		if p.Type == api.EntryAnswer && p.Fields.Target != "" {
 			var asker string
@@ -58,6 +62,38 @@ func why(ctx context.Context, db store.Queryer, ws int64, me *core.Actor, partie
 		}
 		if slices.Contains(p.Mentions, me.Handle) {
 			return "a mention", nil
+		}
+	case "entry.state_set":
+		// The caller's question, marked answered with an entry written
+		// before; or one asked of it, open again.
+		var p struct {
+			To string `json:"to"`
+		}
+		if err := json.Unmarshal([]byte(r.payload), &p); err != nil {
+			return "", fmt.Errorf("event %d: payload: %w", r.seq, err)
+		}
+		if p.To == api.EntryAnswered {
+			var asker string
+			err := db.QueryRowContext(ctx, "SELECT author_id FROM entry WHERE workspace_id = ? AND id = ?", ws, r.objectID).Scan(&asker)
+			if err != nil && !store.IsNoRows(err) {
+				return "", err
+			}
+			if asker == me.ID {
+				return "an answer", nil
+			}
+		}
+		if p.To == api.EntryOpen {
+			var asked string
+			err := db.QueryRowContext(ctx, "SELECT COALESCE(addressee, '') FROM entry WHERE workspace_id = ? AND id = ? AND type = 'question'", ws, r.objectID).Scan(&asked)
+			if err != nil && !store.IsNoRows(err) {
+				return "", err
+			}
+			if asked != "" && (asked == me.Handle || slices.Contains(to.parties, asked)) {
+				return "a question to you", nil
+			}
+			if asked == core.AudienceAnyHuman && to.questions {
+				return "a question to any person, which you may answer", nil
+			}
 		}
 	case "ticket.created", "ticket.updated":
 		type assignee struct {
@@ -80,6 +116,20 @@ func why(ctx context.Context, db store.Queryer, ws int64, me *core.Actor, partie
 		}
 		if mine(p.Assignees) || mine(p.Set.Assignees) && !mine(p.Was.Assignees) {
 			return "an assignment", nil
+		}
+	case "ticket.transitioned", "ticket.state_remapped":
+		// A move names its ticket's assignees, its holder, and those the
+		// review it asks for waits on (BAT-240): the caller is one of the
+		// last when it is neither of the others.
+		var own int
+		err := db.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM ticket_assignee WHERE workspace_id = ? AND ticket_id = ? AND actor_id = ?)
+			+ (SELECT COUNT(*) FROM claim WHERE workspace_id = ? AND ticket_id = ? AND actor_id = ? AND taken_at <= ? AND (ended_at IS NULL OR ended_at >= ?))`,
+			ws, r.objectID, me.ID, ws, r.objectID, me.ID, r.at, r.at).Scan(&own)
+		if err != nil {
+			return "", err
+		}
+		if own == 0 {
+			return "a review for you", nil
 		}
 	case "claim.expired":
 		// The caller's own claim lapsed with no renewal (BAT-247).

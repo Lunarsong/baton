@@ -3,6 +3,7 @@ package decision
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"fmt"
 	"slices"
 
@@ -126,4 +127,71 @@ func answerText(option, text string) string {
 		return option
 	}
 	return text
+}
+
+// News is what a decision's event says to its raiser (BAT-240): what the
+// event did, as needs.get's news names it, the option chosen and its
+// label or the answer's words, cut; the decision that superseded it or took
+// its place, and the kind it now has; and why it was withdrawn.
+type News struct {
+	Source, Option, Answer, By, Reason string
+	Truncated                          bool
+}
+
+// NewsOf reads the news in event typ's payload, on a decision whose
+// options are options, as stored. An event redacted since says only what
+// it did.
+func NewsOf(typ, payload, options string) News {
+	var pl struct {
+		Kind       string `json:"kind"`
+		Option     string `json:"option"`
+		Text       string `json:"text"`
+		DelegateTo string `json:"delegate_to"`
+		By         string `json:"by"`
+		Reason     string `json:"reason"`
+		To         string `json:"to"`
+		Successor  string `json:"reclassified_to"`
+	}
+	_ = json.Unmarshal([]byte(payload), &pl)
+	switch typ {
+	case EventWithdrawn:
+		return News{Source: api.NewsWithdrawn, Reason: pl.Reason}
+	case EventReclassified:
+		return News{Source: api.NewsReclassified, Answer: pl.To, By: pl.Successor}
+	case EventDefaulted:
+		return newsAnswer("default_applied", pl.Option, pl.Text, options)
+	case EventMoot:
+		return News{Source: "moot"}
+	case EventStood:
+		return News{Source: "stood"}
+	case EventSuperseded:
+		return News{Source: "superseded", By: pl.By}
+	}
+	switch pl.Kind {
+	case api.AnswerDelegate:
+		return News{Source: api.NewsDelegated, Answer: pl.DelegateTo}
+	case api.AnswerRatify:
+		return News{Source: api.NewsRatified}
+	case api.AnswerOverride:
+		// The answer it gives is the news; the decision.overridden recorded
+		// after it names only the answers it replaced.
+		return newsAnswer("overridden", pl.Option, pl.Text, options)
+	}
+	return newsAnswer(api.NewsAnswered, pl.Option, pl.Text, options)
+}
+
+func newsAnswer(source, option, text, options string) News {
+	n := News{Source: source, Option: option}
+	if option != "" {
+		text = ""
+		var opts []api.DecisionOption
+		_ = json.Unmarshal([]byte(options), &opts)
+		for _, o := range opts {
+			if o.Key == option {
+				text = o.Label
+			}
+		}
+	}
+	n.Answer, n.Truncated = core.CutText(text, checkAnswerCut)
+	return n
 }

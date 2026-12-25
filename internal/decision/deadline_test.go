@@ -253,6 +253,16 @@ func TestRatificationStands(t *testing.T) {
 		if ev := w.lastEvent("ratification.stood"); ev["key"] != key {
 			t.Fatalf("ratification.stood: %v", ev)
 		}
+		// It is addressed to the decision's raiser, and to no one else.
+		var to string
+		if err := w.Store().R.QueryRowContext(context.Background(), `SELECT COALESCE(MIN(a.party), '') || ' ' || COUNT(a.party) || ' ' || MIN(d.raised_by) FROM decision d
+			JOIN event e ON e.workspace_id = d.workspace_id AND e.object_id = d.id AND e.type = 'ratification.stood'
+			LEFT JOIN event_audience a ON a.workspace_id = e.workspace_id AND a.seq = e.seq`).Scan(&to); err != nil {
+			t.Fatal(err)
+		}
+		if f := strings.Split(to, " "); len(f) != 3 || f[1] != "1" || f[0] != "actor:"+f[2] {
+			t.Errorf("ratification.stood's audience, its rows and the raiser: %q; want the raiser alone", to)
+		}
 		if q := queue(); len(q) != 0 {
 			t.Fatalf("lead's queue after it stood: %+v", q)
 		}

@@ -362,13 +362,13 @@ func (f *Feed) listPage(ctx context.Context, c *core.ReadCmd, q *listQuery) (*ap
 				return err
 			}
 			heads[s] = head
-			var parties []string
+			var to addressees
 			if q.addressed {
-				if parties, err = audience(ctx, db, c.Actor, s.id); err != nil {
+				if to, err = audience(ctx, db, c.Actor, s.id); err != nil {
 					return err
 				}
 			}
-			cond, cargs := q.where(s.id, "", parties)
+			cond, cargs := q.where(s.id, s.after, head, "", actorID(c.Actor), to)
 			args := append([]any{s.id, s.after, head}, cargs...)
 			args = append(args, int64(q.limit+1))
 			rs, err := db.QueryContext(ctx, eventColumns+" FROM event WHERE workspace_id = ? AND seq > ? AND seq <= ?"+cond+" ORDER BY seq LIMIT ?", args...)

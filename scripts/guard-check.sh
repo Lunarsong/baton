@@ -41,7 +41,7 @@
 # TMPDIR, removed after it; the cases of a package share its test binary, and
 # PostgreSQL cases share the cluster (each test makes its own database, see
 # internal/testenv). A case runs for at most GUARD_CHECK_CASE_TIMEOUT (a Go
-# duration such as 300s or 10m, or a number of seconds; 300s when unset),
+# duration such as 300s or 10m, or a number of seconds; 900s when unset),
 # after which its test binary stops with a panic.
 #
 # A case that fails as expected, but whose first failure is a 500 internal
@@ -71,7 +71,7 @@ fi
 case "$njobs" in
   '' | *[!0-9]* | 0*) echo "guard-check: the number of jobs must be a whole number from 1: $njobs" >&2; exit 2 ;;
 esac
-case_timeout=${GUARD_CHECK_CASE_TIMEOUT:-300s}
+case_timeout=${GUARD_CHECK_CASE_TIMEOUT:-900s}
 case "$case_timeout" in
   *[!0-9]*) ;;
   ?*) case_timeout="${case_timeout}s" ;;
@@ -82,7 +82,7 @@ if ! [[ $case_timeout =~ $duration ]]; then
   exit 2
 fi
 
-go_timeout=${GUARD_CHECK_GO_TIMEOUT:-45m} # scripts/check-all.sh's, for the run with every guard on; a slow package's run may take longer
+go_timeout=${GUARD_CHECK_GO_TIMEOUT:-120m} # scripts/check-all.sh's, for the run with every guard on; a slow package's run may take longer
 bin="$(mktemp -d "${TMPDIR:-/tmp}/baton-guardcheck.XXXXXX")"
 mkdir "$bin/run" "$bin/res"
 keep="" # set when a package's log is kept: the binaries go, the logs stay

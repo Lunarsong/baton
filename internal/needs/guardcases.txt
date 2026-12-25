@@ -252,3 +252,20 @@ fail postgres finished_dismissed ./internal/ticket TestFinishedDismiss
 # person alone and changes nothing on the ticket.
 fail sqlite said_done_dismissed ./internal/needs TestSaidDoneDismiss
 fail postgres said_done_dismissed ./internal/needs TestSaidDoneDismiss
+
+# News (BAT-240): only the caller's own things; no place is passed without
+# its rows, and none is dropped or restarted without a word; a claim about to
+# lapse is told.
+fail sqlite needs_news_own ./internal/needs TestNewsPages
+fail postgres needs_news_own ./internal/needs TestNewsPages
+fail sqlite needs_news_place ./internal/needs TestNewsPages
+fail postgres needs_news_place ./internal/needs TestNewsPages
+fail sqlite needs_news_restart ./internal/needs TestNewsPlaces
+fail postgres needs_news_restart ./internal/needs TestNewsPlaces
+fail sqlite needs_news_left_out ./internal/needs TestNewsPlaces
+fail postgres needs_news_left_out ./internal/needs TestNewsPlaces
+fail sqlite needs_claim_lapsing ./internal/needs TestClaimNews
+fail postgres needs_claim_lapsing ./internal/needs TestClaimNews
+# Marking a question answered with an entry already written tells its asker.
+fail sqlite marked_answered_audience ./internal/needs TestNewsOfAQuestionMarkedAnswered
+fail postgres marked_answered_audience ./internal/needs TestNewsOfAQuestionMarkedAnswered
