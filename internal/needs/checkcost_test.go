@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -72,6 +73,10 @@ func TestCheckReadsWhatItShows(t *testing.T) {
 					continue
 				}
 				n++
+				// No row of these is of a finished ticket, and most tickets are finished.
+				if slices.Contains(pr.args[i], any("done")) {
+					t.Errorf("the read of %s reads the finished tickets too:\n%s\n%v", name, s, pr.args[i])
+				}
 				plan := strings.Join(queryPlan(t, w.Store().R, engine, s, pr.args[i]), "\n")
 				if engine != store.SQLite {
 					t.Logf("%s: %s, plan of\n%s\n%s", engine, name, s, plan)
