@@ -4,6 +4,7 @@
 // short that the head scrolls away instead.
 import type { Page } from '@playwright/test'
 import { agentOn, humanOn } from './support/api'
+import { newArc, shape } from './support/arcs'
 import { raise } from './support/decision'
 import { expect, test } from './support/fixtures'
 import { goalTicket } from './support/needs'
@@ -91,3 +92,34 @@ for (const [w, h] of [[390, 844], [320, 568]] as const)
     expect([...seen]).toEqual(expect.arrayContaining(['needs-row-link', 'needs-quiet-show', 'needs-asked']))
     expect(bad).toEqual([])
   })
+
+// An arc's approval has its buttons pinned at the foot: between them and the
+// app bar there is just room for a control (320 × 230).
+test('@desktop Tab, either way, lands clear of the app bar over an arc’s pinned approval', async ({ leadPage: page, lead }) => {
+  const planner = await agentOn(lead.web, 'PA', 'plan-1', 'box-p', 'coordinator', ['read', 'write', 'arcs_propose'])
+  const arc = await newArc(lead.web, 'Gift wrap at checkout')
+  await shape(lead.web, planner, arc, ['A wrap option on the payment step'])
+  await page.setViewportSize({ width: 320, height: 230 })
+  await page.goto(`/t/${arc}`)
+  await expect(page.getByTestId('arc-approve')).toBeVisible()
+  const bad: string[] = []
+  let fits = 0
+  for (const key of ['Tab', 'Shift+Tab'])
+    for (let i = 0; i < 40; i++) {
+      await page.keyboard.press(key)
+      const at = await page.evaluate(async () => {
+        await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())))
+        const e = document.activeElement as HTMLElement
+        const bar = document.querySelector('[data-sticky-bar]')!
+        const top = document.querySelector('header')!.getBoundingClientRect().bottom
+        const r = e.getBoundingClientRect()
+        if (!e.closest('main') || bar.contains(e) || r.height > bar.getBoundingClientRect().top - top) return
+        return { name: e.dataset.testid ?? e.tagName, under: Math.round(top - r.top) }
+      })
+      if (!at) continue
+      fits++
+      if (at.under > 0) bad.push(`${key}: ${at.name} by ${at.under}`)
+    }
+  expect(fits).toBeGreaterThan(20)
+  expect(bad).toEqual([])
+})
