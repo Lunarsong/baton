@@ -577,7 +577,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read the events of several of the caller's workspaces in one long-poll, filtered, waiting up to 600 s for one; it is one of a credential's 4 open long-polls */
+        /** Read the events of several of the caller's workspaces, filtered: in one long-poll, one of a credential's 4 open, waiting up to 600 s for one, or with wait=0 at once */
         get: operations["event.list"];
         put?: never;
         post?: never;
