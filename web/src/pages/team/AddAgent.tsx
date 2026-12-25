@@ -612,7 +612,7 @@ function JoinPart({
                   name={`host-${handle}`}
                   value={join.host}
                   onChange={(e) => set({ host: e.target.value })}
-                  hint={`Its code is shown once after Add; ${c ? c.host_label : 'its host'} runs baton enroll --code with it.`}
+                  hint={`Its code is shown once after Add; ${c ? c.host_label : 'its host'} runs baton enroll --code with it. You are its responsible human.`}
                   error={errors?.host || undefined}
                   autoCapitalize="none"
                   spellCheck={false}

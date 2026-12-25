@@ -291,7 +291,24 @@ describe('Add connection', () => {
     const { host, onClose, onAdded, release } = await enrolling('rev-7', 'POST /v1/agents/{handle}/connections')
     await press(host, 'Cancel')
     await release()
-    expect([onAdded.mock.calls.length, onClose.mock.calls.length]).toEqual([1, 0])
+    expect([onAdded.mock.calls.length, onClose.mock.calls.length, left(host)]).toEqual([1, 0, undefined])
+  })
+  it('does not close a dialog opened since, when the answer to a request on its way comes after this one has gone', async () => {
+    const { host, onClose, release } = await enrolling('rev-14', 'POST /v1/agents')
+    refuse = () => new ApiError({ status: 403, code: 'access_required', detail: 'Not here.', fix: '' } as ApiError['problem'])
+    await press(host, 'Cancel')
+    act(() => cleanup.pop()!())
+    await release()
+    expect([paths(), onClose.mock.calls.length]).toEqual([['/v1/agents'], 0])
+  })
+  it('can be tried again, under the same key, after a Cancel whose request got no answer', async () => {
+    const { host, onAdded, release } = await enrolling('rev-15', 'POST /v1/agents')
+    refuse = unanswered
+    await press(host, 'Cancel')
+    await release()
+    await press(host, 'Add connection')
+    const asked = sent.map((s) => [s.path, (s.body as { idempotency_key?: string }).idempotency_key])
+    expect([asked[1], paths().slice(2), onAdded.mock.calls.length]).toEqual([asked[0], joins, 1])
   })
   it('stays, saying so, when nobody can tell whether the request on its way at Cancel was stored', async () => {
     const { host, onClose, release } = await enrolling('rev-8', 'POST /v1/agents')
@@ -349,11 +366,16 @@ describe('Add connection', () => {
     const host = await mount(<AddConnectionDialog ws="PA" agent="impl-1" title="Enrol an agent" onClose={() => {}} onAdded={() => {}} />)
     expect(host.querySelector<HTMLSelectElement>('select[name="agent"]')!.selectedOptions[0].textContent).toBe('impl-1 (not in PA now)')
   })
-  it('keeps Another agent, and its handle, when the workspace changes', async () => {
+  it('keeps Another agent, and its handle, when the workspace changes, and takes back the asking for its powers', async () => {
     const host = await mount(<AddConnectionDialog choices={[{ key: 'PA', name: 'Project A' }, { key: 'PC', name: 'Project C' }]} newHandle="rev-13" title="Enrol an agent" onClose={() => {}} onAdded={() => {}} />)
+    await fill(host, 'agent_role', 'reviewer')
+    await label(host)
+    await click(host, 'decide')
+    await press(host, 'Add connection')
+    expect(act1(host).textContent).toBe('Give these permissions')
     await choose(host, 'workspace', 'PC')
     await settle()
-    expect([blocked(host), host.querySelector<HTMLInputElement>('input[name="agent_handle"]')?.value]).toEqual([false, 'rev-13'])
+    expect([blocked(host), host.querySelector<HTMLInputElement>('input[name="agent_handle"]')?.value, act1(host).textContent]).toEqual([false, 'rev-13', 'Add connection'])
   })
 })
 
@@ -461,8 +483,9 @@ describe('New grant, for a coordinator to add agents', () => {
 describe('Add to a workspace', () => {
   const dialog = (agent: string) => mount(<AddAgentDialog ws="PA" agent={agent} onClose={() => {}} onDone={() => {}} />)
 
-  it('starts a new connection with attach ticked, for an agent with none to extend', async () => {
-    expect(ticked(await dialog('impl-9'))).toEqual(['read', 'write', 'attach'])
+  it('starts a new connection with attach ticked, for an agent with none to extend, and says who answers for it', async () => {
+    const host = await dialog('impl-9')
+    expect([ticked(host), host.textContent]).toEqual([['read', 'write', 'attach'], expect.stringContaining('You are its responsible human.')])
   })
   it('starts from what the connection it has holds, so that connection keeps exactly that', async () => {
     connections = [{ id: 'c_1', agent: 'impl-8', host_label: 'box-a', workspaces: ['PB'], scopes: ['read', 'write'], responsible: 'lead', live_sessions: 0, version: 1, enrolled_at: 1 }]
@@ -590,10 +613,15 @@ describe('Add to a workspace', () => {
   it('stays on the workspace an unanswered Add may have reached, and tries it again under the same key', async () => {
     connections = [inPB]
     const host = await mount(<AddAgentDialog choices={two} agent="impl-5" onClose={() => {}} onDone={() => {}} />)
+    // Refused, so nothing was added: another workspace may be chosen.
+    refuse = () => new ApiError({ status: 403, code: 'access_required', detail: 'Not here.', fix: '' } as ApiError['problem'])
+    await press(host, 'Add to Project A')
+    expect(host.querySelector<HTMLSelectElement>('select[name="workspace"]')!.disabled).toBe(false)
+    sent.length = 0
     refuse = unanswered
     await press(host, 'Add to Project A')
     await joins('PA')
-    expect([act1(host).textContent, host.textContent]).toEqual(['Add to Project A', expect.stringContaining('Part of this may be added here already')])
+    expect([act1(host).textContent, why(host), host.textContent]).toEqual(['Add to Project A', '', expect.stringContaining('Part of this may be added here already')])
     await press(host, 'Add to Project A')
     const asked = sent.map((s) => [s.body.workspace, (s.body as { idempotency_key?: string }).idempotency_key])
     expect([asked.length, asked[1]]).toEqual([2, asked[0]])
