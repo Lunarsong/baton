@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -177,5 +178,51 @@ func TestHookShowsNotices(t *testing.T) {
 	minuteOn()
 	if got, want := hook("PostToolUse", "{}"), "Baton tells you:\n"+notMoved+"\n"; got != want {
 		t.Errorf("an hour on the hook shows %q; want %q", got, want)
+	}
+}
+
+// TestHookNoticesAtStop: a notice a subagent's tool call heard keeps the
+// main conversation from stopping, once, and is kept for the session that
+// heard it, in a file only its owner reads. Baton's inbox failing blocks no
+// stop on its own.
+func TestHookNoticesAtStop(t *testing.T) {
+	f := newFake(t)
+	cfg := enrolledConfig(t, f.URL)
+	mustRun(t, "--config-dir", cfg, "--session", "impl", "session", "start", "--role", "PA=implementer")
+	f.answer = func(w http.ResponseWriter, r seen) {
+		withNotices(w, api.TicketListOut{}, lostClaim, "+2")
+	}
+	hook := func(session, event, stdin string) result {
+		t.Helper()
+		args := []string{"--config-dir", cfg, "inbox", "read", "--hook", event, "--reader", "claude-code", "--stop-without-waiter"}
+		if session != "" {
+			args = append(args, "--session", session)
+		}
+		return runIn(t, strings.NewReader(stdin), args...)
+	}
+	if r := hook("impl", "PostToolUse", `{"agent_id":"sub-1"}`); r.stdout != "" {
+		t.Fatalf("a subagent's hook shows %q", r.stdout)
+	}
+	fi, err := os.Stat(filepath.Join(cfg, "inbox", "impl.notices"))
+	if err != nil || runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600 {
+		t.Fatalf("the kept notices: %v, %v; want a file of mode 0600", fi, err)
+	}
+	const armed = `{"background_tasks":[{"command":"baton inbox follow"}]}`
+	if r := hook("", "Stop", armed); r.stdout != "" {
+		t.Errorf("another session's stop shows %q", r.stdout)
+	}
+	if r := hook("impl", "Stop", `{"stop_hook_active":true}`); r.stdout != "" {
+		t.Errorf("a stop already continuing shows %q", r.stdout)
+	}
+	want := `{"decision":"block","reason":"Baton tells you:\n` + lostClaim + `\n2 more had no room in the reply: read what waits on you with baton needs.\n"}` + "\n"
+	if r := hook("impl", "Stop", armed); r.stdout != want {
+		t.Errorf("the stop prints %q; want %q", r.stdout, want)
+	}
+	if r := hook("impl", "Stop", armed); r.stdout != "" {
+		t.Errorf("the next stop prints %q; want nothing", r.stdout)
+	}
+	writePrivate(t, filepath.Join(cfg, "inbox", "impl.claude-code.offset"), "not a number")
+	if r := hook("impl", "Stop", `{"background_tasks":[]}`); r.stdout != "" || r.stderr == "" {
+		t.Errorf("a stop whose inbox cannot be read prints %q, %q; want its reason on standard error alone", r.stdout, r.stderr)
 	}
 }

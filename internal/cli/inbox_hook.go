@@ -234,6 +234,9 @@ func runHook(in io.Reader, out, errw io.Writer, g *Globals, reader, event string
 	}
 	if err != nil {
 		report(err)
+		if len(told) == 0 {
+			return
+		}
 	}
 	shown, size := fresh, 0
 	for i, l := range fresh {
