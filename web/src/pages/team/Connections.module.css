@@ -59,15 +59,18 @@
   min-width: 0;
 }
 
-/* As wide open as shut, so the list beside it does not move. */
 .connection > .details {
   grid-row: 1;
   grid-column: 3;
-  min-width: 96px;
 }
 
-/* Beside the list the quiet line is two: when, and which. */
+/* Beside the list the quiet line is two, when and which, and Details is as
+   wide shut as open, so the list does not move. */
 @media (min-width: 1200px) {
+  .connection > .details {
+    min-width: 96px;
+  }
+
   .between {
     display: none;
   }
