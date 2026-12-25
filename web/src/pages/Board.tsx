@@ -118,6 +118,26 @@ function cardLink(key: string): HTMLElement | null {
   return document.querySelector<HTMLElement>(`[data-card-link="${CSS.escape(key)}"]`)
 }
 
+/** The cards drawn in a card's column, or its lane's cell of it (the focused one's, when it is in several): those after it, then those before it, the nearest first. */
+function cardsBeside(key: string): string[] {
+  const own = document.activeElement?.closest<HTMLElement>(`[data-key="${CSS.escape(key)}"]`) ?? cardLink(key)
+  const column = own?.closest('[data-testid="column"]')
+  const keys = [...(column?.querySelectorAll<HTMLElement>('[data-card-link]') ?? [])].map((l) => l.dataset.cardLink!)
+  const at = keys.indexOf(key)
+  return at < 0 ? [] : [...keys.slice(at + 1), ...keys.slice(0, at).reverse()]
+}
+
+/**
+ * Focuses what stands in for a card that moved where no card is drawn, a
+ * column whose cards are hidden or a phone's other state: the next card of
+ * the column it left, else what says it is there.
+ */
+function focusBeside(beside: string[], to: string): void {
+  const next = beside.find((k) => cardLink(k))
+  if (next) focusCard(next)
+  else document.querySelector<HTMLElement>(`[data-testid="column"][data-state="${CSS.escape(to)}"] [data-testid="column-hidden"] button, [role=tab][aria-selected=true]`)?.focus()
+}
+
 /**
  * Whether nothing holds focus, as after a dialog that closed: the page's
  * body or its main region, or a control no longer on the page. With a
@@ -173,6 +193,8 @@ export function BoardPage() {
   // The card a move just placed, and the column it went to: focus follows
   // it in the commit that draws it there (BAT-23).
   const focusAfterMove = useRef<{ key: string; to: string } | undefined>(undefined)
+  // The card last focused, or whose Move button was pressed, and the cards beside it, for a move to where no card is drawn (BAT-270).
+  const beside = useRef<{ key: string; keys: string[] } | undefined>(undefined)
   const latest = useRef<Board | undefined>(undefined)
   const draggingRef = useRef(false)
   const deferred = useRef(false)
@@ -422,12 +444,17 @@ export function BoardPage() {
   const onMoveButton = useCallback(
     (key: string) => {
       const t = subject(key)
-      if (t) moveRef.current.pick(t)
+      if (!t) return
+      beside.current = { key, keys: cardsBeside(key) }
+      moveRef.current.pick(t)
     },
     [subject],
   )
 
-  const onFocusCard = useCallback((key: string) => setSel(key), [])
+  const onFocusCard = useCallback((key: string) => {
+    beside.current = { key, keys: cardsBeside(key) }
+    setSel(key)
+  }, [])
 
   // A card opens its ticket in place: a history entry of its own, so Back
   // closes it with the board as it was (the owner's report F2).
@@ -621,7 +648,9 @@ export function BoardPage() {
     const want = focusAfterMove.current
     if (!want || !shown || columnOf(shown, want.key) !== want.to) return
     focusAfterMove.current = undefined
-    if (focusIsLost(want.key)) focusCard(want.key)
+    if (!focusIsLost(want.key)) return
+    if (cardLink(want.key)) focusCard(want.key)
+    else if (beside.current?.key === want.key) focusBeside(beside.current.keys, want.to)
   }, [shown])
 
   // The first card takes keyboard focus once every column is shown: the

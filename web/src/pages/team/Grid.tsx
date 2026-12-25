@@ -13,7 +13,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { api, call } from '../../api/client'
 import { Check, Info, Warning } from '../../icons'
 import type { ConnectionRow } from '../../api/types'
-import { PermissionConfirm } from '../../components/PermissionConfirm'
+import { GiveButton, PermissionConfirm } from '../../components/PermissionConfirm'
 import { ProblemNotice } from '../../components/ProblemNotice'
 import { SCOPE_ORDER, SCOPE_WORDS } from '../../lib/approvals'
 import { cx } from '../../lib/cx'
@@ -582,9 +582,9 @@ export function Grid({ rows: all, viewer, workspaces, give, onGiven, read, onSav
           footer={
             <>
               <Button onClick={() => setReviewing(false)}>Back</Button>
-              <Button variant="primary" busy={save.busy} disabled={sending.length === 0} onClick={() => void save.run()} data-testid="grid-save-now">
+              <GiveButton busy={save.busy} disabled={sending.length === 0} onClick={() => void save.run()} data-testid="grid-save-now">
                 Change {plural(sending.length, 'connection')}
-              </Button>
+              </GiveButton>
             </>
           }
         >

@@ -64553,12 +64553,12 @@
             }
           },
           {
-            "description": "Only these states; repeatable",
+            "description": "Only these states, by their names in the workflow; repeatable. One the workspace does not have is refused",
             "explode": true,
             "in": "query",
             "name": "state",
             "schema": {
-              "description": "Only these states; repeatable",
+              "description": "Only these states, by their names in the workflow; repeatable. One the workspace does not have is refused",
               "items": {
                 "maxLength": 40,
                 "type": "string"

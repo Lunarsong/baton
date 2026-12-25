@@ -135,7 +135,7 @@ const unmerged: CheckRow = { ...merged, id: 'e1.41', code: 'unmerged', what: 'im
 const fixed: CheckRow = { id: 'e1.43', at: 1000, source: 'fixed_by', workspace: 'PA', ticket: 'PA-12', target: 'PA-7', object: 'l_01', what: 'PA-7 is done and may have fixed PA-12', read: 'ticket.get' }
 const distinct: CheckRow = { id: 'e1.42', at: 1000, source: 'not_duplicate', workspace: 'PA', ticket: 'PA-12', object: 'PA-15', actor: 'impl-2', what: 'Another endpoint: the export, not the import', read: 'ticket.get' }
 
-function mount(r: CheckRow) {
+function mount(r: CheckRow, onChanged?: (said?: string) => void) {
   const host = document.createElement('div')
   document.body.append(host)
   const root = createRoot(host)
@@ -144,7 +144,7 @@ function mount(r: CheckRow) {
       <MemoryRouter>
         <ToastProvider>
           <ul>
-            <CheckRowView r={r} now={now} />
+            <CheckRowView r={r} now={now} onChanged={onChanged} />
           </ul>
         </ToastProvider>
       </MemoryRouter>,
@@ -290,8 +290,9 @@ describe('a fixed_by Check row', () => {
     expect(byId('needs-fixed-not')!.textContent).toBe('Not fixed')
   })
 
-  it('Not fixed removes the fixed-by link: the row’s ticket and object, at version 1, with no read', async () => {
-    mount(fixed)
+  it('Not fixed removes the fixed-by link: the row’s ticket and object, at version 1, with no read; the toast alone says so', async () => {
+    const changed = vi.fn()
+    mount(fixed, changed)
     act(() => byId('needs-fixed-not')!.click())
     await flush()
     expect(get).not.toHaveBeenCalledWith('/v1/tickets/{key}', expect.anything())
@@ -302,6 +303,7 @@ describe('a fixed_by Check row', () => {
     expect(opts.body).toMatchObject({ expected_version: 1 })
     expect(typeof opts.body.idempotency_key).toBe('string')
     expect(document.body.textContent).toContain('PA-12 is not linked as fixed by PA-7 now.')
+    expect(changed.mock.calls).toEqual([[]])
   })
 
   it('Not fixed says so in a note with Undo, which adds the fixed-by link back with its reason', async () => {

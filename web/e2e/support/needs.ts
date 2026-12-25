@@ -14,7 +14,7 @@ import { reviewByOther } from './workflow'
 type Client = WebClient | BearerClient
 
 /** A ticket's version now. */
-async function version(c: Client, t: string): Promise<number> {
+export async function version(c: Client, t: string): Promise<number> {
   return want(await c.call('GET', `/v1/tickets/${t}`), 200, 'ticket.get').ticket.version
 }
 

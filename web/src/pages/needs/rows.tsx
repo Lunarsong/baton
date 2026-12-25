@@ -1058,10 +1058,10 @@ function FixedByActions({ r, onChanged }: { r: CheckRow; onChanged?: (said?: str
     setError(undefined)
     try {
       await call(() => api.POST('/v1/tickets/{key}/links/{id}/remove', { params: { path: { key: fixed, id: r.object ?? '' } }, body: { expected_version: 1, idempotency_key: newKey() } }))
-      const said = `${fixed} is not linked as fixed by ${fixer} now.`
-      toast(<UndoToast onUndo={relink}>{said}</UndoToast>, 'success')
+      // The toast says it to a screen reader too.
+      toast(<UndoToast onUndo={relink}>{`${fixed} is not linked as fixed by ${fixer} now.`}</UndoToast>, 'success')
       invalidate(needsKeys.all)
-      onChanged?.(said)
+      onChanged?.()
     } catch (e) {
       setError(e)
     } finally {
@@ -1149,10 +1149,9 @@ function SaidDoneActions({ r, onChanged }: { r: CheckRow; onChanged?: (said?: st
     setError(undefined)
     try {
       await call(() => api.POST('/v1/said-done/dismiss', { body: { id: r.id } }))
-      const said = `Not done: ${key} stays where it is, and the row leaves your Check.`
-      toast(said, 'success')
+      toast(`Not done: ${key} stays where it is, and the row leaves your Check.`, 'success')
       invalidate(needsKeys.all)
-      onChanged?.(said)
+      onChanged?.()
     } catch (e) {
       setError(e)
     } finally {

@@ -7,6 +7,7 @@ import (
 	"image"
 	"image/png"
 	"net/http"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -149,6 +150,94 @@ func TestSlowPreviewIsTriedAgain(t *testing.T) {
 		}
 		if n := draws; w.blobJobs(t) != nil || draws != n {
 			t.Errorf("a picture given up on was drawn again")
+		}
+	})
+}
+
+// TestPreviewTurns (BAT-274; guards thumb_turns and thumb_round): many slow
+// pictures of one account hold nobody else's preview, nor that account's own
+// new one, though they came first and a round takes 32; and a round that has
+// run its time leaves the rest as they were for the next.
+func TestPreviewTurns(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
+		w := newWorld(t, eng)
+		pa7 := w.ticket()
+		var mu sync.Mutex
+		var widths []int // as drawn
+		wait := time.Duration(0)
+		t.Cleanup(attach.SetDrawsOf(func(width int) error {
+			mu.Lock()
+			widths = append(widths, width)
+			mu.Unlock()
+			time.Sleep(wait)
+			return thumb.ErrSlow
+		}))
+		round := func() []int {
+			t.Helper()
+			widths = nil
+			if err := w.blobJobs(t); !errors.Is(err, thumb.ErrSlow) {
+				t.Fatalf("a round of slow pictures: %v", err)
+			}
+			return widths
+		}
+		for i := range 40 {
+			w.uploaded(w.impl, pa7, "slow.png", pngBytes(t, 100+i, 30))
+		}
+		w.Advance(time.Second)
+		w.uploaded(w.lead, pa7, "theirs.png", pngBytes(t, 300, 30))
+		if got := round(); len(got) != 32 || !slices.Contains(got, 300) {
+			t.Errorf("40 pictures of impl's, then one of lead's: the first round draws %v; want 32 with lead's 300", got)
+		}
+
+		w.Advance(time.Hour)
+		w.uploaded(w.impl, pa7, "new.png", pngBytes(t, 400, 30))
+		if got := round(); len(got) != 32 || !slices.Contains(got, 400) {
+			t.Errorf("32 retries due, then a new picture of the same account: the round draws %v; want 32 with the new 400", got)
+		}
+
+		w.Advance(2 * time.Hour)
+		t.Cleanup(attach.SetRoundTime(50 * time.Millisecond))
+		wait = 40 * time.Millisecond
+		before := w.count("SELECT SUM(attempts) FROM blob_job")
+		if got := round(); len(got) == 0 || len(got) == 32 {
+			t.Errorf("a round of 50 ms with pictures of 40 ms each draws %d; want some of the 32 and not all", len(got))
+		} else if n := w.count("SELECT SUM(attempts) FROM blob_job") - before; n != len(got) || w.count("SELECT COUNT(*) FROM blob_job WHERE state <> 'pending'") != 0 {
+			t.Errorf("a round that drew %d counts %d tries; want the rest waiting as they were", len(got), n)
+		}
+	})
+}
+
+// TestPreviewTurnsInAShortRound (guard thumb_first_turns): four accounts with
+// slow pictures waiting take every slot past the round's time, and a fifth
+// that came after them has its turn in that round all the same.
+func TestPreviewTurnsInAShortRound(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
+		w := newWorld(t, eng)
+		pa7 := w.ticket()
+		var mu sync.Mutex
+		var widths []int // as drawn
+		t.Cleanup(attach.SetDrawsOf(func(width int) error {
+			mu.Lock()
+			widths = append(widths, width)
+			mu.Unlock()
+			time.Sleep(60 * time.Millisecond)
+			return thumb.ErrSlow
+		}))
+		t.Cleanup(attach.SetRoundTime(20 * time.Millisecond))
+		busy := []*apitest.Client{w.lead, w.impl, w.Agent("impl-3", "box-c", "implementer", apitest.WithScopes("read", "write", "attach")),
+			w.Agent("impl-4", "box-d", "implementer", apitest.WithScopes("read", "write", "attach"))}
+		for i, c := range busy {
+			for n := range 3 {
+				w.uploaded(c, pa7, "slow.png", pngBytes(t, 100+10*i+n, 30))
+			}
+		}
+		w.Advance(time.Second)
+		w.uploaded(w.pat, pa7, "theirs.png", pngBytes(t, 300, 30))
+		if err := w.blobJobs(t); !errors.Is(err, thumb.ErrSlow) {
+			t.Fatalf("a round of slow pictures: %v", err)
+		}
+		if len(widths) != 5 || !slices.Contains(widths, 300) {
+			t.Errorf("three slow pictures each of four accounts, then one of pat's: the round draws %v; want one of each, with pat's 300", widths)
 		}
 	})
 }

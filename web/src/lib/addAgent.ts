@@ -94,9 +94,30 @@ export function adminOnly(x: { agent: string; wsName: string; admins: readonly s
     : `Only an admin of ${x.wsName} adds a member there, and ${x.agent} has no connection you may give ${x.wsName}: ${ask}`
 }
 
+/** What Cancel says, after what was made, of a next request nobody can tell was stored. */
+export const UNANSWERED = 'No answer came to the request after that: Team shows whether it was carried out.'
+
+/** What closing says of a first request nobody can tell was stored. */
+export const notKnown = (who: string) => `No answer came, so it is not known whether ${who} was added: Team, for All workspaces, shows it.`
+
+/** What is said of a connection whose answer came after its dialog had gone, with the code it shows once. */
+export const lateCode = (agent: string, host: string) => `${agent}’s connection ${host} was made after all, and its code was not shown: Reissue code, on its row on Team, gives a new one.`
+
+/** What Cancel says of an account or a membership made before the connection it was for (Enrol an agent). */
+export function madeBefore(made: readonly { handle: string; account?: boolean; joined: readonly string[] }[], unanswered = false): string {
+  return made
+    .map(({ handle, account, joined }) => {
+      const place = listText(joined)
+      if (!place) return `${handle} now has an account${unanswered ? `. ${UNANSWERED}` : ', and is in no workspace. Add agent adds it to one.'}`
+      return `${handle} ${account ? 'now has an account and is' : 'is now'} a member of ${place}${unanswered ? `. ${UNANSWERED}` : ', with no connection: none was made. Its row on Team adds one.'}`
+    })
+    .join(' ')
+}
+
 /** A separate add refused after the membership keeps it for a retry (R278): what Cancel then says. */
-export function halfAdded(agents: readonly string[], wsName: string): string {
+export function halfAdded(agents: readonly string[], wsName: string, unanswered = false): string {
   const one = agents.length < 2
+  if (unanswered) return `${listText(agents)} ${one ? 'is now a member' : 'are now members'} of ${wsName}. ${UNANSWERED} Remove ${one ? 'it' : 'them'} from ${wsName}, or keep ${one ? 'it' : 'them'} for another try.`
   return one
     ? `${agents[0]} is now a member of ${wsName} with no connection: its connection was not made. Remove it from ${wsName}, or keep it for another try.`
     : `${listText(agents)} are now members of ${wsName} with no connection: their connections were not made. Remove them from ${wsName}, or keep them for another try.`

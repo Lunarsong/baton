@@ -36474,7 +36474,7 @@ export interface operations {
     "ticket.list": {
         parameters: {
             query?: {
-                /** @description Only these states; repeatable */
+                /** @description Only these states, by their names in the workflow; repeatable. One the workspace does not have is refused */
                 state?: string[] | null;
                 /** @description Only states of this category */
                 category?: "backlog" | "ready" | "active" | "review" | "done" | "closed";

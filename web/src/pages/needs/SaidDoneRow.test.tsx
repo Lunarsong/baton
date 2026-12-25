@@ -86,7 +86,7 @@ afterEach(() => {
 const now = 1000 + 5 * 3600_000
 const said: CheckRow = { id: 'e1.60', at: 1000, source: 'behind', workspace: 'PA', ticket: 'PA-12', actor: 'impl-1', code: 'done_unmoved', state: 'in-progress', span_s: 5 * 3600, what: "impl-1 said it's done, but it's still in In progress", read: 'ticket.get' }
 
-function mount(r: CheckRow) {
+function mount(r: CheckRow, onChanged?: (said?: string) => void) {
   const host = document.createElement('div')
   document.body.append(host)
   const root = createRoot(host)
@@ -95,7 +95,7 @@ function mount(r: CheckRow) {
       <MemoryRouter>
         <ToastProvider>
           <ul>
-            <CheckRowView r={r} now={now} />
+            <CheckRowView r={r} now={now} onChanged={onChanged} />
           </ul>
         </ToastProvider>
       </MemoryRouter>,
@@ -150,13 +150,16 @@ describe('the said-done row', () => {
   })
 
   it('Not done sends the row’s id to said_done.dismiss alone: no read of the ticket, no move', async () => {
-    mount(said)
+    const changed = vi.fn()
+    mount(said, changed)
     act(() => byId('needs-said-done-not')!.click())
     await flush()
     expect(post).toHaveBeenCalledTimes(1)
     expect(post).toHaveBeenCalledWith('/v1/said-done/dismiss', { body: { id: 'e1.60' } })
     expect(get).not.toHaveBeenCalledWith('/v1/tickets/{key}', expect.anything())
     expect(document.body.textContent).toContain('Not done: PA-12 stays where it is, and the row leaves your Check.')
+    // The toast says it; the page's own status line does not say it again.
+    expect(changed.mock.calls).toEqual([[]])
   })
 
   it('one agent’s said-done line lists each ticket with Move it… and Not done', async () => {

@@ -474,6 +474,8 @@ fail sqlite created_by_filter ./internal/ticket TestListCreatedBy
 fail postgres created_by_filter ./internal/ticket TestListCreatedBy
 fail sqlite created_by_filter ./internal/proposal TestProposedMoveKeepsFiler
 fail postgres created_by_filter ./internal/proposal TestProposedMoveKeepsFiler
+fail sqlite state_known ./internal/ticket TestListUnknownState
+fail postgres state_known ./internal/ticket TestListUnknownState
 fail sqlite status_category ./internal/ticket TestListStatus
 fail postgres status_category ./internal/ticket TestListStatus
 fail sqlite row_creator ./internal/ticket TestArcRowsNameFiler
