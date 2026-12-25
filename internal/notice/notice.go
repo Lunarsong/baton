@@ -30,6 +30,8 @@ import (
 var (
 	guardFit = guard.Declare("notices_fit",
 		"notice.For returns every notice due, past its budget, with no \"+n\"")
+	guardOwnResume = guard.Declare("notice_own_resume",
+		"the last reply of a session that its agent replaced says that its claims were taken over, by the agent itself: stop")
 	guardClaimLost = guard.Declare("notice_claim_lost",
 		"a session is not told that someone else took over, broke, revoked or expired its claim")
 	guardClaimMoved = guard.Declare("notice_claim_moved",
@@ -188,8 +190,9 @@ func For(ctx context.Context, q store.Queryer, s identity.SessionRef, budget int
 	}
 	var started int64
 	var connection string
-	if err := q.QueryRowContext(ctx, "SELECT started_at, COALESCE(connection_id, '') FROM session WHERE id = ?", s.SessionID).
-		Scan(&started, &connection); err != nil {
+	var ended bool
+	if err := q.QueryRowContext(ctx, "SELECT started_at, COALESCE(connection_id, ''), ended_at IS NOT NULL FROM session WHERE id = ?", s.SessionID).
+		Scan(&started, &connection, &ended); err != nil {
 		return nil, err
 	}
 	rows, err := q.QueryContext(ctx, `SELECT DISTINCT c.workspace_id, w.key FROM claim c JOIN workspace w ON w.id = c.workspace_id
@@ -241,7 +244,7 @@ func For(ctx context.Context, q store.Queryer, s identity.SessionRef, budget int
 		if head <= since {
 			continue
 		}
-		got, err := inWorkspace(ctx, q, s, started, sp.id, sp.key, since, head)
+		got, err := inWorkspace(ctx, q, s, started, ended, sp.id, sp.key, since, head)
 		if err != nil {
 			return nil, err
 		}
@@ -572,7 +575,7 @@ func stateMoves(ctx context.Context, q store.Queryer, ids []any) (map[string]sta
 // inWorkspace reads workspace ws's notices for session s in (since, head].
 // An event the session made itself tells it nothing, and a ticket.unblocked
 // from before the session started is not told to it.
-func inWorkspace(ctx context.Context, q store.Queryer, s identity.SessionRef, started, ws int64, wsKey string, since, head int64) ([]notice, error) {
+func inWorkspace(ctx context.Context, q store.Queryer, s identity.SessionRef, started int64, ended bool, ws int64, wsKey string, since, head int64) ([]notice, error) {
 	sessionID := s.SessionID
 	held, err := heldTickets(ctx, q, sessionID, ws, wsKey)
 	if err != nil {
@@ -660,6 +663,7 @@ func inWorkspace(ctx context.Context, q store.Queryer, s identity.SessionRef, st
 			Key      string `json:"key"`
 			By       string `json:"by"`
 			MovedTo  string `json:"moved_to"`
+			Resumed  bool   `json:"resumed"`
 			Closed   bool   `json:"ticket_closed"`
 			ParkedBy string `json:"parked_by"`
 			From     struct {
@@ -679,6 +683,11 @@ func inWorkspace(ctx context.Context, q store.Queryer, s identity.SessionRef, st
 		}
 		switch e.typ {
 		case evTakenOver:
+			// A resume is the agent's own, in a newer session of its
+			// connection: one that has ended since has nothing to stop.
+			if ended && p.Resumed && !guardOwnResume.Off() {
+				break
+			}
 			if p.From.Session == sessionID && !guardClaimLost.Off() {
 				who := by.Handle
 				if by.HostLabel != "" { // a person has no host

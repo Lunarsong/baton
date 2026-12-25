@@ -2,6 +2,8 @@
 # off, and the test that must then fail.
 fail sqlite notice_claim_lost ./internal/notice TestNoticeClaimLost
 fail postgres notice_claim_lost ./internal/notice TestNoticeClaimLost
+fail sqlite notice_own_resume ./internal/notice TestNoticeOwnResume
+fail postgres notice_own_resume ./internal/notice TestNoticeOwnResume
 fail none notices_fit ./internal/notice TestNoticesFit
 fail sqlite notices_splice ./internal/notice TestNoticesInReply
 fail postgres notices_splice ./internal/notice TestNoticesInReply
