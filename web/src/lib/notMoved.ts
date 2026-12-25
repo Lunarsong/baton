@@ -31,6 +31,18 @@ export function moveInto(cfg: Config | undefined, state: string, cat: string): s
   return ''
 }
 
+/**
+ * The done state an approved ticket is closed into from state: the first
+ * move there that needs neither a person nor another's review; "" when
+ * there is none. The server's ClosingMove, which also judges that the state
+ * is one an approval leads into: only its tickets carry approved_unmoved.
+ */
+export function closingMove(cfg: Config | undefined, state: string): string {
+  return (
+    transitions(cfg).find((e) => !e.guards?.human_only && !e.guards?.review_by_other && (e.from ?? []).includes(state) && categoryOf(cfg, e.to) === 'done')?.to ?? ''
+  )
+}
+
 /** The moves that take a ticket in a backlog or ready state into work: into the first active state, after one into a ready state when it has no such move of its own. */
 export function movesToWork(cfg: Config | undefined, state: string): string[] {
   const to = moveInto(cfg, state, 'active')
@@ -58,6 +70,10 @@ export function notMovedMove(cfg: Config | undefined, state: string, code: strin
       return 'Pick it up, or ask a person who should'
     case 'items_untouched':
       return 'Settle its items, or release it'
+    case 'approved_unmoved': {
+      const to = closingMove(cfg, state)
+      return to ? `Move it to ${names([to])}` : 'Close it'
+    }
   }
   return 'Move it on'
 }
@@ -100,6 +116,8 @@ export function groupMemberWhy(r: CheckRow): string {
       return 'held, not moved'
     case 'items_untouched':
       return 'held, items untouched'
+    case 'approved_unmoved':
+      return 'approved, not closed for a day'
   }
   return 'not moved'
 }

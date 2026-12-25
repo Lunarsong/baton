@@ -100,7 +100,9 @@ func TestDigestText(t *testing.T) {
 			// BAT-D50 B's flow checks, each with the state it stands in.
 			{Ticket: "PA-23", Text: "Totals", Why: "working_unheld", State: "Backlog"},
 			{Ticket: "PA-24", Text: "Refunds", Why: "done_unmoved", State: "In progress"},
-		}, Count: 7},
+			// Approved and not closed (BAT-269).
+			{Ticket: "PA-25", Text: "Split pay", Why: "approved_unmoved", Move: "move it to done"},
+		}, Count: 8},
 		Owed:        api.DigestPart{Rows: []api.DigestRow{{Ticket: "PA-9", Text: "Answer rev-1", Why: "unblock"}}, Count: 4, Call: "owed.list"},
 		MyOpenItems: api.DigestPart{Rows: []api.DigestRow{{Ticket: "PA-16", Item: "i_31", Text: "Name the last four digits", Why: "role implementer"}}, Count: 3, Call: "owed.list section=unblock"},
 		ReadyForMe: api.DigestPart{Rows: []api.DigestRow{
@@ -152,6 +154,7 @@ Behind, your tickets not moved:
   PA-7   Export   claimed, unmoved: move it, or release it
   PA-23  Totals   you worked on it without claiming it; it's still in Backlog
   PA-24  Refunds   you said it's done, but it's still in In progress
+  PA-25  Split pay   approved, not closed: move it to done
 
 You owe: 1 wait, 3 items.
   PA-9  Answer rev-1   unblock

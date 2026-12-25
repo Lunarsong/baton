@@ -207,6 +207,7 @@ var behindWords = map[string]string{
 	api.BehindHandoff:        "handed off a day ago and nobody picked it up",
 	api.BehindClaimed:        "claimed, unmoved: move it, or release it",
 	api.BehindItemsUntouched: "items untouched: settle them, or release it",
+	api.BehindApproved:       "approved, not closed: close it",
 }
 
 // behindPart is the behind part with each row's reason in words; a reason
@@ -216,7 +217,9 @@ var behindWords = map[string]string{
 // agent says it in the one wording (R389): "impl-2 handed it off a day ago
 // and nobody picked it up". The flow checks' rows say the state too
 // (BAT-D50 B): "you worked on it without claiming it; it's still in
-// Backlog", "you said it's done, but it's still in In progress".
+// Backlog", "you said it's done, but it's still in In progress". An
+// approved ticket's says the move that closes it: "approved, not closed:
+// move it to done".
 func behindPart(p api.DigestPart) api.DigestPart {
 	rows := make([]api.DigestRow, len(p.Rows))
 	for i, r := range p.Rows {
@@ -228,6 +231,8 @@ func behindPart(p api.DigestPart) api.DigestPart {
 			r.Why = "you worked on it without claiming it; it's still in " + r.State
 		} else if r.Why == api.BehindDone && r.State != "" {
 			r.Why = "you said it's done, but it's still in " + r.State
+		} else if r.Why == api.BehindApproved && r.Move != "" {
+			r.Why = "approved, not closed: " + r.Move
 		} else if w, ok := behindWords[r.Why]; ok {
 			r.Why = w
 		}

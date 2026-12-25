@@ -2,6 +2,7 @@ package needs_test
 
 import (
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -65,6 +66,10 @@ func TestFlowChecks(t *testing.T) {
 		if len(mine) != 1 || mine[0].Code != api.BehindUnheld {
 			t.Fatalf("the agent's own Check: %+v, want its working_unheld row", mine)
 		}
+		// In words, with what to do, never by the reason's code.
+		if m := mine[0]; !strings.HasPrefix(m.What, "impl-1 worked on this without claiming it; it's still in ") || m.Move != "claim it if you are working on it" {
+			t.Errorf("the agent's own working_unheld row says %q and %q", m.What, m.Move)
+		}
 		edited := w.ticket(apitest.PA, "Refund rows")
 		w.Clock.Advance(time.Hour + time.Minute)
 		w.impl.Call("summary.update", apitest.P{"key": edited}, body{"expected_version": 1, "status": "Rounding traced to the refund rows."}).WantSuccess(t)
@@ -77,6 +82,11 @@ func TestFlowChecks(t *testing.T) {
 		w.impl.Call("claim.take", apitest.P{"key": done}, body{"move_to": "in-progress", "expected_version": 2}).WantSuccess(t)
 		if got := codes(done, "Fixed in 9c41e7a and installed on the server."); len(got) != 1 || got[0] != api.BehindDone {
 			t.Fatalf("an agent's done note on a ticket in progress: %v, want done_unmoved", got)
+		}
+		mine = checks(w.impl)
+		if i := slices.IndexFunc(mine, func(r api.CheckRow) bool { return r.Ticket == done }); i < 0 ||
+			!strings.HasPrefix(mine[i].What, "impl-1 said it's done, but it's still in ") || mine[i].Move != "move it to in-review, or say what is left" {
+			t.Errorf("the agent's Check after its done note: %+v; want done_unmoved in words", mine)
 		}
 		if strings.Contains(doneDetail, "asked about it") {
 			t.Fatalf("said_done unset, the agent is told its person is asked: %s", doneDetail)

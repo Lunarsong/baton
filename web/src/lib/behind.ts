@@ -1,6 +1,6 @@
 // R106's Not moved mark in words (R170). The ticket's notice, the Check row
 // and the board's one Not moved line (lib/notMoved.ts) say it whole. The
-// API's name stays behind_flag; its codes are the seven below, every code
+// API's name stays behind_flag; its codes are the eight below, every code
 // the server declares (internal/api/testdata/behind_codes.json). Slice 3's
 // two say what the server's digest says: the reason, then how it clears.
 
@@ -12,6 +12,7 @@ export type BehindCode =
   | 'items_untouched'
   | 'working_unheld'
   | 'done_unmoved'
+  | 'approved_unmoved'
 
 interface Words {
   /** In full: "handed off but not moved". */
@@ -76,6 +77,14 @@ const WORDS: Record<BehindCode, Words> = {
     did: "said it's done, but did not move it",
     didOn: (k, state) => (state ? `said ${k} is done, but it's still in ${state}` : `said ${k} is done, but did not move it`),
     clears: 'Move it to review if it is done, or tell the agent what is left. It clears when the ticket moves.',
+  },
+  // Approved over an hour ago, and its agent may close it but has not
+  // (BAT-269).
+  approved_unmoved: {
+    full: 'approved, not closed',
+    did: 'has not closed it since it was approved',
+    didOn: (k) => `has not closed ${k} since it was approved`,
+    clears: 'Close it, or send it back if work is left. It clears when the ticket moves.',
   },
 }
 

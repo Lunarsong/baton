@@ -706,7 +706,9 @@ func checkWords(r api.CheckRow) string {
 		}
 		return oneLine(who + " mentioned you" + in + ": " + r.What)
 	case r.Move != "":
-		return oneLine(r.What + ": " + r.Move)
+		// The row's key stands before its words, so words that open with
+		// it (an approved ticket's) leave it out.
+		return oneLine(strings.TrimPrefix(r.What, r.Ticket+" ") + ": " + r.Move)
 	}
 	return oneLine(r.What)
 }

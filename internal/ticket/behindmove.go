@@ -82,6 +82,19 @@ func NotMovedMove(cfg *workflow.Config, typ, state, code string) string {
 		return "nobody picked it up: take it, or tell a person"
 	case api.BehindItemsUntouched:
 		return "settle its items, or release it"
+	case api.BehindUnheld:
+		return "claim it if you are working on it"
+	case api.BehindDone:
+		if to := MoveInto(cfg, typ, state, workflow.CategoryReview); to != "" {
+			return "move it to " + to + ", or say what is left"
+		}
+		if m := MovesToWork(cfg, typ, state); len(m) > 0 {
+			return "move it to " + strings.Join(m, ", then ") + " and on to review, or say what is left"
+		}
+	case api.BehindApproved:
+		if e, ok := cfg.ForType(typ).ClosingMove(state); ok {
+			return "move it to " + e.To
+		}
 	}
 	return ""
 }
@@ -118,15 +131,22 @@ func BehindRows(ctx context.Context, q store.Queryer, a *core.Actor, workspaces 
 			r := api.CheckRow{ID: fmt.Sprintf("e%d.%d", ws, m.Seq), At: m.At, Source: api.CheckBehind, Workspace: sp.Key}
 			if words {
 				t := tickets[id]
-				// working_unmoved names the agent that worked on it and the
-				// state, and handoff_unmoved the agent that handed it off,
-				// as Check's rows do (WorkedWords, HandoffWords).
+				// Each names its agent, and the state where the reason is
+				// about it, as Check's rows do (WorkedWords, HandoffWords,
+				// DoneWords); working_unheld has a row here alone, and an
+				// approved ticket's names the ticket (ApprovedWords).
 				what, ok := behindWords[f.Newest]
 				switch {
 				case f.Newest == api.BehindHandoff:
 					what = HandoffWords(f.By)
 				case f.Newest == api.BehindWorking:
 					what = WorkedWords(f.By, sp.Config.StateLabel(t.state))
+				case f.Newest == api.BehindUnheld:
+					what = UnheldWords(f.By, sp.Config.StateLabel(t.state))
+				case f.Newest == api.BehindDone:
+					what = DoneWords(f.By, sp.Config.StateLabel(t.state))
+				case f.Newest == api.BehindApproved:
+					what = ApprovedWords(fmt.Sprintf("%s-%d", sp.Key, t.number))
 				case !ok:
 					what = "Not moved: " + f.Newest
 				}
