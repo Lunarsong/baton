@@ -157,6 +157,21 @@ func TestArcApprovalAsker(t *testing.T) {
 				t.Errorf("%s has the plan to approve: %v, want %v", c.who.Handle, got, c.want)
 			}
 		}
+		// The digest a session opens with lists it as needs.get does.
+		for _, c := range []struct {
+			who  *apitest.Client
+			want bool
+		}{{w.approver, true}, {w.bot, false}} {
+			var d api.Digest
+			c.who.Call("digest.get", nil, nil).WantStatus(t, http.StatusOK).JSON(t, &d)
+			got := false
+			for _, r := range d.Owed.Rows {
+				got = got || r.Ticket == key && r.Why == api.SectionApprove
+			}
+			if got != c.want {
+				t.Errorf("%s's digest lists the plan to approve: %v, want %v", c.who.Handle, got, c.want)
+			}
+		}
 		// Sent back by another, and sent again: still sam's.
 		w.move(w.ines, key, "shaping", body{"reason": "Refunds are left out."})
 		w.submit(key)

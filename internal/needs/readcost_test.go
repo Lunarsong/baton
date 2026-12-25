@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"baton/internal/api"
 	"baton/internal/apitest"
 	"baton/internal/core"
 	needspkg "baton/internal/needs"
@@ -76,6 +77,65 @@ func TestNeedsReadCost(t *testing.T) {
 		t.Logf("%s: the agent's parts run %d statements, the person's %d", eng, agent, person)
 		if agent != moreAgent || person != morePerson {
 			t.Errorf("five rows of a kind take the agent %d statements and the person %d; fifty take %d and %d: want no more", agent, person, moreAgent, morePerson)
+		}
+	})
+}
+
+// TestNeedsReadCostPlans (BAT-245): who asked for each project's plan that
+// waits for approval is read for all of them at once, so five plans take
+// needs.get's owed part no more statements than one, for the one who asked
+// and for another who may approve them.
+func TestNeedsReadCostPlans(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
+		w := newWorld(t, eng)
+		w.Human("sam", apitest.Member, apitest.PA)
+		row := func(query string, args ...any) {
+			t.Helper()
+			if _, err := w.Store().W.ExecContext(context.Background(), query, args...); err != nil {
+				t.Fatal(err)
+			}
+		}
+		row("UPDATE membership SET arcs = ? WHERE workspace_id = ? AND actor_id = ?", core.ArcsEdit, w.WS(apitest.PA), w.ActorID("sam"))
+		planner := w.Agent("plan-1", "box-p", "planner", apitest.WithScopes("read", "write", "arcs", "propose"))
+		made := 0
+		cost := func(n int) (asker, other int) {
+			t.Helper()
+			for ; made < n; made++ {
+				var arc api.TicketCreateOut
+				w.lead.Call("ticket.create", apitest.P{"ws": apitest.PA}, body{"idempotency_key": w.key("arc"), "type": "arc", "title": fmt.Sprintf("Gift cards, part %d", made)}).
+					WantStatus(t, http.StatusCreated).JSON(t, &arc)
+				moveTo := func(c *apitest.Client, to string) {
+					t.Helper()
+					var got api.TicketGetOut
+					w.lead.CallQuery("ticket.get", apitest.P{"key": arc.Ticket.Key}, nil, nil).WantStatus(t, http.StatusOK).JSON(t, &got)
+					c.Call("ticket.transition", apitest.P{"key": arc.Ticket.Key}, body{"expected_version": got.Ticket.Version, "to": to}).WantSuccess(t)
+				}
+				moveTo(w.lead, "to-shape")
+				row("UPDATE ticket SET state = 'shaping' WHERE workspace_id = ? AND number = ?", w.WS(apitest.PA), numberOf(t, arc.Ticket.Key))
+				planner.Call("claim.take", apitest.P{"key": arc.Ticket.Key}, body{}).WantSuccess(t)
+				moveTo(planner, "plan-review")
+			}
+			read := func(handle string, owed int) int {
+				t.Helper()
+				q := &countingQ{q: w.Store().R}
+				a := &core.Actor{ID: w.ActorID(handle), Handle: handle, Kind: core.KindHuman, Cred: core.CredWebSession}
+				rows, err := needspkg.PartReads(context.Background(), q, a, w.Clock.NowMs())
+				if err != nil {
+					t.Fatal(err)
+				}
+				if rows["owed"] != owed {
+					t.Fatalf("%d plans gave %s the rows %v, want %d owed", n, handle, rows, owed)
+				}
+				return q.n
+			}
+			return read(apitest.LeadHandle, n), read("sam", 0)
+		}
+		noAsker, noOther := cost(0)
+		asker, other := cost(1)
+		moreAsker, moreOther := cost(5)
+		t.Logf("%s: with no plan waiting the one who asked takes %d statements and another who may approve %d; with one, %d and %d", eng, noAsker, noOther, asker, other)
+		if asker != moreAsker || other != moreOther {
+			t.Errorf("one plan takes the one who asked %d statements and another %d; five take %d and %d: want no more", asker, other, moreAsker, moreOther)
 		}
 	})
 }
