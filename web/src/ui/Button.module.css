@@ -38,7 +38,8 @@
   color: var(--text-muted);
 }
 
-.button:disabled {
+.button:disabled,
+.button[data-blocked] {
   border-color: var(--border);
   background: var(--surface-2);
   box-shadow: none;
@@ -54,7 +55,7 @@
 }
 
 /* Busy: the button keeps its look and its focus while the spinner turns. */
-.button[aria-disabled='true'] {
+.button[aria-disabled='true']:not([data-blocked]) {
   cursor: progress;
 }
 
@@ -91,7 +92,8 @@
 }
 
 /* A disabled primary never looks live: no accent, not just faded. */
-.primary:disabled {
+.primary:disabled,
+.primary[data-blocked] {
   border-color: var(--border);
   background: var(--surface-2);
   color: var(--text-faint);
@@ -293,4 +295,13 @@
 
 :global(:root[data-shortcuts='off']) .keyHint {
   display: none;
+}
+
+/* Forced colours grey a disabled button by themselves, and a blocked one,
+   whichever its look, only here. */
+@media (forced-colors: active) {
+  .button[data-blocked] {
+    border-color: GrayText;
+    color: GrayText;
+  }
 }

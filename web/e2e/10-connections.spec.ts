@@ -102,9 +102,10 @@ test('adds a connection, shows its code once, confirms and revokes it', async ({
   await expect(page.getByRole('button', { name: 'Confirm' })).toHaveCount(0)
 })
 
-// BAT-22: Add connection pressed before the dialog's agent list arrives says
-// the agents are loading, and adds the connection once they arrive.
-test('Add connection pressed while the agents load adds the connection once they arrive', async ({ leadPage: page, lead }) => {
+// BAT-22, BAT-265: until the dialog's agent list arrives, Add connection says
+// the agents are loading and cannot be pressed: a press then sends nothing,
+// and once they arrive it adds the connection to the agent the dialog shows.
+test('Add connection waits for the agents, and adds the connection only when pressed with one shown', async ({ leadPage: page, lead }) => {
   want(await lead.web.call('POST', '/v1/agents', { handle: 'impl-1' }), 201, 'agent.create')
   want(await lead.web.call('POST', '/v1/workspaces/BASIC/members', { handle: 'impl-1', access: 'agent', roles: ['implementer'] }), 201, 'member.add')
 
@@ -123,10 +124,19 @@ test('Add connection pressed while the agents load adds the connection once they
   const add = await openEnrol(page)
   await expect(add.getByLabel('Workspace')).toHaveValue('BASIC')
   await add.getByLabel('Host label').fill('box-a')
-  await add.getByRole('button', { name: 'Add connection' }).click()
-  await expect(add.getByTestId('agents-loading')).toHaveText('Loading the agents… the connection is added once they arrive.')
+  const press = add.getByRole('button', { name: 'Add connection' })
+  await expect(press).toHaveAccessibleDescription('Loading the members of BASIC…')
+  await expect(add.getByLabel('Agent', { exact: true })).toHaveValue('')
+  const sent: string[] = []
+  page.on('request', (r) => r.method() !== 'GET' && sent.push(r.url()))
+  await press.click({ force: true })
+  await add.getByLabel('Host label').press('Enter')
 
   release()
+  await expect(add.getByLabel('Agent', { exact: true })).toHaveValue('impl-1')
+  await expect(press).not.toHaveAttribute('aria-disabled')
+  expect(sent).toEqual([])
+  await press.click()
   const shown = page.getByRole('dialog', { name: 'Enrol box-a' })
   await expect(shown).toBeVisible()
   await expect(shown.getByTestId('enroll-command')).toContainText('--host-label box-a')
