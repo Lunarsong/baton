@@ -17,7 +17,7 @@ test('@phone the Agents strip is one line opening a dialog, and the card shows i
   const dialog = page.getByTestId('agents-dialog')
   await expect(dialog.getByTestId('agent-chip')).toContainText('impl-1')
   await page.keyboard.press('Escape')
-  await page.getByRole('tab', { name: /in-progress/ }).click()
+  await page.getByRole('tab', { name: /In progress/ }).click()
   const card = page.locator(`[data-testid="card"][data-key="${held}"]`)
   await expect(card.getByTestId('card-held')).toHaveText(/^held · \d+ min$/)
   await expect(card.getByTestId('card-held')).toHaveAccessibleName(/^Held by impl-1 on box-b, lead’s agent; lease \d+ min left$/)

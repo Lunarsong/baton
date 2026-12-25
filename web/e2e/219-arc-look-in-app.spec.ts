@@ -21,6 +21,8 @@ const look = (page: Page) => page.waitForResponse((r) => r.url().endsWith('/v1/r
 
 async function mainNav(page: Page) {
   const menu = page.getByRole('button', { name: 'Menu' })
+  // The bar as drawn, with the one or the other.
+  await expect(menu.or(page.getByRole('navigation', { name: 'Main' })).first()).toBeVisible()
   if ((await menu.isVisible()) && (await menu.getAttribute('aria-expanded')) !== 'true') await menu.click()
   return page.getByRole('navigation', { name: 'Main' })
 }

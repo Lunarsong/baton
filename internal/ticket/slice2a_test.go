@@ -155,7 +155,8 @@ func TestAgentLeavingActiveNeedsSummaryEdit(t *testing.T) {
 		same := enter("in-review")
 		same["summary"] = w.sumBody(key, body{"status": "Starting."})
 		// Its detail says the text must change (BAT-110).
-		if p := w.try(agent, key, "in-review", same).WantProblem(t, http.StatusUnprocessableEntity, problem.CodeSummaryEditRequired); !strings.Contains(p.Detail, "repeats the current text") {
+		if p := w.try(agent, key, "in-review", same).WantProblem(t, http.StatusUnprocessableEntity, problem.CodeSummaryEditRequired); !strings.Contains(p.Detail, "repeats the current text") ||
+			!strings.Contains(p.Detail, "Leaving In progress for In review needs an edit that changes the text since "+key+" entered In progress.") {
 			t.Errorf("an edit of nothing is refused with %q; want it to say the text must change", p.Detail)
 		}
 		var un api.SummaryUpdateOut

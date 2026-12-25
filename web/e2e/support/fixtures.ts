@@ -172,14 +172,12 @@ export async function dragCard(page: Page, key: string, state: string) {
 }
 
 /**
- * Shows a state's column: on a phone, which shows one column at a time, by
- * picking its tab ("ready 3", "ready 3/4" under a WIP limit, or a full or
- * over-full column's badge, "in-progress 3/3 · full", as the board's note),
- * and how many of its cards the viewer owes, "1 for you" (DC-G7).
+ * Shows a state's column, named by its key: on a phone, which shows one
+ * column at a time, by picking its tab.
  */
 export async function showColumn(page: Page, state: string) {
   const tabs = page.getByRole('tablist', { name: 'States' })
-  if (await tabs.isVisible()) await tabs.getByRole('tab', { name: new RegExp(`^${state}\\s*\\d+(/\\d+)?( · (full|over))?(\\s*\\d+ for you)?$`) }).click()
+  if (await tabs.isVisible()) await tabs.locator(`[role="tab"][data-value="${state}"]`).click()
 }
 
 /** The app bar's workspace switcher. */

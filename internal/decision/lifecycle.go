@@ -1293,7 +1293,7 @@ func recordHandler() core.Write[api.DecisionRecordIn, recordTarget, api.Decision
 					return nil, err
 				}
 				if r.Category == workflow.CategoryDone || r.Category == workflow.CategoryClosed {
-					p := problem.TicketClosed(fmt.Sprintf("%s is %s, a %s state.", key, r.State, r.Category))
+					p := problem.TicketClosed(r.Stands() + ".")
 					p.Field = "fields.tickets"
 					t.probs = append(t.probs, p)
 					continue

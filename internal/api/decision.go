@@ -151,14 +151,19 @@ const (
 // DecisionLooksMax is the most looks a decision has.
 const DecisionLooksMax = 4
 
-// DecisionLook is one look: its address, label and kind, and a picture of
-// it. An address with user information in it (https://name@host/) is
+// DecisionLookWhyMax is the most characters of a look's why.
+const DecisionLookWhyMax = 160
+
+// DecisionLook is one look: its address, label and kind, why to look at it
+// (R467), and a picture of it. An address with user information in it (https://name@host/) is
 // refused (422 invalid_reference), so a label cannot pass off one place as
 // another.
 type DecisionLook struct {
 	URL   string `json:"url" lint:"text" minLength:"1" maxLength:"1000" pattern:"^https?://[!-~]+$" doc:"http or https, at most 1,000 characters, with no user information" example:"https://design.example.org/checkout/v3"`
 	Label string `json:"label" lint:"text" minLength:"1" maxLength:"80" doc:"At most 80 characters" example:"Checkout mock-up v3"`
-	Kind  string `json:"kind" lint:"identifier" enum:"design,page,pull_request" doc:"design (a mock-up), page or pull_request" example:"design"`
+	// Why is shown under the label, in full.
+	Why  string `json:"why,omitempty" lint:"text" minLength:"1" maxLength:"160" doc:"Why look at it before answering: what it shows that helps the choice; at most 160 characters" example:"Shows where the discount code goes in each option"`
+	Kind string `json:"kind" lint:"identifier" enum:"design,page,pull_request" doc:"design (a mock-up), page or pull_request" example:"design"`
 	// Image is a picture of the look, shown on its tile in place of its
 	// kind's icon (slice 4 plan, section 2; ruling 38).
 	Image string `json:"image,omitempty" lint:"identifier" pattern:"^attachment:at_[0-9A-HJKMNP-TV-Z]{26}$" doc:"A picture of it: attachment:at_…, an image on a ticket the decision blocks or is about" example:"attachment:at_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`

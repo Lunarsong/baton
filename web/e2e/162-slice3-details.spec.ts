@@ -186,7 +186,7 @@ test('@desktop a Not moved Check row names its ticket, in the warning\'s tone, a
   await design(page, 'needs-3.html', (d) => d.locator('li.nrow').filter({ hasText: 'has not moved it' }), 'check-row-1280')
   await expect(row).toContainText(`impl-1 holds ${t} but has not moved it`)
   // PA's Basic workflow names the state "ready"; needs-3.html's workspace, "Ready".
-  await expect(row).toContainText('claimed, unmoved: in ready for 26 h while held')
+  await expect(row).toContainText('claimed, unmoved: in Ready for 26 h while held')
   await expect(row).toContainText('it hears this on its next call')
   await expect(row).toContainText(`you can move it on ${t}`)
 })

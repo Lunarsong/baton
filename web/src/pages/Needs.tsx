@@ -37,6 +37,7 @@ import { plural } from '../lib/format'
 import { useNow, useQuery } from '../lib/hooks'
 import { afterOf, checkLineKey, checkMarker, elsewhereRow, fyiMarkers, owedId, SECTION_EMPTY, SECTION_NAMES, UNREAD_LINE, unreadOf, VERBS, type SectionName } from '../lib/needs'
 import { ListFeed } from '../lib/listFeed'
+import { saveView } from '../lib/saveView'
 import { openEventStream } from '../lib/stream'
 import { useSession } from '../session'
 import { Button } from '../ui/Button'
@@ -127,7 +128,7 @@ export function NeedsPage() {
     if (g === group || !p) return
     setChosen(g)
     try {
-      await call(() => api.PATCH('/v1/me', { body: { expected_version: p.version, needs_group: g } }))
+      await saveView(p, { needs_group: g })
       await refresh()
       // A choice made while this one saved stays shown until its own save is read.
       setChosen((c) => (c === g ? undefined : c))

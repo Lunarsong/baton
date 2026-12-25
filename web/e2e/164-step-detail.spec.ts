@@ -141,4 +141,16 @@ test('the ticket made from a step shows it under the Goal with its detail folded
   await named.click()
   await expect(page).toHaveURL(new RegExp(`/t/${arc}#plan$`))
   await expect(page.getByTestId('arc-plan')).toBeVisible()
+
+  // A ticket under that one, on step 1 of the same arc: its page names the
+  // arc's step, not one of its parent's.
+  const below = want(
+    await w.planner.session.call('POST', '/v1/workspaces/PA/tickets', { type: 'task', title: 'Say which card got what', priority: 'normal', parent: t, fields: { from_item: ids[0] }, idempotency_key: key('ticket') }),
+    201,
+    'ticket.create below, from step 1',
+  ).ticket.key as string
+  await page.goto(`/t/${below}`)
+  await expect(page.getByTestId('summary-from-plan')).toContainText(`${arc} · step 1 of 2`)
+  await expect(page.getByTestId('detail-from-plan')).toHaveText(new RegExp(`^${arc}, step 1: `))
+  await expect(page.getByTestId('detail-from-plan')).toHaveAttribute('href', `/t/${arc}#plan`)
 })

@@ -3,6 +3,7 @@
 // do, for the role picker on Team.
 import type { Config, MemberView } from '../api/types'
 import { takeoverRoles } from './limits'
+import { stateLabel } from './workflow'
 
 export interface RoleInUse {
   role: string
@@ -33,7 +34,7 @@ export function rolesInUse(cfg: Config | undefined, members: readonly Pick<Membe
     const moves = (flow: Config['workflow'] | undefined, what: string) => {
       const to = new Map<string, string[]>()
       for (const t of flow?.transitions ?? []) for (const r of t.guards?.allowed_roles ?? []) to.set(r, [...(to.get(r) ?? []).filter((s) => s !== t.to), t.to])
-      for (const [r, states] of to) say(r, `may move ${what}to ${states.join(', ')}`)
+      for (const [r, states] of to) say(r, `may move ${what}to ${states.map((st) => stateLabel(flow && { workflow: flow }, st)).join(', ')}`)
     }
     moves(cfg.workflow, '')
     moves(cfg.arc_workflow, 'a project ')

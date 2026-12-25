@@ -46,6 +46,8 @@ export interface WaitViewer {
   roles: readonly string[]
   /** A member's kind, to call an actor wait's target a person or an agent. */
   kindOf?: (handle: string) => string | undefined
+  /** How the page names a state, for the one an approval wait is in. */
+  stateName?: (key: string) => string
 }
 
 /** A wait's kind, in a word: what it waits on. */
@@ -489,7 +491,7 @@ function reasonWords(w: Pick<WaitBrief, 'reason' | 'truncated'>): string {
 const REASON_CUT = 40
 
 /** What a wait waits on, in words, for its one line. */
-function targetWords(w: Pick<WaitBrief, 'kind' | 'target' | 'truncated'>, v: WaitViewer): string {
+export function targetWords(w: Pick<WaitBrief, 'kind' | 'target' | 'truncated'>, v: WaitViewer): string {
   const t = `${w.target}${w.truncated ? '…' : ''}`
   switch (w.kind) {
     case 'actor':
@@ -497,7 +499,7 @@ function targetWords(w: Pick<WaitBrief, 'kind' | 'target' | 'truncated'>, v: Wai
     case 'question':
       return 'a question'
     case 'approval':
-      return `to leave ${t}`
+      return `to leave ${v.stateName ? v.stateName(w.target) : t}`
     case 'role':
       return t.replace(/^role:/, '')
     case 'external':

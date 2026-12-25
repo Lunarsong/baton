@@ -72,7 +72,7 @@ for (const theme of ['dark', 'light'] as const) {
     // The heading is the title alone, as ticket.html's is; the key is the crumbs' last item.
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Apply discount codes at checkout')
     await expect(crumbs.locator('[aria-current="page"]')).toHaveText(t)
-    await expect(page.getByTestId('ticket-state')).toHaveText('backlog')
+    await expect(page.getByTestId('ticket-state')).toHaveText('Backlog')
     await expect(page.getByTestId('header-assignees').locator('[data-handle="impl-1"]')).toContainText('lead’s agent')
     await expect(page.getByTestId('header-assignees').locator('[data-handle="lead"]')).not.toContainText('Agent')
     await expect(page.getByTestId('summary-age')).toContainText('Summary updated')
@@ -264,7 +264,7 @@ for (const theme of ['dark', 'light'] as const) {
     // The review step shows the work and sends nothing on open.
     await call.getByTestId('approval-review').click()
     const sheet = page.getByTestId('review-sheet')
-    await expect(sheet.getByTestId('review-what')).toContainText(`Approve moves ${key} from awaiting-approval to approved.`)
+    await expect(sheet.getByTestId('review-what')).toContainText(`Approve moves ${key} from Awaiting approval to Approved.`)
     expect(want(await lead.web.call('GET', `/v1/tickets/${key}`), 200, 'ticket.get').ticket.state).toBe('awaiting-approval')
     // Reject… asks why; Reject stays off until the field has words; Cancel goes back.
     await sheet.getByTestId('review-reject').click()
@@ -275,9 +275,9 @@ for (const theme of ['dark', 'light'] as const) {
 
     // Approve: the move on the record, by the web session; the step says what was done.
     await sheet.getByTestId('review-approve').click()
-    await expect(sheet.getByTestId('review-done')).toContainText(`Approved · ${key} moved to approved.`)
+    await expect(sheet.getByTestId('review-done')).toContainText(`Approved · ${key} moved to Approved.`)
     await sheet.getByRole('button', { name: 'Close' }).click()
-    await expect(page.getByTestId('ticket-state')).toHaveText('approved')
+    await expect(page.getByTestId('ticket-state')).toHaveText('Approved')
     await expect(call).toHaveCount(0)
     expect(await primaries(page), 'Move is the primary action again').toEqual([expect.stringMatching(/^Move/)])
     const after = want(await lead.web.call('GET', `/v1/tickets/${key}`, undefined, { full: true }), 200, 'ticket.get').ticket
@@ -302,8 +302,8 @@ for (const theme of ['dark', 'light'] as const) {
     const column = (await lead.web.call('GET', '/v1/workspaces/PA/board')).body.columns.find((c: { state: string }) => c.state === 'awaiting-approval')
     const waiting = column.cards.length
     if (onPhone()) {
-      await page.getByRole('tab', { name: /awaiting-approval/ }).click()
-      await expect(page.getByRole('tab', { name: /awaiting-approval/ }).getByTestId('tab-for-you')).toHaveText(`${column.for_you} for you`)
+      await page.getByRole('tab', { name: /Awaiting approval/ }).click()
+      await expect(page.getByRole('tab', { name: /Awaiting approval/ }).getByTestId('tab-for-you')).toHaveText(`${column.for_you} for you`)
     } else await expect(page.locator('[data-testid="column-head"][data-state="awaiting-approval"]').getByTestId('column-for-you')).toHaveText(`${column.for_you} of ${waiting} for you`)
     const card = page.locator(`[data-testid="card"][data-key="${key}"]`)
     await expect(card.getByTestId('for-you')).toHaveText('For you · Approve')

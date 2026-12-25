@@ -12,7 +12,7 @@ import type { Config, CurrentView, TicketView } from '../../api/types'
 import { Chevron, Claim, Flag, Handoff, Question, Shield } from '../../icons'
 import { cx } from '../../lib/cx'
 import { actorDetail, actorLine, actorShort, ago, agoShort, dateTime, dayClock, fieldLabel, shortDate } from '../../lib/format'
-import { tableColumns, valueText } from '../../lib/workflow'
+import { stateLabel, tableColumns, valueText } from '../../lib/workflow'
 import { Button } from '../../ui/Button'
 import { FieldText } from '../../ui/FieldText'
 import { Panel } from '../../ui/Panel'
@@ -142,7 +142,7 @@ function GlanceRow({ icon, label, children, to, onClick, testid, title }: { icon
 }
 
 /** Details (.detail-row): labels, workspace, created, the last change, then the fields that are set and one line naming the rest. */
-export function DetailsPanel({ t, cfg, wsName, now, canWrite, onEdit }: { t: TicketView; cfg: Config | undefined; wsName?: string; now: number; canWrite: boolean; onEdit: () => void }) {
+export function DetailsPanel({ t, arc, cfg, wsName, now, canWrite, onEdit }: { t: TicketView; /** Its nearest arc, by key. */ arc?: string; cfg: Config | undefined; wsName?: string; now: number; canWrite: boolean; onEdit: () => void }) {
   const ws = t.key.slice(0, t.key.lastIndexOf('-'))
   const id = useId()
   return (
@@ -192,7 +192,7 @@ export function DetailsPanel({ t, cfg, wsName, now, canWrite, onEdit }: { t: Tic
           </dd>
         </div>
       </dl>
-      <Fields t={t} cfg={cfg} canWrite={canWrite} />
+      <Fields t={t} arc={arc} cfg={cfg} canWrite={canWrite} />
     </Panel>
   )
 }
@@ -207,9 +207,9 @@ function withSession(a: TicketView['created_by']): string {
   return [actorLine(a, false), actorDetail(a), a?.session ? `session ${a.session}` : ''].filter(Boolean).join(' · ')
 }
 
-function Fields({ t, cfg, canWrite }: { t: TicketView; cfg: Config | undefined; canWrite: boolean }) {
+function Fields({ t, arc, cfg, canWrite }: { t: TicketView; arc: string | undefined; cfg: Config | undefined; canWrite: boolean }) {
   const values = (t.fields ?? {}) as Record<string, unknown>
-  const from = fromStepOf(t)
+  const from = fromStepOf(t, arc)
   const required = new Set(cfg?.workflow?.states?.find((x) => x.name === t.state)?.required_fields ?? [])
   // An arc's pictures are its Pictures panel's, not a field's row.
   const names = [...new Set([...Object.keys(cfg?.fields ?? {}), ...Object.keys(values)])].filter((n) => n !== 'pictures' || cfg?.fields?.pictures)
@@ -250,7 +250,7 @@ function Fields({ t, cfg, canWrite }: { t: TicketView; cfg: Config | undefined; 
             <span key={n}>
               {i > 0 ? ', ' : ''}
               {fieldLabel(n).toLowerCase()}
-              {required.has(n) && <strong className={s.req}> (required in {t.state})</strong>}
+              {required.has(n) && <strong className={s.req}> (required in {stateLabel(cfg, t.state)})</strong>}
             </span>
           ))}
           .{/* The how only for someone who can (round 2, R2-70). */}

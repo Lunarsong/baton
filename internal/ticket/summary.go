@@ -566,7 +566,7 @@ func summaryUpdateHandler() core.Write[api.SummaryUpdateIn, summaryTarget, api.S
 			return t, nil
 		},
 		Version: func(c *core.Cmd, in *api.SummaryUpdateIn, t *summaryTarget) error {
-			if err := lease(c, t.tk, t.sp.category(t.tk.State), WriteSummary); err != nil {
+			if err := lease(c, t.tk, t.sp, WriteSummary); err != nil {
 				return err
 			}
 			return checkSummaryVersion(c, in.Body.ExpectedVersion, t.tk, t.tk.key(c.WSKey), t.cur)

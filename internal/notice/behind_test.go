@@ -161,3 +161,28 @@ func TestBehindOnAnothersMove(t *testing.T) {
 		w.want("after a person's move to ready", 200, []string{k + ": not moved since you worked on it in ready: move it, or release it."})
 	})
 }
+
+// TestApprovedHoldNotice (BAT-269; fake clock): a holder whose ticket was
+// approved over an hour ago is told once that it still holds the claim
+// (R482), never that the ticket was not moved since it was worked on. With
+// its items settled since, it is told of that beside the hold.
+func TestApprovedHoldNotice(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		lead := w.Lead()
+		k := newTicket(t, w.World, 1)
+		w.ready(k)
+		w.agent.Call("claim.take", apitest.P{"key": k}, body{"move_to": "in-progress", "expected_version": 2, "ttl_s": 7200}).WantSuccess(t)
+		w.toReview(k)
+		for _, to := range []string{"awaiting-approval", "approved"} {
+			lead.Call("ticket.transition", apitest.P{"key": k}, body{"expected_version": version(t, lead, k), "to": to}).WantSuccess(t)
+		}
+		w.Clock.Advance(61 * time.Minute)
+		hold := "You still hold " + k + " in approved: release it (baton call claim.release key=" + k + ")."
+		w.want("an hour after the approval", 200, []string{hold})
+		var added api.ItemAddOut
+		w.agent.Call("item.add", apitest.P{"key": k}, body{"idempotency_key": "late-item", "text": "Check the receipt total"}).WantSuccess(t).JSON(t, &added)
+		w.agent.Call("item.update", apitest.P{"key": k, "id": added.Item.ID}, body{"expected_version": added.Item.Version, "state": "done"}).WantSuccess(t)
+		w.want("its items settled since", 200, []string{hold, k + ": not moved since you worked on it in approved: move it, or release it."})
+	})
+}

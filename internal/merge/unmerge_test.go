@@ -3,6 +3,7 @@ package merge_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -317,6 +318,9 @@ func TestDuplicateStateMissing(t *testing.T) {
 		p := w.merge(w.lead, dup, of).WantProblem(t, http.StatusUnprocessableEntity, problem.CodeDuplicateStateMissing)
 		if p.FixCall == nil {
 			t.Fatal("duplicate_state_missing carries no prepared config.change")
+		}
+		if b := fmt.Sprint(p.FixCall.Body); !strings.Contains(b, "label:Duplicate name:duplicate") {
+			t.Errorf("the prepared config's duplicate state has no label: %s", b)
 		}
 		w.lead.Call("config.change", apitest.P{"ws": apitest.PA}, p.FixCall.Body).WantStatus(t, http.StatusOK)
 		w.merge(w.lead, dup, of).WantStatus(t, http.StatusOK)

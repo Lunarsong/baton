@@ -1437,7 +1437,7 @@ export interface paths {
         /** List a ticket's entries, newest first: current ones by default, filtered by type, state, author kind, confidence or evidence key, and paged */
         get: operations["entry.list"];
         put?: never;
-        /** Append a typed entry to a ticket; a newer status, hand-off or same-key evidence supersedes the older, and types decision and review are reserved; an addressee's answer satisfies its question's waits */
+        /** Append a typed entry to a ticket; a newer status, hand-off or same-key evidence supersedes the older, and types decision and review are reserved; an addressee's answer satisfies its question's waits, and satisfies closes the waits the entry is the result of */
         post: operations["entry.append"];
         delete?: never;
         options?: never;
@@ -3979,12 +3979,12 @@ export interface components {
         };
         Behind: {
             /**
-             * @description Who made the newest such change, by handle: the agent the notice names (R386)
+             * @description Who made the newest such change, by handle: the agent the notice names (R386); for approved_unmoved, the agent that is to close the ticket
              * @example plan-1
              */
             by?: string;
             /**
-             * @description working_unmoved, items_settled_unmoved, handoff_unmoved, claimed_unmoved (held by an agent in a backlog or ready state; Not moved · claimed, unmoved) or items_untouched (items nobody touched under the live claim; Not moved · items untouched)
+             * @description working_unmoved, items_settled_unmoved, handoff_unmoved, claimed_unmoved (held by an agent in a backlog or ready state; Not moved · claimed, unmoved), items_untouched (items nobody touched under the live claim; Not moved · items untouched), working_unheld (worked on by an agent that has not claimed it), done_unmoved (an agent said it is done) or approved_unmoved (approved over an hour ago and not closed, though an agent may close it)
              * @example [
              *       "handoff_unmoved"
              *     ]
@@ -6026,6 +6026,11 @@ export interface components {
              * @example https://design.example.org/checkout/v3
              */
             url: string;
+            /**
+             * @description Why look at it before answering: what it shows that helps the choice; at most 160 characters
+             * @example Shows where the discount code goes in each option
+             */
+            why?: string;
         };
         DecisionOption: {
             /**
@@ -7896,6 +7901,13 @@ export interface components {
              */
             idempotency_key?: string;
             /**
+             * @description Open waits of this ticket that this entry is the result of, by id: each closes in the same command, with the entry as its evidence. For whoever wait.close lets close them: a wait on you or on a role you hold, or one owed to you (403 not_wait_party); a kind that closes itself is refused (422 reserved_wait_kind). Leave it out while the result is not here yet
+             * @example [
+             *       "w_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"
+             *     ]
+             */
+            satisfies?: string[] | null;
+            /**
              * @description Append it from this template's active version
              * @example hand-off
              */
@@ -7917,7 +7929,9 @@ export interface components {
             marks?: components["schemas"]["HostMark"][] | null;
             /** @description For a hand-off: open tickets this work may also resolve, at most 3 and a count; link one fixed-by or relates-to, or dismiss it with similar.dismiss */
             related_open?: components["schemas"]["RelatedOpen"];
-            /** @description What was kept but is worth a look: question_open, for an agent's note where a question to it is open, names the question and how to answer it; bare_attachment names the attachment ids the body writes bare, each file of the workspace shown as a small chip and an id of no file as text, with the line that cites the first picture; unknown_mention names the body's @handles that name no member of the workspace, which stay text; choices_as_question, on body, for an agent's question that offers a person choices, gives the decision.raise that asks it in Decide and the call that withdraws the question; working_unheld, for an agent's note or hand-off on a backlog or ready ticket it holds no claim on, says to claim it if it is working on it (none for a reply to others: an answer, a correction, or a note that mentions or asks someone or sits under another's open question; none for the agent's lone first write in the ticket's first hour, nor on a ticket it filed that no one has claimed); done_unmoved, for an agent's note or hand-off that says the work is done on a ticket not yet in review, names the move to review. These two ride outside the reply budget */
+            /** @description The waits it closed, named in satisfies: their count, and as many ids as the reply has room for, at most 5 */
+            waits?: components["schemas"]["Effects"];
+            /** @description What was kept but is worth a look: question_open, for an agent's note where a question to it is open, names the question and how to answer it; wait_open, for an agent's entry sent without satisfies on a ticket with an open wait on it or on the role it acts as, names those waits and why, the satisfies to send with the result, and the wait.close that closes each now; bare_attachment names the attachment ids the body writes bare, each file of the workspace shown as a small chip and an id of no file as text, with the line that cites the first picture; unknown_mention names the body's @handles that name no member of the workspace, which stay text; choices_as_question, on body, for an agent's question that offers a person choices, gives the decision.raise that asks it in Decide and the call that withdraws the question; working_unheld, for an agent's note or hand-off on a backlog or ready ticket it holds no claim on, says to claim it if it is working on it (none for a reply to others: an answer, a correction, a note that mentions or asks someone or sits under another's open question, or an entry of someone a wait on the ticket is on or that satisfies one; none for the agent's lone first write in the ticket's first hour, nor on a ticket it filed that no one has claimed); done_unmoved, for an agent's note or hand-off that says the work is done on a ticket not yet in review, names the move to review. These two ride outside the reply budget */
             warnings?: components["schemas"]["Violation"][] | null;
         };
         EntryCounts: {
@@ -13399,7 +13413,7 @@ export interface components {
             warnings?: components["schemas"]["Violation"][] | null;
         };
         TicketFlags: {
-            /** @description Not moved: worked on, items settled or handed off, and not moved since */
+            /** @description Not moved: worked on, items settled, handed off or approved, and not moved since */
             behind?: components["schemas"]["Behind"];
             /**
              * @description stale, unheld, stranded, idle or parked
@@ -13886,6 +13900,11 @@ export interface components {
             state: string;
             /** Format: int64 */
             state_entered_at: number;
+            /**
+             * @description The summary's status on one line, cut as the fields' texts are and marked truncated; as written with full=true. Left out when the summary has no status, and with view=current, whose current.summary gives the summary; summary.get gives it alone
+             * @example F3 fixed in 9c41e7a; CI running.
+             */
+            summary_status?: string;
             /** @example Checkout flow: wrong total when a discount code and a gift card are combined */
             title: string;
             /** @description Some text was cut; full=true returns it whole */
@@ -14293,6 +14312,11 @@ export interface components {
              * @description When it falls due, in UTC milliseconds
              */
             due_at?: number;
+            /**
+             * @description The entry that closed it, sent with satisfies: the result it waited for
+             * @example e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y
+             */
+            entry?: string;
             /** @example w_01JA6Z3E4M7Q8R2S5T6V7W8X9Y */
             id: string;
             /** @enum {string} */
@@ -25088,7 +25112,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDocument"];
                 };
             };
-            /** @description Forbidden: access_required, connection_mismatch, csrf_failed, role_not_held, scope_missing, workspace_not_in_session */
+            /** @description Forbidden: access_required, connection_mismatch, csrf_failed, not_wait_party, role_not_held, scope_missing, workspace_not_in_session */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -25133,7 +25157,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDocument"];
                 };
             };
-            /** @description Unprocessable Entity: answer_as_note, ask_as_question, choices_as_question, evidence_required, idempotency_key_required, idempotency_key_reused, invalid_reference, no_eligible_answerer, not_member, redaction_lint, required_fields_missing, reserved_entry_type */
+            /** @description Unprocessable Entity: answer_as_note, ask_as_question, choices_as_question, evidence_required, idempotency_key_required, idempotency_key_reused, invalid_reference, no_eligible_answerer, not_member, redaction_lint, required_fields_missing, reserved_entry_type, reserved_wait_kind */
             422: {
                 headers: {
                     [name: string]: unknown;

@@ -81,6 +81,7 @@ func refusedOnce(p *problem.Problem, refused []makeStep, arc string) *problem.Pr
 		them = "them"
 	}
 	initial := refused[0].t.sp.Config.Workflow.Initial
+	starts := refused[0].t.sp.Config.StateLabel(initial)
 	// What a ticket made from a step has: its title, and its goal where
 	// the first state needs one, both the step's text.
 	has := "its title alone"
@@ -88,14 +89,14 @@ func refusedOnce(p *problem.Problem, refused []makeStep, arc string) *problem.Pr
 		has = "its title and goal alone, both its step's text"
 	}
 	if len(oneOf) == 0 {
-		q.Detail = fmt.Sprintf("No ticket is made from %s of %s: a ticket starts in %s, which needs %s, and one made from a step has %s.", which, arc, initial, fields, has)
+		q.Detail = fmt.Sprintf("No ticket is made from %s of %s: a ticket starts in %s, which needs %s, and one made from a step has %s.", which, arc, starts, fields, has)
 		q.Fix = fmt.Sprintf("Make each ticket with ticket.create, its parent %s and fields.from_item its step, filling %s; or take %s off what %s requires in the config.", arc, fields, them, initial)
 		return &q
 	}
 	// The sets' words hold commas and may hold a semicolon, so they end
 	// each sentence.
 	needs := withSets(fields, oneOf, oneOf[0].OneOf)
-	q.Detail = fmt.Sprintf("No ticket is made from %s of %s: one made from a step has %s, and a ticket starts in %s, which needs %s.", which, arc, has, initial, needs)
+	q.Detail = fmt.Sprintf("No ticket is made from %s of %s: one made from a step has %s, and a ticket starts in %s, which needs %s.", which, arc, has, starts, needs)
 	q.Fix = fmt.Sprintf("Take %s off what %s requires in the config, or make each ticket with ticket.create, its parent %s and fields.from_item its step, filling %s.", them, initial, arc, needs)
 	return &q
 }
@@ -244,7 +245,7 @@ func makeTicketsHandler() core.Write[api.ItemMakeTicketsIn, makeTarget, api.Item
 				return
 			}
 			if m.closed() {
-				v.Add(problem.TicketClosed(fmt.Sprintf("%s is %s, a %s state: no ticket is made from its steps.", m.arc.Key, m.arc.State, m.arc.Category)))
+				v.Add(problem.TicketClosed(m.arc.Stands() + ": no ticket is made from its steps."))
 				return
 			}
 			// Each step's create is judged on its own; the steps refused

@@ -270,13 +270,18 @@ type EntryAppendBody struct {
 	// fields and sections are checked, and the version recorded (slice 4
 	// plan, section 2).
 	Template string `json:"template,omitempty" lint:"identifier" pattern:"^[a-z][a-z0-9-]{0,39}$" doc:"Append it from this template's active version" example:"hand-off"`
+	// Satisfies are the waits the entry is the result of, closed in its
+	// command under wait.close's rules (BAT-49). It carries no version: the
+	// awaited party says that what the wait waited for is here.
+	Satisfies []string `json:"satisfies,omitempty" lint:"identifier" maxItems:"10" pattern:"^w_[0-9A-HJKMNP-TV-Z]{26}$" doc:"Open waits of this ticket that this entry is the result of, by id: each closes in the same command, with the entry as its evidence. For whoever wait.close lets close them: a wait on you or on a role you hold, or one owed to you (403 not_wait_party); a kind that closes itself is refused (422 reserved_wait_kind). Leave it out while the result is not here yet" example:"[\"w_01JA6Z3E4M7Q8R2S5T6V7W8X9Y\"]"`
 }
 
-// EntryAppendOut acknowledges the new entry (at most 200 bytes, and each
-// path it marks and its warnings).
+// EntryAppendOut acknowledges the new entry (at most 200 bytes with the
+// waits it closed, and each path it marks and its warnings).
 type EntryAppendOut struct {
 	Entry    EntryRef `json:"entry"`
 	EventSeq int64    `json:"event_seq"`
+	Waits    *Effects `json:"waits,omitempty" doc:"The waits it closed, named in satisfies: their count, and as many ids as the reply has room for, at most 5"`
 	// Marks are the paths its body marks, as stored (R209, BAT-29).
 	Marks []HostMark `json:"marks,omitempty" doc:"Each path the body marks on a host, as stored; home names the variable a home folder's account name was written as"`
 	// Warnings never refuse: an agent's note on a ticket where a question
@@ -284,7 +289,7 @@ type EntryAppendOut struct {
 	// question and how to answer it (R209); bare_attachment names the
 	// attachment ids its body writes bare, with the line that cites the
 	// first (R223.2).
-	Warnings []problem.Violation `json:"warnings,omitempty" doc:"What was kept but is worth a look: question_open, for an agent's note where a question to it is open, names the question and how to answer it; bare_attachment names the attachment ids the body writes bare, each file of the workspace shown as a small chip and an id of no file as text, with the line that cites the first picture; unknown_mention names the body's @handles that name no member of the workspace, which stay text; choices_as_question, on body, for an agent's question that offers a person choices, gives the decision.raise that asks it in Decide and the call that withdraws the question; working_unheld, for an agent's note or hand-off on a backlog or ready ticket it holds no claim on, says to claim it if it is working on it (none for a reply to others: an answer, a correction, or a note that mentions or asks someone or sits under another's open question; none for the agent's lone first write in the ticket's first hour, nor on a ticket it filed that no one has claimed); done_unmoved, for an agent's note or hand-off that says the work is done on a ticket not yet in review, names the move to review. These two ride outside the reply budget"`
+	Warnings []problem.Violation `json:"warnings,omitempty" doc:"What was kept but is worth a look: question_open, for an agent's note where a question to it is open, names the question and how to answer it; wait_open, for an agent's entry sent without satisfies on a ticket with an open wait on it or on the role it acts as, names those waits and why, the satisfies to send with the result, and the wait.close that closes each now; bare_attachment names the attachment ids the body writes bare, each file of the workspace shown as a small chip and an id of no file as text, with the line that cites the first picture; unknown_mention names the body's @handles that name no member of the workspace, which stay text; choices_as_question, on body, for an agent's question that offers a person choices, gives the decision.raise that asks it in Decide and the call that withdraws the question; working_unheld, for an agent's note or hand-off on a backlog or ready ticket it holds no claim on, says to claim it if it is working on it (none for a reply to others: an answer, a correction, a note that mentions or asks someone or sits under another's open question, or an entry of someone a wait on the ticket is on or that satisfies one; none for the agent's lone first write in the ticket's first hour, nor on a ticket it filed that no one has claimed); done_unmoved, for an agent's note or hand-off that says the work is done on a ticket not yet in review, names the move to review. These two ride outside the reply budget"`
 	// RelatedOpen lists, for a hand-off, the open tickets the work may
 	// also resolve (find-step plan, section 6).
 	RelatedOpen *RelatedOpen `json:"related_open,omitempty" doc:"For a hand-off: open tickets this work may also resolve, at most 3 and a count; link one fixed-by or relates-to, or dismiss it with similar.dismiss"`
@@ -473,7 +478,7 @@ type TicketFlags struct {
 	FieldsMissing []string `json:"fields_missing,omitempty" doc:"Fields its state requires that are empty" example:"[\"summary.goal\"]"`
 	// Behind is R106's flag, shown as "Not moved" (slice 2d plan, ruling
 	// 13).
-	Behind *Behind `json:"behind,omitempty" doc:"Not moved: worked on, items settled or handed off, and not moved since"`
+	Behind *Behind `json:"behind,omitempty" doc:"Not moved: worked on, items settled, handed off or approved, and not moved since"`
 	// Claim are slice 3's flags of their own (ruling 21): stale, unheld,
 	// stranded, idle and parked.
 	Claim []string `json:"claim,omitempty" doc:"stale, unheld, stranded, idle or parked" example:"[\"unheld\"]"`

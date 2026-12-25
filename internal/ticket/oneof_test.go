@@ -43,7 +43,7 @@ func TestDoneTakesMergeOrResult(t *testing.T) {
 		v := w.version(key)
 		p := w.try(agent, key, "done", nil).WantProblem(t, http.StatusUnprocessableEntity, problem.CodeRequiredFieldsMissing)
 		wantViolations(t, p, "required_fields_missing fields.merged_revision", "required_fields_missing fields.result_ref")
-		if p.Detail != "Moving "+key+" to done needs merged_revision, or result_ref." {
+		if p.Detail != "Moving "+key+" to Done needs merged_revision, or result_ref." {
 			t.Errorf("detail %q", p.Detail)
 		}
 		if p.Fix != `Resend once with "fields": {"merged_revision":"…"}, or "fields": {"result_ref":"…"}.` {
@@ -157,7 +157,7 @@ func TestSetsApplyBeyondTheMove(t *testing.T) {
 		}
 		p := agent.Call("ticket.create", apitest.P{"ws": apitest.PA}, body{"title": "Release 1.4", "idempotency_key": "sets:1",
 			"summary": body{"goal": "Ship 1.4."}}).WantProblem(t, http.StatusUnprocessableEntity, problem.CodeRequiredFieldsMissing)
-		if p.Detail != "Creating a ticket in backlog needs merged_revision, or result_ref." || len(p.Violations) != 2 || len(p.Violations[0].OneOf) != 2 {
+		if p.Detail != "Creating a ticket in Backlog needs merged_revision, or result_ref." || len(p.Violations) != 2 || len(p.Violations[0].OneOf) != 2 {
 			t.Errorf("create: %s", jsonOf(t, p))
 		}
 		if p.FixCall == nil || !reflect.DeepEqual(p.FixCall.Body.(map[string]any)["fields"], map[string]any{"merged_revision": "…"}) {
@@ -166,7 +166,7 @@ func TestSetsApplyBeyondTheMove(t *testing.T) {
 		key := w.create(agent, apitest.PA, body{"fields": body{"result_ref": "v1.4.0"}})
 		v := w.version(key)
 		p = w.update(agent, key, body{"fields": body{"result_ref": nil}}).WantProblem(t, http.StatusUnprocessableEntity, problem.CodeRequiredFieldsMissing)
-		if p.Detail != key+" is in backlog, which needs merged_revision, or result_ref; the update would empty it." || len(p.Violations) != 1 || p.Violations[0].OneOf == nil {
+		if p.Detail != key+" is in Backlog, which needs merged_revision, or result_ref; the update would empty it." || len(p.Violations) != 1 || p.Violations[0].OneOf == nil {
 			t.Errorf("update: %s", jsonOf(t, p))
 		}
 		w.wantUnchanged(key, v)

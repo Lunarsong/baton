@@ -69,9 +69,9 @@ func TestFromItemArcClosed(t *testing.T) {
 		w := newWorld(t, engine)
 		f := w.fromItemArc()
 		w.setStep(f.arc, f.d, "done")
-		for _, state := range []string{"done", "dropped"} {
+		for state, label := range map[string]string{"done": "Done", "dropped": "Dropped"} {
 			w.setState(f.arc, state)
-			want := f.arc + " is " + state
+			want := f.arc + " is " + label
 			for what, r := range map[string]*apitest.Response{
 				"made from its step":      w.fromStep(f.arc, f.b, "Refund to the gift card"),
 				"moved onto its step":     w.moveStep(w.lead, f.child, f.b),

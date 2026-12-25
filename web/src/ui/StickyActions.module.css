@@ -21,3 +21,10 @@
     scroll-padding-bottom: calc(72px + var(--space-3));
   }
 }
+
+/* None to spare in a window hardly taller than its bars (theme.css). */
+@media (max-width: 699px) and (max-height: 240px) {
+  :root:has(.sticky) {
+    scroll-padding-bottom: 72px;
+  }
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { WaitBrief } from '../../api/types'
-import { closedWords, moreWaitsWords } from './WaitsBlock'
+import { closedWords, moreWaitsWords, targetWords } from './WaitsBlock'
 
 describe('closedWords (a wait that closed while its dialog was open)', () => {
   const viewer = { handle: 'impl-1', roles: [], kindOf: () => 'agent' as const }
@@ -20,6 +20,13 @@ type Hidden = Pick<WaitBrief, 'kind' | 'target' | 'owed_by'>
 
 const lead = { handle: 'lead', roles: ['admin'], kindOf: (h: string) => (h.startsWith('impl') ? 'agent' : 'person') }
 const w = (kind: Hidden['kind'], owed_by: string, target = 'x'): Hidden => ({ kind, owed_by, target })
+
+describe('targetWords (what a wait waits on)', () => {
+  it('an approval wait names its state by its label', () => {
+    const viewer = { handle: 'lead', roles: [], stateName: (key: string) => ({ 'awaiting-approval': 'Awaiting approval' })[key] ?? key }
+    expect(targetWords({ kind: 'approval', target: 'awaiting-approval' }, viewer)).toBe('to leave Awaiting approval')
+  })
+})
 
 describe('moreWaitsWords (ticket-2c.html Waits count line; ruling R163, C-G3)', () => {
   it('names one hidden wait as the design page does', () => {

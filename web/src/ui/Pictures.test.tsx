@@ -71,6 +71,8 @@ describe('Thumbnail', () => {
     expect(host.textContent).toContain('On its way')
     expect(host.textContent).toContain('Redacted')
     expect(host.textContent).toContain('by lead, 12 Oct')
+    // A small picture the server cannot read has none either.
+    expect(host.textContent).toContain('No previewtoo large, or it cannot be drawn')
     expect(host.querySelector('a')!.getAttribute('href')).toBe('/v1/tickets/PA-9/attachments/at_3/content')
     expect(host.querySelectorAll('img')).toHaveLength(0)
   })

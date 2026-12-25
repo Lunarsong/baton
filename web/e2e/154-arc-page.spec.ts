@@ -199,13 +199,13 @@ test('building: the steps, the arc’s line, How it is going, the plan with its 
   }
   // One waits on lead, the one the decision holds: the world's blocked ticket waits on another ticket, which the rollup names by its key.
   await expect(strip.getByTestId('arc-owed')).toHaveText('1 waits on you')
-  await expect(going.getByTestId('arc-hill-reason')).toHaveText(`${asked.key} is open, so part of item 1 is still being worked out.`)
+  await expect(going.getByTestId('arc-hill-reason')).toHaveText(`${asked.key} is not settled yet, so part of item 1 is still being worked out.`)
   await expect(going.getByTestId('arc-stuck')).toContainText(`${planned} waits on ${asked.key} you`)
   await expect(going.getByTestId('arc-release')).toContainText(`open; ${asked.key} has waited on you since`)
   const held = plan.getByTestId('arc-item').first().locator(`[data-key="${planned}"]`)
   await expect(held.getByTestId('arc-child-blocked')).toHaveText(new RegExp(`^[A-Z][a-z ]+, blocked by ${asked.key}$`))
   await expect(held).toContainText('Waits on you')
-  // The tickets' states in words: the world's workflow names its states with no label.
+  // The tickets' states in words, by their labels.
   await expect(plan.getByTestId('arc-added')).toContainText('In progress')
   await expect(plan.getByTestId('arc-added')).not.toContainText('in-progress')
 

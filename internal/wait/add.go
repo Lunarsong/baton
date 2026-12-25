@@ -82,7 +82,7 @@ func AddWith(c *core.Cmd, t *ticket.Ref, in AddIn) (w *Wait, existing bool, err 
 		}
 	}
 	if t.Category == workflow.CategoryDone || t.Category == workflow.CategoryClosed {
-		return nil, false, problem.TicketClosed(fmt.Sprintf("%s is %s, a %s state: a closed ticket waits on nothing.", t.Key, t.State, t.Category))
+		return nil, false, problem.TicketClosed(t.Stands() + ": a closed ticket waits on nothing.")
 	}
 	if n, err := openCount(c.Ctx, c.Q, c.WS, t.ID); err != nil {
 		return nil, false, err

@@ -101,6 +101,7 @@ test('an approval wait has no row menu, so it offers no Cancel; the other waits 
   const waits = page.getByTestId('waits-block')
   const approval = waits.locator('[data-testid="wait-row"][data-kind="approval"]')
   await expect(approval).toBeVisible()
+  await expect(approval).toContainText('to leave Awaiting approval')
   await expect(approval.getByTestId('wait-menu')).toHaveCount(0)
   await expect(page.getByTestId('wait-cancel')).toHaveCount(0)
   // The actor wait beside it has its menu, and it offers Cancel….

@@ -48,8 +48,28 @@ export function movedMark(d: DecisionView, k: Pick<KeptCard, 'version' | 'state'
   return d.state === k.state ? 'amended' : d.state === 'answered' ? 'answered' : 'closed'
 }
 
-/** Whether a draft has the words carried to its card. */
-const sentWith = (dr: CardDraft, comment: string) => dr.comment.includes(comment)
+/** Whether a word goes on where text a ends and text b begins. */
+const midWord = (a: string, b: string) => /[\p{L}\p{N}]$/u.test(a) && /^[\p{L}\p{N}]/u.test(b)
+
+/** Whether a draft has the words carried to its card, or none were; not where they are only part of a longer word, as "no" is of "now". */
+function sentWith(dr: CardDraft, comment: string): boolean {
+  const words = comment.trim()
+  const around = dr.comment.split(words)
+  return !words || around.slice(1).some((after, i) => !/[\p{L}\p{N}]$/u.test(around[i]) && !/^[\p{L}\p{N}]/u.test(after))
+}
+
+/** A draft with the words carried to its card under its own, or in their place where they go on from them, not where only a word does, as "Good" from "Go". */
+function joined(dr: CardDraft, comment: string): CardDraft {
+  const goesOn = comment.startsWith(dr.comment) && !midWord(dr.comment, comment.slice(dr.comment.length))
+  return { ...dr, comment: goesOn ? comment : `${dr.comment}\n\n${comment}` }
+}
+/** Whether an answer or a leaning of the decision counts still. */
+const counts = (key: string) => !!holdOf(answerId(key)) || !!holdOf(leaningId(key))
+/** Whether the card opens on a Send that counts still and has none of the words carried to it: they join its draft once it is undone. */
+function carriedApart(d: DecisionView | undefined, comment: string): boolean {
+  const k = d && keptOf(d.key)
+  return !!k && !sentWith(k.kept.draft, comment) && counts(d.key)
+}
 
 /** The card as it opens: the words of a Send that still counts, or that was undone or refused away from it; else a fresh draft. */
 function opening(d: DecisionView | undefined, purpose: Purpose, comment: string): CardState {
@@ -57,8 +77,7 @@ function opening(d: DecisionView | undefined, purpose: Purpose, comment: string)
   if (!d || !k) return { draft: { ...newDraft(d ?? {}, purpose), comment } }
   // Words carried here join those, unless their Send counts still: it goes as it was pressed.
   const kept = k.kept.draft
-  const joins = !sentWith(kept, comment) && !holdOf(answerId(d.key)) && !holdOf(leaningId(d.key))
-  const draft = joins ? { ...kept, comment: kept.comment ? `${kept.comment}\n\n${comment}` : comment } : kept
+  const draft = !sentWith(kept, comment) && !counts(d.key) ? joined(kept, comment) : kept
   return { draft, resumed: true, mark: movedMark(d, k.kept), outcome: k.error === undefined ? undefined : outcomeOf(problemDocOf(k.error)) }
 }
 
@@ -92,12 +111,20 @@ export function useSingleCard(d: DecisionView | undefined, purpose: Purpose, onS
   const [state, setState] = useState<CardState>(() => opening(d, purpose, comment))
   // Another decision: its own card, before anything of it is drawn.
   const [at, setAt] = useState(d?.key)
+  const [apart, setApart] = useState(() => carriedApart(d, comment))
   if (at !== d?.key) {
     setAt(d?.key)
+    setApart(carriedApart(d, comment))
     setState(opening(d, purpose, comment))
   }
   const idem = useIdemKey()
   const pressed = useRef<Hold>(undefined)
+  // The Send it opened on did not go: the words carried here join its draft.
+  const join = () => {
+    if (!apart) return
+    setApart(false)
+    setState((s) => ({ ...s, draft: joined(s.draft, comment) }))
+  }
   const undoSend = useUndoSend(
     d && answerId(d.key),
     {
@@ -117,7 +144,9 @@ export function useSingleCard(d: DecisionView | undefined, purpose: Purpose, onS
         idem.settle(h.error)
         idem.resume(kept.idem, h.error)
         setState((s) => ({ ...s, outcome: outcomeOf(problemDocOf(h.error)), sent: kept.draft, ack: undefined }))
+        join()
       },
+      undone: () => join(),
     },
     !onHeld,
   )
@@ -184,14 +213,15 @@ export function useSingleCard(d: DecisionView | undefined, purpose: Purpose, onS
         sendHeld(() => call(() => api.POST('/v1/decisions/{key}/answers', { params: { path: { key } }, body: request, keepalive: keeps(request) }))).then((ack) => {
           afterAnswer(key, ack)
           // The page may show another decision by now.
-          if (keyRef.current === key) onSentRef.current?.(ack, sent.comment)
+          // It hears the comment only with the words carried here in it: taken out by hand, they were not sent.
+          if (keyRef.current === key) onSentRef.current?.(ack, sentWith(sent, comment) ? sent.comment : '')
           return ack
         }),
       { what: `${key}, ${chose}`, keys: [key], body: request, back: backTo(key), kept, line: { what: 'decision', key, chose } },
     )
     pressed.current = h
     if (h) onHeld?.(h)
-  }, [d, canSend, state.draft, undoSend, idem, onHeld])
+  }, [d, canSend, state.draft, undoSend, idem, onHeld, comment])
 
   return {
     state,

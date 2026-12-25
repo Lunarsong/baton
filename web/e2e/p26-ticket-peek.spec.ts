@@ -103,7 +103,7 @@ for (const theme of ['dark', 'light'] as const) {
     await expect(page.getByRole('dialog', { name: title, exact: true })).toBeVisible()
     await expect(peek(page).getByTestId('peek-key')).toHaveText(key)
     await expect(page).toHaveURL(new RegExp(`/w/PA/board\\?peek=${key}$`))
-    await expect(peek(page).getByTestId('ticket-state')).toHaveText('ready')
+    await expect(peek(page).getByTestId('ticket-state')).toHaveText('Ready')
     await expect(peek(page).getByTestId('summary-goal')).toContainText('reads well in place')
     await expect(peek(page).getByTestId('peek-latest')).toBeVisible()
     expect(await place(page), 'the board stays where it was under the panel').toEqual(at)
@@ -206,14 +206,14 @@ for (const theme of ['dark', 'light'] as const) {
 
     await peek(page).getByTestId('peek-move').click()
     const picker = page.getByRole('dialog', { name: `Move ${key}` })
-    await picker.getByRole('button', { name: /Move to ready/ }).click()
-    const fields = page.getByRole('dialog', { name: `Move ${key} to ready` })
+    await picker.getByRole('button', { name: /Move to Ready/ }).click()
+    const fields = page.getByRole('dialog', { name: `Move ${key} to Ready` })
     const goal = fields.getByRole('textbox', { name: /goal/i })
     await expect(goal).toBeVisible()
     await goal.fill('Every common action works from the board.')
-    await fields.getByRole('button', { name: 'Move to ready' }).click()
+    await fields.getByRole('button', { name: 'Move to Ready' }).click()
     await expect(fields).toBeHidden()
-    await expect(peek(page).getByTestId('ticket-state')).toHaveText('ready')
+    await expect(peek(page).getByTestId('ticket-state')).toHaveText('Ready')
     await expect(peek(page).getByTestId('summary-goal')).toContainText('Every common action works from the board.')
     // The card is in its new column at once, not held behind "n updates".
     if (onPhone()) await expect(card(page, key)).toHaveCount(0)
@@ -384,7 +384,7 @@ for (const theme of ['dark', 'light'] as const) {
     // Approve, from the step: the move by the web session; the card leaves the column at once.
     await peek(page).getByTestId('approval-review').click()
     await sheet.getByTestId('review-approve').click()
-    await expect(sheet.getByTestId('review-done')).toContainText(`Approved · ${key} moved to approved.`)
+    await expect(sheet.getByTestId('review-done')).toContainText(`Approved · ${key} moved to Approved.`)
     if (onPhone()) await expect(card(page, key)).toHaveCount(0)
     else await expect(column(page, 'approved').locator(`[data-key="${key}"]`)).toBeAttached()
     const after = want(await lead.web.call('GET', `/v1/tickets/${key}`, undefined, { full: true }), 200, 'ticket.get').ticket

@@ -49,6 +49,8 @@ describe('Finished rows (BAT-249)', () => {
     const p = planBack(rows, read)
     expect(p.planned).toEqual([{ key: 'PA-1', version: 7, to: 'in-review' }])
     expect(p.not.map((x) => x.line)).toEqual(['PA-2: It moved to done since this list was read.', 'PA-3: It could not be read.', 'PA-4: You may not send it back from here.'])
+    // A state by its label (BAT-75).
+    expect(planBack(rows, read, (t, st) => `${t}'s ${st}`).not[0]?.line).toBe("PA-2: It moved to PA-2's done since this list was read.")
     // A done row ticked with the rest: never moved by Send back, whatever its moves.
     const done = planBack([{ ticket: 'PA-1', state: 'approved', send_back: false }], read)
     expect(done).toEqual({ planned: [], not: [{ key: 'PA-1', line: 'PA-1: It cannot be sent back now; a done ticket offers Reopen.' }] })

@@ -31,10 +31,10 @@ vi.mock('../api/client', async (orig) => {
   return { ...real, call: async (f: () => Promise<{ data: unknown }>) => (await f()).data, api: { POST: (p: string, ...a: unknown[]) => post(p, ...a), PATCH: vi.fn(), GET: vi.fn() } }
 })
 let similar: Record<string, unknown> | undefined
-const config = () => ({ workflow: { initial: 'triage', states: [{ name: 'triage' }], transitions: [] }, types: ['task'], priorities: ['normal'], fields: {}, ...(similar ? { similar } : {}) })
+const config = () => ({ workflow: { initial: 'triage', states: [{ name: 'triage' }, { name: 'in-progress', label: 'In progress' }], transitions: [] }, types: ['task'], priorities: ['normal'], fields: {}, ...(similar ? { similar } : {}) })
 vi.mock('../api/queries', async (orig) => {
   const real = (await orig()) as Record<string, unknown>
-  return { ...real, useConfig: () => ({ data: { config: config() }, loading: false }), useMembers: () => ({ data: { members: [] } }) }
+  return { ...real, useConfig: () => ({ data: { config: config(), arc_workflow_effective: { states: [{ name: 'shaping', label: 'Shaping' }] } }, loading: false }), useMembers: () => ({ data: { members: [] } }) }
 })
 vi.mock('./Templates', () => ({ useTemplates: () => ({ data: { templates: [] } }), templateName: (k: string) => k }))
 vi.mock('../session', async (orig) => {
@@ -122,6 +122,8 @@ describe('New ticket, Similar tickets', () => {
     ])
     const first = panel.querySelector('[data-key="PA-4"]')!
     expect(first.textContent).toContain('Strong match')
+    // Its state by its label, as the board names it (BAT-75).
+    expect(first.textContent).toContain('In progress')
     expect(first.textContent).toContain('Same words: gift, card, discount, total')
     expect(first.querySelector('a[href="/t/PA-4"]')?.getAttribute('target')).toBe('_blank')
     expect(host.querySelector('[data-testid="similar-line"]')).toBeNull()
@@ -132,6 +134,7 @@ describe('New ticket, Similar tickets', () => {
     await typed(host)
     const arc = host.querySelector('[data-key="PA-7"]')!
     expect(arc.querySelector('[data-testid="similar-kind"]')?.textContent).toBe('Project')
+    expect(arc.textContent, 'its state by the arc workflow’s label').toContain('Shaping')
     expect(button(arc, 'Add my report to it')).toBeUndefined()
     expect(button(arc, 'Related')).toBeDefined()
   })

@@ -48,8 +48,23 @@ describe('the move a Not moved ticket needs (BAT-163)', () => {
     ['handoff_unmoved', 'in-progress', 'Pick it up, or ask a person who should'],
     ['items_untouched', 'in-progress', 'Settle its items, or release it'],
     ['stale_pr', 'in-progress', 'Move it on'],
+    // No open move to done from there is known here: no state is named.
+    ['approved_unmoved', 'in-review', 'Close it'],
   ])('%s in %s: %s', (code, state, want) => {
     expect(notMovedMove(basic, state, code)).toBe(want)
+  })
+
+  it('an approved ticket closes by the first move to done that needs no person and no other review (BAT-269)', () => {
+    const approved = (...edges: object[]) =>
+      ({
+        workflow: {
+          states: [...basic.workflow!.states!, { name: 'approved', category: 'review' }, { name: 'shipped', category: 'done', label: 'Shipped' }],
+          transitions: edges.map((guards, i) => ({ from: ['approved'], to: i === edges.length - 1 ? 'shipped' : 'done', guards })),
+        },
+      }) as unknown as Config
+    expect(notMovedMove(approved({}, {}), 'approved', 'approved_unmoved')).toBe('Move it to done')
+    expect(notMovedMove(approved({ review_by_other: 'session' }, {}), 'approved', 'approved_unmoved')).toBe('Move it to Shipped')
+    expect(notMovedMove(approved({ human_only: true }, {}), 'approved', 'approved_unmoved')).toBe('Move it to Shipped')
   })
 
   it("names a state by its label (R31)", () => {
@@ -65,6 +80,7 @@ describe('why a ticket is Not moved, naming the agent (R381, R386)', () => {
     ['handoff_unmoved', undefined, 'handed off a day ago and nobody picked it up'],
     ['claimed_unmoved', 'impl-1', 'impl-1 holds it but has not moved it'],
     ['items_settled_unmoved', 'impl-1', 'impl-1 settled its items but did not move it'],
+    ['approved_unmoved', 'impl-1', 'impl-1 has not closed it since it was approved'],
   ])('%s by %s', (code, by, want) => {
     expect(notMovedWhy(code, by, 'ready')).toBe(want)
   })

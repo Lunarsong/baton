@@ -467,7 +467,7 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
         now={now}
         canWrite={canWrite}
         onEdit={() => setEditingSummary(true)}
-        from={fromStepOf(t)}
+        from={fromStepOf(t, ticket.data?.arc?.key)}
         editor={editingSummary ? <SummaryEditor ticket={t.key} latest={cur?.summary} onSaved={doneEditing} onCancel={doneEditing} /> : undefined}
       />
     </div>
@@ -477,7 +477,9 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
   // The ticket's waits and items (slice 2c plan, section 6; ticket-2c.html):
   // Waits first in the side column, Items under the summary; below 1,000
   // pixels C4's phone order, the summary, Decisions, Waits and Items.
-  const blockViewer = { handle: viewer.handle, roles: viewer.roles, kindOf: (h: string) => memberList.find((m) => m.handle === h)?.kind }
+  // A state by its label, in the workflow the ticket moves by: an arc's is its own.
+  const stateName = (st: string) => stateLabel(arcWf ? { workflow: arcWf } : cfg, st)
+  const blockViewer = { handle: viewer.handle, roles: viewer.roles, kindOf: (h: string) => memberList.find((m) => m.handle === h)?.kind, stateName }
   const blockChanged = () => {
     void reload()
     if (ws) invalidate(`board.get:${ws}`)
@@ -607,7 +609,7 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
   )
   const details = (
     <div className={s.slot}>
-      <DetailsPanel t={t} cfg={cfg} wsName={mship?.name} now={now} canWrite={canWrite} onEdit={() => setEditing(true)} />
+      <DetailsPanel t={t} arc={ticket.data?.arc?.key} cfg={cfg} wsName={mship?.name} now={now} canWrite={canWrite} onEdit={() => setEditing(true)} />
     </div>
   )
   // The ticket's own changes, folded under the activity (.fold): the
@@ -615,7 +617,7 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
   const historyFold = (
     <div className={s.slot}>
       <Disclosure summary={history.events.length ? `History · ${plural(history.events.length, 'change')}` : 'History'} className={s.history} testid="history">
-        <History events={history.events} error={history.error} now={now} />
+        <History events={history.events} error={history.error} now={now} stateName={stateName} />
       </Disclosure>
     </div>
   )
@@ -652,7 +654,7 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
         { id: 'waits', label: 'Waits', fact: waitsFact(cur?.waits), panel: waitsBlock },
         { id: 'decisions', label: 'Decisions', fact: decisionsFact(ownDecisions.rows.length + ownDecisions.more, decisionKeys(ticket.data?.rollup?.blocked).length), panel: decisionsBlock },
       ]}
-      tail={[{ id: 'details', label: 'Details', panel: <DetailsPanel t={t} cfg={cfg} wsName={mship?.name} now={now} canWrite={canWrite} onEdit={() => setEditing(true)} /> }]}
+      tail={[{ id: 'details', label: 'Details', panel: <DetailsPanel t={t} arc={ticket.data?.arc?.key} cfg={cfg} wsName={mship?.name} now={now} canWrite={canWrite} onEdit={() => setEditing(true)} /> }]}
     />
   )
   // A project's page opens with its brief, folded, in every phase (R468), and
@@ -906,9 +908,10 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
           // Sent with the composer's words as its comment, the composer
           // empties: its words went to the card, so no draft is left behind
           // (R209 item 5's ruling). A comment emptied before Send took none
-          // of them, and the composer keeps them.
+          // of them, and the composer keeps them, as it does what was typed
+          // in it since.
           onSent={(sent) => {
-            if (onCard.from === 'composer' && sent.trim() !== '') inline.current?.clear(sent)
+            if (onCard.from === 'composer' && sent.trim() !== '') inline.current?.clear(sent, onCard.words)
           }}
           onClose={() => {
             setOnCard(undefined)
@@ -1225,7 +1228,7 @@ export function useHistory(ws: string | undefined, key: string, startAfter: numb
   return { events, status, error }
 }
 
-function History({ events, error, now }: { events: FeedEvent[]; error: unknown; now: number }) {
+function History({ events, error, now, stateName }: { events: FeedEvent[]; error: unknown; now: number; stateName: (key: string) => string }) {
   // One verb for a failed read on every page (round 3, R3-53).
   if (error) return <ProblemNotice error={error} title="The history could not be read." />
   return (
@@ -1243,7 +1246,7 @@ function History({ events, error, now }: { events: FeedEvent[]; error: unknown; 
             return (
               <li key={e.seq} className={s.event} data-type={e.type}>
                 <div className={s.eventWhat}>
-                  {describeEvent(e)}
+                  {describeEvent(e, stateName)}
                   {proposal && <ProposedBy proposal={proposal} />}
                   {/* What a Move anyway skipped, each decision linked (round 3, R3-21). */}
                   {(skipped.decisions.length > 0 || skipped.others > 0) && (

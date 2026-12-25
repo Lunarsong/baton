@@ -7,7 +7,7 @@ import { lastPart, roleLine, rolesInUse } from './roles'
 const cfg = {
   workflow: {
     initial: 'open',
-    states: [],
+    states: [{ name: 'merged', label: 'Merged in' }],
     transitions: [
       { from: ['review'], to: 'merged', guards: { allowed_roles: ['keeper'] } },
       { from: ['open'], to: 'review', guards: { allowed_roles: ['maker', 'keeper'] } },
@@ -31,7 +31,7 @@ describe('rolesInUse', () => {
     ])
     expect(roles.map((r) => r.role)).toEqual(['coordinator', 'elder', 'keeper', 'maker', 'planner', 'scribe', 'steward'])
     const by = Object.fromEntries(roles.map((r) => [r.role, r]))
-    expect(by.keeper!.does).toEqual(['may move to merged, review', 'answers reversal decisions', 'may decline a finding'])
+    expect(by.keeper!.does).toEqual(['may move to Merged in, review', 'answers reversal decisions', 'may decline a finding'])
     expect(by.maker!.does).toEqual(['may move to review', 'holds at most 3 claims at once'])
     expect(by.planner!.does).toEqual(['may move a project to building'])
     expect(by.steward!.does).toEqual(['answers reversal decisions'])

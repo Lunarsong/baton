@@ -70,12 +70,18 @@ func (sp *space) forType(typ string) *workflow.Config {
 // design type, never holds: it is off every list a category reads (R316
 // A, R327).
 func InStates(cfg *workflow.Config, cats ...string) (string, []any) {
+	return inStates(cfg, statesIn(cfg, cats...), statesIn(cfg.ForType(cfg.ArcType()), cats...))
+}
+
+// inStates is InStates of the states named, own the ticket workflow's and
+// arcs the arc workflow's.
+func inStates(cfg *workflow.Config, own, arcs []string) (string, []any) {
 	arc := cfg.ArcType()
 	sides := []struct {
 		cond   string
 		types  []any
 		states []string
-	}{{"t.type <> ?", []any{arc}, statesIn(cfg, cats...)}, {"t.type = ?", []any{arc}, statesIn(cfg.ForType(arc), cats...)}}
+	}{{"t.type <> ?", []any{arc}, own}, {"t.type = ?", []any{arc}, arcs}}
 	if !guardStatesLeaveDocs.Off() {
 		sides[0].cond, sides[0].types = "t.type NOT IN (?, ?)", []any{arc, cfg.DesignType()}
 	}

@@ -59,7 +59,7 @@ func Require(c *core.Cmd, t *ticket.Ref, write string) error {
 	if write == ticket.WriteMove {
 		return nil
 	}
-	return ClaimRequired(t.Key, fmt.Sprintf("%s is %s; writing %s needs your session's claim on it.", t.Key, t.State, writeWords(write)), nil)
+	return ClaimRequired(t.Key, fmt.Sprintf("%s is %s; writing %s needs your session's claim on it.", t.Key, t.StateLabel(), writeWords(write)), nil)
 }
 
 // ClaimRequired is the 409 of an agent's write that needs the claim it

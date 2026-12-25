@@ -68,7 +68,7 @@ func TestSessionEndHandoff(t *testing.T) {
 		take(a, key3, nil).WantSuccess(t)
 		p := end(a, body{}).WantProblem(t, http.StatusUnprocessableEntity, problem.CodeHandoffRequired)
 		wantFix(p, key1)
-		if len(p.Violations) != 2 || !strings.Contains(p.Violations[0].Detail, key1) || !strings.Contains(p.Violations[1].Detail, key2) {
+		if len(p.Violations) != 2 || !strings.Contains(p.Violations[0].Detail, key1+" in In progress, an active state") || !strings.Contains(p.Violations[1].Detail, key2) {
 			t.Fatalf("two unhanded claims and one on the backlog: violations %+v, want %s's and %s's", p.Violations, key1, key2)
 		}
 		if claims(t, w, key1, "active") != 1 || claims(t, w, key3, "active") != 1 {

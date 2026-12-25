@@ -59,7 +59,7 @@ func TestBehindCodesFixture(t *testing.T) {
 			}
 		}
 	}
-	for _, c := range []string{api.BehindWorking, api.BehindItemsSettled, api.BehindHandoff, api.BehindClaimed, api.BehindItemsUntouched, api.BehindUnheld, api.BehindDone} {
+	for _, c := range []string{api.BehindWorking, api.BehindItemsSettled, api.BehindHandoff, api.BehindClaimed, api.BehindItemsUntouched, api.BehindUnheld, api.BehindDone, api.BehindApproved} {
 		if !slices.Contains(declared, c) {
 			t.Fatalf("the source's Behind constants %v lack %s", declared, c)
 		}

@@ -1833,7 +1833,7 @@ for (const look of ARC_LOOKS) {
     const lanes = page.getByRole('combobox', { name: 'Lanes', exact: true })
     await lanes.selectOption('none')
     // A phone shows one state: Ready, with its paused card.
-    if (info.project.name === 'screens-phone') await page.getByRole('tab', { name: /^ready/ }).click()
+    if (info.project.name === 'screens-phone') await page.getByRole('tab', { name: /^Ready/ }).click()
     await expect(page.getByTestId('card-paused').first()).toBeVisible()
     await shot('board-arcs', { full: true })
     await lanes.selectOption('arc')

@@ -273,7 +273,7 @@ test('a save in another session meanwhile is kept under yours: both changes surv
   theirs.workflow.states.find((x: any) => x.name === 'done').description = 'Shipped and checked'
   want(await pat.call('PUT', '/v1/workspaces/PA/config', { expected_version: before.config_version, config: theirs }), 200, 'config.change')
   const v = before.config_version + 1
-  await saveOvertaken(page, v, /done’s description changed\./, 'it does not touch what pat changed.')
+  await saveOvertaken(page, v, /Done’s description changed\./, 'it does not touch what pat changed.')
   // The review lists only the lead's change, not pat's set back.
   await expect(page.getByTestId('wf-review')).not.toContainText('Shipped and checked')
   await page.getByTestId('wf-save').click()
@@ -324,7 +324,7 @@ test('a check after a save in another session puts the draft on top before any s
   await expect(page.getByTestId('wf-bar')).toContainText('1 change · checked: nothing stops a save')
   await page.getByTestId('wf-review-open').click()
   const alert = page.getByTestId('wf-meanwhile')
-  await expect(alert).toContainText(new RegExp(`^pat saved the workflow while you worked \\(version ${v}, \\d\\d:\\d\\d\\): done’s description changed\\.`))
+  await expect(alert).toContainText(new RegExp(`^pat saved the workflow while you worked \\(version ${v}, \\d\\d:\\d\\d\\): Done’s description changed\\.`))
   await expect(alert).toContainText(`Your change is compared with version ${v} again; it does not touch what pat changed.`)
   await expect(page.getByTestId('wf-review-sum')).toContainText('1 change, no ticket moves')
   await expect(page.getByTestId('wf-review-sum')).toContainText(`Saved as version ${v + 1}, on top of pat’s`)
@@ -644,7 +644,7 @@ for (const look of LOOKS) {
     // QA's removal, its two moves under it, is the draft's one change (R195).
     await expect(page.getByTestId('wf-meanwhile')).toContainText(
       new RegExp(
-        `^pat saved the workflow while you worked \\(version ${now.config_version + 1}, \\d\\d:\\d\\d\\): done’s description changed\\.Your change is compared with version ${now.config_version + 1} again; it does not touch what pat changed\\.`,
+        `^pat saved the workflow while you worked \\(version ${now.config_version + 1}, \\d\\d:\\d\\d\\): Done’s description changed\\.Your change is compared with version ${now.config_version + 1} again; it does not touch what pat changed\\.`,
       ),
     )
     await expect(page.getByTestId('wf-review-sum')).toContainText(`Saved as version ${now.config_version + 2}, on top of pat’s`)

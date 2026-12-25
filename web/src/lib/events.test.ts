@@ -9,6 +9,10 @@ function ev(type: string, data: unknown): FeedEvent {
 describe('describeEvent', () => {
   it('says what a create, a move and an update did', () => {
     expect(describeEvent(ev('ticket.created', { key: 'PA-7', state: 'backlog' }))).toBe('created PA-7 in backlog')
+    // A state by its label, as the page names it (BAT-75).
+    const label = (st: string) => ({ backlog: 'Backlog', 'wont-fix': "Won't fix" })[st] ?? st
+    expect(describeEvent(ev('ticket.created', { key: 'PA-7', state: 'backlog' }), label)).toBe('created PA-7 in Backlog')
+    expect(describeEvent(ev('ticket.transitioned', { from: 'backlog', to: 'wont-fix' }), label)).toBe("moved from Backlog to Won't fix")
     expect(describeEvent(ev('ticket.transitioned', { from: 'in-progress', to: 'in-review', fields: { head_revision: 'abc1234', verification: [] } }))).toBe(
       'moved from in-progress to in-review, setting head revision, verification',
     )

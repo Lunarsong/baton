@@ -79,7 +79,7 @@ func updateHandler() core.Write[api.TicketUpdateIn, target, api.TicketUpdateOut]
 		},
 		Version: func(c *core.Cmd, in *api.TicketUpdateIn, t *target) error {
 			if fs, ok := t.set["fields"].(map[string]any); ok {
-				if err := lease(c, t.tk, t.sp.category(t.tk.State), WriteFields); err != nil {
+				if err := lease(c, t.tk, t.sp, WriteFields); err != nil {
 					// A move between its arc's steps is the arc's (R405).
 					if err := stepLease(c, &t.sp.Config, t.tk, fs, err); err != nil {
 						return err

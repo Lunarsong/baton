@@ -90,6 +90,7 @@ describe('words', () => {
     // the state it moved to and when.
     const at = new Date(2026, 10, 4, 14, 40).getTime()
     expect(whyText({ why: { reason: 'closed', actor: 'lead', state: 'done', at } }, at + 60_000)).toBe('closed with the ticket when lead moved it to done · 14:40')
+    expect(whyText({ why: { reason: 'closed', actor: 'lead', state: 'wont-fix', at } }, at + 60_000, () => "Won't fix")).toBe("closed with the ticket when lead moved it to Won't fix · 14:40")
     expect(whyText({ why: { reason: 'closed', at } }, at + 60_000)).toBe('closed with the ticket · 14:40')
     // On another day: its day, as every time on a ticket says it (dayClock).
     expect(whyText({ why: { reason: 'closed', at } }, new Date(2026, 10, 20, 9, 0).getTime())).toBe('closed with the ticket · 4\u00a0Nov')

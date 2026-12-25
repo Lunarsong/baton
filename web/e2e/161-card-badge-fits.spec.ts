@@ -113,7 +113,7 @@ test('@phone a held card\'s chip, and the busiest flag row, fit inside the card 
   const { held, busy } = await heldCards(page, lead.web)
   await page.goto('/w/PA/board')
   await boardReady(page)
-  await page.getByRole('tab', { name: /in-progress/i }).first().click()
+  await page.getByRole('tab', { name: /In progress/ }).first().click()
   await fits(page, held, busy, '390')
 })
 

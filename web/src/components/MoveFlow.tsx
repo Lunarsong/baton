@@ -520,7 +520,7 @@ export function useMoveFlow(o: MoveFlowOptions) {
             <>
               <h3 className={s.allowedTitle}>Allowed moves from {stateLabel(o.config, step.t.from)}</h3>
               <p className={s.allowedText} data-testid="allowed-targets">
-                {allowedText(allowed)}
+                {allowedText(allowed, (key) => stateLabel(o.config, key))}
                 {step.more ? `; and ${step.more} more` : ''}
               </p>
               {allowed.length > 0 && (
@@ -622,7 +622,7 @@ export function useMoveFlow(o: MoveFlowOptions) {
           {wipHit && (
             <section className={s.blocker} data-testid="blocked-wip">
               <p>
-                {wip.state ?? step.to} holds {plural(wip.count ?? wipTickets.length, 'ticket')}; its WIP limit is {wip.limit ?? '?'}.
+                {stateLabel(o.config, wip.state ?? step.to)} holds {plural(wip.count ?? wipTickets.length, 'ticket')}; its WIP limit is {wip.limit ?? '?'}.
               </p>
               {wipTickets.length > 0 && <TicketRows keys={wipTickets} />}
             </section>
@@ -649,7 +649,7 @@ export function useMoveFlow(o: MoveFlowOptions) {
     case 'wip': {
       const wip = (step.problem.wip ?? {}) as { state?: string; limit?: number; count?: number }
       const tickets = Array.isArray(step.problem.tickets) ? (step.problem.tickets as string[]) : []
-      const column = wip.state ?? step.to
+      const column = stateLabel(o.config, wip.state ?? step.to)
       api_.ui = (
         <Dialog
           title={`${column} is at its WIP limit`}

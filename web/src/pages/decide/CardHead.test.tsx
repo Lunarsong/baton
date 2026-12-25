@@ -88,6 +88,16 @@ describe('Links (R467)', () => {
     act(() => (el.querySelector('[data-testid="look-picture"]') as HTMLElement).click())
     expect(onPicture).toHaveBeenCalledWith(1)
   })
+
+  it('says under a link why to look at it, and nothing where the asker gave no reason', () => {
+    const looks = [
+      { kind: 'design', label: 'The checkout mock-up', url: 'https://example.org/mock', why: 'Shows where the code goes in each option.' },
+      { kind: 'page', label: 'The FAQ answer', url: 'https://example.org/faq' },
+    ] as DecisionView['looks']
+    const el = mount(<LookFirst looks={looks} decisionKey="PA-D4" />)
+    const why = Array.from(el.querySelectorAll('[data-testid="look"]'), (t) => t.querySelector('[data-testid="look-why"]')?.textContent)
+    expect(why).toEqual(['Shows where the code goes in each option.', undefined])
+  })
 })
 
 describe('a weigh-in’s saved leaning (BAT-209)', () => {

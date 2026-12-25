@@ -62,7 +62,7 @@ func Unhanded(c *core.Cmd, session string) ([]*problem.Problem, error) {
 		}
 		key := fmt.Sprintf("%s-%d", wsKey, number)
 		p := problem.New(problem.CodeHandoffRequired, fmt.Sprintf("Your session holds %s in %s, an active state, with no hand-off under its claim.",
-			key, state), "Write a hand-off that releases the claim (handoff.write with release), or end the session with abandon, which leaves the ticket stranded.")
+			key, cfg.ForType(typ).StateLabel(state)), "Write a hand-off that releases the claim (handoff.write with release), or end the session with abandon, which leaves the ticket stranded.")
 		p.Field = "abandon"
 		p.FixCall = handoffFix(key, entered, false)
 		out = append(out, p)

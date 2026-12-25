@@ -1,6 +1,7 @@
 package ticket
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -28,11 +29,23 @@ import (
 // close a reopen undoes (slice 2c plan, section 2; F1).
 type Ref struct {
 	ID, Key, Type, State, Category string
-	WS, Version, StateEnteredSeq   int64
-	LeftSeq                        int64
+	// Label is its state's label in its own workflow, "" without one.
+	Label                        string
+	WS, Version, StateEnteredSeq int64
+	LeftSeq                      int64
 	// ByReview is the review a move approved by review passed on: the
 	// approval wait it closes is satisfied, naming it (BAT-249).
 	ByReview string
+}
+
+// StateLabel is the words a refusal names its state by, as the config's
+// StateLabel gives them.
+func (r *Ref) StateLabel() string { return cmp.Or(r.Label, r.State) }
+
+// Stands is where the ticket stands, as a refusal says it: "PA-1 is Won't
+// fix, a closed state".
+func (r *Ref) Stands() string {
+	return fmt.Sprintf("%s is %s, a %s state", r.Key, r.StateLabel(), r.Category)
 }
 
 // LoadRef reads the ticket a key names in the command's workspace, under
@@ -72,7 +85,7 @@ func ReadRef(ctx context.Context, q store.Queryer, ws int64, key string) (*Ref, 
 		own = c.ForType(r.Type)
 	}
 	if s, ok := own.StateByName(r.State); ok {
-		r.Category = s.Category
+		r.Category, r.Label = s.Category, s.Label
 	}
 	return r, nil
 }

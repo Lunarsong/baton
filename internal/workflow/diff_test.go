@@ -86,7 +86,7 @@ func TestConfigDiffKeyed(t *testing.T) {
 	})
 	got := paths(Diff(columned(), next))
 	want := map[string][2]string{
-		"states.in-review.label":                            {"", "Review"},
+		"states.in-review.label":                            {"In review", "Review"},
 		"states.blocked":                                    {"", "blocked"},
 		"states.in-progress.wip":                            {"6", "4"},
 		"moves.in-progress->blocked":                        {"", "in-progress->blocked"},

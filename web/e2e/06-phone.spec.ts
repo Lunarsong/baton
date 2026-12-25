@@ -24,7 +24,7 @@ test.describe('@phone', () => {
     await boardReady(page)
     const tabs = page.getByRole('tablist', { name: 'States' })
     await expect(tabs.getByRole('tab')).toHaveCount(9)
-    await expect(tabs.getByRole('tab', { selected: true })).toHaveText(/^backlog\s*2$/)
+    await expect(tabs.getByRole('tab', { selected: true })).toHaveText(/^Backlog\s*2$/)
     await expect(page.getByTestId('column-head')).toHaveCount(1)
     expect(await scrollsSideways(page)).toBe(false)
 
@@ -38,9 +38,9 @@ test.describe('@phone', () => {
     expect(cardBox!.width).toBeGreaterThan(390 - 2 * 24)
 
     // Another tab shows another column.
-    await tabs.getByRole('tab', { name: /^ready\s*\d+$/ }).tap()
+    await tabs.getByRole('tab', { name: /^Ready\s*\d+$/ }).tap()
     await expect(page.getByTestId('column-head')).toHaveAttribute('data-state', 'ready')
-    await tabs.getByRole('tab', { name: /^backlog\s*\d+$/ }).tap()
+    await tabs.getByRole('tab', { name: /^Backlog\s*\d+$/ }).tap()
 
     // Move: the picker rises from the bottom as a sheet, full width, the
     // board still in view above it (round 1, R1-12); a tap moves the card,
@@ -52,17 +52,17 @@ test.describe('@phone', () => {
     expect(box!.width).toBeGreaterThanOrEqual(389)
     expect(box!.y + box!.height).toBeGreaterThanOrEqual(843)
     expect(box!.y).toBeGreaterThan(100)
-    await picker.getByRole('button', { name: /Move to ready/ }).tap()
+    await picker.getByRole('button', { name: /Move to Ready/ }).tap()
     await expect(picker).toBeHidden()
     await expect(column(page, 'backlog').locator(`[data-key="${first}"]`)).toHaveCount(0)
-    await expect(tabs.getByRole('tab', { name: /^backlog\s*\d+$/ })).toHaveText(/^backlog\s*1$/)
-    await expect(tabs.getByRole('tab', { name: /^ready\s*\d+$/ })).toHaveText(/^ready\s*2$/)
+    await expect(tabs.getByRole('tab', { name: /^Backlog\s*\d+$/ })).toHaveText(/^Backlog\s*1$/)
+    await expect(tabs.getByRole('tab', { name: /^Ready\s*\d+$/ })).toHaveText(/^Ready\s*2$/)
 
     // The missing-fields dialog fits too: no sideways scrolling inside it.
-    await tabs.getByRole('tab', { name: /^in-progress\s*\d+/ }).tap()
+    await tabs.getByRole('tab', { name: /^In progress\s*\d+/ }).tap()
     await card(page, working).getByRole('button', { name: `Move ${working}` }).tap()
-    await page.getByRole('dialog', { name: `Move ${working}` }).getByRole('button', { name: /Move to in-review/ }).tap()
-    const fields = page.getByRole('dialog', { name: `Move ${working} to in-review` })
+    await page.getByRole('dialog', { name: `Move ${working}` }).getByRole('button', { name: /Move to In review/ }).tap()
+    const fields = page.getByRole('dialog', { name: `Move ${working} to In review` })
     await expect(fields.getByTestId('missing-fields')).toBeVisible()
     const fits = await fields.evaluate((d) => Array.from(d.querySelectorAll<HTMLElement>('*')).every((e) => e.scrollWidth <= e.clientWidth + 1 || getComputedStyle(e).overflowX === 'hidden'))
     expect(fits).toBe(true)
@@ -72,7 +72,7 @@ test.describe('@phone', () => {
     await fields.getByLabel('Check, row 1').fill('unit tests')
     await fields.getByLabel('Result, row 1').fill('pass')
     await fields.getByLabel('Evidence, row 1').fill('all green')
-    await fields.getByRole('button', { name: 'Move to in-review' }).tap()
+    await fields.getByRole('button', { name: 'Move to In review' }).tap()
     await expect(fields).toBeHidden()
     expect((await lead.web.call('GET', `/v1/tickets/${working}`)).body.ticket.state).toBe('in-review')
 

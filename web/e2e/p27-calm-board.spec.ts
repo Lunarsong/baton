@@ -27,17 +27,17 @@ test('the title is one line; open columns offer "+", finished ones "…"; the fi
   await expect(page.getByTestId('page-sub')).toHaveCount(0)
 
   // Basic's six open states each have a "+"; done and wont-fix have "…".
-  for (const st of ['backlog', 'ready', 'in-progress', 'in-review', 'awaiting-approval', 'approved']) {
-    await expect(head(page, st).getByRole('link', { name: `New ticket in ${st}` })).toBeVisible()
+  for (const [st, label] of Object.entries({ backlog: 'Backlog', ready: 'Ready', 'in-progress': 'In progress', 'in-review': 'In review', 'awaiting-approval': 'Awaiting approval', approved: 'Approved' })) {
+    await expect(head(page, st).getByRole('link', { name: `New ticket in ${label}` })).toBeVisible()
     await expect(head(page, st).getByTestId('column-more')).toHaveCount(0)
   }
-  for (const st of ['done', 'wont-fix']) {
-    await expect(head(page, st).getByRole('button', { name: `More for ${st}` })).toBeVisible()
+  for (const [st, label] of Object.entries({ done: 'Done', 'wont-fix': "Won't fix" })) {
+    await expect(head(page, st).getByRole('button', { name: `More for ${label}` })).toBeVisible()
     await expect(head(page, st).getByTestId('column-add')).toHaveCount(0)
   }
   // The heading is the state's name alone (board.html's .col-name); its
   // count and action are not part of it.
-  await expect(head(page, 'ready').getByRole('heading', { level: 2 })).toHaveText('ready')
+  await expect(head(page, 'ready').getByRole('heading', { level: 2 })).toHaveText('Ready')
   // A 32-pixel target with a mouse (R121c).
   const plus = (await head(page, 'ready').getByTestId('column-add').boundingBox())!
   expect(plus.width).toBeGreaterThanOrEqual(32)
@@ -65,9 +65,9 @@ test('a full column\'s badge sits on a line under its head, so the state\'s name
   await boardReady(page)
 
   // The column is one region, named in words: its state, its tickets and its limit.
-  const region = page.getByRole('region', { name: `ready, ${ready} ${ready === 1 ? 'ticket' : 'tickets'}, full at its limit of ${ready}`, exact: true })
+  const region = page.getByRole('region', { name: `Ready, ${ready} ${ready === 1 ? 'ticket' : 'tickets'}, full at its limit of ${ready}`, exact: true })
   await expect(region).toBeVisible()
-  await expect(region.getByRole('heading', { level: 2 })).toHaveText('ready')
+  await expect(region.getByRole('heading', { level: 2 })).toHaveText('Ready')
   await expect(region.getByTestId('card')).toHaveCount(ready)
 
   // The badge is on the line under the head, the name whole above it.
@@ -91,11 +91,12 @@ test('a full column\'s badge sits on a line under its head, so the state\'s name
 test('"+" on a column makes the ticket in that state, asking for what the states on the way need @desktop', async ({ leadPage: page, lead }) => {
   await page.goto('/w/PA/board')
   await boardReady(page)
-  await head(page, 'in-progress').getByRole('link', { name: 'New ticket in in-progress' }).click()
+  await head(page, 'in-progress').getByRole('link', { name: 'New ticket in In progress' }).click()
   await expect(page).toHaveURL(/\/w\/PA\/new\?state=in-progress$/)
   const form = page.getByTestId('new-ticket')
   await expect(form.getByTestId('new-state')).toHaveValue('in-progress')
-  await expect(form.getByText('Made in backlog, then moved to ready, then in-progress.')).toBeVisible()
+  await expect(form.getByTestId('new-state').locator('option:checked')).toHaveText('In progress')
+  await expect(form.getByText('Made in Backlog, then moved to Ready, then In progress.')).toBeVisible()
   // Ready needs a goal, so the goal is asked for, not optional.
   await form.getByLabel('Title').fill('Receipts: show the gift card last')
   await form.getByRole('button', { name: 'Create ticket' }).click()
@@ -105,7 +106,7 @@ test('"+" on a column makes the ticket in that state, asking for what the states
   await form.getByRole('button', { name: 'Create ticket' }).click()
   await expect(page.getByTestId('ticket-page')).toBeVisible()
   const t = new URL(page.url()).pathname.split('/').pop()!
-  await expect(page.getByTestId('toast').filter({ hasText: `${t} created in in-progress.` })).toBeVisible()
+  await expect(page.getByTestId('toast').filter({ hasText: `${t} created in In progress.` })).toBeVisible()
   expect(want(await lead.web.call('GET', `/v1/tickets/${t}`), 200, 'ticket.get').ticket.state).toBe('in-progress')
 
   // Choosing another state on the form asks for that state's fields too.
@@ -116,7 +117,7 @@ test('"+" on a column makes the ticket in that state, asking for what the states
   await expect(page.getByTestId('new-ticket-fields')).toContainText('Verification')
   await expect(page.getByTestId('new-ticket-fields')).not.toContainText('(optional)')
   await form.getByTestId('new-state').selectOption('backlog')
-  await expect(form.getByText('Made in backlog, then moved')).toHaveCount(0)
+  await expect(form.getByText('Made in Backlog, then moved')).toHaveCount(0)
   await expect(form.getByText('Goal (optional)', { exact: true })).toBeVisible()
 })
 
@@ -133,7 +134,7 @@ test('a refused move on the way leaves the ticket where it reached, with the ref
   await form.getByRole('button', { name: 'Create ticket' }).click()
   await expect(page.getByTestId('ticket-page')).toBeVisible()
   const t = new URL(page.url()).pathname.split('/').pop()!
-  await expect(page.getByTestId('toast').filter({ hasText: `${t} was created in backlog. The move to ready was refused:` })).toBeVisible()
+  await expect(page.getByTestId('toast').filter({ hasText: `${t} was created in Backlog. The move to Ready was refused:` })).toBeVisible()
   expect(want(await lead.web.call('GET', `/v1/tickets/${t}`), 200, 'ticket.get').ticket.state).toBe('backlog')
 })
 
@@ -148,10 +149,10 @@ test('"…" on a finished column hides its cards for this viewer, counted, until
   // an open card draws its bars.
   await expect(card(page, t).locator('[data-level]')).toHaveCount(0)
   await expect(card(page, open).locator('[data-level]')).toBeVisible()
-  const more = head(page, 'wont-fix').getByRole('button', { name: 'More for wont-fix' })
+  const more = head(page, 'wont-fix').getByRole('button', { name: "More for Won't fix" })
   await more.click()
   await expect(more).toHaveAttribute('aria-expanded', 'true')
-  await page.getByRole('button', { name: 'Hide the cards in wont-fix' }).click()
+  await page.getByRole('button', { name: "Hide the cards in Won't fix" }).click()
   await expect(card(page, t)).toHaveCount(0)
   await expect(column(page, 'wont-fix').getByTestId('column-hidden')).toContainText('1 card hidden')
   // The head still counts the column's cards.
@@ -162,7 +163,7 @@ test('"…" on a finished column hides its cards for this viewer, counted, until
   await page.reload()
   await boardReady(page)
   await expect(card(page, t)).toHaveCount(0)
-  await column(page, 'wont-fix').getByRole('button', { name: 'Show the cards in wont-fix' }).click()
+  await column(page, 'wont-fix').getByRole('button', { name: "Show the cards in Won't fix" }).click()
   await expect(card(page, t)).toBeVisible()
   await expect(column(page, 'wont-fix').getByTestId('column-hidden')).toHaveCount(0)
 })

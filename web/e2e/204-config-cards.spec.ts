@@ -149,7 +149,7 @@ test('an admin edits Capacity and Labels in their cards, sees a duplicate on its
 
 test('an admin edits Fields and Findings in their cards; removing a field a state requires is refused on its row', async ({ leadPage: page, lead }) => {
   test.setTimeout(120_000)
-  type Cfg = { fields: Record<string, unknown>; severities?: string[]; grants?: { finding_decline?: string[] }; workflow: { states: { name: string; required_fields?: string[] }[] } }
+  type Cfg = { fields: Record<string, unknown>; severities?: string[]; grants?: { finding_decline?: string[] }; workflow: { states: { name: string; label?: string; required_fields?: string[] }[] } }
   const read = async () => want(await lead.web.call('GET', '/v1/workspaces/PA/config'), 200, 'config.get') as { config: Cfg; config_version: number }
   const before = (await read()).config
   expect(before.fields.risk).toBeUndefined()
@@ -176,7 +176,7 @@ test('an admin edits Fields and Findings in their cards; removing a field a stat
 
   // A state requires it, as the workflow editor's Required fields tab sets.
   const c = await read()
-  const state = c.config.workflow.states[1].name
+  const state = c.config.workflow.states[1].label
   const states = c.config.workflow.states.map((st, i) => (i === 1 ? { ...st, required_fields: [...(st.required_fields ?? []), 'risk'] } : st))
   want(await lead.web.call('PUT', '/v1/workspaces/PA/config', { expected_version: c.config_version, config: { ...c.config, workflow: { ...c.config.workflow, states } } }), 200, 'config.change')
   await page.reload()

@@ -5,10 +5,11 @@ import { detailOver, itemChanges } from './AddDialogs'
 import { fromStepOf, planHref, stepIn } from './FromPlan'
 
 describe('a plan step’s detail (BAT-143, BAT-145)', () => {
-  it('names a ticket’s plan step from its parent and fields.from_item, and none for any other ticket', () => {
-    expect(fromStepOf({ parent: 'PA-7', fields: { from_item: 'i_01' } })).toEqual({ arc: 'PA-7', item: 'i_01' })
-    expect(fromStepOf({ fields: { from_item: 'i_01' } })).toBeUndefined()
-    expect(fromStepOf({ parent: 'PA-7', fields: {} })).toBeUndefined()
+  it('names a ticket’s plan step from its nearest arc, else its parent, and fields.from_item, and none for any other ticket', () => {
+    expect(fromStepOf({ parent: 'PA-9', fields: { from_item: 'i_01' } }, 'PA-7')).toEqual({ arc: 'PA-7', item: 'i_01' })
+    expect(fromStepOf({ parent: 'PA-7', fields: { from_item: 'i_01' } }, undefined)).toEqual({ arc: 'PA-7', item: 'i_01' })
+    expect(fromStepOf({ fields: { from_item: 'i_01' } }, undefined)).toBeUndefined()
+    expect(fromStepOf({ parent: 'PA-7', fields: {} }, 'PA-7')).toBeUndefined()
     expect(planHref('PA-7')).toBe('/t/PA-7#plan')
   })
 

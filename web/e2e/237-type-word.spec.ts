@@ -47,7 +47,7 @@ test('a ticket’s header leads its facts with its type, “Task ·” before it
     const type = meta.getByTestId('ticket-type')
     await expect(type).toHaveText('Task ·')
     const first = meta.locator('[data-fgrp]').first()
-    await expect(first).toHaveText(/^Task ·\s*in-progress/)
+    await expect(first).toHaveText(/^Task ·\s*In progress/)
     // The word, then the state's pill, then the priority; no "task" after it.
     expect(await first.evaluate((g) => Array.from(g.children).map((c) => c.getAttribute('data-testid')))).toEqual(['ticket-type', 'ticket-state', 'ticket-priority'])
     await expect(first).not.toContainText(/normal\s*task/)

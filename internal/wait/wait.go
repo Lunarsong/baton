@@ -150,7 +150,10 @@ type closedPayload struct {
 	// SatisfiedByReview names the review an approval by review passed on
 	// (BAT-249).
 	SatisfiedByReview string `json:"satisfied_by_review,omitempty"`
-	Reason            string `json:"reason,omitempty"`
+	// Entry names the entry a wait.closed closed it with, sent with
+	// satisfies (BAT-49).
+	Entry  string `json:"entry,omitempty"`
+	Reason string `json:"reason,omitempty"`
 	// AsCoordinator marks a wait a coordinator closed or cancelled for
 	// people, or one its act for people closed (BAT-D39 C).
 	AsCoordinator bool `json:"as_coordinator,omitempty"`
@@ -164,7 +167,7 @@ func Add(c *core.Cmd, t *ticket.Ref, kind, target string, due *int64) (*Wait, er
 	// The callers check both rules at stage 10, every broken one at once;
 	// these are the backstop.
 	if t.Category == workflow.CategoryDone || t.Category == workflow.CategoryClosed {
-		return nil, problem.TicketClosed(fmt.Sprintf("%s is %s, a %s state: a closed ticket waits on nothing.", t.Key, t.State, t.Category))
+		return nil, problem.TicketClosed(t.Stands() + ": a closed ticket waits on nothing.")
 	}
 	var open int
 	if err := c.Q.QueryRowContext(c.Ctx, "SELECT COUNT(*) FROM wait WHERE workspace_id = ? AND ticket_id = ? AND state = 'open'",
@@ -290,7 +293,7 @@ func Cancel(c *core.Cmd, kind, target string, ticketIDs []string, reason string)
 // closeWait closes an open wait, recording typ: wait.satisfied (its
 // condition met by the event pl names), wait.cancelled (with pl's reason)
 // or wait.closed (by hand, satisfied by its own event, with pl's optional
-// reason), addressed to whom it is owed; then it raises its ticket's
+// reason or entry), addressed to whom it is owed; then it raises its ticket's
 // updated_seq.
 func closeWait(c *core.Cmd, w *Wait, typ string, pl closedPayload) error {
 	state, cancelReason := StateSatisfied, ""
@@ -479,6 +482,11 @@ type Owing func(ctx context.Context, q store.Queryer, ws int64, targets []string
 type Named struct {
 	// Name is the target as people call it: a decision's key.
 	Name string
+	// Label is the state an approval wait is in as words name it, where
+	// Name is its key; "" for another kind.
+	Label string
+	// arcLabel is that state's label in the arc workflow, for an arc's wait.
+	arcLabel string
 	// By names the party that owes the next step: a handle, role:<label>
 	// or any_human, and the actors now able to give it.
 	By OwedBy

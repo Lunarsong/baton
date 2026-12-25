@@ -9,7 +9,7 @@
 import type { Page } from '@playwright/test'
 import type { WebClient } from './support/api'
 import { boardReady, expect, test } from './support/fixtures'
-import { goalTicket, moveTo } from './support/needs'
+import { goalTicket, moveTo, toApproval } from './support/needs'
 import { rewrite } from './support/rewrite'
 
 interface World {
@@ -91,8 +91,8 @@ test("@desktop @webkit the board says Not moved in one line; Show lists each tic
   // In the board's order: backlog's two before ready's one.
   await expect(rows(page).last()).toHaveAttribute('data-key', w.ready)
   const row = (k: string) => page.locator(`[data-testid="board-not-moved-row"][data-key="${k}"]`)
-  await expect(row(w.gift)).toHaveText(`${w.gift} Plan the gift-card refund rulesplan-1 worked on this but hasn't moved it out of backlogMove it to ready, then in-progress →`)
-  await expect(row(w.ready)).toHaveText(`${w.ready} Plan the refund flow for split paymentsplan-1 worked on this but hasn't moved it out of readyMove it to in-progress →`)
+  await expect(row(w.gift)).toHaveText(`${w.gift} Plan the gift-card refund rulesplan-1 worked on this but hasn't moved it out of BacklogMove it to Ready, then In progress →`)
+  await expect(row(w.ready)).toHaveText(`${w.ready} Plan the refund flow for split paymentsplan-1 worked on this but hasn't moved it out of ReadyMove it to In progress →`)
   await expect(row(w.balance)).toContainText('impl-2 handed it off a day ago and nobody picked it up')
   await expect(row(w.balance)).toContainText('Pick it up, or ask a person who should →')
   await expect(row(w.quiet)).toHaveCount(0)
@@ -127,6 +127,43 @@ test("@desktop @webkit the board says Not moved in one line; Show lists each tic
   await page.getByRole('combobox', { name: 'Lanes' }).selectOption('assignee')
   await expect(page.getByRole('combobox', { name: 'Lanes' })).toHaveValue('assignee')
   await expect(words(page)).toHaveText("3 tickets haven't moved")
+})
+
+test("@desktop an approved ticket its agent has not closed: the board's list and the Check row say so, with the move to done (BAT-269)", async ({ leadPage: page, lead }) => {
+  test.setTimeout(90_000)
+  const t = await goalTicket(lead.web, 'Split a refund across two cards')
+  await toApproval(lead.web, t)
+  await moveTo(lead.web, t, 'approved')
+  await page.route('**/v1/workspaces/PA/board', (route) =>
+    rewrite(route, (json) => {
+      for (const col of json.columns ?? []) for (const c of col.cards ?? []) if (c.key === t) Object.assign(c, { behind: 'approved_unmoved', behind_by: 'impl-1' })
+    }),
+  )
+  await page.route('**/v1/needs**', async (route) => {
+    if (new URL(route.request().url()).searchParams.get('fields') === 'counts') return route.fallback()
+    await rewrite(route, (json) => {
+      const row = { id: 'e1.9999', at: Date.now() - 3_600_000, source: 'behind', workspace: 'PA', ticket: t, actor: 'impl-1', code: 'approved_unmoved', what: 'impl-1 has not closed it since it was approved', read: 'ticket.get', state: 'approved', span_s: 90_000 }
+      const sections = json.sections ?? []
+      let check = sections.find((x: { section: string }) => x.section === 'check')
+      if (!check) sections.push((check = { section: 'check', count: 0, checks: [] }))
+      check.checks = [row, ...(check.checks ?? [])]
+      check.count += 1
+      return { ...json, sections }
+    })
+  })
+
+  await page.goto('/w/PA/board')
+  await boardReady(page)
+  await page.getByTestId('board-not-moved-show').click()
+  const row = page.locator(`[data-testid="board-not-moved-row"][data-key="${t}"]`)
+  await expect(row).toHaveText(`${t} Split a refund across two cardsimpl-1 has not closed it since it was approvedMove it to Done →`)
+
+  await page.goto('/')
+  const check = page.locator('[data-testid="needs-check-row"][data-source="behind"]')
+  await expect(check).toHaveCount(1)
+  await expect(check).toContainText(`impl-1 has not closed ${t} since it was approved`)
+  await expect(check).toContainText('Not moved for a day')
+  await expect(check).toContainText(`you can move it on ${t}`)
 })
 
 test("@phone the line sits under the tools, says it shorter, and its list fits the screen", async ({ leadPage: page, lead }) => {

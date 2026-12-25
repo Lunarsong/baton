@@ -231,7 +231,9 @@ type WaitView struct {
 	// ClosedWhy says how a closed wait closed when its condition did not
 	// close it: a question wait whose question closed with its ticket,
 	// which a reopen of the ticket opens again. It then has no closes_when.
-	ClosedWhy      string   `json:"closed_why,omitempty" doc:"How a closed wait closed when its condition did not close it" example:"its question closed with the ticket"`
+	ClosedWhy string `json:"closed_why,omitempty" doc:"How a closed wait closed when its condition did not close it" example:"its question closed with the ticket"`
+	// Entry is the evidence of a wait closed by entry.append's satisfies.
+	Entry          string   `json:"entry,omitempty" doc:"The entry that closed it, sent with satisfies: the result it waited for" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
 	DueAt          int64    `json:"due_at,omitempty" doc:"When it falls due, in UTC milliseconds"`
 	SatisfiedBySeq int64    `json:"satisfied_by_seq,omitempty" doc:"The event that met its condition"`
 	CancelReason   string   `json:"cancel_reason,omitempty"`

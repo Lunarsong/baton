@@ -347,10 +347,16 @@ describe('a Not moved row names its ticket, what the agent did and where a perso
     // Its row falls due at half the idle limit, not after a day (R313).
     ['claimed_unmoved', 'impl-1 holds PA-2 but has not moved it', 'Not moved: claimed, unmoved', ['it hears this on its next call']],
     ['items_untouched', 'impl-1 has not touched its items on PA-2', 'Not moved for a day: items untouched', ['it hears this on its next call']],
+    ['approved_unmoved', 'impl-1 has not closed PA-2 since it was approved', 'Not moved for a day', undefined],
   ])('%s', (code, title, why, notes) => {
     expect(refusedWords(row(code))).toEqual({ title, why, tone: 'warn', notes, where: 'you can move it on PA-2' })
     expect(checkKey(row(code))).toBe('PA-2')
     expect(checkHref(row(code))).toBe('/t/PA-2')
+  })
+
+  it('approved_unmoved: two or more are one line, said of them all (BAT-269)', () => {
+    const line: CheckRow = { ...row('approved_unmoved'), ticket: undefined, group: 'g3.approved_unmoved.a_1', count: 2, tickets: ['PA-2', 'PA-3'] }
+    expect(groupWords(line)).toMatchObject({ title: 'impl-1 has not closed 2 tickets since they were approved', why: 'Not moved for a day' })
   })
 
   // A said-done row falls due after behind_check_after_h.said_done (no row while unset), not after a day (BAT-251).

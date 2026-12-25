@@ -5,7 +5,8 @@
 // to where the person acts and never act in place (R92). Opening a row
 // reads it; Mark all read reads them all. A row that arrives while the list
 // is open waits behind an "n new" pill, so nothing moves under the pointer
-// (R175). The list is read once a minute, when the window gains focus and
+// (R175); into an empty list, as one opened before its first read, rows go at
+// once. The list is read once a minute, when the window gains focus and
 // when the page's feed hears a notifying event, not on each page opened
 // (R375).
 import { useEffect, useId, useRef, useState, type ComponentType } from 'react'
@@ -45,6 +46,8 @@ const ICONS: Record<BellRow['kind'], ComponentType<{ size?: number; className?: 
 const EMPTY =
   'No notifications. Items for you that are overdue, urgent or due within a day, escalations to you, overrides of your answers, your claims taken over or broken, and failed sign-ins to your account come here. Everything else goes to your digest.'
 
+const UNREAD = 'Your notifications could not be read. The bell reads again within a minute.'
+
 /** The bell and its list. names: workspace names by key, for each row's place. */
 export function Bell({ names }: { names: ReadonlyMap<string, string> }) {
   const q = useApi(KEY, () => call(() => api.GET('/v1/notifications')), { trust: EVERY_MS })
@@ -83,14 +86,18 @@ export function Bell({ names }: { names: ReadonlyMap<string, string> }) {
   }
   useMenuClosing(open, close, box, () => box.current?.querySelector<HTMLElement>('button'))
 
-  // While open, the rows shown are those there when it opened; later ones wait behind the pill.
-  const shown = open && held ? latest.filter((n) => held.has(n.id)) : latest
-  const arrived = open && held ? latest.filter((n) => !held.has(n.id)).length : 0
+  // While open, the rows shown are those there when it opened, or the first to come into an empty list; later ones wait behind the pill.
+  const holding = open && !!held?.size
+  const shown = holding ? latest.filter((n) => held!.has(n.id)) : latest
+  const arrived = holding ? latest.filter((n) => !held!.has(n.id)).length : 0
   // The rows held and the list's as_of as they were read: Mark all read reads to there, not past a row behind the pill.
   const hold = () => {
     setHeld(new Set(latest.map((n) => n.id)))
     setHeldAsOf(q.data?.as_of)
   }
+  useEffect(() => {
+    if (open && held?.size === 0 && latest.length > 0) hold()
+  })
   const toggle = () => {
     if (open) return close()
     hold()
@@ -142,7 +149,8 @@ export function Bell({ names }: { names: ReadonlyMap<string, string> }) {
             </Button>
           )}
           {shown.length === 0 ? (
-            <p className={s.empty}>{EMPTY}</p>
+            // With rows behind the pill, those shown having gone, the pill says it all.
+            arrived === 0 && <p className={s.empty}>{q.data ? EMPTY : q.error ? UNREAD : 'Reading your notifications…'}</p>
           ) : (
             <ul className={s.list}>
               {shown.map((n) => {

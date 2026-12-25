@@ -13,7 +13,7 @@ import { ProblemNotice, problemOf } from '../components/ProblemNotice'
 import { problemText } from '../lib/problem'
 import { charsLeft, SUMMARY_LIMITS } from '../lib/summary'
 import { useIdemKey, useSubmit } from '../lib/useSubmit'
-import { checkInput, edge, emptyInput, fieldSpec, inputValue, type FieldInput as Value, allowedTargets, isFinished, pathTo, startNeeds, startStates, type FieldSpec } from '../lib/workflow'
+import { checkInput, edge, emptyInput, fieldSpec, inputValue, type FieldInput as Value, allowedTargets, isFinished, pathTo, startNeeds, startStates, stateLabel, type FieldSpec } from '../lib/workflow'
 import { Button } from '../ui/Button'
 import { ErrorState } from '../ui/ErrorState'
 import { Select } from '../ui/Select'
@@ -185,6 +185,7 @@ export function NewTicketPage() {
   }, [cfg])
 
   const initial = cfg?.workflow?.initial ?? ''
+  const named = (st: string) => stateLabel(cfg, st)
   // The state it is made in: the first, or an open state the first reaches.
   const starts = startStates(cfg)
   // Automatic files the ticket in its ready state (D34 A): State turns to
@@ -349,12 +350,12 @@ export function NewTicketPage() {
           at = to
         } catch (e) {
           const why = e instanceof ApiError ? problemText(e.problem) : problemOf(e).detail
-          toast(`${key} was created in ${at}. The move to ${to} was refused: ${why}${notAttached}`, 'error')
+          toast(`${key} was created in ${named(at)}. The move to ${named(to)} was refused: ${why}${notAttached}`, 'error')
           navigate(`/t/${key}`)
           return
         }
       }
-      toast(`${path.length ? `${key} created in ${target}.` : `${key} created.`}${notAttached}`, refused.length ? 'error' : 'success')
+      toast(`${path.length ? `${key} created in ${named(target)}.` : `${key} created.`}${notAttached}`, refused.length ? 'error' : 'success')
       navigate(`/t/${key}`)
     } catch (e) {
       idem.settle(e)
@@ -460,7 +461,7 @@ export function NewTicketPage() {
           onChange={setGoal}
           rows={2}
           onSubmit={() => formRef.current?.requestSubmit()}
-          hint={`What does done look like? ${limitText(goalLeft, SUMMARY_LIMITS.goal)}${goalRequired ? ` Required, as ${needGoal.filter((st) => [initial, ...path].includes(st)).join(' and ') || target} needs one.` : needGoal.length ? ` Moving to ${needGoal.join(' or ')} needs one.` : ''}`}
+          hint={`What does done look like? ${limitText(goalLeft, SUMMARY_LIMITS.goal)}${goalRequired ? ` Required, as ${needGoal.filter((st) => [initial, ...path].includes(st)).map(named).join(' and ') || named(target)} needs one.` : needGoal.length ? ` Moving to ${needGoal.map(named).join(' or ')} needs one.` : ''}`}
           error={checked && goalError ? goalError : undefined}
           testId="new-goal"
           members={mentionOffer}
@@ -486,8 +487,8 @@ export function NewTicketPage() {
             name="state"
             value={target}
             onChange={(e) => setStart(e.target.value)}
-            options={starts}
-            hint={autoSends && ready && ready !== initial ? autoStateHint(cfg, suggestedNow ? suggested?.files_in : undefined, ready) : path.length ? `Made in ${initial}, then moved to ${path.join(', then ')}.` : undefined}
+            options={starts.map((st) => ({ value: st, label: named(st) }))}
+            hint={autoSends && ready && ready !== initial ? autoStateHint(cfg, suggestedNow ? suggested?.files_in : undefined, ready) : path.length ? `Made in ${named(initial)}, then moved to ${path.map(named).join(', then ')}.` : undefined}
             data-testid="new-state"
           />
           <Select label="Type" name="type" value={type} onChange={(e) => setType(e.target.value)} options={cfg?.types ?? []} />
@@ -522,7 +523,7 @@ export function NewTicketPage() {
             {specs.map((sp) => (
               <FieldInput
                 key={sp.path}
-                spec={required.has(sp.name) ? { ...sp, hint: [sp.hint, `Required in ${whereNeeded(sp.name)}.`].filter(Boolean).join(' ') } : sp}
+                spec={required.has(sp.name) ? { ...sp, hint: [sp.hint, `Required in ${named(whereNeeded(sp.name))}.`].filter(Boolean).join(' ') } : sp}
                 ws={ws}
                 value={values[sp.path] ?? emptyInput(sp)}
                 onChange={(v) => setValues((xs) => ({ ...xs, [sp.path]: v }))}

@@ -42,11 +42,20 @@ const server = vi.hoisted(() => {
 import { clearCache } from '../api/useApi'
 import { SessionProvider, useSession } from '../session'
 import { ToastProvider } from '../ui/Toast'
-import { owedName, useReviewParts, type ReviewDone, type ReviewOpen } from './ReviewStep'
+import { doneWords, owedName, useReviewParts, type ReviewDone, type ReviewOpen } from './ReviewStep'
+
+describe('doneWords', () => {
+  it('says where the move took the ticket by the state’s label (BAT-75)', () => {
+    const label = (st: string) => ({ approved: 'Approved', 'in-review': 'In review' })[st] ?? st
+    expect(doneWords('PA-7', { outcome: 'approved', to: 'approved', label: 'approve' }, label)).toBe('Approved · PA-7 moved to Approved.')
+    expect(doneWords('PA-7', { outcome: 'rejected', to: 'in-review', label: 'reject' }, label)).toBe('Rejected · PA-7 moved back to In review, with your reason.')
+  })
+})
 
 describe('owedName', () => {
   const cur = (state: string, addressees?: string[]) => ({ decisions: { decisions: [{ key: 'PA-D7', state, addressees }] } }) as unknown as Parameters<typeof owedName>[1]
   const w = { kind: 'decision' as const, target: 'PA-D7', owed_by: 'lead' }
+
   it('names each an open decision asks, from the view’s brief (R406)', () => {
     expect(owedName(w, cur('open', ['lead', 'role:designer', 'any_human']))).toBe('lead, role designer and any person')
   })

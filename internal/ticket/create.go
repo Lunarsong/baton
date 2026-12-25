@@ -459,7 +459,7 @@ func createRules(c *core.Cmd, in *api.TicketCreateIn, t *target, r *rules) {
 	}
 	full["fields"], small["fields"] = fields, smallFields
 	p := problem.RequiredFieldsMissing(
-		fmt.Sprintf("Creating a ticket in %s needs %s.", cfg.Workflow.Initial, needsWords(plain, oneOf, initial.RequiredOneOf)),
+		fmt.Sprintf("Creating a ticket in %s needs %s.", cfg.StateLabel(cfg.Workflow.Initial), needsWords(plain, oneOf, initial.RequiredOneOf)),
 		all,
 		&problem.FixCall{Method: http.MethodPost, Path: "/v1/workspaces/" + c.WSKey + "/tickets", Body: full})
 	p.Fix = "Resend once with " + resendWords(cfg, plain, all, oneOf, initial.RequiredOneOf) + "."
@@ -737,7 +737,7 @@ func createSummaryRules(c *core.Cmd, cfg *workflow.Config, initial workflow.Stat
 	if len(vs) == 0 {
 		return
 	}
-	p := problem.RequiredFieldsMissing(fmt.Sprintf("Creating a ticket in %s needs %s.", cfg.Workflow.Initial, countFields(len(vs))), vs,
+	p := problem.RequiredFieldsMissing(fmt.Sprintf("Creating a ticket in %s needs %s.", cfg.StateLabel(cfg.Workflow.Initial), countFields(len(vs))), vs,
 		&problem.FixCall{Method: http.MethodPost, Path: "/v1/workspaces/" + c.WSKey + "/tickets", Body: map[string]any{"summary": sum}})
 	p.Fix = "Resend once with " + resendText(vs) + "."
 	p.WhoCan = &problem.WhoCan{Access: []string{"admin", "member", "agent"}}

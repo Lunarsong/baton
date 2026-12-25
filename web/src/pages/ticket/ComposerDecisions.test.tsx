@@ -112,7 +112,19 @@ describe('the composer names the decisions waiting on the writer (R209 item 5)',
     act(() => m.host.querySelector<HTMLButtonElement>('[data-testid="composer-decision-answer"]')!.click())
     expect(onCard).toHaveBeenCalledWith('PA-D1', 'Go')
     expect(m.area().value).toBe('Go')
-    act(() => m.handle().clear('Go'))
+    act(() => m.handle().clear('Go', 'Go'))
     expect(m.area().value).toBe('')
+  })
+
+  it('keeps what was typed since the card took its words, and all it holds when it gave none', () => {
+    const m = mount([decision(1)])
+    m.use()
+    // The card was closed while its Send counted, and a new note begun.
+    m.type('The export also needs a date')
+    act(() => m.handle().clear('Go', 'Go'))
+    expect(m.area().value).toBe('The export also needs a date')
+    m.type(' ')
+    act(() => m.handle().clear('Said on the card alone', ' '))
+    expect(m.area().value).toBe(' ')
   })
 })

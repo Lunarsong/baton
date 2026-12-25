@@ -60,7 +60,7 @@ test('a move needing thirty fields asks for all thirty, though the refusal lists
   const inputs = fields.getByRole('textbox')
   await expect(inputs).toHaveCount(30)
   for (let i = 0; i < 30; i++) await inputs.nth(i).fill(`filled ${i}`)
-  await page.getByRole('dialog').getByRole('button', { name: 'Move to ready' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Move to Ready' }).click()
   await expect(fields).toBeHidden()
   await expect.poll(async () => (await lead.web.call('GET', `/v1/tickets/${key}`)).body.ticket.state).toBe('ready')
 })

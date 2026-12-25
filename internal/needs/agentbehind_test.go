@@ -3,12 +3,15 @@ package needs_test
 import (
 	"net/http"
 	"net/url"
+	"slices"
 	"testing"
+	"time"
 
 	"baton/internal/api"
 	"baton/internal/apitest"
 	"baton/internal/store"
 	"baton/internal/testenv"
+	"baton/internal/workflow"
 )
 
 // TestAgentNotMovedRows (R382, R384): an agent's needs.get Check lists its
@@ -74,12 +77,66 @@ func TestAgentWorkedRowWords(t *testing.T) {
 		}
 		var d api.Digest
 		w.impl.Call("digest.get", nil, nil).WantStatus(t, http.StatusOK).JSON(t, &d)
-		const words = "impl-1 worked on this but hasn't moved it out of ready"
+		const words = "impl-1 worked on this but hasn't moved it out of Ready"
 		if len(checks) != 1 || checks[0].Code != api.BehindWorking || checks[0].What != words {
 			t.Fatalf("the agent's own row: %+v, want %q", checks, words)
 		}
-		if r := d.Behind.Rows; len(r) != 1 || r[0].Why != api.BehindWorking || r[0].By != "impl-1" || r[0].State != "ready" {
+		if r := d.Behind.Rows; len(r) != 1 || r[0].Why != api.BehindWorking || r[0].By != "impl-1" || r[0].State != "Ready" {
 			t.Fatalf("the digest's row: %+v", r)
+		}
+	})
+}
+
+// TestArcInCheckingNotApproved (BAT-269; fake clock): an arc in Checking
+// still waits for its approval, though its move to done is not a person's
+// alone, so a day later it is approved_unmoved to nobody.
+func TestArcInCheckingNotApproved(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		arc, _ := arcPlan(t, w, "Receipts by email", 2, true)
+		w.move(w.lead, arc, "checking", nil)
+		w.Advance(25 * time.Hour)
+		var got api.TicketGetOut
+		w.lead.CallQuery("ticket.get", apitest.P{"key": arc}, url.Values{"view": {"current"}}, nil).WantStatus(t, http.StatusOK).JSON(t, &got)
+		if b := got.Current.Flags.Behind; got.Ticket.State != "checking" || b != nil && slices.Contains(b.Reasons, api.BehindApproved) {
+			t.Fatalf("an arc in %s, waiting for its approval, is flagged %+v", got.Ticket.State, b)
+		}
+	})
+}
+
+// TestArcApprovedAndNotClosed (BAT-269; fake clock): an arc is judged by the
+// arc workflow: accepted into a state of that workflow alone, with an open
+// move from it to done, it is approved_unmoved.
+func TestArcApprovedAndNotClosed(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		wf := workflow.ArcWorkflowSeed()
+		done := slices.IndexFunc(wf.States, func(s workflow.State) bool { return s.Name == "done" })
+		wf.States = slices.Insert(wf.States, done, workflow.State{Name: "accepted", Category: workflow.CategoryReview, Label: "Accepted"})
+		wf.Transitions = append(wf.Transitions, workflow.Transition{From: []string{"accepted"}, To: "done"})
+		for i := range wf.Transitions {
+			if e := &wf.Transitions[i]; e.Label == "accept" {
+				e.To = "accepted"
+			}
+		}
+		w.SetConfig(apitest.PA, func(cfg map[string]any) { cfg["arc_workflow"] = wf })
+		arc, _ := arcPlan(t, w, "Receipts by email", 2, true)
+		w.move(w.lead, arc, "checking", nil)
+		w.move(w.lead, arc, "accepted", nil)
+		w.Advance(2 * time.Hour)
+		var got api.TicketGetOut
+		w.lead.CallQuery("ticket.get", apitest.P{"key": arc}, url.Values{"view": {"current"}}, nil).WantStatus(t, http.StatusOK).JSON(t, &got)
+		if b := got.Current.Flags.Behind; b == nil || !slices.Contains(b.Reasons, api.BehindApproved) || b.By != "impl-1" {
+			t.Fatalf("an arc accepted two hours ago and not closed is flagged %+v; want approved_unmoved by impl-1", b)
+		}
+		var needs api.NeedsGetOut
+		w.impl.CallQuery("needs.get", nil, url.Values{"section": {"check"}}, nil).WantStatus(t, http.StatusOK).JSON(t, &needs)
+		if i := slices.IndexFunc(needs.Sections, func(s api.NeedsSection) bool {
+			return slices.ContainsFunc(s.Checks, func(r api.CheckRow) bool {
+				return r.Ticket == arc && r.Code == api.BehindApproved && r.Move == "move it to done"
+			})
+		}); i < 0 {
+			t.Errorf("its agent's Check has no row of it: %+v", needs.Sections)
 		}
 	})
 }

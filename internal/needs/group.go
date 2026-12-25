@@ -67,6 +67,7 @@ var groupDid = map[string]string{
 	api.BehindItemsSettled:   "settled the items of %d tickets but did not move them",
 	api.BehindClaimed:        "holds %d tickets but has not moved them",
 	api.BehindItemsUntouched: "has not touched the items of %d tickets",
+	api.BehindApproved:       "has not closed %d tickets since they were approved",
 }
 
 // groupOf is a Check row's group id in a person's Check (R403): a Not

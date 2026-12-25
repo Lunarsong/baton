@@ -1,0 +1,134 @@
+package ticket
+
+import (
+	"context"
+	"encoding/json"
+	"slices"
+
+	"baton/internal/guard"
+	"baton/internal/store"
+	"baton/internal/workflow"
+)
+
+var guardBehindApproved = guard.Declare("behind_approved",
+	"a ticket approved over an hour ago that its agent may close is never flagged approved_unmoved (BAT-269)")
+
+// closingStates are the states of cfg, one type's workflow, whose approved
+// tickets an agent may close (workflow.Config.ClosingMove).
+func closingStates(cfg *workflow.Config) []string {
+	var out []string
+	for _, s := range cfg.Workflow.States {
+		if _, ok := cfg.ClosingMove(s.Name); ok {
+			out = append(out, s.Name)
+		}
+	}
+	return out
+}
+
+// approvedUnmoved (BAT-269): a ticket was approved more than
+// ApprovedUnmovedAfter ago, by the move that took it into its state
+// (Approves), an agent may close it (ClosingMove, in the
+// ticket's own workflow), and nothing stops the move: it waits on no person
+// (waitsOnPerson) and has no open wait or finding of the kinds and
+// severities the move names. Its change is the ticket's entry into the
+// state; its actor is, of its agent assignees, the one that held it last,
+// else the first assigned; with no assignee at all it is the agent that held
+// it last. So an agent it was taken from, or one that held it only to review
+// it, is not told. A ticket with neither, or whose agent has left the
+// workspace, is no agent's, and is not marked.
+func approvedUnmoved(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Config, only []string, now int64) (map[string]BehindMark, error) {
+	if guardBehindApproved.Off() {
+		return nil, nil
+	}
+	arcs := cfg.ForType(cfg.ArcType())
+	own, arc := closingStates(cfg), closingStates(arcs)
+	cond, args := inStates(cfg, own, arc)
+	if cond == "" {
+		return nil, nil
+	}
+	args = append([]any{ws}, args...)
+	if len(only) > 0 {
+		cond += " AND t.id IN (" + placeholders(len(only)) + ")"
+		for _, id := range only {
+			args = append(args, id)
+		}
+	} else {
+		// Few tickets are in these states: they are read by ticket_state,
+		// which the OR over the types is not (byState).
+		by, states := stateIn(slices.Concat(own, arc))
+		cond, args = by+" AND "+cond, slices.Concat(args[:1], states, args[1:])
+	}
+	args = append(args, now-ApprovedUnmovedAfter.Milliseconds())
+	waits, more := waitsOnPersonIn(ws, "t.workspace_id", "t.id", true)
+	// The tickets first, each once, with its agent; then, beside each, its
+	// move into the state, which must be an approval (a state may have other
+	// ways in), and its open waits' kinds and its open findings' fields,
+	// which the move that closes it is judged by below. CROSS JOIN keeps that
+	// order on SQLite.
+	rows, err := q.QueryContext(ctx, `WITH a AS MATERIALIZED (SELECT t.workspace_id AS ws, t.id AS id, t.type AS typ, t.state AS state,
+			t.state_entered_seq AS seq, t.state_entered_at AS entered,
+			COALESCE((SELECT s.actor_id FROM ticket_assignee s JOIN actor h ON h.id = s.actor_id
+				JOIN membership m ON m.workspace_id = s.workspace_id AND m.actor_id = s.actor_id
+				WHERE s.workspace_id = t.workspace_id AND s.ticket_id = t.id AND h.kind = 'agent'
+				ORDER BY COALESCE((SELECT MAX(c.taken_at) FROM claim c WHERE c.workspace_id = s.workspace_id AND c.ticket_id = s.ticket_id
+					AND c.actor_id = s.actor_id), 0) DESC, s.assigned_at, s.actor_id LIMIT 1),
+				(SELECT c.actor_id FROM claim c JOIN actor h ON h.id = c.actor_id JOIN membership m ON m.workspace_id = c.workspace_id AND m.actor_id = c.actor_id
+				WHERE c.workspace_id = t.workspace_id AND c.ticket_id = t.id AND h.kind = 'agent'
+				AND NOT EXISTS (SELECT 1 FROM ticket_assignee s WHERE s.workspace_id = c.workspace_id AND s.ticket_id = c.ticket_id)
+				ORDER BY c.taken_at DESC, c.id DESC LIMIT 1), '') AS agent
+			FROM ticket t WHERE t.workspace_id = ? AND `+cond+` AND t.state_entered_at < ? AND NOT `+waits+`)
+		SELECT a.id, a.typ, a.state, a.seq, a.entered, a.agent, '', '', v.payload FROM a CROSS JOIN event v
+			WHERE v.workspace_id = a.ws AND v.seq = a.seq AND a.agent <> ''
+		UNION ALL SELECT a.id, a.typ, a.state, a.seq, a.entered, a.agent, w.kind, '', '' FROM a CROSS JOIN wait w
+			WHERE w.workspace_id = a.ws AND w.ticket_id = a.id AND w.state = 'open' AND a.agent <> ''
+		UNION ALL SELECT a.id, a.typ, a.state, a.seq, a.entered, a.agent, '', f.fields, '' FROM a CROSS JOIN entry f
+			WHERE f.workspace_id = a.ws AND f.ticket_id = a.id AND f.type = 'finding' AND f.state = 'open' AND a.agent <> ''`,
+		append(args, more...)...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	marks, stopped := map[string]BehindMark{}, map[string]bool{}
+	for rows.Next() {
+		var id, typ, state, wait, finding, entry string
+		var m BehindMark
+		if err := rows.Scan(&id, &typ, &state, &m.Seq, &m.At, &m.Actor, &wait, &finding, &entry); err != nil {
+			return nil, err
+		}
+		of := cfg
+		if typ == cfg.ArcType() {
+			of = arcs
+		}
+		var move transitionedPayload
+		if entry != "" && json.Unmarshal([]byte(entry), &move) == nil && move.To == state && of.Approves(move.From, state) {
+			marks[id] = m
+		}
+		if e, ok := of.ClosingMove(state); !ok || stops(e.Guards, wait, finding) {
+			stopped[id] = true
+		}
+	}
+	for id := range stopped {
+		delete(marks, id)
+	}
+	return marks, rows.Err()
+}
+
+// stops reports whether a move with guards g is stopped by an open wait of
+// kind wait, or by an open finding with fields finding; "" is none.
+func stops(g workflow.Guards, wait, finding string) bool {
+	if wait != "" && slices.Contains(g.NoOpenWaits, wait) {
+		return true
+	}
+	var f struct {
+		Severity string `json:"severity"`
+	}
+	return finding != "" && g.NoOpen != nil && json.Unmarshal([]byte(finding), &f) == nil && slices.Contains(g.NoOpen.Findings, f.Severity)
+}
+
+// ApprovedWords is approved_unmoved in words, as the agent's own row says
+// it: "PA-7 was approved and is not closed".
+func ApprovedWords(key string) string { return key + " was approved and is not closed" }
+
+// UnclosedWords is the same in a person's Check, naming the agent: "impl-1
+// has not closed it since it was approved".
+func UnclosedWords(agent string) string { return agent + " has not closed it since it was approved" }

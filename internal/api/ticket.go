@@ -194,6 +194,9 @@ type TicketView struct {
 	// AssignRequest is assign auto's question to the assign.unsure_to
 	// role, open or closed, or why none was asked.
 	AssignRequest *AssignRequestView `json:"assign_request,omitempty" doc:"Filed with assign auto and no sure pick: the question asking the workspace's assign.unsure_to role to assign it, open until someone is assigned, or why none was asked; within 200 bytes"`
+	// SummaryStatus is the summary's status in ticket.get's read without
+	// the view, which gives the summary whole (BAT-52).
+	SummaryStatus string `json:"summary_status,omitempty" doc:"The summary's status on one line, cut as the fields' texts are and marked truncated; as written with full=true. Left out when the summary has no status, and with view=current, whose current.summary gives the summary; summary.get gives it alone" example:"F3 fixed in 9c41e7a; CI running."`
 }
 
 // ticket.list

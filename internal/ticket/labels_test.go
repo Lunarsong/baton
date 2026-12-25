@@ -2,6 +2,7 @@ package ticket_test
 
 import (
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -9,6 +10,7 @@ import (
 	"baton/internal/problem"
 	"baton/internal/store"
 	"baton/internal/testenv"
+	"baton/internal/ticket"
 	"baton/internal/workflow"
 )
 
@@ -84,4 +86,56 @@ func TestRefusalsNameStateLabels(t *testing.T) {
 		edit := w.Agent("coord-1", "box-k", "coordinator", apitest.WithScopes("read", "write", "arcs"))
 		says(move(edit, arc, "building", body{}), http.StatusForbidden, problem.CodeArcsPermissionRequired, "Moving "+arc+" to Building")
 	})
+}
+
+// TestWritesNameStateLabels (BAT-75): a create its first state refuses, an
+// automatic filing no move leads to, and a write without the claim name
+// the state by its label; a state with none is named by its key, as in a
+// workspace made before Basic's states had labels.
+func TestWritesNameStateLabels(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		impl := w.Agent("impl-1", "box-a", "implementer")
+		work := w.create(w.lead, apitest.PA, nil)
+		w.setState(work, "in-progress")
+		write := func(want string) {
+			t.Helper()
+			p := impl.Call("ticket.update", apitest.P{"key": work}, body{"expected_version": w.version(work), "fields": body{"head_revision": "a1b2c3d"}}).
+				WantProblem(t, http.StatusConflict, problem.CodeClaimRequired)
+			if p.Detail != work+" is "+want+"; writing its fields needs your session's claim on it." {
+				t.Errorf("a write without the claim: %q; want %s named %q", p.Detail, work, want)
+			}
+		}
+		write("In progress")
+		w.changeConfig(apitest.PA, func(cfg *workflow.Config) {
+			cfg.Workflow.States[0].RequiredFields = []string{"summary.goal"}
+			cfg.Workflow.Transitions = slices.DeleteFunc(cfg.Workflow.Transitions, func(e workflow.Transition) bool {
+				return e.To == "ready" && slices.Contains(e.From, "backlog")
+			})
+		})
+		if p := impl.Call("ticket.create", apitest.P{"ws": apitest.PA}, body{"title": "Seats for six", "idempotency_key": "labels:1"}).
+			WantProblem(t, http.StatusUnprocessableEntity, problem.CodeRequiredFieldsMissing); !strings.HasPrefix(p.Detail, "Creating a ticket in Backlog needs ") {
+			t.Errorf("a create with no goal: %q", p.Detail)
+		}
+		if _, why := w.autoPreview(w.lead, body{}); why != "transition_not_allowed: no move leads from Backlog to Ready" {
+			t.Errorf("an automatic filing no move leads to: %q", why)
+		}
+		w.changeConfig(apitest.PA, func(cfg *workflow.Config) {
+			for i := range cfg.Workflow.States {
+				cfg.Workflow.States[i].Label = ""
+			}
+		})
+		write("in-progress")
+	})
+}
+
+// TestRefStands (BAT-75): where a ticket stands is said by its state's
+// label, and by its key where the state has none.
+func TestRefStands(t *testing.T) {
+	for label, want := range map[string]string{"Won't fix": "PA-1 is Won't fix, a closed state", "": "PA-1 is wont-fix, a closed state"} {
+		r := ticket.Ref{Key: "PA-1", State: "wont-fix", Label: label, Category: workflow.CategoryClosed}
+		if got := r.Stands(); got != want {
+			t.Errorf("label %q: %q; want %q", label, got, want)
+		}
+	}
 }

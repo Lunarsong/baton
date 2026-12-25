@@ -28,6 +28,10 @@ const (
 	// behind: until then it reads only handed off, waiting to be picked
 	// up, which it reads until someone takes it (R384, R389).
 	HandoffUnmovedAfter = BehindCheckAfter
+	// ApprovedUnmovedAfter is how long an approved ticket may stand before
+	// it is behind for not being closed (BAT-269): an agent that listens
+	// for its approval closes it well within this.
+	ApprovedUnmovedAfter = time.Hour
 	// BehindCheckAfter is how long a ticket stays behind before the person
 	// responsible for the agent that made it so gets a Check row (R106),
 	// for every reason but claimed_unmoved, whose row falls due at half the
@@ -60,6 +64,7 @@ var behindReasons = []BehindReason{
 	{Code: api.BehindHandoff, Read: handoffUnmoved},
 	{Code: api.BehindUnheld, Read: flowMarks(api.BehindUnheld, true, workflow.CategoryBacklog, workflow.CategoryReady)},
 	{Code: api.BehindDone, Read: flowMarks(api.BehindDone, false, workflow.CategoryBacklog, workflow.CategoryReady, workflow.CategoryActive)},
+	{Code: api.BehindApproved, Read: approvedUnmoved},
 }
 
 // AddBehindReason adds a reason to the registry. It is called before the
@@ -234,7 +239,7 @@ var guardBehindFor = guard.Declare("behind_for",
 	"ticket.list behind=me and the digest's behind part list every ticket marked Not moved, whoever's it is")
 
 // BehindMine lists, by id, the tickets of ws behind for a: those it is
-// assigned, and those it made behind (any reason's change is its own).
+// assigned, and those whose mark, for any reason, names it.
 // This is ticket.list behind=me and the digest's behind part.
 func BehindMine(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Config, a *core.Actor, now int64) ([]string, error) {
 	ids, _, err := behindMine(ctx, q, ws, cfg, a, now)
@@ -316,7 +321,11 @@ func behindScope(ws int64, cfg *workflow.Config, only []string, cats ...string) 
 // this it reads the states' own tickets, by ticket_state. For a category few
 // of the tickets are in.
 func byState(cfg *workflow.Config, cats ...string) (string, []any) {
-	states := append(statesIn(cfg, cats...), statesIn(cfg.ForType(cfg.ArcType()), cats...)...)
+	return stateIn(append(statesIn(cfg, cats...), statesIn(cfg.ForType(cfg.ArcType()), cats...)...))
+}
+
+// stateIn is byState's condition of the states named, each taken once.
+func stateIn(states []string) (string, []any) {
 	slices.Sort(states)
 	states = slices.Compact(states)
 	args := make([]any, len(states))
@@ -668,6 +677,8 @@ func Check(ctx context.Context, q store.Queryer, human string, workspaces []int6
 					what = HandoffWords(handle)
 				} else if code == api.BehindDone {
 					what = DoneWords(handle, sp.Config.StateLabel(state))
+				} else if code == api.BehindApproved {
+					what = UnclosedWords(handle)
 				} else if !ok {
 					what = "Not moved: " + code
 				}

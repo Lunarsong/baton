@@ -112,7 +112,7 @@ test('Also move to… asks for the fields the move needs and sends them with the
   await card.getByTestId('handoff-move-on').check()
   const select = card.getByRole('combobox', { name: `Move ${t} to` })
   // Each move by its state's label alone, human only ones marked, as the drawn select reads.
-  await expect(select.locator('option[value="in-review"]')).toHaveText('in-review')
+  await expect(select.locator('option[value="in-review"]')).toHaveText('In review')
   await expect(select.locator('option[value="wont-fix"]')).toHaveText("Won't fix · human only")
   await select.selectOption('in-review')
   const fields = card.getByTestId('handoff-move-fields')
@@ -143,7 +143,7 @@ test('a row refused names its item, and nothing of the hand-off is stored', asyn
   // The notice says nothing was handed off; the row at fault is marked with the refusal's words, the other row is not.
   await expect(card.getByRole('alert').first()).toContainText('Nothing was handed off. What you wrote is kept, to send again.')
   const bad = row(card, ITEMS.move)
-  await expect(bad.getByTestId('handoff-item-error')).toContainText(`${closed} is wont-fix`)
+  await expect(bad.getByTestId('handoff-item-error')).toContainText(`${closed} is Won't fix`)
   await expect(row(card, ITEMS.done).getByTestId('handoff-item-error')).toHaveCount(0)
   await expect(bad.getByRole('group', { name: 'Move it to' })).toHaveAttribute('aria-invalid', 'true')
   // What was written stays in the form to send again.

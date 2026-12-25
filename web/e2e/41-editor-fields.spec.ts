@@ -82,7 +82,7 @@ test('every markdown field a form offers renders the shared editor, and the serv
   ] as const) {
     moved[f] = await fillBold(await control(fields, `ticket.transition summary.${f}`), words, b)
   }
-  await page.getByRole('dialog').getByRole('button', { name: 'Move to ready' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Move to Ready' }).click()
   await expect(fields).toBeHidden()
   const s2 = want(await lead.web.call('GET', `/v1/tickets/${t2}/summary`), 200, 'summary.get').summary
   for (const f of ['goal', 'status', 'next_step', 'notes'] as const) expect(utf8(s2[f] ?? s2.fields?.[f]), f).toEqual(utf8(moved[f]))

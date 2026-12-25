@@ -12,6 +12,7 @@ import (
 
 	"baton/internal/api"
 	"baton/internal/apitest"
+	"baton/internal/claim"
 	"baton/internal/core"
 	"baton/internal/problem"
 	"baton/internal/restart"
@@ -171,13 +172,19 @@ func TestStartWaitsWhileBusy(t *testing.T) {
 }
 
 // A stop on a busy computer: server.stop runs over the write time-out and
-// changes nothing, and is run again, so the stop is recorded. Guard
+// changes nothing, and is run again, so the stop is recorded; past the
+// stop's own time it is not. Guard
 // stop_waits_busy.
 func TestStopWaitsWhileBusy(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		var left atomic.Int64
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
 		w := apitest.New(t, engine, apitest.WithHooks(&core.Hooks{WriteTimeout: func(op string) time.Duration {
-			if op == "server.stop" && left.Add(-1) >= 0 {
+			if n := left.Load(); op == "server.stop" && left.Add(-1) >= 0 {
+				if n == 999 {
+					cancel()
+				}
 				return time.Nanosecond
 			}
 			return 0
@@ -189,12 +196,43 @@ func TestStopWaitsWhileBusy(t *testing.T) {
 			WantStatus(t, http.StatusCreated).JSON(t, &created)
 		a.Call("claim.take", apitest.P{"key": created.Ticket.Key}, map[string]any{"ttl_s": 300}).WantSuccess(t)
 		left.Store(3)
-		if err := restart.Stopped(context.Background(), w.App.Deps.Core, w.Store()); err != nil {
+		if err := restart.Stopped(ctx, w.App.Deps.Core, w.Store()); err != nil {
 			t.Fatalf("a stop that was busy three times: %v", err)
 		}
 		if got := events(t, w, apitest.PA, restart.EventStopped); len(got) != 1 || got[0]["live"] != float64(1) {
 			t.Fatalf("server.stopped in PA: %v; want one, with live 1", got)
 		}
+
+		// Its time ends during the second try of a stop that stays busy.
+		left.Store(1000)
+		if err := restart.Stopped(ctx, w.App.Deps.Core, w.Store()); err == nil || left.Load() != 998 {
+			t.Fatalf("a stop whose time ended: %v after %d tries; want an error after two", err, 1000-left.Load())
+		}
 		w.Check(t)
+	})
+}
+
+// TestOnlyBusyRunsAgain: a start or a stop runs its command again only when
+// it was busy, which changed nothing. One whose COMMIT failed may have
+// recorded its event, which a second run could record twice.
+func TestOnlyBusyRunsAgain(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := apitest.New(t, engine)
+		a := w.Agent("impl-1", "host-1", "implementer")
+		var created api.TicketCreateOut
+		w.Lead().Call("ticket.create", apitest.P{"ws": apitest.PA}, map[string]any{"idempotency_key": "once-1",
+			"title": "A ticket held over a start", "summary": map[string]any{"goal": "A ticket to claim."}}).
+			WantStatus(t, http.StatusCreated).JSON(t, &created)
+		a.Call("claim.take", apitest.P{"key": created.Ticket.Key}, map[string]any{"ttl_s": 300}).WantSuccess(t)
+		tries := 0
+		t.Cleanup(func() { restart.UseExtender(claim.ExtendAll) })
+		restart.UseExtender(func(*core.Cmd, int64) (int, error) {
+			tries++
+			return 0, problem.OutcomeUnknown("server.restart", false)
+		})
+		err := restart.Restarted(context.Background(), w.App.Deps.Core, w.Store(), w.Clock.NowMs(), nil)
+		if p := problem.As(err); p == nil || p.Code != problem.CodeOutcomeUnknown || tries != 1 {
+			t.Fatalf("a start whose outcome is unknown: %v after %d tries; want outcome_unknown after one", err, tries)
+		}
 	})
 }

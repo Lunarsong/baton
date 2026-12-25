@@ -1,6 +1,7 @@
 package ticket
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -194,7 +195,7 @@ func arcClosed(c *core.Cmd, cfg *workflow.Config, arc string) (*problem.Problem,
 	if !ok || !closedCategory(s.Category) {
 		return nil, nil
 	}
-	p := problem.TicketClosed(fmt.Sprintf("%s is %s, a %s state: a closed arc's steps take no new ticket.", keyOfID(c, arc), state, s.Category))
+	p := problem.TicketClosed(fmt.Sprintf("%s is %s, a %s state: a closed arc's steps take no new ticket.", keyOfID(c, arc), cmp.Or(s.Label, state), s.Category))
 	p.Field = "fields." + FieldFromItem
 	return p, nil
 }

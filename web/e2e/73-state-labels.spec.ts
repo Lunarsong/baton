@@ -38,6 +38,6 @@ test('a labelled state is named by its label on the board, in the move dialog an
   // The Dashboard: the demo's PA-6 waits for lead's approval, in Sign-off.
   await page.goto('/')
   const approval = page.locator('[data-kind="approval"]').getByTestId('needs-row-meta').first()
-  await expect(approval).toContainText('in Sign-off')
-  await expect(approval).not.toContainText('in awaiting-approval')
+  await expect(approval.getByTestId('needs-row-type')).toHaveText(/^Task ·\s*Sign-off$/)
+  await expect(approval).not.toContainText('awaiting-approval')
 })

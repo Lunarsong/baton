@@ -82,6 +82,7 @@ export function Tabs({ tabs, value, onChange, label, className, variant }: { tab
           key={t.id}
           type="button"
           role="tab"
+          data-value={t.id}
           aria-selected={t.id === value}
           tabIndex={t.id === value ? 0 : -1}
           className={cx(s.tab, t.id === value && s.selected)}
