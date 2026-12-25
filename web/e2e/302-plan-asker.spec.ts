@@ -75,6 +75,7 @@ test('a plan goes to the one who asked for it, who asks another to weigh in, the
   await expect(listed).toHaveText('Plan waits on lead')
   // ops may not: whom it waits on, and nothing to press.
   await as(who.ops!, '/')
+  await expect(page.getByTestId('needs-nothing')).toBeVisible()
   await expect(page.locator('[data-testid="needs-row"], [data-testid="needs-quiet"]').filter({ hasText: /lead|Gift/ })).toHaveCount(0)
   await page.goto(project)
   await expect(badge(page)).toHaveText('Plan waits on lead')
@@ -106,6 +107,8 @@ test('a plan goes to the one who asked for it, who asks another to weigh in, the
   await as(who.sam!, '/')
   await expect(row(page).getByTestId('needs-row-for')).toHaveText('lead asks your view')
   await row(page).getByTestId('needs-row-link').click()
+  await expect(page).toHaveURL(new RegExp(`${project}$`))
+  await expect(badge(page)).toHaveText('Plan waits on lead')
   const weigh = page.getByTestId('approval-weigh')
   await expect(weigh.getByRole('heading')).toHaveText('lead asked your view')
   await expect(weigh).toHaveCount(1)

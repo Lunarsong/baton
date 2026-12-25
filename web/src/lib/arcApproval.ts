@@ -94,5 +94,5 @@ export function mayShareArc(ask: ArcAsk, access: string | undefined): boolean {
 /** Whom to share it with: the people who may approve projects, less the viewer and those it waits on already. */
 export function arcShareChoices(members: readonly S['MemberView'][], ask: ArcAsk, me: string): PickerGroup[] {
   const asked = new Set([me, ask.on, ...ask.shared.filter((x) => x.level === 'approve').map((x) => x.to)])
-  return memberGroups(members.filter((m) => m.kind === 'human' && !m.disabled && !asked.has(m.handle) && (arcsLevel(m.access, m.arcs) === 'edit' || mayGuard.off())), { kinds: ['people'] }).filter((g) => g.options.length > 0)
+  return memberGroups(members.filter((m) => m.kind === 'human' && m.access !== 'viewer' && !m.disabled && !asked.has(m.handle) && (arcsLevel(m.access, m.arcs) === 'edit' || mayGuard.off())), { kinds: ['people'] }).filter((g) => g.options.length > 0)
 }

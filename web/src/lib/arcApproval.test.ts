@@ -51,7 +51,7 @@ describe('whom a project’s approval waits on (BAT-245)', () => {
   })
   it('offers Share… the people who may approve projects and are not asked yet', () => {
     const m = (handle: string, x: Partial<components['schemas']['MemberView']> = {}) => ({ handle, kind: 'human', access: 'member', arcs: 'edit', roles: ['designer'], ...x }) as components['schemas']['MemberView']
-    const members = [m('lead', { access: 'admin', arcs: undefined }), m('sam'), m('ines'), m('kim'), m('pat', { access: 'admin', arcs: undefined }), m('ops', { arcs: 'propose' }), m('vic', { access: 'viewer', arcs: undefined }), m('max', { disabled: true }), m('coord-2', { kind: 'agent', access: 'agent' })]
+    const members = [m('lead', { access: 'admin', arcs: undefined }), m('sam'), m('ines'), m('kim'), m('pat', { access: 'admin', arcs: undefined }), m('ops', { arcs: 'propose' }), m('vic', { access: 'viewer' }), m('max', { disabled: true }), m('coord-2', { kind: 'agent', access: 'agent' })]
     const offered = (a: Part, me: string) => arcShareChoices(members, arcAsk(a, me, [], true), me).flatMap((g) => g.options.map((o) => o.value))
     expect(offered(part('lead', 'lead'), 'lead')).toEqual(['ines', 'kim', 'pat', 'sam'])
     // One asked to weigh in may be asked to approve; one asked to approve is not offered again, nor the viewer.
