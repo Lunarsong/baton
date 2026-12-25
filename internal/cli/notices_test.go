@@ -289,19 +289,61 @@ func TestHookNoticesOutliveAFailedHook(t *testing.T) {
 	}
 }
 
+// TestHookShowsTwentyNotices: a hook shows the oldest twenty of the notices
+// kept one a file, and the next hook the rest; a file is shown whole, so one
+// holding more loses none.
+func TestHookShowsTwentyNotices(t *testing.T) {
+	f := newFake(t)
+	cfg := enrolledConfig(t, f.URL)
+	mustRun(t, "--config-dir", cfg, "session", "start", "--role", "PA=implementer")
+	if err := os.MkdirAll(filepath.Join(cfg, "inbox"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	keep := func(file int, notices ...int) {
+		var b strings.Builder
+		for _, n := range notices {
+			fmt.Fprintf(&b, "%q\n", fmt.Sprintf("PA-%d taken over.", n))
+		}
+		writePrivate(t, filepath.Join(cfg, "inbox", fmt.Sprintf("session.notices.%d-1", 1_000_000_000_000_000_000+file)), b.String())
+	}
+	var many []int
+	for n := range 25 {
+		keep(n, 100+n)
+		many = append(many, 200+n)
+	}
+	keep(30, many...)
+	for _, want := range [][2]int{{100, 119}, {120, 224}, {0, 0}} {
+		r := runIn(t, strings.NewReader("{}"), "--config-dir", cfg, "inbox", "read", "--hook", "UserPromptSubmit", "--reader", "claude-code")
+		for n := 100; n < 225; n++ {
+			if n == 125 {
+				n = 200
+			}
+			due := n >= want[0] && n <= want[1]
+			if got := strings.Count(r.stdout, fmt.Sprintf("PA-%d taken over.", n)); got != 0 && !due || got != 1 && due {
+				t.Errorf("the hook that shows PA-%d to PA-%d shows PA-%d %d times", want[0], want[1], n, got)
+			}
+		}
+	}
+}
+
 // TestHooksAtOnceShareNotices: hooks of parallel tool calls show each kept
-// notice once between them, and lose none.
+// notice once between them, at most twenty each, and lose none: one kept
+// over a minute too, whose age says that whoever took it left it behind.
 func TestHooksAtOnceShareNotices(t *testing.T) {
 	f := newFake(t)
 	cfg := enrolledConfig(t, f.URL)
 	mustRun(t, "--config-dir", cfg, "session", "start", "--role", "PA=implementer")
-	const hooks, notices = 8, 40
+	const hooks, notices, most = 8, 60, 20
 	if err := os.MkdirAll(filepath.Join(cfg, "inbox"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	for n := range notices {
 		line := fmt.Sprintf("%q\n", fmt.Sprintf("PA-%d taken over.", 100+n))
-		writePrivate(t, filepath.Join(cfg, "inbox", fmt.Sprintf("session.notices.%d-1", 1_000_000_000_000_000_000+n)), line)
+		file, ago := filepath.Join(cfg, "inbox", fmt.Sprintf("session.notices.%d-1", 1_000_000_000_000_000_000+n)), time.Now().Add(-2*time.Minute)
+		writePrivate(t, file, line)
+		if err := os.Chtimes(file, ago, ago); err != nil {
+			t.Fatal(err)
+		}
 	}
 	got := make(chan string, hooks)
 	for range hooks {
@@ -316,7 +358,11 @@ func TestHooksAtOnceShareNotices(t *testing.T) {
 	}
 	var all strings.Builder
 	for range hooks {
-		all.WriteString(<-got)
+		one := <-got
+		if n := strings.Count(one, "taken over."); n > most {
+			t.Errorf("one hook shows %d notices; want at most %d", n, most)
+		}
+		all.WriteString(one)
 	}
 	for n := range notices {
 		if text := fmt.Sprintf("PA-%d taken over.", 100+n); strings.Count(all.String(), text) != 1 {

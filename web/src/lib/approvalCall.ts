@@ -183,11 +183,6 @@ export function whoApproves(approve: Pick<Target, 'roles'>): string {
   return `role ${roles.length === 1 ? roles[0] : `${roles.slice(0, -1).join(', ')} or ${roles[roles.length - 1]}`}`
 }
 
-/** A move's button: "Approve", "Reject"; an unnamed move, "Move to approved". */
-export function approvalLabel(t: Pick<Target, 'label' | 'to'>): string {
-  return t.label ? `${t.label.charAt(0).toUpperCase()}${t.label.slice(1)}` : `Move to ${t.to}`
-}
-
 /**
  * The call's heading: "Waiting for your approval" for an approve move,
  * else the move's own name ("Waiting for you to sign off").
@@ -196,12 +191,6 @@ export function approvalHeading(primary: Pick<Target, 'label' | 'to'>): string {
   const l = (primary.label ?? '').trim()
   if (!l || /^approve$/i.test(l)) return 'Waiting for your approval'
   return `Waiting for you to ${l}`
-}
-
-/** One quiet line: where each move the viewer may make takes the ticket. "Approve moves it to approved; Reject, to in-review." */
-export function approvalWhere(m: ApprovalMoves): string {
-  const parts = viewerMoves(m).map((t, i) => (i === 0 ? `${approvalLabel(t)} moves it to ${t.to}` : `${approvalLabel(t)}, to ${t.to}`))
-  return `${parts.join('; ')}.`
 }
 
 /** What a move from the review step did, from the edge taken: Approve's, another approving edge's, or neither's. */

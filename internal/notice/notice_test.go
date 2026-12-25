@@ -193,6 +193,50 @@ func TestNoticeClaimLost(t *testing.T) {
 	})
 }
 
+// TestNoticeOwnResume (guard notice_own_resume): a session whose claims its
+// agent resumed in a newer one is told to stop while it runs, by name of
+// each ticket; its last reply, once it has ended, says nothing of them,
+// and still tells of a claim that a coordinator took.
+func TestNoticeOwnResume(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		for _, ends := range []bool{false, true} {
+			w := newWorld(t, engine)
+			var keys []string
+			var held []api.ClaimOut
+			for n := 1; n <= 4; n++ {
+				keys = append(keys, newTicket(t, w.World, n))
+				held = append(held, w.take(keys[n-1]))
+			}
+			var out api.SessionStartOut
+			w.agent.Connection().Call("session.start", nil, body{"acting_roles": map[string]string{apitest.PA: "implementer"},
+				"install_id": w.agent.InstallID, "host_label": w.agent.HostLabel, "client_version": "1.0.0"}).WantSuccess(t).JSON(t, &out)
+			newer := w.agent.WithToken(out.SessionToken)
+			for i := range 3 {
+				newer.Call("claim.takeover", apitest.P{"key": keys[i]}, body{"expected_claim_id": held[i].Claim, "expected_claim_version": 1,
+					"reason": "A newer session.", "resume": true}).WantSuccess(t)
+			}
+			w.takeOver(keys[3], held[3])
+			at := w.at("claim.taken_over")
+			lost := keys[3] + " taken over at " + at + " by coord-1 on host-3: stop, and read its snapshot."
+			if ends {
+				var last struct {
+					Notices []string `json:"notices"`
+				}
+				w.agent.Call("session.end", apitest.P{"id": w.agent.SessionID}, body{"reason": "Replaced."}).WantSuccess(t).JSON(t, &last)
+				if !slices.Equal(last.Notices, []string{lost}) {
+					t.Fatalf("the replaced session's last reply says %q; want %q", last.Notices, []string{lost})
+				}
+				continue
+			}
+			var want []string
+			for _, k := range keys[:3] {
+				want = append(want, k+" taken over at "+at+" by impl-1 on host-1: stop, and read its snapshot.")
+			}
+			w.want("while the replaced session runs", 4096, append(want, lost))
+		}
+	})
+}
+
 // TestNoticesFit (section 5; guard notices_fit): the notices keep within
 // their budget, the last giving way to "+n".
 func TestNoticesFit(t *testing.T) {

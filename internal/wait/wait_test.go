@@ -151,6 +151,41 @@ func TestTicketWaitFollowsTarget(t *testing.T) {
 	})
 }
 
+// TestTicketWaitOnAProject (guard wait_own_workflow): a ticket's wait on a
+// project stands while the project is in any state of its own workflow that
+// is open, though the tickets' workflow has no such state, and one on a
+// finished project is satisfied at once; a project's own wait on a ticket
+// opens again when that ticket reopens.
+func TestTicketWaitOnAProject(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newShaper(t, engine)
+		project := w.idea()
+		for _, state := range []string{"idea", "building", "checking"} {
+			w.put(project, state)
+			key := w.ticket(w.impl, nil)
+			if ack := w.added(w.impl, key, body{"kind": "ticket", "target": project}); ack.AlreadySatisfied || ack.Wait.State != "open" {
+				t.Errorf("a wait on a project in %s: %+v; want it open", state, ack)
+			}
+		}
+		w.put(project, "done")
+		if ack := w.added(w.impl, w.ticket(w.impl, nil), body{"kind": "ticket", "target": project}); !ack.AlreadySatisfied {
+			t.Errorf("a wait on a finished project: %+v; want it satisfied at once", ack)
+		}
+
+		w.put(project, "building")
+		target := w.ticket(w.impl, nil)
+		own := w.added(w.lead, project, body{"kind": "ticket", "target": target})
+		w.walk(target, "done")
+		if v := w.getWait(project, own.Wait.ID); v.State != "satisfied" {
+			t.Fatalf("the project's wait after %s's close: %+v", target, v)
+		}
+		w.move(w.lead, target, "ready", body{"reason": "More to do"})
+		if v := w.getWait(project, own.Wait.ID); v.State != "open" {
+			t.Errorf("the project's wait after %s's reopen is %s; want open", target, v.State)
+		}
+	})
+}
+
 // TestReopenCycleNamesAnOpenWait (P-01; 2c's review round 2, S1): a reopen
 // whose ticket wait would close a cycle of ticket waits is refused with a
 // fix_call that cancels an open wait on the cycle's path, not the satisfied

@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
-	"slices"
 	"sort"
 	"strings"
 
@@ -190,12 +189,6 @@ func rotateTo(ctx context.Context, g *Globals, d *configDir, c *client.Client, n
 	ectx, ecancel := context.WithTimeout(ctx, requestTimeout)
 	defer ecancel()
 	_, res, err := old.EndSession(ectx, held.Session.ID, api.SessionEndBody{Reason: rotateReason})
-	// Its last reply tells the held session that its claims were taken over:
-	// by the agent itself, just now, so it is not told to stop.
-	g.notices.drop(func(n string) bool {
-		key, by, _ := strings.Cut(n, " taken over at ")
-		return slices.Contains(resumed, key) && strings.Contains(by, " by "+held.Session.Actor+" on ")
-	})
 	switch {
 	case res == nil:
 		return resumed, failed, "", err
