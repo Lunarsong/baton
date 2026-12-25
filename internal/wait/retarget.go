@@ -375,11 +375,11 @@ func Unmerge(c *core.Cmd, dup, of *ticket.Ref, mergedSeq, leftSeq int64, back, r
 		}
 		for i := range satisfied {
 			w := &satisfied[i]
-			var state string
-			if err := c.Q.QueryRowContext(c.Ctx, "SELECT state FROM ticket WHERE workspace_id = ? AND id = ?", c.WS, w.TicketID).Scan(&state); err != nil {
+			var typ, state string
+			if err := c.Q.QueryRowContext(c.Ctx, "SELECT type, state FROM ticket WHERE workspace_id = ? AND id = ?", c.WS, w.TicketID).Scan(&typ, &state); err != nil {
 				return 0, 0, err
 			}
-			if !cfg.IsOpen(state) {
+			if !isOpen(cfg, typ, state) {
 				continue
 			}
 			if same, err := identical(c.Ctx, c.Q, c.WS, w.TicketID, w.Kind, dup.ID, w.Condition); err != nil {
