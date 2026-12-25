@@ -41,8 +41,8 @@ func (x *Closing) Authorize(c *core.Cmd) error {
 	})
 }
 
-// ForPeople says the close is a coordinator's act for people.
-func (x *Closing) ForPeople() bool { return x.act != nil }
+// AsCoordinator says the close is a coordinator's act for people.
+func (x *Closing) AsCoordinator() bool { return x.act != nil }
 
 // Problem is wait.close's refusal of a wait that closes itself or is no
 // longer open, in the words of an entry's sender; nil for one the entry may

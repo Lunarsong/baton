@@ -49,7 +49,7 @@ type satisfied struct {
 
 // forPeople is 1 for a wait a coordinator closes for people, else 0.
 func (s satisfied) forPeople() int {
-	if s.wait != nil && s.wait.ForPeople() {
+	if s.wait != nil && s.wait.AsCoordinator() {
 		return 1
 	}
 	return 0
