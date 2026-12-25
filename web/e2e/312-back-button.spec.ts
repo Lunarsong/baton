@@ -69,7 +69,7 @@ test('@desktop a board whose server was restored to an older backup shows what t
   await expect(card(page, ticket)).toContainText('Round the cap down')
   await expect(mark(page)).toHaveAttribute('data-state', 'live')
 
-  // The server as it stood at event 3, in the epoch it has now, as a backup put back by hand leaves it.
+  // The server as it stood at event 3. The unit tests have one whose epoch is the same, as a backup put back by hand leaves it.
   await context.setOffline(true)
   const problem = { type: 'about:blank', title: 'Validation failed', status: 400, code: 'validation_failed', detail: 'after names PA:99, beyond the latest sequence number, 3.', fix: '', retryable: false, field: 'after' }
   await page.route(/\/v1\/events(\/stream)?\?/, async (route) => {
