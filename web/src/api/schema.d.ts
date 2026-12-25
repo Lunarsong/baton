@@ -4108,7 +4108,7 @@ export interface components {
             /** @description "changed 4 min ago by impl-1 on box-b" */
             changed: components["schemas"]["Changed"];
             /**
-             * @description stale, unheld, stranded, idle or parked; handed_off beside unheld: handed off and waiting to be picked up, until someone takes it; after a day it is Not moved · handed off too
+             * @description stale, unheld, quiet, stranded, idle or parked; quiet: its claim ran out or ended with its session, and it waits for a sign of its agent (quiet_since, quiet_until); handed_off beside unheld: handed off and waiting to be picked up, until someone takes it; after a day it is Not moved · handed off too
              * @example [
              *       "stale"
              *     ]
@@ -4150,6 +4150,16 @@ export interface components {
             paused?: boolean;
             /** @example high */
             priority: string;
+            /**
+             * Format: int64
+             * @description With the quiet flag: since when there is no sign of its agent, whose claim ran out or ended with its session
+             */
+            quiet_since?: number;
+            /**
+             * Format: int64
+             * @description With the quiet flag, when its claim ran out: when it goes back to the ready state, the workspace's timings.quiet_hours after quiet_since
+             */
+            quiet_until?: number;
             /** @description Confirmed past review_by_other by a person */
             self_reviewed?: boolean;
             /**
@@ -13927,7 +13937,7 @@ export interface components {
         Timings: {
             /**
              * Format: int64
-             * @description The longest a person's claim lasts, renewed by their writes, with no idle limit: 28,800 when absent
+             * @description The longest a person's claim lasts, with no idle limit: 28,800 when absent
              */
             human_claim_s?: number;
             /**
@@ -13940,6 +13950,11 @@ export interface components {
              * @description A claim's lease when it names none: 900 when absent; holders renew every third of it
              */
             lease_s?: number;
+            /**
+             * Format: int64
+             * @description How many whole hours a ticket stays in its active state after its claim runs out with no sign of its agent, a write by it on the ticket or a new claim, before it goes back to the ready state: 4 when absent; 0 sends it back as soon as the claim runs out
+             */
+            quiet_hours?: number;
             /**
              * Format: int64
              * @description An agent claiming again within this keeps its run's idle clocks; never shorter than the idle limit; 7,200 when absent
@@ -36508,7 +36523,7 @@ export interface operations {
                 /** @description Only tickets claimed by this handle; me for the caller */
                 claimed_by?: string;
                 /** @description Only tickets with this flag */
-                flag?: "stale" | "unheld" | "stranded" | "idle" | "parked";
+                flag?: "stale" | "unheld" | "quiet" | "stranded" | "idle" | "parked";
                 /** @description Only tickets changed at or after this RFC 3339 time, resolved under server time to a sequence number; a future time is refused */
                 changed_since?: string;
                 /** @description Only the tickets whose nearest arc is this one; none: those with no arc above them, arcs themselves left out */

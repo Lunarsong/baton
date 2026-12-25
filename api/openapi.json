@@ -2794,7 +2794,7 @@
             "description": "\"changed 4 min ago by impl-1 on box-b\""
           },
           "claim_flags": {
-            "description": "stale, unheld, stranded, idle or parked; handed_off beside unheld: handed off and waiting to be picked up, until someone takes it; after a day it is Not moved · handed off too",
+            "description": "stale, unheld, quiet, stranded, idle or parked; quiet: its claim ran out or ended with its session, and it waits for a sign of its agent (quiet_since, quiet_until); handed_off beside unheld: handed off and waiting to be picked up, until someone takes it; after a day it is Not moved · handed off too",
             "examples": [
               [
                 "stale"
@@ -2877,6 +2877,16 @@
               "high"
             ],
             "type": "string"
+          },
+          "quiet_since": {
+            "description": "With the quiet flag: since when there is no sign of its agent, whose claim ran out or ended with its session",
+            "format": "int64",
+            "type": "integer"
+          },
+          "quiet_until": {
+            "description": "With the quiet flag, when its claim ran out: when it goes back to the ready state, the workspace's timings.quiet_hours after quiet_since",
+            "format": "int64",
+            "type": "integer"
           },
           "self_reviewed": {
             "description": "Confirmed past review_by_other by a person",
@@ -26141,7 +26151,7 @@
         "additionalProperties": false,
         "properties": {
           "human_claim_s": {
-            "description": "The longest a person's claim lasts, renewed by their writes, with no idle limit: 28,800 when absent",
+            "description": "The longest a person's claim lasts, with no idle limit: 28,800 when absent",
             "format": "int64",
             "maximum": 86400,
             "minimum": 3600,
@@ -26159,6 +26169,13 @@
             "format": "int64",
             "maximum": 7200,
             "minimum": 60,
+            "type": "integer"
+          },
+          "quiet_hours": {
+            "description": "How many whole hours a ticket stays in its active state after its claim runs out with no sign of its agent, a write by it on the ticket or a new claim, before it goes back to the ready state: 4 when absent; 0 sends it back as soon as the claim runs out",
+            "format": "int64",
+            "maximum": 168,
+            "minimum": 0,
             "type": "integer"
           },
           "run_gap_s": {
@@ -64764,6 +64781,7 @@
               "enum": [
                 "stale",
                 "unheld",
+                "quiet",
                 "stranded",
                 "idle",
                 "parked"
