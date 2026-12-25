@@ -6,6 +6,7 @@
 // other two save: its row shows it as it is now with lead's + attach kept,
 // the toast sits above the save bar, and a second save leaves the server
 // with the re-applied set, read and attach.
+import AxeBuilder from '@axe-core/playwright'
 import type { Locator, Page, Request } from '@playwright/test'
 import { agentOn, want } from './support/api'
 import { expect, test } from './support/fixtures'
@@ -81,6 +82,8 @@ test('tick, change, review and save; a connection changed meanwhile keeps its ch
   await expect(cell('box-b', 'write')).not.toBeChecked()
   await expect(cell('box-b', 'attach')).toBeChecked()
   await expect(page.getByTestId('grid-save')).toContainText('1 change on 1 connection')
+  // The table keeps its rows' own words in cells, and the save bar beside it (BAT-40).
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
   // The toast sits above the save bar, clear of its Review.
   const toast = page.getByTestId('toast').filter({ hasText: '2 connections changed' })
   await expect(toast).toBeVisible()
