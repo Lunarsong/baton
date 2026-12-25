@@ -41,7 +41,7 @@ import { BINDING_LABEL, BINDING_WORDS, CHOSEN_SCOPES, connectionConfirm, NEW_CON
 import { madeBefore } from '../../lib/addAgent'
 import { listedSessions, sharedText, sharedWorkspaces } from '../../lib/team'
 import { ARC_SCOPES, LEVEL_WORDS, levelOf, scopeName } from '../../lib/grid'
-import { STOPPING, useIdemKey, useSteps, useSubmit } from '../../lib/useSubmit'
+import { useIdemKey, useSteps, useSubmit } from '../../lib/useSubmit'
 import { useMe, useSession } from '../../session'
 import { Badge } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
@@ -487,7 +487,9 @@ export function AddConnectionDialog({
   const [ticks, setTicks] = useState<NewTicks>({ ticked: [...NEW_CONNECTION_SCOPES] })
   const scopes = ticks.ticked
   const [binding, setBinding] = useState<'subnet' | 'exact' | 'off'>('subnet')
-  const [responsible, setResponsible] = useState(me.person.handle)
+  // The person chosen, else the viewer; none where the workspace does not have them.
+  const [chosenHuman, setResponsible] = useState(me.person.handle)
+  const responsible = humans.some((m) => m.handle === chosenHuman) ? chosenHuman : ''
   const [days, setDays] = useState('')
   const [checked, setChecked] = useState(false)
   // Adding decide, propose or provision confirms once, at Add (R95(a), revised).
@@ -500,8 +502,8 @@ export function AddConnectionDialog({
     if (!done.current.includes(at)) done.current.push(at)
     return at
   }
-  // Cancelled after an account or a membership was made: what was, in words, which take the focus.
-  const [left, setLeft] = useState<string>()
+  // Cancelled after an account or a membership was made: the words for it take the focus.
+  const [left, setLeft] = useState(false)
   const leftRef = useRef<HTMLParagraphElement>(null)
   useEffect(() => {
     if (left) leftRef.current?.focus()
@@ -517,10 +519,11 @@ export function AddConnectionDialog({
   useEffect(() => {
     if (!agent && loaded) setAgent(agents.length ? agents[0].handle : OTHER_AGENT)
   }, [agent, agents, loaded])
-  // Until the members arrive there is no agent to add a connection for, so
-  // Add cannot be pressed; a read that failed is offered again.
-  const noAgent = !!ws && !agent
-  const unread = noAgent && !loaded && !!members.error
+  // Until the members arrive there is no agent to choose and nobody to
+  // answer for it, so Add cannot be pressed; a read that failed is offered again.
+  const waits = !!ws && (!loaded || !agent)
+  const unread = !loaded && !!members.error
+  const notChosen = unread && !members.loading ? 'Not read' : waits ? 'Loading…' : 'Choose a person…'
   // Try again goes away once they are read: the focus it had goes to the agent.
   const retried = useRef(false)
   const formRef = useRef<HTMLFormElement>(null)
@@ -533,7 +536,7 @@ export function AddConnectionDialog({
   const chooseWs = (key: string) => {
     setWs(key)
     setWss([key])
-    setAgent(preset ?? '')
+    setAgent(preset ?? (other ? OTHER_AGENT : ''))
     setConfirming(false)
   }
 
@@ -579,7 +582,7 @@ export function AddConnectionDialog({
   const close = () =>
     void submit.cancel(() => {
       if (!done.current.length) return onClose()
-      setLeft(madeBefore(done.current))
+      setLeft(true)
       for (const d of done.current) for (const w of d.joined) invalidate(keys.members(w))
       invalidate(keys.team)
       invalidate(keys.agents)
@@ -587,24 +590,18 @@ export function AddConnectionDialog({
 
   function onSubmit(e: FormEvent) {
     e.preventDefault()
-    if (noAgent) return
+    if (waits) return
     setChecked(true)
     if (!ws || !handle || handleError || roleError || hostError || daysError || wss.length === 0 || scopes.length === 0 || !responsible) return
     if (powers.length && !confirming) setConfirming(true)
     else void submit.run()
   }
 
-  const note = submit.stopping
-    ? STOPPING
-    : unread && !members.loading
-      ? 'Nothing can be added until this is read: try again above, or choose Another agent.'
-      : noAgent
-        ? `Loading the agents in ${ws}…`
-        : ''
+  const note = submit.stopping ?? (unread && !members.loading ? 'Nothing can be added until this is read: try again above.' : waits ? `Loading the members of ${ws}…` : '')
 
   const agentOptions = [
-    // No agent yet: the field says so, and not the first of the choices.
-    ...(noAgent ? [{ value: '', label: unread && !members.loading ? 'Not read' : 'Loading the agents…' }] : []),
+    // The field shows what Add would send, listed or not, and never the first of the choices in its place.
+    ...(other || agents.some((a) => a.handle === agent) ? [] : [{ value: agent, label: !agent ? notChosen : loaded ? `${agent} (not in ${ws} now)` : agent }]),
     ...agents.map((a) => ({ value: a.handle, label: `${a.handle} (${(a.roles ?? []).join(', ') || 'no role'})` })),
     ...(preset ? [] : [{ value: OTHER_AGENT, label: ws ? `Another agent, not in ${ws} yet…` : 'Another agent…' }]),
   ]
@@ -613,7 +610,7 @@ export function AddConnectionDialog({
     return (
       <Dialog title={title} onClose={onClose} wide footer={<Button onClick={onClose}>Close</Button>}>
         <p data-testid="add-connection-left" tabIndex={-1} ref={leftRef}>
-          {left}
+          {madeBefore(done.current, submit.unanswered)}
         </p>
       </Dialog>
     )
@@ -628,11 +625,11 @@ export function AddConnectionDialog({
           {/* While Add runs, Cancel ends it; before, a confirmation's takes back the asking. */}
           <Button onClick={confirming && !submit.busy ? () => setConfirming(false) : close}>Cancel</Button>
           {confirming ? (
-            <Button type="submit" form="add-connection" variant="primary" busy={submit.busy} blocked={noAgent} aria-describedby={noteId} data-testid="permission-confirm-give">
+            <Button type="submit" form="add-connection" variant="primary" busy={submit.busy} blocked={waits} aria-describedby={noteId} data-testid="permission-confirm-give">
               Give these permissions
             </Button>
           ) : (
-            <Button type="submit" form="add-connection" variant="primary" busy={submit.busy} blocked={noAgent} aria-describedby={noteId}>
+            <Button type="submit" form="add-connection" variant="primary" busy={submit.busy} blocked={waits} aria-describedby={noteId}>
               Add connection
             </Button>
           )}
@@ -662,7 +659,7 @@ export function AddConnectionDialog({
         />
         {unread && (
           <ProblemNotice
-            title={`The agents in ${ws} could not be read.`}
+            title={`${ws}’s members could not be read.`}
             error={members.error}
             action={
               <Button size="sm" busy={members.loading} onClick={() => ((retried.current = true), void members.reload())} data-testid="try-again">
@@ -730,7 +727,7 @@ export function AddConnectionDialog({
           />
         </div>
         <div className={f.row}>
-          <Select label="Responsible human" name="responsible" value={responsible} onChange={(e) => setResponsible(e.target.value)} options={humans.map((h) => h.handle)} hint="They confirm the connection under their account page." />
+          <Select label="Responsible human" name="responsible" value={responsible} onChange={(e) => setResponsible(e.target.value)} options={[...(responsible ? [] : [{ value: '', label: notChosen, disabled: true }]), ...humans.map((h) => h.handle)]} hint="They confirm the connection under their account page." error={checked && !responsible ? 'Choose who answers for it.' : undefined} />
           <TextField label="Token expires after (days)" name="expires_in_days" inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value)} hint="Empty: the token never expires." error={checked ? daysError || undefined : undefined} />
         </div>
         {confirming && <PermissionConfirm who={handle} powers={powers} />}

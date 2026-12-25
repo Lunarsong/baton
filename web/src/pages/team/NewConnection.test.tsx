@@ -12,6 +12,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../api/client'
 import type { ConnectionRow } from '../../api/types'
+import { UNANSWERED } from '../../lib/addAgent'
 import { keys } from '../../api/queries'
 import { clearCache, invalidate } from '../../api/useApi'
 import { GrantDialog } from '../AdminGrants'
@@ -19,6 +20,11 @@ import { AddAgentDialog } from './AddAgent'
 import { AddConnectionDialog } from './Connections'
 import { InviteDialog } from './MemberDialogs'
 
+const theMembers = [
+  { handle: 'lead', kind: 'human', access: 'admin', roles: [] },
+  { handle: 'impl-9', kind: 'agent', access: 'agent', roles: ['implementer'] },
+]
+let members: object[] = theMembers
 let connections: ConnectionRow[] = []
 let accounts = ['impl-9']
 /** The workspace impl-3 to impl-7 are in already, as agent.list says when asked of one. */
@@ -30,12 +36,7 @@ let hold: ((path: string, of?: string) => Promise<void> | undefined) | undefined
 const sent: { path: string; handle?: string; body: { scopes?: string[]; confirm?: string[]; workspace?: string; handle?: string; roles?: string[] } }[] = []
 const answers: Record<string, () => unknown> = {
   '/v1/workspaces': () => ({ workspaces: [{ key: 'PA', name: 'Project A' }] }),
-  '/v1/workspaces/{ws}/members': () => ({
-    members: [
-      { handle: 'lead', kind: 'human', access: 'admin', roles: [] },
-      { handle: 'impl-9', kind: 'agent', access: 'agent', roles: ['implementer'] },
-    ],
-  }),
+  '/v1/workspaces/{ws}/members': () => ({ members }),
   '/v1/workspaces/{ws}/members/{handle}': () => ({ member: { handle: 'impl-8', kind: 'agent', access: 'agent', roles: ['implementer'] } }),
   '/v1/people': () => ({ people: [{ handle: 'lead' }] }),
   '/v1/agents': () => ({ agents: [{ handle: 'impl-9', display_name: 'impl-9', version: 1, workspaces: ['PB'], hosts: [] }] }),
@@ -83,6 +84,7 @@ let cleanup: (() => void)[] = []
 afterEach(() => {
   for (const c of cleanup) c()
   cleanup = []
+  members = theMembers
   connections = []
   accounts = ['impl-9']
   inAlready = ''
@@ -134,6 +136,17 @@ const fill = async (host: HTMLElement, name: string, value: string) =>
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, value)
     el.dispatchEvent(new Event('input', { bubbles: true }))
   })
+
+const choose = async (host: HTMLElement, name: string, value: string) => {
+  await act(async () => {
+    const el = host.querySelector<HTMLSelectElement>(`select[name="${name}"]`)!
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(el, value)
+    el.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+  await settle()
+}
+/** No answer came to a write, which the server may have stored. */
+const unanswered = () => new ApiError({ status: 0, code: 'network', detail: 'The server could not be reached.', fix: '' } as ApiError['problem'])
 
 const failReads = (match: (path: string, of?: string) => boolean) => {
   hold = (path, of) => (match(path, of) ? Promise.reject(new ApiError({ status: 500, code: 'internal', detail: 'It broke.', fix: '' } as ApiError['problem'])) : undefined)
@@ -212,7 +225,7 @@ describe('Add connection', () => {
     act1(host).focus()
     await pressEveryWay(host)
     expect([blocked(host), act1(host).disabled, act1(host).textContent, document.activeElement === act1(host)]).toEqual([true, false, 'Add connection', true])
-    expect([why(host), statuses(host), agent.selectedOptions[0].textContent]).toEqual(['Loading the agents in PA…', ['Loading the agents in PA…'], 'Loading the agents…'])
+    expect([why(host), statuses(host), agent.selectedOptions[0].textContent]).toEqual(['Loading the members of PA…', ['Loading the members of PA…'], 'Loading…'])
     await release()
     expect([sent, blocked(host), agent.value]).toEqual([[], false, 'impl-9'])
     await press(host, 'Add connection')
@@ -223,7 +236,7 @@ describe('Add connection', () => {
     const host = await mount(<AddConnectionDialog ws="PA" title="Enrol an agent" onClose={() => {}} onAdded={() => {}} />)
     await label(host)
     await pressEveryWay(host)
-    expect([blocked(host), sent, host.querySelector('[role="alert"]')?.textContent]).toEqual([true, [], expect.stringContaining('The agents in PA could not be read.')])
+    expect([blocked(host), sent, host.querySelector('[role="alert"]')?.textContent]).toEqual([true, [], expect.stringContaining('PA’s members could not be read.')])
     hold = undefined
     const again = host.querySelector<HTMLButtonElement>('[data-testid="try-again"]')!
     again.focus()
@@ -297,6 +310,51 @@ describe('Add connection', () => {
     await release()
     expect([paths(), left(host), onClose.mock.calls.length]).toEqual([['/v1/agents'], 'rev-9 now has an account, and is in no workspace. Add agent adds it to one.', 0])
   })
+  it('closes at a second Cancel once ten seconds bring no answer, says what was made before, and still shows a code that comes later', async () => {
+    const { host, onAdded, release } = await enrolling('rev-11', 'POST /v1/agents/{handle}/connections')
+    vi.useFakeTimers({ toFake: ['setTimeout'] })
+    await act(async () => [...host.querySelectorAll('button')].find((b) => b.textContent === 'Cancel')!.click())
+    await act(async () => void vi.advanceTimersByTime(10_000))
+    vi.useRealTimers()
+    expect([why(host), left(host)]).toEqual(['Still no answer to the request on its way. Cancel again closes this without it.', undefined])
+    await press(host, 'Cancel')
+    expect([left(host), onAdded.mock.calls.length]).toEqual([`rev-11 now has an account and is a member of PA. ${UNANSWERED}`, 0])
+    await release()
+    expect(onAdded).toHaveBeenCalledTimes(1)
+  })
+  it('does not say that no connection was made when nobody can tell', async () => {
+    const { host, release } = await enrolling('rev-12', 'POST /v1/agents/{handle}/connections')
+    refuse = unanswered
+    await release()
+    await press(host, 'Cancel')
+    expect(left(host)).toBe(`rev-12 now has an account and is a member of PA. ${UNANSWERED}`)
+  })
+
+  const responsible = (host: HTMLElement) => host.querySelector<HTMLSelectElement>('select[name="responsible"]')!
+  it('sends the responsible human it shows: nobody until the members are read, and where the viewer is none of them, the one chosen', async () => {
+    members = [{ handle: 'ada', kind: 'human', access: 'admin', roles: [] }, { handle: 'impl-9', kind: 'agent', access: 'agent', roles: [] }]
+    const release = holdReads((path) => path === '/v1/workspaces/{ws}/members')
+    const host = await dialog()
+    await label(host)
+    await pressEveryWay(host)
+    expect([responsible(host).selectedOptions[0].textContent, blocked(host), sent]).toEqual(['Loading…', true, []])
+    await release()
+    await press(host, 'Add connection')
+    expect([responsible(host).selectedOptions[0].textContent, sent, host.textContent]).toEqual(['Choose a person…', [], expect.stringContaining('Choose who answers for it.')])
+    await choose(host, 'responsible', 'ada')
+    await press(host, 'Add connection')
+    expect(sent.map((s) => (s.body as { responsible?: string }).responsible)).toEqual(['ada'])
+  })
+  it('shows the agent it would send when the workspace no longer has it, not the first of those it has', async () => {
+    const host = await mount(<AddConnectionDialog ws="PA" agent="impl-1" title="Enrol an agent" onClose={() => {}} onAdded={() => {}} />)
+    expect(host.querySelector<HTMLSelectElement>('select[name="agent"]')!.selectedOptions[0].textContent).toBe('impl-1 (not in PA now)')
+  })
+  it('keeps Another agent, and its handle, when the workspace changes', async () => {
+    const host = await mount(<AddConnectionDialog choices={[{ key: 'PA', name: 'Project A' }, { key: 'PC', name: 'Project C' }]} newHandle="rev-13" title="Enrol an agent" onClose={() => {}} onAdded={() => {}} />)
+    await choose(host, 'workspace', 'PC')
+    await settle()
+    expect([blocked(host), host.querySelector<HTMLInputElement>('input[name="agent_handle"]')?.value]).toEqual([false, 'rev-13'])
+  })
 })
 
 describe('Invite a person', () => {
@@ -349,6 +407,19 @@ describe('Invite a person', () => {
     expect(left.textContent).toContain('https://baton.example/i/1')
     await press(host, 'Close')
     expect(onClose).toHaveBeenCalledTimes(1)
+  })
+  it('shows the link of an account made for one handle once another is typed, and does not say it was not added when nobody can tell', async () => {
+    const host = await mount(<InviteDialog ws="PA" onClose={() => {}} onInvited={async () => {}} />)
+    await fill(host, 'handle', 'max')
+    const release = holdReads((path) => path === 'POST /v1/workspaces/{ws}/members')
+    await press(host, 'Invite')
+    refuse = unanswered
+    await release()
+    expect(host.textContent).not.toContain('https://baton.example/i/1')
+    await fill(host, 'handle', 'noa')
+    expect(host.textContent).toContain('https://baton.example/i/1')
+    await press(host, 'Cancel')
+    expect(host.querySelector('[data-testid="invite-left"]')!.textContent).toContain(`max now has an account. ${UNANSWERED}`)
   })
 })
 
@@ -465,6 +536,96 @@ describe('Add to a workspace', () => {
     await act(async () => invalidate(keys.agents))
     for (let i = 0; i < 4; i++) await settle()
     expect([act1(host).textContent, host.querySelector('[data-testid="permission-confirm"]'), sent]).toEqual(['Add to Project C', null, []])
+  })
+  const three = [...two, { key: 'PD', name: 'Project D' }]
+  const read = async () => {
+    for (let i = 0; i < 4; i++) await settle()
+  }
+  /** The server's list of agents changes, and the page hears of it. */
+  const joins = async (ws: string) => {
+    inAlready = ws
+    await act(async () => invalidate(keys.agents))
+    await read()
+  }
+  it('chooses no other workspace when the agent is in the one the person chose: it says so, and Add waits for their choice', async () => {
+    connections = [inPB]
+    inAlready = 'PC'
+    const host = await mount(<AddAgentDialog choices={three} agent="impl-5" onClose={() => {}} onDone={() => {}} />)
+    await choose(host, 'workspace', 'PC')
+    await read()
+    await pressEveryWay(host)
+    const picked = host.querySelector<HTMLSelectElement>('select[name="workspace"]')!.selectedOptions[0].textContent
+    expect([picked, blocked(host), why(host), sent]).toEqual(['Choose a workspace…', true, 'impl-5 is in Project C already. Choose another workspace.', []])
+    await choose(host, 'workspace', 'PD')
+    await read()
+    expect([blocked(host), why(host)]).toEqual([false, ''])
+    await press(host, 'Add to Project D')
+    expect(sent.map((s) => s.body.workspace)).toEqual(['PD'])
+  })
+  it('takes no press of the pointer that began before what it now adds to was on show', async () => {
+    connections = [inPB]
+    inAlready = 'PA'
+    const down = async (host: HTMLElement) => act(async () => void act1(host).dispatchEvent(new MouseEvent('pointerdown', { bubbles: true })))
+    const up = async (host: HTMLElement) => {
+      await act(async () => void act1(host).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 })))
+      await settle()
+    }
+    const release = holdReads((path) => path === '/v1/agents')
+    const host = await mount(<AddAgentDialog choices={three} agent="impl-5" onClose={() => {}} onDone={() => {}} />)
+    await down(host)
+    await release()
+    expect([act1(host).textContent, blocked(host)]).toEqual(['Add to Project C', false])
+    await up(host)
+    expect(sent).toEqual([])
+    // The next press begins on Project C, which someone else adds it to before the press ends.
+    await down(host)
+    await joins('PC')
+    expect([act1(host).textContent, blocked(host)]).toEqual(['Add to Project D', false])
+    await up(host)
+    expect(sent).toEqual([])
+    await down(host)
+    await up(host)
+    expect(sent.map((s) => s.body.workspace)).toEqual(['PD'])
+  })
+  it('stays on the workspace an unanswered Add may have reached, and tries it again under the same key', async () => {
+    connections = [inPB]
+    const host = await mount(<AddAgentDialog choices={two} agent="impl-5" onClose={() => {}} onDone={() => {}} />)
+    refuse = unanswered
+    await press(host, 'Add to Project A')
+    await joins('PA')
+    expect([act1(host).textContent, host.textContent]).toEqual(['Add to Project A', expect.stringContaining('Part of this may be added here already')])
+    await press(host, 'Add to Project A')
+    const asked = sent.map((s) => [s.body.workspace, (s.body as { idempotency_key?: string }).idempotency_key])
+    expect([asked.length, asked[1]]).toEqual([2, asked[0]])
+  })
+  /** Adds impl-5 the separate way, whose connection is answered with no; then goes back to the picker. */
+  const half = async (host: HTMLElement, no: () => unknown) => {
+    await pick(host, 'impl-5')
+    await fill(host, 'role-impl-5', 'reviewer')
+    const release = holdReads((path) => path === 'POST /v1/agents/{handle}/connections')
+    await press(host, 'Add impl-5')
+    refuse = no
+    await release()
+    await press(host, 'Back')
+  }
+  const halfSaid = (host: HTMLElement) => host.querySelector('[data-testid="add-agent-half"]')?.textContent
+  it('tells of an agent left a member with no connection, though the person goes back and adds another', async () => {
+    const onDone = vi.fn()
+    const host = await mount(<AddAgentDialog ws="PA" onClose={() => {}} onDone={onDone} />)
+    await half(host, () => new ApiError({ status: 403, code: 'access_required', detail: 'Not here.', fix: '' } as ApiError['problem']))
+    await act(async () => host.querySelector<HTMLElement>('[data-testid="agent-picker-row"][data-agent="impl-5"]')!.click())
+    connections = [{ ...inPB, agent: 'impl-3' }]
+    await pick(host, 'impl-3')
+    await press(host, 'Add impl-3')
+    expect([paths().at(-1), halfSaid(host), onDone.mock.calls.length]).toEqual([extended, expect.stringContaining('impl-5 is now a member of PA with no connection'), 0])
+    await press(host, 'Keep')
+    expect(onDone.mock.calls).toEqual([[{ ws: 'PA', extended: ['impl-3'], codes: [] }]])
+  })
+  it('does not say that an agent has no connection when nobody can tell', async () => {
+    const host = await mount(<AddAgentDialog ws="PA" onClose={() => {}} onDone={() => {}} />)
+    await half(host, unanswered)
+    await press(host, 'Cancel')
+    expect(halfSaid(host)).toBe(`impl-5 is now a member of PA. ${UNANSWERED} Remove it from PA, or keep it for another try.`)
   })
   it('offers a failed read again, says so once, keeps what was typed, and gives its part the focus', async () => {
     connections = [inPB]

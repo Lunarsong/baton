@@ -16,7 +16,8 @@
 // Add sends only what the dialog shows: it cannot be pressed until each
 // agent's details are read, and says so beside it; a read that fails is
 // offered again there; and a workspace the agent proves to be in already
-// gives way to the next, which is named before Add can be pressed (BAT-265).
+// gives way to the next, which is named before Add can be pressed, or, where
+// the person chose it, to none, and Add waits for their choice (BAT-265).
 // A separate add refused after member.add keeps the membership for a retry;
 // cancelling then says the agent is a member with no connection, and offers
 // Remove. Cancel sends nothing more, and what was already added is told as
@@ -34,7 +35,7 @@ import { defaultRoleOf } from '../../lib/configCards'
 import { allPages } from '../../lib/pages'
 import { LEVEL_WORDS, levelOf, NEW_CONNECTION_SCOPES, powersGiven, retick, SCOPE_ORDER, sortScopes } from '../../lib/approvals'
 import { plural } from '../../lib/format'
-import { STOPPING, useIdemKey, useSteps, useSubmit, type Step } from '../../lib/useSubmit'
+import { mayHaveStored, useIdemKey, useSteps, useSubmit, type Step } from '../../lib/useSubmit'
 import { useMe, useSession } from '../../session'
 import { Button } from '../../ui/Button'
 import { Checkbox } from '../../ui/Check'
@@ -125,10 +126,12 @@ export function AddAgentDialog({
   // it is in already is dropped from the choices.
   const [inKnown, setInKnown] = useState<string[]>([])
   const offered = (choices ?? []).filter((w) => !inKnown.includes(w.key))
-  const [picked, setWs] = useState(fixedWs ?? '')
-  // The workspace an Add has begun in: it stays the one chosen while anything was added there.
+  // The workspace the person chose. Until they do it is the first one offered, which gives way to the
+  // next when the agent is in it already; when the one they chose does, none is chosen for them.
+  const [picked, setWs] = useState('')
+  // The workspace an Add has begun in: it stays the one chosen while anything was, or may have been, added there.
   const [begun, setBegun] = useState<string>()
-  const ws = fixedWs ?? begun ?? (offered.some((w) => w.key === picked) ? picked : (offered[0]?.key ?? ''))
+  const ws = fixedWs ?? begun ?? (picked ? (offered.some((w) => w.key === picked) ? picked : '') : (offered[0]?.key ?? ''))
   const wsName = choices?.find((w) => w.key === ws)?.name ?? ws
   // Only an admin of the workspace adds a member there, so the separate way is theirs alone (R278).
   const adminHere = isAdmin(ws)
@@ -142,7 +145,7 @@ export function AddAgentDialog({
   const presetRow = useReadNow(opened, preset && ws ? `${keys.agents}:in=${ws}:q=${preset}` : null, () => call(() => api.GET('/v1/agents', { params: { query: { q: preset!, in: ws, limit: 200 } } })))
   const inAlready = !begun && !!presetRow.data?.agents?.some((a) => a.handle === preset && isIn(a))
   const [confirming, setConfirming] = useState(false)
-  // The workspaces it proved to be in already since the person last chose one: each gave way to the next.
+  // The workspaces it proved to be in already since the person last chose one.
   const [passed, setPassed] = useState<string[]>([])
   useEffect(() => {
     if (!inAlready || inKnown.includes(ws)) return
@@ -183,18 +186,20 @@ export function AddAgentDialog({
     extended: doneHere().flatMap((d) => (d.result === 'extended' ? [d.h] : [])),
     codes: doneHere().flatMap((d) => (d.result && d.result !== 'extended' ? [d.result] : [])),
   })
+  const addedHere = () => doneHere().some((d) => d.joined || d.result)
   /** Closes it: what was added is told as Add tells it, its codes shown. */
   const closeSaying = (then: () => void) => {
     const r = resultNow()
     if (r.extended.length || r.codes.length) onDone(r)
     else then()
   }
-  const close = (then: () => void) => () =>
-    void submit.cancel(() => {
-      const half = doneHere().flatMap((d) => (d.joined && !d.result ? [d.h] : []))
-      if (half.length) setLeaving(half)
-      else closeSaying(then)
-    })
+  /** Ends it: an agent left a member with no connection is told of first. */
+  const end = (then: () => void) => {
+    const half = doneHere().flatMap((d) => (d.joined && !d.result ? [d.h] : []))
+    if (half.length) setLeaving(half)
+    else closeSaying(then)
+  }
+  const close = (then: () => void) => () => void submit.cancel(() => end(then))
   const left = () => {
     invalidate(keys.team)
     invalidate(keys.members(ws))
@@ -235,10 +240,11 @@ export function AddAgentDialog({
     setBegun(ws)
     try {
       await addAll(step)
-    } finally {
-      if (!doneHere().some((d) => d.joined || d.result)) setBegun(undefined)
+    } catch (e) {
+      if (!addedHere() && !mayHaveStored(e)) setBegun(undefined)
+      throw e
     }
-    onDone(resultNow())
+    end(onClose)
   })
   const addAll = async (step: Step) => {
     for (const { h, j, way } of ways) {
@@ -300,28 +306,33 @@ export function AddAgentDialog({
       if (chosen.length && ws) setStep('set')
       return
     }
-    if (reading) return
     setChecked(true)
-    if (!valid || !ws) return
+    if (!valid) return
     if (powers.length && !confirming) setConfirming(true)
     else void submit.run()
   }
 
   const many = chosen.length > 1
-  const reading = step === 'set' && !!ws && !ready
+  // Add waits for a workspace, and for what the agents have now.
+  const waits = step === 'set' && !ready
   // A read that failed and is not under way again: its notice is an alert, which says it.
-  const failed = reading && ((!!presetRow.failed && !presetRow.loading) || chosen.some((h) => unread.includes(`${ws} ${h}`)))
+  const failed = waits && ((!!presetRow.failed && !presetRow.loading) || chosen.some((h) => unread.includes(`${ws} ${h}`)))
   const nameOf = (key: string) => choices?.find((w) => w.key === key)?.name ?? key
   const who = chosen.length > 2 ? plural(chosen.length, 'agent') : listText(chosen)
-  const note = submit.stopping
-    ? STOPPING
-    : failed
+  const isInPassed = passed.length > 0 && `${preset} is in ${listText(passed.map(nameOf))} already`
+  const note =
+    submit.stopping ??
+    (failed
       ? 'Nothing can be added until this is read: try again above.'
-      : reading
+      : waits && ws
         ? `Reading what ${who} ${many ? 'have' : 'has'} now…`
-        : passed.length
-          ? `${preset} is in ${listText(passed.map(nameOf))} already, so ${ws ? `Add now adds it to ${wsName}` : 'there is no workspace left to add it to'}.`
-          : ''
+        : !isInPassed
+          ? ''
+          : ws
+            ? `${isInPassed}, so Add now adds it to ${wsName}.`
+            : offered.length
+              ? `${isInPassed}. Choose another workspace.`
+              : `${isInPassed}, so there is no workspace left to add it to.`)
   const heading =
     step === 'pick'
       ? (title ?? `Add agents to ${wsName}`)
@@ -351,7 +362,7 @@ export function AddAgentDialog({
           <>
             {/* While Add runs, Cancel ends it; before, it takes back the asking. */}
             <Button onClick={submit.busy ? close(onSkip ?? onClose) : () => setConfirming(false)}>Cancel</Button>
-            <Button type="submit" form="add-agent-form" variant="primary" busy={submit.busy} blocked={reading} aria-describedby={noteId} data-testid="permission-confirm-give">
+            <Button type="submit" form="add-agent-form" variant="primary" busy={submit.busy} blocked={waits} aria-describedby={noteId} data-testid="permission-confirm-give">
               Give these permissions
             </Button>
           </>
@@ -365,7 +376,7 @@ export function AddAgentDialog({
         ) : (
           <>
             {preset || submit.busy ? <Button onClick={close(preset ? onClose : (onSkip ?? onClose))}>Cancel</Button> : <Button onClick={() => (setStep('pick'), setConfirming(false))}>Back</Button>}
-            <Button type="submit" form="add-agent-form" variant="primary" busy={submit.busy} blocked={reading} disabled={adminOnlyPart} aria-describedby={noteId} data-testid="add-agent-add">
+            <Button type="submit" form="add-agent-form" variant="primary" busy={submit.busy} blocked={waits} disabled={adminOnlyPart} aria-describedby={noteId} data-testid="add-agent-add">
               {addText}
             </Button>
           </>
@@ -377,7 +388,7 @@ export function AddAgentDialog({
         <>
           <ProblemNotice error={remove.error} />
           <p data-testid="add-agent-half" tabIndex={-1} ref={halfRef}>
-            {halfAdded(leaving, wsName)}
+            {halfAdded(leaving, wsName, submit.unanswered)}
           </p>
         </>
       ) : (
@@ -390,9 +401,9 @@ export function AddAgentDialog({
             value={ws}
             onChange={(e) => (setWs(e.target.value), setConfirming(false), setPassed([]))}
             disabled={!!begun}
-            hint={begun && !submit.busy ? 'Part of this is added here already: Add goes on with the rest, and Cancel ends it.' : undefined}
-            options={(preset ? offered : (choices ?? [])).map((w) => ({ value: w.key, label: `${w.key} · ${w.name}` }))}
-            error={!ws ? 'No workspace to add it to: you administer none it is not in already.' : undefined}
+            hint={begun && !submit.busy ? `Part of this ${addedHere() ? 'is' : 'may be'} added here already: Add goes on with the rest, and Cancel ends it.` : undefined}
+            options={[...(!ws && offered.length ? [{ value: '', label: 'Choose a workspace…', disabled: true }] : []), ...offered.map((w) => ({ value: w.key, label: `${w.key} · ${w.name}` }))]}
+            error={!offered.length ? 'No workspace to add it to: you administer none it is not in already.' : undefined}
           />
         )}
         {step === 'pick' ? (

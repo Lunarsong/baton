@@ -125,7 +125,7 @@ test('Add connection waits for the agents, and adds the connection only when pre
   await expect(add.getByLabel('Workspace')).toHaveValue('BASIC')
   await add.getByLabel('Host label').fill('box-a')
   const press = add.getByRole('button', { name: 'Add connection' })
-  await expect(press).toHaveAccessibleDescription('Loading the agents in BASIC…')
+  await expect(press).toHaveAccessibleDescription('Loading the members of BASIC…')
   await expect(add.getByLabel('Agent', { exact: true })).toHaveValue('')
   const sent: string[] = []
   page.on('request', (r) => r.method() !== 'GET' && sent.push(r.url()))

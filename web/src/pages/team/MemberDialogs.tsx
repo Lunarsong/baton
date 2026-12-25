@@ -15,7 +15,8 @@ import { accessChoices, accessFor } from '../../lib/members'
 import { conflictText, problemText } from '../../lib/problem'
 import { checkHandle } from '../../lib/password'
 import { dateTime } from '../../lib/format'
-import { mayHaveStored, STOPPING, useIdemKey, useSteps, useSubmit } from '../../lib/useSubmit'
+import { UNANSWERED } from '../../lib/addAgent'
+import { mayHaveStored, useIdemKey, useSteps, useSubmit } from '../../lib/useSubmit'
 import { useMe } from '../../session'
 import { Button } from '../../ui/Button'
 import { Dialog, FootNote } from '../../ui/Dialog'
@@ -171,6 +172,18 @@ export function InvitationLink({ link }: { link: ShownLink }) {
   )
 }
 
+/** Accounts made and added to no workspace, each with its link. */
+function MadeAccounts({ made, unanswered }: { made: [string, ShownLink][]; unanswered?: boolean }) {
+  return made.map(([who, link]) => (
+    <div key={who}>
+      <p>
+        {who} now has an account{unanswered ? `. ${UNANSWERED}` : ', and was added to no workspace. Invite a person adds them.'}
+      </p>
+      <InvitationLink link={link} />
+    </div>
+  ))
+}
+
 /**
  * Invite a person (R121b): a person joins a workspace with an access and
  * role labels. Without a workspace (Team's All workspaces) it asks which
@@ -240,12 +253,7 @@ export function InviteDialog({ ws: fixedWs, choices, onClose, onInvited }: { ws?
     return (
       <Dialog title={title} onClose={onClose} wide footer={<Button onClick={onClose}>Close</Button>}>
         <div data-testid="invite-left" tabIndex={-1} ref={leftRef}>
-          {Object.entries(left).map(([who, link]) => (
-            <div key={who}>
-              <p>{who} now has an account, and was added to no workspace. Invite a person adds them.</p>
-              <InvitationLink link={link} />
-            </div>
-          ))}
+          <MadeAccounts made={Object.entries(left)} unanswered={submit.unanswered} />
         </div>
       </Dialog>
     )
@@ -255,7 +263,7 @@ export function InviteDialog({ ws: fixedWs, choices, onClose, onInvited }: { ws?
       onClose={close}
       footer={
         <>
-          <FootNote id={noteId} text={submit.stopping ? STOPPING : ''} />
+          <FootNote id={noteId} text={submit.stopping} />
           <Button onClick={close}>Cancel</Button>
           <Button type="submit" form="invite-form" variant="primary" busy={submit.busy}>
             Invite
@@ -293,6 +301,8 @@ export function InviteDialog({ ws: fixedWs, choices, onClose, onInvited }: { ws?
         </datalist>
         <Select label="Access" name="access" value={access} onChange={(e) => setAccess(e.target.value as Access)} options={accessLevels.filter((l) => l.value !== 'agent')} hint="A viewer reads only." />
         <RolePicker ws={ws} label="Roles" name="roles" value={roles} onChange={setRoles} multiple placeholder="e.g. reviewer" />
+        {/* Made by an earlier try, and another handle typed since: Invite would close this with the link unseen. */}
+        <MadeAccounts made={Object.entries(made.current).filter(([who]) => who !== h)} />
       </form>
     </Dialog>
   )
