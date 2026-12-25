@@ -16,7 +16,7 @@
 
 ## Checks
 
-- **Building and review:** each part was built red first, with mutants, and reviewed by someone else.
+- **Building and review:** each part was built red first, and reviewed by someone else before the install, but for two: the previews of large pictures (BAT-215) and Team on a slow computer (BAT-265). Their review follows the install.
 - **Web unit tests:** 2,649 passed. Types passed.
 - **Playwright on SQLite:** 1,692 passed and two failed: in each the page stopped answering until its minute ran out, with no wrong result. Not explained: both passed on PostgreSQL and in every repeat since, the last of them on the release build, and none of 600 further page loads stopped.
 - **Playwright on PostgreSQL:** 1,688 passed and six failed.
