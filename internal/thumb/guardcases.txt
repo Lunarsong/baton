@@ -10,3 +10,5 @@ fail none thumb_sizes ./internal/thumb TestThumbSizes
 fail none thumb_decode_bytes ./internal/thumb TestDecodeWithinBudget
 fail none thumb_stream_rows ./internal/thumb TestPreviewPastMaxPixels
 fail none thumb_max_side ./internal/thumb TestPreviewWithinMaxSide
+fail none thumb_in_turn ./internal/thumb TestThumbPool
+fail none thumb_collected ./internal/thumb TestPreviewsShareTheBudget

@@ -35,7 +35,7 @@ func halves(w, h int) *image.RGBA {
 	return img
 }
 
-func encodePNG(t *testing.T, img image.Image) []byte {
+func encodePNG(t testing.TB, img image.Image) []byte {
 	t.Helper()
 	var b bytes.Buffer
 	if err := png.Encode(&b, img); err != nil {
@@ -76,7 +76,7 @@ func TestThumbSizes(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			th, err := p.Make(context.Background(), bytes.NewReader(encodePNG(t, halves(c.w, c.h))),
+			th, err := p.Make(context.Background(), sect(encodePNG(t, halves(c.w, c.h))),
 				Source{MediaType: "image/png", Width: c.w, Height: c.h, Orientation: c.o})
 			if err != nil {
 				t.Fatal(err)
@@ -90,7 +90,7 @@ func TestThumbSizes(t *testing.T) {
 		})
 	}
 	t.Run("orientation 6 turns the left half to the top", func(t *testing.T) {
-		th, err := p.Make(context.Background(), bytes.NewReader(encodePNG(t, halves(40, 20))),
+		th, err := p.Make(context.Background(), sect(encodePNG(t, halves(40, 20))),
 			Source{MediaType: "image/png", Width: 40, Height: 20, Orientation: 6})
 		if err != nil {
 			t.Fatal(err)
@@ -101,7 +101,7 @@ func TestThumbSizes(t *testing.T) {
 		}
 	})
 	t.Run("orientation 3 turns it half round", func(t *testing.T) {
-		th, err := p.Make(context.Background(), bytes.NewReader(encodePNG(t, halves(40, 20))),
+		th, err := p.Make(context.Background(), sect(encodePNG(t, halves(40, 20))),
 			Source{MediaType: "image/png", Width: 40, Height: 20, Orientation: 3})
 		if err != nil {
 			t.Fatal(err)
@@ -114,7 +114,7 @@ func TestThumbSizes(t *testing.T) {
 	t.Run("jpeg", func(t *testing.T) {
 		var b bytes.Buffer
 		jpeg.Encode(&b, halves(900, 600), nil)
-		th, err := p.Make(context.Background(), &b, Source{MediaType: "image/jpeg", Width: 900, Height: 600})
+		th, err := p.Make(context.Background(), sect(b.Bytes()), Source{MediaType: "image/jpeg", Width: 900, Height: 600})
 		if err != nil || th.LargeSize != image.Pt(800, 533) {
 			t.Errorf("%v %v", th, err)
 		}
@@ -124,113 +124,231 @@ func TestThumbSizes(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		th, err := p.Make(context.Background(), bytes.NewReader(b), Source{MediaType: "image/webp", Width: 6, Height: 4})
+		th, err := p.Make(context.Background(), sect(b), Source{MediaType: "image/webp", Width: 6, Height: 4})
 		if err != nil || th.SmallSize != image.Pt(6, 4) {
 			t.Errorf("%v %v", th, err)
 		}
 	})
 	t.Run("past 25 megapixels", func(t *testing.T) {
-		_, err := p.Make(context.Background(), bytes.NewReader(nil), Source{MediaType: "image/png", Width: 6000, Height: 5000})
+		_, err := p.Make(context.Background(), sect(nil), Source{MediaType: "image/png", Width: 6000, Height: 5000})
 		if !errors.Is(err, ErrNoPreview) {
 			t.Errorf("%v, want ErrNoPreview", err)
 		}
 	})
 	t.Run("an animated webp", func(t *testing.T) {
 		b, _ := os.ReadFile("../decode/testdata/animated.webp")
-		_, err := p.Make(context.Background(), bytes.NewReader(b), Source{MediaType: "image/webp", Width: 6, Height: 4})
+		_, err := p.Make(context.Background(), sect(b), Source{MediaType: "image/webp", Width: 6, Height: 4})
 		if !errors.Is(err, ErrNoPreview) {
 			t.Errorf("%v, want ErrNoPreview", err)
 		}
 	})
 }
 
-// TestThumbPool (guards thumb_pool, thumb_slot_on_return): two decodes run
-// at once; a decode past the time-out answers no preview at once but keeps
-// its slot until it returns, so a third waits while two hold their slots,
-// and runs once one returns.
-func TestThumbPool(t *testing.T) {
-	gate := make(chan struct{})
-	var mu sync.Mutex
-	running, most := 0, 0
-	slow := func(r io.Reader, mt string) (image.Image, error) {
-		mu.Lock()
-		running++
-		most = max(most, running)
-		mu.Unlock()
-		<-gate
-		mu.Lock()
-		running--
-		mu.Unlock()
-		return halves(4, 4), nil
+// fakes is a pool whose previews take what their source's Held says and
+// hold it until told: each decode sends what it holds on begun, then waits
+// for its own gate.
+type fakes struct {
+	*Pool
+	begun chan int64
+	mu    sync.Mutex
+	gates map[int64]chan struct{}
+}
+
+func newFakes(budget int64, most int, timeout time.Duration) *fakes {
+	f := &fakes{begun: make(chan int64, 16), gates: map[int64]chan struct{}{}}
+	f.Pool = newPool(budget, most, timeout, func(src *io.SectionReader, _ string) (plan, error) {
+		return plan{decode: func(io.Reader) (image.Image, error) {
+			f.begun <- src.Size()
+			<-f.gate(src.Size())
+			return halves(4, 4), nil
+		}}, nil
+	})
+	return f
+}
+
+func (f *fakes) gate(n int64) chan struct{} {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.gates[n] == nil {
+		f.gates[n] = make(chan struct{})
 	}
-	p := newPool(2, 50*time.Millisecond, slow)
-	src := Source{MediaType: "image/png", Width: 4, Height: 4}
-	for i := 0; i < 2; i++ {
-		if _, err := p.Make(context.Background(), bytes.NewReader(nil), src); !errors.Is(err, ErrSlow) || errors.Is(err, ErrNoPreview) {
-			t.Fatalf("a decode past the time-out: %v, want ErrSlow", err)
-		}
-	}
-	if n, oldest := p.Running(); n != 2 || oldest < 50*time.Millisecond {
-		t.Fatalf("%d decodes hold slots, the oldest %s; want 2 past the time-out", n, oldest)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 150*time.Millisecond)
-	_, err := p.Make(ctx, bytes.NewReader(nil), src)
-	cancel()
-	if !errors.Is(err, context.DeadlineExceeded) {
-		t.Errorf("a third decode while two hold their slots: %v, want it to wait", err)
-	}
-	mu.Lock()
-	if most > 2 {
-		t.Errorf("%d decodes ran at once", most)
-	}
-	mu.Unlock()
-	close(gate)
-	deadline := time.Now().Add(2 * time.Second)
-	for {
-		if n, _ := p.Running(); n == 0 {
-			break
+	return f.gates[n]
+}
+
+// ask asks for a preview that takes n, and answers how it ended.
+func (f *fakes) ask(ctx context.Context, n int64) chan error {
+	out := make(chan error, 1)
+	go func() {
+		_, err := f.Make(ctx, io.NewSectionReader(bytes.NewReader(nil), 0, n), Source{MediaType: "image/png", Width: 4, Height: 4, Held: n})
+		out <- err
+	}()
+	return out
+}
+
+// waiting waits until n previews wait for their bytes.
+func (f *fakes) waiting(t *testing.T, n int) {
+	t.Helper()
+	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(time.Millisecond) {
+		f.Pool.mu.Lock()
+		got := len(f.queue)
+		f.Pool.mu.Unlock()
+		if got == n {
+			return
 		}
 		if time.Now().After(deadline) {
-			t.Fatal("the slots were not freed once the decodes returned")
+			t.Fatalf("%d previews wait, want %d", got, n)
 		}
-		time.Sleep(5 * time.Millisecond)
-	}
-	if _, err := p.Make(context.Background(), bytes.NewReader(nil), src); err != nil {
-		t.Errorf("once the slots are freed: %v", err)
 	}
 }
 
-// again reads b over and over.
-type again struct {
-	b []byte
-	n int
+func (f *fakes) begins(t *testing.T, want int64) {
+	t.Helper()
+	select {
+	case got := <-f.begun:
+		if got != want {
+			t.Fatalf("the preview of %d runs, want that of %d", got, want)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatalf("the preview of %d does not run", want)
+	}
 }
 
-func (a *again) Read(p []byte) (int, error) {
+func (f *fakes) none(t *testing.T, why string) {
+	t.Helper()
+	select {
+	case got := <-f.begun:
+		t.Fatalf("the preview of %d runs %s", got, why)
+	case <-time.After(50 * time.Millisecond):
+	}
+}
+
+// TestThumbPool (guards thumb_pool, thumb_slot_on_return, thumb_in_turn):
+// previews run together while their bytes are within the budget and no more
+// than its count. One that does not fit waits, and those asked after it
+// wait behind it; one of the whole budget runs alone, and one past it has
+// no preview. A decode past its time answers ErrSlow and keeps its bytes
+// until it returns; one whose asker went away gives its place up.
+func TestThumbPool(t *testing.T) {
+	ctx := context.Background()
+	f := newFakes(100, 3, time.Minute)
+	a, b := f.ask(ctx, 60), f.ask(ctx, 30)
+	if x, y := <-f.begun, <-f.begun; x+y != 90 {
+		t.Fatalf("two within the budget: %d and %d run", x, y)
+	}
+	c := f.ask(ctx, 80)
+	f.waiting(t, 1)
+	d := f.ask(ctx, 5)
+	f.waiting(t, 2)
+	f.none(t, "while a larger one waits before it, or past the budget")
+	gone, leave := context.WithCancel(ctx)
+	e := f.ask(gone, 7)
+	f.waiting(t, 3)
+	leave()
+	if err := <-e; !errors.Is(err, context.Canceled) {
+		t.Fatalf("one whose asker left while it waited: %v", err)
+	}
+	close(f.gate(60))
+	f.none(t, "past the budget: 30 of 100 are taken, and 80 wait")
+	close(f.gate(30))
+	if x, y := <-f.begun, <-f.begun; x+y != 85 {
+		t.Fatalf("once 30 are free: %d and %d run, want 80 and 5", x, y)
+	}
+	close(f.gate(80))
+	close(f.gate(5))
+	for i, ch := range []chan error{a, b, c, d} {
+		if err := <-ch; err != nil {
+			t.Errorf("preview %d: %v", i, err)
+		}
+	}
+	if err := <-f.ask(ctx, 101); !errors.Is(err, ErrNoPreview) {
+		t.Errorf("one past the whole budget: %v, want no preview", err)
+	}
+	whole := f.ask(ctx, 100)
+	f.begins(t, 100)
+	one := []chan error{f.ask(ctx, 1)}
+	f.waiting(t, 1)
+	f.none(t, "beside one that takes the whole budget")
+	close(f.gate(100))
+	if err := <-whole; err != nil {
+		t.Errorf("one that takes the whole budget: %v", err)
+	}
+	f.begins(t, 1)
+	one = append(one, f.ask(ctx, 1), f.ask(ctx, 1), f.ask(ctx, 1))
+	f.begins(t, 1)
+	f.begins(t, 1)
+	f.waiting(t, 1)
+	f.none(t, "past the count of three")
+	close(f.gate(1))
+	for _, ch := range one {
+		if err := <-ch; err != nil {
+			t.Errorf("a small one: %v", err)
+		}
+	}
+
+	f = newFakes(100, 3, 50*time.Millisecond)
+	if err := <-f.ask(ctx, 90); !errors.Is(err, ErrSlow) || errors.Is(err, ErrNoPreview) {
+		t.Fatalf("a decode past the time-out: %v, want ErrSlow", err)
+	}
+	f.begins(t, 90)
+	if n, oldest := f.Running(); n != 1 || oldest < 50*time.Millisecond {
+		t.Fatalf("%d decodes run, the oldest %s; want 1 past the time-out", n, oldest)
+	}
+	short, cancel := context.WithTimeout(ctx, 150*time.Millisecond)
+	defer cancel()
+	if err := <-f.ask(short, 20); !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("one asked while a slow decode holds its bytes: %v, want it to wait", err)
+	}
+	close(f.gate(90))
+	last := f.ask(ctx, 20)
+	f.begins(t, 20)
+	close(f.gate(20))
+	if err := <-last; err != nil {
+		t.Errorf("once the slow decode returned: %v", err)
+	}
+}
+
+// again is head and then b over and over.
+type again struct{ head, b []byte }
+
+// ReadAt makes again a file without end.
+func (a *again) ReadAt(p []byte, at int64) (int, error) {
 	for i := range p {
-		p[i] = a.b[a.n%len(a.b)]
-		a.n++
+		if at < int64(len(a.head)) {
+			p[i] = a.head[at]
+		} else {
+			p[i] = a.b[(at-int64(len(a.head)))%int64(len(a.b))]
+		}
+		at++
 	}
 	return len(p), nil
 }
 
 // TestSlowDecodeEnds: a decode past its time ends at its next read and
-// frees its slot, for a progressive JPEG whose scans never end.
+// frees its memory, for a progressive JPEG whose scans never end; so does
+// one whose asker went away.
 func TestSlowDecodeEnds(t *testing.T) {
 	head := []byte{0xff, 0xd8, 0xff, 0xc2, 0, 11, 8, 0x03, 0xe8, 0x03, 0xe8, 1, 1, 0x11, 0,
 		0xff, 0xc4, 0, 20, 0x10, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xe0}
 	scan := []byte{0xff, 0xda, 0, 8, 1, 1, 0, 1, 63, 0, 0, 0, 0} // one run of empty blocks over the whole picture
-	p := newPool(1, 50*time.Millisecond, decodeFirst)
-	_, err := p.Make(context.Background(), io.MultiReader(bytes.NewReader(head), &again{b: scan}), Source{MediaType: "image/jpeg", Width: 1000, Height: 1000})
-	if !errors.Is(err, ErrSlow) {
-		t.Fatalf("a decode that never ends: %v, want ErrSlow", err)
-	}
-	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(5 * time.Millisecond) {
-		if n, _ := p.Running(); n == 0 {
-			return
+	for _, c := range []struct {
+		name          string
+		timeout, stop time.Duration
+		want          error
+	}{{"past its time", 50 * time.Millisecond, time.Hour, ErrSlow}, {"stopped", time.Hour, 50 * time.Millisecond, context.DeadlineExceeded}} {
+		p := newPool(Budget, 1, c.timeout, planPicture)
+		ctx, cancel := context.WithTimeout(context.Background(), c.stop)
+		_, err := p.Make(ctx, io.NewSectionReader(&again{head: head, b: scan}, 0, 1<<40), Source{MediaType: "image/jpeg", Width: 1000, Height: 1000})
+		cancel()
+		if !errors.Is(err, c.want) {
+			t.Fatalf("a decode that never ends, %s: %v, want %v", c.name, err, c.want)
 		}
-		if time.Now().After(deadline) {
-			t.Fatal("the decode still runs 10 s past its time")
+		for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(5 * time.Millisecond) {
+			if n, _ := p.Running(); n == 0 {
+				break
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("the decode still runs 10 s later, %s", c.name)
+			}
 		}
 	}
 }
@@ -265,67 +383,6 @@ func headerPNG(w, h uint32, depth, colorType byte, chunks ...[]byte) []byte {
 	return append(append(out, chunk("IDAT", z.Bytes())...), chunk("IEND", nil)...)
 }
 
-// TestDecodeWithinBudget (guard thumb_decode_bytes): a decode is held to
-// what its decoder will allocate, read from the picture's header, not to
-// the size an upload reported (review round 1, S4). An APNG whose IHDR is
-// 7,000 × 7,000 at 16 bits, its first fcTL 1 × 1; a 16-bit PNG of 25
-// megapixels, 200 MB decoded; and a progressive JPEG of 24 megapixels,
-// its coefficients 360 MB, also where its frame header comes after what is
-// no segment; and an interlaced grey PNG at 16 bits, decoded as NRGBA for
-// its transparent colour, 400 MB: each answers no preview without
-// allocating it. A 16-bit PNG of 12 megapixels, 96 MB, is within the budget.
-func TestDecodeWithinBudget(t *testing.T) {
-	frame := make([]byte, 26)
-	binary.BigEndian.PutUint32(frame[4:], 1)
-	binary.BigEndian.PutUint32(frame[8:], 1)
-	sof2 := []byte{0xff, 0xd8, 0xff, 0xc2, 0, 17, 8, 0x0f, 0xa0, 0x17, 0x70, 3, 1, 0x11, 0, 2, 0x11, 0, 3, 0x11, 0, 0xff, 0xda, 0, 8, 1, 1, 0, 0, 63, 0}
-	// The same frame at 5,000 × 5,000, after a restart marker, or after a
-	// stuffed byte whose length would lead to a small grey frame's header.
-	sof2at := func(before ...byte) []byte {
-		b := append([]byte{0xff, 0xd8}, before...)
-		b = append(append(b, 0xff, 0xc2, 0, 17, 8, 0x13, 0x88, 0x13, 0x88), sof2[11:21]...)
-		return append(b, 0xff, 0xda, 0, 12, 3, 1, 0, 2, 0, 3, 0, 0, 0, 0)
-	}
-	hidden := append([]byte{0xff, 0, 0xff, 0xe1, 0xff, 0xff}, make([]byte, 0xfffd)...)
-	copy(hidden[2+0xffe1:], []byte{0xff, 0xc0, 0, 11, 8, 0, 8, 0, 8, 1, 1, 0x11, 0})
-	interlaced := headerPNG(5000, 5000, 16, 0, chunk("tRNS", []byte{0, 0}))
-	interlaced[28] = 1
-	binary.BigEndian.PutUint32(interlaced[29:], crc32.ChecksumIEEE(interlaced[12:29]))
-	p := NewPool()
-	for _, c := range []struct {
-		name string
-		mt   string
-		b    []byte
-		src  Source
-	}{
-		{"a progressive JPEG of 5,000 × 5,000 after a restart marker", "image/jpeg", sof2at(0xff, 0xd0), Source{Width: 5000, Height: 5000}},
-		{"a progressive JPEG of 5,000 × 5,000, another frame's header in a segment before its own", "image/jpeg", sof2at(hidden...), Source{Width: 5000, Height: 5000}},
-		{"an interlaced grey PNG of 5,000 × 5,000 at 16 bits with a transparent colour", "image/png", interlaced, Source{Width: 5000, Height: 5000}},
-		{"an APNG of 7,000 × 7,000 at 16 bits, its first fcTL 1 × 1", "image/png",
-			headerPNG(7000, 7000, 16, 6, chunk("acTL", []byte{0, 0, 0, 1, 0, 0, 0, 0}), chunk("fcTL", frame)), Source{Width: 1, Height: 1}},
-		{"a 16-bit PNG of 5,000 × 5,000", "image/png", headerPNG(5000, 5000, 16, 6), Source{Width: 5000, Height: 5000}},
-		{"a progressive JPEG of 6,000 × 4,000", "image/jpeg", sof2, Source{Width: 6000, Height: 4000}},
-	} {
-		c.src.MediaType = c.mt
-		var before, after runtime.MemStats
-		runtime.GC()
-		runtime.ReadMemStats(&before)
-		_, err := p.Make(context.Background(), bytes.NewReader(c.b), c.src)
-		runtime.ReadMemStats(&after)
-		if !errors.Is(err, ErrNoPreview) {
-			t.Errorf("%s: %v, want no preview", c.name, err)
-		}
-		if n := after.TotalAlloc - before.TotalAlloc; n > 32<<20 {
-			t.Errorf("%s: the decode allocated %d MB before answering", c.name, n>>20)
-		}
-	}
-	// Within the budget, the decode runs: the header says 96 MB, and the
-	// decoder then finds the rows missing.
-	if n := decodeBytes("image/png", image.Config{ColorModel: color.NRGBA64Model, Width: 4000, Height: 3000}, nil); n > MaxDecodeBytes {
-		t.Errorf("a 16-bit PNG of 12 megapixels counts %d MB, past the budget", n>>20)
-	}
-}
-
 // line is a grey PNG of w × h black pixels, a few KB however long it is.
 func line(w, h int) []byte {
 	ihdr := make([]byte, 13)
@@ -344,19 +401,20 @@ func line(w, h int) []byte {
 // TestPreviewWithinMaxSide (guard thumb_max_side): a PNG with a side past
 // MaxSide answers no preview, though it holds few pixels, before anything
 // is allocated for it, also where the upload reported another size. One of
-// MaxSide gets its thumbnails, either way round, within MaxDecodeBytes.
+// MaxSide gets its thumbnails, either way round, within a
+// quarter of the budget.
 func TestPreviewWithinMaxSide(t *testing.T) {
 	p := NewPool()
 	run := func(b []byte, w, h int) (*Thumbs, uint64, error) {
 		var before, after runtime.MemStats
 		runtime.GC()
 		runtime.ReadMemStats(&before)
-		th, err := p.Make(context.Background(), bytes.NewReader(b), Source{MediaType: "image/png", Width: w, Height: h})
+		th, err := p.Make(context.Background(), sect(b), Source{MediaType: "image/png", Width: w, Height: h})
 		runtime.ReadMemStats(&after)
 		return th, after.TotalAlloc - before.TotalAlloc, err
 	}
 	for _, c := range [][2]int{{MaxSide + 1, 1}, {1, MaxSide + 1}, {1_000_000, 1}} {
-		if Previewable("image/png", c[0], c[1]) {
+		if Previewable(c[0], c[1]) {
 			t.Errorf("Previewable of %d × %d, want no", c[0], c[1])
 		}
 		for _, said := range [][2]int{c, {10, 10}} {
@@ -367,8 +425,8 @@ func TestPreviewWithinMaxSide(t *testing.T) {
 	}
 	for _, c := range [][2]int{{MaxSide, 1}, {1, MaxSide}, {MaxSide, MaxPixels / MaxSide}, {MaxPixels / MaxSide, MaxSide}} {
 		th, n, err := run(line(c[0], c[1]), c[0], c[1])
-		if err != nil || n > MaxDecodeBytes {
-			t.Fatalf("%d × %d: %v after %d MB; want both thumbnails within %d MB", c[0], c[1], err, n>>20, MaxDecodeBytes>>20)
+		if err != nil || n > Budget/4 {
+			t.Fatalf("%d × %d: %v after %d MB; want both thumbnails within %d MB", c[0], c[1], err, n>>20, Budget>>22)
 		}
 		if long := max(th.LargeSize.X, th.LargeSize.Y); long != Large {
 			t.Errorf("%d × %d: a thumbnail of %v, want %d on its long side", c[0], c[1], th.LargeSize, Large)
@@ -398,8 +456,7 @@ func tall(w, h int) *image.RGBA {
 
 // TestPreviewPastMaxPixels: a PNG screenshot past 25 megapixels gets both
 // thumbnails (R473), red over blue as the picture is, read row by row
-// within a quarter of MaxDecodeBytes; a JPEG past it, or a PNG past
-// MaxStreamPixels, still gets none.
+// within a tenth of the budget. Previewable goes to MaxPixels and MaxSide.
 func TestPreviewPastMaxPixels(t *testing.T) {
 	const w, h = 2600, 10000 // 26 megapixels
 	var b bytes.Buffer
@@ -411,14 +468,14 @@ func TestPreviewPastMaxPixels(t *testing.T) {
 	runtime.GC()
 	runtime.ReadMemStats(&before)
 	start := time.Now()
-	th, err := p.Make(context.Background(), bytes.NewReader(b.Bytes()), Source{MediaType: "image/png", Width: w, Height: h})
+	th, err := p.Make(context.Background(), sect(b.Bytes()), Source{MediaType: "image/png", Width: w, Height: h})
 	took := time.Since(start)
 	runtime.ReadMemStats(&after)
 	if err != nil {
 		t.Fatalf("a %d × %d PNG: %v", w, h, err)
 	}
-	if n := after.TotalAlloc - before.TotalAlloc; n > MaxDecodeBytes/4 {
-		t.Errorf("the preview allocated %d MB, past a quarter of %d MB", n>>20, MaxDecodeBytes>>20)
+	if n := after.TotalAlloc - before.TotalAlloc; n > Budget/10 {
+		t.Errorf("the preview allocated %d MB, past a tenth of %d MB", n>>20, Budget>>20)
 	}
 	// Slow is slow beside a plain decode of the same picture: on a computer
 	// busy with other work, both take long.
@@ -437,16 +494,12 @@ func TestPreviewPastMaxPixels(t *testing.T) {
 		t.Errorf("the top is %v and the bottom %v, want red over blue", top, bottom)
 	}
 	for _, c := range []struct {
-		mt   string
 		w, h int
 		want bool
-	}{{"image/png", w, h, true}, {"image/jpeg", w, h, false}, {"image/png", 5000, 10001, false}, {"image/png", 5000, 10000, true}, {"image/png", 5000, 5000, true}, {"image/webp", 5000, 5001, false}} {
-		if got := Previewable(c.mt, c.w, c.h); got != c.want {
-			t.Errorf("Previewable(%s, %d, %d) = %v", c.mt, c.w, c.h, got)
+	}{{w, h, true}, {5000, 10001, false}, {5000, 10000, true}, {MaxSide, 700, true}, {MaxSide + 1, 1, false}, {0, 5, false}} {
+		if got := Previewable(c.w, c.h); got != c.want {
+			t.Errorf("Previewable(%d, %d) = %v", c.w, c.h, got)
 		}
-	}
-	if _, err := p.Make(context.Background(), bytes.NewReader(nil), Source{MediaType: "image/jpeg", Width: w, Height: h}); !errors.Is(err, ErrNoPreview) {
-		t.Errorf("a JPEG past MaxPixels: %v", err)
 	}
 }
 

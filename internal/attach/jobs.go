@@ -296,20 +296,27 @@ func (s *service) makeThumbnails(ctx context.Context, d deps.Deps, j job) error 
 		return err
 	}
 	defer f.Close()
-	src, srcSize := io.ReaderAt(f.ra), f.size
+	src, held := io.NewSectionReader(f.ra, 0, f.size), int64(0)
 	info, err := decode.Read(f.ra, f.size, decode.Options{})
 	if err != nil {
-		// A page's card shows the preview.png at its root (R400).
+		// A page's card shows the preview.png at its root (R400), which is
+		// read into memory: one at a time, whatever waits for the budget.
+		select {
+		case oneStill <- struct{}{}:
+			defer func() { <-oneStill }()
+		case <-ctx.Done():
+			return ctx.Err()
+		}
 		if b, ok := pageStill(f.ra, f.size); ok {
-			src, srcSize = bytes.NewReader(b), int64(len(b))
-			info, err = decode.Read(src, srcSize, decode.Options{})
+			src, held = io.NewSectionReader(bytes.NewReader(b), 0, int64(len(b))), int64(len(b))
+			info, err = decode.Read(src, held, decode.Options{})
 		}
 	}
 	state := api.AttachmentNoPreview
 	var made *thumb.Thumbs
 	if err == nil && info.Kind == decode.KindImage {
-		made, err = draw(s.pool, ctx, io.NewSectionReader(src, 0, srcSize), thumb.Source{MediaType: info.MediaType, Width: info.FirstWidth,
-			Height: info.FirstHeight, Orientation: info.Orientation})
+		made, err = draw(s.pool, ctx, src, thumb.Source{MediaType: info.MediaType, Width: info.FirstWidth,
+			Height: info.FirstHeight, Orientation: info.Orientation, Held: held})
 		if err == nil {
 			state = api.AttachmentReady
 		} else if slow := errors.Is(err, thumb.ErrSlow); slow && j.attempts < slowTries || !slow && !errors.Is(err, thumb.ErrNoPreview) {
@@ -333,6 +340,10 @@ func (s *service) makeThumbnails(ctx context.Context, d deps.Deps, j job) error 
 	return s.finishThumb(ctx, d, ws, sha, state)
 }
 
+// oneStill is held by the one job that keeps a page's preview.png in
+// memory.
+var oneStill = make(chan struct{}, 1)
+
 // pageStill is a stored page's preview.png, when its root holds one.
 func pageStill(ra io.ReaderAt, size int64) ([]byte, bool) {
 	rc, n, _, err := decode.OpenPageFile(ra, size, decode.PageStill)
@@ -343,7 +354,8 @@ func pageStill(ra io.ReaderAt, size int64) ([]byte, bool) {
 	if n > api.AttachmentMax {
 		return nil, false
 	}
-	b, err := io.ReadAll(io.LimitReader(rc, api.AttachmentMax))
+	b := make([]byte, n)
+	_, err = io.ReadFull(rc, b)
 	return b, err == nil
 }
 

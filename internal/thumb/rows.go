@@ -10,8 +10,8 @@ import (
 	"io"
 )
 
-// A PNG too big to decode whole within MaxPixels and MaxDecodeBytes (a
-// tall screenshot, R473) is read row by row as it streams: each row is
+// A PNG too big to decode whole within wholePNG (a large screenshot,
+// R473) is read row by row as it streams: each row is
 // unfiltered against the one before it and added into a box of factor ×
 // factor pixels, so no more than two rows and the reduced picture are
 // ever held. The reduced picture is then scaled as any other.
@@ -38,8 +38,7 @@ func (hd pngHeader) rowBytes() int { return (hd.w*hd.bitsPer + 7) / 8 }
 
 // reducePNG reads a PNG that is not interlaced as it streams, reducing it
 // by factor (reduceFactor's when factor is 0), into a premultiplied RGBA
-// picture. Its rows and the reduced picture together stay within
-// MaxDecodeBytes.
+// picture. rowsBytes counts what it takes.
 func reducePNG(r io.Reader, factor int) (image.Image, error) {
 	br := bufio.NewReader(r)
 	var sig [8]byte
@@ -50,7 +49,7 @@ func reducePNG(r io.Reader, factor int) (image.Image, error) {
 	var palette [256][4]uint16 // premultiplied, 16 bits a sample
 	var trns []byte
 	for seen := false; ; {
-		typ, n, data, err := pngChunk(br, 1<<20)
+		typ, n, data, err := pngChunk(br)
 		if err != nil {
 			return nil, err
 		}
@@ -60,7 +59,7 @@ func reducePNG(r io.Reader, factor int) (image.Image, error) {
 				return nil, errors.New("a short IHDR")
 			}
 			hd = pngHeader{w: int(binary.BigEndian.Uint32(data[0:])), h: int(binary.BigEndian.Uint32(data[4:])), depth: data[8], colorType: data[9], interlaced: data[12] != 0}
-			hd.channels = map[byte]int{0: 1, 2: 3, 3: 1, 4: 2, 6: 4}[hd.colorType]
+			hd.channels = pngChannels[hd.colorType]
 			hd.bitsPer = hd.channels * int(hd.depth)
 			if hd.channels == 0 || hd.bitsPer == 0 || !validDepth(hd.colorType, hd.depth) {
 				return nil, fmt.Errorf("a PNG of colour type %d at %d bits", hd.colorType, hd.depth)
@@ -68,7 +67,7 @@ func reducePNG(r io.Reader, factor int) (image.Image, error) {
 			if hd.interlaced {
 				return nil, errors.New("an interlaced PNG is read only whole")
 			}
-			if hd.w <= 0 || hd.h <= 0 || int64(hd.w)*int64(hd.h) > MaxStreamPixels {
+			if hd.w <= 0 || hd.h <= 0 || int64(hd.w)*int64(hd.h) > MaxPixels {
 				return nil, fmt.Errorf("a PNG of %d × %d", hd.w, hd.h)
 			}
 			seen = true
@@ -109,18 +108,27 @@ func validDepth(ct, d byte) bool {
 	}
 }
 
-// pngChunk reads one chunk's type and length, and its data but for an
-// IDAT's, which stays in the stream for idatReader.
-func pngChunk(br *bufio.Reader, most int) (string, int, []byte, error) {
+// pngChannels is how many samples a pixel of each colour type has.
+var pngChannels = map[byte]int{0: 1, 2: 3, 3: 1, 4: 2, 6: 4}
+
+// pngChunk reads one chunk's type and length, and the data of those that
+// say how the pixels are kept. An IDAT's stays in the stream for
+// idatReader; any other chunk is passed over.
+func pngChunk(br *bufio.Reader) (string, int, []byte, error) {
 	var head [8]byte
 	if _, err := io.ReadFull(br, head[:]); err != nil {
 		return "", 0, nil, err
 	}
 	n, typ := int(binary.BigEndian.Uint32(head[:4])), string(head[4:])
-	if typ == "IDAT" {
+	switch typ {
+	case "IDAT":
 		return typ, n, nil, nil
+	case "IHDR", "PLTE", "tRNS":
+	default:
+		_, err := io.CopyN(io.Discard, br, int64(n)+4)
+		return typ, n, nil, err
 	}
-	if n > most {
+	if n > 1<<10 {
 		return "", 0, nil, fmt.Errorf("a %s chunk of %d bytes", typ, n)
 	}
 	data := make([]byte, n+4) // and its CRC
@@ -163,9 +171,6 @@ func reduceRows(idat io.Reader, hd pngHeader, palette *[256][4]uint16, trns []by
 	}
 	ow, oh := (hd.w+factor-1)/factor, (hd.h+factor-1)/factor
 	stride := hd.rowBytes()
-	if int64(stride)*2+int64(ow)*int64(oh)*4+int64(ow)*32 > MaxDecodeBytes {
-		return nil, fmt.Errorf("a PNG of %d × %d reduced by %d takes more than %d MB", hd.w, hd.h, factor, MaxDecodeBytes>>20)
-	}
 	zr, err := zlib.NewReader(idat)
 	if err != nil {
 		return nil, err

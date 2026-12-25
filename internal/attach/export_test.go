@@ -44,7 +44,7 @@ const SlowTries = slowTries
 // and returns what restores it.
 func SetDraws(f func(ctx context.Context, draw func() (*thumb.Thumbs, error)) (*thumb.Thumbs, error)) func() {
 	was := draw
-	draw = func(p *thumb.Pool, ctx context.Context, src io.Reader, s thumb.Source) (*thumb.Thumbs, error) {
+	draw = func(p *thumb.Pool, ctx context.Context, src *io.SectionReader, s thumb.Source) (*thumb.Thumbs, error) {
 		return f(ctx, func() (*thumb.Thumbs, error) { return was(p, ctx, src, s) })
 	}
 	return func() { draw = was }
@@ -54,7 +54,7 @@ func SetDraws(f func(ctx context.Context, draw func() (*thumb.Thumbs, error)) (*
 // so, and returns what restores it.
 func SetSlowDraws(slow func() bool) func() {
 	was := draw
-	draw = func(p *thumb.Pool, ctx context.Context, src io.Reader, s thumb.Source) (*thumb.Thumbs, error) {
+	draw = func(p *thumb.Pool, ctx context.Context, src *io.SectionReader, s thumb.Source) (*thumb.Thumbs, error) {
 		if slow() {
 			return nil, thumb.ErrSlow
 		}
