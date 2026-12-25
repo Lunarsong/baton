@@ -160,7 +160,8 @@ func TestHookShowsNotices(t *testing.T) {
 	if got := hook("PostToolUse", "{}"); got != "" {
 		t.Errorf("a minute on, the notice every reply carries is shown again: %q", got)
 	}
-	// An hour on, it stands still: the agent is told again.
+	// An hour on, it stands still: the agent is told again, and of nothing
+	// that was told once.
 	p := filepath.Join(cfg, "inbox", "session.notices-shown.json")
 	b, err := os.ReadFile(p)
 	if err != nil {
@@ -170,7 +171,9 @@ func TestHookShowsNotices(t *testing.T) {
 	if err := json.Unmarshal(b, &shown); err != nil || shown[notMoved] == 0 {
 		t.Fatalf("%s holds %q: %v", p, b, err)
 	}
-	shown[notMoved] -= time.Hour.Milliseconds()
+	for n := range shown {
+		shown[n] -= time.Hour.Milliseconds()
+	}
 	b, _ = json.Marshal(shown)
 	if err := os.WriteFile(p, b, 0o600); err != nil {
 		t.Fatal(err)
