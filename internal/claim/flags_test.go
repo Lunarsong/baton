@@ -1,6 +1,7 @@
 package claim_test
 
 import (
+	"context"
 	"net/http"
 	"net/url"
 	"slices"
@@ -94,6 +95,48 @@ func TestClaimFlags(t *testing.T) {
 		}
 		if slices.Contains(m[parked].ClaimFlags, "stale") {
 			t.Errorf("a parked ticket a day later: %v", m[parked].ClaimFlags)
+		}
+	})
+}
+
+// TestClaimFlagsByState: the claim flags and the hand-off mark are read in
+// every state that may raise them, an arc's own among them, and a ticket in
+// review left alone is stale after stale_review_s.
+func TestClaimFlagsByState(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := apitest.New(t, engine)
+		a := w.Agent("impl-1", "host-1", "implementer")
+		lead := w.Lead()
+		arc, review := newTicket(t, w, 1), newTicket(t, w, 2)
+		set := func(key, typ, state string) {
+			t.Helper()
+			if _, err := w.Store().W.ExecContext(context.Background(), "UPDATE ticket SET type = ?, state = ? WHERE workspace_id = ? AND ? = '"+apitest.PA+"-' || number",
+				typ, state, w.WS(apitest.PA), key); err != nil {
+				t.Fatal(err)
+			}
+		}
+		set(arc, "arc", "building")
+		set(review, "task", "in-review")
+		w.Clock.Advance(time.Minute)
+		take(a, arc, nil).WantSuccess(t)
+		a.Call("handoff.write", apitest.P{"key": arc}, body{"idempotency_key": "ho-arc", "stopped_at": "Two parts are left.", "release": true}).WantSuccess(t)
+		w.Clock.Advance(73 * time.Hour)
+		for flag, want := range map[string][]string{"stale": {arc, review}, "unheld": {arc}} {
+			var out api.TicketListOut
+			lead.CallQuery("ticket.list", apitest.P{"ws": apitest.PA}, url.Values{"flag": {flag}}, nil).WantStatus(t, http.StatusOK).JSON(t, &out)
+			var got []string
+			for _, r := range out.Tickets {
+				got = append(got, r.Key)
+			}
+			slices.Sort(got)
+			if !slices.Equal(got, want) {
+				t.Errorf("flag=%s lists %v, want %v", flag, got, want)
+			}
+		}
+		var out api.NeedsGetOut
+		lead.CallQuery("needs.get", nil, url.Values{"section": {"check"}}, nil).WantStatus(t, http.StatusOK).JSON(t, &out)
+		if len(out.Sections) != 1 || !slices.ContainsFunc(out.Sections[0].Checks, func(r api.CheckRow) bool { return r.Ticket == arc && r.Code == api.BehindHandoff }) {
+			t.Errorf("no Check row says %s was handed off: %+v", arc, out.Sections)
 		}
 	})
 }
