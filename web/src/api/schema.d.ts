@@ -1593,7 +1593,7 @@ export interface paths {
         /** List a ticket's links from both ends, with its parent and children, live ones by default, paged */
         get: operations["link.list"];
         put?: never;
-        /** Link a ticket to another of its workspace or to a web address; blocks and blocked-by add a ticket wait instead, child-of and parent-of set a parent, and one closing a cycle, or leaving a ticket to wait on a project it is part of, is refused */
+        /** Link a ticket to another of its workspace or to a web address; blocks and blocked-by add a ticket wait instead, child-of and parent-of set a parent, and a link or parent closing a cycle, or having a ticket wait on a project it is part of, is refused */
         post: operations["link.add"];
         delete?: never;
         options?: never;
