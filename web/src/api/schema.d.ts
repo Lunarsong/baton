@@ -88,7 +88,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Change a connection's permissions (scopes), as an admin of every workspace it lists; powers it adds are listed in confirm; removing any ends its live sessions, and an added one waits for the next */
+        /** Change a connection's permissions (scopes), as an admin of every workspace it lists; powers it adds are listed in confirm; removing any ends its live sessions, else an added one holds in them at once */
         patch: operations["connection.update"];
         trace?: never;
     };
@@ -5188,7 +5188,7 @@ export interface components {
              */
             proposal?: string;
             /**
-             * @description The connection's permissions, replacing its own. Removing any ends its live sessions at once; an added one waits for the next session
+             * @description The connection's permissions, replacing its own. Removing any ends its live sessions at once; an added one holds in them at once, when none is removed
              * @example [
              *       "read",
              *       "write",
@@ -5222,7 +5222,7 @@ export interface components {
              */
             id: string;
             /**
-             * @description The connection's permissions, replacing its own. Removing any ends its live sessions at once; an added one waits for the next session
+             * @description The connection's permissions, replacing its own. Removing any ends its live sessions at once; an added one holds in them at once, when none is removed
              * @example [
              *       "read",
              *       "write",
@@ -11987,7 +11987,7 @@ export interface components {
              */
             scopes?: string[] | null;
             /**
-             * @description The permissions this session holds, sent only when they differ from scopes: one added to the connection waits for the next session
+             * @description The permissions this session holds, sent only when they differ from scopes
              * @example [
              *       "read",
              *       "write"

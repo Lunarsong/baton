@@ -39,7 +39,7 @@ func TestSessionGetAnswersPermissions(t *testing.T) {
 		v, _ := connectionVersion(t, lead, a.ConnectionID)
 		lead.Call("connection.update", apitest.P{"id": a.ConnectionID}, body{"expected_version": v, "scopes": []string{"read", "write", "decide"},
 			"confirm": []string{"decide"}}).WantStatus(t, http.StatusOK)
-		check("the agent's own session, decide added", a, a.SessionID, "decide,read,write", "read,write")
+		check("the agent's own session, decide added", a, a.SessionID, "decide,read,write", "")
 		next := startSession(t, w, a, implementerInPA)
 		check("the agent's next session", next, next.SessionID, "decide,read,write", "")
 
@@ -49,8 +49,13 @@ func TestSessionGetAnswersPermissions(t *testing.T) {
 		check("the agent's first session, read by its next", next, a.SessionID, "", "")
 
 		// A person reads them on any session it may read.
-		check("the lead reading the agent's first session", lead, a.SessionID, "decide,read,write", "read,write")
+		check("the lead reading the agent's first session", lead, a.SessionID, "decide,read,write", "")
 		check("the lead reading the agent's next session", lead, next.SessionID, "decide,read,write", "")
+
+		// A session holding less than its connection: both are told.
+		exec(t, w, `UPDATE credential SET scopes = '["read"]' WHERE session_id = ? AND kind = 'session_token'`, next.SessionID)
+		check("a session holding less, read by itself", next, next.SessionID, "decide,read,write", "read")
+		check("a session holding less, read by the lead", lead, next.SessionID, "decide,read,write", "read")
 
 		// A person's CLI session holds its personal token's; a web session,
 		// which no permission limits, holds none.

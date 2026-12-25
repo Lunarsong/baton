@@ -265,6 +265,15 @@ fail postgres scope_ticks ./internal/identity TestApproveNeedsTicks
 fail sqlite connection_update_narrow ./internal/identity TestConnectionUpdateNarrowEndsSessions
 fail postgres connection_update_narrow ./internal/identity TestConnectionUpdateNarrowEndsSessions
 
+# BAT-D123: a scope added holds at once in the connection's live sessions,
+# and an arcs level raised is one added, which ends none.
+fail sqlite connection_update_at_once ./internal/identity TestConnectionUpdateScopes
+fail postgres connection_update_at_once ./internal/identity TestConnectionUpdateScopes
+fail sqlite connection_update_at_once ./internal/identity TestConnectionUpdateReachesLiveSessions
+fail postgres connection_update_at_once ./internal/identity TestConnectionUpdateReachesLiveSessions
+fail sqlite connection_update_raise ./internal/identity TestConnectionUpdateReachesLiveSessions
+fail postgres connection_update_raise ./internal/identity TestConnectionUpdateReachesLiveSessions
+
 # Findings r-08 and r-07: a revoked grant can still be cascaded, and a
 # cascade takes back the roles a use added to an existing membership.
 fail sqlite grant_cascade_later ./internal/identity TestGrantCascadeLater

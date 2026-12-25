@@ -16,6 +16,7 @@ import (
 	"maps"
 	"slices"
 	"strconv"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -49,6 +50,10 @@ var (
 		"a holder whose lease ran out, its claim not yet reaped, is still told to move or release a ticket marked Not moved, and release refuses it")
 	guardReviewHoldCap = guard.Declare("review_hold_cap",
 		"each ticket held in a review state adds its own hold line to every reply")
+	guardGained = guard.Declare("notice_gained",
+		"a session is not told that its connection gained a permission, which it may use at once")
+	guardGainedWaits = guard.Declare("notice_gained_waits",
+		"a read that waits for events carries and uses up the notice of a permission gained, which baton wait shows to nobody")
 	guardBehindOwnMove = guard.Declare("behind_own_move",
 		"the reply to a holder's own move tells it the ticket is not moved, when the move into its state is what makes it so")
 )
@@ -152,6 +157,9 @@ const (
 	// shape, the agents' sessions holding work under an arc whose plan was
 	// sent back to shaping (R245). A person hears it in the bell instead.
 	evSentBack = "ticket.sent_back"
+	// evConnection is connection.updated, in the instance's stream: its
+	// gained lists what each of the connection's live sessions gained.
+	evConnection = "connection.updated"
 )
 
 // notice is one notice and where it sorts: section 5's order by kind, then
@@ -171,14 +179,17 @@ type notice struct {
 // answered about, a ticket it holds, and a workflow change that remapped a
 // held ticket's state, which leaves its claim as it was (ruling 12). It
 // reads only the workspaces where s
-// held a claim, and moves s's mark in each to the head it read.
+// held a claim, and moves s's mark in each to the head it read; and the
+// instance's events for what s's connection gained (gainedScopes).
 func For(ctx context.Context, q store.Queryer, s identity.SessionRef, budget int) ([]string, error) {
 	m := marks.Load()
 	if m == nil {
 		return nil, problem.Internal("notice.For has no notice marks: app sets them with notice.UseMarks.")
 	}
 	var started int64
-	if err := q.QueryRowContext(ctx, "SELECT started_at FROM session WHERE id = ?", s.SessionID).Scan(&started); err != nil {
+	var connection string
+	if err := q.QueryRowContext(ctx, "SELECT started_at, COALESCE(connection_id, '') FROM session WHERE id = ?", s.SessionID).
+		Scan(&started, &connection); err != nil {
 		return nil, err
 	}
 	rows, err := q.QueryContext(ctx, `SELECT DISTINCT c.workspace_id, w.key FROM claim c JOIN workspace w ON w.id = c.workspace_id
@@ -238,6 +249,13 @@ func For(ctx context.Context, q store.Queryer, s identity.SessionRef, budget int
 		m.Saw(s.SessionID, sp.id, head)
 	}
 	due = append(due, capHolds(allHolds)...)
+	if connection != "" && !guardGained.Off() && (!waiting(ctx) || guardGainedWaits.Off()) {
+		got, err := gainedScopes(ctx, q, m, s.SessionID, connection, started)
+		if err != nil {
+			return nil, err
+		}
+		due = append(due, got...)
+	}
 	if behind != nil {
 		due = append(due, *behind)
 	} else if tk := tickets.Load(); tk != nil && tk.Related != nil {
@@ -282,6 +300,64 @@ func For(ctx context.Context, q store.Queryer, s identity.SessionRef, budget int
 		texts[i] = n.text
 	}
 	return Fit(texts, budget), nil
+}
+
+type waitingKey struct{}
+
+// Waiting marks ctx as reading the notices of a reply to a read that waits
+// for events: baton wait takes such a reply and shows its caller none of
+// its notices, so For leaves the permissions gained for the next reply.
+func Waiting(ctx context.Context) context.Context { return context.WithValue(ctx, waitingKey{}, true) }
+
+func waiting(ctx context.Context) bool { return ctx.Value(waitingKey{}) != nil }
+
+// gainedScopes tells session sessionID what its connection gained while it
+// ran (BAT-D123): connection.updated's gained names each live session a
+// permission was added to, which holds from then on. It is told once, by
+// its notice mark in the instance's stream, moved only when there is
+// something to tell.
+func gainedScopes(ctx context.Context, q store.Queryer, m *Marks, sessionID, connection string, started int64) ([]notice, error) {
+	rows, err := q.QueryContext(ctx, `SELECT seq, at, actor, payload FROM event
+		WHERE workspace_id = ? AND object_id = ? AND type = ? AND at >= ? ORDER BY seq`, store.InstanceStream, connection, evConnection, started)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []notice
+	for rows.Next() {
+		n := notice{rank: 1, ws: store.InstanceStream}
+		var actor, payload string
+		if err := rows.Scan(&n.seq, &n.at, &actor, &payload); err != nil {
+			return nil, err
+		}
+		var by struct {
+			Handle string `json:"handle"`
+		}
+		var p struct {
+			Gained map[string][]string `json:"gained"`
+		}
+		_ = json.Unmarshal([]byte(actor), &by)
+		if err := json.Unmarshal([]byte(payload), &p); err != nil {
+			return nil, fmt.Errorf("notice: event %d's payload: %w", n.seq, err)
+		}
+		if got := p.Gained[sessionID]; len(got) > 0 {
+			n.text = "Your connection gained " + strings.Join(got, ", ") + " at " + clock(n.at) + ", from " + by.Handle + ": use it now, in this session."
+			out = append(out, n)
+		}
+	}
+	if err := rows.Err(); err != nil || len(out) == 0 {
+		return nil, err
+	}
+	rows.Close()
+	since, err := m.Since(ctx, q, sessionID, store.InstanceStream)
+	if err != nil {
+		return nil, err
+	}
+	out = slices.DeleteFunc(out, func(n notice) bool { return n.seq <= since })
+	if len(out) > 0 {
+		m.Saw(sessionID, store.InstanceStream, out[len(out)-1].seq)
+	}
+	return out, nil
 }
 
 // Where a behind notice and an items-changed notice sort: after lost

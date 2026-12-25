@@ -41,9 +41,10 @@ var marks = struct {
 // SawNotice records that session sessionID was delivered its notices from
 // workspace ws's events up to seq (slice 3 plan, section 3; ruling 16):
 // notice_seq, beside seq on the same row, flushed with it. A mark only
-// rises.
+// rises. ws is 0 for the instance's events, which say what a session's
+// connection gained.
 func SawNotice(sessionID string, ws, seq int64) {
-	if sessionID == "" || ws <= 0 || seq <= 0 {
+	if sessionID == "" || ws < 0 || seq <= 0 {
 		return
 	}
 	k := key{sessionID, ws}

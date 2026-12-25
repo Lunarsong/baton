@@ -962,7 +962,7 @@ func (s *server) writeReply(ctx context.Context, hc huma.Context, rep *core.Repl
 		}
 		body = bytes.TrimSuffix(buf.Bytes(), []byte("\n"))
 	}
-	body = withNotices(ctx, s.d, rep, body)
+	body = withNotices(ctx, s.d, rep, hc.Query("wait") != "", body)
 	if rep.Value != nil {
 		setHeaders(hc, rep.Value)
 	}

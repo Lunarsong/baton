@@ -29,7 +29,7 @@ type ConnectionUpdateItem struct {
 	Handle          string   `json:"handle" lint:"text" maxLength:"40" pattern:"^[a-z0-9][a-z0-9._-]{0,39}$" doc:"The agent the connection is for" example:"impl-1"`
 	ID              string   `json:"id" lint:"identifier" pattern:"^(c|m)_[0-9A-HJKMNP-TV-Z]{26}$" doc:"The connection's id" example:"c_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
 	ExpectedVersion *int64   `json:"expected_version,omitempty" minimum:"1" doc:"The connection's version as last read; required (that item's 428 without it)" example:"3"`
-	Scopes          []string `json:"scopes" lint:"identifier" minItems:"1" uniqueItems:"true" enum:"read,write,claim,decide,propose,provision,attach,arcs_propose,arcs,arcs_approve" doc:"The connection's permissions, replacing its own. Removing any ends its live sessions at once; an added one waits for the next session" example:"[\"read\",\"write\",\"attach\"]"`
+	Scopes          []string `json:"scopes" lint:"identifier" minItems:"1" uniqueItems:"true" enum:"read,write,claim,decide,propose,provision,attach,arcs_propose,arcs,arcs_approve" doc:"The connection's permissions, replacing its own. Removing any ends its live sessions at once; an added one holds in them at once, when none is removed" example:"[\"read\",\"write\",\"attach\"]"`
 	Confirm         []string `json:"confirm,omitempty" lint:"identifier" uniqueItems:"true" enum:"decide,propose,provision,arcs_propose,arcs,arcs_approve" doc:"Every power scopes adds to the connection's own, each listed to confirm it; one missing is that item's 422 confirmation_required" example:"[\"decide\"]"`
 }
 

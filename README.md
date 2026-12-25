@@ -113,7 +113,7 @@ The recipe runs in a subshell, so on a tree with changes it stops before buildin
 
    A session ends 24 hours after it starts, after 30 minutes unseen while it holds no live claim, at `baton session end`, or when it, its connection or the token it started from is revoked, its account is disabled or its connection's permissions are narrowed. A call after that is refused with `401 session_ended`, which says how the session ended and names the `baton session start` with the roles it acted in.
 
-   `baton session show` prints the session as the server has it (`session.get`), with the connection's permissions and, while one added to the connection waits for the next session, those this session holds. It names the workspaces the connection holds where the session does not act. When the server cannot be reached, it prints the copy the directory holds and says so.
+   `baton session show` prints the session as the server has it (`session.get`), with the connection's permissions and, when this session holds fewer, those it holds. A permission added to the connection works at once, in the session the agent is in. It names the workspaces the connection holds where the session does not act. When the server cannot be reached, it prints the copy the directory holds and says so.
 
 4. Call any operation the session allows, by name (`baton ops` lists them, and `baton ops NAME` describes one's fields):
 
