@@ -90,7 +90,8 @@ type Options struct {
 	// (default 1 s); it doubles per attempt, and a 429 page waits ten
 	// times it, unless the page gives Retry-After.
 	EdgeDelay time.Duration
-	// Answered, when set, is told of each success, as Do returns it.
+	// Answered, when set, is told of each success but a file's bytes, as Do
+	// returns it.
 	Answered func(*Response)
 }
 
@@ -385,7 +386,7 @@ func (c *Client) Do(ctx context.Context, req Request) (*Response, error) {
 		res.Attempts = attempt
 		res.EdgeRetryable = edgeRetryable(req, res.Status)
 		if attempt >= c.maxAttempts || !c.retryable(res) {
-			if c.answered != nil && res.OK() {
+			if c.answered != nil && res.OK() && !req.File {
 				c.answered(res)
 			}
 			return res, nil

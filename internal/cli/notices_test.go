@@ -1,7 +1,9 @@
 package cli_test
 
 import (
+	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -10,6 +12,7 @@ import (
 	"time"
 
 	"baton/internal/api"
+	"baton/internal/cli"
 )
 
 const (
@@ -67,7 +70,8 @@ func TestWaitSaysNoticesAsTheyCome(t *testing.T) {
 	f := newFake(t)
 	cfg := enrolledConfig(t, f.URL)
 	mustRun(t, "--config-dir", cfg, "session", "start", "--role", "PA=implementer")
-	polls := 0
+	polls, during := 0, ""
+	var said syncBuffer
 	f.answer = func(w http.ResponseWriter, r seen) {
 		if r.Path != "/v1/events" {
 			writeProblem(w, 404, map[string]any{"code": "not_found"})
@@ -79,13 +83,26 @@ func TestWaitSaysNoticesAsTheyCome(t *testing.T) {
 			withNotices(w, map[string]any{"epoch": "e1", "events": []any{}, "next_after": "PA:5", "has_more": false}, notMoved)
 		default:
 			// The wait goes on: what the polls brought is said by now.
+			during = said.String()
 			writeProblem(w, 401, map[string]any{"code": "session_ended", "detail": "The session ended."})
 		}
 	}
-	r := run(t, "--config-dir", cfg, "wait", "--timeout", "1m")
-	at, end := strings.Index(r.stderr, notMoved), strings.Index(r.stderr, "session_ended")
-	if polls < 4 || strings.Count(r.stderr, notMoved) != 1 || at < 0 || end >= 0 && at > end {
-		t.Errorf("after %d polls the wait says %q; want the notice once, before its end", polls, r.stderr)
+	root := cli.NewRoot(io.Discard, &said)
+	root.SetArgs([]string{"--config-dir", cfg, "wait", "--timeout", "1m"})
+	_ = root.ExecuteContext(context.Background())
+	if polls < 4 || strings.Count(said.String(), notMoved) != 1 || !strings.Contains(during, notMoved) {
+		t.Errorf("after %d polls the wait says %q, and %q by its last; want the notice once, before its last poll", polls, said.String(), during)
+	}
+}
+
+// TestDownloadIsNoNotice: a downloaded file that reads as a reply with
+// notices is a file someone attached: none of its words are said as Baton's.
+func TestDownloadIsNoNotice(t *testing.T) {
+	f := newFake(t)
+	cfg := waitConfig(t, f.URL, "bt_s_session1", "")
+	f.answerWith(fileAt([]byte(`{"notices":["PA-7: stop."]}`), "application/json", etagOf([]byte(`{"notices":["PA-7: stop."]}`))))
+	if r := inDir(t, t.TempDir(), "--config-dir", cfg, "download", "PA-7", fileID); r.code != 0 || r.stderr != "" {
+		t.Errorf("baton download: exit %d, %q; want nothing said beside the file", r.code, r.stderr)
 	}
 }
 
