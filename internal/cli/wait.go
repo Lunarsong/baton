@@ -257,7 +257,7 @@ only. It exits with:
 			if cred.server == "" || cred.token == "" {
 				return Exit(ExitAuth, errors.New("no session or connection token held here: enrol this host and start a session first (baton enroll, then baton session start)"))
 			}
-			c, err := newClient(cred.dir, client.Options{Server: cred.server, CAFile: cred.caFile, Name: clientName(), Token: cred.token})
+			c, err := newClient(g, cred.dir, client.Options{Server: cred.server, CAFile: cred.caFile, Name: clientName(), Token: cred.token})
 			if err != nil {
 				return err
 			}
@@ -537,6 +537,8 @@ func (w *waiter) fetch(ctx context.Context, after string, wait time.Duration) (*
 	if !res.OK() {
 		return nil, res, nil
 	}
+	// A wait may last for hours: what a poll tells the session is said now.
+	w.g.notices.say(w.stderr)
 	p, _, err := w.decode(res.Body)
 	if err != nil {
 		return nil, nil, &unreadableAnswer{res: res, err: err}

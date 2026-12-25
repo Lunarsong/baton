@@ -78,7 +78,7 @@ func ProposeWay(a *Actor, ws, op string, params map[string]string, body any, ide
 		if a.ConnectionID != "" {
 			held = "your connection " + clock.ShortID(a.ConnectionID)
 		}
-		return Way{Fix: fmt.Sprintf("A person makes this; you propose it with proposal.create, which needs the propose scope, and this session lacks it: a session holds the scopes %s had when it started, so start a new one if an admin has added propose since; otherwise an admin adds it on the web (Team, then %s, then its connections, propose).",
+		return Way{Fix: fmt.Sprintf("A person makes this; you propose it with proposal.create, which needs the propose scope, and %s lacks it: an admin adds it on the web (Team, then %s, then its connections, propose), and it works at once, in this session.",
 			held, a.Handle)}
 	}
 	if reason == "" {

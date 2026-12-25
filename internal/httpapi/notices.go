@@ -16,9 +16,10 @@ import (
 // `,"notices":[...]` as it sits in the reply (slice 3 plan, section 5).
 const NoticeBudget = 200
 
-// NoticesFunc reads the notices due to a session, within budget bytes, from
+// NoticesFunc reads the notices due to a session, within budget bytes, with
+// waited true for a read that waits for events (one with wait=), from
 // the app's store, moving the session's notice marks.
-type NoticesFunc func(ctx context.Context, d deps.Deps, sessionID, actorID string, budget int) ([]string, error)
+type NoticesFunc func(ctx context.Context, d deps.Deps, sessionID, actorID string, waited bool, budget int) ([]string, error)
 
 var noticesHook atomic.Pointer[NoticesFunc]
 
@@ -47,7 +48,7 @@ var guardNoticesSplice = guard.Declare("notices_splice",
 // object reply, as its last member (slice 3 plan, section 2; A4). A reply
 // with none due is unchanged, and so is one whose read failed, which is
 // logged.
-func withNotices(ctx context.Context, d deps.Deps, rep *core.Reply, body []byte) []byte {
+func withNotices(ctx context.Context, d deps.Deps, rep *core.Reply, waited bool, body []byte) []byte {
 	read := Notices()
 	a := rep.Caller
 	if read == nil || a == nil || a.Cred != core.CredSessionToken || a.SessionID == "" || guardNoticesSplice.Off() {
@@ -57,7 +58,7 @@ func withNotices(ctx context.Context, d deps.Deps, rep *core.Reply, body []byte)
 	if len(trimmed) < 2 || trimmed[0] != '{' || trimmed[len(trimmed)-1] != '}' {
 		return body
 	}
-	texts, err := read(context.WithoutCancel(ctx), d, a.SessionID, a.ID, NoticeBudget)
+	texts, err := read(context.WithoutCancel(ctx), d, a.SessionID, a.ID, waited, NoticeBudget)
 	if err != nil {
 		slog.Warn("notices not read", "session", a.SessionID, "err", err)
 		return body

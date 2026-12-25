@@ -1,17 +1,15 @@
-// An agent's connections on Team (ruling R102; R121b, team.html's compact
-// cards): one per place the agent runs, each with its host label, enrolled
-// or "waiting for enrolment, code expires in 12 min", its responsible human
-// (confirmed or not), its workspaces and permissions, when it was last
-// seen, how it came in, Edit permissions and Disconnect, and under Details
-// its live sessions with revoke. Enrol an agent (and an agent's own Add a
-// connection) shows the code, the command and a countdown once. A
-// connection's own operations are under its agent's path,
-// /v1/agents/{handle}/connections/{id}.
+// An agent's connections on Team (ruling R102; BAT-68): one card per place
+// the agent runs, each saying which it is, whether the agent works through
+// it now and what it may do there, with the rest under Details. Enrol an
+// agent (and an agent's own Add a connection) shows the code, the command
+// and a countdown once. A connection's own operations are under its agent's
+// path, /v1/agents/{handle}/connections/{id}.
 //
 // A connection.list row is a summary (appendix C2; slice 1 ruling R14): its
 // latest live session in brief and how many there are, never every one;
 // "Details" fetches it whole with connection.get, and "+n more" lists its
-// live sessions with session.list.
+// live sessions with session.list. What a live session holds and where it
+// acts is session.get's, read for a card in use.
 //
 // How a connection came in, for admins: "under coord-1's grant g_…DE3B,
 // given by lead" or "via request er_…ZDSX, approved by lead". Connection
@@ -21,14 +19,14 @@
 //
 // Ruling R109e (the proposals review's PS-24): a connection's workspaces
 // are named only where the viewer shares them; the rest are a count.
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { api, call } from '../../api/client'
-import { useAgents, useMembers, usePeople, useWorkspaces } from '../../api/queries'
-import type { ConnectionAddOut, ConnectionRow, ConnectionView, SessionRow, SessionView } from '../../api/types'
+import { hasAccount, rereadTeam, useMembers, usePeople, useWorkspaces } from '../../api/queries'
+import type { ConnectionAddOut, ConnectionRow, ConnectionUpdateBody, ConnectionView, SessionRow, SessionView } from '../../api/types'
 import { useApi } from '../../api/useApi'
 import { CheckList } from '../../components/CheckList'
-import { PermissionConfirm } from '../../components/PermissionConfirm'
+import { GiveButton, PermissionConfirm } from '../../components/PermissionConfirm'
 import { ProblemNotice } from '../../components/ProblemNotice'
 import { Secret, ShownOnce } from '../../components/Secret'
 import { ShowWhole } from '../../components/Whole'
@@ -37,14 +35,16 @@ import { agentMessage } from '../../lib/agentMessage'
 import { ago, countdown, dateTime, limitText, plural, shortId, until } from '../../lib/format'
 import { allPages, moreThanShown } from '../../lib/pages'
 import { checkHandle } from '../../lib/password'
-import { BINDING_LABEL, BINDING_WORDS, CHOSEN_SCOPES, connectionConfirm, NEW_CONNECTION_SCOPES, powerName, retick, scopeChange, SCOPE_ORDER, SCOPE_WORDS, sortScopes, type Binding, type NewTicks } from '../../lib/approvals'
+import { BINDING_LABEL, BINDING_WORDS, CHOSEN_SCOPES, connectionConfirm, NEW_CONNECTION_SCOPES, retick, scopeChange, SCOPE_ORDER, SCOPE_WORDS, type Binding, type NewTicks } from '../../lib/approvals'
+import { lateCode, madeBefore, notKnown } from '../../lib/addAgent'
+import { asksFirst, givenWords, inUse, maySlots, withScope } from '../../lib/connections'
 import { listedSessions, sharedText, sharedWorkspaces } from '../../lib/team'
 import { ARC_SCOPES, LEVEL_WORDS, levelOf, scopeName } from '../../lib/grid'
-import { useIdemKey, useSubmit } from '../../lib/useSubmit'
+import { useIdemKey, useSteps, useSubmit } from '../../lib/useSubmit'
 import { useMe, useSession } from '../../session'
 import { Badge } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
-import { Dialog } from '../../ui/Dialog'
+import { Dialog, FootNote } from '../../ui/Dialog'
 import { Select } from '../../ui/Select'
 import { TextArea, TextField } from '../../ui/TextField'
 import f from '../Forms.module.css'
@@ -52,7 +52,9 @@ import s from './Connections.module.css'
 import { ShortId } from '../../ui/ShortId'
 import { WorkspaceTile } from '../../ui/WorkspaceTile'
 import { cx } from '../../lib/cx'
+import { AT_ONCE, MayDo, NotGiven, sendScopes } from './MayDo'
 import { RolePicker } from './RolePicker'
+import { useTell } from './tell'
 
 /** A connection's state in words: revoked, enrolled, or waiting for its code. */
 export function connectionStatus(m: Pick<ConnectionRow, 'revoked_at' | 'revoke_reason' | 'enrolled_at' | 'code_expires_at'>, now: number): { text: string; tone: 'success' | 'warning' | 'danger' | 'neutral' } {
@@ -62,6 +64,16 @@ export function connectionStatus(m: Pick<ConnectionRow, 'revoked_at' | 'revoke_r
   if (m.code_expires_at && m.code_expires_at > now) return { text: `waiting for enrolment, code expires ${until(m.code_expires_at, now)}`, tone: 'warning' }
   return { text: 'waiting for enrolment; the code expired: reissue it', tone: 'warning' }
 }
+
+/** Giving one permission from a card: what asks first, and what follows once it is given. */
+export interface GiveWays {
+  ask: (m: ConnectionRow, scope: string) => void
+  /** Says it, and reads the connections again. */
+  done: (text: string, added: string[]) => Promise<void>
+  reread: () => Promise<void>
+}
+
+const getSession = async (id: string) => (await call(() => api.GET('/v1/sessions/{id}', { params: { path: { id } } }))).session
 
 /** What a connection's row offers its viewer: managing it, and the workspaces it may name. */
 export interface ConnectionViewer {
@@ -115,21 +127,27 @@ export function WorkspaceList({ shared }: { shared: ReturnType<typeof sharedWork
   )
 }
 
+/** The most sessions of one connection its card reads whole. */
+const SESSIONS_READ = 10
+
 /**
- * One connection.list row as team.html's compact connection card (.conn;
- * R121b): one row of four columns: where it runs, with its state and who
- * is responsible; its workspaces and permissions on one line; when it was
- * last seen and how it came in; and Edit permissions, Disconnect and
- * Details. Details opens the rest under them, across the card: the
- * connection whole (connection.get) and its live sessions, the latest
- * first, then every one on request (session.list with connection= and
- * live=true), each with Revoke session for those who manage it.
+ * One connection of an agent, on a card (BAT-68): which one it is, the host
+ * and whether the agent works through it now, over one quiet line; and what
+ * the agent may do there (MayDo), each permission it lacks a button that
+ * gives it. What waits on someone stands on the card: a code not used yet,
+ * with Reissue code, and one not confirmed. Details opens the rest under
+ * them: where it came from, who answers for it, what its token takes
+ * (connection.get), its live sessions, the latest first, then every one on
+ * request (session.list with connection= and live=true), each with Revoke
+ * session for those who manage it; then Edit permissions, which also takes
+ * them away, and Disconnect.
  */
 export function ConnectionItem({
   m,
   now,
   viewer,
   reissue,
+  give,
   onRevoke,
   onRescope,
   onRevokeSession,
@@ -140,31 +158,31 @@ export function ConnectionItem({
   now: number
   viewer: ConnectionViewer
   reissue: { busy: boolean; run: (m: ConnectionRow) => Promise<void> }
+  give: GiveWays
   onRevoke: () => void
   onRescope: () => void
   onRevokeSession: (id: string) => void
 }) {
   const manages = viewer.manages(m)
+  const [open, setOpen] = useState(false)
   const [whole, setWhole] = useState<ConnectionView>()
   const [sessions, setSessions] = useState<SessionRow[]>()
   // Sessions fetched whole (session.get) in place of their cut rows.
   const [wholeSessions, setWholeSessions] = useState<Record<string, SessionView>>({})
   const sessionWhole = useSubmit(async (id: string) => {
-    const got = (await call(() => api.GET('/v1/sessions/{id}', { params: { path: { id } } }))).session
+    const got = await getSession(id)
     setWholeSessions((x) => ({ ...x, [id]: got }))
   })
   // Details: the connection whole and its sessions, under the card's row.
   const details = useSubmit(async () => {
-    if (whole) return setWhole(undefined)
     setWhole((await call(() => api.GET('/v1/agents/{handle}/connections/{id}', { params: { path: { handle: m.agent, id: m.id } } }))).connection)
   })
-  const allSessions = useSubmit(async () => {
-    const page = await allPages(
+  const listSessions = () =>
+    allPages(
       (cursor?: string) => call(() => api.GET('/v1/sessions', { params: { query: { connection: m.id, live: true, limit: 200, cursor } } })),
       'sessions',
     )
-    setSessions(page.sessions ?? [])
-  })
+  const allSessions = useSubmit(async () => setSessions((await listSessions()).sessions ?? []))
   // A revoked connection has no live sessions; one that changed since the
   // sessions were listed lists them again.
   const live = m.live_sessions
@@ -184,11 +202,36 @@ export function ConnectionItem({
       current = false
     }
   }, [wholeVersion, m.version, m.agent, m.id])
-  const open = !!whole
+  // What its live sessions hold and where they act, which its row does not
+  // say. Not read, or refused: the card says what the connection holds.
+  const latest = m.latest_session?.id
+  const using = useApi(inUse(m) ? `team.connection-sessions:${m.id}:${m.version}:${live}:${latest ?? ''}` : null, async () => {
+    const ids = live === 1 && latest ? [latest] : ((await listSessions()).sessions ?? []).map((x) => x.id)
+    return Promise.all(ids.slice(0, SESSIONS_READ).map(getSession))
+  }).data
+  // One press gives it, at once; a stronger one asks first (Team's dialog).
+  const idem = useIdemKey()
+  const [giving, setGiving] = useState<string>()
+  const giveOne = useSubmit(async (scope: string) => {
+    setGiving(scope)
+    try {
+      await sendScopes(m, withScope(m, scope), idem)
+      await give.done(givenWords(m, scope), [scope])
+    } catch (e) {
+      // The row may have changed meanwhile: the next press goes by what it is now.
+      void give.reread()
+      throw e
+    } finally {
+      setGiving(undefined)
+    }
+  })
   const st = connectionStatus(whole ?? m, now)
   const listedWs = whole?.workspaces ?? m.workspaces ?? []
   // A row cut to its budget names only the first workspaces: "and n more".
   const shared = sharedWorkspaces(listedWs, whole ? undefined : m.workspaces_count, viewer.mine)
+  // Where its sessions act, said when that is not every workspace it lists.
+  const everyAct = [...new Set((using ?? []).flatMap((x) => Object.keys(x.acting_roles)))]
+  const acts = everyAct.length < listedWs.length ? everyAct.filter(viewer.mine).sort() : []
   const lastUse = whole?.last_use
   const lastUsedAt = lastUse?.at ?? m.last_used_at
   // The live sessions Details lists (listedSessions).
@@ -196,129 +239,155 @@ export function ConnectionItem({
   const moreSessions = sessions ? 0 : live - listed.length
   const host = whole?.host_label ?? m.host_label
   const detailsId = `connection-details-${m.id}`
+  const mayChange = viewer.changes(m)
+  const responsible = whole?.responsible ?? m.responsible
+  const confirmed = m.responsible_confirmed_at ? (
+    '· confirmed'
+  ) : m.responsible === viewer.me ? (
+    // The viewer confirms it: the tag leads there and says where
+    // (audit F31; round 1, R1-47), in the accent of what waits on
+    // the viewer, not a warning (R1-14).
+    <Link to="/me#connections" className={s.confirmLink} title="You confirm it on your account page">
+      <Badge tone="accent">
+        not confirmed<span className="sr-only">: confirm it on your account</span>
+      </Badge>
+    </Link>
+  ) : (
+    <Badge outline title={`${m.responsible} confirms this on their account page`}>
+      not confirmed
+    </Badge>
+  )
   return (
     <li className={s.connection} data-testid="connection" data-host={m.host_label} data-open={open ? '' : undefined}>
-      <div className={s.cell}>
-        <span className={s.eyebrow} data-testid="connection-eyebrow">
-          Runs on
-        </span>
+      <div className={s.which}>
         <div className={s.host} data-testid="connection-host">
           <Host size={14} />
           <strong>{host}</strong>
-        </div>
-        <div className={s.lines} data-testid="connection-runs">
-          <div>
-            {st.tone === 'neutral' ? (
+          {st.tone !== 'neutral' ? (
+            // A long state wraps in its column rather than being cut.
+            <Badge tone={st.tone} className={s.status}>
               <span data-testid="connection-status">{st.text}</span>
-            ) : (
-              // A long state wraps in its column rather than being cut.
-              <Badge tone={st.tone} className={s.status}>
-                <span data-testid="connection-status">{st.text}</span>
-              </Badge>
-            )}{' '}
-            <ShortId id={m.id} label="Connection" className={s.idv} />
-          </div>
-          <div>
-            {whole?.responsible ?? m.responsible} is responsible{' '}
-            {m.responsible_confirmed_at ? (
-              '· confirmed'
-            ) : m.responsible === viewer.me ? (
-              // The viewer confirms it: the tag leads there and says where
-              // (audit F31; round 1, R1-47), in the accent of what waits on
-              // the viewer, not a warning (R1-14).
-              <Link to="/me#connections" className={s.confirmLink} title="You confirm it on your account page">
-                <Badge tone="accent">
-                  not confirmed<span className="sr-only">: confirm it on your account</span>
-                </Badge>
-              </Link>
-            ) : (
-              <Badge outline title={`${m.responsible} confirms this on their account page`}>
-                not confirmed
-              </Badge>
-            )}
-          </div>
-        </div>
-      </div>
-      <div className={s.cell}>
-        <span className={s.eyebrow}>Workspaces and permissions</span>
-        {/* The tiles, then the permissions, on one wrapping line. */}
-        <div className={s.perms} data-testid="connection-perms">
-          <span className={s.part} data-testid="connection-workspaces">
-            <WorkspaceList shared={shared} />
-          </span>
-          <span className={s.part} data-testid="connection-permissions">
-            {sortScopes(m.scopes ?? []).map((sc) => (
-              // decide is drawn in the accent, as team.html's .perm.strong marks a power.
-              // An arcs level as its chip says it, "arcs · Propose only" (R273).
-              <span key={sc} className={cx(s.perm, sc === 'decide' && s.power)} data-scope={sc}>
-                {powerName(sc)}
-              </span>
-            ))}
-          </span>
-        </div>
-      </div>
-      <div className={s.cell}>
-        <span className={s.eyebrow}>Last seen</span>
-        <div className={s.lines} data-testid="connection-seen">
-          <div>
-            <span data-testid="connection-last-use">
-              {lastUsedAt ? (
-                <>
-                  <span className={s.when}>{ago(lastUsedAt, now)}</span>
-                  {lastUse?.address ? ` from ${lastUse.address}` : ''}
-                  {lastUse?.install_id ? ' · install ' : ''}
-                </>
-              ) : (
-                'never'
+            </Badge>
+          ) : live > 0 ? (
+            <span className={s.inUse}>
+              <span className={s.dot} aria-hidden="true" />
+              <span data-testid="connection-status">in use now</span>
+              {acts.length > 0 && (
+                <span className={s.acts} data-testid="connection-acts">
+                  in {acts.map((w) => <WorkspaceTile key={w} ws={w} size="sm" spoken />)}
+                </span>
               )}
-              {lastUsedAt && lastUse?.install_id && <ShortId id={lastUse.install_id} label="Install" className={s.idv} />}
             </span>
-            {live > 0 ? ` · ${plural(live, 'live session')}` : lastUsedAt && !m.revoked_at ? ' · no live session' : ''}
-            {live > 0 && m.latest_session && <Listening s={m.latest_session} now={now} />}
-          </div>
-          {cameIn && (
-            <div>
-              Came in <span data-testid="connection-came-in">{cameIn}</span>
-            </div>
+          ) : (
+            <span className={s.notInUse} data-testid="connection-status">
+              not in use
+            </span>
           )}
         </div>
-      </div>
-      {/* team.html's .conn-acts: Edit permissions, then Disconnect, a quiet
-          button in the danger's words, then Details, quiet, which opens the
-          rest under the row. */}
-      <div className={s.actions} data-testid="connection-actions">
-        {!m.revoked_at && manages && (
-          <>
-            {!m.enrolled_at && viewer.changes(m) && (
-              <Button size="sm" onClick={() => void reissue.run(m)} busy={reissue.busy}>
-                Reissue code
-              </Button>
+        <div className={s.lines} data-testid="connection-seen">
+          <span data-testid="connection-last-use">
+            {m.last_used_at
+              ? `${live > 0 ? 'seen' : 'last used'} ${ago(m.last_used_at, now)}`
+              : // When it was last used is told to those who manage it: only to them is a missing time "never".
+                m.enrolled_at && !m.revoked_at && `enrolled ${ago(m.enrolled_at, now)}${manages && live === 0 ? ', never used' : ''}`}
+          </span>
+          {live > 1 && ` · ${plural(live, 'live session')}`}
+          {live > 0 && m.latest_session && <Listening s={m.latest_session} now={now} />}
+          {(m.last_used_at || (m.enrolled_at && !m.revoked_at)) && <span className={s.between}> · </span>}
+          <span className={s.second}>
+            <ShortId id={m.id} label="Connection" className={s.idv} />
+            {!m.responsible_confirmed_at && !m.revoked_at && (
+              <>
+                {' '}
+                · {responsible} is responsible {confirmed}
+              </>
             )}
-            {viewer.changes(m) && (
-              <Button size="sm" onClick={onRescope} data-testid="connection-rescope">
-                Edit permissions<span className="sr-only"> of {m.host_label}</span>
-              </Button>
-            )}
-            <Button size="sm" variant="danger" className={s.quietDanger} onClick={onRevoke} data-testid="connection-disconnect">
-              Disconnect<span className="sr-only"> {m.host_label}</span>
-            </Button>
-          </>
+          </span>
+        </div>
+        {!m.revoked_at && !m.enrolled_at && manages && mayChange && (
+          <Button size="sm" className={s.reissue} onClick={() => void reissue.run(m)} busy={reissue.busy}>
+            Reissue code
+          </Button>
         )}
-        <Button size="sm" variant="ghost" busy={details.busy} onClick={() => void details.run()} aria-expanded={open} aria-controls={open ? detailsId : undefined}>
-          {open ? 'Hide details' : 'Details'}
-        </Button>
       </div>
+      {!m.revoked_at && (
+        <div className={s.may} data-testid="connection-may">
+          {/* A permission is the connection's, so it holds in every workspace it lists. */}
+          <div className={s.eyebrow}>
+            What {m.agent} may do in{' '}
+            <span className={s.workspaces} data-testid="connection-workspaces">
+              <WorkspaceList shared={shared} />
+            </span>
+          </div>
+          <MayDo
+            slots={maySlots(m, using)}
+            host={m.host_label}
+            busy={giving}
+            give={mayChange ? (scope) => (asksFirst(scope) ? give.ask(m, scope) : void giveOne.run(scope)) : undefined}
+          />
+        </div>
+      )}
+      <Button
+        size="sm"
+        variant="ghost"
+        className={s.details}
+        onClick={() => {
+          setOpen(!open)
+          setWhole(undefined)
+          if (!open) void details.run()
+        }}
+        aria-expanded={open}
+        aria-controls={open ? detailsId : undefined}
+      >
+        {open ? 'Hide details' : 'Details'}
+      </Button>
+      <NotGiven host={m.host_label} error={giveOne.error} />
       <ProblemNotice error={details.error ?? allSessions.error ?? sessionWhole.error} />
-      {whole && (
+      {open && (
         <div className={s.more} id={detailsId}>
           <dl className={s.facts}>
-            <dt>Works from</dt>
-            <dd>{BINDING_WORDS[whole.address_binding as Binding] ?? whole.address_binding}</dd>
-            <dt>Token expires</dt>
-            <dd>{whole.expires_at ? dateTime(whole.expires_at) : 'never'}</dd>
+            {m.enrolled_at && (
+              <>
+                <dt>Enrolled</dt>
+                <dd>{dateTime(m.enrolled_at)}</dd>
+              </>
+            )}
+            {cameIn && (
+              <>
+                <dt>Came in</dt>
+                <dd data-testid="connection-came-in">{cameIn}</dd>
+              </>
+            )}
+            <dt>Responsible</dt>
+            <dd>
+              {responsible} {confirmed}
+            </dd>
+            {lastUsedAt && (
+              <>
+                <dt>Last used</dt>
+                <dd data-testid="connection-used-from">
+                  {ago(lastUsedAt, now)}
+                  {lastUse?.address ? ` from ${lastUse.address}` : ''}
+                  {lastUse?.install_id && (
+                    <>
+                      {' '}
+                      · install <ShortId id={lastUse.install_id} label="Install" className={s.idv} />
+                    </>
+                  )}
+                </dd>
+              </>
+            )}
+            {whole && (
+              <>
+                <dt>Works from</dt>
+                <dd>{BINDING_WORDS[whole.address_binding as Binding] ?? whole.address_binding}</dd>
+                <dt>Token expires</dt>
+                <dd>{whole.expires_at ? dateTime(whole.expires_at) : 'never'}</dd>
+              </>
+            )}
           </dl>
           <div>
-            <h3 className={s.sessionsTitle}>{plural(live, 'live session')}</h3>
+            <h2 className={s.sessionsTitle}>{plural(live, 'live session')}</h2>
             {listed.length > 0 && (
               <ul className={s.sessionList}>
                 {listed.map((x) => {
@@ -365,6 +434,18 @@ export function ConnectionItem({
               <ShowWhole more={listed.length > 0 ? moreSessions : 0} what={`live sessions of ${m.host_label}`} busy={allSessions.busy} onClick={() => void allSessions.run()} />
             )}
           </div>
+          {!m.revoked_at && manages && (
+            <div className={s.actions} data-testid="connection-actions">
+              {mayChange && (
+                <Button size="sm" onClick={onRescope} data-testid="connection-rescope">
+                  Edit permissions<span className="sr-only"> of {m.host_label}</span>
+                </Button>
+              )}
+              <Button size="sm" variant="danger" className={s.quietDanger} onClick={onRevoke} data-testid="connection-disconnect">
+                Disconnect<span className="sr-only"> {m.host_label}</span>
+              </Button>
+            </div>
+          )}
         </div>
       )}
     </li>
@@ -439,7 +520,9 @@ const OTHER_AGENT = '*other'
  * added; an operator's new handle is created as an agent first. An agent's
  * own "Add a connection" starts with that agent chosen. Each power its
  * permissions give is confirmed once, at Add, and sent as the server's
- * confirm (R95(a)).
+ * confirm (R95(a)). Until the workspace's agents are read, Add cannot be
+ * pressed and says so beside it, so no agent is taken that was not on show;
+ * Cancel sends nothing more, and says what was already made (BAT-265).
  */
 export function AddConnectionDialog({
   ws: fixedWs,
@@ -470,7 +553,6 @@ export function AddConnectionDialog({
   const members = useMembers(ws || undefined)
   const workspaces = useWorkspaces()
   const people = usePeople()
-  const knownAgents = useAgents()
   const idem = useIdemKey()
   const idemAgent = useIdemKey()
   const idemMember = useIdemKey()
@@ -485,18 +567,32 @@ export function AddConnectionDialog({
   const [ticks, setTicks] = useState<NewTicks>({ ticked: [...NEW_CONNECTION_SCOPES] })
   const scopes = ticks.ticked
   const [binding, setBinding] = useState<'subnet' | 'exact' | 'off'>('subnet')
-  const [responsible, setResponsible] = useState(me.person.handle)
+  // The person chosen, else the viewer; none where the workspace does not have them.
+  const [chosenHuman, setResponsible] = useState(me.person.handle)
+  const responsible = humans.some((m) => m.handle === chosenHuman) ? chosenHuman : ''
   const [days, setDays] = useState('')
   const [checked, setChecked] = useState(false)
   // Adding decide, propose or provision confirms once, at Add (R95(a), revised).
   const [confirming, setConfirming] = useState(false)
   // The steps a submit has already taken, so a retry after a later step's
   // refusal does not take them again.
-  const done = useRef<{ created?: string; joined?: string }>({})
+  const done = useRef<{ handle: string; account?: boolean; joined: string[] }[]>([])
+  const doneFor = (h: string) => {
+    const at = done.current.find((d) => d.handle === h) ?? { handle: h, joined: [] }
+    if (!done.current.includes(at)) done.current.push(at)
+    return at
+  }
+  // Cancelled after an account or a membership was made: the words for it take the focus.
+  const [left, setLeft] = useState(false)
+  const tell = useTell()
+  const leftRef = useRef<HTMLParagraphElement>(null)
+  useEffect(() => {
+    if (left) leftRef.current?.focus()
+  }, [left])
+  const noteId = useId()
   const powers = SCOPE_ORDER.filter((sc) => scopes.includes(sc) && CHOSEN_SCOPES.includes(sc))
   const other = agent === OTHER_AGENT
   const handle = other ? otherHandle.trim() : agent
-  const known = (knownAgents.data?.agents ?? []).some((a) => a.handle === handle)
   const person = (people.data?.people ?? []).some((p) => p.handle === handle)
 
   // The first agent member, or, in a workspace with none, another agent.
@@ -504,17 +600,25 @@ export function AddConnectionDialog({
   useEffect(() => {
     if (!agent && loaded) setAgent(agents.length ? agents[0].handle : OTHER_AGENT)
   }, [agent, agents, loaded])
-  // Until the members arrive there is no agent to add a connection for: the
-  // dialog says the agents are loading, and an Add pressed meanwhile is
-  // carried out once they arrive.
-  const loadingAgents = !!ws && !agent && !members.error
-  const [pressed, setPressed] = useState(false)
+  // Until the members arrive there is no agent to choose and nobody to
+  // answer for it, so Add cannot be pressed; a read that failed is offered again.
+  const waits = !!ws && (!loaded || !agent)
+  const unread = !loaded && !!members.error
+  const notChosen = unread && !members.loading ? 'Not read' : waits ? 'Loading…' : 'Choose a person…'
+  // Try again goes away once they are read: the focus it had goes to the agent.
+  const retried = useRef(false)
+  const formRef = useRef<HTMLFormElement>(null)
+  useEffect(() => {
+    if (!loaded || !retried.current) return
+    retried.current = false
+    if (!document.activeElement || document.activeElement === document.body) formRef.current?.querySelector<HTMLElement>('select[name="agent"]')?.focus()
+  }, [loaded])
 
   const chooseWs = (key: string) => {
     setWs(key)
     setWss([key])
-    setAgent(preset ?? '')
-    setPressed(false)
+    setAgent(preset ?? (other ? OTHER_AGENT : ''))
+    setConfirming(false)
   }
 
   const hostError = !/^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/.test(host) ? 'Letters, digits, ".", "_" and "-"; at most 40. baton enroll must be given the same label.' : ''
@@ -523,98 +627,103 @@ export function AddConnectionDialog({
   const roleError = other && !role.trim() ? 'The role it acts in, in this workspace.' : ''
   const choosable = (workspaces.data?.workspaces ?? []).filter((w) => operator || isAdmin(w.key))
 
-  const submit = useSubmit(async () => {
-    const step = async <T,>(key: ReturnType<typeof useIdemKey>, run: (k: string) => Promise<T>): Promise<T> => {
-      try {
-        const r = await run(key.get())
-        key.settle()
-        return r
-      } catch (e) {
-        key.settle(e)
-        throw e
-      }
-    }
+  const submit = useSteps(async (step) => {
     if (other) {
+      const was = done.current.find((d) => d.handle === handle)
       // An operator's new handle becomes an agent account first.
-      if (!known && operator && done.current.created !== handle) {
-        await step(idemAgent, (k) => call(() => api.POST('/v1/agents', { body: { handle, idempotency_key: k } })))
-        done.current.created = handle
+      if (operator && !was && !(await hasAccount('agent', handle))) {
+        await step(handle, idemAgent, (k) => call(() => api.POST('/v1/agents', { body: { handle, idempotency_key: k } })))
+        doneFor(handle).account = true
       }
-      if (done.current.joined !== `${ws} ${handle}`) {
-        await step(idemMember, (k) => call(() => api.POST('/v1/workspaces/{ws}/members', { params: { path: { ws } }, body: { handle, access: 'agent', roles: [role.trim()], idempotency_key: k } })))
-        done.current.joined = `${ws} ${handle}`
+      if (!was?.joined.includes(ws)) {
+        await step(handle, idemMember, (k) => call(() => api.POST('/v1/workspaces/{ws}/members', { params: { path: { ws } }, body: { handle, access: 'agent', roles: [role.trim()], idempotency_key: k } })))
+        doneFor(handle).joined.push(ws)
       }
     }
-    const r = await step(idem, (k) =>
-      call(() =>
-        api.POST('/v1/agents/{handle}/connections', {
-          params: { path: { handle } },
-          body: {
-            host_label: host,
-            workspaces: wss,
-            scopes: scopes as (typeof SCOPE_ORDER)[number][],
-            confirm: connectionConfirm(scopes),
-            address_binding: binding,
-            responsible,
-            ...(days ? { expires_in_days: Number(days) } : {}),
-            idempotency_key: k,
-          },
-        }),
-      ),
+    const r = await step(
+      handle,
+      idem,
+      (k) =>
+        call(() =>
+          api.POST('/v1/agents/{handle}/connections', {
+            params: { path: { handle } },
+            body: {
+              host_label: host,
+              workspaces: wss,
+              scopes: scopes as (typeof SCOPE_ORDER)[number][],
+              confirm: connectionConfirm(scopes),
+              address_binding: binding,
+              responsible,
+              ...(days ? { expires_in_days: Number(days) } : {}),
+              idempotency_key: k,
+            },
+          }),
+        ),
+      undefined,
+      () => tell(lateCode(handle, host), ...wss),
     )
     onAdded(r, host, handle)
   })
 
-  function add() {
+  const close = () =>
+    void submit.cancel(() => {
+      if (done.current.length) {
+        setLeft(true)
+        return rereadTeam(...done.current.flatMap((d) => d.joined))
+      }
+      onClose()
+      if (submit.unanswered) tell(notKnown(submit.unanswered), ...wss)
+    })
+
+  function onSubmit(e: FormEvent) {
+    e.preventDefault()
+    if (waits) return
     setChecked(true)
-    if (loadingAgents) return setPressed(true)
     if (!ws || !handle || handleError || roleError || hostError || daysError || wss.length === 0 || scopes.length === 0 || !responsible) return
     if (powers.length && !confirming) setConfirming(true)
     else void submit.run()
   }
 
-  function onSubmit(e: FormEvent) {
-    e.preventDefault()
-    add()
-  }
-
-  // The press made while the agents loaded, once they have.
-  useEffect(() => {
-    if (!pressed || loadingAgents) return
-    setPressed(false)
-    if (agent) add()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pressed, loadingAgents, agent])
+  const note = submit.stopping ?? (unread && !members.loading ? 'Nothing can be added until this is read: try again above.' : waits ? `Loading the members of ${ws}…` : '')
 
   const agentOptions = [
+    // The field shows what Add would send, listed or not, and never the first of the choices in its place.
+    ...(other || agents.some((a) => a.handle === agent) ? [] : [{ value: agent, label: !agent ? notChosen : loaded ? `${agent} (not in ${ws} now)` : agent }]),
     ...agents.map((a) => ({ value: a.handle, label: `${a.handle} (${(a.roles ?? []).join(', ') || 'no role'})` })),
     ...(preset ? [] : [{ value: OTHER_AGENT, label: ws ? `Another agent, not in ${ws} yet…` : 'Another agent…' }]),
   ]
 
+  if (left)
+    return (
+      <Dialog title={title} onClose={onClose} wide footer={<Button onClick={onClose}>Close</Button>}>
+        <p data-testid="add-connection-left" tabIndex={-1} ref={leftRef}>
+          {madeBefore(done.current, !!submit.unanswered)}
+        </p>
+      </Dialog>
+    )
   return (
     <Dialog
       title={title}
-      onClose={onClose}
+      onClose={close}
       wide
       footer={
-        confirming ? (
-          <>
-            <Button onClick={() => setConfirming(false)}>Cancel</Button>
-            <Button type="submit" form="add-connection" variant="primary" busy={submit.busy} data-testid="permission-confirm-give">
+        <>
+          <FootNote id={noteId} text={note} quiet={unread && !members.loading} />
+          {/* While Add runs, Cancel ends it; before, a confirmation's takes back the asking. */}
+          <Button onClick={confirming && !submit.busy ? () => setConfirming(false) : close}>Cancel</Button>
+          {confirming ? (
+            <GiveButton type="submit" form="add-connection" busy={submit.busy} blocked={waits} aria-describedby={noteId}>
               Give these permissions
-            </Button>
-          </>
-        ) : (
-          <>
-            <Button onClick={onClose}>Cancel</Button>
-            <Button type="submit" form="add-connection" variant="primary" busy={submit.busy || pressed}>
+            </GiveButton>
+          ) : (
+            <Button type="submit" form="add-connection" variant="primary" busy={submit.busy} blocked={waits} aria-describedby={noteId}>
               Add connection
             </Button>
-          </>
-        )
+          )}
+        </>
       }
     >
-      <form id="add-connection" onSubmit={onSubmit} noValidate>
+      <form id="add-connection" ref={formRef} onSubmit={onSubmit} noValidate>
         <ProblemNotice error={submit.error} />
         <p className={f.muted}>A connection is one place the agent runs and signs in from, with its own token. Its code and command are shown once.</p>
         {!fixedWs && (
@@ -633,17 +742,19 @@ export function AddConnectionDialog({
           value={agent}
           onChange={(e) => setAgent(e.target.value)}
           options={agentOptions}
-          hint={
-            loadingAgents ? (
-              <span role="status" data-testid="agents-loading">
-                {pressed ? 'Loading the agents… the connection is added once they arrive.' : 'Loading the agents…'}
-              </span>
-            ) : preset ? undefined : (
-              'An agent can also ask to join: it runs baton enroll --request where it runs, and its request waits for you under Waiting for you.'
-            )
-          }
-          error={!agent && members.error ? `The agents in ${ws} could not be read: close this and try again.` : undefined}
+          hint={preset ? undefined : 'An agent can also ask to join: it runs baton enroll --request where it runs, and its request waits for you under Waiting for you.'}
         />
+        {unread && (
+          <ProblemNotice
+            title={`${ws}’s members could not be read.`}
+            error={members.error}
+            action={
+              <Button size="sm" busy={members.loading} onClick={() => ((retried.current = true), void members.reload())} data-testid="try-again">
+                Try again
+              </Button>
+            }
+          />
+        )}
         {other && (
           <div className={f.row}>
             <TextField
@@ -703,7 +814,7 @@ export function AddConnectionDialog({
           />
         </div>
         <div className={f.row}>
-          <Select label="Responsible human" name="responsible" value={responsible} onChange={(e) => setResponsible(e.target.value)} options={humans.map((h) => h.handle)} hint="They confirm the connection under their account page." />
+          <Select label="Responsible human" name="responsible" value={responsible} onChange={(e) => setResponsible(e.target.value)} options={[...(responsible ? [] : [{ value: '', label: notChosen, disabled: true }]), ...humans.map((h) => h.handle)]} hint="They confirm the connection under their account page." error={checked && !responsible ? 'Choose who answers for it.' : undefined} />
           <TextField label="Token expires after (days)" name="expires_in_days" inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value)} hint="Empty: the token never expires." error={checked ? daysError || undefined : undefined} />
         </div>
         {confirming && <PermissionConfirm who={handle} powers={powers} />}
@@ -736,19 +847,8 @@ export function PermissionsDialog({ m, onClose, onDone }: { m: ConnectionRow; on
   const said = [...change.next.filter((sc) => !isArc(sc)), ...change.next.filter(isArc)].map(scopeName).join(', ')
   const problem = scopes.length === 0 ? 'Choose at least one permission.' : change.same ? 'Nothing changes.' : ''
   const submit = useSubmit(async () => {
-    try {
-      const r = await call(() =>
-        api.PATCH('/v1/agents/{handle}/connections/{id}', {
-          params: { path: { handle: m.agent, id: m.id } },
-          body: { expected_version: m.version, scopes: change.next as (typeof SCOPE_ORDER)[number][], confirm: connectionConfirm(change.next, m.scopes ?? []), idempotency_key: idem.get() },
-        }),
-      )
-      idem.settle()
-      onDone(`${m.host_label} now has ${said}${r.sessions_ended ? `; ${plural(r.sessions_ended, 'live session')} ended` : ''}.`, change.added)
-    } catch (e) {
-      idem.settle(e)
-      throw e
-    }
+    const r = await sendScopes(m, { scopes: change.next as ConnectionUpdateBody['scopes'], confirm: connectionConfirm(change.next, m.scopes ?? []) }, idem)
+    onDone(`${m.host_label} now has ${said}${r.sessions_ended ? `; ${plural(r.sessions_ended, 'live session')} ended` : ''}.`, change.added)
   })
   const save = () => {
     setChecked(true)
@@ -764,9 +864,9 @@ export function PermissionsDialog({ m, onClose, onDone }: { m: ConnectionRow; on
         confirming ? (
           <>
             <Button onClick={() => setConfirming(false)}>Cancel</Button>
-            <Button variant="primary" busy={submit.busy} onClick={() => void submit.run()} data-testid="permission-confirm-give">
+            <GiveButton busy={submit.busy} onClick={() => void submit.run()}>
               Give these permissions
-            </Button>
+            </GiveButton>
           </>
         ) : (
           <>
@@ -799,8 +899,8 @@ export function PermissionsDialog({ m, onClose, onDone }: { m: ConnectionRow; on
           Taking away {change.removed.join(' and ')} ends {m.host_label}'s live sessions now; the agent starts a new one with what is left.
         </p>
       )}
-      {change.added.length > 0 && change.removed.length === 0 && !confirming && <p className={f.muted}>What is added takes effect at the agent's next session.</p>}
-      {confirming && <PermissionConfirm who={m.agent} powers={change.powers} note="What is added takes effect at the agent’s next session." />}
+      {change.added.length > 0 && change.removed.length === 0 && !confirming && <p className={f.muted}>{AT_ONCE}</p>}
+      {confirming && <PermissionConfirm who={m.agent} powers={change.powers} note={AT_ONCE} />}
     </Dialog>
   )
 }

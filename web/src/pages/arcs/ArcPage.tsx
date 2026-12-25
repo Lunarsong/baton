@@ -29,6 +29,7 @@ import { cx } from '../../lib/cx'
 import { RowWhoMark } from './RowWho'
 import rw from './RowWho.module.css'
 import { useSession } from '../../session'
+import { arcAskBadge } from '../../lib/arcApproval'
 import { arcHint, arcsLevel, arcWorkflowOf, changedWords, dayDate, dueWords, heldForWords, lastChangeAt, placeOf, placeWords, quietWords, releaseLine, sinceWords, type ArcInfo, type Rollup, type SinceSeen } from '../../lib/arcs'
 import { actorShort, plural } from '../../lib/format'
 import { allPages } from '../../lib/pages'
@@ -39,7 +40,7 @@ import { Panel } from '../../ui/Panel'
 import { ProblemNotice } from '../../components/ProblemNotice'
 import { ArcHintTag, ChangedDot, Hill, Progress, SinceList } from '../Arcs'
 import { itemsKey, readItems, wholeItem } from '../ticket/ItemsBlock'
-import { arcKeys, inBatches, readHold, useAgentsNow, useArcsFeed, useArcWalk, useFocus } from './data'
+import { arcKeys, inBatches, readHold, useAgentsNow, useArcAsk, useArcsFeed, useArcWalk, useFocus, type ArcApprovalRead } from './data'
 import { FoldedPanels, type Folded } from '../ticket/SidePanels'
 import { ArcDesignRow, useArcDocs } from './ArcDesignRow'
 import { MakeAllDialog, MakeOneDialog, type StepRef } from './MakeTickets'
@@ -171,10 +172,13 @@ export interface ArcProps {
  * or the focus changed reads the tickets, the plan, the holds, the focus and
  * the arc again.
  */
-export function ArcStrip({ t, ws, rollup, me, roles, now, phase, states, asOf, onMove, seen, stateLabel, action }: ArcProps & { states: readonly { name: string; label?: string; category: string }[]; asOf: number | undefined; onMove: () => void; /** The one move made from the arc's line, at its end (bat7 C). */ action?: ReactNode }) {
+export function ArcStrip({ t, ws, rollup, me, roles, now, phase, states, asOf, onMove, seen, stateLabel, action, approval: open }: ArcProps & { /** The project's open approval, which says whom it waits on (BAT-245). */ approval?: ArcApprovalRead; states: readonly { name: string; label?: string; category: string }[]; asOf: number | undefined; onMove: () => void; /** The one move made from the arc's line, at its end (bat7 C). */ action?: ReactNode }) {
   // At an approval, a person at the arcs permission's edit level is who it waits on (plan-review.html, arc-checking.html).
   const m = useSession().membership(ws)
-  const approval = arcsLevel(m?.access, m?.arcs) === 'edit' ? (phase === 'plan-review' ? 'Plan' : phase === 'checking' ? 'Outcome' : undefined) : undefined
+  // It waits on the one who asked for the plan, by name, where another person may approve it too (BAT-245).
+  const { ask } = useArcAsk(t.key, ws, open ?? {})
+  const what = phase === 'plan-review' ? 'Plan' : phase === 'checking' ? 'Outcome' : undefined
+  const approval = what && arcAskBadge(what, ask ?? { mine: arcsLevel(m?.access, m?.arcs) === 'edit' })
   const focus = useFocus(ws).data
   const planner = usePlanner(t.key).data
   const children = useArcChildren(ws, t.key).data
@@ -239,7 +243,7 @@ export function ArcStrip({ t, ws, rollup, me, roles, now, phase, states, asOf, o
         {hint && <ArcHintTag hint={hint} now={now} list={hint.kind === 'changed' && <SinceList items={sinceWords(hint.keys, stateOf, waitsOnViewer)} count={hint.count} />} />}
         {approval && (
           <Badge tone="accent" testid="arc-approval-owed">
-            <Fork size={12} /> {approval} waits on you
+            <Fork size={12} /> {approval}
           </Badge>
         )}
         {owed > 0 && (

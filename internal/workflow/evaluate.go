@@ -685,26 +685,61 @@ func firstCode(vs []problem.Violation) string {
 // sent by its label is answered with the state's name, unless two have it.
 func notAllowedDetail(cfg Config, t Ticket, m Move) string {
 	if _, ok := cfg.StateByName(m.To); !ok {
-		var names, labelled []string
-		for _, s := range cfg.Workflow.States {
-			names = append(names, s.Name)
-			if strings.EqualFold(s.Label, m.To) {
-				labelled = append(labelled, s.Name)
-			}
-		}
-		hint := ""
-		switch len(labelled) {
-		case 0:
-			hint = didYouMean(m.To, names)
-		case 1:
-			hint = fmt.Sprintf("; did you mean %q?", labelled[0])
-		}
-		return fmt.Sprintf("%s cannot move from %s to %s: the workflow has no state %q%s.", t.Key, cfg.StateLabel(t.State), m.To, m.To, hint)
+		return fmt.Sprintf("%s cannot move from %s to %s: the workflow has no state %q%s", t.Key, cfg.StateLabel(t.State), m.To, m.To, meantState(m.To, cfg.Workflow.States))
 	}
 	if t.State == m.To {
 		return fmt.Sprintf("%s is in %s already.", t.Key, cfg.StateLabel(m.To))
 	}
 	return fmt.Sprintf("%s cannot move from %s to %s.", t.Key, cfg.StateLabel(t.State), cfg.StateLabel(m.To))
+}
+
+// meantState ends the sentence that none of states has name: with the state it
+// is the label of, unless two have it, or the closest name.
+func meantState(name string, states []State) string {
+	var names, labelled []string
+	for _, s := range states {
+		names = append(names, s.Name)
+		if strings.EqualFold(s.Label, name) && !slices.Contains(labelled, s.Name) {
+			labelled = append(labelled, s.Name)
+		}
+	}
+	hint := ""
+	switch len(labelled) {
+	case 0:
+		hint = didYouMean(name, names)
+	case 1:
+		hint = fmt.Sprintf("; did you mean %q?", labelled[0])
+	}
+	if hint == "" {
+		return "."
+	}
+	return hint
+}
+
+// statesNamed is how many states NoSuchState names.
+const statesNamed = 30
+
+// NoSuchState says that no ticket, arc or document of the workspace can be in
+// a state of this name, and which there are; "" when one can.
+func (c *Config) NoSuchState(name string) string {
+	var states []State
+	var names []string
+	for _, typ := range append([]string{""}, c.OffBoardTypes()...) {
+		for _, s := range c.ForType(typ).Workflow.States {
+			if s.Name == name {
+				return ""
+			}
+			states = append(states, s)
+			if !slices.Contains(names, s.Name) {
+				names = append(names, s.Name)
+			}
+		}
+	}
+	hint, more := meantState(name, states), ""
+	if n := len(names) - statesNamed; n > 0 {
+		names, more = names[:statesNamed], fmt.Sprintf(" and %d more", n)
+	}
+	return fmt.Sprintf("The workspace has no state %q%s Its states: %s%s.", name, hint, strings.Join(names, ", "), more)
 }
 
 // overlayText is overlay for summary fields.

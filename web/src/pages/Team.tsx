@@ -45,10 +45,9 @@ import type { ConnectionAddOut, ConnectionRow, MemberView } from '../api/types'
 import { invalidate, useApi } from '../api/useApi'
 import { Page } from '../components/Page'
 import { ProblemNotice } from '../components/ProblemNotice'
-import { Secret, ShownOnce } from '../components/Secret'
 import { useWholeRows } from '../components/Whole'
 import { Agent as AgentIcon, Lock, Plus, User } from '../icons'
-import { ago, dateTime, plural, shortId } from '../lib/format'
+import { ago, plural, shortId } from '../lib/format'
 import { useNow, useQuery } from '../lib/hooks'
 import {
   arcsHeld,
@@ -98,7 +97,8 @@ import { WorkspaceChip } from './team/Chip'
 import { AddConnectionDialog, CodeDialog, PermissionsDialog, ReasonDialog, useProvenance, type ConnectionViewer } from './team/Connections'
 import { AddAgentDialog, type AddAgentResult } from './team/AddAgent'
 import { RowDetail } from './team/Detail'
-import { InviteDialog, MemberDialog, RemoveMemberDialog, type ShownLink } from './team/MemberDialogs'
+import { GiveDialog } from './team/MayDo'
+import { InvitationLink, InviteDialog, MemberDialog, RemoveMemberDialog, type ShownLink } from './team/MemberDialogs'
 import { WaitingForYou } from './team/Waiting'
 import f from './Forms.module.css'
 import s from './Team.module.css'
@@ -256,6 +256,7 @@ export function TeamPage() {
     invalidate(keys.members(r.ws))
   }
   const [rescoping, setRescoping] = useState<ConnectionRow>()
+  const [giving, setGiving] = useState<{ m: ConnectionRow; scope: string }>()
   const [revoking, setRevoking] = useState<ConnectionRow>()
   const [endingSession, setEndingSession] = useState<string>()
   const edit = useSubmit(async (ws: string, m: MemberView) => setEditing({ ws, member: m.truncated ? await getMember(ws, m.handle) : m }))
@@ -282,9 +283,29 @@ export function TeamPage() {
   const [rowsRead, setRowsRead] = useState(true)
   const afterConnections = () => {
     setRowsRead(false)
-    void connections.reload().finally(() => setRowsRead(true))
+    const read = connections.reload().finally(() => setRowsRead(true))
     invalidate(keys.team)
     if (scope) invalidate(keys.connections(scope))
+    return read
+  }
+  // A connection's permissions changed. C's way in: what was added to one is
+  // offered for others, in the grid with those lacking it ticked.
+  const permissionsChanged = (text: string, added: string[]) => {
+    const give = added[0]
+    toast(
+      give ? (
+        <>
+          {text}{' '}
+          <button type="button" className={s.linkBtn} onClick={() => set({ view: 'connections', give })} data-testid="give-to-others">
+            Give {give} to others…
+          </button>
+        </>
+      ) : (
+        text
+      ),
+      'success',
+    )
+    return afterConnections()
   }
 
   const title = scope ? `Team of ${scope}` : 'Team'
@@ -627,6 +648,7 @@ export function TeamPage() {
                       }
                       canAddTo={r.kind === 'agent' && !r.asking && (enrolChoices ?? wsList.filter((w) => operator || isAdmin(w.key))).some((w) => !r.memberships.some((x) => x.ws === w.key))}
                       onAddTo={() => setAdding({ agent: r.handle, choices: (enrolChoices ?? wsList.filter((w) => operator || isAdmin(w.key))).filter((w) => !r.memberships.some((x) => x.ws === w.key)) })}
+                      give={{ ask: (m, sc) => setGiving({ m, scope: sc }), done: permissionsChanged, reread: afterConnections }}
                       onRevoke={setRevoking}
                       onRescope={setRescoping}
                       onRevokeSession={setEndingSession}
@@ -685,15 +707,7 @@ export function TeamPage() {
       )}
       {link && (
         <Dialog title={link.title} onClose={() => setLink(undefined)} wide footer={<Button onClick={() => setLink(undefined)}>Done</Button>}>
-          {!link.url ? (
-            <p>The link was withheld from this replayed request. Issue a reset link on Server admin for a new one.</p>
-          ) : (
-            <>
-              <ShownOnce>Shown once: send it to them privately. It works once, for 24 hours.</ShownOnce>
-              <Secret label="Invitation link" value={link.url} testId="person-link" />
-              {link.expiresAt && <p className={f.muted}>Expires {dateTime(link.expiresAt)}.</p>}
-            </>
-          )}
+          <InvitationLink link={link} />
         </Dialog>
       )}
       {editing && <MemberDialog ws={editing.ws} member={editing.member} onClose={() => setEditing(undefined)} onSaved={async () => (setEditing(undefined), await afterMembers(editing.ws))} />}
@@ -737,24 +751,20 @@ export function TeamPage() {
           m={rescoping}
           onClose={() => setRescoping(undefined)}
           onDone={(text, added) => {
-            // C's way in: after a single connection's change, give what was
-            // added to others, in the grid with those lacking it ticked.
-            const give = added[0]
-            toast(
-              give ? (
-                <>
-                  {text}{' '}
-                  <button type="button" className={s.linkBtn} onClick={() => set({ view: 'connections', give })} data-testid="give-to-others">
-                    Give {give} to others…
-                  </button>
-                </>
-              ) : (
-                text
-              ),
-              'success',
-            )
             setRescoping(undefined)
-            afterConnections()
+            void permissionsChanged(text, added)
+          }}
+        />
+      )}
+      {giving && (
+        <GiveDialog
+          m={connectionList.find((c) => c.id === giving.m.id) ?? giving.m}
+          scope={giving.scope}
+          reread={afterConnections}
+          onClose={() => setGiving(undefined)}
+          onDone={(text, added) => {
+            setGiving(undefined)
+            void permissionsChanged(text, added)
           }}
         />
       )}

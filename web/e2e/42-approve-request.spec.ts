@@ -89,7 +89,9 @@ test('the device link, opened signed out, keeps its code through sign-in; approv
   expect((await pickup(baton, ask)).status).toBe(401)
   // Team says how the connection came in, under its agent.
   await page.goto('/team?ws=PA&open=coord-1')
-  await expect(page.locator('[data-testid="connection"][data-host="box-k"]').getByTestId('connection-came-in')).toHaveText(new RegExp(`^via request er_…${ask.id.slice(-4)}, approved by lead$`))
+  const boxK = page.locator('[data-testid="connection"][data-host="box-k"]')
+  await boxK.getByRole('button', { name: 'Details', exact: true }).click()
+  await expect(boxK.getByTestId('connection-came-in')).toHaveText(new RegExp(`^via request er_…${ask.id.slice(-4)}, approved by lead$`))
 })
 
 test('a typed code, narrowed and approved with decide ticked, grants exactly what the card showed', async ({ leadPage: page, baton, lead }) => {

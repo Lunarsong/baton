@@ -2,7 +2,7 @@
 // feed event can invalidate it by name (useApi's invalidate).
 import { allPages } from '../lib/pages'
 import { useSession } from '../session'
-import { api, call, onRefusal, type CallOptions } from './client'
+import { ApiError, api, call, onRefusal, type CallOptions } from './client'
 import type { AgentView, NeedsSection, PersonView, WorkspaceSummary } from './types'
 import { invalidate, prefetch, TRUST_FEED, TRUST_JUST_READ, TRUST_UNHEARD, useApi } from './useApi'
 
@@ -155,6 +155,28 @@ export function useAgents(enabled = true) {
 /** A person.list row whole: person.get, which a cut row names. */
 export async function wholePerson(p: PersonView): Promise<PersonView> {
   return (await call(() => api.GET('/v1/people/{handle}', { params: { path: { handle: p.handle } } }))).person
+}
+
+/** Reads Team's lists again: a write may have changed them whose answer its form did not see through. */
+export function rereadTeam(...workspaces: string[]): void {
+  for (const key of [keys.team, keys.people, keys.agents, ...workspaces.flatMap((ws) => [keys.members(ws), keys.connections(ws)])]) invalidate(key)
+}
+
+/**
+ * Whether the server has an account of this kind by this name, asked at the
+ * moment a form needs it: a list read when the form opened may still be on
+ * its way, or be out of date.
+ */
+export async function hasAccount(kind: 'person' | 'agent', handle: string): Promise<boolean> {
+  const params = { path: { handle } }
+  try {
+    if (kind === 'person') await call(() => api.GET('/v1/people/{handle}', { params }))
+    else await call(() => api.GET('/v1/agents/{handle}', { params }))
+    return true
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return false
+    throw e
+  }
 }
 
 /** An agent.list row whole: agent.get, which a cut row names. */

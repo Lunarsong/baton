@@ -103,6 +103,11 @@ func (source) OwedByMe(ctx context.Context, q store.Queryer, ws int64, viewer co
 	return out, nil
 }
 
+// Parties gives, by wait id, the party each open wait named is owed by.
+func (source) Parties(ctx context.Context, q store.Queryer, ws int64, waits []ticket.OpenWait) (map[string]string, error) {
+	return wait.Parties(ctx, q, ws, waits)
+}
+
 // Owes gives, by wait id, how each open wait named is viewer a's, each
 // kind by the rule its own source lists needs.get's rows by: a decision by
 // Decide's and Ratify's, a question by Answer's, the rest by Approve's and

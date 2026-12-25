@@ -50,6 +50,8 @@ var (
 		"a ticket.list row other than an arc's carries no created_by")
 	guardCreatedByFilter = guard.Declare("created_by_filter",
 		"ticket.list's created_by= is ignored, so it lists every ticket whoever filed it")
+	guardStateKnown = guard.Declare("state_known",
+		"ticket.list state= of a state the workspace does not have lists nothing, as if no ticket were in it")
 	guardStatusCategory = guard.Declare("status_category",
 		"ticket.list's status= is ignored, so open and done list tickets of every category")
 	guardRestorePlace = guard.Declare("restore_place",

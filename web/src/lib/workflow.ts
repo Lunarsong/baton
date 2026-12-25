@@ -30,6 +30,12 @@ export function stateLabel(cfg: Pick<Config, 'workflow'> | undefined, key: strin
   return states(cfg).find((s) => s.name === key)?.label || key
 }
 
+/** A state's display name where the ticket's type is not known: the tickets' workflow's, else the projects'. */
+export function eitherStateLabel(cfg: { config: Pick<Config, 'workflow'>; arc_workflow_effective?: Config['workflow'] } | undefined, key: string): string {
+  const projects = cfg?.arc_workflow_effective
+  return stateLabel(projects && !states(cfg.config).some((s) => s.name === key) ? { workflow: projects } : cfg?.config, key)
+}
+
 /** A state's key in words, for a state with no label: "in-progress" reads "In progress". */
 export const plainLabel = (state: string) => (state ? state[0].toUpperCase() + state.slice(1).replace(/-/g, ' ') : state)
 

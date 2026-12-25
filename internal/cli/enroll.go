@@ -165,11 +165,11 @@ pass --replace to end it first. One that has ended is forgotten.`,
 			}
 			// Before the code, which works once, is sent; for a request,
 			// before a human is asked.
-			ended, err := releaseHeld(cmd, d, replace, "host enrolled again", "the enrolment code was not sent")
+			ended, err := releaseHeld(cmd, g, d, replace, "host enrolled again", "the enrolment code was not sent")
 			if err != nil {
 				return err
 			}
-			c, err := newClient(d.path, client.Options{Server: srv, CAFile: caFile, Name: clientName()})
+			c, err := newClient(g, d.path, client.Options{Server: srv, CAFile: caFile, Name: clientName()})
 			if err != nil {
 				return err
 			}
@@ -411,7 +411,7 @@ type waiting struct {
 func askToEnrol(cmd *cobra.Command, g *Globals, srv, caFile string, ask api.EnrolmentRequestBody, d *configDir) (string, error) {
 	// No automatic retries: a refused request is reported, and the polls
 	// keep their own pace.
-	c, err := newClient(d.path, client.Options{Server: srv, CAFile: caFile, Name: clientName(), MaxAttempts: 1})
+	c, err := newClient(g, d.path, client.Options{Server: srv, CAFile: caFile, Name: clientName(), MaxAttempts: 1})
 	if err != nil {
 		return "", err
 	}

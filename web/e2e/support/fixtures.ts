@@ -8,7 +8,7 @@
 // Every page is also watched: a content-security-policy violation, a
 // request to another origin, or an uncaught page error fails the test
 // (Playwright test 14's checks, on every path the suite walks).
-import { test as base, expect, type Page } from '@playwright/test'
+import { test as base, expect, type Browser, type Page } from '@playwright/test'
 import { setupOperator, type WebClient } from './api'
 import { startBaton, type Baton } from './server'
 
@@ -17,6 +17,17 @@ export interface Lead {
   password: string
   /** The setup link's token that setup spent. */
   setupToken: string
+}
+
+/** Every context the browser makes keeps a timer going in its pages. */
+function awake(browser: Browser): Browser {
+  const make = browser.newContext.bind(browser)
+  browser.newContext = async (options) => {
+    const context = await make(options)
+    await context.addInitScript(() => void setInterval(() => {}, 250))
+    return context
+  }
+  return browser
 }
 
 interface Fixtures {
@@ -33,6 +44,12 @@ interface Fixtures {
 }
 
 export const test = base.extend<Fixtures>({
+  // Playwright's cut-down Chromium can stop running a page right after a fill
+  // or a press, with nothing left to do, until the page's next timer: 8 times
+  // in some 2,900 rounds, for up to a minute. With a timer it did not in 1,800
+  // rounds, nor did the whole browser without one in 3,800 (BAT-272).
+  browser: [async ({ browser, browserName }, use) => use(browserName === 'chromium' ? awake(browser) : browser), { scope: 'worker' }],
+
   demo: [true, { option: true }],
   publicHost: ['127.0.0.1', { option: true }],
   defaultRates: [false, { option: true }],

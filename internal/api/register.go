@@ -338,7 +338,7 @@ func specs() []registry.Spec {
 			In: ConnectionRevokeIn{}, Out: ConnectionRevokeOut{}, Proposable: true,
 			Events: []string{"connection.revoked", "credential.revoked", "session.ended", "proposal.approved", "claim.revoked", "claim.expired"}},
 		{Name: "connection.update", Method: patch, Path: "/v1/agents/{handle}/connections/{id}",
-			Summary: "Change a connection's permissions (scopes), as an admin of every workspace it lists; powers it adds are listed in confirm; removing any ends its live sessions, and an added one waits for the next",
+			Summary: "Change a connection's permissions (scopes), as an admin of every workspace it lists; powers it adds are listed in confirm; removing any ends its live sessions, else an added one holds in them at once",
 			Creds:   web, Access: registry.Admin, Scope: registry.NoScope, Stream: instance, Key: registry.KeyAccepted, Versioned: true,
 			In: ConnectionUpdateIn{}, Out: ConnectionUpdateOut{}, Proposable: true,
 			Events: []string{"connection.updated", "session.ended", "proposal.approved", "claim.revoked", "claim.expired"},

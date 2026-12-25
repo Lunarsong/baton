@@ -452,6 +452,7 @@ export function focusHead(focus: HeadFocus, body: components['schemas']['FocusCh
  */
 function ArcOwedRow({ r, arc: isArc, now, testid, fresh, readOnly }: { r: OwedRow; arc: boolean; now: number; testid: string; fresh?: boolean; readOnly?: boolean }) {
   const cfg = useConfig(r.workspace).data
+  const me = useSession().me?.person.handle ?? ''
   const reason = focusReason(r)
   const arc = isArc && r.ticket ? r.ticket : undefined
   const seen = useContext(ArcRowSeen)
@@ -466,6 +467,13 @@ function ArcOwedRow({ r, arc: isArc, now, testid, fresh, readOnly }: { r: OwedRo
   // Its place in the section, which an arc's page shows on a phone in place of the crumbs.
   const section = useContext(ArcRowSection)
   const n = arc && section ? section.ids.indexOf(owedId(r)) + 1 : 0
+  // Whom a plan or an outcome is for, as a ticket's row says it (BAT-245).
+  const whom = arc ? forWords(readOnly ? { ...r, for: undefined } : r, me) : ''
+  const forFact = whom ? (
+    <span key="for" className={cx(s.nw, r.for && !readOnly && s.forYou)} data-testid="needs-row-for">
+      {whom}
+    </span>
+  ) : null
   const place: NeedsPlace | undefined = n > 0 && section ? { n, of: section.of, words: section.words } : undefined
   const type = useTypeLine(r)
   // In its own project's group the group's head names the project: the row says what waits, not whose (d15c).
@@ -493,7 +501,7 @@ function ArcOwedRow({ r, arc: isArc, now, testid, fresh, readOnly }: { r: OwedRo
           )}
         </Link>
         {arc ? (
-          <Meta>{phase === 'plan-review' ? [late, plannedWords(r.by, tally), `sent ${whenWords(r.since, now)}`] : [late, `In ${label} since ${whenWords(r.since, now)}`]}</Meta>
+          <Meta>{phase === 'plan-review' ? [late, forFact, plannedWords(r.by, tally), `sent ${whenWords(r.since, now)}`] : [late, forFact, `In ${label} since ${whenWords(r.since, now)}`]}</Meta>
         ) : (
           <>
             <Meta>{[late, <span key="k" className={s.key}>{r.object}</span>, 'focus change', r.by ?? null, ago(r.since, now)]}</Meta>
@@ -1050,10 +1058,10 @@ function FixedByActions({ r, onChanged }: { r: CheckRow; onChanged?: (said?: str
     setError(undefined)
     try {
       await call(() => api.POST('/v1/tickets/{key}/links/{id}/remove', { params: { path: { key: fixed, id: r.object ?? '' } }, body: { expected_version: 1, idempotency_key: newKey() } }))
-      const said = `${fixed} is not linked as fixed by ${fixer} now.`
-      toast(<UndoToast onUndo={relink}>{said}</UndoToast>, 'success')
+      // The toast says it to a screen reader too.
+      toast(<UndoToast onUndo={relink}>{`${fixed} is not linked as fixed by ${fixer} now.`}</UndoToast>, 'success')
       invalidate(needsKeys.all)
-      onChanged?.(said)
+      onChanged?.()
     } catch (e) {
       setError(e)
     } finally {
@@ -1141,10 +1149,9 @@ function SaidDoneActions({ r, onChanged }: { r: CheckRow; onChanged?: (said?: st
     setError(undefined)
     try {
       await call(() => api.POST('/v1/said-done/dismiss', { body: { id: r.id } }))
-      const said = `Not done: ${key} stays where it is, and the row leaves your Check.`
-      toast(said, 'success')
+      toast(`Not done: ${key} stays where it is, and the row leaves your Check.`, 'success')
       invalidate(needsKeys.all)
-      onChanged?.(said)
+      onChanged?.()
     } catch (e) {
       setError(e)
     } finally {

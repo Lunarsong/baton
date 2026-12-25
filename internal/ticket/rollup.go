@@ -39,6 +39,9 @@ var guardRollupUrgent = guard.Declare("rollup_urgent_decision",
 var guardRollupReader = guard.Declare("rollup_reader_decision",
 	"an arc's blocked child names the most urgent decision it waits on, though that one asks someone else and another waits on the reader")
 
+var guardRollupPlanAsker = guard.Declare("rollup_plan_asker",
+	"an arc's rollup names the arcs approvers on an effort whose plan waits on the one who asked for it, so its page says nobody in particular is waited on")
+
 var guardRollupOwed = guard.Declare("rollup_reader_waits",
 	"an arc's rollup lists a question or an approval the reader owes after every decision, so other people's low ones push it off the list and its ticket names their decision instead")
 
@@ -439,8 +442,15 @@ func rollupWaits(ctx context.Context, q store.Queryer, ws, now int64, a *core.Ac
 		out.BlockedCount = len(shown) - RollupBlocked
 		shown = shown[:RollupBlocked]
 	}
+	plans, err := rollupPlans(ctx, q, ws, shown)
+	if err != nil {
+		return false, err
+	}
 	for _, w := range shown {
 		owed := w.owed
+		if p := plans[w.id]; p != "" {
+			owed = p
+		}
 		switch {
 		case w.kind == api.WaitKindTicket:
 			owed = ""
@@ -467,6 +477,27 @@ func rollupWaits(ctx context.Context, q store.Queryer, ws, now int64, a *core.Ac
 		return person, nil
 	}
 	return peopleHold(ctx, q, ws, asked)
+}
+
+// rollupPlans gives, by wait id, who an effort's plan or outcome shown in
+// the rollup waits on: the person who asked for the plan (BAT-245), else
+// the arcs approvers, as its row stores. It reads nothing when no approval
+// shown is an effort's.
+func rollupPlans(ctx context.Context, q store.Queryer, ws int64, shown []rollupWait) (map[string]string, error) {
+	var plans []OpenWait
+	for _, w := range shown {
+		if w.kind == api.WaitKindApproval && w.stored == core.AudienceArcsApprovers {
+			plans = append(plans, OpenWait{ID: w.id, Kind: w.kind, Target: w.target, OwedBy: w.stored})
+		}
+	}
+	if len(plans) == 0 || guardRollupPlanAsker.Off() {
+		return nil, nil
+	}
+	src := Owed()
+	if src == nil {
+		return nil, errNoOwedSource
+	}
+	return src.Parties(ctx, q, ws, plans)
 }
 
 // rollupOwing marks how each wait is reader a's, a person's or an agent's,

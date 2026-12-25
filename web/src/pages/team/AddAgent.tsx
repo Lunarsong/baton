@@ -13,27 +13,33 @@
 // workspace adds a member there, so the separate way is an admin's alone:
 // anyone else, an operator included, is told so before Add, with the admins
 // named where the dialog knows them, and is offered the extension (R278).
+// Add sends only what the dialog shows: it cannot be pressed until each
+// agent's details are read, and says so beside it; a read that fails is
+// offered again there; and a workspace the agent proves to be in already
+// gives way to the next, which is named before Add can be pressed, or, where
+// the person chose it, to none, and Add waits for their choice (BAT-265).
 // A separate add refused after member.add keeps the membership for a retry;
 // cancelling then says the agent is a member with no connection, and offers
-// Remove.
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+// Remove. Cancel sends nothing more, and what was already added is told as
+// Add tells it.
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { api, ApiError, call } from '../../api/client'
-import { getMember, keys, useConfig } from '../../api/queries'
+import { getMember, keys, rereadTeam, useConfig } from '../../api/queries'
 import type { ConnectionAddOut, ConnectionRow } from '../../api/types'
-import { invalidate, useApi } from '../../api/useApi'
-import { PermissionConfirm } from '../../components/PermissionConfirm'
+import { useApi } from '../../api/useApi'
+import { GiveButton, PermissionConfirm } from '../../components/PermissionConfirm'
 import { ProblemNotice } from '../../components/ProblemNotice'
 import { Host } from '../../icons'
-import { adminOnly, extendable, halfAdded, isIn, joinWay, levelRefusal, listText, separateHost } from '../../lib/addAgent'
+import { adminOnly, extendable, halfAdded, isIn, joinWay, lateCode, levelRefusal, listText, notKnown, separateHost } from '../../lib/addAgent'
 import { defaultRoleOf } from '../../lib/configCards'
 import { allPages } from '../../lib/pages'
 import { LEVEL_WORDS, levelOf, NEW_CONNECTION_SCOPES, powersGiven, retick, SCOPE_ORDER, sortScopes } from '../../lib/approvals'
 import { plural } from '../../lib/format'
-import { useIdemKey, useSubmit } from '../../lib/useSubmit'
+import { mayHaveStored, useIdemKey, useSteps, useSubmit, type Step } from '../../lib/useSubmit'
 import { useMe, useSession } from '../../session'
 import { Button } from '../../ui/Button'
 import { Checkbox } from '../../ui/Check'
-import { Dialog } from '../../ui/Dialog'
+import { Dialog, FootNote } from '../../ui/Dialog'
 import { Select } from '../../ui/Select'
 import { TextField } from '../../ui/TextField'
 import { Avatar } from '../../ui/Who'
@@ -41,6 +47,7 @@ import f from '../Forms.module.css'
 import { AgentPicker } from './AgentPicker'
 import { PERMISSION_ITEMS } from './Connections'
 import { RolePicker } from './RolePicker'
+import { useTell } from './tell'
 import s from './AddAgent.module.css'
 
 /** One agent's part of the dialog, as the person set it. */
@@ -65,6 +72,24 @@ export interface AddAgentResult {
 }
 
 const HOST_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/
+
+/**
+ * A read as this opening of the dialog made it: what an earlier one left in
+ * the cache, data or failure, is not what the agent has now. failed is the
+ * error of one that ended without data, and stays while it is read again.
+ */
+function useReadNow<T>(opened: number, key: string | null, fetcher: () => Promise<T>) {
+  const r = useApi(key, fetcher)
+  const read = r.data !== undefined && (r.at ?? 0) >= opened
+  const [failedKey, setFailedKey] = useState<string>()
+  const mounted = useRef(false)
+  const failing = !read && !r.loading && r.error !== undefined
+  useEffect(() => {
+    if (mounted.current && key && failing) setFailedKey(key)
+    mounted.current = true
+  }, [key, failing])
+  return { data: read ? r.data : undefined, failed: !read && !!key && failedKey === key ? r.error : undefined, loading: r.loading, reload: r.reload }
+}
 
 export function AddAgentDialog({
   ws: fixedWs,
@@ -102,8 +127,12 @@ export function AddAgentDialog({
   // it is in already is dropped from the choices.
   const [inKnown, setInKnown] = useState<string[]>([])
   const offered = (choices ?? []).filter((w) => !inKnown.includes(w.key))
-  const [picked, setWs] = useState(fixedWs ?? '')
-  const ws = fixedWs ?? (offered.some((w) => w.key === picked) ? picked : (offered[0]?.key ?? ''))
+  // The workspace the person chose. Until they do it is the first one offered, which gives way to the
+  // next when the agent is in it already; when the one they chose does, none is chosen for them.
+  const [picked, setWs] = useState('')
+  // The workspace an Add has begun in: it stays the one chosen while anything was, or may have been, added there.
+  const [begun, setBegun] = useState<string>()
+  const ws = fixedWs ?? begun ?? (picked ? (offered.some((w) => w.key === picked) ? picked : '') : (offered[0]?.key ?? ''))
   const wsName = choices?.find((w) => w.key === ws)?.name ?? ws
   // Only an admin of the workspace adds a member there, so the separate way is theirs alone (R278).
   const adminHere = isAdmin(ws)
@@ -113,20 +142,31 @@ export function AddAgentDialog({
     call(() => api.GET('/v1/workspaces/{ws}/members', { params: { path: { ws }, query: { limit: 200 } } })),
   )
   const admins = knownAdmins ?? (adminRows.data?.members ?? []).filter((m) => m.access === 'admin' && m.kind === 'human').map((m) => m.handle)
-  const presetRow = useApi(preset && ws ? `${keys.agents}:in=${ws}:q=${preset}` : null, () => call(() => api.GET('/v1/agents', { params: { query: { q: preset!, in: ws, limit: 200 } } })))
-  const inAlready = !!presetRow.data?.agents?.some((a) => a.handle === preset && isIn(a))
+  const opened = useRef(Date.now()).current
+  const presetRow = useReadNow(opened, preset && ws ? `${keys.agents}:in=${ws}:q=${preset}` : null, () => call(() => api.GET('/v1/agents', { params: { query: { q: preset!, in: ws, limit: 200 } } })))
+  const inAlready = !begun && !!presetRow.data?.agents?.some((a) => a.handle === preset && isIn(a))
+  const [confirming, setConfirming] = useState(false)
+  // The workspaces it proved to be in already since the person last chose one.
+  const [passed, setPassed] = useState<string[]>([])
   useEffect(() => {
-    if (inAlready && !inKnown.includes(ws)) setInKnown((k) => [...k, ws])
+    if (!inAlready || inKnown.includes(ws)) return
+    setInKnown((k) => [...k, ws])
+    setPassed((k) => [...k, ws])
+    setConfirming(false)
   }, [inAlready, ws, inKnown])
   // Whether the chosen workspace is one the agent is not in yet, as the server says.
-  const presetSettled = !preset || (!!presetRow.data && !inAlready)
+  const presetSettled = !preset || !!begun || (!!presetRow.data && !inAlready)
   const [step, setStep] = useState<'pick' | 'set'>(preset ? 'set' : 'pick')
   const [chosen, setChosen] = useState<string[]>(preset ? [preset] : [])
   // Each agent's part, by workspace and handle, so another workspace starts afresh.
   const [byKey, setJoins] = useState<Record<string, Join>>({})
   const joins: Record<string, Join> = Object.fromEntries(chosen.flatMap((h) => (byKey[`${ws} ${h}`] ? [[h, byKey[`${ws} ${h}`]]] : [])))
   const [checked, setChecked] = useState(false)
-  const [confirming, setConfirming] = useState(false)
+  // The parts whose agent's connections could not be read, as `${ws} ${handle}`.
+  const [unread, setUnread] = useState<string[]>([])
+  // Try again had the focus: the part it brings takes it.
+  const retried = useRef(false)
+  const noteId = useId()
   const idemExtend = useIdemKey()
   const idemMember = useIdemKey()
   const idemConn = useIdemKey()
@@ -140,16 +180,36 @@ export function AddAgentDialog({
   useEffect(() => {
     if (leaving) halfRef.current?.focus()
   }, [leaving])
-  const close =(then: () => void) => () => {
-    const half = chosen.filter((h) => done.current[`${ws} ${h}`]?.joined && !done.current[`${ws} ${h}`]?.result)
-    if (half.length) setLeaving(half)
+  /** What was done in the workspace, each agent's. */
+  const doneHere = () => Object.entries(done.current).flatMap(([k, d]) => (k.startsWith(`${ws} `) ? [{ h: k.slice(ws.length + 1), ...d }] : []))
+  const resultNow = (): AddAgentResult => ({
+    ws,
+    extended: doneHere().flatMap((d) => (d.result === 'extended' ? [d.h] : [])),
+    codes: doneHere().flatMap((d) => (d.result && d.result !== 'extended' ? [d.result] : [])),
+  })
+  const addedHere = () => doneHere().some((d) => d.joined || d.result)
+  /** Closes it: what was added is told as Add tells it, its codes shown. */
+  const closeSaying = (then: () => void) => {
+    const r = resultNow()
+    if (r.extended.length || r.codes.length) onDone(r)
     else then()
   }
+  /** Ends it: an agent left a member with no connection is told of first. */
+  const end = (then: () => void) => {
+    const half = doneHere().flatMap((d) => (d.joined && !d.result ? [d.h] : []))
+    if (half.length) setLeaving(half)
+    else closeSaying(then)
+  }
+  const tell = useTell()
+  const close = (then: () => void) => () =>
+    void submit.cancel(() => {
+      end(then)
+      const h = submit.unanswered
+      if (h && !done.current[`${ws} ${h}`]?.joined) tell(notKnown(h), ws)
+    })
   const left = () => {
-    invalidate(keys.team)
-    invalidate(keys.members(ws))
-    invalidate(keys.agents)
-    onClose()
+    rereadTeam(ws)
+    closeSaying(onClose)
   }
   const remove = useSubmit(async () => {
     for (const h of leaving ?? []) {
@@ -175,35 +235,39 @@ export function AddAgentDialog({
     ticked: (j?.ticked.length ?? 0) === 0 ? 'At least one permission.' : '',
     host: way === 'separate' && !HOST_RE.test(j?.host ?? '') ? 'Letters, digits, ".", "_" and "-"; at most 40. baton enroll must be given the same label.' : '',
   })
-  const ready = ways.every(({ j }) => j?.ready)
+  // Every detail Add would send is on show; until then it cannot be pressed.
+  const ready = presetSettled && ways.every(({ j }) => j?.ready)
   // A part that would take the separate way, to anyone but the workspace's admin (R278).
   const adminOnlyPart = !adminHere && ways.some(({ j, way }) => j?.ready && way === 'separate')
   const valid = ready && !adminOnlyPart && ways.every(({ h, j, way }) => !Object.values(errors(h, j, way)).some(Boolean))
 
-  const submit = useSubmit(async () => {
-    const step = async <T,>(key: ReturnType<typeof useIdemKey>, of: string, run: (k: string) => Promise<T>): Promise<T> => {
-      try {
-        const r = await run(key.get(of))
-        key.settle()
-        return r
-      } catch (e) {
-        key.settle(e)
-        throw e
-      }
+  const submit = useSteps(async (step) => {
+    setBegun(ws)
+    try {
+      await addAll(step)
+    } catch (e) {
+      if (!addedHere() && !mayHaveStored(e)) setBegun(undefined)
+      throw e
     }
-    const result: AddAgentResult = { ws, extended: [], codes: [] }
+    end(onClose)
+  })
+  const addAll = async (step: Step) => {
     for (const { h, j, way } of ways) {
       const d = (done.current[`${ws} ${h}`] ??= {})
       if (!d.result && way === 'extend' && j.conn) {
         const c = j.conn
         try {
-          await step(idemExtend, `${h} ${c.id} ${ws}`, (k) =>
-            call(() =>
-              api.POST('/v1/agents/{handle}/connections/{id}/workspaces', {
-                params: { path: { handle: h, id: c.id } },
-                body: { workspace: ws, roles: [j.role.trim()], confirm: powersGiven(c.scopes ?? []), expected_version: c.version, idempotency_key: k },
-              }),
-            ),
+          await step(
+            h,
+            idemExtend,
+            (k) =>
+              call(() =>
+                api.POST('/v1/agents/{handle}/connections/{id}/workspaces', {
+                  params: { path: { handle: h, id: c.id } },
+                  body: { workspace: ws, roles: [j.role.trim()], confirm: powersGiven(c.scopes ?? []), expected_version: c.version, idempotency_key: k },
+                }),
+              ),
+            `${h} ${c.id} ${ws}`,
           )
         } catch (e) {
           // Only the workspace's admin gives the connection's arcs level there (R274): say so, naming
@@ -215,32 +279,34 @@ export function AddAgentDialog({
         d.result = 'extended'
       } else if (!d.result) {
         if (!d.joined) {
-          const m = await step(idemMember, `${h} ${ws}`, (k) => call(() => api.POST('/v1/workspaces/{ws}/members', { params: { path: { ws } }, body: { handle: h, access: 'agent', roles: [j.role.trim()], idempotency_key: k } })))
+          const m = await step(h, idemMember, (k) => call(() => api.POST('/v1/workspaces/{ws}/members', { params: { path: { ws } }, body: { handle: h, access: 'agent', roles: [j.role.trim()], idempotency_key: k } })), `${h} ${ws}`)
           d.joined = m.member.version
         }
-        const out = await step(idemConn, `${h} ${ws} ${j.host}`, (k) =>
-          call(() =>
-            api.POST('/v1/agents/{handle}/connections', {
-              params: { path: { handle: h } },
-              body: {
-                host_label: j.host,
-                workspaces: [ws],
-                scopes: j.ticked as (typeof SCOPE_ORDER)[number][],
-                confirm: powersGiven(j.ticked),
-                address_binding: 'subnet',
-                responsible: me.person.handle,
-                idempotency_key: k,
-              },
-            }),
-          ),
+        const out = await step(
+          h,
+          idemConn,
+          (k) =>
+            call(() =>
+              api.POST('/v1/agents/{handle}/connections', {
+                params: { path: { handle: h } },
+                body: {
+                  host_label: j.host,
+                  workspaces: [ws],
+                  scopes: j.ticked as (typeof SCOPE_ORDER)[number][],
+                  confirm: powersGiven(j.ticked),
+                  address_binding: 'subnet',
+                  responsible: me.person.handle,
+                  idempotency_key: k,
+                },
+              }),
+            ),
+          `${h} ${ws} ${j.host}`,
+          () => tell(lateCode(h, j.host), ws),
         )
         d.result = { host: j.host, agent: h, out }
       }
-      if (d.result === 'extended') result.extended.push(h)
-      else if (d.result) result.codes.push(d.result)
     }
-    onDone(result)
-  })
+  }
 
   function onSubmit(e: FormEvent) {
     e.preventDefault()
@@ -249,12 +315,32 @@ export function AddAgentDialog({
       return
     }
     setChecked(true)
-    if (!valid || !ws) return
+    if (!valid) return
     if (powers.length && !confirming) setConfirming(true)
     else void submit.run()
   }
 
   const many = chosen.length > 1
+  // Add waits for a workspace, and for what the agents have now.
+  const waits = step === 'set' && !ready
+  // A read that failed and is not under way again: its notice is an alert, which says it.
+  const failed = waits && ((!!presetRow.failed && !presetRow.loading) || chosen.some((h) => unread.includes(`${ws} ${h}`)))
+  const nameOf = (key: string) => choices?.find((w) => w.key === key)?.name ?? key
+  const who = chosen.length > 2 ? plural(chosen.length, 'agent') : listText(chosen)
+  const isInPassed = passed.length > 0 && `${preset} is in ${listText(passed.map(nameOf))} already`
+  const note =
+    submit.stopping ??
+    (failed
+      ? 'Nothing can be added until this is read: try again above.'
+      : waits && ws
+        ? `Reading what ${who} ${many ? 'have' : 'has'} now…`
+        : !isInPassed
+          ? ''
+          : ws
+            ? `${isInPassed}, so Add now adds it to ${wsName}.`
+            : offered.length
+              ? `${isInPassed}. Choose another workspace.`
+              : `${isInPassed}, so there is no workspace left to add it to.`)
   const heading =
     step === 'pick'
       ? (title ?? `Add agents to ${wsName}`)
@@ -271,7 +357,9 @@ export function AddAgentDialog({
       wide
       testid="add-agent"
       footer={
-        leaving ? (
+        <>
+        {step === 'set' && !leaving && <FootNote id={noteId} text={note} quiet={failed} />}
+        {leaving ? (
           <>
             <Button onClick={left}>Keep</Button>
             <Button variant="primary" busy={remove.busy} onClick={() => void remove.run()} data-testid="add-agent-remove">
@@ -280,10 +368,11 @@ export function AddAgentDialog({
           </>
         ) : confirming ? (
           <>
-            <Button onClick={() => setConfirming(false)}>Cancel</Button>
-            <Button type="submit" form="add-agent-form" variant="primary" busy={submit.busy} data-testid="permission-confirm-give">
+            {/* While Add runs, Cancel ends it; before, it takes back the asking. */}
+            <Button onClick={submit.busy ? close(onSkip ?? onClose) : () => setConfirming(false)}>Cancel</Button>
+            <GiveButton type="submit" form="add-agent-form" busy={submit.busy} blocked={waits} aria-describedby={noteId}>
               Give these permissions
-            </Button>
+            </GiveButton>
           </>
         ) : step === 'pick' ? (
           <>
@@ -294,19 +383,20 @@ export function AddAgentDialog({
           </>
         ) : (
           <>
-            {preset ? <Button onClick={close(onClose)}>Cancel</Button> : <Button onClick={() => (setStep('pick'), setConfirming(false))}>Back</Button>}
-            <Button type="submit" form="add-agent-form" variant="primary" busy={submit.busy || (checked && !ready)} disabled={adminOnlyPart} data-testid="add-agent-add">
+            {preset || submit.busy ? <Button onClick={close(preset ? onClose : (onSkip ?? onClose))}>Cancel</Button> : <Button onClick={() => (setStep('pick'), setConfirming(false))}>Back</Button>}
+            <Button type="submit" form="add-agent-form" variant="primary" busy={submit.busy} blocked={waits} disabled={adminOnlyPart} aria-describedby={noteId} data-testid="add-agent-add">
               {addText}
             </Button>
           </>
-        )
+        )}
+        </>
       }
     >
       {leaving ? (
         <>
           <ProblemNotice error={remove.error} />
           <p data-testid="add-agent-half" tabIndex={-1} ref={halfRef}>
-            {halfAdded(leaving, wsName)}
+            {halfAdded(leaving, wsName, !!submit.unanswered)}
           </p>
         </>
       ) : (
@@ -317,9 +407,11 @@ export function AddAgentDialog({
             label="Workspace"
             name="workspace"
             value={ws}
-            onChange={(e) => (setWs(e.target.value), setConfirming(false))}
-            options={(preset ? offered : (choices ?? [])).map((w) => ({ value: w.key, label: `${w.key} · ${w.name}` }))}
-            error={!ws ? 'No workspace to add it to: you administer none it is not in already.' : undefined}
+            onChange={(e) => (setWs(e.target.value), setConfirming(false), setPassed([]))}
+            disabled={!!begun}
+            hint={begun && !submit.busy ? `Part of this ${addedHere() ? 'is' : 'may be'} added here already: Add goes on with the rest, and Cancel ends it.` : undefined}
+            options={[...(!ws && offered.length ? [{ value: '', label: 'Choose a workspace…', disabled: true }] : []), ...offered.map((w) => ({ value: w.key, label: `${w.key} · ${w.name}` }))]}
+            error={!offered.length ? 'No workspace to add it to: you administer none it is not in already.' : undefined}
           />
         )}
         {step === 'pick' ? (
@@ -327,13 +419,15 @@ export function AddAgentDialog({
             <AgentPicker ws={ws} multiple value={chosen} onChange={setChosen} onNew={onNew ? (typed) => onNew(typed, ws) : undefined} />
             <p className={f.muted}>Next: each agent&rsquo;s role in {wsName}, and the connection that will hold it.</p>
           </>
+        ) : presetRow.failed && ws ? (
+          <Unread title={`Whether ${preset} is in ${wsName} already could not be read.`} error={presetRow.failed} busy={presetRow.loading} onRetry={() => ((retried.current = true), presetRow.reload())} />
         ) : (
           ws &&
           presetSettled && (
             <>
               <div className={s.joins}>
                 {chosen.map((h) => (
-                  <JoinPart key={`${ws} ${h}`} ws={ws} wsName={wsName} handle={h} join={joins[h]} set={(p) => set(h, p)} errors={checked ? errors(h, joins[h], ways.find((w) => w.h === h)!.way) : undefined} mayExtend={(c) => operator || (c.workspaces ?? []).some((w) => isAdmin(w))} separateOk={adminHere} admins={admins} />
+                  <JoinPart key={`${ws} ${h}`} ws={ws} wsName={wsName} handle={h} join={joins[h]} set={(p) => set(h, p)} errors={checked ? errors(h, joins[h], ways.find((w) => w.h === h)!.way) : undefined} mayExtend={(c) => operator || (c.workspaces ?? []).some((w) => isAdmin(w))} separateOk={adminHere} admins={admins} opened={opened} retried={retried} onUnread={(is) => setUnread((u) => (is ? [...u, `${ws} ${h}`] : u.filter((x) => x !== `${ws} ${h}`)))} />
                 ))}
               </div>
               <p className={f.muted}>A connection is one token on one host, with one set of permissions in every workspace it holds; one revocation ends it everywhere.</p>
@@ -350,6 +444,21 @@ export function AddAgentDialog({
   )
 }
 
+/** A read of the dialog's that failed, with Try again: the rest of it, what was typed too, stays as it is. */
+function Unread({ title, error, busy, onRetry }: { title: string; error: unknown; busy: boolean; onRetry: () => unknown }) {
+  return (
+    <ProblemNotice
+      title={title}
+      error={error}
+      action={
+        <Button size="sm" busy={busy} onClick={() => void onRetry()} data-testid="try-again">
+          Try again
+        </Button>
+      }
+    />
+  )
+}
+
 /** One agent's role, connection and permissions in the workspace. */
 function JoinPart({
   ws,
@@ -361,6 +470,9 @@ function JoinPart({
   mayExtend,
   separateOk,
   admins,
+  opened,
+  retried,
+  onUnread,
 }: {
   ws: string
   /** The workspace's name, which the words say. */
@@ -374,8 +486,14 @@ function JoinPart({
   separateOk: boolean
   /** The admins anyone else is told to ask, where known. */
   admins: readonly string[]
+  /** When the dialog opened (ms). */
+  opened: number
+  /** Try again was pressed: once read, the part takes the focus it left. */
+  retried: { current: boolean }
+  /** Its connections could not be read, or are read again. */
+  onUnread: (is: boolean) => void
 }) {
-  const conns = useApi(`connection.list:agent=${handle}`, () => allPages((cursor?: string) => call(() => api.GET('/v1/connections', { params: { query: { agent: handle, limit: 200, cursor } } })), 'connections'))
+  const conns = useReadNow(opened, `connection.list:agent=${handle}`, () => allPages((cursor?: string) => call(() => api.GET('/v1/connections', { params: { query: { agent: handle, limit: 200, cursor } } })), 'connections'))
   const rows = conns.data?.connections ?? []
   const open = extendable(rows, ws)
   const can = open.filter(mayExtend)
@@ -392,19 +510,34 @@ function JoinPart({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conns.data, roleRead, join?.ready])
 
+  const isUnread = !!conns.failed && !conns.loading
+  useEffect(() => {
+    if (!isUnread) return
+    onUnread(true)
+    return () => onUnread(false)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isUnread])
+  const nameRef = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    if (!join?.ready || !retried.current) return
+    retried.current = false
+    if (!document.activeElement || document.activeElement === document.body) nameRef.current?.focus()
+  }, [join?.ready, retried])
+
   const c = join?.conn
   const way = c ? joinWay(c.scopes ?? [], join?.ticked ?? []) : 'separate'
   const others = (c?.workspaces ?? []).filter((w) => w !== ws)
   return (
     <section className={s.join} data-testid="add-agent-join" data-agent={handle} data-way={join?.ready ? way : undefined}>
-      <h3 className={s.who}>
+      <h3 className={s.who} ref={nameRef} tabIndex={-1}>
         <Avatar handle={handle} kind="agent" size={28} />
         {handle}
       </h3>
-      {!join?.ready ? (
-        <p className={f.muted} role="status">
-          {conns.error ? `${handle}'s connections could not be read: close this and try again.` : `Reading ${handle}'s connections…`}
-        </p>
+      {!join?.ready && conns.failed ? (
+        <Unread title={`${handle}’s connections could not be read.`} error={conns.failed} busy={conns.loading} onRetry={() => ((retried.current = true), conns.reload())} />
+      ) : !join?.ready ? (
+        // Add's note says it to a screen reader, once for all the parts.
+        <p className={f.muted}>Reading {handle}&rsquo;s connections…</p>
       ) : !c && !separateOk ? (
         <p className={s.way} data-testid="add-agent-admin-only">
           {adminOnly({ agent: handle, wsName, admins })}
@@ -487,7 +620,7 @@ function JoinPart({
                   name={`host-${handle}`}
                   value={join.host}
                   onChange={(e) => set({ host: e.target.value })}
-                  hint={`Its code is shown once after Add; ${c ? c.host_label : 'its host'} runs baton enroll --code with it.`}
+                  hint={`Its code is shown once after Add; ${c ? c.host_label : 'its host'} runs baton enroll --code with it. You are its responsible human.`}
                   error={errors?.host || undefined}
                   autoCapitalize="none"
                   spellCheck={false}

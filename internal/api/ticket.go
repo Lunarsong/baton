@@ -208,7 +208,7 @@ type TicketView struct {
 // starts from as_of_seq.
 type TicketListIn struct {
 	WS       string   `path:"ws" pattern:"^[A-Z][A-Z0-9]{1,9}$" doc:"The workspace key" example:"PA"`
-	State    []string `query:"state,explode" maxItems:"20" maxLength:"40" doc:"Only these states; repeatable"`
+	State    []string `query:"state,explode" maxItems:"20" maxLength:"40" doc:"Only these states, by their names in the workflow; repeatable. One the workspace does not have is refused"`
 	Category string   `query:"category" enum:"backlog,ready,active,review,done,closed" doc:"Only states of this category"`
 	// Status and CreatedBy are a person's tickets' (BAT-244): open or done
 	// by category, and who filed it.

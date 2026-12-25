@@ -27,7 +27,11 @@ var (
 	guardResponsibleKnown = guard.Declare("responsible_unknown_404", "connection.list?responsible= answers 404 for a handle that names no actor, which tells every handle apart")
 	// The slice 2b follow-up (follow-up plan, section 2 and ruling 8).
 	guardConnectionUpdate = guard.Declare("connection_update",
-		"connection.update changes the connection row's scopes only, so its token keeps the old ones and the next session starts with them")
+		"connection.update changes the connection row's scopes only, so its token keeps the old ones and a session started after has them")
+	guardConnectionAtOnce = guard.Declare("connection_update_at_once",
+		"a permission added to a connection waits for the agent's next session: its live sessions keep the ones they started with")
+	guardConnectionRaise = guard.Declare("connection_update_raise",
+		"raising a connection's arcs level, which takes nothing away, ends its live sessions as a removal does")
 	guardConnectionNarrow = guard.Declare("connection_update_narrow",
 		"connection.update removing a scope leaves the connection's live sessions holding it until they end, up to a day")
 	guardWithholdCode = guard.Declare("withhold_code",
@@ -300,11 +304,12 @@ type addTarget struct {
 }
 
 // updateTarget is what connection.update's phases share: the connection, the
-// scopes it would lose, and its live sessions, which losing any ends.
+// scopes it would lose, and its live sessions: under sessions when it loses
+// any, which ends them, else under widen, which gain what is added.
 type updateTarget struct {
-	connection *connection
-	narrowed   []string
-	sessions   []*session
+	connection      *connection
+	narrowed        []string
+	sessions, widen []*session
 }
 
 type revokeTarget struct {
@@ -654,11 +659,16 @@ func (s *svc) bindConnection(r *registry.Registry) {
 
 	// connection.update (follow-up plan, section 2 and ruling 8): an admin of
 	// every workspace the connection lists, on the web, replaces its scopes.
-	// The connection row and its live token change together, so the next
-	// session starts with the new scopes. Removing any scope ends the
-	// connection's live sessions in the same command (guard
-	// connection_update_narrow; ruling R82d), so a misbehaving agent keeps no
-	// scope taken away; a scope added waits for the next session.
+	// The connection row, its live token and, when nothing is taken away, its
+	// live sessions' tokens change together, so a scope added holds at once,
+	// in the sessions the agent is in (BAT-D123; guard
+	// connection_update_at_once). connection.updated's gained lists what each
+	// of them gained, for its notice. A session's scopes are a copy of its
+	// connection's, never fewer by its own wish: session.start takes none.
+	// Removing any scope ends the connection's live sessions in the same
+	// command (guard connection_update_narrow; ruling R82d), so a misbehaving
+	// agent keeps no scope taken away. An arcs level raised takes nothing
+	// away, since each level includes those before it.
 	core.BindWrite(r, "connection.update", core.Write[api.ConnectionUpdateIn, updateTarget, api.ConnectionUpdateOut]{
 		Load: func(c *core.Cmd, in *api.ConnectionUpdateIn) (*updateTarget, error) {
 			m, err := s.visibleConnection(c, in.Handle, in.ID)
@@ -667,16 +677,22 @@ func (s *svc) bindConnection(r *registry.Registry) {
 			}
 			t := &updateTarget{connection: m}
 			for _, sc := range m.Scopes {
-				if !contains(in.Body.Scopes, sc) {
+				if !contains(in.Body.Scopes, sc) && (!arcsWithin(sc, in.Body.Scopes) || guardConnectionRaise.Off()) {
 					t.narrowed = append(t.narrowed, sc)
 				}
 			}
-			if len(t.narrowed) == 0 || m.RevokedAt.Valid || guardConnectionNarrow.Off() {
+			if m.RevokedAt.Valid || len(t.narrowed) > 0 && guardConnectionNarrow.Off() {
 				return t, nil
 			}
-			if t.sessions, err = sessionsWhere(c.Ctx, c.Q, "connection_id = ? AND ended_at IS NULL", m.ID); err != nil {
+			live, err := sessionsWhere(c.Ctx, c.Q, "connection_id = ? AND ended_at IS NULL", m.ID)
+			if err != nil {
 				return nil, err
 			}
+			if len(t.narrowed) == 0 {
+				t.widen = live
+				return t, nil
+			}
+			t.sessions = live
 			return t, lockFor(c, t.sessions)
 		},
 		Authorize: func(c *core.Cmd, in *api.ConnectionUpdateIn, t *updateTarget) error {
@@ -726,6 +742,13 @@ func (s *svc) bindConnection(r *registry.Registry) {
 			payload := map[string]any{"connection": m.ID, "scopes": scopes, "was": map[string]any{"scopes": was}}
 			if len(t.sessions) > 0 {
 				payload["sessions_ended"] = len(t.sessions)
+			}
+			gained, err := widenSessions(c, t.widen, scopes)
+			if err != nil {
+				return nil, err
+			}
+			if len(gained) > 0 {
+				payload["gained"] = gained
 			}
 			seq, err := c.Emit(core.EventIn{Stream: core.Instance, Type: "connection.updated", ObjectType: "connection", ObjectID: m.ID,
 				VersionAfter: m.Version, Payload: payload})

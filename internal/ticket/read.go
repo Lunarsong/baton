@@ -522,6 +522,12 @@ func listThrough(ctx context.Context, c *core.ReadCmd, in *api.TicketListIn,
 		if err != nil {
 			return err
 		}
+		// An empty page would read as no tickets in that state.
+		for _, name := range in.State {
+			if no := sp.Config.NoSuchState(name); no != "" && !guardStateKnown.Off() {
+				return problem.Validation("state", no)
+			}
+		}
 		asOf := sp.EventSeq
 		if cu != nil {
 			asOf = cu.AsOf

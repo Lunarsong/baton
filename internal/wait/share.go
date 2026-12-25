@@ -16,8 +16,9 @@ import (
 	"baton/internal/workflow"
 )
 
-// Sharing a ticket's open approval (R406 part 4), on the tables decisions
-// share (shared_with and leaning, subject approval, the wait's id):
+// Sharing a ticket's open approval (R406 part 4), an arc's plan or outcome
+// among them (BAT-245), on the tables decisions share (shared_with and
+// leaning, subject approval, the wait's id):
 //   - approval.share: whom the approval is owed by, whoever sent the
 //     ticket for approval, or an admin shares it with people and roles,
 //     to approve or to weigh in. To approve adds only someone who may
@@ -716,7 +717,7 @@ func (source) Approval(ctx context.Context, q store.Queryer, ws int64, ticketID 
 	if err != nil {
 		return nil, err
 	}
-	return &api.CurrentApproval{Wait: w.ID, OwedBy: api.OwedBy{Party: n.By.Party, Actors: n.By.Actors, Parties: n.By.Parties},
+	return &api.CurrentApproval{Wait: w.ID, OwedBy: api.OwedBy{Party: n.By.Party, Actors: n.By.Actors, Parties: n.By.Parties}, AskedBy: n.AskedBy,
 		Shared: sharesView(n), Leanings: leaningsView(ls)}, nil
 }
 

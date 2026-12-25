@@ -14,7 +14,8 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent
 import { api, call } from '../../api/client'
 import { useApi } from '../../api/useApi'
 import { useMembers } from '../../api/queries'
-import type { CurrentApproval, WaitBrief } from '../../api/types'
+import type { CurrentApproval, MemberView, WaitBrief } from '../../api/types'
+import type { PickerGroup } from '../../ui/picker/types'
 import { ProblemNotice } from '../../components/ProblemNotice'
 import { leanBarText, leaningSummary, leanSame, namesViewer, partyWord, shareChoices, weighInCount, weighInShare } from '../../lib/share'
 import { SharePanel } from '../decide/SharePanel'
@@ -60,9 +61,60 @@ const leanWord = (c: string) => (c === 'send_back' ? 'send back' : c)
  * whole (wait.get) only when the view's budget cut the part, and the call
  * knows its ticket.
  */
-function useApprovalWait(key: string | undefined, id: string | undefined, held: CurrentApproval | undefined) {
+export function useApprovalWait(key: string | undefined, id: string | undefined, held: CurrentApproval | undefined) {
   const whole = useApi(key && id && !held ? `wait.get:${key}:${id}` : null, () => call(() => api.GET('/v1/tickets/{key}/waits/{id}', { params: { path: { key: key!, id: id! } } })))
   return { w: held ?? whole.data?.wait, reload: whole.reload }
+}
+
+/**
+ * The Share panel on an open approval, a ticket's or a project's (BAT-245):
+ * whom to ask, to weigh in or to approve. people says that choices holds
+ * people alone, so the panel names no role.
+ */
+export function ApprovalShare({ ticketKey, wait, choices, people, onCancel, onShared }: { ticketKey: string; wait: string | undefined; choices: PickerGroup[]; people?: boolean; onCancel: () => void; onShared: () => void }) {
+  return (
+    <SharePanel
+      title={`Share ${ticketKey}'s approval`}
+      choices={choices}
+      people={people}
+      levels={[
+        { value: 'weigh_in', name: 'Weigh in', words: 'each leans to approve or send back with a line; you decide' },
+        { value: 'approve', name: 'Approve', words: 'any of them may approve it' },
+      ]}
+      onCancel={onCancel}
+      onShare={async (to, level) => {
+        await call(() => api.POST('/v1/tickets/{key}/approval/share', { params: { path: { key: ticketKey } }, body: { to, level: level as 'approve' | 'weigh_in', idempotency_key: `share:${ticketKey}:${wait}:${level}:${to.join(',')}` } }))
+        onShared()
+      }}
+      testid="approval-share-panel"
+    />
+  )
+}
+
+/** Who weighs in on an open approval, in a line, then each leaning with its words; nothing while nobody is asked. */
+export function ApprovalLeanings({ w, members }: { w: Pick<CurrentApproval, 'shared' | 'leanings'> | undefined; members: readonly MemberView[] }) {
+  const shared = (w?.shared ?? []).map((x) => ({ to: x.to, level: x.level, by: x.by }))
+  const leanings = w?.leanings ?? []
+  const line = leaningSummary(
+    shared,
+    leanings.map((l) => ({ by: l.by, choice: l.lean, line: l.line })),
+    weighInCount(shared, members),
+    leanWord,
+  )
+  if (!line) return null
+  return (
+    <div className={s.leanings} data-testid="approval-leanings">
+      <p className={s.leanLine}>
+        <strong>Weighing in</strong>: {line}
+      </p>
+      {leanings.map((l) => (
+        <p key={l.by} className={s.leanBy} data-testid="approval-leaning">
+          <strong>{l.by}</strong> leans {leanWord(l.lean)}
+          {l.line ? `: “${l.line}”` : ''}
+        </p>
+      ))}
+    </div>
+  )
 }
 
 export interface ApprovalViewerLite {
@@ -94,29 +146,18 @@ export function ApprovalCall({ moves, wait, approval, now, onReview, onChanged, 
   // Asked only to weigh in: a leaning, not the move (R406 part 4).
   if (mine && !owing && ticketKey) return <ApprovalLean ticketKey={ticketKey} by={mine.by} mine={leanings.find((l) => l.by === viewer?.handle)} onDone={reread} hold={hold} />
   if (!moves) return null
-  const line = leaningSummary(
-    shared,
-    leanings.map((l) => ({ by: l.by, choice: l.lean, line: l.line })),
-    weighInCount(shared, members.data?.members ?? []),
-    leanWord,
-  )
   return (
     <>
     {sharing && ticketKey && (
-      <SharePanel
-        title={`Share ${ticketKey}'s approval`}
+      <ApprovalShare
+        ticketKey={ticketKey}
+        wait={wait?.id}
         choices={shareChoices(members.data?.members ?? [], [])}
-        levels={[
-          { value: 'weigh_in', name: 'Weigh in', words: 'each leans to approve or send back with a line; you decide' },
-          { value: 'approve', name: 'Approve', words: 'any of them may approve it' },
-        ]}
         onCancel={() => setSharing(false)}
-        onShare={async (to, level) => {
-          await call(() => api.POST('/v1/tickets/{key}/approval/share', { params: { path: { key: ticketKey } }, body: { to, level: level as 'approve' | 'weigh_in', idempotency_key: `share:${ticketKey}:${wait?.id}:${level}:${to.join(',')}` } }))
+        onShared={() => {
           setSharing(false)
           reread()
         }}
-        testid="approval-share-panel"
       />
     )}
     {/* The approval card. */}
@@ -150,19 +191,7 @@ export function ApprovalCall({ moves, wait, approval, now, onReview, onChanged, 
           </Button>
         )}
       </div>
-      {line && (
-        <div className={s.leanings} data-testid="approval-leanings">
-          <p className={s.leanLine}>
-            <strong>Weighing in</strong>: {line}
-          </p>
-          {leanings.map((l) => (
-            <p key={l.by} className={s.leanBy} data-testid="approval-leaning">
-              <strong>{l.by}</strong> leans {leanWord(l.lean)}
-              {l.line ? `: “${l.line}”` : ''}
-            </p>
-          ))}
-        </div>
-      )}
+      <ApprovalLeanings w={w} members={members.data?.members ?? []} />
     </section>
     </>
   )

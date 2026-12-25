@@ -623,6 +623,7 @@ func TestNeedsRows(t *testing.T) {
 				owed("decision", "decision.get", map[string]any{"object": "PA-D1"}), owed("decision", "decision.get", map[string]any{"object": "PA-D2", "lean": true, "shared_by": "lead"}),
 				owed("decision", "decision.get", map[string]any{"object": "PA-D3", "lean": true}), owed("ratification", "decision.get", map[string]any{"object": "PA-D4"}),
 				owed("proposal", "proposal.get", map[string]any{"object": "PA-P5", "what": "focus.change: Gift cards ship"}), owed("approval", "ticket.get", nil),
+				owed("approval", "ticket.get", map[string]any{"ticket": "PA-6", "owed_by": "lead", "asked_by": "lead"}),
 				owed("enrolment_request", "enrolment.get", map[string]any{"ticket": "", "object": "er_1"}), owed("actor", "wait.get", map[string]any{"waits": []string{"w_1"}}),
 				owed("ticket", "wait.get", map[string]any{"waits": []string{"w_2"}}), owed("items", "item.list", nil), owed("review", "ticket.get", nil),
 				owed("moon", "wait.get", nil)}},
@@ -679,6 +680,8 @@ Waiting on you (19)
           PA-P5  rev-1 proposes focus.change: Gift cards ship
           baton call proposal.get key=PA-P5
           PA-7   approve it or send it back: The words    baton call ticket.get key=PA-7
+          PA-6   approve what lead asked for or send it back: The words
+          baton call ticket.get key=PA-6
           PA     The words                                baton call enrolment.get id=er_1
           PA-7   rev-1 waits on you: The words
           baton call entry.append key=PA-7 --body '{"body":"","idempotency_key":"PA-7:result:w_1","satisfies":["w_1"],"type":"note"}'

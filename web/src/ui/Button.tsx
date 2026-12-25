@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, MouseEvent, ReactNode } from 'react'
+import { useEffect, useRef, type ButtonHTMLAttributes, type MouseEvent, type ReactNode } from 'react'
 import { Link, type LinkProps } from 'react-router'
 import { Check } from '../icons'
 import { cx } from '../lib/cx'
@@ -48,6 +48,12 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
    * R1-34; WCAG 2.4.3).
    */
   busy?: boolean
+  /**
+   * It cannot be pressed yet, for a reason said beside it (aria-describedby
+   * names it): it keeps its size and the focus, as when busy, with no
+   * spinner, and looks as a disabled one.
+   */
+  blocked?: boolean
   icon?: ReactNode
   /**
    * A ghost or link button in a column of text: its words start on the
@@ -72,31 +78,41 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
  * data-tone="danger" (Deny) fills in the danger tone when pressed, while
  * staying a secondary button.
  */
-export function Button({ variant = 'secondary', size = 'md', busy, icon, flush, keyHint, children, className, type = 'button', disabled, onClick, ...rest }: ButtonProps) {
+export function Button({ variant = 'secondary', size = 'md', busy, blocked, icon, flush, keyHint, children, className, type = 'button', disabled, onClick, ...rest }: ButtonProps) {
   const pressed = rest['aria-pressed'] === true || rest['aria-pressed'] === 'true'
   // While the account's single-key shortcuts are off, a single key is not
   // said to a screen reader either; a chord with Cmd or Ctrl still is.
   const singleKeys = useSingleKeys()
   const shortcut = rest['aria-keyshortcuts']
   const keyshortcuts = !singleKeys && shortcut && !/\b(Meta|Control)\+/.test(shortcut) ? undefined : shortcut
+  // A press that began while it was blocked, or that it was blocked during, was
+  // aimed at what it said then: let go later, it does nothing. A key's (Space
+  // acts when let go) is told from a pointer's by its click, which has no detail.
+  const press = useRef<{ key: boolean; early: boolean }>(undefined)
+  const begin = (key: boolean) => (press.current = { key, early: !!blocked })
+  useEffect(() => {
+    if (blocked && press.current) press.current.early = true
+  }, [blocked])
   return (
     <button
       type={type}
       className={cx(s.button, s[variant], size === 'sm' && s.sm, flush && s.flush, className)}
       disabled={disabled}
-      aria-disabled={busy || undefined}
+      aria-disabled={busy || blocked || undefined}
       aria-busy={busy || undefined}
+      data-blocked={blocked || undefined}
       data-variant={variant}
       {...rest}
       aria-keyshortcuts={keyshortcuts}
-      onClick={
-        busy
-          ? (e: MouseEvent<HTMLButtonElement>) => {
-              // Busy: a click, or Enter on a submit button, does nothing.
-              e.preventDefault()
-            }
-          : onClick
-      }
+      onPointerDownCapture={() => begin(false)}
+      onKeyDownCapture={(e) => !e.repeat && begin(true)}
+      onClick={(e: MouseEvent<HTMLButtonElement>) => {
+        // Busy or blocked: a click, or Enter on a submit button, does nothing.
+        const was = press.current
+        press.current = undefined
+        if (busy || blocked || (was?.early && was.key === !e.detail)) e.preventDefault()
+        else onClick?.(e)
+      }}
     >
       {busy ? <Spinner size={12} label="" /> : (icon ?? (pressed ? <Check size={14} /> : null))}
       {children}

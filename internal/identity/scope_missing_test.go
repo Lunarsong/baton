@@ -15,7 +15,7 @@ import (
 
 // TestScopeMissingNamesTheWayOut (R223.4): an agent whose connection lacks
 // a scope gets 403 scope_missing that names the connection by id and host
-// label, says a scope added applies from its next session, names in
+// label, says a scope added works at once, names in
 // who_can who may add it (an admin of every workspace the connection
 // lists, on the web, the agent's person first), and gives the agent the
 // sentence to ask its person (ask). With the longest host label and
@@ -45,15 +45,15 @@ func TestScopeMissingNamesTheWayOut(t *testing.T) {
 		if !strings.Contains(p.Detail, short) || !strings.Contains(p.Detail, host) || !strings.Contains(p.Detail, "decide") {
 			t.Errorf("detail %q names neither the connection, its host nor the scope", p.Detail)
 		}
-		if !strings.Contains(p.Fix, "next session") || !strings.Contains(p.Fix, "on the web: Team, then "+handle+", then its connections") {
-			t.Errorf("fix %q does not name the place (Team, the agent, its connections) or say a scope added applies from the next session", p.Fix)
+		if !strings.Contains(p.Fix, "works at once, in this session") || !strings.Contains(p.Fix, "on the web: Team, then "+handle+", then its connections") {
+			t.Errorf("fix %q does not name the place (Team, the agent, its connections) or say a scope added works at once", p.Fix)
 		}
 		if p.WhoCan == nil || p.WhoCan.Kind != core.KindHuman || p.WhoCan.Credential != core.CredWebSession ||
 			len(p.WhoCan.Access) != 1 || p.WhoCan.Access[0] != "admin" || len(p.WhoCan.Actors) == 0 || p.WhoCan.Actors[0] != apitest.LeadHandle {
 			t.Errorf("who_can %+v; want an admin on the web, lead first", p.WhoCan)
 		}
 		ask, _ := p.Extra["ask"].(string)
-		for _, want := range []string{"decide", short, host, "next session"} {
+		for _, want := range []string{"decide", short, host, "as soon as you save"} {
 			if !strings.Contains(ask, want) {
 				t.Errorf("ask %q does not name %q", ask, want)
 			}

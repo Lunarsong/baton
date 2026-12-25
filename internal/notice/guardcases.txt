@@ -40,3 +40,10 @@ fail sqlite behind_lapsed ./internal/notice TestBehindNotForLapsedHold
 fail postgres behind_lapsed ./internal/notice TestBehindNotForLapsedHold
 fail sqlite review_hold_cap ./internal/notice TestReviewHoldsOneLine
 fail postgres review_hold_cap ./internal/notice TestReviewHoldsOneLine
+
+# A session is told what its connection gained while it ran, which it may
+# use at once (BAT-D123), and not in a reply baton wait shows to nobody.
+fail sqlite notice_gained ./internal/notice TestNoticeGained
+fail postgres notice_gained ./internal/notice TestNoticeGained
+fail sqlite notice_gained_waits ./internal/notice TestNoticeGained
+fail postgres notice_gained_waits ./internal/notice TestNoticeGained

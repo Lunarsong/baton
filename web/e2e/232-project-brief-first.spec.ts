@@ -71,8 +71,8 @@ test('in Building the brief comes first, folded, before the call; the call names
   await expect(call).toBeVisible()
   // The order: the brief, then the call, then the plan; no summary in Building.
   await expect(page.getByTestId('arc-top').getByTestId('arc-brief')).toBeVisible()
-  expect(await top(brief)).toBeLessThan(await top(call))
-  expect(await top(call)).toBeLessThan(await top(page.getByTestId('arc-plan')))
+  await expect.poll(async () => (await top(brief)) - (await top(call))).toBeLessThan(0)
+  await expect.poll(async () => (await top(call)) - (await top(page.getByTestId('arc-plan')))).toBeLessThan(0)
   await expect(page.getByTestId('arc-summary')).toHaveCount(0)
   // PA-D1 is high, PA-D2 normal: the call is PA-D1's, whatever the rollup's order.
   await expect(call).toContainText(w.D)
@@ -98,7 +98,7 @@ test('in Building the brief comes first, folded, before the call; the call names
   await page.getByTestId('edit-brief').click()
   await expect(page.getByTestId('arc-top').getByTestId('top-left')).toBeVisible()
   await expect(brief).toHaveCount(0)
-  expect(await top(page.getByTestId('top-left'))).toBeLessThan(await top(call))
+  await expect.poll(async () => (await top(page.getByTestId('top-left'))) - (await top(call))).toBeLessThan(0)
 
   await setLook(lead, { palette: 'graphite', theme: 'light' }, { page, path: `/t/${w.arc}` })
   await expect(call).toBeVisible()
@@ -126,8 +126,8 @@ test('in Plan review the summary follows the brief without its Goal row, and the
     const summary = page.getByTestId('arc-summary')
     const call = page.getByTestId('arc-call')
     await expect(call).toBeVisible()
-    expect(await top(page.getByTestId('arc-brief'))).toBeLessThan(await top(summary))
-    expect(await top(summary)).toBeLessThan(await top(call))
+    await expect.poll(async () => (await top(page.getByTestId('arc-brief'))) - (await top(summary))).toBeLessThan(0)
+    await expect.poll(async () => (await top(summary)) - (await top(call))).toBeLessThan(0)
     expect(await heads(page.getByTestId('arc-brief'))).toEqual(['Idea', 'No-gos', 'Done when'])
     expect(await heads(summary)).not.toContain('Goal')
     expect((await new AxeBuilder({ page }).include('[data-testid="arc-top"]').analyze()).violations).toEqual([])

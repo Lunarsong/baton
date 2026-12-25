@@ -244,12 +244,12 @@ command exits non-zero.`,
 			case rotate:
 				held, err = rotateHeld(d, srv, acting)
 			default:
-				ended, err = releaseHeld(cmd, d, replace, "replaced by baton session start --replace", "no session was started")
+				ended, err = releaseHeld(cmd, g, d, replace, "replaced by baton session start --replace", "no session was started")
 			}
 			if err != nil {
 				return err
 			}
-			c, err := newClient(d.path, client.Options{Server: srv, CAFile: ca, Name: clientName(), Token: token})
+			c, err := newClient(g, d.path, client.Options{Server: srv, CAFile: ca, Name: clientName(), Token: token})
 			if err != nil {
 				return err
 			}
@@ -271,7 +271,7 @@ command exits non-zero.`,
 				return fmt.Errorf("the server's answer holds no session or session token")
 			}
 			if err := d.writeJSON(d.sessionFile(), sessionState{Server: srv, CAFile: ca, Credential: kind, Session: out.Session, SessionToken: out.SessionToken}); err != nil {
-				return endUnstored(cmd, d.path, srv, ca, out.Session.ID, out.SessionToken, err)
+				return endUnstored(cmd, g, d.path, srv, ca, out.Session.ID, out.SessionToken, err)
 			}
 			var rotated *rotation
 			var endErr error
@@ -279,7 +279,7 @@ command exits non-zero.`,
 				// A3's order: the new session is stored; resume the held
 				// session's claims, then end it.
 				rotated = &rotation{}
-				rotated.Resumed, rotated.NotResumed, ended, endErr = rotateTo(cmd.Context(), d, c.WithToken(out.SessionToken), out.Session.ID, held)
+				rotated.Resumed, rotated.NotResumed, ended, endErr = rotateTo(cmd.Context(), g, d, c.WithToken(out.SessionToken), out.Session.ID, held)
 				if endErr != nil {
 					rotated.NotEnded = held.Session.ID
 				}
@@ -375,7 +375,7 @@ func newSessionEnd(g *Globals) *cobra.Command {
 			if !found {
 				return fmt.Errorf("no session is held in %s", d.path)
 			}
-			c, err := newClient(d.path, client.Options{Server: st.Server, CAFile: st.CAFile, Name: clientName(), Token: st.SessionToken})
+			c, err := newClient(g, d.path, client.Options{Server: st.Server, CAFile: st.CAFile, Name: clientName(), Token: st.SessionToken})
 			if err != nil {
 				return err
 			}
@@ -457,7 +457,7 @@ func newSessionShow(g *Globals) *cobra.Command {
 			}
 			shown := sessionShown{Session: api.SessionDetail{SessionView: st.Session}, Server: st.Server, Credential: st.Credential, ConfigDir: d.path,
 				Expired: st.Session.ExpiresAt > 0 && time.Now().UnixMilli() >= st.Session.ExpiresAt}
-			if shown.FromFile, err = heldFromServer(cmd, d, st, &shown.Session); err != nil {
+			if shown.FromFile, err = heldFromServer(cmd, g, d, st, &shown.Session); err != nil {
 				return err
 			}
 			if g.JSON {
@@ -495,8 +495,8 @@ func newSessionShow(g *Globals) *cobra.Command {
 // returns why the copy session.json holds stands: the server was not
 // reached, or did not answer with the session. A configuration that cannot
 // send is an error, as for every command that sends.
-func heldFromServer(cmd *cobra.Command, d *configDir, st *sessionState, into *api.SessionDetail) (string, error) {
-	c, err := newClient(d.path, client.Options{Server: st.Server, CAFile: st.CAFile, Name: clientName(), Token: st.SessionToken})
+func heldFromServer(cmd *cobra.Command, g *Globals, d *configDir, st *sessionState, into *api.SessionDetail) (string, error) {
+	c, err := newClient(g, d.path, client.Options{Server: st.Server, CAFile: st.CAFile, Name: clientName(), Token: st.SessionToken})
 	if err != nil {
 		return "", err
 	}
@@ -531,7 +531,7 @@ func heldFromServer(cmd *cobra.Command, d *configDir, st *sessionState, into *ap
 // too, since it may hold a live token. notDone says what the command then
 // did not do, for the refusals: "no session was started". It returns the
 // id of the session it ended, if any, after removing session.json.
-func releaseHeld(cmd *cobra.Command, d *configDir, replace bool, reason, notDone string) (ended string, err error) {
+func releaseHeld(cmd *cobra.Command, g *Globals, d *configDir, replace bool, reason, notDone string) (ended string, err error) {
 	if guardSessionReplace.Off() {
 		return "", nil
 	}
@@ -543,7 +543,7 @@ func releaseHeld(cmd *cobra.Command, d *configDir, replace bool, reason, notDone
 		return "", nil
 	}
 	id := held.Session.ID
-	c, err := newClient(d.path, client.Options{Server: held.Server, CAFile: held.CAFile, Name: clientName(), Token: held.SessionToken})
+	c, err := newClient(g, d.path, client.Options{Server: held.Server, CAFile: held.CAFile, Name: clientName(), Token: held.SessionToken})
 	if err != nil {
 		return "", fmt.Errorf("%s holds session %s, which cannot be reached at %s: %w; %s", d.path, id, held.Server, err, notDone)
 	}
@@ -627,11 +627,11 @@ const endUnstoredTimeout = 10 * time.Second
 // token it holds in memory, so that none is left live with no local record
 // (finding cli-write-failure-orphan), and says whether that worked; when
 // it did not, it names the session to revoke.
-func endUnstored(cmd *cobra.Command, dir, srv, ca, id, token string, stored error) error {
+func endUnstored(cmd *cobra.Command, g *Globals, dir, srv, ca, id, token string, stored error) error {
 	if guardEndUnstored.Off() {
 		return fmt.Errorf("storing the session token: %w", stored)
 	}
-	c, err := newClient(dir, client.Options{Server: srv, CAFile: ca, Name: clientName(), Token: token})
+	c, err := newClient(g, dir, client.Options{Server: srv, CAFile: ca, Name: clientName(), Token: token})
 	if err == nil {
 		ctx, cancel := context.WithTimeout(cmd.Context(), endUnstoredTimeout)
 		defer cancel()

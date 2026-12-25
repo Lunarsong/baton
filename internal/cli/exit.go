@@ -187,6 +187,7 @@ func printBody(w io.Writer, g *Globals, body []byte) error {
 	if len(body) == 0 {
 		return nil
 	}
+	g.notices.printed(body)
 	if g.terminal && !g.JSON && json.Valid(body) {
 		var b bytes.Buffer
 		if json.Indent(&b, body, "", "  ") == nil {

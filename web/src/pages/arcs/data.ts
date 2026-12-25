@@ -5,18 +5,21 @@
 // membership (R257 G1); the focus's versions from focus.get's history.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { api, ApiError, call } from '../../api/client'
-import type { FeedEvent } from '../../api/types'
+import type { CurrentApproval, FeedEvent, WaitBrief } from '../../api/types'
 import { fetching, invalidate, useApi } from '../../api/useApi'
 import { stopOnPageHide, watchNetwork, type FeedStatus } from '../../lib/feed'
 import { ListFeed } from '../../lib/listFeed'
 import { openEventStream } from '../../lib/stream'
+import { ARC_ASK_UNREAD, arcAsk, onePerson, type ArcAsk } from '../../lib/arcApproval'
 import { hasNone, type PlanTally } from '../../lib/arcPage'
 import { approvalOf, arcAbove, arcsLevel, arcWalk, arcWorkflowOf, listedLane, type ArcInfo, type ArcLook, type ArcsLevel, type Focus, type SinceSeen } from '../../lib/arcs'
 import { keys as queryKeys } from '../../api/queries'
 import { actorShort } from '../../lib/format'
 import { bodyOf, draftOf, othersProposals } from '../../lib/focusDraft'
 import { allPages, inBatches } from '../../lib/pages'
+import { approvalWait } from '../../lib/review'
 import { useSession } from '../../session'
+import { useApprovalWait } from '../ticket/ApprovalCall'
 
 export const arcKeys = {
   focus: (ws: string) => `focus.get:${ws}`,
@@ -127,7 +130,13 @@ export async function readArcs(ws: string): Promise<ArcsRead> {
   const categories = Object.fromEntries(states.map((st) => [st.name, st.category]))
   const list = await allPages((cursor?: string) => call(() => api.GET('/v1/workspaces/{ws}/tickets', { params: { path: { ws }, query: { type, limit: 200, cursor } } })), 'tickets')
   const rows = list.tickets ?? []
-  const got = await inBatches(rows, 6, (r) => call(() => api.GET('/v1/tickets/{key}', { params: { path: { key: r.key } } })).catch(() => undefined))
+  const get = (key: string, view?: 'current') => call(() => api.GET('/v1/tickets/{key}', { params: { path: { key }, query: view ? { view } : {} } }))
+  // One that waits for approval is read with its waits: the person it waits on (BAT-245). A view cut for size gives up its rollup, which its own read has.
+  const got = await inBatches(rows, 6, async (r) => {
+    if (!approvalOf(states, r.state)) return get(r.key).catch(() => undefined)
+    const g = await get(r.key, 'current').catch(() => undefined)
+    return g?.current?.omitted?.arc ? { ...(await get(r.key).catch(() => g)), current: g.current } : g
+  })
   const waiting = rows.filter((r) => approvalOf(states, r.state) === 'plan')
   const plans = new Map(await inBatches(waiting, 6, async (r) => [r.key, await readPlan(ws, r.key, type).catch(() => undefined)] as const))
   // A parent that isn't an arc is walked past, as the claim check walks (review 44): each such ticket's own parent, read
@@ -154,6 +163,7 @@ export async function readArcs(ws: string): Promise<ArcsRead> {
       rollup: g?.rollup,
       owedByMe: r.owed_by_me,
       approval: approvalOf(states, r.state),
+      waitsOn: onePerson(approvalWait(g?.current)?.owed_by),
       held: !!r.holder,
       plan: plans.get(r.key),
       finished: r.state_entered_at ? { at: r.state_entered_at, by: r.state_entered_by?.handle } : undefined,
@@ -238,14 +248,14 @@ export function useArcs(ws: string | undefined) {
  * do: by each arc's nearest arc above, past a parent that isn't an arc. The
  * arcs list is read only when the walk goes past the parent: the focus
  * places neither the arc itself nor its parent. Until the list is read, read
- * is false and the walk ends at the parent.
+ * is false and the walk ends at the parent; failed says it could not be.
  */
-export function useArcWalk(key: string, parent: string | undefined, ws: string, focus: Focus | undefined): { walk: (k: string) => string | undefined; read: boolean } {
+export function useArcWalk(key: string, parent: string | undefined, ws: string, focus: Focus | undefined): { walk: (k: string) => string | undefined; read: boolean; failed: boolean } {
   const own = [...(focus?.now ?? []), ...(focus?.next ?? []), ...(focus?.paused ?? [])].some((r) => r.arc === key)
   const far = !!focus?.version && !!parent && !own && !listedLane(focus, parent)
-  const arcs = useArcs(far ? ws : undefined).data
+  const { data: arcs, error } = useArcs(far ? ws : undefined)
   const walk = useMemo(() => arcWalk(new Map((arcs?.arcs ?? []).map((a) => [a.key, a])), key, parent), [arcs, key, parent])
-  return { walk, read: !far || !!arcs }
+  return { walk, read: !far || !!arcs, failed: far && !arcs && error !== undefined }
 }
 
 /**
@@ -301,6 +311,24 @@ export function useArcsFeed(ws: string, asOf: number | undefined, scope?: FeedSc
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ws, asOf === undefined])
   return status
+}
+
+/** An open approval as a project's page has it: its part of the current view, and its wait, which is read whole when the view was cut. */
+export interface ArcApprovalRead {
+  approval?: CurrentApproval
+  wait?: WaitBrief
+}
+
+/**
+ * Whom a project's open approval waits on for the viewer (arcAsk), the
+ * approval itself, and its read again; none while nothing waits for approval.
+ */
+export function useArcAsk(key: string, ws: string, { approval, wait }: ArcApprovalRead): { ask?: ArcAsk; w?: Pick<CurrentApproval, 'owed_by' | 'shared' | 'leanings'>; reload: () => Promise<void> } {
+  const { me, membership } = useSession()
+  const m = membership(ws)
+  const { w, reload } = useApprovalWait(key, wait?.id, approval)
+  const ask = w ? arcAsk(w, me?.person.handle ?? '', m?.roles ?? [], arcsLevel(m?.access, m?.arcs) === 'edit') : wait ? ARC_ASK_UNREAD : undefined
+  return { ask, w, reload }
 }
 
 /** The viewer's arcs level in a workspace, from the session's membership (R257 G1): an admin's edit, else its arcs (BAT-D40). */

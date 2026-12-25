@@ -40,9 +40,12 @@ const (
 
 // The guards of the jobs (slice 4 plan, sections 2 and 7).
 var (
-	guardDrawEnds  = guard.Declare("thumb_draw_ends", "a picture the server ends in drawing is drawn again at every start, without limit")
-	guardSweepRows = guard.Declare("sweep_rows_only", "the sweep deletes an attachment nothing cites, not only the objects no row needs")
-	guardDeleteJob = guard.Declare("blob_delete_job", "a delete job leaves a withdrawn or redacted file's bytes and thumbnails in the store")
+	guardDrawEnds   = guard.Declare("thumb_draw_ends", "a picture the server ends in drawing is drawn again at every start, without limit")
+	guardTurns      = guard.Declare("thumb_turns", "pictures are drawn in the order they came, so one account's many slow ones hold everyone's previews")
+	guardRound      = guard.Declare("thumb_round", "a round draws all it read, however long that takes, before it looks at what came since")
+	guardFirstTurns = guard.Declare("thumb_first_turns", "a round past its time stops before every account has had a turn, so four with slow pictures hold a fifth's")
+	guardSweepRows  = guard.Declare("sweep_rows_only", "the sweep deletes an attachment nothing cites, not only the objects no row needs")
+	guardDeleteJob  = guard.Declare("blob_delete_job", "a delete job leaves a withdrawn or redacted file's bytes and thumbnails in the store")
 )
 
 // JobBlobs and JobSweep are the jobs' names, as apitest's RunJob takes
@@ -69,6 +72,7 @@ type job struct {
 	sha      string
 	state    string
 	attempts int
+	turn     int // which of its account's this is in the round, from 1
 }
 
 // ended says the server ended in a try to draw it.
@@ -82,6 +86,21 @@ func (j job) waits() string {
 	return jobPending
 }
 
+// dueJobs reads the jobs that are due, at most 32: the accounts that brought
+// the files in turn, each one's first tries before its retries, so that many
+// slow pictures of one hold nobody else's.
+const dueJobs = `SELECT workspace_id, kind, key, state, attempts, turn FROM (
+		SELECT j.workspace_id, j.kind, j.key, j.state, j.attempts, j.next_at, ROW_NUMBER() OVER (PARTITION BY j.kind, b.created_by
+			ORDER BY CASE WHEN j.attempts = 0 THEN 0 ELSE 1 END, j.next_at, j.workspace_id, j.key) AS turn
+		FROM blob_job j LEFT JOIN blob b ON b.workspace_id = j.workspace_id AND b.sha256 = j.key
+		WHERE j.state IN ('pending', 'running', 'ended', 'ended_redraw') AND j.next_at <= ?) due
+	ORDER BY turn, next_at, workspace_id, key LIMIT 32`
+
+// roundTime is how long a round goes on starting to draw, once each account
+// has had a turn: what it has not begun by then is read again, with what has
+// come since. A var for the tests.
+var roundTime = 10 * time.Second
+
 // runBlobJobs runs the jobs that are due: thumbnails, thumb.Slots at a
 // time, then those the server ended in once, each alone, so a picture that
 // ends the server is found and no other is blamed for it, then deletes. A
@@ -93,15 +112,19 @@ func (s *service) runBlobJobs(ctx context.Context, d deps.Deps) error {
 		return nil
 	}
 	now := d.Clock.NowMs()
-	rows, err := d.Store.R.QueryContext(ctx, `SELECT workspace_id, kind, key, state, attempts FROM blob_job WHERE state IN ('pending', 'running', 'ended', 'ended_redraw')
-		AND next_at <= ? ORDER BY next_at, workspace_id, key LIMIT 32`, now)
+	query := dueJobs
+	if guardTurns.Off() {
+		query = `SELECT workspace_id, kind, key, state, attempts, 2 FROM blob_job WHERE state IN ('pending', 'running', 'ended', 'ended_redraw')
+			AND next_at <= ? ORDER BY next_at, workspace_id, key LIMIT 32`
+	}
+	rows, err := d.Store.R.QueryContext(ctx, query, now)
 	if err != nil {
 		return err
 	}
 	var due []job
 	for rows.Next() {
 		var j job
-		if err := rows.Scan(&j.ws, &j.kind, &j.sha, &j.state, &j.attempts); err != nil {
+		if err := rows.Scan(&j.ws, &j.kind, &j.sha, &j.state, &j.attempts, &j.turn); err != nil {
 			rows.Close()
 			return err
 		}
@@ -123,12 +146,21 @@ func (s *service) runBlobJobs(ctx context.Context, d deps.Deps) error {
 			s.retry(ctx, d, j, err)
 		}
 	}
+	// Each round begins one picture of each sort at least, the first of every
+	// account it read, however long those before took, and every delete.
+	begun, began := 0, time.Now()
+	over := func() bool { return begun > 0 && time.Since(began) > roundTime && !guardRound.Off() }
 	for _, j := range due {
 		if j.kind != jobThumbnail || j.ended() {
 			continue
 		}
-		wg.Add(1)
 		sem <- struct{}{}
+		if over() && (j.turn > 1 || guardFirstTurns.Off()) {
+			<-sem
+			break
+		}
+		begun++
+		wg.Add(1)
 		go func(j job) {
 			defer wg.Done()
 			defer func() { <-sem }()
@@ -136,8 +168,13 @@ func (s *service) runBlobJobs(ctx context.Context, d deps.Deps) error {
 		}(j)
 	}
 	wg.Wait()
+	begun = 0
 	for _, j := range due {
 		if j.kind == jobThumbnail && j.ended() {
+			if over() {
+				break
+			}
+			begun++
 			run(j, func() error { return s.makeThumbnails(ctx, d, j) })
 		}
 	}

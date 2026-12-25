@@ -245,8 +245,8 @@ func toShape(cfg *workflow.Config, state string) bool {
 
 // mayShape says agent a's session holds the arcs permission at propose
 // or higher, each level including those below it (ruling 6). It reads the
-// session's token scopes, as stage 2a does (R231), so a level changed on
-// the connection applies from the agent's next session. An agent with no
+// session's token scopes, as stage 2a does (R231), so a level given or
+// raised on the connection applies at once. An agent with no
 // scope list may not shape: the check fails closed (R232).
 func mayShape(a *core.Actor) bool {
 	for _, l := range []registry.Scope{registry.ArcsPropose, registry.Arcs, registry.ArcsApprove} {

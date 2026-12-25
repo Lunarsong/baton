@@ -267,6 +267,8 @@ fail sqlite rollup_reader_decision ./internal/ticket TestRollupNamesTheReadersDe
 fail postgres rollup_reader_decision ./internal/ticket TestRollupNamesTheReadersDecision
 fail sqlite rollup_by_name ./internal/ticket TestRollupNamesTheReadersDecision
 fail postgres rollup_by_name ./internal/ticket TestRollupNamesTheReadersDecision
+fail sqlite rollup_plan_asker ./internal/ticket TestRollupNamesWhoAskedForAPlan
+fail postgres rollup_plan_asker ./internal/ticket TestRollupNamesWhoAskedForAPlan
 fail sqlite rollup_reader_waits ./internal/ticket TestRollupListsWhatTheReaderOwes
 fail postgres rollup_reader_waits ./internal/ticket TestRollupListsWhatTheReaderOwes
 fail sqlite rollup_urgent_tickets ./internal/ticket TestRollupMostUrgentTickets
@@ -472,6 +474,8 @@ fail sqlite created_by_filter ./internal/ticket TestListCreatedBy
 fail postgres created_by_filter ./internal/ticket TestListCreatedBy
 fail sqlite created_by_filter ./internal/proposal TestProposedMoveKeepsFiler
 fail postgres created_by_filter ./internal/proposal TestProposedMoveKeepsFiler
+fail sqlite state_known ./internal/ticket TestListUnknownState
+fail postgres state_known ./internal/ticket TestListUnknownState
 fail sqlite status_category ./internal/ticket TestListStatus
 fail postgres status_category ./internal/ticket TestListStatus
 fail sqlite row_creator ./internal/ticket TestArcRowsNameFiler

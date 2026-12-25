@@ -239,7 +239,7 @@ func (l *listener) run(ctx context.Context) error {
 			needStart = false
 			continue
 		}
-		c, err := newClient(cred.dir, client.Options{Server: cred.server, CAFile: cred.caFile, Name: clientName(), Token: cred.token})
+		c, err := newClient(l.g, cred.dir, client.Options{Server: cred.server, CAFile: cred.caFile, Name: clientName(), Token: cred.token})
 		if err != nil {
 			l.say("%v; trying again in %s", err, l.o.restartEvery)
 			sleepCtx(ctx, l.o.restartEvery)

@@ -41,6 +41,8 @@ type Globals struct {
 	JSON bool
 	// terminal says whether standard output is a terminal.
 	terminal bool
+	// notices are what the command's replies told its session.
+	notices *noticeBox
 }
 
 // exitError carries a command's exit code (appendix A11) to Main.
@@ -65,7 +67,7 @@ func Exit(code int, err error) error { return &exitError{code: code, err: err} }
 // NewRoot builds the root command with every subcommand.
 func NewRoot(stdout, stderr io.Writer) *cobra.Command {
 	term := isTerminal(stdout)
-	g := &Globals{ConfigDir: os.Getenv(EnvConfigDir), JSON: !term, terminal: term}
+	g := &Globals{ConfigDir: os.Getenv(EnvConfigDir), JSON: !term, terminal: term, notices: &noticeBox{}}
 	root := &cobra.Command{
 		Use:           "baton",
 		Short:         "Baton: a ticket and Kanban tracker for humans and AI coding agents",
@@ -86,6 +88,7 @@ func NewRoot(stdout, stderr io.Writer) *cobra.Command {
 		newOps(g), newSeed(g), newVersion(g),
 	)
 	needSubcommand(root)
+	sayNotices(root, g.notices)
 	return root
 }
 

@@ -108,7 +108,7 @@ server is busy or does not answer, it tries again after 5 s, doubling, until
 			if cred.server == "" || cred.token == "" {
 				return Exit(ExitAuth, errors.New("no session or connection token held here: enrol this host and start a session first (baton enroll, then baton session start)"))
 			}
-			c, err := newClient(cred.dir, client.Options{Server: cred.server, CAFile: cred.caFile, Name: clientName(), Token: cred.token})
+			c, err := newClient(g, cred.dir, client.Options{Server: cred.server, CAFile: cred.caFile, Name: clientName(), Token: cred.token})
 			if err != nil {
 				return err
 			}
@@ -682,6 +682,8 @@ func owedWords(r api.OwedRow) string {
 		return oneLine("ratify or override: " + r.What)
 	case r.Kind == "proposal":
 		return oneLine(by + " proposes " + r.What)
+	case r.Kind == "approval" && r.AskedBy != "":
+		return oneLine("approve what " + r.AskedBy + " asked for or send it back: " + r.What)
 	case r.Kind == "approval":
 		return oneLine("approve it or send it back: " + r.What)
 	case r.Kind == "actor" || r.Kind == "role":

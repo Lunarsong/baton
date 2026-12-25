@@ -115,6 +115,14 @@ fail postgres role_recheck ./internal/attach TestAccessLostWhileTheBodyArrives
 # An import's pictures count in the upload rate as each arrives.
 fail sqlite upload_rates ./internal/attach TestStalledImportCountsItsPictures
 
+# The accounts take turns, and a round ends.
+fail sqlite thumb_turns ./internal/attach TestPreviewTurns
+fail postgres thumb_turns ./internal/attach TestPreviewTurns
+fail sqlite thumb_round ./internal/attach TestPreviewTurns
+fail postgres thumb_round ./internal/attach TestPreviewTurns
+fail sqlite thumb_first_turns ./internal/attach TestPreviewTurnsInAShortRound
+fail postgres thumb_first_turns ./internal/attach TestPreviewTurnsInAShortRound
+
 # A picture the server ended in drawing twice is given up on.
 fail sqlite thumb_draw_ends ./internal/attach TestPreviewTheServerEndsIn
 fail postgres thumb_draw_ends ./internal/attach TestPreviewTheServerEndsIn

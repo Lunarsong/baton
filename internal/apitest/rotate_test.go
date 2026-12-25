@@ -97,7 +97,26 @@ func TestSessionRotateKeepsClaims(t *testing.T) {
 			t.Fatalf("--replace's refusal ended the held session")
 		}
 
-		second := start("--rotate")
+		// A claim lost before the rotation is told of still; the takeovers
+		// the rotation makes are the agent's own.
+		var third api.TicketCreateOut
+		w.Lead().Call("ticket.create", apitest.P{"ws": apitest.PA}, map[string]any{"idempotency_key": "rotate-3",
+			"title": "Rotation ticket 3", "summary": map[string]any{"goal": "A ticket to lose."}}).WantStatus(t, http.StatusCreated).JSON(t, &third)
+		var lost api.ClaimOut
+		if err := json.Unmarshal([]byte(must("--json", "call", "claim.take", "key="+third.Ticket.Key, "--body", "{}").stdout), &lost); err != nil {
+			t.Fatal(err)
+		}
+		w.Lead().Call("claim.break", apitest.P{"key": third.Ticket.Key}, map[string]any{"reason": "Needed elsewhere.",
+			"expected_claim_id": lost.Claim, "expected_claim_version": lost.Version}).WantStatus(t, http.StatusOK)
+
+		r = must("--json", "session", "start", "--role", "PA=implementer", "--rotate")
+		var second started
+		if err := json.Unmarshal([]byte(r.stdout), &second); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(r.stderr, "notice: "+third.Ticket.Key+": your claim was broken") || strings.Contains(r.stderr, "taken over") {
+			t.Fatalf("--rotate says %q; want %s's lost claim, and nothing of the claims it resumed", r.stderr, third.Ticket.Key)
+		}
 		if second.Session.ID == first.Session.ID || second.Ended != first.Session.ID || !slices.Equal(second.Rotation.Resumed, keys) ||
 			len(second.Rotation.NotResumed) != 0 {
 			t.Fatalf("--rotate: session %s, ended %q, resumed %v, not resumed %v; want a new session, %s ended, %v resumed",
