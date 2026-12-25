@@ -339,7 +339,7 @@ func TestHumanOnlyMoveNamesProposal(t *testing.T) {
 
 		// Without the propose scope: how an admin adds it, and no call.
 		p := refused(w.impl, w.tk, body{"expected_version": 1, "to": "wont-fix"})
-		for _, want := range []string{"needs the propose scope", "your connection", "Team, then impl-1, then its connections, propose"} {
+		for _, want := range []string{"needs the propose scope", "your connection", "Team, then impl-1, then its connections, propose", "works at once"} {
 			if !strings.Contains(p.Fix, want) {
 				t.Errorf("human_only for an agent without propose says nothing of %q: %q", want, p.Fix)
 			}
@@ -347,13 +347,13 @@ func TestHumanOnlyMoveNamesProposal(t *testing.T) {
 		if p.FixCall != nil {
 			t.Errorf("human_only for an agent without propose offers %+v", p.FixCall)
 		}
-		// A session started before an admin added propose: a new one has it.
+		// Once an admin adds propose, the same session is offered the call.
 		var cg api.ConnectionGetOut
 		w.lead.Call("connection.get", apitest.P{"id": w.impl.ConnectionID}, nil).WantStatus(t, http.StatusOK).JSON(t, &cg)
 		w.lead.Call("connection.update", apitest.P{"id": w.impl.ConnectionID}, body{"expected_version": cg.Connection.Version,
 			"scopes": append(cg.Connection.Scopes, "propose"), "confirm": []string{"propose"}}).WantStatus(t, http.StatusOK)
-		if p := refused(w.impl, w.tk, body{"expected_version": 1, "to": "wont-fix"}); !strings.Contains(p.Fix, "start a new one") || p.FixCall != nil {
-			t.Errorf("human_only for a session that predates its connection's propose: %q", p.Fix)
+		if p := refused(w.impl, w.tk, body{"expected_version": 1, "to": "wont-fix"}); strings.Contains(p.Fix, "propose scope") || p.FixCall == nil {
+			t.Errorf("human_only for a session whose connection gained propose: %q, %+v", p.Fix, p.FixCall)
 		}
 
 		// A move with a summary edit: the proposal carries the move alone,

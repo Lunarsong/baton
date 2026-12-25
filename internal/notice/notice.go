@@ -318,7 +318,7 @@ func waiting(ctx context.Context) bool { return ctx.Value(waitingKey{}) != nil }
 // something to tell.
 func gainedScopes(ctx context.Context, q store.Queryer, m *Marks, sessionID, connection string, started int64) ([]notice, error) {
 	rows, err := q.QueryContext(ctx, `SELECT seq, at, actor, payload FROM event
-		WHERE workspace_id = ? AND object_id = ? AND type = ? AND at >= ? ORDER BY seq`, store.InstanceStream, connection, evConnection, started)
+		WHERE workspace_id = ? AND object_id = ? AND type || '' = ? AND at >= ? ORDER BY seq`, store.InstanceStream, connection, evConnection, started)
 	if err != nil {
 		return nil, err
 	}
