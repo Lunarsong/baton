@@ -616,6 +616,13 @@ a.title:focus-visible::after {
   }
 }
 
+/* Under the empty page: what waits on someone else, and the viewer may give too. */
+.quietAlone {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
 /* On a phone an empty section's quiet line wraps under its words: the box keeps room over and under the two. */
 @media (max-width: 699px) {
   .empty:has(.quietInline) {

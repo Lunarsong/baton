@@ -579,4 +579,4 @@ fail ui_arc_approval_named src/lib/arcApproval.test.ts whom a project’s approv
 fail ui_arc_weigh_in_only src/lib/arcApproval.test.ts whom a project’s approval waits on (BAT-245) > asks only the view of one it is shared with to weigh in, unless it is theirs too
 fail ui_arc_share_may src/lib/arcApproval.test.ts whom a project’s approval waits on (BAT-245) > offers Share… the people who may approve projects and are not asked yet
 fail ui_needs_arc_asker src/lib/needs.test.ts forWords on a project’s plan or outcome (BAT-245) > says the viewer asked for it, or whose person they are, never the planner’s
-fail ui_needs_quiet_alone src/pages/NeedsLayout.test.tsx Dashboard, by kind > with nothing of the viewer’s, keeps the line of what waits on someone else; with none, says nothing waits (BAT-245)
+fail ui_needs_quiet_alone src/pages/NeedsLayout.test.tsx Dashboard, by kind > with nothing of the viewer’s, says so, and keeps the line of what waits on someone else (BAT-245)

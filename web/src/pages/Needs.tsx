@@ -294,9 +294,9 @@ export function NeedsPage() {
     if (name === 'review') return { state: reviewRead.state, again: reviewRead.again.review }
     return name === 'check' || name === 'fyi' ? { state: checkRead.state, again: checkRead.again[name] } : {}
   }
-  // What waits on someone else and the viewer may give too keeps its quiet line, alone on the page as beside rows (BAT-245).
-  const others = [...sections.values()].some((sec) => !!sec.others) && !quietAloneGuard.off()
-  const nothing = counts && counts.total === 0 && counts.fyi === 0 && counts.asked === 0 && counts.check === 0 && unread.size === 0 && !others
+  // What waits on someone else and the viewer may give too keeps its quiet line under the empty page's words, as beside rows (BAT-245).
+  const others = quietAloneGuard.off() ? [] : GROUPED.filter((name) => !!sections.get(name)?.others)
+  const nothing = counts && counts.total === 0 && counts.fyi === 0 && counts.asked === 0 && counts.check === 0 && unread.size === 0
 
   const head = (
     <div className={s.head}>
@@ -416,17 +416,26 @@ export function NeedsPage() {
       {/* Over the list, and over the empty page once the last row has gone. */}
       {nothing && <SentLineView line={inPlace.line} said={inPlace.said} />}
       {nothing ? (
-        <EmptyState title="Nothing waits on you." testid="needs-nothing">
-          <p>New work shows here as it arrives, and the count in the bar says when.</p>
-          <p>
-            {board && (
-              <>
-                <Link to={`/w/${board}/board`}>Open a board</Link> ·{' '}
-              </>
-            )}
-            <Link to="/workspaces">Your workspaces</Link>
-          </p>
-        </EmptyState>
+        <>
+          <EmptyState title="Nothing waits on you." testid="needs-nothing">
+            <p>New work shows here as it arrives, and the count in the bar says when.</p>
+            <p>
+              {board && (
+                <>
+                  <Link to={`/w/${board}/board`}>Open a board</Link> ·{' '}
+                </>
+              )}
+              <Link to="/workspaces">Your workspaces</Link>
+            </p>
+          </EmptyState>
+          {others.length > 0 && (
+            <div className={s.quietAlone} data-testid="needs-quiet-alone">
+              <InPlaceContext.Provider value={inPlace.ctx}>
+                <NeedsRowLines.Provider value={kindLines}>{others.map((name) => view(name, { quiet: true }))}</NeedsRowLines.Provider>
+              </InPlaceContext.Provider>
+            </div>
+          )}
+        </>
       ) : (
         <>
           {filtered ? (
