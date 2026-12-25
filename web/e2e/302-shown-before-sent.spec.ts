@@ -1,0 +1,148 @@
+// Playwright test 302 (BAT-265): Team's dialogs send nothing they have not
+// shown. The answer each waits for is held back, and Add is pressed by the
+// pointer, by Enter on it and by Enter in a field: nothing is sent, then or
+// once the answer comes. An agent that proves to be in the workspace chosen
+// is added to the next one only by a press made after that one is shown; a
+// read that fails is offered again, what was typed kept; and Cancel sends
+// nothing more, and says what was already made.
+import type { Locator, Page } from '@playwright/test'
+import { agentOn, connectionPath, want } from './support/api'
+import { expect, test } from './support/fixtures'
+import { openEnrol } from './support/team'
+
+/** Holds the requests that match, from now until release: held says one is waiting. */
+async function hold(page: Page, url: RegExp, method = 'GET') {
+  let release = () => {}
+  let seen = () => {}
+  const until = new Promise<void>((r) => (release = r))
+  const held = new Promise<void>((r) => (seen = r))
+  await page.route(url, async (route) => {
+    if (route.request().method() !== method) return route.fallback()
+    // A write reaches the server at once: only its answer waits.
+    const response = method === 'GET' ? undefined : await route.fetch()
+    seen()
+    await until
+    await (response ? route.fulfill({ response }) : route.fallback())
+  })
+  return { held, release }
+}
+
+/** Every write the page sends from now on, as its method and path. */
+function writes(page: Page): string[] {
+  const out: string[] = []
+  page.on('request', (r) => {
+    const path = new URL(r.url()).pathname
+    if (r.method() !== 'GET' && path.startsWith('/v1/')) out.push(`${r.method()} ${path}`)
+  })
+  return out
+}
+
+/** Presses a button that is not to be pressed, by the pointer and by Enter: it keeps the focus. */
+async function pressAnyway(button: Locator) {
+  await expect(button).toHaveAttribute('aria-disabled', 'true')
+  await button.click({ force: true })
+  await button.focus()
+  await button.press('Enter')
+  await expect(button).toBeFocused()
+}
+
+test('Add agents: an Add pressed before the agent is read sends nothing, and the workspace it is in gives way to one it is added to only when pressed again', async ({ leadPage: page, lead }) => {
+  for (const [key, name] of [['ATLAS', 'Atlas'], ['PB', 'Project B']]) want(await lead.web.call('POST', '/v1/workspaces', { key, name, admin: 'lead' }), 201, `workspace.create ${key}`)
+  const impl = await agentOn(lead.web, 'PA', 'impl-2', 'win-1', 'implementer')
+  await page.goto('/team?open=impl-2')
+  await expect(page.getByRole('button', { name: 'Add impl-2 to a workspace…' })).toBeVisible()
+  // Since the page was read, someone adds impl-2 to ATLAS, the first workspace the dialog offers.
+  want(await lead.web.call('POST', '/v1/workspaces/ATLAS/members', { handle: 'impl-2', access: 'agent', roles: ['implementer'] }), 201, 'member.add')
+  const atlas = await hold(page, /\/v1\/agents\?.*\bin=ATLAS\b/)
+  const basic = await hold(page, /\/v1\/agents\?.*\bin=BASIC\b/)
+  const sent = writes(page)
+  await page.getByRole('button', { name: 'Add impl-2 to a workspace…' }).click()
+  const dialog = page.getByTestId('add-agent')
+  const add = dialog.getByTestId('add-agent-add')
+  const note = dialog.getByTestId('foot-note')
+  await atlas.held
+  await expect(add).toHaveText('Add to Atlas')
+  await expect(note).toHaveText('Reading what impl-2 has now…')
+  await expect(add).toHaveAccessibleDescription('Reading what impl-2 has now…')
+  await pressAnyway(add)
+
+  atlas.release()
+  await basic.held
+  await expect(add).toHaveText('Add to Basic')
+  await expect(dialog.getByLabel('Workspace')).toHaveValue('BASIC')
+  await pressAnyway(add)
+  const waiting = (await add.boundingBox())!
+
+  basic.release()
+  await expect(note).toHaveText('impl-2 is in Atlas already, so Add now adds it to Basic.')
+  await expect(add).not.toHaveAttribute('aria-disabled')
+  await expect(add).toBeFocused()
+  const ready = (await add.boundingBox())!
+  expect([ready.width, ready.height]).toEqual([waiting.width, waiting.height])
+  await expect(dialog.getByLabel('Role in Basic', { exact: true })).toHaveValue('implementer')
+  expect(sent).toEqual([])
+
+  await add.click()
+  await expect(dialog).toBeHidden()
+  expect(sent).toEqual([`POST ${connectionPath('impl-2', impl.connectionId, '/workspaces')}`])
+  expect(want(await lead.web.call('GET', connectionPath('impl-2', impl.connectionId)), 200, 'connection.get').connection.workspaces.sort()).toEqual(['BASIC', 'PA'])
+})
+
+test('a read that fails is offered again in the dialog, and nothing is sent until it is read', async ({ leadPage: page, lead }) => {
+  want(await lead.web.call('POST', '/v1/workspaces', { key: 'ATLAS', name: 'Atlas', admin: 'lead' }), 201, 'workspace.create')
+  await agentOn(lead.web, 'PA', 'impl-2', 'win-1', 'implementer')
+  await agentOn(lead.web, 'PA', 'impl-3', 'win-2', 'implementer')
+  await page.goto('/team?ws=ATLAS')
+  let fails = true
+  await page.route(/\/v1\/connections\?.*\bagent=impl-3\b/, (route) => (fails ? route.abort('connectionreset') : route.fallback()))
+  const sent = writes(page)
+  await page.getByRole('button', { name: 'Add agent', exact: true }).click()
+  const dialog = page.getByTestId('add-agent')
+  await dialog.locator('[data-agent="impl-2"][role="option"]').click()
+  await dialog.locator('[data-agent="impl-3"][role="option"]').click()
+  await dialog.getByTestId('add-agent-next').click()
+  const add = dialog.getByTestId('add-agent-add')
+  const failed = dialog.getByRole('alert')
+  await expect(failed).toContainText('impl-3’s connections could not be read.')
+  await expect(add).toHaveAccessibleDescription('Nothing can be added until this is read: try again above.')
+  const role = dialog.locator('[data-agent="impl-2"]').getByLabel('Role in Atlas', { exact: true })
+  await role.fill('reviewer')
+  await role.press('Enter')
+  await pressAnyway(add)
+
+  fails = false
+  await failed.getByRole('button', { name: 'Try again' }).click()
+  await expect(dialog.locator('[data-testid="add-agent-join"][data-agent="impl-3"]')).toHaveAttribute('data-way', 'extend')
+  await expect(failed).toHaveCount(0)
+  await expect(role).toHaveValue('reviewer')
+  await expect(add).not.toHaveAttribute('aria-disabled')
+  expect(sent).toEqual([])
+  await add.click()
+  await expect(dialog).toBeHidden()
+  expect(sent).toHaveLength(2)
+  for (const [agent, does] of [['impl-2', 'reviewer'], ['impl-3', 'implementer']]) expect(want(await lead.web.call('GET', `/v1/workspaces/ATLAS/members/${agent}`), 200, 'member.get').member.roles).toEqual([does])
+})
+
+test('Enrol an agent: Cancel while the account is being made sends nothing more, and says the account that was made', async ({ leadPage: page, lead }) => {
+  await page.goto('/team?ws=PA')
+  const enrol = await openEnrol(page)
+  await enrol.getByLabel('Agent', { exact: true }).selectOption({ label: 'Another agent, not in PA yet…' })
+  await enrol.getByLabel("Agent's handle").fill('rev-9')
+  await enrol.getByLabel('Role').fill('reviewer')
+  await enrol.getByLabel('Host label').fill('box-r')
+  const sent = writes(page)
+  const account = await hold(page, /\/v1\/agents$/, 'POST')
+  await enrol.getByRole('button', { name: 'Add connection' }).click()
+  await account.held
+  await enrol.getByRole('button', { name: 'Cancel' }).click()
+  await expect(enrol.getByTestId('foot-note')).toHaveText('Stopping: one request is on its way, and nothing more is sent.')
+  account.release()
+  const left = enrol.getByTestId('add-connection-left')
+  await expect(left).toHaveText('rev-9 now has an account, with no connection: none was made. Its row on Team adds one.')
+  await expect(left).toBeFocused()
+  await enrol.getByRole('button', { name: 'Close', exact: true }).last().click()
+  await expect(enrol).toBeHidden()
+  expect(sent).toEqual(['POST /v1/agents'])
+  expect((await lead.web.call('GET', '/v1/agents/rev-9')).status).toBe(200)
+  expect((await lead.web.call('GET', '/v1/workspaces/PA/members/rev-9')).status).toBe(404)
+})
