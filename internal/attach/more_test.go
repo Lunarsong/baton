@@ -91,7 +91,7 @@ func TestAttachmentRefs(t *testing.T) {
 			return w.lead.Call("decision.raise", apitest.P{"ws": apitest.PA}, raiseWithPicture(w.key("d"), pa7, id))
 		}
 		p := raise("at_01JBAAAAAAAAAAAAAAAAAAAAAA").WantProblem(t, http.StatusUnprocessableEntity, problem.CodeInvalidReference)
-		if p.Field != "options[0].images[0]" && !strings.Contains(p.Detail, "options[0].images[0]") {
+		if p.Field != "options[0].images[0].image" || !strings.HasPrefix(p.Detail, "Picture 1 of option ") {
 			t.Errorf("%+v", p)
 		}
 		gone := w.uploaded(w.impl, pa7, "gone.png", pngBytes(t, 16, 16))

@@ -1,6 +1,7 @@
 package decision_test
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/url"
@@ -134,7 +135,12 @@ func TestDecisionPictureRefusals(t *testing.T) {
 		gone := w.InsertAttachment(t, pa7, "image/png", 640, 400, "impl-1")
 		w.RedactAttachmentRow(t, gone)
 
-		refused := func(id string, about []string, field string) {
+		withdrawn := w.InsertAttachment(t, pa7, "image/png", 640, 400, "impl-1")
+		w.withdrawRow(withdrawn)
+
+		// field keeps the option's index, which the forms read; detail says
+		// the option as its writer does, by key and label.
+		refused := func(id string, about []string, field, says string) {
 			t.Helper()
 			b := w.request("", "role:owner", nil, body{"about": about})
 			b["options"] = pictureOptions([]body{pic(png, "", "")}, []body{pic(id, "", "")})
@@ -146,10 +152,23 @@ func TestDecisionPictureRefusals(t *testing.T) {
 			if p.Code != "invalid_reference" || !found {
 				t.Errorf("%s: %s %s %+v", id, p.Code, p.Field, p.Violations)
 			}
+			if says = "Picture 1 of option B (Gift card first) names " + id + says; !strings.HasPrefix(p.Detail, says) || strings.Contains(p.Detail, "options[") {
+				t.Errorf("%s: the detail %q; want %q", id, p.Detail, says)
+			}
 		}
-		refused(elsewhere, []string{pa7}, "options[1].images[0].image")
-		refused(pdf, []string{pa7}, "options[1].images[0].image")
-		refused(gone, []string{pa7}, "options[1].images[0].image")
+		refused(elsewhere, []string{pa7}, "options[1].images[0].image", ", which is no attachment of PA.")
+		refused(pdf, []string{pa7}, "options[1].images[0].image", ", a application/pdf file: a picture is")
+		refused(gone, []string{pa7}, "options[1].images[0].image", ", which is redacted.")
+		refused(withdrawn, []string{pa7}, "options[1].images[0].image", ", which is withdrawn.")
+		// An option whose look names no look, its label long.
+		look := w.request("", "role:owner", nil, body{"about": []string{pa7}})
+		opts := options()
+		opts[1].(body)["look"], opts[1].(body)["label"] = body{"n": 2}, "Gift card first, then the code, as the terms page has it"
+		look["options"] = opts
+		if p := problemOf(t, w.tryRaise(w.impl, look).WantStatus(t, 422)); p.Field != "options[1].look.n" ||
+			p.Detail != "The look of option B (Gift card first, then the code, as the…) names look 2, and the decision has 0." {
+			t.Errorf("a look of none: %s %q; want options[1].look.n, and option B by its label cut to 40 characters", p.Field, p.Detail)
+		}
 		// A decision about no ticket, with another workspace's picture.
 		b := w.request("", "role:owner", nil, nil)
 		b["options"] = pictureOptions([]body{pic(elsewhere, "", "")}, nil)
@@ -163,6 +182,15 @@ func TestDecisionPictureRefusals(t *testing.T) {
 			t.Errorf("%d decisions after refusals", n)
 		}
 	})
+}
+
+// withdrawRow marks attachment id withdrawn, as attachment.withdraw does.
+func (w *world) withdrawRow(id string) {
+	w.t.Helper()
+	if _, err := w.Store().W.ExecContext(context.Background(), "UPDATE attachment SET withdrawn_seq = 1, withdrawn_at = ?, withdrawn_by = 'system' WHERE id = ?",
+		w.Clock.NowMs(), id); err != nil {
+		w.t.Fatal(err)
+	}
 }
 
 // TestDecisionPicturesAboutFull: a picture's ticket never takes about past

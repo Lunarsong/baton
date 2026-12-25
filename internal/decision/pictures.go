@@ -194,9 +194,27 @@ const (
 var rasterTypes = map[string]bool{"image/png": true, "image/jpeg": true, "image/gif": true, "image/webp": true}
 
 // pictureRef is one picture: its place in the decision (as attachment_ref
-// records it), the field a refusal names, and its attachment's id.
+// records it), the field a refusal names, how the refusal's detail says it,
+// and its attachment's id.
 type pictureRef struct {
-	place, field, id string
+	place, field, name, id string
+}
+
+// optionLabelMax is the most characters of an option's label a refusal
+// says.
+const optionLabelMax = 40
+
+// optionName is how a refusal says option o: "option B (Guest page)", by
+// the key and label its writer gave it, never by its index.
+func optionName(o api.DecisionOption) string {
+	label := strings.Join(strings.Fields(o.Label), " ")
+	if short, cut := core.CutRunes(label, optionLabelMax-1); cut && len([]rune(label)) > optionLabelMax {
+		label = strings.TrimSpace(short) + "…"
+	}
+	if label == "" {
+		return "option " + o.Key
+	}
+	return fmt.Sprintf("option %s (%s)", o.Key, label)
 }
 
 // attachmentID is the id an attachment:at_… reference names.
@@ -209,13 +227,14 @@ func decisionPictures(opts []api.DecisionOption, looks []api.DecisionLook) []pic
 	for i, o := range opts {
 		for j, im := range o.Images {
 			place := fmt.Sprintf("options[%d].images[%d]", i, j)
-			out = append(out, pictureRef{place: place, field: place + ".image", id: attachmentID(im.Image)})
+			out = append(out, pictureRef{place: place, field: place + ".image", name: fmt.Sprintf("Picture %d of %s", j+1, optionName(o)), id: attachmentID(im.Image)})
 		}
 	}
 	for i, l := range looks {
 		if l.Image != "" {
 			place := fmt.Sprintf("looks[%d]", i)
-			out = append(out, pictureRef{place: place, field: "fields." + place + ".image", id: attachmentID(l.Image)})
+			field := "fields." + place + ".image"
+			out = append(out, pictureRef{place: place, field: field, name: field, id: attachmentID(l.Image)})
 		}
 	}
 	return out
@@ -226,7 +245,7 @@ func answerPictures(images []api.DecisionImage, field string) []pictureRef {
 	var out []pictureRef
 	for i, im := range images {
 		place := fmt.Sprintf("images[%d]", i)
-		out = append(out, pictureRef{place: place, field: field + place + ".image", id: attachmentID(im.Image)})
+		out = append(out, pictureRef{place: place, field: field + place + ".image", name: field + place + ".image", id: attachmentID(im.Image)})
 	}
 	return out
 }
@@ -237,7 +256,8 @@ func evidenceAttachments(refs []api.EvidenceRef, field string) []pictureRef {
 	for i, r := range refs {
 		if r.Attachment != "" {
 			place := fmt.Sprintf("evidence[%d]", i)
-			out = append(out, pictureRef{place: place, field: fmt.Sprintf("%s[%d].attachment", field, i), id: r.Attachment})
+			at := fmt.Sprintf("%s[%d].attachment", field, i)
+			out = append(out, pictureRef{place: place, field: at, name: at, id: r.Attachment})
 		}
 	}
 	return out
@@ -265,9 +285,10 @@ type refsCheck struct {
 	probs   []*problem.Problem
 }
 
-// resolve resolves refs at one place. A picture also has to be a raster
-// image on one of the decision's tickets.
-func (rc *refsCheck) resolve(place, field string, ids []string, picture bool) error {
+// resolve resolves refs at one place, which a refusal names by field and
+// its detail says as name. A picture also has to be a raster image on one
+// of the decision's tickets.
+func (rc *refsCheck) resolve(place, field, name string, ids []string, picture bool) error {
 	r := core.AttachmentResolver()
 	if r == nil {
 		return errNoResolver
@@ -279,7 +300,7 @@ func (rc *refsCheck) resolve(place, field string, ids []string, picture bool) er
 	// A decision's picture of the workspace has its ticket in about by now
 	// (linkPictures), so one with no ticket is unknown: the resolver says so.
 	if picture && len(ids) > 0 && !rc.about && !guardPictureTicket.Off() && (rc.object != refObjectDecision || guardPicturesLink.Off()) {
-		p := problem.InvalidReference(fmt.Sprintf("%s names a picture, and the decision blocks and is about no ticket for it to live on.", field),
+		p := problem.InvalidReference(fmt.Sprintf("%s has no ticket to live on: the decision blocks and is about none.", name),
 			"Name the ticket the pictures are attached to in fields.about, or attach them to a ticket the decision blocks.")
 		p.Field = field
 		rc.probs = append(rc.probs, p)
@@ -288,7 +309,7 @@ func (rc *refsCheck) resolve(place, field string, ids []string, picture bool) er
 	if guardPictureRef.Off() && picture {
 		return nil
 	}
-	infos, err := r.Resolve(rc.c, core.RefPlace{Object: rc.object, ID: rc.id, Place: place}, refs)
+	infos, err := r.Resolve(rc.c, core.RefPlace{Object: rc.object, ID: rc.id, Place: place, Name: name}, refs)
 	if p := problem.As(err); p != nil {
 		if p.Field == "" || picture {
 			p.Field = field
@@ -303,29 +324,29 @@ func (rc *refsCheck) resolve(place, field string, ids []string, picture bool) er
 		return nil
 	}
 	for _, info := range infos {
-		rc.checkPicture(field, info)
+		rc.checkPicture(field, name, info)
 	}
 	return nil
 }
 
 // checkPicture refuses a resolved attachment that is no picture, or that
 // lives on a ticket the decision neither blocks nor is about.
-func (rc *refsCheck) checkPicture(field string, info api.AttachmentInfo) {
+func (rc *refsCheck) checkPicture(field, name string, info api.AttachmentInfo) {
 	switch {
 	case !rasterTypes[info.MediaType] && !guardPictureRef.Off():
-		p := problem.InvalidReference(fmt.Sprintf("%s names %s, a %s file: a picture is a PNG, JPEG, GIF or WebP.", field, info.ID, mediaName(info.MediaType)),
+		p := problem.InvalidReference(fmt.Sprintf("%s names %s, a %s file: a picture is a PNG, JPEG, GIF or WebP.", name, info.ID, mediaName(info.MediaType)),
 			"Attach the picture as a PNG, JPEG, GIF or WebP, and name that attachment.")
 		p.Field = field
 		rc.probs = append(rc.probs, p)
 	case !rc.tickets[info.Ticket] && !guardPictureTicket.Off() && rc.object == refObjectDecision && !guardPicturesLink.Off():
 		// Its ticket joins about but when about is full (linkPictures).
 		p := problem.InvalidReference(fmt.Sprintf("%s names %s, which is on %s: the decision neither blocks nor is about %s, and it is about %d tickets already, the most.",
-			field, info.ID, info.Ticket, info.Ticket, aboutMax),
+			name, info.ID, info.Ticket, info.Ticket, aboutMax),
 			fmt.Sprintf("Attach it to %s, or name fewer tickets in fields.about.", rc.anyTicket()))
 		p.Field = field
 		rc.probs = append(rc.probs, p)
 	case !rc.tickets[info.Ticket] && !guardPictureTicket.Off():
-		p := problem.InvalidReference(fmt.Sprintf("%s names %s, which is on %s: the decision neither blocks nor is about %s.", field, info.ID, info.Ticket, info.Ticket),
+		p := problem.InvalidReference(fmt.Sprintf("%s names %s, which is on %s: the decision neither blocks nor is about %s.", name, info.ID, info.Ticket, info.Ticket),
 			fmt.Sprintf("Attach it to %s, or add %s to fields.about.", rc.anyTicket(), info.Ticket))
 		p.Field = field
 		rc.probs = append(rc.probs, p)
@@ -431,15 +452,15 @@ func resolveDecision(c *core.Cmd, d *row, before storedRefs, contextChanged, ans
 	rc := &refsCheck{c: c, object: refObjectDecision, id: d.ID, tickets: tickets, about: len(tickets) > 0}
 	now := map[string]bool{}
 	var kept []string
-	keptField := map[string]string{}
+	keptAt := map[string]pictureRef{}
 	for _, p := range decisionPictures(d.Options, d.Looks) {
 		now[p.place] = true
 		if before.pictures[p.place] == p.id {
 			kept = append(kept, p.id)
-			keptField[p.id] = p.field
+			keptAt[p.id] = p
 			continue
 		}
-		if err := rc.resolve(p.place, p.field, []string{p.id}, true); err != nil {
+		if err := rc.resolve(p.place, p.field, p.name, []string{p.id}, true); err != nil {
 			return err
 		}
 	}
@@ -450,18 +471,18 @@ func resolveDecision(c *core.Cmd, d *row, before storedRefs, contextChanged, ans
 		}
 		for _, info := range infos {
 			if !rc.tickets[info.Ticket] && !guardPictureTicket.Off() {
-				field := keptField[info.ID]
+				at := keptAt[info.ID]
 				p := problem.InvalidReference(fmt.Sprintf("%s names %s, which is on %s: the amended decision no longer blocks or is about %s.",
-					field, info.ID, info.Ticket, info.Ticket),
+					at.name, info.ID, info.Ticket, info.Ticket),
 					fmt.Sprintf("Keep %s in fields.blocks or fields.about, or remove the picture.", info.Ticket))
-				p.Field = field
+				p.Field = at.field
 				rc.probs = append(rc.probs, p)
 			}
 		}
 	}
 	for place := range before.pictures {
 		if !now[place] {
-			if err := rc.resolve(place, place, nil, false); err != nil {
+			if err := rc.resolve(place, place, place, nil, false); err != nil {
 				return err
 			}
 		}
@@ -472,7 +493,7 @@ func resolveDecision(c *core.Cmd, d *row, before storedRefs, contextChanged, ans
 			p := problem.Validation("fields.context", fmt.Sprintf("The context holds %d pictures; at most %d.", len(ids), api.DecisionContextImagesMax))
 			rc.probs = append(rc.probs, p)
 		} else if len(ids) > 0 || before.context {
-			if err := rc.resolve("context", "fields.context", ids, false); err != nil {
+			if err := rc.resolve("context", "fields.context", "fields.context", ids, false); err != nil {
 				return err
 			}
 		}
@@ -483,13 +504,13 @@ func resolveDecision(c *core.Cmd, d *row, before storedRefs, contextChanged, ans
 		if before.evidence[p.place] == p.id {
 			continue
 		}
-		if err := rc.resolve(p.place, p.field, []string{p.id}, false); err != nil {
+		if err := rc.resolve(p.place, p.field, p.name, []string{p.id}, false); err != nil {
 			return err
 		}
 	}
 	for place := range before.evidence {
 		if !evNow[place] {
-			if err := rc.resolve(place, place, nil, false); err != nil {
+			if err := rc.resolve(place, place, place, nil, false); err != nil {
 				return err
 			}
 		}
@@ -520,12 +541,12 @@ func resolveAnswer(c *core.Cmd, d *row, answerID string, images []api.DecisionIm
 	}
 	rc := &refsCheck{c: c, object: refObjectAnswer, id: answerID, tickets: tickets, about: len(tickets) > 0}
 	for _, p := range answerPictures(images, field) {
-		if err := rc.resolve(p.place, p.field, []string{p.id}, true); err != nil {
+		if err := rc.resolve(p.place, p.field, p.name, []string{p.id}, true); err != nil {
 			return err
 		}
 	}
 	for _, p := range evidenceAttachments(evidence, field+"evidence") {
-		if err := rc.resolve(p.place, p.field, []string{p.id}, false); err != nil {
+		if err := rc.resolve(p.place, p.field, p.name, []string{p.id}, false); err != nil {
 			return err
 		}
 	}

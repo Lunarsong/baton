@@ -72,6 +72,10 @@ type RefPlace struct {
 	// Place is body, options[1].images[2], looks[0], images[0] or
 	// evidence[3].
 	Place string
+	// Name is how a refusal's detail says the place, where its writer
+	// knows it by another name than Place, as "Picture 1 of option B
+	// (Guest page)"; Place when empty.
+	Name string
 }
 
 // AttachmentRefs resolves references to attachments in the command that

@@ -1,6 +1,7 @@
 package attach
 
 import (
+	"cmp"
 	"fmt"
 	"strings"
 
@@ -91,7 +92,7 @@ func (resolver) Resolve(c *core.Cmd, place core.RefPlace, refs []string) ([]api.
 				what = info.State
 				fix = "Name another attachment; this one's bytes are gone."
 			}
-			p := problem.InvalidReference(fmt.Sprintf("%s names %s, which is %s.", place.Place, id, what), fix)
+			p := problem.InvalidReference(fmt.Sprintf("%s names %s, which is %s.", cmp.Or(place.Name, place.Place), id, what), fix)
 			p.Field = place.Place
 			return nil, p
 		}
