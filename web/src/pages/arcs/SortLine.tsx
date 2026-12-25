@@ -95,7 +95,7 @@ export function SortLine({ ws, arc, children, groups, none, now, alone, classNam
   const line = sortLine({ ...at, children: children.map((c) => ({ key: c.key, onStep: !!c.fromItem && on.has(c.fromItem), changedAt: c.changedAt })), planner, now })
   if (!line.said && !line.offer) return null
   const box = (
-    <div className={s.box} data-testid="arc-sort">
+    <div className={alone ? `${s.box} ${s.alone}` : s.box} data-testid="arc-sort">
       <div role="status" className={s.said}>
         {line.said && (
           <p ref={said} tabIndex={-1} data-testid="arc-sort-said">

@@ -149,7 +149,7 @@ function saidOf(ask: SortAsk, children: readonly { key: string; onStep: boolean;
   const a = ask.answer
   if (!a) {
     const what = n === 0 ? 'the tickets that are on no step' : n === 1 ? asked[0]!.key : `${n} tickets`
-    return { lead: `${ask.to} was asked to put ${what} on ${n === 1 ? 'a step' : 'steps'}`, rest: ` ${agoWords(ask.at, now)}.${n > 1 && on.length ? ` ${on.length} ${on.length === 1 ? 'is on one' : 'are on steps'} so far.` : ''}` }
+    return { lead: `${ask.to} was asked to put ${what} on ${n === 1 ? 'a step' : 'steps'}`, rest: `, ${agoWords(ask.at, now)}.${n > 1 && on.length ? ` ${on.length} ${on.length === 1 ? 'is on one' : 'are on steps'} so far.` : ''}` }
   }
   const ago = agoWords(a.at, now)
   const whole = a.words === undefined ? undefined : plainText(a.words).trim()

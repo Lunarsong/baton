@@ -71,12 +71,12 @@ describe('the line over the tickets on no step', () => {
 
   it('says it is asked, since when and how far it is, with no button', () => {
     const at = (off: string[]) => line({ children: kids(off), none: off, ask: ask() })
-    expect(words(at(keys(8)).said)).toBe('plan-1 was asked to put 8 tickets on steps 10 minutes ago.')
-    expect(words(at(['PA-7', 'PA-9']).said)).toBe('plan-1 was asked to put 8 tickets on steps 10 minutes ago. 6 are on steps so far.')
+    expect(words(at(keys(8)).said)).toBe('plan-1 was asked to put 8 tickets on steps, 10 minutes ago.')
+    expect(words(at(['PA-7', 'PA-9']).said)).toBe('plan-1 was asked to put 8 tickets on steps, 10 minutes ago. 6 are on steps so far.')
     expect(at(keys(8)).offer).toBeUndefined()
     // Every one moved, the answer still to come: the line stands.
-    expect(words(at([]).said)).toBe('plan-1 was asked to put 8 tickets on steps 10 minutes ago. 8 are on steps so far.')
-    expect(words(line({ children: kids(['PA-5'], ['PA-5']), none: ['PA-5'], ask: ask({ tickets: ['PA-5'] }) }).said)).toBe('plan-1 was asked to put PA-5 on a step 10 minutes ago.')
+    expect(words(at([]).said)).toBe('plan-1 was asked to put 8 tickets on steps, 10 minutes ago. 8 are on steps so far.')
+    expect(words(line({ children: kids(['PA-5'], ['PA-5']), none: ['PA-5'], ask: ask({ tickets: ['PA-5'] }) }).said)).toBe('plan-1 was asked to put PA-5 on a step, 10 minutes ago.')
   })
 
   it('says what the agent did, counted from where the tickets are, and its own words (ui_sort_count)', () => {

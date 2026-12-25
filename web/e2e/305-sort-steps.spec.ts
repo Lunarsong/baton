@@ -136,7 +136,7 @@ test('one press asks the planner, who sorts the tickets from the ask alone, and 
     // Two people press at once: plan-1 is asked once, both pages say so, and neither is refused.
     await Promise.all([button(page).click(), button(other).click()])
     for (const p of [page, other]) {
-      await expect(p.getByTestId('arc-sort-said')).toHaveText('plan-1 was asked to put 8 tickets on steps just now.')
+      await expect(p.getByTestId('arc-sort-said')).toHaveText('plan-1 was asked to put 8 tickets on steps, just now.')
       await expect(line(p).getByRole('button')).toHaveCount(0)
       await expect(line(p).getByRole('alert')).toHaveCount(0)
     }
