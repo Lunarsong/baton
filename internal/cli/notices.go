@@ -70,10 +70,18 @@ func (b *noticeBox) printed(body []byte) {
 	if b == nil || guardNoticesOnce.Off() {
 		return
 	}
+	in := noticesIn(body)
+	b.drop(func(n string) bool { return slices.Contains(in, n) })
+}
+
+// drop takes out the notices that not says the command need not say.
+func (b *noticeBox) drop(not func(n string) bool) {
+	if b == nil {
+		return
+	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	in := noticesIn(body)
-	b.due = slices.DeleteFunc(b.due, func(n string) bool { return slices.Contains(in, n) })
+	b.due = slices.DeleteFunc(b.due, not)
 }
 
 // take empties the box.
