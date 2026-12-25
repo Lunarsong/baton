@@ -8,6 +8,7 @@ import (
 	"baton/internal/api"
 	"baton/internal/core"
 	"baton/internal/store"
+	"baton/internal/workflow"
 )
 
 // LoadByKey is loadByKey, the loader the ticket operations share, for a
@@ -92,4 +93,25 @@ func ArcRollup(ctx context.Context, q, cq store.Queryer, ws, now int64, a *core.
 // the statements.
 func ListThrough(ctx context.Context, c *core.ReadCmd, in *api.TicketListIn, q store.Queryer) (*api.TicketListOut, error) {
 	return listThrough(ctx, c, in, func(ctx context.Context, fn func(context.Context, store.Queryer) error) error { return fn(ctx, q) })
+}
+
+// WholeTree is the statement that reads a workspace's whole arc tree, as
+// q sees it.
+func WholeTree(ctx context.Context, q store.Queryer, ws int64) error {
+	_, err := ReadArcTree(ctx, q, ws, workflow.ArcTypeDefault)
+	return err
+}
+
+// ArcsAbove is the keys of the tickets a list page reads for rows with
+// these parents, by id.
+func ArcsAbove(ctx context.Context, q store.Queryer, ws int64, wsKey string, parents ...string) (map[string]bool, error) {
+	t, err := readArcsAbove(ctx, q, ws, wsKey, workflow.ArcTypeDefault, parents)
+	if err != nil {
+		return nil, err
+	}
+	keys := map[string]bool{}
+	for k := range t.byKey {
+		keys[k] = true
+	}
+	return keys, nil
 }

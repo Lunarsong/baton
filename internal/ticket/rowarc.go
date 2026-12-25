@@ -40,14 +40,28 @@ type rowArc struct {
 }
 
 // rowArcs reads where each ticket of list stands, by its id, in at most
-// two reads however many the tickets: the arcs above them, from tree when
-// the caller has read it, and the plans of the arcs whose steps they were
-// made from. A step's place counts the plan's open and done steps from 1,
-// as the project page numbers them; a step the plan has dropped has none,
-// nor has one of another arc's plan, as a ticket moved under another arc
-// keeps it.
-func rowArcs(ctx context.Context, q store.Queryer, ws int64, arcType string, tree *ArcTree, list []*row) (map[string]rowArc, error) {
+// two reads however many the tickets: the tickets above them, from tree
+// when the caller has read it and else those alone, and the plans of the
+// arcs whose steps they were made from. A step's place counts the plan's
+// open and done steps from 1, as the project page numbers them; a step the
+// plan has dropped has none, nor has one of another arc's plan, as a
+// ticket moved under another arc keeps it.
+func rowArcs(ctx context.Context, q store.Queryer, sp *space, ws int64, tree *ArcTree, list []*row) (map[string]rowArc, error) {
 	out := map[string]rowArc{}
+	if tree == nil {
+		var parents []string
+		seen := map[string]bool{"": true}
+		for _, r := range list {
+			if !seen[r.ParentID] {
+				seen[r.ParentID] = true
+				parents = append(parents, r.ParentID)
+			}
+		}
+		var err error
+		if tree, err = readArcsAbove(ctx, q, ws, sp.Key, sp.Config.ArcType(), parents); err != nil {
+			return nil, err
+		}
+	}
 	var arcs []string
 	named := map[string]bool{}
 	for _, r := range list {
@@ -55,15 +69,7 @@ func rowArcs(ctx context.Context, q store.Queryer, ws int64, arcType string, tre
 		if id, _ := r.Fields[FieldFromItem].(string); itemIDPattern.MatchString(id) {
 			at.item = id
 		}
-		if r.ParentID != "" {
-			if tree == nil {
-				var err error
-				if tree, err = ReadArcTree(ctx, q, ws, arcType); err != nil {
-					return nil, err
-				}
-			}
-			at.arc = tree.Above(r.ParentID)
-		}
+		at.arc = tree.Above(r.ParentID)
 		if at == (rowArc{}) {
 			continue
 		}

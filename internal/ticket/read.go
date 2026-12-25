@@ -662,7 +662,7 @@ func listThrough(ctx context.Context, c *core.ReadCmd, in *api.TicketListIn,
 		if err != nil {
 			return err
 		}
-		arcs, err := rowArcs(ctx, q, c.WS, sp.Config.ArcType(), tree, list)
+		arcs, err := rowArcs(ctx, q, sp, c.WS, tree, list)
 		if err != nil {
 			return err
 		}

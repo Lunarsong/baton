@@ -3,8 +3,10 @@ package ticket_test
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
@@ -160,8 +162,81 @@ func TestListArcStatements(t *testing.T) {
 		_, one := read(api.TicketListIn{Arc: "none", Limit: 1})
 		_, all := read(api.TicketListIn{Arc: "none", Limit: 50})
 		_, arc := read(api.TicketListIn{Arc: first, Limit: 50})
-		if one != all || all > b || arc > b {
-			t.Errorf("arc=none takes %d statements for a page of 1 and %d for all; an arc's tickets %d; want the same two, and none over the %d of the whole list", one, all, arc, b)
+		// The filter's tree reads the workspace's key first.
+		if one != all || all > b+1 || arc > b+1 {
+			t.Errorf("arc=none takes %d statements for a page of 1 and %d for all; an arc's tickets %d; want the same two, and at most one over the %d of the whole list", one, all, arc, b)
+		}
+	})
+}
+
+// saidReads keeps the text of the statements a read makes.
+type saidReads struct {
+	store.Queryer
+	said *[]string
+}
+
+func (r saidReads) QueryContext(ctx context.Context, q string, args ...any) (*sql.Rows, error) {
+	*r.said = append(*r.said, q)
+	return r.Queryer.QueryContext(ctx, q, args...)
+}
+
+// TestListReadsArcsAbove (BAT-186): a page of ticket.list reads the
+// tickets above its rows up to their nearest arcs, and nothing beside or
+// above those: not the workspace's arc tree, which reads every ticket it
+// has and which only arc= needs. Parent links that cycle end the read.
+func TestListReadsArcsAbove(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		top := w.create(w.lead, apitest.PA, body{"type": "arc", "title": "Checkout"})
+		arc := w.create(w.lead, apitest.PA, body{"type": "arc", "title": "Gift cards", "parent": top})
+		mid := w.child(arc, "Gift card totals")
+		low := w.child(mid, "Round the total")
+		w.child(low, "Round the tax")
+		other := w.create(w.lead, apitest.PA, body{"type": "arc", "title": "Search"})
+		w.child(other, "Index the titles")
+		loose := w.create(w.lead, apitest.PA, body{"title": "Flaky tests"})
+		part := w.child(loose, "Flaky test of the cart")
+
+		ctx, ws := core.WithClock(context.Background(), w.Clock), w.WS(apitest.PA)
+		above := func(parents ...string) []string {
+			t.Helper()
+			ids := make([]string, len(parents))
+			for i, k := range parents {
+				ids[i] = w.id(k)
+			}
+			keys, err := ticket.ArcsAbove(ctx, w.Store().R, ws, apitest.PA, ids...)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return slices.Sorted(maps.Keys(keys))
+		}
+		if got := above(low, mid, loose); !slices.Equal(got, sorted(low, mid, arc, loose)) {
+			t.Errorf("for rows under %s, %s and %s a page reads %v; want them and %s alone", low, mid, loose, got, arc)
+		}
+
+		var said []string
+		q := saidReads{w.Store().R, &said}
+		if err := ticket.WholeTree(ctx, q, ws); err != nil || len(said) != 1 {
+			t.Fatalf("the whole tree's statement: %v, %v", said, err)
+		}
+		whole := said[0]
+		lead := &core.Actor{ID: w.ActorID(apitest.LeadHandle), Handle: apitest.LeadHandle, Kind: core.KindHuman, Cred: core.CredWebSession}
+		for _, in := range []api.TicketListIn{{Limit: 50}, {Limit: 50, ChangedSinceSeq: 1}, {Limit: 50, Arc: "none"}} {
+			said = nil
+			out, err := ticket.ListThrough(ctx, &core.ReadCmd{Actor: lead, WS: ws, WSKey: apitest.PA, Now: w.Clock.NowMs()}, &in, q)
+			if err != nil || len(out.Tickets) == 0 {
+				t.Fatalf("%+v: %d rows, %v", in, len(out.Tickets), err)
+			}
+			if got, want := slices.Contains(said, whole), in.Arc != ""; got != want {
+				t.Errorf("arc=%q, changed_since_seq=%d: the page reads the whole arc tree: %v; want %v", in.Arc, in.ChangedSinceSeq, got, want)
+			}
+		}
+
+		if _, err := w.Store().W.ExecContext(ctx, "UPDATE ticket SET parent_id = ? WHERE id = ?", w.id(part), w.id(loose)); err != nil {
+			t.Fatal(err)
+		}
+		if got := above(loose); !slices.Equal(got, sorted(loose, part)) {
+			t.Errorf("above a cycle: %v; want %s and %s, once", got, loose, part)
 		}
 	})
 }

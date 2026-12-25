@@ -271,25 +271,45 @@ func ReadArcTree(ctx context.Context, q store.Queryer, ws int64, arcType string)
 	if err := q.QueryRowContext(ctx, "SELECT key FROM workspace WHERE id = ?", ws).Scan(&t.wsKey); err != nil {
 		return nil, err
 	}
-	rows, err := q.QueryContext(ctx, `SELECT id, number, type, state, parent_id FROM ticket WHERE workspace_id = ? AND (type = ?
+	return t, t.read(ctx, q, `SELECT id, number, type, state, parent_id FROM ticket WHERE workspace_id = ? AND (type = ?
 		OR id IN (SELECT parent_id FROM ticket WHERE workspace_id = ? AND parent_id IS NOT NULL))`, ws, arcType, ws)
+}
+
+// readArcsAbove reads the part of ws's ArcTree that Above needs for
+// tickets with these parents, by id: the parents and the tickets above
+// each, up to its nearest arc. It reads those rows alone, in one
+// statement however many the parents and however high the walk; UNION
+// takes a ticket once, so a damaged link that cycles ends the read.
+func readArcsAbove(ctx context.Context, q store.Queryer, ws int64, wsKey, arcType string, parents []string) (*ArcTree, error) {
+	t := &ArcTree{wsKey: wsKey, arcType: arcType, byID: map[string]arcNode{}, byKey: map[string]string{}}
+	if len(parents) == 0 {
+		return t, nil
+	}
+	return t, t.read(ctx, q, `WITH RECURSIVE up (id, number, type, state, parent_id) AS (
+			SELECT id, number, type, state, parent_id FROM ticket WHERE workspace_id = ? AND id IN (`+placeholders(len(parents))+`)
+			UNION SELECT t.id, t.number, t.type, t.state, t.parent_id FROM up JOIN ticket t ON t.workspace_id = ? AND t.id = up.parent_id WHERE up.type <> ?)
+		SELECT id, number, type, state, parent_id FROM up`, append(append([]any{ws}, toAny(parents)...), ws, arcType)...)
+}
+
+// read adds query's tickets to the tree: id, number, type, state and
+// parent_id.
+func (t *ArcTree) read(ctx context.Context, q store.Queryer, query string, args ...any) error {
+	rows, err := q.QueryContext(ctx, query, args...)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var id string
-		var number int64
 		var n arcNode
 		var parent sql.NullString
-		if err := rows.Scan(&id, &number, &n.typ, &n.state, &parent); err != nil {
-			return nil, err
+		if err := rows.Scan(&id, &n.number, &n.typ, &n.state, &parent); err != nil {
+			return err
 		}
-		n.key, n.parent, n.number = t.wsKey+"-"+strconv.FormatInt(number, 10), parent.String, number
-		t.byID[id] = n
-		t.byKey[n.key] = id
+		n.key, n.parent = t.wsKey+"-"+strconv.FormatInt(n.number, 10), parent.String
+		t.byID[id], t.byKey[n.key] = n, id
 	}
-	return t, rows.Err()
+	return rows.Err()
 }
 
 // Above is NearestArc of a ticket whose parent is the ticket with id
