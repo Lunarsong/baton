@@ -125,8 +125,9 @@ func (w *world) id(key string) string {
 }
 
 // TestListArcStatements (BAT-186): a page of 50 rows under 13 arcs, some
-// made from their steps, takes as many statements as one of 5 under two,
-// and so do the pages of arc=none and of an arc's tickets.
+// made from their steps, takes as many statements as one of 5 under two.
+// The pages of arc=none take the same however long, and those of an arc's
+// tickets as many, at most one over: the filter reads the workspace's key.
 func TestListArcStatements(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := newWorld(t, engine)
