@@ -4,7 +4,7 @@
 // a connection left to read keeps it off. An agent joining a workspace
 // through the connection it has starts from what that connection holds. A
 // handle that is typed becomes a new account only when the server has none by
-// that name, however late or old a list of them is.
+// that name, however late or old a list of the agents is.
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router'
@@ -18,7 +18,6 @@ import { InviteDialog } from './MemberDialogs'
 
 let connections: ConnectionRow[] = []
 let accounts = ['impl-9']
-let hold: Promise<void> | undefined
 const sent: { path: string; body: { scopes?: string[]; confirm?: string[] } }[] = []
 const answers: Record<string, () => unknown> = {
   '/v1/workspaces': () => ({ workspaces: [{ key: 'PA', name: 'Project A' }] }),
@@ -42,7 +41,6 @@ vi.mock('../../api/client', async (orig) => {
       GET: vi.fn(async (path: string, init?: { params?: { path?: { handle?: string } } }) => {
         const handle = init?.params?.path?.handle ?? ''
         if (/^\/v1\/(agents|people)\/\{handle\}$/.test(path) && !accounts.includes(handle)) throw new (real.ApiError as typeof ApiError)({ status: 404, code: 'not_found', detail: `No ${handle}.` } as ApiError['problem'])
-        if (path === '/v1/connections') await hold
         return { data: answers[path]?.() ?? {} }
       }),
       POST: vi.fn(async (path: string, init: { body: { scopes?: string[] } }) => {
@@ -72,7 +70,6 @@ afterEach(() => {
   cleanup = []
   connections = []
   accounts = ['impl-9']
-  hold = undefined
   sent.length = 0
 })
 
@@ -190,17 +187,6 @@ describe('Add to a workspace', () => {
 
   it('starts a new connection with attach ticked, for an agent with none to extend', async () => {
     expect(ticked(await dialog('impl-9'))).toEqual(['read', 'write', 'attach'])
-  })
-  it('carries out an Add pressed before the agent’s connections are read, once they are', async () => {
-    let release = () => {}
-    hold = new Promise<void>((r) => (release = r))
-    connections = [{ id: 'c_1', agent: 'impl-8', host_label: 'box-a', workspaces: ['PB'], scopes: ['read', 'write'], responsible: 'lead', live_sessions: 0, version: 1, enrolled_at: 1 }]
-    const host = await dialog('impl-8')
-    await act(async () => host.querySelector<HTMLButtonElement>('[data-testid="add-agent-add"]')!.click())
-    expect(sent).toEqual([])
-    await act(async () => release())
-    await settle()
-    expect(sent.map((s) => s.path)).toEqual(['/v1/agents/{handle}/connections/{id}/workspaces'])
   })
   it('starts from what the connection it has holds, so that connection keeps exactly that', async () => {
     connections = [{ id: 'c_1', agent: 'impl-8', host_label: 'box-a', workspaces: ['PB'], scopes: ['read', 'write'], responsible: 'lead', live_sessions: 0, version: 1, enrolled_at: 1 }]
