@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strings"
 	"testing"
 
 	"baton/internal/api"
@@ -115,6 +116,37 @@ func TestListStatus(t *testing.T) {
 		} {
 			if got, _ := w.listKeys(w.lead, c.q); !slices.Equal(got, c.want) {
 				t.Errorf("ticket.list %s lists %v; want %v", c.q.Encode(), got, c.want)
+			}
+		}
+	})
+}
+
+// TestListUnknownState (BAT-273; guard state_known): a state the workspace
+// does not have, such as a state's label, is refused with the name meant and
+// the states there are; an arc's states and a document's are its own too.
+func TestListUnknownState(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		key := w.create(w.lead, apitest.PA, body{"title": "Fix the total"})
+		w.setState(key, "in-progress")
+		for _, c := range []struct {
+			state []string
+			want  string // in the refusal; "" lists
+		}{
+			{[]string{"in-progress"}, ""},
+			{[]string{"done", "to-shape", "document"}, ""},
+			{[]string{"In progress"}, `no state "In progress"; did you mean "in-progress"? Its states: backlog, `},
+			{[]string{"in-progres"}, `did you mean "in-progress"?`},
+			{[]string{"in-progress", "waiting"}, `no state "waiting". Its states: `},
+			{[]string{"To shape"}, `did you mean "to-shape"?`},
+		} {
+			r := w.lead.CallQuery("ticket.list", apitest.P{"ws": apitest.PA}, url.Values{"state": c.state}, nil)
+			if c.want == "" {
+				r.WantStatus(t, http.StatusOK)
+				continue
+			}
+			if p := r.WantProblem(t, http.StatusBadRequest, problem.CodeValidationFailed); p.Field != "state" || !strings.Contains(p.Detail, c.want) {
+				t.Errorf("ticket.list state %q refuses %q: %s; want state: … %s", c.state, p.Field, p.Detail, c.want)
 			}
 		}
 	})
