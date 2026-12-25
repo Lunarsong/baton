@@ -294,8 +294,9 @@ export function InPlaceCard({ decisionKey, purpose, ticket, still, now, asDialog
     (_: string, es: FeedEvent[]) => {
       const mark = es.map((e) => liveMark(e, decisionKey, me?.sessionId)).find(Boolean)
       if (mark && !card.state.ack) {
-        if (card.waiting) card.undo()
         card.setState({ ...card.state, mark })
+        // Then stopped: words carried here join the draft as it is.
+        if (card.waiting) card.undo()
       }
     },
     [decisionKey, me?.sessionId, card],
