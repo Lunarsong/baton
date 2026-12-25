@@ -9,10 +9,16 @@ import { DetailsToggle, StepDetail } from '../arcs/StepDetail'
 import { itemsKey, readItems } from './ItemsBlock'
 import s from './FromPlan.module.css'
 
-/** A ticket's plan step: its arc and item, from the ticket's parent and fields.from_item; undefined for any other ticket. */
-export function fromStepOf(t: { parent?: string; fields?: unknown }): { arc: string; item: string } | undefined {
+/**
+ * A ticket's plan step: its item, fields.from_item, and the arc whose plan
+ * holds it: the nearest above the ticket, which may stand over its parent,
+ * as ticket.get's arc block names it. The parent stands in where the read
+ * left that block out for size. Undefined for any other ticket.
+ */
+export function fromStepOf(t: { parent?: string; fields?: unknown }, arc: string | undefined): { arc: string; item: string } | undefined {
   const item = (t.fields as Record<string, unknown> | undefined)?.from_item
-  return t.parent && typeof item === 'string' && item ? { arc: t.parent, item } : undefined
+  const over = arc || t.parent
+  return over && typeof item === 'string' && item ? { arc: over, item } : undefined
 }
 
 /** A step among the arc's items, numbered as the plan numbers its steps, among those not dropped; a step since dropped has no number (n 0). */
@@ -23,10 +29,10 @@ export function stepIn<T extends { id: string; state: string; position: number }
   return row ? { row, n: n + 1, of: live.length } : undefined
 }
 
-/** The step, read from the arc's items (the arc page's read). */
+/** The step, read from the arc's items (the arc page's read); null once they are read and it is none of them. */
 export function useFromStep(from: { arc: string; item: string } | undefined) {
   const list = useApi(from ? itemsKey(from.arc) : null, () => readItems(from!.arc))
-  return from ? stepIn(list.data?.items ?? [], from.item) : undefined
+  return from ? (stepIn(list.data?.items ?? [], from.item) ?? (list.data ? null : undefined)) : undefined
 }
 
 /** The arc's plan on its page. */
@@ -70,6 +76,7 @@ export function FromPlanRow({ from, rowClass, labelClass }: { from: { arc: strin
 /** The Details panel's value: the step in words, linking to the arc's plan. */
 export function FromPlanLink({ from }: { from: { arc: string; item: string } }) {
   const step = useFromStep(from)
+  if (step === null) return 'A step of a project’s plan'
   return (
     <Link to={planHref(from.arc)} data-testid="detail-from-plan">
       {step ? `${from.arc}, ${step.n ? `step ${step.n}` : 'a dropped step'}: ${step.row.text}` : `A step of ${from.arc}’s plan`}

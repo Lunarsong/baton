@@ -467,7 +467,7 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
         now={now}
         canWrite={canWrite}
         onEdit={() => setEditingSummary(true)}
-        from={fromStepOf(t)}
+        from={fromStepOf(t, ticket.data?.arc?.key)}
         editor={editingSummary ? <SummaryEditor ticket={t.key} latest={cur?.summary} onSaved={doneEditing} onCancel={doneEditing} /> : undefined}
       />
     </div>
@@ -607,7 +607,7 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
   )
   const details = (
     <div className={s.slot}>
-      <DetailsPanel t={t} cfg={cfg} wsName={mship?.name} now={now} canWrite={canWrite} onEdit={() => setEditing(true)} />
+      <DetailsPanel t={t} arc={ticket.data?.arc?.key} cfg={cfg} wsName={mship?.name} now={now} canWrite={canWrite} onEdit={() => setEditing(true)} />
     </div>
   )
   // The ticket's own changes, folded under the activity (.fold): the
@@ -652,7 +652,7 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
         { id: 'waits', label: 'Waits', fact: waitsFact(cur?.waits), panel: waitsBlock },
         { id: 'decisions', label: 'Decisions', fact: decisionsFact(ownDecisions.rows.length + ownDecisions.more, decisionKeys(ticket.data?.rollup?.blocked).length), panel: decisionsBlock },
       ]}
-      tail={[{ id: 'details', label: 'Details', panel: <DetailsPanel t={t} cfg={cfg} wsName={mship?.name} now={now} canWrite={canWrite} onEdit={() => setEditing(true)} /> }]}
+      tail={[{ id: 'details', label: 'Details', panel: <DetailsPanel t={t} arc={ticket.data?.arc?.key} cfg={cfg} wsName={mship?.name} now={now} canWrite={canWrite} onEdit={() => setEditing(true)} /> }]}
     />
   )
   // A project's page opens with its brief, folded, in every phase (R468), and
@@ -906,9 +906,10 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
           // Sent with the composer's words as its comment, the composer
           // empties: its words went to the card, so no draft is left behind
           // (R209 item 5's ruling). A comment emptied before Send took none
-          // of them, and the composer keeps them.
+          // of them, and the composer keeps them, as it does what was typed
+          // in it since.
           onSent={(sent) => {
-            if (onCard.from === 'composer' && sent.trim() !== '') inline.current?.clear(sent)
+            if (onCard.from === 'composer' && sent.trim() !== '') inline.current?.clear(sent, onCard.words)
           }}
           onClose={() => {
             setOnCard(undefined)

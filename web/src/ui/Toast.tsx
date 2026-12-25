@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { Check, Close, Info, Warning } from '../icons'
 import { cx } from '../lib/cx'
 import { watchHolds } from '../lib/heldSend'
@@ -18,6 +18,7 @@ interface ToastItem {
 export type Show = (text: ReactNode, tone?: ToastTone, stays?: () => boolean) => void
 
 const ToastContext = createContext<Show>(() => {})
+const ClearContext = createContext<() => void>(() => {})
 
 /** How long a toast stays when nobody is reading it: news briefly, a failure longer. */
 const STAY: Record<ToastTone, number> = { success: 5_000, info: 6_000, error: 10_000 }
@@ -25,6 +26,11 @@ const STAY: Record<ToastTone, number> = { success: 5_000, info: 6_000, error: 10
 /** Shows a short message: role status for news, role alert for a failure. */
 export function useToast(): Show {
   return useContext(ToastContext)
+}
+
+/** Takes every toast away: what they say was for the person who signed out, not for whoever is at the page next. */
+export function useClearToasts(): () => void {
+  return useContext(ClearContext)
 }
 
 /**
@@ -44,7 +50,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     const id = next.current++
     setItems((xs) => [...xs.filter((x, i) => i >= xs.length - 3 || x.stays?.()), { id, tone, text, stays }])
   }, [])
-  const value = useMemo(() => show, [show])
+  const clear = useCallback(() => setItems([]), [])
   const news = items.filter((t) => t.tone !== 'error')
   const failures = items.filter((t) => t.tone === 'error')
   // The one a phone shows: the newest failure, else the newest news.
@@ -52,8 +58,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const item = (t: ToastItem) => <Item key={t.id} t={t} older={t.id !== newest} more={t.id === newest ? items.length - 1 : 0} onClose={() => dismiss(t.id)} />
 
   return (
-    <ToastContext.Provider value={value}>
-      {children}
+    <ToastContext.Provider value={show}>
+      <ClearContext.Provider value={clear}>{children}</ClearContext.Provider>
       <div className={s.region} data-count={items.length}>
         <div role="status" aria-live="polite" className={s.stack}>
           {news.map(item)}

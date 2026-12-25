@@ -380,9 +380,9 @@ describe('the arc page’s words from its reads', () => {
     expect(hillReason({ hill: 'uphill', blocked: [{ key: 'PA-30', owed_by: 'PA-29' }, { key: 'PA-22', owed_by: 'lead' }] }, 'lead', item)).toBe('PA-22 waits on you, so part of item 1 is still being worked out.')
     expect(hillReason({ hill: 'uphill', blocked: [{ key: 'PA-61', owed_by: 'rae' }] }, 'lead', item)).toBe('PA-61 waits on rae, so part of the plan is still being worked out.')
     // A ticket that waits on a decision names the decision (B2-G22), never an empty owed_by.
-    expect(hillReason({ hill: 'uphill', blocked: [{ key: 'PA-30', owed_by: 'PA-29' }, { key: 'PA-22', owed_by: '', decision: 'PA-D3' }] }, 'lead', item)).toBe('PA-D3 is open, so part of item 1 is still being worked out.')
+    expect(hillReason({ hill: 'uphill', blocked: [{ key: 'PA-30', owed_by: 'PA-29' }, { key: 'PA-22', owed_by: '', decision: 'PA-D3' }] }, 'lead', item)).toBe('PA-D3 is not settled yet, so part of item 1 is still being worked out.')
     // An open decision is named before a wait on a person, as arc-building.html names PA-D3.
-    expect(hillReason({ hill: 'uphill', blocked: [{ key: 'PA-21', owed_by: 'lead' }, { key: 'PA-22', owed_by: '', decision: 'PA-D3' }] }, 'lead', item)).toBe('PA-D3 is open, so part of item 1 is still being worked out.')
+    expect(hillReason({ hill: 'uphill', blocked: [{ key: 'PA-21', owed_by: 'lead' }, { key: 'PA-22', owed_by: '', decision: 'PA-D3' }] }, 'lead', item)).toBe('PA-D3 is not settled yet, so part of item 1 is still being worked out.')
     expect(hillReason({ hill: 'uphill', blocked: [] }, 'lead', item)).toMatch(/open question or a decision pending/)
     expect(hillReason({ hill: 'downhill' }, 'lead', item)).toBe('Nothing waits on a person: only building is left.')
     expect(hillReason({}, 'lead', item)).toBeUndefined()

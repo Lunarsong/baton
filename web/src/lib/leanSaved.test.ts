@@ -79,6 +79,9 @@ describe('the page’s head and its links (R466, R467)', () => {
     expect(linksNotIn(looks as never, 'See [the mock-up](https://design.example.org/checkout) first.')).toEqual([{ look: looks[1], i: 1 }])
     expect(linksNotIn(looks as never, '').map((x) => x.i)).toEqual([0, 1])
     expect(linksNotIn(undefined, 'x')).toEqual([])
+    // One with a picture, or that says why to look at it, keeps its tile: the context's link has neither.
+    expect(linksNotIn([{ ...looks[0], image: 'attachment:at_1' }] as never, 'See https://design.example.org/checkout first.').map((x) => x.i)).toEqual([0])
+    expect(linksNotIn([{ ...looks[0], why: 'The total moves above the button' }] as never, 'See https://design.example.org/checkout first.').map((x) => x.i)).toEqual([0])
     // An address that starts a longer one is not named by it.
     const pr = [{ kind: 'pull_request', label: 'PR 12', url: 'https://git.example.org/shop/pull/12' }]
     expect(linksNotIn(pr as never, 'It follows https://git.example.org/shop/pull/123 closely.').map((x) => x.i)).toEqual([0])

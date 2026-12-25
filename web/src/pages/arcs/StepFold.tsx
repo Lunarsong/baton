@@ -9,6 +9,7 @@ import { useConfig } from '../../api/queries'
 import { problemOf } from '../../components/ProblemNotice'
 import { CategoryShape, Chevron, ChevronDown, ChevronUp } from '../../icons'
 import { problemText } from '../../lib/problem'
+import { saveView } from '../../lib/saveView'
 import { closedLine, closedReason, foldMode, modeChosen, openAll, replacedBy, stepOpen, toggleStep, type FoldChoices, type FoldMode } from '../../lib/stepFold'
 import type { ArcChild } from '../../lib/arcPage'
 import { useSession } from '../../session'
@@ -69,7 +70,7 @@ export function useFoldMode(ws: string) {
     setChosen(m)
     setError(undefined)
     try {
-      await call(() => api.PATCH('/v1/me', { body: { expected_version: p.version, fold_steps: m === workspace ? 'workspace' : m } }))
+      await saveView(p, { fold_steps: m === workspace ? 'workspace' : m })
       await refresh()
       setChosen((c) => (c === m ? undefined : c))
     } catch (e) {

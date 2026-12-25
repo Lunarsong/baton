@@ -52,6 +52,8 @@ async function widest(ctx: BrowserContext, handle?: string) {
 /** The bar's Main nav: on a phone, Menu's list, opened. */
 async function mainNav(page: Page) {
   const menu = page.getByRole('button', { name: 'Menu' })
+  // The bar as drawn, with the one or the other.
+  await expect(menu.or(page.getByRole('navigation', { name: 'Main' })).first()).toBeVisible()
   if ((await menu.isVisible()) && (await menu.getAttribute('aria-expanded')) !== 'true') await menu.click()
   return page.getByRole('navigation', { name: 'Main' })
 }

@@ -13,6 +13,7 @@ import { sendAllHeld, sessionOver, thisSession } from './lib/heldSend'
 import { membershipsCut } from './lib/pages'
 import { applyLook } from './lib/look'
 import { setSingleKeys } from './lib/shortcuts'
+import { useClearToasts } from './ui/Toast'
 
 export interface Me {
   person: PersonView
@@ -67,6 +68,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // itself cut off (a long-poll) answers 401, which is no news then.
   const leaving = useRef(false)
   const navigate = useNavigate()
+  const clearToasts = useClearToasts()
   // Whose session this tab shows, or showed last: only a sign-in here changes it, never a read of the browser's session.
   const shown = useRef('')
 
@@ -75,6 +77,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     leaving.current = false
     // Someone else, by a link opened here: what the last person left waiting is not theirs to send.
     if (isSomeoneElse(shown.current, s.person.handle)) {
+      clearToasts()
       sessionOver()
       clearCache()
     }
@@ -99,7 +102,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         () => {},
       )
     }
-  }, [])
+  }, [clearToasts])
   signedInRef.current = signedIn
 
   const dropSession = useCallback(() => {
@@ -165,6 +168,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     leaving.current = true
+    // Before what waited is sent: one that does not go is said on the sign-in page, by its key alone.
+    clearToasts()
     // An answer in its undo window was given in this session: it goes before the session does.
     const unheard = await sendAllHeld()
     try {
@@ -177,7 +182,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setSignedOut(true)
     dropSession()
     navigate('/login', { replace: true })
-  }, [navigate, dropSession])
+  }, [navigate, dropSession, clearToasts])
 
   const value = useMemo<SessionValue>(() => {
     const membership = (ws: string | undefined) => (ws ? me?.memberships.find((m) => m.workspace === ws) : undefined)

@@ -1,11 +1,13 @@
 // Links (R467; slice 2c plan, section 6; ruling 33; R127, R133;
 // decision-2c.html): what the asker wants seen, below the options, never
 // folded, and kept once the decision is answered; a link the context
-// already names is not repeated (the host passes the rest as items). Each look is a quiet tile: its kind, its label, and
-// the host it opens on, parsed from its address, with where that host
-// opens; the whole tile is its link. On a phone each is a compact row, the
-// icon telling its kind, its host and "local only" for a host on the
-// computer that runs it, so the first option's words stay on the first
+// already names is not repeated unless it has a picture or says why to look
+// at it (the host passes the rest as items). Each
+// look is a quiet tile: its kind, its label, why to look at it, and the
+// host it opens on, parsed from its address, with where that host opens;
+// the whole tile is its link. On a phone each is a compact row, the icon
+// telling its kind, its host and "local only" for a host on the computer
+// that runs it, so the first option's words stay on the first
 // screen. A card the budget cut says how many more there are to look at,
 // and links the decision's page. Nothing is answered from a look.
 // A look with a picture (slice 4; ruling 38) shows its thumbnail, 96 × 60
@@ -74,6 +76,11 @@ export function LookFirst({
                   <OpenNew size={14} />
                   <span className="sr-only"> ({kind.toLowerCase()}{w ? ` on ${w.host}${w.note ? `, ${w.note}` : ''}` : ''}; opens in a new tab)</span>
                 </a>
+                {l.why && (
+                  <span className={s.why} data-testid="look-why">
+                    {l.why}
+                  </span>
+                )}
                 {w && (
                   <span className={s.where} aria-hidden="true" data-testid="look-host">
                     {pictures?.[i] && <span className={s.whereKind}>{kind}</span>}

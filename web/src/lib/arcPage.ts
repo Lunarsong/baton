@@ -541,7 +541,8 @@ const TICKET_KEY = /^[A-Z][A-Z0-9]{1,9}-[1-9][0-9]*$/
  * person): the first blocked ticket that waits on a decision names the
  * decision, as arc-building.html does, else the first that waits on a person
  * names itself, each with its plan item; with neither, the question or
- * decision is not named, as the rollup does not. A wait on another ticket
+ * decision is not named, as the rollup does not. The decision may be open,
+ * or answered and waiting to be ratified: "not settled yet" is true of both. A wait on another ticket
  * holds no one.
  */
 export function hillReason(r: Pick<S['ArcRollup'], 'hill' | 'blocked'> | undefined, me: string | undefined, itemOf: (key: string) => number | undefined): string | undefined {
@@ -551,7 +552,7 @@ export function hillReason(r: Pick<S['ArcRollup'], 'hill' | 'blocked'> | undefin
   if (!b) return 'A ticket has an open question or a decision pending, so part of the plan is still being worked out.'
   const n = itemOf(b.key)
   const part = n ? `item ${n}` : 'the plan'
-  if (b.decision) return `${b.decision} is open, so part of ${part} is still being worked out.`
+  if (b.decision) return `${b.decision} is not settled yet, so part of ${part} is still being worked out.`
   return `${b.key} waits on ${owedWords(b.owed_by ?? '', me)}, so part of ${part} is still being worked out.`
 }
 

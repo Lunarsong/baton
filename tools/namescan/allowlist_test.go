@@ -202,6 +202,7 @@ var textPlaces = map[string][]string{
 	"LinkAddBody.reason":  {"row wait.reason", "event wait.added reason"},
 	"DecisionLook.url":    {"row decision.looks **", "event decision.raised looks.**", "event decision.amended looks.**", "event decision.recorded looks.**"},
 	"DecisionLook.label":  {"row decision.looks **", "event decision.raised looks.**", "event decision.amended looks.**", "event decision.recorded looks.**"},
+	"DecisionLook.why":    {"row decision.looks **", "event decision.raised looks.**", "event decision.amended looks.**", "event decision.recorded looks.**"},
 	"OptionLook.fragment": {"row decision.options **", "event decision.raised options.**", "event decision.amended options.**", "event decision.recorded options.**"},
 
 	// Slice 4's text (slice 4 plan, section 2's Names): an attachment's

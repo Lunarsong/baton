@@ -6026,6 +6026,11 @@ export interface components {
              * @example https://design.example.org/checkout/v3
              */
             url: string;
+            /**
+             * @description Why look at it before answering: what it shows that helps the choice; at most 160 characters
+             * @example Shows where the discount code goes in each option
+             */
+            why?: string;
         };
         DecisionOption: {
             /**

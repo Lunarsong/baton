@@ -35,7 +35,7 @@ var columns = []textstore.Column{
 		Paths: []string{"[].label", "[].explanation", "[].trade_off", "[].images[].caption", "[].images[].alt"}},
 	{Object: "decision", Table: "decision", Column: "recommendation", Paths: []string{"reason"}},
 	{Object: "decision", Table: "decision", Column: "evidence", Paths: []string{"**"}},
-	{Object: "decision", Table: "decision", Column: "looks", Paths: []string{"[].url", "[].label"}},
+	{Object: "decision", Table: "decision", Column: "looks", Paths: []string{"[].url", "[].label", "[].why"}},
 	{Object: "decision", Table: "decision", Column: "source"},
 	{Object: "decision_answer", Table: "decision_answer", Column: "text", Copies: answerCopies},
 	{Object: "decision_answer", Table: "decision_answer", Column: "comment", Copies: answerCopies},

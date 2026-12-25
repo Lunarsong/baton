@@ -109,7 +109,9 @@ function fits(bar: HTMLElement, cut: boolean): boolean {
  * then the switcher's name cut short with an ellipsis too; else the nav
  * folds behind Menu as below 1,100 ("fold"). In each the switcher's tile and
  * arrow are whole and its name shows, never hidden. Below 1,100 the bar's
- * media rule folds it, as before.
+ * media rule folds it; where the switcher's tile and arrow would then not
+ * fit, as on a phone 320 wide, the Dashboard's word gives way to its mark
+ * and count ("short"), its name still said.
  */
 function useFit(bar: RefObject<HTMLElement | null>) {
   useLayoutEffect(() => {
@@ -119,6 +121,8 @@ function useFit(bar: RefObject<HTMLElement | null>) {
     const measure = () => {
       if (!wide.matches) {
         delete el.dataset.fit
+        const sw = el.querySelector('[data-testid="workspace-switcher-name"]')?.closest('button')
+        if (sw && sw.scrollWidth > sw.clientWidth) el.dataset.fit = 'short'
         return
       }
       for (const [fit, cut] of [['full', false], ['tight', false], ['tight', true]] as const) {
@@ -363,7 +367,9 @@ export function AppBar({ ws, arcPage, archived, onHelp }: { ws: string | undefin
           Menu, and never folds into it (needs-phone.html, screen 6). */}
       <Link to="/" className={cx(s.needsShort, inNeeds && s.active)} aria-current={inNeeds ? 'page' : undefined} aria-label={needsName(known)} aria-describedby={`${switchId}-needs-why`} title={why} data-testid="phone-needs" data-known={counted} data-partial={partial}>
         <Inbox size={16} />
-        <span aria-hidden="true">Dashboard</span>
+        <span className={s.needsWord} aria-hidden="true">
+          Dashboard
+        </span>
         <Count n={shown} tone={countTone} aria-hidden="true" />
       </Link>
 

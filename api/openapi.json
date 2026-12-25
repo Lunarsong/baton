@@ -7314,6 +7314,15 @@
             "minLength": 1,
             "pattern": "^https?://[!-~]+$",
             "type": "string"
+          },
+          "why": {
+            "description": "Why look at it before answering: what it shows that helps the choice; at most 160 characters",
+            "examples": [
+              "Shows where the discount code goes in each option"
+            ],
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
           }
         },
         "required": [
