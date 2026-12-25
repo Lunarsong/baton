@@ -199,7 +199,7 @@ test('building: the steps, the arc’s line, How it is going, the plan with its 
   }
   // One waits on lead, the one the decision holds: the world's blocked ticket waits on another ticket, which the rollup names by its key.
   await expect(strip.getByTestId('arc-owed')).toHaveText('1 waits on you')
-  await expect(going.getByTestId('arc-hill-reason')).toHaveText(`${asked.key} is open, so part of item 1 is still being worked out.`)
+  await expect(going.getByTestId('arc-hill-reason')).toHaveText(`${asked.key} is not settled yet, so part of item 1 is still being worked out.`)
   await expect(going.getByTestId('arc-stuck')).toContainText(`${planned} waits on ${asked.key} you`)
   await expect(going.getByTestId('arc-release')).toContainText(`open; ${asked.key} has waited on you since`)
   const held = plan.getByTestId('arc-item').first().locator(`[data-key="${planned}"]`)
