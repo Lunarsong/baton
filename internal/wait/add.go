@@ -140,7 +140,8 @@ func openCount(ctx context.Context, q store.Queryer, ws int64, ticketID string) 
 }
 
 // closedAt reports whether a ticket is in a done or closed state of its
-// type's workflow, and the event that moved it there.
+// type's workflow, and the event that moved it there. A document counts as
+// closed: its workflow has no moves, so a wait on one would never close.
 func closedAt(ctx context.Context, q store.Queryer, ws int64, ticketID string) (bool, int64, error) {
 	cfg, err := loadConfig(ctx, q, ws)
 	if err != nil {
@@ -152,11 +153,12 @@ func closedAt(ctx context.Context, q store.Queryer, ws int64, ticketID string) (
 		Scan(&typ, &state, &seq); err != nil {
 		return false, 0, err
 	}
-	return !isOpen(cfg, typ, state), seq, nil
+	return len(cfg.ForType(typ).Workflow.Transitions) == 0 || !isOpen(cfg, typ, state), seq, nil
 }
 
 // isOpen says whether state is an open one for a ticket of type typ: a
-// project's in the projects' workflow, any other's in the tickets'.
+// project's in the projects' workflow, a document's in its own, any
+// other's in the tickets'.
 func isOpen(cfg *workflow.Config, typ, state string) bool {
 	if guardWaitOwnWorkflow.Off() {
 		return cfg.IsOpen(state)

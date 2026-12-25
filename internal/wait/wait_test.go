@@ -217,6 +217,20 @@ func TestTicketWaitFollowsAProject(t *testing.T) {
 	})
 }
 
+// TestTicketWaitOnADocument: a document's one state is an open one, and it
+// has no moves, so a wait on it is satisfied at once and holds nothing.
+func TestTicketWaitOnADocument(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newShaper(t, engine)
+		doc := w.ticket(w.lead, nil)
+		w.put(doc, "document")
+		w.sql("UPDATE ticket SET type = 'design' WHERE state = 'document'")
+		if ack := w.added(w.impl, w.ticket(w.impl, nil), body{"kind": "ticket", "target": doc}); !ack.AlreadySatisfied {
+			t.Errorf("a wait on a document: %+v; want it satisfied at once", ack)
+		}
+	})
+}
+
 // TestReopenCycleNamesAnOpenWait (P-01; 2c's review round 2, S1): a reopen
 // whose ticket wait would close a cycle of ticket waits is refused with a
 // fix_call that cancels an open wait on the cycle's path, not the satisfied
