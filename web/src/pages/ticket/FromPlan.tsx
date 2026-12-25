@@ -132,7 +132,7 @@ export function PlanStepRow({ plan, rowClass, labelClass }: { plan: PlanPlace; r
             )}
           </p>
           {may && (
-            <Popover label={may.words} size="sm" align="start" fixed panelClassName={s.steps} testid="plan-step-move">
+            <Popover label={may.words} name={step ? `${may.words} onto another step` : undefined} size="sm" align="start" fixed panelClassName={s.steps} testid="plan-step-move">
               {(close) =>
                 may.steps.map((to) => (
                   <PopoverItem
