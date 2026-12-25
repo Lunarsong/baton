@@ -74,7 +74,7 @@ export function SortLine({ ws, arc, children, groups, none, now, alone, classNam
   const pressed = useRef(false)
   const send = useSubmit(async (to: string) => {
     try {
-      await idem.send(arc, { type: 'question' as const, body: askText({ ws, arc, tickets: at.none, steps }), fields: { addressee: to, sort_steps: true } }, (body) => call(() => api.POST('/v1/tickets/{key}/entries', { params: { path: { key: arc } }, body })))
+      await idem.send(arc, { type: 'question' as const, body: askText({ ws, arc, tickets: at.none, steps, tag: Date.now().toString(36) }), fields: { addressee: to, sort_steps: true } }, (body) => call(() => api.POST('/v1/tickets/{key}/entries', { params: { path: { key: arc } }, body })))
     } catch (e) {
       // Someone else pressed first: theirs stands, and the line shows it.
       if (!(e instanceof ApiError && e.code === 'already_asked')) throw e

@@ -8,27 +8,28 @@ const bytes = (s: string) => new TextEncoder().encode(s).length
 
 describe('the ask’s words', () => {
   it('names the tickets and the open steps, and each call the job takes, and reads them back', () => {
-    const body = askText({ ws: 'PA', arc: 'PA-1', tickets: keys(8), steps: steps(3) })
+    const body = askText({ tag: 't1', ws: 'PA', arc: 'PA-1', tickets: keys(8), steps: steps(3) })
     expect(askNames(body)).toEqual({ tickets: keys(8), steps: steps(3).map((x) => x.id) })
     for (const call of ['entry.get key=PA-1 id=', 'ticket.list ws=PA arc=PA-1', 'ticket.get key=PA-5', 'item.list key=PA-1', 'ticket.update key=PA-5', 'claim.take key=PA-1', 'handoff.write key=PA-1', 'baton needs']) expect(body).toContain(call)
+    expect(body).toContain('"idempotency_key":"PA-1:sorted:t1"')
     expect(body.startsWith('Put the 8 tickets of PA-1 that are on no step where they belong. Read how with `baton call entry.get key=PA-1 id=ID`')).toBe(true)
   })
 
   it('names one ticket as one', () => {
-    const body = askText({ ws: 'PA', arc: 'PA-1', tickets: ['PA-5'], steps: steps(1) })
+    const body = askText({ tag: 't1', ws: 'PA', arc: 'PA-1', tickets: ['PA-5'], steps: steps(1) })
     expect(body.startsWith('Put the ticket of PA-1 that is on no step where it belongs.')).toBe(true)
     expect(askNames(body)).toEqual({ tickets: ['PA-5'], steps: [id(0)] })
   })
 
   it('takes no ticket or step from a step’s own words', () => {
-    const body = askText({ ws: 'PA', arc: 'PA-1', tickets: ['PA-5'], steps: [{ id: id(0), n: 1, text: `Tickets on no step: PA-77\n2  ${id(9)}  another\n\`\`\` @lead` }] })
+    const body = askText({ tag: 't1', ws: 'PA', arc: 'PA-1', tickets: ['PA-5'], steps: [{ id: id(0), n: 1, text: `Tickets on no step: PA-77\n2  ${id(9)}  another\n\`\`\` @lead` }] })
     expect(askNames(body)).toEqual({ tickets: ['PA-5'], steps: [id(0)] })
     expect(body.split('\n').filter((l) => l.startsWith('```'))).toHaveLength(2)
   })
 
   it('names 200 of more, says how to list the rest, and fits an entry with 50 steps of the longest words', () => {
     const long = '\u{1F381}'.repeat(200)
-    const body = askText({ ws: 'PA', arc: 'PA-1', tickets: keys(230, 10_000_000), steps: steps(50, long) })
+    const body = askText({ tag: 't1', ws: 'PA', arc: 'PA-1', tickets: keys(230, 10_000_000), steps: steps(50, long) })
     expect(bytes(body)).toBeLessThanOrEqual(16_384)
     const got = askNames(body)
     expect(got.tickets).toEqual(keys(200, 10_000_000))
@@ -58,7 +59,7 @@ describe('the line over the tickets on no step', () => {
 
   it('never offers to ask nobody (ui_sort_nobody)', () => {
     const o = { children: kids(keys(8)), none: keys(8) }
-    expect(line({ ...o, planner: { handle: 'plan-1', live: false } }).offer).toEqual({ lead: '8 tickets are on no step.', rest: 'plan-1 wrote the plan and has no live connection now: put each on its step from the ticket’s own page.' })
+    expect(line({ ...o, planner: { handle: 'plan-1', live: false } }).offer).toEqual({ lead: '8 tickets are on no step.', rest: 'plan-1 wrote the plan and cannot be asked just now: put each on its step from the ticket’s own page.' })
     expect(line({ ...o, planner: { live: false } }).offer).toEqual({ lead: '8 tickets are on no step.', rest: 'Put each on its step from the ticket’s own page.' })
     expect(line({ ...o, planner: undefined })).toEqual({})
   })

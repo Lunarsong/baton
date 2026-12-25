@@ -18,10 +18,10 @@ import { join } from 'node:path'
 import type { Browser, Page, TestInfo } from '@playwright/test'
 import { agentOn, humanOn, want, type AgentSession, type WebClient } from './support/api'
 import { child, heldChild, newArc, shape } from './support/arcs'
-import { move, TO_APPROVAL } from './support/decision'
+import { move } from './support/decision'
 import { binary } from './support/env'
 import { expect, test, type Lead } from './support/fixtures'
-import { moveTo } from './support/needs'
+import { moveTo, toApproval } from './support/needs'
 import { key, setLook } from './support/ticket'
 
 const SHOTS = process.env.SORT_STEPS_SHOTS
@@ -51,16 +51,21 @@ interface World {
 async function world(lead: Lead, { steps = STEPS, loose = LOOSE.map(([t]) => t), title = 'Gift cards at checkout' } = {}): Promise<World> {
   const planner = await agentOn(lead.web, 'PA', 'plan-1', 'box-p', 'coordinator')
   const impl = await agentOn(lead.web, 'PA', 'impl-1', 'box-b', 'implementer')
+  // Its person has confirmed plan-1's connection: a question to it reaches someone.
+  want(await lead.web.call('POST', `/v1/agents/plan-1/connections/${planner.connectionId}/confirm`, { expected_version: want(await lead.web.call('GET', `/v1/agents/plan-1/connections/${planner.connectionId}`), 200, 'connection.get').connection.version }), 200, 'connection.confirm')
   const arc = await newArc(lead.web, title)
   await shape(lead.web, planner, arc, steps)
   want(await move(lead.web, arc, 'building'), 200, 'approve plan')
   const items = want(await lead.web.call('GET', `/v1/tickets/${arc}/items?state=all&limit=50`), 200, 'item.list').items
+  // The planner owns the steps it wrote, and moves a held ticket onto one of those; step 3 is lead's now, so the held ticket needs the project's claim.
+  want(await lead.web.call('PATCH', `/v1/tickets/${arc}/items/${items[2].id}`, { expected_version: items[2].version, fields: { owner: 'lead' }, idempotency_key: key('owner') }), 200, 'item.update owner')
   want(await lead.web.call('POST', '/v1/workspaces/PA/tickets', { type: 'task', title: 'Gift card field in the order summary', priority: 'normal', parent: arc, fields: { from_item: items[0].id }, summary: { goal: 'A shopper enters a card.' }, idempotency_key: key('on-step') }), 201, 'a ticket on a step')
   const made: string[] = []
   for (const t of loose.slice(0, -1)) made.push(await child(lead.web, arc, t))
   made.push(await heldChild(lead.web, impl, arc, loose.at(-1)!))
   if (made.length > 1) {
-    for (const [to, extra] of TO_APPROVAL) await moveTo(lead.web, made[0]!, to, extra)
+    await toApproval(lead.web, made[0]!)
+    await moveTo(lead.web, made[0]!, 'approved')
     await moveTo(lead.web, made[0]!, 'done', { fields: { merged_revision: 'a1b2c3d4' } })
   }
   return { arc, planner, loose: made, asks: async () => want(await lead.web.call('GET', `/v1/tickets/${arc}/entries?type=question&state=all&limit=50`), 200, 'entry.list').entries }
@@ -216,10 +221,9 @@ test('nobody is asked in vain: a viewer sees no line, and a planner with no conn
   await expect(line(viewer)).toHaveCount(0)
   await viewer.context().close()
 
-  const conn = want(await lead.web.call('GET', '/v1/agents/plan-1/connections'), 200, 'connection.list').connections[0]
-  want(await lead.web.call('POST', `/v1/connections/${conn.id}/revoke`, { expected_version: conn.version, idempotency_key: key('revoke') }), 200, 'connection.revoke')
+  want(await lead.web.call('POST', `/v1/agents/plan-1/connections/${w.planner.connectionId}/revoke`, { reason: 'The machine is gone' }), 200, 'connection.revoke')
   await page.goto(`/t/${w.arc}`)
-  await expect(line(page)).toHaveText('3 tickets are on no step. plan-1 wrote the plan and has no live connection now: put each on its step from the ticket’s own page.')
+  await expect(line(page)).toHaveText('3 tickets are on no step. plan-1 wrote the plan and cannot be asked just now: put each on its step from the ticket’s own page.')
   await expect(line(page).getByRole('button')).toHaveCount(0)
   await shoot(page, lead, 'nobody')
 })

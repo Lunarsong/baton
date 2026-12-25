@@ -27,8 +27,8 @@ export interface AskStep {
   text: string
 }
 
-/** The question's words: the tickets, the open steps, how to move one, what a refusal needs, and what to answer. */
-export function askText({ ws, arc, tickets, steps }: { ws: string; arc: string; tickets: readonly string[]; steps: readonly AskStep[] }): string {
+/** The question's words: the tickets, the open steps, how to move one, what a refusal needs, and what to answer. tag is this ask's own, so the hand-off it asks for is a new one each time. */
+export function askText({ ws, arc, tickets, steps, tag }: { ws: string; arc: string; tickets: readonly string[]; steps: readonly AskStep[]; tag: string }): string {
   const named = tickets.slice(0, ASK_TICKETS_MAX)
   const more = tickets.length - named.length
   const list = `baton call ticket.list ws=${ws} arc=${arc} limit=200`
@@ -44,7 +44,7 @@ export function askText({ ws, arc, tickets, steps }: { ws: string; arc: string; 
       [
         `1. Read what each is about. \`${list}\` gives each ticket’s title and version; when it gives a next_cursor, send that as cursor for the rest. \`baton call ticket.get key=${named[0]}\` gives one ticket’s goal, and \`baton call item.list key=${arc}\` each step’s Done when.`,
         `2. Move one ticket at a time, with its version and the step’s id: \`baton call ticket.update key=${named[0]} --body '{"expected_version":VERSION,"fields":{"from_item":"STEP ID"}}'\`. Send from_item alone: then the ticket needs no claim of yours, finished or not.`,
-        `3. A refusal says what the move needs. On version_conflict, send it again with the version it names. A ticket someone holds, or that is being worked on, moves only while you hold ${arc}: claim it with \`baton call claim.take key=${arc} --body '{}'\`, move those tickets, then give it back with \`baton call handoff.write key=${arc} --body '{"stopped_at":"Sorted its tickets onto its plan’s steps.","release":true}'\`. If another agent holds ${arc}, leave them where they are and name them in your answer.`,
+        `3. A refusal says what the move needs. On version_conflict, send it again with the version it names. A ticket someone holds, or that is being worked on, moves only while you hold ${arc}: claim it with \`baton call claim.take key=${arc} --body '{}'\`, move those tickets, then give it back with \`baton call handoff.write key=${arc} --body '{"stopped_at":"Sorted its tickets onto its plan’s steps.","release":true,"idempotency_key":"${arc}:sorted:${tag}"}'\`. If another agent holds ${arc}, leave them where they are and name them in your answer.`,
         `4. Leave a ticket that fits no step where it is; make no step for it. Then answer this question, with the command \`baton needs\` gives for it: the tickets that fit no step, and why each does not. If each is on a step, say so.`,
       ].join('\n'),
     ].join('\n\n')
@@ -132,7 +132,7 @@ export function sortLine(o: { children: readonly { key: string; onStep: boolean;
     if (planner.handle && (planner.live || nobodyGuard.off())) out.offer = { lead, rest: `${planner.handle} wrote the plan and can put ${one ? 'it' : 'each'} where it belongs.`, ask: planner.handle }
     else {
       const own = `${one ? 'put it' : 'put each'} on its step from the ticket’s own page.`
-      out.offer = { lead, rest: planner.handle ? `${planner.handle} wrote the plan and has no live connection now: ${own}` : own[0]!.toUpperCase() + own.slice(1) }
+      out.offer = { lead, rest: planner.handle ? `${planner.handle} wrote the plan and cannot be asked just now: ${own}` : own[0]!.toUpperCase() + own.slice(1) }
     }
   }
   return out
