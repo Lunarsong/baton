@@ -10,7 +10,7 @@ describe('the ask’s words', () => {
   it('names the tickets and the open steps, and each call the job takes, and reads them back', () => {
     const body = askText({ ws: 'PA', arc: 'PA-1', tickets: keys(8), steps: steps(3) })
     expect(askNames(body)).toEqual({ tickets: keys(8), steps: steps(3).map((x) => x.id) })
-    for (const call of ['entry.get key=PA-1 id=', 'ticket.list ws=PA arc=PA-1', 'ticket.get key=PA-5', 'item.list key=PA-1', 'ticket.update key=PA-5', 'claim.take key=PA-1', 'claim.release key=PA-1', 'baton needs']) expect(body).toContain(call)
+    for (const call of ['entry.get key=PA-1 id=', 'ticket.list ws=PA arc=PA-1', 'ticket.get key=PA-5', 'item.list key=PA-1', 'ticket.update key=PA-5', 'claim.take key=PA-1', 'handoff.write key=PA-1', 'baton needs']) expect(body).toContain(call)
     expect(body.startsWith('Put the 8 tickets of PA-1 that are on no step of its plan on the step each belongs to.')).toBe(true)
   })
 
