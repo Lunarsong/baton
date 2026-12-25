@@ -14,6 +14,7 @@ import type { ConnectionRow } from '../../api/types'
 import { GrantDialog } from '../AdminGrants'
 import { AddAgentDialog } from './AddAgent'
 import { AddConnectionDialog } from './Connections'
+import { InviteDialog } from './MemberDialogs'
 
 let connections: ConnectionRow[] = []
 let accounts = ['impl-9']
@@ -39,7 +40,7 @@ vi.mock('../../api/client', async (orig) => {
     api: {
       GET: vi.fn(async (path: string, init?: { params?: { path?: { handle?: string } } }) => {
         const handle = init?.params?.path?.handle ?? ''
-        if (path === '/v1/agents/{handle}' && !accounts.includes(handle)) throw new (real.ApiError as typeof ApiError)({ status: 404, code: 'not_found', detail: `No agent ${handle}.` } as ApiError['problem'])
+        if (/^\/v1\/(agents|people)\/\{handle\}$/.test(path) && !accounts.includes(handle)) throw new (real.ApiError as typeof ApiError)({ status: 404, code: 'not_found', detail: `No ${handle}.` } as ApiError['problem'])
         return { data: answers[path]?.() ?? {} }
       }),
       POST: vi.fn(async (path: string, init: { body: { scopes?: string[] } }) => {
@@ -98,14 +99,15 @@ const press = async (host: HTMLElement, text: string) => {
 }
 const connectionSent = () => sent.find((s) => s.path === '/v1/agents/{handle}/connections')?.body
 
+const fill = async (host: HTMLElement, name: string, value: string) =>
+  act(async () => {
+    const el = host.querySelector<HTMLInputElement>(`input[name="${name}"]`)!
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, value)
+    el.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+
 describe('Add connection', () => {
   const dialog = () => mount(<AddConnectionDialog ws="PA" agent="impl-9" title="Enrol an agent" onClose={() => {}} onAdded={() => {}} />)
-  const fill = async (host: HTMLElement, name: string, value: string) =>
-    act(async () => {
-      const el = host.querySelector<HTMLInputElement>(`input[name="${name}"]`)!
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, value)
-      el.dispatchEvent(new Event('input', { bubbles: true }))
-    })
   const label = (host: HTMLElement) => fill(host, 'host_label', 'box-k')
 
   it('starts with attach ticked, and sends it with no confirmation', async () => {
@@ -147,6 +149,22 @@ describe('Add connection', () => {
   })
   it('makes the account of a handle nobody has', async () => {
     expect(await typed('rev-2')).toEqual(['/v1/agents', ...joins])
+  })
+})
+
+describe('Invite a person', () => {
+  const invited = async (handle: string) => {
+    const host = await mount(<InviteDialog ws="PA" onClose={() => {}} onInvited={async () => {}} />)
+    await fill(host, 'handle', handle)
+    await press(host, 'Invite')
+    return sent.map((s) => s.path)
+  }
+  it('gives a person who has an account no second one, when the list of people does not name them', async () => {
+    accounts = ['pat']
+    expect(await invited('pat')).toEqual(['/v1/workspaces/{ws}/members'])
+  })
+  it('makes the account of a handle nobody has', async () => {
+    expect(await invited('sam')).toEqual(['/v1/people', '/v1/workspaces/{ws}/members'])
   })
 })
 
