@@ -10,11 +10,12 @@ export const MANY_MAX = 200
 
 /**
  * A row takes a checkbox when it is a ticket's approval asked of the
- * viewer, not only their view. A plan's approval (owed by the arcs'
- * approvers) takes none: a plan is approved on its own page.
+ * viewer, not only their view. A plan's approval (owed by the one who asked
+ * for it, or by the arcs' approvers) takes none: a plan is approved on its
+ * own page.
  */
-export function selectable(r: { kind: string; ticket?: string; lean?: boolean; owed_by?: string }): boolean {
-  return r.kind === 'approval' && !!r.ticket && !r.lean && r.owed_by !== 'arcs_approvers'
+export function selectable(r: { kind: string; ticket?: string; lean?: boolean; owed_by?: string; asked_by?: string }): boolean {
+  return r.kind === 'approval' && !!r.ticket && !r.lean && !r.asked_by && r.owed_by !== 'arcs_approvers'
 }
 
 /**

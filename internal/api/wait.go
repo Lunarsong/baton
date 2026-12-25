@@ -300,7 +300,8 @@ type CurrentWaits struct {
 // then reads it.
 type CurrentApproval struct {
 	Wait     string            `json:"wait" doc:"The approval wait's id, as the waits block names it" example:"w_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
-	OwedBy   OwedBy            `json:"owed_by" doc:"Who owes it: the party, those it asks, and at most five actors now able to act on it"`
+	OwedBy   OwedBy            `json:"owed_by" doc:"Who owes it: the party, those it asks, and at most five actors now able to act on it. A project's plan or outcome names the person who asked for the plan, while another person may approve it too"`
+	AskedBy  string            `json:"asked_by,omitempty" doc:"On a project's plan or outcome that waits on the person who asked for the plan: who asked, by handle, that person or an agent they are responsible for" example:"lead"`
 	Shared   []ApprovalShare   `json:"shared,omitempty" doc:"Its shares, oldest first"`
 	Leanings []ApprovalLeaning `json:"leanings,omitempty" doc:"Its leanings, by name, oldest first; they close with the move"`
 }

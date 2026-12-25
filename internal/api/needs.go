@@ -178,7 +178,10 @@ type OwedRow struct {
 	What string `json:"what" doc:"What waits, in words; cut to fit, marked truncated. A question's words have its own lines first: outside a fenced block or a > quote, then those blocks" example:"approve: in awaiting-approval"`
 	// Cost is C5's cost of delay: what it blocks and when it escalates.
 	Cost   string `json:"cost,omitempty" doc:"What waiting costs: blocks PA-42 · escalates Fri 17:00"`
-	OwedBy string `json:"owed_by,omitempty" doc:"With dir=to: the party that owes it; on an approval row, in either direction, the party it waits on, arcs_approvers for an arc's plan or outcome, never cut in part; on a review row, role:<label> when it waits on a role the caller acts in, any_human when it waits on any person of the workspace, none when it is assigned to the caller" example:"lead"`
+	OwedBy string `json:"owed_by,omitempty" doc:"With dir=to: the party that owes it; on an approval row, in either direction, the party it waits on, never cut in part: for a project's plan or outcome the person who asked for the plan (asked_by then says who asked), or arcs_approvers when it waits on everyone who may approve it; on a review row, role:<label> when it waits on a role the caller acts in, any_human when it waits on any person of the workspace, none when it is assigned to the caller" example:"lead"`
+	// AskedBy marks an arc's plan or outcome that waits on the person who
+	// asked for the plan (BAT-245).
+	AskedBy string `json:"asked_by,omitempty" doc:"On a project's plan or outcome that waits on the person who asked for the plan (owed_by): who asked, by handle, that person or an agent they are responsible for; never cut in part" example:"lead"`
 	// PassedFrom and PassedAt mark a question an agent did not pick up in
 	// time, also sent to its person (R481).
 	PassedFrom string `json:"passed_from,omitempty" doc:"On a question row: the agent it asks, when the agent did not pick it up in time and it was also sent to the agent's person; the first answer settles it" example:"impl-1"`
@@ -232,7 +235,7 @@ type OwedRow struct {
 	// For says why a Decide or Approve row is the caller's (R406): absent
 	// when it is not addressed to them (escalated to them, say), and
 	// owed_by names whom it is for.
-	For string `json:"for,omitempty" enum:"you,role,person" doc:"On a Decide or Approve row the caller owes: you (asked of the caller, of any person, or delegated to them), role (asked of a role the caller holds, owed_by names it), or person (sent by an agent whose responsible person the caller is, by names it); absent when it is not asked of the caller, and owed_by names whom it is for"`
+	For string `json:"for,omitempty" enum:"you,role,person" doc:"On a Decide or Approve row the caller owes: you (asked of the caller, of any person, or delegated to them), role (asked of a role the caller holds, owed_by names it), or person (sent by an agent whose responsible person the caller is, by names it; on a project's plan or outcome, asked for by such an agent, asked_by names it); absent when it is not asked of the caller, and owed_by names whom it is for"`
 	// SharedBy and Lean are R406 part 4's: who shared the decision with
 	// the caller, and whether the caller is asked to weigh in.
 	SharedBy string `json:"shared_by,omitempty" doc:"On a Decide or Approve row: who shared the decision or the approval with the caller (\"for you, shared by lead\", or with lean \"lead asks your view\"), by handle" example:"lead"`

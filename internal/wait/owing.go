@@ -26,8 +26,10 @@ import (
 //     package registers it);
 //   - a ticket wait, from the target's assignees; while the target has
 //     none, the one who asked owes it ("Assign PA-8");
-//   - an approval wait, from the config: any human when an approving edge
-//     out of its state names no roles, else the holders of their roles;
+//   - an approval wait, from the config: whoever sent the ticket for
+//     approval when an approving edge out of its state names no roles, else
+//     the holders of their roles; an arc's, whoever asked for its plan, and
+//     the agents that approve arcs;
 //   - an actor or a role wait, from its target: that actor, or role:<label>;
 //   - an external wait, the one who asked.
 //
@@ -43,6 +45,14 @@ var (
 		"a ticket wait on a held ticket is owed by its assignees, not its holder, so the holder's owed lists and Unblock rows miss it")
 	guardApprovalAsker = guard.Declare("approval_asker",
 		"an approval wait whose approving edges name no roles is owed by every person, not by whoever sent the ticket for approval, so it counts on every person's Dashboard")
+	guardArcApprovalAsker = guard.Declare("arc_approval_asker",
+		"an arc's plan or outcome is owed by every person who approves arcs, not by the one who asked for the plan, so it counts on each of their Dashboards")
+	guardArcAskerApproves = guard.Declare("arc_asker_approves",
+		"an arc's plan or outcome is owed by the one who asked for the plan though they no longer approve arcs, so nobody who may approve it is asked")
+	guardArcAskerAgents = guard.Declare("arc_asker_agents",
+		"an arc's plan or outcome owed by the one who asked for the plan is no longer owed by the agents that approve arcs")
+	guardArcAskerAlone = guard.Declare("arc_asker_alone",
+		"an arc's plan or outcome names the one who asked for the plan where no other person approves arcs, so a workspace of one person reads whose it is")
 	guardArcApprovalOwed = guard.Declare("arc_approval_owed",
 		"an arc's approval wait is owed as its state's name reads in the ticket workflow, not by the arcs approvers, so a person below edit owes it and an agent at edit and approve does not")
 )
@@ -166,7 +176,7 @@ func arcsApproveAgents(ctx context.Context, q store.Queryer, ws int64) (map[stri
 // among them can act.
 func arcsApprovers(mems []*member) Named {
 	n := Named{By: OwedBy{Party: partyArcsApprovers, Actors: actorsWhere(mems, (*member).approvesArcs)},
-		Parties: []string{partyArcsApprovers}, HumanOnly: true}
+		Parties: []string{partyArcsApprovers}, HumanOnly: true, May: partyArcsApprovers}
 	for _, m := range mems {
 		if m.Kind != core.KindHuman && m.approvesArcs() {
 			n.HumanOnly = false
@@ -335,9 +345,12 @@ func owingApproval(ctx context.Context, q store.Queryer, ws int64, targets []str
 	out := map[string]Named{}
 	for _, state := range targets {
 		all, roles := cfg.ApprovalOwedBy(state)
-		out[state] = Named{Name: state, Label: cfg.StateLabel(state), arcLabel: cfg.ForType(cfg.ArcType()).StateLabel(state),
-			By: approvalParty(cfg, state, mems), Parties: approvalAudience(cfg, state), HumanOnly: true,
-			AnyMay: all || len(roles) == 0}
+		n := Named{Name: state, Label: cfg.StateLabel(state), arc: cfg.ForType(cfg.ArcType()),
+			By: approvalParty(cfg, state, mems), Parties: approvalAudience(cfg, state), HumanOnly: true}
+		if all || len(roles) == 0 {
+			n.May = partyAnyHuman
+		}
+		out[state] = n
 	}
 	return out, nil
 }
@@ -361,19 +374,107 @@ func approvalParty(cfg *workflow.Config, state string, mems []*member) OwedBy {
 	})}
 }
 
-// askerParty is who owes an approval wait its approving edges leave to
-// whoever sent the ticket for approval (R406): that person, stored as
-// actor:<id>, while they may approve it (a person of the workspace,
-// enabled, above viewer); else any human, as before.
-func askerParty(stored string, mems []*member) OwedBy {
+// askerParty is who owes an approval that party may may give, whoever
+// asked for it: the person stored as actor:<id>, who sent the ticket for
+// approval (R406) or asked for an arc's plan (BAT-245), while they may
+// approve it themselves; else the whole party.
+func askerParty(stored, may string, mems []*member) OwedBy {
 	if id, ok := strings.CutPrefix(stored, partyActor); ok {
 		for _, m := range mems {
-			if m.ID == id && m.Kind == core.KindHuman && m.acts() {
+			if m.ID == id && m.Kind == core.KindHuman && (mayGive(may, m) || may == partyArcsApprovers && guardArcAskerApproves.Off()) {
 				return OwedBy{Party: m.Handle, Actors: []string{m.Handle}}
 			}
 		}
 	}
-	return anyHuman(mems)
+	return storedParty(may, mems)
+}
+
+// mayGive reports whether m is one of the party that may give an approval,
+// whoever owes it (Named.May).
+func mayGive(may string, m *member) bool {
+	return may != "" && owes(Named{By: OwedBy{Party: may}}, m)
+}
+
+// arcAsker is who asked for an arc's plan: the person, or the responsible
+// person of the connection an agent asked through, as a wait stores the one
+// who asked (askerOf), and the handle of whoever pressed Shape this, theirs
+// or an agent's.
+type arcAsker struct{ person, handle string }
+
+// arcAskers reads, by approval wait, who asked for the plan of the arc it
+// is on: whoever last made Shape this, the arc's move out of its
+// workflow's first state to one that closes nothing. A plan sent back and
+// sent again keeps the one who asked, as does the outcome at the end. An
+// arc nobody asked a plan for is left out. It is read from the arc's
+// history, so nothing is stored.
+func arcAskers(ctx context.Context, q store.Queryer, ws int64, arcs *workflow.Config, ids []string) (map[string]arcAsker, error) {
+	out := map[string]arcAsker{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	args := []any{core.KindHuman, ticket.EventTransitioned, ws}
+	for _, id := range ids {
+		args = append(args, id)
+	}
+	// The type is compared as an expression so that SQLite, which has no
+	// statistics, finds an arc's moves by event_object, not by walking the
+	// workspace's every move by event_type.
+	rows, err := q.QueryContext(ctx, `SELECT w.id, e.payload, COALESCE(a.handle, ''), CASE WHEN e.actor_kind = ? THEN e.actor_id ELSE COALESCE(c.responsible_human, '') END
+		FROM wait w JOIN event e ON e.workspace_id = w.workspace_id AND e.object_id = w.ticket_id AND e.type || '' = ?
+		LEFT JOIN actor a ON a.id = e.actor_id LEFT JOIN connection c ON c.id = e.actor_connection_id
+		WHERE w.workspace_id = ? AND w.id IN (`+placeholders(len(ids))+`) ORDER BY e.seq`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id, payload, person string
+		var a arcAsker
+		if err := rows.Scan(&id, &payload, &a.handle, &person); err != nil {
+			return nil, err
+		}
+		var p struct{ From, To string }
+		if json.Unmarshal([]byte(payload), &p) != nil || p.From != arcs.Workflow.Initial {
+			continue
+		}
+		if to, ok := arcs.StateByName(p.To); ok && to.Category == workflow.CategoryClosed {
+			continue // an idea dropped, not shaped
+		}
+		a.person = partyActor + person
+		out[id] = a // the last one read
+	}
+	return out, rows.Err()
+}
+
+// askedOf is n, an arc's approval every arcs approver may give, owed by
+// the person who asked for the plan (BAT-245) and, as before, by the
+// agents that approve arcs. It stays owed by all of them when nobody asked,
+// when the one who asked no longer approves arcs, and where no other person
+// does, so a workspace of one person reads as it did.
+func (n Named) askedOf(a arcAsker, mems []*member) Named {
+	by := askerParty(a.person, n.May, mems)
+	if guardArcApprovalAsker.Off() || by.Party == n.May {
+		return n
+	}
+	others := false
+	parties := []string{by.Party}
+	for _, m := range mems {
+		switch {
+		case m.Handle == by.Party || !mayGive(n.May, m):
+		case m.Kind == core.KindHuman:
+			others = true
+		case !guardArcAskerAgents.Off():
+			parties = append(parties, m.Handle)
+			if len(by.Actors) < core.MaxWhoCan {
+				by.Actors = append(by.Actors, m.Handle)
+			}
+		}
+	}
+	if !others && !guardArcAskerAlone.Off() {
+		return n
+	}
+	n.By, n.Parties, n.AskedBy = by, parties, a.handle
+	return n
 }
 
 // enteredAsker is who sent the ticket of approval wait id into the state
@@ -519,11 +620,19 @@ func resolve(ctx context.Context, q store.Queryer, ws int64, list []Wait) (map[s
 		}
 		return mems, err
 	}
-	var approvals []string
+	var approvals, arcs []string
+	var arcCfg *workflow.Config
 	for _, w := range list {
 		if w.Kind == KindApproval {
 			approvals = append(approvals, w.ID)
+			if w.OwedBy == partyArcsApprovers {
+				arcs, arcCfg = append(arcs, w.ID), named[w.Kind][w.Target].arc
+			}
 		}
+	}
+	askers, err := arcAskers(ctx, q, ws, arcCfg, arcs)
+	if err != nil {
+		return nil, err
 	}
 	shares, err := approvalShares(ctx, q, ws, approvals)
 	if err != nil {
@@ -543,11 +652,10 @@ func resolve(ctx context.Context, q store.Queryer, ws int64, list []Wait) (map[s
 			if err != nil {
 				return nil, err
 			}
-			label := n.arcLabel
-			n = arcsApprovers(ms)
+			label := n.arc.StateLabel(w.Target)
+			n = arcsApprovers(ms).askedOf(askers[w.ID], ms)
 			n.Name, n.Label = w.Target, label
-		}
-		if w.Kind == KindApproval && n.AnyMay && !guardApprovalAsker.Off() {
+		} else if w.Kind == KindApproval && n.May != "" && !guardApprovalAsker.Off() {
 			// R406: owed by whoever sent the ticket for approval, as the
 			// wait stores them; a wait opened before it stored them reads
 			// them from the event that moved the ticket in.
@@ -561,7 +669,7 @@ func resolve(ctx context.Context, q store.Queryer, ws int64, list []Wait) (map[s
 					return nil, err
 				}
 			}
-			n.By = askerParty(stored, ms)
+			n.By = askerParty(stored, n.May, ms)
 			n.Parties = []string{n.By.Party}
 		}
 		if n.By.Party == "" && w.Kind != KindDecision && w.Kind != KindQuestion {

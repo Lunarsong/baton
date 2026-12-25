@@ -25,12 +25,13 @@ export function needsPlace(state: unknown): NeedsPlace | undefined {
 }
 
 /**
- * Whether an approval row is an arc's plan or outcome: needs.get names the
- * party it waits on, arcs_approvers (R257's G6, R279's B-B3), so a ticket
+ * Whether an approval row is an arc's plan or outcome: needs.get names who
+ * asked for the plan when it waits on that person (BAT-245), else the party
+ * it waits on, arcs_approvers (R257's G6, R279's B-B3), so a ticket
  * workflow's state of the same name never reads as an arc's.
  */
-export function arcApprovalState(r: Pick<OwedRow, 'kind' | 'owed_by'>): boolean {
-  return r.kind === 'approval' && r.owed_by === 'arcs_approvers'
+export function arcApprovalState(r: Pick<OwedRow, 'kind' | 'owed_by' | 'asked_by'>): boolean {
+  return r.kind === 'approval' && (!!r.asked_by || r.owed_by === 'arcs_approvers')
 }
 
 /** A focus proposal's row, told by its operation: its proposer's reason ('' when none), else undefined. */
