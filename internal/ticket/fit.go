@@ -10,8 +10,9 @@ import (
 
 // The size budgets of the ticket reads (appendix C2, plan section 9). A list
 // row is at most RowBudget bytes, 400, which keeps 68 title characters
-// beside its holder and lease as short values, so a page of 20 stays
-// within 8 KB (R200, CM3-G1); a board card, which adds the last change's
+// beside its holder and lease as short values, or fewer by what its arc
+// and step take, so a page of 20 stays within 8 KB (R200, CM3-G1); a board
+// card, which adds the last change's
 // time and compact actor, at most CardBudget: 1,128, the smallest at which
 // a card with every member at its longest keeps 61 title characters: 2d's
 // behind and fields_missing (R174, CM2D-G4) beside slice 3's claim members
