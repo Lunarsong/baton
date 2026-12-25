@@ -32,8 +32,8 @@ func TestRefusalsNameLabels(t *testing.T) {
 		{"arc, no state", arc, "idea", "ready", problem.CodeTransitionNotAllowed, `PA-7 cannot move from Idea to ready: the workflow has no state "ready".`},
 		{"Basic", cfg, "backlog", "in-progress", problem.CodeTransitionNotAllowed, "PA-7 cannot move from Backlog to In progress."},
 		{"no label", bare, "backlog", "done", problem.CodeTransitionNotAllowed, "PA-7 cannot move from backlog to done."},
-		{"a label sent", doing, "ready", "doing", problem.CodeTransitionNotAllowed, `PA-7 cannot move from Ready to doing: the workflow has no state "doing"; did you mean "in-progress"?.`},
-		{"Basic's label sent", cfg, "backlog", "Won't fix", problem.CodeTransitionNotAllowed, `PA-7 cannot move from Backlog to Won't fix: the workflow has no state "Won't fix"; did you mean "wont-fix"?.`},
+		{"a label sent", doing, "ready", "doing", problem.CodeTransitionNotAllowed, `PA-7 cannot move from Ready to doing: the workflow has no state "doing"; did you mean "in-progress"?`},
+		{"Basic's label sent", cfg, "backlog", "Won't fix", problem.CodeTransitionNotAllowed, `PA-7 cannot move from Backlog to Won't fix: the workflow has no state "Won't fix"; did you mean "wont-fix"?`},
 		{"two states' label sent", twice, "ready", "Doing", problem.CodeTransitionNotAllowed, `PA-7 cannot move from Ready to Doing: the workflow has no state "Doing".`},
 		{"arc, the claim", arc, "to-shape", "shaping", problem.CodeClaimRequired, "Moving PA-7 to Shaping needs your session's claim on it."},
 	} {

@@ -34,11 +34,11 @@ test('an arc its planner holds: the claim line under the strip, the Brief above 
   await expect(progress.getByTestId('progress-note')).toContainText('Reading the refund flow first.')
   const brief = page.getByTestId('arc-brief')
   await expect(brief).toBeVisible()
-  expect(await top(hold)).toBeGreaterThan(await top(page.getByTestId('arc-strip')))
-  expect(await top(hold)).toBeLessThan(await top(progress))
+  await expect.poll(async () => (await top(hold)) - (await top(page.getByTestId('arc-strip')))).toBeGreaterThan(0)
+  await expect.poll(async () => (await top(hold)) - (await top(progress))).toBeLessThan(0)
   // At 390 as at 1280, the Brief comes first, under the claim line, and Progress after it (R468).
-  expect(await top(hold)).toBeLessThan(await top(brief))
-  expect(await top(brief)).toBeLessThan(await top(progress))
+  await expect.poll(async () => (await top(hold)) - (await top(brief))).toBeLessThan(0)
+  await expect.poll(async () => (await top(brief)) - (await top(progress))).toBeLessThan(0)
   // The arc's own Decisions panel, folded under the plan (d15c), says what it counts.
   await page.locator('[data-testid="fold-chip"][data-fold="decisions"]').click()
   await expect(page.getByTestId('decisions-none')).toHaveText('None on this project, and its tickets wait on none.')
@@ -192,12 +192,12 @@ test('@phone plan review from the Dashboard: ‹ Dashboard and its place for cru
   // The plan comes first under the call, Plan review's account folded under it; When you approve opens under the call, one click away (d15c).
   const more = page.getByTestId('arc-more')
   await expect(more).toBeVisible()
-  expect(await top(more)).toBeGreaterThan(await top(page.getByTestId('arc-plan')))
+  await expect.poll(async () => (await top(more)) - (await top(page.getByTestId('arc-plan')))).toBeGreaterThan(0)
   await page.getByTestId('arc-what-approving').click()
   const when = page.getByTestId('arc-when')
   await expect(when).toBeVisible()
-  expect(await top(when)).toBeLessThan(await top(page.getByTestId('arc-plan')))
-  expect(await top(when)).toBeGreaterThan(await top(page.getByTestId('arc-brief').getByText('No receipt before the payment clears')))
+  await expect.poll(async () => (await top(when)) - (await top(page.getByTestId('arc-plan')))).toBeLessThan(0)
+  await expect.poll(async () => (await top(when)) - (await top(page.getByTestId('arc-brief').getByText('No receipt before the payment clears')))).toBeGreaterThan(0)
 
   // Show more lists the rest; a row's place is the same.
   await page.goto('/')

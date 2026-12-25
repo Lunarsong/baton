@@ -176,10 +176,12 @@ test.describe('at A13’s default limits', () => {
     const ops = await humanOn(lead.web, 'PA', 'ops', 'member')
     const create = (i: number) => ops.call('POST', '/v1/workspaces/PA/tickets', { title: `Rate check ${i}`, type: 'task', priority: 'normal' })
     // The allowance refills evenly, one write every 500 ms at 120 a minute, so
-    // the 121 go at once: their refusal is the 121st unless they took longer
-    // to arrive, and each 500 ms they took may let one more through.
+    // the 121 go close together: their refusal is the 121st unless they took
+    // longer to arrive, and each 500 ms they took may let one more through.
+    // Not all at once: a write waits 5 s at most for those before it.
     const t0 = Date.now()
-    const replies = await Promise.all(Array.from({ length: 121 }, (_, i) => create(i)))
+    const replies: Awaited<ReturnType<typeof create>>[] = []
+    for (let i = 0; i < 121; i += 30) replies.push(...(await Promise.all(Array.from({ length: Math.min(30, 121 - i) }, (_, j) => create(i + j)))))
     let taken = replies.filter((r) => r.status === 201).length
     let refused = replies.find((r) => r.status === 429)
     expect(replies.filter((r) => r.status !== 201 && r.status !== 429)).toEqual([])
