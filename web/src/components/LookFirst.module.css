@@ -115,6 +115,14 @@
   overflow: hidden;
 }
 
+/* Why to look, whole: at most 160 characters. */
+.why {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
 .where {
   display: flex;
   flex-wrap: wrap;

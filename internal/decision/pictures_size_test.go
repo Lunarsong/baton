@@ -50,7 +50,7 @@ func TestGoldenSizes4Pictures(t *testing.T) {
 					var l []any
 					for i := 0; i < api.DecisionLooksMax; i++ {
 						l = append(l, body{"url": "https://design.example.org/" + strings.Repeat(fmt.Sprint(i), 1000-len("https://design.example.org/")),
-							"label": s.text(fmt.Sprintf("L%d ", i), 80), "kind": "pull_request", "image": "attachment:" + picture()})
+							"label": s.text(fmt.Sprintf("L%d ", i), 80), "why": s.text(fmt.Sprintf("W%d ", i), api.DecisionLookWhyMax), "kind": "pull_request", "image": "attachment:" + picture()})
 					}
 					return l
 				}
@@ -113,6 +113,20 @@ func TestGoldenSizes4Pictures(t *testing.T) {
 					}
 					if a := d.EffectiveAnswer; a != nil {
 						pictureLeft = pictureLeft || len(a.Images) > 0
+					}
+					// Why to look goes before a look does, and is counted for
+					// the looks still here (R467).
+					whys := 0
+					for _, l := range d.Looks {
+						if l.Why != "" {
+							whys++
+						}
+					}
+					if whys+card.Omitted["look_whys"] != len(d.Looks) || (d.LooksOmitted > 0 && whys > 0) {
+						t.Errorf("%s: %d looks, %d with why, %d omitted; %v", sh.name, len(d.Looks), whys, d.LooksOmitted, card.Omitted)
+					}
+					if len(d.Looks) > 0 {
+						t.Logf("%s: %d looks kept, %d with why", sh.name, len(d.Looks), whys)
 					}
 					if len(d.Options) != 6 || (textCut && pictureLeft) {
 						t.Errorf("%s: text was cut while a picture stayed (%d options)", sh.name, len(d.Options))
