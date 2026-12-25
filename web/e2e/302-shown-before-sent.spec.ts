@@ -88,6 +88,49 @@ test('Add agents: an Add pressed before the agent is read sends nothing, and the
   expect(want(await lead.web.call('GET', connectionPath('impl-2', impl.connectionId)), 200, 'connection.get').connection.workspaces.sort()).toEqual(['BASIC', 'PA'])
 })
 
+test('Add agents: a workspace the person chose that the agent is in already leaves none chosen, and Add waits for another', async ({ leadPage: page, lead }) => {
+  want(await lead.web.call('POST', '/v1/workspaces', { key: 'PB', name: 'Project B', admin: 'lead' }), 201, 'workspace.create')
+  const impl = await agentOn(lead.web, 'PA', 'impl-2', 'win-1', 'implementer')
+  await page.goto('/team?open=impl-2')
+  const sent = writes(page)
+  await page.getByRole('button', { name: 'Add impl-2 to a workspace…' }).click()
+  const dialog = page.getByTestId('add-agent')
+  const add = dialog.getByTestId('add-agent-add')
+  await expect(add).not.toHaveAttribute('aria-disabled')
+  // Someone else adds impl-2 to the workspace the person chooses, before what it has there is read.
+  const chosen = await hold(page, /\/v1\/agents\?.*\bin=PB\b/)
+  await dialog.getByLabel('Workspace').selectOption('PB')
+  await chosen.held
+  want(await lead.web.call('POST', '/v1/workspaces/PB/members', { handle: 'impl-2', access: 'agent', roles: ['implementer'] }), 201, 'member.add')
+  chosen.release()
+  await expect(dialog.getByTestId('foot-note')).toHaveText('impl-2 is in Project B already. Choose another workspace.')
+  await expect(dialog.getByLabel('Workspace').locator('option:checked')).toHaveText('Choose a workspace…')
+  await pressAnyway(add)
+
+  // Forced colours draw it as they draw a disabled button, not as one that can be pressed.
+  await page.emulateMedia({ forcedColors: 'active' })
+  const [drawn, disabled, live] = await add.evaluate((b) => {
+    const colour = (e: Element) => getComputedStyle(e).color
+    const off = b.cloneNode(true) as HTMLButtonElement
+    off.disabled = true
+    delete off.dataset.blocked
+    b.after(off)
+    const out = [colour(b), colour(off), colour(b.previousElementSibling!)]
+    off.remove()
+    return out
+  })
+  expect([drawn, drawn === live]).toEqual([disabled, false])
+  await page.emulateMedia({ forcedColors: null })
+
+  await dialog.getByLabel('Workspace').selectOption('BASIC')
+  await expect(add).not.toHaveAttribute('aria-disabled')
+  expect(sent).toEqual([])
+  await add.click()
+  await expect(dialog).toBeHidden()
+  expect(sent).toEqual([`POST ${connectionPath('impl-2', impl.connectionId, '/workspaces')}`])
+  expect(want(await lead.web.call('GET', connectionPath('impl-2', impl.connectionId)), 200, 'connection.get').connection.workspaces.sort()).toEqual(['BASIC', 'PA'])
+})
+
 test('a read that fails is offered again in the dialog, and nothing is sent until it is read', async ({ leadPage: page, lead }) => {
   want(await lead.web.call('POST', '/v1/workspaces', { key: 'ATLAS', name: 'Atlas', admin: 'lead' }), 201, 'workspace.create')
   await agentOn(lead.web, 'PA', 'impl-2', 'win-1', 'implementer')
@@ -135,6 +178,9 @@ test('Enrol an agent: Cancel while the account is being made sends nothing more,
   await enrol.getByRole('button', { name: 'Add connection' }).click()
   await account.held
   await enrol.getByRole('button', { name: 'Cancel' }).dblclick()
+  // Chrome closes a dialog itself at a second Escape with nothing pressed between: this one stays, to say what was made.
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
   await expect(enrol.getByTestId('foot-note')).toHaveText('Stopping: one request is on its way, and nothing more is sent.')
   account.release()
   const left = enrol.getByTestId('add-connection-left')
