@@ -218,7 +218,10 @@ func noticeHooks() deps.Module {
 				return similar.RelatedNoticeFor(ctx, q, actorID, d.Clock.NowMs())
 			},
 		})
-		httpapi.UseNotices(func(ctx context.Context, d deps.Deps, sessionID, actorID string, budget int) ([]string, error) {
+		httpapi.UseNotices(func(ctx context.Context, d deps.Deps, sessionID, actorID string, waited bool, budget int) ([]string, error) {
+			if waited {
+				ctx = notice.Waiting(ctx)
+			}
 			// The notices judge time as reads do, at the engine's clock (R339).
 			return notice.For(core.WithClock(ctx, d.Clock), d.Store.R, identity.SessionRef{SessionID: sessionID, ActorID: actorID}, budget)
 		})

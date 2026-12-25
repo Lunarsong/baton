@@ -79,8 +79,9 @@ func TestReadyOnlyNow(t *testing.T) {
 
 // TestShapingReadsSession (R231): whether an agent's ready_for=me offers
 // an arc in To shape follows its session's scopes, as stage 2a reads
-// them: arcs_propose added on its connection reaches the agent's next
-// session, not the session it holds.
+// them, not its connection's: arcs_propose added on the connection reaches
+// the session it holds at once (BAT-D123), and a session holding less than
+// its connection is offered none.
 func TestShapingReadsSession(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := newWorld(t, engine)
@@ -97,8 +98,15 @@ func TestShapingReadsSession(t *testing.T) {
 		}
 		w.lead.Call("connection.update", apitest.P{"handle": "impl-1", "id": impl.ConnectionID}, body{"expected_version": version,
 			"scopes": []string{"read", "write", "arcs_propose"}, "confirm": []string{"arcs_propose"}}).WantStatus(t, http.StatusOK)
+		if keys := w.readyKeys(impl); !slices.Contains(keys, arc) {
+			t.Errorf("arcs_propose added: the live session's ready_for=me %v; want %s", keys, arc)
+		}
+		if _, err := w.Store().W.ExecContext(context.Background(), `UPDATE credential SET scopes = '["read","write"]' WHERE session_id = ?`,
+			impl.SessionID); err != nil {
+			t.Fatal(err)
+		}
 		if keys := w.readyKeys(impl); slices.Contains(keys, arc) {
-			t.Errorf("the session started before arcs_propose was added lists %s: %v", arc, keys)
+			t.Errorf("a session without its connection's arcs_propose lists %s: %v", arc, keys)
 		}
 		var started api.SessionStartOut
 		impl.Connection().Call("session.start", nil, body{"acting_roles": body{apitest.PA: "coordinator"}, "install_id": impl.InstallID,

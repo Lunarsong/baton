@@ -597,11 +597,12 @@ func identitySizes(t *testing.T, g *limits, s script) {
 		t.Errorf("session.get: model %q, harness %q, %d acting roles, truncated %v", v.Model, v.Harness, len(v.ActingRoles), v.Truncated)
 	}
 	// session.get also carries the permissions behind the session (R178),
-	// and no budget names it: measured with two permissions added to the
-	// connection while the session holds the two it started with.
+	// and no budget names it: measured with two permissions its connection
+	// holds and it does not.
 	cv, _ := connectionVersion(t, lead, boxes[0].added.Connection.ID)
 	lead.Call("connection.update", apitest.P{"id": boxes[0].added.Connection.ID}, body{"expected_version": cv,
 		"scopes": []string{"read", "write", "decide", "attach"}, "confirm": []string{"decide"}}).WantStatus(t, http.StatusOK)
+	exec(t, w, `UPDATE credential SET scopes = '["read","write"]' WHERE session_id = ? AND kind = 'session_token'`, first.Session.ID)
 	sessionGet := lead.Call("session.get", apitest.P{"id": first.Session.ID}, nil).WantStatus(t, http.StatusOK)
 	sessionGet.JSON(t, &sg)
 	if strings.Join(sg.Session.Scopes, ",") != "attach,decide,read,write" || strings.Join(sg.Session.SessionScopes, ",") != "read,write" {

@@ -47,10 +47,10 @@ test('Enrol an agent sends confirm for decide; Edit permissions confirms propose
   expect(impl.connectionId).toMatch(/^c_/)
 
   const connection = page.locator('[data-testid="connection"][data-host="box-c"]')
-  await expect(connection.getByTestId('connection-status')).toContainText('enrolled', { timeout: 8000 })
+  await expect(connection.getByTestId('connection-status')).toHaveText(/in use now|not in use/, { timeout: 8000 })
   // The poll that saw it enrolled may predate its session: read the row again.
   await page.reload()
-  await expect(connection.getByTestId('connection-permissions')).toContainText('decide')
+  await expect(connection.locator('[data-scope="decide"][data-held]')).toBeVisible()
   await connection.getByRole('button', { name: 'Details' }).click()
   await expect(connection.getByTestId('live-session')).toHaveCount(1)
 
@@ -93,7 +93,7 @@ test('a proposal that gives a connection decide says what decide allows, and its
   // The change in a few words, the agent named by its path; who asks, why it waits and what approving does under it.
   await expect(page.getByTestId('proposal-what')).toHaveText('Change box-a (impl-1)’s permissions')
   await expect(card.getByTestId('proposal-why')).toHaveText(
-    'coord-1, an agent, asks for this. An agent’s change to a connection’s permissions waits for an admin of every workspace it reaches, a person who runs this server, or an agent allowed to approve. Approving gives it the new permissions from its next session.',
+    'coord-1, an agent, asks for this. An agent’s change to a connection’s permissions waits for an admin of every workspace it reaches, a person who runs this server, or an agent allowed to approve. Approving gives it the new permissions at once, in the session it is in.',
   )
   const decide = card.getByTestId('proposal-permissions').locator('[data-scope="decide"]')
   await expect(decide).toContainText('new')

@@ -43,14 +43,15 @@ test('adds a connection, shows its code once, confirms and revokes it', async ({
   // Enrol through the API with the code shown, and start a session: the page sees both.
   const impl = await enrolAndStart(baton, code, 'box-a', { PA: 'implementer' })
   want(await impl.session.call('GET', '/v1/tickets/PA-1'), 200, 'ticket.get')
-  await expect(connection.getByTestId('connection-status')).toContainText('enrolled', { timeout: 8000 })
+  await expect(connection.getByTestId('connection-status')).toHaveText(/in use now|not in use/, { timeout: 8000 })
   await page.reload()
-  // The card says when it was last seen, and how many live sessions it has;
+  // The card says it is in use and when it was last seen;
   // Details (connection.get) says from where, and lists the sessions.
   await expect(connection.getByTestId('connection-last-use')).toContainText('just now')
-  await expect(connection).toContainText('1 live session')
+  await expect(connection.getByTestId('connection-status')).toHaveText('in use now')
   await connection.getByRole('button', { name: 'Details' }).click()
-  await expect(connection.getByTestId('connection-last-use')).toContainText('from 127.0.0.1')
+  await expect(connection).toContainText('1 live session')
+  await expect(connection.getByTestId('connection-used-from')).toContainText('from 127.0.0.1')
   await expect(connection.getByTestId('live-session')).toHaveCount(1)
   await expect(connection.getByTestId('live-session')).toContainText(`s_…${impl.sessionId.slice(-4)}`)
   // Where its token works from, in plain words (round 3, R3-60).
@@ -66,7 +67,9 @@ test('adds a connection, shows its code once, confirms and revokes it', async ({
 
   // Disconnect it: its session ends, and the agent's next call is refused.
   await page.goto('/team?ws=PA&chip=agents&open=all')
-  await expect(connection).toContainText('confirmed')
+  await expect(connection).not.toContainText('not confirmed')
+  await connection.getByRole('button', { name: 'Details' }).click()
+  await expect(connection).toContainText('lead · confirmed')
   await connection.getByRole('button', { name: 'Disconnect box-a' }).click()
   const revoke = page.getByRole('dialog', { name: 'Disconnect box-a' })
   await revoke.getByLabel('Reason').fill('The laptop was replaced')

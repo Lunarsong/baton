@@ -13,6 +13,7 @@ test('Edit permissions: helper text under each, one confirmation when decide is 
   const impl = await agentOn(lead.web, 'PA', 'impl-1', 'box-a', 'implementer')
   await page.goto('/team?ws=PA&open=impl-1')
   const box = page.locator('[data-testid="connection"][data-host="box-a"]')
+  await box.getByRole('button', { name: 'Details', exact: true }).click()
   await box.getByTestId('connection-rescope').click()
   const dialog = page.getByRole('dialog', { name: 'Permissions of box-a' })
   const decide = dialog.getByRole('checkbox', { name: 'decide', exact: true })

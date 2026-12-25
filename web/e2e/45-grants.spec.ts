@@ -60,7 +60,9 @@ test('an admin turns grants on, grants coord-1 three uses, sees its uses, and re
 
   // Team says box-m came in under the grant, under its agent.
   await page.goto('/team?ws=PA&chip=agents&open=all')
-  await expect(page.locator('[data-testid="connection"][data-host="box-m"]').getByTestId('connection-came-in')).toHaveText(`under coord-1's grant g_…${grantId!.slice(-4)}, given by lead`)
+  const boxM = page.locator('[data-testid="connection"][data-host="box-m"]')
+  await boxM.getByRole('button', { name: 'Details', exact: true }).click()
+  await expect(boxM.getByTestId('connection-came-in')).toHaveText(`under coord-1's grant g_…${grantId!.slice(-4)}, given by lead`)
   await page.goto('/w/PA/admin/grants')
 
   // Revoke, with "also revoke what it made" ticked from the start.
@@ -138,6 +140,7 @@ test('an admin gives provision on the web, confirmed once at Save, and the grant
 
   await page.goto('/team?ws=PA&open=coord-1')
   const box = page.locator('[data-testid="connection"][data-host="box-k"]')
+  await box.getByRole('button', { name: 'Details', exact: true }).click()
   await box.getByTestId('connection-rescope').click()
   const dialog = page.getByRole('dialog', { name: 'Permissions of box-k' })
   // Each permission says what it does; adding provision confirms once, at Save (R95(a), revised).

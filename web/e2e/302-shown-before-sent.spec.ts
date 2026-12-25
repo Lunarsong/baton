@@ -228,7 +228,9 @@ test('two quick presses, or a key held down, on a button that asks before it giv
   }
 
   await page.goto('/team?ws=PA&open=impl-2')
-  await page.locator('[data-testid="connection"][data-host="win-1"]').getByTestId('connection-rescope').click()
+  const win = page.locator('[data-testid="connection"][data-host="win-1"]')
+  await win.getByRole('button', { name: 'Details', exact: true }).click()
+  await win.getByTestId('connection-rescope').click()
   const permissions = page.getByRole('dialog', { name: 'Permissions of win-1' })
   await permissions.getByRole('checkbox', { name: 'propose', exact: true }).check()
   await asksOnly(permissions, permissions.getByTestId('rescope-save'))

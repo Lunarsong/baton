@@ -12,7 +12,7 @@
 // unless it is taken away too; a write given and taken back again leaves
 // the row as it was.
 import type { ConnectionRow } from '../api/types'
-import { ARC_SCOPES, isArcScope, LEVEL_WORDS, levelOf, powersGiven, scopeChange, type ArcsLevel, type Confirmed } from './approvals'
+import { ARC_SCOPES, isArcScope, LEVEL_WORDS, levelOf, lost, powersGiven, scopeChange, type ArcsLevel, type Confirmed } from './approvals'
 export { ARC_SCOPES, LEVEL_WORDS, levelOf, type ArcsLevel } from './approvals'
 import { plural } from './format'
 import { guard } from './guard'
@@ -408,13 +408,14 @@ export function reviewLead(sent: readonly Change[]): string {
   return `${plural(n, 'change')}${of}. Each connection changes as shown; the rest of its permissions stay as they are.`
 }
 
-/** A review line's warning: what a removal does to the connection's live sessions, now. Empty when nothing is removed. */
+/** A review line's warning: what a removal does to the connection's live sessions, now. Empty when nothing is taken away. */
 export function endsWords(ch: Change): string {
-  if (ch.removed.length === 0 || reviewWords.off()) return ''
+  const gone = lost(ch)
+  if (gone.length === 0 || reviewWords.off()) return ''
   const n = ch.row.live_sessions ?? 0
   return n
-    ? `Taking ${andList(ch.removed)} away ends its ${plural(n, 'live session')} now. ${ch.row.agent} starts a new one there with ${andList(ch.next)}.`
-    : `Taking ${andList(ch.removed)} away ends any live session it has now.`
+    ? `Taking ${andList(gone)} away ends its ${plural(n, 'live session')} now. ${ch.row.agent} starts a new one there with ${andList(ch.next)}.`
+    : `Taking ${andList(gone)} away ends any live session it has now.`
 }
 
 /** A review line's claim, when write is taken away from a connection that held claim: Keeps claim or Loses claim. */

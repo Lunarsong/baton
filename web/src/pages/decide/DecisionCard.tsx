@@ -1276,6 +1276,6 @@ function blocksText(keys: readonly string[], count: number): string {
 }
 
 /** " leaving Backlog": the state a blocked ticket's move out of waits on the decision, by its label, a project's by its own workflow's. */
-function Leaving({ ticket, state }: { ticket: string; state: string }) {
+export function Leaving({ ticket, state }: { ticket: string; state: string }) {
   return <> leaving {eitherStateLabel(useConfig(wsOfTicket(ticket)).data, state)}</>
 }

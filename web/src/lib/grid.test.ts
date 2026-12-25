@@ -175,6 +175,11 @@ describe("the review's words (ui_grid_review_words)", () => {
     expect(endsWords(change(a, [], ['write']))).toBe('Taking write away ends its 1 live session now. impl-1 starts a new one there with read.')
     expect(endsWords(change({ ...a, live_sessions: 0 }, [], ['write']))).toBe('Taking write away ends any live session it has now.')
     expect(endsWords(change(a, ['attach'], []))).toBe('')
+    // A projects level raised takes nothing away; one lowered or removed does.
+    expect(endsWords(change(a, ['arcs'], ['arcs_propose']))).toBe('')
+    expect(endsWords(change(a, ['arcs'], ['arcs_propose', 'write']))).toContain('Taking write away ends')
+    expect(endsWords(change(a, ['arcs_propose'], ['arcs']))).toContain('Taking arcs away ends')
+    expect(endsWords(change(a, [], ['arcs']))).toContain('Taking arcs away ends')
   })
 })
 

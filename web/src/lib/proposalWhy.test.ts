@@ -33,7 +33,7 @@ const kinds: [WhyOf, string, string][] = [
   [
     of('connection.update', "Set connection box-a (builder-1)'s scopes from read, write to read, write, decide", { scopes: ['read', 'write', 'decide'] }, { handle: 'builder-1', id: 'c_1' }),
     'Change box-a (builder-1)’s permissions',
-    `planner-1, an agent, asks for this. An agent’s change to a connection’s permissions waits for an admin of every workspace it reaches, a person who runs this server${ALSO}. Approving gives it the new permissions from its next session.`,
+    `planner-1, an agent, asks for this. An agent’s change to a connection’s permissions waits for an admin of every workspace it reaches, a person who runs this server${ALSO}. Approving gives it the new permissions at once, in the session it is in.`,
   ],
   [of('connection.revoke', 'Revoke connection box-a (builder-1)', { reason: 'lost' }, { handle: 'builder-1', id: 'c_1' }), 'Revoke the connection box-a (builder-1)', `planner-1, an agent, asks for this. An agent’s wish to end a connection waits for a workspace admin, a person who runs this server${ALSO}. Approving ends it in this workspace, and in any other you are an admin of; approved by a person who runs this server, it ends everywhere.`],
   [{ ...of('config.change', "Change SHOP's config: labels", { expected_version: 4, config: {} }), diff: [{ path: 'labels[3]', after: 'web-ui' }] } as WhyOf, 'Add label web-ui', `planner-1, an agent, asks for this. An agent’s change to a workspace’s config waits for an admin of it${ALSO}. Approving puts it in force at once, as config version 5.`],
@@ -50,6 +50,12 @@ describe('every proposable operation', () => {
   it('is one the API marks proposable, with its line here', () => {
     expect(ops.map((o) => o.operationId).sort()).toEqual(Object.keys(WHY).sort())
     expect(kinds.map(([p]) => p.operation).sort()).toEqual(Object.keys(WHY).sort())
+  })
+  it('says a projects level raised holds at once, and one lowered ends the live sessions', () => {
+    const line = (from: string, to: string) =>
+      approvalWhy(of('connection.update', `Set connection box-a (builder-1)'s scopes from read, ${from} to read, ${to}`, { scopes: ['read', to] }, { handle: 'builder-1', id: 'c_1' }))!.does
+    expect(line('arcs_propose', 'arcs')).toBe('Approving gives it the new permissions at once, in the session it is in.')
+    expect(line('arcs', 'arcs_propose')).toBe('Approving changes them at once and ends its live sessions.')
   })
   it.each(kinds.map(([p, h, l]) => [p.operation, p, h, l] as const))('%s: a short heading, and the line', (_, p, heading, why) => {
     expect(proposalHeading(p)).toBe(heading)
