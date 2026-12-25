@@ -207,7 +207,12 @@ export function checkPlace(p: Pick<CheckPlace, 'object' | 'ticket' | 'entry' | '
 }
 
 /** The codes each count of the arc checks holds (R408). */
-const planCodes: CheckPlace['code'][] = ['step_measure', 'done_when_pull_request', 'plan_long', 'steps_alike', 'steps_without_tickets']
+const planCodes: CheckPlace['code'][] = ['step_measure', 'done_when_pull_request', 'plan_long', 'steps_alike', 'steps_without_tickets', 'ticket_without_step']
+
+/** A place of the arc checks: a ticket on no step of its arc's plan says so ("PA-9 · no step"); the rest read as checkPlace's. */
+function planPlace(p: CheckPlace): { text: string; to: string } {
+  return p.code === 'ticket_without_step' ? { text: `${p.ticket} · no step`, to: `/t/${p.ticket}` } : checkPlace(p)
+}
 
 /** The find check's code (R414): a near-duplicate warned or refused. */
 const POSSIBLE_DUPLICATE = 'possible_duplicate'
@@ -293,7 +298,7 @@ export function AgentChecksPanel({ ws }: { ws: string }) {
                   <CheckCount label="Pictures" count={a.pictures} places={(a.places ?? []).filter((p) => p.code === 'pictures_not_in_decision')} />
                   <CheckCount label="Answers" count={a.answers} places={(a.places ?? []).filter((p) => p.code === 'answer_as_note')} />
                   {/* Five codes of up to ten places each: the newest ten, as each other count shows. */}
-                  <CheckCount label="Plans" count={a.plans} places={(a.places ?? []).filter((p) => planCodes.includes(p.code)).slice(0, 10)} />
+                  <CheckCount label="Plans" place={planPlace} count={a.plans} places={(a.places ?? []).filter((p) => planCodes.includes(p.code)).slice(0, 10)} />
                   <CheckCount label="Trackers" count={a.trackers} places={(a.places ?? []).filter((p) => p.code === 'outside_tracker')} />
                   <CheckCount label="Near-duplicates" count={a.duplicates} places={(a.places ?? []).filter((p) => p.code === POSSIBLE_DUPLICATE)} place={duplicatePlace} />
                 </tr>

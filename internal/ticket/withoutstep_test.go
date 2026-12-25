@@ -1,6 +1,7 @@
 package ticket_test
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -19,9 +20,10 @@ import (
 // with a warning that names the open steps, five and a count, by place,
 // words and id, and the ticket.update that puts it on one, which works as
 // the warning gives it. The arc is the nearest one above the ticket. A
-// person's ticket, a smaller arc, a ticket made from a step, and one under
-// an arc that is closed or has no open step are not warned. The warning
-// is at most 1 KB, and the same command sent again answers the same.
+// person's ticket, a smaller arc, a ticket made from a live step or below
+// one that is, and one under an arc that is closed or has no open step are
+// not warned. The warning is at most 1 KB, and the same command sent again
+// answers the same.
 func TestTicketWithoutStep(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := newWorld(t, engine)
@@ -42,8 +44,11 @@ func TestTicketWithoutStep(t *testing.T) {
 			open = append(open, w.planItem(arc, text, ""))
 		}
 		w.setStep(arc, done, "done")
+		posted := w.create(w.lead, apitest.PA, body{"title": "Card in an envelope", "parent": arc, "fields": body{"from_item": gone}})
 		w.setStep(arc, gone, "dropped")
 		task := w.create(w.lead, apitest.PA, body{"title": "Card number field", "parent": arc, "fields": body{"from_item": open[0]}})
+		below := w.child(task, "Card number checksum")
+		stray := w.child(arc, "Card artwork")
 		effort := w.create(w.lead, apitest.PA, body{"type": "arc", "title": "Gift card emails", "parent": arc})
 		one := w.arcIn("shaping", "Search")
 		title := w.planItem(one, "A shopper finds a book by its title", "")
@@ -60,6 +65,24 @@ func TestTicketWithoutStep(t *testing.T) {
 			first := string(rune('ア' + 2*i))
 			id := w.planItem(wide, first+strings.Repeat("ギフトカード", 30), "")
 			widest = append(widest, fmt.Sprintf("%d “%sギフトカードギフトカードギフトカードギ…” (%s)", i+1, first, id))
+		}
+		// Two steps at one position, in the order item.list gives them.
+		twins := w.arcIn("building", "Order history")
+		for _, text := range []string{"A shopper sees past orders", "A shopper orders again", "A shopper hides an order"} {
+			w.planItem(twins, text, "")
+		}
+		if _, err := w.Store().W.ExecContext(context.Background(), `UPDATE item SET position = (SELECT MIN(i.position) FROM item i WHERE i.ticket_id = item.ticket_id)
+			WHERE ticket_id = ? AND text = 'A shopper orders again'`, w.ticketID(twins)); err != nil {
+			t.Fatal(err)
+		}
+		var listed api.ItemListOut
+		w.lead.Call("item.list", apitest.P{"key": twins}, nil).WantStatus(t, http.StatusOK).JSON(t, &listed)
+		var twin []string
+		for i, it := range listed.Items {
+			twin = append(twin, fmt.Sprintf("%d “%s” (%s)", i+1, it.Text, it.ID))
+		}
+		if len(twin) != 3 || listed.Items[0].Text != "A shopper orders again" {
+			t.Fatalf("item.list: %q; want the step changed last first", twin)
 		}
 		settled := w.arcIn("building", "Receipts by email")
 		w.setStep(settled, w.planItem(settled, "A shopper gets the receipt by email", ""), "done")
@@ -97,13 +120,18 @@ func TestTicketWithoutStep(t *testing.T) {
 			says []string // the warning's words on the steps, on which it fits and on leaving it
 		}{
 			{"an agent's under the arc", impl, body{"parent": arc}, arc, many},
-			{"an agent's under a ticket of the arc", impl, body{"parent": task}, arc, many},
+			{"an agent's under a ticket of the arc on no step", impl, body{"parent": stray}, arc, many},
+			{"an agent's under a ticket on a dropped step", impl, body{"parent": posted}, arc, many},
+			{"an agent's under an arc with two steps at one position", impl, body{"parent": twins}, twins, []string{"Its open steps, by place in the plan: " +
+				twin[0] + ", " + twin[1] + " and " + twin[2], "one of them", "If no step fits, leave it."}},
 			{"an agent's under an arc with three steps", impl, body{"parent": few}, few, []string{"Its open steps, by place in the plan: 1 “A shopper saves a book for later” (" + wish[0] +
 				"), 2 “A friend sees the list” (" + wish[1] + ") and 3 “A bought book leaves the list” (" + wish[2] + ")", "one of them", "If no step fits, leave it."}},
 			{"an agent's under an arc with one step", impl, body{"parent": one}, one, []string{"Its one open step is step 1 “A shopper finds a book by its title” (" + title + ")", "that step", "If it does not fit, leave it."}},
 			{"an agent's under an arc with long steps", impl, body{"parent": wide}, wide, []string{"Its open steps, by place in the plan: " +
 				strings.Join(widest[:5], ", ") + " and 1 more, which item.list (GET /v1/tickets/" + wide + "/items) lists", "one of them", "If no step fits, leave it."}},
 			{"an agent's made from a step", impl, body{"parent": arc, "fields": body{"from_item": open[1]}}, "", nil},
+			{"an agent's under a ticket on a step", impl, body{"parent": task}, "", nil},
+			{"an agent's two below a ticket on a step", impl, body{"parent": below}, "", nil},
 			{"a person's", w.lead, body{"parent": arc}, "", nil},
 			{"an agent's smaller arc", impl, body{"parent": arc, "type": "arc"}, "", nil},
 			{"an agent's under a smaller arc with no plan", impl, body{"parent": effort}, "", nil},

@@ -60,7 +60,7 @@ type TicketCreateOut struct {
 	Items *Effects `json:"items,omitempty" doc:"The items its template's checklist added"`
 	// Warnings never refuse: the ticket and its summary are kept, as
 	// summary.update keeps an edit (R390).
-	Warnings []problem.Violation `json:"warnings,omitempty" doc:"What was kept but is worth a look: unknown_mention, under each summary field (as summary.notes) whose @handles name no member of the workspace, which stay text; outside_tracker on title, when the title names an issue in another tracker, as ticket.update's; where agent checks say refuse, an agent's is refused 422 outside_tracker; ticket_without_step on fields.from_item, on an agent's ticket under an arc whose plan has open steps, made from none of them: it names the open steps, five and a count, and the ticket.update that puts the ticket on one"`
+	Warnings []problem.Violation `json:"warnings,omitempty" doc:"What was kept but is worth a look: unknown_mention, under each summary field (as summary.notes) whose @handles name no member of the workspace, which stay text; outside_tracker on title, when the title names an issue in another tracker, as ticket.update's; where agent checks say refuse, an agent's is refused 422 outside_tracker; ticket_without_step on fields.from_item, on an agent's ticket under an arc whose plan has open steps, when neither it nor a ticket between it and the arc is on one: it names the open steps, five and a count, and the ticket.update that puts the ticket on one"`
 	EventSeq int64               `json:"event_seq"`
 	// AddedTo is the open ticket duplicate_of added the report to, which
 	// ticket names too, at its version; no ticket was filed (R446).

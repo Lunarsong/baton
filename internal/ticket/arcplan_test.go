@@ -137,8 +137,10 @@ func TestArcPlanChecks(t *testing.T) {
 // done_when_pull_request on item.add and the arc's steps_without_tickets
 // on its move into plan review under plans, and a plan's plan_long and
 // steps_alike there too; a step's outside_tracker on item.update and a
-// title's on ticket.create and ticket.update under trackers; each with its
-// place. A person's warned step and an agent's refused one are not counted.
+// title's on ticket.create and ticket.update under trackers; a ticket it
+// makes on no step of the arc's plan (ticket_without_step) under plans;
+// each with its place. A person's warned step and an agent's refused one
+// are not counted.
 func TestArcChecksCounted(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := newWorld(t, engine)
@@ -155,7 +157,7 @@ func TestArcChecksCounted(t *testing.T) {
 		plan.Call("item.update", apitest.P{"key": arc, "id": second.Item.ID}, body{"idempotency_key": "PA:step:2:done", "expected_version": second.Item.Version,
 			"fields": body{"done_when": "Closes example.com/shop/web/issues/88"}}).WantStatus(t, http.StatusOK)
 		var made api.TicketCreateOut
-		plan.Call("ticket.create", apitest.P{"ws": apitest.PA}, body{"type": "task", "title": "Fix receipts, see example.com/shop/web/issues/88",
+		plan.Call("ticket.create", apitest.P{"ws": apitest.PA}, body{"type": "task", "title": "Fix receipts, see example.com/shop/web/issues/88", "parent": arc,
 			"summary": body{"goal": "Receipts are right."}, "idempotency_key": "PA:task"}).WantStatus(t, http.StatusCreated).JSON(t, &made)
 		task := made.Ticket.Key
 		plan.Call("ticket.update", apitest.P{"key": task}, body{"idempotency_key": "PA:task:title", "expected_version": w.version(task),
@@ -184,8 +186,8 @@ func TestArcChecksCounted(t *testing.T) {
 		if len(out.Agents) != 1 {
 			t.Fatalf("agent_check.counts: %+v; want plan-1 alone", out.Agents)
 		}
-		if a := out.Agents[0]; a.Agent != "plan-1" || a.Plans != 5 || a.Trackers != 3 || a.Asks+a.Pictures+a.Answers != 0 {
-			t.Errorf("plan-1's counts: %+v; want plans 5 and trackers 3, nothing else", a)
+		if a := out.Agents[0]; a.Agent != "plan-1" || a.Plans != 6 || a.Trackers != 3 || a.Asks+a.Pictures+a.Answers != 0 {
+			t.Errorf("plan-1's counts: %+v; want plans 6 and trackers 3, nothing else", a)
 		}
 		var places []string
 		for _, p := range out.Agents[0].Places {
@@ -201,6 +203,7 @@ func TestArcChecksCounted(t *testing.T) {
 			"step_measure item " + arc + " " + first.Item.ID,
 			"steps_alike plan " + arc + " ",
 			"steps_without_tickets plan " + arc + " ",
+			"ticket_without_step ticket " + task + " ",
 		}; !slices.Equal(places, want) {
 			t.Errorf("plan-1's places:\n%s\nwant\n%s", strings.Join(places, "\n"), strings.Join(want, "\n"))
 		}
