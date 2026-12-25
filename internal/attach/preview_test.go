@@ -207,6 +207,41 @@ func TestPreviewTurns(t *testing.T) {
 	})
 }
 
+// TestPreviewTurnsInAShortRound (guard thumb_first_turns): four accounts with
+// slow pictures waiting take every slot past the round's time, and a fifth
+// that came after them has its turn in that round all the same.
+func TestPreviewTurnsInAShortRound(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
+		w := newWorld(t, eng)
+		pa7 := w.ticket()
+		var mu sync.Mutex
+		var widths []int // as drawn
+		t.Cleanup(attach.SetDrawsOf(func(width int) error {
+			mu.Lock()
+			widths = append(widths, width)
+			mu.Unlock()
+			time.Sleep(60 * time.Millisecond)
+			return thumb.ErrSlow
+		}))
+		t.Cleanup(attach.SetRoundTime(20 * time.Millisecond))
+		busy := []*apitest.Client{w.lead, w.impl, w.Agent("impl-3", "box-c", "implementer", apitest.WithScopes("read", "write", "attach")),
+			w.Agent("impl-4", "box-d", "implementer", apitest.WithScopes("read", "write", "attach"))}
+		for i, c := range busy {
+			for n := range 3 {
+				w.uploaded(c, pa7, "slow.png", pngBytes(t, 100+10*i+n, 30))
+			}
+		}
+		w.Advance(time.Second)
+		w.uploaded(w.pat, pa7, "theirs.png", pngBytes(t, 300, 30))
+		if err := w.blobJobs(t); !errors.Is(err, thumb.ErrSlow) {
+			t.Fatalf("a round of slow pictures: %v", err)
+		}
+		if len(widths) != 5 || !slices.Contains(widths, 300) {
+			t.Errorf("three slow pictures each of four accounts, then one of pat's: the round draws %v; want one of each, with pat's 300", widths)
+		}
+	})
+}
+
 // TestPreviewTheServerEndsIn (guard thumb_draw_ends): a try to draw a
 // picture is on record before it begins, so one the server ends in is
 // counted. After one the picture is drawn again, beside no other; after a
