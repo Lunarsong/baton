@@ -28,8 +28,8 @@ func (w *world) give(scopes ...string) {
 // reply, once, though it holds no claim, and it can use it then. A reply to
 // a read that waits for events, which baton wait shows none of, neither
 // carries the notice nor uses it up (guard notice_gained_waits). The mark
-// outlives the server's memory. A session on another connection of the
-// agent's is told nothing.
+// is written with the others. A session on another connection of the
+// agent's, or one started after the change, is told nothing of it.
 func TestNoticeGained(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		notice.UseMarks(nil)
@@ -61,7 +61,16 @@ func TestNoticeGained(t *testing.T) {
 			t.Errorf("the notice's mark, written: %d, %v", mark, err)
 		}
 		told(w.coord, "")
+		// A session started after the change began with it; the next change
+		// is told to both.
+		var started api.SessionStartOut
+		w.agent.Connection().Call("session.start", nil, body{"acting_roles": body{apitest.PA: "implementer"}, "install_id": w.agent.InstallID,
+			"host_label": w.agent.HostLabel, "client_version": apitest.ClientVersion}).WantStatus(t, http.StatusCreated).JSON(t, &started)
+		second := w.agent.Connection().WithToken(started.SessionToken)
+		told(second, "")
 		w.give("read", "write", "attach", "decide", "propose")
-		told(w.agent, "Your connection gained propose at "+w.at("connection.updated")+", from lead: use it now, in this session.")
+		for _, c := range []*apitest.Client{w.agent, second} {
+			told(c, "Your connection gained propose at "+w.at("connection.updated")+", from lead: use it now, in this session.")
+		}
 	})
 }
