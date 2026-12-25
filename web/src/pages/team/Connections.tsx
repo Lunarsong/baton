@@ -747,6 +747,9 @@ export function AddConnectionDialog({
 /** The permissions as checkboxes, each with what it does under it (R95(a), revised). */
 export const PERMISSION_ITEMS = SCOPE_ORDER.map((sc) => ({ value: sc, label: sc, hint: SCOPE_WORDS[sc] }))
 
+/** When what is added starts (BAT-D123). */
+const AT_ONCE = 'What is added works at once, in the session the agent is in.'
+
 /**
  * connection.update on the web (finding r-21): a connection's permissions,
  * each saying what it lets its sessions do. Adding decide, propose or
@@ -831,8 +834,8 @@ export function PermissionsDialog({ m, onClose, onDone }: { m: ConnectionRow; on
           Taking away {change.removed.join(' and ')} ends {m.host_label}'s live sessions now; the agent starts a new one with what is left.
         </p>
       )}
-      {change.added.length > 0 && change.removed.length === 0 && !confirming && <p className={f.muted}>What is added takes effect at the agent's next session.</p>}
-      {confirming && <PermissionConfirm who={m.agent} powers={change.powers} note="What is added takes effect at the agent’s next session." />}
+      {change.added.length > 0 && change.removed.length === 0 && !confirming && <p className={f.muted}>{AT_ONCE}</p>}
+      {confirming && <PermissionConfirm who={m.agent} powers={change.powers} note={AT_ONCE} />}
     </Dialog>
   )
 }

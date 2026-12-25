@@ -4,7 +4,7 @@
 // does. WHY holds one entry for each operation the API marks proposable;
 // the test reads the API's document and fails on one it leaves out.
 import type { ProposalView } from '../api/types'
-import { isArcScope, proposalTitle, scopeChange } from './approvals'
+import { isArcScope, lost, proposalTitle, scopeChange } from './approvals'
 
 export type WhyOf = Pick<ProposalView, 'operation' | 'what' | 'params' | 'body' | 'proposed'> & Partial<Pick<ProposalView, 'key' | 'diff' | 'lowers' | 'stale' | 'proposer_gone'>>
 
@@ -60,7 +60,7 @@ export const WHY: Record<string, Kind> = {
     does: (p) => {
       const was = scopesWas(p)
       if (!was) return 'Approving changes them at once.'
-      return scopeChange(was, scopesNow(p)).removed.length > 0 ? 'Approving changes them at once and ends its live sessions.' : 'Approving gives it the new permissions from its next session.'
+      return lost(scopeChange(was, scopesNow(p))).length > 0 ? 'Approving changes them at once and ends its live sessions.' : 'Approving gives it the new permissions at once, in the session it is in.'
     },
   },
   'connection.revoke': {
