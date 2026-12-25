@@ -228,3 +228,26 @@ func TestRelatedHandoffOnce(t *testing.T) {
 		x.w.Check(t)
 	})
 }
+
+// TestRelatedProjectMove (BAT-277): a project's move into a state the
+// tickets' workflow does not have, Dropped here, lists the open tickets
+// it may also settle, as a ticket's close does: the move is judged by the
+// projects' workflow. Keep: red with the tickets' workflow read.
+func TestRelatedProjectMove(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		x := newWorld(t, engine)
+		paths := []string{"checkout/totals.go", "checkout/round.go"}
+		project := x.file(apitest.PA, filing{Title: "Order totals right to the cent", Type: "arc", Goal: "Totals round each line once, before the discount.", Paths: paths})
+		related := x.file(apitest.PA, filing{Title: "Tax line prints twice on the receipt", Type: "bug", Goal: "One tax line.", Paths: paths})
+		x.index()
+		var g api.TicketGetOut
+		x.lead.Call("ticket.get", apitest.P{"key": project}, nil).WantStatus(t, 200).JSON(t, &g)
+		var out api.TicketTransitionOut
+		x.lead.Call("ticket.transition", apitest.P{"key": project}, map[string]any{"expected_version": g.Ticket.Version, "to": "dropped",
+			"reason": "Not this quarter."}).WantStatus(t, 200).JSON(t, &out)
+		if out.RelatedOpen == nil || len(out.RelatedOpen.Rows) != 1 || out.RelatedOpen.Rows[0].Key != related {
+			t.Fatalf("related_open of the project's drop: %+v; want %s", out.RelatedOpen, related)
+		}
+		x.w.Check(t)
+	})
+}
