@@ -230,7 +230,8 @@ export function ConnectionItem({
   // A row cut to its budget names only the first workspaces: "and n more".
   const shared = sharedWorkspaces(listedWs, whole ? undefined : m.workspaces_count, viewer.mine)
   // Where its sessions act, said when that is not every workspace it lists.
-  const acts = [...new Set((using ?? []).flatMap((x) => Object.keys(x.acting_roles)))].filter(viewer.mine).sort()
+  const everyAct = [...new Set((using ?? []).flatMap((x) => Object.keys(x.acting_roles)))]
+  const acts = everyAct.length < listedWs.length ? everyAct.filter(viewer.mine).sort() : []
   const lastUse = whole?.last_use
   const lastUsedAt = lastUse?.at ?? m.last_used_at
   // The live sessions Details lists (listedSessions).
@@ -271,7 +272,7 @@ export function ConnectionItem({
             <span className={s.inUse}>
               <span className={s.dot} aria-hidden="true" />
               <span data-testid="connection-status">in use now</span>
-              {acts.length > 0 && acts.length < listedWs.length && (
+              {acts.length > 0 && (
                 <span className={s.acts} data-testid="connection-acts">
                   in {acts.map((w) => <WorkspaceTile key={w} ws={w} size="sm" spoken />)}
                 </span>

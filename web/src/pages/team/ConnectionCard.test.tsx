@@ -46,7 +46,7 @@ const row = (o: Partial<ConnectionRow> = {}): ConnectionRow => ({
   live_sessions: 1, latest_session: { id: `s_${++n}`, started_at: now }, last_used_at: now, version: 3, ...o,
 })
 
-async function card(m: ConnectionRow, changes = true) {
+async function card(m: ConnectionRow, changes = true, manages = true) {
   const host = document.createElement('div')
   document.body.append(host)
   const root = createRoot(host)
@@ -60,7 +60,7 @@ async function card(m: ConnectionRow, changes = true) {
           <ConnectionItem
             m={m}
             now={now}
-            viewer={{ manages: () => true, changes: () => changes, mine: () => true, me: 'someone' }}
+            viewer={{ manages: () => manages, changes: () => changes, mine: () => true, me: 'someone' }}
             reissue={{ busy: false, run: async () => {} }}
             give={{ ask: (_, sc) => void asked.push(sc), done: async (text) => void said.push(text), reread: async () => void reread++ }}
             onRevoke={() => {}}
@@ -157,6 +157,9 @@ describe('what a card says of its connection', () => {
     expect(c.host.querySelector('[data-testid="connection-last-use"]')!.textContent).toBe('last used 3 h ago')
     const never = await card(row({ live_sessions: 0, latest_session: undefined, last_used_at: undefined, enrolled_at: now }))
     expect(never.host.querySelector('[data-testid="connection-last-use"]')!.textContent).toBe('enrolled just now, never used')
+    // Another viewer is not told when it was used, so the card does not say never.
+    const untold = await card(row({ live_sessions: 0, latest_session: undefined, last_used_at: undefined, enrolled_at: now }), false, false)
+    expect(untold.host.querySelector('[data-testid="connection-last-use"]')!.textContent).toBe('enrolled just now')
   })
   it('of a disconnected one, not what it may do', async () => {
     const c = await card(row({ revoked_at: now, live_sessions: 0 }))
