@@ -13,7 +13,6 @@ import (
 	"image/jpeg"
 	"image/png"
 	"io"
-	"math"
 	"os"
 	"runtime"
 	"sync"
@@ -235,15 +234,14 @@ func headerPNG(w, h uint32, depth, colorType byte, chunks ...[]byte) []byte {
 // what its decoder will allocate, read from the picture's header, not to
 // the size an upload reported (review round 1, S4). An APNG whose IHDR is
 // 7,000 × 7,000 at 16 bits, its first fcTL 1 × 1; a 16-bit PNG of 25
-// megapixels, 200 MB decoded; a JPEG of 49 megapixels, 147 MB; and a
-// progressive JPEG of 24 megapixels, its coefficients 360 MB: each answers no preview without allocating
+// megapixels, 200 MB decoded; and a progressive JPEG of 24 megapixels,
+// its coefficients 360 MB: each answers no preview without allocating
 // it. A 16-bit PNG of 12 megapixels, 96 MB, is within the budget.
 func TestDecodeWithinBudget(t *testing.T) {
 	frame := make([]byte, 26)
 	binary.BigEndian.PutUint32(frame[4:], 1)
 	binary.BigEndian.PutUint32(frame[8:], 1)
 	sof2 := []byte{0xff, 0xd8, 0xff, 0xc2, 0, 17, 8, 0x0f, 0xa0, 0x17, 0x70, 3, 1, 0x11, 0, 2, 0x11, 0, 3, 0x11, 0, 0xff, 0xda, 0, 8, 1, 1, 0, 0, 63, 0}
-	sof0 := []byte{0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, 0x1b, 0x58, 0x1b, 0x58, 3, 1, 0x11, 0, 2, 0x11, 0, 3, 0x11, 0, 0xff, 0xda, 0, 8, 1, 1, 0, 0, 63, 0}
 	p := NewPool()
 	for _, c := range []struct {
 		name string
@@ -251,7 +249,6 @@ func TestDecodeWithinBudget(t *testing.T) {
 		b    []byte
 		src  Source
 	}{
-		{"a JPEG of 7,000 × 7,000, its colours at full size", "image/jpeg", sof0, Source{Width: 7000, Height: 7000}},
 		{"an APNG of 7,000 × 7,000 at 16 bits, its first fcTL 1 × 1", "image/png",
 			headerPNG(7000, 7000, 16, 6, chunk("acTL", []byte{0, 0, 0, 1, 0, 0, 0, 0}), chunk("fcTL", frame)), Source{Width: 1, Height: 1}},
 		{"a 16-bit PNG of 5,000 × 5,000", "image/png", headerPNG(5000, 5000, 16, 6), Source{Width: 5000, Height: 5000}},
@@ -297,10 +294,11 @@ func tall(w, h int) *image.RGBA {
 	return img
 }
 
-// TestLargePNGPreview: a PNG screenshot of 26 megapixels, 104 MB decoded
-// whole, gets both thumbnails (R473), red over blue as the picture is, read
-// row by row within a quarter of MaxDecodeBytes.
-func TestLargePNGPreview(t *testing.T) {
+// TestPreviewPastMaxPixels: a PNG screenshot past 25 megapixels gets both
+// thumbnails (R473), red over blue as the picture is, read row by row
+// within a quarter of MaxDecodeBytes; a JPEG past it, or a PNG past
+// MaxStreamPixels, still gets none.
+func TestPreviewPastMaxPixels(t *testing.T) {
 	const w, h = 2600, 10000 // 26 megapixels
 	var b bytes.Buffer
 	if err := (&png.Encoder{CompressionLevel: png.BestSpeed}).Encode(&b, tall(w, h)); err != nil {
@@ -337,106 +335,16 @@ func TestLargePNGPreview(t *testing.T) {
 		t.Errorf("the top is %v and the bottom %v, want red over blue", top, bottom)
 	}
 	for _, c := range []struct {
+		mt   string
 		w, h int
 		want bool
-	}{{w, h, true}, {5000, 10000, true}, {5000, 10001, false}, {0, 10, false}} {
-		if got := Previewable(c.w, c.h); got != c.want {
-			t.Errorf("Previewable(%d, %d) = %v", c.w, c.h, got)
+	}{{"image/png", w, h, true}, {"image/jpeg", w, h, false}, {"image/png", 5000, 10001, false}, {"image/png", 5000, 10000, true}, {"image/png", 5000, 5000, true}, {"image/webp", 5000, 5001, false}} {
+		if got := Previewable(c.mt, c.w, c.h); got != c.want {
+			t.Errorf("Previewable(%s, %d, %d) = %v", c.mt, c.w, c.h, got)
 		}
 	}
-}
-
-// TestLargePhotoPreview: a photo of 26 megapixels, a JPEG as a phone writes
-// it, gets both thumbnails (BAT-215), light over dark as the picture is. It
-// is reduced before it is scaled: scaled from its full size, the two scales
-// alone take 170 MB.
-func TestLargePhotoPreview(t *testing.T) {
-	const w, h = 5904, 4480
-	photo := image.NewYCbCr(image.Rect(0, 0, w, h), image.YCbCrSubsampleRatio420)
-	for i := range photo.Y {
-		photo.Y[i] = 40
-		if i < len(photo.Y)/2 {
-			photo.Y[i] = 210
-		}
-	}
-	for i := range photo.Cb {
-		photo.Cb[i], photo.Cr[i] = 128, 128
-	}
-	var b bytes.Buffer
-	if err := jpeg.Encode(&b, photo, nil); err != nil {
-		t.Fatal(err)
-	}
-	var before, after runtime.MemStats
-	runtime.GC()
-	runtime.ReadMemStats(&before)
-	th, err := NewPool().Make(context.Background(), bytes.NewReader(b.Bytes()), Source{MediaType: "image/jpeg", Width: w, Height: h})
-	runtime.ReadMemStats(&after)
-	if err != nil {
-		t.Fatalf("a %d × %d JPEG: %v", w, h, err)
-	}
-	if n := after.TotalAlloc - before.TotalAlloc; n > MaxDecodeBytes*3/2 {
-		t.Errorf("the preview allocated %d MB in all, past %d", n/1e6, MaxDecodeBytes*3/2/1_000_000)
-	}
-	if th.LargeSize != image.Pt(800, 607) || th.SmallSize != image.Pt(400, 303) {
-		t.Errorf("sizes %v and %v, want 800 × 607 and 400 × 303", th.LargeSize, th.SmallSize)
-	}
-	img := decodePNG(t, th.Large)
-	light, _, _, _ := img.At(400, 150).RGBA()
-	dark, _, _, _ := img.At(400, 450).RGBA()
-	if light>>8 < 200 || dark>>8 > 50 {
-		t.Errorf("the top is %d and the bottom %d, want light over dark", light>>8, dark>>8)
-	}
-}
-
-// TestReduceBoxes: each kind of picture the decoders return is reduced to
-// the mean of each box of pixels, premultiplied, its last column and row of
-// boxes cut short, whatever corner its bounds start at.
-func TestReduceBoxes(t *testing.T) {
-	r := image.Rect(7, 3, 7+2*reducedLong+1, 3+11)
-	rgba, pal := image.NewNRGBA(r), image.NewPaletted(r, color.Palette{color.NRGBA{250, 10, 10, 255}, color.NRGBA{0, 0, 200, 255}, color.NRGBA{0, 90, 0, 60}})
-	deep, ycc := image.NewNRGBA64(r), image.NewYCbCr(r, image.YCbCrSubsampleRatio420)
-	n := uint32(1)
-	next := func() uint8 { n = n*1664525 + 1013904223; return uint8(n >> 24) }
-	for i := range rgba.Pix {
-		rgba.Pix[i] = next()
-	}
-	for i := range pal.Pix {
-		pal.Pix[i] = next() % 3
-	}
-	for i := range deep.Pix {
-		deep.Pix[i] = next()
-	}
-	for _, plane := range [][]uint8{ycc.Y, ycc.Cb, ycc.Cr} {
-		for i := range plane {
-			plane[i] = next()
-		}
-	}
-	for _, img := range []image.Image{rgba, pal, deep, ycc} {
-		out := reduce(img)
-		f := reduceFactor(r.Dx(), r.Dy())
-		if want := image.Pt((r.Dx()+f-1)/f, (r.Dy()+f-1)/f); f != 2 || out.Bounds().Size() != want {
-			t.Fatalf("%T: reduced by %d to %v, want by 2 to %v", img, f, out.Bounds().Size(), want)
-		}
-		for y := 0; y < out.Bounds().Dy(); y++ {
-			for x := 0; x < out.Bounds().Dx(); x++ {
-				box := image.Rect(x*f, y*f, (x+1)*f, (y+1)*f).Add(r.Min).Intersect(r)
-				var sum [4]float64
-				for py := box.Min.Y; py < box.Max.Y; py++ {
-					for px := box.Min.X; px < box.Max.X; px++ {
-						r, g, b, a := img.At(px, py).RGBA()
-						for c, v := range []uint32{r, g, b, a} {
-							sum[c] += float64(v) / 257
-						}
-					}
-				}
-				r, g, b, a := out.At(x, y).RGBA()
-				for c, v := range []uint32{r, g, b, a} {
-					if mean := sum[c] / float64(box.Dx()*box.Dy()); math.Abs(float64(v>>8)-mean) > 1.5 {
-						t.Fatalf("%T: box %d,%d channel %d is %d, its pixels' mean %.1f", img, x, y, c, v>>8, mean)
-					}
-				}
-			}
-		}
+	if _, err := p.Make(context.Background(), bytes.NewReader(nil), Source{MediaType: "image/jpeg", Width: w, Height: h}); !errors.Is(err, ErrNoPreview) {
+		t.Errorf("a JPEG past MaxPixels: %v", err)
 	}
 }
 
