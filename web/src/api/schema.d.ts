@@ -1593,7 +1593,7 @@ export interface paths {
         /** List a ticket's links from both ends, with its parent and children, live ones by default, paged */
         get: operations["link.list"];
         put?: never;
-        /** Link a ticket to another of its workspace or to a web address; blocks and blocked-by add a ticket wait instead, child-of and parent-of set a parent, and a link or parent closing a cycle is refused */
+        /** Link a ticket to another of its workspace or to a web address; blocks and blocked-by add a ticket wait instead, child-of and parent-of set a parent, and one closing a cycle, or leaving a ticket to wait on a project it is part of, is refused */
         post: operations["link.add"];
         delete?: never;
         options?: never;
@@ -1748,7 +1748,7 @@ export interface paths {
         /** List a ticket's waits, oldest first, open ones by default, each saying who owes it, paged */
         get: operations["wait.list"];
         put?: never;
-        /** Add a wait to a ticket: on a ticket, an addressed question, an actor, a role or an external event, naming who owes it; an identical open wait is returned, and a wait on a closed ticket is made satisfied */
+        /** Add a wait to a ticket: on a ticket, an addressed question, an actor, a role or an external event, naming who owes it; an identical open wait is returned, a wait on a closed ticket is made satisfied, and a ticket's wait on a project it is part of is refused */
         post: operations["wait.add"];
         delete?: never;
         options?: never;
@@ -24601,7 +24601,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDocument"];
                 };
             };
-            /** @description Unprocessable Entity: idempotency_key_reused, redaction_lint */
+            /** @description Unprocessable Entity: dependency_cycle, idempotency_key_reused, redaction_lint */
             422: {
                 headers: {
                     [name: string]: unknown;

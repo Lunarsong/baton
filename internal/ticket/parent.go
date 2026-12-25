@@ -2,11 +2,14 @@ package ticket
 
 import (
 	"fmt"
+	"slices"
+	"strconv"
 
 	"baton/internal/api"
 	"baton/internal/core"
 	"baton/internal/guard"
 	"baton/internal/problem"
+	"baton/internal/workflow"
 )
 
 // A ticket's parent (design 2; appendix E3; slice 2c plan, sections 2 and
@@ -31,6 +34,204 @@ func ParentCycle(c *core.Cmd, child, parent *Ref) (*problem.Problem, error) {
 	}
 	return CycleProblem(c.Ctx, c.Q, c.WS, fmt.Sprintf("%s as the parent of %s", parent.Key, child.Key), append([]string{child.ID}, path...),
 		"Nothing was changed. A ticket's parents never lead back to it: clear a parent on the path first (link.remove with the id parent), or choose another.", nil)
+}
+
+var guardWaitAbove = guard.Declare("wait_above",
+	"a ticket may be made to wait on a project it is part of, which cannot be finished while the ticket is open (BAT-278)")
+
+// WaitAbove is the 422 dependency_cycle of a new ticket wait of t on
+// target, a project t is part of: nothing finishes a project while a
+// ticket in it is open (children_open), so t would wait for ever. It is
+// nil where the target can be finished with t open: through a parent that
+// is no project, or a closed one; and where t waits on target already, a
+// wait the caller answers. Waits that stand are never judged, so a merge
+// or a reopen moves them as they are. t on itself is the cycle check's.
+func WaitAbove(c *core.Cmd, t *Ref, target string) (*problem.Problem, error) {
+	if guardWaitAbove.Off() || target == t.ID {
+		return nil, nil
+	}
+	up, err := climb(c, t.ID)
+	if err != nil {
+		return nil, err
+	}
+	if _, above := up[target]; !above {
+		return nil, nil
+	}
+	sp, err := loadSpace(c.Ctx, c.Q, c.WS)
+	if err != nil {
+		return nil, err
+	}
+	path := heldOpen(sp, up, t.ID, target)
+	if path == nil {
+		return nil, nil
+	}
+	standing, err := waitsOn(c, []string{target})
+	if err != nil || slices.ContainsFunc(standing, func(w ticketWait) bool { return w.ticket == t.ID }) {
+		return nil, err
+	}
+	on, through := up[target].key, ""
+	if n := len(path) - 2; n == 1 {
+		through = fmt.Sprintf(" (through %s)", up[path[1]].key)
+	} else if n > 1 {
+		through = fmt.Sprintf(" (through %s and %d more)", up[path[1]].key, n-1)
+	}
+	slices.Reverse(path)
+	return neverEnds(up, append([]string{t.ID}, path...),
+		fmt.Sprintf("%s is part of %s%s, so %s cannot be finished while %s is open: %s would wait for ever.", t.Key, on, through, on, t.Key, t.Key),
+		"Nothing was changed. Wait on the ticket whose work you need instead."), nil
+}
+
+// ParentAwaited is the 422 dependency_cycle of making parent the parent of
+// child while child, or a ticket in it, waits on parent or on a project
+// above it: WaitAbove's rule, met by the parent rather than the wait. The
+// parent child has already is never refused.
+func ParentAwaited(c *core.Cmd, child, parent *Ref) (*problem.Problem, error) {
+	if guardWaitAbove.Off() {
+		return nil, nil
+	}
+	up, err := climb(c, parent.ID, child.ID)
+	if err != nil || up[child.ID].parent == parent.ID {
+		return nil, err
+	}
+	var above []string
+	for at := parent.ID; at != "" && len(above) < len(up); at = up[at].parent {
+		above = append(above, at)
+	}
+	waits, err := waitsOn(c, above)
+	if err != nil || len(waits) == 0 {
+		return nil, err
+	}
+	sp, err := loadSpace(c.Ctx, c.Q, c.WS)
+	if err != nil || !openProject(sp, up[parent.ID]) {
+		return nil, err
+	}
+	waiting := make([]string, len(waits))
+	for i, w := range waits {
+		waiting[i] = w.ticket
+	}
+	from, err := climb(c, waiting...)
+	if err != nil {
+		return nil, err
+	}
+	for _, w := range waits {
+		in, over := heldOpen(sp, from, w.ticket, child.ID), heldOpen(sp, up, parent.ID, w.target)
+		if in == nil || over == nil {
+			continue
+		}
+		who, on := from[w.ticket].key, up[w.target].key
+		part, under := "", ""
+		if w.ticket != child.ID {
+			part = fmt.Sprintf(" (part of %s)", child.Key)
+		}
+		if w.target != parent.ID {
+			under = fmt.Sprintf(", and %s is part of %s", parent.Key, on)
+		}
+		slices.Reverse(in)
+		slices.Reverse(over)
+		for id, t := range from {
+			up[id] = t
+		}
+		return neverEnds(up, slices.Concat([]string{w.ticket}, over, in),
+			fmt.Sprintf("%s%s waits on %s%s. With %s part of %s, %s could not be finished while %s is open: %s would wait for ever.",
+				who, part, on, under, child.Key, parent.Key, on, who, who),
+			fmt.Sprintf("Nothing was changed. Withdraw or cancel %s's wait on %s first (wait.list names it), or choose another parent.", who, on)), nil
+	}
+	return nil, nil
+}
+
+// neverEnds is the refusal of a wait that would never end: detail, fix and
+// the path by key, from the ticket that waits, to what it waits on, and
+// down to the ticket again.
+func neverEnds(by map[string]climbed, ids []string, detail, fix string) *problem.Problem {
+	path := make([]string, len(ids))
+	for i, id := range ids {
+		path[i] = by[id].key
+	}
+	path, more := cutPath(path)
+	p := problem.DependencyCycle(detail, path, more, nil)
+	p.Fix, p.Field = fix, "target"
+	return p
+}
+
+// climbed is a ticket as climb reads it.
+type climbed struct{ key, typ, state, parent string }
+
+// climb reads tickets and every ticket above them, by id, in one statement.
+func climb(c *core.Cmd, ids ...string) (map[string]climbed, error) {
+	args := []any{c.WS}
+	for _, id := range ids {
+		args = append(args, id)
+	}
+	rows, err := c.Q.QueryContext(c.Ctx, `WITH RECURSIVE up (id, number, type, state, parent_id) AS (
+			SELECT id, number, type, state, parent_id FROM ticket WHERE workspace_id = ? AND id IN (`+placeholders(len(ids))+`)
+			UNION SELECT t.id, t.number, t.type, t.state, t.parent_id FROM up JOIN ticket t ON t.workspace_id = ? AND t.id = up.parent_id)
+		SELECT id, number, type, state, COALESCE(parent_id, '') FROM up`, append(args, c.WS)...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]climbed{}
+	for rows.Next() {
+		var id string
+		var number int64
+		var t climbed
+		if err := rows.Scan(&id, &number, &t.typ, &t.state, &t.parent); err != nil {
+			return nil, err
+		}
+		t.key = c.WSKey + "-" + strconv.FormatInt(number, 10)
+		out[id] = t
+	}
+	return out, rows.Err()
+}
+
+// openProject says whether t is a project that is neither done nor closed,
+// which nothing finishes while a ticket directly in it is open.
+func openProject(sp *space, t climbed) bool {
+	if t.typ != sp.Config.ArcType() {
+		return false
+	}
+	cat := categoryOf(sp.forType(t.typ), t.state)
+	return cat != workflow.CategoryDone && cat != workflow.CategoryClosed
+}
+
+// heldOpen is the path by which the ticket from, while open, keeps the
+// project to open: from, and each project above it up to to; nil when it
+// does not, a parent on the way being no project, or closed.
+func heldOpen(sp *space, by map[string]climbed, from, to string) []string {
+	path := []string{from}
+	for at := from; at != to; path = append(path, at) {
+		at = by[at].parent
+		if len(path) > len(by) || !openProject(sp, by[at]) {
+			return nil
+		}
+	}
+	return path
+}
+
+// ticketWait is an open wait of a ticket on another, by their ids.
+type ticketWait struct{ ticket, target string }
+
+// waitsOn reads the open ticket waits on targets, oldest first.
+func waitsOn(c *core.Cmd, targets []string) ([]ticketWait, error) {
+	args := []any{c.WS}
+	for _, id := range targets {
+		args = append(args, id)
+	}
+	rows, err := c.Q.QueryContext(c.Ctx, "SELECT ticket_id, target FROM wait WHERE workspace_id = ? AND kind = 'ticket' AND state = 'open' AND target IN ("+
+		placeholders(len(targets))+") ORDER BY created_seq, id", args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []ticketWait
+	for rows.Next() {
+		var w ticketWait
+		if err := rows.Scan(&w.ticket, &w.target); err != nil {
+			return nil, err
+		}
+		out = append(out, w)
+	}
+	return out, rows.Err()
 }
 
 var guardDocNoParent = guard.Declare("doc_no_parent",

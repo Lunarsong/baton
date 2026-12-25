@@ -747,7 +747,7 @@ func specs() []registry.Spec {
 		// so every operation on one locks or reads the workspace of the
 		// key's prefix.
 		{Name: "wait.add", Method: post, Path: "/v1/tickets/{key}/waits",
-			Summary: "Add a wait to a ticket: on a ticket, an addressed question, an actor, a role or an external event, naming who owes it; an identical open wait is returned, and a wait on a closed ticket is made satisfied",
+			Summary: "Add a wait to a ticket: on a ticket, an addressed question, an actor, a role or an external event, naming who owes it; an identical open wait is returned, a wait on a closed ticket is made satisfied, and a ticket's wait on a project it is part of is refused",
 			Creds:   writeCred, Access: registry.Writer, Scope: registry.Write, Stream: inTicket, Key: registry.KeyRequiredForAgents, Status: 201,
 			In: WaitAddIn{}, Out: WaitAddOut{},
 			Events: []string{"wait.added", "wait.satisfied", "ticket.unblocked"},
@@ -817,7 +817,7 @@ func specs() []registry.Spec {
 			Creds:   readCreds, Access: registry.Viewer, Scope: registry.Read, Stream: inTicket,
 			In: ItemListIn{}, Out: ItemListOut{}},
 		{Name: "link.add", Method: post, Path: "/v1/tickets/{key}/links",
-			Summary: "Link a ticket to another of its workspace or to a web address; blocks and blocked-by add a ticket wait instead, child-of and parent-of set a parent, and a link or parent closing a cycle is refused",
+			Summary: "Link a ticket to another of its workspace or to a web address; blocks and blocked-by add a ticket wait instead, child-of and parent-of set a parent, and one closing a cycle, or leaving a ticket to wait on a project it is part of, is refused",
 			Creds:   writeCred, Access: registry.Writer, Scope: registry.Write, Stream: inTicket, Key: registry.KeyRequiredForAgents, Status: 201,
 			In: LinkAddIn{}, Out: LinkAddOut{},
 			Events: []string{"link.added", "wait.added", "wait.satisfied", "ticket.unblocked", "ticket.updated", "similar.related_shown"},
@@ -1156,7 +1156,7 @@ func specs() []registry.Spec {
 			Creds:   writeCred, Access: registry.Writer, Scope: registry.Write, Stream: inTicket, Key: registry.KeyAccepted,
 			In: ClaimBreakIn{}, Out: ClaimOut{},
 			Events: []string{"claim.broken", "wait.added"},
-			Errors: []string{problem.CodeHumanOnly, problem.CodeClaimChanged}},
+			Errors: []string{problem.CodeHumanOnly, problem.CodeClaimChanged, problem.CodeDependencyCycle}},
 		{Name: "review.submit", Method: post, Path: "/v1/tickets/{key}/reviews",
 			Summary: "Submit a review: a READY or NOT-READY verdict, its body and up to 20 numbered findings, in one command",
 			Creds:   writeCred, Access: registry.Writer, Scope: registry.Write, Stream: inTicket, Key: registry.KeyAccepted,
