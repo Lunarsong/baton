@@ -322,7 +322,7 @@ const lateReturn = 60 * 1000
 
 // Lost reads the tickets that agent actorID held last, until its claim ran
 // out or ended with its session in the last 30 days, and that nobody has
-// taken, moved, handed off or put to a person since: quiet in their
+// taken, moved, handed off, put to a person or given to another since: quiet in their
 // state, or back in ready by the lapse itself (claim.expired's moved_to,
 // claim.returned's), oldest claim first. workspaces are those to read, nil
 // for every live one it is a member of; key names one ticket. One
@@ -338,6 +338,10 @@ func Lost(ctx context.Context, q store.Queryer, actorID string, workspaces []int
 		AND r.type || '' IN ('claim.returned', 'claim.expired') AND (r.at = t.state_entered_at OR t.state_entered_at <= c.ended_at)
 		ORDER BY r.seq DESC LIMIT 1), '')`
 	more, args := lostWhere(actorID, workspaces, key, now)
+	// One given to another since, and not left to this agent too, is no
+	// longer its to take.
+	const assigned = `EXISTS (SELECT 1 FROM ticket_assignee g WHERE g.workspace_id = c.workspace_id AND g.ticket_id = c.ticket_id AND g.`
+	more += ` AND (` + assigned + `actor_id = c.actor_id) OR NOT ` + assigned + `assigned_at > COALESCE(c.ended_at, c.expires_at)))`
 	rows, err := q.QueryContext(ctx, quietSQL(returned, more+" ORDER BY c.expires_at, c.id"), args...)
 	if err != nil {
 		return nil, err

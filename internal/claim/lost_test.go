@@ -401,3 +401,50 @@ func TestQuietFirstTick(t *testing.T) {
 		}
 	})
 }
+
+// TestLostGiven (BAT-239): an agent is not told to take a ticket that was
+// given to another since it lost it, quiet or back in ready; it is told of
+// one it shares, and of one it held though it was another's all along.
+func TestLostGiven(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := apitest.New(t, engine)
+		a, lead := w.Agent("impl-1", "host-1", "implementer"), w.Lead()
+		w.Agent("impl-2", "host-2", "implementer")
+		give := func(key string, to ...string) {
+			t.Helper()
+			lead.Call("ticket.update", apitest.P{"key": key}, body{"expected_version": stateOf(t, lead, key).Version, "assignees": to}).WantSuccess(t)
+		}
+		told := func(what string, want ...string) {
+			t.Helper()
+			got := readLost(t, a, 0)
+			var check []string
+			for _, r := range got.check {
+				key, _, _ := strings.Cut(r, " ")
+				check = append(check, key)
+			}
+			same(t, what+", its rows", check, want)
+			if len(got.digest) != len(want) {
+				t.Errorf("%s, its digest: %q, want %d", what, got.digest, len(want))
+			}
+			for _, n := range got.notices {
+				if strings.Contains(n, "claim.take key=PA-1") {
+					t.Errorf("%s, it is told %q", what, n)
+				}
+			}
+		}
+		given, shared, others := working(t, w, a, 1), working(t, w, a, 2), newTicket(t, w, 3)
+		give(others, apitest.LeadHandle)
+		move(t, lead, others, 2, "ready")
+		take(a, others, body{"move_to": "in-progress", "expected_version": 3}).WantSuccess(t)
+		w.Clock.Advance(20 * time.Minute)
+		w.RunJob(t, "claim.reap")
+		give(given, "impl-2")
+		give(shared, "impl-1", "impl-2")
+		told("quiet", shared, others)
+		w.Clock.Advance(4 * time.Hour)
+		w.RunJob(t, "claim.reap")
+		told("back in ready", shared, others)
+		give(others, "impl-2")
+		told("the third given away in ready", shared)
+	})
+}
