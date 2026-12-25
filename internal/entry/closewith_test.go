@@ -87,6 +87,7 @@ func TestQuestionsCloseWithTheTicket(t *testing.T) {
 			return api.WaitRow{}
 		}
 
+		closed := map[string]int64{}
 		for round := 1; round <= 2; round++ {
 			out := w.move(w.lead, key, "wont-fix")
 			// The waits' ids share the reply's budget, so the questions'
@@ -109,6 +110,10 @@ func TestQuestionsCloseWithTheTicket(t *testing.T) {
 				if v.State == "open" || v.ClosedWhy != wait.ClosedWithTicket || v.ClosesWhen != "" {
 					t.Errorf("round %d, after the close, %s's wait on the question: %s, closed_why %q, closes_when %q; want closed, %q", round, tk, v.State, v.ClosedWhy, v.ClosesWhen, wait.ClosedWithTicket)
 				}
+				if v.Closed == nil || v.Closed.Seq <= closed[tk] {
+					t.Fatalf("round %d, %s's wait closed %+v; want this round's close, past %d", round, tk, v.Closed, closed[tk])
+				}
+				closed[tk] = v.Closed.Seq
 				if r := waitRow(tk); r.ClosedWhy != wait.ClosedWithTicket {
 					t.Errorf("round %d, after the close, %s's wait.list row: %+v; want closed_why %q", round, tk, r, wait.ClosedWithTicket)
 				}

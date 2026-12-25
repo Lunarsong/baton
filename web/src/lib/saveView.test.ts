@@ -79,3 +79,20 @@ it('a save whose reply comes once someone else has signed in here holds back non
   expect(a.stored).toEqual([{ fold_steps: 'finished' }])
   expect(a.sent).toEqual([8])
 })
+
+it('a save still behind another as its person signs out is never sent', async () => {
+  const a = account('vera', 3)
+  const vera = { handle: 'vera', version: 3 }
+  setCSRFToken('t1', 'vera')
+  let reply = () => {}
+  vi.mocked(api.PATCH).mockImplementationOnce((() => new Promise((r) => (reply = () => r(ok({ person: { handle: 'vera', version: 4 }, event_seq: 4 }))))) as never)
+  const first = saveView(vera, { needs_group: 'project' })
+  void saveView(vera, { needs_group: 'kind' })
+  await new Promise((r) => setTimeout(r))
+  sessionOver()
+  setCSRFToken('')
+  reply()
+  await first
+  await new Promise((r) => setTimeout(r, 30))
+  expect(a.sent).toEqual([])
+})
