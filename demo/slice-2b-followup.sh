@@ -627,15 +627,9 @@ want_status 200 "lead approving $p2"
 connection_of box-a
 expect "$conn" "box-a now has decide" '(.scopes | sort) == ["decide","read","write"]'
 call box-a decision.answer "key=$d1" "$answer_body"
-want_rc 2 "impl-1's live session, from before the change"
-agent box-a session end
-want_rc 0 "impl-1 ending its session"
-agent box-a session start --role PA=implementer
-want_rc 0 "impl-1 restarting"
-call box-a decision.answer "key=$d1" "$answer_body"
-want_rc 0 "impl-1 answering $d1 after the restart"
+want_rc 0 "impl-1 answering $d1 in its live session, from before the change"
 expect "$out" "$d1 answered" '.decision.state == "answered"'
-say "impl-1 without decide: scope_missing; coord-1 proposed $p2 (box-a's scopes + decide); lead approving it without confirming decide: confirmation_required; confirmed: approved; the live session kept its scopes; after a restart impl-1 answered $d1 (slice 2b's open point closed)"
+say "impl-1 without decide: scope_missing; coord-1 proposed $p2 (box-a's scopes + decide); lead approving it without confirming decide: confirmation_required; confirmed: approved; the live session gained it, and impl-1 answered $d1 without a restart"
 
 # ---------------------------------------------------------------------------
 step=7
