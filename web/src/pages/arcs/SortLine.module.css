@@ -1,0 +1,12 @@
+/* The line over the tickets on no step (ticket-step's b-project): the panel's full width, between the note and the list. */
+.box { display: flex; flex-direction: column; gap: 8px; margin: 0 0 10px; padding: 10px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2, var(--surface)); font-size: 15px; line-height: 22px; }
+.alone { margin-top: 10px; }
+.box p { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.said:empty { display: none; }
+.said p:focus { outline: none; }
+.said p:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+.offer { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; }
+.offer .ask { flex: none; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 699px) {
+  .offer { flex-direction: column; align-items: flex-start; }
+}

@@ -76,7 +76,7 @@ import { ReadyLine } from './ticket/Handoff'
 import { claimKey, HoldLine, useClaim } from './ticket/HoldLine'
 import { SummaryPanel } from './ticket/SummaryPanel'
 import { ApprovedByReview } from './ticket/ApprovedByReview'
-import { fromStepOf } from './ticket/FromPlan'
+import { planPlaceOf } from './ticket/FromPlan'
 import { moveIsPrimary, TicketHeader } from './ticket/TicketHeader'
 import { ArcCall, ArcDecisionCall, ArcDropDialog, ArcOutsideNow } from './arcs/ArcActions'
 import { ArcBrief, ArcDecisionsNone, ArcGoing, ArcMore, ArcPlan, ArcStrip, ArcSummary, useArcSteps } from './arcs/ArcPage'
@@ -467,7 +467,7 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
         now={now}
         canWrite={canWrite}
         onEdit={() => setEditingSummary(true)}
-        from={fromStepOf(t, ticket.data?.arc?.key)}
+        plan={planPlaceOf(t, ticket.data?.arc?.key, arcType)}
         editor={editingSummary ? <SummaryEditor ticket={t.key} latest={cur?.summary} onSaved={doneEditing} onCancel={doneEditing} /> : undefined}
       />
     </div>

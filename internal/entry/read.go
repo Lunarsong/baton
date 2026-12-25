@@ -59,6 +59,9 @@ func queryPrint(key string, in *api.EntryListIn) string {
 	if in.Since != "" {
 		q["since"] = in.Since
 	}
+	if in.SortSteps {
+		q["sort_steps"] = true
+	}
 	h := sha256.Sum256(canon.MustMarshal(q))
 	return hex.EncodeToString(h[:6])
 }
@@ -97,7 +100,7 @@ func matches(in *api.EntryListIn, e *entry, why *api.CollapseWhy) bool {
 	if in.EvidenceKey != "" && e.EvidenceKey != in.EvidenceKey {
 		return false
 	}
-	return true
+	return !in.SortSteps || e.Fields.SortSteps
 }
 
 // listEntries is entry.list: a ticket's entries, newest first, current ones
