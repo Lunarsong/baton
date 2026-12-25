@@ -408,7 +408,8 @@ func TestReviewByOther(t *testing.T) {
 		refused := func(why, key string) {
 			t.Helper()
 			p := raw(agent, key, nil).WantProblem(t, http.StatusUnprocessableEntity, problem.CodeReviewRequired)
-			if !strings.Contains(p.Fix, "confirm_review") || p.WhoCan == nil {
+			if !strings.Contains(p.Fix, "someone who has not held the ticket") || !strings.Contains(p.Fix, "READY review (review.submit)") ||
+				!strings.Contains(p.Fix, "confirm_review") || p.WhoCan == nil {
 				t.Errorf("%s: fix %q, who_can %v", why, p.Fix, p.WhoCan)
 			}
 		}
@@ -422,6 +423,9 @@ func TestReviewByOther(t *testing.T) {
 		w.Clock.Advance(time.Minute)
 		w.walk(agent, key, "in-review")
 		refused("no review", key)
+		// A reviewer's note that says so is not a review (BAT-51).
+		rev.Call("entry.append", apitest.P{"key": key}, body{"type": "note", "body": "PASS: checked the change.", "idempotency_key": "PA:pass:" + key}).WantSuccess(t)
+		refused("a note that says PASS", key)
 		if next := w.get(agent, key, nil).NextTransitions; !strings.Contains(jsonOf(t, next), `"to":"awaiting-approval","needs":["review"]`) {
 			t.Errorf("next_transitions do not name the review: %s", jsonOf(t, next))
 		}

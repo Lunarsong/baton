@@ -203,14 +203,15 @@ export function useSingleCard(d: DecisionView | undefined, purpose: Purpose, onS
         sendHeld(() => call(() => api.POST('/v1/decisions/{key}/answers', { params: { path: { key } }, body: request, keepalive: keeps(request) }))).then((ack) => {
           afterAnswer(key, ack)
           // The page may show another decision by now.
-          if (keyRef.current === key) onSentRef.current?.(ack, sent.comment)
+          // It hears the comment only with the words carried here in it: taken out by hand, they were not sent.
+          if (keyRef.current === key) onSentRef.current?.(ack, sentWith(sent, comment) ? sent.comment : '')
           return ack
         }),
       { what: `${key}, ${chose}`, keys: [key], body: request, back: backTo(key), kept, line: { what: 'decision', key, chose } },
     )
     pressed.current = h
     if (h) onHeld?.(h)
-  }, [d, canSend, state.draft, undoSend, idem, onHeld])
+  }, [d, canSend, state.draft, undoSend, idem, onHeld, comment])
 
   return {
     state,
