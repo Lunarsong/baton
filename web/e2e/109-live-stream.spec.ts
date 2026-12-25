@@ -47,7 +47,7 @@ test('@desktop the board follows one stream from its sequence; the Dashboard’s
   await expect(mark).toHaveAttribute('data-state', 'live')
   // The write came through the stream: one stream, one brief read before it, and no long-poll.
   expect(reads.streams).toHaveLength(1)
-  expect(reads.lists.map((u) => u.searchParams.get('wait'))).toEqual(['1'])
+  expect(reads.lists.map((u) => u.searchParams.get('wait'))).toEqual(['0'])
 
   await page.goto('/')
   await expect(mark).toHaveAttribute('data-state', 'live')

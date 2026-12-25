@@ -21,6 +21,9 @@ import (
 var feedList = guard.Declare("event_list",
 	"event.list reads only the workspaces its after names, so a workspace left out is never read and its events never wake the poll")
 
+var listAtOnce = guard.Declare("event_list_at_once",
+	"event.list with wait=0 is counted among the held long-polls, so a page that asks what is new now is refused while its browser holds four")
+
 // workspacePattern is a workspace's key.
 var workspacePattern = regexp.MustCompile(api.PatternWorkspace)
 
@@ -49,11 +52,16 @@ type listQuery struct {
 
 // list is event.list: the events of every workspace in the caller's scope
 // after each one's cursor, by time, in one long-poll held at most the
-// server's --max-poll-wait (appendix A9; slice 2c plan, ruling 19).
+// server's --max-poll-wait (appendix A9; slice 2c plan, ruling 19). With
+// wait=0 it answers at once, as event.read does: it holds nothing, so it is
+// not one of the credential's long-polls, and its session is not listening.
 func (f *Feed) list(ctx context.Context, c *core.ReadCmd, in *api.EventListIn) (*api.EventListOut, error) {
 	q, err := parseList(c, in)
 	if err != nil {
 		return nil, err
+	}
+	if q.wait == 0 && !listAtOnce.Off() {
+		return f.listPage(ctx, c, q)
 	}
 	if f.maxWait > 0 && q.wait > f.maxWait && !pollWaitCap.Off() {
 		q.wait = f.maxWait
@@ -67,15 +75,11 @@ func parseList(c *core.ReadCmd, in *api.EventListIn) (*listQuery, error) {
 	case in.Limit < 0 || in.Limit > MaxLimit:
 		return nil, problem.Validation("limit", fmt.Sprintf("limit is 1 to %d; without it a page holds %d.", MaxLimit, DefaultLimit))
 	case in.Wait < 0 || in.Wait > MaxWait:
-		return nil, problem.Validation("wait", fmt.Sprintf("wait is 1 to %d seconds.", MaxWait))
+		return nil, problem.Validation("wait", fmt.Sprintf("wait is 0 to %d seconds.", MaxWait))
 	}
 	q := &listQuery{cursors: map[string]int64{}, wait: time.Duration(in.Wait) * time.Second, limit: in.Limit, full: in.Full}
 	if q.limit == 0 {
 		q.limit = DefaultLimit
-	}
-	if q.wait == 0 {
-		// event.list is a long-poll only; its schema's default is 60 s.
-		q.wait = 60 * time.Second
 	}
 	if in.After != "" {
 		for _, part := range strings.Split(in.After, ",") {

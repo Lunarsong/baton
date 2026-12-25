@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest'
-import { FrameSplitter, readFrames, StreamStalled, type StreamFrame } from './stream'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { api } from '../api/client'
+import { FrameSplitter, readEventList, readFrames, StreamStalled, type StreamFrame } from './stream'
 
 const event = { seq: 11, at: 1, type: 'ticket.moved', object_type: 'ticket', object: 'PA-7', workspace: 'PA', actor: { handle: 'impl-1', kind: 'agent' } }
 
@@ -33,5 +34,20 @@ describe('the stream’s frames', () => {
 
     const silent = new ReadableStream<Uint8Array>({ start() {} })
     await expect(readFrames(silent, new AbortController().signal, () => {}, 20)).rejects.toBeInstanceOf(StreamStalled)
+  })
+})
+
+describe('readEventList', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('asks for an answer at once (wait=0), not a second’s hold, when short; else it is held (BAT-280)', async () => {
+    const get = vi.spyOn(api, 'GET').mockResolvedValue({ data: { epoch: 'e1', events: [], next_after: 'PA:10', has_more: false }, response: new Response() } as never)
+    const waits = () => get.mock.calls.map((c) => (c[1] as unknown as { params: { query: unknown } }).params.query)
+    await readEventList('PA:10', true, { limit: 500 }, new AbortController().signal)
+    await readEventList('', false, { limit: 50, addressed_to: 'me' }, new AbortController().signal)
+    expect(waits()).toEqual([
+      { after: 'PA:10', limit: 500, wait: 0 },
+      { limit: 50, addressed_to: 'me', wait: 25 },
+    ])
   })
 })

@@ -113,6 +113,11 @@ fail postgres poll_wait_cap ./internal/feed TestPollWaitCapped
 fail sqlite event_list ./internal/feed TestEventListAcrossWorkspaces
 fail postgres event_list ./internal/feed TestEventListAcrossWorkspaces
 
+# event.list with wait=0 answers at once and is not one of the four held
+# reads (BAT-280).
+fail sqlite event_list_at_once ./internal/feed TestEventListAtOnce
+fail postgres event_list_at_once ./internal/feed TestEventListAtOnce
+
 # addressed_to=me keeps only the events whose stamped audience names the
 # caller, its roles, or any human for a person.
 fail sqlite addressed_to ./internal/feed TestAddressedToMe

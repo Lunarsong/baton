@@ -6,7 +6,7 @@
 // it starts is an ordinary ApiError, and splits what it sends into frames.
 import { api, ApiError, call, type ProblemDoc } from '../api/client'
 import type { operations } from '../api/schema'
-import type { FeedEvent } from '../api/types'
+import type { EventListPage, FeedEvent } from '../api/types'
 
 /** One frame: an event with the cursor map after it, a refusal, or a comment saying the stream is open. */
 export type StreamFrame = { kind: 'event'; id: string; event: FeedEvent } | { kind: 'problem'; problem: ProblemDoc } | { kind: 'comment' }
@@ -102,6 +102,18 @@ export async function readFrames(body: ReadableStream<Uint8Array>, signal: Abort
     void reader.cancel().catch(() => {})
   }
   if (stalled) throw new StreamStalled()
+}
+
+/** How long an event.list read is held while nothing comes, in seconds. */
+const HELD_S = 25
+
+/**
+ * One event.list read after the cursor map ('' for every workspace's head):
+ * held while nothing comes or, short, answered at once, which takes none of
+ * the four held reads a sign-in has (BAT-280). The feed keeps its own back-off.
+ */
+export function readEventList(after: string, short: boolean, query: StreamQuery, signal: AbortSignal): Promise<EventListPage> {
+  return call(() => api.GET('/v1/events', { params: { query: { ...query, ...(after ? { after } : {}), wait: short ? 0 : HELD_S } }, signal }), { feed: true })
 }
 
 /** event.stream's filters: event.list's, less the cursor and the wait. */
