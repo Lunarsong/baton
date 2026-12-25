@@ -356,6 +356,16 @@ func createHandler() core.Write[api.TicketCreateIn, target, api.TicketCreateOut]
 			if err := addressReview(c, t.sp, r.Type, r.ID, r.State, seq); err != nil {
 				return nil, err
 			}
+			// An agent's ticket under an arc, made from no step of its plan,
+			// is told the open steps; a person's page has its own controls.
+			if c.Actor.Kind == core.KindAgent && t.parent != nil && r.Fields[FieldFromItem] == nil &&
+				r.Type != t.sp.Config.ArcType() && !guardWithoutStep.Off() {
+				ws, err := withoutStep(c, &t.sp.Config, t.parent.ID, key, out.Ticket.Version)
+				if err != nil {
+					return nil, err
+				}
+				out.Warnings = append(out.Warnings, ws...)
+			}
 			return out, nil
 		},
 	}

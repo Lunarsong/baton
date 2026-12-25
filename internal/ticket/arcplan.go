@@ -23,6 +23,8 @@ import (
 // open steps with no ticket are warned. A warning keeps the write. Where
 // the workspace's agent checks say refuse, an agent's
 // done_when_pull_request and outside_tracker are refused (AgentRefused).
+// An agent's new ticket under an arc whose plan has open steps, made from
+// none of them, is told the open steps (withoutStep).
 
 var (
 	guardStepChecks = guard.Declare("arc_step_checks",
@@ -31,6 +33,8 @@ var (
 		"an arc's move into plan review gives no plan_long, steps_alike or steps_without_tickets warning")
 	guardStepRefuse = guard.Declare("arc_step_refuse",
 		"an agent's done_when_pull_request and outside_tracker are kept with a warning where the agent checks say refuse")
+	guardWithoutStep = guard.Declare("ticket_without_step",
+		"an agent's ticket.create under an arc whose plan has open steps, naming none of them, gives no ticket_without_step warning")
 )
 
 const (
@@ -46,6 +50,9 @@ const (
 	// WarnStepsWithoutTickets is the warning of open steps no ticket is
 	// made from, on the plan's move into plan review.
 	WarnStepsWithoutTickets = "steps_without_tickets"
+	// WarnTicketWithoutStep is the warning of an agent's ticket made under
+	// an arc whose plan has open steps, from none of them.
+	WarnTicketWithoutStep = "ticket_without_step"
 
 	// PlanStepsMost is the most steps a plan has before plan_long.
 	PlanStepsMost = 8
@@ -56,6 +63,11 @@ const (
 	StepsAlikeWords = 4
 	// stepsNamedMost is how many step places a warning names.
 	stepsNamedMost = 5
+	// stepWordsMost and stepWordsBytes cut a step's words in
+	// ticket_without_step: characters, then bytes as sent, which hold the
+	// warning to 1 KB whatever the words' alphabet.
+	stepWordsMost  = 60
+	stepWordsBytes = 80
 )
 
 // pullRequest matches a pull or merge request named in words or by its
@@ -253,6 +265,62 @@ func PlanWarnings(ctx context.Context, q store.Queryer, ws int64, wsKey string, 
 			Detail: fmt.Sprintf("%s no ticket (%s). Open one per piece: baton step ticket %s <step> --title \"…\", or ticket.create with %s as parent and fields.from_item the step.", stepCount(len(none)), places(none), ref.Key, ref.Key)})
 	}
 	return out, nil
+}
+
+// withoutStep warns that the ticket key, at version, is on no step of the
+// plan of the nearest arc at or above parent, its parent's id: nil when no
+// arc is above it, the arc is done or closed, or its plan has no open
+// step. The warning names the open steps, stepsNamedMost and a count, each
+// by its place as the arc page numbers it (rowArcs), its words and its id,
+// and the call that puts the ticket on one. It takes one statement,
+// however far above the arc is; UNION takes a ticket once, so a damaged
+// link that cycles ends the read. The caller says whose ticket is warned.
+func withoutStep(c *core.Cmd, cfg *workflow.Config, parent, key string, version int64) ([]problem.Violation, error) {
+	arcType := cfg.ArcType()
+	rows, err := c.Q.QueryContext(c.Ctx, `WITH RECURSIVE up (id, number, type, state, parent_id) AS (
+			SELECT id, number, type, state, parent_id FROM ticket WHERE workspace_id = ? AND id = ?
+			UNION SELECT t.id, t.number, t.type, t.state, t.parent_id FROM up JOIN ticket t ON t.workspace_id = ? AND t.id = up.parent_id WHERE up.type <> ?)
+		SELECT up.number, up.state, i.id, i.text, i.state FROM up JOIN item i ON i.workspace_id = ? AND i.ticket_id = up.id
+		WHERE up.type = ? AND i.state <> 'dropped' ORDER BY i.position, i.touched_seq DESC, i.id`,
+		c.WS, parent, c.WS, arcType, c.WS, arcType)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var arc, arcState string
+	var named []string
+	open := 0
+	for place := 1; rows.Next(); place++ {
+		var number int64
+		var id, text, state string
+		if err := rows.Scan(&number, &arcState, &id, &text, &state); err != nil {
+			return nil, err
+		}
+		arc = c.WSKey + "-" + strconv.FormatInt(number, 10)
+		if state != "open" {
+			continue
+		}
+		if open++; open <= stepsNamedMost {
+			words, _ := core.CutWords(strings.Join(strings.Fields(text), " "), stepWordsMost)
+			named = append(named, fmt.Sprintf("%d “%s” (%s)", place, core.CutSent(words, stepWordsBytes), id))
+		}
+	}
+	if err := rows.Err(); err != nil || open == 0 {
+		return nil, err
+	}
+	if s, ok := cfg.ForType(arcType).StateByName(arcState); ok && closedCategory(s.Category) {
+		return nil, nil
+	}
+	steps := "Its open steps are "
+	if open == 1 {
+		steps = "Its one open step is "
+	}
+	if more := open - len(named); more > 0 {
+		named = append(named, fmt.Sprintf("%d more, which item.list (GET /v1/tickets/%s/items) lists", more, arc))
+	}
+	return []problem.Violation{{Code: WarnTicketWithoutStep, Field: "fields." + FieldFromItem,
+		Detail: fmt.Sprintf("%s is on no step of %s's plan, so the plan does not show this work. %s%s. If it is work on one of them, put it there with ticket.update (PATCH /v1/tickets/%s): expected_version %d and fields.from_item the step's id. If no step fits, leave it.",
+			key, arc, steps, core.AndList(named), key, version)}}, nil
 }
 
 // stepCount is "1 step has" or "N steps have".

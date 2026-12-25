@@ -13393,7 +13393,7 @@ export interface components {
             ticket: components["schemas"]["TicketRef"];
             /** @description The waits it opened: an approval wait, created into a state that awaits a human */
             waits?: components["schemas"]["Effects"];
-            /** @description What was kept but is worth a look: unknown_mention, under each summary field (as summary.notes) whose @handles name no member of the workspace, which stay text; outside_tracker on title, when the title names an issue in another tracker, as ticket.update's; where agent checks say refuse, an agent's is refused 422 outside_tracker */
+            /** @description What was kept but is worth a look: unknown_mention, under each summary field (as summary.notes) whose @handles name no member of the workspace, which stay text; outside_tracker on title, when the title names an issue in another tracker, as ticket.update's; where agent checks say refuse, an agent's is refused 422 outside_tracker; ticket_without_step on fields.from_item, on an agent's ticket under an arc whose plan has open steps, made from none of them: it names the open steps, five and a count, and the ticket.update that puts the ticket on one */
             warnings?: components["schemas"]["Violation"][] | null;
         };
         TicketFlags: {
