@@ -152,6 +152,9 @@ func lookValues(looks []api.DecisionLook) []any {
 	out := []any{}
 	for _, l := range looks {
 		m := map[string]any{"url": l.URL, "label": l.Label, "kind": l.Kind}
+		if l.Why != "" {
+			m["why"] = l.Why
+		}
 		if l.Image != "" {
 			m["image"] = l.Image
 		}

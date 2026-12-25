@@ -21,7 +21,7 @@ const onPhone = () => test.info().project.name === 'phone'
 // A look on this computer, answered by the test itself: no request leaves the browser.
 const LOCAL = 'http://127.0.0.1:4173/mock/gift-card.html'
 const LOOKS = [
-  { url: `${LOCAL}#top`, label: 'Gift card field, the three layouts', kind: 'design' as const },
+  { url: `${LOCAL}#top`, label: 'Gift card field, the three layouts', kind: 'design' as const, why: 'Shows what a customer sees when a card covers only part of the order, in each layout.' },
   { url: 'https://previews.example.org/checkout', label: 'The checkout on a phone', kind: 'design' as const },
   { url: 'https://git.example.org/shop/pulls/52', label: 'The field behind a flag, all three layouts', kind: 'pull_request' as const },
 ]
@@ -68,6 +68,9 @@ test('Links: each look’s kind, label and host, below the options, kept once an
   await expect(tiles.nth(0).getByTestId('look-host')).toContainText('127.0.0.1:4173')
   await expect(tiles.nth(1).getByTestId('look-host')).toHaveText('previews.example.org')
   await expect(tiles.nth(2).getByTestId('look-host')).toHaveText('git.example.org')
+  // Why to look at it, whole, where the asker said (R467).
+  await expect(tiles.nth(0).getByTestId('look-why')).toHaveText(LOOKS[0].why!)
+  await expect(tiles.nth(1).getByTestId('look-why')).toHaveCount(0)
   if (onPhone()) {
     // A compact row: the icon tells the kind; the host says "local only".
     await expect(tiles.nth(0).getByText('local only', { exact: true })).toBeVisible()

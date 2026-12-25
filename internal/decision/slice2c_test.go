@@ -69,7 +69,7 @@ func TestDecisionAboutWritesEntries(t *testing.T) {
 }
 
 // TestDecisionLooks (ruling 33): a decision's looks (at most four, each an
-// address, a label and a kind) and an option's look naming one of them are
+// address, a label and a kind, with why to look at it, R467) and an option's look naming one of them are
 // stored under its version, given whole by decision.get and kept once it
 // is answered; an address with user information, and an option naming no
 // look, are refused; decision.list's row counts them; the card keeps them
@@ -80,7 +80,7 @@ func TestDecisionLooks(t *testing.T) {
 		w := newWorld(t, engine)
 		tk := w.ticket()
 		looks := []any{
-			body{"url": "https://design.example.org/checkout/v3", "label": "Checkout mock-up v3", "kind": "design"},
+			body{"url": "https://design.example.org/checkout/v3", "label": "Checkout mock-up v3", "kind": "design", "why": "Shows where the code goes in each option"},
 			body{"url": "https://git.example.org/acme/shop/pull/88", "label": "The change", "kind": "pull_request"},
 		}
 		b := w.request("technical", "role:reviewer", []string{tk}, body{"looks": looks})
@@ -89,6 +89,9 @@ func TestDecisionLooks(t *testing.T) {
 		v := w.get(w.lead, key)
 		if len(v.Looks) != 2 || v.Looks[0].Label != "Checkout mock-up v3" || v.Options[0].Look == nil || v.Options[0].Look.Fragment != "#steps" {
 			t.Fatalf("the looks: %+v, option A's look %+v", v.Looks, v.Options[0].Look)
+		}
+		if v.Looks[0].Why != "Shows where the code goes in each option" || v.Looks[1].Why != "" {
+			t.Errorf("why to look: %+v", v.Looks)
 		}
 		rows := w.list(w.lead, url.Values{"q": {"discount code"}}).Decisions
 		if len(rows) != 1 || rows[0].Looks != 2 {
@@ -105,7 +108,7 @@ func TestDecisionLooks(t *testing.T) {
 		}
 		// Kept once answered.
 		w.answered(w.rev, key, body{"kind": "option", "option": "A"})
-		if v = w.get(w.lead, key); len(v.Looks) != 2 {
+		if v = w.get(w.lead, key); len(v.Looks) != 2 || v.Looks[0].Why == "" {
 			t.Errorf("after the answer: %+v", v.Looks)
 		}
 		// A card at its budget keeps the looks before the evidence.

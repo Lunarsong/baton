@@ -463,14 +463,16 @@ func fitCard(out *api.DecisionGetOut, infos map[string]api.AttachmentInfo) {
 	looks := make([]api.DecisionLook, len(v.Looks))
 	for i, l := range v.Looks {
 		bytesCut(&l.Label, 80)
+		bytesCut(&l.Why, api.DecisionLookWhyMax)
 		looks[i] = l
 	}
 	if v.Looks != nil {
 		v.Looks = looks
 	}
 	// Still over: the moves the blocked tickets wait on go first, counted
-	// under omitted; then the evidence, from the last, then the looks,
-	// from the last, counted in looks_omitted, so the card says "1 more to
+	// under omitted; then the evidence, from the last, then why to look at
+	// each look, from the last, counted under omitted; then the looks, from
+	// the last, counted in looks_omitted, so the card says "1 more to
 	// look at" and decision.get without view gives them (ruling 33).
 	if n := len(v.BlocksLeaving); n > 0 && sz() > CardBudget {
 		v.BlocksLeaving = nil
@@ -486,7 +488,24 @@ func fitCard(out *api.DecisionGetOut, infos map[string]api.AttachmentInfo) {
 		}
 		out.Omitted["evidence"]++
 	}
+	noWhy := make([]bool, len(v.Looks))
+	for i := len(v.Looks) - 1; i >= 0 && sz() > CardBudget; i-- {
+		if v.Looks[i].Why == "" {
+			continue
+		}
+		v.Looks[i].Why, noWhy[i] = "", true
+		if out.Omitted == nil {
+			out.Omitted = map[string]int{}
+		}
+		out.Omitted["look_whys"]++
+	}
 	for sz() > CardBudget && len(v.Looks) > 0 && !guardDecisionLooks.Off() {
+		// A look that is gone counts once: look_whys is of those still here.
+		if i := len(v.Looks) - 1; noWhy[i] {
+			if out.Omitted["look_whys"]--; out.Omitted["look_whys"] == 0 {
+				delete(out.Omitted, "look_whys")
+			}
+		}
 		v.Looks = v.Looks[:len(v.Looks)-1]
 		v.LooksOmitted++
 	}
