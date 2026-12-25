@@ -62,3 +62,21 @@ func SetSlowDraws(slow func() bool) func() {
 	}
 	return func() { draw = was }
 }
+
+// SetDrawsOf puts f in the place of every picture's drawing, given its width,
+// and returns what restores it.
+func SetDrawsOf(f func(width int) error) func() {
+	was := draw
+	draw = func(_ *thumb.Pool, _ context.Context, _ *io.SectionReader, s thumb.Source) (*thumb.Thumbs, error) {
+		return nil, f(s.Width)
+	}
+	return func() { draw = was }
+}
+
+// SetRoundTime sets how long a round goes on starting to draw, and returns
+// what restores it.
+func SetRoundTime(d time.Duration) func() {
+	was := roundTime
+	roundTime = d
+	return func() { roundTime = was }
+}

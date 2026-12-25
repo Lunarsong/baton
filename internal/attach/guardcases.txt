@@ -116,5 +116,9 @@ fail postgres role_recheck ./internal/attach TestAccessLostWhileTheBodyArrives
 fail sqlite upload_rates ./internal/attach TestStalledImportCountsItsPictures
 
 # A picture the server ended in drawing twice is given up on.
+fail sqlite thumb_turns ./internal/attach TestPreviewTurns
+fail postgres thumb_turns ./internal/attach TestPreviewTurns
+fail sqlite thumb_round ./internal/attach TestPreviewTurns
+fail postgres thumb_round ./internal/attach TestPreviewTurns
 fail sqlite thumb_draw_ends ./internal/attach TestPreviewTheServerEndsIn
 fail postgres thumb_draw_ends ./internal/attach TestPreviewTheServerEndsIn
