@@ -27,12 +27,12 @@ const body = askText({ ws: 'PA', arc: 'PA-1', tickets: ['PA-5'], steps: [{ id: s
 beforeEach(() => {
   Object.assign(net, { pages: [[]], human: false, live: true })
   net.post.mockReset().mockResolvedValue({ data: {} })
-  net.get.mockReset().mockImplementation(async (p: string, o: { params: { path: { id?: string }; query?: { cursor?: string } } }) => {
+  net.get.mockReset().mockImplementation(async (p: string, o: { params: { path: { id?: string }; query?: { cursor?: string; sort_steps?: boolean } } }) => {
     if (p.endsWith('/snapshot')) return { data: { claim: { last: { actor: 'plan-1', human: net.human, taken_at: 1 } } } }
     if (p.endsWith('/members/{handle}')) return { data: { member: { handle: 'plan-1', kind: 'agent', live_connection: net.live } } }
     if (p.endsWith('/entries')) {
       const n = Number(o.params.query?.cursor ?? 0)
-      return { data: { entries: net.pages[n], next_cursor: n + 1 < net.pages.length ? String(n + 1) : undefined } }
+      return { data: { entries: (net.pages[n] as { sort_steps?: boolean }[]).filter((r) => r.sort_steps || !o.params.query?.sort_steps), next_cursor: n + 1 < net.pages.length ? String(n + 1) : undefined } }
     }
     const id = o.params.path.id
     return { data: { entry: id === 'e_answer' ? { id, body: 'It fits none.', fields: {}, created: { at: now - 60_000, by: { handle: 'plan-1' } } } : { id, body, fields: { addressee: 'plan-1' }, created: { at: now - 600_000, by: { handle: 'lead' } } } } }

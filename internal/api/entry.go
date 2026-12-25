@@ -324,6 +324,7 @@ type EntryListIn struct {
 	Confidence  string `query:"confidence" enum:"verified,inferred,assumed" doc:"Only entries with this tag"`
 	EvidenceKey string `query:"evidence_key" maxLength:"128" pattern:"^[A-Za-z0-9._:-]{1,128}$" doc:"Only evidence of this key"`
 	Since       string `query:"since" pattern:"^e_[0-9A-HJKMNP-TV-Z]{26}$" doc:"Only entries written after this entry of the ticket, such as those that may mark a question answered" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
+	SortSteps   bool   `query:"sort_steps" doc:"Only questions marked fields.sort_steps"`
 	Cursor      string `query:"cursor" maxLength:"512" doc:"The next_cursor of the previous page"`
 	Limit       int    `query:"limit" minimum:"1" maximum:"200" default:"20" doc:"At most this many rows; a page also stops at 8 KB, keeping at least one row, and then carries next_cursor"`
 }

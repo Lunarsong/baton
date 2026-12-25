@@ -24993,6 +24993,8 @@ export interface operations {
                 evidence_key?: string;
                 /** @description Only entries written after this entry of the ticket, such as those that may mark a question answered */
                 since?: string;
+                /** @description Only questions marked fields.sort_steps */
+                sort_steps?: boolean;
                 /** @description The next_cursor of the previous page */
                 cursor?: string;
                 /** @description At most this many rows; a page also stops at 8 KB, keeping at least one row, and then carries next_cursor */

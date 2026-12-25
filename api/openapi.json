@@ -45165,6 +45165,16 @@
             }
           },
           {
+            "description": "Only questions marked fields.sort_steps",
+            "explode": false,
+            "in": "query",
+            "name": "sort_steps",
+            "schema": {
+              "description": "Only questions marked fields.sort_steps",
+              "type": "boolean"
+            }
+          },
+          {
             "description": "The next_cursor of the previous page",
             "explode": false,
             "in": "query",

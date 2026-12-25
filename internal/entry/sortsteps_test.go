@@ -33,8 +33,9 @@ func sortAsk(addressee string) body {
 }
 
 // TestSortStepsPlace (BAT-182): a question marked sort_steps is taken on a
-// project and to an agent alone, and its row and its entry carry the mark,
-// which no other question has. Guard: sort_steps_place.
+// project and to an agent alone, its row and its entry carry the mark,
+// which no other question has, and entry.list lists those marked alone
+// with sort_steps. Guard: sort_steps_place.
 func TestSortStepsPlace(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := newWorld(t, engine)
@@ -73,6 +74,9 @@ func TestSortStepsPlace(t *testing.T) {
 			if r.SortSteps != (r.ID == asked.ID) || r.ID != asked.ID && r.ID != plain.ID {
 				t.Errorf("row %s: sort_steps %v", r.ID, r.SortSteps)
 			}
+		}
+		if got := w.list(w.lead, arc, query("type", "question", "state", "all", "sort_steps", "true")); got.Total != 1 || got.Entries[0].ID != asked.ID {
+			t.Errorf("those marked alone: %s; want %s", jsonOf(t, got), asked.ID)
 		}
 		w.Check(t)
 	})

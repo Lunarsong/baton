@@ -26,8 +26,8 @@ export const sortAskKey = (arc: string) => `arc.sort:${arc}`
 async function readSortAsk(arc: string): Promise<SortAsk | null> {
   let cursor: string | undefined
   do {
-    const page = await call(() => api.GET('/v1/tickets/{key}/entries', { params: { path: { key: arc }, query: { type: ['question'], state: 'all', limit: 200, cursor } } }))
-    const marked = (page.entries ?? []).filter((r) => r.sort_steps)
+    const page = await call(() => api.GET('/v1/tickets/{key}/entries', { params: { path: { key: arc }, query: { sort_steps: true, state: 'all', limit: 200, cursor } } }))
+    const marked = page.entries ?? []
     const row = marked.find((r) => r.state === 'open') ?? marked.find((r) => r.state === 'answered')
     if (row) {
       const answer = row.state === 'answered' ? row.why : undefined
