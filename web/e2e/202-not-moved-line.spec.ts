@@ -156,7 +156,7 @@ test("@desktop an approved ticket its agent has not closed: the board's list and
   await boardReady(page)
   await page.getByTestId('board-not-moved-show').click()
   const row = page.locator(`[data-testid="board-not-moved-row"][data-key="${t}"]`)
-  await expect(row).toHaveText(`${t} Split a refund across two cardsimpl-1 has not closed it since it was approvedMove it to done →`)
+  await expect(row).toHaveText(`${t} Split a refund across two cardsimpl-1 has not closed it since it was approvedMove it to Done →`)
 
   await page.goto('/')
   const check = page.locator('[data-testid="needs-check-row"][data-source="behind"]')
