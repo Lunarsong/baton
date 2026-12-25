@@ -47,14 +47,6 @@
   cursor: not-allowed;
 }
 
-/* Forced colours grey a disabled button by themselves, and a blocked one only here. */
-@media (forced-colors: active) {
-  .button[data-blocked] {
-    border-color: GrayText;
-    color: GrayText;
-  }
-}
-
 /* A button focused after a click or a tap (Move, given focus back once a
    target was picked) draws no ring: the ring is for keyboard work (round 2,
    R2-44; lib/inputMode). Focus itself stays where it was put. */
@@ -303,4 +295,13 @@
 
 :global(:root[data-shortcuts='off']) .keyHint {
   display: none;
+}
+
+/* Forced colours grey a disabled button by themselves, and a blocked one,
+   whichever its look, only here. */
+@media (forced-colors: active) {
+  .button[data-blocked] {
+    border-color: GrayText;
+    color: GrayText;
+  }
 }
