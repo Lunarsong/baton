@@ -288,3 +288,57 @@ func TestPassing(t *testing.T) {
 		}
 	}
 }
+
+// TestQuietBuilt (BAT-239): a project whose tickets are being built is
+// worked under their claims. One on the project itself that runs out, or
+// ends with its session, leaves it neither quiet nor lost, and asks nobody
+// to look; one in Shaping does.
+func TestQuietBuilt(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := apitest.New(t, engine)
+		a, b, lead := w.Agent("plan-1", "host-1", "planner"), w.Agent("plan-2", "host-2", "planner"), w.Lead()
+		project := func(key, state string) string {
+			t.Helper()
+			var p api.TicketCreateOut
+			lead.Call("ticket.create", apitest.P{"ws": apitest.PA}, body{"idempotency_key": key, "title": "Checkout " + key, "type": "arc"}).WantSuccess(t).JSON(t, &p)
+			if _, err := w.Store().W.ExecContext(context.Background(), "UPDATE ticket SET state = '"+state+"' WHERE id = (SELECT id FROM ticket ORDER BY number DESC LIMIT 1)"); err != nil {
+				t.Fatal(err)
+			}
+			return p.Ticket.Key
+		}
+		lapsed, ended, shaped := project("lapsed", "building"), project("ended", "building"), project("shaped", "shaping")
+		for key, by := range map[string]*apitest.Client{lapsed: a, ended: b, shaped: a} {
+			take(by, key, body{}).WantSuccess(t)
+		}
+		b.Call("session.end", apitest.P{"id": b.SessionID}, body{"abandon": true}).WantSuccess(t)
+		for _, x := range []struct {
+			after time.Duration
+			asked []string // the person's rows
+		}{{20 * time.Minute, nil}, {5 * time.Hour, []string{shaped}}} {
+			w.Clock.Advance(x.after)
+			w.RunJob(t, "claim.reap")
+			got := readLost(t, a, 0)
+			if len(got.check) != 1 || !strings.HasPrefix(got.check[0], shaped+" ") || len(got.digest) != 1 {
+				t.Errorf("%v on, plan-1 is told %q and %q, want of %s alone", x.after, got.check, got.digest, shaped)
+			}
+			for _, key := range []string{lapsed, ended} {
+				var snap api.Snapshot
+				lead.Call("snapshot.get", apitest.P{"key": key}, nil).WantStatus(t, http.StatusOK).JSON(t, &snap)
+				if snap.Claim.Active != nil || snap.Claim.Quiet != nil {
+					t.Errorf("%v on, %s: %+v, want no claim and not quiet", x.after, key, snap.Claim)
+				}
+			}
+			var n api.NeedsGetOut
+			lead.Call("needs.get", nil, nil).WantStatus(t, http.StatusOK).JSON(t, &n)
+			var rows []string
+			for _, s := range n.Sections {
+				for _, k := range s.Checks {
+					if k.Source == api.CheckClaimStranded {
+						rows = append(rows, k.Ticket)
+					}
+				}
+			}
+			same(t, "the person's rows", rows, x.asked)
+		}
+	})
+}

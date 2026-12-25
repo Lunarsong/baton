@@ -195,3 +195,5 @@ fail sqlite claim_flag_quiet ./internal/claim TestQuietView
 fail postgres claim_flag_quiet ./internal/claim TestQuietView
 fail sqlite quiet_note ./internal/claim TestLapseAfterNote
 fail postgres quiet_note ./internal/claim TestLapseAfterNote
+fail sqlite quiet_built ./internal/claim TestQuietBuilt
+fail postgres quiet_built ./internal/claim TestQuietBuilt

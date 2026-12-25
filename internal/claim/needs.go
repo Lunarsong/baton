@@ -118,7 +118,8 @@ func (s *checkSpace) forced() ([]api.CheckRow, error) {
 // ticket goes back to ready is told to its agent alone (BAT-247), one
 // whose ticket stays, with no way back there, to its person too, but for
 // an old one recorded with no word of its quiet (ticket.Quiet.Old), unless
-// their Check says that it was stopped (stopped).
+// their Check says that it was stopped (stopped). An arc being built has
+// none: its tickets are worked under their own claims.
 func (s *checkSpace) stranded() ([]api.CheckRow, error) {
 	lapses := EventExpired
 	if guardStrandedLapse.Off() {
@@ -158,7 +159,7 @@ func (s *checkSpace) stranded() ([]api.CheckRow, error) {
 		if err := rows.Scan(&seq, &at, &id, &typ, &number, &state, &agent, &reason, &died, &payload); err != nil {
 			return nil, err
 		}
-		if !s.active(typ, state) {
+		if !s.active(typ, state) || ticket.BeingBuilt(s.cfg, typ, state) {
 			continue
 		}
 		tk := s.ticketKey(number)
