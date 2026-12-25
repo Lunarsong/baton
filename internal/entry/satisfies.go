@@ -1,6 +1,7 @@
 package entry
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
@@ -44,6 +45,14 @@ const (
 type satisfied struct {
 	id   string
 	wait *wait.Closing
+}
+
+// forPeople is 1 for a wait a coordinator closes for people, else 0.
+func (s satisfied) forPeople() int {
+	if s.wait != nil && s.wait.ForPeople() {
+		return 1
+	}
+	return 0
 }
 
 // loadSatisfies reads the waits ids names, each once.
@@ -100,6 +109,8 @@ func (t *appendTarget) closeSatisfied(c *core.Cmd, out *api.EntryAppendOut) erro
 		return nil
 	}
 	closed := &api.Effects{IDs: []string{}}
+	// Those closed for people go last: what follows one is marked as one.
+	slices.SortStableFunc(t.satisfies, func(a, b satisfied) int { return cmp.Compare(a.forPeople(), b.forPeople()) })
 	for _, s := range t.satisfies {
 		if s.wait == nil {
 			continue

@@ -433,7 +433,7 @@ func closeHandler() core.Write[api.WaitCloseIn, oneTarget, api.WaitCloseOut] {
 		Load: func(c *core.Cmd, in *api.WaitCloseIn) (*oneTarget, error) { return loadOne(c, in.Key, in.ID) },
 		// Stage 7: an actor or role wait by either party; an external one
 		// by a human (R83h).
-		Authorize: func(c *core.Cmd, in *api.WaitCloseIn, t *oneTarget) error { return t.mayClose(c) },
+		Authorize: func(c *core.Cmd, in *api.WaitCloseIn, t *oneTarget) error { return t.mayClose(c, c.ActsForPeople) },
 		Version: func(c *core.Cmd, in *api.WaitCloseIn, t *oneTarget) error {
 			return c.CheckVersion(in.Body.ExpectedVersion, t.w.Version, ack(t.w))
 		},
@@ -453,8 +453,9 @@ func closeHandler() core.Write[api.WaitCloseIn, oneTarget, api.WaitCloseOut] {
 
 // mayClose refuses (403 not_wait_party) an actor who may not close the wait
 // by hand: an actor or role wait is closed by either party, an external one
-// by a human, or a coordinator under close_external (BAT-D46).
-func (t *oneTarget) mayClose(c *core.Cmd) error {
+// by a human, or a coordinator under close_external (BAT-D46), whom
+// forPeople admits.
+func (t *oneTarget) mayClose(c *core.Cmd, forPeople func(core.Coordinators, string) bool) error {
 	w := t.w
 	if guardWaitParty.Off() {
 		return nil
@@ -466,7 +467,7 @@ func (t *oneTarget) mayClose(c *core.Cmd) error {
 			if err != nil {
 				return err
 			}
-			if c.ActsForPeople(cfg, workflow.PowerCloseExternal) {
+			if forPeople(cfg, workflow.PowerCloseExternal) {
 				return nil
 			}
 			who := c.WhoCan(core.WhoCanQuery{Workspace: c.WS, Kind: core.KindHuman, Access: []string{"admin", "member"}})

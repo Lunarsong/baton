@@ -1,6 +1,7 @@
 package entry_test
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/url"
@@ -15,6 +16,7 @@ import (
 	"baton/internal/problem"
 	"baton/internal/store"
 	"baton/internal/testenv"
+	"baton/internal/workflow"
 )
 
 // waitOn adds a wait to key as c and returns its id.
@@ -155,6 +157,80 @@ func TestEntrySatisfiesRefused(t *testing.T) {
 	})
 }
 
+// TestEntrySatisfiesByCoordinator (BAT-49, BAT-D46): a coordinator's entry
+// closes an external wait only while the close_external power is on, as
+// wait.close does. The close is the act for people: its wait.closed carries
+// as_coordinator, and neither the entry nor a wait on the coordinator
+// itself, closed beside it, does.
+func TestEntrySatisfiesByCoordinator(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		impl := w.Agent("impl-1", "box-a", "implementer")
+		coord := w.Agent("lead-coord", "box-k", "coordinator", apitest.WithScopes("read", "write"))
+		power := func(on bool) {
+			t.Helper()
+			var got api.ConfigGetOut
+			w.lead.Call("config.get", apitest.P{"ws": apitest.PA}, nil).WantStatus(t, http.StatusOK).JSON(t, &got)
+			got.Config.Coordinators = &workflow.Coordinators{Agents: []string{"lead-coord"}, Powers: map[string]bool{workflow.PowerCloseExternal: on}}
+			w.lead.Call("config.change", apitest.P{"ws": apitest.PA}, body{"expected_version": got.ConfigVersion, "config": got.Config}).WantStatus(t, http.StatusOK)
+		}
+		marked := func(typ, object string) bool {
+			t.Helper()
+			var p string
+			if err := w.Store().R.QueryRowContext(context.Background(), "SELECT payload FROM event WHERE workspace_id = ? AND type = ? AND object_id = ?",
+				w.WS(apitest.PA), typ, object).Scan(&p); err != nil {
+				t.Fatal(err)
+			}
+			return strings.Contains(p, `"as_coordinator":true`)
+		}
+		key := w.ticket(impl, apitest.PA)
+		ext := w.waitOn(impl, key, body{"kind": "external", "condition": body{"ref": "9c41e7a", "event": "run.completed"}})
+		own := w.waitOn(impl, key, body{"kind": "actor", "target": "lead-coord"})
+		result := func() *apitest.Response {
+			return w.try(coord, key, body{"type": "note", "body": "The run is green.", "satisfies": []string{ext, own}})
+		}
+		power(false)
+		result().WantProblem(t, http.StatusForbidden, problem.CodeNotWaitParty)
+		if v := w.waitNow(key, own); v.State != "open" {
+			t.Errorf("the coordinator's own wait after the refusal: %s; want open", v.State)
+		}
+		power(true)
+		var out api.EntryAppendOut
+		result().WantStatus(t, http.StatusCreated).JSON(t, &out)
+		if out.Waits == nil || out.Waits.Count != 2 {
+			t.Errorf("the reply's waits: %+v; want both", out.Waits)
+		}
+		if e, x, o := marked("entry.appended", out.Entry.ID), marked("wait.closed", ext), marked("wait.closed", own); e || !x || o {
+			t.Errorf("as_coordinator on the note %v, the external wait's close %v, its own wait's %v; want the external one's alone", e, x, o)
+		}
+		w.Check(t)
+	})
+}
+
+// TestEntrySatisfiesReplay (BAT-49): the same entry sent again under its
+// key answers as it did the first time, though the wait it names is closed
+// by then, and closes nothing twice.
+func TestEntrySatisfiesReplay(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		impl, rev := w.Agent("impl-1", "box-a", "implementer"), w.Agent("rev-1", "box-b", "reviewer")
+		key := w.ticket(impl, apitest.PA)
+		id := w.waitOn(impl, key, body{"kind": "actor", "target": "rev-1"})
+		b := body{"type": "note", "body": "Here it is.", "satisfies": []string{id}, "idempotency_key": key + ":result:" + id}
+		var first, again api.EntryAppendOut
+		w.try(rev, key, b).WantStatus(t, http.StatusCreated).JSON(t, &first)
+		v := w.waitNow(key, id)
+		w.try(rev, key, b).JSON(t, &again)
+		if again.Entry.ID != first.Entry.ID || again.Waits == nil || !slices.Equal(again.Waits.IDs, []string{id}) {
+			t.Errorf("sent again: %+v, waits %+v; want the first reply, %s", again.Entry, again.Waits, first.Entry.ID)
+		}
+		if g := w.waitNow(key, id); g.Version != v.Version || g.Entry != first.Entry.ID {
+			t.Errorf("the wait after it: version %d, entry %s; want %d, %s", g.Version, g.Entry, v.Version, first.Entry.ID)
+		}
+		w.Check(t)
+	})
+}
+
 // closeCall is a wait.close the wait_open warning gives.
 var closeCall = regexp.MustCompile(`baton call wait\.close key=(\S+) id=(\S+) --body '([^']*)'`)
 
@@ -222,6 +298,12 @@ func TestWaitOpenWarning(t *testing.T) {
 		}
 		if o := w.noteOut(rev, key, "Nothing else is on me."); len(open(o)) != 0 {
 			t.Errorf("rev-1's note once both are closed: %+v; want no wait_open", o.Warnings)
+		}
+
+		// Its own wait on the role it acts as is on the role's others.
+		mine := w.waitOn(rev, key, body{"kind": "role", "target": "reviewer"})
+		if o := w.noteOut(rev, key, "Another reviewer reads it too."); len(open(o)) != 0 {
+			t.Errorf("rev-1's note beside its own wait %s on its role: %+v; want no wait_open", mine, o.Warnings)
 		}
 
 		// With satisfies, no warning at all, on a ticket it never claimed.

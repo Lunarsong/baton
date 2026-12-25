@@ -16,7 +16,11 @@ import (
 // and with the same event, which names the entry.
 
 // Closing is an open wait an entry's satisfies names.
-type Closing struct{ t *oneTarget }
+type Closing struct {
+	t *oneTarget
+	// act opens a coordinator's close for people; nil for anyone else's.
+	act func()
+}
 
 // LoadClosing reads the wait id of ticket ref; nil when the ticket has none.
 func LoadClosing(c *core.Cmd, ref *ticket.Ref, id string) (*Closing, error) {
@@ -27,8 +31,18 @@ func LoadClosing(c *core.Cmd, ref *ticket.Ref, id string) (*Closing, error) {
 	return &Closing{t: t}, nil
 }
 
-// Authorize refuses an actor who may not close the wait, as wait.close does.
-func (x *Closing) Authorize(c *core.Cmd) error { return x.t.mayClose(c) }
+// Authorize refuses an actor who may not close the wait, as wait.close
+// does. A coordinator's act for people opens only as the wait closes, so
+// that the entry, its own, is not marked as one.
+func (x *Closing) Authorize(c *core.Cmd) error {
+	return x.t.mayClose(c, func(cfg core.Coordinators, power string) bool {
+		x.act = func() { c.ActsForPeople(cfg, power) }
+		return c.MayActForPeople(cfg, power)
+	})
+}
+
+// ForPeople says the close is a coordinator's act for people.
+func (x *Closing) ForPeople() bool { return x.act != nil }
 
 // Problem is wait.close's refusal of a wait that closes itself or is no
 // longer open, in the words of an entry's sender; nil for one the entry may
@@ -51,7 +65,12 @@ func (x *Closing) Problem() *problem.Problem {
 }
 
 // Close closes the wait, recording wait.closed, which names the entry.
-func (x *Closing) Close(c *core.Cmd, entry string) error { return x.t.closeByHand(c, "", entry) }
+func (x *Closing) Close(c *core.Cmd, entry string) error {
+	if x.act != nil {
+		x.act()
+	}
+	return x.t.closeByHand(c, "", entry)
+}
 
 // ID is the wait's.
 func (x *Closing) ID() string { return x.t.w.ID }
