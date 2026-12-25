@@ -40,7 +40,17 @@ var (
 		"a person is asked at once to look at every ticket whose claim ran out and that stayed, though its quiet hours ended weeks ago, before the server knew them")
 	guardQuietAsks = guard.Declare("quiet_asks",
 		"a quiet ticket that stays says that a person is asked to look at it, though it was stopped for no change or was moved since, and nobody is")
+	guardQuietBuilt = guard.Declare("quiet_built",
+		"a project whose tickets are being built is quiet once the claim on the project itself runs out: its agent is told that it lost it, and its person is asked to look at it")
 )
+
+// BeingBuilt says whether a ticket of type typ in state is an arc whose plan
+// is approved and whose tickets are worked. The work on it goes on under
+// their claims, so one on the arc itself that ends leaves nothing undone: it
+// is not quiet, its agent did not lose it and no person is asked to look.
+func BeingBuilt(cfg *workflow.Config, typ, state string) bool {
+	return typ == cfg.ArcType() && slices.Contains(buildingStates(cfg), any(state)) && !guardQuietBuilt.Off()
+}
 
 // Quiet is a ticket nobody has held since its last claim died.
 type Quiet struct {
@@ -100,9 +110,9 @@ func (q *Quiet) BackTo(cfg *workflow.Config) (string, error) {
 // Stays says whether q's ticket is still in its state at now though its
 // hours are over, so that a person is asked to look at it: it has no way
 // back to ready, or its move there was refused. A lapse's that someone
-// moved since is theirs, not quiet.
+// moved since is theirs, not quiet; an arc being built is not quiet either.
 func (q *Quiet) Stays(cfg *workflow.Config, now int64) (bool, error) {
-	if q.Lapsed && q.EnteredAt > q.Ended {
+	if q.Lapsed && q.EnteredAt > q.Ended || BeingBuilt(cfg, q.Type, q.State) {
 		return false, nil
 	}
 	back, err := q.BackTo(cfg)
@@ -141,10 +151,11 @@ func LapseQuiet(payload string) bool {
 // and no more.
 const noChangeStop = "no_change"
 
-// view is what the pages say of q at now, nil once its hours are over.
+// view is what the pages say of q at now, nil once its hours are over and
+// for an arc being built.
 func (q *Quiet) view(cfg *workflow.Config, now int64) (*api.QuietTicket, error) {
 	due := q.Due(cfg)
-	if now >= due {
+	if now >= due || BeingBuilt(cfg, q.Type, q.State) {
 		return nil, nil
 	}
 	back, err := q.BackTo(cfg)
@@ -401,6 +412,8 @@ func Lost(ctx context.Context, q store.Queryer, actorID string, workspaces []int
 		}
 		l := api.LostTicket{Ticket: fmt.Sprintf("%s-%d", sp.Key, x.Number), State: x.State, Workspace: sp.Key, WorkspaceID: x.WS, Claim: x.Claim, Since: x.Since}
 		switch cat := categoryOf(sp.Config.ForType(x.Type), x.State); {
+		case BeingBuilt(&sp.Config, x.Type, x.State):
+			continue
 		case cat == workflow.CategoryActive && x.EnteredAt <= x.Ended:
 			l.Until = x.Due(&sp.Config)
 			if l.BackTo, err = x.BackTo(&sp.Config); err != nil {
