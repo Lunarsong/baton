@@ -13893,6 +13893,11 @@ export interface components {
             state: string;
             /** Format: int64 */
             state_entered_at: number;
+            /**
+             * @description The summary's status on one line, cut as the fields' texts are and marked truncated; as written with full=true. Left out when the summary has no status, and with view=current, whose current.summary gives the summary; summary.get gives it alone
+             * @example F3 fixed in 9c41e7a; CI running.
+             */
+            summary_status?: string;
             /** @example Checkout flow: wrong total when a discount code and a gift card are combined */
             title: string;
             /** @description Some text was cut; full=true returns it whole */

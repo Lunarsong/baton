@@ -26057,6 +26057,13 @@
             "format": "int64",
             "type": "integer"
           },
+          "summary_status": {
+            "description": "The summary's status on one line, cut as the fields' texts are and marked truncated; as written with full=true. Left out when the summary has no status, and with view=current, whose current.summary gives the summary; summary.get gives it alone",
+            "examples": [
+              "F3 fixed in 9c41e7a; CI running."
+            ],
+            "type": "string"
+          },
           "title": {
             "examples": [
               "Checkout flow: wrong total when a discount code and a gift card are combined"

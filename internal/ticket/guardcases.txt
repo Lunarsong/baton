@@ -576,3 +576,7 @@ fail postgres approve_by_review_independent ./internal/ticket TestApproveByRevie
 # A move into review is addressed to those whose needs.get then lists it.
 fail sqlite review_addressed ./internal/ticket TestReviewWakes
 fail postgres review_addressed ./internal/ticket TestReviewWakes
+
+# ticket.get without the view gives the summary's status (BAT-52).
+fail sqlite ticket_summary_status ./internal/ticket TestTicketGetSummaryStatus
+fail postgres ticket_summary_status ./internal/ticket TestTicketGetSummaryStatus

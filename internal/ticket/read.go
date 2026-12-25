@@ -13,10 +13,12 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"baton/internal/api"
 	"baton/internal/canon"
 	"baton/internal/core"
+	"baton/internal/guard"
 	"baton/internal/problem"
 	"baton/internal/store"
 	"baton/internal/workflow"
@@ -133,6 +135,7 @@ func getTicket(ctx context.Context, c *core.ReadCmd, in *api.TicketGetIn) (*api.
 			if out, l, err = readTicket(ctx, q, c.WS, c.Actor, in); err != nil {
 				return err
 			}
+			withStatus(&out.Ticket, l.sum.Status, in)
 			// The signals, whole with full=true (find-step plan, section 2).
 			if in.Full {
 				if out.Ticket.Signals, err = loadSignals(ctx, q, c.WS, l.r.ID); err != nil {
@@ -214,6 +217,29 @@ func getTicket(ctx context.Context, c *core.ReadCmd, in *api.TicketGetIn) (*api.
 		return viewRefs(ctx, q, c.WS, l.r.ID, out)
 	})
 	return out, err
+}
+
+var guardSummaryStatus = guard.Declare("ticket_summary_status",
+	"ticket.get without view=current says nothing of the summary's status, so a sweep reads every summary as empty")
+
+// withStatus gives the read without the view the summary's status (BAT-52):
+// on one line, cut as view cuts a field's text, or as written with full.
+func withStatus(v *api.TicketView, status string, in *api.TicketGetIn) {
+	if guardSummaryStatus.Off() {
+		return
+	}
+	chars := CompactChars
+	if in.Full {
+		chars = utf8.RuneCountInString(status)
+	} else {
+		status = strings.Join(strings.Fields(status), " ")
+	}
+	if in.MaxChars > 0 {
+		chars = in.MaxChars
+	}
+	var cut bool
+	v.SummaryStatus, cut = cutRunes(status, chars)
+	v.Truncated = v.Truncated || cut
 }
 
 // readTicket is ticket.get's read without the view: the ticket, its parent
