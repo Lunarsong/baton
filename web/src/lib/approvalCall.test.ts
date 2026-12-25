@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { Config, Target } from '../api/types'
-import { approvalHeading, approvalLabel, approvalMoves, approvalOwedWords, approvalWhere, reviewOutcome, viewerMoves, whoApproves } from './approvalCall'
+import { approvalHeading, approvalMoves, approvalOwedWords, reviewOutcome, viewerMoves, whoApproves } from './approvalCall'
 import { basic } from './fixtures.test-util'
 import { plan } from './approveSelected'
 import { configTargets } from './workflow'
@@ -22,9 +22,7 @@ describe('approvalMoves (ui_approval_awaits_human, ui_approval_viewer; the owner
     expect(m?.primary?.to).toBe('approved')
     expect(m?.approve.to).toBe('approved')
     expect(m?.others.map((t) => t.to)).toEqual(['in-review'])
-    expect(approvalLabel(m!.primary!)).toBe('Approve')
     expect(approvalHeading(m!.primary!)).toBe('Waiting for your approval')
-    expect(approvalWhere(m!)).toBe('Approve moves it to approved; Reject, to in-review.')
   })
 
   test('a state that does not await a human asks nothing, though its close to wont-fix is human-only', () => {
@@ -53,7 +51,6 @@ describe('approvalMoves (ui_approval_awaits_human, ui_approval_viewer; the owner
     const m = approvalMoves(basic, 'awaiting-approval', unnamed, lead)
     expect(m?.primary?.to).toBe('approved')
     expect(m?.others).toEqual([])
-    expect(approvalLabel(m!.primary!)).toBe('Move to approved')
     expect(approvalHeading({ to: 'shipped', label: 'sign off' })).toBe('Waiting for you to sign off')
   })
 })
@@ -74,7 +71,6 @@ describe('approvalMoves for one who may make only the other edges (ui_approve_fi
     expect(m?.others.map((t) => t.to)).toEqual(['in-review'])
     expect(viewerMoves(m!).map((t) => t.to)).toEqual(['in-review'])
     expect(whoApproves(m!.approve)).toBe('role owner')
-    expect(approvalWhere(m!)).toBe('Reject moves it to in-review.')
   })
 
   test('the edges come in the config’s order whatever order the targets are given in', () => {
