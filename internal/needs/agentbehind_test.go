@@ -11,6 +11,7 @@ import (
 	"baton/internal/apitest"
 	"baton/internal/store"
 	"baton/internal/testenv"
+	"baton/internal/workflow"
 )
 
 // TestAgentNotMovedRows (R382, R384): an agent's needs.get Check lists its
@@ -99,6 +100,34 @@ func TestArcInCheckingNotApproved(t *testing.T) {
 		w.lead.CallQuery("ticket.get", apitest.P{"key": arc}, url.Values{"view": {"current"}}, nil).WantStatus(t, http.StatusOK).JSON(t, &got)
 		if b := got.Current.Flags.Behind; got.Ticket.State != "checking" || b != nil && slices.Contains(b.Reasons, api.BehindApproved) {
 			t.Fatalf("an arc in %s, waiting for its approval, is flagged %+v", got.Ticket.State, b)
+		}
+	})
+}
+
+// TestArcApprovedAndNotClosed (BAT-269; fake clock): an arc is judged by the
+// arc workflow: accepted into a state of that workflow alone, with an open
+// move from it to done, it is approved_unmoved.
+func TestArcApprovedAndNotClosed(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		wf := workflow.ArcWorkflowSeed()
+		done := slices.IndexFunc(wf.States, func(s workflow.State) bool { return s.Name == "done" })
+		wf.States = slices.Insert(wf.States, done, workflow.State{Name: "accepted", Category: workflow.CategoryReview, Label: "Accepted"})
+		wf.Transitions = append(wf.Transitions, workflow.Transition{From: []string{"accepted"}, To: "done"})
+		for i := range wf.Transitions {
+			if e := &wf.Transitions[i]; e.Label == "accept" {
+				e.To = "accepted"
+			}
+		}
+		w.SetConfig(apitest.PA, func(cfg map[string]any) { cfg["arc_workflow"] = wf })
+		arc, _ := arcPlan(t, w, "Receipts by email", 2, true)
+		w.move(w.lead, arc, "checking", nil)
+		w.move(w.lead, arc, "accepted", nil)
+		w.Advance(2 * time.Hour)
+		var got api.TicketGetOut
+		w.lead.CallQuery("ticket.get", apitest.P{"key": arc}, url.Values{"view": {"current"}}, nil).WantStatus(t, http.StatusOK).JSON(t, &got)
+		if b := got.Current.Flags.Behind; b == nil || !slices.Contains(b.Reasons, api.BehindApproved) || b.By != "impl-1" {
+			t.Fatalf("an arc accepted two hours ago and not closed is flagged %+v; want approved_unmoved by impl-1", b)
 		}
 	})
 }

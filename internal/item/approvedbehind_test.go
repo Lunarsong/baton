@@ -219,6 +219,37 @@ func TestApprovedUnmovedWhose(t *testing.T) {
 		if got := w.behindMine(w.impl); len(got) != 0 {
 			t.Errorf("impl-1's behind=me is %v; want none", got)
 		}
+
+		// Held by one agent, then by the other, a minute apart: the last to
+		// hold it is named, whoever was assigned first; with nobody assigned
+		// it is that agent's until it leaves the workspace.
+		heldBoth := func(extra body, first, last *apitest.Client) string {
+			t.Helper()
+			key := w.ticket(w.lead, extra)
+			w.move(w.lead, key, "ready", nil)
+			for _, c := range []*apitest.Client{first, last} {
+				w.Advance(time.Minute)
+				c.Call("claim.take", apitest.P{"key": key}, body{"ttl_s": 3600}).WantStatus(t, http.StatusOK)
+				c.Call("claim.release", apitest.P{"key": key}, body{}).WantStatus(t, http.StatusOK)
+			}
+			for _, to := range basicPath[2:6] {
+				w.move(w.lead, key, to, nil)
+			}
+			return key
+		}
+		both := heldBoth(body{"assignees": []string{"rev-1", "impl-1"}}, w.rev, w.impl)
+		alsoBoth := heldBoth(body{"assignees": []string{"rev-1", "impl-1"}}, w.impl, w.rev)
+		nobody := heldBoth(nil, w.impl, w.rev)
+		w.Advance(ticket.ApprovedUnmovedAfter + time.Minute)
+		for key, want := range map[string]string{both: "impl-1", alsoBoth: "rev-1", nobody: "rev-1"} {
+			if b := w.behindOf(key); b == nil || b.By != want {
+				t.Errorf("%s, last held by %s, is flagged %+v; want approved_unmoved by it", key, want, b)
+			}
+		}
+		w.lead.Call("member.remove", apitest.P{"ws": apitest.PA, "handle": "rev-1"}, body{"expected_version": 1, "reason": "Left the project"}).WantStatus(t, http.StatusOK)
+		if b := w.behindOf(nobody); b == nil || b.By != "impl-1" {
+			t.Errorf("rev-1 removed from the workspace, it is flagged %+v; want approved_unmoved by impl-1, which held it before", b)
+		}
 	})
 }
 
@@ -248,6 +279,54 @@ func TestApprovedUnmovedByItsMove(t *testing.T) {
 			if b := w.behindOf(key); b != nil {
 				t.Errorf("%s, it is flagged %+v; want none", what, b)
 			}
+		}
+	})
+}
+
+// TestApprovedUnmovedNotByRemap (BAT-269; fake clock): a ticket whose state
+// a config change maps to the approved one was not approved by that: sent
+// back to In review from awaiting its approval, it is not approved_unmoved
+// when In review's tickets are mapped there.
+func TestApprovedUnmovedNotByRemap(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		key := w.ticket(w.lead, nil)
+		w.walk(key, "awaiting-approval")
+		w.move(w.lead, key, "in-review", nil)
+		var got struct {
+			ConfigVersion int64          `json:"config_version"`
+			Config        map[string]any `json:"config"`
+		}
+		w.lead.Call("config.get", apitest.P{"ws": apitest.PA}, nil).WantStatus(t, http.StatusOK).JSON(t, &got)
+		wf := got.Config["workflow"].(map[string]any)
+		wf["states"] = slices.DeleteFunc(wf["states"].([]any), func(s any) bool { return s.(map[string]any)["name"] == "in-review" })
+		// Its moves become In progress's, each once.
+		seen, moves := map[string]bool{}, []any{}
+		for _, x := range wf["transitions"].([]any) {
+			e := x.(map[string]any)
+			from := []any{}
+			for _, f := range append([]any{e["to"]}, e["from"].([]any)...) {
+				if f == "in-review" {
+					f = "in-progress"
+				}
+				from = append(from, f)
+			}
+			e["to"], from = from[0], slices.DeleteFunc(from[1:], func(f any) bool {
+				k := f.(string) + " " + from[0].(string)
+				was := seen[k] || f == from[0]
+				seen[k] = true
+				return was
+			})
+			if e["from"] = from; len(from) > 0 {
+				moves = append(moves, e)
+			}
+		}
+		wf["transitions"] = moves
+		w.lead.Call("config.change", apitest.P{"ws": apitest.PA}, body{"expected_version": got.ConfigVersion, "config": got.Config,
+			"state_map": body{"in-review": "approved"}}).WantStatus(t, http.StatusOK)
+		w.Advance(ticket.ApprovedUnmovedAfter + time.Minute)
+		if b := w.behindOf(key); b != nil {
+			t.Errorf("mapped to approved, never approved, it is flagged %+v; want none", b)
 		}
 	})
 }

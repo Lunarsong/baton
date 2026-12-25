@@ -78,6 +78,13 @@ func TestClosingMove(t *testing.T) {
 			c.Workflow.States = append(c.Workflow.States, State{Name: "shipped", Category: CategoryDone})
 			c.Workflow.Transitions = append(c.Workflow.Transitions, Transition{From: []string{"approved"}, To: "shipped"})
 		}), map[string]string{"approved": "done"}},
+		{"approved into a state that is work", config(func(c *Config) {
+			for i := range c.Workflow.States {
+				if c.Workflow.States[i].Name == "approved" {
+					c.Workflow.States[i].Category = CategoryActive
+				}
+			}
+		}), nil},
 		{"an arc in Checking still awaits its approval", *arcs.ForType(arcs.ArcType()), nil},
 	} {
 		for _, s := range tc.cfg.Workflow.States {
