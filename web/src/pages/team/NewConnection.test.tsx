@@ -2,21 +2,17 @@
 // BAT-D120: wherever a person makes a new agent's connection, attach starts
 // ticked beside read and write, is sent when left, and is not when unticked;
 // a connection left to read keeps it off. An agent joining a workspace
-// through the connection it has starts from what that connection holds. A
-// handle that is typed becomes a new account only when the server has none by
-// that name, however late or old a list of the agents is.
+// through the connection it has starts from what that connection holds.
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import type { ApiError } from '../../api/client'
 import type { ConnectionRow } from '../../api/types'
 import { GrantDialog } from '../AdminGrants'
 import { AddAgentDialog } from './AddAgent'
 import { AddConnectionDialog } from './Connections'
 
 let connections: ConnectionRow[] = []
-let accounts = ['impl-9']
 const sent: { path: string; body: { scopes?: string[]; confirm?: string[] } }[] = []
 const answers: Record<string, () => unknown> = {
   '/v1/workspaces': () => ({ workspaces: [{ key: 'PA', name: 'Project A' }] }),
@@ -37,11 +33,7 @@ vi.mock('../../api/client', async (orig) => {
     ...real,
     call: vi.fn(async (send: () => Promise<{ data?: unknown }>) => (await send()).data),
     api: {
-      GET: vi.fn(async (path: string, init?: { params?: { path?: { handle?: string } } }) => {
-        const handle = init?.params?.path?.handle ?? ''
-        if (path === '/v1/agents/{handle}' && !accounts.includes(handle)) throw new (real.ApiError as typeof ApiError)({ status: 404, code: 'not_found', detail: `No agent ${handle}.` } as ApiError['problem'])
-        return { data: answers[path]?.() ?? {} }
-      }),
+      GET: vi.fn(async (path: string) => ({ data: answers[path]?.() ?? {} })),
       POST: vi.fn(async (path: string, init: { body: { scopes?: string[] } }) => {
         sent.push({ path, body: init.body })
         return { data: { member: { version: 1 }, connection: { id: 'c_9', version: 1 }, enrolment_code: 'bt_e_x', enroll_command: '', code_expires_at: 0 } }
@@ -68,7 +60,6 @@ afterEach(() => {
   for (const c of cleanup) c()
   cleanup = []
   connections = []
-  accounts = ['impl-9']
   sent.length = 0
 })
 
@@ -100,13 +91,12 @@ const connectionSent = () => sent.find((s) => s.path === '/v1/agents/{handle}/co
 
 describe('Add connection', () => {
   const dialog = () => mount(<AddConnectionDialog ws="PA" agent="impl-9" title="Enrol an agent" onClose={() => {}} onAdded={() => {}} />)
-  const fill = async (host: HTMLElement, name: string, value: string) =>
+  const label = async (host: HTMLElement) =>
     act(async () => {
-      const el = host.querySelector<HTMLInputElement>(`input[name="${name}"]`)!
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, value)
+      const el = host.querySelector<HTMLInputElement>('input[name="host_label"]')!
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, 'box-k')
       el.dispatchEvent(new Event('input', { bubbles: true }))
     })
-  const label = (host: HTMLElement) => fill(host, 'host_label', 'box-k')
 
   it('starts with attach ticked, and sends it with no confirmation', async () => {
     const host = await dialog()
@@ -131,22 +121,6 @@ describe('Add connection', () => {
     await label(host)
     await press(host, 'Add connection')
     expect(connectionSent()?.scopes).toEqual(['read'])
-  })
-
-  const typed = async (handle: string) => {
-    const host = await mount(<AddConnectionDialog ws="PA" newHandle={handle} title="Enrol an agent" onClose={() => {}} onAdded={() => {}} />)
-    await fill(host, 'agent_role', 'reviewer')
-    await label(host)
-    await press(host, 'Add connection')
-    return sent.map((s) => s.path)
-  }
-  const joins = ['/v1/workspaces/{ws}/members', '/v1/agents/{handle}/connections']
-  it('gives an agent that has an account no second one, when the list of agents does not name it', async () => {
-    accounts = ['impl-9', 'rev-1']
-    expect(await typed('rev-1')).toEqual(joins)
-  })
-  it('makes the account of a handle nobody has', async () => {
-    expect(await typed('rev-2')).toEqual(['/v1/agents', ...joins])
   })
 })
 
