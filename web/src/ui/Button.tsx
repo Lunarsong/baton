@@ -85,11 +85,13 @@ export function Button({ variant = 'secondary', size = 'md', busy, blocked, icon
   const singleKeys = useSingleKeys()
   const shortcut = rest['aria-keyshortcuts']
   const keyshortcuts = !singleKeys && shortcut && !/\b(Meta|Control)\+/.test(shortcut) ? undefined : shortcut
-  // A pointer's press that began while it was blocked, or that it was blocked
-  // during, was aimed at what it said then: let go later, it does nothing.
-  const early = useRef<boolean>(undefined)
+  // A press that began while it was blocked, or that it was blocked during, was
+  // aimed at what it said then: let go later, it does nothing. A key's (Space
+  // acts when let go) is told from a pointer's by its click, which has no detail.
+  const press = useRef<{ key: boolean; early: boolean }>(undefined)
+  const begin = (key: boolean) => (press.current = { key, early: !!blocked })
   useEffect(() => {
-    if (blocked && early.current === false) early.current = true
+    if (blocked && press.current) press.current.early = true
   }, [blocked])
   return (
     <button
@@ -102,12 +104,13 @@ export function Button({ variant = 'secondary', size = 'md', busy, blocked, icon
       data-variant={variant}
       {...rest}
       aria-keyshortcuts={keyshortcuts}
-      onPointerDownCapture={() => (early.current = !!blocked)}
+      onPointerDownCapture={() => begin(false)}
+      onKeyDownCapture={(e) => !e.repeat && begin(true)}
       onClick={(e: MouseEvent<HTMLButtonElement>) => {
-        // Busy or blocked: a click, or Enter on a submit button, does nothing. A key's click has no detail.
-        const was = e.detail > 0 && early.current
-        early.current = undefined
-        if (busy || blocked || was) e.preventDefault()
+        // Busy or blocked: a click, or Enter on a submit button, does nothing.
+        const was = press.current
+        press.current = undefined
+        if (busy || blocked || (was?.early && was.key === !e.detail)) e.preventDefault()
         else onClick?.(e)
       }}
     >

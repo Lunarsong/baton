@@ -99,6 +99,29 @@ describe('Button', () => {
     act(() => b.click())
     expect(pressed).toBe(1)
   })
+  it('takes no press of a key or a pointer that began while it was blocked, and every one after', () => {
+    let pressed = 0
+    const button = (blocked: boolean) => <Button blocked={blocked} onClick={() => pressed++}>Add</Button>
+    const { host, render } = mount(button(true))
+    const b = host.querySelector('button')!
+    const down = (e: Event) => act(() => void b.dispatchEvent(e))
+    const letGo = (detail: number) => act(() => void b.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail })))
+    // Space acts when it is let go; its repeats while it is held are no new press.
+    down(new KeyboardEvent('keydown', { key: ' ', bubbles: true }))
+    render(button(false))
+    down(new KeyboardEvent('keydown', { key: ' ', bubbles: true, repeat: true }))
+    letGo(0)
+    expect(pressed).toBe(0)
+    down(new KeyboardEvent('keydown', { key: ' ', bubbles: true }))
+    letGo(0)
+    expect(pressed).toBe(1)
+    // A pointer's press that ended elsewhere does not take a later Enter in a field, whose click has no detail.
+    render(button(true))
+    down(new MouseEvent('pointerdown', { bubbles: true }))
+    render(button(false))
+    letGo(0)
+    expect(pressed).toBe(2)
+  })
 })
 
 describe('Checkbox', () => {

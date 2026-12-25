@@ -59,6 +59,19 @@ function press(el: HTMLElement) {
   })
 }
 
+describe('Dialog: a key held down', () => {
+  it('takes Enter once, but in a text area, where each repeat is a new line', async () => {
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    await act(async () => root.render(<Dialog title="Invite" onClose={() => {}}><input /><textarea /></Dialog>))
+    const taken = (on: string, key: string, repeat: boolean) => host.querySelector(on)!.dispatchEvent(new KeyboardEvent('keydown', { key, repeat, bubbles: true, cancelable: true }))
+    expect([taken('input', 'Enter', false), taken('input', 'Enter', true), taken('input', 'a', true), taken('textarea', 'Enter', true)]).toEqual([true, false, true, true])
+    act(() => root.unmount())
+    host.remove()
+  })
+})
+
 describe('Dialog: focus back to its opener (ui_dialog_pressed_opener)', () => {
   it('goes back to the control a click pressed, where the click focused nothing', () => {
     const { opener, cancel } = mount()

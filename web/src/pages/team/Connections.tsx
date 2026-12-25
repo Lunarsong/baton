@@ -28,7 +28,7 @@ import { hasAccount, keys, useMembers, usePeople, useWorkspaces } from '../../ap
 import type { ConnectionAddOut, ConnectionRow, ConnectionView, SessionRow, SessionView } from '../../api/types'
 import { invalidate, useApi } from '../../api/useApi'
 import { CheckList } from '../../components/CheckList'
-import { PermissionConfirm } from '../../components/PermissionConfirm'
+import { GiveButton, PermissionConfirm } from '../../components/PermissionConfirm'
 import { ProblemNotice } from '../../components/ProblemNotice'
 import { Secret, ShownOnce } from '../../components/Secret'
 import { ShowWhole } from '../../components/Whole'
@@ -625,9 +625,9 @@ export function AddConnectionDialog({
           {/* While Add runs, Cancel ends it; before, a confirmation's takes back the asking. */}
           <Button onClick={confirming && !submit.busy ? () => setConfirming(false) : close}>Cancel</Button>
           {confirming ? (
-            <Button type="submit" form="add-connection" variant="primary" busy={submit.busy} blocked={waits} aria-describedby={noteId} data-testid="permission-confirm-give">
+            <GiveButton type="submit" form="add-connection" busy={submit.busy} blocked={waits} aria-describedby={noteId}>
               Give these permissions
-            </Button>
+            </GiveButton>
           ) : (
             <Button type="submit" form="add-connection" variant="primary" busy={submit.busy} blocked={waits} aria-describedby={noteId}>
               Add connection
@@ -788,9 +788,9 @@ export function PermissionsDialog({ m, onClose, onDone }: { m: ConnectionRow; on
         confirming ? (
           <>
             <Button onClick={() => setConfirming(false)}>Cancel</Button>
-            <Button variant="primary" busy={submit.busy} onClick={() => void submit.run()} data-testid="permission-confirm-give">
+            <GiveButton busy={submit.busy} onClick={() => void submit.run()}>
               Give these permissions
-            </Button>
+            </GiveButton>
           </>
         ) : (
           <>

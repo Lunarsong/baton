@@ -5,6 +5,7 @@
 // in one trap; it moves here when the confirmation opens.
 import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { POWER_WORDS, powerName } from '../lib/approvals'
+import { Button, type ButtonProps } from '../ui/Button'
 import s from './PermissionConfirm.module.css'
 
 export function PermissionConfirm({ who, powers, note }: { who: string; powers: string[]; note?: ReactNode }) {
@@ -25,5 +26,33 @@ export function PermissionConfirm({ who, powers, note }: { who: string; powers: 
       </ul>
       {note && <p className={s.note}>{note}</p>}
     </div>
+  )
+}
+
+/** A tap this soon (ms) after the button came is the second of a double tap. */
+const DOUBLE_TAP_MS = 500
+
+/**
+ * The button that gives them, drawn where the one that asked for them was: the
+ * second press of a double click lands on it, before the person has read what
+ * it gives, and does nothing. The browser counts a mouse's clicks itself
+ * (detail). It counts each tap of a finger as a first one, so a tap is told by
+ * its time alone.
+ */
+export function GiveButton({ onClick, ...rest }: ButtonProps) {
+  const came = useRef(0)
+  const soon = useRef(false)
+  useEffect(() => void (came.current = performance.now()), [])
+  return (
+    <Button
+      variant="primary"
+      data-testid="permission-confirm-give"
+      {...rest}
+      onPointerDown={(e) => (soon.current = e.pointerType !== 'mouse' && e.timeStamp - came.current < DOUBLE_TAP_MS)}
+      onClick={(e) => {
+        if (e.detail > 1 || (e.detail > 0 && soon.current)) e.preventDefault()
+        else onClick?.(e)
+      }}
+    />
   )
 }

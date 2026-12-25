@@ -27,7 +27,7 @@ import { api, ApiError, call } from '../../api/client'
 import { getMember, keys, useConfig } from '../../api/queries'
 import type { ConnectionAddOut, ConnectionRow } from '../../api/types'
 import { invalidate, useApi } from '../../api/useApi'
-import { PermissionConfirm } from '../../components/PermissionConfirm'
+import { GiveButton, PermissionConfirm } from '../../components/PermissionConfirm'
 import { ProblemNotice } from '../../components/ProblemNotice'
 import { Host } from '../../icons'
 import { adminOnly, extendable, halfAdded, isIn, joinWay, levelRefusal, listText, separateHost } from '../../lib/addAgent'
@@ -362,9 +362,9 @@ export function AddAgentDialog({
           <>
             {/* While Add runs, Cancel ends it; before, it takes back the asking. */}
             <Button onClick={submit.busy ? close(onSkip ?? onClose) : () => setConfirming(false)}>Cancel</Button>
-            <Button type="submit" form="add-agent-form" variant="primary" busy={submit.busy} blocked={waits} aria-describedby={noteId} data-testid="permission-confirm-give">
+            <GiveButton type="submit" form="add-agent-form" busy={submit.busy} blocked={waits} aria-describedby={noteId}>
               Give these permissions
-            </Button>
+            </GiveButton>
           </>
         ) : step === 'pick' ? (
           <>
