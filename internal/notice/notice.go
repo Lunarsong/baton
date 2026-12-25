@@ -299,7 +299,15 @@ func For(ctx context.Context, q store.Queryer, s identity.SessionRef, budget int
 	for i, n := range due {
 		texts[i] = n.text
 	}
-	return Fit(texts, budget), nil
+	fit := Fit(texts, budget)
+	for i, n := range due {
+		// A permission gained is marked only once its own words are in a
+		// reply: one cut to "+n" is told in the next.
+		if n.ws == store.InstanceStream && i < len(fit) && fit[i] == n.text {
+			m.Saw(s.SessionID, n.ws, n.seq)
+		}
+	}
+	return fit, nil
 }
 
 type waitingKey struct{}
@@ -314,8 +322,7 @@ func waiting(ctx context.Context) bool { return ctx.Value(waitingKey{}) != nil }
 // gainedScopes tells session sessionID what its connection gained while it
 // ran (BAT-D123): connection.updated's gained names each live session a
 // permission was added to, which holds from then on. It is told once, by
-// its notice mark in the instance's stream, moved only when there is
-// something to tell.
+// its notice mark in the instance's stream, which For moves once it is told.
 func gainedScopes(ctx context.Context, q store.Queryer, m *Marks, sessionID, connection string, started int64) ([]notice, error) {
 	rows, err := q.QueryContext(ctx, `SELECT seq, at, actor, payload FROM event
 		WHERE workspace_id = ? AND object_id = ? AND type || '' = ? AND at >= ? ORDER BY seq`, store.InstanceStream, connection, evConnection, started)
@@ -353,11 +360,7 @@ func gainedScopes(ctx context.Context, q store.Queryer, m *Marks, sessionID, con
 	if err != nil {
 		return nil, err
 	}
-	out = slices.DeleteFunc(out, func(n notice) bool { return n.seq <= since })
-	if len(out) > 0 {
-		m.Saw(sessionID, store.InstanceStream, out[len(out)-1].seq)
-	}
-	return out, nil
+	return slices.DeleteFunc(out, func(n notice) bool { return n.seq <= since }), nil
 }
 
 // Where a behind notice and an items-changed notice sort: after lost

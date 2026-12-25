@@ -3,6 +3,7 @@ package notice_test
 import (
 	"context"
 	"net/http"
+	"slices"
 	"testing"
 
 	"baton/internal/api"
@@ -71,6 +72,32 @@ func TestNoticeGained(t *testing.T) {
 		w.give("read", "write", "attach", "decide", "propose")
 		for _, c := range []*apitest.Client{w.agent, second} {
 			told(c, "Your connection gained propose at "+w.at("connection.updated")+", from lead: use it now, in this session.")
+		}
+	})
+}
+
+// TestNoticeGainedPastBudget: of permissions given one press after another,
+// each is told in words, though one reply has no room for them all: what a
+// reply cuts to "+1" is in the next, and then no more is told.
+func TestNoticeGainedPastBudget(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		notice.UseMarks(nil)
+		httpapi.UseNotices(nil)
+		aw := apitest.New(t, engine)
+		w := &world{World: aw, t: t, agent: aw.Agent("impl-1", "host-1", "implementer")}
+		scopes := []string{"read", "write"}
+		line := func(scope string) string {
+			return "Your connection gained " + scope + " at " + w.at("connection.updated") + ", from lead: use it now, in this session."
+		}
+		for _, sc := range []string{"attach", "decide", "propose"} {
+			scopes = append(scopes, sc)
+			w.give(scopes...)
+		}
+		for i, want := range [][]string{{line("attach"), line("decide"), "+1"}, {line("propose")}, nil} {
+			got, _ := noticesOf(t, w.agent.Call("workspace.get", apitest.P{"ws": apitest.PA}, nil).WantSuccess(t))
+			if !slices.Equal(got, want) {
+				t.Errorf("reply %d: notices %q; want %q", i+1, got, want)
+			}
 		}
 	})
 }
