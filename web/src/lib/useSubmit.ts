@@ -46,8 +46,13 @@ export function useSubmit<A extends unknown[]>(fn: (...a: A) => Promise<void>) {
   return { busy, error, run, setError }
 }
 
-/** One request of a submit that sends several, under its own key: what it sends (of) tells one form's content from another's. */
-export type Step = <T>(key: ReturnType<typeof useIdemKey>, run: (key: string) => Promise<T>, of?: string) => Promise<T>
+/**
+ * One request of a submit that sends several, for one account (who), under its
+ * own key: what it sends (of) tells one form's content from another's. late
+ * tells of an answer that comes once the form has gone, where it brings what is
+ * shown only once.
+ */
+export type Step = <T>(who: string, key: ReturnType<typeof useIdemKey>, run: (key: string) => Promise<T>, of?: string, late?: (out: T) => void) => Promise<T>
 
 /**
  * A submit that sends several requests in turn, which Cancel ends between any
@@ -55,16 +60,18 @@ export type Step = <T>(key: ReturnType<typeof useIdemKey>, run: (key: string) =>
  * cancel(then) runs then, which closes the form or says what was already
  * made. A request on its way cannot be called back, so its answer is waited
  * for first (stopping, in words), and a second cancel meanwhile changes
- * nothing until STOP_MS have passed: then it runs then, and an answer that
- * still comes is told as ever. Once the answer is here:
+ * nothing until STOP_MS have passed: then it runs then. An answer that still
+ * comes ends the submit as ever, or, once the form has gone, only runs late.
+ * Once the answer is here:
  * - it was the last: the submit ends as ever, and then is not run;
  * - nobody can tell whether it was stored: the form stays, showing that.
- * unanswered says that the last request sent may have been stored.
+ * unanswered is who the last request sent was for, when it may have been stored.
  */
 export function useSteps(fn: (step: Step) => Promise<void>) {
   const cancelled = useRef(false)
   const gone = useRef(false)
   const sending = useRef(false)
+  const asked = useRef('')
   const end = useRef<'done' | 'unknown' | undefined>(undefined)
   const last = useRef<Promise<void>>(Promise.resolve())
   const [stopping, setStopping] = useState<string>()
@@ -74,13 +81,17 @@ export function useSteps(fn: (step: Step) => Promise<void>) {
       gone.current = true
     }
   }, [])
-  const step: Step = async (key, run, of) => {
-    if (cancelled.current || gone.current) throw new DOMException('The form was cancelled.', 'AbortError')
+  const step: Step = async (who, key, run, of, late) => {
+    const stop = () => new DOMException('The form was cancelled.', 'AbortError')
+    if (cancelled.current || gone.current) throw stop()
     sending.current = true
+    asked.current = who
     try {
       const out = await run(key.get(of))
       key.settle()
-      return out
+      if (!gone.current) return out
+      late?.(out)
+      throw stop()
     } catch (e) {
       key.settle(e)
       if (mayHaveStored(e)) end.current = 'unknown'
@@ -113,7 +124,7 @@ export function useSteps(fn: (step: Step) => Promise<void>) {
     }
     then()
   }
-  return { busy: submit.busy, error: submit.error, run, stopping, unanswered: stopping === STILL_STOPPING || end.current === 'unknown', cancel }
+  return { busy: submit.busy, error: submit.error, run, stopping, unanswered: stopping === STILL_STOPPING || end.current === 'unknown' ? asked.current : undefined, cancel }
 }
 
 // What a form says while Cancel waits for the request on its way (useSteps), and once it has waited STOP_MS.

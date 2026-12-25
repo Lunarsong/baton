@@ -15,7 +15,7 @@ import { accessChoices, accessFor } from '../../lib/members'
 import { conflictText, problemText } from '../../lib/problem'
 import { checkHandle } from '../../lib/password'
 import { dateTime } from '../../lib/format'
-import { UNANSWERED } from '../../lib/addAgent'
+import { notKnown, UNANSWERED } from '../../lib/addAgent'
 import { mayHaveStored, useIdemKey, useSteps, useSubmit } from '../../lib/useSubmit'
 import { useMe } from '../../session'
 import { Button } from '../../ui/Button'
@@ -24,6 +24,7 @@ import { Select } from '../../ui/Select'
 import { TextField } from '../../ui/TextField'
 import { useToast } from '../../ui/Toast'
 import { RolePicker } from './RolePicker'
+import { useTell } from './tell'
 import f from '../Forms.module.css'
 
 type Access = MemberView['access']
@@ -197,6 +198,7 @@ export function InviteDialog({ ws: fixedWs, choices, onClose, onInvited }: { ws?
   const me = useMe()
   const operator = me.person.operator
   const toast = useToast()
+  const tell = useTell()
   const people = usePeople()
   const agents = useAgents()
   const idemAccount = useIdemKey()
@@ -227,7 +229,7 @@ export function InviteDialog({ ws: fixedWs, choices, onClose, onInvited }: { ws?
   const submit = useSteps(async (step) => {
     if (operator && !made.current[h] && (unanswered.current === h || !(await hasAccount('person', h)))) {
       try {
-        const r = await step(idemAccount, (k) => call(() => api.POST('/v1/people', { body: { handle: h, idempotency_key: k } })), h)
+        const r = await step(h, idemAccount, (k) => call(() => api.POST('/v1/people', { body: { handle: h, idempotency_key: k } })), h, () => tell(`${h}’s account was made after all, and its invitation link was not shown: a reset link on Server admin gives a new one.`))
         made.current[h] = { title: `Invitation for ${h}`, url: r.invitation_link, expiresAt: r.invitation_expires_at }
         unanswered.current = ''
         invalidate(keys.people)
@@ -236,11 +238,16 @@ export function InviteDialog({ ws: fixedWs, choices, onClose, onInvited }: { ws?
         throw e
       }
     }
-    await step(idemMember, (k) => call(() => api.POST('/v1/workspaces/{ws}/members', { params: { path: { ws } }, body: { handle: h, access, roles: parseRoles(roles), idempotency_key: k } })))
+    await step(h, idemMember, (k) => call(() => api.POST('/v1/workspaces/{ws}/members', { params: { path: { ws } }, body: { handle: h, access, roles: parseRoles(roles), idempotency_key: k } })))
     toast(`${h} added to ${ws}.`, 'success')
     await onInvited(ws, made.current[h])
   })
-  const close = () => void submit.cancel(() => (Object.keys(made.current).length ? setLeft(made.current) : onClose()))
+  const close = () =>
+    void submit.cancel(() => {
+      if (Object.keys(made.current).length) return setLeft(made.current)
+      onClose()
+      if (submit.unanswered) tell(notKnown(submit.unanswered), ws)
+    })
 
   function onSubmit(e: FormEvent) {
     e.preventDefault()
@@ -253,7 +260,7 @@ export function InviteDialog({ ws: fixedWs, choices, onClose, onInvited }: { ws?
     return (
       <Dialog title={title} onClose={onClose} wide footer={<Button onClick={onClose}>Close</Button>}>
         <div data-testid="invite-left" tabIndex={-1} ref={leftRef}>
-          <MadeAccounts made={Object.entries(left)} unanswered={submit.unanswered} />
+          <MadeAccounts made={Object.entries(left)} unanswered={!!submit.unanswered} />
         </div>
       </Dialog>
     )

@@ -24,13 +24,13 @@
 // Add tells it.
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { api, ApiError, call } from '../../api/client'
-import { getMember, keys, useConfig } from '../../api/queries'
+import { getMember, keys, rereadTeam, useConfig } from '../../api/queries'
 import type { ConnectionAddOut, ConnectionRow } from '../../api/types'
-import { invalidate, useApi } from '../../api/useApi'
+import { useApi } from '../../api/useApi'
 import { GiveButton, PermissionConfirm } from '../../components/PermissionConfirm'
 import { ProblemNotice } from '../../components/ProblemNotice'
 import { Host } from '../../icons'
-import { adminOnly, extendable, halfAdded, isIn, joinWay, levelRefusal, listText, separateHost } from '../../lib/addAgent'
+import { adminOnly, extendable, halfAdded, isIn, joinWay, lateCode, levelRefusal, listText, notKnown, separateHost } from '../../lib/addAgent'
 import { defaultRoleOf } from '../../lib/configCards'
 import { allPages } from '../../lib/pages'
 import { LEVEL_WORDS, levelOf, NEW_CONNECTION_SCOPES, powersGiven, retick, SCOPE_ORDER, sortScopes } from '../../lib/approvals'
@@ -47,6 +47,7 @@ import f from '../Forms.module.css'
 import { AgentPicker } from './AgentPicker'
 import { PERMISSION_ITEMS } from './Connections'
 import { RolePicker } from './RolePicker'
+import { useTell } from './tell'
 import s from './AddAgent.module.css'
 
 /** One agent's part of the dialog, as the person set it. */
@@ -199,11 +200,15 @@ export function AddAgentDialog({
     if (half.length) setLeaving(half)
     else closeSaying(then)
   }
-  const close = (then: () => void) => () => void submit.cancel(() => end(then))
+  const tell = useTell()
+  const close = (then: () => void) => () =>
+    void submit.cancel(() => {
+      end(then)
+      const h = submit.unanswered
+      if (h && !done.current[`${ws} ${h}`]?.joined) tell(notKnown(h), ws)
+    })
   const left = () => {
-    invalidate(keys.team)
-    invalidate(keys.members(ws))
-    invalidate(keys.agents)
+    rereadTeam(ws)
     closeSaying(onClose)
   }
   const remove = useSubmit(async () => {
@@ -253,6 +258,7 @@ export function AddAgentDialog({
         const c = j.conn
         try {
           await step(
+            h,
             idemExtend,
             (k) =>
               call(() =>
@@ -273,10 +279,11 @@ export function AddAgentDialog({
         d.result = 'extended'
       } else if (!d.result) {
         if (!d.joined) {
-          const m = await step(idemMember, (k) => call(() => api.POST('/v1/workspaces/{ws}/members', { params: { path: { ws } }, body: { handle: h, access: 'agent', roles: [j.role.trim()], idempotency_key: k } })), `${h} ${ws}`)
+          const m = await step(h, idemMember, (k) => call(() => api.POST('/v1/workspaces/{ws}/members', { params: { path: { ws } }, body: { handle: h, access: 'agent', roles: [j.role.trim()], idempotency_key: k } })), `${h} ${ws}`)
           d.joined = m.member.version
         }
         const out = await step(
+          h,
           idemConn,
           (k) =>
             call(() =>
@@ -294,6 +301,7 @@ export function AddAgentDialog({
               }),
             ),
           `${h} ${ws} ${j.host}`,
+          () => tell(lateCode(h, j.host), ws),
         )
         d.result = { host: j.host, agent: h, out }
       }
@@ -388,7 +396,7 @@ export function AddAgentDialog({
         <>
           <ProblemNotice error={remove.error} />
           <p data-testid="add-agent-half" tabIndex={-1} ref={halfRef}>
-            {halfAdded(leaving, wsName, submit.unanswered)}
+            {halfAdded(leaving, wsName, !!submit.unanswered)}
           </p>
         </>
       ) : (

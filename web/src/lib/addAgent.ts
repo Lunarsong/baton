@@ -97,6 +97,12 @@ export function adminOnly(x: { agent: string; wsName: string; admins: readonly s
 /** What Cancel says, after what was made, of a next request nobody can tell was stored. */
 export const UNANSWERED = 'No answer came to the request after that: Team shows whether it was carried out.'
 
+/** What closing says of a first request nobody can tell was stored. */
+export const notKnown = (who: string) => `No answer came, so it is not known whether ${who} was added: Team, for All workspaces, shows it.`
+
+/** What is said of a connection whose answer came after its dialog had gone, with the code it shows once. */
+export const lateCode = (agent: string, host: string) => `${agent}’s connection ${host} was made after all, and its code was not shown: Reissue code, on its row on Team, gives a new one.`
+
 /** What Cancel says of an account or a membership made before the connection it was for (Enrol an agent). */
 export function madeBefore(made: readonly { handle: string; account?: boolean; joined: readonly string[] }[], unanswered = false): string {
   return made

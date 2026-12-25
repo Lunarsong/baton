@@ -24,9 +24,9 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { api, call } from '../../api/client'
-import { hasAccount, keys, useMembers, usePeople, useWorkspaces } from '../../api/queries'
+import { hasAccount, rereadTeam, useMembers, usePeople, useWorkspaces } from '../../api/queries'
 import type { ConnectionAddOut, ConnectionRow, ConnectionView, SessionRow, SessionView } from '../../api/types'
-import { invalidate, useApi } from '../../api/useApi'
+import { useApi } from '../../api/useApi'
 import { CheckList } from '../../components/CheckList'
 import { GiveButton, PermissionConfirm } from '../../components/PermissionConfirm'
 import { ProblemNotice } from '../../components/ProblemNotice'
@@ -38,7 +38,7 @@ import { ago, countdown, dateTime, limitText, plural, shortId, until } from '../
 import { allPages, moreThanShown } from '../../lib/pages'
 import { checkHandle } from '../../lib/password'
 import { BINDING_LABEL, BINDING_WORDS, CHOSEN_SCOPES, connectionConfirm, NEW_CONNECTION_SCOPES, powerName, retick, scopeChange, SCOPE_ORDER, SCOPE_WORDS, sortScopes, type Binding, type NewTicks } from '../../lib/approvals'
-import { madeBefore } from '../../lib/addAgent'
+import { lateCode, madeBefore, notKnown } from '../../lib/addAgent'
 import { listedSessions, sharedText, sharedWorkspaces } from '../../lib/team'
 import { ARC_SCOPES, LEVEL_WORDS, levelOf, scopeName } from '../../lib/grid'
 import { useIdemKey, useSteps, useSubmit } from '../../lib/useSubmit'
@@ -54,6 +54,7 @@ import { ShortId } from '../../ui/ShortId'
 import { WorkspaceTile } from '../../ui/WorkspaceTile'
 import { cx } from '../../lib/cx'
 import { RolePicker } from './RolePicker'
+import { useTell } from './tell'
 
 /** A connection's state in words: revoked, enrolled, or waiting for its code. */
 export function connectionStatus(m: Pick<ConnectionRow, 'revoked_at' | 'revoke_reason' | 'enrolled_at' | 'code_expires_at'>, now: number): { text: string; tone: 'success' | 'warning' | 'danger' | 'neutral' } {
@@ -504,6 +505,7 @@ export function AddConnectionDialog({
   }
   // Cancelled after an account or a membership was made: the words for it take the focus.
   const [left, setLeft] = useState(false)
+  const tell = useTell()
   const leftRef = useRef<HTMLParagraphElement>(null)
   useEffect(() => {
     if (left) leftRef.current?.focus()
@@ -551,41 +553,47 @@ export function AddConnectionDialog({
       const was = done.current.find((d) => d.handle === handle)
       // An operator's new handle becomes an agent account first.
       if (operator && !was && !(await hasAccount('agent', handle))) {
-        await step(idemAgent, (k) => call(() => api.POST('/v1/agents', { body: { handle, idempotency_key: k } })))
+        await step(handle, idemAgent, (k) => call(() => api.POST('/v1/agents', { body: { handle, idempotency_key: k } })))
         doneFor(handle).account = true
       }
       if (!was?.joined.includes(ws)) {
-        await step(idemMember, (k) => call(() => api.POST('/v1/workspaces/{ws}/members', { params: { path: { ws } }, body: { handle, access: 'agent', roles: [role.trim()], idempotency_key: k } })))
+        await step(handle, idemMember, (k) => call(() => api.POST('/v1/workspaces/{ws}/members', { params: { path: { ws } }, body: { handle, access: 'agent', roles: [role.trim()], idempotency_key: k } })))
         doneFor(handle).joined.push(ws)
       }
     }
-    const r = await step(idem, (k) =>
-      call(() =>
-        api.POST('/v1/agents/{handle}/connections', {
-          params: { path: { handle } },
-          body: {
-            host_label: host,
-            workspaces: wss,
-            scopes: scopes as (typeof SCOPE_ORDER)[number][],
-            confirm: connectionConfirm(scopes),
-            address_binding: binding,
-            responsible,
-            ...(days ? { expires_in_days: Number(days) } : {}),
-            idempotency_key: k,
-          },
-        }),
-      ),
+    const r = await step(
+      handle,
+      idem,
+      (k) =>
+        call(() =>
+          api.POST('/v1/agents/{handle}/connections', {
+            params: { path: { handle } },
+            body: {
+              host_label: host,
+              workspaces: wss,
+              scopes: scopes as (typeof SCOPE_ORDER)[number][],
+              confirm: connectionConfirm(scopes),
+              address_binding: binding,
+              responsible,
+              ...(days ? { expires_in_days: Number(days) } : {}),
+              idempotency_key: k,
+            },
+          }),
+        ),
+      undefined,
+      () => tell(lateCode(handle, host), ...wss),
     )
     onAdded(r, host, handle)
   })
 
   const close = () =>
     void submit.cancel(() => {
-      if (!done.current.length) return onClose()
-      setLeft(true)
-      for (const d of done.current) for (const w of d.joined) invalidate(keys.members(w))
-      invalidate(keys.team)
-      invalidate(keys.agents)
+      if (done.current.length) {
+        setLeft(true)
+        return rereadTeam(...done.current.flatMap((d) => d.joined))
+      }
+      onClose()
+      if (submit.unanswered) tell(notKnown(submit.unanswered), ...wss)
     })
 
   function onSubmit(e: FormEvent) {
@@ -610,7 +618,7 @@ export function AddConnectionDialog({
     return (
       <Dialog title={title} onClose={onClose} wide footer={<Button onClick={onClose}>Close</Button>}>
         <p data-testid="add-connection-left" tabIndex={-1} ref={leftRef}>
-          {madeBefore(done.current, submit.unanswered)}
+          {madeBefore(done.current, !!submit.unanswered)}
         </p>
       </Dialog>
     )

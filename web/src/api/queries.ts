@@ -157,6 +157,11 @@ export async function wholePerson(p: PersonView): Promise<PersonView> {
   return (await call(() => api.GET('/v1/people/{handle}', { params: { path: { handle: p.handle } } }))).person
 }
 
+/** Reads Team's lists again: a write may have changed them whose answer its form did not see through. */
+export function rereadTeam(...workspaces: string[]): void {
+  for (const key of [keys.team, keys.people, keys.agents, ...workspaces.flatMap((ws) => [keys.members(ws), keys.connections(ws)])]) invalidate(key)
+}
+
 /**
  * Whether the server has an account of this kind by this name, asked at the
  * moment a form needs it: a list read when the form opened may still be on

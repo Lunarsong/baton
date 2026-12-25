@@ -6,18 +6,19 @@
 // handle that is typed becomes a new account only when the server has none by
 // that name, however late or old a list of them is. Nothing is sent that the
 // dialog has not shown, nor after Cancel (BAT-265).
-import { act } from 'react'
+import { act, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../api/client'
 import type { ConnectionRow } from '../../api/types'
-import { UNANSWERED } from '../../lib/addAgent'
+import { lateCode, notKnown, UNANSWERED } from '../../lib/addAgent'
 import { keys } from '../../api/queries'
-import { clearCache, invalidate } from '../../api/useApi'
+import { clearCache, invalidate, useApi } from '../../api/useApi'
+import { ToastProvider } from '../../ui/Toast'
 import { GrantDialog } from '../AdminGrants'
 import { AddAgentDialog } from './AddAgent'
-import { AddConnectionDialog } from './Connections'
+import { AddConnectionDialog, PermissionsDialog } from './Connections'
 import { InviteDialog } from './MemberDialogs'
 
 const theMembers = [
@@ -48,6 +49,7 @@ vi.mock('../../api/client', async (orig) => {
     ...real,
     call: vi.fn(async (send: () => Promise<{ data?: unknown }>) => (await send()).data),
     api: {
+      PATCH: vi.fn(async (path: string, init: { body: { scopes?: string[] } }) => (sent.push({ path, body: init.body }), { data: {} })),
       GET: vi.fn(async (path: string, init?: { params?: { path?: { handle?: string }; query?: { agent?: string; in?: string } } }) => {
         const handle = init?.params?.path?.handle ?? ''
         if (/^\/v1\/(agents|people)\/\{handle\}$/.test(path) && !accounts.includes(handle)) throw new (real.ApiError as typeof ApiError)({ status: 404, code: 'not_found', detail: `No ${handle}.` } as ApiError['problem'])
@@ -714,5 +716,145 @@ describe('Add to a workspace', () => {
     await release()
     expect(sent.map((s) => s.handle)).toEqual(['impl-5'])
     expect([onDone.mock.calls, onClose.mock.calls.length]).toEqual([[[{ ws: 'PA', extended: ['impl-5'], codes: [] }]], 0])
+  })
+})
+
+describe('What a dialog can no longer say itself', () => {
+  const inPB: ConnectionRow = { id: 'c_1', agent: 'impl-5', host_label: 'box-a', workspaces: ['PB'], scopes: ['read', 'write', 'decide'], responsible: 'lead', live_sessions: 0, version: 1, enrolled_at: 1 }
+  const toasts = (host: HTMLElement) => [...host.querySelectorAll('[data-testid="toast"]')].map((t) => t.textContent!.replace(/\+\d+$/, ''))
+  const told = vi.fn()
+  let reads: string[] = []
+  /** Reads of Team's lists, as its page holds them. */
+  function Lists() {
+    const read = (name: string) => async () => reads.push(name)
+    useApi(keys.team, read('team'))
+    useApi(`${keys.agents}:page`, read('agents'))
+    useApi(`${keys.people}:page`, read('people'))
+    useApi(`${keys.members('PA')}:page`, read('members'))
+    useApi(`${keys.connections('PA')}:page`, read('connections'))
+    return null
+  }
+  const lists = ['agents', 'connections', 'members', 'people', 'team']
+  /** The dialog as its page holds it, until it closes; the toasts stay. */
+  function Page({ dialog }: { dialog: (close: () => void) => React.ReactNode }) {
+    const [open, setOpen] = useState(true)
+    return (
+      <ToastProvider>
+        <Lists />
+        {open && dialog(() => setOpen(false))}
+      </ToastProvider>
+    )
+  }
+  const open = async (dialog: (close: () => void) => React.ReactNode) => {
+    told.mockClear()
+    reads = []
+    return mount(<Page dialog={dialog} />)
+  }
+  const invite = (close: () => void) => <InviteDialog ws="PA" onClose={close} onInvited={told} />
+  const enrol = (close: () => void) => <AddConnectionDialog ws="PA" agent="impl-9" title="Add a connection" onClose={close} onAdded={told} />
+  const add = (close: () => void) => <AddAgentDialog ws="PA" agent="impl-5" onClose={close} onDone={told} />
+  /** Cancel, ten seconds with no answer, and Cancel again. */
+  const giveUp = async (host: HTMLElement) => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] })
+    await act(async () => [...host.querySelectorAll('button')].find((b) => b.textContent === 'Cancel')!.click())
+    await act(async () => void vi.advanceTimersByTime(10_000))
+    vi.useRealTimers()
+    await press(host, 'Cancel')
+  }
+
+  it.each([
+    ['Invite a person', invite, 'handle', 'kim', 'Invite', '/v1/people', '', [notKnown('kim'), 'kim’s account was made after all, and its invitation link was not shown: a reset link on Server admin gives a new one.']],
+    ['Add connection', enrol, 'host_label', 'box-k', 'Add connection', '/v1/agents/{handle}/connections', '', [notKnown('impl-9'), lateCode('impl-9', 'box-k')]],
+    ['Add agents', add, 'role-impl-5', 'reviewer', 'Add to PA', '/v1/agents/{handle}/connections', 'Keep', [lateCode('impl-5', 'impl-5-pa')]],
+  ])('%s: what is shown once and comes after the way out of a request that hangs is told in a toast', async (_, dialog, field, value, button, path, then, said) => {
+    const host = await open(dialog)
+    await fill(host, field, value)
+    const release = holdReads((p) => p === `POST ${path}`)
+    await press(host, button)
+    await giveUp(host)
+    if (then) await press(host, then)
+    expect([host.querySelector('dialog'), toasts(host), paths().at(-1)]).toEqual([null, said.slice(0, -1), path])
+    reads = []
+    await release()
+    expect([toasts(host), told.mock.calls, paths().at(-1), reads.filter((r) => r === 'team')]).toEqual([said, [], path, ['team']])
+  })
+
+  it.each([
+    ['Invite a person', invite, 'handle', 'kim', 'Invite', 'kim'],
+    ['Add connection', enrol, 'host_label', 'box-k', 'Add connection', 'impl-9'],
+    ['Add agents', add, 'role-impl-5', 'reviewer', 'Add to PA', 'impl-5'],
+  ])('%s: Cancel after a first request with no answer says that it is not known, in a toast that stays, and reads Team’s lists again', async (_, dialog, field, value, button, who) => {
+    const host = await open(dialog)
+    await fill(host, field, value)
+    refuse = unanswered
+    await press(host, button)
+    // What is typed since is not what was asked for.
+    if (field === 'handle') await fill(host, 'handle', 'noa')
+    reads = []
+    vi.useFakeTimers({ toFake: ['setTimeout'] })
+    await act(async () => [...host.querySelectorAll('button')].find((b) => b.textContent === 'Cancel')!.click())
+    await act(async () => void vi.advanceTimersByTime(60_000))
+    vi.useRealTimers()
+    await settle()
+    expect([host.querySelector('dialog'), toasts(host), [...new Set(reads)].sort()]).toEqual([null, [notKnown(who)], lists])
+  })
+  it('says nothing of a request that was refused, or of none', async () => {
+    const host = await open(enrol)
+    await fill(host, 'host_label', 'box-k')
+    refuse = () => new ApiError({ status: 403, code: 'access_required', detail: 'Not here.', fix: '' } as ApiError['problem'])
+    await press(host, 'Add connection')
+    await press(host, 'Cancel')
+    expect([host.querySelector('dialog'), toasts(host), paths().length]).toEqual([null, [], 1])
+  })
+  it('reads Team’s lists again when Cancel says what was made', async () => {
+    const host = await open((close) => <AddConnectionDialog ws="PA" newHandle="rev-20" title="Enrol an agent" onClose={close} onAdded={told} />)
+    await fill(host, 'agent_role', 'reviewer')
+    await fill(host, 'host_label', 'box-k')
+    const release = holdReads((p) => p === 'POST /v1/workspaces/{ws}/members')
+    await press(host, 'Add connection')
+    await press(host, 'Cancel')
+    reads = []
+    await release()
+    expect([host.querySelector('[data-testid="add-connection-left"]') !== null, [...new Set(reads)].sort()]).toEqual([true, lists])
+  })
+
+  /** Presses a button as the browser says a pointer did: which it was, and how many clicks it counts. */
+  const pressAs = async (host: HTMLElement, text: string, pointerType: string, detail: number) => {
+    await act(async () => {
+      const b = [...host.querySelectorAll('button')].find((x) => x.textContent === text)!
+      // A browser's event is stamped by the page's own clock, jsdom's by the time of day.
+      b.dispatchEvent(Object.defineProperty(new PointerEvent('pointerdown', { bubbles: true, pointerType }), 'timeStamp', { value: performance.now() }))
+      b.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail }))
+    })
+    await settle()
+  }
+  it.each([
+    ['Add agents', add, '', 'Add to PA', '/v1/agents/{handle}/connections/{id}/workspaces'],
+    ['Add connection', enrol, 'decide', 'Add connection', '/v1/agents/{handle}/connections'],
+    ['Permissions', (close: () => void) => <PermissionsDialog m={{ ...inPB, scopes: ['read'] }} onClose={close} onDone={told} />, 'decide', 'Save permissions', '/v1/agents/{handle}/connections/{id}'],
+  ])('%s: a double click, or a double tap, on the button that asks does not give the powers', async (_, dialog, power, button, path) => {
+    connections = [inPB]
+    const host = await open(dialog)
+    if (power) await click(host, power)
+    if (host.querySelector('[name="host_label"]')) await fill(host, 'host_label', 'box-k')
+    await pressAs(host, button, 'mouse', 1)
+    expect(document.activeElement?.getAttribute('data-testid')).toBe('permission-confirm')
+    const give = 'Give these permissions'
+    await pressAs(host, give, 'mouse', 2)
+    await pressAs(host, give, 'touch', 1)
+    expect(sent).toEqual([])
+    await act(async () => new Promise((r) => setTimeout(r, 550)))
+    // A slow double click, as a person's own setting allows.
+    await pressAs(host, give, 'mouse', 2)
+    expect(sent).toEqual([])
+    await pressAs(host, give, 'touch', 1)
+    expect(paths()).toEqual([path])
+  })
+  it('gives the powers at a mouse’s first click, however soon', async () => {
+    connections = [inPB]
+    const host = await open(add)
+    await pressAs(host, 'Add to PA', 'mouse', 1)
+    await pressAs(host, 'Give these permissions', 'mouse', 1)
+    expect(sent).toHaveLength(1)
   })
 })
