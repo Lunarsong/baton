@@ -389,6 +389,11 @@ func TestReopenAnsweredQuestion(t *testing.T) {
 		}
 		w.move(w.lead, key, "ready")
 		w.set(impl, key, q3.ID, body{"state": "open"}).WantStatus(t, http.StatusOK)
+		// A project's, whose states are its own workflow's.
+		arc := w.project("Gift cards at checkout")
+		q4 := w.question(impl, arc, "lead", "Which cards first?")
+		w.set(w.lead, arc, q4.ID, body{"state": "answered", "answer": w.note(w.lead, arc, "The paper ones.").ID}).WantStatus(t, http.StatusOK)
+		w.set(w.lead, arc, q4.ID, body{"state": "open"}).WantStatus(t, http.StatusOK)
 		w.Check(t)
 	})
 }

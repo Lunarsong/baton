@@ -420,7 +420,7 @@ func setRules(in *api.EntrySetStateIn, t *setTarget, v *core.Violations) {
 		v.Add(p)
 		return
 	}
-	if b.State == api.EntryOpen && !t.cfg.IsOpen(t.ref.State) {
+	if b.State == api.EntryOpen && !t.cfg.ForType(t.ref.Type).IsOpen(t.ref.State) {
 		// Its ticket's close left it answered; an open question on a
 		// closed ticket is what closing the ticket ends (R209).
 		p := problem.TransitionNotAllowed(fmt.Sprintf("%s is %s; its answered questions go back to open once the ticket is open again.", key, t.ref.State),
