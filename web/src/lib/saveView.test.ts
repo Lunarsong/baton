@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { api } from '../api/client'
+import { api, setCSRFToken } from '../api/client'
+import { sessionOver } from './heldSend'
 import { saveView } from './saveView'
 
 const ok = (body: unknown) => ({ data: body, response: new Response('{}') }) as never
@@ -21,7 +22,10 @@ function account(handle: string, version: number) {
   return a
 }
 
-afterEach(() => vi.restoreAllMocks())
+afterEach(() => {
+  setCSRFToken('')
+  vi.restoreAllMocks()
+})
 
 it('two choices made at once are both stored, in order, the second against the version the first left', async () => {
   const a = account('lead', 3)
@@ -56,4 +60,22 @@ it('a refused choice is told, and the next still goes', async () => {
   await expect(first).rejects.toMatchObject({ code: 'validation_failed' })
   await next
   expect(a.stored).toEqual([{ needs_group: 'kind' }])
+})
+
+it('a save whose reply comes once someone else has signed in here holds back none of theirs, and the one behind it is never sent', async () => {
+  const a = account('rita', 3)
+  const rita = { handle: 'rita', version: 3 }
+  setCSRFToken('t1', 'rita')
+  let reply = () => {}
+  vi.mocked(api.PATCH).mockImplementationOnce((() => new Promise((r) => (reply = () => r(ok({ person: { handle: 'rita', version: 4 }, event_seq: 4 }))))) as never)
+  void saveView(rita, { needs_group: 'project' })
+  void saveView(rita, { needs_group: 'kind' })
+  await new Promise((r) => setTimeout(r))
+  sessionOver()
+  setCSRFToken('t2', 'sam')
+  Object.assign(a, { handle: 'sam', version: 8 })
+  reply()
+  await saveView({ handle: 'sam', version: 8 }, { fold_steps: 'finished' })
+  expect(a.stored).toEqual([{ fold_steps: 'finished' }])
+  expect(a.sent).toEqual([8])
 })
