@@ -1070,6 +1070,16 @@ export function scopeChange(was: readonly string[], next: readonly string[]): { 
 }
 
 /**
+ * What a change takes from a connection, which ends its live sessions. A
+ * projects level swapped for a higher one is not taken away: each level
+ * includes those before it, so the server ends nothing.
+ */
+export function lost(d: { added: readonly string[]; removed: readonly string[] }): string[] {
+  const rank = (s: string) => (ARC_SCOPES as readonly string[]).indexOf(s)
+  return d.removed.filter((s) => !isArcScope(s) || !d.added.some((a) => rank(a) > rank(s)))
+}
+
+/**
  * Why the viewer may not approve a proposal, or "" (R281): the proposal's
  * may_approve, which the server computes for its caller by the rule the
  * approval runs (canApprove, arcsAdmin and the rest); absent means false.

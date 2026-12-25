@@ -30,7 +30,7 @@ var (
 	guardTextValidation = guard.Declare("text_validation", "skip stage 2's NUL and UTF-8 checks on every string a request carries")
 	guardKeyRequired    = guard.Declare("key_required", "an agent's write that requires an idempotency key (a create, or wait.withdraw) is accepted without one")
 	guardTokenScope     = guard.Declare("token_scope", "a token's scopes are not checked against the operation's")
-	guardScopeWayOut    = guard.Declare("scope_missing_way_out", "scope_missing names the operation and the scope only: not the connection and its host, the next session, who may add it, nor what an agent asks its person")
+	guardScopeWayOut    = guard.Declare("scope_missing_way_out", "scope_missing names the operation and the scope only: not the connection and its host, that one added works at once, who may add it, nor what an agent asks its person")
 	guardPreauthScope   = guard.Declare("preauth_scope", "a workspace outside the caller's membership or token passes stage 2a")
 	guardAccessLevel    = guard.Declare("access_level", "the access an operation needs (writer, admin, operator) is not checked")
 	guardLintHook       = guard.Declare("lint_hook", "stage 4 skips the redaction lint")
@@ -899,10 +899,10 @@ func scopeList(scopes []string) string {
 // scopeMissing is stage 2a's 403 scope_missing: what needs the scope (an
 // operation, or a part of one), the scope and what the token has. A
 // connection's (R223.4) also names the connection by id and host label
-// (connection, host_label), says a scope added applies from the next
-// session, names in who_can who may add it (an admin, on the web, of every
-// workspace the connection lists, its person first), and gives an agent
-// the sentence to ask its person (ask).
+// (connection, host_label), says a scope added works at once, in this
+// session (BAT-D123), names in who_can who may add it (an admin, on the
+// web, of every workspace the connection lists, its person first), and
+// gives an agent the sentence to ask its person (ask).
 func scopeMissing(ctx context.Context, q store.Queryer, what string, need registry.Scope, a *Actor) *problem.Problem {
 	scope := need.String()
 	who := problem.WhoCan{Kind: KindHuman, Credential: CredWebSession, Access: []string{"admin"}, Actors: []string{}}
@@ -926,11 +926,11 @@ func scopeMissing(ctx context.Context, q store.Queryer, what string, need regist
 	if n := len(who.Actors); n > 0 {
 		asked = strings.Join(who.Actors[:min(n, 2)], " or ")
 	}
-	p.Fix = fmt.Sprintf("Ask %s to add %s to connection %s, on the web: Team, then %s, then its connections; a scope added applies from the next session.",
+	p.Fix = fmt.Sprintf("Ask %s to add %s to connection %s, on the web: Team, then %s, then its connections; a scope added works at once, in this session.",
 		asked, scope, short, a.Handle)
 	p = p.With("connection", a.ConnectionID).With("host_label", a.HostLabel)
 	if a.Kind == KindAgent {
-		p = p.With("ask", fmt.Sprintf("Please add the %s permission to my Baton connection %s on %s (Team, my connections); I will have it from my next session.",
+		p = p.With("ask", fmt.Sprintf("Please add the %s permission to my Baton connection %s on %s (Team, my connections); I can use it as soon as you save.",
 			scope, short, a.HostLabel))
 	}
 	return p

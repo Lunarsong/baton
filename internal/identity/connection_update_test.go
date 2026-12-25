@@ -1,10 +1,15 @@
 package identity_test
 
 import (
+	"encoding/json"
+	"maps"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"baton/internal/api"
 	"baton/internal/apitest"
@@ -50,9 +55,10 @@ func connectionVersion(t testing.TB, lead *apitest.Client, id string) (int64, []
 // results' open point): an admin of every workspace a connection lists, on
 // the web, replaces its scopes at its version, recorded as connection.updated
 // with what it was. Its token changes with it, so a session started after
-// the change has the new scopes (guard connection_update); a session live
-// before keeps the ones it started with until it is restarted. A stale
-// version is 409, and a revoked connection is refused.
+// the change has the new scopes (guard connection_update), and so does the
+// session live before it, at once (BAT-D123; guard
+// connection_update_at_once). A stale version is 409, and a revoked
+// connection is refused.
 func TestConnectionUpdateScopes(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := realWorld(t, engine)
@@ -80,10 +86,10 @@ func TestConnectionUpdateScopes(t *testing.T) {
 			t.Errorf("connection.updated %s", ev)
 		}
 
-		// The live session keeps its scopes; a new one has decide.
-		answerAs(t, lead, a, key, "PA:answer:2").WantProblem(t, http.StatusForbidden, "scope_missing")
+		// The live session has decide at once, and so has a new one.
+		answerAs(t, lead, a, key, "PA:answer:2").WantStatus(t, http.StatusCreated)
 		restarted := startSession(t, w, a, implementerInPA)
-		answerAs(t, lead, restarted, key, "PA:answer:3").WantStatus(t, http.StatusCreated)
+		answerAs(t, lead, restarted, technical(t, lead, "impl-1"), "PA:answer:3").WantStatus(t, http.StatusCreated)
 
 		lead.Call("connection.update", apitest.P{"id": a.ConnectionID}, body{"expected_version": v, "scopes": []string{"read"}}).
 			WantProblem(t, http.StatusConflict, "version_conflict")
@@ -100,9 +106,8 @@ func TestConnectionUpdateScopes(t *testing.T) {
 // command, so none keeps the scope: the session that could answer a
 // technical decision gets 401 session_ended (scopes_narrowed) at once, for
 // an answer and a write alike, and connection.update says how many it ended.
-// A session started after has the narrowed scopes. Adding a scope ends
-// nothing: the live session waits for its next start to have it. Guard
-// connection_update_narrow.
+// A session started after has the narrowed scopes, until one is added
+// again, which ends nothing. Guard connection_update_narrow.
 func TestConnectionUpdateNarrowEndsSessions(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := realWorld(t, engine)
@@ -129,7 +134,7 @@ func TestConnectionUpdateNarrowEndsSessions(t *testing.T) {
 		next := startSession(t, w, a, implementerInPA)
 		next.Call("ticket.create", apitest.P{"ws": apitest.PA}, body{"title": "Still writing", "idempotency_key": "PA:t:narrow2"}).
 			WantProblem(t, http.StatusForbidden, "scope_missing")
-		// Widening ends nothing; the live session waits for its next start.
+		// Widening ends nothing, and the live session writes at once.
 		v, _ = connectionVersion(t, lead, a.ConnectionID)
 		out = api.ConnectionUpdateOut{}
 		lead.Call("connection.update", apitest.P{"id": a.ConnectionID}, body{"expected_version": v, "scopes": []string{"read", "write"}}).
@@ -138,9 +143,82 @@ func TestConnectionUpdateNarrowEndsSessions(t *testing.T) {
 			t.Errorf("widening ended %d sessions", out.SessionsEnded)
 		}
 		next.Call("workspace.get", apitest.P{"ws": apitest.PA}, nil).WantStatus(t, http.StatusOK)
-		next.Call("ticket.create", apitest.P{"ws": apitest.PA}, body{"title": "Still writing", "idempotency_key": "PA:t:narrow3"}).
-			WantProblem(t, http.StatusForbidden, "scope_missing")
-		createTicket(t, startSession(t, w, a, implementerInPA), apitest.PA, "PA:t:narrow4")
+		createTicket(t, next, apitest.PA, "PA:t:narrow3")
+		w.Check(t)
+	})
+}
+
+// TestConnectionUpdateReachesLiveSessions (BAT-D123): what is added to a
+// connection holds at once in each of its live sessions, and
+// connection.updated's gained names each with what it gained, a session
+// that held less than its connection included. Another connection of the
+// agent's and an ended session gain nothing. Raising the arcs level takes
+// nothing away, so it ends no session and holds at once (guard
+// connection_update_raise); lowering it, or taking one away in the same
+// save as adding another, ends them all, and none gains.
+func TestConnectionUpdateReachesLiveSessions(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := realWorld(t, engine)
+		lead := w.Lead()
+		a := w.Agent("impl-1", "box-a", "implementer")
+		second, over := startSession(t, w, a, implementerInPA), startSession(t, w, a, implementerInPA)
+		over.Call("session.end", apitest.P{"id": over.SessionID}, body{}).WantStatus(t, http.StatusOK)
+		other := w.Agent("impl-1", "box-b", "implementer")
+		held := func(c *apitest.Client) string {
+			t.Helper()
+			return one[string](t, w, "SELECT scopes FROM credential WHERE session_id = ? AND kind = 'session_token'", c.SessionID)
+		}
+		save := func(confirm []string, scopes ...string) (int, map[string][]string) {
+			t.Helper()
+			v, _ := connectionVersion(t, lead, a.ConnectionID)
+			var out api.ConnectionUpdateOut
+			lead.Call("connection.update", apitest.P{"id": a.ConnectionID}, body{"expected_version": v, "scopes": scopes, "confirm": confirm}).
+				WantStatus(t, http.StatusOK).JSON(t, &out)
+			var p struct {
+				Gained map[string][]string `json:"gained"`
+			}
+			if err := json.Unmarshal([]byte(one[string](t, w, "SELECT payload FROM event WHERE workspace_id = 0 AND seq = ?", out.EventSeq)), &p); err != nil {
+				t.Fatal(err)
+			}
+			return out.SessionsEnded, p.Gained
+		}
+		want := func(what string, ended int, gained map[string][]string, wantEnded int, wantGained map[string][]string) {
+			t.Helper()
+			if ended != wantEnded || !maps.EqualFunc(gained, wantGained, slices.Equal) {
+				t.Errorf("%s: ended %d, gained %v; want %d, %v", what, ended, gained, wantEnded, wantGained)
+			}
+		}
+
+		// The second session holds less than its connection: it gets the same.
+		exec(t, w, `UPDATE credential SET scopes = '["read"]' WHERE session_id = ? AND kind = 'session_token'`, second.SessionID)
+		ended, gained := save(nil, "read", "write", "attach")
+		want("attach added", ended, gained, 0, map[string][]string{a.SessionID: {"attach"}, second.SessionID: {"attach", "write"}})
+		for _, c := range []*apitest.Client{a, second} {
+			if got := held(c); got != `["attach","read","write"]` {
+				t.Errorf("a live session holds %s", got)
+			}
+		}
+		if held(other) != `["read","write"]` || held(over) != `["read","write"]` {
+			t.Errorf("the other connection's session holds %s, the ended one %s; neither gains", held(other), held(over))
+		}
+		ended, gained = save(nil, "read", "write", "attach")
+		want("nothing added", ended, gained, 0, nil)
+
+		ended, gained = save([]string{"arcs_propose"}, "read", "write", "arcs_propose", "attach")
+		want("an arcs level added", ended, gained, 0, map[string][]string{a.SessionID: {"arcs_propose"}, second.SessionID: {"arcs_propose"}})
+		ended, gained = save([]string{"arcs"}, "read", "write", "arcs", "attach")
+		want("the level raised", ended, gained, 0, map[string][]string{a.SessionID: {"arcs"}, second.SessionID: {"arcs"}})
+		if got := held(a); got != `["arcs","attach","read","write"]` {
+			t.Errorf("after the raise the live session holds %s", got)
+		}
+		ended, gained = save([]string{"arcs_propose"}, "read", "write", "arcs_propose", "attach")
+		want("the level lowered", ended, gained, 2, nil)
+		a.Call("workspace.get", apitest.P{"ws": apitest.PA}, nil).WantProblem(t, http.StatusUnauthorized, "session_ended")
+
+		third := startSession(t, w, a, implementerInPA)
+		ended, gained = save([]string{"decide"}, "read", "write", "decide", "arcs_propose")
+		want("decide added and attach taken away", ended, gained, 1, nil)
+		third.Call("workspace.get", apitest.P{"ws": apitest.PA}, nil).WantProblem(t, http.StatusUnauthorized, "session_ended")
 		w.Check(t)
 	})
 }
@@ -329,5 +407,51 @@ func TestConnectionPowersNeedConfirm(t *testing.T) {
 			t.Errorf("the proposal is %s after its approval", st)
 		}
 		w.Check(t)
+	})
+}
+
+// TestConnectionUpdateWhileSessionStarts: a session start that was let in
+// before a save, and waits for it, begins with what the connection holds
+// after it: a permission added is not missed, and one taken away is not
+// kept, which the save could not end a session for. The start reads its
+// token again under the lock (guard credential_recheck).
+func TestConnectionUpdateWhileSessionStarts(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		var armed atomic.Bool
+		saving, starting := make(chan struct{}, 1), make(chan struct{}, 1)
+		hooks := &core.Hooks{BeforeLock: func(op string) {
+			if op == "session.start" && armed.Load() {
+				starting <- struct{}{}
+			}
+		}, AfterRecheck: func(op string) {
+			if op == "connection.update" && armed.Load() {
+				saving <- struct{}{}
+				select {
+				case <-starting:
+				case <-time.After(10 * time.Second):
+				}
+			}
+		}}
+		w := realWorld(t, engine, apitest.WithHooks(hooks))
+		a := w.Agent("impl-1", "box-a", "implementer")
+		for _, scopes := range [][]string{{"attach", "read", "write"}, {"read"}} {
+			v, _ := connectionVersion(t, w.Lead(), a.ConnectionID)
+			armed.Store(true)
+			saved := make(chan *apitest.Response, 1)
+			go func() {
+				saved <- w.Lead().Call("connection.update", apitest.P{"id": a.ConnectionID}, body{"expected_version": v, "scopes": scopes})
+			}()
+			<-saving
+			started := startSession(t, w, a, implementerInPA)
+			armed.Store(false)
+			(<-saved).WantStatus(t, http.StatusOK)
+			var held []string
+			if err := json.Unmarshal([]byte(one[string](t, w, "SELECT scopes FROM credential WHERE session_id = ?", started.SessionID)), &held); err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(held, scopes) || sessionEnd(t, w, started.SessionID) != "" {
+				t.Errorf("a session that started behind the save to %v holds %v, ended %q", scopes, held, sessionEnd(t, w, started.SessionID))
+			}
+		}
 	})
 }

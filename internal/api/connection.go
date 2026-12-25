@@ -249,7 +249,8 @@ type ConnectionRevoked struct {
 // ruling 8), as an admin of every workspace it lists, on the web. Removing
 // any scope ends the connection's live sessions in the same command
 // (session.ended, end_reason scopes_narrowed), so none keeps a scope taken
-// away; a scope added waits for the next session (ruling R82d).
+// away (ruling R82d); otherwise a scope added holds in them at once, and
+// each is told in its next reply's notices (BAT-D123).
 type ConnectionUpdateIn struct {
 	Handle string `path:"handle" lint:"text" maxLength:"40" pattern:"^[a-z0-9][a-z0-9._-]{0,39}$" doc:"The agent the connection is for" example:"impl-1"`
 	ID     string `path:"id" lint:"identifier" pattern:"^(c|m)_[0-9A-HJKMNP-TV-Z]{26}$" doc:"The connection's id" example:"c_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
@@ -261,7 +262,7 @@ type ConnectionUpdateBody struct {
 	IdempotencyKey  string   `json:"idempotency_key,omitempty" lint:"identifier" maxLength:"128" pattern:"^[A-Za-z0-9._:-]{1,128}$" doc:"Makes a retry take effect once"`
 	Proposal        string   `json:"proposal,omitempty" lint:"identifier" pattern:"^[A-Z][A-Z0-9]{1,9}-P[1-9][0-9]{0,17}$" doc:"Approves this proposal: the body must be the one proposed (422 proposal_mismatch)" example:"PA-P7"`
 	ExpectedVersion *int64   `json:"expected_version,omitempty" minimum:"1" doc:"The connection's version as last read; required (428 without it)"`
-	Scopes          []string `json:"scopes" lint:"identifier" minItems:"1" uniqueItems:"true" enum:"read,write,claim,decide,propose,provision,attach,arcs_propose,arcs,arcs_approve" doc:"The connection's permissions, replacing its own. Removing any ends its live sessions at once; an added one waits for the next session" example:"[\"read\",\"write\",\"decide\"]"`
+	Scopes          []string `json:"scopes" lint:"identifier" minItems:"1" uniqueItems:"true" enum:"read,write,claim,decide,propose,provision,attach,arcs_propose,arcs,arcs_approve" doc:"The connection's permissions, replacing its own. Removing any ends its live sessions at once; an added one holds in them at once, when none is removed" example:"[\"read\",\"write\",\"decide\"]"`
 	Confirm         []string `json:"confirm,omitempty" lint:"identifier" uniqueItems:"true" enum:"decide,propose,provision,arcs_propose,arcs,arcs_approve" doc:"Every power scopes adds to the connection's own, each listed to confirm it; one missing gets 422 confirmation_required" example:"[\"decide\"]"`
 }
 
@@ -559,9 +560,9 @@ type SessionDetail struct {
 	// person's CLI session, which has no connection, its personal token's.
 	Scopes []string `json:"scopes,omitempty" doc:"The permissions the session's connection holds now (a person's CLI session: its personal token's); absent for a web session, and on another session an agent reads" example:"[\"decide\",\"read\",\"write\"]"`
 	// SessionScopes are the permissions the session holds, sent only when
-	// they differ from Scopes: a permission added to the connection waits
-	// for its next session.
-	SessionScopes []string `json:"session_scopes,omitempty" doc:"The permissions this session holds, sent only when they differ from scopes: one added to the connection waits for the next session" example:"[\"read\",\"write\"]"`
+	// they differ from Scopes: connection.update gives a live session what
+	// it adds, so a session holds less only until its connection's next.
+	SessionScopes []string `json:"session_scopes,omitempty" doc:"The permissions this session holds, sent only when they differ from scopes" example:"[\"read\",\"write\"]"`
 	// OtherWorkspaces are the workspaces the session's connection holds
 	// that the session does not act in (ruling R224).
 	OtherWorkspaces []string `json:"other_workspaces,omitempty" doc:"The workspaces the session's connection holds and the session does not act in, by key: a session acts only in those it named, and baton session start --replace with a --role WS=ROLE adds one. Absent when there are none, for a session with no connection, and on another session an agent reads" example:"[\"PB\"]"`

@@ -62,11 +62,43 @@ func sessionDetail(ctx context.Context, q store.Queryer, a *core.Actor, sess *se
 	return d, nil
 }
 
+// widenSessions gives each of a connection's live sessions scopes, the
+// connection's own, and returns what each gained, by session id. Each gets
+// the whole list, not only what this change adds, so a session that held
+// less than its connection holds the same again. A session that gains
+// nothing is not written.
+func widenSessions(c *core.Cmd, live []*session, scopes []string) (map[string][]string, error) {
+	gained := map[string][]string{}
+	if guardConnectionAtOnce.Off() {
+		return gained, nil
+	}
+	for _, sess := range live {
+		_, held, err := sessionPermissions(c.Ctx, c.Q, sess)
+		if err != nil {
+			return nil, err
+		}
+		var more []string
+		for _, sc := range scopes {
+			if !contains(held, sc) {
+				more = append(more, sc)
+			}
+		}
+		if len(more) == 0 {
+			continue
+		}
+		if _, err := c.Tx.ExecContext(c.Ctx, `UPDATE credential SET scopes = ?, version = version + 1, updated_at = ?, updated_by = ?
+			WHERE id = ? AND revoked_at IS NULL`, jsonText(scopes), c.Now, by(c), sess.CredentialID); err != nil {
+			return nil, err
+		}
+		gained[sess.ID] = more
+	}
+	return gained, nil
+}
+
 // sessionPermissions reads the permissions behind a session, each sorted:
 // those its connection holds now (a person's CLI session has no connection,
-// and its personal token's never change), and those the session holds,
-// which it started with. A web session, which no permission limits, has
-// neither.
+// and its personal token's never change), and those the session's own token
+// holds. A web session, which no permission limits, has neither.
 func sessionPermissions(ctx context.Context, q store.Queryer, sess *session) (now, held []string, err error) {
 	if sess.Kind == "web" || sess.CredentialID == "" {
 		return nil, nil, nil

@@ -580,3 +580,6 @@ fail ui_arc_weigh_in_only src/lib/arcApproval.test.ts whom a project’s approva
 fail ui_arc_share_may src/lib/arcApproval.test.ts whom a project’s approval waits on (BAT-245) > offers Share… the people who may approve projects and are not asked yet
 fail ui_needs_arc_asker src/lib/needs.test.ts forWords on a project’s plan or outcome (BAT-245) > says the viewer asked for it, or whose person they are, never the planner’s
 fail ui_needs_quiet_alone src/pages/NeedsLayout.test.tsx Dashboard, by kind > with nothing of the viewer’s, says so, and keeps the line of what waits on someone else (BAT-245)
+fail ui_connection_in_use_first src/lib/connections.test.ts which connections are in sight (ui_connection_in_use_first, ui_connection_waiting_out) > puts the one in use first, wherever the server lists it, and folds the rest, the last used first
+fail ui_connection_waiting_out src/lib/connections.test.ts which connections are in sight (ui_connection_in_use_first, ui_connection_waiting_out) > never folds one that waits for its code or its confirmation
+fail ui_connection_session_held src/lib/connections.test.ts what it may do (ui_connection_session_held) > holds only what every live session holds
