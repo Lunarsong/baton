@@ -211,7 +211,8 @@ func (f hookNotices) take(now time.Time) (texts []string, printed func() error, 
 }
 
 // claim takes the kept files nobody is printing, and reads the notices in
-// them: as many as one hook shows of the inbox, and the next hook the rest.
+// them: file by file until it has as many as one hook shows of the inbox, a
+// file whole, and the next hook the rest.
 func (f hookNotices) claim(now time.Time) (files, texts []string, err error) {
 	entries, err := os.ReadDir(f.dir)
 	if errors.Is(err, os.ErrNotExist) {
