@@ -184,7 +184,7 @@ func addHandler() core.Write[api.LinkAddIn, addTarget, api.LinkAddOut] {
 			switch {
 			case isWait(b.Kind):
 				if t.waiting.Category == "done" || t.waiting.Category == "closed" {
-					v.Add(problem.TicketClosed(fmt.Sprintf("%s is %s, a %s state: a closed ticket waits on nothing.", t.waiting.Key, t.waiting.State, t.waiting.Category)))
+					v.Add(problem.TicketClosed(t.waiting.Stands() + ": a closed ticket waits on nothing."))
 					return
 				}
 				path, err := ticket.Path(c.Ctx, c.Q, c.WS, t.waitIn.Target, t.waiting.ID, wait.WaitEdges)

@@ -167,18 +167,18 @@ func TestMakeTicketsRefusedOnce(t *testing.T) {
 			detail, fix     string
 		}{
 			{"required_fields", []any{"severity"}, nil, []string{"required_fields_missing fields.severity"},
-				"No ticket is made from %[1]s of %[2]s: a ticket starts in backlog, which needs fields.severity, and one made from a step has its title alone.",
+				"No ticket is made from %[1]s of %[2]s: a ticket starts in Backlog, which needs fields.severity, and one made from a step has its title alone.",
 				"Make each ticket with ticket.create, its parent %[2]s and fields.from_item its step, filling fields.severity; or take fields.severity off what backlog requires in the config."},
 			{"required_one_of", nil, []any{[]any{"severity"}, []any{"area"}}, []string{"required_fields_missing fields.severity", "required_fields_missing fields.area"},
-				"No ticket is made from %[1]s of %[2]s: one made from a step has its title alone, and a ticket starts in backlog, which needs fields.severity, or fields.area.",
+				"No ticket is made from %[1]s of %[2]s: one made from a step has its title alone, and a ticket starts in Backlog, which needs fields.severity, or fields.area.",
 				"Take them off what backlog requires in the config, or make each ticket with ticket.create, its parent %[2]s and fields.from_item its step, filling fields.severity, or fields.area."},
 			{"both", []any{"severity"}, []any{[]any{"area"}, []any{"component"}}, []string{"required_fields_missing fields.severity", "required_fields_missing fields.area", "required_fields_missing fields.component"},
-				"No ticket is made from %[1]s of %[2]s: one made from a step has its title alone, and a ticket starts in backlog, which needs fields.severity; and fields.area, or fields.component.",
+				"No ticket is made from %[1]s of %[2]s: one made from a step has its title alone, and a ticket starts in Backlog, which needs fields.severity; and fields.area, or fields.component.",
 				"Take them off what backlog requires in the config, or make each ticket with ticket.create, its parent %[2]s and fields.from_item its step, filling fields.severity; and fields.area, or fields.component."},
 			// The goal is filled from the step (S3 b), so only the field
 			// is named.
 			{"goal_and_field", []any{"summary.goal", "severity"}, nil, []string{"required_fields_missing fields.severity"},
-				"No ticket is made from %[1]s of %[2]s: a ticket starts in backlog, which needs fields.severity, and one made from a step has its title and goal alone, both its step's text.",
+				"No ticket is made from %[1]s of %[2]s: a ticket starts in Backlog, which needs fields.severity, and one made from a step has its title and goal alone, both its step's text.",
 				"Make each ticket with ticket.create, its parent %[2]s and fields.from_item its step, filling fields.severity; or take fields.severity off what backlog requires in the config."},
 		} {
 			w.setConfig(apitest.PA, func(cfg map[string]any) {
@@ -283,7 +283,7 @@ func TestMakeTicketsTitleOutsideTracker(t *testing.T) {
 			state(t, cfg, "backlog")["required_fields"] = []any{"severity"}
 		})
 		mk(impl, "PA:titles:agent-field").WantStatus(t, http.StatusUnprocessableEntity).JSON(t, &p)
-		if p.Code != problem.CodeRequiredFieldsMissing || !strings.HasPrefix(p.Detail, fmt.Sprintf("No ticket is made from steps 1 and 2 of %s: a ticket starts in backlog, which needs fields.severity", arc)) ||
+		if p.Code != problem.CodeRequiredFieldsMissing || !strings.HasPrefix(p.Detail, fmt.Sprintf("No ticket is made from steps 1 and 2 of %s: a ticket starts in Backlog, which needs fields.severity", arc)) ||
 			!strings.HasSuffix(p.Detail, " The text of step 2 also names an issue outside Baton, which this workspace refuses from an agent (agent_checks: refuse).") || !step2(p.Violations) {
 			t.Errorf("an agent's tickets refused for a field, step 2 naming an issue: %+v", p)
 		}

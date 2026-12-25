@@ -335,7 +335,7 @@ func owingApproval(ctx context.Context, q store.Queryer, ws int64, targets []str
 	out := map[string]Named{}
 	for _, state := range targets {
 		all, roles := cfg.ApprovalOwedBy(state)
-		out[state] = Named{Name: state, By: approvalParty(cfg, state, mems), Parties: approvalAudience(cfg, state), HumanOnly: true,
+		out[state] = Named{Name: state, Label: cfg.StateLabel(state), By: approvalParty(cfg, state, mems), Parties: approvalAudience(cfg, state), HumanOnly: true,
 			AnyMay: all || len(roles) == 0}
 	}
 	return out, nil

@@ -152,10 +152,10 @@ func rules(c *core.Cmd, t *target) []*problem.Problem {
 		return r.Category == workflow.CategoryDone || r.Category == workflow.CategoryClosed
 	}
 	if closed(t.dup) {
-		out = append(out, problem.TicketClosed(fmt.Sprintf("%s is %s, a %s state: only an open ticket is merged.", t.dup.Key, t.dup.State, t.dup.Category)))
+		out = append(out, problem.TicketClosed(t.dup.Stands()+": only an open ticket is merged."))
 	}
 	if closed(t.of) {
-		p := problem.New(problem.CodeDuplicateOfClosed, fmt.Sprintf("%s is %s, a %s state: a ticket is merged only into an open one.", t.of.Key, t.of.State, t.of.Category),
+		p := problem.New(problem.CodeDuplicateOfClosed, t.of.Stands()+": a ticket is merged only into an open one.",
 			fmt.Sprintf("Link %s to %s with relates-to (link.add), or reopen %s first.", t.dup.Key, t.of.Key, t.of.Key))
 		p.Field = "of"
 		out = append(out, p)

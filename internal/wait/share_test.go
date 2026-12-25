@@ -46,6 +46,9 @@ func TestApprovalShare(t *testing.T) {
 		ines := w.HumanWithRoles("ines", apitest.Member, []string{"designer"}, apitest.PA)
 		tk := w.ticket(w.impl, nil)
 		w.walk(tk, "awaiting-approval")
+		if ws := w.waits(tk, "open"); len(ws) != 1 || w.getWait(tk, ws[0].ID).ClosesWhen != "closes with the move out of Awaiting approval" {
+			t.Fatalf("the approval's wait does not say when it closes, by the state's label: %+v", ws)
+		}
 		share := func(c *apitest.Client, key, level string, to ...string) *apitest.Response {
 			t.Helper()
 			return c.Call("approval.share", apitest.P{"key": key}, body{"idempotency_key": w.key("share"), "to": to, "level": level})

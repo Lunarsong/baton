@@ -79,6 +79,9 @@ func TestReleaseAndPark(t *testing.T) {
 		if fc := p.FixCall; fc == nil || fc.Path != "/v1/tickets/"+key2+"/handoff" || fc.Body.(map[string]any)["release"] != true {
 			t.Fatalf("handoff_required's fix_call %+v, want handoff.write with release on %s", fc, key2)
 		}
+		if want := key2 + " is in In progress, an active state"; !strings.HasPrefix(p.Detail, want) {
+			t.Errorf("handoff_required's detail %q, want it to say %q", p.Detail, want)
+		}
 		b.Call("handoff.write", apitest.P{"key": key2}, body{"idempotency_key": "ho-b", "stopped_at": "Notes from another session."}).
 			WantProblem(t, http.StatusConflict, problem.CodeNotHolder)
 		w.Lead().Call("handoff.write", apitest.P{"key": key2}, body{"idempotency_key": "ho-lead", "stopped_at": "Notes from a person."}).WantSuccess(t)
