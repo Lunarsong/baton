@@ -192,9 +192,9 @@ type AgentCheckCountsIn struct {
 // an entry, a summary, a step, a title or a plan on a ticket, or a
 // decision; or one the find check refused (R414).
 type AgentCheckPlace struct {
-	Code     string `json:"code" enum:"ask_as_question,choices_as_question,answer_as_note,pictures_not_in_decision,step_measure,done_when_pull_request,plan_long,steps_alike,steps_without_tickets,outside_tracker,possible_duplicate"`
-	Object   string `json:"object" enum:"entry,summary,decision,item,ticket,plan,refusal" doc:"Where: an entry or the summary on a ticket, a decision, an arc's step (item), a ticket's title or, for possible_duplicate, the ticket filed (ticket), an arc's plan on its move into plan review (plan), or a filing the find check refused (refusal), which keeps no entry, step or decision"`
-	Ticket   string `json:"ticket,omitempty" doc:"The ticket's key, for an entry, a summary, a title or a ticket filed; the arc's, for a step or a plan; for a refusal, the top candidate it was refused for" example:"PA-7"`
+	Code     string `json:"code" enum:"ask_as_question,choices_as_question,answer_as_note,pictures_not_in_decision,step_measure,done_when_pull_request,plan_long,steps_alike,steps_without_tickets,ticket_without_step,outside_tracker,possible_duplicate"`
+	Object   string `json:"object" enum:"entry,summary,decision,item,ticket,plan,refusal" doc:"Where: an entry or the summary on a ticket, a decision, an arc's step (item), a ticket's title or, for possible_duplicate, the ticket filed and, for ticket_without_step, the ticket on no step (ticket), an arc's plan on its move into plan review (plan), or a filing the find check refused (refusal), which keeps no entry, step or decision"`
+	Ticket   string `json:"ticket,omitempty" doc:"The ticket's key, for an entry, a summary, a title, a ticket filed or one on no step; the arc's, for a step or a plan; for a refusal, the top candidate it was refused for" example:"PA-7"`
 	Entry    string `json:"entry,omitempty" doc:"The entry's id" example:"en_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
 	Item     string `json:"item,omitempty" doc:"The step's id" example:"it_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
 	Decision string `json:"decision,omitempty" doc:"The decision's key" example:"PA-D3"`
@@ -207,7 +207,7 @@ type AgentCheckCount struct {
 	Asks     int    `json:"asks" doc:"ask_as_question: asks left in a note, a hand-off or a summary; choices_as_question: questions that offer a person choices, which a decision asks"`
 	Pictures int    `json:"pictures" doc:"pictures_not_in_decision: decisions sent without their pictures"`
 	Answers  int    `json:"answers" doc:"answer_as_note: notes left where a person's question is open"`
-	Plans    int    `json:"plans" doc:"step_measure, done_when_pull_request, plan_long, steps_alike and steps_without_tickets: arc steps and plans written as tasks, not outcomes"`
+	Plans    int    `json:"plans" doc:"step_measure, done_when_pull_request, plan_long, steps_alike and steps_without_tickets: arc steps and plans written as tasks, not outcomes; ticket_without_step: tickets made or put under an arc on no step of its plan"`
 	Trackers int    `json:"trackers" doc:"outside_tracker: steps and titles naming an issue in another tracker"`
 	// Duplicates counts the find check's warnings and refusals, which
 	// record a row whatever agent_checks says (R414).

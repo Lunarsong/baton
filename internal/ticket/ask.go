@@ -251,9 +251,9 @@ func AgentChecked(c *core.Cmd, vs []problem.Violation, object, objectID, ticketI
 // (R408), for the Lint page's counts, as AgentChecked records a kept
 // warning: a step's step_measure, done_when_pull_request and
 // outside_tracker (object item, the arc its ticket), a title's
-// outside_tracker (object ticket) and a plan's plan_long, steps_alike and
-// steps_without_tickets on its move into plan review (object plan, the
-// arc). A person's write records nothing, and a refused one never comes
+// outside_tracker and a ticket's ticket_without_step (object ticket) and
+// a plan's plan_long, steps_alike and steps_without_tickets on its move
+// into plan review (object plan, the arc). A person's write records nothing, and a refused one never comes
 // here (AgentRefused refuses first).
 func AgentWarned(c *core.Cmd, vs []problem.Violation, object, objectID, ticketID string) error {
 	if c.Actor.Kind != core.KindAgent || len(vs) == 0 {

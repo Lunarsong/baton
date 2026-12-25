@@ -276,7 +276,15 @@ func addHandler() core.Write[api.LinkAddIn, addTarget, api.LinkAddOut] {
 				if err != nil {
 					return nil, err
 				}
-				return &api.LinkAddOut{Child: &ref, Existing: existing, EventSeq: seq}, nil
+				out := &api.LinkAddOut{Child: &ref, Existing: existing, EventSeq: seq}
+				if !existing {
+					// An agent's child on no step of its new arc's plan is told
+					// the open steps, as ticket.create tells one it makes.
+					if out.Warnings, err = ticket.WithoutStep(c, child, ref.Version); err != nil {
+						return nil, err
+					}
+				}
+				return out, nil
 			}
 			l := &link{ID: clock.NewID(IDPrefix), TicketID: t.ref.ID, TicketKey: t.ref.Key, Kind: b.Kind, URL: b.URL, URLKind: b.URLKind, Version: 1}
 			ids := []string{t.ref.ID}

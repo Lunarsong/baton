@@ -82,12 +82,13 @@ describe('AgentChecksPanel', () => {
           asks: 4,
           pictures: 1,
           answers: 2,
-          plans: 3,
+          plans: 4,
           trackers: 1,
           duplicates: 0,
           places: [
             { at: 2, code: 'answer_as_note', object: 'entry', ticket: 'PA-9', entry: 'en_9' },
             { at: 2, code: 'steps_without_tickets', object: 'plan', ticket: 'PA-3' },
+            { at: 2, code: 'ticket_without_step', object: 'ticket', ticket: 'PA-10' },
             { at: 2, code: 'outside_tracker', object: 'ticket', ticket: 'PA-11' },
             ask('PA-7', 'en_1'),
             ask('PA-8'),
@@ -105,13 +106,13 @@ describe('AgentChecksPanel', () => {
       'Asks outside Answer and Decide',
       'Decisions without pictures',
       'Answers sent as notes',
-      'Steps and plans as tasks',
+      'Plans as tasks, tickets on no step',
       'Other trackers’ issues',
       'Near-duplicates',
     ])
     const [, , , plans1, trackers1] = [...rows[1].querySelectorAll('[data-testid="lint-agent-count"]')]
-    expect(plans1.getAttribute('data-count')).toBe('3')
-    expect([...plans1.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['PA-3 · plan', 'PA-3 · step'])
+    expect(plans1.getAttribute('data-count')).toBe('4')
+    expect([...plans1.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['PA-3 · plan', 'PA-10 · no step', 'PA-3 · step'])
     expect(plans1.textContent).toContain('and 1 more')
     expect([...trackers1.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(['/t/PA-11'])
     const [asks2, pics2, answers2] = [...rows[0].querySelectorAll('[data-testid="lint-agent-count"]')]

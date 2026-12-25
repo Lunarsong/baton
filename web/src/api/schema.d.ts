@@ -2969,7 +2969,7 @@ export interface components {
             places: components["schemas"]["AgentCheckPlace"][] | null;
             /**
              * Format: int64
-             * @description step_measure, done_when_pull_request, plan_long, steps_alike and steps_without_tickets: arc steps and plans written as tasks, not outcomes
+             * @description step_measure, done_when_pull_request, plan_long, steps_alike and steps_without_tickets: arc steps and plans written as tasks, not outcomes; ticket_without_step: tickets made or put under an arc on no step of its plan
              */
             plans: number;
             /**
@@ -2999,7 +2999,7 @@ export interface components {
              */
             at: number;
             /** @enum {string} */
-            code: "ask_as_question" | "choices_as_question" | "answer_as_note" | "pictures_not_in_decision" | "step_measure" | "done_when_pull_request" | "plan_long" | "steps_alike" | "steps_without_tickets" | "outside_tracker" | "possible_duplicate";
+            code: "ask_as_question" | "choices_as_question" | "answer_as_note" | "pictures_not_in_decision" | "step_measure" | "done_when_pull_request" | "plan_long" | "steps_alike" | "steps_without_tickets" | "ticket_without_step" | "outside_tracker" | "possible_duplicate";
             /**
              * @description The decision's key
              * @example PA-D3
@@ -3016,12 +3016,12 @@ export interface components {
              */
             item?: string;
             /**
-             * @description Where: an entry or the summary on a ticket, a decision, an arc's step (item), a ticket's title or, for possible_duplicate, the ticket filed (ticket), an arc's plan on its move into plan review (plan), or a filing the find check refused (refusal), which keeps no entry, step or decision
+             * @description Where: an entry or the summary on a ticket, a decision, an arc's step (item), a ticket's title or, for possible_duplicate, the ticket filed and, for ticket_without_step, the ticket on no step (ticket), an arc's plan on its move into plan review (plan), or a filing the find check refused (refusal), which keeps no entry, step or decision
              * @enum {string}
              */
             object: "entry" | "summary" | "decision" | "item" | "ticket" | "plan" | "refusal";
             /**
-             * @description The ticket's key, for an entry, a summary, a title or a ticket filed; the arc's, for a step or a plan; for a refusal, the top candidate it was refused for
+             * @description The ticket's key, for an entry, a summary, a title, a ticket filed or one on no step; the arc's, for a step or a plan; for a refusal, the top candidate it was refused for
              * @example PA-7
              */
             ticket?: string;
@@ -9634,6 +9634,8 @@ export interface components {
             related_open?: components["schemas"]["RelatedOpen"];
             /** @description For blocks and blocked-by: the ticket wait added */
             wait?: components["schemas"]["WaitAck"];
+            /** @description What was kept but is worth a look: ticket_without_step on fields.from_item, as ticket.create's, when an agent's child-of or parent-of leaves the child under an arc whose plan has open steps, on none of them (one closed without being done is not warned); its ticket.update names the child and its new version, or, where the child's claim refuses the agent that call, says who can make it */
+            warnings?: components["schemas"]["Violation"][] | null;
         };
         LinkBrief: {
             /** @example l_01JA6Z3E4M7Q8R2S5T6V7W8X9Y */
@@ -13393,7 +13395,7 @@ export interface components {
             ticket: components["schemas"]["TicketRef"];
             /** @description The waits it opened: an approval wait, created into a state that awaits a human */
             waits?: components["schemas"]["Effects"];
-            /** @description What was kept but is worth a look: unknown_mention, under each summary field (as summary.notes) whose @handles name no member of the workspace, which stay text; outside_tracker on title, when the title names an issue in another tracker, as ticket.update's; where agent checks say refuse, an agent's is refused 422 outside_tracker */
+            /** @description What was kept but is worth a look: unknown_mention, under each summary field (as summary.notes) whose @handles name no member of the workspace, which stay text; outside_tracker on title, when the title names an issue in another tracker, as ticket.update's; where agent checks say refuse, an agent's is refused 422 outside_tracker; ticket_without_step on fields.from_item, on an agent's ticket under an arc whose plan has open steps, when neither it nor a ticket between it and the arc is on one: it names the open steps, five and a count, and the ticket.update that puts the ticket on one */
             warnings?: components["schemas"]["Violation"][] | null;
         };
         TicketFlags: {
