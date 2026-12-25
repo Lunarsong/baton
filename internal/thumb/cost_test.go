@@ -424,6 +424,20 @@ func TestDecodeWithinBudget(t *testing.T) {
 	}
 }
 
+// TestPassedOverTakesNothing: the pieces of a file that are not the picture
+// are passed over at no cost, however many there are.
+func TestPassedOverTakesNothing(t *testing.T) {
+	const pieces = 500_000
+	segments := blankJPEG(8, 8, 0xc0, bytes.Repeat([]byte{0xff, 0xe5, 0, 2}, pieces), [2]byte{1, 0x11})
+	chunks := blankPNG(8, 8, 8, 6, false, bytes.Repeat(chunk("gAMA", nil), pieces))
+	var err1, err2 error
+	n := allocated(func() { _, err1 = planPicture(sect(segments), "image/jpeg") })
+	m := allocated(func() { _, err2 = reducePNG(sect(chunks), 0) })
+	if err1 != nil || err2 != nil || n > 1<<20 || m > 8<<20 {
+		t.Errorf("%d empty pieces: a JPEG's took %.1f MB, a PNG's %.1f; %v, %v", pieces, mb(n), mb(m), err1, err2)
+	}
+}
+
 // TestPreviewsShareTheBudget (guard thumb_collected): ten previews asked at
 // once, two of which fit beside each other, never hold more than the budget
 // together, what ended ones left uncollected with them. The collector runs

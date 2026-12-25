@@ -125,7 +125,7 @@ func pngChunk(br *bufio.Reader) (string, int, []byte, error) {
 		return typ, n, nil, nil
 	case "IHDR", "PLTE", "tRNS":
 	default:
-		_, err := io.CopyN(io.Discard, br, int64(n)+4)
+		_, err := br.Discard(n + 4)
 		return typ, n, nil, err
 	}
 	if n > 1<<10 {

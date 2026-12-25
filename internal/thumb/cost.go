@@ -186,8 +186,8 @@ func (w *walk) full(b []byte) error {
 }
 
 func (w *walk) skip(n int64) error {
-	m, err := io.CopyN(io.Discard, w.r, n)
-	w.at += m
+	m, err := w.r.Discard(int(n))
+	w.at += int64(m)
 	return err
 }
 

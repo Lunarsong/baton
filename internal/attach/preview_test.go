@@ -19,11 +19,12 @@ import (
 	"baton/internal/thumb"
 )
 
-// TestTallScreenshotPreview: a PNG screenshot past 25 megapixels (2,600 ×
-// 10,000) is acknowledged pending, not "no preview", and the job makes its
-// thumbnails, 800 and 400 pixels tall (R473).
+// TestTallScreenshotPreview (guard thumb_stream_rows): a tall PNG that takes
+// more than the budget decoded whole (2,600 × 13,000 at 16 bits, 270 MB) is
+// acknowledged pending, not "no preview", and the job makes its thumbnails,
+// 800 and 400 pixels tall (R473).
 func TestTallScreenshotPreview(t *testing.T) {
-	img := image.NewRGBA(image.Rect(0, 0, 2600, 10000))
+	img := image.NewGray16(image.Rect(0, 0, 2600, 13000))
 	for i := range img.Pix {
 		img.Pix[i] = byte(i/img.Stride%7*30 + i%4*10)
 	}
@@ -37,10 +38,10 @@ func TestTallScreenshotPreview(t *testing.T) {
 		pa7 := w.ticket()
 		a := w.uploaded(w.impl, pa7, "admin-page.png", pic).Attachment
 		if a.State != api.AttachmentPending {
-			t.Fatalf("a 26-megapixel PNG is acknowledged %q", a.State)
+			t.Fatalf("a 34-megapixel PNG is acknowledged %q", a.State)
 		}
 		w.drawn(t)
-		for size, want := range map[string]image.Point{"400": {104, 400}, "800": {208, 800}} {
+		for size, want := range map[string]image.Point{"400": {80, 400}, "800": {160, 800}} {
 			th := w.lead.CallQuery("attachment.thumbnail", apitest.P{"key": pa7, "id": a.ID}, map[string][]string{"size": {size}}, nil).
 				WantStatus(t, http.StatusOK)
 			got, err := png.Decode(bytes.NewReader(th.Body))
