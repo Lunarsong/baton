@@ -154,7 +154,7 @@ func fitRowTo(r *api.TicketRow, budget int) {
 		if r.Step == 0 {
 			kept := *r
 			fitRowShape(&kept, budget)
-			if encodedLen(&kept) <= budget && len(kept.Title) >= minTitle {
+			if encodedLen(&kept) <= budget && len(kept.Title) >= min(minTitle, len(r.Title)) {
 				*r = kept
 				return
 			}

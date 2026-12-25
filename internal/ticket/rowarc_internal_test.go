@@ -1,6 +1,7 @@
 package ticket
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -81,4 +82,53 @@ func TestRowArcFits(t *testing.T) {
 	if each := len(`,"arc":"PA-20","step":3,"item":""`) + len(item); after-before != rows*each || after > PageBudget {
 		t.Errorf("a page of %d rows grows from %d to %d bytes; want %d a row, and at most %d", rows, before, after, each, PageBudget)
 	}
+}
+
+// TestRowItemGoesClean (BAT-186): a row whose item goes is cut as one that
+// never had it: nothing the trial with the item cut stays cut, and the
+// title keeps every character that fits. The item of a dropped step stays
+// where the rest fits beside it, a short title's row among them.
+func TestRowItemGoesClean(t *testing.T) {
+	x := func(n int) string { return strings.Repeat("x", n) }
+	h40, item := x(40), "i_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"
+	row := func(title, step int) api.TicketRow {
+		return api.TicketRow{Key: "PA-186", Title: x(title), Type: "bug", State: "in-progress", Priority: "high", Labels: []string{"checkout", "gift-cards"},
+			Assignees: []string{"impl-1"}, Version: 12, UpdatedSeq: 41180, Arc: "PA-20", Step: step, Item: item, Holder: api.RowHolderOther,
+			CreatedBy: &api.Actor{Handle: h40, Kind: "agent"}, StateEnteredBy: &api.Actor{Handle: h40, Kind: "human"}}
+	}
+	gone := 0
+	for _, step := range []int{0, 3} {
+		for title := range 200 {
+			r, bare := row(title, step), row(title, step)
+			fitRow(&r)
+			if r.Item != "" {
+				continue
+			}
+			gone++
+			bare.Item, bare.Truncated = "", true
+			fitRow(&bare)
+			if a, b := mustJSON(t, r), mustJSON(t, bare); a != b {
+				t.Fatalf("step %d, a title of %d characters: with its item cut\n%s\nand with none from the start\n%s", step, title, a, b)
+			}
+		}
+	}
+	if gone == 0 {
+		t.Error("no row lost its item")
+	}
+
+	short := api.TicketRow{Key: "PA-186", Title: "Fix the login", Type: h40, State: h40, Priority: h40, Labels: []string{h40, h40, h40}, Assignees: []string{h40, h40},
+		Version: 12, UpdatedSeq: 41180, Arc: "PA-20", Item: item}
+	fitRow(&short)
+	if short.Item != item || short.Title != "Fix the login" || encodedLen(&short) > RowBudget {
+		t.Errorf("a short title's row, its step dropped: %d bytes, %+v; want its item and its title kept", encodedLen(&short), short)
+	}
+}
+
+func mustJSON(t *testing.T, v any) string {
+	t.Helper()
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
 }
