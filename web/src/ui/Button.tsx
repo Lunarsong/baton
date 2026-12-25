@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, MouseEvent, ReactNode } from 'react'
+import { useEffect, useRef, type ButtonHTMLAttributes, type MouseEvent, type ReactNode } from 'react'
 import { Link, type LinkProps } from 'react-router'
 import { Check } from '../icons'
 import { cx } from '../lib/cx'
@@ -85,6 +85,12 @@ export function Button({ variant = 'secondary', size = 'md', busy, blocked, icon
   const singleKeys = useSingleKeys()
   const shortcut = rest['aria-keyshortcuts']
   const keyshortcuts = !singleKeys && shortcut && !/\b(Meta|Control)\+/.test(shortcut) ? undefined : shortcut
+  // A pointer's press that began while it was blocked, or that it was blocked
+  // during, was aimed at what it said then: let go later, it does nothing.
+  const early = useRef<boolean>(undefined)
+  useEffect(() => {
+    if (blocked && early.current === false) early.current = true
+  }, [blocked])
   return (
     <button
       type={type}
@@ -96,14 +102,14 @@ export function Button({ variant = 'secondary', size = 'md', busy, blocked, icon
       data-variant={variant}
       {...rest}
       aria-keyshortcuts={keyshortcuts}
-      onClick={
-        busy || blocked
-          ? (e: MouseEvent<HTMLButtonElement>) => {
-              // Busy or blocked: a click, or Enter on a submit button, does nothing.
-              e.preventDefault()
-            }
-          : onClick
-      }
+      onPointerDownCapture={() => (early.current = !!blocked)}
+      onClick={(e: MouseEvent<HTMLButtonElement>) => {
+        // Busy or blocked: a click, or Enter on a submit button, does nothing. A key's click has no detail.
+        const was = e.detail > 0 && early.current
+        early.current = undefined
+        if (busy || blocked || was) e.preventDefault()
+        else onClick?.(e)
+      }}
     >
       {busy ? <Spinner size={12} label="" /> : (icon ?? (pressed ? <Check size={14} /> : null))}
       {children}
