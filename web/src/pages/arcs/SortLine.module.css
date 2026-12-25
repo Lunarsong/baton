@@ -6,7 +6,7 @@
 .said p:focus { outline: none; }
 .said p:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
 .offer { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; }
-.ask { flex: none; max-width: 100%; }
+.offer .ask { flex: none; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 @media (max-width: 699px) {
   .offer { flex-direction: column; align-items: flex-start; }
 }

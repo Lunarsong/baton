@@ -47,12 +47,12 @@ interface World {
   asks: () => Promise<any[]>
 }
 
-/** A project being built, its plan by plan-1, with a ticket on step 1 and tickets on none: the first is done, the last is held by impl-1. */
-async function world(lead: Lead, { steps = STEPS, loose = LOOSE.map(([t]) => t), title = 'Gift cards at checkout' } = {}): Promise<World> {
-  const planner = await agentOn(lead.web, 'PA', 'plan-1', 'box-p', 'coordinator')
+/** A project being built, its plan by the agent name, with a ticket on step 1 and tickets on none: the first is done, the last is held by impl-1. */
+async function world(lead: Lead, { steps = STEPS, loose = LOOSE.map(([t]) => t), title = 'Gift cards at checkout', name = 'plan-1' } = {}): Promise<World> {
+  const planner = await agentOn(lead.web, 'PA', name, 'box-p', 'coordinator')
   const impl = await agentOn(lead.web, 'PA', 'impl-1', 'box-b', 'implementer')
-  // Its person has confirmed plan-1's connection: a question to it reaches someone.
-  want(await lead.web.call('POST', `/v1/agents/plan-1/connections/${planner.connectionId}/confirm`, { expected_version: want(await lead.web.call('GET', `/v1/agents/plan-1/connections/${planner.connectionId}`), 200, 'connection.get').connection.version }), 200, 'connection.confirm')
+  // Its person has confirmed the planner's connection: a question to it reaches someone.
+  want(await lead.web.call('POST', `/v1/agents/${name}/connections/${planner.connectionId}/confirm`, { expected_version: want(await lead.web.call('GET', `/v1/agents/${name}/connections/${planner.connectionId}`), 200, 'connection.get').connection.version }), 200, 'connection.confirm')
   const arc = await newArc(lead.web, title)
   await shape(lead.web, planner, arc, steps)
   want(await move(lead.web, arc, 'building'), 200, 'approve plan')
@@ -234,18 +234,23 @@ test('nobody is asked in vain: a viewer sees no line, and a planner with no conn
   await expect(line(page)).toHaveCount(0)
 })
 
-test('the longest step words and a long answer stay in the page', async ({ leadPage: page, lead }) => {
+test('the longest names, step words and a long answer stay in the page', async ({ leadPage: page, lead }) => {
   test.setTimeout(150_000)
   const long = (s: string) => `${s} `.repeat(20).slice(0, 199).trimEnd()
-  const w = await world(lead, { steps: [long('Shoppers pay with a gift card and see what is left on it'), `Unbroken${'x'.repeat(180)}`, STEPS[2]!], loose: LOOSE.slice(5).map(([t]) => t) })
+  const name = 'planner-of-the-gift-cards-at-the-checkout'.slice(0, 40)
+  const w = await world(lead, { name, title: long('Gift cards at checkout'), steps: [long('Shoppers pay with a gift card and see what is left on it'), `Unbroken${'x'.repeat(180)}`, STEPS[2]!], loose: LOOSE.slice(5).map(([t]) => t) })
   await page.goto(`/t/${w.arc}`)
-  await line(page).getByRole('button', { name: 'Ask plan-1 to sort them' }).click()
+  const button = line(page).getByRole('button', { name: `Ask ${name} to sort them` })
+  await expect(button).toBeVisible()
+  expect(await button.evaluate((el) => [el.scrollWidth - el.clientWidth, Math.max(0, el.getBoundingClientRect().right - el.closest('[data-testid="arc-sort"]')!.getBoundingClientRect().right)])).toEqual([0, 0])
+  await shoot(page, lead, 'long-offer')
+  await button.click()
   await expect(page.getByTestId('arc-sort-said')).toContainText('was asked to put 3 tickets on steps')
   await fits(page)
   const [ask] = await w.asks()
   const words = `**${w.loose.join(', ')}** fit no step.\n\n- ${long('The bank card is refunded by the bank’s own page')}\n- https://shop.example.com/${'a'.repeat(120)}\n- ${long('The visits are counted elsewhere, by the page that lists them')}`
   want(await w.planner.session.call('POST', `/v1/tickets/${w.arc}/entries`, { type: 'answer', body: words, fields: { target: ask.id }, idempotency_key: key('answer') }), 201, 'the answer')
-  await expect(page.getByTestId('arc-sort-said')).toContainText('None of 3 is on a step. plan-1 answered')
+  await expect(page.getByTestId('arc-sort-said')).toContainText(`None of 3 is on a step. ${name} answered`)
   await shoot(page, lead, 'long')
   await line(page).getByRole('link', { name: 'Read the whole answer' }).click()
   await expect(page.getByText('The visits are counted elsewhere').first()).toBeVisible()

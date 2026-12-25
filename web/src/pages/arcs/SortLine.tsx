@@ -96,7 +96,11 @@ export function SortLine({ ws, arc, children, groups, none, now, alone, classNam
   if (!line.said && !line.offer) return null
   const box = (
     <div className={alone ? `${s.box} ${s.alone}` : s.box} data-testid="arc-sort">
-      <div role="status" className={s.said}>
+      {/* The answer, said as it comes and without the time, which moves on each minute; what a press did is said by the focus it moves. */}
+      <span className="sr-only" role="status">
+        {ask?.answer && line.said?.lead}
+      </span>
+      <div className={s.said}>
         {line.said && (
           <p ref={said} tabIndex={-1} data-testid="arc-sort-said">
             <b>{line.said.lead}</b>

@@ -58,11 +58,16 @@ const reads = (end: string) => net.get.mock.calls.filter(([p]) => String(p).ends
 
 it('takes the open ask over an answered one, and passes over other questions and an ask withdrawn or closed', async () => {
   net.pages = [[row('e_other', 'open', { sort_steps: undefined }), row('e_gone', 'withdrawn'), row('e_shut', 'closed'), row('e_was', 'answered', { why: { by: 'e_answer', at: now } })]]
-  expect((await draw()).textContent).toBe('PA-5 is on no step. plan-1 answered 1 minute ago: “It fits none.”')
+  const host = await draw()
+  expect(host.querySelector('[data-testid="arc-sort-said"]')?.textContent).toBe('PA-5 is on no step. plan-1 answered 1 minute ago: “It fits none.”')
+  // Read out as the answer comes, and never again as its time moves on.
+  expect(host.querySelector('[role="status"]')?.textContent).toBe('PA-5 is on no step.')
   done?.()
   clearCache()
   net.pages = [[row('e_was', 'answered', { why: { by: 'e_answer', at: now } }), row('e_open', 'open')]]
-  expect((await draw()).textContent).toBe('plan-1 was asked to put PA-5 on a step, 10 minutes ago.')
+  const asked = await draw()
+  expect(asked.textContent).toBe('plan-1 was asked to put PA-5 on a step, 10 minutes ago.')
+  expect(asked.querySelector('[role="status"]')?.textContent).toBe('')
 })
 
 it('reads on until it finds the ask, and no page after it', async () => {
