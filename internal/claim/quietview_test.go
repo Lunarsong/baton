@@ -190,7 +190,7 @@ func TestStrandedOld(t *testing.T) {
 // saying since when, and who is asked to look at it, for as long as that
 // person's Check asks: not once the project is handed off, nor of a lapse a
 // server recorded with no word of its quiet and that is a day past its
-// hours, nor of a ticket, whose page says so by itself. Guard quiet_asked.
+// hours, nor of a claim stopped for no change, nor of a ticket, whose page says so by itself. Guard quiet_asked.
 func TestQuietProjectPage(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := apitest.New(t, engine)
@@ -246,6 +246,17 @@ func TestQuietProjectPage(t *testing.T) {
 		w.RunJob(t, "claim.reap")
 		says("past its hours", lapsed, true, ran)
 		says("past its hours", ended, true, gone)
+
+		// One stopped for no change: Check says that it was stopped, and asks for no look.
+		stop := func(why string) {
+			t.Helper()
+			if _, err := w.Store().W.ExecContext(context.Background(), "UPDATE claim SET idle_stop = "+why+" WHERE actor_id = (SELECT id FROM actor WHERE handle = 'plan-1')"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		stop("'no_change'")
+		says("stopped for no change", lapsed, false, nil)
+		stop("NULL")
 
 		// A ticket that stays says so by its last claim, as before.
 		impl := w.Agent("impl-1", "host-3", "implementer")
