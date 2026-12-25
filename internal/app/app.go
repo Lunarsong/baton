@@ -192,13 +192,19 @@ func noticeHooks() deps.Module {
 				}
 				out := make(map[string]notice.BehindMark, len(flags))
 				for id, f := range flags {
+					// An approved ticket's holder is told that it still
+					// holds it (InReview); its agent's own list says to
+					// close it (BAT-269).
+					if f.Newest == api.BehindApproved {
+						continue
+					}
 					var newest ticket.BehindMark
 					for _, m := range f.Marks {
 						if m.Seq > newest.Seq {
 							newest = m
 						}
 					}
-					out[id] = notice.BehindMark{At: newest.At, Seq: newest.Seq, Approved: f.Newest == api.BehindApproved}
+					out[id] = notice.BehindMark{At: newest.At, Seq: newest.Seq}
 				}
 				return out, now, nil
 			},
