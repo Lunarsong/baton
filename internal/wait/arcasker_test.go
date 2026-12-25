@@ -226,6 +226,13 @@ func TestArcApprovalAskerGone(t *testing.T) {
 		w.submit(key)
 		w.want("nobody asked", w.whose(key, w.lead, w.ines, w.ops),
 			"lead: you, of arcs_approvers; ines: you, of arcs_approvers; ops: nothing")
+		// Nor does dropping an idea ask for its plan.
+		key = w.idea()
+		w.move(w.ines, key, "dropped", body{"reason": "Not this quarter."})
+		w.submit(key)
+		if got, want := w.approval(key), `arcs_approvers [coord-2 ines lead] asked by ""`; got != want {
+			t.Errorf("an idea ines dropped, planned after all: %s, want %s", got, want)
+		}
 	})
 }
 
