@@ -15,6 +15,7 @@ import (
 
 	"baton/internal/api"
 	"baton/internal/apitest"
+	"baton/internal/config"
 	"baton/internal/core"
 	needspkg "baton/internal/needs"
 	"baton/internal/problem"
@@ -628,18 +629,28 @@ func TestClaimNews(t *testing.T) {
 
 // TestNewsUnread (BAT-240): news not read in time is named in unread, and
 // the place the caller sent comes back as it was, so the next read gives
-// it; the waiting rows show without it.
+// it; the waiting rows show without it. The world reads for 3 s at most, as
+// the slowed news takes all its read gives it.
 func TestNewsUnread(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
-		w := newWorld(t, eng)
+		w := newWorld(t, eng, apitest.WithConfig(func(c *config.Config) { c.ReadTimeout = 3 * time.Second }))
 		d := w.raise(w.impl, apitest.PA, apitest.LeadHandle, nil)
 		start := here(t, w, apitest.PA, apitest.PB)
 		w.answer(w.lead, d)
 		w.raise(w.lead, apitest.PA, "impl-1", nil)
 		t.Run("slowed", func(t *testing.T) {
 			needspkg.SlowPart(t, eng, "news")
-			out := news(t, w.impl, start, "epoch", "another")
-			if !slices.Contains(out.Unread, api.SectionNews) || out.NextSince != start || out.Epoch != "another" || out.Counts.Decide != 1 {
+			// Not by news: it asks again while a section is unread. The
+			// parts after the news have no time left, so they are unread
+			// too; only the owed rows come before it, and a computer too
+			// busy to read them answers 503.
+			var out api.NeedsGetOut
+			for try := 0; try < 20 && len(out.Unread) == 0; try++ {
+				if res := w.impl.CallQuery("needs.get", nil, url.Values{"since": {start}, "epoch": {"another"}}, nil); res.Status != http.StatusServiceUnavailable {
+					res.WantStatus(t, http.StatusOK).JSON(t, &out)
+				}
+			}
+			if len(out.Unread) == 0 || out.Unread[0] != api.SectionNews || out.NextSince != start || out.Epoch != "another" || out.Counts.Decide != 1 {
 				t.Errorf("unread %v, next_since %s, epoch %s, counts %+v; want news, both as sent, %s, and Decide 1", out.Unread, out.NextSince, out.Epoch, out.Counts, start)
 			}
 		})
