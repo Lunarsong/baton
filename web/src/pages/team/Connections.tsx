@@ -900,7 +900,7 @@ export function PermissionsDialog({ m, onClose, onDone }: { m: ConnectionRow; on
         </p>
       )}
       {change.added.length > 0 && change.removed.length === 0 && !confirming && <p className={f.muted}>{AT_ONCE}</p>}
-      {confirming && <PermissionConfirm who={m.agent} powers={change.powers} note={AT_ONCE} />}
+      {confirming && <PermissionConfirm who={m.agent} powers={change.powers} note={change.removed.length === 0 ? AT_ONCE : undefined} />}
     </Dialog>
   )
 }

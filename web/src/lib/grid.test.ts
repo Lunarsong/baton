@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ConnectionRow } from '../api/types'
 import {
-  SAVE_LIMIT, afterSave, andList, applyChoices, applyColumn, cellOf, choiceCount, claimRows, claimWords, choicesOff, columnState, conflictWords, endsWords, giveOffer, givingTicks, heldWords,
+  SAVE_LIMIT, afterSave, atOnceWords, andList, applyChoices, applyColumn, cellOf, choiceCount, claimRows, claimWords, choicesOff, columnState, conflictWords, endsWords, giveOffer, givingTicks, heldWords,
   holdCounts, lacking, levelCellOf, levelOf, mayChange, nextOf, noneWords, reviewLead, saveWords, scopeName, tally, toggleCell, topBoxRows, updatesOf, withLevel, type Change, type Pending, type Tally,
 } from './grid'
 
@@ -170,6 +170,15 @@ describe("the review's words (ui_grid_review_words)", () => {
     const rest = 'Each connection changes as shown; the rest of its permissions stay as they are.'
     expect(reviewLead([change(a, ['attach'], []), change(b, ['attach', 'propose'], [], true)])).toBe(`3 changes, 2 of them on a connection the filter hides. ${rest}`)
     expect(reviewLead([change(a, ['attach'], [])])).toBe(`1 change. ${rest}`)
+  })
+  it('says when what is added works, a connection that loses a permission too left out', () => {
+    const now = 'What is added works at once, in the session each agent is in.'
+    expect(atOnceWords([change(a, ['attach'], []), change(b, [], ['write'])])).toBe(now)
+    expect(atOnceWords([change(a, ['attach'], []), change(b, ['attach'], ['write'])])).toBe(`${now} A connection that loses a permission too has what is added from its next session.`)
+    expect(atOnceWords([change(a, ['attach'], ['write'])])).toBe('')
+    expect(atOnceWords([change(a, [], ['write'])])).toBe('')
+    // A projects level raised takes nothing away.
+    expect(atOnceWords([change(a, ['arcs'], ['arcs_propose'])])).toBe(now)
   })
   it('says that a removal ends the live sessions now', () => {
     expect(endsWords(change(a, [], ['write']))).toBe('Taking write away ends its 1 live session now. impl-1 starts a new one there with read.')
