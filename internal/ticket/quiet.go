@@ -278,7 +278,7 @@ func Lost(ctx context.Context, q store.Queryer, actorID string, workspaces []int
 	// ticket back is the lapse's own move: one who moved it since entered
 	// it at another time.
 	const returned = `COALESCE((SELECT r.payload FROM event r WHERE r.workspace_id = c.workspace_id AND r.object_id = c.id
-		AND r.type IN ('claim.returned', 'claim.expired') AND r.at = t.state_entered_at ORDER BY r.seq DESC LIMIT 1), '')`
+		AND r.type || '' IN ('claim.returned', 'claim.expired') AND r.at = t.state_entered_at ORDER BY r.seq DESC LIMIT 1), '')`
 	more, args := lostWhere(actorID, workspaces, key, now)
 	rows, err := q.QueryContext(ctx, quietSQL(returned, more+" ORDER BY c.expires_at, c.id"), args...)
 	if err != nil {

@@ -287,7 +287,9 @@ const anyAudience = ` AND e.type IN ('decision.answered', 'decision.defaulted', 
 // replaced. The caller's own acts are left out, its releases among them, so
 // a release here is a move or a close by someone else that ended the claim;
 // but a lapse and a session's end are news, whichever command found them.
-// A lapse whose ticket has gone back to ready since is told by that.
+// A lapse whose ticket has gone back to ready since is told by that: the
+// return comes after it (r.seq > e.seq), which keeps PostgreSQL on
+// event_object instead of hashing the workspace's events.
 func newsQuery(audience string) string {
 	return `SELECT COALESCE((SELECT c.at FROM event c WHERE c.workspace_id = ? AND c.seq = ?), 0), COALESCE(n.total, 0),
 	COALESCE(e.seq, 0), COALESCE(e.at, 0), COALESCE(e.type, ''), COALESCE(e.actor, ''), COALESCE(e.payload, ''), COALESCE(e.redacted, 0), COALESCE(e.object_id, ''),
@@ -302,7 +304,7 @@ func newsQuery(audience string) string {
 			WHERE e.workspace_id = ? AND e.type IN ('claim.taken_over', 'claim.broken', 'claim.expired', 'claim.revoked', 'claim.returned', 'claim.released') AND e.seq > ? AND e.seq <= ?
 			AND CASE WHEN e.type = 'claim.taken_over' THEN p.actor_id ELSE c.actor_id END = ? AND (e.actor_id <> ? OR e.type IN ('claim.expired', 'claim.revoked'))
 			AND NOT (e.type = 'claim.expired' AND EXISTS (SELECT 1 FROM event r WHERE r.workspace_id = e.workspace_id AND r.object_id = e.object_id
-				AND r.type = 'claim.returned' AND r.seq <= ?))
+				AND r.type || '' = 'claim.returned' AND r.seq > e.seq AND r.seq <= ?))
 		) m ORDER BY m.seq LIMIT ?) n ON 1 = 1
 	LEFT JOIN event e ON e.workspace_id = n.workspace_id AND e.seq = n.seq
 	LEFT JOIN decision d ON d.workspace_id = e.workspace_id AND d.id = e.object_id
