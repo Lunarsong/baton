@@ -82,7 +82,7 @@ function Slot({ slot: x, asks, children }: { slot: MaySlot; asks: boolean; child
         <>
           <span className="sr-only">,</span>
           <span className={s.apart}> </span>
-          <code className={s.key}>{x.key}</code>
+          <span className={s.key}>{x.key}</span>
         </>
       )}
     </>

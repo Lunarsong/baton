@@ -1,6 +1,6 @@
 /* The permissions in fixed places, three to a line; each column keeps its
    width when a permission in it is given, so nothing moves under the
-   pointer. */
+   pointer: the side padding of .holds is a button's with its border. */
 .list {
   display: grid;
   grid-template-columns: minmax(max-content, 200px) minmax(max-content, 246px) minmax(max-content, 230px);
@@ -26,7 +26,7 @@
   align-items: center;
   gap: 6px;
   min-height: var(--control-h-sm);
-  padding: 0 11px;
+  padding: 0 10px;
   color: var(--text-muted);
   font-weight: 700;
 }
@@ -43,18 +43,22 @@
 
 .slot > .give {
   justify-content: flex-start;
+  padding-inline: 9px;
   text-align: left;
 }
 
 /* The space before the key: wide on one line, nothing where a line ends. */
 .apart {
-  word-spacing: 5px;
+  word-spacing: 3px;
 }
 
-.slot .key {
-  padding: 0 4px;
+/* The key, on the grey a permission has across Team. */
+.key {
+  padding: 1px 4px;
+  border-radius: var(--radius-xs);
+  background: var(--surface-2);
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 500;
   white-space: nowrap;
 }
@@ -68,7 +72,7 @@
 
   .slot > .give {
     gap: 5px;
-    padding: 5px 7px;
+    padding: 5px 6px;
     white-space: normal;
   }
 
@@ -76,7 +80,7 @@
   .lacks {
     gap: 5px;
     min-height: 44px;
-    padding: 0 8px;
+    padding: 0 7px;
   }
 
   .words {
@@ -84,7 +88,12 @@
     overflow-wrap: anywhere;
   }
 
-  .slot .key {
-    font-size: 11.5px;
+  .apart {
+    word-spacing: 1px;
+  }
+
+  .key {
+    padding: 1px 3px;
+    font-size: 11px;
   }
 }
