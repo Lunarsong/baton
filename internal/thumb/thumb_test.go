@@ -13,7 +13,6 @@ import (
 	"image/jpeg"
 	"image/png"
 	"io"
-	"math"
 	"os"
 	"runtime"
 	"sync"
@@ -201,6 +200,41 @@ func TestThumbPool(t *testing.T) {
 	}
 }
 
+// again reads b over and over.
+type again struct {
+	b []byte
+	n int
+}
+
+func (a *again) Read(p []byte) (int, error) {
+	for i := range p {
+		p[i] = a.b[a.n%len(a.b)]
+		a.n++
+	}
+	return len(p), nil
+}
+
+// TestSlowDecodeEnds: a decode past its time ends at its next read and
+// frees its slot, for a progressive JPEG whose scans never end.
+func TestSlowDecodeEnds(t *testing.T) {
+	head := []byte{0xff, 0xd8, 0xff, 0xc2, 0, 11, 8, 0x03, 0xe8, 0x03, 0xe8, 1, 1, 0x11, 0,
+		0xff, 0xc4, 0, 20, 0x10, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xe0}
+	scan := []byte{0xff, 0xda, 0, 8, 1, 1, 0, 1, 63, 0, 0, 0, 0} // one run of empty blocks over the whole picture
+	p := newPool(1, 50*time.Millisecond, decodeFirst)
+	_, err := p.Make(context.Background(), io.MultiReader(bytes.NewReader(head), &again{b: scan}), Source{MediaType: "image/jpeg", Width: 1000, Height: 1000})
+	if !errors.Is(err, ErrSlow) {
+		t.Fatalf("a decode that never ends: %v, want ErrSlow", err)
+	}
+	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(5 * time.Millisecond) {
+		if n, _ := p.Running(); n == 0 {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the decode still runs 10 s past its time")
+		}
+	}
+}
+
 // chunk is a PNG chunk with its CRC.
 func chunk(typ string, data []byte) []byte {
 	var b bytes.Buffer
@@ -235,15 +269,28 @@ func headerPNG(w, h uint32, depth, colorType byte, chunks ...[]byte) []byte {
 // what its decoder will allocate, read from the picture's header, not to
 // the size an upload reported (review round 1, S4). An APNG whose IHDR is
 // 7,000 × 7,000 at 16 bits, its first fcTL 1 × 1; a 16-bit PNG of 25
-// megapixels, 200 MB decoded; a JPEG of 49 megapixels, 147 MB; and a
-// progressive JPEG of 24 megapixels, its coefficients 360 MB: each answers no preview without allocating
-// it. A 16-bit PNG of 12 megapixels, 96 MB, is within the budget.
+// megapixels, 200 MB decoded; and a progressive JPEG of 24 megapixels,
+// its coefficients 360 MB, also where its frame header comes after what is
+// no segment; and an interlaced grey PNG at 16 bits, decoded as NRGBA for
+// its transparent colour, 400 MB: each answers no preview without
+// allocating it. A 16-bit PNG of 12 megapixels, 96 MB, is within the budget.
 func TestDecodeWithinBudget(t *testing.T) {
 	frame := make([]byte, 26)
 	binary.BigEndian.PutUint32(frame[4:], 1)
 	binary.BigEndian.PutUint32(frame[8:], 1)
 	sof2 := []byte{0xff, 0xd8, 0xff, 0xc2, 0, 17, 8, 0x0f, 0xa0, 0x17, 0x70, 3, 1, 0x11, 0, 2, 0x11, 0, 3, 0x11, 0, 0xff, 0xda, 0, 8, 1, 1, 0, 0, 63, 0}
-	sof0 := []byte{0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, 0x1b, 0x58, 0x1b, 0x58, 3, 1, 0x11, 0, 2, 0x11, 0, 3, 0x11, 0, 0xff, 0xda, 0, 8, 1, 1, 0, 0, 63, 0}
+	// The same frame at 5,000 × 5,000, after a restart marker, or after a
+	// stuffed byte whose length would lead to a small grey frame's header.
+	sof2at := func(before ...byte) []byte {
+		b := append([]byte{0xff, 0xd8}, before...)
+		b = append(append(b, 0xff, 0xc2, 0, 17, 8, 0x13, 0x88, 0x13, 0x88), sof2[11:21]...)
+		return append(b, 0xff, 0xda, 0, 12, 3, 1, 0, 2, 0, 3, 0, 0, 0, 0)
+	}
+	hidden := append([]byte{0xff, 0, 0xff, 0xe1, 0xff, 0xff}, make([]byte, 0xfffd)...)
+	copy(hidden[2+0xffe1:], []byte{0xff, 0xc0, 0, 11, 8, 0, 8, 0, 8, 1, 1, 0x11, 0})
+	interlaced := headerPNG(5000, 5000, 16, 0, chunk("tRNS", []byte{0, 0}))
+	interlaced[28] = 1
+	binary.BigEndian.PutUint32(interlaced[29:], crc32.ChecksumIEEE(interlaced[12:29]))
 	p := NewPool()
 	for _, c := range []struct {
 		name string
@@ -251,7 +298,9 @@ func TestDecodeWithinBudget(t *testing.T) {
 		b    []byte
 		src  Source
 	}{
-		{"a JPEG of 7,000 × 7,000, its colours at full size", "image/jpeg", sof0, Source{Width: 7000, Height: 7000}},
+		{"a progressive JPEG of 5,000 × 5,000 after a restart marker", "image/jpeg", sof2at(0xff, 0xd0), Source{Width: 5000, Height: 5000}},
+		{"a progressive JPEG of 5,000 × 5,000, another frame's header in a segment before its own", "image/jpeg", sof2at(hidden...), Source{Width: 5000, Height: 5000}},
+		{"an interlaced grey PNG of 5,000 × 5,000 at 16 bits with a transparent colour", "image/png", interlaced, Source{Width: 5000, Height: 5000}},
 		{"an APNG of 7,000 × 7,000 at 16 bits, its first fcTL 1 × 1", "image/png",
 			headerPNG(7000, 7000, 16, 6, chunk("acTL", []byte{0, 0, 0, 1, 0, 0, 0, 0}), chunk("fcTL", frame)), Source{Width: 1, Height: 1}},
 		{"a 16-bit PNG of 5,000 × 5,000", "image/png", headerPNG(5000, 5000, 16, 6), Source{Width: 5000, Height: 5000}},
@@ -277,6 +326,56 @@ func TestDecodeWithinBudget(t *testing.T) {
 	}
 }
 
+// line is a grey PNG of w × h black pixels, a few KB however long it is.
+func line(w, h int) []byte {
+	ihdr := make([]byte, 13)
+	binary.BigEndian.PutUint32(ihdr, uint32(w))
+	binary.BigEndian.PutUint32(ihdr[4:], uint32(h))
+	ihdr[8] = 8
+	var z bytes.Buffer
+	zw := zlib.NewWriter(&z)
+	for row := make([]byte, w+1); h > 0; h-- {
+		zw.Write(row)
+	}
+	zw.Close()
+	return append(append(append([]byte("\x89PNG\r\n\x1a\n"), chunk("IHDR", ihdr)...), chunk("IDAT", z.Bytes())...), chunk("IEND", nil)...)
+}
+
+// TestPreviewWithinMaxSide (guard thumb_max_side): a PNG with a side past
+// MaxSide answers no preview, though it holds few pixels, before anything
+// is allocated for it, also where the upload reported another size. One of
+// MaxSide gets its thumbnails, either way round, within MaxDecodeBytes.
+func TestPreviewWithinMaxSide(t *testing.T) {
+	p := NewPool()
+	run := func(b []byte, w, h int) (*Thumbs, uint64, error) {
+		var before, after runtime.MemStats
+		runtime.GC()
+		runtime.ReadMemStats(&before)
+		th, err := p.Make(context.Background(), bytes.NewReader(b), Source{MediaType: "image/png", Width: w, Height: h})
+		runtime.ReadMemStats(&after)
+		return th, after.TotalAlloc - before.TotalAlloc, err
+	}
+	for _, c := range [][2]int{{MaxSide + 1, 1}, {1, MaxSide + 1}, {1_000_000, 1}} {
+		if Previewable("image/png", c[0], c[1]) {
+			t.Errorf("Previewable of %d × %d, want no", c[0], c[1])
+		}
+		for _, said := range [][2]int{c, {10, 10}} {
+			if _, n, err := run(line(c[0], c[1]), said[0], said[1]); !errors.Is(err, ErrNoPreview) || n > 4<<20 {
+				t.Errorf("%d × %d, said to be %v: %v after %d MB; want no preview, and nothing allocated", c[0], c[1], said, err, n>>20)
+			}
+		}
+	}
+	for _, c := range [][2]int{{MaxSide, 1}, {1, MaxSide}, {MaxSide, MaxPixels / MaxSide}, {MaxPixels / MaxSide, MaxSide}} {
+		th, n, err := run(line(c[0], c[1]), c[0], c[1])
+		if err != nil || n > MaxDecodeBytes {
+			t.Fatalf("%d × %d: %v after %d MB; want both thumbnails within %d MB", c[0], c[1], err, n>>20, MaxDecodeBytes>>20)
+		}
+		if long := max(th.LargeSize.X, th.LargeSize.Y); long != Large {
+			t.Errorf("%d × %d: a thumbnail of %v, want %d on its long side", c[0], c[1], th.LargeSize, Large)
+		}
+	}
+}
+
 // tall is a screenshot of w × h pixels: red over its top half, blue under
 // it, with a grey stripe every 50 rows, opaque.
 func tall(w, h int) *image.RGBA {
@@ -297,10 +396,11 @@ func tall(w, h int) *image.RGBA {
 	return img
 }
 
-// TestLargePNGPreview: a PNG screenshot of 26 megapixels, 104 MB decoded
-// whole, gets both thumbnails (R473), red over blue as the picture is, read
-// row by row within a quarter of MaxDecodeBytes.
-func TestLargePNGPreview(t *testing.T) {
+// TestPreviewPastMaxPixels: a PNG screenshot past 25 megapixels gets both
+// thumbnails (R473), red over blue as the picture is, read row by row
+// within a quarter of MaxDecodeBytes; a JPEG past it, or a PNG past
+// MaxStreamPixels, still gets none.
+func TestPreviewPastMaxPixels(t *testing.T) {
 	const w, h = 2600, 10000 // 26 megapixels
 	var b bytes.Buffer
 	if err := (&png.Encoder{CompressionLevel: png.BestSpeed}).Encode(&b, tall(w, h)); err != nil {
@@ -337,106 +437,16 @@ func TestLargePNGPreview(t *testing.T) {
 		t.Errorf("the top is %v and the bottom %v, want red over blue", top, bottom)
 	}
 	for _, c := range []struct {
+		mt   string
 		w, h int
 		want bool
-	}{{w, h, true}, {5000, 10000, true}, {5000, 10001, false}, {0, 10, false}} {
-		if got := Previewable(c.w, c.h); got != c.want {
-			t.Errorf("Previewable(%d, %d) = %v", c.w, c.h, got)
+	}{{"image/png", w, h, true}, {"image/jpeg", w, h, false}, {"image/png", 5000, 10001, false}, {"image/png", 5000, 10000, true}, {"image/png", 5000, 5000, true}, {"image/webp", 5000, 5001, false}} {
+		if got := Previewable(c.mt, c.w, c.h); got != c.want {
+			t.Errorf("Previewable(%s, %d, %d) = %v", c.mt, c.w, c.h, got)
 		}
 	}
-}
-
-// TestLargePhotoPreview: a photo of 26 megapixels, a JPEG as a phone writes
-// it, gets both thumbnails (BAT-215), light over dark as the picture is. It
-// is reduced before it is scaled: scaled from its full size, the two scales
-// alone take 170 MB.
-func TestLargePhotoPreview(t *testing.T) {
-	const w, h = 5904, 4480
-	photo := image.NewYCbCr(image.Rect(0, 0, w, h), image.YCbCrSubsampleRatio420)
-	for i := range photo.Y {
-		photo.Y[i] = 40
-		if i < len(photo.Y)/2 {
-			photo.Y[i] = 210
-		}
-	}
-	for i := range photo.Cb {
-		photo.Cb[i], photo.Cr[i] = 128, 128
-	}
-	var b bytes.Buffer
-	if err := jpeg.Encode(&b, photo, nil); err != nil {
-		t.Fatal(err)
-	}
-	var before, after runtime.MemStats
-	runtime.GC()
-	runtime.ReadMemStats(&before)
-	th, err := NewPool().Make(context.Background(), bytes.NewReader(b.Bytes()), Source{MediaType: "image/jpeg", Width: w, Height: h})
-	runtime.ReadMemStats(&after)
-	if err != nil {
-		t.Fatalf("a %d × %d JPEG: %v", w, h, err)
-	}
-	if n := after.TotalAlloc - before.TotalAlloc; n > MaxDecodeBytes*3/2 {
-		t.Errorf("the preview allocated %d MB in all, past %d", n/1e6, MaxDecodeBytes*3/2/1_000_000)
-	}
-	if th.LargeSize != image.Pt(800, 607) || th.SmallSize != image.Pt(400, 303) {
-		t.Errorf("sizes %v and %v, want 800 × 607 and 400 × 303", th.LargeSize, th.SmallSize)
-	}
-	img := decodePNG(t, th.Large)
-	light, _, _, _ := img.At(400, 150).RGBA()
-	dark, _, _, _ := img.At(400, 450).RGBA()
-	if light>>8 < 200 || dark>>8 > 50 {
-		t.Errorf("the top is %d and the bottom %d, want light over dark", light>>8, dark>>8)
-	}
-}
-
-// TestReduceBoxes: each kind of picture the decoders return is reduced to
-// the mean of each box of pixels, premultiplied, its last column and row of
-// boxes cut short, whatever corner its bounds start at.
-func TestReduceBoxes(t *testing.T) {
-	r := image.Rect(7, 3, 7+2*reducedLong+1, 3+11)
-	rgba, pal := image.NewNRGBA(r), image.NewPaletted(r, color.Palette{color.NRGBA{250, 10, 10, 255}, color.NRGBA{0, 0, 200, 255}, color.NRGBA{0, 90, 0, 60}})
-	deep, ycc := image.NewNRGBA64(r), image.NewYCbCr(r, image.YCbCrSubsampleRatio420)
-	n := uint32(1)
-	next := func() uint8 { n = n*1664525 + 1013904223; return uint8(n >> 24) }
-	for i := range rgba.Pix {
-		rgba.Pix[i] = next()
-	}
-	for i := range pal.Pix {
-		pal.Pix[i] = next() % 3
-	}
-	for i := range deep.Pix {
-		deep.Pix[i] = next()
-	}
-	for _, plane := range [][]uint8{ycc.Y, ycc.Cb, ycc.Cr} {
-		for i := range plane {
-			plane[i] = next()
-		}
-	}
-	for _, img := range []image.Image{rgba, pal, deep, ycc} {
-		out := reduce(img)
-		f := reduceFactor(r.Dx(), r.Dy())
-		if want := image.Pt((r.Dx()+f-1)/f, (r.Dy()+f-1)/f); f != 2 || out.Bounds().Size() != want {
-			t.Fatalf("%T: reduced by %d to %v, want by 2 to %v", img, f, out.Bounds().Size(), want)
-		}
-		for y := 0; y < out.Bounds().Dy(); y++ {
-			for x := 0; x < out.Bounds().Dx(); x++ {
-				box := image.Rect(x*f, y*f, (x+1)*f, (y+1)*f).Add(r.Min).Intersect(r)
-				var sum [4]float64
-				for py := box.Min.Y; py < box.Max.Y; py++ {
-					for px := box.Min.X; px < box.Max.X; px++ {
-						r, g, b, a := img.At(px, py).RGBA()
-						for c, v := range []uint32{r, g, b, a} {
-							sum[c] += float64(v) / 257
-						}
-					}
-				}
-				r, g, b, a := out.At(x, y).RGBA()
-				for c, v := range []uint32{r, g, b, a} {
-					if mean := sum[c] / float64(box.Dx()*box.Dy()); math.Abs(float64(v>>8)-mean) > 1.5 {
-						t.Fatalf("%T: box %d,%d channel %d is %d, its pixels' mean %.1f", img, x, y, c, v>>8, mean)
-					}
-				}
-			}
-		}
+	if _, err := p.Make(context.Background(), bytes.NewReader(nil), Source{MediaType: "image/jpeg", Width: w, Height: h}); !errors.Is(err, ErrNoPreview) {
+		t.Errorf("a JPEG past MaxPixels: %v", err)
 	}
 }
 
