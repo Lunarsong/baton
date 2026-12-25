@@ -22,7 +22,7 @@ const covered = (page: Page) =>
     return over ? `${e.dataset.testid ?? e.tagName} at ${Math.round(r.top)}` : ''
   })
 
-for (const [w, h] of [[390, 844], [390, 341], [320, 256], [320, 200]] as const)
+for (const [w, h] of [[390, 844], [390, 341], [320, 256], [320, 220], [320, 200]] as const)
   test(`@desktop Tab, either way, lands clear of a section's head at ${w} × ${h}`, async ({ leadPage: page, lead }) => {
     const impl = await agentOn(lead.web, 'PA', 'impl-1', 'box-a', 'implementer')
     const keys: string[] = []

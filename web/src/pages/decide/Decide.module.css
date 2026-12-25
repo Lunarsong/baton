@@ -868,6 +868,13 @@
   scroll-padding-bottom: calc(var(--sendbar-h, 72px) + var(--space-3));
 }
 
+/* Nor any to spare in a window hardly taller than its bars (theme.css). */
+@media (max-height: 240px) {
+  :root:has(.sticky) {
+    scroll-padding-bottom: var(--sendbar-h, 72px);
+  }
+}
+
 .sticky {
   position: sticky;
   bottom: 0;
