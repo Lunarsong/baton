@@ -22,6 +22,8 @@ export interface ArcChild {
   fromItem?: string
   createdBy?: string
   createdAt?: number
+  /** When it last changed. */
+  changedAt?: number
   /** Its ticket type: an arc inside the arc is a smaller arc. */
   type?: string
   /** A smaller arc's own tickets, from its rollup. */

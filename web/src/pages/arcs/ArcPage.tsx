@@ -47,6 +47,7 @@ import { MakeAllDialog, MakeOneDialog, type StepRef } from './MakeTickets'
 import { ClosedFold, FoldButton, FoldRow, useFoldMode, useStepOpen } from './StepFold'
 import { foldedExtras, liveTotal, notSettled, stepCount, stepFolds, waitingRows } from '../../lib/stepFold'
 import { dropLanding, landWhenFree, useSaid } from './landing'
+import { SortLine, sortAskKey } from './SortLine'
 import s from './ArcPage.module.css'
 
 type S = components['schemas']
@@ -70,6 +71,7 @@ export function useArcChildren(ws: string, key: string) {
         fromItem: typeof from === 'string' ? from : undefined,
         createdBy: g?.created_by ? actorShort(g.created_by) : undefined,
         createdAt: g?.created_at,
+        changedAt: g?.changed?.at,
         type: g?.type,
         tickets: states ? Object.values(states).reduce((n, x) => n + x, 0) : undefined,
         assignees: g?.assignees ?? undefined,
@@ -185,7 +187,7 @@ export function ArcStrip({ t, ws, rollup, me, roles, now, phase, states, asOf, o
   const keys = new Set([t.key, ...(children ?? []).map((c) => c.key)])
   const live = useArcsFeed(ws, asOf, {
     touches: (e) => touchesArc(e, ws, keys),
-    keys: [`arc.children:${t.key}`, `arc.hold:${t.key}`, itemsKey(t.key), arcKeys.focus(ws), arcKeys.agents(ws), ...(children ?? []).filter((c) => c.type === t.type).map((c) => `arc.hold:${c.key}`)],
+    keys: [`arc.children:${t.key}`, `arc.hold:${t.key}`, sortAskKey(t.key), itemsKey(t.key), arcKeys.focus(ws), arcKeys.agents(ws), ...(children ?? []).filter((c) => c.type === t.type).map((c) => `arc.hold:${c.key}`)],
     onMove,
   })
   const place = placeOf(focus, { key: t.key, category: t.category }, useArcWalk(t.key, t.parent, ws, focus).walk)
@@ -853,7 +855,10 @@ export function ArcPlan({ t, ws, rollup, me, roles, now, stateLabel, approved, p
       </p>
     </Panel>
   )
-  const extrasView = extras.map(
+  // Over the tickets on no step, the ask that sorts them and what came of it; alone in their place once each is on a step (BAT-182).
+  const sorts = mayEdit && (building || outcome) && t.category !== 'done' && t.category !== 'closed' && groups.length > 0
+  const sortLine = sorts && <SortLine ws={ws} arc={t.key} children={children} groups={groups} none={added} now={now} alone={added.length === 0} className={s.item} />
+  const extrasList = extras.map(
     (x) =>
       x.list.length > 0 && (
         <section key={x.testid} className={s.item} data-testid={x.testid}>
@@ -863,6 +868,7 @@ export function ArcPlan({ t, ws, rollup, me, roles, now, stateLabel, approved, p
             </span>
             <span className={s.count}>{x.list.length}</span>
           </h3>
+          {outcome && x.list === added && sortLine}
           {outcome ? (
             <div className={s.facts}>
               <div className={s.doneWhen}>
@@ -877,6 +883,7 @@ export function ArcPlan({ t, ws, rollup, me, roles, now, stateLabel, approved, p
           ) : (
             <>
               <p className={s.note}>{x.note}</p>
+              {x.list === added && sortLine}
               <ul className={s.children}>
                 {x.list.map((c) => (
                   <ChildRow key={c.key} c={c} rollup={rollup} me={me} asks={asks} rows={rows} stateLabel={stateLabel} now={now} changed={changed.has(c.key)} by />
@@ -886,6 +893,12 @@ export function ArcPlan({ t, ws, rollup, me, roles, now, stateLabel, approved, p
           )}
         </section>
       ),
+  )
+  const extrasView = (
+    <>
+      {added.length === 0 && sortLine}
+      {extrasList}
+    </>
   )
   // The dropped steps, apart and closed, after the plan (Shaping to Building; Checking lists them as its leftovers): each with why, who dropped it and the tickets still on it.
   const goneView = !outcome && gone.length > 0 && (
