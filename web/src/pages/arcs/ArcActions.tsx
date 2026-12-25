@@ -6,7 +6,7 @@
 // once accepted, each asking a reason (arc-steps-compare.html row 3). Each
 // opens its own confirmation, and sends one ticket.transition: the plan's
 // place rides on its approval (guard approve_place_atomic).
-import { Fragment, useEffect, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
 import { api, call } from '../../api/client'
 import { useConfig, useMembers } from '../../api/queries'
 import type { components } from '../../api/schema'
@@ -372,6 +372,12 @@ export function ArcCall({ t, ws, wf, canWrite, onMove, asks, approval: open = {}
     void reload()
     onMove()
   }
+  // Shared with the last one there was to ask, Share… goes: the focus it had goes on to the words that say whom was asked.
+  const whose = useRef<HTMLParagraphElement>(null)
+  const sent = useRef(false)
+  useEffect(() => {
+    if (sent.current && people.length === 0 && document.activeElement === document.body) whose.current?.focus()
+  }, [people.length])
   const offer = plan && may && f.noneAt.length > 0
   const making = offer && make
   // The phone's pinned foot counts the tickets under the plan and those the tick makes.
@@ -488,6 +494,7 @@ export function ArcCall({ t, ws, wf, canWrite, onMove, asks, approval: open = {}
           people
           onCancel={() => setSharing(false)}
           onShared={() => {
+            sent.current = true
             setSharing(false)
             reread()
           }}
@@ -500,7 +507,7 @@ export function ArcCall({ t, ws, wf, canWrite, onMove, asks, approval: open = {}
         <div className={s.callText}>
           <h2 id="arc-call-title">{head}</h2>
           {words.length > 0 && (
-            <p className={s.callWhose} data-testid="arc-call-whose">
+            <p ref={whose} tabIndex={-1} className={s.callWhose} data-testid="arc-call-whose">
               {words.map((x, i) => (
                 <Fragment key={i}>
                   {i > 0 && ' '}
