@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/url"
 	"testing"
+	"time"
 
 	"baton/internal/api"
 	"baton/internal/apitest"
@@ -13,8 +14,8 @@ import (
 )
 
 // TestCheckStrandedProject: an agent whose session ends still holding a
-// project it shapes leaves its person a claim_stranded row, as on a ticket
-// in progress: Shaping is an active state of the projects' own workflow.
+// project it shapes leaves its person a claim_stranded row once its quiet
+// hours are over, as on a ticket in progress: Shaping is an active state of the projects' own workflow.
 func TestCheckStrandedProject(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := newWorld(t, engine)
@@ -27,6 +28,7 @@ func TestCheckStrandedProject(t *testing.T) {
 		}
 		planner.Call("claim.take", apitest.P{"key": out.Ticket.Key}, body{"move_to": "shaping", "expected_version": 1}).WantSuccess(t)
 		planner.Call("session.end", apitest.P{"id": planner.SessionID}, body{"abandon": true}).WantSuccess(t)
+		w.Advance(4 * time.Hour)
 		var got []api.CheckRow
 		for _, r := range section(t, needs(t, w.lead, url.Values{"section": {api.SectionCheck}}), api.SectionCheck).Checks {
 			if r.Source == api.CheckClaimStranded {
