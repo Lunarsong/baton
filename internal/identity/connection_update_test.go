@@ -7,7 +7,9 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"baton/internal/api"
 	"baton/internal/apitest"
@@ -405,5 +407,51 @@ func TestConnectionPowersNeedConfirm(t *testing.T) {
 			t.Errorf("the proposal is %s after its approval", st)
 		}
 		w.Check(t)
+	})
+}
+
+// TestConnectionUpdateWhileSessionStarts: a session start that was let in
+// before a save, and waits for it, begins with what the connection holds
+// after it: a permission added is not missed, and one taken away is not
+// kept, which the save could not end a session for. The start reads its
+// token again under the lock (guard credential_recheck).
+func TestConnectionUpdateWhileSessionStarts(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		var armed atomic.Bool
+		saving, starting := make(chan struct{}, 1), make(chan struct{}, 1)
+		hooks := &core.Hooks{BeforeLock: func(op string) {
+			if op == "session.start" && armed.Load() {
+				starting <- struct{}{}
+			}
+		}, AfterRecheck: func(op string) {
+			if op == "connection.update" && armed.Load() {
+				saving <- struct{}{}
+				select {
+				case <-starting:
+				case <-time.After(10 * time.Second):
+				}
+			}
+		}}
+		w := realWorld(t, engine, apitest.WithHooks(hooks))
+		a := w.Agent("impl-1", "box-a", "implementer")
+		for _, scopes := range [][]string{{"attach", "read", "write"}, {"read"}} {
+			v, _ := connectionVersion(t, w.Lead(), a.ConnectionID)
+			armed.Store(true)
+			saved := make(chan *apitest.Response, 1)
+			go func() {
+				saved <- w.Lead().Call("connection.update", apitest.P{"id": a.ConnectionID}, body{"expected_version": v, "scopes": scopes})
+			}()
+			<-saving
+			started := startSession(t, w, a, implementerInPA)
+			armed.Store(false)
+			(<-saved).WantStatus(t, http.StatusOK)
+			var held []string
+			if err := json.Unmarshal([]byte(one[string](t, w, "SELECT scopes FROM credential WHERE session_id = ?", started.SessionID)), &held); err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(held, scopes) || sessionEnd(t, w, started.SessionID) != "" {
+				t.Errorf("a session that started behind the save to %v holds %v, ended %q", scopes, held, sessionEnd(t, w, started.SessionID))
+			}
+		}
 	})
 }
