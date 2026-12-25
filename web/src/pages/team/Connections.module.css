@@ -1,20 +1,47 @@
 /* An agent's connections (team.html's .conns): a card each, 10 pixels
-   apart, 18 above what follows. */
+   apart; those folded under them, 18 above what follows. */
+.shelf {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 18px;
+}
+
 .connections {
   display: grid;
   gap: 10px;
-  margin: 0 0 18px;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
-/* team.html's compact connection card (.panel.conn; R121b): one row of
-   four columns, on the panel's surface at --elev-1; Details opens across
-   it. */
+/* The one line the connections not in use fold into, on the opened row's
+   own ground. */
+.shelf > .folded > summary {
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.shelf > .folded > summary b {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.shelf > .folded > summary:hover {
+  background: var(--surface);
+}
+
+/* Its cards are as wide as those in sight. */
+.shelf > .folded > div {
+  padding-inline: 0;
+}
+
+/* A connection's card, on the panel's surface at --elev-1: which one it is
+   and, beside it, what the agent may do there, with Details at the end. */
 .connection {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.25fr) minmax(0, 1.35fr) auto;
-  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 10px var(--space-4);
   align-items: start;
   padding: 14px var(--space-4);
   border: 1px solid var(--border);
@@ -23,18 +50,41 @@
   box-shadow: var(--elev-1);
 }
 
-.connection > :not(.cell, .actions) {
+/* Without a list (a disconnected one) Details stays at the end. */
+.connection > :not(.which, .may, .details) {
   grid-column: 1 / -1;
 }
 
-.cell {
+.which {
   min-width: 0;
 }
 
-/* A column's name: the blend's eyebrow, at team.html's 12.5. */
+/* As wide open as shut, so the list beside it does not move. */
+.connection > .details {
+  grid-row: 1;
+  grid-column: 3;
+  min-width: 96px;
+}
+
+/* Beside the list the quiet line is two: when, and which. */
+@media (min-width: 1200px) {
+  .between {
+    display: none;
+  }
+
+  .second {
+    display: block;
+  }
+}
+
+/* The list's name: the blend's eyebrow, at team.html's 12.5. */
 .eyebrow {
-  display: block;
-  margin-bottom: var(--space-1);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 5px;
+  min-height: 20px;
+  margin-bottom: 6px;
   color: var(--text-muted);
   font-size: 12.5px;
   line-height: var(--line-sm);
@@ -43,8 +93,9 @@
 
 .host {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
+  gap: 2px var(--space-2);
   font-weight: 800;
   overflow-wrap: anywhere;
 }
@@ -67,8 +118,32 @@
   overflow-wrap: anywhere;
 }
 
-.when {
-  color: var(--text);
+/* Whether the agent works through it now: a dot and the words. */
+.inUse,
+.acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 750;
+}
+
+.dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--success);
+}
+
+.notInUse {
+  color: var(--text-muted);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.reissue {
+  margin-top: var(--space-2);
 }
 
 /* team.html's .idv: an id in the monospace face at 12.5, in the text's
@@ -80,7 +155,11 @@
   overflow-wrap: anywhere;
 }
 
-.status {
+.host .status {
+  height: auto;
+  padding-block: 3px;
+  border-radius: 10px;
+  line-height: 16px;
   white-space: normal;
   overflow-wrap: anywhere;
 }
@@ -95,18 +174,11 @@
   margin: -5px 0;
 }
 
-/* The workspaces' tiles, then the permissions, one wrapping line
-   (team.html's .perms). */
-.perms {
-  display: flex;
+.workspaces {
+  display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1);
-  margin-top: var(--space-1);
-}
-
-.part {
-  display: contents;
 }
 
 .tileItem {
@@ -117,29 +189,11 @@
   color: var(--text-muted);
 }
 
-/* team.html's .perm, and .perm.strong for a power. */
-.perm {
-  display: inline-flex;
-  align-items: center;
-  height: 22px;
-  padding: 0 var(--space-2);
-  border-radius: 7px;
-  background: var(--surface-2);
-  color: var(--text-muted);
-  font-size: var(--text-xs);
-  font-weight: 750;
-}
-
-.power {
-  background: var(--accent-bg);
-  color: var(--accent-strong);
-}
-
-/* team.html's .conn-acts: the actions stacked, each the column's width. */
+/* The rarer actions, under Details. */
 .actions {
-  display: grid;
-  gap: 6px;
-  justify-items: stretch;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 
 /* The blend's .btn.sm.ghost.danger: the danger's words on no frame or
@@ -175,6 +229,11 @@
 
 .facts dd {
   margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.facts .idv {
+  white-space: normal;
   overflow-wrap: anywhere;
 }
 
@@ -221,35 +280,22 @@
   background: var(--danger-bg);
 }
 
-/* Narrower (team.html under 900 pixels): two columns, the actions a row
-   across the card. */
-@media (max-width: 899px) {
+/* Narrower, what it may do is under which one it is. */
+@media (max-width: 1199px) {
   .connection {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 
-  .actions {
-    display: flex;
+  .connection > .may {
     grid-column: 1 / -1;
-    gap: var(--space-2);
+  }
+
+  .connection > .details {
+    grid-column: 2;
   }
 }
 
 @media (max-width: 699px) {
-  /* On a phone the columns stack, the actions sharing their row, each at
-     least its words' width; one that does not fit takes the next row. */
-  .connection {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .actions {
-    flex-wrap: wrap;
-  }
-
-  .actions > * {
-    flex: 1 1 auto;
-  }
-
   /* The viewer's own "confirm on your account" chip is a 44-pixel target
      whose line stays one line tall (round 2, R2-03). */
   .confirmLink {

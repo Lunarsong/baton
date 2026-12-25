@@ -13,12 +13,14 @@ import type { ConnectionRow, MemberView } from '../../api/types'
 import { ShowWhole } from '../../components/Whole'
 import { Plus } from '../../icons'
 import { leftText } from '../../lib/approvals'
+import { foldedWords, shelve } from '../../lib/connections'
 import { moreThanShown } from '../../lib/pages'
 import type { TeamRow } from '../../lib/team'
 import { Button } from '../../ui/Button'
+import { Disclosure } from '../../ui/Disclosure'
 import { ArcsPermission } from './ArcsPermission'
 import { WorkspaceChip } from './Chip'
-import { ConnectionItem, type ConnectionViewer } from './Connections'
+import { ConnectionItem, type ConnectionViewer, type GiveWays } from './Connections'
 import c from './Connections.module.css'
 import s from './Detail.module.css'
 
@@ -41,6 +43,8 @@ export interface DetailProps {
   /** Add to a workspace… (R214): the viewer administers a workspace the agent is not in. */
   canAddTo?: boolean
   onAddTo?: () => void
+  /** One permission given from a connection's card. */
+  give: GiveWays
   onRevoke: (m: ConnectionRow) => void
   onRescope: (m: ConnectionRow) => void
   onRevokeSession: (id: string) => void
@@ -48,7 +52,28 @@ export interface DetailProps {
   arcs?: { canSet: (ws: string) => boolean; onSaved: (ws: string) => Promise<void> }
 }
 
-export function RowDetail({ row, now, viewer, cameIn, reissue, operator, canEdit, editBusy, onEdit, onRemove, whole, canAdd, onAdd, canAddTo, onAddTo, onRevoke, onRescope, onRevokeSession, arcs }: DetailProps) {
+export function RowDetail({ row, now, viewer, cameIn, reissue, operator, canEdit, editBusy, onEdit, onRemove, whole, canAdd, onAdd, canAddTo, onAddTo, give, onRevoke, onRescope, onRevokeSession, arcs }: DetailProps) {
+  // The connection the agent works through first, the ones it does not folded (BAT-68).
+  const { front, folded } = shelve(row.connections)
+  const rest = foldedWords(folded, now)
+  const cards = (ms: ConnectionRow[]) => (
+    <ul className={c.connections}>
+      {ms.map((m) => (
+        <ConnectionItem
+          key={m.id}
+          m={m}
+          now={now}
+          viewer={viewer}
+          reissue={reissue}
+          give={give}
+          onRevoke={() => onRevoke(m)}
+          onRescope={() => onRescope(m)}
+          onRevokeSession={onRevokeSession}
+          cameIn={cameIn[m.id]}
+        />
+      ))}
+    </ul>
+  )
   const asks = row.requests.filter((q) => q.state === 'pending' && q.expires_at > now)
   // A person's arcs permission in each workspace the viewer administers
   // (team-arcs-permission.html), under Access; an agent's level is its
@@ -169,21 +194,25 @@ export function RowDetail({ row, now, viewer, cameIn, reissue, operator, canEdit
           {row.connections.length === 0 ? (
             !asks.length && <p className={s.none}>No connections you can see. An agent connects with an enrolment code, or asks with baton enroll --request.</p>
           ) : (
-            <ul className={c.connections}>
-              {row.connections.map((m) => (
-                <ConnectionItem
-                  key={m.id}
-                  m={m}
-                  now={now}
-                  viewer={viewer}
-                  reissue={reissue}
-                  onRevoke={() => onRevoke(m)}
-                  onRescope={() => onRescope(m)}
-                  onRevokeSession={onRevokeSession}
-                  cameIn={cameIn[m.id]}
-                />
-              ))}
-            </ul>
+            <div className={c.shelf}>
+              {cards(front)}
+              {folded.length > 0 && (
+                <Disclosure
+                  plain
+                  flush
+                  className={c.folded}
+                  testid="connections-folded"
+                  summary={
+                    <>
+                      <b>{rest.what}</b>
+                      {rest.when && ` · ${rest.when}`}
+                    </>
+                  }
+                >
+                  {cards(folded)}
+                </Disclosure>
+              )}
+            </div>
           )}
         </div>
       )}

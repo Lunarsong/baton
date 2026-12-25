@@ -57,7 +57,7 @@ function buttons(admin: string[], operator = false) {
   act(() =>
     root.render(
       <MemoryRouter>
-        <ConnectionItem m={waiting} now={Date.now()} viewer={viewer} reissue={{ busy: false, run: async () => {} }} onRevoke={() => {}} onRescope={() => {}} onRevokeSession={() => {}} />
+        <ConnectionItem m={waiting} now={Date.now()} viewer={viewer} reissue={{ busy: false, run: async () => {} }} give={{ ask: () => {}, done: async () => {}, reread: async () => {} }} onRevoke={() => {}} onRescope={() => {}} onRevokeSession={() => {}} />
       </MemoryRouter>,
     ),
   )
@@ -65,6 +65,8 @@ function buttons(admin: string[], operator = false) {
     act(() => root.unmount())
     host.remove()
   })
+  // Edit permissions and Disconnect are under Details.
+  act(() => [...host.querySelectorAll('button')].find((b) => b.textContent === 'Details')!.click())
   return [...host.querySelectorAll('button')].map((b) => b.textContent ?? '')
 }
 

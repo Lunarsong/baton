@@ -733,7 +733,9 @@ for (const look of LOOKS) {
 
     // R95(a): each permission's helper text, then the one confirmation at Save.
     await page.goto('/team?ws=PA&open=impl-1')
-    await page.locator('[data-testid="connection"][data-host="box-a"]').getByTestId('connection-rescope').click()
+    const boxA = page.locator('[data-testid="connection"][data-host="box-a"]')
+    await boxA.getByRole('button', { name: 'Details', exact: true }).click()
+    await boxA.getByTestId('connection-rescope').click()
     const dialog = page.getByRole('dialog', { name: 'Permissions of box-a' })
     await expect(dialog.getByRole('checkbox', { name: 'decide', exact: true })).toBeVisible()
     await shot('team-permissions')

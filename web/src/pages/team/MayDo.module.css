@@ -1,0 +1,83 @@
+/* The permissions in fixed places, three to a line; each column keeps its
+   width when a permission in it is given, so nothing moves under the
+   pointer. */
+.list {
+  display: grid;
+  grid-template-columns: minmax(max-content, 200px) minmax(max-content, 246px) minmax(max-content, 230px);
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  line-height: 17px;
+}
+
+.slot {
+  display: grid;
+  min-width: 0;
+  border-radius: var(--radius-sm);
+}
+
+/* What it holds, and what a viewer who may not change it sees it lacks:
+   words where the button's words are, with no frame. */
+.holds,
+.lacks {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--control-h-sm);
+  padding: 0 11px;
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.lacks {
+  font-weight: 500;
+}
+
+.holds > svg,
+.lacks > svg,
+.slot > .give > svg {
+  flex: none;
+}
+
+.slot > .give {
+  justify-content: flex-start;
+  text-align: left;
+}
+
+.key {
+  color: var(--text-muted);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+/* A phone: two to a line, the words over two lines, each at least 44
+   pixels tall. */
+@media (max-width: 699px) {
+  .list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .slot > .give {
+    gap: 5px;
+    padding: 5px 7px;
+    white-space: normal;
+  }
+
+  .holds,
+  .lacks {
+    gap: 5px;
+    min-height: 44px;
+    padding: 0 8px;
+  }
+
+  .words {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .key {
+    font-size: 12px;
+  }
+}

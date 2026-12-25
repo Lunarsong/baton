@@ -574,3 +574,6 @@ fail ui_hold_pagehide src/pages/decide/SendBar.test.tsx a held Send whose page i
 fail ui_hold_follows src/pages/decide/SendBar.test.tsx a held Send whose page is left (BAT-217; ui_hold_pagehide, ui_hold_follows) > left in the app it counts on with the toasts, the same ten seconds, then says it was sent
 fail ui_hold_session src/signOutHeld.test.tsx its page left (true), the session ending by itself stops it at once: no words of it, no Undo and no draft for whoever signs in next (ui_hold_session)
 fail ui_hold_return src/lib/heldSend.test.ts sendHeld (ui_hold_return) > asks again with the same key once the page is back, when the reply went with it
+fail ui_connection_in_use_first src/lib/connections.test.ts which connections are in sight (ui_connection_in_use_first, ui_connection_waiting_out) > puts the one in use first, wherever the server lists it, and folds the rest, the last used first
+fail ui_connection_waiting_out src/lib/connections.test.ts which connections are in sight (ui_connection_in_use_first, ui_connection_waiting_out) > never folds one that waits for its code or its confirmation
+fail ui_connection_session_held src/lib/connections.test.ts what it may do (ui_connection_session_held) > holds only what every live session holds

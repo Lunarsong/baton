@@ -78,15 +78,17 @@ test('people and agents in one list, with chips, a search, and an agent opening 
   await expect(opened.getByTestId('team-pending-list')).toHaveCount(0)
   await expect(opened.locator('[data-testid="connection"][data-host="box-b"]').getByTestId('connection-status')).toContainText('waiting for enrolment')
   const boxA = opened.locator('[data-testid="connection"][data-host="box-a"]')
-  await expect(boxA.getByTestId('connection-status')).toContainText('enrolled')
+  await expect(boxA.getByTestId('connection-status')).toHaveText('in use now')
   await expect(boxA.getByTestId('connection-workspaces')).toHaveText('PA')
-  await expect(boxA.getByTestId('connection-permissions')).toHaveText('readwrite')
-  await expect(boxA).toContainText('Workspaces and permissions')
-  // team.html's compact card: one row of four columns, its actions in the fourth.
+  await expect(boxA.locator('[data-held]')).toHaveText(['See tickets read', 'Change tickets write'])
+  await expect(boxA).toContainText('What impl-1 may do in')
+  // Which one it is and what it may do side by side, and beneath each other on a phone.
+  if (!isMobile) expect((await boxA.boundingBox())!.height, 'a connection card is one row').toBeLessThan(150)
+  // The rarer actions are under Details.
+  await expect(boxA.getByRole('button', { name: 'Edit permissions of box-a' })).toHaveCount(0)
+  await boxA.getByRole('button', { name: 'Details', exact: true }).click()
   await expect(boxA.getByRole('button', { name: 'Edit permissions of box-a' })).toBeVisible()
   await expect(boxA.getByRole('button', { name: 'Disconnect box-a' })).toBeVisible()
-  // On a phone its four columns stack.
-  if (!isMobile) expect((await boxA.boundingBox())!.height, 'a connection card is one row').toBeLessThan(150)
   // Its workspace and role, with Edit and Remove, are under the connections.
   const pa = page.locator('[data-testid="team-detail"][data-row="impl-1"] [data-testid="team-membership"][data-ws="PA"]')
   await expect(pa).toContainText('implementer')

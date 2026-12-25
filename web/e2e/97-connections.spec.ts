@@ -47,10 +47,10 @@ test('Enrol an agent sends confirm for decide; Edit permissions confirms propose
   expect(impl.connectionId).toMatch(/^c_/)
 
   const connection = page.locator('[data-testid="connection"][data-host="box-c"]')
-  await expect(connection.getByTestId('connection-status')).toContainText('enrolled', { timeout: 8000 })
+  await expect(connection.getByTestId('connection-status')).toHaveText(/in use now|not in use/, { timeout: 8000 })
   // The poll that saw it enrolled may predate its session: read the row again.
   await page.reload()
-  await expect(connection.getByTestId('connection-permissions')).toContainText('decide')
+  await expect(connection.locator('[data-scope="decide"][data-held]')).toBeVisible()
   await connection.getByRole('button', { name: 'Details' }).click()
   await expect(connection.getByTestId('live-session')).toHaveCount(1)
 
