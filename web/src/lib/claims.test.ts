@@ -106,9 +106,10 @@ describe('claim badges', () => {
     expect(claimBadges({ claim_flags: ['stale', 'quiet'], quiet, stale_since: since - 60 * MIN }, since + 60 * MIN, names)[0].label).toMatch(/ at 18:05\. Stale for 2 h$/)
   })
 
-  it('reads stranded once its hours are over and it is still there (ui_quiet_over)', () => {
+  it('reads stranded once its hours are over and it stays; one that goes back waits for its events (ui_quiet_over)', () => {
     const kinds = (q: typeof quiet | typeof stays, ms: number) => claimBadges({ claim_flags: ['quiet'], quiet: q }, q.until + ms, names).map((x) => x.kind)
-    expect([kinds(stays, -1), kinds(stays, 0), kinds(quiet, 0), kinds(quiet, MIN)]).toEqual([['quiet'], ['stranded'], ['quiet'], ['stranded']])
+    expect([kinds(stays, -1), kinds(stays, 0), kinds(quiet, 60 * MIN)]).toEqual([['quiet'], ['stranded'], ['quiet']])
+    expect(claimBadges({ claim_flags: ['quiet'], quiet }, quiet.until, names)[0].label).toBe('quiet since 14:05: impl-1’s claim ran out, and its hours are over: it goes back to Ready')
   })
 
   it('shows nothing on a card with no claim flags', () => {

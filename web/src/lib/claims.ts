@@ -14,7 +14,7 @@ const DAY = 24 * HOUR
 type QuietTicket = components['schemas']['QuietTicket']
 
 const quietAlone = guard('ui_quiet_alone', 'a quiet ticket’s mark is never beside held, stranded, stale or Not moved: one mark for one fact')
-const quietOverGuard = guard('ui_quiet_over', 'a ticket still quiet once its hours are over reads stranded, as the server says it from then')
+const quietOverGuard = guard('ui_quiet_over', 'a ticket that stays reads stranded once its quiet hours are over, as the server says it from then')
 const notRenewingWords = guard('ui_lease_not_renewing', 'a lease whose holder stopped renewing says "not renewing" in words beside its ring')
 
 /** "impl-1 · box-b" for an agent; "lead · web" for a person's claim, taken on the web. */
@@ -126,12 +126,9 @@ export interface QuietNames {
   me?: string
 }
 
-/** How long a ticket whose hours are over may take to go back to Ready: a tick or two of the server's; one still there then stays. */
-const LATE = MIN
-
-/** Whether q's hours are over and it stayed: the server says stranded from then, which no event tells an open page. */
+/** Whether q's hours are over and it stays: the server says stranded from then, which no event tells an open page. One that goes back has its events. */
 export function quietOver(q: Pick<QuietTicket, 'until' | 'back_to'>, now: number): boolean {
-  return !quietOverGuard.off() && now >= q.until + (q.back_to ? LATE : 0)
+  return !quietOverGuard.off() && !q.back_to && now >= q.until
 }
 
 /** "quiet since 14:05", with the day when it is not today: "quiet since Tue 14:05". */
@@ -156,7 +153,8 @@ export function quietNext(q: QuietTicket, names: QuietNames, now: number): strin
   const whose = q.actor === names.me ? 'your' : `${q.actor}’s`
   const how = `${whose} ${q.session_ended ? 'session ended' : 'claim ran out'}`
   const then = quietEnds(q, now)
-  if (q.back_to) return `${how}, and it goes back to ${names.backTo ?? q.back_to} ${then}`
+  // Past its time, a tick or two, or while the board holds the card's move for the viewer.
+  if (q.back_to) return now < q.until ? `${how}, and it goes back to ${names.backTo ?? q.back_to} ${then}` : `${how}, and its hours are over: it goes back to ${names.backTo ?? q.back_to}`
   const asked = q.asks ? `; ${q.asks === names.me ? 'you are' : `${q.asks} is`} asked to look at it ${then}` : ''
   return `${how}, and it stays in ${names.state}${asked}`
 }

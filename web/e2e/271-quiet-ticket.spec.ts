@@ -10,7 +10,7 @@ import type { Page } from '@playwright/test'
 import { agentOn, want, type AgentSession, type WebClient } from './support/api'
 import { config } from './support/approve'
 import { move, ticketVersion } from './support/decision'
-import { boardReady, card, column, expect, test } from './support/fixtures'
+import { boardReady, card, expect, test } from './support/fixtures'
 import { key, newTicket } from './support/ticket'
 
 const LAPSE = 100_000 // a 60 s claim, a reaper's tick, a read
@@ -52,13 +52,16 @@ test('@desktop a quiet ticket on the board, in the panel and on its page, as it 
   await own.goto(`/t/${asked}`)
   await expect(own.getByTestId('hold-holder')).toContainText('Held by impl-1')
 
+  // Its card in a state's column, in whichever lane.
+  const inState = (state: string, t: string) => page.locator(`[data-testid="column"][data-state="${state}"] [data-key="${t}"]`)
+
   // No reload from here: each change comes through the page's own stream.
   await expect(quiet(page, back)).toHaveText(new RegExp(`^quiet since ${TIME}$`), { timeout: LAPSE })
   const says = new RegExp(`^quiet since ${TIME}: impl-1’s claim ran out, and it goes back to Ready ${AT}$`)
   await expect(quiet(page, back)).toHaveAccessibleName(says)
   await expect(quiet(page, back)).toHaveAttribute('title', new RegExp(says.source.replace('^q', '^Q')))
   for (const id of ['card-held', 'card-unheld', 'card-stranded', 'card-stale']) await expect(card(page, back).getByTestId(id)).toHaveCount(0)
-  await expect(column(page, 'in-progress').locator(`[data-key="${back}"]`)).toHaveCount(1)
+  await expect(inState('in-progress', back)).toHaveCount(1)
   const line = own.getByTestId('hold-unheld-meta')
   await expect(line).toHaveText(new RegExp(`^Quiet since ${TIME}: impl-1’s claim ran out, and it goes back to Ready ${AT}\\.$`), { timeout: LAPSE })
   await expect(own.getByTestId('hold-holder')).toHaveText('Nobody holds it')
@@ -102,12 +105,16 @@ test('@desktop a quiet ticket on the board, in the panel and on its page, as it 
   await expect(quiet(later, back)).toHaveCount(0)
   await aside.close()
 
-  // Its hours over, it goes back to Ready.
+  // Its hours over, it goes back to Ready; a move waits behind the board's updates, as every move does.
   await change(lead.web, (c) => {
     needReason(false)(c)
     c.timings = { ...c.timings, quiet_hours: 0 }
   })
-  await expect(column(page, 'ready').locator(`[data-key="${back}"]`)).toHaveCount(1, { timeout: 60_000 })
+  await expect(async () => {
+    const updates = page.getByTestId('updates')
+    if (await updates.isVisible()) await updates.click()
+    await expect(inState('ready', back)).toHaveCount(1, { timeout: 500 })
+  }).toPass({ timeout: 60_000 })
   await expect(quiet(page, back)).toHaveCount(0)
 })
 
