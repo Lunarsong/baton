@@ -38,7 +38,8 @@
   color: var(--text-muted);
 }
 
-.button:disabled {
+.button:disabled,
+.button[data-blocked] {
   border-color: var(--border);
   background: var(--surface-2);
   box-shadow: none;
@@ -91,7 +92,8 @@
 }
 
 /* A disabled primary never looks live: no accent, not just faded. */
-.primary:disabled {
+.primary:disabled,
+.primary[data-blocked] {
   border-color: var(--border);
   background: var(--surface-2);
   color: var(--text-faint);

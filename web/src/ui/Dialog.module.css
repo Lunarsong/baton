@@ -168,6 +168,22 @@
   border-top: 1px solid var(--border);
 }
 
+/* FootNote: words beside the buttons, which keep their size and place; with
+   no words it takes no room. */
+.footNote {
+  flex: 1 1 12rem;
+  align-self: center;
+  min-width: 0;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.footNote[data-empty] {
+  position: absolute;
+}
+
 /*
  * A phone (round 1, R1-12): a short dialog rises from the foot as a sheet
  * with its top corners rounded, its choices within a thumb's reach and the
@@ -202,6 +218,10 @@
   .footer > button,
   .footer > a {
     flex: 1;
+  }
+
+  .footNote {
+    flex-basis: 100%;
   }
 
   .fill {

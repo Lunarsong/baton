@@ -48,6 +48,12 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
    * R1-34; WCAG 2.4.3).
    */
   busy?: boolean
+  /**
+   * It cannot be pressed yet, for a reason said beside it (aria-describedby
+   * names it): it keeps its size and the focus, as when busy, with no
+   * spinner, and looks as a disabled one.
+   */
+  blocked?: boolean
   icon?: ReactNode
   /**
    * A ghost or link button in a column of text: its words start on the
@@ -72,7 +78,7 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
  * data-tone="danger" (Deny) fills in the danger tone when pressed, while
  * staying a secondary button.
  */
-export function Button({ variant = 'secondary', size = 'md', busy, icon, flush, keyHint, children, className, type = 'button', disabled, onClick, ...rest }: ButtonProps) {
+export function Button({ variant = 'secondary', size = 'md', busy, blocked, icon, flush, keyHint, children, className, type = 'button', disabled, onClick, ...rest }: ButtonProps) {
   const pressed = rest['aria-pressed'] === true || rest['aria-pressed'] === 'true'
   // While the account's single-key shortcuts are off, a single key is not
   // said to a screen reader either; a chord with Cmd or Ctrl still is.
@@ -84,15 +90,16 @@ export function Button({ variant = 'secondary', size = 'md', busy, icon, flush, 
       type={type}
       className={cx(s.button, s[variant], size === 'sm' && s.sm, flush && s.flush, className)}
       disabled={disabled}
-      aria-disabled={busy || undefined}
+      aria-disabled={busy || blocked || undefined}
       aria-busy={busy || undefined}
+      data-blocked={blocked || undefined}
       data-variant={variant}
       {...rest}
       aria-keyshortcuts={keyshortcuts}
       onClick={
-        busy
+        busy || blocked
           ? (e: MouseEvent<HTMLButtonElement>) => {
-              // Busy: a click, or Enter on a submit button, does nothing.
+              // Busy or blocked: a click, or Enter on a submit button, does nothing.
               e.preventDefault()
             }
           : onClick

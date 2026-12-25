@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, isAbort } from '../api/client'
 import { guard } from './guard'
 
@@ -45,6 +45,78 @@ export function useSubmit<A extends unknown[]>(fn: (...a: A) => Promise<void>) {
   )
   return { busy, error, run, setError }
 }
+
+/** One request of a submit that sends several, under its own key: what it sends (of) tells one form's content from another's. */
+export type Step = <T>(key: ReturnType<typeof useIdemKey>, run: (key: string) => Promise<T>, of?: string) => Promise<T>
+
+/**
+ * A submit that sends several requests in turn, which Cancel ends between any
+ * two of them: once cancelled, or once the form is gone, step sends nothing.
+ * cancel(then) runs then, which closes the form or says what was already
+ * made. A request on its way cannot be called back, so its answer is waited
+ * for first (stopping), unless cancel is asked a second time:
+ * - it was the last: the submit ends as ever, and then is not run;
+ * - nobody can tell whether it was stored: the form stays, showing that.
+ */
+export function useSteps(fn: (step: Step) => Promise<void>) {
+  const cancelled = useRef(false)
+  const gone = useRef(false)
+  const sending = useRef(false)
+  const end = useRef<'done' | 'unknown' | undefined>(undefined)
+  const last = useRef<Promise<void>>(Promise.resolve())
+  const [stopping, setStopping] = useState(false)
+  useEffect(() => {
+    gone.current = false
+    return () => {
+      gone.current = true
+    }
+  }, [])
+  const step: Step = async (key, run, of) => {
+    if (cancelled.current || gone.current) throw new DOMException('The form was cancelled.', 'AbortError')
+    sending.current = true
+    try {
+      const out = await run(key.get(of))
+      key.settle()
+      return out
+    } catch (e) {
+      key.settle(e)
+      throw e
+    } finally {
+      sending.current = false
+    }
+  }
+  const submit = useSubmit(async () => {
+    end.current = undefined
+    try {
+      await fn(step)
+      end.current = 'done'
+    } catch (e) {
+      if (mayHaveStored(e)) end.current = 'unknown'
+      throw e
+    }
+  })
+  const run = () => (last.current = submit.run())
+  const cancel = async (then: () => void) => {
+    const again = cancelled.current
+    cancelled.current = true
+    if (sending.current && !again) {
+      setStopping(true)
+      await last.current
+      if (gone.current) return
+      setStopping(false)
+      if (end.current === 'done') return
+      if (end.current === 'unknown') {
+        cancelled.current = false
+        return
+      }
+    }
+    then()
+  }
+  return { busy: submit.busy, error: submit.error, run, stopping, cancel }
+}
+
+/** What a form says while Cancel waits for the request on its way (useSteps). */
+export const STOPPING = 'Stopping: one request is on its way, and nothing more is sent.'
 
 /** A fresh idempotency key: "web:" and 26 random base32 characters. */
 export function newKey(): string {

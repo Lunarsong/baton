@@ -250,3 +250,21 @@ export function Dialog({ title, kicker, onClose, children, footer, wide, fill, s
     </dialog>
   )
 }
+
+/**
+ * Words beside a dialog's buttons: why its action cannot be pressed yet, or
+ * what changed before it could be. It is drawn from the first, empty, so
+ * that a screen reader says them once, when they come; the action
+ * names it (aria-describedby). quiet: an alert says it already, so it is
+ * only shown.
+ */
+export function FootNote({ id, text = '', quiet }: { id: string; text?: string; quiet?: boolean }) {
+  const [said, setSaid] = useState('')
+  useEffect(() => setSaid(quiet ? '' : text), [text, quiet])
+  return (
+    <p id={id} className={s.footNote} data-empty={text ? undefined : ''} data-testid="foot-note">
+      <span role="status">{said}</span>
+      {quiet && text}
+    </p>
+  )
+}
