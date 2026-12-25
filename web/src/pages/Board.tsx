@@ -1005,11 +1005,11 @@ export function BoardPage() {
     )
   }
 
-  /** What a column says it holds, as its region's name: "in-progress, 3 tickets, full at its limit of 3". */
+  /** What a column says it holds, as its region's name: "In progress, 3 tickets, full at its limit of 3". */
   const columnName = (c: Shown['columns'][number]) => {
     const paused = pausedBy[c.state] ?? 0
     const count = (totals[c.state] ?? 0) - paused
-    const parts = [c.state, count === 0 ? 'no tickets' : plural(count, 'ticket')]
+    const parts = [stateLabel(cfg, c.state), count === 0 ? 'no tickets' : plural(count, 'ticket')]
     if (c.wip) parts.push(count > c.wip ? `over its limit of ${c.wip}` : count === c.wip ? `full at its limit of ${c.wip}` : `limit ${c.wip}`)
     if ((c.forYou ?? 0) > 0) parts.push(`${c.forYou} for you`)
     if (paused > 0) parts.push(`${paused} paused`)
