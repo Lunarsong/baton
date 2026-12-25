@@ -223,9 +223,11 @@ test('in Building, Send back to shaping… is on the project’s line, above the
       const words = Array.from(e.childNodes).filter((n) => n.nodeType === Node.TEXT_NODE)
       words.forEach((n, i) => (n.textContent = i ? '' : 'Send back to being shaped again with design, research…'))
       const d = document.documentElement
-      return { words: words.length, tall: (e as HTMLElement).offsetHeight, sideways: d.scrollWidth - d.clientWidth }
+      return { words: words.length, tall: (e as HTMLElement).offsetHeight, cut: e.scrollWidth - e.clientWidth, sideways: d.scrollWidth - d.clientWidth }
     })
     expect(long.words).toBeGreaterThan(0)
+    expect(long.tall).toBeGreaterThan(back.height)
+    expect(long.cut).toBe(0)
     expect(long.sideways).toBe(0)
     await page.setViewportSize({ width: 390, height: 844 })
   } else {

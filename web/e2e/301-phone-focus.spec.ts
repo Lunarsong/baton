@@ -3,16 +3,19 @@
 // 2.4.11): in a phone's window, one cut by a keyboard or a zoom, and one so
 // short that the head scrolls away instead.
 import type { Page } from '@playwright/test'
-import { agentOn } from './support/api'
+import { agentOn, humanOn } from './support/api'
 import { raise } from './support/decision'
 import { expect, test } from './support/fixtures'
+import { goalTicket } from './support/needs'
+import { append } from './support/ticket'
 
 /** What the focused control has over it, at its top, middle and foot; its name when something has. */
 const covered = (page: Page) =>
   page.evaluate(async () => {
     await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())))
     const e = document.activeElement as HTMLElement | null
-    if (!e || !e.closest('[data-testid="needs-section"] ul')) return ''
+    const sec = e?.closest('[data-testid="needs-section"]')
+    if (!e || !sec || sec.firstElementChild?.contains(e)) return ''
     const r = e.getBoundingClientRect()
     const over = [r.top + 2, r.top + r.height / 2, r.bottom - 2]
       .filter((y) => y >= 0 && y < innerHeight)
@@ -45,5 +48,46 @@ for (const [w, h] of [[390, 844], [390, 341], [320, 256], [320, 220], [320, 200]
       }
     }
     expect(inRows).toBeGreaterThan(20)
+    expect(bad).toEqual([])
+  })
+
+// Each control on its own, scrolled to where the head would be over it: a
+// row's, and those a section has outside its rows (another's decisions, and
+// what you asked).
+for (const [w, h] of [[390, 844], [320, 568]] as const)
+  test(`@desktop every control of a section takes the focus clear of its head at ${w} × ${h}`, async ({ leadPage: page, lead }) => {
+    const impl = await agentOn(lead.web, 'PA', 'impl-1', 'box-a', 'implementer')
+    await humanOn(lead.web, 'PA', 'ana', 'member', ['implementer'])
+    for (const addressee of ['lead', 'lead', 'ana']) await raise(impl.session, { question: `Do gift cards apply before shipping, for ${addressee}?`, addressee })
+    const t = await goalTicket(lead.web, 'Gift cards at checkout')
+    await append(impl.session, t, { type: 'question', body: 'Which receipt shows the balance?', fields: { addressee: 'lead' } })
+    await append(lead.web, t, { type: 'question', body: 'Is the balance read once?', fields: { addressee: 'impl-1' } })
+    await page.setViewportSize({ width: w, height: h })
+    await page.goto('/')
+    await expect(page.getByTestId('needs-quiet-show')).toBeVisible()
+    await expect(page.getByTestId('needs-asked')).toBeVisible()
+    // Room to scroll the last of them up to the head too.
+    await page.evaluate(() => (document.body.style.paddingBottom = '100vh'))
+    // A head of three lines, as a larger text makes it: the rows keep clear of it as drawn.
+    if (w === 320) await page.evaluate(() => document.querySelectorAll<HTMLElement>('[data-testid="needs-section"] > div:first-child').forEach((e) => (e.style.minHeight = '96px')))
+    const bad: string[] = []
+    const seen = new Set<string>()
+    for (let i = 0; ; i++) {
+      // The control after the i-th has the focus, and the i-th is 10 pixels under the app bar.
+      const more = await page.evaluate((n) => {
+        const all = Array.from(document.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input, select, textarea, summary')).filter((e) => e.tabIndex >= 0 && e.getClientRects().length > 0)
+        const at = all.findIndex((e) => e.closest('[data-testid="needs-section"]')) + n
+        if (!all[at]?.closest('[data-testid="needs-section"]') || !all[at + 1]) return false
+        window.scrollTo(0, all[at].getBoundingClientRect().top + scrollY - 66)
+        all[at + 1].focus({ preventScroll: true })
+        return true
+      }, i)
+      if (!more) break
+      await page.keyboard.press('Shift+Tab')
+      const c = await covered(page)
+      if (c) bad.push(c)
+      seen.add(await page.evaluate(() => (document.activeElement as HTMLElement).dataset.testid ?? ''))
+    }
+    expect([...seen]).toEqual(expect.arrayContaining(['needs-row-link', 'needs-quiet-show', 'needs-asked']))
     expect(bad).toEqual([])
   })

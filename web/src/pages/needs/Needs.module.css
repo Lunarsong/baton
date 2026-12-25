@@ -712,7 +712,7 @@ a.title:focus-visible::after {
 }
 
 /* A phone's section head stays under the app bar while its rows pass; what
-   takes the focus in them stops clear of it, by its height as drawn
+   takes the focus in the section stops clear of it, by its height as drawn
    (WCAG 2.4.11). In a window as short as the Sent line's (below) it scrolls
    away with them. */
 @media (max-width: 699px) and (min-height: 341px) {
@@ -722,7 +722,8 @@ a.title:focus-visible::after {
     z-index: 4;
   }
 
-  .panel :is(a, button, input, textarea, select, summary, [tabindex]) {
+  .sec > button,
+  .sec > :not(.secHead) :is(a, button, input, textarea, select, summary, [tabindex]) {
     scroll-margin-top: var(--head-h, 56px);
   }
 }

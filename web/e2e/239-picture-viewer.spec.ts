@@ -142,6 +142,13 @@ test('Full screen opens the viewer over the window: fit, width with the map, dra
   expect(await viewer.evaluate((d) => d.contains(document.activeElement))).toBe(true)
   await page.keyboard.press('ArrowLeft')
   await expect(viewer.getByTestId('viewer-image')).toHaveAttribute('src', new RegExp(tall))
+  // So it does at the first picture, once Previous has reached it.
+  await page.keyboard.press('ArrowRight')
+  await expect(viewer.getByTestId('viewer-image')).toHaveAttribute('src', new RegExp(faq))
+  await viewer.getByRole('button', { name: /^Previous/ }).click()
+  await expect(viewer.getByTestId('viewer-image')).toHaveAttribute('src', new RegExp(tall))
+  await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))))
+  expect(await viewer.evaluate((d) => d.contains(document.activeElement))).toBe(true)
 
   // Esc closes, the focus back on the Full screen that opened it.
   await page.keyboard.press('Escape')
