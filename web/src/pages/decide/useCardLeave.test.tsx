@@ -165,6 +165,18 @@ it('words carried to its card while it counts join the draft once it is undone t
   expect(sent).toEqual(['As we said.\n\nAnd the card number stays hidden.'])
 })
 
+it('words carried to its card while it counts join the draft once it is refused there', async () => {
+  const { show } = await answered()
+  const sent: string[] = []
+  await show()
+  await show(decision('PA-D3'), 'And the card number stays hidden.', (x) => sent.push(x))
+  post.mockRejectedValueOnce(new ApiError(networkProblem(new Error('x'))))
+  await pass(10_000)
+  expect(card!.state.outcome).toBeDefined()
+  expect(card!.state.draft.comment).toBe('As we said.\n\nAnd the card number stays hidden.')
+  expect(sent).toEqual([])
+})
+
 it('words carried to its card and taken out by hand before Send are not told as sent, though other words stay', async () => {
   const { show, undo } = await answered()
   const sent: string[] = []
@@ -176,4 +188,25 @@ it('words carried to its card and taken out by hand before Send are not told as 
   await pass(10_000)
   expect(post.mock.calls.at(-1)![1]).toMatchObject({ body: { comment: 'As we said.' } })
   expect(sent).toEqual([''])
+})
+
+it.each(['aid', 'sai'])('"%s" is only part of a word of the comment, not words carried that it has', async (words) => {
+  const { show, undo } = await answered()
+  const sent: string[] = []
+  await show()
+  await undo()
+  await show(decision('PA-D3'), words, (x) => sent.push(x))
+  expect(card!.state.draft.comment).toBe(`As we said.\n\n${words}`)
+  act(() => card!.setState({ ...card!.state, draft: { ...card!.state.draft, comment: 'As we said.' } }))
+  act(() => card!.send())
+  await pass(10_000)
+  expect(sent).toEqual([''])
+})
+
+it('words carried that go on from those the card has take their place, said once', async () => {
+  const { show, undo } = await answered()
+  await show()
+  await undo()
+  await show(decision('PA-D3'), 'As we said. And the card number stays hidden.')
+  expect(card!.state.draft.comment).toBe('As we said. And the card number stays hidden.')
 })
