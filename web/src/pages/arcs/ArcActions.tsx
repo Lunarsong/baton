@@ -548,7 +548,11 @@ export function ArcCall({ t, ws, wf, canWrite, onMove, asks, approval: open = {}
             />
           )}
           {line && <p id="arc-call-line">{line}</p>}
-          {unread && may && f.read === 'failed' && <TryAgain run={f.again} />}
+          {unread && may && f.read === 'failed' && (
+            <div className={s.callMore}>
+              <TryAgain run={f.again} />
+            </div>
+          )}
           {(!may || phone) && (whatToggle || share) && (
             <div className={s.callMore}>
               {whatToggle}
