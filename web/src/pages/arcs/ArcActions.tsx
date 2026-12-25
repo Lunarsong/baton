@@ -6,7 +6,7 @@
 // once accepted, each asking a reason (arc-steps-compare.html row 3). Each
 // opens its own confirmation, and sends one ticket.transition: the plan's
 // place rides on its approval (guard approve_place_atomic).
-import { Fragment, useEffect, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
 import { api, call } from '../../api/client'
 import { useConfig, useMembers } from '../../api/queries'
 import type { components } from '../../api/schema'
@@ -161,16 +161,25 @@ function IdeaCall({ t, ws, wf, may, phone, onMove }: { t: T; ws: string; wf: Non
   )
 }
 
-/** Reads the plan again, busy until it has. */
+/** Reads the plan again, busy until it has. Read, it goes, and the focus it had goes on to the call's head, which then says what waits. */
 function TryAgain({ run }: { run: () => Promise<unknown> }) {
   const [busy, setBusy] = useState(false)
+  const at = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const el = at.current
+    return () => {
+      if (el?.contains(document.activeElement)) document.getElementById('arc-call-title')?.focus()
+    }
+  }, [])
   return (
-    <Button size="sm" busy={busy} data-testid="try-again" onClick={() => {
-      setBusy(true)
-      void run().finally(() => setBusy(false))
-    }}>
-      Try again
-    </Button>
+    <div ref={at} className={s.callMore}>
+      <Button size="sm" busy={busy} data-testid="try-again" onClick={() => {
+        setBusy(true)
+        void run().finally(() => setBusy(false))
+      }}>
+        Try again
+      </Button>
+    </div>
   )
 }
 
@@ -527,7 +536,7 @@ export function ArcCall({ t, ws, wf, canWrite, onMove, asks, approval: open = {}
           <Shield size={18} />
         </span>
         <div className={s.callText}>
-          <h2 id="arc-call-title">{head}</h2>
+          <h2 id="arc-call-title" tabIndex={-1}>{head}</h2>
           {words.length > 0 && (
             <p className={s.callWhose} data-testid="arc-call-whose">
               {words.map((x, i) => (
@@ -548,11 +557,7 @@ export function ArcCall({ t, ws, wf, canWrite, onMove, asks, approval: open = {}
             />
           )}
           {line && <p id="arc-call-line">{line}</p>}
-          {unread && may && f.read === 'failed' && (
-            <div className={s.callMore}>
-              <TryAgain run={f.again} />
-            </div>
-          )}
+          {unread && may && f.read === 'failed' && <TryAgain run={f.again} />}
           {(!may || phone) && (whatToggle || share) && (
             <div className={s.callMore}>
               {whatToggle}
