@@ -178,3 +178,52 @@ func TestDecisionBareAttachmentIDs(t *testing.T) {
 		w.Check(t)
 	})
 }
+
+// TestBareAttachmentGone (BAT-73): a bare id of a picture withdrawn or
+// redacted is said to be so and never to be shown: the warning offers no
+// images entry in an option and no cite line in the context, which the
+// write would refuse, and never says the file's name. Beside a picture
+// that can be shown, the entry is that one's.
+func TestBareAttachmentGone(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		pa7 := w.ticket()
+		withdrawn := w.InsertAttachment(t, pa7, "image/png", 640, 400, "impl-1")
+		redacted := w.InsertAttachment(t, pa7, "image/png", 640, 400, "impl-1")
+		shot := w.InsertAttachment(t, pa7, "image/png", 640, 400, "impl-1")
+		if _, err := w.Store().W.ExecContext(context.Background(), "UPDATE attachment SET filename = 'card-of-a-guest.png' WHERE id IN (?, ?)", withdrawn, redacted); err != nil {
+			t.Fatal(err)
+		}
+		w.withdrawRow(withdrawn)
+		w.RedactAttachmentRow(t, redacted)
+		b := w.request("", "role:owner", nil, body{"about": []string{pa7}, "context": "The receipt before: " + withdrawn + "."})
+		opts := options()
+		opts[0].(body)["trade_off"] = "Matches " + redacted
+		opts[1].(body)["explanation"] = "As " + withdrawn + " and " + shot + " show."
+		b["options"] = opts
+		got := bareWarnings(t, "raise", w.raise(w.impl, b).Warnings)
+		const fix = " is withdrawn or redacted and cannot be shown. Take the id out of the text, or name another attachment."
+		for field, id := range map[string]string{"fields.context": withdrawn, "options[A].trade_off": redacted} {
+			if d := got[field]; !strings.HasSuffix(d, "; "+id+fix) || strings.Contains(d, "attachment:") {
+				t.Errorf("%s: %q; want it to end %q, with no entry and no cite line", field, d, id+fix)
+			}
+		}
+		d := got["options[B].explanation"]
+		if !strings.Contains(d, "; "+withdrawn+" is withdrawn or redacted and cannot be shown. To show the picture in option B's card") ||
+			imageEntry(t, d)["image"] != "attachment:"+shot {
+			t.Errorf("options[B].explanation: %q; want %s said to be gone, and the entry for %s", d, withdrawn, shot)
+		}
+		opts[1].(body)["explanation"] = "As " + withdrawn + " and " + redacted + " show."
+		both := w.request("", "role:owner", nil, body{"about": []string{pa7}})
+		both["options"] = opts
+		if d := bareWarnings(t, "raise", w.raise(w.impl, both).Warnings)["options[B].explanation"]; !strings.HasSuffix(d,
+			" are withdrawn or redacted and cannot be shown. Take the ids out of the text, or name another attachment.") {
+			t.Errorf("two pictures gone: %q", d)
+		}
+		for field, d := range got {
+			if strings.Contains(d, "card-of-a-guest") {
+				t.Errorf("%s names the file: %q", field, d)
+			}
+		}
+	})
+}

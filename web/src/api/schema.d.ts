@@ -2969,7 +2969,7 @@ export interface components {
             places: components["schemas"]["AgentCheckPlace"][] | null;
             /**
              * Format: int64
-             * @description step_measure, done_when_pull_request, plan_long, steps_alike and steps_without_tickets: arc steps and plans written as tasks, not outcomes
+             * @description step_measure, done_when_pull_request, plan_long, steps_alike and steps_without_tickets: arc steps and plans written as tasks, not outcomes; ticket_without_step: tickets made or put under an arc on no step of its plan
              */
             plans: number;
             /**
@@ -2999,7 +2999,7 @@ export interface components {
              */
             at: number;
             /** @enum {string} */
-            code: "ask_as_question" | "choices_as_question" | "answer_as_note" | "pictures_not_in_decision" | "step_measure" | "done_when_pull_request" | "plan_long" | "steps_alike" | "steps_without_tickets" | "outside_tracker" | "possible_duplicate";
+            code: "ask_as_question" | "choices_as_question" | "answer_as_note" | "pictures_not_in_decision" | "step_measure" | "done_when_pull_request" | "plan_long" | "steps_alike" | "steps_without_tickets" | "ticket_without_step" | "outside_tracker" | "possible_duplicate";
             /**
              * @description The decision's key
              * @example PA-D3
@@ -3016,12 +3016,12 @@ export interface components {
              */
             item?: string;
             /**
-             * @description Where: an entry or the summary on a ticket, a decision, an arc's step (item), a ticket's title or, for possible_duplicate, the ticket filed (ticket), an arc's plan on its move into plan review (plan), or a filing the find check refused (refusal), which keeps no entry, step or decision
+             * @description Where: an entry or the summary on a ticket, a decision, an arc's step (item), a ticket's title or, for possible_duplicate, the ticket filed and, for ticket_without_step, the ticket on no step (ticket), an arc's plan on its move into plan review (plan), or a filing the find check refused (refusal), which keeps no entry, step or decision
              * @enum {string}
              */
             object: "entry" | "summary" | "decision" | "item" | "ticket" | "plan" | "refusal";
             /**
-             * @description The ticket's key, for an entry, a summary, a title or a ticket filed; the arc's, for a step or a plan; for a refusal, the top candidate it was refused for
+             * @description The ticket's key, for an entry, a summary, a title, a ticket filed or one on no step; the arc's, for a step or a plan; for a refusal, the top candidate it was refused for
              * @example PA-7
              */
             ticket?: string;
@@ -5513,7 +5513,7 @@ export interface components {
             waits_created: components["schemas"]["WaitRef"][] | null;
             /** Format: int64 */
             waits_created_count: number;
-            /** @description What was kept but is worth a look: pictures_missing and captions_out_of_order say where the options' pictures do not line up; pictures_linked names the tickets its pictures live on that joined about; bare_attachment, one for each field that writes attachment ids bare, under that field (options by key, as options[B].explanation), says how to show the picture: in the context the line that cites it; in an option, whose text is plain, the entry for that option's images; an id that is no file of the workspace stays text; question_cut, on question when the amendment changes it, as decision.raise's; context_missing, on fields.context when an agent's amendment leaves the context empty, as decision.raise's; context_long, on fields.context when the amendment leaves a context past 600 characters as read, as decision.raise's; goes_to_added, on addressees when the amendment changes the kind or whom it asks, names whom the kind's goes_to added */
+            /** @description What was kept but is worth a look: pictures_missing and captions_out_of_order say where the options' pictures do not line up; pictures_linked names the tickets its pictures live on that joined about; bare_attachment, one for each field that writes attachment ids bare, under that field (options by key, as options[B].explanation), says how to show the picture: in the context the line that cites it; in an option, whose text is plain, the entry for that option's images; an id that is no file of the workspace stays text, and a picture withdrawn or redacted cannot be shown; question_cut, on question when the amendment changes it, as decision.raise's; context_missing, on fields.context when an agent's amendment leaves the context empty, as decision.raise's; context_long, on fields.context when the amendment leaves a context past 600 characters as read, as decision.raise's; goes_to_added, on addressees when the amendment changes the kind or whom it asks, names whom the kind's goes_to added */
             warnings?: components["schemas"]["Violation"][] | null;
         };
         DecisionAnswerBatchBody: {
@@ -6187,7 +6187,7 @@ export interface components {
             waits_created: components["schemas"]["WaitRef"][] | null;
             /** Format: int64 */
             waits_created_count: number;
-            /** @description What was kept but is worth a look: pictures_missing and captions_out_of_order say where the options' pictures do not line up; pictures_linked names the tickets its pictures live on that joined about; bare_attachment, one for each field that writes attachment ids bare, under that field (options by key, as options[B].explanation), says how to show the picture: in the context the line that cites it; in an option, whose text is plain, the entry for that option's images; an id that is no file of the workspace stays text; question_cut, on question, says it does not end with a question mark, or is at its 300 characters and ends mid-word, and that the background goes in fields.context; context_missing, on fields.context for an agent's raise with no context, says what the context holds: why it is asked and what each choice changes for the person deciding, in plain words, with the details in a doc or on the ticket; context_long, on fields.context for a raise, a person's or an agent's, whose context passes 600 characters as read (without Markdown's marks or its pictures), says to keep it to why it is asked and what each choice changes for the one deciding, in plain words, with the details in a document or the ticket; goes_to_added, on addressees, names whom the kind's goes_to added to whom it asks; weighs_in_added, on kind, names whom the kind's weighs_in asked to weigh in */
+            /** @description What was kept but is worth a look: pictures_missing and captions_out_of_order say where the options' pictures do not line up; pictures_linked names the tickets its pictures live on that joined about; bare_attachment, one for each field that writes attachment ids bare, under that field (options by key, as options[B].explanation), says how to show the picture: in the context the line that cites it; in an option, whose text is plain, the entry for that option's images; an id that is no file of the workspace stays text, and a picture withdrawn or redacted cannot be shown; question_cut, on question, says it does not end with a question mark, or is at its 300 characters and ends mid-word, and that the background goes in fields.context; context_missing, on fields.context for an agent's raise with no context, says what the context holds: why it is asked and what each choice changes for the person deciding, in plain words, with the details in a doc or on the ticket; context_long, on fields.context for a raise, a person's or an agent's, whose context passes 600 characters as read (without Markdown's marks or its pictures), says to keep it to why it is asked and what each choice changes for the one deciding, in plain words, with the details in a document or the ticket; goes_to_added, on addressees, names whom the kind's goes_to added to whom it asks; weighs_in_added, on kind, names whom the kind's weighs_in asked to weigh in */
             warnings?: components["schemas"]["Violation"][] | null;
         };
         DecisionReclassifyBody: {
@@ -6314,7 +6314,7 @@ export interface components {
             entries_created_count: number;
             /** Format: int64 */
             event_seq: number;
-            /** @description What was kept but is worth a look: pictures_missing and captions_out_of_order say where the options' pictures do not line up; pictures_linked names the tickets its pictures live on that joined about; bare_attachment, one for each field that writes attachment ids bare, under that field (options by key, as options[B].explanation), says how to show the picture: in the context the line that cites it; in an option, whose text is plain, the entry for that option's images; an id that is no file of the workspace stays text */
+            /** @description What was kept but is worth a look: pictures_missing and captions_out_of_order say where the options' pictures do not line up; pictures_linked names the tickets its pictures live on that joined about; bare_attachment, one for each field that writes attachment ids bare, under that field (options by key, as options[B].explanation), says how to show the picture: in the context the line that cites it; in an option, whose text is plain, the entry for that option's images; an id that is no file of the workspace stays text, and a picture withdrawn or redacted cannot be shown */
             warnings?: components["schemas"]["Violation"][] | null;
         };
         DecisionRef: {
@@ -9634,6 +9634,8 @@ export interface components {
             related_open?: components["schemas"]["RelatedOpen"];
             /** @description For blocks and blocked-by: the ticket wait added */
             wait?: components["schemas"]["WaitAck"];
+            /** @description What was kept but is worth a look: ticket_without_step on fields.from_item, as ticket.create's, when an agent's child-of or parent-of leaves the child under an arc whose plan has open steps, on none of them (one closed without being done is not warned); its ticket.update names the child and its new version, or, where the child's claim refuses the agent that call, says who can make it */
+            warnings?: components["schemas"]["Violation"][] | null;
         };
         LinkBrief: {
             /** @example l_01JA6Z3E4M7Q8R2S5T6V7W8X9Y */
@@ -13393,7 +13395,7 @@ export interface components {
             ticket: components["schemas"]["TicketRef"];
             /** @description The waits it opened: an approval wait, created into a state that awaits a human */
             waits?: components["schemas"]["Effects"];
-            /** @description What was kept but is worth a look: unknown_mention, under each summary field (as summary.notes) whose @handles name no member of the workspace, which stay text; outside_tracker on title, when the title names an issue in another tracker, as ticket.update's; where agent checks say refuse, an agent's is refused 422 outside_tracker */
+            /** @description What was kept but is worth a look: unknown_mention, under each summary field (as summary.notes) whose @handles name no member of the workspace, which stay text; outside_tracker on title, when the title names an issue in another tracker, as ticket.update's; where agent checks say refuse, an agent's is refused 422 outside_tracker; ticket_without_step on fields.from_item, on an agent's ticket under an arc whose plan has open steps, when neither it nor a ticket between it and the arc is on one: it names the open steps, five and a count, and the ticket.update that puts the ticket on one */
             warnings?: components["schemas"]["Violation"][] | null;
         };
         TicketFlags: {
@@ -13572,6 +13574,11 @@ export interface components {
         };
         TicketRow: {
             /**
+             * @description Its nearest arc's key; absent when no arc is above it. ticket.list alone gives arc, step and item
+             * @example PA-20
+             */
+            arc?: string;
+            /**
              * @example [
              *       "impl-1"
              *     ]
@@ -13594,6 +13601,11 @@ export interface components {
              * @enum {string}
              */
             holder?: "me" | "other";
+            /**
+             * @description The step it was made from, by id, its fields.from_item. Cut whole, before the title, from a row over its size that has step, and last from one that has none; the row says truncated
+             * @example i_01JA6Z3E4M7Q8R2S5T6V7W8X9Y
+             */
+            item?: string;
             /** @example PA-7 */
             key: string;
             /**
@@ -13628,6 +13640,12 @@ export interface components {
             state_entered_at?: number;
             /** @description A done or dropped arc's row only: who moved it into its state, by handle and kind */
             state_entered_by?: components["schemas"]["Actor"];
+            /**
+             * Format: int64
+             * @description The step it was made from, by its place among the open and done steps of arc's plan, from 1, as the project page numbers them; absent when it was made from none, and when item is a step the plan has dropped or another arc's
+             * @example 3
+             */
+            step?: number;
             /** @example Checkout flow: wrong total when a discount code and a gift card are combined */
             title: string;
             /** @description Some text was cut; ticket.get returns it whole */
@@ -36454,7 +36472,7 @@ export interface operations {
                 flag?: "stale" | "unheld" | "stranded" | "idle" | "parked";
                 /** @description Only tickets changed at or after this RFC 3339 time, resolved under server time to a sequence number; a future time is refused */
                 changed_since?: string;
-                /** @description Only the tickets whose nearest arc is this one */
+                /** @description Only the tickets whose nearest arc is this one; none: those with no arc above them, arcs themselves left out */
                 arc?: string;
                 /** @description The next_cursor of the previous page */
                 cursor?: string;

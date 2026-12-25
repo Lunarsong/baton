@@ -943,9 +943,10 @@ func TestRuleStatementPastTimeOutIsBusy(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
 		f := newSfx(t, eng)
 		key := f.mustCreate("lead", "PA")
+		limit := 200 * time.Millisecond
 		f.hooks.WriteTimeout = func(op string) time.Duration {
 			if op == "stage.update" {
-				return 200 * time.Millisecond
+				return limit
 			}
 			return 0
 		}
@@ -957,8 +958,16 @@ func TestRuleStatementPastTimeOutIsBusy(t *testing.T) {
 			{"a rule's statement stopped", stageUpdateBody{Title: "late", ExpectedVersion: &v1, LateRule: true}},
 			{"beside a broken rule's refusal", stageUpdateBody{Title: "late", ExpectedVersion: &v1, BreakRule: true, LateRule: true}},
 		}
+		writes := int64(0)
 		for i, c := range cases {
-			_, err := f.update("lead", key, c.body)
+			// On a busy computer the time-out can pass before the rules
+			// start: that write is busy without a rule's statement, so the
+			// next has twice the time, up to 3.2 of the statement's 5 s.
+			var err error
+			for f.late, limit = "", 200*time.Millisecond; f.late == "" && limit < 5*time.Second; limit *= 2 {
+				_, err = f.update("lead", key, c.body)
+				writes++
+			}
 			t.Logf("%s: the rule's statement: %s", c.name, f.late)
 			if p := problem.As(err); p == nil || p.Code != problem.CodeBusy || p.Status != 503 || !p.Retryable {
 				t.Errorf("%s: %v, want a retryable 503 busy", c.name, err)
@@ -970,8 +979,8 @@ func TestRuleStatementPastTimeOutIsBusy(t *testing.T) {
 		var timedOut int64
 		var sample []string
 		f.e.Stats.Read(func(st *core.Stats) { timedOut, sample = st.TimedOut, slices.Clone(st.BusyInternal) })
-		if timedOut != 2 {
-			t.Errorf("%d writes counted as timed out, want 2", timedOut)
+		if timedOut != writes {
+			t.Errorf("%d writes counted as timed out, want %d", timedOut, writes)
 		}
 		if len(sample) != 2 || !strings.HasPrefix(sample[1], "stage.update: ") || !strings.Contains(sample[1], f.late) {
 			t.Errorf("the sample %q, want two, each stage.update with %q", sample, f.late)
@@ -984,6 +993,7 @@ func TestRuleStatementPastTimeOutIsBusy(t *testing.T) {
 		if n := f.count("SELECT COUNT(*) FROM event WHERE type = 'ticket.updated'"); n != 0 {
 			t.Fatalf("%d ticket.updated events stored", n)
 		}
+		limit = 0
 		if _, err := f.update("lead", key, stageUpdateBody{Title: "in time", ExpectedVersion: &v1}); err != nil {
 			t.Fatal(err)
 		}

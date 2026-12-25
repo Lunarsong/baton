@@ -137,8 +137,10 @@ func TestArcPlanChecks(t *testing.T) {
 // done_when_pull_request on item.add and the arc's steps_without_tickets
 // on its move into plan review under plans, and a plan's plan_long and
 // steps_alike there too; a step's outside_tracker on item.update and a
-// title's on ticket.create and ticket.update under trackers; each with its
-// place. A person's warned step and an agent's refused one are not counted.
+// title's on ticket.create and ticket.update under trackers; a ticket it
+// makes on no step of the arc's plan (ticket_without_step) under plans;
+// each with its place. A person's warned step and an agent's refused one
+// are not counted.
 func TestArcChecksCounted(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := newWorld(t, engine)
@@ -155,7 +157,7 @@ func TestArcChecksCounted(t *testing.T) {
 		plan.Call("item.update", apitest.P{"key": arc, "id": second.Item.ID}, body{"idempotency_key": "PA:step:2:done", "expected_version": second.Item.Version,
 			"fields": body{"done_when": "Closes example.com/shop/web/issues/88"}}).WantStatus(t, http.StatusOK)
 		var made api.TicketCreateOut
-		plan.Call("ticket.create", apitest.P{"ws": apitest.PA}, body{"type": "task", "title": "Fix receipts, see example.com/shop/web/issues/88",
+		plan.Call("ticket.create", apitest.P{"ws": apitest.PA}, body{"type": "task", "title": "Fix receipts, see example.com/shop/web/issues/88", "parent": arc,
 			"summary": body{"goal": "Receipts are right."}, "idempotency_key": "PA:task"}).WantStatus(t, http.StatusCreated).JSON(t, &made)
 		task := made.Ticket.Key
 		plan.Call("ticket.update", apitest.P{"key": task}, body{"idempotency_key": "PA:task:title", "expected_version": w.version(task),
@@ -184,8 +186,8 @@ func TestArcChecksCounted(t *testing.T) {
 		if len(out.Agents) != 1 {
 			t.Fatalf("agent_check.counts: %+v; want plan-1 alone", out.Agents)
 		}
-		if a := out.Agents[0]; a.Agent != "plan-1" || a.Plans != 5 || a.Trackers != 3 || a.Asks+a.Pictures+a.Answers != 0 {
-			t.Errorf("plan-1's counts: %+v; want plans 5 and trackers 3, nothing else", a)
+		if a := out.Agents[0]; a.Agent != "plan-1" || a.Plans != 6 || a.Trackers != 3 || a.Asks+a.Pictures+a.Answers != 0 {
+			t.Errorf("plan-1's counts: %+v; want plans 6 and trackers 3, nothing else", a)
 		}
 		var places []string
 		for _, p := range out.Agents[0].Places {
@@ -201,6 +203,7 @@ func TestArcChecksCounted(t *testing.T) {
 			"step_measure item " + arc + " " + first.Item.ID,
 			"steps_alike plan " + arc + " ",
 			"steps_without_tickets plan " + arc + " ",
+			"ticket_without_step ticket " + task + " ",
 		}; !slices.Equal(places, want) {
 			t.Errorf("plan-1's places:\n%s\nwant\n%s", strings.Join(places, "\n"), strings.Join(want, "\n"))
 		}
@@ -252,6 +255,51 @@ func TestAgentStepRefused(t *testing.T) {
 		}
 		if got := w.get(w.lead, task, nil).Ticket.Title; strings.Contains(got, "issues/88") {
 			t.Errorf("the refused title was stored: %q", got)
+		}
+	})
+}
+
+// TestStepsAtOnePosition: item.add's position is the page's place, so two
+// steps may share one, and item.list puts the one touched last first. The
+// places a warning counts, the order tickets are made in and the steps a
+// refusal names follow that order.
+func TestStepsAtOnePosition(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		plan := func(state string) (arc string, listed []string) {
+			arc = w.arcIn(state, "Gift cards at checkout")
+			w.planItem(arc, "A shopper pays with a gift card at checkout", "")
+			w.planItem(arc, "A gift card and a bank card can share one order", "")
+			w.lead.Call("item.add", apitest.P{"key": arc}, body{"text": "Finance sees every gift card charge", "position": 1}).WantStatus(t, http.StatusCreated)
+			var out api.ItemListOut
+			w.lead.Call("item.list", apitest.P{"key": arc}, nil).WantStatus(t, http.StatusOK).JSON(t, &out)
+			for _, it := range out.Items {
+				listed = append(listed, it.ID)
+			}
+			return arc, listed
+		}
+
+		arc, listed := plan("shaping")
+		w.create(w.lead, apitest.PA, body{"title": "Gift card number field", "parent": arc, "fields": body{"from_item": listed[1]}})
+		out := w.move(w.lead, arc, "plan-review", nil)
+		if len(out.Warnings) != 1 || !strings.HasPrefix(out.Warnings[0].Detail, "2 steps have no ticket (steps 1 and 3)") {
+			t.Errorf("into plan review: %+v; want steps 1 and 3 to have no ticket", out.Warnings)
+		}
+
+		arc, listed = plan("plan-review")
+		loose := w.create(w.lead, apitest.PA, body{"title": "Look after the help desk", "parent": arc})
+		fix := w.lead.Call("ticket.update", apitest.P{"key": loose}, body{"expected_version": w.version(loose), "fields": body{"from_item": "i_00000000000000000000000000"}}).WantProblem(t, http.StatusUnprocessableEntity, problem.CodeInvalidReference).Fix
+		if want := strings.Join(listed, ", "); !strings.Contains(fix, want) {
+			t.Errorf("the refusal's fix %q; want the open steps as listed, %s", fix, want)
+		}
+		var made api.ItemMakeTicketsOut
+		w.lead.Call("item.make_tickets", apitest.P{"key": arc}, body{"idempotency_key": "PA:make:places"}).WantStatus(t, http.StatusOK).JSON(t, &made)
+		var from []string
+		for _, m := range made.Tickets {
+			from = append(from, m.Item)
+		}
+		if !slices.Equal(from, listed) {
+			t.Errorf("tickets made from %v; want the list's order %v", from, listed)
 		}
 	})
 }

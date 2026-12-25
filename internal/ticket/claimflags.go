@@ -71,6 +71,8 @@ func readClaimFlags(ctx context.Context, q store.Queryer, ws int64, cfg *workflo
 	if cond == "" {
 		return nil, nil
 	}
+	by, in := byState(cfg, workflow.CategoryActive, workflow.CategoryReview)
+	cond, states = by+" AND "+cond, append(in, states...)
 	// A ticket's newest evidence and hand-off are read by the ticket (entry_ticket_type_state), not grouped from
 	// the workspace's every entry of the type, which SQLite, with no statistics, walks by the workspace alone.
 	rows, err := q.QueryContext(ctx, `SELECT t.id, t.type, t.state, t.state_entered_at, COALESCE(m.edited_at, 0),

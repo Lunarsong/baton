@@ -187,7 +187,7 @@ func makeTicketsHandler() core.Write[api.ItemMakeTicketsIn, makeTarget, api.Item
 			// needs a goal, the step's text is the goal too, as baton step
 			// ticket sends it.
 			goal := firstNeedsGoal(&sp.Config)
-			rows, err := c.Q.QueryContext(c.Ctx, "SELECT id, text, state FROM item WHERE workspace_id = ? AND ticket_id = ? AND state <> 'dropped' ORDER BY position, id",
+			rows, err := c.Q.QueryContext(c.Ctx, "SELECT id, text, state FROM item WHERE workspace_id = ? AND ticket_id = ? AND state <> 'dropped' ORDER BY "+stepOrder,
 				c.WS, ref.ID)
 			if err != nil {
 				return nil, err

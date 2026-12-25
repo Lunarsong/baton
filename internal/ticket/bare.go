@@ -54,10 +54,11 @@ func BareIDs(t BareText) []string {
 	return mdref.Bare(t.Text)
 }
 
-// bareFile is a file of the workspace a text names bare.
+// bareFile is a file of the workspace a text names bare. gone is one
+// withdrawn or redacted, whose bytes no text can show.
 type bareFile struct {
-	name    string
-	picture bool
+	name          string
+	picture, gone bool
 }
 
 // captionMax is the most characters of a decision picture's caption.
@@ -71,7 +72,9 @@ const captionMax = 24
 // file. An option's text is plain and shows each id as text: the fix is
 // the entry to add to that option's images for its first picture, or for
 // a file that is no picture the line that cites it in the context. An id
-// that is no file of the workspace stays text. It never refuses.
+// that is no file of the workspace stays text, and one whose file is
+// withdrawn or redacted cannot be shown: the warning says so and offers no
+// line nor entry for it, which the write would refuse. It never refuses.
 func BareWarning(c *core.Cmd, texts []BareText) ([]problem.Violation, error) {
 	if guardBareWarning.Off() {
 		return nil, nil
@@ -110,7 +113,7 @@ func bareFiles(c *core.Cmd, ids []string) (map[string]bareFile, error) {
 			marks = append(marks, "?")
 		}
 	}
-	rows, err := c.Q.QueryContext(c.Ctx, "SELECT id, filename, media_type FROM attachment WHERE workspace_id = ? AND id IN ("+
+	rows, err := c.Q.QueryContext(c.Ctx, "SELECT id, filename, media_type, redacted_seq IS NOT NULL OR withdrawn_seq IS NOT NULL FROM attachment WHERE workspace_id = ? AND id IN ("+
 		strings.Join(marks, ", ")+")", args...)
 	if err != nil {
 		return nil, err
@@ -119,10 +122,11 @@ func bareFiles(c *core.Cmd, ids []string) (map[string]bareFile, error) {
 	out := map[string]bareFile{}
 	for rows.Next() {
 		var id, name, media string
-		if err := rows.Scan(&id, &name, &media); err != nil {
+		var gone bool
+		if err := rows.Scan(&id, &name, &media, &gone); err != nil {
 			return nil, err
 		}
-		out[id] = bareFile{name: name, picture: rasterTypes[media]}
+		out[id] = bareFile{name: name, picture: rasterTypes[media], gone: gone}
 	}
 	return out, rows.Err()
 }
@@ -132,13 +136,16 @@ var rasterTypes = map[string]bool{"image/png": true, "image/jpeg": true, "image/
 
 // bareDetail is the warning's words for the ids text t names bare.
 func bareDetail(t BareText, ids []string, files map[string]bareFile) string {
-	var known, unknown []string
+	var known, unknown, gone []string
 	first, picture := "", ""
 	for _, id := range ids {
 		f, ok := files[id]
 		switch {
 		case !ok:
 			unknown = append(unknown, id)
+			continue
+		case f.gone:
+			known, gone = append(known, id), append(gone, id)
 			continue
 		case f.picture && picture == "":
 			picture = id
@@ -175,7 +182,21 @@ func bareDetail(t BareText, ids []string, files map[string]bareFile) string {
 			fmt.Fprintf(&b, "; %s are no files of this workspace and stay text", ul)
 		}
 	}
+	if len(gone) > 0 {
+		gl, _ := core.KeyList(gone, 120)
+		if len(gone) == 1 {
+			fmt.Fprintf(&b, "; %s is withdrawn or redacted and cannot be shown", gl)
+		} else {
+			fmt.Fprintf(&b, "; %s are withdrawn or redacted and cannot be shown", gl)
+		}
+	}
 	switch {
+	case first == "":
+		them := "id"
+		if len(gone) > 1 {
+			them = "ids"
+		}
+		fmt.Fprintf(&b, ". Take the %s out of the text, or name another attachment.", them)
 	case t.Option != "" && picture != "":
 		fmt.Fprintf(&b, ". To show the picture in option %s's card, take the id out of its text and add %s to the option's images.",
 			t.Option, imageEntry(picture, files[picture].name))

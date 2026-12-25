@@ -256,7 +256,7 @@ func fromItemMove(c *core.Cmd, cfg *workflow.Config, tk *row, id string) (*probl
 // openStepsFix is a refused move's fix: the arc's open steps by their
 // order, openStepsNamed of them and a count, and how to list them.
 func openStepsFix(c *core.Cmd, arc, arcKey string) (string, error) {
-	rows, err := c.Q.QueryContext(c.Ctx, "SELECT id FROM item WHERE workspace_id = ? AND ticket_id = ? AND state = 'open' ORDER BY position, id", c.WS, arc)
+	rows, err := c.Q.QueryContext(c.Ctx, "SELECT id FROM item WHERE workspace_id = ? AND ticket_id = ? AND state = 'open' ORDER BY "+stepOrder, c.WS, arc)
 	if err != nil {
 		return "", err
 	}

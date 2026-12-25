@@ -6,7 +6,7 @@
 // its workspace. An agent joins with Add agent (team/AddAgent).
 import { useRef, useState, type FormEvent } from 'react'
 import { api, ApiError, call } from '../../api/client'
-import { keys, useAgents, usePeople } from '../../api/queries'
+import { hasAccount, keys, useAgents, usePeople } from '../../api/queries'
 import type { MemberView } from '../../api/types'
 import { invalidate } from '../../api/useApi'
 import { ProblemNotice } from '../../components/ProblemNotice'
@@ -188,7 +188,7 @@ export function InviteDialog({ ws: fixedWs, choices, onClose, onInvited }: { ws?
 
   const submit = useSubmit(async () => {
     let link = made.current?.handle === h ? made.current.link : undefined
-    if (!known && operator && made.current?.handle !== h) {
+    if (operator && made.current?.handle !== h && !(await hasAccount('person', h))) {
       try {
         const r = await call(() => api.POST('/v1/people', { body: { handle: h, idempotency_key: idemAccount.get() } }))
         idemAccount.settle()

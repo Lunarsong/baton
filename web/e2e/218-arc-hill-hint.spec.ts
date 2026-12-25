@@ -109,11 +109,12 @@ test('the hill says Waiting on answers or Only building left, and its words show
   await expect(page).toHaveURL(new RegExp(`/t/${w.checkout}$`))
   const head = page.getByTestId('arc-strip').getByTestId('arc-hill')
   await expect(head).toHaveText('Waiting on answers')
+  // The plan has loaded, which moves the head, once the line names its item.
+  await expect(page.getByTestId('arc-going').getByTestId('arc-hill')).toHaveText('Waiting on answers')
+  await expect(page.getByTestId('arc-going').getByTestId('arc-hill-reason')).toHaveText(`${w.waits} waits on you, so part of item 2 is still being worked out.`)
   if (isMobile) await head.tap()
   else await head.hover()
   await expect(page.getByTestId('arc-strip').getByTestId('arc-hill-tip')).toHaveText(`${w.waits} waits on you, so part of item 2 is still being worked out.`)
-  await expect(page.getByTestId('arc-going').getByTestId('arc-hill')).toHaveText('Waiting on answers')
-  await expect(page.getByTestId('arc-going').getByTestId('arc-hill-reason')).toHaveText(`${w.waits} waits on you, so part of item 2 is still being worked out.`)
 })
 
 test('what changed since you looked: the count beside the state and its list, the arc page’s changed marks, and a look that moves the marker', async ({ lead, leadPage: page, isMobile }) => {

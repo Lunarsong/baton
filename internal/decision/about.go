@@ -76,7 +76,7 @@ func checkLooks(field string, looks []api.DecisionLook, opts []api.DecisionOptio
 	}
 	for i, o := range opts {
 		if o.Look != nil && (o.Look.N < 1 || o.Look.N > len(looks)) {
-			p := problem.InvalidReference(fmt.Sprintf("%s[%d].look names look %d, and the decision has %d.", optField, i, o.Look.N, len(looks)),
+			p := problem.InvalidReference(fmt.Sprintf("The look of %s names look %d, and the decision has %d.", optionName(o), o.Look.N, len(looks)),
 				"Name one of the decision's looks by its number, from 1, or leave look out.")
 			p.Field = fmt.Sprintf("%s[%d].look.n", optField, i)
 			*probs = append(*probs, p)

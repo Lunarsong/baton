@@ -241,7 +241,7 @@ func pictureList(v any) []api.ArcPicture {
 // detail shows any, in plan order; dropped steps are left out.
 func stepPictures(ctx context.Context, q store.Queryer, ws int64, arcID string) ([]api.PictureStep, error) {
 	rows, err := q.QueryContext(ctx, `SELECT id, text, detail FROM item WHERE workspace_id = ? AND ticket_id = ? AND state <> 'dropped'
-		AND detail IS NOT NULL AND (detail LIKE '%![%' OR LOWER(detail) LIKE '%`+mermaid+`%') ORDER BY position, touched_seq DESC, id`, ws, arcID)
+		AND detail IS NOT NULL AND (detail LIKE '%![%' OR LOWER(detail) LIKE '%`+mermaid+`%') ORDER BY `+stepOrder, ws, arcID)
 	if err != nil {
 		return nil, err
 	}
