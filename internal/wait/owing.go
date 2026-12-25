@@ -773,6 +773,9 @@ func owes(n Named, m *member) bool {
 	if m == nil || !m.acts() || n.HumanOnly && m.Kind != core.KindHuman {
 		return false
 	}
+	if n.May == partyArcsApprovers && !m.approvesArcs() {
+		return false // shared with them to approve while they could
+	}
 	parties := n.Parties
 	if len(parties) == 0 {
 		parties = []string{n.By.Party}

@@ -295,6 +295,10 @@ func TestArcApprovalShare(t *testing.T) {
 			w.want(state+"'s own read", w.approval(key), `sam [sam coord-2] asked by "sam" ines:approve by sam dee:weigh_in by sam`)
 			w.try(pat, key, next, nil).WantProblem(t, http.StatusForbidden, problem.CodeWeighInOnly)
 			pat.Call("approval.lean", apitest.P{"key": key}, body{"idempotency_key": w.key("lean"), "lean": "approve", "line": "It covers refunds."}).WantStatus(t, http.StatusOK)
+			// One it is shared with who may no longer approve projects is not asked, until they may again.
+			w.member("ines", "arcs", "propose")
+			w.want(state+", ines may only propose", w.whose(key, w.sam, w.ines), "sam: you, of sam, asked by sam; ines: nothing")
+			w.member("ines", "arcs", "edit")
 			w.move(w.ines, key, next, nil)
 			w.want(state+", approved by ines", w.whose(key, w.sam, w.ines, pat, w.lead), "sam: nothing; ines: nothing; dee: nothing; lead: nothing")
 		}
