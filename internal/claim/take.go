@@ -274,6 +274,8 @@ type endedPayload struct {
 	// the ready state it goes back to and when, with no sign meanwhile.
 	ReturnsTo string `json:"returns_to,omitempty"`
 	ReturnsAt int64  `json:"returns_at,omitempty"`
+	// Quiet says of a lapse that its ticket stayed in its state, quiet.
+	Quiet bool `json:"quiet,omitempty"`
 }
 
 // newClaim is the caller's new claim on ticketID. A person's claim, taken

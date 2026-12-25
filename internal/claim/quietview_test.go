@@ -1,6 +1,7 @@
 package claim_test
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"slices"
@@ -105,11 +106,12 @@ func TestQuietView(t *testing.T) {
 }
 
 // TestStrandedOld (BAT-239): a person is asked to look at a ticket whose
-// claim ran out and that stayed for a day from the end of its hours, though
-// the server was stopped when they ended. One that lapsed days ago, before
-// the server knew the hours, makes no row; the board says stranded all the
-// same, and its agent's words say only that it stays. A session's end keeps
-// its row. Guard stranded_old.
+// claim ran out and that stayed, from the end of its hours for as long as
+// Check reads back, though the server was stopped when they ended. One that
+// lapsed days ago, recorded with no word of its quiet by a server that did
+// not know the hours, makes no row; the board says stranded all the same,
+// and its agent's words say only that it stays. So does a session's end.
+// Guard stranded_old.
 func TestStrandedOld(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := apitest.New(t, engine)
@@ -120,7 +122,21 @@ func TestStrandedOld(t *testing.T) {
 		w.Clock.Advance(16 * time.Minute)
 		w.RunJob(t, "claim.reap")
 		w.Clock.Advance(100 * time.Hour)
-		// Its claim's end as the server before this one recorded it.
+		// Its claim's end as a server that did not know the hours recorded it.
+		on := ""
+		if engine == store.Postgres {
+			on = " ON event"
+		}
+		if _, err := w.Store().W.ExecContext(context.Background(), "DROP TRIGGER event_no_update"+on); err != nil {
+			t.Fatal(err)
+		}
+		res, err := w.Store().W.ExecContext(context.Background(), `UPDATE event SET payload = REPLACE(payload, ',"quiet":true', '') WHERE type = 'claim.expired' AND payload LIKE '%"quiet":true%'`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if n, _ := res.RowsAffected(); n != 1 {
+			t.Fatalf("%d lapses said that their ticket was quiet, want 1", n)
+		}
 		setQuietHours(t, w, 4)
 		w.RunJob(t, "claim.reap")
 		row := func(key string) string {
@@ -156,9 +172,9 @@ func TestStrandedOld(t *testing.T) {
 		ended := "abandoned: impl-1 ended its session still holding " + left + ", and nobody is working on it"
 		same(t, "a minute before a day", strandedRows(t, w), []string{row(fresh), ended})
 		w.Clock.Advance(time.Minute)
-		same(t, "after a day", strandedRows(t, w), []string{ended})
-		stranded("after a day", fresh, " UTC, stays in in-progress")
-		w.Clock.Advance(24 * time.Hour)
-		same(t, "after two", strandedRows(t, w), []string{ended})
+		same(t, "after a day", strandedRows(t, w), []string{row(fresh), ended})
+		w.Clock.Advance(3 * 24 * time.Hour)
+		same(t, "after a long weekend", strandedRows(t, w), []string{row(fresh), ended})
+		stranded("after a long weekend", fresh, " UTC, stays in in-progress, a person is asked to look at it")
 	})
 }

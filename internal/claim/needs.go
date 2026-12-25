@@ -26,8 +26,8 @@ import (
 //     hand-off has been written on the ticket since the claim began,
 //     nobody has claimed it since, and it is in an active state. A claim
 //     that lapsed makes one only when its ticket has no way back to ready,
-//     for a day from the end of those hours; else the ticket goes back,
-//     and its agent alone is told (BAT-247, BAT-D121).
+//     at the end of those hours; else the ticket goes back, and its agent
+//     alone is told (BAT-247, BAT-D121).
 //   - claim_stopped: an agent's claim stopped at the 8-hour limit
 //     (no_change), at the stop.
 //   - stale: an active ticket assigned to an agent, that nobody holds,
@@ -115,9 +115,9 @@ func (s *checkSpace) forced() ([]api.CheckRow, error) {
 // were held, on tickets still active that nobody holds and that wait on no
 // person, once the ticket's quiet hours are over (BAT-238): a lapse whose
 // ticket goes back to ready is told to its agent alone (BAT-247), one
-// whose ticket stays, with no way back there, to its person too, for a day
-// (ticket.Quiet.Old), unless their Check says that it was stopped
-// (stopped).
+// whose ticket stays, with no way back there, to its person too, but for
+// an old one recorded with no word of its quiet (ticket.Quiet.Old), unless
+// their Check says that it was stopped (stopped).
 func (s *checkSpace) stranded() ([]api.CheckRow, error) {
 	lapses := EventExpired
 	if guardStrandedLapse.Off() {
@@ -131,7 +131,7 @@ func (s *checkSpace) stranded() ([]api.CheckRow, error) {
 	}
 	// +e.seq keeps SQLite, which has no statistics, on event_type: ORDER BY e.seq would walk the
 	// workspace's every event by seq.
-	rows, err := s.q.QueryContext(s.ctx, `SELECT e.seq, e.at, t.id, t.type, t.number, t.state, a.handle, COALESCE(r.end_reason, ''), r.state
+	rows, err := s.q.QueryContext(s.ctx, `SELECT e.seq, e.at, t.id, t.type, t.number, t.state, a.handle, COALESCE(r.end_reason, ''), r.state, e.payload
 		FROM event e
 		JOIN claim r ON r.workspace_id = e.workspace_id AND r.id = e.object_id
 		JOIN connection cn ON cn.id = r.connection_id
@@ -150,10 +150,11 @@ func (s *checkSpace) stranded() ([]api.CheckRow, error) {
 	defer rows.Close()
 	var out []api.CheckRow
 	var tickets []string // each row's
+	var recorded []bool  // each row's: its lapse says that its ticket was quiet
 	for rows.Next() {
 		var seq, at, number int64
-		var id, typ, state, agent, reason, died string
-		if err := rows.Scan(&seq, &at, &id, &typ, &number, &state, &agent, &reason, &died); err != nil {
+		var id, typ, state, agent, reason, died, payload string
+		if err := rows.Scan(&seq, &at, &id, &typ, &number, &state, &agent, &reason, &died, &payload); err != nil {
 			return nil, err
 		}
 		if !s.active(typ, state) {
@@ -166,7 +167,7 @@ func (s *checkSpace) stranded() ([]api.CheckRow, error) {
 		}
 		out = append(out, api.CheckRow{ID: fmt.Sprintf("e%d.%d", s.ws, seq), At: at, Source: api.CheckClaimStranded, Workspace: s.key,
 			Ticket: tk, Actor: agent, State: state, Code: reason, What: what, Read: "ticket.get"})
-		tickets = append(tickets, id)
+		tickets, recorded = append(tickets, id), append(recorded, ticket.LapseQuiet(payload))
 	}
 	if err := rows.Err(); err != nil || guardStrandedWaits.Off() {
 		return out, err
@@ -191,7 +192,7 @@ func (s *checkSpace) stranded() ([]api.CheckRow, error) {
 		if err != nil {
 			return nil, err
 		}
-		if r.At = max(r.At, q.Due(s.cfg)); stays && !q.Old(s.cfg, s.now) {
+		if r.At = max(r.At, q.Due(s.cfg)); stays && !q.Old(s.cfg, s.now, recorded[i]) {
 			kept = append(kept, r)
 		}
 	}

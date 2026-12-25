@@ -111,15 +111,27 @@ func (q *Quiet) Stays(cfg *workflow.Config, now int64) (bool, error) {
 	return now >= due, err
 }
 
-// askedFor is how long after the hours of a lapse's ticket end a person is
-// asked to look at it. One that lapsed before the server knew the hours is
-// older: its card says stranded, and nobody is asked, or a workspace's
-// person would have a row for each at the first read after an upgrade.
+// askedFor is how long after the hours of a ticket end a person is asked to
+// look at it when its lapse was recorded with no word of its quiet (LapseQuiet),
+// by a server that did not know the hours: its card says stranded, and
+// nobody is asked, or a workspace's person would have a row for each at the
+// first read after an upgrade.
 const askedFor = 24 * 3600 * 1000
 
-// Old says that a lapse's ticket stayed past askedFor.
-func (q *Quiet) Old(cfg *workflow.Config, now int64) bool {
-	return q.Lapsed && now >= q.Due(cfg)+askedFor && !guardStrandedOld.Off()
+// Old says that a lapse's ticket stayed past askedFor, and that nobody is
+// asked to look at it: recorded is whether claim.expired says that it was
+// quiet, and then its person is asked for as long as Check reads back.
+func (q *Quiet) Old(cfg *workflow.Config, now int64, recorded bool) bool {
+	return q.Lapsed && !recorded && now >= q.Due(cfg)+askedFor && !guardStrandedOld.Off()
+}
+
+// LapseQuiet reads from claim.expired's payload whether the lapse's ticket
+// stayed in its state, quiet.
+func LapseQuiet(payload string) bool {
+	var p struct {
+		Quiet bool `json:"quiet"`
+	}
+	return json.Unmarshal([]byte(payload), &p) == nil && p.Quiet
 }
 
 // noChangeStop is a claim's idle_stop after 8 hours with no change on its
@@ -321,9 +333,10 @@ func Lost(ctx context.Context, q store.Queryer, actorID string, workspaces []int
 	}
 	// The state entered in the command that ended the claim or moved the
 	// ticket back is the lapse's own move: one who moved it since entered
-	// it at another time.
+	// it at another time. A ticket that stayed has its lapse's payload.
 	const returned = `COALESCE((SELECT r.payload FROM event r WHERE r.workspace_id = c.workspace_id AND r.object_id = c.id
-		AND r.type || '' IN ('claim.returned', 'claim.expired') AND r.at = t.state_entered_at ORDER BY r.seq DESC LIMIT 1), '')`
+		AND r.type || '' IN ('claim.returned', 'claim.expired') AND (r.at = t.state_entered_at OR t.state_entered_at <= c.ended_at)
+		ORDER BY r.seq DESC LIMIT 1), '')`
 	more, args := lostWhere(actorID, workspaces, key, now)
 	rows, err := q.QueryContext(ctx, quietSQL(returned, more+" ORDER BY c.expires_at, c.id"), args...)
 	if err != nil {
@@ -333,6 +346,7 @@ func Lost(ctx context.Context, q store.Queryer, actorID string, workspaces []int
 	type back struct {
 		MovedTo    string `json:"moved_to"`
 		QuietSince int64  `json:"quiet_since"`
+		Quiet      bool   `json:"quiet"`
 	}
 	var found []*Quiet
 	var backs []back
@@ -378,7 +392,7 @@ func Lost(ctx context.Context, q store.Queryer, actorID string, workspaces []int
 				return nil, err
 			}
 			if l.Asked && !guardLostStays.Off() {
-				l.BackTo, l.Old = "", x.Old(&sp.Config, now)
+				l.BackTo, l.Old = "", x.Old(&sp.Config, now, backs[i].Quiet)
 			}
 		case cat == workflow.CategoryReady && backs[i].MovedTo == x.State:
 			l.ReturnedAt, l.Version, l.Since = x.EnteredAt, x.TicketVersion, backs[i].QuietSince
