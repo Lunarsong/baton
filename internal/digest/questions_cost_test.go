@@ -30,7 +30,7 @@ type counted struct {
 
 func (c counted) QueryContext(ctx context.Context, q string, args ...any) (*sql.Rows, error) {
 	*c.n++
-	if strings.HasPrefix(q, "WITH h AS MATERIALIZED") {
+	if strings.HasPrefix(q, "WITH cl AS MATERIALIZED") {
 		*c.behind++
 	}
 	return c.Queryer.QueryContext(ctx, q, args...)

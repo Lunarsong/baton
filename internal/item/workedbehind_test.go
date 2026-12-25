@@ -1,6 +1,7 @@
 package item_test
 
 import (
+	"context"
 	"net/http"
 	"net/url"
 	"slices"
@@ -66,6 +67,21 @@ func TestWorkingUnmovedCountsWork(t *testing.T) {
 		d := w.raise(w.impl, "scope", apitest.LeadHandle, body{"about": []string{k}})
 		w.wantBehind(k, "")
 		w.answer(d)
+		w.wantBehind(k, api.BehindWorking)
+
+		// A wait on a decision still open holds it by itself: a pending
+		// ratification keeps the wait open once the decision is answered.
+		sql := func(q string, args ...any) {
+			t.Helper()
+			if _, err := w.Store().W.ExecContext(context.Background(), q, args...); err != nil {
+				t.Fatal(err)
+			}
+		}
+		sql(`INSERT INTO wait (id, workspace_id, ticket_id, kind, target, state, created_seq, created_at, created_by, updated_at, updated_by)
+			SELECT 'w_ratify', workspace_id, id, 'decision', 'd_ratify', 'open', 1, 1, created_by, 1, created_by FROM ticket WHERE workspace_id = ? AND ? = '`+apitest.PA+`-' || number`,
+			w.WS(apitest.PA), k)
+		w.wantBehind(k, "")
+		sql("DELETE FROM wait WHERE id = 'w_ratify'")
 		w.wantBehind(k, api.BehindWorking)
 
 		// An open question to a person, to any_human or to a role holds it
