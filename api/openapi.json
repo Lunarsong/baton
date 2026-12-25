@@ -20604,7 +20604,7 @@
             "type": "integer"
           },
           "until": {
-            "description": "When its hours end, the workspace's timings.quiet_hours after since",
+            "description": "When its hours end, the workspace's timings.quiet_hours after since; past, on a project's own claims alone, while it stays and asks is asked to look at it",
             "format": "int64",
             "type": "integer"
           }
@@ -23382,7 +23382,7 @@
           },
           "quiet": {
             "$ref": "#/components/schemas/QuietTicket",
-            "description": "While the ticket is quiet: nobody has held it since its last claim ran out or ended with its session, and what happens next"
+            "description": "While the ticket is quiet: nobody has held it since its last claim ran out or ended with its session, and what happens next; on a project's, once those hours are over too, while a person is asked to look at it"
           },
           "work": {
             "$ref": "#/components/schemas/WorkPointer",

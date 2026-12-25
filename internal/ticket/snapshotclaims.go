@@ -54,7 +54,8 @@ type claimRow struct {
 // under the live claim, the newest hand-off its session wrote since taking
 // it, as the checkpoint. With none live, on a ticket in an active state of
 // cfg whose newest claim is dead, one more statement reads whether it is
-// quiet.
+// quiet; for a project whose hours are over, one more whether its person is
+// asked to look at it.
 func snapshotClaims(ctx context.Context, q store.Queryer, ws, now int64, cfg *workflow.Config, r *row) (api.SnapshotClaim, error) {
 	id := r.ID
 	var out api.SnapshotClaim
@@ -128,7 +129,9 @@ func snapshotClaims(ctx context.Context, q store.Queryer, ws, now int64, cfg *wo
 		if err != nil || quiet[id] == nil {
 			return out, err
 		}
-		out.Quiet, err = quiet[id].view(cfg, now)
+		if out.Quiet, err = quiet[id].view(cfg, now); err == nil && out.Quiet == nil && r.Type == cfg.ArcType() {
+			out.Quiet, err = quiet[id].asked(ctx, q, cfg, now)
+		}
 		return out, err
 	}
 	return out, nil

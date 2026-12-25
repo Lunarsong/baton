@@ -124,12 +124,17 @@ export interface QuietNames {
   backTo?: string
   /** The viewer's handle. */
   me?: string
+  /** Whether it is a project's, whose page says so too once its hours are over (quietAsked). */
+  project?: boolean
 }
 
 /** Whether q's hours are over and it stays: the server says stranded from then, which no event tells an open page. One that goes back has its events. */
 export function quietOver(q: Pick<QuietTicket, 'until' | 'back_to'>, now: number): boolean {
   return !quietOverGuard.off() && !q.back_to && now >= q.until
 }
+
+/** Whether a project's page still says that q is quiet: until its hours are over, and then while a person is asked to look at it (BAT-281). */
+export const quietShows = (q: Pick<QuietTicket, 'until' | 'back_to' | 'asks'> | null | undefined, now: number): boolean => !!q && (!quietOver(q, now) || !!q.asks)
 
 /** "quiet since 14:05", with the day when it is not today: "quiet since Tue 14:05". */
 export const quietSince = (q: Pick<QuietTicket, 'since'>, now: number) => `quiet since ${dayClock(q.since, now)}`
@@ -144,14 +149,19 @@ function quietEnds(q: Pick<QuietTicket, 'since' | 'until'>, now: number): string
   return again ? `on ${shortDate(q.until, now).replaceAll(' ', '\u00a0')}\u00a0${clock(q.until)}` : atDayClock(q.until, now)
 }
 
+/** What became of a quiet ticket: "impl-1’s claim ran out". */
+const quietHow = (q: QuietTicket, names: QuietNames) => `${q.actor === names.me ? 'your' : `${q.actor}’s`} ${q.session_ended ? 'session ended' : 'claim ran out'}`
+
+/** A project's words once its hours are over and a person is asked to look at it: "plan-1’s claim ran out, and nobody has worked on it since; you are asked to look at it" (BAT-281). */
+export const quietAsked = (q: QuietTicket, names: QuietNames) => `${quietHow(q, names)}, and nobody has worked on it since; ${q.asks === names.me ? 'you are' : `${q.asks} is`} asked to look at it`
+
 /**
  * What became of a quiet ticket and what happens next (BAT-D121):
  * "impl-1’s claim ran out, and it goes back to Ready at 18:05", or "…, and
  * it stays in In progress; you are asked to look at it at 18:05".
  */
 export function quietNext(q: QuietTicket, names: QuietNames, now: number): string {
-  const whose = q.actor === names.me ? 'your' : `${q.actor}’s`
-  const how = `${whose} ${q.session_ended ? 'session ended' : 'claim ran out'}`
+  const how = quietHow(q, names)
   const then = quietEnds(q, now)
   // Past its time, a tick or two, or while the board holds the card's move for the viewer.
   if (q.back_to) return now < q.until ? `${how}, and it goes back to ${names.backTo ?? q.back_to} ${then}` : `${how}, and its hours are over: it goes back to ${names.backTo ?? q.back_to}`

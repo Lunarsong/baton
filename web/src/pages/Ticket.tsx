@@ -82,6 +82,7 @@ import { ArcCall, ArcDecisionCall, ArcDropDialog, ArcOutsideNow } from './arcs/A
 import { ArcBrief, ArcDecisionsNone, ArcGoing, ArcMore, ArcPlan, ArcStrip, ArcSummary, useArcSteps } from './arcs/ArcPage'
 import { ArcDroppedBand } from './arcs/ArcRestore'
 import { ArcPictures, namesPictures, picturesKey } from './arcs/ArcPictures'
+import { quietShows } from '../lib/claims'
 import { arcsLevel, arcWorkflowOf } from '../lib/arcs'
 import { arcPickTargets, dropTarget, moveOnLine } from '../lib/arcActions'
 import { useArcLook, useShownSince } from './arcs/data'
@@ -91,9 +92,14 @@ import { needsPlace } from '../lib/arcNeeds'
 import s from './Ticket.module.css'
 import { setTitle } from '../lib/title'
 
-/** An arc's claim line and Progress panel, drawn while someone holds it (R309); an arc nobody holds shows neither. */
-function ArcHeld({ ticket, children }: { ticket: string; children: ReactNode }) {
-  return useClaim(ticket).data?.active ? children : null
+/**
+ * An arc's claim line and Progress panel, drawn while someone holds it (R309); an arc nobody holds shows neither.
+ * Its line, which gives now, is drawn too while the arc is quiet (BAT-281), as the server says it is, never for one
+ * being built.
+ */
+function ArcHeld({ ticket, now, children }: { ticket: string; now?: number; children: ReactNode }) {
+  const c = useClaim(ticket).data
+  return c?.active || (now !== undefined && quietShows(c?.quiet, now)) ? children : null
 }
 
 export function TicketPage() {
@@ -684,6 +690,7 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
       members={memberList}
       roles={[...new Set(memberList.flatMap((m) => m.roles ?? []))]}
       stateName={stateName}
+      project={!!arcProps}
       now={now}
       onHandoff={() => setComposer({ type: 'handoff' })}
     />
@@ -734,7 +741,7 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
       {arcProps && arcWf && <ArcStrip {...arcProps} states={arcWf.states ?? []} asOf={ticket.data?.as_of_seq} onMove={() => void reload()} action={onLine && arcCall} approval={{ approval: cur?.approval, wait: approvalWait(cur) }} />}
       {arcProps && arcWf && <ArcDroppedBand t={t} ws={arcProps.ws} wf={arcWf} targets={targets} restoreTo={ticket.data?.restore_to} canWrite={canWrite} onMove={() => void reload()} />}
       {arcProps && <ArcOutsideNow t={t} ws={arcProps.ws} phase={arcProps.phase} />}
-      {arcProps && <ArcHeld ticket={t.key}>{holdLine}</ArcHeld>}
+      {arcProps && <ArcHeld ticket={t.key} now={now}>{holdLine}</ArcHeld>}
       {arcTop}
       {arcProps && <ArcDecisionCall {...arcProps} />}
       {!onLine && arcCall}

@@ -40,6 +40,8 @@ var (
 		"a person is asked at once to look at every ticket whose claim ran out and that stayed, though its quiet hours ended weeks ago, before the server knew them")
 	guardQuietAsks = guard.Declare("quiet_asks",
 		"a quiet ticket that stays says that a person is asked to look at it, though it was stopped for no change or was moved since, and nobody is")
+	guardQuietAsked = guard.Declare("quiet_asked",
+		"a project whose quiet hours are over says nothing of it on its page, though its person's Check asks them to look at it")
 	guardQuietBuilt = guard.Declare("quiet_built",
 		"a project whose tickets are being built is quiet once the claim on the project itself runs out: its agent is told that it lost it, and its person is asked to look at it")
 )
@@ -168,6 +170,30 @@ func (q *Quiet) view(cfg *workflow.Config, now int64) (*api.QuietTicket, error) 
 		v.Asks = q.Answers
 	}
 	return v, nil
+}
+
+// asked is what a project's page says of q once its hours are over: that
+// it stays, and who is asked to look at it, on the terms of that person's
+// Check row (claim's stranded); nil when nobody is (BAT-281).
+func (q *Quiet) asked(ctx context.Context, rd store.Queryer, cfg *workflow.Config, now int64) (*api.QuietTicket, error) {
+	stays, err := q.Stays(cfg, now)
+	if err != nil || !stays || q.Answers == "" || q.Lapsed && q.stop == noChangeStop || guardQuietAsked.Off() {
+		return nil, err
+	}
+	if q.Lapsed {
+		// Only its claim.expired says whether the server that recorded the
+		// lapse knew that it was quiet. type || '' keeps SQLite, which has no
+		// statistics, on event_object.
+		var payload string
+		err := rd.QueryRowContext(ctx, "SELECT payload FROM event WHERE workspace_id = ? AND object_id = ? AND type || '' = 'claim.expired'", q.WS, q.Claim).Scan(&payload)
+		if err != nil && !store.IsNoRows(err) {
+			return nil, err
+		}
+		if q.Old(cfg, now, LapseQuiet(payload)) {
+			return nil, nil
+		}
+	}
+	return &api.QuietTicket{Since: q.Since, Until: q.Due(cfg), Actor: q.Handle, SessionEnded: !q.Lapsed, Asks: q.Answers}, nil
 }
 
 // roles are the roles q's holder moves with: an agent the one it acted in,

@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 // The claim line of a quiet ticket (BAT-D121): its state by its name, a
 // project's from the projects' workflow, and nothing of it once its hours
-// are over and it stays.
+// are over and it stays, but on a project's page, while a person is asked to
+// look at it (BAT-281).
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -25,9 +26,10 @@ afterEach(() => host.remove())
 it.each([
   ['its state by its name', 'PA-7', NOW, 'Quiet since 14:05: planner-1’s claim ran out, and it stays in Being shaped; you are asked to look at it at 18:05.'],
   ['nothing of it once its hours are over', 'PA-8', NOW + 5 * HOUR, 'Active, waiting on nothing. planner-1’s lease ran out 5 h ago.'],
-])('a quiet project’s line says %s', async (_, key, now, words) => {
+  ['on its page that nobody has worked on it since', 'PA-10', NOW + 5 * HOUR, 'Quiet since 14:05: planner-1’s claim ran out, and nobody has worked on it since; you are asked to look at it.', true],
+])('a quiet project’s line says %s', async (_, key, now, words, project = false) => {
   const t = { key, state: 'shaping', category: 'active', assignees: [], state_entered_at: NOW - HOUR } as unknown as HoldLineProps['t']
-  const p = { t, me: 'lead', canWrite: false, members: [], roles: [], now, stateName: (k: string) => (k === 'shaping' ? 'Being shaped' : k), onHandoff: () => {} } as unknown as HoldLineProps
+  const p = { t, me: 'lead', project, canWrite: false, members: [], roles: [], now, stateName: (k: string) => (k === 'shaping' ? 'Being shaped' : k), onHandoff: () => {} } as unknown as HoldLineProps
   await act(async () => createRoot(host).render(<ToastProvider><HoldLine {...p} /></ToastProvider>))
   expect(host.querySelector('[data-testid="hold-unheld-meta"]')?.textContent).toBe(words)
 })

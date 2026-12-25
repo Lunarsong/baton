@@ -11511,7 +11511,7 @@ export interface components {
             since: number;
             /**
              * Format: int64
-             * @description When its hours end, the workspace's timings.quiet_hours after since
+             * @description When its hours end, the workspace's timings.quiet_hours after since; past, on a project's own claims alone, while it stays and asks is asked to look at it
              */
             until: number;
         };
@@ -12728,7 +12728,7 @@ export interface components {
              * @description How many progress notes the live and the last claim reported in all
              */
             progress_count?: number;
-            /** @description While the ticket is quiet: nobody has held it since its last claim ran out or ended with its session, and what happens next */
+            /** @description While the ticket is quiet: nobody has held it since its last claim ran out or ended with its session, and what happens next; on a project's, once those hours are over too, while a person is asked to look at it */
             quiet?: components["schemas"]["QuietTicket"];
             /** @description The newest work pointer a renewal reported, at most 200 bytes */
             work?: components["schemas"]["WorkPointer"];
