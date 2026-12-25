@@ -411,6 +411,8 @@ func Lost(ctx context.Context, q store.Queryer, actorID string, workspaces []int
 			}
 			if l.Asked && !guardLostStays.Off() {
 				l.BackTo, l.Old = "", x.Old(&sp.Config, now, backs[i].Quiet)
+			} else if x.Lapsed && x.stop == noChangeStop && l.BackTo == "" {
+				l.Asked = true // its person's Check said so when it was stopped
 			}
 		case cat == workflow.CategoryReady && backs[i].MovedTo == x.State:
 			l.ReturnedAt, l.Version, l.Since = x.EnteredAt, x.TicketVersion, backs[i].QuietSince

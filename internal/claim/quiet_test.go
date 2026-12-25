@@ -2,6 +2,7 @@ package claim_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -12,6 +13,7 @@ import (
 	"baton/internal/apitest"
 	"baton/internal/claim"
 	"baton/internal/core"
+	"baton/internal/problem"
 	"baton/internal/store"
 	"baton/internal/testenv"
 	"baton/internal/workflow"
@@ -267,4 +269,22 @@ func TestQuietProject(t *testing.T) {
 			t.Errorf("the project is in %s, want shaping", got)
 		}
 	})
+}
+
+// TestPassing: a move back that a busy database refused is tried again at
+// the reaper's next tick; one that its rules refused waits an hour.
+func TestPassing(t *testing.T) {
+	for _, c := range []struct {
+		err  error
+		want bool
+	}{
+		{nil, false},
+		{fmt.Errorf("moving PA-1 back: %w", problem.Busy("The database is busy.")), true},
+		{problem.TransitionNotAllowed("PA-1 is done.", "done", "ready", nil), false},
+		{errors.New("no such table"), false},
+	} {
+		if got := claim.Passing(c.err); got != c.want {
+			t.Errorf("%v passes: %t, want %t", c.err, got, c.want)
+		}
+	}
 }

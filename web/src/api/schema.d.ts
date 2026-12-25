@@ -11506,7 +11506,7 @@ export interface components {
             session_ended?: boolean;
             /**
              * Format: int64
-             * @description Since when there is no sign of whoever held it last: the latest of the claim's end, its holder's own entry or item on the ticket, and the close of its last wait
+             * @description Since when there is no sign of whoever held it last: the latest of the claim's end, its holder's own entry or item on the ticket, the close of its last wait and its entry into its state
              */
             since: number;
             /**

@@ -102,6 +102,12 @@ func TestQuietView(t *testing.T) {
 		if q := card.Quiet; q == nil || q.Asks != "" || q.BackTo != "" || q.Actor != "impl-1" {
 			t.Errorf("stopped for no change: the card says %+v, want impl-1's, with nobody asked", q)
 		}
+		// Its person was asked when it was stopped, not when its hours end.
+		for _, r := range readLost(t, w.Agent("impl-1", "host-1", "implementer"), head(t, w)).check {
+			if strings.HasPrefix(r, stopped+" ") && !strings.Contains(r, "stays in in-progress, a person is asked to look at it: ") {
+				t.Errorf("stopped for no change, its agent reads %q", r)
+			}
+		}
 	})
 }
 

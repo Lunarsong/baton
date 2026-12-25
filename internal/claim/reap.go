@@ -13,6 +13,7 @@ import (
 	"baton/internal/core"
 	"baton/internal/deps"
 	"baton/internal/guard"
+	"baton/internal/problem"
 	"baton/internal/store"
 	"baton/internal/ticket"
 	"baton/internal/workflow"
@@ -119,7 +120,8 @@ func overdue(ctx context.Context, q store.Queryer, now int64) ([]due, error) {
 }
 
 // returnRetry is how long the reaper leaves a ticket whose move back came
-// to nothing (no edge back, or its rules refuse it) before it tries again;
+// to nothing (no edge back, or its rules refuse it) before it tries again,
+// but for a passing error, which it tries again at its next tick;
 // returnTried is when it last did, by claim, in this process alone.
 const returnRetry = time.Hour
 
@@ -153,11 +155,17 @@ func Reap(ctx context.Context, e *core.Engine, st *store.Store, now int64) error
 			o, ok := rep.Value.(*api.ClaimReapOut)
 			moved = ok && o.MovedTo != ""
 		}
-		if !moved {
+		if !moved && !passing(err) {
 			returnTried.Store(d.claim, now)
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// passing says that err may be gone at the next tick, as a busy database's.
+func passing(err error) bool {
+	p := problem.As(err)
+	return p != nil && p.Retryable
 }
 
 // reapTarget is the claim the reaper named, read again under the lock, in
