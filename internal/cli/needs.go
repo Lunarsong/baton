@@ -108,7 +108,7 @@ server is busy or does not answer, it tries again after 5 s, doubling, until
 			if cred.server == "" || cred.token == "" {
 				return Exit(ExitAuth, errors.New("no session or connection token held here: enrol this host and start a session first (baton enroll, then baton session start)"))
 			}
-			c, err := newClient(cred.dir, client.Options{Server: cred.server, CAFile: cred.caFile, Name: clientName(), Token: cred.token})
+			c, err := newClient(g, cred.dir, client.Options{Server: cred.server, CAFile: cred.caFile, Name: clientName(), Token: cred.token})
 			if err != nil {
 				return err
 			}

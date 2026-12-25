@@ -39,8 +39,9 @@ func renewStampFile(d *configDir) string {
 // directory works as, the session the agent's baton calls use, after an
 // agent's tool call: at most once a minute, by the stamp it writes before
 // it calls. A claim then lives as long as the agent works, and lapses once
-// it stops. It prints nothing and never fails: whatever goes wrong, the
-// claims are left as they are.
+// it stops. The notices its calls bring are kept for a hook to show. It
+// prints nothing and never fails: whatever goes wrong, the claims are left
+// as they are.
 func renewHeld(g *Globals) {
 	d, err := g.configDir()
 	if err != nil {
@@ -57,12 +58,17 @@ func renewHeld(g *Globals) {
 	if os.MkdirAll(filepath.Dir(stamp), 0o700) != nil || os.WriteFile(stamp, nil, 0o600) != nil || os.Chtimes(stamp, now, now) != nil {
 		return
 	}
-	c, err := newClient(d.path, client.Options{Server: s.Server, CAFile: s.CAFile, Name: clientName(), Token: s.SessionToken})
+	c, err := newClient(g, d.path, client.Options{Server: s.Server, CAFile: s.CAFile, Name: clientName(), Token: s.SessionToken})
 	if err != nil {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), hookRenewWait)
 	defer cancel()
+	defer func() {
+		if got := g.notices.take(); !guardHookNotices.Off() {
+			_ = hookNoticesFor(d).keep(got)
+		}
+	}()
 	keys, err := heldKeys(ctx, c, s)
 	if err != nil {
 		return

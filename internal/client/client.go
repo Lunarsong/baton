@@ -90,6 +90,9 @@ type Options struct {
 	// (default 1 s); it doubles per attempt, and a 429 page waits ten
 	// times it, unless the page gives Retry-After.
 	EdgeDelay time.Duration
+	// Answered, when set, is told of each success but a file's bytes, as Do
+	// returns it.
+	Answered func(*Response)
 }
 
 // Client calls one server as one credential. It is safe for concurrent use.
@@ -104,7 +107,8 @@ type Client struct {
 	edgeDelay   time.Duration
 	// access is the Cloudflare Access token, kept only for its own origin.
 	// A pointer, so formatting a Client prints an address, not the token.
-	access *Access
+	access   *Access
+	answered func(*Response)
 	// sleep waits between tries; tests replace it.
 	sleep func(ctx context.Context, d time.Duration) error
 }
@@ -142,7 +146,7 @@ func New(o Options) (*Client, error) {
 	}
 	c := &Client{
 		base: base, name: o.Name, token: o.Token, header: o.Header.Clone(), http: hc,
-		maxAttempts: o.MaxAttempts, maxWait: o.MaxRetryWait, edgeDelay: o.EdgeDelay, access: access, sleep: sleepCtx,
+		maxAttempts: o.MaxAttempts, maxWait: o.MaxRetryWait, edgeDelay: o.EdgeDelay, access: access, answered: o.Answered, sleep: sleepCtx,
 	}
 	if c.maxAttempts <= 0 {
 		c.maxAttempts = 4
@@ -382,6 +386,9 @@ func (c *Client) Do(ctx context.Context, req Request) (*Response, error) {
 		res.Attempts = attempt
 		res.EdgeRetryable = edgeRetryable(req, res.Status)
 		if attempt >= c.maxAttempts || !c.retryable(res) {
+			if c.answered != nil && res.OK() && !req.File {
+				c.answered(res)
+			}
 			return res, nil
 		}
 		d := retryDelay(res, attempt, c.edgeDelay)

@@ -204,7 +204,7 @@ proxy's error page on a read or a keyed write, and exits with:
 					return err
 				}
 			}
-			c, err := newClient(cred.dir, client.Options{Server: srv, CAFile: ca, Name: clientName(), Token: cred.token})
+			c, err := newClient(g, cred.dir, client.Options{Server: srv, CAFile: ca, Name: clientName(), Token: cred.token})
 			if err != nil {
 				return err
 			}
