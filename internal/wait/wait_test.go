@@ -186,6 +186,51 @@ func TestTicketWaitOnAProject(t *testing.T) {
 	})
 }
 
+// TestTicketWaitFollowsAProject: the ticket waits on a project close when
+// the project is dropped, or its outcome accepted, and open again when it is
+// restored or reopened, whatever the config names the projects' type.
+func TestTicketWaitFollowsAProject(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		for _, typ := range []string{"arc", "initiative"} {
+			w := newShaper(t, engine)
+			w.setConfig(apitest.PA, func(cfg map[string]any) { cfg["arc_type"] = typ })
+			project, key := w.ticket(w.lead, body{"type": typ}), w.ticket(w.impl, nil)
+			on := w.added(w.impl, key, body{"kind": "ticket", "target": project})
+			want := func(when, state string) {
+				t.Helper()
+				if v := w.getWait(key, on.Wait.ID); v.State != state {
+					t.Errorf("type %s, %s: the wait on it is %s, want %s", typ, when, v.State, state)
+				}
+			}
+			why := body{"reason": "Not this season"}
+			want("in Idea", "open")
+			w.move(w.lead, project, "dropped", why)
+			want("dropped", "satisfied")
+			w.move(w.lead, project, "idea", why)
+			want("restored", "open")
+			w.put(project, "checking")
+			w.move(w.lead, project, "done", nil)
+			want("accepted", "satisfied")
+			w.move(w.lead, project, "building", why)
+			want("reopened", "open")
+		}
+	})
+}
+
+// TestTicketWaitOnADocument: a document's one state is an open one, and it
+// has no moves, so a wait on it is satisfied at once and holds nothing.
+func TestTicketWaitOnADocument(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newShaper(t, engine)
+		doc := w.ticket(w.lead, nil)
+		w.put(doc, "document")
+		w.sql("UPDATE ticket SET type = 'design' WHERE state = 'document'")
+		if ack := w.added(w.impl, w.ticket(w.impl, nil), body{"kind": "ticket", "target": doc}); !ack.AlreadySatisfied {
+			t.Errorf("a wait on a document: %+v; want it satisfied at once", ack)
+		}
+	})
+}
+
 // TestReopenCycleNamesAnOpenWait (P-01; 2c's review round 2, S1): a reopen
 // whose ticket wait would close a cycle of ticket waits is refused with a
 // fix_call that cancels an open wait on the cycle's path, not the satisfied
