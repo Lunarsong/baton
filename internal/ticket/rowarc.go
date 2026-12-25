@@ -84,7 +84,7 @@ func rowArcs(ctx context.Context, q store.Queryer, sp *space, ws int64, tree *Ar
 		return out, nil
 	}
 	rows, err := q.QueryContext(ctx, "SELECT ticket_id, id FROM item WHERE workspace_id = ? AND ticket_id IN ("+placeholders(len(arcs))+
-		") AND state <> ? ORDER BY ticket_id, position, touched_seq DESC, id", append(append([]any{ws}, toAny(arcs)...), api.ItemDropped)...)
+		") AND state <> ? ORDER BY ticket_id, "+stepOrder, append(append([]any{ws}, toAny(arcs)...), api.ItemDropped)...)
 	if err != nil {
 		return nil, err
 	}
