@@ -168,7 +168,7 @@ func RunSweep(ctx context.Context, e *core.Engine, st *store.Store, clk clock.Cl
 		if err != nil {
 			return err
 		}
-		assigned, err := newAssigned(ctx, st.R, ws, cfg)
+		assigned, err := newAssigned(ctx, st.R, ws, cfg, now)
 		if err != nil {
 			return err
 		}
@@ -384,7 +384,7 @@ func sweep(c *core.Cmd) (*api.PickupSweepOut, error) {
 	}
 	// Open a record for each assigned ticket its agent has not claimed,
 	// and each decision to an agent with no deadline.
-	assigned, err := newAssigned(c.Ctx, c.Q, c.WS, cfg)
+	assigned, err := newAssigned(c.Ctx, c.Q, c.WS, cfg, c.Now)
 	if err != nil {
 		return nil, err
 	}

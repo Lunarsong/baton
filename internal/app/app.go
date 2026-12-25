@@ -111,6 +111,7 @@ func assignHooks() deps.Module {
 		ticket.UseAssigner(assign.Assigner{})
 		pickup.UseReassign(ticket.Reassign)
 		pickup.UseOwnWork(ticket.OwnWork)
+		pickup.UseQuietEnds(ticket.QuietEnds)
 	}}
 }
 

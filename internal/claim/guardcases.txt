@@ -154,3 +154,18 @@ fail sqlite handoff_unmoved_untaken ./internal/claim TestHandedOffWaits
 fail postgres handoff_unmoved_untaken ./internal/claim TestHandedOffWaits
 fail sqlite release_unassigns ./internal/claim TestReleaseUnassigns
 fail postgres release_unassigns ./internal/claim TestReleaseUnassigns
+
+# A ticket whose claim ran out waits quiet for the workspace's hours, then
+# goes back to ready; a sign of its agent starts them again (BAT-D121).
+fail sqlite lapse_waits_hours ./internal/claim TestQuietWaits
+fail postgres lapse_waits_hours ./internal/claim TestQuietWaits
+fail sqlite lapse_returns ./internal/claim TestQuietWaits
+fail postgres lapse_returns ./internal/claim TestQuietWaits
+fail sqlite quiet_signs ./internal/claim TestQuietWaits
+fail postgres quiet_signs ./internal/claim TestQuietWaits
+fail sqlite claim_flag_quiet ./internal/claim TestQuietWaits
+fail postgres claim_flag_quiet ./internal/claim TestQuietWaits
+fail sqlite quiet_hours ./internal/claim TestQuietWaits
+fail postgres quiet_hours ./internal/claim TestQuietWaits
+fail sqlite lapse_frees ./internal/claim TestQuietTakenBack
+fail postgres lapse_frees ./internal/claim TestQuietTakenBack

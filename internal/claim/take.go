@@ -87,7 +87,9 @@ func takeHandler() core.Write[api.ClaimTakeIn, takeTarget, api.ClaimOut] {
 				}
 			}
 			if t.mine == nil && t.held == nil {
-				t.run, err = runOf(c, ref.ID, t.cfg.TimingSet())
+				if t.run, err = runOf(c, ref.ID, t.cfg.TimingSet()); err == nil {
+					t.run, err = afterLapse(c, t.cfg, ref, t.run)
+				}
 			}
 			return t, err
 		},
@@ -241,6 +243,9 @@ const (
 	EventRenewed = "claim.renewed"
 	EventExpired = "claim.expired"
 	EventRevoked = "claim.revoked"
+	// EventReturned is a quiet ticket's move back to ready, its lapsed
+	// claim's hours over (BAT-D121).
+	EventReturned = "claim.returned"
 )
 
 // takenPayload is claim.taken's payload.
@@ -265,6 +270,10 @@ type endedPayload struct {
 	Handoff    bool   `json:"handoff_exists"`
 	// MovedTo is the ready state a lapse moved the ticket back to.
 	MovedTo string `json:"moved_to,omitempty"`
+	// ReturnsTo and ReturnsAt say, of a lapse whose ticket waits quiet,
+	// the ready state it goes back to and when, with no sign meanwhile.
+	ReturnsTo string `json:"returns_to,omitempty"`
+	ReturnsAt int64  `json:"returns_at,omitempty"`
 }
 
 // newClaim is the caller's new claim on ticketID. A person's claim, taken

@@ -153,13 +153,15 @@ type ClaimBreakBody struct {
 // which re-judges the claim under the lock. It has no route.
 type ClaimReapIn struct {
 	Key   string `path:"key" lint:"identifier" pattern:"^[A-Z][A-Z0-9]{1,9}-[1-9][0-9]{0,17}$" doc:"The ticket key" example:"PA-7"`
-	Claim string `json:"claim" lint:"identifier" pattern:"^c_[0-9A-HJKMNP-TV-Z]{26}$" doc:"The claim found dead"`
+	Claim string `json:"claim" lint:"identifier" pattern:"^c_[0-9A-HJKMNP-TV-Z]{26}$" doc:"The claim found dead, or one that lapsed on a ticket whose quiet hours are over"`
 }
 
 // ClaimReapOut says how the claim ended: expired or revoked, or nothing
-// when it was renewed or another command ended it first.
+// when it was renewed or another command ended it first; and the ready
+// state its ticket went back to, with it or once its quiet hours were over.
 type ClaimReapOut struct {
-	Ended string `json:"ended,omitempty" enum:"expired,revoked"`
+	Ended   string `json:"ended,omitempty" enum:"expired,revoked"`
+	MovedTo string `json:"moved_to,omitempty"`
 }
 
 // review.submit

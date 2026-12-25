@@ -1,0 +1,181 @@
+package claim_test
+
+import (
+	"context"
+	"net/http"
+	"testing"
+	"time"
+
+	"baton/internal/api"
+	"baton/internal/apitest"
+	"baton/internal/store"
+	"baton/internal/testenv"
+	"baton/internal/workflow"
+)
+
+// quietCard is the board's card of ticket key, with the state of its
+// column.
+func quietCard(t *testing.T, w *apitest.World, key string) (state string, card api.Card) {
+	t.Helper()
+	var out api.BoardGetOut
+	w.Lead().Call("board.get", apitest.P{"ws": apitest.PA}, nil).WantStatus(t, http.StatusOK).JSON(t, &out)
+	for _, col := range out.Columns {
+		for _, k := range col.Cards {
+			if k.Key == key {
+				return col.State, k
+			}
+		}
+	}
+	t.Fatalf("no card %s", key)
+	return "", api.Card{}
+}
+
+func setQuietHours(t *testing.T, w *apitest.World, hours int) {
+	t.Helper()
+	lead := w.Lead()
+	var got api.ConfigGetOut
+	lead.Call("config.get", apitest.P{"ws": apitest.PA}, nil).WantStatus(t, http.StatusOK).JSON(t, &got)
+	got.Config.Timings = &workflow.Timings{QuietHours: &hours}
+	lead.Call("config.change", apitest.P{"ws": apitest.PA}, body{"expected_version": got.ConfigVersion, "config": got.Config}).WantSuccess(t)
+}
+
+// TestQuietWaits (BAT-D121, BAT-239): a ticket whose claim ran out stays in
+// its state, held by nobody and flagged quiet since the claim's end, for
+// the workspace's hours, 4 unless its config says otherwise; then the
+// reaper moves it back to ready, once. The agent's write on it starts the
+// hours again and its read does not; another agent may take it meanwhile;
+// with 0 hours it goes back with the claim's end. Guards lapse_waits_hours,
+// lapse_returns, quiet_signs and claim_flag_quiet.
+func TestQuietWaits(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := apitest.New(t, engine)
+		a, b, lead := w.Agent("impl-1", "host-1", "implementer"), w.Agent("impl-2", "host-2", "implementer"), w.Lead()
+		start := func(n int) string {
+			t.Helper()
+			key := newTicket(t, w, n)
+			move(t, lead, key, 1, "ready")
+			take(a, key, body{"move_to": "in-progress", "expected_version": 2}).WantSuccess(t)
+			return key
+		}
+		is := func(what, key, state string, flags ...string) api.Card {
+			t.Helper()
+			got, card := quietCard(t, w, key)
+			if got != state || len(card.ClaimFlags) != len(flags) || len(flags) > 0 && card.ClaimFlags[0] != flags[0] {
+				t.Fatalf("%s: %s is in %s flagged %v, want %s flagged %v", what, key, got, card.ClaimFlags, state, flags)
+			}
+			return card
+		}
+		tick := func(d time.Duration) { w.Clock.Advance(d); w.RunJob(t, "claim.reap") }
+
+		left, wrote, other := start(1), start(2), start(3)
+		end := w.Clock.NowMs() + 15*60_000
+		tick(20 * time.Minute)
+		card := is("after the claim ran out", left, "in-progress", "quiet")
+		if card.QuietSince != end || card.QuietUntil != end+4*3600_000 {
+			t.Errorf("quiet since %d until %d, want %d and 4 hours on", card.QuietSince, card.QuietUntil, end)
+		}
+		take(b, other, nil).WantSuccess(t)
+		tick(3 * time.Hour)
+		a.Call("ticket.get", apitest.P{"key": left}, nil).WantSuccess(t)
+		a.Call("entry.append", apitest.P{"key": wrote}, body{"idempotency_key": "sign", "type": "note", "body": "Still measuring."}).WantSuccess(t)
+		signed := w.Clock.NowMs()
+		tick(54 * time.Minute)
+		is("a minute before its hours are over", left, "in-progress", "quiet")
+		tick(2 * time.Minute)
+		is("once its hours are over", left, "ready")
+		if c := is("after the agent wrote on it", wrote, "in-progress", "quiet"); c.QuietSince != signed {
+			t.Errorf("quiet since %d, want the agent's note at %d", c.QuietSince, signed)
+		}
+		if got, _ := quietCard(t, w, other); got != "in-progress" {
+			t.Errorf("the ticket impl-2 took is in %s, want in-progress", got)
+		}
+		tick(3 * time.Hour)
+		is("4 hours after the note", wrote, "in-progress", "quiet")
+		tick(5 * time.Minute)
+		is("past them", wrote, "ready")
+
+		setQuietHours(t, w, 0)
+		now := start(4)
+		tick(16 * time.Minute)
+		is("with no wait", now, "ready")
+		setQuietHours(t, w, 168)
+		week := start(5)
+		tick(16 * time.Minute)
+		tick(167 * time.Hour)
+		if got, c := quietCard(t, w, week); got != "in-progress" || c.QuietUntil == 0 {
+			t.Errorf("within a week's wait: %s, %v", got, c.ClaimFlags)
+		}
+		tick(time.Hour)
+		if got, _ := quietCard(t, w, week); got != "ready" {
+			t.Errorf("after a week's wait: %s, want ready", got)
+		}
+	})
+}
+
+// TestQuietTakenBack (BAT-D121): an agent whose renewals stopped at the
+// idle limit takes the ticket back while it waits quiet, though the limit
+// refuses a claim on any other (TestIdleRules). Guard lapse_frees.
+func TestQuietTakenBack(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := apitest.New(t, engine)
+		a, lead := w.Agent("impl-1", "host-1", "implementer"), w.Lead()
+		key := newTicket(t, w, 1)
+		move(t, lead, key, 1, "ready")
+		take(a, key, body{"move_to": "in-progress", "expected_version": 2}).WantSuccess(t)
+		for m := 0; m < 125; m += 5 {
+			w.Clock.Advance(5 * time.Minute)
+			renew(t, a, body{"tickets": []string{key}})
+		}
+		w.Clock.Advance(15 * time.Minute)
+		take(a, key, nil).WantSuccess(t)
+		if out := renew(t, a, body{"tickets": []string{key}}); len(out.Renewed) != 1 {
+			t.Errorf("the claim taken back does not renew: %+v", out)
+		}
+	})
+}
+
+// TestQuietTakeRacesReturn: the reaper's move back and an agent's claim at
+// one moment, the ticket's hours over, end in one of two ways, whichever
+// takes the lock first: the ticket is held by the agent, and it never
+// moves under a claim taken before it.
+func TestQuietTakeRacesReturn(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := apitest.New(t, engine)
+		a, b, lead := w.Agent("impl-1", "host-1", "implementer"), w.Agent("impl-2", "host-2", "implementer"), w.Lead()
+		var keys []string
+		for n := 1; n <= 6; n++ {
+			key := newTicket(t, w, n)
+			move(t, lead, key, 1, "ready")
+			take(a, key, body{"move_to": "in-progress", "expected_version": 2}).WantSuccess(t)
+			keys = append(keys, key)
+		}
+		w.Clock.Advance(16 * time.Minute)
+		w.RunJob(t, "claim.reap")
+		w.Clock.Advance(4 * time.Hour)
+		done := make(chan int, len(keys))
+		for _, key := range keys {
+			go func() { done <- take(b, key, nil).Status }()
+		}
+		w.RunJob(t, "claim.reap")
+		for range keys {
+			if s := <-done; s >= 400 {
+				t.Errorf("a claim beside the reaper: %d", s)
+			}
+		}
+		w.RunJob(t, "claim.reap")
+		for _, key := range keys {
+			if _, card := quietCard(t, w, key); card.Holder == nil || card.Holder.Actor != "impl-2" {
+				t.Errorf("%s is not held by impl-2: %+v", key, card)
+			}
+		}
+		var late int
+		if err := w.Store().R.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM event r JOIN event k ON k.workspace_id = r.workspace_id
+			AND k.ticket_ids = r.ticket_ids AND k.type = 'claim.taken' AND k.seq < r.seq JOIN claim c ON c.id = k.object_id AND c.actor_id =
+			(SELECT id FROM actor WHERE handle = 'impl-2') WHERE r.type = 'claim.returned'`).Scan(&late); err != nil {
+			t.Fatal(err)
+		}
+		if late != 0 {
+			t.Errorf("%d tickets went back to ready under impl-2's claim", late)
+		}
+	})
+}

@@ -2,9 +2,11 @@ package claim
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 
 	"baton/internal/api"
@@ -13,6 +15,7 @@ import (
 	"baton/internal/guard"
 	"baton/internal/store"
 	"baton/internal/ticket"
+	"baton/internal/workflow"
 )
 
 var (
@@ -73,8 +76,58 @@ func dueClaims(ctx context.Context, q store.Queryer, now int64) ([]due, error) {
 	return out, rs.Err()
 }
 
+// overdue reads the lapsed claims whose tickets' quiet hours are over at
+// now, in every workspace: one statement, and one for each workspace with
+// such a ticket, its config. One whose move back came to nothing is left
+// for returnRetry.
+func overdue(ctx context.Context, q store.Queryer, now int64) ([]due, error) {
+	if guardLapseReturns.Off() {
+		return nil, nil
+	}
+	lapsed, err := ticket.Lapsed(ctx, q, now)
+	if err != nil {
+		return nil, err
+	}
+	type space struct {
+		key string
+		cfg workflow.Config
+	}
+	spaces := map[int64]*space{}
+	var out []due
+	for _, x := range lapsed {
+		if at, ok := returnTried.Load(x.Claim); ok && now < at.(int64)+returnRetry.Milliseconds() {
+			continue
+		}
+		s := spaces[x.WS]
+		if s == nil {
+			s = &space{}
+			var raw string
+			if err := q.QueryRowContext(ctx, `SELECT key, config FROM workspace WHERE id = ?`, x.WS).Scan(&s.key, &raw); err != nil {
+				return nil, err
+			}
+			if err := json.Unmarshal([]byte(raw), &s.cfg); err != nil {
+				return nil, fmt.Errorf("workspace %s: config: %w", s.key, err)
+			}
+			spaces[x.WS] = s
+		}
+		if st, ok := s.cfg.ForType(x.Type).StateByName(x.State); !ok || st.Category != workflow.CategoryActive || now < x.Due(&s.cfg) {
+			continue
+		}
+		out = append(out, due{key: fmt.Sprintf("%s-%d", s.key, x.Number), claim: x.Claim})
+	}
+	return out, nil
+}
+
+// returnRetry is how long the reaper leaves a ticket whose move back came
+// to nothing (no edge back, or its rules refuse it) before it tries again;
+// returnTried is when it last did, by claim, in this process alone.
+const returnRetry = time.Hour
+
+var returnTried sync.Map
+
 // Reap runs one tick of the reaper: one claim.reap per dead active claim,
-// each re-judged under its workspace's lock.
+// then one per lapsed claim whose ticket's quiet hours are over, each
+// re-judged under its workspace's lock.
 func Reap(ctx context.Context, e *core.Engine, st *store.Store, now int64) error {
 	list, err := dueClaims(ctx, st.R, now)
 	if err != nil {
@@ -84,6 +137,24 @@ func Reap(ctx context.Context, e *core.Engine, st *store.Store, now int64) error
 	for _, d := range list {
 		if _, err := e.ExecuteAs(ctx, "claim.reap", core.System(""), &api.ClaimReapIn{Key: d.key, Claim: d.claim}); err != nil {
 			errs = append(errs, fmt.Errorf("reaping %s's claim %s: %w", d.key, d.claim, err))
+		}
+	}
+	over, err := overdue(ctx, st.R, now)
+	if err != nil {
+		return errors.Join(append(errs, err)...)
+	}
+	for _, d := range over {
+		rep, err := e.ExecuteAs(ctx, "claim.reap", core.System(""), &api.ClaimReapIn{Key: d.key, Claim: d.claim})
+		if err != nil {
+			errs = append(errs, fmt.Errorf("moving %s back after claim %s: %w", d.key, d.claim, err))
+		}
+		moved := false
+		if err == nil {
+			o, ok := rep.Value.(*api.ClaimReapOut)
+			moved = ok && o.MovedTo != ""
+		}
+		if !moved {
+			returnTried.Store(d.claim, now)
 		}
 	}
 	return errors.Join(errs...)
@@ -97,7 +168,10 @@ type reapTarget struct {
 }
 
 // reapHandler is claim.reap: a claim still dead under the lock is ended
-// once; one renewed since, or ended by another command, is left alone.
+// once; one renewed since, or ended by another command, is left alone. A
+// lapse's ticket goes back to ready with it when the workspace's quiet
+// hours are 0; else a later claim.reap of the same claim, once they are
+// over, moves it (returnQuiet).
 func reapHandler() core.Write[api.ClaimReapIn, reapTarget, api.ClaimReapOut] {
 	return core.Write[api.ClaimReapIn, reapTarget, api.ClaimReapOut]{
 		Load: func(c *core.Cmd, in *api.ClaimReapIn) (*reapTarget, error) {
@@ -121,16 +195,30 @@ func reapHandler() core.Write[api.ClaimReapIn, reapTarget, api.ClaimReapOut] {
 			if t.r == nil || t.r.live(c.Now) {
 				return out, nil
 			}
+			cfg, err := config(c, c.WS)
+			if err != nil {
+				return nil, err
+			}
+			if t.r.State == StateExpired {
+				out.MovedTo, err = returnQuiet(c, cfg, t.ref, t.r)
+				return out, err
+			}
 			// A lapse, not a session's end, is a release: the ticket goes
-			// back to ready before the claim's end names where it went.
-			to := ""
-			if state, _ := deathOf(t.r, c.Now); state == StateExpired && t.r.State == StateActive {
-				var err error
-				if to, err = lapseBack(c, t.ref, t.r); err != nil {
+			// back to ready before the claim's end names where it went, or
+			// waits quiet, and the end names where it goes and when.
+			var l lapse
+			if state, at := deathOf(t.r, c.Now); state == StateExpired && t.r.State == StateActive {
+				if cfg.QuietMs() == 0 || guardLapseWaitsHours.Off() {
+					l.movedTo, err = lapseBack(c, cfg, t.ref, t.r, "")
+				} else if l.returnsTo, err = lapseTo(c, cfg, t.ref, t.r); l.returnsTo != "" {
+					l.returnsAt = at + cfg.QuietMs()
+				}
+				if err != nil {
 					return nil, err
 				}
 			}
-			ended, err := endDeadTo(c, c.WS, t.ref.Key, t.r, "", to)
+			out.MovedTo = l.movedTo
+			ended, err := endDeadTo(c, c.WS, t.ref.Key, t.r, "", l)
 			out.Ended = ended
 			return out, err
 		},
@@ -162,13 +250,21 @@ func endDead(c *core.Cmd, ref *ticket.Ref, r *row) error {
 // on the claim still active, so only the command that changed the row
 // records the end (I7). It says which state it ended the claim in, or "".
 func endDeadIn(c *core.Cmd, ws int64, key string, r *row, why string) (string, error) {
-	return endDeadTo(c, ws, key, r, why, "")
+	return endDeadTo(c, ws, key, r, why, lapse{})
 }
 
-// endDeadTo is endDeadIn for the reaper, which names in movedTo the ready
-// state a lapse moved the ticket back to. A lapse is addressed to the
-// claim's actor, who holds it no longer, so its listener hears of it.
-func endDeadTo(c *core.Cmd, ws int64, key string, r *row, why, movedTo string) (string, error) {
+// lapse is where a lapsed claim's ticket went: the ready state it moved
+// back to with the claim's end, or the one it goes back to, and when,
+// after its quiet hours.
+type lapse struct {
+	movedTo, returnsTo string
+	returnsAt          int64
+}
+
+// endDeadTo is endDeadIn for the reaper, which names in l where a lapse's
+// ticket went. An end is addressed to the claim's agent, who holds it no
+// longer, so its listener hears of it.
+func endDeadTo(c *core.Cmd, ws int64, key string, r *row, why string, l lapse) (string, error) {
 	state, at := deathOf(r, c.Now)
 	reason, typ := "lease", EventExpired
 	if state == StateRevoked {
@@ -195,12 +291,12 @@ func endDeadTo(c *core.Cmd, ws int64, key string, r *row, why, movedTo string) (
 		return "", err
 	}
 	var audience []string
-	if typ == EventExpired && !r.Human {
+	if !r.Human {
 		audience = []string{core.AudienceActor + r.ActorID}
 	}
 	_, err = c.Emit(core.EventIn{Stream: ws, Type: typ, ObjectType: ObjectType, ObjectID: r.ID, VersionAfter: r.Version + 1,
 		TicketIDs: []string{r.TicketID}, Payload: endedPayload{Claim: r.ID, Ticket: key, Session: r.SessionID, Actor: r.ActorID,
-			DetectedBy: c.Actor.ID, ProgressAt: r.ProgressAt.Int64, Handoff: handoff, MovedTo: movedTo}, Audience: audience})
+			DetectedBy: c.Actor.ID, ProgressAt: r.ProgressAt.Int64, Handoff: handoff, MovedTo: l.movedTo, ReturnsTo: l.returnsTo, ReturnsAt: l.returnsAt}, Audience: audience})
 	return state, err
 }
 

@@ -231,7 +231,7 @@ type TicketListIn struct {
 	// ClaimedBy, Flag and ChangedSince are slice 3's (slice 3 plan,
 	// section 2; ruling 11).
 	ClaimedBy    string `query:"claimed_by" maxLength:"40" pattern:"^[a-z0-9][a-z0-9._-]{0,39}$" doc:"Only tickets claimed by this handle; me for the caller"`
-	Flag         string `query:"flag" enum:"stale,unheld,stranded,idle,parked" doc:"Only tickets with this flag"`
+	Flag         string `query:"flag" enum:"stale,unheld,quiet,stranded,idle,parked" doc:"Only tickets with this flag"`
 	ChangedSince string `query:"changed_since" format:"date-time" maxLength:"64" doc:"Only tickets changed at or after this RFC 3339 time, resolved under server time to a sequence number; a future time is refused" example:"2026-11-02T09:00:00Z"`
 	// Arc is the arcs step's (arcs plan, section 2); none is for tidying a
 	// board (BAT-186).
@@ -516,9 +516,11 @@ type Card struct {
 	// and stale badges; SelfReviewed marks a confirm past review_by_other
 	// (ruling 5). Typed to the contract's measured shape (R200, CM3-G9).
 	Holder       *CardHolder `json:"holder,omitempty" doc:"Who holds it, and its lease"`
-	ClaimFlags   []string    `json:"claim_flags,omitempty" doc:"stale, unheld, stranded, idle or parked; handed_off beside unheld: handed off and waiting to be picked up, until someone takes it; after a day it is Not moved · handed off too" example:"[\"stale\"]"`
+	ClaimFlags   []string    `json:"claim_flags,omitempty" doc:"stale, unheld, quiet, stranded, idle or parked; quiet: its claim ran out or ended with its session, and it waits for a sign of its agent (quiet_since, quiet_until); handed_off beside unheld: handed off and waiting to be picked up, until someone takes it; after a day it is Not moved · handed off too" example:"[\"stale\"]"`
 	IdleSince    int64       `json:"idle_since,omitempty" doc:"When its holder went idle"`
 	StaleSince   int64       `json:"stale_since,omitempty" doc:"When it went stale"`
+	QuietSince   int64       `json:"quiet_since,omitempty" doc:"With the quiet flag: since when there is no sign of its agent, whose claim ran out or ended with its session"`
+	QuietUntil   int64       `json:"quiet_until,omitempty" doc:"With the quiet flag, when its claim ran out: when it goes back to the ready state, the workspace's timings.quiet_hours after quiet_since"`
 	SelfReviewed bool        `json:"self_reviewed,omitempty" doc:"Confirmed past review_by_other by a person"`
 	// DuplicateOf is a merged ticket's: the ticket it went into.
 	DuplicateOf string `json:"duplicate_of,omitempty" doc:"For a ticket in the duplicate state: the ticket it was merged into" example:"PA-42"`

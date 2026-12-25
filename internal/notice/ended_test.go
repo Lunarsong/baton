@@ -24,7 +24,7 @@ func TestNoticeClaimExpired(t *testing.T) {
 
 		w.Clock.Advance(61 * time.Second)
 		w.RunJob(t, claim.JobReap)
-		w.want("after the reaper", 200, []string{k + ": your claim lapsed at " + w.at("claim.expired") + " with no renewal, and it is back in ready: claim it again if you are still on it, or leave it."})
+		w.want("after the reaper", 200, []string{k + ": your claim lapsed at " + w.at("claim.expired") + " with no renewal: claim it again if you are still on it, or leave it."})
 		w.want("read again", 200, nil)
 	})
 }

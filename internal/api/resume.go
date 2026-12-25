@@ -151,6 +151,9 @@ const (
 	// waiting to be picked up until someone takes it; after a day it is
 	// Not moved · handed off too (R384, R389).
 	FlagHandedOff = "handed_off"
+	// FlagQuiet is an active ticket's whose claim ran out, or ended with
+	// its session, while it waits for a sign of its agent (BAT-D121).
+	FlagQuiet = "quiet"
 )
 
 // Behind is R106's flag, shown as "Not moved": the ticket was worked on,

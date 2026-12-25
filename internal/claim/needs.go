@@ -22,13 +22,11 @@ import (
 //     the person, at its claim.taken_over event; by the taker, with the
 //     takeover's reason and the agent's last progress before it.
 //   - claim_stranded: an agent's session ended holding a ticket (its claim
-//     revoked), at its claim.revoked event, or its claim lapsed, its lease
-//     run out without renewal, at its claim.expired event (R230), while no
+//     revoked) and the ticket's quiet hours are over, from then, while no
 //     hand-off has been written on the ticket since the claim began,
 //     nobody has claimed it since, and it is in an active state. A claim
-//     stopped at 8 hours (no_change) that then lapses makes none: its
-//     claim_stopped row says its claim ended. One stopped at the idle
-//     limit (no_progress) has no row of its own, so its lapse makes one.
+//     that lapsed makes none: its ticket goes back to ready, and its agent
+//     is told (BAT-247, BAT-D121).
 //   - claim_stopped: an agent's claim stopped at the 8-hour limit
 //     (no_change), at the stop.
 //   - stale: an active ticket assigned to an agent, that nobody holds,
@@ -111,8 +109,9 @@ func (s *checkSpace) forced() ([]api.CheckRow, error) {
 }
 
 // stranded lists the claims whose session ended while they were held, on
-// tickets still active that nobody holds and that wait on no person: a
-// claim that lapsed is a release instead, told to its agent (BAT-247).
+// tickets still active that nobody holds and that wait on no person, once
+// the ticket's quiet hours are over (BAT-238): a claim that lapsed is a
+// release instead, told to its agent (BAT-247).
 func (s *checkSpace) stranded() ([]api.CheckRow, error) {
 	ended, args := `e.type = ?`, []any{s.ws, EventRevoked}
 	if !guardLapseWaits.Off() {
@@ -122,7 +121,7 @@ func (s *checkSpace) stranded() ([]api.CheckRow, error) {
 	}
 	// +e.seq keeps SQLite, which has no statistics, on event_type: ORDER BY e.seq would walk the
 	// workspace's every event by seq.
-	rows, err := s.q.QueryContext(s.ctx, `SELECT e.seq, e.at, e.type, t.number, t.state, a.handle, COALESCE(r.end_reason, '')
+	rows, err := s.q.QueryContext(s.ctx, `SELECT e.seq, e.at, t.id, t.number, t.state, a.handle, COALESCE(r.end_reason, '')
 		FROM event e
 		JOIN claim r ON r.workspace_id = e.workspace_id AND r.id = e.object_id
 		JOIN connection cn ON cn.id = r.connection_id
@@ -139,10 +138,11 @@ func (s *checkSpace) stranded() ([]api.CheckRow, error) {
 	}
 	defer rows.Close()
 	var out []api.CheckRow
+	var tickets []string // each row's
 	for rows.Next() {
 		var seq, at, number int64
-		var typ, state, agent, reason string
-		if err := rows.Scan(&seq, &at, &typ, &number, &state, &agent, &reason); err != nil {
+		var id, state, agent, reason string
+		if err := rows.Scan(&seq, &at, &id, &number, &state, &agent, &reason); err != nil {
 			return nil, err
 		}
 		if !s.active(state) {
@@ -152,9 +152,32 @@ func (s *checkSpace) stranded() ([]api.CheckRow, error) {
 		what := fmt.Sprintf("%s ended its session still holding %s, and nobody is working on it", agent, tk)
 		out = append(out, api.CheckRow{ID: fmt.Sprintf("e%d.%d", s.ws, seq), At: at, Source: api.CheckClaimStranded, Workspace: s.key,
 			Ticket: tk, Actor: agent, State: state, Code: reason, What: what, Read: "ticket.get"})
+		tickets = append(tickets, id)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil || guardStrandedWaits.Off() {
+		return out, err
+	}
+	rows.Close()
+	quiet, err := ticket.QuietOf(s.ctx, s.q, s.ws, tickets, s.now)
+	if err != nil {
+		return nil, err
+	}
+	// A row comes when its ticket's quiet hours end, dated then, so a Check
+	// acknowledged meanwhile does not pass it.
+	kept := out[:0]
+	for i, r := range out {
+		if q := quiet[tickets[i]]; q != nil {
+			r.At = max(r.At, q.Due(s.cfg))
+		}
+		if r.At <= s.now {
+			kept = append(kept, r)
+		}
+	}
+	return kept, nil
 }
+
+var guardStrandedWaits = guard.Declare("stranded_waits",
+	"a person's Check row says an agent left its ticket stranded as soon as its session ends, while the ticket is only quiet (BAT-238)")
 
 func (s *checkSpace) stopped() ([]api.CheckRow, error) {
 	rows, err := s.q.QueryContext(s.ctx, `SELECT c.id, c.idle_stopped_at, t.number, a.handle FROM claim c
