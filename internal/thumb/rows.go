@@ -7,12 +7,11 @@ import (
 	"errors"
 	"fmt"
 	"image"
-	"image/draw"
 	"io"
 )
 
-// A PNG too big to decode whole within MaxDecodeBytes (a tall
-// screenshot, R473) is read row by row as it streams: each row is
+// A PNG too big to decode whole within MaxPixels and MaxDecodeBytes (a
+// tall screenshot, R473) is read row by row as it streams: each row is
 // unfiltered against the one before it and added into a box of factor ×
 // factor pixels, so no more than two rows and the reduced picture are
 // ever held. The reduced picture is then scaled as any other.
@@ -25,47 +24,6 @@ const reducedLong = 2 * Large
 // largest that keeps its long side at least reducedLong, and at least 1.
 func reduceFactor(w, h int) int {
 	return max(1, max(w, h)/reducedLong)
-}
-
-// reduce reduces a decoded picture by its reduceFactor, each box of
-// pixels to its mean, premultiplied. It holds a band of factor rows at a
-// time: scaling a picture of 48 megapixels from its full size would hold
-// 155 MB beside it, and takes longer.
-func reduce(img image.Image) image.Image {
-	b := img.Bounds()
-	f := reduceFactor(b.Dx(), b.Dy())
-	if f < 2 {
-		return img
-	}
-	w, h := (b.Dx()+f-1)/f, (b.Dy()+f-1)/f
-	out := image.NewRGBA(image.Rect(0, 0, w, h))
-	band := image.NewRGBA(image.Rect(0, 0, b.Dx(), f))
-	sums := make([]uint32, 4*w)
-	for y := 0; y < h; y++ {
-		rows := min(f, b.Dy()-y*f)
-		draw.Draw(band, image.Rect(0, 0, b.Dx(), rows), img, image.Pt(b.Min.X, b.Min.Y+y*f), draw.Src)
-		clear(sums)
-		for r := 0; r < rows; r++ {
-			row := band.Pix[r*band.Stride : r*band.Stride+4*b.Dx()]
-			for x := 0; x < w; x++ {
-				s := sums[4*x : 4*x+4]
-				for px := row[4*x*f : min(4*(x+1)*f, len(row))]; len(px) >= 4; px = px[4:] {
-					s[0] += uint32(px[0])
-					s[1] += uint32(px[1])
-					s[2] += uint32(px[2])
-					s[3] += uint32(px[3])
-				}
-			}
-		}
-		to := out.Pix[y*out.Stride:]
-		for x := 0; x < w; x++ {
-			n := uint32(rows * min(f, b.Dx()-x*f))
-			for c := 0; c < 4; c++ {
-				to[4*x+c] = uint8((sums[4*x+c] + n/2) / n)
-			}
-		}
-	}
-	return out
 }
 
 // pngHeader is what IHDR says of a PNG.
@@ -110,7 +68,7 @@ func reducePNG(r io.Reader, factor int) (image.Image, error) {
 			if hd.interlaced {
 				return nil, errors.New("an interlaced PNG is read only whole")
 			}
-			if hd.w <= 0 || hd.h <= 0 || int64(hd.w)*int64(hd.h) > MaxPixels {
+			if hd.w <= 0 || hd.h <= 0 || int64(hd.w)*int64(hd.h) > MaxStreamPixels {
 				return nil, fmt.Errorf("a PNG of %d × %d", hd.w, hd.h)
 			}
 			seen = true

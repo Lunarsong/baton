@@ -521,7 +521,7 @@ func (p *Prepared) Insert(c *core.Cmd) (*api.Attachment, error) {
 	thumbState := api.AttachmentReady
 	if f.Kind == decode.KindImage {
 		thumbState = api.AttachmentPending
-		if !thumb.Previewable(f.FirstWidth, f.FirstHeight) {
+		if !thumb.Previewable(f.MediaType, f.FirstWidth, f.FirstHeight) {
 			thumbState = api.AttachmentNoPreview
 		}
 	}
