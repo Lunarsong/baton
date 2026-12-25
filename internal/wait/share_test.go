@@ -132,6 +132,9 @@ func TestApprovalShare(t *testing.T) {
 		t2 := w.ticket(w.impl, nil)
 		w.walk(t2, "awaiting-approval")
 		p := share(w.lead, t2, "approve", "pat").WantProblem(t, http.StatusUnprocessableEntity, problem.CodeNoEligibleAnswerer)
+		if !strings.Contains(p.Detail, "A move out of Awaiting approval is ") {
+			t.Errorf("a share with one who may not approve: %q; want the state named by its label", p.Detail)
+		}
 		if p.WhoCan == nil || strings.Join(p.WhoCan.Roles, ",") != "owner" {
 			t.Errorf("who may approve: %+v", p.WhoCan)
 		}
