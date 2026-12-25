@@ -325,6 +325,20 @@ describe('Feed out of sight (BAT-279)', () => {
     s.f.stop()
   })
 
+  it('asleep before its time out of sight ran out, it reads at once when looked at again rather than trust the read it held', async () => {
+    const s = heldServer()
+    void s.f.run()
+    await s.clock.pass(0)
+    s.sight.hide()
+    s.clock.asleep(60 * 60_000)
+    s.sight.show()
+    await s.clock.pass(0)
+    expect(s.reads).toEqual(['now 10', 'held 10', 'now 10', 'held 10'])
+    expect(s.open()).toBe(1)
+    expect([...new Set(s.states())]).toEqual(['connecting', 'live'])
+    s.f.stop()
+  })
+
   it('looked at again while it waits after a failure, it reads at once', async () => {
     const s = heldServer()
     s.refuse.now = new Error('connection reset')

@@ -23,6 +23,7 @@ import { guard } from './guard'
 const rest = guard('ui_unseen_rest', 'a page nobody can see keeps its held read, so four hidden tabs leave the one looked at without updates')
 const quietRest = guard('ui_unseen_quiet', 'a page that gave its held read up counts it as failed, so it says "reconnecting" and backs off when it is looked at again')
 const wakes = guard('ui_unseen_wake', 'a page looked at again waits out its pause before it reads')
+const slept = guard('ui_unseen_slept', 'a tab whose computer slept, or that was frozen, before its time out of sight ran out trusts the held read it had, which may be dead')
 const asks = guard('ui_limit_asks', 'a page refused a held read for the limit says "reconnecting" for as long as the others are open')
 const lateSays = guard('ui_late_read_says', 'a page looked at again whose read hangs says "live" over what it showed before it was left')
 const triesAgain = guard('ui_limit_tries', 'a page once refused a held read never tries for one again')
@@ -112,8 +113,11 @@ export class HeldReads {
     if (rest.off() || signal.aborted) return
     this.unseen = this.sight.hidden()
     let leaving: AbortController | undefined
+    let since = 0
     const seen = () => {
       if (!this.sight.hidden()) {
+        // No timer runs while the computer sleeps or the tab is frozen: the clock says how long it was.
+        if (leaving && this.now() - since >= UNSEEN_MS && !slept.off()) this.giveUp?.()
         leaving?.abort()
         leaving = undefined
         this.unseen = false
@@ -122,6 +126,7 @@ export class HeldReads {
       }
       if (this.unseen || leaving) return
       const l = (leaving = new AbortController())
+      since = this.now()
       void this.sleep(UNSEEN_MS, l.signal).then(() => {
         if (l.signal.aborted) return
         leaving = undefined

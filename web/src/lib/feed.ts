@@ -175,6 +175,8 @@ export class Feed {
         }
       } catch (e) {
         if (signal.aborted) return
+        // Looked at again already: it reads at once, as after a rest.
+        if (e instanceof Rested && !this.held.resting) heard = caughtUp = false
         // Given up out of sight, or refused for the limit: neither is a failure.
         if (e instanceof Rested || (wait && this.held.refused(e))) continue
         if (this.o.fatal?.(e)) {

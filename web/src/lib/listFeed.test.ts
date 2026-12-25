@@ -246,6 +246,19 @@ describe('ListFeed out of sight (BAT-279)', () => {
     s.f.stop()
   })
 
+  it('asleep before its time out of sight ran out, it reads at once when looked at again and opens a new stream', async () => {
+    const s = openServer()
+    void s.f.run()
+    await s.clock.pass(0)
+    s.sight.hide()
+    s.clock.asleep(60 * 60_000)
+    s.sight.show()
+    await s.clock.pass(0)
+    expect(s.calls).toEqual(['now PA:10', 'open PA:10', 'now PA:10', 'resume PA:10'])
+    expect(s.states()).toEqual(['connecting', 'live'])
+    s.f.stop()
+  })
+
   it('what a long absence left to read comes by the stream, not a request a page', async () => {
     const s = openServer()
     void s.f.run()

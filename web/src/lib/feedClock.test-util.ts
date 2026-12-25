@@ -24,6 +24,12 @@ export class FeedClock {
       signal.addEventListener('abort', s.end, { once: true })
     })
 
+  /** The computer asleep, or the tab frozen, for ms: the time moves on and no sleep does. */
+  asleep(ms: number): void {
+    this.at += ms
+    for (const s of this.sleepers) s.until += ms
+  }
+
   /** Moves the clock on, ending each sleep at its own time, and lets what follows from each run. */
   async pass(ms: number): Promise<void> {
     const to = this.at + ms
