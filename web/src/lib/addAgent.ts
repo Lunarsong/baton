@@ -94,6 +94,16 @@ export function adminOnly(x: { agent: string; wsName: string; admins: readonly s
     : `Only an admin of ${x.wsName} adds a member there, and ${x.agent} has no connection you may give ${x.wsName}: ${ask}`
 }
 
+/** What Cancel says of an account or a membership made before the connection it was for (Enrol an agent). */
+export function madeBefore(made: readonly { handle: string; account?: boolean; joined: readonly string[] }[]): string {
+  return made
+    .map(({ handle, account, joined }) => {
+      const what = [account ? 'now has an account' : '', joined.length ? `is now a member of ${listText(joined)}` : ''].filter(Boolean).join(' and ')
+      return `${handle} ${what}, with no connection: none was made. Its row on Team adds one.`
+    })
+    .join(' ')
+}
+
 /** A separate add refused after the membership keeps it for a retry (R278): what Cancel then says. */
 export function halfAdded(agents: readonly string[], wsName: string): string {
   const one = agents.length < 2

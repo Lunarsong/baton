@@ -21,12 +21,12 @@
 //
 // Ruling R109e (the proposals review's PS-24): a connection's workspaces
 // are named only where the viewer shares them; the rest are a count.
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { api, call } from '../../api/client'
-import { hasAccount, useMembers, usePeople, useWorkspaces } from '../../api/queries'
+import { hasAccount, keys, useMembers, usePeople, useWorkspaces } from '../../api/queries'
 import type { ConnectionAddOut, ConnectionRow, ConnectionView, SessionRow, SessionView } from '../../api/types'
-import { useApi } from '../../api/useApi'
+import { invalidate, useApi } from '../../api/useApi'
 import { CheckList } from '../../components/CheckList'
 import { PermissionConfirm } from '../../components/PermissionConfirm'
 import { ProblemNotice } from '../../components/ProblemNotice'
@@ -38,13 +38,14 @@ import { ago, countdown, dateTime, limitText, plural, shortId, until } from '../
 import { allPages, moreThanShown } from '../../lib/pages'
 import { checkHandle } from '../../lib/password'
 import { BINDING_LABEL, BINDING_WORDS, CHOSEN_SCOPES, connectionConfirm, NEW_CONNECTION_SCOPES, powerName, retick, scopeChange, SCOPE_ORDER, SCOPE_WORDS, sortScopes, type Binding, type NewTicks } from '../../lib/approvals'
+import { madeBefore } from '../../lib/addAgent'
 import { listedSessions, sharedText, sharedWorkspaces } from '../../lib/team'
 import { ARC_SCOPES, LEVEL_WORDS, levelOf, scopeName } from '../../lib/grid'
-import { useIdemKey, useSubmit } from '../../lib/useSubmit'
+import { STOPPING, useIdemKey, useSteps, useSubmit } from '../../lib/useSubmit'
 import { useMe, useSession } from '../../session'
 import { Badge } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
-import { Dialog } from '../../ui/Dialog'
+import { Dialog, FootNote } from '../../ui/Dialog'
 import { Select } from '../../ui/Select'
 import { TextArea, TextField } from '../../ui/TextField'
 import f from '../Forms.module.css'
@@ -439,7 +440,9 @@ const OTHER_AGENT = '*other'
  * added; an operator's new handle is created as an agent first. An agent's
  * own "Add a connection" starts with that agent chosen. Each power its
  * permissions give is confirmed once, at Add, and sent as the server's
- * confirm (R95(a)).
+ * confirm (R95(a)). Until the workspace's agents are read, Add cannot be
+ * pressed and says so beside it, so no agent is taken that was not on show;
+ * Cancel sends nothing more, and says what was already made (BAT-265).
  */
 export function AddConnectionDialog({
   ws: fixedWs,
@@ -491,7 +494,19 @@ export function AddConnectionDialog({
   const [confirming, setConfirming] = useState(false)
   // The steps a submit has already taken, so a retry after a later step's
   // refusal does not take them again.
-  const done = useRef<{ created?: string; joined?: string }>({})
+  const done = useRef<{ handle: string; account?: boolean; joined: string[] }[]>([])
+  const doneFor = (h: string) => {
+    const at = done.current.find((d) => d.handle === h) ?? { handle: h, joined: [] }
+    if (!done.current.includes(at)) done.current.push(at)
+    return at
+  }
+  // Cancelled after an account or a membership was made: what was, in words, which take the focus.
+  const [left, setLeft] = useState<string>()
+  const leftRef = useRef<HTMLParagraphElement>(null)
+  useEffect(() => {
+    if (left) leftRef.current?.focus()
+  }, [left])
+  const noteId = useId()
   const powers = SCOPE_ORDER.filter((sc) => scopes.includes(sc) && CHOSEN_SCOPES.includes(sc))
   const other = agent === OTHER_AGENT
   const handle = other ? otherHandle.trim() : agent
@@ -502,17 +517,24 @@ export function AddConnectionDialog({
   useEffect(() => {
     if (!agent && loaded) setAgent(agents.length ? agents[0].handle : OTHER_AGENT)
   }, [agent, agents, loaded])
-  // Until the members arrive there is no agent to add a connection for: the
-  // dialog says the agents are loading, and an Add pressed meanwhile is
-  // carried out once they arrive.
-  const loadingAgents = !!ws && !agent && !members.error
-  const [pressed, setPressed] = useState(false)
+  // Until the members arrive there is no agent to add a connection for, so
+  // Add cannot be pressed; a read that failed is offered again.
+  const noAgent = !!ws && !agent
+  const unread = noAgent && !loaded && !!members.error
+  // Try again goes away once they are read: the focus it had goes to the agent.
+  const retried = useRef(false)
+  const formRef = useRef<HTMLFormElement>(null)
+  useEffect(() => {
+    if (!loaded || !retried.current) return
+    retried.current = false
+    if (!document.activeElement || document.activeElement === document.body) formRef.current?.querySelector<HTMLElement>('select[name="agent"]')?.focus()
+  }, [loaded])
 
   const chooseWs = (key: string) => {
     setWs(key)
     setWss([key])
     setAgent(preset ?? '')
-    setPressed(false)
+    setConfirming(false)
   }
 
   const hostError = !/^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/.test(host) ? 'Letters, digits, ".", "_" and "-"; at most 40. baton enroll must be given the same label.' : ''
@@ -521,26 +543,17 @@ export function AddConnectionDialog({
   const roleError = other && !role.trim() ? 'The role it acts in, in this workspace.' : ''
   const choosable = (workspaces.data?.workspaces ?? []).filter((w) => operator || isAdmin(w.key))
 
-  const submit = useSubmit(async () => {
-    const step = async <T,>(key: ReturnType<typeof useIdemKey>, run: (k: string) => Promise<T>): Promise<T> => {
-      try {
-        const r = await run(key.get())
-        key.settle()
-        return r
-      } catch (e) {
-        key.settle(e)
-        throw e
-      }
-    }
+  const submit = useSteps(async (step) => {
     if (other) {
+      const was = done.current.find((d) => d.handle === handle)
       // An operator's new handle becomes an agent account first.
-      if (operator && done.current.created !== handle && !(await hasAccount('agent', handle))) {
+      if (operator && !was && !(await hasAccount('agent', handle))) {
         await step(idemAgent, (k) => call(() => api.POST('/v1/agents', { body: { handle, idempotency_key: k } })))
-        done.current.created = handle
+        doneFor(handle).account = true
       }
-      if (done.current.joined !== `${ws} ${handle}`) {
+      if (!was?.joined.includes(ws)) {
         await step(idemMember, (k) => call(() => api.POST('/v1/workspaces/{ws}/members', { params: { path: { ws } }, body: { handle, access: 'agent', roles: [role.trim()], idempotency_key: k } })))
-        done.current.joined = `${ws} ${handle}`
+        doneFor(handle).joined.push(ws)
       }
     }
     const r = await step(idem, (k) =>
@@ -563,56 +576,70 @@ export function AddConnectionDialog({
     onAdded(r, host, handle)
   })
 
-  function add() {
+  const close = () =>
+    void submit.cancel(() => {
+      if (!done.current.length) return onClose()
+      setLeft(madeBefore(done.current))
+      for (const d of done.current) for (const w of d.joined) invalidate(keys.members(w))
+      invalidate(keys.team)
+      invalidate(keys.agents)
+    })
+
+  function onSubmit(e: FormEvent) {
+    e.preventDefault()
+    if (noAgent) return
     setChecked(true)
-    if (loadingAgents) return setPressed(true)
     if (!ws || !handle || handleError || roleError || hostError || daysError || wss.length === 0 || scopes.length === 0 || !responsible) return
     if (powers.length && !confirming) setConfirming(true)
     else void submit.run()
   }
 
-  function onSubmit(e: FormEvent) {
-    e.preventDefault()
-    add()
-  }
-
-  // The press made while the agents loaded, once they have.
-  useEffect(() => {
-    if (!pressed || loadingAgents) return
-    setPressed(false)
-    if (agent) add()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pressed, loadingAgents, agent])
+  const note = submit.stopping
+    ? STOPPING
+    : unread && !members.loading
+      ? 'Nothing can be added until this is read: try again above, or choose Another agent.'
+      : noAgent
+        ? `Loading the agents in ${ws}…`
+        : ''
 
   const agentOptions = [
+    // No agent yet: the field says so, and not the first of the choices.
+    ...(noAgent ? [{ value: '', label: unread && !members.loading ? 'Not read' : 'Loading the agents…' }] : []),
     ...agents.map((a) => ({ value: a.handle, label: `${a.handle} (${(a.roles ?? []).join(', ') || 'no role'})` })),
     ...(preset ? [] : [{ value: OTHER_AGENT, label: ws ? `Another agent, not in ${ws} yet…` : 'Another agent…' }]),
   ]
 
+  if (left)
+    return (
+      <Dialog title={title} onClose={onClose} wide footer={<Button onClick={onClose}>Close</Button>}>
+        <p data-testid="add-connection-left" tabIndex={-1} ref={leftRef}>
+          {left}
+        </p>
+      </Dialog>
+    )
   return (
     <Dialog
       title={title}
-      onClose={onClose}
+      onClose={close}
       wide
       footer={
-        confirming ? (
-          <>
-            <Button onClick={() => setConfirming(false)}>Cancel</Button>
-            <Button type="submit" form="add-connection" variant="primary" busy={submit.busy} data-testid="permission-confirm-give">
+        <>
+          <FootNote id={noteId} text={note} quiet={unread && !members.loading} />
+          {/* While Add runs, Cancel ends it; before, a confirmation's takes back the asking. */}
+          <Button onClick={confirming && !submit.busy ? () => setConfirming(false) : close}>Cancel</Button>
+          {confirming ? (
+            <Button type="submit" form="add-connection" variant="primary" busy={submit.busy} blocked={noAgent} aria-describedby={noteId} data-testid="permission-confirm-give">
               Give these permissions
             </Button>
-          </>
-        ) : (
-          <>
-            <Button onClick={onClose}>Cancel</Button>
-            <Button type="submit" form="add-connection" variant="primary" busy={submit.busy || pressed}>
+          ) : (
+            <Button type="submit" form="add-connection" variant="primary" busy={submit.busy} blocked={noAgent} aria-describedby={noteId}>
               Add connection
             </Button>
-          </>
-        )
+          )}
+        </>
       }
     >
-      <form id="add-connection" onSubmit={onSubmit} noValidate>
+      <form id="add-connection" ref={formRef} onSubmit={onSubmit} noValidate>
         <ProblemNotice error={submit.error} />
         <p className={f.muted}>A connection is one place the agent runs and signs in from, with its own token. Its code and command are shown once.</p>
         {!fixedWs && (
@@ -631,17 +658,19 @@ export function AddConnectionDialog({
           value={agent}
           onChange={(e) => setAgent(e.target.value)}
           options={agentOptions}
-          hint={
-            loadingAgents ? (
-              <span role="status" data-testid="agents-loading">
-                {pressed ? 'Loading the agents… the connection is added once they arrive.' : 'Loading the agents…'}
-              </span>
-            ) : preset ? undefined : (
-              'An agent can also ask to join: it runs baton enroll --request where it runs, and its request waits for you under Waiting for you.'
-            )
-          }
-          error={!agent && members.error ? `The agents in ${ws} could not be read: close this and try again.` : undefined}
+          hint={preset ? undefined : 'An agent can also ask to join: it runs baton enroll --request where it runs, and its request waits for you under Waiting for you.'}
         />
+        {unread && (
+          <ProblemNotice
+            title={`The agents in ${ws} could not be read.`}
+            error={members.error}
+            action={
+              <Button size="sm" busy={members.loading} onClick={() => ((retried.current = true), void members.reload())} data-testid="try-again">
+                Try again
+              </Button>
+            }
+          />
+        )}
         {other && (
           <div className={f.row}>
             <TextField
