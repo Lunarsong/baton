@@ -9,7 +9,8 @@
 import AxeBuilder from '@axe-core/playwright'
 import { want } from './support/api'
 import { expect, test } from './support/fixtures'
-import { attach, ready } from './support/pictures'
+import { raise } from './support/decision'
+import { attach, demoFile, ready } from './support/pictures'
 import { append, newTicket, openTicket } from './support/ticket'
 
 test('the gallery lists the files under the activity, and Withdraw takes back an uncited upload', async ({ leadPage: page, lead }) => {
@@ -52,6 +53,45 @@ test('the gallery lists the files under the activity, and Withdraw takes back an
   await expect(items).toHaveCount(2)
   const axe = await new AxeBuilder({ page }).include('[data-testid="gallery"]').analyze()
   expect(axe.violations).toEqual([])
+})
+
+test('a picture that cannot be drawn says so and opens its file, beside one with a preview: in the gallery, in text and on a decision', async ({ leadPage: page, lead }) => {
+  const ticket = await newTicket(lead.web, 'Previews', { goal: 'Every picture shows or says why.' })
+  const drawn = await attach(lead.web, ticket, 'receipt-before.png')
+  const file = await demoFile('receipt-after.png', 'torn.png')
+  const bytes = Buffer.from(file.bytes)
+  bytes.fill(0xff, bytes.indexOf('IDAT') + 4, bytes.indexOf('IDAT') + 12) // its pixels do not inflate
+  const torn = want(await lead.web.upload(ticket, { ...file, bytes }), 201, 'attachment.upload').attachment.id
+  await ready(lead.web, ticket, drawn)
+  await expect.poll(async () => want(await lead.web.call('GET', `/v1/tickets/${ticket}/attachments/${torn}`), 200, 'attachment.get').attachment.state).toBe('no_preview')
+  await append(lead.web, ticket, { type: 'note', body: `One: ![The receipt](attachment:${drawn})\n\nTwo: ![The torn one](attachment:${torn})` })
+  const d = await raise(lead.web, {
+    question: 'Which receipt is right?',
+    addressee: 'lead',
+    blocks: [ticket],
+    options: [
+      { key: 'A', label: 'The first', images: [{ image: `attachment:${drawn}`, caption: 'The first' }] },
+      { key: 'B', label: 'The torn one', images: [{ image: `attachment:${torn}`, caption: 'The torn one' }] },
+    ],
+  })
+  await openTicket(page, ticket)
+
+  const gallery = page.getByTestId('gallery')
+  await expect(gallery.locator(`button[data-picture="${drawn}"] img`)).toBeVisible()
+  const off = gallery.locator(`[data-attachment="${torn}"]`).getByRole('link', { name: 'torn.png: no preview; open the file' })
+  await expect(off).toContainText('No preview')
+  await expect(off).toContainText('too large, or it cannot be drawn')
+  await expect(off).toHaveAttribute('href', new RegExp(`/${torn}/`))
+
+  const text = page.getByTestId('stream').getByRole('link', { name: 'The torn one: No preview' })
+  await expect(text).toBeVisible()
+
+  await page.goto(`/d/${d.key}`)
+  const card = page.getByTestId('decision-card')
+  await expect(card.locator('[data-testid="option-card"][data-option="A"] [data-testid="option-pictures"] img')).toBeVisible()
+  const strip = card.locator('[data-testid="option-card"][data-option="B"] [data-testid="option-pictures"]')
+  await expect(strip).toContainText('No preview')
+  await expect(strip.getByRole('link')).toHaveAttribute('href', new RegExp(`/${torn}/`))
 })
 
 test('a file with twenty metadata pairs at their limits keeps its tile short: three chips of one line, then how many more', async ({ leadPage: page, lead }) => {

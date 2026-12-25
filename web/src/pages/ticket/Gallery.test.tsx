@@ -10,7 +10,7 @@ import { clearCache } from '../../api/useApi'
 import { Gallery } from './Gallery'
 
 const row = (id: string, kind: string, state: string, meta?: Record<string, string>) => ({ id, filename: `${id}.png`, kind, media_type: 'image/png', size: 10, state, linted: true, by: 'impl-1', at: 0, used: 0, ...(meta ? { meta } : {}) })
-const ROWS = [row('at_1', 'image', 'ready', { screen: 'checkout' }), row('at_2', 'image', 'ready'), row('at_3', 'text', 'ready'), row('at_4', 'image', 'redacted'), row('at_5', 'image', 'withdrawn')]
+const ROWS = [row('at_1', 'image', 'ready', { screen: 'checkout' }), row('at_2', 'image', 'no_preview'), row('at_3', 'text', 'ready'), row('at_4', 'image', 'redacted'), row('at_5', 'image', 'withdrawn')]
 const sent: { path: string; query: Record<string, unknown> }[] = []
 vi.mock('../../api/client', async (orig) => {
   const real = (await orig()) as Record<string, unknown>
@@ -50,6 +50,7 @@ describe('Gallery reads', () => {
     expect(host.querySelector('h2, h3')?.parentElement?.textContent).toContain('Attachments4')
     expect(host.querySelectorAll('[data-testid="gallery-item"]')).toHaveLength(4)
     expect(host.querySelector('[data-testid="gallery-meta"]')?.textContent).toBe('screen=checkout')
+    expect(host.querySelector('a[aria-label^="at_2.png: no preview"]')?.textContent).toBe('No previewtoo large, or it cannot be drawn')
   })
 
   // R457: the server's place for an arc's pictures reads as a project's, used or redacted.

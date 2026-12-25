@@ -7,6 +7,7 @@ import (
 	"image"
 	"image/png"
 	"net/http"
+	"sync"
 	"testing"
 	"time"
 
@@ -18,11 +19,12 @@ import (
 	"baton/internal/thumb"
 )
 
-// TestTallScreenshotPreview: a PNG screenshot past 25 megapixels (2,600 ×
-// 10,000) is acknowledged pending, not "no preview", and the job makes its
-// thumbnails, 800 and 400 pixels tall (R473).
+// TestTallScreenshotPreview (guard thumb_stream_rows): a tall PNG that takes
+// more than the budget decoded whole (2,600 × 13,000 at 16 bits, 270 MB) is
+// acknowledged pending, not "no preview", and the job makes its thumbnails,
+// 800 and 400 pixels tall (R473).
 func TestTallScreenshotPreview(t *testing.T) {
-	img := image.NewRGBA(image.Rect(0, 0, 2600, 10000))
+	img := image.NewGray16(image.Rect(0, 0, 2600, 13000))
 	for i := range img.Pix {
 		img.Pix[i] = byte(i/img.Stride%7*30 + i%4*10)
 	}
@@ -36,10 +38,10 @@ func TestTallScreenshotPreview(t *testing.T) {
 		pa7 := w.ticket()
 		a := w.uploaded(w.impl, pa7, "admin-page.png", pic).Attachment
 		if a.State != api.AttachmentPending {
-			t.Fatalf("a 26-megapixel PNG is acknowledged %q", a.State)
+			t.Fatalf("a 34-megapixel PNG is acknowledged %q", a.State)
 		}
 		w.drawn(t)
-		for size, want := range map[string]image.Point{"400": {104, 400}, "800": {208, 800}} {
+		for size, want := range map[string]image.Point{"400": {80, 400}, "800": {160, 800}} {
 			th := w.lead.CallQuery("attachment.thumbnail", apitest.P{"key": pa7, "id": a.ID}, map[string][]string{"size": {size}}, nil).
 				WantStatus(t, http.StatusOK)
 			got, err := png.Decode(bytes.NewReader(th.Body))
@@ -61,13 +63,18 @@ func TestTallScreenshotPreview(t *testing.T) {
 // blobJobs runs the attach module's blob jobs once.
 func (w *world) blobJobs(t *testing.T) error {
 	t.Helper()
+	return w.blobJobsIn(context.Background(), t)
+}
+
+func (w *world) blobJobsIn(ctx context.Context, t *testing.T) error {
+	t.Helper()
 	for _, m := range w.App.Modules {
 		if m.Jobs == nil {
 			continue
 		}
 		for _, j := range m.Jobs(w.App.Deps) {
 			if j.Name == attach.JobBlobs {
-				return j.Run(context.Background())
+				return j.Run(ctx)
 			}
 		}
 	}
@@ -144,4 +151,151 @@ func TestSlowPreviewIsTriedAgain(t *testing.T) {
 			t.Errorf("a picture given up on was drawn again")
 		}
 	})
+}
+
+// TestPreviewTheServerEndsIn (guard thumb_draw_ends): a try to draw a
+// picture is on record before it begins, so one the server ends in is
+// counted. After one the picture is drawn again, beside no other; after a
+// second it has no preview and is not drawn at the next start. A picture
+// too slow in between keeps its count, and a server stopped while it draws
+// counts nothing.
+func TestPreviewTheServerEndsIn(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
+		w := newWorld(t, eng)
+		pa7 := w.ticket()
+		type row struct {
+			state    string
+			attempts int
+		}
+		var mu sync.Mutex
+		var seen []row // the only job's row as each draw finds it
+		running, beside, draws := 0, 0, 0
+		var draw func(ctx context.Context, real func() (*thumb.Thumbs, error)) (*thumb.Thumbs, error)
+		t.Cleanup(attach.SetDraws(func(ctx context.Context, real func() (*thumb.Thumbs, error)) (*thumb.Thumbs, error) {
+			var r row
+			_ = w.Store().R.QueryRowContext(context.Background(), "SELECT state, attempts FROM blob_job ORDER BY key").Scan(&r.state, &r.attempts)
+			mu.Lock()
+			seen, draws, running = append(seen, r), draws+1, running+1
+			beside = max(beside, running)
+			mu.Unlock()
+			defer func() { mu.Lock(); running--; mu.Unlock() }()
+			return draw(ctx, real)
+		}))
+		slow := func(context.Context, func() (*thumb.Thumbs, error)) (*thumb.Thumbs, error) { return nil, thumb.ErrSlow }
+		quick := func(_ context.Context, real func() (*thumb.Thumbs, error)) (*thumb.Thumbs, error) { return real() }
+		state := func(id string) string {
+			var got api.AttachmentGetOut
+			w.lead.Call("attachment.get", apitest.P{"key": pa7, "id": id}, nil).WantStatus(t, http.StatusOK).JSON(t, &got)
+			return got.Attachment.State
+		}
+		// ends leaves the row as the last draw found it, as a server that
+		// ended in that draw does.
+		ends := func() {
+			t.Helper()
+			r := seen[len(seen)-1]
+			if _, err := w.Store().W.ExecContext(context.Background(), "UPDATE blob_job SET state = ?, attempts = ?, next_at = 0", r.state, r.attempts); err != nil {
+				t.Fatal(err)
+			}
+		}
+
+		// Two ends, and a slow try between them.
+		a := w.uploaded(w.impl, pa7, "ends.png", pngBytes(t, 40, 30)).Attachment
+		draw = slow
+		for i, end := range []bool{true, false, true} {
+			if err := w.blobJobs(t); !errors.Is(err, thumb.ErrSlow) || draws != i+1 {
+				t.Fatalf("try %d: %d draws, %v", i+1, draws, err)
+			}
+			if seen[i].state == "pending" {
+				t.Fatalf("try %d is not on record while it draws: %+v", i+1, seen[i])
+			}
+			if end {
+				ends()
+				// Withdrawn and sent again, the same bytes keep the count.
+				w.impl.Call("attachment.withdraw", apitest.P{"key": pa7, "id": a.ID}, body{"idempotency_key": w.key("withdraw")}).WantStatus(t, http.StatusOK)
+				a = w.uploaded(w.impl, pa7, "again.png", pngBytes(t, 40, 30)).Attachment
+			}
+			w.Advance(time.Hour)
+		}
+		if err := w.blobJobs(t); err != nil || draws != 3 || state(a.ID) != api.AttachmentNoPreview || w.count("SELECT COUNT(*) FROM blob_job") != 0 {
+			t.Fatalf("after the server ended in two tries: %d draws, %q, %v; want no preview, and no fourth draw", draws, state(a.ID), err)
+		}
+
+		// One end among others: it is drawn again, alone, and is ready.
+		b := w.uploaded(w.impl, pa7, "once.png", pngBytes(t, 42, 30)).Attachment
+		if err := w.blobJobs(t); !errors.Is(err, thumb.ErrSlow) {
+			t.Fatal(err)
+		}
+		ends()
+		others := []string{b.ID}
+		for i := range 3 {
+			others = append(others, w.uploaded(w.impl, pa7, "beside.png", pngBytes(t, 50+i, 30)).Attachment.ID)
+		}
+		alone := true
+		draw = func(_ context.Context, real func() (*thumb.Thumbs, error)) (*thumb.Thumbs, error) {
+			for range 20 {
+				time.Sleep(5 * time.Millisecond)
+				mu.Lock()
+				again := w.count("SELECT COUNT(*) FROM blob_job WHERE state = 'ended_redraw'") > 0
+				alone = alone && (!again || running == 1)
+				mu.Unlock()
+			}
+			return real()
+		}
+		if err := w.blobJobs(t); err != nil || !alone {
+			t.Fatalf("a picture the server ended in is drawn beside another: %v, %v", !alone, err)
+		}
+		for _, id := range others {
+			if got := state(id); got != api.AttachmentReady {
+				t.Errorf("a picture drawn after the server ended in one try: %q, want ready", got)
+			}
+		}
+
+		// A server stopped while it draws, three times over.
+		c := w.uploaded(w.impl, pa7, "stopped.png", pngBytes(t, 43, 30)).Attachment
+		for range 3 {
+			ctx, stop := context.WithCancel(context.Background())
+			draw = func(ctx context.Context, _ func() (*thumb.Thumbs, error)) (*thumb.Thumbs, error) {
+				stop()
+				return nil, ctx.Err()
+			}
+			if err := w.blobJobsIn(ctx, t); !errors.Is(err, context.Canceled) {
+				t.Fatalf("a stopped server: %v", err)
+			}
+			if n := w.count("SELECT COUNT(*) FROM blob_job WHERE state = 'pending' AND attempts = 0"); n != 1 {
+				t.Fatal("a server stopped while it draws counts as one that ended")
+			}
+		}
+		draw = quick
+		if err := w.blobJobs(t); err != nil || state(c.ID) != api.AttachmentReady {
+			t.Errorf("after three stops: %q, %v; want ready", state(c.ID), err)
+		}
+	})
+}
+
+// TestPageStillsOneAtATime: a page's preview.png is read into memory whole,
+// so however many pages wait, one is read and drawn at a time.
+func TestPageStillsOneAtATime(t *testing.T) {
+	w := newWorld(t, store.SQLite)
+	pa7 := w.ticket()
+	var mu sync.Mutex
+	running, most, draws := 0, 0, 0
+	t.Cleanup(attach.SetDraws(func(_ context.Context, real func() (*thumb.Thumbs, error)) (*thumb.Thumbs, error) {
+		mu.Lock()
+		running, draws = running+1, draws+1
+		most = max(most, running)
+		mu.Unlock()
+		time.Sleep(100 * time.Millisecond)
+		mu.Lock()
+		running--
+		mu.Unlock()
+		return real()
+	}))
+	for i := range 3 {
+		z := pageZip(t, map[string][]byte{"index.html": []byte(pageHTML), "preview.png": pngBytes(t, 8+i, 4)})
+		w.impl.Upload(pa7, "steps.zip", z, apitest.UploadForm{IdempotencyKey: w.key("page"), Kind: api.AttachmentPage}).WantStatus(t, http.StatusCreated)
+	}
+	w.drawn(t)
+	if draws != 3 || most != 1 {
+		t.Errorf("%d pages' stills drawn, %d at once; want 3, one at a time", draws, most)
+	}
 }

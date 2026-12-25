@@ -23,7 +23,7 @@ import { ImageCompare } from '../../ui/ImageCompare'
 import { ImageViewer } from '../../ui/ImageViewer'
 import { Panel } from '../../ui/Panel'
 import { Skeleton } from '../../ui/Skeleton'
-import type { Picture } from '../../ui/Thumbnail'
+import { noPreviewWhy, type Picture } from '../../ui/Thumbnail'
 import { UploadChip, UploadChips } from '../../ui/UploadChip'
 import { RedactDialog } from '../../components/RedactDialog'
 import { wsOfTicket } from '../../lib/current'
@@ -249,7 +249,7 @@ export function Gallery({ ticket, canWrite, admin, placeName, onGoToEntry }: Gal
           <a className={s.off} href={contentPath(ticket, r.id, r.sha256)} target="_blank" rel="noopener" aria-label={`${r.filename}: no preview; open the file`}>
             <ImageIcon size={16} />
             No preview
-            <small>over 25 megapixels</small>
+            <small>{noPreviewWhy}</small>
           </a>
         )
       const i = openable.findIndex((p) => p.id === r.id)
