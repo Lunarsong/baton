@@ -112,8 +112,8 @@ func TestDigestParts(t *testing.T) {
 			t.Errorf("superseded: %+v; want %s superseding %s, %s and %s about %s, and %s superseding %s",
 				d.Answers.Superseded, newer, old, about, aboutOld, held, aboutNewer, aboutOld)
 		}
-		if r := first("behind", d.Behind, "ticket.list behind=me"); r.Ticket != worked || r.Why != api.BehindWorking || r.By != "impl-1" || r.State != "ready" {
-			t.Errorf("behind: %+v; want %s, %s, by impl-1 in ready", d.Behind, worked, api.BehindWorking)
+		if r := first("behind", d.Behind, "ticket.list behind=me"); r.Ticket != worked || r.Why != api.BehindWorking || r.By != "impl-1" || r.State != "Ready" {
+			t.Errorf("behind: %+v; want %s, %s, by impl-1 in Ready", d.Behind, worked, api.BehindWorking)
 		}
 		if r := first("my_open_items", d.MyOpenItems, "owed.list section=unblock"); r.Item != it.Item.ID || r.Ticket != handed {
 			t.Errorf("my_open_items: %+v; want %s on %s", d.MyOpenItems, it.Item.ID, handed)

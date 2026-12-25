@@ -34,7 +34,7 @@ test('Mark as duplicate of… merges the ticket, its page has the banner, and Un
   await expect(banner).toContainText(`${key} is a duplicate of PA-5: merged by lead`)
   await expect(banner).toContainText('Its waits, items and links are on PA-5 now.')
   await expect(banner.getByRole('link', { name: 'PA-5', exact: true })).toHaveAttribute('href', '/t/PA-5')
-  await expect(page.getByTestId('ticket-state')).toHaveText('duplicate')
+  await expect(page.getByTestId('ticket-state')).toHaveText('Duplicate')
   await expect(page.getByTestId('similar-section')).toHaveCount(0)
   // The links line leaves out the duplicates link the banner states (R453).
   await expect(page.getByTestId('links-line')).toBeVisible()
@@ -54,5 +54,5 @@ test('Mark as duplicate of… merges the ticket, its page has the banner, and Un
   await undo.getByTestId('unmerge-dialog-send').click()
   await expect(page.getByText(`${key} is unmerged from PA-5.`)).toBeVisible()
   await expect(page.getByTestId('duplicate-banner')).toHaveCount(0)
-  await expect(page.getByTestId('ticket-state')).toHaveText('ready')
+  await expect(page.getByTestId('ticket-state')).toHaveText('Ready')
 })

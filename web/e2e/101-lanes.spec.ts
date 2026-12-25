@@ -22,8 +22,8 @@ test('@desktop lanes by holder by default once a ticket is held, and by team', a
   const impl = heads.filter({ hasText: 'impl-1 (agent)' })
   await expect(impl.getByTestId('lane-claims')).toHaveText('1 claim')
   await expect(heads.last()).toContainText('Nobody holds')
-  await expect(page.getByRole('region', { name: /in-progress, impl-1 \(agent\)/ }).locator(`[data-key="${held}"]`)).toBeVisible()
-  await expect(page.getByRole('region', { name: /backlog, Nobody holds/ }).locator(`[data-key="${free}"]`)).toBeVisible()
+  await expect(page.getByRole('region', { name: /In progress, impl-1 \(agent\)/ }).locator(`[data-key="${held}"]`)).toBeVisible()
+  await expect(page.getByRole('region', { name: /Backlog, Nobody holds/ }).locator(`[data-key="${free}"]`)).toBeVisible()
 
   await lanes.selectOption('team')
   await expect(heads.first()).toContainText('implementer')

@@ -681,14 +681,25 @@ func firstCode(vs []problem.Violation) string {
 }
 
 // notAllowedDetail names the states by their labels (BAT-128); a target
-// the workflow does not hold is named as sent, with the names it does.
+// the workflow does not hold is named as sent, with the names it does. One
+// sent by its label is answered with the state's name, unless two have it.
 func notAllowedDetail(cfg Config, t Ticket, m Move) string {
 	if _, ok := cfg.StateByName(m.To); !ok {
-		names := make([]string, 0, len(cfg.Workflow.States))
+		var names, labelled []string
 		for _, s := range cfg.Workflow.States {
 			names = append(names, s.Name)
+			if strings.EqualFold(s.Label, m.To) {
+				labelled = append(labelled, s.Name)
+			}
 		}
-		return fmt.Sprintf("%s cannot move from %s to %s: the workflow has no state %q%s.", t.Key, cfg.StateLabel(t.State), m.To, m.To, didYouMean(m.To, names))
+		hint := ""
+		switch len(labelled) {
+		case 0:
+			hint = didYouMean(m.To, names)
+		case 1:
+			hint = fmt.Sprintf("; did you mean %q?", labelled[0])
+		}
+		return fmt.Sprintf("%s cannot move from %s to %s: the workflow has no state %q%s.", t.Key, cfg.StateLabel(t.State), m.To, m.To, hint)
 	}
 	if t.State == m.To {
 		return fmt.Sprintf("%s is in %s already.", t.Key, cfg.StateLabel(m.To))

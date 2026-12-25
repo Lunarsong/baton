@@ -442,13 +442,13 @@ export function fieldChanges(before: Record<string, unknown> | null | undefined,
   return [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((n) => stable(a[n]) !== stable(b[n])).length
 }
 
-/** A path that names a field a workflow's state requires: the field, the state, and whether it is the arc workflow's. */
+/** A path that names a field a workflow's state requires: the field, the state as the page names it, and whether it is the arc workflow's. */
 function requiredRef(path: string | undefined, read: Config): { name: string; state: string; arc: boolean } | undefined {
   const m = /^(arc_workflow|workflow)\.states\[(\d+)\]\.(?:required_fields\[(\d+)\]|required_one_of\[(\d+)\]\[(\d+)\])$/.exec(path ?? '')
   if (!m) return undefined
   const st = (m[1] === 'arc_workflow' ? read.arc_workflow : read.workflow)?.states?.[Number(m[2])]
   const name = m[3] !== undefined ? st?.required_fields?.[Number(m[3])] : st?.required_one_of?.[Number(m[4])]?.[Number(m[5])]
-  return st && name ? { name, state: st.name, arc: m[1] === 'arc_workflow' } : undefined
+  return st && name ? { name, state: st.label || st.name, arc: m[1] === 'arc_workflow' } : undefined
 }
 
 /** “a”, “a” and “b”, or “a”, “b”, and “c”. */

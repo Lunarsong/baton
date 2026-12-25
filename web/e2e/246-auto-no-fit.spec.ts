@@ -91,7 +91,7 @@ test('without a goal Automatic files the ticket in Backlog, and the toast passes
   await page.goto('/w/PA/new')
   const form = page.getByTestId('new-ticket')
   await form.getByLabel('Title').fill(TITLE)
-  await expect(form.getByTestId('new-state').locator('..')).toContainText("Automatic files it in Backlog: ready's required fields are not all filled.")
+  await expect(form.getByTestId('new-state').locator('..')).toContainText("Automatic files it in Backlog: Ready's required fields are not all filled.")
   const sent = created(page)
   await form.getByRole('button', { name: 'Create ticket' }).click()
   expect((await sent).assign).toBe('auto')

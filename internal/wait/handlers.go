@@ -1,6 +1,7 @@
 package wait
 
 import (
+	"cmp"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -102,7 +103,7 @@ func (t *Planned) Check(c *core.Cmd, v *core.Violations) {
 	}
 	ref := t.ref
 	if ref.Category == "done" || ref.Category == "closed" {
-		v.Add(problem.TicketClosed(fmt.Sprintf("%s is %s, a %s state: a closed ticket waits on nothing.", ref.Key, ref.State, ref.Category)))
+		v.Add(problem.TicketClosed(ref.Stands() + ": a closed ticket waits on nothing."))
 		return
 	}
 	if n, err := openCount(c.Ctx, c.Q, c.WS, ref.ID); err != nil {
@@ -396,7 +397,7 @@ func closesWhen(w *Wait, n Named) string {
 	case KindQuestion:
 		return fmt.Sprintf("closes when question %s is answered by its addressee", w.Target)
 	case KindApproval:
-		return fmt.Sprintf("closes with the move out of %s", w.Target)
+		return fmt.Sprintf("closes with the move out of %s", cmp.Or(n.Label, w.Target))
 	}
 	return ""
 }
@@ -599,7 +600,7 @@ func cancelHandler() core.Write[api.WaitCancelIn, oneTarget, api.WaitCancelOut] 
 			switch {
 			case w.Kind == KindApproval && !guardReservedWaitKind.Off():
 				v.Add(problem.ReservedWaitKind(fmt.Sprintf("An approval wait is never cancelled by hand: it %s.", closesWhen(w, t.named)),
-					fmt.Sprintf("Nothing was changed: make the move. ticket.get (GET /v1/tickets/%s) lists the moves out of %s.", t.ref.Key, w.Target)))
+					fmt.Sprintf("Nothing was changed: make the move. ticket.get (GET /v1/tickets/%s) lists the moves out of %s.", t.ref.Key, cmp.Or(t.named.Label, w.Target))))
 			case w.State != StateOpen:
 				v.Add(notOpen(w))
 			}

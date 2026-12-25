@@ -117,7 +117,7 @@ func TestWorkingUnmovedCountsWork(t *testing.T) {
 				}
 			}
 		}
-		if want := k + ": impl-1 worked on this but hasn't moved it out of ready"; len(what) != 1 || what[0] != want {
+		if want := k + ": impl-1 worked on this but hasn't moved it out of Ready"; len(what) != 1 || what[0] != want {
 			t.Fatalf("the Check rows say %q; want [%q]", what, want)
 		}
 	})

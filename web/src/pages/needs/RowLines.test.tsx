@@ -89,6 +89,16 @@ describe("a Dashboard row's lines", () => {
     expect(ef.querySelector('[data-testid="needs-row-meta"] [data-testid="needs-row-type"]')).toBeNull()
     expect(text(ef, 'needs-row-project')).toBe('Gift cards')
   })
+  it("says an approval's state once: leading its meta by its label, or as \"in …\" where no type leads it", async () => {
+    cfg = { config: { workflow: { states: [{ name: 'awaiting-approval', label: 'Awaiting approval', category: 'review' }] } } }
+    const r = { section: 'approve', kind: 'approval', owed_by: 'lead', workspace: 'PA', ticket: 'PA-6', ticket_type: 'task', state: 'awaiting-approval', what: 'Gift card codes', since: 0 } as unknown as OwedRow
+    const led = await draw(<OwedRowView r={r} now={0} kindOf={() => 'human'} onChanged={() => {}} />, 'kind')
+    expect(text(led, 'needs-row-type')).toBe('Task · Awaiting approval')
+    expect(text(led, 'needs-row-meta')).not.toContain('in Awaiting approval')
+    const plain = await draw(<OwedRowView r={r} now={0} kindOf={() => 'human'} onChanged={() => {}} />)
+    expect(text(plain, 'needs-row-type')).toBeNull()
+    expect(text(plain, 'needs-row-meta')).toContain('in Awaiting approval')
+  })
   it('in another list, draws neither line and names the project by its key', async () => {
     const el = await draw(<OwedRowView r={D2} now={0} kindOf={() => 'human'} onChanged={() => {}} />)
     expect(text(el, 'needs-row-project')).toBeNull()

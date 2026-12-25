@@ -952,7 +952,7 @@ export function BoardPage() {
           {finished(c.category) ? (
             // A finished column's "…": its cards hidden or shown, for this
             // viewer, in this browser.
-            <Popover label={`More for ${c.state}`} text={null} icon={<Dots size={14} />} variant="ghost" size="sm" className={s.colAction} boxClassName={s.colMore} testid="column-more">
+            <Popover label={`More for ${stateLabel(cfg, c.state)}`} text={null} icon={<Dots size={14} />} variant="ghost" size="sm" className={s.colAction} boxClassName={s.colMore} testid="column-more">
               {(close) => (
                 <PopoverItem
                   onClick={() => {
@@ -961,7 +961,7 @@ export function BoardPage() {
                   }}
                   testid="column-hide"
                 >
-                  {hidden.has(c.state) ? `Show the cards in ${c.state}` : `Hide the cards in ${c.state}`}
+                  {hidden.has(c.state) ? `Show the cards in ${stateLabel(cfg, c.state)}` : `Hide the cards in ${stateLabel(cfg, c.state)}`}
                 </PopoverItem>
               )}
             </Popover>
@@ -974,8 +974,8 @@ export function BoardPage() {
                 size="sm"
                 icon={<Plus size={14} />}
                 className={s.colAction}
-                aria-label={`New ticket in ${c.state}`}
-                title={`New ticket in ${c.state}`}
+                aria-label={`New ticket in ${stateLabel(cfg, c.state)}`}
+                title={`New ticket in ${stateLabel(cfg, c.state)}`}
                 data-testid="column-add"
               />
             )
@@ -1005,11 +1005,11 @@ export function BoardPage() {
     )
   }
 
-  /** What a column says it holds, as its region's name: "in-progress, 3 tickets, full at its limit of 3". */
+  /** What a column says it holds, as its region's name: "In progress, 3 tickets, full at its limit of 3". */
   const columnName = (c: Shown['columns'][number]) => {
     const paused = pausedBy[c.state] ?? 0
     const count = (totals[c.state] ?? 0) - paused
-    const parts = [c.state, count === 0 ? 'no tickets' : plural(count, 'ticket')]
+    const parts = [stateLabel(cfg, c.state), count === 0 ? 'no tickets' : plural(count, 'ticket')]
     if (c.wip) parts.push(count > c.wip ? `over its limit of ${c.wip}` : count === c.wip ? `full at its limit of ${c.wip}` : `limit ${c.wip}`)
     if ((c.forYou ?? 0) > 0) parts.push(`${c.forYou} for you`)
     if (paused > 0) parts.push(`${paused} paused`)
@@ -1042,7 +1042,7 @@ export function BoardPage() {
         {hiddenHere && li === 0 && !isAllowed && (
           <div className={s.hiddenCell} data-testid="column-hidden">
             <span>{plural(totals[c.state] ?? 0, 'card')} hidden</span>
-            <Button variant="link" size="sm" onClick={() => toggleHidden(c.state)} aria-label={`Show the cards in ${c.state}`}>
+            <Button variant="link" size="sm" onClick={() => toggleHidden(c.state)} aria-label={`Show the cards in ${stateLabel(cfg, c.state)}`}>
               Show
             </Button>
           </div>
@@ -1387,7 +1387,7 @@ export function BoardPage() {
                       <section
                         key={c.state}
                         className={cx(s.cell, finished(c.category) && s.finished, !!dragging && allowed.has(c.state) && s.colAllowed, dragging?.from === c.state && s.colSource)}
-                        aria-label={`${c.state}, ${laneName(lane)}`}
+                        aria-label={`${stateLabel(cfg, c.state)}, ${laneName(lane)}`}
                         {...dropProps(c)}
                       >
                         {cardsOf(c, lane.cells[c.state] ?? [], li)}

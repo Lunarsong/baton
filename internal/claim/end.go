@@ -201,7 +201,7 @@ func checkRelease(c *core.Cmd, t *releaseTarget, park bool, v *core.Violations) 
 	}
 	if t.ref.Category == workflow.CategoryActive && !t.handoff && !guardReleaseHandoff.Off() {
 		p := problem.New(problem.CodeHandoffRequired, fmt.Sprintf("%s is in %s, an active state, and no hand-off was written under this claim.",
-			t.ref.Key, t.ref.State), "Write a hand-off that ends the claim, as the fix_call does (handoff.write with release, or park).")
+			t.ref.Key, t.ref.StateLabel()), "Write a hand-off that ends the claim, as the fix_call does (handoff.write with release, or park).")
 		p.Field = "handoff"
 		p.FixCall = handoffFix(t.ref.Key, t.ref.StateEnteredSeq, park)
 		v.Add(p)
@@ -299,7 +299,7 @@ func takeoverHandler() core.Write[api.ClaimTakeoverIn, takeoverTarget, api.Claim
 		},
 		Rules: func(c *core.Cmd, in *api.ClaimTakeoverIn, t *takeoverTarget, v *core.Violations) {
 			if t.ref.Category == workflow.CategoryDone || t.ref.Category == workflow.CategoryClosed {
-				v.Add(problem.New(problem.CodeTicketClosed, fmt.Sprintf("%s is %s, so it cannot be claimed.", t.ref.Key, t.ref.State), ""))
+				v.Add(problem.New(problem.CodeTicketClosed, fmt.Sprintf("%s is %s, so it cannot be claimed.", t.ref.Key, t.ref.StateLabel()), ""))
 				return
 			}
 			live := t.live

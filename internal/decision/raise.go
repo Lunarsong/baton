@@ -232,7 +232,7 @@ func loadBlocks(c *core.Cmd, field string, keys []string, probs *[]*problem.Prob
 			return nil, err
 		}
 		if (ref.Category == workflow.CategoryDone || ref.Category == workflow.CategoryClosed) && !guardWaitTicketClosed.Off() {
-			p := problem.TicketClosed(fmt.Sprintf("%s is %s, a %s state: a closed ticket waits on nothing.", key, ref.State, ref.Category))
+			p := problem.TicketClosed(ref.Stands() + ": a closed ticket waits on nothing.")
 			p.Field, p.Fix = field, "A human can reopen the ticket; or leave it out of blocks."
 			*probs = append(*probs, p)
 			continue

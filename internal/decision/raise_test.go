@@ -234,7 +234,7 @@ func TestBlocksOpenTicketsWithRoom(t *testing.T) {
 			}
 			closed, ok1 := got[problem.CodeTicketClosed]
 			room, ok2 := got[problem.CodeTooManyWaits]
-			if !ok1 || !ok2 || len(p.Violations) != 2 || !strings.HasPrefix(closed, "fields.blocks "+shut+" is wont-fix") ||
+			if !ok1 || !ok2 || len(p.Violations) != 2 || !strings.HasPrefix(closed, "fields.blocks "+shut+" is Won't fix, a closed state") ||
 				!strings.HasPrefix(room, fmt.Sprintf("fields.blocks %s already has %d open waits", full, wait.MaxOpen)) {
 				t.Fatalf("%s: violations %+v; want ticket_closed on %s and too_many_waits on %s, at once", what, p.Violations, shut, full)
 			}

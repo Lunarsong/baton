@@ -41,7 +41,7 @@ test.describe('@desktop', () => {
     await page.keyboard.press('m')
     const picker = page.getByRole('dialog', { name: `Move ${backlog[0]}` })
     await expect(picker).toBeVisible()
-    await expect(picker).toContainText('Now in backlog.')
+    await expect(picker).toContainText('Now in Backlog.')
     await page.keyboard.press('Escape')
     await expect(picker).toBeHidden()
     await expect.poll(() => focusedCard(page)).toBe(backlog[0])
@@ -49,7 +49,7 @@ test.describe('@desktop', () => {
     // m again, then pick with the keys: the first target is ready.
     await page.keyboard.press('m')
     await expect(picker).toBeVisible()
-    await expect(picker.getByRole('button', { name: /Move to ready/ })).toBeFocused()
+    await expect(picker.getByRole('button', { name: /Move to Ready/ })).toBeFocused()
     await page.keyboard.press('j')
     await expect(picker.getByRole('button', { name: /Move to Won't fix/ })).toBeFocused()
     await page.keyboard.press('k')
@@ -74,7 +74,7 @@ test.describe('@desktop', () => {
 
     // On the ticket page m opens the same picker, with the server's targets.
     await page.goto(`/t/${backlog[1]}`)
-    await expect(page.getByTestId('ticket-state')).toContainText('backlog')
+    await expect(page.getByTestId('ticket-state')).toContainText('Backlog')
     await page.keyboard.press('m')
     await expect(page.getByRole('dialog', { name: `Move ${backlog[1]}` })).toBeVisible()
     await page.keyboard.press('Escape')
@@ -120,7 +120,7 @@ test.describe('@desktop', () => {
           await link.focus()
           await page.keyboard.press('m')
           const picker = page.getByRole('dialog', { name: `Move ${key}` })
-          await expect(picker.getByRole('button', { name: /Move to ready/ })).toBeFocused({ timeout: 30_000 })
+          await expect(picker.getByRole('button', { name: /Move to Ready/ })).toBeFocused({ timeout: 30_000 })
           await page.keyboard.press('Enter')
           await expect(picker).toBeHidden({ timeout: 30_000 })
           await expect(column(page, 'ready').locator(`[data-key="${key}"]`)).toBeVisible({ timeout: 30_000 })

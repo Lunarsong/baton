@@ -29,9 +29,9 @@ import { wsOfTicket } from '../lib/current'
 import { cx } from '../lib/cx'
 import { ago, dayClock, fieldLabel } from '../lib/format'
 import { useNow } from '../lib/hooks'
-import { approvalWait, backTo, heldBy, linksPrFirst, moveWord, reviewHref, toldLine, toldOf, waitedFor, type ReviewFrom } from '../lib/review'
+import { approvalWait, backTo, heldBy, linksPrFirst, moveWord as wordOf, reviewHref, toldLine, toldOf, waitedFor, type ReviewFrom } from '../lib/review'
 import { evidenceWhere } from '../lib/where'
-import { tableColumns, valueText } from '../lib/workflow'
+import { stateLabel, tableColumns, valueText } from '../lib/workflow'
 import { useSession } from '../session'
 import { conflictText } from '../lib/problem'
 import { Alert } from '../ui/Alert'
@@ -119,6 +119,8 @@ export function useReviewParts({ open, busy, done, problem, backCloses, onSend, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [!!reject])
   const name = mship?.name ?? ws
+  const stateName = (key: string) => stateLabel(cfg, key)
+  const moveWord = (m: Target) => wordOf(m, stateName)
   const wait = approvalWait(cur)
   const held = heldBy(cur)
   const told = toldOf(t?.assignees, wait?.owed_to, me?.person.handle ?? '')
@@ -143,7 +145,7 @@ export function useReviewParts({ open, busy, done, problem, backCloses, onSend, 
       kicker,
       title,
       dirty: false,
-      body: <ReviewDoneBody open={open} order={order} done={done} t={t} onBack={backCloses ? onClose : undefined} />,
+      body: <ReviewDoneBody open={open} order={order} done={done} stateName={stateName} t={t} onBack={backCloses ? onClose : undefined} />,
     }
   }
   if (ticket.error && !t) {
@@ -163,7 +165,7 @@ export function useReviewParts({ open, busy, done, problem, backCloses, onSend, 
       dirty: false,
       body: (
         <p className={s.what} data-testid="review-nothing">
-          {open.key} does not wait for your approval: it is in {t.state}. Open the ticket to see it.
+          {open.key} does not wait for your approval: it is in {stateName(t.state)}. Open the ticket to see it.
         </p>
       ),
     }
@@ -178,7 +180,7 @@ export function useReviewParts({ open, busy, done, problem, backCloses, onSend, 
     <div className={s.body} data-testid="review-step" data-state={t.state}>
       <p className={s.what} data-testid="review-what">
         {primary
-          ? `${moveWord(primary)} moves ${t.key} from ${t.state} to ${primary.to}.`
+          ? `${moveWord(primary)} moves ${t.key} from ${stateName(t.state)} to ${stateName(primary.to)}.`
           : `${moveWord(moves.approve)} is for ${whoApproves(moves.approve)}; you may ${othersWords} it, with a reason.`}
         {wait ? ` It has waited ${waitedFor(wait.since, now)}${wait.owed_to ? `; ${wait.owed_to} moved it here` : ''}.` : ''}
       </p>
@@ -249,7 +251,7 @@ export function useReviewParts({ open, busy, done, problem, backCloses, onSend, 
           <b>
             {rejecting || primary ? `${moveWord((rejecting ?? primary)!)} ${t.key}` : `Review ${t.key}`}
           </b>
-          <span>{rejecting ? `Moves it back to ${rejecting.to}` : primary ? `Moves it to ${primary.to}` : `${moveWord(moves.approve)} is for ${whoApproves(moves.approve)}`}</span>
+          <span>{rejecting ? `Moves it back to ${stateName(rejecting.to)}` : primary ? `Moves it to ${stateName(primary.to)}` : `${moveWord(moves.approve)} is for ${whoApproves(moves.approve)}`}</span>
         </div>
         {rejecting ? (
           <>
@@ -517,7 +519,7 @@ function Latest({ cur, now }: { cur: CurrentView | undefined; now: number }) {
  * at the list's end, one line saying so and how many wait elsewhere, and
  * Back to the list the one primary.
  */
-function ReviewDoneBody({ open, order, done, t, onBack }: { open: ReviewOpen; order: OpenOrder; done: ReviewDone; t: TicketView | undefined; onBack?: () => void }) {
+function ReviewDoneBody({ open, order, done, stateName, t, onBack }: { open: ReviewOpen; order: OpenOrder; done: ReviewDone; stateName: (key: string) => string; t: TicketView | undefined; onBack?: () => void }) {
   const next = useNextApproval(open, order)
   const back = backTo(open.from, open.ws)
   // Back to the page already under the step closes the step; a click that
@@ -530,7 +532,7 @@ function ReviewDoneBody({ open, order, done, t, onBack }: { open: ReviewOpen; or
       }
     : undefined
   // What the edge did, then whom the move is addressed to (ticket-2c.html's sent line; review round 2, N4).
-  const what = [doneWords(open.key, done), toldLine(done.told)].filter(Boolean).join(' ')
+  const what = [doneWords(open.key, done, stateName), toldLine(done.told)].filter(Boolean).join(' ')
   return (
     <div className={s.done} data-testid="review-done" data-outcome={done.outcome}>
       <p className={s.sentLine} role="status" tabIndex={-1}>
@@ -572,17 +574,18 @@ function ReviewDoneBody({ open, order, done, t, onBack }: { open: ReviewOpen; or
 
 /**
  * What the edge taken did, in one line: "Approved · PA-7 moved to
- * approved.", "Rejected · PA-7 moved back to in-review, with your reason.";
- * an edge named otherwise says its own name.
+ * Approved.", "Rejected · PA-7 moved back to In review, with your reason.";
+ * an edge named otherwise says its own name. stateName names a state.
  */
-export function doneWords(key: string, done: ReviewDone): string {
-  const word = done.label ? moveWord({ label: done.label, to: done.to }) : ''
-  if (done.outcome === 'approved') return `${!word || /^approve$/i.test(done.label ?? '') ? 'Approved' : word} · ${key} moved to ${done.to}.`
+export function doneWords(key: string, done: ReviewDone, stateName: (key: string) => string = (k) => k): string {
+  const word = done.label ? wordOf({ label: done.label, to: done.to }) : ''
+  const to = stateName(done.to)
+  if (done.outcome === 'approved') return `${!word || /^approve$/i.test(done.label ?? '') ? 'Approved' : word} · ${key} moved to ${to}.`
   if (done.outcome === 'rejected') {
-    if (/^reject$/i.test(done.label ?? '')) return `Rejected · ${key} moved back to ${done.to}, with your reason.`
-    return `${word || `Moved to ${done.to}`} · ${key} moved to ${done.to}, with your reason.`
+    if (/^reject$/i.test(done.label ?? '')) return `Rejected · ${key} moved back to ${to}, with your reason.`
+    return `${word || `Moved to ${to}`} · ${key} moved to ${to}, with your reason.`
   }
-  return `${key} moved to ${done.to}.`
+  return `${key} moved to ${to}.`
 }
 
 /**

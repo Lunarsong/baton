@@ -78,7 +78,7 @@ test('a proposal waits in the editor’s banner, is reviewed as the map and appr
   await expect(removed(page, 'approved')).toHaveAttribute('aria-label', /removed by the proposal/)
   // The key names the dotted line, as drawn (workflow-editor.html, an agent's proposal).
   await expect(view.locator('p[aria-label="Key"]')).toContainText('dotted: removed by the proposal')
-  await expect(page.getByTestId('wf-changes')).toContainText('approved')
+  await expect(page.getByTestId('wf-changes')).toContainText('Approved')
   // Approved's removal is one change, the moves removed with it listed under it and not counted again (R195).
   const rows = page.getByTestId('wf-changes').locator(':scope > li')
   await expect(rows.filter({ hasText: /^−Removed: State \S+ removed/ })).toContainText('With its 4 moves: ')

@@ -122,7 +122,7 @@ func addHandler() core.Write[api.ItemAddIn, addTarget, api.ItemAddOut] {
 				v.Add(p)
 			}
 			if t.ref.Category == workflow.CategoryDone || t.ref.Category == workflow.CategoryClosed {
-				v.Add(problem.TicketClosed(fmt.Sprintf("%s is %s, a %s state: a closed ticket takes no item.", t.ref.Key, t.ref.State, t.ref.Category)))
+				v.Add(problem.TicketClosed(t.ref.Stands() + ": a closed ticket takes no item."))
 			}
 			if len(t.open) >= api.ItemsOpenMax && !guardTooManyItems.Off() {
 				v.Add(problem.TooManyItems(fmt.Sprintf("%s already has %d open items, the most a ticket may have.", t.ref.Key, len(t.open))))
@@ -415,7 +415,7 @@ func updateChecks(c *core.Cmd, in *api.ItemUpdateIn, t *updateTarget) ([]*proble
 	}
 	out = append(out, probs...)
 	if t.ref.Category == workflow.CategoryDone || t.ref.Category == workflow.CategoryClosed {
-		out = append(out, problem.TicketClosed(fmt.Sprintf("%s is %s, a %s state: its items change only once it is reopened.", t.ref.Key, t.ref.State, t.ref.Category)))
+		out = append(out, problem.TicketClosed(t.ref.Stands()+": its items change only once it is reopened."))
 	}
 	if t.state == api.ItemDropped && t.it.State != api.ItemDropped && workflow.Blank(in.Body.Reason) {
 		p := problem.New(problem.CodeRequiredFieldsMissing, "Dropping an item says why, in reason.", "Resend with a reason.")

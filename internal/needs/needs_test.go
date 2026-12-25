@@ -405,7 +405,7 @@ func TestMoveProposalRowWhole(t *testing.T) {
 			if r.Object != prop.Proposal.Key {
 				continue
 			}
-			if n := core.EncodedLen(&r); n > api.OwedRowMax || r.Truncated || r.What != "Move "+tk+" from backlog to Won't fix: "+why || r.Reason != "" ||
+			if n := core.EncodedLen(&r); n > api.OwedRowMax || r.Truncated || r.What != "Move "+tk+" from Backlog to Won't fix: "+why || r.Reason != "" ||
 				r.Operation != "ticket.transition" || r.Title != "Login fails on the old browser" {
 				t.Fatalf("the move's row, %d bytes, truncated %v: what %q, reason %q, operation %q, title %q", n, r.Truncated, r.What, r.Reason, r.Operation, r.Title)
 			}

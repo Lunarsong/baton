@@ -50,6 +50,7 @@ import {
 import { useNow, usePhone } from '../../lib/hooks'
 import { conflictText } from '../../lib/problem'
 import { restoreDialog } from '../../lib/restore'
+import { wsOfTicket } from '../../lib/current'
 import { categoryOf, isFinished, plainLabel, stateLabel } from '../../lib/workflow'
 import { CoordChip } from '../../ui/CoordChip'
 import { Tabs } from '../../ui/Tabs'
@@ -376,9 +377,9 @@ async function readEach(keys: readonly string[]): Promise<Map<string, { state: s
   return out
 }
 
-/** Sends back the rows chosen, each its own move, and says how it went. */
-export async function moveBack(rows: readonly FinishedRow[], reason: string): Promise<BackResult> {
-  const { planned, not } = planBack(rows, await readEach(rows.map((r) => r.ticket)))
+/** Sends back the rows chosen, each its own move, and says how it went; label names a workspace's state. */
+export async function moveBack(rows: readonly FinishedRow[], reason: string, label: (ws: string, state: string) => string): Promise<BackResult> {
+  const { planned, not } = planBack(rows, await readEach(rows.map((r) => r.ticket)), (t, st) => midSentence(label(wsOfTicket(t) ?? '', st)))
   let moved = 0
   calls += 1
   const stamp = `ui-send-back-${Date.now().toString(36)}-${calls}`
@@ -547,7 +548,7 @@ export function FinishedPage() {
           }}
           onBack={async (chosen, reason) => {
             try {
-              return await moveBack(chosen, reason)
+              return await moveBack(chosen, reason, label)
             } finally {
               changed()
             }

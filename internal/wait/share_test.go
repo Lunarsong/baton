@@ -46,6 +46,9 @@ func TestApprovalShare(t *testing.T) {
 		ines := w.HumanWithRoles("ines", apitest.Member, []string{"designer"}, apitest.PA)
 		tk := w.ticket(w.impl, nil)
 		w.walk(tk, "awaiting-approval")
+		if ws := w.waits(tk, "open"); len(ws) != 1 || w.getWait(tk, ws[0].ID).ClosesWhen != "closes with the move out of Awaiting approval" {
+			t.Fatalf("the approval's wait does not say when it closes, by the state's label: %+v", ws)
+		}
 		share := func(c *apitest.Client, key, level string, to ...string) *apitest.Response {
 			t.Helper()
 			return c.Call("approval.share", apitest.P{"key": key}, body{"idempotency_key": w.key("share"), "to": to, "level": level})
@@ -129,6 +132,9 @@ func TestApprovalShare(t *testing.T) {
 		t2 := w.ticket(w.impl, nil)
 		w.walk(t2, "awaiting-approval")
 		p := share(w.lead, t2, "approve", "pat").WantProblem(t, http.StatusUnprocessableEntity, problem.CodeNoEligibleAnswerer)
+		if !strings.Contains(p.Detail, "A move out of Awaiting approval is ") {
+			t.Errorf("a share with one who may not approve: %q; want the state named by its label", p.Detail)
+		}
 		if p.WhoCan == nil || strings.Join(p.WhoCan.Roles, ",") != "owner" {
 			t.Errorf("who may approve: %+v", p.WhoCan)
 		}

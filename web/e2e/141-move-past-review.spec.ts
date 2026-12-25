@@ -27,11 +27,11 @@ test('a person moves past a required review on the record @webkit', async ({ lea
   await expect(dialog.getByTestId('review-required')).toContainText('needs a READY review from someone who has not held it since its work began')
   await dialog.getByRole('button', { name: 'Cancel' }).click()
   await expect(dialog).toBeHidden()
-  await expect(page.getByTestId('ticket-state')).toContainText('in-review')
+  await expect(page.getByTestId('ticket-state')).toContainText('In review')
 
   await pickMove(page, t, 'awaiting-approval')
   await page.getByRole('dialog', { name: `${t} needs a review first` }).getByRole('button', { name: 'Move without that review', exact: true }).click()
-  await expect(page.getByTestId('ticket-state')).toContainText('awaiting')
+  await expect(page.getByTestId('ticket-state')).toContainText('Awaiting approval')
   const feed = want(await lead.web.call('GET', `/v1/workspaces/PA/events?ticket=${t}&types=ticket.transitioned&full=true`), 200, 'event.read')
   expect(feed.events.at(-1)?.data).toMatchObject({ from: 'in-review', to: 'awaiting-approval', self_reviewed: true })
 })

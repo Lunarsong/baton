@@ -156,7 +156,7 @@ func TestTransitionNotAllowedListsTargets(t *testing.T) {
 		if got.From != "backlog" || got.To != "done" || !reflect.DeepEqual(got.Allowed, want) {
 			t.Errorf("from %q, to %q, allowed %s; want backlog, done, %s", got.From, got.To, jsonOf(t, got.Allowed), jsonOf(t, want))
 		}
-		if p.Detail != key+" cannot move from backlog to done." || p.Fix != "Move "+key+" to one of the allowed states." {
+		if p.Detail != key+" cannot move from Backlog to Done." || p.Fix != "Move "+key+" to one of the allowed states." {
 			t.Errorf("detail %q, fix %q", p.Detail, p.Fix)
 		}
 		if len(p.Violations) != 0 {
@@ -188,7 +188,7 @@ func TestRequiredFieldsAllReportedAtOnce(t *testing.T) {
 
 		sum := body{"expected_version": float64(w.summaryVersion(key)), "status": "Ready for review."}
 		p := w.try(agent, key, "in-review", body{"summary": sum}).WantProblem(t, http.StatusUnprocessableEntity, problem.CodeRequiredFieldsMissing)
-		if p.Detail != "Moving "+key+" to in-review needs 2 fields." || p.Fix != "Resend once with both fields." {
+		if p.Detail != "Moving "+key+" to In review needs 2 fields." || p.Fix != "Resend once with both fields." {
 			t.Errorf("detail %q, fix %q", p.Detail, p.Fix)
 		}
 		wantViolations(t, p, "required_fields_missing fields.head_revision", "required_fields_missing fields.verification")
@@ -232,7 +232,7 @@ func TestReopenNeedsReason(t *testing.T) {
 
 		p := w.try(w.lead, key, "ready", nil).WantProblem(t, http.StatusUnprocessableEntity, problem.CodeRequiredFieldsMissing)
 		wantViolations(t, p, "required_fields_missing reason")
-		if p.Detail != "Moving "+key+" to ready needs a reason." {
+		if p.Detail != "Moving "+key+" to Ready needs a reason." {
 			t.Errorf("detail %q", p.Detail)
 		}
 		if b, _ := p.FixCall.Body.(map[string]any); b == nil || b["reason"] != "…" || b["to"] != "ready" {
@@ -281,7 +281,7 @@ func TestBlockedListsEachWait(t *testing.T) {
 			if jsonOf(t, got.Waits) != jsonOf(t, waits) {
 				t.Errorf("%s: waits %s; want %s", c.Handle, jsonOf(t, got.Waits), jsonOf(t, waits))
 			}
-			if p.Detail != key+" has 2 open waits that stop the move to in-progress." || !strings.Contains(p.Fix, "confirm_open_waits") {
+			if p.Detail != key+" has 2 open waits that stop the move to In progress." || !strings.Contains(p.Fix, "confirm_open_waits") {
 				t.Errorf("%s: detail %q, fix %q", c.Handle, p.Detail, p.Fix)
 			}
 		}

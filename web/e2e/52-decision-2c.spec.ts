@@ -96,7 +96,7 @@ test('Links: each look’s kind, label and host, below the options, kept once an
   await expect(optionA.locator('input[type="radio"]')).not.toBeChecked()
 
   // Blocks: the ticket and the move it waits on (decision-2c.html).
-  await expect(card.getByTestId('card-blocks')).toHaveText(`${blocked} leaving ready`)
+  await expect(card.getByTestId('card-blocks')).toHaveText(`${blocked} leaving Ready`)
   // About: in the card's facts and the page's, with no wait on either ticket.
   await expect(card.getByTestId('card-about')).toHaveText(`${a1}, ${a2} · the answer is written on each; neither waits`)
   await expect(page.getByTestId('decision-about')).toHaveText(`${a1}, ${a2}`)

@@ -19,7 +19,9 @@ import { Link } from 'react-router'
 import type { DecisionAnswerOut, DecisionKind, DecisionOption, DecisionView } from '../../api/types'
 import { LookFirst } from '../../components/LookFirst'
 import { ApiError, api, call } from '../../api/client'
-import { useMembers } from '../../api/queries'
+import { useConfig, useMembers } from '../../api/queries'
+import { wsOfTicket } from '../../lib/current'
+import { stateLabel } from '../../lib/workflow'
 import { ProblemNotice } from '../../components/ProblemNotice'
 import { Check, ChevronDown, Clock, Pause, Warning } from '../../icons'
 import { cx } from '../../lib/cx'
@@ -1094,8 +1096,8 @@ export function Facts({ d, now, here }: { d: DecisionView; now: number; here?: s
                       {k}
                     </Link>
                   )}
-                  {/* The move it waits on (decision-2c.html: "PA-21 leaving backlog"). */}
-                  {d.blocks_leaving?.[k] ? ` leaving ${d.blocks_leaving[k]}` : ''}
+                  {/* The move it waits on (decision-2c.html: "PA-21 leaving Backlog"). */}
+                  {d.blocks_leaving?.[k] && <Leaving ticket={k} state={d.blocks_leaving[k]} />}
                 </span>
               ))}
           {d.blocks_count > blocks.length ? ` and ${d.blocks_count - blocks.length} more` : ''}
@@ -1271,4 +1273,10 @@ function recommendedText(key: string, options: DecisionOption[]): string {
 function blocksText(keys: readonly string[], count: number): string {
   const more = count - keys.length
   return `${keys.join(', ')}${more > 0 ? `${keys.length ? ' ' : ''}+${more}` : ''}`
+}
+
+/** " leaving Backlog": the state a blocked ticket's move out of waits on the decision, by its label. */
+function Leaving({ ticket, state }: { ticket: string; state: string }) {
+  const cfg = useConfig(wsOfTicket(ticket)).data?.config
+  return <> leaving {stateLabel(cfg, state)}</>
 }

@@ -180,8 +180,8 @@ export function allowedOf(p: ProblemDoc): Target[] {
   return Array.isArray(a) ? (a as Target[]) : []
 }
 
-/** "ready; wont-fix (human-only; needs wont_fix_reason)". */
-export function allowedText(targets: Target[]): string {
+/** "Ready; Won't fix (human-only; needs won’t fix reason)"; stateName names a state. */
+export function allowedText(targets: Target[], stateName: (key: string) => string = (k) => k): string {
   if (targets.length === 0) return 'none'
   return targets
     .map((t) => {
@@ -192,7 +192,7 @@ export function allowedText(targets: Target[]): string {
       const sets = (t.needs_one_of ?? []).filter((set): set is string[] => !!set?.length)
       if (sets.length) notes.push(`needs ${oneOfWords(sets, (p) => fieldLabel(p).toLowerCase())}`)
       if (t.roles?.length) notes.push(`role ${t.roles.join(' or ')}`)
-      return notes.length ? `${t.to} (${notes.join('; ')})` : t.to
+      return notes.length ? `${stateName(t.to)} (${notes.join('; ')})` : stateName(t.to)
     })
     .join('; ')
 }

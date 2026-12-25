@@ -146,7 +146,7 @@ test('a Reopen whose ticket changed under the list says what changed, keeps what
   await picture(page, 'finished-reopen-conflict', false)
   want(await move(lead.web, edited, 'ready', { reason: 'Still wanted.' }), 200, 'lead reopens it first')
   await send.click()
-  await expect(conflict).toContainText('moved it. It is in ready now, so this move was not made.')
+  await expect(conflict).toContainText('moved it. It is in Ready now, so this move was not made.')
   await expect(form.getByLabel(/reason/i)).toHaveValue('Still wanted on the old page.')
   await expect(send).toBeDisabled()
   expect(posts).toHaveLength(2)

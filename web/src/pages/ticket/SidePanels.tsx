@@ -12,7 +12,7 @@ import type { Config, CurrentView, TicketView } from '../../api/types'
 import { Chevron, Claim, Flag, Handoff, Question, Shield } from '../../icons'
 import { cx } from '../../lib/cx'
 import { actorDetail, actorLine, actorShort, ago, agoShort, dateTime, dayClock, fieldLabel, shortDate } from '../../lib/format'
-import { tableColumns, valueText } from '../../lib/workflow'
+import { stateLabel, tableColumns, valueText } from '../../lib/workflow'
 import { Button } from '../../ui/Button'
 import { FieldText } from '../../ui/FieldText'
 import { Panel } from '../../ui/Panel'
@@ -250,7 +250,7 @@ function Fields({ t, arc, cfg, canWrite }: { t: TicketView; arc: string | undefi
             <span key={n}>
               {i > 0 ? ', ' : ''}
               {fieldLabel(n).toLowerCase()}
-              {required.has(n) && <strong className={s.req}> (required in {t.state})</strong>}
+              {required.has(n) && <strong className={s.req}> (required in {stateLabel(cfg, t.state)})</strong>}
             </span>
           ))}
           .{/* The how only for someone who can (round 2, R2-70). */}

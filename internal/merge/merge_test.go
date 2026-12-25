@@ -255,3 +255,20 @@ func TestMergeRetargetHeld(t *testing.T) {
 		w.Check(t)
 	})
 }
+
+// TestMergeClosedNamesLabel (BAT-75): a merge of a closed ticket, and one
+// into it, name the closed ticket and its state by the label.
+func TestMergeClosedNamesLabel(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		shut, open := w.ticket(w.lead), w.ticket(w.lead)
+		w.lead.Call("ticket.transition", apitest.P{"key": shut}, body{"idempotency_key": w.key("move"), "expected_version": w.get(shut).Ticket.Version,
+			"to": "wont-fix", "fields": body{"wont_fix_reason": "No budget this quarter"}}).WantStatus(t, http.StatusOK)
+		if p := w.merge(w.lead, shut, open).WantProblem(t, http.StatusUnprocessableEntity, problem.CodeTicketClosed); p.Detail != shut+" is Won't fix, a closed state: only an open ticket is merged." {
+			t.Errorf("a closed ticket merged: %q", p.Detail)
+		}
+		if p := w.merge(w.lead, open, shut).WantProblem(t, http.StatusUnprocessableEntity, problem.CodeDuplicateOfClosed); p.Detail != shut+" is Won't fix, a closed state: a ticket is merged only into an open one." {
+			t.Errorf("merged into a closed ticket: %q", p.Detail)
+		}
+	})
+}

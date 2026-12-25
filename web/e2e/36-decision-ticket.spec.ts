@@ -153,7 +153,7 @@ test('Answer opens the card in place; entries keep the words; an override collap
   await expect(dialog.getByTestId('blocked-wait')).toHaveAttribute('data-target', d3.key)
   await expect(dialog.getByRole('link', { name: d3.key })).toHaveAttribute('href', `/d/${d3.key}`)
   await dialog.getByRole('button', { name: 'Move anyway (recorded)', exact: true }).click()
-  await expect(page.getByTestId('ticket-state')).toContainText('in-progress')
+  await expect(page.getByTestId('ticket-state')).toContainText('In progress')
   expect(await ticketState(lead.web, t3)).toBe('in-progress')
   const feed = want(await lead.web.call('GET', `/v1/workspaces/PA/events?ticket=${t3}&types=ticket.transitioned&full=true`), 200, 'event.read')
   expect(JSON.stringify(feed.events.at(-1)?.data)).toContain(d3.key)

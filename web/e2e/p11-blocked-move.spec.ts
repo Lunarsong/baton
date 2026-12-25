@@ -49,7 +49,7 @@ test('a move blocked by two decisions and a full column, in words, passed on the
   await expect(decisions.first()).toContainText('waiting on')
   await expect(decisions.first().getByTestId('blocked-answer')).toHaveAttribute('href', `/d/${d1.key}`)
   await expect(decisions.nth(1)).toHaveAttribute('data-target', d2.key)
-  await expect(dialog.getByTestId('blocked-wip')).toContainText(`in-progress holds ${limit} ${limit === 1 ? 'ticket' : 'tickets'}; its WIP limit is ${limit}.`)
+  await expect(dialog.getByTestId('blocked-wip')).toContainText(`In progress holds ${limit} ${limit === 1 ? 'ticket' : 'tickets'}; its WIP limit is ${limit}.`)
   await expect(dialog.getByTestId('blocked-wip').getByRole('link', { name: filler })).toBeVisible()
   // No raw code, no advice about findings that are not there.
   await expect(dialog).not.toContainText('Wip')
@@ -57,7 +57,7 @@ test('a move blocked by two decisions and a full column, in words, passed on the
   await expect(dialog.getByTestId('blocked-anyway')).toContainText('the move records that you skipped 2 open decisions and the WIP limit')
 
   await dialog.getByRole('button', { name: 'Move anyway (recorded)', exact: true }).click()
-  await expect(page.getByTestId('ticket-state')).toContainText('in-progress')
+  await expect(page.getByTestId('ticket-state')).toContainText('In progress')
   const feed = want(await lead.web.call('GET', `/v1/workspaces/PA/events?ticket=${t}&types=ticket.transitioned&full=true`), 200, 'event.read')
   const moved = feed.events.at(-1)
   expect(moved?.data).toMatchObject({ to: 'in-progress', confirmed_wip: { state: 'in-progress', limit } })

@@ -223,7 +223,7 @@ export function forYouHref(c: Pick<Card, 'key' | 'owed_by_me' | 'lean_on' | 'wai
   }
 }
 
-/** The move's label, as the step's buttons say it: "Approve", "Reject". */
-export function moveWord(t: Pick<Target, 'label' | 'to'>): string {
-  return t.label ? `${t.label.charAt(0).toUpperCase()}${t.label.slice(1)}` : `Move to ${t.to}`
+/** The move's label, as the step's buttons say it: "Approve", "Reject"; a move with none names its state, by stateName. */
+export function moveWord(t: Pick<Target, 'label' | 'to'>, stateName: (key: string) => string = (k) => k): string {
+  return t.label ? `${t.label.charAt(0).toUpperCase()}${t.label.slice(1)}` : `Move to ${stateName(t.to)}`
 }

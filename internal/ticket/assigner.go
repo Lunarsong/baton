@@ -247,11 +247,11 @@ func firstReady(cfg *workflow.Config) (workflow.State, bool) {
 func mayEnter(c *core.Cmd, t *target, ready workflow.State) (string, error) {
 	cfg := &t.sp.Config
 	if !readyMet(cfg, ready, t) {
-		return problem.CodeRequiredFieldsMissing + ": " + ready.Name + "'s required fields are not all filled", nil
+		return problem.CodeRequiredFieldsMissing + ": " + cfg.StateLabel(ready.Name) + "'s required fields are not all filled", nil
 	}
 	edge := cfg.Edge(cfg.Workflow.Initial, ready.Name)
 	if edge == nil {
-		return problem.CodeTransitionNotAllowed + ": no move leads from " + cfg.Workflow.Initial + " to " + ready.Name, nil
+		return problem.CodeTransitionNotAllowed + ": no move leads from " + cfg.StateLabel(cfg.Workflow.Initial) + " to " + cfg.StateLabel(ready.Name), nil
 	}
 	if guardAssignReadyMove.Off() {
 		return "", nil
@@ -359,7 +359,7 @@ func autoApply(c *core.Cmd, t *target, id string, out *api.TicketCreateOut) erro
 		}
 		out.Warnings = append(out.Warnings, problem.Violation{Code: api.WarnAutoNotReady, Field: "assign",
 			Detail: fmt.Sprintf("Filed in %s: it could not enter %s on creation (%s). %s sees it once it is in %s.",
-				a.state, a.notReady, a.why, who, a.notReady)})
+				t.sp.Config.StateLabel(a.state), t.sp.Config.StateLabel(a.notReady), a.why, who, t.sp.Config.StateLabel(a.notReady))})
 	}
 	if a.view == nil {
 		return nil

@@ -301,7 +301,7 @@ func (t *approvalTarget) edgeRoles() [][]string {
 // names roles; a role must be one each such edge names; the arcs
 // approvers approve an arc's plan.
 func (t *approvalTarget) mayApprove(entry string) string {
-	state := t.w.Target
+	state := t.cfg.StateLabel(t.w.Target)
 	arcs := t.w.OwedBy == partyArcsApprovers
 	if label, isRole := strings.CutPrefix(entry, partyRole); isRole {
 		if arcs {

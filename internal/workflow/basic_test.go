@@ -84,15 +84,15 @@ func TestBasicSeedMatchesDesign(t *testing.T) {
 
 	// Design 5's states: category, awaits_human and what entering needs.
 	wantStates := []State{
-		{Name: "backlog", Category: CategoryBacklog},
-		{Name: "ready", Category: CategoryReady, RequiredFields: []string{"summary.goal"}},
-		{Name: "in-progress", Category: CategoryActive},
-		{Name: "in-review", Category: CategoryReview, RequiredFields: []string{"head_revision", "verification"}},
-		{Name: "awaiting-approval", Category: CategoryReview, AwaitsHuman: true},
-		{Name: "approved", Category: CategoryReview},
-		{Name: "done", Category: CategoryDone, RequiredOneOf: [][]string{{"merged_revision"}, {"result_ref"}}},
+		{Name: "backlog", Label: "Backlog", Category: CategoryBacklog},
+		{Name: "ready", Label: "Ready", Category: CategoryReady, RequiredFields: []string{"summary.goal"}},
+		{Name: "in-progress", Label: "In progress", Category: CategoryActive},
+		{Name: "in-review", Label: "In review", Category: CategoryReview, RequiredFields: []string{"head_revision", "verification"}},
+		{Name: "awaiting-approval", Label: "Awaiting approval", Category: CategoryReview, AwaitsHuman: true},
+		{Name: "approved", Label: "Approved", Category: CategoryReview},
+		{Name: "done", Label: "Done", Category: CategoryDone, RequiredOneOf: [][]string{{"merged_revision"}, {"result_ref"}}},
 		{Name: "wont-fix", Label: "Won't fix", Category: CategoryClosed, RequiredFields: []string{"wont_fix_reason"}},
-		{Name: DuplicateState, Category: CategoryClosed},
+		{Name: DuplicateState, Label: "Duplicate", Category: CategoryClosed},
 	}
 	if !reflect.DeepEqual(cfg.Workflow.States, wantStates) {
 		t.Errorf("states:\n got %+v\nwant %+v", cfg.Workflow.States, wantStates)

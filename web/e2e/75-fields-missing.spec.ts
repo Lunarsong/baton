@@ -59,9 +59,10 @@ test('a ticket a workflow save maps into a state without its required fields sho
   await openTicket(page, t)
   const notice = page.getByTestId('fields-missing')
   await expect(notice).toContainText(
-    // The removed state by the label the remap entry kept (R190); in-review has no label, so its key.
-    new RegExp(`^Fields missing: in-review asks for head_revision and verification, and ${t} has neither\\. \\S+ moved it here from QA when QA was removed, in version ${v} of the workflow\\.`),
+    // The removed state by the label the remap entry kept (R190).
+    new RegExp(`^Fields missing: In review asks for head_revision and verification, and ${t} has neither\\. \\S+ moved it here from QA when QA was removed, in version ${v} of the workflow\\.`),
   )
+  await expect(page.getByTestId('fields-unset')).toContainText('head revision (required in In review)')
   // The second line is the notice's muted fix line, as drawn (ticket-2d.html).
   const muted = await page.evaluate(() => {
     const p = document.body.appendChild(document.createElement('p'))

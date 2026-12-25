@@ -119,7 +119,7 @@ func settleHandler() core.Write[api.ItemSettleIn, settleTarget, api.ItemSettleOu
 				v.Add(p)
 			}
 			if t.ref.Category == workflow.CategoryDone || t.ref.Category == workflow.CategoryClosed {
-				v.Add(problem.TicketClosed(fmt.Sprintf("%s is %s, a %s state: its items change only once it is reopened.", t.ref.Key, t.ref.State, t.ref.Category)))
+				v.Add(problem.TicketClosed(t.ref.Stands() + ": its items change only once it is reopened."))
 			}
 			for key, n := range t.open {
 				if n > api.ItemsOpenMax && !guardTooManyItems.Off() {
@@ -198,7 +198,7 @@ func (t *settleTarget) target(c *core.Cmd, at, key string) (*problem.Problem, er
 	}
 	t.open[key]++
 	if ref.Category == workflow.CategoryDone || ref.Category == workflow.CategoryClosed {
-		p := problem.TicketClosed(fmt.Sprintf("%s is %s, a %s state: an item moves only to an open ticket.", key, ref.State, ref.Category))
+		p := problem.TicketClosed(ref.Stands() + ": an item moves only to an open ticket.")
 		p.Field = at + ".ticket"
 		return p, nil
 	}

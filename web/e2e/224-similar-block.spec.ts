@@ -25,7 +25,7 @@ test('the section sits under the description in the main column, and Not related
   const row = s.locator('[data-testid="similar-row"][data-key="PA-5"]')
   await expect(row).toHaveAttribute('data-band', 'strong')
   await expect(row.getByTestId('similar-strong')).toHaveText('Strong match')
-  await expect(row).toContainText('in-review')
+  await expect(row).toContainText('In review')
   await expect(row.getByRole('link', { name: 'Open', exact: true })).toHaveAttribute('href', '/t/PA-5')
   await expect(row.getByRole('link', { name: 'Open', exact: true })).not.toHaveAttribute('target', '_blank')
 

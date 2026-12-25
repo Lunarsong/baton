@@ -357,7 +357,7 @@ func transitionWith(settled *int64, related bool) core.Write[api.TicketTransitio
 			// An arc's approval needs no claim (R221), but is refused,
 			// as the lease is, while no claim source is registered (R222).
 			if !arcApproval(&t.sp.Config, t.tk) {
-				if err := lease(c, t.tk, t.sp.category(t.tk.State), WriteMove); err != nil {
+				if err := lease(c, t.tk, t.sp, WriteMove); err != nil {
 					return err
 				}
 			} else if Claims() == nil {
@@ -656,7 +656,7 @@ func transitionRules(c *core.Cmd, in *api.TicketTransitionIn, t *target, r *rule
 	// waits on it, none of which the merge does.
 	if b.To == workflow.DuplicateState && t.tk.State != b.To && !guardUseMarkDuplicate.Off() {
 		if _, ok := t.sp.Config.StateByName(b.To); ok {
-			p := problem.New(problem.CodeUseMarkDuplicate, fmt.Sprintf("%s moves into %s only by a merge into the ticket it duplicates.", key, b.To),
+			p := problem.New(problem.CodeUseMarkDuplicate, fmt.Sprintf("%s moves into %s only by a merge into the ticket it duplicates.", key, t.sp.Config.StateLabel(b.To)),
 				fmt.Sprintf("Merge it with ticket.mark_duplicate (POST /v1/tickets/%s/duplicate), naming that ticket in of.", key))
 			p.FixCall = &problem.FixCall{Method: http.MethodPost, Path: "/v1/tickets/" + key + "/duplicate",
 				Body: map[string]any{"expected_version": t.tk.Version, "of": "…", "reason": "…"}}
@@ -669,7 +669,7 @@ func transitionRules(c *core.Cmd, in *api.TicketTransitionIn, t *target, r *rule
 	// closed state would leave what the merge moved on the other ticket.
 	if t.tk.State == workflow.DuplicateState && b.To != t.tk.State && closedCategory(t.sp.category(b.To)) {
 		r.add(problem.New(problem.CodeTransitionNotAllowed,
-			fmt.Sprintf("%s leaves %s only by an unmerge, a move into an open state; %s is a %s state.", key, t.tk.State, b.To, t.sp.category(b.To)),
+			fmt.Sprintf("%s leaves %s only by an unmerge, a move into an open state; %s is a %s state.", key, t.sp.Config.StateLabel(t.tk.State), t.sp.Config.StateLabel(b.To), t.sp.category(b.To)),
 			fmt.Sprintf("Unmerge %s with a move to ready and a reason, then move it on from there.", key)))
 		return
 	}
@@ -705,7 +705,7 @@ func transitionRules(c *core.Cmd, in *api.TicketTransitionIn, t *target, r *rule
 	// An arc's open children are reported alone: the move waits on them,
 	// whatever else it lacks.
 	if len(t.openChildren) > 0 {
-		r.add(childrenOpenRefusal(c.WSKey, key, b.To, t.openChildren))
+		r.add(childrenOpenRefusal(c.WSKey, key, t.sp.Config.StateLabel(b.To), t.openChildren))
 		return
 	}
 	var missing, blocked []problem.Violation
@@ -782,7 +782,7 @@ func transitionRules(c *core.Cmd, in *api.TicketTransitionIn, t *target, r *rule
 		if b.Summary != nil {
 			// An edit of nothing counts as none: say so, since one was sent (BAT-110).
 			detail = fmt.Sprintf("The summary edit sent with the move repeats the current text, so it counts as none. Leaving %s for %s needs an edit that changes the text since %s entered %s.",
-				t.tk.State, b.To, key, t.tk.State)
+				t.sp.Config.StateLabel(t.tk.State), t.sp.Config.StateLabel(b.To), key, t.sp.Config.StateLabel(t.tk.State))
 		}
 		p := problem.New(problem.CodeSummaryEditRequired, detail,
 			"Resend the move with a summary edit that changes what the summary says of where the work stands: summary, with the summary's expected_version.")
@@ -829,7 +829,7 @@ func transitionRules(c *core.Cmd, in *api.TicketTransitionIn, t *target, r *rule
 		}
 	}
 	if wip != nil && res.WIP != nil {
-		fix := fmt.Sprintf("Move a ticket out of %s first, or raise its WIP limit (config.change); a human in a web session may move past it, on the record, with confirm_wip.", res.WIP.State)
+		fix := fmt.Sprintf("Move a ticket out of %s first, or raise its WIP limit (config.change); a human in a web session may move past it, on the record, with confirm_wip.", t.sp.Config.StateLabel(res.WIP.State))
 		// The column's tickets past those listed are counted (R245): its
 		// count leaves paused work out, as columnKeys does.
 		rest := res.WIP.Count - len(t.column)

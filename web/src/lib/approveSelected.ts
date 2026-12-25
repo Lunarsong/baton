@@ -40,11 +40,13 @@ export function chosen(selected: ReadonlySet<string>, listed: readonly string[])
  * Each ticket chosen, planned from its row and its version as just read:
  * the move that approves its state, or why it is not approved (it moved,
  * it left the state its row shows, or the viewer may not approve it).
+ * stateName names a state.
  */
 export function plan(
   rows: readonly { ticket?: string; state?: string }[],
   read: ReadonlyMap<string, { state: string; version: number }>,
   toOf: (state: string) => string | undefined,
+  stateName: (key: string) => string = (k) => k,
 ): { planned: Planned[]; not: NotApproved[] } {
   const planned: Planned[] = []
   const not: NotApproved[] = []
@@ -52,8 +54,8 @@ export function plan(
     const key = r.ticket ?? ''
     const t = read.get(key)
     const to = t && toOf(t.state)
-    if (!t) not.push({ key, line: `${key}: It is no longer waiting in ${r.state ?? 'its state'}.` })
-    else if (r.state && t.state !== r.state) not.push({ key, line: `${key}: It moved to ${t.state} since this list was read.` })
+    if (!t) not.push({ key, line: `${key}: It is no longer waiting in ${r.state ? stateName(r.state) : 'its state'}.` })
+    else if (r.state && t.state !== r.state) not.push({ key, line: `${key}: It moved to ${stateName(t.state)} since this list was read.` })
     else if (!to) not.push({ key, line: `${key}: You may not approve it from here.` })
     else planned.push({ key, version: t.version, to })
   }

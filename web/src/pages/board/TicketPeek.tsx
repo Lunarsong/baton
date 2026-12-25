@@ -62,6 +62,7 @@ import { moveIsPrimary, TicketFacts } from '../ticket/TicketHeader'
 import { WaitsBlock } from '../ticket/WaitsBlock'
 import s from './TicketPeek.module.css'
 import { pageTitle, setTitle } from '../../lib/title'
+import { stateLabel } from '../../lib/workflow'
 
 /** How many of the newest entries the panel shows. */
 const LATEST = 3
@@ -193,7 +194,7 @@ export function TicketPeek({ ticketKey: key, onChanged, onClose, returnFocus }: 
   // The review step takes the panel's place, in the same sheet (DC-G2).
   if (move.reviewing) return <>{move.ui}</>
 
-  const viewer = { handle: me?.person.handle ?? '', roles: mship?.roles ?? [], kindOf: (h: string) => memberList.find((m) => m.handle === h)?.kind }
+  const viewer = { handle: me?.person.handle ?? '', roles: mship?.roles ?? [], kindOf: (h: string) => memberList.find((m) => m.handle === h)?.kind, stateName: (st: string) => stateLabel(cfg, st) }
   return (
     <Dialog
       title={title}
@@ -213,7 +214,7 @@ export function TicketPeek({ ticketKey: key, onChanged, onClose, returnFocus }: 
         ) : (
           <>
             {ticket.error ? <ProblemNotice error={ticket.error} /> : null}
-            <TicketFacts t={t} cur={cur} members={memberList} now={now} faces={20} runBy={ticket.data?.assignee_responsible} />
+            <TicketFacts t={t} cur={cur} members={memberList} now={now} faces={20} config={cfg} runBy={ticket.data?.assignee_responsible} />
             {canWrite ? (
               <div className={s.actions} data-testid="peek-actions">
                 {/* Move is the panel's one primary action, unless an approval

@@ -93,7 +93,7 @@ func takeHandler() core.Write[api.ClaimTakeIn, takeTarget, api.ClaimOut] {
 		},
 		Rules: func(c *core.Cmd, in *api.ClaimTakeIn, t *takeTarget, v *core.Violations) {
 			if t.ref.Category == workflow.CategoryDone || t.ref.Category == workflow.CategoryClosed {
-				v.Add(problem.New(problem.CodeTicketClosed, fmt.Sprintf("%s is %s, so it cannot be claimed.", t.ref.Key, t.ref.State), ""))
+				v.Add(problem.New(problem.CodeTicketClosed, fmt.Sprintf("%s is %s, so it cannot be claimed.", t.ref.Key, t.ref.StateLabel()), ""))
 			}
 			if t.held != nil {
 				v.Add(claimHeld(t.ref.Key, t.held, c.Now, t.cfg))

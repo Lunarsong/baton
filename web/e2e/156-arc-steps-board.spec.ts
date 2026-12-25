@@ -30,7 +30,7 @@ test("the board names each card's arc, says paused in words, and Lanes: arc grou
   const lanes = page.getByRole('combobox', { name: 'Lanes', exact: true })
   await lanes.selectOption('none')
   const card = (k: string) => page.locator(`[data-testid="card"]:has([data-card-link="${k}"])`)
-  if (isMobile) await page.getByRole('tab', { name: /^ready/ }).click()
+  if (isMobile) await page.getByRole('tab', { name: /^Ready/ }).click()
   // A ticket under the paused arc names it, its key and title, then its
   // steps led by its type word (R465), and says Paused; the column's count
   // leaves it out and its head says how many.
@@ -41,8 +41,8 @@ test("the board names each card's arc, says paused in words, and Lanes: arc grou
   await expect(card(w.loose[0]).getByTestId('card-arc')).toHaveCount(0)
   await expect(card(w.loose[0]).getByTestId('card-paused')).toHaveCount(0)
   if (isMobile) {
-    await expect(page.getByRole('tab', { name: /^ready/ }).getByTestId('tab-paused')).toHaveText('1 paused')
-    await page.getByRole('tab', { name: /^in-progress/ }).click()
+    await expect(page.getByRole('tab', { name: /^Ready/ }).getByTestId('tab-paused')).toHaveText('1 paused')
+    await page.getByRole('tab', { name: /^In progress/ }).click()
   } else {
     const ready = page.locator('[data-testid="column-head"][data-state="ready"]')
     // In the head beside the count, as the design draws it; not on the note.

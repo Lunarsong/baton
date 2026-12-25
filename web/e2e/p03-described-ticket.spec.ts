@@ -38,7 +38,7 @@ test('create a described ticket and move it to ready @webkit', async ({ leadPage
   // The header's Move (round 1, R1-19).
   await pickMove(page, t, 'ready')
   await expect(page.getByTestId('missing-fields')).toHaveCount(0)
-  await expect(page.getByTestId('ticket-state')).toContainText('ready')
+  await expect(page.getByTestId('ticket-state')).toContainText('Ready')
   expect(want(await lead.web.call('GET', `/v1/tickets/${t}`), 200, 'ticket.get').ticket.state).toBe('ready')
 })
 

@@ -167,7 +167,7 @@ func Add(c *core.Cmd, t *ticket.Ref, kind, target string, due *int64) (*Wait, er
 	// The callers check both rules at stage 10, every broken one at once;
 	// these are the backstop.
 	if t.Category == workflow.CategoryDone || t.Category == workflow.CategoryClosed {
-		return nil, problem.TicketClosed(fmt.Sprintf("%s is %s, a %s state: a closed ticket waits on nothing.", t.Key, t.State, t.Category))
+		return nil, problem.TicketClosed(t.Stands() + ": a closed ticket waits on nothing.")
 	}
 	var open int
 	if err := c.Q.QueryRowContext(c.Ctx, "SELECT COUNT(*) FROM wait WHERE workspace_id = ? AND ticket_id = ? AND state = 'open'",
@@ -482,6 +482,11 @@ type Owing func(ctx context.Context, q store.Queryer, ws int64, targets []string
 type Named struct {
 	// Name is the target as people call it: a decision's key.
 	Name string
+	// Label is the state an approval wait is in as words name it, where
+	// Name is its key; "" for another kind.
+	Label string
+	// arcLabel is that state's label in the arc workflow, for an arc's wait.
+	arcLabel string
 	// By names the party that owes the next step: a handle, role:<label>
 	// or any_human, and the actors now able to give it.
 	By OwedBy

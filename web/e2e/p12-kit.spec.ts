@@ -37,7 +37,7 @@ test('a full column and an over-full one say so in a word and a tone; the catego
   if (isMobile) {
     // The phone's state tabs carry the limit too, and say over or full in
     // words as the desktop's heads do (round 1, R1-25).
-    await expect(page.getByRole('tablist', { name: 'States' }).getByRole('tab', { name: new RegExp(`^backlog\\s*${backlog}/${backlog - 1} · over$`) })).toBeVisible()
+    await expect(page.getByRole('tablist', { name: 'States' }).getByRole('tab', { name: new RegExp(`^Backlog\\s*${backlog}/${backlog - 1} · over$`) })).toBeVisible()
   } else {
     await expect(head('backlog').getByTestId('column-count')).toHaveAttribute('data-wip', 'over')
     await expect(head('backlog')).toContainText('over')

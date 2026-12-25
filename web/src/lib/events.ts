@@ -22,14 +22,14 @@ export function eventProposal(e: FeedEvent): string | undefined {
   return typeof k === 'string' && k ? k : undefined
 }
 
-/** "moved from in-progress to in-review", "changed title and labels", … */
-export function describeEvent(e: FeedEvent): string {
+/** "moved from In progress to In review", "changed title and labels", …; stateName names a ticket's state. */
+export function describeEvent(e: FeedEvent, stateName: (key: string) => string = (k) => k): string {
   const d = obj(e.data)
   switch (e.type) {
     case 'ticket.created':
-      return `created ${valueText(d.key) || 'the ticket'}${d.state ? ` in ${valueText(d.state)}` : ''}`
+      return `created ${valueText(d.key) || 'the ticket'}${d.state ? ` in ${stateName(valueText(d.state))}` : ''}`
     case 'ticket.transitioned': {
-      let s = `moved from ${valueText(d.from) || '?'} to ${valueText(d.to) || '?'}`
+      let s = `moved from ${stateName(valueText(d.from)) || '?'} to ${stateName(valueText(d.to)) || '?'}`
       // A move a human confirmed past the column's limit says so, as the WIP
       // dialog promised it would be recorded (round 3, R3-21).
       const wip = obj(d.confirmed_wip)

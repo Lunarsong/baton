@@ -226,7 +226,7 @@ describe('the Fields and Findings cards', () => {
         ...world.workflow,
         states: [
           { name: 'backlog', category: 'backlog' },
-          { name: 'in-review', category: 'active', required_fields: ['summary.goal', 'risk'] },
+          { name: 'in-review', label: 'In review', category: 'active', required_fields: ['summary.goal', 'risk'] },
           { name: 'done', category: 'done', required_one_of: [['head_revision', 'risk']] },
         ],
       },
@@ -246,12 +246,12 @@ describe('the Fields and Findings cards', () => {
     expect(mine).toHaveLength(5)
     const p = fieldProblems(mine, read)
     expect(p.byField.get('a.b')).toEqual(['Max is 0; it is 1 to 16384, or left out for 4000.'])
-    expect(p.byField.get('risk')).toEqual(['Required in the states “in-review” and “done”, and in the project state “open”. Take it out of their required fields in the workflow editor first.'])
+    expect(p.byField.get('risk')).toEqual(['Required in the states “In review” and “done”, and in the project state “open”. Take it out of their required fields in the workflow editor first.'])
     expect(p.attrs).toEqual(['"x" is neither a defined field nor one of title, type.'])
     expect(p.card).toEqual([])
     expect(splitProblems(list, 'labels').mine).toEqual([])
     const one = fieldProblems([list[1]], read)
-    expect(one.byField.get('risk')).toEqual(['Required in the state “in-review”. Take it out of its required fields in the workflow editor first.'])
+    expect(one.byField.get('risk')).toEqual(['Required in the state “In review”. Take it out of its required fields in the workflow editor first.'])
   })
 })
 

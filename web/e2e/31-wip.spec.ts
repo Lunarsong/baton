@@ -26,18 +26,18 @@ test('a full column lists its tickets, and a human moves past its limit on the r
   await openTicket(page, second)
   // The header's Move (round 1, R1-19).
   await pickMove(page, second, 'ready')
-  const dialog = page.getByRole('dialog', { name: 'ready is at its WIP limit' })
-  await expect(dialog.getByTestId('wip-limit')).toHaveText(`ready holds ${limit} ${limit === 1 ? 'ticket' : 'tickets'}; its WIP limit is ${limit}.`)
+  const dialog = page.getByRole('dialog', { name: 'Ready is at its WIP limit' })
+  await expect(dialog.getByTestId('wip-limit')).toHaveText(`Ready holds ${limit} ${limit === 1 ? 'ticket' : 'tickets'}; its WIP limit is ${limit}.`)
   await expect(dialog.getByTestId('wip-tickets').getByRole('link', { name: first })).toBeVisible()
   // Keeping it here moves nothing.
   // Its dismiss button is Cancel, as in every dialog (round 1, R1-58).
   await dialog.getByRole('button', { name: 'Cancel' }).click()
   await expect(dialog).toBeHidden()
-  await expect(page.getByTestId('ticket-state')).toContainText('backlog')
+  await expect(page.getByTestId('ticket-state')).toContainText('Backlog')
 
   await pickMove(page, second, 'ready')
-  await page.getByRole('dialog', { name: 'ready is at its WIP limit' }).getByRole('button', { name: 'Move anyway', exact: true }).click()
-  await expect(page.getByTestId('ticket-state')).toContainText('ready')
+  await page.getByRole('dialog', { name: 'Ready is at its WIP limit' }).getByRole('button', { name: 'Move anyway', exact: true }).click()
+  await expect(page.getByTestId('ticket-state')).toContainText('Ready')
   const feed = want(await lead.web.call('GET', `/v1/workspaces/PA/events?ticket=${second}&types=ticket.transitioned&full=true`), 200, 'event.read')
   const moved = feed.events.at(-1)
   expect(moved?.data).toMatchObject({ from: 'backlog', to: 'ready', confirmed_wip: { state: 'ready', limit, count: limit } })
@@ -45,7 +45,7 @@ test('a full column lists its tickets, and a human moves past its limit on the r
   // The board's count says the limit is enforced.
   await page.goto('/w/PA/board')
   // On a phone the board shows one column at a time, chosen by its tab.
-  if (isMobile) await page.getByRole('tablist', { name: 'States' }).getByRole('tab', { name: /^ready\s*\d+/ }).tap()
+  if (isMobile) await page.getByRole('tablist', { name: 'States' }).getByRole('tab', { name: /^Ready\s*\d+/ }).tap()
   const count = page.locator('[data-testid="column-head"][data-state="ready"] [data-testid="column-count"]')
   await expect(count).toHaveText(`${limit + 1}/${limit}`)
   await expect(count).toHaveAttribute('title', `WIP limit ${limit}: a move into a full column is refused, unless a human confirms it, on the record`)

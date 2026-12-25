@@ -29,15 +29,15 @@ func TestDigestFlow(t *testing.T) {
 			return d
 		}
 		d := read(impl)
-		for _, want := range []string{"Claim a ticket before you work on it, and move it into in-progress", "never moves one on words alone",
-			"When the work is done, move it into in-review.", "release the claim."} {
+		for _, want := range []string{"Claim a ticket before you work on it, and move it into In progress", "never moves one on words alone",
+			"When the work is done, move it into In review.", "release the claim."} {
 			if !strings.Contains(d.Flow, want) {
 				t.Errorf("the flow paragraph with the moves off: %q; want it to hold %q", d.Flow, want)
 			}
 		}
 		w.FlowMovesOn(t, apitest.PA)
 		d = read(impl)
-		for _, want := range []string{"claim.take moves it from backlog through ready into in-progress.", "the release moves it back to ready."} {
+		for _, want := range []string{"claim.take moves it from Backlog through Ready into In progress.", "the release moves it back to Ready."} {
 			if !strings.Contains(d.Flow, want) {
 				t.Errorf("the flow paragraph with the moves on: %q; want it to hold %q", d.Flow, want)
 			}
@@ -55,8 +55,8 @@ func TestDigestFlow(t *testing.T) {
 			"body": "Reading the totals code: rounding happens per line."}).WantStatus(t, http.StatusCreated)
 		d = read(impl)
 		if len(d.Behind.Rows) != 1 || d.Behind.Rows[0].Ticket != tk.Ticket.Key || d.Behind.Rows[0].Why != api.BehindUnheld ||
-			d.Behind.Rows[0].State != "backlog" {
-			t.Errorf("the behind part: %+v; want %s, working_unheld, in backlog", d.Behind.Rows, tk.Ticket.Key)
+			d.Behind.Rows[0].State != "Backlog" {
+			t.Errorf("the behind part: %+v; want %s, working_unheld, in Backlog", d.Behind.Rows, tk.Ticket.Key)
 		}
 	})
 }

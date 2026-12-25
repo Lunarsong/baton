@@ -17,7 +17,7 @@ const oneOfWhenCut = guard('ui_needs_one_of_when_cut', "the missing-fields dialo
 const sendFilled = guard('ui_move_sends_filled', 'a move sends every input of its dialog, an empty one too, so a field of the set left empty is refused as a bad revision or reference')
 const referenceForm = guard('ui_reference_form', 'a reference field takes any text, so a bad one is refused only by the server')
 
-export function states(cfg: Config | undefined): State[] {
+export function states(cfg: Pick<Config, 'workflow'> | undefined): State[] {
   return cfg?.workflow?.states ?? []
 }
 
@@ -26,7 +26,7 @@ export function states(cfg: Config | undefined): State[] {
  * board, the cards, the move dialog, the ticket and the Dashboard name a state
  * by; the key stays what agents and the API use.
  */
-export function stateLabel(cfg: Config | undefined, key: string): string {
+export function stateLabel(cfg: Pick<Config, 'workflow'> | undefined, key: string): string {
   return states(cfg).find((s) => s.name === key)?.label || key
 }
 

@@ -47,7 +47,7 @@ test('an admin turns on Agents shape projects, and an agent at Edit moves a proj
   const history = page.getByTestId('history')
   await history.locator('summary').click()
   const ev = history.locator('[data-type="ticket.transitioned"]').first()
-  await expect(ev).toContainText('moved from idea to to-shape')
+  await expect(ev).toContainText('moved from Idea to To shape')
   await expect(ev.getByTestId('identity-line')).toContainText('coord-1')
   const got = want(await lead.web.call('GET', `/v1/tickets/${arc}`), 200, 'ticket.get') as { ticket: { state: string; changed: { by: { handle: string } } } }
   expect(got.ticket.state).toBe('to-shape')

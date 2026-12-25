@@ -89,7 +89,7 @@ func TestTicketMoveProposal(t *testing.T) {
 
 		key := w.proposed(w.coord, apitest.PA, "ticket.transition", params, wontFix(1))
 		v := w.get(w.lead, key)
-		if want := "Move " + w.tk + " from backlog to Won't fix"; v.What != want || v.Stale {
+		if want := "Move " + w.tk + " from Backlog to Won't fix"; v.What != want || v.Stale {
 			t.Errorf("proposal %s: what %q (want %q), stale %v", key, v.What, want, v.Stale)
 		}
 
@@ -209,7 +209,7 @@ func TestTicketMoveApproval(t *testing.T) {
 		w := newMoveWorld(t, engine)
 		key := w.proposed(w.coord, apitest.PA, "ticket.transition", map[string]string{"key": w.tk}, wontFix(1))
 		pat := w.Human("pat", apitest.Member, apitest.PA)
-		line := "Move " + w.tk + " from backlog to Won't fix"
+		line := "Move " + w.tk + " from Backlog to Won't fix"
 
 		// coord-1's responsible person lead owes it (R406): pat finds it
 		// under Approve's quiet line.

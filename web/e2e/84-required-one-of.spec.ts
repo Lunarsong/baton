@@ -31,17 +31,17 @@ async function backlogToDone(web: WebClient) {
 
 test('done’s field sets show with “or” between them; a set is added beside the picker, one removed with its last field, and the save keeps both', async ({ leadPage: page, lead }) => {
   await openFields(page)
-  const sets = page.getByRole('group', { name: 'Field sets done requires: every field of one set' })
+  const sets = page.getByRole('group', { name: 'Field sets Done requires: every field of one set' })
   // Each set's fields: the chips, not the Add beside them.
   await expect(sets.getByRole('group').locator(':scope > span')).toHaveText(['merged_revision', 'result_ref'])
   await expect(sets.getByText('or', { exact: true })).toHaveCount(1)
   // One control beside the required-fields picker adds a set.
-  await page.getByRole('group', { name: 'Fields done requires' }).getByLabel('Add a field set to done: a move needs every field of one set').selectOption('head_revision')
+  await page.getByRole('group', { name: 'Fields Done requires' }).getByLabel('Add a field set to Done: a move needs every field of one set').selectOption('head_revision')
   await expect(sets.getByText('or', { exact: true })).toHaveCount(2)
-  await page.getByLabel('Add a field to done’s set 3').selectOption('verification')
-  await expect(sets.getByRole('group', { name: 'done’s set 3' }).locator(':scope > span')).toHaveText(['head_revision', 'verification'])
+  await page.getByLabel('Add a field to Done’s set 3').selectOption('verification')
+  await expect(sets.getByRole('group', { name: 'Done’s set 3' }).locator(':scope > span')).toHaveText(['head_revision', 'verification'])
   // A set's last field removed removes the set.
-  await page.getByRole('button', { name: 'Remove result_ref from done’s set 2' }).click()
+  await page.getByRole('button', { name: 'Remove result_ref from Done’s set 2' }).click()
   await expect(sets.getByRole('group')).toHaveCount(2)
   await page.getByTestId('wf-review-open').click()
   await expect(page.getByTestId('wf-review')).toContainText('field sets')
@@ -74,16 +74,16 @@ test('an admin adopts the rule in a workspace made before it, as the README’s 
   // requiring none). Add a set… shows on a state with sets or the selected
   // one only, so done, without sets yet, has none until it is selected.
   await openFields(page)
-  const add = page.getByLabel('Add a field set to done: a move needs every field of one set')
+  const add = page.getByLabel('Add a field set to Done: a move needs every field of one set')
   await expect(add).toHaveCount(0)
   await page.getByTestId('wf-lane').locator('button[data-key="done"]').click()
   await add.selectOption('merged_revision')
   await add.selectOption('result_ref')
-  await page.getByRole('button', { name: 'Stop requiring merged_revision in done' }).click()
-  await expect(page.getByRole('group', { name: 'Field sets done requires: every field of one set' }).getByText('or', { exact: true })).toHaveCount(1)
+  await page.getByRole('button', { name: 'Stop requiring merged_revision in Done' }).click()
+  await expect(page.getByRole('group', { name: 'Field sets Done requires: every field of one set' }).getByText('or', { exact: true })).toHaveCount(1)
   // 3. Review and save.
   await page.getByTestId('wf-review-open').click()
-  await expect(page.getByTestId('wf-review')).toContainText('done: field sets none → merged_revision, or result_ref')
+  await expect(page.getByTestId('wf-review')).toContainText('Done: field sets none → merged_revision, or result_ref')
   await page.getByTestId('wf-save').click()
   await page.getByTestId('wf-confirm-save').click()
   await expect(page.getByTestId('wf-bar')).toHaveCount(0)
@@ -101,15 +101,15 @@ test('a move to done asks for a merge or a result, and sends only the one filled
   await expect(form).toContainText('This move needs Merged revision, or Result ref.')
   await expect(form.getByRole('group', { name: 'One set is enough: Merged revision, or Result ref' }).getByText('or', { exact: true })).toBeVisible()
   // Neither filled: each says one set is enough, and nothing is sent.
-  await page.getByRole('button', { name: 'Move to done' }).click()
+  await page.getByRole('button', { name: 'Move to Done' }).click()
   await expect(form.getByText('One set is enough: Merged revision, or Result ref.')).toHaveCount(2)
   // A bad reference is refused here, as the server would.
   const ref = form.getByLabel('Result ref', { exact: true })
   await ref.fill('two words')
-  await page.getByRole('button', { name: 'Move to done' }).click()
+  await page.getByRole('button', { name: 'Move to Done' }).click()
   await expect(form.getByText(/^A revision, an http or https address/)).toBeVisible()
   await ref.fill('v1.4.0')
-  await page.getByRole('button', { name: 'Move to done' }).click()
+  await page.getByRole('button', { name: 'Move to Done' }).click()
   await expect(form).toHaveCount(0)
   const got = want(await lead.web.call('GET', `/v1/tickets/${t}`), 200, 'ticket.get').ticket
   expect(got.state).toBe('done')

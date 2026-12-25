@@ -37,9 +37,9 @@ async function close(page: Page, t: string) {
 
 async function reopen(page: Page, t: string) {
   await pickMove(page, t, 'ready')
-  const dialog = page.getByRole('dialog', { name: `Move ${t} to ready` })
+  const dialog = page.getByRole('dialog', { name: `Move ${t} to Ready` })
   await dialog.getByLabel('Reason').fill('The export failed again')
-  await dialog.getByRole('button', { name: 'Move to ready' }).click()
+  await dialog.getByRole('button', { name: 'Move to Ready' }).click()
   await expect(dialog).toBeHidden()
 }
 
@@ -53,7 +53,7 @@ test('a close closes the open questions with the ticket, they leave the Dashboar
   await expect(page.getByRole('status').filter({ hasText: `${t} moved to` })).toContainText('2 open questions closed with it.')
   for (const id of [toLead, toImpl]) {
     const why = line(page, id).getByTestId('collapsed-why')
-    await expect(why).toHaveText(/^closed with the ticket when lead moved it to wont-fix · \d\d:\d\d\s*$/)
+    await expect(why).toHaveText(/^closed with the ticket when lead moved it to Won't fix · \d\d:\d\d\s*$/)
     // Whole: neither the state nor the time is cut off.
     expect(await why.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
   }
@@ -109,7 +109,7 @@ for (const look of LOOKS.filter((l) => lookName(l) === 'slate-light' || lookName
     await shot('05-person-reopened-toast')
     const history = page.getByTestId('history')
     await history.locator('summary').click()
-    await expect(history).toContainText('moved from wont-fix to ready')
+    await expect(history).toContainText("moved from Won't fix to Ready")
     await history.evaluate((el) => el.scrollIntoView({ block: 'center' }))
     await shot('06-person-history')
   })

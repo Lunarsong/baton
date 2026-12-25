@@ -254,7 +254,7 @@ test('when a new ticket’s first state needs a field, the tick starts off with 
   await page.getByTestId('arc-approve').click()
   const dlg = page.getByTestId('arc-move-dialog')
   await dlg.getByTestId('arc-move-confirm').click()
-  await expect(dlg).toContainText(`No ticket is made from steps 1 and 2 of ${arc}: a ticket starts in backlog, which needs fields.severity, and one made from a step has its title alone.`)
+  await expect(dlg).toContainText(`No ticket is made from steps 1 and 2 of ${arc}: a ticket starts in Backlog, which needs fields.severity, and one made from a step has its title alone.`)
   expect((want(await lead.web.call('GET', `/v1/tickets/${arc}`), 200, 'ticket.get').ticket as { state: string }).state).toBe('plan-review')
   expect(await under(lead.web, arc)).toHaveLength(0)
   await dlg.getByRole('button', { name: 'Cancel', exact: true }).click()

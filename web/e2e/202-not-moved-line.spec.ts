@@ -91,8 +91,8 @@ test("@desktop @webkit the board says Not moved in one line; Show lists each tic
   // In the board's order: backlog's two before ready's one.
   await expect(rows(page).last()).toHaveAttribute('data-key', w.ready)
   const row = (k: string) => page.locator(`[data-testid="board-not-moved-row"][data-key="${k}"]`)
-  await expect(row(w.gift)).toHaveText(`${w.gift} Plan the gift-card refund rulesplan-1 worked on this but hasn't moved it out of backlogMove it to ready, then in-progress →`)
-  await expect(row(w.ready)).toHaveText(`${w.ready} Plan the refund flow for split paymentsplan-1 worked on this but hasn't moved it out of readyMove it to in-progress →`)
+  await expect(row(w.gift)).toHaveText(`${w.gift} Plan the gift-card refund rulesplan-1 worked on this but hasn't moved it out of BacklogMove it to Ready, then In progress →`)
+  await expect(row(w.ready)).toHaveText(`${w.ready} Plan the refund flow for split paymentsplan-1 worked on this but hasn't moved it out of ReadyMove it to In progress →`)
   await expect(row(w.balance)).toContainText('impl-2 handed it off a day ago and nobody picked it up')
   await expect(row(w.balance)).toContainText('Pick it up, or ask a person who should →')
   await expect(row(w.quiet)).toHaveCount(0)

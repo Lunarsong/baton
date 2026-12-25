@@ -9,6 +9,9 @@ const BasicName = "Basic"
 // leaves it.
 const DuplicateState = "duplicate"
 
+// DuplicateLabel is its label.
+const DuplicateLabel = "Duplicate"
+
 // BasicClaimLimit is the Basic seed's limits.workspace (BAT-D102): the
 // most claims the workspace's agents hold at once. A person's claim is
 // never counted.
@@ -30,7 +33,7 @@ func readyForApproval() *NoOpen {
 }
 
 // Basic returns the Basic seed config (design 5, plan section 5): nine
-// states, the edges between them with their guards, the fields those states
+// states, each with a label in words (BAT-75), the edges between them with their guards, the fields those states
 // require, two types, four priorities, no labels, priority human-only after
 // creation, work in progress counted by claims (BAT-D102): at most
 // BasicClaimLimit agents' claims held in the workspace at once and no column
@@ -55,15 +58,15 @@ func Basic() Config {
 		Workflow: Workflow{
 			Initial: "backlog",
 			States: []State{
-				{Name: "backlog", Category: CategoryBacklog},
-				{Name: "ready", Category: CategoryReady, RequiredFields: []string{"summary.goal"}},
-				{Name: "in-progress", Category: CategoryActive},
-				{Name: "in-review", Category: CategoryReview, RequiredFields: []string{"head_revision", "verification"}},
-				{Name: "awaiting-approval", Category: CategoryReview, AwaitsHuman: true},
-				{Name: "approved", Category: CategoryReview},
-				{Name: "done", Category: CategoryDone, RequiredOneOf: [][]string{{"merged_revision"}, {"result_ref"}}},
+				{Name: "backlog", Label: "Backlog", Category: CategoryBacklog},
+				{Name: "ready", Label: "Ready", Category: CategoryReady, RequiredFields: []string{"summary.goal"}},
+				{Name: "in-progress", Label: "In progress", Category: CategoryActive},
+				{Name: "in-review", Label: "In review", Category: CategoryReview, RequiredFields: []string{"head_revision", "verification"}},
+				{Name: "awaiting-approval", Label: "Awaiting approval", Category: CategoryReview, AwaitsHuman: true},
+				{Name: "approved", Label: "Approved", Category: CategoryReview},
+				{Name: "done", Label: "Done", Category: CategoryDone, RequiredOneOf: [][]string{{"merged_revision"}, {"result_ref"}}},
 				{Name: "wont-fix", Label: "Won't fix", Category: CategoryClosed, RequiredFields: []string{"wont_fix_reason"}},
-				{Name: DuplicateState, Category: CategoryClosed},
+				{Name: DuplicateState, Label: DuplicateLabel, Category: CategoryClosed},
 			},
 			Transitions: []Transition{
 				{From: []string{"backlog"}, To: "ready"},
