@@ -230,6 +230,41 @@ func TestProgressApprovedAgain(t *testing.T) {
 	})
 }
 
+// TestProgressApprovedByReview: a ticket approved by review was decided by
+// the review's author, whoever finished it: a person's READY gives it a row
+// under their handle, and an agent's leaves it technical, though a person
+// closes it.
+func TestProgressApprovedByReview(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newProgress(t, engine)
+		w.setConfig(apitest.PA, func(cfg map[string]any) { cfg["approve_by_review"] = map[string]any{"on": true} })
+		mo, rev := w.Human("mo", apitest.Member, apitest.PA), w.Agent("rev-2", "box-r", "implementer")
+		file := func(reviewer, closer *apitest.Client, title string) string {
+			key := w.create(w.impl, apitest.PA, body{"title": title, "priority": "normal"})
+			w.walk(w.impl, key, "awaiting-approval")
+			var out api.ReviewSubmitOut
+			reviewer.Call("review.submit", apitest.P{"key": key}, body{"verdict": "READY", "body": "Checked the change against its goal."}).WantSuccess(t).JSON(t, &out)
+			if out.Approves != "now" {
+				t.Fatalf("%s: the review approves %q, want now", title, out.Approves)
+			}
+			w.move(closer, key, "done", enter("done"))
+			return key
+		}
+		person := file(mo, w.impl, "Read by a person, closed by an agent")
+		agents := file(rev, w.lead, "The gift card total rounds up")
+
+		out := w.progress(w.lead, 0)
+		wantKeys(t, "a person's", out, person)
+		if len(out.Rows) == 1 && (out.Rows[0].Passed != "person" || out.Rows[0].By != "mo" || !out.Rows[0].Approved) {
+			t.Errorf("a person's review: passed %q by %q, approved %v; want person by mo, approved", out.Rows[0].Passed, out.Rows[0].By, out.Rows[0].Approved)
+		}
+		if out.Total != 2 || out.Technical != 1 {
+			t.Errorf("counted %d, %d technical; want 2, 1", out.Total, out.Technical)
+		}
+		wantKeys(t, "the agents'", w.progress(w.lead, 0, "part", "technical"), agents)
+	})
+}
+
 // TestProgressApproveByAnotherName: an approval is the move the Approve
 // button makes, whatever a workspace calls it: tickets approved before the
 // move was renamed and after it stand on a person's approval, and the

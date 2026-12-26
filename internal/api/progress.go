@@ -71,7 +71,7 @@ type ProgressRow struct {
 	Arc         *ProgressArc     `json:"arc,omitempty" doc:"Its project: the nearest arc above it, or itself when it is an arc; absent in no project"`
 	ArcFinished bool             `json:"arc_finished,omitempty" doc:"It is an arc, accepted: the project is finished"`
 	At          int64            `json:"at" doc:"When it was done"`
-	Passed      string           `json:"passed,omitempty" enum:"person,agents" doc:"Who decided it: the kind of whoever made the approve move it stands on or, with none, the move that finished it; absent when no move did. An approval stands until a reject, a reopen or a move back over the approving step; one that leads into work, as a plan's, is none of the result"`
+	Passed      string           `json:"passed,omitempty" enum:"person,agents" doc:"Who decided it: the kind of whoever made the approve move it stands on or, with none, the move that finished it; absent when no move did. An approval by review is decided by the review's author. An approval stands until a reject, a reopen or a move back over the approving step; one that leads into work, as a plan's, is none of the result"`
 	Approved    bool             `json:"approved,omitempty" doc:"It was approved: it stands on an approve move, or the move that finished it names the review it passed on. Absent: it was closed with no approval"`
 	By          string           `json:"by,omitempty" doc:"With passed person: that person's handle" example:"lead"`
 	Pictures    []AttachmentInfo `json:"pictures,omitempty" doc:"Its newest pictures of the result, at most 3, each with its id, ticket, state, file name and hash. A picture that a decision or its answer cites, an arc's fields.pictures or a step's detail shows is what might be built, never the result"`

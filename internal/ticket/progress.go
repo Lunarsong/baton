@@ -265,7 +265,8 @@ func finishedIn(ctx context.Context, q store.Queryer, sp *space, tree *ArcTree, 
 }
 
 // readApprovers says of each ticket of the day who decided it: whoever made
-// the approve move of the result it stands on (approvalJudge) or, with none,
+// the approve move of the result it stands on (approvalJudge), or wrote the
+// review that made it, or, with no such move,
 // whoever finished it, whose move approves where it names the review it
 // passed on. A ticket no move finished has nobody. An
 // approve move is made by a person or an agent, and its name says neither.
@@ -284,7 +285,10 @@ func readApprovers(ctx context.Context, q store.Queryer, sp *space, byID map[str
 			if f == nil || judged[id] {
 				return nil
 			}
-			var p struct{ From, To, Review string }
+			var p struct {
+				From, To, Review string
+				Reviewer         *Reviewer
+			}
 			if json.Unmarshal([]byte(payload), &p) != nil {
 				return nil
 			}
@@ -299,6 +303,11 @@ func readApprovers(ctx context.Context, q store.Queryer, sp *space, byID map[str
 				f.moved, f.approved = true, approves || p.Review != ""
 				f.byPerson = kind == core.KindHuman || approves && guardProgressPerson.Off()
 				f.person = eventActor(actor, true).Handle
+				// An approval by review is the system's move: who decided is
+				// the review's author, whom it names (BAT-249).
+				if p.Reviewer != nil {
+					f.byPerson, f.person = p.Reviewer.Kind == core.KindHuman, p.Reviewer.Handle
+				}
 			}
 			return nil
 		})
