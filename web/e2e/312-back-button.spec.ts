@@ -2,16 +2,21 @@
 // The browser keeps a page that is left for another, whole, and the Back
 // button brings that page back rather than loading it anew: it reads on from
 // where it was, with its words and what it sent as they were. And a page
-// whose server went back to an older backup reads the state it has now.
+// whose server went back to an older backup reads the state it has now, also
+// when its place was passed again meanwhile (BAT-285).
 //
 // Of Playwright's browsers only the whole Chromium keeps a page, and only
 // without the switch Playwright starts it with: its WebKit and its headless
 // shell load every page anew.
-import type { Page } from '@playwright/test'
+import type { Page, Request } from '@playwright/test'
+import { cpSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { agentOn, want } from './support/api'
 import { decision, raise } from './support/decision'
 import { card, expect, test } from './support/fixtures'
 import { goalTicket, version } from './support/needs'
+import { key } from './support/ticket'
 
 test.use({ channel: 'chromium', launchOptions: { ignoreDefaultArgs: ['--disable-back-forward-cache'] } })
 
@@ -88,4 +93,68 @@ test('@desktop a board whose server was restored to an older backup shows what t
   await expect(card(page, ticket)).not.toContainText('down', { timeout: 10_000 })
   await expect(card(page, ticket)).toContainText('Round the cap')
   await expect(mark(page)).toHaveAttribute('data-state', 'live')
+})
+
+test('@desktop an open ticket and an open board whose server went back to a backup, and on past their place with other changes, show by themselves, once, what it holds now', async ({ leadPage: page, context, lead, baton }) => {
+  test.skip(baton.engine !== 'sqlite', 'the backup is a copy of the data directory')
+  test.setTimeout(120_000)
+  const ticket = await goalTicket(lead.web, 'Round the cap down')
+  const rename = async (title: string) => want(await lead.web.call('PATCH', `/v1/tickets/${ticket}`, { expected_version: await version(lead.web, ticket), title }), 200, 'ticket.update')
+  const note = async (body: string) => want(await lead.web.call('POST', `/v1/tickets/${ticket}/entries`, { type: 'note', body, idempotency_key: key('note') }), 201, 'entry.append')
+  const backup = mkdtempSync(join(tmpdir(), 'baton-e2e-backup-'))
+  try {
+    await baton.restart(() => cpSync(baton.dataDir, backup, { recursive: true }))
+    await rename('Round the cap up')
+    await note('Lost with the backup.')
+
+    // Each page has read to the head, and holds a place there.
+    const board = await context.newPage()
+    const placed = (p: Page, place: RegExp) => p.waitForRequest((r) => place.test(decodeURIComponent(r.url())), { timeout: 45_000 })
+    const places = [placed(page, /\/PA\/events\?.*mark=/), placed(board, /\/v1\/events.*after=.*PA:\d+-/)]
+    await page.goto(`/t/${ticket}`)
+    await board.goto('/w/PA/board')
+    await Promise.all(places)
+    await expect(page.getByTestId('ticket-title')).toContainText('Round the cap up')
+    await expect(page.getByTestId('stream')).toContainText('Lost with the backup.')
+    await expect(card(board, ticket)).toContainText('Round the cap up')
+
+    // The pages cannot reach the server until it is past their place again.
+    await context.setOffline(true)
+    await baton.restart(() => {
+      rmSync(baton.dataDir, { recursive: true, force: true })
+      cpSync(backup, baton.dataDir, { recursive: true })
+    })
+    for (const title of ['Round the cap', 'Leave the cap', 'Leave the cap alone']) await rename(title)
+    await note('Written since.')
+    const reads: string[] = []
+    const count = (name: string, of: (url: string) => boolean) => (r: Request) => void (of(decodeURIComponent(r.url())) && reads.push(name))
+    page.on('request', count('history', (u) => u.includes('types=ticket.*,summary.*')))
+    board.on('request', count('board', (u) => u.endsWith('/v1/workspaces/PA/board')))
+    await context.setOffline(false)
+
+    await expect(page.getByTestId('ticket-title')).toContainText('Leave the cap alone', { timeout: 20_000 })
+    await expect(card(board, ticket)).toContainText('Leave the cap alone', { timeout: 20_000 })
+    for (const p of [page, board]) await expect(mark(p)).toHaveAttribute('data-state', 'live')
+
+    // Line for line what a page opened now shows.
+    const lines = async (p: Page) => ({
+      history: await p.getByTestId('activity').locator('li > div:first-child').allTextContents(),
+      stream: await p.getByTestId('entry-body').allTextContents(),
+    })
+    const anew = await context.newPage()
+    await anew.goto(`/t/${ticket}`)
+    for (const p of [page, anew]) await p.getByTestId('history').locator('summary').click()
+    await expect(anew.getByTestId('activity').locator('li')).toHaveCount(4)
+    await expect(anew.getByTestId('entry-body')).toHaveText(['Written since.'])
+    await expect.poll(() => lines(page)).toEqual(await lines(anew))
+    // And then follows on.
+    await rename('Leave the cap as it is')
+    await expect(page.getByTestId('ticket-title')).toContainText('as it is')
+    await expect(page.getByTestId('activity').locator('li')).toHaveCount(5)
+    await expect(card(board, ticket)).toContainText('as it is')
+    expect(reads.filter((r) => r === 'history'), 'the history was read once').toHaveLength(1)
+    expect(reads.filter((r) => r === 'board'), 'the board once for the backup, once for the change after').toHaveLength(2)
+  } finally {
+    rmSync(backup, { recursive: true, force: true })
+  }
 })

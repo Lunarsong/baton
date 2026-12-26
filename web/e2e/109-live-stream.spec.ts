@@ -39,8 +39,8 @@ test('@desktop the board follows one stream from its sequence; the Dashboard’s
   await expect(page.getByTestId('board')).toBeVisible()
   await expect(mark).toHaveAttribute('data-state', 'live')
   await expect.poll(() => reads.streams.length).toBe(1)
-  // From the brief read's cursor map, which holds every workspace of the viewer's.
-  expect(reads.streams[0].searchParams.get('after')).toMatch(/(^|,)PA:\d+(,|$)/)
+  // From the brief read's cursor map, which holds every workspace of the viewer's, each place with its event's mark.
+  expect(reads.streams[0].searchParams.get('after')).toMatch(/(^|,)PA:\d+-[0-9a-f]{8}(,|$)/)
 
   await rename('Checkout flow: renamed through the stream')
   await expect(card(page, key)).toContainText('Checkout flow: renamed through the stream', { timeout: 2000 })

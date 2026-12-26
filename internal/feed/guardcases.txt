@@ -168,3 +168,6 @@ fail postgres feed_proposal_body ./internal/proposal TestProposalEventsCarryNoBo
 # person that its needs.get lists.
 fail sqlite audience_coord_questions ./internal/feed TestCoordinatorHearsQuestions
 fail postgres audience_coord_questions ./internal/feed TestCoordinatorHearsQuestions
+# A place in a history a restore cut is said to be so (BAT-285).
+fail sqlite event_place_cut ./internal/feed TestPlaceInCutHistory
+fail postgres event_place_cut ./internal/feed TestPlaceInCutHistory

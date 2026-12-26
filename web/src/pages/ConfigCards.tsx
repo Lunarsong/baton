@@ -1343,7 +1343,7 @@ function QuietRow(f: FormProps) {
         </span>
         <span className={err ? s.err : s.hint} id="cfg-quiet-hours-hint">
           {err ??
-            `How long a ticket stays where it is after its holder’s claim runs out, before it goes back to ${ready}; anyone may take it meanwhile, and what the holder writes on it starts the hours again. From 0 to ${QUIET_HOURS_MAX}: 0 sends it back at once. ${DEFAULT_QUIET_HOURS} when empty.`}
+            `How long a ticket stays where it is after its holder’s claim runs out, before it goes back to ${ready}; anyone may take it meanwhile, and what the holder writes on it starts the hours again. From 0 to ${QUIET_HOURS_MAX}: 0 sends it back at once. ${DEFAULT_QUIET_HOURS} when empty. The same hours hold for a project being shaped.`}
         </span>
       </div>
       {lines.length > 0 && (

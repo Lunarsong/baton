@@ -426,8 +426,9 @@ func SQLState(err error) string {
 	return ""
 }
 
-// newEpoch returns a fresh instance epoch: it changes on every restore, and a
-// feed cursor from another epoch is refused (A9).
+// newEpoch returns a fresh instance epoch, which names the server's data: it
+// is made with the data and kept in it, so a restore from a backup has the
+// same one, and a reader's place says by its mark which history it is of (A9).
 func newEpoch() string { return clock.Secret(10) }
 
 // hostAndPID names this process in the instance lock, so that a refused

@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 
 	"baton/internal/api"
@@ -34,15 +33,17 @@ var (
 		"next_since is each workspace's head though rows were left for the next read, which never gives them")
 	guardNewsRestart = guard.Declare("needs_news_restart",
 		"a cursor of another epoch, or one past its workspace's head, is read from as it stands, so the events up to it are never given")
+	guardNewsCut = guard.Declare("needs_news_cut",
+		"a marked place is read from as a bare number, so news a restore replaced under the same numbers is never given")
 	guardNewsLeftOut = guard.Declare("needs_news_left_out",
 		"a workspace since names that the caller may not read is dropped without a word")
 	guardClaimLapsing = guard.Declare("needs_claim_lapsing",
 		"an agent is not told that its claim is about to lapse")
 )
 
-// newsCursor is since as sent: each workspace's sequence number, or none
-// for since=session.
-type newsCursor map[string]int64
+// newsCursor is since as sent: each workspace's place, or none for
+// since=session.
+type newsCursor map[string]api.Place
 
 // parseNews reads since=KEY:seq,... or session.
 func parseNews(s string) (newsCursor, error) {
@@ -51,15 +52,14 @@ func parseNews(s string) (newsCursor, error) {
 		return at, nil
 	}
 	for _, part := range strings.Split(s, ",") {
-		key, n, ok := strings.Cut(part, ":")
-		seq, err := strconv.ParseInt(n, 10, 64)
-		if !ok || key == "" || err != nil || seq < 0 {
-			return nil, problem.Validation("since", "since is the last answer's next_since, KEY:seq, comma-separated, as PA:1131, or session.")
+		key, place, ok := api.ParsePlace(part)
+		if !ok {
+			return nil, problem.Validation("since", "since is the last answer's next_since, KEY:seq-mark, comma-separated, as PA:1131-1a2b3c4d or PA:1131, or session.")
 		}
 		if _, dup := at[key]; dup {
 			return nil, problem.Validation("since", fmt.Sprintf("since names %s twice.", key))
 		}
-		at[key] = seq
+		at[key] = place
 	}
 	return at, nil
 }
@@ -78,13 +78,15 @@ func checkNews(in *api.NeedsGetIn) error {
 }
 
 // newsSpace is one workspace's news: the place it is read from, how many
-// rows follow it, the first of them, and when the event at that place was.
+// rows follow it, the first of them with the place of each, and when the event
+// at that place was.
 type newsSpace struct {
 	space
-	from, fromAt int64
-	total        int
-	rows         []api.CheckRow
-	seqs         []int64
+	from   api.Place
+	fromAt int64
+	total  int
+	rows   []api.CheckRow
+	places []api.Place
 }
 
 // newsRead is a read's news.
@@ -111,7 +113,7 @@ func readNews(ctx context.Context, q store.Queryer, a *core.Actor, spaces []spac
 		return nil, err
 	}
 	restored := in.Epoch != "" && in.Epoch != n.epoch && !guardNewsRestart.Off()
-	for key, seq := range at {
+	for key, place := range at {
 		if slices.ContainsFunc(spaces, func(s space) bool { return s.key == key }) || guardNewsLeftOut.Off() {
 			continue
 		}
@@ -119,29 +121,41 @@ func readNews(ctx context.Context, q store.Queryer, a *core.Actor, spaces []spac
 		// A restore voids this place too: with none, the workspace starts
 		// as one since leaves out once the caller may read it.
 		if !restored {
-			n.left[key] = seq
+			n.left[key] = place
 		}
 	}
 	slices.Sort(n.leftOut)
 	for _, s := range spaces {
 		ns := &newsSpace{space: s}
-		seq, named := at[s.key]
-		if restored || named && seq > s.head && !guardNewsRestart.Off() {
-			n.restarted, named = append(n.restarted, s.key), false
+		place, named := at[s.key]
+		if named && !restored && (place.Seq <= s.head || guardNewsRestart.Off()) {
+			ns.from = place
+			held, err := ns.read(ctx, q, a, limit)
+			if err != nil {
+				return nil, err
+			}
+			if held {
+				n.spaces = append(n.spaces, ns)
+				continue
+			}
+			// The place is another event's now: read again from where one with
+			// no place starts.
+			ns = &newsSpace{space: s}
+		}
+		if named || restored {
+			n.restarted = append(n.restarted, s.key)
 		}
 		switch {
-		case named:
-			ns.from = seq
 		case a.SessionID == "":
-			ns.from, n.fromHead = s.head, append(n.fromHead, s.key)
+			ns.from, n.fromHead = api.PlaceAt(s.head, s.headHash), append(n.fromHead, s.key)
 		default:
 			mark, err := seen.Since(ctx, q, a.SessionID, a.ID, s.id)
 			if err != nil {
 				return nil, err
 			}
-			ns.from = min(mark, s.head)
+			ns.from = api.Place{Seq: min(mark, s.head)}
 		}
-		if err := ns.read(ctx, q, a, limit); err != nil {
+		if _, err := ns.read(ctx, q, a, limit); err != nil {
 			return nil, err
 		}
 		n.spaces = append(n.spaces, ns)
@@ -206,15 +220,15 @@ func (n *newsRead) place(out *api.NeedsGetOut) {
 		count[s]++
 	}
 	at := newsCursor{}
-	for key, seq := range n.left {
-		at[key] = seq
+	for key, place := range n.left {
+		at[key] = place
 	}
 	for _, s := range n.spaces {
 		switch c := count[s]; {
 		case c == s.total || guardNewsPlace.Off():
-			at[s.key] = s.head
+			at[s.key] = api.PlaceAt(s.head, s.headHash)
 		case c > 0:
-			at[s.key] = s.seqs[c-1]
+			at[s.key] = s.places[c-1]
 		default:
 			at[s.key] = s.from
 		}
@@ -225,7 +239,7 @@ func (n *newsRead) place(out *api.NeedsGetOut) {
 	}
 	slices.Sort(keys)
 	for i, key := range keys {
-		keys[i] = key + ":" + strconv.FormatInt(at[key], 10)
+		keys[i] = key + ":" + at[key].String()
 	}
 	out.Epoch, out.NextSince = n.epoch, strings.Join(keys, ",")
 	if out.NextSince == "" {
@@ -277,7 +291,8 @@ const ownAudience = ` AND (e.type IN ('decision.answered', 'decision.defaulted',
 const anyAudience = ` AND e.type IN ('decision.answered', 'decision.defaulted', 'decision.superseded', 'decision.moot', 'decision.withdrawn', 'decision.reclassified', 'ratification.stood',
 	'wait.satisfied', 'wait.closed', 'wait.cancelled') AND ? <> '' AND ? <> '' AND ? <> '' AND ? <> ''`
 
-// newsQuery reads a workspace's news: the time of the event at the cursor;
+// newsQuery reads a workspace's news: the time and the hash of the event at
+// the cursor;
 // then the first rows after it, up to the head the read saw, with how many
 // there are; each with what its words name. The events addressed to the
 // caller are found by event_audience's key: CROSS JOIN keeps SQLite, which
@@ -291,8 +306,9 @@ const anyAudience = ` AND e.type IN ('decision.answered', 'decision.defaulted', 
 // return comes after it (r.seq > e.seq), which keeps PostgreSQL on
 // event_object instead of hashing the workspace's events.
 func newsQuery(audience string) string {
-	return `SELECT COALESCE((SELECT c.at FROM event c WHERE c.workspace_id = ? AND c.seq = ?), 0), COALESCE(n.total, 0),
-	COALESCE(e.seq, 0), COALESCE(e.at, 0), COALESCE(e.type, ''), COALESCE(e.actor, ''), COALESCE(e.payload, ''), COALESCE(e.redacted, 0), COALESCE(e.object_id, ''),
+	return `SELECT COALESCE((SELECT c.at FROM event c WHERE c.workspace_id = ? AND c.seq = ?), 0),
+	COALESCE((SELECT c.hash FROM event c WHERE c.workspace_id = ? AND c.seq = ?), ''), COALESCE(n.total, 0),
+	COALESCE(e.seq, 0), COALESCE(e.at, 0), COALESCE(e.type, ''), COALESCE(e.actor, ''), COALESCE(e.payload, ''), COALESCE(e.redacted, 0), COALESCE(e.object_id, ''), COALESCE(e.hash, ''),
 	COALESCE(d.number, 0), COALESCE(d.question, ''), COALESCE(d.options, ''), COALESCE(t.number, 0),
 	COALESCE(w.kind, ''), COALESCE(w.target, ''), COALESCE(w.condition, ''), COALESCE(wt.number, 0), COALESCE(wd.number, 0), COALESCE(wa.handle, '')
 	FROM (SELECT 1 AS one) o LEFT JOIN (SELECT m.workspace_id, m.seq, COUNT(*) OVER () AS total FROM (
@@ -318,26 +334,29 @@ func newsQuery(audience string) string {
 	ORDER BY n.seq`
 }
 
-// read reads s's news of actor a after s.from, its first limit rows.
-func (s *newsSpace) read(ctx context.Context, q store.Queryer, a *core.Actor, limit int) error {
+// read reads s's news of actor a after s.from, its first limit rows. It
+// reports whether s.from holds: a marked place whose event is another, or
+// none, does not, and its rows are not to be given.
+func (s *newsSpace) read(ctx context.Context, q store.Queryer, a *core.Actor, limit int) (bool, error) {
 	audience := ownAudience
 	if guardNewsOwn.Off() {
 		audience = anyAudience
 	}
-	rows, err := q.QueryContext(ctx, newsQuery(audience), s.id, s.from,
-		s.id, core.AudienceActor+a.ID, s.from, s.head, a.ID, a.ID, a.ID, a.ID, a.ID,
-		s.id, s.from, s.head, a.ID, a.ID, s.head, limit)
+	rows, err := q.QueryContext(ctx, newsQuery(audience), s.id, s.from.Seq, s.id, s.from.Seq,
+		s.id, core.AudienceActor+a.ID, s.from.Seq, s.head, a.ID, a.ID, a.ID, a.ID, a.ID,
+		s.id, s.from.Seq, s.head, a.ID, a.ID, s.head, limit)
 	if err != nil {
-		return fmt.Errorf("news of %s: %w", s.key, err)
+		return false, fmt.Errorf("news of %s: %w", s.key, err)
 	}
 	defer rows.Close()
+	var fromHash string
 	died := map[int]string{}   // the claims that ran out or ended with their session, by row
 	marked := map[int]string{} // the entries questions were marked answered with, by row
 	for rows.Next() {
 		var e newsEvent
-		if err := rows.Scan(&s.fromAt, &s.total, &e.seq, &e.at, &e.typ, &e.actor, &e.payload, &e.redacted, &e.object,
+		if err := rows.Scan(&s.fromAt, &fromHash, &s.total, &e.seq, &e.at, &e.typ, &e.actor, &e.payload, &e.redacted, &e.object, &e.hash,
 			&e.decision, &e.question, &e.options, &e.ticket, &e.kind, &e.target, &e.condition, &e.onTicket, &e.onDecision, &e.onActor); err != nil {
-			return err
+			return false, err
 		}
 		if e.seq > 0 {
 			if e.typ == entry.EventStateSet && e.redacted == 0 {
@@ -350,17 +369,20 @@ func (s *newsSpace) read(ctx context.Context, q store.Queryer, a *core.Actor, li
 			if e.redacted == 0 && slices.Contains([]string{"claim.expired", "claim.revoked", "claim.returned"}, e.typ) {
 				died[len(s.rows)] = e.object
 			}
-			s.rows, s.seqs = append(s.rows, s.row(&e)), append(s.seqs, e.seq)
+			s.rows, s.places = append(s.rows, s.row(&e)), append(s.places, api.PlaceAt(e.seq, e.hash))
 		}
 	}
 	if err := rows.Err(); err != nil {
-		return err
+		return false, err
 	}
 	if err := rows.Close(); err != nil {
-		return err
+		return false, err
+	}
+	if s.from.Cut(fromHash) && !guardNewsCut.Off() {
+		return false, nil
 	}
 	if err := s.lost(ctx, q, a, died); err != nil {
-		return err
+		return false, err
 	}
 	// Such a row names the entry and gives its words, as an answer's does.
 	for i, id := range marked {
@@ -370,11 +392,11 @@ func (s *newsSpace) read(ctx context.Context, q store.Queryer, a *core.Actor, li
 			continue
 		}
 		if err != nil {
-			return fmt.Errorf("news of %s: %w", s.key, err)
+			return false, fmt.Errorf("news of %s: %w", s.key, err)
 		}
 		s.rows[i].Object, s.rows[i].What = id, mdref.OwnWordsFirst(body)
 	}
-	return nil
+	return true, nil
 }
 
 // lost puts, in the rows of claims that died, by row, what became of each
@@ -405,14 +427,14 @@ func (s *newsSpace) lost(ctx context.Context, q store.Queryer, a *core.Actor, di
 
 // newsEvent is one event newsQuery reads, with what its words name.
 type newsEvent struct {
-	seq, at                     int64
-	typ, actor, payload, object string
-	redacted                    int64
-	decision, ticket            int64
-	question, options           string
-	kind, target, condition     string
-	onTicket, onDecision        int64
-	onActor                     string
+	seq, at                           int64
+	typ, actor, payload, object, hash string
+	redacted                          int64
+	decision, ticket                  int64
+	question, options                 string
+	kind, target, condition           string
+	onTicket, onDecision              int64
+	onActor                           string
 }
 
 // row is event e as a news row; one redacted since has no words.

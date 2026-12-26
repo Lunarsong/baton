@@ -13,7 +13,7 @@ import (
 // has 29 codes, slice 2a adds 8, slice 2b 13, its follow-up 9 (follow-up
 // plan, section 2; ruling R54), slice 2c 7 (slice 2c plan, section 2),
 // slice 4 11 (slice 4 plan, ruling 15), slice 2d 1 (items_unsettled),
-// ruling R202 1 (install_id_in_use), slice 3 11 (slice 3 plan), ruling
+// ruling R202 1 (install_id_in_use), slice 3 10 (slice 3 plan), ruling
 // R224 1 (workspace_not_in_session), arcs 3 (arcs plan, ruling 10; R221
 // removed arc_state_not_initial, which nothing declared), ruling R297 2
 // (ask_as_question, pictures_not_in_decision), ruling R305 1
@@ -28,7 +28,7 @@ import (
 // retryable.
 func TestEveryCodeHasStatusFixAndRetryRule(t *testing.T) {
 	codes := Codes()
-	if len(codes) != 122 {
+	if len(codes) != 121 {
 		t.Fatalf("%d codes: %v", len(codes), codes)
 	}
 	retryable := map[string]bool{CodeBusy: true, CodeRateLimited: true, CodeOutcomeUnknown: true, CodeLintRulesChanged: true}

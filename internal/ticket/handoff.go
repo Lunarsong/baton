@@ -225,6 +225,11 @@ func handoffMove(c *core.Cmd, in *api.HandoffWriteIn, t *handoffTarget, out *api
 			if r, ok := o.(*api.TicketTransitionOut); ok {
 				out.Summary, out.EventSeq = r.Summary, r.EventSeq
 				out.Warnings = append(out.Warnings, mentionWarnings(r.Warnings, nil)...)
+				for _, w := range r.Warnings {
+					if w.Code == WarnResultPicture {
+						out.Warnings = append(out.Warnings, w)
+					}
+				}
 			}
 			return nil
 		}
@@ -239,7 +244,8 @@ func handoffMove(c *core.Cmd, in *api.HandoffWriteIn, t *handoffTarget, out *api
 // mentionWarnings keeps a part's unknown_mention warnings (R399), each
 // field named as handoff.write's body names it when field renames it: the
 // hand-off's body is body, and the move's summary edit names its fields
-// under summary already. A part's other warnings are its own command's.
+// under summary already. Of a move's others the hand-off passes on
+// result_picture_missing alone (handoffMove).
 func mentionWarnings(ws []problem.Violation, field func(string) string) []problem.Violation {
 	var out []problem.Violation
 	for _, w := range ws {

@@ -152,7 +152,11 @@ func TestEventListAcrossWorkspaces(t *testing.T) {
 		if lines(r.p) != "PD ticket.created "+key || r.p.HasMore || r.p.Epoch != f.epoch() {
 			t.Fatalf("woke with %s (has_more %v)", lines(r.p), r.p.HasMore)
 		}
-		want := fmt.Sprintf("PA:%d,PB:%d,PC:%d,PD:%d,PE:%d", f.head("PA"), f.head("PB"), f.head("PC"), f.head("PD"), f.head("PE"))
+		var heads []string
+		for _, ws := range []string{"PA", "PB", "PC", "PD", "PE"} {
+			heads = append(heads, f.place(ws, f.head(ws)))
+		}
+		want := strings.Join(heads, ",")
 		if r.p.NextAfter != want {
 			t.Fatalf("next_after %q; want %q", r.p.NextAfter, want)
 		}
@@ -203,10 +207,6 @@ func TestEventListAcrossWorkspaces(t *testing.T) {
 			if _, err := a.list(ctx, api.EventListIn{After: ws + ":0", Wait: 1}); code(err) != problem.CodeNotFound {
 				t.Fatalf("after %s:0: %v; want 404", ws, err)
 			}
-		}
-		// A cursor past a head is refused.
-		if _, err := a.list(ctx, api.EventListIn{After: fmt.Sprintf("PA:%d", f.head("PA")+5), Wait: 1}); code(err) != problem.CodeValidationFailed {
-			t.Fatalf("a cursor past the head: %v", err)
 		}
 	})
 }

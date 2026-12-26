@@ -181,6 +181,10 @@ func TestDigestWindowPerSession(t *testing.T) {
 		if set := get(apitest.P{"since": apitest.PA + ":1"}); set.Since != 1 || set.AsOfSeq != next.AsOfSeq {
 			t.Fatalf("since=PA:1 gives the window %+v", set)
 		}
+		// A place as next_after gives it, its mark not checked.
+		if set := get(apitest.P{"since": apitest.PA + ":1-1a2b3c4d"}); set.Since != 1 || set.AsOfSeq != next.AsOfSeq {
+			t.Fatalf("since=PA:1-1a2b3c4d gives the window %+v", set)
+		}
 		// A since= naming a workspace the session does not act in is left
 		// out of the header, so the omission shows; PA keeps the session's
 		// own window (R179, CB1-G14).

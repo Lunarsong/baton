@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 
 	"baton/internal/api"
 	"baton/internal/core"
@@ -296,6 +297,45 @@ func ArcCheck(ctx context.Context, q store.Queryer, me *core.Actor, workspaces [
 	}
 	slices.Sort(who)
 	var out []api.CheckRow
+	// mover names who makes a project's move from state into to, where that
+	// is not me: a person at the arcs permission's edit level, one with a
+	// role that the move takes, or one who is both where it asks for both,
+	// whichever I am. What I am is read once a workspace, where a move needs
+	// it.
+	mine := map[int64]standing{}
+	var failed error
+	mover := func(sp *space, state, to string) string {
+		if to == "" || guardTicketsClosedEdit.Off() {
+			return ""
+		}
+		cfg := sp.forType("")
+		edit, roles := cfg.ArcMoveNeedsEdit(cfg.ArcType(), state, to), []string(nil)
+		if e := cfg.ForType(cfg.ArcType()).Edge(state, to); e != nil {
+			roles = e.Guards.AllowedRoles
+		}
+		if !edit && len(roles) == 0 {
+			return ""
+		}
+		am, read := mine[sp.ID]
+		if !read && failed == nil {
+			am, failed = personIn(ctx, q, sp.ID, me.ID)
+			mine[sp.ID] = am
+		}
+		if (am.edit || !edit) && (len(roles) == 0 || slices.ContainsFunc(roles, func(r string) bool { return slices.Contains(am.roles, r) })) {
+			return ""
+		}
+		words := "a person"
+		if edit {
+			words += " at edit level"
+		}
+		switch {
+		case len(roles) > 2: // 20 may be named, more than a row holds
+			words += " with a role the move takes"
+		case len(roles) > 0:
+			words += " with the role " + strings.Join(roles, " or ")
+		}
+		return words
+	}
 	err = eachTicketless(ctx, q, workspaces, now, who, me.ID, func(sp *space, a ticketless) (string, string) {
 		if _, ok := hands[a.planner]; ok {
 			return a.planner, ArcPlanner
@@ -306,11 +346,19 @@ func ArcCheck(ctx context.Context, q store.Queryer, me *core.Actor, workspaces [
 		return "", ""
 	}, func(sp *space, a ticketless, actor, part string, n int) {
 		if n == 0 {
-			out = append(out, a.closedRow(sp, actor, hands[actor], part, closedMove(sp, a.state, true), words))
+			to := closedMove(sp, a.state, true)
+			by := ""
+			if words {
+				by = mover(sp, a.state, to)
+			}
+			out = append(out, a.closedRow(sp, actor, hands[actor], part, to, by, words))
 			return
 		}
 		out = append(out, a.row(sp, actor, hands[actor], part, n, words))
 	})
+	if err == nil {
+		err = failed
+	}
 	return out, err
 }
 
@@ -336,7 +384,7 @@ func ArcRows(ctx context.Context, q store.Queryer, me *core.Actor, workspaces []
 	}, func(sp *space, a ticketless, agent, part string, n int) {
 		if n == 0 {
 			if to := closedMove(sp, a.state, false); to != "" {
-				r := a.closedRow(sp, agent, "", part, to, words)
+				r := a.closedRow(sp, agent, "", part, to, "", words)
 				if words {
 					r.Title, r.Truncated = "", false
 					if r.Move = "move it to " + to; a.holder != me.ID {

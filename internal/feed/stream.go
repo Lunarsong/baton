@@ -2,6 +2,8 @@ package feed
 
 import (
 	"context"
+	"fmt"
+	"strings"
 	"time"
 
 	"baton/internal/api"
@@ -63,12 +65,25 @@ func (f *Feed) stream(ctx context.Context, c *core.ReadCmd, in *api.EventStreamI
 	if err != nil {
 		return nil, err
 	}
+	// A page of an old tab, and an EventSource, start again on a refusal; no
+	// frame tells them more.
+	if len(out.Restarted) > 0 {
+		return nil, problem.Validation("after", fmt.Sprintf("The place of %s is not in the server's history: its data was put back from an older backup. Read the state again, and leave %s out of after to follow from its head.",
+			strings.Join(out.Restarted, ", "), them(len(out.Restarted))))
+	}
 	if len(out.Events) == 0 {
 		if err := f.stopping(); err != nil {
 			return nil, err
 		}
 	}
 	return out, nil
+}
+
+func them(n int) string {
+	if n == 1 {
+		return "it"
+	}
+	return "them"
 }
 
 // stopping refuses a stream's read once the feed has stopped.

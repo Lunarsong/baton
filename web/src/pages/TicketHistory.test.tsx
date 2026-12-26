@@ -27,7 +27,7 @@ it("passes feed on the live feed's reads, and not on the history's own", async (
   let reads = 0
   vi.mocked(call).mockImplementation(((fn: () => unknown) => {
     fn()
-    return reads++ === 0 ? Promise.resolve({ events: [], next_after: 3, has_more: false }) : new Promise(() => {})
+    return reads++ === 0 ? Promise.resolve({ events: [], next_after: 3, next_mark: 'aaaaaaaa', has_more: false }) : new Promise(() => {})
   }) as never)
   const host = document.createElement('div')
   document.body.append(host)
@@ -41,8 +41,9 @@ it("passes feed on the live feed's reads, and not on the history's own", async (
   expect(history[1]).toEqual({ feed: false })
   // The feed reads from where the page started, a long-poll at once, the
   // history's read having just answered (BAT-160): a busy answer is the
-  // feed's to wait out, never call()'s to send again.
-  expect(query(1)).toMatchObject({ after: 5, wait: 25 })
+  // feed's to wait out, never call()'s to send again. The mark the history's
+  // read gave is another event's, so none goes.
+  expect(query(1)).toMatchObject({ after: 5, mark: undefined, wait: 25 })
   expect(feed[1]).toEqual({ feed: true })
   act(() => root.unmount())
   host.remove()
@@ -78,6 +79,41 @@ it('after a restore to before its cursor, reads the history again and tells its 
   await act(async () => void window.dispatchEvent(new Event('online')))
   await vi.waitFor(() => expect(p.textContent).toBe('1'))
   expect(p.dataset.state).toBe('live')
+  expect(told).toHaveBeenCalledTimes(1)
+  act(() => root.unmount())
+  host.remove()
+})
+
+it.each([
+  ['before', 12, [1, 109, 111]],
+  ['after', 13, [1, 109, 111, 113]],
+])('whose place was passed again since the server went back to a backup, shows the history it has now, each line once, with what came while it was read (its read %s that) (BAT-285)', async (_when, head, answered) => {
+  // Each event's time tells the one the backup lost from the one that has its number now.
+  const at = (time: number) => ({ seq: time % 100, at: time, type: 'ticket.updated', object_type: 'ticket', object: 'PA-1' })
+  const sent: string[] = []
+  let histories = 0
+  let answer = (_: unknown) => {}
+  vi.mocked(api.GET).mockClear()
+  vi.mocked(call).mockImplementation(((fn: () => unknown, opts: { feed: boolean }) => {
+    fn()
+    const { after, mark } = (vi.mocked(api.GET).mock.lastCall as unknown as [string, { params: { query: { after: number; mark?: string } } }])[1].params.query
+    if (!opts.feed) return histories++ === 0 ? Promise.resolve({ epoch: 'e1', events: [at(1), at(9)], next_after: 9, next_mark: 'aaaaaaaa', has_more: false }) : new Promise((r) => (answer = r))
+    sent.push(`${after}-${mark}`)
+    if (after === 9) return Promise.resolve({ epoch: 'restarted-1', events: [], next_after: 12, next_mark: 'bbbbbbbb', head_seq: 12, has_more: false, restarted: true })
+    return after === 12 ? Promise.resolve({ epoch: 'e1', events: [at(113)], next_after: 13, next_mark: 'cccccccc', head_seq: 13, has_more: false }) : new Promise(() => {})
+  }) as never)
+  const told = vi.fn()
+  function Shown() {
+    return <p>{useHistory('PA', 'PA-1', 9, () => {}, told).events.map((e) => e.at).join()}</p>
+  }
+  const host = document.createElement('div')
+  document.body.append(host)
+  const root = createRoot(host)
+  await act(async () => root.render(<Shown />))
+  await vi.waitFor(() => expect(sent).toEqual(['9-aaaaaaaa', '12-bbbbbbbb', '13-cccccccc']))
+  await act(async () => answer({ epoch: 'e1', events: answered.map(at), next_after: head, next_mark: 'dddddddd', has_more: false }))
+  expect(host.querySelector('p')!.textContent).toBe('1,109,111,113')
+  expect(histories).toBe(2)
   expect(told).toHaveBeenCalledTimes(1)
   act(() => root.unmount())
   host.remove()

@@ -1,11 +1,11 @@
 // Playwright test p35 (look step plan, sections 4.1 and 7; R121b; B2-G6):
 // the app bar's structure as the blend draws it. On a wide screen, the nav
-// in words: Dashboard with the one count, Board, Team, Config, a
-// rule, then Grants, Lint and Server admin, with no Menu (slice 2c plan,
-// section 0; slice 4's attach.md). Below 1,100 pixels the nav folds behind
-// Menu, Projects its first page and Templates after Board (templates.md),
-// and the Dashboard's count keeps its own control in the bar, filled only on its
-// own page. In the account menu and in Menu, the page you are on takes the
+// in words: Dashboard with the one count, Projects, Board and Docs, then
+// Manage, one menu for the places where a workspace and the server are kept
+// (R216; BAT-66), with no Menu (slice 2c plan, section 0). Below 1,100
+// pixels the nav folds behind Menu, Projects its first page and Manage's
+// places under their heading, and the Dashboard's count keeps its own
+// control in the bar, filled only on its own page. In the account menu and in Menu, the page you are on takes the
 // nav's neutral fill (--surface-2) and a hairline, the blend's
 // [aria-current='page'], and every other item none; one filled count,
 // The Dashboard's, in the bar. Under All workspaces the nav
@@ -14,8 +14,10 @@
 // fill and the hairline, the page you are on keeps the system's highlight
 // edge, as the kit's chosen tab and chip do; in the switcher the row the
 // arrows are on takes the system's highlight and the chosen row the edge.
+import AxeBuilder from '@axe-core/playwright'
 import type { Locator, Page } from '@playwright/test'
 import { agentOn } from './support/api'
+import { openManage } from './support/bar'
 import { raise } from './support/decision'
 import { boardReady, chooseWorkspace, expect, expectWorkspace, switcher, test } from './support/fixtures'
 
@@ -62,8 +64,9 @@ test('on a wide screen the nav is in words, in the blend’s order, with no Menu
   await page.goto('/w/PA/board')
   await boardReady(page)
   const nav = page.getByRole('banner').getByRole('navigation', { name: 'Main' })
-  await expect(nav.getByRole('link')).toHaveText([/^Dashboard/, 'Projects', 'Board', 'Docs', 'Team', 'Config', 'Grants', 'Lint', 'Server admin'])
+  await expect(nav.getByRole('link')).toHaveText([/^Dashboard/, 'Projects', 'Board', 'Docs'])
   await expect(nav.getByRole('link', { name: 'Board', exact: true })).toHaveAttribute('aria-current', 'page')
+  await expect(nav.getByRole('button')).toHaveText(['Manage'])
   await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeHidden()
   await expect(page.getByTestId('phone-needs')).toBeHidden()
   // One filled count on the screen: The Dashboard's (slice 2c plan, section 0).
@@ -99,7 +102,7 @@ test('below 1,100 pixels the nav folds behind Menu, the Dashboard keeps its coun
   await expect(menu).toHaveAttribute('aria-expanded', 'true')
   const folded = page.locator('#appbar-nav')
   // Projects is Menu's first page: Decisions is a tab of the Dashboard.
-  await expect(folded.getByRole('link')).toHaveText(['Projects', 'Board', 'Docs', 'Templates', 'Team', 'Config', 'Grants', 'Lint', 'Server admin', /^Your account/, 'Personal tokens'])
+  await expect(folded.getByRole('link')).toHaveText(['Projects', 'Board', 'Docs', 'Team', 'Templates', 'Config', 'Grants', 'Lint', 'Server admin', /^Your account/, 'Personal tokens'])
   await expect(folded.getByRole('button', { name: 'Sign out' })).toBeVisible()
   await onlyCurrentFilled(page, folded, 'Board')
   await page.keyboard.press('Escape')
@@ -138,13 +141,109 @@ test('on a phone 320 wide the switcher is whole and the Dashboard shows its mark
   }
 })
 
+// Manage (R216; BAT-66): one menu for the places where a workspace and the server are kept.
+test('Manage opens under its button with every place reachable, and as the window narrows it closes and gives its focus to Menu @desktop @webkit', async ({ leadPage: page }) => {
+  await page.goto('/w/PA/board')
+  await boardReady(page)
+  const button = page.getByTestId('nav-manage')
+  const list = await openManage(page)
+  await expect(list.getByRole('link')).toHaveText(['Team', 'Templates', 'Config', 'Grants', 'Lint', 'Server admin'])
+  const [b, l] = [(await button.boundingBox())!, (await list.boundingBox())!]
+  expect(l.x, 'from its button’s left').toBeCloseTo(b.x, 0)
+  expect(l.y, 'under it').toBeGreaterThanOrEqual(b.y + b.height)
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+  await list.getByRole('link', { name: 'Templates' }).focus()
+  await page.setViewportSize({ width: 1024, height: 768 })
+  await expect(list).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeFocused()
+  // Without its focus it only closes.
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await openManage(page)
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+  await page.setViewportSize({ width: 1024, height: 768 })
+  await expect(list).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Menu', exact: true })).not.toBeFocused()
+  // A place opens, Manage closed behind it.
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await (await openManage(page)).getByRole('link', { name: 'Templates' }).click()
+  await expect(page).toHaveURL(/\/w\/PA\/templates$/)
+  await expect(list).toHaveCount(0)
+  await expect(button).toHaveAttribute('aria-current', 'true')
+})
+
+test('Menu takes the focus Manage has as the nav folds, and never one it had before or another control has @desktop @webkit', async ({ leadPage: page }) => {
+  await page.goto('/w/PA/board')
+  await boardReady(page)
+  const button = page.getByTestId('nav-manage')
+  const menu = page.getByRole('button', { name: 'Menu', exact: true })
+  const wide = () => page.setViewportSize({ width: 1280, height: 800 })
+  const narrow = async () => {
+    await page.setViewportSize({ width: 1024, height: 768 })
+    await expect(button).toBeHidden()
+    await expect(page.locator('#appbar-manage')).toHaveCount(0)
+  }
+  // Manage pressed with no focus of its own, as a voice user's press or Safari's mouse does.
+  const press = async () => {
+    await button.evaluate((el: HTMLElement) => el.click())
+    await expect(page.locator('#appbar-manage')).toBeVisible()
+  }
+  // Its button had it as the nav folded, the list closed.
+  await button.focus()
+  await narrow()
+  await expect(button).not.toBeFocused()
+  await wide()
+  await press()
+  await narrow()
+  await expect(menu).not.toBeFocused()
+  // Its link had it, and opened its page.
+  await wide()
+  await (await openManage(page)).getByRole('link', { name: 'Templates' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/w\/PA\/templates$/)
+  await switcher(page).focus()
+  await press()
+  await narrow()
+  await expect(switcher(page)).toBeFocused()
+  // The window loses the focus and its link stays the active element: Menu has it when the window is back.
+  await wide()
+  const link = (await openManage(page)).getByRole('link', { name: 'Templates' })
+  await link.focus()
+  await link.evaluate((el) => el.dispatchEvent(new FocusEvent('focusout', { bubbles: true })))
+  await narrow()
+  await expect(menu).toBeFocused()
+})
+
+test('On a short phone Menu scrolls inside the screen, its last row reached and covered by nothing (BAT-291) @phone', async ({ leadPage: page }) => {
+  for (const [width, height] of [[320, 568], [390, 664]] as const) {
+    await page.setViewportSize({ width, height })
+    await page.goto('/w/PA/board')
+    await boardReady(page)
+    await page.getByRole('button', { name: 'Menu', exact: true }).click()
+    const list = page.locator('#appbar-nav')
+    const box = (await list.boundingBox())!
+    expect(box.y + box.height, `${width}: the list ends inside the screen`).toBeLessThanOrEqual(height)
+    const out = list.getByRole('button', { name: 'Sign out' })
+    await expect(out, `${width}: below the list's first screen`).not.toBeInViewport({ ratio: 1 })
+    await out.scrollIntoViewIfNeeded()
+    await expect(out).toBeInViewport({ ratio: 1 })
+    const covered = await out.evaluate((e) => {
+      const r = e.getBoundingClientRect()
+      return [r.left + 4, (r.left + r.right) / 2, r.right - 4].filter((x) => !e.contains(document.elementFromPoint(x, (r.top + r.bottom) / 2)))
+    })
+    expect(covered, `${width}: nothing stands over it`).toEqual([])
+    expect(await page.evaluate(() => window.scrollY), 'the page behind has not moved').toBe(0)
+  }
+})
+
 test('board, then Decisions, then Team: the switcher reads All workspaces on Decisions and Team, and the nav keeps the board used last @desktop @webkit', async ({ leadPage: page }) => {
   const nav = page.getByRole('banner').getByRole('navigation', { name: 'Main' })
   const name = page.getByTestId('workspace-switcher-name')
   // Nothing used yet: Team under All workspaces has no workspace pages, as team.html draws it.
   await page.goto('/team')
   await expectWorkspace(page, '*')
-  await expect(nav.getByRole('link')).toHaveText([/^Dashboard/, 'Team', 'Server admin'])
+  await expect(nav.getByRole('link')).toHaveText([/^Dashboard/])
+  await expect((await openManage(page)).getByRole('link')).toHaveText(['Team', 'Server admin'])
+  await page.keyboard.press('Escape')
 
   await page.goto('/w/PA/board')
   await boardReady(page)
@@ -165,16 +264,20 @@ test('board, then Decisions, then Team: the switcher reads All workspaces on Dec
   expect(await name.evaluate((e) => getComputedStyle(e).color), 'All workspaces is a choice, not the muted placeholder').toBe(text)
   await expect(page.getByTestId('filter-ws')).toHaveValue('')
   await expect(page.getByTestId('filter-ws').locator('option:checked')).toHaveText('All workspaces')
-  await expect(nav.getByRole('link')).toHaveText([/^Dashboard/, 'Projects', 'Board', 'Docs', 'Team', 'Config', 'Grants', 'Lint', 'Server admin'])
+  await expect(nav.getByRole('link')).toHaveText([/^Dashboard/, 'Projects', 'Board', 'Docs'])
   await expect(nav.getByRole('link', { name: 'Board', exact: true })).toHaveAttribute('href', '/w/PA/board')
+  await expect((await openManage(page)).getByRole('link')).toHaveText(['Team', 'Templates', 'Config', 'Grants', 'Lint', 'Server admin'])
 
   // Team opens on what the switcher reads, All workspaces, and the nav still keeps PA's pages.
-  await nav.getByRole('link', { name: 'Team' }).click()
+  await page.getByTestId('nav-team').click()
   await expect(page).toHaveURL(/\/team$/)
   await expectWorkspace(page, '*')
   await expect(name).toHaveText('All workspaces')
-  await expect(nav.getByRole('link')).toHaveText([/^Dashboard/, 'Projects', 'Board', 'Docs', 'Team', 'Config', 'Grants', 'Lint', 'Server admin'])
-  await expect(nav.getByRole('link', { name: 'Team' })).toHaveAttribute('aria-current', 'page')
+  await expect(nav.getByRole('link')).toHaveText([/^Dashboard/, 'Projects', 'Board', 'Docs'])
+  // Its place is inside Manage, which marks it.
+  await expect(page.getByTestId('nav-manage')).toHaveAttribute('aria-current', 'true')
+  await expect((await openManage(page)).getByRole('link', { name: 'Team' })).toHaveAttribute('aria-current', 'page')
+  await page.keyboard.press('Escape')
 
   // Choosing a workspace on Team scopes it in place; from the board, Team opens on the board's workspace.
   await chooseWorkspace(page, 'PA')
@@ -182,7 +285,8 @@ test('board, then Decisions, then Team: the switcher reads All workspaces on Dec
   await expectWorkspace(page, 'PA')
   await page.goto('/w/PA/board')
   await boardReady(page)
-  await expect(nav.getByRole('link', { name: 'Team' })).toHaveAttribute('href', '/team?ws=PA')
+  await expect(page.getByTestId('nav-manage')).not.toHaveAttribute('aria-current')
+  await expect((await openManage(page)).getByRole('link', { name: 'Team' })).toHaveAttribute('href', '/team?ws=PA')
 })
 
 test('under forced colours the page you are on keeps an edge in the nav, the account menu and Menu, and the switcher marks its rows @desktop', async ({ leadPage: page }) => {
@@ -193,7 +297,7 @@ test('under forced colours the page you are on keeps an edge in the nav, the acc
   await boardReady(page)
   const nav = page.getByRole('banner').getByRole('navigation', { name: 'Main' })
   expect(await edge(nav.getByRole('link', { name: 'Board', exact: true }))).toBe('solid 2px')
-  expect(await edge(nav.getByRole('link', { name: 'Team' }))).not.toBe('solid 2px')
+  expect(await edge(page.getByTestId('nav-manage'))).not.toBe('solid 2px')
 
   // The switcher: the chosen row keeps the edge; the row the arrows are on
   // takes the system's highlight.
@@ -225,6 +329,14 @@ test('under forced colours the page you are on keeps an edge in the nav, the acc
   const account = page.locator('#appbar-account')
   expect(await edge(account.getByRole('link', { name: /Your account/ }))).toBe('solid 2px')
   expect(await edge(account.getByRole('link', { name: /Personal tokens/ }))).not.toBe('solid 2px')
+  await page.keyboard.press('Escape')
+
+  // Manage, on a page of its own: the button and the page's row.
+  await page.goto('/w/PA/admin/lint')
+  expect(await edge(page.getByTestId('nav-manage'))).toBe('solid 2px')
+  const kept = await openManage(page)
+  expect(await edge(kept.getByRole('link', { name: 'Lint' }))).toBe('solid 2px')
+  expect(await edge(kept.getByRole('link', { name: 'Team' }))).not.toBe('solid 2px')
   await page.keyboard.press('Escape')
 
   // Menu, below 1,100 pixels.

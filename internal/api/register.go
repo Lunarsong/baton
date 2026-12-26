@@ -1168,7 +1168,7 @@ func specs() []registry.Spec {
 			Summary: "Follow the events of several of the caller's workspaces as a stream, with event.list's filters; it is one of a credential's 4 open reads",
 			Creds:   readCreds, Access: registry.Viewer, Scope: registry.Read,
 			In: EventStreamIn{}, Out: EventListOut{},
-			Errors: []string{problem.CodeNotFound, problem.CodeCursorReset, problem.CodeRateLimited, problem.CodeWorkspaceNotInSession}},
+			Errors: []string{problem.CodeNotFound, problem.CodeRateLimited, problem.CodeWorkspaceNotInSession}},
 		{Name: "view.list", Method: get, Path: "/v1/workspaces/{ws}/views",
 			Summary: "List the person's saved views of the board and those an admin shared",
 			Creds:   web, Access: registry.Viewer, Scope: registry.NoScope, Floor: true, Stream: inWS,

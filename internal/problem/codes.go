@@ -143,7 +143,7 @@ const CodePagesNeedHTTPS = "pages_need_https"
 const CodeItemsUnsettled = "items_unsettled"
 
 // Slice 3's codes (slice 3 plan, section 2): appendix B's claim codes and
-// cursor_reset, and the plan's own four.
+// the plan's own four.
 const (
 	CodeClaimHeld      = "claim_held"
 	CodeNotHolder      = "not_holder"
@@ -151,7 +151,6 @@ const (
 	CodeClaimExpired   = "claim_expired"
 	CodeIdle           = "idle"
 	CodeClaimChanged   = "claim_changed"
-	CodeCursorReset    = "cursor_reset"
 	CodeClaimRequired  = "claim_required"
 	CodeReviewRequired = "review_required"
 	CodeParkNeedsWait  = "park_needs_wait"
@@ -319,7 +318,6 @@ func init() {
 		{CodeClaimExpired, 409, false, "Your claim's lease ran out; claim the ticket again."},
 		{CodeIdle, 409, false, "The claim stopped at its idle limit; report progress, or claim the ticket again."},
 		{CodeClaimChanged, 409, false, "The claim changed since you read it; read it again, then resend with its id and version."},
-		{CodeCursorReset, 410, false, "The cursor is older than the events kept; read the state again, then follow from the new cursor."},
 		{CodeClaimRequired, 409, false, "Claim the ticket with claim.take, with move_to to move it in the same command."},
 		{CodeReviewRequired, 422, false, "Someone who did not work on the ticket submits a READY review first."},
 		{CodeParkNeedsWait, 422, false, "Add a wait on the ticket before parking it."},

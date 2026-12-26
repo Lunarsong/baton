@@ -210,7 +210,9 @@ waits, with the command for each.
 It keeps a cursor for each kind of wait in the configuration directory, so a
 wait started again reports at once what happened while none ran. With no
 saved cursor, it starts at each workspace's head and says so on standard
-error. Run baton needs once it has started, for what came before; the note
+error. When the server's data was put back from an older backup, so that a
+cursor is not in its history, it says so and exits 2, once: the next wait
+goes on from the head. Run baton needs once it has started, for what came before; the note
 says so, or names the call that lists it on a server older than that command.
 --decision and --ticket first read their object, so nothing done before
 the wait began is missed: a decision no longer open reports its last change
@@ -300,6 +302,9 @@ type waiter struct {
 	// epochChanged is whether the wait ended because the server's epoch
 	// changed, which voids its cursor.
 	epochChanged bool
+	// restarted are the workspaces, by key, whose place the server's history
+	// did not hold, when the wait ended on that.
+	restarted []string
 }
 
 // waitEvent is an event as baton wait prints it: the API's, with its data
@@ -325,6 +330,7 @@ type waitPage struct {
 	Epoch     string      `json:"epoch"`
 	Events    []waitEvent `json:"events"`
 	NextAfter string      `json:"-"`
+	Restarted []string    `json:"-"`
 	HasMore   bool        `json:"has_more"`
 }
 
@@ -333,6 +339,9 @@ type savedCursor struct {
 	Server string `json:"server"`
 	Epoch  string `json:"epoch"`
 	After  string `json:"after"`
+	// Mark is the mark of After's one place in event.read's modes, kept
+	// apart from it: an older baton sends that After as a number.
+	Mark string `json:"mark,omitempty"`
 	// Agent is whose place it is, by handle, in baton needs' file.
 	Agent string `json:"agent,omitempty"`
 	// Replies are, in baton needs' file, the replies shown last to the
@@ -401,6 +410,10 @@ func (w *waiter) run(ctx context.Context) error {
 			}
 			why = "the server did not answer: " + err.Error()
 		case res != nil && !res.OK():
+			if bare := withoutMarks(cur.After, res); bare != "" {
+				cur.After = bare
+				continue
+			}
 			if after, left, ok := w.inSession(cur.After, res); ok && !narrowed {
 				// The session no longer acts in some of the cursor's
 				// workspaces: wait on the rest (R224).
@@ -417,6 +430,16 @@ func (w *waiter) run(ctx context.Context) error {
 					}
 				}
 				continue
+			}
+			if p := res.Problem; found && p != nil && p.Code == "validation_failed" && p.Field == "after" {
+				// A server that knows no restarted refuses a place past its
+				// head, and would refuse this one at every wait.
+				for _, part := range strings.Split(cur.After, ",") {
+					key, _, _ := strings.Cut(part, ":")
+					w.restarted = append(w.restarted, key)
+				}
+				_ = w.forgetCursor()
+				return Exit(ExitRefused, fmt.Errorf("the server refused this wait's saved place, %s, which is not in its history: its data was put back from an older backup, so events may be missing. The place was removed. Fix: read what you owe with %s, then run baton wait again, which starts at each workspace's head", cur.After, w.owedHint(ctx)))
 			}
 			if !w.retryable(res) {
 				return w.end(res)
@@ -439,10 +462,19 @@ func (w *waiter) run(ctx context.Context) error {
 			continue
 		}
 		backoff, lastFail = 0, ""
+		if len(p.Restarted) > 0 {
+			// The other workspaces' places stand, and these are at their heads.
+			w.restarted, cur.After = p.Restarted, p.NextAfter
+			if err := w.saveCursor(cur); err != nil {
+				return err
+			}
+			names := strings.Join(p.Restarted, ", ")
+			return Exit(ExitRefused, fmt.Errorf("the server's data was put back from an older backup: this wait's place in %s is not in its history, so events there may be missing. Fix: read what you owe with %s, then run baton wait again, which goes on from the head of %s", names, w.owedHint(ctx), names))
+		}
 		if found && cur.Epoch != "" && p.Epoch != cur.Epoch {
 			_ = w.forgetCursor()
 			w.epochChanged = true
-			return Exit(ExitRefused, fmt.Errorf("the server's epoch changed since this wait's cursor was saved: it was restored from a backup, so the cursor is void and was removed. Fix: read what you owe with %s, then run baton wait again, which starts at each workspace's head", w.owedHint(ctx)))
+			return Exit(ExitRefused, fmt.Errorf("the server's epoch changed since this wait's cursor was saved: it runs on other data, so the cursor is void and was removed. Fix: read what you owe with %s, then run baton wait again, which starts at each workspace's head", w.owedHint(ctx)))
 		}
 		before := cur.After
 		cur.Epoch, found = p.Epoch, true
@@ -519,8 +551,11 @@ func (w *waiter) fetch(ctx context.Context, after string, wait time.Duration) (*
 		if after == "" {
 			return w.head(ctx)
 		}
-		_, n, _ := strings.Cut(after, ":")
-		q.Set("after", n)
+		_, at, _ := api.ParsePlace(after)
+		q.Set("after", strconv.FormatInt(at.Seq, 10))
+		if at.Mark != "" {
+			q.Set("mark", at.Mark)
+		}
 	} else if after != "" {
 		q.Set("after", after)
 	}
@@ -658,6 +693,7 @@ func (w *waiter) head(ctx context.Context) (*waitPage, *client.Response, error) 
 	if err := json.Unmarshal(res.Body, &p); err != nil {
 		return nil, nil, &unreadableAnswer{res: res, err: fmt.Errorf("event.read's answer: %w", err)}
 	}
+	// One event at most is on the page: the head's mark comes with the next.
 	return &waitPage{Epoch: p.Epoch, NextAfter: fmt.Sprintf("%s:%d", w.mode.ws, p.HeadSeq)}, nil, nil
 }
 
@@ -666,6 +702,8 @@ func (w *waiter) decode(body []byte) (*waitPage, *client.Response, error) {
 	var p struct {
 		waitPage
 		NextAfter json.RawMessage `json:"next_after"`
+		NextMark  string          `json:"next_mark"`
+		Restarted json.RawMessage `json:"restarted"`
 	}
 	if err := json.Unmarshal(body, &p); err != nil {
 		return nil, nil, fmt.Errorf("%s's answer: %w", w.mode.op, err)
@@ -676,12 +714,19 @@ func (w *waiter) decode(body []byte) (*waitPage, *client.Response, error) {
 		if err := json.Unmarshal(p.NextAfter, &n); err != nil {
 			return nil, nil, fmt.Errorf("event.read's next_after: %w", err)
 		}
-		out.NextAfter = fmt.Sprintf("%s:%d", w.mode.ws, n)
+		out.NextAfter = w.mode.ws + ":" + api.Place{Seq: n, Mark: p.NextMark}.String()
+		if string(p.Restarted) == "true" {
+			out.Restarted = []string{w.mode.ws}
+		}
 		for i := range out.Events {
 			out.Events[i].Workspace = w.mode.ws
 		}
 	} else if err := json.Unmarshal(p.NextAfter, &out.NextAfter); err != nil {
 		return nil, nil, fmt.Errorf("event.list's next_after: %w", err)
+	} else if p.Restarted != nil {
+		if err := json.Unmarshal(p.Restarted, &out.Restarted); err != nil {
+			return nil, nil, fmt.Errorf("event.list's restarted: %w", err)
+		}
 	}
 	return &out, nil, nil
 }
@@ -708,6 +753,17 @@ func (w *waiter) fromStart(ctx context.Context) (string, error) {
 		parts = append(parts, key+":0")
 	}
 	return strings.Join(parts, ","), nil
+}
+
+// withoutMarks is after with its places' marks left out, when res may
+// refuse them, as a server that knows none does; "" when it does not, or
+// after has none.
+func withoutMarks(after string, res *client.Response) string {
+	bare := api.BarePlaces(after)
+	if bare == after || res.Problem == nil || res.Problem.Code != "validation_failed" {
+		return ""
+	}
+	return bare
 }
 
 // inSession reads event.list's 403 workspace_not_in_session for the
@@ -844,8 +900,8 @@ func (w *waiter) print(events []waitEvent, before string) error {
 	}
 	read := "baton call " + w.mode.op
 	if w.mode.op == "event.read" {
-		_, n, _ := strings.Cut(before, ":")
-		read += " ws=" + w.mode.ws + " after=" + n
+		_, at, _ := api.ParsePlace(before)
+		read += fmt.Sprintf(" ws=%s after=%d", w.mode.ws, at.Seq)
 	} else if before != "" {
 		read += " after=" + before
 	}
@@ -898,6 +954,9 @@ func (w *waiter) loadCursor() (savedCursor, bool, error) {
 	if !ok || c.Server != w.server || c.After == "" {
 		return savedCursor{Server: w.server}, false, nil
 	}
+	if c.Mark != "" {
+		c.After, c.Mark = c.After+"-"+c.Mark, ""
+	}
 	return c, true, nil
 }
 
@@ -908,6 +967,9 @@ func (w *waiter) saveCursor(c savedCursor) error {
 		return nil
 	}
 	c.Server = w.server
+	if w.mode.op == "event.read" {
+		c.After, c.Mark, _ = strings.Cut(c.After, "-")
+	}
 	return w.dir.keepCursor(cursorsFile, w.mode.key, c)
 }
 

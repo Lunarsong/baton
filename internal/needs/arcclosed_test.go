@@ -421,10 +421,67 @@ func TestTicketsClosedMove(t *testing.T) {
 	})
 }
 
+// TestTicketsClosedWhoMoves: where only a person at the projects
+// permission's edit level may move a project into Checking, or one with a
+// role, a person who may not reads who makes the move, and one who may that
+// the move is theirs.
+func TestTicketsClosedWhoMoves(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		plan := w.Agent("plan-1", "box-p", "implementer", apitest.RunBy("pat"))
+		arc, steps := arcPlanBy(t, w, plan, "Gift cards at checkout", 1, true)
+		closeTicket(t, w, stepTicket(t, w, arc, steps[0]))
+		what := func(when, want string) {
+			t.Helper()
+			if rows, _ := about(t, w.pat, arc); len(rows) != 1 || rows[0].What != "every ticket is closed · "+want {
+				t.Errorf("%s: pat's line %+v, want %q", when, rows, want)
+			}
+		}
+		what("anyone who writes may move it", "move it to Checking")
+		may := func(human bool, roles ...string) {
+			t.Helper()
+			wf := workflow.ArcWorkflowSeed()
+			for i, e := range wf.Transitions {
+				if e.To == "checking" {
+					wf.Transitions[i].Guards.HumanOnly, wf.Transitions[i].Guards.AllowedRoles = human, roles
+				}
+			}
+			w.editConfig(func(c map[string]any) { c["arc_workflow"] = wf })
+		}
+		pat := func(change body) {
+			t.Helper()
+			var m struct {
+				Member struct {
+					Version int64 `json:"version"`
+				} `json:"member"`
+			}
+			w.lead.Call("member.get", apitest.P{"ws": apitest.PA, "handle": "pat"}, nil).WantStatus(t, http.StatusOK).JSON(t, &m)
+			change["expected_version"] = m.Member.Version
+			w.lead.Call("member.update", apitest.P{"ws": apitest.PA, "handle": "pat"}, change).WantStatus(t, http.StatusOK)
+		}
+		may(false, "lead")
+		what("only a lead may", "a person with the role lead moves it to Checking")
+		may(true, "lead", "reviewer")
+		what("a lead or reviewer at edit", "a person at edit level with the role lead or reviewer moves it to Checking")
+		may(true, "lead", "reviewer", "planner")
+		what("three roles", "a person at edit level with a role the move takes moves it to Checking")
+		may(true)
+		what("only a person at edit may", "a person at edit level moves it to Checking")
+		pat(body{"arcs": "edit"})
+		what("pat is at edit", "move it to Checking")
+		may(true, "lead")
+		what("pat is at edit and no lead", "a person at edit level with the role lead moves it to Checking")
+		pat(body{"roles": []string{"implementer", "lead"}})
+		what("pat is a lead at edit", "move it to Checking")
+		pat(body{"arcs": "propose"})
+		what("pat is a lead below edit", "a person at edit level with the role lead moves it to Checking")
+	})
+}
+
 // TestTicketsClosedRowSize (BAT-283): at ordinary sizes, as
 // TestArcStepsRowSize has them, a person's line keeps the project's title
 // and its words whole within the row's 420 bytes, and so does the agent's
-// own row its command.
+// own row its command. A state's long name leaves the move theirs.
 func TestTicketsClosedRowSize(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := newWorld(t, engine, apitest.WorkspaceIDsFrom(123))
@@ -446,6 +503,69 @@ func TestTicketsClosedRowSize(t *testing.T) {
 		rows, _ = about(t, plan, arc)
 		if len(rows) != 1 || rows[0].What != words || !strings.Contains(rows[0].Move, "move_to") || rows[0].Truncated {
 			t.Errorf("%s's own row: %+v", handle, rows)
+		}
+		wf, label := workflow.ArcWorkflowSeed(), strings.Repeat("検", 24)
+		for i, s := range wf.States {
+			if s.Name == "checking" {
+				wf.States[i].Label = label
+			}
+		}
+		w.editConfig(func(c map[string]any) { c["arc_workflow"] = wf })
+		for _, who := range []*apitest.Client{w.lead, plan} {
+			if rows, _ := about(t, who, arc); len(rows) != 1 || !strings.HasPrefix(rows[0].What, "every ticket is closed · move it to "+label[:9]) {
+				t.Errorf("with a state's long name: %+v", rows)
+			}
+		}
+	})
+}
+
+// TestTicketsClosedRowSizeBelowEdit: at the same sizes, the line of a person
+// below edit keeps its title and its words whole, leaving out what says the
+// project again, and with a state's 39-letter name or two roles it cuts the
+// title, never the words, which end in that name: with a role too long for
+// them, they say that another person makes the move.
+func TestTicketsClosedRowSizeBelowEdit(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine, apitest.WorkspaceIDsFrom(123))
+		const title = "Let support void a gift card at the till"
+		plan := w.Agent("planner-of-gift-cards-at-checkout-agent1", "box-z", "implementer", apitest.RunBy("pat"))
+		w.exec("UPDATE workspace SET next_ticket_no = 456 WHERE id = ?", w.WS(apitest.PA))
+		arc, steps := arcPlanBy(t, w, plan, title, 1, true)
+		closeTicket(t, w, stepTicket(t, w, arc, steps[0]))
+		const long = "Waiting for the people who asked for it"
+		for _, c := range []struct {
+			label string
+			roles []string
+			who   string
+			cut   bool
+		}{
+			{"Checking", nil, "a person at edit level", false},
+			{long, nil, "a person at edit level", true},
+			{"Checking", []string{"lead", "reviewer"}, "a person at edit level with the role lead or reviewer", true},
+			{long, []string{"lead"}, "another person", true},
+			{"Checking", []string{strings.Repeat("a", 40)}, "another person", false},
+		} {
+			label := c.label
+			wf := workflow.ArcWorkflowSeed()
+			for i, e := range wf.Transitions {
+				if e.To == "checking" {
+					wf.Transitions[i].Guards.HumanOnly, wf.Transitions[i].Guards.AllowedRoles = true, c.roles
+				}
+			}
+			for i, s := range wf.States {
+				if s.Name == "checking" {
+					wf.States[i].Label = label
+				}
+			}
+			w.editConfig(func(c map[string]any) { c["arc_workflow"] = wf })
+			rows, _ := about(t, w.pat, arc)
+			if len(rows) != 1 {
+				t.Fatalf("pat's Check: %+v", rows)
+			}
+			if r := rows[0]; r.What != "every ticket is closed · "+c.who+" moves it to "+label || core.EncodedLen(&r) > api.OwedRowMax ||
+				(r.Title != title || r.Truncated) != c.cut {
+				t.Errorf("pat's line for %q and roles %q, %d bytes: %+v", label, c.roles, core.EncodedLen(&r), r)
+			}
 		}
 	})
 }

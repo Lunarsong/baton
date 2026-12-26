@@ -409,6 +409,14 @@ fail ui_feed_back src/lib/listFeed.test.ts ListFeed out of sight (BAT-279) > lef
 # reads its state again and follows from the head (BAT-284).
 fail ui_feed_past_head src/lib/feed.test.ts Feed > a restore to before its cursor is seen by the refusal, whatever the epoch: it hands on nothing old, and follows from the head
 fail ui_feed_past_head src/lib/listFeed.test.ts ListFeed out of sight (BAT-279) > a restore to before the page’s cursor is seen by the refusal, whatever the epoch: the page reads its state again, and the feed follows from the heads
+fail ui_feed_past_head src/lib/feed.test.ts Feed > an older server, which takes no mark, is read again from the start without one, and followed from its head
+
+# The server says when a page's place is not in its history: the page starts
+# again once (BAT-285).
+fail ui_feed_restarted src/lib/feed.test.ts Feed > a place that is not in the server’s history, once it follows,
+fail ui_feed_restarted src/lib/feed.test.ts Feed > a place that is not in the server’s history, at its first read,
+fail ui_feed_restarted src/lib/listFeed.test.ts ListFeed whose place is not in the server’s history (ui_feed_restarted) > once it follows
+fail ui_feed_restarted src/lib/listFeed.test.ts ListFeed whose place is not in the server’s history (ui_feed_restarted) > at its first read
 
 # A page refused a held read for the limit asks every few seconds and stays
 # live, and tries for a held read again.
@@ -619,7 +627,7 @@ fail ui_connection_waiting_out src/lib/connections.test.ts which connections are
 fail ui_connection_session_held src/lib/connections.test.ts what it may do (ui_connection_session_held) > holds only what every live session holds
 # A quiet ticket on the pages (BAT-D121, BAT-239): one mark for one fact, over
 # when its hours are; its setting reads 0 as 0, and names the missing way back.
-fail ui_quiet_alone src/lib/claims.test.ts claim badges > never draws the quiet mark beside held, stranded, stale or Not moved (ui_quiet_alone)
+fail ui_quiet_alone src/lib/claims.test.ts claim badges > never draws the quiet mark beside held, stranded or stale (ui_quiet_alone)
 fail ui_quiet_over src/lib/claims.test.ts claim badges > reads stranded once its hours are over and it stays; one that goes back waits for its events (ui_quiet_over)
 fail ui_quiet_zero src/lib/limits.test.ts timings (workflow-limits.html) > reads a quiet ticket’s wait of 0 hours as 0, and none named as 4 (ui_quiet_zero)
 fail ui_no_way_back src/lib/workflow.test.ts noWayBack (ui_no_way_back) > names the active states with no move to ready that an agent may make by itself

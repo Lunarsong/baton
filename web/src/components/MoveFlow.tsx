@@ -276,7 +276,7 @@ export function useMoveFlow(o: MoveFlowOptions) {
   /** The dialog st as it stays through a version conflict on t, or undefined when it holds nothing typed. */
   function keptThrough(st: Step, t: MoveSubject, p: ProblemDoc): Extract<Step, { conflict?: MoveConflict }> | undefined {
     if (conflictKept.off()) return undefined
-    const got = moveConflict(t, p, o.config)
+    const got = moveConflict(t, p, o.movesBy ?? o.config)
     switch (st.kind) {
       case 'pick':
         return st.reason?.trim() ? { ...st, t: got.t, conflict: got.conflict } : undefined
@@ -502,7 +502,7 @@ export function useMoveFlow(o: MoveFlowOptions) {
       api_.ui = (
         <FieldsDialog
           step={step}
-          toName={stateLabel(o.config, step.to)}
+          toName={stateLabel(o.movesBy ?? o.config, step.to)}
           busy={busy}
           onClose={close}
           onSubmit={(extra, values) => {

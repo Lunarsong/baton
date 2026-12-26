@@ -33,18 +33,25 @@ export function ClockBanner() {
   useEffect(() => {
     if (!admin.length) return
     const ctl = new AbortController()
-    let after = admin.map((ws) => `${ws}:0`).join(',')
+    const start = admin.map((ws) => `${ws}:0`).join(',')
+    let after = start
     const read = async () => {
       // From each admin workspace's start, a page at a time: the type filter
       // keeps the pages small, and the cursor carries on from there.
       const got: ClockJumpEvent[] = []
+      let again = false
       for (let page = 0; page < 5; page++) {
         const r = await call(() => api.GET('/v1/events', { params: { query: { after, types: ['clock.jumped'], full: true, limit: 50, wait: 0 } }, signal: ctl.signal }), { once: true })
+        if (r.restarted?.length) {
+          // The server went back to a backup: the jumps it holds now, from the start.
+          ;[after, again] = [start, true]
+          continue
+        }
         got.push(...(r.events ?? []))
         after = r.next_after || after
         if (!r.has_more) break
       }
-      if (got.length) setEvents((was) => [...was, ...got])
+      if (again || got.length) setEvents((was) => (again ? got : [...was, ...got]))
     }
     read().catch(() => {})
     const t = window.setInterval(() => read().catch(() => {}), EVERY_MS)

@@ -137,8 +137,30 @@ func TestEventStream(t *testing.T) {
 			if e1.Object != k1 || e2.Object != k2 || e1.Workspace != "PA" {
 				t.Fatalf("the frames carry %s and %s; want %s and %s", e1.Object, e2.Object, k1, k2)
 			}
-			if f1.id != fmt.Sprintf("PA:%d", e1.Seq) || f2.id != fmt.Sprintf("PA:%d", e2.Seq) {
-				t.Fatalf("ids %q and %q; want each the cursor map after its event (%d, %d)", f1.id, f2.id, e1.Seq, e2.Seq)
+			place := func(seq int64) string {
+				var h string
+				if seq == 0 {
+					return "PA:0"
+				}
+				if err := w.Store().R.QueryRowContext(context.Background(), `SELECT hash FROM event WHERE workspace_id = ? AND seq = ?`, w.WS("PA"), seq).Scan(&h); err != nil {
+					t.Fatal(err)
+				}
+				return "PA:" + api.PlaceAt(seq, h).String()
+			}
+			if f1.id != place(e1.Seq) || f2.id != place(e2.Seq) {
+				t.Fatalf("ids %q and %q; want each the cursor map after its event (%s, %s)", f1.id, f2.id, place(e1.Seq), place(e2.Seq))
+			}
+			// Both in one page, the first frame's id is the place just before
+			// the second event, marked as that event's own.
+			_, _, both := openStream(t, w, a, "after="+place(head), "")
+			if f, _ := nextEvent(t, both); f.id != place(e2.Seq-1) {
+				t.Fatalf("the first of two frames has id %q; want %q", f.id, place(e2.Seq-1))
+			}
+			// A place of a cut history is refused: no frame could say so (BAT-285).
+			for _, after := range []string{fmt.Sprintf("PA:%d-0badc0de", e1.Seq), fmt.Sprintf("PA:%d", e2.Seq+5)} {
+				if status, _, _ := openStream(t, w, a, "", after); status != http.StatusBadRequest {
+					t.Errorf("a stream from %s opened with %d; want 400", after, status)
+				}
 			}
 			// Resuming from the first frame's id gives the second event
 			// again, whatever after= says.

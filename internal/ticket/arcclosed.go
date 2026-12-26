@@ -25,6 +25,8 @@ var (
 		"a project being built with steps without tickets, or whose every ticket is closed, tells nobody once its planner's connection is revoked and nobody holds it")
 	guardArcLineViewer = guard.Declare("check_arc_line_viewer",
 		"a person who may only view the workspace is told to make a project's tickets or to move it, which is refused, and nobody who may is told")
+	guardTicketsClosedEdit = guard.Declare("check_tickets_closed_edit",
+		"a person below the projects permission's edit level, or without the role it takes, is told to make a finished project's move, which is refused, and not who makes it")
 	guardTicketsClosedAgain = guard.Declare("check_tickets_closed_again",
 		"a project's tickets_closed line, once acknowledged, stays away though a ticket opened and closed since")
 	guardSettledBuilt = guard.Declare("items_settled_built",
@@ -83,12 +85,18 @@ func closedMove(sp *space, state string, human bool) string {
 	return ""
 }
 
+// whoMost is the most bytes that who makes an arc's move and the state's
+// name take of its row: over it, who is only "another person", for the row
+// cuts the title before its words but, past that, their end, the state.
+const whoMost = 63
+
 // closedRow is the arc's tickets_closed row for agent, whose part it
-// names; to is the state it moves into, "" for none. Its time and its id are
+// names; to is the state it moves into, "" for none, and who makes that
+// move, "" for the reader. Its time and its id are
 // its last ticket's close, so an acknowledged line comes back once another
 // has closed. Without words the
 // row leaves out the arc's key, as Check's do.
-func (a ticketless) closedRow(sp *space, agent, handle, part, to string, words bool) api.CheckRow {
+func (a ticketless) closedRow(sp *space, agent, handle, part, to, who string, words bool) api.CheckRow {
 	r := api.CheckRow{ID: fmt.Sprintf("a%d.%d.t%012d", sp.ID, a.number, a.closedSeq), At: a.closedAt, Source: api.CheckTicketsClosed, Workspace: sp.Key,
 		Of: api.CheckOf{Ticket: a.id, Agent: agent, Situation: api.CheckTicketsClosed}}
 	if guardTicketsClosedAgain.Off() {
@@ -100,7 +108,14 @@ func (a ticketless) closedRow(sp *space, agent, handle, part, to string, words b
 		r.State, r.Actor, r.Code = a.state, handle, part
 		r.What, r.Read = "every ticket is closed", "ticket.get"
 		if to != "" {
-			r.What += " · move it to " + sp.forType(sp.Config.ArcType()).StateLabel(to)
+			does, label := "move it to ", sp.forType(sp.Config.ArcType()).StateLabel(to)
+			if who != "" && len(who)+len(label) > whoMost {
+				who = "another person"
+			}
+			if who != "" {
+				does = who + " moves it to "
+			}
+			r.What += " · " + does + label
 		}
 	}
 	return r

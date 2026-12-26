@@ -12,6 +12,7 @@ import { sendingText, undoWindowMs } from '../../lib/decisions'
 import { holdOf, holdSend, showHold, undoHold, watchHolds, type Card, type Held, type Hold } from '../../lib/heldSend'
 import { saveModifier } from '../../lib/keys'
 import { useShortcuts } from '../../lib/shortcuts'
+import { useAnswering, useStickyBar } from '../../lib/stickyBar'
 import { Button } from '../../ui/Button'
 import s from './Decide.module.css'
 
@@ -187,19 +188,9 @@ export function SendBar(p: SendBarProps) {
     }
     root.current?.querySelector<HTMLButtonElement>(p.waiting ? '[data-testid="undo"]' : '[data-testid="send"]:not(:disabled)')?.focus()
   }, [p.waiting, p.busy])
-  // A sticky bar tells the page its height, so the toasts rise above it
-  // on a phone (round 1, R1-54).
   const sticky = p.sticky !== false
-  useEffect(() => {
-    const el = root.current
-    if (!sticky || !el || typeof ResizeObserver === 'undefined') return
-    const ro = new ResizeObserver(() => document.documentElement.style.setProperty('--sendbar-h', `${Math.round(el.getBoundingClientRect().height)}px`))
-    ro.observe(el)
-    return () => {
-      ro.disconnect()
-      document.documentElement.style.removeProperty('--sendbar-h')
-    }
-  }, [sticky])
+  useStickyBar(root, sticky)
+  useAnswering(sticky)
   // The countdown is said once when it starts and once when it ends, never
   // second by second over the person deciding whether to undo (round 1,
   // R1-75; critique C-24).

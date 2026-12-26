@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
-	"strconv"
 	"strings"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -22,7 +21,7 @@ import (
 // cursor map of 50 workspaces and its data: line with a compact event at the
 // identity limits (R200, CM3-G7). An event read with full=true carries its
 // payload, which no budget bounds.
-const StreamFrameBudget = 2048
+const StreamFrameBudget = 2560
 
 // streamFirstRead is the wait a stream's first read is given, so that it
 // answers at once (feed.StreamFirstRead; a client's wait is 0 to 600).
@@ -108,22 +107,22 @@ func streamFrames(out *api.EventListOut) ([]byte, error) {
 	}
 	type cursor struct {
 		key string
-		seq string
+		at  string
 	}
 	var cursors []cursor
 	for _, part := range strings.Split(out.NextAfter, ",") {
-		if key, seq, ok := strings.Cut(part, ":"); ok {
-			cursors = append(cursors, cursor{key, seq})
+		if key, at, ok := strings.Cut(part, ":"); ok {
+			cursors = append(cursors, cursor{key, at})
 		}
 	}
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
 	enc.SetEscapeHTML(false)
 	for i := range out.Events {
-		next := map[string]int64{}
+		next := map[string]api.Place{}
 		for _, e := range out.Events[i+1:] {
 			if _, seen := next[e.Workspace]; !seen {
-				next[e.Workspace] = e.Seq - 1
+				next[e.Workspace] = e.Before
 			}
 		}
 		buf.WriteString("id: ")
@@ -133,10 +132,10 @@ func streamFrames(out *api.EventListOut) ([]byte, error) {
 			}
 			buf.WriteString(c.key)
 			buf.WriteByte(':')
-			if seq, later := next[c.key]; later {
-				buf.WriteString(strconv.FormatInt(seq, 10))
+			if at, later := next[c.key]; later {
+				buf.WriteString(at.String())
 			} else {
-				buf.WriteString(c.seq)
+				buf.WriteString(c.at)
 			}
 		}
 		buf.WriteString("\ndata: ")

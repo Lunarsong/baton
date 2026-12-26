@@ -6,7 +6,8 @@
 // with the page open. While an agent holds the project it has the same button,
 // and says whose claim the press ends. Where the workflow's move asks for a
 // reason, the press opens the move's dialog, and closing that leaves the
-// project where it is.
+// project where it is. On a phone a decision open on the page has its Send bar at
+// the foot, and the project's buttons are in their place until it closes (BAT-290).
 // BUILT_SHOTS names a folder for the record's pictures.
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
@@ -14,7 +15,7 @@ import type { Page } from '@playwright/test'
 import { agentOn, want, type WebClient } from './support/api'
 import { config } from './support/approve'
 import { newArc, shape } from './support/arcs'
-import { move, ticketState } from './support/decision'
+import { move, raise, ticketState } from './support/decision'
 import { expect, test } from './support/fixtures'
 import { key } from './support/ticket'
 
@@ -117,6 +118,11 @@ test('where the move to Checking asks for a reason, the button opens the move’
   const [at, back] = [(await go.boundingBox())!, (await page.getByTestId('arc-send-back').boundingBox())!]
   expect(at.y, 'one row').toBe(back.y)
   expect(at.x + at.width).toBeLessThanOrEqual(page.viewportSize()!.width - (info.project.name === 'phone' ? 16 : 0))
+  if (info.project.name === 'phone') {
+    // The page keeps the room that the bar takes, whatever its button says.
+    const bar = Math.round((await page.getByTestId('arc-call-acts').boundingBox())!.height)
+    await expect.poll(() => page.evaluate(() => getComputedStyle(document.body).paddingBottom)).toBe(`${bar}px`)
+  }
   await pictures(page, 'long')
   await go.click()
   const dialog = page.getByRole('dialog')
@@ -151,4 +157,35 @@ test('a project that its planner holds has the button too, and says whose claim 
   await expect(page.getByTestId('hold-line')).toHaveCount(0)
   expect(await ticketState(lead.web, arc)).toBe('checking')
   expect(want(await lead.web.call('GET', `/v1/tickets/${arc}/snapshot`), 200, 'snapshot.get').claim.active ?? null).toBeNull()
+})
+
+test('@phone a decision open on the page pins its Send bar, and the project’s buttons go back to their place', async ({ lead, leadPage: page }) => {
+  const { arc, ticket, plan } = await world(lead.web)
+  await close(lead.web, ticket)
+  await raise(plan.session, { addressee: 'lead', blocks: [arc] })
+  await page.goto(`/t/${arc}`)
+  const acts = page.getByTestId('arc-call-acts')
+  const pinned = () => acts.evaluate((el) => getComputedStyle(el).position)
+  await expect.poll(pinned).toBe('fixed')
+  await page.getByRole('button', { name: /^Decisions/ }).first().click()
+  const answer = page.getByTestId('block-answer').first()
+  await answer.scrollIntoViewIfNeeded()
+  const at = async () => (await answer.boundingBox())!.y
+  const y = await at()
+  await answer.click()
+  const send = page.getByTestId('send-bar')
+  await expect(send).toBeVisible()
+  await expect.poll(pinned).toBe('static')
+  await expect(page.locator('[data-sticky-bar]')).toHaveCount(1)
+  await expect.poll(at, 'what was pressed stays under the finger').toBe(y)
+  await pictures(page, 'answering')
+  // The project's own button is in reach, whole and pressable, and nothing is under the bar at the page's end.
+  await page.getByTestId('arc-built-move').click({ trial: true })
+  await pictures(page, 'answering-call')
+  await answer.scrollIntoViewIfNeeded()
+  const again = await at()
+  await answer.click()
+  await expect(send).toHaveCount(0)
+  await expect.poll(pinned).toBe('fixed')
+  await expect.poll(at).toBe(again)
 })

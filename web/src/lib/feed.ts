@@ -14,6 +14,7 @@ const pageHide = guard('ui_feed_pagehide', 'leaving the page leaves the long-pol
 const comesBack = guard('ui_feed_back', 'a page the Back button brings back as it was says "not live" until it is reloaded')
 const liveAtOnce = guard('ui_feed_live_at_once', 'every read is a long-poll, so a quiet feed shows "connecting" until its first wait ends')
 const restoredBehind = guard('ui_feed_past_head', 'after a restore to before its cursor a page says "reconnecting" until it is reloaded')
+const cutKnown = guard('ui_feed_restarted', 'an answer that says the place read from is not in the server’s history is told from a restore by its epoch alone, so a page starts again twice')
 const offlineAtOnce = guard('ui_feed_offline', 'with the browser offline the mark still says "live" until a read fails, which a held long-poll can take a long time to do')
 
 /** idle: there is nothing to follow (a newcomer in no workspace), so no mark is drawn (round 3, R3-32). */
@@ -31,11 +32,15 @@ export interface FeedOptions extends HeldReadsOptions {
    * long-poll; without, the server answers at once. The feed waits only once
    * it has caught up: its first read, the first after a failure, and any read
    * after a page with has_more answer at once, so the mark says "live" as
-   * soon as the server answers.
+   * soon as the server answers. mark is after's own (a page's next_mark):
+   * sent with it, the server says when that event is no longer in its
+   * history. There is none for a sequence no page gave.
    */
-  read: (after: number, signal: AbortSignal, wait: boolean) => Promise<FeedPage>
+  read: (after: number, signal: AbortSignal, wait: boolean, mark?: string) => Promise<FeedPage>
   /** The sequence the reader has already seen (the board's as_of_seq). */
   after: number
+  /** after's mark, when a page's next_after was that sequence. */
+  mark?: string
   /**
    * When the server last answered the reader (ms), as a page's own read of
    * the events just before: the feed is live as of then and its first
@@ -45,7 +50,7 @@ export interface FeedOptions extends HeldReadsOptions {
   answered?: number
   onEvents: (events: FeedEvent[], page: FeedPage) => void
   onStatus?: (s: FeedStatus) => void
-  /** The epoch changed (a restore): the reader reloads, and the feed restarts from head_seq. */
+  /** The cursor is not in the server's history, or the epoch changed (a restore): the reader reloads, and the feed restarts from head_seq. */
   onReset?: (page: FeedPage) => void
   /** Whether an error ends the feed for good (a 401 signs out). */
   fatal?: (e: unknown) => boolean
@@ -55,16 +60,23 @@ export interface FeedOptions extends HeldReadsOptions {
 
 const backoff = [1000, 2000, 5000, 10000]
 
-/** What a feed's epoch is once the server went back to before its cursor: no server's, so its next answer reads as a restore. */
+/** What a feed's epoch is once the server refused its cursor: no server's, so its next answer reads as a restore. */
 export const NO_EPOCH = 'none'
 
 /**
- * Whether the server refused the cursor itself, as past its head. A page
- * sends no cursor but one the server gave it, so the server was restored
- * from an older backup, whose epoch may be the same.
+ * Whether the server refused the cursor itself: event.stream one that is
+ * not in its history, and an older server one past its head, or one with a
+ * mark, which it does not know. A page sends no cursor but one the server
+ * gave it, so the server was restored from an older backup, or is an older
+ * one.
  */
-export function pastHead(e: unknown): boolean {
-  return e instanceof ApiError && e.code === 'validation_failed' && e.problem.field === 'after' && !restoredBehind.off()
+export function refusedCursor(e: unknown): boolean {
+  return e instanceof ApiError && e.code === 'validation_failed' && ['after', 'mark'].includes(e.problem.field ?? '') && !restoredBehind.off()
+}
+
+/** Whether a page says that a place it was read from is not in the server's history, as after a restore from an older backup. */
+export function isCut(page: { restarted?: boolean | string[] | null }): boolean {
+  return !cutKnown.off() && (Array.isArray(page.restarted) ? page.restarted.length > 0 : page.restarted === true)
 }
 
 /** Hears the events any page's feed reads. */
@@ -94,6 +106,8 @@ export function tellHearers(events: FeedEvent[]): void {
 export class Feed {
   private ctl = new AbortController()
   private cursor: number
+  /** The cursor's mark: only ever the one its own page gave with it. */
+  private mark?: string
   private readonly start: number
   private epoch = ''
   private status: FeedStatus = { state: 'connecting' }
@@ -104,6 +118,7 @@ export class Feed {
     this.o = o
     this.held = new HeldReads(o)
     this.cursor = o.after
+    this.mark = o.mark
     this.start = o.after
   }
 
@@ -114,7 +129,7 @@ export class Feed {
 
   /** Moves the cursor forward, as when the reader reloaded at a newer sequence. */
   advance(seq: number): void {
-    if (seq > this.cursor) this.cursor = seq
+    if (seq > this.cursor) [this.cursor, this.mark] = [seq, undefined]
   }
 
   stop(): void {
@@ -179,14 +194,16 @@ export class Feed {
       }
       const wait = caughtUp && !this.held.asking
       try {
-        const page = wait ? await this.held.hold(signal, (s) => this.o.read(this.cursor, s, true)) : await this.held.atOnce(signal, (s) => this.o.read(this.cursor, s, false), () => this.late())
+        const page = wait ? await this.held.hold(signal, (s) => this.o.read(this.cursor, s, true, this.mark)) : await this.held.atOnce(signal, (s) => this.o.read(this.cursor, s, false, this.mark), () => this.late())
         if (signal.aborted) return
         failures = 0
         heard = true
         caughtUp = !page.has_more || liveAtOnce.off()
-        if (this.epoch && page.epoch !== this.epoch) {
-          this.epoch = page.epoch
-          this.cursor = page.head_seq
+        const cut = isCut(page)
+        if (cut || (this.epoch && page.epoch !== this.epoch)) {
+          // The epoch of an answer to a cut place is no server's: the next answer's is taken as it comes.
+          this.epoch = cut ? '' : page.epoch
+          ;[this.cursor, this.mark] = [page.head_seq, page.next_after === page.head_seq ? page.next_mark : undefined]
           this.set({ state: 'live', asOf: now() })
           readAllAgain()
           this.o.onReset?.(page)
@@ -194,7 +211,7 @@ export class Feed {
         }
         this.epoch = page.epoch
         const events = (page.events ?? []).filter((e) => e.seq > this.cursor)
-        this.cursor = Math.max(this.cursor, page.next_after)
+        if (page.next_after >= this.cursor) [this.cursor, this.mark] = [page.next_after, page.next_mark]
         this.set({ state: 'live', asOf: now() })
         if (events.length > 0) {
           this.o.onEvents(events, page)
@@ -210,9 +227,9 @@ export class Feed {
           this.set({ state: 'stopped', asOf: this.status.asOf })
           return
         }
-        if (resumeFromCursor.off()) this.cursor = this.start
+        if (resumeFromCursor.off()) [this.cursor, this.mark] = [this.start, this.o.mark]
         // The next answer, from the start, is then read as a new epoch's.
-        if (pastHead(e)) [this.cursor, this.epoch] = [0, NO_EPOCH]
+        if (refusedCursor(e)) [this.cursor, this.mark, this.epoch] = [0, undefined, NO_EPOCH]
         caughtUp = liveAtOnce.off()
         this.set({ state: 'reconnecting', asOf: this.status.asOf })
         const delay = this.o.retryDelay?.(failures, e) ?? backoff[Math.min(failures, backoff.length - 1)]

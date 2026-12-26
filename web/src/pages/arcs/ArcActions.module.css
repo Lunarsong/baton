@@ -56,19 +56,20 @@
   .chips { display: grid; grid-template-columns: minmax(0, 1fr); }
   .chip { justify-content: flex-start; }
 }
-/* A phone: the approval's buttons pinned at the screen's foot under the question (plan-review-phone.html), on the Send bar's ground, clear of the home indicator. */
+/* A phone: the approval's buttons pinned at the screen's foot under the question (plan-review-phone.html), on the Send bar's ground, clear of the home indicator; in their place while a decision's Send bar stands there (stickyBar.ts). */
 @media (max-width: 699px) {
-  .callActs { position: fixed; right: 0; bottom: 0; left: 0; z-index: 5; gap: 8px; width: auto; padding: 12px 16px; padding-bottom: max(12px, env(safe-area-inset-bottom)); border-top: 1px solid var(--border); background: var(--surface); box-shadow: var(--shadow-up); }
-  .callActs > .footHead { display: grid; flex: 1 1 100%; gap: 2px; margin: 0; font-size: 15px; line-height: 22px; }
+  .callActs[data-sticky-bar] { position: fixed; right: 0; bottom: 0; left: 0; z-index: 5; gap: 8px; width: auto; padding: 12px 16px; padding-bottom: max(12px, env(safe-area-inset-bottom)); border-top: 1px solid var(--border); background: var(--surface); box-shadow: var(--shadow-up); }
+  .callActs[data-sticky-bar] > .footHead { display: grid; flex: 1 1 100%; gap: 2px; margin: 0; font-size: 15px; line-height: 22px; }
   /* Its button names a state, whose name may be 40 letters: the words take a second line, the two buttons one row. */
   .call[data-call='built'] .callActs > button { min-width: 0; padding-block: 8px; white-space: normal; overflow-wrap: anywhere; }
   .call[data-call='built'] .callActs > button > svg { flex: none; }
-  :root:has(.callActs) { --sendbar-h: 124px; scroll-padding-bottom: calc(124px + 12px); }
-  :global(body):has(.callActs) { padding-bottom: 124px; }
+  /* The bar gives its height itself (stickyBar.ts); 124px, two lines over one row of buttons, until it has. */
+  :root:has(.callActs[data-sticky-bar]) { scroll-padding-bottom: calc(var(--sendbar-h, 124px) + 12px); }
+  :global(body):has(.callActs[data-sticky-bar]) { padding-bottom: var(--sendbar-h, 124px); }
 }
 /* None to spare in a window hardly taller than its bars (theme.css). */
 @media (max-width: 699px) and (max-height: 240px) {
-  :root:has(.callActs) { scroll-padding-bottom: 124px; }
+  :root:has(.callActs[data-sticky-bar]) { scroll-padding-bottom: var(--sendbar-h, 124px); }
 }
 /* A building arc outside Now (R411): one line under the steps strip, drawn as the claim's line is (HoldLine.module.css .line), its action at the end; on a phone the words wrap and the action takes the line's width. */
 .outside { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 0 16px; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); font-size: 14px; line-height: 20px; }

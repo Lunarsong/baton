@@ -146,9 +146,10 @@ func withOthers(sections []api.NeedsSection, quiet []api.OwedRow) {
 
 // space is one workspace a read covers: its id, key and committed head.
 type space struct {
-	id   int64
-	key  string
-	head int64
+	id       int64
+	key      string
+	head     int64
+	headHash string
 }
 
 // scopeOf lists the workspaces actor a may read now (design 2.2:
@@ -157,7 +158,7 @@ func scopeOf(ctx context.Context, q store.Queryer, a *core.Actor) ([]space, erro
 	if a == nil || a.ID == "" {
 		return nil, nil
 	}
-	rows, err := q.QueryContext(ctx, `SELECT w.id, w.key, w.event_seq FROM membership m JOIN workspace w ON w.id = m.workspace_id
+	rows, err := q.QueryContext(ctx, `SELECT w.id, w.key, w.event_seq, w.head_hash FROM membership m JOIN workspace w ON w.id = m.workspace_id
 		WHERE m.actor_id = ? AND `+core.LiveWorkspace("w")+` ORDER BY w.key`, a.ID)
 	if err != nil {
 		return nil, err
@@ -166,7 +167,7 @@ func scopeOf(ctx context.Context, q store.Queryer, a *core.Actor) ([]space, erro
 	var out []space
 	for rows.Next() {
 		var s space
-		if err := rows.Scan(&s.id, &s.key, &s.head); err != nil {
+		if err := rows.Scan(&s.id, &s.key, &s.head, &s.headHash); err != nil {
 			return nil, err
 		}
 		if a.Workspaces == nil || containsID(a.Workspaces, s.id) {
@@ -574,8 +575,10 @@ func fitCheck(r *api.CheckRow) {
 	// says them from its count (R408). Its ticket is the arc, so its type,
 	// then its arc's key, which say it again, go first, whole, and the row
 	// is not cut (R465). Only then its title, too long for the row, is cut,
-	// to the room the rest leaves.
-	if r.Source == api.CheckStepsWithoutTickets && r.What == "" {
+	// to the room the rest leaves. A person's tickets_closed row is fitted so
+	// too: its words end in who moves the arc and into which state.
+	arcs := r.Source == api.CheckStepsWithoutTickets && r.What == "" || r.Source == api.CheckTicketsClosed && r.Title != ""
+	if arcs {
 		for _, drop := range []*string{&r.TicketType, &r.Arc} {
 			if *drop = ""; core.EncodedLen(r) <= RowBudget {
 				return
@@ -583,7 +586,7 @@ func fitCheck(r *api.CheckRow) {
 		}
 	}
 	r.Truncated = true
-	if r.Source == api.CheckStepsWithoutTickets && r.What == "" {
+	if arcs {
 		title := r.Title
 		for room := len(title) - (core.EncodedLen(r) - RowBudget); core.EncodedLen(r) > RowBudget && room > 0; room -= 8 {
 			r.Title, _ = core.CutText(title, room)

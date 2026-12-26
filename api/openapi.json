@@ -12911,7 +12911,7 @@
         "additionalProperties": false,
         "properties": {
           "epoch": {
-            "description": "Changes on every restore; a cursor from another epoch is void",
+            "description": "Names the server's data: made with it, and the same after a restore from a backup of it. An answer with restarted gives one made for it alone, so a reader that compares epochs starts again too",
             "type": "string"
           },
           "events": {
@@ -12930,9 +12930,24 @@
           "next_after": {
             "description": "Send it as after for the next page",
             "examples": [
-              "PA:1132,PB:77"
+              "PA:1132-5e6f7a8b,PB:77-9c0d1e2f"
             ],
             "type": "string"
+          },
+          "restarted": {
+            "description": "The workspaces whose place is not in the server's history, by key: its data was put back from a backup older than it. The answer holds no events; next_after has these at their heads and the other places as sent: read their state again, then go on from there",
+            "examples": [
+              [
+                "PA"
+              ]
+            ],
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           }
         },
         "required": [
@@ -12947,7 +12962,7 @@
         "additionalProperties": false,
         "properties": {
           "epoch": {
-            "description": "Changes on every restore; a cursor from another epoch is void",
+            "description": "Names the server's data: made with it, and the same after a restore from a backup of it. An answer with restarted gives one made for it alone, so a reader that compares epochs starts again too",
             "type": "string"
           },
           "events": {
@@ -12972,6 +12987,17 @@
             "description": "Send it as after for the next page: the last event's sequence number when has_more, otherwise the head read",
             "format": "int64",
             "type": "integer"
+          },
+          "next_mark": {
+            "description": "Send it as mark beside next_after: which event that number is, by the first digits of its hash; absent before a workspace's first event",
+            "examples": [
+              "1a2b3c4d"
+            ],
+            "type": "string"
+          },
+          "restarted": {
+            "description": "The place asked for is not in the server's history: its data was put back from a backup older than it. The answer holds no events and next_after is the head: read the state again, then go on from there",
+            "type": "boolean"
           }
         },
         "required": [
@@ -14883,7 +14909,7 @@
             "$ref": "#/components/schemas/TicketRef"
           },
           "warnings": {
-            "description": "What was kept but is worth a look: unknown_mention, on body or under each summary field the summary edit changes (as summary.notes), names the @handles that name no member of the workspace, which stay text; item_has_tickets on settle[i].to, as item.settle's on items[i].to, names the tickets still made from a step the settle list drops or settles",
+            "description": "What was kept but is worth a look: unknown_mention, on body or under each summary field the summary edit changes (as summary.notes), names the @handles that name no member of the workspace, which stay text; result_picture_missing, as ticket.transition's, when its transition takes the ticket into review with no picture of the look that was chosen; item_has_tickets on settle[i].to, as item.settle's on items[i].to, names the tickets still made from a step the settle list drops or settles",
             "items": {
               "$ref": "#/components/schemas/Violation"
             },
@@ -18139,7 +18165,7 @@
             "$ref": "#/components/schemas/NeedsCounts"
           },
           "epoch": {
-            "description": "With since: the server's epoch, which changes when it is restored from a backup: send it as epoch beside next_since",
+            "description": "With since: names the server's data: made with it, and the same after a restore from a backup of it. Send it as epoch beside next_since",
             "type": "string"
           },
           "finished": {
@@ -18193,12 +18219,12 @@
           "next_since": {
             "description": "With since: send it as since on the next read. It passes only the news this answer gives: a workspace with more news stands at its last row given, and one whose news this read does not show, or did not read in time, stays where it was",
             "examples": [
-              "PA:1290,PB:91,PC:9"
+              "PA:1290-5e6f7a8b,PB:91-0a1b2c3d,PC:9-7d6e5f4a"
             ],
             "type": "string"
           },
           "restarted": {
-            "description": "With since: the workspaces whose cursor no longer holds, because the server was restored since (epoch differs) or the cursor is past the workspace's head: each starts where the session's digest last read",
+            "description": "With since: the workspaces whose place is not in the server's history, because its data was put back from a backup older than it, or whose epoch is another: each starts where the session's digest last read",
             "items": {
               "type": "string"
             },
@@ -19527,7 +19553,6 @@
               "connection_mismatch",
               "content_redacted",
               "csrf_failed",
-              "cursor_reset",
               "deadline_too_soon",
               "decision_closed",
               "dependency_cycle",
@@ -24866,9 +24891,10 @@
             "type": "integer"
           },
           "by": {
-            "description": "person: a person's Approve; review: a READY review approved it as the system, under Approve by review",
+            "description": "person: a person's Approve; agent: an agent's, where the workflow opens the move to agents or, on a project, the agent holds the arcs permission; review: a READY review approved it as the system, under Approve by review",
             "enum": [
               "person",
+              "agent",
               "review"
             ],
             "examples": [
@@ -25944,7 +25970,7 @@
             "description": "The waits it opened, closed or reopened"
           },
           "warnings": {
-            "description": "What was kept but is worth a look: unknown_mention, under each summary field the move's summary edit changes (as summary.goal) whose @handles name no member of the workspace, which stay text; on an arc's move into plan review (a state the arcs' approvers approve into an active one): plan_long, past 8 live steps; steps_alike, when 3 or more open steps' Done whens start with the same 4 or more words, quoting them; steps_without_tickets, naming the open steps no ticket is made from by place, five and a count, with how to make one (baton step ticket, or ticket.create with the arc as parent and fields.from_item the step); focus_full, on an arc's reopen when the focus names its most arcs (50): the arc is not placed, and the focus's history says so",
+            "description": "What was kept but is worth a look: unknown_mention, under each summary field the move's summary edit changes (as summary.goal) whose @handles name no member of the workspace, which stay text; result_picture_missing, to an agent whose move takes a ticket into review when a look was chosen on it (an answered decision whose options show pictures attached to the ticket) and every image it holds is one that decision or an earlier one cites: attach a picture of the result; on an arc's move into plan review (a state the arcs' approvers approve into an active one): plan_long, past 8 live steps; steps_alike, when 3 or more open steps' Done whens start with the same 4 or more words, quoting them; steps_without_tickets, naming the open steps no ticket is made from by place, five and a count, with how to make one (baton step ticket, or ticket.create with the arc as parent and fields.from_item the step); focus_full, on an arc's reopen when the focus names its most arcs (50): the arc is not placed, and the focus's history says so",
             "items": {
               "$ref": "#/components/schemas/Violation"
             },
@@ -33262,17 +33288,17 @@
         "operationId": "digest.get",
         "parameters": [
           {
-            "description": "Each workspace's window start, as KEY:seq, comma-separated",
+            "description": "Each workspace's window start, as KEY:seq, comma-separated; a mark after the number, as next_after has, is taken and not checked",
             "explode": false,
             "in": "query",
             "name": "since",
             "schema": {
-              "description": "Each workspace's window start, as KEY:seq, comma-separated",
+              "description": "Each workspace's window start, as KEY:seq, comma-separated; a mark after the number, as next_after has, is taken and not checked",
               "examples": [
                 "PA:1088"
               ],
-              "maxLength": 300,
-              "pattern": "^[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(,[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}){0,9}$",
+              "maxLength": 390,
+              "pattern": "^[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(-[0-9a-f]{8})?(,[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(-[0-9a-f]{8})?){0,9}$",
               "type": "string"
             }
           }
@@ -34693,17 +34719,17 @@
         "operationId": "event.list",
         "parameters": [
           {
-            "description": "Each workspace key and the sequence number to read after, comma-separated: the previous page's next_after",
+            "description": "Each workspace key and the place to read after, comma-separated: the previous page's next_after, as given. A place is a sequence number and, after a dash, the mark of that event; the server checks a marked one against the event it holds, and takes a bare number (PA:1131) as it stands",
             "explode": false,
             "in": "query",
             "name": "after",
             "schema": {
-              "description": "Each workspace key and the sequence number to read after, comma-separated: the previous page's next_after",
+              "description": "Each workspace key and the place to read after, comma-separated: the previous page's next_after, as given. A place is a sequence number and, after a dash, the mark of that event; the server checks a marked one against the event it holds, and takes a bare number (PA:1131) as it stands",
               "examples": [
-                "PA:1131,PB:77"
+                "PA:1131-1a2b3c4d,PB:77"
               ],
-              "maxLength": 1500,
-              "pattern": "^[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(,[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}){0,49}$",
+              "maxLength": 1950,
+              "pattern": "^[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(-[0-9a-f]{8})?(,[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(-[0-9a-f]{8})?){0,49}$",
               "type": "string"
             }
           },
@@ -34940,17 +34966,17 @@
         "operationId": "event.stream",
         "parameters": [
           {
-            "description": "Each workspace key and the sequence number to read after, comma-separated: the previous page's next_after",
+            "description": "Each workspace key and the place to read after, comma-separated: the previous page's next_after, as given. A place is a sequence number and, after a dash, the mark of that event; the server checks a marked one against the event it holds, and takes a bare number (PA:1131) as it stands",
             "explode": false,
             "in": "query",
             "name": "after",
             "schema": {
-              "description": "Each workspace key and the sequence number to read after, comma-separated: the previous page's next_after",
+              "description": "Each workspace key and the place to read after, comma-separated: the previous page's next_after, as given. A place is a sequence number and, after a dash, the mark of that event; the server checks a marked one against the event it holds, and takes a bare number (PA:1131) as it stands",
               "examples": [
-                "PA:1131,PB:77"
+                "PA:1131-1a2b3c4d,PB:77"
               ],
-              "maxLength": 1500,
-              "pattern": "^[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(,[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}){0,49}$",
+              "maxLength": 1950,
+              "pattern": "^[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(-[0-9a-f]{8})?(,[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(-[0-9a-f]{8})?){0,49}$",
               "type": "string"
             }
           },
@@ -35068,8 +35094,8 @@
             "name": "Last-Event-ID",
             "schema": {
               "description": "The cursor map to resume after",
-              "maxLength": 1500,
-              "pattern": "^[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(,[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}){0,49}$",
+              "maxLength": 1950,
+              "pattern": "^[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(-[0-9a-f]{8})?(,[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(-[0-9a-f]{8})?){0,49}$",
               "type": "string"
             }
           }
@@ -35125,16 +35151,6 @@
               }
             },
             "description": "Not Found: not_found"
-          },
-          "410": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDocument"
-                }
-              }
-            },
-            "description": "Gone: cursor_reset"
           },
           "429": {
             "content": {
@@ -35192,7 +35208,6 @@
           "errors": [
             "access_required",
             "connection_mismatch",
-            "cursor_reset",
             "not_found",
             "rate_limited",
             "scope_missing",
@@ -37262,27 +37277,27 @@
             }
           },
           {
-            "description": "Adds news, what happened to the caller's own things after this place: the last answer's next_since, each workspace key and the sequence number to read after; or session, from where this session's digest last read, where a workspace the list leaves out starts too. It also marks each waiting row that began since as new, and lists the session's claims about to lapse in check. The read moves nothing: the caller keeps next_since",
+            "description": "Adds news, what happened to the caller's own things after this place: the last answer's next_since, each workspace key and the place to read after, as given; or session, from where this session's digest last read, where a workspace the list leaves out starts too. It also marks each waiting row that began since as new, and lists the session's claims about to lapse in check. The read moves nothing: the caller keeps next_since",
             "explode": false,
             "in": "query",
             "name": "since",
             "schema": {
-              "description": "Adds news, what happened to the caller's own things after this place: the last answer's next_since, each workspace key and the sequence number to read after; or session, from where this session's digest last read, where a workspace the list leaves out starts too. It also marks each waiting row that began since as new, and lists the session's claims about to lapse in check. The read moves nothing: the caller keeps next_since",
+              "description": "Adds news, what happened to the caller's own things after this place: the last answer's next_since, each workspace key and the place to read after, as given; or session, from where this session's digest last read, where a workspace the list leaves out starts too. It also marks each waiting row that began since as new, and lists the session's claims about to lapse in check. The read moves nothing: the caller keeps next_since",
               "examples": [
-                "PA:1131,PB:77"
+                "PA:1131-1a2b3c4d,PB:77-9c0d1e2f"
               ],
               "maxLength": 6200,
-              "pattern": "^(session|[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(,[A-Z][A-Z0-9]{1,9}:[0-9]{1,18})*)$",
+              "pattern": "^(session|[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(-[0-9a-f]{8})?(,[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(-[0-9a-f]{8})?)*)$",
               "type": "string"
             }
           },
           {
-            "description": "With since: the epoch of the answer since came from. Without it a restore of the server between the two reads goes unseen",
+            "description": "With since: the epoch of the answer since came from, so that a server that runs on other data is known",
             "explode": false,
             "in": "query",
             "name": "epoch",
             "schema": {
-              "description": "With since: the epoch of the answer since came from. Without it a restore of the server between the two reads goes unseen",
+              "description": "With since: the epoch of the answer since came from, so that a server that runs on other data is known",
               "maxLength": 64,
               "pattern": "^[A-Za-z0-9_-]+$",
               "type": "string"
@@ -57418,6 +57433,21 @@
               "format": "int64",
               "minimum": 0,
               "type": "integer"
+            }
+          },
+          {
+            "description": "With after: the previous page's next_mark. The server then says, with restarted, when the event numbered after is no longer the one that page ended at. Without it that goes unseen",
+            "explode": false,
+            "in": "query",
+            "name": "mark",
+            "schema": {
+              "description": "With after: the previous page's next_mark. The server then says, with restarted, when the event numbered after is no longer the one that page ended at. Without it that goes unseen",
+              "examples": [
+                "1a2b3c4d"
+              ],
+              "maxLength": 8,
+              "pattern": "^[0-9a-f]{8}$",
+              "type": "string"
             }
           },
           {

@@ -83,13 +83,30 @@ func arcMoveHeld(cfg *workflow.Config, a *core.Actor, from string, humanOnly boo
 // arcsAtEdit says the caller, a person, may make an arc's human-only move:
 // an admin, or a member whose arcs permission is edit.
 func arcsAtEdit(c *core.Cmd) (bool, error) {
-	var access, arcs string
-	err := c.Q.QueryRowContext(c.Ctx, "SELECT access, arcs FROM membership WHERE workspace_id = ? AND actor_id = ?", c.WS, c.Actor.ID).
-		Scan(&access, &arcs)
-	if err != nil && !store.IsNoRows(err) {
-		return false, err
+	p, err := personIn(c.Ctx, c.Q, c.WS, c.Actor.ID)
+	return p.edit, err
+}
+
+// standing is what a person may move in a workspace: whether they are at
+// arcs edit, and the role labels they hold.
+type standing struct {
+	edit  bool
+	roles []string
+}
+
+// personIn is person's standing in workspace ws, none for one who left it.
+func personIn(ctx context.Context, q store.Queryer, ws int64, person string) (standing, error) {
+	var access, arcs, labels string
+	err := q.QueryRowContext(ctx, "SELECT access, arcs, role_labels FROM membership WHERE workspace_id = ? AND actor_id = ?", ws, person).
+		Scan(&access, &arcs, &labels)
+	if err != nil {
+		if store.IsNoRows(err) {
+			err = nil
+		}
+		return standing{}, err
 	}
-	return access == "admin" || arcs == core.ArcsEdit, nil
+	p := standing{edit: access == "admin" || arcs == core.ArcsEdit}
+	return p, json.Unmarshal([]byte(labels), &p.roles)
 }
 
 // arcApproval reports a move out of an arc's approval state, a plan's

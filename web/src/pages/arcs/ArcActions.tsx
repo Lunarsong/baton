@@ -21,6 +21,7 @@ import { arcsLevel, countsIn, dayDate, goesWith, placeOf, placeWords, type Focus
 import { askedWhom, cap, defaultText } from '../../lib/decisions'
 import { plural } from '../../lib/format'
 import { usePhone } from '../../lib/hooks'
+import { useFootFree, useStickyBar } from '../../lib/stickyBar'
 import { useSession } from '../../session'
 import { Alert } from '../../ui/Alert'
 import { Button, ButtonLink } from '../../ui/Button'
@@ -68,6 +69,18 @@ function useChoiceForPlanReview(key: string, inPlanReview: boolean) {
       if (choices.delete(key)) heard.forEach((f) => f())
     },
     [key, inPlanReview],
+  )
+}
+
+/** The call's buttons; on a phone they are pinned at the screen's foot, but while a decision open on the page has its Send bar there. */
+function CallActs({ phone, children, ...rest }: { phone: boolean; children: ReactNode; 'data-testid'?: string }) {
+  const bar = useRef<HTMLDivElement>(null)
+  const pinned = useFootFree(bar) && phone
+  useStickyBar(bar, pinned)
+  return (
+    <div ref={bar} className={s.callActs} data-sticky-bar={pinned ? '' : undefined} {...rest}>
+      {children}
+    </div>
   )
 }
 
@@ -133,7 +146,7 @@ function IdeaCall({ t, ws, wf, may, phone, onMove }: { t: T; ws: string; wf: Non
           {line && <p data-testid="arc-call-line">{line}</p>}
         </div>
         {may && (
-          <div className={s.callActs} data-sticky-bar={phone ? '' : undefined} data-testid="arc-call-acts">
+          <CallActs phone={phone} data-testid="arc-call-acts">
             {phone && (
               <p className={s.footHead}>
                 <b>{shape ? 'Shape this idea?' : 'Drop this idea?'}</b>
@@ -159,7 +172,7 @@ function IdeaCall({ t, ws, wf, may, phone, onMove }: { t: T; ws: string; wf: Non
                 Shape this
               </Button>
             )}
-          </div>
+          </CallActs>
         )}
       </section>
       {dropping && drop && (
@@ -382,11 +395,11 @@ export function ArcDecisionCall({ ws, rollup, me, roles, now, phase }: Pick<ArcP
           {d.default ? `. ${defaultText(fallback?.label ?? d.default.option, d.default.deadline, d.default.on_deadline, now)}` : '; until then nothing is chosen for you.'}
         </p>
       </div>
-      <div className={s.callActs} data-sticky-bar={phone ? '' : undefined}>
+      <CallActs phone={phone}>
         <ButtonLink variant="primary" to={`/d/${d.key}`} data-testid="arc-answer">
           Answer…
         </ButtonLink>
-      </div>
+      </CallActs>
     </section>
   )
 }
@@ -592,7 +605,7 @@ export function ArcCall({ t, ws, wf, canWrite, onMove, asks, approval: open = {}
         </div>
         {may && (
           // On a phone the buttons are pinned at the screen's foot under the question (plan-review-phone.html).
-          <div className={s.callActs} data-sticky-bar={phone ? '' : undefined} data-testid="arc-call-acts">
+          <CallActs phone={phone} data-testid="arc-call-acts">
             {phone && (
               <p className={s.footHead}>
                 <b>{plan ? 'Approve the plan?' : 'Accept the outcome?'}</b>
@@ -611,7 +624,7 @@ export function ArcCall({ t, ws, wf, canWrite, onMove, asks, approval: open = {}
             <Button variant="primary" icon={<Check size={14} />} onClick={() => setOpen(approve)} blocked={unread} aria-describedby={unread ? 'arc-call-line' : undefined} aria-haspopup="dialog" data-testid="arc-approve">
               {approve.send}
             </Button>
-          </div>
+          </CallActs>
         )}
         <ApprovalLeanings w={w} members={members} />
       </section>
@@ -632,7 +645,7 @@ export function ArcCall({ t, ws, wf, canWrite, onMove, asks, approval: open = {}
           <p data-testid="arc-call-line">{builtWords(m, mayMove, ends)}</p>
         </div>
         {(mayMove || back) && (
-          <div className={s.callActs} data-sticky-bar={phone ? '' : undefined} data-testid="arc-call-acts">
+          <CallActs phone={phone} data-testid="arc-call-acts">
             {phone && (
               <p className={s.footHead}>
                 <b>{mayMove ? `Move to ${m.label}?` : `Send back to ${back!.label.toLowerCase()}?`}</b>
@@ -650,7 +663,7 @@ export function ArcCall({ t, ws, wf, canWrite, onMove, asks, approval: open = {}
                 Move to {m.label}
               </Button>
             )}
-          </div>
+          </CallActs>
         )}
       </section>
     )

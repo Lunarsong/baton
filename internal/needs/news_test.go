@@ -52,7 +52,11 @@ func here(t *testing.T, w *world, keys ...string) string {
 	t.Helper()
 	at := []string{}
 	for _, k := range keys {
-		at = append(at, fmt.Sprintf("%s:%d", k, headSeq(t, w, k)))
+		var hash string
+		if err := w.Store().R.QueryRowContext(context.Background(), `SELECT head_hash FROM workspace WHERE id = ?`, w.WS(k)).Scan(&hash); err != nil {
+			t.Fatal(err)
+		}
+		at = append(at, k+":"+api.PlaceAt(headSeq(t, w, k), hash).String())
 	}
 	return strings.Join(at, ",")
 }
@@ -88,11 +92,11 @@ func (w *world) event(ws, typ, objectType, object string, at int64, payload body
 		w.t.Fatal(err)
 	}
 	w.exec(`INSERT INTO event (workspace_id, seq, at, actor_id, actor_kind, actor, type, object_type, object_id, version_after, payload, payload_hash, prev_hash, hash, redacted)
-		VALUES (?, ?, ?, ?, 'human', '{"handle":"lead"}', ?, ?, ?, 1, ?, '', '', '', ?)`, w.WS(ws), seq, at, w.ActorID(apitest.LeadHandle), typ, objectType, object, string(raw), redacted)
+		VALUES (?, ?, ?, ?, 'human', '{"handle":"lead"}', ?, ?, ?, 1, ?, '', '', ?, ?)`, w.WS(ws), seq, at, w.ActorID(apitest.LeadHandle), typ, objectType, object, string(raw), fmt.Sprintf("%064x", seq), redacted)
 	for _, p := range parties {
 		w.exec(`INSERT INTO event_audience (workspace_id, seq, party) VALUES (?, ?, ?)`, w.WS(ws), seq, p)
 	}
-	w.exec(`UPDATE workspace SET event_seq = ? WHERE id = ?`, seq, w.WS(ws))
+	w.exec(`UPDATE workspace SET event_seq = ?, head_hash = ? WHERE id = ?`, seq, fmt.Sprintf("%064x", seq), w.WS(ws))
 	return seq
 }
 
@@ -491,6 +495,18 @@ func TestNewsPlaces(t *testing.T) {
 		wantTold(t, "PB's cursor one past its head", past, both[1])
 		if !slices.Equal(past.Restarted, []string{apitest.PB}) {
 			t.Errorf("PB's cursor past its head: restarted %v; want PB", past.Restarted)
+		}
+		// Another event under the place's number, or none: PB's history was cut
+		// before it (BAT-285). A bare place is not checked.
+		for _, seq := range []int64{1, headSeq(t, w, apitest.PB), headSeq(t, w, apitest.PB) + 1} {
+			cut := news(t, w.impl, here(t, w, apitest.PA)+fmt.Sprintf(",PB:%d-0badc0de", seq), "epoch", epoch)
+			wantTold(t, fmt.Sprintf("PB cut before %d", seq), cut, both[1])
+			if !slices.Equal(cut.Restarted, []string{apitest.PB}) || cut.NextSince != head || cut.Epoch != epoch {
+				t.Errorf("PB cut before %d: restarted %v, next_since %s, epoch %s; want PB, %s and the server's", seq, cut.Restarted, cut.NextSince, cut.Epoch, head)
+			}
+		}
+		if out := news(t, w.impl, fmt.Sprintf("PA:%d,PB:%d", headSeq(t, w, apitest.PA), headSeq(t, w, apitest.PB)), "epoch", epoch); out.Restarted != nil || len(told(t, out)) != 0 || out.NextSince != head {
+			t.Errorf("bare cursors at the heads: restarted %v, news %q, next_since %s", out.Restarted, told(t, out), out.NextSince)
 		}
 		if out := news(t, w.impl, head, "epoch", epoch); out.Restarted != nil || len(told(t, out)) != 0 {
 			t.Errorf("cursors at the heads: restarted %v, news %q; want neither", out.Restarted, told(t, out))

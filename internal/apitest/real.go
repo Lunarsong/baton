@@ -222,7 +222,7 @@ func (w *World) signedIn(r *Response, handle, pw string) *Client {
 	w.actors[handle] = pid
 	w.passwords[handle] = pw
 	w.mu.Unlock()
-	return &Client{w: w, Handle: handle, Kind: "human", web: true, secret: cookie, csrf: in.CSRFToken, SessionID: in.Session.ID,
+	return &Client{w: w, Handle: handle, Kind: "human", web: true, secret: cookie, csrf: csrfToken(in.CSRFToken), SessionID: in.Session.ID,
 		CredentialID: cid, Password: pw}
 }
 

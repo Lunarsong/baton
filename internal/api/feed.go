@@ -10,6 +10,7 @@ package api
 type EventReadIn struct {
 	WS     string   `path:"ws" pattern:"^[A-Z][A-Z0-9]{1,9}$" doc:"The workspace key" example:"PA"`
 	After  int64    `query:"after" minimum:"0" doc:"Return events after this sequence number: the previous page's next_after"`
+	Mark   string   `query:"mark" maxLength:"8" pattern:"^[0-9a-f]{8}$" doc:"With after: the previous page's next_mark. The server then says, with restarted, when the event numbered after is no longer the one that page ended at. Without it that goes unseen" example:"1a2b3c4d"`
 	Wait   int      `query:"wait" minimum:"0" maximum:"600" doc:"Seconds to hold an empty page open"`
 	Limit  int      `query:"limit" minimum:"1" maximum:"500" default:"50" doc:"At most this many events; a page also stops at 16 KB (appendix C2), keeping at least one event, and then says has_more"`
 	Types  []string `query:"types" maxItems:"20" maxLength:"80" doc:"Only these event types or prefixes (ticket.*), comma-separated"`
@@ -34,13 +35,15 @@ type EventReadIn struct {
 // EventReadOut is one page: up to limit events or 16 KB, whichever comes
 // first, keeping at least one event (appendix C2; slice 1 ruling R14). A
 // page cut short says has_more, and its next_after is the last event it
-// holds. An empty long-poll's reply is at most 100 bytes.
+// holds. An empty long-poll's reply is at most 125 bytes.
 type EventReadOut struct {
-	Epoch     string  `json:"epoch" doc:"Changes on every restore; a cursor from another epoch is void"`
+	Epoch     string  `json:"epoch" doc:"Names the server's data: made with it, and the same after a restore from a backup of it. An answer with restarted gives one made for it alone, so a reader that compares epochs starts again too"`
 	Events    []Event `json:"events"`
 	NextAfter int64   `json:"next_after" doc:"Send it as after for the next page: the last event's sequence number when has_more, otherwise the head read"`
+	NextMark  string  `json:"next_mark,omitempty" doc:"Send it as mark beside next_after: which event that number is, by the first digits of its hash; absent before a workspace's first event" example:"1a2b3c4d"`
 	HasMore   bool    `json:"has_more" doc:"More events follow: the page reached its limit or its 16 KB"`
 	HeadSeq   int64   `json:"head_seq" doc:"The workspace's latest committed sequence number"`
+	Restarted bool    `json:"restarted,omitempty" doc:"The place asked for is not in the server's history: its data was put back from a backup older than it. The answer holds no events and next_after is the head: read the state again, then go on from there"`
 }
 
 // Event is one recorded change: compact by default (about 300 bytes), with
@@ -62,6 +65,9 @@ type Event struct {
 	// proposal's event carries its key, operation, state and proposer
 	// only; proposal.get reads the rest (R253).
 	Data any `json:"data,omitempty" doc:"The event's payload (full=true); a decision answer's, record's or default's always, verbatim; a proposal's: its key, operation, state and proposer only (proposal.get reads the rest)"`
+	// Before is the place just before the event, which event.stream resumes
+	// from.
+	Before Place `json:"-"`
 	// Why says, with addressed_to=me, why the event concerns the caller.
 	Why string `json:"why,omitempty" doc:"With addressed_to=me, why the event concerns the caller: a question to you, a question to any person, which you may answer (a coordinator that answers for people), an answer (to your question), a mention, an assignment, a review for you (a ticket that entered review and waits on you), passed to you (an item an agent did not pick up in time, sent on to you, its person), not picked up (your item, or one you asked, that its agent did not pick up in time), your claim on a ticket lapsed (with where the ticket is and what to do); else your ticket, a decision, a wait, an item or a proposal" example:"a mention"`
 }
@@ -75,9 +81,9 @@ type Event struct {
 // is held at most the server's --max-poll-wait, as event.read is. With
 // wait=0 it answers at once and counts as none.
 type EventListIn struct {
-	// After names each workspace and the sequence number to read after; a
+	// After names each workspace and the place to read after (Place); a
 	// workspace of the caller's left out is read from its head.
-	After string   `query:"after" maxLength:"1500" pattern:"^[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(,[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}){0,49}$" doc:"Each workspace key and the sequence number to read after, comma-separated: the previous page's next_after" example:"PA:1131,PB:77"`
+	After string   `query:"after" maxLength:"1950" pattern:"^[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(-[0-9a-f]{8})?(,[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(-[0-9a-f]{8})?){0,49}$" doc:"Each workspace key and the place to read after, comma-separated: the previous page's next_after, as given. A place is a sequence number and, after a dash, the mark of that event; the server checks a marked one against the event it holds, and takes a bare number (PA:1131) as it stands" example:"PA:1131-1a2b3c4d,PB:77"`
 	Wait  int      `query:"wait" minimum:"0" maximum:"600" default:"60" doc:"Seconds event.list holds an empty page open; 0 answers at once, and is not one of a credential's 4 open reads. event.stream takes no notice of it"`
 	Limit int      `query:"limit" minimum:"1" maximum:"500" default:"50" doc:"At most this many events; a page also stops at 16 KB, keeping at least one event, and then says has_more"`
 	Types []string `query:"types" maxItems:"20" maxLength:"80" doc:"Only these event types or prefixes (ticket.*), comma-separated"`
@@ -101,10 +107,14 @@ type EventListIn struct {
 // EventListOut is one page of several workspaces' events, by time, each
 // naming its workspace. next_after carries every workspace's cursor.
 type EventListOut struct {
-	Epoch  string  `json:"epoch" doc:"Changes on every restore; a cursor from another epoch is void"`
+	Epoch  string  `json:"epoch" doc:"Names the server's data: made with it, and the same after a restore from a backup of it. An answer with restarted gives one made for it alone, so a reader that compares epochs starts again too"`
 	Events []Event `json:"events"`
-	// NextAfter is every workspace's cursor: its last event's sequence
-	// number in the page when has_more, otherwise its head read.
-	NextAfter string `json:"next_after" doc:"Send it as after for the next page" example:"PA:1132,PB:77"`
+	// NextAfter is every workspace's cursor: its last event's place
+	// in the page when has_more, otherwise its head read.
+	NextAfter string `json:"next_after" doc:"Send it as after for the next page" example:"PA:1132-5e6f7a8b,PB:77-9c0d1e2f"`
 	HasMore   bool   `json:"has_more" doc:"More events follow: the page reached its limit or its 16 KB"`
+	// Restarted names the workspaces whose place is not in the server's
+	// history; event.stream refuses such a place instead (400
+	// validation_failed on after), since its frames could not say so.
+	Restarted []string `json:"restarted,omitempty" doc:"The workspaces whose place is not in the server's history, by key: its data was put back from a backup older than it. The answer holds no events; next_after has these at their heads and the other places as sent: read their state again, then go on from there" example:"[\"PA\"]"`
 }

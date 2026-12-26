@@ -130,21 +130,19 @@ func UseUptime(u *clock.Uptime) { uptime.Store(u) }
 // given when the server was away: the shorter of the hours and backGrace
 // after it came back, at the earliest. A wait that was over before the
 // server went away stays so, or a person who was asked to look at the
-// ticket would be asked again after each sleep. The process before the
-// start may have put the end off as well, which this one does not know: a
-// ticket that goes back to ready (goesBack) and is still there waits again.
+// ticket would be asked again after each sleep.
 func afterAway(cfg *workflow.Config, due int64, goesBack bool) int64 {
 	grace := min(cfg.QuietMs(), backGrace)
 	u := uptime.Load()
 	if u == nil || grace == 0 || guardQuietAway.Off() {
 		return due
 	}
-	for i, a := range u.Away() {
+	for _, a := range u.Away() {
 		over := due
 		if goesBack {
 			over += lateReturn
 		}
-		if over > a.From || goesBack && i == 0 {
+		if over > a.From {
 			due = max(due, a.To+grace)
 		}
 	}

@@ -50,6 +50,8 @@ type listenFake struct {
 	paths []string
 	// epoch is the epoch every page names.
 	epoch string
+	// cut makes the next page say that PA's place is not in the history.
+	cut bool
 }
 
 type listenStart struct {
@@ -134,6 +136,12 @@ func (f *listenFake) serve(w http.ResponseWriter, r *http.Request) {
 		f.pages[idx] = f.pages[idx][1:]
 	}
 	epoch := f.epoch
+	if f.cut {
+		f.cut = false
+		f.mu.Unlock()
+		writeWaitJSON(w, http.StatusOK, map[string]any{"epoch": "restarted-1", "events": []any{}, "next_after": "PA:1-5e6f7a8b", "has_more": false, "restarted": []string{"PA"}})
+		return
+	}
 	if after == "" {
 		after = "PA:0"
 	}

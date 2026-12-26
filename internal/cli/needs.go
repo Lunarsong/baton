@@ -307,6 +307,9 @@ func (n *needsRun) ask(ctx context.Context, q url.Values) (*client.Response, err
 			return res, nil
 		case res != nil && takesNoSince(res):
 			return nil, errOldServer
+		case res != nil && withoutMarks(q.Get("since"), res) != "":
+			q.Set("since", withoutMarks(q.Get("since"), res))
+			continue
 		case res != nil && !n.retryable(res):
 			return nil, reportRefusal(n.stdout, n.g, res)
 		case res != nil:
@@ -793,8 +796,8 @@ func asOf(out *api.NeedsGetOut, ws string) string {
 		return fmt.Sprintf(":%d", head)
 	}
 	for _, part := range strings.Split(out.NextSince, ",") {
-		if key, seq, _ := strings.Cut(part, ":"); key == ws {
-			return ":" + seq
+		if key, at, _ := api.ParsePlace(part); key == ws {
+			return fmt.Sprintf(":%d", at.Seq)
 		}
 	}
 	return ""

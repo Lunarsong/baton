@@ -513,7 +513,7 @@ func TestNeedsLongNews(t *testing.T) {
 				fmt.Sprintf(`{"key":%q,"kind":"change","text":"answer %d"}`, d, i))
 			exec(`INSERT INTO event_audience (workspace_id, seq, party) VALUES (?, ?, ?)`, pa, head+i, "actor:"+w.ActorID("impl-1"))
 		}
-		exec(`UPDATE workspace SET event_seq = ? WHERE id = ?`, head+125, pa)
+		exec(`UPDATE workspace SET event_seq = ?, head_hash = '' WHERE id = ?`, head+125, pa)
 
 		told := func(r result) (got []int) {
 			for _, m := range regexp.MustCompile(`answer (\d+)`).FindAllStringSubmatch(r.stdout, -1) {
