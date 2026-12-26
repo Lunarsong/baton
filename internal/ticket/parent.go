@@ -134,7 +134,7 @@ func ParentAwaited(c *core.Cmd, child, parent *Ref) (*problem.Problem, error) {
 		return neverEnds(up, slices.Concat([]string{w.ticket}, over, in),
 			fmt.Sprintf("%s%s waits on %s%s. With %s part of %s, %s could not be finished while %s is open: %s would wait for ever.",
 				who, part, on, under, child.Key, parent.Key, on, who, who),
-			fmt.Sprintf("Nothing was changed. Withdraw or cancel %s's wait on %s first (wait.list names it), or choose another parent.", who, on)), nil
+			fmt.Sprintf("Nothing was changed. Withdraw or cancel %s's wait on %s first, or choose another parent.", who, on)), nil
 	}
 	return nil, nil
 }

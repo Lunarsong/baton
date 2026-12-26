@@ -56,7 +56,7 @@ func TestNoWaitOnTheProjectAbove(t *testing.T) {
 		}
 		instead := func(string) string { return "Wait on the ticket whose work you need instead." }
 		cancel := func(who string) string {
-			return "Withdraw or cancel " + who + "'s wait on " + a + " first (wait.list names it), or choose another parent."
+			return "Withdraw or cancel " + who + "'s wait on " + a + " first, or choose another parent."
 		}
 		cases := []struct {
 			name string
