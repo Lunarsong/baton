@@ -28,6 +28,7 @@ import type { Config, Target, TicketTransitionOut, TicketView } from '../api/typ
 import { useToast } from '../ui/Toast'
 import { noteUnknownMentions } from '../lib/mentions'
 import { noteFocusFull } from '../lib/arcActions'
+import { noteWaitLoops } from '../lib/waitLoops'
 import { fieldLabel, plural } from '../lib/format'
 import { guard } from '../lib/guard'
 import { moveConflict, type MoveConflict } from '../lib/moveConflict'
@@ -173,6 +174,7 @@ export function useMoveFlow(o: MoveFlowOptions) {
       // An arc reopened with the focus full is kept, not placed: the reply's
       // words say to place it by hand.
       noteFocusFull(toast, out)
+      noteWaitLoops(toast, out)
       o.onMoved(t, to, out)
     } catch (e) {
       if (!(e instanceof ApiError)) {

@@ -22,6 +22,7 @@ import { askedWhom, cap, defaultText } from '../../lib/decisions'
 import { plural } from '../../lib/format'
 import { usePhone } from '../../lib/hooks'
 import { useFootFree, useStickyBar } from '../../lib/stickyBar'
+import { noteWaitLoops } from '../../lib/waitLoops'
 import { useSession } from '../../session'
 import { Alert } from '../../ui/Alert'
 import { Button, ButtonLink } from '../../ui/Button'
@@ -735,6 +736,7 @@ export function MoveDialog({ t, open, place, onClose, onDone }: { t: T; open: Op
       )
       // A reopen kept with the focus full: its words say to place the arc by hand.
       noteFocusFull(toast, out)
+      noteWaitLoops(toast, out)
       onDone()
     } catch (e) {
       dropLanding(t.key)
