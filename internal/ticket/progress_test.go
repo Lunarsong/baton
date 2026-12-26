@@ -193,6 +193,43 @@ func TestProgressRows(t *testing.T) {
 	})
 }
 
+// TestProgressApprovedAgain: a ticket stands on its newest approval. Sent
+// back or reopened, it is judged by what follows, and by names who
+// approved, not another person who closed it.
+func TestProgressApprovedAgain(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newProgress(t, engine)
+		back := func(key, to string) { w.move(w.lead, key, to, body{"reason": "The region is missing."}) }
+		file := func(who *apitest.Client, title string) string {
+			key := w.create(w.lead, apitest.PA, body{"title": title})
+			w.walk(w.lead, key, "awaiting-approval")
+			w.move(who, key, "approved", nil)
+			return key
+		}
+		agents := file(w.lead, "Approved by a person, sent back, approved by an agent")
+		back(agents, "in-review")
+		w.pass(w.impl, agents)
+		person := file(w.impl, "Approved by an agent, sent back, approved by a person")
+		back(person, "in-review")
+		w.pass(w.lead, person)
+		reopened := w.finish(w.lead, "Approved by a person, reopened, closed by an agent from review", nil)
+		back(reopened, "ready")
+		w.walk(w.lead, reopened, "in-review")
+		w.move(w.impl, reopened, "done", enter("done"))
+		closed := file(w.lead, "Approved by one person, closed by another")
+		w.move(w.Human("mo", apitest.Member, apitest.PA), closed, "done", enter("done"))
+
+		out := w.progress(w.lead, 0)
+		wantKeys(t, "a person's", out, closed, person)
+		for _, r := range out.Rows {
+			if r.Passed != "person" || r.By != apitest.LeadHandle {
+				t.Errorf("%s: passed %s by %q, want person by %s", r.Title, r.Passed, r.By, apitest.LeadHandle)
+			}
+		}
+		wantKeys(t, "the agents'", w.progress(w.lead, 0, "part", "technical"), reopened, agents)
+	})
+}
+
 // TestProgressDays: a day holds what was done from its start to before its
 // end, and names the newest day before it; a reopened ticket leaves its
 // day, and comes back on the day it is done again. Bounds that are no day
