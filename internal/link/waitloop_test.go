@@ -211,7 +211,7 @@ func TestLoopsMadeOtherwiseWarn(t *testing.T) {
 		w := newWorld(t, engine)
 		const forEver = ": they wait on each other for ever. "
 		cancel := func(who, on string) string {
-			return "Cancel " + who + "'s wait on " + on + " to end this, as a person on the web can, or have whoever added it withdraw it: "
+			return "Cancel " + who + "'s wait on " + on + " to end this: "
 		}
 		want := func(what string, got []problem.Violation, words ...string) {
 			t.Helper()
@@ -257,11 +257,13 @@ func TestLoopsMadeOtherwiseWarn(t *testing.T) {
 			p, k, x := w.project(""), w.ticket(w.impl, nil), w.ticket(w.impl, nil)
 			w.added(w.impl, x, waitOn(p))
 			w.added(w.impl, k, waitOn(x))
-			from, to := k, p
+			from, to, by, end := k, p, w.lead, cancel(x, p)
 			if kind == "parent-of" {
-				from, to = p, k
+				// By an agent, which can neither withdraw nor cancel it.
+				from, to, by = p, k, w.rev
+				end = "To end this, ask whoever added " + x + "'s wait on " + p + " to withdraw it, or a person to cancel it: "
 			}
-			out := w.link(w.lead, from, linkTo(kind, to))
+			out := w.link(by, from, linkTo(kind, to))
 			// The two waits stand: added again, each is answered as it is.
 			if r := w.link(w.impl, k, linkTo("blocked-by", x)); !r.Existing {
 				t.Errorf("%s: %s blocked by %s again is not the standing wait", kind, k, x)
@@ -272,7 +274,7 @@ func TestLoopsMadeOtherwiseWarn(t *testing.T) {
 			if again := w.link(w.lead, from, linkTo(kind, to)); !again.Existing || len(again.Warnings) != 0 {
 				t.Errorf("%s again: %+v; want the parent it has, and no warning", kind, again)
 			}
-			want(kind, out.Warnings, k+" waits on "+x+", "+x+" waits on "+p+", and "+inProject(p, k)+forEver+cancel(x, p))
+			want(kind, out.Warnings, k+" waits on "+x+", "+x+" waits on "+p+", and "+inProject(p, k)+forEver+end)
 		}
 
 		// Ten tickets in the project wait on it: three told in full, five

@@ -103,13 +103,16 @@ func LoopWarnings(c *core.Cmd, t *Ref) ([]problem.Violation, error) {
 			also = append(also, fmt.Sprintf("%s's wait on %s", of, on))
 			continue
 		}
-		end := fmt.Sprintf("Cancel %s's wait on %s to end this, as a person on the web can, or have whoever added it withdraw it: %s.",
-			of, on, api.CancelWaitCommand(of, in.wait.id, in.wait.version))
-		if in.wait.by == c.Actor.ID {
-			end = fmt.Sprintf("Withdraw %s's wait on %s to end this: %s.", of, on, api.WithdrawWaitCommand(of, in.wait.id))
+		end := fmt.Sprintf("To end this, ask whoever added %s's wait on %s to withdraw it, or a person to cancel it", of, on)
+		call := api.CancelWaitCommand(of, in.wait.id, in.wait.version)
+		switch {
+		case in.wait.by == c.Actor.ID:
+			end, call = fmt.Sprintf("Withdraw %s's wait on %s to end this", of, on), api.WithdrawWaitCommand(of, in.wait.id)
+		case c.Actor.Kind == core.KindHuman:
+			end = fmt.Sprintf("Cancel %s's wait on %s to end this", of, on)
 		}
 		out = append(out, problem.Violation{Code: WarnWaitLoop, Field: "waits",
-			Detail: l.words(steps) + ": they wait on each other for ever. " + end})
+			Detail: l.words(steps) + ": they wait on each other for ever. " + end + ": " + call + "."})
 	}
 	if n := len(also); n > 0 {
 		if n > maxLoopWaits {
