@@ -2,6 +2,7 @@ package ticket_test
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"net/http"
 	"slices"
@@ -398,6 +399,11 @@ func TestProgressProjects(t *testing.T) {
 		if at := w.progress(w.lead, 2).EarlierAt; at != next+1000 {
 			t.Errorf("earlier_at %d, want %d", at, next+1000)
 		}
+		// A project under another is one of its own, once accepted too.
+		w.setState(refunds, "checking")
+		w.move(w.lead, refunds, "done", nil)
+		wantKeys(t, "the project above an accepted one", w.progress(w.lead, 1, "arc", gift))
+		wantKeys(t, "a project under another, accepted", w.progress(w.lead, 1, "arc", refunds), refunds)
 	})
 }
 
@@ -551,6 +557,59 @@ func TestProgressStatements(t *testing.T) {
 			}
 			if a != b || b > 8 {
 				t.Errorf("%+v: %d statements for %d tickets, %d for %d; want the same, at most 8", in, a, few, b, many)
+			}
+		}
+	})
+}
+
+// keptReads keeps the statements a read makes, with their arguments.
+type keptReads struct {
+	store.Queryer
+	kept *[][]any
+}
+
+func (r keptReads) QueryContext(ctx context.Context, q string, args ...any) (*sql.Rows, error) {
+	*r.kept = append(*r.kept, append([]any{q}, args...))
+	return r.Queryer.QueryContext(ctx, q, args...)
+}
+
+// TestProgressReadsItsOwn: on SQLite each statement of a day finds its
+// tickets, moves, pictures and steps by their indexes, and a picture's own
+// references, never every reference of the workspace.
+func TestProgressReadsItsOwn(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		if engine != store.SQLite {
+			t.Skip("PostgreSQL plans by its statistics")
+		}
+		w := newProgress(t, engine)
+		w.InsertAttachment(t, w.row("The receipt fits a phone", w.arcIn("building", "Receipts")), "image/png", 16, 10, "impl-1")
+		at := w.day(0)
+		var kept [][]any
+		c := &core.ReadCmd{WS: w.WS(apitest.PA), WSKey: apitest.PA, Now: w.Clock.NowMs()}
+		if _, err := ticket.ProgressThrough(context.Background(), c, &api.ProgressGetIn{From: at[1], Until: at[3]}, keptReads{w.Store().R, &kept}); err != nil {
+			t.Fatal(err)
+		}
+		var plan strings.Builder
+		for _, k := range kept {
+			rows, err := w.Store().R.QueryContext(context.Background(), "EXPLAIN QUERY PLAN "+k[0].(string), k[1:]...)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for rows.Next() {
+				var id, parent, unused int
+				var detail string
+				if err := rows.Scan(&id, &parent, &unused, &detail); err != nil {
+					t.Fatal(err)
+				}
+				plan.WriteString(detail + "\n")
+			}
+			rows.Close()
+		}
+		for _, want := range []string{"SEARCH t USING INDEX ticket_state (workspace_id=? AND state=?)", "SEARCH e USING INDEX event_object (workspace_id=? AND object_id=?)",
+			"SEARCH a USING INDEX attachment_ticket (workspace_id=? AND ticket_id=?)", "SEARCH r USING INDEX attachment_ref_attachment (workspace_id=? AND attachment_id=?)",
+			"SEARCH i USING INDEX item_ticket_state (workspace_id=? AND ticket_id=?)"} {
+			if !strings.Contains(plan.String(), want) {
+				t.Errorf("no step %q in the plans:\n%s", want, plan.String())
 			}
 		}
 	})

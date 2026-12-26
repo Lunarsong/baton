@@ -188,7 +188,16 @@ func finishedCond(ctx context.Context, q store.Queryer, sp *space, arc string) (
 	if cond == "" {
 		return "", nil, nil, nil
 	}
-	where, args := []string{"t.workspace_id = ?", cond}, append([]any{sp.ID}, args...)
+	// The done states of both workflows, named once outside InStates' OR, so
+	// that SQLite reads them by ticket_state and not the whole workspace.
+	states := statesIn(&sp.Config, workflow.CategoryDone)
+	for _, name := range statesIn(sp.Config.ForType(sp.Config.ArcType()), workflow.CategoryDone) {
+		if !slices.Contains(states, name) {
+			states = append(states, name)
+		}
+	}
+	where := []string{"t.workspace_id = ?", "t.state IN (" + placeholders(len(states)) + ")", cond}
+	args = append(append([]any{sp.ID}, toAny(states)...), args...)
 	if arc == "" {
 		return strings.Join(where, " AND "), args, nil, nil
 	}
@@ -289,9 +298,11 @@ func readApprovers(ctx context.Context, q store.Queryer, sp *space, byID map[str
 // notTheResult leaves out of attachments a the pictures of what might be
 // built: those a decision or its answer cites and an arc's fields.pictures
 // (PicturesRefObject), by their references, and those a step's detail
-// shows, by its text. An object's name is read past its index, so a
-// picture's own few references are read and never every decision's.
-const notTheResult = ` AND NOT EXISTS (SELECT 1 FROM attachment_ref r WHERE r.workspace_id = a.workspace_id AND r.attachment_id = a.id
+// shows, by its text. r.seq, always above 0, is in no index, and the
+// object's name is read past its own: SQLite then reads a picture's few
+// references by attachment_ref_attachment, never the workspace's from the
+// primary key alone (resultPictureSQL).
+const notTheResult = ` AND NOT EXISTS (SELECT 1 FROM attachment_ref r WHERE r.workspace_id = a.workspace_id AND r.attachment_id = a.id AND r.seq > 0
 		AND (r.object || '') IN ('decision', 'decision_answer', '` + PicturesRefObject + `'))
 	AND NOT EXISTS (SELECT 1 FROM item i WHERE i.workspace_id = a.workspace_id AND i.ticket_id = a.ticket_id AND i.detail LIKE '%' || a.id || '%')`
 
@@ -304,7 +315,7 @@ func readResultPictures(ctx context.Context, q store.Queryer, sp *space, byID ma
 	}
 	return eachRow(ctx, q, `SELECT a.ticket_id, a.id, a.blob_sha256, a.filename, COALESCE(b.thumb_state, '') FROM attachment a
 		LEFT JOIN blob b ON b.workspace_id = a.workspace_id AND b.sha256 = a.blob_sha256
-		WHERE a.workspace_id = ? AND a.kind = 'image' AND a.withdrawn_at IS NULL AND a.redacted_at IS NULL AND b.redacted_at IS NULL
+		WHERE a.workspace_id = ? AND a.kind = 'image' AND a.withdrawn_at IS NULL AND a.redacted_at IS NULL
 		AND a.ticket_id IN (SELECT t.id FROM ticket t WHERE `+day+`)`+result+` ORDER BY a.created_seq DESC, a.id DESC`,
 		append([]any{sp.ID}, args...), func(rows *sql.Rows) error {
 			var ticket, sha, name, thumb string
