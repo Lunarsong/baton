@@ -230,6 +230,33 @@ func TestProgressApprovedAgain(t *testing.T) {
 	})
 }
 
+// TestProgressApproveByAnotherName: an approval is the move the Approve
+// button makes, whatever a workspace calls it: tickets approved before the
+// move was renamed and after it stand on a person's approval, and the
+// ticket itself says so too.
+func TestProgressApproveByAnotherName(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newProgress(t, engine)
+		before := w.finish(w.lead, "Approved before the move was renamed", nil)
+		w.setConfig(apitest.PA, func(cfg map[string]any) { edge(t, cfg, "awaiting-approval", "approved")["label"] = "Accept" })
+		after := w.finish(w.lead, "Approved along Accept", nil)
+		agents := w.finish(w.impl, "Accepted by an agent", nil)
+		back := w.create(w.lead, apitest.PA, body{"title": "Accepted by a person, sent back, accepted by an agent"})
+		w.walk(w.lead, back, "awaiting-approval")
+		w.move(w.lead, back, "approved", nil)
+		w.move(w.lead, back, "in-review", body{"reason": "The region is missing."})
+		w.pass(w.impl, back)
+
+		wantKeys(t, "a person's", w.progress(w.lead, 0), after, before)
+		wantKeys(t, "the agents'", w.progress(w.lead, 0, "part", "technical"), back, agents)
+		for key, by := range map[string]string{before: "person", after: "person", back: "agent"} {
+			if a := w.get(w.lead, key, nil).Approval; a == nil || a.By != by {
+				t.Errorf("%s: approval %+v, want one by %s", key, a, by)
+			}
+		}
+	})
+}
+
 // TestProgressDays: a day holds what was done from its start to before its
 // end, and names the newest day before it; a reopened ticket leaves its
 // day, and comes back on the day it is done again. Bounds that are no day
