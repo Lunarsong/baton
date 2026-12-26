@@ -182,8 +182,11 @@ async function withPicture(web: WebClient): Promise<{ doc: Made; guest: string; 
 
 async function loads(page: Page, section: string, id: string) {
   const pic = page.locator(`[data-testid="doc-section"][data-section="${section}"] button[data-picture="${id}"] img`)
-  await pic.scrollIntoViewIfNeeded()
-  await expect.poll(() => pic.evaluate((i: HTMLImageElement) => (i.complete ? i.naturalWidth : 0)), { message: 'the picture loads' }).toBeGreaterThan(0)
+  // The text is drawn once more when the names in it are read, so the picture is looked up again each time.
+  await expect(async () => {
+    await pic.scrollIntoViewIfNeeded({ timeout: 1_000 })
+    expect(await pic.evaluate((i: HTMLImageElement) => (i.complete ? i.naturalWidth : 0), undefined, { timeout: 1_000 }), 'the picture loads').toBeGreaterThan(0)
+  }).toPass({ timeout: 10_000 })
 }
 
 test('A section’s picture, uploaded to the document, shows in its text', async ({ leadPage: page, lead }) => {
