@@ -301,7 +301,9 @@ func qualifying(c *core.Cmd, cfg *workflow.Config, tk *row, w workflow.Config, e
 // sentBackSince is the last move, after seq, that undoes an approval of tk
 // (approvalJudge), read by itself: a reject, a reopen, or a move back over
 // the approving step state from past it (pastApproval), whose approve move
-// leads to approved. 0 when none.
+// leads to approved. 0 when none. Whether an approval stood then is not
+// asked: a READY from before a detour past the step is written anew, or a
+// person approves.
 func sentBackSince(c *core.Cmd, ticketID string, seq int64, state, approved string, w workflow.Config) (int64, error) {
 	rows, err := c.Q.QueryContext(c.Ctx, `SELECT seq, payload FROM event WHERE workspace_id = ? AND object_id = ? AND type || '' = ? AND seq > ?
 		ORDER BY seq DESC`, c.WS, ticketID, EventTransitioned, seq)
