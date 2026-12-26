@@ -13,6 +13,7 @@
 //   label     string                  the list's name: "Option A's pictures"
 //   onOpen    (index: number) => void the viewer at that picture; "+N" opens it at
 //                                     the first picture it stands for
+//   moreLabel (n) => string           "+N"'s name, where it opens something else
 //   size      'md' | 'sm'             the Thumbnail's size
 //   testId, className
 import { useRef, useState, type KeyboardEvent } from 'react'
@@ -38,13 +39,14 @@ export interface PictureStripProps {
   pictures: readonly Picture[]
   omitted?: number
   label: string
+  moreLabel?: (more: number) => string
   onOpen: (index: number) => void
   size?: 'md' | 'sm'
   testId?: string
   className?: string
 }
 
-export function PictureStrip({ pictures, omitted = 0, label, onOpen, size = 'md', testId, className }: PictureStripProps) {
+export function PictureStrip({ pictures, omitted = 0, label, moreLabel, onOpen, size = 'md', testId, className }: PictureStripProps) {
   const { draw, more } = stripLayout(pictures.length, omitted)
   // The stops: each picture that opens (or links its file), then "+N".
   const stops: number[] = []
@@ -92,6 +94,7 @@ export function PictureStrip({ pictures, omitted = 0, label, onOpen, size = 'md'
         <li>
           <MoreTile
             count={more}
+            label={moreLabel?.(more)}
             size={size}
             tabIndex={tabFor(draw)}
             buttonRef={(el) => {

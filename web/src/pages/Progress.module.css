@@ -1,0 +1,309 @@
+/* Progress (BAT-66): a day's heading and its one card, its rows between
+   hairlines; grouped, each project's slim tinted header inside the card.
+   Every grid's child may shrink (minmax(0, 1fr), min-width: 0), so a long
+   project's name ends in an ellipsis and never widens the page. */
+.topline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 12px;
+}
+.where,
+.only {
+  min-width: 0;
+  margin: 0;
+  font-size: 15px;
+  line-height: 22px;
+}
+.only {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.days {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.day {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  min-width: 0;
+}
+.date {
+  margin: 10px 0 0;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 800;
+  color: var(--text-muted);
+}
+.date:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.earlier {
+  margin-top: 20px;
+}
+
+.card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: hidden;
+}
+.card > li,
+.rows > li {
+  min-width: 0;
+}
+.card > li + li,
+.rows > li + li {
+  border-top: 1px solid var(--border);
+}
+.rows,
+.titles {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A project's header, inside the day's card: it weighs less than the day. */
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 14px;
+  padding: 7px 16px;
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+}
+/* In no project: this one rule is its look, plain grey for the tint. */
+.none .head {
+  background: color-mix(in srgb, var(--text) 4.5%, transparent);
+  --mark: var(--text-muted);
+  --name-weight: 600;
+}
+.name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 260px;
+  min-width: 0;
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 18px;
+  font-weight: var(--name-weight, 700);
+  color: var(--text-muted);
+}
+.name > a,
+.name > span:first-of-type {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.name > a {
+  color: inherit;
+  text-decoration: none;
+}
+.name > a:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+/* The header clips its name, so its focus ring is drawn inside. */
+.name > a:focus-visible {
+  outline-offset: -2px;
+}
+.name > :last-child {
+  flex: none;
+}
+.mark {
+  flex: none;
+  color: var(--mark, var(--accent));
+}
+.count {
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--text-muted);
+}
+
+/* A ticket with something to see, or that a person approved. */
+.item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 12px 16px;
+}
+.main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 260px;
+}
+.title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  color: var(--text);
+  font-size: 15px;
+  line-height: 21px;
+  font-weight: 750;
+  text-decoration: none;
+}
+.title:hover .words {
+  text-decoration: underline;
+}
+.title > :first-child,
+.titles a > :first-child {
+  flex: none;
+}
+.words {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.now {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-muted);
+}
+.facts b {
+  font-weight: 750;
+}
+.pics {
+  flex: 0 1 auto;
+  max-width: 100%;
+}
+
+/* A line that folds something: its words, then Show at the end. */
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 10px 16px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-muted);
+}
+.line > span {
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.term {
+  flex: none;
+}
+
+/* Technical tickets by title, indented under their line or header. */
+.titles {
+  padding: 6px 0 8px;
+}
+.titles a {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 5px 16px 5px 38px;
+  color: var(--text);
+  font-size: 13.5px;
+  line-height: 19px;
+  text-decoration: none;
+}
+.titles a:hover span:last-child {
+  text-decoration: underline;
+}
+.titles a:focus-visible {
+  outline-offset: -2px;
+}
+.titles a > :first-child {
+  min-width: 56px;
+}
+.titles a > :last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.more {
+  padding: 10px 16px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-muted);
+}
+.titles .more {
+  padding: 5px 16px 5px 38px;
+  font-size: 13.5px;
+  line-height: 19px;
+}
+
+/* Show, Hide and Show more: a button that reads as a link. Its padding is
+   its target, taken back by its margin, so a line keeps its height. */
+.show {
+  margin: -6px -8px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.head .show {
+  font-size: 12.5px;
+  line-height: 18px;
+}
+.show:hover {
+  text-decoration-color: currentColor;
+}
+.show[aria-busy='true'] {
+  cursor: progress;
+}
+
+@media (max-width: 699px), (pointer: coarse) {
+  .show {
+    margin: -13px -12px;
+    padding: 13px 12px;
+  }
+  .titles a {
+    min-height: 44px;
+    align-items: center;
+  }
+}
+@media (max-width: 699px) {
+  .pics {
+    --pic-sm-w: 80px;
+    --pic-sm-h: 50px;
+  }
+  .name {
+    flex-basis: 100%;
+  }
+}

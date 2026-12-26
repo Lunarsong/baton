@@ -55,7 +55,7 @@ describe('Manage holds the places where a workspace and the server are kept', ()
   it('each for those who may see it', () => {
     who.operator = true
     let host = mount('/w/PA/board')
-    expect([...host.querySelectorAll('nav[aria-label="Main"] > a')].map((a) => a.textContent)).toEqual(['Dashboard, 4', 'Projects', 'Board', 'Docs'])
+    expect([...host.querySelectorAll('nav[aria-label="Main"] > a')].map((a) => a.textContent)).toEqual(['Dashboard, 4', 'Projects', 'Board', 'Progress', 'Docs'])
     expect(open(host)).toEqual(['Team', 'Templates', 'Config', 'Grants', 'Lint', 'Server admin'])
     expect(host.querySelectorAll('#appbar-manage > div')).toHaveLength(1)
     act(() => root!.unmount())
@@ -88,7 +88,7 @@ describe('Manage holds the places where a workspace and the server are kept', ()
     who.operator = true
     const host = mount('/w/PA/board')
     act(() => host.querySelector<HTMLButtonElement>('[aria-controls="appbar-nav"]')!.click())
-    expect(words(host, 'appbar-nav').slice(0, 9)).toEqual(['Projects', 'Board', 'Docs', 'Team', 'Templates', 'Config', 'Grants', 'Lint', 'Server admin'])
+    expect(words(host, 'appbar-nav').slice(0, 10)).toEqual(['Projects', 'Board', 'Progress', 'Docs', 'Team', 'Templates', 'Config', 'Grants', 'Lint', 'Server admin'])
     const group = host.querySelector('#appbar-nav [role="group"]')!
     expect(document.getElementById(group.getAttribute('aria-labelledby')!)?.textContent).toBe('Manage')
     expect(group.querySelectorAll('a')).toHaveLength(6)

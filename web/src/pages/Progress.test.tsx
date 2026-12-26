@@ -1,0 +1,308 @@
+// @vitest-environment jsdom
+// The Progress page over answers in progress.get's shape: what it asks for,
+// and what stands where. Its layout, focus rings and widths are the browser
+// spec's (e2e/314-progress.spec.ts).
+import { act } from 'react'
+import { createRoot } from 'react-dom/client'
+import { MemoryRouter, Route, Routes } from 'react-router'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ProgressPage as Answer, ProgressRow } from '../lib/progress'
+
+type Query = { from: string; until: string; arc?: string; part?: string; order?: string; limit: number; cursor?: string }
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
+
+const H = 3_600_000
+const now = new Date(2026, 11, 26, 12).getTime()
+const day = (n: number) => new Date(2026, 11, n).getTime()
+
+let asked: Query[] = []
+let projects = 1
+let answer: (q: Query) => Answer
+let heard: ((es: unknown[]) => void) | undefined
+
+vi.mock('../api/client', async (orig) => ({
+  ...((await orig()) as Record<string, unknown>),
+  call: (f: () => unknown) => Promise.resolve(f()),
+  api: {
+    GET: (path: string, { params }: { params: { query: Query } }) => {
+      if (path.endsWith('/config')) return { config: { workflow: { states: [{ name: 'doing', category: 'active' }, { name: 'done', category: 'done' }] } }, arc_workflow_effective: { states: [] } }
+      if (path.endsWith('/tickets')) return { tickets: Array.from({ length: projects }, () => ({ key: 'PA-20' })) }
+      if (path.endsWith('/progress')) {
+        asked.push(params.query)
+        return answer(params.query)
+      }
+      return { workspaces: [{ key: 'PA', name: 'Project A', open_tickets: 1 }] }
+    },
+  },
+}))
+vi.mock('../session', async (orig) => {
+  const me = { person: { handle: 'lead', operator: false, display_name: 'lead' }, memberships: [{ workspace: 'PA', name: 'Project A', access: 'admin', roles: [] }] }
+  return { ...((await orig()) as Record<string, unknown>), useMe: () => me, useSession: () => ({ me, isAdmin: () => true, membership: () => me.memberships[0] }) }
+})
+vi.mock('../lib/listFeed', () => ({
+  ListFeed: class {
+    constructor(o: { onEvents: (es: unknown[]) => void }) {
+      heard = o.onEvents
+    }
+    async run() {}
+    stop() {}
+    leave() {}
+    back() {}
+    offline() {}
+    online() {}
+  },
+}))
+
+const { ProgressPage } = await import('./Progress')
+const { clearCache } = await import('../api/useApi')
+
+const row = (n: number, arc?: string, more: Partial<ProgressRow> = {}): ProgressRow => ({
+  key: `PA-${n}`,
+  title: `Ticket ${n}`,
+  type: 'task',
+  line: `What **${n}** does now.`,
+  at: 0,
+  passed: 'agents',
+  ...(arc ? { arc: { key: arc, title: `Project ${arc}: in full` } } : {}),
+  ...more,
+})
+const page = (p: Partial<Answer>): Answer => ({ total: 0, technical: 0, rows: [], rows_more: 0, projects: [], as_of_seq: 9, ...p })
+/** Rows from a list, cut after size of them, as an answer of 8 KB is. */
+function part(all: ProgressRow[], q: Query, size = 50): Pick<Answer, 'rows' | 'rows_more' | 'next_cursor'> {
+  const at = Number(q.cursor ?? 0)
+  const to = Math.min(all.length, at + Math.min(q.limit, size))
+  return { rows: all.slice(at, to), rows_more: all.length - to, next_cursor: to < all.length ? String(to) : undefined }
+}
+const onDay = (q: Query, n: number) => Date.parse(q.from) === day(n)
+
+let root: ReturnType<typeof createRoot> | undefined
+beforeEach(() => {
+  vi.useFakeTimers({ now, toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
+  asked = []
+  projects = 1
+  heard = undefined
+  localStorage.clear()
+  clearCache()
+})
+afterEach(() => {
+  if (root) act(() => root!.unmount())
+  root = undefined
+  document.body.innerHTML = ''
+  vi.useRealTimers()
+})
+const settle = () => act(async () => void (await vi.advanceTimersByTimeAsync(20)))
+
+async function open(path = '/w/PA/progress') {
+  const host = document.createElement('div')
+  document.body.append(host)
+  root = createRoot(host)
+  act(() =>
+    root!.render(
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/w/:ws/progress" element={<ProgressPage />} />
+        </Routes>
+      </MemoryRouter>,
+    ),
+  )
+  await settle()
+  return host
+}
+const texts = (el: ParentNode, sel: string) => [...el.querySelectorAll(sel)].map((e) => e.textContent)
+const button = (el: ParentNode, name: string) => [...el.querySelectorAll('button')].find((b) => (b.getAttribute('aria-label') ?? b.textContent) === name)!
+async function press(b: HTMLElement) {
+  act(() => {
+    b.focus()
+    b.click()
+  })
+  await settle()
+}
+
+describe('a workspace that finished nothing', () => {
+  it('says so after one read', async () => {
+    answer = () => page({})
+    const host = await open()
+    expect(asked).toHaveLength(1)
+    expect(asked[0]).toMatchObject({ from: new Date(day(26)).toISOString(), until: new Date(day(27)).toISOString(), order: 'pictures', limit: 6 })
+    expect(host.querySelector('[data-testid="progress-empty"]')?.textContent).toContain('Nothing finished yet')
+    expect(host.querySelector('[data-testid="progress-earlier"]')).toBeNull()
+  })
+})
+
+describe('days', () => {
+  it('passes over an empty today, draws a day all technical as one line, and Earlier goes on', async () => {
+    const done: Record<number, number> = { 23: 4, 21: 51, 18: 1, 14: 2 }
+    answer = (q) => {
+      const at = Object.keys(done).map(Number).sort((a, b) => b - a)
+      const n = at.find((d) => onDay(q, d))
+      const next = at.find((d) => day(d) < Date.parse(q.from))
+      return page({ total: n ? done[n] : 0, technical: n ? done[n] : 0, projects: n ? [{ key: 'PA-20', title: 'Gift cards: pay with one', finished: 1, technical: 1 }, { finished: done[n]! - 1, technical: done[n]! - 1 }].filter((p) => p.finished) : [], earlier_at: next && day(next) + 9 * H })
+    }
+    const host = await open()
+    expect(texts(host, 'h2')).toEqual(['Wed 23 Dec · 4 finished', 'Mon 21 Dec · 51 finished', 'Fri 18 Dec · 1 finished'])
+    expect(asked).toHaveLength(4)
+    expect(texts(host, '[data-testid="progress-technical"] div > span')[1]).toBe('51 technical tickets, approved by agents: 50 in no project, 1 in PA-20 Gift cards')
+    expect(host.querySelectorAll('[data-testid="progress-row"]')).toHaveLength(0)
+    await press(button(host, 'Earlier'))
+    expect(texts(host, 'h2')).toHaveLength(4)
+    expect(document.activeElement?.textContent).toBe('Mon 14 Dec · 2 finished')
+    expect(host.querySelector('[data-testid="progress-earlier"]')).toBeNull()
+  })
+})
+
+describe('technical tickets', () => {
+  const all = Array.from({ length: 45 }, (_, i) => row(100 + i, 'PA-20', { line: undefined }))
+  beforeEach(() => {
+    answer = (q) => page({ total: 45, technical: 45, projects: [{ key: 'PA-20', title: 'Gift cards', finished: 45, technical: 45 }], ...(q.part === 'technical' ? part(all, q, 33) : {}) })
+  })
+
+  it('open as ten titles, then all the rest, however many answers that takes', async () => {
+    const host = await open()
+    await press(button(host, 'Show 45 technical tickets'))
+    const links = () => [...host.querySelectorAll<HTMLAnchorElement>('[data-testid="progress-titles"] a')]
+    expect(links()).toHaveLength(10)
+    expect(links()[0]!.getAttribute('href')).toBe('/t/PA-100')
+    asked = []
+    await press(button(host, 'Show 35 more'))
+    expect(asked.map((q) => [q.part, q.limit, q.cursor])).toEqual([['technical', 45, undefined], ['technical', 12, '33']])
+    expect(links()).toHaveLength(45)
+    expect(document.activeElement).toBe(links()[10])
+    expect(host.querySelector('[data-testid="progress-more"]')).toBeNull()
+    await press(button(host, 'Hide 45 technical tickets'))
+    expect(links()).toHaveLength(0)
+  })
+
+  it('say what is left when an answer fails on the way, and read on when asked again', async () => {
+    const whole = answer
+    answer = (q) => {
+      if (q.cursor) throw new Error('busy')
+      return whole(q)
+    }
+    const host = await open()
+    await press(button(host, 'Show 45 technical tickets'))
+    await press(button(host, 'Show 35 more'))
+    expect(host.querySelectorAll('[data-testid="progress-titles"] a')).toHaveLength(33)
+    answer = whole
+    await press(button(host, 'Show 12 more'))
+    expect(host.querySelectorAll('[data-testid="progress-titles"] a')).toHaveLength(45)
+  })
+})
+
+describe('a day grouped by project', () => {
+  // Three projects with rows, the six of the answer stopping inside the second; one all technical; and no project.
+  const a = [1, 2, 3, 4].map((n) => row(n, 'PA-20'))
+  const b = [5, 6, 7].map((n) => row(n, 'PA-30'))
+  const c = [8, 9].map((n) => row(n, 'PA-40'))
+  const named = [
+    { key: 'PA-20', title: 'Gift cards', finished: 5, technical: 1 },
+    { key: 'PA-30', title: 'Receipts', finished: 3, technical: 0 },
+    { key: 'PA-40', title: 'Refunds', finished: 2, technical: 0 },
+    { key: 'PA-50', title: 'Search', finished: 2, technical: 2 },
+    { finished: 1, technical: 1 },
+  ]
+  beforeEach(() => {
+    answer = (q) => {
+      const rows = q.arc === 'PA-30' ? b : q.arc === 'PA-40' ? c : [...a, ...b, ...c]
+      const p = q.part === 'technical' ? part([row(60, 'PA-50'), row(61, 'PA-50')], q) : part(rows, q)
+      return page({ total: 13, technical: 4, projects: named, ...p })
+    }
+  })
+  const group = (host: ParentNode, key: string) => host.querySelector(`[data-project="${key}"]`)!
+  const keys = (el: ParentNode) => [...el.querySelectorAll('[data-testid="progress-row"]')].map((r) => r.getAttribute('data-ticket'))
+
+  it('is off at first, then one read a day in project order, remembered for this workspace', async () => {
+    const host = await open()
+    expect(asked.map((q) => q.order)).toEqual(['pictures'])
+    expect(host.querySelector('[data-testid="progress-project"]')).toBeNull()
+    asked = []
+    await press(host.querySelector<HTMLElement>('[data-testid="progress-by-project"]')!)
+    expect(asked.map((q) => [q.order, q.arc, q.limit])).toEqual([['project', undefined, 6]])
+    expect(localStorage.getItem('baton.progress.byProject:PA')).toBe('on')
+    expect([...host.querySelectorAll('[data-testid="progress-project"]')].map((g) => g.getAttribute('data-project'))).toEqual(['PA-20', 'PA-30', 'PA-40', 'PA-50', 'none'])
+  })
+
+  it('has Show more where the rows stop, and Show on a later project, each reading that project alone', async () => {
+    localStorage.setItem('baton.progress.byProject:PA', 'on')
+    const host = await open()
+    expect(asked).toHaveLength(1)
+    expect(keys(group(host, 'PA-20'))).toEqual(['PA-1', 'PA-2', 'PA-3', 'PA-4'])
+    expect(group(host, 'PA-20').textContent).toContain('1 technical ticketShow')
+    expect(keys(group(host, 'PA-30'))).toEqual(['PA-5', 'PA-6'])
+    expect(keys(group(host, 'PA-40'))).toEqual([])
+    expect(group(host, 'PA-40').textContent).toContain('2 finishedShow')
+    expect(group(host, 'PA-50').textContent).toContain('2 technical ticketsShow')
+    expect(group(host, 'PA-20').querySelector('h3 a')?.getAttribute('href')).toBe('/t/PA-20')
+    asked = []
+    await press(button(group(host, 'PA-30'), 'Show 1 more'))
+    await press(button(group(host, 'PA-40'), 'Show 2 tickets of Refunds'))
+    await press(button(group(host, 'PA-50'), 'Show 2 technical tickets of Search'))
+    expect(asked.map((q) => [q.arc, q.part])).toEqual([['PA-30', 'rows'], ['PA-40', 'rows'], ['PA-50', 'technical']])
+    expect(keys(group(host, 'PA-30'))).toEqual(['PA-5', 'PA-6', 'PA-7'])
+    expect(keys(group(host, 'PA-40'))).toEqual(['PA-8', 'PA-9'])
+    expect(group(host, 'PA-50').querySelectorAll('[data-testid="progress-titles"] a')).toHaveLength(2)
+  })
+
+  it('opens the projects past those the day names from its two parts', async () => {
+    localStorage.setItem('baton.progress.byProject:PA', 'on')
+    const whole = answer
+    answer = (q) => ({ ...whole(q), projects: named.filter((p) => p.key !== 'PA-50'), more_projects: { projects: 1, finished: 2, technical: 2 } })
+    const host = await open()
+    await press(button(host, 'Show 1 more project · 2 finished'))
+    expect(group(host, 'PA-50').textContent).toContain('2 technical ticketsShow')
+    expect([...host.querySelectorAll('[data-testid="progress-project"]')].at(-1)?.getAttribute('data-project')).toBe('none')
+  })
+
+  it('has no switch on a board with no projects, whatever this browser remembers', async () => {
+    localStorage.setItem('baton.progress.byProject:PA', 'on')
+    projects = 0
+    const host = await open()
+    expect(host.querySelector('[data-testid="progress-by-project"]')).toBeNull()
+    expect(host.querySelector('[data-testid="progress-project"]')).toBeNull()
+  })
+})
+
+describe('a row', () => {
+  it('draws its line’s Markdown, who approved it, its project, and three pictures and "+n", which opens the ticket', async () => {
+    const pic = (i: number) => ({ id: `at_0000000000000000000000000${i}`, ticket: 'PA-1', state: 'ready' as const, filename: `shot-${i}.png`, sha256: 'a'.repeat(64) })
+    answer = (q) =>
+      onDay(q, 26)
+        ? page({ total: 2, rows: [row(1, 'PA-20', { passed: 'person', by: 'lead', pictures: [pic(1), pic(2), pic(3)], pictures_more: 2 }), row(20, 'PA-20', { arc_finished: true, passed: 'person', by: 'sam' })], projects: [{ key: 'PA-20', title: 'Gift cards', finished: 2, technical: 0 }] })
+        : page({})
+    const host = await open()
+    const [one, two] = [...host.querySelectorAll('[data-testid="progress-row"]')]
+    expect(one!.querySelector('strong')?.textContent).toBe('1')
+    expect(one!.textContent).toContain('PA-20 Project PA-20·approved by lead')
+    expect(one!.querySelectorAll('[data-testid="progress-pictures"] img')).toHaveLength(3)
+    expect([...one!.querySelectorAll('img')].every((i) => /\/thumbnail/.test(i.getAttribute('src') ?? ''))).toBe(true)
+    expect(button(one!, '2 more pictures: open PA-1').textContent).toBe('+2')
+    expect(two!.textContent).toContain('Project finished·approved by sam')
+  })
+})
+
+describe('one project', () => {
+  it('is read with ?arc=, with a way back to all and no switch', async () => {
+    answer = () => page({ total: 1, rows: [row(1, 'PA-20')], projects: [{ key: 'PA-20', title: 'Gift cards', finished: 1, technical: 0 }] })
+    const host = await open('/w/PA/progress?arc=PA-20')
+    expect(asked.map((q) => q.arc)).toEqual(['PA-20'])
+    expect(host.querySelector('[data-testid="progress-only"]')?.textContent).toBe('Only PA-20 Gift cardsShow every project')
+    expect(host.querySelector('[data-testid="progress-by-project"]')).toBeNull()
+  })
+})
+
+describe('live', () => {
+  it('a ticket finished or reopened reads its day again, and no other', async () => {
+    answer = (q) => page(onDay(q, 26) ? { total: 1, rows: [row(1)], earlier_at: day(24) + H } : { total: 1, rows: [row(2)] })
+    await open()
+    expect(asked).toHaveLength(2)
+    const hear = async (es: unknown[]) => {
+      asked = []
+      act(() => heard!(es))
+      await act(async () => void (await vi.advanceTimersByTimeAsync(1100)))
+      return asked.map((q) => Date.parse(q.from))
+    }
+    const move = (key: string, from: string, to: string) => ({ type: 'ticket.transitioned', workspace: 'PA', seq: 10, at: now, object: key, tickets: [key], data: { from, to } })
+    expect(await hear([move('PA-9', 'doing', 'done')])).toEqual([day(26)])
+    expect(await hear([move('PA-2', 'done', 'doing')])).toEqual([day(24)])
+    expect(await hear([move('PA-3', 'todo', 'doing')])).toEqual([])
+  })
+})

@@ -11,6 +11,7 @@ import { ApprovePage } from './pages/Approve'
 import { ArcsPage } from './pages/Arcs'
 import { FocusChangePage } from './pages/arcs/FocusChange'
 import { NewArcPage } from './pages/arcs/NewArc'
+import { ProgressPage } from './pages/Progress'
 import { ProposalPage } from './pages/Proposal'
 import { BoardPage } from './pages/Board'
 import { DashboardPage, DecideRedirect } from './pages/Dashboard'
@@ -55,6 +56,7 @@ export function App() {
               <Route path="/owed" element={<OwedPage />} />
               <Route path="/w/:ws/role/:label" element={<RolePage />} />
               <Route path="/w/:ws/board" element={<BoardPage />} />
+              <Route path="/w/:ws/progress" element={<ProgressPage />} />
               <Route path="/w/:ws/arcs" element={<ArcsPage />} />
               <Route path="/w/:ws/arcs/focus" element={<FocusChangePage />} />
               <Route path="/w/:ws/arcs/new" element={<NewArcPage />} />

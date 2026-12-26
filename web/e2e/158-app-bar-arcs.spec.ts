@@ -123,8 +123,8 @@ test('The app bar has Arcs after Decide, current on the Arcs page, Change focus 
   let nav = await mainNav(page)
   await expect(nav.getByRole('link')).toHaveText(
     phone
-      ? ['Projects', 'Board', 'Docs', 'Team', 'Templates', 'Config', 'Grants', 'Lint', 'Server admin', /^Your account/, 'Personal tokens']
-      : [/^Dashboard/, 'Projects', 'Board', 'Docs'],
+      ? ['Projects', 'Board', 'Progress', 'Docs', 'Team', 'Templates', 'Config', 'Grants', 'Lint', 'Server admin', /^Your account/, 'Personal tokens']
+      : [/^Dashboard/, 'Projects', 'Board', 'Progress', 'Docs'],
   )
   await nav.getByRole('link', { name: 'Projects', exact: true }).click()
   await expect(page).toHaveURL(/\/w\/PA\/arcs$/)
@@ -249,7 +249,7 @@ test('A member at no arcs level has Arcs in the bar, as Board, and the page with
   const nav = await mainNav(page)
   await expect(nav.getByRole('link', { name: 'Projects', exact: true })).toHaveAttribute('href', '/w/PA/arcs')
   // Manage holds what a member may see.
-  if (info.project.name === 'phone') await expect(nav.getByRole('link')).toHaveText(['Projects', 'Board', 'Docs', 'Team', 'Templates', /^Your account/, 'Personal tokens'])
+  if (info.project.name === 'phone') await expect(nav.getByRole('link')).toHaveText(['Projects', 'Board', 'Progress', 'Docs', 'Team', 'Templates', /^Your account/, 'Personal tokens'])
   else {
     await expect((await openManage(page)).getByRole('link')).toHaveText(['Team', 'Templates'])
     await page.keyboard.press('Escape')
