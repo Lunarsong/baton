@@ -274,7 +274,6 @@ type ArcTree struct {
 	arcType string
 	byID    map[string]arcNode
 	byKey   map[string]string // id, by key
-	ids     []string          // in the order read
 }
 
 // arcNode is what the tree keeps of a ticket.
@@ -331,7 +330,7 @@ func (t *ArcTree) read(ctx context.Context, q store.Queryer, query string, args 
 			return err
 		}
 		n.key, n.parent = t.wsKey+"-"+strconv.FormatInt(n.number, 10), parent.String
-		t.byID[id], t.byKey[n.key], t.ids = n, id, append(t.ids, id)
+		t.byID[id], t.byKey[n.key] = n, id
 	}
 	return rows.Err()
 }
