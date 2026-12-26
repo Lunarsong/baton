@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"baton/internal/api"
 	"baton/internal/problem"
 )
 
@@ -35,8 +36,9 @@ type Client struct {
 	web        bool
 	secret     string
 	csrf       string
-	csrfSet    bool // csrf was set by WithCSRF, so it is sent as it is
-	readLimit  int  // sent as Baton-Read-Limit when above 0 (AskingFor)
+	csrfSet    bool    // csrf was set by WithCSRF, so it is sent as it is
+	readLimit  int     // sent as Baton-Read-Limit when above 0 (AskingFor)
+	program    *string // sent as Baton-Client, without Baton-Places (Program)
 	connection *Client
 }
 
@@ -63,6 +65,15 @@ func (c *Client) WithCSRF(token string) *Client {
 func (c *Client) AskingFor(seconds int) *Client {
 	cp := *c
 	cp.readLimit = seconds
+	return &cp
+}
+
+// Program returns a copy of a token's client that names itself as given in
+// Baton-Client, or not at all when name is empty, and does not say that it
+// takes marked places.
+func (c *Client) Program(name string) *Client {
+	cp := *c
+	cp.program = &name
 	return &cp
 }
 
@@ -236,7 +247,12 @@ func (c *Client) do(method, path string, body io.Reader) *Response {
 		}
 	case c.secret != "":
 		req.Header.Set("Authorization", "Bearer "+c.secret)
-		req.Header.Set("Baton-Client", "cli/apitest")
+		if c.program == nil {
+			req.Header.Set("Baton-Client", "cli/apitest")
+			req.Header.Set(api.PlacesHeader, api.PlacesMarked)
+		} else if *c.program != "" {
+			req.Header.Set("Baton-Client", *c.program)
+		}
 	default:
 		// No credential: the sign-in page, which a browser sends from the
 		// server's own origin (auth.login needs only the origin check).

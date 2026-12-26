@@ -10,6 +10,14 @@ import (
 // four billion times.
 const PlaceMark = 8
 
+// PlacesHeader says how a command line takes the places it is given:
+// PlacesMarked when it can leave their marks out for a server that knows
+// none. Without it a command line is given bare places.
+const (
+	PlacesHeader = "Baton-Places"
+	PlacesMarked = "marked"
+)
+
 // Place is where a reader stands in a workspace's events: the last event it
 // has read to, and the mark of that event, the first PlaceMark digits of
 // its hash. A server's data may be put back from an older backup by copying

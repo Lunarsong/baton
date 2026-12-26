@@ -95,3 +95,7 @@ fail postgres event_outside_chain ./internal/apitest TestAuditFindsEveryBreak
 # After a restore from an older backup by copying files, a reader whose place
 # was passed again is told so (BAT-285); SQLite, whose backup is a copy.
 fail none event_place_cut ./internal/apitest TestPlacesAcrossARestore
+
+# A command line released before marked places keeps bare ones (BAT-285).
+fail sqlite places_bare ./internal/apitest TestPlacesForCommandLines
+fail postgres places_bare ./internal/apitest TestPlacesForCommandLines
