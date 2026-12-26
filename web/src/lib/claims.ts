@@ -13,7 +13,7 @@ const DAY = 24 * HOUR
 
 type QuietTicket = components['schemas']['QuietTicket']
 
-const quietAlone = guard('ui_quiet_alone', 'a quiet ticket’s mark is never beside held, stranded, stale or Not moved: one mark for one fact')
+const quietAlone = guard('ui_quiet_alone', 'a quiet ticket’s mark is never beside held, stranded or stale: one mark for one fact')
 const quietOverGuard = guard('ui_quiet_over', 'a ticket that stays reads stranded once its quiet hours are over, as the server says it from then')
 const notRenewingWords = guard('ui_lease_not_renewing', 'a lease whose holder stopped renewing says "not renewing" in words beside its ring')
 
@@ -185,17 +185,18 @@ export interface ClaimBadge {
  * (R392); a card stale and not handed off keeps its stale pill. A quiet
  * ticket says since when in unheld's place, in the same outline, and in its
  * name and hover text who was on it and what happens next (BAT-D121); never
- * on a held, stranded or Not moved card, and stale folds into it the same
- * way.
+ * on a held or stranded card, and stale folds into it the same way. A Not
+ * moved card that is quiet has it too: work said to be done, or approved,
+ * goes back to a ready state unless somebody moves it on.
  */
 export function claimBadges(
-  c: Pick<Card, 'claim_flags' | 'idle_since' | 'stale_since' | 'self_reviewed' | 'wait' | 'quiet' | 'holder' | 'behind'>,
+  c: Pick<Card, 'claim_flags' | 'idle_since' | 'stale_since' | 'self_reviewed' | 'wait' | 'quiet' | 'holder'>,
   now: number,
   names: QuietNames = { state: 'its state' },
 ): ClaimBadge[] {
   const flags = new Set(c.claim_flags ?? [])
   if (c.quiet && quietOver(c.quiet, now) && !c.holder) flags.add('stranded')
-  const quiet = c.quiet && (quietAlone.off() || !(c.holder || flags.has('stranded') || c.behind)) ? c.quiet : undefined
+  const quiet = c.quiet && (quietAlone.off() || !(c.holder || flags.has('stranded'))) ? c.quiet : undefined
   const out: ClaimBadge[] = []
   if (flags.has('idle')) {
     const span = c.idle_since ? spanWords(now - c.idle_since) : ''

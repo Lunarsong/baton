@@ -98,12 +98,11 @@ describe('claim badges', () => {
     expect(at({ quiet: { ...quiet, until: since + 168 * 60 * MIN } }, since + 167 * 60 * MIN)[0][3]).toMatch(/it goes back to Ready at 14:05$/)
   })
 
-  it('never draws the quiet mark beside held, stranded, stale or Not moved (ui_quiet_alone)', () => {
+  it('never draws the quiet mark beside held, stranded or stale (ui_quiet_alone)', () => {
     const kinds = (c: Partial<Parameters<typeof claimBadges>[0]>) => claimBadges({ claim_flags: ['quiet'], quiet, ...c }, since + 60 * MIN, names).map((x) => x.kind)
     expect(kinds({})).toEqual(['quiet'])
     expect(kinds({ holder: { actor: 'impl-2', expires_at: since, lease_s: 900 } })).toEqual([])
     expect(kinds({ claim_flags: ['quiet', 'stranded'] })).toEqual(['stranded'])
-    expect(kinds({ behind: 'said_done' })).toEqual([])
     expect(kinds({ claim_flags: ['stale', 'quiet'], stale_since: since - 60 * MIN })).toEqual(['quiet'])
     expect(claimBadges({ claim_flags: ['stale', 'quiet'], quiet, stale_since: since - 60 * MIN }, since + 60 * MIN, names)[0].label).toMatch(/ at 18:05\. Stale for 2 h$/)
   })
