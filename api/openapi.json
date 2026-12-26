@@ -19727,6 +19727,240 @@
         ],
         "type": "object"
       },
+      "ProgressArc": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "examples": [
+              "PA-20"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "description": "Its title, cut to 90 bytes",
+            "examples": [
+              "Gift cards"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title"
+        ],
+        "type": "object"
+      },
+      "ProgressGetOut": {
+        "additionalProperties": false,
+        "properties": {
+          "as_of_seq": {
+            "description": "The workspace's sequence number the day is read as of; a later page reads as of its first",
+            "format": "int64",
+            "type": "integer"
+          },
+          "earlier_at": {
+            "description": "When the newest ticket done before from was done, so the next day to ask for is the one that holds it; absent when there is none",
+            "format": "int64",
+            "type": "integer"
+          },
+          "more_projects": {
+            "$ref": "#/components/schemas/ProgressMore",
+            "description": "The projects left out of projects; absent when none is"
+          },
+          "next_cursor": {
+            "description": "Absent on the last page",
+            "type": "string"
+          },
+          "projects": {
+            "description": "The day's first four projects in the order asked for, then no project when it finished any",
+            "items": {
+              "$ref": "#/components/schemas/ProgressProject"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "rows": {
+            "description": "The page of the part asked for",
+            "items": {
+              "$ref": "#/components/schemas/ProgressRow"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "rows_more": {
+            "description": "How many of the part come after this page",
+            "format": "int64",
+            "type": "integer"
+          },
+          "technical": {
+            "description": "Those of them with no row: agents approved them and no picture shows their result",
+            "format": "int64",
+            "type": "integer"
+          },
+          "total": {
+            "description": "Tickets done in the day and done still, accepted arcs among them; dropped and merged tickets and documents are not counted",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "technical",
+          "rows",
+          "rows_more",
+          "projects",
+          "as_of_seq"
+        ],
+        "type": "object"
+      },
+      "ProgressMore": {
+        "additionalProperties": false,
+        "properties": {
+          "finished": {
+            "description": "Tickets they finished",
+            "format": "int64",
+            "type": "integer"
+          },
+          "projects": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "technical": {
+            "description": "Those of them that are technical",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "projects",
+          "finished",
+          "technical"
+        ],
+        "type": "object"
+      },
+      "ProgressProject": {
+        "additionalProperties": false,
+        "properties": {
+          "finished": {
+            "description": "Tickets it finished, itself included once accepted",
+            "format": "int64",
+            "type": "integer"
+          },
+          "key": {
+            "description": "The arc's key; absent for the tickets in no project",
+            "examples": [
+              "PA-20"
+            ],
+            "type": "string"
+          },
+          "technical": {
+            "description": "Those of them that are technical; the others have a row",
+            "format": "int64",
+            "type": "integer"
+          },
+          "title": {
+            "description": "The arc's title, cut to 90 bytes",
+            "examples": [
+              "Gift cards"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "finished",
+          "technical"
+        ],
+        "type": "object"
+      },
+      "ProgressRow": {
+        "additionalProperties": false,
+        "properties": {
+          "arc": {
+            "$ref": "#/components/schemas/ProgressArc",
+            "description": "Its project: the nearest arc above it, or itself when it is an arc; absent in no project"
+          },
+          "arc_finished": {
+            "description": "It is an arc, accepted: the project is finished",
+            "type": "boolean"
+          },
+          "at": {
+            "description": "When it was done",
+            "format": "int64",
+            "type": "integer"
+          },
+          "by": {
+            "description": "With passed person: that person's handle",
+            "examples": [
+              "lead"
+            ],
+            "type": "string"
+          },
+          "key": {
+            "examples": [
+              "PA-7"
+            ],
+            "type": "string"
+          },
+          "line": {
+            "description": "Its goal's first sentence, at most 140 characters: what is true now that it is done. Absent on a ticket with no goal and on a technical one",
+            "examples": [
+              "Checkout shows the same total as the receipt, whatever was combined."
+            ],
+            "type": "string"
+          },
+          "passed": {
+            "description": "Who approved it: the kind of whoever made the approve move it stands on or, with none, the move that finished it",
+            "enum": [
+              "person",
+              "agents"
+            ],
+            "type": "string"
+          },
+          "pictures": {
+            "description": "Its newest pictures of the result, at most 3, each with its id, ticket, state, file name and hash. A picture that a decision or its answer cites, an arc's fields.pictures or a step's detail shows is what might be built, never the result",
+            "items": {
+              "$ref": "#/components/schemas/AttachmentInfo"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "pictures_more": {
+            "description": "How many more pictures of the result it has",
+            "format": "int64",
+            "type": "integer"
+          },
+          "title": {
+            "examples": [
+              "The total is wrong when a gift card and a discount are combined"
+            ],
+            "type": "string"
+          },
+          "truncated": {
+            "description": "Text was cut to fit the row; ticket.get returns it whole",
+            "type": "boolean"
+          },
+          "type": {
+            "examples": [
+              "bug"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "type",
+          "at",
+          "passed"
+        ],
+        "type": "object"
+      },
       "ProposalArc": {
         "additionalProperties": false,
         "properties": {
@@ -62138,6 +62372,257 @@
           ],
           "events": [
             "pickup.taken"
+          ]
+        }
+      }
+    },
+    "/v1/workspaces/{ws}/progress": {
+      "get": {
+        "operationId": "progress.get",
+        "parameters": [
+          {
+            "description": "The workspace key",
+            "in": "path",
+            "name": "ws",
+            "required": true,
+            "schema": {
+              "description": "The workspace key",
+              "examples": [
+                "PA"
+              ],
+              "pattern": "^[A-Z][A-Z0-9]{1,9}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The day's start, an RFC 3339 time: tickets done at or after it",
+            "explode": false,
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "description": "The day's start, an RFC 3339 time: tickets done at or after it",
+              "examples": [
+                "2026-11-02T00:00:00+01:00"
+              ],
+              "format": "date-time",
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "description": "The day's end, an RFC 3339 time after from and at most 26 hours after it: tickets done before it",
+            "explode": false,
+            "in": "query",
+            "name": "until",
+            "required": true,
+            "schema": {
+              "description": "The day's end, an RFC 3339 time after from and at most 26 hours after it: tickets done before it",
+              "examples": [
+                "2026-11-03T00:00:00+01:00"
+              ],
+              "format": "date-time",
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only this project: the arc itself and the tickets whose nearest arc it is; none: the tickets in no project. Every count and earlier_at are then of it alone",
+            "explode": false,
+            "in": "query",
+            "name": "arc",
+            "schema": {
+              "description": "Only this project: the arc itself and the tickets whose nearest arc it is; none: the tickets in no project. Every count and earlier_at are then of it alone",
+              "examples": [
+                "PA-20"
+              ],
+              "pattern": "^(none|[A-Z][A-Z0-9]{1,9}-[1-9][0-9]{0,17})$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "rows: the tickets a person approved or a picture shows, and the accepted arcs; technical: the others, by title alone, project by project",
+            "explode": false,
+            "in": "query",
+            "name": "part",
+            "schema": {
+              "default": "rows",
+              "description": "rows: the tickets a person approved or a picture shows, and the accepted arcs; technical: the others, by title alone, project by project",
+              "enum": [
+                "rows",
+                "technical"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "pictures: the rows with pictures first, and projects by their technical tickets, most first; project: rows and projects project by project, those with a row first, then those that finished most. Newest first within either, and no project last",
+            "explode": false,
+            "in": "query",
+            "name": "order",
+            "schema": {
+              "default": "pictures",
+              "description": "pictures: the rows with pictures first, and projects by their technical tickets, most first; project: rows and projects project by project, those with a row first, then those that finished most. Newest first within either, and no project last",
+              "enum": [
+                "pictures",
+                "project"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "The next_cursor of the previous page",
+            "explode": false,
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "description": "The next_cursor of the previous page",
+              "maxLength": 512,
+              "type": "string"
+            }
+          },
+          {
+            "description": "At most this many rows; a page also stops at 8 KB, keeping at least one row, and then carries next_cursor",
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 6,
+              "description": "At most this many rows; a page also stops at 8 KB, keeping at least one row, and then carries next_cursor",
+              "format": "int64",
+              "maximum": 50,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgressGetOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDocument"
+                }
+              }
+            },
+            "description": "Bad Request: validation_failed"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDocument"
+                }
+              }
+            },
+            "description": "Unauthorized: session_ended, token_revoked, unauthenticated"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDocument"
+                }
+              }
+            },
+            "description": "Forbidden: access_required, connection_mismatch, scope_missing, workspace_not_in_session"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDocument"
+                }
+              }
+            },
+            "description": "Not Found: not_found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDocument"
+                }
+              }
+            },
+            "description": "Conflict: workspace_archived"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDocument"
+                }
+              }
+            },
+            "description": "Too Many Requests: rate_limited"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDocument"
+                }
+              }
+            },
+            "description": "Internal Server Error: internal"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDocument"
+                }
+              }
+            },
+            "description": "Service Unavailable: busy"
+          }
+        },
+        "security": [
+          {
+            "session_cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Read what a workspace finished in one day, given its bounds: a row for each ticket a person approved or a picture shows, and each accepted arc, with its line and pictures; the rest counted as technical; how the day divides into projects; and when anything earlier was done",
+        "tags": [
+          "progress"
+        ],
+        "x-baton": {
+          "credentials": [
+            "web_session",
+            "agent_session",
+            "cli_session",
+            "connection_token"
+          ],
+          "access": "viewer",
+          "scope": "read",
+          "floor": false,
+          "stream": "workspace:ws",
+          "errors": [
+            "access_required",
+            "connection_mismatch",
+            "not_found",
+            "rate_limited",
+            "scope_missing",
+            "session_ended",
+            "token_revoked",
+            "unauthenticated",
+            "validation_failed",
+            "workspace_archived",
+            "workspace_not_in_session"
           ]
         }
       }

@@ -2584,6 +2584,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/workspaces/{ws}/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read what a workspace finished in one day, given its bounds: a row for each ticket a person approved or a picture shows, and each accepted arc, with its line and pictures; the rest counted as technical; how the day divides into projects; and when anything earlier was done */
+        get: operations["progress.get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/workspaces/{ws}/proposals": {
         parameters: {
             query?: never;
@@ -11132,6 +11149,127 @@ export interface components {
             who_can?: components["schemas"]["WhoCan"];
         } & {
             [key: string]: unknown;
+        };
+        ProgressArc: {
+            /** @example PA-20 */
+            key: string;
+            /**
+             * @description Its title, cut to 90 bytes
+             * @example Gift cards
+             */
+            title: string;
+        };
+        ProgressGetOut: {
+            /**
+             * Format: int64
+             * @description The workspace's sequence number the day is read as of; a later page reads as of its first
+             */
+            as_of_seq: number;
+            /**
+             * Format: int64
+             * @description When the newest ticket done before from was done, so the next day to ask for is the one that holds it; absent when there is none
+             */
+            earlier_at?: number;
+            /** @description The projects left out of projects; absent when none is */
+            more_projects?: components["schemas"]["ProgressMore"];
+            /** @description Absent on the last page */
+            next_cursor?: string;
+            /** @description The day's first four projects in the order asked for, then no project when it finished any */
+            projects: components["schemas"]["ProgressProject"][] | null;
+            /** @description The page of the part asked for */
+            rows: components["schemas"]["ProgressRow"][] | null;
+            /**
+             * Format: int64
+             * @description How many of the part come after this page
+             */
+            rows_more: number;
+            /**
+             * Format: int64
+             * @description Those of them with no row: agents approved them and no picture shows their result
+             */
+            technical: number;
+            /**
+             * Format: int64
+             * @description Tickets done in the day and done still, accepted arcs among them; dropped and merged tickets and documents are not counted
+             */
+            total: number;
+        };
+        ProgressMore: {
+            /**
+             * Format: int64
+             * @description Tickets they finished
+             */
+            finished: number;
+            /** Format: int64 */
+            projects: number;
+            /**
+             * Format: int64
+             * @description Those of them that are technical
+             */
+            technical: number;
+        };
+        ProgressProject: {
+            /**
+             * Format: int64
+             * @description Tickets it finished, itself included once accepted
+             */
+            finished: number;
+            /**
+             * @description The arc's key; absent for the tickets in no project
+             * @example PA-20
+             */
+            key?: string;
+            /**
+             * Format: int64
+             * @description Those of them that are technical; the others have a row
+             */
+            technical: number;
+            /**
+             * @description The arc's title, cut to 90 bytes
+             * @example Gift cards
+             */
+            title?: string;
+        };
+        ProgressRow: {
+            /** @description Its project: the nearest arc above it, or itself when it is an arc; absent in no project */
+            arc?: components["schemas"]["ProgressArc"];
+            /** @description It is an arc, accepted: the project is finished */
+            arc_finished?: boolean;
+            /**
+             * Format: int64
+             * @description When it was done
+             */
+            at: number;
+            /**
+             * @description With passed person: that person's handle
+             * @example lead
+             */
+            by?: string;
+            /** @example PA-7 */
+            key: string;
+            /**
+             * @description Its goal's first sentence, at most 140 characters: what is true now that it is done. Absent on a ticket with no goal and on a technical one
+             * @example Checkout shows the same total as the receipt, whatever was combined.
+             */
+            line?: string;
+            /**
+             * @description Who approved it: the kind of whoever made the approve move it stands on or, with none, the move that finished it
+             * @enum {string}
+             */
+            passed: "person" | "agents";
+            /** @description Its newest pictures of the result, at most 3, each with its id, ticket, state, file name and hash. A picture that a decision or its answer cites, an arc's fields.pictures or a step's detail shows is what might be built, never the result */
+            pictures?: components["schemas"]["AttachmentInfo"][] | null;
+            /**
+             * Format: int64
+             * @description How many more pictures of the result it has
+             */
+            pictures_more?: number;
+            /** @example The total is wrong when a gift card and a discount are combined */
+            title: string;
+            /** @description Text was cut to fit the row; ticket.get returns it whole */
+            truncated?: boolean;
+            /** @example bug */
+            type: string;
         };
         ProposalArc: {
             /**
@@ -34972,6 +35110,116 @@ export interface operations {
                 };
             };
             /** @description Internal Server Error: internal, outcome_unknown */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Service Unavailable: busy */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+        };
+    };
+    "progress.get": {
+        parameters: {
+            query: {
+                /** @description The day's start, an RFC 3339 time: tickets done at or after it */
+                from: string;
+                /** @description The day's end, an RFC 3339 time after from and at most 26 hours after it: tickets done before it */
+                until: string;
+                /** @description Only this project: the arc itself and the tickets whose nearest arc it is; none: the tickets in no project. Every count and earlier_at are then of it alone */
+                arc?: string;
+                /** @description rows: the tickets a person approved or a picture shows, and the accepted arcs; technical: the others, by title alone, project by project */
+                part?: "rows" | "technical";
+                /** @description pictures: the rows with pictures first, and projects by their technical tickets, most first; project: rows and projects project by project, those with a row first, then those that finished most. Newest first within either, and no project last */
+                order?: "pictures" | "project";
+                /** @description The next_cursor of the previous page */
+                cursor?: string;
+                /** @description At most this many rows; a page also stops at 8 KB, keeping at least one row, and then carries next_cursor */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description The workspace key */
+                ws: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProgressGetOut"];
+                };
+            };
+            /** @description Bad Request: validation_failed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Unauthorized: session_ended, token_revoked, unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Forbidden: access_required, connection_mismatch, scope_missing, workspace_not_in_session */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Not Found: not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Conflict: workspace_archived */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Too Many Requests: rate_limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDocument"];
+                };
+            };
+            /** @description Internal Server Error: internal */
             500: {
                 headers: {
                     [name: string]: unknown;
