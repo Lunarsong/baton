@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router'
 import { needsKeys, useNeedsCounts, useWorkspaces } from '../api/queries'
 import type { FeedEvent, WorkspaceSummary } from '../api/types'
@@ -26,6 +26,15 @@ export const ALL_WORKSPACES = '*'
 /** What the account page holds, in the owner's words "settings" and "themes" (the blend's account menu). */
 const accountHint = 'Settings: themes, shortcuts, name and password'
 
+/** A place under Manage: its link, the path that is its own, and whether pages below that path are its too (not with end). */
+interface Place {
+  to: string
+  path: string
+  name: string
+  end?: boolean
+  testid?: string
+}
+
 /** The pages whose scope the switcher sets in place, with ?ws= (ruling R102; slice 2c plan, section 6). */
 const SCOPED = ['/', '/decide', '/team', '/owed']
 
@@ -33,14 +42,16 @@ const SCOPED = ['/', '/decide', '/team', '/owed']
  * The app bar on every page, as the blend draws it: one quiet 56-pixel bar,
  * see-through over what scrolls under it, and nothing above or around it
  * (R110 as R122 keeps it). In order: the brand's square and "Baton", the
- * workspace switcher (from workspace.list), then words-only nav, the Dashboard
- * with the one count, Decide, Arcs, Board, Docs, Team and an admin's Config, a
- * hairline, the pages only some viewers have (an admin's Grants and Lint,
- * the operator's Server admin) (R121b); and at the right Keyboard
- * shortcuts and the account's menu, its face and handle. The Dashboard's count
- * is the screen's one filled count (slice 2c plan, section 0; R63):
- * Decide has none of its own. No theme toggle (R121b): the look is chosen
- * on the account page.
+ * workspace switcher (from workspace.list), then words-only nav: the places
+ * people work in every day, the Dashboard with the one count, Projects,
+ * Board and Docs, then Manage, one menu that holds the places where a
+ * workspace and the server are kept (R216; BAT-66): Team, Templates, an
+ * admin's Config, Grants and Lint, the operator's Server admin, each for
+ * those who may see it. For a viewer with one of them it is that link. At
+ * the right are Keyboard shortcuts and the account's menu, its face and
+ * handle. The Dashboard's count is the screen's one filled count (slice 2c
+ * plan, section 0; R63). No theme toggle (R121b): the look is chosen on the
+ * account page.
  *
  * The count is needs.get?fields=counts, read on each page, on focus, every
  * 15 s, and at once when an open page's feed hears an event that can change
@@ -52,20 +63,20 @@ const SCOPED = ['/', '/decide', '/team', '/owed']
  * page: the mark, the switcher, the Dashboard's count as its own 44-pixel control
  * with the inbox mark, which never folds into Menu, and Menu, each a
  * 44-pixel target (needs-phone.html, screen 6). Menu hangs its list under
- * itself: Decide first, then the pages in the nav's order with Templates
- * after Docs, a rule, the pages only some viewers have, Keyboard
- * shortcuts where there is a keyboard, a rule, then the account's items.
- * On a phone it spans the screen under the bar.
+ * itself: Projects, Board and Docs, the heading Manage over the same places
+ * in the same order, Keyboard shortcuts where there is a keyboard, a rule,
+ * then the account's items. On a phone it spans the screen under the bar;
+ * where the list is taller than the screen it scrolls.
  *
- * The switcher scopes the Dashboard, Decide and Team (ruling R102; section 6):
+ * The switcher scopes the Dashboard and Team (ruling R102; section 6):
  * on them it shows the page's scope, All workspaces among the choices, and
  * choosing changes the scope in place. Elsewhere a workspace opens its
  * board, and All workspaces the workspace list at /workspaces, since a
  * board or a ticket has no all-workspace form. A page of one workspace
  * names it; a page of none names the one used last, or says "Workspace",
- * muted, as account.html draws it. The nav's workspace pages (Arcs, Board,
+ * muted, as account.html draws it. The nav's workspace pages (Projects, Board,
  * Docs, Templates, Config, Grants, Lint) are the workspace used last, whatever
- * the switcher reads. Arcs is every member's, whatever their arcs level,
+ * the switcher reads. Projects is every member's, whatever their arcs level,
  * and current on the Arcs page, Change focus, New arc and an arc's own page
  * (the arcs plan's section 6; arcPage is the arc the ticket page shows).
  */
@@ -111,9 +122,14 @@ function fits(bar: HTMLElement, cut: boolean): boolean {
  * arrow are whole and its name shows, never hidden. Below 1,100 the bar's
  * media rule folds it; where the switcher's tile and arrow would then not
  * fit, as on a phone 320 wide, the Dashboard's word gives way to its mark
- * and count ("short"), its name still said.
+ * and count ("short"), its name still said. onFold hears each measure that
+ * leaves the nav behind Menu.
  */
-function useFit(bar: RefObject<HTMLElement | null>) {
+function useFit(bar: RefObject<HTMLElement | null>, onFold: () => void) {
+  const fold = useRef(onFold)
+  useLayoutEffect(() => {
+    fold.current = onFold
+  })
   useLayoutEffect(() => {
     const el = bar.current
     if (!el || !window.matchMedia) return
@@ -123,6 +139,7 @@ function useFit(bar: RefObject<HTMLElement | null>) {
         delete el.dataset.fit
         const sw = el.querySelector('[data-testid="workspace-switcher-name"]')?.closest('button')
         if (sw && sw.scrollWidth > sw.clientWidth) el.dataset.fit = 'short'
+        fold.current()
         return
       }
       for (const [fit, cut] of [['full', false], ['tight', false], ['tight', true]] as const) {
@@ -130,6 +147,7 @@ function useFit(bar: RefObject<HTMLElement | null>) {
         if (fits(el, cut)) return
       }
       el.dataset.fit = 'fold'
+      fold.current()
     }
     measure()
     // Its width (the header's own box), its words (a count, a handle, a
@@ -172,7 +190,15 @@ export function AppBar({ ws, arcPage, archived, onHelp }: { ws: string | undefin
   const switchId = useId()
   // What of the bar fits, measured as it lays out (useFit, R372).
   const barRef = useRef<HTMLElement>(null)
-  useFit(barRef)
+  const [manageOpen, setManageOpen] = useState(false)
+  const manageRef = useRef<HTMLDivElement>(null)
+  // Its button leaves the bar as the nav folds: Manage closes, and Menu, which holds its places then, takes the focus it had.
+  useFit(barRef, () => {
+    if (!manageRef.current?.querySelector('#appbar-manage')) return
+    const had = manageRef.current.contains(document.activeElement)
+    setManageOpen(false)
+    if (had) menuButton()?.focus()
+  })
   const counts = useNeedsCounts()
   const known = counts.data
   const reloadCounts = counts.reload
@@ -233,6 +259,7 @@ export function AppBar({ ws, arcPage, archived, onHelp }: { ws: string | undefin
   useEffect(() => {
     setOpen(false)
     setAccountOpen(false)
+    setManageOpen(false)
   }, [location.pathname])
 
   const accountRef = useRef<HTMLDivElement>(null)
@@ -240,6 +267,7 @@ export function AppBar({ ws, arcPage, archived, onHelp }: { ws: string | undefin
   const menuRef = useRef<HTMLDivElement>(null)
   const menuButton = () => menuRef.current?.querySelector<HTMLElement>('[aria-controls="appbar-nav"]')
   useMenuClosing(open, () => setOpen(false), menuRef, menuButton)
+  useMenuClosing(manageOpen, () => setManageOpen(false), manageRef, () => manageRef.current?.querySelector<HTMLElement>('button'))
 
   const list = workspaces.data?.workspaces ?? []
   const wsList = workspaces.data?.workspaces
@@ -274,12 +302,25 @@ export function AppBar({ ws, arcPage, archived, onHelp }: { ws: string | undefin
   // The Arcs page's own pages and an arc's own page are Arcs', as the arc pages mark it.
   const arcsBase = `/w/${ws}/arcs`
   const inArcs = location.pathname === arcsBase || location.pathname.startsWith(`${arcsBase}/`) || onArcPage(location.pathname, arcPage)
-  const item =({ isActive }: { isActive: boolean }) => cx(s.navmenuItem, isActive && s.active)
+  const item = ({ isActive }: { isActive: boolean }) => cx(s.navmenuItem, isActive && s.active)
   // Team opens on what the switcher reads: its workspace, or All
   // workspaces from a page that spans them; on Team itself, the page's scope.
   const onTeam = location.pathname === '/team'
   const teamTo = onTeam ? `/team${location.search}` : switchValue && switchValue !== ALL_WORKSPACES ? `/team?ws=${encodeURIComponent(switchValue)}` : '/team'
-  const someHave = (here && admin) || me.person.operator
+  // Where a workspace and the server are kept: Manage's places, in two groups with a rule between them.
+  const places: Place[][] = [
+    [
+      { to: teamTo, path: '/team', name: 'Team', testid: 'nav-team' },
+      ...(here ? [{ to: `/w/${ws}/templates`, path: `/w/${ws}/templates`, name: 'Templates' }] : []),
+      ...(here && admin ? [{ to: `/w/${ws}/admin/config`, path: `/w/${ws}/admin/config`, name: 'Config' }] : []),
+    ],
+    [
+      ...(here && admin ? [{ to: `/w/${ws}/admin/grants`, path: `/w/${ws}/admin/grants`, name: 'Grants' }, { to: `/w/${ws}/admin/lint`, path: `/w/${ws}/admin/lint`, name: 'Lint' }] : []),
+      ...(me.person.operator ? [{ to: '/admin', path: '/admin', name: 'Server admin', end: true }] : []),
+    ],
+  ].filter((group) => group.length > 0)
+  const one = places.length === 1 && places[0]!.length === 1 ? places[0]![0]! : undefined
+  const inManage = places.flat().some((p) => location.pathname === p.path || (!p.end && location.pathname.startsWith(`${p.path}/`)))
   const helpName = singleKeys ? 'Keyboard shortcuts (?)' : 'Keyboard shortcuts'
 
   return (
@@ -336,29 +377,40 @@ export function AppBar({ ws, arcPage, archived, onHelp }: { ws: string | undefin
             Docs
           </NavLink>
         )}
-        <NavLink to={teamTo} className={link} data-testid="nav-team">
-          Team
-        </NavLink>
-        {here && admin && (
-          <NavLink to={`/w/${ws}/admin/config`} className={link}>
-            Config
+        {one ? (
+          <NavLink to={one.to} end={one.end} className={link} data-testid={one.testid}>
+            {one.name}
           </NavLink>
-        )}
-        {someHave && <span className={s.navSep} aria-hidden="true" />}
-        {here && admin && (
-          <NavLink to={`/w/${ws}/admin/grants`} className={link}>
-            Grants
-          </NavLink>
-        )}
-        {here && admin && (
-          <NavLink to={`/w/${ws}/admin/lint`} className={link}>
-            Lint
-          </NavLink>
-        )}
-        {me.person.operator && (
-          <NavLink to="/admin" end className={link}>
-            Server admin
-          </NavLink>
+        ) : (
+          <div className={s.manage} ref={manageRef}>
+            <button
+              type="button"
+              className={cx(s.link, s.manageButton, inManage && s.active)}
+              aria-expanded={manageOpen}
+              aria-controls="appbar-manage"
+              // The page itself is named in the list; its heading names it too.
+              aria-current={inManage ? 'true' : undefined}
+              onClick={() => setManageOpen((o) => !o)}
+              data-testid="nav-manage"
+            >
+              Manage
+              <ChevronDown size={12} />
+            </button>
+            {manageOpen && (
+              <div id="appbar-manage" className={cx(s.menu, s.manageMenu)}>
+                {places.map((group, i) => (
+                  <Fragment key={group[0]!.name}>
+                    {i > 0 && <div className={s.menuSep} aria-hidden="true" />}
+                    {group.map((p) => (
+                      <NavLink key={p.name} to={p.to} end={p.end} className={({ isActive }) => cx(s.menuItem, isActive && s.active)} onClick={() => setManageOpen(false)} data-testid={p.testid}>
+                        {p.name}
+                      </NavLink>
+                    ))}
+                  </Fragment>
+                ))}
+              </div>
+            )}
+          </div>
         )}
       </nav>
       <span className={s.spacer} data-spare="" />
@@ -442,35 +494,18 @@ export function AppBar({ ws, arcPage, archived, onHelp }: { ws: string | undefin
                 Docs
               </NavLink>
             )}
-            {here && (
-              <NavLink to={`/w/${ws}/templates`} className={item}>
-                Templates
-              </NavLink>
-            )}
-            <NavLink to={teamTo} className={item}>
-              Team
-            </NavLink>
-            {here && admin && (
-              <NavLink to={`/w/${ws}/admin/config`} className={item}>
-                Config
-              </NavLink>
-            )}
-            {someHave && <div className={s.navmenuSep} aria-hidden="true" />}
-            {here && admin && (
-              <NavLink to={`/w/${ws}/admin/grants`} className={item}>
-                Grants
-              </NavLink>
-            )}
-            {here && admin && (
-              <NavLink to={`/w/${ws}/admin/lint`} className={item}>
-                Lint
-              </NavLink>
-            )}
-            {me.person.operator && (
-              <NavLink to="/admin" end className={item}>
-                Server admin
-              </NavLink>
-            )}
+            <div className={s.manageGroup} role={one ? undefined : 'group'} aria-labelledby={one ? undefined : `${switchId}-manage`}>
+              {!one && (
+                <p id={`${switchId}-manage`} className={s.navmenuHead}>
+                  Manage
+                </p>
+              )}
+              {places.flat().map((p) => (
+                <NavLink key={p.name} to={p.to} end={p.end} className={item}>
+                  {p.name}
+                </NavLink>
+              ))}
+            </div>
             {/* A touch screen has no keys to list, so Keyboard shortcuts
                 and its rule are not offered there. */}
             <div className={s.keysGroup}>

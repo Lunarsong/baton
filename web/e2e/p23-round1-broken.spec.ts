@@ -10,7 +10,7 @@ import { agentOn, want } from './support/api'
 import { queueItems, raise } from './support/decision'
 import { boardReady, expect, test } from './support/fixtures'
 
-test('Enter on the app bar’s Team link leaves the board and Decide for Team @desktop @webkit', async ({ leadPage: page, lead }) => {
+test('Enter on the app bar’s Manage and its Team link leaves the board and Decide for Team @desktop @webkit', async ({ leadPage: page, lead }) => {
   const impl = await agentOn(lead.web, 'PA', 'impl-1', 'box-a', 'implementer')
   await raise(impl.session, { question: 'Which receipt footer?' })
 
@@ -18,6 +18,8 @@ test('Enter on the app bar’s Team link leaves the board and Decide for Team @d
   await boardReady(page)
   // The link opens Team on the switcher's workspace, which it reads once
   // the workspace list is read: the board can be ready before it is.
+  await page.getByTestId('nav-manage').focus()
+  await page.keyboard.press('Enter')
   await expect(page.getByTestId('nav-team')).toHaveAttribute('href', '/team?ws=PA')
   await page.getByTestId('nav-team').focus()
   await page.keyboard.press('Enter')
@@ -26,6 +28,8 @@ test('Enter on the app bar’s Team link leaves the board and Decide for Team @d
   // Decide, with a row in its list: Enter on the link is the link's.
   await page.goto('/decide')
   await expect(page.getByTestId('decide-row')).toHaveCount(1)
+  await page.getByTestId('nav-manage').focus()
+  await page.keyboard.press('Enter')
   await page.getByTestId('nav-team').focus()
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(/\/team/)

@@ -11,6 +11,7 @@ import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
 import { agentOn, humanOn, want } from './support/api'
 import { askToEnrol } from './support/approve'
+import { openManage } from './support/bar'
 import { chooseWorkspace, expect, expectWorkspace, test } from './support/fixtures'
 import { openEnrol } from './support/team'
 
@@ -219,6 +220,7 @@ test('the switcher scopes Team, with All workspaces; Team keeps the workspace in
   // chosen on a board is the workspace list (slice 2c plan, section 6).
   await page.goto('/w/BASIC/board')
   // The link reads the switcher's workspace once the workspace list is read.
+  await openManage(page)
   await expect(page.getByTestId('nav-team')).toHaveAttribute('href', '/team?ws=BASIC')
   await page.getByTestId('nav-team').click()
   await expect(page).toHaveURL(/\/team\?ws=BASIC$/)

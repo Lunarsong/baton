@@ -10,7 +10,7 @@ What holds on every view:
 
 ## Pages
 
-**Templates** (`/w/:ws/templates`), linked from the app bar's Menu and from New ticket's picker ("Manage templates"). Team's toolbar and table (`team.html`):
+**Templates** (`/w/:ws/templates`), linked from the app bar's Manage and from New ticket's picker ("Manage templates"). Team's toolbar and table (`team.html`):
 - The title row: "Templates", the workspace under it in the meta role. No primary on the list; New template is a default button at the row's end, for editors only.
 - A panel of rows (`.tbl` with `.trow`, the head row in the table head's role), one per template key, newest change first:
   - Name (the key in mono after it) and its target in the meta role ("a ticket of type bug", "an entry of type hand-off", "a decision");
