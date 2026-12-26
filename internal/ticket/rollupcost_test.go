@@ -8,7 +8,6 @@ import (
 	"os"
 	"regexp"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -122,17 +121,17 @@ func (r keptAll) QueryRowContext(ctx context.Context, q string, args ...any) *sq
 	return r.Queryer.QueryRowContext(ctx, q, args...)
 }
 
-// everyEvent is a plan step that reads every event of a workspace.
-var everyEvent = regexp.MustCompile(`USING (COVERING )?INDEX (event_\w+|sqlite_autoindex_event_1) \(workspace_id=\?\)|SCAN (e|event)\b`)
+// everyEvent is a plan step, SQLite's or PostgreSQL's, that reads every event
+// of a workspace.
+var everyEvent = regexp.MustCompile(`USING (COVERING )?INDEX (event_\w+|sqlite_autoindex_event_1) \(workspace_id=\?\)|SCAN (e|event)\b|Seq Scan on event\b` +
+	`|(using|on) event_\w+ .*\n\s*Index Cond: \(workspace_id = \S+\)\n`)
 
-// TestRollupReadsNoStream: on SQLite, which keeps no statistics, no
-// statement of an arc's rollup reads every event of the workspace. The Board
-// and Arcs read each arc of a workspace so, and again after its events.
+// TestRollupReadsNoStream: no statement of an arc's rollup reads every event
+// of the workspace. The Board and Arcs read each arc of a workspace so, and
+// again after its events. SQLite plans with no statistics; PostgreSQL by
+// those of a workspace of many tickets (manyMore).
 func TestRollupReadsNoStream(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
-		if engine != store.SQLite {
-			t.Skip("PostgreSQL plans by its statistics")
-		}
 		w := newWorld(t, engine)
 		w.Human("dev-1", apitest.Member, apitest.PA)
 		arc := w.blockedArc("Checkout redesign", 2)
@@ -143,9 +142,19 @@ func TestRollupReadsNoStream(t *testing.T) {
 		if _, err := ticket.ArcRollup(core.WithClock(context.Background(), w.Clock), q, keptAll{keptReads{q, &kept}}, w.WS(apitest.PA), w.Clock.NowMs(), lead, arc); err != nil {
 			t.Fatal(err)
 		}
+		tx, err := w.Store().W.BeginTx(context.Background(), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer tx.Rollback()
+		explain, byObject := "EXPLAIN QUERY PLAN ", regexp.MustCompile(`INDEX event_object \(workspace_id=\? AND object_id=\?`)
+		if engine == store.Postgres {
+			manyMore(t, w, tx)
+			explain, byObject = "EXPLAIN ", regexp.MustCompile(`(using|on) event_object\b.*\n\s*Index Cond: \(.*\(object_id = `)
+		}
 		events := 0
 		for _, k := range kept {
-			rows, err := q.QueryContext(context.Background(), "EXPLAIN QUERY PLAN "+k[0].(string), k[1:]...)
+			rows, err := tx.QueryContext(context.Background(), explain+k[0].(string), k[1:]...)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -153,13 +162,17 @@ func TestRollupReadsNoStream(t *testing.T) {
 			for rows.Next() {
 				var id, parent, unused int
 				var step string
-				if err := rows.Scan(&id, &parent, &unused, &step); err != nil {
+				into := []any{&id, &parent, &unused, &step}
+				if engine == store.Postgres {
+					into = into[3:]
+				}
+				if err := rows.Scan(into...); err != nil {
 					t.Fatal(err)
 				}
 				plan += step + "\n"
 			}
 			rows.Close()
-			if strings.Contains(plan, "INDEX event_object (workspace_id=? AND object_id=?") {
+			if byObject.MatchString(plan) {
 				events++
 			}
 			if step := everyEvent.FindString(plan); step != "" {
