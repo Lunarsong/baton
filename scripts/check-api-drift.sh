@@ -3,8 +3,9 @@
 # generates (plan section 2): api/openapi.json and web/src/api/schema.d.ts.
 # It regenerates both into a temporary directory with scripts/gen-api.sh,
 # compares them with the committed ones, and prints the fix.
-# Started with sh, it runs again under bash, whose syntax it uses.
-if [ -z "${BASH_VERSION:-}" ] || shopt -qo posix; then exec bash "$0" "$@"; fi
+# Started with sh, it goes on under bash, whose syntax it uses.
+if [ -z "${BASH_VERSION:-}" ]; then exec bash "$0" "$@"; fi
+set +o posix
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
