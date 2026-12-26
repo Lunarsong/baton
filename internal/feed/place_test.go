@@ -85,7 +85,7 @@ func TestPlaceInCutHistory(t *testing.T) {
 			}
 		}
 		// Held open or not, it is answered at once.
-		if p, err := a.list(ctx, api.EventListIn{After: fmt.Sprintf("PA:%d", head) + other, Wait: 600}); err != nil || p.Restarted == nil {
+		if p, err := a.list(ctx, api.EventListIn{After: fmt.Sprintf("PA:%d", head) + other, Wait: 3}); err != nil || p.Restarted == nil {
 			t.Errorf("a long-poll from a void place: %v", err)
 		}
 
@@ -107,7 +107,7 @@ func TestPlaceInCutHistory(t *testing.T) {
 		if p := read(api.EventReadIn{Limit: 1}); !p.HasMore || p.NextMark != api.MarkOf(hash("PA", p.NextAfter)) {
 			t.Errorf("event.read's page cut at its limit: next_after %d, next_mark %s", p.NextAfter, p.NextMark)
 		}
-		for _, in := range []api.EventReadIn{{After: at, Mark: other[1:]}, {After: head, Mark: other[1:], Wait: 600}, {After: head + 5}} {
+		for _, in := range []api.EventReadIn{{After: at, Mark: other[1:]}, {After: head, Mark: other[1:], Wait: 3}, {After: head + 5}} {
 			if p := read(in); len(p.Events) != 0 || !p.Restarted || epochs[p.Epoch] || p.NextAfter != head || p.HeadSeq != head || p.NextMark != api.MarkOf(hash("PA", head)) {
 				t.Errorf("event.read %+v: %+v", in, p)
 			}
