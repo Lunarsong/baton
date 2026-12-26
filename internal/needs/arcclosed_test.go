@@ -481,7 +481,7 @@ func TestTicketsClosedWhoMoves(t *testing.T) {
 // TestTicketsClosedRowSize (BAT-283): at ordinary sizes, as
 // TestArcStepsRowSize has them, a person's line keeps the project's title
 // and its words whole within the row's 420 bytes, and so does the agent's
-// own row its command.
+// own row its command. A state's long name leaves the move theirs.
 func TestTicketsClosedRowSize(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := newWorld(t, engine, apitest.WorkspaceIDsFrom(123))
@@ -503,6 +503,18 @@ func TestTicketsClosedRowSize(t *testing.T) {
 		rows, _ = about(t, plan, arc)
 		if len(rows) != 1 || rows[0].What != words || !strings.Contains(rows[0].Move, "move_to") || rows[0].Truncated {
 			t.Errorf("%s's own row: %+v", handle, rows)
+		}
+		wf, label := workflow.ArcWorkflowSeed(), strings.Repeat("検", 24)
+		for i, s := range wf.States {
+			if s.Name == "checking" {
+				wf.States[i].Label = label
+			}
+		}
+		w.editConfig(func(c map[string]any) { c["arc_workflow"] = wf })
+		for _, who := range []*apitest.Client{w.lead, plan} {
+			if rows, _ := about(t, who, arc); len(rows) != 1 || !strings.HasPrefix(rows[0].What, "every ticket is closed · move it to "+label[:9]) {
+				t.Errorf("with a state's long name: %+v", rows)
+			}
 		}
 	})
 }

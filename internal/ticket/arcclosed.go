@@ -109,7 +109,7 @@ func (a ticketless) closedRow(sp *space, agent, handle, part, to, who string, wo
 		r.What, r.Read = "every ticket is closed", "ticket.get"
 		if to != "" {
 			does, label := "move it to ", sp.forType(sp.Config.ArcType()).StateLabel(to)
-			if len(who)+len(label) > whoMost {
+			if who != "" && len(who)+len(label) > whoMost {
 				who = "another person"
 			}
 			if who != "" {
