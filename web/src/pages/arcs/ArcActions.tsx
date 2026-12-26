@@ -21,7 +21,7 @@ import { arcsLevel, countsIn, dayDate, goesWith, placeOf, placeWords, type Focus
 import { askedWhom, cap, defaultText } from '../../lib/decisions'
 import { plural } from '../../lib/format'
 import { usePhone } from '../../lib/hooks'
-import { useStickyBar } from '../../lib/stickyBar'
+import { useFootFree, useStickyBar } from '../../lib/stickyBar'
 import { useSession } from '../../session'
 import { Alert } from '../../ui/Alert'
 import { Button, ButtonLink } from '../../ui/Button'
@@ -72,12 +72,13 @@ function useChoiceForPlanReview(key: string, inPlanReview: boolean) {
   )
 }
 
-/** The call's buttons; on a phone they are pinned at the screen's foot. */
+/** The call's buttons; on a phone they are pinned at the screen's foot, but while a decision open on the page has its Send bar there. */
 function CallActs({ phone, children, ...rest }: { phone: boolean; children: ReactNode; 'data-testid'?: string }) {
   const bar = useRef<HTMLDivElement>(null)
-  useStickyBar(bar, phone)
+  const pinned = useFootFree(bar) && phone
+  useStickyBar(bar, pinned)
   return (
-    <div ref={bar} className={s.callActs} data-sticky-bar={phone ? '' : undefined} {...rest}>
+    <div ref={bar} className={s.callActs} data-sticky-bar={pinned ? '' : undefined} {...rest}>
       {children}
     </div>
   )

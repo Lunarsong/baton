@@ -12,7 +12,7 @@ import { sendingText, undoWindowMs } from '../../lib/decisions'
 import { holdOf, holdSend, showHold, undoHold, watchHolds, type Card, type Held, type Hold } from '../../lib/heldSend'
 import { saveModifier } from '../../lib/keys'
 import { useShortcuts } from '../../lib/shortcuts'
-import { useStickyBar } from '../../lib/stickyBar'
+import { useAnswering, useStickyBar } from '../../lib/stickyBar'
 import { Button } from '../../ui/Button'
 import s from './Decide.module.css'
 
@@ -190,6 +190,7 @@ export function SendBar(p: SendBarProps) {
   }, [p.waiting, p.busy])
   const sticky = p.sticky !== false
   useStickyBar(root, sticky)
+  useAnswering(sticky)
   // The countdown is said once when it starts and once when it ends, never
   // second by second over the person deciding whether to undo (round 1,
   // R1-75; critique C-24).
