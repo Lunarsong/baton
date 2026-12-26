@@ -10,6 +10,7 @@ import (
 	"baton/internal/api"
 	"baton/internal/apitest"
 	"baton/internal/core"
+	"baton/internal/decision"
 	"baton/internal/digest"
 	"baton/internal/entry"
 	"baton/internal/identity"
@@ -224,23 +225,36 @@ func TestNotifyDigestEventsByType(t *testing.T) {
 
 // TestDashboardReadsNoWorkspaceWhole: the Dashboard's reads that a person
 // owes little to, on SQLite, which keeps no statistics, start from what is
-// few: coordinators' acts from the events of their types near the days
-// read and from the answers, replies from the tickets the person filed,
-// their questions from the questions, a hand-off from its ticket's
-// hand-offs, and a request's open waits from the waits. Each walked the
-// workspace's every entry, event of a type or ticket, and together they
-// were most of a person's needs.get on a real instance. PostgreSQL's plans
-// are logged.
+// few: coordinators' acts from the events they marked, replies from the
+// tickets the person filed and those tickets' entries of the days read,
+// their questions from the person's own, a hand-off from its ticket's
+// hand-offs, a request's open waits from the waits, the decisions that ask
+// something of someone from those alone, the claims stopped for idleness
+// and the refusals from theirs, a stranded ticket from the active tickets,
+// and what waits and decisions came to from their events of the days read.
+// Each walked the workspace's every entry, event of a type, decision, claim
+// or ticket, and together they were most of a person's needs.get on a real
+// instance. PostgreSQL's plans follow its statistics and are logged; it
+// takes each partial index too, once a whole table's walk is ruled out.
 func TestDashboardReadsNoWorkspaceWhole(t *testing.T) {
+	since := regexp.MustCompile(`SEARCH e USING INDEX event_type \(workspace_id=\? AND type=\? AND seq>\?\)`)
 	want := map[string]*regexp.Regexp{
-		"acts":         regexp.MustCompile(`SEARCH e USING INDEX event_type \(workspace_id=\? AND type=\? AND seq>\?\)`),
-		"answers":      regexp.MustCompile(`(?s)SEARCH n USING INDEX entry_type_state \(type=\?\).*SEARCH e USING INDEX sqlite_autoindex_event_1 \(workspace_id=\? AND seq=\?\)`),
-		"replies":      regexp.MustCompile(`(?s)SEARCH t .*SEARCH e USING INDEX entry_ticket_seq \(workspace_id=\? AND ticket_id=\?\)`),
-		"asked":        regexp.MustCompile(`SEARCH e USING INDEX entry_type_state \(type=\?`),
-		"hand-offs":    regexp.MustCompile(`SEARCH e USING INDEX entry_ticket_type_state \(workspace_id=\? AND ticket_id=\? AND type=\?\)`),
-		"open waits":   regexp.MustCompile(`SEARCH w USING INDEX wait_target_state \(workspace_id=\? AND kind=\? AND target=\? AND state=\?\)`),
-		"tickets' own": regexp.MustCompile(`SEARCH c USING INDEX claim_ticket \(workspace_id=\? AND ticket_id=\?\)`),
+		"acts":                regexp.MustCompile(`SEARCH e USING INDEX event_as_coordinator \(workspace_id=\? AND seq>\?\)`),
+		"replies":             regexp.MustCompile(`(?s)SEARCH t USING INDEX ticket_created_by \(created_by=\? AND workspace_id=\?\).*SEARCH e USING INDEX entry_ticket_seq \(workspace_id=\? AND ticket_id=\? AND created_seq>\?\)`),
+		"asked":               regexp.MustCompile(`SEARCH e USING INDEX entry_question_author \(author_id=\?`),
+		"hand-offs":           regexp.MustCompile(`SEARCH e USING INDEX entry_ticket_type_state \(workspace_id=\? AND ticket_id=\? AND type=\?\)`),
+		"open waits":          regexp.MustCompile(`SEARCH w USING INDEX wait_target_state \(workspace_id=\? AND kind=\? AND target=\? AND state=\?\)`),
+		"tickets' own":        regexp.MustCompile(`(?s)SEARCH t USING INDEX ticket_state .*SEARCH c USING INDEX claim_ticket \(workspace_id=\? AND ticket_id=\?\)`),
+		"pending decisions":   regexp.MustCompile(`SEARCH d USING INDEX decision_pending \(workspace_id=\?\)`),
+		"idle stops":          regexp.MustCompile(`SEARCH c USING INDEX claim_idle_stop \(workspace_id=\? AND idle_stop=\? AND idle_stopped_at>\?\)`),
+		"refusals":            regexp.MustCompile(`SEARCH s USING INDEX security_event_refused \(last_at>\?\)`),
+		"stranded":            regexp.MustCompile(`(?s)SEARCH t USING INDEX ticket_state .*SEARCH r USING INDEX claim_ticket .*SEARCH e USING INDEX event_object \(workspace_id=\? AND object_id=\?\)`),
+		"waits' ends":         since,
+		"decisions' events":   since,
+		"approvals by review": since,
 	}
+	partial := map[string]string{"acts": "event_as_coordinator", "asked": "entry_question_author", "pending decisions": "decision_pending",
+		"idle stops": "claim_idle_stop", "refusals": "security_event_refused"}
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := newWorld(t, engine)
 		ctx, ws := context.Background(), w.WS(apitest.PA)
@@ -249,7 +263,30 @@ func TestDashboardReadsNoWorkspaceWhole(t *testing.T) {
 		if err := needspkg.CheckReads(ctx, pr, lead, w.Clock.NowMs()); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := entry.Asked(ctx, pr, api.Party{Kind: "actor", Actor: lead.ID, Handle: lead.Handle, Human: true, Workspaces: []int64{ws}}, 0); err != nil {
+		c, searched := counted{Queryer: w.Store().R, n: map[string]int{}}, 0
+		if err := needspkg.CheckReads(ctx, c, lead, w.Clock.NowMs()); err != nil {
+			t.Fatal(err)
+		}
+		for s, n := range c.n {
+			if strings.Contains(s, "RECURSIVE b (pos, step)") {
+				searched += n
+			}
+		}
+		spaces := 0
+		if err := w.Store().R.QueryRowContext(ctx, "SELECT COUNT(*) FROM membership WHERE actor_id = ?", lead.ID).Scan(&spaces); err != nil {
+			t.Fatal(err)
+		}
+		if searched != spaces {
+			t.Errorf("Check looks %d times for where its days start in %d workspaces; want once in each", searched, spaces)
+		}
+		if _, err := needspkg.FinishedReads(ctx, pr, lead, w.Clock.NowMs()); err != nil {
+			t.Fatal(err)
+		}
+		me := api.Party{Kind: "actor", Actor: lead.ID, Handle: lead.Handle, Human: true, Workspaces: []int64{ws}}
+		if _, err := decision.AskedOf(ctx, pr, me); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := entry.Asked(ctx, pr, me, 0); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := wait.OpenOn(ctx, pr, ws, wait.KindDecision, "d_none"); err != nil {
@@ -259,10 +296,22 @@ func TestDashboardReadsNoWorkspaceWhole(t *testing.T) {
 		for i, s := range pr.stmts {
 			var of string
 			switch {
-			case strings.Contains(s, "FROM entry n"):
-				of = "answers"
-			case strings.Contains(s, "e.payload LIKE ?"):
+			case strings.Contains(s, `e.payload LIKE '%"as_coordinator"`):
 				of = "acts"
+			case strings.Contains(s, "FROM decision d") && strings.Contains(s, "d.ratification = 'pending'"):
+				of = "pending decisions"
+			case strings.Contains(s, "c.idle_stop = ?"):
+				of = "idle stops"
+			case strings.Contains(s, "FROM security_event s\n\t\tJOIN credential c"):
+				of = "refusals"
+			case strings.Contains(s, "COALESCE(r.end_reason, '')"):
+				of = "stranded"
+			case strings.Contains(s, "JOIN wait x") && strings.Contains(s, "JOIN ticket_assignee a"):
+				of = "waits' ends"
+			case strings.Contains(s, "JOIN wait x") && strings.Contains(s, "x.kind = ?"):
+				of = "approvals by review"
+			case strings.Contains(s, "FROM event e") && strings.Contains(s, "JOIN decision d"):
+				of = "decisions' events"
 			case strings.Contains(s, "FROM ticket t CROSS JOIN entry e\n\t\t\tJOIN workspace k"):
 				of = "replies"
 			case strings.Contains(s, "e.closed_by <> e.author_id"):
@@ -280,6 +329,11 @@ func TestDashboardReadsNoWorkspaceWhole(t *testing.T) {
 			plan := strings.Join(queryPlan(t, w.Store().R, engine, s, pr.args[i]), "\n")
 			if engine != store.SQLite {
 				t.Logf("%s: %s, plan of\n%s\n%s", engine, of, s, plan)
+				if index := partial[of]; index != "" {
+					if plan := indexedPlan(t, w.Store(), engine, s, pr.args[i]); !strings.Contains(plan, index) {
+						t.Errorf("%s: the read of %s cannot take %s:\n%s\nits plan:\n%s", engine, of, index, s, plan)
+					}
+				}
 				continue
 			}
 			if !want[of].MatchString(plan) {
@@ -292,4 +346,20 @@ func TestDashboardReadsNoWorkspaceWhole(t *testing.T) {
 			}
 		}
 	})
+}
+
+// indexedPlan is PostgreSQL's plan of stmt where a walk of a whole table is
+// ruled out, as its size rules it out in a real workspace: a partial index
+// shows in it only when the statement holds the index's own words.
+func indexedPlan(t *testing.T, st *store.Store, engine store.Engine, stmt string, args []any) string {
+	t.Helper()
+	tx, err := st.W.BeginTx(context.Background(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(context.Background(), "SET LOCAL enable_seqscan = off"); err != nil {
+		t.Fatal(err)
+	}
+	return strings.Join(queryPlan(t, tx, engine, stmt, args), "\n")
 }

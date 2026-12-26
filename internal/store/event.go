@@ -148,3 +148,26 @@ func SeqBefore(ctx context.Context, q Queryer, ws, at int64) (int64, error) {
 		SELECT MAX(pos) FROM b`, ws, at).Scan(&seq)
 	return seq, err
 }
+
+// Since is a time that several reads start at, with each stream's
+// SeqBefore of it, searched for once, by whichever read needs it first.
+// One goroutine uses it.
+type Since struct {
+	At  int64
+	seq map[int64]int64
+}
+
+// NewSince is the Since of time at.
+func NewSince(at int64) *Since { return &Since{At: at, seq: map[int64]int64{}} }
+
+// Seq is SeqBefore of stream ws and s's time.
+func (s *Since) Seq(ctx context.Context, q Queryer, ws int64) (int64, error) {
+	if seq, ok := s.seq[ws]; ok {
+		return seq, nil
+	}
+	seq, err := SeqBefore(ctx, q, ws, s.At)
+	if err == nil {
+		s.seq[ws] = seq
+	}
+	return seq, err
+}

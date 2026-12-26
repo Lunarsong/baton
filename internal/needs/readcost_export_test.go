@@ -36,7 +36,8 @@ func PartReads(ctx context.Context, q store.Queryer, a *core.Actor, now int64) (
 	if err != nil {
 		return nil, err
 	}
-	checks, _, _, err := checkRows(ctx, q, c, spaces, true, true, answer, actsOnce(a, spaces, now))
+	days := checkSince(now)
+	checks, _, _, err := checkRows(ctx, q, c, spaces, true, true, answer, days, actsOnce(a, spaces, days))
 	return map[string]int{partOwed: len(owed), partReview: len(review), partAsked: len(asked), partCheck: len(checks)}, err
 }
 
@@ -50,7 +51,7 @@ func ActSeqs(ctx context.Context, q store.Queryer, ids []int64, since int64) (ma
 	for _, id := range ids {
 		spaces = append(spaces, space{id: id})
 	}
-	of, err := coordinatorActsIn(ctx, q, spaces, since)
+	of, err := coordinatorActsIn(ctx, q, spaces, store.NewSince(since))
 	out := map[int64][]int64{}
 	for ws, acts := range of {
 		for _, a := range acts {

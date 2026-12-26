@@ -80,7 +80,8 @@ func setMarker(ctx context.Context, c *core.ReadCmd, in *api.ReadMarkerSetIn) (*
 				return err
 			}
 			// Check's lines alone: FYI's rows, and so Answer's questions, go unused.
-			rows, _, _, err := checkRows(ctx, q, c, spaces, false, false, nil, actsOnce(c.Actor, spaces, c.Now))
+			days := checkSince(c.Now)
+			rows, _, _, err := checkRows(ctx, q, c, spaces, false, false, nil, days, actsOnce(c.Actor, spaces, days))
 			if err != nil {
 				return err
 			}
