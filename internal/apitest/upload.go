@@ -74,8 +74,8 @@ func (c *Client) Upload(key, filename string, data []byte, form UploadForm) *Res
 // it is, for a test of a malformed form.
 func (c *Client) UploadRaw(key string, body []byte, contentType string) *Response {
 	c.w.T.Helper()
-	if c.web && c.csrf == "" && !c.csrfSet {
-		c.fetchCSRF()
+	if c.web {
+		c.CSRF()
 	}
 	res := c.doType(http.MethodPost, "/v1/tickets/"+url.PathEscape(key)+"/attachments", bytes.NewReader(body), contentType)
 	res.Op = "attachment.upload"
@@ -101,8 +101,8 @@ func (c *Client) Form(op, path string, body []byte, contentType string) *Respons
 // FormStream is Form with a body sent as it comes.
 func (c *Client) FormStream(op, path string, body io.Reader, contentType string) *Response {
 	c.w.T.Helper()
-	if c.web && c.csrf == "" && !c.csrfSet {
-		c.fetchCSRF()
+	if c.web {
+		c.CSRF()
 	}
 	res := c.doType(http.MethodPost, path, body, contentType)
 	res.Op = op
@@ -123,8 +123,8 @@ func (c *Client) doType(method, path string, body io.Reader, contentType string)
 		req.AddCookie(&http.Cookie{Name: c.w.cookieName(), Value: c.secret})
 		req.Header.Set("Origin", c.w.origin())
 		req.Header.Set("Baton-Client", "web")
-		if c.csrf != "" {
-			req.Header.Set("X-CSRF-Token", c.csrf)
+		if token := c.csrf.Load(); token != nil && *token != "" {
+			req.Header.Set("X-CSRF-Token", *token)
 		}
 	case c.secret != "":
 		req.Header.Set("Authorization", "Bearer "+c.secret)
