@@ -3,8 +3,10 @@
 // it opens has the button for that, beside Send back to shaping…, on a phone
 // pinned at the foot. One press moves it, with focus on its step, and the
 // outcome's own call is next. It comes and goes as tickets close and open,
-// with the page open. Where the workflow's move asks for a reason, the press
-// opens the move's dialog, and closing that leaves the project where it is.
+// with the page open. While an agent holds the project it has the same button,
+// and says whose claim the press ends. Where the workflow's move asks for a
+// reason, the press opens the move's dialog, and closing that leaves the
+// project where it is.
 // BUILT_SHOTS names a folder for the record's pictures.
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
@@ -21,7 +23,7 @@ test.use({ demo: false })
 const shots = process.env.BUILT_SHOTS
 
 /** plan-1 shaped the project into one step, lead approved it, and its one ticket is open; nobody holds the project. */
-async function world(lead: WebClient): Promise<{ arc: string; ticket: string }> {
+async function world(lead: WebClient): Promise<{ arc: string; ticket: string; plan: Awaited<ReturnType<typeof agentOn>> }> {
   want(await lead.call('POST', '/v1/workspaces', { key: 'PA', name: 'Project A', admin: 'lead' }), 201, 'workspace.create PA')
   const plan = await agentOn(lead, 'PA', 'plan-1', 'box-p', 'planner')
   const arc = await newArc(lead, 'Gift cards at checkout')
@@ -33,7 +35,7 @@ async function world(lead: WebClient): Promise<{ arc: string; ticket: string }> 
     201,
     'ticket.create from the step',
   )
-  return { arc, ticket: t.ticket.key }
+  return { arc, ticket: t.ticket.key, plan }
 }
 
 const close = async (lead: WebClient, t: string) => want(await move(lead, t, 'wont-fix', { fields: { wont_fix_reason: 'Covered by another.' } }), 200, 'close the ticket')
@@ -128,5 +130,25 @@ test('where the move to Checking asks for a reason, the button opens the move’
   await dialog.locator('button[type="submit"], [form="move-fields"]').first().click()
   await expect(page.getByTestId('arc-approve')).toBeVisible()
   expect(await ticketState(lead.web, arc)).toBe('checking')
+  await expect(page.getByTestId('arc-landed')).toHaveText(`${arc} moved to ${label}`)
+  await expect(page.getByText(`${arc} moved to ${label}.`)).toBeVisible()
+})
+
+test('a project that its planner holds has the button too, and says whose claim the press ends', async ({ lead, leadPage: page }, info) => {
+  const { arc, ticket, plan } = await world(lead.web)
+  want(await plan.session.call('POST', `/v1/tickets/${arc}/claim`, { idempotency_key: key('hold') }), 200, 'claim.take')
+  await close(lead.web, ticket)
+  await page.goto('/')
+  await page.locator('[data-source="tickets_closed"]').getByTestId('needs-arc-show').click()
+  await expect(page.getByTestId('hold-holder')).toContainText('Held by plan-1')
+  await expect(page.getByTestId('arc-call-line')).toHaveText('Move it to Checking, where its outcome is accepted or sent back. This ends plan-1’s claim.')
+  // On a phone the button is pinned over the page, so the question beside it says so too.
+  if (info.project.name === 'phone') await expect(page.getByTestId('arc-call-acts')).toContainText('Move to Checking?This ends plan-1’s claim')
+  await pictures(page, 'held')
+
+  await page.getByTestId('arc-built-move').click()
   await expect(page.getByTestId('arc-landed')).toHaveText(`${arc} moved to Checking`)
+  await expect(page.getByTestId('hold-line')).toHaveCount(0)
+  expect(await ticketState(lead.web, arc)).toBe('checking')
+  expect(want(await lead.web.call('GET', `/v1/tickets/${arc}/snapshot`), 200, 'snapshot.get').claim.active ?? null).toBeNull()
 })

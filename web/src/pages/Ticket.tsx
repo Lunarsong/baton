@@ -692,7 +692,7 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
     landOnStep(t.key, builtTo.to)
     move.move(subject, builtTo.to)
   }
-  const arcCall = arcProps && arcWf && <ArcCall t={t} ws={arcProps.ws} wf={arcWf} canWrite={canWrite} onMove={() => void reload()} asks={arcAsks} approval={{ approval: cur?.approval, wait: approvalWait(cur) }} now={now} built={builtTo && { move: builtTo, send: sendBuilt, busy: move.busy }} />
+  const arcCall = arcProps && arcWf && <ArcCall t={t} ws={arcProps.ws} wf={arcWf} canWrite={canWrite} onMove={() => void reload()} asks={arcAsks} approval={{ approval: cur?.approval, wait: approvalWait(cur) }} now={now} built={builtTo && { move: builtTo, send: sendBuilt, busy: move.busy, holder }} />
   const onLine = !builtTo && moveOnLine(arcWf, t.state)
   // The claim line, under a ticket's facts or an arc's steps strip.
   const holdLine = (

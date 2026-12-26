@@ -45,13 +45,13 @@ const wf = {
 }
 const checking = { to: 'checking', label: 'Checking', done: false, edit: false, roles: [] as string[] }
 
-async function draw(as: typeof who, canWrite = true, move = checking) {
+async function draw(as: typeof who, canWrite = true, move = checking, holder?: string) {
   Object.assign(who, as)
   const host = document.createElement('div')
   document.body.append(host)
   const root = createRoot(host)
   const send = vi.fn()
-  const p = { t: { key: 'PA-1', type: 'arc', state: 'building', category: 'active', version: 3 }, ws: 'PA', wf, canWrite, onMove: () => {}, built: { move, send, busy: false } } as unknown as Parameters<typeof ArcCall>[0]
+  const p = { t: { key: 'PA-1', type: 'arc', state: 'building', category: 'active', version: 3 }, ws: 'PA', wf, canWrite, onMove: () => {}, built: { move, send, busy: false, holder } } as unknown as Parameters<typeof ArcCall>[0]
   await act(async () => root.render(<MemoryRouter><ToastProvider><ArcCall {...p} /></ToastProvider></MemoryRouter>))
   const at = (id: string) => host.querySelector<HTMLElement>(`[data-testid="${id}"]`)
   return { send, at, buttons: () => [...host.querySelectorAll('button')].map((b) => b.textContent!.trim()), line: () => at('arc-call-line')!.textContent }
@@ -68,6 +68,16 @@ it('one at the edit level may send it back or move it on, and one press sends th
   await act(async () => c.at('arc-send-back')!.click())
   expect(document.querySelector('[data-testid="arc-move-dialog"]')!.textContent).toContain('Send PA-1 back to shaping?')
   expect(c.send).toHaveBeenCalledTimes(1)
+})
+
+it('while someone else holds it, says whose claim the move ends, to one who may make it', async () => {
+  let c = await draw({ access: 'member', arcs: 'edit', roles: [] }, true, checking, 'plan-1')
+  expect(c.buttons()).toEqual(['Send back to shaping…', 'Move to Checking'])
+  expect(c.line()).toBe('Move it to Checking, where its outcome is accepted or sent back. This ends plan-1’s claim.')
+  for (const [holder, access] of [['plan-1', 'viewer'], ['lead', 'member']] as const) {
+    c = await draw({ access, arcs: 'none', roles: [] }, access === 'member', checking, holder)
+    expect(c.line(), `${holder} holds it`).not.toContain('claim')
+  }
 })
 
 it('one who may write, below the edit level, moves it on and is offered no way back', async () => {

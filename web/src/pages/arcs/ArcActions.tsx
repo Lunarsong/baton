@@ -86,21 +86,22 @@ interface Props {
   /** The project's open approval: whom it waits on, its shares and its leanings (BAT-245). */
   approval?: ArcApprovalRead
   now?: number
-  /** The move it is ready for while it is being built (useBuiltMove), sent by the page's own move flow, whose dialogs ask what it needs; busy while it is sent. */
-  built?: { move: BuiltMove; send: () => void; busy: boolean }
+  /** The move it is ready for while it is being built (useBuiltMove), sent by the page's own move flow, whose dialogs ask what it needs; busy while it is sent. holder is who holds the project: the move ends the claim of anyone but the person who makes it. */
+  built?: { move: BuiltMove; send: () => void; busy: boolean; holder?: string }
 }
 
 /**
  * The move a project is ready for once its every ticket is closed (builtMove),
- * read from what its page has already: ticket.get's rollup, its claim and its
- * steps. None for a ticket that is no project (no wf), which reads nothing.
+ * read from what its page has already: ticket.get's rollup and its steps, and
+ * its claim, whose holder the call names. None for a ticket that is no project
+ * (no wf), which reads nothing.
  */
 export function useBuiltMove(t: Pick<T, 'key' | 'state'> | undefined, wf: Props['wf'], rollup: S['ArcRollup'] | null | undefined): BuiltMove | undefined {
   const key = wf && t?.key
-  const claim = useClaim(key).data
+  const claim = useClaim(key)
   const items = useArcItems(key).data
-  if (!t || !key) return undefined
-  return builtMove(wf, t.state, { states: rollup?.states, held: claim && !!claim.active, none: items && (items.items ?? []).filter(hasNone).length })
+  if (!t || !key || (!claim.data && !claim.error)) return undefined
+  return builtMove(wf, t.state, { states: rollup?.states, none: items && (items.items ?? []).filter(hasNone).length })
 }
 
 /**
@@ -619,6 +620,7 @@ export function ArcCall({ t, ws, wf, canWrite, onMove, asks, approval: open = {}
     )
   } else if (built) {
     const m = built.move
+    const ends = built.holder !== me ? built.holder : undefined
     const mayMove = canWrite && (!m.edit || f.edit) && (m.roles.length === 0 || m.roles.some((r) => (membership(ws)?.roles ?? []).includes(r)))
     call = (
       <section className={s.call} aria-labelledby="arc-call-title" data-testid="arc-call" data-call="built" data-arc-call="">
@@ -627,14 +629,14 @@ export function ArcCall({ t, ws, wf, canWrite, onMove, asks, approval: open = {}
         </span>
         <div className={s.callText}>
           <h2 id="arc-call-title">Every ticket is closed</h2>
-          <p data-testid="arc-call-line">{builtWords(m, mayMove)}</p>
+          <p data-testid="arc-call-line">{builtWords(m, mayMove, ends)}</p>
         </div>
         {(mayMove || back) && (
           <div className={s.callActs} data-sticky-bar={phone ? '' : undefined} data-testid="arc-call-acts">
             {phone && (
               <p className={s.footHead}>
                 <b>{mayMove ? `Move to ${m.label}?` : `Send back to ${back!.label.toLowerCase()}?`}</b>
-                <span className={s.sub}>{mayMove ? `Every ticket of ${t.key} is closed` : `${t.key} goes to ${back!.label} · asks why`}</span>
+                <span className={s.sub}>{mayMove ? (ends ? `This ends ${ends}’s claim` : `Every ticket of ${t.key} is closed`) : `${t.key} goes to ${back!.label} · asks why`}</span>
               </p>
             )}
             {back && (

@@ -88,16 +88,16 @@ describe('arcActions (the arc page\'s moves, from the arc workflow\'s shape)', (
 })
 
 describe('builtMove (a project whose every ticket is closed, BAT-283; ui_arc_built_call)', () => {
-  const read = { states: { done: 2, closed: 1 }, held: false, none: 0 }
+  const read = { states: { done: 2, closed: 1 }, none: 0 }
   const edges = (...t: { to: string; guards?: object }[]) => ({ ...wf, transitions: t.map((x) => ({ from: ['building'], ...x })) })
 
-  it('offers the move into Checking once every ticket is closed, and nobody holds the project', () => {
+  it('offers the move into Checking once every ticket is closed', () => {
     expect(builtMove(wf, 'building', read)).toEqual({ to: 'checking', label: 'Checking', done: false, edit: false, roles: [] })
     expect(builtMove(wf, 'building', { ...read, states: { closed: 1, active: 0 } })?.to).toBe('checking')
   })
 
-  it('offers none with no ticket, one open or in a state no workflow has, one held, or a step with no ticket, nor while any is unread', () => {
-    const not: Partial<BuiltRead>[] = [{ states: {} }, { states: { done: 2, active: 1 } }, { states: { done: 2, unknown: 1 } }, { states: undefined }, { held: true }, { held: undefined }, { none: 1 }, { none: undefined }]
+  it('offers none with no ticket, one open or in a state no workflow has, or a step with no ticket, nor while any is unread', () => {
+    const not: Partial<BuiltRead>[] = [{ states: {} }, { states: { done: 2, active: 1 } }, { states: { done: 2, unknown: 1 } }, { states: undefined }, { none: 1 }, { none: undefined }]
     for (const x of not) expect(builtMove(wf, 'building', { ...read, ...x }), JSON.stringify(x)).toBeUndefined()
   })
 
@@ -111,11 +111,12 @@ describe('builtMove (a project whose every ticket is closed, BAT-283; ui_arc_bui
     expect(builtMove(edges({ to: 'shaping' }), 'building', read)).toBeUndefined()
   })
 
-  it('says what the move does, and who makes it for one who may not', () => {
+  it('says what the move does, whose claim it ends, and who makes it for one who may not', () => {
     const m = builtMove(wf, 'building', read)!
     const label = 'Proving'
     expect(builtWords({ ...m, label }, true)).toBe('Move it to Proving, where its outcome is accepted or sent back.')
-    expect(builtWords(m, false)).toBe('Anyone who can write here moves it to Checking, where its outcome is accepted or sent back.')
+    expect(builtWords(m, true, 'plan-1')).toBe('Move it to Checking, where its outcome is accepted or sent back. This ends plan-1’s claim.')
+    expect(builtWords(m, false, 'plan-1')).toBe('Anyone who can write here moves it to Checking, where its outcome is accepted or sent back.')
     expect(builtWords({ ...m, done: true, label: 'Done' }, true)).toBe('Move it to Done; nobody is asked to accept the outcome first.')
     expect(builtWords({ ...m, edit: true, roles: ['lead', 'release'] }, false)).toBe('A person at the projects permission’s edit level with the role lead or release moves it to Checking, where its outcome is accepted or sent back.')
   })

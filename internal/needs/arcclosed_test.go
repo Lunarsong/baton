@@ -313,6 +313,67 @@ func TestTicketsClosedNone(t *testing.T) {
 	})
 }
 
+// TestTicketsClosedHeldMove (BAT-283): a person moves a project whose every
+// ticket is closed though an agent holds it. The agent's claim ends, its News
+// says who moved the project where, or that it was closed where the move
+// finishes it, and nobody has a line for it in Check. A person who holds it
+// themselves keeps it in Checking.
+func TestTicketsClosedHeldMove(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		wf := workflow.ArcWorkflowSeed()
+		wf.Transitions = append(wf.Transitions, workflow.Transition{From: []string{"building"}, To: "done", Label: "finish"})
+		w.editConfig(func(c map[string]any) { c["arc_workflow"] = wf })
+		held := func(arc string) string {
+			t.Helper()
+			var got string
+			if err := w.Store().R.QueryRowContext(t.Context(), `SELECT COALESCE(MAX(a.handle), '') FROM claim c JOIN actor a ON a.id = c.actor_id
+				WHERE c.ticket_id = ? AND c.state = 'active'`, arcID(t, w, arc)).Scan(&got); err != nil {
+				t.Fatal(err)
+			}
+			return got
+		}
+		for _, c := range []struct{ to, code, what string }{
+			{"checking", "moved", "your claim ended: the ticket was moved to checking"},
+			{"done", "closed", "your claim ended: the ticket was closed"},
+		} {
+			arc, steps := arcPlan(t, w, "Gift cards at checkout, then "+c.to, 1, true)
+			closeTicket(t, w, stepTicket(t, w, arc, steps[0]))
+			if got := held(arc); got != "impl-1" {
+				t.Fatalf("%s is held by %q, want impl-1", arc, got)
+			}
+			since := here(t, w, apitest.PA)
+			w.move(w.lead, arc, c.to, nil)
+			if got := held(arc); got != "" {
+				t.Errorf("moved to %s, it is held by %q", c.to, got)
+			}
+			var said []string
+			for _, r := range section(t, news(t, w.impl, since), api.SectionNews).Checks {
+				if r.Ticket == arc {
+					said = append(said, r.Source+" "+r.Code+" "+r.Actor+" "+r.What)
+				}
+			}
+			if want := "claim_lost " + c.code + " lead " + c.what; len(said) != 1 || said[0] != want {
+				t.Errorf("moved to %s, impl-1's News says %q, want %q", c.to, said, want)
+			}
+			for _, who := range []*apitest.Client{w.lead, w.impl} {
+				if _, got := about(t, who, arc); got != "" {
+					t.Errorf("moved to %s, %s's Check has %q", c.to, who.Handle, got)
+				}
+			}
+		}
+
+		arc, steps := arcPlan(t, w, "Receipts by email", 1, true)
+		w.impl.Call("handoff.write", apitest.P{"key": arc}, body{"idempotency_key": w.key("handoff"), "stopped_at": "Approved.", "release": true}).WantSuccess(t)
+		w.lead.Call("claim.take", apitest.P{"key": arc}, body{}).WantSuccess(t)
+		closeTicket(t, w, stepTicket(t, w, arc, steps[0]))
+		w.move(w.lead, arc, "checking", nil)
+		if got := held(arc); got != "lead" {
+			t.Errorf("lead, who holds it, moved it: it is held by %q", got)
+		}
+	})
+}
+
 // TestTicketsClosedMove (BAT-283): where a person alone moves a project from
 // Building to Checking and an agent may finish it, each one's line names the
 // move that they can make.

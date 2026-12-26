@@ -93,17 +93,16 @@ export interface BuiltMove extends ArcMove {
   roles: string[]
 }
 
-/** What a project's page reads that says it is ready to move on: its tickets by category (ticket.get's rollup), whether anyone holds it, and its open steps with no ticket. */
+/** What a project's page reads that says it is ready to move on: its tickets by category (ticket.get's rollup), and its open steps with no ticket. */
 export interface BuiltRead {
   states: Record<string, number> | null | undefined
-  held: boolean | undefined
   none: number | undefined
 }
 
 /**
  * The move of a project whose every ticket is closed while it is being built
- * (BAT-283), when nobody holds it: into a review state (Checking in the
- * seed), else into a done one, an edge anyone may take before a person's.
+ * (BAT-283), held or not: into a review state (Checking in the seed), else
+ * into a done one, an edge anyone may take before a person's.
  * It follows the server's rules for the Dashboard's line (buildingStates,
  * closedTickets and closedMove in internal/ticket), whose rollup counts the
  * same tickets: with none, with one open, or with an open step that has none
@@ -115,7 +114,7 @@ export function builtMove(wf: Wf | undefined, state: string, read: BuiltRead): B
   const approvedAt = states.findIndex((x) => x.approvers)
   if (builtGuard.off() || states[at]?.category !== 'active' || approvedAt < 0 || at <= approvedAt) return undefined
   const kids = Object.entries(read.states ?? {}).filter(([, n]) => n > 0)
-  if (!kids.length || kids.some(([c]) => c !== 'done' && c !== 'closed') || read.held !== false || read.none !== 0) return undefined
+  if (!kids.length || kids.some(([c]) => c !== 'done' && c !== 'closed') || read.none !== 0) return undefined
   const edges = (wf?.transitions ?? []).filter((e) => e.to !== state && (e.from ?? []).includes(state))
   for (const category of ['review', 'done']) {
     const into = edges.filter((e) => states.find((x) => x.name === e.to)?.category === category)
@@ -127,10 +126,10 @@ export function builtMove(wf: Wf | undefined, state: string, read: BuiltRead): B
   return undefined
 }
 
-/** What a built project's move does, for one who may make it, or who may, for one who may not. */
-export function builtWords(m: BuiltMove, may: boolean): string {
+/** What a built project's move does, for one who may make it, and to the claim of holder, someone else who holds the project; or who may, for one who may not. */
+export function builtWords(m: BuiltMove, may: boolean, holder?: string): string {
   const then = m.done ? '; nobody is asked to accept the outcome first' : ', where its outcome is accepted or sent back'
-  if (may) return `Move it to ${m.label}${then}.`
+  if (may) return `Move it to ${m.label}${then}.${holder ? ` This ends ${holder}’s claim.` : ''}`
   const who = m.edit ? 'A person at the projects permission’s edit level' : 'Anyone who can write here'
   return `${who}${m.roles.length ? ` with the role ${m.roles.join(' or ')}` : ''} moves it to ${m.label}${then}.`
 }
