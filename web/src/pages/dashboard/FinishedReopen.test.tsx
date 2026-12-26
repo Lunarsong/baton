@@ -99,6 +99,44 @@ describe('Finished’s Reopen', () => {
     expect(toasts()).toEqual(['PA-9 moved to Being built.'])
   })
 
+  // A project's own workflow: its closed state, its reopening's and its done one have names of their own.
+  const projects = {
+    initial: 'building',
+    states: [{ name: 'done', label: 'Shipped', category: 'done' }, { name: 'ready', label: 'Being built', category: 'active' }, { name: 'shelved', label: 'On the shelf', category: 'closed' }],
+    transitions: [],
+  }
+  const read = (type: string, state = 'done') =>
+    get.mockResolvedValueOnce({ data: { ticket: { ...ticket, type, state }, next_transitions: [{ to: 'shelved', human_only: true, needs }, { to: 'ready', human_only: true, needs }] } } as never)
+
+  it('takes a project’s reopening move by its own workflow, and names its state in the dialog and in a conflict', async () => {
+    needs = ['reason']
+    read('arc')
+    const violations = [{ code: 'required_fields_missing', field: 'reason', detail: 'Give a reason.' }]
+    post.mockImplementationOnce(async () => Promise.reject(new ApiError({ type: 'about:blank', title: 'Unprocessable', status: 422, code: 'required_fields_missing', detail: '', fix: '', retryable: false, violations } as unknown as ProblemDoc)))
+    await mount(projects)
+    expect(document.querySelector('dialog')?.textContent).toContain('Move PA-9 to Being built')
+    needs = []
+    for (const c of cleanup.splice(0)) c()
+    read('arc')
+    await mount(projects)
+    await type(reason()!, 'One more shop to add.')
+    post.mockImplementationOnce(async () => Promise.reject(changed('shelved')))
+    await press()
+    expect(notice()).toContain('It is in On the shelf now')
+    for (const c of cleanup.splice(0)) c()
+    read('arc', 'ready')
+    await mount(projects)
+    expect(toasts()).toEqual(['PA-9 changed since this list was read: it is in being built now.'])
+  })
+
+  it('leaves a ticket that is no project to the tickets’ workflow', async () => {
+    get.mockResolvedValueOnce({ data: { ticket: { ...ticket, type: 'task' }, next_transitions: [{ to: 'ready', label: 'reopen', human_only: true, needs }] } } as never)
+    await mount(projects)
+    await type(reason()!, 'Still flickers.')
+    await press()
+    expect(toasts()).toEqual(['PA-9 moved to Ready.'])
+  })
+
   const changed = (state: string) =>
     new ApiError({
       type: 'about:blank', title: 'Conflict', status: 409, code: 'version_conflict', detail: 'PA-9 is at version 5; you sent 4.', fix: '', retryable: false,

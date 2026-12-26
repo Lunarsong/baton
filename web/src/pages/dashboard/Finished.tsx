@@ -442,7 +442,7 @@ export function FinishedReopen({ row, config, projects, label, onClose, onDone, 
   const [opened] = useState(() => Date.now())
   const t = useApi(`finished.reopen:${row.id}:${opened}`, () => call(() => api.GET('/v1/tickets/{key}', { params: { path: { key: row.ticket }, query: { view: 'current' } } })))
   const tk = t.data?.ticket
-  const movesBy = tk?.type === 'arc' && projects ? { workflow: projects } : undefined
+  const movesBy = tk?.type === (config?.arc_type || 'arc') && projects ? { workflow: projects } : undefined
   const flow = useMoveFlow({
     config,
     movesBy,
@@ -451,7 +451,7 @@ export function FinishedReopen({ row, config, projects, label, onClose, onDone, 
     onConflict: (t, p, kept) => {
       if (kept) return onChanged()
       if (step === 'reason') {
-        setAgain(moveConflict(t, p, config))
+        setAgain(moveConflict(t, p, movesBy ?? config))
         return onChanged()
       }
       toast(conflictText(row.ticket, p), 'error')
@@ -463,7 +463,7 @@ export function FinishedReopen({ row, config, projects, label, onClose, onDone, 
   useEffect(() => {
     if (step !== 'read' || !t.data) return
     if (tk && tk.state !== row.state) {
-      toast(`${row.ticket} changed since this list was read: it is in ${midSentence(label(tk.state))} now.`, 'error')
+      toast(`${row.ticket} changed since this list was read: it is in ${midSentence(movesBy ? stateLabel(movesBy, tk.state) : label(tk.state))} now.`, 'error')
       onDone()
     } else if (!target || !subject) {
       toast(`${row.ticket}: You may not reopen it from here.`, 'error')
