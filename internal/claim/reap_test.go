@@ -64,7 +64,18 @@ func TestExpiryOnce(t *testing.T) {
 		take(a, key2, body{"ttl_s": 60}).WantSuccess(t).JSON(t, &c2)
 		renew(t, a, body{"tickets": []string{key2}, "progress": body{"note": "Halfway."}})
 		progressAt := w.Clock.NowMs()
+		released := newTicket(t, w, 4)
+		var gone api.ClaimOut
+		take(a, released, body{"ttl_s": 60}).WantSuccess(t).JSON(t, &gone)
+		a.Call("claim.release", apitest.P{"key": released}, body{}).WantSuccess(t)
 		w.Clock.Advance(61 * time.Second)
+
+		// The reaper read it as its lease ran out; its holder released it before the reaper's command ran.
+		if r, err := w.App.Deps.Core.ExecuteAs(context.Background(), "claim.reap", core.System(""), &api.ClaimReapIn{Key: released, Claim: gone.Claim}); err != nil {
+			t.Fatal(err)
+		} else if n, _ := events(t, w, gone.Claim, "claim.expired"); n != 0 || r.Value.(*api.ClaimReapOut).Ended != "" || claims(t, w, released, "released") != 1 {
+			t.Fatalf("a reap after claim.release ended the claim: %d claim.expired, reap %s", n, r.Body)
+		}
 
 		take(b, key1, nil).WantSuccess(t)
 		r, err := w.App.Deps.Core.ExecuteAs(context.Background(), "claim.reap", core.System(""), &api.ClaimReapIn{Key: key1, Claim: c1.Claim})
@@ -92,7 +103,7 @@ func TestExpiryOnce(t *testing.T) {
 			t.Fatalf("an ended session's claim after the reaper: %d claim.revoked, %d revoked", n, claims(t, w, key3, "revoked"))
 		}
 
-		key4 := newTicket(t, w, 4)
+		key4 := newTicket(t, w, 5)
 		var c4 api.ClaimOut
 		take(a, key4, body{"ttl_s": 60}).WantSuccess(t).JSON(t, &c4)
 		w.Clock.Advance(61 * time.Second)
