@@ -106,7 +106,7 @@ func (a ticketless) closedRow(sp *space, agent, handle, part, to string, edit, w
 		if to != "" {
 			does := "move it to "
 			if edit {
-				does = "a person at the projects permission's edit level moves it to "
+				does = "a person at edit level moves it to "
 			}
 			r.What += " · " + does + sp.forType(sp.Config.ArcType()).StateLabel(to)
 		}

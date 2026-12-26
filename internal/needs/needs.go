@@ -574,8 +574,10 @@ func fitCheck(r *api.CheckRow) {
 	// says them from its count (R408). Its ticket is the arc, so its type,
 	// then its arc's key, which say it again, go first, whole, and the row
 	// is not cut (R465). Only then its title, too long for the row, is cut,
-	// to the room the rest leaves.
-	if r.Source == api.CheckStepsWithoutTickets && r.What == "" {
+	// to the room the rest leaves. A person's tickets_closed row is fitted so
+	// too: its words end in who moves the arc and into which state.
+	arcs := r.Source == api.CheckStepsWithoutTickets && r.What == "" || r.Source == api.CheckTicketsClosed && r.Title != ""
+	if arcs {
 		for _, drop := range []*string{&r.TicketType, &r.Arc} {
 			if *drop = ""; core.EncodedLen(r) <= RowBudget {
 				return
@@ -583,7 +585,7 @@ func fitCheck(r *api.CheckRow) {
 		}
 	}
 	r.Truncated = true
-	if r.Source == api.CheckStepsWithoutTickets && r.What == "" {
+	if arcs {
 		title := r.Title
 		for room := len(title) - (core.EncodedLen(r) - RowBudget); core.EncodedLen(r) > RowBudget && room > 0; room -= 8 {
 			r.Title, _ = core.CutText(title, room)

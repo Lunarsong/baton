@@ -444,7 +444,7 @@ func TestTicketsClosedWhoMoves(t *testing.T) {
 			}
 		}
 		w.editConfig(func(c map[string]any) { c["arc_workflow"] = wf })
-		what("only a person at edit may", "a person at the projects permission's edit level moves it to Checking")
+		what("only a person at edit may", "a person at edit level moves it to Checking")
 		var m struct {
 			Member struct {
 				Version int64 `json:"version"`
@@ -481,6 +481,43 @@ func TestTicketsClosedRowSize(t *testing.T) {
 		rows, _ = about(t, plan, arc)
 		if len(rows) != 1 || rows[0].What != words || !strings.Contains(rows[0].Move, "move_to") || rows[0].Truncated {
 			t.Errorf("%s's own row: %+v", handle, rows)
+		}
+	})
+}
+
+// TestTicketsClosedRowSizeBelowEdit: at the same sizes, the line of a person
+// below edit keeps its title and its words whole, leaving out what says the
+// project again, and with a state's 39-letter name it cuts the title, never
+// the words, which end in that name.
+func TestTicketsClosedRowSizeBelowEdit(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine, apitest.WorkspaceIDsFrom(123))
+		const title = "Let support void a gift card at the till"
+		plan := w.Agent("planner-of-gift-cards-at-checkout-agent1", "box-z", "implementer", apitest.RunBy("pat"))
+		w.exec("UPDATE workspace SET next_ticket_no = 456 WHERE id = ?", w.WS(apitest.PA))
+		arc, steps := arcPlanBy(t, w, plan, title, 1, true)
+		closeTicket(t, w, stepTicket(t, w, arc, steps[0]))
+		for _, label := range []string{"Checking", "Waiting for the people who asked for it"} {
+			wf := workflow.ArcWorkflowSeed()
+			for i, e := range wf.Transitions {
+				if e.To == "checking" {
+					wf.Transitions[i].Guards.HumanOnly = true
+				}
+			}
+			for i, s := range wf.States {
+				if s.Name == "checking" {
+					wf.States[i].Label = label
+				}
+			}
+			w.editConfig(func(c map[string]any) { c["arc_workflow"] = wf })
+			rows, _ := about(t, w.pat, arc)
+			if len(rows) != 1 {
+				t.Fatalf("pat's Check: %+v", rows)
+			}
+			if r := rows[0]; r.What != "every ticket is closed · a person at edit level moves it to "+label || core.EncodedLen(&r) > api.OwedRowMax ||
+				(r.Title != title || r.Truncated) != (label != "Checking") {
+				t.Errorf("pat's line for %q, %d bytes: %+v", label, core.EncodedLen(&r), r)
+			}
 		}
 	})
 }
