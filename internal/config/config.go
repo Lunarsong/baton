@@ -164,8 +164,9 @@ const ReadTimeoutLimit = 60
 // than two gigabytes of a file.
 const SQLiteMapLimit = 2047
 
-// defaultSQLiteMap is --sqlite-map unless set. On Windows a mapped file
-// cannot be made smaller or replaced by another program, so nothing is mapped.
+// defaultSQLiteMap is --sqlite-map unless set. On Windows nothing is mapped:
+// a mapped file cannot be made smaller there (a VACUUM leaves its free space
+// at the end), and what a map gains there is not measured.
 func defaultSQLiteMap() int {
 	if runtime.GOOS == "windows" {
 		return 0

@@ -327,6 +327,14 @@ func TestSQLiteMapFlag(t *testing.T) {
 			t.Errorf("--sqlite-map %s: exit %d, %q; want %d and %q", mb, rc, errb.String(), cli.ExitRefused, want)
 		}
 	}
+	// 0 and 2047 are taken: what refuses them is the next check, --listen's.
+	for _, mb := range []string{"0", "2047"} {
+		var errb bytes.Buffer
+		rc := cli.Main(context.Background(), []string{"serve", "--data", t.TempDir(), "--listen", "nowhere", "--sqlite-map", mb}, io.Discard, &errb)
+		if rc != cli.ExitRefused || !strings.Contains(errb.String(), `--listen "nowhere"`) || strings.Contains(errb.String(), "--sqlite-map") {
+			t.Errorf("--sqlite-map %s: exit %d, %q; want it taken, and --listen refused", mb, rc, errb.String())
+		}
+	}
 }
 
 // `baton serve --write-rate N` and `--request-rate N` are A13's limits, a

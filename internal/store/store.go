@@ -71,10 +71,12 @@ type Options struct {
 	// MapSize is how many bytes of the SQLite database file each read
 	// connection maps into memory (mmap_size); 0 maps none. A page read
 	// through the map counts as in use, so a system short of memory keeps
-	// it: pages read in pieces are dropped within seconds, and a Dashboard
+	// it: macOS drops pages read in pieces within seconds, and a Dashboard
 	// that reads thousands waits for the disk each time. An error of the
-	// disk under a mapped page ends the process, where a plain read would
-	// answer an error. The writer maps nothing.
+	// disk under a mapped page, or a file cut short, ends the process, where
+	// a plain read would answer an error. Each connection has its own map, so
+	// the process's resident size counts a page once for each that read it.
+	// The writer maps nothing.
 	MapSize int64
 	// WriteConns is the PostgreSQL writer pool's size (default 32): more
 	// than the writers that queue on one workspace, so that writers wait on
