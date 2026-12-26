@@ -420,6 +420,7 @@ func HeadRevision(c *core.Cmd, ticketID string) (string, error) {
 type approvalRec struct {
 	at, seq               int64
 	from, to, via, review string
+	byAgent               bool // an agent made the move
 	reviewer              *Reviewer
 }
 
@@ -429,7 +430,7 @@ type approvalRec struct {
 // approve edge leads to a state neither done nor closed (a send back), or
 // a reopen out of done or closed.
 func lastApproval(ctx context.Context, q store.Queryer, ws int64, ticketID string, wc *workflow.Config) (*approvalRec, error) {
-	rows, err := q.QueryContext(ctx, `SELECT seq, at, payload FROM event WHERE workspace_id = ? AND object_id = ? AND type || '' = ?
+	rows, err := q.QueryContext(ctx, `SELECT seq, at, actor_kind, payload FROM event WHERE workspace_id = ? AND object_id = ? AND type || '' = ?
 		ORDER BY seq DESC`, ws, ticketID, EventTransitioned)
 	if err != nil {
 		return nil, err
@@ -437,10 +438,11 @@ func lastApproval(ctx context.Context, q store.Queryer, ws int64, ticketID strin
 	defer rows.Close()
 	for rows.Next() {
 		var rec approvalRec
-		var payload string
-		if err := rows.Scan(&rec.seq, &rec.at, &payload); err != nil {
+		var kind, payload string
+		if err := rows.Scan(&rec.seq, &rec.at, &kind, &payload); err != nil {
 			return nil, err
 		}
+		rec.byAgent = kind == core.KindAgent
 		var p struct {
 			From, To, Via, Review string
 			Reviewer              *Reviewer
@@ -505,6 +507,9 @@ func approvalView(ctx context.Context, q store.Queryer, ws int64, a *core.Actor,
 		return nil, err
 	}
 	out := &api.TicketApproval{By: api.ApprovalByPerson, At: rec.at}
+	if rec.byAgent {
+		out.By = api.ApprovalByAgent
+	}
 	if rec.via == ViaApproveByReview {
 		out.By, out.Review = api.ApprovalByReview, rec.review
 		if rv := rec.reviewer; rv != nil {

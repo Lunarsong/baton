@@ -7,6 +7,7 @@
 // never by the text; a member who is not an admin has no Lint.
 import AxeBuilder from '@axe-core/playwright'
 import { humanOn, want } from './support/api'
+import { openManage } from './support/bar'
 import { expect, test } from './support/fixtures'
 import { append, newTicket } from './support/ticket'
 
@@ -18,7 +19,7 @@ test('rules, a refused pattern, Try a text and Scan over text and files @desktop
   want(await lead.web.upload(ticket, { name: 'partner.log', bytes: Buffer.from(`build started\nconnecting to ${SECRET}\ndone\n`), type: 'text/plain' }), 201, 'attachment.upload')
 
   await page.goto('/w/PA/board')
-  await page.getByRole('link', { name: 'Lint', exact: true }).click()
+  await (await openManage(page)).getByRole('link', { name: 'Lint', exact: true }).click()
   await expect(page).toHaveURL(/\/w\/PA\/admin\/lint$/)
   const defaults = page.getByTestId('lint-defaults')
   await expect(defaults).toContainText('image-location')
@@ -75,7 +76,7 @@ test('a member who is not an admin has no Lint @desktop', async ({ page, lead, b
   await context.addCookies([pat.browserCookie(baton.url)])
   await page.goto('/w/PA/board')
   await expect(page.getByRole('link', { name: 'Board', exact: true })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Lint', exact: true })).toHaveCount(0)
+  await expect((await openManage(page)).getByRole('link')).toHaveText(['Team', 'Templates'])
   await page.goto('/w/PA/admin/lint')
   await expect(page.getByText('Only a workspace’s admins see its lint rules.')).toBeVisible()
 })

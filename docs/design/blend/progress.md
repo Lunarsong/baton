@@ -36,6 +36,14 @@ The pages are generated from page bodies by a builder kept with the design lane'
 
 Every view is lead's, but the agents' terminals. At 390 pixels each view is lead's phone; no view is drawn twice for a phone. In the terminals the `for_you` line, the warnings and the notes are proposals, not today's API.
 
+## The app bar as built
+
+R216 puts the admin places under one menu, so the bar has room for the daily ones.
+
+- **From 1,100 pixels** the nav is Dashboard with its count, Projects, Board and Docs, then **Manage**. Manage holds Team, Templates and Config, a rule, then Grants, Lint and Server admin, each for those who may see it. A viewer with one of these places has that link in Manage's place. The bar is the same width for a member and for the server's admin.
+- **Manage is a disclosure**, as the account menu is: a button with `aria-expanded`, links reached with Tab. Esc closes it and gives focus back; a press elsewhere, focus leaving and a page opening close it too. On a page of Manage's the button has the nav's fill, and the page's row is the one marked as current.
+- **Below 1,100 pixels** Menu lists Projects, Board and Docs, then the same places in the same order under the heading Manage, then Keyboard shortcuts and the account. A list taller than the screen scrolls in itself, over the page and its New ticket button. When the window narrows with Manage open, Manage closes and Menu takes its focus.
+
 ## Open for the owner
 
 Each option is drawn alone, in the same views as the other options of its question, with the same caption title (R203). Every view is lead's. Questions 2 and 3 are drawn with question 1 at A.

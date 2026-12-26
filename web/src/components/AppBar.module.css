@@ -89,7 +89,23 @@
   white-space: nowrap;
 }
 
-.link:hover {
+/* Manage: a link of the nav by its look, a button that hangs its list under
+   itself. */
+.manage {
+  position: relative;
+  display: inline-flex;
+}
+
+.manageButton {
+  gap: 6px;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.link:hover,
+.manageButton[aria-expanded='true'] {
   background: var(--surface-2);
   color: var(--text);
 }
@@ -105,15 +121,6 @@
 .navCount {
   min-width: 20px;
   height: 18px;
-}
-
-/* Between the pages everyone has and the pages only some viewers have. */
-.navSep {
-  flex: none;
-  width: 1px;
-  height: 20px;
-  margin: 0 6px;
-  background: var(--border);
 }
 
 .spacer {
@@ -202,6 +209,19 @@
   background: var(--surface);
   box-shadow: var(--elev-2);
   text-align: left;
+}
+
+/* Manage's list: the account's menu, from its own button's left. */
+.manageMenu {
+  right: auto;
+  left: 0;
+  min-width: 190px;
+}
+
+.menuSep {
+  height: 1px;
+  margin: var(--space-1) 6px;
+  background: var(--border);
 }
 
 .menuItem {
@@ -319,8 +339,15 @@
   box-shadow: inset 0 0 0 1px var(--border);
 }
 
+/* An open Menu stands over the phone's New ticket button (QuickActions,
+   25), so no row of it is covered. */
+.bar:has(.menuButton[aria-expanded='true']) {
+  z-index: 26;
+}
+
 /* Menu's list (the blend's .navmenu): under the bar at its right, on
-   --elev-2, every row a 44-pixel target. */
+   --elev-2, every row a 44-pixel target. The bar stays as the page scrolls,
+   so a list taller than the screen scrolls in itself. */
 .navmenu {
   position: absolute;
   top: calc(100% + 6px);
@@ -330,6 +357,10 @@
   gap: 2px;
   width: 300px;
   max-width: calc(100vw - 24px);
+  max-height: calc(100vh - var(--appbar-h) - 12px);
+  max-height: calc(100dvh - var(--appbar-h) - 12px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 6px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -362,6 +393,21 @@
 
 .navmenuItem > kbd {
   margin-left: auto;
+}
+
+/* Manage's places in Menu, under their heading. */
+.manageGroup {
+  display: grid;
+  gap: 2px;
+}
+
+.navmenuHead {
+  margin: 0;
+  padding: 10px var(--space-3) 2px;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: var(--line-sm);
 }
 
 .navmenuSep {
@@ -467,6 +513,8 @@
     left: 0;
     width: auto;
     max-width: none;
+    max-height: calc(100vh - var(--appbar-h));
+    max-height: calc(100dvh - var(--appbar-h));
     padding: var(--space-2);
     border-width: 0 0 1px;
     border-radius: 0 0 var(--radius-lg) var(--radius-lg);

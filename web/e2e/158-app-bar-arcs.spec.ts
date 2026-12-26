@@ -16,6 +16,7 @@ import AxeBuilder from '@axe-core/playwright'
 import type { BrowserContext, Page } from '@playwright/test'
 import { humanOn, want } from './support/api'
 import { child, newArc } from './support/arcs'
+import { openManage } from './support/bar'
 import { expect, test } from './support/fixtures'
 import { rewrite } from './support/rewrite'
 
@@ -122,8 +123,8 @@ test('The app bar has Arcs after Decide, current on the Arcs page, Change focus 
   let nav = await mainNav(page)
   await expect(nav.getByRole('link')).toHaveText(
     phone
-      ? ['Projects', 'Board', 'Docs', 'Templates', 'Team', 'Config', 'Grants', 'Lint', 'Server admin', /^Your account/, 'Personal tokens']
-      : [/^Dashboard/, 'Projects', 'Board', 'Docs', 'Team', 'Config', 'Grants', 'Lint', 'Server admin'],
+      ? ['Projects', 'Board', 'Docs', 'Team', 'Templates', 'Config', 'Grants', 'Lint', 'Server admin', /^Your account/, 'Personal tokens']
+      : [/^Dashboard/, 'Projects', 'Board', 'Docs'],
   )
   await nav.getByRole('link', { name: 'Projects', exact: true }).click()
   await expect(page).toHaveURL(/\/w\/PA\/arcs$/)
@@ -247,7 +248,12 @@ test('A member at no arcs level has Arcs in the bar, as Board, and the page with
   await page.goto('/w/PA/board')
   const nav = await mainNav(page)
   await expect(nav.getByRole('link', { name: 'Projects', exact: true })).toHaveAttribute('href', '/w/PA/arcs')
-  await expect(nav.getByRole('link', { name: 'Config', exact: true })).toHaveCount(0)
+  // Manage holds what a member may see.
+  if (info.project.name === 'phone') await expect(nav.getByRole('link')).toHaveText(['Projects', 'Board', 'Docs', 'Team', 'Templates', /^Your account/, 'Personal tokens'])
+  else {
+    await expect((await openManage(page)).getByRole('link')).toHaveText(['Team', 'Templates'])
+    await page.keyboard.press('Escape')
+  }
   await nav.getByRole('link', { name: 'Projects', exact: true }).click()
   await expect(page.getByTestId('arcs-new')).toBeVisible()
   await expect(page.getByTestId('arcs-change-focus')).toHaveCount(0)
