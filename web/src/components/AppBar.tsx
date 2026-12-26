@@ -192,10 +192,15 @@ export function AppBar({ ws, arcPage, archived, onHelp }: { ws: string | undefin
   const barRef = useRef<HTMLElement>(null)
   const [manageOpen, setManageOpen] = useState(false)
   const manageRef = useRef<HTMLDivElement>(null)
+  // A browser takes the focus from what the fold hides before the bar has
+  // measured, so Manage remembers that it had it: a blur while its button
+  // still shows is the reader's own.
+  const manageFocus = useRef(false)
   // Its button leaves the bar as the nav folds: Manage closes, and Menu, which holds its places then, takes the focus it had.
   useFit(barRef, () => {
     if (!manageRef.current?.querySelector('#appbar-manage')) return
-    const had = manageRef.current.contains(document.activeElement)
+    const had = manageFocus.current
+    manageFocus.current = false
     setManageOpen(false)
     if (had) menuButton()?.focus()
   })
@@ -383,7 +388,16 @@ export function AppBar({ ws, arcPage, archived, onHelp }: { ws: string | undefin
             {one.name}
           </NavLink>
         ) : (
-          <div className={s.manage} ref={manageRef}>
+          <div
+            className={s.manage}
+            ref={manageRef}
+            onFocus={() => {
+              manageFocus.current = true
+            }}
+            onBlur={(e) => {
+              if (e.currentTarget.getClientRects().length) manageFocus.current = false
+            }}
+          >
             <button
               type="button"
               className={cx(s.link, s.manageButton, inManage && s.active)}
