@@ -431,17 +431,21 @@ function FinishedRestore({ row, onClose, onDone }: { row: FinishedRow; onClose: 
  * longer where the row says is not moved: the person is told where it is,
  * and the list is read again (onDone). One that changes before the move is
  * sent is not moved either: the dialog stays with what was typed and says
- * what changed, and the list is read again under it (onChanged).
+ * what changed, and the list is read again under it (onChanged). A project
+ * moves by its own workflow, projects.
  */
-export function FinishedReopen({ row, config, label, onClose, onDone, onChanged }: { row: FinishedRow; config: Cfg; label: (state: string) => string; onClose: () => void; onDone: () => void; onChanged: () => void }) {
+export function FinishedReopen({ row, config, projects, label, onClose, onDone, onChanged }: { row: FinishedRow; config: Cfg; projects?: NonNullable<Cfg>['workflow']; label: (state: string) => string; onClose: () => void; onDone: () => void; onChanged: () => void }) {
   const toast = useToast()
   const [step, setStep] = useState<'read' | 'reason' | 'sent'>('read')
   // The reason dialog's conflict, and the ticket at the version its next send names.
   const [again, setAgain] = useState<{ t: MoveSubject; conflict: MoveConflict }>()
   const [opened] = useState(() => Date.now())
   const t = useApi(`finished.reopen:${row.id}:${opened}`, () => call(() => api.GET('/v1/tickets/{key}', { params: { path: { key: row.ticket }, query: { view: 'current' } } })))
+  const tk = t.data?.ticket
+  const movesBy = tk?.type === 'arc' && projects ? { workflow: projects } : undefined
   const flow = useMoveFlow({
     config,
+    movesBy,
     // The flow's own toast says it moved.
     onMoved: onDone,
     onConflict: (t, p, kept) => {
@@ -454,8 +458,7 @@ export function FinishedReopen({ row, config, label, onClose, onDone, onChanged 
       onDone()
     },
   })
-  const tk = t.data?.ticket
-  const target = t.data ? reopenMove((t.data.next_transitions ?? []) as Move[], (st) => isFinished(config, st)) : undefined
+  const target = t.data ? reopenMove((t.data.next_transitions ?? []) as Move[], (st) => isFinished(movesBy ?? config, st)) : undefined
   const subject = tk && { key: tk.key, version: tk.version, from: tk.state, title: tk.title }
   useEffect(() => {
     if (step !== 'read' || !t.data) return
@@ -560,6 +563,7 @@ export function FinishedPage() {
           key={reopening.id}
           row={reopening}
           config={cfgOf(reopening.workspace)}
+          projects={cfgs.data?.get(reopening.workspace)?.arc_workflow_effective}
           label={(st) => label(reopening.workspace, st)}
           onClose={() => setReopening(undefined)}
           onDone={() => {

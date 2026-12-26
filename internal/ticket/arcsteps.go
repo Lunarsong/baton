@@ -296,6 +296,20 @@ func ArcCheck(ctx context.Context, q store.Queryer, me *core.Actor, workspaces [
 	}
 	slices.Sort(who)
 	var out []api.CheckRow
+	// below says that a project's move from state into to is not me's to
+	// make: only a person at the arcs permission's edit level makes it. Its
+	// level is read once a workspace, where a move needs it.
+	edits := map[int64]bool{}
+	var failed error
+	below := func(sp *space, state, to string) bool {
+		if to == "" || guardTicketsClosedEdit.Off() || !sp.forType("").ArcMoveNeedsEdit(sp.Config.ArcType(), state, to) {
+			return false
+		}
+		if _, read := edits[sp.ID]; !read && failed == nil {
+			edits[sp.ID], failed = personAtEdit(ctx, q, sp.ID, me.ID)
+		}
+		return !edits[sp.ID]
+	}
 	err = eachTicketless(ctx, q, workspaces, now, who, me.ID, func(sp *space, a ticketless) (string, string) {
 		if _, ok := hands[a.planner]; ok {
 			return a.planner, ArcPlanner
@@ -306,11 +320,15 @@ func ArcCheck(ctx context.Context, q store.Queryer, me *core.Actor, workspaces [
 		return "", ""
 	}, func(sp *space, a ticketless, actor, part string, n int) {
 		if n == 0 {
-			out = append(out, a.closedRow(sp, actor, hands[actor], part, closedMove(sp, a.state, true), words))
+			to := closedMove(sp, a.state, true)
+			out = append(out, a.closedRow(sp, actor, hands[actor], part, to, words && below(sp, a.state, to), words))
 			return
 		}
 		out = append(out, a.row(sp, actor, hands[actor], part, n, words))
 	})
+	if err == nil {
+		err = failed
+	}
 	return out, err
 }
 
@@ -336,7 +354,7 @@ func ArcRows(ctx context.Context, q store.Queryer, me *core.Actor, workspaces []
 	}, func(sp *space, a ticketless, agent, part string, n int) {
 		if n == 0 {
 			if to := closedMove(sp, a.state, false); to != "" {
-				r := a.closedRow(sp, agent, "", part, to, words)
+				r := a.closedRow(sp, agent, "", part, to, false, words)
 				if words {
 					r.Title, r.Truncated = "", false
 					if r.Move = "move it to " + to; a.holder != me.ID {

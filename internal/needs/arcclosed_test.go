@@ -421,6 +421,41 @@ func TestTicketsClosedMove(t *testing.T) {
 	})
 }
 
+// TestTicketsClosedWhoMoves: where only a person at the projects
+// permission's edit level may move a project into Checking, a person below
+// it reads who makes the move, and one at it that the move is theirs.
+func TestTicketsClosedWhoMoves(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		plan := w.Agent("plan-1", "box-p", "implementer", apitest.RunBy("pat"))
+		arc, steps := arcPlanBy(t, w, plan, "Gift cards at checkout", 1, true)
+		closeTicket(t, w, stepTicket(t, w, arc, steps[0]))
+		what := func(when, want string) {
+			t.Helper()
+			if rows, _ := about(t, w.pat, arc); len(rows) != 1 || rows[0].What != "every ticket is closed · "+want {
+				t.Errorf("%s: pat's line %+v, want %q", when, rows, want)
+			}
+		}
+		what("anyone who writes may move it", "move it to Checking")
+		wf := workflow.ArcWorkflowSeed()
+		for i, e := range wf.Transitions {
+			if e.To == "checking" {
+				wf.Transitions[i].Guards.HumanOnly = true
+			}
+		}
+		w.editConfig(func(c map[string]any) { c["arc_workflow"] = wf })
+		what("only a person at edit may", "a person at the projects permission's edit level moves it to Checking")
+		var m struct {
+			Member struct {
+				Version int64 `json:"version"`
+			} `json:"member"`
+		}
+		w.lead.Call("member.get", apitest.P{"ws": apitest.PA, "handle": "pat"}, nil).WantStatus(t, http.StatusOK).JSON(t, &m)
+		w.lead.Call("member.update", apitest.P{"ws": apitest.PA, "handle": "pat"}, body{"expected_version": m.Member.Version, "arcs": "edit"}).WantStatus(t, http.StatusOK)
+		what("pat is at edit", "move it to Checking")
+	})
+}
+
 // TestTicketsClosedRowSize (BAT-283): at ordinary sizes, as
 // TestArcStepsRowSize has them, a person's line keeps the project's title
 // and its words whole within the row's 420 bytes, and so does the agent's

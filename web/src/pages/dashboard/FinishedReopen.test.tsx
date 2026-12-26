@@ -46,7 +46,7 @@ afterEach(() => {
 const config = { workflow: { states: [{ name: 'done', label: 'Done', category: 'done' }, { name: 'ready', label: 'Ready', category: 'ready' }, { name: 'dropped', label: 'Dropped', category: 'closed' }], transitions: [] } } as unknown as Config
 const row = { id: 'e1.9', at: 1, by: 'review', workspace: 'PA', ticket: 'PA-9', title: ticket.title, state: 'done', version: 4, send_back: false, reopen: true } as FinishedRow
 
-async function mount() {
+async function mount(projects?: typeof config.workflow) {
   const on = { onClose: vi.fn(), onDone: vi.fn(), onChanged: vi.fn() }
   const host = document.createElement('div')
   document.body.append(host)
@@ -55,7 +55,7 @@ async function mount() {
     root.render(
       <MemoryRouter>
         <ToastProvider>
-          <FinishedReopen row={row} config={config} label={(st) => st} {...on} />
+          <FinishedReopen row={row} config={config} projects={projects} label={(st) => st} {...on} />
         </ToastProvider>
       </MemoryRouter>,
     ),
@@ -86,6 +86,17 @@ describe('Finished’s Reopen', () => {
     expect(post).toHaveBeenCalledTimes(1)
     expect(on.onDone).toHaveBeenCalledTimes(1)
     expect(toasts()).toEqual(['PA-9 moved to Ready.'])
+  })
+
+  it('names a project’s state as its own workflow does', async () => {
+    const own = { initial: 'building', states: [{ name: 'done', label: 'Done', category: 'done' }, { name: 'building', label: 'Being built', category: 'active' }], transitions: [] }
+    get.mockResolvedValueOnce({ data: { ticket: { ...ticket, type: 'arc' }, next_transitions: [{ to: 'building', label: 'reopen', human_only: true, needs }] } } as never)
+    post.mockResolvedValueOnce({ data: { event_seq: 7, ticket: { ...ticket, type: 'arc', state: 'building', version: 5 } } })
+    const on = await mount(own)
+    await type(reason()!, 'One more shop to add.')
+    await press()
+    expect(on.onDone).toHaveBeenCalledTimes(1)
+    expect(toasts()).toEqual(['PA-9 moved to Being built.'])
   })
 
   const changed = (state: string) =>

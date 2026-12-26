@@ -82,9 +82,12 @@ func arcMoveHeld(cfg *workflow.Config, a *core.Actor, from string, humanOnly boo
 
 // arcsAtEdit says the caller, a person, may make an arc's human-only move:
 // an admin, or a member whose arcs permission is edit.
-func arcsAtEdit(c *core.Cmd) (bool, error) {
+func arcsAtEdit(c *core.Cmd) (bool, error) { return personAtEdit(c.Ctx, c.Q, c.WS, c.Actor.ID) }
+
+// personAtEdit is arcsAtEdit for person in workspace ws.
+func personAtEdit(ctx context.Context, q store.Queryer, ws int64, person string) (bool, error) {
 	var access, arcs string
-	err := c.Q.QueryRowContext(c.Ctx, "SELECT access, arcs FROM membership WHERE workspace_id = ? AND actor_id = ?", c.WS, c.Actor.ID).
+	err := q.QueryRowContext(ctx, "SELECT access, arcs FROM membership WHERE workspace_id = ? AND actor_id = ?", ws, person).
 		Scan(&access, &arcs)
 	if err != nil && !store.IsNoRows(err) {
 		return false, err
