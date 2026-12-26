@@ -189,6 +189,14 @@ func TestWaitsAroundAProjectStand(t *testing.T) {
 		}
 		middle := w.ticket(w.impl, in(a, nil))
 		w.added(w.impl, w.ticket(w.impl, in(middle, nil)), on(a))
+		// So with a new parent: a parent that is no project comes between the
+		// ticket that waits and the project, below the move and above it.
+		holds := w.ticket(w.impl, nil)
+		w.added(w.impl, w.ticket(w.impl, in(holds, nil)), on(a))
+		w.link(w.lead, holds, link("child-of", a))
+		inner, mover := w.project(middle), w.ticket(w.impl, nil)
+		w.added(w.impl, mover, on(a))
+		w.link(w.lead, mover, link("child-of", inner))
 
 		// A dropped project ends a wait on it, whoever is part of it.
 		why := body{"reason": "Not this season"}
