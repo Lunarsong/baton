@@ -1,0 +1,355 @@
+package link_test
+
+import (
+	"fmt"
+	"net/http"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+
+	"baton/internal/api"
+	"baton/internal/apitest"
+	"baton/internal/core"
+	"baton/internal/problem"
+	"baton/internal/store"
+	"baton/internal/testenv"
+	"baton/internal/ticket"
+)
+
+func waitOn(target string) body       { return body{"kind": "ticket", "target": target} }
+func linkTo(kind, target string) body { return body{"kind": kind, "target": target} }
+func inProject(p, t string) string    { return p + " is a project, finished only when " + t + " is" }
+func (w *world) restore(p string) api.TicketTransitionOut {
+	w.t.Helper()
+	return w.move(w.lead, p, "idea", body{"reason": "Taken up again."})
+}
+
+func (w *world) drop(p string) {
+	w.t.Helper()
+	w.move(w.lead, p, "dropped", body{"reason": "Not now."})
+}
+
+// TestNoLoopThroughAProject (BAT-287; guard wait_loop_refused): a project is
+// finished only when the tickets in it are, so a ticket in it, another that
+// one waits on and the project would wait on each other for ever once the
+// other waits on the project. The wait that would close the loop is refused
+// whichever comes last and wherever it could be made, with each step in
+// words and the standing wait to end. Nothing is recorded.
+func TestNoLoopThroughAProject(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		a := w.project("")
+		b := w.project(a)
+		type refused struct {
+			call func() *apitest.Response
+			// who would wait on on for ever, for the steps words; end is the
+			// standing wait to end, and path what the refusal's names.
+			who, on, words, end string
+			path                []string
+		}
+		cases := []struct {
+			name string
+			make func() refused
+		}{
+			{"the wait on the project last", func() refused {
+				k, x := w.ticket(w.impl, in(a, nil)), w.ticket(w.impl, nil)
+				w.added(w.impl, k, waitOn(x))
+				return refused{func() *apitest.Response { return w.addWait(w.impl, x, waitOn(a)) }, x, a,
+					inProject(a, k) + ", and " + k + " waits on " + x, k + "'s wait on " + x, []string{x, a, k, x}}
+			}},
+			{"the wait of the ticket in it last", func() refused {
+				k, x := w.ticket(w.impl, in(a, nil)), w.ticket(w.impl, nil)
+				w.added(w.impl, x, waitOn(a))
+				return refused{func() *apitest.Response { return w.addWait(w.impl, k, waitOn(x)) }, k, x,
+					x + " waits on " + a + ", and " + inProject(a, k), x + "'s wait on " + a, []string{k, x, a, k}}
+			}},
+			{"link.add blocked-by", func() refused {
+				k, x := w.ticket(w.impl, in(a, nil)), w.ticket(w.impl, nil)
+				w.added(w.impl, x, waitOn(a))
+				return refused{func() *apitest.Response { return w.addLink(w.impl, k, linkTo("blocked-by", x)) }, k, x,
+					x + " waits on " + a + ", and " + inProject(a, k), x + "'s wait on " + a, []string{k, x, a, k}}
+			}},
+			{"link.add blocks, from the project", func() refused {
+				k, x := w.ticket(w.impl, in(a, nil)), w.ticket(w.impl, nil)
+				w.added(w.impl, k, waitOn(x))
+				return refused{func() *apitest.Response { return w.addLink(w.lead, a, linkTo("blocks", x)) }, x, a,
+					inProject(a, k) + ", and " + k + " waits on " + x, k + "'s wait on " + x, []string{x, a, k, x}}
+			}},
+			{"claim.break's wait", func() refused {
+				k, x := w.ticket(w.impl, in(a, nil)), w.ticket(w.impl, nil)
+				w.added(w.impl, x, waitOn(a))
+				var held api.ClaimOut
+				w.impl.Call("claim.take", apitest.P{"key": k}, body{}).WantSuccess(t).JSON(t, &held)
+				return refused{func() *apitest.Response {
+					return w.lead.Call("claim.break", apitest.P{"key": k}, body{"expected_claim_id": held.Claim, "expected_claim_version": held.Version,
+						"reason": "Needed elsewhere.", "wait": waitOn(x)})
+				}, k, x, x + " waits on " + a + ", and " + inProject(a, k), x + "'s wait on " + a, []string{k, x, a, k}}
+			}},
+			{"through an effort and two others", func() refused {
+				k, x, y := w.ticket(w.impl, in(b, nil)), w.ticket(w.impl, nil), w.ticket(w.impl, nil)
+				w.added(w.impl, x, waitOn(y))
+				w.added(w.impl, y, waitOn(a))
+				return refused{func() *apitest.Response { return w.addWait(w.impl, k, waitOn(x)) }, k, x,
+					x + " waits on " + y + ", " + y + " waits on " + a + ", " + inProject(a, b) + ", and " + inProject(b, k),
+					y + "'s wait on " + a, []string{k, x, y, a, b, k}}
+			}},
+			{"through another project", func() refused {
+				other := w.project("")
+				k, x := w.ticket(w.impl, in(a, nil)), w.ticket(w.impl, in(other, nil))
+				w.added(w.impl, x, waitOn(a))
+				return refused{func() *apitest.Response { return w.addWait(w.impl, k, waitOn(other)) }, k, other,
+					inProject(other, x) + ", " + x + " waits on " + a + ", and " + inProject(a, k), x + "'s wait on " + a, []string{k, other, x, a, k}}
+			}},
+			{"seven steps, the last three counted", func() refused {
+				k := w.ticket(w.impl, in(b, nil))
+				var xs, words []string
+				for range 5 {
+					xs = append(xs, w.ticket(w.impl, nil))
+				}
+				for i, x := range xs {
+					next := a
+					if i < len(xs)-1 {
+						next = xs[i+1]
+					}
+					w.added(w.impl, x, waitOn(next))
+					words = append(words, x+" waits on "+next)
+				}
+				return refused{func() *apitest.Response { return w.addWait(w.impl, k, waitOn(xs[0])) }, k, xs[0],
+					strings.Join(words, ", ") + ", and so on in 2 more steps to " + k, xs[4] + "'s wait on " + a,
+					slices.Concat([]string{k}, xs, []string{a, b, k})}
+			}},
+		}
+		for _, tc := range cases {
+			r := tc.make()
+			head := w.head(apitest.PA)
+			res := r.call()
+			if res.Status != http.StatusUnprocessableEntity {
+				t.Errorf("%s: status %d; want 422", tc.name, res.Status)
+				continue
+			}
+			if n := w.head(apitest.PA); n != head {
+				t.Errorf("%s: refused, it recorded %d events", tc.name, n-head)
+			}
+			p := res.WantProblem(t, http.StatusUnprocessableEntity, problem.CodeDependencyCycle)
+			if want := r.who + " waiting on " + r.on + " would never end: " + r.words + "."; p.Detail != want {
+				t.Errorf("%s: detail\n %s\nwant\n %s", tc.name, p.Detail, want)
+			}
+			if want := "Nothing was changed. Wait on the ticket whose work you need instead, or withdraw or cancel " + r.end + " first."; p.Fix != want || p.Field != "target" {
+				t.Errorf("%s: field %q, fix\n %s\nwant target and\n %s", tc.name, p.Field, p.Fix, want)
+			}
+			var got []string
+			for _, k := range p.Extra["path"].([]any) {
+				got = append(got, k.(string))
+			}
+			if !slices.Equal(got, r.path) {
+				t.Errorf("%s: path %v; want %v", tc.name, got, r.path)
+			}
+		}
+		w.Check(t)
+	})
+}
+
+// TestWaitsThatEndAroundAProject (BAT-287): the same shapes with a way to
+// end are left alone: the project dropped, a parent that is no project, an
+// effort dropped between the project and the ticket, a project that waits
+// on the ticket in it, and two tickets of one project on another project.
+func TestWaitsThatEndAroundAProject(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		add := func(k, on string) {
+			t.Helper()
+			w.addWait(w.impl, k, waitOn(on)).WantStatus(t, http.StatusCreated)
+		}
+		dropped, plain := w.project(""), w.ticket(w.impl, nil)
+		for _, parent := range []string{dropped, plain} {
+			k, x := w.ticket(w.impl, in(parent, nil)), w.ticket(w.impl, nil)
+			add(k, x)
+			if parent == dropped {
+				w.drop(dropped)
+			}
+			add(x, parent)
+		}
+		a, other := w.project(""), w.project("")
+		effort := w.project(a)
+		k, x, under := w.ticket(w.impl, in(a, nil)), w.ticket(w.impl, nil), w.ticket(w.impl, in(effort, nil))
+		add(under, x)
+		w.drop(effort)
+		add(x, a)
+		add(a, k)
+		add(k, other)
+		add(w.ticket(w.impl, in(a, nil)), other)
+		w.Check(t)
+	})
+}
+
+// loopCall is the call a wait_loop warning gives: withdraw or cancel, the
+// ticket and the wait.
+var loopCall = regexp.MustCompile(`baton call wait\.(withdraw|cancel) key=(\S+) id=(\S+) --body '`)
+
+// ended is what a wait_loop warning says before its call, and ends the wait
+// the call names, as lead.
+func (w *world) ended(v problem.Violation) string {
+	w.t.Helper()
+	at := loopCall.FindStringSubmatchIndex(v.Detail)
+	if v.Code != ticket.WarnWaitLoop || v.Field != "waits" || at == nil {
+		w.t.Fatalf("warning %+v; want a wait_loop on waits with its call", v)
+	}
+	key, id := v.Detail[at[4]:at[5]], v.Detail[at[6]:at[7]]
+	w.lead.Call("wait.cancel", apitest.P{"key": key, "id": id}, body{"expected_version": w.getWait(key, id).Version,
+		"reason": "It would never end."}).WantSuccess(w.t)
+	return v.Detail[:at[0]]
+}
+
+// TestLoopsMadeOtherwiseWarn (BAT-287; guard wait_loop_warned): a restore
+// that opens the waits on a project again, and a new parent for a ticket
+// that waits through another, are made though the tickets then wait on each
+// other for ever; the answer says each step, the wait whose end breaks it
+// and the call that ends it, which does break it.
+func TestLoopsMadeOtherwiseWarn(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		const forEver = ": they wait on each other for ever. "
+		cancel := func(who, on string) string {
+			return "Cancel " + who + "'s wait on " + on + " to end this, as a person on the web can, or have whoever added it withdraw it: "
+		}
+		want := func(what string, got []problem.Violation, words ...string) {
+			t.Helper()
+			if len(got) != len(words) {
+				t.Fatalf("%s: warnings %+v; want %d", what, got, len(words))
+			}
+			for i, v := range got {
+				if said := w.ended(v); said != words[i] {
+					t.Errorf("%s: warning\n %s\nwant\n %s", what, said, words[i])
+				}
+			}
+		}
+		again := func(what, p string) {
+			t.Helper()
+			w.drop(p)
+			want(what+", with the wait ended", w.restore(p).Warnings)
+		}
+
+		// A wait on the project, dropped since, of a ticket in it now.
+		p, x := w.project(""), w.ticket(w.impl, nil)
+		w.added(w.impl, x, waitOn(p))
+		w.drop(p)
+		w.link(w.lead, x, linkTo("child-of", p))
+		out := w.restore(p)
+		if n := len(w.waits(x, "open")); n != 1 {
+			t.Errorf("the restore left %s %d open waits; want its wait on %s", x, n, p)
+		}
+		want("a restore", out.Warnings, inProject(p, x)+", and "+x+" waits on "+p+forEver+cancel(x, p))
+		again("a restore", p)
+
+		// Through a ticket outside it; the lead's own wait is the lead's to withdraw.
+		p, x = w.project(""), w.ticket(w.impl, nil)
+		k := w.ticket(w.impl, in(p, nil))
+		w.added(w.lead, x, waitOn(p))
+		w.drop(p)
+		w.added(w.impl, k, waitOn(x))
+		want("a restore through a third", w.restore(p).Warnings,
+			inProject(p, k)+", "+k+" waits on "+x+", and "+x+" waits on "+p+forEver+"Withdraw "+x+"'s wait on "+p+" to end this: ")
+		again("a restore through a third", p)
+
+		// A new parent, from either end.
+		for _, kind := range []string{"child-of", "parent-of"} {
+			p, k, x := w.project(""), w.ticket(w.impl, nil), w.ticket(w.impl, nil)
+			w.added(w.impl, x, waitOn(p))
+			w.added(w.impl, k, waitOn(x))
+			from, to := k, p
+			if kind == "parent-of" {
+				from, to = p, k
+			}
+			out := w.link(w.lead, from, linkTo(kind, to))
+			// The two waits stand: added again, each is answered as it is.
+			if r := w.link(w.impl, k, linkTo("blocked-by", x)); !r.Existing {
+				t.Errorf("%s: %s blocked by %s again is not the standing wait", kind, k, x)
+			}
+			if r := w.added(w.impl, x, waitOn(p)); !r.Existing {
+				t.Errorf("%s: %s waiting on %s again is not the standing wait", kind, x, p)
+			}
+			if again := w.link(w.lead, from, linkTo(kind, to)); !again.Existing || len(again.Warnings) != 0 {
+				t.Errorf("%s again: %+v; want the parent it has, and no warning", kind, again)
+			}
+			want(kind, out.Warnings, k+" waits on "+x+", "+x+" waits on "+p+", and "+inProject(p, k)+forEver+cancel(x, p))
+		}
+
+		// Ten tickets in the project wait on it: three told in full, five
+		// named and the rest counted.
+		p = w.project("")
+		var all []string
+		for range 10 {
+			k := w.ticket(w.impl, nil)
+			w.added(w.impl, k, waitOn(p))
+			all = append(all, k)
+		}
+		w.drop(p)
+		for _, k := range all {
+			w.link(w.lead, k, linkTo("child-of", p))
+		}
+		got := w.restore(p).Warnings
+		if len(got) != 4 {
+			t.Fatalf("ten loops: %d warnings; want 3 and the rest in one", len(got))
+		}
+		rest := slices.Clone(all)
+		drop := func(k string) { rest = slices.DeleteFunc(rest, func(x string) bool { return x == k }) }
+		for _, v := range got[:3] {
+			k := loopCall.FindStringSubmatch(v.Detail)[2]
+			drop(k)
+			if said, words := w.ended(v), inProject(p, k)+", and "+k+" waits on "+p+forEver+cancel(k, p); said != words {
+				t.Errorf("ten loops: warning\n %s\nwant\n %s", said, words)
+			}
+		}
+		var named []string
+		for _, m := range regexp.MustCompile(`(\S+)'s wait on `+p).FindAllStringSubmatch(got[3].Detail, -1) {
+			named = append(named, m[1]+"'s wait on "+p)
+			drop(m[1])
+		}
+		if words := "Others wait on each other for ever through " + p + " too, until these end: " + strings.Join(named, ", ") + " and 2 more."; len(named) != 5 ||
+			got[3].Detail != words || got[3].Code != ticket.WarnWaitLoop || len(rest) != 2 {
+			t.Errorf("ten loops: the last warning is\n %s\nwant\n %s\n%d of the ten unnamed; want 2", got[3].Detail, words, len(rest))
+		}
+		w.Check(t)
+	})
+}
+
+// TestWaitLoopStatements (BAT-287): what the two add to a command under the
+// workspace's lock: two statements a step, however many tickets the project
+// holds, and one for the workspace's config where a ticket on the way has a
+// parent.
+func TestWaitLoopStatements(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		a := w.project("")
+		b := w.project(a)
+		loose, target, k, x := w.ticket(w.impl, nil), w.ticket(w.impl, nil), w.ticket(w.impl, in(b, nil)), w.ticket(w.impl, nil)
+		for range 5 {
+			w.ticket(w.impl, in(b, nil))
+		}
+		w.added(w.impl, x, waitOn(a))
+		w.statements("a wait of a ticket alone", 2, func(c *core.Cmd, ref func(string) *ticket.Ref) (any, error) {
+			p, err := ticket.WaitLoop(c, ref(loose), ref(target).ID)
+			return p, noProblem(p, err)
+		})
+		// k, its effort, the project and the ticket that waits on it.
+		w.statements("a wait of a ticket two projects down", 9, func(c *core.Cmd, ref func(string) *ticket.Ref) (any, error) {
+			p, err := ticket.WaitLoop(c, ref(k), ref(target).ID)
+			return p, noProblem(p, err)
+		})
+		w.statements("a new parent for a ticket two projects down", 9, func(c *core.Cmd, ref func(string) *ticket.Ref) (any, error) {
+			vs, err := ticket.LoopWarnings(c, ref(k))
+			if len(vs) > 0 {
+				return vs, fmt.Errorf("warnings %+v", vs)
+			}
+			return vs, err
+		})
+	})
+}
+
+func noProblem(p *problem.Problem, err error) error {
+	if err == nil && p != nil {
+		return p
+	}
+	return err
+}

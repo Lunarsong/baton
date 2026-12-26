@@ -26,3 +26,9 @@ fail postgres ticket_without_step ./internal/link TestLinkWithoutStep
 # A ticket's wait on a project it is part of (BAT-278).
 fail sqlite wait_above ./internal/link TestNoWaitOnTheProjectAbove
 fail postgres wait_above ./internal/link TestNoWaitOnTheProjectAbove
+
+# Tickets that wait on each other for ever through a project (BAT-287).
+fail sqlite wait_loop_refused ./internal/link TestNoLoopThroughAProject
+fail postgres wait_loop_refused ./internal/link TestNoLoopThroughAProject
+fail sqlite wait_loop_warned ./internal/link TestLoopsMadeOtherwiseWarn
+fail postgres wait_loop_warned ./internal/link TestLoopsMadeOtherwiseWarn

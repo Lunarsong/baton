@@ -57,3 +57,6 @@ fail postgres dup_state_missing ./internal/apitest TestUpgradeFromDesignWorld
 # A merge moves no wait onto a ticket of the project it is on (BAT-278).
 fail sqlite wait_above ./internal/merge TestMergeDropsWaitAbove
 fail postgres wait_above ./internal/merge TestMergeDropsWaitAbove
+# A merge or an unmerge that has tickets wait on each other for ever (BAT-287).
+fail sqlite wait_loop_warned ./internal/merge TestMergeLoopsWarn
+fail postgres wait_loop_warned ./internal/merge TestMergeLoopsWarn
