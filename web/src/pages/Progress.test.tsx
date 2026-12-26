@@ -236,20 +236,24 @@ describe('a day grouped by project', () => {
     await press(button(group(host, 'PA-30'), 'Show 1 more'))
     await press(button(group(host, 'PA-40'), 'Show 2 tickets of Refunds'))
     await press(button(group(host, 'PA-50'), 'Show 2 technical tickets of Search'))
-    expect(asked.map((q) => [q.arc, q.part])).toEqual([['PA-30', 'rows'], ['PA-40', 'rows'], ['PA-50', 'technical']])
+    await press(button(group(host, 'none'), 'Show 1 technical ticket in no project'))
+    expect(asked.map((q) => [q.arc, q.part])).toEqual([['PA-30', 'rows'], ['PA-40', 'rows'], ['PA-50', 'technical'], ['none', 'technical']])
     expect(keys(group(host, 'PA-30'))).toEqual(['PA-5', 'PA-6', 'PA-7'])
     expect(keys(group(host, 'PA-40'))).toEqual(['PA-8', 'PA-9'])
     expect(group(host, 'PA-50').querySelectorAll('[data-testid="progress-titles"] a')).toHaveLength(2)
   })
 
-  it('opens the projects past those the day names from its two parts', async () => {
+  it('counts the projects past those the day names in words alone, and heads their rows from the rows', async () => {
     localStorage.setItem('baton.progress.byProject:PA', 'on')
     const whole = answer
-    answer = (q) => ({ ...whole(q), projects: named.filter((p) => p.key !== 'PA-50'), more_projects: { projects: 1, finished: 2, technical: 2 } })
+    answer = (q) => ({ ...whole(q), projects: named.filter((p) => p.key !== 'PA-30'), more_projects: { projects: 2, finished: 4, technical: 1 } })
     const host = await open()
-    await press(button(host, 'Show 1 more project · 2 finished'))
-    expect(group(host, 'PA-50').textContent).toContain('2 technical ticketsShow')
-    expect([...host.querySelectorAll('[data-testid="progress-project"]')].at(-1)?.getAttribute('data-project')).toBe('none')
+    const line = host.querySelector('[data-testid="progress-more-projects"]')!
+    expect(line.textContent).toBe('2 more projects · 4 finished')
+    expect(line.querySelector('button')).toBeNull()
+    expect([...host.querySelectorAll('[data-testid="progress-project"]')].map((g) => g.getAttribute('data-project'))).toEqual(['PA-20', 'PA-40', 'PA-50', 'PA-30', 'none'])
+    expect(group(host, 'PA-30').querySelector('h3')?.textContent).toBe('Project PA-30: in fullPA-30')
+    expect(keys(group(host, 'PA-30'))).toEqual(['PA-5', 'PA-6'])
   })
 
   it('has no switch on a board with no projects, whatever this browser remembers', async () => {

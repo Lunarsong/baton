@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dayBounds, dayGroups, daysShown, daysToReread, dayStart, doneStates, foldWords, otherGroups, passedWords, readOn, shortTitle, type Calendar, type DayRead, type ProgressPage, type ProgressRow } from './progress'
+import { dayBounds, dayGroups, daysShown, daysToReread, dayStart, doneStates, foldWords, passedWords, readOn, shortTitle, type Calendar, type DayRead, type ProgressPage, type ProgressRow } from './progress'
 
 const H = 3_600_000
 
@@ -114,6 +114,12 @@ describe('readOn', () => {
     expect(s.asked).toHaveLength(1)
   })
 
+  it('keeps one row of a ticket that two pages hold, as one reopened between them can be', async () => {
+    const pages = [answer({ rows: [row(1), row(2)], rows_more: 2, next_cursor: 'a' }), answer({ rows: [row(2), row(3)], rows_more: 0 })]
+    const r = await readOn(async (_, cursor) => pages[cursor ? 1 : 0]!, 4)
+    expect(r.rows!.map((x) => x.key)).toEqual(['PA-1', 'PA-2', 'PA-3'])
+  })
+
   it('says what is left when a later page fails; a first page that fails is the read’s failure', async () => {
     const r = await readOn(server(45, 33, 2).page, 45)
     expect(r.rows).toHaveLength(33)
@@ -136,20 +142,20 @@ describe('dayGroups', () => {
     ],
   })
   it('puts each row under its project, and says how many of a project’s are not in the answer', () => {
-    expect(dayGroups(day).map((g) => [g.key, g.rows.map((r) => r.key), g.hidden, g.technical])).toEqual([
+    const { named, unnamed, none } = dayGroups(day)
+    expect(unnamed).toEqual([])
+    expect([...named, none!].map((g) => [g.key, g.rows.map((r) => r.key), g.hidden, g.technical])).toEqual([
       ['PA-20', ['PA-1', 'PA-2'], 0, 1],
       ['PA-30', ['PA-3', 'PA-4'], 3, 0], // the rows stop inside it
       ['PA-40', [], 3, 2], // its rows come after the answer
       [undefined, [], 0, 1],
     ])
   })
-  it('leaves a row of a project the day does not name to the projects left out', () => {
-    const d = { projects: day.projects!.slice(0, 1), rows: [row(1, 'PA-20'), row(9, 'PA-50')] }
-    expect(dayGroups(d)[0]!.rows).toHaveLength(1)
-    expect(otherGroups(d.projects, d.rows, [row(10, 'PA-50'), row(11), row(12, 'PA-60')]).map((g) => [g.key, g.finished, g.technical, g.rows.length])).toEqual([
-      ['PA-50', 2, 1, 1],
-      ['PA-60', 1, 1, 0],
-    ])
+  it('heads a row of a project the day does not name from the row’s own arc, with no counts', () => {
+    const d = dayGroups({ projects: day.projects!.slice(0, 1), rows: [row(1, 'PA-20'), row(9, 'PA-50'), row(10, 'PA-50')] })
+    expect(d.named.map((g) => g.rows.length)).toEqual([1])
+    expect(d.unnamed).toEqual([{ key: 'PA-50', title: 'Project PA-50', technical: 0, hidden: 0, rows: [row(9, 'PA-50'), row(10, 'PA-50')] }])
+    expect(d.none).toBeUndefined()
   })
 })
 
@@ -163,6 +169,9 @@ describe('the words', () => {
       { finished: 39, technical: 37 },
     ]
     expect(foldWords({ technical: 43, projects })).toBe('43 technical tickets, approved by agents: 37 in no project, 3 in PA-20 Gift cards, 2 in PA-50 Search, 1 in others')
+    // The projects past those named count here only by their technical tickets.
+    expect(foldWords({ technical: 7, projects: projects.slice(0, 3) })).toBe('7 technical tickets, approved by agents: 3 in PA-20 Gift cards, 1 in PA-40 Refunds, 3 in others')
+    expect(foldWords({ technical: 4, projects: projects.slice(0, 3) })).toBe('4 technical tickets, approved by agents: 3 in PA-20 Gift cards, 1 in PA-40 Refunds')
     expect(foldWords({ technical: 1, projects: [{ finished: 1, technical: 1 }] })).toBe('1 technical ticket, approved by agents')
   })
   it('names a project up to its first stop', () => {

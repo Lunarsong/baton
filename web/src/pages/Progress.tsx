@@ -18,7 +18,7 @@ import { altFromName, pictureOf } from '../lib/attachments'
 import { cx } from '../lib/cx'
 import { plural } from '../lib/format'
 import { useNow, useStored } from '../lib/hooks'
-import { DAY_ROWS, dayGroups, dayName, daysShown, daysToReread, dayStart, doneStates, foldWords, otherGroups, passedWords, shortTitle, technicalWords, TITLES, type DayGroup, type DayRead, type ProgressPage as DayPage, type ProgressRow } from '../lib/progress'
+import { DAY_ROWS, dayGroups, dayName, daysShown, daysToReread, dayStart, doneStates, foldWords, passedWords, shortTitle, technicalWords, TITLES, type DayGroup, type DayRead, type ProgressPage as DayPage, type ProgressRow } from '../lib/progress'
 import { Button } from '../ui/Button'
 import { Checkbox } from '../ui/Check'
 import { EmptyState } from '../ui/EmptyState'
@@ -189,15 +189,27 @@ function Day({ ws, day, arc, grouped, onRead }: { ws: string; day: number; arc?:
   )
 }
 
-/** A day project by project: those the read names, then the projects past them in one line, then the tickets in no project. */
+/**
+ * A day project by project: those the read names; then how many more there
+ * are and what they finished, with those of them that have rows in the
+ * read; then the tickets in no project.
+ */
 function Projects({ ws, day, d }: { ws: string; day: number; d: DayPage }) {
-  const groups = dayGroups(d)
+  const { named, unnamed, none } = dayGroups(d)
+  const more = d.more_projects
   const draw = (g: DayGroup) => <Group key={g.key ?? 'none'} ws={ws} day={day} g={g} />
   return (
     <>
-      {groups.filter((g) => g.key).map(draw)}
-      {d.more_projects && <OtherProjects ws={ws} day={day} d={d} more={d.more_projects} />}
-      {groups.filter((g) => !g.key).map(draw)}
+      {named.map(draw)}
+      {more && (
+        <li className={s.line} data-testid="progress-more-projects">
+          <span>
+            {plural(more.projects, 'more project')} · {more.finished} finished
+          </span>
+        </li>
+      )}
+      {unnamed.map(draw)}
+      {none && draw(none)}
     </>
   )
 }
@@ -235,8 +247,8 @@ function Group({ ws, day, g }: { ws: string; day: number; g: DayGroup }) {
             <span>In no project</span>
           )}
         </h3>
-        <span className={s.count}>{technicalOnly ? technicalWords(g.technical) : `${g.finished} finished`}</span>
-        {technicalOnly ? show(technicalWords(g.technical)) : folded && show(plural(g.finished, 'ticket'))}
+        {g.finished !== undefined && <span className={s.count}>{technicalOnly ? technicalWords(g.technical) : `${g.finished} finished`}</span>}
+        {technicalOnly ? show(technicalWords(g.technical)) : folded && show(plural(g.finished ?? 0, 'ticket'))}
       </div>
       {technicalOnly
         ? open && <Titles ws={ws} day={day} arc={arc} label={`${technicalWords(g.technical)} ${what}`} />
@@ -260,24 +272,6 @@ function Group({ ws, day, g }: { ws: string; day: number; g: DayGroup }) {
             </ul>
           )}
     </li>
-  )
-}
-
-/** "2 more projects · 5 finished": the projects a day's read leaves out, grouped from its parts read whole once Show asks. */
-function OtherProjects({ ws, day, d, more }: { ws: string; day: number; d: DayPage; more: NonNullable<DayPage['more_projects']> }) {
-  const [open, setOpen] = useState(false)
-  const rows = useDayPart(ws, day, { order: 'project' }, open && d.total > d.technical ? d.total - d.technical : null)
-  const technical = useDayPart(ws, day, { order: 'project', part: 'technical' }, open && d.technical > 0 ? d.technical : null)
-  const waits = open && ((d.total > d.technical && !rows.data) || (d.technical > 0 && !technical.data))
-  const words = `${more.projects} more ${more.projects === 1 ? 'project' : 'projects'} · ${more.finished} finished`
-  return (
-    <>
-      <li className={s.line} data-testid="progress-other-projects">
-        <span>{words}</span>
-        <Show open={open} what={words} onClick={() => setOpen(!open)} />
-      </li>
-      {waits ? <Waiting read={rows.error ? rows : technical} /> : open && otherGroups(d.projects ?? [], rows.data?.rows ?? [], technical.data?.rows ?? []).map((g) => <Group key={g.key} ws={ws} day={day} g={g} />)}
-    </>
   )
 }
 
@@ -386,8 +380,8 @@ function askFor(want: number | null, set: (n: number) => void, read: Read): (n: 
 /** The first read of what Show opened: on its way, or refused with Try again. */
 function Waiting({ read }: { read: Read }) {
   return (
-    <li className={s.more} role="status">
-      {read.error ? <Failed read={read} /> : 'Reading…'}
+    <li className={s.more}>
+      <span role="status">{read.error ? <Failed read={read} /> : 'Reading…'}</span>
     </li>
   )
 }

@@ -58,7 +58,7 @@ R216 puts the admin places under one menu, so the bar has room for the daily one
 | "impl-2 · approved by lead" | "approved by lead", or "approved by agents" | Who built it is on the ticket |
 | "3 technical tickets closed on review: PA-44, PA-45, PA-46" | Their count by project, most first, three named; Show opens titles, ten at first | A list of keys tells a person nothing |
 
-- **Grouped**, a day stays one card. Each project has a slim tinted header with a folder mark, its name (a link to its page), its key and what it finished; In no project is last, in plain grey with a dashed mark, a look held by one rule of the stylesheet. A project with only technical tickets is its header, their number and Show. A day names four projects; "n more projects" opens the rest.
+- **Grouped**, a day stays one card. Each project has a slim tinted header with a folder mark, its name (a link to its page), its key and what it finished; In no project is last, in plain grey with a dashed mark, a look held by one rule of the stylesheet. A project with only technical tickets is its header, their number and Show. A day names four projects, then "n more projects" with what they finished, in words: a row of one of those has its project's name over it, without counts.
 - **A day is one read** of six rows. When they stop inside a project, Show more stands there; a later project with rows has its header and Show. Each reads that project alone, and reads on past an answer that stops at its size.
 - **The first load** goes back until three days or twelve rows show; Earlier goes on. A ticket finished with the page open reads its day again, and so does one reopened: when only its day's count held it, every day on screen is read again.
 

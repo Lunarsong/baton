@@ -33,7 +33,7 @@ async function picture(page: Page, name: string) {
 
 type Baton = Parameters<typeof writeDb>[0]
 
-/** Has tickets done at noon, daysAgo days before the browser's today. No move finishes them, so agents did, unless a person's approve move is there. */
+/** Has tickets done at noon, daysAgo days before the browser's today. A ticket with no move of its own reads as finished by agents; one a person approved keeps that. */
 async function finish(baton: Baton, page: Page, tickets: string[], daysAgo: number) {
   const at = await page.evaluate((n) => new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate() - n, 12).getTime(), daysAgo)
   await writeDb(baton, `UPDATE ticket SET state = 'done', state_entered_at = ${at} WHERE workspace_id = (SELECT id FROM workspace WHERE key = 'PA') AND number IN (${tickets.map((t) => t.split('-')[1]).join(', ')})`)
@@ -54,7 +54,7 @@ async function world(baton: Baton, lead: WebClient, page: Page) {
   for (let i = 1; i <= 12; i++) technical.push(await child(lead, receipts, `Receipt line ${i} reads from one place`))
   technical.push(await newTicket(lead, 'Run the export tests twice as fast', { goal: 'The export tests take half as long.' }))
   const approved = await newTicket(lead, 'The search field keeps its words', { goal: 'Going back to the search shows the **same words**.' })
-  for (const [to, extra] of [...TO_APPROVAL, ['approved', {}]] as [string, Record<string, unknown>][]) want(await move(lead, approved, to, extra), 200, `${approved} to ${to}`)
+  for (const [to, extra] of [...TO_APPROVAL, ['approved', {}], ['done', { fields: { merged_revision: 'a1b2c3d4' } }]] as [string, Record<string, unknown>][]) want(await move(lead, approved, to, extra), 200, `${approved} to ${to}`)
   const quiet = await newTicket(lead, 'Name the build in the log', { goal: 'The log names the build.' })
   await page.goto('/')
   await finish(baton, page, [...shown, ...technical, approved], 2)

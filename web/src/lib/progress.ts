@@ -114,19 +114,22 @@ export function doneStates(...workflows: ({ states?: readonly { name: string; ca
  * A day's part up to want rows: an answer stops at 8 KB as well as at its
  * limit, so it reads on from next_cursor until they are there. Its
  * rows_more is what is left after the last page read: a page that fails
- * after the first leaves those read, and the rest are asked for again.
+ * after the first leaves those read, and the rest are asked for again. A
+ * ticket reopened between two pages can come twice: its first row stays.
  */
 export async function readOn(page: (limit: number, cursor?: string) => Promise<ProgressPage>, want: number): Promise<ProgressPage> {
   const left = leavingSignal() // each page after the first is the same reader's
   const first = await page(Math.min(want, LIMIT))
   const rows = [...(first.rows ?? [])]
+  const held = new Set(rows.map((r) => r.key))
   let last = first
   while (last.next_cursor && rows.length < want) {
     const at = last.next_cursor
     try {
       const next = await readFor(left, () => page(Math.min(want - rows.length, LIMIT), at))
       if (!next.rows?.length) break
-      rows.push(...next.rows)
+      rows.push(...next.rows.filter((r) => !held.has(r.key)))
+      for (const r of rows) held.add(r.key)
       last = next
     } catch (e) {
       if (left?.aborted) throw e
@@ -136,39 +139,38 @@ export async function readOn(page: (limit: number, cursor?: string) => Promise<P
   return { ...first, rows, rows_more: last.rows_more, next_cursor: last.next_cursor }
 }
 
-/** One project of a grouped day, or the tickets in none (no key): its rows in the answer, and how many of its rows are not in it. */
+/**
+ * One project of a grouped day, or the tickets in none (no key): its rows
+ * in the answer, and how many of its rows are not in it. A project the day
+ * does not name has its heading from its rows, and no counts.
+ */
 export interface DayGroup {
   key?: string
   title?: string
-  finished: number
+  finished?: number
   technical: number
   rows: ProgressRow[]
   hidden: number
 }
 
-/** A day read project by project, in the read's order. Rows of a project past those it names are more_projects', never dropped into another's. */
-export function dayGroups(d: Pick<ProgressPage, 'projects' | 'rows'>): DayGroup[] {
-  return (d.projects ?? []).map((p) => {
-    const rows = (d.rows ?? []).filter((r) => r.arc?.key === p.key)
-    return { ...p, rows, hidden: Math.max(0, p.finished - p.technical - rows.length) }
+/**
+ * A day read project by project, in the read's order: the projects it
+ * names, those past them that only its rows name, and no project.
+ */
+export function dayGroups(d: Pick<ProgressPage, 'projects' | 'rows'>): { named: DayGroup[]; unnamed: DayGroup[]; none?: DayGroup } {
+  const rows = d.rows ?? []
+  const counted = (d.projects ?? []).map((p): DayGroup => {
+    const own = rows.filter((r) => r.arc?.key === p.key)
+    return { ...p, rows: own, hidden: Math.max(0, p.finished - p.technical - own.length) }
   })
-}
-
-/** The projects past those a day names, from both its parts read whole. */
-export function otherGroups(named: readonly { key?: string }[], rows: readonly ProgressRow[], technical: readonly ProgressRow[]): DayGroup[] {
-  const known = new Set(named.map((p) => p.key))
-  const out = new Map<string, DayGroup>()
-  const add = (r: ProgressRow, tech: boolean) => {
-    if (!r.arc || known.has(r.arc.key)) return
-    const g = out.get(r.arc.key) ?? { key: r.arc.key, title: r.arc.title, finished: 0, technical: 0, rows: [], hidden: 0 }
-    g.finished++
-    if (tech) g.technical++
-    else g.rows.push(r)
-    out.set(r.arc.key, g)
+  const unnamed = new Map<string, DayGroup>()
+  for (const r of rows) {
+    if (!r.arc || counted.some((g) => g.key === r.arc!.key)) continue
+    const g = unnamed.get(r.arc.key) ?? { key: r.arc.key, title: r.arc.title, technical: 0, rows: [], hidden: 0 }
+    g.rows.push(r)
+    unnamed.set(r.arc.key, g)
   }
-  rows.forEach((r) => add(r, false))
-  technical.forEach((r) => add(r, true))
-  return [...out.values()]
+  return { named: counted.filter((g) => g.key), unnamed: [...unnamed.values()], none: counted.find((g) => !g.key) }
 }
 
 /** A project's name on one line with others: its title up to the first stop, at most 48 characters. */
