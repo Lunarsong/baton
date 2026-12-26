@@ -10,7 +10,7 @@ import { addLink, addWait, goalTicket, moveTo } from './support/needs'
 
 /** A dropped project whose one ticket waits on it, an agent's proposal to restore it, and the words its restore warns with. */
 async function restoreProposed(lead: WebClient, coord: AgentSession, title: string, ticket: string) {
-  const arc = want(await lead.call('POST', '/v1/workspaces/PA/tickets', { type: 'arc', title, priority: 'normal', idempotency_key: `e2e:315:${title}` }), 201, 'ticket.create').ticket.key as string
+  const arc = want(await lead.call('POST', '/v1/workspaces/PA/tickets', { type: 'arc', title, priority: 'normal', idempotency_key: `e2e:315:${title.replaceAll(' ', '-')}` }), 201, 'ticket.create').ticket.key as string
   const t = await goalTicket(lead, ticket)
   await addWait(lead, t, { kind: 'ticket', target: arc })
   await moveTo(lead, arc, 'dropped', { reason: 'Not now.' })
