@@ -469,6 +469,9 @@ func lastApproval(ctx context.Context, q store.Queryer, ws int64, ticketID strin
 // project asks anew: entering its Checking ends its plan's approval.
 type approvalJudge struct {
 	wc *workflow.Config
+	// result reads for an approval of the result (ofTheResult): one that
+	// leads into work is a move as any other.
+	result bool
 	// back is the earliest open state a move read so far led to, by its
 	// place in the workflow's order counted from 1; 0 before there is one.
 	back int
@@ -477,7 +480,7 @@ type approvalJudge struct {
 // read judges the next older move: approves says the ticket stands on it,
 // ends that it stands on none. Neither: read on.
 func (j *approvalJudge) read(from, to string) (approves, ends bool) {
-	if e, ok := approvingMove(j.wc, from); ok {
+	if e, ok := approvingMove(j.wc, from); ok && (!j.result || e.To != to || ofTheResult(j.wc, to)) {
 		approves = e.To == to && !j.wentBack(from)
 		return approves, !approves
 	}

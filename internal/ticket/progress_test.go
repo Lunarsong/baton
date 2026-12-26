@@ -271,10 +271,14 @@ func TestProgressSaysWhatHappened(t *testing.T) {
 			withInstalling(cfg)
 			edge(t, cfg, "in-review", "done")["guards"] = map[string]any{"review_by_other": true}
 			flow := cfg["workflow"].(map[string]any)
-			flow["states"] = slices.Insert(flow["states"].([]any), 2, any(map[string]any{"name": "needs-answer", "label": "Needs an answer", "category": "review", "awaits_human": true}))
+			states := slices.Insert(flow["states"].([]any), 2, any(map[string]any{"name": "needs-answer", "label": "Needs an answer", "category": "review", "awaits_human": true}))
+			at := slices.IndexFunc(states, func(s any) bool { return s.(map[string]any)["name"] == "installing" })
+			flow["states"] = slices.Insert(states, at, any(map[string]any{"name": "sign-off", "label": "Sign-off", "category": "review", "awaits_human": true}))
 			flow["transitions"] = append(flow["transitions"].([]any),
 				map[string]any{"from": []any{"ready"}, "to": "needs-answer"},
 				map[string]any{"from": []any{"needs-answer"}, "to": "in-progress", "label": "answer", "guards": map[string]any{"human_only": true}},
+				map[string]any{"from": []any{"approved"}, "to": "sign-off"},
+				map[string]any{"from": []any{"sign-off"}, "to": "installing", "label": "approve", "guards": map[string]any{"human_only": true}},
 				map[string]any{"from": []any{"in-progress"}, "to": "done"})
 		})
 		rev := w.Agent("rev-2", "box-r", "implementer")
@@ -318,6 +322,19 @@ func TestProgressSaysWhatHappened(t *testing.T) {
 		}
 		w.move(w.impl, onward, "done", enter("done"))
 		want[onward] = said{"person", true}
+		// Approved, then let into work by a second approval, which is none of
+		// the result: the first still is.
+		for _, back := range []bool{false, true} {
+			key = file("approved")
+			w.move(w.impl, key, "sign-off", nil)
+			w.move(w.lead, key, "installing", nil)
+			if back {
+				w.move(w.impl, key, "in-review", nil)
+				w.move(w.impl, key, "in-progress", nil)
+			}
+			w.move(w.impl, key, "done", enter("done"))
+			want[key] = said{map[bool]string{false: "person", true: "agents"}[back], !back}
+		}
 		key = file("awaiting-approval")
 		w.move(w.impl, key, "approved", nil)
 		w.move(w.impl, key, "done", enter("done"))

@@ -265,9 +265,9 @@ func finishedIn(ctx context.Context, q store.Queryer, sp *space, tree *ArcTree, 
 }
 
 // readApprovers says of each ticket of the day who decided it: whoever made
-// the approve move it stands on (approvalJudge), when that is one of the
-// result, or with none whoever finished it, whose move approves where it
-// names the review it passed on. A ticket no move finished has nobody. An
+// the approve move of the result it stands on (approvalJudge) or, with none,
+// whoever finished it, whose move approves where it names the review it
+// passed on. A ticket no move finished has nobody. An
 // approve move is made by a person or an agent, and its name says neither.
 func readApprovers(ctx context.Context, q store.Queryer, sp *space, byID map[string]*finishedTicket, day string, args []any) error {
 	judged := map[string]bool{}
@@ -290,12 +290,11 @@ func readApprovers(ctx context.Context, q store.Queryer, sp *space, byID map[str
 			}
 			j := judges[id]
 			if j == nil {
-				j = &approvalJudge{wc: sp.forType(f.typ)}
+				j = &approvalJudge{wc: sp.forType(f.typ), result: true}
 				judges[id] = j
 			}
 			approves, ends := j.read(p.From, p.To)
 			judged[id] = approves || ends
-			approves = approves && ofTheResult(j.wc, p.To)
 			if approves || seq == f.seq {
 				f.moved, f.approved = true, approves || p.Review != ""
 				f.byPerson = kind == core.KindHuman || approves && guardProgressPerson.Off()
