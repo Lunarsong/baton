@@ -1,5 +1,7 @@
 package api
 
+import "baton/internal/problem"
+
 // The find step's types (find-step plan, sections 2 to 6): a ticket's
 // signals, ticket.similar's query and rows, similar.dismiss, similar.stats,
 // ticket.mark_duplicate, and the related_open rows hand-offs, links and
@@ -167,6 +169,8 @@ type TicketMarkDuplicateOut struct {
 	Items     int       `json:"items,omitempty" doc:"Open items moved"`
 	Children  int       `json:"children,omitempty" doc:"Children re-parented"`
 	EventSeq  int64     `json:"event_seq"`
+	// Warnings never refuse: the merge is made (BAT-287).
+	Warnings []problem.Violation `json:"warnings,omitempty" doc:"What was kept but is worth a look: wait_loop, as ticket.transition's, when a wait the merge moved closes the loop"`
 }
 
 // related_open

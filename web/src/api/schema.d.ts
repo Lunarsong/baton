@@ -1593,7 +1593,7 @@ export interface paths {
         /** List a ticket's links from both ends, with its parent and children, live ones by default, paged */
         get: operations["link.list"];
         put?: never;
-        /** Link a ticket to another of its workspace or to a web address; blocks and blocked-by add a ticket wait instead, child-of and parent-of set a parent, and a link or parent closing a cycle, or having a ticket wait on a project it is part of, is refused */
+        /** Link a ticket to another of its workspace or to a web address; blocks and blocked-by add a ticket wait instead, child-of and parent-of set a parent, and a link or parent closing a cycle, or having a ticket wait on a project it is part of, is refused, as is a blocks or blocked-by that would have it do so through other tickets' waits */
         post: operations["link.add"];
         delete?: never;
         options?: never;
@@ -1748,7 +1748,7 @@ export interface paths {
         /** List a ticket's waits, oldest first, open ones by default, each saying who owes it, paged */
         get: operations["wait.list"];
         put?: never;
-        /** Add a wait to a ticket: on a ticket, an addressed question, an actor, a role or an external event, naming who owes it; an identical open wait is returned, a wait on a closed ticket is made satisfied, and a ticket's wait on a project it is part of is refused */
+        /** Add a wait to a ticket: on a ticket, an addressed question, an actor, a role or an external event, naming who owes it; an identical open wait is returned, a wait on a closed ticket is made satisfied, and a ticket's wait on a project it is part of, itself or through other tickets' waits, is refused */
         post: operations["wait.add"];
         delete?: never;
         options?: never;
@@ -3477,6 +3477,8 @@ export interface components {
             refused?: components["schemas"]["ArcMoveRefused"][] | null;
             /** @description The moves the approver left out */
             skipped?: string[] | null;
+            /** @description What was kept but is worth a look: wait_loop, as ticket.transition's, on moves[i].waits, when a project's move out of a closed state has tickets wait on each other for ever */
+            warnings?: components["schemas"]["Violation"][] | null;
         };
         Assign: {
             /**
@@ -9174,7 +9176,7 @@ export interface components {
             /** @description The summary's version, when the hand-off edited it */
             summary?: components["schemas"]["SummaryRef"];
             ticket: components["schemas"]["TicketRef"];
-            /** @description What was kept but is worth a look: unknown_mention, on body or under each summary field the summary edit changes (as summary.notes), names the @handles that name no member of the workspace, which stay text; result_picture_missing, as ticket.transition's, when its transition takes the ticket into review with no picture of the look that was chosen; item_has_tickets on settle[i].to, as item.settle's on items[i].to, names the tickets still made from a step the settle list drops or settles */
+            /** @description What was kept but is worth a look: unknown_mention, on body or under each summary field the summary edit changes (as summary.notes), names the @handles that name no member of the workspace, which stay text; result_picture_missing, as ticket.transition's, when its transition takes the ticket into review with no picture of the look that was chosen; wait_loop, as ticket.transition's, when its transition reopens the ticket; item_has_tickets on settle[i].to, as item.settle's on items[i].to, names the tickets still made from a step the settle list drops or settles */
             warnings?: components["schemas"]["Violation"][] | null;
         };
         HostMark: {
@@ -9700,7 +9702,7 @@ export interface components {
             related_open?: components["schemas"]["RelatedOpen"];
             /** @description For blocks and blocked-by: the ticket wait added */
             wait?: components["schemas"]["WaitAck"];
-            /** @description What was kept but is worth a look: ticket_without_step on fields.from_item, as ticket.create's, when an agent's child-of or parent-of leaves the child under an arc whose plan has open steps, on none of them (one closed without being done is not warned); its ticket.update names the child and its new version, or, where the child's claim refuses the agent that call, says who can make it */
+            /** @description What was kept but is worth a look: ticket_without_step on fields.from_item, as ticket.create's, when an agent's child-of or parent-of leaves the child under an arc whose plan has open steps, on none of them (one closed without being done is not warned); its ticket.update names the child and its new version, or, where the child's claim refuses the agent that call, says who can make it; wait_loop, as ticket.transition's, when a child-of or parent-of closes the loop through another ticket (a parent the child, or a ticket in it, waits on is refused) */
             warnings?: components["schemas"]["Violation"][] | null;
         };
         LinkBrief: {
@@ -13764,6 +13766,8 @@ export interface components {
              * @description Waits retargeted, moved or dropped
              */
             waits?: number;
+            /** @description What was kept but is worth a look: wait_loop, as ticket.transition's, when a wait the merge moved closes the loop */
+            warnings?: components["schemas"]["Violation"][] | null;
         };
         TicketPicturesOut: {
             /**
@@ -14024,7 +14028,7 @@ export interface components {
             ticket: components["schemas"]["TicketRef"];
             /** @description The waits it opened, closed or reopened */
             waits?: components["schemas"]["Effects"];
-            /** @description What was kept but is worth a look: unknown_mention, under each summary field the move's summary edit changes (as summary.goal) whose @handles name no member of the workspace, which stay text; result_picture_missing, to an agent whose move takes a ticket into review when a look was chosen on it (an answered decision whose options show pictures attached to the ticket) and every image it holds is one that decision or an earlier one cites: attach a picture of the result; on an arc's move into plan review (a state the arcs' approvers approve into an active one): plan_long, past 8 live steps; steps_alike, when 3 or more open steps' Done whens start with the same 4 or more words, quoting them; steps_without_tickets, naming the open steps no ticket is made from by place, five and a count, with how to make one (baton step ticket, or ticket.create with the arc as parent and fields.from_item the step); focus_full, on an arc's reopen when the focus names its most arcs (50): the arc is not placed, and the focus's history says so */
+            /** @description What was kept but is worth a look: unknown_mention, under each summary field the move's summary edit changes (as summary.goal) whose @handles name no member of the workspace, which stay text; result_picture_missing, to an agent whose move takes a ticket into review when a look was chosen on it (an answered decision whose options show pictures attached to the ticket) and every image it holds is one that decision or an earlier one cites: attach a picture of the result; on an arc's move into plan review (a state the arcs' approvers approve into an active one): plan_long, past 8 live steps; steps_alike, when 3 or more open steps' Done whens start with the same 4 or more words, quoting them; steps_without_tickets, naming the open steps no ticket is made from by place, five and a count, with how to make one (baton step ticket, or ticket.create with the arc as parent and fields.from_item the step); focus_full, on an arc's reopen when the focus names its most arcs (50): the arc is not placed, and the focus's history says so; wait_loop, on waits, when a reopen or an unmerge has tickets wait on each other for ever through a project, which is finished only when the tickets in it are: each of the loop's steps, the one wait whose end breaks it and the wait.withdraw or wait.cancel by which the caller ends it, or who can when the caller may not, for up to 3 loops, then the waits that close the others, 5 and a count */
             warnings?: components["schemas"]["Violation"][] | null;
         };
         TicketUpdateBody: {

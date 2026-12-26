@@ -27,6 +27,7 @@ import { actorShort, ago } from '../../lib/format'
 import { preparedOf, preparedState } from '../../lib/prepared'
 import { conflictText } from '../../lib/problem'
 import type { ShownRow } from '../../lib/similar'
+import { noteWaitLoops } from '../../lib/waitLoops'
 import { stateLabel } from '../../lib/workflow'
 import { useIdemKey, useSubmit } from '../../lib/useSubmit'
 import { Button, ButtonLink } from '../../ui/Button'
@@ -168,6 +169,7 @@ export function MergeDialog({ ticket, version, ws, rows = [], of: preset, admin,
       )
       idem.settle()
       toast(`${ticket} is merged into ${out.of}.`, 'success')
+      noteWaitLoops(toast, out)
       invalidate(needsKeys.all)
       onDone()
     } catch (e) {
@@ -329,10 +331,11 @@ export function UnmergeDialog({ ticket, of, to, toLabel, version, onDone, onClos
       act="Unmerge"
       testid="unmerge-dialog"
       onSend={async (reason, idempotencyKey) => {
-        await call(() =>
+        const out = await call(() =>
           api.POST('/v1/tickets/{key}/transition', { params: { path: { key: ticket } }, body: { to, reason, expected_version: version, idempotency_key: idempotencyKey } }),
         )
         toast(`${ticket} is unmerged from ${of}.`, 'success')
+        noteWaitLoops(toast, out)
         invalidate(needsKeys.all)
         onDone()
       }}

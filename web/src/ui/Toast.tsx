@@ -11,7 +11,7 @@ interface ToastItem {
   id: number
   tone: ToastTone
   text: ReactNode
-  /** While true it stays, past its time and past newer ones: it holds the only way back to what was not sent. */
+  /** While true it stays, past its time and past newer ones: it holds the only way back to what was not sent, or words shown nowhere else. */
   stays?: () => boolean
 }
 
