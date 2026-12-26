@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import builtMoves from '../../../internal/ticket/testdata/built_moves.json'
 import { approveFootLine, arcActions, arcPickTargets, builtMove, builtWords, dropMove, dropTarget, firstPlace, focusFullNotice, noteFocusFull, placeChoice, placeLine, shapeMove, moveOnLine, type BuiltRead } from './arcActions'
 
 describe('focusFullNotice and noteFocusFull (a reopen into a full focus)', () => {
@@ -109,6 +110,10 @@ describe('builtMove (a project whose every ticket is closed, BAT-283; ui_arc_bui
     expect(builtMove(edges({ to: 'done' }, { to: 'checking', guards: { human_only: true } }), 'building', read)).toMatchObject({ to: 'checking', edit: true })
     expect(builtMove(edges({ to: 'done', guards: { allowed_roles: ['release'] } }, { to: 'shaping' }), 'building', read)).toEqual({ to: 'done', label: 'Done', done: true, edit: false, roles: ['release'] })
     expect(builtMove(edges({ to: 'shaping' }), 'building', read)).toBeUndefined()
+  })
+
+  it('makes the move the Dashboard’s line names, for each case the server’s own test reads', () => {
+    for (const c of builtMoves.cases) expect(builtMove(c.workflow as unknown as typeof wf, c.state, read)?.to ?? '', c.name).toBe(c.to)
   })
 
   it('says what the move does, whose claim it ends, and who makes it for one who may not', () => {

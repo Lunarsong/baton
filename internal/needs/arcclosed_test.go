@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -64,6 +65,16 @@ func TestTicketsClosedLine(t *testing.T) {
 					t.Fatalf("%s: %s's Check has %q for %s, want %q", when, c.who, got, arc, c.want)
 				}
 			}
+			// The project's page has its button by these two reads (builtMove in web/src/lib/arcActions.ts).
+			var got api.TicketGetOut
+			w.lead.Call("ticket.get", apitest.P{"key": arc}, nil).WantStatus(t, http.StatusOK).JSON(t, &got)
+			var items api.ItemListOut
+			w.lead.Call("item.list", apitest.P{"key": arc}, nil).WantStatus(t, http.StatusOK).JSON(t, &items)
+			n := got.Rollup.States
+			page := len(n) > 0 && n["done"]+n["closed"] == childCount(n) && !slices.ContainsFunc(items.Items, func(i api.ItemRow) bool { return i.State == "open" && i.MadeCount == 0 })
+			if page != strings.HasPrefix(lead, closedSource) {
+				t.Fatalf("%s: the page's button is there: %v; lead's line is %q (rollup %v)", when, page, lead, n)
+			}
 		}
 		closeTicket(t, w, one)
 		closeTicket(t, w, two)
@@ -110,6 +121,15 @@ func TestTicketsClosedLine(t *testing.T) {
 			t.Fatalf("in Checking: impl-1's Check has %q", got)
 		}
 	})
+}
+
+// childCount is how many tickets a rollup's states count.
+func childCount(states map[string]int) int {
+	n := 0
+	for _, x := range states {
+		n += x
+	}
+	return n
 }
 
 // childOf makes a ticket on no step under arc, as lead.
