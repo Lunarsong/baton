@@ -425,10 +425,10 @@ type approvalRec struct {
 }
 
 // lastApproval is the ticket's last approve move, out of an approving
-// state along its approve edge, or nil when there is none or a later move
-// undid it: a reject out of the approving state, a move out of where the
-// approve edge leads to a state neither done nor closed (a send back), or
-// a reopen out of done or closed.
+// state along the move that approves (approvingMove), or nil when there is
+// none or a later move undid it: a reject out of the approving state, a
+// move out of where the approving move leads to a state neither done nor
+// closed (a send back), or a reopen out of done or closed.
 func lastApproval(ctx context.Context, q store.Queryer, ws int64, ticketID string, wc *workflow.Config) (*approvalRec, error) {
 	rows, err := q.QueryContext(ctx, `SELECT seq, at, actor_kind, payload FROM event WHERE workspace_id = ? AND object_id = ? AND type || '' = ?
 		ORDER BY seq DESC`, ws, ticketID, EventTransitioned)
@@ -469,22 +469,32 @@ func judgeApproval(wc *workflow.Config, from, to string) (approves, ends bool) {
 	fs, _ := wc.StateByName(from)
 	ts, _ := wc.StateByName(to)
 	if fs.OpensApproval() {
-		e, ok := workflow.ApproveEdge(wc.Workflow, fs.Name)
+		e, ok := approvingMove(wc, fs.Name)
 		approves = ok && e.To == to
 		return approves, !approves
 	}
 	return false, !finished(ts) && (finished(fs) || approveTarget(wc, fs.Name))
 }
 
+// approvingMove is the move out of a state that waits for an approval which
+// approves: the one labelled approve or, where a workspace calls it
+// otherwise, the one the Approve button makes (ForwardApproval).
+func approvingMove(wc *workflow.Config, state string) (workflow.Transition, bool) {
+	if e, ok := workflow.ApproveEdge(wc.Workflow, state); ok {
+		return e, true
+	}
+	return wc.ForwardApproval(state)
+}
+
 func finished(s workflow.State) bool {
 	return s.Category == workflow.CategoryDone || s.Category == workflow.CategoryClosed
 }
 
-// approveTarget says state is where an approving state's approve edge
+// approveTarget says state is where an approving state's approving move
 // leads.
 func approveTarget(wc *workflow.Config, state string) bool {
 	for _, s := range wc.Workflow.States {
-		if e, ok := workflow.ApproveEdge(wc.Workflow, s.Name); ok && s.OpensApproval() && e.To == state {
+		if e, ok := approvingMove(wc, s.Name); ok && s.OpensApproval() && e.To == state {
 			return true
 		}
 	}

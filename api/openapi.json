@@ -25432,7 +25432,7 @@
         "properties": {
           "approval": {
             "$ref": "#/components/schemas/TicketApproval",
-            "description": "The approval the ticket stands on: its last move out of an approving state along the move labelled approve, left out before one and once a reject, a send back or a reopen undid it"
+            "description": "The approval the ticket stands on: its last move out of an approving state along the move that approves (the one labelled approve, or else the one the web's Approve makes), left out before one and once a reject, a send back or a reopen undid it"
           },
           "arc": {
             "$ref": "#/components/schemas/SnapshotArc",

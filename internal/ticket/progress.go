@@ -362,10 +362,12 @@ func progressPage(ctx context.Context, q store.Queryer, sp *space, in *api.Progr
 		}
 	}
 	// place is where a ticket stands in the part, compared number by number.
+	// One project's rows leave out its rank, which a ticket reopened between
+	// two pages changes.
 	technical := in.Part == api.ProgressTechnical
 	place := func(f *finishedTicket) []int64 {
 		var at []int64
-		if technical || in.Order == api.ProgressByProject {
+		if in.Arc == "" && (technical || in.Order == api.ProgressByProject) {
 			at = groups[f.arc].rank(in.Order)
 		}
 		plain := int64(0)
@@ -512,11 +514,12 @@ func eachRow(ctx context.Context, q store.Queryer, query string, args []any, sca
 
 // firstSentence is the first sentence of a text's first paragraph, on one
 // line. A sentence ends at a full stop, question or exclamation mark with a
-// space after it, and not before a small letter, as in "e.g. a cart".
+// space after it, and not before a small letter, as in "e.g. a cart", nor
+// after a list's number at its start.
 func firstSentence(text string) string {
 	first, _, _ := strings.Cut(strings.TrimSpace(text), "\n\n")
 	s := strings.Join(strings.Fields(first), " ")
-	for i := 0; i+2 < len(s); i++ {
+	for i := len(s) - len(strings.TrimLeft(s, "0123456789")) + 1; i+2 < len(s); i++ {
 		if strings.IndexByte(".!?", s[i]) < 0 || s[i+1] != ' ' {
 			continue
 		}

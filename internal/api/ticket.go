@@ -122,7 +122,7 @@ type TicketGetOut struct {
 	// in this workspace, as the reader sees them now (R367).
 	AssigneeResponsible map[string][]string `json:"assignee_responsible,omitempty" doc:"By agent assignee, the responsible humans its live connections to this workspace name, sorted; an assignee with none is left out. With view=current cut with the assignees" example:"{\"impl-1\":[\"lead\"]}"`
 	// Approval is the approve move the ticket stands on (BAT-249).
-	Approval *TicketApproval `json:"approval,omitempty" doc:"The approval the ticket stands on: its last move out of an approving state along the move labelled approve, left out before one and once a reject, a send back or a reopen undid it"`
+	Approval *TicketApproval `json:"approval,omitempty" doc:"The approval the ticket stands on: its last move out of an approving state along the move that approves (the one labelled approve, or else the one the web's Approve makes), left out before one and once a reject, a send back or a reopen undid it"`
 }
 
 // How a ticket was approved.

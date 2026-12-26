@@ -13651,7 +13651,7 @@ export interface components {
             summary_behind?: components["schemas"]["SummaryBehind"];
         };
         TicketGetOut: {
-            /** @description The approval the ticket stands on: its last move out of an approving state along the move labelled approve, left out before one and once a reject, a send back or a reopen undid it */
+            /** @description The approval the ticket stands on: its last move out of an approving state along the move that approves (the one labelled approve, or else the one the web's Approve makes), left out before one and once a reject, a send back or a reopen undid it */
             approval?: components["schemas"]["TicketApproval"];
             /** @description The nearest arc in brief; with view=current cut first, whole, then the arc's own read has it */
             arc?: components["schemas"]["SnapshotArc"];

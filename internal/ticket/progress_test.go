@@ -193,6 +193,70 @@ func TestProgressRows(t *testing.T) {
 	})
 }
 
+// TestProgressApprovedAgain: a ticket stands on its newest approval. Sent
+// back or reopened, it is judged by what follows, and by names who
+// approved, not another person who closed it.
+func TestProgressApprovedAgain(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newProgress(t, engine)
+		back := func(key, to string) { w.move(w.lead, key, to, body{"reason": "The region is missing."}) }
+		file := func(who *apitest.Client, title string) string {
+			key := w.create(w.lead, apitest.PA, body{"title": title})
+			w.walk(w.lead, key, "awaiting-approval")
+			w.move(who, key, "approved", nil)
+			return key
+		}
+		agents := file(w.lead, "Approved by a person, sent back, approved by an agent")
+		back(agents, "in-review")
+		w.pass(w.impl, agents)
+		person := file(w.impl, "Approved by an agent, sent back, approved by a person")
+		back(person, "in-review")
+		w.pass(w.lead, person)
+		reopened := w.finish(w.lead, "Approved by a person, reopened, closed by an agent from review", nil)
+		back(reopened, "ready")
+		w.walk(w.lead, reopened, "in-review")
+		w.move(w.impl, reopened, "done", enter("done"))
+		closed := file(w.lead, "Approved by one person, closed by another")
+		w.move(w.Human("mo", apitest.Member, apitest.PA), closed, "done", enter("done"))
+
+		out := w.progress(w.lead, 0)
+		wantKeys(t, "a person's", out, closed, person)
+		for _, r := range out.Rows {
+			if r.Passed != "person" || r.By != apitest.LeadHandle {
+				t.Errorf("%s: passed %s by %q, want person by %s", r.Title, r.Passed, r.By, apitest.LeadHandle)
+			}
+		}
+		wantKeys(t, "the agents'", w.progress(w.lead, 0, "part", "technical"), reopened, agents)
+	})
+}
+
+// TestProgressApproveByAnotherName: an approval is the move the Approve
+// button makes, whatever a workspace calls it: tickets approved before the
+// move was renamed and after it stand on a person's approval, and the
+// ticket itself says so too.
+func TestProgressApproveByAnotherName(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newProgress(t, engine)
+		before := w.finish(w.lead, "Approved before the move was renamed", nil)
+		w.setConfig(apitest.PA, func(cfg map[string]any) { edge(t, cfg, "awaiting-approval", "approved")["label"] = "Accept" })
+		after := w.finish(w.lead, "Approved along Accept", nil)
+		agents := w.finish(w.impl, "Accepted by an agent", nil)
+		back := w.create(w.lead, apitest.PA, body{"title": "Accepted by a person, sent back, accepted by an agent"})
+		w.walk(w.lead, back, "awaiting-approval")
+		w.move(w.lead, back, "approved", nil)
+		w.move(w.lead, back, "in-review", body{"reason": "The region is missing."})
+		w.pass(w.impl, back)
+
+		wantKeys(t, "a person's", w.progress(w.lead, 0), after, before)
+		wantKeys(t, "the agents'", w.progress(w.lead, 0, "part", "technical"), back, agents)
+		for key, by := range map[string]string{before: "person", after: "person", back: "agent"} {
+			if a := w.get(w.lead, key, nil).Approval; a == nil || a.By != by {
+				t.Errorf("%s: approval %+v, want one by %s", key, a, by)
+			}
+		}
+	})
+}
+
 // TestProgressDays: a day holds what was done from its start to before its
 // end, and names the newest day before it; a reopened ticket leaves its
 // day, and comes back on the day it is done again. Bounds that are no day
@@ -455,6 +519,22 @@ func TestProgressPages(t *testing.T) {
 					WantStatus(t, http.StatusBadRequest)
 			}
 		}
+		// A ticket reopened between the pages of one project changes how much
+		// it finished, and the place of none of its rows.
+		for i := range 3 {
+			w.row(fmt.Sprintf("Code table, part %d", i), two)
+		}
+		for _, part := range []string{"rows", "technical"} {
+			read := func(more ...string) api.ProgressGetOut {
+				return w.progress(w.lead, 0, append([]string{"arc", two, "order", "project", "part", part}, more...)...)
+			}
+			all, page := rowKeys(read("limit", "50")), read("limit", "2")
+			w.setState(all[len(all)-1], "ready")
+			got := append(rowKeys(page), rowKeys(read("limit", "50", "cursor", page.NextCursor))...)
+			if want := all[:len(all)-1]; !slices.Equal(got, want) {
+				t.Errorf("%s of one project, a ticket reopened between: pages %v, want %v", part, got, want)
+			}
+		}
 	})
 }
 
@@ -627,6 +707,7 @@ func TestFirstSentence(t *testing.T) {
 		{"Totals match, e.g. with v1.2 of the cart. More.", "Totals match, e.g. with v1.2 of the cart."},
 		{"Totals match\n\nRefunds are out of scope.", "Totals match"},
 		{"Totals match. É is kept.", "Totals match."},
+		{"1. Totals match. 2. Refunds do.", "1. Totals match."},
 	} {
 		if got := ticket.FirstSentence(c.text); got != c.want {
 			t.Errorf("%q: %q, want %q", c.text, got, c.want)
