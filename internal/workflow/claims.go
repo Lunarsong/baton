@@ -25,7 +25,7 @@ type Timings struct {
 	StaleActiveS int `json:"stale_active_s,omitempty" minimum:"3600" maximum:"2592000" doc:"An active ticket with no substantive change for this long is stale: 86,400 when absent"`
 	StaleReviewS int `json:"stale_review_s,omitempty" minimum:"3600" maximum:"2592000" doc:"A ticket in review, or a wait, with no change for this long is stale: 259,200 when absent"`
 	// QuietHours is a pointer, as 0 is a wait of its own: read it with QuietMs.
-	QuietHours *int `json:"quiet_hours,omitempty" minimum:"0" maximum:"168" doc:"How many whole hours a ticket stays in its active state after its claim runs out with no sign of its agent, a write by it on the ticket or a new claim, before it goes back to the ready state: 4 when absent; 0 sends it back as soon as the claim runs out"`
+	QuietHours *int `json:"quiet_hours,omitempty" minimum:"0" maximum:"168" doc:"How many whole hours a ticket stays in its active state after its claim runs out with no sign of its agent, a write by it on the ticket or a new claim, before it goes back to the ready state: 4 when absent; 0 sends it back as soon as the claim runs out. After the server was stopped or its computer slept, it stays at least an hour, or these hours when they are fewer"`
 }
 
 // A4's timings, in seconds: a workspace whose config sets none reads these.

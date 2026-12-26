@@ -216,7 +216,7 @@ func reapHandler() core.Write[api.ClaimReapIn, reapTarget, api.ClaimReapOut] {
 			// waits quiet, and the end names where it goes and when.
 			var l lapse
 			if state, at := deathOf(t.r, c.Now); state == StateExpired && t.r.State == StateActive {
-				due := at + cfg.QuietMs()
+				due := ticket.LapseDue(cfg, at)
 				if cfg.QuietMs() == 0 {
 					// An answer just before the end leaves its agent time to
 					// come back for it (Quiet.Due).

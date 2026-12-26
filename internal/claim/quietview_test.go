@@ -113,7 +113,7 @@ func TestQuietView(t *testing.T) {
 
 // TestStrandedOld (BAT-239): a person is asked to look at a ticket whose
 // claim ran out and that stayed, from the end of its hours for as long as
-// Check reads back, though the server was stopped when they ended. One that
+// Check reads back, though the reaper ticks only an hour later. One that
 // lapsed days ago, recorded with no word of its quiet by a server that did
 // not know the hours, makes no row; the board says stranded all the same,
 // and its agent's words say only that it stays. So does a session's end.
@@ -162,14 +162,14 @@ func TestStrandedOld(t *testing.T) {
 		same(t, "after an upgrade", strandedRows(t, w), nil)
 		stranded("after an upgrade", old, " UTC, stays in in-progress")
 
-		// The server stops before a lapse and starts an hour after its
-		// ticket's hours end.
+		// The reaper does not tick from before a lapse until an hour after
+		// its ticket's hours end.
 		a = w.Agent("impl-1", "host-1", "implementer")
 		fresh := working(t, w, a, 2)
 		w.Clock.Advance(15*time.Minute + 5*time.Hour)
 		w.RunJob(t, "claim.reap")
-		same(t, "after an hour with no server", strandedRows(t, w), []string{row(fresh)})
-		stranded("after an hour with no server", fresh, " UTC, stays in in-progress, a person is asked to look at it")
+		same(t, "after an hour with no tick", strandedRows(t, w), []string{row(fresh)})
+		stranded("after an hour with no tick", fresh, " UTC, stays in in-progress, a person is asked to look at it")
 
 		a = w.Agent("impl-1", "host-1", "implementer")
 		left := working(t, w, a, 3)

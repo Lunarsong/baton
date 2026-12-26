@@ -8,8 +8,10 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 
 	"baton/internal/api"
+	"baton/internal/clock"
 	"baton/internal/core"
 	"baton/internal/guard"
 	"baton/internal/store"
@@ -42,6 +44,8 @@ var (
 		"a quiet ticket that stays says that a person is asked to look at it, though it was stopped for no change or was moved since, and nobody is")
 	guardQuietBuilt = guard.Declare("quiet_built",
 		"a project whose tickets are being built is quiet once the claim on the project itself runs out: its agent is told that it lost it, and its person is asked to look at it")
+	guardQuietAway = guard.Declare("quiet_away",
+		"a ticket's quiet hours run on while the server is off or its computer sleeps, so every quiet ticket goes back to ready at the first tick after a night, before its agent can write")
 )
 
 // BeingBuilt says whether a ticket of type typ in state is an arc whose plan
@@ -85,11 +89,62 @@ type Quiet struct {
 // on, so its ticket stays for its claim's length, an hour at most.
 const answerGrace = 3600
 
-// Due is when q's wait ends in a workspace with config cfg.
-func (q *Quiet) Due(cfg *workflow.Config) int64 {
+// hours is when q's hours end in a workspace with config cfg, wherever the
+// server was meanwhile.
+func (q *Quiet) hours(cfg *workflow.Config) int64 {
 	due := q.Since + cfg.QuietMs()
 	if q.Closed > 0 && !guardQuietAnswer.Off() {
 		due = max(due, q.Closed+min(q.TTLS, answerGrace)*1000)
+	}
+	return due
+}
+
+// Due is when q's wait ends in a workspace with config cfg: at the end of
+// its hours, and no sooner than backGrace after the server came back.
+func (q *Quiet) Due(cfg *workflow.Config) int64 {
+	// A caller that names where the ticket goes meets BackTo's error there.
+	back, _ := q.BackTo(cfg)
+	return afterAway(cfg, q.hours(cfg), back != "")
+}
+
+// LapseDue is Due for a lapse at at whose ticket goes back to ready and
+// shows no sign of its agent since.
+func LapseDue(cfg *workflow.Config, at int64) int64 {
+	return afterAway(cfg, at+cfg.QuietMs(), true)
+}
+
+// backGrace is the longest a quiet ticket stays, whatever is left of its
+// hours, from when the server came back after a stop or a sleep: no agent
+// could write to it meanwhile.
+const backGrace = 3600 * 1000
+
+var uptime atomic.Pointer[clock.Uptime]
+
+// UseUptime sets the server's uptime, which app does at each start; nil, as
+// in a tool that opens the store with no server, is none.
+func UseUptime(u *clock.Uptime) { uptime.Store(u) }
+
+// afterAway is when the wait of a ticket whose hours end at due is over,
+// given when the server was away: the shorter of the hours and backGrace
+// after it came back, at the earliest. A wait that was over before the
+// server went away stays so, or a person who was asked to look at the
+// ticket would be asked again after each sleep. The process before the
+// start may have put the end off as well, which this one does not know: a
+// ticket that goes back to ready (goesBack) and is still there waits again.
+func afterAway(cfg *workflow.Config, due int64, goesBack bool) int64 {
+	grace := min(cfg.QuietMs(), backGrace)
+	u := uptime.Load()
+	if u == nil || grace == 0 || guardQuietAway.Off() {
+		return due
+	}
+	for i, a := range u.Away() {
+		over := due
+		if goesBack {
+			over += lateReturn
+		}
+		if over > a.From || goesBack && i == 0 {
+			due = max(due, a.To+grace)
+		}
 	}
 	return due
 }
@@ -134,7 +189,7 @@ const askedFor = 24 * 3600 * 1000
 // asked to look at it: recorded is whether claim.expired says that it was
 // quiet, and then its person is asked for as long as Check reads back.
 func (q *Quiet) Old(cfg *workflow.Config, now int64, recorded bool) bool {
-	return q.Lapsed && !recorded && now >= q.Due(cfg)+askedFor && !guardStrandedOld.Off()
+	return q.Lapsed && !recorded && now >= q.hours(cfg)+askedFor && !guardStrandedOld.Off()
 }
 
 // LapseQuiet reads from claim.expired's payload whether the lapse's ticket

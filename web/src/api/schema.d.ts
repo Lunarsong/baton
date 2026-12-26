@@ -11511,7 +11511,7 @@ export interface components {
             since: number;
             /**
              * Format: int64
-             * @description When its hours end, the workspace's timings.quiet_hours after since
+             * @description When its hours end: the workspace's timings.quiet_hours after since, and no sooner than an hour, or those hours when they are fewer, after the server came back from a stop or its computer from a sleep
              */
             until: number;
         };
@@ -13991,7 +13991,7 @@ export interface components {
             lease_s?: number;
             /**
              * Format: int64
-             * @description How many whole hours a ticket stays in its active state after its claim runs out with no sign of its agent, a write by it on the ticket or a new claim, before it goes back to the ready state: 4 when absent; 0 sends it back as soon as the claim runs out
+             * @description How many whole hours a ticket stays in its active state after its claim runs out with no sign of its agent, a write by it on the ticket or a new claim, before it goes back to the ready state: 4 when absent; 0 sends it back as soon as the claim runs out. After the server was stopped or its computer slept, it stays at least an hour, or these hours when they are fewer
              */
             quiet_hours?: number;
             /**

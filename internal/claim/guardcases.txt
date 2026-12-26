@@ -197,3 +197,10 @@ fail sqlite quiet_note ./internal/claim TestLapseAfterNote
 fail postgres quiet_note ./internal/claim TestLapseAfterNote
 fail sqlite quiet_built ./internal/claim TestQuietBuilt
 fail postgres quiet_built ./internal/claim TestQuietBuilt
+
+# A ticket stays quiet for an hour after the server came back from a stop or
+# its computer from a sleep, and every place names that time (BAT-282).
+fail sqlite quiet_away ./internal/claim TestQuietAway
+fail postgres quiet_away ./internal/claim TestQuietAway
+fail sqlite quiet_away ./internal/claim TestQuietAwayTold
+fail postgres quiet_away ./internal/claim TestQuietAwayTold
