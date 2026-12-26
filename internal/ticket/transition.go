@@ -578,6 +578,17 @@ func transitionWith(settled *int64, related bool) core.Write[api.TicketTransitio
 			if t.place != nil && t.place.Warning != nil {
 				warns = append(warns, *t.place.Warning)
 			}
+			// A look was chosen and nothing shows how it came out (R216). A
+			// project's result is its tickets', which are asked themselves.
+			if !t.sp.Config.OffBoard(r.Type) {
+				unseen, err := resultPictureWarning(c.Ctx, c.Q, c.Actor, c.WS, c.WSKey, r.ID, key, t.sp.category(r.State), cat)
+				if err != nil {
+					return nil, err
+				}
+				if unseen != nil {
+					warns = append(warns, *unseen)
+				}
+			}
 			// A move into review, done or closed lists the open tickets
 			// the work may also resolve (find-step plan, section 6).
 			if related && relatedMove(t.sp.category(r.State), cat) {

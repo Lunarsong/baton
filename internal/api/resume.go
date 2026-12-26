@@ -243,7 +243,7 @@ type HandoffWriteOut struct {
 	// Warnings never refuse: the hand-off, its summary edit, its move and
 	// its settle list are kept, as ticket.create's, ticket.transition's and
 	// item.settle's are. They are sent outside the acknowledgement's budget.
-	Warnings []problem.Violation `json:"warnings,omitempty" doc:"What was kept but is worth a look: unknown_mention, on body or under each summary field the summary edit changes (as summary.notes), names the @handles that name no member of the workspace, which stay text; item_has_tickets on settle[i].to, as item.settle's on items[i].to, names the tickets still made from a step the settle list drops or settles"`
+	Warnings []problem.Violation `json:"warnings,omitempty" doc:"What was kept but is worth a look: unknown_mention, on body or under each summary field the summary edit changes (as summary.notes), names the @handles that name no member of the workspace, which stay text; result_picture_missing, as ticket.transition's, when its transition takes the ticket into review with no picture of the look that was chosen; item_has_tickets on settle[i].to, as item.settle's on items[i].to, names the tickets still made from a step the settle list drops or settles"`
 	// RelatedOpen lists the open tickets the work may also resolve
 	// (find-step plan, section 6).
 	RelatedOpen *RelatedOpen `json:"related_open,omitempty" doc:"Open tickets this work may also resolve, at most 3 and a count; link one fixed-by or relates-to, or dismiss it with similar.dismiss"`
