@@ -11162,7 +11162,7 @@ export interface components {
         ProgressGetOut: {
             /**
              * Format: int64
-             * @description The workspace's sequence number the day is read as of; a later page reads as of its first
+             * @description The workspace's sequence number the day is read as of, a later page's its first's: a ticket finished since is in none of them
              */
             as_of_seq: number;
             /**

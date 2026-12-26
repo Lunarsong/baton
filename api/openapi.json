@@ -19754,7 +19754,7 @@
         "additionalProperties": false,
         "properties": {
           "as_of_seq": {
-            "description": "The workspace's sequence number the day is read as of; a later page reads as of its first",
+            "description": "The workspace's sequence number the day is read as of, a later page's its first's: a ticket finished since is in none of them",
             "format": "int64",
             "type": "integer"
           },

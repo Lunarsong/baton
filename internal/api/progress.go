@@ -56,7 +56,7 @@ type ProgressGetOut struct {
 	// MoreProjects counts the projects past the first four.
 	MoreProjects *ProgressMore `json:"more_projects,omitempty" doc:"The projects left out of projects; absent when none is"`
 	EarlierAt    int64         `json:"earlier_at,omitempty" doc:"When the newest ticket done before from was done, so the next day to ask for is the one that holds it; absent when there is none"`
-	AsOfSeq      int64         `json:"as_of_seq" doc:"The workspace's sequence number the day is read as of; a later page reads as of its first"`
+	AsOfSeq      int64         `json:"as_of_seq" doc:"The workspace's sequence number the day is read as of, a later page's its first's: a ticket finished since is in none of them"`
 	NextCursor   string        `json:"next_cursor,omitempty" doc:"Absent on the last page"`
 }
 
