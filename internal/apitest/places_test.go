@@ -41,10 +41,17 @@ func TestPlacesForCommandLines(t *testing.T) {
 		} {
 			after, since := places(c.c)
 			for what, got := range map[string]string{"event.list's next_after": after, "needs.get's next_since": since} {
-				first, _, _ := strings.Cut(got, ",") // a person's names every workspace
-				key, p, ok := api.ParsePlace(first)
-				if !ok || key != PA || p.Seq < 1 || (p.Mark != "") != c.marked {
-					t.Errorf("%s, %s: %q; want PA's place, marked %v", c.who, what, got, c.marked)
+				pa := false
+				// A person's names every workspace; one with no event yet stands at 0, with no mark.
+				for _, part := range strings.Split(got, ",") {
+					key, p, ok := api.ParsePlace(part)
+					pa = pa || key == PA && p.Seq > 0
+					if !ok || (p.Mark != "") != (c.marked && p.Seq > 0) {
+						t.Errorf("%s, %s: %q; want each place marked %v", c.who, what, got, c.marked)
+					}
+				}
+				if !pa {
+					t.Errorf("%s, %s: %q; want PA's place in it", c.who, what, got)
 				}
 			}
 			if !c.marked {
