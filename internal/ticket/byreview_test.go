@@ -275,6 +275,29 @@ func TestApproveByReviewSendBack(t *testing.T) {
 	})
 }
 
+// TestApproveByReviewSentBackFromPast (approve_by_review_send_back): a READY
+// review written in a state past approved, before the ticket is sent back
+// from there, never approves it again; one written since the send back does,
+// as the ticket enters its approval.
+func TestApproveByReviewSentBackFromPast(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newABR(t, engine, map[string]any{"on": true})
+		w.setConfig(apitest.PA, withInstalling)
+		key := w.ticketAt("awaiting-approval", nil)
+		w.move(w.lead, key, "approved", nil)
+		w.move(w.impl, key, "installing", nil)
+		w.ready(w.rev, key, nil)
+		w.move(w.lead, key, "in-review", body{"reason": "The totals need another look."})
+		if a := w.move(w.impl, key, "awaiting-approval", nil).ApprovedByReview; a != nil {
+			t.Fatalf("a READY written before the send back approved it again: %+v", a)
+		}
+		w.move(w.lead, key, "in-review", nil)
+		rv := w.ready(w.rev, key, nil)
+		w.move(w.impl, key, "awaiting-approval", nil)
+		w.approvedByReview(key, rv.Entry, "a READY written since the send back")
+	})
+}
+
 // approvedByReview fails unless key stands approved by review, its last
 // move naming review.
 func (w abrWorld) approvedByReview(key, review, why string) {

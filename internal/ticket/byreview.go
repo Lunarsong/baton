@@ -298,10 +298,10 @@ func qualifying(c *core.Cmd, cfg *workflow.Config, tk *row, w workflow.Config, e
 	return rv, "", nil
 }
 
-// sentBackSince is the last move, after seq, that sent tk back: out of
-// approved (the approve edge's target) to a state neither done nor
-// closed, or out of its approving state elsewhere than approved (a
-// reject). 0 when none.
+// sentBackSince is the last move, after seq, that undoes an approval of tk
+// (approvalJudge), read by itself: a reject, a reopen, or a move back over
+// the approving step state from past it (pastApproval), whose approve move
+// leads to approved. 0 when none.
 func sentBackSince(c *core.Cmd, ticketID string, seq int64, state, approved string, w workflow.Config) (int64, error) {
 	rows, err := c.Q.QueryContext(c.Ctx, `SELECT seq, payload FROM event WHERE workspace_id = ? AND object_id = ? AND type || '' = ? AND seq > ?
 		ORDER BY seq DESC`, c.WS, ticketID, EventTransitioned, seq)
@@ -319,8 +319,8 @@ func sentBackSince(c *core.Cmd, ticketID string, seq int64, state, approved stri
 		if json.Unmarshal([]byte(payload), &p) != nil {
 			continue
 		}
-		to, _ := w.StateByName(p.To)
-		if (p.From == approved && to.Category != workflow.CategoryDone && to.Category != workflow.CategoryClosed) || (p.From == state && p.To != approved) {
+		j := approvalJudge{wc: &w}
+		if _, ends := j.read(p.From, p.To); ends || j.wentBack(state) && pastApproval(&w, p.From, state, approved) {
 			return s, nil
 		}
 	}
@@ -503,6 +503,14 @@ func (j *approvalJudge) wentBack(step string) bool {
 	return j.back > 0 && j.back <= statePlace(j.wc, step)
 }
 
+// pastApproval says a ticket in state stands past the approving step, whose
+// approve move leads to into: there, in an open state after the step, or in
+// one the workflow no longer has.
+func pastApproval(wc *workflow.Config, state, step, into string) bool {
+	s, known := wc.StateByName(state)
+	return state == into || !known || !finished(s) && statePlace(wc, step) < statePlace(wc, state)
+}
+
 // statePlace is where a state comes in the workflow's order, from 1; 0 for
 // one it does not have.
 func statePlace(wc *workflow.Config, name string) int {
@@ -542,15 +550,13 @@ func finished(s workflow.State) bool {
 // from where it led or an open state past it; "" otherwise. A reopen of a
 // ticket that went on to done is no send back.
 func sendsBackReview(c *core.Cmd, ticketID, from, to string, wc *workflow.Config) (string, error) {
-	fs, _ := wc.StateByName(from)
 	if ts, _ := wc.StateByName(to); finished(ts) {
 		return "", nil
 	}
 	j := approvalJudge{wc: wc}
 	_, ends := j.read(from, to)
 	undoes := func(step, into string) bool {
-		past := into == from || !finished(fs) && statePlace(wc, step) < statePlace(wc, from)
-		return past && (ends || j.wentBack(step))
+		return pastApproval(wc, from, step, into) && (ends || j.wentBack(step))
 	}
 	// Most moves can undo none: they read nothing.
 	if !slices.ContainsFunc(wc.Workflow.States, func(s workflow.State) bool {
