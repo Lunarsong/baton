@@ -185,7 +185,7 @@ func migratedTemplate(ctx context.Context, adminURL string) (string, error) {
 	if name, ok := templates.name[adminURL]; ok {
 		return name, nil
 	}
-	key, err := schemaKey()
+	key, err := schemaKey(guard.Disabled())
 	if err != nil {
 		return "", err
 	}
@@ -264,10 +264,12 @@ func buildTemplate(ctx context.Context, conn *sql.Conn, adminURL, name string) e
 }
 
 // schemaKey names the schema this build's migrations make: a digest of the
-// SQL migrations, the Go migrations' versions and the guards turned off,
-// since a guard can leave out a migration's trigger. The test processes of
-// one with-postgres.sh run come from one tree.
-func schemaKey() (string, error) {
+// SQL migrations, the Go migrations' versions and those of the guards turned
+// off that the store or its migrations declare, since such a guard can leave
+// out a migration's trigger. Any other guard's cases share the template made
+// with every guard on. The test processes of one with-postgres.sh run come
+// from one tree.
+func schemaKey(disabled []string) (string, error) {
 	h := sha256.New()
 	err := fs.WalkDir(migrations.SQL, ".", func(path string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
@@ -287,11 +289,23 @@ func schemaKey() (string, error) {
 	for _, m := range migrations.Go(migrations.Engine(store.Postgres)) {
 		fmt.Fprintf(h, "go %d\n", m.Version)
 	}
-	off := slices.Clone(guard.Disabled())
-	slices.Sort(off)
+	var off []string
+	for _, g := range guard.Declared() {
+		if slices.Contains(disabled, g.Name) && inStore(g.Package) {
+			off = append(off, g.Name)
+		}
+	}
 	fmt.Fprintf(h, "guards off %s\n", strings.Join(off, ","))
 	return hex.EncodeToString(h.Sum(nil))[:16], nil
 }
+
+// inStore reports whether the package pkg is the store or one below it, the
+// packages whose code a migration runs.
+func inStore(pkg string) bool {
+	return pkg == storePackage || strings.HasPrefix(pkg, storePackage+"/")
+}
+
+const storePackage = "baton/internal/store"
 
 // DSN returns a fresh database for one test: a SQLite file in the test's
 // temporary directory, or a new PostgreSQL database dropped at cleanup.
