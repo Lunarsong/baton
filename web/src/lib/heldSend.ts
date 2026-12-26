@@ -117,6 +117,8 @@ export const liveHolds = (): readonly Hold[] => holds
 /** Those that nothing on the page shows: the toasts draw them. */
 export const loneHolds = (): readonly Hold[] => (holdFollows.off() ? NONE : shown)
 export const holdOf = (id: string | undefined): Hold | undefined => holds.find((h) => h.id === id)
+/** Whether a card on the page shows the Send of an item now. */
+export const cardShows = (id: string): boolean => holds.some((h) => h.id === id && [...(cards.get(h) ?? [])].some((c) => c.shows))
 
 /** A Send's end that no card on the page says is told here; focus says the person is on its Undo. */
 export function onUntold(t: (h: Hold, focus: boolean) => void): () => void {

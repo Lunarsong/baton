@@ -20,7 +20,8 @@ import { proposalTitle, approveBody, approveProblem, approveQueue, batchOutcomeT
 import { ApiError } from '../../api/client'
 import { cx } from '../../lib/cx'
 import { guard } from '../../lib/guard'
-import { heldDraft, thisSession, tookDraft } from '../../lib/heldSend'
+import { answerNotices } from '../../lib/answerNotices'
+import { cardShows, heldDraft, thisSession, tookDraft } from '../../lib/heldSend'
 import { plural } from '../../lib/format'
 import { mayHaveStored, newKey } from '../../lib/useSubmit'
 import { useSession } from '../../session'
@@ -30,6 +31,7 @@ import { Button, ButtonLink } from '../../ui/Button'
 import { EmptyState } from '../../ui/EmptyState'
 import { ErrorState } from '../../ui/ErrorState'
 import { Loading } from '../../ui/Spinner'
+import { useToast } from '../../ui/Toast'
 import { arcsOutcomeLine, arcsWithReply } from '../approve/ArcsProposal'
 import { proposalLink } from '../../lib/docProposal'
 import { newProposalDraft, ProposalCard, proposalProblem, type ProposalDraft } from '../approve/ProposalCard'
@@ -349,6 +351,7 @@ function ApproveBatch({ items, now, onDone }: { items: ApproveItem[]; now: numbe
   const { me, isAdmin } = useSession()
   const meHandle = me?.person.handle ?? ''
   const who = useMemo(() => ({ operator: !!me?.person.operator, admin: isAdmin }), [me, isAdmin])
+  const toast = useToast()
   const [last] = useState(() => heldDraft<KeptApprovals>(APPROVE_BATCH))
   useEffect(() => tookDraft(APPROVE_BATCH), [])
   const [cards, setCards] = useState<BatchCard[]>(() => last?.kept.cards ?? items.map((it): BatchCard => (it.kind === 'request' ? { kind: 'request', id: it.id } : { kind: 'proposal', id: it.id, draft: newProposalDraft() })))
@@ -453,7 +456,10 @@ function ApproveBatch({ items, now, onDone }: { items: ApproveItem[]; now: numbe
               // An arcs.move's reply says which moves were made, left out or refused (BAT-231).
               const arcs = c.draft.choice === 'approve' && c.p!.operation === 'arcs.move' && c.p!.arcs ? arcsWithReply(c.p!.arcs, reply) : undefined
               const done = (arcs && arcsOutcomeLine(arcs)) ?? c.p!.what
-              results.set(c.id, { ok: true, text: c.draft.choice === 'approve' ? `Approved: ${done.replace(/\.$/, '')}.` : 'Denied: the proposer is told why.', arcs })
+              // What the change's own page would say of the answer (BAT-294), on its card or, with the batch's page left, in the toasts.
+              const notices = answerNotices(reply)
+              results.set(c.id, { ok: true, text: c.draft.choice === 'approve' ? [`Approved: ${done.replace(/\.$/, '')}.`, ...notices].join(' ') : 'Denied: the proposer is told why.', arcs })
+              if (still() && !cardShows(APPROVE_BATCH)) for (const n of notices) toast(`${c.p!.key}: ${n}`, 'info', () => true)
             }
           } catch (e) {
             results.set(c.id, { ok: false, error: e })

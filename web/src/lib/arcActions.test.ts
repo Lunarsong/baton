@@ -9,6 +9,8 @@ describe('focusFullNotice and noteFocusFull (a reopen into a full focus)', () =>
   })
   it('is none without one', () => {
     expect(focusFullNotice(undefined)).toBeUndefined()
+    // Several projects' moves at once: the first's, and how many more.
+    expect(focusFullNotice(['0', '1', '2'].map((i) => ({ code: 'focus_full', field: `moves[${i}].focus`, detail: words })))).toBe(`${words} There are 2 more like this.`)
     expect(focusFullNotice([{ code: 'plan_long', field: 'items', detail: 'The plan has 9 live steps.' }])).toBeUndefined()
   })
   it('shows it quietly, beside the move’s news, from any reply', () => {
