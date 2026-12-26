@@ -177,6 +177,7 @@ function Day({ ws, day, arc, grouped, onRead }: { ws: string; day: number; arc?:
             {d.rows_more > 0 && (
               <More
                 n={d.rows_more}
+                what={`on ${dayName(day, now)}`}
                 read={read}
                 onMore={() => {
                   willFocus()
@@ -264,6 +265,7 @@ function Group({ ws, day, g }: { ws: string; day: number; g: DayGroup }) {
               {hidden > 0 && (
                 <More
                   n={hidden}
+                  what={what}
                   read={read}
                   onMore={() => {
                     willFocus()
@@ -362,6 +364,7 @@ function Titles({ ws, day, arc, label }: { ws: string; day: number; arc?: string
       {more > 0 && (
         <More
           n={more}
+          what={`of ${label}`}
           read={read}
           onMore={() => {
             willFocus()
@@ -400,12 +403,12 @@ function Failed({ read }: { read: Read }) {
   )
 }
 
-/** "Show 35 more": what is left after the rows shown, when a read stopped short of them too. */
-function More({ n, read, onMore }: { n: number; read: Read; onMore: () => void }) {
+/** "Show 35 more": what is left after the rows shown, when a read stopped short of them too; its name says what of. */
+function More({ n, what, read, onMore }: { n: number; what: string; read: Read; onMore: () => void }) {
   if (read.error) return <Waiting read={read} />
   return (
     <li className={s.more}>
-      <button type="button" className={s.show} aria-busy={read.loading || undefined} onClick={() => !read.loading && onMore()} data-testid="progress-more">
+      <button type="button" className={s.show} aria-label={`Show ${n} more ${what}`} aria-busy={read.loading || undefined} onClick={() => !read.loading && onMore()} data-testid="progress-more">
         Show {n} more
       </button>
     </li>

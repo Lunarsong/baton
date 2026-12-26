@@ -164,7 +164,7 @@ describe('technical tickets', () => {
     expect(links()).toHaveLength(10)
     expect(links()[0]!.getAttribute('href')).toBe('/t/PA-100')
     asked = []
-    await press(button(host, 'Show 35 more'))
+    await press(button(host, 'Show 35 more of 45 technical tickets'))
     expect(asked.map((q) => [q.part, q.limit, q.cursor])).toEqual([['technical', 45, undefined], ['technical', 12, '33']])
     expect(links()).toHaveLength(45)
     expect(document.activeElement).toBe(links()[10])
@@ -181,10 +181,10 @@ describe('technical tickets', () => {
     }
     const host = await open()
     await press(button(host, 'Show 45 technical tickets'))
-    await press(button(host, 'Show 35 more'))
+    await press(button(host, 'Show 35 more of 45 technical tickets'))
     expect(host.querySelectorAll('[data-testid="progress-titles"] a')).toHaveLength(33)
     answer = whole
-    await press(button(host, 'Show 12 more'))
+    await press(button(host, 'Show 12 more of 45 technical tickets'))
     expect(host.querySelectorAll('[data-testid="progress-titles"] a')).toHaveLength(45)
   })
 })
@@ -234,7 +234,7 @@ describe('a day grouped by project', () => {
     expect(group(host, 'PA-50').textContent).toContain('2 technical ticketsShow')
     expect(group(host, 'PA-20').querySelector('h3 a')?.getAttribute('href')).toBe('/t/PA-20')
     asked = []
-    await press(button(group(host, 'PA-30'), 'Show 1 more'))
+    await press(button(group(host, 'PA-30'), 'Show 1 more of Receipts'))
     await press(button(group(host, 'PA-40'), 'Show 2 tickets of Refunds'))
     await press(button(group(host, 'PA-50'), 'Show 2 technical tickets of Search'))
     await press(button(group(host, 'none'), 'Show 1 technical ticket in no project'))
