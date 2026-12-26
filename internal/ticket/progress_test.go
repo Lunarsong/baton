@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 	"net/http"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -813,8 +814,10 @@ func (r keptReads) QueryContext(ctx context.Context, q string, args ...any) (*sq
 
 // TestProgressReadsItsOwn: each statement of a day finds its tickets, moves,
 // pictures and steps by their indexes, and a picture's own references, never
-// every reference of the workspace. PostgreSQL's plans are read with a walk
-// of a whole table ruled out, as its size rules it out in a real workspace.
+// every reference of the workspace. SQLite plans as a server runs it, with
+// no statistics. PostgreSQL plans by its own, so there the workspace first
+// gets 4,000 more tickets, one in twenty finished on an earlier day, with ten
+// moves each; the two reads that grow with them are the ones held.
 func TestProgressReadsItsOwn(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := newProgress(t, engine)
@@ -833,9 +836,30 @@ func TestProgressReadsItsOwn(t *testing.T) {
 		explain := "EXPLAIN QUERY PLAN "
 		if engine == store.Postgres {
 			explain = "EXPLAIN "
-			if _, err := tx.ExecContext(context.Background(), "SET LOCAL enable_seqscan = off"); err != nil {
+			exec := func(stmt string, args ...any) {
+				t.Helper()
+				if _, err := tx.ExecContext(context.Background(), stmt, args...); err != nil {
+					t.Fatal(err)
+				}
+			}
+			var names string
+			if err := tx.QueryRowContext(context.Background(), `SELECT string_agg(column_name, ',') FROM information_schema.columns
+				WHERE table_schema = current_schema() AND table_name = 'ticket' AND is_generated = 'NEVER'`).Scan(&names); err != nil {
 				t.Fatal(err)
 			}
+			more := map[string]string{"id": "'more-' || g", "number": "t.number + 1000 * g", "parent_id": "NULL",
+				"state": "CASE WHEN g % 20 = 0 THEN 'done' ELSE 'backlog' END", "state_entered_at": "t.state_entered_at - 864000000"}
+			from := strings.Split(names, ",")
+			for i, name := range from {
+				if from[i] = more[name]; from[i] == "" {
+					from[i] = "t." + name
+				}
+			}
+			exec("INSERT INTO ticket (" + names + ") SELECT " + strings.Join(from, ", ") + " FROM (SELECT * FROM ticket ORDER BY number LIMIT 1) t, generate_series(1, 4000) g")
+			exec(`INSERT INTO event (workspace_id, seq, at, actor_id, actor_kind, actor, type, object_type, object_id, version_after, payload, payload_hash, prev_hash, hash)
+				SELECT CAST(? AS BIGINT), 1000000 + g, 0, CAST(? AS TEXT), 'human', '{}', 'ticket.transitioned', 'ticket', 'more-' || (g % 4000 + 1), 1, '{}', '', '', '' FROM generate_series(1, 40000) g`,
+				c.WS, w.ActorID(apitest.LeadHandle))
+			exec("ANALYZE")
 		}
 		var plan strings.Builder
 		for _, k := range kept {
@@ -858,10 +882,9 @@ func TestProgressReadsItsOwn(t *testing.T) {
 			rows.Close()
 		}
 		if engine == store.Postgres {
-			// ticket_state is taken once a workspace has more than a few tickets; here any index of theirs costs the same.
-			for _, index := range []string{"event_object", "attachment_ticket", "attachment_ref_attachment", "item_ticket_state"} {
-				if !strings.Contains(plan.String(), " using "+index+" ") {
-					t.Errorf("%s is in no plan:\n%s", index, plan.String())
+			for index, by := range map[string]string{"ticket_state": "state", "event_object": "object_id"} {
+				if !regexp.MustCompile(`(using|on) ` + index + `\b.*\n\s*Index Cond: \(.*\(` + by + ` = `).MatchString(plan.String()) {
+					t.Errorf("no read finds its rows by %s's %s:\n%s", index, by, plan.String())
 				}
 			}
 			return
