@@ -35,16 +35,17 @@ func Newest(ctx context.Context, q store.Queryer) (int64, error) {
 // wall clock, now (milliseconds), is more than ClockBehindMax behind the
 // newest event, naming the gap, unless accept (AcceptClockBehindFlag) is
 // set. Event times never run backwards either way: a command's now is
-// the later of the wall clock and the persisted one.
-func CheckClock(ctx context.Context, q store.Queryer, now int64, accept bool) error {
+// the later of the wall clock and the persisted one. It returns the newest
+// command time.
+func CheckClock(ctx context.Context, q store.Queryer, now int64, accept bool) (int64, error) {
 	newest, err := Newest(ctx, q)
 	if err != nil {
-		return fmt.Errorf("reading the newest event's time: %w", err)
+		return 0, fmt.Errorf("reading the newest event's time: %w", err)
 	}
 	gap := time.Duration(newest-now) * time.Millisecond
 	if gap <= ClockBehindMax || accept || guardClockBehind.Off() {
-		return nil
+		return newest, nil
 	}
-	return fmt.Errorf("the wall clock is %s behind the newest event (%s): set the time, or start with %s to serve anyway",
+	return 0, fmt.Errorf("the wall clock is %s behind the newest event (%s): set the time, or start with %s to serve anyway",
 		gap.Round(time.Second), time.UnixMilli(newest).UTC().Format(time.RFC3339), AcceptClockBehindFlag)
 }

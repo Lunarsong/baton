@@ -242,13 +242,15 @@ func lostNow(d *deps.Deps) func(context.Context, store.Queryer, string, string) 
 }
 
 // claimHooks is the module whose Provide wires the claim package's fixed
-// interfaces (slice 3 plan, section 10): ticket's lease, identity's claim
+// interfaces (slice 3 plan, section 10): ticket's lease and the server's
+// uptime, which a quiet ticket's hours read (BAT-282), identity's claim
 // ender, the holder's audience beside ticket's assignees, and wait's
 // holder resolver and last-close hook. None of those packages imports
 // claim, so app wires them.
 func claimHooks() deps.Module {
-	return deps.Module{Name: "claim-hooks", Provide: func(*deps.Deps) {
+	return deps.Module{Name: "claim-hooks", Provide: func(d *deps.Deps) {
 		ticket.UseClaims(claim.Source{})
+		ticket.UseUptime(d.Uptime)
 		identity.UseClaimEnder(claim.EndForSessions)
 		identity.UseUnhanded(claim.Unhanded)
 		core.UseAudience("claim", claim.Audience)
@@ -394,11 +396,13 @@ func New(ctx context.Context, cfg config.Config, opts Options) (*App, error) {
 	if st.Engine == store.Postgres {
 		warnEventOwner(ctx, st, opts.Logger)
 	}
-	if err := restart.CheckClock(ctx, st.R, opts.Clock.NowMs(), opts.AcceptClockBehind); err != nil {
+	start := opts.Clock.NowMs()
+	last, err := restart.CheckClock(ctx, st.R, start, opts.AcceptClockBehind)
+	if err != nil {
 		return fail(err)
 	}
 	declareOperations(a.Registry)
-	d := &deps.Deps{Store: st, Clock: opts.Clock, Config: cfg, Watermark: watermark.New(), Logger: opts.Logger,
+	d := &deps.Deps{Store: st, Clock: opts.Clock, Uptime: clock.NewUptime(last, start), Config: cfg, Watermark: watermark.New(), Logger: opts.Logger,
 		CLIDownload: CLIDownloads(cfg.CLIDownloadRate)}
 	for _, m := range a.Modules {
 		if m.Provide != nil {
@@ -783,6 +787,9 @@ func (a *App) runJob(ctx context.Context, module string, j deps.Job) {
 		case <-ctx.Done():
 			return
 		case <-t.C:
+			// A job meets a sleep before the clock watcher's tick does, as the
+			// reaper, which would judge the quiet tickets by the night's end.
+			a.Deps.Uptime.Look(a.Deps.Clock.NowMs(), time.Now())
 			if err := j.Run(ctx); err != nil && ctx.Err() == nil {
 				a.Logger.Error("job failed", "module", module, "job", j.Name, "err", err)
 			}
