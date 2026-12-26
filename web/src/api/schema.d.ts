@@ -13360,11 +13360,11 @@ export interface components {
              */
             at: number;
             /**
-             * @description person: a person's Approve; review: a READY review approved it as the system, under Approve by review
+             * @description person: a person's Approve; agent: an agent's, where the workflow opens the move to agents or, on a project, the agent holds the arcs permission; review: a READY review approved it as the system, under Approve by review
              * @example review
              * @enum {string}
              */
-            by: "person" | "review";
+            by: "person" | "agent" | "review";
             /**
              * @description For by review: the READY review it passed on
              * @example e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y

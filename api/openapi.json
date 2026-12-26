@@ -24866,9 +24866,10 @@
             "type": "integer"
           },
           "by": {
-            "description": "person: a person's Approve; review: a READY review approved it as the system, under Approve by review",
+            "description": "person: a person's Approve; agent: an agent's, where the workflow opens the move to agents or, on a project, the agent holds the arcs permission; review: a READY review approved it as the system, under Approve by review",
             "enum": [
               "person",
+              "agent",
               "review"
             ],
             "examples": [

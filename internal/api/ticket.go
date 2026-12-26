@@ -128,14 +128,16 @@ type TicketGetOut struct {
 // How a ticket was approved.
 const (
 	ApprovalByPerson = "person"
+	ApprovalByAgent  = "agent"
 	ApprovalByReview = "review"
 )
 
-// TicketApproval is a ticket's approval: by a person's Approve, or by a
-// READY review where Approve by review is on, and whether the reader may
-// send it back now.
+// TicketApproval is a ticket's approval: by a person's Approve, by an
+// agent's where the workflow lets agents make that move, or by a READY
+// review where Approve by review is on, and whether the reader may send it
+// back now.
 type TicketApproval struct {
-	By       string            `json:"by" enum:"person,review" doc:"person: a person's Approve; review: a READY review approved it as the system, under Approve by review" example:"review"`
+	By       string            `json:"by" enum:"person,agent,review" doc:"person: a person's Approve; agent: an agent's, where the workflow opens the move to agents or, on a project, the agent holds the arcs permission; review: a READY review approved it as the system, under Approve by review" example:"review"`
 	Review   string            `json:"review,omitempty" doc:"For by review: the READY review it passed on" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
 	Reviewer *ApprovalReviewer `json:"reviewer,omitempty" doc:"For by review: the review's author"`
 	At       int64             `json:"at" doc:"When it was approved, in UTC milliseconds"`
