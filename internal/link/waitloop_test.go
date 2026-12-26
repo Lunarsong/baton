@@ -10,6 +10,7 @@ import (
 
 	"baton/internal/api"
 	"baton/internal/apitest"
+	"baton/internal/clock"
 	"baton/internal/core"
 	"baton/internal/problem"
 	"baton/internal/store"
@@ -183,6 +184,18 @@ func TestWaitsThatEndAroundAProject(t *testing.T) {
 	})
 }
 
+// commandLine is lead in a session a personal token started.
+func (w *world) commandLine() *apitest.Client {
+	w.t.Helper()
+	var made api.TokenCreateOut
+	w.lead.Call("token.create", nil, body{"label": "laptop", "workspaces": []string{apitest.PA}, "scopes": []string{"read", "write"},
+		"expires_in_days": 30}).WantSuccess(w.t).JSON(w.t, &made)
+	var s api.SessionStartOut
+	w.Token(made.PersonalToken).Call("session.start", nil, body{"acting_roles": map[string]string{apitest.PA: "owner"}, "install_id": clock.Secret(16), "host_label": "laptop",
+		"client_version": "1.0.0"}).WantSuccess(w.t).JSON(w.t, &s)
+	return w.Token(s.SessionToken)
+}
+
 // loopCall is the call a wait_loop warning gives: withdraw or cancel, the
 // ticket and the wait.
 var loopCall = regexp.MustCompile(`baton call wait\.(withdraw|cancel) key=(\S+) id=(\S+) --body '`)
@@ -279,16 +292,21 @@ func TestLoopsMadeOtherwiseWarn(t *testing.T) {
 			"transition": body{"expected_version": v, "to": "idea", "reason": "Again."}}).WantSuccess(t).JSON(t, &handed)
 		want("handoff.write's move", handed.Warnings, direct)
 
-		// A new parent, from either end.
-		for _, kind := range []string{"child-of", "parent-of"} {
+		// A new parent, from either end; a person on the command line may
+		// cancel no wait, so is told whom to ask, as an agent is.
+		for _, kind := range []string{"child-of", "parent-of", "child-of by a person on the command line"} {
 			p, k, x := w.project(""), w.ticket(w.impl, nil), w.ticket(w.impl, nil)
 			w.added(w.impl, x, waitOn(p))
 			w.added(w.impl, k, waitOn(x))
 			from, to, by, end := k, p, w.lead, cancel(x, p)
+			if kind != "child-of" {
+				end = "To end this, ask whoever added " + x + "'s wait on " + p + " to withdraw it, or a person on the web to cancel it: "
+			}
 			if kind == "parent-of" {
 				// By an agent, which can neither withdraw nor cancel it.
 				from, to, by = p, k, w.rev
-				end = "To end this, ask whoever added " + x + "'s wait on " + p + " to withdraw it, or a person to cancel it: "
+			} else if kind != "child-of" {
+				kind, by = "child-of", w.commandLine()
 			}
 			out := w.link(by, from, linkTo(kind, to))
 			// The two waits stand: added again, each is answered as it is.

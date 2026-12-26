@@ -103,12 +103,12 @@ func LoopWarnings(c *core.Cmd, t *Ref) ([]problem.Violation, error) {
 			also = append(also, fmt.Sprintf("%s's wait on %s", of, on))
 			continue
 		}
-		end := fmt.Sprintf("To end this, ask whoever added %s's wait on %s to withdraw it, or a person to cancel it", of, on)
+		end := fmt.Sprintf("To end this, ask whoever added %s's wait on %s to withdraw it, or a person on the web to cancel it", of, on)
 		call := api.CancelWaitCommand(of, in.wait.id, in.wait.version)
 		switch {
 		case in.wait.by == c.Actor.ID:
 			end, call = fmt.Sprintf("Withdraw %s's wait on %s to end this", of, on), api.WithdrawWaitCommand(of, in.wait.id)
-		case c.Actor.Kind == core.KindHuman:
+		case c.Actor.Kind == core.KindHuman && c.Actor.Cred == core.CredWebSession:
 			end = fmt.Sprintf("Cancel %s's wait on %s to end this", of, on)
 		}
 		out = append(out, problem.Violation{Code: WarnWaitLoop, Field: "waits",
