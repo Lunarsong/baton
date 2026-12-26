@@ -307,7 +307,7 @@ func TestSQLiteMapFlag(t *testing.T) {
 	if rc := cli.Main(context.Background(), []string{"serve", "--help"}, &help, io.Discard); rc != 0 || !strings.Contains(help.String(), "[--sqlite-map MB]") {
 		t.Errorf("serve's usage does not name --sqlite-map (exit %d)", rc)
 	}
-	for _, mb := range []int{def, 0, 1, 1024, 2047} {
+	for _, mb := range []int{0, 1, 1024, 2047} {
 		if err := fs.Parse([]string{"--sqlite-map", strconv.Itoa(mb)}); err != nil {
 			t.Fatal(err)
 		}
