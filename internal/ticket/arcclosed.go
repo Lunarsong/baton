@@ -85,6 +85,11 @@ func closedMove(sp *space, state string, human bool) string {
 	return ""
 }
 
+// whoMost is the most bytes that who makes an arc's move and the state's
+// name take of its row: over it, who is only "another person", for the row
+// cuts the title before its words but, past that, their end, the state.
+const whoMost = 63
+
 // closedRow is the arc's tickets_closed row for agent, whose part it
 // names; to is the state it moves into, "" for none, and who makes that
 // move, "" for the reader. Its time and its id are
@@ -103,11 +108,14 @@ func (a ticketless) closedRow(sp *space, agent, handle, part, to, who string, wo
 		r.State, r.Actor, r.Code = a.state, handle, part
 		r.What, r.Read = "every ticket is closed", "ticket.get"
 		if to != "" {
-			does := "move it to "
+			does, label := "move it to ", sp.forType(sp.Config.ArcType()).StateLabel(to)
+			if who != "" && len(who)+len(label) > whoMost {
+				who = "another person"
+			}
 			if who != "" {
 				does = who + " moves it to "
 			}
-			r.What += " · " + does + sp.forType(sp.Config.ArcType()).StateLabel(to)
+			r.What += " · " + does + label
 		}
 	}
 	return r
