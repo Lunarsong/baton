@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -271,6 +272,12 @@ func (l *listener) run(ctx context.Context) error {
 		default:
 			if w.epochChanged {
 				if err := l.inbox.add(inboxLine{Kind: "gap", Line: "The server's epoch changed (it was restored from a backup), so events before this line may be missing: read what is new and what waits on you with baton needs. baton listen goes on from each workspace's head"}); err != nil {
+					l.say("writing the inbox: %v", err)
+				}
+				l.writeState(l.state)
+			}
+			if names := strings.Join(w.restarted, ", "); names != "" {
+				if err := l.inbox.add(inboxLine{Kind: "gap", Line: fmt.Sprintf("The server's data was put back from an older backup, so events of %s before this line may be missing: read what is new and what waits on you with baton needs. baton listen goes on from the head of %s", names, names)}); err != nil {
 					l.say("writing the inbox: %v", err)
 				}
 				l.writeState(l.state)
