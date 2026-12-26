@@ -40,6 +40,7 @@ import (
 var (
 	singleWriter = guard.Declare("single_writer", "SQLite only: a pool of 8 writer connections with deferred transactions")
 	writerFIFO   = guard.Declare("writer_fifo", "no first-come-first-served gate in front of SQLite's writer: database/sql hands the connection to a random waiter")
+	readMap      = guard.Declare("read_map", "SQLite only: the readers read the database file in pieces of a page, none of it mapped into memory")
 	readPool     = guard.Declare("read_pool", "PostgreSQL reads share the writers' pool")
 	// BusyTimeout is read by core too: switched off, nothing bounds a
 	// write's wait for the lock.
@@ -67,6 +68,16 @@ type Options struct {
 	NonDurable bool
 	// ReadConns is the size of the read pool (default 8).
 	ReadConns int
+	// MapSize is how many bytes of the SQLite database file each read
+	// connection maps into memory (mmap_size); 0 maps none. A page read
+	// through the map counts as in use, so a system short of memory keeps
+	// it: macOS drops pages read in pieces within seconds, and a Dashboard
+	// that reads thousands waits for the disk each time. An error of the
+	// disk under a mapped page, or a file cut short, ends the process, where
+	// a plain read would answer an error. Each connection has its own map, so
+	// the process's resident size counts a page once for each that read it.
+	// The writer maps nothing.
+	MapSize int64
 	// WriteConns is the PostgreSQL writer pool's size (default 32): more
 	// than the writers that queue on one workspace, so that writers wait on
 	// the row lock rather than for a connection.
@@ -169,7 +180,7 @@ func Open(ctx context.Context, o Options) (*Store, error) {
 // DSN returns the database the store opened.
 func (s *Store) DSN() string { return s.dsn }
 
-func sqliteDSN(path, txlock string, lockTimeout time.Duration, readOnly, nonDurable bool) string {
+func sqliteDSN(path, txlock string, lockTimeout time.Duration, readOnly, nonDurable bool, mapSize int64) string {
 	q := url.Values{}
 	q.Add("_pragma", "busy_timeout("+strconv.FormatInt(lockTimeout.Milliseconds(), 10)+")")
 	q.Add("_pragma", "journal_mode(WAL)")
@@ -184,6 +195,9 @@ func sqliteDSN(path, txlock string, lockTimeout time.Duration, readOnly, nonDura
 	if readOnly {
 		q.Add("_pragma", "query_only(1)")
 	}
+	if mapSize > 0 && !readMap.Off() {
+		q.Add("_pragma", "mmap_size("+strconv.FormatInt(mapSize, 10)+")")
+	}
 	q.Set("_txlock", txlock)
 	return path + "?" + q.Encode()
 }
@@ -195,7 +209,7 @@ func openSQLite(o Options) (*Store, error) {
 	}
 	s := &Store{Engine: SQLite}
 	if !o.ReadOnly {
-		w, err := sql.Open("sqlite", sqliteDSN(o.DSN, txlock, o.LockTimeout, false, o.NonDurable))
+		w, err := sql.Open("sqlite", sqliteDSN(o.DSN, txlock, o.LockTimeout, false, o.NonDurable, 0))
 		if err != nil {
 			return nil, err
 		}
@@ -205,7 +219,7 @@ func openSQLite(o Options) (*Store, error) {
 		w.SetConnMaxIdleTime(0)
 		s.W = &DB{raw: w}
 	}
-	r, err := sql.Open("sqlite", sqliteDSN(o.DSN, "deferred", o.LockTimeout, true, o.NonDurable))
+	r, err := sql.Open("sqlite", sqliteDSN(o.DSN, "deferred", o.LockTimeout, true, o.NonDurable, o.MapSize))
 	if err != nil {
 		if s.W != nil {
 			s.W.Close()

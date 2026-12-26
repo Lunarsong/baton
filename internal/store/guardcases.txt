@@ -6,6 +6,10 @@
 # G16: SQLite has one writer connection whose transactions begin IMMEDIATE.
 fail sqlite single_writer ./internal/store TestSQLiteSettingsThroughGoDriver
 
+# BAT-293: the readers map the database file, so that a system short of
+# memory keeps the pages they use.
+fail sqlite read_map ./internal/store TestSQLiteSettingsThroughGoDriver
+
 # I22, G2: one server per database; the instance lock comes before migrating.
 fail sqlite instance_lock ./internal/store TestSecondServerRefused
 fail postgres instance_lock ./internal/store TestSecondServerRefused

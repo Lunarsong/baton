@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -74,6 +75,9 @@ type Config struct {
 	// LockTimeout, WriteTimeout and ReadTimeout are the write path's limits
 	// (design 1.3; rulings R5): 5 s, 15 s and 5 s.
 	LockTimeout, WriteTimeout, ReadTimeout time.Duration
+	// SQLiteMap is how much of the SQLite database file the server's reads
+	// map into memory, in MB: 0, as a Config built by hand has it, maps none.
+	SQLiteMap int
 	// NonDurable leaves out SQLite's fullfsync on macOS. For measurements
 	// only; never for real data.
 	NonDurable bool
@@ -156,6 +160,23 @@ const MaxPollWaitLimit = 600
 // ReadTimeoutLimit is the largest --read-timeout, in seconds (ruling R225).
 const ReadTimeoutLimit = 60
 
+// SQLiteMapLimit is the largest --sqlite-map, in MB: SQLite maps no more
+// than two gigabytes of a file.
+const SQLiteMapLimit = 2047
+
+// defaultSQLiteMap is --sqlite-map unless set: on macOS, which drops the
+// parts of a file read without a map when it is short of memory, a
+// gigabyte. Elsewhere nothing is mapped unless asked: the gain was measured
+// on macOS only, and an error of the disk under a map stops the server. On
+// Windows a mapped file cannot be made smaller either (a VACUUM leaves its
+// free space at the end).
+func defaultSQLiteMap() int {
+	if runtime.GOOS == "darwin" {
+		return 1024
+	}
+	return 0
+}
+
 // RateLimit is the largest --write-rate and --request-rate, a credential's
 // writes or requests a minute (ruling R242).
 const RateLimit = 1_000_000
@@ -194,6 +215,7 @@ func Default() Config {
 		LockTimeout:        5 * time.Second,
 		WriteTimeout:       15 * time.Second,
 		ReadTimeout:        5 * time.Second,
+		SQLiteMap:          defaultSQLiteMap(),
 		Storage:            Storage{Kind: StorageDisk, MinFreeBytes: DefaultMinFreeBytes},
 	}
 }
@@ -245,6 +267,7 @@ func (c *Config) BindServe(fs *pflag.FlagSet) {
 	fs.StringVar(&c.TrustedProxyHeader, "trusted-proxy-header", c.TrustedProxyHeader, "the one forwarding header read from a trusted proxy: x-forwarded-for, forwarded or cf-connecting-ip (Cloudflare's, when its tunnel is the only proxy)")
 	fs.IntVar(&c.MaxPollWait, "max-poll-wait", c.MaxPollWait, "the longest a long-poll (event.read's or event.list's wait) is held, in seconds: 1 to 600 (behind Cloudflare, 90)")
 	fs.Var(seconds{&c.ReadTimeout}, "read-timeout", "the read limit: the longest one read runs before it answers busy, in seconds: 1 to 60 (the Dashboard shows what it read within it; a page whose read was stopped asks again by itself, for up to 30)")
+	fs.IntVar(&c.SQLiteMap, "sqlite-map", c.SQLiteMap, "how much of the SQLite database file reads map into memory, in MB: 0 to 2047; 1024 on macOS unless set, elsewhere 0 (a Mac short of memory then keeps the parts in use, and pages stay quick; an error of the disk under a mapped part stops the server, and with 0 it is answered instead)")
 	fs.IntVar(&c.RateWrites, "write-rate", c.RateWrites, "a credential's writes a minute, past which it gets 429 rate_limited: 1 to 1000000 (an actor's across its credentials, four times this)")
 	fs.IntVar(&c.RateRequests, "request-rate", c.RateRequests, "a credential's requests a minute, its writes aside (they count against --write-rate only), past which it gets 429 rate_limited: 1 to 1000000 (an actor's across its credentials, four times this)")
 	fs.BoolVar(&c.Demo, "demo", c.Demo, "seed Project A on an empty instance")
@@ -315,6 +338,9 @@ func (c *Config) Resolve(serve bool) error {
 	}
 	if c.ReadTimeout < time.Second || c.ReadTimeout > ReadTimeoutLimit*time.Second {
 		return fmt.Errorf("--read-timeout %d must be 1 to %d seconds: one read's limit is 5 by default", int64(c.ReadTimeout/time.Second), ReadTimeoutLimit)
+	}
+	if c.SQLiteMap < 0 || c.SQLiteMap > SQLiteMapLimit {
+		return fmt.Errorf("--sqlite-map %d must be 0 to %d: the MB of the SQLite database file that reads map into memory, 0 for none", c.SQLiteMap, SQLiteMapLimit)
 	}
 	if c.RateWrites < 1 || c.RateWrites > RateLimit {
 		return fmt.Errorf("--write-rate %d must be 1 to %d: a credential's writes a minute, 120 by default", c.RateWrites, RateLimit)

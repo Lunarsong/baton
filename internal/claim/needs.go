@@ -125,21 +125,25 @@ func (s *checkSpace) stranded() ([]api.CheckRow, error) {
 	if guardStrandedLapse.Off() {
 		lapses = EventRevoked
 	}
-	ended, args := `e.type IN (?, ?)`, []any{s.ws, EventRevoked, lapses}
+	byState, states := ticket.ByState(s.cfg, workflow.CategoryActive)
+	if len(states) == 0 {
+		return nil, nil
+	}
+	ended, args := `e.type || '' IN (?, ?)`, append(append([]any{s.ws}, states...), EventRevoked, lapses)
 	if !guardLapseWaits.Off() {
 		ended += ` AND NOT EXISTS (SELECT 1 FROM wait w WHERE w.workspace_id = r.workspace_id AND w.ticket_id = r.ticket_id
 			AND w.state = 'open' AND w.kind IN (?, ?, ?))`
 		args = append(args, personWaits...)
 	}
-	// +e.seq keeps SQLite, which has no statistics, on event_type: ORDER BY e.seq would walk the
-	// workspace's every event by seq.
+	// The tickets in an active state first, which are few, then each one's claims and each claim's own events: CROSS
+	// JOIN keeps that order on SQLite, which has no statistics, and || keeps it off event_type, every claim's ends.
 	rows, err := s.q.QueryContext(s.ctx, `SELECT e.seq, e.at, t.id, t.type, t.number, t.state, a.handle, COALESCE(r.end_reason, ''), r.state, e.payload
-		FROM event e
-		JOIN claim r ON r.workspace_id = e.workspace_id AND r.id = e.object_id
+		FROM ticket t CROSS JOIN claim r CROSS JOIN event e
 		JOIN connection cn ON cn.id = r.connection_id
 		JOIN actor a ON a.id = r.actor_id
-		JOIN ticket t ON t.workspace_id = r.workspace_id AND t.id = r.ticket_id
-		WHERE e.workspace_id = ? AND `+ended+` AND e.at >= ? AND r.human = ? AND cn.responsible_human = ?
+		WHERE t.workspace_id = ? AND `+byState+`
+		AND r.workspace_id = t.workspace_id AND r.ticket_id = t.id AND e.workspace_id = r.workspace_id AND e.object_id = r.id
+		AND `+ended+` AND e.at >= ? AND r.human = ? AND cn.responsible_human = ?
 		AND (r.state <> 'expired' OR COALESCE(r.idle_stop, '') <> '`+StopNoChange+`')
 		AND NOT EXISTS (SELECT 1 FROM claim n WHERE n.workspace_id = r.workspace_id AND n.ticket_id = r.ticket_id
 			AND n.id <> r.id AND n.taken_at >= r.taken_at)

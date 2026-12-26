@@ -21,8 +21,10 @@ func Owed(ctx context.Context, q store.Queryer, p api.Party, dir api.OwedDir, af
 }
 
 // checkCodes are the refusals Check shows a person of the agents they are
-// responsible for: human-only attempts, and connection_mismatch.
-var checkCodes = []string{"human_only", "connection_mismatch"}
+// responsible for: human-only attempts, and connection_mismatch. They are in
+// the words of the index security_event_refused, which the planners take
+// only for a statement that holds them, not bound.
+const checkCodes = `('human_only', 'connection_mismatch')`
 
 // Check lists the person's Check rows here: refused human-only attempts and
 // connection_mismatch by agents the person is responsible for, joined from
@@ -39,8 +41,7 @@ func Check(ctx context.Context, q store.Queryer, human string, workspaces []int6
 		JOIN credential c ON c.id = s.credential_id
 		JOIN connection m ON m.id = c.connection_id
 		LEFT JOIN actor a ON a.id = s.actor_id
-		WHERE m.responsible_human = ? AND s.code IN (?, ?) AND s.last_at >= ? ORDER BY s.first_at, s.id`,
-		human, checkCodes[0], checkCodes[1], since.At)
+		WHERE m.responsible_human = ? AND s.code IN `+checkCodes+` AND s.last_at >= ? ORDER BY s.first_at, s.id`, human, since.At)
 	if err != nil {
 		return nil, err
 	}

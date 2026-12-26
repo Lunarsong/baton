@@ -292,3 +292,8 @@ fail postgres marked_answered_audience ./internal/needs TestNewsOfAQuestionMarke
 # News read from a place in a history a restore cut starts again (BAT-285).
 fail sqlite needs_news_cut ./internal/needs TestNewsPlaces
 fail postgres needs_news_cut ./internal/needs TestNewsPlaces
+
+# What a clock set back leaves out of Check, FYI and Finished: nothing, while
+# event times never run backwards.
+fail sqlite monotonic_now ./internal/needs TestCheckAcrossClockSteps
+fail postgres monotonic_now ./internal/needs TestCheckAcrossClockSteps

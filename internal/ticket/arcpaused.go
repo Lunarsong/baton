@@ -2,9 +2,7 @@ package ticket
 
 import (
 	"context"
-	"database/sql"
 	"errors"
-	"strconv"
 	"sync/atomic"
 
 	"baton/internal/guard"
@@ -67,32 +65,21 @@ type paused struct {
 // itself, as the claim check judges each.
 func pausedWork(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Config) (*paused, error) {
 	arcType := cfg.ArcType()
-	tree, err := ReadArcTree(ctx, q, ws, arcType)
+	// The tree and every ticket under one, in one read.
+	tree, err := readArcTree(ctx, q, ws, arcType, " OR parent_id IS NOT NULL")
 	if err != nil {
 		return nil, err
 	}
-	rows, err := q.QueryContext(ctx, `SELECT id, state, type, number, parent_id FROM ticket
-		WHERE workspace_id = ? AND (parent_id IS NOT NULL OR type = ?)`, ws, arcType)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
 	p := &paused{nearest: map[string]string{}, by: map[string]string{}, in: map[string]int{}}
-	judged, state, seen := map[string]string{}, map[string]string{}, map[string]bool{}
+	judged, seen := map[string]string{}, map[string]bool{}
 	var arcs []string
-	for rows.Next() {
-		var id, st, typ string
-		var number int64
-		var parent sql.NullString
-		if err := rows.Scan(&id, &st, &typ, &number, &parent); err != nil {
-			return nil, err
-		}
-		a := tree.Above(parent.String)
+	for id, n := range tree.byID {
+		a := tree.Above(n.parent)
 		if a != "" {
 			p.nearest[id] = a
 		}
-		if typ == arcType {
-			a = tree.wsKey + "-" + strconv.FormatInt(number, 10)
+		if n.typ == arcType {
+			a = n.key
 		}
 		if a == "" {
 			continue
@@ -101,10 +88,10 @@ func pausedWork(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Co
 			seen[a] = true
 			arcs = append(arcs, a)
 		}
-		judged[id], state[id] = a, st
+		judged[id] = a
 	}
-	if err := rows.Err(); err != nil || len(arcs) == 0 {
-		return p, err
+	if len(arcs) == 0 {
+		return p, nil
 	}
 	hook := HeldByHook()
 	if hook == nil {
@@ -117,7 +104,7 @@ func pausedWork(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Co
 	for id, a := range judged {
 		if holder, ok := byArc[a]; ok {
 			p.by[id] = holder
-			p.in[state[id]]++
+			p.in[tree.byID[id].state]++
 		}
 	}
 	return p, nil

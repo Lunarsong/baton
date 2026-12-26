@@ -1,7 +1,6 @@
 package needs_test
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -546,7 +545,7 @@ func (s *soak) check() {
 // scan checks needs.get's read of the acts' events against every marked
 // event of an agent's in the workspace, whatever its type, from each one's time
 // and from the moment after: the read, which starts near its days and
-// takes an appended entry's event from the answers, leaves none out. The
+// takes an appended entry's event only for an answer, leaves none out. The
 // acts are read once for Check and Finished both.
 func (s *soak) scan() {
 	t := s.t
@@ -583,22 +582,16 @@ func (s *soak) scan() {
 			if err := needspkg.ActsTwice(ctx, pr, lead, since+days); err != nil {
 				t.Fatal(err)
 			}
-			// PA's events of the acts' types, and every workspace's answers.
-			events, answers := 0, 0
+			// PA's acts and answers.
+			reads := 0
 			var got []int64
 			for i, stmt := range pr.stmts {
-				switch {
-				case strings.Contains(stmt, "FROM entry n"):
-					answers++
-				case strings.Contains(stmt, "e.payload LIKE ?") && pr.args[i][0] == s.WS(apitest.PA):
-					events++
-				default:
-					continue
+				if strings.Contains(stmt, `e.payload LIKE '%"as_coordinator":true%'`) && pr.args[i][0] == s.WS(apitest.PA) {
+					reads++
+					got = append(got, seqs("SELECT seq FROM ("+stmt+") acts ORDER BY seq DESC", pr.args[i]...)...)
 				}
-				got = append(got, seqs("SELECT seq FROM ("+stmt+") acts WHERE workspace_id = ? ORDER BY seq DESC", append(slices.Clone(pr.args[i]), s.WS(apitest.PA))...)...)
 			}
-			if events == 1 && answers == 1 {
-				slices.SortFunc(got, func(a, b int64) int { return cmp.Compare(b, a) })
+			if reads == 1 {
 				// Each kind of act, but the waits an act satisfied on its
 				// way and the version an approved edit saved, which are no
 				// act of their own.
@@ -609,8 +602,8 @@ func (s *soak) scan() {
 					t.Errorf("the acts since %d are read from the events %v; marked since then: %v", since, got, want)
 				}
 			}
-			if events != 1 || answers != 1 {
-				t.Errorf("needs.get reads PA's acts %d times and the answers %d, want once for Check and Finished both", events, answers)
+			if reads != 1 {
+				t.Errorf("needs.get reads PA's acts %d times, want once for Check and Finished both", reads)
 			}
 		}
 	}

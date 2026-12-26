@@ -5,9 +5,11 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	"regexp"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -17,6 +19,7 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
+	"baton/internal/app"
 	"baton/internal/cli"
 	"baton/internal/config"
 	"baton/internal/store"
@@ -282,6 +285,58 @@ func TestReadTimeoutFlag(t *testing.T) {
 		rc := cli.Main(context.Background(), []string{"serve", "--data", t.TempDir(), "--listen", "nowhere", "--read-timeout", n}, io.Discard, &errb)
 		if rc != cli.ExitRefused || !strings.Contains(errb.String(), `--listen "nowhere"`) || strings.Contains(errb.String(), "--read-timeout") {
 			t.Errorf("--read-timeout %s: exit %d, %q; want it taken, and --listen refused", n, rc, errb.String())
+		}
+	}
+}
+
+// `baton serve --sqlite-map MB` is how much of the SQLite database file the
+// reads map into memory (BAT-293): the server's readers have it, its writer
+// maps none, and a value outside 0 to 2047 is refused before anything starts.
+func TestSQLiteMapFlag(t *testing.T) {
+	c := config.Default()
+	fs := pflag.NewFlagSet("serve", pflag.ContinueOnError)
+	c.BindServe(fs)
+	def := 0
+	if runtime.GOOS == "darwin" {
+		def = 1024
+	}
+	if c.SQLiteMap != def {
+		t.Fatalf("%d MB by default, want %d", c.SQLiteMap, def)
+	}
+	var help bytes.Buffer
+	if rc := cli.Main(context.Background(), []string{"serve", "--help"}, &help, io.Discard); rc != 0 || !strings.Contains(help.String(), "[--sqlite-map MB]") {
+		t.Errorf("serve's usage does not name --sqlite-map (exit %d)", rc)
+	}
+	for _, mb := range []int{0, 1, 1024, 2047} {
+		if err := fs.Parse([]string{"--sqlite-map", strconv.Itoa(mb)}); err != nil {
+			t.Fatal(err)
+		}
+		c.Data = t.TempDir()
+		a, err := app.New(context.Background(), c, app.Options{Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var r, w int64
+		errR := a.Deps.Store.R.QueryRowContext(context.Background(), "PRAGMA mmap_size").Scan(&r)
+		errW := a.Deps.Store.W.QueryRowContext(context.Background(), "PRAGMA mmap_size").Scan(&w)
+		a.Close()
+		if errR != nil || errW != nil || r != int64(mb)<<20 || w != 0 {
+			t.Errorf("--sqlite-map %d: the readers map %d bytes (%v) and the writer %d (%v)", mb, r, errR, w, errW)
+		}
+	}
+	for _, mb := range []string{"-1", "2048"} {
+		var errb bytes.Buffer
+		rc := cli.Main(context.Background(), []string{"serve", "--data", t.TempDir(), "--listen", "127.0.0.1:1", "--sqlite-map", mb}, io.Discard, &errb)
+		if want := "--sqlite-map " + mb + " must be 0 to 2047"; rc != cli.ExitRefused || !strings.Contains(errb.String(), want) {
+			t.Errorf("--sqlite-map %s: exit %d, %q; want %d and %q", mb, rc, errb.String(), cli.ExitRefused, want)
+		}
+	}
+	// 0 and 2047 are taken: what refuses them is the next check, --listen's.
+	for _, mb := range []string{"0", "2047"} {
+		var errb bytes.Buffer
+		rc := cli.Main(context.Background(), []string{"serve", "--data", t.TempDir(), "--listen", "nowhere", "--sqlite-map", mb}, io.Discard, &errb)
+		if rc != cli.ExitRefused || !strings.Contains(errb.String(), `--listen "nowhere"`) || strings.Contains(errb.String(), "--sqlite-map") {
+			t.Errorf("--sqlite-map %s: exit %d, %q; want it taken, and --listen refused", mb, rc, errb.String())
 		}
 	}
 }

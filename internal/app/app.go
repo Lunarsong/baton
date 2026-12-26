@@ -385,7 +385,7 @@ func New(ctx context.Context, cfg config.Config, opts Options) (*App, error) {
 	if err := os.MkdirAll(cfg.Data, 0o700); err != nil {
 		return nil, fmt.Errorf("data directory: %w", err)
 	}
-	st, err := store.Open(ctx, store.Options{Engine: store.Engine(cfg.Engine()), DSN: cfg.DSN(), LockTimeout: cfg.LockTimeout, NonDurable: cfg.NonDurable, Logger: opts.Logger})
+	st, err := store.Open(ctx, store.Options{Engine: store.Engine(cfg.Engine()), DSN: cfg.DSN(), LockTimeout: cfg.LockTimeout, NonDurable: cfg.NonDurable, MapSize: int64(cfg.SQLiteMap) << 20, Logger: opts.Logger})
 	if err != nil {
 		return nil, err
 	}
