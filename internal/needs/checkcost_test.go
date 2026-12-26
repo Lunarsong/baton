@@ -61,7 +61,7 @@ func TestCheckReadsWhatItShows(t *testing.T) {
 		trees := 0
 		for _, s := range pr.stmts {
 			// The projects and what is under them, read for the paused work.
-			if strings.Contains(s, "parent_id FROM ticket WHERE workspace_id = ? AND (") {
+			if strings.Contains(strings.Join(strings.Fields(s), " "), "parent_id FROM ticket WHERE workspace_id = ? AND (") {
 				trees++
 			}
 			// working_unheld makes a person no Check row (BAT-D50 B).
@@ -99,14 +99,15 @@ func TestCheckReadsWhatItShows(t *testing.T) {
 				t.Errorf("no read of %s in %d statements", name, len(pr.stmts))
 			}
 		}
-		// One ticket's own flag reads that ticket, not every one in its state.
+		// The flags of tickets named read those tickets, not every one in their states.
+		// Three, for which SQLite would take the states' index were they named too.
 		var id string
 		if err := w.Store().R.QueryRowContext(context.Background(), "SELECT id FROM ticket WHERE workspace_id = ? AND number = ?",
 			w.WS(apitest.PA), numberOf(t, made.Ticket.Key)).Scan(&id); err != nil {
 			t.Fatal(err)
 		}
 		one, named := &planReads{Queryer: w.Store().R}, 0
-		if _, err := ticket.BehindIn(context.Background(), one, w.WS(apitest.PA), []string{id}, now); err != nil {
+		if _, err := ticket.BehindIn(context.Background(), one, w.WS(apitest.PA), []string{id, "t_none", "t_other"}, now); err != nil {
 			t.Fatal(err)
 		}
 		for i, s := range one.stmts {
@@ -116,11 +117,11 @@ func TestCheckReadsWhatItShows(t *testing.T) {
 			named++
 			plan := strings.Join(queryPlan(t, w.Store().R, engine, s, one.args[i]), "\n")
 			if engine == store.SQLite && !strings.Contains(plan, "SEARCH t USING INDEX sqlite_autoindex_ticket_2 (workspace_id=? AND id=?)") {
-				t.Errorf("one ticket's flag does not find the ticket by its id:\n%s\nits plan:\n%s", s, plan)
+				t.Errorf("the flags of tickets named do not find them by id:\n%s\nits plan:\n%s", s, plan)
 			}
 		}
 		if named != 1 {
-			t.Errorf("one ticket's flag reads its holders %d times; want once", named)
+			t.Errorf("the flags of tickets named read their holders %d times; want once", named)
 		}
 	})
 }
