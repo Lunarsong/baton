@@ -362,10 +362,12 @@ func progressPage(ctx context.Context, q store.Queryer, sp *space, in *api.Progr
 		}
 	}
 	// place is where a ticket stands in the part, compared number by number.
+	// One project's rows leave out its rank, which a ticket reopened between
+	// two pages changes.
 	technical := in.Part == api.ProgressTechnical
 	place := func(f *finishedTicket) []int64 {
 		var at []int64
-		if technical || in.Order == api.ProgressByProject {
+		if in.Arc == "" && (technical || in.Order == api.ProgressByProject) {
 			at = groups[f.arc].rank(in.Order)
 		}
 		plain := int64(0)

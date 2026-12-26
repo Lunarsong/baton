@@ -455,6 +455,22 @@ func TestProgressPages(t *testing.T) {
 					WantStatus(t, http.StatusBadRequest)
 			}
 		}
+		// A ticket reopened between the pages of one project changes how much
+		// it finished, and the place of none of its rows.
+		for i := range 3 {
+			w.row(fmt.Sprintf("Code table, part %d", i), two)
+		}
+		for _, part := range []string{"rows", "technical"} {
+			read := func(more ...string) api.ProgressGetOut {
+				return w.progress(w.lead, 0, append([]string{"arc", two, "order", "project", "part", part}, more...)...)
+			}
+			all, page := rowKeys(read("limit", "50")), read("limit", "2")
+			w.setState(all[len(all)-1], "ready")
+			got := append(rowKeys(page), rowKeys(read("limit", "50", "cursor", page.NextCursor))...)
+			if want := all[:len(all)-1]; !slices.Equal(got, want) {
+				t.Errorf("%s of one project, a ticket reopened between: pages %v, want %v", part, got, want)
+			}
+		}
 	})
 }
 
