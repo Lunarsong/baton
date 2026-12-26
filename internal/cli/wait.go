@@ -210,7 +210,9 @@ waits, with the command for each.
 It keeps a cursor for each kind of wait in the configuration directory, so a
 wait started again reports at once what happened while none ran. With no
 saved cursor, it starts at each workspace's head and says so on standard
-error. Run baton needs once it has started, for what came before; the note
+error. When the server's data was put back from an older backup, so that a
+cursor is not in its history, it says so and exits 2, once: the next wait
+goes on from the head. Run baton needs once it has started, for what came before; the note
 says so, or names the call that lists it on a server older than that command.
 --decision and --ticket first read their object, so nothing done before
 the wait began is missed: a decision no longer open reports its last change
@@ -462,7 +464,7 @@ func (w *waiter) run(ctx context.Context) error {
 		if found && cur.Epoch != "" && p.Epoch != cur.Epoch {
 			_ = w.forgetCursor()
 			w.epochChanged = true
-			return Exit(ExitRefused, fmt.Errorf("the server's epoch changed since this wait's cursor was saved: it was restored from a backup, so the cursor is void and was removed. Fix: read what you owe with %s, then run baton wait again, which starts at each workspace's head", w.owedHint(ctx)))
+			return Exit(ExitRefused, fmt.Errorf("the server's epoch changed since this wait's cursor was saved: it runs on other data, so the cursor is void and was removed. Fix: read what you owe with %s, then run baton wait again, which starts at each workspace's head", w.owedHint(ctx)))
 		}
 		before := cur.After
 		cur.Epoch, found = p.Epoch, true

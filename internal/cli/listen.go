@@ -76,8 +76,9 @@ and parks: it stays running and makes no calls until credentials.json changes
 (baton enroll --replace). Any other refusal of its authentication, an Access
 sign-in among them, it writes to the log and tries again after 10 minutes,
 doubling to an hour; any other refusal after 10 minutes. When the server's
-epoch changes (it was restored from a backup), it writes a gap line, since
-events before it may be missing, and starts again at each workspace's head. It never exits on its
+data was put back from an older backup, so that the listener's place is not in
+its history, it writes a gap line that names the workspaces, since events
+before it may be missing, and goes on from their heads. It never exits on its
 own, so a service manager never restarts it in a loop.
 
 The inbox keeps the last 10,000 lines and 7 days: older lines are dropped,
@@ -271,7 +272,7 @@ func (l *listener) run(ctx context.Context) error {
 			needStart = true
 		default:
 			if w.epochChanged {
-				if err := l.inbox.add(inboxLine{Kind: "gap", Line: "The server's epoch changed (it was restored from a backup), so events before this line may be missing: read what is new and what waits on you with baton needs. baton listen goes on from each workspace's head"}); err != nil {
+				if err := l.inbox.add(inboxLine{Kind: "gap", Line: "The server's epoch changed (it runs on other data), so events before this line may be missing: read what is new and what waits on you with baton needs. baton listen goes on from each workspace's head"}); err != nil {
 					l.say("writing the inbox: %v", err)
 				}
 				l.writeState(l.state)

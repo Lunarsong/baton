@@ -18164,7 +18164,7 @@
             "$ref": "#/components/schemas/NeedsCounts"
           },
           "epoch": {
-            "description": "With since: the server's epoch, which changes when it is restored from a backup: send it as epoch beside next_since",
+            "description": "With since: names the server's data: made with it, and the same after a restore from a backup of it. Send it as epoch beside next_since",
             "type": "string"
           },
           "finished": {
@@ -18218,12 +18218,12 @@
           "next_since": {
             "description": "With since: send it as since on the next read. It passes only the news this answer gives: a workspace with more news stands at its last row given, and one whose news this read does not show, or did not read in time, stays where it was",
             "examples": [
-              "PA:1290,PB:91,PC:9"
+              "PA:1290-5e6f7a8b,PB:91-0a1b2c3d,PC:9-7d6e5f4a"
             ],
             "type": "string"
           },
           "restarted": {
-            "description": "With since: the workspaces whose cursor no longer holds, because the server was restored since (epoch differs) or the cursor is past the workspace's head: each starts where the session's digest last read",
+            "description": "With since: the workspaces whose place is not in the server's history, because its data was put back from a backup older than it, or whose epoch is another: each starts where the session's digest last read",
             "items": {
               "type": "string"
             },
@@ -19552,7 +19552,6 @@
               "connection_mismatch",
               "content_redacted",
               "csrf_failed",
-              "cursor_reset",
               "deadline_too_soon",
               "decision_closed",
               "dependency_cycle",
@@ -35151,16 +35150,6 @@
             },
             "description": "Not Found: not_found"
           },
-          "410": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDocument"
-                }
-              }
-            },
-            "description": "Gone: cursor_reset"
-          },
           "429": {
             "content": {
               "application/problem+json": {
@@ -35217,7 +35206,6 @@
           "errors": [
             "access_required",
             "connection_mismatch",
-            "cursor_reset",
             "not_found",
             "rate_limited",
             "scope_missing",
@@ -37287,14 +37275,14 @@
             }
           },
           {
-            "description": "Adds news, what happened to the caller's own things after this place: the last answer's next_since, each workspace key and the sequence number to read after; or session, from where this session's digest last read, where a workspace the list leaves out starts too. It also marks each waiting row that began since as new, and lists the session's claims about to lapse in check. The read moves nothing: the caller keeps next_since",
+            "description": "Adds news, what happened to the caller's own things after this place: the last answer's next_since, each workspace key and the place to read after, as given; or session, from where this session's digest last read, where a workspace the list leaves out starts too. It also marks each waiting row that began since as new, and lists the session's claims about to lapse in check. The read moves nothing: the caller keeps next_since",
             "explode": false,
             "in": "query",
             "name": "since",
             "schema": {
-              "description": "Adds news, what happened to the caller's own things after this place: the last answer's next_since, each workspace key and the sequence number to read after; or session, from where this session's digest last read, where a workspace the list leaves out starts too. It also marks each waiting row that began since as new, and lists the session's claims about to lapse in check. The read moves nothing: the caller keeps next_since",
+              "description": "Adds news, what happened to the caller's own things after this place: the last answer's next_since, each workspace key and the place to read after, as given; or session, from where this session's digest last read, where a workspace the list leaves out starts too. It also marks each waiting row that began since as new, and lists the session's claims about to lapse in check. The read moves nothing: the caller keeps next_since",
               "examples": [
-                "PA:1131,PB:77"
+                "PA:1131-1a2b3c4d,PB:77-9c0d1e2f"
               ],
               "maxLength": 6200,
               "pattern": "^(session|[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(-[0-9a-f]{8})?(,[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(-[0-9a-f]{8})?)*)$",
@@ -37302,12 +37290,12 @@
             }
           },
           {
-            "description": "With since: the epoch of the answer since came from. Without it a restore of the server between the two reads goes unseen",
+            "description": "With since: the epoch of the answer since came from, so that a server that runs on other data is known",
             "explode": false,
             "in": "query",
             "name": "epoch",
             "schema": {
-              "description": "With since: the epoch of the answer since came from. Without it a restore of the server between the two reads goes unseen",
+              "description": "With since: the epoch of the answer since came from, so that a server that runs on other data is known",
               "maxLength": 64,
               "pattern": "^[A-Za-z0-9_-]+$",
               "type": "string"
