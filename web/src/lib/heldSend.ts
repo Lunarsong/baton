@@ -120,6 +120,9 @@ export const holdOf = (id: string | undefined): Hold | undefined => holds.find((
 /** Whether a card on the page shows the Send of an item now. */
 export const cardShows = (id: string): boolean => holds.some((h) => h.id === id && [...(cards.get(h) ?? [])].some((c) => c.shows))
 
+/** Whether an item's Send goes as its person signs out: what its answer warns of would meet whoever is at the page next. */
+export const signingOut = (id: string): boolean => holds.some((h) => h.id === id && signedOut.has(h))
+
 /** A Send's end that no card on the page says is told here; focus says the person is on its Undo. */
 export function onUntold(t: (h: Hold, focus: boolean) => void): () => void {
   tellers.add(t)

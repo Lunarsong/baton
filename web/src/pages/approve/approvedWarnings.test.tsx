@@ -9,7 +9,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { api } from '../../api/client'
 import type { ProposalView } from '../../api/types'
-import { sessionOver } from '../../lib/heldSend'
+import { sendAllHeld, sessionOver } from '../../lib/heldSend'
 import { ToastProvider } from '../../ui/Toast'
 import { ApproveTab } from '../decide/ApproveTab'
 import { useProposalSend } from './Flow'
@@ -152,12 +152,21 @@ it('a batch whose page is left between two answers says both, once', async () =>
   expect(m.told()).toEqual([...of('PA-P1'), ...of('PA-P2'), 'Sent: your answers to 2 approvals.'])
 })
 
-it('a batch answered past the session says none of it', async () => {
+it('a batch answered past the session says its keys alone', async () => {
   const m = mount()
   const reply = late()
   await approveFirst(m)
   await m.draw(null)
   await m.pass(10_000)
   await reply()
-  expect(m.told().filter((x) => !x?.startsWith('Sent: '))).toEqual([])
+  expect(m.told()).toEqual(['Sent: PA-P1.'])
+})
+
+it('a batch sent as its person signs out says none of it', async () => {
+  const m = mount()
+  await approveFirst(m)
+  await m.draw(null)
+  await act(async () => void (await sendAllHeld()))
+  expect(vi.mocked(api.POST)).toHaveBeenCalledOnce()
+  expect(m.told()).toEqual([])
 })

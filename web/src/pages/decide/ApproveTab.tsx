@@ -21,7 +21,7 @@ import { ApiError } from '../../api/client'
 import { cx } from '../../lib/cx'
 import { guard } from '../../lib/guard'
 import { answerNotices } from '../../lib/answerNotices'
-import { cardShows, heldDraft, thisSession, tookDraft } from '../../lib/heldSend'
+import { cardShows, heldDraft, signingOut, thisSession, tookDraft } from '../../lib/heldSend'
 import { plural } from '../../lib/format'
 import { mayHaveStored, newKey } from '../../lib/useSubmit'
 import { useSession } from '../../session'
@@ -429,7 +429,8 @@ function ApproveBatch({ items, now, onDone }: { items: ApproveItem[]; now: numbe
     setSummary('')
     const still = thisSession()
     // Those with no reply yet; a request has no key a person knows it by.
-    const keys = go.map(({ c }) => (c.kind === 'request' ? 'a connection request' : c.p!.key))
+    const all = go.map(({ c }) => (c.kind === 'request' ? 'a connection request' : c.p!.key))
+    const keys = [...all]
     undo.start(
       async (): Promise<ApprovalsSent> => {
         const results = new Map<string, Result>()
@@ -467,8 +468,10 @@ function ApproveBatch({ items, now, onDone }: { items: ApproveItem[]; now: numbe
           }
           keys.shift()
         }
-        // The batch's page left, no card says them: the toasts do.
-        if (still() && !cardShows(APPROVE_BATCH)) for (const t of told) toast(t, 'info', () => true)
+        // All answered: the toast that says so past the session names them.
+        keys.push(...new Set(all))
+        // The batch's page left, no card says them: the toasts do, but never as their person signs out.
+        if (still() && !signingOut(APPROVE_BATCH) && !cardShows(APPROVE_BATCH)) for (const t of told) toast(t, 'info', () => true)
         const ok = [...results.values()].filter((r) => r.ok).length
         return { results, not: ok < go.length ? () => batchOutcomeText(outcomes()) : undefined }
       },
