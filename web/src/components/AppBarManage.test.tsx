@@ -7,11 +7,11 @@ import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-const who = vi.hoisted(() => ({ operator: false, admin: true, workspaces: true }))
+const who = vi.hoisted(() => ({ operator: false, admin: true, workspaces: true, read: true }))
 vi.mock('../api/queries', async (orig) => ({
   ...((await orig()) as Record<string, unknown>),
   useNeedsCounts: () => ({ data: { total: 4, decide: 4, ratify: 0, approve: 0, answer: 0, unblock: 0, review: 0 }, loading: false, reload: async () => {} }),
-  useWorkspaces: () => ({ data: { workspaces: who.workspaces ? [{ key: 'PA', name: 'Project A', open_tickets: 8 }] : [] }, loading: false, reload: async () => {} }),
+  useWorkspaces: () => ({ data: !who.read ? undefined : { workspaces: who.workspaces ? [{ key: 'PA', name: 'Project A', open_tickets: 8 }] : [] }, loading: false, reload: async () => {} }),
 }))
 vi.mock('../session', async (orig) => ({
   ...((await orig()) as Record<string, unknown>),
@@ -27,7 +27,8 @@ afterEach(() => {
   if (root) act(() => root!.unmount())
   root = undefined
   document.body.innerHTML = ''
-  Object.assign(who, { operator: false, admin: true, workspaces: true })
+  Object.assign(who, { operator: false, admin: true, workspaces: true, read: true })
+  vi.unstubAllGlobals()
 })
 
 function mount(path: string, ws: string | undefined = 'PA'): HTMLElement {
@@ -77,6 +78,12 @@ describe('Manage holds the places where a workspace and the server are kept', ()
     expect(words(host, 'appbar-nav')[0]).toBe('Team')
     expect(host.querySelector('#appbar-nav [role="group"]')).toBeNull()
   })
+  it('keeps its place while the workspaces are read, as the switcher does', () => {
+    Object.assign(who, { admin: false, read: false })
+    const host = mount('/w/PA/board')
+    expect(open(host)).toEqual(['Team'])
+    expect(host.querySelector('nav[aria-label="Main"] > [data-testid="nav-team"]')).toBeNull()
+  })
   it('lists the same places in Menu, under its name', () => {
     who.operator = true
     const host = mount('/w/PA/board')
@@ -101,6 +108,29 @@ describe('Manage holds the places where a workspace and the server are kept', ()
   })
   it('is not marked elsewhere', () => {
     expect(manage(mount('/w/PA/board'))?.getAttribute('aria-current')).toBeNull()
+  })
+  it.each([
+    [true, 'takes the focus it had'],
+    [false, 'takes no focus it had not'],
+  ])('closes as the nav folds, and Menu %s: %s', async (focused) => {
+    // The window's 1,100 pixels, and each read of it: one a measure of the bar.
+    let [wide, reads] = [true, 0]
+    let change = () => {}
+    const query = { get matches() { reads++; return wide }, addEventListener: (_: string, f: () => void) => { change = f }, removeEventListener: () => {} }
+    vi.stubGlobal('matchMedia', () => query)
+    const host = mount('/w/PA/board')
+    open(host)
+    if (focused) act(() => host.querySelector<HTMLElement>('#appbar-manage a')!.focus())
+    // The bar hears of the open list first, so what is counted is the fold's.
+    await act(async () => {})
+    ;[wide, reads] = [false, 0]
+    await act(async () => {
+      change()
+      await new Promise((r) => setTimeout(r, 20))
+    })
+    expect(host.querySelector('#appbar-manage')).toBeNull()
+    expect(document.activeElement === host.querySelector('[aria-controls="appbar-nav"]')).toBe(focused)
+    expect(reads, 'a measure of the width and one of the list gone, never a loop').toBe(2)
   })
   it('closes on Escape, on a press elsewhere, as focus leaves and as its page opens, and Escape gives focus back', () => {
     const host = mount('/w/PA/board')

@@ -319,7 +319,8 @@ export function AppBar({ ws, arcPage, archived, onHelp }: { ws: string | undefin
       ...(me.person.operator ? [{ to: '/admin', path: '/admin', name: 'Server admin', end: true }] : []),
     ],
   ].filter((group) => group.length > 0)
-  const one = places.length === 1 && places[0]!.length === 1 ? places[0]![0]! : undefined
+  // While the workspaces are read, Manage keeps its place, as the switcher does.
+  const one = workspaces.data && places.length === 1 && places[0]!.length === 1 ? places[0]![0]! : undefined
   const inManage = places.flat().some((p) => location.pathname === p.path || (!p.end && location.pathname.startsWith(`${p.path}/`)))
   const helpName = singleKeys ? 'Keyboard shortcuts (?)' : 'Keyboard shortcuts'
 
