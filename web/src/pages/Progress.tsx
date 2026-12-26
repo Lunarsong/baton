@@ -6,7 +6,8 @@
 // browser for each workspace, puts a slim tinted header over each project's
 // part of the card, In no project last and plain. A day is one read of six
 // rows; whatever else it holds is read when it is asked for. With ?arc= it
-// is one project's.
+// is one project's. Back from a ticket finds the page as it was left
+// (progress/place.ts).
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useConfig } from '../api/queries'
@@ -18,7 +19,7 @@ import { altFromName, pictureOf } from '../lib/attachments'
 import { cx } from '../lib/cx'
 import { plural } from '../lib/format'
 import { useNow, useStored } from '../lib/hooks'
-import { DAY_ROWS, dayGroups, dayName, daysShown, daysToReread, dayStart, doneStates, foldWords, passedWords, shortTitle, technicalWords, TITLES, type DayGroup, type DayRead, type ProgressPage as DayPage, type ProgressRow } from '../lib/progress'
+import { DAY_ROWS, dayGroups, dayName, daysShown, daysToReread, dayStart, doneStates, foldWords, passedWords, shortTitle, technicalWords, TITLES, type DayGroup, type ProgressPage as DayPage, type ProgressRow } from '../lib/progress'
 import { Button } from '../ui/Button'
 import { Checkbox } from '../ui/Check'
 import { EmptyState } from '../ui/EmptyState'
@@ -28,6 +29,7 @@ import { Key } from '../ui/Key'
 import { PictureStrip } from '../ui/PictureStrip'
 import { Skeleton } from '../ui/Skeleton'
 import { dayKey, useDayPart, useHasProjects, useProgressFeed } from './progress/data'
+import { focusLost, OpenedProvider, useDrawn, useOpened, usePlace, type ShownDay } from './progress/place'
 import s from './Progress.module.css'
 
 /** A project's key as ?arc= takes it; anything else shows every project. */
@@ -49,16 +51,22 @@ function WorkspaceProgress({ ws, arc }: { ws: string; arc?: string }) {
   const hasProjects = useHasProjects(ws)
   const [stored, setStored] = useStored<'on' | 'off'>(`baton.progress.byProject:${ws}`, 'off', ['on', 'off'])
   const grouped = !arc && stored === 'on' && hasProjects !== false
-  const [reads, setReads] = useState<ReadonlyMap<number, DayRead & { asOf: number; title?: string }>>(new Map())
-  const [loads, setLoads] = useState(1)
-  const { days, reading, next } = daysShown(today, reads, loads)
   const list = useRef<HTMLDivElement>(null)
+  const place = usePlace(list)
+  const [reads, setReads] = useState<ReadonlyMap<number, ShownDay>>(() => new Map(place.saved?.reads))
+  const [loads, setLoads] = useState(place.saved?.loads ?? 1)
+  place.keep(loads, reads)
+  const { days, reading, next } = daysShown(today, reads, loads)
+  // The days whose first read failed: Try again stands in the day's place, and Earlier waits for it.
+  const [failed, setFailed] = useState<ReadonlySet<number>>(new Set())
+  const stuck = days.some((d) => failed.has(d))
 
   const onRead = useCallback(
     (day: number, d: DayPage) =>
       setReads((m) => new Map(m).set(day, { total: d.total, rows: Math.min(DAY_ROWS, d.rows?.length ?? 0), earlier: d.earlier_at, asOf: d.as_of_seq, title: arc && d.projects?.find((p) => p.key === arc)?.title })),
     [arc],
   )
+  const onFailed = useCallback((day: number, is: boolean) => setFailed((f) => (f.has(day) === is ? f : new Set(is ? [...f, day] : [...f].filter((d) => d !== day)))), [])
 
   // A ticket finished or reopened reads its day again, and no other.
   const done = doneStates(cfg?.config.workflow, cfg?.arc_workflow_effective)
@@ -80,23 +88,25 @@ function WorkspaceProgress({ ws, arc }: { ws: string; arc?: string }) {
     () => invalidate(`progress.get:${ws}`),
   )
 
-  // Earlier's first new day takes the focus once it is there, unless the reader has moved on.
+  // Earlier's first new day takes the focus once it is there, or Try again if one could not be read, unless the reader has moved on.
   const from = useRef<number>(undefined)
   useEffect(() => {
     const day = from.current
     const at = day === undefined ? null : list.current?.querySelector<HTMLElement>(`[data-day="${day}"] h2`)
     if (!at || reading) return
     from.current = undefined
-    const on = document.activeElement
-    if (!on || on === document.body || on.matches('[data-testid="progress-earlier"]')) at.focus()
+    if (focusLost() || document.activeElement!.matches('[data-testid="progress-earlier"]')) at.focus()
   })
+  useEffect(() => {
+    if (stuck && from.current !== undefined && focusLost()) list.current?.querySelector<HTMLElement>('[data-failed] button')?.focus()
+  }, [stuck])
 
   const nothing = !reading && days.every((d) => reads.get(d)?.total === 0)
   const title = [...reads.values()].find((r) => r.title)?.title
   const project = arc === 'none' ? 'no project' : title ? `${arc} ${shortTitle(title)}` : arc
   return (
     <Page title="Progress" docTitle={`Progress · ${name}`} sub={`What was built in ${name}, newest first, with its pictures.`} testid="progress-page">
-      <div className={s.topline}>
+      <div className={s.topline} {...place.follows}>
         {arc ? (
           <p className={s.only} data-testid="progress-only">
             <span>
@@ -111,17 +121,19 @@ function WorkspaceProgress({ ws, arc }: { ws: string; arc?: string }) {
         )}
         {!arc && (hasProjects || grouped) && <Checkbox label="Group by project" checked={grouped} onChange={(e) => setStored(e.target.checked ? 'on' : 'off')} data-testid="progress-by-project" />}
       </div>
-      <div className={s.days} ref={list}>
-        {days.map((day) => (
-          <Day key={day} ws={ws} day={day} arc={arc} grouped={grouped} onRead={onRead} />
-        ))}
+      <div className={s.days} ref={list} {...place.follows}>
+        <OpenedProvider value={place.context}>
+          {days.map((day) => (
+            <Day key={day} ws={ws} day={day} arc={arc} grouped={grouped} onRead={onRead} onFailed={onFailed} />
+          ))}
+        </OpenedProvider>
         {nothing && (
           <EmptyState title="Nothing finished yet" testid="progress-empty">
             A ticket shows here on the day it is done, with the pictures of its result.
           </EmptyState>
         )}
       </div>
-      {(next !== undefined || (loads > 1 && reading)) && (
+      {!stuck && (next !== undefined || (loads > 1 && reading)) && (
         <div className={s.earlier}>
           <Button
             aria-busy={reading || undefined}
@@ -141,22 +153,31 @@ function WorkspaceProgress({ ws, arc }: { ws: string; arc?: string }) {
 }
 
 /** One day: its heading and its card. A day that finished nothing draws nothing; its read still names the day before. */
-function Day({ ws, day, arc, grouped, onRead }: { ws: string; day: number; arc?: string; grouped: boolean; onRead: (day: number, d: DayPage) => void }) {
+function Day({ ws, day, arc, grouped, onRead, onFailed }: { ws: string; day: number; arc?: string; grouped: boolean; onRead: (day: number, d: DayPage) => void; onFailed: (day: number, is: boolean) => void }) {
   const now = useNow(60_000)
   const id = useId()
   const list = useRef<HTMLUListElement>(null)
-  const [want, setWant] = useState(DAY_ROWS)
+  const [want, setWant] = useOpened<number>(`${day} rows`, DAY_ROWS)
   const order = grouped ? 'project' : 'pictures'
   const read = useDayPart(ws, day, { arc, order }, grouped ? DAY_ROWS : want)
   const d = read.data
   useEffect(() => {
     if (d) onRead(day, d)
   }, [d, day, onRead])
+  const lost = !d && !!read.error
+  useEffect(() => onFailed(day, lost), [day, lost, onFailed])
   const rows = d?.rows ?? []
-  const willFocus = useFocusNew(list, rows)
+  const willFocus = useFocusNew(list, rows, read)
   const ask = askFor(want, setWant, read)
   const failed = !!read.error && d?.order !== order && <ErrorState error={read.error} what={dayName(day, now)} onRetry={() => read.reload()} inline />
-  if (!d) return failed || <Skeleton what="what was finished" kind="rows" rows={3} />
+  if (!d)
+    return failed ? (
+      <div data-failed="">{failed}</div>
+    ) : (
+      <div data-waiting="">
+        <Skeleton what="what was finished" kind="rows" rows={3} />
+      </div>
+    )
   if (d.total === 0) return null
   // The read before a switch stays until the other order's is there, drawn as it was read.
   const byProject = d.order === 'project'
@@ -225,16 +246,17 @@ function Projects({ ws, day, d }: { ws: string; day: number; d: DayPage }) {
  */
 function Group({ ws, day, g }: { ws: string; day: number; g: DayGroup }) {
   const list = useRef<HTMLUListElement>(null)
-  const [open, setOpen] = useState(false)
-  const [want, setWant] = useState<number | null>(null)
   const arc = g.key ?? 'none'
+  const [open, setOpen] = useOpened<boolean>(`${day} ${arc} open`, false)
+  const [want, setWant] = useOpened<number | null>(`${day} ${arc} rows`, null)
   const technicalOnly = g.finished === g.technical
   const folded = !technicalOnly && g.rows.length === 0
   const read = useDayPart(ws, day, { arc, order: 'project' }, technicalOnly ? null : folded ? (open ? (want ?? DAY_ROWS) : null) : want)
   const rows = read.data?.rows ?? g.rows
   const hidden = read.data ? read.data.rows_more : folded ? 0 : g.hidden
-  const willFocus = useFocusNew(list, rows)
+  const willFocus = useFocusNew(list, rows, read)
   const ask = askFor(want, setWant, read)
+  useDrawn(read)
   const what = g.key ? `of ${g.title || g.key}` : 'in no project'
   const show = (words: string) => <Show open={open} what={`${words} ${what}`} onClick={() => setOpen(!open)} />
   return (
@@ -327,7 +349,7 @@ function Row({ ws, r, project = false }: { ws: string; r: ProgressRow; project?:
 
 /** Technical tickets in one line, their titles under it once Show opens them. */
 function Technical({ ws, day, arc, n, words, what = '' }: { ws: string; day: number; arc?: string; n: number; words: string; what?: string }) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useOpened<boolean>(`${day} ${arc ?? ''} technical`, false)
   const name = `${technicalWords(n)} ${what}`.trim()
   return (
     <li data-testid="progress-technical">
@@ -344,12 +366,13 @@ function Technical({ ws, day, arc, n, words, what = '' }: { ws: string; day: num
 /** Technical tickets by title alone, ten at first; each opens its ticket. */
 function Titles({ ws, day, arc, label }: { ws: string; day: number; arc?: string; label: string }) {
   const list = useRef<HTMLUListElement>(null)
-  const [want, setWant] = useState(TITLES)
+  const [want, setWant] = useOpened<number>(`${day} ${arc ?? ''} titles`, TITLES)
   const read = useDayPart(ws, day, { arc, part: 'technical' }, want)
   const rows = read.data?.rows ?? []
   const more = read.data?.rows_more ?? 0
-  const willFocus = useFocusNew(list, rows)
+  const willFocus = useFocusNew(list, rows, read)
   const ask = askFor(want, setWant, read)
+  useDrawn(read)
   return (
     <ul className={s.titles} aria-label={label} ref={list} data-testid="progress-titles">
       {rows.map((r) => (
@@ -386,7 +409,7 @@ function askFor(want: number | null, set: (n: number) => void, read: Read): (n: 
 /** The first read of what Show opened: on its way, or refused with Try again. */
 function Waiting({ read }: { read: Read }) {
   return (
-    <li className={s.more}>
+    <li className={s.more} data-waiting={read.error ? undefined : ''}>
       <span role="status">{read.error ? <Failed read={read} /> : 'Reading…'}</span>
     </li>
   )
@@ -396,7 +419,7 @@ function Failed({ read }: { read: Read }) {
   return (
     <>
       They could not be read.{' '}
-      <button type="button" className={s.show} onClick={() => void read.reload()}>
+      <button type="button" className={s.show} onClick={() => void read.reload()} data-testid="progress-retry">
         Try again
       </button>
     </>
@@ -425,17 +448,19 @@ function Show({ open, what, onClick }: { open: boolean; what: string; onClick: (
   )
 }
 
-/** Gives the focus to the first ticket a longer read adds, as the button that asked for it goes, unless the reader has moved on. */
-function useFocusNew(list: RefObject<HTMLElement | null>, rows: readonly { key: string }[]): () => void {
+/** Gives the focus to the first ticket a longer read adds, or to Try again when it fails, as the button that asked for it goes, unless the reader has moved on. */
+function useFocusNew(list: RefObject<HTMLElement | null>, rows: readonly { key: string }[], read: Read): () => void {
   const from = useRef<number>(undefined)
   useEffect(() => {
     if (from.current === undefined || rows.length <= from.current) return
     const next = rows[from.current]!.key
     from.current = undefined
-    const on = document.activeElement
-    if (on && on !== document.body && !on.matches('[data-testid="progress-more"]')) return
-    list.current?.querySelector<HTMLElement>(`[data-ticket="${next}"] a`)?.focus()
+    if (focusLost() || document.activeElement!.matches('[data-testid="progress-more"]')) list.current?.querySelector<HTMLElement>(`[data-ticket="${next}"] a`)?.focus()
   }, [list, rows])
+  const failed = !!read.error
+  useEffect(() => {
+    if (failed && from.current !== undefined && focusLost()) list.current?.querySelector<HTMLElement>('[data-testid="progress-retry"]')?.focus()
+  }, [list, failed])
   return () => {
     from.current = rows.length
   }

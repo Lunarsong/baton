@@ -55,12 +55,15 @@ R216 puts the admin places under one menu, so the bar has room for the daily one
 | Chips: All, For you, one a project | A check box, Group by project, off at first and kept in the browser for each workspace; only on a board that has projects | The owner's choice (BAT-D127); a large board has more projects than chips fit |
 | Every row with a picture | A picture only where one shows the result: at most three, then "+n", which opens the ticket | Most tickets have none, and an option's picture is not what was built |
 | Every ticket for the owner listed | Six rows a day, then Show more | A busy day is read in a minute |
-| "impl-2 · approved by lead" | "approved by lead", or "approved by agents" | Who built it is on the ticket |
+| "impl-2 · approved by lead" | "approved by lead" or "approved by agents"; "closed by" either where nobody approved it; nothing where no move finished it | Who built it is on the ticket |
 | "3 technical tickets closed on review: PA-44, PA-45, PA-46" | Their count by project, most first, three named; Show opens titles, ten at first | A list of keys tells a person nothing |
 
 - **Grouped**, a day stays one card. Each project has a slim tinted header with a folder mark, its name (a link to its page), its key and what it finished; In no project is last, in plain grey with a dashed mark, a look held by one rule of the stylesheet. A project with only technical tickets is its header, their number and Show. A day names four projects, then "n more projects" with what they finished, in words: a row of one of those has its project's name over it, without counts.
 - **A day is one read** of six rows. When they stop inside a project, Show more stands there; a later project with rows has its header and Show. Each reads that project alone, and reads on past an answer that stops at its size.
 - **The first load** goes back until three days or twelve rows show; Earlier goes on. A ticket finished with the page open reads its day again, and so does one reopened: when only its day's count held it, every day on screen is read again. A day read once stays on screen, over midnight too.
+- **An approval** is one that leads to review or done, whatever the workspace calls the move, or a review the closing move had to pass on. It holds while the ticket goes on, and ends with a reject, a reopen, or a move back over the step it was approved in. An answer that sends a ticket back into work is none.
+- **Back from a ticket, and Forward to the page**, finds the days, the open lists with as many titles, the scroll and the focus on the link followed, kept for the history entry as the board keeps its own. A visit opened anew starts at the top with three days. The days are read again behind it: one that changed since shows what it holds now under the same open lists, and when the link's ticket has left its day, the day's heading has the focus.
+- **A read that fails** leaves one way to try again, in the place of what it was for, and the focus on it: Earlier goes while a day it asked for could not be read, and Show more while its rows could not.
 
 ## Open for the owner
 

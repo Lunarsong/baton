@@ -4,7 +4,7 @@
 // spec's (e2e/314-progress.spec.ts).
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
-import { MemoryRouter, Route, Routes } from 'react-router'
+import { MemoryRouter, Route, Routes, useNavigate, type NavigateFunction } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ProgressPage as Answer, ProgressRow } from '../lib/progress'
 
@@ -56,6 +56,7 @@ vi.mock('../lib/listFeed', () => ({
 
 const { ProgressPage } = await import('./Progress')
 const { clearCache } = await import('../api/useApi')
+const { progressPlaces } = await import('./progress/place')
 
 const row = (n: number, arc?: string, more: Partial<ProgressRow> = {}): ProgressRow => ({
   key: `PA-${n}`,
@@ -84,6 +85,7 @@ beforeEach(() => {
   heard = undefined
   localStorage.clear()
   clearCache()
+  progressPlaces.forget()
 })
 afterEach(() => {
   if (root) act(() => root!.unmount())
@@ -93,14 +95,22 @@ afterEach(() => {
 })
 const settle = () => act(async () => void (await vi.advanceTimersByTimeAsync(20)))
 
+let go: NavigateFunction
+function Elsewhere() {
+  go = useNavigate()
+  return null
+}
+
 async function open(path = '/w/PA/progress') {
   const host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
   act(() =>
     root!.render(
-      <MemoryRouter initialEntries={[path]}>
+      <MemoryRouter initialEntries={['/w/PA/board', path]}>
+        <Elsewhere />
         <Routes>
+          <Route path="*" element={null} />
           <Route path="/w/:ws/progress" element={<ProgressPage />} />
         </Routes>
       </MemoryRouter>,
@@ -171,6 +181,8 @@ describe('technical tickets', () => {
     expect(host.querySelector('[data-testid="progress-more"]')).toBeNull()
     await press(button(host, 'Hide 45 technical tickets'))
     expect(links()).toHaveLength(0)
+    await press(button(host, 'Show 45 technical tickets'))
+    expect(links()).toHaveLength(10)
   })
 
   it('say what is left when an answer fails on the way, and read on when asked again', async () => {
@@ -187,6 +199,126 @@ describe('technical tickets', () => {
     await press(button(host, 'Show 12 more of 45 technical tickets'))
     expect(host.querySelectorAll('[data-testid="progress-titles"] a')).toHaveLength(45)
   })
+})
+
+describe('the reader’s place', () => {
+  /** Five days, each of 12 technical tickets and, on the 21st, two with rows. */
+  const days = [24, 23, 21, 18, 14]
+  let gone: string[] = []
+  const scrolled = vi.fn()
+  const world = (q: Query): Answer => {
+    const n = days.find((d) => onDay(q, d))
+    const next = days.find((d) => day(d) < Date.parse(q.from))
+    if (!n) return page({ earlier_at: next && day(next) + 9 * H })
+    const rows = (n === 21 ? [row(1), row(2)] : []).filter((r) => !gone.includes(r.key))
+    const titles = Array.from({ length: 12 }, (_, i) => row(n * 100 + i, undefined, { line: undefined })).filter((r) => !gone.includes(r.key))
+    return page({ total: rows.length + titles.length, technical: titles.length, projects: [{ finished: rows.length + titles.length, technical: titles.length }], earlier_at: next && day(next) + 9 * H, ...part(q.part === 'technical' ? titles : rows, q) })
+  }
+  const heads = (host: ParentNode) => texts(host, 'h2').map((t) => t!.split(' · ')[0])
+  const titles = (host: ParentNode) => [...host.querySelectorAll<HTMLAnchorElement>('[data-testid="progress-titles"] a')]
+  const to = async (where: string | number) => {
+    act(() => void (typeof where === 'number' ? go(where) : go(where)))
+    await settle()
+  }
+  /** Five days on screen, the 18th's twelve titles open, the page scrolled, and the link followed. */
+  async function left(follow: (host: HTMLElement) => HTMLElement) {
+    const host = await open()
+    await press(button(host, 'Earlier'))
+    await press(button(host.querySelector(`[data-day="${day(18)}"]`)!, 'Show 12 technical tickets'))
+    await press(button(host, 'Show 2 more of 12 technical tickets'))
+    vi.stubGlobal('scrollY', 640)
+    const link = follow(host)
+    await press(link)
+    expect(host.querySelector('h2')).toBeNull()
+    return host
+  }
+  beforeEach(() => {
+    gone = []
+    answer = world
+    scrolled.mockClear()
+    vi.stubGlobal('scrollTo', scrolled)
+  })
+  afterEach(() => vi.unstubAllGlobals())
+  const all = ['Thu 24 Dec', 'Wed 23 Dec', 'Mon 21 Dec', 'Fri 18 Dec', 'Mon 14 Dec']
+
+  it('is found again on Back from a ticket, and on Forward to the page: its days, its open lists, its scroll and the link followed', async () => {
+    const host = await left((h) => titles(h)[11]!)
+    for (const [away, back] of [[0, -1], [-1, 1]] as const) {
+      if (away) await to(away)
+      scrolled.mockClear()
+      await to(back)
+      expect(heads(host)).toEqual(all)
+      expect(titles(host)).toHaveLength(12)
+      expect(scrolled.mock.calls).toEqual([[expect.objectContaining({ top: 640 })]])
+      expect(document.activeElement).toBe(titles(host)[11])
+      vi.stubGlobal('scrollY', 640)
+    }
+  })
+
+  it('is a visit’s own: opened anew, the page starts afresh', async () => {
+    const host = await left((h) => titles(h)[0]!)
+    scrolled.mockClear()
+    await to('/w/PA/progress')
+    expect(heads(host)).toEqual(all.slice(0, 3))
+    expect(titles(host)).toHaveLength(0)
+    expect(scrolled).not.toHaveBeenCalled()
+    expect(document.activeElement).toBe(document.body)
+  })
+
+  it.each([['at once', true], ['shown first as it was', false]])('has a day that changed since as it is now, %s; its heading takes the focus of a ticket that has left it', async (_, unread) => {
+    const host = await left((h) => h.querySelector<HTMLElement>('[data-ticket="PA-1"] a')!)
+    if (unread) clearCache()
+    else await act(async () => void (await vi.advanceTimersByTimeAsync(60_000)))
+    gone = ['PA-1', 'PA-1803']
+    await to(-1)
+    expect(heads(host)).toEqual(all)
+    expect(titles(host).map((a) => a.getAttribute('href'))).not.toContain('/t/PA-1803')
+    expect(titles(host)).toHaveLength(11)
+    expect(document.activeElement?.textContent).toBe('Mon 21 Dec · 13 finished')
+  })
+
+  it('after a reload waits for the days and lists to be read, and leaves a reader who has moved on where they are', async () => {
+    for (const moved of [false, true]) {
+      const host = await left((h) => titles(h)[0]!)
+      // A reload keeps the tab's session storage alone.
+      const kept = sessionStorage.getItem('baton.progress-places')!
+      progressPlaces.forget()
+      sessionStorage.setItem('baton.progress-places', kept)
+      clearCache()
+      const lists: (() => void)[] = []
+      const waits = (q: Query) => (q.part === 'technical' ? (new Promise((done) => lists.push(() => done(world(q)))) as unknown as Answer) : world(q))
+      answer = waits
+      scrolled.mockClear()
+      await to(-1)
+      expect(heads(host)).toEqual(all)
+      expect(scrolled).not.toHaveBeenCalled()
+      // Left and come back to before it was all there, it is still to be found.
+      vi.stubGlobal('scrollY', 0)
+      await to(1)
+      await to(-1)
+      if (moved) window.dispatchEvent(new Event('wheel'))
+      for (const done of lists) done()
+      await settle()
+      expect(titles(host)).toHaveLength(12)
+      if (!moved) expect(scrolled).toHaveBeenCalledWith(expect.objectContaining({ top: 640 }))
+      expect(scrolled).toHaveBeenCalledTimes(moved ? 0 : 1)
+      expect(document.activeElement).toBe(moved ? document.body : titles(host)[0])
+      act(() => root!.unmount())
+      root = undefined
+      document.body.innerHTML = ''
+      clearCache()
+      progressPlaces.forget()
+      answer = world
+    }
+  })
+})
+
+it('a page load’s first entry keeps its place in memory alone: every load names it alike', () => {
+  const place = { y: 1, loads: 1, reads: [], opened: [] }
+  progressPlaces.remember('default', place)
+  progressPlaces.remember('a1b2', place)
+  expect(progressPlaces.recall('default')).toEqual(place)
+  expect(JSON.parse(sessionStorage.getItem('baton.progress-places')!)).toEqual([['a1b2', place]])
 })
 
 describe('a day grouped by project', () => {
@@ -283,6 +415,45 @@ describe('a read that fails', () => {
     await press(button(host, 'Try again'))
     expect(host.querySelectorAll('[data-testid="progress-project"]')).toHaveLength(1)
     expect(host.querySelector('[role="alert"]')).toBeNull()
+  })
+
+  it('of Earlier’s leaves one way to try again, with the focus on it, and goes on from there', async () => {
+    let refuse = true
+    answer = (q) => {
+      const at = [24, 23, 22, 21].find((d) => onDay(q, d))
+      if (at === 21 && refuse) throw new Error('refused')
+      const next = [24, 23, 22, 21].find((d) => day(d) < Date.parse(q.from))
+      return page({ total: at ? 1 : 0, technical: at ? 1 : 0, projects: at ? [{ finished: 1, technical: 1 }] : [], earlier_at: next && day(next) + 9 * H })
+    }
+    const host = await open()
+    const again = () => [...host.querySelectorAll('button')].filter((b) => b.textContent === 'Try again')
+    await press(button(host, 'Earlier'))
+    expect(host.querySelector('[role="alert"]')).not.toBeNull()
+    expect(host.querySelector('[data-testid="progress-earlier"]')).toBeNull()
+    expect(again()).toHaveLength(1)
+    expect(document.activeElement).toBe(again()[0])
+    refuse = false
+    await press(again()[0]!)
+    expect(texts(host, 'h2')).toHaveLength(4)
+    expect(document.activeElement?.textContent).toBe('Mon 21 Dec · 1 finished')
+  })
+
+  it('of Show more puts the focus on Try again, then on the first new ticket', async () => {
+    let refuse = true
+    const all = Array.from({ length: 14 }, (_, i) => row(i + 1))
+    answer = (q) => {
+      if (q.limit > 6 && refuse) throw new Error('refused')
+      return onDay(q, 26) ? page({ total: 14, projects: [{ finished: 14, technical: 0 }], ...part(all, q) }) : page({})
+    }
+    const host = await open()
+    await press(button(host, 'Show 8 more on Sat 26 Dec'))
+    expect(document.activeElement?.textContent).toBe('Try again')
+    await press(button(host, 'Try again'))
+    expect(document.activeElement?.textContent).toBe('Try again')
+    refuse = false
+    await press(button(host, 'Try again'))
+    expect(host.querySelectorAll('[data-testid="progress-row"]')).toHaveLength(14)
+    expect(document.activeElement?.getAttribute('href')).toBe('/t/PA-7')
   })
 
   it('of whether there are projects leaves the switch where this browser has it on', async () => {

@@ -5,6 +5,7 @@
 // (Cmd, Ctrl, Shift or Alt held, or the middle button) is the link's own:
 // the card's link is the ticket's full page.
 import { guard } from './guard'
+import { placesOf } from './places'
 
 const plainOnly = guard('ui_peek_plain_click', 'every click on a card opens it in place, so a Cmd-, Ctrl-, Shift- or middle click no longer opens the full page in a new tab or window')
 
@@ -53,38 +54,13 @@ export interface BoardPlace {
   focus?: string
 }
 
-const places = new Map<string, BoardPlace>()
-const storeKey = 'baton.board-places'
-const KEEP = 30
+const places = placesOf('baton.board-places', validPlace)
 
-/**
- * Remembers the board's place for a history entry (its location key), in
- * memory and in this tab's session storage, so a reload keeps it too. The
- * newest KEEP entries are kept.
- */
-export function rememberPlace(entry: string, place: BoardPlace): void {
-  places.delete(entry)
-  places.set(entry, place)
-  while (places.size > KEEP) places.delete(places.keys().next().value!)
-  try {
-    sessionStorage.setItem(storeKey, JSON.stringify([...places.entries()]))
-  } catch {
-    // Storage can be off or full; the place is only a convenience.
-  }
-}
+/** Remembers the board's place for a history entry (its location key). */
+export const rememberPlace = places.remember
 
 /** The board's place remembered for a history entry, if any. */
-export function recallPlace(entry: string): BoardPlace | undefined {
-  if (!places.has(entry)) {
-    try {
-      const all = JSON.parse(sessionStorage.getItem(storeKey) ?? '[]') as [string, BoardPlace][]
-      for (const [k, v] of all) if (!places.has(k) && validPlace(v)) places.set(k, v)
-    } catch {
-      // Unreadable: nothing remembered.
-    }
-  }
-  return places.get(entry)
-}
+export const recallPlace = places.recall
 
 function validPlace(v: unknown): v is BoardPlace {
   const p = v as BoardPlace
@@ -92,11 +68,4 @@ function validPlace(v: unknown): v is BoardPlace {
 }
 
 /** Forgets every remembered place (tests). */
-export function forgetPlaces(): void {
-  places.clear()
-  try {
-    sessionStorage.removeItem(storeKey)
-  } catch {
-    // Nothing to forget.
-  }
-}
+export const forgetPlaces = places.forget
