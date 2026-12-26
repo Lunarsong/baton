@@ -66,21 +66,26 @@ export interface DayRead {
 /**
  * The days to show, today first: each day's read names the next one that
  * holds something, until the loads asked for have their days or their rows.
- * reading: the last of days is not read yet. next: the day Earlier starts at.
+ * A day read once stays: neither a ticket finished since, which fills the
+ * loads sooner, nor a new day not read yet, as at midnight, takes it away.
+ * reading: one of days is not read yet. next: the day Earlier starts at.
  */
 export function daysShown(today: number, reads: ReadonlyMap<number, DayRead>, loads: number, cal = here): { days: number[]; reading: boolean; next?: number } {
   const days = [today]
+  const read = [...reads.keys()].sort((a, b) => b - a)
+  let reading = false
   let full = 0
   let rows = 0
   for (;;) {
     const at = days[days.length - 1]!
     const r = reads.get(at)
-    if (!r) return { days, reading: true }
-    if (r.total > 0) full++
-    rows += r.rows
-    const next = r.earlier === undefined ? undefined : dayStart(r.earlier, cal)
-    if (next === undefined || next >= at) return { days, reading: false }
-    if (full >= loads * LOAD_DAYS || rows >= loads * LOAD_ROWS) return { days, reading: false, next }
+    if (!r) reading = true
+    if (r?.total) full++
+    rows += r?.rows ?? 0
+    const next = !r ? read.find((d) => d < at) : r.earlier === undefined ? undefined : dayStart(r.earlier, cal)
+    if (next === undefined || next >= at) return { days, reading }
+    const more = read.some((d) => d <= next)
+    if (!more && (full >= loads * LOAD_DAYS || rows >= loads * LOAD_ROWS)) return { days, reading, next }
     days.push(next)
   }
 }

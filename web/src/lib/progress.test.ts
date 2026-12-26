@@ -60,6 +60,16 @@ describe('daysShown', () => {
     expect(shown([[26, read(1, 1, 24)], [24, read(1, 0)]])).toEqual({ days: [d(26), d(24)], reading: false })
   })
 
+  it('keeps a day it has read when a ticket finished today fills the load before it', () => {
+    const before: [number, DayRead][] = [[26, read(0, 0, 23)], [23, read(4, 3, 21)], [21, read(5, 0, 18)], [18, read(3, 1, 16)]]
+    const after: [number, DayRead][] = [[26, read(1, 1, 23)], ...before.slice(1)]
+    expect(shown(after)).toEqual(shown(before))
+  })
+
+  it('keeps the days it has read while a new day is read, as at midnight', () => {
+    expect(shown([[25, read(2, 2, 23)], [23, read(1, 1)]])).toEqual({ days: [26, 25, 23].map(d), reading: true })
+  })
+
   it('never goes round on a read that names its own day', () => {
     expect(shown([[26, read(1, 1, 26)]])).toEqual({ days: [d(26)], reading: false })
   })
