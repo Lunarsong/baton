@@ -137,7 +137,7 @@ func TestNeedsOlderServer(t *testing.T) {
 	}
 	writePrivate(t, file, strings.Replace(string(b), "PA:41", "PA:40-0badc0de", 1))
 	asked = nil
-	if r := run(t, "--config-dir", cfg, "needs"); r.code != cli.ExitNothing || fmt.Sprint(asked) != "[PA:40-0badc0de PA:40]" || needsPlace(t, cfg, "needs") != "PA:41" {
+	if r := run(t, "--config-dir", cfg, "needs"); r.code != cli.ExitNothing || fmt.Sprint(asked) != "[PA:40-0badc0de PA:40]" || needsPlace(t, cfg, "needs") != "ep1 PA:41" {
 		t.Errorf("exit %d, asked %v, place %q: %s", r.code, asked, needsPlace(t, cfg, "needs"), r.stderr)
 	}
 }
