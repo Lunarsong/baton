@@ -24601,7 +24601,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDocument"];
                 };
             };
-            /** @description Unprocessable Entity: dependency_cycle, idempotency_key_reused, redaction_lint */
+            /** @description Unprocessable Entity: dependency_cycle, idempotency_key_reused, invalid_reference, no_eligible_answerer, not_member, redaction_lint, reserved_wait_kind, ticket_closed, too_many_waits */
             422: {
                 headers: {
                     [name: string]: unknown;

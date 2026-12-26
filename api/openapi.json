@@ -44372,7 +44372,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity: dependency_cycle, idempotency_key_reused, redaction_lint"
+            "description": "Unprocessable Entity: dependency_cycle, idempotency_key_reused, invalid_reference, no_eligible_answerer, not_member, redaction_lint, reserved_wait_kind, ticket_closed, too_many_waits"
           },
           "429": {
             "content": {
@@ -44437,14 +44437,20 @@
             "dependency_cycle",
             "human_only",
             "idempotency_key_reused",
+            "invalid_reference",
+            "no_eligible_answerer",
             "not_found",
+            "not_member",
             "rate_limited",
             "redaction_lint",
+            "reserved_wait_kind",
             "role_not_held",
             "scope_missing",
             "session_ended",
+            "ticket_closed",
             "token_revoked",
             "too_large",
+            "too_many_waits",
             "unauthenticated",
             "unsupported_media_type",
             "validation_failed",
@@ -44453,7 +44459,9 @@
           ],
           "events": [
             "claim.broken",
-            "wait.added"
+            "wait.added",
+            "wait.satisfied",
+            "ticket.unblocked"
           ]
         }
       }
