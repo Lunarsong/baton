@@ -678,7 +678,7 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
   const briefDesign = arcProps && !summaryFirst ? arcProps.ws : undefined
   const arcTop = arcProps && (
     <div className={s.arcTop} data-testid="arc-top">
-      {editingSummary ? summaryPanel : <ArcBrief t={t} summary={cur?.summary} design={briefDesign} />}
+      {editingSummary ? summaryPanel : <ArcBrief t={t} summary={cur?.summary} design={briefDesign} built={t.category === 'done' || !arcProps?.rollup || !!arcProps.rollup.states?.done} />}
       {summaryFirst && <ArcSummary ws={arcProps.ws} arc={t.key} summary={cur?.summary} now={now} phase={arcProps.phase} />}
     </div>
   )

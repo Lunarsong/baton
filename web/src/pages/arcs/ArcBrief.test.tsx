@@ -48,6 +48,7 @@ describe('the folded brief', () => {
     try {
       const host = await draw(<ArcBrief t={ticket('PA-1')} summary={summary()} design="PA" />)
       expect(heads(host).slice(-2)).toEqual(['Built', 'Design'])
+      expect(heads(await draw(<ArcBrief t={ticket('PA-1')} summary={summary()} design="PA" built={false} />))).not.toContain('Built')
       expect(host.querySelector('[data-testid="arc-built-row"] a')?.getAttribute('href')).toBe('/w/PA/progress?arc=PA-1')
       expect(heads(await draw(<ArcBrief t={ticket('PA-1')} summary={summary()} />))).not.toContain('Built')
     } finally {
