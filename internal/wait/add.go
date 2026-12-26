@@ -66,7 +66,8 @@ type AddIn struct {
 // nothing; a ticket wait on a done or closed target is made satisfied by
 // the target's close at once (P-01); and a ticket wait that would close a
 // cycle of ticket waits is refused with its path (I21), under the lock. A
-// closed ticket and a ticket at MaxOpen open waits are refused.
+// closed ticket and a ticket at MaxOpen open waits are refused. The caller
+// checks ticket.WaitAbove first, at stage 10.
 func AddWith(c *core.Cmd, t *ticket.Ref, in AddIn) (w *Wait, existing bool, err error) {
 	cond, err := canonCondition(in.Condition)
 	if err != nil {

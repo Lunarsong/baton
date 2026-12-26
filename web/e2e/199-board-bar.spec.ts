@@ -12,12 +12,18 @@
 // pseudo-element styles (bypassCSP lets the test add its style element).
 import type { Page } from '@playwright/test'
 import { agentOn, want, type WebClient } from './support/api'
+import { answersAtOnce } from './support/chromium'
 import { heldTicket } from './support/claims'
 import { move } from './support/decision'
 import { boardReady, expect, showColumn, test } from './support/fixtures'
 import { newTicket } from './support/ticket'
 
-test.use({ demo: false, bypassCSP: true, launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] } })
+test.use({
+  demo: false,
+  bypassCSP: true,
+  // One test runs in WebKit, which is given no switch of Chromium's.
+  launchOptions: ({ browserName }, use) => use({ args: browserName === 'chromium' ? [answersAtOnce()] : [], ignoreDefaultArgs: ['--hide-scrollbars'] }),
+})
 
 async function openBoard(page: Page) {
   await page.goto('/w/PA/board')

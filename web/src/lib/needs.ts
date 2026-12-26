@@ -723,6 +723,10 @@ export function refusedWords(r: CheckRow, stateName: (key: string) => string = (
 
 /** The Check source of an arc being built whose open steps have no ticket (R408). */
 export const ARC_STEPS = 'steps_without_tickets'
+/** The Check source of an arc being built whose every ticket is closed, so that it can move to Checking (BAT-283). */
+export const ARC_CLOSED = 'tickets_closed'
+/** Whether a Check row is an arc's own line, drawn as ArcStepsView draws it. */
+export const isArcLine = (r: Pick<CheckRow, 'source'>) => r.source === ARC_STEPS || r.source === ARC_CLOSED
 
 /**
  * An arc's Check line's words (R408; design-work arc-step-tickets, check-B), from its count, as an agent's row
@@ -733,11 +737,13 @@ export function arcStepsWords(n: number): string {
 }
 
 /**
- * An arc's Check line of open steps with no ticket (R408; design-work arc-step-tickets, check-B): under its
- * words, the arc's title, its state by its label, and whose agent planned it or holds it, or "you planned it" or
- * "you hold it" when the row names the viewer, me.
+ * An arc's Check line (R408, BAT-283; design-work arc-step-tickets, check-B): under its words, the arc's title,
+ * its state by its label, and whose agent planned it or holds it, or "you planned it" or "you hold it" when the
+ * row names the viewer, me, who is also told of one that is assigned to them or whose plan they asked for.
  */
 export function arcStepsMeta(r: CheckRow, label: (state: string) => string, me?: string): string[] {
+  const own = r.code === 'assignee' ? 'it is assigned to you' : r.code === 'asker' ? 'you asked for its plan' : undefined
+  if (own) return [r.title, r.state ? label(r.state) : undefined, own].filter((x): x is string => !!x)
   const did = r.code === 'holder' ? 'hold' : 'planned'
   const who = !r.actor ? undefined : r.actor === me ? `you ${did} it` : `${r.actor}, your agent, ${did === 'hold' ? 'holds' : did} it`
   return [r.title, r.state ? label(r.state) : undefined, who].filter((x): x is string => !!x)
@@ -755,7 +761,7 @@ const SAID_DONE_WHY = "Said it's done, not moved since"
  * Undefined for a row that is no group's line.
  */
 export function groupWords(r: CheckRow): { title: string; why: string; where: string; notes?: string[] } | undefined {
-  if (!r.group || r.source === ARC_STEPS || groupLineGuard.off()) return undefined
+  if (!r.group || isArcLine(r) || groupLineGuard.off()) return undefined
   const who = r.actor || 'An agent'
   const n = `${r.count ?? 0} tickets`
   // The find step's lines (find-step plan, section 6), in the server's

@@ -113,7 +113,7 @@ func TestQuietView(t *testing.T) {
 
 // TestStrandedOld (BAT-239): a person is asked to look at a ticket whose
 // claim ran out and that stayed, from the end of its hours for as long as
-// Check reads back, though the server was stopped when they ended. One that
+// Check reads back, though the reaper ticks only an hour later. One that
 // lapsed days ago, recorded with no word of its quiet by a server that did
 // not know the hours, makes no row; the board says stranded all the same,
 // and its agent's words say only that it stays. So does a session's end.
@@ -162,14 +162,14 @@ func TestStrandedOld(t *testing.T) {
 		same(t, "after an upgrade", strandedRows(t, w), nil)
 		stranded("after an upgrade", old, " UTC, stays in in-progress")
 
-		// The server stops before a lapse and starts an hour after its
-		// ticket's hours end.
+		// The reaper does not tick from before a lapse until an hour after
+		// its ticket's hours end.
 		a = w.Agent("impl-1", "host-1", "implementer")
 		fresh := working(t, w, a, 2)
 		w.Clock.Advance(15*time.Minute + 5*time.Hour)
 		w.RunJob(t, "claim.reap")
-		same(t, "after an hour with no server", strandedRows(t, w), []string{row(fresh)})
-		stranded("after an hour with no server", fresh, " UTC, stays in in-progress, a person is asked to look at it")
+		same(t, "after an hour with no tick", strandedRows(t, w), []string{row(fresh)})
+		stranded("after an hour with no tick", fresh, " UTC, stays in in-progress, a person is asked to look at it")
 
 		a = w.Agent("impl-1", "host-1", "implementer")
 		left := working(t, w, a, 3)
@@ -182,5 +182,107 @@ func TestStrandedOld(t *testing.T) {
 		w.Clock.Advance(3 * 24 * time.Hour)
 		same(t, "after a long weekend", strandedRows(t, w), []string{row(fresh), ended})
 		stranded("after a long weekend", fresh, " UTC, stays in in-progress, a person is asked to look at it")
+	})
+}
+
+// TestQuietProjectPage (BAT-281): a project's claim block says that its
+// planner went quiet, and once the workspace's hours are over it goes on
+// saying since when, and who is asked to look at it, for as long as that
+// person's Check asks: not once the project is handed off, nor of a lapse a
+// server recorded with no word of its quiet and that is a day past its
+// hours, nor of a claim stopped for no change, nor of a ticket, whose page says so by itself. Guard quiet_asked.
+func TestQuietProjectPage(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := apitest.New(t, engine)
+		lead, a, b := w.Lead(), w.Agent("plan-1", "host-1", "planner"), w.Agent("plan-2", "host-2", "planner")
+		shaping := func(by *apitest.Client, name string) string {
+			t.Helper()
+			var p api.TicketCreateOut
+			lead.Call("ticket.create", apitest.P{"ws": apitest.PA}, body{"idempotency_key": name, "title": name, "type": "arc"}).WantSuccess(t).JSON(t, &p)
+			lead.Call("ticket.transition", apitest.P{"key": p.Ticket.Key}, body{"to": "to-shape", "expected_version": 1}).WantSuccess(t)
+			take(by, p.Ticket.Key, body{"move_to": "shaping", "expected_version": 2}).WantSuccess(t)
+			return p.Ticket.Key
+		}
+		quiet := func(key string) *api.QuietTicket {
+			t.Helper()
+			var s api.Snapshot
+			lead.Call("snapshot.get", apitest.P{"key": key}, nil).WantStatus(t, http.StatusOK).JSON(t, &s)
+			return s.Claim.Quiet
+		}
+		asked := func(key string) bool {
+			t.Helper()
+			var n api.NeedsGetOut
+			lead.Call("needs.get", nil, nil).WantStatus(t, http.StatusOK).JSON(t, &n)
+			for _, s := range n.Sections {
+				if slices.ContainsFunc(s.Checks, func(r api.CheckRow) bool { return r.Source == api.CheckClaimStranded && r.Ticket == key }) {
+					return true
+				}
+			}
+			return false
+		}
+		says := func(when, key string, check bool, want *api.QuietTicket) {
+			t.Helper()
+			if got := quiet(key); (got == nil) != (want == nil) || got != nil && *got != *want {
+				t.Errorf("%s: %s's page says %+v, want %+v", when, key, got, want)
+			}
+			if got := asked(key); got != check {
+				t.Errorf("%s: lead's Check asks to look at %s: %v, want %v", when, key, got, check)
+			}
+		}
+		const hours = 4 * 3600_000
+
+		lapsed, ended := shaping(a, "Checkout"), shaping(b, "Returns")
+		end := w.Clock.NowMs() + 15*60_000
+		says("held", lapsed, false, nil)
+		over := w.Clock.NowMs()
+		b.Call("session.end", apitest.P{"id": b.SessionID}, body{"abandon": true}).WantSuccess(t)
+		w.Clock.Advance(20 * time.Minute)
+		w.RunJob(t, "claim.reap")
+		ran := &api.QuietTicket{Since: end, Until: end + hours, Actor: "plan-1", Asks: "lead"}
+		gone := &api.QuietTicket{Since: over, Until: over + hours, Actor: "plan-2", SessionEnded: true, Asks: "lead"}
+		says("in its hours", lapsed, false, ran)
+		says("in its hours", ended, false, gone)
+		w.Clock.Advance(5 * time.Hour)
+		w.RunJob(t, "claim.reap")
+		says("past its hours", lapsed, true, ran)
+		says("past its hours", ended, true, gone)
+
+		// One stopped for no change: Check says that it was stopped, and asks for no look.
+		stop := func(why string) {
+			t.Helper()
+			if _, err := w.Store().W.ExecContext(context.Background(), "UPDATE claim SET idle_stop = "+why+" WHERE actor_id = (SELECT id FROM actor WHERE handle = 'plan-1')"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		stop("'no_change'")
+		says("stopped for no change", lapsed, false, nil)
+		stop("NULL")
+
+		// A ticket that stays says so by its last claim, as before.
+		impl := w.Agent("impl-1", "host-3", "implementer")
+		plain := working(t, w, impl, 9)
+		impl.Call("session.end", apitest.P{"id": impl.SessionID}, body{"abandon": true}).WantSuccess(t)
+		w.Clock.Advance(5 * time.Hour)
+		w.RunJob(t, "claim.reap")
+		says("past its hours", plain, true, nil)
+
+		w.Clock.Advance(2 * time.Second)
+		lead.Call("entry.append", apitest.P{"key": ended}, body{"idempotency_key": "h", "type": "handoff", "body": "", "fields": body{"stopped_at": "For whoever is next."}}).WantSuccess(t)
+		says("handed off", ended, false, nil)
+
+		// The lapse as a server that knew no quiet hours recorded it.
+		on := ""
+		if engine == store.Postgres {
+			on = " ON event"
+		}
+		if _, err := w.Store().W.ExecContext(context.Background(), "DROP TRIGGER event_no_update"+on); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.Store().W.ExecContext(context.Background(), `UPDATE event SET payload = REPLACE(payload, '"quiet":true', '"quiet":false') WHERE type = 'claim.expired'`); err != nil {
+			t.Fatal(err)
+		}
+		says("recorded with no word of its quiet", lapsed, true, ran)
+		w.Clock.Advance(25 * time.Hour)
+		says("a day past its hours", lapsed, false, nil)
 	})
 }

@@ -187,6 +187,13 @@ func addHandler() core.Write[api.LinkAddIn, addTarget, api.LinkAddOut] {
 					v.Add(problem.TicketClosed(t.waiting.Stands() + ": a closed ticket waits on nothing."))
 					return
 				}
+				if p, err := ticket.WaitAbove(c, t.waiting, t.waitIn.Target); err != nil {
+					v.Add(problem.Internal(err.Error()))
+					return
+				} else if p != nil {
+					v.Add(p)
+					return
+				}
 				path, err := ticket.Path(c.Ctx, c.Q, c.WS, t.waitIn.Target, t.waiting.ID, wait.WaitEdges)
 				if err != nil {
 					v.Add(problem.Internal(err.Error()))
@@ -221,6 +228,9 @@ func addHandler() core.Write[api.LinkAddIn, addTarget, api.LinkAddOut] {
 					return
 				}
 				p, err = ticket.ParentCycle(c, child, parent)
+				if err == nil && p == nil {
+					p, err = ticket.ParentAwaited(c, child, parent)
+				}
 				if err != nil {
 					v.Add(problem.Internal(err.Error()))
 					return

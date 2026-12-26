@@ -78,10 +78,12 @@ import { SummaryPanel } from './ticket/SummaryPanel'
 import { ApprovedByReview } from './ticket/ApprovedByReview'
 import { planPlaceOf } from './ticket/FromPlan'
 import { moveIsPrimary, TicketHeader } from './ticket/TicketHeader'
-import { ArcCall, ArcDecisionCall, ArcDropDialog, ArcOutsideNow } from './arcs/ArcActions'
+import { ArcCall, ArcDecisionCall, ArcDropDialog, ArcOutsideNow, useBuiltMove } from './arcs/ArcActions'
 import { ArcBrief, ArcDecisionsNone, ArcGoing, ArcMore, ArcPlan, ArcStrip, ArcSummary, useArcSteps } from './arcs/ArcPage'
 import { ArcDroppedBand } from './arcs/ArcRestore'
+import { landOnStep, useFlowLanding } from './arcs/landing'
 import { ArcPictures, namesPictures, picturesKey } from './arcs/ArcPictures'
+import { quietShows } from '../lib/claims'
 import { arcsLevel, arcWorkflowOf } from '../lib/arcs'
 import { arcPickTargets, dropTarget, moveOnLine } from '../lib/arcActions'
 import { useArcLook, useShownSince } from './arcs/data'
@@ -91,9 +93,14 @@ import { needsPlace } from '../lib/arcNeeds'
 import s from './Ticket.module.css'
 import { setTitle } from '../lib/title'
 
-/** An arc's claim line and Progress panel, drawn while someone holds it (R309); an arc nobody holds shows neither. */
-function ArcHeld({ ticket, children }: { ticket: string; children: ReactNode }) {
-  return useClaim(ticket).data?.active ? children : null
+/**
+ * An arc's claim line and Progress panel, drawn while someone holds it (R309); an arc nobody holds shows neither.
+ * Its line, which gives now, is drawn too while the arc is quiet (BAT-281), as the server says it is, never for one
+ * being built.
+ */
+function ArcHeld({ ticket, now, children }: { ticket: string; now?: number; children: ReactNode }) {
+  const c = useClaim(ticket).data
+  return c?.active || (now !== undefined && quietShows(c?.quiet, now)) ? children : null
 }
 
 export function TicketPage() {
@@ -269,6 +276,9 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
   const pickTargets = arcWf ? arcPickTargets(arcWf, targets, arcDrop) : targets
   // A move the project's call offers in its own dialog (Send back to shaping…): the call answers whether it took the pick.
   const arcAsks = useRef<(to: string) => boolean>(undefined)
+  // The move a project being built is ready for once its every ticket is closed (BAT-283), and whether its call's press is being sent.
+  const builtTo = useBuiltMove(t, arcWf, ticket.data?.rollup)
+  const pressed = useRef(false)
   // The approval the viewer is asked for (the owner's report F4): only a
   // person signed in on the web, in a state that awaits a human, who may
   // make the move. Agents never see it.
@@ -354,7 +364,7 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
     },
     [ws, me, key],
   )
-  const history = useHistory(ws, key, ticket.data?.as_of_seq, onEvents)
+  const history = useHistory(ws, key, ticket.data?.as_of_seq, onEvents, () => stream.current?.reload())
 
   const move = useMoveFlow({
     config: cfg,
@@ -363,7 +373,9 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
     // round 2, B1).
     approval: (sub) => (!canWrite ? undefined : cfg ? approvalMoves(cfg, sub.from, targets, { human: asker.human, access, roles: mship?.roles ?? [] }) : UNREAD),
     configRead: config,
+    movesBy: arcWf && { workflow: arcWf },
     onMoved: () => {
+      pressed.current = false
       void reload()
       if (ws) invalidate(`board.get:${ws}`)
     },
@@ -380,6 +392,7 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
       return arcAsks.current?.(to) ?? false
     },
   })
+  useFlowLanding(key, pressed, move.busy || move.open)
 
   // ?review (an Approve row on the Dashboard or Decide) and ?move=<state> (a link
   // in a note) open the ticket's review step for its approving edge, and
@@ -670,9 +683,17 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
     </div>
   )
   // The arc's call, or the one move back made from its line: Send back to
-  // shaping… and Reopen… end the project's line, above the brief (bat7 C).
-  const arcCall = arcProps && arcWf && <ArcCall t={t} ws={arcProps.ws} wf={arcWf} canWrite={canWrite} onMove={() => void reload()} asks={arcAsks} approval={{ approval: cur?.approval, wait: approvalWait(cur) }} now={now} />
-  const onLine = moveOnLine(arcWf, t.state)
+  // shaping… and Reopen… end the project's line, above the brief (bat7 C),
+  // until its every ticket is closed, when Building has a call (BAT-283).
+  const sendBuilt = () => {
+    if (!subject || !builtTo) return
+    // Focus lands on the project's step once it reads the move's state (landing.ts).
+    pressed.current = true
+    landOnStep(t.key, builtTo.to)
+    move.move(subject, builtTo.to)
+  }
+  const arcCall = arcProps && arcWf && <ArcCall t={t} ws={arcProps.ws} wf={arcWf} canWrite={canWrite} onMove={() => void reload()} asks={arcAsks} approval={{ approval: cur?.approval, wait: approvalWait(cur) }} now={now} built={builtTo && { move: builtTo, send: sendBuilt, busy: move.busy, holder }} />
+  const onLine = !builtTo && moveOnLine(arcWf, t.state)
   // The claim line, under a ticket's facts or an arc's steps strip.
   const holdLine = (
     <HoldLine
@@ -684,6 +705,7 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
       members={memberList}
       roles={[...new Set(memberList.flatMap((m) => m.roles ?? []))]}
       stateName={stateName}
+      project={!!arcProps}
       now={now}
       onHandoff={() => setComposer({ type: 'handoff' })}
     />
@@ -734,7 +756,7 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
       {arcProps && arcWf && <ArcStrip {...arcProps} states={arcWf.states ?? []} asOf={ticket.data?.as_of_seq} onMove={() => void reload()} action={onLine && arcCall} approval={{ approval: cur?.approval, wait: approvalWait(cur) }} />}
       {arcProps && arcWf && <ArcDroppedBand t={t} ws={arcProps.ws} wf={arcWf} targets={targets} restoreTo={ticket.data?.restore_to} canWrite={canWrite} onMove={() => void reload()} />}
       {arcProps && <ArcOutsideNow t={t} ws={arcProps.ws} phase={arcProps.phase} />}
-      {arcProps && <ArcHeld ticket={t.key}>{holdLine}</ArcHeld>}
+      {arcProps && <ArcHeld ticket={t.key} now={now}>{holdLine}</ArcHeld>}
       {arcTop}
       {arcProps && <ArcDecisionCall {...arcProps} />}
       {!onLine && arcCall}
@@ -1154,12 +1176,14 @@ function EditForm({ t: latest, cfg, ws, onDone, onReload, onCancel }: { t: Ticke
  * on every event of the ticket from the read the page began with, which
  * keeps the history, the top screen and the stream live.
  */
-export function useHistory(ws: string | undefined, key: string, startAfter: number | undefined, onEvents: (es: FeedEvent[]) => void) {
+export function useHistory(ws: string | undefined, key: string, startAfter: number | undefined, onEvents: (es: FeedEvent[]) => void, onReset?: () => void) {
   const [events, setEvents] = useState<FeedEvent[]>([])
   const [status, setStatus] = useState<FeedStatus>({ state: 'connecting' })
   const [error, setError] = useState<unknown>()
   const onEventsRef = useRef(onEvents)
   onEventsRef.current = onEvents
+  const onResetRef = useRef(onReset)
+  onResetRef.current = onReset
   const started = startAfter !== undefined
   const startRef = useRef(startAfter)
   if (startRef.current === undefined) startRef.current = startAfter
@@ -1185,7 +1209,8 @@ export function useHistory(ws: string | undefined, key: string, startAfter: numb
     let live = true
     setEvents([])
     setError(undefined)
-    ;(async () => {
+    /** Reads and shows the history whole; its last sequence. */
+    const history = async () => {
       let after = 0
       const all: FeedEvent[] = []
       for (let i = 0; i < 10; i++) {
@@ -1194,8 +1219,12 @@ export function useHistory(ws: string | undefined, key: string, startAfter: numb
         after = page.next_after
         if (!page.has_more) break
       }
+      if (live) setEvents(all)
+      return after
+    }
+    ;(async () => {
+      const after = await history()
       if (!live) return
-      setEvents(all)
       const own = (e: FeedEvent) => e.type.startsWith('ticket.') || e.type.startsWith('summary.')
       // The history's read just answered: the feed is live as of it and
       // goes straight to its long-poll, the page's one (BAT-160).
@@ -1206,6 +1235,10 @@ export function useHistory(ws: string | undefined, key: string, startAfter: numb
         onEvents: (es) => {
           setEvents((xs) => [...xs, ...es.filter((e) => own(e) && !xs.some((x) => x.seq === e.seq))])
           onEventsRef.current(es)
+        },
+        onReset: () => {
+          onResetRef.current?.()
+          history().catch((e) => live && setError(e))
         },
         onStatus: setStatus,
         fatal: (e) => e instanceof ApiError && [401, 403, 404].includes(e.status),

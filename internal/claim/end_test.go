@@ -236,6 +236,16 @@ func TestBreak(t *testing.T) {
 		// stays at version 1 for the break below.
 		a.Call("claim.break", apitest.P{"key": key}, body{"expected_claim_id": held.Claim, "expected_claim_version": 1,
 			"reason": "Done here."}).WantProblem(t, http.StatusForbidden, problem.CodeHumanOnly)
+		// Its wait is refused as wait.add's is, with a code the operation
+		// declares, and the claim stays.
+		for code, wait := range map[string]body{
+			problem.CodeReservedWaitKind:   {"kind": "approval", "target": "lead"},
+			problem.CodeInvalidReference:   {"kind": "ticket", "target": "PA-999"},
+			problem.CodeNotMember:          {"kind": "actor", "target": "nobody"},
+			problem.CodeNoEligibleAnswerer: {"kind": "role", "target": "night-watch"},
+		} {
+			brk(1, wait).WantProblem(t, http.StatusUnprocessableEntity, code)
+		}
 		var out api.ClaimOut
 		brk(1, body{"kind": "ticket", "target": other}).WantSuccess(t).JSON(t, &out)
 		var open int

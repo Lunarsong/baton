@@ -25,7 +25,7 @@ func TestStartClockCheck(t *testing.T) {
 		if got, err := restart.Newest(ctx, st.R); err != nil || got != newest {
 			t.Fatalf("Newest = %d, %v; want %d", got, err, int64(newest))
 		}
-		err := restart.CheckClock(ctx, st.R, newest-61_000, false)
+		_, err := restart.CheckClock(ctx, st.R, newest-61_000, false)
 		if err == nil || !strings.Contains(err.Error(), "1m1s behind") || !strings.Contains(err.Error(), restart.AcceptClockBehindFlag) {
 			t.Fatalf("61 s behind: %v; want a refusal naming 1m1s and %s", err, restart.AcceptClockBehindFlag)
 		}
@@ -33,8 +33,8 @@ func TestStartClockCheck(t *testing.T) {
 			now    int64
 			accept bool
 		}{{newest - 60_000, false}, {newest + 5_000, false}, {newest - 3_600_000, true}} {
-			if err := restart.CheckClock(ctx, st.R, c.now, c.accept); err != nil {
-				t.Errorf("now %d, accept %v: %v; want a start", c.now, c.accept, err)
+			if got, err := restart.CheckClock(ctx, st.R, c.now, c.accept); err != nil || got != newest {
+				t.Errorf("now %d, accept %v: %d, %v; want a start, and the newest", c.now, c.accept, got, err)
 			}
 		}
 	})

@@ -39,7 +39,7 @@ export function ClockBanner() {
       // keeps the pages small, and the cursor carries on from there.
       const got: ClockJumpEvent[] = []
       for (let page = 0; page < 5; page++) {
-        const r = await call(() => api.GET('/v1/events', { params: { query: { after, types: ['clock.jumped'], full: true, limit: 50, wait: 1 } }, signal: ctl.signal }))
+        const r = await call(() => api.GET('/v1/events', { params: { query: { after, types: ['clock.jumped'], full: true, limit: 50, wait: 0 } }, signal: ctl.signal }), { once: true })
         got.push(...(r.events ?? []))
         after = r.next_after || after
         if (!r.has_more) break

@@ -597,7 +597,7 @@ func fitCheck(r *api.CheckRow) {
 	// its words (R465; BAT-214).
 	r.TicketType = ""
 	switch r.Source {
-	case api.CheckClaimStranded, api.CheckStale, api.CheckBehind, api.CheckStepsWithoutTickets:
+	case api.CheckClaimStranded, api.CheckStale, api.CheckBehind, api.CheckStepsWithoutTickets, api.CheckTicketsClosed:
 	default:
 		r.State = ""
 	}

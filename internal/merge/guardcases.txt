@@ -54,3 +54,6 @@ fail sqlite dup_waits_move ./internal/apitest TestUpgradeFromDesignWorld
 fail postgres dup_waits_move ./internal/apitest TestUpgradeFromDesignWorld
 fail sqlite dup_state_missing ./internal/apitest TestUpgradeFromDesignWorld
 fail postgres dup_state_missing ./internal/apitest TestUpgradeFromDesignWorld
+# A merge moves no wait onto a ticket of the project it is on (BAT-278).
+fail sqlite wait_above ./internal/merge TestMergeDropsWaitAbove
+fail postgres wait_above ./internal/merge TestMergeDropsWaitAbove

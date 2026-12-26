@@ -25,7 +25,7 @@ import (
 const StreamFrameBudget = 2048
 
 // streamFirstRead is the wait a stream's first read is given, so that it
-// answers at once (feed.StreamFirstRead; a client's wait is 1 to 600).
+// answers at once (feed.StreamFirstRead; a client's wait is 0 to 600).
 const streamFirstRead = -1
 
 // keepAliveComment is written on each empty page, every 15 s at most.

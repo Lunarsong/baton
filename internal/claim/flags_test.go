@@ -101,7 +101,8 @@ func TestClaimFlags(t *testing.T) {
 
 // TestClaimFlagsByState: the claim flags and the hand-off mark are read in
 // every state that may raise them, an arc's own among them, and a ticket in
-// review left alone is stale after stale_review_s.
+// review left alone is stale after stale_review_s. The arc is in Shaping:
+// one being built has no hand-off mark (BAT-283).
 func TestClaimFlagsByState(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := apitest.New(t, engine)
@@ -115,7 +116,7 @@ func TestClaimFlagsByState(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		set(arc, "arc", "building")
+		set(arc, "arc", "shaping")
 		set(review, "task", "in-review")
 		w.Clock.Advance(time.Minute)
 		take(a, arc, nil).WantSuccess(t)

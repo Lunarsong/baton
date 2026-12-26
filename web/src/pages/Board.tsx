@@ -29,7 +29,7 @@ import { lastTicket } from '../lib/current'
 import { stopOnPageHide, watchNetwork, type FeedStatus } from '../lib/feed'
 import { readFor } from '../lib/longRead'
 import { ListFeed } from '../lib/listFeed'
-import { openEventStream } from '../lib/stream'
+import { openEventStream, readEventList } from '../lib/stream'
 import { plural } from '../lib/format'
 import { usePhone, useNow, useStored } from '../lib/hooks'
 import { step } from '../lib/keys'
@@ -298,8 +298,7 @@ export function BoardPage() {
     if (feedFrom === undefined) return
     const f = new ListFeed({
       after: `${ws}:${feedFrom}`,
-      read: (after, signal, short) =>
-        call(() => api.GET('/v1/events', { params: { query: { ...(after ? { after } : {}), wait: short ? 1 : 25, limit: 500 } }, signal })),
+      read: (after, signal, short) => readEventList(after, short, { limit: 500 }, signal),
       open: (after, resume, signal) => openEventStream(after, resume, { limit: 500 }, signal),
       onEvents: (all: FeedEvent[]) => {
         const events = all.filter((e) => e.workspace === ws)
@@ -307,7 +306,11 @@ export function BoardPage() {
         for (const k of heardReads(events, ws)) invalidate(k)
         scheduleRefresh()
       },
-      onReset: () => scheduleRefresh(),
+      onReset: () => {
+        // The restored board's sequence may be lower than the one on screen.
+        latest.current = undefined
+        scheduleRefresh()
+      },
       onStatus: setFeed,
       fatal: (e) => e instanceof ApiError && [401, 403, 404].includes(e.status),
       retryDelay: (_n, e) => (e instanceof ApiError && e.problem.retry_after_ms ? e.problem.retry_after_ms : undefined),

@@ -40,6 +40,9 @@ describe('the hold line in words', () => {
     expect(quietMeta({ ...q, back_to: 'ready' }, names, since + H)).toBe('Quiet since 14:05: impl-1’s claim ran out, and it goes back to Ready at 18:05.')
     expect(quietMeta({ ...q, asks: 'lead', session_ended: true }, names, since + H)).toBe('Quiet since 14:05: impl-1’s session ended, and it stays in In progress; you are asked to look at it at 18:05.')
     expect(quietMeta({ ...q, asks: 'lead' }, names, since + 4 * H)).toBe('')
+    // A project's goes on past its hours, for another reader too, while someone is asked to look at it (BAT-281).
+    expect(quietMeta({ ...q, asks: 'lead' }, { ...names, project: true, me: 'pat' }, since + 4 * H)).toBe('Quiet since 14:05: impl-1’s claim ran out, and nobody has worked on it since; lead is asked to look at it.')
+    expect(quietMeta(q, { ...names, project: true }, since + 4 * H)).toBe('')
     expect(quietMeta(undefined, names, since)).toBe('')
   })
 

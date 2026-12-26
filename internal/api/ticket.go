@@ -531,7 +531,7 @@ type Card struct {
 // since when, and what happens when the workspace's quiet hours end.
 type QuietTicket struct {
 	Since        int64  `json:"since" doc:"Since when there is no sign of whoever held it last: the latest of the claim's end, its holder's own entry or item on the ticket, the close of its last wait and its entry into its state"`
-	Until        int64  `json:"until" doc:"When its hours end, the workspace's timings.quiet_hours after since"`
+	Until        int64  `json:"until" doc:"When its hours end: the workspace's timings.quiet_hours after since, and no sooner than an hour, or those hours when they are fewer, after the server came back from a stop or its computer from a sleep; past, on a project's own claims alone, while it stays and asks has a Check row to look at it, acknowledged or not"`
 	BackTo       string `json:"back_to,omitempty" doc:"The ready state it goes back to then; none for a ticket that stays, its claim ended with its session or its workflow with no way back" example:"ready"`
 	Actor        string `json:"actor" doc:"The handle of whoever held it last" example:"impl-1"`
 	SessionEnded bool   `json:"session_ended,omitempty" doc:"Its claim ended with its session; else it ran out"`

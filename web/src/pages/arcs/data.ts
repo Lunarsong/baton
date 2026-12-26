@@ -9,7 +9,7 @@ import type { CurrentApproval, FeedEvent, WaitBrief } from '../../api/types'
 import { fetching, invalidate, useApi } from '../../api/useApi'
 import { stopOnPageHide, watchNetwork, type FeedStatus } from '../../lib/feed'
 import { ListFeed } from '../../lib/listFeed'
-import { openEventStream } from '../../lib/stream'
+import { openEventStream, readEventList } from '../../lib/stream'
 import { ARC_ASK_UNREAD, arcAsk, onePerson, type ArcAsk } from '../../lib/arcApproval'
 import { hasNone, type PlanTally } from '../../lib/arcPage'
 import { approvalOf, arcAbove, arcsLevel, arcWalk, arcWorkflowOf, listedLane, type ArcInfo, type ArcLook, type ArcsLevel, type Focus, type SinceSeen } from '../../lib/arcs'
@@ -288,7 +288,7 @@ export function useArcsFeed(ws: string, asOf: number | undefined, scope?: FeedSc
     }
     const f = new ListFeed({
       after: `${ws}:${asOf}`,
-      read: (after, signal, short) => call(() => api.GET('/v1/events', { params: { query: { ...(after ? { after } : {}), wait: short ? 1 : 25, limit: 500 } }, signal })),
+      read: (after, signal, short) => readEventList(after, short, { limit: 500 }, signal),
       open: (after, resume, signal) => openEventStream(after, resume, { limit: 500 }, signal),
       onEvents: (all: FeedEvent[]) => {
         const touches = scoped.current?.touches ?? (() => true)

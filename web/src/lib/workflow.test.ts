@@ -26,6 +26,11 @@ describe('movedText (R209: questions closed with the ticket)', () => {
   it('says only the move when no question moved', () => {
     expect(movedText(basic, 'PA-31', 'done', undefined)).toBe(`PA-31 moved to ${stateLabel(basic, 'done')}.`)
   })
+  it('reads a project’s state, and whether it closes one, from the projects’ own workflow', () => {
+    const projects = { workflow: { states: [{ name: 'checking', category: 'review', label: 'Checking' }, { name: 'shipped', category: 'done', label: 'Shipped' }] } } as unknown as Config
+    expect(movedText(projects, 'PA-1', 'checking')).toBe('PA-1 moved to Checking.')
+    expect(movedText(projects, 'PA-1', 'shipped', { count: 1 })).toBe('PA-1 moved to Shipped. 1 open question closed with it.')
+  })
 })
 
 // Done takes a merge or a result (R208): its field sets, and a refusal

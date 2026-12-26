@@ -22,3 +22,7 @@ fail sqlite fixed_by_reason ./internal/link TestFixedBy
 fail postgres fixed_by_reason ./internal/link TestFixedBy
 fail sqlite ticket_without_step ./internal/link TestLinkWithoutStep
 fail postgres ticket_without_step ./internal/link TestLinkWithoutStep
+
+# A ticket's wait on a project it is part of (BAT-278).
+fail sqlite wait_above ./internal/link TestNoWaitOnTheProjectAbove
+fail postgres wait_above ./internal/link TestNoWaitOnTheProjectAbove

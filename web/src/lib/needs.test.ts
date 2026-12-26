@@ -310,6 +310,11 @@ describe('checkHref: every Check and FYI row the server sends opens its page, or
       row: { id: 'a3.2.000012', at, source: 'steps_without_tickets', workspace: 'PA', ticket: 'PA-2', count: 12, what: '12 steps have no ticket · make tickets from them or settle them', read: 'item.list' },
       href: '/t/PA-2#plan',
     },
+    // An arc's line of its every ticket closed opens the arc's page (BAT-283).
+    tickets_closed: {
+      row: { id: 'a3.2.t000000000042', at, source: 'tickets_closed', workspace: 'PA', ticket: 'PA-2', what: 'every ticket is closed · move it to Checking', read: 'ticket.get' },
+      href: '/t/PA-2',
+    },
     // A reply on a ticket the person filed opens its entry (R241).
     reply: { row: { id: 'e3.15', at, source: 'reply', workspace: 'PA', ticket: 'PA-60', object: 'e_1', actor: 'coord-1', entry_type: 'note', title: 'A print view', what: 'Layout B fits A4.', read: 'entry.get' }, href: '/t/PA-60#entry-e_1' },
     // An entry that mentions the person opens it too (BAT-67; R254).

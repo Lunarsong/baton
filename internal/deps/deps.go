@@ -27,9 +27,11 @@ import (
 
 // Deps is what a feature package's Module receives.
 type Deps struct {
-	Store     *store.Store
-	Core      *core.Engine
-	Clock     clock.Clock
+	Store *store.Store
+	Core  *core.Engine
+	Clock clock.Clock
+	// Uptime is when the server was away, from its start on (app.New).
+	Uptime    *clock.Uptime
 	Config    config.Config
 	Watermark *watermark.Hub
 	// Identifier is filled by auth's Provide.

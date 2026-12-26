@@ -39,7 +39,7 @@ import { useNow, useQuery } from '../lib/hooks'
 import { afterOf, checkLineKey, checkMarker, elsewhereRow, fyiMarkers, owedId, SECTION_EMPTY, SECTION_NAMES, UNREAD_LINE, unreadOf, VERBS, type SectionName } from '../lib/needs'
 import { ListFeed } from '../lib/listFeed'
 import { saveView } from '../lib/saveView'
-import { openEventStream } from '../lib/stream'
+import { openEventStream, readEventList } from '../lib/stream'
 import { useSession } from '../session'
 import { Button } from '../ui/Button'
 import { Count } from '../ui/Count'
@@ -226,8 +226,7 @@ export function NeedsPage() {
     }
     const feed = new ListFeed({
       after: afterOf(shown.heads),
-      read: (after, signal, short) =>
-        call(() => api.GET('/v1/events', { params: { query: { ...(after ? { after } : {}), wait: short ? 1 : 25, limit: 50, addressed_to: 'me' } }, signal })),
+      read: (after, signal, short) => readEventList(after, short, { limit: 50, addressed_to: 'me' }, signal),
       open: (after, resume, signal) => openEventStream(after, resume, { limit: 50, addressed_to: 'me' }, signal),
       onEvents: heard,
       onReset: heard,

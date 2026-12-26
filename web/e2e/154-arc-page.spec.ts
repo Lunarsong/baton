@@ -463,7 +463,9 @@ test('checking and done: children_open holds it in Building; Accept outcome; Reo
   await dlg.getByTestId('arc-move-confirm').click()
   await expect(strip.locator('[aria-current="step"]')).toHaveText('Building')
   await expect(page.getByTestId('arc-place')).toContainText('Next')
-  await expect(page.getByTestId('arc-send-back')).toHaveText('Send back to shaping…')
+  // Its tickets are all closed still, so Building has its call (BAT-283).
+  await expect(page.getByTestId('arc-call')).toContainText('Every ticket is closed')
+  await expect(page.getByTestId('arc-send-back')).toHaveText(test.info().project.name === 'phone' ? 'Send back…' : 'Send back to shaping…')
   await expect(page.getByTestId('arc-reopen')).toHaveCount(0)
   expect(((await focusOf(lead.web)).next as { arc: string }[])[0]!.arc).toBe(b.arc)
 

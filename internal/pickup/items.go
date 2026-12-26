@@ -59,6 +59,18 @@ var quietEnds QuietEnds
 // UseQuietEnds sets the read of quiet tickets that newAssigned uses.
 func UseQuietEnds(f QuietEnds) { quietEnds = f }
 
+// BeingBuilt says whether a ticket of type typ in state is a project whose
+// tickets are being built: internal/ticket's, wired by internal/app.
+type BeingBuilt func(cfg *workflow.Config, typ, state string) bool
+
+var beingBuilt BeingBuilt
+
+// UseBeingBuilt sets the read of projects being built that newAssigned uses.
+func UseBeingBuilt(f BeingBuilt) { beingBuilt = f }
+
+var guardPickupBuilt = guard.Declare("pickup_built",
+	"a day after the claim on a project whose tickets are being built ends, its assignee's person hears that nobody picked the project up")
+
 var guardQuietClock = guard.Declare("pickup_quiet_clock",
 	"a ticket's pick-up clock runs from its last claim's end while it waits quiet for its agent, so its person hears that nobody picked it up before its hours are over")
 
@@ -92,7 +104,7 @@ const lastClaimEnd = `COALESCE((SELECT MAX(l.ended_at) FROM claim l WHERE l.work
 // are never read: SQLite keeps a CROSS JOIN's order.
 func assignedSQL(where string) string {
 	start := clockStart()
-	return `SELECT t.workspace_id, t.id, t.type, t.state, ` + start + `, a.id FROM ticket t
+	return `SELECT t.workspace_id, t.id, t.type, t.state, ` + start + `, a.id, ` + heldSince() + ` FROM ticket t
 		CROSS JOIN ticket_assignee ta
 		JOIN actor a ON a.id = ta.actor_id AND a.kind = 'agent'
 		WHERE ta.workspace_id = t.workspace_id AND ta.ticket_id = t.id AND NOT EXISTS (SELECT 1 FROM claim l WHERE l.workspace_id = t.workspace_id AND l.ticket_id = t.id AND l.state = 'active')
@@ -117,6 +129,13 @@ func clockStart() string {
 		return greatest("ta.assigned_at", "t.state_entered_at", lastClaimEnd)
 	}
 	return greatest("ta.assigned_at", "t.state_entered_at", lastClaimEnd, lastWaitEnd)
+}
+
+// heldSince is 1 when an assigned ticket's last claim ended after its
+// clock would else have started (clockStart): whoever it is assigned to, it
+// was picked up since. 0 else.
+func heldSince() string {
+	return "CASE WHEN " + lastClaimEnd + " > " + greatest("ta.assigned_at", "t.state_entered_at", lastWaitEnd) + " THEN 1 ELSE 0 END"
 }
 
 // greatest is the greatest of the SQL expressions xs, in SQL both engines
@@ -199,7 +218,10 @@ func holdableSQL(cfg *workflow.Config) (string, []any) {
 // newAssigned lists workspace ws's assigned tickets that need a record,
 // each with its clock start (clockStart); cfg is the workspace's config. A
 // quiet ticket needs none until its hours are over at now, and its clock
-// starts there when it stays where it is.
+// starts there when it stays where it is. A project being built whose last
+// claim's end is the newest needs none: whoever held it did pick it up, and
+// its tickets are where the work is (BAT-283). An assignment, the approval
+// that brought it there or a wait's close since still gets one.
 func newAssigned(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Config, now int64) ([]candidate, error) {
 	if guardAssignedOpens.Off() {
 		return nil, nil
@@ -215,8 +237,12 @@ func newAssigned(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.C
 	for rows.Next() {
 		var c candidate
 		var typ, state string
-		if err := rows.Scan(&c.ws, &c.object, &typ, &state, &c.at, &c.agent); err != nil {
+		var held int
+		if err := rows.Scan(&c.ws, &c.object, &typ, &state, &c.at, &c.agent, &held); err != nil {
 			return nil, err
+		}
+		if held > 0 && beingBuilt != nil && beingBuilt(cfg, typ, state) && !guardPickupBuilt.Off() {
+			continue
 		}
 		c.ticket = c.object
 		_, c.review = holdable(cfg, typ, state)
