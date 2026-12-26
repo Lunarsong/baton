@@ -88,7 +88,7 @@ func TestQuietAway(t *testing.T) {
 		d    time.Duration
 		want string // times are from the claim's end
 	}
-	for _, c := range []struct {
+	cases := []struct {
 		what  string
 		hours int
 		stays bool // its workflow has no way back to ready
@@ -119,9 +119,10 @@ func TestQuietAway(t *testing.T) {
 		{"stays, a sleep before a stop", 4, true, false, []step{{"sleep", 8 * h, "quiet until 9h1m0s"}, {"up", 2 * h, "asked at 9h1m0s"}, {"off", m, "asked at 9h1m0s"}}},
 		{"stays, a crash", 4, true, false, []step{{"off", 8 * h, "quiet until 9h1m0s"}, {"up", 10 * m, "quiet until 9h1m0s"}, {"crash", m, "quiet until 9h12m0s"}, {"up", h, "asked at 9h12m0s"}}},
 		{"over before a stop within the hour of another", 4, false, false, []step{{"off", 8 * h, "quiet until 9h1m0s"}, {"idle", 61 * m, "asked at 9h1m0s"}, {"off", m, "ready"}}},
-	} {
-		t.Run(strings.ReplaceAll(c.what, " ", "_"), func(t *testing.T) {
-			testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+	}
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		for _, c := range cases {
+			t.Run(strings.ReplaceAll(c.what, " ", "_"), func(t *testing.T) {
 				world := apitest.New(t, engine)
 				w := &awayWorld{World: world, up: world.App.Deps.Uptime, mono: time.Now()}
 				setQuietHours(t, w.World, c.hours)
@@ -140,8 +141,8 @@ func TestQuietAway(t *testing.T) {
 					}
 				}
 			})
-		})
-	}
+		}
+	})
 }
 
 // awayState is what the board and the person's Check say of ticket key,
