@@ -91,3 +91,7 @@ fail sqlite event_outside_chain ./internal/apitest TestAuditFindsAnEventPastItsH
 fail postgres event_outside_chain ./internal/apitest TestAuditFindsAnEventPastItsHead
 fail sqlite event_outside_chain ./internal/apitest TestAuditFindsEveryBreak
 fail postgres event_outside_chain ./internal/apitest TestAuditFindsEveryBreak
+
+# After a restore from an older backup by copying files, a reader whose place
+# was passed again is told so (BAT-285); SQLite, whose backup is a copy.
+fail sqlite event_place_cut ./internal/apitest TestPlacesAcrossARestore
