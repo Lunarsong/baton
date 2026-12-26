@@ -112,6 +112,8 @@ test('smaller arcs: unticking one in the pause keeps it running, as an exception
   test.setTimeout(120_000)
   const w = await arcsWorld(lead.web)
   await page.goto('/w/PA/arcs/focus')
+  // Who holds work under it is read after the rows, and its line moves the button.
+  await expect(page.locator(`[data-key="${w.search}"]`).getByTestId('fc-how-pause')).toContainText('finishes its step')
   await page.getByTestId('fc-smaller').click()
   const dlg = page.getByTestId('fc-pause-dialog')
   const box = dlg.getByTestId('fc-hold-box')
