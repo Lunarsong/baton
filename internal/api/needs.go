@@ -475,8 +475,8 @@ type NeedsGetIn struct {
 	Others bool   `query:"others" doc:"With section decide or approve: page its quiet line instead, what the caller may still answer or approve that is asked of someone else; never counted, so the section's count is 0 (R406)"`
 	// Since and Epoch are News's place (BAT-240): the caller keeps them,
 	// and a read moves nothing.
-	Since string `query:"since" maxLength:"6200" pattern:"^(session|[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(,[A-Z][A-Z0-9]{1,9}:[0-9]{1,18})*)$" doc:"Adds news, what happened to the caller's own things after this place: the last answer's next_since, each workspace key and the sequence number to read after; or session, from where this session's digest last read, where a workspace the list leaves out starts too. It also marks each waiting row that began since as new, and lists the session's claims about to lapse in check. The read moves nothing: the caller keeps next_since" example:"PA:1131,PB:77"`
-	Epoch string `query:"epoch" maxLength:"64" pattern:"^[A-Za-z0-9_-]+$" doc:"With since: the epoch of the answer since came from. Without it a restore of the server between the two reads goes unseen"`
+	Since string `query:"since" maxLength:"6200" pattern:"^(session|[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(-[0-9a-f]{8})?(,[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(-[0-9a-f]{8})?)*)$" doc:"Adds news, what happened to the caller's own things after this place: the last answer's next_since, each workspace key and the place to read after, as given; or session, from where this session's digest last read, where a workspace the list leaves out starts too. It also marks each waiting row that began since as new, and lists the session's claims about to lapse in check. The read moves nothing: the caller keeps next_since" example:"PA:1131-1a2b3c4d,PB:77-9c0d1e2f"`
+	Epoch string `query:"epoch" maxLength:"64" pattern:"^[A-Za-z0-9_-]+$" doc:"With since: the epoch of the answer since came from, so that a server that runs on other data is known"`
 }
 
 // NeedsGetOut is Waiting on you: the counts, then each section with its first
@@ -504,10 +504,10 @@ type NeedsGetOut struct {
 	// Epoch to FromHead come only with since, and not with fields=counts
 	// (BAT-240). A read whose news was not read in time gives back the
 	// since and epoch it was sent.
-	Epoch     string   `json:"epoch,omitempty" doc:"With since: the server's epoch, which changes when it is restored from a backup: send it as epoch beside next_since"`
-	NextSince string   `json:"next_since,omitempty" doc:"With since: send it as since on the next read. It passes only the news this answer gives: a workspace with more news stands at its last row given, and one whose news this read does not show, or did not read in time, stays where it was" example:"PA:1290,PB:91,PC:9"`
+	Epoch     string   `json:"epoch,omitempty" doc:"With since: names the server's data: made with it, and the same after a restore from a backup of it. Send it as epoch beside next_since"`
+	NextSince string   `json:"next_since,omitempty" doc:"With since: send it as since on the next read. It passes only the news this answer gives: a workspace with more news stands at its last row given, and one whose news this read does not show, or did not read in time, stays where it was" example:"PA:1290-5e6f7a8b,PB:91-0a1b2c3d,PC:9-7d6e5f4a"`
 	LeftOut   []string `json:"left_out,omitempty" doc:"With since: the workspaces since names that the caller may not read now, or that do not exist, by key; next_since keeps the place of each, so its news goes on from there once the caller may read it"`
-	Restarted []string `json:"restarted,omitempty" doc:"With since: the workspaces whose cursor no longer holds, because the server was restored since (epoch differs) or the cursor is past the workspace's head: each starts where the session's digest last read"`
+	Restarted []string `json:"restarted,omitempty" doc:"With since: the workspaces whose place is not in the server's history, because its data was put back from a backup older than it, or whose epoch is another: each starts where the session's digest last read"`
 	FromHead  []string `json:"from_head,omitempty" doc:"With since, for a caller with no session, as a connection token: the workspaces with no cursor that holds, which start at their head, so their earlier news is not given"`
 }
 

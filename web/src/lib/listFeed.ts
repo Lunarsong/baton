@@ -1,8 +1,9 @@
 // A page's live feed over the viewer's workspaces (plan section 6, ruling
-// 14; slice 2c's C5, P-13), from a cursor map, every workspace's
-// ("PA:1131,PB:77"). It reads event.list briefly first and after each
-// failure, so the mark says live as soon as the server answers and a restore
-// (a new epoch) is seen; once caught up it follows event.stream, each
+// 14; slice 2c's C5, P-13), from a cursor map, every workspace's, kept and
+// sent as the server gave it ("PA:1131-1a2b3c4d,PB:77-9c0d1e2f"). It reads
+// event.list briefly first and after each failure, so the mark says live as
+// soon as the server answers and a restore (a place cut from its history) is
+// seen; once caught up it follows event.stream, each
 // frame's id: the cursor after its event. A stream that ends before a frame
 // or comment, or goes silent past the server's 15-second comment, is a
 // failure; after two in a row the feed keeps event.list's long-poll for the
@@ -13,7 +14,7 @@
 import { ApiError } from '../api/client'
 import type { EventListPage, FeedEvent } from '../api/types'
 import { readAllAgain } from '../api/useApi'
-import { NO_EPOCH, pastHead, tellHearers, type FeedStatus } from './feed'
+import { isCut, NO_EPOCH, refusedCursor, tellHearers, type FeedStatus } from './feed'
 import { guard } from './guard'
 import { ASK_MS, HeldReads, Rested, type HeldReadsOptions } from './heldReads'
 import { readFrames, type StreamFrame } from './stream'
@@ -38,7 +39,7 @@ export interface ListFeedOptions extends HeldReadsOptions {
   after: string
   onEvents: (events: FeedEvent[]) => void
   onStatus?: (s: FeedStatus) => void
-  /** A restore: the reader reads its state again, and the feed follows from the heads. */
+  /** A restore: the reader reads its state again, once, and the feed follows from the heads. */
   onReset?: () => void
   /** Whether an error ends the feed for good (a 401 signs out). */
   fatal?: (e: unknown) => boolean
@@ -224,10 +225,13 @@ export class ListFeed {
         if (signal.aborted) return
         failures = 0
         heard = true
-        if (this.epoch && page.epoch !== this.epoch) {
-          // A restore: the reader reads its state again, and the feed follows from the heads.
-          this.epoch = page.epoch
-          this.cursor = ''
+        const cut = isCut(page)
+        if (cut || (this.epoch && page.epoch !== this.epoch)) {
+          // A restore: the reader reads its state again, and the feed
+          // follows from the heads: those a cut answer gives, whose epoch is
+          // no server's, so the next answer's is taken as it comes.
+          this.epoch = cut ? '' : page.epoch
+          this.cursor = cut ? page.next_after : ''
           heard = caughtUp = false
           this.live(now())
           readAllAgain()
@@ -252,7 +256,7 @@ export class ListFeed {
         }
         if (resumeFromCursor.off()) this.cursor = this.start
         // The next answer, from the heads, is then read as a new epoch's.
-        if (pastHead(e)) [this.cursor, this.epoch] = ['', NO_EPOCH]
+        if (refusedCursor(e)) [this.cursor, this.epoch] = ['', NO_EPOCH]
         heard = caughtUp = false
         this.set({ state: 'reconnecting', asOf: this.status.asOf })
         const delay = this.o.retryDelay?.(failures, e) ?? backoff[Math.min(failures, backoff.length - 1)]

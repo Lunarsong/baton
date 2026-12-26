@@ -273,7 +273,7 @@ func TestRequestAndProblem(t *testing.T) {
 	if r.Method != http.MethodPost || r.URL.Path != "/v1/tickets/PA-7/transition" {
 		t.Errorf("sent %s %s", r.Method, r.URL.Path)
 	}
-	for h, want := range map[string]string{"Baton-Client": "cli/1.2.3", "Authorization": "Bearer bt_s_abc", "Content-Type": "application/json", "X-Forwarded-For": "192.0.2.10"} {
+	for h, want := range map[string]string{"Baton-Client": "cli/1.2.3", "Baton-Places": "marked", "Authorization": "Bearer bt_s_abc", "Content-Type": "application/json", "X-Forwarded-For": "192.0.2.10"} {
 		if got := r.Header.Get(h); got != want {
 			t.Errorf("%s: %q; want %q", h, got, want)
 		}

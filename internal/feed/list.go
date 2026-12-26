@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"regexp"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 
@@ -32,7 +31,7 @@ var workspacePattern = regexp.MustCompile(api.PatternWorkspace)
 type space struct {
 	id    int64
 	key   string
-	after int64
+	after api.Place
 	named bool
 }
 
@@ -40,7 +39,7 @@ type space struct {
 type listQuery struct {
 	filter
 	// cursors are the after the request names, by workspace key.
-	cursors map[string]int64
+	cursors map[string]api.Place
 	wait    time.Duration
 	limit   int
 	full    bool
@@ -48,6 +47,9 @@ type listQuery struct {
 	// started is set then.
 	spaces  []*space
 	started bool
+	// restarted are the workspaces, by key, whose cursor the server's history
+	// does not hold (findCut), each now at its head.
+	restarted []string
 }
 
 // list is event.list: the events of every workspace in the caller's scope
@@ -77,21 +79,20 @@ func parseList(c *core.ReadCmd, in *api.EventListIn) (*listQuery, error) {
 	case in.Wait < 0 || in.Wait > MaxWait:
 		return nil, problem.Validation("wait", fmt.Sprintf("wait is 0 to %d seconds.", MaxWait))
 	}
-	q := &listQuery{cursors: map[string]int64{}, wait: time.Duration(in.Wait) * time.Second, limit: in.Limit, full: in.Full}
+	q := &listQuery{cursors: map[string]api.Place{}, wait: time.Duration(in.Wait) * time.Second, limit: in.Limit, full: in.Full}
 	if q.limit == 0 {
 		q.limit = DefaultLimit
 	}
 	if in.After != "" {
 		for _, part := range strings.Split(in.After, ",") {
-			key, n, ok := strings.Cut(part, ":")
-			seq, err := strconv.ParseInt(n, 10, 64)
-			if !ok || err != nil || seq < 0 || !workspacePattern.MatchString(key) {
-				return nil, problem.Validation("after", fmt.Sprintf("after entry %q is not a workspace key and a sequence number, such as PA:1131.", clip(part)))
+			key, place, ok := api.ParsePlace(part)
+			if !ok || !workspacePattern.MatchString(key) {
+				return nil, problem.Validation("after", fmt.Sprintf("after entry %q is not a workspace key and a place in its events, such as PA:1131-1a2b3c4d or PA:1131.", clip(part)))
 			}
 			if _, dup := q.cursors[key]; dup {
 				return nil, problem.Validation("after", fmt.Sprintf("after names %s twice.", key))
 			}
-			q.cursors[key] = seq
+			q.cursors[key] = place
 		}
 	}
 	if err := q.parseTypes(in.Types); err != nil {
@@ -111,20 +112,21 @@ func parseList(c *core.ReadCmd, in *api.EventListIn) (*listQuery, error) {
 // workspace_not_in_session (R224, R235); any other outside the caller's
 // scope gets the 404 of an unknown key.
 func (q *listQuery) start(ctx context.Context, db store.Queryer, c *core.ReadCmd) error {
-	rows, err := db.QueryContext(ctx, `SELECT w.id, w.key, w.event_seq FROM workspace w JOIN membership m ON m.workspace_id = w.id
+	rows, err := db.QueryContext(ctx, `SELECT w.id, w.key, w.event_seq, w.head_hash FROM workspace w JOIN membership m ON m.workspace_id = w.id
 		WHERE m.actor_id = ? AND `+core.LiveWorkspace("w")+` ORDER BY w.key`, c.Actor.ID)
 	if err != nil {
 		return err
 	}
 	type found struct {
-		id   int64
-		key  string
-		head int64
+		id       int64
+		key      string
+		head     int64
+		headHash string
 	}
 	var all []found
 	for rows.Next() {
 		var x found
-		if err := rows.Scan(&x.id, &x.key, &x.head); err != nil {
+		if err := rows.Scan(&x.id, &x.key, &x.head, &x.headHash); err != nil {
 			rows.Close()
 			return err
 		}
@@ -135,8 +137,9 @@ func (q *listQuery) start(ctx context.Context, db store.Queryer, c *core.ReadCmd
 		return err
 	}
 	rows.Close()
-	q.spaces = nil
+	q.spaces, q.restarted = nil, nil
 	seen := map[string]bool{}
+	var stands []*stand
 	for _, x := range all {
 		ok, err := inScope(ctx, db, c.Actor, x.id)
 		if err != nil {
@@ -159,18 +162,24 @@ func (q *listQuery) start(ctx context.Context, db store.Queryer, c *core.ReadCmd
 			continue
 		}
 		if !named {
-			after = x.head
-		}
-		if after > x.head {
-			return problem.Validation("after", fmt.Sprintf("after names %s:%d, beyond %s's latest sequence number, %d: send the previous page's next_after, or leave %s out to read from its head.",
-				x.key, after, x.key, x.head, x.key))
+			after = api.PlaceAt(x.head, x.headHash)
 		}
 		seen[x.key] = true
 		q.spaces = append(q.spaces, &space{id: x.id, key: x.key, after: after, named: named})
+		stands = append(stands, &stand{ws: x.id, place: after, head: x.head, headHash: x.headHash})
 	}
 	for key := range q.cursors {
 		if !seen[key] {
 			return problem.NotFound("Workspace " + key)
+		}
+	}
+	if err := findCut(ctx, db, stands); err != nil {
+		return err
+	}
+	for i, s := range q.spaces {
+		if stands[i].cut {
+			s.after = api.PlaceAt(stands[i].head, stands[i].headHash)
+			q.restarted = append(q.restarted, s.key)
 		}
 	}
 	if q.decisionKey != "" {
@@ -222,7 +231,7 @@ func (f *Feed) pollList(ctx context.Context, c *core.ReadCmd, q *listQuery) (*ap
 		if err != nil {
 			return nil, err
 		}
-		if len(p.Events) > 0 {
+		if len(p.Events) > 0 || len(p.Restarted) > 0 {
 			if waited && recheck != nil && !feedAuthAfter.Off() {
 				if err := recheck(); err != nil {
 					return nil, err
@@ -301,7 +310,7 @@ func waitAny(ctx context.Context, hub *watermark.Hub, spaces []*space, recheck f
 			if hub.Wait(wctx, ws, after, nil) == nil {
 				wake()
 			}
-		}(s.id, s.after)
+		}(s.id, s.after.Seq)
 	}
 	// The instance head is read before the first recheck, and again before
 	// each wake, so a revocation committed after a recheck always passes
@@ -357,23 +366,32 @@ func (f *Feed) listPage(ctx context.Context, c *core.ReadCmd, q *listQuery) (*ap
 		if err := db.QueryRowContext(ctx, "SELECT epoch FROM instance WHERE id = 1").Scan(&out.Epoch); err != nil {
 			return err
 		}
+		if len(q.restarted) > 0 {
+			out.Epoch, out.Restarted = restartedEpoch(), q.restarted
+			parts := make([]string, len(q.spaces))
+			for i, s := range q.spaces {
+				parts[i] = s.key + ":" + s.after.String()
+			}
+			out.NextAfter = strings.Join(parts, ",")
+			return nil
+		}
 		var all []listRow
-		heads := map[*space]int64{}
+		heads := map[*space]api.Place{}
 		more := map[*space]bool{}
 		for _, s := range q.spaces {
-			head, _, err := store.StreamHead(ctx, db, s.id)
+			head, hash, err := store.StreamHead(ctx, db, s.id)
 			if err != nil {
 				return err
 			}
-			heads[s] = head
+			heads[s] = api.PlaceAt(head, hash)
 			var to addressees
 			if q.addressed {
 				if to, err = audience(ctx, db, c.Actor, s.id); err != nil {
 					return err
 				}
 			}
-			cond, cargs := q.where(s.id, s.after, head, "", actorID(c.Actor), to)
-			args := append([]any{s.id, s.after, head}, cargs...)
+			cond, cargs := q.where(s.id, s.after.Seq, head, "", actorID(c.Actor), to)
+			args := append([]any{s.id, s.after.Seq, head}, cargs...)
 			args = append(args, int64(q.limit+1))
 			rs, err := db.QueryContext(ctx, eventColumns+" FROM event WHERE workspace_id = ? AND seq > ? AND seq <= ?"+cond+" ORDER BY seq LIMIT ?", args...)
 			if err != nil {
@@ -382,7 +400,7 @@ func (f *Feed) listPage(ctx context.Context, c *core.ReadCmd, q *listQuery) (*ap
 			n := 0
 			for rs.Next() {
 				var r row
-				if err := rs.Scan(&r.seq, &r.at, &r.actor, &r.typ, &r.objectType, &r.objectID, &r.version, &r.tickets, &r.payload); err != nil {
+				if err := rs.Scan(&r.seq, &r.at, &r.actor, &r.typ, &r.objectType, &r.objectID, &r.version, &r.tickets, &r.payload, &r.prevHash, &r.hash); err != nil {
 					rs.Close()
 					return err
 				}
@@ -472,14 +490,14 @@ func (f *Feed) listEvents(ctx context.Context, db store.Queryer, c *core.ReadCmd
 // fitList fills a list page: its events, cut at core.FeedPageBudget bytes as
 // well as at the limit, keeping at least one, and every workspace's
 // next_after and has_more for the events kept.
-func fitList(out *api.EventListOut, spaces []*space, heads map[*space]int64, more map[*space]bool, all []listRow, events []api.Event) {
+func fitList(out *api.EventListOut, spaces []*space, heads map[*space]api.Place, more map[*space]bool, all []listRow, events []api.Event) {
 	cut := func(p *api.EventListOut, k int) {
 		p.Events = events[:k]
-		last := map[*space]int64{}
+		last := map[*space]api.Place{}
 		cutHere := map[*space]bool{}
 		for i, x := range all {
 			if i < k {
-				last[x.sp] = x.r.seq
+				last[x.sp] = api.PlaceAt(x.r.seq, x.r.hash)
 			} else {
 				cutHere[x.sp] = true
 			}
@@ -491,11 +509,11 @@ func fitList(out *api.EventListOut, spaces []*space, heads map[*space]int64, mor
 			if more[s] || cutHere[s] {
 				p.HasMore = true
 				next = s.after
-				if seq, ok := last[s]; ok {
-					next = seq
+				if at, ok := last[s]; ok {
+					next = at
 				}
 			}
-			parts = append(parts, s.key+":"+strconv.FormatInt(next, 10))
+			parts = append(parts, s.key+":"+next.String())
 		}
 		p.NextAfter = strings.Join(parts, ",")
 	}
@@ -508,18 +526,17 @@ func fitList(out *api.EventListOut, spaces []*space, heads map[*space]int64, mor
 }
 
 // parseCursors reads a next_after the list wrote.
-func parseCursors(s string) (map[string]int64, error) {
-	out := map[string]int64{}
+func parseCursors(s string) (map[string]api.Place, error) {
+	out := map[string]api.Place{}
 	if s == "" {
 		return out, nil
 	}
 	for _, part := range strings.Split(s, ",") {
-		key, n, _ := strings.Cut(part, ":")
-		seq, err := strconv.ParseInt(n, 10, 64)
-		if err != nil {
-			return nil, fmt.Errorf("next_after %q: %w", s, err)
+		key, at, ok := api.ParsePlace(part)
+		if !ok {
+			return nil, fmt.Errorf("next_after %q: %q is no place", s, part)
 		}
-		out[key] = seq
+		out[key] = at
 	}
 	return out, nil
 }

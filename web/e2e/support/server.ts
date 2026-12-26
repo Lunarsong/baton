@@ -25,6 +25,8 @@ export interface Baton {
   /** The setup link's token, from the file baton writes beside its data. */
   setupToken(): string
   log(): string
+  /** Stops the server, does what is given while its data lies still, and starts it again at the same address. */
+  restart(whileDown: () => void): Promise<void>
   stop(): Promise<void>
 }
 
@@ -126,10 +128,15 @@ export async function startBaton(opts: StartOptions = {}): Promise<Baton> {
   if (databaseUrl) args.push('--database-url', databaseUrl)
 
   let output = ''
-  const child: ChildProcess = spawn(binary(), args, { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, BATON_DATABASE_URL: '', BATON_CLI_DIR: opts.cliDir ?? '' } })
-  child.stdout?.on('data', (d) => (output += String(d)))
-  child.stderr?.on('data', (d) => (output += String(d)))
-  const exited = new Promise<number | null>((r) => child.once('exit', (code) => r(code)))
+  let child: ChildProcess
+  let exited: Promise<number | null>
+  const startChild = async () => {
+    const c = (child = spawn(binary(), args, { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, BATON_DATABASE_URL: '', BATON_CLI_DIR: opts.cliDir ?? '' } }))
+    c.stdout?.on('data', (d) => (output += String(d)))
+    c.stderr?.on('data', (d) => (output += String(d)))
+    exited = new Promise<number | null>((r) => c.once('exit', (code) => r(code)))
+    await waitReady(apiUrl, exited, () => output)
+  }
 
   const stopChild = async () => {
     if (child.exitCode === null && child.signalCode === null) {
@@ -141,7 +148,7 @@ export async function startBaton(opts: StartOptions = {}): Promise<Baton> {
   }
 
   try {
-    await waitReady(apiUrl, exited, () => output)
+    await startChild()
   } catch (e) {
     await stopChild()
     await database?.drop()
@@ -165,6 +172,11 @@ export async function startBaton(opts: StartOptions = {}): Promise<Baton> {
       return link.slice(i + 1)
     },
     log: () => output,
+    async restart(whileDown) {
+      await stopChild()
+      whileDown()
+      await startChild()
+    },
     async stop() {
       await proxy?.close()
       await stopChild()

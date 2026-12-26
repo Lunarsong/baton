@@ -8293,19 +8293,26 @@ export interface components {
             workspace?: string;
         };
         EventListOut: {
-            /** @description Changes on every restore; a cursor from another epoch is void */
+            /** @description Names the server's data: made with it, and the same after a restore from a backup of it. An answer with restarted gives one made for it alone, so a reader that compares epochs starts again too */
             epoch: string;
             events: components["schemas"]["Event"][] | null;
             /** @description More events follow: the page reached its limit or its 16 KB */
             has_more: boolean;
             /**
              * @description Send it as after for the next page
-             * @example PA:1132,PB:77
+             * @example PA:1132-5e6f7a8b,PB:77-9c0d1e2f
              */
             next_after: string;
+            /**
+             * @description The workspaces whose place is not in the server's history, by key: its data was put back from a backup older than it. The answer holds no events; next_after has these at their heads and the other places as sent: read their state again, then go on from there
+             * @example [
+             *       "PA"
+             *     ]
+             */
+            restarted?: string[] | null;
         };
         EventReadOut: {
-            /** @description Changes on every restore; a cursor from another epoch is void */
+            /** @description Names the server's data: made with it, and the same after a restore from a backup of it. An answer with restarted gives one made for it alone, so a reader that compares epochs starts again too */
             epoch: string;
             events: components["schemas"]["Event"][] | null;
             /** @description More events follow: the page reached its limit or its 16 KB */
@@ -8320,6 +8327,13 @@ export interface components {
              * @description Send it as after for the next page: the last event's sequence number when has_more, otherwise the head read
              */
             next_after: number;
+            /**
+             * @description Send it as mark beside next_after: which event that number is, by the first digits of its hash; absent before a workspace's first event
+             * @example 1a2b3c4d
+             */
+            next_mark?: string;
+            /** @description The place asked for is not in the server's history: its data was put back from a backup older than it. The answer holds no events and next_after is the head: read the state again, then go on from there */
+            restarted?: boolean;
         };
         EventRef: {
             actor: {
@@ -10503,7 +10517,7 @@ export interface components {
             /** @description Each project or effort the rows and start name by arc, and each effort's parent, once: its title and steps */
             arcs?: components["schemas"]["ArcBrief"][] | null;
             counts: components["schemas"]["NeedsCounts"];
-            /** @description With since: the server's epoch, which changes when it is restored from a backup: send it as epoch beside next_since */
+            /** @description With since: names the server's data: made with it, and the same after a restore from a backup of it. Send it as epoch beside next_since */
             epoch?: string;
             /** @description With section=finished: the caller's Finished rows not dismissed, the newest first, at most 100 */
             finished?: components["schemas"]["FinishedRow"][] | null;
@@ -10527,10 +10541,10 @@ export interface components {
             left_out?: string[] | null;
             /**
              * @description With since: send it as since on the next read. It passes only the news this answer gives: a workspace with more news stands at its last row given, and one whose news this read does not show, or did not read in time, stays where it was
-             * @example PA:1290,PB:91,PC:9
+             * @example PA:1290-5e6f7a8b,PB:91-0a1b2c3d,PC:9-7d6e5f4a
              */
             next_since?: string;
-            /** @description With since: the workspaces whose cursor no longer holds, because the server was restored since (epoch differs) or the cursor is past the workspace's head: each starts where the session's digest last read */
+            /** @description With since: the workspaces whose place is not in the server's history, because its data was put back from a backup older than it, or whose epoch is another: each starts where the session's digest last read */
             restarted?: string[] | null;
             /** @description Absent with fields=counts */
             sections?: components["schemas"]["NeedsSection"][] | null;
@@ -11090,7 +11104,7 @@ export interface components {
         };
         ProblemDocument: {
             /** @enum {string} */
-            code: "access_required" | "agent_exists" | "already_asked" | "answer_as_note" | "approval_no_exit" | "arcs_permission_required" | "ask_as_question" | "attachment_in_use" | "blocked" | "busy" | "children_open" | "choices_as_question" | "claim_changed" | "claim_expired" | "claim_held" | "claim_lost" | "claim_required" | "client_too_old" | "config_invalid" | "confirm_adds_no_one" | "confirmation_required" | "connection_mismatch" | "content_redacted" | "csrf_failed" | "cursor_reset" | "deadline_too_soon" | "decision_closed" | "dependency_cycle" | "doc_changed" | "doc_invalid" | "doc_not_claimable" | "doc_not_marked" | "doc_section_unknown" | "done_when_pull_request" | "duplicate_of_closed" | "duplicate_state_missing" | "enrolment_denied" | "evidence_required" | "field_immutable" | "focus_invalid" | "gone" | "grant_exceeded" | "grants_disabled" | "handoff_required" | "human_only" | "human_only_decision" | "idempotency_key_required" | "idempotency_key_reused" | "idle" | "install_id_in_use" | "internal" | "invalid_reference" | "items_unsettled" | "last_admin" | "lint_pattern_invalid" | "lint_rules_changed" | "merge_kind" | "merge_not_allowed" | "merged_since" | "no_eligible_answerer" | "not_addressee" | "not_an_agent" | "not_author" | "not_delegable" | "not_found" | "not_holder" | "not_item_owner" | "not_member" | "not_narrowing" | "not_proposable" | "not_raiser" | "not_wait_party" | "open_question_to_person" | "outcome_unknown" | "outside_tracker" | "own_proposal" | "own_work" | "pages_need_https" | "park_needs_wait" | "pictures_not_in_decision" | "possible_duplicate" | "proposal_mismatch" | "quota_exceeded" | "rate_limited" | "reasoning_required" | "redaction_lint" | "redaction_too_large" | "request_closed" | "required_fields_missing" | "reserved_entry_type" | "reserved_wait_kind" | "review_required" | "role_not_held" | "scope_missing" | "self_answer" | "session_ended" | "storage_full" | "storage_unavailable" | "summary_edit_required" | "supersedes_or_unrelated_required" | "supersession_conflict" | "template_invalid" | "ticket_closed" | "token_revoked" | "too_large" | "too_many_items" | "too_many_links" | "too_many_sessions" | "too_many_views" | "too_many_waits" | "transition_not_allowed" | "unauthenticated" | "unsupported_media_type" | "use_mark_duplicate" | "validation_failed" | "version_conflict" | "version_required" | "weigh_in_only" | "wip_limit_reached" | "withdraw_window_closed" | "workspace_archived" | "workspace_not_in_session";
+            code: "access_required" | "agent_exists" | "already_asked" | "answer_as_note" | "approval_no_exit" | "arcs_permission_required" | "ask_as_question" | "attachment_in_use" | "blocked" | "busy" | "children_open" | "choices_as_question" | "claim_changed" | "claim_expired" | "claim_held" | "claim_lost" | "claim_required" | "client_too_old" | "config_invalid" | "confirm_adds_no_one" | "confirmation_required" | "connection_mismatch" | "content_redacted" | "csrf_failed" | "deadline_too_soon" | "decision_closed" | "dependency_cycle" | "doc_changed" | "doc_invalid" | "doc_not_claimable" | "doc_not_marked" | "doc_section_unknown" | "done_when_pull_request" | "duplicate_of_closed" | "duplicate_state_missing" | "enrolment_denied" | "evidence_required" | "field_immutable" | "focus_invalid" | "gone" | "grant_exceeded" | "grants_disabled" | "handoff_required" | "human_only" | "human_only_decision" | "idempotency_key_required" | "idempotency_key_reused" | "idle" | "install_id_in_use" | "internal" | "invalid_reference" | "items_unsettled" | "last_admin" | "lint_pattern_invalid" | "lint_rules_changed" | "merge_kind" | "merge_not_allowed" | "merged_since" | "no_eligible_answerer" | "not_addressee" | "not_an_agent" | "not_author" | "not_delegable" | "not_found" | "not_holder" | "not_item_owner" | "not_member" | "not_narrowing" | "not_proposable" | "not_raiser" | "not_wait_party" | "open_question_to_person" | "outcome_unknown" | "outside_tracker" | "own_proposal" | "own_work" | "pages_need_https" | "park_needs_wait" | "pictures_not_in_decision" | "possible_duplicate" | "proposal_mismatch" | "quota_exceeded" | "rate_limited" | "reasoning_required" | "redaction_lint" | "redaction_too_large" | "request_closed" | "required_fields_missing" | "reserved_entry_type" | "reserved_wait_kind" | "review_required" | "role_not_held" | "scope_missing" | "self_answer" | "session_ended" | "storage_full" | "storage_unavailable" | "summary_edit_required" | "supersedes_or_unrelated_required" | "supersession_conflict" | "template_invalid" | "ticket_closed" | "token_revoked" | "too_large" | "too_many_items" | "too_many_links" | "too_many_sessions" | "too_many_views" | "too_many_waits" | "transition_not_allowed" | "unauthenticated" | "unsupported_media_type" | "use_mark_duplicate" | "validation_failed" | "version_conflict" | "version_required" | "weigh_in_only" | "wip_limit_reached" | "withdraw_window_closed" | "workspace_archived" | "workspace_not_in_session";
             /** @description The object as it stands, in compact form (version_conflict) */
             current?: unknown;
             detail: string;
@@ -17873,7 +17887,7 @@ export interface operations {
     "digest.get": {
         parameters: {
             query?: {
-                /** @description Each workspace's window start, as KEY:seq, comma-separated */
+                /** @description Each workspace's window start, as KEY:seq, comma-separated; a mark after the number, as next_after has, is taken and not checked */
                 since?: string;
             };
             header?: never;
@@ -18805,7 +18819,7 @@ export interface operations {
     "event.list": {
         parameters: {
             query?: {
-                /** @description Each workspace key and the sequence number to read after, comma-separated: the previous page's next_after */
+                /** @description Each workspace key and the place to read after, comma-separated: the previous page's next_after, as given. A place is a sequence number and, after a dash, the mark of that event; the server checks a marked one against the event it holds, and takes a bare number (PA:1131) as it stands */
                 after?: string;
                 /** @description Seconds event.list holds an empty page open; 0 answers at once, and is not one of a credential's 4 open reads. event.stream takes no notice of it */
                 wait?: number;
@@ -18907,7 +18921,7 @@ export interface operations {
     "event.stream": {
         parameters: {
             query?: {
-                /** @description Each workspace key and the sequence number to read after, comma-separated: the previous page's next_after */
+                /** @description Each workspace key and the place to read after, comma-separated: the previous page's next_after, as given. A place is a sequence number and, after a dash, the mark of that event; the server checks a marked one against the event it holds, and takes a bare number (PA:1131) as it stands */
                 after?: string;
                 /** @description Seconds event.list holds an empty page open; 0 answers at once, and is not one of a credential's 4 open reads. event.stream takes no notice of it */
                 wait?: number;
@@ -18973,15 +18987,6 @@ export interface operations {
             };
             /** @description Not Found: not_found */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDocument"];
-                };
-            };
-            /** @description Gone: cursor_reset */
-            410: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -20296,9 +20301,9 @@ export interface operations {
                 group?: string;
                 /** @description With section decide or approve: page its quiet line instead, what the caller may still answer or approve that is asked of someone else; never counted, so the section's count is 0 (R406) */
                 others?: boolean;
-                /** @description Adds news, what happened to the caller's own things after this place: the last answer's next_since, each workspace key and the sequence number to read after; or session, from where this session's digest last read, where a workspace the list leaves out starts too. It also marks each waiting row that began since as new, and lists the session's claims about to lapse in check. The read moves nothing: the caller keeps next_since */
+                /** @description Adds news, what happened to the caller's own things after this place: the last answer's next_since, each workspace key and the place to read after, as given; or session, from where this session's digest last read, where a workspace the list leaves out starts too. It also marks each waiting row that began since as new, and lists the session's claims about to lapse in check. The read moves nothing: the caller keeps next_since */
                 since?: string;
-                /** @description With since: the epoch of the answer since came from. Without it a restore of the server between the two reads goes unseen */
+                /** @description With since: the epoch of the answer since came from, so that a server that runs on other data is known */
                 epoch?: string;
             };
             header?: never;
@@ -32185,6 +32190,8 @@ export interface operations {
             query?: {
                 /** @description Return events after this sequence number: the previous page's next_after */
                 after?: number;
+                /** @description With after: the previous page's next_mark. The server then says, with restarted, when the event numbered after is no longer the one that page ended at. Without it that goes unseen */
+                mark?: string;
                 /** @description Seconds to hold an empty page open */
                 wait?: number;
                 /** @description At most this many events; a page also stops at 16 KB (appendix C2), keeping at least one event, and then says has_more */

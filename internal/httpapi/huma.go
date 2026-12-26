@@ -918,6 +918,9 @@ func (s *server) handle(ctx context.Context, hc huma.Context, spec *registry.Spe
 		writeFile(hc, rep)
 		return
 	}
+	if !takesMarks(hc) {
+		rep.Value = withBarePlaces(rep.Value)
+	}
 	s.writeReply(ctx, hc, rep)
 }
 

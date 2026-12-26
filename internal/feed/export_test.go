@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"baton/internal/api"
 	"baton/internal/auth"
 	"baton/internal/core"
 	"baton/internal/store"
@@ -46,3 +47,16 @@ func (f *Feed) SetKeepAlive(d time.Duration) { f.keepAlive = d }
 // SetRecheckEvery sets how often a held long-poll rechecks its credential
 // when nothing woke it. Set it before any poll opens.
 func (f *Feed) SetRecheckEvery(d time.Duration) { f.recheckEvery = d }
+
+// StartList runs what event.list reads before its first page as actor a: the
+// workspaces in scope, and whether the places in names hold. It returns those
+// that do not.
+func StartList(ctx context.Context, db store.Queryer, a *core.Actor, in *api.EventListIn) ([]string, error) {
+	c := &core.ReadCmd{Actor: a}
+	q, err := parseList(c, in)
+	if err != nil {
+		return nil, err
+	}
+	err = q.start(ctx, db, c)
+	return q.restarted, err
+}

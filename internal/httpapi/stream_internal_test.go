@@ -12,9 +12,9 @@ import (
 // id is next_after.
 func TestStreamFrameIDs(t *testing.T) {
 	out := &api.EventListOut{NextAfter: "PA:20,PB:9,PC:4", Events: []api.Event{
-		{Workspace: "PA", Seq: 11, Type: "ticket.created"},
-		{Workspace: "PB", Seq: 7, Type: "ticket.created"},
-		{Workspace: "PA", Seq: 15, Type: "ticket.updated"},
+		{Workspace: "PA", Seq: 11, Type: "ticket.created", Before: api.Place{Seq: 10}},
+		{Workspace: "PB", Seq: 7, Type: "ticket.created", Before: api.Place{Seq: 6}},
+		{Workspace: "PA", Seq: 15, Type: "ticket.updated", Before: api.Place{Seq: 14, Mark: "1a2b3c4d"}},
 	}}
 	b, err := streamFrames(out)
 	if err != nil {
@@ -26,7 +26,7 @@ func TestStreamFrameIDs(t *testing.T) {
 			ids = append(ids, id)
 		}
 	}
-	want := []string{"PA:14,PB:6,PC:4", "PA:14,PB:9,PC:4", "PA:20,PB:9,PC:4"}
+	want := []string{"PA:14-1a2b3c4d,PB:6,PC:4", "PA:14-1a2b3c4d,PB:9,PC:4", "PA:20,PB:9,PC:4"}
 	if strings.Join(ids, " ") != strings.Join(want, " ") {
 		t.Fatalf("ids %q; want %q", ids, want)
 	}
@@ -48,7 +48,7 @@ func TestStreamFrameBudget(t *testing.T) {
 	for _, n := range []int{1, 10, 50} {
 		cursors := make([]string, n)
 		for i := range cursors {
-			cursors[i] = "ABCDEFGHIJ:999999999999999999"
+			cursors[i] = "ABCDEFGHIJ:999999999999999999-1a2b3c4d"
 		}
 		b, err := streamFrames(&api.EventListOut{NextAfter: strings.Join(cursors, ","), Events: []api.Event{ev}})
 		if err != nil {

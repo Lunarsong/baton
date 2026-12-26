@@ -34,6 +34,7 @@ import (
 	"strings"
 	"time"
 
+	"baton/internal/api"
 	"baton/internal/guard"
 	"baton/internal/problem"
 )
@@ -533,6 +534,7 @@ func (c *Client) once(ctx context.Context, req Request) (*Response, error) {
 	}
 	if c.name != "" {
 		hr.Header.Set("Baton-Client", c.name)
+		hr.Header.Set(api.PlacesHeader, api.PlacesMarked)
 	}
 	if c.token != "" {
 		hr.Header.Set("Authorization", "Bearer "+c.token)

@@ -280,7 +280,7 @@ func TestWaitExitsOnSessionEnded(t *testing.T) {
 		f.answer = func(w http.ResponseWriter, r *http.Request, n int) bool {
 			w.Header().Set("Content-Type", "application/problem+json")
 			w.WriteHeader(status)
-			_ = json.NewEncoder(w).Encode(map[string]any{"status": status, "code": "cursor_reset", "detail": "x", "fix": "y", "retryable": false})
+			_ = json.NewEncoder(w).Encode(map[string]any{"status": status, "code": "gone", "detail": "x", "fix": "y", "retryable": false})
 			return true
 		}
 		cfg := waitConfig(t, f.URL, "bt_s_fake", "")
