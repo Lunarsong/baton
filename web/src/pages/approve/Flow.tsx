@@ -16,7 +16,7 @@ import { useSession } from '../../session'
 import { Alert } from '../../ui/Alert'
 import { useToast } from '../../ui/Toast'
 import { noteAnswer } from '../../lib/answerNotices'
-import { heldDraft, signingOut, thisSession, tookDraft, type Hold } from '../../lib/heldSend'
+import { cardShows, heldDraft, signingOut, thisSession, tookDraft, type Hold } from '../../lib/heldSend'
 import { SendBar, useUndoSend } from '../decide/SendBar'
 import { proposalHeading } from '../../lib/proposalWhy'
 import { arcsApproveLine, arcsOutcomeLine } from './ArcsProposal'
@@ -331,7 +331,8 @@ export function useProposalSend({ p, setP, draft, onActed, now, edit, page, as }
       async () => {
         const reply = await (choice === 'approve' ? approveProposal(p, idem, draft.confirms, edited, draft.skip) : denyProposal(p.key, reason, idem))
         // As the page that makes the change itself says it (BAT-294); past the session, or as it is signed out, to nobody.
-        if (still() && !signingOut(id)) noteAnswer(toast, reply)
+        // Its page left, each stays until it is closed: "Sent" comes over them on a phone.
+        if (still() && !signingOut(id)) noteAnswer(cardShows(id) ? toast : (t) => toast(t, 'info', () => true), reply)
         // Whatever page is open by now: what it changed is read again.
         onActed()
         return reply

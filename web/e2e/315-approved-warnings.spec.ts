@@ -47,6 +47,6 @@ test('several approved together: each one’s warning is on its own card', async
   for (let i = 0; i < 2; i++) await cards.nth(i).getByTestId('choose-approve').click()
   await page.getByTestId('approve-batch-send-bar').getByTestId('send').click()
   await expect(page.getByTestId('approve-batch-summary')).toHaveText('2 items done.', { timeout: 15_000 })
-  for (const { k, words } of made) await expect(cards.filter({ hasText: k }).getByTestId('batch-item-ok')).toContainText(words)
+  for (const { k, words } of made) await expect(cards.filter({ hasText: k }).getByTestId('batch-item-warning')).toContainText(words)
   await expect(page.getByTestId('toast')).toHaveCount(0)
 })

@@ -101,14 +101,18 @@ it('says it on whatever page its person is by then, and past the session its key
   act(() => send())
   await m.draw(null)
   await m.pass(10_000)
-  expect(m.told()).toEqual([ghost, full, `${loop}.`, 'Sent: your approval of PA-P1.'])
+  const said = [ghost, full, `${loop}.`]
+  expect(m.told()).toEqual([...said, 'Sent: your approval of PA-P1.'])
+  // A phone shows the newest toast alone: they stay past the one that says Sent.
   await m.pass(60_000)
+  expect(m.told()).toEqual(said)
+  for (const x of m.all('toast')) await m.click(x.querySelector('button'))
   const reply = late()
   await m.draw(<One />)
   act(() => send())
   await m.pass(10_000)
   await reply()
-  expect(m.told()).toEqual([`${loop}.`, 'Sent: PA-P1.'])
+  expect(m.told()).toEqual(['Sent: PA-P1.'])
 })
 
 const batch = <ApproveTab {...({ queue: { items: [] }, source: { loading: false } } as object as Parameters<typeof ApproveTab>[0])} now={1} batch={[{ kind: 'proposal', id: 'PA-P1' }, { kind: 'proposal', id: 'PA-P2' }] as never} onBatchDone={() => {}} />
@@ -123,7 +127,9 @@ it('in a batch says it on the proposal’s own card', async () => {
   const m = mount()
   await approveFirst(m)
   await m.pass(10_000)
-  expect(m.all('batch-item-ok').map((x) => x.textContent)).toEqual([`Approved: Move PA-1 to Idea. ${ghost} ${full} ${loop}.`])
+  expect(m.all('batch-item-ok').map((x) => x.textContent)).toEqual(['Approved: Move PA-1 to Idea.'])
+  // Each a warning of its own, not the end of the good news.
+  expect(m.all('batch-item-warning').map((x) => [x.dataset.tone, x.textContent])).toEqual([ghost, full, `${loop}.`].map((x) => ['warning', x]))
   expect(m.told()).toEqual([])
 })
 

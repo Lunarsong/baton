@@ -327,7 +327,7 @@ type BatchCard =
   | { kind: 'request'; id: string; v?: EnrolmentRequestView; draft?: RequestDraft; error?: unknown; result?: Result }
   | { kind: 'proposal'; id: string; p?: ProposalView; draft: ProposalDraft; error?: unknown; result?: Result }
 
-type Result = { ok: true; text: string; arcs?: ProposalView['arcs'] } | { ok: false; error: unknown }
+type Result = { ok: true; text: string; notices?: string[]; arcs?: ProposalView['arcs'] } | { ok: false; error: unknown }
 
 /** A proposal card's send in a batch, as its own page sends it: an approval with its confirms and the moves its person unticked, or a denial. */
 export function sendProposal(p: ProposalView, draft: ProposalDraft, idem: string): Promise<unknown> {
@@ -461,7 +461,7 @@ function ApproveBatch({ items, now, onDone }: { items: ApproveItem[]; now: numbe
               // What the change's own page would say of the answer (BAT-294), on its card.
               const notices = answerNotices(reply)
               told.push(...notices.map((n) => `${c.p!.key}: ${n}`))
-              results.set(c.id, { ok: true, text: c.draft.choice === 'approve' ? [`Approved: ${done.replace(/\.$/, '')}.`, ...notices].join(' ') : 'Denied: the proposer is told why.', arcs })
+              results.set(c.id, { ok: true, text: c.draft.choice === 'approve' ? `Approved: ${done.replace(/\.$/, '')}.` : 'Denied: the proposer is told why.', notices, arcs })
             }
           } catch (e) {
             results.set(c.id, { ok: false, error: e })
@@ -488,9 +488,16 @@ function ApproveBatch({ items, now, onDone }: { items: ApproveItem[]; now: numbe
   const resultNode = (r?: Result) =>
     r ? (
       r.ok ? (
-        <Alert tone="success" testid="batch-item-ok">
-          {r.text}
-        </Alert>
+        <>
+          <Alert tone="success" testid="batch-item-ok">
+            {r.text}
+          </Alert>
+          {r.notices?.map((n) => (
+            <Alert key={n} tone="warning" testid="batch-item-warning">
+              {n}
+            </Alert>
+          ))}
+        </>
       ) : (
         <ProblemNotice error={r.error} title="Refused; nothing changed." />
       )
