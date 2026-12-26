@@ -54,7 +54,7 @@ func approvedUnmoved(ctx context.Context, q store.Queryer, ws int64, cfg *workfl
 		}
 	} else {
 		// Few tickets are in these states: they are read by ticket_state,
-		// which the OR over the types is not (ByState).
+		// which the OR over the types is not (byState).
 		by, states := stateIn(slices.Concat(own, arc))
 		cond, args = by+" AND "+cond, slices.Concat(args[:1], states, args[1:])
 	}

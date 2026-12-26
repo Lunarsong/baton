@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 
 	"baton/internal/api"
@@ -125,7 +126,14 @@ func (s *checkSpace) stranded() ([]api.CheckRow, error) {
 	if guardStrandedLapse.Off() {
 		lapses = EventRevoked
 	}
-	byState, states := ticket.ByState(s.cfg, workflow.CategoryActive)
+	var states []any
+	for _, typ := range []string{"", s.cfg.ArcType(), s.cfg.DesignType()} {
+		for _, st := range s.cfg.ForType(typ).Workflow.States {
+			if s.active(typ, st.Name) && !slices.Contains(states, any(st.Name)) {
+				states = append(states, st.Name)
+			}
+		}
+	}
 	if len(states) == 0 {
 		return nil, nil
 	}
@@ -141,7 +149,7 @@ func (s *checkSpace) stranded() ([]api.CheckRow, error) {
 		FROM ticket t CROSS JOIN claim r CROSS JOIN event e
 		JOIN connection cn ON cn.id = r.connection_id
 		JOIN actor a ON a.id = r.actor_id
-		WHERE t.workspace_id = ? AND `+byState+`
+		WHERE t.workspace_id = ? AND t.state IN (?`+strings.Repeat(", ?", len(states)-1)+`)
 		AND r.workspace_id = t.workspace_id AND r.ticket_id = t.id AND e.workspace_id = r.workspace_id AND e.object_id = r.id
 		AND `+ended+` AND e.at >= ? AND r.human = ? AND cn.responsible_human = ?
 		AND (r.state <> 'expired' OR COALESCE(r.idle_stop, '') <> '`+StopNoChange+`')

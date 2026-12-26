@@ -73,7 +73,8 @@ func pausedWork(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Co
 	p := &paused{nearest: map[string]string{}, by: map[string]string{}, in: map[string]int{}}
 	judged, seen := map[string]string{}, map[string]bool{}
 	var arcs []string
-	for id, n := range tree.byID {
+	for _, id := range tree.ids {
+		n := tree.byID[id]
 		a := tree.Above(n.parent)
 		if a != "" {
 			p.nearest[id] = a

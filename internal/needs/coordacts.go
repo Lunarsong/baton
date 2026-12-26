@@ -20,8 +20,9 @@ import (
 
 // The events an act a coordinator did for people marks as_coordinator
 // (design section 2), by name, so needs imports none of their packages,
-// but for entry.appended, of which only an answer's may be marked (entry's
-// answerCloses): the read takes one with its answer.
+// but for entry.appended, most of a workspace's events, of which only an
+// answer's may be marked (entry's answerCloses): those are read from the
+// answers.
 var coordinatorEvents = []any{"ticket.transitioned", "proposal.approved", "proposal.denied", "decision.answered",
 	"entry.state_set", "wait.cancelled", "wait.closed", evBroken}
 
@@ -566,8 +567,8 @@ type actsRead func(ctx context.Context, q store.Queryer) ([]youAct, error)
 // start.
 func checkSince(now int64) *store.Since { return store.NewSince(now - checkDays.Milliseconds()) }
 
-// actsOnce is actsFor over the days from since that Check and Finished
-// list, read once, by whichever part of a read needs it first: Check
+// actsOnce is actsFor since since, the days Check and Finished list, read
+// once, by whichever part of a read needs it first: Check
 // leaves out what Finished lists.
 func actsOnce(me *core.Actor, spaces []space, since *store.Since) actsRead {
 	var acts []youAct

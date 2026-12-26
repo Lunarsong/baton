@@ -315,16 +315,16 @@ func behindScope(ws int64, cfg *workflow.Config, only []string, cats ...string) 
 	return cond, args
 }
 
-// ByState is a condition that InStates of the same categories implies: ticket
+// byState is a condition that InStates of the same categories implies: ticket
 // t's state is a state of them in either workflow. InStates is an OR over
 // the types, which SQLite reads every ticket of the workspace for; beside
 // this it reads the states' own tickets, by ticket_state. For a category few
 // of the tickets are in.
-func ByState(cfg *workflow.Config, cats ...string) (string, []any) {
+func byState(cfg *workflow.Config, cats ...string) (string, []any) {
 	return stateIn(append(statesIn(cfg, cats...), statesIn(cfg.ForType(cfg.ArcType()), cats...)...))
 }
 
-// stateIn is ByState's condition of the states named, each taken once.
+// stateIn is byState's condition of the states named, each taken once.
 func stateIn(states []string) (string, []any) {
 	slices.Sort(states)
 	states = slices.Compact(states)
@@ -415,8 +415,8 @@ func workingUnmoved(ctx context.Context, q store.Queryer, ws int64, cfg *workflo
 	// few claims and many entries. CROSS JOIN keeps that order on SQLite, which has no statistics; PostgreSQL reads it
 	// as a join.
 	waits, more := waitsOnPersonIn(ws, "h.ws", "h.id", len(only) > 0)
-	if len(only) == 0 { // Tickets named are read by id, which ByState would have SQLite pass over.
-		by, states := ByState(cfg, workflow.CategoryBacklog, workflow.CategoryReady)
+	if len(only) == 0 { // Tickets named are read by id, which byState would have SQLite pass over.
+		by, states := byState(cfg, workflow.CategoryBacklog, workflow.CategoryReady)
 		cond, args = cond+" AND "+by, append(args, states...)
 	}
 	err := newest(ctx, q, marks, `WITH cl AS MATERIALIZED (SELECT t.workspace_id AS ws, t.id AS id, t.state_entered_seq AS since, t.state_entered_at AS entered,
@@ -522,7 +522,7 @@ func handoffUnmoved(ctx context.Context, q store.Queryer, ws int64, cfg *workflo
 		return nil, nil
 	}
 	if len(only) == 0 {
-		by, states := ByState(cfg, workflow.CategoryActive)
+		by, states := byState(cfg, workflow.CategoryActive)
 		cond, args = by+" AND "+cond, append(states, args...)
 	}
 	if not, more := notBuilt(cfg, guardHandoffBuilt); not != "" {
