@@ -51,7 +51,7 @@ R216 puts the admin places under one menu, so the bar has room for the daily one
 | `progress-view.html` draws | The page | Why |
 |---|---|---|
 | "Where each arc stands", cards at the top | One link, "Where each project stands: Projects" | The Projects page shows it |
-| A project's steps with their days (view 02) | Not drawn; `?arc=` shows that project's finished tickets | The project's page has the steps, and links here as "What was built" |
+| A project's steps with their days (view 02) | Not drawn; `?arc=` shows that project's finished tickets | The project's page has the steps, and links here as "What was built" once something of it is finished |
 | Chips: All, For you, one a project | A check box, Group by project, off at first and kept in the browser for each workspace; only on a board that has projects | The owner's choice (BAT-D127); a large board has more projects than chips fit |
 | Every row with a picture | A picture only where one shows the result: at most three, then "+n", which opens the ticket | Most tickets have none, and an option's picture is not what was built |
 | Every ticket for the owner listed | Six rows a day, then Show more | A busy day is read in a minute |
@@ -60,7 +60,7 @@ R216 puts the admin places under one menu, so the bar has room for the daily one
 
 - **Grouped**, a day stays one card. Each project has a slim tinted header with a folder mark, its name (a link to its page), its key and what it finished; In no project is last, in plain grey with a dashed mark, a look held by one rule of the stylesheet. A project with only technical tickets is its header, their number and Show. A day names four projects, then "n more projects" with what they finished, in words: a row of one of those has its project's name over it, without counts.
 - **A day is one read** of six rows. When they stop inside a project, Show more stands there; a later project with rows has its header and Show. Each reads that project alone, and reads on past an answer that stops at its size.
-- **The first load** goes back until three days or twelve rows show; Earlier goes on. A ticket finished with the page open reads its day again, and so does one reopened: when only its day's count held it, every day on screen is read again.
+- **The first load** goes back until three days or twelve rows show; Earlier goes on. A ticket finished with the page open reads its day again, and so does one reopened: when only its day's count held it, every day on screen is read again. A day read once stays on screen, over midnight too.
 
 ## Open for the owner
 
