@@ -63,6 +63,8 @@ func (w *world) version(key string) (int64, int64) {
 // the Basic state needs.
 func (w *world) try(c *apitest.Client, key, to string, extra body) *apitest.Response {
 	w.t.Helper()
+	c.ClaimFirst(w.t, key, to)
+	c.ReviewFirst(w.t, w.lead, key, to)
 	v, sv := w.version(key)
 	b := body{"expected_version": v, "to": to}
 	switch to {

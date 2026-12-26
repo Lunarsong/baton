@@ -115,11 +115,7 @@ func CycleProblem(ctx context.Context, q store.Queryer, ws int64, what string, i
 		}
 		path = append(path, k)
 	}
-	more := 0
-	if len(path) > MaxCyclePath {
-		more = len(path) - MaxCyclePath
-		path = path[:MaxCyclePath]
-	}
+	path, more := cutPath(path)
 	detail := fmt.Sprintf("%s would close a cycle: %s.", what, strings.Join(path, " → "))
 	if more > 0 {
 		detail = fmt.Sprintf("%s would close a cycle of %d tickets: %s → …", what, len(ids)-1, strings.Join(path, " → "))
@@ -129,6 +125,14 @@ func CycleProblem(ctx context.Context, q store.Queryer, ws int64, what string, i
 		p.Fix = fix
 	}
 	return p, nil
+}
+
+// cutPath is the first MaxCyclePath keys of a path, and how many more it has.
+func cutPath(path []string) ([]string, int) {
+	if len(path) <= MaxCyclePath {
+		return path, 0
+	}
+	return path[:MaxCyclePath], len(path) - MaxCyclePath
 }
 
 // ParentEdges is the parent relation: each ticket to its parent.

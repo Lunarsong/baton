@@ -121,7 +121,8 @@ func Retarget(c *core.Cmd, dup, of *ticket.Ref, mergedSeq int64, cycles bool) (i
 // wait.moved with its holder mark, moved_from and moved_seq (R443):
 // decision, ticket, actor, role and external waits, and question waits on other tickets' questions. A
 // question wait on dup's own question ends with it in step 3; an approval
-// wait, and one identical to a wait open on of, is cancelled with reason.
+// wait, one identical to a wait open on of, and one on a project of is part
+// of, which of would hold open (ticket.WaitAbove), is cancelled with reason.
 // Past of's MaxOpen open waits the merge is refused, the limit named
 // (R414); with cycles, a ticket wait that would close a cycle is refused.
 func MoveOwn(c *core.Cmd, dup, of *ticket.Ref, mergedSeq int64, reason string, cycles bool) (moved, cancelled int, err error) {
@@ -152,6 +153,14 @@ func MoveOwn(c *core.Cmd, dup, of *ticket.Ref, mergedSeq int64, reason string, c
 		if same != nil {
 			drop = append(drop, w)
 			continue
+		}
+		if w.Kind == KindTicket {
+			if p, err := ticket.WaitAbove(c, of, w.Target); err != nil {
+				return 0, 0, err
+			} else if p != nil {
+				drop = append(drop, w)
+				continue
+			}
 		}
 		move = append(move, w)
 	}

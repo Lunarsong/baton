@@ -112,7 +112,12 @@ func (t *Planned) Check(c *core.Cmd, v *core.Violations) {
 		v.Add(problem.TooManyWaits(fmt.Sprintf("%s already has %d open waits, the most a ticket may have.", ref.Key, n)))
 	}
 	if t.in.Kind == KindTicket {
-		p, err := cyclePath(c, ref, t.in.Target)
+		// A wait on a project above is refused before a cycle of waits: no
+		// other wait's end would make it one to have.
+		p, err := ticket.WaitAbove(c, ref, t.in.Target)
+		if err == nil && p == nil {
+			p, err = cyclePath(c, ref, t.in.Target)
+		}
 		if err != nil {
 			v.Add(problem.Internal(err.Error()))
 		} else if p != nil {
