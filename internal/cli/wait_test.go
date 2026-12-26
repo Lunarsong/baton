@@ -534,9 +534,12 @@ func TestWaitBacksOffWhenServerDown(t *testing.T) {
 	if float64(len(at)) > float64(took)/float64(base)/4 {
 		t.Fatalf("%d calls in %s: the spacing did not grow", len(at), took)
 	}
+	// Each wait is twice the last, within a tenth. A busy computer only
+	// stretches a spacing, so each has its least, and is not held against
+	// the one before.
 	for i := 2; i < min(len(at), 5); i++ {
-		if prev, gap := at[i-1].Sub(at[i-2]), at[i].Sub(at[i-1]); gap < prev*3/2 {
-			t.Fatalf("spacing %s after %s: it did not grow (%v)", gap, prev, at)
+		if gap, least := at[i].Sub(at[i-1]), base*9/10<<(i-2); gap < least {
+			t.Fatalf("spacing %d is %s, want at least %s: it did not grow (%v)", i-1, gap, least, at)
 		}
 	}
 }

@@ -2,6 +2,7 @@ package apitest
 
 import (
 	"encoding/json"
+	"net/url"
 	"reflect"
 	"strconv"
 	"strings"
@@ -13,11 +14,12 @@ import (
 // path's {name} placeholders from it and sends the rest as the query.
 type P map[string]string
 
-// Example returns path parameters and a body that pass an operation's
-// schema: every path parameter and every required body member, each from its
-// field's example tag, else its first enum value, else the smallest value its
-// limits allow. Optional members and query parameters are left out. The body
-// is nil when the operation takes none.
+// Example returns parameters and a body that pass an operation's schema:
+// every path parameter, every required query parameter and every required
+// body member, each from its field's example tag, else its first enum value,
+// else the smallest value its limits allow. Optional members and query
+// parameters are left out. The body is nil when the operation takes none.
+// Call takes the parameters as they are; ExamplePath puts them in an address.
 //
 // It is how a test calls every operation without writing each request by
 // hand: section 9's generated wrong-credential test, and the contract's own
@@ -34,11 +36,32 @@ func Example(spec *registry.Spec) (P, any) {
 			params[name] = scalarString(f)
 			continue
 		}
+		if name := f.Tag.Get("query"); name != "" && f.Tag.Get("required") == "true" {
+			params[name] = scalarString(f)
+			continue
+		}
 		if f.Name == "Body" && len(f.Index) == 1 {
 			body = example(f.Type, f)
 		}
 	}
 	return params, body
+}
+
+// ExamplePath is the operation's path with Example's parameters in it, those
+// the path does not name as its query.
+func ExamplePath(spec *registry.Spec, params P) string {
+	path, query := spec.Path, url.Values{}
+	for k, v := range params {
+		if at := "{" + k + "}"; strings.Contains(path, at) {
+			path = strings.ReplaceAll(path, at, url.PathEscape(v))
+		} else {
+			query.Set(k, v)
+		}
+	}
+	if len(query) == 0 {
+		return path
+	}
+	return path + "?" + query.Encode()
 }
 
 // example builds a value of type t that the tags of field f allow.
