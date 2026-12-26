@@ -260,7 +260,7 @@ function Group({ ws, day, g }: { ws: string; day: number; g: DayGroup }) {
   const what = g.key ? `of ${g.title || g.key}` : 'in no project'
   const show = (words: string) => <Show open={open} what={`${words} ${what}`} onClick={() => setOpen(!open)} />
   return (
-    <li className={cx(s.group, !g.key && s.none)} data-testid="progress-project" data-project={arc}>
+    <li className={cx(!g.key && s.none)} data-testid="progress-project" data-project={arc}>
       <div className={s.head}>
         <h3 className={s.name}>
           {g.key ? <FolderMark /> : <DashMark />}
