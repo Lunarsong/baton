@@ -811,14 +811,12 @@ func (r keptReads) QueryContext(ctx context.Context, q string, args ...any) (*sq
 	return r.Queryer.QueryContext(ctx, q, args...)
 }
 
-// TestProgressReadsItsOwn: on SQLite each statement of a day finds its
-// tickets, moves, pictures and steps by their indexes, and a picture's own
-// references, never every reference of the workspace.
+// TestProgressReadsItsOwn: each statement of a day finds its tickets, moves,
+// pictures and steps by their indexes, and a picture's own references, never
+// every reference of the workspace. PostgreSQL's plans are read with a walk
+// of a whole table ruled out, as its size rules it out in a real workspace.
 func TestProgressReadsItsOwn(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
-		if engine != store.SQLite {
-			t.Skip("PostgreSQL plans by its statistics")
-		}
 		w := newProgress(t, engine)
 		w.InsertAttachment(t, w.row("The receipt fits a phone", w.arcIn("building", "Receipts")), "image/png", 16, 10, "impl-1")
 		at := w.day(0)
@@ -827,21 +825,46 @@ func TestProgressReadsItsOwn(t *testing.T) {
 		if _, err := ticket.ProgressThrough(context.Background(), c, &api.ProgressGetIn{From: at[1], Until: at[3]}, keptReads{w.Store().R, &kept}); err != nil {
 			t.Fatal(err)
 		}
+		tx, err := w.Store().W.BeginTx(context.Background(), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer tx.Rollback()
+		explain := "EXPLAIN QUERY PLAN "
+		if engine == store.Postgres {
+			explain = "EXPLAIN "
+			if _, err := tx.ExecContext(context.Background(), "SET LOCAL enable_seqscan = off"); err != nil {
+				t.Fatal(err)
+			}
+		}
 		var plan strings.Builder
 		for _, k := range kept {
-			rows, err := w.Store().R.QueryContext(context.Background(), "EXPLAIN QUERY PLAN "+k[0].(string), k[1:]...)
+			rows, err := tx.QueryContext(context.Background(), explain+k[0].(string), k[1:]...)
 			if err != nil {
 				t.Fatal(err)
 			}
 			for rows.Next() {
 				var id, parent, unused int
 				var detail string
-				if err := rows.Scan(&id, &parent, &unused, &detail); err != nil {
+				into := []any{&id, &parent, &unused, &detail}
+				if engine == store.Postgres {
+					into = into[3:]
+				}
+				if err := rows.Scan(into...); err != nil {
 					t.Fatal(err)
 				}
 				plan.WriteString(detail + "\n")
 			}
 			rows.Close()
+		}
+		if engine == store.Postgres {
+			// ticket_state is taken once a workspace has more than a few tickets; here any index of theirs costs the same.
+			for _, index := range []string{"event_object", "attachment_ticket", "attachment_ref_attachment", "item_ticket_state"} {
+				if !strings.Contains(plan.String(), " using "+index+" ") {
+					t.Errorf("%s is in no plan:\n%s", index, plan.String())
+				}
+			}
+			return
 		}
 		for _, want := range []string{"SEARCH t USING INDEX ticket_state (workspace_id=? AND state=?)", "SEARCH e USING INDEX event_object (workspace_id=? AND object_id=?)",
 			"SEARCH a USING INDEX attachment_ticket (workspace_id=? AND ticket_id=?)", "SEARCH r USING INDEX attachment_ref_attachment (workspace_id=? AND attachment_id=?)",
