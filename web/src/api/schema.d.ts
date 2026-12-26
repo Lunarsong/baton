@@ -4234,7 +4234,7 @@ export interface components {
         };
         CheckRow: {
             /**
-             * @description The agent concerned, who answered or acted (none on a lapsed claim or for what the server did by itself, as a default), or who wrote a reply or a mention, by handle; for steps_without_tickets in a person's Check, the agent that planned or holds the arc, or the person themselves
+             * @description The agent concerned, who answered or acted (none on a lapsed claim or for what the server did by itself, as a default), or who wrote a reply or a mention, by handle; for steps_without_tickets and tickets_closed in a person's Check, the agent that planned or holds the arc, or the person themselves, as when it is assigned to them or they asked for its plan
              * @example impl-1
              */
             actor?: string;
@@ -4259,7 +4259,7 @@ export interface components {
              */
             by?: string;
             /**
-             * @description A refusal's code, how a claim was lost (in News expired, returned when its ticket then went back to ready, revoked with its session, taken_over, broken, or moved or closed when someone else moved its ticket out of work or closed it; in Check quiet, while the ticket is still in its state, or returned, once it went back to ready), a Not moved ticket's newest reason, a stranded claim's end (session_ended, abandoned or connection_revoked, or lease for one that ran out on a ticket with no way back to ready), a stopped claim's stop (no_change), for merged what the agent did: merged or unmerged (a line of one agent's merges and unmerges has none), or for steps_without_tickets the part of the agent or person it names: planner (planned the arc) or holder (holds the arc, which another planned)
+             * @description A refusal's code, how a claim was lost (in News expired, returned when its ticket then went back to ready, revoked with its session, taken_over, broken, or moved or closed when someone else moved its ticket out of work or closed it; in Check quiet, while the ticket is still in its state, or returned, once it went back to ready), a Not moved ticket's newest reason, a stranded claim's end (session_ended, abandoned or connection_revoked, or lease for one that ran out on a ticket with no way back to ready), a stopped claim's stop (no_change), for merged what the agent did: merged or unmerged (a line of one agent's merges and unmerges has none), or for steps_without_tickets and tickets_closed the part of the agent or person it names: planner (planned the arc) or holder (holds the arc, which another planned), and, where the planner can no longer act and nobody holds the arc, assignee (the arc is assigned to them) or asker (they asked for its plan)
              * @example human_only
              */
             code?: string;
@@ -4274,7 +4274,7 @@ export interface components {
              */
             entry_type?: string;
             /**
-             * @description For a line of a person's Check that stands for two or more rows, Not moved or stale tickets of one agent and situation, one agent's merges and unmerges (merged) or the tickets one done fixer may have fixed (fixed_by, whose target is the fixer): its id, which needs.get's group lists the tickets of, each with its title and state, and read_marker.set's group acknowledges alone; count says how many. A steps_without_tickets row is a line of its own, one per arc, with its own group, which needs.get's group lists as the row itself: acknowledged, it stays so until the count of the arc's steps with no ticket rises
+             * @description For a line of a person's Check that stands for two or more rows, Not moved or stale tickets of one agent and situation, one agent's merges and unmerges (merged) or the tickets one done fixer may have fixed (fixed_by, whose target is the fixer): its id, which needs.get's group lists the tickets of, each with its title and state, and read_marker.set's group acknowledges alone; count says how many. A steps_without_tickets row is a line of its own, one per arc, with its own group, which needs.get's group lists as the row itself: acknowledged, it stays so until the count of the arc's steps with no ticket rises; so is a tickets_closed row, until another of the arc's tickets closes
              * @example g3.handoff_unmoved.a_01JA6Z3E4M7Q8R2S5T6V7W8X9Y
              */
             group?: string;
@@ -4289,7 +4289,7 @@ export interface components {
              */
             link?: string;
             /**
-             * @description For behind, in an agent's own Check: the move the ticket needs, in a few words, by the states' keys; for claim_lost there: the command that takes the ticket again; for steps_without_tickets: how to give the arc's steps their tickets
+             * @description For behind, in an agent's own Check: the move the ticket needs, in a few words, by the states' keys; for claim_lost there: the command that takes the ticket again; for steps_without_tickets: how to give the arc's steps their tickets; for tickets_closed: the move into Checking, or the command that claims the arc and makes it
              * @example move it to in-progress
              */
             move?: string;
@@ -4335,7 +4335,7 @@ export interface components {
              * @example default_applied
              * @enum {string}
              */
-            source: "default_applied" | "delegation_resolved" | "agent_answer" | "answered_for_you" | "human_only_refused" | "connection_mismatch" | "grant_used" | "pickup_refused" | "moot" | "superseded" | "overridden" | "stood" | "wait_satisfied" | "item_dropped" | "behind" | "claim_forced" | "claim_stranded" | "claim_stopped" | "stale" | "steps_without_tickets" | "merged" | "fixed_by" | "not_duplicate" | "reply" | "mention" | "answered" | "delegated" | "ratified" | "withdrawn" | "reclassified" | "question_answered" | "wait_closed" | "wait_cancelled" | "claim_lost" | "claim_lapsing";
+            source: "default_applied" | "delegation_resolved" | "agent_answer" | "answered_for_you" | "human_only_refused" | "connection_mismatch" | "grant_used" | "pickup_refused" | "moot" | "superseded" | "overridden" | "stood" | "wait_satisfied" | "item_dropped" | "behind" | "claim_forced" | "claim_stranded" | "claim_stopped" | "stale" | "steps_without_tickets" | "tickets_closed" | "merged" | "fixed_by" | "not_duplicate" | "reply" | "mention" | "answered" | "delegated" | "ratified" | "withdrawn" | "reclassified" | "question_answered" | "wait_closed" | "wait_cancelled" | "claim_lost" | "claim_lapsing";
             /**
              * Format: int64
              * @description For stale: how long, in seconds, the ticket has stood unchanged, the workspace's stale_active_s; for behind: how long, in seconds, it has been behind
@@ -4348,7 +4348,7 @@ export interface components {
              */
             stale_at?: number;
             /**
-             * @description When the row's subject is a ticket: its state; for claim_stranded and stale, the state where nobody is working on it; for behind, the state the ticket stands in; for steps_without_tickets: the arc's state
+             * @description When the row's subject is a ticket: its state; for claim_stranded and stale, the state where nobody is working on it; for behind, the state the ticket stands in; for steps_without_tickets and tickets_closed: the arc's state
              * @example in-progress
              */
             state?: string;
@@ -4372,7 +4372,7 @@ export interface components {
             /** @description For a group: its tickets' keys, in Check's order, as many as fit, none at the write limits; needs.get's group lists them all */
             tickets?: string[] | null;
             /**
-             * @description For a reply or a mention: its ticket's title, and for steps_without_tickets the arc's; cut to fit, marked truncated, and left out of a step's mention's row that needs the room for the step's words
+             * @description For a reply or a mention: its ticket's title, and for steps_without_tickets and tickets_closed the arc's; cut to fit, marked truncated, and left out of a step's mention's row that needs the room for the step's words
              * @example A print view for invoices
              */
             title?: string;
@@ -11511,7 +11511,7 @@ export interface components {
             since: number;
             /**
              * Format: int64
-             * @description When its hours end: the workspace's timings.quiet_hours after since, and no sooner than an hour, or those hours when they are fewer, after the server came back from a stop or its computer from a sleep
+             * @description When its hours end: the workspace's timings.quiet_hours after since, and no sooner than an hour, or those hours when they are fewer, after the server came back from a stop or its computer from a sleep; past, on a project's own claims alone, while it stays and asks has a Check row to look at it, acknowledged or not
              */
             until: number;
         };
@@ -12728,7 +12728,7 @@ export interface components {
              * @description How many progress notes the live and the last claim reported in all
              */
             progress_count?: number;
-            /** @description While the ticket is quiet: nobody has held it since its last claim ran out or ended with its session, and what happens next */
+            /** @description While the ticket is quiet: nobody has held it since its last claim ran out or ended with its session, and what happens next; on a project's, once those hours are over too, while a person has a Check row to look at it, acknowledged or not */
             quiet?: components["schemas"]["QuietTicket"];
             /** @description The newest work pointer a renewal reported, at most 200 bytes */
             work?: components["schemas"]["WorkPointer"];
@@ -20292,7 +20292,7 @@ export interface operations {
                 cursor?: string;
                 /** @description With section: at most this many rows, and on the first page every weigh-in (lean) past them */
                 limit?: number;
-                /** @description With section=check: list this Check group's tickets instead, oldest first, each with its title and state; a steps_without_tickets line's group lists its own row; the counts stay the lines' */
+                /** @description With section=check: list this Check group's tickets instead, oldest first, each with its title and state; a steps_without_tickets or tickets_closed line's group lists its own row; the counts stay the lines' */
                 group?: string;
                 /** @description With section decide or approve: page its quiet line instead, what the caller may still answer or approve that is asked of someone else; never counted, so the section's count is 0 (R406) */
                 others?: boolean;

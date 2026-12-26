@@ -491,6 +491,11 @@ func itemsSettledUnmoved(ctx context.Context, q store.Queryer, ws int64, cfg *wo
 	if cond == "" {
 		return nil, nil
 	}
+	// A project being built moves on when its tickets are closed, which its
+	// tickets_closed row says; until then the move is refused (BAT-283).
+	if not, more := notBuilt(cfg, guardSettledBuilt); not != "" {
+		cond, args = cond+" AND (NOT EXISTS (SELECT 1 FROM ticket k WHERE k.workspace_id = t.workspace_id AND k.parent_id = t.id) OR "+not+")", append(args, more...)
+	}
 	marks := map[string]BehindMark{}
 	err := newest(ctx, q, marks, `SELECT i.ticket_id, i.closed_seq, COALESCE(i.closed_at, 0), COALESCE(i.closed_by, '') FROM item i
 		JOIN ticket t ON t.workspace_id = i.workspace_id AND t.id = i.ticket_id
@@ -504,7 +509,9 @@ var guardHandoffUntaken = guard.Declare("handoff_unmoved_untaken",
 
 // handoffUnmoved: a ticket's newest hand-off since it entered its active
 // state, with no claim taken on it since and not a note its holder wrote on
-// the way (HandedOffFrom), is more than HandoffUnmovedAfter old (R384).
+// the way (HandedOffFrom), is more than HandoffUnmovedAfter old (R384). A
+// project being built waits for nobody to pick it up: its tickets are where
+// the work is (BAT-283).
 func handoffUnmoved(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Config, only []string, now int64) (map[string]BehindMark, error) {
 	cond, args := behindScope(ws, cfg, only, workflow.CategoryActive)
 	if cond == "" {
@@ -513,6 +520,9 @@ func handoffUnmoved(ctx context.Context, q store.Queryer, ws int64, cfg *workflo
 	if len(only) == 0 {
 		by, states := byState(cfg, workflow.CategoryActive)
 		cond, args = by+" AND "+cond, append(states, args...)
+	}
+	if not, more := notBuilt(cfg, guardHandoffBuilt); not != "" {
+		cond, args = cond+" AND "+not, append(args, more...)
 	}
 	untaken := ` AND NOT EXISTS (SELECT 1 FROM claim c WHERE c.workspace_id = e.workspace_id AND c.ticket_id = e.ticket_id AND ` + HandedOffFrom("c") + ` > e.created_at)`
 	if guardHandoffUntaken.Off() {

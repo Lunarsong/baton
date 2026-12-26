@@ -27,7 +27,7 @@ import { notMovedOf } from '../../lib/notMoved'
 import { plainText } from '../../lib/markdown'
 import { problemText } from '../../lib/problem'
 import { categoryOf, eitherStateLabel, stateLabel } from '../../lib/workflow'
-import { ARC_STEPS, FIXED_BY, MERGED, alsoHoldsWords, arcStepsMeta, arcStepsWords, askWords, owedId, assignTarget, checkHref, checkKey, dueSoon, forWords, fyiMarkers, groupWords, leftText, overdueText, partyWords, refusedWords, reviewWords, rowHref, rowKey, rowTitle, satisfiedWords, sinceText, waitedText, SECTION_NAMES, type SectionName } from '../../lib/needs'
+import { ARC_CLOSED, FIXED_BY, MERGED, alsoHoldsWords, arcStepsMeta, arcStepsWords, askWords, owedId, assignTarget, checkHref, checkKey, dueSoon, forWords, fyiMarkers, groupWords, isArcLine, leftText, overdueText, partyWords, refusedWords, reviewWords, rowHref, rowKey, rowTitle, satisfiedWords, sinceText, waitedText, SECTION_NAMES, type SectionName } from '../../lib/needs'
 import { groupApprovalHead, projectLine, typeLine, type ArcBrief, type NeedsGroup } from '../../lib/needsGroup'
 import { StepsLine } from '../../ui/StepsLine'
 import { CoordChip } from '../../ui/CoordChip'
@@ -870,7 +870,7 @@ export function ItemTick({ ticket, it, onDone }: { ticket: string; it: ItemRow; 
 /** member: a ticket's row under its line's Show, indented under the line, with no tile of its own. */
 export function CheckRowView({ r, now, fresh, testid = 'needs-check-row', member, onChanged }: { r: CheckRow; now: number; fresh?: boolean; testid?: string; member?: boolean; onChanged?: (said?: string) => void }) {
   const reply = r.source === 'reply' || r.source === 'mention'
-  const steps = r.source === ARC_STEPS && !!r.group && !!r.ticket
+  const steps = isArcLine(r) && !!r.group && !!r.ticket
   const group = !!r.group && !!groupWords(r)
   // A claim's row names its ticket's state by its label, read from its
   // workspace's config. The hook runs before any return, so a row drawn
@@ -1194,7 +1194,9 @@ function FixedClose({ cfg, t, targets, focus, note, reason, onConflict, onDone, 
  * ticket · make tickets from them or settle them", and under it the arc's
  * title, its state and whose agent planned or holds it. Its words and Show
  * open the arc at its plan; Acknowledge moves the line's own marker, which holds until
- * the count of those steps rises. On a phone both sit under the words, as
+ * the count of those steps rises. An arc whose every ticket is closed has the
+ * same line, in the server's words, which name the state to move it to and
+ * open the arc's page (BAT-283). On a phone both sit under the words, as
  * a group line's do.
  */
 function ArcStepsView({ r, fresh, testid, onChanged }: { r: CheckRow; fresh?: boolean; testid: string; onChanged?: (said?: string) => void }) {
@@ -1207,7 +1209,8 @@ function ArcStepsView({ r, fresh, testid, onChanged }: { r: CheckRow; fresh?: bo
   const got = useConfig(r.workspace).data
   const label = (st: string) => (got && arcWorkflowOf(got).states?.find((x) => x.name === st)?.label) || st
   const me = useSession().me?.person.handle
-  const words = arcStepsWords(r.count ?? 0)
+  const closed = r.source === ARC_CLOSED
+  const words = closed ? r.what : arcStepsWords(r.count ?? 0)
   const said = `Acknowledged: ${r.ticket} · ${words}.`
   async function acknowledge() {
     setBusy(true)
@@ -1245,9 +1248,9 @@ function ArcStepsView({ r, fresh, testid, onChanged }: { r: CheckRow; fresh?: bo
       </div>
       <div className={s.acts}>
         <ButtonLink size="sm" variant="link" className={s.groupShow} to={checkHref(r) ?? `/t/${r.ticket}`} aria-describedby={titleId} data-testid="needs-arc-show">
-          Show<span className="sr-only"> the plan of {r.ticket}</span>
+          Show<span className="sr-only">{closed ? ` ${r.ticket}` : ` the plan of ${r.ticket}`}</span>
         </ButtonLink>
-        <Button variant="ghost" size="sm" className={s.groupAck} busy={busy} onClick={() => void acknowledge()} aria-label={`Acknowledge ${r.ticket}'s steps with no ticket`} aria-describedby={titleId} data-testid="needs-arc-acknowledge">
+        <Button variant="ghost" size="sm" className={s.groupAck} busy={busy} onClick={() => void acknowledge()} aria-label={closed ? `Acknowledge ${r.ticket}, whose every ticket is closed` : `Acknowledge ${r.ticket}'s steps with no ticket`} aria-describedby={titleId} data-testid="needs-arc-acknowledge">
           Acknowledge
         </Button>
       </div>

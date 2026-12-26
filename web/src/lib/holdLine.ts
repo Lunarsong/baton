@@ -5,7 +5,7 @@
 // (internal/claim/end.go, healthOf): renewals missed once two thirds of the
 // lease passed since the last, or an agent idle.
 import type { components } from '../api/schema'
-import { quietNext, quietOver, quietSince, type QuietNames } from './claims'
+import { quietAsked, quietNext, quietOver, quietShows, quietSince, type QuietNames } from './claims'
 import { ago } from './format'
 import { guard } from './guard'
 
@@ -138,11 +138,14 @@ export function unheldMeta(category: string, openWaits: number, names: readonly 
 /**
  * A quiet ticket's line, in one sentence, as its card's mark says it
  * (BAT-D121): "Quiet since 14:05: impl-1’s claim ran out, and it goes back to
- * Ready at 18:05."; '' for a ticket that is not quiet, or no longer.
+ * Ready at 18:05."; '' for a ticket that is not quiet, or no longer. A
+ * project's, its hours over, goes on while a person is asked to look at it:
+ * "Quiet since 14:05: plan-1’s claim ran out, and nobody has worked on it
+ * since; you are asked to look at it." (BAT-281).
  */
 export function quietMeta(q: components['schemas']['QuietTicket'] | null | undefined, names: QuietNames, now: number): string {
-  if (!q || quietOver(q, now)) return ''
-  const words = `${quietSince(q, now)}: ${quietNext(q, names, now)}.`
+  if (!q || (names.project ? !quietShows(q, now) : quietOver(q, now))) return ''
+  const words = `${quietSince(q, now)}: ${quietOver(q, now) ? quietAsked(q, names) : quietNext(q, names, now)}.`
   return words.charAt(0).toUpperCase() + words.slice(1)
 }
 

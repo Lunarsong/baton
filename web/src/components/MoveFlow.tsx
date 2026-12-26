@@ -88,6 +88,8 @@ type Step =
 
 export interface MoveFlowOptions {
   config: Config | undefined
+  /** The workflow the ticket moves by where that is not config's own: a project's, the projects'. */
+  movesBy?: Pick<Config, 'workflow'>
   onMoved: (t: MoveSubject, to: string, out: TicketTransitionOut) => void
   /**
    * The ticket changed since it was read, so the move was refused: the page
@@ -166,7 +168,7 @@ export function useMoveFlow(o: MoveFlowOptions) {
       invalidate(needsKeys.all)
       // What was done, and no more: a check still to come is History's line,
       // not a worry in the moment of success (round 2, R2-33).
-      toast(movedText(o.config, t.key, to, out.questions), 'success')
+      toast(movedText(o.movesBy ?? o.config, t.key, to, out.questions), 'success')
       noteUnknownMentions(toast, out)
       // An arc reopened with the focus full is kept, not placed: the reply's
       // words say to place it by hand.

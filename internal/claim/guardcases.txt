@@ -204,3 +204,7 @@ fail sqlite quiet_away ./internal/claim TestQuietAway
 fail postgres quiet_away ./internal/claim TestQuietAway
 fail sqlite quiet_away ./internal/claim TestQuietAwayTold
 fail postgres quiet_away ./internal/claim TestQuietAwayTold
+
+# BAT-281: a project's page says it is quiet once its hours are over, while its person is asked to look at it.
+fail sqlite quiet_asked ./internal/claim TestQuietProjectPage
+fail postgres quiet_asked ./internal/claim TestQuietProjectPage
