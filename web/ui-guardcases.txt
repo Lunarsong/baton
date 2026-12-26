@@ -384,6 +384,40 @@ fail ui_list_feed_resume src/lib/listFeed.test.ts ListFeed (ui_list_feed_resume)
 fail ui_stream_fallback src/lib/listFeed.test.ts ListFeed (ui_stream_fallback) > after two streams in a row end before a frame or comment, keeps event.list’s long-poll
 fail ui_stream_stall src/lib/listFeed.test.ts ListFeed (ui_stream_stall) > a stream gone silent ends as a failure, and the mark says reconnecting
 
+# However many tabs are open, each one gets its updates (BAT-279). A page out
+# of sight gives its held read, or its stream, up after a while, which is no
+# failure, and reads on when it is looked at again.
+fail ui_unseen_rest src/lib/feed.test.ts Feed out of sight (BAT-279) > gives its held read up once hidden for a while, reads nothing meanwhile, and reads on from its cursor at once when looked at again
+fail ui_unseen_rest src/lib/feed.test.ts Feed out of sight (BAT-279) > opened out of sight, it reads once and holds nothing until it is looked at
+fail ui_unseen_rest src/lib/listFeed.test.ts ListFeed out of sight (BAT-279) > ends its stream once hidden for a while, and reads on from its cursor when looked at again, with nothing said to have failed
+fail ui_unseen_quiet src/lib/feed.test.ts Feed out of sight (BAT-279) > gives its held read up once hidden for a while, reads nothing meanwhile, and reads on from its cursor at once when looked at again
+fail ui_unseen_quiet src/lib/listFeed.test.ts ListFeed out of sight (BAT-279) > ends its stream once hidden for a while, and reads on from its cursor when looked at again, with nothing said to have failed
+fail ui_unseen_wake src/lib/feed.test.ts Feed out of sight (BAT-279) > looked at again while it waits after a failure, it reads at once
+fail ui_unseen_slept src/lib/feed.test.ts Feed out of sight (BAT-279) > asleep before its time out of sight ran out, it reads at once when looked at again rather than trust the read it held
+fail ui_unseen_slept src/lib/listFeed.test.ts ListFeed out of sight (BAT-279) > asleep before its time out of sight ran out, it reads at once when looked at again and opens a new stream
+fail ui_late_read_says src/lib/feed.test.ts Feed out of sight (BAT-279) > looked at again, it says live no longer than its read may take: one that hangs says reconnecting, as of the last answer, until it answers
+fail ui_late_read_says src/lib/listFeed.test.ts ListFeed out of sight (BAT-279) > looked at again, it says live no longer than its read may take: one that hangs says reconnecting until it answers
+fail ui_hung_read_ends src/lib/feed.test.ts Feed out of sight (BAT-279) > a read at once that never answers is ended as failed after a while, and asked again from the same cursor
+fail ui_hung_read_ends src/lib/listFeed.test.ts ListFeed out of sight (BAT-279) > a read at once that never answers is ended as failed after a while, and asked again; a stream is not
+
+# A page the browser kept, brought back by the Back button, reads on (BAT-284).
+fail ui_feed_back src/lib/feed.test.ts stopOnPageHide (ui_feed_pagehide) > a page the Back button brings back reads on from its cursor, once, where the browser says it was hidden (ui_feed_back)
+fail ui_feed_back src/lib/feed.test.ts stopOnPageHide (ui_feed_pagehide) > a page the Back button brings back reads on from its cursor, once, where it says nothing of that (ui_feed_back)
+fail ui_feed_back src/lib/listFeed.test.ts ListFeed out of sight (BAT-279) > left, and brought back by the Back button, it opens its stream again from its cursor, with nothing said to have failed (ui_feed_back)
+
+# After a restore to before a page's cursor the server refuses it; the page
+# reads its state again and follows from the head (BAT-284).
+fail ui_feed_past_head src/lib/feed.test.ts Feed > a restore to before its cursor is seen by the refusal, whatever the epoch: it hands on nothing old, and follows from the head
+fail ui_feed_past_head src/lib/listFeed.test.ts ListFeed out of sight (BAT-279) > a restore to before the page’s cursor is seen by the refusal, whatever the epoch: the page reads its state again, and the feed follows from the heads
+
+# A page refused a held read for the limit asks every few seconds and stays
+# live, and tries for a held read again.
+fail ui_limit_asks src/lib/feed.test.ts Feed refused a held read for the limit (BAT-279) > reads every few seconds without waiting, live as of its last answer, and tries for a held read again now and then
+fail ui_limit_asks src/lib/listFeed.test.ts ListFeed refused a stream for the limit (BAT-279) > reads every few seconds without waiting, live, and tries the stream again now and then, however often it is refused
+fail ui_limit_asks src/lib/listFeed.test.ts ListFeed refused a stream for the limit (BAT-279) > an open stream refused its next read by another page’s asks too, and says nothing failed
+fail ui_limit_tries src/lib/feed.test.ts Feed refused a held read for the limit (BAT-279) > reads every few seconds without waiting, live as of its last answer, and tries for a held read again now and then
+fail ui_limit_tries src/lib/listFeed.test.ts ListFeed refused a stream for the limit (BAT-279) > reads every few seconds without waiting, live, and tries the stream again now and then, however often it is refused
+
 # Slice 2c: approving opens the work first (ruling 27, R64). A ?move= link
 # or an Approve row onto an approving edge opens the review step and sends
 # nothing; a drop or a pick onto one does too; a ticket's approval wait

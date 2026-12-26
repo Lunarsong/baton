@@ -34707,16 +34707,16 @@
             }
           },
           {
-            "description": "Seconds to hold an empty page open",
+            "description": "Seconds event.list holds an empty page open; 0 answers at once, and is not one of a credential's 4 open reads. event.stream takes no notice of it",
             "explode": false,
             "in": "query",
             "name": "wait",
             "schema": {
               "default": 60,
-              "description": "Seconds to hold an empty page open",
+              "description": "Seconds event.list holds an empty page open; 0 answers at once, and is not one of a credential's 4 open reads. event.stream takes no notice of it",
               "format": "int64",
               "maximum": 600,
-              "minimum": 1,
+              "minimum": 0,
               "type": "integer"
             }
           },
@@ -34905,7 +34905,7 @@
             "bearer": []
           }
         ],
-        "summary": "Read the events of several of the caller's workspaces in one long-poll, filtered, waiting up to 600 s for one; it is one of a credential's 4 open long-polls",
+        "summary": "Read the events of several of the caller's workspaces, filtered: in one long-poll, one of a credential's 4 open, waiting up to 600 s for one, or with wait=0 at once",
         "tags": [
           "event"
         ],
@@ -34954,16 +34954,16 @@
             }
           },
           {
-            "description": "Seconds to hold an empty page open",
+            "description": "Seconds event.list holds an empty page open; 0 answers at once, and is not one of a credential's 4 open reads. event.stream takes no notice of it",
             "explode": false,
             "in": "query",
             "name": "wait",
             "schema": {
               "default": 60,
-              "description": "Seconds to hold an empty page open",
+              "description": "Seconds event.list holds an empty page open; 0 answers at once, and is not one of a credential's 4 open reads. event.stream takes no notice of it",
               "format": "int64",
               "maximum": 600,
-              "minimum": 1,
+              "minimum": 0,
               "type": "integer"
             }
           },

@@ -2,13 +2,13 @@
 // card is marked at once when its decision is amended or answered by
 // someone else, and the queue and the decision's page read again.
 import { useEffect, useRef, useState } from 'react'
-import { api, ApiError, call } from '../../api/client'
+import { ApiError } from '../../api/client'
 import { useMembers } from '../../api/queries'
 import type { FeedEvent, MemberView } from '../../api/types'
 import type { Viewer } from '../../lib/decisions'
 import { stopOnPageHide, watchNetwork, type FeedStatus } from '../../lib/feed'
 import { ListFeed } from '../../lib/listFeed'
-import { openEventStream } from '../../lib/stream'
+import { openEventStream, readEventList } from '../../lib/stream'
 import { useSession } from '../../session'
 import { memberGroups } from '../../ui/picker/groups'
 import type { PickerGroup } from '../../ui/picker/types'
@@ -63,8 +63,7 @@ export function useDecisionFeed(workspaces: string[], onEvents: (ws: string, es:
     const from = fromRef.current
     const f = new ListFeed({
       after: typeof from === 'number' && names.length === 1 ? `${names[0]}:${from}` : '',
-      read: (after, signal, short) =>
-        call(() => api.GET('/v1/events', { params: { query: { ...(after ? { after } : {}), wait: short ? 1 : 25, limit: 200, types: ['decision.*'] } }, signal })),
+      read: (after, signal, short) => readEventList(after, short, { limit: 200, types: ['decision.*'] }, signal),
       open: (after, resume, signal) => openEventStream(after, resume, { limit: 200, types: ['decision.*'] }, signal),
       onEvents: (es) => {
         for (const ws of names) {

@@ -577,7 +577,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read the events of several of the caller's workspaces in one long-poll, filtered, waiting up to 600 s for one; it is one of a credential's 4 open long-polls */
+        /** Read the events of several of the caller's workspaces, filtered: in one long-poll, one of a credential's 4 open, waiting up to 600 s for one, or with wait=0 at once */
         get: operations["event.list"];
         put?: never;
         post?: never;
@@ -18807,7 +18807,7 @@ export interface operations {
             query?: {
                 /** @description Each workspace key and the sequence number to read after, comma-separated: the previous page's next_after */
                 after?: string;
-                /** @description Seconds to hold an empty page open */
+                /** @description Seconds event.list holds an empty page open; 0 answers at once, and is not one of a credential's 4 open reads. event.stream takes no notice of it */
                 wait?: number;
                 /** @description At most this many events; a page also stops at 16 KB, keeping at least one event, and then says has_more */
                 limit?: number;
@@ -18909,7 +18909,7 @@ export interface operations {
             query?: {
                 /** @description Each workspace key and the sequence number to read after, comma-separated: the previous page's next_after */
                 after?: string;
-                /** @description Seconds to hold an empty page open */
+                /** @description Seconds event.list holds an empty page open; 0 answers at once, and is not one of a credential's 4 open reads. event.stream takes no notice of it */
                 wait?: number;
                 /** @description At most this many events; a page also stops at 16 KB, keeping at least one event, and then says has_more */
                 limit?: number;

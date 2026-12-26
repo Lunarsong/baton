@@ -18,10 +18,12 @@
 // (test-results/screens by default); check-all runs it as a step of its
 // own on SQLite (ruling R90).
 import { defineConfig, devices } from '@playwright/test'
+import { answersAtOnce } from './e2e/support/chromium'
 
 const screens = /zz-screens\.spec\.ts$/
-const desktop = { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } }
-const phone = { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3 }
+const launchOptions = { args: [answersAtOnce()] }
+const desktop = { ...devices['Desktop Chrome'], launchOptions, viewport: { width: 1280, height: 800 } }
+const phone = { ...devices['Desktop Chrome'], launchOptions, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3 }
 const webkit = { ...devices['Desktop Safari'], viewport: { width: 1280, height: 800 } }
 
 export default defineConfig({

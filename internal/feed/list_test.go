@@ -12,6 +12,7 @@ import (
 	"baton/internal/api"
 	"baton/internal/clock"
 	"baton/internal/core"
+	"baton/internal/feed"
 	"baton/internal/problem"
 	"baton/internal/registry"
 	"baton/internal/store"
@@ -462,6 +463,50 @@ func TestEventListOverHTTP(t *testing.T) {
 		var p api.EventListOut
 		if status != http.StatusOK || json.Unmarshal(body, &p) != nil || lines(&p) != "PA ticket.created "+key {
 			t.Fatalf("GET /v1/events: %d %s", status, body)
+		}
+	})
+}
+
+// TestEventListAtOnce: event.list with wait=0 answers at once and takes no
+// place among the held reads: beside four held ones it still answers, the
+// four stay four, and it does not mark its session as listening. A read that
+// waits is still refused there, with no wait named too, and so is a stream,
+// before it opens. Guard event_list_at_once.
+func TestEventListAtOnce(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
+		f := newFx(t, eng)
+		a := f.agent("impl-1", "box-a", "implementer", "PA", "PB")
+		p, err := a.list(ctx, api.EventListIn{})
+		if err != nil || len(p.Events) != 0 || p.NextAfter != fmt.Sprintf("PA:%d,PB:%d", f.head("PA"), f.head("PB")) {
+			t.Fatalf("wait=0 with nothing new: %+v, %v", p, err)
+		}
+		if _, listened, err := f.feed.Touches().Sighting(ctx, f.st.R, a.sessionID, 0); err != nil || listened != 0 {
+			t.Fatalf("wait=0 listened at %d, %v", listened, err)
+		}
+
+		held, cancel := context.WithCancel(ctx)
+		var ends []<-chan struct{}
+		for range feed.MaxPollsPerCredential {
+			ends = append(ends, drain(a.pollList(held, api.EventListIn{Wait: 30})))
+		}
+		defer func() {
+			cancel()
+			for _, e := range ends {
+				<-e
+			}
+		}()
+		waitFor(t, "four held reads", func() bool { return f.feed.OpenPolls(a.credentialID) == feed.MaxPollsPerCredential })
+		after := fmt.Sprintf("after=PA:%d,PB:%d", f.head("PA"), f.head("PB"))
+		if status, _, body := a.get("/v1/events?wait=0&" + after); status != http.StatusOK {
+			t.Fatalf("wait=0 beside four held reads: %d %s", status, body)
+		}
+		if n := f.feed.OpenPolls(a.credentialID); n != feed.MaxPollsPerCredential {
+			t.Fatalf("%d held reads after wait=0, want %d", n, feed.MaxPollsPerCredential)
+		}
+		for _, path := range []string{"/v1/events?wait=1&" + after, "/v1/events?" + after, "/v1/events/stream?" + after} {
+			if status, _, body := a.get(path); status != http.StatusTooManyRequests {
+				t.Fatalf("GET %s beside four held reads: %d %s, want 429", path, status, body)
+			}
 		}
 	})
 }

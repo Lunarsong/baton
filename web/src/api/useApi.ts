@@ -52,6 +52,14 @@ export function wrote(ws: string | undefined, seq: number | undefined): void {
   if (seq > (written[ws] ?? 0)) written[ws] = seq
 }
 
+/** After a restore, whose sequences start lower: asks every read on screen again and forgets the page's own writes. */
+export function readAllAgain(): void {
+  writes.clear()
+  for (const ws of Object.keys(written)) delete written[ws]
+  for (const e of entries.values()) e.shows = undefined
+  invalidate(() => true)
+}
+
 /** A batch of live events of workspace ws, the newest at seq. */
 export interface Heard {
   ws: string

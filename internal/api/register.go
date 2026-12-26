@@ -888,7 +888,7 @@ func specs() []registry.Spec {
 			Events: []string{"fyi.read"},
 			Errors: []string{problem.CodeNotFound}},
 		{Name: "event.list", Method: get, Path: "/v1/events",
-			Summary: "Read the events of several of the caller's workspaces in one long-poll, filtered, waiting up to 600 s for one; it is one of a credential's 4 open long-polls",
+			Summary: "Read the events of several of the caller's workspaces, filtered: in one long-poll, one of a credential's 4 open, waiting up to 600 s for one, or with wait=0 at once",
 			Creds:   readCreds, Access: registry.Viewer, Scope: registry.Read,
 			In: EventListIn{}, Out: EventListOut{},
 			Errors: []string{problem.CodeRateLimited, problem.CodeNotFound, problem.CodeWorkspaceNotInSession}},

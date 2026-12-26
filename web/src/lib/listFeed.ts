@@ -7,22 +7,26 @@
 // or comment, or goes silent past the server's 15-second comment, is a
 // failure; after two in a row the feed keeps event.list's long-poll for the
 // page's life, as it does when given no stream. Failing reads say
-// "reconnecting" and back off, and the feed resumes from its cursor. The bar
+// "reconnecting" and back off, and the feed resumes from its cursor. Out of
+// sight, or refused a held read, it keeps the rules of heldReads.ts. The bar
 // and the bell hear what it reads.
 import { ApiError } from '../api/client'
 import type { EventListPage, FeedEvent } from '../api/types'
-import { tellHearers, type FeedStatus } from './feed'
+import { readAllAgain } from '../api/useApi'
+import { NO_EPOCH, pastHead, tellHearers, type FeedStatus } from './feed'
 import { guard } from './guard'
+import { ASK_MS, HeldReads, Rested, type HeldReadsOptions } from './heldReads'
 import { readFrames, type StreamFrame } from './stream'
 
 const resumeFromCursor = guard('ui_list_feed_resume', 'after a failed read or stream the feed starts again from the heads it began at, repeating every event')
 const fallBack = guard('ui_stream_fallback', 'a stream that keeps failing is opened again for ever, so the page never falls back to the long-poll')
 const stallCut = guard('ui_stream_stall', 'a stream gone silent still says live')
 
-export interface ListFeedOptions {
+export interface ListFeedOptions extends HeldReadsOptions {
   /**
-   * One event.list read after the cursor, held open while nothing comes:
-   * briefly (short) for the first read and the first after a failure.
+   * One event.list read after the cursor, held open while nothing comes, or
+   * answered at once (short): the first read, the first after a failure or
+   * out of sight, one with more to read, and each while the page asks.
    */
   read: (after: string, signal: AbortSignal, short: boolean) => Promise<EventListPage>
   /**
@@ -40,8 +44,6 @@ export interface ListFeedOptions {
   fatal?: (e: unknown) => boolean
   /** How long to wait before the next read after an error; undefined takes the back-off. */
   retryDelay?: (attempt: number, e: unknown) => number | undefined
-  sleep?: (ms: number, signal: AbortSignal) => Promise<void>
-  now?: () => number
   /** Silence that ends a stream as failed (default 45 s, three of the server's comments). */
   stallMs?: number
 }
@@ -58,21 +60,6 @@ class StreamEnded extends Error {
   }
 }
 
-function defaultSleep(ms: number, signal: AbortSignal): Promise<void> {
-  return new Promise((resolve) => {
-    if (signal.aborted) return resolve()
-    const t = setTimeout(resolve, ms)
-    signal.addEventListener(
-      'abort',
-      () => {
-        clearTimeout(t)
-        resolve()
-      },
-      { once: true },
-    )
-  })
-}
-
 export class ListFeed {
   private ctl = new AbortController()
   private cursor: string
@@ -85,11 +72,11 @@ export class ListFeed {
   /** The open stream, which going offline ends without counting it failed. */
   private streamCtl?: AbortController
   private cut = false
-  /** Ends the wait before the next read early, when the browser is back online. */
-  private wake?: AbortController
+  private readonly held: HeldReads
 
   constructor(o: ListFeedOptions) {
     this.o = o
+    this.held = new HeldReads(o)
     this.cursor = o.after
     this.start = o.after
   }
@@ -109,6 +96,16 @@ export class ListFeed {
     this.set({ state: 'stopped', asOf: this.status.asOf })
   }
 
+  /** The page is left: the open read ends, and none begins until back(). */
+  leave(): void {
+    this.held.leave()
+  }
+
+  /** The browser brought the page back: it reads on from its cursor at once. */
+  back(): void {
+    this.held.back()
+  }
+
   private set(s: FeedStatus) {
     this.status = s
     this.o.onStatus?.(s)
@@ -126,9 +123,13 @@ export class ListFeed {
     tellHearers(events)
   }
 
-  /** The browser went offline: the mark says so at once, and an open stream ends without counting as failed. */
+  /**
+   * The browser went offline: the mark says so at once, and an open stream
+   * ends without counting as failed. A page out of sight that reads nothing
+   * learns it from its next read.
+   */
   offline(): void {
-    if (this.ctl.signal.aborted) return
+    if (this.ctl.signal.aborted || this.held.resting) return
     if (this.status.state === 'live' || this.status.state === 'connecting') this.set({ state: 'reconnecting', asOf: this.status.asOf })
     if (this.streamCtl) {
       this.cut = true
@@ -136,14 +137,18 @@ export class ListFeed {
     }
   }
 
-  /** The browser is back online: a feed waiting out its back-off reads again now. */
-  online(): void {
-    this.wake?.abort()
+  /** A read that should have answered at once has not: the mark stops saying live, as of the last answer. */
+  private late(): void {
+    if (this.status.state === 'live') this.set({ state: 'reconnecting', asOf: this.status.asOf })
   }
 
-  /** Follows one stream until it ends; true when it gave a frame or comment. */
-  private async follow(resume: boolean, now: () => number): Promise<boolean> {
-    const signal = this.ctl.signal
+  /** The browser is back online: a feed waiting out its back-off reads again now. */
+  online(): void {
+    this.held.wake()
+  }
+
+  /** Follows one stream until it ends or the signal aborts; true when it gave a frame or comment. */
+  private async follow(resume: boolean, now: () => number, signal: AbortSignal): Promise<boolean> {
     const ctl = new AbortController()
     const end = () => ctl.abort()
     signal.addEventListener('abort', end, { once: true })
@@ -170,13 +175,13 @@ export class ListFeed {
       const body = await this.o.open!(this.cursor, resume, ctl.signal)
       await readFrames(body, ctl.signal, onFrames, stallCut.off() ? Infinity : (this.o.stallMs ?? 45_000))
     } catch (e) {
-      if (!gave && !this.cut && !signal.aborted) this.failedStreams++
+      if (!gave && !this.cut && !signal.aborted && !this.held.refused(e)) this.failedStreams++
       throw e
     } finally {
       signal.removeEventListener('abort', end)
       this.streamCtl = undefined
     }
-    if (!gave && !this.cut) this.failedStreams++
+    if (!gave && !this.cut && !signal.aborted) this.failedStreams++
     this.cut = false
     return gave
   }
@@ -184,30 +189,48 @@ export class ListFeed {
   async run(): Promise<void> {
     const signal = this.ctl.signal
     const now = this.o.now ?? Date.now
-    const sleep = this.o.sleep ?? defaultSleep
     let failures = 0
+    // Whether a read has answered since the start, the last failure or
+    // restore, or since the page was last looked at. A stream may then open
+    // though there is more to read: it brings a long absence's events
+    // without a request a page.
+    let heard = false
     let caughtUp = false
     let opened = false
     this.set({ state: 'connecting' })
+    this.held.watch(signal)
     while (!signal.aborted) {
+      if (this.held.rests(heard || failures > 0)) {
+        await this.held.seen(signal)
+        heard = caughtUp = false
+        continue
+      }
+      if (caughtUp && this.held.asking) {
+        await this.held.pause((this.status.asOf ?? 0) + ASK_MS - now(), signal)
+        if (signal.aborted || this.held.resting) continue
+      }
+      const asking = this.held.asking
+      const streams = heard && this.streams && !asking
+      const wait = streams || (caughtUp && !asking)
       try {
-        if (caughtUp && this.streams) {
+        if (streams) {
           const resume = opened
           opened = true
-          if (await this.follow(resume, now)) failures = 0
+          if (await this.held.hold(signal, (s) => this.follow(resume, now, s))) failures = 0
           if (signal.aborted) return
           throw new StreamEnded()
         }
-        const short = this.status.state !== 'live'
-        const page = await this.o.read(this.cursor, signal, short)
+        const page: EventListPage = wait ? await this.held.hold(signal, (s) => this.o.read(this.cursor, s, false)) : await this.held.atOnce(signal, (s) => this.o.read(this.cursor, s, true), () => this.late())
         if (signal.aborted) return
         failures = 0
+        heard = true
         if (this.epoch && page.epoch !== this.epoch) {
           // A restore: the reader reads its state again, and the feed follows from the heads.
           this.epoch = page.epoch
           this.cursor = ''
-          caughtUp = false
+          heard = caughtUp = false
           this.live(now())
+          readAllAgain()
           this.o.onReset?.()
           continue
         }
@@ -219,23 +242,22 @@ export class ListFeed {
       } catch (e) {
         this.cut = false
         if (signal.aborted) return
+        // Looked at again already: it reads at once, as after a rest.
+        if (e instanceof Rested && !this.held.resting) heard = caughtUp = false
+        // Given up out of sight, or refused for the limit: neither is a failure.
+        if (e instanceof Rested || (wait && this.held.refused(e))) continue
         if (this.o.fatal?.(e)) {
           this.set({ state: 'stopped', asOf: this.status.asOf })
           return
         }
         if (resumeFromCursor.off()) this.cursor = this.start
-        caughtUp = false
+        // The next answer, from the heads, is then read as a new epoch's.
+        if (pastHead(e)) [this.cursor, this.epoch] = ['', NO_EPOCH]
+        heard = caughtUp = false
         this.set({ state: 'reconnecting', asOf: this.status.asOf })
         const delay = this.o.retryDelay?.(failures, e) ?? backoff[Math.min(failures, backoff.length - 1)]
         failures++
-        // The wait ends early on stop() or when the browser is back online.
-        const wake = new AbortController()
-        this.wake = wake
-        const stopWait = () => wake.abort()
-        signal.addEventListener('abort', stopWait, { once: true })
-        await sleep(delay, wake.signal)
-        signal.removeEventListener('abort', stopWait)
-        this.wake = undefined
+        await this.held.pause(delay, signal)
       }
     }
   }

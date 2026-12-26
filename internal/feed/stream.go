@@ -16,7 +16,7 @@ import (
 const StreamKeepAlive = 15 * time.Second
 
 // StreamFirstRead is the wait the HTTP layer gives a stream's first read,
-// which a client cannot send (wait is 1 to 600): that read answers at once,
+// which a client cannot send (wait is 0 to 600): that read answers at once,
 // so the stream's headers, or its refusal, are not held for an event.
 const StreamFirstRead = -1
 

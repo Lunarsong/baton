@@ -72,12 +72,13 @@ type Event struct {
 // long-poll (appendix A9; slice 2c plan, ruling 19): an empty page is held
 // open until an event arrives in any of them, the wait runs out or the
 // credential ends. It counts as one of a credential's four long-polls, and
-// is held at most the server's --max-poll-wait, as event.read is.
+// is held at most the server's --max-poll-wait, as event.read is. With
+// wait=0 it answers at once and counts as none.
 type EventListIn struct {
 	// After names each workspace and the sequence number to read after; a
 	// workspace of the caller's left out is read from its head.
 	After string   `query:"after" maxLength:"1500" pattern:"^[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(,[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}){0,49}$" doc:"Each workspace key and the sequence number to read after, comma-separated: the previous page's next_after" example:"PA:1131,PB:77"`
-	Wait  int      `query:"wait" minimum:"1" maximum:"600" default:"60" doc:"Seconds to hold an empty page open"`
+	Wait  int      `query:"wait" minimum:"0" maximum:"600" default:"60" doc:"Seconds event.list holds an empty page open; 0 answers at once, and is not one of a credential's 4 open reads. event.stream takes no notice of it"`
 	Limit int      `query:"limit" minimum:"1" maximum:"500" default:"50" doc:"At most this many events; a page also stops at 16 KB, keeping at least one event, and then says has_more"`
 	Types []string `query:"types" maxItems:"20" maxLength:"80" doc:"Only these event types or prefixes (ticket.*), comma-separated"`
 	Full  bool     `query:"full" doc:"Each event's payload, as data"`
