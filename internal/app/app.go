@@ -402,8 +402,12 @@ func New(ctx context.Context, cfg config.Config, opts Options) (*App, error) {
 	if err != nil {
 		return fail(err)
 	}
+	up, err := StoredUptime(ctx, st.R, last, start)
+	if err != nil {
+		return fail(err)
+	}
 	declareOperations(a.Registry)
-	d := &deps.Deps{Store: st, Clock: opts.Clock, Uptime: clock.NewUptime(last, start), Config: cfg, Watermark: watermark.New(), Logger: opts.Logger,
+	d := &deps.Deps{Store: st, Clock: opts.Clock, Uptime: up, Config: cfg, Watermark: watermark.New(), Logger: opts.Logger,
 		CLIDownload: CLIDownloads(cfg.CLIDownloadRate)}
 	for _, m := range a.Modules {
 		if m.Provide != nil {
@@ -740,6 +744,7 @@ func (a *App) Serve(ctx context.Context, ln net.Listener) error {
 		ErrorLog:          slog.NewLogLogger(a.Logger.Handler(), slog.LevelWarn),
 		BaseContext:       func(net.Listener) context.Context { return context.WithoutCancel(ctx) },
 	}
+	a.saveUptime(ctx)
 	jobsCtx, stopJobs := context.WithCancel(ctx)
 	var jobs sync.WaitGroup
 	for _, m := range a.Modules {
@@ -770,10 +775,22 @@ func (a *App) Serve(ctx context.Context, ln net.Listener) error {
 	}
 	stopJobs()
 	jobs.Wait()
+	a.saveUptime(ctx)
 	if errors.Is(err, http.ErrServerClosed) {
 		err = nil
 	}
 	return err
+}
+
+// saveUptime stores when the server was away and that it runs now, for its
+// next start: at its own start and stop, and after a sleep. A server that
+// cannot goes on; its next start then goes by the newest event.
+func (a *App) saveUptime(ctx context.Context) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	if err := SaveUptime(ctx, a.Deps.Store, a.Deps.Uptime, a.Deps.Clock.NowMs()); err != nil {
+		a.Logger.Error("when the server was away could not be stored", "err", err)
+	}
 }
 
 func (a *App) runJob(ctx context.Context, module string, j deps.Job) {
@@ -790,7 +807,9 @@ func (a *App) runJob(ctx context.Context, module string, j deps.Job) {
 		case <-t.C:
 			// A job meets a sleep before the clock watcher's tick does, as the
 			// reaper, which would judge the quiet tickets by the night's end.
-			a.Deps.Uptime.Look(a.Deps.Clock.NowMs(), time.Now())
+			if a.Deps.Uptime.Look(a.Deps.Clock.NowMs(), time.Now()) {
+				a.saveUptime(ctx)
+			}
 			if err := j.Run(ctx); err != nil && ctx.Err() == nil {
 				a.Logger.Error("job failed", "module", module, "job", j.Name, "err", err)
 			}

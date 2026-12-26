@@ -11,6 +11,7 @@ import (
 
 	"baton/internal/api"
 	"baton/internal/apitest"
+	"baton/internal/app"
 	"baton/internal/clock"
 	"baton/internal/restart"
 	"baton/internal/store"
@@ -28,21 +29,33 @@ type awayWorld struct {
 }
 
 // do is one step of d: up, awake, with a tick of the reaper at its end; idle,
-// awake with none; off, a stop and a start; sleep; work, a command.
+// awake with none; off, a stop and a start; crash, one that did not say when
+// it stopped; sleep; work, a command.
 func (w *awayWorld) do(t *testing.T, what string, d time.Duration) {
 	t.Helper()
 	switch what {
 	case "up", "idle":
 		w.Clock.Advance(d)
 		w.mono = w.mono.Add(d)
-	case "off": // as app.New does
+	case "off", "crash": // as app.New does, and Serve at its start and end
 		ctx := context.Background()
+		save := func() {
+			if err := app.SaveUptime(ctx, w.Store(), w.up, w.Clock.NowMs()); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if what == "off" {
+			save()
+		}
 		last, err := restart.CheckClock(ctx, w.Store().R, w.Clock.NowMs(), false)
 		if err != nil {
 			t.Fatal(err)
 		}
 		w.Clock.Advance(d)
-		w.up = clock.NewUptime(last, w.Clock.NowMs())
+		if w.up, err = app.StoredUptime(ctx, w.Store().R, last, w.Clock.NowMs()); err != nil {
+			t.Fatal(err)
+		}
+		save()
 		ticket.UseUptime(w.up)
 		if err := restart.Restarted(ctx, w.App.Deps.Core, w.Store(), w.Clock.NowMs(), nil); err != nil {
 			t.Fatal(err)
@@ -66,7 +79,8 @@ func (w *awayWorld) do(t *testing.T, what string, d time.Duration) {
 // when they are shorter, after the server came back from a stop or its
 // computer from a sleep; then it goes back to ready, or its person is asked
 // to look at it. One whose wait was over before is left as it was: nobody
-// is asked twice, and its card does not read quiet again. Guard quiet_away.
+// is asked twice, and its card does not read quiet again. That holds over
+// several stops, which each start knows of. Guards quiet_away, uptime_kept.
 func TestQuietAway(t *testing.T) {
 	const h, m = time.Hour, time.Minute
 	type step struct {
@@ -97,6 +111,14 @@ func TestQuietAway(t *testing.T) {
 		{"stays, asked before a stop", 4, true, false, []step{{"up", 5 * h, "asked at 4h0m0s"}, {"work", 0, "asked at 4h0m0s"}, {"off", 8 * h, "asked at 4h0m0s"}, {"sleep", 8 * h, "asked at 4h0m0s"}}},
 		{"stays, over during a stop", 4, true, false, []step{{"off", 8 * h, "quiet until 9h1m0s"}, {"up", 59 * m, "quiet until 9h1m0s"}, {"up", m, "asked at 9h1m0s"},
 			{"up", 3 * h, "asked at 9h1m0s"}, {"sleep", h, "asked at 9h1m0s"}}},
+		// BAT-289: what one start gave, the next one knows.
+		{"stays, a second stop within the hour", 4, true, false, []step{{"off", 8 * h, "quiet until 9h1m0s"}, {"up", 30 * m, "quiet until 9h1m0s"}, {"off", m, "quiet until 9h32m0s"},
+			{"up", 59 * m, "quiet until 9h32m0s"}, {"up", m, "asked at 9h32m0s"}, {"up", 2 * h, "asked at 9h32m0s"}, {"off", 8 * h, "asked at 9h32m0s"}}},
+		{"stays, asked before a stop and nothing since", 4, true, false, []step{{"up", 5 * h, "asked at 4h0m0s"}, {"off", 8 * h, "asked at 4h0m0s"}, {"up", 2 * h, "asked at 4h0m0s"}, {"off", m, "asked at 4h0m0s"}}},
+		{"stays, asked after a stop and nothing since", 4, true, false, []step{{"off", 8 * h, "quiet until 9h1m0s"}, {"up", 2 * h, "asked at 9h1m0s"}, {"off", 8 * h, "asked at 9h1m0s"}}},
+		{"stays, a sleep before a stop", 4, true, false, []step{{"sleep", 8 * h, "quiet until 9h1m0s"}, {"up", 2 * h, "asked at 9h1m0s"}, {"off", m, "asked at 9h1m0s"}}},
+		{"stays, a crash", 4, true, false, []step{{"off", 8 * h, "quiet until 9h1m0s"}, {"up", 10 * m, "quiet until 9h1m0s"}, {"crash", m, "quiet until 9h12m0s"}, {"up", h, "asked at 9h12m0s"}}},
+		{"over before a stop within the hour of another", 4, false, false, []step{{"off", 8 * h, "quiet until 9h1m0s"}, {"idle", 61 * m, "asked at 9h1m0s"}, {"off", m, "ready"}}},
 	} {
 		t.Run(strings.ReplaceAll(c.what, " ", "_"), func(t *testing.T) {
 			testenv.ForEach(t, func(t *testing.T, engine store.Engine) {

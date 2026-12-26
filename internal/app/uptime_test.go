@@ -16,9 +16,10 @@ import (
 	"baton/internal/testenv"
 )
 
-// TestServerUptime (BAT-282): a server that starts was away from the last
-// command its store holds, and each job it runs knows of a sleep before
-// it, whichever is the first to run after it.
+// TestServerUptime (BAT-282, BAT-289): a server that starts was away from
+// the last command its store holds, or from when it last said that it ran;
+// each job it runs knows of a sleep before it, whichever is the first to run
+// after it; and the next start knows of all of them.
 func TestServerUptime(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		ctx, stop := context.WithTimeout(context.Background(), time.Minute)
@@ -51,7 +52,6 @@ func TestServerUptime(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer a.Close()
 		first := clock.Away{From: clock.TestEpoch, To: start}
 		if got := a.Deps.Uptime.Away(); !slices.Equal(got, []clock.Away{first}) {
 			t.Errorf("at its start: away %v, want %v", got, first)
@@ -74,6 +74,18 @@ func TestServerUptime(t *testing.T) {
 		stop()
 		if err := <-served; err != nil {
 			t.Error(err)
+		}
+		a.Close()
+
+		stopped := now.NowMs()
+		now.Advance(5 * time.Hour)
+		a, err = app.New(context.Background(), cfg, app.Options{Clock: now, Logger: logger})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer a.Close()
+		if got, want := a.Deps.Uptime.Away(), []clock.Away{first, {From: start + 2*3600_000, To: stopped + 5*3600_000}}; !slices.Equal(got, want) {
+			t.Errorf("at the next start: away %v, want %v", got, want)
 		}
 	})
 }
