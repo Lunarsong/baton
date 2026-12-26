@@ -647,6 +647,7 @@ func inWorkspace(ctx context.Context, q store.Queryer, s identity.SessionRef, st
 		return nil, err
 	}
 	var out []notice
+	told := map[string]int{} // a ticket whose claim ran out, to its line in out
 	for _, e := range evs {
 		var by struct {
 			Handle    string `json:"handle"`
@@ -724,7 +725,12 @@ func inWorkspace(ctx context.Context, q store.Queryer, s identity.SessionRef, st
 					text = lostText([]api.LostTicket{*l}, budget)
 				}
 			}
-			if !slices.ContainsFunc(out, func(n notice) bool { return n.text == text }) {
+			// The words of its return stand in place of its lapse's: one line
+			// a ticket.
+			if i, ok := told[key]; ok {
+				out[i].text, out[i].at, out[i].seq = text, e.at, e.seq
+			} else {
+				told[key] = len(out)
 				add(0, text)
 			}
 			return nil
