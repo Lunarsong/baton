@@ -431,6 +431,16 @@ func (w *waiter) run(ctx context.Context) error {
 				}
 				continue
 			}
+			if p := res.Problem; found && p != nil && p.Code == "validation_failed" && p.Field == "after" {
+				// A server that knows no restarted refuses a place past its
+				// head, and would refuse this one at every wait.
+				for _, part := range strings.Split(cur.After, ",") {
+					key, _, _ := strings.Cut(part, ":")
+					w.restarted = append(w.restarted, key)
+				}
+				_ = w.forgetCursor()
+				return Exit(ExitRefused, fmt.Errorf("the server refused this wait's saved place, %s, which is not in its history: its data was put back from an older backup, so events may be missing. The place was removed. Fix: read what you owe with %s, then run baton wait again, which starts at each workspace's head", cur.After, w.owedHint(ctx)))
+			}
 			if !w.retryable(res) {
 				return w.end(res)
 			}
