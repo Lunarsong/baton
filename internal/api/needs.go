@@ -328,15 +328,16 @@ const (
 // plan's approval and still being built whose open steps have no ticket
 // made from them (R408): for the agent that planned or holds it, in its
 // own Check, for the person its connection answers to, and for a person
-// who planned or holds it themselves. One row per
+// who planned or holds it themselves, none of them one who may only view the
+// workspace. Once its planner can no longer act, its connection revoked or
+// its person gone, and nobody holds the arc, it is for the people the arc is
+// assigned to, else the one who asked for its plan. One row per
 // arc; a person's line comes back when the count of such steps rises.
 const CheckStepsWithoutTickets = "steps_without_tickets"
 
 // CheckTicketsClosed is a Check row's source for an arc being built whose
 // every ticket is closed, with no open step that has none, so that it can
-// move to Checking (BAT-283): for those a steps_without_tickets row is for,
-// and, when nobody holds the arc and its planner's connection is revoked,
-// for the people it is assigned to, else the one who asked for its plan.
+// move to Checking (BAT-283): for those a steps_without_tickets row is for.
 // It goes when the arc moves or a ticket opens; a person's acknowledged
 // line comes back once another ticket has closed.
 const CheckTicketsClosed = "tickets_closed"
@@ -378,7 +379,7 @@ type CheckRow struct {
 	// Target is what a satisfied wait waited on, as people name it, or
 	// the ticket a merged row's duplicate went into or came out of.
 	Target string `json:"target,omitempty" doc:"For superseded in news: the decision that superseded it, by key; for reclassified: the decision that takes its place, by key, none for one that was still open; for a satisfied, closed or cancelled wait: what it waited on, as people name it (a ticket's or decision's key, a handle, role:<label> or an external wait's reference), cut to 40 characters; for merged: the ticket the duplicate went into, or came out of in an unmerge, by key" example:"PA-5"`
-	Actor  string `json:"actor,omitempty" doc:"The agent concerned, who answered or acted (none on a lapsed claim or for what the server did by itself, as a default), or who wrote a reply or a mention, by handle; for steps_without_tickets and tickets_closed in a person's Check, the agent that planned or holds the arc, or the person themselves" example:"impl-1"`
+	Actor  string `json:"actor,omitempty" doc:"The agent concerned, who answered or acted (none on a lapsed claim or for what the server did by itself, as a default), or who wrote a reply or a mention, by handle; for steps_without_tickets and tickets_closed in a person's Check, the agent that planned or holds the arc, or the person themselves, as when it is assigned to them or they asked for its plan" example:"impl-1"`
 	// By, Reason and ProgressAt say who took an agent's claim over by
 	// force, why, and when the agent last reported progress before it.
 	By         string `json:"by,omitempty" doc:"For claim_forced: who took the claim over, by handle" example:"ops"`
@@ -399,7 +400,7 @@ type CheckRow struct {
 	// so a person can confirm what was done for them without opening it.
 	Option string `json:"option,omitempty" doc:"For a decision's answer or default: the option chosen, by its key" example:"B"`
 	Answer string `json:"answer,omitempty" doc:"For a decision's answer or default: the chosen option's label, or the answer's words, cut to 60 bytes, marked truncated; for delegated: whom to; for reclassified: the kind it now has" example:"Round per line"`
-	Code   string `json:"code,omitempty" doc:"A refusal's code, how a claim was lost (in News expired, returned when its ticket then went back to ready, revoked with its session, taken_over, broken, or moved or closed when someone else moved its ticket out of work or closed it; in Check quiet, while the ticket is still in its state, or returned, once it went back to ready), a Not moved ticket's newest reason, a stranded claim's end (session_ended, abandoned or connection_revoked, or lease for one that ran out on a ticket with no way back to ready), a stopped claim's stop (no_change), for merged what the agent did: merged or unmerged (a line of one agent's merges and unmerges has none), or for steps_without_tickets and tickets_closed the part of the agent or person it names: planner (planned the arc) or holder (holds the arc, which another planned), and for tickets_closed alone, where neither is there to tell, assignee (the arc is assigned to them) or asker (they asked for its plan)" example:"human_only"`
+	Code   string `json:"code,omitempty" doc:"A refusal's code, how a claim was lost (in News expired, returned when its ticket then went back to ready, revoked with its session, taken_over, broken, or moved or closed when someone else moved its ticket out of work or closed it; in Check quiet, while the ticket is still in its state, or returned, once it went back to ready), a Not moved ticket's newest reason, a stranded claim's end (session_ended, abandoned or connection_revoked, or lease for one that ran out on a ticket with no way back to ready), a stopped claim's stop (no_change), for merged what the agent did: merged or unmerged (a line of one agent's merges and unmerges has none), or for steps_without_tickets and tickets_closed the part of the agent or person it names: planner (planned the arc) or holder (holds the arc, which another planned), and, where the planner can no longer act and nobody holds the arc, assignee (the arc is assigned to them) or asker (they asked for its plan)" example:"human_only"`
 	// Operation is what a refused agent called.
 	Operation string `json:"operation,omitempty" doc:"For a refusal: the operation the agent called" example:"connection.get"`
 	What      string `json:"what" doc:"What happened, in words; cut to fit, marked truncated. Empty in a person's steps_without_tickets row, whose count says it"`

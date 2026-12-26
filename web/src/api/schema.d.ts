@@ -4234,7 +4234,7 @@ export interface components {
         };
         CheckRow: {
             /**
-             * @description The agent concerned, who answered or acted (none on a lapsed claim or for what the server did by itself, as a default), or who wrote a reply or a mention, by handle; for steps_without_tickets and tickets_closed in a person's Check, the agent that planned or holds the arc, or the person themselves
+             * @description The agent concerned, who answered or acted (none on a lapsed claim or for what the server did by itself, as a default), or who wrote a reply or a mention, by handle; for steps_without_tickets and tickets_closed in a person's Check, the agent that planned or holds the arc, or the person themselves, as when it is assigned to them or they asked for its plan
              * @example impl-1
              */
             actor?: string;
@@ -4259,7 +4259,7 @@ export interface components {
              */
             by?: string;
             /**
-             * @description A refusal's code, how a claim was lost (in News expired, returned when its ticket then went back to ready, revoked with its session, taken_over, broken, or moved or closed when someone else moved its ticket out of work or closed it; in Check quiet, while the ticket is still in its state, or returned, once it went back to ready), a Not moved ticket's newest reason, a stranded claim's end (session_ended, abandoned or connection_revoked, or lease for one that ran out on a ticket with no way back to ready), a stopped claim's stop (no_change), for merged what the agent did: merged or unmerged (a line of one agent's merges and unmerges has none), or for steps_without_tickets and tickets_closed the part of the agent or person it names: planner (planned the arc) or holder (holds the arc, which another planned), and for tickets_closed alone, where neither is there to tell, assignee (the arc is assigned to them) or asker (they asked for its plan)
+             * @description A refusal's code, how a claim was lost (in News expired, returned when its ticket then went back to ready, revoked with its session, taken_over, broken, or moved or closed when someone else moved its ticket out of work or closed it; in Check quiet, while the ticket is still in its state, or returned, once it went back to ready), a Not moved ticket's newest reason, a stranded claim's end (session_ended, abandoned or connection_revoked, or lease for one that ran out on a ticket with no way back to ready), a stopped claim's stop (no_change), for merged what the agent did: merged or unmerged (a line of one agent's merges and unmerges has none), or for steps_without_tickets and tickets_closed the part of the agent or person it names: planner (planned the arc) or holder (holds the arc, which another planned), and, where the planner can no longer act and nobody holds the arc, assignee (the arc is assigned to them) or asker (they asked for its plan)
              * @example human_only
              */
             code?: string;
@@ -11511,7 +11511,7 @@ export interface components {
             since: number;
             /**
              * Format: int64
-             * @description When its hours end, the workspace's timings.quiet_hours after since; past, on a project's own claims alone, while it stays and asks is asked to look at it
+             * @description When its hours end, the workspace's timings.quiet_hours after since; past, on a project's own claims alone, while it stays and asks has a Check row to look at it, acknowledged or not
              */
             until: number;
         };
@@ -12728,7 +12728,7 @@ export interface components {
              * @description How many progress notes the live and the last claim reported in all
              */
             progress_count?: number;
-            /** @description While the ticket is quiet: nobody has held it since its last claim ran out or ended with its session, and what happens next; on a project's, once those hours are over too, while a person is asked to look at it */
+            /** @description While the ticket is quiet: nobody has held it since its last claim ran out or ended with its session, and what happens next; on a project's, once those hours are over too, while a person has a Check row to look at it, acknowledged or not */
             quiet?: components["schemas"]["QuietTicket"];
             /** @description The newest work pointer a renewal reported, at most 200 bytes */
             work?: components["schemas"]["WorkPointer"];

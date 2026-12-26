@@ -64,8 +64,10 @@ func buildingStates(cfg *workflow.Config) []any {
 // ticketlessArcs are the workspace's arcs in a building state with an open
 // step, or with every ticket closed (BAT-283), that one of who may have
 // planned or holds, each with its planner and holder at now: who holds a live
-// claim on it or moved it, and, for person, one it is assigned to. An arc's
-// time is when it entered its state, which its row keeps while it stays there.
+// claim on it or moved it, and, for person, one it is assigned to; none for a
+// person who may only view the workspace, and so can neither make its tickets
+// nor move it. An arc's time is when it entered its state, which its row
+// keeps while it stays there.
 func ticketlessArcs(ctx context.Context, q store.Queryer, sp *space, now int64, who []string, person string) ([]ticketless, error) {
 	cfg := sp.forType("")
 	states := buildingStates(cfg)
@@ -80,6 +82,12 @@ func ticketlessArcs(ctx context.Context, q store.Queryer, sp *space, now int64, 
 	if person != "" && !guardTicketsClosedOther.Off() {
 		assigned = `
 			OR EXISTS (SELECT 1 FROM ticket_assignee ta WHERE ta.workspace_id = t.workspace_id AND ta.ticket_id = t.id AND ta.actor_id = ?)`
+		args = append(args, person)
+	}
+	may := ""
+	if person != "" {
+		may = `
+		AND EXISTS (SELECT 1 FROM membership v WHERE v.workspace_id = t.workspace_id AND v.actor_id = ? AND ` + writer("v") + `)`
 		args = append(args, person)
 	}
 	// The holder is the newest live claim's actor, read with the arc.
@@ -97,7 +105,7 @@ func ticketlessArcs(ctx context.Context, q store.Queryer, sp *space, now int64, 
 		AND (EXISTS (SELECT 1 FROM claim c JOIN session s ON s.id = c.session_id
 				WHERE c.workspace_id = t.workspace_id AND c.ticket_id = t.id AND `+LiveClaimCond+` AND c.actor_id IN (`+placeholders(len(who))+`))
 			OR EXISTS (SELECT 1 FROM event m WHERE m.workspace_id = t.workspace_id AND m.object_id = t.id AND m.type || '' = ?
-				AND m.actor_id IN (`+placeholders(len(who))+`))`+assigned+`)
+				AND m.actor_id IN (`+placeholders(len(who))+`))`+assigned+`)`+may+`
 		ORDER BY t.number`, args...)
 	if err != nil {
 		return nil, err
@@ -270,8 +278,9 @@ func StepsMove(arc string) string {
 // made from, that the person or an agent they are responsible for planned
 // or holds, naming the planner when it is theirs or them, else the holder.
 // An arc whose every ticket is closed, with no such step, has a
-// tickets_closed row instead, for the same people, and for those of
-// closedOthers (BAT-283). The rows are current, so no window narrows them.
+// tickets_closed row instead, for the same people (BAT-283). Once its planner
+// can no longer act and nobody holds it, either row is for the person that
+// arcOthers gives. The rows are current, so no window narrows them.
 func ArcCheck(ctx context.Context, q store.Queryer, me *core.Actor, workspaces []int64, now int64, words bool) ([]api.CheckRow, error) {
 	if guardArcSteps.Off() {
 		return nil, nil
@@ -355,8 +364,7 @@ func ArcRows(ctx context.Context, q store.Queryer, me *core.Actor, workspaces []
 // the arc's open steps with no ticket, when there are any, or 0 when there
 // are none and its every ticket is closed. who are the actors whose may
 // name: an arc none of them holds or moved costs no read past the
-// workspace's arcs. person, when set, also has the closed ones that
-// closedOthers gives.
+// workspace's arcs. person, when set, also has those that arcOthers gives.
 func eachTicketless(ctx context.Context, q store.Queryer, workspaces []int64, now int64, who []string, person string, whose func(*space, ticketless) (string, string),
 	add func(sp *space, a ticketless, agent, part string, n int)) error {
 	for _, ws := range workspaces {
@@ -373,17 +381,15 @@ func eachTicketless(ctx context.Context, q store.Queryer, workspaces []int64, no
 		for _, a := range arcs {
 			if agent, part := whose(sp, a); agent != "" {
 				mine, agents, parts = append(mine, a), append(agents, agent), append(parts, part)
-			} else if a.closedSeq > 0 {
+			} else {
 				rest = append(rest, a)
 			}
 		}
-		others := 0
 		if person != "" && len(rest) > 0 {
-			theirs, how, err := closedOthers(ctx, q, sp, rest, person)
+			theirs, how, err := arcOthers(ctx, q, sp, rest, person)
 			if err != nil {
 				return err
 			}
-			others = len(theirs)
 			for i, a := range theirs {
 				mine, agents, parts = append(mine, a), append(agents, person), append(parts, how[i])
 			}
@@ -397,7 +403,7 @@ func eachTicketless(ctx context.Context, q store.Queryer, workspaces []int64, no
 		}
 		for i, a := range mine {
 			n := counts[a.id]
-			if n > 0 && i < len(mine)-others || n == 0 && a.closedSeq > 0 {
+			if n > 0 || a.closedSeq > 0 {
 				add(sp, a, agents[i], parts[i], n)
 			}
 		}

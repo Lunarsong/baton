@@ -228,6 +228,10 @@ fail sqlite check_tickets_closed_again ./internal/needs TestTicketsClosedAcknowl
 fail postgres check_tickets_closed_again ./internal/needs TestTicketsClosedAcknowledge
 fail sqlite check_tickets_closed_other ./internal/needs TestTicketsClosedOthers
 fail postgres check_tickets_closed_other ./internal/needs TestTicketsClosedOthers
+fail sqlite check_tickets_closed_other ./internal/needs TestStepsWithoutTicketsOthers
+fail postgres check_tickets_closed_other ./internal/needs TestStepsWithoutTicketsOthers
+fail sqlite check_arc_line_viewer ./internal/needs TestTicketsClosedViewer
+fail postgres check_arc_line_viewer ./internal/needs TestTicketsClosedViewer
 fail sqlite handoff_built ./internal/needs TestBuiltProjectHandedOff
 fail postgres handoff_built ./internal/needs TestBuiltProjectHandedOff
 

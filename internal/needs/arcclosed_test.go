@@ -211,6 +211,83 @@ func TestTicketsClosedPersonDisabled(t *testing.T) {
 	})
 }
 
+// TestStepsWithoutTicketsOthers (BAT-283): a project's steps line is its
+// planner's while the planner can act, though the project is assigned to a
+// person, and goes as tickets_closed does once the planner's connection is
+// revoked: to the person it is assigned to, else to the one who asked for its
+// plan, with its tickets closed, open or none made yet. Guard
+// check_tickets_closed_other.
+func TestStepsWithoutTicketsOthers(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		plan := w.Agent("plan-1", "box-p", "implementer", apitest.RunBy("pat"))
+		arc, steps := arcPlanBy(t, w, plan, "Gift cards at checkout", 2, true)
+		none, _ := arcPlanBy(t, w, plan, "Receipts by email", 2, true)
+		one := stepTicket(t, w, arc, steps[0])
+		all := func(when, key, lead, pat string) {
+			t.Helper()
+			for _, c := range []struct {
+				c    *apitest.Client
+				want string
+			}{{w.lead, lead}, {w.pat, pat}} {
+				if _, got := about(t, c.c, key); got != c.want {
+					t.Errorf("%s: %s has %q for %s, want %q", when, c.c.Handle, got, key, c.want)
+				}
+			}
+		}
+		assign := func(who ...string) {
+			t.Helper()
+			var got api.TicketGetOut
+			w.lead.Call("ticket.get", apitest.P{"key": arc}, nil).WantStatus(t, http.StatusOK).JSON(t, &got)
+			w.lead.Call("ticket.update", apitest.P{"key": arc}, body{"expected_version": got.Ticket.Version, "assignees": append([]string{}, who...)}).WantSuccess(t)
+		}
+		assign("lead")
+		all("plan-1 is there", arc, "", stepsSource+"/planner")
+		all("plan-1 is there", none, "", stepsSource+"/planner")
+		w.lead.Call("connection.revoke", apitest.P{"handle": plan.Handle, "id": plan.ConnectionID}, body{"reason": "Its host is retired."}).WantStatus(t, http.StatusOK)
+		all("plan-1's connection is revoked, a ticket open", arc, stepsSource+"/assignee", "")
+		all("plan-1's connection is revoked, no ticket made", none, stepsSource+"/asker", "")
+		closeTicket(t, w, one)
+		all("its ticket is closed", arc, stepsSource+"/assignee", "")
+		if rows, _ := about(t, w.lead, arc); len(rows) == 1 && (rows[0].Count != 1 || rows[0].Actor != "lead" || rows[0].Title != "Gift cards at checkout") {
+			t.Errorf("lead's line: %+v", rows[0])
+		}
+		assign("pat")
+		all("it is assigned to pat", arc, "", stepsSource+"/assignee")
+		assign()
+		all("it is assigned to nobody", arc, stepsSource+"/asker", "")
+		settleStep(t, w, arc, steps[1], "dropped")
+		all("the step is dropped", arc, closedSource+"/asker", "")
+	})
+}
+
+// TestTicketsClosedViewer (BAT-283): a person who may only view the
+// workspace, and so cannot move the project, is passed over though their
+// agent planned it or it is assigned to them, and the one who asked for its
+// plan has the line. Guard check_arc_line_viewer.
+func TestTicketsClosedViewer(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		plan := w.Agent("plan-1", "box-p", "implementer", apitest.RunBy("pat"))
+		arc, steps := arcPlanBy(t, w, plan, "Gift cards at checkout", 1, true)
+		closeTicket(t, w, stepTicket(t, w, arc, steps[0]))
+		plan.Call("handoff.write", apitest.P{"key": arc}, body{"idempotency_key": w.key("handoff"), "stopped_at": "Every piece is in.", "release": true}).WantSuccess(t)
+		if _, got := about(t, w.pat, arc); got != closedSource+"/planner" {
+			t.Fatalf("pat may write: pat has %q", got)
+		}
+		var got api.TicketGetOut
+		w.lead.Call("ticket.get", apitest.P{"key": arc}, nil).WantStatus(t, http.StatusOK).JSON(t, &got)
+		w.lead.Call("ticket.update", apitest.P{"key": arc}, body{"expected_version": got.Ticket.Version, "assignees": []string{"pat"}}).WantSuccess(t)
+		w.exec("UPDATE membership SET access = 'viewer' WHERE workspace_id = ? AND actor_id = ?", w.WS(apitest.PA), w.ActorID("pat"))
+		if _, got := about(t, w.pat, arc); got != "" {
+			t.Errorf("pat may only view: pat has %q", got)
+		}
+		if _, got := about(t, w.lead, arc); got != closedSource+"/asker" {
+			t.Errorf("pat may only view: lead, who asked for the plan, has %q", got)
+		}
+	})
+}
+
 // TestTicketsClosedNone (BAT-283): a project being built with no ticket,
 // whose steps were ticked by hand, is still Not moved and says nothing of
 // tickets; one whose ticket is done, not dropped, has the line. Guards
