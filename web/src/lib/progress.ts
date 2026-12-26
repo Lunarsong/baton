@@ -197,7 +197,7 @@ export function technicalWords(n: number): string {
  * so they are sorted here. A board with no projects has the count alone.
  */
 export function foldWords(d: Pick<ProgressPage, 'projects' | 'technical'>): string {
-  const head = `${technicalWords(d.technical)}, approved by agents`
+  const head = technicalWords(d.technical)
   const by = (d.projects ?? []).filter((p) => p.technical > 0).sort((a, b) => b.technical - a.technical)
   if (!by.some((p) => p.key)) return head
   const named = by.slice(0, 3)
@@ -206,7 +206,8 @@ export function foldWords(d: Pick<ProgressPage, 'projects' | 'technical'>): stri
   return `${head}: ${words.join(', ')}${left > 0 ? `, ${left} in others` : ''}`
 }
 
-/** Who approved it: the person by handle, else agents. */
-export function passedWords(r: Pick<ProgressRow, 'passed' | 'by'>): string {
-  return r.passed === 'person' && r.by ? `approved by ${r.by}` : r.passed === 'person' ? 'approved by a person' : 'approved by agents'
+/** Who approved it, or closed it with no approval: the person by handle, else agents. Nothing where no move finished it. */
+export function passedWords(r: Pick<ProgressRow, 'passed' | 'approved' | 'by'>): string {
+  if (!r.passed) return ''
+  return `${r.approved ? 'approved' : 'closed'} by ${r.passed === 'agents' ? 'agents' : (r.by ?? 'a person')}`
 }

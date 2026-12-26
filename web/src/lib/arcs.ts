@@ -11,6 +11,17 @@ type S = components['schemas']
 export type Focus = S['FocusGetOut']
 /** An arc's rollup, with last_at: the time of the newest event on it or a direct child (R410). */
 export type Rollup = S['ArcRollup']
+
+/**
+ * Whether anything of a project is finished, so that its page links to What
+ * was built: the project itself, by its state's category, or a ticket under
+ * it. A rollup counts by category, never by a state's name, so a workspace
+ * may call its done state anything. Not read, it says nothing against it.
+ */
+export function hasBuilt(category: string | undefined, rollup: Pick<Rollup, 'states'> | undefined): boolean {
+  return category === 'done' || !rollup || !!rollup.states?.done
+}
+
 /** What changed on an arc and its direct children since the person's marker on it: the count, the keys (newest first, at most 20) and the marker's sequence. */
 export type SinceSeen = S['ArcSinceSeen']
 /** ticket.get's fields for a person on an arc: since_seen (none for an agent or before a first look) and read_seq, which read_marker.set takes. */

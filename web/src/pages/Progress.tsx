@@ -1,7 +1,7 @@
 // Progress (BAT-66; DECIDED: BAT-D126 to D128): what was built in a
 // workspace, newest day first, with its pictures. A day is one card. A
-// ticket has a row when a person approved it or a picture shows its result;
-// the rest are technical, one line that counts them by project until Show
+// ticket has a row when a person approved or closed it or a picture shows its
+// result; the rest are technical, one line that counts them by project until Show
 // opens their titles. Group by project, off at first and kept in this
 // browser for each workspace, puts a slim tinted header over each project's
 // part of the card, In no project last and plain. A day is one read of six
@@ -185,7 +185,7 @@ function Day({ ws, day, arc, grouped, onRead }: { ws: string; day: number; arc?:
                 }}
               />
             )}
-            {d.technical > 0 && <Technical ws={ws} day={day} arc={arc} n={d.technical} words={arc ? `${technicalWords(d.technical)}, approved by agents` : foldWords(d)} />}
+            {d.technical > 0 && <Technical ws={ws} day={day} arc={arc} n={d.technical} words={arc ? technicalWords(d.technical) : foldWords(d)} />}
           </>
         )}
       </ul>
@@ -280,7 +280,7 @@ function Group({ ws, day, g }: { ws: string; day: number; g: DayGroup }) {
   )
 }
 
-/** A finished ticket: its title, what is true now, who approved it, and the pictures of its result. */
+/** A finished ticket: its title, what is true now, who approved or closed it, and the pictures of its result. */
 function Row({ ws, r, project = false }: { ws: string; r: ProgressRow; project?: boolean }) {
   const navigate = useNavigate()
   const [at, setAt] = useState<number>()
@@ -292,7 +292,7 @@ function Row({ ws, r, project = false }: { ws: string; r: ProgressRow; project?:
       </b>
     ),
     r.arc_finished && <b key="finished">Project finished</b>,
-    <span key="by">{passedWords(r)}</span>,
+    passedWords(r) && <span key="by">{passedWords(r)}</span>,
   ].filter(Boolean)
   return (
     <li className={s.item} data-ticket={r.key} data-testid="progress-row">
@@ -306,7 +306,7 @@ function Row({ ws, r, project = false }: { ws: string; r: ProgressRow; project?:
             <Markdown inline text={r.line} mentions={ws} />
           </p>
         )}
-        <p className={s.facts}>{facts.flatMap((f, i) => (i ? [<span key={`dot-${i}`} aria-hidden="true">·</span>, f] : [f]))}</p>
+        {facts.length > 0 && <p className={s.facts}>{facts.flatMap((f, i) => (i ? [<span key={`dot-${i}`} aria-hidden="true">·</span>, f] : [f]))}</p>}
       </div>
       {pictures.length > 0 && (
         <PictureStrip

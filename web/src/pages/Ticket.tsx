@@ -84,7 +84,7 @@ import { ArcDroppedBand } from './arcs/ArcRestore'
 import { landOnStep, useFlowLanding } from './arcs/landing'
 import { ArcPictures, namesPictures, picturesKey } from './arcs/ArcPictures'
 import { quietShows } from '../lib/claims'
-import { arcsLevel, arcWorkflowOf } from '../lib/arcs'
+import { arcsLevel, arcWorkflowOf, hasBuilt } from '../lib/arcs'
 import { arcPickTargets, dropTarget, moveOnLine } from '../lib/arcActions'
 import { useArcLook, useShownSince } from './arcs/data'
 import { arcPhase, decisionKeys, decisionsFact, planApproval, stateWords, waitsFact } from '../lib/arcPage'
@@ -678,7 +678,7 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
   const briefDesign = arcProps && !summaryFirst ? arcProps.ws : undefined
   const arcTop = arcProps && (
     <div className={s.arcTop} data-testid="arc-top">
-      {editingSummary ? summaryPanel : <ArcBrief t={t} summary={cur?.summary} design={briefDesign} built={t.category === 'done' || !arcProps?.rollup || !!arcProps.rollup.states?.done} />}
+      {editingSummary ? summaryPanel : <ArcBrief t={t} summary={cur?.summary} design={briefDesign} built={hasBuilt(t.category, arcProps?.rollup)} />}
       {summaryFirst && <ArcSummary ws={arcProps.ws} arc={t.key} summary={cur?.summary} now={now} phase={arcProps.phase} />}
     </div>
   )

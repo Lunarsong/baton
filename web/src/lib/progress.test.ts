@@ -178,19 +178,22 @@ describe('the words', () => {
       { key: 'PA-50', title: 'Search', finished: 2, technical: 2 },
       { finished: 39, technical: 37 },
     ]
-    expect(foldWords({ technical: 43, projects })).toBe('43 technical tickets, approved by agents: 37 in no project, 3 in PA-20 Gift cards, 2 in PA-50 Search, 1 in others')
+    expect(foldWords({ technical: 43, projects })).toBe('43 technical tickets: 37 in no project, 3 in PA-20 Gift cards, 2 in PA-50 Search, 1 in others')
     // The projects past those named count here only by their technical tickets.
-    expect(foldWords({ technical: 7, projects: projects.slice(0, 3) })).toBe('7 technical tickets, approved by agents: 3 in PA-20 Gift cards, 1 in PA-40 Refunds, 3 in others')
-    expect(foldWords({ technical: 4, projects: projects.slice(0, 3) })).toBe('4 technical tickets, approved by agents: 3 in PA-20 Gift cards, 1 in PA-40 Refunds')
-    expect(foldWords({ technical: 1, projects: [{ finished: 1, technical: 1 }] })).toBe('1 technical ticket, approved by agents')
+    expect(foldWords({ technical: 7, projects: projects.slice(0, 3) })).toBe('7 technical tickets: 3 in PA-20 Gift cards, 1 in PA-40 Refunds, 3 in others')
+    expect(foldWords({ technical: 4, projects: projects.slice(0, 3) })).toBe('4 technical tickets: 3 in PA-20 Gift cards, 1 in PA-40 Refunds')
+    expect(foldWords({ technical: 1, projects: [{ finished: 1, technical: 1 }] })).toBe('1 technical ticket')
   })
   it('names a project up to its first stop', () => {
     expect(shortTitle('Gift cards')).toBe('Gift cards')
     expect(shortTitle('Every screen of the checkout reads the same total as the receipt')).toBe('Every screen of the checkout reads the same…')
   })
-  it('names the person who approved, or agents', () => {
-    expect(passedWords({ passed: 'person', by: 'lead' })).toBe('approved by lead')
-    expect(passedWords({ passed: 'agents' })).toBe('approved by agents')
+  it('says who approved a ticket or, with no approval, who closed it, and nothing where no move did', () => {
+    expect(passedWords({ passed: 'person', approved: true, by: 'lead' })).toBe('approved by lead')
+    expect(passedWords({ passed: 'agents', approved: true })).toBe('approved by agents')
+    expect(passedWords({ passed: 'person', by: 'lead' })).toBe('closed by lead')
+    expect(passedWords({ passed: 'agents' })).toBe('closed by agents')
+    expect(passedWords({})).toBe('')
   })
   it('takes the done states of every workflow, never a closed one', () => {
     expect([...doneStates({ states: [{ name: 'done', category: 'done' }, { name: 'dropped', category: 'closed' }] }, { states: [{ name: 'accepted', category: 'done' }] }, undefined)]).toEqual(['done', 'accepted'])

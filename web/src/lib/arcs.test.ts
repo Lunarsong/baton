@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { agentsWords, approvalOf, arcAbove, arcUp, arcWalk, arcsLevel, arcWorkflowOf, atWorkWords, countsIn, goesWith, heldForWords, looseWords, owesWords, capacityPlaces, everyArcOrder, finishedExceptWords, finishedRecently, finishedWords, focusLanes, placeOf, placeWords, progressParts, releaseLine, shapeWords, ticketsWords, versionByWords, type ArcInfo, type Focus, type Place } from './arcs'
+import { agentsWords, approvalOf, arcAbove, arcUp, arcWalk, arcsLevel, arcWorkflowOf, atWorkWords, countsIn, goesWith, heldForWords, looseWords, owesWords, capacityPlaces, everyArcOrder, finishedExceptWords, finishedRecently, finishedWords, focusLanes, hasBuilt, placeOf, placeWords, progressParts, releaseLine, shapeWords, ticketsWords, versionByWords, type ArcInfo, type Focus, type Place } from './arcs'
 
 const NOW = Date.parse('2026-10-19T10:30:00')
 const DAY = 86_400_000
@@ -44,6 +44,16 @@ describe('arcsLevel', () => {
     expect(arcsLevel('member', 'propose')).toBe('propose')
     expect(arcsLevel('member', undefined)).toBe('none')
     expect(arcsLevel('viewer', undefined)).toBe('none')
+  })
+})
+
+describe('hasBuilt', () => {
+  it('is a project done, or one with a ticket in a state of category done', () => {
+    expect(hasBuilt('done', { states: {} })).toBe(true)
+    expect(hasBuilt('active', { states: { done: 1, active: 2 } })).toBe(true)
+    // A state named done of another category is counted under that category.
+    expect(hasBuilt('active', { states: { review: 3, closed: 1 } })).toBe(false)
+    expect(hasBuilt('active', undefined)).toBe(true)
   })
 })
 

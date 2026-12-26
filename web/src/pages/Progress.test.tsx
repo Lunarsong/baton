@@ -142,7 +142,7 @@ describe('days', () => {
     const host = await open()
     expect(texts(host, 'h2')).toEqual(['Wed 23 Dec · 4 finished', 'Mon 21 Dec · 51 finished', 'Fri 18 Dec · 1 finished'])
     expect(asked).toHaveLength(4)
-    expect(texts(host, '[data-testid="progress-technical"] div > span')[1]).toBe('51 technical tickets, approved by agents: 50 in no project, 1 in PA-20 Gift cards')
+    expect(texts(host, '[data-testid="progress-technical"] div > span')[1]).toBe('51 technical tickets: 50 in no project, 1 in PA-20 Gift cards')
     expect(host.querySelectorAll('[data-testid="progress-row"]')).toHaveLength(0)
     await press(button(host, 'Earlier'))
     expect(texts(host, 'h2')).toHaveLength(4)
@@ -300,16 +300,19 @@ describe('a row', () => {
     const pic = (i: number) => ({ id: `at_0000000000000000000000000${i}`, ticket: 'PA-1', state: 'ready' as const, filename: `shot-${i}.png`, sha256: 'a'.repeat(64) })
     answer = (q) =>
       onDay(q, 26)
-        ? page({ total: 2, rows: [row(1, 'PA-20', { passed: 'person', by: 'lead', pictures: [pic(1), pic(2), pic(3)], pictures_more: 2 }), row(20, 'PA-20', { arc_finished: true, passed: 'person', by: 'sam' })], projects: [{ key: 'PA-20', title: 'Gift cards', finished: 2, technical: 0 }] })
+        ? page({ total: 4, rows: [row(1, 'PA-20', { passed: 'person', approved: true, by: 'lead', pictures: [pic(1), pic(2), pic(3)], pictures_more: 2 }), row(20, 'PA-20', { arc_finished: true, passed: 'person', approved: true, by: 'sam' }), row(2, 'PA-20', { passed: undefined }), row(3, undefined, { passed: undefined })], projects: [{ key: 'PA-20', title: 'Gift cards', finished: 4, technical: 0 }] })
         : page({})
     const host = await open()
-    const [one, two] = [...host.querySelectorAll('[data-testid="progress-row"]')]
+    const [one, two, three, four] = [...host.querySelectorAll('[data-testid="progress-row"]')]
     expect(one!.querySelector('strong')?.textContent).toBe('1')
     expect(one!.textContent).toContain('PA-20 Project PA-20·approved by lead')
     expect(one!.querySelectorAll('[data-testid="progress-pictures"] img')).toHaveLength(3)
     expect([...one!.querySelectorAll('img')].every((i) => /\/thumbnail/.test(i.getAttribute('src') ?? ''))).toBe(true)
     expect(button(one!, '2 more pictures: open PA-1').textContent).toBe('+2')
     expect(two!.textContent).toContain('Project finished·approved by sam')
+    // No move finished these: their project alone, or nothing.
+    expect(three!.textContent).toMatch(/PA-20 Project PA-20$/)
+    expect(four!.textContent).toMatch(/does now\.$/)
   })
 })
 
