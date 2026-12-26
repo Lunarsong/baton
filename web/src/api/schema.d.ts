@@ -3477,7 +3477,7 @@ export interface components {
             refused?: components["schemas"]["ArcMoveRefused"][] | null;
             /** @description The moves the approver left out */
             skipped?: string[] | null;
-            /** @description What was kept but is worth a look: wait_loop, as ticket.transition's, on moves[i].waits, when a project's move out of a closed state has tickets wait on each other for ever */
+            /** @description What was kept but is worth a look: wait_loop, as ticket.transition's, on moves[i].waits, when a project's move out of a closed state has tickets wait on each other for ever; focus_full, as ticket.transition's, on moves[i].focus, when the focus names its most arcs (50), so the arc is not placed */
             warnings?: components["schemas"]["Violation"][] | null;
         };
         Assign: {
@@ -11257,7 +11257,7 @@ export interface components {
              */
             line?: string;
             /**
-             * @description Who decided it: the kind of whoever made the approve move it stands on or, with none, the move that finished it; absent when no move did. An approval stands until a reject, a reopen or a move back over the approving step; one that leads into work, as a plan's, is none of the result
+             * @description Who decided it: the kind of whoever made the approve move it stands on or, with none, the move that finished it; absent when no move did. An approval by review is decided by the review's author. An approval stands until a reject, a reopen or a move back over the approving step; one that leads into work, as a plan's, is none of the result
              * @enum {string}
              */
             passed?: "person" | "agents";
