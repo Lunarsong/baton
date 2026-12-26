@@ -784,7 +784,7 @@ func (a *App) Serve(ctx context.Context, ln net.Listener) error {
 
 // saveUptime stores when the server was away and that it runs now, or stops,
 // for its next start: at its own start and stop, and after a sleep. A server
-// that cannot goes on; its next start then goes by the newest event.
+// that cannot goes on; its next start then goes by what was stored before.
 func (a *App) saveUptime(ctx context.Context, stopped bool) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
