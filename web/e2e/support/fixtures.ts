@@ -63,7 +63,7 @@ export const test = base.extend<Fixtures>({
   },
 
   pageWatch: [
-    async ({ page, baton, browserName }, use) => {
+    async ({ page, context, baton, browserName }, use) => {
       const origin = new URL(baton.url).origin
       const problems: string[] = []
       page.on('console', (m) => {
@@ -103,6 +103,9 @@ export const test = base.extend<Fixtures>({
         })
       }, violationTag)
       await use()
+      // A route a test answers itself may be under way for a read the page made as the test ended: what it throws then, its page gone, is no failure.
+      await context.unrouteAll({ behavior: 'ignoreErrors' })
+      await page.unrouteAll({ behavior: 'ignoreErrors' })
       expect(problems, 'no CSP violation, request off the origin or page error').toEqual([])
     },
     { auto: true },
