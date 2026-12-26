@@ -158,8 +158,8 @@ fi
 # 2b. The fuzz targets: an upload's reading (decode) and the references in
 # markdown (mdref), 60 s each, from their seeds. An input that reaches new
 # code is kept as found (-fuzzminimizetime 1x): shortening one takes up to
-# 60 s by default, in which nothing new is tried. One that fails is short
-# enough to read either way.
+# 60 s by default, in which nothing new is tried. One that fails is kept as
+# found too: go test -run names it, and a run of its own can shorten it.
 fuzz_targets() {
   go test -count=1 -run '^$' -fuzz '^FuzzRead$' -fuzztime 60s -fuzzminimizetime 1x ./internal/decode &&
     go test -count=1 -run '^$' -fuzz '^FuzzRefs$' -fuzztime 60s -fuzzminimizetime 1x ./internal/mdref
