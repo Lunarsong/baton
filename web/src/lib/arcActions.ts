@@ -7,6 +7,9 @@
 // person's, with a reason kept on its event (R188).
 import type { components } from '../api/schema'
 import type { Violation } from '../api/types'
+import { guard } from './guard'
+
+const builtGuard = guard('ui_arc_built_call', 'a project being built whose every ticket is closed has no button on its page for the move its Dashboard line asks for')
 
 type S = components['schemas']
 type Wf = Pick<S['Workflow'], 'states' | 'transitions'>
@@ -78,6 +81,58 @@ export function arcActions(wf: Wf | undefined, state: string): ArcActions {
 export function moveOnLine(wf: Wf | undefined, state: string): boolean {
   const { back, reopen } = arcActions(wf, state)
   return !!(back || reopen)
+}
+
+/** The move a project being built is ready for once its every ticket is closed (builtMove), and who may make it. */
+export interface BuiltMove extends ArcMove {
+  /** It goes past the acceptance: the workflow has no review state after this one, so the move finishes the project. */
+  done: boolean
+  /** Only a person at the projects permission's edit level makes it. */
+  edit: boolean
+  /** The roles it is kept to, any one of them; none for everyone who can write. */
+  roles: string[]
+}
+
+/** What a project's page reads that says it is ready to move on: its tickets by category (ticket.get's rollup), whether anyone holds it, and its open steps with no ticket. */
+export interface BuiltRead {
+  states: Record<string, number> | null | undefined
+  held: boolean | undefined
+  none: number | undefined
+}
+
+/**
+ * The move of a project whose every ticket is closed while it is being built
+ * (BAT-283), when nobody holds it: into a review state (Checking in the
+ * seed), else into a done one, an edge anyone may take before a person's.
+ * It follows the server's rules for the Dashboard's line (buildingStates,
+ * closedTickets and closedMove in internal/ticket), whose rollup counts the
+ * same tickets: with none, with one open, or with an open step that has none
+ * the page offers no move, and neither while any of these is unread.
+ */
+export function builtMove(wf: Wf | undefined, state: string, read: BuiltRead): BuiltMove | undefined {
+  const states = wf?.states ?? []
+  const at = states.findIndex((x) => x.name === state)
+  const approvedAt = states.findIndex((x) => x.approvers)
+  if (builtGuard.off() || states[at]?.category !== 'active' || approvedAt < 0 || at <= approvedAt) return undefined
+  const kids = Object.entries(read.states ?? {}).filter(([, n]) => n > 0)
+  if (!kids.length || kids.some(([c]) => c !== 'done' && c !== 'closed') || read.held !== false || read.none !== 0) return undefined
+  const edges = (wf?.transitions ?? []).filter((e) => e.to !== state && (e.from ?? []).includes(state))
+  for (const category of ['review', 'done']) {
+    const into = edges.filter((e) => states.find((x) => x.name === e.to)?.category === category)
+    const e = into.find((x) => !x.guards?.human_only) ?? into[0]
+    if (!e) continue
+    const label = states.find((x) => x.name === e.to)?.label ?? e.to
+    return { to: e.to, label, done: category === 'done', edit: !!e.guards?.human_only, roles: e.guards?.allowed_roles ?? [] }
+  }
+  return undefined
+}
+
+/** What a built project's move does, for one who may make it, or who may, for one who may not. */
+export function builtWords(m: BuiltMove, may: boolean): string {
+  const then = m.done ? '; nobody is asked to accept the outcome first' : ', where its outcome is accepted or sent back'
+  if (may) return `Move it to ${m.label}${then}.`
+  const who = m.edit ? 'A person at the projects permission’s edit level' : 'Anyone who can write here'
+  return `${who}${m.roles.length ? ` with the role ${m.roles.join(' or ')}` : ''} moves it to ${m.label}${then}.`
 }
 
 // An idea's two moves (R347), found by their shape, never by order or name

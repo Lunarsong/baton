@@ -146,8 +146,8 @@ export function categoryOf(cfg: Config | undefined, state: string): string | und
  * closed with the ticket, or a reopen opened again (R209; the reply's
  * questions).
  */
-export function movedText(cfg: Config | undefined, key: string, to: string, questions?: { count: number } | null): string {
-  const moved = `${key} moved to ${stateLabel(cfg, to)}.`
+export function movedText(cfg: Config | undefined, key: string, to: string, questions?: { count: number } | null, stateName = (st: string) => stateLabel(cfg, st)): string {
+  const moved = `${key} moved to ${stateName(to)}.`
   const n = questions?.count ?? 0
   if (n === 0) return moved
   const cat = categoryOf(cfg, to)

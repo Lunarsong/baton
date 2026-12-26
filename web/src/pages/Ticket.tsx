@@ -78,9 +78,10 @@ import { SummaryPanel } from './ticket/SummaryPanel'
 import { ApprovedByReview } from './ticket/ApprovedByReview'
 import { planPlaceOf } from './ticket/FromPlan'
 import { moveIsPrimary, TicketHeader } from './ticket/TicketHeader'
-import { ArcCall, ArcDecisionCall, ArcDropDialog, ArcOutsideNow } from './arcs/ArcActions'
+import { ArcCall, ArcDecisionCall, ArcDropDialog, ArcOutsideNow, useBuiltMove } from './arcs/ArcActions'
 import { ArcBrief, ArcDecisionsNone, ArcGoing, ArcMore, ArcPlan, ArcStrip, ArcSummary, useArcSteps } from './arcs/ArcPage'
 import { ArcDroppedBand } from './arcs/ArcRestore'
+import { landOnStep, useFlowLanding } from './arcs/landing'
 import { ArcPictures, namesPictures, picturesKey } from './arcs/ArcPictures'
 import { quietShows } from '../lib/claims'
 import { arcsLevel, arcWorkflowOf } from '../lib/arcs'
@@ -275,6 +276,9 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
   const pickTargets = arcWf ? arcPickTargets(arcWf, targets, arcDrop) : targets
   // A move the project's call offers in its own dialog (Send back to shaping…): the call answers whether it took the pick.
   const arcAsks = useRef<(to: string) => boolean>(undefined)
+  // The move a project being built is ready for once its every ticket is closed (BAT-283), and whether its call's press is being sent.
+  const builtTo = useBuiltMove(t, arcWf, ticket.data?.rollup)
+  const pressed = useRef(false)
   // The approval the viewer is asked for (the owner's report F4): only a
   // person signed in on the web, in a state that awaits a human, who may
   // make the move. Agents never see it.
@@ -369,7 +373,9 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
     // round 2, B1).
     approval: (sub) => (!canWrite ? undefined : cfg ? approvalMoves(cfg, sub.from, targets, { human: asker.human, access, roles: mship?.roles ?? [] }) : UNREAD),
     configRead: config,
+    stateName: arcWf && ((st) => stateLabel({ workflow: arcWf }, st)),
     onMoved: () => {
+      pressed.current = false
       void reload()
       if (ws) invalidate(`board.get:${ws}`)
     },
@@ -386,6 +392,7 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
       return arcAsks.current?.(to) ?? false
     },
   })
+  useFlowLanding(key, pressed, move.busy || move.open)
 
   // ?review (an Approve row on the Dashboard or Decide) and ?move=<state> (a link
   // in a note) open the ticket's review step for its approving edge, and
@@ -676,9 +683,17 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
     </div>
   )
   // The arc's call, or the one move back made from its line: Send back to
-  // shaping… and Reopen… end the project's line, above the brief (bat7 C).
-  const arcCall = arcProps && arcWf && <ArcCall t={t} ws={arcProps.ws} wf={arcWf} canWrite={canWrite} onMove={() => void reload()} asks={arcAsks} approval={{ approval: cur?.approval, wait: approvalWait(cur) }} now={now} />
-  const onLine = moveOnLine(arcWf, t.state)
+  // shaping… and Reopen… end the project's line, above the brief (bat7 C),
+  // until its every ticket is closed, when Building has a call (BAT-283).
+  const sendBuilt = () => {
+    if (!subject || !builtTo) return
+    // Focus lands on the project's step once it reads the move's state (landing.ts).
+    pressed.current = true
+    landOnStep(t.key, builtTo.to)
+    move.move(subject, builtTo.to)
+  }
+  const arcCall = arcProps && arcWf && <ArcCall t={t} ws={arcProps.ws} wf={arcWf} canWrite={canWrite} onMove={() => void reload()} asks={arcAsks} approval={{ approval: cur?.approval, wait: approvalWait(cur) }} now={now} built={builtTo && { move: builtTo, send: sendBuilt, busy: move.busy }} />
+  const onLine = !builtTo && moveOnLine(arcWf, t.state)
   // The claim line, under a ticket's facts or an arc's steps strip.
   const holdLine = (
     <HoldLine

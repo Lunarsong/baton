@@ -600,3 +600,7 @@ fail ui_step_move src/pages/ticket/FromPlan.test.tsx moving a ticket between its
 fail ui_sort_nobody src/lib/sortSteps.test.ts the line over the tickets on no step > never offers to ask nobody (ui_sort_nobody)
 fail ui_sort_count src/lib/sortSteps.test.ts the line over the tickets on no step > says how many are on steps, counted from where they are, then who answered and its words (ui_sort_count)
 fail ui_sort_again src/lib/sortSteps.test.ts the line over the tickets on no step > offers the ask again only for a ticket or an open step the last did not name (ui_sort_again)
+
+# BAT-283: a project whose every ticket is closed while it is being built has
+# a button on its page for the move its Dashboard line asks for.
+fail ui_arc_built_call src/lib/arcActions.test.ts builtMove (a project whose every ticket is closed, BAT-283; ui_arc_built_call) > offers the move into Checking once every ticket is closed, and nobody holds the project

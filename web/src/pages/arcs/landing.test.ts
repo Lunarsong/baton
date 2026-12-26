@@ -3,7 +3,9 @@
 // when the arc reads the state the move named (ui_arc_call_lands; R367,
 // BAT-127).
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { dropLanding, landOnStep, landWhenFree, wantsLanding } from './landing'
+import { act, createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { dropLanding, landOnStep, landWhenFree, useFlowLanding, wantsLanding } from './landing'
 
 function step(): HTMLElement {
   const el = document.createElement('span')
@@ -88,5 +90,33 @@ describe('landing only where focus is free (ui_arc_landing_free; R372)', () => {
     landWhenFree('PA-3', 'shaping', () => el, said)
     expect(document.activeElement).toBe(el)
     expect(said).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('a call whose move the page’s move flow sends (useFlowLanding, BAT-283)', () => {
+  it('keeps the ask while the move is sent and while a dialog asks for more, and drops it once that ends without the move', async () => {
+    ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+    const asked = { current: false }
+    const Page = ({ busy }: { busy: boolean }) => (useFlowLanding('PA-3', asked, busy), null)
+    const root = createRoot(document.createElement('div'))
+    const flow = (busy: boolean) => act(async () => root.render(createElement(Page, { busy })))
+    const press = () => {
+      asked.current = true
+      landOnStep('PA-3', 'checking')
+    }
+    await flow(false)
+    press()
+    await flow(true)
+    expect(wantsLanding('PA-3', 'checking')).toBe(true)
+    await flow(false)
+    expect(wantsLanding('PA-3', 'checking')).toBe(false)
+    expect(asked.current).toBe(false)
+
+    press()
+    await flow(true)
+    asked.current = false // the page, as the move is made
+    await flow(false)
+    expect(wantsLanding('PA-3', 'checking')).toBe(true)
+    act(() => root.unmount())
   })
 })
