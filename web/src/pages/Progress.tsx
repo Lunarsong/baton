@@ -109,7 +109,7 @@ function WorkspaceProgress({ ws, arc }: { ws: string; arc?: string }) {
             Where each project stands: Projects
           </Link>
         )}
-        {!arc && hasProjects && <Checkbox label="Group by project" checked={grouped} onChange={(e) => setStored(e.target.checked ? 'on' : 'off')} data-testid="progress-by-project" />}
+        {!arc && (hasProjects || grouped) && <Checkbox label="Group by project" checked={grouped} onChange={(e) => setStored(e.target.checked ? 'on' : 'off')} data-testid="progress-by-project" />}
       </div>
       <div className={s.days} ref={list}>
         {days.map((day) => (
@@ -146,7 +146,8 @@ function Day({ ws, day, arc, grouped, onRead }: { ws: string; day: number; arc?:
   const id = useId()
   const list = useRef<HTMLUListElement>(null)
   const [want, setWant] = useState(DAY_ROWS)
-  const read = useDayPart(ws, day, { arc, order: grouped ? 'project' : 'pictures' }, grouped ? DAY_ROWS : want)
+  const order = grouped ? 'project' : 'pictures'
+  const read = useDayPart(ws, day, { arc, order }, grouped ? DAY_ROWS : want)
   const d = read.data
   useEffect(() => {
     if (d) onRead(day, d)
@@ -154,7 +155,8 @@ function Day({ ws, day, arc, grouped, onRead }: { ws: string; day: number; arc?:
   const rows = d?.rows ?? []
   const willFocus = useFocusNew(list, rows)
   const ask = askFor(want, setWant, read)
-  if (!d) return read.error ? <ErrorState error={read.error} what={dayName(day, now)} onRetry={() => void read.reload()} /> : <Skeleton what="what was finished" kind="rows" rows={3} />
+  const failed = !!read.error && d?.order !== order && <ErrorState error={read.error} what={dayName(day, now)} onRetry={() => read.reload()} inline />
+  if (!d) return failed || <Skeleton what="what was finished" kind="rows" rows={3} />
   if (d.total === 0) return null
   // The read before a switch stays until the other order's is there, drawn as it was read.
   const byProject = d.order === 'project'
@@ -163,6 +165,7 @@ function Day({ ws, day, arc, grouped, onRead }: { ws: string; day: number; arc?:
       <h2 id={id} className={s.date} tabIndex={-1}>
         {dayName(day, now)} · {d.total} finished
       </h2>
+      {failed}
       <ul className={s.card} ref={list}>
         {byProject ? (
           <Projects ws={ws} day={day} d={d} />

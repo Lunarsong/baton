@@ -26,6 +26,7 @@ vi.mock('../api/client', async (orig) => ({
   api: {
     GET: (path: string, { params }: { params: { query: Query } }) => {
       if (path.endsWith('/config')) return { config: { workflow: { states: [{ name: 'doing', category: 'active' }, { name: 'done', category: 'done' }] } }, arc_workflow_effective: { states: [] } }
+      if (path.endsWith('/tickets') && projects < 0) return Promise.reject(new Error('refused'))
       if (path.endsWith('/tickets')) return { tickets: Array.from({ length: projects }, () => ({ key: 'PA-20' })) }
       if (path.endsWith('/progress')) {
         asked.push(params.query)
@@ -262,6 +263,35 @@ describe('a day grouped by project', () => {
     const host = await open()
     expect(host.querySelector('[data-testid="progress-by-project"]')).toBeNull()
     expect(host.querySelector('[data-testid="progress-project"]')).toBeNull()
+  })
+})
+
+describe('a read that fails', () => {
+  const byPictures = () => page({ total: 1, rows: [row(1, 'PA-20')], projects: [{ key: 'PA-20', title: 'Gift cards', finished: 1, technical: 0 }] })
+  it('of the switch says so over the day as it was, and Try again draws it by project', async () => {
+    let refuse = true
+    answer = (q) => {
+      if (q.order === 'project' && refuse) throw new Error('refused')
+      return byPictures()
+    }
+    const host = await open()
+    await press(host.querySelector<HTMLElement>('[data-testid="progress-by-project"]')!)
+    expect(host.querySelectorAll('[data-testid="progress-row"]')).toHaveLength(1)
+    expect(host.querySelector('[data-testid="progress-project"]')).toBeNull()
+    expect(host.querySelector('[data-testid="progress-day"] [role="alert"]')).not.toBeNull()
+    refuse = false
+    await press(button(host, 'Try again'))
+    expect(host.querySelectorAll('[data-testid="progress-project"]')).toHaveLength(1)
+    expect(host.querySelector('[role="alert"]')).toBeNull()
+  })
+
+  it('of whether there are projects leaves the switch where this browser has it on', async () => {
+    localStorage.setItem('baton.progress.byProject:PA', 'on')
+    projects = -1
+    answer = byPictures
+    const host = await open()
+    const by = host.querySelector<HTMLInputElement>('[data-testid="progress-by-project"]')
+    expect(by?.checked).toBe(true)
   })
 })
 
