@@ -224,6 +224,9 @@ func TestStepsWithoutTicketsOthers(t *testing.T) {
 		arc, steps := arcPlanBy(t, w, plan, "Gift cards at checkout", 2, true)
 		none, _ := arcPlanBy(t, w, plan, "Receipts by email", 2, true)
 		one := stepTicket(t, w, arc, steps[0])
+		for _, k := range []string{arc, none} {
+			plan.Call("handoff.write", apitest.P{"key": k}, body{"idempotency_key": w.key("handoff"), "stopped_at": "Approved.", "release": true}).WantSuccess(t)
+		}
 		all := func(when, key, lead, pat string) {
 			t.Helper()
 			for _, c := range []struct {
