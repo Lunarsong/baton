@@ -290,7 +290,7 @@ test('Where the bar is short of room its links tighten before the switcher’s n
   await page.reload()
   await expect(page.getByTestId('account-menu')).toContainText('alexandra-whitfield2')
   await expect(page.getByRole('banner')).toHaveAttribute('data-fit', 'tight')
-  expect(await name.evaluate((el) => el.clientWidth), 'at 1160 the name as wide as it gets').toBe(widestName)
+  await expect.poll(() => name.evaluate((el) => el.clientWidth), { message: 'at 1160 the name as wide as it gets' }).toBe(widestName)
   await page.setViewportSize({ width: 1100, height: 800 })
   await expect.poll(() => name.evaluate((el) => el.clientWidth), { message: 'at 1100 cut short' }).toBeLessThan(widestName)
   await expect(page.getByRole('banner')).toHaveAttribute('data-fit', 'tight')
