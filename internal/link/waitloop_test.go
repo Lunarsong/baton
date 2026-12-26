@@ -195,6 +195,9 @@ func (w *world) ended(v problem.Violation) string {
 	if v.Code != ticket.WarnWaitLoop || v.Field != "waits" || at == nil {
 		w.t.Fatalf("warning %+v; want a wait_loop on waits with its call", v)
 	}
+	if n := len(v.Detail); n > 1024 {
+		w.t.Errorf("a warning of %d bytes; want at most 1 KB: %s", n, v.Detail)
+	}
 	key, id := v.Detail[at[4]:at[5]], v.Detail[at[6]:at[7]]
 	w.lead.Call("wait.cancel", apitest.P{"key": key, "id": id}, body{"expected_version": w.getWait(key, id).Version,
 		"reason": "It would never end."}).WantSuccess(w.t)
@@ -251,6 +254,30 @@ func TestLoopsMadeOtherwiseWarn(t *testing.T) {
 		want("a restore through a third", w.restore(p).Warnings,
 			inProject(p, k)+", "+k+" waits on "+x+", and "+x+" waits on "+p+forEver+"Withdraw "+x+"'s wait on "+p+" to end this: ")
 		again("a restore through a third", p)
+
+		// The same restore as one of a batch, and as a hand-off's move.
+		p, x = w.project(""), w.ticket(w.impl, nil)
+		w.added(w.impl, x, waitOn(p))
+		w.drop(p)
+		w.link(w.lead, x, linkTo("child-of", p))
+		direct := inProject(p, x) + ", and " + x + " waits on " + p + forEver + cancel(x, p)
+		other := w.project("")
+		w.drop(other)
+		v, _ := w.version(p)
+		ov, _ := w.version(other)
+		var many api.ArcsMoveOut
+		w.lead.Call("arcs.move", apitest.P{"ws": apitest.PA}, body{"idempotency_key": w.key("moves"), "moves": []any{
+			body{"key": other, "to": "idea", "expected_version": ov, "reason": "Again."},
+			body{"key": p, "to": "idea", "expected_version": v, "reason": "Again."}}}).WantSuccess(t).JSON(t, &many)
+		if len(many.Moved) != 2 || len(many.Warnings) != 1 || many.Warnings[0].Field != "moves[1].waits" || !strings.HasPrefix(many.Warnings[0].Detail, direct) {
+			t.Errorf("arcs.move: %+v; want both moved, and one warning on moves[1].waits\n %s", many, direct)
+		}
+		w.drop(p)
+		v, _ = w.version(p)
+		var handed api.HandoffWriteOut
+		w.lead.Call("handoff.write", apitest.P{"key": p}, body{"idempotency_key": w.key("handoff"), "stopped_at": "The plan is agreed.",
+			"transition": body{"expected_version": v, "to": "idea", "reason": "Again."}}).WantSuccess(t).JSON(t, &handed)
+		want("handoff.write's move", handed.Warnings, direct)
 
 		// A new parent, from either end.
 		for _, kind := range []string{"child-of", "parent-of"} {

@@ -18,12 +18,12 @@ describe('waitLoopNotices and noteWaitLoops (tickets that wait on each other for
     ).toEqual([`${loop}.`, others])
     expect(waitLoopNotices(undefined)).toEqual([])
   })
-  it('shows them quietly, from any reply', () => {
+  it('shows them quietly, in one toast, from any reply', () => {
     const shown: [string, string][] = []
     const show = (text: string, tone: 'info') => void shown.push([text, tone])
-    noteWaitLoops(show, { ticket: { key: 'PA-1' }, warnings: [{ code: 'wait_loop', field: 'waits', detail: loop + call }] })
+    noteWaitLoops(show, { ticket: { key: 'PA-1' }, warnings: [{ code: 'wait_loop', field: 'waits', detail: loop + call }, { code: 'wait_loop', field: 'waits', detail: others }] })
     noteWaitLoops(show, { ticket: { key: 'PA-1' } })
     noteWaitLoops(show, undefined)
-    expect(shown).toEqual([[`${loop}.`, 'info']])
+    expect(shown).toEqual([[`${loop}. ${others}`, 'info']])
   })
 })

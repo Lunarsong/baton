@@ -3460,6 +3460,8 @@ export interface components {
             refused?: components["schemas"]["ArcMoveRefused"][] | null;
             /** @description The moves the approver left out */
             skipped?: string[] | null;
+            /** @description What was kept but is worth a look: wait_loop, as ticket.transition's, on moves[i].waits, when a project's move out of a closed state has tickets wait on each other for ever */
+            warnings?: components["schemas"]["Violation"][] | null;
         };
         Assign: {
             /**
@@ -9157,7 +9159,7 @@ export interface components {
             /** @description The summary's version, when the hand-off edited it */
             summary?: components["schemas"]["SummaryRef"];
             ticket: components["schemas"]["TicketRef"];
-            /** @description What was kept but is worth a look: unknown_mention, on body or under each summary field the summary edit changes (as summary.notes), names the @handles that name no member of the workspace, which stay text; result_picture_missing, as ticket.transition's, when its transition takes the ticket into review with no picture of the look that was chosen; item_has_tickets on settle[i].to, as item.settle's on items[i].to, names the tickets still made from a step the settle list drops or settles */
+            /** @description What was kept but is worth a look: unknown_mention, on body or under each summary field the summary edit changes (as summary.notes), names the @handles that name no member of the workspace, which stay text; result_picture_missing, as ticket.transition's, when its transition takes the ticket into review with no picture of the look that was chosen; wait_loop, as ticket.transition's, when its transition reopens the ticket; item_has_tickets on settle[i].to, as item.settle's on items[i].to, names the tickets still made from a step the settle list drops or settles */
             warnings?: components["schemas"]["Violation"][] | null;
         };
         HostMark: {
