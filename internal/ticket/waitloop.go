@@ -124,11 +124,16 @@ func LoopWarnings(c *core.Cmd, t *Ref) ([]problem.Violation, error) {
 			Detail: l.words(steps) + ": they wait on each other for ever. " + end})
 	}
 	if n := len(also); n > 0 {
+		// Their number comes first: the web, which tells one loop and how
+		// many more there are, reads it there (lib/waitLoops.ts).
+		more := fmt.Sprintf("%d more loops like these go through %s, until these end", n, t.Key)
+		if n == 1 {
+			more = fmt.Sprintf("1 more loop like these goes through %s, until this ends", t.Key)
+		}
 		if n > maxLoopWaits {
 			also = append(also[:maxLoopWaits], fmt.Sprintf("%d more", n-maxLoopWaits))
 		}
-		out = append(out, problem.Violation{Code: WarnWaitLoop, Field: "waits",
-			Detail: fmt.Sprintf("Others wait on each other for ever through %s too, until these end: %s.", t.Key, andList(also))})
+		out = append(out, problem.Violation{Code: WarnWaitLoop, Field: "waits", Detail: more + ": " + andList(also) + "."})
 	}
 	return out, nil
 }

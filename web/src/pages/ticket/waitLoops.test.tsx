@@ -106,9 +106,16 @@ describe('a write that has tickets wait on each other for ever', () => {
       move = m.move
       return <>{m.ui}</>
     }
+    vi.useFakeTimers()
+    cleanup.push(() => void vi.useRealTimers())
     mount(<Harness />)
     await act(async () => move!({ key: 'PA-1', version: 3, from: 'dropped' }, 'idea'))
     expect(news()).toEqual(['PA-1 moved to idea.', `${words}.`])
+    // The move's own news goes by itself; the loop's stays until it is closed.
+    act(() => void vi.advanceTimersByTime(10 * 60_000))
+    expect(news()).toEqual([`${words}.`])
+    act(() => document.querySelector<HTMLButtonElement>('[data-testid="toast"] [aria-label="Dismiss"]')!.click())
+    expect(news()).toEqual([])
   })
 
   it('says so after a merge, and after its undoing', async () => {

@@ -305,13 +305,19 @@ func (w *world) ended(by *apitest.Client, v problem.Violation) string {
 		return v.Detail[:at[0]]
 	}
 	m := loopAsk.FindStringSubmatch(v.Detail)
-	for _, r := range w.waits(m[1], "open") {
-		if r.Target == m[2] {
-			w.lead.Call("wait.cancel", apitest.P{"key": m[1], "id": r.ID}, body{"expected_version": w.getWait(m[1], r.ID).Version,
+	w.cancelWait(m[1], m[2])
+	return v.Detail
+}
+
+// cancelWait cancels, as lead, k's open wait on on.
+func (w *world) cancelWait(k, on string) {
+	w.t.Helper()
+	for _, r := range w.waits(k, "open") {
+		if r.Target == on {
+			w.lead.Call("wait.cancel", apitest.P{"key": k, "id": r.ID}, body{"expected_version": w.getWait(k, r.ID).Version,
 				"reason": "It would never end."}).WantSuccess(w.t)
 		}
 	}
-	return v.Detail
 }
 
 // TestLoopsMadeOtherwiseWarn (BAT-287; guard wait_loop_warned): a restore
@@ -465,9 +471,17 @@ func TestLoopsMadeOtherwiseWarn(t *testing.T) {
 			named = append(named, m[1]+"'s wait on "+p)
 			drop(m[1])
 		}
-		if words := "Others wait on each other for ever through " + p + " too, until these end: " + strings.Join(named, ", ") + " and 2 more."; len(named) != 5 ||
+		if words := "7 more loops like these go through " + p + ", until these end: " + strings.Join(named, ", ") + " and 2 more."; len(named) != 5 ||
 			got[3].Detail != words || got[3].Code != ticket.WarnWaitLoop || len(rest) != 2 {
-			t.Errorf("ten loops: the last warning is\n %s\nwant\n %s\n%d of the ten unnamed; want 2", got[3].Detail, words, len(rest))
+			t.Fatalf("ten loops: the last warning is\n %s\nwant\n %s\n%d of the ten unnamed; want 2", got[3].Detail, words, len(rest))
+		}
+		// Three more ended, four are left.
+		for _, k := range all[3:6] {
+			w.cancelWait(k, p)
+		}
+		w.drop(p)
+		if got = w.restore(p).Warnings; len(got) != 4 || got[3].Detail != "1 more loop like these goes through "+p+", until this ends: "+all[9]+"'s wait on "+p+"." {
+			t.Errorf("four loops: warnings %+v; want 3 and the last by its wait", got)
 		}
 		w.Check(t)
 	})
