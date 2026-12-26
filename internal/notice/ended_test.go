@@ -69,6 +69,29 @@ func TestNoticeClaimReturned(t *testing.T) {
 	})
 }
 
+// TestNoticeClaimReturnedWhen: the line of a ticket that went back stands
+// where its return does among the others, not where its lapse did.
+func TestNoticeClaimReturnedWhen(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		k, later := newTicket(t, w.World, 1), newTicket(t, w.World, 2)
+		for x, ttl := range map[string]int{k: 60, later: 120} {
+			w.ready(x)
+			w.agent.Call("claim.take", apitest.P{"key": x}, body{"ttl_s": ttl, "move_to": "in-progress", "expected_version": 2}).WantSuccess(t)
+		}
+		w.Clock.Advance(61 * time.Second)
+		w.RunJob(t, claim.JobReap)
+		w.Clock.Advance(60 * time.Second)
+		w.RunJob(t, claim.JobReap)
+		w.coord.Call("claim.take", apitest.P{"key": later}, body{}).WantSuccess(t)
+		w.Clock.Advance(4 * time.Hour)
+		w.RunJob(t, claim.JobReap)
+		w.want("one went back after the other lapsed", 600, []string{
+			later + ": your claim lapsed at 09:02 with no renewal: claim it again if you are still on it, or leave it.",
+			k + ": you lost it: back in ready, quiet since 9 Oct 09:01 UTC. Take it: baton call claim.take key=" + k + ` --body '{"expected_version":5,"move_to":"in-progress"}'`})
+	})
+}
+
 // TestNoticeSuperseded (ruling 9; guard notice_superseded): a session is
 // told that a decision about a ticket it holds was superseded, naming the
 // decision that superseded it; the superseding decision's answer is told
