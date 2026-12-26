@@ -39,13 +39,13 @@ func (w *awayWorld) do(t *testing.T, what string, d time.Duration) {
 		w.mono = w.mono.Add(d)
 	case "off", "crash": // as app.New does, and Serve at its start and end
 		ctx := context.Background()
-		save := func() {
-			if err := app.SaveUptime(ctx, w.Store(), w.up, w.Clock.NowMs()); err != nil {
+		save := func(stopped bool) {
+			if err := app.SaveUptime(ctx, w.Store(), w.up, w.Clock.NowMs(), stopped); err != nil {
 				t.Fatal(err)
 			}
 		}
 		if what == "off" {
-			save()
+			save(true)
 		}
 		last, err := restart.CheckClock(ctx, w.Store().R, w.Clock.NowMs(), false)
 		if err != nil {
@@ -55,7 +55,7 @@ func (w *awayWorld) do(t *testing.T, what string, d time.Duration) {
 		if w.up, err = app.StoredUptime(ctx, w.Store().R, last, w.Clock.NowMs()); err != nil {
 			t.Fatal(err)
 		}
-		save()
+		save(false)
 		ticket.UseUptime(w.up)
 		if err := restart.Restarted(ctx, w.App.Deps.Core, w.Store(), w.Clock.NowMs(), nil); err != nil {
 			t.Fatal(err)

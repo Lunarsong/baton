@@ -21,10 +21,9 @@ const (
 	// awayJoin is how soon after coming back the server has to be away
 	// again for the two to be one: a computer that sleeps wakes for moments.
 	awayJoin = time.Hour
-	// awayKept is how long a time away is kept, awayMost how many are:
-	// longer than a person is asked about a ticket.
+	// awayKept is how long a time away is kept: as long as a lapse is read
+	// for its ticket. No more than 721 fit, each awayJoin after the last.
 	awayKept = 30 * 24 * time.Hour
-	awayMost = 200
 )
 
 // Uptime is when the server was away: until this process's start, in each
@@ -39,9 +38,13 @@ type Uptime struct {
 
 // NewUptime is the uptime of a server that starts at start and is known to
 // have run last at last, 0 for never; before are the times that it was away
-// until then, oldest first.
+// until then, oldest first. One that ends after start is from a clock that
+// was wrong, and ends there.
 func NewUptime(last, start int64, before ...Away) *Uptime {
 	u := &Uptime{away: slices.Clone(before)}
+	for i := range u.away {
+		u.away[i].To = min(u.away[i].To, start)
+	}
 	u.add(Away{From: last, To: start})
 	return u
 }
@@ -55,7 +58,6 @@ func (u *Uptime) add(a Away) {
 		u.away = append(u.away, a)
 	}
 	u.away = slices.DeleteFunc(u.away, func(old Away) bool { return old.To < a.To-awayKept.Milliseconds() })
-	u.away = u.away[max(0, len(u.away)-awayMost):]
 }
 
 // Look reads both clocks: a wall clock that went on by awayMin more than

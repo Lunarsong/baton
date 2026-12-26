@@ -50,7 +50,7 @@ func TestUptime(t *testing.T) {
 
 // TestUptimeKept (BAT-289): a start goes on from the times away that the
 // ones before it knew: within an hour of coming back it is one with the
-// last, those of 30 days are kept, and 200 at most.
+// last, every one of 30 days is kept, and none ends after the start.
 func TestUptimeKept(t *testing.T) {
 	const minute, hour, start = int64(60_000), int64(3600_000), int64(10_000 * 3600_000)
 	const day = 24 * hour
@@ -68,6 +68,7 @@ func TestUptimeKept(t *testing.T) {
 		{"no command since it came back", old.From, []Away{old}, []Away{{old.From, start}}},
 		{"30 days", start - minute, []Away{{start - 32*day, start - 31*day}, {start - 31*day, start - 30*day}},
 			[]Away{{start - 31*day, start - 30*day}, {start - minute, start}}},
+		{"a clock that was a year ahead", start - 2*hour, []Away{old, {start - 3*day, start + 365*day}}, []Away{old, {start - 3*day, start}}},
 	} {
 		if got := NewUptime(c.last, start, c.before...).Away(); !slices.Equal(got, c.want) {
 			t.Errorf("%s: away %v, want %v", c.what, got, c.want)
@@ -78,7 +79,7 @@ func TestUptimeKept(t *testing.T) {
 		many = append(many, Away{start - i*2*hour, start - i*2*hour + minute})
 	}
 	got := NewUptime(start-minute, start, many...).Away()
-	if len(got) != awayMost || got[0] != many[101] || got[awayMost-1] != (Away{start - minute, start}) {
-		t.Errorf("of 301 times, %d are kept, from %v to %v", len(got), got[0], got[len(got)-1])
+	if want := append(many, Away{start - minute, start}); !slices.Equal(got, want) {
+		t.Errorf("of 301 times in 25 days, %d are kept, from %v to %v", len(got), got[0], got[len(got)-1])
 	}
 }

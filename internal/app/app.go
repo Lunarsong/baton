@@ -744,7 +744,7 @@ func (a *App) Serve(ctx context.Context, ln net.Listener) error {
 		ErrorLog:          slog.NewLogLogger(a.Logger.Handler(), slog.LevelWarn),
 		BaseContext:       func(net.Listener) context.Context { return context.WithoutCancel(ctx) },
 	}
-	a.saveUptime(ctx)
+	a.saveUptime(ctx, false)
 	jobsCtx, stopJobs := context.WithCancel(ctx)
 	var jobs sync.WaitGroup
 	for _, m := range a.Modules {
@@ -775,20 +775,20 @@ func (a *App) Serve(ctx context.Context, ln net.Listener) error {
 	}
 	stopJobs()
 	jobs.Wait()
-	a.saveUptime(ctx)
+	a.saveUptime(ctx, true)
 	if errors.Is(err, http.ErrServerClosed) {
 		err = nil
 	}
 	return err
 }
 
-// saveUptime stores when the server was away and that it runs now, for its
-// next start: at its own start and stop, and after a sleep. A server that
-// cannot goes on; its next start then goes by the newest event.
-func (a *App) saveUptime(ctx context.Context) {
+// saveUptime stores when the server was away and that it runs now, or stops,
+// for its next start: at its own start and stop, and after a sleep. A server
+// that cannot goes on; its next start then goes by the newest event.
+func (a *App) saveUptime(ctx context.Context, stopped bool) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
-	if err := SaveUptime(ctx, a.Deps.Store, a.Deps.Uptime, a.Deps.Clock.NowMs()); err != nil {
+	if err := SaveUptime(ctx, a.Deps.Store, a.Deps.Uptime, a.Deps.Clock.NowMs(), stopped); err != nil {
 		a.Logger.Error("when the server was away could not be stored", "err", err)
 	}
 }
@@ -808,7 +808,7 @@ func (a *App) runJob(ctx context.Context, module string, j deps.Job) {
 			// A job meets a sleep before the clock watcher's tick does, as the
 			// reaper, which would judge the quiet tickets by the night's end.
 			if a.Deps.Uptime.Look(a.Deps.Clock.NowMs(), time.Now()) {
-				a.saveUptime(ctx)
+				a.saveUptime(ctx, false)
 			}
 			if err := j.Run(ctx); err != nil && ctx.Err() == nil {
 				a.Logger.Error("job failed", "module", module, "job", j.Name, "err", err)
