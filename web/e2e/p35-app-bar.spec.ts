@@ -171,6 +171,48 @@ test('Manage opens under its button with every place reachable, and as the windo
   await expect(button).toHaveAttribute('aria-current', 'true')
 })
 
+test('Menu takes the focus Manage has as the nav folds, and never one it had before or another control has @desktop @webkit', async ({ leadPage: page }) => {
+  await page.goto('/w/PA/board')
+  await boardReady(page)
+  const button = page.getByTestId('nav-manage')
+  const menu = page.getByRole('button', { name: 'Menu', exact: true })
+  const wide = () => page.setViewportSize({ width: 1280, height: 800 })
+  const narrow = async () => {
+    await page.setViewportSize({ width: 1024, height: 768 })
+    await expect(button).toBeHidden()
+    await expect(page.locator('#appbar-manage')).toHaveCount(0)
+  }
+  // Manage pressed with no focus of its own, as a voice user's press or Safari's mouse does.
+  const press = async () => {
+    await button.evaluate((el: HTMLElement) => el.click())
+    await expect(page.locator('#appbar-manage')).toBeVisible()
+  }
+  // Its button had it as the nav folded, the list closed.
+  await button.focus()
+  await narrow()
+  await expect(button).not.toBeFocused()
+  await wide()
+  await press()
+  await narrow()
+  await expect(menu).not.toBeFocused()
+  // Its link had it, and opened its page.
+  await wide()
+  await (await openManage(page)).getByRole('link', { name: 'Templates' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/w\/PA\/templates$/)
+  await switcher(page).focus()
+  await press()
+  await narrow()
+  await expect(switcher(page)).toBeFocused()
+  // The window loses the focus and its link stays the active element: Menu has it when the window is back.
+  await wide()
+  const link = (await openManage(page)).getByRole('link', { name: 'Templates' })
+  await link.focus()
+  await link.evaluate((el) => el.dispatchEvent(new FocusEvent('focusout', { bubbles: true })))
+  await narrow()
+  await expect(menu).toBeFocused()
+})
+
 test('On a short phone Menu scrolls inside the screen, its last row reached and covered by nothing (BAT-291) @phone', async ({ leadPage: page }) => {
   for (const [width, height] of [[320, 568], [390, 664]] as const) {
     await page.setViewportSize({ width, height })
