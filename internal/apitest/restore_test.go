@@ -153,6 +153,9 @@ func TestPlacesAcrossARestore(t *testing.T) {
 		if got := get("needs.get", P{"since": lost.since, "epoch": lost.sinceEpoch}); fmt.Sprint(got.Restarted) != "[PA]" || got.NextSince != now.since {
 			t.Errorf("%s: needs.get: restarted %v, next_since %s, want %s", name, got.Restarted, got.NextSince, now.since)
 		}
+		if t.Failed() {
+			return // A stream that is not refused stays open.
+		}
 		impl.Call("event.stream", P{"after": lost.list}, nil).WantProblem(t, http.StatusBadRequest, "validation_failed")
 
 		// From there nothing is missed: the next event is the next read's.
