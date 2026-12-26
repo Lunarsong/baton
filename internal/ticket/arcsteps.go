@@ -107,7 +107,7 @@ func ticketlessArcs(ctx context.Context, q store.Queryer, sp *space, now int64, 
 				WHERE c.workspace_id = t.workspace_id AND c.ticket_id = t.id AND `+LiveClaimCond+` AND c.actor_id IN (`+placeholders(len(who))+`))
 			OR EXISTS (SELECT 1 FROM event m WHERE m.workspace_id = t.workspace_id AND m.object_id = t.id AND m.type || '' = ?
 				AND m.actor_id IN (`+placeholders(len(who))+`))`+assigned+`)`+may+`
-		ORDER BY t.number`, args...)
+		ORDER BY +t.number`, args...)
 	if err != nil {
 		return nil, err
 	}

@@ -415,6 +415,10 @@ func workingUnmoved(ctx context.Context, q store.Queryer, ws int64, cfg *workflo
 	// few claims and many entries. CROSS JOIN keeps that order on SQLite, which has no statistics; PostgreSQL reads it
 	// as a join.
 	waits, more := waitsOnPersonIn(ws, "h.ws", "h.id", len(only) > 0)
+	if len(only) == 0 { // Tickets named are read by id, which byState would have SQLite pass over.
+		by, states := byState(cfg, workflow.CategoryBacklog, workflow.CategoryReady)
+		cond, args = cond+" AND "+by, append(args, states...)
+	}
 	err := newest(ctx, q, marks, `WITH cl AS MATERIALIZED (SELECT t.workspace_id AS ws, t.id AS id, t.state_entered_seq AS since, t.state_entered_at AS entered,
 				c.id AS claim, c.actor_id AS holder, c.session_id AS sess, c.state AS state, c.expires_at AS expires_at, c.replaces AS replaces
 			FROM ticket t CROSS JOIN claim c WHERE c.workspace_id = t.workspace_id AND c.ticket_id = t.id AND `+cond+`),
