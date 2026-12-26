@@ -18,6 +18,8 @@ import (
 // the others. The cycle check (I21) follows waits alone and WaitAbove one
 // wait alone; this relation is both: a ticket cannot end until what it
 // waits on does, nor an open project until each open ticket in it does. A
+// project's own ticket waits, an effort's as well, are no part of it: a
+// project is finished with them open, which ends the waits on it. A
 // new wait that would close such a loop is refused. A restore, a merge, an
 // unmerge or a new parent that closes one is kept, and warns: what stood
 // before, and comes back, is never an error.
@@ -44,9 +46,10 @@ var (
 
 // WaitLoop is the 422 dependency_cycle of a new ticket wait of t on target
 // that would close a loop through a project and another wait; nil when it
-// closes none, and where t waits on target already, a wait the caller
-// answers. A loop of waits alone is the cycle check's, and one of a single
-// wait WaitAbove's, which the caller checks first.
+// closes none, as a project's wait never does, and where t waits on target
+// already, a wait the caller answers. A loop of waits alone is the cycle
+// check's, and one of a single wait WaitAbove's, which the caller checks
+// first.
 func WaitLoop(c *core.Cmd, t *Ref, target string) (*problem.Problem, error) {
 	if guardWaitLoopRefused.Off() || target == t.ID {
 		return nil, nil
@@ -57,7 +60,8 @@ func WaitLoop(c *core.Cmd, t *Ref, target string) (*problem.Problem, error) {
 		return nil, err
 	}
 	in := lastWait(steps)
-	if in == nil || !slices.ContainsFunc(steps, func(h hold) bool { return h.wait == nil }) {
+	// Any step has read the config, l.sp.
+	if in == nil || !slices.ContainsFunc(steps, func(h hold) bool { return h.wait == nil }) || t.Type == l.sp.Config.ArcType() {
 		return nil, nil
 	}
 	standing, err := waitsOn(c, []string{target})
@@ -125,7 +129,8 @@ func LoopWarnings(c *core.Cmd, t *Ref) ([]problem.Violation, error) {
 }
 
 // hold is a step of a loop: ticket cannot end until on does, for its open
-// wait on it, or, with none, for being an open project on is directly in.
+// wait on it, being no project, or, with none, for being an open project on
+// is directly in.
 type hold struct {
 	ticket, on string
 	wait       *loopWait
@@ -142,7 +147,7 @@ type loopWait struct {
 // project may hold every ticket of the workspace.
 type loops struct {
 	c *core.Cmd
-	// sp is read once a ticket on the way has a parent.
+	// sp is read once a ticket on the way has a parent or is waited on.
 	sp *space
 	// held is, by ticket, the steps that end with it; read once each.
 	held map[string][]hold
@@ -188,10 +193,8 @@ func (l *loops) find(from, to string) ([]hold, error) {
 
 // read reads the steps that end with each of ids, but those read already,
 // in two statements: the open project each is directly in, and the open
-// ticket waits on each. A closed ticket waits on nothing and holds nothing,
-// so no loop goes on through one. The project comes first, so a project
-// that waits on a ticket in it is held by the ticket, which no wait's end
-// undoes.
+// ticket waits on each, but a project's. A closed ticket waits on nothing
+// and holds nothing, so no loop goes on through one.
 func (l *loops) read(ids []string) error {
 	ids = slices.DeleteFunc(slices.Clone(ids), func(id string) bool { _, ok := l.held[id]; return ok })
 	if len(ids) == 0 {
@@ -206,34 +209,56 @@ func (l *loops) read(ids []string) error {
 	if err != nil {
 		return err
 	}
-	for _, t := range in {
-		if l.sp == nil {
-			if l.sp, err = loadSpace(l.c.Ctx, l.c.Q, l.c.WS); err != nil {
-				return err
-			}
+	waits, err := l.waits(args)
+	if err != nil || len(in)+len(waits) == 0 {
+		return err
+	}
+	if l.sp == nil {
+		if l.sp, err = loadSpace(l.c.Ctx, l.c.Q, l.c.WS); err != nil {
+			return err
 		}
+	}
+	for _, t := range in {
 		if openProject(l.sp, t.parent) {
 			l.held[t.id] = append(l.held[t.id], hold{ticket: t.parentID, on: t.id})
 		}
 	}
-	waits, err := l.c.Q.QueryContext(l.c.Ctx, `SELECT w.target, w.id, w.version, w.created_by, t.id, t.number FROM wait w
-		JOIN ticket t ON t.workspace_id = w.workspace_id AND t.id = w.ticket_id
-		WHERE w.workspace_id = ? AND w.kind = 'ticket' AND w.state = 'open' AND w.target IN (`+placeholders(len(ids))+") ORDER BY w.created_seq, w.id", args...)
-	if err != nil {
-		return err
-	}
-	defer waits.Close()
-	for waits.Next() {
-		var on, id string
-		var number int64
-		var w loopWait
-		if err := waits.Scan(&on, &w.id, &w.version, &w.by, &id, &number); err != nil {
-			return err
+	for _, w := range waits {
+		if w.typ != l.sp.Config.ArcType() {
+			l.held[w.on] = append(l.held[w.on], w.hold)
 		}
-		l.key(id, number)
-		l.held[on] = append(l.held[on], hold{ticket: id, on: on, wait: &w})
 	}
-	return waits.Err()
+	return nil
+}
+
+// waiting is a ticket's open wait on another, and the type of the one that
+// waits.
+type waiting struct {
+	hold
+	typ string
+}
+
+// waits reads the open ticket waits on the tickets args name, the workspace
+// first, the oldest first, and the key of every one that waits.
+func (l *loops) waits(args []any) ([]waiting, error) {
+	rows, err := l.c.Q.QueryContext(l.c.Ctx, `SELECT w.target, w.id, w.version, w.created_by, t.id, t.number, t.type FROM wait w
+		JOIN ticket t ON t.workspace_id = w.workspace_id AND t.id = w.ticket_id
+		WHERE w.workspace_id = ? AND w.kind = 'ticket' AND w.state = 'open' AND w.target IN (`+placeholders(len(args)-1)+") ORDER BY w.created_seq, w.id", args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []waiting
+	for rows.Next() {
+		w := waiting{hold: hold{wait: &loopWait{}}}
+		var number int64
+		if err := rows.Scan(&w.on, &w.wait.id, &w.wait.version, &w.wait.by, &w.ticket, &number, &w.typ); err != nil {
+			return nil, err
+		}
+		l.key(w.ticket, number)
+		out = append(out, w)
+	}
+	return out, rows.Err()
 }
 
 // child is a ticket with a parent, and the parent.

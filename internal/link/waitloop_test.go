@@ -184,6 +184,85 @@ func TestWaitsThatEndAroundAProject(t *testing.T) {
 	})
 }
 
+// TestAProjectsOwnWaitIsNoStep (BAT-287): a project is finished with its
+// own ticket waits open, and so is an effort, so none of them is a step of
+// a loop. A ticket in a project may wait on another that waits on that
+// project, itself or through a third ticket, whichever wait comes last; a
+// new parent and a restore that bring the same about say nothing. The other
+// project is then finished, which ends the wait on it.
+func TestAProjectsOwnWaitIsNoStep(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		for _, kind := range []string{"a project", "an effort"} {
+			other := func() string {
+				if kind == "an effort" {
+					return w.project(w.project(""))
+				}
+				return w.project("")
+			}
+			add := func(what, k, on string) {
+				t.Helper()
+				if r := w.addWait(w.lead, k, waitOn(on)); r.Status != http.StatusCreated {
+					t.Errorf("%s, %s: %s waiting on %s: %d %s; want 201", kind, what, k, on, r.Status, r.Body)
+				}
+			}
+			silent := func(what string, got []problem.Violation) {
+				t.Helper()
+				if len(got) != 0 {
+					t.Errorf("%s, %s: warnings %+v; want none", kind, what, got)
+				}
+			}
+
+			p, o := w.project(""), other()
+			k := w.ticket(w.impl, in(p, nil))
+			add("its wait first", o, p)
+			add("its wait first", k, o)
+			for _, to := range []string{"to-shape", "shaping", "plan-review", "building", "checking", "done"} {
+				if n := len(w.waits(k, "open")); n != 1 {
+					t.Errorf("%s: %s has %d open waits before %s is %s; want 1", kind, k, n, o, to)
+				}
+				w.move(w.lead, o, to, nil)
+			}
+			if n := len(w.waits(k, "open")); n != 0 {
+				t.Errorf("%s: %s is done, and %s has %d open waits; want 0", kind, o, k, n)
+			}
+
+			p, o = w.project(""), other()
+			k = w.ticket(w.impl, in(p, nil))
+			add("its wait last", k, o)
+			add("its wait last", o, p)
+
+			p, o = w.project(""), other()
+			k, x := w.ticket(w.impl, in(p, nil)), w.ticket(w.impl, nil)
+			add("its wait first, through a third", o, x)
+			add("its wait first, through a third", x, p)
+			add("its wait first, through a third", k, o)
+
+			p, o = w.project(""), other()
+			k, x = w.ticket(w.impl, in(p, nil)), w.ticket(w.impl, nil)
+			add("its wait last, through a third", k, o)
+			add("its wait last, through a third", x, p)
+			add("its wait last, through a third", o, x)
+
+			p, o = w.project(""), other()
+			k = w.ticket(w.impl, nil)
+			add("a new parent", o, p)
+			add("a new parent", k, o)
+			silent("a new parent", w.link(w.lead, k, linkTo("child-of", p)).Warnings)
+			w.drop(p)
+			silent("a restore", w.restore(p).Warnings)
+
+			p, o = w.project(""), other()
+			k, x = w.ticket(w.impl, nil), w.ticket(w.impl, nil)
+			add("a new parent, through a third", o, x)
+			add("a new parent, through a third", x, p)
+			add("a new parent, through a third", k, o)
+			silent("a new parent, through a third", w.link(w.lead, k, linkTo("child-of", p)).Warnings)
+		}
+		w.Check(t)
+	})
+}
+
 // commandLine is lead in a session a personal token started.
 func (w *world) commandLine() *apitest.Client {
 	w.t.Helper()
@@ -364,7 +443,7 @@ func TestLoopsMadeOtherwiseWarn(t *testing.T) {
 // TestWaitLoopStatements (BAT-287): what the two add to a command under the
 // workspace's lock: two statements a step, however many tickets the project
 // holds, and one for the workspace's config where a ticket on the way has a
-// parent.
+// parent or another waits on it.
 func TestWaitLoopStatements(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := newWorld(t, engine)
