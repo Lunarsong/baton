@@ -60,6 +60,9 @@
 @media (max-width: 699px) {
   .callActs { position: fixed; right: 0; bottom: 0; left: 0; z-index: 5; gap: 8px; width: auto; padding: 12px 16px; padding-bottom: max(12px, env(safe-area-inset-bottom)); border-top: 1px solid var(--border); background: var(--surface); box-shadow: var(--shadow-up); }
   .callActs > .footHead { display: grid; flex: 1 1 100%; gap: 2px; margin: 0; font-size: 15px; line-height: 22px; }
+  /* Its button names a state, whose name may be 40 letters: the words take a second line, the two buttons one row. */
+  .call[data-call='built'] .callActs > button { min-width: 0; padding-block: 8px; white-space: normal; overflow-wrap: anywhere; }
+  .call[data-call='built'] .callActs > button > svg { flex: none; }
   :root:has(.callActs) { --sendbar-h: 124px; scroll-padding-bottom: calc(124px + 12px); }
   :global(body):has(.callActs) { padding-bottom: 124px; }
 }

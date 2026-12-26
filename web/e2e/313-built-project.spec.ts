@@ -100,15 +100,22 @@ test('the Dashboard’s line of a project whose tickets are closed opens a page 
   await pictures(page, 'checking')
 })
 
-test('where the move to Checking asks for a reason, the button opens the move’s dialog', async ({ lead, leadPage: page }) => {
+test('where the move to Checking asks for a reason, the button opens the move’s dialog; a long state’s name keeps the buttons in one row', async ({ lead, leadPage: page }, info) => {
   const { arc, ticket } = await world(lead.web)
   const c = (await config(lead.web)) as Awaited<ReturnType<typeof config>> & { arc_workflow_effective: any }
   const wf = structuredClone(c.arc_workflow_effective)
+  const label = 'Waiting for the people who asked for it'
+  for (const x of wf.states) if (x.name === 'checking') x.label = label
   for (const e of wf.transitions) if (e.from.includes('building') && e.to === 'checking') e.guards = { ...e.guards, requires_reason: true }
   want(await lead.web.call('PUT', '/v1/workspaces/PA/config', { expected_version: c.config_version, config: { ...c.config, arc_workflow: wf } }), 200, 'config.change')
   await close(lead.web, ticket)
   await page.goto(`/t/${arc}`)
   const go = page.getByTestId('arc-built-move')
+  await expect(go).toHaveText(`Move to ${label}`)
+  const [at, back] = [(await go.boundingBox())!, (await page.getByTestId('arc-send-back').boundingBox())!]
+  expect(at.y, 'one row').toBe(back.y)
+  expect(at.x + at.width).toBeLessThanOrEqual(page.viewportSize()!.width - (info.project.name === 'phone' ? 16 : 0))
+  await pictures(page, 'long')
   await go.click()
   const dialog = page.getByRole('dialog')
   await expect(dialog).toBeVisible()
