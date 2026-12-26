@@ -9143,7 +9143,7 @@ export interface components {
             /** @description The summary's version, when the hand-off edited it */
             summary?: components["schemas"]["SummaryRef"];
             ticket: components["schemas"]["TicketRef"];
-            /** @description What was kept but is worth a look: unknown_mention, on body or under each summary field the summary edit changes (as summary.notes), names the @handles that name no member of the workspace, which stay text; item_has_tickets on settle[i].to, as item.settle's on items[i].to, names the tickets still made from a step the settle list drops or settles */
+            /** @description What was kept but is worth a look: unknown_mention, on body or under each summary field the summary edit changes (as summary.notes), names the @handles that name no member of the workspace, which stay text; result_picture_missing, as ticket.transition's, when its transition takes the ticket into review with no picture of the look that was chosen; item_has_tickets on settle[i].to, as item.settle's on items[i].to, names the tickets still made from a step the settle list drops or settles */
             warnings?: components["schemas"]["Violation"][] | null;
         };
         HostMark: {
@@ -13360,11 +13360,11 @@ export interface components {
              */
             at: number;
             /**
-             * @description person: a person's Approve; review: a READY review approved it as the system, under Approve by review
+             * @description person: a person's Approve; agent: an agent's, where the workflow opens the move to agents or, on a project, the agent holds the arcs permission; review: a READY review approved it as the system, under Approve by review
              * @example review
              * @enum {string}
              */
-            by: "person" | "review";
+            by: "person" | "agent" | "review";
             /**
              * @description For by review: the READY review it passed on
              * @example e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y
@@ -13870,7 +13870,7 @@ export interface components {
             ticket: components["schemas"]["TicketRef"];
             /** @description The waits it opened, closed or reopened */
             waits?: components["schemas"]["Effects"];
-            /** @description What was kept but is worth a look: unknown_mention, under each summary field the move's summary edit changes (as summary.goal) whose @handles name no member of the workspace, which stay text; on an arc's move into plan review (a state the arcs' approvers approve into an active one): plan_long, past 8 live steps; steps_alike, when 3 or more open steps' Done whens start with the same 4 or more words, quoting them; steps_without_tickets, naming the open steps no ticket is made from by place, five and a count, with how to make one (baton step ticket, or ticket.create with the arc as parent and fields.from_item the step); focus_full, on an arc's reopen when the focus names its most arcs (50): the arc is not placed, and the focus's history says so */
+            /** @description What was kept but is worth a look: unknown_mention, under each summary field the move's summary edit changes (as summary.goal) whose @handles name no member of the workspace, which stay text; result_picture_missing, to an agent whose move takes a ticket into review when a look was chosen on it (an answered decision whose options show pictures attached to the ticket) and every image it holds is one a decision cites: attach a picture of the result; on an arc's move into plan review (a state the arcs' approvers approve into an active one): plan_long, past 8 live steps; steps_alike, when 3 or more open steps' Done whens start with the same 4 or more words, quoting them; steps_without_tickets, naming the open steps no ticket is made from by place, five and a count, with how to make one (baton step ticket, or ticket.create with the arc as parent and fields.from_item the step); focus_full, on an arc's reopen when the focus names its most arcs (50): the arc is not placed, and the focus's history says so */
             warnings?: components["schemas"]["Violation"][] | null;
         };
         TicketUpdateBody: {

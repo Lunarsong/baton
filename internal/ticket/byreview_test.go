@@ -381,6 +381,35 @@ func TestApproveByReviewEdgeGuards(t *testing.T) {
 	})
 }
 
+// TestApprovalNamesItsMaker (BAT-292): ticket.get says whether a person or
+// an agent made the approve move: where the workflow opens Approve to
+// agents, an agent's approval never reads as a person's.
+func TestApprovalNamesItsMaker(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newABR(t, engine, nil)
+		w.setConfig(apitest.PA, func(cfg map[string]any) {
+			for _, x := range cfg["workflow"].(map[string]any)["transitions"].([]any) {
+				if e := x.(map[string]any); e["to"] == "approved" {
+					delete(e["guards"].(map[string]any), "human_only")
+				}
+			}
+		})
+		for _, c := range []struct {
+			who  *apitest.Client
+			want string
+		}{{w.lead, "person"}, {w.impl, "agent"}} {
+			key := w.ticketAt("awaiting-approval", nil)
+			w.move(c.who, key, "approved", nil)
+			for _, reader := range []*apitest.Client{w.lead, w.impl} {
+				if a := w.get(reader, key, nil).Approval; a == nil || a.By != c.want || a.Review != "" || a.Reviewer != nil {
+					t.Errorf("approved by %s, read by %s: %+v; want by %s", c.who.Handle, reader.Handle, a, c.want)
+				}
+			}
+		}
+		w.Check(t)
+	})
+}
+
 // TestApproveByReviewApproval: ticket.get names the approval by review and
 // offers a person Send back, never an agent; the send back names the
 // review it undoes, and the ticket stands on no approval after it.

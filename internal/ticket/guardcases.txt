@@ -586,3 +586,8 @@ fail postgres review_addressed ./internal/ticket TestReviewWakes
 # ticket.get without the view gives the summary's status (BAT-52).
 fail sqlite ticket_summary_status ./internal/ticket TestTicketGetSummaryStatus
 fail postgres ticket_summary_status ./internal/ticket TestTicketGetSummaryStatus
+
+# An agent's move into review asks for a picture of the result when a look
+# was chosen on the ticket and nothing shows how it came out (R216).
+fail sqlite result_picture_warned ./internal/ticket TestResultPictureWarned
+fail postgres result_picture_warned ./internal/ticket TestResultPictureWarned

@@ -128,14 +128,16 @@ type TicketGetOut struct {
 // How a ticket was approved.
 const (
 	ApprovalByPerson = "person"
+	ApprovalByAgent  = "agent"
 	ApprovalByReview = "review"
 )
 
-// TicketApproval is a ticket's approval: by a person's Approve, or by a
-// READY review where Approve by review is on, and whether the reader may
-// send it back now.
+// TicketApproval is a ticket's approval: by a person's Approve, by an
+// agent's where the workflow lets agents make that move, or by a READY
+// review where Approve by review is on, and whether the reader may send it
+// back now.
 type TicketApproval struct {
-	By       string            `json:"by" enum:"person,review" doc:"person: a person's Approve; review: a READY review approved it as the system, under Approve by review" example:"review"`
+	By       string            `json:"by" enum:"person,agent,review" doc:"person: a person's Approve; agent: an agent's, where the workflow opens the move to agents or, on a project, the agent holds the arcs permission; review: a READY review approved it as the system, under Approve by review" example:"review"`
 	Review   string            `json:"review,omitempty" doc:"For by review: the READY review it passed on" example:"e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"`
 	Reviewer *ApprovalReviewer `json:"reviewer,omitempty" doc:"For by review: the review's author"`
 	At       int64             `json:"at" doc:"When it was approved, in UTC milliseconds"`
@@ -417,7 +419,7 @@ type TicketTransitionOut struct {
 	// Warnings never refuse: the move and its summary edit are kept, as
 	// summary.update keeps an edit (R390). They are sent outside the
 	// acknowledgement's budget, which pending_guards is fitted to.
-	Warnings []problem.Violation `json:"warnings,omitempty" doc:"What was kept but is worth a look: unknown_mention, under each summary field the move's summary edit changes (as summary.goal) whose @handles name no member of the workspace, which stay text; on an arc's move into plan review (a state the arcs' approvers approve into an active one): plan_long, past 8 live steps; steps_alike, when 3 or more open steps' Done whens start with the same 4 or more words, quoting them; steps_without_tickets, naming the open steps no ticket is made from by place, five and a count, with how to make one (baton step ticket, or ticket.create with the arc as parent and fields.from_item the step); focus_full, on an arc's reopen when the focus names its most arcs (50): the arc is not placed, and the focus's history says so"`
+	Warnings []problem.Violation `json:"warnings,omitempty" doc:"What was kept but is worth a look: unknown_mention, under each summary field the move's summary edit changes (as summary.goal) whose @handles name no member of the workspace, which stay text; result_picture_missing, to an agent whose move takes a ticket into review when a look was chosen on it (an answered decision whose options show pictures attached to the ticket) and every image it holds is one a decision cites: attach a picture of the result; on an arc's move into plan review (a state the arcs' approvers approve into an active one): plan_long, past 8 live steps; steps_alike, when 3 or more open steps' Done whens start with the same 4 or more words, quoting them; steps_without_tickets, naming the open steps no ticket is made from by place, five and a count, with how to make one (baton step ticket, or ticket.create with the arc as parent and fields.from_item the step); focus_full, on an arc's reopen when the focus names its most arcs (50): the arc is not placed, and the focus's history says so"`
 	EventSeq int64               `json:"event_seq"`
 	// RelatedOpen lists, on a move into review, done or closed, the open
 	// tickets the work may also resolve (find-step plan, section 6).
