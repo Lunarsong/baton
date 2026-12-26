@@ -138,7 +138,8 @@ test('Group by project: a slim header a project, In no project last, remembered;
 
   const [first, all, none] = [groups.nth(0), groups.nth(1), groups.nth(2)]
   await expect(first).toContainText('3 finished')
-  await expect(first.getByRole('link', { name: LONG })).toHaveAttribute('href', `/t/${cards}`)
+  // The answer cuts a project's title to 90 bytes.
+  await expect(first.getByRole('link', { name: LONG.slice(0, 60) })).toHaveAttribute('href', `/t/${cards}`)
   await expect(first.getByTestId('progress-technical')).toContainText('1 technical ticket')
   await expect(all).toContainText('12 technical tickets')
   await expect(none.getByRole('heading', { level: 3 })).toHaveText('In no project')
