@@ -204,8 +204,12 @@ func For(ctx context.Context, q store.Queryer, s identity.SessionRef, budget int
 		Scan(&started, &connection, &ended); err != nil {
 		return nil, err
 	}
-	rows, err := q.QueryContext(ctx, `SELECT DISTINCT c.workspace_id, w.key FROM claim c JOIN workspace w ON w.id = c.workspace_id
-		WHERE (c.session_id = ? OR (c.actor_id = ? AND c.end_reason = 'parked')) AND `+core.LiveWorkspace("w")+` ORDER BY c.workspace_id`, s.SessionID, s.ActorID)
+	// Every reply to an agent asks this: by claim_session_state and
+	// claim_parked, never the claims of a whole workspace.
+	rows, err := q.QueryContext(ctx, `SELECT w.id, w.key FROM workspace w
+		WHERE (EXISTS (SELECT 1 FROM claim c WHERE c.workspace_id = w.id AND c.session_id = ?)
+			OR EXISTS (SELECT 1 FROM claim c WHERE c.workspace_id = w.id AND c.actor_id = ? AND c.end_reason = 'parked'))
+		AND `+core.LiveWorkspace("w")+` ORDER BY w.id`, s.SessionID, s.ActorID)
 	if err != nil {
 		return nil, err
 	}

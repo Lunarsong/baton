@@ -479,7 +479,8 @@ func askedIn(ctx context.Context, q store.Queryer, spaces []int64, actor string,
 
 // unreplied leaves out of list the answered questions whose asker wrote on
 // their ticket after the answer (R241's Reply). It reads each ticket once,
-// for when its asker last wrote there.
+// for when its asker last wrote there, by entry_ticket_author, never the
+// ticket's every entry.
 func unreplied(ctx context.Context, q store.Queryer, list []askedQuestion) ([]askedQuestion, error) {
 	var tickets []string
 	asker, wrote := "", map[string]int64{}
@@ -489,9 +490,9 @@ func unreplied(ctx context.Context, q store.Queryer, list []askedQuestion) ([]as
 			tickets = append(tickets, x.ticketID)
 		}
 	}
-	err := store.EachIn(ctx, q, `SELECT e.ticket_id, MAX(e.created_at) FROM ticket t CROSS JOIN entry e
-		WHERE e.workspace_id = t.workspace_id AND e.ticket_id = t.id AND e.author_id = ? AND e.state <> ? AND t.id IN (?...)
-		GROUP BY e.ticket_id`, []any{asker, api.EntryWithdrawn}, tickets, func(rows *sql.Rows) error {
+	err := store.EachIn(ctx, q, `SELECT t.id, COALESCE((SELECT e.created_at FROM entry e
+		WHERE e.workspace_id = t.workspace_id AND e.ticket_id = t.id AND e.author_id = ? AND e.state <> ?
+		ORDER BY e.created_at DESC LIMIT 1), 0) FROM ticket t WHERE t.id IN (?...)`, []any{asker, api.EntryWithdrawn}, tickets, func(rows *sql.Rows) error {
 		var id string
 		var at int64
 		if err := rows.Scan(&id, &at); err != nil {
