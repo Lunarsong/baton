@@ -86,3 +86,26 @@ func TestSlowLineCallerLeft(t *testing.T) {
 		t.Errorf("a slow request whose caller left wrote %q, want status=499", buf.String())
 	}
 }
+
+// A slow needs.get says which of its reads it was, the whole Dashboard's, the
+// counts' or one section's, and nothing a caller wrote; no other operation's
+// line has the three.
+func TestSlowLineNeedsAsk(t *testing.T) {
+	defer SetSlowAfter(time.Millisecond)()
+	for _, c := range []struct{ op, query, want string }{
+		{"needs.get", "", ` pool_ms=0 fields="" section="" limit=0`},
+		{"needs.get", "fields=counts", ` pool_ms=0 fields=counts section="" limit=0`},
+		{"needs.get", "section=check&limit=50&workspace=PA", ` pool_ms=0 fields="" section=check limit=50`},
+		{"needs.get", "fields=words&section=of,theirs&limit=mine", ` pool_ms=0 fields="" section="" limit=0`},
+		{"stub.other", "fields=counts&section=check&limit=50", " pool_ms=0"},
+	} {
+		var buf bytes.Buffer
+		slowLog(slog.New(slog.NewTextHandler(&buf, nil)), http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+			note(r.Context(), &registry.Spec{Name: c.op}, "PA")
+			time.Sleep(5 * time.Millisecond)
+		})).ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/v1/stub?"+c.query, nil))
+		if got := strings.TrimSpace(buf.String()); !strings.Contains(got, "op="+c.op+" ") || !strings.HasSuffix(got, c.want) {
+			t.Errorf("%s?%s wrote %q, want it to end with %q", c.op, c.query, got, c.want)
+		}
+	}
+}

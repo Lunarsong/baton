@@ -4,7 +4,9 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -12,6 +14,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"baton/internal/api"
 	"baton/internal/core"
 	"baton/internal/registry"
 )
@@ -138,7 +141,8 @@ const statusCallerLeft = 499
 // key, the caller's kind (person, agent, cli or anonymous; core.RequestNote)
 // and the milliseconds its reads waited for a reader connection, a long
 // read's wait for its turn included (pool_ms), and no id, path or text. A
-// request whose caller left before its answer has status 499.
+// needs.get's line says what it asked for too (needsAsk). A request whose
+// caller left before its answer has status 499.
 // Reads that wait by design are left out: a request whose wait is above 0,
 // and an event stream.
 func slowLog(log *slog.Logger, next http.Handler) http.Handler {
@@ -162,9 +166,29 @@ func slowLog(log *slog.Logger, next http.Handler) http.Handler {
 				status = statusCallerLeft
 			}
 		}
-		log.Info("slow request", "op", n.op, "status", status, "ms", d.Milliseconds(), "workspace", n.ws,
-			"caller", n.req.Caller(), "pool_ms", n.req.PoolWait().Milliseconds())
+		line := []any{"op", n.op, "status", status, "ms", d.Milliseconds(), "workspace", n.ws,
+			"caller", n.req.Caller(), "pool_ms", n.req.PoolWait().Milliseconds()}
+		if n.op == "needs.get" {
+			line = append(line, needsAsk(r.URL.Query())...)
+		}
+		log.Info("slow request", line...)
 	})
+}
+
+// needsAsk is what a needs.get asked for, for its slow line: its fields, its
+// section and its limit, "" or 0 for one it left out. A line with neither
+// fields nor section is the whole Dashboard's read. A value the operation
+// does not list is "", so the line holds no text a caller sent.
+func needsAsk(q url.Values) []any {
+	listed := func(field, v string) string {
+		f, _ := reflect.TypeFor[api.NeedsGetIn]().FieldByName(field)
+		if !slices.Contains(strings.Split(f.Tag.Get("enum"), ","), v) {
+			return ""
+		}
+		return v
+	}
+	limit, _ := strconv.Atoi(q.Get("limit"))
+	return []any{"fields", listed("Fields", q.Get("fields")), "section", listed("Section", q.Get("section")), "limit", limit}
 }
 
 // waits reports whether a request is held by design: its operation

@@ -812,12 +812,53 @@ func (r keptReads) QueryContext(ctx context.Context, q string, args ...any) (*sq
 	return r.Queryer.QueryContext(ctx, q, args...)
 }
 
+// manyMore gives PA, inside tx on PostgreSQL, 4,000 more tickets like its
+// newest, one in twenty finished on an earlier day, with ten moves each, and
+// gathers the statistics a server's own autovacuum would: a workspace of a
+// real size to plan by. As in a real one, a ticket's updated_seq is its last
+// move's seq: were they all below the moves', a merge join by seq would look
+// cheap or not by the rows ANALYZE happens to sample.
+func manyMore(t *testing.T, w *world, tx *store.Tx) {
+	t.Helper()
+	ctx := context.Background()
+	exec := func(stmt string, args ...any) {
+		t.Helper()
+		if _, err := tx.ExecContext(ctx, stmt, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var names string
+	if err := tx.QueryRowContext(ctx, `SELECT string_agg(column_name, ',') FROM information_schema.columns
+		WHERE table_schema = current_schema() AND table_name = 'ticket' AND is_generated = 'NEVER'`).Scan(&names); err != nil {
+		t.Fatal(err)
+	}
+	more := map[string]string{"id": "'more-' || g", "number": "t.number + 1000 * g", "parent_id": "NULL",
+		"state": "CASE WHEN g % 20 = 0 THEN 'done' ELSE 'backlog' END", "state_entered_at": "t.state_entered_at - 864000000", "updated_seq": "1036000 + g"}
+	from := strings.Split(names, ",")
+	for i, name := range from {
+		if from[i] = more[name]; from[i] == "" {
+			from[i] = "t." + name
+		}
+	}
+	exec("INSERT INTO ticket ("+names+") SELECT "+strings.Join(from, ", ")+" FROM (SELECT * FROM ticket WHERE workspace_id = ? ORDER BY number DESC LIMIT 1) t, generate_series(1, 4000) g",
+		w.WS(apitest.PA))
+	exec(`INSERT INTO event (workspace_id, seq, at, actor_id, actor_kind, actor, type, object_type, object_id, version_after, payload, payload_hash, prev_hash, hash)
+		SELECT CAST(? AS BIGINT), 1000000 + g, 0, CAST(? AS TEXT), 'human', '{}', 'ticket.transitioned', 'ticket', 'more-' || ((g - 1) % 4000 + 1), 1, '{}', '', '', '' FROM generate_series(1, 40000) g`,
+		w.WS(apitest.PA), w.ActorID(apitest.LeadHandle))
+	// Of every table, it would hold the cluster's shared catalogs until the rollback, which other test processes analyze too.
+	exec("ANALYZE ticket, event")
+}
+
+// everyRow is a plan step, SQLite's or PostgreSQL's, that reads every ticket
+// or event of a workspace.
+var everyRow = regexp.MustCompile(`INDEX \w+ \(workspace_id=\?\)|Seq Scan on (ticket|event)\b`)
+
 // TestProgressReadsItsOwn: each statement of a day finds its tickets, moves,
 // pictures and steps by their indexes, and a picture's own references, never
 // every reference of the workspace. SQLite plans as a server runs it, with
 // no statistics. PostgreSQL plans by its own, so there the workspace first
-// gets 4,000 more tickets, one in twenty finished on an earlier day, with ten
-// moves each; the two reads that grow with them are the ones held.
+// gets many more tickets and moves (manyMore); the reads that grow with them
+// are the ones held.
 func TestProgressReadsItsOwn(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := newProgress(t, engine)
@@ -825,7 +866,7 @@ func TestProgressReadsItsOwn(t *testing.T) {
 		at := w.day(0)
 		var kept [][]any
 		c := &core.ReadCmd{WS: w.WS(apitest.PA), WSKey: apitest.PA, Now: w.Clock.NowMs()}
-		if _, err := ticket.ProgressThrough(context.Background(), c, &api.ProgressGetIn{From: at[1], Until: at[3]}, keptReads{w.Store().R, &kept}); err != nil {
+		if _, err := ticket.ProgressThrough(context.Background(), c, &api.ProgressGetIn{From: at[1], Until: at[3]}, keptAll{keptReads{w.Store().R, &kept}}); err != nil {
 			t.Fatal(err)
 		}
 		tx, err := w.Store().W.BeginTx(context.Background(), nil)
@@ -836,30 +877,7 @@ func TestProgressReadsItsOwn(t *testing.T) {
 		explain := "EXPLAIN QUERY PLAN "
 		if engine == store.Postgres {
 			explain = "EXPLAIN "
-			exec := func(stmt string, args ...any) {
-				t.Helper()
-				if _, err := tx.ExecContext(context.Background(), stmt, args...); err != nil {
-					t.Fatal(err)
-				}
-			}
-			var names string
-			if err := tx.QueryRowContext(context.Background(), `SELECT string_agg(column_name, ',') FROM information_schema.columns
-				WHERE table_schema = current_schema() AND table_name = 'ticket' AND is_generated = 'NEVER'`).Scan(&names); err != nil {
-				t.Fatal(err)
-			}
-			more := map[string]string{"id": "'more-' || g", "number": "t.number + 1000 * g", "parent_id": "NULL",
-				"state": "CASE WHEN g % 20 = 0 THEN 'done' ELSE 'backlog' END", "state_entered_at": "t.state_entered_at - 864000000"}
-			from := strings.Split(names, ",")
-			for i, name := range from {
-				if from[i] = more[name]; from[i] == "" {
-					from[i] = "t." + name
-				}
-			}
-			exec("INSERT INTO ticket (" + names + ") SELECT " + strings.Join(from, ", ") + " FROM (SELECT * FROM ticket ORDER BY number LIMIT 1) t, generate_series(1, 4000) g")
-			exec(`INSERT INTO event (workspace_id, seq, at, actor_id, actor_kind, actor, type, object_type, object_id, version_after, payload, payload_hash, prev_hash, hash)
-				SELECT CAST(? AS BIGINT), 1000000 + g, 0, CAST(? AS TEXT), 'human', '{}', 'ticket.transitioned', 'ticket', 'more-' || (g % 4000 + 1), 1, '{}', '', '', '' FROM generate_series(1, 40000) g`,
-				c.WS, w.ActorID(apitest.LeadHandle))
-			exec("ANALYZE")
+			manyMore(t, w.world, tx)
 		}
 		var plan strings.Builder
 		for _, k := range kept {
@@ -880,6 +898,9 @@ func TestProgressReadsItsOwn(t *testing.T) {
 				plan.WriteString(detail + "\n")
 			}
 			rows.Close()
+		}
+		if step := everyRow.FindString(plan.String()); step != "" {
+			t.Errorf("a day reads every ticket or event of its workspace (%s):\n%s", step, plan.String())
 		}
 		if engine == store.Postgres {
 			for index, by := range map[string]string{"ticket_state": "state", "event_object": "object_id"} {
