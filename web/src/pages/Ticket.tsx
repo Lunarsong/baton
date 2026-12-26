@@ -373,7 +373,7 @@ function Ticket({ ticketKey: key }: { ticketKey: string }) {
     // round 2, B1).
     approval: (sub) => (!canWrite ? undefined : cfg ? approvalMoves(cfg, sub.from, targets, { human: asker.human, access, roles: mship?.roles ?? [] }) : UNREAD),
     configRead: config,
-    stateName: arcWf && ((st) => stateLabel({ workflow: arcWf }, st)),
+    movesBy: arcWf && { workflow: arcWf },
     onMoved: () => {
       pressed.current = false
       void reload()
