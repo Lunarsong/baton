@@ -71,6 +71,7 @@ func bind(r *registry.Registry, _ deps.Deps) {
 	core.BindWrite(r, "handoff.write", handoffHandler())
 	core.BindRead(r, "ticket.get", getTicket)
 	core.BindRead(r, "ticket.pictures", getPictures)
+	core.BindRead(r, "progress.get", getProgress)
 	core.BindRead(r, "snapshot.get", getSnapshot)
 	core.BindRead(r, "ticket.list", listTickets)
 	core.BindRead(r, "board.get", getBoard)

@@ -450,20 +450,30 @@ func lastApproval(ctx context.Context, q store.Queryer, ws int64, ticketID strin
 		if json.Unmarshal([]byte(payload), &p) != nil {
 			continue
 		}
-		fs, _ := wc.StateByName(p.From)
-		ts, _ := wc.StateByName(p.To)
-		if fs.OpensApproval() {
-			if e, ok := workflow.ApproveEdge(wc.Workflow, fs.Name); ok && e.To == p.To {
-				rec.from, rec.to, rec.via, rec.review, rec.reviewer = p.From, p.To, p.Via, p.Review, p.Reviewer
-				return &rec, nil
-			}
-			return nil, nil
+		approves, ends := judgeApproval(wc, p.From, p.To)
+		if approves {
+			rec.from, rec.to, rec.via, rec.review, rec.reviewer = p.From, p.To, p.Via, p.Review, p.Reviewer
+			return &rec, nil
 		}
-		if !finished(ts) && (finished(fs) || approveTarget(wc, fs.Name)) {
+		if ends {
 			return nil, nil
 		}
 	}
 	return nil, rows.Err()
+}
+
+// judgeApproval judges one of a ticket's moves, read newest first, for the
+// approval it stands on: approves says the move is it, ends that the move
+// undid what came before, so there is none. Neither: read on.
+func judgeApproval(wc *workflow.Config, from, to string) (approves, ends bool) {
+	fs, _ := wc.StateByName(from)
+	ts, _ := wc.StateByName(to)
+	if fs.OpensApproval() {
+		e, ok := workflow.ApproveEdge(wc.Workflow, fs.Name)
+		approves = ok && e.To == to
+		return approves, !approves
+	}
+	return false, !finished(ts) && (finished(fs) || approveTarget(wc, fs.Name))
 }
 
 func finished(s workflow.State) bool {

@@ -447,6 +447,11 @@ func queryPrint(wsKey string, in *api.TicketListIn) string {
 	if in.Arc != "" {
 		m["arc"] = in.Arc
 	}
+	return printOf(m)
+}
+
+// printOf is a query's parameters as a cursor carries them.
+func printOf(m map[string]any) string {
 	h := sha256.Sum256(canon.MustMarshal(m))
 	return hex.EncodeToString(h[:6])
 }

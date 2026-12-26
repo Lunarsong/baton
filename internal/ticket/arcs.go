@@ -290,10 +290,16 @@ func ReadArcTree(ctx context.Context, q store.Queryer, ws int64, arcType string)
 // readArcTree is ReadArcTree, with also, a further OR on which tickets the
 // tree takes beside its own.
 func readArcTree(ctx context.Context, q store.Queryer, ws int64, arcType, also string) (*ArcTree, error) {
-	t := &ArcTree{arcType: arcType, byID: map[string]arcNode{}, byKey: map[string]string{}}
-	if err := q.QueryRowContext(ctx, "SELECT key FROM workspace WHERE id = ?", ws).Scan(&t.wsKey); err != nil {
+	var wsKey string
+	if err := q.QueryRowContext(ctx, "SELECT key FROM workspace WHERE id = ?", ws).Scan(&wsKey); err != nil {
 		return nil, err
 	}
+	return arcTreeOf(ctx, q, ws, wsKey, arcType, also)
+}
+
+// arcTreeOf is readArcTree of a workspace whose key the caller has read.
+func arcTreeOf(ctx context.Context, q store.Queryer, ws int64, wsKey, arcType, also string) (*ArcTree, error) {
+	t := &ArcTree{wsKey: wsKey, arcType: arcType, byID: map[string]arcNode{}, byKey: map[string]string{}}
 	return t, t.read(ctx, q, `SELECT id, number, type, state, parent_id FROM ticket WHERE workspace_id = ? AND (type = ?
 		OR id IN (SELECT parent_id FROM ticket WHERE workspace_id = ? AND parent_id IS NOT NULL)`+also+`)`, ws, arcType, ws)
 }

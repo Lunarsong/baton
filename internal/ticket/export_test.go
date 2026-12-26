@@ -118,3 +118,12 @@ func ArcsAbove(ctx context.Context, q store.Queryer, ws int64, wsKey string, par
 
 // ResultPictureSQL is the reminder's one statement, for its plan (R216).
 const ResultPictureSQL = resultPictureSQL
+
+// ProgressThrough is progress.get with its read made through q, which may
+// count the statements.
+func ProgressThrough(ctx context.Context, c *core.ReadCmd, in *api.ProgressGetIn, q store.Queryer) (*api.ProgressGetOut, error) {
+	return progressThrough(ctx, c, in, func(ctx context.Context, fn func(context.Context, store.Queryer) error) error { return fn(ctx, q) })
+}
+
+// FirstSentence is firstSentence.
+func FirstSentence(text string) string { return firstSentence(text) }
