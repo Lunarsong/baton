@@ -134,7 +134,7 @@ func wantKeys(t *testing.T, what string, out api.ProgressGetOut, want ...string)
 // TestProgressRows (BAT-66; guard progress_by_person): a finished ticket
 // has a row when a person approved it, by the kind of whoever made the
 // approve move it stands on or, with none, the move that finished it; one
-// that agents approved is technical, unless a picture shows its result.
+// agents approved or closed is technical, unless a picture shows its result.
 // Dropped and merged tickets, documents and open tickets are not counted.
 // Every reader gets the same day.
 func TestProgressRows(t *testing.T) {
@@ -256,6 +256,109 @@ func TestProgressApproveByAnotherName(t *testing.T) {
 			if a := w.get(w.lead, key, nil).Approval; a == nil || a.By != by {
 				t.Errorf("%s: approval %+v, want one by %s", key, a, by)
 			}
+		}
+	})
+}
+
+// TestProgressSaysWhatHappened: a row says who approved its ticket or, where
+// nobody did, who closed it, and nothing of one no move finished. The
+// workflow has a state that waits for a person's answer, an open state after
+// approved, and moves to done that ask for a review and that ask for none.
+func TestProgressSaysWhatHappened(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newProgress(t, engine)
+		w.setConfig(apitest.PA, func(cfg map[string]any) {
+			withInstalling(cfg)
+			edge(t, cfg, "in-review", "done")["guards"] = map[string]any{"review_by_other": true}
+			flow := cfg["workflow"].(map[string]any)
+			flow["states"] = slices.Insert(flow["states"].([]any), 2, any(map[string]any{"name": "needs-answer", "label": "Needs an answer", "category": "review", "awaits_human": true}))
+			flow["transitions"] = append(flow["transitions"].([]any),
+				map[string]any{"from": []any{"ready"}, "to": "needs-answer"},
+				map[string]any{"from": []any{"needs-answer"}, "to": "in-progress", "label": "answer", "guards": map[string]any{"human_only": true}},
+				map[string]any{"from": []any{"in-progress"}, "to": "done"})
+		})
+		rev := w.Agent("rev-2", "box-r", "implementer")
+		file := func(state string) string {
+			key := w.create(w.lead, apitest.PA, body{"title": "A ticket"})
+			w.walk(w.impl, key, state)
+			return key
+		}
+		ready := func(key string) {
+			rev.Call("review.submit", apitest.P{"key": key}, body{"verdict": "READY", "body": "Checked the change against its goal."}).WantSuccess(t)
+		}
+		answered := func() string {
+			key := file("ready")
+			w.move(w.impl, key, "needs-answer", nil)
+			w.move(w.lead, key, "in-progress", nil)
+			w.move(w.impl, key, "done", enter("done"))
+			return key
+		}
+		type said struct {
+			passed   string
+			approved bool
+		}
+		want := map[string]said{w.row("No move finished it", ""): {}}
+
+		key := file("in-progress")
+		ready(key)
+		w.move(w.impl, key, "done", enter("done"))
+		want[key] = said{"agents", false} // the review is on the ticket, but no move passed on it
+		key = file("in-review")
+		ready(key)
+		w.move(w.impl, key, "done", enter("done"))
+		want[key] = said{"agents", true}
+		key = file("in-progress")
+		w.move(w.lead, key, "done", enter("done"))
+		want[key] = said{"person", false}
+
+		onward := file("approved") // walk approves as lead
+		w.move(w.impl, onward, "installing", nil)
+		if a := w.get(w.lead, onward, nil).Approval; a == nil || a.By != "person" {
+			t.Errorf("installing: approval %+v, want lead's", a)
+		}
+		w.move(w.impl, onward, "done", enter("done"))
+		want[onward] = said{"person", true}
+		key = file("awaiting-approval")
+		w.move(w.impl, key, "approved", nil)
+		w.move(w.impl, key, "done", enter("done"))
+		want[key] = said{"agents", true}
+		back := file("approved")
+		w.move(w.impl, back, "installing", nil)
+		w.move(w.impl, back, "in-review", nil)
+		ready(back)
+		w.move(w.impl, back, "in-progress", nil)
+		w.move(w.impl, back, "done", enter("done"))
+		want[back] = said{"agents", false}
+
+		want[answered()] = said{"agents", false}
+		w.setConfig(apitest.PA, func(cfg map[string]any) {
+			edge(t, cfg, "needs-answer", "in-progress")["label"] = "approve"
+			edge(t, cfg, "awaiting-approval", "approved")["label"] = "Accept"
+		})
+		plan := answered()
+		want[plan] = said{"agents", false}
+		if a := w.get(w.lead, plan, nil).Approval; a == nil || a.By != "person" {
+			t.Errorf("a ticket whose plan lead approved: approval %+v, want lead's", a)
+		}
+		renamed := file("approved")
+		w.move(w.impl, renamed, "installing", nil)
+		w.move(w.impl, renamed, "done", enter("done"))
+		want[renamed] = said{"person", true}
+
+		for part, person := range map[string]bool{"rows": true, "technical": false} {
+			for _, r := range w.progress(w.lead, 0, "part", part, "limit", "50").Rows {
+				by := ""
+				if person {
+					by = apitest.LeadHandle
+				}
+				if got := (said{r.Passed, r.Approved}); got != want[r.Key] || (r.Passed == "person") != person || r.By != by {
+					t.Errorf("%s, in %s: %+v by %q, want %+v by %q", r.Key, part, got, r.By, want[r.Key], by)
+				}
+				delete(want, r.Key)
+			}
+		}
+		if len(want) > 0 {
+			t.Errorf("not in the day: %v", want)
 		}
 	})
 }

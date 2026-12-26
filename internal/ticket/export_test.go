@@ -127,3 +127,17 @@ func ProgressThrough(ctx context.Context, c *core.ReadCmd, in *api.ProgressGetIn
 
 // FirstSentence is firstSentence.
 func FirstSentence(text string) string { return firstSentence(text) }
+
+// StandsOn is the state a ticket that went through states, oldest first,
+// was approved out of, by the approval it stands on; "" on none.
+func StandsOn(wc *workflow.Config, states ...string) string {
+	j := approvalJudge{wc: wc}
+	for i := len(states) - 1; i > 0; i-- {
+		if approves, ends := j.read(states[i-1], states[i]); approves {
+			return states[i-1]
+		} else if ends {
+			return ""
+		}
+	}
+	return ""
+}

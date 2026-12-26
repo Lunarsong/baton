@@ -22,9 +22,9 @@ import (
 
 // What was built (BAT-66): progress.get reads what a workspace finished in
 // one of the reader's days. A finished ticket has a row when a person
-// approved it or a picture shows its result; any other is technical, and
-// counted. The rule reads what happened, never the ticket's template or the
-// workspace's settings.
+// approved or closed it or a picture shows its result; any other is
+// technical, and counted. The rule reads what happened, never the ticket's
+// template or the workspace's settings.
 const (
 	// progressDayMax is the longest day: 25 hours where clocks go back, and
 	// one to spare.
@@ -49,11 +49,12 @@ type finishedTicket struct {
 	arc       string
 	arcNumber int64
 	isArc     bool
-	// byPerson says a person approved it, by the handle person.
-	byPerson bool
-	person   string
-	pictures []api.AttachmentInfo
-	more     int
+	// moved says a move finished it; byPerson that a person decided it, by
+	// the handle person: approved it, when approved, else closed it.
+	moved, approved, byPerson bool
+	person                    string
+	pictures                  []api.AttachmentInfo
+	more                      int
 }
 
 // shown says the ticket has a row.
@@ -263,12 +264,14 @@ func finishedIn(ctx context.Context, q store.Queryer, sp *space, tree *ArcTree, 
 	return list, readResultPictures(ctx, q, sp, byID, day, args)
 }
 
-// readApprovers says of each ticket of the day whether a person approved
-// it: the kind of whoever made the approve move it stands on
-// (judgeApproval) or, with none, the move that finished it. An approve move
-// is made by a person or an agent, and its name says neither.
+// readApprovers says of each ticket of the day who decided it: whoever made
+// the approve move it stands on (approvalJudge), when that is one of the
+// result, or with none whoever finished it, whose move approves where it
+// names the review it passed on. A ticket no move finished has nobody. An
+// approve move is made by a person or an agent, and its name says neither.
 func readApprovers(ctx context.Context, q store.Queryer, sp *space, byID map[string]*finishedTicket, day string, args []any) error {
 	judged := map[string]bool{}
+	judges := map[string]*approvalJudge{}
 	return eachRow(ctx, q, `SELECT e.object_id, e.seq, e.actor_kind, e.actor, e.payload FROM event e WHERE e.workspace_id = ? AND e.type || '' = ?
 		AND e.object_id IN (SELECT t.id FROM ticket t WHERE `+day+`) ORDER BY e.object_id, e.seq DESC`,
 		append([]any{sp.ID, EventTransitioned}, args...), func(rows *sql.Rows) error {
@@ -281,13 +284,20 @@ func readApprovers(ctx context.Context, q store.Queryer, sp *space, byID map[str
 			if f == nil || judged[id] {
 				return nil
 			}
-			var p struct{ From, To string }
+			var p struct{ From, To, Review string }
 			if json.Unmarshal([]byte(payload), &p) != nil {
 				return nil
 			}
-			approves, ends := judgeApproval(sp.forType(f.typ), p.From, p.To)
+			j := judges[id]
+			if j == nil {
+				j = &approvalJudge{wc: sp.forType(f.typ)}
+				judges[id] = j
+			}
+			approves, ends := j.read(p.From, p.To)
 			judged[id] = approves || ends
+			approves = approves && ofTheResult(j.wc, p.To)
 			if approves || seq == f.seq {
+				f.moved, f.approved = true, approves || p.Review != ""
 				f.byPerson = kind == core.KindHuman || approves && guardProgressPerson.Off()
 				f.person = eventActor(actor, true).Handle
 			}
@@ -420,9 +430,11 @@ func progressPage(ctx context.Context, q store.Queryer, sp *space, in *api.Progr
 	rows := make([]api.ProgressRow, 0, len(page))
 	for _, f := range page {
 		row := api.ProgressRow{Key: sp.Key + "-" + strconv.FormatInt(f.number, 10), Title: f.title, Type: f.typ, ArcFinished: f.isArc, At: f.at,
-			Passed: api.PassedByAgents, Pictures: f.pictures, PicturesMore: f.more}
+			Approved: f.approved, Pictures: f.pictures, PicturesMore: f.more}
 		if f.byPerson {
 			row.Passed, row.By = api.PassedByPerson, f.person
+		} else if f.moved {
+			row.Passed = api.PassedByAgents
 		}
 		if f.arc != "" {
 			row.Arc = &api.ProgressArc{Key: f.arc, Title: titles[f.arcNumber]}

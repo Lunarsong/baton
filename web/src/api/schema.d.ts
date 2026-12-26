@@ -11185,7 +11185,7 @@ export interface components {
             rows_more: number;
             /**
              * Format: int64
-             * @description Those of them with no row: agents approved them and no picture shows their result
+             * @description Those of them with no row: no person approved or closed them and no picture shows their result
              */
             technical: number;
             /**
@@ -11231,6 +11231,8 @@ export interface components {
             title?: string;
         };
         ProgressRow: {
+            /** @description It was approved: it stands on an approve move, or the move that finished it names the review it passed on. Absent: it was closed with no approval */
+            approved?: boolean;
             /** @description Its project: the nearest arc above it, or itself when it is an arc; absent in no project */
             arc?: components["schemas"]["ProgressArc"];
             /** @description It is an arc, accepted: the project is finished */
@@ -11253,10 +11255,10 @@ export interface components {
              */
             line?: string;
             /**
-             * @description Who approved it: the kind of whoever made the approve move it stands on or, with none, the move that finished it
+             * @description Who decided it: the kind of whoever made the approve move it stands on or, with none, the move that finished it; absent when no move did. An approval stands until a reject, a reopen or a move back over the approving step; one that leads into work, as a plan's, is none of the result
              * @enum {string}
              */
-            passed: "person" | "agents";
+            passed?: "person" | "agents";
             /** @description Its newest pictures of the result, at most 3, each with its id, ticket, state, file name and hash. A picture that a decision or its answer cites, an arc's fields.pictures or a step's detail shows is what might be built, never the result */
             pictures?: components["schemas"]["AttachmentInfo"][] | null;
             /**
@@ -35138,7 +35140,7 @@ export interface operations {
                 until: string;
                 /** @description Only this project: the arc itself and the tickets whose nearest arc it is; none: the tickets in no project. Every count and earlier_at are then of it alone */
                 arc?: string;
-                /** @description rows: the tickets a person approved or a picture shows, and the accepted arcs; technical: the others, by title alone, project by project */
+                /** @description rows: the tickets a person approved or closed or a picture shows, and the accepted arcs; technical: the others, by title alone, project by project */
                 part?: "rows" | "technical";
                 /** @description pictures: the rows with pictures first, and projects by their technical tickets, most first; project: rows and projects project by project, those with a row first, then those that finished most. Newest first within either, and no project last */
                 order?: "pictures" | "project";

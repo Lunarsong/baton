@@ -424,11 +424,8 @@ type approvalRec struct {
 	reviewer              *Reviewer
 }
 
-// lastApproval is the ticket's last approve move, out of an approving
-// state along the move that approves (approvingMove), or nil when there is
-// none or a later move undid it: a reject out of the approving state, a
-// move out of where the approving move leads to a state neither done nor
-// closed (a send back), or a reopen out of done or closed.
+// lastApproval is the approve move the ticket stands on (approvalJudge), or
+// nil when there is none.
 func lastApproval(ctx context.Context, q store.Queryer, ws int64, ticketID string, wc *workflow.Config) (*approvalRec, error) {
 	rows, err := q.QueryContext(ctx, `SELECT seq, at, actor_kind, payload FROM event WHERE workspace_id = ? AND object_id = ? AND type || '' = ?
 		ORDER BY seq DESC`, ws, ticketID, EventTransitioned)
@@ -436,6 +433,7 @@ func lastApproval(ctx context.Context, q store.Queryer, ws int64, ticketID strin
 		return nil, err
 	}
 	defer rows.Close()
+	j := approvalJudge{wc: wc}
 	for rows.Next() {
 		var rec approvalRec
 		var kind, payload string
@@ -450,7 +448,7 @@ func lastApproval(ctx context.Context, q store.Queryer, ws int64, ticketID strin
 		if json.Unmarshal([]byte(payload), &p) != nil {
 			continue
 		}
-		approves, ends := judgeApproval(wc, p.From, p.To)
+		approves, ends := j.read(p.From, p.To)
 		if approves {
 			rec.from, rec.to, rec.via, rec.review, rec.reviewer = p.From, p.To, p.Via, p.Review, p.Reviewer
 			return &rec, nil
@@ -462,55 +460,104 @@ func lastApproval(ctx context.Context, q store.Queryer, ws int64, ticketID strin
 	return nil, rows.Err()
 }
 
-// judgeApproval judges one of a ticket's moves, read newest first, for the
-// approval it stands on: approves says the move is it, ends that the move
-// undid what came before, so there is none. Neither: read on.
-func judgeApproval(wc *workflow.Config, from, to string) (approves, ends bool) {
-	fs, _ := wc.StateByName(from)
-	ts, _ := wc.StateByName(to)
-	if fs.OpensApproval() {
-		e, ok := approvingMove(wc, fs.Name)
-		approves = ok && e.To == to
-		return approves, !approves
-	}
-	return false, !finished(ts) && (finished(fs) || approveTarget(wc, fs.Name))
+// approvalJudge reads a ticket's moves newest first for the approval it
+// stands on: the newest move that approves (approvingMove), unless a later
+// one undid it. What undoes it is a reject, out of a state that waits for
+// an approval elsewhere than its approving move leads; a reopen, out of done
+// or closed; and a move back over the approving step, to an open state at or
+// before it in the workflow's order. A move forward undoes nothing, but a
+// project asks anew: entering its Checking ends its plan's approval.
+type approvalJudge struct {
+	wc *workflow.Config
+	// back is the earliest open state a move read so far led to, by its
+	// place in the workflow's order counted from 1; 0 before there is one.
+	back int
 }
 
-// approvingMove is the move out of a state that waits for an approval which
-// approves: the one labelled approve or, where a workspace calls it
-// otherwise, the one the Approve button makes (ForwardApproval).
+// read judges the next older move: approves says the ticket stands on it,
+// ends that it stands on none. Neither: read on.
+func (j *approvalJudge) read(from, to string) (approves, ends bool) {
+	if e, ok := approvingMove(j.wc, from); ok {
+		approves = e.To == to && !j.wentBack(from)
+		return approves, !approves
+	}
+	fs, _ := j.wc.StateByName(from)
+	ts, known := j.wc.StateByName(to)
+	if finished(ts) {
+		return false, false
+	}
+	if finished(fs) || ts.Approvers == workflow.ApproversArcs {
+		return false, true
+	}
+	if at := statePlace(j.wc, to); known && (j.back == 0 || at < j.back) {
+		j.back = at
+	}
+	return false, false
+}
+
+// wentBack says a move read so far led back over the approving step step.
+func (j *approvalJudge) wentBack(step string) bool {
+	return j.back > 0 && j.back <= statePlace(j.wc, step)
+}
+
+// statePlace is where a state comes in the workflow's order, from 1; 0 for
+// one it does not have.
+func statePlace(wc *workflow.Config, name string) int {
+	return 1 + slices.IndexFunc(wc.Workflow.States, func(s workflow.State) bool { return s.Name == name })
+}
+
+// approvingMove is the move that approves out of a state that waits for an
+// approval: the one labelled approve or, where a workspace calls it
+// otherwise, the one the Approve button makes (ForwardApproval), when it
+// leads to review or done. A person's answer that sends a ticket back into
+// work approves nothing; a project's plan is approved into work.
 func approvingMove(wc *workflow.Config, state string) (workflow.Transition, bool) {
+	s, _ := wc.StateByName(state)
+	if !s.OpensApproval() {
+		return workflow.Transition{}, false
+	}
 	if e, ok := workflow.ApproveEdge(wc.Workflow, state); ok {
 		return e, true
 	}
-	return wc.ForwardApproval(state)
+	e, ok := wc.ForwardApproval(state)
+	return e, ok && (s.Approvers == workflow.ApproversArcs || ofTheResult(wc, e.To))
+}
+
+// ofTheResult says an approval that leads to state is one of the result, not
+// of a plan or an answer: the state's category is review or done.
+func ofTheResult(wc *workflow.Config, state string) bool {
+	s, _ := wc.StateByName(state)
+	return s.Category == workflow.CategoryReview || s.Category == workflow.CategoryDone
 }
 
 func finished(s workflow.State) bool {
 	return s.Category == workflow.CategoryDone || s.Category == workflow.CategoryClosed
 }
 
-// approveTarget says state is where an approving state's approving move
-// leads.
-func approveTarget(wc *workflow.Config, state string) bool {
-	for _, s := range wc.Workflow.States {
-		if e, ok := approvingMove(wc, s.Name); ok && s.OpensApproval() && e.To == state {
-			return true
-		}
-	}
-	return false
-}
-
-// sendsBackReview is the review a move from to sends back: where the move
-// leaves an approval by review, out of where the approve edge leads to a
-// state neither done nor closed; "" otherwise.
+// sendsBackReview is the review a move from to sends back: where the ticket
+// stands on an approval by review and the move undoes it (approvalJudge),
+// from where it led or an open state past it; "" otherwise. A reopen of a
+// ticket that went on to done is no send back.
 func sendsBackReview(c *core.Cmd, ticketID, from, to string, wc *workflow.Config) (string, error) {
-	ts, _ := wc.StateByName(to)
-	if finished(ts) || !approveTarget(wc, from) {
+	fs, _ := wc.StateByName(from)
+	if ts, _ := wc.StateByName(to); finished(ts) {
+		return "", nil
+	}
+	j := approvalJudge{wc: wc}
+	_, ends := j.read(from, to)
+	undoes := func(step, into string) bool {
+		past := into == from || !finished(fs) && statePlace(wc, step) < statePlace(wc, from)
+		return past && (ends || j.wentBack(step))
+	}
+	// Most moves can undo none: they read nothing.
+	if !slices.ContainsFunc(wc.Workflow.States, func(s workflow.State) bool {
+		e, ok := approvingMove(wc, s.Name)
+		return ok && undoes(s.Name, e.To)
+	}) {
 		return "", nil
 	}
 	rec, err := lastApproval(c.Ctx, c.Q, c.WS, ticketID, wc)
-	if err != nil || rec == nil || rec.via != ViaApproveByReview {
+	if err != nil || rec == nil || rec.via != ViaApproveByReview || !undoes(rec.from, rec.to) {
 		return "", err
 	}
 	return rec.review, nil
