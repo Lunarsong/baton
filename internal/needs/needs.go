@@ -146,9 +146,10 @@ func withOthers(sections []api.NeedsSection, quiet []api.OwedRow) {
 
 // space is one workspace a read covers: its id, key and committed head.
 type space struct {
-	id   int64
-	key  string
-	head int64
+	id       int64
+	key      string
+	head     int64
+	headHash string
 }
 
 // scopeOf lists the workspaces actor a may read now (design 2.2:
@@ -157,7 +158,7 @@ func scopeOf(ctx context.Context, q store.Queryer, a *core.Actor) ([]space, erro
 	if a == nil || a.ID == "" {
 		return nil, nil
 	}
-	rows, err := q.QueryContext(ctx, `SELECT w.id, w.key, w.event_seq FROM membership m JOIN workspace w ON w.id = m.workspace_id
+	rows, err := q.QueryContext(ctx, `SELECT w.id, w.key, w.event_seq, w.head_hash FROM membership m JOIN workspace w ON w.id = m.workspace_id
 		WHERE m.actor_id = ? AND `+core.LiveWorkspace("w")+` ORDER BY w.key`, a.ID)
 	if err != nil {
 		return nil, err
@@ -166,7 +167,7 @@ func scopeOf(ctx context.Context, q store.Queryer, a *core.Actor) ([]space, erro
 	var out []space
 	for rows.Next() {
 		var s space
-		if err := rows.Scan(&s.id, &s.key, &s.head); err != nil {
+		if err := rows.Scan(&s.id, &s.key, &s.head, &s.headHash); err != nil {
 			return nil, err
 		}
 		if a.Workspaces == nil || containsID(a.Workspaces, s.id) {

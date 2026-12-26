@@ -103,9 +103,9 @@ const (
 	// clears the ticket's parent (ruling R149).
 	PatternLinkRef = `^(l_[0-9A-HJKMNP-TV-Z]{26}|parent)$`
 	// PatternEventCursor is event.list's after: each workspace key and
-	// the sequence number to read after, comma-separated, at most 50
+	// the place to read after (Place), comma-separated, at most 50
 	// (appendix A9).
-	PatternEventCursor = `^[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(,[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}){0,49}$`
+	PatternEventCursor = `^[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(-[0-9a-f]{8})?(,[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(-[0-9a-f]{8})?){0,49}$`
 	// PatternFragment is an option's place in its look: "#", then
 	// letters, digits and "-", "_", ".", ":", "/", "=", "&" or "?", at
 	// most 200 characters in all (ruling 33), never an address.
@@ -190,13 +190,13 @@ const ArcPlaceRankMax = 20
 
 // PatternDigestSince is digest.get's since: each workspace's window start,
 // as KEY:seq, for at most 10 workspaces (slice 2d plan, section 2).
-const PatternDigestSince = `^[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(,[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}){0,9}$`
+const PatternDigestSince = `^[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(-[0-9a-f]{8})?(,[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(-[0-9a-f]{8})?){0,9}$`
 
 // PatternNeedsSince is needs.get's since: session, or each workspace's
 // place in its events, as KEY:seq (BAT-240); PatternEpoch is the server's
 // epoch, as an answer gave it.
 const (
-	PatternNeedsSince = `^(session|[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(,[A-Z][A-Z0-9]{1,9}:[0-9]{1,18})*)$`
+	PatternNeedsSince = `^(session|[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(-[0-9a-f]{8})?(,[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(-[0-9a-f]{8})?)*)$`
 	PatternEpoch      = `^[A-Za-z0-9_-]+$`
 )
 

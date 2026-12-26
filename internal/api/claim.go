@@ -59,7 +59,7 @@ type ClaimOut struct {
 // its id: line (CM3-G7).
 const (
 	ClaimAckBudget    = 200
-	StreamFrameBudget = 2048
+	StreamFrameBudget = 2560
 )
 
 // claim.renew
@@ -202,7 +202,7 @@ type ReviewSubmitOut struct {
 // EventStreamIn is event.list's read as a stream (ruling 15).
 type EventStreamIn struct {
 	EventListIn
-	LastEventID string `header:"Last-Event-ID" lint:"identifier" maxLength:"1500" pattern:"^[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(,[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}){0,49}$" doc:"The cursor map to resume after"`
+	LastEventID string `header:"Last-Event-ID" lint:"identifier" maxLength:"1950" pattern:"^[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(-[0-9a-f]{8})?(,[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(-[0-9a-f]{8})?){0,49}$" doc:"The cursor map to resume after"`
 }
 
 // view.list, view.save, view.delete

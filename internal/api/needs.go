@@ -465,7 +465,7 @@ type NeedsGetIn struct {
 	Others bool   `query:"others" doc:"With section decide or approve: page its quiet line instead, what the caller may still answer or approve that is asked of someone else; never counted, so the section's count is 0 (R406)"`
 	// Since and Epoch are News's place (BAT-240): the caller keeps them,
 	// and a read moves nothing.
-	Since string `query:"since" maxLength:"6200" pattern:"^(session|[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(,[A-Z][A-Z0-9]{1,9}:[0-9]{1,18})*)$" doc:"Adds news, what happened to the caller's own things after this place: the last answer's next_since, each workspace key and the sequence number to read after; or session, from where this session's digest last read, where a workspace the list leaves out starts too. It also marks each waiting row that began since as new, and lists the session's claims about to lapse in check. The read moves nothing: the caller keeps next_since" example:"PA:1131,PB:77"`
+	Since string `query:"since" maxLength:"6200" pattern:"^(session|[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(-[0-9a-f]{8})?(,[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(-[0-9a-f]{8})?)*)$" doc:"Adds news, what happened to the caller's own things after this place: the last answer's next_since, each workspace key and the sequence number to read after; or session, from where this session's digest last read, where a workspace the list leaves out starts too. It also marks each waiting row that began since as new, and lists the session's claims about to lapse in check. The read moves nothing: the caller keeps next_since" example:"PA:1131,PB:77"`
 	Epoch string `query:"epoch" maxLength:"64" pattern:"^[A-Za-z0-9_-]+$" doc:"With since: the epoch of the answer since came from. Without it a restore of the server between the two reads goes unseen"`
 }
 

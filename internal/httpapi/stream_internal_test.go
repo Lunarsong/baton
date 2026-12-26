@@ -48,7 +48,7 @@ func TestStreamFrameBudget(t *testing.T) {
 	for _, n := range []int{1, 10, 50} {
 		cursors := make([]string, n)
 		for i := range cursors {
-			cursors[i] = "ABCDEFGHIJ:999999999999999999"
+			cursors[i] = "ABCDEFGHIJ:999999999999999999-1a2b3c4d"
 		}
 		b, err := streamFrames(&api.EventListOut{NextAfter: strings.Join(cursors, ","), Events: []api.Event{ev}})
 		if err != nil {

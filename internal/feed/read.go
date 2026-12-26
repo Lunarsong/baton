@@ -42,7 +42,7 @@ var (
 // query is one event.read request, checked.
 type query struct {
 	filter
-	after int64
+	after api.Place
 	wait  time.Duration
 	limit int
 	full  bool
@@ -63,7 +63,7 @@ func (f *Feed) read(ctx context.Context, c *core.ReadCmd, in *api.EventReadIn) (
 		return nil, err
 	}
 	if q.wait == 0 {
-		return f.page(ctx, c, q, q.after)
+		return f.page(ctx, c, q, q.after.Seq)
 	}
 	// The server's cap (--max-poll-wait): a longer wait is held only that
 	// long, then answers the empty page, as one that ran out does.
@@ -126,7 +126,7 @@ func (f *Feed) poll(ctx context.Context, c *core.ReadCmd, q *query) (*api.EventR
 			release()
 		}
 	}()
-	after, waited := q.after, false
+	after, waited := q.after.Seq, false
 	for {
 		if waited && f.beforeRead != nil {
 			f.beforeRead(c.WS)
@@ -135,7 +135,7 @@ func (f *Feed) poll(ctx context.Context, c *core.ReadCmd, q *query) (*api.EventR
 		if err != nil {
 			return nil, err
 		}
-		if len(p.Events) > 0 {
+		if len(p.Events) > 0 || p.Restarted {
 			if waited && recheck != nil && !feedAuthAfter.Off() {
 				if err := recheck(); err != nil {
 					return nil, err
@@ -202,7 +202,7 @@ func parse(c *core.ReadCmd, in *api.EventReadIn) (*query, error) {
 	case in.Wait < 0 || in.Wait > MaxWait:
 		return nil, problem.Validation("wait", fmt.Sprintf("wait is 0 to %d seconds.", MaxWait))
 	}
-	q := &query{after: in.After, limit: in.Limit, wait: time.Duration(in.Wait) * time.Second, full: in.Full}
+	q := &query{after: api.Place{Seq: in.After, Mark: in.Mark}, limit: in.Limit, wait: time.Duration(in.Wait) * time.Second, full: in.Full}
 	if q.limit == 0 {
 		q.limit = DefaultLimit
 	}
@@ -242,6 +242,9 @@ func clip(s string) string {
 type row struct {
 	seq, at, version                                   int64
 	actor, typ, objectType, objectID, tickets, payload string
+	// prevHash and hash are the chain's: the marks of the places before the
+	// event and at it.
+	prevHash, hash string
 }
 
 // page reads one page in one short transaction: on the first page, the
@@ -254,23 +257,35 @@ type row struct {
 // events twice. head_seq is that same head, read with the events, so it is
 // never behind next_after (the watermark moves only after COMMIT returns,
 // and can lag an event the page already holds).
+//
+// The first page checks the cursor (findCut): one the workspace's history
+// does not hold is answered at once, with restarted.
 func (f *Feed) page(ctx context.Context, c *core.ReadCmd, q *query, after int64) (*api.EventReadOut, error) {
 	out := &api.EventReadOut{Events: []api.Event{}}
 	err := c.Read(ctx, func(ctx context.Context, db store.Queryer) error {
-		if !q.started {
+		first := !q.started
+		if first {
 			if err := q.start(ctx, db, c); err != nil {
 				return err
 			}
 		}
 		var head int64
-		err := db.QueryRowContext(ctx, "SELECT w.event_seq, i.epoch FROM workspace w, instance i WHERE w.id = ? AND i.id = 1",
-			c.WS).Scan(&head, &out.Epoch)
+		var headHash string
+		err := db.QueryRowContext(ctx, "SELECT w.event_seq, w.head_hash, i.epoch FROM workspace w, instance i WHERE w.id = ? AND i.id = 1",
+			c.WS).Scan(&head, &headHash, &out.Epoch)
 		if err != nil {
 			return err
 		}
-		if after > head {
-			return problem.Validation("after", fmt.Sprintf("after is %d, beyond %s's latest sequence number, %d: send 0, or the previous page's next_after.",
-				after, c.WSKey, head))
+		if first {
+			at := &stand{ws: c.WS, place: q.after, head: head, headHash: headHash}
+			if err := findCut(ctx, db, []*stand{at}); err != nil {
+				return err
+			}
+			if at.cut {
+				out.Epoch, out.Restarted = restartedEpoch(), true
+				out.NextAfter, out.NextMark, out.HeadSeq = head, api.MarkOf(headHash), head
+				return nil
+			}
 		}
 		var to addressees
 		if q.addressed {
@@ -287,7 +302,7 @@ func (f *Feed) page(ctx context.Context, c *core.ReadCmd, q *query, after int64)
 		var rows []row
 		for rs.Next() {
 			var r row
-			if err := rs.Scan(&r.seq, &r.at, &r.actor, &r.typ, &r.objectType, &r.objectID, &r.version, &r.tickets, &r.payload); err != nil {
+			if err := rs.Scan(&r.seq, &r.at, &r.actor, &r.typ, &r.objectType, &r.objectID, &r.version, &r.tickets, &r.payload, &r.prevHash, &r.hash); err != nil {
 				return err
 			}
 			rows = append(rows, r)
@@ -299,9 +314,10 @@ func (f *Feed) page(ctx context.Context, c *core.ReadCmd, q *query, after int64)
 		if len(rows) > q.limit {
 			rows, out.HasMore = rows[:q.limit], true
 		}
-		out.NextAfter = head
+		out.NextAfter, out.NextMark = head, api.MarkOf(headHash)
 		if out.HasMore {
-			out.NextAfter = rows[len(rows)-1].seq
+			last := rows[len(rows)-1]
+			out.NextAfter, out.NextMark = last.seq, api.MarkOf(last.hash)
 		}
 		out.HeadSeq = head
 		if feedHead.Off() {
@@ -310,7 +326,7 @@ func (f *Feed) page(ctx context.Context, c *core.ReadCmd, q *query, after int64)
 		if out.Events, err = f.events(ctx, db, c, q, rows); err != nil {
 			return err
 		}
-		fitPage(out)
+		fitPage(out, rows)
 		return nil
 	})
 	if err != nil {
@@ -336,12 +352,12 @@ func (q *query) whole() bool {
 // that the cursor always moves: a page cut short says has_more, and its
 // next_after is the last event it holds, from which the next page carries
 // on.
-func fitPage(out *api.EventReadOut) {
+func fitPage(out *api.EventReadOut, rows []row) {
 	all := out.Events
 	cut := func(p *api.EventReadOut, k int) {
 		p.Events = all[:k]
 		if k < len(all) {
-			p.HasMore, p.NextAfter = true, all[k-1].Seq
+			p.HasMore, p.NextAfter, p.NextMark = true, rows[k-1].seq, api.MarkOf(rows[k-1].hash)
 		}
 	}
 	n := core.FitPage(len(all), core.FeedPageBudget, func(k int) int {
@@ -364,7 +380,7 @@ func (q *query) sql(ws, after, head int64, self string, to addressees) (string, 
 
 // eventColumns are the columns a page reads of each event, as row holds
 // them.
-const eventColumns = "SELECT seq, at, actor, type, object_type, object_id, version_after, ticket_ids, payload"
+const eventColumns = "SELECT seq, at, actor, type, object_type, object_id, version_after, ticket_ids, payload, prev_hash, hash"
 
 // likeQuoted is a LIKE pattern, escaped with '\', that matches s as one
 // quoted member of a JSON list.
@@ -444,7 +460,7 @@ func (f *Feed) events(ctx context.Context, db store.Queryer, c *core.ReadCmd, q 
 		return id
 	}
 	for i, r := range rows {
-		e := api.Event{Seq: r.seq, At: r.at, Type: r.typ, ObjectType: r.objectType, Object: r.objectID, Version: r.version}
+		e := api.Event{Seq: r.seq, At: r.at, Type: r.typ, ObjectType: r.objectType, Object: r.objectID, Version: r.version, Before: api.PlaceAt(r.seq-1, r.prevHash)}
 		if r.objectType == "ticket" || r.objectType == "decision" {
 			e.Object = key(r.objectID)
 		}

@@ -292,7 +292,7 @@ type ItemSettleOut struct {
 // DigestGetIn reads the caller's session-start digest. since overrides each
 // named workspace's window.
 type DigestGetIn struct {
-	Since string `query:"since" maxLength:"300" pattern:"^[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(,[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}){0,9}$" doc:"Each workspace's window start, as KEY:seq, comma-separated" example:"PA:1088"`
+	Since string `query:"since" maxLength:"390" pattern:"^[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(-[0-9a-f]{8})?(,[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(-[0-9a-f]{8})?){0,9}$" doc:"Each workspace's window start, as KEY:seq, comma-separated; a mark after the number, as next_after has, is taken and not checked" example:"PA:1088"`
 }
 
 // Digest is the session-start digest (C3), at most 6,144 bytes. The header
