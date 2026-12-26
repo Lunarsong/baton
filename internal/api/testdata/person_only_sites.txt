@@ -238,8 +238,9 @@ needs/finished.go finishedRows KindHuman 1 na
 ticket/byreview.go approvalView KindHuman 1 na
 decision/coordinator.go PersonMayOverride CredWebSession 1 na
 decision/coordinator.go PersonMayOverride KindHuman 1 na
-# The words of a loop's warning: a person on the web is told to cancel the
-# wait, anyone else whom to ask; wait.cancel itself is unchanged.
+# The words of a loop's warning: whom wait.cancel admits, a person on the web
+# or a coordinator under cancel_wait, is told to cancel the wait, anyone else
+# whom to ask; wait.cancel itself is unchanged.
 ticket/waitloop.go LoopWarnings KindHuman 1 na
 ticket/waitloop.go LoopWarnings CredWebSession 1 na
 ticket/undo.go membership.mayMove CredWebSession 1 na

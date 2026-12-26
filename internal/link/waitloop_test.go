@@ -1,6 +1,7 @@
 package link_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"regexp"
@@ -277,30 +278,48 @@ func (w *world) commandLine() *apitest.Client {
 
 // loopCall is the call a wait_loop warning gives: withdraw or cancel, the
 // ticket and the wait.
-var loopCall = regexp.MustCompile(`baton call wait\.(withdraw|cancel) key=(\S+) id=(\S+) --body '`)
+var loopCall = regexp.MustCompile(`baton call (wait\.withdraw|wait\.cancel) key=(\S+) id=(\S+) --body '(.*)'\.$`)
 
-// ended is what a wait_loop warning says before its call, and ends the wait
-// the call names, as lead.
-func (w *world) ended(v problem.Violation) string {
+// loopAsk is the wait whose end a wait_loop warning has its reader ask for.
+var loopAsk = regexp.MustCompile(`, who added (\S+)'s wait on (\S+), to withdraw it`)
+
+// ended is what a wait_loop warning tells by before its call, and sends the
+// call as printed, as by. A warning that gives by no call is whole, and the
+// wait it names is cancelled by lead, on the web.
+func (w *world) ended(by *apitest.Client, v problem.Violation) string {
 	w.t.Helper()
-	at := loopCall.FindStringSubmatchIndex(v.Detail)
-	if v.Code != ticket.WarnWaitLoop || v.Field != "waits" || at == nil {
-		w.t.Fatalf("warning %+v; want a wait_loop on waits with its call", v)
-	}
 	if n := len(v.Detail); n > 1024 {
 		w.t.Errorf("a warning of %d bytes; want at most 1 KB: %s", n, v.Detail)
 	}
-	key, id := v.Detail[at[4]:at[5]], v.Detail[at[6]:at[7]]
-	w.lead.Call("wait.cancel", apitest.P{"key": key, "id": id}, body{"expected_version": w.getWait(key, id).Version,
-		"reason": "It would never end."}).WantSuccess(w.t)
-	return v.Detail[:at[0]]
+	at := loopCall.FindStringIndex(v.Detail)
+	if v.Code != ticket.WarnWaitLoop || v.Field != "waits" || at == nil && !loopAsk.MatchString(v.Detail) {
+		w.t.Fatalf("warning %+v; want a wait_loop on waits, with a call or whom to ask", v)
+	}
+	if at != nil {
+		m := loopCall.FindStringSubmatch(v.Detail)
+		var b body
+		if err := json.Unmarshal([]byte(m[4]), &b); err != nil {
+			w.t.Fatalf("the call's body %s: %v", m[4], err)
+		}
+		by.Call(m[1], apitest.P{"key": m[2], "id": m[3]}, b).WantSuccess(w.t)
+		return v.Detail[:at[0]]
+	}
+	m := loopAsk.FindStringSubmatch(v.Detail)
+	for _, r := range w.waits(m[1], "open") {
+		if r.Target == m[2] {
+			w.lead.Call("wait.cancel", apitest.P{"key": m[1], "id": r.ID}, body{"expected_version": w.getWait(m[1], r.ID).Version,
+				"reason": "It would never end."}).WantSuccess(w.t)
+		}
+	}
+	return v.Detail
 }
 
 // TestLoopsMadeOtherwiseWarn (BAT-287; guard wait_loop_warned): a restore
 // that opens the waits on a project again, and a new parent for a ticket
 // that waits through another, are made though the tickets then wait on each
 // other for ever; the answer says each step, the wait whose end breaks it
-// and the call that ends it, which does break it.
+// and the call by which its reader ends it, which does break it, or, to a
+// reader who may not end it, who can.
 func TestLoopsMadeOtherwiseWarn(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := newWorld(t, engine)
@@ -308,13 +327,13 @@ func TestLoopsMadeOtherwiseWarn(t *testing.T) {
 		cancel := func(who, on string) string {
 			return "Cancel " + who + "'s wait on " + on + " to end this: "
 		}
-		want := func(what string, got []problem.Violation, words ...string) {
+		want := func(what string, by *apitest.Client, got []problem.Violation, words ...string) {
 			t.Helper()
 			if len(got) != len(words) {
 				t.Fatalf("%s: warnings %+v; want %d", what, got, len(words))
 			}
 			for i, v := range got {
-				if said := w.ended(v); said != words[i] {
+				if said := w.ended(by, v); said != words[i] {
 					t.Errorf("%s: warning\n %s\nwant\n %s", what, said, words[i])
 				}
 			}
@@ -322,7 +341,7 @@ func TestLoopsMadeOtherwiseWarn(t *testing.T) {
 		again := func(what, p string) {
 			t.Helper()
 			w.drop(p)
-			want(what+", with the wait ended", w.restore(p).Warnings)
+			want(what+", with the wait ended", w.lead, w.restore(p).Warnings)
 		}
 
 		// A wait on the project, dropped since, of a ticket in it now.
@@ -334,7 +353,7 @@ func TestLoopsMadeOtherwiseWarn(t *testing.T) {
 		if n := len(w.waits(x, "open")); n != 1 {
 			t.Errorf("the restore left %s %d open waits; want its wait on %s", x, n, p)
 		}
-		want("a restore", out.Warnings, inProject(p, x)+", and "+x+" waits on "+p+forEver+cancel(x, p))
+		want("a restore", w.lead, out.Warnings, inProject(p, x)+", and "+x+" waits on "+p+forEver+cancel(x, p))
 		again("a restore", p)
 
 		// Through a ticket outside it; the lead's own wait is the lead's to withdraw.
@@ -343,7 +362,7 @@ func TestLoopsMadeOtherwiseWarn(t *testing.T) {
 		w.added(w.lead, x, waitOn(p))
 		w.drop(p)
 		w.added(w.impl, k, waitOn(x))
-		want("a restore through a third", w.restore(p).Warnings,
+		want("a restore through a third", w.lead, w.restore(p).Warnings,
 			inProject(p, k)+", "+k+" waits on "+x+", and "+x+" waits on "+p+forEver+"Withdraw "+x+"'s wait on "+p+" to end this: ")
 		again("a restore through a third", p)
 
@@ -369,36 +388,50 @@ func TestLoopsMadeOtherwiseWarn(t *testing.T) {
 		var handed api.HandoffWriteOut
 		w.lead.Call("handoff.write", apitest.P{"key": p}, body{"idempotency_key": w.key("handoff"), "stopped_at": "The plan is agreed.",
 			"transition": body{"expected_version": v, "to": "idea", "reason": "Again."}}).WantSuccess(t).JSON(t, &handed)
-		want("handoff.write's move", handed.Warnings, direct)
+		want("handoff.write's move", w.lead, handed.Warnings, direct)
 
-		// A new parent, from either end; a person on the command line may
-		// cancel no wait, so is told whom to ask, as an agent is.
-		for _, kind := range []string{"child-of", "parent-of", "child-of by a person on the command line"} {
+		// A new parent, from either end. Who may cancel the wait is told to,
+		// a coordinator with that power as a person on the web; an agent, a
+		// coordinator without it and a person on the command line are told
+		// whom to ask, and given no call.
+		for _, r := range []struct {
+			who, kind string
+			by        *apitest.Client
+			powers    body
+			may       bool
+		}{
+			{"a person on the web", "child-of", w.lead, nil, true},
+			{"an agent", "parent-of", w.rev, nil, false},
+			{"a person on the command line", "child-of", w.commandLine(), nil, false},
+			{"a coordinator that may cancel no wait", "child-of", w.rev, body{"cancel_wait": false}, false},
+			{"a coordinator that may cancel a wait", "child-of", w.rev, body{"cancel_wait": true}, true},
+		} {
+			if r.powers != nil {
+				w.setConfig(apitest.PA, func(c map[string]any) { c["coordinators"] = body{"agents": []any{"rev-1"}, "powers": r.powers} })
+			}
 			p, k, x := w.project(""), w.ticket(w.impl, nil), w.ticket(w.impl, nil)
 			w.added(w.impl, x, waitOn(p))
 			w.added(w.impl, k, waitOn(x))
-			from, to, by, end := k, p, w.lead, cancel(x, p)
-			if kind != "child-of" {
-				end = "To end this, ask whoever added " + x + "'s wait on " + p + " to withdraw it, or a person on the web to cancel it: "
+			from, to := k, p
+			if r.kind == "parent-of" {
+				from, to = p, k
 			}
-			if kind == "parent-of" {
-				// By an agent, which can neither withdraw nor cancel it.
-				from, to, by = p, k, w.rev
-			} else if kind != "child-of" {
-				kind, by = "child-of", w.commandLine()
+			end := "To end this, ask impl-1, who added " + x + "'s wait on " + p + ", to withdraw it, or a person on the web to cancel it."
+			if r.may {
+				end = cancel(x, p)
 			}
-			out := w.link(by, from, linkTo(kind, to))
+			out := w.link(r.by, from, linkTo(r.kind, to))
 			// The two waits stand: added again, each is answered as it is.
-			if r := w.link(w.impl, k, linkTo("blocked-by", x)); !r.Existing {
-				t.Errorf("%s: %s blocked by %s again is not the standing wait", kind, k, x)
+			if a := w.link(w.impl, k, linkTo("blocked-by", x)); !a.Existing {
+				t.Errorf("%s: %s blocked by %s again is not the standing wait", r.who, k, x)
 			}
-			if r := w.added(w.impl, x, waitOn(p)); !r.Existing {
-				t.Errorf("%s: %s waiting on %s again is not the standing wait", kind, x, p)
+			if a := w.added(w.impl, x, waitOn(p)); !a.Existing {
+				t.Errorf("%s: %s waiting on %s again is not the standing wait", r.who, x, p)
 			}
-			if again := w.link(w.lead, from, linkTo(kind, to)); !again.Existing || len(again.Warnings) != 0 {
-				t.Errorf("%s again: %+v; want the parent it has, and no warning", kind, again)
+			if again := w.link(w.lead, from, linkTo(r.kind, to)); !again.Existing || len(again.Warnings) != 0 {
+				t.Errorf("%s, %s again: %+v; want the parent it has, and no warning", r.who, r.kind, again)
 			}
-			want(kind, out.Warnings, k+" waits on "+x+", "+x+" waits on "+p+", and "+inProject(p, k)+forEver+end)
+			want(r.who, r.by, out.Warnings, k+" waits on "+x+", "+x+" waits on "+p+", and "+inProject(p, k)+forEver+end)
 		}
 
 		// Ten tickets in the project wait on it: three told in full, five
@@ -423,7 +456,7 @@ func TestLoopsMadeOtherwiseWarn(t *testing.T) {
 		for _, v := range got[:3] {
 			k := loopCall.FindStringSubmatch(v.Detail)[2]
 			drop(k)
-			if said, words := w.ended(v), inProject(p, k)+", and "+k+" waits on "+p+forEver+cancel(k, p); said != words {
+			if said, words := w.ended(w.lead, v), inProject(p, k)+", and "+k+" waits on "+p+forEver+cancel(k, p); said != words {
 				t.Errorf("ten loops: warning\n %s\nwant\n %s", said, words)
 			}
 		}

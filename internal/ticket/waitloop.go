@@ -10,6 +10,7 @@ import (
 	"baton/internal/core"
 	"baton/internal/guard"
 	"baton/internal/problem"
+	"baton/internal/workflow"
 )
 
 // Tickets that wait on each other for ever through a project (BAT-287): a
@@ -83,8 +84,9 @@ func WaitLoop(c *core.Cmd, t *Ref, target string) (*problem.Problem, error) {
 // LoopWarnings are the wait_loop warnings of a command that left t open and
 // changed its waits, its parent or what it holds open: one for each loop
 // through t, its steps in words, the wait whose end breaks it and the call
-// that ends it. Each loop is one the waits named before do not break, so
-// with every wait named ended, no loop goes through t.
+// by which the caller ends it, or who can when the caller may not. Each
+// loop is one the waits named before do not break, so with every wait named
+// ended, no loop goes through t.
 func LoopWarnings(c *core.Cmd, t *Ref) ([]problem.Violation, error) {
 	if guardWaitLoopWarned.Off() {
 		return nil, nil
@@ -101,22 +103,25 @@ func LoopWarnings(c *core.Cmd, t *Ref) ([]problem.Violation, error) {
 		if in == nil {
 			break
 		}
+		// Whom wait.cancel admits; asked, not opened as an act for people.
+		mayCancel := c.Actor.Kind == core.KindHuman && c.Actor.Cred == core.CredWebSession || c.MayActForPeople(l.sp.Config, workflow.PowerCancelWait)
 		l.ended[in.wait.id] = true
 		of, on := l.keys[in.ticket], l.keys[in.on]
 		if len(out) == maxLoopsNamed {
 			also = append(also, fmt.Sprintf("%s's wait on %s", of, on))
 			continue
 		}
-		end := fmt.Sprintf("To end this, ask whoever added %s's wait on %s to withdraw it, or a person on the web to cancel it", of, on)
-		call := api.CancelWaitCommand(of, in.wait.id, in.wait.version)
+		var end string
 		switch {
 		case in.wait.by == c.Actor.ID:
-			end, call = fmt.Sprintf("Withdraw %s's wait on %s to end this", of, on), api.WithdrawWaitCommand(of, in.wait.id)
-		case c.Actor.Kind == core.KindHuman && c.Actor.Cred == core.CredWebSession:
-			end = fmt.Sprintf("Cancel %s's wait on %s to end this", of, on)
+			end = fmt.Sprintf("Withdraw %s's wait on %s to end this: %s.", of, on, api.WithdrawWaitCommand(of, in.wait.id))
+		case mayCancel:
+			end = fmt.Sprintf("Cancel %s's wait on %s to end this: %s.", of, on, api.CancelWaitCommand(of, in.wait.id, in.wait.version))
+		default:
+			end = fmt.Sprintf("To end this, ask %s, who added %s's wait on %s, to withdraw it, or a person on the web to cancel it.", in.wait.byHandle, of, on)
 		}
 		out = append(out, problem.Violation{Code: WarnWaitLoop, Field: "waits",
-			Detail: l.words(steps) + ": they wait on each other for ever. " + end + ": " + call + "."})
+			Detail: l.words(steps) + ": they wait on each other for ever. " + end})
 	}
 	if n := len(also); n > 0 {
 		if n > maxLoopWaits {
@@ -138,8 +143,8 @@ type hold struct {
 
 // loopWait is an open ticket wait, and who added it.
 type loopWait struct {
-	id, by  string
-	version int64
+	id, by, byHandle string
+	version          int64
 }
 
 // loops reads the relation from its far end, whom each ticket holds open,
@@ -241,8 +246,8 @@ type waiting struct {
 // waits reads the open ticket waits on the tickets args name, the workspace
 // first, the oldest first, and the key of every one that waits.
 func (l *loops) waits(args []any) ([]waiting, error) {
-	rows, err := l.c.Q.QueryContext(l.c.Ctx, `SELECT w.target, w.id, w.version, w.created_by, t.id, t.number, t.type FROM wait w
-		JOIN ticket t ON t.workspace_id = w.workspace_id AND t.id = w.ticket_id
+	rows, err := l.c.Q.QueryContext(l.c.Ctx, `SELECT w.target, w.id, w.version, w.created_by, a.handle, t.id, t.number, t.type FROM wait w
+		JOIN ticket t ON t.workspace_id = w.workspace_id AND t.id = w.ticket_id JOIN actor a ON a.id = w.created_by
 		WHERE w.workspace_id = ? AND w.kind = 'ticket' AND w.state = 'open' AND w.target IN (`+placeholders(len(args)-1)+") ORDER BY w.created_seq, w.id", args...)
 	if err != nil {
 		return nil, err
@@ -252,7 +257,7 @@ func (l *loops) waits(args []any) ([]waiting, error) {
 	for rows.Next() {
 		w := waiting{hold: hold{wait: &loopWait{}}}
 		var number int64
-		if err := rows.Scan(&w.on, &w.wait.id, &w.wait.version, &w.wait.by, &w.ticket, &number, &w.typ); err != nil {
+		if err := rows.Scan(&w.on, &w.wait.id, &w.wait.version, &w.wait.by, &w.wait.byHandle, &w.ticket, &number, &w.typ); err != nil {
 			return nil, err
 		}
 		l.key(w.ticket, number)
