@@ -8293,19 +8293,26 @@ export interface components {
             workspace?: string;
         };
         EventListOut: {
-            /** @description Changes on every restore; a cursor from another epoch is void */
+            /** @description Names the server's data: made with it, and the same after a restore from a backup of it. An answer with restarted gives one made for it alone, so a reader that compares epochs starts again too */
             epoch: string;
             events: components["schemas"]["Event"][] | null;
             /** @description More events follow: the page reached its limit or its 16 KB */
             has_more: boolean;
             /**
              * @description Send it as after for the next page
-             * @example PA:1132,PB:77
+             * @example PA:1132-5e6f7a8b,PB:77-9c0d1e2f
              */
             next_after: string;
+            /**
+             * @description The workspaces whose place is not in the server's history, by key: its data was put back from a backup older than it. The answer holds no events; next_after has these at their heads and the other places as sent: read their state again, then go on from there
+             * @example [
+             *       "PA"
+             *     ]
+             */
+            restarted?: string[] | null;
         };
         EventReadOut: {
-            /** @description Changes on every restore; a cursor from another epoch is void */
+            /** @description Names the server's data: made with it, and the same after a restore from a backup of it. An answer with restarted gives one made for it alone, so a reader that compares epochs starts again too */
             epoch: string;
             events: components["schemas"]["Event"][] | null;
             /** @description More events follow: the page reached its limit or its 16 KB */
@@ -8320,6 +8327,13 @@ export interface components {
              * @description Send it as after for the next page: the last event's sequence number when has_more, otherwise the head read
              */
             next_after: number;
+            /**
+             * @description Send it as mark beside next_after: which event that number is, by the first digits of its hash; absent before a workspace's first event
+             * @example 1a2b3c4d
+             */
+            next_mark?: string;
+            /** @description The place asked for is not in the server's history: its data was put back from a backup older than it. The answer holds no events and next_after is the head: read the state again, then go on from there */
+            restarted?: boolean;
         };
         EventRef: {
             actor: {
@@ -17873,7 +17887,7 @@ export interface operations {
     "digest.get": {
         parameters: {
             query?: {
-                /** @description Each workspace's window start, as KEY:seq, comma-separated */
+                /** @description Each workspace's window start, as KEY:seq, comma-separated; a mark after the number, as next_after has, is taken and not checked */
                 since?: string;
             };
             header?: never;
@@ -18805,7 +18819,7 @@ export interface operations {
     "event.list": {
         parameters: {
             query?: {
-                /** @description Each workspace key and the sequence number to read after, comma-separated: the previous page's next_after */
+                /** @description Each workspace key and the place to read after, comma-separated: the previous page's next_after, as given. A place is a sequence number and, after a dash, the mark of that event; the server checks a marked one against the event it holds, and takes a bare number (PA:1131) as it stands */
                 after?: string;
                 /** @description Seconds event.list holds an empty page open; 0 answers at once, and is not one of a credential's 4 open reads. event.stream takes no notice of it */
                 wait?: number;
@@ -18907,7 +18921,7 @@ export interface operations {
     "event.stream": {
         parameters: {
             query?: {
-                /** @description Each workspace key and the sequence number to read after, comma-separated: the previous page's next_after */
+                /** @description Each workspace key and the place to read after, comma-separated: the previous page's next_after, as given. A place is a sequence number and, after a dash, the mark of that event; the server checks a marked one against the event it holds, and takes a bare number (PA:1131) as it stands */
                 after?: string;
                 /** @description Seconds event.list holds an empty page open; 0 answers at once, and is not one of a credential's 4 open reads. event.stream takes no notice of it */
                 wait?: number;
@@ -32185,6 +32199,8 @@ export interface operations {
             query?: {
                 /** @description Return events after this sequence number: the previous page's next_after */
                 after?: number;
+                /** @description With after: the previous page's next_mark. The server then says, with restarted, when the event numbered after is no longer the one that page ended at. Without it that goes unseen */
+                mark?: string;
                 /** @description Seconds to hold an empty page open */
                 wait?: number;
                 /** @description At most this many events; a page also stops at 16 KB (appendix C2), keeping at least one event, and then says has_more */

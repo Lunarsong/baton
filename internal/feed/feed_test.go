@@ -312,7 +312,6 @@ func TestFeedParameterLimits(t *testing.T) {
 			{"wait 601", api.EventReadIn{Wait: 601}, problem.CodeValidationFailed, "wait"},
 			{"wait -1", api.EventReadIn{Wait: -1}, problem.CodeValidationFailed, "wait"},
 			{"after -1", api.EventReadIn{After: -1}, problem.CodeValidationFailed, "after"},
-			{"after beyond the head", api.EventReadIn{After: head + 1}, problem.CodeValidationFailed, "after"},
 			{"types prefix", api.EventReadIn{Types: []string{"ticket.*"}}, "", ""},
 			{"types not a type", api.EventReadIn{Types: []string{"ticket"}}, problem.CodeValidationFailed, "types"},
 			{"types capitals", api.EventReadIn{Types: []string{"Ticket.created"}}, problem.CodeValidationFailed, "types"},
@@ -764,7 +763,7 @@ func TestPollWaitCapped(t *testing.T) {
 		if took := lr.at.Sub(t0); took < 900*time.Millisecond {
 			t.Fatalf("the capped event.list answered after %s, before its cap of 1 s", took)
 		}
-		if want := fmt.Sprintf("PA:%d", f.head("PA")); len(lr.p.Events) != 0 || lr.p.HasMore || lr.p.NextAfter != want {
+		if want := f.place("PA", f.head("PA")); len(lr.p.Events) != 0 || lr.p.HasMore || lr.p.NextAfter != want {
 			t.Fatalf("the capped event.list answered %+v; want the empty page at %s", lr.p, want)
 		}
 	})

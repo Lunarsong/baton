@@ -12910,7 +12910,7 @@
         "additionalProperties": false,
         "properties": {
           "epoch": {
-            "description": "Changes on every restore; a cursor from another epoch is void",
+            "description": "Names the server's data: made with it, and the same after a restore from a backup of it. An answer with restarted gives one made for it alone, so a reader that compares epochs starts again too",
             "type": "string"
           },
           "events": {
@@ -12929,9 +12929,24 @@
           "next_after": {
             "description": "Send it as after for the next page",
             "examples": [
-              "PA:1132,PB:77"
+              "PA:1132-5e6f7a8b,PB:77-9c0d1e2f"
             ],
             "type": "string"
+          },
+          "restarted": {
+            "description": "The workspaces whose place is not in the server's history, by key: its data was put back from a backup older than it. The answer holds no events; next_after has these at their heads and the other places as sent: read their state again, then go on from there",
+            "examples": [
+              [
+                "PA"
+              ]
+            ],
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           }
         },
         "required": [
@@ -12946,7 +12961,7 @@
         "additionalProperties": false,
         "properties": {
           "epoch": {
-            "description": "Changes on every restore; a cursor from another epoch is void",
+            "description": "Names the server's data: made with it, and the same after a restore from a backup of it. An answer with restarted gives one made for it alone, so a reader that compares epochs starts again too",
             "type": "string"
           },
           "events": {
@@ -12971,6 +12986,17 @@
             "description": "Send it as after for the next page: the last event's sequence number when has_more, otherwise the head read",
             "format": "int64",
             "type": "integer"
+          },
+          "next_mark": {
+            "description": "Send it as mark beside next_after: which event that number is, by the first digits of its hash; absent before a workspace's first event",
+            "examples": [
+              "1a2b3c4d"
+            ],
+            "type": "string"
+          },
+          "restarted": {
+            "description": "The place asked for is not in the server's history: its data was put back from a backup older than it. The answer holds no events and next_after is the head: read the state again, then go on from there",
+            "type": "boolean"
           }
         },
         "required": [
@@ -33261,17 +33287,17 @@
         "operationId": "digest.get",
         "parameters": [
           {
-            "description": "Each workspace's window start, as KEY:seq, comma-separated",
+            "description": "Each workspace's window start, as KEY:seq, comma-separated; a mark after the number, as next_after has, is taken and not checked",
             "explode": false,
             "in": "query",
             "name": "since",
             "schema": {
-              "description": "Each workspace's window start, as KEY:seq, comma-separated",
+              "description": "Each workspace's window start, as KEY:seq, comma-separated; a mark after the number, as next_after has, is taken and not checked",
               "examples": [
                 "PA:1088"
               ],
-              "maxLength": 300,
-              "pattern": "^[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(,[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}){0,9}$",
+              "maxLength": 390,
+              "pattern": "^[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(-[0-9a-f]{8})?(,[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(-[0-9a-f]{8})?){0,9}$",
               "type": "string"
             }
           }
@@ -34692,17 +34718,17 @@
         "operationId": "event.list",
         "parameters": [
           {
-            "description": "Each workspace key and the sequence number to read after, comma-separated: the previous page's next_after",
+            "description": "Each workspace key and the place to read after, comma-separated: the previous page's next_after, as given. A place is a sequence number and, after a dash, the mark of that event; the server checks a marked one against the event it holds, and takes a bare number (PA:1131) as it stands",
             "explode": false,
             "in": "query",
             "name": "after",
             "schema": {
-              "description": "Each workspace key and the sequence number to read after, comma-separated: the previous page's next_after",
+              "description": "Each workspace key and the place to read after, comma-separated: the previous page's next_after, as given. A place is a sequence number and, after a dash, the mark of that event; the server checks a marked one against the event it holds, and takes a bare number (PA:1131) as it stands",
               "examples": [
-                "PA:1131,PB:77"
+                "PA:1131-1a2b3c4d,PB:77"
               ],
-              "maxLength": 1500,
-              "pattern": "^[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(,[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}){0,49}$",
+              "maxLength": 1950,
+              "pattern": "^[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(-[0-9a-f]{8})?(,[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(-[0-9a-f]{8})?){0,49}$",
               "type": "string"
             }
           },
@@ -34939,17 +34965,17 @@
         "operationId": "event.stream",
         "parameters": [
           {
-            "description": "Each workspace key and the sequence number to read after, comma-separated: the previous page's next_after",
+            "description": "Each workspace key and the place to read after, comma-separated: the previous page's next_after, as given. A place is a sequence number and, after a dash, the mark of that event; the server checks a marked one against the event it holds, and takes a bare number (PA:1131) as it stands",
             "explode": false,
             "in": "query",
             "name": "after",
             "schema": {
-              "description": "Each workspace key and the sequence number to read after, comma-separated: the previous page's next_after",
+              "description": "Each workspace key and the place to read after, comma-separated: the previous page's next_after, as given. A place is a sequence number and, after a dash, the mark of that event; the server checks a marked one against the event it holds, and takes a bare number (PA:1131) as it stands",
               "examples": [
-                "PA:1131,PB:77"
+                "PA:1131-1a2b3c4d,PB:77"
               ],
-              "maxLength": 1500,
-              "pattern": "^[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(,[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}){0,49}$",
+              "maxLength": 1950,
+              "pattern": "^[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(-[0-9a-f]{8})?(,[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(-[0-9a-f]{8})?){0,49}$",
               "type": "string"
             }
           },
@@ -35067,8 +35093,8 @@
             "name": "Last-Event-ID",
             "schema": {
               "description": "The cursor map to resume after",
-              "maxLength": 1500,
-              "pattern": "^[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(,[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}){0,49}$",
+              "maxLength": 1950,
+              "pattern": "^[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(-[0-9a-f]{8})?(,[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(-[0-9a-f]{8})?){0,49}$",
               "type": "string"
             }
           }
@@ -37271,7 +37297,7 @@
                 "PA:1131,PB:77"
               ],
               "maxLength": 6200,
-              "pattern": "^(session|[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(,[A-Z][A-Z0-9]{1,9}:[0-9]{1,18})*)$",
+              "pattern": "^(session|[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(-[0-9a-f]{8})?(,[A-Z][A-Z0-9]{1,9}:[0-9]{1,18}(-[0-9a-f]{8})?)*)$",
               "type": "string"
             }
           },
@@ -57417,6 +57443,21 @@
               "format": "int64",
               "minimum": 0,
               "type": "integer"
+            }
+          },
+          {
+            "description": "With after: the previous page's next_mark. The server then says, with restarted, when the event numbered after is no longer the one that page ended at. Without it that goes unseen",
+            "explode": false,
+            "in": "query",
+            "name": "mark",
+            "schema": {
+              "description": "With after: the previous page's next_mark. The server then says, with restarted, when the event numbered after is no longer the one that page ended at. Without it that goes unseen",
+              "examples": [
+                "1a2b3c4d"
+              ],
+              "maxLength": 8,
+              "pattern": "^[0-9a-f]{8}$",
+              "type": "string"
             }
           },
           {

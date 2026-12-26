@@ -381,9 +381,6 @@ func (s *newsSpace) read(ctx context.Context, q store.Queryer, a *core.Actor, li
 	if s.from.Cut(fromHash) && !guardNewsCut.Off() {
 		return false, nil
 	}
-	if fromHash != "" {
-		s.from = api.PlaceAt(s.from.Seq, fromHash)
-	}
 	if err := s.lost(ctx, q, a, died); err != nil {
 		return false, err
 	}

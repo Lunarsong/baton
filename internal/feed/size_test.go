@@ -14,12 +14,12 @@ import (
 )
 
 // The feed's response budgets (appendix C2; plan section 9's golden-size
-// tests): an empty long-poll is at most 100 bytes, and a page of 50 compact
+// tests): an empty long-poll is at most 125 bytes, and a page of 50 compact
 // events at most 16 KB. Compact events carry no free text, so their size
 // turns on the identity values each actor records (C1: handle, host label
 // and role label up to 40 characters; a workspace key up to 10).
 const (
-	emptyPollBudget = 100
+	emptyPollBudget = 125
 	pageBudget      = 16 * 1024
 )
 
