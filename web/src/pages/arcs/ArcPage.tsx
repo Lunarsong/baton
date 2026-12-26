@@ -1199,7 +1199,16 @@ export function ArcBrief({ t, summary, design }: { t: T; summary: S['SummaryView
             </dd>
           </div>
         ))}
-        {/* From Building on, the Design row is the brief's last row (R360); `design` is the workspace. */}
+        {/* From Building on, its part of Progress (BAT-66); `design` is the workspace. */}
+        {design && (
+          <div data-testid="arc-built-row">
+            <dt>Built</dt>
+            <dd>
+              <Link to={`/w/${design}/progress?arc=${t.key}`}>What was built</Link>
+            </dd>
+          </div>
+        )}
+        {/* The Design row is the brief's last row there (R360). */}
         {design && <ArcDesignRow ws={design} arc={t.key} />}
       </dl>
       {(rest.length > 0 || markAt === 'fold') && (
