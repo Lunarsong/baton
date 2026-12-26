@@ -126,51 +126,31 @@ type actPayload struct {
 // its result event, the move it applied, has no act of its own, and the
 // approval's act names that move (approvedMove).
 func coordinatorActs(ctx context.Context, q store.Queryer, s space, since int64) ([]coordAct, error) {
-	of, err := coordinatorActsIn(ctx, q, []space{s}, since)
+	of, err := coordinatorActsIn(ctx, q, []space{s}, store.NewSince(since))
 	return of[s.id], err
 }
 
 // coordinatorActsIn is coordinatorActs of each of the workspaces, by id.
-func coordinatorActsIn(ctx context.Context, q store.Queryer, spaces []space, since int64) (map[int64][]coordAct, error) {
-	marked := []any{since, core.KindAgent, `%"as_coordinator":true%`}
-	of := map[int64][]markedEvent{}
-	from := map[int64]int64{}
+func coordinatorActsIn(ctx context.Context, q store.Queryer, spaces []space, since *store.Since) (map[int64][]coordAct, error) {
+	out := map[int64][]coordAct{}
 	for _, s := range spaces {
-		seq, err := store.SeqBefore(ctx, q, s.id, since)
+		seq, err := since.Seq(ctx, q, s.id)
 		if err != nil {
 			return nil, errorf("coordinator acts", err)
 		}
-		from[s.id] = seq
-		args := append(append([]any{s.id}, coordinatorEvents...), seq)
-		// The + keeps SQLite on event_type.
-		if err := markedEvents(ctx, q, of, `SELECT e.workspace_id, +e.seq AS seq, e.at, e.type, COALESCE(h.handle, ''), e.ticket_ids, e.object_id, e.payload
+		args := append(append([]any{s.id, seq, since.At, core.KindAgent}, coordinatorEvents...), api.EntryAnswer, coordScan)
+		// By event_as_coordinator, whose WHERE markedCoordinator is; the ||
+		// keeps SQLite off event_type.
+		events, err := markedEvents(ctx, q, `SELECT e.seq, e.at, e.type, COALESCE(h.handle, ''), e.ticket_ids, e.object_id, e.payload
 			FROM event e LEFT JOIN actor h ON h.id = e.actor_id
-			WHERE e.workspace_id = ? AND e.type IN (?, ?, ?, ?, ?, ?, ?, ?) AND e.seq > ? AND e.at >= ? AND e.actor_kind = ? AND e.payload LIKE ?
-			ORDER BY seq DESC LIMIT ?`, append(append(args, marked...), coordScan)); err != nil {
+			WHERE e.workspace_id = ? AND e.seq > ? AND e.at >= ? AND e.actor_kind = ? AND `+markedCoordinator+`
+			AND (e.type || '' IN (?, ?, ?, ?, ?, ?, ?, ?) OR e.type || '' = 'entry.appended' AND EXISTS (SELECT 1 FROM entry n
+				WHERE n.workspace_id = e.workspace_id AND n.id = e.object_id AND n.created_seq = e.seq AND n.type = ?))
+			ORDER BY e.seq DESC LIMIT ?`, args)
+		if err != nil {
 			return nil, err
 		}
-	}
-	if len(spaces) > 0 {
-		// The answers, by entry_type_state, which has no workspace: one
-		// statement for every workspace, each answer after its workspace's
-		// seq, its event then read by its own.
-		args, after := []any{api.EntryAnswer}, "CASE n.workspace_id"
-		for _, s := range spaces {
-			after += " WHEN ? THEN CAST(? AS BIGINT)"
-			args = append(args, s.id, from[s.id])
-		}
-		if err := markedEvents(ctx, q, of, `SELECT e.workspace_id, e.seq, e.at, e.type, COALESCE(h.handle, ''), e.ticket_ids, e.object_id, e.payload
-			FROM entry n CROSS JOIN event e LEFT JOIN actor h ON h.id = e.actor_id
-			WHERE n.type = ? AND n.created_seq > `+after+` END AND e.workspace_id = n.workspace_id AND e.seq = n.created_seq
-			AND e.type || '' = 'entry.appended' AND e.at >= ? AND e.actor_kind = ? AND e.payload LIKE ?`, append(args, marked...)); err != nil {
-			return nil, err
-		}
-	}
-	out := map[int64][]coordAct{}
-	for _, s := range spaces {
-		events := of[s.id]
-		slices.SortStableFunc(events, func(a, b markedEvent) int { return cmp.Compare(b.seq, a.seq) })
-		acts, err := actsOf(ctx, q, s, events[:min(len(events), coordScan)])
+		acts, err := actsOf(ctx, q, s, events)
 		if err != nil {
 			return nil, err
 		}
@@ -179,6 +159,11 @@ func coordinatorActsIn(ctx context.Context, q store.Queryer, spaces []space, sin
 	return out, nil
 }
 
+// markedCoordinator is event e marked as_coordinator, in the words of the
+// index event_as_coordinator: the planners take a partial index only for a
+// statement that holds its WHERE, no value bound in it.
+const markedCoordinator = `e.payload LIKE '%"as_coordinator":true%'`
+
 // markedEvent is an event marked as_coordinator, with its payload as it is
 // stored.
 type markedEvent struct {
@@ -186,22 +171,22 @@ type markedEvent struct {
 	raw string
 }
 
-// markedEvents reads the events query gives into of, by workspace.
-func markedEvents(ctx context.Context, q store.Queryer, of map[int64][]markedEvent, query string, args []any) error {
+// markedEvents reads the events query gives.
+func markedEvents(ctx context.Context, q store.Queryer, query string, args []any) ([]markedEvent, error) {
 	rows, err := q.QueryContext(ctx, query, args...)
 	if err != nil {
-		return errorf("coordinator acts", err)
+		return nil, errorf("coordinator acts", err)
 	}
 	defer rows.Close()
+	var out []markedEvent
 	for rows.Next() {
-		var ws int64
 		var e markedEvent
-		if err := rows.Scan(&ws, &e.seq, &e.at, &e.typ, &e.actor, &e.ticketIDs, &e.objectID, &e.raw); err != nil {
-			return errorf("coordinator acts", err)
+		if err := rows.Scan(&e.seq, &e.at, &e.typ, &e.actor, &e.ticketIDs, &e.objectID, &e.raw); err != nil {
+			return nil, errorf("coordinator acts", err)
 		}
-		of[ws] = append(of[ws], e)
+		out = append(out, e)
 	}
-	return errorf("coordinator acts", rows.Err())
+	return out, errorf("coordinator acts", rows.Err())
 }
 
 // actsOf is workspace s's acts from its marked events, newest first.
@@ -538,7 +523,7 @@ type youAct struct {
 // workspace: in the workspaces where me is an admin, every act; elsewhere
 // those owed by me. Finished lists them; FYI leaves out an agent's answer
 // one of them is.
-func actsFor(ctx context.Context, q store.Queryer, me *core.Actor, spaces []space, since int64) ([]youAct, error) {
+func actsFor(ctx context.Context, q store.Queryer, me *core.Actor, spaces []space, since *store.Since) ([]youAct, error) {
 	of, err := coordinatorActsIn(ctx, q, spaces, since)
 	if err != nil {
 		return nil, err
@@ -578,11 +563,14 @@ func actsFor(ctx context.Context, q store.Queryer, me *core.Actor, spaces []spac
 // actsRead reads the acts coordinators did for one person.
 type actsRead func(ctx context.Context, q store.Queryer) ([]youAct, error)
 
-// actsOnce is actsFor over the days before now that Check and Finished
-// list, read once, by whichever part of a read needs it first: Check
+// checkSince is when the days before now that Check and Finished list
+// start.
+func checkSince(now int64) *store.Since { return store.NewSince(now - checkDays.Milliseconds()) }
+
+// actsOnce is actsFor since since, the days Check and Finished list, read
+// once, by whichever part of a read needs it first: Check
 // leaves out what Finished lists.
-func actsOnce(me *core.Actor, spaces []space, now int64) actsRead {
-	since := now - checkDays.Milliseconds()
+func actsOnce(me *core.Actor, spaces []space, since *store.Since) actsRead {
 	var acts []youAct
 	read := false
 	return func(ctx context.Context, q store.Queryer) ([]youAct, error) {

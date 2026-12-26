@@ -440,11 +440,12 @@ func askedIn(ctx context.Context, q store.Queryer, spaces []int64, actor string,
 	if len(spaces) == 0 {
 		return nil, nil
 	}
-	args := []any{api.LabelQuestion, api.EntryQuestion, actor, api.EntryOpen, api.EntryAnswered, since}
+	args := []any{api.LabelQuestion, actor, api.EntryOpen, api.EntryAnswered, since}
 	for _, ws := range spaces {
 		args = append(args, ws)
 	}
-	// + keeps SQLite on entry_type_state, the questions, where a plain
+	// By entry_question_author, which the planners take only for its own
+	// words, the type not bound. + keeps SQLite on it, where a plain
 	// workspace_id has it read a workspace's every entry.
 	rows, err := q.QueryContext(ctx, `SELECT e.workspace_id, e.id, e.ticket_id, w.key, t.number, e.body, COALESCE(e.addressee, ''), COALESCE(a.handle, ''),
 		e.created_at, e.created_seq, e.state, COALESCE(e.resolution, ''), COALESCE(e.closed_at, 0),
@@ -454,7 +455,7 @@ func askedIn(ctx context.Context, q store.Queryer, spaces []int64, actor string,
 		FROM entry e JOIN ticket t ON t.workspace_id = e.workspace_id AND t.id = e.ticket_id
 		JOIN workspace w ON w.id = e.workspace_id
 		LEFT JOIN actor a ON a.id = e.author_id
-		WHERE e.type = ? AND e.author_id = ?
+		WHERE e.type = '`+api.EntryQuestion+`' AND e.author_id = ?
 		AND (e.state = ? OR e.state = ? AND e.closed_at >= ? AND e.closed_by <> e.author_id)
 		AND +e.workspace_id IN `+store.Marks(len(spaces))+` ORDER BY e.created_seq`, args...)
 	if err != nil {

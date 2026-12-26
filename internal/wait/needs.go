@@ -316,13 +316,17 @@ var guardFyiClosed = guard.Declare("fyi_wait_closed",
 // ending is one row. Each row's id is its event's, e<workspace>.<seq>.
 // Without words, the rows leave out what each wait waited on: a read that
 // only counts them.
-func Check(ctx context.Context, q store.Queryer, human string, workspaces []int64, since api.CheckCursor, words bool) ([]api.CheckRow, error) {
+func Check(ctx context.Context, q store.Queryer, human string, workspaces []int64, since *store.Since, words bool) ([]api.CheckRow, error) {
 	var out []api.CheckRow
 	closed := EventClosed
 	if guardFyiClosed.Off() {
 		closed = EventSatisfied
 	}
 	for _, ws := range workspaces {
+		from, err := since.Seq(ctx, q, ws)
+		if err != nil {
+			return nil, err
+		}
 		// +e.seq keeps SQLite, which has no statistics, on event_type: ORDER BY e.seq would walk the workspace's every event by seq to skip a sort.
 		rows, err := q.QueryContext(ctx, `SELECT e.seq, e.at, e.object_id, w.key, t.number, t.title, x.kind, x.target, COALESCE(x.condition, ''),
 			e.payload
@@ -331,7 +335,7 @@ func Check(ctx context.Context, q store.Queryer, human string, workspaces []int6
 			JOIN ticket t ON t.workspace_id = x.workspace_id AND t.id = x.ticket_id
 			JOIN workspace w ON w.id = e.workspace_id
 			JOIN ticket_assignee a ON a.workspace_id = x.workspace_id AND a.ticket_id = x.ticket_id AND a.actor_id = ?
-			WHERE e.workspace_id = ? AND e.type IN (?, ?) AND e.at >= ? ORDER BY +e.seq`, human, ws, EventSatisfied, closed, since.At)
+			WHERE e.workspace_id = ? AND e.type IN (?, ?) AND e.seq > ? AND e.at >= ? ORDER BY +e.seq`, human, ws, EventSatisfied, closed, from, since.At)
 		if err != nil {
 			return nil, err
 		}
@@ -398,12 +402,16 @@ type FinishedWait struct {
 // since, in the workspaces named, that were owed to person human, as owed
 // rows read who owes a wait (resolve): by role, by whoever sent the ticket
 // for approval, or shared with them to approve. Newest first.
-func Finished(ctx context.Context, q store.Queryer, human string, workspaces []int64, since int64) ([]FinishedWait, error) {
+func Finished(ctx context.Context, q store.Queryer, human string, workspaces []int64, since *store.Since) ([]FinishedWait, error) {
 	var out []FinishedWait
 	for _, ws := range workspaces {
+		from, err := since.Seq(ctx, q, ws)
+		if err != nil {
+			return nil, err
+		}
 		rows, err := q.QueryContext(ctx, `SELECT e.seq, e.at, e.payload, x.id, x.ticket_id, x.target, COALESCE(x.owed_by, '')
 			FROM event e JOIN wait x ON x.workspace_id = e.workspace_id AND x.id = e.object_id
-			WHERE e.workspace_id = ? AND e.type = ? AND x.kind = ? AND e.at >= ? ORDER BY +e.seq DESC`, ws, EventSatisfied, KindApproval, since)
+			WHERE e.workspace_id = ? AND e.type = ? AND x.kind = ? AND e.seq > ? AND e.at >= ? ORDER BY +e.seq DESC`, ws, EventSatisfied, KindApproval, from, since.At)
 		if err != nil {
 			return nil, err
 		}

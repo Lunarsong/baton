@@ -37,10 +37,11 @@ func sourceParty(p api.Party) *party {
 }
 
 // pendingIn lists a workspace's decisions that still ask something of
-// someone: open or delegated, or with a ratification pending.
+// someone: open or delegated, or with a ratification pending. The planners
+// take the index decision_pending only for its own words, no value bound.
 func pendingIn(ctx context.Context, q store.Queryer, ws int64) ([]*row, error) {
-	return rowsIn(ctx, q, ws, "d.workspace_id = ? AND (d.state IN (?, ?) OR d.ratification = ?)",
-		ws, api.DecisionOpen, api.DecisionDelegated, api.RatificationPending)
+	return rowsIn(ctx, q, ws, "d.workspace_id = ? AND (d.state IN ('"+api.DecisionOpen+"', '"+api.DecisionDelegated+
+		"') OR d.ratification = '"+api.RatificationPending+"')", ws)
 }
 
 // rowsIn lists workspace ws's decisions that where picks, by number, each
@@ -391,7 +392,7 @@ type checkEvent struct {
 // (answered_for_you); and, for FYI, their decisions gone moot, superseded
 // or overridden, and ratifications of theirs that stood. Each row's id is
 // its event's, e<workspace>.<seq>.
-func Check(ctx context.Context, q store.Queryer, human string, workspaces []int64, since api.CheckCursor) ([]api.CheckRow, error) {
+func Check(ctx context.Context, q store.Queryer, human string, workspaces []int64, since *store.Since) ([]api.CheckRow, error) {
 	var handle string
 	if err := q.QueryRowContext(ctx, "SELECT handle FROM actor WHERE id = ?", human).Scan(&handle); err != nil {
 		if store.IsNoRows(err) {
@@ -401,7 +402,7 @@ func Check(ctx context.Context, q store.Queryer, human string, workspaces []int6
 	}
 	var out []api.CheckRow
 	for _, ws := range workspaces {
-		evs, err := checkEvents(ctx, q, ws, since.At)
+		evs, err := checkEvents(ctx, q, ws, since)
 		if err != nil {
 			return nil, err
 		}
@@ -504,13 +505,17 @@ func Check(ctx context.Context, q store.Queryer, human string, workspaces []int6
 // and whose it is, never its context, evidence or search text: one
 // statement reads the events and their decisions together, and an event
 // whose decision is gone is left out.
-func checkEvents(ctx context.Context, q store.Queryer, ws, since int64) ([]checkEvent, error) {
+func checkEvents(ctx context.Context, q store.Queryer, ws int64, since *store.Since) ([]checkEvent, error) {
+	from, err := since.Seq(ctx, q, ws)
+	if err != nil {
+		return nil, err
+	}
 	// +e.seq keeps SQLite, which has no statistics, on event_type: ORDER BY e.seq would walk the workspace's every event by seq to skip a sort.
 	rows, err := q.QueryContext(ctx, `SELECT e.seq, e.at, e.type, e.actor, e.payload, w.key, d.number, d.question, d.options,
 		COALESCE(d.ratified_by, ''), d.raised_by, d.addressee, d.addressees FROM event e
 		JOIN decision d ON d.workspace_id = e.workspace_id AND d.id = e.object_id JOIN workspace w ON w.id = d.workspace_id
-		WHERE e.workspace_id = ? AND e.object_type = ? AND e.at >= ? AND e.type IN (?, ?, ?, ?, ?, ?) ORDER BY +e.seq`,
-		ws, ObjectType, since, EventDefaulted, EventAnswered, EventMoot, EventSuperseded, EventOverridden, EventStood)
+		WHERE e.workspace_id = ? AND e.object_type = ? AND e.seq > ? AND e.at >= ? AND e.type IN (?, ?, ?, ?, ?, ?) ORDER BY +e.seq`,
+		ws, ObjectType, from, since.At, EventDefaulted, EventAnswered, EventMoot, EventSuperseded, EventOverridden, EventStood)
 	if err != nil {
 		return nil, err
 	}

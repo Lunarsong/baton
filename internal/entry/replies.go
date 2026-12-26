@@ -104,10 +104,16 @@ const replyTextLen = 120
 // review, in the same review.submit, folds into the review's row (R294):
 // the row leads to the review and its words start with the verdict. With
 // words false a row carries no title or text, for a read that counts them.
-func Replies(ctx context.Context, q store.Queryer, human string, answer map[string]bool, ws []int64, since int64, words bool) ([]api.CheckRow, error) {
+// The read starts at days, a time no later than since whose place in each
+// workspace is known.
+func Replies(ctx context.Context, q store.Queryer, human string, answer map[string]bool, ws []int64, days *store.Since, since int64, words bool) ([]api.CheckRow, error) {
 	var out []api.CheckRow
 	own, asked := !guardReplyOwn.Off(), !guardReplySkipsAsked.Off()
 	for _, w := range ws {
+		from, err := days.Seq(ctx, q, w)
+		if err != nil {
+			return nil, err
+		}
 		// r is the review a finding names as its target, by the finding's
 		// author in the same write: only review.submit gives a finding a
 		// target, and it writes the review and its findings at one time.
@@ -122,8 +128,9 @@ func Replies(ctx context.Context, q store.Queryer, human string, answer map[stri
 			LEFT JOIN entry x ON e.type = ? AND x.workspace_id = e.workspace_id AND x.id = e.target_entry_id
 			LEFT JOIN entry r ON e.type = ? AND r.workspace_id = e.workspace_id AND r.id = e.target_entry_id AND r.type = ?
 				AND r.author_id = e.author_id AND r.created_at = e.created_at
-			WHERE t.workspace_id = ? AND e.workspace_id = t.workspace_id AND e.ticket_id = t.id AND t.created_by = ? AND e.created_at >= ? AND e.state <> ?
-			ORDER BY e.created_seq DESC`, api.EntryAnswer, api.EntryFinding, api.EntryReview, w, human, since, api.EntryWithdrawn)
+			WHERE t.workspace_id = ? AND e.workspace_id = t.workspace_id AND e.ticket_id = t.id AND t.created_by = ?
+			AND e.created_seq > ? AND e.created_at >= ? AND e.state <> ?
+			ORDER BY e.created_seq DESC`, api.EntryAnswer, api.EntryFinding, api.EntryReview, w, human, from, since, api.EntryWithdrawn)
 		if err != nil {
 			return nil, err
 		}

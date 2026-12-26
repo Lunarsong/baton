@@ -56,12 +56,12 @@ func TestCheckReadsDecisionsOnce(t *testing.T) {
 		ctx := context.Background()
 		lead := w.ActorID("lead")
 		ws := []int64{w.WS("PA")}
-		plain, err := decision.Check(ctx, w.Store().R, lead, ws, api.CheckCursor{})
+		plain, err := decision.Check(ctx, w.Store().R, lead, ws, store.NewSince(0))
 		if err != nil {
 			t.Fatal(err)
 		}
 		c := &rowReads{q: w.Store().R}
-		counted, err := decision.Check(ctx, c, lead, ws, api.CheckCursor{})
+		counted, err := decision.Check(ctx, c, lead, ws, store.NewSince(0))
 		if err != nil {
 			t.Fatal(err)
 		}

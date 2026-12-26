@@ -58,7 +58,12 @@ func TestCheckReadsWhatItShows(t *testing.T) {
 		if _, err := ticket.Review(context.Background(), pr, &core.Actor{ID: w.ActorID("impl-1"), Handle: "impl-1", Kind: core.KindAgent}, []int64{w.WS(apitest.PA)}, now); err != nil {
 			t.Fatal(err)
 		}
+		trees := 0
 		for _, s := range pr.stmts {
+			// The projects and what is under them, read for the paused work.
+			if strings.Contains(strings.Join(strings.Fields(s), " "), "parent_id FROM ticket WHERE workspace_id = ? AND (") {
+				trees++
+			}
 			// working_unheld makes a person no Check row (BAT-D50 B).
 			if strings.Contains(s, "k.code = '"+api.BehindUnheld+"'") {
 				t.Errorf("Check reads the reason no row of it gives:\n%s", s)
@@ -68,6 +73,9 @@ func TestCheckReadsWhatItShows(t *testing.T) {
 					t.Errorf("Check reads %s of every decision it looks at, which no row says:\n%s", words, s)
 				}
 			}
+		}
+		if trees != 1 {
+			t.Errorf("Check walks the workspace's tickets %d times for its projects and what is under them; want once", trees)
 		}
 		for name, r := range checkReads {
 			n := 0
@@ -90,6 +98,30 @@ func TestCheckReadsWhatItShows(t *testing.T) {
 			if n == 0 {
 				t.Errorf("no read of %s in %d statements", name, len(pr.stmts))
 			}
+		}
+		// The flags of tickets named read those tickets, not every one in their states.
+		// Three, for which SQLite would take the states' index were they named too.
+		var id string
+		if err := w.Store().R.QueryRowContext(context.Background(), "SELECT id FROM ticket WHERE workspace_id = ? AND number = ?",
+			w.WS(apitest.PA), numberOf(t, made.Ticket.Key)).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		one, named := &planReads{Queryer: w.Store().R}, 0
+		if _, err := ticket.BehindIn(context.Background(), one, w.WS(apitest.PA), []string{id, "t_none", "t_other"}, now); err != nil {
+			t.Fatal(err)
+		}
+		for i, s := range one.stmts {
+			if !strings.Contains(s, "AS holder") {
+				continue
+			}
+			named++
+			plan := strings.Join(queryPlan(t, w.Store().R, engine, s, one.args[i]), "\n")
+			if engine == store.SQLite && !strings.Contains(plan, "SEARCH t USING INDEX sqlite_autoindex_ticket_2 (workspace_id=? AND id=?)") {
+				t.Errorf("the flags of tickets named do not find them by id:\n%s\nits plan:\n%s", s, plan)
+			}
+		}
+		if named != 1 {
+			t.Errorf("the flags of tickets named read their holders %d times; want once", named)
 		}
 	})
 }

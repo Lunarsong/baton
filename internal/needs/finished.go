@@ -30,10 +30,10 @@ var (
 // that the person may want to look at, in the last 30 days, less the rows
 // they dismissed: the tickets approved by review whose approval was owed
 // to them, while each stands on that approval, and the acts coordinators
-// did in their place, in the same days (acted). A row's id is its event, e<workspace>.<seq>:
+// did in their place, in the same days (days, acted). A row's id is its event, e<workspace>.<seq>:
 // the one that satisfied the approval wait, or the coordinator's. An agent
 // has none.
-func finishedRows(ctx context.Context, q store.Queryer, a *core.Actor, spaces []space, now int64, acted actsRead) ([]api.FinishedRow, error) {
+func finishedRows(ctx context.Context, q store.Queryer, a *core.Actor, spaces []space, days *store.Since, acted actsRead) ([]api.FinishedRow, error) {
 	if a.Kind != core.KindHuman {
 		return nil, nil
 	}
@@ -41,7 +41,7 @@ func finishedRows(ctx context.Context, q store.Queryer, a *core.Actor, spaces []
 	for i, s := range spaces {
 		ids[i] = s.id
 	}
-	found, err := wait.Finished(ctx, q, a.ID, ids, now-checkDays.Milliseconds())
+	found, err := wait.Finished(ctx, q, a.ID, ids, days)
 	if err != nil {
 		return nil, err
 	}
@@ -204,7 +204,8 @@ func dismissFinished(ctx context.Context, c *core.ReadCmd, in *api.FinishedDismi
 		if err != nil {
 			return err
 		}
-		if rows, err = finishedRows(ctx, q, c.Actor, spaces, c.Now, actsOnce(c.Actor, spaces, c.Now)); err != nil {
+		days := checkSince(c.Now)
+		if rows, err = finishedRows(ctx, q, c.Actor, spaces, days, actsOnce(c.Actor, spaces, days)); err != nil {
 			return err
 		}
 		read, err = dismissed(ctx, q, c.Actor.ID)

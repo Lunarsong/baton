@@ -20,7 +20,8 @@ func CheckReads(ctx context.Context, q store.Queryer, a *core.Actor, now int64) 
 	if err != nil {
 		return err
 	}
-	_, _, _, err = checkRows(ctx, q, &core.ReadCmd{Actor: a, Now: now}, spaces, true, true, nil, actsOnce(a, spaces, now))
+	days := checkSince(now)
+	_, _, _, err = checkRows(ctx, q, &core.ReadCmd{Actor: a, Now: now}, spaces, true, true, nil, days, actsOnce(a, spaces, days))
 	return err
 }
 
@@ -165,7 +166,8 @@ func FinishedReads(ctx context.Context, q store.Queryer, a *core.Actor, now int6
 	if err != nil {
 		return nil, err
 	}
-	return finishedRows(ctx, q, a, spaces, now, actsOnce(a, spaces, now))
+	days := checkSince(now)
+	return finishedRows(ctx, q, a, spaces, days, actsOnce(a, spaces, days))
 }
 
 // ActsTwice reads the acts coordinators did for a through q at now, twice,
@@ -175,7 +177,7 @@ func ActsTwice(ctx context.Context, q store.Queryer, a *core.Actor, now int64) e
 	if err != nil {
 		return err
 	}
-	acted := actsOnce(a, spaces, now)
+	acted := actsOnce(a, spaces, checkSince(now))
 	first, err := acted(ctx, q)
 	if err != nil {
 		return err
