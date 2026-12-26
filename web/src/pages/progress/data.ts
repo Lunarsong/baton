@@ -46,6 +46,9 @@ export function useHasProjects(ws: string): boolean | undefined {
   return one.data ? (one.data.tickets ?? []).length > 0 : undefined
 }
 
+/** The tickets' events, whole: a move's payload says from where to where. */
+const MOVES = { limit: 500, types: ['ticket.*'], full: true }
+
 /** The page's live feed, as the board's: one stream from the first day's sequence number, its events gathered for a second; after a reset, onReset. */
 export function useProgressFeed(ws: string, asOf: number | undefined, onEvents: (es: FeedEvent[]) => void, onReset: () => void): void {
   const to = useRef({ onEvents, onReset })
@@ -56,8 +59,8 @@ export function useProgressFeed(ws: string, asOf: number | undefined, onEvents: 
     let news: FeedEvent[] = []
     const f = new ListFeed({
       after: `${ws}:${asOf}`,
-      read: (after, signal, short) => readEventList(after, short, { limit: 500 }, signal),
-      open: (after, resume, signal) => openEventStream(after, resume, { limit: 500 }, signal),
+      read: (after, signal, short) => readEventList(after, short, MOVES, signal),
+      open: (after, resume, signal) => openEventStream(after, resume, MOVES, signal),
       onEvents: (all: FeedEvent[]) => {
         news.push(...all.filter((e) => e.workspace === ws))
         if (!news.length || timer) return

@@ -5,14 +5,16 @@
 // alone, and today, with nothing done, is not drawn. Group by project puts a
 // slim header over each project's part of the day, In no project last, and
 // this browser remembers it. A picture opens in the viewer and gives the
-// focus back. Nothing scrolls sideways at 390 or 320, whatever a project is
-// called. axe on each. PROGRESS_SHOTS names a folder for the pictures that
+// focus back. Back from a ticket, and Forward to the page, finds the reader's
+// place. A read that fails leaves the focus on Try again. Nothing scrolls
+// sideways at 390 or 320, whatever a project is called. axe on each. PROGRESS_SHOTS names a folder for the pictures that
 // go beside the drawings.
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
-import { want, type WebClient } from './support/api'
+import { agentOn, want, type WebClient } from './support/api'
+import { config } from './support/approve'
 import { child, newArc } from './support/arcs'
 import { move, TO_APPROVAL } from './support/decision'
 import { expect, test } from './support/fixtures'
@@ -33,16 +35,25 @@ async function picture(page: Page, name: string) {
 
 type Baton = Parameters<typeof writeDb>[0]
 
-/** Has tickets done at noon, daysAgo days before the browser's today. A ticket with no move of its own reads as finished by agents; one a person approved keeps that. */
+/** Has tickets done at noon, daysAgo days before the browser's today. A ticket with no move of its own reads as nobody's; one moved to done keeps who approved or closed it. */
 async function finish(baton: Baton, page: Page, tickets: string[], daysAgo: number) {
   const at = await page.evaluate((n) => new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate() - n, 12).getTime(), daysAgo)
   await writeDb(baton, `UPDATE ticket SET state = 'done', state_entered_at = ${at} WHERE workspace_id = (SELECT id FROM workspace WHERE key = 'PA') AND number IN (${tickets.map((t) => t.split('-')[1]).join(', ')})`)
 }
 
+const DONE = { fields: { merged_revision: 'a1b2c3d4' } }
+
+/** Moves a ticket along to, by who. */
+async function moves(who: Parameters<typeof move>[0], key: string, to: [string, Record<string, unknown>][]) {
+  for (const [state, extra] of to) want(await move(who, key, state, extra), 200, `${key} to ${state}`)
+}
+
 /**
- * Two days ago: Gift cards has two tickets with pictures of the result and
- * one technical; Receipts twelve technical; no project has one lead
- * approved and one technical. Five days ago: one technical, in no project.
+ * Two days ago: Gift cards has two tickets with pictures of the result, one
+ * closed by lead and one by an agent, and one technical; Receipts twelve
+ * technical; no project has one lead approved and one technical. Five days
+ * ago: one technical, in no project. The workflow lets anyone close a ticket
+ * from review.
  */
 async function world(baton: Baton, lead: WebClient, page: Page) {
   want(await lead.call('POST', '/v1/workspaces', { key: 'PA', name: 'Project A', admin: 'lead' }), 201, 'workspace.create PA')
@@ -50,16 +61,31 @@ async function world(baton: Baton, lead: WebClient, page: Page) {
   const receipts = await newArc(lead, 'Receipts: one a person can read')
   const shown = [await child(lead, cards, 'The total is wrong when a gift card and a discount are combined'), await child(lead, cards, 'Pay a part with a gift card')]
   for (const t of shown) await ready(lead, t, await attach(lead, t, 'a-desktop.png'))
+  const { config: cfg, config_version } = await config(lead)
+  cfg.workflow.transitions.push({ from: ['in-review'], to: 'done' })
+  want(await lead.call('PUT', '/v1/workspaces/PA/config', { expected_version: config_version, config: cfg }), 200, 'config.change')
+  const impl = await agentOn(lead, 'PA', 'impl-1', 'box-a', 'implementer', ['read', 'write'])
+  for (const t of shown) await moves(lead, t, TO_APPROVAL.slice(0, 3))
+  await moves(lead, shown[0]!, [['done', DONE]])
+  await moves(impl.session, shown[1]!, [['done', DONE]])
   const technical = [await child(lead, cards, 'Store a card number once')]
   for (let i = 1; i <= 12; i++) technical.push(await child(lead, receipts, `Receipt line ${i} reads from one place`))
   technical.push(await newTicket(lead, 'Run the export tests twice as fast', { goal: 'The export tests take half as long.' }))
   const approved = await newTicket(lead, 'The search field keeps its words', { goal: 'Going back to the search shows the **same words**.' })
-  for (const [to, extra] of [...TO_APPROVAL, ['approved', {}], ['done', { fields: { merged_revision: 'a1b2c3d4' } }]] as [string, Record<string, unknown>][]) want(await move(lead, approved, to, extra), 200, `${approved} to ${to}`)
+  await moves(lead, approved, [...TO_APPROVAL, ['approved', {}], ['done', DONE]])
   const quiet = await newTicket(lead, 'Name the build in the log', { goal: 'The log names the build.' })
   await page.goto('/')
   await finish(baton, page, [...shown, ...technical, approved], 2)
   await finish(baton, page, [quiet], 5)
   return { cards, receipts, shown, approved, quiet }
+}
+
+/** From the board to Progress, by the bar's link. */
+async function fromTheBar(page: Page, phone: boolean) {
+  await page.goto('/w/PA/board')
+  if (phone) await page.getByRole('button', { name: 'Menu' }).click()
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Progress' }).click()
+  await expect(page).toHaveURL(/\/w\/PA\/progress$/)
 }
 
 const axe = async (page: Page) => expect((await new AxeBuilder({ page }).include('main').analyze()).violations).toEqual([])
@@ -79,10 +105,7 @@ async function fits(page: Page) {
 test('a busy day has rows and one technical line, a quiet day the line alone; Show opens titles, ten at first, by the keyboard', async ({ baton, lead, leadPage: page }, info) => {
   test.setTimeout(180_000)
   const { shown, approved, receipts } = await world(baton, lead.web, page)
-  await page.goto('/w/PA/board')
-  if (info.project.name === 'phone') await page.getByRole('button', { name: 'Menu' }).click()
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Progress' }).click()
-  await expect(page).toHaveURL(/\/w\/PA\/progress$/)
+  await fromTheBar(page, info.project.name === 'phone')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Progress')
 
   const days = page.getByTestId('progress-day')
@@ -99,10 +122,11 @@ test('a busy day has rows and one technical line, a quiet day the line alone; Sh
   await expect(rows.nth(2)).toHaveAttribute('data-ticket', approved)
   await expect(rows.nth(2)).toContainText('approved by lead')
   await expect(rows.nth(2).locator('strong')).toHaveText('same words')
-  await expect(rows.nth(0)).toContainText('approved by agents')
-  await expect(busy.getByTestId('progress-technical')).toContainText(`14 technical tickets, approved by agents: 12 in ${receipts} Receipts, 1 in `)
+  await expect(busy.locator(`[data-ticket="${shown[0]}"]`)).toContainText('closed by lead')
+  await expect(busy.locator(`[data-ticket="${shown[1]}"]`)).toContainText('closed by agents')
+  await expect(busy.getByTestId('progress-technical')).toContainText(`14 technical tickets: 12 in ${receipts} Receipts, 1 in `)
   await expect(quiet.getByTestId('progress-row')).toHaveCount(0)
-  await expect(quiet.getByTestId('progress-technical')).toContainText('1 technical ticket, approved by agents')
+  await expect(quiet.getByTestId('progress-technical')).toHaveText('1 technical ticketShow')
   await fits(page)
   await axe(page)
   await picture(page, 'off')
@@ -199,4 +223,103 @@ test('one project’s part of Progress, and the way back to all', async ({ baton
   await axe(page)
   await page.getByRole('link', { name: 'Show every project' }).click()
   await expect(page.getByTestId('progress-day')).toHaveCount(2)
+})
+
+/** Five days that finished something: twelve technical tickets two days ago, one on each day before. */
+async function fiveDays(baton: Baton, lead: WebClient, page: Page) {
+  want(await lead.call('POST', '/v1/workspaces', { key: 'PA', name: 'Project A', admin: 'lead' }), 201, 'workspace.create PA')
+  const twelve: string[] = []
+  for (let i = 1; i <= 12; i++) twelve.push(await newTicket(lead, `Export line ${i} reads from one place`, { goal: 'The export reads each line once.' }))
+  await page.goto('/')
+  await finish(baton, page, twelve, 2)
+  for (let day = 3; day <= 6; day++) await finish(baton, page, [await newTicket(lead, `Name the build in log ${day}`)], day)
+}
+
+test('Back from a ticket, and Forward to the page, finds the days, the open list, the scroll and the link followed', async ({ baton, lead, leadPage: page }, info) => {
+  test.setTimeout(180_000)
+  await fiveDays(baton, lead.web, page)
+  await page.setViewportSize({ width: page.viewportSize()!.width, height: 500 })
+  await fromTheBar(page, info.project.name === 'phone')
+  const days = page.getByTestId('progress-day')
+  await expect(days).toHaveCount(3)
+  await page.getByTestId('progress-earlier').click()
+  await expect(days).toHaveCount(5)
+  await days.first().getByRole('button', { name: 'Show 12 technical tickets' }).click()
+  await days.first().getByRole('button', { name: 'Show 2 more' }).click()
+  const titles = days.first().getByTestId('progress-titles').getByRole('link')
+  await expect(titles).toHaveCount(12)
+  const link = titles.nth(10)
+  const key = (await link.getAttribute('href'))!.slice(3)
+  await page.evaluate(() => window.scrollTo(0, 260))
+  const at = await page.evaluate(() => window.scrollY)
+  expect(at).toBeGreaterThan(100)
+
+  const found = async () => {
+    await expect(page).toHaveURL(/\/progress$/)
+    await expect(days).toHaveCount(5)
+    await expect(titles).toHaveCount(12)
+    await expect(link).toBeFocused()
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(at)
+  }
+  await link.click()
+  await expect(page).toHaveURL(new RegExp(`/t/${key}$`))
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await page.goBack()
+  await found()
+  await page.goBack()
+  await expect(page).toHaveURL(/\/board$/)
+  await page.goForward()
+  await found()
+
+  // Reopened while the reader is on it, it has left its day: the day's heading has the focus.
+  await page.goForward()
+  await expect(page).toHaveURL(new RegExp(`/t/${key}$`))
+  want(await move(lead.web, key, 'ready', { reason: 'One line still reads from two.' }), 200, `${key} reopened`)
+  await page.goBack()
+  await expect(titles).toHaveCount(11)
+  await expect(days.first().getByRole('heading', { level: 2 })).toHaveText(/ · 11 finished$/)
+  await expect(days.first().getByRole('heading', { level: 2 })).toBeFocused()
+
+  // A visit of its own starts afresh.
+  await fromTheBar(page, info.project.name === 'phone')
+  await expect(days).toHaveCount(3)
+  await expect(titles).toHaveCount(0)
+})
+
+test('Earlier or Show more that fails leaves one Try again, with the focus on it, and goes on from there', async ({ baton, lead, leadPage: page }) => {
+  test.setTimeout(180_000)
+  await fiveDays(baton, lead.web, page)
+  await page.goto('/w/PA/progress')
+  const days = page.getByTestId('progress-day')
+  await expect(days).toHaveCount(3)
+  const reads = (u: URL) => u.pathname.endsWith('/progress') && u.pathname.startsWith('/v1/')
+  const refuse = () => page.route(reads, (r) => r.fulfill({ status: 500, contentType: 'application/problem+json', body: JSON.stringify({ title: 'Internal error', status: 500 }) }))
+  const again = page.getByRole('button', { name: 'Try again' })
+
+  await days.first().getByRole('button', { name: 'Show 12 technical tickets' }).click()
+  const titles = days.first().getByTestId('progress-titles').getByRole('link')
+  await expect(titles).toHaveCount(10)
+  await refuse()
+  await days.first().getByRole('button', { name: 'Show 2 more' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(again).toHaveCount(1)
+  await expect(again).toBeFocused()
+  await axe(page)
+  await page.unroute(reads)
+  await page.keyboard.press('Enter')
+  await expect(titles).toHaveCount(12)
+  await expect(titles.nth(10)).toBeFocused()
+
+  await refuse()
+  await page.getByTestId('progress-earlier').focus()
+  await page.keyboard.press('Enter')
+  await expect(again).toHaveCount(1)
+  await expect(again).toBeFocused()
+  await expect(page.getByTestId('progress-earlier')).toHaveCount(0)
+  await axe(page)
+  await picture(page, 'earlier-failed')
+  await page.unroute(reads)
+  await page.keyboard.press('Enter')
+  await expect(days).toHaveCount(5)
+  await expect(days.nth(3).getByRole('heading', { level: 2 })).toBeFocused()
 })

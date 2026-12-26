@@ -19,6 +19,8 @@ let asked: Query[] = []
 let projects = 1
 let answer: (q: Query) => Answer
 let heard: ((es: unknown[]) => void) | undefined
+let follow: { read: (after: string, signal: AbortSignal, short: boolean) => unknown; open: (after: string, resume: boolean, signal: AbortSignal) => unknown } | undefined
+let feeds: Record<string, unknown>[] = []
 
 vi.mock('../api/client', async (orig) => ({
   ...((await orig()) as Record<string, unknown>),
@@ -28,6 +30,10 @@ vi.mock('../api/client', async (orig) => ({
       if (path.endsWith('/config')) return { config: { workflow: { states: [{ name: 'doing', category: 'active' }, { name: 'done', category: 'done' }] } }, arc_workflow_effective: { states: [] } }
       if (path.endsWith('/tickets') && projects < 0) return Promise.reject(new Error('refused'))
       if (path.endsWith('/tickets')) return { tickets: Array.from({ length: projects }, () => ({ key: 'PA-20' })) }
+      if (path.startsWith('/v1/events')) {
+        feeds.push(params.query)
+        return {}
+      }
       if (path.endsWith('/progress')) {
         asked.push(params.query)
         return answer(params.query)
@@ -42,8 +48,9 @@ vi.mock('../session', async (orig) => {
 })
 vi.mock('../lib/listFeed', () => ({
   ListFeed: class {
-    constructor(o: { onEvents: (es: unknown[]) => void }) {
+    constructor(o: { onEvents: (es: unknown[]) => void } & NonNullable<typeof follow>) {
       heard = o.onEvents
+      follow = o
     }
     async run() {}
     stop() {}
@@ -512,5 +519,11 @@ describe('live', () => {
     expect(await hear([move('PA-9', 'doing', 'done')])).toEqual([day(26)])
     expect(await hear([move('PA-2', 'done', 'doing')])).toEqual([day(24)])
     expect(await hear([move('PA-3', 'todo', 'doing')])).toEqual([])
+    // An event has its from and to only where it is asked for whole.
+    const { signal } = new AbortController()
+    feeds = []
+    await follow!.read('PA:9', signal, true)
+    await follow!.open('PA:9', false, signal)
+    expect(feeds).toEqual([expect.objectContaining({ after: 'PA:9', full: true }), expect.objectContaining({ after: 'PA:9', full: true })])
   })
 })
