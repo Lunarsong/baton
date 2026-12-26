@@ -117,6 +117,11 @@ test('where the move to Checking asks for a reason, the button opens the move’
   const [at, back] = [(await go.boundingBox())!, (await page.getByTestId('arc-send-back').boundingBox())!]
   expect(at.y, 'one row').toBe(back.y)
   expect(at.x + at.width).toBeLessThanOrEqual(page.viewportSize()!.width - (info.project.name === 'phone' ? 16 : 0))
+  if (info.project.name === 'phone') {
+    // The page keeps the room that the bar takes, whatever its button says.
+    const bar = Math.round((await page.getByTestId('arc-call-acts').boundingBox())!.height)
+    await expect.poll(() => page.evaluate(() => getComputedStyle(document.body).paddingBottom)).toBe(`${bar}px`)
+  }
   await pictures(page, 'long')
   await go.click()
   const dialog = page.getByRole('dialog')
