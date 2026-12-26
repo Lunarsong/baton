@@ -219,6 +219,24 @@ fail postgres check_steps_count ./internal/needs TestArcStepsAcknowledge
 fail sqlite check_steps_own_line ./internal/needs TestArcStepsAcknowledge
 fail postgres check_steps_own_line ./internal/needs TestArcStepsAcknowledge
 
+# BAT-283: a project being built has a line once its every ticket is closed, and none that nobody holds it.
+fail sqlite check_tickets_closed ./internal/needs TestTicketsClosedLine
+fail postgres check_tickets_closed ./internal/needs TestTicketsClosedLine
+fail sqlite items_settled_built ./internal/needs TestTicketsClosedLine
+fail postgres items_settled_built ./internal/needs TestTicketsClosedLine
+fail sqlite check_tickets_closed_again ./internal/needs TestTicketsClosedAcknowledge
+fail postgres check_tickets_closed_again ./internal/needs TestTicketsClosedAcknowledge
+fail sqlite check_tickets_closed_edit ./internal/needs TestTicketsClosedWhoMoves
+fail postgres check_tickets_closed_edit ./internal/needs TestTicketsClosedWhoMoves
+fail sqlite check_tickets_closed_other ./internal/needs TestTicketsClosedOthers
+fail postgres check_tickets_closed_other ./internal/needs TestTicketsClosedOthers
+fail sqlite check_tickets_closed_other ./internal/needs TestStepsWithoutTicketsOthers
+fail postgres check_tickets_closed_other ./internal/needs TestStepsWithoutTicketsOthers
+fail sqlite check_arc_line_viewer ./internal/needs TestTicketsClosedViewer
+fail postgres check_arc_line_viewer ./internal/needs TestTicketsClosedViewer
+fail sqlite handoff_built ./internal/needs TestBuiltProjectHandedOff
+fail postgres handoff_built ./internal/needs TestBuiltProjectHandedOff
+
 # The find step (find-step plan, appendix B). 2b: merged and fixed_by rows grouped.
 fail sqlite check_find_grouped ./internal/needs TestCheckFindGrouped
 fail postgres check_find_grouped ./internal/needs TestCheckFindGrouped

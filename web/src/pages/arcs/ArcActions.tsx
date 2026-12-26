@@ -3,8 +3,9 @@
 // arc-checking.html draw it, with Send back… and the approval's one primary;
 // in Plan review, When you approve with Then put it in at the arcs
 // permission's edit level; Send back to shaping… in Building and Reopen…
-// once accepted, each asking a reason (arc-steps-compare.html row 3). Each
-// opens its own confirmation, and sends one ticket.transition: the plan's
+// once accepted, each asking a reason (arc-steps-compare.html row 3). Once
+// its every ticket is closed, Building has a call too, with Move to Checking
+// (BAT-283). Each opens its own confirmation, and sends one ticket.transition: the plan's
 // place rides on its approval (guard approve_place_atomic).
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
 import { api, call } from '../../api/client'
@@ -13,13 +14,14 @@ import type { components } from '../../api/schema'
 import { invalidate } from '../../api/useApi'
 import { ProblemNotice } from '../../components/ProblemNotice'
 import { ArcMark, Calendar, Check, Close, Fork, Handoff, Note, Shield, Undo } from '../../icons'
-import { approveFootLine, arcActions, dropMove, firstPlace, noteFocusFull, placeChoice, placeLine, shapeMove, type ArcMove } from '../../lib/arcActions'
+import { approveFootLine, arcActions, builtMove, builtWords, dropMove, firstPlace, noteFocusFull, placeChoice, placeLine, shapeMove, type ArcMove, type BuiltMove } from '../../lib/arcActions'
 import { arcAskHead, arcAskWords, arcShareChoices, mayShareArc, type ArcAsk } from '../../lib/arcApproval'
-import { callWordParts, decisionCall, firstStateNeeds, makeWords, noneWords, planGroups, planTally, stepsWithNone, type ArcPhase } from '../../lib/arcPage'
+import { callWordParts, decisionCall, firstStateNeeds, hasNone, makeWords, noneWords, planGroups, planTally, stepsWithNone, type ArcPhase } from '../../lib/arcPage'
 import { arcsLevel, countsIn, dayDate, goesWith, placeOf, placeWords, type Focus } from '../../lib/arcs'
 import { askedWhom, cap, defaultText } from '../../lib/decisions'
 import { plural } from '../../lib/format'
 import { usePhone } from '../../lib/hooks'
+import { useFootFree, useStickyBar } from '../../lib/stickyBar'
 import { useSession } from '../../session'
 import { Alert } from '../../ui/Alert'
 import { Button, ButtonLink } from '../../ui/Button'
@@ -30,6 +32,7 @@ import { Panel } from '../../ui/Panel'
 import { TextArea } from '../../ui/TextField'
 import { useToast } from '../../ui/Toast'
 import { ApprovalCall, ApprovalLeanings, ApprovalShare } from '../ticket/ApprovalCall'
+import { useClaim } from '../ticket/HoldLine'
 import { itemsKey } from '../ticket/ItemsBlock'
 import { useArcChildren, useArcItems, useAsksMe, usePlanner, type ArcProps } from './ArcPage'
 import { arcKeys, FocusMoved, putArc, useArcAsk, useArcsLevel, useArcWalk, useFocus, type ArcApprovalRead } from './data'
@@ -69,6 +72,18 @@ function useChoiceForPlanReview(key: string, inPlanReview: boolean) {
   )
 }
 
+/** The call's buttons; on a phone they are pinned at the screen's foot, but while a decision open on the page has its Send bar there. */
+function CallActs({ phone, children, ...rest }: { phone: boolean; children: ReactNode; 'data-testid'?: string }) {
+  const bar = useRef<HTMLDivElement>(null)
+  const pinned = useFootFree(bar) && phone
+  useStickyBar(bar, pinned)
+  return (
+    <div ref={bar} className={s.callActs} data-sticky-bar={pinned ? '' : undefined} {...rest}>
+      {children}
+    </div>
+  )
+}
+
 interface Props {
   t: T
   ws: string
@@ -84,6 +99,22 @@ interface Props {
   /** The project's open approval: whom it waits on, its shares and its leanings (BAT-245). */
   approval?: ArcApprovalRead
   now?: number
+  /** The move it is ready for while it is being built (useBuiltMove), sent by the page's own move flow, whose dialogs ask what it needs; busy while it is sent. holder is who holds the project: the move ends the claim of anyone but the person who makes it. */
+  built?: { move: BuiltMove; send: () => void; busy: boolean; holder?: string }
+}
+
+/**
+ * The move a project is ready for once its every ticket is closed (builtMove),
+ * read from what its page has already: ticket.get's rollup and its steps, and
+ * its claim, whose holder the call names. None for a ticket that is no project
+ * (no wf), which reads nothing.
+ */
+export function useBuiltMove(t: Pick<T, 'key' | 'state'> | undefined, wf: Props['wf'], rollup: S['ArcRollup'] | null | undefined): BuiltMove | undefined {
+  const key = wf && t?.key
+  const claim = useClaim(key)
+  const items = useArcItems(key).data
+  if (!t || !key || (!claim.data && !claim.error)) return undefined
+  return builtMove(wf, t.state, { states: rollup?.states, none: items && (items.items ?? []).filter(hasNone).length })
 }
 
 /**
@@ -115,7 +146,7 @@ function IdeaCall({ t, ws, wf, may, phone, onMove }: { t: T; ws: string; wf: Non
           {line && <p data-testid="arc-call-line">{line}</p>}
         </div>
         {may && (
-          <div className={s.callActs} data-sticky-bar={phone ? '' : undefined} data-testid="arc-call-acts">
+          <CallActs phone={phone} data-testid="arc-call-acts">
             {phone && (
               <p className={s.footHead}>
                 <b>{shape ? 'Shape this idea?' : 'Drop this idea?'}</b>
@@ -141,7 +172,7 @@ function IdeaCall({ t, ws, wf, may, phone, onMove }: { t: T; ws: string; wf: Non
                 Shape this
               </Button>
             )}
-          </div>
+          </CallActs>
         )}
       </section>
       {dropping && drop && (
@@ -364,17 +395,17 @@ export function ArcDecisionCall({ ws, rollup, me, roles, now, phase }: Pick<ArcP
           {d.default ? `. ${defaultText(fallback?.label ?? d.default.option, d.default.deadline, d.default.on_deadline, now)}` : '; until then nothing is chosen for you.'}
         </p>
       </div>
-      <div className={s.callActs} data-sticky-bar={phone ? '' : undefined}>
+      <CallActs phone={phone}>
         <ButtonLink variant="primary" to={`/d/${d.key}`} data-testid="arc-answer">
           Answer…
         </ButtonLink>
-      </div>
+      </CallActs>
     </section>
   )
 }
 
-/** Under the arc's line: the approval's call, or the one move back a person makes here. */
-export function ArcCall({ t, ws, wf, canWrite, onMove, asks, approval: open = {}, now: at = 0 }: Props) {
+/** Under the arc's line: the approval's call, the call of a project whose every ticket is closed, or the one move back a person makes here. */
+export function ArcCall({ t, ws, wf, canWrite, onMove, asks, approval: open = {}, now: at = 0, built }: Props) {
   const { me: session, membership } = useSession()
   const me = session?.person.handle ?? ''
   // Whom the approval waits on, and Share…, offered to one it waits on while someone else may approve it.
@@ -574,7 +605,7 @@ export function ArcCall({ t, ws, wf, canWrite, onMove, asks, approval: open = {}
         </div>
         {may && (
           // On a phone the buttons are pinned at the screen's foot under the question (plan-review-phone.html).
-          <div className={s.callActs} data-sticky-bar={phone ? '' : undefined} data-testid="arc-call-acts">
+          <CallActs phone={phone} data-testid="arc-call-acts">
             {phone && (
               <p className={s.footHead}>
                 <b>{plan ? 'Approve the plan?' : 'Accept the outcome?'}</b>
@@ -593,12 +624,48 @@ export function ArcCall({ t, ws, wf, canWrite, onMove, asks, approval: open = {}
             <Button variant="primary" icon={<Check size={14} />} onClick={() => setOpen(approve)} blocked={unread} aria-describedby={unread ? 'arc-call-line' : undefined} aria-haspopup="dialog" data-testid="arc-approve">
               {approve.send}
             </Button>
-          </div>
+          </CallActs>
         )}
         <ApprovalLeanings w={w} members={members} />
       </section>
       {what && <ArcWhenApproved t={t} ws={ws} wf={wf} canWrite={canWrite} />}
       </>
+    )
+  } else if (built) {
+    const m = built.move
+    const ends = built.holder !== me ? built.holder : undefined
+    const mayMove = canWrite && (!m.edit || f.edit) && (m.roles.length === 0 || m.roles.some((r) => (membership(ws)?.roles ?? []).includes(r)))
+    call = (
+      <section className={s.call} aria-labelledby="arc-call-title" data-testid="arc-call" data-call="built" data-arc-call="">
+        <span className={s.callIcon} aria-hidden="true">
+          <Check size={18} />
+        </span>
+        <div className={s.callText}>
+          <h2 id="arc-call-title">Every ticket is closed</h2>
+          <p data-testid="arc-call-line">{builtWords(m, mayMove, ends)}</p>
+        </div>
+        {(mayMove || back) && (
+          <CallActs phone={phone} data-testid="arc-call-acts">
+            {phone && (
+              <p className={s.footHead}>
+                <b>{mayMove ? `Move to ${m.label}?` : `Send back to ${back!.label.toLowerCase()}?`}</b>
+                <span className={s.sub}>{mayMove ? (ends ? `This ends ${ends}’s claim` : `Every ticket of ${t.key} is closed`) : `${t.key} goes to ${back!.label} · asks why`}</span>
+              </p>
+            )}
+            {back && (
+              <Button icon={<Undo size={14} />} aria-haspopup="dialog" data-testid="arc-send-back" onClick={() => setOpen(backOpen(back))}>
+                {/* Beside the move on a phone, in the words of the other calls' feet, which one row of two buttons has room for. */}
+                {phone && mayMove ? 'Send back…' : `Send back to ${back.label.toLowerCase()}…`}
+              </Button>
+            )}
+            {mayMove && (
+              <Button variant="primary" icon={<Check size={14} />} busy={built.busy} data-testid="arc-built-move" onClick={built.send}>
+                Move to {m.label}
+              </Button>
+            )}
+          </CallActs>
+        )}
+      </section>
     )
   } else if (back) {
     const m = back

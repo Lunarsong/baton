@@ -7,7 +7,7 @@
 // it first, the call's own or the live feed's. It lands only where the
 // person has not moved focus meanwhile (R372), and the strip says where the
 // arc moved.
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState, type RefObject } from 'react'
 import { guard } from '../../lib/guard'
 
 /**
@@ -80,4 +80,18 @@ export function landWhenFree(key: string, state: string, el: () => HTMLElement |
   }
   open.addEventListener('close', land, { once: true })
   return () => open.removeEventListener('close', land)
+}
+
+/**
+ * The landing of a call whose move the page's move flow sends (BAT-283): the
+ * call asks as it is pressed and sets asked, which the page clears once the
+ * move is made. busy is while the flow sends or has a dialog open; once it is
+ * done with no move made, the ask is dropped.
+ */
+export function useFlowLanding(key: string, asked: RefObject<boolean>, busy: boolean): void {
+  useEffect(() => {
+    if (busy || !asked.current) return
+    asked.current = false
+    dropLanding(key)
+  }, [key, asked, busy])
 }

@@ -99,13 +99,13 @@ it("starts a question at the live claim's holder, before the summary's agent and
   expect(get).toHaveBeenCalledWith('/v1/tickets/{key}/snapshot', expect.anything())
 })
 
-// One mark for one fact (BAT-D121): the panel's facts say Not moved, so the quiet mark is not drawn beside it.
-it.each([[false, 1], [true, 0]])('a quiet ticket’s mark in the panel; Not moved %s, %i marks', async (behind, marks) => {
+// Not moved in the panel's facts hides neither that the ticket is quiet nor when it goes back to Ready.
+it.each([false, true])('a quiet ticket’s mark in the panel; Not moved %s', async (behind) => {
   const since = Date.now() - 60_000
   get.mockImplementation(async (path: string) =>
     (path.endsWith('/snapshot') ? { data: { claim: { quiet: { since, until: since + 4 * 3_600_000, back_to: 'ready', actor: 'impl-1' } } } } : { data: { entries: [] } }) as never,
   )
-  const key = `PA-${marks + 20}`
+  const key = behind ? 'PA-20' : 'PA-21'
   Object.assign(ticket.current, { flags: behind ? { behind: { since, reasons: ['handed_off'], by: 'impl-1' } } : undefined })
   const host = document.createElement('div')
   document.body.append(host)
@@ -120,11 +120,9 @@ it.each([[false, 1], [true, 0]])('a quiet ticket’s mark in the panel; Not move
   })
   await act(async () => {})
   expect(host.querySelectorAll('[data-testid="ticket-not-moved"]')).toHaveLength(behind ? 1 : 0)
-  expect(host.querySelectorAll('[data-testid="card-quiet"]')).toHaveLength(marks)
+  expect(host.querySelectorAll('[data-testid="card-quiet"]')).toHaveLength(1)
   // In sight, not in the mark's tip alone.
-  const next = host.querySelector('[data-testid="peek-quiet-next"]')?.textContent
-  if (marks) expect(next).toMatch(/^impl-1’s claim ran out, and it goes back to ready (on|at) /i)
-  else expect(next).toBeUndefined()
+  expect(host.querySelector('[data-testid="peek-quiet-next"]')?.textContent).toMatch(/^impl-1’s claim ran out, and it goes back to ready (on|at) /i)
 })
 
 // A cut entry's More reads it whole (BAT-175): a read that fails is said,

@@ -65,6 +65,8 @@ export interface HoldLineProps {
   roles: readonly string[]
   /** A state's display name, by its key: a project's from the projects' workflow. */
   stateName: (key: string) => string
+  /** On a project's page, whose line goes on once its quiet hours are over (quietMeta). */
+  project?: boolean
   now: number
   /** Release from an active state without a hand-off: open the hand-off composer. */
   onHandoff: () => void
@@ -136,7 +138,7 @@ export function HoldLine(p: HoldLineProps) {
                 <span data-testid="hold-holder">Nobody holds it</span>
               </span>
               <span className={s.meta} data-testid="hold-unheld-meta">
-                {quietMeta(c.quiet, { state: p.stateName(p.t.state), backTo: c.quiet?.back_to && p.stateName(c.quiet.back_to), me: p.me }, p.now) ||
+                {quietMeta(c.quiet, { state: p.stateName(p.t.state), backTo: c.quiet?.back_to && p.stateName(c.quiet.back_to), me: p.me, project: p.project }, p.now) ||
                   unheldMeta(p.t.category, p.cur?.waits?.count ?? 0, names, c.last, p.now, handedOffWaiting(p.t.category, c.last, p.t.state_entered_at))}
               </span>
               {p.canWrite && p.t.category !== 'done' && p.t.category !== 'closed' && (

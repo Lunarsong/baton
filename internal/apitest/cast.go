@@ -66,7 +66,7 @@ func (w *World) newHuman(ctx context.Context, handle string, access Access, oper
 		created_at, created_by, updated_at, updated_by)
 		VALUES (?, 'web', ?, ?, ?, ?, '127.0.0.1', 'web', ?, ?, ?, ?)`,
 		sid, pid, cid, now, expires, now, pid, now, pid)
-	return &Client{w: w, Handle: handle, Kind: "human", web: true, secret: cookie, SessionID: sid, CredentialID: cid}
+	return &Client{w: w, Handle: handle, Kind: "human", web: true, secret: cookie, csrf: csrfToken(""), SessionID: sid, CredentialID: cid}
 }
 
 // actor returns an actor's id, adding it first if it is new.

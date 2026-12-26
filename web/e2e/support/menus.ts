@@ -74,7 +74,9 @@ export async function footOptions(page: Page, button: Locator): Promise<string[]
   await button.click()
   const panel = page.locator(`[id="${await button.getAttribute('aria-controls')}"]`)
   await expect(panel.locator('button, label').first()).toBeVisible()
-  const cut = await panel.evaluate((p, b) => {
+  const cut = await panel.evaluate(async (p, b) => {
+    // As a person sees it: an open menu follows its button once a frame, before the frame is drawn, so it is measured in a frame and never between two.
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
     const out: string[] = []
     const h = document.documentElement.clientHeight
     const w = document.documentElement.clientWidth

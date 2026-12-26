@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"baton/internal/api"
@@ -35,10 +36,9 @@ type Client struct {
 
 	web        bool
 	secret     string
-	csrf       string
-	csrfSet    bool    // csrf was set by WithCSRF, so it is sent as it is
-	readLimit  int     // sent as Baton-Read-Limit when above 0 (AskingFor)
-	program    *string // sent as Baton-Client, without Baton-Places (Program)
+	csrf       *atomic.Pointer[string] // the CSRF token sent, nil until read; a web client's, which several goroutines may share
+	readLimit  int                     // sent as Baton-Read-Limit when above 0 (AskingFor)
+	program    *string                 // sent as Baton-Client, without Baton-Places (Program)
 	connection *Client
 }
 
@@ -46,17 +46,33 @@ type Client struct {
 // auth.session first if it has none yet.
 func (c *Client) CSRF() string {
 	c.w.T.Helper()
-	if c.csrf == "" && !c.csrfSet {
+	if c.csrf == nil {
+		return ""
+	}
+	if c.csrf.Load() == nil {
 		c.fetchCSRF()
 	}
-	return c.csrf
+	if token := c.csrf.Load(); token != nil {
+		return *token
+	}
+	return ""
+}
+
+// csrfToken holds token for a web client, or none yet when it is empty.
+func csrfToken(token string) *atomic.Pointer[string] {
+	held := &atomic.Pointer[string]{}
+	if token != "" {
+		held.Store(&token)
+	}
+	return held
 }
 
 // WithCSRF returns a copy of a web client that sends token as its CSRF
 // token, or none when token is empty.
 func (c *Client) WithCSRF(token string) *Client {
 	cp := *c
-	cp.csrf, cp.csrfSet = token, true
+	cp.csrf = &atomic.Pointer[string]{}
+	cp.csrf.Store(&token) // sent as it is, an empty one too
 	return &cp
 }
 
@@ -82,7 +98,7 @@ func (c *Client) Program(name string) *Client {
 // auth.session.
 func (c *Client) Tab() *Client {
 	cp := *c
-	cp.csrf, cp.csrfSet = "", false
+	cp.csrf = csrfToken("")
 	return &cp
 }
 
@@ -187,8 +203,8 @@ func (c *Client) CallQuery(op string, params P, query url.Values, body any) *Res
 		}
 		rd = bytes.NewReader(enc)
 	}
-	if c.web && spec.HasBody() && c.csrf == "" && !c.csrfSet {
-		c.fetchCSRF()
+	if c.web && spec.HasBody() {
+		c.CSRF()
 	}
 	res := c.do(spec.Method, path, rd)
 	res.Op = op
@@ -222,8 +238,8 @@ func (c *Client) fetchCSRF() {
 	var s struct {
 		CSRFToken string `json:"csrf_token"`
 	}
-	if json.Unmarshal(res.Body, &s) == nil {
-		c.csrf = s.CSRFToken
+	if json.Unmarshal(res.Body, &s) == nil && s.CSRFToken != "" {
+		c.csrf.Store(&s.CSRFToken)
 	}
 }
 
@@ -242,8 +258,8 @@ func (c *Client) do(method, path string, body io.Reader) *Response {
 		req.AddCookie(&http.Cookie{Name: c.w.cookieName(), Value: c.secret})
 		req.Header.Set("Origin", c.w.origin())
 		req.Header.Set("Baton-Client", "web")
-		if c.csrf != "" {
-			req.Header.Set("X-CSRF-Token", c.csrf)
+		if token := c.csrf.Load(); token != nil && *token != "" {
+			req.Header.Set("X-CSRF-Token", *token)
 		}
 	case c.secret != "":
 		req.Header.Set("Authorization", "Bearer "+c.secret)

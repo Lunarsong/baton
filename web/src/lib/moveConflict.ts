@@ -38,7 +38,7 @@ export interface MoveAt {
  * its summary carries the summary's fields and version, and is met only
  * once the ticket's own version is the one sent, so its state stands.
  */
-export function moveConflict<T extends MoveAt>(t: T, p: ProblemDoc, config: Config | undefined): { t: T; summaryVersion?: number; conflict: MoveConflict } {
+export function moveConflict<T extends MoveAt>(t: T, p: ProblemDoc, config: Pick<Config, 'workflow'> | undefined): { t: T; summaryVersion?: number; conflict: MoveConflict } {
   const cur = (p.current ?? {}) as Record<string, unknown>
   const version = typeof cur.version === 'number' ? cur.version : undefined
   if (typeof cur.ticket === 'string') {

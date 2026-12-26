@@ -137,16 +137,16 @@ export function configTargets(cfg: Config | undefined, from: string): Target[] {
   })
 }
 
-export function categoryOf(cfg: Config | undefined, state: string): string | undefined {
+export function categoryOf(cfg: Pick<Config, 'workflow'> | undefined, state: string): string | undefined {
   return states(cfg).find((s) => s.name === state)?.category
 }
 
 /**
  * A move's toast: where the ticket went, then the open questions the move
  * closed with the ticket, or a reopen opened again (R209; the reply's
- * questions).
+ * questions). cfg has the workflow the ticket moves by, a project's its own.
  */
-export function movedText(cfg: Config | undefined, key: string, to: string, questions?: { count: number } | null): string {
+export function movedText(cfg: Pick<Config, 'workflow'> | undefined, key: string, to: string, questions?: { count: number } | null): string {
   const moved = `${key} moved to ${stateLabel(cfg, to)}.`
   const n = questions?.count ?? 0
   if (n === 0) return moved
@@ -430,7 +430,7 @@ export function tableColumns(declared: readonly string[] | null | undefined, row
 }
 
 /** Whether a state is finished: its category is done or closed. */
-export function isFinished(cfg: Config | undefined, state: string): boolean {
+export function isFinished(cfg: Pick<Config, 'workflow'> | undefined, state: string): boolean {
   const c = categoryOf(cfg, state)
   return c === 'done' || c === 'closed'
 }

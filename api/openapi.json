@@ -3075,7 +3075,7 @@
         "additionalProperties": false,
         "properties": {
           "actor": {
-            "description": "The agent concerned, who answered or acted (none on a lapsed claim or for what the server did by itself, as a default), or who wrote a reply or a mention, by handle; for steps_without_tickets in a person's Check, the agent that planned or holds the arc, or the person themselves",
+            "description": "The agent concerned, who answered or acted (none on a lapsed claim or for what the server did by itself, as a default), or who wrote a reply or a mention, by handle; for steps_without_tickets and tickets_closed in a person's Check, the agent that planned or holds the arc, or the person themselves, as when it is assigned to them or they asked for its plan",
             "examples": [
               "impl-1"
             ],
@@ -3108,7 +3108,7 @@
             "type": "string"
           },
           "code": {
-            "description": "A refusal's code, how a claim was lost (in News expired, returned when its ticket then went back to ready, revoked with its session, taken_over, broken, or moved or closed when someone else moved its ticket out of work or closed it; in Check quiet, while the ticket is still in its state, or returned, once it went back to ready), a Not moved ticket's newest reason, a stranded claim's end (session_ended, abandoned or connection_revoked, or lease for one that ran out on a ticket with no way back to ready), a stopped claim's stop (no_change), for merged what the agent did: merged or unmerged (a line of one agent's merges and unmerges has none), or for steps_without_tickets the part of the agent or person it names: planner (planned the arc) or holder (holds the arc, which another planned)",
+            "description": "A refusal's code, how a claim was lost (in News expired, returned when its ticket then went back to ready, revoked with its session, taken_over, broken, or moved or closed when someone else moved its ticket out of work or closed it; in Check quiet, while the ticket is still in its state, or returned, once it went back to ready), a Not moved ticket's newest reason, a stranded claim's end (session_ended, abandoned or connection_revoked, or lease for one that ran out on a ticket with no way back to ready), a stopped claim's stop (no_change), for merged what the agent did: merged or unmerged (a line of one agent's merges and unmerges has none), or for steps_without_tickets and tickets_closed the part of the agent or person it names: planner (planned the arc) or holder (holds the arc, which another planned), and, where the planner can no longer act and nobody holds the arc, assignee (the arc is assigned to them) or asker (they asked for its plan)",
             "examples": [
               "human_only"
             ],
@@ -3127,7 +3127,7 @@
             "type": "string"
           },
           "group": {
-            "description": "For a line of a person's Check that stands for two or more rows, Not moved or stale tickets of one agent and situation, one agent's merges and unmerges (merged) or the tickets one done fixer may have fixed (fixed_by, whose target is the fixer): its id, which needs.get's group lists the tickets of, each with its title and state, and read_marker.set's group acknowledges alone; count says how many. A steps_without_tickets row is a line of its own, one per arc, with its own group, which needs.get's group lists as the row itself: acknowledged, it stays so until the count of the arc's steps with no ticket rises",
+            "description": "For a line of a person's Check that stands for two or more rows, Not moved or stale tickets of one agent and situation, one agent's merges and unmerges (merged) or the tickets one done fixer may have fixed (fixed_by, whose target is the fixer): its id, which needs.get's group lists the tickets of, each with its title and state, and read_marker.set's group acknowledges alone; count says how many. A steps_without_tickets row is a line of its own, one per arc, with its own group, which needs.get's group lists as the row itself: acknowledged, it stays so until the count of the arc's steps with no ticket rises; so is a tickets_closed row, until another of the arc's tickets closes",
             "examples": [
               "g3.handoff_unmoved.a_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"
             ],
@@ -3148,7 +3148,7 @@
             "type": "string"
           },
           "move": {
-            "description": "For behind, in an agent's own Check: the move the ticket needs, in a few words, by the states' keys; for claim_lost there: the command that takes the ticket again; for steps_without_tickets: how to give the arc's steps their tickets",
+            "description": "For behind, in an agent's own Check: the move the ticket needs, in a few words, by the states' keys; for claim_lost there: the command that takes the ticket again; for steps_without_tickets: how to give the arc's steps their tickets; for tickets_closed: the move into Checking, or the command that claims the arc and makes it",
             "examples": [
               "move it to in-progress"
             ],
@@ -3228,6 +3228,7 @@
               "claim_stopped",
               "stale",
               "steps_without_tickets",
+              "tickets_closed",
               "merged",
               "fixed_by",
               "not_duplicate",
@@ -3263,7 +3264,7 @@
             "type": "integer"
           },
           "state": {
-            "description": "When the row's subject is a ticket: its state; for claim_stranded and stale, the state where nobody is working on it; for behind, the state the ticket stands in; for steps_without_tickets: the arc's state",
+            "description": "When the row's subject is a ticket: its state; for claim_stranded and stale, the state where nobody is working on it; for behind, the state the ticket stands in; for steps_without_tickets and tickets_closed: the arc's state",
             "examples": [
               "in-progress"
             ],
@@ -3307,7 +3308,7 @@
             ]
           },
           "title": {
-            "description": "For a reply or a mention: its ticket's title, and for steps_without_tickets the arc's; cut to fit, marked truncated, and left out of a step's mention's row that needs the room for the step's words",
+            "description": "For a reply or a mention: its ticket's title, and for steps_without_tickets and tickets_closed the arc's; cut to fit, marked truncated, and left out of a step's mention's row that needs the room for the step's words",
             "examples": [
               "A print view for invoices"
             ],
@@ -20628,7 +20629,7 @@
             "type": "integer"
           },
           "until": {
-            "description": "When its hours end: the workspace's timings.quiet_hours after since, and no sooner than an hour, or those hours when they are fewer, after the server came back from a stop or its computer from a sleep",
+            "description": "When its hours end: the workspace's timings.quiet_hours after since, and no sooner than an hour, or those hours when they are fewer, after the server came back from a stop or its computer from a sleep; past, on a project's own claims alone, while it stays and asks has a Check row to look at it, acknowledged or not",
             "format": "int64",
             "type": "integer"
           }
@@ -23406,7 +23407,7 @@
           },
           "quiet": {
             "$ref": "#/components/schemas/QuietTicket",
-            "description": "While the ticket is quiet: nobody has held it since its last claim ran out or ended with its session, and what happens next"
+            "description": "While the ticket is quiet: nobody has held it since its last claim ran out or ended with its session, and what happens next; on a project's, once those hours are over too, while a person has a Check row to look at it, acknowledged or not"
           },
           "work": {
             "$ref": "#/components/schemas/WorkPointer",
@@ -37250,12 +37251,12 @@
             }
           },
           {
-            "description": "With section=check: list this Check group's tickets instead, oldest first, each with its title and state; a steps_without_tickets line's group lists its own row; the counts stay the lines'",
+            "description": "With section=check: list this Check group's tickets instead, oldest first, each with its title and state; a steps_without_tickets or tickets_closed line's group lists its own row; the counts stay the lines'",
             "explode": false,
             "in": "query",
             "name": "group",
             "schema": {
-              "description": "With section=check: list this Check group's tickets instead, oldest first, each with its title and state; a steps_without_tickets line's group lists its own row; the counts stay the lines'",
+              "description": "With section=check: list this Check group's tickets instead, oldest first, each with its title and state; a steps_without_tickets or tickets_closed line's group lists its own row; the counts stay the lines'",
               "examples": [
                 "g3.handoff_unmoved.a_01JA6Z3E4M7Q8R2S5T6V7W8X9Y"
               ],

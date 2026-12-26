@@ -225,3 +225,18 @@ describe('an arc’s line of steps with no ticket (R408)', () => {
     expect(box.querySelector('[data-testid="needs-row-meta"]')?.textContent).toBe('Receipts by emailBuildingyou planned it')
   })
 })
+
+describe('an arc’s line of its every ticket closed (BAT-283)', () => {
+  const closed = { id: 'a1.2.t000000000042', at: 1000, source: 'tickets_closed', workspace: 'PA', ticket: 'PA-2', title: 'Gift cards at checkout', state: 'building', actor: 'plan-1', code: 'planner', group: 'g1.tickets_closed.t_1', what: 'every ticket is closed · move it to Checking' } as const
+  it('says the server’s words, opens the arc’s page, and is acknowledged alone', () => {
+    const box = draw({ ...closed })
+    expect(box.querySelector('[data-testid="needs-arc-title"]')?.textContent).toBe('PA-2every ticket is closed · move it to Checking')
+    expect(box.querySelector('[data-testid="needs-arc-title"]')?.getAttribute('href')).toBe('/t/PA-2')
+    expect(box.querySelector('[data-testid="needs-row-meta"]')?.textContent).toBe('Gift cards at checkoutBuildingplan-1, your agent, planned it')
+    expect(box.querySelector('[data-testid="needs-arc-acknowledge"]')?.getAttribute('aria-label')).toBe('Acknowledge PA-2, whose every ticket is closed')
+  })
+  it('says why a person has it whose agent did not plan it', () => {
+    expect(draw({ ...closed, actor: 'lead', code: 'asker' }).querySelector('[data-testid="needs-row-meta"]')?.textContent).toBe('Gift cards at checkoutBuildingyou asked for its plan')
+    expect(draw({ ...closed, actor: 'lead', code: 'assignee' }).querySelector('[data-testid="needs-row-meta"]')?.textContent).toBe('Gift cards at checkoutBuildingit is assigned to you')
+  })
+})

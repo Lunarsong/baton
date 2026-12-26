@@ -20,10 +20,10 @@ var owedTicketKinds = map[string]bool{"approval": true, "review": true, "items":
 
 // checkTicketSources are the Check and FYI rows whose subject is a ticket
 // (R465): a reply's or a mention's ticket, the find step's rows, and the
-// tickets an agent left Not moved, stale or stranded, or an arc's steps.
+// tickets an agent left Not moved, stale or stranded, or an arc being built.
 var checkTicketSources = map[string]bool{api.CheckReply: true, api.CheckMention: true, sourceMerged: true, ticket.CheckFixedBy: true,
 	similar.CheckNotDuplicate: true, api.CheckBehind: true, api.CheckStale: true, api.CheckClaimStranded: true, api.CheckClaimForced: true,
-	api.CheckClaimStopped: true, api.CheckStepsWithoutTickets: true}
+	api.CheckClaimStopped: true, api.CheckStepsWithoutTickets: true, api.CheckTicketsClosed: true}
 
 // rowArcs fills each row's arc, the project or effort it belongs to, by
 // key: its ticket's nearest arc, or the arc itself on an arc's own row; a

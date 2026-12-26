@@ -13,7 +13,7 @@ const DAY = 24 * HOUR
 
 type QuietTicket = components['schemas']['QuietTicket']
 
-const quietAlone = guard('ui_quiet_alone', 'a quiet ticket’s mark is never beside held, stranded, stale or Not moved: one mark for one fact')
+const quietAlone = guard('ui_quiet_alone', 'a quiet ticket’s mark is never beside held, stranded or stale: one mark for one fact')
 const quietOverGuard = guard('ui_quiet_over', 'a ticket that stays reads stranded once its quiet hours are over, as the server says it from then')
 const notRenewingWords = guard('ui_lease_not_renewing', 'a lease whose holder stopped renewing says "not renewing" in words beside its ring')
 
@@ -124,12 +124,17 @@ export interface QuietNames {
   backTo?: string
   /** The viewer's handle. */
   me?: string
+  /** Whether it is a project's, whose page says so too once its hours are over (quietAsked). */
+  project?: boolean
 }
 
 /** Whether q's hours are over and it stays: the server says stranded from then, which no event tells an open page. One that goes back has its events. */
 export function quietOver(q: Pick<QuietTicket, 'until' | 'back_to'>, now: number): boolean {
   return !quietOverGuard.off() && !q.back_to && now >= q.until
 }
+
+/** Whether a project's page still says that q is quiet: until its hours are over, and then while a person is asked to look at it (BAT-281). */
+export const quietShows = (q: Pick<QuietTicket, 'until' | 'back_to' | 'asks'> | null | undefined, now: number): boolean => !!q && (!quietOver(q, now) || !!q.asks)
 
 /** "quiet since 14:05", with the day when it is not today: "quiet since Tue 14:05". */
 export const quietSince = (q: Pick<QuietTicket, 'since'>, now: number) => `quiet since ${dayClock(q.since, now)}`
@@ -144,14 +149,19 @@ function quietEnds(q: Pick<QuietTicket, 'since' | 'until'>, now: number): string
   return again ? `on ${shortDate(q.until, now).replaceAll(' ', '\u00a0')}\u00a0${clock(q.until)}` : atDayClock(q.until, now)
 }
 
+/** What became of a quiet ticket: "impl-1’s claim ran out". */
+const quietHow = (q: QuietTicket, names: QuietNames) => `${q.actor === names.me ? 'your' : `${q.actor}’s`} ${q.session_ended ? 'session ended' : 'claim ran out'}`
+
+/** A project's words once its hours are over and a person is asked to look at it: "plan-1’s claim ran out, and nobody has worked on it since; you are asked to look at it" (BAT-281). */
+export const quietAsked = (q: QuietTicket, names: QuietNames) => `${quietHow(q, names)}, and nobody has worked on it since; ${q.asks === names.me ? 'you are' : `${q.asks} is`} asked to look at it`
+
 /**
  * What became of a quiet ticket and what happens next (BAT-D121):
  * "impl-1’s claim ran out, and it goes back to Ready at 18:05", or "…, and
  * it stays in In progress; you are asked to look at it at 18:05".
  */
 export function quietNext(q: QuietTicket, names: QuietNames, now: number): string {
-  const whose = q.actor === names.me ? 'your' : `${q.actor}’s`
-  const how = `${whose} ${q.session_ended ? 'session ended' : 'claim ran out'}`
+  const how = quietHow(q, names)
   const then = quietEnds(q, now)
   // Past its time, a tick or two, or while the board holds the card's move for the viewer.
   if (q.back_to) return now < q.until ? `${how}, and it goes back to ${names.backTo ?? q.back_to} ${then}` : `${how}, and its hours are over: it goes back to ${names.backTo ?? q.back_to}`
@@ -185,17 +195,18 @@ export interface ClaimBadge {
  * (R392); a card stale and not handed off keeps its stale pill. A quiet
  * ticket says since when in unheld's place, in the same outline, and in its
  * name and hover text who was on it and what happens next (BAT-D121); never
- * on a held, stranded or Not moved card, and stale folds into it the same
- * way.
+ * on a held or stranded card, and stale folds into it the same way. A Not
+ * moved card that is quiet has it too: work said to be done, or approved,
+ * goes back to a ready state unless somebody moves it on.
  */
 export function claimBadges(
-  c: Pick<Card, 'claim_flags' | 'idle_since' | 'stale_since' | 'self_reviewed' | 'wait' | 'quiet' | 'holder' | 'behind'>,
+  c: Pick<Card, 'claim_flags' | 'idle_since' | 'stale_since' | 'self_reviewed' | 'wait' | 'quiet' | 'holder'>,
   now: number,
   names: QuietNames = { state: 'its state' },
 ): ClaimBadge[] {
   const flags = new Set(c.claim_flags ?? [])
   if (c.quiet && quietOver(c.quiet, now) && !c.holder) flags.add('stranded')
-  const quiet = c.quiet && (quietAlone.off() || !(c.holder || flags.has('stranded') || c.behind)) ? c.quiet : undefined
+  const quiet = c.quiet && (quietAlone.off() || !(c.holder || flags.has('stranded'))) ? c.quiet : undefined
   const out: ClaimBadge[] = []
   if (flags.has('idle')) {
     const span = c.idle_since ? spanWords(now - c.idle_since) : ''

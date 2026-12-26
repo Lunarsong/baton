@@ -356,6 +356,37 @@ func TestArcStepsReadCost(t *testing.T) {
 	})
 }
 
+// TestArcOthersReadCost (BAT-283): the projects that other people's agents
+// planned and nobody holds cost the person who approved them one read more a
+// workspace while those agents can act, and five once one cannot, for the
+// people they are assigned to, who asked for them and their steps, however
+// many there are.
+func TestArcOthersReadCost(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		plan := w.Agent("plan-1", "box-p", "implementer", apitest.RunBy("pat"))
+		lead := &core.Actor{ID: w.ActorID(apitest.LeadHandle), Handle: apitest.LeadHandle, Kind: core.KindHuman}
+		read := func(when string, rows, want int) {
+			t.Helper()
+			q := &countingQ{q: w.Store().R}
+			got, err := ticket.ArcCheck(context.Background(), q, lead, []int64{w.WS(apitest.PA)}, w.Clock.NowMs(), true)
+			if err != nil || len(got) != rows || q.n != want {
+				t.Errorf("%s: %d rows in %d reads, err %v; want %d in %d", when, len(got), q.n, err, rows, want)
+			}
+		}
+		for i := range 3 {
+			arc, steps := arcPlanBy(t, w, plan, fmt.Sprintf("Arc %d", i), 1, true)
+			read(fmt.Sprintf("%d projects, plan-1 holding the last", i+1), 0, min(4+i, 5))
+			plan.Call("handoff.write", apitest.P{"key": arc}, body{"idempotency_key": w.key("handoff"), "stopped_at": "Approved.", "release": true}).WantSuccess(t)
+			read(fmt.Sprintf("%d projects, one with a step without a ticket", i+1), 0, 5)
+			closeTicket(t, w, stepTicket(t, w, arc, steps[0]))
+			read(fmt.Sprintf("%d projects, their tickets closed", i+1), 0, 5)
+		}
+		w.lead.Call("connection.revoke", apitest.P{"handle": plan.Handle, "id": plan.ConnectionID}, body{"reason": "Its host is retired."}).WantStatus(t, http.StatusOK)
+		read("plan-1's connection revoked", 3, 9)
+	})
+}
+
 // TestArcStepsMovesByObject (R408 part 3, review 41c S4): the arcs read
 // finds who moved each arc being built, and the planners read the arcs'
 // moves, by the arc, through event_object, on SQLite, which has no

@@ -43,6 +43,55 @@ func TestNoticeClaimExpired(t *testing.T) {
 	})
 }
 
+// TestNoticeClaimReturned (BAT-239): an agent whose quiet ticket went back
+// to ready is told how to take it back, and of one that another agent took
+// since, who holds it. Of one that was closed since it is told once that it
+// went back, and when.
+func TestNoticeClaimReturned(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		k, taken, closed := newTicket(t, w.World, 1), newTicket(t, w.World, 2), newTicket(t, w.World, 3)
+		for _, x := range []string{k, taken, closed} {
+			w.ready(x)
+			w.agent.Call("claim.take", apitest.P{"key": x}, body{"ttl_s": 60, "move_to": "in-progress", "expected_version": 2}).WantSuccess(t)
+		}
+		w.Clock.Advance(61 * time.Second)
+		w.RunJob(t, claim.JobReap)
+		w.Clock.Advance(4 * time.Hour)
+		w.RunJob(t, claim.JobReap)
+		w.coord.Call("claim.take", apitest.P{"key": taken}, body{}).WantSuccess(t)
+		back := k + ": you lost it: back in ready, quiet since 9 Oct 09:01 UTC. Take it: baton call claim.take key=" + k + ` --body '{"expected_version":5,"move_to":"in-progress"}'`
+		held := taken + ": you lost it, and coord-1 holds it since 9 Oct 13:01 UTC: nothing to take"
+		went := closed + " went back to ready at " + w.at("claim.returned") + ": read its snapshot."
+		w.Lead().Call("ticket.transition", apitest.P{"key": closed}, body{"expected_version": 5, "to": "wont-fix", "fields": body{"wont_fix_reason": "Covered by another."}}).WantSuccess(t)
+		w.want("after their hours", 600, []string{back, held, went})
+		w.want("read again", 600, []string{back})
+	})
+}
+
+// TestNoticeClaimReturnedWhen: the line of a ticket that went back stands
+// where its return does among the others, not where its lapse did.
+func TestNoticeClaimReturnedWhen(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		k, later := newTicket(t, w.World, 1), newTicket(t, w.World, 2)
+		for x, ttl := range map[string]int{k: 60, later: 120} {
+			w.ready(x)
+			w.agent.Call("claim.take", apitest.P{"key": x}, body{"ttl_s": ttl, "move_to": "in-progress", "expected_version": 2}).WantSuccess(t)
+		}
+		w.Clock.Advance(61 * time.Second)
+		w.RunJob(t, claim.JobReap)
+		w.Clock.Advance(60 * time.Second)
+		w.RunJob(t, claim.JobReap)
+		w.coord.Call("claim.take", apitest.P{"key": later}, body{}).WantSuccess(t)
+		w.Clock.Advance(4 * time.Hour)
+		w.RunJob(t, claim.JobReap)
+		w.want("one went back after the other lapsed", 600, []string{
+			later + ": your claim lapsed at 09:02 with no renewal: claim it again if you are still on it, or leave it.",
+			k + ": you lost it: back in ready, quiet since 9 Oct 09:01 UTC. Take it: baton call claim.take key=" + k + ` --body '{"expected_version":5,"move_to":"in-progress"}'`})
+	})
+}
+
 // TestNoticeSuperseded (ruling 9; guard notice_superseded): a session is
 // told that a decision about a ticket it holds was superseded, naming the
 // decision that superseded it; the superseding decision's answer is told
