@@ -680,6 +680,7 @@ func TestFirstSentence(t *testing.T) {
 		{"Totals match, e.g. with v1.2 of the cart. More.", "Totals match, e.g. with v1.2 of the cart."},
 		{"Totals match\n\nRefunds are out of scope.", "Totals match"},
 		{"Totals match. É is kept.", "Totals match."},
+		{"1. Totals match. 2. Refunds do.", "1. Totals match."},
 	} {
 		if got := ticket.FirstSentence(c.text); got != c.want {
 			t.Errorf("%q: %q, want %q", c.text, got, c.want)

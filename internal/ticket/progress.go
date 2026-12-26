@@ -514,11 +514,12 @@ func eachRow(ctx context.Context, q store.Queryer, query string, args []any, sca
 
 // firstSentence is the first sentence of a text's first paragraph, on one
 // line. A sentence ends at a full stop, question or exclamation mark with a
-// space after it, and not before a small letter, as in "e.g. a cart".
+// space after it, and not before a small letter, as in "e.g. a cart", nor
+// after a list's number at its start.
 func firstSentence(text string) string {
 	first, _, _ := strings.Cut(strings.TrimSpace(text), "\n\n")
 	s := strings.Join(strings.Fields(first), " ")
-	for i := 0; i+2 < len(s); i++ {
+	for i := len(s) - len(strings.TrimLeft(s, "0123456789")) + 1; i+2 < len(s); i++ {
 		if strings.IndexByte(".!?", s[i]) < 0 || s[i+1] != ' ' {
 			continue
 		}
