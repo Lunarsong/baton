@@ -433,6 +433,7 @@ function ApproveBatch({ items, now, onDone }: { items: ApproveItem[]; now: numbe
     undo.start(
       async (): Promise<ApprovalsSent> => {
         const results = new Map<string, Result>()
+        const told: string[] = []
         const outcomes = () =>
           go.map(({ c }) => {
             const r = results.get(c.id)
@@ -456,16 +457,18 @@ function ApproveBatch({ items, now, onDone }: { items: ApproveItem[]; now: numbe
               // An arcs.move's reply says which moves were made, left out or refused (BAT-231).
               const arcs = c.draft.choice === 'approve' && c.p!.operation === 'arcs.move' && c.p!.arcs ? arcsWithReply(c.p!.arcs, reply) : undefined
               const done = (arcs && arcsOutcomeLine(arcs)) ?? c.p!.what
-              // What the change's own page would say of the answer (BAT-294), on its card or, with the batch's page left, in the toasts.
+              // What the change's own page would say of the answer (BAT-294), on its card.
               const notices = answerNotices(reply)
+              told.push(...notices.map((n) => `${c.p!.key}: ${n}`))
               results.set(c.id, { ok: true, text: c.draft.choice === 'approve' ? [`Approved: ${done.replace(/\.$/, '')}.`, ...notices].join(' ') : 'Denied: the proposer is told why.', arcs })
-              if (still() && !cardShows(APPROVE_BATCH)) for (const n of notices) toast(`${c.p!.key}: ${n}`, 'info', () => true)
             }
           } catch (e) {
             results.set(c.id, { ok: false, error: e })
           }
           keys.shift()
         }
+        // The batch's page left, no card says them: the toasts do.
+        if (still() && !cardShows(APPROVE_BATCH)) for (const t of told) toast(t, 'info', () => true)
         const ok = [...results.values()].filter((r) => r.ok).length
         return { results, not: ok < go.length ? () => batchOutcomeText(outcomes()) : undefined }
       },

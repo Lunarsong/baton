@@ -645,6 +645,7 @@ Golden-size tests (tests that fail when a response outgrows its budget) run in C
 | Agent-check warnings | 1 KB in all, after the fitted reply: at most 3 of `answer_as_note` and `ask_as_question`, each fix with its asking sentence and no length limit of its own; one `choices_as_question`, its fix with the choosing sentence; `pictures_not_in_decision` lists at most 6 pictures, then the read that lists the rest. Under `agent_checks: refuse`, the refusal's detail counts every one found, and its violations fit the refusal envelope, the rest under `omitted` (B) |
 | `ticket_without_step` | 1 KB, beside the acknowledgement of `ticket.create` or `link.add`: five open steps, each step's words cut to 60 characters and 64 bytes, and a count |
 | `wait_loop` | 1 KB for each of up to three loops, beside the acknowledgement of `ticket.transition` (and of `handoff.write` and, for each move, `arcs.move`), `ticket.mark_duplicate` or `link.add`: at most six steps of a loop, the rest counted; then one of the waits that close the others, five and a count |
+| `focus_full` | 200 bytes, beside the acknowledgement of `ticket.transition` (and, for each move, `arcs.move`): one sentence naming the project not placed |
 | Daily rollup | 8 KB per workspace |
 | Since I last looked | 50 lines |
 | MCP tool list, per profile | Pending owner question 6 (design 19). Measured below; the 14 KB (14,336 bytes) once assumed fits no profile |

@@ -112,10 +112,10 @@ it('says it on whatever page its person is by then, and past the session its key
 })
 
 const batch = <ApproveTab {...({ queue: { items: [] }, source: { loading: false } } as object as Parameters<typeof ApproveTab>[0])} now={1} batch={[{ kind: 'proposal', id: 'PA-P1' }, { kind: 'proposal', id: 'PA-P2' }] as never} onBatchDone={() => {}} />
-/** Approve on the first card alone, then Send. */
-async function approveFirst(m: ReturnType<typeof mount>) {
+/** Approve on the first n cards, then Send. */
+async function approveFirst(m: ReturnType<typeof mount>, n = 1) {
   await m.draw(batch)
-  await m.click([...m.all('proposal-card')[0].querySelectorAll<HTMLElement>('button, input')].find((x) => /^approve/i.test(x.textContent || x.getAttribute('value') || '')))
+  for (const card of m.all('proposal-card').slice(0, n)) await m.click([...card.querySelectorAll<HTMLElement>('button, input')].find((x) => /^approve/i.test(x.textContent || x.getAttribute('value') || '')))
   await m.click(m.all('send')[0])
 }
 
@@ -136,6 +136,20 @@ it('a batch whose page is left says it with the toasts, naming the proposal, unt
   expect(m.told()).toEqual([...said, 'Sent: your answers to 1 approval.'])
   await m.pass(60_000)
   expect(m.told()).toEqual(said)
+})
+
+it('a batch whose page is left between two answers says both, once', async () => {
+  const m = mount()
+  let second = () => {}
+  let n = 0
+  answer = () => (n++ ? new Promise((r) => (second = () => void plain().then(r))) : plain())
+  await approveFirst(m, 2)
+  await m.pass(10_000)
+  expect(n).toBe(2)
+  await m.draw(null)
+  await act(async () => (second(), void (await vi.advanceTimersByTimeAsync(0))))
+  const of = (key: string) => [`${key}: ${ghost}`, `${key}: ${full}`, `${key}: ${loop}.`]
+  expect(m.told()).toEqual([...of('PA-P1'), ...of('PA-P2'), 'Sent: your answers to 2 approvals.'])
 })
 
 it('a batch answered past the session says none of it', async () => {
