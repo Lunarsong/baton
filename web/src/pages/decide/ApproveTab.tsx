@@ -20,7 +20,8 @@ import { proposalTitle, approveBody, approveProblem, approveQueue, batchOutcomeT
 import { ApiError } from '../../api/client'
 import { cx } from '../../lib/cx'
 import { guard } from '../../lib/guard'
-import { heldDraft, thisSession, tookDraft } from '../../lib/heldSend'
+import { answerNotices } from '../../lib/answerNotices'
+import { cardShows, heldDraft, signingOut, thisSession, tookDraft } from '../../lib/heldSend'
 import { plural } from '../../lib/format'
 import { mayHaveStored, newKey } from '../../lib/useSubmit'
 import { useSession } from '../../session'
@@ -30,6 +31,7 @@ import { Button, ButtonLink } from '../../ui/Button'
 import { EmptyState } from '../../ui/EmptyState'
 import { ErrorState } from '../../ui/ErrorState'
 import { Loading } from '../../ui/Spinner'
+import { useToast } from '../../ui/Toast'
 import { arcsOutcomeLine, arcsWithReply } from '../approve/ArcsProposal'
 import { proposalLink } from '../../lib/docProposal'
 import { newProposalDraft, ProposalCard, proposalProblem, type ProposalDraft } from '../approve/ProposalCard'
@@ -325,7 +327,7 @@ type BatchCard =
   | { kind: 'request'; id: string; v?: EnrolmentRequestView; draft?: RequestDraft; error?: unknown; result?: Result }
   | { kind: 'proposal'; id: string; p?: ProposalView; draft: ProposalDraft; error?: unknown; result?: Result }
 
-type Result = { ok: true; text: string; arcs?: ProposalView['arcs'] } | { ok: false; error: unknown }
+type Result = { ok: true; text: string; notices?: string[]; arcs?: ProposalView['arcs'] } | { ok: false; error: unknown }
 
 /** A proposal card's send in a batch, as its own page sends it: an approval with its confirms and the moves its person unticked, or a denial. */
 export function sendProposal(p: ProposalView, draft: ProposalDraft, idem: string): Promise<unknown> {
@@ -349,6 +351,7 @@ function ApproveBatch({ items, now, onDone }: { items: ApproveItem[]; now: numbe
   const { me, isAdmin } = useSession()
   const meHandle = me?.person.handle ?? ''
   const who = useMemo(() => ({ operator: !!me?.person.operator, admin: isAdmin }), [me, isAdmin])
+  const toast = useToast()
   const [last] = useState(() => heldDraft<KeptApprovals>(APPROVE_BATCH))
   useEffect(() => tookDraft(APPROVE_BATCH), [])
   const [cards, setCards] = useState<BatchCard[]>(() => last?.kept.cards ?? items.map((it): BatchCard => (it.kind === 'request' ? { kind: 'request', id: it.id } : { kind: 'proposal', id: it.id, draft: newProposalDraft() })))
@@ -426,10 +429,12 @@ function ApproveBatch({ items, now, onDone }: { items: ApproveItem[]; now: numbe
     setSummary('')
     const still = thisSession()
     // Those with no reply yet; a request has no key a person knows it by.
-    const keys = go.map(({ c }) => (c.kind === 'request' ? 'a connection request' : c.p!.key))
+    const all = go.map(({ c }) => (c.kind === 'request' ? 'a connection request' : c.p!.key))
+    const keys = [...all]
     undo.start(
       async (): Promise<ApprovalsSent> => {
         const results = new Map<string, Result>()
+        const told: string[] = []
         const outcomes = () =>
           go.map(({ c }) => {
             const r = results.get(c.id)
@@ -453,13 +458,20 @@ function ApproveBatch({ items, now, onDone }: { items: ApproveItem[]; now: numbe
               // An arcs.move's reply says which moves were made, left out or refused (BAT-231).
               const arcs = c.draft.choice === 'approve' && c.p!.operation === 'arcs.move' && c.p!.arcs ? arcsWithReply(c.p!.arcs, reply) : undefined
               const done = (arcs && arcsOutcomeLine(arcs)) ?? c.p!.what
-              results.set(c.id, { ok: true, text: c.draft.choice === 'approve' ? `Approved: ${done.replace(/\.$/, '')}.` : 'Denied: the proposer is told why.', arcs })
+              // What the change's own page would say of the answer (BAT-294), on its card.
+              const notices = answerNotices(reply)
+              told.push(...notices.map((n) => `${c.p!.key}: ${n}`))
+              results.set(c.id, { ok: true, text: c.draft.choice === 'approve' ? `Approved: ${done.replace(/\.$/, '')}.` : 'Denied: the proposer is told why.', notices, arcs })
             }
           } catch (e) {
             results.set(c.id, { ok: false, error: e })
           }
           keys.shift()
         }
+        // All answered: the toast that says so past the session names them.
+        keys.push(...new Set(all))
+        // The batch's page left, no card says them: the toasts do, but never as their person signs out.
+        if (still() && !signingOut(APPROVE_BATCH) && !cardShows(APPROVE_BATCH)) for (const t of told) toast(t, 'info', () => true)
         const ok = [...results.values()].filter((r) => r.ok).length
         return { results, not: ok < go.length ? () => batchOutcomeText(outcomes()) : undefined }
       },
@@ -476,9 +488,16 @@ function ApproveBatch({ items, now, onDone }: { items: ApproveItem[]; now: numbe
   const resultNode = (r?: Result) =>
     r ? (
       r.ok ? (
-        <Alert tone="success" testid="batch-item-ok">
-          {r.text}
-        </Alert>
+        <>
+          <Alert tone="success" testid="batch-item-ok">
+            {r.text}
+          </Alert>
+          {r.notices?.map((n) => (
+            <Alert key={n} tone="warning" testid="batch-item-warning">
+              {n}
+            </Alert>
+          ))}
+        </>
       ) : (
         <ProblemNotice error={r.error} title="Refused; nothing changed." />
       )

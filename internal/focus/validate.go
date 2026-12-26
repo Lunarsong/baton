@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"baton/internal/problem"
+	"baton/internal/ticket"
 )
 
 // The violations Validate reports, each refusing the focus (422
@@ -21,7 +22,7 @@ const (
 	WarningArcClosed            = "arc_closed"
 	// WarningFocusFull warns a reopen that its arc is not placed: the
 	// focus names MaxArcs arcs already (notPlaced).
-	WarningFocusFull = "focus_full"
+	WarningFocusFull = ticket.WarnFocusFull
 )
 
 // MaxArcs is the most arcs a focus names: Now's, Next's, the paused arcs

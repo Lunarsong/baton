@@ -26,9 +26,7 @@ import { wsOfTicket } from '../lib/current'
 import { andWords } from '../lib/decisions'
 import type { Config, Target, TicketTransitionOut, TicketView } from '../api/types'
 import { useToast } from '../ui/Toast'
-import { noteUnknownMentions } from '../lib/mentions'
-import { noteFocusFull } from '../lib/arcActions'
-import { noteWaitLoops } from '../lib/waitLoops'
+import { noteAnswer } from '../lib/answerNotices'
 import { fieldLabel, plural } from '../lib/format'
 import { guard } from '../lib/guard'
 import { moveConflict, type MoveConflict } from '../lib/moveConflict'
@@ -170,11 +168,7 @@ export function useMoveFlow(o: MoveFlowOptions) {
       // What was done, and no more: a check still to come is History's line,
       // not a worry in the moment of success (round 2, R2-33).
       toast(movedText(o.movesBy ?? o.config, t.key, to, out.questions), 'success')
-      noteUnknownMentions(toast, out)
-      // An arc reopened with the focus full is kept, not placed: the reply's
-      // words say to place it by hand.
-      noteFocusFull(toast, out)
-      noteWaitLoops(toast, out)
+      noteAnswer(toast, out)
       o.onMoved(t, to, out)
     } catch (e) {
       if (!(e instanceof ApiError)) {

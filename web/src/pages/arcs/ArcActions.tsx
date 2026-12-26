@@ -14,7 +14,7 @@ import type { components } from '../../api/schema'
 import { invalidate } from '../../api/useApi'
 import { ProblemNotice } from '../../components/ProblemNotice'
 import { ArcMark, Calendar, Check, Close, Fork, Handoff, Note, Shield, Undo } from '../../icons'
-import { approveFootLine, arcActions, builtMove, builtWords, dropMove, firstPlace, noteFocusFull, placeChoice, placeLine, shapeMove, type ArcMove, type BuiltMove } from '../../lib/arcActions'
+import { approveFootLine, arcActions, builtMove, builtWords, dropMove, firstPlace, placeChoice, placeLine, shapeMove, type ArcMove, type BuiltMove } from '../../lib/arcActions'
 import { arcAskHead, arcAskWords, arcShareChoices, mayShareArc, type ArcAsk } from '../../lib/arcApproval'
 import { callWordParts, decisionCall, firstStateNeeds, hasNone, makeWords, noneWords, planGroups, planTally, stepsWithNone, type ArcPhase } from '../../lib/arcPage'
 import { arcsLevel, countsIn, dayDate, goesWith, placeOf, placeWords, type Focus } from '../../lib/arcs'
@@ -22,7 +22,7 @@ import { askedWhom, cap, defaultText } from '../../lib/decisions'
 import { plural } from '../../lib/format'
 import { usePhone } from '../../lib/hooks'
 import { useFootFree, useStickyBar } from '../../lib/stickyBar'
-import { noteWaitLoops } from '../../lib/waitLoops'
+import { noteAnswer } from '../../lib/answerNotices'
 import { useSession } from '../../session'
 import { Alert } from '../../ui/Alert'
 import { Button, ButtonLink } from '../../ui/Button'
@@ -734,9 +734,7 @@ export function MoveDialog({ t, open, place, onClose, onDone }: { t: T; open: Op
           body: { to: open.move.to, expected_version: t.version, idempotency_key: idem, ...(needs ? { reason: reason.trim() } : {}), ...(place ? { place } : {}) },
         }),
       )
-      // A reopen kept with the focus full: its words say to place the arc by hand.
-      noteFocusFull(toast, out)
-      noteWaitLoops(toast, out)
+      noteAnswer(toast, out)
       onDone()
     } catch (e) {
       dropLanding(t.key)

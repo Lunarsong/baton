@@ -12,10 +12,13 @@ export function waitLoopNotice(warnings: readonly Violation[] | null | undefined
   // Each is one loop, but the server's last past three, which starts with how many it stands for.
   const more = loops.slice(1).reduce((n, d) => n + Number(/^(\d+) more loops? like these /.exec(d)?.[1] ?? 1), 0)
   const words = first.replace(/: baton call .*$/s, '.')
-  return more === 0 ? words : `${words} There ${more === 1 ? 'is 1' : `are ${more}`} more like this.`
+  return `${words}${moreLike(more)}`
 }
 
-/** Shows a reply's wait_loop words in one toast, quietly, beside its news, until it is closed, for no page shows them: every send of a move that can reopen a ticket, a merge or a link routes its answer here. */
+/** " There are 2 more like this.", after a notice that tells the first of several; empty with no more. */
+export const moreLike = (more: number): string => (more > 0 ? ` There ${more === 1 ? 'is 1' : `are ${more}`} more like this.` : '')
+
+/** Shows a reply's wait_loop words in one toast, quietly, beside its news, until it is closed, for no page shows them: a merge and a link route their answers here, a move and an approval through noteAnswer. */
 export function noteWaitLoops(show: (text: string, tone: 'info', stays: () => boolean) => void, answer: unknown): void {
   const warnings = (answer as { warnings?: unknown } | null | undefined)?.warnings
   const text = Array.isArray(warnings) ? waitLoopNotice(warnings as Violation[]) : undefined
