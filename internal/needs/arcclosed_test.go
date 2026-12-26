@@ -422,8 +422,9 @@ func TestTicketsClosedMove(t *testing.T) {
 }
 
 // TestTicketsClosedWhoMoves: where only a person at the projects
-// permission's edit level may move a project into Checking, a person below
-// it reads who makes the move, and one at it that the move is theirs.
+// permission's edit level may move a project into Checking, or one with a
+// role, a person who may not reads who makes the move, and one who may that
+// the move is theirs.
 func TestTicketsClosedWhoMoves(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := newWorld(t, engine)
@@ -437,22 +438,41 @@ func TestTicketsClosedWhoMoves(t *testing.T) {
 			}
 		}
 		what("anyone who writes may move it", "move it to Checking")
-		wf := workflow.ArcWorkflowSeed()
-		for i, e := range wf.Transitions {
-			if e.To == "checking" {
-				wf.Transitions[i].Guards.HumanOnly = true
+		may := func(human bool, roles ...string) {
+			t.Helper()
+			wf := workflow.ArcWorkflowSeed()
+			for i, e := range wf.Transitions {
+				if e.To == "checking" {
+					wf.Transitions[i].Guards.HumanOnly, wf.Transitions[i].Guards.AllowedRoles = human, roles
+				}
 			}
+			w.editConfig(func(c map[string]any) { c["arc_workflow"] = wf })
 		}
-		w.editConfig(func(c map[string]any) { c["arc_workflow"] = wf })
+		pat := func(change body) {
+			t.Helper()
+			var m struct {
+				Member struct {
+					Version int64 `json:"version"`
+				} `json:"member"`
+			}
+			w.lead.Call("member.get", apitest.P{"ws": apitest.PA, "handle": "pat"}, nil).WantStatus(t, http.StatusOK).JSON(t, &m)
+			change["expected_version"] = m.Member.Version
+			w.lead.Call("member.update", apitest.P{"ws": apitest.PA, "handle": "pat"}, change).WantStatus(t, http.StatusOK)
+		}
+		may(false, "lead")
+		what("only a lead may", "a person with the role lead moves it to Checking")
+		may(true, "lead", "reviewer")
+		what("a lead or reviewer at edit", "a person at edit level with the role lead or reviewer moves it to Checking")
+		may(true, "lead", "reviewer", "planner")
+		what("three roles", "a person at edit level with a role the move takes moves it to Checking")
+		may(true)
 		what("only a person at edit may", "a person at edit level moves it to Checking")
-		var m struct {
-			Member struct {
-				Version int64 `json:"version"`
-			} `json:"member"`
-		}
-		w.lead.Call("member.get", apitest.P{"ws": apitest.PA, "handle": "pat"}, nil).WantStatus(t, http.StatusOK).JSON(t, &m)
-		w.lead.Call("member.update", apitest.P{"ws": apitest.PA, "handle": "pat"}, body{"expected_version": m.Member.Version, "arcs": "edit"}).WantStatus(t, http.StatusOK)
+		pat(body{"arcs": "edit"})
 		what("pat is at edit", "move it to Checking")
+		may(true, "lead")
+		what("pat is at edit and no lead", "a person with the role lead moves it to Checking")
+		pat(body{"roles": []string{"implementer", "lead"}})
+		what("pat is a lead at edit", "move it to Checking")
 	})
 }
 
