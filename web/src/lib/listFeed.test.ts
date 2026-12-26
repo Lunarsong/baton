@@ -98,6 +98,25 @@ describe('ListFeed (ui_list_feed_resume)', () => {
   })
 })
 
+describe('ListFeed whose place is not in the server’s history (ui_feed_restarted)', () => {
+  const cut: EventListPage = { epoch: 'restarted-1', events: [], next_after: 'PA:15-bbbbbbbb,PB:4-dddddddd', has_more: false, restarted: ['PA'] }
+
+  it.each([
+    ['once it follows', [page([ev('PA', 11)], 'PA:11-aaaaaaaa,PB:4-dddddddd')], ['PA:10,PB:4', 'PA:11-aaaaaaaa,PB:4-dddddddd'], [11, 16]],
+    ['at its first read', [], ['PA:10,PB:4'], [16]],
+  ] as [string, EventListPage[], string[], number[]][])('%s, starts its reader again once, and goes on from the places the answer gives', async (_when, before, afters, events) => {
+    const sc = scripted([...before, cut, page([ev('PA', 16)], 'PA:16-cccccccc,PB:4-dddddddd')])
+    const got: number[] = []
+    let resets = 0
+    const f = new ListFeed({ read: sc.read, after: 'PA:10,PB:4', onEvents: (es) => got.push(...es.map((e) => e.seq)), onReset: () => resets++, sleep: noSleep })
+    sc.bind(f)
+    await f.run()
+    expect(resets).toBe(1)
+    expect(got).toEqual(events)
+    expect(sc.afters).toEqual([...afters, cut.next_after, 'PA:16-cccccccc,PB:4-dddddddd'])
+  })
+})
+
 describe('ListFeed (ui_stream_fallback)', () => {
   it('after two streams in a row end before a frame or comment, keeps event.list’s long-poll', async () => {
     const sc = scripted([page([], 'PA:10'), page([], 'PA:10'), page([], 'PA:10'), page([], 'PA:10'), page([], 'PA:10')], [new Error('refused'), new Error('refused'), new Error('refused')])

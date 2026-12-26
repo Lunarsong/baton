@@ -1168,11 +1168,11 @@ export function useHistory(ws: string | undefined, key: string, startAfter: numb
 
   const read = useCallback(
     // The history's reads are retried quietly when busy; the feed's keep the feed's own back-off.
-    (after: number, wait: number, own: boolean, signal?: AbortSignal, feed = false) =>
+    (after: number, wait: number, own: boolean, signal?: AbortSignal, feed = false, mark?: string) =>
       call(
         () =>
           api.GET('/v1/workspaces/{ws}/events', {
-            params: { path: { ws: ws! }, query: { after, wait, limit: 200, ticket: key, full: true, types: own ? ['ticket.*,summary.*'] : undefined } },
+            params: { path: { ws: ws! }, query: { after, mark, wait, limit: 200, ticket: key, full: true, types: own ? ['ticket.*,summary.*'] : undefined } },
             signal,
           }),
         { feed },
@@ -1187,30 +1187,42 @@ export function useHistory(ws: string | undefined, key: string, startAfter: numb
     let live = true
     setEvents([])
     setError(undefined)
-    /** Reads and shows the history whole; its last sequence. */
+    const own = (e: FeedEvent) => e.type.startsWith('ticket.') || e.type.startsWith('summary.')
+    /** The ticket's own events the feed brings while the history is read. */
+    let heard: FeedEvent[] | undefined
+    let turn = 0
+    /** Reads and shows the history whole, in place of the one shown; its last sequence and that one's mark. */
     const history = async () => {
+      const mine = ++turn
+      heard = []
       let after = 0
+      let mark: string | undefined
       const all: FeedEvent[] = []
       for (let i = 0; i < 10; i++) {
         const page = await read(after, 0, true)
         all.push(...(page.events ?? []))
-        after = page.next_after
+        ;[after, mark] = [page.next_after, page.next_mark]
         if (!page.has_more) break
       }
-      if (live) setEvents(all)
-      return after
+      if (live && mine === turn) {
+        setEvents([...all, ...(heard ?? []).filter((e) => e.seq > after)])
+        heard = undefined
+      }
+      return { after, mark }
     }
     ;(async () => {
-      const after = await history()
+      const last = await history()
       if (!live) return
-      const own = (e: FeedEvent) => e.type.startsWith('ticket.') || e.type.startsWith('summary.')
+      const start = startRef.current ?? last.after
       // The history's read just answered: the feed is live as of it and
       // goes straight to its long-poll, the page's one (BAT-160).
       feed = new Feed({
         answered: Date.now(),
-        after: startRef.current ?? after,
-        read: (a, signal, wait) => read(a, wait ? 25 : 0, false, signal, true),
+        after: start,
+        mark: start === last.after ? last.mark : undefined,
+        read: (a, signal, wait, mark) => read(a, wait ? 25 : 0, false, signal, true, mark),
         onEvents: (es) => {
+          heard?.push(...es.filter(own))
           setEvents((xs) => [...xs, ...es.filter((e) => own(e) && !xs.some((x) => x.seq === e.seq))])
           onEventsRef.current(es)
         },

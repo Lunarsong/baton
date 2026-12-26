@@ -18,10 +18,12 @@ function page(events: FeedEvent[], head: number, epoch = 'e1'): FeedPage {
 function scripted(steps: (FeedPage | Error)[]) {
   const afters: number[] = []
   const waits: boolean[] = []
+  const marks: (string | undefined)[] = []
   let feed: Feed | undefined
-  const read = async (after: number, _signal: AbortSignal, wait: boolean) => {
+  const read = async (after: number, _signal: AbortSignal, wait: boolean, mark?: string) => {
     afters.push(after)
     waits.push(wait)
+    marks.push(mark)
     const s = steps.shift()
     if (!s) {
       feed?.stop()
@@ -30,7 +32,7 @@ function scripted(steps: (FeedPage | Error)[]) {
     if (s instanceof Error) throw s
     return s
   }
-  return { afters, waits, read, bind: (f: Feed) => (feed = f) }
+  return { afters, waits, marks, read, bind: (f: Feed) => (feed = f) }
 }
 
 describe('Feed (ui_feed_resume)', () => {
@@ -106,6 +108,38 @@ describe('Feed', () => {
     expect(resets).toEqual([4])
     expect(sc.afters).toEqual([12, 12, 0, 4, 5])
     expect(got).toEqual([5])
+  })
+
+  /** What event.read answers a place that is not in its history with, its head at head. */
+  const cut = (head: number, next_mark: string): FeedPage => ({ ...page([], head, 'restarted-1'), next_mark, restarted: true })
+
+  it.each([
+    ['once it follows', [{ ...page([ev(11)], 11), next_mark: 'aaaaaaaa' }], [10, 11, 15, 16], [undefined, 'aaaaaaaa', 'bbbbbbbb', 'cccccccc'], [11, 16]],
+    ['at its first read', [], [10, 15, 16], [undefined, 'bbbbbbbb', 'cccccccc'], [16]],
+  ] as [string, FeedPage[], number[], (string | undefined)[], number[]][])('a place that is not in the server’s history, %s, starts its reader again once, and it follows from the head with the head’s mark (ui_feed_restarted)', async (_when, before, afters, marks, events) => {
+    const sc = scripted([...before, cut(15, 'bbbbbbbb'), { ...page([ev(16)], 16), next_mark: 'cccccccc' }])
+    const got: number[] = []
+    let resets = 0
+    const f = new Feed({ read: sc.read, after: 10, onEvents: (es) => got.push(...es.map((e) => e.seq)), onReset: () => resets++, sleep: noSleep })
+    sc.bind(f)
+    await f.run()
+    expect(resets).toBe(1)
+    expect(got).toEqual(events)
+    expect(sc.afters).toEqual(afters)
+    expect(sc.marks).toEqual(marks)
+  })
+
+  it('an older server, which takes no mark, is read again from the start without one, and followed from its head', async () => {
+    const sc = scripted([pastItsHead('mark'), page([ev(1), ev(2)], 12), page([ev(13)], 13)])
+    const got: number[] = []
+    let resets = 0
+    const f = new Feed({ read: sc.read, after: 12, mark: 'aaaaaaaa', onEvents: (es) => got.push(...es.map((e) => e.seq)), onReset: () => resets++, sleep: noSleep })
+    sc.bind(f)
+    await f.run()
+    expect(sc.marks).toEqual(['aaaaaaaa', undefined, undefined, undefined])
+    expect(sc.afters).toEqual([12, 0, 12, 13])
+    expect(got).toEqual([13])
+    expect(resets).toBe(1)
   })
 
   it('stops for good on a fatal error', async () => {
