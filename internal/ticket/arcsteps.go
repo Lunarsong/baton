@@ -298,9 +298,10 @@ func ArcCheck(ctx context.Context, q store.Queryer, me *core.Actor, workspaces [
 	slices.Sort(who)
 	var out []api.CheckRow
 	// mover names who makes a project's move from state into to, where that
-	// is not me: a person at the arcs permission's edit level, or one with a
-	// role that the move takes. What I am is read once a workspace, where a
-	// move needs it.
+	// is not me: a person at the arcs permission's edit level, one with a
+	// role that the move takes, or one who is both where it asks for both,
+	// whichever I am. What I am is read once a workspace, where a move needs
+	// it.
 	mine := map[int64]standing{}
 	var failed error
 	mover := func(sp *space, state, to string) string {
@@ -320,20 +321,20 @@ func ArcCheck(ctx context.Context, q store.Queryer, me *core.Actor, workspaces [
 			am, failed = personIn(ctx, q, sp.ID, me.ID)
 			mine[sp.ID] = am
 		}
+		if (am.edit || !edit) && (len(roles) == 0 || slices.ContainsFunc(roles, func(r string) bool { return slices.Contains(am.roles, r) })) {
+			return ""
+		}
 		words := "a person"
-		if edit = edit && !am.edit; edit {
+		if edit {
 			words += " at edit level"
 		}
-		if len(roles) > 0 && !slices.ContainsFunc(roles, func(r string) bool { return slices.Contains(am.roles, r) }) {
-			if len(roles) > 2 { // 20 may be named, more than a row holds
-				return words + " with a role the move takes"
-			}
-			return words + " with the role " + strings.Join(roles, " or ")
+		switch {
+		case len(roles) > 2: // 20 may be named, more than a row holds
+			words += " with a role the move takes"
+		case len(roles) > 0:
+			words += " with the role " + strings.Join(roles, " or ")
 		}
-		if edit {
-			return words
-		}
-		return ""
+		return words
 	}
 	err = eachTicketless(ctx, q, workspaces, now, who, me.ID, func(sp *space, a ticketless) (string, string) {
 		if _, ok := hands[a.planner]; ok {
