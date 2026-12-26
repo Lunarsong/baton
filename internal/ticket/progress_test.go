@@ -245,6 +245,9 @@ func TestProgressApproveByAnotherName(t *testing.T) {
 		w.walk(w.lead, back, "awaiting-approval")
 		w.move(w.lead, back, "approved", nil)
 		w.move(w.lead, back, "in-review", body{"reason": "The region is missing."})
+		if a := w.get(w.lead, back, nil).Approval; a != nil {
+			t.Errorf("%s, sent back: approval %+v, want none", back, a)
+		}
 		w.pass(w.impl, back)
 
 		wantKeys(t, "a person's", w.progress(w.lead, 0), after, before)
