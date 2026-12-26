@@ -164,15 +164,17 @@ const ReadTimeoutLimit = 60
 // than two gigabytes of a file.
 const SQLiteMapLimit = 2047
 
-// defaultSQLiteMap is --sqlite-map unless set. On Windows nothing is mapped:
-// SQLite maps a file with other code there, which no test here runs, and a
-// mapped file cannot be made smaller (a VACUUM leaves its free space at the
-// end).
+// defaultSQLiteMap is --sqlite-map unless set: on macOS, which drops the
+// parts of a file read without a map when it is short of memory, a
+// gigabyte. Elsewhere nothing is mapped unless asked: the gain was measured
+// on macOS only, and an error of the disk under a map stops the server. On
+// Windows a mapped file cannot be made smaller either (a VACUUM leaves its
+// free space at the end).
 func defaultSQLiteMap() int {
-	if runtime.GOOS == "windows" {
-		return 0
+	if runtime.GOOS == "darwin" {
+		return 1024
 	}
-	return 1024
+	return 0
 }
 
 // RateLimit is the largest --write-rate and --request-rate, a credential's
@@ -265,7 +267,7 @@ func (c *Config) BindServe(fs *pflag.FlagSet) {
 	fs.StringVar(&c.TrustedProxyHeader, "trusted-proxy-header", c.TrustedProxyHeader, "the one forwarding header read from a trusted proxy: x-forwarded-for, forwarded or cf-connecting-ip (Cloudflare's, when its tunnel is the only proxy)")
 	fs.IntVar(&c.MaxPollWait, "max-poll-wait", c.MaxPollWait, "the longest a long-poll (event.read's or event.list's wait) is held, in seconds: 1 to 600 (behind Cloudflare, 90)")
 	fs.Var(seconds{&c.ReadTimeout}, "read-timeout", "the read limit: the longest one read runs before it answers busy, in seconds: 1 to 60 (the Dashboard shows what it read within it; a page whose read was stopped asks again by itself, for up to 30)")
-	fs.IntVar(&c.SQLiteMap, "sqlite-map", c.SQLiteMap, "how much of the SQLite database file reads map into memory, in MB: 0 to 2047 (a computer short of memory then keeps the parts in use, and pages stay quick; an error of the disk under a mapped part stops the server, and with 0 it is answered instead)")
+	fs.IntVar(&c.SQLiteMap, "sqlite-map", c.SQLiteMap, "how much of the SQLite database file reads map into memory, in MB: 0 to 2047; 1024 on macOS unless set, elsewhere 0 (a computer short of memory then keeps the parts in use, and pages stay quick; an error of the disk under a mapped part stops the server, and with 0 it is answered instead)")
 	fs.IntVar(&c.RateWrites, "write-rate", c.RateWrites, "a credential's writes a minute, past which it gets 429 rate_limited: 1 to 1000000 (an actor's across its credentials, four times this)")
 	fs.IntVar(&c.RateRequests, "request-rate", c.RateRequests, "a credential's requests a minute, its writes aside (they count against --write-rate only), past which it gets 429 rate_limited: 1 to 1000000 (an actor's across its credentials, four times this)")
 	fs.BoolVar(&c.Demo, "demo", c.Demo, "seed Project A on an empty instance")
