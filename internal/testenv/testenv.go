@@ -327,11 +327,11 @@ func Analyze(t testing.TB, st *store.Store) {
 }
 
 // Open opens a fresh, migrated database for one test (MigratedDSN) and
-// closes it at cleanup. Commits are durable, as in production, unless o
-// says otherwise.
+// closes it at cleanup. Commits are durable and SQLite's readers map the
+// file, as in production, unless o says otherwise.
 func Open(t testing.TB, engine store.Engine, o ...func(*store.Options)) *store.Store {
 	t.Helper()
-	opts := store.Options{Engine: engine, DSN: MigratedDSN(t, engine)}
+	opts := store.Options{Engine: engine, DSN: MigratedDSN(t, engine), MapSize: 1 << 30}
 	for _, f := range o {
 		f(&opts)
 	}

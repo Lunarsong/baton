@@ -24,7 +24,7 @@ func newServe(g *Globals) *cobra.Command {
 	cfg := config.Default()
 	var acceptClockBehind bool
 	cmd := &cobra.Command{
-		Use:   "serve --data DIR [--database-url URL] [--listen ADDR] [--public-url URL] [--trusted-proxy CIDR]... [--trusted-proxy-header x-forwarded-for|forwarded|cf-connecting-ip] [--max-poll-wait SECONDS] [--read-timeout SECONDS] [--write-rate N] [--request-rate N] [--cli-dir DIR] [--cli-download-rate N]",
+		Use:   "serve --data DIR [--database-url URL] [--listen ADDR] [--public-url URL] [--trusted-proxy CIDR]... [--trusted-proxy-header x-forwarded-for|forwarded|cf-connecting-ip] [--max-poll-wait SECONDS] [--read-timeout SECONDS] [--sqlite-map MB] [--write-rate N] [--request-rate N] [--cli-dir DIR] [--cli-download-rate N]",
 		Short: "Serve Baton: the API and the web UI",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {

@@ -18,7 +18,7 @@ func TestSQLiteSettingsThroughGoDriver(t *testing.T) {
 	// SQLite's settings only; a subtest named for the engine, like every other test.
 	t.Run(string(store.SQLite), func(t *testing.T) {
 		dsn := testenv.DSN(t, store.SQLite)
-		st, err := store.Open(ctx, store.Options{Engine: store.SQLite, DSN: dsn})
+		st, err := store.Open(ctx, store.Options{Engine: store.SQLite, DSN: dsn, MapSize: 64 << 20})
 		must(t, err)
 		defer st.Close()
 		if n := st.W.Stats().MaxOpenConnections; n != 1 {
@@ -54,6 +54,12 @@ func TestSQLiteSettingsThroughGoDriver(t *testing.T) {
 		}
 		if runtime.GOOS == "darwin" && (fullW != 1 || fullR != 1 || ckptW != 1) {
 			t.Fatalf("fullfsync=%d/%d checkpoint_fullfsync=%d on macOS, want 1: commits there would not be durable", fullW, fullR, ckptW)
+		}
+		var mapW, mapR int64
+		must(t, st.W.QueryRowContext(ctx, "PRAGMA mmap_size").Scan(&mapW))
+		must(t, st.R.QueryRowContext(ctx, "PRAGMA mmap_size").Scan(&mapR))
+		if mapW != 0 || mapR != 64<<20 {
+			t.Fatalf("mmap_size is %d for the writer and %d for the readers, want 0 and %d", mapW, mapR, 64<<20)
 		}
 		if _, err := st.R.ExecContext(ctx, "INSERT INTO session_seen VALUES ('s_x', 1)"); err == nil {
 			t.Fatal("a reader connection wrote")
