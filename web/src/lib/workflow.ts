@@ -430,7 +430,7 @@ export function tableColumns(declared: readonly string[] | null | undefined, row
 }
 
 /** Whether a state is finished: its category is done or closed. */
-export function isFinished(cfg: Config | undefined, state: string): boolean {
+export function isFinished(cfg: Pick<Config, 'workflow'> | undefined, state: string): boolean {
   const c = categoryOf(cfg, state)
   return c === 'done' || c === 'closed'
 }

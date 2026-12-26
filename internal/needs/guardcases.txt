@@ -226,6 +226,8 @@ fail sqlite items_settled_built ./internal/needs TestTicketsClosedLine
 fail postgres items_settled_built ./internal/needs TestTicketsClosedLine
 fail sqlite check_tickets_closed_again ./internal/needs TestTicketsClosedAcknowledge
 fail postgres check_tickets_closed_again ./internal/needs TestTicketsClosedAcknowledge
+fail sqlite check_tickets_closed_edit ./internal/needs TestTicketsClosedWhoMoves
+fail postgres check_tickets_closed_edit ./internal/needs TestTicketsClosedWhoMoves
 fail sqlite check_tickets_closed_other ./internal/needs TestTicketsClosedOthers
 fail postgres check_tickets_closed_other ./internal/needs TestTicketsClosedOthers
 fail sqlite check_tickets_closed_other ./internal/needs TestStepsWithoutTicketsOthers
