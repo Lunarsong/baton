@@ -170,6 +170,30 @@ func FinishedReads(ctx context.Context, q store.Queryer, a *core.Actor, now int6
 	return finishedRows(ctx, q, a, spaces, days, actsOnce(a, spaces, days))
 }
 
+// CheckAndFinished is the ids of a's Check, FYI and Finished rows through q
+// at now, by source, Finished's under "finished".
+func CheckAndFinished(ctx context.Context, q store.Queryer, a *core.Actor, now int64) (map[string][]string, error) {
+	spaces, err := scopeOf(ctx, q, a)
+	if err != nil {
+		return nil, err
+	}
+	days := checkSince(now)
+	acts := actsOnce(a, spaces, days)
+	checks, fyis, _, err := checkRows(ctx, q, &core.ReadCmd{Actor: a, Now: now}, spaces, true, true, nil, days, acts)
+	if err != nil {
+		return nil, err
+	}
+	finished, err := finishedRows(ctx, q, a, spaces, days, acts)
+	out := map[string][]string{}
+	for _, r := range slices.Concat(checks, fyis) {
+		out[r.Source] = append(out[r.Source], r.ID)
+	}
+	for _, r := range finished {
+		out["finished"] = append(out["finished"], r.ID)
+	}
+	return out, err
+}
+
 // ActsTwice reads the acts coordinators did for a through q at now, twice,
 // as Check and Finished each ask for them in one needs.get.
 func ActsTwice(ctx context.Context, q store.Queryer, a *core.Actor, now int64) error {
