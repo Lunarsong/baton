@@ -866,7 +866,7 @@ func TestProgressReadsItsOwn(t *testing.T) {
 		at := w.day(0)
 		var kept [][]any
 		c := &core.ReadCmd{WS: w.WS(apitest.PA), WSKey: apitest.PA, Now: w.Clock.NowMs()}
-		if _, err := ticket.ProgressThrough(context.Background(), c, &api.ProgressGetIn{From: at[1], Until: at[3]}, keptReads{w.Store().R, &kept}); err != nil {
+		if _, err := ticket.ProgressThrough(context.Background(), c, &api.ProgressGetIn{From: at[1], Until: at[3]}, keptAll{keptReads{w.Store().R, &kept}}); err != nil {
 			t.Fatal(err)
 		}
 		tx, err := w.Store().W.BeginTx(context.Background(), nil)
