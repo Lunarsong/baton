@@ -117,11 +117,10 @@ export function TicketPeek({ ticketKey: key, onChanged, onClose, returnFocus }: 
   // A question starts at whoever works the ticket, the live claim's holder first (R306).
   const claim = useClaim(key, t?.changed?.seq).data
   const holder = claim?.active?.actor
-  // A quiet ticket's mark, as its card draws it (BAT-D121): never beside the
-  // facts' Not moved.
+  // A quiet ticket's mark, as its card draws it (BAT-D121).
   const quietNames = t && claim?.quiet ? { state: eitherStateLabel(config.data, t.state), backTo: claim.quiet.back_to && eitherStateLabel(config.data, claim.quiet.back_to), me: asker.handle } : undefined
   const quiet =
-    claim?.quiet && quietNames ? claimBadges({ quiet: claim.quiet, behind: cur?.flags?.behind ? 'behind' : undefined }, now, quietNames).filter((b) => b.kind === 'quiet') : []
+    claim?.quiet && quietNames ? claimBadges({ quiet: claim.quiet }, now, quietNames).filter((b) => b.kind === 'quiet') : []
   const defaultTo = defaultAddressee({ holder, assignees: t?.assignees ?? [], summaryBy: cur?.summary?.edited?.by, members: memberList, asker })
 
   // The panel's own change may end the claim (a hand-off's release or park,

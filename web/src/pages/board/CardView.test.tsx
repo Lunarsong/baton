@@ -87,6 +87,9 @@ it('a Not moved card carries no badge and no empty flag row, and keeps its claim
   const unheld = draw(card('PA-13', { assignees: ['impl-2'], behind: 'handoff_unmoved', behind_by: 'impl-2', claim_flags: ['unheld'] }))
   expect(unheld.textContent).not.toContain('Not moved')
   expect(unheld.textContent).toContain('unheld')
+  const since = Date.now() - 60_000
+  const goesBack = draw(card('PA-14', { behind: 'handoff_unmoved', behind_by: 'impl-2', claim_flags: ['quiet'], quiet: { since, until: since + 4 * 3_600_000, back_to: 'ready', actor: 'impl-2' } }))
+  expect(goesBack.querySelector('[data-testid="card-quiet"]')?.getAttribute('aria-label')).toContain('it goes back to ')
 })
 
 // Review 40a F5: a card over its size loses lean_on, whole. Its For you

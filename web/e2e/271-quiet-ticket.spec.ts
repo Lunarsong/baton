@@ -15,6 +15,8 @@ import { key, newTicket } from './support/ticket'
 
 const LAPSE = 100_000 // a 60 s claim, a reaper's tick, a read
 const TIME = String.raw`\d\d:\d\d`
+/** Since when: with the day once midnight has passed. */
+const SINCE = String.raw`((Sun|Mon|Tue|Wed|Thu|Fri|Sat)\u00a0)?${TIME}`
 /** A time of the next hours, as the page says it: another day's when the run passes midnight. */
 const AT = String.raw`(at ${TIME}|on (Sun|Mon|Tue|Wed|Thu|Fri|Sat)\u00a0${TIME})`
 
@@ -56,14 +58,14 @@ test('@desktop a quiet ticket on the board, in the panel and on its page, as it 
   const inState = (state: string, t: string) => page.locator(`[data-testid="column"][data-state="${state}"] [data-key="${t}"]`)
 
   // No reload from here: each change comes through the page's own stream.
-  await expect(quiet(page, back)).toHaveText(new RegExp(`^quiet since ${TIME}$`), { timeout: LAPSE })
-  const says = new RegExp(`^quiet since ${TIME}: impl-1’s claim ran out, and it goes back to Ready ${AT}$`)
+  await expect(quiet(page, back)).toHaveText(new RegExp(`^quiet since ${SINCE}$`), { timeout: LAPSE })
+  const says = new RegExp(`^quiet since ${SINCE}: impl-1’s claim ran out, and it goes back to Ready ${AT}$`)
   await expect(quiet(page, back)).toHaveAccessibleName(says)
   await expect(quiet(page, back)).toHaveAttribute('title', new RegExp(says.source.replace('^q', '^Q')))
   for (const id of ['card-held', 'card-unheld', 'card-stranded', 'card-stale']) await expect(card(page, back).getByTestId(id)).toHaveCount(0)
   await expect(inState('in-progress', back)).toHaveCount(1)
   const line = own.getByTestId('hold-unheld-meta')
-  await expect(line).toHaveText(new RegExp(`^Quiet since ${TIME}: impl-1’s claim ran out, and it goes back to Ready ${AT}\\.$`), { timeout: LAPSE })
+  await expect(line).toHaveText(new RegExp(`^Quiet since ${SINCE}: impl-1’s claim ran out, and it goes back to Ready ${AT}\\.$`), { timeout: LAPSE })
   await expect(own.getByTestId('hold-holder')).toHaveText('Nobody holds it')
   await expect(own.getByTestId('hold-claim')).toBeVisible()
 
@@ -163,7 +165,7 @@ test('@phone a quiet ticket with long state names and the longest handle fits th
   await page.goto('/w/PA/board')
   await boardReady(page)
   await page.getByRole('tab', { name: new RegExp(active.slice(0, 20)) }).click()
-  await expect(quiet(page, t)).toHaveText(new RegExp(`^quiet since ${TIME}$`), { timeout: LAPSE })
+  await expect(quiet(page, t)).toHaveText(new RegExp(`^quiet since ${SINCE}$`), { timeout: LAPSE })
   await expect(quiet(page, t)).toHaveAccessibleName(new RegExp(`: ${long}’s claim ran out, and it goes back to ${ready} ${AT}$`))
   await fits('card-quiet')
   await card(page, t).locator('[data-card-link]').click()
