@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"regexp"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -108,6 +110,64 @@ func TestRollupStatements(t *testing.T) {
 		t.Logf("%s: %d statements with every kind of wait", engine, b)
 		if a != b {
 			t.Errorf("%d statements with 7 blocked tickets, %d with 32; want the same", a, b)
+		}
+	})
+}
+
+// keptAll keeps each statement a read makes, those of one row too.
+type keptAll struct{ keptReads }
+
+func (r keptAll) QueryRowContext(ctx context.Context, q string, args ...any) *sql.Row {
+	*r.kept = append(*r.kept, append([]any{q}, args...))
+	return r.Queryer.QueryRowContext(ctx, q, args...)
+}
+
+// everyEvent is a plan step that reads every event of a workspace.
+var everyEvent = regexp.MustCompile(`USING (COVERING )?INDEX (event_\w+|sqlite_autoindex_event_1) \(workspace_id=\?\)|SCAN (e|event)\b`)
+
+// TestRollupReadsNoStream: on SQLite, which keeps no statistics, no
+// statement of an arc's rollup reads every event of the workspace. The Board
+// and Arcs read each arc of a workspace so, and again after its events.
+func TestRollupReadsNoStream(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		if engine != store.SQLite {
+			t.Skip("PostgreSQL plans by its statistics")
+		}
+		w := newWorld(t, engine)
+		w.Human("dev-1", apitest.Member, apitest.PA)
+		arc := w.blockedArc("Checkout redesign", 2)
+		w.otherWaits(arc, 1)
+		lead := &core.Actor{ID: w.ActorID(apitest.LeadHandle), Handle: apitest.LeadHandle, Kind: core.KindHuman, Cred: core.CredWebSession}
+		q := w.Store().R
+		var kept [][]any
+		if _, err := ticket.ArcRollup(core.WithClock(context.Background(), w.Clock), q, keptAll{keptReads{q, &kept}}, w.WS(apitest.PA), w.Clock.NowMs(), lead, arc); err != nil {
+			t.Fatal(err)
+		}
+		events := 0
+		for _, k := range kept {
+			rows, err := q.QueryContext(context.Background(), "EXPLAIN QUERY PLAN "+k[0].(string), k[1:]...)
+			if err != nil {
+				t.Fatal(err)
+			}
+			plan := ""
+			for rows.Next() {
+				var id, parent, unused int
+				var step string
+				if err := rows.Scan(&id, &parent, &unused, &step); err != nil {
+					t.Fatal(err)
+				}
+				plan += step + "\n"
+			}
+			rows.Close()
+			if strings.Contains(plan, "INDEX event_object (workspace_id=? AND object_id=?") {
+				events++
+			}
+			if step := everyEvent.FindString(plan); step != "" {
+				t.Errorf("an arc's rollup reads every event of its workspace (%s):\n%s\nits plan:\n%s", step, k[0], plan)
+			}
+		}
+		if events == 0 {
+			t.Errorf("none of the rollup's %d statements finds events by what they name", len(kept))
 		}
 	})
 }

@@ -226,19 +226,22 @@ func arcRollup(ctx context.Context, q store.Queryer, ws, now int64, a *core.Acto
 // event naming it, its entries' and waits' included, apart from a claim's
 // events and ticket.unblocked (check's lastNaming), so those two are read
 // beside it: a claim's through its rows, the unblocking as an event on
-// the ticket itself. Each part reads an index, never the whole stream.
+// the ticket itself. Each part finds the tickets first, then their claims,
+// then the events by seq or by what they name: CROSS JOIN keeps SQLite,
+// which has no statistics, from starting at every event of the workspace.
 func lastEventAt(ctx context.Context, q store.Queryer, ws int64, arc string) (sql.NullInt64, error) {
 	var last sql.NullInt64
 	err := q.QueryRowContext(ctx, `SELECT MAX(x.at) FROM (
-		SELECT e.at FROM ticket t JOIN event e ON e.workspace_id = t.workspace_id AND e.seq = t.updated_seq
-			WHERE t.workspace_id = ? AND (t.id = ? OR t.parent_id = ?)
+		SELECT e.at FROM ticket t CROSS JOIN event e
+			WHERE t.workspace_id = ? AND (t.id = ? OR t.parent_id = ?) AND e.workspace_id = t.workspace_id AND e.seq = t.updated_seq
 		UNION ALL
-		SELECT e.at FROM ticket t JOIN claim c ON c.workspace_id = t.workspace_id AND c.ticket_id = t.id
-			JOIN event e ON e.workspace_id = c.workspace_id AND e.object_id = c.id
-			WHERE t.workspace_id = ? AND (t.id = ? OR t.parent_id = ?)
+		SELECT e.at FROM ticket t CROSS JOIN claim c CROSS JOIN event e
+			WHERE t.workspace_id = ? AND (t.id = ? OR t.parent_id = ?) AND c.workspace_id = t.workspace_id AND c.ticket_id = t.id
+				AND e.workspace_id = c.workspace_id AND e.object_id = c.id
 		UNION ALL
-		SELECT e.at FROM ticket t JOIN event e ON e.workspace_id = t.workspace_id AND e.object_id = t.id AND e.type || '' = 'ticket.unblocked'
-			WHERE t.workspace_id = ? AND (t.id = ? OR t.parent_id = ?)) x`,
+		SELECT e.at FROM ticket t CROSS JOIN event e
+			WHERE t.workspace_id = ? AND (t.id = ? OR t.parent_id = ?) AND e.workspace_id = t.workspace_id AND e.object_id = t.id
+				AND e.type || '' = 'ticket.unblocked') x`,
 		ws, arc, arc, ws, arc, arc, ws, arc, arc).Scan(&last)
 	return last, err
 }
