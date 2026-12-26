@@ -4108,7 +4108,7 @@ export interface components {
             /** @description "changed 4 min ago by impl-1 on box-b" */
             changed: components["schemas"]["Changed"];
             /**
-             * @description stale, unheld, stranded, idle or parked; handed_off beside unheld: handed off and waiting to be picked up, until someone takes it; after a day it is Not moved · handed off too
+             * @description stale, unheld, quiet, stranded, idle or parked; quiet: its claim ran out or ended with its session, and it waits for a sign of its agent (quiet); handed_off beside unheld: handed off and waiting to be picked up, until someone takes it; after a day it is Not moved · handed off too
              * @example [
              *       "stale"
              *     ]
@@ -4150,6 +4150,8 @@ export interface components {
             paused?: boolean;
             /** @example high */
             priority: string;
+            /** @description With the quiet flag: since when, and what happens next */
+            quiet?: components["schemas"]["QuietTicket"];
             /** @description Confirmed past review_by_other by a person */
             self_reviewed?: boolean;
             /**
@@ -4257,7 +4259,7 @@ export interface components {
              */
             by?: string;
             /**
-             * @description A refusal's code, how a claim was lost (expired, taken_over, broken, or moved or closed when someone else moved its ticket out of work or closed it), a Not moved ticket's newest reason, a stranded claim's end (session_ended, abandoned or connection_revoked), a stopped claim's stop (no_change), for merged what the agent did: merged or unmerged (a line of one agent's merges and unmerges has none), or for steps_without_tickets the part of the agent or person it names: planner (planned the arc) or holder (holds the arc, which another planned)
+             * @description A refusal's code, how a claim was lost (in News expired, returned when its ticket then went back to ready, revoked with its session, taken_over, broken, or moved or closed when someone else moved its ticket out of work or closed it; in Check quiet, while the ticket is still in its state, or returned, once it went back to ready), a Not moved ticket's newest reason, a stranded claim's end (session_ended, abandoned or connection_revoked, or lease for one that ran out on a ticket with no way back to ready), a stopped claim's stop (no_change), for merged what the agent did: merged or unmerged (a line of one agent's merges and unmerges has none), or for steps_without_tickets the part of the agent or person it names: planner (planned the arc) or holder (holds the arc, which another planned)
              * @example human_only
              */
             code?: string;
@@ -4287,7 +4289,7 @@ export interface components {
              */
             link?: string;
             /**
-             * @description For behind, in an agent's own Check: the move the ticket needs, in a few words, by the states' keys; for steps_without_tickets: how to give the arc's steps their tickets
+             * @description For behind, in an agent's own Check: the move the ticket needs, in a few words, by the states' keys; for claim_lost there: the command that takes the ticket again; for steps_without_tickets: how to give the arc's steps their tickets
              * @example move it to in-progress
              */
             move?: string;
@@ -4329,7 +4331,7 @@ export interface components {
              */
             section?: string;
             /**
-             * @description What the row is. News alone gives answered, delegated, ratified, withdrawn, reclassified, question_answered, wait_closed, wait_cancelled and claim_lost, on the caller's own decision, question, wait or claim; claim_lapsing is the session's own claim in the last third of its lease, in Check on a read with since
+             * @description What the row is. News alone gives answered, delegated, ratified, withdrawn, reclassified, question_answered, wait_closed, wait_cancelled and claim_lost, on the caller's own decision, question, wait or claim; claim_lost in an agent's Check is a ticket it held until its claim ran out or its session ended, until someone holds it, it moves on or its agent hands it off; claim_lapsing is the session's own claim in the last third of its lease, in Check on a read with since
              * @example default_applied
              * @enum {string}
              */
@@ -6757,7 +6759,7 @@ export interface components {
             answers: components["schemas"]["DigestAnswers"];
             /** @description My tickets marked Not moved; the rest through ticket.list behind=me */
             behind: components["schemas"]["DigestPart"];
-            /** @description The claims I lost since my window's start, newest first, each with who ended it and why; then the live claims my other sessions hold, each resumed with claim.takeover, resume true and the row's claim and claim_version; the rest through ticket.list claimed_by=me */
+            /** @description The tickets I lost when my claim ran out or my session ended, until someone holds them or they move on: why is quiet (it is still in its state; claim.take takes it again) or returned (back in ready; claim.take with the row's move_to, and its ticket_version as expected_version, takes it on), all of them in needs.get's Check, or held (another took it since my window's start: nothing to take); the claims someone took or broke since then, newest first, each with who ended it and why; then the live claims my other sessions hold, each resumed with claim.takeover, resume true and the row's claim and claim_version; the rest through ticket.list claimed_by=me */
             claims: components["schemas"]["DigestPart"];
             /**
              * @description How many acts coordinators did for people today, since midnight UTC, in each of my workspaces where they did any, in one line of at most 200 bytes
@@ -6901,6 +6903,11 @@ export interface components {
              */
             move?: string;
             /**
+             * @description Under claims, for a ticket I lost that went back to ready (why returned): claim.take's move_to
+             * @example in-progress
+             */
+            move_to?: string;
+            /**
              * @description A proposal it may approve, under owed
              * @example PA-P7
              */
@@ -6926,6 +6933,11 @@ export interface components {
             text: string;
             /** @example PA-42 */
             ticket?: string;
+            /**
+             * Format: int64
+             * @description With why returned, the ticket's version: claim.take's expected_version
+             */
+            ticket_version?: number;
             /** @description Why it is ready, or why it is listed; a question's under owed is answer, then the role it is to */
             why?: string;
         };
@@ -8000,6 +8012,8 @@ export interface components {
              * @example blocker
              */
             severity?: string;
+            /** @description Question on a project, to an agent: it asks the agent to put the project's tickets that are on no step on the steps they belong to; the project's page shows it and its answer. A project has one open at a time */
+            sort_steps?: boolean;
             /**
              * @description Where the work stopped: required of a hand-off; at most 400 characters
              * @example F3 fixed at 9c41e7a; CI green.
@@ -8136,6 +8150,8 @@ export interface components {
              * @example blocker
              */
             severity?: string;
+            /** @description A question asking an agent to put the project's tickets that are on no step where they belong */
+            sort_steps?: boolean;
             /** @example open */
             state: string;
             /** @description The entry a correction or answer points at */
@@ -10383,6 +10399,8 @@ export interface components {
             handle: string;
             /** @enum {string} */
             kind: "human" | "agent";
+            /** @description member.get of an agent: whether it has a live connection to this workspace, one confirmed by a person who may write here, enrolled, not revoked and not expired. Absent for a person, and from every other reply */
+            live_connection?: boolean;
             /**
              * @description The role labels held; only the first of them when roles_count is sent
              * @example [
@@ -11072,7 +11090,7 @@ export interface components {
         };
         ProblemDocument: {
             /** @enum {string} */
-            code: "access_required" | "agent_exists" | "answer_as_note" | "approval_no_exit" | "arcs_permission_required" | "ask_as_question" | "attachment_in_use" | "blocked" | "busy" | "children_open" | "choices_as_question" | "claim_changed" | "claim_expired" | "claim_held" | "claim_lost" | "claim_required" | "client_too_old" | "config_invalid" | "confirm_adds_no_one" | "confirmation_required" | "connection_mismatch" | "content_redacted" | "csrf_failed" | "cursor_reset" | "deadline_too_soon" | "decision_closed" | "dependency_cycle" | "doc_changed" | "doc_invalid" | "doc_not_claimable" | "doc_not_marked" | "doc_section_unknown" | "done_when_pull_request" | "duplicate_of_closed" | "duplicate_state_missing" | "enrolment_denied" | "evidence_required" | "field_immutable" | "focus_invalid" | "gone" | "grant_exceeded" | "grants_disabled" | "handoff_required" | "human_only" | "human_only_decision" | "idempotency_key_required" | "idempotency_key_reused" | "idle" | "install_id_in_use" | "internal" | "invalid_reference" | "items_unsettled" | "last_admin" | "lint_pattern_invalid" | "lint_rules_changed" | "merge_kind" | "merge_not_allowed" | "merged_since" | "no_eligible_answerer" | "not_addressee" | "not_an_agent" | "not_author" | "not_delegable" | "not_found" | "not_holder" | "not_item_owner" | "not_member" | "not_narrowing" | "not_proposable" | "not_raiser" | "not_wait_party" | "open_question_to_person" | "outcome_unknown" | "outside_tracker" | "own_proposal" | "own_work" | "pages_need_https" | "park_needs_wait" | "pictures_not_in_decision" | "possible_duplicate" | "proposal_mismatch" | "quota_exceeded" | "rate_limited" | "reasoning_required" | "redaction_lint" | "redaction_too_large" | "request_closed" | "required_fields_missing" | "reserved_entry_type" | "reserved_wait_kind" | "review_required" | "role_not_held" | "scope_missing" | "self_answer" | "session_ended" | "storage_full" | "storage_unavailable" | "summary_edit_required" | "supersedes_or_unrelated_required" | "supersession_conflict" | "template_invalid" | "ticket_closed" | "token_revoked" | "too_large" | "too_many_items" | "too_many_links" | "too_many_sessions" | "too_many_views" | "too_many_waits" | "transition_not_allowed" | "unauthenticated" | "unsupported_media_type" | "use_mark_duplicate" | "validation_failed" | "version_conflict" | "version_required" | "weigh_in_only" | "wip_limit_reached" | "withdraw_window_closed" | "workspace_archived" | "workspace_not_in_session";
+            code: "access_required" | "agent_exists" | "already_asked" | "answer_as_note" | "approval_no_exit" | "arcs_permission_required" | "ask_as_question" | "attachment_in_use" | "blocked" | "busy" | "children_open" | "choices_as_question" | "claim_changed" | "claim_expired" | "claim_held" | "claim_lost" | "claim_required" | "client_too_old" | "config_invalid" | "confirm_adds_no_one" | "confirmation_required" | "connection_mismatch" | "content_redacted" | "csrf_failed" | "cursor_reset" | "deadline_too_soon" | "decision_closed" | "dependency_cycle" | "doc_changed" | "doc_invalid" | "doc_not_claimable" | "doc_not_marked" | "doc_section_unknown" | "done_when_pull_request" | "duplicate_of_closed" | "duplicate_state_missing" | "enrolment_denied" | "evidence_required" | "field_immutable" | "focus_invalid" | "gone" | "grant_exceeded" | "grants_disabled" | "handoff_required" | "human_only" | "human_only_decision" | "idempotency_key_required" | "idempotency_key_reused" | "idle" | "install_id_in_use" | "internal" | "invalid_reference" | "items_unsettled" | "last_admin" | "lint_pattern_invalid" | "lint_rules_changed" | "merge_kind" | "merge_not_allowed" | "merged_since" | "no_eligible_answerer" | "not_addressee" | "not_an_agent" | "not_author" | "not_delegable" | "not_found" | "not_holder" | "not_item_owner" | "not_member" | "not_narrowing" | "not_proposable" | "not_raiser" | "not_wait_party" | "open_question_to_person" | "outcome_unknown" | "outside_tracker" | "own_proposal" | "own_work" | "pages_need_https" | "park_needs_wait" | "pictures_not_in_decision" | "possible_duplicate" | "proposal_mismatch" | "quota_exceeded" | "rate_limited" | "reasoning_required" | "redaction_lint" | "redaction_too_large" | "request_closed" | "required_fields_missing" | "reserved_entry_type" | "reserved_wait_kind" | "review_required" | "role_not_held" | "scope_missing" | "self_answer" | "session_ended" | "storage_full" | "storage_unavailable" | "summary_edit_required" | "supersedes_or_unrelated_required" | "supersession_conflict" | "template_invalid" | "ticket_closed" | "token_revoked" | "too_large" | "too_many_items" | "too_many_links" | "too_many_sessions" | "too_many_views" | "too_many_waits" | "transition_not_allowed" | "unauthenticated" | "unsupported_media_type" | "use_mark_duplicate" | "validation_failed" | "version_conflict" | "version_required" | "weigh_in_only" | "wip_limit_reached" | "withdraw_window_closed" | "workspace_archived" | "workspace_not_in_session";
             /** @description The object as it stands, in compact form (version_conflict) */
             current?: unknown;
             detail: string;
@@ -11467,6 +11485,35 @@ export interface components {
             member: components["schemas"]["MemberRef"];
             /** @description The member's handle was cut to fit 200 bytes; it is the one the request named */
             truncated?: boolean;
+        };
+        QuietTicket: {
+            /**
+             * @description The handle of whoever held it last
+             * @example impl-1
+             */
+            actor: string;
+            /**
+             * @description With no back_to: the person who is asked in Check to look at it then, who answers for its agent; none when nobody is, as for a person's own ticket
+             * @example lead
+             */
+            asks?: string;
+            /**
+             * @description The ready state it goes back to then; none for a ticket that stays, its claim ended with its session or its workflow with no way back
+             * @example ready
+             */
+            back_to?: string;
+            /** @description Its claim ended with its session; else it ran out */
+            session_ended?: boolean;
+            /**
+             * Format: int64
+             * @description Since when there is no sign of whoever held it last: the latest of the claim's end, its holder's own entry or item on the ticket, the close of its last wait and its entry into its state
+             */
+            since: number;
+            /**
+             * Format: int64
+             * @description When its hours end, the workspace's timings.quiet_hours after since
+             */
+            until: number;
         };
         RaiseChange: {
             /** @enum {string} */
@@ -12681,6 +12728,8 @@ export interface components {
              * @description How many progress notes the live and the last claim reported in all
              */
             progress_count?: number;
+            /** @description While the ticket is quiet: nobody has held it since its last claim ran out or ended with its session, and what happens next */
+            quiet?: components["schemas"]["QuietTicket"];
             /** @description The newest work pointer a renewal reported, at most 200 bytes */
             work?: components["schemas"]["WorkPointer"];
         };
@@ -13927,7 +13976,7 @@ export interface components {
         Timings: {
             /**
              * Format: int64
-             * @description The longest a person's claim lasts, renewed by their writes, with no idle limit: 28,800 when absent
+             * @description The longest a person's claim lasts, with no idle limit: 28,800 when absent
              */
             human_claim_s?: number;
             /**
@@ -13940,6 +13989,11 @@ export interface components {
              * @description A claim's lease when it names none: 900 when absent; holders renew every third of it
              */
             lease_s?: number;
+            /**
+             * Format: int64
+             * @description How many whole hours a ticket stays in its active state after its claim runs out with no sign of its agent, a write by it on the ticket or a new claim, before it goes back to the ready state: 4 when absent; 0 sends it back as soon as the claim runs out
+             */
+            quiet_hours?: number;
             /**
              * Format: int64
              * @description An agent claiming again within this keeps its run's idle clocks; never shorter than the idle limit; 7,200 when absent
@@ -24987,6 +25041,8 @@ export interface operations {
                 evidence_key?: string;
                 /** @description Only entries written after this entry of the ticket, such as those that may mark a question answered */
                 since?: string;
+                /** @description Only questions marked fields.sort_steps */
+                sort_steps?: boolean;
                 /** @description The next_cursor of the previous page */
                 cursor?: string;
                 /** @description At most this many rows; a page also stops at 8 KB, keeping at least one row, and then carries next_cursor */
@@ -25145,7 +25201,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDocument"];
                 };
             };
-            /** @description Conflict: claim_expired, claim_lost, claim_required, not_holder, workspace_archived */
+            /** @description Conflict: already_asked, claim_expired, claim_lost, claim_required, not_holder, workspace_archived */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -25370,7 +25426,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDocument"];
                 };
             };
-            /** @description Conflict: version_conflict, workspace_archived */
+            /** @description Conflict: already_asked, version_conflict, workspace_archived */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -36508,7 +36564,7 @@ export interface operations {
                 /** @description Only tickets claimed by this handle; me for the caller */
                 claimed_by?: string;
                 /** @description Only tickets with this flag */
-                flag?: "stale" | "unheld" | "stranded" | "idle" | "parked";
+                flag?: "stale" | "unheld" | "quiet" | "stranded" | "idle" | "parked";
                 /** @description Only tickets changed at or after this RFC 3339 time, resolved under server time to a sequence number; a future time is refused */
                 changed_since?: string;
                 /** @description Only the tickets whose nearest arc is this one; none: those with no arc above them, arcs themselves left out */

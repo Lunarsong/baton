@@ -48,6 +48,7 @@ const (
 	CodeMergeNotAllowed       = "merge_not_allowed"
 	CodeOpenQuestionToPerson  = "open_question_to_person"
 	CodeMergedSince           = "merged_since"
+	CodeAlreadyAsked          = "already_asked"
 	CodeInvalidReference      = "invalid_reference"
 	CodeConfigInvalid         = "config_invalid"
 	CodeLastAdmin             = "last_admin"
@@ -241,6 +242,7 @@ func init() {
 		{CodeMergeNotAllowed, 403, false, "A person merges it, or an admin turns on similar.agents_may_merge."},
 		{CodeOpenQuestionToPerson, 409, false, "Wait for the person to answer the question named, or ask a person to merge."},
 		{CodeMergedSince, 409, false, "Unmerge the ticket named first, then this one: unmerges go in the reverse order of the merges."},
+		{CodeAlreadyAsked, 409, false, "Nothing to send: the question named asks this already; wait for its answer, or have it withdrawn first."},
 		{CodeInvalidReference, 422, false, "Name an existing object in this workspace."},
 		{CodeConfigInvalid, 422, false, "Correct every violation listed and resend."},
 		{CodeLastAdmin, 422, false, "Make another human an admin of the workspace first."},

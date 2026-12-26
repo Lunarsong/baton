@@ -40,6 +40,11 @@ export interface CardViewProps {
   now: number
   /** The column's state, in words, when it is a review state: a holder there holds it to release it (R482). */
   heldIn?: string
+  /** Its state's display name, and that of the ready state it goes back to while it is quiet, for the quiet mark's words. */
+  stateName?: string
+  backTo?: string
+  /** The viewer's handle. */
+  me?: string
   /** Desktop: the card can be dragged to another column. */
   draggable: boolean
   dragging: boolean
@@ -95,7 +100,7 @@ export interface CardViewProps {
 export const CardView = memo(function CardView(p: CardViewProps) {
   const c = p.card
   const assigned = (c.assignees ?? []).length > 0
-  const badges = claimBadges(c, p.now)
+  const badges = claimBadges(c, p.now, { state: p.stateName ?? '', backTo: p.backTo, me: p.me })
   // A parked card names what it waits on in its parked badge, so its wait
   // has no second badge (board-3.html).
   const parked = badges.some((b) => b.kind === 'parked')
@@ -291,6 +296,7 @@ export const CardView = memo(function CardView(p: CardViewProps) {
 const CLAIM_ICON: Record<ClaimBadgeKind, ReactNode> = {
   idle: <Idle size={12} />,
   unheld: <Unclaim size={12} />,
+  quiet: <Unclaim size={12} />,
   handed_off: <ArrowLeftRight size={12} />,
   stranded: <Strand size={12} />,
   parked: <Pause size={12} />,
@@ -299,7 +305,7 @@ const CLAIM_ICON: Record<ClaimBadgeKind, ReactNode> = {
 }
 
 /** A claim badge: its mark and word, its meaning in its title. */
-function ClaimBadgeView({ b }: { b: ReturnType<typeof claimBadges>[number] }) {
+export function ClaimBadgeView({ b }: { b: ReturnType<typeof claimBadges>[number] }) {
   return (
     <Badge tone={b.tone === 'warning' ? 'warning' : 'neutral'} outline={b.tone === 'outline'} title={b.title} label={b.label} testid={`card-${b.kind.replace('_', '-')}`}>
       {CLAIM_ICON[b.kind]}

@@ -559,13 +559,16 @@ func TestClaimNews(t *testing.T) {
 			t.Helper()
 			out := news(t, w.impl, start)
 			var got []string
+			lost := 0 // a claim that lapsed meanwhile, with since or without
 			for _, r := range section(t, out, api.SectionCheck).Checks {
 				if r.Source == api.CheckClaimLapsing {
 					got = append(got, r.Ticket+" "+r.What)
+				} else if r.Source == api.NewsClaimLost && r.Code == api.LostQuiet {
+					lost++
 				}
 			}
-			if out.Counts.Check != len(got) || needs(t, w.impl, nil).Counts.Check != 0 {
-				t.Errorf("check counts %d with since and %d without; want %d and 0", out.Counts.Check, needs(t, w.impl, nil).Counts.Check, len(got))
+			if out.Counts.Check != len(got)+lost || needs(t, w.impl, nil).Counts.Check != lost {
+				t.Errorf("check counts %d with since and %d without; want %d and %d", out.Counts.Check, needs(t, w.impl, nil).Counts.Check, len(got)+lost, lost)
 			}
 			return got
 		}

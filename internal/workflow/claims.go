@@ -1,5 +1,7 @@
 package workflow
 
+import "baton/internal/guard"
+
 // Limits are how many tickets may be held at once (slice 3 plan, section
 // 3; ruling R34): in the workspace, by the role each session acts in, and
 // by agent, every session of the agent together. A claim past a limit is
@@ -19,9 +21,11 @@ type Timings struct {
 	LeaseS       int `json:"lease_s,omitempty" minimum:"60" maximum:"7200" doc:"A claim's lease when it names none: 900 when absent; holders renew every third of it"`
 	IdleLimitS   int `json:"idle_limit_s,omitempty" minimum:"600" maximum:"28800" doc:"How long a holder may report no progress before its renewals stop: 7,200 when absent"`
 	RunGapS      int `json:"run_gap_s,omitempty" minimum:"600" maximum:"86400" doc:"An agent claiming again within this keeps its run's idle clocks; never shorter than the idle limit; 7,200 when absent"`
-	HumanClaimS  int `json:"human_claim_s,omitempty" minimum:"3600" maximum:"86400" doc:"The longest a person's claim lasts, renewed by their writes, with no idle limit: 28,800 when absent"`
+	HumanClaimS  int `json:"human_claim_s,omitempty" minimum:"3600" maximum:"86400" doc:"The longest a person's claim lasts, with no idle limit: 28,800 when absent"`
 	StaleActiveS int `json:"stale_active_s,omitempty" minimum:"3600" maximum:"2592000" doc:"An active ticket with no substantive change for this long is stale: 86,400 when absent"`
 	StaleReviewS int `json:"stale_review_s,omitempty" minimum:"3600" maximum:"2592000" doc:"A ticket in review, or a wait, with no change for this long is stale: 259,200 when absent"`
+	// QuietHours is a pointer, as 0 is a wait of its own: read it with QuietMs.
+	QuietHours *int `json:"quiet_hours,omitempty" minimum:"0" maximum:"168" doc:"How many whole hours a ticket stays in its active state after its claim runs out with no sign of its agent, a write by it on the ticket or a new claim, before it goes back to the ready state: 4 when absent; 0 sends it back as soon as the claim runs out"`
 }
 
 // A4's timings, in seconds: a workspace whose config sets none reads these.
@@ -32,6 +36,9 @@ const (
 	DefaultHumanClaimS  = 8 * 3600
 	DefaultStaleActiveS = 24 * 3600
 	DefaultStaleReviewS = 72 * 3600
+	// DefaultQuietHours is how long a ticket waits for its agent once its
+	// claim ran out (BAT-D121).
+	DefaultQuietHours = 4
 	// NoChangeLimitS is how long a claim keeps renewing without a
 	// substantive change on its ticket: 8 hours, fixed (appendix A4).
 	NoChangeLimitS = 8 * 3600
@@ -67,6 +74,20 @@ func (c *Config) TimingSet() Timings {
 	}
 	t.RunGapS = max(t.RunGapS, t.IdleLimitS)
 	return t
+}
+
+var guardQuietHours = guard.Declare("quiet_hours",
+	"every workspace's quiet tickets wait 4 hours, whatever its config's timings.quiet_hours says")
+
+// QuietMs is how long, in milliseconds, a ticket whose claim ran out waits
+// for a sign of its agent before it goes back to its ready state:
+// timings.quiet_hours, DefaultQuietHours when absent, 0 for no wait.
+func (c *Config) QuietMs() int64 {
+	h := DefaultQuietHours
+	if c.Timings != nil && c.Timings.QuietHours != nil && !guardQuietHours.Off() {
+		h = *c.Timings.QuietHours
+	}
+	return int64(h) * 3600 * 1000
 }
 
 // ClaimTakeoverRoles is the roles whose agents may take over an unhealthy

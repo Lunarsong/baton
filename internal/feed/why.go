@@ -22,6 +22,16 @@ var whyWords = map[string]string{
 	proposalObject: "a proposal",
 }
 
+// LostNow reads what became of the ticket key that agent actorID lost its
+// claim on, nil when it is not lost (BAT-D121): internal/ticket's LostNow,
+// wired by internal/app.
+type LostNow func(ctx context.Context, q store.Queryer, actorID, key string) (*api.LostTicket, error)
+
+var lostNow LostNow
+
+// UseLostNow sets the read that why names a lost ticket by.
+func UseLostNow(f LostNow) { lostNow = f }
+
 // why says why an event addressed to the caller (me, whose audience
 // in the event's workspace is to) concerns it, in a word or
 // a short phrase that baton wait prints: a question addressed to it or one
@@ -131,8 +141,10 @@ func why(ctx context.Context, db store.Queryer, ws int64, me *core.Actor, to add
 		if own == 0 {
 			return "a review for you", nil
 		}
-	case "claim.expired":
-		// The caller's own claim lapsed with no renewal (BAT-247).
+	case "claim.expired", "claim.revoked", "claim.returned":
+		// The caller's own claim ran out or ended with its session, or its
+		// ticket went back to ready after that (BAT-D121): what became of
+		// the ticket since, as the caller reads it.
 		var p struct {
 			Ticket  string `json:"ticket"`
 			Actor   string `json:"actor"`
@@ -142,6 +154,18 @@ func why(ctx context.Context, db store.Queryer, ws int64, me *core.Actor, to add
 			return "", fmt.Errorf("event %d: payload: %w", r.seq, err)
 		}
 		if p.Actor == me.ID {
+			if lostNow != nil {
+				l, err := lostNow(ctx, db, me.ID, p.Ticket)
+				if err != nil {
+					return "", err
+				}
+				if l != nil {
+					return l.Line(), nil
+				}
+			}
+			if r.typ == "claim.revoked" {
+				return "your claim on " + p.Ticket + " ended with your session", nil
+			}
 			where := ""
 			if p.MovedTo != "" {
 				where = ", and it is back in " + p.MovedTo

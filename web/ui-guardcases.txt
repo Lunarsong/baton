@@ -583,3 +583,20 @@ fail ui_needs_quiet_alone src/pages/NeedsLayout.test.tsx Dashboard, by kind > wi
 fail ui_connection_in_use_first src/lib/connections.test.ts which connections are in sight (ui_connection_in_use_first, ui_connection_waiting_out) > puts the one in use first, wherever the server lists it, and folds the rest, the last used first
 fail ui_connection_waiting_out src/lib/connections.test.ts which connections are in sight (ui_connection_in_use_first, ui_connection_waiting_out) > never folds one that waits for its code or its confirmation
 fail ui_connection_session_held src/lib/connections.test.ts what it may do (ui_connection_session_held) > holds only what every live session holds
+# A quiet ticket on the pages (BAT-D121, BAT-239): one mark for one fact, over
+# when its hours are; its setting reads 0 as 0, and names the missing way back.
+fail ui_quiet_alone src/lib/claims.test.ts claim badges > never draws the quiet mark beside held, stranded, stale or Not moved (ui_quiet_alone)
+fail ui_quiet_over src/lib/claims.test.ts claim badges > reads stranded once its hours are over and it stays; one that goes back waits for its events (ui_quiet_over)
+fail ui_quiet_zero src/lib/limits.test.ts timings (workflow-limits.html) > reads a quiet ticket’s wait of 0 hours as 0, and none named as 4 (ui_quiet_zero)
+fail ui_no_way_back src/lib/workflow.test.ts noWayBack (ui_no_way_back) > names the active states with no move to ready that an agent may make by itself
+fail ui_no_way_back src/pages/ConfigCards.test.tsx the Decisions and Agents and claims cards > Agents and claims: where the workflow has no way back to Ready
+
+# BAT-182: a ticket's page offers a step only where the server takes it.
+fail ui_step_move src/pages/ticket/FromPlan.test.tsx moving a ticket between its project’s steps (ui_step_move; BAT-182) > offers the plan’s open steps in order by their numbers in the plan, never the one it is on, a done one or a dropped one
+fail ui_step_move src/pages/ticket/FromPlan.test.tsx moving a ticket between its project’s steps (ui_step_move; BAT-182) > offers nothing for a reader who may not edit the plan
+fail ui_step_move src/pages/ticket/FromPlan.test.tsx moving a ticket between its project’s steps (ui_step_move; BAT-182) > offers nothing for a done project
+
+# BAT-182: a project's page asks the agent that wrote the plan to sort the tickets on no step, and says what it did.
+fail ui_sort_nobody src/lib/sortSteps.test.ts the line over the tickets on no step > never offers to ask nobody (ui_sort_nobody)
+fail ui_sort_count src/lib/sortSteps.test.ts the line over the tickets on no step > says how many are on steps, counted from where they are, then who answered and its words (ui_sort_count)
+fail ui_sort_again src/lib/sortSteps.test.ts the line over the tickets on no step > offers the ask again only for a ticket or an open step the last did not name (ui_sort_again)

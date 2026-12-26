@@ -50,6 +50,18 @@ var ownWork OwnWork
 // closeAssigned use.
 func UseOwnWork(f OwnWork) { ownWork = f }
 
+// QuietEnds says when the quiet hours of each quiet ticket of ids end
+// (BAT-D121): internal/ticket's QuietEnds, wired by internal/app.
+type QuietEnds func(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Config, ids []string, now int64) (map[string]int64, error)
+
+var quietEnds QuietEnds
+
+// UseQuietEnds sets the read of quiet tickets that newAssigned uses.
+func UseQuietEnds(f QuietEnds) { quietEnds = f }
+
+var guardQuietClock = guard.Declare("pickup_quiet_clock",
+	"a ticket's pick-up clock runs from its last claim's end while it waits quiet for its agent, so its person hears that nobody picked it up before its hours are over")
+
 var guardReviewOwnWork = guard.Declare("pickup_review_own_work",
 	"an agent that did a ticket's work and released it in a review state gets an assigned record for its own review, so its person hears it did not pick it up")
 
@@ -185,8 +197,10 @@ func holdableSQL(cfg *workflow.Config) (string, []any) {
 }
 
 // newAssigned lists workspace ws's assigned tickets that need a record,
-// each with its clock start (clockStart); cfg is the workspace's config.
-func newAssigned(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Config) ([]candidate, error) {
+// each with its clock start (clockStart); cfg is the workspace's config. A
+// quiet ticket needs none until its hours are over at now, and its clock
+// starts there when it stays where it is.
+func newAssigned(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Config, now int64) ([]candidate, error) {
 	if guardAssignedOpens.Off() {
 		return nil, nil
 	}
@@ -214,6 +228,25 @@ func newAssigned(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.C
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
+	}
+	if quietEnds != nil && !guardQuietClock.Off() && len(out) > 0 {
+		ids := make([]string, len(out))
+		for i, c := range out {
+			ids[i] = c.ticket
+		}
+		ends, err := quietEnds(ctx, q, ws, cfg, ids, now)
+		if err != nil {
+			return nil, err
+		}
+		kept, keptTypes := out[:0], types[:0]
+		for i, c := range out {
+			if ends[c.ticket] > now {
+				continue
+			}
+			c.at = max(c.at, ends[c.ticket])
+			kept, keptTypes = append(kept, c), append(keptTypes, types[i])
+		}
+		out, types = kept, keptTypes
 	}
 	if ownWork == nil || guardReviewOwnWork.Off() {
 		return out, nil

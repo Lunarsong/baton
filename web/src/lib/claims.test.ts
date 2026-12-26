@@ -74,6 +74,46 @@ describe('claim badges', () => {
     expect(stale.map((x) => [x.kind, x.text, x.tone, x.title])).toEqual([['stale', 'stale · 2 h', 'warning', 'No substantive change in 2 h']])
   })
 
+  // BAT-D121: a ticket whose agent went quiet says since when, in unheld's
+  // place and outline; its name and hover text say the rest.
+  const since = new Date(2026, 9, 14, 14, 5).getTime()
+  const quiet = { since, until: since + 4 * 60 * MIN, actor: 'impl-1', back_to: 'ready' }
+  const stays = { ...quiet, back_to: undefined, asks: 'lead' }
+  const names = { state: 'In progress', backTo: 'Ready', me: 'lead' }
+
+  it('says since when a ticket is quiet, whose claim ran out and what happens next', () => {
+    const at = (c: Parameters<typeof claimBadges>[0], n = since + 60 * MIN, who = names) => claimBadges({ claim_flags: ['quiet'], ...c }, n, who).map((x) => [x.kind, x.text, x.tone, x.label, x.title])
+    const back = 'impl-1’s claim ran out, and it goes back to Ready at 18:05'
+    expect(at({ quiet })).toEqual([['quiet', 'quiet since 14:05', 'outline', `quiet since 14:05: ${back}`, `Quiet since 14:05: ${back}`]])
+    expect(at({ quiet: stays })[0][3]).toBe('quiet since 14:05: impl-1’s claim ran out, and it stays in In progress; you are asked to look at it at 18:05')
+    expect(at({ quiet: stays }, since, { ...names, me: 'dev' })[0][3]).toContain('; lead is asked to look at it at 18:05')
+    // A person's own claim: nobody is asked.
+    expect(at({ quiet: { ...stays, actor: 'lead', asks: undefined } })[0][3]).toBe('quiet since 14:05: your claim ran out, and it stays in In progress')
+    expect(at({ quiet: { ...stays, session_ended: true } })[0][3]).toContain(': impl-1’s session ended, and it stays')
+    // The next day, with the day.
+    expect(at({ quiet: { ...quiet, until: since + 48 * 60 * MIN } }, since + 24 * 60 * MIN)[0].slice(1, 4)).toEqual(['quiet since Wed\u00a014:05', 'outline', 'quiet since Wed\u00a014:05: impl-1’s claim ran out, and it goes back to Ready on Fri\u00a014:05'])
+    // A week on is the same weekday: the date tells them apart.
+    expect(at({ quiet: { ...quiet, until: since + 168 * 60 * MIN } }, since + 24 * 60 * MIN)[0][3]).toBe('quiet since Wed\u00a014:05: impl-1’s claim ran out, and it goes back to Ready on 21\u00a0Oct\u00a014:05')
+    // On its last day, today's time alone.
+    expect(at({ quiet: { ...quiet, until: since + 168 * 60 * MIN } }, since + 167 * 60 * MIN)[0][3]).toMatch(/it goes back to Ready at 14:05$/)
+  })
+
+  it('never draws the quiet mark beside held, stranded, stale or Not moved (ui_quiet_alone)', () => {
+    const kinds = (c: Partial<Parameters<typeof claimBadges>[0]>) => claimBadges({ claim_flags: ['quiet'], quiet, ...c }, since + 60 * MIN, names).map((x) => x.kind)
+    expect(kinds({})).toEqual(['quiet'])
+    expect(kinds({ holder: { actor: 'impl-2', expires_at: since, lease_s: 900 } })).toEqual([])
+    expect(kinds({ claim_flags: ['quiet', 'stranded'] })).toEqual(['stranded'])
+    expect(kinds({ behind: 'said_done' })).toEqual([])
+    expect(kinds({ claim_flags: ['stale', 'quiet'], stale_since: since - 60 * MIN })).toEqual(['quiet'])
+    expect(claimBadges({ claim_flags: ['stale', 'quiet'], quiet, stale_since: since - 60 * MIN }, since + 60 * MIN, names)[0].label).toMatch(/ at 18:05\. Stale for 2 h$/)
+  })
+
+  it('reads stranded once its hours are over and it stays; one that goes back waits for its events (ui_quiet_over)', () => {
+    const kinds = (q: typeof quiet | typeof stays, ms: number) => claimBadges({ claim_flags: ['quiet'], quiet: q }, q.until + ms, names).map((x) => x.kind)
+    expect([kinds(stays, -1), kinds(stays, 0), kinds(quiet, 60 * MIN)]).toEqual([['quiet'], ['stranded'], ['quiet']])
+    expect(claimBadges({ claim_flags: ['quiet'], quiet }, quiet.until, names)[0].label).toBe('quiet since 14:05: impl-1’s claim ran out, and its hours are over: it goes back to Ready')
+  })
+
   it('shows nothing on a card with no claim flags', () => {
     expect(claimBadges({}, now)).toEqual([])
   })

@@ -493,6 +493,26 @@ func TestUnmergeReopensSatisfiedWait(t *testing.T) {
 	})
 }
 
+// TestUnmergeReopensAProjectsWait (R455; guard wait_own_workflow): the same
+// when the waiting ticket is a project, open by its own workflow.
+func TestUnmergeReopensAProjectsWait(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		of, dup, project := w.ticket(w.lead), w.ticket(w.lead), w.ticket(w.lead)
+		on := w.waitOn(project, dup)
+		if _, err := w.Store().W.ExecContext(context.Background(), "UPDATE ticket SET type = 'arc', state = 'building' WHERE id = ?", w.ticketID(project)); err != nil {
+			t.Fatal(err)
+		}
+		w.merge(w.lead, dup, of).WantStatus(t, http.StatusOK)
+		w.lead.Call("ticket.transition", apitest.P{"key": of}, body{"idempotency_key": w.key("move"), "expected_version": w.get(of).Ticket.Version,
+			"to": "wont-fix", "fields": body{"wont_fix_reason": "Not needed"}}).WantStatus(t, http.StatusOK)
+		w.unmerge(w.lead, dup).WantStatus(t, http.StatusOK)
+		if open := w.waits(project, "open"); len(open) != 1 || open[0].ID != on || open[0].Target != dup {
+			t.Errorf("the project's open waits after the unmerge: %+v; want %s open on %s again", open, on, dup)
+		}
+	})
+}
+
 // TestUnmergeAfterKeyChange (R455): the unmerge finds the ticket the
 // duplicate went into by the merge event's ticket ids, so a workspace key
 // changed between the merge and the unmerge does not lose it. No API

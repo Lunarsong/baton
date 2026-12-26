@@ -140,7 +140,7 @@ func TestBehindReasons(t *testing.T) {
 		quiet := w.ticket(w.impl, nil)
 		w.walk(quiet, "in-progress")
 		w.move(w.impl, quiet, "building", nil)
-		w.handoff(w.impl, handed, body{"stopped_at": "The migration is written; its test is next."}).WantStatus(t, http.StatusCreated)
+		w.handoff(w.impl, handed, body{"stopped_at": "The migration is written; its test is next.", "release": true}).WantStatus(t, http.StatusCreated)
 		want(handed, "")
 		w.Advance(ticket.HandoffUnmovedAfter + time.Minute)
 		before := want(handed, api.BehindHandoff)

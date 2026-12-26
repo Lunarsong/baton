@@ -503,8 +503,8 @@ var guardHandoffUntaken = guard.Declare("handoff_unmoved_untaken",
 	"a ticket someone claimed after its hand-off is still Not moved · handed off (R384)")
 
 // handoffUnmoved: a ticket's newest hand-off since it entered its active
-// state, with no claim taken on it since, is more than HandoffUnmovedAfter
-// old (R384).
+// state, with no claim taken on it since and not a note its holder wrote on
+// the way (HandedOffFrom), is more than HandoffUnmovedAfter old (R384).
 func handoffUnmoved(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Config, only []string, now int64) (map[string]BehindMark, error) {
 	cond, args := behindScope(ws, cfg, only, workflow.CategoryActive)
 	if cond == "" {
@@ -514,7 +514,7 @@ func handoffUnmoved(ctx context.Context, q store.Queryer, ws int64, cfg *workflo
 		by, states := byState(cfg, workflow.CategoryActive)
 		cond, args = by+" AND "+cond, append(states, args...)
 	}
-	untaken := ` AND NOT EXISTS (SELECT 1 FROM claim c WHERE c.workspace_id = e.workspace_id AND c.ticket_id = e.ticket_id AND c.taken_at > e.created_at)`
+	untaken := ` AND NOT EXISTS (SELECT 1 FROM claim c WHERE c.workspace_id = e.workspace_id AND c.ticket_id = e.ticket_id AND ` + HandedOffFrom("c") + ` > e.created_at)`
 	if guardHandoffUntaken.Off() {
 		untaken = ""
 	}

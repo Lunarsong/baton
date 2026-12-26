@@ -30,6 +30,8 @@ var (
 		"a ticket's close leaves the ticket waits on it open, and a ticket wait on a closed ticket is added open")
 	guardTicketWaitReopen = guard.Declare("ticket_wait_reopen",
 		"a ticket's reopen reopens none of the ticket waits its close satisfied")
+	guardWaitOwnWorkflow = guard.Declare("wait_own_workflow",
+		"whether a wait's project is open is judged by the tickets' workflow, which has none of its states: a wait on an open project is satisfied at once, and a project's own is not reopened")
 	guardCycleWaits = guard.Declare("cycle_waits",
 		"a ticket wait may close a cycle of ticket waits (I21)")
 	guardWaitExisting = guard.Declare("wait_existing",
@@ -137,20 +139,31 @@ func openCount(ctx context.Context, q store.Queryer, ws int64, ticketID string) 
 	return n, err
 }
 
-// closedAt reports whether a ticket is in a done or closed state, and the
-// event that moved it there.
+// closedAt reports whether a ticket is in a done or closed state of its
+// type's workflow, and the event that moved it there. A document counts as
+// closed: its workflow has no moves, so a wait on one would never close.
 func closedAt(ctx context.Context, q store.Queryer, ws int64, ticketID string) (bool, int64, error) {
 	cfg, err := loadConfig(ctx, q, ws)
 	if err != nil {
 		return false, 0, err
 	}
-	var state string
+	var typ, state string
 	var seq int64
-	if err := q.QueryRowContext(ctx, "SELECT state, state_entered_seq FROM ticket WHERE workspace_id = ? AND id = ?", ws, ticketID).
-		Scan(&state, &seq); err != nil {
+	if err := q.QueryRowContext(ctx, "SELECT type, state, state_entered_seq FROM ticket WHERE workspace_id = ? AND id = ?", ws, ticketID).
+		Scan(&typ, &state, &seq); err != nil {
 		return false, 0, err
 	}
-	return !cfg.IsOpen(state), seq, nil
+	return len(cfg.ForType(typ).Workflow.Transitions) == 0 || !isOpen(cfg, typ, state), seq, nil
+}
+
+// isOpen says whether state is an open one for a ticket of type typ: a
+// project's in the projects' workflow, a document's in its own, any
+// other's in the tickets'.
+func isOpen(cfg *workflow.Config, typ, state string) bool {
+	if guardWaitOwnWorkflow.Off() {
+		return cfg.IsOpen(state)
+	}
+	return cfg.ForType(typ).IsOpen(state)
 }
 
 // WaitEdges is the ticket-wait relation of the cycle check (I21): each
@@ -315,13 +328,13 @@ func reopenFrom(c *core.Cmd, kind, target string, closeSeq int64) ([]Wait, error
 			continue
 		}
 		seen[w.TicketID] = true
-		var state, key string
+		var typ, state, key string
 		var number int64
-		if err := c.Q.QueryRowContext(c.Ctx, "SELECT t.state, t.number, ws.key FROM ticket t JOIN workspace ws ON ws.id = t.workspace_id WHERE t.workspace_id = ? AND t.id = ?",
-			c.WS, w.TicketID).Scan(&state, &number, &key); err != nil {
+		if err := c.Q.QueryRowContext(c.Ctx, "SELECT t.type, t.state, t.number, ws.key FROM ticket t JOIN workspace ws ON ws.id = t.workspace_id WHERE t.workspace_id = ? AND t.id = ?",
+			c.WS, w.TicketID).Scan(&typ, &state, &number, &key); err != nil {
 			return nil, err
 		}
-		if !cfg.IsOpen(state) {
+		if !isOpen(cfg, typ, state) {
 			continue
 		}
 		if same, err := identical(c.Ctx, c.Q, c.WS, w.TicketID, w.Kind, w.Target, w.Condition); err != nil {

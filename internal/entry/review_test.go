@@ -317,6 +317,31 @@ func TestMarkAnsweredByRoleOrAnyHuman(t *testing.T) {
 	})
 }
 
+// TestReopenAnsweredQuestionOnAProject: on a project an answered question
+// goes back to open while the project is in an open state of its own
+// workflow, and not once it is finished.
+func TestReopenAnsweredQuestionOnAProject(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		impl := w.Agent("impl-1", "box-a", "implementer")
+		key := w.ticket(w.lead, apitest.PA)
+		q := w.question(impl, key, "lead", "Which exports does the project cover?")
+		done := w.note(w.lead, key, "October's.")
+		put := func(state string) {
+			t.Helper()
+			if _, err := w.Store().W.ExecContext(context.Background(), "UPDATE ticket SET type = 'arc', state = ? WHERE id = ?", state, w.ticketID(key)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		put("building")
+		w.set(w.lead, key, q.ID, body{"state": "answered", "answer": done.ID}).WantStatus(t, http.StatusOK)
+		w.set(w.lead, key, q.ID, body{"state": "open"}).WantStatus(t, http.StatusOK)
+		w.set(w.lead, key, q.ID, body{"state": "answered", "answer": done.ID}).WantStatus(t, http.StatusOK)
+		put("done")
+		w.set(w.lead, key, q.ID, body{"state": "open"}).WantProblem(t, http.StatusUnprocessableEntity, problem.CodeTransitionNotAllowed)
+	})
+}
+
 // TestReopenAnsweredQuestion: an answered question goes back to open, by
 // its asker at any time or by whoever marked it answered within 10
 // minutes (Undo, replies-needs.html B); the answer is let go, and the
@@ -389,6 +414,11 @@ func TestReopenAnsweredQuestion(t *testing.T) {
 		}
 		w.move(w.lead, key, "ready")
 		w.set(impl, key, q3.ID, body{"state": "open"}).WantStatus(t, http.StatusOK)
+		// A project's, whose states are its own workflow's.
+		arc := w.project("Gift cards at checkout")
+		q4 := w.question(impl, arc, "lead", "Which cards first?")
+		w.set(w.lead, arc, q4.ID, body{"state": "answered", "answer": w.note(w.lead, arc, "The paper ones.").ID}).WantStatus(t, http.StatusOK)
+		w.set(w.lead, arc, q4.ID, body{"state": "open"}).WantStatus(t, http.StatusOK)
 		w.Check(t)
 	})
 }

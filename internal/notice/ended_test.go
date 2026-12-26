@@ -10,10 +10,11 @@ import (
 	"baton/internal/testenv"
 )
 
-// TestNoticeClaimExpired (A4, S3; guard notice_claim_lost): a session whose
-// lease ran out while it was away is told once, on its next reply, that its
-// claim expired, at the lease's end, and that the Basic seed's move back
-// to ready took its ticket there.
+// TestNoticeClaimExpired (A4, S3): a session whose lease ran out while it was
+// away is told on its next replies that its ticket is quiet, by the lapse
+// itself or by the line of its lost tickets (TestLostTold), and never twice
+// in one reply. One whose ticket waits on a person has not lost it: it is
+// told once, by the lapse alone (guard notice_claim_lost).
 func TestNoticeClaimExpired(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := newWorld(t, engine)
@@ -24,8 +25,21 @@ func TestNoticeClaimExpired(t *testing.T) {
 
 		w.Clock.Advance(61 * time.Second)
 		w.RunJob(t, claim.JobReap)
-		w.want("after the reaper", 200, []string{k + ": your claim lapsed at " + w.at("claim.expired") + " with no renewal, and it is back in ready: claim it again if you are still on it, or leave it."})
-		w.want("read again", 200, nil)
+		w.want("after the reaper", 200, []string{k + ": quiet since 9 Oct 09:01 UTC, goes back to ready at 9 Oct 13:01. Take it: baton call claim.take key=" + k})
+		w.want("read again", 200, []string{k + ": quiet since 9 Oct 09:01 UTC, goes back to ready at 9 Oct 13:01. Take it: baton call claim.take key=" + k})
+
+		k2 := newTicket(t, w.World, 2)
+		w.ready(k2)
+		w.agent.Call("claim.take", apitest.P{"key": k2}, body{"ttl_s": 60, "move_to": "in-progress", "expected_version": 2}).WantSuccess(t)
+		var q struct{ Entry struct{ ID string } }
+		w.agent.Call("entry.append", apitest.P{"key": k2}, body{"idempotency_key": "notice-ask", "type": "question", "body": "Which total is right?",
+			"fields": body{"addressee": apitest.LeadHandle}}).WantSuccess(t).JSON(t, &q)
+		w.agent.Call("wait.add", apitest.P{"key": k2}, body{"idempotency_key": "notice-ask-wait", "kind": "question", "target": q.Entry.ID}).WantSuccess(t)
+		w.Clock.Advance(61 * time.Second)
+		w.RunJob(t, claim.JobReap)
+		quiet := k + ": quiet since 9 Oct 09:01 UTC, goes back to ready at 9 Oct 13:01. Take it: baton call claim.take key=" + k
+		w.want("waiting on lead", 400, []string{k2 + ": your claim lapsed at " + w.at("claim.expired") + " with no renewal: claim it again if you are still on it, or leave it.", quiet})
+		w.want("read again, waiting on lead", 400, []string{quiet})
 	})
 }
 

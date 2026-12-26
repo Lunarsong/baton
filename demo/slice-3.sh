@@ -6,7 +6,7 @@
 # renew box-a's claim nor take it over while box-a is healthy; box-a
 # records progress and a checkpoint, and its renewal loop is killed; past
 # the lease the reaper expires the claim once, at expires_at, which sends
-# PA-7 back to ready (a lapse is a release); box-b claims it back into
+# PA-7 back to ready, as PA's quiet hours are 0; box-b claims it back into
 # in-progress and works it from the snapshot alone, then hands off parked on a
 # wait rev-1 closes, which unblocks PA-7 to the head of ready_for=me;
 # impl-2 claims PA-8 from its ready list after impl-1 releases it; at an
@@ -443,10 +443,10 @@ claim_row() {
   sql "SELECT state || ' ' || COALESCE(expires_at, 0) || ' ' || COALESCE(ended_at, 0) FROM claim WHERE id = '$1'"
 }
 
-set_config '.timings = ((.timings // {}) + {lease_s: 60})'
+set_config '.timings = ((.timings // {}) + {lease_s: 60, quiet_hours: 0})'
 set_config '.workflow.transitions |= map(if .to == "awaiting-approval" and (.from | index("in-review")) then .guards = ((.guards // {}) + {review_by_other: true}) else . end)'
 stored=$(sql "SELECT config FROM workspace WHERE key = 'PA'")
-expect "$stored" "PA's stored config names a 60 s lease" '.timings.lease_s == 60'
+expect "$stored" "PA's stored config names a 60 s lease and no quiet hours" '.timings.lease_s == 60 and .timings.quiet_hours == 0'
 titles=("PA-7|Checkout flow: a discount code and a gift card together|impl-1"
   "PA-8|The gift card balance after a refund|"
   "PA-9|Rounding on the receipt|"
@@ -461,7 +461,7 @@ for spec in "${titles[@]}"; do
   move box-a "$key" ready
   want_rc 0 "$key to ready"
 done
-say "baton serve --demo on $engine; lead set up; pat invited to PA; PA's lease 60 s and its review rule ticked; impl-1 on box-a and box-b, impl-2 on box-c, rev-1 on box-r, each in session; PA-7 to PA-11 ready"
+say "baton serve --demo on $engine; lead set up; pat invited to PA; PA's lease 60 s, its quiet hours 0 and its review rule ticked; impl-1 on box-a and box-b, impl-2 on box-c, rev-1 on box-r, each in session; PA-7 to PA-11 ready"
 
 # ---------------------------------------------------------------------------
 step=1
@@ -576,7 +576,7 @@ expect "$events" "the lapse sent PA-7 back to ready" '[.events[] | select(.type 
 call box-b ticket.get key=PA-7
 want_rc 0 "PA-7 after the lapse"
 expect "$out" "PA-7 is back in ready" '.ticket.state == "ready"'
-say "the lapse was a release: PA-7 went back to ready, and box-a's listener was told"
+say "with no quiet hours the lapse was a release: PA-7 went back to ready, and box-a's listener was told"
 
 # ---------------------------------------------------------------------------
 step=5

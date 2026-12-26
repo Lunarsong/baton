@@ -59,7 +59,8 @@ import { humanOnlyKind, kindsOf, raiseRulesOf, SEED_RAISE_RULES } from '../lib/d
 import { cx } from '../lib/cx'
 import { useDraft } from '../lib/drafts'
 import { plural } from '../lib/format'
-import { heldHint, parseLimit } from '../lib/limits'
+import { DEFAULT_QUIET_HOURS, heldHint, parseLimit, QUIET_HOURS_MAX, quietHoursOf } from '../lib/limits'
+import { noWayBack, stateLabel, states } from '../lib/workflow'
 import { preparedState, type Prepared } from '../lib/prepared'
 import { conflictText, omittedOf, projectWords } from '../lib/problem'
 import { roleLine, rolesInUse } from '../lib/roles'
@@ -455,6 +456,7 @@ const ABSENT: Readonly<Record<string, unknown>> = {
   claim_moves: false,
   release_moves_back: false,
   'behind_check_after_h.not_moved': 24,
+  'timings.quiet_hours': DEFAULT_QUIET_HOURS,
   done_words: [],
   agent_rules: '',
   default_role: DEFAULT_ROLE,
@@ -1290,12 +1292,73 @@ const FLOW_TEXT: Readonly<Record<Flow, string>> = {
 const DONE_WORDS_SEED = 'installed, merged, fixed in, shipped, deployed'
 /** Hours as a field shows them; '' when absent. */
 const hoursOf = (h: number | undefined) => (h === undefined ? '' : String(h))
-/** A whole number of hours from 1 to 720, undefined when empty, NaN otherwise. */
-function parseWholeHours(text: string): number | undefined {
+/** A whole number of hours from min to max, undefined when empty, NaN otherwise. */
+function parseWholeHours(text: string, min = 1, max = 720): number | undefined {
   const t = text.trim()
   if (!t) return undefined
   const n = /^\d+$/.test(t) ? Number(t) : NaN
-  return n >= 1 && n <= 720 ? n : NaN
+  return n >= min && n <= max ? n : NaN
+}
+
+/** Names as a sentence joins them: "In progress", "In progress and Testing", "A, B and C". */
+const joined = (xs: readonly string[], word = 'and') => (xs.length < 2 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} ${word} ${xs[xs.length - 1]}`)
+
+/**
+ * How long a quiet ticket waits (BAT-D121, timings.quiet_hours), beside
+ * Release moves back; and, in a workflow with an active state it has no way
+ * back from, what happens there and the move that is missing.
+ */
+function QuietRow(f: FormProps) {
+  const [text, setText] = useState(hoursOf(f.draft.timings?.quiet_hours))
+  const typed = parseWholeHours(text, 0, QUIET_HOURS_MAX)
+  const bad = Number.isNaN(typed)
+  const { setBad } = f
+  useEffect(() => setBad('timings.quiet_hours', bad), [bad, setBad])
+  function change(t: string) {
+    setText(t)
+    const n = parseWholeHours(t, 0, QUIET_HOURS_MAX)
+    if (Number.isNaN(n)) return
+    const next = { ...f.draft.timings, quiet_hours: n }
+    if (n === undefined) delete next.quiet_hours
+    f.setDraft({ ...f.draft, timings: Object.keys(next).length ? next : undefined })
+  }
+  const err = keyErr(f.problems, 'timings.quiet_hours') ?? (bad ? `A whole number of hours, from 0 to ${QUIET_HOURS_MAX}.` : undefined)
+  const [was, now] = [quietHoursOf(f.read), typed ?? DEFAULT_QUIET_HOURS]
+  const name = (key: string) => stateLabel(f.draft, key)
+  const ready = joined(states(f.draft).filter((st) => st.category === 'ready').map((st) => name(st.name)), 'or') || 'a ready state'
+  const lines = noWayBack(f.draft).map(({ from, roles }) =>
+    roles.length
+      ? `From ${joined(from.map(name), 'or')}, only an agent in the role ${joined(roles, 'or')} may move a ticket to ${ready} by itself.`
+      : `The workflow has no move from ${joined(from.map(name), 'or')} to ${ready} that an agent may make by itself, with no reason to give.`,
+  )
+  return (
+    <>
+      <div className={cx(s.row, now !== was && s.changed, err && s.bad)} data-testid="cfg-quiet-row">
+        <label className={s.l} htmlFor="cfg-quiet-hours">
+          Quiet ticket waits (hours)
+        </label>
+        <span className={s.c}>
+          <input id="cfg-quiet-hours" className={cx(s.input, err && s.inputBad)} inputMode="numeric" placeholder={String(DEFAULT_QUIET_HOURS)} value={text} readOnly={f.ro} aria-invalid={err ? true : undefined} aria-describedby="cfg-quiet-hours-hint" onChange={(e) => change(e.target.value)} data-testid="cfg-quiet-hours" />
+          {now !== was && !bad && <span className={s.was}>was: {was}</span>}
+        </span>
+        <span className={err ? s.err : s.hint} id="cfg-quiet-hours-hint">
+          {err ??
+            `How long a ticket stays where it is after its holder’s claim runs out, before it goes back to ${ready}; anyone may take it meanwhile, and what the holder writes on it starts the hours again. From 0 to ${QUIET_HOURS_MAX}: 0 sends it back at once. ${DEFAULT_QUIET_HOURS} when empty.`}
+        </span>
+      </div>
+      {lines.length > 0 && (
+        <p className={s.floor} role="note" data-testid="cfg-quiet-stays">
+          <Warning size={14} aria-hidden="true" />
+          <span>
+            {lines.join(' ')} A quiet ticket that cannot go back stays there, and when its hours end the person who answers for its agent is asked to look at it.{' '}
+            <Link to={`/w/${f.ws}/admin/workflow?tab=moves`} data-testid="cfg-quiet-moves">
+              {f.ro ? 'See the workflow’s moves' : 'Add the move'}
+            </Link>
+          </span>
+        </p>
+      )}
+    </>
+  )
 }
 
 /**
@@ -1393,6 +1456,7 @@ function FlowRows(f: FormProps) {
           ro={f.ro}
           onToggle={() => f.setDraft({ ...f.draft, release_moves_back: !release ? true : f.read.release_moves_back === undefined ? undefined : false })}
         />
+        <QuietRow {...f} />
         {hourRow('not_moved', 'Check after, Not moved (hours)', notMoved, 24, 'How long a ticket stays Not moved before the person responsible for its agent gets a Check row. 24 when empty.')}
         {hourRow('said_done', 'Check after, said done (hours)', saidDone, undefined, 'How long a ticket its agent said is done stays out of review before that person gets a Check row with Move it… and Not done. Off when empty: the agent is still warned.')}
         <div className={cx(s.row, words.trim() !== (f.read.done_words ?? []).join(', ') && s.changed, wordsErr && s.bad)}>

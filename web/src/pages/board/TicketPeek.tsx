@@ -36,6 +36,7 @@ import { wsOfTicket } from '../../lib/current'
 import { cx } from '../../lib/cx'
 import { TYPE_LABELS } from '../../lib/entries'
 import type { AttachmentInfo } from '../../lib/attachments'
+import { claimBadges, quietNext } from '../../lib/claims'
 import { ago, dateTime, dayClock, plural } from '../../lib/format'
 import { useNow, useOverflow } from '../../lib/hooks'
 import { conflictText } from '../../lib/problem'
@@ -54,6 +55,7 @@ import { AssignDialog } from '../ticket/AssignDialog'
 import { Composer, InlineComposer, useQuestionsToMe, type ComposerStart, type InlineComposerHandle } from '../ticket/Composer'
 import { DecisionsBlock } from '../ticket/DecisionsBlock'
 import { claimKey, useClaim } from '../ticket/HoldLine'
+import { ClaimBadgeView } from './CardView'
 import { ItemsBlock, itemsKey } from '../ticket/ItemsBlock'
 import { questionName, StateBadge, TypeIcon, typeName } from '../ticket/Stream'
 import { SummaryEditor } from '../ticket/SummaryEditor'
@@ -62,7 +64,7 @@ import { moveIsPrimary, TicketFacts } from '../ticket/TicketHeader'
 import { WaitsBlock } from '../ticket/WaitsBlock'
 import s from './TicketPeek.module.css'
 import { pageTitle, setTitle } from '../../lib/title'
-import { stateLabel } from '../../lib/workflow'
+import { eitherStateLabel, stateLabel } from '../../lib/workflow'
 
 /** How many of the newest entries the panel shows. */
 const LATEST = 3
@@ -113,7 +115,13 @@ export function TicketPeek({ ticketKey: key, onChanged, onClose, returnFocus }: 
   // The approval the viewer is asked for (report F4): the ticket page's own rule.
   const approval = t && canWrite ? approvalMoves(cfg, t.state, targets, { human: asker.human, access, roles: mship?.roles ?? [] }) : undefined
   // A question starts at whoever works the ticket, the live claim's holder first (R306).
-  const holder = useClaim(key).data?.active?.actor
+  const claim = useClaim(key, t?.changed?.seq).data
+  const holder = claim?.active?.actor
+  // A quiet ticket's mark, as its card draws it (BAT-D121): never beside the
+  // facts' Not moved.
+  const quietNames = t && claim?.quiet ? { state: eitherStateLabel(config.data, t.state), backTo: claim.quiet.back_to && eitherStateLabel(config.data, claim.quiet.back_to), me: asker.handle } : undefined
+  const quiet =
+    claim?.quiet && quietNames ? claimBadges({ quiet: claim.quiet, behind: cur?.flags?.behind ? 'behind' : undefined }, now, quietNames).filter((b) => b.kind === 'quiet') : []
   const defaultTo = defaultAddressee({ holder, assignees: t?.assignees ?? [], summaryBy: cur?.summary?.edited?.by, members: memberList, asker })
 
   // The panel's own change may end the claim (a hand-off's release or park,
@@ -215,6 +223,19 @@ export function TicketPeek({ ticketKey: key, onChanged, onClose, returnFocus }: 
           <>
             {ticket.error ? <ProblemNotice error={ticket.error} /> : null}
             <TicketFacts t={t} cur={cur} members={memberList} now={now} faces={20} config={cfg} runBy={ticket.data?.assignee_responsible} />
+            {quiet.length > 0 && (
+              <div className={s.quiet} data-testid="peek-quiet">
+                {quiet.map((b) => (
+                  <ClaimBadgeView key={b.kind} b={b} />
+                ))}
+                {/* What happens next, which the card keeps in its mark's tip. A screen reader has it with the mark. */}
+                {claim?.quiet && quietNames && (
+                  <span className={s.muted} aria-hidden="true" data-testid="peek-quiet-next">
+                    {quietNext(claim.quiet, quietNames, now)}
+                  </span>
+                )}
+              </div>
+            )}
             {canWrite ? (
               <div className={s.actions} data-testid="peek-actions">
                 {/* Move is the panel's one primary action, unless an approval

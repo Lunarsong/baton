@@ -251,7 +251,8 @@ func ofLimit(of string, limit int) string {
 }
 
 // claimsPart is the claims part as digest-3.html prints it: a lost row's
-// text says who ended it and why, so its code is not repeated; under a row
+// text says who ended it and why, so its code is not repeated; under a
+// ticket that nobody has taken since, the command that does; under a row
 // taken over, what the agent keeps; under a row held by another session of
 // this connection, the command that resumes it. It returns the line under each row, or "".
 func claimsPart(p api.DigestPart) (api.DigestPart, []string) {
@@ -261,7 +262,9 @@ func claimsPart(p api.DigestPart) (api.DigestPart, []string) {
 		switch {
 		case r.Why == "taken_over":
 			r.Why, under[i] = "", "Your notes and items stay. Do not write to it as holder."
-		case r.Why == "broken":
+		case r.Why == api.LostQuiet || r.Why == api.LostReturned:
+			r.Why, under[i] = "", "Take it: "+api.TakeCommand(r.Ticket, r.MoveTo, r.TicketVersion)
+		case r.Why == "broken" || r.Why == api.LostHeld:
 			r.Why = ""
 		case r.Claim != "" && !guardDigestAnswer.Off():
 			r.Why, under[i] = "", "Resume it: "+api.ResumeCommand(r.Ticket, r.Claim, r.ClaimVersion)

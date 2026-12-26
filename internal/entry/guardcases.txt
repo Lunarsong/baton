@@ -272,3 +272,10 @@ fail sqlite wait_open_warning ./internal/entry TestWaitOpenWarning
 fail postgres wait_open_warning ./internal/entry TestWaitOpenWarning
 fail sqlite awaited_replies ./internal/entry TestWaitOpenWarning
 fail postgres awaited_replies ./internal/entry TestWaitOpenWarning
+
+# BAT-182: a question marked sort_steps is taken on a project, to an agent,
+# and one at a time, of two sent at once too.
+fail sqlite sort_steps_place ./internal/entry TestSortStepsPlace
+fail postgres sort_steps_place ./internal/entry TestSortStepsPlace
+fail sqlite sort_steps_once ./internal/entry TestSortStepsOnce
+fail postgres sort_steps_once ./internal/entry TestSortStepsOnce

@@ -88,6 +88,9 @@ const (
 	CallItems    = "owed.list section=" + api.SectionUnblock
 	CallReady    = "ticket.list ready_for=me"
 	CallMentions = "needs.get section=fyi"
+	// CallLost is the claims part's call when it holds more lost tickets
+	// than it shows: they are not mine to list by claimed_by.
+	CallLost = "needs.get section=" + api.SectionCheck
 	// CallOwedReviews is the owed part's call when it holds a review, which
 	// owed.list never lists (R226): needs.get lists both (R353).
 	CallOwedReviews = "needs.get"
@@ -226,6 +229,36 @@ func claimsOf(ctx context.Context, q store.Queryer, sp space, a *core.Actor, ses
 	return lost, held, line, rs.Err()
 }
 
+// goneOf reads the tickets agent a lost when its claim ran out or its
+// session ended (BAT-D121): those nobody has taken since, the newest first,
+// each until someone does or it moves on, then those another took after its
+// workspace's place in froms.
+func goneOf(ctx context.Context, q store.Queryer, a *core.Actor, ids []int64, froms map[int64]int64, now int64) ([]api.DigestRow, error) {
+	if a.Kind != core.KindAgent || guardDigestClaims.Off() {
+		return nil, nil
+	}
+	lost, err := ticket.Lost(ctx, q, a.ID, ids, "", now)
+	if err != nil {
+		return nil, err
+	}
+	slices.Reverse(lost)
+	taken, err := ticket.LostTo(ctx, q, a.ID, ids, "", now)
+	if err != nil {
+		return nil, err
+	}
+	for _, l := range taken {
+		if l.HeldSeq > froms[l.WorkspaceID] {
+			lost = append(lost, l)
+		}
+	}
+	rows := make([]api.DigestRow, len(lost))
+	for i := range lost {
+		l := &lost[i]
+		rows[i] = api.DigestRow{Ticket: l.Ticket, Text: l.Words(), Why: l.Code(), MoveTo: l.MoveTo, TicketVersion: l.Version}
+	}
+	return rows, nil
+}
+
 // holder is a ticket's live holder as items_orphaned reads it: its handle
 // and its acting role, empty for a person.
 type holder struct{ handle, role string }
@@ -334,6 +367,7 @@ func Read(ctx context.Context, q store.Queryer, s identity.SessionRef, since map
 	reviewed := 0
 	var focus []string
 	readyN := 0
+	froms, wsIDs := map[int64]int64{}, []int64{}
 	var flows [][2]string
 	for _, sp := range spaces {
 		if g := ticket.FlowGuide(&sp.cfg); g != "" {
@@ -357,6 +391,7 @@ func Read(ctx context.Context, q store.Queryer, s identity.SessionRef, since map
 			return nil, fmt.Errorf("digest claims: %w", err)
 		}
 		lost, held = append(lost, lo...), append(held, he...)
+		froms[sp.id], wsIDs = from, append(wsIDs, sp.id)
 		po, err := passedOf(ctx, q, sp, a, from)
 		if err != nil {
 			return nil, fmt.Errorf("digest passed on: %w", err)
@@ -521,7 +556,14 @@ func Read(ctx context.Context, q store.Queryer, s identity.SessionRef, since map
 	d.Answers = api.DigestAnswers{Answered: part(answered, CallAnswered), Waiting: part(waiting, CallWaiting),
 		Superseded: part(superseded, CallSuperseded)}
 	d.PassedOn = part(passed, CallPassedOn)
-	d.Claims = part(append(lost, held...), CallClaims)
+	gone, err := goneOf(ctx, q, a, wsIDs, froms, now)
+	if err != nil {
+		return nil, fmt.Errorf("digest lost tickets: %w", err)
+	}
+	d.Claims = part(slices.Concat(gone, lost, held), CallClaims)
+	if len(gone) > PartRows {
+		d.Claims.Call = CallLost
+	}
 	d.Behind, d.MyOpenItems, d.ReadyForMe = part(behind, CallBehind), part(items, CallItems), part(ready, CallReady)
 	d.Flow = flowOf(flows)
 	mine, people := questionRows(asked, now)

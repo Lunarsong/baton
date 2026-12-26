@@ -5,6 +5,7 @@
 // (internal/claim/end.go, healthOf): renewals missed once two thirds of the
 // lease passed since the last, or an agent idle.
 import type { components } from '../api/schema'
+import { quietNext, quietOver, quietSince, type QuietNames } from './claims'
 import { ago } from './format'
 import { guard } from './guard'
 
@@ -29,7 +30,7 @@ export interface ClaimTimings {
   human_claim_s?: number
 }
 
-/** A claim's lease in seconds: a person's lasts up to human_claim_s, renewed by their writes; an agent's is the workspace's lease. */
+/** A claim's lease in seconds: a person's lasts human_claim_s, which no write of theirs extends; an agent's is the workspace's lease. */
 export function leaseLength(c: Pick<ClaimBrief, 'human'>, tm: ClaimTimings | undefined): number {
   return c.human ? (tm?.human_claim_s ?? 28_800) : (tm?.lease_s ?? 900)
 }
@@ -73,11 +74,10 @@ export function claimDrift(readId: string, now: Pick<ClaimBrief, 'id' | 'actor' 
   return `${holderName(now)} holds it now.`
 }
 
-/** The held line's quiet part: "claimed 2 h ago · progress 4 min ago", or "· renewed by your writes" for your own. */
-export function heldMeta(c: ClaimBrief, mine: boolean, now: number): string {
+/** The held line's quiet part: "claimed 2 h ago · progress 4 min ago"; a person reports no progress. */
+export function heldMeta(c: ClaimBrief, now: number): string {
   const parts = [`claimed ${ago(c.taken_at, now)}`]
-  if (mine && c.human) parts.push('renewed by your writes')
-  else if (c.progress_at) parts.push(`progress ${ago(c.progress_at, now)}`)
+  if (c.progress_at) parts.push(`progress ${ago(c.progress_at, now)}`)
   return parts.join(' · ')
 }
 
@@ -133,6 +133,17 @@ export function unheldMeta(category: string, openWaits: number, names: readonly 
     else lead = names.length ? `${how}: in the ready lists of ${names.join(' and of ')}.` : `${how}.`
   }
   return [lead, lastClaimWords(last, now)].filter(Boolean).join(' ')
+}
+
+/**
+ * A quiet ticket's line, in one sentence, as its card's mark says it
+ * (BAT-D121): "Quiet since 14:05: impl-1’s claim ran out, and it goes back to
+ * Ready at 18:05."; '' for a ticket that is not quiet, or no longer.
+ */
+export function quietMeta(q: components['schemas']['QuietTicket'] | null | undefined, names: QuietNames, now: number): string {
+  if (!q || quietOver(q, now)) return ''
+  const words = `${quietSince(q, now)}: ${quietNext(q, names, now)}.`
+  return words.charAt(0).toUpperCase() + words.slice(1)
 }
 
 export type BreakWait = { kind: 'ticket' | 'actor' | 'role'; target: string }

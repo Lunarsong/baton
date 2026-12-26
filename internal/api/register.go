@@ -98,10 +98,10 @@ func SystemSpecs() []registry.Spec {
 			Events: []string{"config.changed"},
 			Errors: []string{problem.CodeNotFound}},
 		{Name: "claim.reap", SystemOnly: true,
-			Summary: "End a claim found dead: expired at its lease's end, or revoked when its session ended first",
+			Summary: "End a claim found dead: expired at its lease's end, or revoked when its session ended first; and move the ticket of an expired one back to ready once its quiet hours are over",
 			Access:  registry.System, Scope: registry.NoScope, Stream: inTicket, Key: registry.KeyNone,
 			In: ClaimReapIn{}, Out: ClaimReapOut{},
-			Events: []string{"claim.expired", "claim.revoked"},
+			Events: []string{"claim.expired", "claim.revoked", "claim.returned"},
 			Errors: []string{problem.CodeNotFound}},
 		{Name: "pickup.sweep", SystemOnly: true,
 			Summary: "Bring a workspace's pick-up records up to date: open one per item addressed to an agent, close the settled, and send on or tell the agent's person of each one due",
@@ -518,7 +518,7 @@ func specs() []registry.Spec {
 			Events: []string{"entry.appended", "wait.satisfied", "wait.closed", "ticket.unblocked", "similar.related_shown"},
 			Errors: []string{problem.CodeNotWaitParty, problem.CodeReservedWaitKind,
 				problem.CodeAskAsQuestion, problem.CodeAnswerAsNote, problem.CodeChoicesAsQuestion, problem.CodeReservedEntryType, problem.CodeInvalidReference, problem.CodeEvidenceRequired,
-				problem.CodeRequiredFieldsMissing, problem.CodeNotMember, problem.CodeNoEligibleAnswerer,
+				problem.CodeRequiredFieldsMissing, problem.CodeNotMember, problem.CodeNoEligibleAnswerer, problem.CodeAlreadyAsked,
 				// The lease guards a hand-off entry, as handoff.write's (R211).
 				problem.CodeClaimRequired, problem.CodeNotHolder, problem.CodeClaimLost, problem.CodeClaimExpired}},
 		{Name: "entry.list", Method: get, Path: "/v1/tickets/{key}/entries",
@@ -535,7 +535,7 @@ func specs() []registry.Spec {
 			In: EntrySetStateIn{}, Out: EntrySetStateOut{},
 			Events: []string{"entry.state_set", "wait.satisfied", "ticket.unblocked", "wait.cancelled"},
 			Errors: []string{problem.CodeNotAuthor, problem.CodeTransitionNotAllowed, problem.CodeRequiredFieldsMissing,
-				problem.CodeReservedEntryType, problem.CodeInvalidReference}},
+				problem.CodeReservedEntryType, problem.CodeInvalidReference, problem.CodeAlreadyAsked}},
 
 		// Decisions (slice 2b plan, section 2). Every operation on
 		// /v1/decisions/{key} locks or reads the workspace of the key's

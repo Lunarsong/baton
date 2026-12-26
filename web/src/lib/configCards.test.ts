@@ -151,6 +151,7 @@ describe('placeOf', () => {
     expect(placeOf('default_role')).toEqual({ card: 'agents', key: 'default_role' })
     expect(placeOf('priorities[1]')).toEqual({ card: 'types', key: 'priorities', index: 1 })
     expect(placeOf('limits.workspace')).toEqual({ card: 'capacity', key: 'limits.workspace' })
+    expect(placeOf('timings.quiet_hours')).toEqual({ card: 'agents', key: 'timings.quiet_hours' })
     expect(placeOf('limits.roles.coder').card).toBe('workflow')
     expect(placeOf('workflow.states[2].name').card).toBe('workflow')
     expect(placeOf('grants.finding_decline[0]')).toEqual({ card: 'findings', key: 'grants.finding_decline', index: 0 })

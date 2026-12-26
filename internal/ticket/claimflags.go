@@ -2,6 +2,7 @@ package ticket
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"baton/internal/api"
@@ -28,13 +29,21 @@ const (
 	// FlagHandedOff is beside unheld: its last hand-off came after its
 	// last claim was taken, and nobody has taken it since (R384, R389).
 	FlagHandedOff = api.FlagHandedOff
+	// FlagQuiet is in stranded's place until the workspace's quiet hours
+	// are over (BAT-D121).
+	FlagQuiet = api.FlagQuiet
 )
 
+var guardQuietFlag = guard.Declare("claim_flag_quiet",
+	"a ticket whose claim ran out, or ended with its session, reads stranded at once, and its person's stale row comes, while it is only quiet (BAT-238)")
+
 // claimFlags is a ticket's claim flags, when its idle and stale flags
-// began, and when it last changed substantively.
+// began, what its quiet flag means for it, and when it last
+// changed substantively.
 type claimFlags struct {
 	Flags                 []string
 	IdleSince, StaleSince int64
+	Quiet                 *api.QuietTicket
 	Changed               int64
 }
 
@@ -51,13 +60,17 @@ func (f *claimFlags) has(flag string) bool {
 //     ticket is never stale;
 //   - unheld: in an active state with no live claim and no open wait;
 //     stranded in its place when its last claim expired or was revoked (or
-//     is dead, which the reaper records so) with no hand-off since it began;
+//     is dead, which the reaper records so) with no hand-off since
+//     (HandedOffFrom);
+//     quiet in stranded's place for the workspace's quiet hours (QuietOf),
+//     with since when and what happens when they end;
 //   - idle: an agent holds it, stopped at an idle limit or quiet for half
 //     of it, as claim's holder health judges it;
 //   - parked: no live claim, an open wait, and its last claim released
 //     parked;
 //   - handed_off, beside unheld: a hand-off since it entered its state,
-//     after its last claim was taken, until someone takes it; after
+//     after its last claim was taken or, when that ran out, after its end
+//     (HandedOffFrom), until someone takes it; after
 //     BehindCheckAfter it is Not moved · handed off too (handoffUnmoved;
 //     R384, R389).
 //
@@ -79,7 +92,7 @@ func readClaimFlags(ctx context.Context, q store.Queryer, ws int64, cfg *workflo
 		COALESCE((SELECT MAX(n.created_at) FROM entry n WHERE n.workspace_id = t.workspace_id AND n.ticket_id = t.id AND n.type = 'evidence'), 0),
 		COALESCE((SELECT MAX(n.created_at) FROM entry n WHERE n.workspace_id = t.workspace_id AND n.ticket_id = t.id AND n.type = 'handoff'), 0),
 		(SELECT COUNT(*) FROM wait w WHERE w.workspace_id = t.workspace_id AND w.ticket_id = t.id AND w.state = 'open'),
-		COALESCE(lc.state, ''), COALESCE(lc.end_reason, ''), COALESCE(lc.taken_at, 0)
+		COALESCE(lc.state, ''), COALESCE(lc.end_reason, ''), COALESCE(`+HandedOffFrom("lc")+`, 0)
 		FROM ticket t
 		LEFT JOIN summary m ON m.workspace_id = t.workspace_id AND m.ticket_id = t.id
 		LEFT JOIN claim lc ON lc.id = (SELECT c.id FROM claim c WHERE c.workspace_id = t.workspace_id AND c.ticket_id = t.id
@@ -91,11 +104,12 @@ func readClaimFlags(ctx context.Context, q store.Queryer, ws int64, cfg *workflo
 	defer rows.Close()
 	tm := cfg.TimingSet()
 	out := map[string]*claimFlags{}
+	var dead []string // the stranded, which may be only quiet
 	for rows.Next() {
 		var id, typ, state, lastState, lastReason string
-		var entered, edited, evidence, handoff, lastTaken int64
+		var entered, edited, evidence, handoff, handedFrom int64
 		var open int
-		if err := rows.Scan(&id, &typ, &state, &entered, &edited, &evidence, &handoff, &open, &lastState, &lastReason, &lastTaken); err != nil {
+		if err := rows.Scan(&id, &typ, &state, &entered, &edited, &evidence, &handoff, &open, &lastState, &lastReason, &handedFrom); err != nil {
 			return nil, err
 		}
 		category := categoryOf(cfg.ForType(typ), state)
@@ -114,13 +128,14 @@ func readClaimFlags(ctx context.Context, q store.Queryer, ws int64, cfg *workflo
 			f.Flags, f.StaleSince = append(f.Flags, FlagStale), since
 		}
 		if l == nil && open == 0 && category == workflow.CategoryActive {
-			dead := lastState == "expired" || lastState == "revoked" || lastState == "active"
-			if dead && handoff < lastTaken {
+			died := lastState == "expired" || lastState == "revoked" || lastState == "active"
+			if died && handoff < handedFrom {
 				f.Flags = append(f.Flags, FlagStranded)
+				dead = append(dead, id)
 			} else {
 				f.Flags = append(f.Flags, FlagUnheld)
 			}
-			if handoff >= entered && handoff >= lastTaken && !guardHandedOff.Off() {
+			if handoff >= entered && handoff >= handedFrom && !guardHandedOff.Off() {
 				f.Flags = append(f.Flags, FlagHandedOff)
 			}
 		}
@@ -138,7 +153,26 @@ func readClaimFlags(ctx context.Context, q store.Queryer, ws int64, cfg *workflo
 			out[id] = f
 		}
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil || guardQuietFlag.Off() {
+		return out, err
+	}
+	rows.Close()
+	quiet, err := QuietOf(ctx, q, ws, dead, now)
+	if err != nil {
+		return nil, err
+	}
+	for id, x := range quiet {
+		v, err := x.view(cfg, now)
+		if err != nil {
+			return nil, err
+		}
+		if v == nil {
+			continue
+		}
+		f := out[id]
+		f.Flags[slices.Index(f.Flags, FlagStranded)], f.Quiet = FlagQuiet, v
+	}
+	return out, nil
 }
 
 // Unheld lists, by ticket id, the tickets of workspace ws in an active
@@ -200,5 +234,5 @@ func setCardFlags(k *api.Card, f *claimFlags) {
 	if f == nil {
 		return
 	}
-	k.ClaimFlags, k.IdleSince, k.StaleSince = f.Flags, f.IdleSince, f.StaleSince
+	k.ClaimFlags, k.IdleSince, k.StaleSince, k.Quiet = f.Flags, f.IdleSince, f.StaleSince, f.Quiet
 }

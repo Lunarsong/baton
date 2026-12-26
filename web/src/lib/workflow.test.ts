@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Config } from '../api/types'
 import { fieldLabel } from './format'
 import { basic } from './fixtures.test-util'
-import { allowedTargets, checkInput, checkInputs, configTargets, dialogParts, eitherStateLabel, emptyInput, fieldSpec, inputValue, missingFields, movedText, moveExtra, moveName, needsFromNext, pathTo, startNeeds, startStates, stateLabel, tableColumns } from './workflow'
+import { allowedTargets, checkInput, checkInputs, configTargets, dialogParts, eitherStateLabel, emptyInput, fieldSpec, inputValue, missingFields, movedText, moveExtra, moveName, needsFromNext, noWayBack, pathTo, startNeeds, startStates, stateLabel, tableColumns } from './workflow'
 
 describe('eitherStateLabel', () => {
   it('names a state by the tickets’ workflow, else by the projects’, else by its key', () => {
@@ -84,6 +84,27 @@ describe('checkInput (ui_reference_form; R208)', () => {
     expect(sp.kind).toBe('reference')
     for (const ok of ['9f03784', 'https://ci.example.org/runs/7', 'e_01JA6Z3E4M7Q8R2S5T6V7W8X9Y', 'at_01JA6Z3E4M7Q8R2S5T6V7W8X9Y', 'v1.4.0', 'release/2026-11', 'abcdef']) expect(checkInput(sp, ok), ok).toBe('')
     for (const bad of ['file:notes.txt', 'two words', 'x'.repeat(101), 'ftp://ci.example.org/x', 'https://', 'done!']) expect(checkInput(sp, bad), bad).not.toBe('')
+  })
+})
+
+// BAT-D121: as the server judges a lapse's way back (OwnMoveInto).
+describe('noWayBack (ui_no_way_back)', () => {
+  const st = (name: string, category: string) => ({ name, category })
+  const wf = (transitions: unknown[]) => ({ workflow: { states: [st('ready', 'ready'), st('in-progress', 'active'), st('testing', 'active'), st('review', 'review')], transitions } }) as unknown as Config
+
+  it('names the active states with no move to ready that an agent may make by itself', () => {
+    const back = { from: ['in-progress'], to: 'ready' }
+    expect(noWayBack(wf([{ from: ['in-progress', 'testing', 'review'], to: 'ready' }]))).toEqual([])
+    expect(noWayBack(wf([back, { from: ['testing'], to: 'review' }]))).toEqual([{ from: ['testing'], roles: [] }])
+    expect(noWayBack(wf([]))).toEqual([{ from: ['in-progress', 'testing'], roles: [] }])
+    for (const guards of [{ human_only: true }, { requires_reason: true }]) expect(noWayBack(wf([{ ...back, guards }]))[0]).toEqual({ from: ['in-progress', 'testing'], roles: [] })
+    // A second move back, with no guard, is a way.
+    expect(noWayBack(wf([{ ...back, guards: { requires_reason: true } }, back]))).toEqual([{ from: ['testing'], roles: [] }])
+    expect(noWayBack(wf([{ ...back, guards: { allowed_roles: ['qa', 'lead'] } }]))).toEqual([
+      { from: ['in-progress'], roles: ['qa', 'lead'] },
+      { from: ['testing'], roles: [] },
+    ])
+    expect(noWayBack(undefined)).toEqual([])
   })
 })
 

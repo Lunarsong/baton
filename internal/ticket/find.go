@@ -136,7 +136,8 @@ func relatedMovePrepare(p *core.Pre, in *api.TicketTransitionIn) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if !relatedMove(sp.category(ref.State), sp.category(in.Body.To)) {
+	cfg := sp.forType(ref.Type)
+	if !relatedMove(categoryOf(cfg, ref.State), categoryOf(cfg, in.Body.To)) {
 		return nil, nil
 	}
 	return RelatedPrepare(p, in.Key, RelatedWork{})

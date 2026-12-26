@@ -129,7 +129,7 @@ The setup link creates the first **operator**; a **workspace admin** adds member
 
 ### 4.1 Leases
 
-Defaults per workspace: agent leases 900 s (60 to 7,200 allowed), renewed every third of the lease; idle limit 2 hours, flagged "idle holder" after 1. A human's claim is held by their web session for 8 hours, renewed by their writes.
+Defaults per workspace: agent leases 900 s (60 to 7,200 allowed), renewed every third of the lease; idle limit 2 hours, flagged "idle holder" after 1. A human's claim is held by their web session for 8 hours; no write of theirs extends it.
 
 - **Claim** (`claim.take`), refused on done or closed tickets. A dead claim is first expired or revoked, and recorded (Expiry, below); WIP is checked; the claim may move the ticket (agents then send its version).
 - **Renew (heartbeat)** names tickets (none means all). A plain renewal moves the expiry with no event; optional `progress` (a note, a work pointer, and `quiet_until` declaring a long step of up to 8 hours) is recorded and raises the claim version. Renewal stops (`idle`) after the idle limit without progress, or 8 hours without a substantive change (section 7), both counted over the claim's *run*: one agent's claims on the ticket, each within `run_gap` (2 hours, which no claimant can shorten) of the last, with nobody else's substantive change between. After an 8-hour stop, someone else must change the ticket first (appendix A4).

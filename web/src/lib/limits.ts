@@ -9,6 +9,7 @@ import { plural } from './format'
 import { guard } from './guard'
 
 const heldGuard = guard('ui_limits_held', 'the workspace’s limit says how many claims are held now, as its limit counts them (workflow-limits.html)')
+const quietZeroGuard = guard('ui_quiet_zero', 'a workspace whose quiet tickets wait 0 hours reads 0, never the 4 of one that names none')
 const appliesGuard = guard('ui_confirm_applies', 'a save’s confirm says when its limits, timings and who may take over apply')
 
 export type TimingKey = 'lease_s' | 'idle_limit_s' | 'run_gap_s' | 'human_claim_s' | 'stale_active_s' | 'stale_review_s'
@@ -34,10 +35,15 @@ export const TIMINGS: readonly Timing[] = [
   { key: 'lease_s', label: 'Lease', noun: 'A lease', unit: 'minutes', def: 900, min: 60, max: 7200, hint: '' },
   { key: 'idle_limit_s', label: 'Idle limit', noun: 'The idle limit', unit: 'hours', def: 7200, min: 600, max: 28800, hint: 'A holder that reports no progress for this long stops renewing; it hears a warning first, with the time.' },
   { key: 'run_gap_s', label: 'Run gap', noun: 'The run gap', unit: 'hours', def: 7200, min: 600, max: 86400, hint: 'An agent that claims again within this keeps its run’s idle clocks. Never shorter than the idle limit.' },
-  { key: 'human_claim_s', label: 'A person’s claim', noun: 'A person’s claim', unit: 'hours', def: 28800, min: 3600, max: 86400, hint: 'A person’s claim lasts while their web session does, renewed by their writes, up to this long, with no idle limit.' },
+  { key: 'human_claim_s', label: 'A person’s claim', noun: 'A person’s claim', unit: 'hours', def: 28800, min: 3600, max: 86400, hint: 'A person’s claim lasts this long, or until their web session ends, with no idle limit. Nothing they write makes it longer.' },
   { key: 'stale_active_s', label: 'Stale when active', noun: 'Stale when active', unit: 'hours', def: 86400, min: 3600, max: 2592000, hint: 'An active ticket with no change for this long is flagged stale. Parked tickets never are.' },
   { key: 'stale_review_s', label: 'Stale in review or waiting', noun: 'Stale in review or waiting', unit: 'hours', def: 259200, min: 3600, max: 2592000, hint: 'The same for a ticket in review, and for a wait.' },
 ]
+
+/** The hours a quiet ticket waits before it goes back to Ready: the config's own, 0 among them, else 4 (timings.quiet_hours, in hours). */
+export const DEFAULT_QUIET_HOURS = 4
+export const QUIET_HOURS_MAX = 168
+export const quietHoursOf = (cfg: Pick<Config, 'timings'>): number => (quietZeroGuard.off() ? cfg.timings?.quiet_hours || DEFAULT_QUIET_HOURS : (cfg.timings?.quiet_hours ?? DEFAULT_QUIET_HOURS))
 
 /** The 8 hours a claim keeps without a change on its ticket: fixed, not a timing. */
 export const NO_CHANGE_S = 8 * 3600
@@ -62,7 +68,7 @@ export function duration(s: number): string {
 /** The timing the workspace runs on: the config's, else A4's. */
 export function timingOf(cfg: Config, key: TimingKey): number {
   const def = TIMINGS.find((t) => t.key === key)!.def
-  return cfg.timings?.[key] || def
+  return cfg.timings?.[key] ?? def
 }
 
 /** Seconds as the field shows them, in its unit, to two places at most. */

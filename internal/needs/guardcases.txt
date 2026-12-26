@@ -80,6 +80,8 @@ fail sqlite lapse_moves ./internal/needs TestLapseReleases
 fail postgres lapse_moves ./internal/needs TestLapseReleases
 fail sqlite lapse_waits ./internal/needs TestLapseReleases
 fail postgres lapse_waits ./internal/needs TestLapseReleases
+fail sqlite stranded_waits ./internal/needs TestLapseReleases
+fail postgres stranded_waits ./internal/needs TestLapseReleases
 # The Dashboard's Review: tickets in a review state that wait on the caller (R226).
 fail sqlite needs_review ./internal/needs TestNeedsReview
 fail postgres needs_review ./internal/needs TestNeedsReview
