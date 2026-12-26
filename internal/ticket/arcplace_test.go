@@ -276,6 +276,60 @@ func TestReopenIntoFullFocus(t *testing.T) {
 	})
 }
 
+// TestApprovedReopensIntoFullFocus (BAT-294): approving a proposal answers as
+// the operation it runs does, warnings and all: a reopen's, and that of
+// several projects' moves at once, which names the move by its place, say
+// the focus was too full to place the project.
+func TestApprovedReopensIntoFullFocus(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		coord := w.Agent("coord-1", "box-c", "coordinator", apitest.WithScopes("read", "write", "propose"))
+		var next []body
+		for range focus.MaxArcs {
+			next = append(next, body{"arc": w.arcIn("building", "Search revamp")})
+		}
+		w.changeFocus(body{"next": next})
+		idea, one, many := w.arcIn("idea", "Seats for four"), w.arcIn("done", "Checkout redesign"), w.arcIn("done", "Gift cards")
+		reopen := func(key string) body {
+			return body{"expected_version": w.version(key), "to": "building", "reason": "Refunds came back."}
+		}
+		approve := func(op string, p apitest.P, b body, out any) {
+			t.Helper()
+			params := p
+			if op == "arcs.move" {
+				params = nil // its workspace is the proposal's
+			}
+			var made api.ProposalCreateOut
+			coord.Call("proposal.create", apitest.P{"ws": apitest.PA}, body{"idempotency_key": "p-" + op, "operation": op, "params": params, "body": b, "reason": "The refunds need work again."}).
+				WantSuccess(t).JSON(t, &made)
+			sent := body{"idempotency_key": "a-" + op, "proposal": made.Proposal.Key}
+			for k, v := range b {
+				sent[k] = v
+			}
+			w.lead.Call(op, p, sent).WantSuccess(t).JSON(t, out)
+		}
+		want := func(what string, got []problem.Violation, field, key string) {
+			t.Helper()
+			words := "The focus is full, so " + key + " is not placed; place it by hand."
+			if len(got) != 1 || got[0].Code != focus.WarningFocusFull || got[0].Field != field || got[0].Detail != words {
+				t.Errorf("%s: warnings %+v; want focus_full on %s, %q", what, got, field, words)
+			}
+		}
+		var moved api.TicketTransitionOut
+		approve("ticket.transition", apitest.P{"key": one}, reopen(one), &moved)
+		want("a move approved", moved.Warnings, "focus", one)
+
+		back := reopen(many)
+		back["key"] = many
+		var moves api.ArcsMoveOut
+		approve("arcs.move", apitest.P{"ws": apitest.PA}, body{"moves": []body{{"key": idea, "to": "to-shape", "expected_version": w.version(idea)}, back}}, &moves)
+		if len(moves.Moved) != 2 {
+			t.Fatalf("the moves approved: %+v, want both made", moves)
+		}
+		want("several moves approved", moves.Warnings, "moves[1].focus", many)
+	})
+}
+
 // TestReopenTopOfNext (arcs plan, sections 2 and 4; R188; guard
 // reopen_place): Reopen returns a done arc to Building with its tickets as
 // they are, at the top of Next, its focus.changed next to the move; an

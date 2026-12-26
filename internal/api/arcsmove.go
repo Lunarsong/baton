@@ -55,7 +55,7 @@ type ArcsMoveOut struct {
 	// EventSeq is the last move's event.
 	EventSeq int64 `json:"event_seq"`
 	// Warnings never refuse: the moves are made (BAT-287).
-	Warnings []problem.Violation `json:"warnings,omitempty" doc:"What was kept but is worth a look: wait_loop, as ticket.transition's, on moves[i].waits, when a project's move out of a closed state has tickets wait on each other for ever"`
+	Warnings []problem.Violation `json:"warnings,omitempty" doc:"What was kept but is worth a look: wait_loop, as ticket.transition's, on moves[i].waits, when a project's move out of a closed state has tickets wait on each other for ever; focus_full, as ticket.transition's, on moves[i].focus, when the focus names its most arcs (50), so the arc is not placed"`
 }
 
 // ArcMoved is a move made.

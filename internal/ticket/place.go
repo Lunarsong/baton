@@ -24,6 +24,9 @@ type Placement struct {
 	Warning *problem.Violation
 }
 
+// WarnFocusFull is the code of the Warning of a reopen into a full focus.
+const WarnFocusFull = "focus_full"
+
 // Placer places arc in its workspace's focus: section "now" at rank from
 // 1, past Now's end last; "next" at rank from 1, or last for rank 0;
 // "later", out of the focus; PlaceReopened, the top of Next unless the
