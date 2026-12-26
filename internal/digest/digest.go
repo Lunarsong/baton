@@ -313,19 +313,19 @@ func digestGet(ctx context.Context, c *core.ReadCmd, in *api.DigestGetIn) (*api.
 	return out, err
 }
 
-// parseSince reads since=KEY:seq,... (the spec's pattern holds its form).
+// parseSince reads since=KEY:seq,... (the spec's pattern holds its form);
+// a mark after the number is not checked.
 func parseSince(s string) (map[string]int64, error) {
 	if s == "" {
 		return nil, nil
 	}
 	out := map[string]int64{}
 	for _, part := range strings.Split(s, ",") {
-		key, n, ok := strings.Cut(part, ":")
-		seq, err := strconv.ParseInt(n, 10, 64)
-		if !ok || err != nil {
+		key, at, ok := api.ParsePlace(part)
+		if !ok {
 			return nil, problem.Validation("since", "since is KEY:seq, comma-separated, as PA:1088.")
 		}
-		out[key] = seq
+		out[key] = at.Seq
 	}
 	return out, nil
 }
