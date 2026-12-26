@@ -115,3 +115,6 @@ func ArcsAbove(ctx context.Context, q store.Queryer, ws int64, wsKey string, par
 	}
 	return keys, nil
 }
+
+// ResultPictureSQL is the reminder's one statement, for its plan (R216).
+const ResultPictureSQL = resultPictureSQL

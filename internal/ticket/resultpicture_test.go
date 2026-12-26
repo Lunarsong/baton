@@ -1,6 +1,7 @@
 package ticket_test
 
 import (
+	"context"
 	"net/http"
 	"strings"
 	"testing"
@@ -52,6 +53,26 @@ func TestResultPictureWarned(t *testing.T) {
 				w.lead.Call("decision.answer", apitest.P{"key": dec.Decision.Key}, body{"expected_version": dec.Decision.Version, "kind": "option", "option": "A", "idempotency_key": "chosen:" + key}).WantSuccess(t)
 			}
 		}
+		// second is another decision on key once its look is chosen: after,
+		// the picture of the result, in its context or on its first option.
+		second := func(key, after string, onOption, answered bool) {
+			t.Helper()
+			a, b := body{"key": "A", "label": "Keep it"}, body{"key": "B", "label": "Change it"}
+			fields := body{"about": []string{key}, "unrelated_to_all": true}
+			if onOption {
+				a["images"] = []any{body{"image": "attachment:" + after, "caption": "As built"}}
+				b["images"] = []any{body{"image": "attachment:" + picture(key, "bolder.png"), "caption": "Bolder"}}
+			} else {
+				fields["context"] = "The card as it is: ![Now](attachment:" + after + ")"
+			}
+			var dec api.DecisionRaiseOut
+			impl.Call("decision.raise", apitest.P{"ws": apitest.PA}, body{"kind": "product-direction", "addressee": "lead", "idempotency_key": "second:" + key,
+				"question": "Is the gift card right as built?", "options": []any{a, b},
+				"recommendation": body{"option": "A", "reason": "It matches the choice."}, "fields": fields}).WantStatus(t, http.StatusCreated).JSON(t, &dec)
+			if answered {
+				w.lead.Call("decision.answer", apitest.P{"key": dec.Decision.Key}, body{"expected_version": dec.Decision.Version, "kind": "option", "option": "B", "idempotency_key": "again:" + key}).WantSuccess(t)
+			}
+		}
 		asked := func(out api.TicketTransitionOut) string {
 			for _, v := range out.Warnings {
 				if v.Code == ticket.WarnResultPicture {
@@ -68,6 +89,8 @@ func TestResultPictureWarned(t *testing.T) {
 
 		key := start()
 		look(key, true, false)
+		// A log beside the options' pictures shows no one the result.
+		w.lead.Upload(key, "run.log", []byte("12 passed\n"), apitest.UploadForm{IdempotencyKey: "log:" + key}).WantStatus(t, http.StatusCreated)
 		if got := asked(w.move(impl, key, "in-review", enter("in-review"))); !strings.Contains(got, "PA-D1") || !strings.Contains(got, "baton attach "+key+" ") {
 			t.Errorf("a look chosen and no picture of the result: %q; want PA-D1 and the command", got)
 		}
@@ -81,6 +104,14 @@ func TestResultPictureWarned(t *testing.T) {
 			"pictures only beside the words":       func(k string) { look(k, true, true) },
 			"a picture of the result, uncited":     func(k string) { look(k, true, false); picture(k, "after.png") },
 			"a picture with no decision beside it": func(k string) { picture(k, "after.png") },
+			"the result in a later decision's context": func(k string) {
+				look(k, true, false)
+				second(k, picture(k, "after.png"), false, true)
+			},
+			"the result on a later decision's option, not answered yet": func(k string) {
+				look(k, true, false)
+				second(k, picture(k, "after.png"), true, false)
+			},
 		} {
 			key := start()
 			prepare(key)
@@ -111,6 +142,15 @@ func TestResultPictureWarned(t *testing.T) {
 			t.Errorf("a project's move into plan review is warned: %q", got)
 		}
 
+		// Another look chosen since: the picture it was chosen from is of
+		// what was there before it.
+		key = start()
+		look(key, true, false)
+		second(key, picture(key, "after.png"), true, true)
+		if asked(w.move(impl, key, "in-review", enter("in-review"))) == "" {
+			t.Error("a second look was chosen and nothing shows how it came out, and the move says nothing")
+		}
+
 		// A picture taken back is none.
 		key = start()
 		look(key, true, false)
@@ -129,4 +169,30 @@ func TestResultPictureWarned(t *testing.T) {
 		}
 		w.Check(t)
 	})
+}
+
+// TestResultPicturePlan: on SQLite the reminder reads each picture's own
+// references, never every decision's in the workspace.
+func TestResultPicturePlan(t *testing.T) {
+	w := newWorld(t, store.SQLite)
+	rows, err := w.Store().R.QueryContext(context.Background(), "EXPLAIN QUERY PLAN "+ticket.ResultPictureSQL, 1, "t")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	own, plan := 0, ""
+	for rows.Next() {
+		var id, parent, x int
+		var step string
+		if err := rows.Scan(&id, &parent, &x, &step); err != nil {
+			t.Fatal(err)
+		}
+		plan += step + "\n"
+		if strings.Contains(step, "attachment_ref_attachment (workspace_id=? AND attachment_id=?)") {
+			own++
+		}
+	}
+	if err := rows.Err(); err != nil || own != 2 {
+		t.Errorf("%d of the 2 reads go by the picture (%v):\n%s", own, err, plan)
+	}
 }
