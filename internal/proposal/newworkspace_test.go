@@ -50,13 +50,20 @@ func (w *wsWorld) disable(handle string) {
 		WantStatus(w.t, http.StatusOK)
 }
 
-// leave takes a person out of PA.
+// leave takes a person out of PA; leaving is that call, ready to send.
 func (w *wsWorld) leave(handle string) {
+	w.t.Helper()
+	w.leaving(handle)().WantSuccess(w.t)
+}
+
+func (w *wsWorld) leaving(handle string) func() *apitest.Response {
 	w.t.Helper()
 	at := apitest.P{"ws": apitest.PA, "handle": handle}
 	var m api.MemberGetOut
 	w.lead.Call("member.get", at, nil).WantStatus(w.t, http.StatusOK).JSON(w.t, &m)
-	w.lead.Call("member.remove", at, body{"expected_version": m.Member.Version}).WantSuccess(w.t)
+	return func() *apitest.Response {
+		return w.lead.Call("member.remove", at, body{"expected_version": m.Member.Version})
+	}
 }
 
 // listedGone says whether who's list says that no one can approve key.
@@ -71,6 +78,17 @@ func (w *wsWorld) listedGone(who *apitest.Client, key string) bool {
 	}
 	w.t.Fatalf("%s's list has no %s", who.Handle, key)
 	return false
+}
+
+// waiting returns once n statements wait on a lock of PostgreSQL's.
+func (w *wsWorld) waiting(n int64) {
+	w.t.Helper()
+	for end := time.Now().Add(20 * time.Second); w.count("SELECT COUNT(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()") != n; time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(end) {
+			w.t.Errorf("%d statements waiting on a lock: not within 20 s", n)
+			return
+		}
+	}
 }
 
 func newSpace(key, name, admin string) body { return body{"key": key, "name": name, "admin": admin} }
@@ -229,6 +247,46 @@ func TestWorkspaceProposalAdminLeft(t *testing.T) {
 	})
 }
 
+// TestWorkspaceProposalAdminLeaves (BAT-4): ops's approval, sent while their
+// removal from PA is under way on PostgreSQL, waits for PA's lock, then
+// reads that they have left: it is refused, and nothing is made. A lock on
+// the table holds the removal back, PA's lock taken, until both wait.
+func TestWorkspaceProposalAdminLeaves(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		if engine != store.Postgres {
+			t.Skip("SQLite's one writer puts the two in turn: TestWorkspaceProposalAdminLeft")
+		}
+		w := newWSWorld(t, engine)
+		send := w.approval(w.proposed(w.coord, apitest.PA, "workspace.create", nil, newSpace("NEW", "New port", "ops")))
+		leave := w.leaving("ops")
+		tx, err := w.Store().W.BeginTx(context.Background(), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = tx.Rollback() }()
+		if _, err := tx.ExecContext(context.Background(), "LOCK TABLE membership IN SHARE MODE"); err != nil {
+			t.Fatal(err)
+		}
+		var wg sync.WaitGroup
+		var left, r *apitest.Response
+		wg.Go(func() { left = leave() })
+		w.waiting(1)
+		wg.Go(func() { r = w.ops.Call("workspace.create", nil, send) })
+		w.waiting(2)
+		if err := tx.Commit(); err != nil {
+			t.Error(err)
+		}
+		wg.Wait()
+		left.WantSuccess(t)
+		if p := r.WantProblem(t, http.StatusForbidden, problem.CodeAccessRequired); !strings.Contains(p.Detail, "has left PA") {
+			t.Errorf("ops is told %q", p.Detail)
+		}
+		if n := w.count("SELECT COUNT(*) FROM workspace WHERE key = 'NEW'"); n != 0 {
+			t.Error("the workspace was made")
+		}
+	})
+}
+
 // TestWorkspaceProposalRefused (BAT-4): what is wrong with a proposed
 // workspace is said when it is filed. An admin who couldn't approve it gets
 // one answer, a stranger's handle the same but for the handle; a key is
@@ -330,15 +388,7 @@ func TestWorkspaceProposalsAtOnce(t *testing.T) {
 			}
 			release = func() {
 				t.Helper()
-				for end := time.Now().Add(20 * time.Second); ; time.Sleep(5 * time.Millisecond) {
-					if w.count("SELECT COUNT(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()") == 2 {
-						break
-					}
-					if time.Now().After(end) {
-						t.Error("the two proposals do not both wait on a lock")
-						break
-					}
-				}
+				w.waiting(2)
 				if err := tx.Commit(); err != nil {
 					t.Error(err)
 				}
