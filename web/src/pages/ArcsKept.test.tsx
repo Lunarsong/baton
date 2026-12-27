@@ -61,7 +61,7 @@ it('keeps the projects read before under a notice while a read again fails', () 
   expect(after.textContent).not.toContain(KEPT)
 })
 
-it.each([[403, 'forbidden'], [404, 'not_found']])('keeps none of them when the read answers %d', (status, code) => {
+it.each([[401, 'unauthenticated'], [403, 'forbidden'], [404, 'not_found']])('keeps none of them when the read answers %d', (status, code) => {
   expect(show({ data: DATA, error: failure(status, code), loading: false }).textContent).not.toContain('Checkout redesign')
 })
 
