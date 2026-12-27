@@ -266,11 +266,9 @@
   margin: -6px -8px -6px -2px;
 }
 
-/* With Reply (BAT-78) the time, Reply and the "…" wrap as one. Their basis
-   is Reply and the "…" on a phone, 44 + 44 - 12: no more than "2 h ago" and
-   the "…" take, so Reply gives no head another line. They then take the
-   room the line has left; where that is little the time is written short
-   ("2h"), and cut only where even that has no room. */
+/* With Reply (BAT-78) the time, Reply and the "…" wrap as one, on a basis
+   (44 + 44 - 12) no wider than "2 h ago" and the "…", so no head gains a
+   line; where the line leaves them little, the time is short ("2h"), or cut. */
 .withReply {
   container: entry-end / inline-size;
   display: flex;
