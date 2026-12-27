@@ -25,8 +25,9 @@ title, summary, entries, steps and fields (search.query), in every workspace
 you are in, closed tickets too. Case and accents do not count. A word of up to
 three letters is found at the start of a word, a longer one also inside, and a
 ticket's key puts that ticket first; then come the tickets whose title has the
-words, then the rest, each the one changed last first. Documents, the
-questions and options of decisions, and archived workspaces are not looked in.
+words, then the rest, each the one changed last first. The text of
+documents, the questions and options of decisions, and archived workspaces are
+not looked in.
 
 Each row shows the ticket's key, state and title; beneath it where the words
 are, for an entry who wrote it and when, and the sentence around a word. The
