@@ -232,6 +232,11 @@ export function useArcWalk(key: string, parent: string | undefined, ws: string, 
   return { walk, read: !far || !!arcs, failed: far && !arcs && error !== undefined }
 }
 
+/** Whether a read's failure says that the workspace is not this person's to see: signed out, refused or not there. */
+export function mayNotRead(e: unknown): boolean {
+  return e instanceof ApiError && [401, 403, 404].includes(e.status)
+}
+
 /**
  * The page's live feed, as the board's: one stream from the arcs list's
  * sequence number, falling back to event.list's long-poll (ruling 14). Any
@@ -270,7 +275,7 @@ export function useArcsFeed(ws: string, asOf: number | undefined, scope?: FeedSc
       },
       onReset: again,
       onStatus: setStatus,
-      fatal: (e) => e instanceof ApiError && [401, 403, 404].includes(e.status),
+      fatal: mayNotRead,
     })
     void f.run()
     const unlisten = stopOnPageHide(f)

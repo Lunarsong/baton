@@ -45,3 +45,24 @@ test('the Projects page reads every project in one request, and again in one aft
   expect(since().filter((u) => u !== LIST)).toEqual([])
   want(await lead.web.call('GET', `/v1/tickets/${made}`), 200, 'ticket.get')
 })
+
+test('a read of the projects that fails leaves those read before on the page, with Try again', async ({ leadPage: page, lead }) => {
+  test.setTimeout(120_000)
+  const w = await arcsWorld(lead.web)
+  await page.goto('/w/PA/arcs')
+  const parts = page.getByTestId('lane-now').locator(`[data-key="${w.checkout}"]`).getByTestId('arc-progress').locator('li')
+  await expect(parts.last()).toHaveText('1 in backlog')
+  await expect(page.getByTestId('live-mark')).toHaveText('Live')
+
+  const list = (u: URL) => u.pathname === '/v1/workspaces/PA/tickets' && u.searchParams.get('with') === 'project'
+  await page.route(list, (r) => r.fulfill({ status: 500, contentType: 'application/problem+json', body: JSON.stringify({ type: 'about:blank', title: 'Internal Server Error', status: 500, code: 'internal', detail: 'The list could not be read.', retryable: true }) }))
+  await child(lead.web, w.checkout, 'Round the total')
+  const notice = page.getByText('The projects could not be read again. The page shows what was read before.')
+  await expect(notice).toBeVisible()
+  await expect(parts.last()).toHaveText('1 in backlog')
+
+  await page.unroute(list)
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect(parts.last()).toHaveText('2 in backlog')
+  await expect(notice).toHaveCount(0)
+})
