@@ -35,6 +35,12 @@ func (s script) text(tag string, n int) string {
 	return string(r[:n])
 }
 
+// called is text for a workspace's name, which holds no control character: a
+// quote stands in for each.
+func (s script) called(tag string, n int) string {
+	return strings.ReplaceAll(s.text(tag, n), "\x01", "\"")
+}
+
 // long is a 40-character name; names are Latin by their patterns.
 func long(tag string) string { return tag + strings.Repeat("x", 40-len(tag)) }
 
@@ -56,7 +62,7 @@ func TestProposalGoldenSizes(t *testing.T) {
 			t.Run(s.name, func(t *testing.T) {
 				w := newWorld(t, engine)
 				ws := "WKEY000010"
-				w.lead.Call("workspace.create", nil, body{"key": ws, "name": s.text("W ", 80), "admin": apitest.LeadHandle}).
+				w.lead.Call("workspace.create", nil, body{"key": ws, "name": s.called("W ", 80), "admin": apitest.LeadHandle}).
 					WantStatus(t, http.StatusCreated)
 				agent := w.Agent(long("coord"), strings.Repeat("K", 40), long("r"), apitest.WithScopes("read", "write", "propose"),
 					apitest.OnWorkspaces(ws))

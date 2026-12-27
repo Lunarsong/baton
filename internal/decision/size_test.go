@@ -37,6 +37,12 @@ func (s script) text(tag string, n int) string {
 	return string(r[:n])
 }
 
+// called is text for a workspace's name, which holds no control character: a
+// quote stands in for each.
+func (s script) called(tag string, n int) string {
+	return strings.ReplaceAll(s.text(tag, n), "\x01", "\"")
+}
+
 // bytes returns as many characters of text as fit in n bytes of UTF-8.
 func (s script) bytes(tag string, n int) string {
 	out := []rune(s.text(tag, n))
@@ -75,7 +81,7 @@ type sizes2b struct {
 func newSizes2b(t *testing.T, engine store.Engine, s script) *sizes2b {
 	t.Helper()
 	z := &sizes2b{world: newWorld(t, engine), s: s, ws: "WKEY000010", role: long("legal-"), kindH: s.text("h", 40), kindA: s.text("a", 40)}
-	z.lead.Call("workspace.create", nil, body{"key": z.ws, "name": s.text("W ", 80), "admin": apitest.LeadHandle}).WantStatus(t, http.StatusCreated)
+	z.lead.Call("workspace.create", nil, body{"key": z.ws, "name": s.called("W ", 80), "admin": apitest.LeadHandle}).WantStatus(t, http.StatusCreated)
 	var m api.MemberGetOut
 	z.lead.Call("member.get", apitest.P{"ws": z.ws, "handle": apitest.LeadHandle}, nil).WantStatus(t, http.StatusOK).JSON(t, &m)
 	z.lead.Call("member.update", apitest.P{"ws": z.ws, "handle": apitest.LeadHandle}, body{"expected_version": m.Member.Version,
