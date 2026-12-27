@@ -2,11 +2,13 @@ package cli_test
 
 import (
 	"encoding/json"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -223,9 +225,10 @@ func goneDoc(key string, archived, older bool) map[string]any {
 }
 
 // TestListenStartsWithoutGoneRoles: a listener whose roles name workspaces
-// that are gone starts at once in the others, one try for each gone, with
-// no --restart-every between them; with none left, or refused for anything
-// else, it waits as ever. Guard listen_gone.
+// that are gone, or a role its agent does not hold there, starts at once in
+// the others, one try for each, with no --restart-every between them, and
+// its inbox says so once; with none left, or refused for anything else, it
+// waits as ever. Guard listen_gone.
 func TestListenStartsWithoutGoneRoles(t *testing.T) {
 	for _, c := range []struct {
 		name  string
@@ -236,7 +239,8 @@ func TestListenStartsWithoutGoneRoles(t *testing.T) {
 		{"two gone", map[string]map[string]any{"PB": goneDoc("PB", true, false), "PC": goneDoc("PC", false, false)}, 2, "PA"},
 		{"two gone, an older server", map[string]map[string]any{"PA": goneDoc("PA", false, true), "PB": goneDoc("PB", true, true)}, 2, "PC"},
 		{"all gone", map[string]map[string]any{"PA": goneDoc("PA", true, false), "PB": goneDoc("PB", true, false), "PC": goneDoc("PC", false, false)}, 3, ""},
-		{"a role not held", map[string]map[string]any{"PB": {"status": 403, "code": "role_not_held", "detail": "Not held.", "workspace": "PB"}}, 1, ""},
+		{"a role not held", map[string]map[string]any{"PB": {"status": 403, "code": "role_not_held", "detail": "Not held.", "workspace": "PB"}}, 1, "PAPC"},
+		{"a role not held, an older server", map[string]map[string]any{"PB": {"status": 403, "code": "role_not_held", "detail": "Not held."}}, 1, ""},
 		{"a workspace no role names", map[string]map[string]any{"PB": goneDoc("P", false, false)}, 1, ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -249,7 +253,8 @@ func TestListenStartsWithoutGoneRoles(t *testing.T) {
 				}
 				return nil
 			}
-			l := startListen(t, "--config-dir", enrolledConfig(t, f.URL), "listen", "--role", "PA=implementer", "--role", "PB=implementer", "--role", "PC=reviewer", "--restart-every", "1h", "--slice", "2s")
+			cfg := enrolledConfig(t, f.URL)
+			l := startListen(t, "--config-dir", cfg, "listen", "--role", "PA=implementer", "--role", "PB=implementer", "--role", "PC=reviewer", "--restart-every", "1h", "--slice", "2s")
 			until(t, "a poll, or a wait for the next start", func() bool {
 				_, polls := f.snapshot()
 				return len(polls) > 0 || strings.Contains(l.stderr.String(), "starting its session failed")
@@ -258,15 +263,68 @@ func TestListenStartsWithoutGoneRoles(t *testing.T) {
 			in := ""
 			starts, _ := f.snapshot()
 			for _, s := range starts {
-				for key := range s.body.ActingRoles {
-					in += key
-				}
+				in += strings.Join(slices.Sorted(maps.Keys(s.body.ActingRoles)), "")
 			}
 			if len(f.refusals) != c.tries || in != c.in || strings.Contains(r.stderr, "starts without") != (c.in != "") || strings.Contains(r.stderr, "WS=ROLE is required") {
 				t.Fatalf("%d refused, started in %q; want %d and %q\n%s", len(f.refusals), in, c.tries, c.in, r.stderr)
 			}
+			said := 0
+			if c.in != "" {
+				for _, line := range inboxLines(t, cfg, "listen") {
+					if strings.Contains(line["line"].(string), "starts without") {
+						said++
+					}
+				}
+			}
+			if (said == 1) != (c.in != "") {
+				t.Errorf("its agent's inbox says %d times that the session starts without a workspace", said)
+			}
 		})
 	}
+}
+
+// TestListenSaysARoleLostOnce: an agent that loses its role in PB while its
+// listener runs is told so once in its inbox, not at each later start, nor
+// by the listener run again; a role it holds again and loses again is told.
+func TestListenSaysARoleLostOnce(t *testing.T) {
+	f := newListenFake(t)
+	var lost atomic.Bool
+	f.deny = func(roles map[string]string) map[string]any {
+		if roles["PB"] == "" || !lost.Load() {
+			return nil
+		}
+		return map[string]any{"status": 403, "code": "role_not_held", "detail": "Not held.", "workspace": "PB"}
+	}
+	cfg := enrolledConfig(t, f.URL)
+	run := func(want int, change ...bool) {
+		t.Helper()
+		l := startListen(t, append([]string{"--config-dir", cfg, "listen", "--role", "PA=implementer", "--role", "PB=implementer", "--rotate-after", "300ms"}, fast...)...)
+		starts := func() {
+			had, _ := f.snapshot()
+			until(t, "two more starts", func() bool { now, _ := f.snapshot(); return len(now) >= len(had)+2 })
+		}
+		starts()
+		for _, c := range change {
+			lost.Store(c)
+			starts()
+		}
+		r := l.end(t)
+		said := 0
+		for _, line := range inboxLines(t, cfg, "listen") {
+			if strings.Contains(line["line"].(string), "starts without PB") {
+				said++
+			}
+		}
+		if said != want {
+			t.Fatalf("the inbox says %d times that the session starts without PB; want %d\n%s", said, want, r.stderr)
+		}
+	}
+	run(1, true)
+	if err := os.Remove(filepath.Join(cfg, "session-listen.json")); err != nil {
+		t.Fatal(err)
+	}
+	run(1)
+	run(2, false, true)
 }
 
 // TestListenGoesOnWithoutALostWorkspace: a listener in PA and PB loses PB.

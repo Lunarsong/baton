@@ -131,7 +131,7 @@ func (s *svc) bindSession(r *registry.Registry) {
 					h := c.Actor.Handle
 					p := problem.RoleNotHeldFix(fmt.Sprintf("%s does not hold the role %s in %s; %s holds %s there.", h, role, key, h, heldWords(held)),
 						fmt.Sprintf("Start the session in a role %s holds, or have an admin of %s give %s the role %s on Team (its row's Edit, Roles)", h, key, h, role), who)
-					return s.refuse(c, p)
+					return s.refuse(c, problem.As(startGone(p, key)))
 				}
 				t.roles[ws] = role
 			}
@@ -309,9 +309,9 @@ func (s *svc) bindSession(r *registry.Registry) {
 	})
 }
 
-// startGone is err, the refusal of a workspace the start names that is
-// archived or not the caller's, with its key in the workspace member: the
-// caller can leave it out and start in the others.
+// startGone is err, the refusal of a workspace the start names, archived,
+// not the caller's or one where it does not hold the role, with its key in
+// the workspace member: the caller can leave it out and start in the others.
 func startGone(err error, key string) error {
 	p := problem.As(err)
 	if p == nil || guardStartGone.Off() {
