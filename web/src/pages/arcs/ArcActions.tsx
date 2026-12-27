@@ -215,6 +215,10 @@ function TryAgain({ run }: { run: () => Promise<unknown> }) {
   )
 }
 
+/** The planner's name until the page has read it; `atStart` begins a sentence with it. */
+const UNREAD_PLANNER = 'the planner'
+const atStart = (planner: string) => (planner === UNREAD_PLANNER ? 'The planner' : planner)
+
 function useArcFacts(t: T, ws: string) {
   const m = useSession().membership(ws)
   const planner = usePlanner(t.key).data?.actor
@@ -243,7 +247,7 @@ function useArcFacts(t: T, ws: string) {
   const placed = focus ? up.read || up.failed : noFocus !== undefined
   const read: 'yes' | 'reading' | 'failed' = failed ? 'failed' : list.data && under.data && placed ? 'yes' : 'reading'
   const again = () => Promise.all([list.data ? undefined : list.reload(), under.data ? undefined : under.reload()])
-  return { read, again, edit: arcsLevel(m?.access, m?.arcs) === 'edit', planner: planner ?? 'the planner', tally, noneAt, onSteps, focus, place, goes, unplaced, first, nowFull }
+  return { read, again, edit: arcsLevel(m?.access, m?.arcs) === 'edit', planner: planner ?? UNREAD_PLANNER, tally, noneAt, onSteps, focus, place, goes, unplaced, first, nowFull }
 }
 
 /**
@@ -328,8 +332,13 @@ export function ArcOutsideNow({ t, ws, phase }: { t: T; ws: string; phase: ArcPh
   )
 }
 
-/** A move's confirmation: what it does, a line each with its mark (an undo by default), and the closing line about people (plan-review.html's .what and .human). */
-export type Open = { kind: 'approve' | 'back'; move: ArcMove; title: string; words: string[]; marks?: ReactNode[]; human?: string; ask?: string; note?: string; send: string; makeTickets?: boolean }
+/**
+ * A move's confirmation: what it does, a line each with its mark (an undo by
+ * default), and the closing line about people (plan-review.html's .what and
+ * .human). A line that names the planner takes the name as it is drawn: the
+ * page may read who that is only after the dialog opened.
+ */
+export type Open = { kind: 'approve' | 'back'; move: ArcMove; title: string; words: (string | ((planner: string) => string))[]; marks?: ReactNode[]; human?: string; ask?: string; note?: string; send: string; makeTickets?: boolean }
 
 /**
  * Drop…'s dialog, opened by an idea's call or by a project's ⋯ menu in any
@@ -440,7 +449,7 @@ export function ArcCall({ t, ws, wf, canWrite, onMove, asks, approval: open = {}
   useEffect(() => {
     if (sent.current && people.length === 0 && document.activeElement === document.body) whose.current?.focus()
   }, [people.length])
-  // Approve waits until the plan is read: its dialog says what it does, in words fixed as it opens (BAT-275).
+  // Approve waits until the plan is read: its dialog says what it does, in words fixed as it opens (BAT-275) but for the planner's name.
   const unread = plan && f.read !== 'yes'
   const offer = plan && may && !unread && f.noneAt.length > 0
   const making = offer && make
@@ -451,7 +460,7 @@ export function ArcCall({ t, ws, wf, canWrite, onMove, asks, approval: open = {}
   // Send back to shaping…, offered outside an approvers state to one at the edit level, and its dialog, which asks why.
   const back = may && !acts.approval ? acts.back : undefined
   const backOpen = (m: ArcMove): Open => ({ kind: 'back', move: m, title: `Send ${t.key} back to ${m.label.toLowerCase()}?`, ask: 'Why?', words: [`${t.key} goes back to ${m.label}, with ${f.planner}; its ready tickets are held until a plan is approved again.`, 'Your reason is kept on the project.'], send: 'Send back' })
-  const note = `${f.planner} gets your words exactly as written.`
+  const note = `${atStart(f.planner)} gets your words exactly as written.`
   const sendBack = (m: ArcMove): Open =>
     plan
       ? { kind: 'back', move: m, title: `Send the plan back to ${f.planner}?`, ask: 'What should change?', note, words: [`${t.key} goes back to ${m.label}, with ${f.planner}.`], send: 'Send back' }
@@ -522,7 +531,7 @@ export function ArcCall({ t, ws, wf, canWrite, onMove, asks, approval: open = {}
                 : `${cap(makeWords(f.noneAt, f.tally.steps))}, under ${t.key}.`
               : f.tally.tickets
                 ? `The ${plural(f.tally.tickets, 'ticket')} under ${t.key} can be started${f.tally.none ? `; ${noneWords(f.tally)} yet` : ''}.`
-                : `No ticket is under ${t.key} yet: ${f.planner} opens one for each piece of a step.`,
+                : (planner) => `No ticket is under ${t.key} yet: ${planner} opens one for each piece of a step.`,
             `${t.key} moves to ${acts.approve.label} and returns to the planners’ ready list.`,
             placeLine(f.edit ? choice : 'leave', placeWords(f.place), f.focus?.now?.at(-1)?.arc, f.focus?.version, f.goes),
           ],
@@ -537,7 +546,7 @@ export function ArcCall({ t, ws, wf, canWrite, onMove, asks, approval: open = {}
           title: `Accept the outcome of ${t.key}?`,
           words: [
             `${t.key} moves to ${acts.approve.label}${f.place.lane === 'now' ? ', and its place in Now is free' : ''}.`,
-            `${f.planner} is free for other planner work.`,
+            (planner) => `${atStart(planner)} is free for other planner work.`,
           ],
           marks: [<Check size={14} />, <Handoff size={14} />],
           human: 'A person at edit level accepts an outcome, or an agent at edit and approve, recorded with the agent and its session. A person can still reopen it, with a reason.',
@@ -696,6 +705,7 @@ export function ArcCall({ t, ws, wf, canWrite, onMove, asks, approval: open = {}
         <MoveDialog
           t={t}
           open={shown}
+          planner={f.planner}
           place={shown.kind === 'approve' && plan && f.edit && choice !== 'leave' ? (choice === 'now' ? `now:${nowRank}` : 'next') : undefined}
           onClose={() => setOpen(undefined)}
           onDone={() => {
@@ -709,7 +719,7 @@ export function ArcCall({ t, ws, wf, canWrite, onMove, asks, approval: open = {}
   )
 }
 
-export function MoveDialog({ t, open, place, onClose, onDone }: { t: T; open: Open; place: string | undefined; onClose: () => void; onDone: () => void }) {
+export function MoveDialog({ t, open, planner = UNREAD_PLANNER, place, onClose, onDone }: { t: T; open: Open; planner?: string; place: string | undefined; onClose: () => void; onDone: () => void }) {
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>()
@@ -761,11 +771,11 @@ export function MoveDialog({ t, open, place, onClose, onDone }: { t: T; open: Op
       {needs && <TextArea label={open.ask!} hint={open.note} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={1000} rows={3} data-testid="arc-move-reason" />}
       <ul className={s.dlgWords}>
         {open.words.map((w, i) => (
-          <li key={w}>
+          <li key={i}>
             <span className={s.dlgMark} aria-hidden="true">
               {open.marks?.[i] ?? <Undo size={14} />}
             </span>
-            <span>{w}</span>
+            <span>{typeof w === 'string' ? w : w(planner)}</span>
           </li>
         ))}
       </ul>
