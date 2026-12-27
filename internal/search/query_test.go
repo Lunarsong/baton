@@ -76,6 +76,7 @@ func TestQuery(t *testing.T) {
 		x.keys(x.lead, body{"words": "xpo"})
 		x.keys(x.lead, body{"words": "ab"}) // it is in "table"
 		x.keys(x.lead, body{"words": "plum nowhere"})
+		x.keys(x.lead, body{"words": "./"}, fig+":entry") // the one with a slash
 		joined := ticket("기프트카드", "It has a note of itself.")
 		x.call("entry.append", joined, body{"type": "note", "body": "This is " + joined + "."})
 		x.keys(x.lead, body{"words": "카드"}, joined+":title")

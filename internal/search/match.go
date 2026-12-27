@@ -46,7 +46,7 @@ func wordsOf(typed string) []word {
 	seen := map[string]bool{}
 	for _, w := range Words(typed) {
 		if bare := strings.Trim(w, marks); bare != "" {
-			if bare[0] == '/' && strings.Contains(w, "."+bare) {
+			if len(bare) > 1 && bare[0] == '/' && strings.Contains(w, "."+bare) {
 				bare = bare[1:] // of ./app/run.go, which is app/run.go elsewhere
 			}
 			w = bare
