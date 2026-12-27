@@ -314,8 +314,9 @@ function removedMoves(state: string, moves: readonly string[], label: (key: stri
  * removed state says where its tickets go, from the effects, and lists the
  * moves removed with it beneath, which are not counted again (2d.md, "How
  * changes are counted"): "State In review, its 2 tickets to Doing", "With
- * its 5 moves: …". So does an edit to a rule several moves share: "A rule
- * 3 moves share: human only none → true", "On Ready → Won’t fix, …".
+ * its 5 moves: …". So does an edit to a rule several moves share: "3 moves
+ * that share a rule: human only none → true", "On Ready → Won’t fix, …"; the
+ * rule may have more moves, which keep it as it was.
  */
 export function changeWords(c: Change, label: (key: string) => string, effects?: readonly StateEffect[]): { mark: '+' | '−' | '~'; text: string; sub?: string } {
   const mark = !c.before ? '+' : !c.after ? '−' : '~'
@@ -343,7 +344,7 @@ export function changeWords(c: Change, label: (key: string) => string, effects?:
   if (m) {
     const said = `${m[3].replace(/^guards\./, '').replace(/_/g, ' ')} ${c.before || 'none'} → ${c.after || 'none'}`
     const on = (c.moves ?? []).map((k) => k.split('->').map(label).join(' → '))
-    return on.length > 1 ? { mark: '~', text: `A rule ${on.length} moves share: ${said}`, sub: `On ${listWords(on)}` } : { mark: '~', text: `${label(m[1])} → ${label(m[2])}: ${said}` }
+    return on.length > 1 ? { mark: '~', text: `${on.length} moves that share a rule: ${said}`, sub: `On ${listWords(on)}` } : { mark: '~', text: `${label(m[1])} → ${label(m[2])}: ${said}` }
   }
   const section = sectionChangeWords(p, c.before ?? '', c.after ?? '')
   if (section) return { mark: '~', text: section }

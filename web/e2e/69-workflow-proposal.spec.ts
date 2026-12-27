@@ -147,7 +147,7 @@ test('one edit to a rule several moves share is one change in a proposal’s rev
   const key = await propose(coord.session, 'PA', 'config.change', { expected_version: before.config_version, config: wanted }, { ws: 'PA' }, 'A ticket that is dropped says why.')
 
   const named = (k: string) => wanted.workflow.states.find((s: any) => s.name === k)?.label || k
-  const share = `A rule ${rule.from.length} moves share: `
+  const share = `${rule.from.length} moves that share a rule: `
   const list = page.getByTestId('wf-changes')
   const rows = list.locator(':scope > li')
   const more = page.getByTestId('wf-changes-more')

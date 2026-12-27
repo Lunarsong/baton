@@ -95,7 +95,7 @@ describe.each(Object.keys(reviews) as (keyof typeof reviews)[])('%s', (which) =>
     const d = await draw(which, false)
     expect(d.heading).toBe('Changes · 7')
     expect(d.rows()).toHaveLength(6)
-    expect(d.rows()[1]).toBe('~Changed: A rule 3 moves share: human only none → trueOn Backlog → Won’t fix, Doing → Won’t fix and Ready → Won’t fix')
+    expect(d.rows()[1]).toBe('~Changed: 3 moves that share a rule: human only none → trueOn Backlog → Won’t fix, Doing → Won’t fix and Ready → Won’t fix')
     expect(d.rows()[2]).toBe('~Changed: Done → Ready: requires reason none → true')
     expect(d.rows()[5]).toBe('and 2 more changes')
     expect(d.more()).toBeNull()

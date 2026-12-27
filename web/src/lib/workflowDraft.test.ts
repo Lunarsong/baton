@@ -149,7 +149,7 @@ describe('editing the draft', () => {
     const change = { path: 'moves.backlog->wont-fix.guards.allowed_roles', before: '', after: '["lead"]' }
     expect(changeWords({ ...change, moves: ['backlog->wont-fix', 'in-progress->wont-fix'] }, l)).toEqual({
       mark: '~',
-      text: 'A rule 2 moves share: allowed roles none → ["lead"]',
+      text: '2 moves that share a rule: allowed roles none → ["lead"]',
       sub: 'On Backlog → Won’t fix and Doing → Won’t fix',
     })
     // A rule that changed on one move names the move.
@@ -243,7 +243,7 @@ describe('theirChanges, what another session saved (R196)', () => {
     const theirs = theirChanges([{ path: 'moves.backlog->done.guards.human_only', before: 'true', after: '', moves }])
     expect(theirs).toEqual([{ path: 'moves.backlog->done.guards.human_only', before: '', after: 'true', moves }])
     expect(meanwhileWords({ saves: [pat], version: 13, changes: theirs, label, clock }).what).toBe(
-      ' (version 13, 10:42): A rule 2 moves share: human only none → true, on Backlog → Done and Triage → Done.',
+      ' (version 13, 10:42): 2 moves that share a rule: human only none → true, on Backlog → Done and Triage → Done.',
     )
   })
 })
