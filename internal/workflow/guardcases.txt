@@ -114,6 +114,11 @@ fail none coord_edge_power ./internal/workflow TestCoordinatorPowerDefaults
 # Naming a coordinator, or turning a power on, lowers the floor.
 fail none coord_floor_name ./internal/workflow TestCoordinatorFloor
 fail none coord_floor_power ./internal/workflow TestCoordinatorFloor
+# A coordinator's moves that follow from the states alone are said (BAT-301).
+fail none diff_coord_moves ./internal/workflow TestDiffSaysCoordinatorMoves
+
+# A config adds no name that hides a character (BAT-300).
+fail none config_name_hidden ./internal/workflow TestHiddenNames
 
 # Approve by review (BAT-249): on, every approving state needs its send
 # back move; turning it on or widening it is a floor change.

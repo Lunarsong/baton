@@ -4241,14 +4241,14 @@ export interface components {
             /** @description The change is too long for the page: before, after and with are cut, and what differs goes on past them */
             cut?: boolean;
             /**
-             * @description The moves the change covers, by from and to, listed here and not counted as changes. On a removed state's change: the moves removed with it. On a change to a rule that several moves share: every move it is made on, path's own first, with the same before and after on each; absent when it is made on path's move alone
+             * @description The moves the change covers, by from and to, listed here and not counted as changes. On a removed state's change: the moves removed with it. On a change to a rule that several moves share: every move it is made on, path's own first, with the same before and after on each, and so for a coordinator_power that several moves gain or lose; absent when it is made on path's move alone
              * @example [
              *       "in-review->in-progress"
              *     ]
              */
             moves?: string[] | null;
             /**
-             * @description What changed: a state or a move by key, or a section of the config by name; an arc workflow's under arc_workflow. (arc_workflow.states.<name>, arc_workflow.moves.<from>-><to>); a state's approve_to, the state its Approve leads to, empty for no Approve, when a new order, a move or a rule changed that; arc_workflow itself, default or own, when the config starts or stops writing that workflow out
+             * @description What changed: a state or a move by key, or a section of the config by name; an arc workflow's under arc_workflow. (arc_workflow.states.<name>, arc_workflow.moves.<from>-><to>); a state's approve_to, the state its Approve leads to, empty for no Approve, when a new order, a move or a rule changed that; a move's coordinator_power, the coordinator power that lets a coordinator make that people-only move, empty while none does, when a new order, a category or an approval changed that, or the move is new; arc_workflow itself, default or own, when the config starts or stops writing that workflow out
              * @example states.in-review.label
              */
             path: string;
@@ -4748,7 +4748,7 @@ export interface components {
             workflow: components["schemas"]["Workflow"];
         };
         ConfigChangeBody: {
-            /** @description The whole config; every string in it is linted as text */
+            /** @description The whole config; every string in it is linted as text. A name it adds or edits, such as a state's key or label, a move's label or a type, holds no character a reader does not see, as a workspace's name (config_invalid, naming the field); one the config in force has in that place stays */
             config: components["schemas"]["Config"];
             /**
              * Format: int64
@@ -14765,7 +14765,7 @@ export interface components {
              */
             key: string;
             /**
-             * @description Free text, without control characters, formatting ones or blank letters, which a reader does not see, but for the joiners U+200C and U+200D
+             * @description Free text, without control characters, line breaks, formatting characters or blank letters, which a reader does not see, but for the joiners U+200C and U+200D and the variation selectors
              * @example Project A
              */
             name: string;

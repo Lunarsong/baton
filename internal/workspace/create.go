@@ -4,7 +4,6 @@ import (
 	"baton/internal/lint"
 	"fmt"
 	"strings"
-	"unicode"
 
 	"baton/internal/api"
 	"baton/internal/core"
@@ -98,7 +97,7 @@ func (Maker) KeyTaken(c *core.Cmd, key string) (bool, error) {
 
 // KeyRules adds to v the rules a new workspace's key and name break,
 // naming the body's fields: the key's pattern, that no workspace has it,
-// and a name that is not blank and hides no character (hiddenIn).
+// and a name that is not blank and hides no character (workflow.HiddenIn).
 func (Maker) KeyRules(v *core.Violations, keyField, nameField, key, name string, taken bool) {
 	switch {
 	case !keyPattern.MatchString(key):
@@ -111,7 +110,7 @@ func (Maker) KeyRules(v *core.Violations, keyField, nameField, key, name string,
 	if strings.TrimSpace(name) == "" {
 		v.Add(problem.Validation(nameField, "A workspace needs a name."))
 	}
-	if r, hidden := hiddenIn(name); hidden && !guardNameHidden.Off() {
+	if r, hidden := workflow.HiddenIn(name); hidden && !guardNameHidden.Off() {
 		p := problem.Validation(nameField, fmt.Sprintf("The name holds the character U+%04X, which a reader does not see and which could make it read as another name.", r))
 		p.Fix = "Write the name without it."
 		v.Add(p)
@@ -120,25 +119,6 @@ func (Maker) KeyRules(v *core.Violations, keyField, nameField, key, name string,
 
 var guardNameHidden = guard.Declare("workspace_name_hidden",
 	"a workspace's name may hold characters a reader does not see, so it may read as another workspace's")
-
-// hiddenIn returns the first character of a workspace's name that a reader
-// does not see and that could make the name read otherwise: a control
-// character, a formatting one (Unicode's category Cf: the soft hyphen,
-// zero-width spaces, bidi marks, overrides and isolates, tag characters),
-// or a blank letter. The joiners U+200C and U+200D stay allowed: emoji and
-// some scripts need them.
-func hiddenIn(name string) (rune, bool) {
-	for _, r := range name {
-		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) && r != 0x200c && r != 0x200d || strings.ContainsRune(blankLetters, r) {
-			return r, true
-		}
-	}
-	return 0, false
-}
-
-// blankLetters are drawn as nothing though Unicode counts them as letters
-// or symbols: the Hangul fillers, and braille's cell without dots.
-const blankLetters = "\u115f\u1160\u3164\uffa0\u2800"
 
 // checkProposed checks a proposal of workspace.create when it is filed. It
 // tells the agent no more of the instance than it needs to file one that

@@ -38,7 +38,7 @@ func (s script) text(tag string, n int) string {
 	return string(r[:n])
 }
 
-// called is text for a workspace's name, which holds no control character: a
+// called is text for a name, a workspace's or one of its config's, which holds no control character: a
 // quote stands in for each.
 func (s script) called(tag string, n int) string {
 	return strings.ReplaceAll(s.text(tag, n), "\x01", "\"")
@@ -144,7 +144,7 @@ func goldenSizes(t *testing.T, engine store.Engine, s script) {
 
 	cfg := workflow.Basic()
 	for i := 0; i < 20; i++ {
-		cfg.Labels = append(cfg.Labels, s.text(fmt.Sprintf("l%02d", i), 40))
+		cfg.Labels = append(cfg.Labels, s.called(fmt.Sprintf("l%02d", i), 40))
 	}
 	acks["config.change"] = a0.Call("config.change", apitest.P{"ws": key}, map[string]any{"expected_version": 1, "config": cfg}).WantStatus(t, http.StatusOK)
 	acks["member.remove"] = a0.Call("member.remove", apitest.P{"ws": key, "handle": agentHandle},

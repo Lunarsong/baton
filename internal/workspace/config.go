@@ -54,7 +54,8 @@ type compactConfig struct {
 
 // checkConfig is config.change's and config.validate's one check path
 // (slice 2d plan, ruling 10): what a state map and the occupied states
-// break, the config's validation, and the authority's problems. The state
+// break, the config's validation, the names it adds that hide a character,
+// and the authority's problems. The state
 // map's problems are never switched off, so a map is never applied
 // unchecked.
 func checkConfig(ctx context.Context, q store.Queryer, ws int64, old, cfg workflow.Config, m workflow.StateMap, tickets map[string]int, gv grantView) ([]problem.Violation, error) {
@@ -72,7 +73,7 @@ func checkConfig(ctx context.Context, q store.Queryer, ws int64, old, cfg workfl
 	if guardConfigValidate.Off() {
 		return vs, nil
 	}
-	vs = append(vs, workflow.Validate(cfg)...)
+	vs = append(append(vs, workflow.Validate(cfg)...), workflow.HiddenNames(old, cfg)...)
 	arcTaken, err := arcTypeTaken(ctx, q, ws, old, cfg)
 	if err != nil {
 		return nil, err

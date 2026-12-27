@@ -21,7 +21,7 @@ type WorkspaceCreateBody struct {
 	IdempotencyKey string `json:"idempotency_key,omitempty" lint:"identifier" maxLength:"128" pattern:"^[A-Za-z0-9._:-]{1,128}$" doc:"Makes a retry take effect once"`
 	Proposal       string `json:"proposal,omitempty" lint:"identifier" pattern:"^[A-Z][A-Z0-9]{1,9}-P[1-9][0-9]{0,17}$" doc:"Approves this proposal: the body must be the one proposed (422 proposal_mismatch), and admin the approver (403 access_required)" example:"PA-P7"`
 	Key            string `json:"key" lint:"identifier" minLength:"2" maxLength:"10" pattern:"^[A-Z][A-Z0-9]{1,9}$" doc:"2 to 10 capital letters or digits, starting with a letter; unique, and the prefix of its ticket keys" example:"PA"`
-	Name           string `json:"name" lint:"text" minLength:"1" maxLength:"80" doc:"Free text, without control characters, formatting ones or blank letters, which a reader does not see, but for the joiners U+200C and U+200D" example:"Project A"`
+	Name           string `json:"name" lint:"text" minLength:"1" maxLength:"80" doc:"Free text, without control characters, line breaks, formatting characters or blank letters, which a reader does not see, but for the joiners U+200C and U+200D and the variation selectors" example:"Project A"`
 	Admin          string `json:"admin" lint:"text" minLength:"1" maxLength:"40" pattern:"^[a-z0-9][a-z0-9._-]{0,39}$" doc:"The handle of a human who becomes its first admin, with role owner; in a proposal, the person who will approve it: one who runs this server and is a member of the proposal's workspace" example:"lead"`
 }
 
@@ -209,7 +209,7 @@ type ConfigChangeBody struct {
 	IdempotencyKey  string          `json:"idempotency_key,omitempty" lint:"identifier" maxLength:"128" pattern:"^[A-Za-z0-9._:-]{1,128}$" doc:"Makes a retry take effect once"`
 	Proposal        string          `json:"proposal,omitempty" lint:"identifier" pattern:"^[A-Z][A-Z0-9]{1,9}-P[1-9][0-9]{0,17}$" doc:"Approves this proposal: the body must be the one proposed (422 proposal_mismatch)" example:"PA-P7"`
 	ExpectedVersion *int64          `json:"expected_version,omitempty" minimum:"1" doc:"The config_version as last read; required (428 without it)"`
-	Config          workflow.Config `json:"config" lint:"text" doc:"The whole config; every string in it is linted as text"`
+	Config          workflow.Config `json:"config" lint:"text" doc:"The whole config; every string in it is linted as text. A name it adds or edits, such as a state's key or label, a move's label or a type, holds no character a reader does not see, as a workspace's name (config_invalid, naming the field); one the config in force has in that place stays"`
 	// StateMap remaps each ticket in a removed state, in the same command
 	// (slice 2d plan, section 2).
 	StateMap workflow.StateMap `json:"state_map,omitempty" lint:"text" maxProperties:"50" doc:"Each removed state to the kept state its tickets move to, in the same command"`

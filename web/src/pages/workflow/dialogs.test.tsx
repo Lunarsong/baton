@@ -74,11 +74,11 @@ describe('the workflow’s confirm (R398)', () => {
   })
 
   it('lists what the save lowers of the floor and offers Save anyway; with nothing lowered, Save', () => {
-    const show = (floor: { code: string; field: string; detail: string }[]) => {
+    const show = (floor: { code: string; field: string; detail: string }[], changes: { path: string; before: string; after: string }[] = []) => {
       const el = document.createElement('div')
       document.body.append(el)
       const root = createRoot(el)
-      act(() => root.render(<ConfirmDialog changes={[]} effects={[]} label={(k) => k} busy={false} onSave={() => {}} onClose={() => {}} floor={floor} />))
+      act(() => root.render(<ConfirmDialog changes={changes} effects={[]} label={(k) => k} busy={false} onSave={() => {}} onClose={() => {}} floor={floor} />))
       cleanup.push(() => act(() => root.unmount()))
       return el
     }
@@ -86,6 +86,12 @@ describe('the workflow’s confirm (R398)', () => {
     const el = show([{ code: 'floor_lowered', field: 'moves.awaiting-approval->approved', detail: words }])
     expect(el.querySelector('[data-testid="wf-confirm-floor"]')?.textContent).toBe(words)
     expect(el.querySelector('[data-testid="wf-confirm-save"]')?.textContent).toBe('Save anyway')
+    // A move an order of the columns gives a coordinator is named alike (BAT-301); one it takes away is not.
+    const move = { path: 'moves.doing->ready.coordinator_power', before: '', after: 'other_moves' }
+    const gained = show([], [move])
+    expect(gained.querySelector('[data-testid="wf-confirm-floor"]')?.textContent).toBe('A coordinator can now make doing → ready, by the power “Other people-only moves”.')
+    expect(gained.querySelector('[data-testid="wf-confirm-save"]')?.textContent).toBe('Save anyway')
+    expect(show([], [{ ...move, before: 'review_moves', after: '' }]).querySelector('[data-testid="wf-confirm-floor"]')).toBeNull()
     const none = show([])
     expect(none.querySelector('[data-testid="wf-confirm-floor"]')).toBeNull()
     expect(none.querySelector('[data-testid="wf-confirm-save"]')?.textContent).toBe('Save')
