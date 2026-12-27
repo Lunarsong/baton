@@ -281,9 +281,25 @@ func approveMoved(old, new Config, state string) (was, is string, ok bool) {
 	if !s.OpensApproval() || !t.OpensApproval() {
 		return "", "", false
 	}
-	b, _ := old.ForwardApproval(state)
-	a, _ := new.ForwardApproval(state)
-	return b.To, a.To, a.To != b.To
+	was, is = old.approveTo(s), new.approveTo(t)
+	return was, is, was != is
+}
+
+// approveTo is where Approve leads from a state, "" for nowhere: by
+// ForwardApproval, and out of a step the arcs approvers approve, as the
+// project's page has it (web/src/lib/arcActions.ts), by the first move on in
+// the config's order that asks no reason and does not close.
+func (c *Config) approveTo(s State) string {
+	if s.Approvers != ApproversArcs {
+		e, _ := c.ForwardApproval(s.Name)
+		return e.To
+	}
+	for _, e := range c.Workflow.Transitions {
+		if to, _ := c.StateByName(e.To); contains(e.From, s.Name) && c.stateIndex(e.To) > c.stateIndex(s.Name) && to.Category != CategoryClosed && !e.Guards.RequiresReason {
+			return e.To
+		}
+	}
+	return ""
 }
 
 // stateMembers is each setting of a state as a change to it says it, "" or

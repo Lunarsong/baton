@@ -185,7 +185,7 @@ type ProposalView struct {
 	// the config in force (BAT-298).
 	Changes []workflow.Change `json:"changes,omitempty" doc:"What a config change changes, against the config in force, each state and move by its key, as config.validate lists the same config's changes; at most 40 in the card, and none once it is approved"`
 	// Diff is the same changes value by value, a list's entries by position.
-	Diff []ConfigDiff `json:"diff,omitempty" doc:"A config change's changed values, each by its path in the config, a list's entries by position, against the config in force; at most 40 in the card. changes says the same by state and move"`
+	Diff []ConfigDiff `json:"diff,omitempty" doc:"A config change's changed values, each by its path in the config, a list's entries by position, against the config in force, none once it is approved; at most 40 in the card. changes says the same by state and move"`
 	// Lowers is each way a pending config change lowers the human-only
 	// floor in force, in the floor check's own words (R444); none when
 	// stale (R445).

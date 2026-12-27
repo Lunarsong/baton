@@ -11499,7 +11499,7 @@ export interface components {
             /** @description Who approved, denied or withdrew it, and when */
             decided?: components["schemas"]["Changed"];
             deny_reason?: string;
-            /** @description A config change's changed values, each by its path in the config, a list's entries by position, against the config in force; at most 40 in the card. changes says the same by state and move */
+            /** @description A config change's changed values, each by its path in the config, a list's entries by position, against the config in force, none once it is approved; at most 40 in the card. changes says the same by state and move */
             diff?: components["schemas"]["ConfigDiff"][] | null;
             /** Format: int64 */
             expires_at: number;

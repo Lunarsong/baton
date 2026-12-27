@@ -444,6 +444,30 @@ func TestDiffSaysWhereApproveLeads(t *testing.T) {
 			t.Errorf("%s: %s, want %s", name, got, x.want)
 		}
 	}
+	// On a project's page Approve is the first move on that asks no reason,
+	// whoever may make it: a person's move put after it does not take it.
+	arcs := func(first bool, g Guards) Config {
+		c, arc := Basic(), ArcWorkflowSeed()
+		add := []Transition{{From: []string{"plan-review"}, To: "checking", Guards: g}}
+		if arc.Transitions = append(arc.Transitions, add...); first {
+			arc.Transitions = append(add, ArcWorkflowSeed().Transitions...)
+		}
+		c.ArcWorkflow = &arc
+		return c
+	}
+	const moved, added = "arc_workflow.states.plan-review.approve_to building>checking; ", "arc_workflow.moves.plan-review->checking >plan-review->checking"
+	for name, x := range map[string]struct {
+		new  Config
+		want string
+	}{
+		"a person's move put last":    {arcs(false, Guards{HumanOnly: true}), added},
+		"a move put first":            {arcs(true, Guards{}), moved + added},
+		"a move with a reason, first": {arcs(true, Guards{RequiresReason: true}), added},
+	} {
+		if got := member(Diff(Basic(), x.new)); got != x.want {
+			t.Errorf("out of plan review, %s: %s, want %s", name, got, x.want)
+		}
+	}
 	// A state that waits for no approval has no Approve to say.
 	quiet := func(c Config) Config {
 		c.Workflow.States = slices.Clone(c.Workflow.States)

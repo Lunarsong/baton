@@ -20481,7 +20481,7 @@
             "type": "string"
           },
           "diff": {
-            "description": "A config change's changed values, each by its path in the config, a list's entries by position, against the config in force; at most 40 in the card. changes says the same by state and move",
+            "description": "A config change's changed values, each by its path in the config, a list's entries by position, against the config in force, none once it is approved; at most 40 in the card. changes says the same by state and move",
             "items": {
               "$ref": "#/components/schemas/ConfigDiff"
             },
