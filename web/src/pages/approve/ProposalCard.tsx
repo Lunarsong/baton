@@ -230,7 +230,7 @@ export function ProposalCard({ p, draft, onDraft, now, locked, focused, result, 
           {p.reason}
         </p>
 
-        {p.operation === 'config.change' && <ConfigProposal p={p} state={state} batch={mode === 'batch'} Title={PartTitle} />}
+        {p.operation === 'config.change' && <ConfigProposal p={p} state={state} batch={mode === 'batch'} locked={locked} Title={PartTitle} />}
 
         {scopes && (
           <>

@@ -16,17 +16,17 @@ import { useProposalCheck, type ProposedConfig } from '../workflow/proposalCheck
 import d from '../decide/Decide.module.css'
 import s from './Approve.module.css'
 
-export function ConfigProposal({ p, state, batch, Title }: { p: ProposalView; state: ProposalView['state']; batch: boolean; Title: 'h2' | 'h3' }) {
+export function ConfigProposal({ p, state, batch, locked, Title }: { p: ProposalView; state: ProposalView['state']; batch: boolean; locked?: boolean; Title: 'h2' | 'h3' }) {
   const ws = p.params?.ws
   const body = p.body as ProposedConfig | undefined
   const phone = usePhone()
   const now = useConfig(ws).data
-  // The config the rows were compared with: an approval's own save does not take its place.
-  const [base, setBase] = useState<{ of: unknown; cfg: NonNullable<typeof now> }>()
-  if (now && base?.of !== p.changes) setBase({ of: p.changes, cfg: now })
+  const approved = state === 'approved'
+  // The config the rows are compared with, as last read: an approval's own save does not take its place.
+  const [base, setBase] = useState(now)
+  if (now && now !== base && !locked && !approved) setBase(now)
   const check = useProposalCheck(state === 'pending' ? ws : undefined, p.key, body, p.changes)
   const changes = p.changes ?? []
-  const approved = state === 'approved'
 
   // Approved and read again: the server lists no changes then, so it says what it became (round 1, R1-29).
   if (changes.length === 0 && approved)
@@ -46,10 +46,12 @@ export function ConfigProposal({ p, state, batch, Title }: { p: ProposalView; st
     )
 
   const made = body?.expected_version
-  const version = base?.cfg.config_version
-  const moved = !approved && (made !== undefined && version !== undefined ? made !== version : !!p.stale)
-  const stored = base?.cfg.config ?? body?.config
-  const label = stored ? reviewLabel(body?.config ?? stored, stored, base?.cfg.arc_workflow_effective) : (key: string) => key
+  // A config read before the save that made the proposal stale does not say which version is in force.
+  const version = base?.config_version !== made ? base?.config_version : undefined
+  // A pending one's rows are as the server read them, which says whether the config had changed by then.
+  const moved = state === 'pending' ? !!p.stale : !approved && made !== undefined && version !== undefined
+  const stored = base?.config ?? body?.config
+  const label = stored ? reviewLabel(body?.config ?? stored, stored, base?.arc_workflow_effective) : (key: string) => key
   return (
     <>
       <Title className={s.partTitle}>{approved ? 'Changed' : 'Changes'}</Title>

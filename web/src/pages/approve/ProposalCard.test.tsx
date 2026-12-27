@@ -3,7 +3,8 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { clearCache } from '../../api/useApi'
+import { keys } from '../../api/queries'
+import { clearCache, invalidate } from '../../api/useApi'
 import type { ProposalView } from '../../api/types'
 import { newProposalDraft, ProposalCard } from './ProposalCard'
 
@@ -177,6 +178,20 @@ describe('a config change’s list, as its review has it (BAT-298)', () => {
     const rows = list(host)
     expect(rows.slice(-2)).toEqual(['~Changed: Doing → Done: drops “Human only”', '3 more changes'])
     expect(rows).toHaveLength(6)
+  })
+
+  it('names the version in force once the config is read again, though an older one was read first', async () => {
+    const against = (host: HTMLElement) => host.querySelector('[data-testid="proposal-against"]')?.textContent
+    const cfg = (config_version: number) => ({ data: { config: proposed, config_version } }) as unknown as { data: { items: typeof items } }
+    get.mockResolvedValueOnce(cfg(3))
+    const host = mount({ ...config, stale: true })
+    await act(async () => {})
+    expect(against(host)).toContain('Compared with the config in force now.')
+    get.mockResolvedValueOnce(cfg(5))
+    await act(async () => invalidate(keys.config('PA')))
+    // Rows read before that save are not said to be against it.
+    expect(against(mount(config))).toBeUndefined()
+    expect(against(host)).toBe('Compared with version 5, in force now. It was made against version 3, so what was saved since shows here as undone.')
   })
 
   it('says what a config changed since is compared with, and that a list with nothing in it changes nothing', () => {
