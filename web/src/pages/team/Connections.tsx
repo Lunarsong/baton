@@ -780,7 +780,7 @@ export function AddConnectionDialog({
               onChange={(e) => setOtherHandle(e.target.value)}
               autoCapitalize="none"
               spellCheck={false}
-              hint={operator ? `It joins ${ws || 'the workspace'} as an agent; a handle no account has yet makes a new agent.` : `An agent an operator created; it joins ${ws || 'the workspace'} as an agent.`}
+              hint={operator ? `It joins ${ws || 'the workspace'} as an agent; a handle no account has yet makes a new agent.` : `An agent that has an account already; it joins ${ws || 'the workspace'} as an agent. Only an operator can make a new one.`}
               error={checked ? handleError || undefined : undefined}
             />
             <RolePicker ws={ws} label="Role" name="agent_role" value={role} onChange={setRole} placeholder="e.g. implementer" hint={startRole ? `The role its sessions act in there. It starts on ${ws}’s default for new agents, ${startRole}: choose another, or type a new one.` : 'The role its sessions act in there: choose one in use, or type a new one.'} error={checked ? roleError || undefined : undefined} />
