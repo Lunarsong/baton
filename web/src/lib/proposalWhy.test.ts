@@ -22,6 +22,7 @@ const ALSO = ', or an agent allowed to approve'
 // For each kind: a proposal, its heading and its line.
 const kinds: [WhyOf, string, string][] = [
   [of('agent.create', 'Create the agent builder-4', { handle: 'builder-4' }, {}), 'Create the agent builder-4', 'planner-1, an agent, asks for this. A new agent waits for a person who runs this server. Approving creates builder-4, which can do nothing until it is added to a workspace and given a connection.'],
+  [of('workspace.create', 'Create the workspace PORT, The port', { key: 'PORT', name: 'The port', admin: 'lead' }, {}), 'Create the workspace PORT, The port', 'planner-1, an agent, asks for this. Only you can approve it, because planner-1 named you as the workspace’s admin. Approving makes PORT at once.'],
   [of('member.add', 'Add builder-4 to SHOP with agent access as implementer', { handle: 'builder-4', access: 'agent', roles: ['implementer'] }), 'Add builder-4 to SHOP', `planner-1, an agent, asks for this. An agent’s change to a workspace’s members waits for an admin of it${ALSO}. Approving adds builder-4 to SHOP at once.`],
   [of('member.update', 'Give builder-1 in SHOP roles reviewer; now roles implementer', { roles: ['reviewer'] }, { ws: 'SHOP', handle: 'builder-1' }), 'Change builder-1’s roles in SHOP', `planner-1, an agent, asks for this. An agent’s change to a workspace’s members waits for an admin of it${ALSO}. Approving changes builder-1’s roles at once.`],
   [of('member.remove', 'Remove builder-1 from SHOP', {}, { ws: 'SHOP', handle: 'builder-1' }), 'Remove builder-1 from SHOP', `planner-1, an agent, asks for this. An agent’s change to a workspace’s members waits for an admin of it${ALSO}. Approving takes builder-1 out of SHOP at once.`],
@@ -66,8 +67,8 @@ describe('every proposable operation', () => {
       const [p] = kinds.find(([k]) => k.operation === o.operationId)!
       const agents = o['x-baton']!.access !== 'operator'
       expect(approvalWhy(p)!.rule.includes('an agent allowed to approve'), o.operationId).toBe(agents)
-      // An admin operation says an admin, one for any writer does not.
-      expect(/\badmin\b/.test(approvalWhy(p)!.rule), o.operationId).toBe(o['x-baton']!.access === 'admin' || o.operationId === 'template.edit')
+      // An admin operation says an admin, one for any writer does not; a new workspace's names its own admin-to-be.
+      expect(/\badmin\b/.test(approvalWhy(p)!.rule), o.operationId).toBe(o['x-baton']!.access === 'admin' || o.operationId === 'template.edit' || o.operationId === 'workspace.create')
     }
   })
 })

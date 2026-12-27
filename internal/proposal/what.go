@@ -32,6 +32,7 @@ var (
 // line, staleness and diff.
 type decoded struct {
 	agentAdd  *api.AgentCreateBody
+	wsAdd     *api.WorkspaceCreateBody
 	memberAdd *api.MemberAddBody
 	memberUpd *api.MemberUpdateBody
 	memberRm  *api.MemberRemoveBody
@@ -55,6 +56,9 @@ func decodeStored(op, body string) (*decoded, error) {
 	case "agent.create":
 		d.agentAdd = &api.AgentCreateBody{}
 		dst = d.agentAdd
+	case workspaceCreate:
+		d.wsAdd = &api.WorkspaceCreateBody{}
+		dst = d.wsAdd
 	case "member.add":
 		d.memberAdd = &api.MemberAddBody{}
 		dst = d.memberAdd
@@ -123,6 +127,8 @@ func whatLine(ctx context.Context, q store.Queryer, r *row) (string, error) {
 	switch {
 	case d.agentAdd != nil:
 		return fmt.Sprintf("Create the agent %s", d.agentAdd.Handle), nil
+	case d.wsAdd != nil:
+		return fmt.Sprintf("Create the workspace %s, %s", d.wsAdd.Key, d.wsAdd.Name), nil
 	case d.memberAdd != nil:
 		return fmt.Sprintf("Add %s to %s with %s access%s", d.memberAdd.Handle, r.WSKey, d.memberAdd.Access, roles(d.memberAdd.Roles)), nil
 	case d.memberUpd != nil:

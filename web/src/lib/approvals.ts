@@ -14,6 +14,7 @@
 // narrows what was asked. A proposal is approved by sending its operation with the body
 // exactly as stored; adding a connection or changing its permissions also
 // confirms each power it adds (R95(a)).
+import { workspaceOthers, workspaceStop } from './newWorkspace'
 import type { Config, ConfigDiff, EnrolmentApproveBody, EnrolmentRequestRow, EnrolmentRequestView, EnrolmentWorkspace, GrantCreateBody, GrantUse, GrantView, MemberView, ProposalRow, ProposalView } from '../api/types'
 import { isChange, lineChanges, type DiffChange } from './diff'
 import { dayClock, fieldLabel } from './format'
@@ -495,6 +496,7 @@ export function requestLine(r: Pick<EnrolmentRequestRow, 'agent' | 'new_agent' |
 /** A proposable operation's route (follow-up plan, section 4): approval is the operation itself. */
 export const PROPOSAL_ROUTES: Record<string, { method: 'POST' | 'PUT' | 'PATCH'; path: string; words: string }> = {
   'agent.create': { method: 'POST', path: '/v1/agents', words: 'Create an agent' },
+  'workspace.create': { method: 'POST', path: '/v1/workspaces', words: 'Create a workspace' },
   'member.add': { method: 'POST', path: '/v1/workspaces/{ws}/members', words: 'Add a member' },
   'member.update': { method: 'PATCH', path: '/v1/workspaces/{ws}/members/{handle}', words: 'Change a member' },
   'member.remove': { method: 'POST', path: '/v1/workspaces/{ws}/members/{handle}/remove', words: 'Remove a member' },
@@ -690,6 +692,7 @@ export function bodyFields(body: unknown, depth = 0, prefix = ''): BodyField[] {
  */
 export const OPERATION_LABELS: Record<string, string> = {
   'agent.create': 'New agent',
+  'workspace.create': 'New workspace',
   'member.add': 'New member',
   'member.update': 'Member roles',
   'member.remove': 'Member removal',
@@ -1084,11 +1087,13 @@ export function lost(d: { added: readonly string[]; removed: readonly string[] }
  * may_approve, which the server computes for its caller by the rule the
  * approval runs (canApprove, arcsAdmin and the rest); absent means false.
  * The page judges nothing from scopes, roles or words. Anyone who may read
- * it may deny it.
+ * it may deny it. A proposed workspace says whose it is to approve, or that
+ * no one can.
  */
-export function proposalApproveProblem(p: Pick<ProposalView, 'may_approve'>): string {
+export function proposalApproveProblem(p: Pick<ProposalView, 'may_approve'> & Partial<Pick<ProposalView, 'key' | 'operation' | 'body' | 'proposed' | 'approver_gone'>>): string {
   if (proposalApprover.off() || p.may_approve === true) return ''
-  return 'You can’t approve it; you can deny it.'
+  if (p.approver_gone) return workspaceStop(p)
+  return workspaceOthers(p) || 'You can’t approve it; you can deny it.'
 }
 
 /** What became of one item of a batch: the server took it, or refused it, or its reply was lost (unknown), or it was never sent (none). */

@@ -207,6 +207,11 @@ func (hook) Consume(c *core.Cmd, spec *registry.Spec, key string, bodyHash []byt
 		return nil, problem.RequestClosed(fmt.Sprintf("%s's proposer is disabled, no longer a member of %s, or holds no live connection that may propose it, so it can no longer be approved; deny it.",
 			key, wsKey), "proposer_gone")
 	}
+	if p, err := notNamedAdmin(c, r); err != nil {
+		return nil, err
+	} else if p != nil {
+		return nil, c.Refuse(p)
+	}
 	// The path names the target (an item, a connection), so an approval
 	// sent to another one is refused naming each parameter that differs.
 	if names := differing(r.Params, c.ApprovalParams()); len(names) > 0 && !guardProposalMismatch.Off() {

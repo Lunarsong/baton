@@ -18,7 +18,7 @@ import (
 // admin operations, item.update (BAT-65), and focus.change (arcs plan,
 // section 2; R218). A body
 // giving admin access or the operator flag is 422 not_proposable.
-const ProposableOperations = "agent.create,member.add,member.update,member.remove,connection.add,connection.update,connection.revoke,config.change,template.edit,lint_allow.add,item.update,ticket.transition,focus.change,arcs.move"
+const ProposableOperations = "agent.create,workspace.create,member.add,member.update,member.remove,connection.add,connection.update,connection.revoke,config.change,template.edit,lint_allow.add,item.update,ticket.transition,focus.change,arcs.move"
 
 // proposal.create
 
@@ -70,7 +70,7 @@ func ProposalScope(op string) registry.Scope {
 // ProposalCreateBody is the operation as the approver will send it.
 type ProposalCreateBody struct {
 	IdempotencyKey string `json:"idempotency_key" lint:"identifier" maxLength:"128" pattern:"^[A-Za-z0-9._:-]{1,128}$" doc:"Required: a stable key naming the intent" example:"PA:propose:workflow-review-state"`
-	Operation      string `json:"operation" lint:"identifier" enum:"agent.create,member.add,member.update,member.remove,connection.add,connection.update,connection.revoke,config.change,template.edit,lint_allow.add,item.update,ticket.transition,focus.change,arcs.move" doc:"The operation proposed" example:"config.change"`
+	Operation      string `json:"operation" lint:"identifier" enum:"agent.create,workspace.create,member.add,member.update,member.remove,connection.add,connection.update,connection.revoke,config.change,template.edit,lint_allow.add,item.update,ticket.transition,focus.change,arcs.move" doc:"The operation proposed" example:"config.change"`
 	// Params are the operation's path parameters (ws, handle, id); its ws
 	// is this proposal's workspace.
 	Params map[string]string `json:"params,omitempty" lint:"text" maxProperties:"4" doc:"The operation's path parameters by name: ws, handle, id or key" example:"{\"ws\":\"PA\"}"`
@@ -134,6 +134,9 @@ type ProposalRow struct {
 	// proposer is disabled, no longer a member of its workspace, or holds
 	// no live connection that may propose it (finding r-09; R256).
 	ProposerGone bool `json:"proposer_gone,omitempty" doc:"Its proposer is disabled, no longer a member here, or has no live connection that may propose it (with propose; for focus.change, an arcs level; for doc.save, write), so it cannot be approved; deny it"`
+	// ApproverGone says no one can approve a pending proposal of a new
+	// workspace: the person it names as admin may no longer (BAT-4).
+	ApproverGone bool `json:"approver_gone,omitempty" doc:"For workspace.create: the person it names as admin, who alone approves it, no longer runs this server, is disabled or has left the proposal's workspace, so no one can approve it; deny or withdraw it, and propose it again naming another"`
 	// MayApprove says the caller may approve a pending proposal, by the
 	// rule its approval runs (R281).
 	MayApprove bool `json:"may_approve,omitempty" doc:"You may approve it: it is pending and you pass its approval's access rules, an arcs level's change among them; absent otherwise"`
@@ -186,11 +189,17 @@ type ProposalView struct {
 	// Arcs are an arcs.move proposal's moves, each with its arc's title
 	// and states, for the approver's list.
 	Arcs []ProposalArc `json:"arcs,omitempty" doc:"For arcs.move: each move in order, with its arc's title, the state it leaves and the state it enters by their labels"`
+	// WorkspaceFacts is what a new workspace's approver needs to know of
+	// the workspaces that exist: an operator's alone, since it tells which
+	// keys are used.
+	WorkspaceFacts *WorkspaceFacts `json:"workspace_facts,omitempty" doc:"For a pending workspace.create: whether its key is used, and a workspace it could be taken for; shown to an operator in a web session alone"`
 	// Stale says the object has moved since the proposal: approving it
 	// applies nothing (its expected_version is stale).
 	Stale bool `json:"stale,omitempty" doc:"The object has moved since; approving it applies nothing"`
 	// ProposerGone: see ProposalRow.
 	ProposerGone bool `json:"proposer_gone,omitempty" doc:"Its proposer is disabled, no longer a member here, or has no live connection that may propose it (with propose; for focus.change, an arcs level; for doc.save, write), so it cannot be approved; deny it"`
+	// ApproverGone: see ProposalRow.
+	ApproverGone bool `json:"approver_gone,omitempty" doc:"For workspace.create: the person it names as admin, who alone approves it, no longer runs this server, is disabled or has left the proposal's workspace, so no one can approve it; deny or withdraw it, and propose it again naming another"`
 	// MayApprove: see ProposalRow.
 	MayApprove bool     `json:"may_approve,omitempty" doc:"You may approve it: it is pending and you pass its approval's access rules, an arcs level's change among them; absent otherwise"`
 	Proposed   Changed  `json:"proposed" doc:"When, at which event, and by whom: the proposer's identity as at write time"`
@@ -204,6 +213,23 @@ type ProposalView struct {
 	Omitted     *ProposalOmitted `json:"omitted,omitempty" doc:"What the card left out, counted"`
 	Version     int64            `json:"version"`
 	Truncated   bool             `json:"truncated,omitempty" doc:"Cut to fit 8 KB; full=true returns it whole"`
+}
+
+// WorkspaceFacts compares a proposed workspace with every workspace the
+// server has, archived ones included.
+type WorkspaceFacts struct {
+	KeyInUse  bool           `json:"key_in_use" doc:"A workspace has this key, so approving fails: deny it, naming another key"`
+	LooksLike *WorkspaceLike `json:"looks_like,omitempty" doc:"A workspace it could be taken for; absent when there is none, or when its key is used"`
+}
+
+// WorkspaceLike is a workspace a proposed one could be taken for: by its
+// key (O for 0, I for 1, S for 5, B for 8 or Z for 2; or in keys of four
+// characters or more, one character changed, added or left out), or by its
+// name.
+type WorkspaceLike struct {
+	Key      string `json:"key" example:"P8"`
+	Name     string `json:"name" example:"Project 8"`
+	SameName bool   `json:"same_name,omitempty" doc:"It has the same name, letter case and spacing aside"`
 }
 
 // ProposalOmitted counts what a proposal's card left out (follow-up plan,
@@ -308,6 +334,14 @@ type ProposalCollectOut struct {
 func (in *AgentCreateIn) ProposalKey() string { return in.Body.Proposal }
 
 func (in *AgentCreateIn) ProposalBody() any {
+	b := in.Body
+	b.Proposal, b.IdempotencyKey = "", ""
+	return b
+}
+
+func (in *WorkspaceCreateIn) ProposalKey() string { return in.Body.Proposal }
+
+func (in *WorkspaceCreateIn) ProposalBody() any {
 	b := in.Body
 	b.Proposal, b.IdempotencyKey = "", ""
 	return b

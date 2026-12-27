@@ -358,10 +358,15 @@ func (e *Engine) floorRefusal(ctx context.Context, spec *registry.Spec, shape *r
 	// An agent proposes a proposable workspace operation (BAT-155): for
 	// whatever workspace key it named, so that the refusal still tells no
 	// more of which keys exist (appendix B). An instance operation names
-	// no workspace to propose it in.
+	// no workspace to propose it in; for a new workspace the fix says so in
+	// words (BAT-4).
 	if pi, ok := in.(ProposalInput); ok && spec.Proposable && pi.ProposalKey() == "" && shape != nil && offersProposal(in) {
 		params := shape.PathParams(in)
-		if ws := params["ws"]; ws != "" {
+		if spec.Name == "workspace.create" {
+			if fix := proposeWorkspace(a); fix != "" {
+				p.Fix = fix
+			}
+		} else if ws := params["ws"]; ws != "" {
 			if h, err := ProposalHash(pi); err == nil {
 				way := ProposeWay(a, ws, spec.Name, params, pi.ProposalBody(), fmt.Sprintf("%s:propose:%s:%x", ws, spec.Name, h[:4]), "")
 				if way.Fix != "" {

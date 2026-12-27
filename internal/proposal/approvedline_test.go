@@ -112,7 +112,7 @@ func TestApprovedLineSaysWhatWasDone(t *testing.T) {
 
 // TestApprovedLineNamesItsObject: the lines of an approved connection's
 // scopes, its agent named as before the approval; an approved template
-// edit, active or not; and an approved change to a document.
+// edit, active or not; an approved change to a document; and a workspace.
 func TestApprovedLineNamesItsObject(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := newDocWorld(t, engine)
@@ -131,12 +131,14 @@ func TestApprovedLineNamesItsObject(t *testing.T) {
 		}
 		draft, active := edit("chore", false), edit("errand", true)
 		doc := approved("doc.save", w.docProposal(w.plan))
-		lead := &core.Actor{ID: w.ActorID("lead"), Handle: "lead", Kind: core.KindHuman, Cred: core.CredWebSession}
+		space := approved("workspace.create", w.proposed(w.coord, apitest.PA, "workspace.create", nil, newSpace("NEW", "New port", "lead")))
+		lead := &core.Actor{ID: w.ActorID("lead"), Handle: "lead", Kind: core.KindHuman, Cred: core.CredWebSession, Operator: true}
 		for _, x := range []struct{ key, want string }{
 			{scopes, "Set connection box-t (till-1)'s scopes to read, write"},
 			{draft, "Write a version of template chore in PA"},
 			{active, "Write a version of template errand in PA, and make it the active one"},
 			{doc, `Change to the document "Guest checkout" (` + w.doc + ")"},
+			{space, "Create the workspace NEW, New port"},
 		} {
 			got, err := proposal.ApprovedLine(context.Background(), w.Store().R, lead, w.WS(apitest.PA), apitest.PA, x.key)
 			if err != nil {
