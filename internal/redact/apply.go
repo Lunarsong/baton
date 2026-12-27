@@ -147,6 +147,9 @@ type work struct {
 	// versions are the document versions whose rows it rewrote, whose
 	// documents' names are rebuilt (R335).
 	versions []string
+	// decisions are the decisions whose text or answer's text it rewrote,
+	// whose search copies are made anew.
+	decisions []string
 	// rows are the rows the targets rewrite, each written once after
 	// every target is found (FC-G3), in the order first named; located
 	// names each target place found, so a place named twice is redacted
@@ -306,16 +309,8 @@ func (rows) Redact(c *core.Cmd, col textstore.Column, t textstore.Target, marker
 	if s.ticketKey != "" {
 		w.tickets[s.ticketKey] = true
 	}
-	// The case-folded search copies.
-	folded := []string{}
-	if t.Object == "decision" || t.Object == "decision_answer" {
-		folded = derived["decision"]
-	}
-	for _, d := range folded {
-		if _, err := c.Q.ExecContext(c.Ctx, `UPDATE decision SET `+d+` = REPLACE(`+d+`, ?, ?) WHERE workspace_id = ? AND id = ?`,
-			strings.ToLower(s.text), strings.ToLower(marker), c.WS, s.decisionID); err != nil {
-			return textstore.Change{}, err
-		}
+	if (t.Object == "decision" || t.Object == "decision_answer") && !slices.Contains(w.decisions, s.decisionID) {
+		w.decisions = append(w.decisions, s.decisionID)
 	}
 	objects := append([]string(nil), s.objects...)
 	// An answer's copies: its decision entries, byte for byte (I13).
@@ -328,6 +323,14 @@ func (rows) Redact(c *core.Cmd, col textstore.Column, t textstore.Target, marker
 			if err := redactCopy(c, s, pl.ID, marker); err != nil {
 				return textstore.Change{}, err
 			}
+			// The copy's ticket changed with it, so its observers make what
+			// they derived from the entry anew.
+			var number int64
+			if err := c.Q.QueryRowContext(c.Ctx, `SELECT t.number FROM entry e JOIN ticket t ON t.workspace_id = e.workspace_id AND t.id = e.ticket_id
+				WHERE e.workspace_id = ? AND e.id = ?`, c.WS, pl.ID).Scan(&number); err != nil {
+				return textstore.Change{}, err
+			}
+			w.tickets[fmt.Sprintf("%s-%d", c.WSKey, number)] = true
 			w.counts.Copies++
 			objects = append(objects, pl.ID)
 		}
@@ -769,6 +772,17 @@ func applyHandler() core.Write[api.RedactionApplyIn, applyState, api.RedactionAp
 			}
 			if err := writeRows(c, w); err != nil {
 				return nil, err
+			}
+			// A decision's search copy is made anew from its texts as
+			// redacted: words replaced in the copy would leave the rest of a
+			// text that held one redacted before it.
+			if len(w.decisions) > 0 {
+				if searchRebuild == nil {
+					return nil, fmt.Errorf("redaction: nothing makes the search copies of decisions %v anew (app's find hooks set it)", w.decisions)
+				}
+				if err := searchRebuild(c, w.decisions); err != nil {
+					return nil, err
+				}
 			}
 			// The ticked events, which hold a target's earlier values or its
 			// words elsewhere (R160): each payload the marker, and the stored
