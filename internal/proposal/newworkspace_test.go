@@ -50,6 +50,29 @@ func (w *wsWorld) disable(handle string) {
 		WantStatus(w.t, http.StatusOK)
 }
 
+// leave takes a person out of PA.
+func (w *wsWorld) leave(handle string) {
+	w.t.Helper()
+	at := apitest.P{"ws": apitest.PA, "handle": handle}
+	var m api.MemberGetOut
+	w.lead.Call("member.get", at, nil).WantStatus(w.t, http.StatusOK).JSON(w.t, &m)
+	w.lead.Call("member.remove", at, body{"expected_version": m.Member.Version}).WantSuccess(w.t)
+}
+
+// listedGone says whether who's list says that no one can approve key.
+func (w *wsWorld) listedGone(who *apitest.Client, key string) bool {
+	w.t.Helper()
+	var out api.ProposalListOut
+	who.Call("proposal.list", nil, nil).WantStatus(w.t, http.StatusOK).JSON(w.t, &out)
+	for _, p := range out.Proposals {
+		if p.Key == key {
+			return p.ApproverGone
+		}
+	}
+	w.t.Fatalf("%s's list has no %s", who.Handle, key)
+	return false
+}
+
 func newSpace(key, name, admin string) body { return body{"key": key, "name": name, "admin": admin} }
 
 // owed says who's Approve list holds key.
@@ -135,25 +158,14 @@ func TestWorkspaceProposalAdminGone(t *testing.T) {
 		w := newWSWorld(t, engine)
 		key := w.proposed(w.coord, apitest.PA, "workspace.create", nil, newSpace("NEW", "New port", "ops"))
 		readers := map[*apitest.Client]bool{w.lead: true, w.coord: true}
-		listed := func(who *apitest.Client) bool {
-			var out api.ProposalListOut
-			who.Call("proposal.list", nil, nil).WantStatus(t, http.StatusOK).JSON(t, &out)
-			for _, p := range out.Proposals {
-				if p.Key == key {
-					return p.ApproverGone
-				}
-			}
-			t.Fatalf("%s's list has no %s", who.Handle, key)
-			return false
-		}
 		for who := range readers {
-			if w.get(who, key).ApproverGone || listed(who) {
+			if w.get(who, key).ApproverGone || w.listedGone(who, key) {
 				t.Errorf("%s reads that ops is gone, who is not", who.Handle)
 			}
 		}
 		w.operator("ops", false)
 		for who := range readers {
-			if !w.get(who, key).ApproverGone || !listed(who) {
+			if !w.get(who, key).ApproverGone || !w.listedGone(who, key) {
 				t.Errorf("%s does not read that no one can approve it", who.Handle)
 			}
 		}
@@ -172,10 +184,48 @@ func TestWorkspaceProposalAdminGone(t *testing.T) {
 		key = w.proposed(w.coord, apitest.PA, "workspace.create", nil, newSpace("NEW", "New port", "off"))
 		w.disable("off")
 		for who := range readers {
-			if !w.get(who, key).ApproverGone || !listed(who) {
+			if !w.get(who, key).ApproverGone || !w.listedGone(who, key) {
 				t.Errorf("%s does not read that off, disabled, can't approve it", who.Handle)
 			}
 		}
+	})
+}
+
+// TestWorkspaceProposalAdminLeft (BAT-4): the person a proposal names must
+// be a member of its workspace when it is approved, as when it was filed.
+// Once they have left it, its proposer, another operator and they themselves
+// read that no one can approve it; both operators, trying, are told so in
+// the same words, and nothing is made. Back in the workspace, they approve it.
+func TestWorkspaceProposalAdminLeft(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWSWorld(t, engine)
+		key := w.proposed(w.coord, apitest.PA, "workspace.create", nil, newSpace("NEW", "New port", "ops"))
+		w.leave("ops")
+		for _, who := range []*apitest.Client{w.coord, w.lead, w.ops} {
+			if v := w.get(who, key); !v.ApproverGone || v.MayApprove || !w.listedGone(who, key) {
+				t.Errorf("%s reads approver_gone %v, may_approve %v, and in the list %v", who.Handle, v.ApproverGone, v.MayApprove, w.listedGone(who, key))
+			}
+		}
+		send := w.approval(key)
+		for _, who := range []*apitest.Client{w.lead, w.ops} {
+			r := who.Call("workspace.create", nil, send)
+			if r.Status != http.StatusForbidden {
+				t.Errorf("%s's approval: %d, want 403", who.Handle, r.Status)
+				continue
+			}
+			if p := r.WantProblem(t, http.StatusForbidden, problem.CodeAccessRequired); len(p.WhoCan.Actors) != 0 ||
+				!strings.Contains(p.Detail, "has left PA, so no one can approve it") || !strings.Contains(p.Fix, "proposes the workspace again") {
+				t.Errorf("%s is told %q, %q, who_can %v", who.Handle, p.Detail, p.Fix, p.WhoCan.Actors)
+			}
+		}
+		if n := w.count("SELECT COUNT(*) FROM workspace WHERE key = 'NEW'"); n != 0 {
+			t.Fatalf("the workspace was made")
+		}
+		w.lead.Call("member.add", apitest.P{"ws": apitest.PA}, body{"handle": "ops", "access": "member"}).WantSuccess(t)
+		if v := w.get(w.ops, key); v.ApproverGone || !v.MayApprove {
+			t.Errorf("back in PA, ops reads approver_gone %v, may_approve %v", v.ApproverGone, v.MayApprove)
+		}
+		w.ops.Call("workspace.create", nil, send).WantStatus(t, http.StatusCreated)
 	})
 }
 

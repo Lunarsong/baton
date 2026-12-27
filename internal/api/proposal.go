@@ -135,8 +135,8 @@ type ProposalRow struct {
 	// no live connection that may propose it (finding r-09; R256).
 	ProposerGone bool `json:"proposer_gone,omitempty" doc:"Its proposer is disabled, no longer a member here, or has no live connection that may propose it (with propose; for focus.change, an arcs level; for doc.save, write), so it cannot be approved; deny it"`
 	// ApproverGone says no one can approve a pending proposal of a new
-	// workspace: the operator it names as admin no longer is one (BAT-4).
-	ApproverGone bool `json:"approver_gone,omitempty" doc:"For workspace.create: the person it names as admin, who alone approves it, no longer runs this server or is disabled, so no one can approve it; deny or withdraw it, and propose it again naming another"`
+	// workspace: the person it names as admin may no longer (BAT-4).
+	ApproverGone bool `json:"approver_gone,omitempty" doc:"For workspace.create: the person it names as admin, who alone approves it, no longer runs this server, is disabled or has left the proposal's workspace, so no one can approve it; deny or withdraw it, and propose it again naming another"`
 	// MayApprove says the caller may approve a pending proposal, by the
 	// rule its approval runs (R281).
 	MayApprove bool `json:"may_approve,omitempty" doc:"You may approve it: it is pending and you pass its approval's access rules, an arcs level's change among them; absent otherwise"`
@@ -199,7 +199,7 @@ type ProposalView struct {
 	// ProposerGone: see ProposalRow.
 	ProposerGone bool `json:"proposer_gone,omitempty" doc:"Its proposer is disabled, no longer a member here, or has no live connection that may propose it (with propose; for focus.change, an arcs level; for doc.save, write), so it cannot be approved; deny it"`
 	// ApproverGone: see ProposalRow.
-	ApproverGone bool `json:"approver_gone,omitempty" doc:"For workspace.create: the person it names as admin, who alone approves it, no longer runs this server or is disabled, so no one can approve it; deny or withdraw it, and propose it again naming another"`
+	ApproverGone bool `json:"approver_gone,omitempty" doc:"For workspace.create: the person it names as admin, who alone approves it, no longer runs this server, is disabled or has left the proposal's workspace, so no one can approve it; deny or withdraw it, and propose it again naming another"`
 	// MayApprove: see ProposalRow.
 	MayApprove bool     `json:"may_approve,omitempty" doc:"You may approve it: it is pending and you pass its approval's access rules, an arcs level's change among them; absent otherwise"`
 	Proposed   Changed  `json:"proposed" doc:"When, at which event, and by whom: the proposer's identity as at write time"`

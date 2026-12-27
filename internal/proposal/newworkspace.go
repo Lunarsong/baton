@@ -41,37 +41,37 @@ var (
 		"the agent that proposed a workspace reads whether its key is used, and so which keys exist")
 )
 
-// namedAdmin reports whether a, a person on the web, is the operator that
-// workspace.create's proposal r names as the new workspace's admin: the one
-// person who approves it.
+// workspaceApprover returns the id of the one person who may approve
+// workspace.create's proposal r, the one it names as the new workspace's
+// admin, or "" when they no longer may (core.WorkspaceApprover).
+func workspaceApprover(ctx context.Context, q store.Queryer, r *row) (string, error) {
+	d, err := decodeStored(r.Operation, r.Body)
+	if err != nil {
+		return "", err
+	}
+	return core.WorkspaceApprover(ctx, q, r.WS, d.wsAdd.Admin)
+}
+
+// namedAdmin reports whether a, a person on the web, is the one who may
+// approve workspace.create's proposal r.
 func namedAdmin(ctx context.Context, q store.Queryer, a *core.Actor, r *row) (bool, error) {
 	if !a.Operator || guardNamedAdmin.Off() {
 		return a.Operator, nil
 	}
-	d, err := decodeStored(r.Operation, r.Body)
-	if err != nil {
-		return false, err
-	}
-	id, _, _, err := actorByHandle(ctx, q, d.wsAdd.Admin)
-	return err == nil && id != "" && id == a.ID, err
+	id, err := workspaceApprover(ctx, q, r)
+	return id != "" && id == a.ID, err
 }
 
 // approverGone reports that no one can approve the pending proposal r: it
-// makes a workspace, and the person it names as admin no longer is an
-// active operator. Its proposer reads it too, which tells it of a person it
-// named itself, and nothing of any other.
+// makes a workspace, and the person it names as admin no longer may. Its
+// proposer reads it too, which tells it of a person it named itself, and
+// nothing of any other.
 func approverGone(ctx context.Context, q store.Queryer, r *row) (bool, error) {
 	if r.Operation != workspaceCreate {
 		return false, nil
 	}
-	d, err := decodeStored(r.Operation, r.Body)
-	if err != nil {
-		return false, err
-	}
-	var n int
-	err = q.QueryRowContext(ctx, "SELECT COUNT(*) FROM actor WHERE handle = ? AND kind = ? AND operator = 1 AND disabled_at IS NULL",
-		d.wsAdd.Admin, core.KindHuman).Scan(&n)
-	return n == 0, err
+	id, err := workspaceApprover(ctx, q, r)
+	return err == nil && id == "", err
 }
 
 // whoIsNamed is who_can for a proposed workspace: the operator it names as
@@ -110,9 +110,9 @@ func notNamedAdmin(c *core.Cmd, r *row) (*problem.Problem, error) {
 		return nil, err
 	}
 	if gone {
-		p := problem.AccessRequired(fmt.Sprintf("%s names %s as the new workspace's admin, who no longer runs this server, so no one can approve it.", r.Key(), d.wsAdd.Admin),
+		p := problem.AccessRequired(fmt.Sprintf("%s names %s as the new workspace's admin, who no longer runs this server or has left %s, so no one can approve it.", r.Key(), d.wsAdd.Admin, r.WSKey),
 			whoCanApprove(c, r))
-		p.Fix = "Deny it, so that its proposer proposes the workspace again and names someone who runs this server."
+		p.Fix = fmt.Sprintf("Deny it, so that its proposer proposes the workspace again and names someone who runs this server and is a member of %s.", r.WSKey)
 		return p, nil
 	}
 	p := problem.AccessRequired(fmt.Sprintf("%s names %s as the new workspace's admin, so only %s may approve it.", r.Key(), d.wsAdd.Admin, d.wsAdd.Admin),

@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 // A proposed workspace's card (BAT-4): what approving makes, "(you)" for the
 // person it names alone, the workspace it could be taken for, and, for a
-// used key or an admin who no longer runs the server, Approve off, why, and
-// the reason ready in Deny; on its page as in a batch.
+// used key or an admin who can approve it no more, Approve off, why, and the
+// reason ready in Deny; on its page as in a batch.
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router'
@@ -80,7 +80,7 @@ it('names the workspace it could be taken for, by key or by name', () => {
 
 it.each([
   ['a used key', used, 'proposal-key-used', 'Another workspace has the key PB, so this can’t be approved.', 'The key PB is already used. Propose it again with another key.'],
-  ['an admin gone', gone, 'proposal-cannot-approve', 'lead, whom it names as admin, no longer runs this server, so no one can approve it.', 'lead no longer runs this server. Propose it again, naming someone who does as admin.'],
+  ['an admin gone', gone, 'proposal-cannot-approve', 'lead, whom it names as admin, no longer runs this server or has left PA, so no one can approve it.', 'lead no longer runs this server or has left PA. Propose it again, naming as admin someone who runs this server and is in PA.'],
 ])('%s: Approve is off, the card says why, and Deny has its reason ready', (_, x, where, why, reason) => {
   const p = proposed(x)
   const draft = vi.fn()

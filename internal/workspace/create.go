@@ -143,10 +143,9 @@ const blankLetters = "\u115f\u1160\u3164\uffa0\u2800"
 // checkProposed checks a proposal of workspace.create when it is filed. It
 // tells the agent no more of the instance than it needs to file one that
 // can be approved (finding r-24):
-//   - its admin, who alone approves it, is an active person who runs this
-//     server and is a member of the proposal's workspace, so it is on their
-//     Approve list. Any other handle gets one answer, whether or not it
-//     names anyone;
+//   - its admin, who alone approves it, is one who may
+//     (core.WorkspaceApprover). Any other handle gets one answer, whether
+//     or not it names anyone;
 //   - its key is refused as used only when the agent's own session reaches
 //     the workspace that has it. The approver's card says the rest.
 func checkProposed(c *core.Cmd, in any) ([]*problem.Problem, error) {
@@ -163,13 +162,11 @@ func checkProposed(c *core.Cmd, in any) ([]*problem.Problem, error) {
 	for _, p := range v.Problems() {
 		out = append(out, core.OnApproval(p))
 	}
-	var n int
-	if err := c.Q.QueryRowContext(c.Ctx, `SELECT COUNT(*) FROM actor a JOIN membership m ON m.actor_id = a.id
-		WHERE a.handle = ? AND a.kind = ? AND a.operator = 1 AND a.disabled_at IS NULL AND m.workspace_id = ?`,
-		b.Admin, kindHuman, c.WS).Scan(&n); err != nil {
+	approver, err := core.WorkspaceApprover(c.Ctx, c.Q, c.WS, b.Admin)
+	if err != nil {
 		return nil, err
 	}
-	if n == 0 {
+	if approver == "" {
 		p := problem.InvalidReference(fmt.Sprintf("%s can't approve a new workspace from %s. The admin is the person who approves it: one who runs this server and is a member of %s.", b.Admin, c.WSKey, c.WSKey),
 			fmt.Sprintf("Name such a person as body.admin; if you don't know who runs this server, ask %s's admin.", c.WSKey))
 		p.Field = "admin"

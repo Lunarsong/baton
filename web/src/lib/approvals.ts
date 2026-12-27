@@ -1090,7 +1090,7 @@ export function lost(d: { added: readonly string[]; removed: readonly string[] }
  * it may deny it. A proposed workspace says whose it is to approve, or that
  * no one can.
  */
-export function proposalApproveProblem(p: Pick<ProposalView, 'may_approve'> & Partial<Pick<ProposalView, 'operation' | 'body' | 'proposed' | 'approver_gone'>>): string {
+export function proposalApproveProblem(p: Pick<ProposalView, 'may_approve'> & Partial<Pick<ProposalView, 'key' | 'operation' | 'body' | 'proposed' | 'approver_gone'>>): string {
   if (proposalApprover.off() || p.may_approve === true) return ''
   if (p.approver_gone) return workspaceStop(p)
   return workspaceOthers(p) || 'You can’t approve it; you can deny it.'
