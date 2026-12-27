@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router'
 import { Layout, ShellLoading } from './components/Layout'
 import { LeaveGuard } from './components/LeaveGuard'
+import { afterSignIn } from './lib/links'
 import { AdminConfigPage } from './pages/AdminConfig'
 import { WorkflowEditorPage } from './pages/WorkflowEditor'
 import { AdminGrantsPage } from './pages/AdminGrants'
@@ -112,7 +113,7 @@ function RequireSession() {
   if (status === 'loading') return <ShellLoading />
   if (status === 'out') {
     // After a sign-out, sign-in starts afresh rather than returning here.
-    const next = location.pathname === '/' || signedOut ? '' : `?next=${encodeURIComponent(location.pathname + location.search + location.hash)}`
+    const next = location.pathname === '/' || signedOut ? '' : `?next=${encodeURIComponent(afterSignIn(location))}`
     return <Navigate to={`/login${next}`} replace />
   }
   return <Layout />

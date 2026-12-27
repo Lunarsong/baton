@@ -71,4 +71,11 @@ test('sign in, the workspace list and switcher, sign out, a wrong password and t
     await expect(page).toHaveURL(/\/w\/PA\/board#later$/, { timeout: 1000 })
   }).toPass({ timeout: 40_000, intervals: [1000, 2000, 4000] })
   await expect(page.getByTestId('board')).toBeVisible()
+
+  // A session that ends while a page is open: its place is kept as well.
+  await page.goto('/me#keyboard')
+  await expect(page.getByTestId('shortcuts-switch')).toBeVisible()
+  await page.context().clearCookies()
+  await page.getByTestId('shortcuts-switch').click()
+  await expect(page).toHaveURL(/\/login\?next=%2Fme%23keyboard$/)
 })

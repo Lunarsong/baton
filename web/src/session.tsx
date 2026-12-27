@@ -10,6 +10,7 @@ import { api, ApiError, call, isSomeoneElse, setCSRFToken, someoneElse, setUnaut
 import type { AuthSession, Membership, PersonView, SignedIn } from './api/types'
 import { clearCache } from './api/useApi'
 import { sendAllHeld, sessionOver, thisSession } from './lib/heldSend'
+import { afterSignIn } from './lib/links'
 import { membershipsCut } from './lib/pages'
 import { applyLook } from './lib/look'
 import { setSingleKeys } from './lib/shortcuts'
@@ -140,7 +141,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (leaving.current) return
       dropSession()
       setEnded(p)
-      const here = window.location.pathname + window.location.search + window.location.hash
+      const here = afterSignIn(window.location)
       if (!publicPaths.some((x) => window.location.pathname.startsWith(x))) {
         navigate(`/login?next=${encodeURIComponent(here)}`, { replace: true })
       }
