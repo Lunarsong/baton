@@ -4748,7 +4748,7 @@ export interface components {
             workflow: components["schemas"]["Workflow"];
         };
         ConfigChangeBody: {
-            /** @description The whole config; every string in it is linted as text */
+            /** @description The whole config; every string in it is linted as text. A name it adds or edits, such as a state's key or label, a move's label or a type, holds no character a reader does not see, as a workspace's name (config_invalid, naming the field); one the config in force has in that place stays */
             config: components["schemas"]["Config"];
             /**
              * Format: int64
@@ -14765,7 +14765,7 @@ export interface components {
              */
             key: string;
             /**
-             * @description Free text, without control characters, formatting ones or blank letters, which a reader does not see, but for the joiners U+200C and U+200D
+             * @description Free text, without control characters, line breaks, formatting characters or blank letters, which a reader does not see, but for the joiners U+200C and U+200D and the variation selectors
              * @example Project A
              */
             name: string;

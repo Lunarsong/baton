@@ -131,7 +131,9 @@ func newSizes(t *testing.T, engine store.Engine, s script) *sizes {
 	for i := 0; i < 20; i++ {
 		z.labels = append(z.labels, s.text(fmt.Sprintf("l%02d", i), 40))
 	}
-	z.setConfig(apitest.PA, func(cfg map[string]any) {
+	// Stored past config.change, which takes no new name with a control
+	// character: a config that has one keeps it, and the budgets hold for it.
+	z.StoreConfig(apitest.PA, func(cfg map[string]any) {
 		for k := range cfg {
 			delete(cfg, k)
 		}

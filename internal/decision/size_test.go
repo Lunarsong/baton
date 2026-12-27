@@ -112,7 +112,18 @@ func newSizes2b(t *testing.T, engine store.Engine, s script) *sizes2b {
 			}
 		}
 	}
-	z.lead.Call("config.change", apitest.P{"ws": z.ws}, body{"expected_version": cfg.ConfigVersion, "config": c}).WantStatus(t, http.StatusOK)
+	// Stored past config.change, which takes no new name with a control
+	// character: a config that has one keeps it, and the budgets hold for it.
+	raw, err := json.Marshal(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	z.StoreConfig(z.ws, func(m map[string]any) {
+		clear(m)
+		if err := json.Unmarshal(raw, &m); err != nil {
+			t.Fatal(err)
+		}
+	})
 	decide := apitest.WithScopes("read", "write", "decide")
 	z.impl = z.Agent(long("impl"), strings.Repeat("H", 40), long("r"), decide, apitest.OnWorkspaces(z.ws))
 	z.rev = z.Agent(long("rev"), strings.Repeat("C", 40), long("v"), decide, apitest.OnWorkspaces(z.ws))

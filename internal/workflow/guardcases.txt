@@ -117,6 +117,9 @@ fail none coord_floor_power ./internal/workflow TestCoordinatorFloor
 # A coordinator's moves that follow from the states alone are said (BAT-301).
 fail none diff_coord_moves ./internal/workflow TestDiffSaysCoordinatorMoves
 
+# A config adds no name that hides a character (BAT-300).
+fail none config_name_hidden ./internal/workflow TestHiddenNames
+
 # Approve by review (BAT-249): on, every approving state needs its send
 # back move; turning it on or widening it is a floor change.
 fail none approve_by_review_needs_send_back ./internal/workflow TestApproveByReviewValidate
