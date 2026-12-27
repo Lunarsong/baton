@@ -9,7 +9,7 @@
 import { act, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router'
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../api/client'
 import type { ConnectionRow } from '../../api/types'
 import { lateCode, notKnown, UNANSWERED } from '../../lib/addAgent'
@@ -28,6 +28,8 @@ const theMembers = [
 let members: object[] = theMembers
 let connections: ConnectionRow[] = []
 let accounts = ['impl-9']
+/** Whether the viewer, an operator and no member anywhere, is an admin of every workspace. */
+let admin = true
 /** The workspace impl-3 to impl-7 are in already, as agent.list says when asked of one. */
 let inAlready = ''
 /** What the next write is answered with, instead of being taken. */
@@ -70,7 +72,7 @@ vi.mock('../../api/client', async (orig) => {
 })
 vi.mock('../../session', async (orig) => {
   const me = { person: { handle: 'lead', operator: true } }
-  return { ...((await orig()) as object), useMe: () => me, useSession: () => ({ me, isAdmin: () => true, membership: () => undefined }) }
+  return { ...((await orig()) as object), useMe: () => me, useSession: () => ({ me, isAdmin: () => admin, membership: () => undefined }) }
 })
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -479,6 +481,40 @@ describe('New grant, for a coordinator to add agents', () => {
     expect(on()).toEqual(['read', 'write', 'attach'])
     await click(host, 'attach')
     expect(on()).toEqual(['read', 'write'])
+  })
+})
+
+// BAT-84: the workspaces' list names its admins to an operator outside it.
+describe('An operator outside the workspace', () => {
+  const list = answers['/v1/workspaces']
+  beforeEach(() => {
+    admin = false
+    answers['/v1/workspaces'] = () => ({ workspaces: [{ key: 'PA', name: 'Project A', admins: ['ada', 'bo'] }] })
+  })
+  afterEach(() => {
+    admin = true
+    answers['/v1/workspaces'] = list
+  })
+  const at = (host: HTMLElement, id: string) => host.querySelector(`[data-testid="${id}"]`)?.textContent
+  const add = (agent?: string) => mount(<AddAgentDialog ws="PA" choices={[{ key: 'PA', name: 'Project A' }]} agent={agent} onClose={() => {}} onDone={() => {}} onNew={() => {}} />)
+
+  it('is told whom to ask before choosing an agent, and is offered no new one', async () => {
+    const host = await add()
+    expect(at(host, 'add-agent-through-only')).toBe('You are no admin of Project A, so you add an agent there through a connection it has: for a new agent, or a separate connection, ask ada or bo, Project A’s admins, to add it.')
+    expect(host.textContent).not.toContain('A new agent…')
+  })
+
+  it('is told so, with no form, of an agent whose one connection holds a projects level', async () => {
+    connections = [{ id: 'c_1', handle: 'impl-9', host_label: 'box-p', workspaces: ['PB'], scopes: ['read', 'write', 'arcs'], enrolled_at: 1, version: 1 } as unknown as ConnectionRow]
+    const host = await add('impl-9')
+    expect(at(host, 'add-agent-admin-only')).toBe('Only an admin of Project A adds a member there, and impl-9 has no connection you may give Project A: ask ada or bo, Project A’s admins, to add impl-9.')
+    expect(host.querySelectorAll('input, select')).toHaveLength(0)
+  })
+
+  it('is told so, with no form, of a new agent', async () => {
+    const host = await mount(<AddConnectionDialog title="Add connection" ws="PA" newHandle="impl-20" onClose={() => {}} onAdded={() => {}} />)
+    expect(at(host, 'new-agent-admin-only')).toBe('Only an admin of Project A adds a new agent there: ask ada or bo, Project A’s admins, to add it.')
+    expect(host.querySelectorAll('input, select, form')).toHaveLength(0)
   })
 })
 

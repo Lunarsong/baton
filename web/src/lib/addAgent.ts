@@ -74,10 +74,15 @@ export function levelRefusal(p: ProblemDoc, x: { agent: string; host: string; sc
   }
 }
 
+/** "ada", or "ada, bo or cy". */
+export function orList(names: readonly string[]): string {
+  return names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} or ${names.at(-1)}`
+}
+
 /** Whom to ask: "ada, Atlas’s admin,", "ada or bo, Atlas’s admins," or, with nobody known, "an admin of Atlas". */
 function askWho(admins: readonly string[], wsName: string): string {
   const n = admins.length
-  return n ? `${n < 2 ? admins[0] : `${admins.slice(0, -1).join(', ')} or ${admins[n - 1]}`}, ${wsName}’s admin${n > 1 ? 's' : ''},` : `an admin of ${wsName}`
+  return n ? `${orList(admins)}, ${wsName}’s admin${n > 1 ? 's' : ''},` : `an admin of ${wsName}`
 }
 
 /**
@@ -92,6 +97,20 @@ export function adminOnly(x: { agent: string; wsName: string; admins: readonly s
   return x.host
     ? `A separate connection needs ${x.agent} added as a member, and only an admin of ${x.wsName} adds a member there: leave the permissions as ${x.host} holds them, or ${ask}`
     : `Only an admin of ${x.wsName} adds a member there, and ${x.agent} has no connection you may give ${x.wsName}: ${ask}`
+}
+
+/**
+ * What an operator who is no admin of the workspace may do there, said before
+ * an agent is chosen (BAT-84): give it an agent's connection. A new agent and
+ * a separate connection are its admins' to add, who are named.
+ */
+export function throughOnly(x: { wsName: string; admins: readonly string[] }): string {
+  return `You are no admin of ${x.wsName}, so you add an agent there through a connection it has: for a new agent, or a separate connection, ask ${askWho(x.admins, x.wsName)} to add it.`
+}
+
+/** That a new agent is the workspace's admins' to add, naming them, in place of a form nobody else can complete (BAT-84). */
+export function newAgentAdminOnly(x: { wsName: string; admins: readonly string[] }): string {
+  return `Only an admin of ${x.wsName} adds a new agent there: ask ${askWho(x.admins, x.wsName)} to add it.`
 }
 
 /** What Cancel says, after what was made, of a next request nobody can tell was stored. */

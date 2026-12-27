@@ -14847,6 +14847,13 @@ export interface components {
              */
             access?: "admin" | "member" | "viewer" | "agent";
             /**
+             * @description Whom to ask there: its admins, by handle, at most five and as many as fit the row. Sent only to an operator who is not a member, in a web session, as a refusal's who_can names them
+             * @example [
+             *       "ada"
+             *     ]
+             */
+            admins?: string[] | null;
+            /**
              * Format: int64
              * @description When an operator archived it, in Unix milliseconds; sent only in an archived=true list
              */
