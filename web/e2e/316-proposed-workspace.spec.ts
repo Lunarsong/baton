@@ -54,7 +54,13 @@ test('among several approved together, a used key is not, and says so', async ({
   const coord = await world(lead.web)
   const [used, like] = [await space(coord, 'SHOP', 'Second shop'), await space(coord, 'SH0P', 'Third shop')]
   await page.goto('/decide?tab=approve')
+  // One that names someone else is not lead's to approve, so it is not among them.
+  await humanOn(lead.web, 'PA', 'ops', 'member')
+  await runs(lead.web, 'ops', true)
+  const others = await space(coord, 'QUAY', 'The quay', 'ops')
+  await page.reload()
   await expect(page.locator('[data-testid="approve-row"][data-kind="proposal"]')).toHaveCount(2)
+  await expect(page.locator(`[data-testid="approve-row"][data-id="${others}"]`)).toHaveCount(0)
   await page.getByTestId('approve-batch-toggle').click()
   const card = (k: string) => page.locator(`[data-testid="proposal-card"][data-key="${k}"]`)
   await expect(card(used).getByTestId('proposal-key-used')).toContainText('Another workspace has the key SHOP')
@@ -80,6 +86,10 @@ test('once the person named no longer runs the server, the page says no one can 
   await runs(lead.web, 'ops', false)
   await page.reload()
   await expect(page.getByTestId('proposal-cannot-approve')).toContainText('no longer runs this server, so no one can approve it. Deny it, and coord-1 can propose it again')
+  // Scrolled to its end, the reason and its count clear the Send bar.
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  const count = page.getByText(/ of 300 characters/)
+  await expect.poll(async () => (await count.boundingBox())!.y + (await count.boundingBox())!.height <= (await page.getByTestId('proposal-send-bar').boundingBox())!.y + 1).toBe(true)
   await expect(page.getByTestId('deny-reason')).toHaveValue('ops no longer runs this server. Propose it again, naming someone who does as admin.')
   expect((await proposal(coord, key)).approver_gone).toBe(true)
 })
@@ -98,7 +108,11 @@ test('pictures', async ({ leadPage: page, lead }) => {
   await runs(lead.web, 'ops', false)
   const shoot = async (p: Page, name: string) => {
     await p.evaluate(() => document.fonts.ready)
-    await p.screenshot({ path: join(shots!, `${name}-${size}.png`), fullPage: true })
+    // As tall as the page, so that the Send bar and + lie over nothing.
+    const was = p.viewportSize()!
+    for (let i = 0; i < 2; i++) await p.setViewportSize({ width: was.width, height: Math.max(was.height, await p.evaluate(() => document.documentElement.scrollHeight)) })
+    await p.screenshot({ path: join(shots!, `${name}-${size}.png`) })
+    await p.setViewportSize(was)
   }
   for (const theme of ['light', 'dark'] as const) {
     await setLook(lead, theme, { page, path: '/' })
