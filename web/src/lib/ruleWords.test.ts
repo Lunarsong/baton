@@ -166,8 +166,8 @@ describe('the rest of a config', () => {
   it('says which moves a coordinator can now make, and can no longer, by the power’s name on its card (BAT-301)', () => {
     const one = { path: 'moves.doing->ready.coordinator_power', before: '', after: 'other_moves' }
     const two = { ...one, before: 'review_moves', after: '', moves: ['doing->ready', 'qa->ready'] }
-    expect(said(one)).toBe('A coordinator can now make Doing → Ready, by the power “Other people-only moves”')
-    expect(changeWords(two, label)).toEqual({ mark: '~', text: 'A coordinator can no longer make 2 moves, which the power “Approve and send back” allowed', sub: `The moves: Doing → Ready and ${label('qa')} → Ready` })
+    expect(said(one)).toBe(`A coordinator can now make ${label('doing')} → Ready, by the power “Other people-only moves”`)
+    expect(changeWords(two, label)).toEqual({ mark: '~', text: 'A coordinator can no longer make 2 moves, which the power “Approve and send back” allowed', sub: `The moves: ${label('doing')} → Ready and ${label('qa')} → Ready` })
     expect(needsConfirm([{ path: 'states.order', before: 'ready, doing', after: 'doing, ready' }, one], [], {}, [])).toBe(true)
     expect(coordinatorGains([two, one, { ...one, path: `arc_workflow.${one.path}` }], (k) => k)).toEqual([
       'A coordinator can now make doing → ready, by the power “Other people-only moves”.',
