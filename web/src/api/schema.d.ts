@@ -4226,8 +4226,12 @@ export interface components {
             truncated?: boolean;
         };
         Change: {
+            /** @description The proposed value, as before is written */
             after: string;
+            /** @description The stored value, empty for none: a text or a number as it is, a rule's list or object and a section as JSON. In a change over 200 characters only what differs: a text or a list leaves out what both sides share at its start and end, each marked with an ellipsis, and an object the members that are the same */
             before: string;
+            /** @description The change is too long for the page: before, after and with are cut, and what differs goes on past them */
+            cut?: boolean;
             /**
              * @description The moves the change covers, by from and to, listed here and not counted as changes. On a removed state's change: the moves removed with it. On a change to a rule that several moves share: every move it is made on, path's own first, with the same before and after on each; absent when it is made on path's move alone
              * @example [
@@ -4235,8 +4239,13 @@ export interface components {
              *     ]
              */
             moves?: string[] | null;
-            /** @example states.in-review.label */
+            /**
+             * @description What changed: a state or a move by key, or a section of the config by name; an arc workflow's under arc_workflow. (arc_workflow.states.<name>, arc_workflow.moves.<from>-><to>); arc_workflow itself, default or own, when the config starts or stops writing that workflow out
+             * @example states.in-review.label
+             */
             path: string;
+            /** @description On a state or a move added or removed: its settings, each by the name a change to it has after the path; absent for a move with no label and no rule */
+            with?: components["schemas"]["Setting"][] | null;
         };
         Changed: {
             /**
@@ -12519,6 +12528,15 @@ export interface components {
             started_at: number;
             /** @description Cut to fit its budget; session.get returns the session whole */
             truncated?: boolean;
+        };
+        Setting: {
+            /**
+             * @description The setting, as a change's path names it; a state's after is the state before it in the order, empty for the first
+             * @example guards.human_only
+             */
+            name: string;
+            /** @example true */
+            value: string;
         };
         SetupCompleteBody: {
             /**

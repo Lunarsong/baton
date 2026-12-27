@@ -135,7 +135,7 @@ func TestRemovedStateCountsOnce(t *testing.T) {
 		{Path: "states.approved", Before: "approved", Moves: []string{"approved->done", "approved->in-review", "approved->wont-fix"}},
 		{Path: "moves.backlog->ready", Before: "backlog->ready"},
 	}
-	if fmt.Sprint(d) != fmt.Sprint(want) {
+	if d = bare(d); fmt.Sprint(d) != fmt.Sprint(want) {
 		t.Fatalf("two states and a move removed:\n got %+v\nwant %+v", d, want)
 	}
 }
@@ -210,7 +210,7 @@ func TestSharedRuleCountsOnce(t *testing.T) {
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := Diff(tc.old, tc.new); !reflect.DeepEqual(got, tc.want) {
+			if got := bare(Diff(tc.old, tc.new)); !reflect.DeepEqual(got, tc.want) {
 				t.Errorf("got  %+v\nwant %+v", got, tc.want)
 			}
 		})
@@ -281,6 +281,15 @@ func TestDiffNamesEveryChange(t *testing.T) {
 				want[k+" added"]++
 			}
 		}
+		// The same change to the arc workflow reads the same, under its name.
+		var arcs []Change
+		for _, c := range Diff(Config{Workflow: old.Workflow}, Config{Workflow: next.Workflow}) {
+			c.Path = arcAt + strings.TrimPrefix(c.Path, "workflow.")
+			arcs = append(arcs, c)
+		}
+		if of := Diff(Config{ArcWorkflow: &old.Workflow}, Config{ArcWorkflow: &next.Workflow}); !reflect.DeepEqual(of, arcs) {
+			t.Fatalf("pair %d: the arc workflow's changes\n %+v\nthe ticket workflow's\n %+v", pairs, of, arcs)
+		}
 		got, edits, seen := map[string]int{}, map[string]string{}, map[string]bool{}
 		for _, c := range Diff(old, next) {
 			if seen[c.Path] {
@@ -328,6 +337,52 @@ func TestDiffNamesEveryChange(t *testing.T) {
 	if grouped == 0 || under == 0 {
 		t.Error("the pairs held no shared edit, or no removed state")
 	}
+}
+
+// TestDiffSaysWhatIsAdded (BAT-298): a state or a move added or removed
+// lists its settings, a state's approvers are compared, and the arc
+// workflow is Baton's default or the config's own.
+func TestDiffSaysWhatIsAdded(t *testing.T) {
+	seeded := func(fn func(w *Workflow)) Config {
+		w := ArcWorkflowSeed()
+		if fn != nil {
+			fn(&w)
+		}
+		return Config{ArcWorkflow: &w}
+	}
+	rule := Guards{HumanOnly: true, AllowedRoles: []string{"lead"}}
+	for _, tc := range []struct {
+		name      string
+		old, next Config
+		want      []Change
+	}{
+		{"a step and its move", seeded(nil), seeded(func(w *Workflow) {
+			w.States = slices.Insert(w.States, 1, State{Name: "costing", Category: CategoryReview, Label: "Costing", Approvers: ApproversArcs, RequiredFields: []string{"cost", "risk"}})
+			w.Transitions = append(w.Transitions, Transition{From: []string{"idea"}, To: "costing", Label: "cost it", Guards: rule})
+		}), []Change{
+			{Path: "arc_workflow.states.costing", After: "costing", With: []Setting{{"after", "idea"}, {"label", "Costing"}, {"category", "review"}, {"approvers", "arcs"}, {"required_fields", "cost, risk"}}},
+			{Path: "arc_workflow.moves.idea->costing", After: "idea->costing", With: []Setting{{"label", "cost it"}, {"guards.allowed_roles", `["lead"]`}, {"guards.human_only", "true"}}}}},
+		{"a step's approvers", seeded(nil), seeded(func(w *Workflow) {
+			w.States[slices.IndexFunc(w.States, func(s State) bool { return s.Name == "checking" })].Approvers = ""
+		}), []Change{{Path: "arc_workflow.states.checking.approvers", Before: "arcs"}}},
+		{"the default written out", Config{}, seeded(nil), []Change{{Path: "arc_workflow", Before: "default", After: "own"}}},
+		{"the default edited", Config{}, seeded(func(w *Workflow) { w.Initial = "to-shape" }),
+			[]Change{{Path: "arc_workflow.initial", Before: "idea", After: "to-shape"}}},
+		{"back to the default", seeded(func(w *Workflow) { w.Initial = "to-shape" }), Config{},
+			[]Change{{Path: "arc_workflow", Before: "own", After: "default"}, {Path: "arc_workflow.initial", Before: "to-shape", After: "idea"}}},
+	} {
+		if got := Diff(tc.old, tc.next); !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("%s:\ngot  %+v\nwant %+v", tc.name, got, tc.want)
+		}
+	}
+}
+
+// bare is changes without what a state or a move is made with.
+func bare(changes []Change) []Change {
+	for i := range changes {
+		changes[i].With = nil
+	}
+	return changes
 }
 
 // ruleMembers are the members of a rule the random workflows set, each with
