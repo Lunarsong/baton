@@ -1,8 +1,9 @@
 // A proposed workspace (BAT-4) on its card: its key, name and admin as
 // approving makes it, and the workspace it could be taken for. Once
-// approved, a line says whether its proposer is in it and offers to add it
-// through Add agent's dialog: approving a workspace adds no agent.
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+// approved, a line says that it is made, then whether its proposer is in it,
+// and offers to add it through Add agent's dialog: approving a workspace adds
+// no agent.
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { keys, useMembers } from '../../api/queries'
 import type { ProposalView } from '../../api/types'
 import { invalidate } from '../../api/useApi'
@@ -10,6 +11,7 @@ import { newWorkspace, workspaceStop } from '../../lib/newWorkspace'
 import { useSession } from '../../session'
 import { Alert } from '../../ui/Alert'
 import { Button } from '../../ui/Button'
+import { ErrorState } from '../../ui/ErrorState'
 import { Key } from '../../ui/Key'
 import { useToast } from '../../ui/Toast'
 import { AddAgentDialog, type AddAgentResult } from '../team/AddAgent'
@@ -82,7 +84,11 @@ export function WorkspaceProposal({ p, open, Title }: { p: ProposalView; open: b
   )
 }
 
-/** An approved workspace's next step, for its admin: whether its proposer is in it, and Add … when it isn't. */
+/**
+ * An approved workspace, to its admin: that it is made, at once, and, when
+ * the session and its members are read, whether its proposer is in it, with
+ * Add … when it isn't. A read that fails says so below, with Try again.
+ */
 export function WorkspaceMade({ p }: { p: ProposalView }): ReactNode {
   const { me, membership, refresh } = useSession()
   const toast = useToast()
@@ -92,33 +98,37 @@ export function WorkspaceMade({ p }: { p: ProposalView }): ReactNode {
   const joined = mine && !!membership(w.key)
   // The session read before the approval doesn't hold the new workspace.
   const asked = useRef(false)
+  const [unread, setUnread] = useState<unknown>()
+  const ask = useCallback(() => refresh().then(() => setUnread(undefined), setUnread), [refresh])
   useEffect(() => {
     if (!mine || joined || asked.current) return
     asked.current = true
     invalidate(keys.workspaces)
     invalidate(keys.team)
-    void refresh().catch(() => {})
-  }, [mine, joined, refresh])
-  const members = useMembers(joined ? w.key : undefined).data?.members
+    void ask()
+  }, [mine, joined, ask])
+  const read = useMembers(joined ? w.key : undefined)
+  const members = read.data?.members
   const [adding, setAdding] = useState(false)
   const [codes, setCodes] = useState<AddAgentResult['codes']>([])
-  if (!mine || !w || !members) return null
-  const inIt = members.some((m) => m.handle === agent)
+  if (!mine || !w) return null
+  const inIt = members?.some((m) => m.handle === agent)
   return (
     <>
       <Alert
         tone="info"
         testid="workspace-made"
         action={
-          !inIt && (
+          inIt === false && (
             <Button onClick={() => setAdding(true)} data-testid="workspace-add-agent">
               Add {agent} to {w.key}…
             </Button>
           )
         }
       >
-        <WsKey>{w.key}</WsKey> is made. {whole(inIt ? `${agent} is in it.` : `${agent} isn’t in it.`, agent)}
+        <WsKey>{w.key}</WsKey> is made.{members && <> {whole(inIt ? `${agent} is in it.` : `${agent} isn’t in it.`, agent)}</>}
       </Alert>
+      {!members && <ErrorState inline error={joined ? read.error : unread} what={`${w.key}’s member list`} onRetry={joined ? read.reload : ask} />}
       {adding && (
         <AddAgentDialog
           ws={w.key}

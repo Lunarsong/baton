@@ -1,7 +1,7 @@
 // Playwright spec 316-proposed-workspace (BAT-4): coord-1, an agent,
 // proposes workspaces and names lead, who runs the server, as admin. lead
-// approves one on its page, and its next step opens Add agent for coord-1
-// in it. Among several approved together, one whose key is used can't be
+// approves one on its page, which says it is made though its members can't
+// be read, and its next step opens Add agent for coord-1 in it. Among several approved together, one whose key is used can't be
 // approved, says why, and its Deny has the reason ready; one whose key is
 // taken while its page is open is refused, and says so. Once the person
 // named no longer runs the server, the page says that no one can approve
@@ -24,6 +24,8 @@ async function world(web: WebClient): Promise<BearerClient> {
 }
 const space = (c: BearerClient, key: string, name: string, admin = 'lead') => propose(c, 'PA', 'workspace.create', { key, name, admin }, {}, WHY)
 
+const membersOf = (ws: string) => new RegExp(`/v1/workspaces/${ws}/members(\\?|$)`)
+
 /** Makes or unmakes a person one who runs the server. */
 async function runs(web: WebClient, handle: string, operator: boolean) {
   const { person } = want(await web.call('GET', `/v1/people/${handle}`), 200, 'person.get')
@@ -38,9 +40,17 @@ test('a proposed workspace is approved on its page, and its proposer is added fr
   await expect(page.getByTestId('proposal-what')).toHaveText('Create the workspace PORT, The port')
   await expect(page.getByTestId('proposal-workspace')).toContainText('lead (you)')
   await expect(page.getByTestId('proposal-looks-like')).toHaveCount(0)
+  // Its members can't be read at first: that it is made does not wait for them.
+  await page.route(membersOf('PORT'), (route) => route.abort())
   await page.getByTestId('proposal-send-bar').getByTestId('send').click()
   const made = page.getByTestId('workspace-made')
+  await expect(made).toHaveText('PORT is made.')
+  const unread = page.getByTestId('error-state')
+  await expect(unread).toContainText('PORT’s member list could not be read.')
+  await page.unroute(membersOf('PORT'))
+  await unread.getByTestId('try-again').click()
   await expect(made).toContainText('PORT is made. coord-1 isn’t in it.')
+  await expect(unread).toHaveCount(0)
   await made.getByRole('button', { name: 'Add coord-1 to PORT…' }).click()
   const dialog = page.getByTestId('add-agent')
   await expect(dialog.getByRole('heading', { name: 'Add coord-1 to The port' })).toBeVisible()
@@ -100,12 +110,12 @@ test('once the person named no longer runs the server, the page says no one can 
   await expect(page.getByTestId('proposal-workspace')).not.toContainText('(you)')
   await runs(lead.web, 'ops', false)
   await page.reload()
-  await expect(page.getByTestId('proposal-cannot-approve')).toContainText('no longer runs this server, so no one can approve it. Deny it, and coord-1 can propose it again')
+  await expect(page.getByTestId('proposal-cannot-approve')).toContainText('no longer runs this server or has left PA, so no one can approve it. Deny it, and coord-1 can propose it again')
   // Scrolled to its end, the reason and its count clear the Send bar.
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
   const count = page.getByText(/ of 300 characters/)
   await expect.poll(async () => (await count.boundingBox())!.y + (await count.boundingBox())!.height <= (await page.getByTestId('proposal-send-bar').boundingBox())!.y + 1).toBe(true)
-  await expect(page.getByTestId('deny-reason')).toHaveValue('ops no longer runs this server. Propose it again, naming someone who does as admin.')
+  await expect(page.getByTestId('deny-reason')).toHaveValue('ops no longer runs this server or has left PA. Propose it again, naming as admin someone who runs this server and is in PA.')
   expect((await proposal(coord, key)).approver_gone).toBe(true)
 })
 
@@ -149,8 +159,13 @@ test('pictures', async ({ leadPage: page, lead }) => {
   }
   for (const [theme, key] of [['dark', plain], ['light', like]] as const) {
     await setLook(lead, theme, { page, path: `/p/${key}` })
+    await page.route(membersOf('.*'), (route) => route.abort())
     await page.getByTestId('proposal-send-bar').getByTestId('send').click()
-    await expect(page.getByTestId('workspace-made')).toBeVisible()
+    await expect(page.getByTestId('error-state')).toBeVisible()
+    await shoot(page, `made-unread-${theme}`)
+    await page.unroute(membersOf('.*'))
+    await page.getByTestId('try-again').click()
+    await expect(page.getByTestId('workspace-add-agent')).toBeVisible()
     await shoot(page, `made-${theme}`)
     await page.getByTestId('workspace-add-agent').click()
     await expect(page.getByTestId('add-agent')).toContainText('coord-1')

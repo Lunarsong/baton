@@ -16,7 +16,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { EnrolmentRequestView, OwedRow, ProposalRow, ProposalView } from '../../api/types'
 import { ProblemNotice } from '../../components/ProblemNotice'
-import { proposalTitle, approveBody, approveProblem, approveQueue, batchOutcomeText, initialGrant, moveConfirms, operationLabel, proposalLine, type ApproveItem } from '../../lib/approvals'
+import { proposalTitle, approveBody, approveProblem, approveQueue, batchOutcomeText, initialGrant, moveConfirms, operationLabel, proposalApproveProblem, proposalLine, type ApproveItem } from '../../lib/approvals'
 import { ApiError } from '../../api/client'
 import { cx } from '../../lib/cx'
 import { guard } from '../../lib/guard'
@@ -34,7 +34,7 @@ import { Loading } from '../../ui/Spinner'
 import { useToast } from '../../ui/Toast'
 import { arcsOutcomeLine, arcsWithReply } from '../approve/ArcsProposal'
 import { proposalLink } from '../../lib/docProposal'
-import { newProposalDraft, ProposalCard, proposalProblem, type ProposalDraft } from '../approve/ProposalCard'
+import { approvable, newProposalDraft, ProposalCard, proposalProblem, type ProposalDraft } from '../approve/ProposalCard'
 import { approveProposal, approveRequest, denyProposal, denyRequest, getProposal, getRequest, useProposals, useRequests } from '../approve/requests'
 import { newRequestDraft, RequestCard, type RequestDraft } from '../approve/RequestCard'
 import { WorkspaceMade } from '../approve/WorkspaceProposal'
@@ -367,9 +367,24 @@ function ApproveBatch({ items, now, onDone }: { items: ApproveItem[]; now: numbe
       setCards((cs) => cs.map((c) => (results.has(c.id) ? { ...c, result: results.get(c.id), ...decided(c, results.get(c.id)) } : c)))
       const ok = [...results.values()].filter((r) => r.ok).length
       setSummary(`${plural(ok, 'item')} done${results.size > ok ? `; ${results.size - ok} refused, each saying why` : ''}`)
+      // A refused workspace is read again, as on its own page: its key may be used by now, or its admin gone.
+      for (const c of cards) if (c.kind === 'proposal' && c.p?.operation === 'workspace.create' && results.get(c.id)?.ok === false) void readAgain(c.id)
     },
   })
   const busy = undo.busy
+  const readAgain = (id: string) =>
+    getProposal(id, true).then(
+      ({ proposal: p }) =>
+        setCards((cs) =>
+          cs.map((c) => {
+            if (c.id !== id || c.kind !== 'proposal') return c
+            // An answer that can't be sent again is no longer chosen: it would hold up the other cards' Send.
+            const off = p.state !== 'pending' || (c.draft.choice === 'approve' && (!approvable(p) || !!proposalApproveProblem(p)))
+            return { ...c, p, draft: off ? { ...c.draft, choice: '' } : c.draft }
+          }),
+        ),
+      () => undefined,
+    )
 
   // Each card read whole, a few at a time.
   useEffect(() => {
