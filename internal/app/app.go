@@ -102,6 +102,7 @@ func findHooks() deps.Module {
 		redact.Observe("similar", similarRedacted)
 		ticket.UseTextCopier(search.Copy)
 		redact.Observe("search", func(c *core.Cmd, r redact.Redacted) ([]string, error) { return nil, search.Redact(c, r.Tickets) })
+		redact.UseSearchRebuild(decision.SearchAnew)
 	}}
 }
 

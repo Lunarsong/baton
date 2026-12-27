@@ -106,10 +106,6 @@ func onlyHeld(object string) string {
 	return ""
 }
 
-// derived are the columns that keep a case-folded copy of registered text
-// for search: a redaction replaces the folded text there too.
-var derived = map[string][]string{"decision": {"search_text"}}
-
 // Exempt are the text columns no redaction reaches, by table.column or
 // table.*, each with why (TestRedactionCoverage).
 var Exempt = map[string]string{
@@ -162,7 +158,7 @@ var Exempt = map[string]string{
 	"focus.body":                 "the focus's arc keys, counts and release name, settings at the arcs permission's edit level",
 	"redaction.*":                "the redaction's own record: targets by id, the marker and why, never the text",
 	"claim.idle_stop":            "which idle clock stopped a claim's renewals: no_progress or no_change, never text",
-	"decision.search_text":       "derived: the case-folded copy the decision's redaction rewrites",
+	"decision.search_text":       "derived: the case-folded copy, made anew when the decision or an answer is redacted",
 	"document_ref.*":             "derived: the names a document's current version cites, rebuilt from its text on each save",
 	"document_comment_mention.*": "ids: a document comment and a member it mentions, never text",
 	"summary_mention.*":          "ids: a ticket's summary by version and field, a member it mentions and its writer, never text",

@@ -55,7 +55,8 @@ import {
   type CardId,
 } from '../lib/configCards'
 import { coordinatorChanges } from '../lib/coordinators'
-import { humanOnlyKind, kindsOf, raiseRulesOf, SEED_RAISE_RULES } from '../lib/decisions'
+import { ABSENT } from '../lib/absent'
+import { humanOnlyKind, kindsOf, raiseRulesOf } from '../lib/decisions'
 import { cx } from '../lib/cx'
 import { useDraft } from '../lib/drafts'
 import { plural } from '../lib/format'
@@ -440,28 +441,6 @@ function FormCard(p: ConfigCardsProps & { id: CardId; name: string; onDirty: (n:
       )}
     </section>
   )
-}
-
-/** What a key absent from the config reads as, so writing it out is no change. */
-const ABSENT: Readonly<Record<string, unknown>> = {
-  severities: DEFAULT_SEVERITIES,
-  raise_rules: SEED_RAISE_RULES,
-  others_may_answer: true,
-  answers_need_web: true,
-  assign_on_claim: true,
-  agents_may_shape: false,
-  agents_may_save_docs: false,
-  agent_checks: 'warn',
-  flow_checks: 'warn',
-  claim_moves: false,
-  release_moves_back: false,
-  'behind_check_after_h.not_moved': 24,
-  'timings.quiet_hours': DEFAULT_QUIET_HOURS,
-  done_words: [],
-  agent_rules: '',
-  default_role: DEFAULT_ROLE,
-  arc_finished: 'free',
-  fold_steps: 'finished',
 }
 
 /**

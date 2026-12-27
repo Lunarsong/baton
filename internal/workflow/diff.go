@@ -24,12 +24,26 @@ type StateMap map[string]string
 // removed state's change lists the moves removed with it, by from and to,
 // and one edit to a rule that several moves share lists every one of them,
 // Path's own first; they are not changes of their own (2d.md, "How changes
-// are counted").
+// are counted"). A path of the arc workflow has arc_workflow. before the
+// ticket workflow's own (arc_workflow.moves.idea->to-shape.label).
 type Change struct {
-	Path   string   `json:"path" example:"states.in-review.label"`
-	Before string   `json:"before"`
-	After  string   `json:"after"`
-	Moves  []string `json:"moves,omitempty" example:"in-review->in-progress" doc:"The moves the change covers, by from and to, listed here and not counted as changes. On a removed state's change: the moves removed with it. On a change to a rule that several moves share: every move it is made on, path's own first, with the same before and after on each; absent when it is made on path's move alone"`
+	Path   string `json:"path" example:"states.in-review.label" doc:"What changed: a state or a move by key, or a section of the config by name; an arc workflow's under arc_workflow. (arc_workflow.states.<name>, arc_workflow.moves.<from>-><to>); a state's approve_to, the state its Approve leads to, empty for no Approve, when a new order, a move or a rule changed that; arc_workflow itself, default or own, when the config starts or stops writing that workflow out"`
+	Before string `json:"before" doc:"The stored value, empty for none: a text or a number as it is, a rule's list or object and a section as JSON. In a change over 200 characters only what differs: a text or a list leaves out what both sides share at its start and end, each marked with an ellipsis, and an object the members that are the same"`
+	After  string `json:"after" doc:"The proposed value, as before is written"`
+	// With is what an added or removed state or move is made with, each
+	// setting by the name a change to it has after the state's or the
+	// move's path.
+	With []Setting `json:"with,omitempty" doc:"On a state or a move added or removed: its settings, each by the name a change to it has after the path; absent for a move with no label and no rule"`
+	// Cut marks a change that the page had no room for whole.
+	Cut   bool     `json:"cut,omitempty" doc:"The change is too long for the page: before, after and with are cut, and what differs goes on past them"`
+	Moves []string `json:"moves,omitempty" example:"in-review->in-progress" doc:"The moves the change covers, by from and to, listed here and not counted as changes. On a removed state's change: the moves removed with it. On a change to a rule that several moves share: every move it is made on, path's own first, with the same before and after on each; absent when it is made on path's move alone"`
+}
+
+// Setting is one setting of a state or a move that a change adds or
+// removes: guards.human_only, true.
+type Setting struct {
+	Name  string `json:"name" example:"guards.human_only" doc:"The setting, as a change's path names it; a state's after is the state before it in the order, empty for the first"`
+	Value string `json:"value" example:"true"`
 }
 
 // The config_invalid violation codes a state map and the occupied states
@@ -91,17 +105,69 @@ func terminal(category string) bool {
 	return category == CategoryDone || category == CategoryClosed
 }
 
-// Diff lists the keyed changes from old to new: the states added and
-// removed, each kept state's members, the order of the kept states, the
-// initial state, each move added, removed or changed by from and to (a
-// move removed with a state listed in that state's change, not as its own,
-// and the same edit to a rule that several moves share listed once, with
-// its moves), and every other section as its JSON.
+// Diff lists the keyed changes from old to new: the ticket workflow's, then
+// every other section as its JSON, then the arc workflow's in force, keyed
+// as the ticket workflow's are under arc_workflow. A workflow's changes are
+// the states added and removed, with their settings, each kept state's
+// members, the order of the kept states, the initial state, where Approve
+// leads from a state that awaits one, when that changed, and each move
+// added or removed, with its rule, or changed, by from and to (a move
+// removed with a state listed in that state's change, not as its own, and
+// the same edit to a rule that several moves share listed once, with its
+// moves).
 func Diff(old, new Config) []Change {
+	out := workflowChanges(old, new, "")
+	ob, nb := members(old), members(new)
+	for _, m := range []map[string]string{ob, nb} {
+		delete(m, "workflow")
+		delete(m, "columns")
+		delete(m, "arc_workflow")
+	}
+	for _, name := range union(ob, nb) {
+		if ob[name] != nb[name] {
+			out = append(out, Change{Path: name, Before: ob[name], After: nb[name]})
+		}
+	}
+	arcs := workflowChanges(arcOf(old), arcOf(new), arcAt)
+	// A config that writes its arc workflow out keeps it when Baton's
+	// default changes: said when no other change of it is.
+	if was, is := ownArc(old), ownArc(new); was != is && (is == arcDefault || len(arcs) == 0) {
+		out = append(out, Change{Path: "arc_workflow", Before: was, After: is})
+	}
+	return append(out, arcs...)
+}
+
+// arcAt is what the paths of the arc workflow's changes and warnings start
+// with.
+const arcAt = "arc_workflow."
+
+// Whose the arc workflow in force is: Baton's default, or the config's own.
+const (
+	arcDefault = "default"
+	arcOwn     = "own"
+)
+
+func ownArc(c Config) string {
+	if c.ArcWorkflow == nil {
+		return arcDefault
+	}
+	return arcOwn
+}
+
+// arcOf is c with the arc workflow in force as its workflow; the board's
+// columns are not its own.
+func arcOf(c Config) Config {
+	arc := *c.ForType(c.ArcType())
+	arc.Columns = nil
+	return arc
+}
+
+// workflowChanges lists the changes to one workflow, each path under at.
+func workflowChanges(old, new Config, at string) []Change {
 	var out []Change
-	add := func(path, before, after string) {
+	add := func(path, before, after string, with ...Setting) {
 		if before != after {
-			out = append(out, Change{Path: path, Before: before, After: after})
+			out = append(out, Change{Path: at + path, Before: before, After: after, With: with})
 		}
 	}
 	key := func(i int, name string) string {
@@ -114,18 +180,13 @@ func Diff(old, new Config) []Change {
 		o, ok := old.StateByName(s.Name)
 		p := key(i, s.Name)
 		if !ok {
-			add(p, "", s.Name)
+			add(p, "", s.Name, madeWith(new, i)...)
 			continue
 		}
-		add(p+".label", o.Label, s.Label)
-		add(p+".description", o.Description, s.Description)
-		add(p+".category", o.Category, s.Category)
-		add(p+".awaits_human", strconv.FormatBool(o.AwaitsHuman), strconv.FormatBool(s.AwaitsHuman))
-		add(p+".required_fields", strings.Join(o.RequiredFields, ", "), strings.Join(s.RequiredFields, ", "))
-		if !guardDiffOneOf.Off() {
-			add(p+".required_one_of", OneOfText(o.RequiredOneOf), OneOfText(s.RequiredOneOf))
+		was := stateMembers(old, o)
+		for j, m := range stateMembers(new, s) {
+			add(p+"."+m.Name, was[j].Value, m.Value)
 		}
-		add(p+".wip", wip(old, s.Name), wip(new, s.Name))
 	}
 	// A removed state's change, by name: each move removed with it is
 	// listed there, under the first of its ends removed in old's order.
@@ -133,7 +194,7 @@ func Diff(old, new Config) []Change {
 	for i, s := range old.Workflow.States {
 		if _, ok := new.StateByName(s.Name); !ok {
 			gone[s.Name] = len(out)
-			add(key(i, s.Name), s.Name, "")
+			add(key(i, s.Name), s.Name, "", madeWith(old, i)...)
 		}
 	}
 	under := func(move string) (int, bool) {
@@ -146,7 +207,16 @@ func Diff(old, new Config) []Change {
 		return i, okFrom || okTo
 	}
 	add("states.order", strings.Join(kept(old, new), ", "), strings.Join(kept(new, old), ", "))
-	add("workflow.initial", old.Workflow.Initial, new.Workflow.Initial)
+	initial := "workflow.initial"
+	if at != "" {
+		initial = "initial"
+	}
+	add(initial, old.Workflow.Initial, new.Workflow.Initial)
+	for _, s := range new.Workflow.States {
+		if was, is, ok := approveMoved(old, new, s.Name); ok {
+			add("states."+s.Name+".approve_to", was, is)
+		}
+	}
 
 	// Moves share a rule when one edge of old defines them, as the editor
 	// says it: an edit is one change on all of those that get its value.
@@ -182,13 +252,13 @@ func Diff(old, new Config) []Change {
 		p := "moves." + k
 		switch {
 		case !inB:
-			add(p, "", k)
+			add(p, "", k, ruleOf(a)...)
 		case !inA:
 			if i, ok := under(k); ok {
 				out[i].Moves = append(out[i].Moves, k)
 				continue
 			}
-			add(p, k, "")
+			add(p, k, "", ruleOf(b)...)
 		default:
 			rule(k, "label", b.Label, a.Label)
 			gb, ga := members(b.Guards), members(a.Guards)
@@ -197,14 +267,78 @@ func Diff(old, new Config) []Change {
 			}
 		}
 	}
+	return out
+}
 
-	ob, nb := members(old), members(new)
-	for _, m := range []map[string]string{ob, nb} {
-		delete(m, "workflow")
-		delete(m, "columns")
+// approveMoved says where Approve led from a state that waits for an
+// approval on both sides and leads now, "" for no Approve, when that
+// changed. A person approves by it, and no other change says it: a new
+// order of the states or the moves, a move added or taken away, its label
+// or its people each can change it.
+func approveMoved(old, new Config, state string) (was, is string, ok bool) {
+	s, _ := old.StateByName(state)
+	t, _ := new.StateByName(state)
+	if !s.OpensApproval() || !t.OpensApproval() {
+		return "", "", false
 	}
-	for _, name := range union(ob, nb) {
-		add(name, ob[name], nb[name])
+	was, is = old.approveTo(s), new.approveTo(t)
+	return was, is, was != is
+}
+
+// approveTo is where Approve leads from a state, "" for nowhere: by
+// ForwardApproval, and out of a step the arcs approvers approve, as the
+// project's page has it (web/src/lib/arcActions.ts), by the first move on in
+// the config's order that asks no reason and does not close.
+func (c *Config) approveTo(s State) string {
+	if s.Approvers != ApproversArcs {
+		e, _ := c.ForwardApproval(s.Name)
+		return e.To
+	}
+	for _, e := range c.Workflow.Transitions {
+		if to, _ := c.StateByName(e.To); contains(e.From, s.Name) && c.stateIndex(e.To) > c.stateIndex(s.Name) && to.Category != CategoryClosed && !e.Guards.RequiresReason {
+			return e.To
+		}
+	}
+	return ""
+}
+
+// stateMembers is each setting of a state as a change to it says it, "" or
+// false for one it has not.
+func stateMembers(cfg Config, s State) []Setting {
+	out := []Setting{{"label", s.Label}, {"description", s.Description}, {"category", s.Category},
+		{"awaits_human", strconv.FormatBool(s.AwaitsHuman)}, {"approvers", s.Approvers},
+		{"required_fields", strings.Join(s.RequiredFields, ", ")}}
+	if !guardDiffOneOf.Off() {
+		out = append(out, Setting{"required_one_of", OneOfText(s.RequiredOneOf)})
+	}
+	return append(out, Setting{"wip", wip(cfg, s.Name)})
+}
+
+// madeWith is what the state at place i of cfg is made with: the state it
+// stands after, and each setting it has.
+func madeWith(cfg Config, i int) []Setting {
+	after := ""
+	if i > 0 {
+		after = cfg.Workflow.States[i-1].Name
+	}
+	out := []Setting{{"after", after}}
+	for _, m := range stateMembers(cfg, cfg.Workflow.States[i]) {
+		if m.Value != "" && m.Value != "false" {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+// ruleOf is what a move is made with: its label and each guard it has.
+func ruleOf(e Transition) []Setting {
+	var out []Setting
+	if e.Label != "" {
+		out = append(out, Setting{"label", e.Label})
+	}
+	guards := members(e.Guards)
+	for _, name := range union(guards, nil) {
+		out = append(out, Setting{"guards." + name, guards[name]})
 	}
 	return out
 }
@@ -510,7 +644,7 @@ func CoordinatorMovesAdded(old, new Config) []problem.Violation {
 		at     string
 		before *Config
 		after  *Config
-	}{{"", &old, &new}, {"arc_workflow.", old.ForType(old.ArcType()), new.ForType(new.ArcType())}} {
+	}{{"", &old, &new}, {arcAt, old.ForType(old.ArcType()), new.ForType(new.ArcType())}} {
 		before, after := moves(*sc.before), moves(*sc.after)
 		for _, k := range union(before, after) {
 			e, inA := after[k]

@@ -40,11 +40,12 @@ async function allowFromSelected(page: Page, to: string) {
   await page.getByTestId('wf-rules-apply').click()
 }
 
-async function reviewAndSave(page: Page, confirm: boolean) {
+async function reviewAndSave(page: Page, confirm: boolean, reads: string[] = []) {
   await expect(page.getByTestId('wf-bar')).toContainText('nothing stops a save')
   await page.getByTestId('wf-review-open').click()
   const sheet = page.getByTestId('wf-review')
   await expect(sheet).toBeVisible()
+  for (const words of reads) await expect(page.getByTestId('wf-changes')).toContainText(words)
   await expect(page.getByTestId('wf-save')).toHaveText(confirm ? 'Save…' : 'Save')
   await page.getByTestId('wf-save').click()
   if (confirm) {
@@ -74,7 +75,8 @@ test('a state added on the map, then removed while it holds a ticket, strands no
   await col(page, initial).click()
   await allowFromSelected(page, 'Needs design')
   await expect(page.getByTestId('wf-sel')).toContainText('Needs design')
-  await reviewAndSave(page, true)
+  // What is new says what it is made with (BAT-298).
+  await reviewAndSave(page, true, ['State Needs design added (key needs-design)', 'Category: ', `Allows Needs design → ${initialLabel}`, 'No rules: anyone who may move tickets can make it.'])
   await expect(page.getByText(`Saved: version ${before.config_version + 1}.`, { exact: true })).toBeVisible()
   const added = await config(lead.web)
   expect(added.config_version).toBe(before.config_version + 1)
@@ -147,7 +149,8 @@ test('a removed state is one change, its moves listed under it, and a phone fold
   const has = (a: string, b: string) => d.workflow.transitions.some((e: any) => e.to === b && e.from.includes(a))
   const added = from.flatMap((a: string) => into.filter((b: string) => b !== a && !has(a, b)).map((b: string) => [a, b])).slice(0, 5)
   expect(added).toHaveLength(5)
-  for (const [a, b] of added) d.workflow.transitions.push({ from: [a], to: b })
+  // A person's moves: one an agent may make never folds.
+  for (const [a, b] of added) d.workflow.transitions.push({ from: [a], to: b, guards: { human_only: true } })
   const kept = JSON.stringify({ version: stored.config_version, draft: { cfg: d, map: { qa: initial } } })
   await page.addInitScript((v) => localStorage.setItem('baton.workflow-draft:PA', v), kept)
 
@@ -166,7 +169,7 @@ test('a removed state is one change, its moves listed under it, and a phone fold
     await expect(page.getByTestId('wf-changes')).not.toContainText('Stops allowing')
     if (phone) {
       await expect(rows).toHaveCount(5)
-      await expect(page.getByTestId('wf-changes-more')).toHaveText('4 more changes')
+      await expect(page.getByTestId('wf-changes-more')).toHaveText('4 more changes, all new moves')
     } else await expect(rows).toHaveCount(8)
   }
 
@@ -201,10 +204,10 @@ test('a removed state is one change, its moves listed under it, and a phone fold
     await expect(rows).toHaveCount(8)
     await expect(page.getByTestId('wf-changes-more')).toHaveCount(0)
   }
-  // A description with a line break reads as written: its lines kept (innerText follows the row's white-space), no quotes around it.
+  // A description with a line break reads as written: each of its lines on a line of its own, marked as added, no quotes around it.
   const described = rows.filter({ hasText: 'Ideas, not yet ready.' })
   await expect(described).toHaveCount(1)
-  expect(await described.innerText()).toMatch(/description\nnone\n→ Ideas, not yet ready\.\nSay "later" to park one\./)
+  expect(await described.innerText()).toMatch(/description\s[^"“]*Ideas, not yet ready\.\n[^"“]*Say "later" to park one\./)
   await page.getByTestId('wf-save').click()
   await expect(page.getByTestId('wf-confirm')).toContainText(`Moves 1 ticket from QA to ${named(initial)}`)
   await page.getByTestId('wf-confirm-save').click()

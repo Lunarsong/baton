@@ -6,6 +6,8 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -104,8 +106,53 @@ func TestSlowLineNeedsAsk(t *testing.T) {
 			note(r.Context(), &registry.Spec{Name: c.op}, "PA")
 			time.Sleep(5 * time.Millisecond)
 		})).ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/v1/stub?"+c.query, nil))
-		if got := strings.TrimSpace(buf.String()); !strings.Contains(got, "op="+c.op+" ") || !strings.HasSuffix(got, c.want) {
+		if got := usedPart.ReplaceAllString(strings.TrimSpace(buf.String()), ""); !strings.Contains(got, "op="+c.op+" ") || !strings.HasSuffix(got, c.want) {
 			t.Errorf("%s?%s wrote %q, want it to end with %q", c.op, c.query, got, c.want)
 		}
+	}
+}
+
+// usedPart is what a slow line says the server used.
+var usedPart = regexp.MustCompile(` cpu_ms=(\d+) disk_pages=(\d+)`)
+
+// A slow line tells a request the server computed from one that waited: its
+// cpu_ms is the processor time used while it ran, and no more.
+func TestSlowLineUsed(t *testing.T) {
+	if _, ok := readUsage(); !ok {
+		t.Skip("this system does not say what a process used")
+	}
+	defer SetSlowAfter(time.Millisecond)()
+	const busy = 60 * time.Millisecond
+	cpuOf := func(run func()) (cpu, ms int) {
+		t.Helper()
+		var buf bytes.Buffer
+		slowLog(slog.New(slog.NewTextHandler(&buf, nil)), http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+			note(r.Context(), &registry.Spec{Name: "stub.read"}, "PA")
+			run()
+		})).ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/v1/stub", nil))
+		used := usedPart.FindStringSubmatch(buf.String())
+		took := regexp.MustCompile(` ms=(\d+)`).FindStringSubmatch(buf.String())
+		if used == nil || took == nil {
+			t.Fatalf("the line %q lacks what the server used", buf.String())
+		}
+		cpu, _ = strconv.Atoi(used[1])
+		ms, _ = strconv.Atoi(took[1])
+		return cpu, ms
+	}
+	compute := func() {
+		for from, _ := readUsage(); ; {
+			if now, _ := readUsage(); now.cpu-from.cpu >= busy {
+				return
+			}
+		}
+	}
+	for range 4 {
+		compute() // what ran before a request is not the request's
+	}
+	if cpu, _ := cpuOf(compute); cpu < int(busy.Milliseconds()) {
+		t.Errorf("a request that computed for %v says cpu_ms=%d", busy, cpu)
+	}
+	if cpu, ms := cpuOf(func() { time.Sleep(5 * busy) }); cpu >= ms/2 {
+		t.Errorf("a request that waited %d ms says cpu_ms=%d", ms, cpu)
 	}
 }

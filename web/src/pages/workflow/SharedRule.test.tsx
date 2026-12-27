@@ -31,7 +31,7 @@ const changes: Change[] = [
   shared,
   { path: 'moves.done->ready.guards.requires_reason', before: '', after: 'true' },
   { path: 'moves.in-progress->done', before: '', after: 'in-progress->done' },
-  { path: 'moves.ready->done', before: '', after: 'ready->done' },
+  { path: 'moves.ready->done', before: '', after: 'ready->done', with: [{ name: 'guards.human_only', value: 'true' }] },
 ]
 const check = { valid: true, problems: 0, config_version: 7, workspace: 'PA', violations: [], changes, changes_more: 2, effects: [], warnings: [{ code: 'coordinator_move_added', field: 'moves.ready->done', detail: 'the new people-only move from "Ready" to "Done" falls under the coordinator power other_moves, on in this config' }] } as unknown as ConfigValidateOut
 
@@ -95,8 +95,8 @@ describe.each(Object.keys(reviews) as (keyof typeof reviews)[])('%s', (which) =>
     const d = await draw(which, false)
     expect(d.heading).toBe('Changes · 7')
     expect(d.rows()).toHaveLength(6)
-    expect(d.rows()[1]).toBe('~Changed: 3 moves that share a rule: human only none → trueOn Backlog → Won’t fix, Doing → Won’t fix and Ready → Won’t fix')
-    expect(d.rows()[2]).toBe('~Changed: Done → Ready: requires reason none → true')
+    expect(d.rows()[1]).toBe('~Changed: 3 moves that share a rule: adds “Human only”On Backlog → Won’t fix, Doing → Won’t fix and Ready → Won’t fix')
+    expect(d.rows()[2]).toBe('~Changed: Done → Ready: adds “A reason, given with the move”')
     expect(d.rows()[5]).toBe('and 2 more changes')
     expect(d.more()).toBeNull()
     expect(d.warnings()).toBe('')
@@ -106,7 +106,7 @@ describe.each(Object.keys(reviews) as (keyof typeof reviews)[])('%s', (which) =>
     const d = await draw(which, true)
     expect(d.heading).toBe('Changes · 7')
     expect(d.rows()).toHaveLength(5)
-    expect(d.more()!.textContent).toBe('3 more changes')
+    expect(d.more()!.textContent).toBe('3 more changes, 1 of them a new move')
     // The warning of a move that is folded away is still said.
     expect(d.warnings()).not.toBe('')
     act(() => d.more()!.click())

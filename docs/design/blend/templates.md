@@ -61,7 +61,7 @@ What holds on every view:
 
 **`Reorder`** (to 2d's plan's spec, built here first, 2d's workflow editor uses it): each row it orders carries Move up and Move down, small ghost icon buttons with their words as labels ("Move Steps to reproduce up"), and the row's handle area takes Alt+↑ and Alt+↓. Each move is announced through `aria-live` ("Steps to reproduce, 2 of 4"). The first row's Move up and the last row's Move down are disabled, not hidden, so the row keeps its shape. There is no drag-only path. On a phone the two buttons are 44 pixels and sit at the row's end.
 
-**`Diff`** (to 2d's plan's spec; the follow-up's proposal card adopts it): a panel whose lines are in mono, each marked + or − in words for a screen reader ("added", "removed") as well as by tone (`--success-bg`, `--danger-bg`). A changed field shows as its old line then its new one; unchanged parts fold to "3 unchanged fields". Two columns on a desktop, before and after; one on a phone, each change's old line over its new one. "And n more changes" ends a long diff with Show all.
+**`Diff`** (to 2d's plan's spec; a proposal's card draws a template's changes with it, and a list of a config's changes a text's lines): a panel whose lines are in mono, each marked + or − in words for a screen reader ("added", "removed") as well as by tone (`--success-bg`, `--danger-bg`). A changed field shows as its old line then its new one; unchanged parts fold to "3 unchanged fields". Two columns on a desktop, before and after; one on a phone, each change's old line over its new one. "And n more changes" ends a long diff with Show all.
 
 ## Loading, empty and error
 

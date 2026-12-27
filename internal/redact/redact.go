@@ -42,7 +42,15 @@ var (
 	// redaction rewrote, from the text as redacted (R335): doc's, which
 	// app hands here, since redact imports no doc.
 	namesRebuild func(c *core.Cmd, versionIDs []string, seq int64) error
+	// searchRebuild makes the search copies of the decisions a redaction
+	// rewrote anew, from their texts as redacted: decision's, which app
+	// hands here, since redact imports no decision.
+	searchRebuild func(c *core.Cmd, decisionIDs []string) error
 )
+
+// UseSearchRebuild sets what makes a redacted decision's search copy anew;
+// a redaction that rewrites a decision or an answer without one refuses.
+func UseSearchRebuild(fn func(c *core.Cmd, decisionIDs []string) error) { searchRebuild = fn }
 
 // UseNamesRebuild sets what rebuilds a redacted version's document's
 // names; a redaction that rewrites a version without one refuses.

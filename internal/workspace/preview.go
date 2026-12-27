@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
-	"unicode/utf8"
 
 	"baton/internal/api"
 	"baton/internal/core"
@@ -17,12 +16,10 @@ import (
 
 // config.validate's page (slice 2d plan, section 5; R174's CM2D-G5;
 // R176): the whole answer at most 64 KB even with full=true, the first 40
-// changes without it, each change at most 200 characters, its before and
-// after cut with "…", and at most 20 ticket keys a state.
+// changes without it (workflow.List), and at most 20 ticket keys a state.
 const (
 	validatePage     = 64 << 10
 	changesListed    = 40
-	changeChars      = 200
 	effectTicketKeys = 20
 )
 
@@ -93,10 +90,10 @@ func validateConfig(ctx context.Context, c *core.ReadCmd, in *api.ConfigValidate
 
 // pageAnswer fills config.validate's 64 KB page in R176's order: the
 // violations, never cut below the first that names each state; then the
-// changes, each cut to 200 characters, the first 40 unless full; then the
-// effects; then the warnings. Each part stops at the first row that does
-// not fit, and its cut is counted (changes_more, effects_more,
-// warnings_more); problems counts every violation.
+// changes, a long one narrowed or cut (workflow.List), the first 40 unless
+// full; then the effects; then the warnings. Each part stops at the first
+// row that does not fit, and its cut is counted (changes_more,
+// effects_more, warnings_more); problems counts every violation.
 func pageAnswer(out *api.ConfigValidateOut, violations []problem.Violation, changes []workflow.Change, effects []api.StateEffect,
 	warnings []problem.Violation, full bool) {
 	used := core.EncodedLen(out) + len(`,"changes_more":999999,"effects":[],"effects_more":999999,"warnings_more":999999`)
@@ -123,16 +120,11 @@ func pageAnswer(out *api.ConfigValidateOut, violations []problem.Violation, chan
 		}
 		room = false
 	}
-	for i, ch := range changes {
-		if !full && i >= changesListed {
-			break
-		}
-		if ch = cutChange(ch); !fits(ch) {
-			break
-		}
-		out.Changes = append(out.Changes, ch)
+	most := changesListed
+	if full {
+		most = 0
 	}
-	out.ChangesMore = len(changes) - len(out.Changes)
+	out.Changes, out.ChangesMore = workflow.List(changes, most, workflow.LongChanges, func(ch workflow.Change) bool { return fits(ch) })
 	for _, e := range effects {
 		if !fits(e) {
 			break
@@ -165,38 +157,6 @@ func violationState(field string) string {
 		}
 	}
 	return ""
-}
-
-// cutChange keeps a change within changeChars characters: the path whole,
-// then before and after sharing the rest, each cut ending in "…".
-func cutChange(ch workflow.Change) workflow.Change {
-	room := changeChars - utf8.RuneCountInString(ch.Path)
-	b, a := utf8.RuneCountInString(ch.Before), utf8.RuneCountInString(ch.After)
-	if b+a <= room {
-		return ch
-	}
-	half := room / 2
-	switch {
-	case b <= half:
-		ch.After = cut(ch.After, room-b)
-	case a <= half:
-		ch.Before = cut(ch.Before, room-a)
-	default:
-		ch.Before, ch.After = cut(ch.Before, half), cut(ch.After, room-half)
-	}
-	return ch
-}
-
-// cut keeps s within n characters, the last a "…" when it cuts.
-func cut(s string, n int) string {
-	if utf8.RuneCountInString(s) <= n {
-		return s
-	}
-	if n < 1 {
-		return "…"
-	}
-	r := []rune(s)
-	return string(r[:n-1]) + "…"
 }
 
 // stateEffects is what the change does to each state's tickets: those a

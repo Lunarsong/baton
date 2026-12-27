@@ -43,9 +43,10 @@ test('a proposal’s changed text reads as its lines, diffed line by line, with 
 
   await page.goto(`/p/${key}`)
   const card = page.getByTestId('proposal-card')
-  const diff = card.getByTestId('proposal-diff')
+  const list = card.getByTestId('wf-changes')
+  const diff = list.getByTestId('wf-change-lines')
   await expect(diff).toBeVisible()
-  await expect(diff).toHaveAttribute('data-layout', size === '390' ? 'one-column' : 'two-columns')
+  await expect(diff).toHaveAttribute('data-layout', 'one-column')
   if (shots) {
     await card.getByText('Changes', { exact: true }).scrollIntoViewIfNeeded()
     await page.screenshot({ path: join(shots, `changes-${size}.png`) })
@@ -53,7 +54,7 @@ test('a proposal’s changed text reads as its lines, diffed line by line, with 
   }
 
   // No JSON escapes anywhere in the Changes: a backslash then n, or a backslash then a quote.
-  expect(await diff.innerText()).not.toMatch(/\\n|\\"/)
+  expect(await list.innerText()).not.toMatch(/\\n|\\"/)
   // The rules line by line: each changed line its old and new text, the added one, the rest folded.
   const plus = diff.locator('[data-sign="+"]')
   const minus = diff.locator('[data-sign="-"]')
@@ -62,15 +63,11 @@ test('a proposal’s changed text reads as its lines, diffed line by line, with 
   await expect(minus.filter({ hasText: 'Keep a claim under a day.' })).toHaveCount(1)
   await expect(plus.filter({ hasText: 'Keep a claim under half a day.' })).toHaveCount(1)
   await expect(plus.filter({ hasText: 'Ask the coordinator when stuck.' })).toHaveCount(1)
-  await expect(diff).toContainText('2 unchanged lines')
   await expect(diff).toContainText('4 unchanged lines')
   await expect(diff).not.toContainText('Run the focused tests first.')
-  // The kind's roles, a list added whole, as its entries, each under its path and as written.
-  await expect(diff).toContainText(/decision_kinds\[\d+\]\.roles\[0\]/)
-  await expect(diff).toContainText(/decision_kinds\[\d+\]\.roles\[1\]/)
-  await expect(plus.filter({ hasText: /owner$/ })).toHaveCount(1)
-  await expect(plus.filter({ hasText: /lead$/ })).toHaveCount(1)
-  await expect(diff).not.toContainText('"owner"')
+  // The kind by its name, with its roles as written: no place in a list, no quotes.
+  await expect(list.locator(':scope > li').filter({ hasText: 'Decision kinds: merge roles' })).toContainText('owner and lead')
+  await expect(list).not.toContainText(/\[\d+\]|"owner"/)
 
   // The body as JSON stays JSON, escapes and all.
   await card.getByTestId('proposal-json').locator('summary').click()
@@ -83,14 +80,13 @@ test('a state added whole reads as its fields, its two-line description as two l
   if (shots) await setLook(lead, { palette: 'graphite', theme: 'dark' })
   const base = await config(lead.web)
   const coord = await agentOn(lead.web, 'PA', 'coord-1', 'box-k', 'coordinator', ['read', 'write', 'propose'])
-  const n = base.config.workflow.states.length
   const state = { name: 'qa', category: 'active', label: 'QA check', description: 'Checked by a person before review.\nSay "ready" when it passes.' }
   const workflow = { ...base.config.workflow, states: [...base.config.workflow.states, state] }
   const key = await propose(coord.session, 'PA', 'config.change', { expected_version: base.config_version, config: { ...base.config, workflow } }, { ws: 'PA' }, 'A person checks the work before review.')
 
   await page.goto(`/p/${key}`)
   const card = page.getByTestId('proposal-card')
-  const diff = card.getByTestId('proposal-diff')
+  const diff = card.getByTestId('wf-changes')
   await expect(diff).toBeVisible()
   if (shots) {
     await card.getByText('Changes', { exact: true }).scrollIntoViewIfNeeded()
@@ -98,13 +94,12 @@ test('a state added whole reads as its fields, its two-line description as two l
     await diff.screenshot({ path: join(shots, `state-added-diff-${size}.png`) })
   }
 
-  // No JSON escapes, no braces: the state is its fields, each under its path and as written.
+  // No JSON escapes, no braces: the state is a row, what it is made with beneath it, as written.
   const text = await diff.innerText()
   expect(text).not.toMatch(/\\n|\\"/)
   expect(text).not.toContain('{')
-  for (const field of ['category', 'description', 'label', 'name']) await expect(diff).toContainText(`workflow.states[${n}].${field}`)
-  const plus = diff.locator('[data-sign="+"]')
-  await expect(plus.filter({ hasText: /QA check$/ })).toHaveCount(1)
-  // The description as its two lines (innerText follows the Diff's white-space), its quote as a quote.
-  expect(await plus.filter({ hasText: 'Checked by a person before review.' }).innerText()).toMatch(/Checked by a person before review\.\nSay "ready" when it passes\./)
+  const row = diff.locator(':scope > li').filter({ hasText: 'State QA check added (key qa)' })
+  await expect(row).toContainText('Category: active.')
+  // The description as its two lines (innerText follows the list's white-space), its quote as a quote.
+  expect(await row.innerText()).toMatch(/Checked by a person before review\.\nSay "ready" when it passes\./)
 })

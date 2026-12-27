@@ -291,12 +291,15 @@ export function sectionChangeWords(path: string, before: string, after: string):
   const keys = (x: object, y: object) => [...new Set([...Object.keys(x), ...Object.keys(y)])].sort()
   if (path === 'timings') {
     for (const t of TIMINGS) say(t.label, a[t.key], b[t.key], (v) => (v ? duration(v as number) : `${duration(t.def)} (the default)`))
+    say('Quiet hours', a.quiet_hours, b.quiet_hours, (v) => (v === undefined ? `${DEFAULT_QUIET_HOURS} (the default)` : String(v)))
+    // A timing the tab does not know is said by its name.
+    for (const k of keys(a, b).filter((x) => x !== 'quiet_hours' && !TIMINGS.some((t) => t.key === x))) say(k.replace(/_/g, ' '), a[k], b[k], (v) => (v === undefined ? 'none' : JSON.stringify(v)))
   } else if (path === 'limits') {
     const n = (v: unknown) => (v ? String(v) : 'none')
     say('this workspace', a.workspace, b.workspace, n)
     for (const scope of ['roles', 'agents'] as const) {
       const [x, y] = [(a[scope] ?? {}) as Record<string, number>, (b[scope] ?? {}) as Record<string, number>]
-      for (const name of keys(x, y)) say(name, x[name], y[name], n)
+      for (const name of keys(x, y)) say(`the ${scope === 'roles' ? 'role' : 'agent'} ${name}`, x[name], y[name], n)
     }
   } else {
     for (const k of keys(a, b)) {
