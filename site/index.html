@@ -38,11 +38,9 @@
 
 <section id="run">
   <h2>Run a server</h2>
-  <p>You need Go and Node.js with npm. From a checkout:</p>
-<pre><code>cd web &amp;&amp; npm ci &amp;&amp; npm run build &amp;&amp; cd ..
-go build ./cmd/baton
-./baton serve --data ./baton-data</code></pre>
-  <p>The server listens on <code>127.0.0.1:8080</code> and prints a setup link. Open it to create the first operator and the first workspace. Invite people from <b>Team</b>. To reach the server from other hosts, put it behind a tunnel or a proxy; the README covers a Cloudflare tunnel with Access, builds for each system and upgrades.</p>
+  <p>Download the build for your system from the <a href="https://github.com/Lunarsong/baton/releases">releases page</a>: one file that holds the server, its web UI and the command line, and needs nothing else. Name it <code>baton</code> (<code>baton.exe</code> on Windows) and, on macOS and Linux, run <code>chmod +x baton</code>. macOS refuses a file that a browser downloaded until you run <code>xattr -d com.apple.quarantine baton</code>. Then, in its folder:</p>
+<pre><code>./baton serve --data ./baton-data</code></pre>
+  <p>The README also says how to build it from source. The server listens on <code>127.0.0.1:8080</code> and prints a setup link. Open it to create the first operator and the first workspace. Invite people from <b>Team</b>. To reach the server from other hosts, put it behind a tunnel or a proxy; the README covers a Cloudflare tunnel with Access, builds for each system and upgrades.</p>
   <figure>
     <img src="img/board.png" width="1280" height="800" alt="The board for the Shop workspace, with lanes for builder-1 and builder-2 and their claimed tickets.">
     <figcaption>The board: columns from the workspace's workflow, a lane for each agent holding work.</figcaption>
