@@ -16,9 +16,10 @@
 //   moreLabel (n) => string           "+N"'s name, where it opens something else
 //   size      'md' | 'sm'             the Thumbnail's size
 //   testId, className
-import { useRef, useState, type KeyboardEvent } from 'react'
+import { useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { cx } from '../lib/cx'
 import { guard } from '../lib/guard'
+import { usePictures } from '../lib/previews'
 import s from './Picture.module.css'
 import { canOpen, MoreTile, Thumbnail, type Picture } from './Thumbnail'
 
@@ -46,14 +47,17 @@ export interface PictureStripProps {
   className?: string
 }
 
-export function PictureStrip({ pictures, omitted = 0, label, moreLabel, onOpen, size = 'md', testId, className }: PictureStripProps) {
-  const { draw, more } = stripLayout(pictures.length, omitted)
+export function PictureStrip({ pictures: read, omitted = 0, label, moreLabel, onOpen, size = 'md', testId, className }: PictureStripProps) {
+  const { draw, more } = stripLayout(read.length, omitted)
+  const pictures = usePictures(useMemo(() => read.slice(0, draw), [read, draw]))
   // The stops: each picture that opens (or links its file), then "+N".
   const stops: number[] = []
   for (let i = 0; i < draw; i++) if (canOpen(pictures[i]) || (pictures[i].state === 'no_preview' && pictures[i].href)) stops.push(i)
   if (more > 0) stops.push(draw)
-  const [at, setAt] = useState(0)
-  const active = Math.min(at, Math.max(0, stops.length - 1))
+  // The tile the strip was left at, not its place among the stops: a tile
+  // before it becomes a stop once its picture is made.
+  const [at, setAt] = useState(-1)
+  const active = Math.max(0, stops.indexOf(at))
   const refs = useRef<(HTMLButtonElement | HTMLAnchorElement | null)[]>([])
 
   function onKeyDown(e: KeyboardEvent<HTMLUListElement>) {
@@ -62,7 +66,7 @@ export function PictureStrip({ pictures, omitted = 0, label, moreLabel, onOpen, 
     const next = e.key === 'ArrowRight' ? Math.min(n - 1, active + 1) : e.key === 'ArrowLeft' ? Math.max(0, active - 1) : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1
     if (next < 0) return
     e.preventDefault()
-    setAt(next)
+    setAt(stops[next])
     const el = refs.current[stops[next]]
     el?.focus()
     el?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
@@ -74,8 +78,8 @@ export function PictureStrip({ pictures, omitted = 0, label, moreLabel, onOpen, 
 
   return (
     <ul className={cx(s.strip, className)} aria-label={label} data-testid={testId} onKeyDown={onKeyDown} data-strip="">
-      {pictures.slice(0, draw).map((p, i) => (
-        <li key={p.key}>
+      {pictures.map((p, i) => (
+        <li key={p.key} onFocus={() => setAt(i)}>
           <Thumbnail
             picture={p}
             size={size}
@@ -84,14 +88,14 @@ export function PictureStrip({ pictures, omitted = 0, label, moreLabel, onOpen, 
               refs.current[i] = el
             }}
             onOpen={() => {
-              setAt(Math.max(0, stops.indexOf(i)))
+              setAt(i)
               onOpen(i)
             }}
           />
         </li>
       ))}
       {more > 0 && (
-        <li>
+        <li onFocus={() => setAt(draw)}>
           <MoreTile
             count={more}
             label={moreLabel?.(more)}
@@ -101,7 +105,7 @@ export function PictureStrip({ pictures, omitted = 0, label, moreLabel, onOpen, 
               refs.current[draw] = el
             }}
             onOpen={() => {
-              setAt(stops.length - 1)
+              setAt(draw)
               onOpen(draw)
             }}
           />

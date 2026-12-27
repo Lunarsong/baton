@@ -353,13 +353,16 @@ function matchingClose(tokens: Token[], idx: number): Token | undefined {
  * An attachment: image (ruling 34). Listed in the read's refs, the
  * placeholder the page draws as the picture, carrying its id, state and alt
  * text, and the alt text as its words; not listed, the text as typed, which
- * loads nothing.
+ * loads nothing. One whose preview is being made carries ready, as it will
+ * be: the HTML is then the same once it is made, so a read that says so
+ * leaves the text as it is on the page, and what is open in it open.
  */
 function attachmentImage(id: string, alt: string, src: string, refs: Refs | undefined, m: MarkdownIt): string {
   const e = m.utils.escapeHtml
   const ref = refs?.get(id)
   if (!ref && !attachmentOnly.off()) return e(`![${alt}](${src})`)
-  return `<span data-attachment="${e(id)}" data-state="${e(ref?.state ?? 'ready')}" data-alt="${e(alt)}">${e(alt || 'picture')}</span>`
+  const state = !ref || ref.state === 'pending' ? 'ready' : ref.state
+  return `<span data-attachment="${e(id)}" data-state="${e(state)}" data-alt="${e(alt)}">${e(alt || 'picture')}</span>`
 }
 
 function hostOf(url: string): string {

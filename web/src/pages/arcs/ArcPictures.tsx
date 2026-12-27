@@ -14,6 +14,7 @@ import { TRUST_FEED, useApi } from '../../api/useApi'
 import { Markdown } from '../../components/Markdown'
 import { ChevronDown, ChevronUp, ImageIcon } from '../../icons'
 import { bytesText, pictureOf, pixelsText, refsById } from '../../lib/attachments'
+import { usePreviews } from '../../lib/previews'
 import { ImageCompare } from '../../ui/ImageCompare'
 import { ImageViewer } from '../../ui/ImageViewer'
 import { Panel } from '../../ui/Panel'
@@ -84,13 +85,14 @@ function PicturesBody({ arc }: { arc: string }) {
   // so Hide and Show again read nothing (R383).
   const read = useApi(picturesKey(arc), () => call(() => api.GET('/v1/tickets/{key}/pictures', { params: { path: { key: arc } } })), { trust: TRUST_FEED })
   const items = useArcItems(arc)
+  const drawn = usePreviews(read.data?.refs ?? [])
   const [viewing, setViewing] = useState<number>()
   const [comparing, setComparing] = useState<[number, number]>()
   if (!read.data) {
     return <div className={s.body}>{read.loading ? <Spinner size={14} label="Reading the pictures" /> : <p className={s.failed}>The pictures could not be read. Reload the page to try again.</p>}</div>
   }
   const d: Out = read.data
-  const refs = refsById(d.refs)
+  const refs = refsById(drawn)
   // The plan's numbers, as The plan draws them: live steps by position.
   const live = [...(items.data?.items ?? [])].filter((i) => i.state !== 'dropped').sort((a, b) => a.position - b.position)
   const number = (id: string) => {

@@ -16,10 +16,11 @@ import { nameSlots, type NameSlot } from '../lib/docNames'
 import { refMap, renderInlineMarkdown, renderMarkdown, type Refs } from '../lib/markdown'
 import { memberHref, mentionName, mentionSlots, type MentionSlot } from '../lib/mentions'
 import type { PageRef } from '../lib/interactivePages'
+import { pictureNow, useWaiting } from '../lib/previews'
 import { annotateLinks } from '../lib/where'
 import { ImageViewer } from '../ui/ImageViewer'
 import pic from '../ui/Picture.module.css'
-import type { Picture } from '../ui/Thumbnail'
+import { offWords, type Picture } from '../ui/Thumbnail'
 import { AttachmentRef } from './AttachmentRef'
 import { DecisionPeek, type Peek } from './DecisionPeek'
 import { Diagram } from './Diagram'
@@ -110,10 +111,16 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, attrs: 
   return e
 }
 
+/** What each picture's node was drawn from, so one that would be the same stays. */
+const drawnFrom = new WeakMap<HTMLElement, string>()
+
 /**
  * Draws each placeholder the renderer left for a listed attachment as its
  * picture: the image's address is built from the refs (its ticket and id),
- * never read from the text. Returns the pictures in the text's order.
+ * never read from the text. One whose preview was being made when the text
+ * was read is drawn as it is now (lib/previews). A picture drawn before
+ * that would be drawn the same is left as it is, with the focus and what is
+ * open of it. Returns the pictures in the text's order.
  */
 export function drawPictures(root: HTMLElement, refs: Refs, chips: boolean): Picture[] {
   const out: Picture[] = []
@@ -125,8 +132,10 @@ export function drawPictures(root: HTMLElement, refs: Refs, chips: boolean): Pic
     // is its card's (pageSlots), never a picture.
     if (!ref || ph.closest('[data-bare]') || ref.kind === 'page') return
     const alt = ph.dataset.alt ?? ''
-    const p = pictureOf(ref, alt, `${ref.id}#${i}`)
+    const p = pictureNow(pictureOf(ref, alt, `${ref.id}#${i}`))
     out.push(p)
+    const from = JSON.stringify([out.length - 1, chips, p])
+    if (drawnFrom.get(ph) === from) return
     let node: HTMLElement
     if (p.src) {
       node = el('button', chips ? pic.chip : s.mdImg, { type: 'button', 'data-picture': ref.id, 'data-index': String(out.length - 1), 'aria-label': `Open the picture: ${alt || 'untitled'}`, ...(chips && alt ? { title: alt } : {}) })
@@ -141,10 +150,10 @@ export function drawPictures(root: HTMLElement, refs: Refs, chips: boolean): Pic
       node.append(fr)
       if (chips) node.append(Object.assign(el('span', pic.t), { textContent: alt || 'Picture' }))
     } else {
-      const words = ref.state === 'redacted' ? `Redacted${p.redacted ? ` ${p.redacted}` : ''}` : ref.state === 'pending' ? 'On its way' : ref.state === 'no_preview' ? 'No preview' : 'Withdrawn'
-      if (ref.state === 'no_preview' && p.href) {
-        node = el('a', chips ? pic.chip : s.mdOff, { href: p.href, target: '_blank', rel: 'noopener', 'data-state': ref.state })
-      } else node = el('span', chips ? `${pic.chip} ${pic.chipOff}` : s.mdOff, { role: 'img', 'data-state': ref.state })
+      const words = p.state === 'redacted' ? `Redacted${p.redacted ? ` ${p.redacted}` : ''}` : offWords(p).title
+      if (p.state === 'no_preview' && p.href) {
+        node = el('a', chips ? pic.chip : s.mdOff, { href: p.href, target: '_blank', rel: 'noopener', 'data-state': p.state })
+      } else node = el('span', chips ? `${pic.chip} ${pic.chipOff}` : s.mdOff, { role: 'img', 'data-state': p.state })
       node.setAttribute('aria-label', `${alt || 'A picture'}: ${words}`)
       // A chip cuts its words at the line's end, its hover text whole.
       if (chips) {
@@ -154,6 +163,7 @@ export function drawPictures(root: HTMLElement, refs: Refs, chips: boolean): Pic
     }
     node.dataset.attachment = ref.id
     node.dataset.alt = alt
+    drawnFrom.set(node, from)
     ph.replaceWith(node)
   })
   return out
@@ -447,14 +457,16 @@ export function Markdown({ text, inline, compact, headingBase = 3, place, where,
     setOpened([])
   }, [html, inPlace])
   // The pictures the refs list, drawn in the placeholders' places; those
-  // open in place stay marked open.
+  // open in place stay marked open. One whose preview is being made is
+  // drawn again once it is (made changes then), and no other with it.
+  const made = useWaiting(pictures)
   useLayoutEffect(() => {
     const root = ref.current
     if (!root) return
     setPictures(drawPictures(root, map, !!pictureChips || !!inline))
     if (!inPlace) return
     root.querySelectorAll<HTMLElement>('button[data-picture][data-index]').forEach((b) => markOpen(b, openedRef.current.some((o) => o.i === Number(b.dataset.index))))
-  }, [html, map, pictureChips, inline, inPlace])
+  }, [html, map, pictureChips, inline, inPlace, made])
   const fold = (i: number) => {
     const o = openedRef.current.find((x) => x.i === i)
     if (!o) return
