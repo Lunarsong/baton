@@ -240,7 +240,8 @@ func arcArgs(ws int64, arcs []string, before ...any) []any {
 	return args
 }
 
-// rollupKids reads the direct children of the arcs, by number.
+// rollupKids reads the direct children of the arcs, by number: + keeps SQLite
+// from walking the workspace's every ticket to have one arc's in that order.
 func rollupKids(ctx context.Context, q store.Queryer, ws int64, arcs []string) ([]*rollupChild, error) {
 	rows, err := q.QueryContext(ctx, `SELECT p.id, t.id, t.number, t.type, t.state, t.fields,
 		(SELECT MIN(e.seq) FROM event e WHERE e.workspace_id = t.workspace_id AND e.object_id = t.id AND e.type || '' = ?),
@@ -322,7 +323,7 @@ func fromArcsAndKids(arcs []string) string {
 // no send back (one asking a reason); 0 when there is none yet.
 func planApprovals(ctx context.Context, q store.Queryer, ws int64, cfg *workflow.Config, arcs []string) (map[string]int64, error) {
 	rows, err := q.QueryContext(ctx, "SELECT p.id, e.seq, e.payload"+fromArcs(arcs)+
-		"CROSS JOIN event e WHERE e.workspace_id = p.workspace_id AND e.object_id = p.id AND e.type || '' = ? ORDER BY +e.seq",
+		"CROSS JOIN event e WHERE e.workspace_id = p.workspace_id AND e.object_id = p.id AND e.type || '' = ? ORDER BY e.seq",
 		append(arcArgs(ws, arcs), EventTransitioned)...)
 	if err != nil {
 		return nil, err

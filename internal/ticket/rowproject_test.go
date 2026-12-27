@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -101,7 +103,7 @@ func TestListWithProject(t *testing.T) {
 		made, _, dropped := w.planItem(review, "Points are earned", "A paid order adds points"), w.planItem(review, "Points are spent", ""), w.planItem(review, "Points expire", "")
 		w.create(w.lead, apitest.PA, body{"title": "Earn points", "parent": review, "fields": body{"from_item": made}})
 		w.setStep(review, dropped, "dropped")
-		w.create(w.lead, apitest.PA, body{"type": "arc", "title": "Points for friends", "parent": review})
+		friends := w.create(w.lead, apitest.PA, body{"type": "arc", "title": "Points for friends", "parent": review})
 		w.move(plan, review, "plan-review", nil)
 		w.Advance(time.Minute)
 		asked := w.arcIn("shaping", "Returns desk")
@@ -114,8 +116,13 @@ func TestListWithProject(t *testing.T) {
 				c.Call("read_marker.set", nil, body{"scope": "ticket", "workspace": apitest.PA, "ticket": key, "seq": w.get(c, key, nil).ReadSeq}).WantSuccess(t)
 			}
 		}
-		w.child(building, "Vouchers")
+		_, vouchers := splitKey(t, w.child(building, "Vouchers")) // made from a step another project dropped
+		if _, err := w.Store().W.ExecContext(t.Context(), "UPDATE ticket SET fields = ? WHERE workspace_id = ? AND number = ?", `{"from_item":"`+dropped+`"}`, w.WS(apitest.PA), vouchers); err != nil {
+			t.Fatal(err)
+		}
 		w.create(dev, apitest.PA, body{"title": "Points on the receipt", "parent": review})
+		w.Advance(time.Minute)
+		w.appendEntry(dev, friends, body{"type": "note", "body": "Friends share one balance."}) // a change on the project under review alone
 
 		readers := map[string]*apitest.Client{"lead": w.lead, "dev-1": dev, "dee": dee, "vic": vic, "impl-1": impl, "plan-1": plan, "lead's CLI": w.humanCLI(apitest.LeadHandle, apitest.PA)}
 		seen, named := map[string]int{}, map[string]bool{}
@@ -144,6 +151,14 @@ func TestListWithProject(t *testing.T) {
 					named[want.Rollup.Blocked[0].Decision] = true
 				}
 			}
+			// A project under another is its parent's child as well as itself.
+			own, above := rows[friends].Project, rows[review].Project
+			if at := own.Rollup.LastAt; at != own.ChangedAt || above.Rollup.LastAt != at || above.ChangedAt == at {
+				t.Errorf("%s: %s, under %s, changed at %d; its last_at is %d and that of %s, itself changed at %d, is %d; want the same", who, friends, review, own.ChangedAt, at, review, above.ChangedAt, above.Rollup.LastAt)
+			}
+			if s := above.SinceSeen; s != nil && who != "dev-1" && !slices.Contains(s.Keys, friends) {
+				t.Errorf("%s: since they looked at %s, %v changed; want %s among them", who, review, s.Keys, friends)
+			}
 			if _, rows := w.listKeys(c, url.Values{"parent": {building}, "with": {"project"}}); rows[task].Key == "" || rows[task].Project != nil {
 				t.Errorf("%s: a ticket that is no project lists %+v", who, rows[task])
 			}
@@ -160,60 +175,228 @@ func TestListWithProject(t *testing.T) {
 	})
 }
 
-// TestListWithProjectCost (BAT-293): a page of projects takes one request's
-// worth of shared reads and then only what each project's own rollup,
-// since_seen and approval take, so 12 more projects cost 12 times what one
-// does; and a page stops at ProjectPageBudget, its next going on from it,
-// with no project past the budget read.
+// projectTrio makes a building project, whose key it gives, an effort under it whose plan waits
+// for approval, and another project, and has each of them read all that a
+// project may need read: decisions of two people, a ticket made from a
+// dropped step, a question to a role an agent alone holds, and changes by
+// dev since lead looked.
+func (w *world) projectTrio(dev *apitest.Client, name string) string {
+	w.t.Helper()
+	building := w.blockedArc(name, 2)
+	step := w.planItem(building, "The total counts the discount", "")
+	w.create(w.lead, apitest.PA, body{"title": "Count the discount", "parent": building, "fields": body{"from_item": step}})
+	w.setStep(building, step, "dropped")
+	effort := w.create(w.lead, apitest.PA, body{"type": "arc", "title": name + ", gift cards", "parent": building})
+	w.setState(effort, "shaping")
+	w.planItem(effort, "A gift card pays", "The card is charged")
+	w.move(dev, effort, "plan-review", nil)
+	asking := w.arcIn("building", name+", receipts")
+	kid := w.child(asking, "Print the total")
+	question := w.appendEntry(w.lead, kid, body{"type": "question", "body": "Which font does the receipt use?", "fields": body{"addressee": "role:implementer"}}).Entry.ID
+	w.lead.Call("wait.add", apitest.P{"key": kid}, body{"idempotency_key": "trio-" + kid, "kind": "question", "target": question, "reason": "The font decides the width."}).
+		WantStatus(w.t, http.StatusCreated)
+	for _, key := range []string{building, effort, asking} {
+		w.lead.Call("read_marker.set", nil, body{"scope": "ticket", "workspace": apitest.PA, "ticket": key, "seq": w.get(w.lead, key, nil).ReadSeq}).WantSuccess(w.t)
+		w.create(dev, apitest.PA, body{"title": "Totals of " + key, "parent": key})
+	}
+	return building
+}
+
+// readProjects is lead reading a page of PA's projects through q, with their
+// blocks or without.
+func (w *world) readProjects(q store.Queryer, in api.TicketListIn) *api.TicketListOut {
+	w.t.Helper()
+	lead := &core.Actor{ID: w.ActorID(apitest.LeadHandle), Handle: apitest.LeadHandle, Kind: core.KindHuman, Cred: core.CredWebSession}
+	in.Type, in.Limit = "arc", 200
+	c := &core.ReadCmd{Actor: lead, WS: w.WS(apitest.PA), WSKey: apitest.PA, Now: w.Clock.NowMs()}
+	out, err := ticket.ListThrough(core.WithClock(context.Background(), w.Clock), c, &in, q)
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	return out
+}
+
+// TestListWithProjectCost (BAT-293): the blocks of a page of projects take as
+// many statements for 24 projects as for 3 that need every kind of read, since
+// each kind is one statement for all, past those the list makes without them;
+// a page stops at ProjectPageBudget, its next going on from it; and a list
+// longer than ProjectsAtOnce reads no more of them once its page is full.
 func TestListWithProjectCost(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
 		w := newWorld(t, engine)
-		more := func(n int) {
-			for i := range n {
-				arc := w.arcIn("building", fmt.Sprintf("Checkout redesign %03d", i))
-				w.child(arc, "Round the total")
-			}
-		}
-		lead := &core.Actor{ID: w.ActorID(apitest.LeadHandle), Handle: apitest.LeadHandle, Kind: core.KindHuman, Cred: core.CredWebSession}
+		dev := w.Human("dev-1", apitest.Member, apitest.PA)
+		w.setArcs("dev-1", "edit")
+		w.Agent("impl-1", "box-k", "implementer")
 		read := func(in api.TicketListIn) (*api.TicketListOut, int) {
 			t.Helper()
-			n := 0
-			c := &core.ReadCmd{Actor: lead, WS: w.WS(apitest.PA), WSKey: apitest.PA, Now: w.Clock.NowMs()}
-			out, err := ticket.ListThrough(core.WithClock(context.Background(), w.Clock), c, &in, rollupReads{w.Store().R, &n})
-			if err != nil {
-				t.Fatal(err)
+			n, plain := 0, 0
+			out := w.readProjects(rollupReads{w.Store().R, &n}, in)
+			w.readProjects(rollupReads{w.Store().R, &plain}, api.TicketListIn{Cursor: in.Cursor})
+			return out, n - plain
+		}
+		in := api.TicketListIn{With: ticket.WithProject}
+		w.projectTrio(dev, "Checkout redesign")
+		small, few := read(in)
+		for _, r := range small.Tickets {
+			p := r.Project
+			if p.SinceSeen == nil || p.SinceSeen.Count == 0 {
+				t.Errorf("%s: nothing changed since lead looked", r.Key)
 			}
-			return out, n
+			if r.State == "plan-review" != (p.Plan != nil) || r.State == "plan-review" != (p.ApprovalOwedBy != "") {
+				t.Errorf("%s in %s: plan %+v, its approval owed by %q", r.Key, r.State, p.Plan, p.ApprovalOwedBy)
+			}
 		}
-		in := api.TicketListIn{Type: "arc", With: ticket.WithProject, Limit: 200}
-		more(1)
-		_, one := read(in)
-		more(1)
-		_, two := read(in)
-		more(11)
+		for i := range 7 {
+			w.projectTrio(dev, fmt.Sprintf("Refunds redesign %d", i))
+		}
 		all, many := read(in)
-		_, plain := read(api.TicketListIn{Type: "arc", Limit: 200})
-		each := two - one
-		t.Logf("%s: %d statements for 1 project, %d for 2, %d for %d; %d without their blocks", engine, one, two, many, len(all.Tickets), plain)
-		if len(all.Tickets) != 13 || all.NextCursor != "" || many != one+12*each {
-			t.Errorf("%d projects take %d statements, cursor %q; want 13 in one page, at %d and %d for each past the first", len(all.Tickets), many, all.NextCursor, one, each)
+		t.Logf("%s: the blocks of %d projects take %d statements, of %d %d", engine, len(small.Tickets), few, len(all.Tickets), many)
+		if len(small.Tickets) != 3 || len(all.Tickets) != 24 || all.NextCursor != "" || many != few {
+			t.Errorf("%d projects take %d statements and %d, cursor %q, take %d; want 3 and 24, each in one page, and as many for both",
+				len(small.Tickets), few, len(all.Tickets), all.NextCursor, many)
 		}
-		if each > 9 || one-each-plain > 1 {
-			t.Errorf("a project takes %d statements and a page %d past the plain list's; want at most 9 and 1", each, one-each-plain)
+
+		restore := ticket.SetProjectPageBudget(8 << 10)
+		var got []api.TicketRow
+		for next, pages := in, 0; pages < 30; pages++ {
+			page := w.readProjects(w.Store().R, next)
+			got = append(got, page.Tickets...)
+			if next.Cursor = page.NextCursor; next.Cursor == "" {
+				if pages == 0 {
+					t.Error("under 8 KB: 24 projects fill no page")
+				}
+				break
+			}
 		}
-		defer ticket.SetProjectPageBudget(4 << 10)()
-		first, n := read(in)
-		if len(first.Tickets) == 0 || len(first.Tickets) >= 13 || first.NextCursor == "" || n > plain+1+(len(first.Tickets)+1)*each {
-			t.Errorf("under 4 KB: %d projects, cursor %q, %d statements; want some of the 13, a cursor, and at most one project read past them", len(first.Tickets), first.NextCursor, n)
+		if a, b := jsonOf(t, got), jsonOf(t, all.Tickets); a != b {
+			t.Errorf("the pages under 8 KB hold %s\nwant what one page holds, %s", a, b)
 		}
-		got := len(first.Tickets)
-		for next := first.NextCursor; next != "" && got < 50; {
-			in.Cursor = next
-			page, _ := read(in)
-			got, next = got+len(page.Tickets), page.NextCursor
+		restore()
+
+		for i := range ticket.ProjectsAtOnce + 1 - len(all.Tickets) {
+			w.arcIn("done", fmt.Sprintf("Finished %02d", i))
 		}
-		if got != 13 {
-			t.Errorf("the pages hold %d projects; want 13", got)
+		long, twice := read(in)
+		defer ticket.SetProjectPageBudget(8 << 10)()
+		if _, once := read(in); len(long.Tickets) != ticket.ProjectsAtOnce+1 || once != many || twice <= many {
+			t.Errorf("the blocks of %d projects take %d statements, and %d under 8 KB; want more than %d, and %d", len(long.Tickets), twice, once, many, many)
 		}
 	})
+}
+
+// everyOne is a plan step, SQLite's or PostgreSQL's, that reads every row a
+// workspace has of a table a project's figures come from. The tests'
+// PostgreSQL has rows enough for tickets and events alone (manyMore).
+var everyOne = regexp.MustCompile(`INDEX (sqlite_autoindex_)?(ticket|event|claim|wait|entry|item|decision)_\w+ \(workspace_id=\?\)|SCAN (ticket|event|claim|wait|entry|item|decision|[a-w]|da)\b` +
+	`|Seq Scan on (ticket|event)\b|(using|on) (ticket|event)_\w+ .*\n\s*Index Cond: \(workspace_id = \S+\)\n`)
+
+// TestListWithProjectReadsItsOwn (BAT-293): the statements that read a page
+// of projects start at the projects, whether it has 6 or 27, and those of a
+// project read alone at that one, and never read
+// every ticket, event, claim, wait, entry or step of the workspace: SQLite,
+// with no statistics, takes some lengths of a list of ids for more work than
+// that. PostgreSQL plans by its own, with many more tickets and moves. One
+// statement does read every ticket that has a step, once a page with a plan
+// that waits: stepsWithoutTickets', since a ticket made from a step may be
+// anywhere.
+func TestListWithProjectReadsItsOwn(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := newWorld(t, engine)
+		dev := w.Human("dev-1", apitest.Member, apitest.PA)
+		w.setArcs("dev-1", "edit")
+		w.Agent("impl-1", "box-k", "implementer")
+		pages := map[int][][]any{}
+		page := func(with string) (kept [][]any, n int) {
+			out := w.readProjects(keptAll{keptReads{w.Store().R, &kept}}, api.TicketListIn{With: with})
+			return kept, len(out.Tickets)
+		}
+		for i := range 8 {
+			w.projectTrio(dev, fmt.Sprintf("Checkout redesign %d", i))
+			if i == 0 {
+				var kept [][]any
+				lead := &core.Actor{ID: w.ActorID(apitest.LeadHandle), Handle: apitest.LeadHandle, Kind: core.KindHuman, Cred: core.CredWebSession}
+				if _, err := ticket.ArcRollup(core.WithClock(context.Background(), w.Clock), w.Store().R, keptAll{keptReads{w.Store().R, &kept}}, w.WS(apitest.PA), w.Clock.NowMs(), lead,
+					w.projectTrio(dev, "Search")); err != nil {
+					t.Fatal(err)
+				}
+				pages[1] = kept
+			}
+			if i == 0 || i == 7 {
+				kept, n := page(ticket.WithProject)
+				pages[n] = kept
+			}
+		}
+		// The list's own statements, whose plans are not the blocks'.
+		plain, list := map[string]bool{}, regexp.MustCompile(`\?(, \?)*`)
+		shape := func(q any) string { return list.ReplaceAllString(q.(string), "?") }
+		kept, _ := page("")
+		for _, k := range kept {
+			plain[shape(k[0])] = true
+		}
+		tx, err := w.Store().W.BeginTx(context.Background(), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer tx.Rollback()
+		explain := "EXPLAIN QUERY PLAN "
+		if engine == store.Postgres {
+			explain = "EXPLAIN "
+			manyMore(t, w, tx)
+		}
+		for n, kept := range pages {
+			var all strings.Builder
+			held := 0
+			for _, k := range kept {
+				if plain[shape(k[0])] || strings.Contains(k[0].(string), "fields LIKE") {
+					continue
+				}
+				held++
+				plan := planOf(t, tx, engine, explain, k)
+				all.WriteString(plan)
+				if step := everyOne.FindString(plan); step != "" {
+					t.Errorf("a page of %d projects reads every row of the workspace (%s):\n%s\nits plan:\n%s", n, step, k[0], plan)
+				}
+			}
+			want := []string{"SEARCH t USING INDEX ticket_parent (workspace_id=? AND parent_id=?)", "SEARCH e USING INDEX event_object (workspace_id=? AND object_id=?)",
+				"SEARCH c USING INDEX claim_ticket (workspace_id=? AND ticket_id=?)", "SEARCH w USING INDEX wait_ticket_state (workspace_id=? AND ticket_id=? AND state=?)"}
+			if engine == store.Postgres {
+				want = []string{"ticket_parent", "event_object"}
+			}
+			for _, step := range want {
+				if !strings.Contains(all.String(), step) {
+					t.Errorf("a page of %d projects: no step %q in the plans of %d statements:\n%s", n, step, held, all.String())
+				}
+			}
+		}
+		if len(pages) != 3 || len(pages[1]) == 0 || len(pages[6]) == 0 || len(pages[27]) == 0 {
+			t.Errorf("pages of %d sizes; want a project alone, one of 6 projects and one of 27", len(pages))
+		}
+	})
+}
+
+// planOf is the engine's plan of a statement kept, its steps a line each.
+func planOf(t *testing.T, tx *store.Tx, engine store.Engine, explain string, kept []any) string {
+	t.Helper()
+	rows, err := tx.QueryContext(context.Background(), explain+kept[0].(string), kept[1:]...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var plan strings.Builder
+	for rows.Next() {
+		var id, parent, unused int
+		var step string
+		into := []any{&id, &parent, &unused, &step}
+		if engine == store.Postgres {
+			into = into[3:]
+		}
+		if err := rows.Scan(into...); err != nil {
+			t.Fatal(err)
+		}
+		plan.WriteString(step + "\n")
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	return plan.String()
 }
