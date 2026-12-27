@@ -349,10 +349,14 @@ func saveLine(ctx context.Context, q store.Queryer, r *row) (string, error) {
 	return line + ")", nil
 }
 
-// configLine names the settings a config change changes, to three, then
-// counts the rest: Change PA's config: labels, states and 2 more. One that
-// changes nothing from the config in force, as once it is approved, names
-// none.
+// weightiest are the sections of a config that say who may do what, first
+// in a line that names three.
+var weightiest = []string{"workflow", "arc workflow", "grants", "provisioning grants", "limits"}
+
+// configLine names the settings a config change changes, the weightiest
+// first, to three, then counts the rest: Change PA's config: workflow,
+// limits, agent rules and 2 more. One that changes nothing from the config
+// in force, as once it is approved, names none.
 func configLine(ctx context.Context, q store.Queryer, r *row) (string, error) {
 	diff, err := configDiff(ctx, q, r)
 	if err != nil {
@@ -368,6 +372,13 @@ func configLine(ctx context.Context, q store.Queryer, r *row) (string, error) {
 			names = append(names, name)
 		}
 	}
+	weight := func(name string) int {
+		if i := slices.Index(weightiest, name); i >= 0 {
+			return i
+		}
+		return len(weightiest)
+	}
+	slices.SortStableFunc(names, func(a, b string) int { return weight(a) - weight(b) })
 	line := fmt.Sprintf("Change %s's config", r.WSKey)
 	if len(names) > 3 {
 		return fmt.Sprintf("%s: %s and %d more", line, strings.Join(names[:3], ", "), len(names)-3), nil
@@ -486,6 +497,9 @@ func stale(ctx context.Context, q store.Queryer, r *row) (bool, error) {
 // configDiff lists a proposed config's changes against the config in
 // force, path by path, in path order.
 func configDiff(ctx context.Context, q store.Queryer, r *row) ([]api.ConfigDiff, error) {
+	if r.State == StateApproved {
+		return nil, nil // As configChanges: a later save's changes are not its own.
+	}
 	d, err := decodeStored(r.Operation, r.Body)
 	if err != nil || d.config == nil {
 		return nil, err

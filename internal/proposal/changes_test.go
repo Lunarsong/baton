@@ -98,8 +98,17 @@ func TestConfigChanges(t *testing.T) {
 		key = w.proposed(w.coord, apitest.PA, "config.change", nil, body{"expected_version": v, "config": cfg})
 		w.lead.Call("config.change", apitest.P{"ws": apitest.PA}, w.approval(key)).WantStatus(t, http.StatusOK)
 		w.save(w.labelsConfig(apitest.PA, "hosting"))
-		if p := read(w.lead, "true"); p.State != "approved" || len(p.Changes) != 0 {
-			t.Fatalf("%s after its approval and a later save: %s, changes %+v", key, p.State, p.Changes)
+		if p := read(w.lead, "true"); p.State != "approved" || len(p.Changes) != 0 || len(p.Diff) != 0 || p.What != "Change PA's config" {
+			t.Fatalf("%s after its approval and a later save: %s, %q, changes %+v, diff %+v", key, p.State, p.What, p.Changes, p.Diff)
+		}
+
+		// Its line names what says who may do what before the rest.
+		cfg, v = w.config(apitest.PA)
+		cfg["agent_rules"], cfg["done_words"], cfg["others_may_answer"], cfg["limits"] = "Claim first.", []any{"shipped"}, false, map[string]any{"workspace": 9}
+		cfg["workflow"].(map[string]any)["states"].([]any)[0].(map[string]any)["label"] = "Later"
+		key = w.proposed(w.coord, apitest.PA, "config.change", nil, body{"expected_version": v, "config": cfg})
+		if p := read(w.lead, "true"); p.What != "Change PA's config: workflow, limits, agent rules and 2 more" {
+			t.Fatalf("the line of a change to five sections: %q", p.What)
 		}
 		w.Check(t)
 	})
