@@ -49,7 +49,9 @@ describe('ago', () => {
   it('says it in a few letters where a line is full (BAT-78)', () => {
     expect(agoTight(now - 2 * 86_400_000, now)).toBe('2d')
     expect(agoTight(now - 40 * 86_400_000, now)).toBe('5w')
-    expect(agoTight(now - 364 * 86_400_000, now)).toBe('52w')
+    // Each border: the last of one unit, the first of the next, a day after.
+    expect([29, 30, 31, 364, 365, 366].map((d) => agoTight(now - d * 86_400_000, now))).toEqual(['29d', '4w', '4w', '52w', '1y', '1y'])
+    expect(agoTight(now + 40 * 86_400_000, now)).toBe('now')
     expect(agoTight(now - 800 * 86_400_000, now)).toBe('2y')
   })
   it('treats a time ahead of the clock as now', () => {
