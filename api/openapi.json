@@ -20276,6 +20276,11 @@
             "format": "int64",
             "type": "integer"
           },
+          "changes": {
+            "description": "Changes left out of changes",
+            "format": "int64",
+            "type": "integer"
+          },
           "diff_changes": {
             "description": "Changes of the diff left out",
             "format": "int64",
@@ -20443,6 +20448,16 @@
             "description": "SHA-256 of the params and body, hexadecimal",
             "type": "string"
           },
+          "changes": {
+            "description": "What a config change changes, against the config in force, each state and move by its key, as config.validate lists the same config's changes; at most 40 in the card, and none once it is approved",
+            "items": {
+              "$ref": "#/components/schemas/Change"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "collected_at": {
             "description": "When the proposer collected the connection's enrolment code",
             "format": "int64",
@@ -20456,7 +20471,7 @@
             "type": "string"
           },
           "diff": {
-            "description": "A config change's changes; at most 40 in the card",
+            "description": "A config change's changed values, each by its path in the config, a list's entries by position, against the config in force; at most 40 in the card. changes says the same by state and move",
             "items": {
               "$ref": "#/components/schemas/ConfigDiff"
             },
@@ -39369,12 +39384,12 @@
             }
           },
           {
-            "description": "The body and diff whole, past the card's 8 KB",
+            "description": "The body and diff whole, and every change in 64 KB, past the card's 8 KB",
             "explode": false,
             "in": "query",
             "name": "full",
             "schema": {
-              "description": "The body and diff whole, past the card's 8 KB",
+              "description": "The body and diff whole, and every change in 64 KB, past the card's 8 KB",
               "type": "boolean"
             }
           }

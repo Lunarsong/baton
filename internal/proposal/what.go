@@ -514,6 +514,26 @@ func configDiff(ctx context.Context, q store.Queryer, r *row) ([]api.ConfigDiff,
 	return out, nil
 }
 
+// configChanges lists a proposed config's changes against the config in
+// force as config.validate lists them, by state and move and never by
+// position, before an answer fits them (BAT-298). None once it is approved:
+// the config in force is then its own, or a later one, which it did not
+// change.
+func configChanges(ctx context.Context, q store.Queryer, r *row) ([]workflow.Change, error) {
+	if r.State == StateApproved {
+		return nil, nil
+	}
+	d, err := decodeStored(r.Operation, r.Body)
+	if err != nil || d.config == nil {
+		return nil, err
+	}
+	cur, err := configInForce(ctx, q, r.WS, r.WSKey)
+	if err != nil {
+		return nil, err
+	}
+	return workflow.Diff(workflow.Normalise(cur), workflow.Normalise(d.config.Config)), nil
+}
+
 // generic is v as canonical JSON decodes: maps, lists, strings, numbers
 // (json.Number), booleans and nulls.
 func generic(v any) (any, error) {

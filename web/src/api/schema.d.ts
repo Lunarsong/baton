@@ -11398,6 +11398,11 @@ export interface components {
             body_bytes?: number;
             /**
              * Format: int64
+             * @description Changes left out of changes
+             */
+            changes?: number;
+            /**
+             * Format: int64
              * @description Changes of the diff left out
              */
             diff_changes?: number;
@@ -11476,6 +11481,8 @@ export interface components {
             body: unknown;
             /** @description SHA-256 of the params and body, hexadecimal */
             body_hash: string;
+            /** @description What a config change changes, against the config in force, each state and move by its key, as config.validate lists the same config's changes; at most 40 in the card, and none once it is approved */
+            changes?: components["schemas"]["Change"][] | null;
             /**
              * Format: int64
              * @description When the proposer collected the connection's enrolment code
@@ -11484,7 +11491,7 @@ export interface components {
             /** @description Who approved, denied or withdrew it, and when */
             decided?: components["schemas"]["Changed"];
             deny_reason?: string;
-            /** @description A config change's changes; at most 40 in the card */
+            /** @description A config change's changed values, each by its path in the config, a list's entries by position, against the config in force; at most 40 in the card. changes says the same by state and move */
             diff?: components["schemas"]["ConfigDiff"][] | null;
             /** Format: int64 */
             expires_at: number;
@@ -21508,7 +21515,7 @@ export interface operations {
     "proposal.get": {
         parameters: {
             query?: {
-                /** @description The body and diff whole, past the card's 8 KB */
+                /** @description The body and diff whole, and every change in 64 KB, past the card's 8 KB */
                 full?: boolean;
             };
             header?: never;

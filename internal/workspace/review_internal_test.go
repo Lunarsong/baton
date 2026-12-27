@@ -33,7 +33,7 @@ func TestReviewTellsTheConfig(t *testing.T) {
 		changes := workflow.Diff(old, next)
 		for _, c := range changes {
 			// Cut to its shortest, a change still shows that it is one.
-			if c := c.Shortened(changeChars / 4); c.Before == c.After || !c.Cut {
+			if c := c.Shortened(workflow.ChangeChars / 4); c.Before == c.After || !c.Cut {
 				t.Fatalf("pair %d: %s cut reads the same before and after: %q", pairs, c.Path, c.After)
 			}
 		}

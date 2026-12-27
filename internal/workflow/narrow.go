@@ -1,12 +1,72 @@
 package workflow
 
 import (
+	"bytes"
 	"encoding/json"
 	"reflect"
 	"slices"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 )
+
+// How an answer lists changes (config.validate's and proposal.get's; R176,
+// BAT-298): a change over ChangeChars characters says only what differs,
+// whole while the bytes the answer keeps for long changes last,
+// LongChanges in a 64 KB page; past them its before and after are cut with
+// "…" and it is marked cut.
+const (
+	ChangeChars = 200
+	LongChanges = 16 << 10
+)
+
+// List is changes as an answer lists them, in order, each as Fit gives it
+// with long bytes for the long ones: at most most of them (0 for all), up
+// to the first that fits refuses. more counts the rest.
+func List(changes []Change, most, long int, fits func(Change) bool) (listed []Change, more int) {
+	listed = []Change{}
+	for i, c := range changes {
+		if most > 0 && i >= most {
+			break
+		}
+		if c = c.Fit(&long); !fits(c) {
+			break
+		}
+		listed = append(listed, c)
+	}
+	return listed, len(changes) - len(listed)
+}
+
+// Fit is c as an answer lists it: whole within ChangeChars characters, its
+// moves apart; over them, only what differs, whole while long, the room for
+// long changes, lasts; and then cut, and marked so.
+func (c Change) Fit(long *int) Change {
+	n := utf8.RuneCountInString(c.Path) + utf8.RuneCountInString(c.Before) + utf8.RuneCountInString(c.After)
+	for _, s := range c.With {
+		n += utf8.RuneCountInString(s.Name) + utf8.RuneCountInString(s.Value)
+	}
+	if n <= ChangeChars {
+		return c
+	}
+	narrow := c.Narrowed()
+	if n = narrow.sent(); n <= *long {
+		*long -= n
+		return narrow
+	}
+	return c.Shortened(max(ChangeChars-utf8.RuneCountInString(c.Path), ChangeChars/2) / 2)
+}
+
+// sent is c's size in bytes as a reply sends it: JSON without HTML
+// escaping.
+func (c Change) sent() int {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(c); err != nil {
+		return 1 << 30
+	}
+	return buf.Len() - 1
+}
 
 // elided marks where a narrowed value leaves out what before and after
 // share.

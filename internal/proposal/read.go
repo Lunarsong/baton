@@ -17,6 +17,7 @@ import (
 	"baton/internal/problem"
 	"baton/internal/registry"
 	"baton/internal/store"
+	"baton/internal/workflow"
 )
 
 var guardProposalReadScope = guard.Declare("proposal_read_scope",
@@ -34,6 +35,12 @@ const (
 	// CardDiffChanges and DiffValueChars bound a config diff in the card.
 	CardDiffChanges = 40
 	DiffValueChars  = 200
+	// CardChanges bounds a config proposal's changes in the card, and
+	// cardLongChanges its bytes for the long ones; WholeChanges is their
+	// bytes with full=true, config.validate's page.
+	CardChanges     = 40
+	cardLongChanges = 2 * 1024
+	WholeChanges    = 64 * 1024
 	// DefaultLimit and MaxLimit bound a list page's rows.
 	DefaultLimit = 20
 	MaxLimit     = 200
@@ -558,7 +565,9 @@ func getProposal(ctx context.Context, c *core.ReadCmd, in *api.ProposalGetIn) (*
 			return err
 		}
 		out = &api.ProposalGetOut{Proposal: v}
-		if !in.Full {
+		if in.Full {
+			fitChanges(&out.Proposal, 0, workflow.LongChanges, WholeChanges)
+		} else {
 			fitCard(out)
 		}
 		return nil
@@ -660,6 +669,9 @@ func viewOf(ctx context.Context, q store.Queryer, a *core.Actor, r *row, now int
 		if v.Diff, err = configDiff(ctx, q, r); err != nil {
 			return api.ProposalView{}, err
 		}
+		if v.Changes, err = configChanges(ctx, q, r); err != nil {
+			return api.ProposalView{}, err
+		}
 		if v.Lowers, err = lowered(ctx, q, r); err != nil {
 			return api.ProposalView{}, err
 		}
@@ -682,11 +694,30 @@ func changedAt(ctx context.Context, q store.Queryer, ws, seq int64) (api.Changed
 	return api.Changed{At: at, Seq: seq, By: a}, nil
 }
 
+// fitChanges lists a config proposal's changes as config.validate does
+// (workflow.List): at most most of them, 0 for all, in room bytes, long of
+// them for the long ones, the rest counted under omitted.
+func fitChanges(v *api.ProposalView, most, long, room int) {
+	listed, more := workflow.List(v.Changes, most, long, func(c workflow.Change) bool {
+		room -= core.EncodedLen(c) + 1
+		return room >= 0
+	})
+	v.Changes = listed
+	if more > 0 {
+		if v.Omitted == nil {
+			v.Omitted = &api.ProposalOmitted{}
+		}
+		v.Omitted.Changes += more
+	}
+}
+
 // fitCard cuts a card to CardBudget: never the operation, the proposer,
-// what it does or its state. The diff to CardDiffChanges changes with
-// values cut to DiffValueChars characters, and the body to CardBodyBytes,
-// each counted under omitted; then, while over budget, the diff's last
-// changes, the body, the reason and the actors' reported names.
+// what it does or its state. The changes to CardChanges, a long one to what
+// differs; the diff to CardDiffChanges changes with values cut to
+// DiffValueChars characters; and the body to CardBodyBytes, each counted
+// under omitted; then, while over budget, the last of the changes or of the
+// diff, whichever takes more, the body, the reason and the actors' reported
+// names.
 func fitCard(out *api.ProposalGetOut) {
 	if guardProposalFit.Off() {
 		return
@@ -704,9 +735,15 @@ func fitCard(out *api.ProposalGetOut) {
 			v.Omitted.DiffChanges += n
 		case "diff_values_cut":
 			v.Omitted.DiffValuesCut += n
+		case "changes":
+			v.Omitted.Changes += n
 		case "body_bytes":
 			v.Omitted.BodyBytes += n
 		}
+	}
+	all := len(v.Changes)
+	if fitChanges(v, CardChanges, cardLongChanges, CardBudget); len(v.Changes) < all {
+		v.Truncated = true
 	}
 	if len(v.Diff) > CardDiffChanges {
 		omit("diff_changes", len(v.Diff)-CardDiffChanges)
@@ -736,7 +773,12 @@ func fitCard(out *api.ProposalGetOut) {
 		return
 	}
 	v.Truncated = true
-	for len(v.Diff) > 0 && size() > CardBudget {
+	for len(v.Diff)+len(v.Changes) > 0 && size() > CardBudget {
+		if len(v.Changes) > 0 && core.EncodedLen(v.Changes) > core.EncodedLen(v.Diff) {
+			v.Changes = v.Changes[:len(v.Changes)-1]
+			omit("changes", 1)
+			continue
+		}
 		v.Diff = v.Diff[:len(v.Diff)-1]
 		omit("diff_changes", 1)
 	}

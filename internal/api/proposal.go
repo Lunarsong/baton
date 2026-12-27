@@ -3,6 +3,7 @@ package api
 import (
 	"baton/internal/problem"
 	"baton/internal/registry"
+	"baton/internal/workflow"
 )
 
 // Proposals of admin operations (follow-up plan, section 2 and rulings 5
@@ -156,12 +157,12 @@ type ProposalRow struct {
 // full=true.
 type ProposalGetIn struct {
 	Key  string `path:"key" pattern:"^[A-Z][A-Z0-9]{1,9}-P[1-9][0-9]{0,17}$" doc:"The proposal key" example:"PA-P7"`
-	Full bool   `query:"full" doc:"The body and diff whole, past the card's 8 KB"`
+	Full bool   `query:"full" doc:"The body and diff whole, and every change in 64 KB, past the card's 8 KB"`
 }
 
 // ProposalGetOut is the proposal's card. Never cut: the operation, the
-// proposer, what it does and its state. The body to 6 KB and the diff to
-// 40 changes of 200 characters, counted under omitted.
+// proposer, what it does and its state. The body to 6 KB, and the changes
+// and the diff to 40 each, counted under omitted.
 type ProposalGetOut struct {
 	Proposal ProposalView `json:"proposal"`
 }
@@ -180,8 +181,11 @@ type ProposalView struct {
 	BodyHash string `json:"body_hash" doc:"SHA-256 of the params and body, hexadecimal"`
 	Reason   string `json:"reason" doc:"Plain text, as typed"`
 	State    string `json:"state" enum:"pending,approved,denied,withdrawn,expired"`
-	// Diff is a config change's changes, path by path.
-	Diff []ConfigDiff `json:"diff,omitempty" doc:"A config change's changes; at most 40 in the card"`
+	// Changes is a config change's changes as its review lists them, against
+	// the config in force (BAT-298).
+	Changes []workflow.Change `json:"changes,omitempty" doc:"What a config change changes, against the config in force, each state and move by its key, as config.validate lists the same config's changes; at most 40 in the card, and none once it is approved"`
+	// Diff is the same changes value by value, a list's entries by position.
+	Diff []ConfigDiff `json:"diff,omitempty" doc:"A config change's changed values, each by its path in the config, a list's entries by position, against the config in force; at most 40 in the card. changes says the same by state and move"`
 	// Lowers is each way a pending config change lowers the human-only
 	// floor in force, in the floor check's own words (R444); none when
 	// stale (R445).
@@ -233,10 +237,12 @@ type WorkspaceLike struct {
 }
 
 // ProposalOmitted counts what a proposal's card left out (follow-up plan,
-// section 5; finding r-32): the diff's changes past 40, the values cut to
-// 200 characters, and the body's bytes when it was left out whole.
+// section 5; finding r-32): the changes and the diff's past 40 or past its
+// 8 KB, the values cut to 200 characters, and the body's bytes when it was
+// left out whole.
 type ProposalOmitted struct {
 	DiffChanges   int `json:"diff_changes,omitempty" doc:"Changes of the diff left out"`
+	Changes       int `json:"changes,omitempty" doc:"Changes left out of changes"`
 	DiffValuesCut int `json:"diff_values_cut,omitempty" doc:"Diff values cut to 200 characters"`
 	BodyBytes     int `json:"body_bytes,omitempty" doc:"The body's bytes, when the card left it out"`
 }

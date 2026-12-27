@@ -20,19 +20,19 @@ import (
 // moves is never cut.
 func TestValidatePage(t *testing.T) {
 	long := strings.Repeat("\u0001", workflow.MaxStateDescription)
-	none, room := 0, longChanges
-	ch := fitChange(workflow.Change{Path: "states.in-progress.description", Before: long + "a" + long, After: long + "b" + long}, &none)
-	if n := utf8.RuneCountInString(ch.Path + ch.Before + ch.After); n > changeChars || !ch.Cut || !strings.HasSuffix(ch.Before, "…") || !strings.HasSuffix(ch.After, "…") ||
+	none, room := 0, workflow.LongChanges
+	ch := workflow.Change{Path: "states.in-progress.description", Before: long + "a" + long, After: long + "b" + long}.Fit(&none)
+	if n := utf8.RuneCountInString(ch.Path + ch.Before + ch.After); n > workflow.ChangeChars || !ch.Cut || !strings.HasSuffix(ch.Before, "…") || !strings.HasSuffix(ch.After, "…") ||
 		!strings.Contains(ch.Before, "a") || !strings.Contains(ch.After, "b") {
 		t.Errorf("cut to %d characters: %+v", n, ch)
 	}
 	words := strings.Repeat("the author answers ", 25)
-	ch = fitChange(workflow.Change{Path: "states.in-progress.description", Before: words + "and closes it", After: words + "and reopens it"}, &room)
+	ch = workflow.Change{Path: "states.in-progress.description", Before: words + "and closes it", After: words + "and reopens it"}.Fit(&room)
 	if ch.Cut || !strings.HasPrefix(ch.Before, "…") || !strings.HasSuffix(ch.Before, "answers and closes it") || !strings.HasSuffix(ch.After, "answers and reopens it") ||
-		utf8.RuneCountInString(ch.Before) > 80 || room >= longChanges {
+		utf8.RuneCountInString(ch.Before) > 80 || room >= workflow.LongChanges {
 		t.Errorf("a long value with a short difference: %+v, %d left", ch, room)
 	}
-	if short := fitChange(workflow.Change{Path: "states.ready.label", After: "Ready"}, &none); short.After != "Ready" || short.Cut {
+	if short := (workflow.Change{Path: "states.ready.label", After: "Ready"}).Fit(&none); short.After != "Ready" || short.Cut {
 		t.Errorf("a short change was cut: %+v", short)
 	}
 	all := make([]workflow.Change, 5000)
