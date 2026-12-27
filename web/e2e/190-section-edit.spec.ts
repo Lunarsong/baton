@@ -260,8 +260,8 @@ test('a picture put in while writing a section is saved with it', async ({ leadP
   await box.fill((await box.inputValue()).replace(/!\[Taken out\]\(attachment:[^)]+\)/, ''))
   await s2.getByRole('button', { name: 'Save section' }).click()
   await expect(s2).not.toHaveAttribute('data-editing', 'true')
-  // The saved section names the picture at once, and shows it once its thumbnail is made.
-  await expect(s2.getByText(/The receipt/)).toBeVisible()
+  // The saved section names the picture at once, or shows it where its thumbnail is made already.
+  await expect(s2.getByText(/The receipt/).or(s2.getByRole('button', { name: 'Open the picture: The receipt' })).first()).toBeVisible()
   const after = await whole(lead.web, key)
   expect(after.version).toBe(2)
   expect(after.text).toMatch(/\]\(attachment:[^)]+\)/)
