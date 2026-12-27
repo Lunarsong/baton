@@ -938,7 +938,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read a proposal's card: what it does, its body as approval sends it, its hash and, for a config, a diff; on the web one the caller may approve, or the person's own focus change in any state; for an agent its own, or one it may approve, as a coordinator too */
+        /** Read a proposal's card: what it does, its body as approval sends it, its hash and, for a config, its changes and a diff; on the web one the caller may approve, or the person's own focus change in any state; for an agent its own, or one it may approve, as a coordinator too */
         get: operations["proposal.get"];
         put?: never;
         post?: never;
