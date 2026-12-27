@@ -6,6 +6,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"sync"
 	"testing"
@@ -106,6 +107,49 @@ func TestSQLiteTemplateMadeOnce(t *testing.T) {
 	}
 	if len(left) != 0 {
 		t.Errorf("making the template left %v", left)
+	}
+}
+
+// Making the template fails for the test that asked, and the next test to ask
+// makes it.
+func TestSQLiteTemplateTriedAgain(t *testing.T) {
+	var tpl sqliteTemplate
+	ended, end := context.WithCancel(context.Background())
+	end()
+	if b, err := tpl.bytes(ended); err == nil || b != nil {
+		t.Fatalf("a template of %d bytes, %v, from a context that has ended; want an error alone", len(b), err)
+	}
+	if b, err := tpl.bytes(context.Background()); err != nil || len(b) == 0 {
+		t.Errorf("a template of %d bytes, %v, after one that failed; want it made", len(b), err)
+	}
+}
+
+// A copy is never made over a file that is there: the test that asks fails.
+func TestMigratedSQLiteKeepsAFile(t *testing.T) {
+	path := DSN(t, store.SQLite)
+	if err := os.WriteFile(path, []byte("held"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	wg.Go(func() { MigratedSQLite(failing{t}, path) })
+	wg.Wait()
+	if b, err := os.ReadFile(path); err != nil || string(b) != "held" {
+		t.Errorf("the file holds %d bytes, %v; want the 4 it held", len(b), err)
+	}
+}
+
+// failing is a test whose Fatal ends its goroutine and marks nothing failed.
+type failing struct{ testing.TB }
+
+func (failing) Fatal(...any) { runtime.Goexit() }
+
+// OpenEmpty gives a store a database with no migration applied: the tests of
+// what migrating makes migrate it themselves.
+func TestOpenEmpty(t *testing.T) {
+	st := OpenEmpty(t, store.SQLite, func(o *store.Options) { o.SkipMigrate = true })
+	all, err := st.Migrations(context.Background())
+	if err != nil || len(all) == 0 || slices.ContainsFunc(all, func(m store.Migration) bool { return m.Applied }) {
+		t.Errorf("OpenEmpty's %d migrations, %v; want some, none applied", len(all), err)
 	}
 }
 
