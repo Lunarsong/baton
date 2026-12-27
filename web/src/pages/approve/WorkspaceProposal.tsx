@@ -6,7 +6,6 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { keys, useMembers } from '../../api/queries'
 import type { ProposalView } from '../../api/types'
 import { invalidate } from '../../api/useApi'
-import { actorShort } from '../../lib/format'
 import { looksLike, newWorkspace, workspaceStop } from '../../lib/newWorkspace'
 import { useSession } from '../../session'
 import { Alert } from '../../ui/Alert'
@@ -21,6 +20,7 @@ export function WorkspaceProposal({ p, open, Title }: { p: ProposalView; open: b
   const w = newWorkspace(p)
   if (!w) return null
   const like = looksLike(p)
+  const notes = open && !workspaceStop(p)
   return (
     <>
       <Title className={s.partTitle}>The workspace</Title>
@@ -29,7 +29,7 @@ export function WorkspaceProposal({ p, open, Title }: { p: ProposalView; open: b
           <dt>Key</dt>
           <dd>
             {w.key}
-            {open && !workspaceStop(p) && <span className={s.factNote}>Its tickets will be {w.key}-1, {w.key}-2 …</span>}
+            {notes && <span className={s.factNote}>Its tickets will be {w.key}-1, {w.key}-2 …</span>}
           </dd>
         </div>
         <div>
@@ -42,11 +42,11 @@ export function WorkspaceProposal({ p, open, Title }: { p: ProposalView; open: b
             {/* may_approve is the server's word that the reader is the one it names. */}
             {w.admin}
             {open && p.may_approve && ' (you)'}
-            {open && <span className={s.factNote}>{actorShort(p.proposed.by)} is not a member of it</span>}
+            {notes && <span className={s.factNote}>{p.proposed.by?.handle ?? 'Its proposer'} is not a member of it</span>}
           </dd>
         </div>
       </dl>
-      {open && <p className={s.sub}>Starts with the Basic workflow, and nothing else in it.</p>}
+      {notes && <p className={s.sub}>Starts with the Basic workflow, and nothing else in it.</p>}
       {open && like && (
         <Alert tone="warning" role="none" testid="proposal-looks-like" title={like}>
           Check that {w.key} is not meant to be that one.
