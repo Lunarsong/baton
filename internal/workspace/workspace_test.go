@@ -141,13 +141,15 @@ func exec(t *testing.T, w *apitest.World, q string, args ...any) {
 }
 
 // insertTicket adds a ticket row directly, for the reads and rules that
-// count tickets by state; the ticket operations are another package's.
+// count tickets by state; the ticket operations are another package's. Its
+// title has no folded copy, so it is named as still to be filled.
 func insertTicket(t *testing.T, w *apitest.World, ws, state string, number int64) {
 	t.Helper()
-	now := w.Clock.NowMs()
+	id, now := clock.NewID(clock.TicketPrefix), w.Clock.NowMs()
+	exec(t, w, "INSERT INTO search_fill (workspace_id, ticket_id) VALUES (?, ?)", wsID(t, w, ws), id)
 	exec(t, w, `INSERT INTO ticket (id, workspace_id, number, type, title, state, priority, fields, state_entered_at, updated_seq,
 		version, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, 'task', 'Checkout flow: one ticket', ?, 'normal', '{}',
-		?, 0, 1, ?, 'system', ?, 'system')`, clock.NewID(clock.TicketPrefix), wsID(t, w, ws), number, state, now, now, now)
+		?, 0, 1, ?, 'system', ?, 'system')`, id, wsID(t, w, ws), number, state, now, now, now)
 }
 
 // TestWorkspaceCreate: an operator creates a workspace with the Basic

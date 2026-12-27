@@ -338,10 +338,8 @@ func (w *World) Check(t testing.TB) {
 			t.Errorf("check %q: %v", c.Name, err)
 		}
 	}
-	if !skip["search"] {
-		if err := search.Consistent(context.Background(), w.store.R); err != nil {
-			t.Error(err)
-		}
+	if err := search.Consistent(context.Background(), w.store.R); err != nil {
+		t.Error(err)
 	}
 }
 
