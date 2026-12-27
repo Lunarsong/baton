@@ -2,6 +2,7 @@ package redact_test
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -9,6 +10,8 @@ import (
 
 	"baton/internal/api"
 	"baton/internal/apitest"
+	"baton/internal/canon"
+	doctext "baton/internal/doc"
 	"baton/internal/store"
 	"baton/internal/testenv"
 )
@@ -150,6 +153,72 @@ func TestRedactDocument(t *testing.T) {
 		lead.Call("doc.read", apitest.P{"ws": apitest.PA, "doc": doc.Doc, "section": "h1"}, nil).WantSuccess(t).JSON(t, &read)
 		if !strings.HasPrefix(read.Text, "redacted by ") || len(read.Names) > 0 {
 			t.Errorf("the redacted version's first section reads %q with names %+v, want the marker alone", read.Text, read.Names)
+		}
+		w.Check(t)
+	})
+}
+
+// TestRedactLongDocument: a document's text of the most bytes one may have,
+// in a version, in an agent's proposal of it, in the proposal's event and
+// in a stored response, is found in each and redacted like a short one: no
+// search for it has a limit of its own below the document's. No operation
+// answers a write with a text this long, so the test stores the response.
+func TestRedactLongDocument(t *testing.T) {
+	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
+		w := apitest.New(t, engine)
+		lead, ws := w.Lead(), apitest.P{"ws": apitest.PA}
+		var arc api.TicketCreateOut
+		lead.Call("ticket.create", ws, body{"idempotency_key": "arc", "title": "Checkout"}).WantStatus(t, http.StatusCreated).JSON(t, &arc)
+		var doc api.DocAck
+		lead.Call("doc.create", ws, body{"idempotency_key": "doc", "title": "Guest checkout", "text": "# Intro\nWhy guests leave.\n",
+			"about": []string{arc.Ticket.Key}}).WantStatus(t, http.StatusCreated).JSON(t, &doc)
+		const word, sections = "Quillbornhaven", 16
+		var long string
+		names := []string{"h1"}
+		for i := range sections {
+			names = append(names, fmt.Sprintf("h%d", i+2))
+			part := fmt.Sprintf("## Part %d\n", i+1) + strings.Repeat("A \"guest\" pays <5% & more\u2028at the_desk\t\\ "+word+".\r\n", 200)
+			long += part + strings.Repeat("x", doctext.MaxVersionBytes/sections-len(part)-1) + "\n"
+		}
+		docPath := apitest.P{"ws": apitest.PA, "doc": doc.Doc}
+		w.Agent("plan-1", "box-l", "coordinator").Call("doc.propose", docPath, body{"idempotency_key": "propose", "read": 1,
+			"sections": names, "text": long, "reason": "The whole flow."}).WantStatus(t, http.StatusCreated)
+		lead.Call("doc.save", docPath, body{"expected_version": 1, "note": "The whole flow.", "text": long}).WantSuccess(t)
+		ctx := context.Background()
+		var version string
+		var size int
+		if err := w.Store().R.QueryRowContext(ctx, "SELECT id, OCTET_LENGTH(text) FROM document_version WHERE number = 2").Scan(&version, &size); err != nil ||
+			size != doctext.MaxVersionBytes {
+			t.Fatalf("version 2 holds %d bytes (%v), want the most, %d", size, err, doctext.MaxVersionBytes)
+		}
+		if _, err := w.Store().W.ExecContext(ctx, "UPDATE idempotency SET response_body = ? WHERE key = 'propose'",
+			string(canon.MustMarshal(body{"text": long}))); err != nil {
+			t.Fatal(err)
+		}
+		targets := []any{body{"object": "document_version", "id": version, "field": "text"}}
+		var plan api.RedactionPlanOut
+		lead.Call("redaction.plan", ws, body{"targets": targets}).WantStatus(t, http.StatusOK).JSON(t, &plan)
+		var inRow, inEvent int
+		for _, o := range plan.Occurrences {
+			if o.Seq != 0 {
+				inEvent++
+				continue
+			}
+			inRow++
+			targets = append(targets, body{"object": o.Object, "id": o.ID, "field": o.Field})
+		}
+		if inRow != 1 || inEvent != 1 || plan.Counts.Responses != 1 {
+			t.Errorf("the plan finds %d rows, %d events and %d responses, want the proposal, its event and the stored response", inRow, inEvent, plan.Counts.Responses)
+		}
+		// The proposal's event goes with the proposal, not ticked.
+		lead.Call("redaction.plan", ws, body{"targets": targets}).WantStatus(t, http.StatusOK).JSON(t, &plan)
+		if plan.Counts.Events != 1 {
+			t.Errorf("the plan of the version and the proposal counts %+v, want the proposal's event", plan.Counts)
+		}
+		lead.Call("redaction.apply", ws, body{"targets": targets, "reason": "a code name", "as_of_seq": plan.AsOfSeq,
+			"idempotency_key": "long"}).WantStatus(t, http.StatusCreated)
+		if got := tablesHolding(t, w, engine, word); len(got) > 0 {
+			t.Errorf("%s is still in %v", word, got)
 		}
 		w.Check(t)
 	})

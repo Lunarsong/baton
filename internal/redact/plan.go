@@ -221,17 +221,17 @@ func planRedaction(ctx context.Context, c *core.ReadCmd, in *api.RedactionPlanIn
 // span in characters. It reads each column once for every target (FC-G2).
 func occurrences(ctx context.Context, q store.Queryer, ws int64, wsKey string, texts []*spot) ([]api.RedactionOccurrence, error) {
 	var looking []*spot
-	var likes []string
+	var wanted []string
 	seen := map[string]bool{}
 	for _, s := range texts {
 		if utf8.RuneCountInString(s.text) < api.RedactionOccurrenceMin {
 			continue
 		}
 		looking = append(looking, s)
-		for _, l := range []string{likeContaining(s.text), likeContaining(encoded(s.text))} {
-			if !seen[l] {
-				seen[l] = true
-				likes = append(likes, l)
+		for _, t := range []string{s.text, encoded(s.text)} {
+			if !seen[t] {
+				seen[t] = true
+				wanted = append(wanted, t)
 			}
 		}
 	}
@@ -249,10 +249,10 @@ func occurrences(ctx context.Context, q store.Queryer, ws int64, wsKey string, t
 		done[key] = true
 		tb := tables[c.Object]
 		args := []any{ws}
-		ors := make([]string, len(likes))
-		for i, l := range likes {
-			args = append(args, l)
-			ors[i] = c.Column + ` LIKE ? ESCAPE '\'`
+		ors := make([]string, len(wanted))
+		for i, t := range wanted {
+			args = append(args, t)
+			ors[i] = holding(c.Column)
 		}
 		rows, err := q.QueryContext(ctx, `SELECT `+tb.idCol+`, `+c.Column+` FROM `+c.Table+` WHERE workspace_id = ? AND (`+strings.Join(ors, " OR ")+`)`+
 			onlyHeld(c.Object)+` ORDER BY `+tb.idCol, args...)

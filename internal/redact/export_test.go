@@ -6,6 +6,9 @@ import (
 	"baton/internal/store"
 )
 
+// Holding is the condition every search for a text puts in its query.
+var Holding = holding
+
 // PlanSearches runs redaction.plan's searches for the targets' words
 // elsewhere, in rows and in event payloads, through q, and returns how
 // many places each found: a test counts their queries (FC-G2).
