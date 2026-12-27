@@ -143,6 +143,18 @@ describe('editing the draft', () => {
     // A state that holds no ticket is removed, its one move beneath.
     expect(changeWords({ ...removal, moves: ['in-review->wont-fix'] }, l, [])).toEqual({ mark: '−', text: 'State In review removed', sub: 'With its 1 move: In review → Won’t fix' })
   })
+
+  it('says an edit to a rule several moves share once, with its moves beneath (2d.md, “How changes are counted”)', () => {
+    const l = (k: string) => ({ backlog: 'Backlog', 'in-progress': 'Doing', 'wont-fix': 'Won’t fix' })[k] ?? k
+    const change = { path: 'moves.backlog->wont-fix.guards.allowed_roles', before: '', after: '["lead"]' }
+    expect(changeWords({ ...change, moves: ['backlog->wont-fix', 'in-progress->wont-fix'] }, l)).toEqual({
+      mark: '~',
+      text: '2 moves that share a rule: allowed roles none → ["lead"]',
+      sub: 'On Backlog → Won’t fix and Doing → Won’t fix',
+    })
+    // A rule that changed on one move names the move.
+    expect(changeWords(change, l)).toEqual({ mark: '~', text: 'Backlog → Won’t fix: allowed roles none → ["lead"]' })
+  })
 })
 
 // R189 FM-2: the saved-meanwhile alert names who saved, when and in which
@@ -225,6 +237,14 @@ describe('theirChanges, what another session saved (R196)', () => {
       { path: 'states.qa', before: 'qa', after: '', moves: ['qa->done'] },
       { path: 'moves.backlog->done', before: 'backlog->done', after: '' },
     ])
+  })
+  it('an edit to a rule several moves share is one change, the other way round, with its moves', () => {
+    const moves = ['backlog->done', 'triage->done']
+    const theirs = theirChanges([{ path: 'moves.backlog->done.guards.human_only', before: 'true', after: '', moves }])
+    expect(theirs).toEqual([{ path: 'moves.backlog->done.guards.human_only', before: '', after: 'true', moves }])
+    expect(meanwhileWords({ saves: [pat], version: 13, changes: theirs, label, clock }).what).toBe(
+      ' (version 13, 10:42): 2 moves that share a rule: human only none → true, on Backlog → Done and Triage → Done.',
+    )
   })
 })
 

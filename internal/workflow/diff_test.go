@@ -2,9 +2,12 @@ package workflow
 
 import (
 	"fmt"
+	"math/rand/v2"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // columned is Basic with a column WIP limit of 6 on in-progress, which the
@@ -135,6 +138,319 @@ func TestRemovedStateCountsOnce(t *testing.T) {
 	if fmt.Sprint(d) != fmt.Sprint(want) {
 		t.Fatalf("two states and a move removed:\n got %+v\nwant %+v", d, want)
 	}
+}
+
+// TestSharedRuleCountsOnce (2d.md, "How changes are counted"): one edit to a
+// rule that several moves share is one change, at the first of its moves,
+// listing them all. Two edits stay two, two rules are never one, and a rule
+// that changed on one move lists no moves.
+func TestSharedRuleCountsOnce(t *testing.T) {
+	shared := func(from ...string) Transition {
+		return Transition{From: from, To: "wont-fix", Guards: Guards{HumanOnly: true, AllowedRoles: []string{"lead"}}}
+	}
+	// with is columned with the edges into wont-fix, then those out of it, replaced.
+	with := func(edges ...Transition) Config {
+		return edit(func(c *Config) {
+			keep := c.Workflow.Transitions[:0]
+			for _, e := range c.Workflow.Transitions {
+				if e.To != "wont-fix" {
+					keep = append(keep, e)
+				}
+			}
+			c.Workflow.Transitions = append(keep, edges...)
+		})
+	}
+	ruled := func(e Transition, fn func(e *Transition)) Transition {
+		fn(&e)
+		return e
+	}
+	three := []string{"backlog->wont-fix", "in-progress->wont-fix", "ready->wont-fix"}
+	old := with(shared("backlog", "ready", "in-progress"))
+	reason := func(e *Transition) { e.Guards.RequiresReason = true }
+	for _, tc := range []struct {
+		name     string
+		old, new Config
+		want     []Change
+	}{
+		{"a rule added", old, with(ruled(shared("backlog", "ready", "in-progress"), reason)),
+			[]Change{{Path: "moves.backlog->wont-fix.guards.requires_reason", After: "true", Moves: three}}},
+		{"a rule removed", old, with(ruled(shared("backlog", "ready", "in-progress"), func(e *Transition) { e.Guards.HumanOnly = false })),
+			[]Change{{Path: "moves.backlog->wont-fix.guards.human_only", Before: "true", Moves: three}}},
+		{"a rule changed, and the moves' name", old, with(ruled(shared("backlog", "ready", "in-progress"), func(e *Transition) {
+			e.Guards.AllowedRoles, e.Label = []string{"triager"}, "drop"
+		})), []Change{
+			{Path: "moves.backlog->wont-fix.label", After: "drop", Moves: three},
+			{Path: "moves.backlog->wont-fix.guards.allowed_roles", Before: `["lead"]`, After: `["triager"]`, Moves: three},
+		}},
+		{"the same edit on two, another on the third", old, with(ruled(shared("backlog", "ready"), reason),
+			ruled(shared("in-progress"), func(e *Transition) { e.Guards.RequiresClaim = true })), []Change{
+			{Path: "moves.backlog->wont-fix.guards.requires_reason", After: "true", Moves: []string{"backlog->wont-fix", "ready->wont-fix"}},
+			{Path: "moves.in-progress->wont-fix.guards.requires_claim", After: "true"},
+		}},
+		{"one rule given two values", old, with(ruled(shared("backlog", "ready"), func(e *Transition) { e.Guards.AllowedRoles = []string{"triager"} }),
+			ruled(shared("in-progress"), func(e *Transition) { e.Guards.AllowedRoles = []string{"reviewer"} })), []Change{
+			{Path: "moves.backlog->wont-fix.guards.allowed_roles", Before: `["lead"]`, After: `["triager"]`, Moves: []string{"backlog->wont-fix", "ready->wont-fix"}},
+			{Path: "moves.in-progress->wont-fix.guards.allowed_roles", Before: `["lead"]`, After: `["reviewer"]`},
+		}},
+		{"the same edit written as an edge a move", old, with(ruled(shared("backlog"), reason), ruled(shared("ready"), reason), ruled(shared("in-progress"), reason)),
+			[]Change{{Path: "moves.backlog->wont-fix.guards.requires_reason", After: "true", Moves: three}}},
+		{"on one move only", with(shared("ready")), with(ruled(shared("ready"), reason)),
+			[]Change{{Path: "moves.ready->wont-fix.guards.requires_reason", After: "true"}}},
+		{"two rules that read alike, edited alike", with(shared("backlog"), shared("ready")), with(ruled(shared("backlog"), reason), ruled(shared("ready"), reason)), []Change{
+			{Path: "moves.backlog->wont-fix.guards.requires_reason", After: "true"},
+			{Path: "moves.ready->wont-fix.guards.requires_reason", After: "true"},
+		}},
+		{"beside a removed state", old, func() Config {
+			c := with(ruled(shared("backlog", "ready", "in-progress"), reason))
+			drop(&c, "in-progress")
+			return c
+		}(), []Change{
+			{Path: "states.in-progress", Before: "in-progress", Moves: []string{"in-progress->in-review", "in-progress->ready", "in-progress->wont-fix", "in-review->in-progress", "ready->in-progress"}},
+			{Path: "moves.backlog->wont-fix.guards.requires_reason", After: "true", Moves: []string{"backlog->wont-fix", "ready->wont-fix"}},
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := Diff(tc.old, tc.new); !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("got  %+v\nwant %+v", got, tc.want)
+			}
+		})
+	}
+}
+
+// TestDiffNamesEveryChange: over random pairs of configs, Diff names each
+// value that differs exactly once, with what it was and is: a state added,
+// removed or edited, the columns' order, the initial state, a section, a
+// move added or removed, and each member of a kept move's rule, in a change
+// of its own or among another's moves. One edit to one stored rule counts
+// once. What differs is read from the configs here, without Diff's helpers.
+// It stops after two seconds.
+func TestDiffNamesEveryChange(t *testing.T) {
+	const seed = 41
+	stop, pairs, grouped, under := time.Now().Add(2*time.Second), 0, 0, 0
+	for ; pairs < 3000 && time.Now().Before(stop); pairs++ {
+		r := rand.New(rand.NewPCG(seed, uint64(pairs)))
+		old := randomConfig(r)
+		next := randomConfig(r)
+		if r.IntN(4) > 0 {
+			next = mutated(r, old)
+		}
+		want := map[string]int{}
+		differs := func(path, a, b string) {
+			if a != b {
+				want[fmt.Sprintf("%s: %s -> %s", path, a, b)]++
+			}
+		}
+		var order [2][]string
+		for _, o := range old.Workflow.States {
+			at := slices.IndexFunc(next.Workflow.States, func(s State) bool { return s.Name == o.Name })
+			if at < 0 {
+				differs("states."+o.Name, o.Name, "")
+				continue
+			}
+			n, p := next.Workflow.States[at], "states."+o.Name
+			order[0] = append(order[0], o.Name)
+			differs(p+".label", o.Label, n.Label)
+			differs(p+".awaits_human", fmt.Sprint(o.AwaitsHuman), fmt.Sprint(n.AwaitsHuman))
+			differs(p+".wip", fmt.Sprint(old.Columns[o.Name].WIP), fmt.Sprint(next.Columns[o.Name].WIP))
+		}
+		for _, n := range next.Workflow.States {
+			if slices.ContainsFunc(old.Workflow.States, func(s State) bool { return s.Name == n.Name }) {
+				order[1] = append(order[1], n.Name)
+			} else {
+				differs("states."+n.Name, "", n.Name)
+			}
+		}
+		differs("states.order", strings.Join(order[0], ", "), strings.Join(order[1], ", "))
+		differs("workflow.initial", old.Workflow.Initial, next.Workflow.Initial)
+		differs("labels", `["`+old.Labels[0]+`"]`, `["`+next.Labels[0]+`"]`)
+		was, is := byMove(old), byMove(next)
+		for k, o := range was {
+			n, kept := is[k]
+			if !kept {
+				want[k+" removed"]++
+				continue
+			}
+			for _, m := range ruleMembers {
+				if a, b := m.of(o.edge), m.of(n.edge); a != b {
+					want[fmt.Sprintf("%s.%s: %s -> %s", k, m.name, a, b)]++
+				}
+			}
+		}
+		for k := range is {
+			if _, had := was[k]; !had {
+				want[k+" added"]++
+			}
+		}
+		got, edits, seen := map[string]int{}, map[string]string{}, map[string]bool{}
+		for _, c := range Diff(old, next) {
+			if seen[c.Path] {
+				t.Fatalf("pair %d: two changes at %s", pairs, c.Path)
+			}
+			seen[c.Path] = true
+			rest, ok := strings.CutPrefix(c.Path, "moves.")
+			if !ok {
+				got[fmt.Sprintf("%s: %s -> %s", c.Path, c.Before, c.After)]++
+				for _, k := range c.Moves {
+					got[k+" removed"]++
+					under++
+				}
+				continue
+			}
+			move, member, isRule := strings.Cut(rest, ".")
+			if !isRule {
+				got[move+map[bool]string{true: " added", false: " removed"}[c.Before == ""]]++
+				continue
+			}
+			on := []string{move}
+			if c.Moves != nil {
+				if on = c.Moves; len(on) < 2 || on[0] != move {
+					t.Fatalf("pair %d: %s lists the moves %v", pairs, c.Path, on)
+				}
+				grouped++
+			}
+			for _, k := range on {
+				got[fmt.Sprintf("%s.%s: %s -> %s", k, member, c.Before, c.After)]++
+				if was[k].at != was[move].at {
+					t.Fatalf("pair %d: %s lists %s, which had another rule", pairs, c.Path, k)
+				}
+			}
+			edit := fmt.Sprintf("edge %d %s -> %s", was[move].at, member, c.After)
+			if first := edits[edit]; first != "" {
+				t.Fatalf("pair %d: one edit counted at %s and %s", pairs, first, c.Path)
+			}
+			edits[edit] = c.Path
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Fatalf("seed %d, pair %d: named\n %v\nwhat differs\n %v", seed, pairs, got, want)
+		}
+	}
+	t.Logf("%d pairs: %d changes on several moves, %d moves under a removed state", pairs, grouped, under)
+	if grouped == 0 || under == 0 {
+		t.Error("the pairs held no shared edit, or no removed state")
+	}
+}
+
+// ruleMembers are the members of a rule the random workflows set, each with
+// its text as a change words it.
+var ruleMembers = []struct {
+	name string
+	of   func(Transition) string
+}{
+	{"label", func(e Transition) string { return e.Label }},
+	{"guards.human_only", func(e Transition) string { return map[bool]string{true: "true"}[e.Guards.HumanOnly] }},
+	{"guards.requires_reason", func(e Transition) string { return map[bool]string{true: "true"}[e.Guards.RequiresReason] }},
+	{"guards.allowed_roles", func(e Transition) string {
+		if len(e.Guards.AllowedRoles) == 0 {
+			return ""
+		}
+		return `["` + strings.Join(e.Guards.AllowedRoles, `","`) + `"]`
+	}},
+}
+
+type placed struct {
+	at   int
+	edge Transition
+}
+
+// byMove gives each move of cfg its edge and the edge's place in the list.
+func byMove(cfg Config) map[string]placed {
+	out := map[string]placed{}
+	for i, e := range cfg.Workflow.Transitions {
+		for _, f := range e.From {
+			out[f+"->"+e.To] = placed{i, e}
+		}
+	}
+	return out
+}
+
+func randomRule(r *rand.Rand, e *Transition) {
+	switch r.IntN(4) {
+	case 0:
+		e.Label = []string{"", "drop", "close"}[r.IntN(3)]
+	case 1:
+		e.Guards.HumanOnly = !e.Guards.HumanOnly
+	case 2:
+		e.Guards.RequiresReason = !e.Guards.RequiresReason
+	default:
+		e.Guards.AllowedRoles = [][]string{nil, {"lead"}, {"lead", "triager"}}[r.IntN(3)]
+	}
+}
+
+// randomConfig is a workflow of three to six states whose moves, each
+// defined once, stand on edges of one move or several.
+func randomConfig(r *rand.Rand) Config {
+	var c Config
+	names := []string{"a", "b", "c", "d", "e", "f"}[:3+r.IntN(4)]
+	r.Shuffle(len(names), func(i, j int) { names[i], names[j] = names[j], names[i] })
+	c.Columns = map[string]Column{}
+	for _, n := range names {
+		c.Workflow.States = append(c.Workflow.States, State{Name: n, Category: CategoryActive})
+		c.Columns[n] = Column{WIP: 1 + r.IntN(3)}
+	}
+	c.Workflow.Initial = names[0]
+	c.Labels = []string{"checkout"}
+	for _, to := range names {
+		edges := make([]Transition, 1+r.IntN(2))
+		for i := range edges {
+			edges[i].To = to
+			randomRule(r, &edges[i])
+			randomRule(r, &edges[i])
+		}
+		for _, from := range names {
+			if e := &edges[r.IntN(len(edges))]; from != to && r.IntN(4) > 0 {
+				e.From = append(e.From, from)
+			}
+		}
+		for _, e := range edges {
+			if len(e.From) > 0 {
+				c.Workflow.Transitions = append(c.Workflow.Transitions, e)
+			}
+		}
+	}
+	return c
+}
+
+// mutated is old after one to four edits: a rule changed, a move split off
+// its rule and changed, a move removed, a state removed or edited, the
+// initial state or the labels changed.
+func mutated(r *rand.Rand, old Config) Config {
+	c := old
+	c.Workflow.States = slices.Clone(old.Workflow.States)
+	c.Workflow.Transitions = slices.Clone(old.Workflow.Transitions)
+	for i := range c.Workflow.Transitions {
+		c.Workflow.Transitions[i].From = slices.Clone(c.Workflow.Transitions[i].From)
+	}
+	for n := 1 + r.IntN(4); n > 0 && len(c.Workflow.Transitions) > 0; n-- {
+		i := r.IntN(len(c.Workflow.Transitions))
+		e := &c.Workflow.Transitions[i]
+		switch r.IntN(7) {
+		case 0, 1:
+			randomRule(r, e)
+		case 2:
+			own := *e
+			own.From, e.From = e.From[:1:1], e.From[1:]
+			randomRule(r, &own)
+			c.Workflow.Transitions = append(c.Workflow.Transitions, own)
+		case 3:
+			e.From = e.From[1:]
+		case 4:
+			s := &c.Workflow.States[r.IntN(len(c.Workflow.States))]
+			s.Label, s.AwaitsHuman = []string{"", "Named"}[r.IntN(2)], r.IntN(2) == 0
+			c.Columns = map[string]Column{}
+			for _, s := range c.Workflow.States {
+				c.Columns[s.Name] = Column{WIP: 1 + r.IntN(3)}
+			}
+		case 5:
+			c.Workflow.Initial = c.Workflow.States[r.IntN(len(c.Workflow.States))].Name
+			c.Labels = []string{[]string{"checkout", "returns"}[r.IntN(2)]}
+		default:
+			if len(c.Workflow.States) > 2 {
+				drop(&c, c.Workflow.States[len(c.Workflow.States)-1].Name)
+			}
+		}
+		c.Workflow.Transitions = slices.DeleteFunc(c.Workflow.Transitions, func(e Transition) bool { return len(e.From) == 0 })
+	}
+	return c
 }
 
 // TestStateProblems (slice 2d plan, sections 2 and 4; rulings 8 and 9):

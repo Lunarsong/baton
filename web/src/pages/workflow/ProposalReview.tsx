@@ -13,7 +13,7 @@ import type { Config, ConfigValidateOut, ProposalView } from '../../api/types'
 import { Page } from '../../components/Page'
 import { proposalHeading } from '../../lib/proposalWhy'
 import { ago, plural } from '../../lib/format'
-import { useNow } from '../../lib/hooks'
+import { useNow, usePhone } from '../../lib/hooks'
 import { useSubmit } from '../../lib/useSubmit'
 import { stateLabel } from '../../lib/workflow'
 import { Alert } from '../../ui/Alert'
@@ -105,8 +105,10 @@ function Review({ p, setP, draft, setDraft, crumbs, ...props }: ProposalReviewPr
   const made = body?.expected_version
   const moved = made !== undefined && made !== base.version
   const changes = check?.changes ?? []
-  // A coordinator_move_added warning shows beside its move.
-  const notes = splitNotes(changes, check?.warnings ?? [])
+  // On a phone the list folds past four rows, as the editor's own review does.
+  const phone = usePhone()
+  // A coordinator_move_added warning shows beside its move, when that row is drawn.
+  const notes = splitNotes(changes, check?.warnings ?? [], phone)
   const nChanges = changes.length + (check?.changes_more ?? 0)
   const tickets = (check?.effects ?? []).reduce((a, e) => a + (e.remapped ?? 0), 0)
   const deny = send.state === 'pending' && draft.choice === 'deny'
@@ -163,7 +165,7 @@ function Review({ p, setP, draft, setDraft, crumbs, ...props }: ProposalReviewPr
           <h3 className={s['rv-h']} id="wf-pr-ch">
             Changes · {check ? nChanges : '…'}
           </h3>
-          {check && <ChangeList changes={changes} more={check.changes_more ?? 0} label={label} effects={check.effects ?? []} notes={notes.placed} />}
+          {check && <ChangeList changes={changes} more={check.changes_more ?? 0} label={label} effects={check.effects ?? []} fold={phone} notes={notes.placed} />}
           {(check?.violations ?? []).length > 0 && (
             <ul className={`${s.fx} ${s.bad}`} data-testid="wf-violations">
               {check!.violations!.map((v, i) => (

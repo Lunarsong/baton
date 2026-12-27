@@ -127,6 +127,64 @@ test('a proposal made before a save says so; Copy into my draft leaves it waitin
 
 const out = process.env.BATON_SCREENS
 
+// One edit to a rule that several moves share is one change, its moves
+// beneath it, in a proposal's review and in the editor's (2d.md, "How
+// changes are counted"): three descriptions, and the name and the reason of
+// the moves into wont-fix, 5 changes in all. A phone shows four of them in
+// both, then "1 more change". With BATON_SCREENS set, both are captured.
+test('one edit to a rule several moves share is one change in a proposal’s review and the editor’s', async ({ leadPage: page, lead }, info) => {
+  test.setTimeout(90_000)
+  const phone = info.project.name.includes('phone')
+  const coord = await agentOn(lead.web, 'PA', 'coord-shared', 'box-s', 'coordinator', ['read', 'write', 'propose'])
+  const before = await config(lead.web)
+  const wanted = structuredClone(before.config)
+  const rule = wanted.workflow.transitions.find((t: any) => t.to === 'wont-fix' && t.from.length > 2)
+  expect(rule.label ?? '').toBe('')
+  expect(rule.guards?.requires_reason).toBeFalsy()
+  rule.label = 'drop'
+  rule.guards = { ...rule.guards, requires_reason: true }
+  for (const s of wanted.workflow.states.slice(0, 3)) s.description = 'Said again, in fewer words.'
+  const key = await propose(coord.session, 'PA', 'config.change', { expected_version: before.config_version, config: wanted }, { ws: 'PA' }, 'A ticket that is dropped says why.')
+
+  const named = (k: string) => wanted.workflow.states.find((s: any) => s.name === k)?.label || k
+  const share = `${rule.from.length} moves that share a rule: `
+  const list = page.getByTestId('wf-changes')
+  const rows = list.locator(':scope > li')
+  const more = page.getByTestId('wf-changes-more')
+  const reads = async (heading: string, shot: string) => {
+    await expect(rows.first()).toBeVisible()
+    if (out) {
+      const dir = join(out, info.project.name)
+      mkdirSync(dir, { recursive: true })
+      await list.scrollIntoViewIfNeeded()
+      await page.screenshot({ path: join(dir, `${shot}.png`) })
+    }
+    await expect(page.locator(heading)).toHaveText('Changes · 5')
+    if (phone) {
+      await expect(rows).toHaveCount(5)
+      await expect(more).toHaveText('1 more change')
+      await more.click()
+    }
+    await expect(more).toHaveCount(0)
+    await expect(rows).toHaveCount(5)
+    await expect(rows.nth(3)).toContainText(`${share}label none → drop`)
+    await expect(rows.nth(4)).toContainText(`${share}requires reason none → true`)
+    for (const row of [rows.nth(3), rows.nth(4)]) for (const from of rule.from) await expect(row).toContainText(`${named(from)} → ${named('wont-fix')}`)
+  }
+
+  if (out && !phone) await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto(`/w/PA/admin/workflow?proposal=${key}`)
+  await reads('#wf-pr-ch', 'shared-rule-proposal')
+
+  await page.getByTestId('wf-proposal-copy').click()
+  await expect(page.getByTestId('wf-bar')).toContainText('5 changes')
+  await expect(page.getByTestId('wf-bar')).toContainText('nothing stops a save')
+  await page.getByTestId('wf-review-open').click()
+  await expect(page.getByTestId('wf-review-sum')).toContainText('5 changes, no ticket moves')
+  await reads('#wf-rv-ch', 'shared-rule-review')
+  want(await lead.web.call('POST', `/v1/proposals/${key}/deny`, { reason: 'Not now.' }), 200, 'proposal.deny')
+})
+
 for (const look of LOOKS) {
   const theme = lookName(look)
   test(`a proposal's review beside the drawn page, ${theme} @webkit`, async ({ leadPage: page, lead }, info) => {

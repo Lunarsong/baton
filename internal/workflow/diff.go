@@ -21,13 +21,15 @@ type StateMap map[string]string
 
 // Change is one keyed difference between two configs: Path names a state
 // or a move by key, never by array index ("states.in-review.label"). A
-// removed state's change lists the moves removed with it, by from and to;
-// they are not changes of their own (2d.md, "How changes are counted").
+// removed state's change lists the moves removed with it, by from and to,
+// and one edit to a rule that several moves share lists every one of them,
+// Path's own first; they are not changes of their own (2d.md, "How changes
+// are counted").
 type Change struct {
 	Path   string   `json:"path" example:"states.in-review.label"`
 	Before string   `json:"before"`
 	After  string   `json:"after"`
-	Moves  []string `json:"moves,omitempty" example:"in-review->in-progress" doc:"On a removed state's change: the moves removed with it, by from and to, listed here and not counted as changes"`
+	Moves  []string `json:"moves,omitempty" example:"in-review->in-progress" doc:"The moves the change covers, by from and to, listed here and not counted as changes. On a removed state's change: the moves removed with it. On a change to a rule that several moves share: every move it is made on, path's own first, with the same before and after on each; absent when it is made on path's move alone"`
 }
 
 // The config_invalid violation codes a state map and the occupied states
@@ -92,8 +94,9 @@ func terminal(category string) bool {
 // Diff lists the keyed changes from old to new: the states added and
 // removed, each kept state's members, the order of the kept states, the
 // initial state, each move added, removed or changed by from and to (a
-// move removed with a state listed in that state's change, not as its
-// own), and every other section as its JSON.
+// move removed with a state listed in that state's change, not as its own,
+// and the same edit to a rule that several moves share listed once, with
+// its moves), and every other section as its JSON.
 func Diff(old, new Config) []Change {
 	var out []Change
 	add := func(path, before, after string) {
@@ -145,6 +148,33 @@ func Diff(old, new Config) []Change {
 	add("states.order", strings.Join(kept(old, new), ", "), strings.Join(kept(new, old), ", "))
 	add("workflow.initial", old.Workflow.Initial, new.Workflow.Initial)
 
+	// Moves share a rule when one edge of old defines them, as the editor
+	// says it: an edit is one change on all of those that get its value.
+	type edit struct {
+		edge          int
+		member, after string
+	}
+	type listed struct {
+		at    int
+		first string
+	}
+	edge, made := edges(old), map[edit]listed{}
+	rule := func(move, member, before, after string) {
+		if before == after {
+			return
+		}
+		e := edit{edge[move], member, after}
+		l, ok := made[e]
+		if !ok {
+			made[e] = listed{len(out), move}
+			add("moves."+move+"."+member, before, after)
+			return
+		}
+		if out[l.at].Moves == nil {
+			out[l.at].Moves = []string{l.first}
+		}
+		out[l.at].Moves = append(out[l.at].Moves, move)
+	}
 	before, after := moves(old), moves(new)
 	for _, k := range union(before, after) {
 		b, inB := before[k]
@@ -160,10 +190,10 @@ func Diff(old, new Config) []Change {
 			}
 			add(p, k, "")
 		default:
-			add(p+".label", b.Label, a.Label)
+			rule(k, "label", b.Label, a.Label)
 			gb, ga := members(b.Guards), members(a.Guards)
 			for _, name := range union(gb, ga) {
-				add(p+".guards."+name, gb[name], ga[name])
+				rule(k, "guards."+name, gb[name], ga[name])
 			}
 		}
 	}
@@ -203,10 +233,21 @@ func kept(a, b Config) []string {
 // that defines it.
 func moves(cfg Config) map[string]Transition {
 	out := map[string]Transition{}
-	for _, e := range cfg.Workflow.Transitions {
+	for move, i := range edges(cfg) {
+		out[move] = cfg.Workflow.Transitions[i]
+	}
+	return out
+}
+
+// edges gives each move of a config by "from->to", with the place in the
+// list of the first edge that defines it: the moves of one edge share its
+// rule.
+func edges(cfg Config) map[string]int {
+	out := map[string]int{}
+	for i, e := range cfg.Workflow.Transitions {
 		for _, from := range e.From {
 			if _, dup := out[from+"->"+e.To]; !dup {
-				out[from+"->"+e.To] = e
+				out[from+"->"+e.To] = i
 			}
 		}
 	}
