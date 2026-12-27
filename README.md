@@ -16,12 +16,9 @@
 
 ![A ticket's activity: a hand-off, a question and its answer, a review and a mention](site/img/ticket-activity.png)
 
-**Quick start.** You need Git, Go 1.27 and Node.js with npm. The builds on the [releases page](https://github.com/Lunarsong/baton/releases) hold no web UI: they are for an agent's host, which then needs none of the three (check one against the release's `SHA256SUMS`, name it `baton`, and run `chmod +x baton`).
+**Quick start.** Download the build for your system from the [releases page](https://github.com/Lunarsong/baton/releases): one file that holds the server, its web UI and the command line, and needs nothing else. Check it against the release's `SHA256SUMS`, name it `baton` (`baton.exe` on Windows) and, on macOS and Linux, run `chmod +x baton`; macOS refuses a file that a browser downloaded until you run `xattr -d com.apple.quarantine baton`. Then, in its folder:
 
 ```sh
-git clone https://github.com/Lunarsong/baton.git && cd baton
-cd web && npm ci && npm run build && cd ..
-go build ./cmd/baton
 ./baton serve --data ./baton-data
 ```
 
@@ -66,12 +63,13 @@ The server's log notes each request that runs longer than 500 ms in one line, wi
 
 ## Builds for Linux, Windows and macOS
 
-Baton is pure Go: `modernc.org/sqlite` and pgx need no C compiler, so `CGO_ENABLED=0` builds every system from any system. From a clean checkout of the commit to ship:
+Baton is pure Go: `modernc.org/sqlite` and pgx need no C compiler, so `CGO_ENABLED=0` builds every system from any system; the UI needs Node.js with npm once. From a clean checkout of the commit to ship:
 
 ```sh
 (
   set -e
   [ -z "$(git status --porcelain)" ] || { echo 'the tree has changes: build from a clean checkout' >&2; exit 1; }
+  (cd web && npm ci && npm run build)
   mkdir -p dist
   for target in linux/amd64 linux/arm64 windows/amd64 windows/arm64 darwin/amd64 darwin/arm64; do
     os=${target%/*}; arch=${target#*/}; ext=; [ "$os" = windows ] && ext=.exe
@@ -85,7 +83,7 @@ Baton is pure Go: `modernc.org/sqlite` and pgx need no C compiler, so `CGO_ENABL
 
 The recipe runs in a subshell, so on a tree with changes it stops before building, without closing the shell it was pasted into. It uses `sha256sum` where the system has it, as Linux does, and macOS's `shasum` otherwise.
 
-- **Without the UI.** In a fresh checkout `web/dist` holds only `.keep`, so the binary serves a one-line page in place of the UI, which a host that only runs agents needs no more than. Such a build is 46 to 52 MB. For a binary that serves people, run `cd web && npm ci && npm run build && cd ..` first; the binary embeds `web/dist`, which git ignores.
+- **With or without the UI.** The `npm` line builds the UI, which each binary embeds from `web/dist`; git ignores that folder. A host that only runs agents needs none: without that line, in a fresh checkout, the binaries are about 3 MB smaller and serve a one-line page in place of the UI.
 - `-trimpath` keeps the build host's paths out of the binary, and git ignores `dist/`.
 - **macOS.** Go's linker signs a darwin/arm64 binary ad hoc, which is what macOS needs to run it. A binary fetched with `curl` carries no quarantine mark, so Gatekeeper does not stop it.
 - **Checking a build's commit.** `baton version --json` prints the full `commit`, and `modified` when the tree had changes; the text form shows 12 characters of the commit. `go version -m FILE` shows `vcs.revision` and `vcs.modified` before anything runs the binary. Send the commit and `SHA256SUMS` apart from the binary, and compare on the host: `sha256sum baton` on Linux, `shasum -a 256 baton` on macOS, `Get-FileHash .\baton.exe -Algorithm SHA256` in PowerShell. A binary whose version says `modified` is never shipped.
