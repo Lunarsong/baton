@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"unicode"
 
 	"baton/internal/api"
 	"baton/internal/apitest"
@@ -89,7 +90,7 @@ func TestRestoreKeepsVersions(t *testing.T) {
 }
 
 // TestListQ (R324): doc.list's q matches a document's title and its text,
-// never the keys of its stored sections; and a document's ticket and its
+// in capitals or not, in any alphabet, never the keys of its stored sections; and a document's ticket and its
 // about links rebuild from their events.
 func TestListQ(t *testing.T) {
 	testenv.ForEach(t, func(t *testing.T, engine store.Engine) {
@@ -104,7 +105,11 @@ func TestListQ(t *testing.T) {
 			WantStatus(t, http.StatusCreated).JSON(t, &created)
 		lead.Call("doc.create", apitest.P{"ws": apitest.PA}, body{"idempotency_key": "q-doc", "title": "Guest flow",
 			"text": "# Intro\nOrders without an account.\n", "about": []string{created.Ticket.Key}}).WantStatus(t, http.StatusCreated)
-		for q, want := range map[string]int{"heading": 0, "start": 0, "guest": 1, "account": 1} {
+		lead.Call("doc.create", apitest.P{"ws": apitest.PA}, body{"idempotency_key": "q-letters", "title": "Übersicht für ÉTÉ",
+			"text": "# Ziel\nДоставка и Größe, ÄRGER 100%.\n", "about": []string{created.Ticket.Key}}).WantStatus(t, http.StatusCreated)
+		for q, want := range map[string]int{"heading": 0, "start": 0, "guest": 1, "account": 1,
+			"Übersicht": 1, "übersicht FÜR": 1, "été": 1, "ДОСТАВКА": 1, "ärger 100%": 1, "GRÖßE": 1, "ubersicht": 0, "ärger_100": 0,
+			capitals(200): 0} {
 			var page api.DocListOut
 			lead.Call("doc.list", apitest.P{"ws": apitest.PA, "q": q}, nil).WantSuccess(t).JSON(t, &page)
 			if len(page.Docs) != want {
@@ -113,6 +118,17 @@ func TestListQ(t *testing.T) {
 		}
 		w.Check(t)
 	})
+}
+
+// capitals returns n different letters past ASCII that have a small one.
+func capitals(n int) string {
+	var out []rune
+	for r := rune(unicode.MaxASCII + 1); len(out) < n; r++ {
+		if unicode.ToLower(r) != r {
+			out = append(out, r)
+		}
+	}
+	return string(out)
 }
 
 // TestAgentSaveRefused (appendix A6; R201): an agent creates a document

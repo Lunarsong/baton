@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"baton/internal/api"
 	"baton/internal/core"
@@ -521,9 +522,21 @@ func firstLine(text string) string {
 	return ""
 }
 
-func likeArg(q string) string {
-	r := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
-	return "%" + r.Replace(strings.ToLower(q)) + "%"
+// containing is the condition that a column's text holds q, in capitals or
+// not, with its arguments. SQLite's LOWER changes only A to Z, and so does
+// PostgreSQL's in the C collation, so the other letters of q that have a
+// capital are changed in the text one by one.
+func containing(column, q string) (string, []any) {
+	q = strings.ToLower(q)
+	expr, args, done := "LOWER("+column+")", []any{}, map[rune]bool{}
+	for _, r := range q {
+		if u := unicode.ToUpper(r); r > unicode.MaxASCII && u != r && !done[r] {
+			done[r] = true
+			expr, args = "REPLACE("+expr+", ?, ?)", append(args, string(u), string(r))
+		}
+	}
+	escape := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+	return expr + ` LIKE ? ESCAPE '\'`, append(args, "%"+escape.Replace(q)+"%")
 }
 
 // listDocs is doc.list: newest change first, 50 rows or 16 KB a page.
@@ -552,8 +565,9 @@ func listDocs(ctx context.Context, c *core.ReadCmd, in *api.DocListIn) (*api.Doc
 		args = append(args, n)
 	}
 	if in.Q != "" {
-		where = append(where, `(LOWER(t.title) LIKE ? ESCAPE '\' OR LOWER(v.text) LIKE ? ESCAPE '\')`)
-		args = append(args, likeArg(in.Q), likeArg(in.Q))
+		title, titleArgs := containing("t.title", in.Q)
+		text, textArgs := containing("v.text", in.Q)
+		where, args = append(where, "("+title+" OR "+text+")"), append(append(args, titleArgs...), textArgs...)
 	}
 	out := &api.DocListOut{Docs: []api.DocRow{}}
 	err := c.Read(ctx, func(ctx context.Context, q store.Queryer) error {
