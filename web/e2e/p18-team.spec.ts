@@ -332,6 +332,8 @@ test('team.html’s one primary: Review and approve and Reissue link are quiet b
   await expect(page.locator('main [data-variant="primary"]:visible')).toHaveText(['Invite a person'])
   // A new agent asking to join has the dashed face; an invited person their own.
   await expect(item.locator('[data-pending]')).toHaveText('C1')
+  // The panel above and the list are two reads: the list may still be on its way.
+  await expect(row(page, 'new-1')).toBeVisible()
   await expect(row(page, 'new-1').locator('[data-pending]')).toHaveCount(0)
 
   // Sort by kind: people, then agents, then those asking to join, each by handle.
