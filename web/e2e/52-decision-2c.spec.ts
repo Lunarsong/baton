@@ -196,6 +196,8 @@ test('Correct my answer: lead’s goes to lead and its answer collapses the old 
   const patForm = page.getByTestId('raise-form')
   await expect(patForm.getByTestId('raise-addressee').getByTestId('picker-open')).toHaveText('role owner')
   await expect(patForm.getByTestId('raise-blocks').getByTestId('picked')).toHaveAttribute('data-key', t2)
+  // The earlier decision's words are read by now: before that, Raise finds an empty form.
+  await expect(patForm.getByTestId('raise-question')).toHaveValue(/which applies first/)
   await patForm.getByTestId('raise-submit').click()
   await expect(page).toHaveURL(/\/d\/PA-D\d+$/)
   const fix = page.url().split('/d/')[1]

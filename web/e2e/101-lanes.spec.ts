@@ -109,7 +109,7 @@ test('limits and timings: was, the lease’s renewal, a refused value, a typo, a
   await page.getByTestId('wf-review-open').click()
   const sheet = page.getByTestId('wf-review')
   await expect(sheet).toContainText('Timings: Lease 15 minutes (the default) → 20 minutes')
-  await expect(sheet).toContainText('Claim limits: reviewer 1 → 2; impl-1 none → 2')
+  await expect(sheet).toContainText('Claim limits: the role reviewer 1 → 2; the agent impl-1 none → 2')
   await expect(sheet).toContainText('Grants: who may take over coordinator (the default) → none')
   // Who may take over is authority, so the save asks to be confirmed (R169 F16).
   await page.getByTestId('wf-save').click()
