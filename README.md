@@ -38,7 +38,7 @@ The design is [docs/phase-1/design.md](docs/phase-1/design.md), and every operat
 
 ## Quick start from source
 
-You need Go 1.27 and Node.js with npm. *Builds for Linux, Windows and macOS* below builds `baton` for other systems.
+You need Go 1.27 and Node.js with npm. A Go older than the patch release that `go.mod` names downloads that release at the first build; with `GOTOOLCHAIN=local` it builds with itself instead, and does not say so. *Builds for Linux, Windows and macOS* below builds `baton` for other systems.
 
 ```sh
 git clone https://github.com/Lunarsong/baton.git && cd baton
