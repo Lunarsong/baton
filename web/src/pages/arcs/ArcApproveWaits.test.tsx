@@ -96,6 +96,18 @@ it('Approve waits for the plan, its tickets and its place, and says so; then its
   expect(dialog()!.textContent).toContain('A ticket is made from step 1, titled from the step, under PA-1.')
 })
 
+it('its dialog names the planner once the page has read who it is', async () => {
+  await show(true)
+  await come(ITEMS, { items: [step] })
+  await come('tickets under', { tickets: [] })
+  await come(FOCUS, FOCUSED)
+  await press(host.querySelector<HTMLElement>('[data-testid="arc-make-tick"]')!)
+  await press(approve())
+  expect(dialog()!.textContent).toContain('No ticket is under PA-1 yet: the planner opens one for each piece of a step.')
+  await come('/v1/tickets/{key}/snapshot', { claim: { last: { actor: 'plan-1', taken_at: 1 } } })
+  expect(dialog()!.textContent).toContain('No ticket is under PA-1 yet: plan-1 opens one for each piece of a step.')
+})
+
 it('a plan that could not be read is offered again, and Send back… is there all the while', async () => {
   await show(true)
   await act(async () => last(ITEMS).fail(new Error('busy')))
