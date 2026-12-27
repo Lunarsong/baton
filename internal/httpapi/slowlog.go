@@ -149,10 +149,10 @@ type usage struct {
 // read's wait for its turn included (pool_ms), and no id, path or text.
 // cpu_ms and disk_pages are what the whole server used while the request
 // ran, the requests beside it included, where the system tells: a line whose
-// cpu_ms is far under its ms, with no disk_pages, waited for a computer that
-// was busy with something else. A needs.get's line says what it asked for
-// too (needsAsk). A request whose caller left before its answer has status
-// 499.
+// cpu_ms is far under its ms waited, and with no disk_pages and no pool_ms,
+// for a busy computer, its turn to write, the system's own reads and writes
+// or PostgreSQL. A needs.get's line says what it asked for too (needsAsk). A
+// request whose caller left before its answer has status 499.
 // Reads that wait by design are left out: a request whose wait is above 0,
 // and an event stream.
 func slowLog(log *slog.Logger, next http.Handler) http.Handler {
