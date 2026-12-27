@@ -49,7 +49,8 @@ const memberChange = (p: WhyOf) => [body(p).access ? 'access' : '', body(p).role
 
 export const WHY: Record<string, Kind> = {
   'agent.create': { rule: () => 'A new agent waits for a person who runs this server.', does: (p) => `Approving creates ${body(p).handle ?? 'it'}, which can do nothing until it is added to a workspace and given a connection.` },
-  'workspace.create': { rule: () => 'A new workspace waits for the one person it names, who runs this server.', does: (p) => `Approving makes ${newWorkspace(p)!.key} at once, with ${newWorkspace(p)!.admin} as its admin.` },
+  // Its line is drawn only for who may approve it, the person it names; workspaceOthers is what the others read.
+  'workspace.create': { rule: (p) => `Only you can approve it, because ${p.proposed.by?.handle ?? 'its proposer'} named you as the workspace’s admin.`, does: (p) => `Approving makes ${newWorkspace(p)!.key} at once.` },
   'member.add': { rule: members, does: (p) => `Approving adds ${who(p)} to ${wsOf(p)} at once.` },
   'member.update': { rule: members, does: (p) => `Approving changes ${who(p)}’s ${memberChange(p)} at once.` },
   'member.remove': { rule: members, does: (p) => `Approving takes ${who(p)} out of ${wsOf(p)} at once.` },

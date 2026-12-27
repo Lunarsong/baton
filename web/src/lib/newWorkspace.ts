@@ -25,7 +25,7 @@ export function workspaceStop(p: Of): string {
 /** Why this viewer can't approve a proposed workspace that someone can, or "" for another operation: its admin alone does. */
 export function workspaceOthers(p: Of): string {
   const w = newWorkspace(p)
-  return w ? `It names ${w.admin} as the new workspace’s admin, so only ${w.admin} can approve it. You can deny it.` : ''
+  return w ? `Only ${w.admin} can approve it, because ${asker(p)} named them as the workspace’s admin. You can deny it.` : ''
 }
 
 /** What a denial of a workspace no one can approve starts from, for its proposer to read, or "". */
@@ -35,11 +35,4 @@ export function workspaceDenial(p: Of): string {
   if (p.approver_gone) return `${w.admin} no longer runs this server. Propose it again, naming someone who does as admin.`
   if (p.workspace_facts?.key_in_use) return `The key ${w.key} is already used. Propose it again with another key.`
   return ''
-}
-
-/** The workspace a proposed one could be taken for, in a few words, or "". */
-export function looksLike(p: Of): string {
-  const l = newWorkspace(p) && p.workspace_facts?.looks_like
-  if (!l) return ''
-  return l.same_name ? `${l.key} has this name too: ${l.name}.` : `Looks like ${l.key}, ${l.name}.`
 }

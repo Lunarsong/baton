@@ -20,11 +20,11 @@ import { ItemProposal } from './ItemProposal'
 import { MoveProposal } from './MoveProposal'
 import { ArcsProposal, tickedMoves } from './ArcsProposal'
 import { DocSaveProposal } from './DocSaveProposal'
-import { WorkspaceProposal } from './WorkspaceProposal'
+import { WorkspaceProposal, WsKey } from './WorkspaceProposal'
 import { proposalLink } from '../../lib/docProposal'
 import { proposalHeading, scopesWas } from '../../lib/proposalWhy'
 import { newWorkspace, workspaceDenial, workspaceStop } from '../../lib/newWorkspace'
-import { ApprovalWhy } from './ApprovalWhy'
+import { ApprovalWhy, whole } from './ApprovalWhy'
 import { bodyCut, bodyFields, confirmWords, FIELD_WORDS, focusFields, leftText, operationLabel, paramsText, POWER_WORDS, powerName, proposalApproveProblem, proposalChanges, SCOPE_WORDS, sortScopes, type MoveConfirm } from '../../lib/approvals'
 import { Checkbox } from '../../ui/Check'
 import { cx } from '../../lib/cx'
@@ -184,7 +184,7 @@ export function ProposalCard({ p, draft, onDraft, now, locked, focused, result, 
         {open && !mayNot && <ApprovalWhy p={p} />}
         {open && mayNot && (
           <Alert tone="neutral" role="none" testid="proposal-cannot-approve">
-            {mayNot}
+            {whole(mayNot, p.proposed.by?.handle, newWorkspace(p)?.admin)}
           </Alert>
         )}
         <p className={s.sub}>
@@ -208,8 +208,8 @@ export function ProposalCard({ p, draft, onDraft, now, locked, focused, result, 
         )}
 
         {p.workspace_facts?.key_in_use && open && (
-          <Alert tone="warning" role="alert" testid="proposal-key-used" title={`${newWorkspace(p)?.key} is already used.`}>
-            <p>{workspaceStop(p)}</p>
+          <Alert tone="warning" role="alert" testid="proposal-key-used" title={<><WsKey>{newWorkspace(p)?.key}</WsKey> is already used.</>}>
+            <p>{whole(workspaceStop(p), p.proposed.by?.handle)}</p>
           </Alert>
         )}
 

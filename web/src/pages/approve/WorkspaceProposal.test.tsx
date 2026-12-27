@@ -69,7 +69,7 @@ it('says what approving makes, and "(you)" to the person it names alone', () => 
   const theirs = mount(proposed({ may_approve: undefined }))
   expect(theirs.by('proposal-workspace')!.textContent).not.toContain('(you)')
   expect(theirs.approve().disabled).toBe(true)
-  expect(theirs.by('proposal-cannot-approve')!.textContent).toBe('It names lead as the new workspace’s admin, so only lead can approve it. You can deny it.')
+  expect(theirs.by('proposal-cannot-approve')!.textContent).toBe('Only lead can approve it, because coord-1 named them as the workspace’s admin. You can deny it.')
 })
 
 it('names the workspace it could be taken for, by key or by name', () => {

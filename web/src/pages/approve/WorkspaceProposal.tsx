@@ -6,20 +6,25 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { keys, useMembers } from '../../api/queries'
 import type { ProposalView } from '../../api/types'
 import { invalidate } from '../../api/useApi'
-import { looksLike, newWorkspace, workspaceStop } from '../../lib/newWorkspace'
+import { newWorkspace, workspaceStop } from '../../lib/newWorkspace'
 import { useSession } from '../../session'
 import { Alert } from '../../ui/Alert'
 import { Button } from '../../ui/Button'
+import { Key } from '../../ui/Key'
 import { useToast } from '../../ui/Toast'
 import { AddAgentDialog, type AddAgentResult } from '../team/AddAgent'
 import { CodeDialog } from '../team/Connections'
+import { whole } from './ApprovalWhy'
 import s from './Approve.module.css'
+
+/** A workspace's key as the page writes keys, so that O and 0 differ. */
+export const WsKey = ({ children }: { children: ReactNode }) => <Key className={s.wsKey}>{children}</Key>
 
 /** What approving makes; the notes beside it while it waits. */
 export function WorkspaceProposal({ p, open, Title }: { p: ProposalView; open: boolean; Title: 'h2' | 'h3' }) {
   const w = newWorkspace(p)
   if (!w) return null
-  const like = looksLike(p)
+  const like = p.workspace_facts?.looks_like
   const notes = open && !workspaceStop(p)
   return (
     <>
@@ -28,8 +33,12 @@ export function WorkspaceProposal({ p, open, Title }: { p: ProposalView; open: b
         <div>
           <dt>Key</dt>
           <dd className={s.factNoted}>
-            <span>{w.key}</span>
-            {notes && <span className={s.factNote}>Its tickets will be {w.key}-1, {w.key}-2 …</span>}
+            <WsKey>{w.key}</WsKey>
+            {notes && (
+              <span className={s.factNote}>
+                Its tickets will be <WsKey>{w.key}-1</WsKey>, <WsKey>{w.key}-2</WsKey> …
+              </span>
+            )}
           </dd>
         </div>
         <div>
@@ -44,13 +53,28 @@ export function WorkspaceProposal({ p, open, Title }: { p: ProposalView; open: b
               {w.admin}
               {open && p.may_approve && ' (you)'}
             </span>
-            {notes && <span className={s.factNote}>{p.proposed.by?.handle ?? 'Its proposer'} is not a member of it</span>}
+            {notes && <span className={s.factNote}>{whole(`${p.proposed.by?.handle ?? 'Its proposer'} is not a member of it`, p.proposed.by?.handle)}</span>}
           </dd>
         </div>
       </dl>
       {notes && <p className={s.sub}>Starts with the Basic workflow, and nothing else.</p>}
       {open && like && (
-        <Alert tone="warning" role="none" testid="proposal-looks-like" title={like}>
+        <Alert
+          tone="warning"
+          role="none"
+          testid="proposal-looks-like"
+          title={
+            like.same_name ? (
+              <>
+                <WsKey>{like.key}</WsKey> has this name too: {like.name}.
+              </>
+            ) : (
+              <>
+                Looks like <WsKey>{like.key}</WsKey>, {like.name}.
+              </>
+            )
+          }
+        >
           Approve this one only if you want both.
         </Alert>
       )}
@@ -93,7 +117,7 @@ export function WorkspaceMade({ p }: { p: ProposalView }): ReactNode {
           )
         }
       >
-        {w.key} is made. {inIt ? `${agent} is in it.` : `${agent} isn’t in it.`}
+        <WsKey>{w.key}</WsKey> is made. {whole(inIt ? `${agent} is in it.` : `${agent} isn’t in it.`, agent)}
       </Alert>
       {adding && (
         <AddAgentDialog

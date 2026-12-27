@@ -2,7 +2,8 @@
 // proposes workspaces and names lead, who runs the server, as admin. lead
 // approves one on its page, and its next step opens Add agent for coord-1
 // in it. Among several approved together, one whose key is used can't be
-// approved, says why, and its Deny has the reason ready. Once the person
+// approved, says why, and its Deny has the reason ready; one whose key is
+// taken while its page is open is refused, and says so. Once the person
 // named no longer runs the server, the page says that no one can approve
 // it. With SHOTS_BAT4 set to a folder, the last test pictures each.
 import { join } from 'node:path'
@@ -75,13 +76,27 @@ test('among several approved together, a used key is not, and says so', async ({
   expect((await proposal(coord, used)).state).toBe('denied')
 })
 
+test('a key taken after the page was read: the approval is refused, and the page says why', async ({ leadPage: page, lead }) => {
+  await undoWindow(page, 0)
+  const coord = await world(lead.web)
+  const key = await space(coord, 'PORT', 'The port')
+  await page.goto(`/p/${key}`)
+  await expect(page.getByTestId('proposal-workspace')).toContainText('Its tickets will be PORT-1')
+  want(await lead.web.call('POST', '/v1/workspaces', { key: 'PORT', name: 'Another port', admin: 'lead' }), 201, 'workspace.create')
+  const send = page.getByTestId('proposal-send-bar').getByTestId('send')
+  await send.click()
+  await expect(page.getByTestId('proposal-key-used')).toContainText('Another workspace has the key PORT')
+  await expect(send).toBeDisabled()
+  expect((await proposal(coord, key)).state).toBe('pending')
+})
+
 test('once the person named no longer runs the server, the page says no one can approve it', async ({ leadPage: page, lead }) => {
   const coord = await world(lead.web)
   await humanOn(lead.web, 'PA', 'ops', 'member')
   await runs(lead.web, 'ops', true)
   const key = await space(coord, 'PORT', 'The port', 'ops')
   await page.goto(`/p/${key}`)
-  await expect(page.getByTestId('proposal-cannot-approve')).toHaveText('It names ops as the new workspace’s admin, so only ops can approve it. You can deny it.')
+  await expect(page.getByTestId('proposal-cannot-approve')).toHaveText('Only ops can approve it, because coord-1 named them as the workspace’s admin. You can deny it.')
   await expect(page.getByTestId('proposal-workspace')).not.toContainText('(you)')
   await runs(lead.web, 'ops', false)
   await page.reload()
@@ -105,7 +120,6 @@ test('pictures', async ({ leadPage: page, lead }) => {
   await runs(lead.web, 'ops', true)
   const other = (await agentOn(lead.web, 'PA', 'coord-2', 'box-m', 'coordinator', ['read', 'write', 'propose'])).session
   const gone = await space(other, 'QUAY', 'The quay', 'ops')
-  await runs(lead.web, 'ops', false)
   const shoot = async (p: Page, name: string) => {
     await p.evaluate(() => document.fonts.ready)
     // As tall as the page, so that the Send bar and + lie over nothing.
@@ -114,6 +128,11 @@ test('pictures', async ({ leadPage: page, lead }) => {
     await p.screenshot({ path: join(shots!, `${name}-${size}.png`) })
     await p.setViewportSize(was)
   }
+  const look = size === '390' ? 'dark' : 'light'
+  await setLook(lead, look, { page, path: `/p/${gone}` })
+  await expect(page.getByTestId('proposal-cannot-approve')).toContainText('Only ops can approve it')
+  await shoot(page, `page-other-${look}`)
+  await runs(lead.web, 'ops', false)
   for (const theme of ['light', 'dark'] as const) {
     await setLook(lead, theme, { page, path: '/' })
     await expect(page.getByText('Create the workspace PORT').first()).toBeVisible()

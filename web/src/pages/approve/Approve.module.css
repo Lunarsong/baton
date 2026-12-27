@@ -694,11 +694,31 @@
 .factNoted {
   display: flex;
   flex-wrap: wrap;
+  align-items: baseline;
   column-gap: var(--space-3);
 }
 
 .factNote {
   color: var(--text-muted);
+}
+
+/* A key in a fact or a warning's title: the keys' letters, where O and 0
+   differ, at the size and colour of the words beside it. */
+span.wsKey {
+  font-size: inherit;
+  color: inherit;
+}
+
+/* Within a note it makes the line no taller. */
+.factNote .wsKey {
+  line-height: 1;
+}
+
+/* A handle, moved to the next line whole; broken only where it is longer than one. */
+.whole {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 /* A template's proposed version, read-only (templates.md). */
