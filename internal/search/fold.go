@@ -41,6 +41,9 @@ func Fold(s string) string {
 			continue
 		case 'A' <= r && r <= 'Z':
 			r += 'a' - 'A'
+		case !ascii && unicode.Is(unicode.Cherokee, r):
+			// cases.Fold turns each of its two cases into the other.
+			r = unicode.ToUpper(r)
 		}
 		if blank {
 			b.WriteByte(' ')
@@ -78,9 +81,11 @@ func Like(word string) string {
 // ticket's texts. Its arguments are the workspace, each word's Like in the
 // order of Words, and how many tickets to find. Each EXISTS reads one
 // ticket's rows by search_text's key and stops at the first that has the
-// word, and the walk stops when it has found enough.
+// word, and the walk stops when it has found enough. OFFSET 0 changes no
+// answer: it keeps each EXISTS a question asked of one ticket, where either
+// database may else join the two tables, in an order of its own choosing.
 func Walk(n int) string {
 	return "SELECT t.id FROM ticket t WHERE t.workspace_id = ?" + strings.Repeat(` AND EXISTS (SELECT 1 FROM search_text s
-		WHERE s.workspace_id = t.workspace_id AND s.ticket_id = t.id AND s.folded LIKE ? ESCAPE '\')`, n) +
+		WHERE s.workspace_id = t.workspace_id AND s.ticket_id = t.id AND s.folded LIKE ? ESCAPE '\' LIMIT 1 OFFSET 0)`, n) +
 		" ORDER BY t.updated_seq DESC LIMIT ?"
 }

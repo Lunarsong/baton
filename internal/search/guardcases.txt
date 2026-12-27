@@ -1,0 +1,11 @@
+# Guard cases for the folded copy a search reads (BAT-296): each guard
+# switched off, and the test that must then fail.
+#
+# EXPECT ENGINE GUARDS PACKAGE TEST
+fail none search_fold ./internal/search TestFold
+fail sqlite search_copy ./internal/search TestCopy
+fail postgres search_copy ./internal/search TestCopy
+fail sqlite search_redact ./internal/search TestRedacted
+fail postgres search_redact ./internal/search TestRedacted
+fail sqlite search_check ./internal/search TestFill
+fail postgres search_check ./internal/search TestFill
