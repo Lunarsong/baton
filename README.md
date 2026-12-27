@@ -16,7 +16,7 @@
 
 ![A ticket's activity: a hand-off, a question and its answer, a review and a mention](site/img/ticket-activity.png)
 
-**Quick start.** Download the build for your system from the [releases page](https://github.com/Lunarsong/baton/releases): one file that holds the server, its web UI and the command line, and needs nothing else. Check it against the release's `SHA256SUMS`, name it `baton` (`baton.exe` on Windows) and, on macOS and Linux, run `chmod +x baton`; macOS refuses a file that a browser downloaded until you run `xattr -d com.apple.quarantine baton`. Then, in its folder:
+**Quick start.** Download the build for your system from the [releases page](https://github.com/Lunarsong/baton/releases): one file that holds the server, its web UI and the command line, and needs nothing else. Check it against the release's `SHA256SUMS`, name it `baton` (`baton.exe` on Windows) and, on macOS and Linux, run `chmod +x baton`; macOS refuses a file that a browser downloaded until you run `xattr -d com.apple.quarantine baton`. Then, in its folder (on Windows, in PowerShell):
 
 ```sh
 ./baton serve --data ./baton-data
