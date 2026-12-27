@@ -47,6 +47,7 @@ import { Page } from '../components/Page'
 import { ProblemNotice } from '../components/ProblemNotice'
 import { useWholeRows } from '../components/Whole'
 import { Agent as AgentIcon, Lock, Plus, User } from '../icons'
+import { orList } from '../lib/addAgent'
 import { ago, plural, shortId } from '../lib/format'
 import { useNow, useQuery } from '../lib/hooks'
 import {
@@ -481,6 +482,8 @@ export function TeamPage() {
 
   // The page's one quiet line (R121b): what waits on the viewer to confirm,
   // who may change members, and where account actions are.
+  // The admins to ask: on an operator's row of a workspace they are outside (BAT-84), else among the members the page lists.
+  const scopeAdmins = wsList.find((w) => w.key === scope)?.admins ?? (single.data?.members ?? []).filter((m) => m.access === 'admin' && m.kind === 'human' && !m.disabled).map((m) => m.handle)
   const notes = [
     myConfirms > 0 && (
       <span key="confirm" data-testid="team-confirm-line">
@@ -489,7 +492,7 @@ export function TeamPage() {
     ),
     scope && !admin && (
       <span key="read-only" data-testid="members-read-only">
-        Only an admin of {scope} can add, change or remove members{operator ? ' (operators too must be admins here)' : ''}.
+        Only an admin of {scope} can add, change or remove members{operator ? ' (operators too must be admins here)' : ''}.{scopeAdmins.length ? ` Ask ${orList(scopeAdmins)}.` : ''}
       </span>
     ),
     operator && (

@@ -113,6 +113,9 @@ func listWorkspaces(ctx context.Context, c *core.ReadCmd, in *api.WorkspaceListI
 			}
 			w.s.OpenTickets = n
 			fitWorkspaceRow(&w.s)
+			if w.s.Access == "" && !in.Archived && a.Kind == core.KindHuman && a.Cred == core.CredWebSession {
+				nameAdmins(&w.s, c.Engine().WhoCan(ctx, q, a, core.WhoCanQuery{Workspace: w.id, Kind: core.KindHuman, Access: []string{"admin"}}).Actors)
+			}
 			page = append(page, w.s)
 		}
 		cut := func(p *api.WorkspaceListOut, k int) {
@@ -148,6 +151,16 @@ func fitWorkspaceRow(w *api.WorkspaceSummary) {
 	core.Fit(size, core.RowBudget, &w.Truncated,
 		func() { core.Cut(&w.Name, core.DisplayBytes) },
 		func() { fitRoles(&w.Roles, &w.RolesCount, size) })
+}
+
+// nameAdmins puts in an operator's row of a workspace they are no member of
+// the admins to ask there, as who_can names them on a refusal (R276): those
+// that fit the row, so they cut nothing else of it.
+func nameAdmins(w *api.WorkspaceSummary, admins []string) {
+	w.Admins = admins
+	for len(w.Admins) > 0 && core.EncodedLen(w) > core.RowBudget {
+		w.Admins = w.Admins[:len(w.Admins)-1]
+	}
 }
 
 // openTickets counts a workspace's tickets whose state is not in a done or

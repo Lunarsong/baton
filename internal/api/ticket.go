@@ -566,7 +566,8 @@ type Card struct {
 	SelfReviewed bool         `json:"self_reviewed,omitempty" doc:"Confirmed past review_by_other by a person"`
 	// DuplicateOf is a merged ticket's: the ticket it went into.
 	DuplicateOf string `json:"duplicate_of,omitempty" doc:"For a ticket in the duplicate state: the ticket it was merged into" example:"PA-42"`
-	Truncated   bool   `json:"truncated,omitempty"`
+	Truncated   bool   `json:"truncated,omitempty" doc:"Something was cut or left out to fit; ticket.get returns the ticket whole"`
+	TitleWhole  bool   `json:"title_whole,omitempty" doc:"With truncated: the title is whole, and what was cut is something else"`
 }
 
 // QuietTicket says, of a ticket nobody has held since its claim ran out or

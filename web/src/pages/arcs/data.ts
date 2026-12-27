@@ -261,6 +261,11 @@ export function mayNotRead(e: unknown): boolean {
   return e instanceof ApiError && [401, 403, 404].includes(e.status)
 }
 
+/** A read without what it read before, once a read again says it is not this person's to see (mayNotRead): so every part of a page drops it together. */
+export function unlessRefused<R extends { data?: unknown; error?: unknown }>(r: R): R {
+  return mayNotRead(r.error) ? { ...r, data: undefined } : r
+}
+
 /**
  * The page's live feed, as the board's: one stream from the arcs list's
  * sequence number, falling back to event.list's long-poll (ruling 14). Any

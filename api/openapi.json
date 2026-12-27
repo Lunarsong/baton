@@ -2911,7 +2911,12 @@
             ],
             "type": "string"
           },
+          "title_whole": {
+            "description": "With truncated: the title is whole, and what was cut is something else",
+            "type": "boolean"
+          },
           "truncated": {
+            "description": "Something was cut or left out to fit; ticket.get returns the ticket whole",
             "type": "boolean"
           },
           "type": {
@@ -28272,6 +28277,21 @@
               "agent"
             ],
             "type": "string"
+          },
+          "admins": {
+            "description": "Whom to ask there: its admins, by handle, at most five and as many as fit the row. Sent only to an operator who is not a member, in a web session, as a refusal's who_can names them",
+            "examples": [
+              [
+                "ada"
+              ]
+            ],
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "archived_at": {
             "description": "When an operator archived it, in Unix milliseconds; sent only in an archived=true list",

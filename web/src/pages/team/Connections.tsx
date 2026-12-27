@@ -36,7 +36,7 @@ import { ago, countdown, dateTime, limitText, plural, shortId, until } from '../
 import { allPages, moreThanShown } from '../../lib/pages'
 import { checkHandle } from '../../lib/password'
 import { BINDING_LABEL, BINDING_WORDS, CHOSEN_SCOPES, connectionConfirm, NEW_CONNECTION_SCOPES, retick, scopeChange, SCOPE_ORDER, SCOPE_WORDS, type Binding, type NewTicks } from '../../lib/approvals'
-import { lateCode, madeBefore, notKnown } from '../../lib/addAgent'
+import { lateCode, madeBefore, newAgentAdminOnly, notKnown } from '../../lib/addAgent'
 import { asksFirst, givenWords, inUse, maySlots, withScope } from '../../lib/connections'
 import { listedSessions, sharedText, sharedWorkspaces } from '../../lib/team'
 import { ARC_SCOPES, LEVEL_WORDS, levelOf, scopeName } from '../../lib/grid'
@@ -547,7 +547,7 @@ export function AddConnectionDialog({
   onAdded: (out: ConnectionAddOut, host: string, agent: string) => void
 }) {
   const me = useMe()
-  const { isAdmin } = useSession()
+  const { isAdmin, membership } = useSession()
   const operator = me.person.operator
   const [ws, setWs] = useState(fixedWs ?? (startWs && choices?.some((w) => w.key === startWs) ? startWs : choices?.[0]?.key) ?? '')
   const members = useMembers(ws || undefined)
@@ -701,6 +701,26 @@ export function AddConnectionDialog({
         </p>
       </Dialog>
     )
+  const workspaceField = !fixedWs && (
+    <Select
+      label="Workspace"
+      name="workspace"
+      value={ws}
+      onChange={(e) => chooseWs(e.target.value)}
+      options={(choices ?? []).map((w) => ({ value: w.key, label: `${w.key} · ${w.name}` }))}
+      error={checked && !ws ? 'Choose the workspace it joins.' : undefined}
+    />
+  )
+  // An operator outside the workspace reads none of its agents, and a new one is its admins' to add: the sentence, and no form (BAT-84).
+  if (ws && !membership(ws) && !isAdmin(ws)) {
+    const row = workspaces.data?.workspaces?.find((w) => w.key === ws)
+    return (
+      <Dialog title={title} onClose={onClose} wide footer={<Button onClick={onClose}>Close</Button>}>
+        {workspaceField}
+        <p data-testid="new-agent-admin-only">{newAgentAdminOnly({ wsName: row?.name ?? ws, admins: row?.admins ?? [] })}</p>
+      </Dialog>
+    )
+  }
   return (
     <Dialog
       title={title}
@@ -726,16 +746,7 @@ export function AddConnectionDialog({
       <form id="add-connection" ref={formRef} onSubmit={onSubmit} noValidate>
         <ProblemNotice error={submit.error} />
         <p className={f.muted}>A connection is one place the agent runs and signs in from, with its own token. Its code and command are shown once.</p>
-        {!fixedWs && (
-          <Select
-            label="Workspace"
-            name="workspace"
-            value={ws}
-            onChange={(e) => chooseWs(e.target.value)}
-            options={(choices ?? []).map((w) => ({ value: w.key, label: `${w.key} · ${w.name}` }))}
-            error={checked && !ws ? 'Choose the workspace it joins.' : undefined}
-          />
-        )}
+        {workspaceField}
         <Select
           label="Agent"
           name="agent"

@@ -45,34 +45,31 @@ test('Add agent confirms the arcs level of a connection it extends', async ({ le
 })
 
 // R274: only the workspace's admin gives a connection's arcs level there, an
-// operator included, so extending one at a level is refused 403
-// access_required. Add agent says so in words, its fix naming the admins.
-test('Add agent says in words that only the workspace’s admin extends a connection at an arcs level, naming them', async ({ leadPage: page, lead }) => {
-  const plan = await agentOn(lead.web, 'PA', 'plan-1', 'box-p', 'coordinator', ['read', 'write', 'decide', 'arcs'])
+// operator included. Team and Add agent say so before anything is filled in,
+// naming the admins (BAT-84), and offer no part to fill in.
+test('Team and Add agent name the workspace’s admins to an operator before a connection at an arcs level is tried, with nothing to fill in', async ({ leadPage: page, lead }) => {
+  await agentOn(lead.web, 'PA', 'plan-1', 'box-p', 'coordinator', ['read', 'write', 'decide', 'arcs'])
   const ada = await humanOn(lead.web, 'PA', 'ada', 'member')
   want(await lead.web.call('POST', '/v1/workspaces', { key: 'ATLAS', name: 'Atlas', admin: 'ada' }), 201, 'workspace.create ATLAS')
   const dialog = page.getByTestId('add-agent')
-  const refused = async () => {
+  const told = async () => {
     await page.goto('/team?ws=ATLAS')
+    await expect(page.getByTestId('members-read-only')).toHaveText('Only an admin of ATLAS can add, change or remove members (operators too must be admins here). Ask ada.')
     await page.getByRole('button', { name: 'Add agent', exact: true }).click()
+    await expect(dialog.getByTestId('add-agent-through-only')).toHaveText('You are no admin of Atlas, so you add an agent there through a connection it has: for a new agent, or a separate connection, ask ada, Atlas’s admin, to add it.')
+    await expect(dialog.getByRole('option', { name: /^A new agent/ })).toHaveCount(0)
     await dialog.locator('[data-agent="plan-1"][role="option"]').click()
     await dialog.getByTestId('add-agent-next').click()
-    await expect(dialog.locator('[data-testid="add-agent-join"][data-agent="plan-1"]')).toHaveAttribute('data-way', 'extend')
-    await dialog.getByTestId('add-agent-add').click()
-    const extended = page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === connectionPath('plan-1', plan.connectionId, '/workspaces'))
-    await dialog.getByTestId('permission-confirm-give').click()
-    expect((await extended).status()).toBe(403)
-    const notice = dialog.locator('[data-code="access_required"]')
-    await expect(notice).toBeVisible()
-    return notice.locator('p').allTextContents()
+    const part = dialog.locator('[data-testid="add-agent-join"][data-agent="plan-1"]')
+    await expect(part.getByTestId('add-agent-admin-only')).toHaveText('Only an admin of Atlas adds a member there, and plan-1 has no connection you may give Atlas: ask ada, Atlas’s admin, to add plan-1.')
+    await expect(part.locator('input, select')).toHaveCount(0)
+    await expect(dialog.getByTestId('add-agent-add')).toBeDisabled()
   }
-  const detail = 'Only an admin of Atlas gives a projects level there: plan-1’s connection on box-p holds projects · Edit, which would apply in Atlas too.'
 
-  // Not a member of ATLAS, the operator is told its admins all the same
-  // (R276); a member of it, the same.
-  expect(await refused()).toEqual([detail, 'Ask ada, Atlas’s admin, to add plan-1.'])
+  // Not a member of ATLAS, the operator is told its admins; a member of it, the same.
+  await told()
   want(await ada.call('POST', '/v1/workspaces/ATLAS/members', { handle: 'lead', access: 'member' }), 201, 'member.add lead')
-  expect(await refused()).toEqual([detail, 'Ask ada, Atlas’s admin, to add plan-1.'])
+  await told()
   await axe(page)
   const conns = want(await lead.web.call('GET', '/v1/connections?agent=plan-1'), 200, 'connection.list').connections
   expect(conns.map((c: { workspaces: string[] }) => c.workspaces)).toEqual([['PA']])
@@ -254,8 +251,8 @@ test('Add agent offers the separate way only to the workspace’s admin, and tel
   }
   const told = (who: string) => `A separate connection needs plan-9 added as a member, and only an admin of Atlas adds a member there: leave the permissions as box-w holds them, or ask ${who} to add plan-9.`
 
-  // Not a member of ATLAS, the operator reads no admins before a refusal; a member of it is told them.
-  expect(await changed()).toBe(told('an admin of Atlas'))
+  // Not a member of ATLAS, the operator is told its admins; a member of it, the same.
+  expect(await changed()).toBe(told('ada, Atlas’s admin,'))
   want(await ada.call('POST', '/v1/workspaces/ATLAS/members', { handle: 'lead', access: 'member' }), 201, 'member.add lead')
   expect(await changed()).toBe(told('ada, Atlas’s admin,'))
   await axe(page)

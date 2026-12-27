@@ -125,6 +125,23 @@ it.each([false, true])('a quiet ticket’s mark in the panel; Not moved %s', asy
   expect(host.querySelector('[data-testid="peek-quiet-next"]')?.textContent).toMatch(/^impl-1’s claim ran out, and it goes back to ready (on|at) /i)
 })
 
+// A ticket whose fields were left out to fit says truncated, with its title
+// whole (BAT-293).
+it('draws the title as the ticket has it, though a part of the ticket was left out', async () => {
+  Object.assign(ticket.ticket, { truncated: true })
+  const host = document.body.appendChild(document.createElement('div'))
+  const root = createRoot(host)
+  unmount = () => {
+    act(() => root.unmount())
+    host.remove()
+    Object.assign(ticket.ticket, { truncated: undefined })
+  }
+  await act(async () => {
+    root.render(<MemoryRouter><ToastProvider><TicketPeek ticketKey="PA-7" onChanged={() => {}} onClose={() => {}} returnFocus={() => undefined} /></ToastProvider></MemoryRouter>)
+  })
+  expect(host.querySelector('[data-testid="peek-title"]')?.textContent).toBe('The receipt page')
+})
+
 // A cut entry's More reads it whole (BAT-175): a read that fails is said,
 // with Retry, never left as the excerpt under Less.
 it('says the rest of a cut entry couldn’t be read when More’s read fails, and Retry reads it whole', async () => {

@@ -16,7 +16,7 @@
 // arrows are on takes the system's highlight and the chosen row the edge.
 import AxeBuilder from '@axe-core/playwright'
 import type { Locator, Page } from '@playwright/test'
-import { agentOn } from './support/api'
+import { agentOn, want } from './support/api'
 import { openManage } from './support/bar'
 import { raise } from './support/decision'
 import { boardReady, chooseWorkspace, expect, expectWorkspace, switcher, test } from './support/fixtures'
@@ -121,7 +121,8 @@ test('on a phone 320 wide the switcher is whole and the Dashboard shows its mark
   const dash = bar.getByRole('link', { name: /^Dashboard, / })
   const word = dash.getByText('Dashboard', { exact: true })
   const button = page.getByTestId('workspace-switcher-name').locator('xpath=ancestor::button')
-  const whole = () => button.evaluate((b) => b.scrollWidth <= b.clientWidth)
+  // The tile too: its key is cut short before the button runs over.
+  const whole = () => button.evaluate((b) => [b, b.firstElementChild!].every((x) => x.scrollWidth <= x.clientWidth))
   const apart = async () => {
     const [a, b] = [await button.boundingBox(), await dash.boundingBox()]
     return !!a && !!b && a.x + a.width <= b.x
@@ -142,6 +143,42 @@ test('on a phone 320 wide the switcher is whole and the Dashboard shows its mark
 })
 
 // Manage (R216; BAT-66): one menu for the places where a workspace and the server are kept.
+// A key has at most ten characters: ten of the widest beside a count of two
+// digits.
+test('On a phone the longest key a workspace has leaves every control of the bar whole, apart and named (BAT-88) @phone', async ({ leadPage: page, lead }) => {
+  const key = 'WWWWWWWWWW'
+  want(await lead.web.call('POST', '/v1/workspaces', { key, name: 'Warehouse and wholesale', admin: 'lead' }), 201, 'workspace.create')
+  const bar = page.getByRole('banner')
+  const dash = bar.getByRole('link', { name: /^Dashboard, / })
+  const controls = {
+    home: bar.getByRole('link', { name: 'Baton', exact: false }).first(),
+    switcher: bar.getByRole('combobox', { name: `Switch workspace: ${key} · Warehouse and wholesale` }),
+    dashboard: dash,
+    bell: bar.locator('button[aria-haspopup="dialog"]'),
+    menu: bar.getByRole('button', { name: 'Menu' }),
+  }
+  for (const width of [390, 360, 320]) {
+    await page.setViewportSize({ width, height: 700 })
+    await page.goto(`/w/${key}/board`)
+    await expect(controls.switcher).toBeVisible()
+    // Once the count is read, so that no draw takes the longer one back.
+    await dash.getByText(/^\d+$/).evaluate((c) => (c.textContent = '24'))
+    await expect(dash.getByText('24', { exact: true })).toBeVisible()
+    let end = 0
+    for (const [name, control] of Object.entries(controls)) {
+      const box = (await control.boundingBox())!
+      await expect(control, `${width}, ${name}: named`).toHaveAccessibleName(/\S/)
+      expect(box.height, `${width}, ${name}: its height`).toBeGreaterThanOrEqual(44)
+      expect(box.x, `${width}, ${name}: clear of the one before`).toBeGreaterThanOrEqual(end - 0.5)
+      expect(box.y >= 0 && box.y + box.height <= 57, `${width}, ${name}: on the bar's one line`).toBe(true)
+      expect(await control.evaluate((x) => x.scrollWidth <= x.clientWidth), `${width}, ${name}: nothing of it runs out`).toBe(true)
+      end = box.x + box.width
+    }
+    expect(end, `${width}: inside the screen`).toBeLessThanOrEqual(width)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), `${width}: no sideways scroll`).toBeLessThanOrEqual(width)
+  }
+})
+
 test('Manage opens under its button with every place reachable, and as the window narrows it closes and gives its focus to Menu @desktop @webkit', async ({ leadPage: page }) => {
   await page.goto('/w/PA/board')
   await boardReady(page)

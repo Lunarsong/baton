@@ -194,7 +194,8 @@ export function TicketPeek({ ticketKey: key, onChanged, onClose, returnFocus }: 
   )
   const title = (
     <span className={s.title} data-testid="peek-title">
-      {t ? `${t.title}${t.truncated ? '…' : ''}` : key}
+      {/* As the ticket's page draws it: truncated says a part of the ticket was left out to fit, not that its title was cut. */}
+      {t ? t.title : key}
     </span>
   )
 
