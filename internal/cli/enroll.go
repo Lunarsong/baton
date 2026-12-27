@@ -97,9 +97,10 @@ or imports documents with pictures.
     --note "Coordinator for Project A"
 
 A session this directory holds belongs to the enrolment it replaces. If the
-server says it is still live, enroll refuses before using the code, so that
-no session token is left live unrecorded: end it with baton session end, or
-pass --replace to end it first. One that has ended is forgotten.`,
+server says it is still live, enroll refuses before using the code or asking
+anyone, so that no session token is left live unrecorded: end it with baton
+session end, or pass --replace to end it first. One that has ended is
+forgotten.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			srv, err := client.ParseServer(server)
@@ -165,7 +166,17 @@ pass --replace to end it first. One that has ended is forgotten.`,
 			}
 			// Before the code, which works once, is sent; for a request,
 			// before a human is asked.
-			ended, err := releaseHeld(cmd, g, d, replace, "host enrolled again", "the enrolment code was not sent")
+			notDone := "the enrolment code was not sent"
+			if ask != nil {
+				notDone = "nobody was asked"
+			}
+			// The connection the directory holds, which this one may replace;
+			// a damaged file names none.
+			before, _, _ := d.credentials()
+			if ask != nil && before != nil && before.Connection.Agent != ask.Agent {
+				notDone += fmt.Sprintf(". This directory is %s's: to enrol %s beside it, pass --config-dir DIR, a directory of its own", before.Connection.Agent, ask.Agent)
+			}
+			ended, err := releaseHeld(cmd, g, d, replace, "host enrolled again", notDone)
 			if err != nil {
 				return err
 			}
@@ -220,6 +231,14 @@ pass --replace to end it first. One that has ended is forgotten.`,
 				// cli-write-failure-orphan).
 				return fmt.Errorf("storing the connection token failed (%v): the enrolment code is spent and connection %s (%s) is enrolled with a token nothing holds; ask its responsible human or an admin to revoke it (connection.revoke), and to add the connection again for a new code",
 					err, out.Connection.ID, out.Connection.HostLabel)
+			}
+			if before != nil && before.Connection.ID != out.Connection.ID {
+				was, now := before.Connection, out.Connection
+				fmt.Fprintf(cmd.ErrOrStderr(), "This directory was %s's, as %s in %s. It is now %s's, as %s, and the token %s had here is gone.\n",
+					was.Agent, was.HostLabel, andMore(was.Workspaces, was.WorkspacesCount), now.Agent, now.HostLabel, was.HostLabel)
+				if was.Agent != now.Agent {
+					fmt.Fprintf(cmd.ErrOrStderr(), "To run %s here too, enrol it again with --config-dir DIR, a directory of its own.\n", was.Agent)
+				}
 			}
 			e := enrolled{Connection: out.Connection, Server: srv, InstallID: installID, ConfigDir: d.path, EventSeq: out.EventSeq, EndedSession: ended,
 				Extended: out.Extended}

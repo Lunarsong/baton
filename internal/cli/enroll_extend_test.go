@@ -132,7 +132,7 @@ func TestEnrollRequestExtends(t *testing.T) {
 				args = append(args, "--replace")
 			}
 			r := enrolByRequest(t, w, cfg, args...)
-			if r.code != 0 || !strings.Contains(r.stdout, `"extended": true`) {
+			if r.code != 0 || !strings.Contains(r.stdout, `"extended": true`) || strings.Contains(r.stderr, "This directory was") {
 				t.Fatalf("replace %v: exit %d\nstdout: %s\nstderr: %s", replace, r.code, r.stdout, r.stderr)
 			}
 			after := storedCredentials(t, cfg)
@@ -300,4 +300,30 @@ func TestEnrollRequestDamagedCredentials(t *testing.T) {
 	if got := enrolmentProofs(t, f); len(got) != 0 {
 		t.Errorf("enrolment requests sent: proofs %q, want none", got)
 	}
+}
+
+// One directory holds one agent. A request for a second agent, refused
+// while the first's session is live, says that nobody was asked and how to
+// have both; made after it has ended, it says whose token went (BAT-304).
+func TestEnrollBesideAnotherAgent(t *testing.T) {
+	cli.SetPollUnit(t, 10*time.Millisecond)
+	testenv.ForEach(t, func(t *testing.T, eng store.Engine) {
+		w := apitest.New(t, eng)
+		cfg := newConfigDir(t)
+		first := enrolByRequest(t, w, cfg, "--host-label", "box-k", "--agent", "coord-1", "--new-agent", "--role", "PA=coordinator")
+		if first.code != 0 || first.stderr != "" {
+			t.Fatalf("the first enrolment: exit %d: %s", first.code, first.stderr)
+		}
+		second := []string{"--host-label", "box-m", "--agent", "coord-2", "--new-agent", "--role", "PA=coordinator"}
+		mustRun(t, "--config-dir", cfg, "session", "start", "--role", "PA=coordinator")
+		r := run(t, append([]string{"--config-dir", cfg, "enroll", "--request", "--server", w.URL}, second...)...)
+		if want := "nobody was asked. This directory is coord-1's: to enrol coord-2 beside it, pass --config-dir DIR"; r.code != cli.ExitRefused || !strings.Contains(r.stderr, want) || strings.Contains(r.stderr, "enrolment code") {
+			t.Errorf("a request beside a live session: exit %d: %s\nwant %q", r.code, r.stderr, want)
+		}
+		mustRun(t, "--config-dir", cfg, "session", "end")
+		r = enrolByRequest(t, w, cfg, second...)
+		if want := "This directory was coord-1's, as box-k in PA. It is now coord-2's, as box-m, and the token box-k had here is gone.\nTo run coord-1 here too,"; r.code != 0 || !strings.HasPrefix(r.stderr, want) || secretRe.MatchString(r.stderr) {
+			t.Errorf("the second enrolment: exit %d: %s\nwant %q", r.code, r.stderr, want)
+		}
+	})
 }
