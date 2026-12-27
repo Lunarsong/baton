@@ -7,7 +7,7 @@
 // its every ticket is closed, Building has a call too, with Move to Checking
 // (BAT-283). Each opens its own confirmation, and sends one ticket.transition: the plan's
 // place rides on its approval (guard approve_place_atomic).
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
 import { api, call } from '../../api/client'
 import { useConfig, useMembers } from '../../api/queries'
 import type { components } from '../../api/schema'
@@ -720,7 +720,7 @@ export function ArcCall({ t, ws, wf, canWrite, onMove, asks, approval: open = {}
   )
 }
 
-export function MoveDialog({ t, open, planner = UNREAD_PLANNER, moved = false, onClose, onDone }: { t: T; open: Open; planner?: string; /** Somebody changed the project's place since the dialog opened. */ moved?: boolean; onClose: () => void; onDone: () => void }) {
+export function MoveDialog({ t, open, planner = UNREAD_PLANNER, moved = false, onClose, onDone }: { t: T; open: Open; planner?: string; /** The project's place changed since the dialog opened: by somebody, or by an answer that was lost. */ moved?: boolean; onClose: () => void; onDone: () => void }) {
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>()
@@ -756,6 +756,9 @@ export function MoveDialog({ t, open, planner = UNREAD_PLANNER, moved = false, o
     }
   }
   const filled = open.place !== undefined && error !== undefined && problemOf(error).violations?.some((v) => v.code === 'too_many_in_now')
+  // Said beside a refusal too, which does not say why Approve plan waits: but for Now filled, whose words are these.
+  const movedId = useId()
+  const says = moved && !busy && !filled
   return (
     <Dialog
       title={open.title}
@@ -765,7 +768,7 @@ export function MoveDialog({ t, open, planner = UNREAD_PLANNER, moved = false, o
       footer={
         <>
           <Button onClick={onClose}>Cancel</Button>
-          <Button variant="primary" busy={busy} disabled={needs && !reason.trim()} blocked={moved && !busy} onClick={() => void send()} data-testid="arc-move-confirm">
+          <Button variant="primary" busy={busy} disabled={needs && !reason.trim()} blocked={moved && !busy} aria-describedby={says ? movedId : undefined} onClick={() => void send()} data-testid="arc-move-confirm">
             {open.send}
           </Button>
         </>
@@ -784,9 +787,9 @@ export function MoveDialog({ t, open, planner = UNREAD_PLANNER, moved = false, o
         ))}
       </ul>
       {open.human && <p className={s.dlgNote}>{open.human}</p>}
-      {moved && !busy && error === undefined && (
-        <Alert tone="warning" testid="arc-move-moved">
-          Somebody changed {t.key}’s place while this was open. Cancel, then approve again to see where it goes now.
+      {says && (
+        <Alert tone="warning" id={movedId} testid="arc-move-moved">
+          {t.key}’s place changed while this was open. Cancel, then approve again to see where it goes now.
         </Alert>
       )}
       {error !== undefined && <ProblemNotice error={error} brief={filled ? `${t.key} did not move: Now filled while this was open. Cancel, then approve again to see where it goes now.` : undefined} />}
